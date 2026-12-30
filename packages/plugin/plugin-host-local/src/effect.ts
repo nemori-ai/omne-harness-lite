@@ -28,6 +28,8 @@ export type KnownPoint = Readonly<{
   closed?: Readonly<{ why: string; note: string }>
   title?: string
   keyTitles?: Readonly<Record<string, string>>
+  /** `<version>.<revision>`, as the point is declared here. */
+  version?: string
 }>
 
 export type PluginImpactInput = Readonly<{
@@ -361,6 +363,24 @@ function waitersOn(input: PluginImpactInput): readonly ImpactLine[] {
     )
 }
 
+/** Where what a plugin was written for is not what is here: another version, or a revision that is not here yet. */
+function versionAdvice({ manifest, points }: PluginImpactInput): string | null {
+  const here = new Map(points.map(each => [each.name, each.version]))
+  const apart = Object.entries(manifest.writtenFor ?? {}).flatMap(([point, written]) => {
+    const now = here.get(point)
+    if (now === undefined) return []
+    const [version = 0, revision = 0] = written.split('.').map(Number)
+    const [versionHere = 0, revisionHere = 0] = now.split('.').map(Number)
+    if (version === versionHere && revision <= revisionHere) return []
+    const why =
+      version === versionHere
+        ? 'what was added to it since is not known here'
+        : `read OmneExtensionPoints show ${point} again`
+    return [`${point} ${written}, and here it is ${now}: ${why}`]
+  })
+  return apart.length === 0 ? null : `It was written for ${apart.join('; ')}.`
+}
+
 /** What a change of one plugin would do to the points, told from its manifest alone: nothing of it is run. */
 export function pluginImpact(input: PluginImpactInput): PluginImpact {
   const { manifest, change } = input
@@ -384,6 +404,9 @@ export function pluginImpact(input: PluginImpactInput): PluginImpact {
     ),
     loads: loadsOf(manifest),
     code: codeOf(manifest),
-    advice: told.find(each => each.advice !== null)?.advice ?? null,
+    advice:
+      [going ? null : versionAdvice(input), told.find(each => each.advice !== null)?.advice]
+        .filter(each => typeof each === 'string')
+        .join(' ') || null,
   }
 }

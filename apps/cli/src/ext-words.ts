@@ -4,6 +4,14 @@ const ONE = '([a-zA-Z][\\w-]*|<name>)'
 const PHRASES: readonly (readonly [RegExp, string])[] = [
   [/^done Omne(?:ExtensionPoints|Extensions) .*\n?/u, ''],
   [
+    /^Usage: OmneExtensions \{"command": "publish".*$/mu,
+    'Usage: omne ext publish <category>:<name> --dir <directory> | --data <JSON|@file>',
+  ],
+  [
+    /configure with category (\S+), the name, item (\S+) and value "([^"]+)"/gu,
+    `omne setting set $1:<name> $2 --value '"$3"'`,
+  ],
+  [
     /export, with OmneExtensions among your tools/gu,
     'omne ext export plugin:<name> --dir <directory>',
   ],
@@ -52,7 +60,8 @@ const PHRASES: readonly (readonly [RegExp, string])[] = [
 export const outsideWords = (text: string): string =>
   PHRASES.reduce((said, [phrase, put]) => said.replace(phrase, put), text)
 
-const INSIDE_ONLY = /Omne(?:ExtensionPoints|Extensions)|among your tools|category=|with category "/u
+const INSIDE_ONLY =
+  /Omne(?:ExtensionPoints|Extensions)|among your tools|category=|with category "|configure with category|"command": "/u
 
 /** Whether a text still tells its reader to use a tool that only the agents have. */
 export const speaksInside = (text: string): boolean => INSIDE_ONLY.test(text)

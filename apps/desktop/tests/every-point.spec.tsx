@@ -36,7 +36,7 @@ const silent = () =>
   new Proxy({}, { get: (_, name) => (name === 'observe' ? {} : () => new Promise(() => {})) })
 
 /** The desktop's own client tree, signed in as one tenant, and the shell as a module of the tree sees it. */
-async function signedIn() {
+async function signedIn(plugins: object = silent()) {
   const sheet = document.createElement('style')
   sheet.textContent = readFileSync(TOKENS, 'utf8')
   document.head.append(sheet)
@@ -52,7 +52,8 @@ async function signedIn() {
     keys: () => undefined,
     subscribe: () => () => undefined,
   })
-  for (const protocol of assembly.protocols) await serveProtocol(root, protocol, silent())
+  for (const protocol of assembly.protocols)
+    await serveProtocol(root, protocol, protocol.name === 'plugin' ? plugins : silent())
   for (const module of assembly.modules) await root.plugin(module)
   state.scope.set(TENANT)
   let inside: ShellService | undefined
@@ -281,7 +282,26 @@ const DUMP = process.env['OMNE_REGISTRY_DUMP']
 it('writes what the client tree describes of itself, as data', async ({ skip }) => {
   // The dump is written for whoever asks for it by name; the tree is not built for nobody.
   skip(DUMP === undefined, 'OMNE_REGISTRY_DUMP names the file to write')
-  const { root, shell } = await signedIn()
+  let client: unknown
+  const holdsNothing = {
+    'list-wanted': async () => ({ outcome: 'succeeded', body: { plugins: [] } }),
+    'report-loaded': async (told: Readonly<Record<string, unknown>>) => {
+      const { tenant: _tenant, ...report } = told
+      client = { ...report, client: 'desktop' }
+      return { outcome: 'succeeded', body: {} }
+    },
+    observe: {
+      'observe-wanted': async function* () {
+        yield { kind: 'changed' }
+        await new Promise(() => undefined)
+      },
+    },
+  }
+  const plugins = new Proxy(silent(), {
+    get: (rest, name) => Reflect.get(name in holdsNothing ? holdsNothing : rest, name),
+  })
+  const { root, shell } = await signedIn(plugins)
+  await expect.poll(() => client).toBeDefined()
   const told = (_: string, value: unknown) =>
     typeof value === 'function' ? { function: value.name, takes: value.length } : value
   const itemsOf = (point: string) => {
@@ -294,6 +314,8 @@ it('writes what the client tree describes of itself, as data', async ({ skip }) 
     ...shell.described(),
     ports: itemsOf('plugin.ports'),
     guestForms: itemsOf('plugin.guest-forms'),
+    // What the client tells the server of itself: the author's questions about the interface are answered from it.
+    client,
   }
   writeFileSync(DUMP as string, `${JSON.stringify(dump, told, 1)}\n`)
   expect(dump.points.length).toBeGreaterThan(0)

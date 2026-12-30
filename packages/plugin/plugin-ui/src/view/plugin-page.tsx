@@ -335,7 +335,9 @@ type Told =
 const publishedBy = (publisher: PublisherView): string | null => {
   if (publisher.kind === 'unknown') return null
   if (publisher.kind === 'agent') return '由 agent 发布'
-  return publisher.through === undefined ? '由人发布' : `由人经${publisher.through}发布`
+  const { through, takenFrom } = publisher
+  const by = through === undefined ? '由人发布' : `由人经${through}发布`
+  return takenFrom === undefined ? by : `${by}，取自 ${takenFrom}`
 }
 
 function PublishedBy({

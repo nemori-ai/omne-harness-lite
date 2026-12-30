@@ -20,6 +20,7 @@ const DELEGABLE = [
   'assets/describe-asset',
   'assets/describe-asset-portrait',
   'assets/describe-category',
+  'assets/discard-asset-upload',
   'assets/list-assets',
   'assets/list-categories',
   'assets/query-asset-operation',

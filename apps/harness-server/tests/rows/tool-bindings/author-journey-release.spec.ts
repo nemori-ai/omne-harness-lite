@@ -1,6 +1,7 @@
 // @module-tag slow
 // An author outside, with nothing but the command line, takes an exemplar, breaks it, mends it, publishes it (card 2895: C1, C2, C3).
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { cpSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { CATALOG, deployment, list, type Contract } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
@@ -94,6 +95,38 @@ it(
       }
       await said('publish', 'plugin:my-notes', '--dir', dir)
       expect(await settled('[in effect]')).not.toContain('[not in effect]')
+      // More questions than there are places for uploads: each gives its place back.
+      for (let asked = 0; asked < 9; asked += 1)
+        await said('impact', 'plugin:my-notes', '--dir', dir)
+
+      const repository = join(cwd, 'theirs')
+      cpSync(dir, join(repository, 'plugin'), { recursive: true })
+      const theirs = join(repository, 'plugin/plugin.json')
+      const written = JSON.parse(
+        readFileSync(theirs, 'utf8').replaceAll('my-notes', 'their-notes'),
+      ) as object
+      const writtenFor = { 'runtime-context.tenant-blocks': '7.0' }
+      writeFileSync(theirs, JSON.stringify({ ...written, writtenFor }))
+      for (const file of readdirSync(dirname(theirs)))
+        writeFileSync(
+          join(dirname(theirs), file),
+          readFileSync(join(dirname(theirs), file), 'utf8').replaceAll('my-notes', 'their-notes'),
+        )
+      const git = (...args: readonly string[]) =>
+        execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+          cwd: repository,
+          encoding: 'utf8',
+        }).trim()
+      git('init', '--quiet')
+      git('add', '-A')
+      git('commit', '--quiet', '-m', 'one')
+      const source = `file://${repository}#${git('rev-parse', 'HEAD')}`
+      expect(await said('add', source, '--path', 'plugin')).toContain(
+        'It was written for runtime-context.tenant-blocks 7.0, and here it is ',
+      )
+      expect(await said('show', 'plugin:their-notes')).toContain(
+        `published by a person from ${source} plugin`,
+      )
       const missing = await ext('show', 'tool.toolz')
       expect(missing.status).toBe(3)
       expect(missing.stderr).toContain('omne ext tree lists every name')

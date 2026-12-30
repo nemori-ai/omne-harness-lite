@@ -48,7 +48,7 @@ export type PluginEffect = Readonly<{
 }>
 
 export type PublisherView =
-  | Readonly<{ kind: 'person'; through?: string }>
+  | Readonly<{ kind: 'person'; through?: string; takenFrom?: string }>
   | Readonly<{ kind: 'agent'; session: string }>
   | Readonly<{ kind: 'unknown' }>
 type Described = Readonly<{

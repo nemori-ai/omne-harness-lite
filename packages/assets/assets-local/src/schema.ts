@@ -52,6 +52,7 @@ export const publisherSchema = z.union([
     kind: z.literal('person'),
     principal: z.string().min(1),
     through: z.string().min(1).optional(),
+    takenFrom: z.string().min(1).optional(),
   }),
   z.strictObject({
     kind: z.literal('agent'),

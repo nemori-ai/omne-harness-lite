@@ -27,6 +27,14 @@ describe('what the tools of the agents say, for a reader at the command line', (
       'publish {id, category, name, dir?} - Publish and hold.\ncategory skill',
       'omne ext publish <category>:<name> --dir <directory> | --data <JSON|@file>\ncategory skill',
     ],
+    [
+      'Usage: OmneExtensions {"command": "publish", "params": {id, category, name}}\ncategory mcp: from a body.',
+      'Usage: omne ext publish <category>:<name> --dir <directory> | --data <JSON|@file>\ncategory mcp: from a body.',
+    ],
+    [
+      'Then give it its address: configure with category mcp, the name, item target and value "https://.../mcp" (http only on 127.0.0.1).',
+      `Then give it its address: omne setting set mcp:<name> target --value '"https://.../mcp"' (http only on 127.0.0.1).`,
+    ],
   ])('%s', (inside, outside) => {
     expect(speaksInside(inside) || inside !== outside).toBe(true)
     expect(outsideWords(inside)).toBe(outside)

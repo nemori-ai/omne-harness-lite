@@ -19,14 +19,21 @@ export type TenantPublishRequest<P> = Readonly<{
   capability: CapabilityId
   content: PublishContent
   expect?: PublishExpectation | undefined
+  takenFrom?: string | undefined
 }>
 
 /**
  * Who published a version: a person, or an agent in its session; not known when the caller could not be told. Kept once, never changed.
  * `through` names the one a person let publish with a login of theirs; it is absent when the person did it.
+ * `takenFrom` is the repository and commit they said they took it from; it is what they said and is not checked here.
  */
 export type Publisher =
-  | Readonly<{ kind: 'person'; principal: string; through?: string | undefined }>
+  | Readonly<{
+      kind: 'person'
+      principal: string
+      through?: string | undefined
+      takenFrom?: string | undefined
+    }>
   | Readonly<{ kind: 'agent'; principal: string; session: string }>
   | Readonly<{ kind: 'unknown' }>
 
@@ -79,7 +86,7 @@ export type TenantPublishing<P> = Readonly<{
   check(request: TenantCheckRequest<P>): Promise<TenantCheckOutcome>
 }>
 
-export type TenantCheckRequest<P> = Omit<TenantPublishRequest<P>, 'operationId'>
+export type TenantCheckRequest<P> = Omit<TenantPublishRequest<P>, 'operationId' | 'takenFrom'>
 
 /** How a new holding would stand against what the wider layers hold under its name. */
 export type PublishStanding =
@@ -207,7 +214,10 @@ export function createTenantPublishing<P>(ports: {
       if ('kind' in ready) return ready
       const { operationId, capability } = request
       try {
-        const publisher = ports.whoPublishes?.(request.principal) ?? UNKNOWN_PUBLISHER
+        const who = ports.whoPublishes?.(request.principal) ?? UNKNOWN_PUBLISHER
+        const { takenFrom } = request
+        const publisher =
+          who.kind === 'person' && takenFrom !== undefined ? { ...who, takenFrom } : who
         return await ready.local.publish({
           operationId,
           capability,

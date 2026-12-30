@@ -61,7 +61,11 @@ type Placed = Awaited<ReturnType<Placement['of']>>
 
 const publishedBy = (publisher: Publisher): string =>
   publisher.kind === 'person'
-    ? `published by a person${publisher.through === undefined ? '' : ` through ${publisher.through}`}`
+    ? [
+        'published by a person',
+        ...(publisher.through === undefined ? [] : [`through ${publisher.through}`]),
+        ...(publisher.takenFrom === undefined ? [] : [`from ${publisher.takenFrom}`]),
+      ].join(' ')
     : publisher.kind === 'agent'
       ? `published by an agent in session ${publisher.session}`
       : 'published by someone not known'

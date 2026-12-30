@@ -19,6 +19,8 @@ Make
                                             What publishing it would do. A line that starts with ! says what is wrong and where; the exit code is then 3.
   omne ext publish <category>:<name> --dir <directory> | --data <JSON|@file>
                                             Publishes it for this tenant; a new one is in effect at once.
+  omne ext add <git address>#<commit> [--path <directory>] [--as <category>:<name>]
+                                            Takes one from a repository, asks its impact, and publishes it when nothing is wrong. The commit is written in full.
   omne ext show <category>:<name>           Whether each part of it is in effect, and what went wrong lately.
   omne ext enable|disable|remove <category>:<name>
   omne ext list <category>                  What this tenant holds. --available lists what came with this deployment; omne ext install <name> takes one.

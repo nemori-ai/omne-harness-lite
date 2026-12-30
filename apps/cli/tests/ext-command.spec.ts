@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -225,6 +226,62 @@ describe('omne ext impact and publish of a directory', () => {
       },
     ])
     expect(sent('commit-asset-upload')).toEqual([])
+    expect(sent('discard-asset-upload')).toEqual([{ tenant: tenantText, upload: begun?.operation }])
+  })
+
+  /** A repository with one plugin under `plugin/`, and its commit. */
+  function repository(): Readonly<{ address: string; commit: string }> {
+    const at = join(root, 'theirs')
+    mkdirSync(join(at, 'plugin'), { recursive: true })
+    writeFileSync(join(at, 'plugin/plugin.json'), FILES['plugin.json'] ?? '')
+    const git = (...args: readonly string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+        cwd: at,
+        encoding: 'utf8',
+      }).trim()
+    git('init', '--quiet')
+    git('add', '-A')
+    git('commit', '--quiet', '-m', 'one')
+    return { address: `file://${at}`, commit: git('rev-parse', 'HEAD') }
+  }
+
+  it.each([
+    ['  + a point   → in effect', 0],
+    ['  ! a point   → wrong', 3],
+  ])(
+    'add takes one commit, asks first, and commits only what is not wrong: %s',
+    async (line, code) => {
+      const { sent } = await loggedIn(
+        seen => upload(seen) ?? said('ask-extensions', `plugin notes:\n${line}`)(seen),
+      )
+      const { address, commit } = repository()
+      const lost = await cli('ext', 'add', `${address}#${commit}`)
+      expect([lost.code, lost.stderr]).toEqual([
+        1,
+        expect.stringContaining('It has some in: plugin.'),
+      ])
+      expect(sent('begin-asset-upload')).toEqual([])
+
+      const done = await cli('ext', 'add', `${address}#${commit}`, '--path', 'plugin')
+      expect(done.code).toBe(code)
+      const [begun] = sent('begin-asset-upload') as { operation: string; name: string }[]
+      expect(begun?.name).toBe('notes')
+      const own = { tenant: tenantText, upload: begun?.operation }
+      const takenFrom = `${address}#${commit} plugin`
+      expect(sent('commit-asset-upload')).toEqual(code === 0 ? [{ ...own, takenFrom }] : [])
+      expect(sent('discard-asset-upload')).toEqual(code === 0 ? [] : [own])
+    },
+  )
+
+  it('add refuses a branch and a way out of the repository, with nothing sent', async () => {
+    const { sent } = await loggedIn(seen => upload(seen))
+    const { address, commit } = repository()
+    expect((await cli('ext', 'add', `${address}#main`)).code).toBe(2)
+    expect(
+      (await cli('ext', 'add', `${address}#${commit}`, '--path', '../theirs/plugin')).code,
+    ).toBe(1)
+    expect((await cli('ext', 'add', `${address}#${commit}`, '--as', 'notes')).code).toBe(2)
+    expect(sent('begin-asset-upload')).toEqual([])
   })
 
   it('publish is the create of omne asset: the same requests, committed', async () => {

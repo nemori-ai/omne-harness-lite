@@ -51,6 +51,7 @@ type AssetHandlers = Pick<
   | 'begin-asset-upload'
   | 'append-asset-upload'
   | 'commit-asset-upload'
+  | 'discard-asset-upload'
   | 'check-asset'
   | 'read-asset-version'
   | 'set-asset-enabled'
@@ -88,8 +89,12 @@ type Acting = Readonly<{ tenant: string; principal: Principal; face: ManagementP
 const publisherView = (publisher: Publisher) => {
   if (publisher.kind === 'agent') return { kind: 'agent', session: publisher.session } as const
   if (publisher.kind === 'unknown') return { kind: 'unknown' } as const
-  const { through } = publisher
-  return { kind: 'person', ...(through !== undefined && { through }) } as const
+  const { through, takenFrom } = publisher
+  return {
+    kind: 'person',
+    ...(through !== undefined && { through }),
+    ...(takenFrom !== undefined && { takenFrom }),
+  } as const
 }
 
 function rowView(
@@ -754,8 +759,19 @@ function writeOperations({
     async 'commit-asset-upload'(call, body) {
       const a = await acting(call.principal, body.tenant)
       if ('outcome' in a) return a
-      const outcome = await write(() => a.face.createFromUpload({ ...a, operationId: body.upload }))
+      const { upload, takenFrom } = body
+      const outcome = await write(() =>
+        a.face.createFromUpload({ ...a, operationId: upload, takenFrom }),
+      )
       return 'outcome' in outcome ? outcome : committed(outcome)
+    },
+    async 'discard-asset-upload'(call, body) {
+      const a = await acting(call.principal, body.tenant)
+      if ('outcome' in a) return a
+      const outcome = await write(() => a.face.discardUpload({ ...a, operationId: body.upload }))
+      if ('outcome' in outcome) return outcome
+      if (outcome.kind === 'denied') return DENIED
+      return outcome.kind === 'unavailable' ? UNAVAILABLE : { outcome: 'succeeded', body: {} }
     },
     async 'set-asset-enabled'(call, body) {
       const a = await acting(call.principal, body.tenant)

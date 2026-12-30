@@ -17,6 +17,7 @@ import {
 } from './command-support.ts'
 import { EXT_GUIDE } from './ext-guide.ts'
 import { outsideWords } from './ext-words.ts'
+import { gitSourceOf, heldIn, heldUnder, isDirectory, takeCommit } from './git-package.ts'
 import { treeOf } from './json-tree.ts'
 import type { CallResult, Link } from './link.ts'
 import { readOptions } from './options.ts'
@@ -43,6 +44,7 @@ const RULES = {
   export: { words: [1, 1], wants: '<category>:<name>', accepted: ['--dir'], required: ['--dir'] },
   impact: { words: [1, 1], wants: '<category>:<name>', accepted: ['--dir', '--change'] },
   install: { words: [1, 1], wants: '<name>', switches: ['--replace'] },
+  add: { words: [1, 1], wants: '<git address>#<commit>', accepted: ['--path', '--as'] },
   result: { words: [1, 1], wants: '<operation>' },
   'clear-data': { words: [1, 1], wants: 'plugin:<name>', switches: ['--yes'] },
 } as const satisfies Record<string, Rule>
@@ -197,22 +199,84 @@ async function runExport(context: Context, held: Held): Promise<ExitCode> {
 /** A line of an impact that says the change would not take effect as it is. */
 const FAULT = /^\s*! /mu
 
+type Asked = Held & Readonly<{ change?: string }>
+
+/** Sends the files and asks what publishing them would do; nothing is published. */
+async function impactOf(
+  context: Context,
+  asked: Asked,
+  directory: string,
+): Promise<Readonly<{ code: ExitCode; operation: string }>> {
+  const { action, output, tenant, newId } = context
+  const operation = newId()
+  const files = await readableFilesOf(directory)
+  if (typeof files === 'string')
+    return {
+      code: localFailure(output, `omne ext ${action}: ${files}; nothing was sent\n`),
+      operation,
+    }
+  const { category, name } = asked
+  const upload = { call: assetCall(context), tenant, operation, capability: { category, name } }
+  const staged = await stageFiles(upload, files)
+  if (staged !== 'staged') return { code: answer(context, staged), operation }
+  const told = await askExtensions(context, 'impact', { ...asked, dir: name }, operation)
+  const code = answer(context, told)
+  return { code: code === 0 && FAULT.test(textOf(told) ?? '') ? 3 : code, operation }
+}
+
+/** The files sent to be asked about hold a place on the server until they are published or given back. */
+const giveBack = (context: Context, upload: string): Promise<CallResult> =>
+  assetCall(context)('discard-asset-upload', { tenant: context.tenant, upload })
+
 async function runImpact(context: Context, held: Held): Promise<ExitCode> {
-  const { values, output, tenant, newId } = context
+  const { values } = context
   const directory = values.get('--dir')
   const change = values.get('--change')
   const asked = { ...held, ...(change !== undefined && { change }) }
   if (directory === undefined) return answer(context, await askExtensions(context, 'impact', asked))
-  const files = await readableFilesOf(directory)
-  if (typeof files === 'string')
-    return localFailure(output, `omne ext impact: ${files}; nothing was sent\n`)
-  const operation = newId()
-  const upload = { call: assetCall(context), tenant, operation, capability: held }
-  const staged = await stageFiles(upload, files)
-  if (staged !== 'staged') return answer(context, staged)
-  const told = await askExtensions(context, 'impact', { ...asked, dir: held.name }, operation)
-  const code = answer(context, told)
-  return code === 0 && FAULT.test(textOf(told) ?? '') ? 3 : code
+  const { code, operation } = await impactOf(context, asked, directory)
+  await giveBack(context, operation)
+  return code
+}
+
+/** Publishes what one commit of a repository holds, when nothing in it is wrong for this omne. */
+async function runAdd(context: Context): Promise<ExitCode> {
+  const { words, values, output, tenant } = context
+  const source = gitSourceOf(words[0] ?? '')
+  if (typeof source === 'string') return usageError(output, `omne ext add: ${source}\n`)
+  const named = values.has('--as') ? capabilityOf(values.get('--as')) : undefined
+  if (values.has('--as') && named === undefined)
+    return usageError(output, missingOption('ext add', '--as <category>:<name>'))
+  const taken = await takeCommit(source)
+  if (typeof taken === 'string') return localFailure(output, `omne ext add: ${taken}\n`)
+  try {
+    const path = values.get('--path') ?? '.'
+    const directory = join(taken.root, path)
+    if (!isInside(path) || !(await isDirectory(directory)))
+      return localFailure(output, `omne ext add: the repository has no directory ${path}\n`)
+    const held = named ?? (await heldIn(directory))
+    if (held === undefined) {
+      const found = await heldUnder(directory, '')
+      const has = found.length === 0 ? '' : ` It has some in: ${found.join(', ')}.`
+      return localFailure(
+        output,
+        `omne ext add: ${path} has no plugin.json and no SKILL.md that names it.${has} Say which with --path <directory>, or what it is with --as <category>:<name>\n`,
+      )
+    }
+    const { code, operation } = await impactOf(context, held, directory)
+    if (code !== 0) {
+      await giveBack(context, operation)
+      return code
+    }
+    const { address, commit } = source
+    const takenFrom = `${address}#${commit}${path === '.' ? '' : ` ${path}`}`
+    const body = { tenant, upload: operation, takenFrom }
+    const done = await assetCall(context)('commit-asset-upload', body)
+    const echo = { operation, capability: `${held.category}:${held.name}` }
+    return done.kind === 'rejected' ? answer(context, done) : report('ext add', done, echo, output)
+  } finally {
+    await taken.dispose()
+  }
 }
 
 async function runInstall(context: Context): Promise<ExitCode> {
@@ -266,7 +330,7 @@ const ABOUT_HELD = {
 
 const ANSWERED: Readonly<
   Record<
-    Exclude<Action, keyof typeof ABOUT_HELD | 'install'>,
+    Exclude<Action, keyof typeof ABOUT_HELD | 'install' | 'add'>,
     (context: Context) => Promise<Outcome>
   >
 > = {
@@ -300,6 +364,7 @@ const ANSWERED: Readonly<
 function runAction(context: Context): Promise<ExitCode> {
   const { action, words, output } = context
   if (action === 'install') return runInstall(context)
+  if (action === 'add') return runAdd(context)
   if (action in ABOUT_HELD) {
     const held = capabilityOf(words[0])
     return held === undefined

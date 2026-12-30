@@ -95,6 +95,7 @@ const publisher = oneOf(
   object({
     kind: { rule: literal('person') },
     through: { rule: text, optional: true, since: 19 },
+    takenFrom: { rule: text, optional: true, since: 19 },
   }),
   object({ kind: { rule: literal('agent') }, session: { rule: text } }),
   object({ kind: { rule: literal('unknown') } }),
@@ -718,8 +719,22 @@ export const assetsProtocol = defineProtocol({
     'commit-asset-upload': {
       delegable: true,
       ...assetWrite,
-      body: ruleCodec(object({ ...ofTenant, upload: { rule: text } })),
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          upload: { rule: text },
+          takenFrom: { rule: text, optional: true, since: 19 },
+        }),
+      ),
       outcomes: publishOutcomes,
+    },
+    /** Gives back an upload that will not be committed. One that is not there is given back already. */
+    'discard-asset-upload': {
+      delegable: true,
+      ...assetWrite,
+      since: 19,
+      body: ruleCodec(object({ ...ofTenant, upload: { rule: text } })),
+      outcomes: { succeeded: empty },
     },
     /** What a create or a commit of this content would answer, with nothing written and the upload kept (AS-38). */
     'check-asset': {

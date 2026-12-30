@@ -1,0 +1,44 @@
+{
+  "name": "@omne-harness/extension-kit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "把登记表冻成一份目录快照，连同核包、类型与模板打成给外部作者的开发包；不发布到 npm",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "assemble": "node dist/assemble.js",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@omne-harness/agent-contract": "workspace:*",
+    "@omne-harness/assets": "workspace:*",
+    "@omne-harness/assets-tools": "workspace:*",
+    "@omne-harness/cli": "workspace:*",
+    "@omne-harness/dispatch-tools": "workspace:*",
+    "@omne-harness/dynamis": "workspace:*",
+    "@omne-harness/json-text": "workspace:*",
+    "@omne-harness/loop-extension-contract": "workspace:*",
+    "@omne-harness/mcp-contract": "workspace:*",
+    "@omne-harness/media-adapters": "workspace:*",
+    "@omne-harness/plugin-host-local": "workspace:*",
+    "@omne-harness/plugin-protocol": "workspace:*",
+    "@omne-harness/plugin-tools": "workspace:*",
+    "@omne-harness/prompt-command-source": "workspace:*",
+    "@omne-harness/shape": "workspace:*",
+    "@omne-harness/skill-contract": "workspace:*",
+    "@omne-harness/tool-contract": "workspace:*"
+  },
+  "devDependencies": {
+    "@omne-harness/repo-toolchain": "catalog:",
+    "@types/node": "catalog:",
+    "esbuild": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
