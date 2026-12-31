@@ -19,6 +19,7 @@ const ALWAYS: readonly RegExp[] = [
   /^\.meta_harness\/optimization\/.+/u,
   /^\.github\/.+/u,
   /^(packages\/[^/]+\/[^/]+|apps\/[^/]+)\/skills\/[^/]+\/(SKILL|references\/[^/]+)\.md$/u,
+  /^tools\/[^/]+\/resources\/(README|plugins\/[^/]+\/skills\/[^/]+\/SKILL)\.md$/u,
   /^packages\/[^/]+\/[^/]+\/agents\/[^/]+\/AGENT\.md$/u,
   /^packages\/[^/]+\/[^/]+\/workflows\/[^/]+\/WORKFLOW\.md$/u,
   /^packages\/[^/]+\/[^/]+\/prompts\/[^/]+\/PROMPT\.md$/u,

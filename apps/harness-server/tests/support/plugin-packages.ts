@@ -21,6 +21,18 @@ export async function uploadAsset(
   files: Readonly<Record<string, string>>,
   operation = `up-${category}-${name}`,
 ) {
+  await stageAsset(assets, tenant, { category, name }, files, operation)
+  return assets['commit-asset-upload']({ tenant, upload: operation })
+}
+
+/** Sends one directory and commits nothing. */
+export async function stageAsset(
+  assets: Assets,
+  tenant: TenantId,
+  { category, name }: Readonly<{ category: string; name: string }>,
+  files: Readonly<Record<string, string>>,
+  operation: string,
+): Promise<void> {
   const encoder = new TextEncoder()
   const begun = await assets['begin-asset-upload']({
     tenant,
@@ -43,5 +55,4 @@ export async function uploadAsset(
     })
     if (sent.outcome !== 'succeeded') throw new Error(`append ${path}: ${sent.outcome}`)
   }
-  return assets['commit-asset-upload']({ tenant, upload: operation })
 }

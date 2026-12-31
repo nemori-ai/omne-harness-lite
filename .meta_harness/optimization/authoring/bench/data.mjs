@@ -17,6 +17,8 @@ export const SETS = {
   stress: ['stress', 'tuning'],
   'heldout-stress': ['stress', 'holdout'],
   late: ['late', 'fresh'],
+  // One task for each way of writing no task of the others stands on.
+  ways: ['ways', 'tuning'],
 }
 const fileOf = ([subset, split]) => join(subset, `${subset}.${split}.jsonl.gz`)
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')

@@ -17,7 +17,14 @@ import {
   tenantCodec,
   type TenantId,
 } from '@omne-harness/legal-identity'
-import { callerOf, LOGIN_WORK_OWNER, loginIdentityOf, loginTextOf, principalOf } from './caller.ts'
+import {
+  callerOf,
+  loginIdentityOf,
+  loginTextOf,
+  principalOf,
+  workOf,
+  type Caller,
+} from './caller.ts'
 
 export type AccessIdentityDependencies = Readonly<{
   operations: IdentityOperations
@@ -72,14 +79,17 @@ export function createAccessIdentity(
     return actor
   }
 
-  const issueFor = (tenant: TenantId, loginText: string): ActForResult => {
+  const issueFor = (
+    tenant: TenantId,
+    who: Pick<Caller, 'loginText' | 'delegate'>,
+  ): ActForResult => {
     try {
       const system = systemPrincipal()
       if (system === undefined) return UNAVAILABLE
       const issued = issuer.issueActingForTenant({
         actor: system,
         tenant,
-        work: { owner: LOGIN_WORK_OWNER, work: loginText },
+        work: workOf(who),
       })
       if ('failure' in issued) return UNAVAILABLE
       return { outcome: 'issued', principal: principalOf(issued.ok) }
@@ -98,18 +108,20 @@ export function createAccessIdentity(
       }
       if (recognition.kind === 'invalid') return DENIED
       if (recognition.kind === 'basis-unavailable') return UNAVAILABLE
+      const { delegate } = recognition
       const login = loginIdentityOf({
+        ...(delegate !== undefined && { delegate }),
         account: recognition.account,
         login: recognition.login,
         loginText: loginTextOf(recognition.login),
         tenant: recognition.tenant,
       })
-      return { outcome: 'identified', login }
+      return { outcome: 'identified', login, ...(delegate !== undefined && { delegated: true }) }
     },
 
     async actFor(login, tenant): Promise<ActForResult> {
       const target = ownTenant(login, tenant)
-      return target === undefined ? DENIED : issueFor(target, callerOf(login).loginText)
+      return target === undefined ? DENIED : issueFor(target, callerOf(login))
     },
 
     async resumeLogin(loginText, tenant): Promise<LoginResult> {
@@ -127,7 +139,7 @@ export function createAccessIdentity(
 
     resume(tenant, loginText): ActForResult {
       const target = tenantCodec.parse(tenant)
-      return target.ok ? issueFor(target.value, loginText) : DENIED
+      return target.ok ? issueFor(target.value, { loginText }) : DENIED
     },
 
     async reportAccess(login): Promise<void> {

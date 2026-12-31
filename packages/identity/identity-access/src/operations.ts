@@ -8,6 +8,7 @@ import type {
 import type { IdentityProtocol } from '@omne-harness/identity-protocol'
 import { parseDuration } from '@omne-harness/utc-instant'
 import { actingOf, callerOf, type Acting } from './caller.ts'
+import { ownLogins } from './own-logins.ts'
 import { withPreferences } from './preferences.ts'
 
 export type IdentityServices = Readonly<{
@@ -109,6 +110,8 @@ export function createIdentityOperations(services: IdentityServices): IdentityOp
     governed(governance => work(governance, actingOf(principal)))
 
   return withPreferences(governed, {
+    ...ownLogins(governed),
+
     async 'register-and-activate'(_call, body) {
       const operations = services.operations()
       if (operations === undefined) return UNAVAILABLE
@@ -146,21 +149,6 @@ export function createIdentityOperations(services: IdentityServices): IdentityOp
           return UNAVAILABLE
       }
     },
-
-    'revoke-login': (call, body) =>
-      governed(async governance => {
-        const outcome = await governance.revokeLogin({
-          login: callerOf(call.principal).login,
-          target: body.targetLoginId,
-        })
-        switch (outcome.kind) {
-          case 'succeeded':
-          case 'no-change':
-            return { outcome: outcome.kind, body: EMPTY }
-          default:
-            return refuse(outcome.kind)
-        }
-      }),
 
     'query-own-valid-logins': call =>
       governed(async governance => {

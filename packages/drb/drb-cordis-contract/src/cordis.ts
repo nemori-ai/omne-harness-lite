@@ -391,7 +391,7 @@ const resourcesContract: Contract = Object.freeze({
     shape: RESOURCE_KIND_SHAPE,
   }),
   trial:
-    'Publish it, then DRB create with a member of your kind: DRB show tells what each of the six answered.',
+    'Publish it, then in a session DRB create with a member of your kind: DRB show tells what each of the six answered.',
   resolve: 'conflict',
   binding: 'run',
   onError:

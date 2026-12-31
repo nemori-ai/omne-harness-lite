@@ -1,4 +1,5 @@
 export { createAccessIdentity, createMemberActing } from './access-identity.ts'
+export { delegationOf } from './caller.ts'
 export { createCallerTokens } from './caller-tokens.ts'
 export type { CallerTokenDependencies } from './caller-tokens.ts'
 export type { AccessIdentityDependencies, MemberActingDependencies } from './access-identity.ts'

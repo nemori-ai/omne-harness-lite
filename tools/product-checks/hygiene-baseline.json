@@ -296,7 +296,7 @@
       },
       "packages/identity/identity-access/src/operations.ts": {
         "count": 1,
-        "longest": 280
+        "longest": 267
       },
       "packages/identity/identity-sql/src/coordination.ts": {
         "count": 1,
@@ -304,15 +304,15 @@
       },
       "packages/identity/identity-sql/src/governance.ts": {
         "count": 1,
-        "longest": 511
+        "longest": 493
       },
       "packages/identity/identity-sql/src/provider.ts": {
         "count": 1,
-        "longest": 243
+        "longest": 242
       },
       "packages/identity/identity/src/testing/governance-double.ts": {
         "count": 1,
-        "longest": 510
+        "longest": 492
       },
       "packages/identity/scrypt/src/gate.ts": {
         "count": 1,

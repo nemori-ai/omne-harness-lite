@@ -35,6 +35,8 @@ export type ToldByClient = Readonly<{
       scopes?: Readonly<{ why: string; note: string }>
       title?: string
       keyFrom?: string | null
+      version?: number
+      revision?: number
     }>
     form?: Readonly<{ gives: string; example: string }>
     dataKeys?: readonly Readonly<{ name: string }>[]
@@ -280,6 +282,8 @@ function clientPoints(clients: readonly ToldByClient[]): readonly KnownPoint[] {
       const title = contract?.title === undefined ? {} : { title: contract.title }
       const keyed = typeof contract?.keyFrom === 'string' ? { keyTitles: labels } : {}
       const rules = contract === undefined ? undefined : clientRulesOf(contract)
+      const { version, revision } = contract ?? {}
+      const declared = version !== undefined && revision !== undefined
       known.set(name, {
         name,
         side: 'client',
@@ -291,6 +295,7 @@ function clientPoints(clients: readonly ToldByClient[]): readonly KnownPoint[] {
         ...closed,
         ...title,
         ...keyed,
+        ...(declared && { version: `${String(version)}.${String(revision)}` }),
       })
     }
   return [...known.values()]

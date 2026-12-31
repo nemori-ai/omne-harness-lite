@@ -6,12 +6,12 @@ import {
 } from '@omne-harness/authorization'
 import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/identity'
 import { tenantCodec, tenantEquals } from '@omne-harness/legal-identity'
-import { classify } from '../authorization/principals.ts'
+import { classify, delegateOf } from '../authorization/principals.ts'
 
 function publishAdmission(principal: unknown, tenant: string): AdmissionInput | undefined {
-  const who = classify(principal)
+  const who = delegateOf(principal) ?? classify(principal)
   const parsed = tenantCodec.parse(tenant)
-  if (who === null || who.column === 'system' || !parsed.ok) return undefined
+  if (who === null || !('work' in who.principal) || !parsed.ok) return undefined
   if (!tenantEquals(who.principal.tenant, parsed.value)) return undefined
   return {
     access: { principal: who.principal, tenant: parsed.value },

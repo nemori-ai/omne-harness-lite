@@ -28,9 +28,11 @@ import {
   type AssetPortrait,
 } from '@omne-harness/assets'
 import type { AssetsProtocol, CreationDetail } from '@omne-harness/assets-protocol'
+import { authorOperations } from './author-operations.ts'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   categoryAsker,
+  type AuthorQuestions,
   type CategoriesPort,
   type ManagementPort,
   type TargetTenantPrincipals,
@@ -49,17 +51,21 @@ type AssetHandlers = Pick<
   | 'begin-asset-upload'
   | 'append-asset-upload'
   | 'commit-asset-upload'
+  | 'discard-asset-upload'
   | 'check-asset'
   | 'read-asset-version'
   | 'set-asset-enabled'
   | 'remove-asset'
   | 'query-asset-operation'
+  | 'ask-extensions'
+  | 'read-package'
 >
 
 export type AssetOperationsInput = Readonly<{
   management: () => ManagementPort | undefined
   categories: () => CategoriesPort | undefined
   principals: TargetTenantPrincipals
+  questions?: AuthorQuestions | undefined
   settingsHolding?:
     | ((
         tenant: string,
@@ -80,10 +86,16 @@ const NAME_REFUSED = Object.freeze({
 
 type Acting = Readonly<{ tenant: string; principal: Principal; face: ManagementPort }>
 
-const publisherView = (publisher: Publisher) =>
-  publisher.kind === 'agent'
-    ? ({ kind: 'agent', session: publisher.session } as const)
-    : ({ kind: publisher.kind } as const)
+const publisherView = (publisher: Publisher) => {
+  if (publisher.kind === 'agent') return { kind: 'agent', session: publisher.session } as const
+  if (publisher.kind === 'unknown') return { kind: 'unknown' } as const
+  const { through, takenFrom } = publisher
+  return {
+    kind: 'person',
+    ...(through !== undefined && { through }),
+    ...(takenFrom !== undefined && { takenFrom }),
+  } as const
+}
 
 function rowView(
   row: AssetRow & { settingsHolding?: Readonly<{ providerId: string; definitionId: string }> },
@@ -698,7 +710,10 @@ function readOperations(
   }
 }
 
-function writeOperations({ acting, withCapability }: Seat): Omit<AssetHandlers, ReadName> {
+function writeOperations({
+  acting,
+  withCapability,
+}: Seat): Omit<AssetHandlers, ReadName | 'ask-extensions' | 'read-package'> {
   return {
     async 'create-asset'(call, body) {
       const a = await acting(call.principal, body.tenant)
@@ -744,8 +759,19 @@ function writeOperations({ acting, withCapability }: Seat): Omit<AssetHandlers, 
     async 'commit-asset-upload'(call, body) {
       const a = await acting(call.principal, body.tenant)
       if ('outcome' in a) return a
-      const outcome = await write(() => a.face.createFromUpload({ ...a, operationId: body.upload }))
+      const { upload, takenFrom } = body
+      const outcome = await write(() =>
+        a.face.createFromUpload({ ...a, operationId: upload, takenFrom }),
+      )
       return 'outcome' in outcome ? outcome : committed(outcome)
+    },
+    async 'discard-asset-upload'(call, body) {
+      const a = await acting(call.principal, body.tenant)
+      if ('outcome' in a) return a
+      const outcome = await write(() => a.face.discardUpload({ ...a, operationId: body.upload }))
+      if ('outcome' in outcome) return outcome
+      if (outcome.kind === 'denied') return DENIED
+      return outcome.kind === 'unavailable' ? UNAVAILABLE : { outcome: 'succeeded', body: {} }
     },
     async 'set-asset-enabled'(call, body) {
       const a = await acting(call.principal, body.tenant)
@@ -768,5 +794,9 @@ function writeOperations({ acting, withCapability }: Seat): Omit<AssetHandlers, 
 
 export function createAssetOperations(input: AssetOperationsInput): AssetHandlers {
   const seat = seatOf(input)
-  return { ...readOperations(input, seat), ...writeOperations(seat) }
+  return {
+    ...readOperations(input, seat),
+    ...writeOperations(seat),
+    ...authorOperations(input.principals, input.questions),
+  }
 }

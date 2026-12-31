@@ -16,7 +16,6 @@ import {
   type InvitationTermsSource,
   type IssueLoginOutcome,
   type LoginRecognition,
-  type LoginTerms,
   type LoginTermsSource,
   type RegisterAndActivateOutcome,
   type RoleRef,
@@ -53,6 +52,7 @@ import {
 import { addDuration, isPositive } from './deadline.ts'
 import { governanceOver } from './governance.ts'
 import {
+  delegateOf,
   newLoginProof,
   operationKey,
   randomIdentifiers,
@@ -71,8 +71,8 @@ import {
   IdentitySqlResultUnknown,
   readReason,
   unavailable,
+  type TermsBasis,
   type TimeBasis,
-  type Unavailable,
 } from './result.ts'
 import {
   HANDLERS,
@@ -117,7 +117,6 @@ export type IdentitySql = Readonly<{
 
 export { IdentitySqlResultUnknown }
 
-type TermsBasis = Readonly<{ kind: 'read'; terms: LoginTerms }> | Unavailable
 type Comparison = 'match' | 'mismatch' | Readonly<{ unavailable: string }>
 type Recall = 'committed' | 'not-committed' | 'unknown'
 
@@ -569,16 +568,14 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     if (output.login.revoked) return INVALID
     const time = await readTime(record.issuedAt.value)
     if (time.kind !== 'read') return time
-    if (
-      compareInstants(time.instant, record.maxDeadline.value) >= 0 ||
-      compareInstants(time.instant, record.idleDeadline.value) >= 0
-    )
-      return INVALID
+    const past = (deadline: Instant) => compareInstants(time.instant, deadline) >= 0
+    if (past(record.maxDeadline.value) || past(record.idleDeadline.value)) return INVALID
     return Object.freeze({
       kind: 'recognized',
       account: record.account.value,
       login: record.login.value,
       tenant: record.tenant.value,
+      ...delegateOf(loginProof),
     })
   }
 
@@ -597,6 +594,7 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     {
       stopped: () => stopped,
       readTime: () => readTime(),
+      readTerms,
       commit,
       writeMembership: coordination.writeMembership,
       query: identity => storage.query(identity),

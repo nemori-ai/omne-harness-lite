@@ -1,4 +1,9 @@
-import type { AnswerOf, LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
+import type {
+  AccessContribution,
+  AnswerOf,
+  LoginIdentity,
+  Principal,
+} from '@omne-harness/access-cordis-contract'
 import type {
   HandedEntry,
   Offered,
@@ -144,6 +149,17 @@ export interface PluginStock {
     asker: Asker,
     asked: Readonly<{ operationId: string; name: string; version: string; replace: boolean }>,
   ): Promise<StockAnswer>
+}
+
+export type PointsQuestion = Parameters<
+  AccessContribution<PluginProtocol>['operations']['ask-points']
+>[1]
+export type Said =
+  | Readonly<{ kind: 'said' | 'refused'; text: string }>
+  | Readonly<{ kind: 'unavailable' }>
+
+export interface PointQuestions {
+  ask(asker: Asker, asked: Pick<PointsQuestion, 'command' | 'params'>): Promise<Said>
 }
 
 export type OperatorRowStanding = Readonly<{
