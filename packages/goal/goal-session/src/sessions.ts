@@ -23,7 +23,7 @@ import {
   startText,
 } from './inputs.ts'
 import type { SessionCalls } from './ports.ts'
-import { encodePosition } from './positions.ts'
+import { encodePosition } from '@omne-harness/session-reading'
 import { GOAL_SOURCES } from './sources.ts'
 
 type Mended = NonNullable<Extract<AfterExecution, { kind: 'over' }>['broke']>

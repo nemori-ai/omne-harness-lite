@@ -164,7 +164,9 @@ function layerRules(input: PermissionEvaluation): PermissionRule[] {
 }
 function knownRules(input: PermissionEvaluation) {
   const defaults =
-    input.declaration.kind === 'available' ? [input.declaration.definition.defaultRule] : []
+    input.declaration.kind === 'available'
+      ? [permissionLayerRule(input.declaration.definition.defaultRule, input.target)]
+      : []
   return [...defaults, ...layerRules(input)]
 }
 function activeProhibition(input: PermissionEvaluation): boolean {

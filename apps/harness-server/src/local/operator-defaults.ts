@@ -4,6 +4,7 @@ import { officialPluginRows } from '../official-rows.ts'
 import { TRANSCRIPTION_CONSUMER } from '@omne-harness/media-engine-transcribe'
 import { MODELS_ASKER_CONSUMER, MODELS_CONSUMER } from '@omne-harness/model-tools'
 import { z } from 'zod'
+import { executionHost, sandboxRowsOf } from './operator-execution.ts'
 import { pathsOf, type ServerLocations } from './locations.ts'
 import {
   isSecretName,
@@ -15,6 +16,7 @@ import {
 import { DEFAULT_COMPACTION_BINDING } from '../assembly/compaction-provider.ts'
 import { HANDOFF, MAX_LOOP_CALLS } from '../assembly/run-length.ts'
 import { SEARCH_RANKING } from '../entry/search-ranking.ts'
+import { VECTOR_BYTES_OF_A_CALL } from '../model/vector-bytes.ts'
 import { mediaConfig, publishMaxBytesOf } from '../rows/media/config.ts'
 
 export const DEFAULT_READINESS_TIMEOUT_MS = 60_000
@@ -30,6 +32,7 @@ export const MODEL_TRANSPORT_LIMITS = {
   connectTimeoutMs: 10_000,
   connectRetry: { backoffMs: [500, 1000] },
   maxDecisionBytes: 524_288,
+  maxVectorBytes: VECTOR_BYTES_OF_A_CALL,
   maxProductBytes: 20_971_520,
   maxDownloadBytes: 268_435_456,
   maxRequestBytes: 'per-model',
@@ -223,6 +226,7 @@ const PREPARATION = {
   maxCitedCalls: 1_024,
   generationDeadlineMs: 900_000,
   generationSendWithinMs: 900_000,
+  maxVectorBytes: VECTOR_BYTES_OF_A_CALL,
   openai: FAMILY,
   anthropic: FAMILY,
   qwen: FAMILY,
@@ -769,17 +773,10 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Code: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, ...LOCAL_PROGRAM_LIMITS },
 })
 
-/** With a browser of its own the agent has no business in the browsers of the person. */
-const WEB_ELSEWHERE = {
-  what: { opens: 'web-addresses' },
-  words: 'Web pages are read with the Browser tool here.',
-} as const
-
-const LOCAL_SENT_PARTS = { heldBytes: 64 * 1024 * 1024, keepMs: 10 * 60 * 1000 }
-
 const LOCAL_PLUGIN_READS = { maxConcurrent: 32, perTenant: 16, perCall: 8, waitMs: 15_000 }
 
 const LOCAL_OVERWRITTEN = { retainedBytes: 256 * 1024 * 1024, keepMs: 14 * 24 * 60 * 60 * 1000 }
+const LOCAL_SENT_PARTS = { heldBytes: 64 * 1024 * 1024, keepMs: 10 * 60 * 1000 }
 
 const workspaceRow = (
   { storageRoot }: Pick<ServerLocations, 'storageRoot'>,
@@ -791,38 +788,6 @@ const workspaceRow = (
   copiesDirectory: path.join(storageRoot, 'workspace-copies'),
   sentParts: LOCAL_SENT_PARTS,
   pluginReads: LOCAL_PLUGIN_READS,
-})
-
-const executionHost = (
-  stateDirectory: string,
-  path: ReturnType<typeof pathsOf>,
-  {
-    browserHost,
-    browserProxy,
-    computerHelper,
-    computerTenant,
-  }: Pick<ServerSettings, 'browserHost' | 'browserProxy' | 'computerHelper' | 'computerTenant'>,
-) => ({
-  stateDirectory,
-  overwritten: LOCAL_OVERWRITTEN,
-  ...(browserHost === undefined
-    ? {}
-    : {
-        browser: {
-          executable: browserHost,
-          ...(browserProxy === undefined ? {} : { proxy: browserProxy }),
-        },
-      }),
-  ...(computerHelper === undefined
-    ? {}
-    : {
-        computer: {
-          helper: computerHelper,
-          stopped: path.join(stateDirectory, 'computer-stopped.json'),
-          ...(computerTenant === undefined ? {} : { tenant: computerTenant }),
-          exclusions: browserHost === undefined ? [] : [WEB_ELSEWHERE],
-        },
-      }),
 })
 
 /** The largest file `Files` publishes, from the product limits of the media row of the distribution. */
@@ -953,7 +918,13 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('canvas') ? ([['canvas', { policy: CANVAS_POLICY }]] as const) : []),
     ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
     ...(rows.has('workspace') ? ([['workspace', workspaceRow(locations, path)]] as const) : []),
-    ['execution-host', executionHost(locations.hostFilesDir, path, settings)],
+    ['execution-host', executionHost(locations.hostFilesDir, path, settings, LOCAL_OVERWRITTEN)],
+    ...sandboxRowsOf(
+      rows,
+      locations,
+      [settings.workspace, workspaceRow(locations, path).copiesDirectory],
+      path,
+    ),
     [
       'loop-extension',
       {

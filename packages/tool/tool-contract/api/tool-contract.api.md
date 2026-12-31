@@ -19,6 +19,7 @@
 - `CommandCallEncoding` · `command-call.d.ts`
 - `CommandCallRejection` · `command-call.d.ts`
 - `CommandShape` · `command-call.d.ts`
+- `CommandStanding` · `gates.d.ts`
 - `CommandTable` · `command-call.d.ts`
 - `ConsumerRef` · 包 `@omne-harness/exchange-refs`
 - `ContentPage` · `custody.d.ts`
@@ -56,6 +57,7 @@
 - `ProgramTools` · `program.d.ts`
 - `ProtocolIdentity` · `records.d.ts`
 - `QueuePosition` · `records.d.ts`
+- `REACH_GATE` · `gates.d.ts`
 - `RawOutput` · `custody.d.ts`
 - `ReleaseDescription` · `release-detail.d.ts`
 - `ReleaseDetail` · `release-detail.d.ts`
@@ -210,6 +212,7 @@
 - `commandGateOf` · `gates.d.ts`
 - `commandGatesOf` · `gates.d.ts`
 - `commandMenu` · `command-call.d.ts`
+- `commandStandingOf` · `gates.d.ts`
 - `declaredReturn` · `return-description.d.ts`
 - `decodeCommandCallText` · `command-call.d.ts`
 - `decodeResidentKey` · `resident-key.d.ts`
@@ -228,6 +231,7 @@
 - `pinnedRoots` · `call-directory.d.ts`
 - `programToolsOf` · `program.d.ts`
 - `projectResidentReferences` · `resident-key.d.ts`
+- `reachGateOf` · `gates.d.ts`
 - `readSecretReference` · `secret-reference.d.ts`
 - `readToolOperationRef` · `reference.d.ts`
 - `releaseRowsOf` · `release-detail.d.ts`
@@ -2205,6 +2209,7 @@ export type ToolGovernance = Readonly<{
 export type ToolCommandBackground = Readonly<{
     unless: readonly string[];
     start?: 'launch';
+    afterMs?: number;
 }>;
 export type ToolProgramAccess = Readonly<{
     kind: 'open';
@@ -2220,6 +2225,12 @@ export type ToolGate = Readonly<{
     default: ToolGateDefault;
     ceiling?: ToolGateCeiling;
     targeted?: true;
+    known?: readonly string[];
+    on?: Readonly<{
+        layers: readonly string[];
+        without?: string;
+    }>;
+    refusedFor?: 'session';
 }>;
 export type ToolCommandReleaseDetail = Readonly<{
     kind: string;
@@ -2231,15 +2242,18 @@ export type ToolGateSelection = Readonly<{
         value: string;
         gate: string;
     }>[];
+    given?: string;
     otherwise?: string;
 }>;
 export type ToolCommandRelease = Readonly<{
     gate: string | null;
+    under?: string;
     detail?: ToolCommandReleaseDetail;
     target?: true;
 }> | Readonly<{
     gates: readonly string[];
     select: ToolGateSelection;
+    under?: string;
     detail?: ToolCommandReleaseDetail;
     target?: true;
 }>;
@@ -2269,6 +2283,7 @@ export type ToolImplementationShape = Readonly<{
     program?: ToolProgramAccess;
     conditions?: ToolCallConditions;
     readOnly?: boolean;
+    connects?: readonly string[];
 }> | Readonly<{
     kind: 'commands';
     encoding: CommandCallEncoding;
@@ -2900,11 +2915,12 @@ export type FillValue = {
 
 ```ts
 import type { JsonValue } from '@omne-harness/json-text';
-import type { FixedToolRequest } from './definitions.ts';
+import type { FixedToolRequest, ToolGate } from './definitions.ts';
 import type { ToolCapabilityIdentity } from './entry-source.ts';
 import type { ToolActionGate } from './gates.ts';
 import type { Access, Adoption, CallAccess, ConsumerRef, ToolCallId, ToolOperationId, ToolResultVersion } from './identity.ts';
 import type { InvocationAccess, ToolInvokeRequest, ToolDefiniteFailure, ToolInvokeOutcome } from './operations.ts';
+import type { ReleaseTarget } from './release-detail.ts';
 import type { ToolStartRecord } from './ports.ts';
 import type { Reply } from './results.ts';
 export type ToolForwardedResult<P> = InvocationAccess<P> & Readonly<{
@@ -2929,13 +2945,15 @@ export type ToolActionTarget = Readonly<{
     command: string | null;
     effectiveArguments: string;
     gate: ToolActionGate;
-    target?: true;
+    under?: ToolGate;
+    target?: true | ReleaseTarget;
 }>;
 export type ToolCallAction = Readonly<{
     kind: 'own';
     gate: ToolActionGate;
+    under?: ToolGate;
     capability?: ToolCapabilityIdentity;
-    target?: true;
+    target?: true | ReleaseTarget;
 }> | Readonly<{
     kind: 'carried';
     carrier: Readonly<{
@@ -2949,6 +2967,9 @@ export type ToolCallAction = Readonly<{
     gate: ToolActionGate;
     field: string;
     reason: string;
+}> | Readonly<{
+    kind: 'nowhere';
+    why: string;
 }>;
 export interface ToolActionResolution<P> {
     resolve(input: Access<P> & Readonly<{
@@ -3006,20 +3027,31 @@ export interface ToolForwardRuntime<P> {
 ## 声明文件 `gates.d.ts`
 
 ```ts
-import type { ToolDefinition, ToolGate, ToolImplementationShape } from './definitions.ts';
+import type { ToolGate, ToolImplementationShape } from './definitions.ts';
 export declare const IMPLICIT_TOOL_GATE: ToolGate;
+export declare const REACH_GATE = "network";
 export type ToolActionGate = Readonly<{
     kind: 'gate';
     gate: ToolGate;
 }> | Readonly<{
     kind: 'ungated';
 }>;
+export type CommandStanding = Readonly<{
+    gate: ToolActionGate;
+    under?: ToolGate;
+    layers: readonly string[] | null;
+}> | 'nowhere';
 export declare function toolGatesOf(shape: ToolImplementationShape): readonly [
     ToolGate,
     ...ToolGate[]
 ];
-export declare function commandGateOf(definition: Pick<ToolDefinition, 'kind'> & ToolImplementationShape, command: string | null, named: readonly string[], effectiveArguments?: string): ToolActionGate;
-export declare function commandGatesOf(definition: Pick<ToolDefinition, 'kind'> & ToolImplementationShape, command: string | null, named: readonly string[]): readonly ToolActionGate[];
+export declare function commandStandingOf(definition: ToolImplementationShape, command: string | null, named: readonly string[], effectiveArguments: string | undefined, given: readonly string[] | null): CommandStanding;
+export declare function commandGateOf(definition: ToolImplementationShape, command: string | null, named: readonly string[], effectiveArguments?: string): ToolActionGate;
+export declare function commandGatesOf(definition: ToolImplementationShape, command: string | null, named: readonly string[]): readonly ToolActionGate[];
+export declare function reachGateOf(definition: ToolImplementationShape, command: string | null): Readonly<{
+    gate: ToolGate;
+    under?: ToolGate;
+}> | undefined;
 ```
 
 ## 声明文件 `identity.d.ts`
@@ -3098,11 +3130,11 @@ export type { CommandCall, CommandCallEncoding, CommandCallRejection, CommandSha
 export { describeCall, type CallDescription } from './call-description.ts';
 export { callLabel } from './call-label.ts';
 export { toolDeclarationOf, type ToolDeclarationText } from './declaration.ts';
-export { IMPLICIT_TOOL_GATE, commandGateOf, commandGatesOf, toolGatesOf } from './gates.ts';
+export { IMPLICIT_TOOL_GATE, REACH_GATE, commandGateOf, commandGatesOf, commandStandingOf, reachGateOf, toolGatesOf, } from './gates.ts';
 export { isReadOnlyCall } from './read-only.ts';
 export { releaseRowsOf } from './release-detail.ts';
 export type { ReleaseDescription, ReleaseDetail, ReleaseDetailAnswer, ReleaseDetailPolicy, ReleaseRow, ReleaseTarget, ReleaseTargetReading, ToolReleaseDescriber, ToolReleaseDetails, ToolReleaseTargeter, } from './release-detail.ts';
-export type { ToolActionGate } from './gates.ts';
+export type { CommandStanding, ToolActionGate } from './gates.ts';
 export type { ToolCallLabel } from './call-label.ts';
 export { toolsCapabilityOf } from './tools-capability.ts';
 export { programToolsOf } from './program.ts';
@@ -3147,14 +3179,7 @@ export declare const toolDeclarations: Check<ToolDeclarations>;
 export declare const commandName: Check<string>;
 export declare const commandSummary: Check<string>;
 export declare const implementationDeclaration: Check<ToolImplementationDeclaration>;
-export declare const toolGates: Check<readonly ({
-    readonly id: string;
-    readonly title: string;
-    readonly default: "ask" | "auto" | "deny";
-} & Partial<{
-    readonly ceiling: "ask" | "deny";
-    readonly targeted: true;
-}>)[]>;
+export declare const toolGates: Check<readonly ToolGate[]>;
 export declare const commandRelease: Check<ToolCommandRelease>;
 export declare const commandModalities: Check<readonly Modality[]>;
 export declare const callConditions: Check<readonly string[]>;
@@ -3164,6 +3189,7 @@ export declare function unknownGateAt(gates: readonly Pick<ToolGate, 'id' | 'tar
     field: string;
     reason: string;
 }> | undefined;
+export declare const connects: Check<readonly string[]>;
 export declare const toolDefinition: Check<ToolDefinition>;
 export declare function judgeImplementationFacts(value: unknown): Outcome<ToolImplementationFacts, Readonly<{
     field: string;
@@ -4609,6 +4635,7 @@ export declare function defineFunctionTool<E, B extends ContentBlock>(input: Rea
     conditions?: ToolCallConditions;
     program?: ToolProgramAccess;
     readOnly?: boolean;
+    connects?: readonly string[];
 }>): Outcome<ToolImplementation<E, B>, Rejection>;
 export declare function defineCommandTool<E, B extends ContentBlock>(input: Readonly<{
     implementation: ToolImplementationDeclaration;
@@ -5263,6 +5290,7 @@ export type ScriptToolPublishFacts = Readonly<{
     name: string;
     deployed: boolean;
     refused: string | null;
+    connects?: readonly string[];
 }>;
 export type Told = Readonly<{
     lines: readonly ImpactLine[];
@@ -5310,6 +5338,7 @@ export type ScriptConstruction = Readonly<{
     }>;
     effect: 'read' | 'write';
     timeoutMs: number;
+    connects: readonly string[];
 }>;
 type Read<Value> = Outcome<Value, Readonly<{
     reason: string;

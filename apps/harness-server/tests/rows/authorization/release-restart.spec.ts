@@ -110,7 +110,7 @@ const echoOnce = toolCallsByRequest(asked => {
   const call = JSON.stringify({
     command: 'execute',
     intent: 'test call',
-    params: { script: 'echo open-done' },
+    params: { script: 'echo open-done', outside: 'host' },
   })
   return [{ id: 'call_open_0', tool: 'Shell', arguments: call }]
 })

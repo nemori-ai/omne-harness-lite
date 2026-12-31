@@ -1,7 +1,13 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import type { LoopNamedCall } from '@omne-harness/agent-contract'
-import { decisionAnswersBlock, type NamedCallPorts } from '@omne-harness/model-contract'
+import {
+  decisionAnswersBlock,
+  embeddingsBlock,
+  packVector,
+  rankingBlock,
+  type NamedCallPorts,
+} from '@omne-harness/model-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { createLoopNamedCalls } from '../src/named-calls.ts'
 
@@ -25,6 +31,8 @@ function world(over: Partial<Record<keyof NamedCallPorts<unknown>, unknown>> = {
     decisions: preparing('decisions'),
     generations: preparing('generation'),
     lives: preparing('live'),
+    embeddings: preparing('embedding'),
+    reranks: preparing('rerank'),
     ...over,
   } as unknown as NamedCallPorts<unknown>
   const gated: unknown[] = []
@@ -60,6 +68,14 @@ const decide: LoopNamedCall = {
 const generate: LoopNamedCall = {
   command: 'generate',
   fields: { model: 'g-1', parameters: { prompt: 'a cat' } },
+}
+const embed: LoopNamedCall = {
+  command: 'embed',
+  fields: { model: 'e-1', items: ['a', 'b', 'c'], purpose: 'document' },
+}
+const rerank: LoopNamedCall = {
+  command: 'rerank',
+  fields: { model: 'r-1', query: 'q', documents: ['a', 'b'], top: 2 },
 }
 const live: LoopNamedCall = {
   command: 'live',
@@ -108,6 +124,88 @@ describe('the gate a named call of a loop is judged by', () => {
       { command: 'chat', params: { model: 'm-1', prompt: 'hi' } },
       { command: 'chat', params: { model: 'm-1', prompt: 'hi', output: { type: 'object' } } },
     ])
+  })
+})
+
+describe('a named call that reads items', () => {
+  const formed = async (call: LoopNamedCall, over = {}) => {
+    const { calls, prepared, gated } = world(over)
+    calls.gate(call)
+    return { answer: await calls.form({ ...(at as object), call } as never), prepared, gated }
+  }
+
+  it('is gated and formed by the fields of its node, whole', async () => {
+    const placing = await formed(embed)
+    expect(placing.gated).toEqual([{ command: 'embed', params: embed.fields }])
+    expect(placing.answer).toMatchObject({ ok: { kind: 'formed', request: { kind: 'embedding' } } })
+    expect(placing.prepared).toMatchObject([
+      {
+        principal: 'p',
+        tenant: 't',
+        model: 'e-1',
+        ask: { purpose: 'document', items: ['a', 'b', 'c'].map(text => [{ kind: 'text', text }]) },
+      },
+    ])
+    const ranking = await formed(rerank)
+    expect(ranking.gated).toEqual([{ command: 'rerank', params: rerank.fields }])
+    expect(ranking.prepared).toMatchObject([
+      { model: 'r-1', ask: { query: [{ kind: 'text', text: 'q' }], top: '2' } },
+    ])
+  })
+
+  it('is refused in words where its fields are none of the call, and waits where Model is away', async () => {
+    const odd = { ...embed, fields: { ...embed.fields, items: [7] } }
+    const refused = await formed(odd)
+    expect(refused.answer).toMatchObject({
+      ok: { kind: 'refused', text: expect.stringMatching(/^items\.0/u) },
+    })
+    expect(refused.prepared).toEqual([])
+    const away = await formed(rerank, { reranks: () => undefined })
+    expect(away.answer).toMatchObject({ failure: { kind: 'unavailable' } })
+  })
+
+  it('answers what a reader is told, and never a vector (MD-100)', () => {
+    const { calls } = world()
+    const done = { kind: 'completed', reason: 'stop' }
+    const vectors = [
+      [1, 0],
+      [0, 1],
+      [1, 0.1],
+    ].map(numbers => packVector(numbers)!)
+    const read = (call: LoopNamedCall, block: unknown) =>
+      calls.read({
+        call,
+        termination: done,
+        parts: [{ kind: 'sealed', block, trims: [] }],
+      } as never)
+    const block = embeddingsBlock({
+      space: { name: 'one', dimensions: '2' },
+      form: 'single',
+      vectors,
+    })
+    const placed = read(embed, block)
+    expect(placed).toEqual({
+      ok: true,
+      space: 'one',
+      dimensions: 2,
+      items: 3,
+      closest: [
+        { items: [0, 2], similarity: 0.995 },
+        { items: [1, 2], similarity: 0.0995 },
+        { items: [0, 1], similarity: 0 },
+      ],
+    })
+    for (const vector of vectors) expect(JSON.stringify(placed)).not.toContain(vector)
+    const ranking = [
+      { document: 1, score: 0.9 },
+      { document: 0, score: 0.1 },
+    ]
+    expect(read(rerank, rankingBlock(ranking))).toEqual({ ok: true, ranking })
+    expect(read(rerank, block)).toEqual({
+      ok: false,
+      failed: true,
+      text: 'what r-1 gave cannot be read.',
+    })
   })
 })
 

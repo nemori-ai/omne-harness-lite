@@ -57,6 +57,8 @@ const KINDS: Readonly<Record<string, readonly [glyph: string, words: string]>> =
   chat: ['chat', '模型调用（对话）'],
   decide: ['decide', '模型调用（选一个）'],
   generate: ['generate', '生成'],
+  embed: ['alike', '模型调用（找相近）'],
+  rerank: ['ranked', '模型调用（排先后）'],
   live_open: ['call', '接通'],
   live_say: ['speak', '说'],
   live_end: ['hangup', '挂断'],

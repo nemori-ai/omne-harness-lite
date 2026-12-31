@@ -24,8 +24,7 @@ const isExecutable = (path: string) =>
   )
 
 /** Where the build of this package puts the programs it carries: only beside the built modules. */
-const carried = (name: string) =>
-  fileURLToPath(new URL(`../macos-programs/${name}`, import.meta.url))
+const OWN_PROGRAMS = new URL('../macos-programs/', import.meta.url)
 
 export type NativeProgramSource = (() => Promise<NativeProgram>) &
   Readonly<{
@@ -35,12 +34,17 @@ export type NativeProgramSource = (() => Promise<NativeProgram>) &
 
 /** Finds a program for every use of it: the one this package carries, or one made here from its source, made again
  *  when the place it was made in has been cleared. */
-export function nativeProgram(name: string, source: string, cache: string): NativeProgramSource {
+export function nativeProgram(
+  name: string,
+  source: string,
+  cache: string,
+  programs: URL = OWN_PROGRAMS,
+): NativeProgramSource {
+  const carried = fileURLToPath(new URL(name, programs))
   let making: Promise<NativeProgram> | undefined
   let isCarriedGood = true
   const make = async (): Promise<NativeProgram> => {
-    if (isCarriedGood && (await isExecutable(carried(name))))
-      return { kind: 'ready', path: carried(name) }
+    if (isCarriedGood && (await isExecutable(carried))) return { kind: 'ready', path: carried }
     const cacheRoot = join(tmpdir(), cache)
     const tools = { cacheRoot, xcodeSelect: '/usr/bin/xcode-select', cc: '/usr/bin/cc' }
     return compileNativeProgram(tools, name, source).catch(() => ({
@@ -59,7 +63,7 @@ export function nativeProgram(name: string, source: string, cache: string): Nati
   }
   const spoiled = async (path: string) => {
     making = undefined
-    if (path === carried(name)) isCarriedGood = false
+    if (path === carried) isCarriedGood = false
     else await rm(path, { force: true })
   }
   return Object.assign(find, { spoiled })

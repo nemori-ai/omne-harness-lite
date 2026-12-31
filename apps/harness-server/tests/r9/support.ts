@@ -141,6 +141,7 @@ export function modelRowsOperatorConfig(options: {
     maxCitedCalls: 1_024,
     generationDeadlineMs: 900_000,
     generationSendWithinMs: 900_000,
+    maxVectorBytes: 393_216,
     openai: family,
     anthropic: structuredClone(family),
     qwen: structuredClone(family),
@@ -259,12 +260,14 @@ export function modelRowsOperatorConfig(options: {
         openrouter: options.modelRoute ?? UNUSED_MODEL_ROUTE,
         openai: options.modelRoute ?? UNUSED_MODEL_ROUTE,
         fal: options.modelRoute ?? UNUSED_MODEL_ROUTE,
+        jina: options.modelRoute ?? UNUSED_MODEL_ROUTE,
       },
       transportLimits: {
         connectTimeoutMs: 5000,
         connectRetry: { backoffMs: [500, 1000] },
         maxErrorBodyBytes: 4096,
         maxDecisionBytes: 524_288,
+        maxVectorBytes: 393_216,
         maxProductBytes: 20_971_520,
         maxRequestBytes: 10_485_760,
         json: {
@@ -299,6 +302,7 @@ const TEST_DEPLOYMENT_KEYS: Readonly<Record<string, string>> = {
   openrouter: TEST_DEPLOYMENT_KEY,
   openai: TEST_OPENAI_DEPLOYMENT_KEY,
   fal: 'r9-test-fal-factory-secret',
+  jina: 'r9-test-jina-factory-secret',
 }
 
 export function seedTestVault(path: string): string {
@@ -503,6 +507,16 @@ export const CLOSED_CALENDAR_SOURCES: Readonly<Record<string, string>> = Object.
   ),
 )
 
+/** As the operator defaults lay it out, below the state of this test. */
+export const sandboxAt = (storageRoot: string) => ({
+  own: { roots: [storageRoot], shown: [], worked: [join(storageRoot, 'workspace-copies')] },
+  installed: [join(dirname(storageRoot), 'assets')],
+  stateDirectory: `${storageRoot}-sandbox/host`,
+  cacheDirectory: `${storageRoot}-sandbox/cache`,
+  connectionsDirectory: `${storageRoot}-sandbox/connections`,
+  upstream: 'none',
+})
+
 export function operatorLayer(options: {
   storageRoot: string
   port: number
@@ -547,6 +561,7 @@ export function operatorLayer(options: {
       { kind: 'replace', id: 'model-host', config: model.host },
       { kind: 'replace', id: 'model-records', config: model.records },
       { kind: 'replace', id: 'tool-host', config: { construction: tools.construction } },
+      { kind: 'replace', id: 'execution-sandbox', config: sandboxAt(options.storageRoot) },
       {
         kind: 'replace',
         id: 'tool-bindings',

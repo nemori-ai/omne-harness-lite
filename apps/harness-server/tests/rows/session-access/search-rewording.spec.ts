@@ -87,38 +87,42 @@ it('asks nobody where the deployment turned it off, or no model tools stand', ()
   expect(searchRewordingConfig.safeParse({ model: '', words: 0 }).success).toBe(false)
 })
 
-const passages = ['a', 'b', 'c'].map(match => ({ before: '', match, after: '' }))
-const ordering = (best: unknown): Asked => ({
+const passages = ['a', 'b', 'c'].map(match => ({ before: 'the ', match, after: '.' }))
+const ranked = (documents: readonly number[]): Asked => ({
   kind: 'done',
-  value: { reply: JSON.stringify({ best }) },
+  value: { model: 'a/b', ranking: documents.map(document => ({ document, score: -document })) },
 })
 const on = async () => true
 
-it('puts passages in the order a model gives, for whoever has it on', async () => {
-  const { ctx, ask } = asker(ordering([3]))
+it('puts passages in the order a rerank model gives, for whoever has it on', async () => {
+  const { ctx, ask, made } = asker(ranked([2, 0, 1]))
   const config = searchRereadingConfig.parse({ model: 'a/b', hits: 2, waitMs: 5 })
   const rereading = searchRereading(ctx, config, async tenant => tenant === asking.tenant)!
   expect([await rereading.reads(asking.tenant), await rereading.reads('other' as never)]).toEqual([
     2, 0,
   ])
   expect(await rereading.reread({ ...asking, passages })).toEqual([2, 0, 1])
-  const [command, input, waitMs] = ask.mock.calls[0]!
-  expect([command, waitMs]).toEqual(['chat', 5])
-  expect(input).toMatchObject({ model: 'a/b', reasoningEffort: 'low' })
-  expect(JSON.parse((input as { prompt: string }).prompt)).toMatchObject({ looked_for: '邮箱' })
+  expect(made.mock.calls[0]![0]).toMatchObject({ principal: 'the work', tenant: 't' })
+  const documents = ['the a.', 'the b.', 'the c.']
+  expect(ask.mock.calls).toEqual([['rerank', { model: 'a/b', query: '邮箱', documents }, 5]])
 })
 
 it.each([
-  { kind: 'unavailable', why: 'slow' },
-  { kind: 'refused', why: 'no such model' },
-  { kind: 'done', value: { reply: '{"best":[1' } },
-] satisfies Asked[])('gives no order when the call ends as %j', async answer => {
-  const { ctx } = asker(answer)
-  const rereading = searchRereading(ctx, searchRereadingConfig.parse(undefined), on)!
-  expect(await rereading.reread({ ...asking, passages })).toBeNull()
-})
+  [{ kind: 'unavailable', why: 'slow' }, 0],
+  [{ kind: 'unknown' }, 0],
+  [{ kind: 'refused', why: 'no such model' }, 1],
+] satisfies [Asked, number][])(
+  'gives no order when the call ends as %j',
+  async (answer, warnings) => {
+    const { ctx, warned } = asker(answer)
+    const rereading = searchRereading(ctx, searchRereadingConfig.parse(undefined), on)!
+    expect(await rereading.reread({ ...asking, passages })).toBeNull()
+    expect(warned).toHaveBeenCalledTimes(warnings)
+    expect(await rereading.reread({ ...asking, tenant: 'other' as never, passages })).toBeNull()
+  },
+)
 
 it('is there for nobody where the deployment names no model for it', () => {
-  const { ctx } = asker(ordering([]))
+  const { ctx } = asker(ranked([]))
   expect(searchRereading(ctx, searchRereadingConfig.parse(null), on)).toBeUndefined()
 })

@@ -601,6 +601,8 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'modelDecisionPreparation',
       'modelLivePreparation',
       'modelGenerationPreparation',
+      'modelEmbeddingPreparation',
+      'modelRerankPreparation',
     ],
     injects: ['modelCommands', 'modelTokenizers'],
   },
@@ -722,6 +724,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'execution-files': { injects: ['executionEnvironment'] },
   'execution-command': { injects: ['executionEnvironment'] },
   'execution-program': { injects: ['executionEnvironment'] },
+  'execution-sandbox': { injects: ['executionEnvironment'] },
   'execution-host': { injects: ['executionEnvironment'] },
   'request-context': {
     provides: ['requestContext'],

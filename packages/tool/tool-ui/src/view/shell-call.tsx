@@ -74,6 +74,11 @@ export function ShellCall({
     >
       {script === null ? null : <CodeSurface name="命令" text={script} />}
       <p className="omne-process-note">{ending(result)}</p>
+      {result.sandbox.map(line => (
+        <p key={line} className="omne-process-note">
+          {line}
+        </p>
+      ))}
       {result.output === '' ? null : <CodeSurface name="输出" text={result.output} />}
     </ProcessLine>
   )

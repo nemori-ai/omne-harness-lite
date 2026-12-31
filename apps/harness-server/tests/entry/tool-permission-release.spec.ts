@@ -47,7 +47,11 @@ it('publishes complete permission and Settings declarations from the actual veri
       const under = { ask: ['deny', 'ask'], deny: ['deny'] } as const
       expect([permission.values.map(value => value.id), permission.defaultRule]).toEqual([
         gate.ceiling === undefined ? ['deny', 'ask', 'auto'] : under[gate.ceiling],
-        { pick: gate.default, allowedSet: null },
+        {
+          pick: gate.default,
+          allowedSet: null,
+          ...(gate.known && { targets: gate.known.map(target => ({ target, pick: 'auto' })) }),
+        },
       ])
       expect(permission.supportedScopes.map(scope => scope.kind)).toEqual([
         'one-time-call',

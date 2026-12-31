@@ -12,6 +12,7 @@ export {
   sessionPreviewKey,
   sessionResourcesKey,
   sessionRunsEndedKey,
+  sessionsCreatedKey,
   sessionSaveHearingKey,
   sessionSideOpenerKey,
   sessionUiModule,
@@ -45,6 +46,8 @@ export type { SavedFile, SaveHearing } from './model/save-hearing.ts'
 export type { DoingNow, SessionDoing } from './model/doing-now.ts'
 export type { SessionOpening } from './model/session-opening.ts'
 export type { SessionRunsEnded } from './model/runs-ended.ts'
+export type { SessionsCreated } from './model/sessions-created.ts'
+export type { SideStanding } from './view/side-standing.ts'
 export type { ToldFileOpener } from './view/others-changed.tsx'
 export type { SessionsWaiting } from './model/sessions-waiting.ts'
 export type { CallCellProps, CallPlace, CallStanding, SessionCallFace } from './model/call-face.ts'
@@ -111,6 +114,8 @@ export {
   sessionComposerAttachments,
   sessionDock,
   sessionMentionOpen,
+  sessionNewChoices,
+  sessionVerbs,
   sessionRunFailure,
   sessionAgentSide,
   sessionSide,

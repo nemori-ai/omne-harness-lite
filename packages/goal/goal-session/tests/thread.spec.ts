@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DecisionAsk, GoalDecisions } from '@omne-harness/goal'
-import { decodePosition, encodePosition } from '../src/index.ts'
+import { decodePosition, encodePosition } from '@omne-harness/session-reading'
 import {
   AGENT,
   OWNER,

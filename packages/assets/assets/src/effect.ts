@@ -90,7 +90,6 @@ export type CategoryEffect = Readonly<{ impact: ChangeImpact; placement: Placeme
 export type HeldEffectPorts = Readonly<{
   point(category: string): string | undefined
   standing(capability: CapabilityId): Promise<AssetStanding | undefined>
-  /** The words of the owner on how one is tried: holding one is not always using it. */
   trial(category: string): string | undefined
 }>
 

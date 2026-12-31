@@ -27,6 +27,8 @@ const OPENROUTER_BODY = {
     { protocol: 'videos', url: 'https://openrouter.ai/api/v1/videos', requestEncoding: 'gzip' },
     { protocol: 'speech', url: 'https://openrouter.ai/api/v1/audio/speech' },
     { protocol: 'transcriptions', url: 'https://openrouter.ai/api/v1/audio/transcriptions' },
+    { protocol: 'embeddings', url: 'https://openrouter.ai/api/v1/embeddings' },
+    { protocol: 'rerank', url: 'https://openrouter.ai/api/v1/rerank' },
     {
       protocol: 'completions-media',
       url: 'https://openrouter.ai/api/v1/chat/completions',
@@ -115,9 +117,28 @@ const FAL_BODY = {
   ],
 }
 
+const JINA_BODY = {
+  name: 'jina',
+  endpoints: [
+    { protocol: 'embeddings-jina', url: 'https://api.jina.ai/v1/embeddings' },
+    { protocol: 'rerank-jina', url: 'https://api.jina.ai/v1/rerank' },
+  ],
+  accounting: { place: 'jina', costUnit: 'usd' },
+  credentials: [
+    {
+      item: 'apiKey',
+      title: 'Jina 的 API 密钥',
+      description: '调用 Jina 的向量与重排模型时带的密钥：填你自己在 Jina 上建的那一把。',
+      impact: '下一次向量或重排请求起用新的密钥。',
+      clear: '清除之后用部署层的密钥；部署层也没有时，请求带不上凭据，会失败。',
+    },
+  ],
+}
+
 /** The base body of every provider the release brings, in the order the assets page shows them. */
 export const RELEASE_PROVIDER_TEXTS: readonly string[] = [
   OPENROUTER_BODY,
   OPENAI_BODY,
   FAL_BODY,
+  JINA_BODY,
 ].map(body => JSON.stringify(body))

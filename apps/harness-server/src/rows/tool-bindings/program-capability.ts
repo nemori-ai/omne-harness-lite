@@ -19,6 +19,7 @@ import { currentHeldTool } from '../tool-host/held-current.ts'
 import { modelsCoursesOf } from '../model-tools/course.ts'
 import { toolSettingReadsOf } from '../tool-host/setting-reads.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { toolPlacesOf } from '../tool-runtime/tool-places.ts'
 import { releaseCatalogViewOf } from './catalog-view.ts'
 
 /** How long a position waits before it asks again an admission that could not answer. */
@@ -36,6 +37,7 @@ export function createReleaseProgramCalls(ctx: Context): LocalProgramCalls<unkno
     view: () => releaseCatalogViewOf(ctx),
     held: (access, name) => currentHeldTool(ctx, access, name),
     sourced: () => sourcedEntriesOf(ctx),
+    places: toolPlacesOf(ctx),
     ...toolSettingReadsOf(ctx),
     courseOf: modelsCoursesOf(ctx),
     answeredByDomain: domainAnswersOf(ctx),

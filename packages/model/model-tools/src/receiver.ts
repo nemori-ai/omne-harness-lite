@@ -14,7 +14,7 @@ import type { WaitRecord } from '@omne-harness/tool-contract'
 import { isCallWait } from './bridge.ts'
 import { digestOf } from './contract.ts'
 import { callCompletion } from './identities.ts'
-import { contentOf, lateProductsText, lateText, shownProducts } from './outcome.ts'
+import { lateProductsText, lateText, shownContentOf, shownProducts } from './outcome.ts'
 import { OWNER } from './protocol.ts'
 
 /** What Tool keeps of the call that made a Model call: whether it ended, and its waits. Null: no such call. */
@@ -88,7 +88,7 @@ export function createModelsReceiver(input: ModelsReceiverInput): ModelResultRec
     const sessions = input.sessions()
     if (sessions === undefined) return UNAVAILABLE
     const { consumer, settlement, parts, key } = delivery
-    const text = lateText(consumer.purpose, settlement, contentOf(consumer.purpose, parts))
+    const text = lateText(consumer.purpose, settlement, shownContentOf(consumer.purpose, parts))
     const request = `model-result/${digestOf([call, key.result])}`
     const shown = consumer.purpose === 'generate' ? shownProducts(parts) : []
     const sent = await sessions

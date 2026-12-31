@@ -106,6 +106,12 @@ function chatFactsOf(
   }
 }
 
+type NamedKind = 'llm' | 'decisions' | 'live'
+const isNamed = (
+  definition: ModelProfileDefinition,
+): definition is ModelProfileDefinition<NamedKind> =>
+  definition.kind === 'llm' || definition.kind === 'decisions' || definition.kind === 'live'
+
 // A name that resolves to no profile is not a model of the tenant: it is left out of the list.
 function listedOf(
   resolution: ProfileResolution,
@@ -113,8 +119,8 @@ function listedOf(
 ): readonly Listed[] {
   if (resolution.kind === 'absent') return []
   const { identity, definition } = resolution.profile
-  // model/v1 names three kinds and its value sets are closed; a generation model is listed elsewhere.
-  if (definition.kind === 'generation') return []
+  // model/v1 names three kinds and its value sets are closed; the catalog of a provider lists the others.
+  if (!isNamed(definition)) return []
   const [first] = definition.suppliers
   return [
     {

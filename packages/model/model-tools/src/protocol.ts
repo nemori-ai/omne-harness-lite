@@ -49,13 +49,22 @@ export const modelsCommandNames = [
   'generate',
   'chat',
   'decide',
+  'embed',
+  'rerank',
 ] as const
 /** The commands that make a Model call: each waits for it. */
-export const CALL_COMMANDS = ['generate', 'chat', 'decide'] as const
+export const CALL_COMMANDS = ['generate', 'chat', 'decide', 'embed', 'rerank'] as const
 export type CallCommand = (typeof CALL_COMMANDS)[number]
 export type ModelsCommandName = (typeof modelsCommandNames)[number]
 
-export const SEARCHABLE_KINDS = ['llm', 'decisions', 'live', 'generation'] as const
+export const SEARCHABLE_KINDS = [
+  'llm',
+  'decisions',
+  'live',
+  'generation',
+  'embedding',
+  'rerank',
+] as const
 export const MODALITY_NAMES = ['text', 'image', 'voice', 'video'] as const
 
 // One modality written alone is a list of one: models write it so, and nothing is lost.
@@ -63,7 +72,7 @@ const modalities = z.preprocess(
   value => (typeof value === 'string' ? [value] : value),
   z.array(z.enum(MODALITY_NAMES)).min(1).max(4),
 )
-const { chat, decide, generate } = NAMED_CALL_PARAMETERS
+const { chat, decide, embed, generate, rerank } = NAMED_CALL_PARAMETERS
 const { model } = generate.shape
 
 const inBackground = z
@@ -94,6 +103,8 @@ const shapes = {
   generate,
   chat: chat.extend({ run_in_background: inBackground }),
   decide: decide.extend({ run_in_background: inBackground }),
+  embed: embed.extend({ run_in_background: inBackground }),
+  rerank: rerank.extend({ run_in_background: inBackground }),
 } as const satisfies Record<ModelsCommandName, z.ZodType>
 
 export type ModelsArguments = {
@@ -113,6 +124,9 @@ export const modelsSummaries: Readonly<Record<ModelsCommandName, string>> = {
     'Generate media (image, video, or speech) with a generation model; runs in the background and shows products to the person.',
   chat: 'Put one question to another model, without tools; it sees the media you name.',
   decide: 'Put typed questions about one material to a decision model and take its answers.',
+  embed:
+    'Turn texts or media into vectors: see which items are near each other, or take the numbers in a program.',
+  rerank: 'Put documents in the order of how well they match a query.',
 }
 
 /** The contract's values are immutable, which zod writes as `readOnly`: in a schema that means "do not send". */

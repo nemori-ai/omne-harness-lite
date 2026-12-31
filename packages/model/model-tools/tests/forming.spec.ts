@@ -29,6 +29,8 @@ function sourceOf(over: Partial<ModelsCallSource> = {}, seen: Seen = { resolve: 
     requests: () => ({ prepare: noting('prepare', succeed({ kind: 'llm' })) }),
     decisions: () => ({ prepare: noting('prepare', succeed({ kind: 'decisions' })) }),
     generations: () => undefined,
+    embeddings: () => undefined,
+    reranks: () => undefined,
     media: { hold: async () => succeed({}) },
     session: async () => 'ses_one',
     ...over,

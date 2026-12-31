@@ -1,4 +1,5 @@
-import { OPENED, type SessionCalls } from '@omne-harness/goal-session'
+import type { SessionCalls } from '@omne-harness/goal-session'
+import { OPENED } from '@omne-harness/session-reading'
 import type { ModesAsked } from './host.ts'
 
 type ByDefault = (asked: ModesAsked) => Promise<boolean | undefined>

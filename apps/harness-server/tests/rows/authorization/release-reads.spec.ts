@@ -14,7 +14,7 @@ const many = toolCallsByRequest(asked => {
     arguments: JSON.stringify({
       command: 'execute',
       intent: 'test call',
-      params: { script: `echo many-${String(index)}` },
+      params: { script: `echo many-${String(index)}`, outside: 'host' },
     }),
   }))
 })
@@ -58,8 +58,9 @@ it(
     // The session's permission rows, the gate's layers and the organization's source: once per pass.
     // The session keeps its rows in a domain of its own, so the pass reads them a second time after
     // the layers, to see that they did not move in between: two reads a pass, whatever its size.
+    // A command on the host passes two gates: a prohibition of running at all, then the host.
     for (const size of ['1', '3', '8'])
-      expect(reads[size]?.['session.permission-current'], size).toBe(2)
+      expect(reads[size]?.['session.permission-current'], size).toBe(2 * 2)
     for (const handler of ['harness.governance-projection-read', 'settings.source-snapshot-read'])
       expect(reads['8']?.[handler], handler).toBe(reads['3']?.[handler])
   },

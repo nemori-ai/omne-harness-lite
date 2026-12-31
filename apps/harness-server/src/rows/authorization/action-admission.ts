@@ -7,13 +7,12 @@ import {
   type AdmissionInput,
 } from '@omne-harness/authorization'
 import { succeed } from '@omne-harness/operation-result'
+import type { ReleaseTarget, ToolActionGate, ToolGate } from '@omne-harness/tool-contract'
 import type {
-  ReleaseTarget,
-  ToolActionGate,
-  ToolActionResolution,
-  ToolGate,
-} from '@omne-harness/tool-contract'
-import type { ToolCallLabeling, ToolCallTargets } from '../../entry/tool-action-resolution.ts'
+  ActionResolution,
+  ToolCallLabeling,
+  ToolCallTargets,
+} from '../../entry/tool-action-resolution.ts'
 import { actionRulesSchema, toolActionRule, type ActionRules } from './action-rules.ts'
 import {
   applyAnswer,
@@ -43,7 +42,7 @@ import { agentActionConsumer } from './authorization-facts.ts'
 type Request = Parameters<ActionAdmission<unknown>['admit']>[0]
 export type AdmissionReader = () => AdmissionCheck | undefined
 export type ToolPermissionReader = () => ToolPermissionCheck | undefined
-export type ResolutionReader = () => ToolActionResolution<unknown> | undefined
+export type ResolutionReader = () => ActionResolution | undefined
 export type { AuthorizationWriter } from './answer-effects.ts'
 type Readers = Readonly<{
   warn?: (line: string) => void
@@ -75,11 +74,34 @@ export type Judged = Readonly<{
   definition: ToolPermissionAction['definition']
   effectiveArguments: string
   gate: ToolActionGate
-  target?: true
+  target?: true | ReleaseTarget
   carrier?: true
   carried?: Readonly<{ definition: ToolPermissionAction['definition']; effectiveArguments: string }>
 }>
-type Gates = readonly [Judged, ...Judged[]]
+type Gates = readonly [...Judged[], Judged]
+
+/** An action that comes with a person's answer reads what the answer wrote, not what the pass read. */
+const passOf = (input: Request): Readonly<{ pass?: string }> =>
+  input.batch === undefined || input.decision !== null
+    ? {}
+    : { pass: canonicalText([input.batch.id, input.batch.pass]) }
+
+const bottomOf = (
+  performed: Omit<Judged, 'gate'>,
+  under: ToolGate | undefined,
+): readonly Judged[] =>
+  under === undefined ? [] : [{ ...performed, gate: { kind: 'gate', gate: under }, carrier: true }]
+
+const nowhere = (why: string, facts: Omit<Judged, 'gate'>): AdmissionDecision => ({
+  kind: 'deny',
+  category: 'rule',
+  reason: 'no-place-to-run',
+  evidence: decisionEvidence('action-placement', '1', {
+    definition: facts.definition,
+    arguments: effectiveArgumentsOf(facts.effectiveArguments),
+  }),
+  notice: why,
+})
 
 // What admission judges is the action the call performs: a carrier only for a prohibition, then its target.
 async function judgedOf(
@@ -102,11 +124,17 @@ async function judgedOf(
     name: input.original.name,
     definition: input.definition,
     effectiveArguments: input.effectiveArguments,
+    ...passOf(input),
   })
   if ('failure' in resolved) return unavailable('the action could not be resolved now')
   const action = resolved.ok
+  if (action.kind === 'nowhere') return nowhere(action.why, own)
   if (action.kind === 'own')
     return [
+      ...bottomOf(
+        { ...own, ...(action.capability && { capability: action.capability }) },
+        action.under,
+      ),
       {
         ...own,
         ...(action.capability === undefined ? {} : { capability: action.capability }),
@@ -119,15 +147,19 @@ async function judgedOf(
   // A call that performs no action is judged as a carrier: it answers the argument error itself.
   if (action.kind === 'argument-error') return [{ ...own, gate: action.gate, carrier: true }]
   const { target } = action
+  const performed = {
+    capability: target.capability ?? toolCapability(target.definition.name),
+    definition: target.definition,
+    effectiveArguments: target.effectiveArguments,
+    carried: { definition: own.definition, effectiveArguments: own.effectiveArguments },
+  }
   return [
     { ...own, gate: action.carrier.gate, carrier: true },
+    ...bottomOf(performed, target.under),
     {
-      capability: target.capability ?? toolCapability(target.definition.name),
-      definition: target.definition,
-      effectiveArguments: target.effectiveArguments,
+      ...performed,
       gate: target.gate,
       ...(target.target === undefined ? {} : { target: target.target }),
-      carried: { definition: own.definition, effectiveArguments: own.effectiveArguments },
     },
   ]
 }
@@ -170,10 +202,7 @@ function permissionAction(judging: Judging, gate: Judged, of: ToolGate): ToolPer
       advance: structuredClone(input.advance),
       original: structuredClone(input.original),
       ...(gate.carried === undefined ? {} : { carrier: structuredClone(gate.carried) }),
-      // An action that comes with a person's answer reads what the answer wrote, not what the pass read.
-      ...(input.batch === undefined || input.decision !== null
-        ? {}
-        : { pass: canonicalText([input.batch.id, input.batch.pass]) }),
+      ...passOf(input),
     },
   }
 }
@@ -189,7 +218,11 @@ async function lastingOf(
   const tenant = (await picks?.writable(asked)) ?? NO_PICK
   return tenant === 'unavailable'
     ? tenant
-    : { tenant, sessionDeny: denials?.writable(asked) ?? false }
+    : {
+        tenant,
+        sessionDeny: denials?.writable(asked) ?? false,
+        ...(gate.refusedFor === 'session' ? { wholeSession: true } : {}),
+      }
 }
 
 export type Standing = Pick<
@@ -293,7 +326,7 @@ async function landingOf(
   principal: ToolPermissionAction['principal'],
   readers: Readers,
 ): Promise<ReleaseTarget | 'unread' | undefined | AdmissionDecision> {
-  if (performed.target !== true) return undefined
+  if (performed.target !== true) return performed.target
   const targets = readers.readTargets?.()
   if (targets === undefined) return unavailable('the release target dependency is unavailable')
   const reading = await targets.target({

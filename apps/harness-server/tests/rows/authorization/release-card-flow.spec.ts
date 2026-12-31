@@ -80,7 +80,7 @@ const toolsScript = toolCallsThenText(asked => {
             params: {
               name: 'Shell',
               command: 'execute',
-              arguments: { script: `echo ${label}-done` },
+              arguments: { script: `echo ${label}-done`, outside: 'host' },
             },
           }),
         },

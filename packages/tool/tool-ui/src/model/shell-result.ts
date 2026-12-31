@@ -1,8 +1,11 @@
-/** A Shell call's result as a person reads it: how it ended, then only what the command wrote. */
+import { sandboxLines } from './sandbox-lines.ts'
+
+/** A Shell call's result as a person reads it: how it ended, what the sandbox did, then only what the command wrote. */
 export type ShellResult = Readonly<{
   exit: number | null
   signal: string | null
   durationMs: number | null
+  sandbox: readonly string[]
   output: string
 }>
 
@@ -49,10 +52,12 @@ export function shellResult(text: string): ShellResult | null {
   if (completed === null && unknown === null) return null
   const exit = completed === null ? { exit: null, signal: null } : exitOf(completed[1]!)
   if (exit === null) return null
+  const around = lines.findIndex(line => SECTION.test(line))
   const duration = completed?.[2] ?? unknown?.[1]
   return {
     ...exit,
     durationMs: duration === undefined ? null : Number(duration),
+    sandbox: sandboxLines(around < 0 ? lines : lines.slice(0, around)),
     output: outputOf(lines),
   }
 }

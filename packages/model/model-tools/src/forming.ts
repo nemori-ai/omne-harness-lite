@@ -3,7 +3,9 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   formNamedChat,
   formNamedDecision,
+  formNamedEmbedding,
   formNamedGeneration,
+  formNamedRerank,
   type FixedModelRequest,
   type LlmModelRequest,
   type NamedCallOrigin,
@@ -31,12 +33,16 @@ const WANTED: Readonly<Record<CallCommand, Kind>> = {
   chat: 'llm',
   decide: 'decisions',
   generate: 'generation',
+  embed: 'embedding',
+  rerank: 'rerank',
 }
 const ABOUT_THE_MODEL: ReadonlySet<NamedCallRefusal['code']> = new Set([
   'no-such-model',
   'not-selectable',
   'cannot-generate',
   'cannot-decide',
+  'cannot-embed',
+  'cannot-rerank',
 ])
 
 function batched<F>(
@@ -101,6 +107,10 @@ async function formed(source: ModelsCallSource, args: ArgumentsOf<CallCommand>) 
       return formNamedDecision(source, access, origin, args.params)
     case 'generate':
       return formNamedGeneration(source, access, origin, args.params)
+    case 'embed':
+      return formNamedEmbedding(source, access, origin, args.params)
+    case 'rerank':
+      return formNamedRerank(source, access, origin, args.params)
   }
 }
 

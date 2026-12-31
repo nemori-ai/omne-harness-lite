@@ -10,7 +10,13 @@ type Fed = Extract<LoopRecordEntry, { kind: 'fed' }>
 /** A call a person reads, told by this write: what it was asked, and the answer fed to it (null: a cancel withdraws it). */
 export type Told = Readonly<{ call: number; request: LoopData; fed: Fed | null }>
 
-const NAMED_FOR_PEOPLE: ReadonlySet<string> = new Set(['chat', 'decide', 'generate'])
+const NAMED_FOR_PEOPLE: ReadonlySet<string> = new Set([
+  'chat',
+  'decide',
+  'generate',
+  'embed',
+  'rerank',
+])
 
 // The loop's own calls a person reads: Tool's (a tool, code or agent node) and the named model calls.
 const forPeople = (target: Readonly<{ kind: string; named?: unknown }>): boolean =>

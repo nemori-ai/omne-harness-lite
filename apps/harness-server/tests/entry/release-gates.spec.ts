@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { commandGatesOf } from '@omne-harness/tool-contract'
 import { loadProductionRelease } from '../../src/entry/tool-release.ts'
 import { releasedGatesOf } from '../../src/entry/tool-permission-release.ts'
 import { RELEASE_UNGATED } from '../../src/entry/tool-release-manifest.ts'
@@ -13,7 +14,9 @@ const EXPECTED: Readonly<
 > = {
   Shell: [
     ['read', 'auto', ['help', 'info']],
-    ['run', 'ask', ['create_session', 'execute', 'close_session']],
+    ['run', 'auto', ['create_session', 'execute', 'close_session']],
+    ['network', 'ask', ['execute']],
+    ['host', 'ask', ['create_session', 'execute', 'close_session']],
   ],
   Files: [
     ['read', 'auto', ['help', 'read', 'open', 'list', 'find', 'info', 'preview', 'publish']],
@@ -75,13 +78,18 @@ const EXPECTED: Readonly<
   ],
   Models: [
     ['read', 'auto', ['help', 'providers', 'search', 'inspect']],
-    ['call', 'ask', ['generate', 'chat', 'decide']],
+    ['call', 'ask', ['generate', 'chat', 'decide', 'embed', 'rerank']],
   ],
   Goal: [
     ['read', 'auto', ['help', 'show', 'brief']],
     ['propose', 'auto', ['propose']],
     ['track', 'auto', ['track']],
     ['submit', 'auto', ['submit']],
+  ],
+  LongRun: [
+    ['open', 'ask', ['open']],
+    ['write', 'auto', ['record', 'done', 'wait']],
+    ['read', 'auto', ['help', 'show']],
   ],
   SwitchWorkspace: [['invoke', 'ask', []]],
   Workspace: [
@@ -188,8 +196,7 @@ describe('the gates of the release tools', () => {
       const named = RELEASE_UNGATED[entry.asset.name] ?? []
       const gated = entry.gates.flatMap(gate => gate.commands)
       const under = (name: string) => {
-        const release = definition.commands.find(c => c.name === name)?.release
-        return release !== undefined && 'gates' in release ? release.gates.length : 1
+        return commandGatesOf(definition, name, named).length
       }
       for (const name of new Set(gated))
         expect([name, gated.filter(each => each === name).length]).toEqual([name, under(name)])

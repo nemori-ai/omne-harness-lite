@@ -27,7 +27,7 @@ export const shellScript = toolCallsThenText(asked => {
           arguments: JSON.stringify({
             command: 'execute',
             intent: 'test call',
-            params: { script: `echo ${label}-done` },
+            params: { script: `echo ${label}-done`, outside: 'host' },
           }),
         },
       ]

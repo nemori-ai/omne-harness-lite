@@ -1,0 +1,67 @@
+{
+ "request": {
+  "documents": [
+   "Chop the onions before the garlic.",
+   "The night train to Vienna was cancelled at ten.",
+   "Le train de nuit a été annulé."
+  ],
+  "model": "jina-reranker-v3.5",
+  "query": "夜班火车取消了",
+  "return_documents": false,
+  "top_n": 2
+ },
+ "answer": {
+  "model": "jina-reranker-v3.5",
+  "object": "list",
+  "usage": {
+   "total_tokens": 212
+  },
+  "results": [
+   {
+    "index": 2,
+    "relevance_score": 0.53799587
+   },
+   {
+    "index": 1,
+    "relevance_score": 0.35071809
+   }
+  ]
+ },
+ "facts": {
+  "block": {
+   "kind": "text",
+   "id": "ranking",
+   "visibility": {
+    "toHuman": false,
+    "toModel": false
+   },
+   "text": "[{\"document\":2,\"score\":0.53799587},{\"document\":1,\"score\":0.35071809}]"
+  },
+  "account": {
+   "usage": [
+    {
+     "name": "input",
+     "state": "known",
+     "lexeme": "212",
+     "unit": "token"
+    }
+   ],
+   "cost": [
+    {
+     "state": "unknown",
+     "unit": "usd",
+     "source": "billable"
+    }
+   ],
+   "trimmed": {
+    "state": "unknown",
+    "unit": "token"
+   },
+   "place": "jina",
+   "duration": {
+    "state": "unknown"
+   },
+   "revision": "1"
+  }
+ }
+}

@@ -25,6 +25,7 @@ import {
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import { argumentsReader } from './argument-check.ts'
 import type { ShellAuthorEnvironment } from './environment.ts'
+import { confinementLines, neverBegan } from './confinement-lines.ts'
 import { noPlace } from './files-paths.ts'
 import { STOPPED } from './media-failures.ts'
 import type { Failed } from './program-side.ts'
@@ -154,10 +155,11 @@ async function run(
 const tail = (text: string) =>
   utf8.encode(text).byteLength <= STDERR_TAIL_BYTES ? text : `…${text.slice(-STDERR_TAIL_BYTES)}`
 
-function reported(head: string, { stdout, stderr }: Ended): Failed {
+function reported(head: string, { outcome, stdout, stderr }: Ended): Failed {
   const said = [head]
   if (stderr.seen > 0) said.push(`stderr (its end):\n${tail(stderr.text()).trimEnd()}`)
   if (stdout.seen > 0) said.push(`stdout:\n${stdout.text().trimEnd()}`)
+  said.push(...confinementLines(outcome, stdout.text() + stderr.text(), false))
   return { failure: { kind: 'reported', text: said.join('\n') } }
 }
 
@@ -169,6 +171,12 @@ const AFTER: Readonly<Record<ScriptConstruction['effect'], string>> = {
 /** What the model reads of one run: the output of a script that exited 0, else what is known of how it ended. */
 export function scriptAnswer(effect: ScriptConstruction['effect'], ended: Ended): string | Failed {
   const { outcome, stopped, stdout } = ended
+  const never = neverBegan(outcome)
+  if (never !== undefined)
+    return reported(`The script of this tool did not run, and nothing was changed: ${never}`, {
+      ...ended,
+      outcome: undefined,
+    })
   if (stopped === 'time-limit')
     return reported(
       `The script of this tool ran past its time limit, and was stopped. ${AFTER[effect]} The same call may take as long again.`,
@@ -317,6 +325,7 @@ export function createScriptAuthor(
       },
     },
     operation: operation.ok,
+    connects: construction.connects,
   })
   return 'failure' in author
     ? fail({ field: 'operation', reason: JSON.stringify(author.failure) })

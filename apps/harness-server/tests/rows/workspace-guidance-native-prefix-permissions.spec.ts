@@ -19,7 +19,8 @@ import {
   sessionIn,
   saveGuidanceEvidence,
 } from '../support/workspace-guidance.ts'
-import { setShell } from './authorization/release-flow-support.ts'
+import { SHELL } from '../governance/tenant-settings-support.ts'
+import { setGate } from './authorization/release-flow-support.ts'
 
 type Packet = { path: string; rawBody: string; asked: Asked }
 
@@ -181,7 +182,7 @@ it(
         },
         async tree => {
           // Uses the production tenant settings face and its revision-checked write, no injected verdict.
-          await setShell(tree, 'deny', 'guidance-cannot-authorize-shell')
+          await setGate(tree, SHELL, 'run', 'deny', 'guidance-cannot-authorize-shell')
           const session = await sessionIn(tree, await registered(tree, root))
           const entries = await run(tree, session)
           const outcomes = toolResults(entries)
