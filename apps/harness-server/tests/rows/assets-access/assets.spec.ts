@@ -153,12 +153,12 @@ describe('assets/v1 asset operations on the release tree', () => {
           }
         })()
         try {
-          await until(() => frames.length >= 1, 'the first frame', 10_000)
+          await until(() => frames.length >= 1, 'the first frame')
 
           const made = await upload(assets, tenant, 'up-1', SKILL)
           if (made.outcome !== 'succeeded') throw new Error(`commit: ${made.outcome}`)
           expect(made.body.changed).toBe(true)
-          await until(() => frames.length >= 2, 'a frame after the commit', 10_000)
+          await until(() => frames.length >= 2, 'a frame after the commit')
 
           const listed = await assets['list-assets']({
             tenant,
@@ -219,7 +219,7 @@ describe('assets/v1 asset operations on the release tree', () => {
               items: OFFICIAL_SKILLS.map(officialSkill),
             },
           })
-          await until(() => frames.length >= 3, 'a frame after the holding changes', 10_000)
+          await until(() => frames.length >= 3, 'a frame after the holding changes')
 
           const again = await upload(assets, tenant, 'up-2', SKILL)
           expect(again).toMatchObject({ outcome: 'succeeded' })

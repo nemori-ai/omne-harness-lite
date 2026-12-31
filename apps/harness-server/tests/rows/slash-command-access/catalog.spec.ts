@@ -78,9 +78,9 @@ describe('slash-command/1 on the release tree', () => {
           }
         })()
         try {
-          await until(() => frames.length >= 1, 'the first frame', 10_000)
+          await until(() => frames.length >= 1, 'the first frame')
           const made = await publish(tree.clients.assets, tenant, 'walk-probe')
-          await until(() => frames.length >= 2, 'a frame after the publish', 10_000)
+          await until(() => frames.length >= 2, 'a frame after the publish')
           const listed = await names()
           expect(listed.missing).toEqual([])
           expect(listed.entries.find(entry => entry.full === 'skill:walk-probe')).toEqual({

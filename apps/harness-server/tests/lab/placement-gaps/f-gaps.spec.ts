@@ -536,7 +536,7 @@ describe('group f placement gaps', () => {
         }
         return {
           inProcessOutcome: inner.value?.outcome ?? inner.outcome,
-          archivedCount: await eventually(archivedCount, count => count === 1, 4000),
+          archivedCount: await eventually(archivedCount, count => count === 1),
         }
       })
       expect(seen.together).toEqual({ inProcessOutcome: 'succeeded', archivedCount: 1 })

@@ -16,6 +16,7 @@ import {
   until,
 } from '../../support/lab-placement.ts'
 import { uploadAsset, uploadPlugin } from '../../support/plugin-packages.ts'
+import { pollUntil } from '../../support/poll.ts'
 import {
   entriesOf,
   pageLimit,
@@ -477,16 +478,15 @@ describe('group a placement gaps (session and agent)', () => {
         })
         expect(published.outcome).toBe('succeeded')
 
-        await until(
-          async () =>
-            (
-              await callPluginProtocol(world, 'notesrc-send/v1/deliver', {
-                to: 'ses_nonexistent',
-                request: 'probe',
-                words: 'probe',
-              })
-            ).status === 200,
-          'notesrc-send/v1 protocol to mount',
+        await pollUntil(
+          'the protocol notesrc-send/v1 to mount',
+          () =>
+            callPluginProtocol(world, 'notesrc-send/v1/deliver', {
+              to: 'ses_nonexistent',
+              request: 'probe',
+              words: 'probe',
+            }),
+          ({ status }) => status === 200,
         )
 
         const deliver = async () => {
@@ -504,13 +504,14 @@ describe('group a placement gaps (session and agent)', () => {
         const { told: delivered, said: parsed } = await eventually(
           deliver,
           ({ said }) => said.outcome !== 'unavailable',
-          20_000,
         )
         if (parsed.outcome === 'done') {
-          await until(async () => {
-            const page = await readHistoryPage(world.clients(), world.tenant, world.first)
-            return JSON.stringify(entriesOf(page)).includes('k32-answered')
-          }, 'k32 plugin input run to finish')
+          await pollUntil(
+            'the run of the plugin input to answer',
+            async () =>
+              entriesOf(await readHistoryPage(world.clients(), world.tenant, world.first)),
+            entries => JSON.stringify(entries).includes('k32-answered'),
+          )
         }
         return { status: delivered.status, outcome: parsed.outcome, reason: parsed.reason }
       })
@@ -619,24 +620,21 @@ describe('group a placement gaps (session and agent)', () => {
         })
         expect(archived.outcome).toBe('succeeded')
 
-        let childArchived = false
-        const deadline = Date.now() + 4000
-        while (Date.now() < deadline) {
-          const archivedList = await sessionClient['list-archived-sessions']({
-            tenant,
-            cursor: null,
-            parent: parentSession,
-            limit: pageLimit(20),
-          })
-          if (
-            archivedList.outcome === 'succeeded' &&
-            archivedList.body.sessions.some(item => item.session === childSession)
-          ) {
-            childArchived = true
-            break
-          }
-          await new Promise(done => setTimeout(done, 200))
-        }
+        const childArchived = await eventually(
+          async () => {
+            const archivedList = await sessionClient['list-archived-sessions']({
+              tenant,
+              cursor: null,
+              parent: parentSession,
+              limit: pageLimit(20),
+            })
+            return (
+              archivedList.outcome === 'succeeded' &&
+              archivedList.body.sessions.some(item => item.session === childSession)
+            )
+          },
+          listed => listed,
+        )
         return { childArchived }
       }
 

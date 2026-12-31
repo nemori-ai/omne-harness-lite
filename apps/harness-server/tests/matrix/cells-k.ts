@@ -53,25 +53,6 @@ function lastState(observation: Observation) {
   return state !== undefined && state.kind === 'state' ? state : undefined
 }
 
-async function waitFrames(
-  tools: CellTools,
-  observation: Observation,
-  what: string,
-  satisfied: () => boolean,
-): Promise<boolean> {
-  const until = Date.now() + 10_000
-  while (!satisfied()) {
-    if (Date.now() > until) {
-      tools.note(
-        `timeout after 10000 ms waiting for: ${what}; frames ${JSON.stringify(observation.frames().map(recorded => recorded.frame)).slice(0, 600)}`,
-      )
-      return false
-    }
-    await tools.sleep(50)
-  }
-  return true
-}
-
 export const kCells: readonly Cell[] = [
   {
     id: 'K-0',
@@ -129,11 +110,10 @@ export const kCells: readonly Cell[] = [
       const back = tools.driver(first.account)
       tools.check('logged in again', (await back.login()) === 'succeeded')
       const observation = back.observe(session)
-      await waitFrames(
-        tools,
-        observation,
+      await tools.waitFor(
         'state and snapshot frames',
         () => lastState(observation) !== undefined && snapshotText(observation) !== '',
+        there => there,
       )
       const state = lastState(observation)
       tools.check(
@@ -197,11 +177,10 @@ export const kCells: readonly Cell[] = [
       const back = tools.driver(first.account)
       tools.check('logged in again', (await back.login()) === 'succeeded')
       const observation = back.observe(session)
-      await waitFrames(
-        tools,
-        observation,
+      await tools.waitFor(
         'a state frame',
-        () => lastState(observation) !== undefined,
+        () => lastState(observation),
+        state => state !== undefined,
       )
       tools.check(
         'o2 the run shows as ended',
@@ -228,11 +207,10 @@ export const kCells: readonly Cell[] = [
       const back = tools.driver(setup.client.account)
       tools.check('logged in again', (await back.login()) === 'succeeded')
       const observation = back.observe(setup.session)
-      await waitFrames(
-        tools,
-        observation,
+      await tools.waitFor(
         'a state frame',
-        () => lastState(observation) !== undefined,
+        () => lastState(observation),
+        state => state !== undefined,
       )
       tools.check(
         'o2 the run shows as in progress while the tool runs',

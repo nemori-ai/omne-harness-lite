@@ -150,7 +150,7 @@ describe('human-intervention-access row', () => {
         async tree => {
           const availability = openAvailability(tree.port)
           try {
-            await until(() => availability.frames.length >= 1, 'the snapshot', 10_000)
+            await until(() => availability.frames.length >= 1, 'the snapshot')
             expect(availability.frames[0]?.protocols).toContainEqual({
               name: humanInterventionProtocol.name,
               major: humanInterventionProtocol.major,
@@ -236,7 +236,7 @@ describe('human-intervention-access row', () => {
             }
           })()
           try {
-            await until(() => frames.length >= 1, 'the first frame', 10_000)
+            await until(() => frames.length >= 1, 'the first frame')
             expect(frames).toEqual([{ kind: 'changed' }])
             const session = await tree.startSession('start: ask me')
             await until(
@@ -244,7 +244,7 @@ describe('human-intervention-access row', () => {
               'the card',
               120_000,
             )
-            await until(() => frames.length >= 2, 'a frame after the card', 10_000)
+            await until(() => frames.length >= 2, 'a frame after the card')
             for (const frame of frames) expect(frame).toEqual({ kind: 'changed' })
           } finally {
             controller.abort()

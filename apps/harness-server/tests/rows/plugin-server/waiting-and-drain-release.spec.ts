@@ -123,7 +123,6 @@ describe('a plugin that needs a port no row lends yet, on the release tree', () 
         await until(
           async () => stateOf() !== undefined && (stateOf() as { kind: string }).kind !== 'loading',
           'the plugin to have an outcome',
-          30_000,
         )
         expect(stateOf()).toMatchObject({ kind: 'waiting', lacks: [{ kind: 'port', name: PORT }] })
         expect((await post(tree, '/api/keeper/v1/keep', { word: 'a' })).status).toBe(404)
@@ -133,7 +132,6 @@ describe('a plugin that needs a port no row lends yet, on the release tree', () 
         await until(
           async () => (await post(tree, '/api/keeper/v1/keep', { word: 'a' })).status === 200,
           'the waiting plugin to load by itself',
-          30_000,
         )
         expect(stateOf()).toMatchObject({ kind: 'loaded' })
         const kept = await post(tree, '/api/keeper/v1/keep', { word: 'a' })
@@ -153,7 +151,6 @@ describe('a plugin that needs a port no row lends yet, on the release tree', () 
               JSON.parse((await post(tree, '/api/keeper/v1/keep', { word: 'c' })).text).body,
             ).value === 'two:c',
           'the port to reach the new generation of the lender',
-          30_000,
         )
         expect(stateOf()).toMatchObject({ kind: 'loaded' })
       })
@@ -197,11 +194,7 @@ describe('a plugin disabled while a call of its protocol is under way, on the re
         })
         if (made.outcome !== 'succeeded') throw new Error(JSON.stringify(made))
         const quick = () => post(tree, '/api/slow/v1/quick', { say: 'hi' })
-        await until(
-          async () => (await quick()).status === 200,
-          'the protocol to be mounted',
-          30_000,
-        )
+        await until(async () => (await quick()).status === 200, 'the protocol to be mounted')
         const absent = await post(tree, '/api/nothing/v1/quick', { say: 'hi' })
 
         let ended = false
@@ -216,11 +209,7 @@ describe('a plugin disabled while a call of its protocol is under way, on the re
           enabled: false,
         })
         expect(off.outcome).toBe('succeeded')
-        await until(
-          async () => (await quick()).status === 404,
-          'new calls to stop being taken',
-          2_000,
-        )
+        await until(async () => (await quick()).status === 404, 'new calls to stop being taken')
         expect(ended).toBe(false)
         expect(await quick()).toEqual(absent)
         const answer = await underWay

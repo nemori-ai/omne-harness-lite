@@ -278,7 +278,7 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
           await new Promise(done => setTimeout(done, 400))
           frames = 0
           const history = await roundOf(world, world.first, K19_PROMPT)
-          await until(() => frames > 0, 'observe-assets frame', 3_000).catch(() => undefined)
+          await until(() => frames > 0, 'observe-assets frame').catch(() => undefined)
           return {
             wrote: history.includes('written. settings shows the value now.'),
             observedChangedFrame: frames > 0,
@@ -378,15 +378,11 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
         )
         let probe = 0
         let lastProbe = ''
-        await until(
-          async () => {
-            probe += 1
-            lastProbe = await roundOf(world, world.first, `k37probe_ask_${String(probe)}`)
-            return lastProbe.includes('guest_threw_marker')
-          },
-          'faulty__boom to execute on the session worker',
-          20_000,
-        ).catch(error => {
+        await until(async () => {
+          probe += 1
+          lastProbe = await roundOf(world, world.first, `k37probe_ask_${String(probe)}`)
+          return lastProbe.includes('guest_threw_marker')
+        }, 'faulty__boom to execute on the session worker').catch(error => {
           throw new Error(`${String(error)} | lastProbe: ${lastProbe.slice(-500)}`)
         })
         await roundOf(world, world.first, K37_STRIKES)
@@ -491,8 +487,6 @@ describe('group c placement gaps (plugin, assets, mcp, governance, interface)', 
           const fifth = await eventually(
             () => roundOf(world, world.second, K38_FIFTH),
             text => !text.includes('reason=too-many'),
-            10_000,
-            300,
           )
           return {
             fifthDone: fifth.includes('done AppView look page="after-cancel"'),

@@ -145,7 +145,6 @@ describe('the plugin-notification row', () => {
         await until(
           async () => (await extensionItems(tree)).length === 0,
           'the item to go when the client that could not load it is gone',
-          30_000,
         )
       })
       expect(exitCode).toBe(0)

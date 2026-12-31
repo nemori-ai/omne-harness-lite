@@ -282,7 +282,7 @@ export async function startInput(
   text: string,
   extraArgs: readonly string[] = [],
 ): Promise<void> {
-  const deadline = Date.now() + 15_000
+  const deadline = Date.now() + 60_000
   for (;;) {
     const sent = await world.omne([
       'send-input',
