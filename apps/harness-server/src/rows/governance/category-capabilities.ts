@@ -132,6 +132,7 @@ type Asked = Readonly<{
 async function sourced(
   options: CategoryCapabilitiesOptions,
   capability: GovernedCategoryCapability,
+  epoch: string,
 ) {
   const [definition] = capability.declaration.settings
   if (definition === undefined) return false
@@ -140,6 +141,7 @@ async function sourced(
     organizationId: options.organizationId,
     definition,
     ownerRef: capability.template.ownerId,
+    epoch,
   })
   return source.kind === 'ready'
 }
@@ -211,7 +213,7 @@ function registrations(
       const ready: GovernedCategoryCapability[] = []
       for (const capability of wanted) {
         if (skip(keyOf(capability))) continue
-        if (await sourced(options, capability)) ready.push(capability)
+        if (await sourced(options, capability, epoch)) ready.push(capability)
         else declined.push(capability)
       }
       for (const group of Map.groupBy(ready, capability => capability.template.ownerId).values())

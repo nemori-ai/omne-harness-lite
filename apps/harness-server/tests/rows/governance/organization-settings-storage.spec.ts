@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { createSqliteStorage } from '@omne-harness/sqlite-provider'
+import { combinationManifest, manifestDigest } from '@omne-harness/sql-contract'
 import { settingsSourceIdentities } from '@omne-harness/settings'
 import { createStandaloneSettingsOwner } from '@omne-harness/settings-local'
 import {
@@ -118,7 +119,31 @@ async function world() {
         grants: [{ sourceId: 'organization', actions: ['set', 'clear', 'lock', 'unlock'] }],
       },
     })
-  return { sources, request, provision, owner, definition, organizationId: organization.value }
+  /** The owner another release opens over the same store: what takes part in a write is not the same there. */
+  const ownerOfNextRelease = async () => {
+    const taking = [...participants, 'plugin.store']
+    const next = combinationManifest({ catalog, participants: taking })
+    if (next.kind !== 'manifest') throw new Error(JSON.stringify(next))
+    const later = {
+      combinationVersion: 'next-release',
+      manifestDigest: manifestDigest(next.manifest),
+    }
+    expect(
+      await made.storage.registerCombination({ ...domain, ...later, participants: taking }),
+    ).toMatchObject({ kind: 'registered' })
+    const opened = createStandaloneSettingsOwner({ storage: made.storage, domain, ...later })
+    cleanup.push(() => opened.close())
+    return opened
+  }
+  return {
+    sources,
+    request,
+    provision,
+    owner,
+    ownerOfNextRelease,
+    definition,
+    organizationId: organization.value,
+  }
 }
 
 it('captures an installed empty organization source and holds it until the original destination settles', async () => {
@@ -162,7 +187,12 @@ it('does not convert an uninstalled organization target into an empty source', a
 
 it('installs one shared organization target concurrently without rewriting it or reviving retirement', async () => {
   const w = await world()
-  const input = { owner: w.owner, definition: w.definition, organizationId: w.organizationId }
+  const input = {
+    owner: w.owner,
+    definition: w.definition,
+    organizationId: w.organizationId,
+    epoch: 'opening-1',
+  }
   const [first, second] = await Promise.all([
     installToolOrganizationSource(input),
     installToolOrganizationSource(input),
@@ -196,9 +226,25 @@ it('installs one shared organization target concurrently without rewriting it or
   })
 })
 
+it('is ready for the next release over the same store, which writes with other participants', async () => {
+  const w = await world()
+  const input = { definition: w.definition, organizationId: w.organizationId }
+  const opening = (owner: typeof w.owner, epoch: string) =>
+    installToolOrganizationSource({ ...input, owner, epoch })
+  const installed = await opening(w.owner, 'opening-1')
+  expect(installed).toMatchObject({ kind: 'ready' })
+  expect(await opening(w.owner, 'opening-2')).toEqual(installed)
+  expect(await opening(await w.ownerOfNextRelease(), 'opening-3')).toEqual(installed)
+})
+
 it('moves the organization target to the definition the current release declares, keeps revoked grants, and refuses a rebound definition identity', async () => {
   const w = await world()
-  const input = { owner: w.owner, definition: w.definition, organizationId: w.organizationId }
+  const input = {
+    owner: w.owner,
+    definition: w.definition,
+    organizationId: w.organizationId,
+    epoch: 'opening-1',
+  }
   const installed = await installToolOrganizationSource(input)
   if (installed.kind !== 'ready') throw new Error(JSON.stringify(installed))
   const first = await w.owner.readTarget(installed.source.target)
@@ -268,7 +314,12 @@ it('withdraws the organization source of a tool the release dropped and brings i
   const w = await world()
   const name = /^tool\.(.+)\.permissions$/u.exec(w.definition.definitionId)?.[1]
   if (name === undefined) throw new Error(`not a tool's settings: ${w.definition.definitionId}`)
-  const input = { owner: w.owner, definition: w.definition, organizationId: w.organizationId }
+  const input = {
+    owner: w.owner,
+    definition: w.definition,
+    organizationId: w.organizationId,
+    epoch: 'opening-1',
+  }
   const installed = await installToolOrganizationSource(input)
   if (installed.kind !== 'ready') throw new Error(JSON.stringify(installed))
   const before = await w.owner.readTarget(installed.source.target)
@@ -328,6 +379,7 @@ it('a source that cannot be withdrawn at one opening is withdrawn at the next, a
     owner: w.owner,
     definition,
     organizationId: w.organizationId,
+    epoch: 'opening-1',
   })
   if (installed.kind !== 'ready') throw new Error(JSON.stringify(installed))
   let refuse = true

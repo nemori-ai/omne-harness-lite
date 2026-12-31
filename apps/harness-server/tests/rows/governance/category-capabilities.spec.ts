@@ -370,6 +370,24 @@ describe('from no declaration', () => {
     expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
   })
 
+  it('each opening asks for the settings source as an operation of its own', async () => {
+    const asked: string[] = []
+    const organizationTargets = {
+      readTarget: async () => ({ kind: 'found', projection: { ownerRevision: 1 } }),
+      provisionMany: async ({ operationId }: { operationId: string }) => {
+        asked.push(operationId)
+        return { kind: 'committed', items: [{ status: 'ready' }] }
+      },
+    } as never
+    for (const epoch of ['epoch-1', 'epoch-2']) {
+      const w = world([], [TEMPLATE], { organizationTargets })
+      w.hold([held('alpha')])
+      await w.opened(epoch)
+    }
+    expect(asked).toHaveLength(2)
+    expect(asked[0]).not.toBe(asked[1])
+  })
+
   it('a holding published with older wording of the same gates is registered and adopted', async () => {
     const w = world()
     await w.opened()

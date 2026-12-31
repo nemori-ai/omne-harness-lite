@@ -222,6 +222,80 @@ describe('what was set of an ordinary item', () => {
   })
 })
 
+describe('what was set of an item whose schema takes further members', () => {
+  const flags = { type: 'object', additionalProperties: { type: 'boolean' } }
+  const closed = (members: readonly string[], over: object = {}) => ({
+    type: 'object',
+    properties: Object.fromEntries(members.map(member => [member, flags])),
+    additionalProperties: false,
+    ...over,
+  })
+  const holdingItem = (valueSchema: object): SettingDefinitions => {
+    const base = declared()
+    const item = {
+      id: 'switches',
+      groupId: base.groups[0]!.id,
+      category: 'preference',
+      presentation: {
+        title: 'Switches',
+        description: 'Which are on.',
+        impact: 'At the next read.',
+        clear: 'Back to the release.',
+        adoption: 'next-read',
+      },
+      valueSchema,
+      default: { kind: 'absent' },
+      merge: 'override',
+      sensitivity: 'ordinary',
+    } as SettingDefinitions['items'][number]
+    return { ...base, items: [item] }
+  }
+  const fate = (before: object, after: object) =>
+    releaseRebaseAssignments(
+      holdingItem(before),
+      {
+        revision: 1,
+        sources: [
+          {
+            id: 'tenant',
+            values: [
+              {
+                itemId: 'switches',
+                value: { kind: 'value', value: { llm: { a: true } } },
+                locked: false,
+              },
+            ],
+          },
+        ],
+      },
+      holdingItem(after),
+    )[0]!.disposition
+  const inside = (schema: object) => closed([], { properties: { llm: schema } })
+
+  it('stays when a closed object may name more, at the top or within a member', () => {
+    expect(fate(closed(['llm']), closed(['llm', 'rerank']))).toBe('retain')
+    expect(fate(inside(closed(['a'])), inside(closed(['a', 'b'])))).toBe('retain')
+  })
+
+  it.each([
+    ['a member went', closed(['llm', 'live']), closed(['llm'])],
+    ['a new member has to be there', closed(['llm']), closed(['llm', 'x'], { required: ['x'] })],
+    ['a member takes something else', closed(['llm']), inside({ type: 'object' })],
+    [
+      'the object took any member before',
+      closed(['llm'], { additionalProperties: true }),
+      closed(['llm', 'rerank'], { additionalProperties: true }),
+    ],
+    [
+      'the object was closed and is open',
+      closed(['llm']),
+      closed(['llm', 'x'], { additionalProperties: true }),
+    ],
+  ])('goes when %s', (_case, before, after) => {
+    expect(fate(before, after)).toBe('discard')
+  })
+})
+
 it('drops the value of an item the new definition no longer declares', () => {
   const previous = declared()
   const without = { ...previous, items: previous.items.filter(item => item.id !== 'run') }
