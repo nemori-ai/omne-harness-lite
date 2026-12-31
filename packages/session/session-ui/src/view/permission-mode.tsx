@@ -32,7 +32,7 @@ const modeOf = (value: string): PermissionMode | undefined => MODES.find(mode =>
 /** What each mode does to the agent's actions, read before choosing: a choice that takes asks nothing more. */
 const CONSEQUENCE: Readonly<Record<PermissionMode, string>> = {
   never: 'agent 要你许可的动作直接不做',
-  auto_permission: 'agent 要你许可的动作先停下来问你',
+  auto_permission: '要你许可的动作先由另一个模型看：像你要的就做，后果大的才来问你',
   'bypass-permissions': 'agent 的动作直接做，只有每次都问的那些还问你',
 }
 

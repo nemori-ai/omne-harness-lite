@@ -165,7 +165,6 @@ export async function askedDecision(
     gate?: AskedGate | undefined
     lasting: LastingOffer
     alwaysAsks: boolean
-    /** Why it comes to a person although another looked at it first. */
     because?: string
   }>,
 ): Promise<AdmissionDecision> {

@@ -63,7 +63,6 @@ const UNREAD = {
   reason: 'the definition of the call could not be read now',
 } as const
 
-/** What a call does, as it is told to whoever looks at it before a person is asked. Undefined: it cannot be told now. */
 export type ToolCallReviewed = Readonly<{
   reviewed(
     input: Parameters<ToolCallLabeling['label']>[0],

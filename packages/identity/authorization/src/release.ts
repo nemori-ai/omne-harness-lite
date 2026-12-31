@@ -11,7 +11,6 @@ export type GateVerdict =
       layer: GrantLayer
     }>
   | Readonly<{ kind: 'prohibited'; revision: string }>
-  /** `by`: a person set it to be asked, where it is not the default of who made it. */
   | Readonly<{ kind: 'decision-required'; revision: string; by?: 'person' }>
   | Readonly<{ kind: 'unavailable' }>
 
@@ -53,7 +52,6 @@ export type ReleaseFacts = Readonly<{
   /** The ceiling the gate's owner gives it: at `ask`, a grant for the session and skipping the ask are asking a person. */
   ceiling?: 'ask' | 'deny' | undefined
   dispatcherGrant?: GrantRef | null
-  /** Of this very action, once it was looked at; without it the answer may be that it has to be. */
   review?: ReviewFact
 }>
 
@@ -84,7 +82,6 @@ export type ReleaseDecision =
     }>
   | Readonly<{ kind: 'unavailable'; missing: 'verdict' | 'session' }>
 
-/** Whether what lets one action through also lets through the like of another session it dispatched. */
 const IS_LASTING: Readonly<Record<Extract<ReleaseDecision, { kind: 'release' }>['by'], boolean>> = {
   carrier: false,
   verdict: true,

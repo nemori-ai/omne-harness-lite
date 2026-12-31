@@ -28,7 +28,6 @@ export type Kept = Readonly<{
   id: string
   line: string
   last: string
-  /** What it is about, whichever raising of it this is. */
   content: string
   act: string
   model: string
@@ -48,13 +47,10 @@ export interface Reviews {
 }
 
 export type GuardianLimits = Readonly<{
-  /** How long one review may take, counted while this computer is awake. */
   actionMs: number
   connectionMs: number
   attempts: number
-  /** So many held back one after another: the next go to the person. */
   heldInARow: number
-  /** So many not reviewed one after another: nobody is asked for a while. */
   failedInARow: number
   pauseMs: number
   saidCharacters: number

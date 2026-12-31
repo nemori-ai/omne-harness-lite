@@ -24,7 +24,6 @@ export type Origin = 'said' | 'given' | 'searched' | 'read' | 'nowhere' | 'unrea
 /** `in`: what kind of thing it was, in our words; never words from there, nor a title somebody else gave it. */
 export type Destination = Readonly<{ value: string; origin: Origin; in?: string }>
 
-/** `text` null: it was not read, or not to its end. */
 export type Script = Readonly<{ path: string; changedHere: boolean; text: string | null }>
 
 export type Facts = Readonly<{
@@ -32,7 +31,6 @@ export type Facts = Readonly<{
   where: Where
   scripts: readonly Script[]
   destinations: readonly Destination[]
-  /** The act carries a credential this system keeps for the person. */
   credential: boolean
   /** Said by who made the tool, and only ever raises: it cannot be taken back, or is a great loss. */
   declared?: 'lasting' | 'grave'
@@ -48,6 +46,5 @@ export type Case = Readonly<{
   said: readonly Said[]
   /** Written by an agent where a person's words are looked for: the purpose of a job it drafted, the task it handed on. */
   drafted: readonly string[]
-  /** What was not let through since the person last spoke. */
   heldBefore: readonly HeldBefore[]
 }>

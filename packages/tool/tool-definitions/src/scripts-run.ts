@@ -11,7 +11,6 @@ export type ScriptRun =
   | Readonly<{ kind: 'package'; name: string; cwd: string | null; isSure: boolean }>
   | Readonly<{ kind: 'make'; targets: readonly string[]; file: string | null; cwd: string | null }>
 
-/** `name` null: the one the repository goes to where none is named. */
 export type RemoteUsed = Readonly<{ name: string | null; cwd: string | null }>
 
 /** Options that take the next word, by program: that word is not the script. */
@@ -32,7 +31,6 @@ const INTERPRETERS: ReadonlyMap<string, Readonly<{ valued: RegExp; inline: RegEx
   ).flatMap(([names, valued, inline]) => names.map(name => [name, { valued, inline }] as const)),
 )
 const INSTALLED = /^\/(?:usr|bin|sbin|opt|System|Library)\/|(?:^|\/)node_modules\//u
-/** Words of a package manager that are no entry of the package. */
 const OWN_WORDS = new Set(
   'add audit cache ci config create dedupe deploy dlx doctor env exec fetch help i import info init install licenses link list login logout ls outdated pack patch prune publish rebuild remove root search store unlink up update upgrade version view why x whoami'.split(
     ' ',
@@ -43,7 +41,6 @@ const PACKAGE_MANAGERS = new Set(['npm', 'pnpm', 'yarn'])
 const PACKAGE_DIR = /^(?:-C|--dir|--prefix|--cwd)$/u
 const PACKAGE_VALUED = /^(?:-C|--dir|--prefix|--cwd|-F|--filter|-w|--workspace)$/u
 
-/** What stands first of the words that are no option, and what comes after it. */
 function operand(words: Words, valued: RegExp): Readonly<{ first: Written; rest: Words }> | null {
   for (let at = 0; at < words.length; at += 1) {
     const word = words[at] ?? null
@@ -53,7 +50,6 @@ function operand(words: Words, valued: RegExp): Readonly<{ first: Written; rest:
   return null
 }
 
-/** The words without what only says how the program is started. */
 function bare(words: Words): Words {
   const isPackages = PACKAGE_MANAGERS.has(nameOf(words[0]))
   const [, ...given] = words
@@ -73,7 +69,6 @@ const fileRun = (word: Written, { cwd, home }: At): ScriptRun =>
     ? { kind: 'file', named: '(a name worked out as it runs)', path: null }
     : { kind: 'file', named: word, path: pathIn(word, cwd, home) ?? null }
 
-/** Where `-C dir` and the like send a program before it reads anything. */
 function movedBy(words: Words, option: RegExp, { cwd, home }: At): string | null {
   const at = words.findIndex(word => word !== null && option.test(word))
   if (at < 0) return cwd ?? null

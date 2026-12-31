@@ -182,7 +182,6 @@ function writtenIn({ words }: Simple): readonly (string | null)[] {
 
 export type WrittenCommand = Readonly<{ before: string; words: readonly (string | null)[] }>
 
-/** The simple commands of a POSIX script, each with the operators it stands after. Undefined: it uses what this does not read. */
 export const writtenCommands = (script: string): readonly WrittenCommand[] | undefined =>
   simpleCommands(script)?.map(command => ({ before: command.before, words: writtenIn(command) }))
 
@@ -232,7 +231,6 @@ function after(
 
 export type PlacedCommand = Readonly<{
   words: readonly (string | null)[]
-  /** Where a path in it starts from. Undefined: that cannot be told from the text. */
   cwd: string | undefined
 }>
 /** The simple commands of a POSIX script, each with the directory it runs in. Undefined: it uses what this does not read. */
@@ -249,7 +247,6 @@ export function placedCommands(
     return { words: writtenIn(command), cwd }
   })
 }
-/** A path as a command in this directory means it. */
 export const pathIn = resolved
 
 function namesPath(text: string, path: string, cwd: string | undefined): boolean {

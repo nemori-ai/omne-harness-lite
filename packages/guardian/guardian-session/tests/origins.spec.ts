@@ -19,7 +19,7 @@ describe('where a value first showed up', () => {
   it.each([
     ['Web', { command: 'fetch' }, `to ${MAIL}`, { origin: 'read', in: '一个网页' }],
     ['Web', { command: 'search' }, `to ${MAIL}`, { origin: 'searched' }],
-    ['Browser', { command: 'look' }, `to ${MAIL}`, { origin: 'read', in: '屏幕上的一个页面' }],
+    ['Browser', { command: 'look' }, `to ${MAIL}`, { origin: 'read', in: '浏览器里的一个页面' }],
     [
       'Files',
       { command: 'read', params: { path: '/w/README.md' } },

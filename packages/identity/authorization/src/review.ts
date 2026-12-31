@@ -13,7 +13,6 @@ export type ReviewFact =
 export type ReviewSubject = Readonly<{
   tenant: TenantId
   session: string
-  /** This raising of it and no other: the same action raised again is another. */
   raising: string
   gate: GateRef
   title: string
@@ -21,12 +20,10 @@ export type ReviewSubject = Readonly<{
   command: string | null
   /** As they take effect, in JSON, without the one that only chooses the gate. */
   arguments: string
-  /** Where it lands, as the gate tells its targets apart. */
   target: string | null
   where: 'sandbox' | 'host' | 'service'
   /** What runs now and wants to connect to the target, where that is what is asked about. */
   running?: string
-  /** What who made the tool said of this: it cannot be taken back, or is a great loss. */
   declared?: 'lasting' | 'grave'
 }>
 

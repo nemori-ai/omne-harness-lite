@@ -9,7 +9,7 @@ export function isReadOnlyCall(
   return definition.commands.find(entry => entry.name === command)?.readOnly === true
 }
 
-/** What its author said of doing it, at the least; undefined where they said nothing. */
+/** At least how bad doing it is, by its author: `lasting` cannot be taken back, `grave` is a great loss besides. */
 export function toolConsequenceOf(
   definition: ToolDefinition,
   command: string | null,

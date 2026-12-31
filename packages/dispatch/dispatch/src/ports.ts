@@ -105,7 +105,6 @@ export interface ModelChoices {
   check(ctx: CallContext, asked: ModelAsked): Promise<PortRead<ModelFitAnswer>>
 }
 
-/** `reviews`: another looks at each before a person is asked, and what it says holds for that one alone. */
 export type OwnStanding = Readonly<{
   gate: GateRef | null
   stands: 'allowed' | 'reviews' | 'asks' | 'denied'

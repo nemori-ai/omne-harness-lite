@@ -60,7 +60,6 @@ export type ToolPermissionAction = Readonly<{
   target?: string
   /** The call only carries another action: only a prohibition of this gate counts. */
   carrier?: true
-  /** What came of having it looked at, where that was asked for. */
   review?: ReviewFact
   origin: AgentActionOrigin | ReadingOrigin
 }>
@@ -107,7 +106,6 @@ export type PermissionRelease = Readonly<
 export type ToolPermissionDecision =
   | (Extract<Decision, { kind: 'allow' }> & Readonly<{ release: PermissionRelease }>)
   | Readonly<{ kind: 'ask'; evidence: DecisionEvidence; gate?: AskedGate; because?: string }>
-  /** It is to be looked at first; asked again with what came of that. */
   | Readonly<{ kind: 'review'; evidence: DecisionEvidence; gate?: AskedGate }>
   | Exclude<Decision, { kind: 'allow' }>
 export type ToolPermissionCheck = Readonly<{
@@ -135,7 +133,6 @@ export type ToolPermissionPorts = Readonly<{
   declarationState(input: ToolPermissionAction): Promise<DeclarationState>
   source(): CurrentPermissionSource | undefined
   inquiry(input: ToolPermissionAction): Promise<SessionInquiryView | null>
-  /** Whether this deployment brings one who looks before a person is asked. */
   hasReviewer(): boolean
 }>
 
@@ -353,7 +350,6 @@ function gateRevision(evaluation: Evaluation): string {
 
 const LAYERS = ['organization', 'tenant', 'session'] as const
 
-/** A layer says something of its own of this gate and target: it is no longer the default of who made it. */
 const isSetByPerson = ({ sources, target }: Evaluation): boolean =>
   LAYERS.some(layer => {
     const source = sources[layer]
@@ -413,7 +409,6 @@ function sessionFactsOf(
 const NOBODY_TO_ASK =
   'This action needs the approval of a person, and no person can be asked here. Continue without it, or stop and report what you need. If another agent dispatched this session, nothing it let you use covers this now: it can name this under `allow` when it dispatches again.'
 
-/** What was said of it goes first, then what is left to do where nobody attends. */
 function noticeOf({ reason, said }: Extract<ReleaseDecision, { kind: 'refuse' }>) {
   const told = [
     ...(said === undefined ? [] : [said]),

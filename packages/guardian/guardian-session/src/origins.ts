@@ -47,8 +47,7 @@ function placeOf(call: Call | undefined, texts: readonly string[], value: string
     case 'Web':
       return command === 'search' ? { origin: 'searched' } : { origin: 'read', in: '一个网页' }
     case 'Browser':
-    case 'Computer':
-      return { origin: 'read', in: '屏幕上的一个页面' }
+      return { origin: 'read', in: '浏览器里的一个页面' }
     case 'Files': {
       const { path } = params
       const named = typeof path === 'string' ? ` ${nameOf(path)}` : ''

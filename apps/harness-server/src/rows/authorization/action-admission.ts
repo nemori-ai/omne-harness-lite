@@ -300,7 +300,6 @@ async function strictWhereUnread(
   return denies ? { ...gate, gate: { ...gate.gate, gate: { ...of, ceiling: 'ask' } } } : gate
 }
 
-/** The same raising of the same action whoever of us asks, and after a restart: what the Agent calls it. */
 const raisingOf = ({ execution, passage, action }: Request) =>
   canonicalText([execution, passage, action])
 

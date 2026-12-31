@@ -37,7 +37,6 @@ export type ReleaseCardAction = Readonly<{
   session: string
   agent: string
   program?: true
-  /** Why it comes to a person although another looked at it first. */
   because?: string
   detail?: ReleaseCardDetail
   landing?: ReleaseCardLanding

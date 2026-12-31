@@ -5,7 +5,6 @@ import type { LogEntry } from './ports.ts'
 
 /** The one source by which a person sends their own words. What an extension sends in their name has another. */
 const PERSON = 'session.member'
-/** Words an agent wrote for the one that works here. */
 const AGENTS: ReadonlySet<string> = new Set(['dispatch.instruction', 'dispatch.message'])
 export const KINDS = [
   'message.user',
@@ -22,12 +21,10 @@ type Pending = Readonly<{ id: string; text: string; atMs: number | null }>
 /** What one log holds for a review, up to an entry. It only grows. */
 export type LogRead = Readonly<{
   through: string | null
-  /** When the session was made. */
   sinceMs: number | null
   said: readonly Uttered[]
   drafted: readonly string[]
   inputs: ReadonlySet<string>
-  /** The words the agent said last. */
   agent: string
   pending: Pending | null
   calls: ReadonlyMap<string, Call>
@@ -56,7 +53,6 @@ const textsOf = (blocks: readonly Block[]): readonly string[] =>
     .flatMap(({ text }) => (typeof text === 'string' ? [text] : []))
 const WORDLESS = '（只有图片、文件或录音，没有文字）'
 
-/** So short that it says nothing without what it answers. */
 const SHORT = 24
 const ANSWERED = 400
 const answering = (text: string, agent: string) =>

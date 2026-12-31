@@ -7,7 +7,6 @@ import type { SessionId, SessionWorkPrincipals } from '@omne-harness/session-con
 import type { SettingDefinitions } from '@omne-harness/settings'
 
 export type SessionAt = Readonly<{ tenant: TenantId; session: SessionId }>
-/** What a command line comes to, as whoever knows the tools and the files finds it. */
 export type RunsWhat = Readonly<{
   /** The scripts it runs, by their whole path and as the command names them. `text` null: not read, or not to its end. */
   scripts: readonly Readonly<{ path: string; named: string; text: string | null }>[]
@@ -30,7 +29,6 @@ export type GuardianHost = Readonly<{
   clock(
     ctx: Context,
   ): GuardianPorts['clock'] & Readonly<{ local(): string; wait(ms: number): Promise<void> }>
-  /** Null: it cannot be told now. */
   cameFrom(ctx: Context, at: SessionAt): Promise<CameFrom | null>
   /** `cwd`: where the call says it runs, where it does. */
   runsWhat(ctx: Context, at: SessionAt, script: string, cwd?: string): Promise<RunsWhat>
