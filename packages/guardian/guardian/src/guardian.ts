@@ -13,6 +13,7 @@ import {
   type Answer,
   type At,
   type Case,
+  type Facts,
   type Outcome,
   type Raised,
   type Review,
@@ -20,7 +21,7 @@ import {
   type Told,
 } from '@omne-harness/guardian-contract'
 import { contentOf, reviewName } from './names.ts'
-import type { GuardianPorts, Kept, Reply } from './ports.ts'
+import type { GuardianPorts, Kept, Reply, Words } from './ports.ts'
 import { isUnfavourable, LATELY, notReviewed, settledBefore } from './settled-before.ts'
 import { createWaiting } from './waiting.ts'
 
@@ -54,6 +55,35 @@ function outcomeOf(answers: unknown, given: Case, whole: boolean): Outcome {
 
 type Work = Readonly<{ at: At; given: Case; model: string; kept: Omit<Kept, 'review'> }>
 
+function workOf(
+  raised: Raised,
+  words: Words,
+  facts: Facts,
+  model: string,
+  id: string,
+  lately: readonly Kept[],
+): Work {
+  const { line, last, said, drafted } = words
+  const heldBefore = lately
+    .filter(isUnfavourable)
+    .map(({ act }) => ({ act, conclusion: 'hold' as const }))
+  return {
+    at: raised.at,
+    model,
+    given: { doing: raised.doing, facts, said, drafted, heldBefore },
+    kept: {
+      id,
+      line,
+      last,
+      content: contentOf(raised),
+      act: actOf(raised),
+      model,
+      criteria: CRITERIA_REVISION,
+      atMs: 0,
+    },
+  }
+}
+
 export type Guardian = ActionReviews &
   Readonly<{
     /** Takes nothing new, and tells whoever waits that nobody looked. What is under way is found again later. */
@@ -79,7 +109,6 @@ export function createGuardian(ports: GuardianPorts): Guardian {
           return (await reviews.read(work.at, work.kept.id))?.review ?? null
       } else if (effect.kind === 'offer' && next?.state === 'reviewing')
         void offer(work, next, effect.attempt)
-      else if (effect.kind === 'wake') wake(work.kept.id)
     }
     return next
   }
@@ -89,7 +118,7 @@ export function createGuardian(ports: GuardianPorts): Guardian {
     try {
       const now = await reviews.read(work.at, work.kept.id)
       const next = now === null ? null : await step(work, now.review, event)
-      // Somebody else may have concluded it: whoever waits here is told all the same.
+      // Whoever concluded it, here or elsewhere: it is kept by now, and who waits here is told.
       if (next?.state === 'concluded') wake(work.kept.id)
     } catch (error) {
       failed(error)
@@ -115,20 +144,22 @@ export function createGuardian(ports: GuardianPorts): Guardian {
     const reply: Reply = await decisions
       .ask(asked, signal.signal)
       .catch((): Reply => ({ kind: 'unknown' }))
-    const outcome =
-      reply.kind === 'answered'
-        ? outcomeOf(reply.answers, work.given, material.whole)
-        : reply.kind === 'no-route'
-          ? notReviewed('no-route')
-          : null
-    const event: ReviewEvent | null =
-      outcome !== null
-        ? { kind: 'answered', outcome }
-        : reply.kind === 'silent'
-          ? { kind: 'silent', now: clock.now() }
-          : null
+    const event = heardAs(reply, answers => outcomeOf(answers, work.given, material.whole))
     if (event !== null) await goesOn(work, event)
     if (reply.kind === 'answered') await reply.taken?.().catch(failed)
+  }
+  /** Null: it may still answer. */
+  function heardAs(reply: Reply, judged: (answers: unknown) => Outcome): ReviewEvent | null {
+    switch (reply.kind) {
+      case 'answered':
+        return { kind: 'answered', outcome: judged(reply.answers) }
+      case 'no-route':
+        return { kind: 'answered', outcome: notReviewed('no-route') }
+      case 'silent':
+        return { kind: 'silent', now: clock.now() }
+      case 'unknown':
+        return null
+    }
   }
   const failed = (error: unknown) =>
     ports.warn(`a review could not go on: ${error instanceof Error ? error.message : 'it threw'}`)
@@ -143,37 +174,27 @@ export function createGuardian(ports: GuardianPorts): Guardian {
     const known = await reviews.read(at, id)
     if (known?.review.state === 'concluded') return settledAs(id, known.review.outcome)
     const lately = await reviews.lately(at, words.line, words.last, LATELY)
-    const heldBefore = lately
-      .filter(isUnfavourable)
-      .map(({ act }) => ({ act, conclusion: 'hold' as const }))
-    const { said, drafted } = words
-    const work: Work = {
-      at,
-      model,
-      given: { doing: raised.doing, facts, said, drafted, heldBefore },
-      kept: {
-        id,
-        line: words.line,
-        last: words.last,
-        content: contentOf(raised),
-        act: actOf(raised),
-        model,
-        criteria: CRITERIA_REVISION,
-        atMs: 0,
-      },
-    }
+    const work = workOf(raised, words, facts, model, id, lately)
     const { doing } = raised
     const until = clock.now() + (doing.kind === 'call' ? limits.actionMs : limits.connectionMs)
-    const next =
-      known !== null
-        ? running.has(id)
-          ? known.review
-          : await step(work, known.review, { kind: 'restarted', until })
-        : await begin(work, raised, lately, until)
+    const next = await standing(work, known, () => begin(work, raised, lately, until), until)
     if (next?.state === 'concluded') return settledAs(id, next.outcome)
     if (next === null) return settledAs(id, notReviewed('reviews-not-readable'))
     const one = runs(id, next.until - clock.now(), () => void goesOn(work, { kind: 'time-up' }))
     return { kind: 'reviewing', settled: one.settled }
+  }
+
+  /** What is out already goes on; what was out when the server stopped is taken up again. */
+  async function standing(
+    work: Work,
+    known: Kept | null,
+    begins: () => Promise<Review | null>,
+    until: number,
+  ): Promise<Review | null> {
+    if (known === null) return begins()
+    return running.has(known.id)
+      ? known.review
+      : step(work, known.review, { kind: 'restarted', until })
   }
 
   async function begin(work: Work, raised: Raised, lately: readonly Kept[], until: number) {

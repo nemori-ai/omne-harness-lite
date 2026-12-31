@@ -75,66 +75,114 @@ function bodyOf(script: string, at: number, bodies: readonly Body[], inner: stri
   return next
 }
 
-export function nestedIn(script: string): Nested | undefined {
-  const inner: string[] = []
-  let plain = ''
-  let quote = ''
-  let word = 0
-  let bodies: Body[] = []
-  const isAssigned = () => /^[A-Za-z_]\w*\+?=/u.test(plain.slice(word))
-  for (let at = 0; at < script.length;) {
-    const char = script[at]!
-    if (char === '\\' && quote !== "'") {
-      plain += script.slice(at, at + 2)
-      at += 2
-      continue
-    }
-    if (char === '#' && quote === '' && startsWord(plain)) {
-      at = script.indexOf('\n', at) < 0 ? script.length : script.indexOf('\n', at)
-      continue
-    }
-    const heredoc =
-      quote === '' && char === '<' && script[at + 2] !== '<' ? HEREDOC.exec(script.slice(at)) : null
-    if (heredoc !== null) {
-      const [all, dash, single, double, bare] = heredoc
-      const isQuoted = bare === undefined || all.includes('\\')
-      const reads = SHELL_BEFORE.test(plain.slice(-LONGEST_START))
-        ? 'all'
-        : isQuoted
-          ? 'none'
-          : 'inner'
-      bodies.push({ until: single ?? double ?? bare!, isTabbed: dash === '-', reads })
-      at += all.length
-      continue
-    }
-    let opened = quote === "'" ? null : substituted(script, at)
-    if (opened === null && quote === '') opened = grouped(script, at, plain)
-    if (opened === undefined) return undefined
-    if (opened !== null) {
-      if (opened.drops === true)
-        plain =
-          plain.slice(0, -LONGEST_START) + plain.slice(-LONGEST_START).replace(/[\w-]+\s*$/u, '')
-      if (!isAssigned()) plain += opened.plain
-      if (opened.inner !== undefined) inner.push(opened.inner)
-      at = opened.next
-      continue
-    }
-    // What a variable is set to runs nothing: only that it is set is left.
-    if (char === '$' && quote !== "'" && isAssigned()) {
-      at += 1
-      continue
-    }
-    if (char === quote) quote = ''
-    else if (quote === '' && (char === "'" || char === '"')) quote = char
-    plain += char
-    at += 1
-    if (quote === '' && /[\s;&|]/u.test(char)) word = plain.length
-    if (char === '\n' && quote === '' && bodies.length > 0) {
-      const next = bodyOf(script, at, bodies, inner)
-      if (next === undefined) return undefined
-      at = next
-      bodies = []
-    }
+/** Takes a script apart from its start to its end. Each kind of place answers whether it could be read; null: it is none of that kind. */
+class Reading {
+  readonly #script: string
+  readonly #inner: string[] = []
+  #plain = ''
+  #at = 0
+  #quote = ''
+  #word = 0
+  #bodies: Body[] = []
+
+  constructor(script: string) {
+    this.#script = script
   }
-  return quote === '' && bodies.length === 0 ? { plain, inner } : undefined
+
+  whole(): Nested | undefined {
+    while (this.#at < this.#script.length) if (!this.#next()) return undefined
+    return this.#quote === '' && this.#bodies.length === 0
+      ? { plain: this.#plain, inner: this.#inner }
+      : undefined
+  }
+
+  #next(): boolean {
+    const char = this.#script[this.#at]!
+    if (this.#quote === "'") return this.#character(char)
+    return (
+      this.#escaped(char) ??
+      this.#comment(char) ??
+      this.#heredoc(char) ??
+      this.#opened() ??
+      this.#assigned(char) ??
+      this.#character(char)
+    )
+  }
+
+  #escaped(char: string): true | null {
+    if (char !== '\\') return null
+    this.#plain += this.#script.slice(this.#at, this.#at + 2)
+    this.#at += 2
+    return true
+  }
+
+  #comment(char: string): true | null {
+    if (char !== '#' || this.#quote !== '' || !startsWord(this.#plain)) return null
+    const end = this.#script.indexOf('\n', this.#at)
+    this.#at = end < 0 ? this.#script.length : end
+    return true
+  }
+
+  #heredoc(char: string): true | null {
+    if (char !== '<' || this.#quote !== '' || this.#script[this.#at + 2] === '<') return null
+    const found = HEREDOC.exec(this.#script.slice(this.#at))
+    if (found === null) return null
+    const [all, dash, single, double, bare] = found
+    const isQuoted = bare === undefined || all.includes('\\')
+    const isShell = SHELL_BEFORE.test(this.#plain.slice(-LONGEST_START))
+    const reads = isShell ? 'all' : isQuoted ? 'none' : 'inner'
+    this.#bodies.push({ until: single ?? double ?? bare!, isTabbed: dash === '-', reads })
+    this.#at += all.length
+    return true
+  }
+
+  #opened(): boolean | null {
+    let opened = substituted(this.#script, this.#at)
+    if (opened === null && this.#quote === '') opened = grouped(this.#script, this.#at, this.#plain)
+    if (opened === null) return null
+    if (opened === undefined) return false
+    const { next, plain, inner, drops = false } = opened
+    if (drops) {
+      const [before, last] = [
+        this.#plain.slice(0, -LONGEST_START),
+        this.#plain.slice(-LONGEST_START),
+      ]
+      this.#plain = before + last.replace(/[\w-]+\s*$/u, '')
+    }
+    if (!this.#isAssigned()) this.#plain += plain
+    if (inner !== undefined) this.#inner.push(inner)
+    this.#at = next
+    return true
+  }
+
+  #isAssigned(): boolean {
+    return /^[A-Za-z_]\w*\+?=/u.test(this.#plain.slice(this.#word))
+  }
+
+  /** What a variable is set to runs nothing: only that it is set is left. */
+  #assigned(char: string): true | null {
+    if (char !== '$' || !this.#isAssigned()) return null
+    this.#at += 1
+    return true
+  }
+
+  #character(char: string): boolean {
+    if (char === this.#quote) this.#quote = ''
+    else if (this.#quote === '' && (char === "'" || char === '"')) this.#quote = char
+    this.#plain += char
+    this.#at += 1
+    if (this.#quote !== '') return true
+    if (/[\s;&|]/u.test(char)) this.#word = this.#plain.length
+    return char !== '\n' || this.#bodiesRead()
+  }
+
+  #bodiesRead(): boolean {
+    const next = bodyOf(this.#script, this.#at, this.#bodies, this.#inner)
+    if (next === undefined) return false
+    this.#at = next
+    this.#bodies = []
+    return true
+  }
 }
+
+export const nestedIn = (script: string): Nested | undefined => new Reading(script).whole()

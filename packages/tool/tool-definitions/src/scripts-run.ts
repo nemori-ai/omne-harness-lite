@@ -106,35 +106,46 @@ function makeRun(rest: Words, at: At): ScriptRun {
   return { kind: 'make', targets, file, cwd }
 }
 
+function shellRun(rest: Words, at: At): readonly ScriptRun[] {
+  if (rest.some(word => /^-[a-zA-Z]*c$/u.test(word ?? ''))) return []
+  const file = operand(rest, /^[-+][oO]$/u)
+  return file === null ? [] : [fileRun(file.first, at)]
+}
+
+function interpreterRun(
+  name: string,
+  { valued, inline }: Readonly<{ valued: RegExp; inline: RegExp }>,
+  rest: Words,
+  at: At,
+): readonly ScriptRun[] {
+  const until = rest.findIndex(word => word !== null && !word.startsWith('-'))
+  const options = rest.slice(0, until < 0 ? undefined : until)
+  const file = operand(rest, valued)
+  if (options.some(word => inline.test(word ?? '')) || file === null || file.first === '-')
+    return []
+  if (file.first !== 'run') return [fileRun(file.first, at)]
+  const entry = operand(file.rest, NOTHING)
+  if (entry === null) return []
+  return name === 'bun' && entry.first !== null && !/[./]/u.test(entry.first)
+    ? [{ kind: 'package', name: entry.first, cwd: at.cwd ?? null, isSure: true }]
+    : [fileRun(entry.first, at)]
+}
+
+const MAKERS = new Set(['make', 'gmake', 'just'])
+
 function runIn({ words, cwd }: PlacedCommand, home: string | undefined): readonly ScriptRun[] {
-  const [program = '', ...rest] = bare(words)
+  const [program, ...rest] = bare(words)
   const at = { cwd, home }
+  if (program === undefined) return []
   if (program === null) return [fileRun(null, at)]
   const name = nameOf(program)
-  if (program === '.' || name === 'source') return rest.length === 0 ? [] : [fileRun(rest[0]!, at)]
-  if (SHELLS.test(name)) {
-    if (rest.some(word => /^-[a-zA-Z]*c$/u.test(word ?? ''))) return []
-    const file = operand(rest, /^[-+][oO]$/u)
-    return file === null ? [] : [fileRun(file.first, at)]
-  }
+  if (program === '.' || name === 'source') return rest.slice(0, 1).map(word => fileRun(word, at))
+  if (SHELLS.test(name)) return shellRun(rest, at)
   if (PACKAGE_MANAGERS.has(name)) return packageRun(rest, at)
-  if (name === 'make' || name === 'gmake' || name === 'just') return [makeRun(rest, at)]
+  if (MAKERS.has(name)) return [makeRun(rest, at)]
   const interpreter = INTERPRETERS.get(name)
-  if (interpreter !== undefined) {
-    const { valued, inline } = interpreter
-    const until = rest.findIndex(word => word !== null && !word.startsWith('-'))
-    if (rest.slice(0, until < 0 ? undefined : until).some(word => inline.test(word ?? '')))
-      return []
-    const file = operand(rest, valued)
-    if (file === null || file.first === '-') return []
-    if (file.first !== 'run') return [fileRun(file.first, at)]
-    const entry = operand(file.rest, NOTHING)
-    if (entry === null) return []
-    return name === 'bun' && entry.first !== null && !/[./]/u.test(entry.first)
-      ? [{ kind: 'package', name: entry.first, cwd: cwd ?? null, isSure: true }]
-      : [fileRun(entry.first, at)]
-  }
-  return program?.includes('/') === true && !INSTALLED.test(program) ? [fileRun(program, at)] : []
+  if (interpreter !== undefined) return interpreterRun(name, interpreter, rest, at)
+  return program.includes('/') && !INSTALLED.test(program) ? [fileRun(program, at)] : []
 }
 
 type Read = Readonly<{ commands: readonly PlacedCommand[]; isWhole: boolean }>
