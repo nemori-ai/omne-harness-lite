@@ -12,9 +12,9 @@ export function leavingOf(at: Readonly<{ place: Place; saved: boolean; marked: b
   return at.marked ? ('left' as const) : ('mark' as const)
 }
 
-/** What whoever saves the outcome does: an asker that left or broke off brings nothing back, so the outcome is told before it is saved. */
+/** What whoever saves the outcome does: an asker that no longer runs, or left, brings back nothing saved only now, so the outcome is told before it is saved. */
 export function savingOf(at: Readonly<{ marked: boolean; asker: AskerEnd; teller: boolean }>) {
-  const past = at.marked || at.asker === 'stopped' || at.asker === 'broke-off'
+  const past = at.marked || at.asker !== 'runs'
   if (!past) return 'save' as const
   if (at.teller) return 'tell-first' as const
   return at.marked ? ('later' as const) : ('save' as const)

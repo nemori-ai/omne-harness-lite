@@ -292,8 +292,18 @@ describe('what comes of a forwarded call goes one way: its parent brings it back
     },
   )
 
-  it('a parent that ended with no mark brought its outcome back or promised nothing: nobody is told', async () => {
+  it('one that comes after the parent ended is told once, mark or no mark: only a saved one is brought back', async () => {
     const f = await lateFixture()
+    ok(await f.push())
+    ok(await f.push())
+    expect(f.told).toHaveLength(1)
+  })
+
+  it('one saved while the parent ran, and brought back by it, is not told when it comes again', async () => {
+    const f = await lateFixture()
+    await f.parentIs(RUNNING)
+    ok(await f.push())
+    await f.parentIs({ phase: 'settled', terminal: { kind: 'completed' } })
     ok(await f.push())
     expect(f.told).toEqual([])
   })
@@ -358,6 +368,14 @@ describe('an asker that ended without its answer leaves with the last step of it
     expect(f.told[1]!.request).toBe(f.told[0]!.request)
     ok(await f.push())
     expect(f.told).toHaveLength(2)
+  })
+
+  it('one that came after it answered and could not say, before the next process looks, is told once', async () => {
+    const f = await ended({ kind: 'completed' })
+    await f.ends()
+    ok(await f.push())
+    expect(await f.farewell()).toBe('released')
+    expect(f.told).toHaveLength(1)
   })
 
   it.each([
