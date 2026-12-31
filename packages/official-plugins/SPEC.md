@@ -1,6 +1,6 @@
 # official-plugins
 
-发行自带、又没有自己领域的[官方 Plugin](../plugin/docs/specs/official-plugins.md)。现在是三个官方 agent，一个 agent 一份。
+发行自带、又没有自己领域的[官方 Plugin](../plugin/docs/specs/official-plugins.md)。现在是四个官方 agent，一个 agent 一份。
 
 ## 总体架构
 
@@ -11,8 +11,9 @@
 | `general-purpose-plugin` | `general-purpose` | 做任何一类活的 agent，也是新建会话没有点名时用的那一个 | [general-purpose](docs/specs/general-purpose.md) |
 | `coding-plugin` | `coding` | 做软件工程的 agent | [coding](docs/specs/coding.md) |
 | `deep-research-plugin` | `deep-research` | 做深度调研的 agent，和抬高它能力上限的帮手、Skill、命令与设置 | [deep-research](docs/specs/deep-research.md) |
+| `work-plugin` | `work` | 做办公室里任何一类活的 agent，和它的帮手、命令，与把公司的东西带进来的 Skill | [work](docs/specs/work.md) |
 
-每个成员只有 `./cordis` 入口，交出一份官方 Plugin。成员里的目录按类别分：`agents/<名字>/`、`skills/<名字>/`、`prompts/<名字>/`、`workflows/<名字>/`，有哪类才有哪个目录。应用在 `official-plugins.ts` 里列出它们，产品上为什么是这三个，见[定义与协作身份](../../.meta_harness/design/product/agent-progression/design.md)。
+每个成员只有 `./cordis` 入口，交出一份官方 Plugin。成员里的目录按类别分：`agents/<名字>/`、`skills/<名字>/`、`prompts/<名字>/`、`workflows/<名字>/`，有哪类才有哪个目录。应用在 `official-plugins.ts` 里列出它们，产品上为什么是这四个，见[定义与协作身份](../../.meta_harness/design/product/agent-progression/design.md)。
 
 ## 领域边界
 

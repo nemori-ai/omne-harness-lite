@@ -48,6 +48,7 @@ description: "本项目各领域的心智模型与跨领域协调的模型：每
 | 一个动作许不许、在哪判、结论记在哪；资格与许可的分别；撤回影响什么 | [references/authorization.md](references/authorization.md) |
 | 该问人的动作先由谁看、看什么、结论管多大用；没审成怎么办 | [references/guardian.md](references/guardian.md)，规则那一半见上一行 |
 | 卡片、人的答复交回哪里；谁出卡、卡上的字谁写 | [references/human-intervention.md](references/human-intervention.md) |
+| 替人在公司 IM 里和同事来往：一句话属于哪一段、谁来答、发没发出去；人怎样在 IM 里点头 | [references/im.md](references/im.md) |
 | Tool 作为被调用的一方：受理核什么、不判什么、定义与贡献的寿命 | [references/tool.md](references/tool.md) |
 | 一份事实该存几份、存多久；一次调用写进存储多少 | [references/cross-domain.md](references/cross-domain.md)「存一次，寿命跟着用途」 |
 | 记下的东西挂在会话上，而会话会接续交接；要给一份工作送东西、问它此刻怎样 | [references/cross-domain.md](references/cross-domain.md)「换会话不换工作」 |

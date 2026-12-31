@@ -464,7 +464,7 @@
       },
       "packages/session/session-contract/src/testing-history-source.ts": {
         "count": 2,
-        "longest": 206
+        "longest": 193
       },
       "packages/session/session-contract/src/testing-log.ts": {
         "count": 1,
