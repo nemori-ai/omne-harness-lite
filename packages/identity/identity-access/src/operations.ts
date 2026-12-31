@@ -110,10 +110,8 @@ export function createIdentityOperations(services: IdentityServices): IdentityOp
 
   return withPreferences(governed, {
     async 'register-and-activate'(_call, body) {
-      const operations = services.operations()
-      if (operations === undefined) return UNAVAILABLE
-      const outcome = await operations.registerAndActivate(body)
-      if (outcome.kind === 'basis-unavailable') return UNAVAILABLE
+      const outcome = await services.operations()?.registerAndActivate(body)
+      if (outcome === undefined || outcome.kind === 'basis-unavailable') return UNAVAILABLE
       if (outcome.kind === 'not-loginable') return { outcome: 'not-loginable', body: EMPTY }
       return {
         outcome: 'succeeded',

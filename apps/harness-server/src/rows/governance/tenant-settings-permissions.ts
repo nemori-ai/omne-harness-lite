@@ -86,11 +86,8 @@ function presented(
   return { title, purpose: description, choices: choicesOf({ values }) }
 }
 
-const PERMITTING: ReadonlySet<string> = new Set(
-  [...GATE_VALUES, ...STANDING_VALUES].flatMap(({ id, permitsOperation }) =>
-    permitsOperation ? [id] : [],
-  ),
-)
+const permits = (value: string): boolean =>
+  [...GATE_VALUES, ...STANDING_VALUES].some(each => each.id === value && each.permitsOperation)
 
 /** A permission row no declaration interprets now: worded by the definition the held version declares, with what the
  * tenant picked and nothing in force. No layer outside is read for it. */
@@ -104,7 +101,7 @@ function undeclaredView(view: SettingsTargetView, itemId: string): PermissionIte
           value,
           label: worded.title,
           description: worded.description,
-          permitsOperation: PERMITTING.has(value),
+          permitsOperation: permits(value),
         }
       : [],
   )
@@ -279,7 +276,6 @@ export function createTenantSettingsPermissions(
       const result = evaluatePermission(evaluation)
       if (result.kind === 'unavailable' || result.kind === 'invalid-input') return 'unavailable'
       const definition = found.permission
-      const own = ownRule(view, itemId)
       const locked = [definition.defaultRule, ...rulesOf(evaluation)].some(
         rule => rule.allowedSet !== null,
       )
@@ -303,8 +299,8 @@ export function createTenantSettingsPermissions(
         ...presented(options.categoryGates ?? [], found),
         appliesAt: TOOL_PERMISSION_APPLIES_AT,
         default: definition.defaultRule.pick ?? definition.values[0]!.id,
-        own: own?.pick ?? null,
-        targets: own?.targets ?? [],
+        own: ownRule(view, itemId)?.pick ?? null,
+        targets: ownRule(view, itemId)?.targets ?? [],
         effective,
         bound: bound === null || bound === undefined ? null : [...bound],
         editable: prohibitedAbove ? { kind: 'no', reason: 'prohibited-above' } : { kind: 'yes' },

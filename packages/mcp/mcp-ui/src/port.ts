@@ -23,7 +23,6 @@ export type McpRow = Readonly<{
     kind: 'permission' | 'ordinary' | 'secret'
     item: string
     revision: string
-    /** No governance declaration interprets the permission now; `Row` draws nothing for it. */
     undeclared?: boolean
   }>
   read: Readonly<{ kind: 'read' | 'reading' | 'failed' }>

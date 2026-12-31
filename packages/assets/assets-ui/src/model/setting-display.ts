@@ -76,7 +76,6 @@ function permissionBlocked(view: Permission): string | null {
   return '上层允许的档位是空的，什么都不允许'
 }
 
-/** A permission no governance declaration interprets now: it is not drawn, and nothing can be set until one does. */
 export const undeclared = (view: SettingView): view is Permission =>
   view.kind === 'permission' && view.undeclared === true
 

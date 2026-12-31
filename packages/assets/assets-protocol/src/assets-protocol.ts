@@ -345,7 +345,6 @@ const settingView = {
           ],
         },
       },
-      /** No governance declaration interprets the item now: `effective` lets nothing through, and nothing can be set. */
       undeclared: { rule: boolean, optional: true, since: 18 },
       bound: { rule: nullable({ kind: 'array', item: text }) },
       editable: { rule: editable },

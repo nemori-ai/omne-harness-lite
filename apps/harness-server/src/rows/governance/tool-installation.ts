@@ -71,7 +71,6 @@ export type ToolInstallationResult =
         | 'contribute'
         | 'adopt'
         | 'stopped'
-      /** What was wrong there, in closed words: nothing a store or a peer wrote. */
       reason?: string
     }>
 

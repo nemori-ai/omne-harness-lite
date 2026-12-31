@@ -39,9 +39,7 @@ import {
   UseEligibilityService,
 } from '@omne-harness/mcp-cordis-contract/cordis'
 import { createMcpPlugin } from '@omne-harness/mcp-host-local/cordis'
-import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
-import { PLUGIN_CATEGORY } from '@omne-harness/plugin-host-local'
 import { createToolMessageResultCodec } from '@omne-harness/tool'
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 import { encodeInstant } from '@omne-harness/utc-instant'

@@ -54,7 +54,6 @@ export type PermissionEffective =
   | Readonly<{ kind: 'value'; value: string; source: 'default' | 'organization' | 'tenant' }>
   | Readonly<{ kind: 'prohibited'; by: 'organization' | 'tenant' }>
   | Readonly<{ kind: 'empty-bound' }>
-  /** No governance declaration interprets the item now: what was picked is told, and nothing is let through on it. */
   | Readonly<{ kind: 'undeclared' }>
 export type PermissionItemView = Readonly<{
   /** A permission row is presented by its permission, not by the stored setting item. */
@@ -172,7 +171,6 @@ export type TenantSettingsCatalog = SettingsReadPort<TenantId> &
     heldTarget(tenant: TenantId, asset: TenantSettingsAssetRef): Promise<AssetTarget | undefined>
   }>
 export interface TenantSettingsPermissions {
-  /** Whether a governance declaration interprets this permission item now; without one its view says so. */
   declared(input: Readonly<{ view: SettingsTargetView; itemId: string }>): boolean
   view(
     input: Readonly<{ tenant: TenantId; view: SettingsTargetView; itemId: string }>,
@@ -344,7 +342,6 @@ function ownValueOf(view: SettingsTargetView, itemId: string): SettingPresence |
     ?.values.find(value => value.itemId === itemId)?.value
 }
 
-/** What an item is comes from its definition; whether a declaration interprets it now is asked of the permissions. */
 const isPermission = (item: SettingItem): boolean => item.category === 'governance'
 
 /** The source a change of this item goes to: an item given up is cleared, never set. */

@@ -35,7 +35,6 @@ function takesUnasked(view: SettingView): boolean {
 export const alwaysAsks = (view: SettingView): boolean =>
   offers(view, ASK) && !offers(view, UNASKED)
 
-/** Whether a gate no declaration interprets now is at this value once one does: what the tenant picked, else its default. */
 const willStart = (view: SettingView, at: string): boolean =>
   undeclared(view) && (view.own ?? view.default) === at
 
