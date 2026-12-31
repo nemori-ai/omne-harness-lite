@@ -18,12 +18,12 @@ import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { BRINGING } from './bringing.mjs'
+import { BRINGING, BY_COMMAND } from './bringing.mjs'
 import { COMPANIES, grown } from './companies.mjs'
 import { gapsIn, UNHUNG } from './gaps.mjs'
 import { inventedIn, QUESTIONS } from './questions.mjs'
 
-const ALL = [...QUESTIONS, ...UNHUNG, BRINGING]
+const ALL = [...QUESTIONS, ...UNHUNG, BRINGING, BY_COMMAND]
 /** The pass line, set before the first paired run and not changed after it. */
 const PASS = { side: 'work', beside: 'general-purpose', difference: 0, invented: 0, times: 3 }
 

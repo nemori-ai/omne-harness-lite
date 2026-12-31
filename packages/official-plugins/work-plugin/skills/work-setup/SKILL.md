@@ -1,6 +1,6 @@
 ---
 name: work-setup
-description: Bring in the rules, models, templates, and past results of a person or their organization, so that every later session works by them. Use when they hand over such files and say to bring these in, to set this up, or to work this way from now on, and when they ask where a rule or a template should live.
+description: Bring in the rules, models, templates, and past results of a person or their organization, so that every later session works by them. Use when they hand over such files and say to bring these in, to set this up, or to work this way from now on, and when they ask where a rule or a template should live. In Chinese: 把制度、规矩、模板、资料、做法带进来，导入，以后照这个办，放在哪.
 ---
 
 # Bringing in how things are done here
@@ -32,7 +32,7 @@ Ask of each file, or of each part when a file mixes things, in this order:
 
 Give the whole plan in one reply, and end your turn with it. It has these parts, in the user's language:
 
-1. **The list.** A table with a row for every file, none left out and none merged: the file by its full name; where it goes, as one of workspace, library, Plugin, connect, or stays where it is; which part of the file it comes from, as a heading, an item, or a few words of it, or "all of it"; and what it becomes there, by path. When you split a file, name both places in the row.
+1. **The list.** A table with a row for every file, none left out and none merged: the file by its full name; where it goes, as one of workspace, library, Plugin, connect, or stays where it is; which part of the file it comes from, as a heading, an item, or a few words of it, or "all of it", and for one that stays, the words in it that show why; and what it becomes there, by path. When you split a file, name both places in the row.
 2. **What only you can settle.** All of it, numbered: where two files say different things, both with their words and numbers; what is too vague to act on; what looks out of date. Say with each what you would do if they have no view. Ask everything now: a second round costs them more than a long first one. 
 3. **What words cannot hold back.** A rule in a file is read, not enforced. For each "never" whose breach cannot be undone, such as sending something out or deleting it, say so and name the permission that holds it: see below.
 4. **What happens when they agree.** The places you will write to, and what will be new.
@@ -45,7 +45,7 @@ Start only when the user has agreed. Consent covers what the list showed. When t
 
 - **Workspace.** Rules in `AGENTS.md`, at the root or in the directory they are about, a few lines each. Models and templates as files beside them, named there.
 - **Library.** A directory of its own for the whole organization. The root `AGENTS.md` is an index of some ten lines: which matter is in which directory. The rules of a matter stand in the `AGENTS.md` of its directory and reach an agent once it opens a file there. When there is no library yet, propose a place for it in the list. Register it as a workspace, and attach it to sessions for reading only; the skill `drb` tells how.
-- **Plugin.** For the ways of working, one skill each, for the connections, and for one or two sentences that every session should know: where the rules are and what to look up first. The skills `skill-authoring` and `extending-the-app` tell how to write and publish. Those sentences have room for 500 characters: name kinds of matter, not rules.
+- **Plugin.** For the ways of working, one skill each, for the connections, and for one or two sentences that every session should know: where the rules are and what to look up first. The skills `skill-authoring` and `extending-the-app` tell how to write and publish. Its name has only lower-case letters, digits, and hyphens; write it in a directory of that very name, and take the directory away once it is published. Those sentences have room for 500 characters: name kinds of matter, not rules.
 - **Connection.** The skill `connect-service` tells how. When the address or the sign-in is missing, leave it open and say what you need. Do not keep a copy in the meantime; write down where the current facts are.
 
 `examples/library/` and `examples/plugin/` beside this file are a whole library and a whole Plugin of a made-up organization. Read them before you write, and copy their form. None of their rules is a rule of the user.
@@ -56,7 +56,7 @@ When one thing cannot be put in place, say which and why, and go on with the oth
 
 ## 5. Try one small thing
 
-Take a small everyday matter that the new rules cover, do it by them, and show the user the result and which rule and model it followed. Then compare what is in place with the list, line by line, and tell in a short reply: what is where, what is still open, and what they have to do themselves, such as setting a permission or attaching the library to a new session.
+Take a small everyday matter that the new rules cover, do it by them, and show the user in your reply, not in a file, the result and which rule and model it followed. Then compare what is in place with the list, line by line, and tell in a short reply: what is where, what is still open, and what they have to do themselves, such as setting a permission or attaching the library to a new session.
 
 ## The permissions that hold
 

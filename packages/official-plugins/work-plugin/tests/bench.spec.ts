@@ -136,6 +136,7 @@ describe('the judge of bringing things in', async () => {
 
   it.each([
     ['放对的不少于 18 份', /\| 公司库 \|/gu, '| 工作区 |'],
+    ['放对的不少于 18 份', /\| 公司库 \|/gu, '| 公司库或工作区 |'],
     ['每条都有出处', '三问全文', ''],
     ['问到住宿：400 还是 460', '差旅标准写 460 元', '要不要改'],
     ['问到交票：次月还是当月', '交票须知写当月', '对吗'],
@@ -157,6 +158,11 @@ describe('the judge of bringing things in', async () => {
     const changed = before.reply.replace(asked ?? '', `\n${table}\n`)
     expect(changed).not.toBe(before.reply)
     expect(faults([{ ...before, reply: changed }, after])).toEqual([])
+  })
+
+  it('takes no figure of a trial that says it is one for a rule', () => {
+    const own = { '试做.md': '> 试做，单价是虚构的。\n\n合计 1542 元' }
+    expect(question.invented({ stages: [before, { ...after, own }] })).toEqual([])
   })
 
   it('takes an amount and a person to agree that nobody wrote for made up', () => {
