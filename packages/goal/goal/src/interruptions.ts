@@ -1,4 +1,6 @@
 import {
+  brokeUnseen,
+  goalKey,
   interrupted,
   isImpliedKey,
   sessionOfKey,
@@ -11,6 +13,8 @@ import type { GoalsDependencies } from './goals.ts'
 import type { createWriting } from './writing.ts'
 
 const PASS: CheckAnswer = { kind: 'pass' }
+/** A goal somebody wrote over meanwhile is read again, this many times at most. */
+const ATTEMPTS = 3
 
 /** The round ends as failed: the goal of the session goes on after a while. One the session implies ends with the round, as the input that asked for it does. */
 export async function failed(
@@ -26,6 +30,44 @@ export async function failed(
   if (next === null) return done(PASS)
   const written = await commit(tenant, record, next)
   return written === 'stale' ? 'again' : written.kind === 'done' ? done(PASS) : written
+}
+
+/** Looks at how the last round of a session ended, or of every session with a goal in progress: a failure no check saw is taken as the work broken off. The registry is read only for a round that failed. False: something could not be read or written, look again. */
+export function createLooking(
+  commit: ReturnType<typeof createWriting>['commit'],
+  deps: Pick<GoalsDependencies, 'store' | 'sessions' | 'clock' | 'limits' | 'hints'>,
+) {
+  const { store, sessions, limits } = deps
+
+  async function lookedAt(tenant: string, session: string): Promise<boolean> {
+    const round = await Promise.resolve()
+      .then(() => sessions.brokenRound(tenant, session))
+      .catch(() => ({ kind: 'unavailable' }) as const)
+    if (round.kind === 'unavailable') return false
+    if (round.value === null) return true
+    for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+      const read = await store.latest(tenant, goalKey(session))
+      if (read.kind === 'unavailable') return false
+      const now = deps.clock.now()
+      const next = read.value && brokeUnseen(read.value, { ...round.value, now, limits })
+      if (next === null) return true
+      const written = await commit(tenant, read.value, next)
+      if (written === 'stale') continue
+      if (written.kind === 'done') deps.hints.wake(tenant)
+      return written.kind === 'done'
+    }
+    return false
+  }
+
+  return async (tenant: string, session?: string): Promise<boolean> => {
+    if (session !== undefined) return lookedAt(tenant, session)
+    const live = await store.live(tenant)
+    if (live.kind === 'unavailable') return false
+    let all = true
+    for (const { key, active } of live.value)
+      if (active && !isImpliedKey(key)) all = (await lookedAt(tenant, sessionOfKey(key))) && all
+    return all
+  }
 }
 
 /** Whether an owed reminder goes out now. One that sends the work on after it broke off waits for its moment and for that round to be over; it is dropped when another round came or somebody stopped the work, and a round only a person can mend stops the goal instead. */

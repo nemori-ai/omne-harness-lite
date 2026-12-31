@@ -188,9 +188,12 @@ export const goalPlugin = (host: GoalHost): OfficialPlugin =>
         'work-unit.tenant-jobs',
         'goal',
         ctx => {
-          const reconcile = (tenant: string) =>
-            void ctx.get(goalReconcilingKey, false)?.reconcile(tenant)
-          ctx.goalParts.mount({ job: host.tenantJob(ctx, 'goal', reconcile) })
+          const run = (tenant: string, gained: boolean) => {
+            const goals = ctx.get(goalReconcilingKey, false)
+            void goals?.reconcile(tenant)
+            if (gained) void goals?.look(tenant)
+          }
+          ctx.goalParts.mount({ job: host.tenantJob(ctx, 'goal', run) })
         },
         { needs: [goalPartsKey] },
       ),

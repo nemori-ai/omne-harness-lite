@@ -179,6 +179,131 @@ describe('a round that failed', () => {
   })
 })
 
+describe('a round that Session ended itself, so that no check saw it', () => {
+  const E = 'exec-9'
+
+  it('is followed by another as one its check saw fail, and stops the goal once it came too often', async () => {
+    const s = await at()
+    s.sessions.breaks(SESSION, { execution: E })
+    expect(await s.goals.look(TENANT, SESSION)).toBe(true)
+    expect(s.record()).toMatchObject({
+      state: { status: 'active', interrupted: 1 },
+      wake: { kind: 'again', after: { why: 'round-failed', execution: E } },
+    })
+    expect(s.hinted).toEqual([TENANT])
+    s.sessions.came({ kind: 'over', outcome: 'failed' })
+    s.pass(SHORT.minute)
+    await s.settled()
+    expect(s.sessions.woken).toMatchObject([{ kind: 'again', session: SESSION }])
+    for (const execution of ['exec-10', 'exec-11']) {
+      s.sessions.breaks(SESSION, { execution })
+      await s.goals.look(TENANT, SESSION)
+    }
+    expect(s.record().state).toMatchObject({ status: 'paused', pause: { broke: 'kept-breaking' } })
+  })
+
+  it('that only a person can mend stops the goal at once and says why: a Job settles, a person is told', async () => {
+    const s = await at()
+    s.sessions.breaks(SESSION, { execution: E, broke: 'unit-paused' })
+    await s.goals.look(TENANT, SESSION)
+    expect(s.record()).toMatchObject({
+      wake: null,
+      state: { status: 'paused', pause: { row: 9, broke: 'unit-paused' } },
+    })
+    expect(s.told).toMatchObject([{ kind: 'waits', why: expect.stringContaining('意外退出') }])
+    const job = await at(JOB)
+    job.sessions.breaks(JOB, { execution: E, broke: 'unit-paused' })
+    await job.goals.look(TENANT, JOB)
+    expect(job.record().state).toMatchObject({
+      status: 'settled',
+      outcome: { kind: 'aborted', broke: 'unit-paused' },
+    })
+  })
+
+  it('counts once however often it is looked at, and not again after its check, nor once its reminder went out', async () => {
+    const s = await at()
+    value(await s.check('failed'))
+    s.sessions.breaks(SESSION, { execution: 'exec-1' })
+    const { version } = s.record()
+    await s.goals.look(TENANT, SESSION)
+    await s.goals.look(TENANT)
+    expect(s.record()).toMatchObject({ version, state: { interrupted: 1 } })
+    s.sessions.came({ kind: 'over', outcome: 'failed' })
+    s.pass(SHORT.minute)
+    await s.settled()
+    expect(s.record().wake).toBeNull()
+    await s.goals.look(TENANT, SESSION)
+    expect(s.record()).toMatchObject({ wake: null, state: { interrupted: 1 } })
+  })
+
+  it('goes on although a reminder of an earlier round still waited, and leaves one alone that begins a round anyway', async () => {
+    const s = await at()
+    value(await s.check('failed'))
+    s.sessions.breaks(SESSION, { execution: E })
+    await s.goals.look(TENANT, SESSION)
+    expect(s.record()).toMatchObject({
+      wake: { after: { execution: E } },
+      state: { interrupted: 2 },
+    })
+    const fresh = world(undefined, undefined, undefined, LIMITS)
+    fresh.sessions.sendNext('unknown')
+    value(await fresh.goals.write(OWNER, fresh.direct()))
+    fresh.sessions.breaks(SESSION, { execution: E })
+    await fresh.goals.look(TENANT, SESSION)
+    expect(fresh.store.rows(TENANT)).toMatchObject([
+      { wake: { kind: 'start' }, state: { status: 'active' } },
+    ])
+  })
+
+  it('leaves a goal that is paused, settled or not there as it is', async () => {
+    const s = await at()
+    s.sessions.breaks(SESSION, { execution: E })
+    for (const kind of ['pause', 'cancel'] as const) {
+      value(await s.goals.command(OWNER, { session: SESSION, command: { kind } }))
+      const before = s.record()
+      expect(await s.goals.look(TENANT, SESSION)).toBe(true)
+      expect(s.record()).toEqual(before)
+    }
+    const none = world()
+    none.sessions.breaks(SESSION, { execution: E })
+    expect(await none.goals.look(TENANT, SESSION)).toBe(true)
+    expect(none.store.rows(TENANT)).toEqual([])
+  })
+
+  it('is looked for in every session with a goal in progress when none is named, and in no other', async () => {
+    const s = await at()
+    value(await s.goals.write(OWNER, s.direct({ session: JOB, draftedBy: 'creator' })))
+    s.sessions.breaks(JOB, { execution: E })
+    expect(await s.goals.look(TENANT)).toBe(true)
+    expect(s.sessions.looked.toSorted()).toEqual([JOB, SESSION].toSorted())
+    expect(s.store.rows(TENANT).find(row => row.session === JOB)?.state).toMatchObject({
+      interrupted: 1,
+    })
+    value(await s.goals.command(OWNER, { session: SESSION, command: { kind: 'pause' } }))
+    s.sessions.looked.length = 0
+    await s.goals.look(TENANT)
+    expect(s.sessions.looked).toEqual([JOB])
+  })
+
+  it('is to be looked for again when the session cannot be read; one that did not fail never reads the registry', async () => {
+    const s = await at()
+    s.sessions.readable(false)
+    expect(await s.goals.look(TENANT, SESSION)).toBe(false)
+    expect(await s.goals.look(TENANT)).toBe(false)
+    s.sessions.readable(true)
+    let reads = 0
+    const latest = s.store.latest.bind(s.store)
+    Object.assign(s.store, {
+      latest: (...input: Parameters<typeof latest>) => {
+        reads += 1
+        return latest(...input)
+      },
+    })
+    expect(await s.goals.look(TENANT, SESSION)).toBe(true)
+    expect(reads).toBe(0)
+  })
+})
+
 describe('a judge that does not answer', () => {
   it('lets the round end, and is asked again in a while with calls of its own', async () => {
     const s = await at()

@@ -45,7 +45,18 @@ export function interrupted(
     examination,
     wake,
     observed: { call: input.call, answer: 'pass' },
+    brokeOff: input.execution,
   }
+}
+
+/** The last round of the work is over as failed: a goal in progress goes on from it as from one its check saw fail. Null: it was counted before, a reminder is on its way that begins a round anyway, or no goal is in progress. */
+export function brokeUnseen(
+  record: GoalRecord,
+  input: Interrupted & Readonly<{ broke?: Broke }>,
+): GoalRecord | null {
+  if (record.brokeOff === input.execution) return null
+  if (record.wake !== null && record.wake.kind !== 'again') return null
+  return interrupted(record, { ...input, call: `${input.execution}/ended` })
 }
 
 /** What of the budget stopped this goal and is still used up under this body, or null: only once it is null does the goal go on. */

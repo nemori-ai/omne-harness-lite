@@ -78,7 +78,7 @@ export type GoalHost = Readonly<{
   ): Omit<GoalLocalOptions['sql'], 'storage'>
   settingBasis(ctx: Context, tenant: string, definition: SettingDefinitions): Promise<unknown>
   /** Work of a tenant that one process of the deployment does, put under this name. An effect of the caller. */
-  tenantJob(ctx: Context, name: string, run: (tenant: string) => void): TenantJob
+  tenantJob(ctx: Context, name: string, run: (tenant: string, gained: boolean) => void): TenantJob
   elsewhere(ctx: Context, name: string, told: (tenant: string) => void): void
   clock(ctx: Context): Readonly<{
     now(): string

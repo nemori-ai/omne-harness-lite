@@ -62,9 +62,11 @@ class LocalChecking extends GoalCheckingService {
 
 class LocalReconciling extends GoalReconcilingService {
   readonly reconcile: GoalReconciling['reconcile']
+  readonly look: GoalReconciling['look']
   constructor(ctx: Context, face: GoalReconciling) {
     super(ctx)
     this.reconcile = face.reconcile
+    this.look = face.look
   }
 }
 
