@@ -572,7 +572,7 @@
       },
       "packages/tool/tool-host-local/src/result-delivery.ts": {
         "count": 1,
-        "longest": 470
+        "longest": 463
       },
       "packages/tool/tool-host-local/src/runtime-author.ts": {
         "count": 2,
@@ -600,7 +600,7 @@
       },
       "packages/tool/tool-host-local/src/tool-forwarding.ts": {
         "count": 2,
-        "longest": 246
+        "longest": 245
       },
       "packages/tool/tool/src/driver-facts.ts": {
         "count": 1,

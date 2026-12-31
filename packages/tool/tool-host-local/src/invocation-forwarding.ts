@@ -348,10 +348,9 @@ const wasCutOff = (terminal: ToolTerminal | undefined): boolean =>
   terminal?.kind === 'interrupted' ||
   (terminal?.kind === 'failed' && terminal.cause === 'runtime-lost')
 
-/** What this process knows of the answer an asker gave: nothing when another process heard it. */
-type Heard = 'decided' | 'undecided' | 'nothing'
+type HeardHere = 'decided' | 'undecided' | 'nothing'
 type LastStep<P> = CallAccess<P> &
-  Readonly<{ terminal?: ToolTerminal; heard: Heard; endForwarded: EndForwarded<P> | undefined }>
+  Readonly<{ terminal?: ToolTerminal; heard: HeardHere; endForwarded: EndForwarded<P> | undefined }>
 
 async function controlOf(
   store: ToolLedgerStore,
@@ -386,7 +385,6 @@ async function brokeOff<P>(
   asker: LastStep<P>,
 ): Promise<'released' | 'unavailable'> {
   const { tenant, terminal, heard } = asker
-  // A later version of the answer comes after the last step was done, or while it is owed with the first.
   if (terminal === undefined) return 'released'
   const end = endOf(terminal)
   // A completed answer leaves its place open only when it was not sure, so what is not known is asked of the place.
@@ -402,7 +400,6 @@ async function brokeOff<P>(
   if (stored === null || leaving.kind === 'unavailable') return 'unavailable'
   if (leaving.kind !== 'saved')
     return (await endedWithParent(input.store, asker, stored)) ? 'released' : 'unavailable'
-  // It may have been brought back: whoever got no more than a reference reads it by that.
   if (isUnheard) return 'released'
   const tell = input.outcomes?.()
   if (tell === undefined) return 'unavailable'
@@ -722,8 +719,7 @@ export function nextSourceRevision(revision: string) {
   return parsed.ok
 }
 
-// A parent releases what it received for its target only once it brought the result back; one that answered
-// pending keeps it for a later read. The marks live in this process: after a restart nothing is released.
+// What a parent received for its target it may release only once it brought the result back. The marks live in this process.
 export function createInvocationForwarding<P>(...args: Parameters<typeof forwardingOf<P>>): Omit<
   ReturnType<typeof forwardingOf<P>>,
   'releaseReceivedCopies'
@@ -735,11 +731,10 @@ export function createInvocationForwarding<P>(...args: Parameters<typeof forward
   const forwards = forwardingOf(...args)
   const presented = new Set<string>()
   const undecided = new Set<string>()
-  /** The askers whose target was registered from here, until their last step. */
   const asked = new Set<string>()
   const keyOf = (parent: Readonly<{ tenant: unknown; call: ToolCallId }>) =>
     JSON.stringify([parent.tenant, parent.call])
-  const heardOf = (key: string): Heard => {
+  const heardOf = (key: string): HeardHere => {
     if (undecided.has(key)) return 'undecided'
     return asked.has(key) ? 'decided' : 'nothing'
   }

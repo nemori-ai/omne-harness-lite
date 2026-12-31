@@ -4,6 +4,7 @@ import {
   encodeToolInvocationRef,
   resolveToolInvocationRef,
   type Access,
+  type InvocationAccess,
   type Reply,
   type SearchArguments,
   type ToolCatalog,
@@ -168,8 +169,7 @@ function pendingReasonOf(
 const isLookedAgain = (answer: ToolsExecuteAnswer): answer is PendingAnswer =>
   answer.kind === 'pending' && (answer.reason === 'waiting' || answer.reason === 'suspended')
 
-// A foreground target running or waiting at a checkpoint is looked at again, backing off, until it settles or the attempt ends;
-// at the bound it gets one last look, so a result settled since is not left behind.
+// A target that goes on in the foreground is looked at again, backing off, and once more at the bound for a result settled since.
 async function settledWithin(
   first: ToolsExecuteAnswer,
   attempt: AbortSignal,
@@ -208,9 +208,9 @@ type Unfinished = Extract<ToolsExecuteAnswer, { kind: 'pending' | 'association-u
 const isUnfinished = (answer: ToolsExecuteAnswer): answer is Unfinished =>
   answer.kind === 'pending' || answer.kind === 'association-unknown'
 
-/** It says nothing of a target that was taken: a definite refusal does. */
-const isNotSeen = (answer: ToolsExecuteAnswer): boolean =>
-  answer.kind === 'rejected' && answer.failure.kind === 'unavailable'
+/** A look that could not be made says nothing of a target that was taken: a definite refusal does. */
+const seenOr = <T extends ToolsExecuteAnswer>(before: T, looked: ToolsExecuteAnswer) =>
+  looked.kind === 'rejected' && looked.failure.kind === 'unavailable' ? before : looked
 
 const isUnconfirmed = (answer: ToolsExecuteAnswer): boolean =>
   answer.kind === 'association-unknown' ||
@@ -223,6 +223,14 @@ function heldAnswer(outcome: ToolForwardOutcome, parent: ToolInvocationRef): Too
   }
   if (isForwardedAgain(outcome)) return { kind: 'association-unknown', parent }
   return outcome.kind === 'rejected' ? outcome : { kind: 'not-executed', parent }
+}
+
+async function heldBy<P>(
+  forwarding: ToolForwardRuntime<P> | undefined,
+  parent: InvocationAccess<P>,
+): Promise<ToolsExecuteAnswer> {
+  const outcome = await forwarding?.resume(parent)
+  return heldAnswer(outcome ?? { kind: 'association-unknown' }, parent.reference)
 }
 
 type Asking<P> = Readonly<{
@@ -242,7 +250,7 @@ async function leaving<P>(
   const left = await forwarding?.leave?.(parent)
   if (left === 'not-executed') return { kind: 'not-executed', parent: answer.parent }
   const held = answer.kind === 'pending' ? answer : await looks.held()
-  if (held.kind !== 'pending') return isNotSeen(held) ? answer : held
+  if (held.kind !== 'pending') return seenOr(answer, held)
   if (left === 'told') return { ...held, told: true }
   return left === 'received' ? looks.present(held) : held
 }
@@ -296,13 +304,27 @@ const lookingAt =
     return { kind: 'completed', reference, result, value: await reader.present({ ...at, result }) }
   }
 
+async function undecidedAtLast<P>(
+  forwarding: ToolForwardRuntime<P> | undefined,
+  unresolved: ReadonlyMap<ToolInvocationRef, Access<P>['tenant']>,
+): Promise<number> {
+  const left = await Promise.all(
+    [...unresolved].map(async ([reference, tenant]) => {
+      const parent = resolveToolInvocationRef(reference, tenant)
+      if ('failure' in parent) return 'untold'
+      const asked = forwarding?.leave?.({ tenant, call: parent.ok.call })
+      return (await asked?.catch(() => 'untold' as const)) ?? 'untold'
+    }),
+  )
+  return left.filter(kind => kind === 'untold').length
+}
+
 export function createLocalToolForwarding<P>(
   input: LocalToolForwardingInput<P>,
 ): LocalToolForwarding<P> {
   if (!Number.isSafeInteger(input.attemptMs) || input.attemptMs <= 0)
     throw new TypeError('attemptMs: range')
   let closed = false
-  /** The places a target may have been handed to and nothing definite was heard of since, by the call each is of. */
   const unresolved = new Map<ToolInvocationRef, Access<P>['tenant']>()
   const pending = new Set<Promise<unknown>>()
   const scopes = new Set<() => void>()
@@ -312,13 +334,6 @@ export function createLocalToolForwarding<P>(
     pending.add(promise)
     void promise.then(ended, ended)
     return promise
-  }
-  /** Nobody may have asked since, so each place is decided at last; only one that cannot be decided stays. */
-  const decide = async (reference: ToolInvocationRef, tenant: Access<P>['tenant']) => {
-    const parent = resolveToolInvocationRef(reference, tenant)
-    if ('failure' in parent) return
-    const left = await input.forwarding()?.leave?.({ tenant, call: parent.ok.call })
-    if (left !== undefined && left !== 'untold') unresolved.delete(reference)
   }
   return {
     bind(parent, scope) {
@@ -352,22 +367,10 @@ export function createLocalToolForwarding<P>(
         const looked = await look(asked)
         return looked.kind === 'no-record' ? { ...asked, reason: 'commit-unknown' } : looked
       }
-      /** As its parent waits for it: a look that cannot be made leaves it as it was, to be looked at again. */
-      const awaited = async (asked: PendingAnswer): Promise<ToolsExecuteAnswer> => {
-        const looked = await present(asked)
-        return isNotSeen(looked) ? asked : looked
-      }
-      const awaitSettled = (first: ToolsExecuteAnswer, attempt: AbortSignal) =>
-        input.reader() === undefined
-          ? Promise.resolve(first)
-          : settledWithin(first, attempt, live, awaited)
+      const awaited = async (asked: PendingAnswer) => seenOr(asked, await present(asked))
       const looks: NonNullable<Asking<P>['looks']> = {
         present: pending => awaited({ ...pending, reason: 'waiting' }),
-        held: async () => {
-          const forward = input.forwarding()
-          if (forward === undefined) return { kind: 'association-unknown', parent: reference }
-          return heldAnswer(await forward.resume({ ...access, reference }), reference)
-        },
+        held: () => heldBy(input.forwarding(), { ...access, reference }),
       }
       const answer = (
         outcome: ToolForwardOutcome,
@@ -474,7 +477,8 @@ export function createLocalToolForwarding<P>(
               progress = heldAnswer(outcome, reference)
               const first = await answer(outcome, reference, awaited)
               waiting = true
-              return awaitSettled(first, attempt.signal)
+              if (input.reader() === undefined) return first
+              return settledWithin(first, attempt.signal, live, awaited)
             })(),
           )
           const result = await bounded(
@@ -551,8 +555,10 @@ export function createLocalToolForwarding<P>(
       for (const stop of scopes) stop()
       closing = (async () => {
         await Promise.allSettled(pending)
-        await Promise.allSettled([...unresolved].map(([at, tenant]) => decide(at, tenant)))
-        return { pending: 0 as const, unknown: unresolved.size }
+        return {
+          pending: 0 as const,
+          unknown: await undecidedAtLast(input.forwarding(), unresolved),
+        }
       })()
       return closing
     },
