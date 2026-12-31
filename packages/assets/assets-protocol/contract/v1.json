@@ -32,7 +32,9 @@
             "kind": {
               "rule": {
                 "kind": "literal",
-                "values": ["changed"]
+                "values": [
+                  "changed"
+                ]
               }
             }
           },
@@ -203,7 +205,9 @@
               "optional": true,
               "rule": {
                 "kind": "literal",
-                "values": ["absent"]
+                "values": [
+                  "absent"
+                ]
               },
               "since": 12
             },
@@ -338,7 +342,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["data"]
+                          "values": [
+                            "data"
+                          ]
                         }
                       }
                     },
@@ -349,7 +355,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["upload"]
+                          "values": [
+                            "upload"
+                          ]
                         }
                       },
                       "upload": {
@@ -367,7 +375,9 @@
               "optional": true,
               "rule": {
                 "kind": "literal",
-                "values": ["absent"]
+                "values": [
+                  "absent"
+                ]
               },
               "since": 12
             },
@@ -484,7 +494,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["asset"]
+                          "values": [
+                            "asset"
+                          ]
                         }
                       },
                       "name": {
@@ -505,7 +517,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["independent"]
+                          "values": [
+                            "independent"
+                          ]
                         }
                       },
                       "providerId": {
@@ -561,7 +575,12 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["locked", "out-of-bound", "prohibited-above", "not-a-source"]
+                  "values": [
+                    "locked",
+                    "out-of-bound",
+                    "prohibited-above",
+                    "not-a-source"
+                  ]
                 }
               }
             },
@@ -678,7 +697,9 @@
               "optional": true,
               "rule": {
                 "kind": "literal",
-                "values": ["absent"]
+                "values": [
+                  "absent"
+                ]
               },
               "since": 12
             },
@@ -805,7 +826,9 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": ["data"]
+                            "values": [
+                              "data"
+                            ]
                           }
                         }
                       },
@@ -836,7 +859,9 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": ["directory"]
+                            "values": [
+                              "directory"
+                            ]
                           }
                         }
                       },
@@ -918,7 +943,12 @@
                                 "mark": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": ["+", "-", "~", "!"]
+                                    "values": [
+                                      "+",
+                                      "-",
+                                      "~",
+                                      "!"
+                                    ]
                                   }
                                 },
                                 "of": {
@@ -1005,7 +1035,10 @@
                       "optional": true,
                       "rule": {
                         "kind": "literal",
-                        "values": ["complete", "partial"]
+                        "values": [
+                          "complete",
+                          "partial"
+                        ]
                       },
                       "since": 16
                     },
@@ -1119,7 +1152,10 @@
                                 "rules": [
                                   {
                                     "kind": "literal",
-                                    "values": ["client", "server"]
+                                    "values": [
+                                      "client",
+                                      "server"
+                                    ]
                                   },
                                   {
                                     "kind": "null"
@@ -1183,7 +1219,12 @@
                                 "mark": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": ["+", "-", "~", "!"]
+                                    "values": [
+                                      "+",
+                                      "-",
+                                      "~",
+                                      "!"
+                                    ]
                                   }
                                 },
                                 "of": {
@@ -1272,7 +1313,10 @@
                     "origin": {
                       "rule": {
                         "kind": "literal",
-                        "values": ["customized", "official"]
+                        "values": [
+                          "customized",
+                          "official"
+                        ]
                       }
                     },
                     "publisher": {
@@ -1285,7 +1329,9 @@
                               "kind": {
                                 "rule": {
                                   "kind": "literal",
-                                  "values": ["person"]
+                                  "values": [
+                                    "person"
+                                  ]
                                 }
                               },
                               "takenFrom": {
@@ -1310,7 +1356,9 @@
                               "kind": {
                                 "rule": {
                                   "kind": "literal",
-                                  "values": ["agent"]
+                                  "values": [
+                                    "agent"
+                                  ]
                                 }
                               },
                               "session": {
@@ -1326,7 +1374,9 @@
                               "kind": {
                                 "rule": {
                                   "kind": "literal",
-                                  "values": ["unknown"]
+                                  "values": [
+                                    "unknown"
+                                  ]
                                 }
                               }
                             },
@@ -1339,7 +1389,10 @@
                     "selection": {
                       "rule": {
                         "kind": "literal",
-                        "values": ["follow", "pinned"]
+                        "values": [
+                          "follow",
+                          "pinned"
+                        ]
                       }
                     },
                     "settingsHolding": {
@@ -1435,7 +1488,9 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": ["selected"]
+                            "values": [
+                              "selected"
+                            ]
                           }
                         }
                       },
@@ -1459,13 +1514,19 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": ["filtered"]
+                            "values": [
+                              "filtered"
+                            ]
                           }
                         },
                         "reason": {
                           "rule": {
                             "kind": "literal",
-                            "values": ["disabled", "ineligible", "blocked"]
+                            "values": [
+                              "disabled",
+                              "ineligible",
+                              "blocked"
+                            ]
                           }
                         }
                       },
@@ -1476,7 +1537,9 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": ["unavailable"]
+                            "values": [
+                              "unavailable"
+                            ]
                           }
                         },
                         "layer": {
@@ -1637,7 +1700,9 @@
                                                                 "kind": {
                                                                   "rule": {
                                                                     "kind": "literal",
-                                                                    "values": ["asset"]
+                                                                    "values": [
+                                                                      "asset"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "name": {
@@ -1699,7 +1764,9 @@
                                                                 "kind": {
                                                                   "rule": {
                                                                     "kind": "literal",
-                                                                    "values": ["setting"]
+                                                                    "values": [
+                                                                      "setting"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "text": {
@@ -1724,7 +1791,9 @@
                                             "kind": {
                                               "rule": {
                                                 "kind": "literal",
-                                                "values": ["facts"]
+                                                "values": [
+                                                  "facts"
+                                                ]
                                               }
                                             }
                                           },
@@ -1735,7 +1804,9 @@
                                             "kind": {
                                               "rule": {
                                                 "kind": "literal",
-                                                "values": ["share"]
+                                                "values": [
+                                                  "share"
+                                                ]
                                               }
                                             },
                                             "parts": {
@@ -1807,7 +1878,9 @@
                                                                 "kind": {
                                                                   "rule": {
                                                                     "kind": "literal",
-                                                                    "values": ["asset"]
+                                                                    "values": [
+                                                                      "asset"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "name": {
@@ -1869,7 +1942,9 @@
                                                                 "kind": {
                                                                   "rule": {
                                                                     "kind": "literal",
-                                                                    "values": ["setting"]
+                                                                    "values": [
+                                                                      "setting"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "text": {
@@ -1894,7 +1969,9 @@
                                             "kind": {
                                               "rule": {
                                                 "kind": "literal",
-                                                "values": ["bars"]
+                                                "values": [
+                                                  "bars"
+                                                ]
                                               }
                                             }
                                           },
@@ -1905,7 +1982,10 @@
                                             "kind": {
                                               "rule": {
                                                 "kind": "literal",
-                                                "values": ["document", "code"]
+                                                "values": [
+                                                  "document",
+                                                  "code"
+                                                ]
                                               }
                                             },
                                             "text": {
@@ -1963,7 +2043,9 @@
                                             "kind": {
                                               "rule": {
                                                 "kind": "literal",
-                                                "values": ["tree"]
+                                                "values": [
+                                                  "tree"
+                                                ]
                                               }
                                             }
                                           },
@@ -1974,7 +2056,9 @@
                                             "kind": {
                                               "rule": {
                                                 "kind": "literal",
-                                                "values": ["footprint"]
+                                                "values": [
+                                                  "footprint"
+                                                ]
                                               }
                                             },
                                             "moment": {
@@ -2033,7 +2117,9 @@
                                             "kind": {
                                               "rule": {
                                                 "kind": "literal",
-                                                "values": ["note"]
+                                                "values": [
+                                                  "note"
+                                                ]
                                               }
                                             },
                                             "text": {
@@ -2049,7 +2135,9 @@
                                             "kind": {
                                               "rule": {
                                                 "kind": "literal",
-                                                "values": ["gap"]
+                                                "values": [
+                                                  "gap"
+                                                ]
                                               }
                                             },
                                             "says": {
@@ -2073,7 +2161,9 @@
                                             "kind": {
                                               "rule": {
                                                 "kind": "literal",
-                                                "values": ["rows"]
+                                                "values": [
+                                                  "rows"
+                                                ]
                                               }
                                             },
                                             "rows": {
@@ -2116,7 +2206,9 @@
                                                                   "kind": {
                                                                     "rule": {
                                                                       "kind": "literal",
-                                                                      "values": ["asset"]
+                                                                      "values": [
+                                                                        "asset"
+                                                                      ]
                                                                     }
                                                                   },
                                                                   "name": {
@@ -2178,7 +2270,9 @@
                                                                   "kind": {
                                                                     "rule": {
                                                                       "kind": "literal",
-                                                                      "values": ["setting"]
+                                                                      "values": [
+                                                                        "setting"
+                                                                      ]
                                                                     }
                                                                   },
                                                                   "text": {
@@ -2338,7 +2432,9 @@
                                                                 "kind": {
                                                                   "rule": {
                                                                     "kind": "literal",
-                                                                    "values": ["facts"]
+                                                                    "values": [
+                                                                      "facts"
+                                                                    ]
                                                                   }
                                                                 }
                                                               },
@@ -2349,7 +2445,9 @@
                                                                 "kind": {
                                                                   "rule": {
                                                                     "kind": "literal",
-                                                                    "values": ["share"]
+                                                                    "values": [
+                                                                      "share"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "parts": {
@@ -2512,7 +2610,9 @@
                                                                 "kind": {
                                                                   "rule": {
                                                                     "kind": "literal",
-                                                                    "values": ["bars"]
+                                                                    "values": [
+                                                                      "bars"
+                                                                    ]
                                                                   }
                                                                 }
                                                               },
@@ -2523,7 +2623,10 @@
                                                                 "kind": {
                                                                   "rule": {
                                                                     "kind": "literal",
-                                                                    "values": ["document", "code"]
+                                                                    "values": [
+                                                                      "document",
+                                                                      "code"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "text": {
@@ -2581,7 +2684,9 @@
                                                                 "kind": {
                                                                   "rule": {
                                                                     "kind": "literal",
-                                                                    "values": ["tree"]
+                                                                    "values": [
+                                                                      "tree"
+                                                                    ]
                                                                   }
                                                                 }
                                                               },
@@ -2592,7 +2697,9 @@
                                                                 "kind": {
                                                                   "rule": {
                                                                     "kind": "literal",
-                                                                    "values": ["footprint"]
+                                                                    "values": [
+                                                                      "footprint"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "moment": {
@@ -2651,7 +2758,9 @@
                                                                 "kind": {
                                                                   "rule": {
                                                                     "kind": "literal",
-                                                                    "values": ["note"]
+                                                                    "values": [
+                                                                      "note"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "text": {
@@ -2667,7 +2776,9 @@
                                                                 "kind": {
                                                                   "rule": {
                                                                     "kind": "literal",
-                                                                    "values": ["gap"]
+                                                                    "values": [
+                                                                      "gap"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "says": {
@@ -2691,7 +2802,9 @@
                                                                 "kind": {
                                                                   "rule": {
                                                                     "kind": "literal",
-                                                                    "values": ["rows"]
+                                                                    "values": [
+                                                                      "rows"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "rows": {
@@ -3377,7 +3490,11 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["text", "code", "caution"]
+                                        "values": [
+                                          "text",
+                                          "code",
+                                          "caution"
+                                        ]
                                       }
                                     },
                                     "text": {
@@ -3398,7 +3515,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["asset"]
+                                        "values": [
+                                          "asset"
+                                        ]
                                       }
                                     },
                                     "name": {
@@ -3431,7 +3550,9 @@
                                               "kind": {
                                                 "rule": {
                                                   "kind": "literal",
-                                                  "values": ["not-in-effect"]
+                                                  "values": [
+                                                    "not-in-effect"
+                                                  ]
                                                 }
                                               },
                                               "says": {
@@ -3458,7 +3579,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["setting"]
+                                        "values": [
+                                          "setting"
+                                        ]
                                       }
                                     },
                                     "text": {
@@ -3534,7 +3657,9 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": ["none"]
+                            "values": [
+                              "none"
+                            ]
                           }
                         }
                       },
@@ -3545,7 +3670,9 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": ["data"]
+                            "values": [
+                              "data"
+                            ]
                           }
                         },
                         "schema": {
@@ -3561,7 +3688,9 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": ["directory"]
+                            "values": [
+                              "directory"
+                            ]
                           }
                         },
                         "limits": {
@@ -3650,7 +3779,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["asset"]
+                          "values": [
+                            "asset"
+                          ]
                         }
                       },
                       "name": {
@@ -3671,7 +3802,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["independent"]
+                          "values": [
+                            "independent"
+                          ]
                         }
                       },
                       "providerId": {
@@ -3774,7 +3907,9 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["unset"]
+                                      "values": [
+                                        "unset"
+                                      ]
                                     }
                                   }
                                 },
@@ -3785,7 +3920,9 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["set"]
+                                      "values": [
+                                        "set"
+                                      ]
                                     }
                                   },
                                   "value": {
@@ -3808,7 +3945,9 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["yes"]
+                                      "values": [
+                                        "yes"
+                                      ]
                                     }
                                   }
                                 },
@@ -3819,13 +3958,19 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["no"]
+                                      "values": [
+                                        "no"
+                                      ]
                                     }
                                   },
                                   "reason": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["locked", "not-a-source", "prohibited-above"]
+                                      "values": [
+                                        "locked",
+                                        "not-a-source",
+                                        "prohibited-above"
+                                      ]
                                     }
                                   }
                                 },
@@ -3843,7 +3988,11 @@
                                   "rules": [
                                     {
                                       "kind": "literal",
-                                      "values": ["default", "organization", "tenant"]
+                                      "values": [
+                                        "default",
+                                        "organization",
+                                        "tenant"
+                                      ]
                                     },
                                     {
                                       "kind": "null"
@@ -3860,7 +4009,9 @@
                                         "kind": {
                                           "rule": {
                                             "kind": "literal",
-                                            "values": ["unset"]
+                                            "values": [
+                                              "unset"
+                                            ]
                                           }
                                         }
                                       },
@@ -3871,7 +4022,9 @@
                                         "kind": {
                                           "rule": {
                                             "kind": "literal",
-                                            "values": ["set"]
+                                            "values": [
+                                              "set"
+                                            ]
                                           }
                                         },
                                         "value": {
@@ -3943,7 +4096,9 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": ["ordinary"]
+                            "values": [
+                              "ordinary"
+                            ]
                           }
                         },
                         "lockedBy": {
@@ -3952,7 +4107,9 @@
                             "rules": [
                               {
                                 "kind": "literal",
-                                "values": ["organization"]
+                                "values": [
+                                  "organization"
+                                ]
                               },
                               {
                                 "kind": "null"
@@ -3969,7 +4126,9 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["unset"]
+                                      "values": [
+                                        "unset"
+                                      ]
                                     }
                                   }
                                 },
@@ -3980,7 +4139,9 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["set"]
+                                      "values": [
+                                        "set"
+                                      ]
                                     }
                                   },
                                   "value": {
@@ -4008,7 +4169,9 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["asset"]
+                                      "values": [
+                                        "asset"
+                                      ]
                                     }
                                   },
                                   "name": {
@@ -4029,7 +4192,9 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["independent"]
+                                      "values": [
+                                        "independent"
+                                      ]
                                     }
                                   },
                                   "providerId": {
@@ -4193,7 +4358,9 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["yes"]
+                                      "values": [
+                                        "yes"
+                                      ]
                                     }
                                   }
                                 },
@@ -4204,13 +4371,19 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["no"]
+                                      "values": [
+                                        "no"
+                                      ]
                                     }
                                   },
                                   "reason": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["locked", "not-a-source", "prohibited-above"]
+                                      "values": [
+                                        "locked",
+                                        "not-a-source",
+                                        "prohibited-above"
+                                      ]
                                     }
                                   }
                                 },
@@ -4228,13 +4401,19 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["value"]
+                                      "values": [
+                                        "value"
+                                      ]
                                     }
                                   },
                                   "source": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["default", "organization", "tenant"]
+                                      "values": [
+                                        "default",
+                                        "organization",
+                                        "tenant"
+                                      ]
                                     }
                                   },
                                   "value": {
@@ -4250,13 +4429,18 @@
                                   "by": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["organization", "tenant"]
+                                      "values": [
+                                        "organization",
+                                        "tenant"
+                                      ]
                                     }
                                   },
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["prohibited"]
+                                      "values": [
+                                        "prohibited"
+                                      ]
                                     }
                                   }
                                 },
@@ -4267,7 +4451,9 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["empty-bound"]
+                                      "values": [
+                                        "empty-bound"
+                                      ]
                                     }
                                   }
                                 },
@@ -4284,7 +4470,9 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": ["permission"]
+                            "values": [
+                              "permission"
+                            ]
                           }
                         },
                         "own": {
@@ -4314,7 +4502,9 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["asset"]
+                                      "values": [
+                                        "asset"
+                                      ]
                                     }
                                   },
                                   "name": {
@@ -4335,7 +4525,9 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["independent"]
+                                      "values": [
+                                        "independent"
+                                      ]
                                     }
                                   },
                                   "providerId": {
@@ -4439,7 +4631,9 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["yes"]
+                                      "values": [
+                                        "yes"
+                                      ]
                                     }
                                   }
                                 },
@@ -4450,13 +4644,19 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["no"]
+                                      "values": [
+                                        "no"
+                                      ]
                                     }
                                   },
                                   "reason": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["locked", "not-a-source", "prohibited-above"]
+                                      "values": [
+                                        "locked",
+                                        "not-a-source",
+                                        "prohibited-above"
+                                      ]
                                     }
                                   }
                                 },
@@ -4473,19 +4673,31 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": ["secret"]
+                            "values": [
+                              "secret"
+                            ]
                           }
                         },
                         "official": {
                           "rule": {
                             "kind": "literal",
-                            "values": ["unset", "available", "revoked", "unreadable"]
+                            "values": [
+                              "unset",
+                              "available",
+                              "revoked",
+                              "unreadable"
+                            ]
                           }
                         },
                         "own": {
                           "rule": {
                             "kind": "literal",
-                            "values": ["unset", "available", "revoked", "unreadable"]
+                            "values": [
+                              "unset",
+                              "available",
+                              "revoked",
+                              "unreadable"
+                            ]
                           }
                         },
                         "owner": {
@@ -4502,7 +4714,9 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["asset"]
+                                      "values": [
+                                        "asset"
+                                      ]
                                     }
                                   },
                                   "name": {
@@ -4523,7 +4737,9 @@
                                   "kind": {
                                     "rule": {
                                       "kind": "literal",
-                                      "values": ["independent"]
+                                      "values": [
+                                        "independent"
+                                      ]
                                     }
                                   },
                                   "providerId": {
@@ -4638,7 +4854,10 @@
               "completeness": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["complete", "partial"]
+                  "values": [
+                    "complete",
+                    "partial"
+                  ]
                 }
               },
               "items": {
@@ -4675,7 +4894,10 @@
                       "origin": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["customized", "official"]
+                          "values": [
+                            "customized",
+                            "official"
+                          ]
                         }
                       },
                       "publisher": {
@@ -4688,7 +4910,9 @@
                                 "kind": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": ["person"]
+                                    "values": [
+                                      "person"
+                                    ]
                                   }
                                 },
                                 "takenFrom": {
@@ -4713,7 +4937,9 @@
                                 "kind": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": ["agent"]
+                                    "values": [
+                                      "agent"
+                                    ]
                                   }
                                 },
                                 "session": {
@@ -4729,7 +4955,9 @@
                                 "kind": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": ["unknown"]
+                                    "values": [
+                                      "unknown"
+                                    ]
                                   }
                                 }
                               },
@@ -4742,7 +4970,10 @@
                       "selection": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["follow", "pinned"]
+                          "values": [
+                            "follow",
+                            "pinned"
+                          ]
                         }
                       },
                       "settingsHolding": {
@@ -4891,7 +5122,11 @@
                       "creation": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["none", "data", "directory"]
+                          "values": [
+                            "none",
+                            "data",
+                            "directory"
+                          ]
                         }
                       },
                       "summary": {
@@ -4977,7 +5212,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["asset"]
+                          "values": [
+                            "asset"
+                          ]
                         }
                       }
                     },
@@ -4988,7 +5225,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["independent"]
+                          "values": [
+                            "independent"
+                          ]
                         }
                       }
                     },
@@ -5025,7 +5264,10 @@
               "completeness": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["complete", "partial"]
+                  "values": [
+                    "complete",
+                    "partial"
+                  ]
                 }
               },
               "items": {
@@ -5093,7 +5335,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["unset"]
+                                        "values": [
+                                          "unset"
+                                        ]
                                       }
                                     }
                                   },
@@ -5104,7 +5348,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["set"]
+                                        "values": [
+                                          "set"
+                                        ]
                                       }
                                     },
                                     "value": {
@@ -5127,7 +5373,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["yes"]
+                                        "values": [
+                                          "yes"
+                                        ]
                                       }
                                     }
                                   },
@@ -5138,13 +5386,19 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["no"]
+                                        "values": [
+                                          "no"
+                                        ]
                                       }
                                     },
                                     "reason": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["locked", "not-a-source", "prohibited-above"]
+                                        "values": [
+                                          "locked",
+                                          "not-a-source",
+                                          "prohibited-above"
+                                        ]
                                       }
                                     }
                                   },
@@ -5162,7 +5416,11 @@
                                     "rules": [
                                       {
                                         "kind": "literal",
-                                        "values": ["default", "organization", "tenant"]
+                                        "values": [
+                                          "default",
+                                          "organization",
+                                          "tenant"
+                                        ]
                                       },
                                       {
                                         "kind": "null"
@@ -5179,7 +5437,9 @@
                                           "kind": {
                                             "rule": {
                                               "kind": "literal",
-                                              "values": ["unset"]
+                                              "values": [
+                                                "unset"
+                                              ]
                                             }
                                           }
                                         },
@@ -5190,7 +5450,9 @@
                                           "kind": {
                                             "rule": {
                                               "kind": "literal",
-                                              "values": ["set"]
+                                              "values": [
+                                                "set"
+                                              ]
                                             }
                                           },
                                           "value": {
@@ -5262,7 +5524,9 @@
                           "kind": {
                             "rule": {
                               "kind": "literal",
-                              "values": ["ordinary"]
+                              "values": [
+                                "ordinary"
+                              ]
                             }
                           },
                           "lockedBy": {
@@ -5271,7 +5535,9 @@
                               "rules": [
                                 {
                                   "kind": "literal",
-                                  "values": ["organization"]
+                                  "values": [
+                                    "organization"
+                                  ]
                                 },
                                 {
                                   "kind": "null"
@@ -5288,7 +5554,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["unset"]
+                                        "values": [
+                                          "unset"
+                                        ]
                                       }
                                     }
                                   },
@@ -5299,7 +5567,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["set"]
+                                        "values": [
+                                          "set"
+                                        ]
                                       }
                                     },
                                     "value": {
@@ -5327,7 +5597,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["asset"]
+                                        "values": [
+                                          "asset"
+                                        ]
                                       }
                                     },
                                     "name": {
@@ -5348,7 +5620,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["independent"]
+                                        "values": [
+                                          "independent"
+                                        ]
                                       }
                                     },
                                     "providerId": {
@@ -5512,7 +5786,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["yes"]
+                                        "values": [
+                                          "yes"
+                                        ]
                                       }
                                     }
                                   },
@@ -5523,13 +5799,19 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["no"]
+                                        "values": [
+                                          "no"
+                                        ]
                                       }
                                     },
                                     "reason": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["locked", "not-a-source", "prohibited-above"]
+                                        "values": [
+                                          "locked",
+                                          "not-a-source",
+                                          "prohibited-above"
+                                        ]
                                       }
                                     }
                                   },
@@ -5547,13 +5829,19 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["value"]
+                                        "values": [
+                                          "value"
+                                        ]
                                       }
                                     },
                                     "source": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["default", "organization", "tenant"]
+                                        "values": [
+                                          "default",
+                                          "organization",
+                                          "tenant"
+                                        ]
                                       }
                                     },
                                     "value": {
@@ -5569,13 +5857,18 @@
                                     "by": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["organization", "tenant"]
+                                        "values": [
+                                          "organization",
+                                          "tenant"
+                                        ]
                                       }
                                     },
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["prohibited"]
+                                        "values": [
+                                          "prohibited"
+                                        ]
                                       }
                                     }
                                   },
@@ -5586,7 +5879,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["empty-bound"]
+                                        "values": [
+                                          "empty-bound"
+                                        ]
                                       }
                                     }
                                   },
@@ -5603,7 +5898,9 @@
                           "kind": {
                             "rule": {
                               "kind": "literal",
-                              "values": ["permission"]
+                              "values": [
+                                "permission"
+                              ]
                             }
                           },
                           "own": {
@@ -5633,7 +5930,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["asset"]
+                                        "values": [
+                                          "asset"
+                                        ]
                                       }
                                     },
                                     "name": {
@@ -5654,7 +5953,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["independent"]
+                                        "values": [
+                                          "independent"
+                                        ]
                                       }
                                     },
                                     "providerId": {
@@ -5758,7 +6059,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["yes"]
+                                        "values": [
+                                          "yes"
+                                        ]
                                       }
                                     }
                                   },
@@ -5769,13 +6072,19 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["no"]
+                                        "values": [
+                                          "no"
+                                        ]
                                       }
                                     },
                                     "reason": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["locked", "not-a-source", "prohibited-above"]
+                                        "values": [
+                                          "locked",
+                                          "not-a-source",
+                                          "prohibited-above"
+                                        ]
                                       }
                                     }
                                   },
@@ -5792,19 +6101,31 @@
                           "kind": {
                             "rule": {
                               "kind": "literal",
-                              "values": ["secret"]
+                              "values": [
+                                "secret"
+                              ]
                             }
                           },
                           "official": {
                             "rule": {
                               "kind": "literal",
-                              "values": ["unset", "available", "revoked", "unreadable"]
+                              "values": [
+                                "unset",
+                                "available",
+                                "revoked",
+                                "unreadable"
+                              ]
                             }
                           },
                           "own": {
                             "rule": {
                               "kind": "literal",
-                              "values": ["unset", "available", "revoked", "unreadable"]
+                              "values": [
+                                "unset",
+                                "available",
+                                "revoked",
+                                "unreadable"
+                              ]
                             }
                           },
                           "owner": {
@@ -5821,7 +6142,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["asset"]
+                                        "values": [
+                                          "asset"
+                                        ]
                                       }
                                     },
                                     "name": {
@@ -5842,7 +6165,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["independent"]
+                                        "values": [
+                                          "independent"
+                                        ]
                                       }
                                     },
                                     "providerId": {
@@ -5915,14 +6240,18 @@
                         "optional": true,
                         "rule": {
                           "kind": "literal",
-                          "values": ["absent"]
+                          "values": [
+                            "absent"
+                          ]
                         },
                         "since": 12
                       },
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["create-asset"]
+                          "values": [
+                            "create-asset"
+                          ]
                         }
                       },
                       "name": {
@@ -5944,14 +6273,18 @@
                         "optional": true,
                         "rule": {
                           "kind": "literal",
-                          "values": ["absent"]
+                          "values": [
+                            "absent"
+                          ]
                         },
                         "since": 12
                       },
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["begin-asset-upload"]
+                          "values": [
+                            "begin-asset-upload"
+                          ]
                         }
                       },
                       "manifest": {
@@ -5987,7 +6320,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["commit-asset-upload"]
+                          "values": [
+                            "commit-asset-upload"
+                          ]
                         }
                       }
                     },
@@ -6008,7 +6343,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["set-asset-enabled"]
+                          "values": [
+                            "set-asset-enabled"
+                          ]
                         }
                       }
                     },
@@ -6024,7 +6361,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["remove-asset"]
+                          "values": [
+                            "remove-asset"
+                          ]
                         }
                       }
                     },
@@ -6091,7 +6430,10 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["official", "removed"]
+                  "values": [
+                    "official",
+                    "removed"
+                  ]
                 }
               }
             },
@@ -6227,7 +6569,9 @@
                   "kind": {
                     "rule": {
                       "kind": "literal",
-                      "values": ["data"]
+                      "values": [
+                        "data"
+                      ]
                     }
                   }
                 },
@@ -6263,7 +6607,9 @@
                   "kind": {
                     "rule": {
                       "kind": "literal",
-                      "values": ["directory"]
+                      "values": [
+                        "directory"
+                      ]
                     }
                   }
                 },
@@ -6279,7 +6625,9 @@
                   "kind": {
                     "rule": {
                       "kind": "literal",
-                      "values": ["part"]
+                      "values": [
+                        "part"
+                      ]
                     }
                   },
                   "next": {
@@ -6496,7 +6844,10 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["official", "removed"]
+                  "values": [
+                    "official",
+                    "removed"
+                  ]
                 }
               }
             },
@@ -6567,7 +6918,10 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["official", "removed"]
+                  "values": [
+                    "official",
+                    "removed"
+                  ]
                 }
               }
             },
@@ -6614,7 +6968,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["asset"]
+                          "values": [
+                            "asset"
+                          ]
                         }
                       },
                       "name": {
@@ -6635,7 +6991,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["independent"]
+                          "values": [
+                            "independent"
+                          ]
                         }
                       },
                       "providerId": {
@@ -6663,7 +7021,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["ordinary"]
+                          "values": [
+                            "ordinary"
+                          ]
                         }
                       },
                       "value": {
@@ -6679,7 +7039,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["permission"]
+                          "values": [
+                            "permission"
+                          ]
                         }
                       },
                       "pick": {
@@ -6702,7 +7064,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["secret"]
+                          "values": [
+                            "secret"
+                          ]
                         }
                       },
                       "secret": {
@@ -6746,7 +7110,12 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["locked", "out-of-bound", "prohibited-above", "not-a-source"]
+                  "values": [
+                    "locked",
+                    "out-of-bound",
+                    "prohibited-above",
+                    "not-a-source"
+                  ]
                 }
               }
             },

@@ -112,14 +112,14 @@
       "source": "docs/domains/long-run/README.md"
     },
     {
-      "id": "guardian",
-      "label": "动作审查",
-      "source": "packages/guardian/SPEC.md"
-    },
-    {
       "id": "im",
       "label": "在公司 IM 里协作",
       "source": "docs/domains/im/README.md"
+    },
+    {
+      "id": "guardian",
+      "label": "动作审查",
+      "source": "packages/guardian/SPEC.md"
     },
     {
       "id": "plugin",
@@ -1948,65 +1948,97 @@
     },
     {
       "id": "packages/canvas/canvas-contract",
-      "paths": ["packages/canvas/canvas-contract/src/**"],
+      "paths": [
+        "packages/canvas/canvas-contract/src/**"
+      ],
       "layer": "contract",
-      "domains": ["canvas"],
+      "domains": [
+        "canvas"
+      ],
       "status": "candidate",
       "source": "packages/canvas/SPEC.md"
     },
     {
       "id": "packages/canvas/canvas",
-      "paths": ["packages/canvas/canvas/src/**"],
+      "paths": [
+        "packages/canvas/canvas/src/**"
+      ],
       "layer": "unknown",
-      "domains": ["canvas"],
+      "domains": [
+        "canvas"
+      ],
       "status": "candidate",
       "source": "packages/canvas/SPEC.md"
     },
     {
       "id": "packages/canvas/canvas-cordis-contract",
-      "paths": ["packages/canvas/canvas-cordis-contract/src/**"],
+      "paths": [
+        "packages/canvas/canvas-cordis-contract/src/**"
+      ],
       "layer": "unknown",
-      "domains": ["canvas"],
+      "domains": [
+        "canvas"
+      ],
       "status": "candidate",
       "source": "packages/canvas/SPEC.md"
     },
     {
       "id": "packages/canvas/canvas-local",
-      "paths": ["packages/canvas/canvas-local/src/**"],
+      "paths": [
+        "packages/canvas/canvas-local/src/**"
+      ],
       "layer": "assembly",
-      "domains": ["canvas"],
+      "domains": [
+        "canvas"
+      ],
       "status": "candidate",
       "source": "packages/canvas/SPEC.md"
     },
     {
       "id": "packages/canvas/canvas-protocol",
-      "paths": ["packages/canvas/canvas-protocol/src/**"],
+      "paths": [
+        "packages/canvas/canvas-protocol/src/**"
+      ],
       "layer": "contract",
-      "domains": ["canvas"],
+      "domains": [
+        "canvas"
+      ],
       "status": "candidate",
       "source": "packages/canvas/SPEC.md"
     },
     {
       "id": "packages/canvas/canvas-access",
-      "paths": ["packages/canvas/canvas-access/src/**"],
+      "paths": [
+        "packages/canvas/canvas-access/src/**"
+      ],
       "layer": "unknown",
-      "domains": ["canvas"],
+      "domains": [
+        "canvas"
+      ],
       "status": "candidate",
       "source": "packages/canvas/SPEC.md"
     },
     {
       "id": "packages/canvas/canvas-tools",
-      "paths": ["packages/canvas/canvas-tools/src/**"],
+      "paths": [
+        "packages/canvas/canvas-tools/src/**"
+      ],
       "layer": "unknown",
-      "domains": ["canvas"],
+      "domains": [
+        "canvas"
+      ],
       "status": "candidate",
       "source": "packages/canvas/SPEC.md"
     },
     {
       "id": "packages/canvas/canvas-ui",
-      "paths": ["packages/canvas/canvas-ui/src/**"],
+      "paths": [
+        "packages/canvas/canvas-ui/src/**"
+      ],
       "layer": "unknown",
-      "domains": ["canvas"],
+      "domains": [
+        "canvas"
+      ],
       "status": "candidate",
       "source": "packages/canvas/SPEC.md"
     },
@@ -2789,7 +2821,10 @@
     },
     {
       "id": "DIR-MEDIA-PURE",
-      "from": ["packages/media/media-contract", "packages/media/media"],
+      "from": [
+        "packages/media/media-contract",
+        "packages/media/media"
+      ],
       "to": [
         "packages/media/media-storage-local",
         "packages/media/media-storage-sql",
@@ -2804,7 +2839,9 @@
     },
     {
       "id": "DIR-MEDIA-CONTRACT",
-      "from": ["packages/media/media-contract"],
+      "from": [
+        "packages/media/media-contract"
+      ],
       "to": [
         "packages/media/media",
         "packages/media/media-cordis-contract",
@@ -2816,7 +2853,9 @@
     },
     {
       "id": "DIR-MEDIA-DEFINITION",
-      "from": ["packages/media/media-cordis-contract"],
+      "from": [
+        "packages/media/media-cordis-contract"
+      ],
       "to": [
         "packages/media/media",
         "packages/media/media-storage-local",
@@ -2886,7 +2925,10 @@
     },
     {
       "id": "DIR-MEDIA-ENGINE",
-      "from": ["packages/media/media-engine-transcribe", "packages/media/media-engine-pdf"],
+      "from": [
+        "packages/media/media-engine-transcribe",
+        "packages/media/media-engine-pdf"
+      ],
       "to": [
         "packages/media/media",
         "packages/media/media-cordis-contract",
@@ -3374,7 +3416,10 @@
     },
     {
       "id": "DIR-IM-OUTWARD",
-      "from": ["packages/im/im-contract", "packages/im/im"],
+      "from": [
+        "packages/im/im-contract",
+        "packages/im/im"
+      ],
       "to": [
         "packages/session/session",
         "packages/session/session-access",
@@ -3423,7 +3468,10 @@
     },
     {
       "id": "DIR-IM-PURE",
-      "from": ["packages/im/im-contract", "packages/im/im"],
+      "from": [
+        "packages/im/im-contract",
+        "packages/im/im"
+      ],
       "to": [
         "packages/im/im-cordis-contract",
         "packages/im/im-local",
@@ -3439,8 +3487,13 @@
     },
     {
       "id": "DIR-IM-DEFINITION",
-      "from": ["packages/im/im-cordis-contract"],
-      "to": ["packages/im/im", "packages/im/im-local"],
+      "from": [
+        "packages/im/im-cordis-contract"
+      ],
+      "to": [
+        "packages/im/im",
+        "packages/im/im-local"
+      ],
       "source": "packages/im/SPEC.md"
     },
     {
@@ -3532,7 +3585,10 @@
     },
     {
       "id": "DIR-CANVAS-PURE",
-      "from": ["packages/canvas/canvas-contract", "packages/canvas/canvas"],
+      "from": [
+        "packages/canvas/canvas-contract",
+        "packages/canvas/canvas"
+      ],
       "to": [
         "packages/canvas/canvas-cordis-contract",
         "packages/canvas/canvas-local",
@@ -3544,7 +3600,9 @@
     },
     {
       "id": "DIR-CANVAS-DEFINITION",
-      "from": ["packages/canvas/canvas-cordis-contract"],
+      "from": [
+        "packages/canvas/canvas-cordis-contract"
+      ],
       "to": [
         "packages/canvas/canvas",
         "packages/canvas/canvas-local",
@@ -3556,7 +3614,9 @@
     },
     {
       "id": "DIR-CANVAS-TOOLS",
-      "from": ["packages/canvas/canvas-tools"],
+      "from": [
+        "packages/canvas/canvas-tools"
+      ],
       "to": [
         "packages/canvas/canvas",
         "packages/canvas/canvas-cordis-contract",
@@ -3569,7 +3629,9 @@
     },
     {
       "id": "DIR-CANVAS-PROTOCOL",
-      "from": ["packages/canvas/canvas-protocol"],
+      "from": [
+        "packages/canvas/canvas-protocol"
+      ],
       "to": [
         "packages/canvas/canvas-contract",
         "packages/canvas/canvas",
@@ -3582,7 +3644,9 @@
     },
     {
       "id": "DIR-CANVAS-ACCESS",
-      "from": ["packages/canvas/canvas-access"],
+      "from": [
+        "packages/canvas/canvas-access"
+      ],
       "to": [
         "packages/canvas/canvas",
         "packages/canvas/canvas-local",
@@ -3592,7 +3656,9 @@
     },
     {
       "id": "DIR-CANVAS-UI",
-      "from": ["packages/canvas/canvas-ui"],
+      "from": [
+        "packages/canvas/canvas-ui"
+      ],
       "to": [
         "packages/canvas/canvas-contract",
         "packages/canvas/canvas",
@@ -3606,52 +3672,25 @@
     {
       "id": "DIR-COMPUTER-PROTOCOL",
       "from": ["packages/computer/computer-protocol"],
-      "to": [
-        "packages/computer/computer-contract",
-        "packages/computer/computer",
-        "packages/computer/computer-host-local",
-        "packages/computer/computer-tools",
-        "packages/computer/computer-access",
-        "packages/computer/computer-ui"
-      ],
+      "to": ["packages/computer/computer-contract", "packages/computer/computer", "packages/computer/computer-host-local", "packages/computer/computer-tools", "packages/computer/computer-access", "packages/computer/computer-ui"],
       "source": "packages/computer/SPEC.md"
     },
     {
       "id": "DIR-COMPUTER-ACCESS",
       "from": ["packages/computer/computer-access"],
-      "to": [
-        "packages/computer/computer",
-        "packages/computer/computer-host-local",
-        "packages/computer/computer-tools",
-        "packages/computer/computer-ui"
-      ],
+      "to": ["packages/computer/computer", "packages/computer/computer-host-local", "packages/computer/computer-tools", "packages/computer/computer-ui"],
       "source": "packages/computer/SPEC.md"
     },
     {
       "id": "DIR-COMPUTER-UI",
       "from": ["packages/computer/computer-ui"],
-      "to": [
-        "packages/computer/computer-contract",
-        "packages/computer/computer",
-        "packages/computer/computer-host-local",
-        "packages/computer/computer-tools",
-        "packages/computer/computer-access"
-      ],
+      "to": ["packages/computer/computer-contract", "packages/computer/computer", "packages/computer/computer-host-local", "packages/computer/computer-tools", "packages/computer/computer-access"],
       "source": "packages/computer/SPEC.md"
     },
     {
       "id": "DIR-COMPUTER-INWARD",
-      "from": [
-        "packages/computer/computer-contract",
-        "packages/computer/computer",
-        "packages/computer/computer-host-local",
-        "packages/computer/computer-tools"
-      ],
-      "to": [
-        "packages/computer/computer-protocol",
-        "packages/computer/computer-access",
-        "packages/computer/computer-ui"
-      ],
+      "from": ["packages/computer/computer-contract", "packages/computer/computer", "packages/computer/computer-host-local", "packages/computer/computer-tools"],
+      "to": ["packages/computer/computer-protocol", "packages/computer/computer-access", "packages/computer/computer-ui"],
       "source": "packages/computer/SPEC.md"
     }
   ]
