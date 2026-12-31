@@ -1,4 +1,5 @@
-import type { Context, Plugin } from '@deepseek-ai/cordis'
+import type { Context, Fiber, Plugin } from '@deepseek-ai/cordis'
+import { independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { observeToolLedgerCommit } from '@omne-harness/tool'
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
@@ -36,6 +37,8 @@ import {
 } from '../../entry/schema-domain.ts'
 import { defineRow, type RowHandle } from '../../row.ts'
 import { monotonicClock } from '../../shutdown.ts'
+import { commandPlacesSettings } from '../execution-sandbox/command-places.ts'
+import { followSandboxStanding } from '../execution-sandbox/standing.ts'
 import { createReleaseBodySchemas } from '../../entry/tool-body-schemas.ts'
 import {
   SLOT_DOMAIN_PARTICIPANTS,
@@ -214,6 +217,13 @@ async function executorBody(ctx: Context): Promise<RowHandle> {
   await bundle.instanceHost.apply(ctx)
   const child = ctx.plugin(bundle.executor)
   await child
+  let places: Fiber | undefined
+  followSandboxStanding(ctx, async standing => {
+    await places?.dispose()
+    places = ctx.plugin(
+      independentSettingsPlugin('command-places-settings', commandPlacesSettings(standing)),
+    )
+  })
   let closing: Promise<void> | undefined
   let forwardingUnknown = 0
   return {

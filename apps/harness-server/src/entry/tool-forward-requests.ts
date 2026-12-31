@@ -4,7 +4,6 @@ import { canonicalDigest } from '@omne-harness/tool'
 import type { Access } from '@omne-harness/legal-identity'
 import {
   callLabel,
-  commandGateOf,
   type Adoption,
   type ConsumerRef,
   type FixedToolRequest,
@@ -29,7 +28,7 @@ import type { CurrentHeldTool } from '../rows/tool-host/held-current.ts'
 import { HELD_TOOL_SETTINGS } from '../rows/tool-host/held-tools.ts'
 import { toolCapability } from './permission-declarations.ts'
 import { sourcedEntryFor, type SourcedEntries } from './tool-entry-sources.ts'
-import { namedUngated } from './tool-release-manifest.ts'
+import { standingAt, whyNowhere, type ToolPlaces } from './tool-layers.ts'
 import { targetResidency, type TargetView } from './tool-target-residency.ts'
 
 const EMPTY_PARAMS = { kind: 'object', entries: [] } as const
@@ -42,6 +41,7 @@ export type ForwardRequestPorts = Readonly<{
   view(): TargetView | undefined
   /** The entries of the tool entry sources; absent, only release tools are targets. */
   sourced?(): SourcedEntries
+  places: ToolPlaces
   held?(access: Access<unknown>, name: string): Promise<CurrentHeldTool>
   admitted?(
     consumer: ConsumerRef,
@@ -301,10 +301,12 @@ export function createForwardTargetRequests(ports: ForwardRequestPorts) {
     if ('failure' in resolved) return resolved
     const { settings, availability, effective, match } = resolved.ok
     const definition = availability.definition
-    const target = {
-      definition: definition.adoption,
-      gate: commandGateOf(definition, intent.command, namedUngated(definition.name), effective),
-    }
+    const place = await ports.places(parent.tenant, definition.name)
+    if ('failure' in place) return place
+    const call = { definition, command: intent.command, effectiveArguments: effective }
+    const standing = standingAt(call, place.ok)
+    if (standing === 'nowhere') return unavailable(whyNowhere(place.ok))
+    const target = { definition: definition.adoption, gate: standing.gate }
     if (match !== undefined && ports.admitted?.(parent.request.consumer, target, match) !== true)
       return invalid('name', 'target-changed-after-admission')
     const label = callLabel(definition, {

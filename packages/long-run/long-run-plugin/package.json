@@ -31,10 +31,12 @@
   },
   "dependencies": {
     "@deepseek-ai/cordis": "catalog:",
+    "@omne-harness/access-cordis-contract": "workspace:*",
     "@omne-harness/agent-contract": "workspace:*",
     "@omne-harness/canonical-json": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/long-run": "workspace:*",
+    "@omne-harness/long-run-access": "workspace:*",
     "@omne-harness/long-run-check": "workspace:*",
     "@omne-harness/long-run-contract": "workspace:*",
     "@omne-harness/long-run-cordis-contract": "workspace:*",

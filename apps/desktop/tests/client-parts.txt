@@ -92,6 +92,8 @@ live.call.mic | 麦克风开着 | 通话中麦克风开着的记号：量得到�
 live.call.sources | 输入来源 | 这通通话的输入来源，各一个开关 | session.call-bar | tokens style | 通话中且有输入来源时 | live-ui
 live.call.status | 通话的状态 | 接通中、在听、在说、已静音或通话中，带音量记号与时长 | session.call-bar | tokens style | 通话从按下到挂断 | live-ui
 live.call.time | 通话时长 | 这通通话已经多久 | live.call.status | tokens style | 通话中 | live-ui
+long-run.next | 新会话开不开长程 | 只管下一个新会话 | session.list | tokens style | 一直在 | long-run-ui
+long-run.panel | 长程的一页 | 还差什么、等你定什么、你说过的话各成了什么 | session.side | tokens style | 这段对话开了长程时 | long-run-ui
 mcp.create | 新建接入点 | 一次填完名字、地址与认证的表 | assets.panel | tokens style | 在 MCP 页签点了「新建」时 | mcp-ui
 mcp.endpoint | 接入点 | 一个 MCP 接入点 | mcp.page | tokens style | 有接入点时 | mcp-ui
 mcp.endpoint.actions | 动作清单 | 这个接入点的动作，或清单为什么还没取得 | mcp.endpoint | tokens style | 这个接入点的状态读到时 | mcp-ui

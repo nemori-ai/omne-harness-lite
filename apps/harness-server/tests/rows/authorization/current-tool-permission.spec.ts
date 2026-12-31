@@ -7,6 +7,7 @@ import {
   identityClockKey,
   identityGovernanceKey,
 } from '@omne-harness/identity/cordis'
+import { tenantIndependentSettingsKey } from '../../../src/rows/governance/independent-settings-service.ts'
 import { authorization } from '../../../src/rows/authorization/row.ts'
 import { agentPermissionOperation } from '../../../src/rows/authorization/current-tool-permission.ts'
 import { CurrentPermissionService } from '../../../src/rows/governance/current-permission-service.ts'
@@ -675,7 +676,7 @@ it('rejects a substituted declaration even when its identity is unchanged', asyn
       ...w.current.evaluation,
       declaration: {
         kind: 'available',
-        definition: { ...definition, defaultRule: { pick: 'auto', allowedSet: null } },
+        definition: { ...definition, defaultRule: { pick: 'deny', allowedSet: null } },
       },
     },
   })
@@ -1073,6 +1074,41 @@ it('the permission service asks the governance of the tenant of the action where
   expect(await service.declarationState(w.input)).toEqual({ kind: 'unreadable' })
 })
 
+/** The same source, asked at the gate of the host too: here a command comes to that one, over the gate it stands on. */
+function answeringForHost(
+  own: NonNullable<ReturnType<ToolPermissionPorts['source']>>,
+): NonNullable<ReturnType<ToolPermissionPorts['source']>> {
+  const host = entry!.governance.interpretations.find(
+    value => value.binding.enforcementKey === 'tool.host',
+  )!
+  return {
+    async readCurrent(context) {
+      const read = structuredClone(await own.readCurrent(context)) as {
+        request: PermissionBasisRequest
+        reading: Extract<PermissionBasisReading, { kind: 'current' }>
+      }
+      if (context.gate.id === 'run') return read as never
+      const { capabilityId, enforcementKey, implementationRef } = host.binding
+      const { reference } = host.definition
+      const asked = { definition: reference, capabilityId, enforcementKey }
+      const { evaluation } = read.reading
+      const { tenant } = evaluation.sources
+      const request = { ...read.request, ...asked, implementationRef }
+      const reading = {
+        ...read.reading,
+        request,
+        evaluation: {
+          ...evaluation,
+          ...asked,
+          declaration: { kind: 'available', definition: host.definition },
+          sources: { ...evaluation.sources, tenant: { ...tenant, definition: reference } },
+        },
+      }
+      return { ...read, request, reading } as never
+    },
+  }
+}
+
 it('the default authorization row adopts the current source on each call without a startup dependency', async () => {
   const w = world()
   const ctx = new Context()
@@ -1097,6 +1133,7 @@ it('the default authorization row adopts the current source on each call without
     scope.provide(identityGovernanceKey, { queryCurrentTenant: async () => ({ kind: 'denied' }) })
     // The action resolution reads the judged definition from the catalog.
     scope.provide(toolCatalogKey, releaseCatalog(release))
+    scope.provide(tenantIndependentSettingsKey, { valuesOf: async () => ({}) })
     new ReleaseToolContributionAuthority(scope, release, () => null)
   })
   const row = await ctx.plugin(authorization, {
@@ -1117,7 +1154,7 @@ it('the default authorization row adopts the current source on each call without
     const source = await ctx.plugin(scope => {
       new CurrentPermissionService(scope, {
         identity: { verifier: w.authority.verifier, standing },
-        runtime: async () => ({ permissionBasis }),
+        runtime: async () => ({ permissionBasis: answeringForHost(permissionBasis) }),
       })
     })
     try {
@@ -1225,7 +1262,7 @@ it('denies an asking gate and says why when the session has nobody to ask', asyn
 
 describe('a gate whose ceiling is ask, in a session that skips asking (关口的上界, E)', () => {
   const gates = entry.gates.map(gate =>
-    gate.id === 'run' ? { ...gate, ceiling: 'ask' as const } : gate,
+    gate.id === 'run' ? { ...gate, default: 'ask' as const, ceiling: 'ask' as const } : gate,
   )
   const governance = toolPermissionRelease({
     name: 'Shell',

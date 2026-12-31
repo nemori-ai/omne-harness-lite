@@ -49,6 +49,7 @@ export type SessionDriverDeps = Readonly<{
   together?: (createCallId: string, items: readonly KeptItem[]) => Promise<Together>
   /** Told once a session was made without some it was to start with. */
   leftOut?: (session: string, place: CreatePlace) => void
+  created?: (session: string) => void
   schedule?: (run: () => void, delayMs: number) => () => void
   outbox?: Outbox
 }>
@@ -360,6 +361,7 @@ export class SessionDriver {
       newPlace: () => ({}),
       together: async () => ({ kind: 'refused', places: [], text: '现在做不到' }),
       leftOut: () => undefined,
+      created: () => undefined,
       outbox: NO_OUTBOX,
       schedule: (run, delayMs) => {
         const timer = setTimeout(run, delayMs)
@@ -582,8 +584,10 @@ export class SessionDriver {
     const { session: was } = this.#state
     this.#state = next.workspace
     const { session: now } = this.#state
-    if (was.kind === 'creating' && now.kind === 'open' && was.choice.leftOut !== undefined)
-      this.#deps.leftOut(now.session, was.choice)
+    if (was.kind === 'creating' && now.kind === 'open') {
+      if (was.choice.leftOut !== undefined) this.#deps.leftOut(now.session, was.choice)
+      this.#deps.created(now.session)
+    }
     if (now.kind === 'open') this.#follow(was, now)
     for (const effect of next.effects) this.#run(effect)
     if (!changed) return

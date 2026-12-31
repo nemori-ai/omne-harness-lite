@@ -50,13 +50,14 @@ export const ENCODING: CommandCallEncoding = 'wrapped'
 
 export type GateChoice = Pick<
   Extract<ToolCommandRelease, { gates: readonly string[] }>,
-  'gates' | 'select'
+  'gates' | 'select' | 'under'
 >
 
 export type CommandGates = Readonly<{
   gates: readonly ToolGate[]
-  of: Readonly<Record<string, string | null | GateChoice>>
+  of: Readonly<Record<string, string | null | GateChoice | GateUnder>>
 }>
+type GateUnder = Readonly<{ gate: string; under: string }>
 
 function releaseOf(gates: CommandGates, command: string, lands: boolean): ToolCommandRelease {
   const gate = gates.of[command]

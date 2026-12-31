@@ -1,4 +1,4 @@
-import { commandGateOf } from '@omne-harness/tool-contract'
+import { commandStandingOf } from '@omne-harness/tool-contract'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import { describedAdoption } from '@omne-harness/tool-contract/provider'
 import { succeed } from '@omne-harness/operation-result'
@@ -61,7 +61,9 @@ describe('createAuthor', () => {
   ])('lets one argument of a call choose its gate: %s', (kind, gate) => {
     const shape = lathe({ gates: GATES }).facts.implements
     const call = JSON.stringify({ command: 'turn', params: { kind } })
-    expect(commandGateOf(shape, 'turn', [], call)).toMatchObject({ gate: { id: gate } })
+    expect(commandStandingOf(shape, 'turn', [], call, null)).toMatchObject({
+      gate: { gate: { id: gate } },
+    })
   })
 
   it('gives a command that answers in blocks a release target and words for the person', async () => {

@@ -1,8 +1,7 @@
 import {
-  askedBlock,
   endingOf,
   endingText,
-  openBlock,
+  toldOf,
   type LongRunOutcome,
   type LongRunRead,
   type LongRunTelling,
@@ -15,12 +14,11 @@ import type { Deps } from './deps.ts'
 const ATTEMPTS = 3
 const PASS: Ends = { kind: 'pass' }
 
+export type Telling = LongRunTelling &
+  Readonly<{ forget(tenant: string): void; opened(tenant: string, line: string): void }>
+
 /** What the system tells the work of a line. Nothing is read for a line that has no book. */
-export function createTelling(
-  deps: Deps,
-  books: Books,
-): LongRunTelling &
-  Readonly<{ forget(tenant: string): void; opened(tenant: string, line: string): void }> {
+export function createTelling(deps: Deps, books: Books): Telling {
   const known = new Map<string, Promise<LongRunRead<Set<string>>>>()
 
   function lines(tenant: string): Promise<LongRunRead<Set<string>>> {
@@ -82,12 +80,8 @@ export function createTelling(
       if (read.kind !== 'read') return read
       const book = read.value
       if (book === null) return { kind: 'read', value: null }
-      const now = deps.clock.now()
       const quotes = await books.quotes(tenant, session, book)
-      return {
-        kind: 'read',
-        value: { asked: askedBlock(book, now), open: openBlock(book, quotes, now) },
-      }
+      return { kind: 'read', value: toldOf(book, quotes, deps.clock.now()) }
     },
     async ending(caller, { session, check }) {
       const open = await lines(caller.tenant)

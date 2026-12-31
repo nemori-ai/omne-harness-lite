@@ -1,4 +1,5 @@
 import { DropdownMenuItem } from '@omne-harness/ui-kit'
+import type { ReactNode } from 'react'
 import type { ArchiveStore } from '../model/archive.ts'
 import type { SessionDenials } from '../model/session-denials.ts'
 import type { SessionOwnSettings } from '../model/session-own-settings.ts'
@@ -57,16 +58,20 @@ export function HeadingVerbs({
   workspaces,
   settings,
   denials,
+  others,
   ...given
 }: Omit<Parameters<typeof SessionVerbs>[0], 'reload'> & {
   readonly workspaces: SessionWorkspaces
   readonly settings: SessionOwnSettings
   readonly denials: SessionDenials
+  /** What other modules put here. */
+  readonly others?: ReactNode
 }) {
   return (
     <>
       <OwnSettings store={settings} tenant={given.tenant} session={given.session} say={given.say} />
       <Denials store={denials} tenant={given.tenant} session={given.session} say={given.say} />
+      {others}
       <SessionVerbs {...given} reload={useReloadList(workspaces, given.tenant)} />
     </>
   )

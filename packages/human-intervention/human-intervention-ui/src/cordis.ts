@@ -2,8 +2,10 @@ export {
   createHumanInterventionUiModule,
   PAGE_ID,
   PAGE_ORDER,
+  sessionAsksKey,
   sessionsWaitingKey,
   type HumanInterventionUiOptions,
+  type SessionAsks,
 } from './module.tsx'
 export { releaseDetail } from './view/release-detail.tsx'
 export { humanInterventionParts } from './parts.ts'

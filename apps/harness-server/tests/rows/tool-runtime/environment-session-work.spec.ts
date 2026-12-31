@@ -1,3 +1,4 @@
+import { noSandbox } from '../../support/tool-places.ts'
 import { describe, expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import type {
@@ -16,6 +17,7 @@ function environmentOver(verdict: ReleaseToolCaller | (() => Promise<ReleaseTool
   const identity = { caller } as unknown as ReleaseToolIdentity
   const holder = toolRuntimeHolder({ root: {} } as unknown as Context)
   const { input } = createReleaseEnvironment(holder, identity, {
+    places: noSandbox,
     workspaces: () => undefined,
     kinds: () => undefined,
     commitAttempts: 1,

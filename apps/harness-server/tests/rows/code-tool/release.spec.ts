@@ -24,19 +24,19 @@ const PROGRAMS: Readonly<Record<string, string>> = {
     'return { total: a.text.length + b.text.length, first: a.text.slice(0, 5) }',
   ].join('\n'),
   twice: [
-    'const first = await Shell.execute({ script: "echo one-done" })',
+    'const first = await Shell.execute({ script: "echo one-done", outside: "host" })',
     'let second',
-    'try { second = (await Shell.execute({ script: "echo one-done" })).stdout }',
+    'try { second = (await Shell.execute({ script: "echo one-done", outside: "host" })).stdout }',
     'catch (error) { second = "refused:" + error.kind + ":" + error.effect }',
     'return { first: first.stdout.trim(), second }',
   ].join('\n'),
   refused: [
-    'try { await Shell.execute({ script: "echo never-done" }); return "ran" }',
+    'try { await Shell.execute({ script: "echo never-done", outside: "host" }); return "ran" }',
     'catch (error) { return { kind: error.kind, tool: error.tool, command: error.command, effect: error.effect } }',
   ].join('\n'),
   together: [
     'const [held, read] = await Promise.all([',
-    '  Shell.execute({ script: "echo held-done" }),',
+    '  Shell.execute({ script: "echo held-done", outside: "host" }),',
     '  Files.read({ path: "a.txt" }),',
     '])',
     'return { held: held.stdout.trim(), read: read.text }',

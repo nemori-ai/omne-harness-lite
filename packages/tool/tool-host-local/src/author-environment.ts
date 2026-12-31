@@ -75,7 +75,7 @@ export type ToolEnvironmentValue = Readonly<{
     readonly retention?: AuthorFacility<TerminalRetention<unknown>>
     isLost(terminal: TerminalRef): boolean
   }
-  facts: EnvironmentFacts & Readonly<{ os: string }>
+  facts: EnvironmentFacts & Readonly<{ os: string; layer?: string }>
   media: ToolMediaSink
   reader?: ToolMediaReader
   seen?: SeenFiles
@@ -125,8 +125,9 @@ export type AuthorEnvironmentInput<P> = Readonly<{
 /** The default directory of the author is the directory pinned in the request: one pinned value. */
 export function createAuthorEnvironment<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue {
   const { observe, seenFiles } = input
+  const { kind } = input.lease.placement.binding
   const pinnedHere =
-    input.lease.placement.binding.kind === 'host_machine' ? input.directory : undefined
+    kind === 'host_machine' || kind === 'stateless_sandbox' ? input.directory : undefined
   const observer = directoryObserver(observe?.directories ? pinnedHere : undefined)
   const touches = createFileTouches(observe?.files ? pinnedHere : undefined, seenFiles?.contents)
   const media = productSink(input)
@@ -398,6 +399,7 @@ function boundFacilities<P>(
     facts: Object.freeze({
       ...input.facts,
       os: input.facts.system,
+      layer: input.lease.placement.binding.kind,
       facilities: Object.freeze([...input.facts.facilities]),
     }),
   })

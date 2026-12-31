@@ -1,3 +1,4 @@
+import { noSandbox } from '../../support/tool-places.ts'
 import { describe, expect, it } from 'vitest'
 import {
   decisionEvidence,
@@ -73,6 +74,7 @@ async function admitting(answer: Awaited<ReturnType<AuthorizationWriter['express
     readPermission: () => check,
     readResolution: () =>
       createToolActionResolution({
+        places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
         view: () => world.view,
@@ -188,6 +190,7 @@ describe('a person who releases the tool for this session', () => {
       readPermission: () => check,
       readResolution: () =>
         createToolActionResolution({
+          places: noSandbox,
           release: () => world.release,
           catalog: () => world.catalog,
           view: () => world.view,

@@ -1,10 +1,16 @@
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { ReadHandlerModule } from '@omne-harness/sql-contract/worker'
 import { z } from 'zod'
-import { linesOf, loaded, owingAt, versionOf, type SqlPort } from './rows.ts'
+import { linesOf, loaded, owingAt, versionOf, wordsBetween, type SqlPort } from './rows.ts'
 import { HANDLER, PROTOCOL } from './schema.ts'
 
-const READS = { load: loaded, version: versionOf, lines: linesOf, owing: owingAt } as const
+const READS = {
+  load: loaded,
+  version: versionOf,
+  words: wordsBetween,
+  lines: linesOf,
+  owing: owingAt,
+} as const
 export type ReadName = keyof typeof READS
 
 /** One request per read of the books. `args` are the arguments of that read, in order. */

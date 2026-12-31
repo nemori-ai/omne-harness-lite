@@ -1,4 +1,5 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
+import { createChangeFeed, type ChangeFeed } from '@omne-harness/access-cordis-contract'
 import type {
   GoalCalls,
   GoalClosures,
@@ -8,7 +9,6 @@ import type {
   GoalSessions,
 } from '@omne-harness/goal'
 import type { TenantJob } from './host.ts'
-import { createGoalChangePublisher, type GoalChangePublisher } from './changes.ts'
 
 /** What the sides of goals give the provider: read at each call, absent while a side is not up. */
 export type Mounted = {
@@ -35,7 +35,7 @@ export class GoalPartsService extends Service {
     examining: null,
     closures: null,
   }
-  readonly changes: GoalChangePublisher = createGoalChangePublisher()
+  readonly changes: ChangeFeed = createChangeFeed()
 
   constructor(ctx: Context) {
     super(ctx, GoalPartsService.provide)

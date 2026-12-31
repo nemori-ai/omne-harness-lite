@@ -12,6 +12,8 @@ import type {
   LeaseRelease,
   Placement,
   OriginRef,
+  ReachAnswer,
+  ReachQuestion,
   TerminalRetentionOperation,
 } from '@omne-harness/execution-environment-contract'
 import { sameBinding } from './compare.ts'
@@ -39,6 +41,7 @@ export type LeaseViewHooks = Readonly<{
 
 export type LeaseView = Readonly<{
   lease: EnvironmentLease
+  reach: (question: ReachQuestion) => Promise<ReachAnswer>
   invalidate: (invalidation: LeaseInvalidation) => void
 }>
 
@@ -125,6 +128,23 @@ function handedOperations(
   return [...required, ...optional.filter(operation => typeof extension[operation] === 'function')]
 }
 
+/** No answer, and one that comes when the lease admits nothing any more, let nothing through. */
+const reachBehind =
+  <P>(
+    guard: FacilityGuard<P>,
+    accepting: () => boolean,
+    { guardThrew, origin }: Pick<LeaseViewHooks, 'guardThrew' | 'origin'>,
+  ) =>
+  async (question: ReachQuestion): Promise<ReachAnswer> => {
+    let answer: ReachAnswer | undefined
+    try {
+      if (accepting()) answer = await guard.reach?.({ ...question, origin })
+    } catch {
+      guardThrew(`reach ${question.destination.key}`)
+    }
+    return accepting() && answer !== undefined ? answer : { kind: 'unavailable' }
+  }
+
 export function createLeaseView<P>(
   raw: EnvironmentLease,
   guard: FacilityGuard<P>,
@@ -132,10 +152,8 @@ export function createLeaseView<P>(
 ): LeaseView {
   let admitting = true
   let valid = true
-  let settleInvalidated: (value: LeaseInvalidation) => void = () => undefined
-  const invalidated = new Promise<LeaseInvalidation>(resolve => {
-    settleInvalidated = resolve
-  })
+  const { promise: invalidated, resolve: settleInvalidated } =
+    Promise.withResolvers<LeaseInvalidation>()
   const invalidate = (invalidation: LeaseInvalidation) => {
     admitting = false
     if (!valid) return
@@ -276,5 +294,6 @@ export function createLeaseView<P>(
       return releasing
     },
   }
-  return Object.freeze({ lease: Object.freeze(lease), invalidate })
+  const reach = reachBehind(guard, accepting, hooks)
+  return Object.freeze({ lease: Object.freeze(lease), invalidate, reach })
 }

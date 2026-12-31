@@ -35,6 +35,19 @@ describe('what stays in front of the model', () => {
     },
   )
 
+  it('says what to do with words that have no outcome: write the asks down first where there are none, and nothing where all have one', () => {
+    const doOf = (book: Parameters<typeof openBlock>[0]) => openBlock(book, {}, NOW).do
+    const first = take(EMPTY, [word('1')])
+    const told = doOf(first)
+    expect(told).toContain('not written down yet')
+    const call = JSON.parse(told?.slice(told.indexOf('{'), told.lastIndexOf('}') + 1) ?? '')
+    expect(call).toMatchObject({ command: 'record', params: { words: 'new' } })
+    expect(doOf(take(asking('录进台账'), [word('5')]))).toContain('Say what these became')
+    expect(doOf(asking('录进台账'))).toBeUndefined()
+    expect(endingText(standsOf(first, NOW), {})).toContain('Do this first')
+    expect(endingText(standsOf(asking('录进台账'), NOW), {})).not.toContain('(W, C)')
+  })
+
   it('tells of what the agent wrote itself only when it is about to stop', () => {
     const met = ok(meet(asking('录进台账'), [{ ask: 'R1', evidence: saw() }]))
     const own = take(met, [wrote('5', 'HT/台账.csv')])

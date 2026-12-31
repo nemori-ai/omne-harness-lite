@@ -1,6 +1,9 @@
 export { acquisitionRef, originRef } from './identity.ts'
 export type { Access, AcquisitionRef, OriginRef } from './identity.ts'
 
+export { destinationAt, destinationOf } from './destination.ts'
+export type { Destination, DestinationKey } from './destination.ts'
+
 export { bindingKinds, bindingScope } from './binding.ts'
 export type { BindingKind, EnvironmentBinding, EnvironmentContinuity } from './binding.ts'
 
@@ -84,6 +87,8 @@ export type {
   BetweenSegments,
   CommandFacility,
   CommandOutcome,
+  ConfinementReport,
+  DeniedAct,
   CommandRetention,
   CommandRetentionOperation,
   Containment,
@@ -154,6 +159,9 @@ export { createRecoveryAccess } from './ports.ts'
 export type {
   FacilityGuard,
   ManagedResource,
+  ReachAnswer,
+  ReachOpen,
+  ReachQuestion,
   RecoveryAccess,
   RecoveryAuthority,
   ResourceLedger,
@@ -170,6 +178,7 @@ export type {
   AllocationCleanup,
   AllocationFailed,
   LookupUnknown,
+  OpenedDestination,
   OriginalAcquisition,
   OriginalInspection,
   RecoveryInspection,

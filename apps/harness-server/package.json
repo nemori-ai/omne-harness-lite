@@ -116,12 +116,14 @@
     "@omne-harness/drb-tools": "workspace:*",
     "@omne-harness/dynamis": "workspace:*",
     "@omne-harness/dynamis-cordis": "workspace:*",
+    "@omne-harness/egress-proxy": "workspace:*",
     "@omne-harness/exchange-refs": "workspace:*",
     "@omne-harness/execution-environment": "workspace:*",
     "@omne-harness/execution-environment-contract": "workspace:*",
     "@omne-harness/execution-environment-cordis-contract": "workspace:*",
     "@omne-harness/execution-environment-host-local": "workspace:*",
     "@omne-harness/execution-environment-program": "workspace:*",
+    "@omne-harness/execution-environment-sandbox": "workspace:*",
     "@omne-harness/file-view-contract": "workspace:*",
     "@omne-harness/general-purpose-plugin": "workspace:*",
     "@omne-harness/goal-contract": "workspace:*",
@@ -313,6 +315,7 @@
     "ajv": "catalog:",
     "zod": "catalog:",
     "@omne-harness/long-run-plugin": "workspace:*",
+    "@omne-harness/long-run-protocol": "workspace:*",
     "@omne-harness/long-run-tools": "workspace:*"
   },
   "devDependencies": {
