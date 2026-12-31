@@ -67,7 +67,7 @@ it('returns within the attempt budget, closes its attachment, and drains a late 
   await new Promise<void>(resolve => setImmediate(resolve))
   expect(drained).toBe(false)
   delayed.resolve({ kind: 'commit-unknown', reference: f.reference })
-  await expect(closing).resolves.toMatchObject({ pending: 0 })
+  await expect(closing).resolves.toEqual({ pending: 0, unknown: 1 })
   expect(invoked).toBe(1)
 })
 it('aborting during accepted target preparation ends only the author wait and drains the original work', async () => {
@@ -115,7 +115,7 @@ it('aborting during accepted target preparation ends only the author wait and dr
   await new Promise<void>(resolve => setImmediate(resolve))
   expect(drained).toBe(false)
   gate.resolve()
-  await closing
+  expect(await closing).toEqual({ pending: 0, unknown: 1 })
   expect(invoked).toBe(1)
 })
 it('reads the current catalog and returns a command-tool overview without asking for command usage', async () => {
@@ -293,7 +293,7 @@ it('keeps a timed-out invocation lookup pending at the same target reference wit
 })
 
 it.each(['execute', 'forwarding-read'] as const)(
-  'drains a late definite failure from %s while retaining its externally issued unknown parent reference',
+  'drains a late definite failure from %s and leaves nothing unknown: no target was handed over',
   async operation => {
     const f = await forwardingFixture()
     const gate = Promise.withResolvers<void>()
@@ -352,7 +352,7 @@ it.each(['execute', 'forwarding-read'] as const)(
       await new Promise<void>(resolve => setImmediate(resolve))
       expect(drained).toBe(false)
       gate.resolve()
-      expect(await closing).toEqual({ pending: 0, unknown: 1 })
+      expect(await closing).toEqual({ pending: 0, unknown: 0 })
       expect(invoked).toBe(0)
       expect(await f.source.forwarding.lookup({ ...f.parent, reference: f.reference })).toEqual({
         ok: { kind: 'unresolved' },

@@ -212,19 +212,15 @@ export function createLocalToolForwarding<P>(
   if (!Number.isSafeInteger(input.attemptMs) || input.attemptMs <= 0)
     throw new TypeError('attemptMs: range')
   let closed = false
+  /** Handed over to be forwarded, and no definite answer since. */
   const unresolved = new Set<ToolInvocationRef>()
   const pending = new Set<Promise<unknown>>()
   const scopes = new Set<() => void>()
   let closing: ReturnType<LocalToolForwarding<P>['close']> | undefined
-  const track = <T>(promise: Promise<T>, reference: ToolInvocationRef): Promise<T> => {
+  const track = <T>(promise: Promise<T>): Promise<T> => {
+    const ended = () => pending.delete(promise)
     pending.add(promise)
-    void promise.then(
-      () => pending.delete(promise),
-      () => {
-        pending.delete(promise)
-        unresolved.add(reference)
-      },
-    )
+    void promise.then(ended, ended)
     return promise
   }
   return {
@@ -305,10 +301,8 @@ export function createLocalToolForwarding<P>(
         recoveryParent = reference,
       ): Promise<ToolsExecuteAnswer> => {
         if (outcome.kind === 'rejected') return Promise.resolve(outcome)
-        if (outcome.kind === 'association-unknown') {
-          unresolved.add(recoveryParent)
+        if (outcome.kind === 'association-unknown')
           return Promise.resolve({ kind: 'association-unknown', parent: recoveryParent })
-        }
         if (outcome.kind === 'commit-unknown') unresolved.add(recoveryParent)
         else unresolved.delete(recoveryParent)
         return present(
@@ -385,11 +379,13 @@ export function createLocalToolForwarding<P>(
                   return target.failure.kind === 'commit-unknown'
                     ? progress
                     : { kind: 'rejected', failure: target.failure }
+                unresolved.add(reference)
                 outcome = await forward.invoke({
                   ...parent,
                   intent: originalIntent,
                   target: target.ok,
                 })
+                if (outcome.kind === 'rejected') unresolved.delete(reference)
               }
               if (outcome.kind === 'accepted' || outcome.kind === 'commit-unknown')
                 progress = {
@@ -402,9 +398,8 @@ export function createLocalToolForwarding<P>(
               waiting = true
               return awaitSettled(first, attempt.signal)
             })(),
-            reference,
           )
-          let result = await bounded(
+          const result = await bounded(
             work,
             () => progress,
             () => {
@@ -413,13 +408,7 @@ export function createLocalToolForwarding<P>(
               return work
             },
           )
-          result = await answering(result, input.forwarding(), parent, live() ? present : null)
-          if (
-            result.kind === 'association-unknown' ||
-            (result.kind === 'pending' && result.reason === 'commit-unknown')
-          )
-            unresolved.add(reference)
-          return result
+          return answering(result, input.forwarding(), parent, live() ? present : null)
         },
         async readResult(argumentsValue) {
           if (!live()) return statusResult(rejected())
@@ -457,15 +446,8 @@ export function createLocalToolForwarding<P>(
               }
               return present(argumentsValue.reference, 'waiting')
             })(),
-            argumentsValue.reference,
           )
           const result = await bounded(work, () => fallback)
-          if (
-            argumentsValue.kind === 'forwarding' &&
-            (result.kind === 'association-unknown' ||
-              (result.kind === 'pending' && result.reason === 'commit-unknown'))
-          )
-            unresolved.add(argumentsValue.reference)
           if (result.kind === 'completed') return result.value
           if (argumentsValue.kind === 'invocation' && result.kind === 'pending')
             return statusResult({
