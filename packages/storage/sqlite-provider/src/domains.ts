@@ -52,7 +52,6 @@ const setAtRest = (writeSet: WriteSetState): boolean => !writeSet.open && writeS
 
 type Left = 'yielded' | 'idled'
 
-/** Ends one operation on a domain. It counts as under way there, unless it came to a writer told to leave: then from the next writer on. */
 export type Hold = { (): void; held: boolean }
 
 type LiveWorker = {
@@ -607,7 +606,6 @@ export class Domains {
     return this.isLeaving(domain) ? null : entry
   }
 
-  /** A writer told to leave goes only once nothing holds its domain: one that holds it does not wait for that. */
   async ensure(
     domain: string,
     create: RegistrationSpec | null,
@@ -615,8 +613,8 @@ export class Domains {
   ): Promise<OpenOutcome> {
     for (;;) {
       if (this.lifecycle.closing) return { kind: 'closing' }
-      const stays = hold?.held === true && this.entries.has(domain)
-      if (this.isLeaving(domain) && !stays) {
+      const wouldAwaitItself = hold?.held === true && this.entries.has(domain)
+      if (this.isLeaving(domain) && !wouldAwaitItself) {
         await Promise.all([this.seats.gave(domain), this.line.gave(domain)])
         continue
       }
