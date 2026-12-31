@@ -61,6 +61,7 @@ function deniedLines(
     : lines
 }
 
+const LOOKS_REFUSED = /not permitted|denied|EPERM|EACCES/iu
 const NOT_SEEN =
   'sandbox: this ran in the sandbox, and whether the system refused it anything was not observed. "Operation not permitted" above comes from the sandbox: outside the working directory nothing is written, and keys and sign-ins are not read.'
 
@@ -98,7 +99,7 @@ export function confinementLines(
       : deniedLines(denied.what, printed, refused.length > 0, canAsk)),
     ...missing.map(each => `sandbox did not give: ${each}`),
     ...(more === true ? ['sandbox: there is more than is listed here'] : []),
-    ...(isDone || denied.kind === 'seen' ? [] : [unseen]),
+    ...(isDone || denied.kind === 'seen' || !LOOKS_REFUSED.test(printed) ? [] : [unseen]),
   ]
 }
 

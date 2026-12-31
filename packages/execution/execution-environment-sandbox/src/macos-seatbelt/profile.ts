@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { areaOf, depthOf, type Area, type Treatment } from '../rules.ts'
+import { foundIn } from './found-tools.ts'
 import { SEATBELT_RULES } from './rules-text.ts'
 
 const run = promisify(execFile)
@@ -103,6 +104,7 @@ export async function compileProfile(
   directory: string,
 ): Promise<Profile> {
   const places = placeParameters(areas)
+  const isWorkedBelow = areas.some(({ path }) => path.startsWith(`${sharedTemporary}/`))
   const stage = await mkdtemp(join(directory, 'rules-'))
   try {
     const text = join(stage, 'rules.sb')
@@ -113,7 +115,9 @@ export async function compileProfile(
       const given = [
         `TAG=${BLANK_MARK}`,
         `PROXY=${door}`,
-        `USERTEMP=${sharedTemporary}`,
+        ...(isWorkedBelow ? [] : [`USERTEMP=${sharedTemporary}`]),
+        `FOUND=${foundIn(sharedTemporary)}`,
+        `FOUND_AS_GIVEN=${asGiven(foundIn(sharedTemporary)).at(-1)!}`,
         ...places,
         ...(slots === 0 ? [] : ['LOCAL=1']),
         ...open.map((port, index) => `PORT_${index}=${port}`),

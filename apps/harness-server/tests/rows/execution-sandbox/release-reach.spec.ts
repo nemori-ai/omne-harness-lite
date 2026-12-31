@@ -3,8 +3,6 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { SHELL, faceOf } from '../../governance/tenant-settings-support.ts'
-import { loginAccess } from '../../model/public-stream-support.ts'
 import {
   onReleaseTree,
   toolCallsByRequest,
@@ -12,6 +10,7 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { openOutside, sandboxGoingOutBy } from './outside.ts'
+import { pickAtShell } from '../../support/shell-gates.ts'
 import {
   answerCard,
   endedRuns,
@@ -59,25 +58,6 @@ async function endedNow(tree: ReleaseTree, session: string): Promise<number> {
   return entries.filter(entry => entry.kind === 'run.terminal').length
 }
 
-async function pickFor(
-  tree: ReleaseTree,
-  target: string | undefined,
-  pick: 'auto' | 'deny' | 'ask',
-) {
-  const face = faceOf(tree)
-  const { principal, tenant } = await loginAccess(tree)
-  const item = { principal, tenant, owner: SHELL, item: 'network' }
-  const before = await face.describe(item)
-  if (before.kind !== 'described') throw new Error(JSON.stringify(before))
-  const written = await face.set({
-    ...item,
-    operation: `pick-${pick}-${target ?? 'all'}`,
-    expectedRevision: before.item.revision,
-    value: { kind: 'permission', pick, ...(target === undefined ? {} : { target }) },
-  })
-  expect(written).toMatchObject({ kind: 'written' })
-}
-
 describe(
   'where a command connects is judged as a call that names it',
   { skip: process.platform !== 'darwin' },
@@ -102,8 +82,8 @@ describe(
       { timeout: 240_000 },
       async (permission, undecided) => {
         const exit = await onReleaseTree(options(permission), async tree => {
-          await pickFor(tree, 'let.example:443', 'auto')
-          await pickFor(tree, 'kept.example:443', 'deny')
+          await pickAtShell(tree, 'network', 'auto', 'let.example:443')
+          await pickAtShell(tree, 'network', 'deny', 'kept.example:443')
           const both = async (host: string) => ({
             named: await goes(tree, host, 'named'),
             itself: await goes(tree, host, 'by itself'),
@@ -138,7 +118,7 @@ describe(
           expect(toolResults(first).join('\n')).toContain('hello from one.example')
           expect(await goes(tree, 'one.example', 'by itself', session)).toBe('connected')
           expect(await goes(tree, 'one.example', 'by itself')).toBe('shut')
-          await pickFor(tree, undefined, 'auto')
+          await pickAtShell(tree, 'network', 'auto')
           expect(await goes(tree, 'one.example', 'by itself')).toBe('connected')
           const directory = `${dirname(tree.storageRoot)}-sandbox/connections`
           const lines = readdirSync(directory).flatMap(name =>

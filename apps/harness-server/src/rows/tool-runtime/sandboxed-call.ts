@@ -39,7 +39,7 @@ const startIn = ({ arguments: given }: FixedToolRequest): string | undefined => 
   return typeof cwd === 'string' ? cwd : undefined
 }
 
-/** What a sandbox of this call may touch: where nothing bounds what the call writes, a command still writes only where it starts. */
+/** What a sandbox of this call may touch: outside a workspace nothing bounds what the call writes, and a command still writes only where it starts. */
 function sandboxedFiles(
   request: FixedToolRequest,
   directory: FixedToolRequest['directory'],
@@ -48,6 +48,7 @@ function sandboxedFiles(
   if (directory === undefined) return undefined
   const files = pinnedFiles(directory)
   if (files?.write !== undefined) return files
+  if (directory.roots?.some(({ workspace }) => workspace !== null) === true) return files ?? {}
   const cwd = startIn(request)
   const start = cwd === undefined ? directory.path : resolve(directory.path ?? '/', cwd)
   return { ...files, write: start === null || isTooWide(start, home) ? [] : start }

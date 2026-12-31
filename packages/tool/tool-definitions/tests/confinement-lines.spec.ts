@@ -27,7 +27,8 @@ it('says nothing of a command that ran outside a sandbox, or did its work and me
 })
 
 it('says that a refusal of the system was not observed, never that there was none', () => {
-  const [line, ...more] = confinementLines(ended(1, {}), '')
+  expect(confinementLines(ended(1, {}), 'no match')).toEqual([])
+  const [line, ...more] = confinementLines(ended(1, {}), 'sh: /x: Operation not permitted')
   expect(more).toEqual([])
   expect(line).toContain('was not observed')
   expect(confinementLines(ended(1, { denied: { kind: 'seen', what: [] } }), '')).toEqual([])

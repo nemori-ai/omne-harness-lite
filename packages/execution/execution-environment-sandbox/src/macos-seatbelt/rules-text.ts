@@ -33,6 +33,7 @@ export const SEATBELT_RULES = String.raw`(version 1)
 (allow file-write*
   (regex #"^/private/tmp/diff\.[0-9A-Za-z]+$") ; diff of the system, of two pipes
   (regex #"^/private/tmp/TemporaryDirectory\.[0-9A-Za-z]+(/|$)")) ; builds of Swift; neither looks at TMPDIR
+(if (param "USERTEMP") (deny file-test-existence (with errno ENOENT) (with no-report) (literal (param "USERTEMP")))) ; shared with the outside; when it is not there the system takes TMPDIR
 (each-area (lambda (kind p)
   (cond
     ((string=? kind "write")
@@ -50,7 +51,7 @@ export const SEATBELT_RULES = String.raw`(version 1)
       (allow file-read-metadata file-test-existence (literal p)) ; without it cd, git and Node do not get past
       (deny file-read-data (with message (why "secret")) (literal p)))
     (else (error "no such treatment" kind)))))
-(deny file-test-existence (with errno ENOENT) (with no-report) (literal (param "USERTEMP"))) ; shared with the outside; when it is not there the system takes TMPDIR
+(allow file-read* file-test-existence (literal (param "FOUND")) (literal (param "FOUND_AS_GIVEN"))) ; where the tools of the system are, for work below the directory above
 (deny file-write-data file-write-mode file-write-owner file-write-flags file-write-xattr file-write-acl
   (with message (why "hardlink"))
   (require-all (vnode-type REGULAR-FILE) (file-attribute has-multiple-names)))

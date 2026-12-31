@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 const run = promisify(execFile)
 
 /** What the system keeps, in the temporary directory of the user, of where the developer tools are. */
-const FOUND = 'xcrun_db'
+export const foundIn = (temporary: string): string => join(temporary, 'xcrun_db')
 const NAMES = ['git', 'python3', 'make', 'cc', 'c++', 'clang']
 
 /** `/usr/bin/git` and its like look for themselves at every start, for seconds, where no earlier find is kept.
@@ -24,7 +24,7 @@ export async function findTools(): Promise<void> {
 /** For the launcher: a copy for the sandbox alone, so what is written to it reaches no other. */
 export const givenFound = (from: string, into: string): readonly string[] => [
   '-c',
-  join(from, FOUND),
+  foundIn(from),
   '-i',
-  join(into, FOUND),
+  foundIn(into),
 ]

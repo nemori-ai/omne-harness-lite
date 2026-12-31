@@ -103,7 +103,7 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
         ...(terminal ?? []).flatMap(descriptor => ['-k', String(descriptor)]),
         '--',
       ],
-      denied: denials.follow(mark, areas),
+      ...denials.follow(mark, areas),
       async held() {
         const told = await readFile(status, 'utf8').catch(() => '')
         await Promise.all([rules, status].map(path => rm(path, { force: true })))

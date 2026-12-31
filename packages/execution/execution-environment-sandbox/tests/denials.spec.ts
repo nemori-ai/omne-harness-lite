@@ -62,17 +62,18 @@ describe('what is told of one sandbox', () => {
 
   it('is not observed until this machine told anything at all, and not once it stopped', async () => {
     const { denials, child, say } = listening()
-    const told = denials.follow(MARK, [])
+    const { denied: told } = denials.follow(MARK, [])
     expect(await told(false)).toEqual({ kind: 'not-observed' })
     await say('file-write-create /a', 'abcdef01ffffffffffff')
     expect(await told(false)).toEqual({ kind: 'seen', what: [] })
+    expect(await told(true)).toEqual({ kind: 'not-observed' })
     child.emit('exit', 1)
     expect(await told(false)).toEqual({ kind: 'not-observed' })
   })
 
   it('is its own, each thing once, since it was last asked, and waits for the last of a failure', async () => {
     const { denials, say } = listening()
-    const told = denials.follow(MARK, [])
+    const { denied: told } = denials.follow(MARK, [])
     await say('file-write-create /a')
     await say('file-write-create /a')
     await say('file-write-create /b', 'abcdef01ffffffffffff')
@@ -99,7 +100,7 @@ describe('what is told of one sandbox', () => {
         { path: join(root, 'none'), as: 'absent' },
       ]
       const { denials, say } = listening()
-      const told = denials.follow(MARK, areas)
+      const { denied: told } = denials.follow(MARK, areas)
       for (const path of ['keys/id', 'login', 'none', 'plan.md', 'no-plan.md'])
         await say(`file-test-existence ${join(root, path)}`)
       await writeFile(join(root, 'plan.md'), '')

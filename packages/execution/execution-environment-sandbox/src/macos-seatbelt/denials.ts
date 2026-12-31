@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { lstat } from 'node:fs/promises'
+import { setTimeout as sleep } from 'node:timers/promises'
 import type { ConfinementReport, DeniedAct } from '@omne-harness/execution-environment-contract'
 import { areaOf, type Area } from '../rules.ts'
 
@@ -7,7 +8,6 @@ export type Denied = ConfinementReport['denied']
 type Heard = Readonly<{ mark: string; act: DeniedAct }>
 
 const NAMES = '/private/var/run/mDNSResponder'
-/** What a person would name of the services of the system; every program looks up many others and does without. */
 const SERVICES: readonly (readonly [RegExp, string])[] = [
   [/^com\.apple\.SecurityServer$/u, 'the keychain'],
   [/^com\.apple\.pasteboard/u, 'the clipboard'],
@@ -69,16 +69,17 @@ async function toldOf(act: DeniedAct, areas: readonly Area[]): Promise<DeniedAct
   return area?.as !== 'outside' || (await isThere(act.path)) ? act : undefined
 }
 
-const LATE_MS = 30
+const LATE_MS = 250
+const LOOKED_MS = 25
 const KEPT = 500
-const FOLLOWED = 1024
 const AGAIN_MS = 10_000
-const now = () => /* wall-clock: backoff -- Until the log is listened to again. */ performance.now()
 
 export interface Denials {
-  /** Until something was heard at all, this machine is one that does not tell. */
   isHeard(): boolean
-  follow(mark: string, areas: readonly Area[]): (failed: boolean) => Promise<Denied>
+  follow(
+    mark: string,
+    areas: readonly Area[],
+  ): Readonly<{ denied(failed: boolean): Promise<Denied>; forget(): void }>
   close(): void
 }
 
@@ -95,8 +96,10 @@ export function createDenials(
   let began = Number.NEGATIVE_INFINITY
 
   function begin() {
-    if (isClosed || child !== undefined || now() - began < AGAIN_MS) return
-    began = now()
+    const now =
+      /* wall-clock: operation-timing -- since the log was last asked for */ performance.now()
+    if (isClosed || child !== undefined || now - began < AGAIN_MS) return
+    began = now
     const made = start(prefix)
     child = made
     let rest = ''
@@ -125,23 +128,19 @@ export function createDenials(
     follow(mark, areas) {
       begin()
       const acts = new Map<string, DeniedAct>()
-      const listen = () => {
-        met.delete(mark)
-        met.set(mark, acts)
-        const oldest = met.size > FOLLOWED ? met.keys().next().value : undefined
-        if (oldest !== undefined) met.delete(oldest)
-      }
-      listen()
-      return async failed => {
-        if (failed) await new Promise(settle => setTimeout(settle, LATE_MS))
-        if (!isHeard) return { kind: 'not-observed' }
+      met.set(mark, acts)
+      const denied = async (failed: boolean): Promise<Denied> => {
+        for (let waited = 0; failed && acts.size === 0 && waited < LATE_MS; waited += LOOKED_MS)
+          await sleep(LOOKED_MS)
+        if (failed) await sleep(LOOKED_MS)
+        if (!isHeard || (failed && acts.size === 0)) return { kind: 'not-observed' }
         const taken = [...acts.values()]
         acts.clear()
-        listen()
         const told = await Promise.all(taken.map(act => toldOf(act, areas)))
         const each = new Map(told.flatMap(act => (act ? [[JSON.stringify(act), act]] : [])))
         return { kind: 'seen', what: [...each.values()] }
       }
+      return { denied, forget: () => void met.delete(mark) }
     },
     close() {
       isClosed = true

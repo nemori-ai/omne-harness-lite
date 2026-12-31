@@ -49,14 +49,21 @@ export function confinedTerminals(
     const asked: HostTerminalRequest = { ...request, env, launchedBy: confined.prefix }
     const created = await terminal.create(onHost(asked))
     const inForce = await confined.held()
-    if (created.kind !== 'done') return created
+    if (created.kind !== 'done') {
+      confined.forget()
+      return created
+    }
     if (inForce.kind === 'not-held') {
+      confined.forget()
       await terminal.close(onHost({ ...request, terminal: created.value.terminal }))
       return { kind: 'rejected', requestId, reason: 'unavailable' }
     }
     const { id } = created.value.terminal
     open.set(id, { sandbox, made })
-    void sandbox.ended.then(() => open.delete(id))
+    void sandbox.ended.then(() => {
+      open.delete(id)
+      confined.forget()
+    })
     return created
   }
 

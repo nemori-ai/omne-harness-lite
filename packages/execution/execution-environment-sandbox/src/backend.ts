@@ -16,6 +16,8 @@ export type Confined = Readonly<{
   /** Asked once the command is over: whether the rules were in force when it started. */
   held(): Promise<Readonly<{ kind: 'held' }> | Readonly<{ kind: 'not-held'; why: string }>>
   denied(failed: boolean): Promise<ConfinementReport['denied']>
+  /** Nothing more is asked of it. */
+  forget(): void
 }>
 
 export type Proof = Readonly<{ kind: 'holds' }> | Readonly<{ kind: 'does-not-hold'; found: string }>

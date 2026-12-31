@@ -33,6 +33,7 @@ export function confinedCommands(
     const args = [...before, request.executable, ...request.args]
     const started = await command.start(onHost({ ...request, executable, args, env }))
     if (started.kind !== 'done') {
+      confined.forget()
       void confined.held()
       return started
     }
@@ -41,6 +42,7 @@ export function confinedCommands(
         confined.held(),
         reportOf(held.sandbox.door, made, outcome),
       ])
+      confined.forget()
       if (inForce.kind === 'not-held') return notRun(inForce.why, outcome.output)
       return { ...outcome, confinement }
     }

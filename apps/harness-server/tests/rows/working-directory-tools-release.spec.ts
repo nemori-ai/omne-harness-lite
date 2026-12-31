@@ -37,6 +37,9 @@ const write = (path: string, text: string): PlannedCall =>
   files('write', { path, text, mode: 'create' })
 const shell = (script: string, cwd?: string): PlannedCall =>
   command('Shell', 'execute', { script, ...(cwd === undefined ? {} : { cwd }) }, 'test call')
+/** Nobody is asked about a command in the sandbox. */
+const onHost = (script: string): PlannedCall =>
+  command('Shell', 'execute', { script, outside: 'host' }, 'test call')
 
 function project(base: string, name: string): string {
   const root = join(base, name)
@@ -176,7 +179,7 @@ describe('where the file and command tools of a session work', () => {
       await onReleaseTree(asking, async tree => {
         const session = await sessionIn(tree, await registered(tree, blog))
         const toShop = await registered(tree, shop)
-        await send(tree, session, plan([shell('pwd > same-step.txt')]))
+        await send(tree, session, plan([onHost('pwd > same-step.txt')]))
         // The call waits for a person. The change of workspace is committed while it waits.
         const card = await pendingCard(tree, session, 'the command of the step')
         await ok(tree, ['select-resource', '--session', session, ...toShop])
@@ -301,7 +304,7 @@ describe('the working directory of a call over a restart of the server', () => {
       await onReleaseTreeRuns(asking, [
         async tree => {
           session = await sessionIn(tree, await registered(tree, blog))
-          const once = [shell('echo ran >> once.txt')]
+          const once = [onHost('echo ran >> once.txt')]
           await send(tree, session, plan(once))
           await pendingCard(tree, session, 'the command, before the restart')
         },
@@ -331,7 +334,7 @@ describe('the working directory of a call over a restart of the server', () => {
         async tree => {
           inShop = await registered(tree, shop)
           session = await sessionIn(tree, await registered(tree, blog))
-          const where = [shell('pwd > where.txt')]
+          const where = [onHost('pwd > where.txt')]
           await send(tree, session, plan(where))
           await pendingCard(tree, session, 'the command, before the restart')
         },
@@ -444,7 +447,7 @@ describe('a tenant removed from a workspace', () => {
         const frank = await another(tree, 'frank')
         await ok(tree, ['workspace', 'grant', at[1]!, frank.tenant])
         const session = await sessionIn(frank.tree, at)
-        await send(frank.tree, session, plan([shell('pwd > same-step.txt')]))
+        await send(frank.tree, session, plan([onHost('pwd > same-step.txt')]))
         // The call was accepted in this step and waits for a person. No step begins before it runs.
         const entries = await pollUntil(
           'the call to be made',

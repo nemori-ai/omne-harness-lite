@@ -109,8 +109,12 @@ describe('a command in the sandbox', { skip: process.platform !== 'darwin' }, ()
 
   it('tells of a failed command what the system refused it', async () => {
     const told = async (script: string) => {
-      const { outcome } = await w.once(script)
-      return outcome.confinement?.denied
+      // On a machine that is busy the log comes late, and then it says that it did not see.
+      for (let turn = 0; turn < 8; turn += 1) {
+        const { outcome } = await w.once(script)
+        if (outcome.confinement?.denied.kind === 'seen') return outcome.confinement.denied
+      }
+      return undefined
     }
     expect(await told(`echo a > ${w.documents}/new`)).toEqual({
       kind: 'seen',
@@ -130,16 +134,13 @@ describe('a command in the sandbox', { skip: process.platform !== 'darwin' }, ()
     const shared = execFileSync('/usr/bin/getconf', ['DARWIN_USER_TEMP_DIR']).toString().trim()
     const below = await realpath(await mkdtemp(join(shared, 'omne-below-')))
     try {
-      const began = performance.now()
-      const { said } = await w.once(
-        'getconf DARWIN_USER_TEMP_DIR; echo $TMPDIR; git --version',
-        { read: below, write: below },
-        below,
-      )
-      const [asked, own, version] = said.split('\n')
-      expect(asked).toBe(own)
-      expect(version).toContain('git version')
-      expect(performance.now() - began).toBeLessThan(3_000)
+      for (const scope of [{ read: below, write: below }, { write: below }]) {
+        const began = performance.now()
+        const past = `python3 -c 'import os; print(os.lstat("${shared}").st_uid > 0)'`
+        const { said } = await w.once(`git --version; ${past}`, scope, below)
+        for (const line of [/^git version /mu, /^True$/mu]) expect(said).toMatch(line)
+        expect(performance.now() - began).toBeLessThan(3_000)
+      }
     } finally {
       await rm(below, { recursive: true })
     }

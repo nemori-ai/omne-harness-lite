@@ -337,7 +337,7 @@ async function executeShell(
   switch (command) {
     case 'info':
       return {
-        text: `done placement\nos=${JSON.stringify(environment.facts.os)} release=${JSON.stringify(environment.facts.release)} architecture=${JSON.stringify(environment.facts.architecture)} facilities=${JSON.stringify(environment.facts.facilities)}\nshell=${JSON.stringify([config.text('executable'), ...config.strings('argsPrefix')])} cwd=${shownDirectory(environment)}\nprocess_containment=${environment.command.containment ?? 'undeclared'}\n${BACKGROUND_LINES}${await terminalLines(environment)}${await retainedProcessLines(environment)}`,
+        text: `done placement\nos=${JSON.stringify(environment.facts.os)} release=${JSON.stringify(environment.facts.release)} architecture=${JSON.stringify(environment.facts.architecture)} facilities=${JSON.stringify(environment.facts.facilities)}\nshell=${JSON.stringify([config.text('executable'), ...config.strings('argsPrefix')])} cwd=${shownDirectory(environment)}\n${placeLine(environment.facts.layer)}process_containment=${environment.command.containment ?? 'undeclared'}\n${BACKGROUND_LINES}${await terminalLines(environment)}${await retainedProcessLines(environment)}`,
       }
     case 'create_session':
       return createTerminal(args, environment, config)
@@ -355,6 +355,13 @@ function terminalOf(args: Arguments): TerminalRef {
   if (terminal === undefined) throw new Error('the terminal is a required field')
   return terminal
 }
+
+const placeLine = (layer: string | undefined): string =>
+  layer === 'stateless_sandbox'
+    ? 'runs_in=sandbox: a command writes in its working directory and $TMPDIR, keys and sign-ins are out of its sight, and it connects where the user lets it. What it needs beyond that is said with outside.\n'
+    : layer === 'host_machine'
+      ? 'runs_in=the computer itself, without a sandbox\n'
+      : ''
 
 async function terminalLines(environment: ShellAuthorEnvironment): Promise<string> {
   const listed = await environment.terminal.list({})
