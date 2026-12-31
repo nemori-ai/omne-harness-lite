@@ -23,7 +23,6 @@ export type Written = Readonly<{ book: Book; touched: readonly AskId[] }>
 export type Wrote = Readonly<{ ok: Written }> | Readonly<{ refused: Refusal }>
 
 export type Change = Readonly<{ ask: AskId; says: string; looser?: true | undefined }>
-/** What words or changes became. `looser`: asks for less than before. */
 export type Recording = Readonly<{
   words: 'new' | readonly ItemId[]
   asks?: readonly Readonly<{ says: string }>[] | undefined
@@ -39,7 +38,6 @@ export type Proof = Readonly<{ ask: AskId; evidence: Evidence }>
 
 const OPEN: Standing = { kind: 'open', back: null }
 
-/** The asks as one write goes over them: found by id, replaced one at a time. */
 function draftOf(book: Book) {
   const asks = new Map(book.asks.map(ask => [askIdOf(ask.no), ask]))
   const touched = new Set<AskId>()
@@ -57,7 +55,6 @@ function draftOf(book: Book) {
       asks.set(id, ask)
       touched.add(id)
     },
-    /** An ask that still stands, or null once the write is refused. */
     standing(id: AskId): Ask | null {
       const ask = asks.get(id)
       if (ask === undefined)
@@ -76,7 +73,6 @@ type Draft = ReturnType<typeof draftOf>
 export const standingIds = ({ asks }: Pick<Book, 'asks'>): readonly AskId[] =>
   asks.filter(ask => ask.standing.kind !== 'dropped').map(ask => askIdOf(ask.no))
 
-/** The question an ask is waiting for the person on, taken back: its call is to be stopped. */
 const askedIn = ({ standing }: Ask): readonly string[] =>
   standing.kind === 'waits' && standing.wait.for === 'person' ? [standing.wait.call] : []
 
@@ -173,7 +169,6 @@ function becameOf(given: Recording, added: readonly Ask[], lets: readonly (Ask |
     .join('; ')
 }
 
-/** What of a record waits for the person to let it happen. */
 export const letsOf = (
   given: Pick<Recording, 'changes' | 'drops'>,
 ): readonly Readonly<{ ask: AskId; lets: Let }>[] => [
@@ -183,7 +178,6 @@ export const letsOf = (
   ...(given.drops ?? []).map(ask => ({ ask, lets: { kind: 'drop' } as const })),
 ]
 
-/** Takes evidence that asks are met. An ask the person is asked about is not the agent's to call met. */
 export function meet(book: Book, proofs: readonly Proof[]): Wrote {
   const draft = draftOf(book)
   for (const { ask: id, evidence } of proofs) {
@@ -253,7 +247,6 @@ function replied(ask: Ask, reply: Reply, at: string): Ask {
     : reworded(ask, lets.says, at)
 }
 
-/** Every ask whose time has come is with the agent again. */
 export function elapse(book: Book, now: string): Written {
   const draft = draftOf(book)
   for (const ask of book.asks) {
@@ -267,7 +260,6 @@ export function elapse(book: Book, now: string): Written {
   return { book: { ...book, asks: [...draft.asks.values()] }, touched: draft.touched() }
 }
 
-/** The calls that still ask the person about an ask of this book. */
 export const askingCalls = ({ asks }: Pick<Book, 'asks'>): readonly string[] =>
   asks.flatMap(askedIn)
 

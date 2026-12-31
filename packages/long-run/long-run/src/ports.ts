@@ -9,7 +9,6 @@ import type {
 
 export type LongRunAction = 'open' | 'view' | 'write' | 'end'
 export interface LongRunAuthority {
-  /** Whether this caller may do this to the book of this line now. Asked on every operation, never kept. */
   decide(
     caller: LongRunCaller,
     session: string,
@@ -37,7 +36,6 @@ export interface LineHistory {
     after: string | null,
     writes: boolean,
   ): Promise<LongRunRead<Since>>
-  /** The words of the person at these places. A place that cannot be read is left out. */
   quote(
     tenant: string,
     session: string,
@@ -47,7 +45,6 @@ export interface LineHistory {
 
 export type CitedCall = Readonly<{ given: string; ref: string; paths: readonly string[] }>
 export interface LineCalls {
-  /** Of these references, the ones that name a call of the line made since that place, with the files it was about. */
   cited(
     tenant: string,
     session: string,
@@ -69,7 +66,6 @@ export interface HandoffLift {
   lift(tenant: string, session: string, because: string | null): Promise<Lifted>
 }
 export interface LongRunNotices {
-  /** Tells the person that the work of a line stopped with something left. `settled`: told, or nobody will take it. */
   stuck(
     tenant: string,
     input: Readonly<{ session: string; id: string; text: string; at: string }>,
@@ -79,6 +75,5 @@ export interface LongRunChanges {
   changed(tenant: string, session: string): void
 }
 export interface LongRunHints {
-  /** Something is still owed: look again before long. */
   wake(tenant: string): void
 }

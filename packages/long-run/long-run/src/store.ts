@@ -6,7 +6,6 @@ export type StoreAnswer<T> =
   | Readonly<{ kind: 'rolled-back' | 'unknown' }>
 export type StoreRead<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind: 'unavailable' }>
 
-/** What a repeat of an operation is answered: what it touched is told again, the book is read anew. */
 export type Answered = Readonly<Record<string, unknown>>
 /** The rows one write changes. The version it was decided on is `expected`; zero opens the book. */
 export type WriteCommand = Readonly<{
@@ -22,20 +21,16 @@ export type WriteCommand = Readonly<{
 export type WriteResult =
   | Readonly<{ kind: 'written' | 'stale' }>
   | Readonly<{ kind: 'recalled'; answer: Answered }>
-/** `answer`: what the operation asked after answered before, or null. */
 export type Loaded = Readonly<{ book: Book | null; answer: Answered | null }>
 
 export type Owing = Readonly<{ lines: readonly string[]; next: string | null }>
 
 /** The books of the tenants, one a line. A write is one commit and stands only on the version it was decided on. */
 export interface LongRunStore {
-  /** The head, the asks that were not dropped and the items without an outcome. */
   load(tenant: string, line: string, operation: string | null): Promise<StoreRead<Loaded>>
-  /** The version of a book, zero when the line has none. */
   version(tenant: string, line: string): Promise<StoreRead<number>>
   write(tenant: string, command: WriteCommand): Promise<StoreAnswer<WriteResult>>
   lines(tenant: string): Promise<StoreRead<readonly string[]>>
-  /** The lines whose books owe something now, and when the next one will: null, not until a book is written. */
   owing(tenant: string, now: string): Promise<StoreRead<Owing>>
 }
 

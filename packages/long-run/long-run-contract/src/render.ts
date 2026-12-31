@@ -5,7 +5,6 @@ import type { Book } from './values.ts'
 /** The words of the person by their number in the book, as the history has them. A word left out could not be read. */
 export type Quotes = Readonly<Partial<Record<ItemId, string>>>
 
-/** The most characters of one ask and of one word a block shows. */
 const ASK_CHARS = 240
 const WORD_CHARS = 160
 const bytes = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).length
@@ -121,7 +120,6 @@ export function endingText(stands: Stands, quotes: Quotes): string {
   ].join('\n')
 }
 
-/** What the person is told when the work stopped with something left. */
 export function stuckText(stands: Stands, quotes: Quotes): string {
   const words = stands.items.map(({ id, item }) =>
     item.kind === 'word'

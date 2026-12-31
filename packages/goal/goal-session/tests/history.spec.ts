@@ -3,8 +3,6 @@ import { HISTORY_PAGE_LIMIT, lastSaid } from '../src/index.ts'
 import { at, opened, page, SESSION, TENANT, world } from './world.ts'
 
 const text = (value: string) => ({ kind: 'string', value })
-/** A number as the session log writes it (`toJsonValue` of session-contract): its JSON lexeme. */
-const number = (value: number) => ({ kind: 'number', lexeme: String(value) })
 const object = (entries: Readonly<Record<string, unknown>>) => ({
   kind: 'object',
   entries: Object.entries(entries).map(([key, value]) => ({ key, value })),

@@ -471,7 +471,6 @@ export type DeclarationChange =
   | Readonly<{ kind: 'loop'; name: string | null; authorization: DurableEvidence }>
   | Readonly<{ kind: 'title'; value: string | null; authorization: DurableEvidence }>
   | Readonly<{ kind: 'pinned'; value: boolean; authorization: DurableEvidence }>
-  /** `allowedBy`: the call of this session a person released in this Run, on whose release the setting is written. */
   | Readonly<{
       kind: 'declaration'
       item: string

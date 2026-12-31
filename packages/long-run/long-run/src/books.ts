@@ -19,7 +19,6 @@ import { createOwed } from './owed.ts'
 import type { LongRunAction } from './ports.ts'
 import type { Answered } from './store.ts'
 
-/** A decision made on a version somebody else wrote over is made again, this many times at most. */
 const ATTEMPTS = 3
 type Told = Pick<Done, 'touched' | 'lets' | 'lifted'>
 export type Decided =

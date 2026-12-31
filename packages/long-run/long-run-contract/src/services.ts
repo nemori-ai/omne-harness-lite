@@ -3,17 +3,13 @@ import type { AskedBlock, OpenBlock } from './render.ts'
 import type { AskId, Book, Let } from './values.ts'
 import type { Hand, Recording, Refusal, Replied } from './write.ts'
 
-/** Who acts, as the entrance verified it. The authority reads the subject; nothing here does. */
 export type LongRunCaller = Readonly<{ tenant: string; subject: unknown }>
 
 export type LongRunRefusal =
   | Refusal
   | Readonly<{ kind: 'denied' | 'not-open' | 'archived' }>
-  /** Evidence that can be looked at again names the call that looked. */
   | Readonly<{ kind: 'no-call'; ask: AskId }>
-  /** Only the conversation a person has has a book: not one another agent hands work to. */
   | Readonly<{ kind: 'not-a-conversation' }>
-  /** Nobody is there to ask. */
   | Readonly<{ kind: 'nobody-attends' }>
 
 export type LongRunOutcome<T> =
@@ -24,7 +20,6 @@ export type LongRunRead<T> =
   | Readonly<{ kind: 'read'; value: T }>
   | Readonly<{ kind: 'unavailable' }>
 
-/** Whether the handoffs of the line are without a limit now, and if not why. */
 export type Lifted = 'lifted' | 'locked' | 'refused' | 'unknown'
 /** What one operation did. The book is as it stands after it; the rest is what a repeat of the same operation is told again. */
 export type Done = Readonly<{
@@ -78,7 +73,6 @@ export interface LongRunTelling {
     caller: LongRunCaller,
     input: Readonly<{ session: string; check: string }>,
   ): Promise<LongRunOutcome<Ends>>
-  /** The lines of a tenant that have a book. */
   lines(tenant: string): Promise<LongRunRead<ReadonlySet<string>>>
 }
 export interface LongRunReconciling {

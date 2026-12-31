@@ -57,10 +57,8 @@ export type AccessPorts = Readonly<{
   cards?: () => DecisionCards<unknown> | undefined
   systemActions: SystemActionAuthorization
   login: SessionPermissionLogin
-  /** The settings of a session that its work may write on a call a person released; absent, it writes none. */
   releasedSettings?: readonly ReleasedSetting[]
 }>
-/** One setting, the one value of it, and the one tool whose released call may write it. */
 export type ReleasedSetting = Readonly<{
   tool: Readonly<{ owner: string; name: string }>
   item: string

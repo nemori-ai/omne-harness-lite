@@ -260,7 +260,6 @@ async function workOf(
   return succeed({ session, snapshot: read.ok })
 }
 
-// Nobody would ever answer a card left open in a session that no person attends.
 async function attendedSession(
   input: ToolHitlBridgeInput,
   access: Access,

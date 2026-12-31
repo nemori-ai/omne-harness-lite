@@ -16,7 +16,6 @@ export type LongRunLocalOptions = Readonly<{
     }>
   ports: Omit<Deps, 'store' | 'hints' | 'clock' | 'limits'> &
     Readonly<{
-      /** Whether this process looks after what the books of the tenant owe. */
       owns(tenant: string): Promise<boolean>
     }>
   clock: Deps['clock']

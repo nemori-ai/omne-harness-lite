@@ -28,7 +28,6 @@ type Request = Parameters<ActionAdmission<unknown>['admit']>[0]
 export type LastingOffer = Readonly<{
   tenant: Readonly<Record<LastingEffect, boolean>>
   sessionDeny: boolean
-  /** The gate takes a no for the whole session: none for this once is offered. */
   wholeSession?: true
 }>
 
@@ -44,7 +43,6 @@ function offerOf(
     'allow-always': tenant.allow,
     'deny-always': tenant.deny,
   }
-  // Without the session's own refusal, one for this once is the only way to say no.
   if (wholeSession !== true || !sessionDeny) return offer
   const shown = (isOffered: boolean) => isOffered || ('absent' as const)
   return {

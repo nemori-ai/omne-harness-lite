@@ -32,7 +32,6 @@ function milliseconds(settings: SettledCall['settings'], item: string): number |
   return typeof value === 'number' ? value : null
 }
 
-/** How long a call of this command stays in front where its tool has no setting that says so. */
 function declaredAfter({
   availability: { definition },
   command,

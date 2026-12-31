@@ -26,7 +26,6 @@ const letSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('looser'), says: z.string() }),
   z.strictObject({ kind: z.literal('drop') }),
 ])
-/** What only the person lets happen to an ask. */
 export type Let = Readonly<z.infer<typeof letSchema>>
 
 const waitSchema = z.discriminatedUnion('for', [
@@ -97,7 +96,6 @@ export const headSchema = z.strictObject({
       sent: z.int().nonnegative(),
     })
     .nullable(),
-  /** Calls whose question the person answered in words: each is to be stopped, which takes its card away. */
   stops: z.array(z.string()),
   stuck: z.boolean(),
 })
@@ -109,10 +107,8 @@ export const bookSchema = z.strictObject({
   asks: z.array(askSchema),
   items: z.array(itemSchema),
 })
-/** The book of one line of work. `items`: those without an outcome, and those given one just now. */
 export type Book = Readonly<{ head: Head; asks: readonly Ask[]; items: readonly Item[] }>
 
-/** What the history of the line shows after a place, in its order. */
 export type Seen = Readonly<{ at: string }> &
   (
     | Readonly<{ kind: 'word' }>
