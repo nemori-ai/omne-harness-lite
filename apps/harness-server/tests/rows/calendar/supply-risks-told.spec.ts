@@ -17,18 +17,13 @@ function world(first: Health | null = OK, others: Readonly<Record<string, Health
   let reads = 0
   const projection = async (calendarId: string) => {
     reads++
-    return health === null
-      ? { kind: 'error' }
-      : {
-          kind: 'ok',
-          value: {
-            calendarId,
-            observedAt: new Date(time.source.now()).toISOString(),
-            coverageEnd: null,
-            consecutiveFailures: 0,
-            ...(others[calendarId] ?? health),
-          },
-        }
+    if (health === null) return { kind: 'error' }
+    const observedAt = new Date(time.source.now()).toISOString()
+    const read = others[calendarId] ?? health
+    const horizonSince = read.horizon === 'ok' ? null : observedAt
+    const failingSince = read.supply === 'failed' ? observedAt : null
+    const value = { calendarId, observedAt, coverageEnd: null, consecutiveFailures: 0 }
+    return { kind: 'ok', value: { ...value, horizonSince, failingSince, ...read } }
   }
   const watch = supplyRiskWatch(
     ctx,

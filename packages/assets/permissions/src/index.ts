@@ -15,4 +15,4 @@ export {
 } from './evaluation.ts'
 export { readPermissionSettingsSource, type PermissionSettingsSource } from './settings-source.ts'
 export { judgePermissionAssignment, type PermissionAssignmentJudgment } from './assignment.ts'
-export { withPick, withoutPick } from './rule-change.ts'
+export { onlyProhibits, withPick, withoutPick } from './rule-change.ts'

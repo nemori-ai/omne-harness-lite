@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
+import { instantSchema } from '@omne-harness/calendar-contract'
 import { describe, expect, it } from 'vitest'
 import {
   computeUsFederalCalendar,
+  lastDayEndedInWashington,
   parseCabinetOfficeCsv,
   parseCgZhouCalendar,
   parseCgZhouHorizon,
@@ -318,4 +320,13 @@ it('preserves a UTF8 BOM for the strict JSON reader to reject', () => {
   const raw = bytes('holiday_api_sample.json')
   const withBom = Uint8Array.from([0xef, 0xbb, 0xbf, ...raw])
   expect(parseLanceliaoCalendar({ ...material, content: withBom }).kind).toBe('rejected')
+})
+
+it.each([
+  ['2026-11-03T13:19:54.729Z', '2026-11-02', '2026-11-03T04:59:59.999Z'],
+  ['2026-11-03T00:00:00.000Z', '2026-11-01', '2026-11-02T04:59:59.999Z'],
+  ['2026-07-02T04:00:00.000Z', '2026-07-01', '2026-07-02T03:59:59.999Z'],
+  ['2026-07-02T03:59:59.999Z', '2026-06-30', '2026-07-01T03:59:59.999Z'],
+])('at %s the last day that ended in Washington is %s', (at, day, endedAt) => {
+  expect(lastDayEndedInWashington(instantSchema.parse(at))).toEqual({ day, endedAt })
 })

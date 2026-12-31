@@ -21,6 +21,7 @@ const all: ReleaseOffer = {
   'deny-once': true,
   'allow-once': true,
   'allow-session': true,
+  'deny-session': true,
   'allow-always': true,
   'deny-always': true,
 }
@@ -42,7 +43,7 @@ describe('the content of a release card', () => {
     expect(rest).toEqual(plain)
   })
 
-  it('names the action, its arguments, its origin and the five options in their fixed order', () => {
+  it('names the action, its arguments, its origin and the six options in their fixed order', () => {
     const card = releaseCard(action, all)
     expect(card.title).toBe('要执行 Shell run，放行吗？')
     expect(card.target).toEqual({ tool: 'Shell', command: 'run', preview: 'ls -la' })
@@ -56,6 +57,7 @@ describe('the content of a release card', () => {
       ['deny-once', '本次不放行'],
       ['allow-once', '本次放行'],
       ['allow-session', '本会话放行'],
+      ['deny-session', '本会话禁止'],
       ['allow-always', '始终放行'],
       ['deny-always', '始终禁止'],
     ])
@@ -64,21 +66,24 @@ describe('the content of a release card', () => {
       '这一次调用不执行',
       '只执行这一次调用，参数不变',
       '这个会话里「Shell：执行」不再问你；设置变了会重新问',
+      '这段对话里「Shell：执行」不再执行，也不再问你；别的对话不变，在这段对话的「更多」里能改回',
       '把「Shell：执行」在你的租户里设成自动，所有会话下一次起生效',
       '把「Shell：执行」在你的租户里设成禁止，所有会话下一次起生效',
     ])
     expect(card.options.filter(option => option.lasting).map(option => option.id)).toEqual([
       'allow-session',
+      'deny-session',
       'allow-always',
       'deny-always',
     ])
   })
 
-  it('gives every option the role of its answer: the two that release nothing reject, the three that release approve', () => {
+  it('gives every option the role of its answer: the three that release nothing reject, the three that release approve', () => {
     expect(releaseCard(action, all).options.map(option => [option.id, option.role])).toEqual([
       ['deny-once', 'reject'],
       ['allow-once', 'approve'],
       ['allow-session', 'approve'],
+      ['deny-session', 'reject'],
       ['allow-always', 'approve'],
       ['deny-always', 'reject'],
     ])
@@ -103,11 +108,13 @@ describe('the content of a release card', () => {
       card.options.filter(option => option.lasting).map(option => option.scope)
     expect(lasting(read)).toEqual([
       '这个会话里「Files：读」不再问你；设置变了会重新问',
+      '这段对话里「Files：读」不再执行，也不再问你；别的对话不变，在这段对话的「更多」里能改回',
       '把「Files：读」在你的租户里设成自动，所有会话下一次起生效',
       '把「Files：读」在你的租户里设成禁止，所有会话下一次起生效',
     ])
     expect(lasting(write)).toEqual([
       '这个会话里「Files：写」不再问你；设置变了会重新问',
+      '这段对话里「Files：写」不再执行，也不再问你；别的对话不变，在这段对话的「更多」里能改回',
       '把「Files：写」在你的租户里设成自动，所有会话下一次起生效',
       '把「Files：写」在你的租户里设成禁止，所有会话下一次起生效',
     ])

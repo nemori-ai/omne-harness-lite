@@ -57,6 +57,7 @@ import { resourceSelections } from './resource-selections.ts'
 import { keptValues } from './kept-values.ts'
 import { loopSelections, loopTargets } from './loops.ts'
 import { openedWork } from './opened-work.ts'
+import { sessionDenials } from './session-denials.ts'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 import { independentValuesOf } from '../governance/independent-values.ts'
 import {
@@ -283,6 +284,7 @@ export function sessionAccessRowWith(
     loopSelections,
     openedWork,
     sessionSettings,
+    denials: sessionDenials,
     keptValues,
     permissionModes: sessionPermissionModes,
     listChanges: ctx => ctx.get(sessionListChangesKey),

@@ -5419,8 +5419,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:30418ce621fb12a4d434dc0c26b504473bef58457ff6437dfb28317bca5b51a8";
-export declare const SESSION_RELEASE_DIGEST = "sha256:30418ce621fb12a4d434dc0c26b504473bef58457ff6437dfb28317bca5b51a8";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:a28cc55a74b86ad59d0df89e29c9bfb253d441ba89ce8966dbb2cce4670b1123";
+export declare const SESSION_RELEASE_DIGEST = "sha256:a28cc55a74b86ad59d0df89e29c9bfb253d441ba89ce8966dbb2cce4670b1123";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -7329,6 +7329,7 @@ export type DeclarationChange = Readonly<{
     rule: PermissionRule | null;
     expectedRevision: string;
     authorization: DurableEvidence;
+    answer?: DurableEvidence;
 }> | Readonly<{
     kind: 'authorization-expression';
     expression: AuthorizationExpression;

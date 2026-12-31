@@ -38,12 +38,18 @@ function scoped(material: PermissionEvaluation, layer: Layer): boolean {
   return true
 }
 
+const picksOf = ({ pick, targets = [] }: PermissionRule): string[] => [
+  ...(pick === null ? [] : [pick]),
+  ...targets.map(entry => entry.pick),
+]
+
 function restrictive(rule: PermissionRule, definition: PermissionDefinition): boolean {
   const denied = new Set(
     definition.values.filter(value => !value.permitsOperation).map(value => value.id),
   )
+  const picks = picksOf(rule)
   return (
-    (rule.pick !== null && denied.has(rule.pick)) ||
+    (picks.length > 0 && picks.every(pick => denied.has(pick))) ||
     (rule.allowedSet !== null && rule.allowedSet.every(value => denied.has(value)))
   )
 }
@@ -55,7 +61,7 @@ function judgeBound(rule: PermissionRule, bounds: PermissionBounds): PermissionA
     return { kind: 'unavailable', missingBasis: bounds.missingBasis }
   if (bounds.allowedSet === undefined) return { kind: 'unavailable', missingBasis: ['declaration'] }
   const allowedSet = bounds.allowedSet
-  const proposed = [...(rule.pick === null ? [] : [rule.pick]), ...(rule.allowedSet ?? [])]
+  const proposed = [...picksOf(rule), ...(rule.allowedSet ?? [])]
   const declaration = bounds.material.declaration
   if (declaration.kind !== 'available')
     return { kind: 'unavailable', missingBasis: ['declaration'] }
@@ -86,6 +92,7 @@ export function judgePermissionAssignment(input: unknown): PermissionAssignmentJ
     !validRule(
       rule,
       definition.values.map(value => value.id),
+      definition.targeted === true,
     )
   )
     return { kind: 'invalid-input', reason: 'rule' }

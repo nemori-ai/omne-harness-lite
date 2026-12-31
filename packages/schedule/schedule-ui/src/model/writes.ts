@@ -1,4 +1,4 @@
-import { UNREADABLE_TEXT, type Reading } from './reading.ts'
+import { notWrittenText, type Reading, type Sent } from './reading.ts'
 import type { ScheduleDetail } from './words.ts'
 
 export type Act = 'create' | 'revise' | 'pause' | 'resume' | 'confirm' | 'withdraw'
@@ -12,12 +12,12 @@ const VERBS: Readonly<Record<Act, string>> = {
   withdraw: '撤销',
 }
 const FAILED: Readonly<Record<Act, string>> = {
-  create: '没有建成。',
-  revise: '没有改成。',
-  pause: '没有暂停成。',
-  resume: '没有恢复成。',
-  confirm: '没有确认成。',
-  withdraw: '没有撤销成。',
+  create: '没有建成',
+  revise: '没有改成',
+  pause: '没有暂停成',
+  resume: '没有恢复成',
+  confirm: '没有确认成',
+  withdraw: '没有撤销成',
 }
 export const UNKNOWN_TEXT: Readonly<Record<Act, string>> = {
   create: '不知道建没建成。',
@@ -67,19 +67,17 @@ export type Settled =
   | Readonly<{ kind: 'not-done' }>
   | Readonly<{ kind: 'unknown' }>
 
-export function settledOf(act: Act, reading: Reading<ScheduleDetail>): Settled {
+export function settledOf(act: Act, reading: Reading<ScheduleDetail>, sent: Sent): Settled {
   if (reading.kind === 'read') return { kind: 'done', detail: reading.value }
   if (reading.kind === 'reading') return { kind: 'unknown' }
   if (reading.kind === 'unreadable') {
     const { reason } = reading
     if (reason === 'denied')
       return { kind: 'told', said: { text: `你没有权限${VERBS[act]}它。`, place: 'form' } }
-    if (reason === 'not-sent' || reason === 'protocol-rejected')
-      return {
-        kind: 'told',
-        said: { text: `${VERBS[act]}没有发出：${UNREADABLE_TEXT[reason]}`, place: 'form' },
-      }
-    return { kind: 'unknown' }
+    const text = notWrittenText(reason, sent, VERBS[act], FAILED[act])
+    return text === undefined
+      ? { kind: 'unknown' }
+      : { kind: 'told', said: { text, place: 'form' } }
   }
   const { outcome, body } = reading
   if (outcome === 'not-committed') return { kind: 'not-done' }
@@ -89,6 +87,6 @@ export function settledOf(act: Act, reading: Reading<ScheduleDetail>): Settled {
   )
     return { kind: 'changed' }
   if (['invalid', 'unsupported', 'conflict', 'limited', 'not-visible'].includes(outcome))
-    return { kind: 'told', said: refusalText(outcome, body, FAILED[act]) }
+    return { kind: 'told', said: refusalText(outcome, body, `${FAILED[act]}。`) }
   return { kind: 'unknown' }
 }

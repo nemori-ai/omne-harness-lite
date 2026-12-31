@@ -79,14 +79,16 @@ export class PredictionBudget {
   }
 }
 export function domainError(error: unknown, requestId: string): ScheduleDomainError {
-  if (error instanceof PredictionLimit)
+  if (error instanceof PredictionLimit) {
+    const late = error.reason === 'deadline_exceeded'
     return {
-      code: 'search_limit',
+      code: late ? 'deadline_exceeded' : 'search_limit',
       message: error.message,
       requestId,
       retryable: true,
-      details: { reason: error.reason },
+      details: late ? {} : { reason: error.reason },
     }
+  }
   if (error instanceof PredictionFailure)
     return {
       code: error.code,

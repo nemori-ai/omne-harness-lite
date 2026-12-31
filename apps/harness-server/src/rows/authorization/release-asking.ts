@@ -24,17 +24,20 @@ import type { LastingEffect } from './tenant-picks.ts'
 
 type Request = Parameters<ActionAdmission<unknown>['admit']>[0]
 
-// Lasting options: only what the tenant's setting of the gate can take; none for the session at a gate that always asks.
-function offerOf(
-  lasting: Readonly<Record<LastingEffect, boolean>>,
-  alwaysAsks: boolean,
-): ReleaseOffer {
+/** What of the lasting answers can be written now: into the tenant's setting of the gate, and as a prohibition for the session. */
+export type LastingOffer = Readonly<{
+  tenant: Readonly<Record<LastingEffect, boolean>>
+  sessionDeny: boolean
+}>
+
+function offerOf({ tenant, sessionDeny }: LastingOffer, alwaysAsks: boolean): ReleaseOffer {
   return {
     'deny-once': true,
     'allow-once': true,
     'allow-session': !alwaysAsks,
-    'allow-always': lasting.allow,
-    'deny-always': lasting.deny,
+    'deny-session': sessionDeny,
+    'allow-always': tenant.allow,
+    'deny-always': tenant.deny,
   }
 }
 const DESCRIPTION = '下面是 agent 要执行的这一次调用。看过之后选一档，每档下面写着它管多大。'
@@ -146,7 +149,7 @@ export async function askedDecision(
     gateTitle: string
     evidence: DecisionEvidence
     gate?: AskedGate | undefined
-    lasting: Readonly<Record<LastingEffect, boolean>>
+    lasting: LastingOffer
     alwaysAsks: boolean
   }>,
 ): Promise<AdmissionDecision> {
@@ -192,6 +195,12 @@ export type AnswerEffect =
   | Readonly<{
       kind: 'grant'
       scope: 'session'
+      gate: AskedGate
+      card: DurableEvidence
+      source: DurableEvidence
+    }>
+  | Readonly<{
+      kind: 'session-deny'
       gate: AskedGate
       card: DurableEvidence
       source: DurableEvidence
@@ -263,6 +272,8 @@ export function answerEffect(decision: NonNullable<Request['decision']>): Answer
   }
   if (gate !== null && answer.option === 'allow-session')
     return { kind: 'grant', scope: 'session', gate, card, source }
+  if (gate !== null && answer.option === 'deny-session')
+    return { kind: 'session-deny', gate, card, source }
   if (gate !== null && answer.option === 'allow-always')
     return { kind: 'lasting', effect: 'allow', option: 'allow-always', gate, card, source }
   if (gate !== null && answer.option === 'deny-always')

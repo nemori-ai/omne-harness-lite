@@ -14,6 +14,8 @@ export type FetchedPage = Readonly<{
   mediaType: string
   markdown: string
   truncated: boolean
+  /** The host of the service that opened the page, when the site did not give it to Web itself. */
+  readBy?: string
 }>
 
 export type WebFailure =
@@ -34,7 +36,7 @@ export type WebFailure =
   | Readonly<{ kind: 'bad-redirect'; to: string }>
   | Readonly<{ kind: 'timeout' }>
   | Readonly<{ kind: 'too-large' }>
-  | Readonly<{ kind: 'not-text'; mediaType: string }>
+  | Readonly<{ kind: 'not-text'; mediaType: string; why?: string }>
   | Readonly<{ kind: 'network'; diagnostic: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 

@@ -134,6 +134,7 @@ export async function startGroupEHook(): Promise<GroupEHook> {
 export function calendarDistribution(calendarOrigin: string): Readonly<Record<string, unknown>> {
   const origins = Object.fromEntries(
     [
+      'https://api.github.com',
       'https://raw.githubusercontent.com',
       'https://www8.cao.go.jp',
       'https://www.opm.gov',

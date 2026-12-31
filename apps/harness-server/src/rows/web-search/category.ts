@@ -31,7 +31,7 @@ export const webSearchCategoryDisplay: CategoryDisplay = Object.freeze({
     'A search configuration is data, not a directory. Publish with data, whole and minimal:',
     '{"engine":"jina","protocolVersion":1,"target":"https://s.jina.ai/","options":{},"credentials":[{"item":"apiKey","header":"authorization","scheme":"bearer"}]}',
     'engine names the engine whose native options this writes: it decides what options is checked against. protocolVersion is always 1.',
-    'target is the address a query is sent to: https, or http only on 127.0.0.1 or localhost, with no user, password, query or fragment.',
+    'target is the address a query is sent to; readingTarget, for a service that also reads pages the way Jina Reader does, is where it does that. Each is https, or http only on 127.0.0.1 or localhost, with no user, password, query or fragment.',
     'options is what that engine reads natively; an engine whose defaults suit you takes {}.',
     'credentials names at most one item the person fills: item is its name, header the request header it goes in, and scheme "bearer" (allowed on the authorization header alone).',
     'The key itself is never written here. Published, the person sets it on the 资产 page in the section of this configuration; the address is a setting too, so changing it asks for the key again.',
@@ -58,31 +58,38 @@ const credential = z
   .refine(value => value.scheme === undefined || value.header === 'authorization', {
     message: 'bearer scheme requires the authorization header',
   })
+const serviceAddress = z
+  .string()
+  .max(8192)
+  .url()
+  .refine(value => {
+    try {
+      const url = new URL(value)
+      return (
+        ['https:', 'http:'].includes(url.protocol) &&
+        !url.username &&
+        !url.password &&
+        !url.hash &&
+        !url.search
+      )
+    } catch {
+      return false
+    }
+  })
 export const webSearchConfigurationSchema = z.strictObject({
   engine: z.string().regex(/^[a-z][a-z0-9.-]{0,63}$/u),
   protocolVersion: z.literal(1),
-  target: z
-    .string()
-    .max(8192)
-    .url()
-    .refine(value => {
-      try {
-        const url = new URL(value)
-        return (
-          ['https:', 'http:'].includes(url.protocol) &&
-          !url.username &&
-          !url.password &&
-          !url.hash &&
-          !url.search
-        )
-      } catch {
-        return false
-      }
-    }),
+  target: serviceAddress,
+  readingTarget: serviceAddress.optional(),
   options: z.record(z.string(), z.json()),
   credentials: z.array(credential).max(1),
 })
 export type WebSearchConfiguration = z.infer<typeof webSearchConfigurationSchema>
+/** A configuration with what the tenant set on it. Whether withheld pages go to its service is theirs alone to say. */
+export const heldSearchConfigurationSchema = webSearchConfigurationSchema.extend({
+  readWithheldPages: z.boolean().default(false),
+})
+export type HeldSearchConfiguration = z.infer<typeof heldSearchConfigurationSchema>
 export function parseWebSearchConfiguration(value: JsonValue | undefined) {
   return webSearchConfigurationSchema.safeParse(
     value === undefined ? undefined : JSON.parse(writeJsonText(value)),
@@ -165,6 +172,40 @@ export function webSearchSettings(
       merge: 'override' as const,
       sensitivity: 'ordinary' as const,
     },
+    ...(configuration.readingTarget === undefined
+      ? []
+      : [
+          {
+            id: 'readWithheldPages',
+            groupId: 'search',
+            category: 'preference' as const,
+            presentation: {
+              title: '打不开的网页，用它再读一次',
+              description:
+                '网站拒绝了 agent，或只给出空壳页时，把这个网址交给下面的阅读服务再读一次。网址会发给这家服务，用本页的密钥计费。换别家搜索引擎时也有效。',
+              impact: '下一次读网页采用新值。',
+              clear: '恢复为不交出去。',
+              adoption: 'next-read' as const,
+            },
+            valueSchema: { type: 'boolean' },
+            default: { kind: 'value' as const, value: false },
+            merge: 'override' as const,
+            sensitivity: 'ordinary' as const,
+          },
+          {
+            id: 'readingTarget',
+            groupId: 'search',
+            category: 'binding' as const,
+            presentation: presentation(
+              '阅读服务地址',
+              '打不开的网页交给的地址；改址后必须重新确认凭据。',
+            ),
+            valueSchema: { type: 'string', minLength: 1 },
+            default: { kind: 'value' as const, value: configuration.readingTarget },
+            merge: 'override' as const,
+            sensitivity: 'ordinary' as const,
+          },
+        ]),
     ...configuration.credentials.map(({ item }) => ({
       id: item,
       groupId: 'search',
@@ -192,6 +233,11 @@ const bodyShape: Shape = {
     engine: { shape: text, says: 'whose native options `options` is checked against' },
     protocolVersion: { shape: { kind: 'literal', values: [1] } },
     target: { shape: text, says: 'the address a query is sent to' },
+    readingTarget: {
+      shape: text,
+      optional: true,
+      says: 'the address of the page reader of the same service, for pages a site withholds; the person turns it on',
+    },
     options: {
       shape: { kind: 'record', value: { kind: 'json' } },
       says: 'the native options of that engine',
@@ -228,6 +274,7 @@ export function webSearchBodyContract(): SyncBodyContract {
       engine: 'string',
       protocolVersion: 1,
       target: 'url',
+      readingTarget: 'optional url',
       options: 'object',
       credentials: [
         { item: 'string', header: 'string', scheme: 'optional bearer; authorization only' },
@@ -289,7 +336,8 @@ const official = [
       engine: 'jina',
       protocolVersion: 1,
       target: 'https://s.jina.ai/',
-      options: { provider: 'bing', respondWith: 'no-content', excerptChars: 2000 },
+      readingTarget: 'https://r.jina.ai/',
+      options: { provider: 'google', respondWith: 'no-content', excerptChars: 2000 },
       credentials: [{ item: 'apiKey', header: 'authorization', scheme: 'bearer' }],
     },
   },
