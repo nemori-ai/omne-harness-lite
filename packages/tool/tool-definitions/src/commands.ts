@@ -337,7 +337,8 @@ export const filesCommands: readonly Command[] = withHelp([
         kind: 'string',
         choices: ['name', 'content', 'regex'],
         default: 'name',
-        description: 'name finds entries; content and regex find lines, with their numbers.',
+        description:
+          'name finds entries; content and regex find lines, with their numbers, or in a Word, Excel or PowerPoint file with their places.',
       },
       recursive,
       { name: 'ignore_case', kind: 'boolean', description: 'Omit for false.' },

@@ -114,11 +114,11 @@ function positionOf(cursor: string): FileSearchPosition | null {
 
 function foundText(header: string, match: string, found: Found): string {
   const { hits, end } = found
-  const rows = hits.map(({ path, line }) =>
-    line === undefined
-      ? JSON.stringify(path)
-      : `${JSON.stringify(path)}:${line.number}: ${line.excerpt}`,
-  )
+  const rows = hits.map(({ path, line }) => {
+    if (line === undefined) return JSON.stringify(path)
+    const number = line.readOut ? '' : `${line.number}:`
+    return `${JSON.stringify(path)}:${number} ${line.excerpt}`
+  })
   const next = end.kind === 'more' ? JSON.stringify(cursorOf(end.after)) : 'end'
   const tail =
     end.kind === 'more'
@@ -166,7 +166,7 @@ export async function findEntries(ask: FileAsk, args: Arguments, header: string)
     data: {
       hits: hits.map(({ path, line }) => ({
         path,
-        line: line?.number ?? null,
+        line: line === undefined || line.readOut ? null : line.number,
         text: line?.excerpt ?? null,
       })),
       next: end.kind === 'more' ? cursorOf(end.after) : null,

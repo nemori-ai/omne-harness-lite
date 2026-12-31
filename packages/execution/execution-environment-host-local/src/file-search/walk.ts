@@ -6,9 +6,10 @@ import type {
   FileSkipReason,
   FileSkips,
   ObjectToken,
+  TextOfFileAnswer,
 } from '@omne-harness/execution-environment-contract'
 import { isIgnored, parseIgnoreRules, type IgnoreLayer } from './ignore-rules.ts'
-import { excerptOf, isBinary, linesOf } from './lines.ts'
+import { excerptOf, headedExcerptOf, isBinary, linesOf } from './lines.ts'
 import { byBytes, childPath, isEntryName } from './names.ts'
 import type { CompiledPattern, LinePattern } from './pattern.ts'
 import { createSkips } from './skips.ts'
@@ -46,6 +47,10 @@ export type SearchAsked = Readonly<{
   outside(path: string, object: ObjectToken): boolean | Promise<boolean>
   limits: Readonly<{ hits: number; entries: number; timeMs: number; fileBytes: number }>
   now(): number
+  textOf?: Readonly<{
+    takes(name: string): number | undefined
+    read(name: string, bytes: Uint8Array, signal: AbortSignal): Promise<TextOfFileAnswer>
+  }>
 }>
 
 export type Searched = Readonly<{
@@ -64,10 +69,32 @@ export function isSearchPosition(position: FileSearchPosition): boolean {
   )
 }
 
+type Text = Readonly<{ text: string; readOut?: true }>
 type Entry = Readonly<{ directory: SearchedDirectory; name: string; path: string }>
 type Resumed = Readonly<{ rest: readonly string[]; line: number | undefined }>
 
+const SKIPPED = {
+  unknown: 'binary',
+  unreadable: 'unreadableInside',
+  notNow: 'notReadThisTime',
+} as const satisfies Readonly<Record<string, FileSkipReason>>
+
 const turn = () => new Promise<void>(resolve => setImmediate(resolve))
+
+function answeredWithin(
+  reading: Promise<TextOfFileAnswer>,
+  signal: AbortSignal,
+): Promise<TextOfFileAnswer> {
+  return new Promise(resolve => {
+    const end = (answer: TextOfFileAnswer): void => {
+      signal.removeEventListener('abort', onOver)
+      resolve(answer)
+    }
+    const onOver = (): void => end({ kind: 'notNow' })
+    signal.addEventListener('abort', onOver)
+    reading.then(end, onOver)
+  })
+}
 
 /** It stops only before an entry or a line, never before the first it could look at, so every call gets further. */
 class Walk {
@@ -173,6 +200,7 @@ class Walk {
 
   private async fresh(entry: Entry, layers: readonly IgnoreLayer[]): Promise<Stopped | undefined> {
     const { path } = entry
+    const before = this.position
     this.looked++
     this.position = { path }
     const found = await entry.directory.look(entry.name)
@@ -188,7 +216,12 @@ class Walk {
     const { pattern, recursive } = this.asked
     if (pattern.kind === 'name' && pattern.matches(path, entry.name)) this.hit(path, found)
     if (found.type === 'symlink' && (recursive || pattern.kind === 'line')) this.skip('link', path)
-    if (found.type === 'file' && pattern.kind === 'line') return this.read(entry, found, pattern, 0)
+    if (found.type === 'file' && pattern.kind === 'line') {
+      const stopped = await this.read(entry, found, pattern, 0)
+      if (stopped !== 'unread') return stopped
+      this.position = before
+      return 'time'
+    }
     if (found.type !== 'directory' || !recursive) return undefined
     const below = await this.enter(entry)
     if (typeof below === 'string') {
@@ -209,7 +242,9 @@ class Walk {
       return undefined
     const { pattern, recursive } = this.asked
     if (found.type === 'file' && pattern.kind === 'line' && resumed.line !== undefined)
-      return this.read(entry, found, pattern, resumed.line)
+      return this.read(entry, found, pattern, resumed.line).then(stopped =>
+        stopped === 'unread' ? 'time' : stopped,
+      )
     if (found.type !== 'directory' || !recursive) return undefined
     const below = await this.enter(entry)
     if (typeof below === 'string') return undefined
@@ -237,18 +272,35 @@ class Walk {
     this.hits.push({ path: childPath(this.asked.path, path), object, type, ...(line && { line }) })
   }
 
+  private async textOf({ directory, name }: Entry): Promise<Text | Unread | FileSkipReason> {
+    const { textOf, limits } = this.asked
+    const takes = textOf?.takes(name) ?? 0
+    const bytes = await directory.read(name, Math.max(limits.fileBytes, takes))
+    if (typeof bytes === 'string') return bytes
+    if (isBinary(bytes)) {
+      if (textOf === undefined || takes === 0) return 'binary'
+      const reading = AbortSignal.timeout(Math.max(1, Math.ceil(this.deadline - this.asked.now())))
+      const answer = await answeredWithin(textOf.read(name, bytes, reading), reading)
+      return answer.kind === 'text' ? { text: answer.text, readOut: true } : SKIPPED[answer.kind]
+    }
+    if (takes > 0 && bytes.byteLength > limits.fileBytes) return 'tooLarge'
+    return { text: new TextDecoder().decode(bytes) }
+  }
+
   private async read(
-    { directory, name, path }: Entry,
+    entry: Entry,
     found: Looked,
     pattern: LinePattern,
     done: number,
-  ): Promise<Stopped | undefined> {
-    const bytes = await directory.read(name, this.asked.limits.fileBytes)
-    if (typeof bytes === 'string' || isBinary(bytes)) {
-      this.skip(typeof bytes === 'string' ? bytes : 'binary', path)
+  ): Promise<Stopped | 'unread' | undefined> {
+    const { path } = entry
+    const held = await this.textOf(entry)
+    if (typeof held === 'string') {
+      if (held === 'notReadThisTime' && this.looked > 1 && this.isLate()) return 'unread'
+      this.skip(held, path)
       return undefined
     }
-    const text = new TextDecoder().decode(bytes)
+    const { text, readOut } = held
     if (!pattern.mayHold(text)) return undefined
     let [number, lines, steps] = [0, 0, 0]
     for (const line of linesOf(text)) {
@@ -269,7 +321,9 @@ class Walk {
       }
       steps += more
       const at = pattern.find(line)
-      if (at >= 0) this.hit(path, found, { number, excerpt: excerptOf(line, at) })
+      if (at < 0) continue
+      const excerpt = readOut ? headedExcerptOf(line, at) : excerptOf(line, at)
+      this.hit(path, found, { number, excerpt, ...(readOut && { readOut }) })
     }
     this.position = { path }
     return undefined

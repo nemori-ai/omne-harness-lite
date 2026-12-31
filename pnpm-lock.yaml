@@ -1179,6 +1179,9 @@ importers:
       '@omne-harness/execution-environment-sandbox':
         specifier: workspace:*
         version: link:../../packages/execution/execution-environment-sandbox
+      '@omne-harness/file-kind':
+        specifier: workspace:*
+        version: link:../../packages/common/file-kind
       '@omne-harness/file-view-contract':
         specifier: workspace:*
         version: link:../../packages/file-view/file-view-contract
@@ -1804,6 +1807,9 @@ importers:
       '@omne-harness/long-run-session':
         specifier: workspace:*
         version: link:../../packages/long-run/long-run-session
+      '@omne-harness/office-files':
+        specifier: workspace:*
+        version: link:../../packages/office-files/office-files
       '@omne-harness/sdk':
         specifier: workspace:*
         version: link:../../packages/access/sdk

@@ -5,6 +5,7 @@ import {
   type FileSearchRequest,
   type FilesScope,
   type PathStyle,
+  type TextOfFile,
 } from '@omne-harness/execution-environment-contract'
 import { excludedObjects, type ObjectOf } from '../excluded-paths.ts'
 import type { HostFilesLimits } from '../host-file-tree.ts'
@@ -22,6 +23,7 @@ export type SearchBounds = Readonly<{
   pathStyle: PathStyle
   objectOf: ObjectOf
   now?: () => number
+  textOf?: (() => TextOfFile<unknown> | undefined) | undefined
 }>
 
 /** How many entries or hits one answer holds, or undefined when the caller asks for a number it cannot have. */
@@ -53,6 +55,21 @@ function excludedReads(bounds: SearchBounds, directory: string): SearchAsked['ou
     if (outside(path)) return true
     objects ??= excludedObjects(scope, 'read', objectOf)
     return (await objects)(object)
+  }
+}
+
+/** The port as this search asks it: for its asker, and none where the assembly supplies none. */
+function readingOut(
+  { access, plainOnly }: FileSearchRequest<unknown>,
+  { textOf }: SearchBounds,
+): Pick<SearchAsked, 'textOf'> {
+  const port = plainOnly === true ? undefined : textOf?.()
+  if (port === undefined) return {}
+  return {
+    textOf: {
+      takes: name => port.takes(name),
+      read: (name, bytes, signal) => port.read({ access, name, bytes, signal }),
+    },
   }
 }
 
@@ -94,5 +111,6 @@ export function searchAsked(
       fileBytes: limits.searchFileBytes,
     },
     now: bounds.now ?? monotonicMs,
+    ...readingOut(request, bounds),
   }
 }
