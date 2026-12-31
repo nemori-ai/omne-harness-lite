@@ -19,7 +19,8 @@ import {
   pendingCard,
   sendInput,
 } from '../authorization/release-flow-support.ts'
-import { agentThat, OPENS } from './journey.ts'
+import { at } from '../session-provider/changeover-support.ts'
+import { agentThat, letsItOpen, OPENS } from './journey.ts'
 
 const AGAIN = { ...OPENS, id: 'call-open-again' }
 const THROUGH_TOOLS = {
@@ -78,6 +79,29 @@ it.each([
       expect(results[1]).toContain(REFUSED)
       expect(await tree.cards({ sessionRef: session, ...ALL })).toHaveLength(1)
       expect(requests.some(asked => hasBlock(asked, 'long-run.asked'))).toBe(false)
+    })
+  },
+)
+
+it(
+  'let through when it was called through Tools, it opens the book and takes the limit off the handoffs as well',
+  { timeout: 120_000 },
+  async () => {
+    const { script } = agentThat([[THROUGH_TOOLS], []])
+    await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
+      await publishThrough(tree)
+      const session = await tree.startSession('把首页弄快，要做好几天', 'through-tools')
+      await letsItOpen(tree, session)
+      const settings = await pollUntil(
+        'the limit to be off',
+        () => tree.clients.session['list-session-settings'](at(tree, session)),
+        read => JSON.stringify(read).includes('"own":{"kind":"set"'),
+      )
+      expect(settings).toMatchObject({
+        body: {
+          settings: [{ effective: { value: { value: { value: true } }, source: 'session' } }],
+        },
+      })
     })
   },
 )

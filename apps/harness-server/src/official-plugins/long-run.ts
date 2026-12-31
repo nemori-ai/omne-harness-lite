@@ -42,9 +42,14 @@ async function lift(
   const before = await readWork(access)
   if (before === undefined || 'failure' in before) return 'unknown'
   if ((await isLifted(access, before.ok)) === true) return 'lifted'
-  const allowedBy = JSON.parse(call) as ReleasedCall
-  const released = onceAuthorizationOf(before.ok.authorizations, allowedBy.consumer)
+  const named = JSON.parse(call) as ReleasedCall
+  const { authorizations } = before.ok
+  // A call that Tools carried was released under the action of the agent, which the call itself cannot name.
+  const released =
+    onceAuthorizationOf(authorizations, named.consumer) ??
+    authorizations.once.find(({ target }) => target === named.target)
   if (released === undefined) return 'refused'
+  const allowedBy = { consumer: released.consumer, target: named.target }
   const intake = ctx.intercept(sessionKey, { caller: 'intake' }).get(sessionKey, false)
   const written = await intake?.management.change({
     ...access,
