@@ -1,5 +1,3 @@
-import { homedir } from 'node:os'
-import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { createEgressProxy, type EgressProxy } from '@omne-harness/egress-proxy'
 import { executionEnvironmentKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
@@ -8,56 +6,18 @@ import {
   createHostFilesProvider,
 } from '@omne-harness/execution-environment-host-local'
 import {
-  createListeningReader,
   createSandboxProvider,
   createSeatbeltBackend,
-  installedPlaces,
-  isOwnProcess,
-  secretPlaces,
   type SandboxBackend,
-  type SandboxMachine,
 } from '@omne-harness/execution-environment-sandbox'
-import { tenantCodec } from '@omne-harness/legal-identity'
-import { canonicalDigest } from '@omne-harness/tool/digest'
 import { defineRow } from '../../row.ts'
-import { workspaceToolsIn } from '../tool-host/script-host.ts'
 import { sandboxConfig, type SandboxConfig } from './config.ts'
 import { connectionRecord } from './connections.ts'
 import { hostProxy } from './host-proxy.ts'
+import { machineOf } from './machine.ts'
 import { recordSandboxStanding, type SandboxStanding } from './standing.ts'
 
 const PROVIDER = { [executionEnvironmentKey]: { caller: 'provider' as const } }
-
-function machineOf(ctx: Context, config: SandboxConfig): SandboxMachine {
-  const home = homedir()
-  return {
-    home,
-    hidden: [
-      ...secretPlaces(home),
-      ...config.secrets.map(root => ({ root, as: 'refused' }) as const),
-      ...config.own.roots.map(
-        root =>
-          ({
-            root,
-            as: 'absent',
-            shown: config.own.shown,
-            mayHold: [...config.own.worked, config.cacheDirectory],
-          }) as const,
-      ),
-    ],
-    get installed() {
-      return [...installedPlaces(home), workspaceToolsIn(ctx), ...config.installed]
-    },
-    async cacheOf(tenant) {
-      const whose = tenantCodec.encode(tenant)
-      return whose.ok
-        ? join(config.cacheDirectory, canonicalDigest(whose.value).slice(7, 23))
-        : null
-    },
-    listening: createListeningReader(),
-    isOwn: isOwnProcess,
-  }
-}
 
 type Undo = () => Promise<unknown>
 
