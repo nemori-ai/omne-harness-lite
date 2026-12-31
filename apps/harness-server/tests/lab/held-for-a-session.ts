@@ -24,7 +24,6 @@ const OF_A_SESSION: Readonly<Record<string, number>> = {
   'packages/session/session-storage-sql/published-count PublishedCounts.confirm Map': 1,
   'packages/session/session-storage-sql/work-cache createWorkCache Map': 1,
   'packages/session/session-storage-sql/work-cache writerOf Map': 1,
-  'packages/storage/sqlite-provider/domains new Map': 3,
   'packages/storage/sqlite-provider/durability #ledgerOf Map': 1,
   'packages/storage/sqlite-provider/durability new Map': 1,
   'packages/storage/sqlite-provider/notices new Map': 1,
@@ -60,8 +59,10 @@ const UNTIL_A_BOUND: Readonly<Record<string, number>> = {
   'packages/session/session-adapters/others-changed keptOfLast Map': 1,
   'packages/session/session-adapters/others-changed remember Map': 1,
   'packages/session/session-storage-sql/execution-read keep Map': 1,
+  'packages/storage/sqlite-provider/domains new Map': 1,
   'packages/storage/sqlite-provider/readings new Map': 254,
   'packages/storage/sqlite-provider/readings noTallies Map': 56,
+  'packages/storage/sqlite-provider/retained new Map': 1,
   'packages/tool/tool-host-local/instance-directory createLocalToolInstanceDirectory Map': 4,
   'packages/tool/tool-storage-sql/ledger-keeper new Map': 16,
 }

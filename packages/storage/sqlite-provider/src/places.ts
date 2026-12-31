@@ -32,6 +32,10 @@ export class Places {
     return this.total < this.limits.global ? 'fits' : 'global'
   }
 
+  holds(domain: string): boolean {
+    return this.byDomain.has(domain)
+  }
+
   take(flow: Flow): () => void {
     const share = named(flow)
     if (share !== null) add(this.byShare, share)

@@ -293,6 +293,16 @@
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.maxRetainedDomains",
+      "holds": "提供者在内存里替一个没人用的事务域记着的两样：核过、可以直接读的记忆，写者起停次数单列的一行",
+      "taken": "开成一个域时 `packages/storage/sqlite-provider/src/domains.ts#touch(this.verified, domain, { domain, scope })`，写者起或停时 `packages/storage/sqlite-provider/src/retained.ts#touch(this.#apart, domain, counts)`",
+      "returned": "记的域多过上限时，最久没用又没开着的先走 `packages/storage/sqlite-provider/src/retained.ts#kept.delete(domain)`；进程退出时随进程清空",
+      "whenFull": "不等也不拒绝：被挤掉的域下次读到时先开一次写者再读，它的起停次数并进 `(earlier domains)` 一行，总数不变",
+      "guard": "`packages/storage/sqlite-provider/tests/retained-domains.spec.ts#gives the ones used last rows of their own and adds up the earlier ones, losing no count`",
+      "derivedFrom": "RETAINED_DOMAINS（8 × MAX_OWNER_WRITERS，即 2048）：远大于同时活跃的会话数，一个会话占一两个域；不小于 workers + MAX_OWNER_WRITERS，开着的都放得下"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "storage.reservedWriterSlots",
       "holds": "Worker 名额里只给写者用的几个：读者占不到",
       "taken": "读者起之前核 `packages/storage/sqlite-provider/src/reader-pool.ts#this.readerCount < limit - kept &&`",

@@ -251,6 +251,7 @@ export const STORAGE_WRITER_MIN_STAY_MS = 60_000
 const STORAGE_WORKERS = 32
 const OWNER_WRITER_THREADS = 8
 const MAX_OWNER_WRITERS = 256
+const RETAINED_DOMAINS = 8 * MAX_OWNER_WRITERS
 const TOOL_CONCURRENCY = 8
 const MAX_OPERATION_RESPONSE_BYTES = 1_048_576
 export const LOCAL_READ_WAIT_MS = 2 * STORAGE_LOCK_WAIT_MS
@@ -436,6 +437,7 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
     ...(shares
       ? { ownerWriterThreads: OWNER_WRITER_THREADS, maxOwnerWriters: MAX_OWNER_WRITERS }
       : {}),
+    maxRetainedDomains: Math.max(RETAINED_DOMAINS, workers + MAX_OWNER_WRITERS),
     slotWaitMs: Math.max(STORAGE_LOCK_WAIT_MS, 2 * STORAGE_WRITER_MIN_STAY_MS),
     queryQueuePerDomain: 16,
     queryQueueGlobal: 64,

@@ -1069,12 +1069,6 @@
           "scenario": "—"
         },
         {
-          "name": "left",
-          "kind": "进程自己的",
-          "scope": "进程",
-          "scenario": "—"
-        },
-        {
           "name": "letting",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1094,12 +1088,6 @@
         },
         {
           "name": "names",
-          "kind": "进程自己的",
-          "scope": "进程",
-          "scenario": "—"
-        },
-        {
-          "name": "opened",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
