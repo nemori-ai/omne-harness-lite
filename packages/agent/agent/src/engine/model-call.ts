@@ -8,6 +8,7 @@ import {
   type DurableEvidence,
   type Failure,
   type LoopData,
+  type LoopIssueTarget,
   type LoopRecordView,
   type PendingCall,
   type Preparation,
@@ -47,9 +48,10 @@ export function modelPending(
   [call, attempt]: readonly [number, number],
   action: ActionId,
   fixed: DurableEvidence,
-  purpose: ModelPending['purpose'],
+  named: Extract<LoopIssueTarget, { kind: 'model' }>['named'],
 ): ModelPending {
   const seat = modelSeat(tenant, execution, call, attempt)
+  const purpose = named === undefined ? 'main' : named === 'live' ? 'live' : 'named'
   return { kind: 'model', purpose, action, ...seat, fixed }
 }
 

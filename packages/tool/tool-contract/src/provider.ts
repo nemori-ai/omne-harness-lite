@@ -298,7 +298,6 @@ export {
   argumentsRefusedText,
   describeCommandArgumentsRejection,
   encodeCommandCall,
-  INTENT_MAX_BYTES,
   intentFault,
   needsIntent,
 } from './command-call.ts'

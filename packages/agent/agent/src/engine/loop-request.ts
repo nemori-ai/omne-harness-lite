@@ -7,6 +7,7 @@ import {
 } from '@omne-harness/agent-contract'
 import type { ContentReference } from '@omne-harness/content-block'
 import { CONVERSATION_REQUEST_PARAMETERS } from '@omne-harness/model-contract'
+import { INTENT_MAX_BYTES } from '@omne-harness/tool-contract'
 import { canonical } from '../canonical.ts'
 
 // What a decider asks of the driver and how it reads against the record: one call per ordinal.
@@ -269,13 +270,29 @@ function dispatchParams({ mode = 'delegate', ...fields }: LoopFields): LoopField
   return { mode, ...fields }
 }
 
+const UTF8 = new TextEncoder()
+
+function firstWordsOf(command: string, ...texts: readonly (LoopData | undefined)[]): string {
+  const lines = texts.flatMap(text =>
+    typeof text === 'string' ? text.split(/[\r\n\u2028\u2029]/u) : [],
+  )
+  let kept = ''
+  let room = INTENT_MAX_BYTES
+  for (const char of lines.map(line => line.trim()).find(line => line !== '') ?? command) {
+    room -= UTF8.encode(char).length
+    if (room < 0) break
+    kept += char
+  }
+  return kept
+}
+
 const dispatching = (params: LoopFields): LoopData => {
-  const { mode, agent } = params
-  const intent =
-    mode === 'spawn'
-      ? `spawn ${typeof agent === 'string' ? agent : 'an agent'}`
-      : `delegate to ${String(agent)}`
-  return { command: 'dispatch', intent, params }
+  const { mode, name, instruction, agent } = params
+  return {
+    command: 'dispatch',
+    intent: firstWordsOf(String(mode), name, instruction, agent),
+    params,
+  }
 }
 
 const selecting = (loop: string | null): LoopData =>
@@ -283,12 +300,12 @@ const selecting = (loop: string | null): LoopData =>
 
 const running = (name: string, input: string): LoopData => ({
   command: 'run',
-  intent: `run workflow ${name}`,
+  intent: firstWordsOf('run', name),
   params: { name, input },
 })
 
 const executing = (code: string, input: LoopData | undefined): LoopData => {
-  const call = { command: 'execute', intent: 'run the program of a code node', code }
+  const call = { command: 'execute', intent: firstWordsOf('execute', code), code }
   return input === undefined ? call : { ...call, input }
 }
 
@@ -315,6 +332,16 @@ const ended: Against<'finish' | 'fail'> = (request, recorded) => {
     recorded.target.outcome.kind === outcome
     ? null
     : `the record has ${describe(recorded)}, not a ${request.kind}`
+}
+
+const COMMANDED: ReadonlySet<LoopData | undefined> = new Set(['Agents', 'DynamicWorkflow', 'Code'])
+
+function withoutIntent(request: LoopData): LoopData {
+  if (!isRecord(request) || !COMMANDED.has(request['name'])) return request
+  const given = request['arguments']
+  if (given === undefined || !isRecord(given)) return request
+  const { intent: _words, ...said } = given
+  return { ...request, arguments: said }
 }
 
 const AGAINST: { readonly [K in LoopRequest['kind']]: Against<K> } = {
@@ -345,7 +372,7 @@ const AGAINST: { readonly [K in LoopRequest['kind']]: Against<K> } = {
     if (isLoopDetachAction(call.target.action) !== request.detach)
       return `the record ${request.detach ? 'waited for' : 'did not wait for'} tool ${request.tool}`
     const argument = { name: request.tool, arguments: request.arguments }
-    return canonical(call.request) === canonical(argument)
+    return canonical(withoutIntent(call.request ?? null)) === canonical(withoutIntent(argument))
       ? null
       : `the record asked tool ${request.tool} with other arguments`
   },

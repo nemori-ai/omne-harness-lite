@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createAgentActionQualification } from '@omne-harness/agent'
 import type {
   ActionAdmission,
+  AgentLoopJournal,
   ExtensionInput,
   LoopData,
   LoopExtensionDeclaration,
@@ -20,7 +21,7 @@ import { testEvidence, testModelRequest } from '@omne-harness/agent/testing'
 import type { ModelFault } from '@omne-harness/model-contract'
 import { succeed } from '@omne-harness/operation-result'
 import { replyText, type W2Options, type W2World } from './w2-world.ts'
-import { appendedTo, openLoop } from './loop-world.ts'
+import { appendedTo, loopJournal, openLoop } from './loop-world.ts'
 
 const worlds: W2World[] = []
 afterEach(async () => {
@@ -134,7 +135,84 @@ function sourcesOf(w: W2World) {
   }
 }
 
+/** One call of each command, then the model of the loop itself, in one run. */
+const EVERY = {
+  start: 'take',
+  vars: { out: null },
+  nodes: {
+    take: { kind: 'take', exits: { taken: { to: 'chat' } } },
+    chat: {
+      ...(chatting as unknown as { nodes: { ask: object } }).nodes.ask,
+      exits: { reply: { to: 'decide' }, failed: { to: 'decide' }, blocked: { to: 'decide' } },
+    },
+    decide: {
+      ...(deciding as unknown as { nodes: { ask: object } }).nodes.ask,
+      exits: Object.fromEntries(
+        ['keep', 'drop', 'refused', 'failed', 'blocked'].map(end => [end, { to: 'generate' }]),
+      ),
+    },
+    generate: {
+      kind: 'generate',
+      model: "'g-1'",
+      parameters: "{'prompt': 'draw it'}",
+      exits: { made: { to: 'model' }, failed: { to: 'model' }, blocked: { to: 'model' } },
+    },
+    model: {
+      kind: 'model',
+      exits: Object.fromEntries(
+        [
+          'reply',
+          'truncated',
+          'interrupted',
+          'no_reply',
+          'not_taken',
+          'rejected',
+          'needs_compaction',
+          'lost',
+          'blocked',
+        ].map(end => [end, { to: 'end' }]),
+      ),
+    },
+    end: { kind: 'finish', exits: { vetoed: { to: 'end', back: 'budget' } } },
+  },
+} as LoopData
+
+type Bound = Readonly<{
+  registration?: Readonly<{ purpose: string; binding: { consumer: { purpose: string } } }>
+}>
+
 describe('a node that calls a model by its name (C207)', () => {
+  it('stands in the log of the session as a named call, accounted where it was before; only the model of the loop is the main call', async () => {
+    const { w } = await ran(EVERY, { namedCalls: port().calls }, 'purposes')
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    const bound = (await w.logOf(['call.bound'])).map(
+      entry => (entry.payload as Bound).registration,
+    )
+    expect(bound.map(each => [each?.purpose, each?.binding.consumer.purpose])).toEqual([
+      ['named', 'main'],
+      ['named', 'main'],
+      ['named', 'main'],
+      ['main', 'main'],
+    ])
+  })
+
+  it('takes the result of a call whose record was written before it had a purpose of its own, and sends it once', async () => {
+    const asBefore = (w: W2World) => {
+      const journal = loopJournal(w) as { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
+      const append = journal.appendLoop.bind(journal)
+      journal.appendLoop = input => {
+        const { effects, events } = input
+        const text = JSON.stringify({ effects, events }).replaceAll('"named"', '"main"')
+        return append({ ...input, ...JSON.parse(text) })
+      }
+    }
+    const { w, admitted } = await ran(chatting, { namedCalls: port().calls }, 'before', asBefore)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(admitted).toHaveLength(1)
+    const [bound] = await w.logOf(['call.bound'])
+    expect(bound?.payload).toMatchObject({ registration: { purpose: 'main' } })
+  })
+
   it('records its request, is judged as the action its gate names, and sends Model the request the port formed; what came back feeds the node alone', async () => {
     const { calls, seen } = port()
     const { w, admitted, ofCall, history } = await ran(chatting, { namedCalls: calls }, 'chat')

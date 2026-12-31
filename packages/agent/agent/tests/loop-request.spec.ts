@@ -1,5 +1,7 @@
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import type { LoopCall, LoopData } from '@omne-harness/agent-contract'
+import { intentFault } from '@omne-harness/tool-contract/provider'
 import { differs, isRecord, requestOf, type LoopRequest } from '../src/engine/loop-request.ts'
 
 const call = (value: object) => value as LoopCall
@@ -26,6 +28,34 @@ const HEAR: LoopRequest = { kind: 'extend', point: 'heard', object: { value: 1 }
 const FINISH: LoopRequest = { kind: 'finish', reply: 'done' }
 const FAIL: LoopRequest = { kind: 'fail', reason: 'no', cannotFit: false, vetoable: false }
 const read = { name: 'read', arguments: { path: 'A.md' } }
+
+describe('the intent of a command call, against the record', () => {
+  const asks = (tool: string, intent: string, params: LoopData): LoopRequest => ({
+    kind: 'tool',
+    tool,
+    arguments: { command: 'dispatch', intent, params },
+    detach: false,
+  })
+  const recorded = (name: string, intent: string, params: LoopData) =>
+    held('asked', tool(name), { name, arguments: { command: 'dispatch', intent, params } })
+
+  it.each(['Agents', 'DynamicWorkflow', 'Code'])(
+    'is not compared for %s: words for people do not make it another call, and everything else does',
+    name => {
+      const before = recorded(name, 'spawn an agent', { n: 1 })
+      expect(differs(asks(name, 'fix it', { n: 1 }), before)).toBeNull()
+      expect(differs(asks(name, 'fix it', { n: 2 }), before)).toBe(
+        `the record asked tool ${name} with other arguments`,
+      )
+    },
+  )
+
+  it('is an argument like any other for another tool', () => {
+    expect(differs(asks('Payments', 'fix it', null), recorded('Payments', 'other', null))).toBe(
+      'the record asked tool Payments with other arguments',
+    )
+  })
+})
 
 describe('what counts as a record of fields', () => {
   it('is an object that is neither null nor a list', () => {
@@ -232,6 +262,60 @@ describe('the live calls a loop makes: what they ask and how they read against t
   })
 })
 
+const intentOf = (request: LoopRequest | string): unknown =>
+  typeof request === 'string' || request.kind !== 'tool' || !isRecord(request.arguments)
+    ? null
+    : request.arguments['intent']
+
+describe('what a call the graph makes is told apart by (Agent SPEC「目录里的节点」)', () => {
+  it.each([
+    [
+      'the name of the node',
+      'agent',
+      { agent: 'coder', instruction: 'fix it', name: 'fee' },
+      'fee',
+    ],
+    [
+      'the first line of the errand that has words',
+      'agent',
+      { agent: 'coder', instruction: '\n  \u2028 修好 登录 \r\nthen test it' },
+      '修好 登录',
+    ],
+    [
+      'the definition, the errand having none',
+      'agent',
+      { agent: 'coder', instruction: ' ' },
+      'coder',
+    ],
+    [
+      'the way it dispatches, nothing having any',
+      'agent',
+      { mode: 'spawn', instruction: '' },
+      'spawn',
+    ],
+    ['the workflow', 'workflow', { name: 'triage', input: 'the items' }, 'triage'],
+    ['the first line of the program', 'code', { program: '\n// sum up\nreturn 1' }, '// sum up'],
+    ['the command, the program having no words', 'code', { program: ' ' }, 'execute'],
+  ] as const)('%s', (_case, entry, fields, intent) => {
+    expect(intentOf(requestOf(entry, fields))).toBe(intent)
+  })
+
+  it('is an intent Tool takes, whatever the words, and never half a character', () => {
+    fc.assert(
+      fc.property(
+        fc.string({ unit: 'binary', maxLength: 400 }),
+        fc.constantFrom('', '字'.repeat(300), 'é🙂'.repeat(80)),
+        (some, more) => {
+          const instruction = `${some}${more}`
+          const intent = intentOf(requestOf('agent', { mode: 'spawn', instruction }))
+          expect(intentFault(intent)).toBeNull()
+          expect(intent === 'spawn' || instruction.includes(String(intent))).toBe(true)
+        },
+      ),
+    )
+  })
+})
+
 describe('an agent node as one call of the tool Agents (C106)', () => {
   const dispatching = (intent: string, params: LoopData, detach = false): LoopRequest => ({
     kind: 'tool',
@@ -242,17 +326,17 @@ describe('an agent node as one call of the tool Agents (C106)', () => {
 
   it('delegates to the definition it names when it writes no mode, as it did before modes', () => {
     expect(requestOf('agent', { agent: 'coder', instruction: 'fix it' })).toEqual(
-      dispatching('delegate to coder', { mode: 'delegate', agent: 'coder', instruction: 'fix it' }),
+      dispatching('fix it', { mode: 'delegate', agent: 'coder', instruction: 'fix it' }),
     )
     expect(requestOf('agent', { mode: 'delegate', agent: 'coder', instruction: 'fix it' })).toEqual(
-      dispatching('delegate to coder', { mode: 'delegate', agent: 'coder', instruction: 'fix it' }),
+      dispatching('fix it', { mode: 'delegate', agent: 'coder', instruction: 'fix it' }),
     )
   })
 
   it('asks for a copy of its own under the name that came out of the graph, and for none under what is no name', () => {
     const copied = { agent: 'coder', instruction: 'fix it', isolated: true }
     expect(requestOf('agent', { ...copied, name: 'fee' })).toEqual(
-      dispatching('delegate to coder', { mode: 'delegate', ...copied, name: 'fee' }),
+      dispatching('fee', { mode: 'delegate', ...copied, name: 'fee' }),
     )
     for (const name of [7, '', null])
       expect(requestOf('agent', { ...copied, name })).toBe('name is not text')
@@ -262,13 +346,13 @@ describe('an agent node as one call of the tool Agents (C106)', () => {
     const spawning = { mode: 'spawn', instruction: 'fix it', model: 'fast', effort: 'high' }
     expect(requestOf('agent', { ...spawning, loop: 'plan-act', detach: true })).toEqual(
       dispatching(
-        'spawn an agent',
+        'fix it',
         { mode: 'spawn', instruction: 'fix it', model: 'fast', effort: 'high', loop: 'plan-act' },
         true,
       ),
     )
     expect(requestOf('agent', { ...spawning, agent: 'coder' })).toEqual(
-      dispatching('spawn coder', {
+      dispatching('fix it', {
         mode: 'spawn',
         agent: 'coder',
         instruction: 'fix it',

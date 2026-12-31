@@ -1,4 +1,10 @@
 export const INITIALIZATION_RELEASE_DIGEST =
+<<<<<<< HEAD
   'sha256:871f1cb8fa3d9714363f4acc1ad775998226ba7851a61456e53b4ad55277b33a'
 export const SESSION_RELEASE_DIGEST =
   'sha256:871f1cb8fa3d9714363f4acc1ad775998226ba7851a61456e53b4ad55277b33a'
+=======
+  'sha256:d4b3655abfbb8a68ec0eafee0a428660f3634d45fe6d3190498cbcf5bc46238e'
+export const SESSION_RELEASE_DIGEST =
+  'sha256:d4b3655abfbb8a68ec0eafee0a428660f3634d45fe6d3190498cbcf5bc46238e'
+>>>>>>> panqiwei/fix-agent-engine

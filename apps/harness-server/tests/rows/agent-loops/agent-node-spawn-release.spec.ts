@@ -19,6 +19,7 @@ import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
   onReleaseTree,
+  pollUntil,
   sqliteFiles,
   textsOf,
   toolCallsByRequest,
@@ -63,15 +64,18 @@ const childAnswered = (asked: Asked) =>
     .slice(asked.said.findLastIndex(each => each.text.includes(DISPATCHED)))
     .some(each => each.from === 'tool')
 
-/** The spawned agent reports; every other request is the planned model's. GLM is served by Z.AI: its record pins that provider. */
-function scripted() {
+/** The spawned agent reports, once `held` is over; every other request is the planned model's. GLM is served by Z.AI: its record pins that provider. */
+function scripted(held: Promise<void> = Promise.resolve()) {
   const children: Asked[] = []
   const reporting = toolCallsByRequest(asked =>
     childAnswered(asked) ? [] : [call('c_report', 'report', { text: 'spawned' })],
   )
   const script: GatewayScript = async request => {
     const child = request.asked.mentions(DISPATCHED)
-    if (child) children.push(request.asked)
+    if (child) {
+      children.push(request.asked)
+      await held
+    }
     const answer = await (child ? reporting : plannedFollowing)(request)
     return request.asked.model === GLM53
       ? { ...answer, body: answer.body.replaceAll('"OpenAI"', '"Z.AI"') }
@@ -102,6 +106,7 @@ async function spawnedIn(
   tree: ReleaseTree,
   named: Readonly<Record<string, string>>,
   before: (parent: string) => Promise<void>,
+  meanwhile: (parent: string) => Promise<void> = async () => {},
 ) {
   const created = await tree.cli([
     'create-session',
@@ -120,6 +125,7 @@ async function spawnedIn(
 
   const sent = await tree.cli(['send-input', '--session', parent, '--text', 'spawn it'])
   expect(sent.status, sent.stderr).toBe(0)
+  await meanwhile(parent)
   const runs = (await settled(tree, parent, 2)).entries
   const ends = runs.filter(entry => entry.kind === 'run.terminal')
   expect(JSON.stringify(ends.at(-1)?.payload)).toContain('"completed"')
@@ -265,9 +271,25 @@ describe('an agent node that spawns, on the release tree', () => {
     'starts on the model and the effort of the parent when the node names neither',
     { tags: ['slow'], timeout: 420_000 },
     async () => {
-      const { script, children } = scripted()
+      const held = Promise.withResolvers<void>()
+      const { script, children } = scripted(held.promise)
       const options = { script, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
+        // A person sees in the list of background calls what the graph wrote, the errand of a node without a name.
+        const seen = async (parent: string) => {
+          const at = { tenant: tenantOf(savedTenant(tree.home)), session: sessionRef(parent) }
+          const calls = await pollUntil(
+            'the spawned agent to stand in the background',
+            async () => {
+              const listed = await tree.clients.session['list-background-calls'](at)
+              return listed.outcome === 'succeeded' ? listed.body.calls : []
+            },
+            all => all.length > 0,
+          ).finally(held.resolve)
+          expect(calls.map(item => item.label)).toMatchObject([
+            { tool: 'Agents', intent: 'report the word spawned' },
+          ])
+        }
         const choose = async (parent: string) => {
           const chosen = await tree.clients.session['select-model']({
             tenant: tenantOf(savedTenant(tree.home)),
@@ -278,7 +300,7 @@ describe('an agent node that spawns, on the release tree', () => {
           })
           expect(chosen.outcome).toEqual('succeeded')
         }
-        const { selection } = await spawnedIn(tree, {}, choose)
+        const { selection } = await spawnedIn(tree, {}, choose, seen)
         expect([selection.model, selection.reasoningEffort]).toEqual([GLM53, 'max'])
         const [first] = children
         if (first === undefined) throw new Error('the child sent no request')

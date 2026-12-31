@@ -5,6 +5,7 @@ import {
   type AgentExecutionId,
   type AgentJournalEntry,
   type AgentOperationId,
+  type AgentReceivedCommits,
   type Failure,
   type ReceivedCommitValue,
   type ReceptionSettled,
@@ -24,6 +25,7 @@ import {
 import { canonical } from './canonical.ts'
 import { actionPositionExecution } from './identities.ts'
 import { tenantKey } from './receiving-state.ts'
+import { saveDelivery, type SavingPort } from './reception-operations.ts'
 import { settledSaved } from './settled-receipt.ts'
 import {
   toolDeliveryMaterial,
@@ -136,6 +138,23 @@ function retainIn<T>(tasks: Set<Promise<unknown>>, work: Promise<T>): Promise<T>
   return work
 }
 
+const savingPort = <P>(
+  received: AgentReceivedCommits<P, ContentBlock>,
+  { access, target, delivery }: ToolReception<P>,
+): SavingPort => {
+  const at = { ...access, execution: target.execution }
+  return {
+    query: operation => received.query({ ...at, operation }),
+    commit: operation =>
+      received.commit({
+        ...at,
+        operation,
+        entry: toolReceivedDraft(delivery, target.pending.consumption),
+        material: toolDeliveryMaterial(access, delivery),
+      }),
+  }
+}
+
 export function createAgentToolReceiver<P>(
   dependencies: ToolReceiverDependencies<P>,
   state: ToolReceiverState<P>,
@@ -238,27 +257,21 @@ export function createAgentToolReceiver<P>(
     state.diagnostics.delete(reception.operation)
     return succeed(structuredClone({ key: reception.delivery.key, evidence: value.saved }))
   }
-  async function finish(reception: ToolReception<P>, query: boolean): Promise<Saved> {
-    const input = {
-      ...reception.access,
-      execution: reception.target.execution,
-      operation: reception.operation,
-    }
-    let result
+  async function finish(
+    reception: ToolReception<P>,
+    query: boolean,
+    onlyAsks = false,
+  ): Promise<Saved> {
+    let saving
     try {
-      result = query
-        ? await received.query(input)
-        : await received.commit({
-            ...input,
-            entry: toolReceivedDraft(reception.delivery, reception.target.pending.consumption),
-            material: toolDeliveryMaterial(reception.access, reception.delivery),
-          })
+      saving = await saveDelivery(reception, query, savingPort(received, reception), () => onlyAsks)
     } catch {
       reception.commit = { kind: 'unknown' }
       state.diagnostics.set(reception.operation, 'joint-commit-threw')
       return unknown()
     }
-    if ('failure' in result) return failedSave(reception, result.failure, query)
+    const { answer: result, asked } = saving
+    if ('failure' in result) return failedSave(reception, result.failure, asked)
     if (result.ok.kind === 'unknown') {
       reception.commit = { kind: 'unknown' }
       return unknown()
@@ -313,11 +326,12 @@ export function createAgentToolReceiver<P>(
       target: pending.target,
       delivery: pending.value,
       operation: operationOf(pending.key),
+      excluded: 0,
       bytes: 0,
       attachments: 0,
       commit: { kind: 'unknown' },
     }
-    const outcome = await finish(probe, true)
+    const outcome = await finish(probe, true, true)
     if ('ok' in outcome) return outcome
     state.diagnostics.delete(probe.operation)
     return fail({ kind: 'cancelled-before-accept' })
@@ -340,6 +354,7 @@ export function createAgentToolReceiver<P>(
       target,
       delivery: value,
       operation: operationOf(key),
+      excluded: 0,
       bytes,
       attachments: refs,
       commit: { kind: recalled ? 'unknown' : 'new' },

@@ -1197,7 +1197,7 @@ import type { JsonValue } from '@omne-harness/json-text';
 export type CallRegistrationView = Readonly<{
     kind: 'model' | 'tool';
     reference: string | null;
-    purpose: 'main' | 'compaction' | 'extension' | 'action';
+    purpose: 'main' | 'compaction' | 'extension' | 'named' | 'action';
 }>;
 export declare function readCallRegistration(payload: JsonValue): CallRegistrationView | null;
 ```
@@ -1302,7 +1302,7 @@ export type SessionCallRegistration = Readonly<{
             kind: 'model';
         }>;
     }>;
-    purpose: 'main' | 'compaction' | 'extension' | 'live';
+    purpose: 'main' | 'compaction' | 'extension' | 'live' | 'named';
 }> | Readonly<{
     kind: 'associated';
     binding: CallBinding & Readonly<{
@@ -5477,8 +5477,13 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
+<<<<<<< HEAD
 export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:871f1cb8fa3d9714363f4acc1ad775998226ba7851a61456e53b4ad55277b33a";
 export declare const SESSION_RELEASE_DIGEST = "sha256:871f1cb8fa3d9714363f4acc1ad775998226ba7851a61456e53b4ad55277b33a";
+=======
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:d4b3655abfbb8a68ec0eafee0a428660f3634d45fe6d3190498cbcf5bc46238e";
+export declare const SESSION_RELEASE_DIGEST = "sha256:d4b3655abfbb8a68ec0eafee0a428660f3634d45fe6d3190498cbcf5bc46238e";
+>>>>>>> panqiwei/fix-agent-engine
 ```
 
 ## 声明文件 `replay-validation.d.ts`

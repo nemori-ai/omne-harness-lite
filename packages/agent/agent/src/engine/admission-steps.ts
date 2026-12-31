@@ -42,12 +42,14 @@ export type AdmissionAsk = Readonly<{
   nested?: Readonly<{ parent: ActionId; ordinal: number }>
 }>
 
+export type SourceHalt =
+  | Readonly<{ kind: 'wait'; failure: Extract<Failure, { kind: 'unavailable' }> }>
+  | Readonly<{ kind: 'undecidable'; reason: string }>
+
 /** How an answer of the admission port or the trusted request source is taken (Agent SPEC 256); null: the step's own. */
-export const sourceHalt = (
-  failure: Failure,
-): Readonly<{ kind: 'wait' }> | Readonly<{ kind: 'undecidable'; reason: string }> | null =>
+export const sourceHalt = (failure: Failure): SourceHalt | null =>
   failure.kind === 'unavailable'
-    ? { kind: 'wait' }
+    ? { kind: 'wait', failure }
     : failure.kind === 'denied'
       ? { kind: 'undecidable', reason: 'the port refused to judge this action' }
       : null
@@ -149,7 +151,7 @@ export async function admitAsking<P, B extends ContentBlock>(
         ? ({ kind: 'undecidable', diagnostic: halt.reason } as const)
         : ({
             kind: 'unavailable',
-            diagnostic: 'diagnostic' in failure ? failure.diagnostic : '',
+            diagnostic: halt.failure.diagnostic,
           } as const)
     return { kind: 'decided', decision, effectiveArguments: ask.effectiveArguments }
   }

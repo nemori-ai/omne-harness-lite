@@ -38,6 +38,7 @@
 - `ForegroundReturn` · `operations.d.ts`
 - `Handoff` · `operations.d.ts`
 - `IMPLICIT_TOOL_GATE` · `gates.d.ts`
+- `INTENT_MAX_BYTES` · `command-call.d.ts`
 - `InspectArguments` · `tools-protocol.d.ts`
 - `IntentFault` · `command-call.d.ts`
 - `InterruptionCause` · `results.d.ts`
@@ -282,7 +283,6 @@
 - `FactProgress` · `records.d.ts`
 - `FactReceipt` · `records.d.ts`
 - `FreezeVerdict` · `dynamics.d.ts`
-- `INTENT_MAX_BYTES` · `command-call.d.ts`
 - `IndependentToolScopeInput` · `author-context.d.ts`
 - `Mutation` · `identity.d.ts`
 - `NOTE_MAX_CHARS` · `call-label.d.ts`
@@ -3093,7 +3093,7 @@ export type { ToolBackgroundCallsValue } from './background-calls.ts';
 export { decodeResidentKey, encodeResidentKey, projectResidentReferences, residentToolFacts, } from './resident-key.ts';
 export { standInDefinition } from './stand-in.ts';
 export type { ResidentHolderPage, ResidentKeyFailure, ResidentReferencesPage, } from './resident-key.ts';
-export { COMMAND_CALL_MAX_BYTES, commandCallSchema, commandMenu, decodeCommandCallText, describeCommandCallRejection, selectCommandText, } from './command-call.ts';
+export { COMMAND_CALL_MAX_BYTES, commandCallSchema, commandMenu, decodeCommandCallText, describeCommandCallRejection, INTENT_MAX_BYTES, selectCommandText, } from './command-call.ts';
 export type { CommandCall, CommandCallEncoding, CommandCallRejection, CommandShape, CommandTable, IntentFault, } from './command-call.ts';
 export { describeCall, type CallDescription } from './call-description.ts';
 export { callLabel } from './call-label.ts';
@@ -4048,7 +4048,7 @@ export { attachProgramTools, inReachOf, isProgramSettled, owesDisposal } from '.
 export type { NestedAdmission, NestedAdmissionInput, PositionExclusion, PositionMedium, PositionStop, PositionTarget, ProgramActionAdmission, ProgramFence, ProgramParent, ProgramPosition, ProgramTable, ProgramTargetOutcome, ToolChildren, ToolProgramRuntime, ToolProgramSource, } from './program.ts';
 export { projectToolBackgroundCalls } from './background-calls-projection.ts';
 export type { ToolBackgroundCallSource, ToolBackgroundCallsSource, } from './background-calls-projection.ts';
-export { COMMAND_CALL_ENCODINGS, commandArguments, commandExample, commandGuide, commandSignature, decodeCommandCall, argumentsRefusedText, describeCommandArgumentsRejection, encodeCommandCall, INTENT_MAX_BYTES, intentFault, needsIntent, } from './command-call.ts';
+export { COMMAND_CALL_ENCODINGS, commandArguments, commandExample, commandGuide, commandSignature, decodeCommandCall, argumentsRefusedText, describeCommandArgumentsRejection, encodeCommandCall, intentFault, needsIntent, } from './command-call.ts';
 export { NOTE_MAX_CHARS, PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from './call-label.ts';
 export { toolUsageOf, type ToolUsageRefusal } from './declaration.ts';
 export { attachToolsCapability } from './tools-capability.ts';

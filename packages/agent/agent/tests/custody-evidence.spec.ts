@@ -37,7 +37,16 @@ async function setup() {
     evidence: { kind: 'retained', custody },
   })
   const { resolve } = dependencies.targets
-  return { records: provider.received as AgentReceivedRecords<string>, push, question, resolve }
+  const { journal } = assembly.controls
+  return {
+    records: provider.received as AgentReceivedRecords<string>,
+    receiver,
+    delivery,
+    journal,
+    push,
+    question,
+    resolve,
+  }
 }
 
 // A result pushed again after its execution settled is answered with a settled receipt: the record it was saved in is gone.
@@ -199,6 +208,28 @@ describe('the Agent custody evidence of a Model ACK', () => {
     const saved = await s.push()
     const adapter = createAgentCustodyEvidence(s.records)
     expect(await adapter.verify(s.question(saved))).toEqual({ ok: saved })
+  })
+
+  it('confirms a delivery saved under another operation, the first being excluded, or forgotten since', async () => {
+    const s = await setup()
+    s.journal.failNext('received', { kind: 'commit-unknown', outcome: 'dropped' })
+    const { signal } = new AbortController()
+    expect(await s.receiver.push({ access: alice, delivery: s.delivery, signal })).toEqual({
+      failure: { kind: 'outcome-unknown' },
+    })
+    const saved = await s.push()
+    expect(await createAgentCustodyEvidence(s.records).verify(s.question(saved))).toEqual({
+      ok: saved,
+    })
+    const forgetful: AgentReceivedRecords<string> = {
+      query: async input => {
+        const read = await s.records.query(input)
+        return 'ok' in read && read.ok.kind === 'excluded' ? { ok: { kind: 'unknown' } } : read
+      },
+    }
+    expect(await createAgentCustodyEvidence(forgetful).verify(s.question(saved))).toEqual({
+      ok: saved,
+    })
   })
 
   it('answers unavailable before the receiver committed the record', async () => {
