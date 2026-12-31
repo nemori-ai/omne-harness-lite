@@ -119,7 +119,9 @@ export function createDenials(
       child = undefined
       isHeard = false
     }
-    made.once('error', over).once('exit', over)
+    made.once('error', over)
+    made.stdout?.once('close', over)
+    made.stdin?.on('error', () => undefined)
   }
   begin()
 
@@ -144,20 +146,23 @@ export function createDenials(
     },
     close() {
       isClosed = true
-      child?.kill()
+      child?.stdin?.end()
     },
   }
 }
 
+/** Nobody tells `log` that whoever started it is gone, so a shell waits beside it for its own input to end. */
+const UNTIL_LEFT = '"$@" & exec >&-; read -r _; kill $!'
+
 const logStream = (prefix: string) =>
   spawn(
-    '/usr/bin/log',
+    '/bin/sh',
     [
-      'stream',
-      '--style',
-      'ndjson',
-      '--predicate',
+      '-c',
+      UNTIL_LEFT,
+      'sh',
+      ...['/usr/bin/log', 'stream', '--style', 'ndjson', '--predicate'],
       `sender == "Sandbox" AND eventMessage CONTAINS "${prefix}"`,
     ],
-    { env: {}, stdio: ['ignore', 'pipe', 'ignore'] },
+    { env: {}, stdio: ['pipe', 'pipe', 'ignore'] },
   )

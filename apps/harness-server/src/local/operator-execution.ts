@@ -36,8 +36,6 @@ const WEB_ELSEWHERE = {
   words: 'Web pages are read with the Browser tool here.',
 } as const
 
-const LOCAL_OVERWRITTEN = { retainedBytes: 256 * 1024 * 1024, keepMs: 14 * 24 * 60 * 60 * 1000 }
-
 export const executionHost = (
   stateDirectory: string,
   path: Pick<typeof posix | typeof win32, 'join'>,
@@ -47,9 +45,10 @@ export const executionHost = (
     computerHelper,
     computerTenant,
   }: Pick<ServerSettings, 'browserHost' | 'browserProxy' | 'computerHelper' | 'computerTenant'>,
+  overwritten: Readonly<{ retainedBytes: number; keepMs: number }>,
 ) => ({
   stateDirectory,
-  overwritten: LOCAL_OVERWRITTEN,
+  overwritten,
   ...(browserHost === undefined
     ? {}
     : {

@@ -775,6 +775,7 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
 
 const LOCAL_PLUGIN_READS = { maxConcurrent: 32, perTenant: 16, perCall: 8, waitMs: 15_000 }
 
+const LOCAL_OVERWRITTEN = { retainedBytes: 256 * 1024 * 1024, keepMs: 14 * 24 * 60 * 60 * 1000 }
 const LOCAL_SENT_PARTS = { heldBytes: 64 * 1024 * 1024, keepMs: 10 * 60 * 1000 }
 
 const workspaceRow = (
@@ -917,7 +918,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('canvas') ? ([['canvas', { policy: CANVAS_POLICY }]] as const) : []),
     ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
     ...(rows.has('workspace') ? ([['workspace', workspaceRow(locations, path)]] as const) : []),
-    ['execution-host', executionHost(locations.hostFilesDir, path, settings)],
+    ['execution-host', executionHost(locations.hostFilesDir, path, settings, LOCAL_OVERWRITTEN)],
     ...sandboxRowsOf(
       rows,
       locations,

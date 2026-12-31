@@ -57,17 +57,18 @@ describe('what is told of one sandbox', () => {
       out.write(`${entry(`Sandbox: p(1) deny(1) ${operation}`, `${mark}/outside`)}\n`)
       await new Promise(settle => setImmediate(settle))
     }
-    return { denials, child, say }
+    return { denials, out, say }
   }
 
   it('is not observed until this machine told anything at all, and not once it stopped', async () => {
-    const { denials, child, say } = listening()
+    const { denials, out, say } = listening()
     const { denied: told } = denials.follow(MARK, [])
     expect(await told(false)).toEqual({ kind: 'not-observed' })
     await say('file-write-create /a', 'abcdef01ffffffffffff')
     expect(await told(false)).toEqual({ kind: 'seen', what: [] })
     expect(await told(true)).toEqual({ kind: 'not-observed' })
-    child.emit('exit', 1)
+    out.end()
+    await new Promise(settle => setImmediate(settle))
     expect(await told(false)).toEqual({ kind: 'not-observed' })
   })
 
