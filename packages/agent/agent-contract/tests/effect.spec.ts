@@ -72,6 +72,17 @@ describe('what is told of a directory before it is published as a definition', (
     expect(told.advice).toBeNull()
   })
 
+  it('a tool marked optional that is not there does not keep a session from starting, before it is published and after', () => {
+    const residents = [{ name: 'wordcount', there: false, optional: true }] as const
+    const says = 'its resident tool wordcount is not there now: a session with it starts without it'
+    expect(impact({ residents }).lines.at(-1)?.says).toBe(`→ ${says}`)
+    const told = places({ kind: 'selected' }, { residents }).places
+    expect(told.map(({ standing, says: line }) => [standing, line])).toEqual([
+      ['selected', expect.stringContaining('work can be handed to it now')],
+      ['not in effect', says],
+    ])
+  })
+
   it('says the first thing the category refuses, and nothing else', () => {
     expect(impact({ refused: 'AGENT.md: name is missing', official: true })).toEqual({
       lines: [

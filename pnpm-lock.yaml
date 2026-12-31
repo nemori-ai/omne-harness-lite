@@ -1722,6 +1722,9 @@ importers:
       '@omne-harness/video':
         specifier: workspace:*
         version: link:../../packages/execution/video
+      '@omne-harness/work-plugin':
+        specifier: workspace:*
+        version: link:../../packages/official-plugins/work-plugin
       '@omne-harness/workspace':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace
@@ -10045,6 +10048,31 @@ importers:
       '@omne-harness/plugin-official':
         specifier: workspace:*
         version: link:../../plugin/plugin-official
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/official-plugins/work-plugin:
+    dependencies:
+      '@omne-harness/agent-contract':
+        specifier: workspace:*
+        version: link:../../agent/agent-contract
+      '@omne-harness/agent-cordis-contract':
+        specifier: workspace:*
+        version: link:../../agent/agent-cordis-contract
+      '@omne-harness/plugin-official':
+        specifier: workspace:*
+        version: link:../../plugin/plugin-official
+      '@omne-harness/prompt-command-source':
+        specifier: workspace:*
+        version: link:../../slash-command/prompt-command-source
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

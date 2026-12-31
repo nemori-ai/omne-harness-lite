@@ -25,6 +25,7 @@ export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
   'general-purpose': { config: {} },
   coding: { config: {} },
   'deep-research': { config: {} },
+  work: { config: {} },
   goal: {
     config: {
       policy: { reconcileIntervalMs: 5_000 },

@@ -39,7 +39,7 @@ export type DefinitionMappingEntry = Readonly<{
   residentReferences?: readonly ResidentReference[]
 }>
 
-/** A capability a definition keeps resident, by its category and name; a `spare` one is taken in from what the tenant holds, and the session starts without it when it cannot be used. */
+/** A capability a definition keeps resident, by its category and name; a `spare` one is named as optional or taken in from what the tenant holds, and the session starts without it when it cannot be used. */
 export type ResidentReference = Readonly<{
   category: string
   name: string
