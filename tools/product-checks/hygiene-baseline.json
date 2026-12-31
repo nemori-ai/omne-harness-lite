@@ -104,7 +104,7 @@
       },
       "apps/harness-server/src/rows/tool-hitl/bridge.ts": {
         "count": 1,
-        "longest": 289
+        "longest": 280
       },
       "packages/agent/agent-contract/src/testing-journal-core.ts": {
         "count": 1,
@@ -293,10 +293,6 @@
       "packages/human-intervention/human-intervention-local/src/application.ts": {
         "count": 1,
         "longest": 199
-      },
-      "packages/human-intervention/human-intervention-local/src/identity.ts": {
-        "count": 1,
-        "longest": 162
       },
       "packages/identity/identity-access/src/operations.ts": {
         "count": 1,

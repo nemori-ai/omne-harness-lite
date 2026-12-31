@@ -14,6 +14,8 @@ const completed = (command: NotificationsCommandName, value: unknown): Answer =>
 export const silent = (what: string): Answer => fail({ kind: 'fault', what, effect: 'none' })
 
 export const SERVICES_SILENT = 'the notification services do not answer now'
+const unwritten = ({ said, lasting }: Readonly<{ said?: string; lasting?: boolean }>) =>
+  `it was not written: ${said}${lasting === true ? '; asking again does not help' : ''}`
 const SOURCE_AWAY =
   'this source and type are not registered now, or the notification services do not answer; Notifications sources lists what is there'
 
@@ -54,7 +56,7 @@ export function answered<T, R extends Refusal>(
     case 'refused':
       return fail(refusalOf(called, outcome.reason, outcome.limit))
     case 'basis-unavailable':
-      return unanswered(called)
+      return outcome.said === undefined ? unanswered(called) : silent(unwritten(outcome))
     case 'unknown':
       return unsettled(called)
   }

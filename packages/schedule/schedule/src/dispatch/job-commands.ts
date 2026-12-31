@@ -3,14 +3,17 @@ import { workAcceptance } from './carriers.ts'
 import { advanceJob, type JobFacts } from './job.ts'
 import { iso, type DispatcherPorts } from './prepare.ts'
 import { directJobId } from './refs.ts'
+import type { DispatchStoreUnavailable } from './types.ts'
 
 export type CancelAnswer =
   | Readonly<{ kind: 'changed' | 'unchanged'; facts: JobFacts }>
   | Readonly<{ kind: 'absent' | 'unknown' | 'contended' }>
+  | DispatchStoreUnavailable
 export type DirectAnswer =
   | Readonly<{ kind: 'started'; jobId: ScheduleJobId; replayed: boolean }>
   | Readonly<{ kind: 'unknown' | 'conflict'; jobId: ScheduleJobId }>
   | Readonly<{ kind: 'refused'; jobId: ScheduleJobId; reason: string }>
+  | (DispatchStoreUnavailable & Readonly<{ jobId: ScheduleJobId }>)
 
 type JobCommandPorts = Pick<DispatcherPorts, 'owner' | 'executor' | 'store' | 'time'> &
   Readonly<{ wake(): void }>
@@ -21,7 +24,7 @@ export function createJobCommands({ owner, executor, store, time, wake }: JobCom
   async function cancel(jobId: ScheduleJobId, operation?: string): Promise<CancelAnswer> {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const read = await store.job(jobId)
-      if (read.kind === 'unavailable') return { kind: 'unknown' }
+      if (read.kind === 'unavailable') return read
       if (read.value === null) return { kind: 'absent' }
       const job = read.value
       const step = advanceJob(job.facts, { kind: 'cancel' })
@@ -36,6 +39,7 @@ export function createJobCommands({ owner, executor, store, time, wake }: JobCom
         at: iso(time.now()),
         ...(operation === undefined ? {} : { operation }),
       })
+      if (result.kind === 'unavailable') return result
       if (result.kind !== 'stale') wake()
       if (result.kind === 'committed') return { kind: 'changed', facts: step.next }
       if (result.kind === 'unknown') return { kind: 'unknown' }
@@ -62,6 +66,7 @@ export function createJobCommands({ owner, executor, store, time, wake }: JobCom
       at: iso(time.now()),
       by,
     })
+    if (result.kind === 'unavailable') return { ...result, jobId }
     wake()
     if (result.kind === 'committed') return { kind: 'started', jobId, replayed: result.replayed }
     return { kind: result.kind === 'stale' ? 'conflict' : 'unknown', jobId }

@@ -425,9 +425,9 @@ describe('what the view of the work hears of a commit', () => {
     ['refused for its identity', { kind: 'identity_conflict' }, 'not-applied'],
     ['refused before it ran', { kind: 'rejected_before_accept', reason: 'closing' }, 'not-applied'],
     [
-      'refused because another writer is the current one',
+      'refused by a writer that is gone',
       { kind: 'rejected_before_accept', reason: 'writer_not_current' },
-      'unknown',
+      'not-applied',
     ],
     ['of unknown outcome', { kind: 'unknown' }, 'unknown'],
   ] as const)('a commit %s is heard as %s, and as nothing else', (_name, told, expected) => {

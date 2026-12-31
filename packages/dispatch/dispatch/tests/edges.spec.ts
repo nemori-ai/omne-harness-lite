@@ -127,6 +127,18 @@ describe('a request while a fact cannot be read, or holds no longer', () => {
     expect(w.store.rows(TENANT)).toEqual([])
   })
 
+  it('says why the store did not write, and that it would refuse the same again', async () => {
+    const w = world()
+    Object.assign(w.store, {
+      accept: async () => ({ kind: 'rolled-back', said: 'command_limit: 9 > 8', lasting: true }),
+    })
+    expect(await w.registry.dispatch(w.ctx(), ASK)).toEqual({
+      kind: 'basis-unavailable',
+      said: 'command_limit: 9 > 8',
+      lasting: true,
+    })
+  })
+
   it('is refused by the registry when another request took the last place first', async () => {
     const w = world(1)
     await started(w, 'call-1')

@@ -32,7 +32,14 @@ import {
   type TenantId,
 } from '@omne-harness/canvas-contract'
 import { createPileDrain, type PileDrain } from './pile-drain.ts'
-import type { CanvasStore, ChangeResult, PlaceResult, Rules, StoreAnswer } from './store.ts'
+import type {
+  CanvasStore,
+  ChangeResult,
+  NotWritten,
+  PlaceResult,
+  Rules,
+  StoreAnswer,
+} from './store.ts'
 
 export interface Clock {
   now(): Instant
@@ -59,6 +66,12 @@ export type CanvasPorts = Readonly<{
 
 const DENIED = Object.freeze({ kind: 'denied' as const })
 const UNAVAILABLE = Object.freeze({ kind: 'basis-unavailable' as const })
+
+const notWritten = ({ said, lasting }: NotWritten) => ({
+  ...UNAVAILABLE,
+  ...(said === undefined ? {} : { said }),
+  ...(lasting === true ? { lasting } : {}),
+})
 const UNKNOWN = Object.freeze({ kind: 'unknown' as const })
 const NO_CHANGE = Object.freeze({ kind: 'no-change' as const })
 
@@ -165,7 +178,7 @@ async function refusal(
 }
 
 function committed(answer: StoreAnswer<PlaceResult>): PlaceAnswer {
-  if (answer.kind === 'rolled-back') return UNAVAILABLE
+  if (answer.kind === 'rolled-back') return notWritten(answer)
   if (answer.kind === 'unknown') return UNKNOWN
   const result = answer.value
   if (result.kind === 'changed')
@@ -217,7 +230,7 @@ export function createCanvas(ports: CanvasPorts): CanvasOperations & PileDrain {
     const ready = await stampFor(ctx, parsed)
     if ('kind' in ready) return ready
     const answer = await committing(() => commit(ready.request, ready.stamp))
-    if (answer.kind === 'rolled-back') return UNAVAILABLE
+    if (answer.kind === 'rolled-back') return notWritten(answer)
     if (answer.kind === 'unknown') return after(ctx.tenant, UNKNOWN)
     return after(ctx.tenant, changed(answer.value))
   }

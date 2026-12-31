@@ -7,7 +7,7 @@ import type { BodyIssue } from './validate.ts'
 export type Outcome<T, R> =
   | Readonly<{ kind: 'done'; value: T; recalled: boolean }>
   | Readonly<{ kind: 'refused'; reason: R }>
-  | Readonly<{ kind: 'basis-unavailable' }>
+  | Readonly<{ kind: 'basis-unavailable'; said?: string; lasting?: boolean }>
   | Readonly<{ kind: 'unknown' }>
 
 export type GoalCaller = Readonly<{ tenant: string; subject: unknown }>

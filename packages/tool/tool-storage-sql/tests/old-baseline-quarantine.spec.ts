@@ -121,7 +121,7 @@ it('a database created under the pre-r6 baseline is quarantined by the current c
     const answer = await current.register()
     expect(answer.kind).toBe('rejected_before_accept')
     assert.ok(answer.kind === 'rejected_before_accept')
-    expect(answer.reason).toBe('domain_unavailable')
+    expect(answer.reason).toBe('domain_quarantined')
   } finally {
     await current.close()
   }

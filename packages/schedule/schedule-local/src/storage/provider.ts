@@ -10,7 +10,11 @@ import {
   ScheduleOperationLocatorSchema,
   type ScheduleOperationView,
 } from '@omne-harness/schedule-contract'
-import type { SqlStorage, StorageScope } from '@omne-harness/sql-contract'
+import {
+  commitRejectionNature,
+  type SqlStorage,
+  type StorageScope,
+} from '@omne-harness/sql-contract'
 import { commandMatches, domainError, ownerMatches, sqlIdentity } from './encoding.ts'
 import { scheduleManagementGuardRequirement, type ScheduleManagementSqlGuards } from './guards.ts'
 import {
@@ -102,10 +106,18 @@ async function commit(
     if (result.kind === 'identity_conflict')
       return persistenceResult(queryView(result.existing, options, operation), true)
     if (result.kind === 'unknown') return unknown
-    return persistenceResult(
-      queryView(await options.storage.query(identity), options, operation),
-      true,
-    )
+    // The original was read just before and was not there: nothing of the operation was written.
+    return {
+      kind: 'rejected',
+      error: {
+        ...domainError(
+          'provider_failure',
+          command.input.requestId,
+          `the storage did not take the management commit: ${result.diagnostic ?? result.reason}`,
+        ),
+        retryable: commitRejectionNature(result.reason) === 'temporary',
+      },
+    }
   } catch {
     return unknown
   }

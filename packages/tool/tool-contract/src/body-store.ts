@@ -81,13 +81,18 @@ export function manifestOf(chunks: readonly Uint8Array[]): ToolBodyManifest {
   return { chunks: chunks.length, bytes, digest: hash.digest('hex') }
 }
 
+/** Not done, or not known to be: every operation of the store may be repeated as it is, so it comes again. */
 export type ToolBodyStoreUnavailable = Readonly<{ kind: 'unavailable'; diagnostic: string }>
+
+/** The store will never take this write; repeating it gets the same answer. */
+export type ToolBodyStoreRejected = Readonly<{ kind: 'rejected'; reason: string }>
 
 export type ToolBodyPutAnswer =
   | Readonly<{ kind: 'kept' }>
   | Readonly<{ kind: 'conflict' }>
   | Readonly<{ kind: 'permit-expired' }>
   | Readonly<{ kind: 'permit-invalid' }>
+  | ToolBodyStoreRejected
   | ToolBodyStoreUnavailable
 
 export type ToolBodySealAnswer =
@@ -96,6 +101,7 @@ export type ToolBodySealAnswer =
   | Readonly<{ kind: 'conflict' }>
   | Readonly<{ kind: 'permit-expired' }>
   | Readonly<{ kind: 'permit-invalid' }>
+  | ToolBodyStoreRejected
   | ToolBodyStoreUnavailable
 
 export type ToolBodyReadAnswer =
@@ -109,7 +115,10 @@ export type ToolBodyOpenReadAnswer =
   | Readonly<{ kind: 'absent' }>
   | ToolBodyStoreUnavailable
 
-export type ToolBodyDeleteAnswer = Readonly<{ kind: 'deleted' }> | ToolBodyStoreUnavailable
+export type ToolBodyDeleteAnswer =
+  | Readonly<{ kind: 'deleted' }>
+  | ToolBodyStoreRejected
+  | ToolBodyStoreUnavailable
 
 export interface ToolBodyStore {
   readonly durability: 'none' | 'durable'

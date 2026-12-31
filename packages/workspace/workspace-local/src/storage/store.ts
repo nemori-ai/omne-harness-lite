@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { StoreAnswer, StoreRead, WorkspaceStore } from '@omne-harness/workspace'
-import type { JsonValue, SqlStorage } from '@omne-harness/sql-contract'
+import { soleReply, type JsonValue, type SqlStorage } from '@omne-harness/sql-contract'
 import type { ReadName } from './read.ts'
 import { DOMAIN, HANDLER, PARTICIPANT, PROTOCOL, type ScriptName } from './schema.ts'
 
@@ -32,24 +32,26 @@ export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): Workspace
   ): Promise<StoreAnswer<T>> {
     try {
       const binding = await options.bind()
-      if (binding === null) return { kind: 'rolled-back' }
-      const result = await options.storage.commit(
-        {
-          identity: {
-            ...DOMAIN,
-            operation: `workspace.${script}`,
-            protocolVersion: '2',
-            operationKey: randomUUID(),
-            recall: 'never',
+      if (binding === null) return { kind: 'rolled-back', said: 'the domain cannot be written to' }
+      const answer = soleReply(
+        await options.storage.commit(
+          {
+            identity: {
+              ...DOMAIN,
+              operation: `workspace.${script}`,
+              protocolVersion: '2',
+              operationKey: randomUUID(),
+              recall: 'never',
+            },
+            ...binding,
+            commands: [{ participant: PARTICIPANT, facts: { script, command: json(command) } }],
           },
-          ...binding,
-          commands: [{ participant: PARTICIPANT, facts: { script, command: json(command) } }],
-        },
-        { share },
+          { share },
+        ),
       )
-      if (result.kind === 'unknown') return { kind: 'unknown' }
-      if (result.kind !== 'committed') return { kind: 'rolled-back' }
-      return { kind: 'committed', value: result.responses[0].reply.response as T }
+      if (answer.kind === 'replied') return { kind: 'committed', value: answer.response as T }
+      if (answer.kind === 'unknown') return { kind: 'unknown' }
+      return { kind: 'rolled-back', said: answer.said, lasting: answer.lasting }
     } catch {
       return { kind: 'unknown' }
     }

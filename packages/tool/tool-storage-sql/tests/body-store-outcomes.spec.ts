@@ -112,6 +112,15 @@ it.each([
     rolledBack({ kind: 'conflict', basis: 'body-conflict' }),
     'body put rolled back: conflict',
   ],
+] as const)(
+  'a put whose commit answers %s is refused for good, as a ledger commit is',
+  async (_name, answer, reason) => {
+    const { store, permit } = await storeAnswering(answer)
+    expect(await store.put(permit, 0, new Uint8Array([1]))).toEqual({ kind: 'rejected', reason })
+  },
+)
+
+it.each([
   ['an unknown answer without a diagnostic', lostWithoutDiagnostic, 'body put: unknown'],
   ['an identity conflict', keyUsed, 'body put: the operation key was already used'],
 ] as const)('a put whose commit answers %s is unavailable', async (_name, answer, diagnostic) => {
@@ -145,8 +154,8 @@ it('a stop the participant reports on a put is not a conflict unless it is one',
     rolledBack({ kind: 'conflict', basis: { reason: 'body-not-ready', diagnostic: 'gap' } }),
   )
   expect(await store.put(permit, 0, new Uint8Array([1]))).toEqual({
-    kind: 'unavailable',
-    diagnostic: 'body put stopped: body-not-ready',
+    kind: 'rejected',
+    reason: 'body put stopped: body-not-ready',
   })
 })
 
@@ -166,8 +175,8 @@ it('a seal names the stop the participant reported', async () => {
     rolledBack({ kind: 'failed', category: 'participant_threw', diagnostic: 'x' }),
   )
   expect(await failed.store.seal(failed.permit, manifest)).toEqual({
-    kind: 'unavailable',
-    diagnostic: 'body seal rolled back: participant_threw',
+    kind: 'rejected',
+    reason: 'body seal rolled back: participant_threw',
   })
 })
 
@@ -176,8 +185,8 @@ it('a delete whose commit does not land names why', async () => {
     rolledBack({ kind: 'conflict', basis: { reason: 'body-conflict' } }),
   )
   expect(await stopped.store.delete(stopped.permit.claims)).toEqual({
-    kind: 'unavailable',
-    diagnostic: 'body delete stopped: body-conflict',
+    kind: 'rejected',
+    reason: 'body delete stopped: body-conflict',
   })
   const lost = await storeAnswering(null)
   lost.app.faults.armCommit('unknown-dropped')

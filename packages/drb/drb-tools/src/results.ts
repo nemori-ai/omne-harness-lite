@@ -94,7 +94,9 @@ export function answered<T>(
     case 'refused':
       return fail(refusalOf(outcome.refusal))
     case 'basis-unavailable':
-      return silent(outcome.reason)
+      return silent(
+        outcome.lasting === true ? `${outcome.reason}; asking again does not help` : outcome.reason,
+      )
     case 'unknown':
       return unsettled(called)
   }

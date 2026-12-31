@@ -1,11 +1,18 @@
 import { afterEach, expect, it } from 'vitest'
+import { requestIsRefused } from '@omne-harness/sql-contract'
+import {
+  COMMIT_REJECT_REASONS,
+  faultySqlStorage,
+  refusedCommit,
+} from '@omne-harness/sql-contract/testing'
 import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { capabilityId, pinBody, readBodyText } from '@omne-harness/assets'
 import { createAssetsLocal } from '../src/index.ts'
 import { lookupOf } from './lookup.ts'
-import { openWorld, pinned, type World } from './world.ts'
+import { ownerSources } from './sources.ts'
+import { grants, openWorld, pinned, type World } from './world.ts'
 const worlds: World[] = []
 async function open(options: Parameters<typeof openWorld>[0] = {}) {
   const world = await openWorld(options)
@@ -27,6 +34,57 @@ it('answers invalid input to a recall whose operation is not an identifier and t
     } as never),
   ).toEqual(invalid)
   expect(await world.owner.readSummary({ assetRef: 7 } as never)).toEqual(invalid)
+})
+
+it('says why the storage did not take a write, apart from whether it may come again, and makes it when it does', async () => {
+  let fails: ReturnType<typeof faultySqlStorage>['fails'] = () => {}
+  const world = await open({
+    ownerWrap: storage => {
+      const faulty = faultySqlStorage(storage)
+      fails = faulty.fails
+      return faulty.storage
+    },
+  })
+  const input = {
+    operationId: 'publish',
+    assetRef: 'asset-a',
+    pinned: pinned(),
+    expectedRevision: 0,
+  }
+  const install = {
+    operationId: 'install',
+    items: [
+      {
+        assetRef: 'asset-b',
+        pinned: pinned('1', false, 'other'),
+        holding: {
+          holdingRef: 'holding-b',
+          scopeRef: 'tenant-a',
+          sources: ownerSources('tenant'),
+          grants,
+        },
+      },
+    ],
+  }
+  for (const reason of COMMIT_REJECT_REASONS) {
+    fails({ commit: request => refusedCommit(request, reason) })
+    const refused = {
+      kind: 'rejected',
+      reason:
+        reason === 'closing'
+          ? 'closing'
+          : reason === 'command_limit'
+            ? 'limit_exceeded'
+            : requestIsRefused(reason)
+              ? 'unsupported'
+              : 'unavailable',
+      diagnostic: `${reason}: said by the storage`,
+    }
+    expect(await world.owner.publish(input)).toEqual(refused)
+    expect(await world.owner.installReleaseAssets(install)).toEqual(refused)
+  }
+  fails({})
+  expect(await world.owner.publish(input)).toMatchObject({ kind: 'committed' })
 })
 
 it('recovers an operation after the committed reply is lost without publishing twice', async () => {

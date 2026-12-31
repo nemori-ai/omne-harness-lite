@@ -60,8 +60,16 @@ export const denied = (): Answer =>
     change: null,
   })
 
+const unwritten = (said: string, lasting = false): Answer =>
+  fail({
+    kind: 'fault',
+    what: `the canvas was not written: ${said}${lasting ? '; asking again does not help' : ''}`,
+    effect: 'none',
+  })
+
 function basisUnavailable(answer: BasisUnavailable): Answer {
-  if (answer.conflict === undefined) return silent()
+  if (answer.conflict === undefined)
+    return answer.said === undefined ? silent() : unwritten(answer.said, answer.lasting)
   const { name, by } = answer.conflict
   return fail({
     kind: 'closed',

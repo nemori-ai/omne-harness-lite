@@ -1,9 +1,20 @@
+import { randomBytes } from 'node:crypto'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { CommitRejectReason, CommitResultV2, SqlStorage } from '@omne-harness/sql-contract'
 import type { LedgerCommitInput, LedgerDomain, LedgerRecord } from '@omne-harness/tool'
 import { decodeToolCallId } from '@omne-harness/tool-contract'
-import { decodeToolRevision } from '@omne-harness/tool-contract/provider'
-import { createSqlToolLedgerStore } from '../src/index.ts'
+import {
+  decodeToolBodyId,
+  decodeToolInstanceId,
+  decodeToolInstant,
+  decodeToolRevision,
+  signBodyPermit,
+} from '@omne-harness/tool-contract/provider'
+import { stageArguments } from '../src/arguments-store.ts'
+import { stageDefinitions } from '../src/definition-writes.ts'
+import { createSqlToolBodyStore, createSqlToolLedgerStore } from '../src/index.ts'
+import { argumentsRefOf } from '../src/kept-text.ts'
+import { resolveTenant } from '../src/tenant.ts'
 import { openApp, TENANT_A, TENANT_B, type App } from './fixtures/app.ts'
 
 const opened: App[] = []
@@ -68,6 +79,7 @@ const TRANSIENT: readonly CommitRejectReason[] = [
   'domain_unavailable',
 ]
 const DEFINITE: readonly CommitRejectReason[] = [
+  'domain_quarantined',
   'field_missing',
   'unsupported_protocol',
   'participant_repeated',
@@ -117,6 +129,85 @@ describe('a ledger commit rejected before acceptance', () => {
       kind: 'complete',
       revision: '0',
       records: [],
+    })
+  })
+})
+
+describe('a write that goes before the ledger commit, or beside it, rejected before acceptance', () => {
+  const chunk = new Uint8Array([1])
+  const manifest = { chunks: 1, bytes: 1, digest: 'c'.repeat(64) }
+  const bodies = (a: App, storage: SqlStorage) => {
+    const permitKey = { secret: randomBytes(32) }
+    const store = createSqlToolBodyStore({
+      ...a.options,
+      storage,
+      permitKey,
+      clock: { now: () => decoded(decodeToolInstant('2026-11-10T00:00:00.000Z')) },
+    })
+    const permit = signBodyPermit(permitKey, {
+      tenant: TENANT_A,
+      call: callDomain.call,
+      body: decoded(decodeToolBodyId('body')),
+      instance: decoded(decodeToolInstanceId('instance')),
+      generation: '1',
+      deadline: decoded(decodeToolInstant('2026-11-10T00:01:00.000Z')),
+    })
+    return { store, permit }
+  }
+  const long = 'x'.repeat(2_000_000)
+  const refusedWrites = {
+    'a body chunk': (a, storage) => {
+      const { store, permit } = bodies(a, storage)
+      return store.put(permit, 0, chunk)
+    },
+    'the seal of a body': (a, storage) => {
+      const { store, permit } = bodies(a, storage)
+      return store.seal(permit, manifest)
+    },
+    'the removal of a body': (a, storage) => {
+      const { store, permit } = bodies(a, storage)
+      return store.delete(permit.claims)
+    },
+    'the arguments of a request': async (a, storage) => {
+      const at = await resolveTenant(a.options, TENANT_A)
+      if (at.kind !== 'ready') throw new Error(at.diagnostic)
+      const staged = await stageArguments(
+        { ...a.options, storage },
+        at.at,
+        { tenant: at.at.tenant, kind: 'call', name: 'call-1' },
+        [{ key: 'call', text: long, ...argumentsRefOf(long) }],
+      )
+      return staged.kind === 'failed' ? staged.commit : staged
+    },
+    'the text of a definition': async (a, storage) => {
+      const at = await resolveTenant(a.options, TENANT_A)
+      if (at.kind !== 'ready') throw new Error(at.diagnostic)
+      const staged = await stageDefinitions(
+        { ...a.options, storage },
+        at.at,
+        [{ digest: 'd'.repeat(64), adoption: 'long@1', text: long }],
+        0,
+        undefined,
+      )
+      return staged.kind === 'failed' ? staged.commit : staged
+    },
+  } satisfies Record<string, (a: App, storage: SqlStorage) => Promise<unknown>>
+
+  describe.each(Object.entries(refusedWrites))('%s', (_what, write) => {
+    it.each(TRANSIENT)('is unavailable for the transient reason %s, and says it', async reason => {
+      const a = await app()
+      expect(await write(a, refusing(a, reason, `said of ${reason}`))).toEqual({
+        kind: 'unavailable',
+        diagnostic: expect.stringContaining(`said of ${reason}`),
+      })
+    })
+
+    it.each(DEFINITE)('is rejected for the definite reason %s, and says it', async reason => {
+      const a = await app()
+      expect(await write(a, refusing(a, reason, `said of ${reason}`))).toEqual({
+        kind: 'rejected',
+        reason: expect.stringContaining(`said of ${reason}`),
+      })
     })
   })
 })

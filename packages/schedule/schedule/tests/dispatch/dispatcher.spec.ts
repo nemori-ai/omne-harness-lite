@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDispatcher } from '../../src/dispatch/dispatcher.ts'
+import { createJobCommands } from '../../src/dispatch/job-commands.ts'
 import { atRest } from '../../src/dispatch/rest.ts'
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
@@ -141,7 +142,10 @@ describe('waking the dispatcher', () => {
 
 describe('starting a Job directly', () => {
   const work = { kind: 'program', programRef: 'p', input: {} } as const
-  function direct(accepts?: () => Promise<unknown>) {
+  function direct(
+    accepts?: () => Promise<unknown>,
+    answer: unknown = { kind: 'committed', replayed: false },
+  ) {
     const commits: { kind: string }[] = []
     const asked: unknown[] = []
     const dispatcher = createDispatcher({
@@ -150,7 +154,7 @@ describe('starting a Job directly', () => {
         pending: async () => ({ kind: 'unavailable' }),
         commit: async (command: { kind: string }) => {
           if (command.kind !== 'beat') commits.push(command)
-          return { kind: 'committed', replayed: false }
+          return answer
         },
         job: async () => ({ kind: 'ok', value: null }),
       },
@@ -587,4 +591,49 @@ describe('a scope with nothing to watch and nothing owed', () => {
       expect(w.state.rounds).toBe(2)
     },
   )
+})
+
+describe('a command on a Job the store did not write', () => {
+  const work = { kind: 'program', programRef: 'p', input: {} } as const
+  const waiting = {
+    state: 'waiting',
+    stopState: 'none',
+    executionRef: null,
+    outcome: null,
+    reason: null,
+  }
+  const busy = { kind: 'unavailable', retryable: true, reason: 'domain queue_full' } as const
+  const answered = (over: Readonly<{ job?: unknown; commit?: unknown }>) => {
+    let wakes = 0
+    const commands = createJobCommands({
+      owner: { kind: 'tenant', tenantId: 't', ownerId: 'o' },
+      store: {
+        job: async () => over.job ?? { kind: 'ok', value: { revision: 1, facts: waiting } },
+        commit: async () => over.commit ?? { kind: 'committed', replayed: false },
+      },
+      executor: () => undefined,
+      time: { now: () => 0 },
+      wake: () => void (wakes += 1),
+    } as never)
+    return { commands, wakes: () => wakes }
+  }
+
+  it('a stop and a direct start say the store is unavailable and why, and wake nobody', async () => {
+    const w = answered({ commit: busy })
+    expect(await w.commands.cancel('job' as never)).toEqual(busy)
+    expect(await w.commands.startDirect(work, 'k')).toMatchObject(busy)
+    expect(w.wakes()).toBe(0)
+  })
+
+  it('a stop whose Job cannot be read was not asked for', async () => {
+    const w = answered({ job: busy })
+    expect(await w.commands.cancel('job' as never)).toEqual(busy)
+  })
+
+  it('a stop and a direct start whose commit may have landed stay unknown and wake the dispatcher', async () => {
+    const w = answered({ commit: { kind: 'unknown' } })
+    expect(await w.commands.cancel('job' as never)).toEqual({ kind: 'unknown' })
+    expect(await w.commands.startDirect(work, 'k')).toMatchObject({ kind: 'unknown' })
+    expect(w.wakes()).toBe(2)
+  })
 })

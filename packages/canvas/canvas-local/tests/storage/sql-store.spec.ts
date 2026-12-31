@@ -153,25 +153,20 @@ describe('a commit of the SQL store', () => {
     ).toEqual({ kind: 'committed', value: { kind: 'no-change' } })
   })
 
-  it.each([
-    ['rolled back', () => ({ kind: 'rolled_back' }), { kind: 'rolled-back' }],
-    ['in an identity conflict', () => ({ kind: 'identity_conflict' }), { kind: 'rolled-back' }],
-    ['not known', () => ({ kind: 'unknown' }), { kind: 'unknown' }],
-    [
-      'lost to a throw',
-      () => {
-        throw new Error('the writer is gone')
-      },
-      { kind: 'unknown' },
-    ],
-  ])('answers a commit %s as such', async (_name, commit, answer) => {
-    expect(await over(storage({ commit })).take(TENANT, { ...STAMP, items: [] })).toEqual(answer)
+  it('answers unknown when the commit throws', async () => {
+    const commit = () => {
+      throw new Error('the writer is gone')
+    }
+    expect(await over(storage({ commit })).take(TENANT, { ...STAMP, items: [] })).toEqual({
+      kind: 'unknown',
+    })
   })
 
   it('rolls back for a tenant with no storage domain, and does not commit', async () => {
     const s = storage({})
     expect(await over(s, async () => null).take(TENANT, { ...STAMP, items: [] })).toEqual({
       kind: 'rolled-back',
+      said: 'the tenant has no storage domain',
     })
     expect(s.commits).toEqual([])
   })

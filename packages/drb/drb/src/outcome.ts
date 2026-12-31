@@ -25,7 +25,10 @@ export const UNKNOWN: Outcome<never> = { kind: 'unknown' }
 export function uncommitted(
   answer: Exclude<StoreAnswer<unknown>, { kind: 'committed' }>,
 ): Outcome<never> {
-  return answer.kind === 'rolled-back' ? unavailable('the DRB storage did not commit') : UNKNOWN
+  if (answer.kind === 'unknown') return UNKNOWN
+  const { said, lasting } = answer
+  const reason = `the DRB storage did not commit${said === undefined ? '' : `: ${said}`}`
+  return { kind: 'basis-unavailable', reason, ...(lasting === true ? { lasting } : {}) }
 }
 
 export const unread = (
