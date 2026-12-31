@@ -248,9 +248,9 @@
 > tells which source, and which extension. A tool can raise a form card as well as an inquiry.
 
 - **形态**：对象
-- **出处**：[PF-008 §4 决策卡片](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-008-human-in-the-loop/design.md#决策卡片) · [§6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-008-human-in-the-loop/design.md#63-卡片自包含但要留得住溯源的路)（rev 7） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 10）
-- **注意 ①**：**一张卡片只能被答一次**，在会话里答还是在[池子](#ul-decision-pool--决策池--decision-pool)里答**都算数**，
-  **答完两处一起消失**——**同一张卡片有两套状态，人就再也不信任这个池子了**
+- **出处**：[PF-008 §4 决策卡片](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-008-human-in-the-loop/design.md#决策卡片) · [§6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-008-human-in-the-loop/design.md#63-卡片自包含但要留得住溯源的路)（rev 7） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 11）
+- **注意 ①**：**一张卡片只能被答一次**，在会话里答还是在[池子](#ul-decision-pool--决策池--decision-pool)里答，或从[绑定的外部账号](subjects-and-ownership.md#ul-bound-outside-account--绑定的外部账号--bound-outside-account)上答那几类写明可以的卡，**都算数**，
+  **答完各处一起消失**——**同一张卡片有两套状态，人就再也不信任这个池子了**
 - **注意 ②**：**「在会话里答」指的是在会话里那张卡片上答，不是发一条消息**。
   **答复只在卡片上做，消息永远是消息**——这消解了「等待期间用户发来的话是答复还是新交代」这个歧义
 - **注意 ③**：**卡片要让人看出「答了它会解除什么」**——同一个会话可能有好几张卡片悬着，
@@ -272,7 +272,7 @@
 > module that knows the kind renders it in its own way).
 
 - **形态**：属性
-- **出处**：[人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 10）
+- **出处**：[人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 11）
 - **别混**：不是卡片的选项，也不是卡上说明「谁在问、六档各管多大」的那部分——那些由系统生成，每张放行卡片都一样
 - **注意 ①**：**实现方没提供、或这一次给不出时，卡片照常发出**；给不出时卡上写明；详情的毛病不挡问人
 - **注意 ②**：**它在问人的那一刻算一次，随卡片保存**；重看同一张卡片看到的是同一份
@@ -295,7 +295,7 @@
 > is guessed.
 
 - **形态**：属性
-- **出处**：[官方工具：动作放行与环境准入](../../product/official-tools/design.md#动作放行与环境准入)（rev 39） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 10）
+- **出处**：[官方工具：动作放行与环境准入](../../product/official-tools/design.md#动作放行与环境准入)（rev 39） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 11）
 - **别混**：不是[放行详情](#ul-release-detail--放行详情--release-detail)——详情讲这一次要做什么，只给人看；放行目标参加判断与核对。也不是[秘密去处](#ul-secret-destination--秘密去处--secret-destination)——去处管一个秘密值可以填进哪里，由消费它的设施另核
 - **注意 ①**：**有放行目标不等于持续授权按目标给**：一项权限声明了自己带目标，卡片上有持续效果的四档才只管这个目标
 - **注意 ②**：**目标变了，动作不执行**：人作答之后变了，这次不执行；执行到一半变了，后面的步骤不做。这不是再判一次许不许
@@ -2018,7 +2018,7 @@
 > **EN**: A kind of decision card. The tool that raises it lists several fields for a person to fill in at once, and the person fills them in on the card and submits. Each field has a name, a description and a kind, and a field can be a secret field. Its answer gives, for each field, a value, a secret reference, or nothing. As with any other card, the person can submit free text instead, or decline.
 
 - **形态**：变体（父：[决策卡片](#ul-decision-card--决策卡片--decision-card)）
-- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 10）
+- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 11）
 - **别混**：不是[问询](#ul-inquiry--问询--inquiry)。问询一个问题一张卡，给候选项；表单卡一张卡多个字段，可以带加密字段
 
 ### UL-secret-field · 加密字段 · Secret Field
@@ -2028,7 +2028,7 @@
 > **EN**: A mark on one field of a form card. The field's value goes to the secret custody. It does not enter the card's answer, the session history, or anything given to the model, and the answer keeps only a secret reference. The card's issuer can set the mark, and the person can set it on a field the issuer left unmarked. The person cannot remove a mark the issuer set.
 
 - **形态**：属性
-- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 10）
+- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 11）
 - **注意**：有加密字段的表单卡必须写明[秘密去处](#ul-secret-destination--秘密去处--secret-destination)
 
 ### UL-secret-reference · 秘密引用 · Secret Reference
@@ -2038,7 +2038,7 @@
 > **EN**: An opaque token that stands in for a secret value in answers and tool parameters. It points to one value in the secret custody: the value of one secret field in one submission of a form card, or a value kept under the tenant. Whoever holds the token cannot read the value. Only the facility that consumes it takes the value, and only at its secret destination.
 
 - **形态**：属性
-- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 10）
+- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 11）
 - **注意**：指到一次提交的那一种只在卡片所属的那项工作还在时有效，工作结束后值被删除，引用失效
 - **别混**：不是[模型凭据](capabilities-and-composition.md#ul-model-credential--模型凭据--model-credential)或 MCP 凭据。那两样是秘密设置项，由人在设置里配（[资产与规则：配置资产的行为](../../product/assets-and-rules/design.md#配置资产的行为同时守住权限上界)（rev 16））
 
@@ -2049,7 +2049,7 @@
 > **EN**: Where a secret value may be used. It is fixed when the form card is registered and written on the card, so the person sees it before filling the card in. A secret reference can be taken only at its destination, and a mismatch is refused. The kinds of destination are a closed set: one website origin in the browser.
 
 - **形态**：属性
-- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 10）
+- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 11）
 - **注意**：去处只收紧秘密能去的地方。一次动作许不许，仍由放行判断在发起点判
 
 ### UL-result-view · 结果界面 · Result View
@@ -2073,5 +2073,45 @@
 - **形态**：属性
 - **出处**：[回来之后，在一个面板上看和处置](../../product/notifications/design.md#j-no02)（rev 10）
 - **别混**：不是通知的对象。对象说这条关于什么，订阅的范围按它判；归处只管摆在哪一块，不影响送给谁、多急
+
+### UL-im-exchange · IM 往来 · IM Exchange
+
+> **中**：一个人的助理在公司 IM 上与同事谈的一件事：一个话题，一个人的私聊，或没有话题的群里同一个人说的、互相引用的那一串。由租户、[IM 账号](#ul-im-account--im-账号--im-account)、在哪、哪一段这四样指明；它有自己的状态（它在谈、你接手、停了、谈完了），同一时刻至多由一段对话来答。
+>
+> **EN**: One matter that a person's assistant talks over with colleagues on the company's IM platform: a topic, a private talk with one person, or, in a group without topics, the run of messages that quote one another or come from one person. Tenant, IM account, place and run name it. It has a state of its own (talking, taken over, stopped, over), and at most one session answers in it at a time.
+
+- **形态**：对象
+- **出处**：[一段往来](../../product/im/design.md#exchange)（rev 1）
+- **别混**：不是[会话](agent-runtime-loop.md#ul-session--会话--session)。往来在平台上，会话在系统里；换人接手、谈完再来，往来还是那一段
+
+### UL-im-reply-brief · 代答说明 · Reply Brief
+
+> **中**：人写给助理的一份说明，管 IM 上的一个群或一个人：来找时能说什么、不能说什么，给它看哪个工作区，另外能替人查哪几样。没有它，助理不替人答话。
+>
+> **EN**: What a person writes for the assistant about one group or one person on the IM platform: what may and may not be said when they come, which workspace it may read, and which few look-ups it may make for them. Without one, the assistant does not answer in the person's name.
+
+- **形态**：对象
+- **出处**：[代答说明](../../product/im/design.md#reply-brief)（rev 1）
+- **别混**：不是权限。「这个群可以自己回」是一条带目标的权限取值，不写在它里面；它写的「先问我」只是给 agent 看的话。也不是[通话委托](#ul-live-delegation--通话委托--live-delegation)
+
+### UL-im-account · IM 账号 · IM Account
+
+> **中**：租户持有的一份资产，写明助理在一家 IM 平台上用哪个应用的身份收发：由哪个[IM 收发](#ul-im-provider--im-收发--im-provider)去连、它要的选项、要人填的密钥叫什么。
+>
+> **EN**: An asset a tenant holds that says under which application identity the assistant sends and receives on one IM platform: which IM provider connects, the options it takes, and the names of the secrets a person fills in.
+
+- **形态**：对象
+- **出处**：[公司接什么](../../product/im/design.md#connect)（rev 1）
+- **别混**：不是[绑定的外部账号](subjects-and-ownership.md#ul-bound-outside-account--绑定的外部账号--bound-outside-account)。那一个说平台上的谁是本人，这一个是助理自己的身份
+
+### UL-im-provider · IM 收发 · IM Provider
+
+> **中**：把一家 IM 平台的消息翻成统一的形状、把要发的话交给那家平台的一份实现，放在 `im.providers` 上，附一张能力表说自己做得了什么。
+>
+> **EN**: An implementation, placed on `im.providers`, that turns the messages of one IM platform into the common shape and gives that platform what is to be sent, with a table of what it is able to do.
+
+- **形态**：对象
+- **出处**：[各家差得很大](../../product/im/design.md#capabilities)（rev 1）
+- **别混**：不是通知的投递渠道。渠道单向往外送；它收也发，还答得出一条发没发出去
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
