@@ -545,7 +545,7 @@ flowchart LR
 | 租户事务域登记 | `tenantDomainRegistration` | 端口由 governance 行声明，session-storage 行提供；只有 governance 行在租户层设置读写面准入调用者之后按调用读取。登记幂等，不授予任何读写权。 |
 | 会话列表变更通知 | `sessionListChanges` | session-storage 行提供；只有 session-access 行按调用现取，用来答观察 `observe-sessions`。通知只带租户，不授予任何读权：订阅者照常再读一次列表。 |
 | 租户登记通知 | `tenantRegistrations` | session-storage 行提供；只有 governance 行订阅，用来把登记成功的租户排进它的后台队列。通知只带租户，不带治理的词，不授予任何读写权；订阅者抛出不影响登记的结果。 |
-| 会话权限写入后端 | `sessionPermissionBackend` | 由 governance 行提供；session-storage 在提交权限配值时按调用读取。后端给出 Session 提交的依据计划，不授予写权限。 |
+| 会话权限写入后端 | `sessionPermissionBackend` | 由 governance 行提供；session-storage 在提交权限配值时按调用读取。后端给出 Session 提交的依据计划，不授予写权限。一条配值依据哪个设置目标，由登记的那份权限声明算出，与判断一次调用时读的是同一条规则，不到设置视图里找；声明对不上、声明指向不止一处、租户不符或组织来源缺失时答不可用。 |
 | 当前 Tool 权限依据 | `currentToolPermission` | governance 行提供，authorization 按调用读取；原 Session 工作主体及租户资格核验先于租户懒安装。只读当前依据，不发执行许可。 |
 | 治理装配权威 | `governanceDirectoryPrincipals`、`governanceInstallationPrincipals`、`standingReservations`、`standingDestinationResolver` | 目录与安装主体的独立窄签发能力归入口，只给 governance；保留端口归 identity；结算 resolver 归 governance，identity 按调用读取 |
 | 秘密保管 | `settingsSecretCustody` | `secret-custody` 行；`settings` 行 `inject`，`tool-bindings` 行按调用读取（Web 附着；Browser 登录时列出与记住账号），`tool-records` 行按调用读取（表单卡的加密值），`browser-access` 行按调用读取（浏览器记住的账号与共用的登录状态），`execution-host` 行按调用读取（把记住的账号经秘密引用填进页面；租户共用的登录状态的存、取与清除） |
