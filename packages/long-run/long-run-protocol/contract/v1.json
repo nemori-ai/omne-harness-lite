@@ -1,6 +1,6 @@
 {
   "digests": {
-    "1": "sha256:729ebe8362af7c58f4932bbe1562fdb45e59ccf085e2cf54b6f472656bbbfca0"
+    "1": "sha256:1cddb29dd549bf19576b1870b2d68f98a4a2192dd4b31d5a64a1017c9dc092cc"
   },
   "major": 1,
   "name": "long-run",
@@ -271,7 +271,27 @@
                                     "kind": "one-of",
                                     "rules": [
                                       {
-                                        "kind": "string"
+                                        "fields": {
+                                          "by": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                "person",
+                                                "answered",
+                                                "closed",
+                                                "others",
+                                                "self",
+                                                "time"
+                                              ]
+                                            }
+                                          },
+                                          "why": {
+                                            "rule": {
+                                              "kind": "string"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
                                       },
                                       {
                                         "kind": "null"

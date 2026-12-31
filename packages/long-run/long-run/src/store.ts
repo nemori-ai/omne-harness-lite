@@ -30,7 +30,6 @@ export interface LongRunStore {
   load(tenant: string, line: string, operation: string | null): Promise<StoreRead<Loaded>>
   version(tenant: string, line: string): Promise<StoreRead<number>>
   write(tenant: string, command: WriteCommand): Promise<StoreAnswer<WriteResult>>
-  /** The words of the person with these numbers, those with an outcome as well, in their order. */
   words(tenant: string, line: string, from: number, to: number): Promise<StoreRead<readonly Item[]>>
   lines(tenant: string): Promise<StoreRead<readonly string[]>>
   owing(tenant: string, now: string): Promise<StoreRead<Owing>>

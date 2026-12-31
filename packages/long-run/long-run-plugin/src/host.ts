@@ -63,7 +63,6 @@ export type LongRunHost = Readonly<{
     ctx: Context,
     asked: Readonly<{ tenant: TenantId; session: string; allowed: LiftAllowed }>,
   ): Promise<Lifted>
-  /** Acts for the tenant a login is a member of. */
   actForMember(ctx: Context): AccessIdentity['actFor']
   referenceOf(call: Call): string | undefined
   stopCall(

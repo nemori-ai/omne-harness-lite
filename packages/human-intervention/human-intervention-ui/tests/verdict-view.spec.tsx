@@ -205,6 +205,22 @@ describe('自己的话、不回答与「这一类动作」', () => {
     expect((await fake.next('submit-reply')).body).toMatchObject({ reply: { kind: 'decline' } })
   })
 
+  it('the fold stands open from the start where the only refusal is in it, and is closed where one is outside', async () => {
+    const item = releaseItem()
+    const question = item.card.question
+    if (question.kind !== 'release') throw new Error('a release fixture')
+    const options = question.options
+      .filter(({ id }) => id !== 'deny-once')
+      .map(each => ({ ...each, offered: true }))
+    await listed([{ ...item, card: { ...item.card, question: { ...question, options } } }])
+    expect(footNames()).toEqual(['本次放行'])
+    expect(button('这一类动作').getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('radio', { name: /始终禁止/u })).toBeTruthy()
+    cleanup()
+    await listed([offering(...ALL)])
+    expect(button('这一类动作').getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('a lasting option chosen in 这一类动作 turns the buttons into 取消 and an armed one that says its name', async () => {
     const fake = await listed([offering(...ALL)])
     fireEvent.click(button('这一类动作'))

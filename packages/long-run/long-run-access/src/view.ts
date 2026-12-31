@@ -1,6 +1,9 @@
 import {
+  ANSWERED_IN_WORDS,
+  CLOSED_UNANSWERED,
   itemIdOf,
   standsOf,
+  type Ask,
   type Page,
   type Row,
   type SaidPage,
@@ -23,8 +26,15 @@ function waitsOf(wait: Wait): string {
   }
 }
 
+function backOf({ standing }: Ask): LongRunAskView['back'] {
+  if (standing.kind !== 'open' || standing.back === null) return null
+  const { by, why } = standing.back
+  if (why === ANSWERED_IN_WORDS) return { by: 'answered', why }
+  return why === CLOSED_UNANSWERED ? { by: 'closed', why } : { by, why }
+}
+
 function askOf(row: Row): LongRunAskView {
-  const { says, was, next, standing } = row.ask
+  const { says, was, next } = row.ask
   const met = row.with === 'nobody' ? row.evidence : null
   return {
     id: row.id,
@@ -33,7 +43,7 @@ function askOf(row: Row): LongRunAskView {
     next,
     with: row.with,
     waits: 'wait' in row ? waitsOf(row.wait) : null,
-    back: standing.kind === 'open' && standing.back !== null ? standing.back.why : null,
+    back: backOf(row.ask),
     met: met === null ? null : { saw: met.saw, again: met.again },
   }
 }

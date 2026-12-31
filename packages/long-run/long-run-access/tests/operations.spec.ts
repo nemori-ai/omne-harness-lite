@@ -154,11 +154,9 @@ describe('looking', () => {
     const of = await kept()
     of.othersChange('docs/CHANGELOG.md')
     const read = (await of.run('read-line')) as {
-      body: { line: { asks: { id: string; back: string | null }[]; items: unknown[] } }
+      body: { line: { asks: { id: string; back: unknown }[]; items: unknown[] } }
     }
-    expect(read.body.line.asks.find(({ id }) => id === 'R5')?.back).toContain(
-      'was changed by others',
-    )
+    expect(read.body.line.asks.find(({ id }) => id === 'R5')?.back).toMatchObject({ by: 'others' })
     expect(read.body.line.items[1]).toEqual({ id: 'C1', kind: 'change', says: 'docs/CHANGELOG.md' })
   })
 
@@ -192,6 +190,34 @@ describe('looking', () => {
       UNAVAILABLE,
     ])
   })
+})
+
+it.each([
+  [
+    'answered',
+    'the person answered where they talk',
+    (of: Awaited<ReturnType<typeof kept>>) =>
+      of.registry.longRuns.record(of.caller, {
+        session: LINE,
+        operation: 'agent-answers',
+        recording: { words: 'new', answers: ['R2'] },
+      }),
+  ],
+  [
+    'person',
+    'they said what they want on the card',
+    (of: Awaited<ReturnType<typeof kept>>) =>
+      of.registry.longRuns.answered(of.caller, {
+        session: LINE,
+        call: 'call-ask',
+        replies: [{ ask: 'R2', reply: { kind: 'said', what: '邮箱' } }],
+      }),
+  ],
+] as const)('an ask that is back says it is %s: %s', async (by, _why, act) => {
+  const of = await kept()
+  await act(of)
+  const read = (await of.run('read-line')) as { body: { line: { asks: { back: unknown }[] } } }
+  expect(read.body.line.asks[1]?.back).toMatchObject({ by })
 })
 
 describe('opening', () => {

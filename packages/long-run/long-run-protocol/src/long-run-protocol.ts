@@ -18,19 +18,23 @@ const list = <const R extends Rule>(item: R) => ({ kind: 'array', item }) as con
 
 const empty = ruleCodec(object({}))
 
-/** One thing the person wants. `with`: whose hands it is in; `nobody`: it is met. */
+/** One thing the person wants. `was`: what it said before. `with`: whose hands it is in; `nobody`: it is met. `waits`: the question, the moment or the event it waits for. `met`: what was seen, and how anybody can look again; null, nobody can. */
 const ask = object({
   id: { rule: text },
   says: { rule: words },
-  /** What it said before it was put another way. */
   was: { rule: nullable(words) },
   next: { rule: nullable(words) },
   with: { rule: literal('agent', 'person', 'time', 'event', 'nobody') },
-  /** The question, the moment or the event it waits for. */
   waits: { rule: nullable(words) },
-  /** Why it is open again. */
-  back: { rule: nullable(words) },
-  /** What was seen when it was met, and how anybody can look again: null, nobody can. */
+  /** Why it is open again. `answered`, `closed`: the person answered in the conversation, or their question went away without an answer; there `why` is for a log, not for a person. */
+  back: {
+    rule: nullable(
+      object({
+        by: { rule: literal('person', 'answered', 'closed', 'others', 'self', 'time') },
+        why: { rule: words },
+      }),
+    ),
+  },
   met: { rule: nullable(object({ saw: { rule: words }, again: { rule: nullable(words) } })) },
 })
 /** A word of the person or a change others made that has no outcome yet. `says` null: it cannot be read now. */
@@ -48,19 +52,16 @@ const told = object({
 const line = object({
   openedBy: { rule: literal('person', 'agent') },
   openedAt: { rule: text },
-  /** Those that are not met first, in the order they were asked. */
   asks: { rule: list(ask) },
   items: { rule: list(item) },
-  /** How many words the person said, those before it was opened counted as they stand in the book. */
   words: { rule: count },
   told: { rule: told },
 })
+/** One word of the person. `opening`: it stands for everything said before the agent opened the book. `became`: the asks it went into and what was said of it besides; null, it has no outcome yet. */
 const said = object({
   id: { rule: text },
   says: { rule: nullable(words) },
-  /** It stands for everything said before the agent opened the book. */
   opening: { rule: flag },
-  /** The asks it went into and what was said of it besides; null: it has no outcome yet. */
   became: {
     rule: nullable(object({ asks: { rule: list(text) }, note: { rule: nullable(words) } })),
   },
@@ -81,7 +82,6 @@ export const longRunProtocol = defineProtocol({
       limit: 'small',
       body: ruleCodec(object(where)),
       outcomes: {
-        /** Null: this conversation has no book. */
         succeeded: ruleCodec(object({ line: { rule: nullable(line) } })),
       },
     },
@@ -94,7 +94,6 @@ export const longRunProtocol = defineProtocol({
         succeeded: ruleCodec(
           object({
             said: { rule: list(said) },
-            /** What to ask for next; null: there is nothing before these. */
             before: { rule: nullable(number) },
           }),
         ),

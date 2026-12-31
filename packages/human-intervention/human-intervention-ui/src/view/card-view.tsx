@@ -319,6 +319,7 @@ function Answer({
             <Fold
               label="这一类动作"
               held={lasting.some(option => optionValue(option.id) === chosen)}
+              startsOpen={onlyLastingRefusal(lasting, question.options)}
             >
               {lasting.map(option => (
                 <Row key={option.id} option={option} />
@@ -352,13 +353,21 @@ export function lastingChosen(options: readonly ReleaseOption[], choice: Draft['
   )
 }
 
-/** A quiet fold of answer rows; it stays open while one of its rows is chosen. */
+/** Where nothing outside the fold refuses, the refusal inside it is not left for the person to find. */
+const onlyLastingRefusal = (
+  lasting: readonly ReleaseOption[],
+  options: readonly Readonly<{ id: string; role?: 'approve' | 'reject' }>[],
+): boolean =>
+  lasting.some(({ role }) => role === 'reject') &&
+  !options.some(option => option.role === 'reject' && !lasting.some(({ id }) => id === option.id))
+
 function Fold({
   label,
   held,
+  startsOpen,
   children,
-}: Readonly<{ label: string; held: boolean; children: ReactNode }>) {
-  const [open, setOpen] = useState(false)
+}: Readonly<{ label: string; held: boolean; startsOpen: boolean; children: ReactNode }>) {
+  const [open, setOpen] = useState(startsOpen)
   return (
     <Disclosure
       label={label}

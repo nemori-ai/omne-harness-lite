@@ -2,9 +2,15 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 import { sessionProtocol } from '@omne-harness/session-protocol'
-import { partsOn } from '@omne-harness/shell-contract'
+import { attachWhile, needPoint, partsOn } from '@omne-harness/shell-contract'
+import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { serveProtocol } from '@omne-harness/shell-contract/testing'
-import { sessionUiModule } from '../src/cordis.ts'
+import {
+  sessionNewChoices,
+  sessionsCreatedKey,
+  sessionUiModule,
+  sessionVerbs,
+} from '../src/cordis.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { listed, listPage } from './fixtures/frames.ts'
 import { mountModule, startShell } from './fixtures/shell.tsx'
@@ -81,6 +87,39 @@ it('新建会话：把对话页切到前面', async () => {
   await settle()
   fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
   expect(shell.navigated).toEqual(['conversation'])
+})
+
+it('别的模块能往新建那一行和「⋯」里放东西；人在这里建成一个新会话，告诉要听的模块一次', async () => {
+  const fake = createFakeClient()
+  const { root, shell } = await mountModule(fake.client, TENANT)
+  const made: [string, string][] = []
+  await root.plugin(
+    defineUiModule({
+      name: 'listens',
+      needs: { created: needPoint(sessionsCreatedKey) },
+      apply(own, { created }) {
+        sessionNewChoices.contribute(own, { id: 'x', order: 0, render: () => <p>下一个的选项</p> })
+        sessionVerbs.contribute(own, {
+          id: 'x',
+          order: 0,
+          render: ({ subject }) => <p>{`动作 ${subject.session}`}</p>,
+        })
+        return attachWhile(created, source =>
+          source.subscribe((tenant, session) => void made.push([tenant, session])),
+        )
+      },
+    }),
+  )
+  await settle()
+  expect(screen.getByText('下一个的选项')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
+  ;(await fake.next('create-session')).answer({
+    outcome: 'succeeded',
+    body: { session: 'ses_new', recovered: false },
+  })
+  await settle()
+  expect(made).toEqual([[TENANT, 'ses_new']])
+  expect(shell.items('attached').map(item => item.anchor)).toContain('session.verbs')
 })
 
 it('列表与对话共用一个模型：在列表里打开的会话，对话页读它的历史', async () => {

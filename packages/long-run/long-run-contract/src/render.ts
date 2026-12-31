@@ -93,7 +93,6 @@ export function openBlock(book: Book, quotes: Quotes, now: string): OpenBlock {
 }
 
 export type Told = Readonly<{ asked: AskedBlock; open: OpenBlock }>
-/** Both blocks of one book: the agent is told these, and a person who looks is shown the same. */
 export const toldOf = (book: Book, quotes: Quotes, now: string): Told => ({
   asked: askedBlock(book, now),
   open: openBlock(book, quotes, now),

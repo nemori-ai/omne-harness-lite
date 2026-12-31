@@ -36,6 +36,9 @@ export type Recording = Readonly<{
 }>
 export type Proof = Readonly<{ ask: AskId; evidence: Evidence }>
 
+export const ANSWERED_IN_WORDS = 'the person answered in the conversation'
+export const CLOSED_UNANSWERED = 'the question was closed without an answer'
+
 const OPEN: Standing = { kind: 'open', back: null }
 
 function draftOf(book: Book) {
@@ -126,7 +129,7 @@ function apply(draft: Draft, given: Recording, at: string): readonly string[] {
 }
 
 function answeredInWords(ask: Ask): Ask {
-  const back = { by: 'person', why: 'the person answered in the conversation' } as const
+  const back = { by: 'person', why: ANSWERED_IN_WORDS } as const
   return { ...ask, standing: { kind: 'open', back } }
 }
 
@@ -168,15 +171,6 @@ function becameOf(given: Recording, added: readonly Ask[], lets: readonly (Ask |
     .filter(part => part !== '')
     .join('; ')
 }
-
-const NUMBERS = /^R\d+(?: R\d+)*$/u
-/** What a word or a change became, read back: the asks it went into, and what was said of it besides. */
-export function landingOf(became: string): Landing {
-  const [first = '', ...rest] = became.split('; ')
-  if (!NUMBERS.test(first)) return { asks: [], note: became === '' ? null : became }
-  return { asks: first.split(' ') as AskId[], note: rest.length === 0 ? null : rest.join('; ') }
-}
-export type Landing = Readonly<{ asks: readonly AskId[]; note: string | null }>
 
 export const letsOf = (
   given: Pick<Recording, 'changes' | 'drops'>,
@@ -274,7 +268,7 @@ export const askingCalls = ({ asks }: Pick<Book, 'asks'>): readonly string[] =>
 
 /** Every ask whose question was closed without an answer is with the agent again: nobody can answer it any more. */
 export function forsake(book: Book, ended: readonly string[]): Book {
-  const back = { by: 'person', why: 'the question was closed without an answer' } as const
+  const back = { by: 'person', why: CLOSED_UNANSWERED } as const
   return {
     ...book,
     asks: book.asks.map(ask =>

@@ -310,6 +310,47 @@ describe('the 后台 item of the side area (C26)', () => {
   })
 })
 
+it('a tab its owner says is empty for this session is not shown, and comes when it no longer is', () => {
+  const idle = storeWith({ kind: 'listed', calls: [] }).store
+  const listeners = new Set<() => void>()
+  let isHidden = true
+  const standing = {
+    get: () => ({
+      subscribe: (_tenant: string, _session: string, listener: () => void) => {
+        listeners.add(listener)
+        return () => void listeners.delete(listener)
+      },
+      isHidden: (_tenant: string, session: string, tab: string) =>
+        isHidden && session === 's' && tab === 'notes',
+    }),
+    subscribe: () => () => undefined,
+  }
+  const held = standing.get()
+  const others = [
+    { id: 'notes', label: '笔记', node: <p>notes</p> },
+    { id: 'files', label: '文件', node: <p>files</p> },
+  ]
+  const { unmount } = render(
+    <SideWithBackground
+      entries={others}
+      store={idle}
+      standing={{ ...standing, get: () => held }}
+      tenant="t"
+      session="s"
+      detail={() => null}
+    />,
+  )
+  expect(screen.queryByText('notes')).toBeNull()
+  expect(screen.getByText('files')).toBeTruthy()
+  isHidden = false
+  act(() => {
+    for (const listener of listeners) listener()
+  })
+  expect(screen.getByRole('button', { name: '笔记' })).toBeTruthy()
+  unmount()
+  expect(listeners.size).toBe(0)
+})
+
 describe('when the last call in the background ends (C26)', () => {
   it('后台 stays for this session and says it is empty; another session has none', () => {
     const others = [{ id: 'notes', label: '笔记', node: <p>notes</p> }]
