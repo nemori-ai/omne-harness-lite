@@ -9,6 +9,7 @@ import type {
 } from '@omne-harness/model-contract'
 import type { RouteAccounting } from '../config.ts'
 import type { PiChatBinding } from '../family.ts'
+import type { FactSource } from '../provenance.ts'
 import { recordAdoption } from '../family-table.ts'
 import { sameAdoption } from '../engine-request.ts'
 import { isPositiveInteger } from '../limits.ts'
@@ -42,6 +43,8 @@ export type MessagesBindingInput = Readonly<{
   /** What the profile declares of one whole request; absent, the deployment default or no limit applies. */
   requestBytes?: number
   imageCount?: number
+  /** What showed that the cache keeps the history of each effort apart: another effort reads the tools and the system alone. */
+  historyPerEffort?: FactSource
   /** The tool that reads a video; absent, a request with a video is unsupported. */
   reader?: MediaReaderBinding
   release(): Promise<void>
@@ -127,6 +130,7 @@ export function bindMessages(input: MessagesBindingInput): PiChatBinding {
     adoption,
     mediaLimits,
     ...keptOf(record.wire.cache),
+    ...(input.historyPerEffort === undefined ? {} : { historyPerEffort: true as const }),
     ...(input.requestBytes === undefined ? {} : { requestBytes: input.requestBytes }),
     ...(input.imageCount === undefined ? {} : { imageCount: input.imageCount }),
     counting: meter.instance.basis,

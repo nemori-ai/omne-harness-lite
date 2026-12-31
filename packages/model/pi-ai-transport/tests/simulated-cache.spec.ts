@@ -4,7 +4,11 @@ import type { WireBlocks } from '../src/wire-prefix.ts'
 
 // A request of `count` blocks whose block at each position is named by `text`: two requests share a prefix
 // as far as their names agree. Every block is ten bytes.
-function wireOf(count: number, text: (at: number) => string = at => `b${String(at)}`): WireBlocks {
+function wireOf(
+  count: number,
+  text: (at: number) => string = at => `b${String(at)}`,
+  system = 0,
+): WireBlocks {
   const digests = ['start']
   for (let at = 1; at <= count; at += 1) digests.push(`${digests[at - 1] ?? ''}/${text(at)}`)
   return {
@@ -12,7 +16,7 @@ function wireOf(count: number, text: (at: number) => string = at => `b${String(a
       blocks: count,
       whole: digests[count] ?? 'start',
       tools: { blocks: 0, digest: 'start' },
-      system: { blocks: 0, digest: 'start' },
+      system: { blocks: system, digest: digests[system] ?? 'start' },
       marks: [],
       bytes: String(count * 10),
     },
@@ -123,6 +127,23 @@ describe('an upstream that caches by explicit marks, as measured on 2026-12-07',
     expect(short.send({ wire: wireOf(9), marks: [mark(9, FIVE_MINUTES)], now: SECOND }).read).toBe(
       8,
     )
+  })
+
+  it('reads the tools and the system alone of what a request of another effort wrote, and all of what one of its own did', () => {
+    const upstream = createUpstreamCache()
+    const send = (count: number, now: number, effort?: string | null) =>
+      upstream.send({
+        wire: wireOf(count, undefined, 3),
+        marks: [mark(3), mark(count)],
+        now: now * SECOND,
+        ...(effort === undefined ? {} : { effort }),
+      })
+    send(8, 0)
+    expect(send(9, 1, 'low')).toEqual({ read: 3, written: [mark(9)], best: 3 })
+    expect(send(10, 2, 'low')).toEqual({ read: 9, written: [mark(10)], best: 9 })
+    expect(send(10, 3, 'high').read).toBe(3)
+    // A request that names none is of the effort of the first, which named none either.
+    expect(send(9, 4, null).read).toBe(8)
   })
 
   it('keeps an entry of an hour for an hour', () => {

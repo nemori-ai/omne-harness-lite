@@ -1,8 +1,11 @@
+import { commitAnswer } from '@omne-harness/sql-contract'
 import { equal, json } from './encoding.ts'
 import { operationBindingSchema, type OperationBinding } from './schema.ts'
 import { terminalKey } from './terminal-record.ts'
 import type { SettingsSqlTerminalOptions, SettingsSqlTerminalResult } from './terminal-schema.ts'
 import { CATALOG_TERMINAL, catalogTerminalSchema } from './catalog-terminal-schema.ts'
+
+const unavailable = (diagnostic: string) => ({ kind: 'unavailable', diagnostic }) as const
 
 export function createCatalogTerminals(options: SettingsSqlTerminalOptions) {
   return {
@@ -32,18 +35,23 @@ export function createCatalogTerminals(options: SettingsSqlTerminalOptions) {
             },
           ],
         })
-        if (result.kind === 'identity_conflict') return { kind: 'conflict' }
-        if (result.kind !== 'committed') return { kind: 'unavailable' }
+        const answer = commitAnswer(result)
+        // The seal has one identity for one capture, so one whose outcome is not known is made again.
+        if (answer.kind !== 'settled')
+          return answer.kind === 'not-done' && answer.reason === 'identity_conflict'
+            ? { kind: 'conflict' }
+            : unavailable(answer.said)
+        if (answer.receipt.kind !== 'committed') return unavailable('the seal was rolled back')
         const terminal = catalogTerminalSchema.safeParse(
-          result.responses.find(r => r.participant === CATALOG_TERMINAL.participant)?.reply
+          answer.receipt.responses.find(r => r.participant === CATALOG_TERMINAL.participant)?.reply
             .response,
         )
-        if (!terminal.success) return { kind: 'unavailable' }
+        if (!terminal.success) return unavailable('the terminal cannot be read')
         return equal(terminal.data.binding, binding)
           ? { kind: 'terminal', terminal: terminal.data }
           : { kind: 'conflict' }
       } catch {
-        return { kind: 'unavailable' }
+        return unavailable('the seal failed')
       }
     },
   }

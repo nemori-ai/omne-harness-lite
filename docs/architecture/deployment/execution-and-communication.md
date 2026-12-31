@@ -88,7 +88,7 @@ Agent 等待模型、工具或人工决定时，应释放不再使用的活跃�
 
 凭据计算在执行前检查三项。它们是参数上限、同时进行的份数，以及由参数推导的内存乘以在途份数。队列长度是另设的受理上限。它不是这份内存。图像在解码开始时拒绝超限。硬边界包括格式允许列表、最大宽度、最大高度、解码后的最大字节、同时解码的份数和在途字节。`content-block` 只判断封闭块。图像的证据平台由该 profile 写明操作系统和 native 库的名字与版本。profile 未写明这两者时，没有可接受的图像数字预算。
 
-受理检查返回第一个失败原因，然后停止。它不返回原因列表。SQLite 提供者的 `commit` 按此顺序检查：`field_missing`、`participant_repeated`、`facts_not_json`、`unsupported_protocol`、`command_limit`、`queue_full`、`writer_not_current`、`combination_unregistered`、`participant_not_in_combination`。`queue_full` 时不发送，也不增加预留。
+受理检查返回第一个失败原因，然后停止。它不返回原因列表。SQLite 提供者的 `commit` 按此顺序检查：`field_missing`、`participant_repeated`、`facts_not_json`、`unsupported_protocol`、`command_limit`、`queue_full`、`combination_unregistered`、`participant_not_in_combination`。`queue_full` 时不发送，也不增加预留。
 
 ### 机器画像与自适应
 

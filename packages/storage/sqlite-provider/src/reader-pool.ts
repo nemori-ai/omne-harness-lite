@@ -7,7 +7,7 @@ import type {
 } from '@omne-harness/sql-contract'
 import type { SqliteStorageConfig } from './config.ts'
 import type { Domains, Lifecycle, VerifiedDomain } from './domains.ts'
-import { decodeScope, scopeKey } from './fields.ts'
+import { decodeScope, refusedText, scopeKey } from './fields.ts'
 import { ReaderClient } from './reader-client.ts'
 import type { WriteBarrier } from './write-barrier.ts'
 import type { HandlerSpec, ReaderReply } from './worker/reader-protocol.ts'
@@ -45,7 +45,7 @@ export type LiveReader = Readonly<{
 
 const unavailable = (
   reason: Exclude<ReadUnavailableReason, 'invalid'>,
-  diagnostic: string = reason,
+  diagnostic: string = refusedText(reason),
 ): ReadOutcome => ({ kind: 'unavailable', reason, diagnostic })
 
 const READ_REFUSAL = {
@@ -296,6 +296,7 @@ export class ReaderPool {
     if (outcome === null) this.endQueued(task, unavailable('read_failed', 'provider_error'))
     else if (task.settled) task.finish()
     else if (outcome.kind === 'closing') this.endQueued(task, unavailable('closing'))
+    else if (outcome.kind === 'quarantined') this.endQueued(task, unavailable('domain_quarantined'))
     else if (outcome.kind !== 'ready') this.endQueued(task, unavailable('domain_unavailable'))
     else return true
     return false

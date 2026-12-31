@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { unreadableRow } from '@omne-harness/model-contract/provider'
 import { createPushAgain } from '../src/plugins/push-again.ts'
 
 type Target = Readonly<{ call: string }>
@@ -63,6 +64,17 @@ describe('the next wake of a call that still owes work', () => {
     o.pauses[1]?.end(true)
     await Promise.resolve()
     expect(o.woken).toEqual([ONE])
+  })
+
+  it('owes nothing for a call whose stored rows do not read, whatever else is owed or left', () => {
+    const o = owing()
+    o.again.owe(ONE, 60_000)
+    o.again.mark(ONE, unreadableRow('md_call.state: json'))
+    o.again.mark(ONE)
+    o.again.settle('one', ONE, CLEANING)
+    expect(o.pauses).toEqual([])
+    o.again.settle('one', ONE, CLEANING)
+    expect(o.pauses.map(pause => pause.ms)).toEqual([5])
   })
 
   it('owes nothing after a wake that marked nothing and left nothing', () => {

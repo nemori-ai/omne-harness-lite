@@ -890,7 +890,7 @@ describe('submit uses the handle that invoke or resume kept', () => {
     ])
   })
 
-  it('a refusal of the message admission on submit is invalid only with the admission record', async () => {
+  it('a refusal of the message admission on submit is invalid with the admission record', async () => {
     const f = await assembled()
     await f.drive().invoke(invokeInput())
     const record = evidence('submit-rejection')
@@ -905,26 +905,36 @@ describe('submit uses the handle that invoke or resume kept', () => {
     expect(await f.drive().submit(submitInput)).toEqual({
       failure: { kind: 'invalid', input: 'input-2', reason: 'refused', rejection: record },
     })
-    f.script.submit.push(fail({ kind: 'invalid', field: 'value', reason: 'refused' }))
-    const unrecorded = await f.drive().submit(submitInput)
-    expect(unrecorded).toHaveProperty('failure.kind', 'unavailable')
-    expect(unrecorded).toHaveProperty(
-      'failure.diagnostic',
-      expect.stringContaining('value: refused'),
-    )
   })
 
-  it('any other invalid of submit is unavailable with the Agent field and reason, never a refusal', async () => {
+  it.each([
+    [
+      { kind: 'invalid', field: 'value', reason: 'refused' },
+      { failure: 'invalid', field: 'value', reason: 'refused' },
+    ],
+    [
+      { kind: 'invalid', field: 'storage', reason: 'command_limit' },
+      { failure: 'invalid', field: 'storage', reason: 'command_limit' },
+    ],
+    [{ kind: 'unsupported' }, { failure: 'unsupported', field: null, reason: null }],
+  ] as const)(
+    'submit answered %o without the admission record is refused for good, as invoke is',
+    async (failure, refusal) => {
+      const f = await assembled()
+      await f.drive().invoke(invokeInput())
+      f.script.submit.push(fail(failure))
+      expect(await f.drive().submit(submitInput)).toEqual({
+        failure: { kind: 'refused', ...refusal },
+      })
+      expect(f.errors()).toEqual([])
+    },
+  )
+
+  it('submit answered unavailable stays unavailable: it may come back', async () => {
     const f = await assembled()
     await f.drive().invoke(invokeInput())
-    f.script.submit.push(fail({ kind: 'invalid', field: 'storage', reason: 'command_limit' }))
-    const answer = await f.drive().submit(submitInput)
-    expect(answer).toHaveProperty('failure.kind', 'unavailable')
-    expect(answer).toHaveProperty(
-      'failure.diagnostic',
-      expect.stringContaining('storage: command_limit'),
-    )
-    expect(f.errors()).toHaveLength(1)
+    f.script.submit.push(fail({ kind: 'unavailable', owner: 'agent', diagnostic: 'draining' }))
+    expect(await f.drive().submit(submitInput)).toHaveProperty('failure.kind', 'unavailable')
   })
 
   it('the handle is dropped when its instance retires', async () => {

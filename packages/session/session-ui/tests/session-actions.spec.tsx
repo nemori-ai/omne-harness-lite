@@ -166,6 +166,13 @@ describe('a control on the line of a call (C14)', () => {
     expect(notes[0]?.closest('[aria-hidden="true"]')).toBeNull()
     fireEvent.pointerDown(first, { button: 0, ctrlKey: false })
     fireEvent.click(await screen.findByRole('menuitem', { name: '转到后台' }))
+    ;(await fake.next('background-call')).answer({ outcome: 'invalid', body: {} })
+    await settle()
+    expect(document.querySelector('.omne-process-note[data-tone="danger"]')?.textContent).toBe(
+      '没有转到后台：这次调用已经结束，没有可转的。',
+    )
+    fireEvent.pointerDown(first, { button: 0, ctrlKey: false })
+    fireEvent.click(await screen.findByRole('menuitem', { name: '转到后台' }))
     const again = await fake.next('background-call')
     again.answer({
       outcome: 'succeeded',

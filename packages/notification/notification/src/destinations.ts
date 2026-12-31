@@ -16,6 +16,7 @@ import {
 import { ask, type NotificationAuthority } from './ports.ts'
 import type { NotificationChannels } from './registries.ts'
 import type { NotificationStore, StoreAnswer } from './store.ts'
+import { notWritten, UNAVAILABLE } from './not-written.ts'
 import { withBuiltin, type RecipientDefaults } from './transactions/destinations.ts'
 
 export type DestinationsDependencies = Readonly<{
@@ -25,7 +26,6 @@ export type DestinationsDependencies = Readonly<{
   defaults: RecipientDefaults
 }>
 
-const UNAVAILABLE = { kind: 'basis-unavailable' } as const
 const refuse = <R extends string>(reason: R) => ({ kind: 'refused', reason }) as const
 type Blocked = typeof UNAVAILABLE | ReturnType<typeof refuse<'not-permitted'>>
 
@@ -83,7 +83,7 @@ export function createDestinations(deps: DestinationsDependencies): Notification
   }
 
   const uncommitted = (answer: Exclude<StoreAnswer<unknown>, { kind: 'committed' }>) =>
-    answer.kind === 'rolled-back' ? UNAVAILABLE : ({ kind: 'unknown' } as const)
+    answer.kind === 'rolled-back' ? notWritten(answer) : ({ kind: 'unknown' } as const)
 
   const done = (
     tenant: TenantId,

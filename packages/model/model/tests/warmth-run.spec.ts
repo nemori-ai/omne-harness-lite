@@ -4,6 +4,7 @@ import {
   decodeDispatchId,
   type CallState,
   type MaterializationReceipt,
+  type ResultPage,
   type ModelCallId,
 } from '@omne-harness/model-contract'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
@@ -117,6 +118,53 @@ it('sends one keep-alive of its own once the instant passed, and leaves the sett
 })
 
 const WISH = { until: '2026-10-19T02:00:00Z' }
+
+/** The pages of the result of a settled call, read to their end; `between` runs once after the first. */
+async function pagesOf(f: Fixture, operation: string, between = async (): Promise<void> => {}) {
+  const { commands } = f.dependencies
+  const settlement = settlementOf(unbox(await commands.loadControl(f.admit)).state)
+  if (settlement === null) throw new Error('fixture: the call has not settled')
+  const input = { ...f.admit, operation: op(operation), result: settlement.version }
+  const started = unbox(await commands.acquireRead(input))
+  if (started.kind !== 'started') throw new Error('fixture: the result does not read')
+  const pages: ResultPage[] = []
+  for (let state = started.value; ;) {
+    if (state.kind !== 'reading') throw new Error(`fixture: the read ended as ${state.reason}`)
+    const { page } = state
+    pages.push(page)
+    if (page.next === null) return pages
+    if (pages.length === 1) await between()
+    state = unbox(await commands.nextRead({ ...f.admit, read: started.read, after: page.next }))
+  }
+}
+
+const THREE: TransportFact[] = ['one', 'two', 'three'].flatMap((id, at): TransportFact[] => {
+  const [open, delta, seal] = answer(id).map(fact => ({ ...fact, index: String(at) }))
+  return [open, delta, seal] as TransportFact[]
+})
+
+it('leaves the content of a result nobody took yet as it is, page for page, also for a read under way', async () => {
+  const f = runtimeFixture({ keepAlive: POLICY })
+  try {
+    f.setWire(wireFor('3600'))
+    unbox(await f.provider.runtime.calls.admit({ ...f.admit, warmth: WISH }))
+    await f.start(f.admit.call)
+    f.channel(f.admit.call).push([...THREE, answer('one')[3] as TransportFact])
+    await eventually(() => f.results.has(f.admit.call))
+    f.controls.clock.advanceTo('2026-10-19T00:59:00Z')
+    const before = await pagesOf(f, 'read-before')
+    expect(before.length).toBeGreaterThan(1)
+    const during = await pagesOf(f, 'read-during', async () => {
+      f.channel(f.admit.call).push(answer('kept'))
+      unbox(await f.drive())
+      expect((await dispatches(f)).map(record => record.keepAlive ?? false)).toEqual([false, true])
+    })
+    expect(during).toEqual(before)
+    expect(await pagesOf(f, 'read-after')).toEqual(before)
+  } finally {
+    await f.provider.quiesce()
+  }
+})
 
 it('looks at the wish an admission carried when the drive of that call ends: nothing else has to wake it', async () => {
   const f = runtimeFixture({ keepAlive: POLICY })

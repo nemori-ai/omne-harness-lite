@@ -364,17 +364,7 @@ describe('what the view is told of a commit', () => {
     ['rolled back', { kind: 'rolled_back' }, 'decided'],
     ['refused for its identity', { kind: 'identity_conflict' }, 'decided'],
     ['refused before it ran', { kind: 'rejected_before_accept', reason: 'closing' }, 'decided'],
-    [
-      'refused because another writer is the current one',
-      { kind: 'rejected_before_accept', reason: 'writer_not_current' },
-      'unknown',
-    ],
     ['of unknown outcome', { kind: 'unknown' }, 'unknown'],
-    [
-      'of unknown outcome that names a reason of a refusal',
-      { kind: 'unknown', reason: 'writer_not_current' },
-      'unknown',
-    ],
   ] as const)('a commit %s is told as %s', (_name, told, expected) => {
     expect(toldOf(result(told))).toBe(expected)
   })

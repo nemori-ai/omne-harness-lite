@@ -1,6 +1,6 @@
 import type { Lifted, LongRunCaller, Quotes, Seen } from '@omne-harness/long-run-contract'
 import type { Deps } from '../deps.ts'
-import type { CitedCall, LineKind } from '../ports.ts'
+import type { CitedCall, LiftAllowed, LineKind } from '../ports.ts'
 import { createMemoryLongRunStore, type MemoryLongRunStore } from './memory-store.ts'
 
 type Entry = Readonly<{ at: number }> &
@@ -26,7 +26,7 @@ export type World = Readonly<{
   notices: { id: string; text: string }[]
   changed: string[]
   wakes: string[]
-  lifts: (string | null)[]
+  lifts: LiftAllowed[]
   historyReads(): number
   set: {
     allowed: boolean | 'unavailable'
@@ -136,8 +136,8 @@ export function createWorld(): World {
       },
     },
     handoffs: {
-      async lift(_tenant, _session, because) {
-        world.lifts.push(because)
+      async lift(_tenant, _session, allowed) {
+        world.lifts.push(allowed)
         return set.lift
       },
     },

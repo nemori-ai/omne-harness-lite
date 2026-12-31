@@ -12,7 +12,14 @@ import {
 import { type Core, identityKey, sameScope } from './core.ts'
 import type { ReadyDomain } from './domains.ts'
 import type { Notices } from './notices.ts'
-import { decodeIdentity, decodeReleases, decodeShare, isDigest, isName } from './fields.ts'
+import {
+  decodeIdentity,
+  decodeReleases,
+  decodeShare,
+  isDigest,
+  isName,
+  refusedText,
+} from './fields.ts'
 import { canonicalJson, isStrictJson, jsonShape, utf8Length, writeJson } from './json.ts'
 import type { CommitReply } from './worker/protocol.ts'
 import type { Acquired, Granted } from './waiting.ts'
@@ -199,7 +206,7 @@ function answered(
       return by.unknown(reply.diagnostic)
     case 'quarantine':
       core.domains.quarantine(ready, reply.diagnostic)
-      return by.reject('domain_unavailable')
+      return by.reject('domain_quarantined')
     case 'withdrawn':
       return by.unknown('withdrawn_before_start')
     default:
@@ -220,7 +227,9 @@ export function createCommit(core: Core, notices?: Notices): SqlStorage['commit'
         kind: 'rejected_before_accept',
         identity,
         reason,
-        diagnostic: core.diagnostic(measured === undefined ? reason : `${reason}: ${measured}`),
+        diagnostic: core.diagnostic(
+          measured === undefined ? refusedText(reason) : `${reason}: ${measured}`,
+        ),
       }) as CommitResultV2
     const counted = tally(core, input, decoded.identity)
     const judged = judge(core, input, signal, decodeShare(options))
@@ -292,8 +301,8 @@ export function createCommit(core: Core, notices?: Notices): SqlStorage['commit'
           if (outcome.kind === 'closing' || core.lifecycle.closing || detached)
             return unknown('withdrawn_before_start')
           if (outcome.kind === 'absent') return reject('combination_unregistered')
-          if (outcome.kind === 'quarantined' || outcome.kind === 'failed')
-            return reject('domain_unavailable')
+          if (outcome.kind === 'quarantined') return reject('domain_quarantined')
+          if (outcome.kind === 'failed') return reject('domain_unavailable')
           if (outcome.kind === 'unknown') return unknown(outcome.diagnostic)
           ready = outcome.entry
         }
@@ -301,7 +310,7 @@ export function createCommit(core: Core, notices?: Notices): SqlStorage['commit'
         if (ready.wal.state === 'write-stopped') return reject('domain_unavailable')
         // A system commit rests on facts other owners answered; none of them may have been lost.
         if (ready.scope.kind === 'system' && core.durability.anyBroken() !== null)
-          return reject('domain_unavailable')
+          return reject('domain_quarantined')
         let reply: CommitReply
         const admission = await core.barrier.enterWrite(identity.transactionDomain, {
           signal: withdraw.signal,

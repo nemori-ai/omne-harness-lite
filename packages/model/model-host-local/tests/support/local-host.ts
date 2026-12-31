@@ -285,6 +285,7 @@ export function assembleLocalHost(input: LocalHostInput) {
       ...TRANSPORT_LIMITS,
       connectTimeoutMs: gateway.connectTimeoutMs ?? TRANSPORT_LIMITS.connectTimeoutMs,
     },
+    prepareAttempts: 3,
     preparation: { maxCitedCalls: 8, supplierOf: factorySupplier() },
   })
   receive.reader = host.receive

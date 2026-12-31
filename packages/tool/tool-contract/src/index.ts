@@ -192,6 +192,7 @@ export {
   commandMenu,
   decodeCommandCallText,
   describeCommandCallRejection,
+  INTENT_MAX_BYTES,
   selectCommandText,
 } from './command-call.ts'
 export type {

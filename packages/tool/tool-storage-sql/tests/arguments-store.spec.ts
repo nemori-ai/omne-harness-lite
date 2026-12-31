@@ -106,7 +106,7 @@ describe('the arguments of a request above one chunk', () => {
       storage: {
         commit(request: { commands: readonly { facts: Record<string, unknown> }[] }) {
           sent.push(String(request.commands[0]?.facts['intent']))
-          return Promise.resolve({ kind: 'failed' })
+          return Promise.resolve({ kind: 'unknown', diagnostic: 'lost' })
         },
       },
     } as never
@@ -115,7 +115,10 @@ describe('the arguments of a request above one chunk', () => {
         { key: 'call', ...stored, text },
         { key: 'other', ...stored, text },
       ]),
-    ).toEqual({ kind: 'failed', diagnostic: 'the arguments were not stored: failed' })
+    ).toEqual({
+      kind: 'failed',
+      commit: { kind: 'unavailable', diagnostic: 'arguments put: lost' },
+    })
     expect(sent).toEqual(['body-put'])
   })
 

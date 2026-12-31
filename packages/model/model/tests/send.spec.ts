@@ -163,7 +163,9 @@ for (const [stage, acquired, released] of [
       failure: {
         kind: 'unavailable',
         dependency: 'model-send',
-        diagnostic: 'transport-prepare-failed',
+        diagnostic: expect.stringMatching(
+          /^transport-prepare-threw: Error at [\w.]+ send\.spec\.ts:\d+$/u,
+        ),
       },
     })
     expect(f.counts()).toMatchObject({ acquired, starts: 0, pulls: 0, returns: 0 })

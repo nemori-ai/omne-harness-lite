@@ -10,16 +10,18 @@ import { evidence, operationId, refused, succeeded } from '@omne-harness/session
 import { open } from './scene.ts'
 
 const MODEL: ProducerRef = { kind: 'model', call: 'model-call-1' }
+const TOOL: Extract<ProducerRef, { kind: 'tool' }> = { kind: 'tool', call: 'tool-call-1' }
 
-/** An active Run whose execution registered one model call and waits on it. */
-async function withCall() {
+/** An active Run whose execution registered one call and waits on it. */
+async function withCall(producer: ProducerRef = MODEL) {
   const s = await open()
   const { run, advance } = await s.active()
   const execution = run.execution.execution
+  const purpose = producer.kind === 'tool' ? ('action' as const) : ('main' as const)
   const binding = {
-    producer: MODEL,
+    producer,
     action: 'act',
-    consumer: { owner: 'session', work: 'w', position: 'p', purpose: 'main' as const },
+    consumer: { owner: 'session', work: 'w', position: 'p', purpose },
     request: evidence('request'),
     initiatingAttempt: advance.attempt,
   }
@@ -36,7 +38,7 @@ async function withCall() {
           {
             kind: 'call-registration',
             consumption: 'c-model-call-1' as ConsumptionId,
-            registration: { kind: 'associated', binding, purpose: 'main' } as never,
+            registration: { kind: 'associated', binding, purpose } as never,
           },
           { kind: 'waiting', waiting: [{ kind: 'producer', binding, position: 'p' }] },
         ],
@@ -96,9 +98,23 @@ async function withCall() {
       kind: 'stopCall',
       input: { ...s.base, operation: operationId(name), producer: MODEL },
     })
+  const background = () =>
+    s.commit({
+      kind: 'control',
+      input: {
+        ...s.base,
+        operation: operationId('background'),
+        intent: { kind: 'background-tool', producer: TOOL },
+      },
+    })
+  const settle = async () => {
+    const fact: ProducerFact = { kind: 'execution', producer, source: evidence('final-delivery') }
+    const operation = deriveSessionOperation({ kind: 'fact', fact })
+    return s.commit({ kind: 'receive', input: { ...s.base, operation, fact } })
+  }
   const controls = async () =>
     (await s.read()).controls.map(({ state, pending }) => ({ state, pending }))
-  return { s, end, receive, cancel, stop, controls }
+  return { s, end, receive, cancel, stop, background, settle, controls }
 }
 
 describe('a control after the execution that would answer it has ended (SE-10)', () => {
@@ -132,5 +148,26 @@ describe('a control after the execution that would answer it has ended (SE-10)',
     const revision = (await w.s.read()).revision
     succeeded(await w.receive('stop'), 'receive again')
     expect((await w.s.read()).revision).toBe(revision)
+  })
+
+  it('a move to the background still on its way when the execution ends is let go by its end', async () => {
+    const w = await withCall(TOOL)
+    succeeded(await w.background(), 'background')
+    expect(await w.controls()).toEqual([{ state: 'propagating', pending: [TOOL] }])
+    succeeded(await w.end('failed'), 'ended')
+    expect(await w.controls()).toEqual([{ state: 'reconciled', pending: [] }])
+  })
+
+  it('a move to the background of a call that has ended is refused where it is asked, and leaves no control', async () => {
+    const w = await withCall(TOOL)
+    succeeded(await w.settle(), 'the final delivery of the call')
+    const before = (await w.s.read()).revision
+    expect(refused(await w.background(), 'background')).toMatchObject({
+      kind: 'invalid',
+      field: 'intent',
+      reason: 'the call has ended',
+    })
+    expect(await w.controls()).toEqual([])
+    expect((await w.s.read()).revision).toBe(before)
   })
 })

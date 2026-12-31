@@ -25,7 +25,7 @@ async function closeIfWithdrawn<P, S>(
   ref: EndpointRef,
   decision: GateDecision,
 ): Promise<void> {
-  if (withdraws(decision)) await gate.table.close(access.tenant, ref.holding)
+  if (withdraws(decision)) await gate.table.withdraw(access.tenant, ref.holding)
 }
 
 async function refused<P, S>(

@@ -105,35 +105,28 @@ function blocksAnew(message: JsonValue): readonly Block[] {
   )
 }
 
-function isInstruction(message: JsonValue): boolean {
-  const role = member(message, 'role')
-  return role?.kind === 'string' && (role.value === 'system' || role.value === 'developer')
-}
-
 type Layers = Readonly<Record<WireLayer, readonly Block[]>> & Readonly<{ opening: number }>
 
-function layersOf(body: JsonValue): Layers | null {
+function layersOf(body: JsonValue, systemMessages: number): Layers | null {
   const history = member(body, 'messages') ?? member(body, 'input')
   if (history?.kind !== 'array') return null
   const stated = member(body, 'system') ?? member(body, 'instructions')
-  const leading = history.items.findIndex(message => !isInstruction(message))
-  const first = leading === -1 ? history.items.length : leading
-  const several = history.items.length > first + 1
+  const said = history.items.slice(systemMessages)
   return {
     tools: itemsOf(member(body, 'tools')).map(tool => blockOf(tool)),
     system: [
       ...(stated === undefined ? [] : stated.kind === 'array' ? stated.items : [stated]).map(
         block => blockOf(block),
       ),
-      ...history.items.slice(0, first).flatMap(messageBlocks),
+      ...history.items.slice(0, systemMessages).flatMap(messageBlocks),
     ],
-    history: history.items.slice(first).flatMap(messageBlocks),
-    opening: several ? history.items.slice(first, first + 1).flatMap(messageBlocks).length : 0,
+    history: said.flatMap(messageBlocks),
+    opening: said.length > 1 ? said.slice(0, 1).flatMap(messageBlocks).length : 0,
   }
 }
 
-export function wireBlocks(body: JsonValue): WireBlocks | null {
-  const layers = layersOf(body)
+export function wireBlocks(body: JsonValue, systemMessages: number): WireBlocks | null {
+  const layers = layersOf(body, systemMessages)
   if (layers === null) return null
   const blocks = [...layers.tools, ...layers.system, ...layers.history]
   const digests = [START]

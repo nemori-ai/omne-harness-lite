@@ -21,12 +21,15 @@ function must<T>(value: { ok: T } | { failure: unknown }): T {
   return value.ok
 }
 
+/** An epoch as the store of the session tells it to others: the tenant and the session come before its own name. */
+export const TOLD_EPOCH = '0123456789abcdef/session/epoch:1'
+
 const adoption = (name: string) => ({ owner: 'test', name, revision: '1', digest: `test:${name}` })
 const evidence = (record: string) => ({ owner: 'test', record, revision: '1', digest: 'd' })
 
 export function sampleCoverage(target: ContextTarget, tag = '1'): Coverage {
   const value = {
-    history: { epoch: 'epoch:1', upper: { kind: 'entry', seq: '2' }, prefixDigest: 'chain:2' },
+    history: { epoch: TOLD_EPOCH, upper: { kind: 'entry', seq: '2' }, prefixDigest: 'chain:2' },
     compactions: { record: null, derivation: null },
     inputs: { batch: 'batch:1', saved: evidence('inputs') },
     prompt: {
@@ -79,7 +82,7 @@ export type FixedValues = Readonly<{
 /** A prefix as Request Context records it for a request built on the history up to row 2. */
 export function samplePrefix(target: ContextTarget): ContinuationPrefix {
   const value = {
-    history: { target, epoch: 'epoch:1', upper: { kind: 'entry', seq: '2' } },
+    history: { target, epoch: TOLD_EPOCH, upper: { kind: 'entry', seq: '2' } },
     messagePrefix: [`msg_${'a'.repeat(22)}`],
     projection: adoption('projection'),
     system: evidence('system'),
@@ -95,7 +98,7 @@ function historyOf({ upper, epoch }: FixedValues) {
   if (upper === undefined && epoch === undefined) return {}
   const seq = upper ?? '2'
   const history = {
-    epoch: epoch ?? 'epoch:1',
+    epoch: epoch ?? TOLD_EPOCH,
     upper: { kind: 'entry', seq },
     prefixDigest: `chain:${seq}`,
   }

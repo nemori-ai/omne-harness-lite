@@ -55,6 +55,7 @@ export function assemble<P, S>(
   const table = createConnectionTable(ports, config, {
     ...(runtime ?? { startBound: startTimeout }),
     changed: tenant => changes.changed(tenant),
+    withdrawn: (tenant, holding) => subscriptions.withdrawn(tenant, holding),
   })
   const clock = ports.clock ?? hostClock
   const deps = {

@@ -1,4 +1,4 @@
-import type { PiChatBinding, PiFamily } from '@omne-harness/pi-ai-transport'
+import type { FactSource, PiChatBinding, PiFamily } from '@omne-harness/pi-ai-transport'
 import {
   byteLimitOf,
   defineGatewayFamily,
@@ -13,6 +13,13 @@ import { ANTHROPIC_OWNER } from './owner.ts'
 import { effortsOf } from './profiles.ts'
 import type { AnthropicRecord } from './record.ts'
 import { ANTHROPIC_RECORDS } from './records.ts'
+
+/** Kept out of the records: it changes no request, and a changed record asks for its real-model measurements again. */
+export const HISTORY_PER_EFFORT = {
+  measuredAt: '2026-12-10',
+  evidence: 'packages/model/pi-ai-anthropic/tests/fixtures/observations/effort-change.json',
+  note: 'three journeys on claude-haiku-5.5: a forked session whose first request named an effort its source did not read the tools and the system alone, and one that named none read all its source left',
+} as const satisfies FactSource
 
 export type AnthropicFamilyConfig = GatewayFamilyConfig &
   Readonly<{ tokenizer: TiktokenResources; executor: Pick<TiktokenExecutor, 'acquire'> }>
@@ -39,6 +46,7 @@ export function defineAnthropicFamily(
         limits: config.limits,
         ...(imageBytes === undefined ? {} : { imageBytes }),
         ...requestLimitsOf(record),
+        historyPerEffort: HISTORY_PER_EFFORT,
         release,
         ...(reader === undefined ? {} : { reader }),
       })

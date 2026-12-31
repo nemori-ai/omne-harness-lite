@@ -24,6 +24,17 @@ const text = (made: RegisteredWorkspace) => {
   return encoded.ok ? encoded.value : ''
 }
 
+it('says why the store did not write, and that it would refuse the same again', async () => {
+  const w = world()
+  w.things.put('/a', { kinds: ['plain', 'versioned'], resource: 'repo' })
+  const refused = { kind: 'rolled-back', said: 'command_limit: 9 > 8', lasting: true } as const
+  Object.assign(w.store, { register: async () => refused })
+  expect(await w.governance.register(ALICE, { operation: op('register'), address: '/a' })).toEqual({
+    kind: 'unavailable',
+    diagnostic: 'store: command_limit: 9 > 8 (it would refuse this again)',
+  })
+})
+
 async function registered(w: ReturnType<typeof world>): Promise<RegisteredWorkspace> {
   w.things.put('/a', { kinds: ['plain', 'versioned'], resource: 'repo' })
   w.things.put('/b', { kinds: ['plain', 'versioned'], resource: 'repo' })

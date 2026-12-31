@@ -13,6 +13,8 @@ export abstract class LongRunsService extends Service implements LongRuns {
   abstract readonly wait: LongRuns['wait']
   abstract readonly answered: LongRuns['answered']
   abstract readonly view: LongRuns['view']
+  abstract readonly page: LongRuns['page']
+  abstract readonly said: LongRuns['said']
 }
 export const longRunsKey = LongRunsService.provide
 

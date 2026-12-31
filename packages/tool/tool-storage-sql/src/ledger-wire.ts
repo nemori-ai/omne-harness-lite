@@ -1,7 +1,9 @@
 import {
-  commitRejectionNature,
-  type CommitRejectReason,
+  commitAnswer,
+  type CommitReceiptV2,
+  type CommitResultV2,
   type JsonValue,
+  type NotDone,
 } from '@omne-harness/sql-contract'
 import {
   canonicalDigest,
@@ -17,7 +19,6 @@ import { decodeToolRevision } from '@omne-harness/tool-contract/provider'
 import { toJson, type NotJsonError } from './json.ts'
 import { argumentsRefOf, refOf, type ArgumentsRef, type ArgumentsText } from './kept-text.ts'
 import { takeProgramData } from './program-data.ts'
-import type { SqlToolStorageOptions } from './options.ts'
 import type {
   DomainAddress,
   LedgerAssertionFact,
@@ -182,35 +183,36 @@ function stopOf(basis: JsonValue): StopBasis | null {
   return basis['reason'] === 'assertion' ? { reason: 'assertion', current } : null
 }
 
-export type CommitAnswer = Awaited<ReturnType<SqlToolStorageOptions['storage']['commit']>>
-
-function stoppedFor(answer: CommitAnswer, reason: string): boolean {
+function stoppedFor(answer: CommitResultV2, reason: string): boolean {
   if (answer.kind !== 'rolled_back') return false
   const stop = answer.responses[answer.responses.length - 1]?.reply
   return stop?.kind === 'conflict' && isObject(stop.basis) && stop.basis['reason'] === reason
 }
 
-export function lacksFixed(answer: CommitAnswer): boolean {
+export function lacksFixed(answer: CommitResultV2): boolean {
   return stoppedFor(answer, 'fixed-missing')
 }
 
-export function lacksDefinition(answer: CommitAnswer): boolean {
+export function lacksDefinition(answer: CommitResultV2): boolean {
   return stoppedFor(answer, 'definition-missing')
 }
 
-export function lacksArguments(answer: CommitAnswer): boolean {
+export function lacksArguments(answer: CommitResultV2): boolean {
   return stoppedFor(answer, 'arguments-missing')
-}
-
-export function isDefiniteRejection(reason: CommitRejectReason): boolean {
-  return commitRejectionNature(reason) === 'definite'
 }
 
 export function notJson(error: NotJsonError): LedgerCommit {
   return { kind: 'rejected', reason: error.message }
 }
 
-function rolledBack(answer: Extract<CommitAnswer, { kind: 'rolled_back' }>): LedgerCommit {
+type RolledBack = Extract<CommitReceiptV2, { kind: 'rolled_back' }>
+
+function stoppedBy(receipt: RolledBack): string {
+  const stop = receipt.responses[receipt.responses.length - 1]?.reply
+  return stop?.kind === 'failed' ? stop.category : (stop?.kind ?? 'no reply')
+}
+
+function rolledBack(answer: RolledBack): LedgerCommit {
   const stop = answer.responses[answer.responses.length - 1]?.reply
   const basis = stop?.kind === 'conflict' ? stopOf(stop.basis) : null
   const current =
@@ -218,29 +220,46 @@ function rolledBack(answer: Extract<CommitAnswer, { kind: 'rolled_back' }>): Led
       ? decodeToolRevision(basis.current)
       : null
   if (current !== null && 'ok' in current) return { kind: 'conflict', current: current.ok }
-  return {
-    kind: 'rejected',
-    reason: stop?.kind === 'failed' ? stop.category : (stop?.kind ?? 'no reply'),
+  return { kind: 'rejected', reason: stoppedBy(answer) }
+}
+
+export type NotWritten =
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+  | Readonly<{ kind: 'rejected'; reason: string }>
+
+function notTaken(answer: NotDone, what: string): NotWritten {
+  if (answer.reason === 'identity_conflict')
+    return unavailable(`${what}: the operation key was already used`)
+  return answer.nature === 'definite'
+    ? { kind: 'rejected', reason: answer.said }
+    : unavailable(`${what} rejected: ${answer.said}`)
+}
+
+export function ledgerAnswer(result: CommitResultV2): LedgerCommit {
+  const answer = commitAnswer(result)
+  switch (answer.kind) {
+    case 'settled':
+      return answer.receipt.kind === 'committed'
+        ? { kind: 'committed' }
+        : rolledBack(answer.receipt)
+    case 'unknown':
+      return { kind: 'unknown', diagnostic: `ledger commit: ${answer.said}` }
+    case 'not-done':
+      return notTaken(answer, 'ledger commit')
   }
 }
 
-export function ledgerAnswer(answer: CommitAnswer): LedgerCommit {
+/** Why a write that may be repeated as it is (a body, a text) does not stand: one not known to stand is written again. */
+export function notWritten(result: CommitResultV2, what: string): NotWritten | null {
+  const answer = commitAnswer(result)
   switch (answer.kind) {
-    case 'committed':
-      return { kind: 'committed' }
+    case 'settled':
+      return answer.receipt.kind === 'committed'
+        ? null
+        : { kind: 'rejected', reason: `${what} rolled back: ${stoppedBy(answer.receipt)}` }
     case 'unknown':
-      return { kind: 'unknown', diagnostic: `ledger commit: ${answer.diagnostic ?? 'unknown'}` }
-    case 'rolled_back':
-      return rolledBack(answer)
-    case 'identity_conflict':
-      return unavailable('ledger commit: the operation key was already used')
-    case 'rejected_before_accept':
-      return isDefiniteRejection(answer.reason)
-        ? { kind: 'rejected', reason: answer.diagnostic ?? answer.reason }
-        : unavailable(`ledger commit rejected: ${answer.reason}`)
-    default: {
-      const exhaustive: never = answer
-      return exhaustive
-    }
+      return unavailable(`${what}: ${answer.said}`)
+    case 'not-done':
+      return notTaken(answer, what)
   }
 }

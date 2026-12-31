@@ -116,6 +116,25 @@ export const longRunStoreConformance: readonly StoreCase[] = [
     is: [[ask(2)], [item(1), item(10)]],
   },
   {
+    name: 'words are read by their number whatever became of them, and changes are not among them',
+    run: async store => {
+      const change: Item = { ...item(2), kind: 'change' }
+      const items = [item(3), item(1), item(2), item(10), change]
+      await store.write(T, write(0, { items }))
+      await store.write(T, write(1, { items: [item(2, 'R1'), item(3, 'nothing')] }))
+      return [
+        await store.words(T, L, 2, 9),
+        await store.words(T, L, 1, 10),
+        await store.words(T, 'elsewhere', 1, 10),
+      ]
+    },
+    is: [
+      [item(2, 'R1'), item(3, 'nothing')],
+      [item(1), item(2, 'R1'), item(3, 'nothing'), item(10)],
+      [],
+    ].map(value => ({ kind: 'read', value })),
+  },
+  {
     name: 'what is owed is found from its moment on, by the moment and not by its text',
     run: async store => {
       await store.write(

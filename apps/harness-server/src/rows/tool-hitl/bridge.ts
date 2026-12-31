@@ -25,6 +25,7 @@ import { readJsonText } from '@omne-harness/json-text'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { standingOf, type SessionId, type WorkSnapshot } from '@omne-harness/session-contract'
+import { commitAnswer, requestIsRefused, type CommitResultV2 } from '@omne-harness/sql-contract'
 import { canonicalDigest } from '@omne-harness/tool'
 import { TOOL_FORWARDING_OWNER } from '@omne-harness/tool-host-local'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
@@ -412,6 +413,26 @@ function resolutionOf(
   }
 }
 
+function preparation(
+  result: CommitResultV2,
+  operation: ToolOperationId,
+): Outcome<null, ToolFailure> {
+  const answer = commitAnswer(result)
+  switch (answer.kind) {
+    case 'settled':
+      return answer.receipt.kind === 'committed'
+        ? succeed(null)
+        : fail({ kind: 'conflict', operation })
+    case 'unknown':
+      return unavailable(`the HITL preparation: ${answer.said}`)
+    case 'not-done':
+      if (answer.reason === 'identity_conflict') return fail({ kind: 'conflict', operation })
+      return requestIsRefused(answer.reason)
+        ? invalid('request', `the HITL preparation was refused: ${answer.said}`)
+        : unavailable(`the HITL preparation: ${answer.said}`)
+  }
+}
+
 async function recallRegistration({ at, principal, register }: Registration) {
   const binding = hitlCommandBinding('registerRequest', register)
   const found = await at.application.getOperation(principal, {
@@ -488,17 +509,8 @@ export function createToolHitlBridge(input: ToolHitlBridgeInput): ToolHitlBridge
     const { at, principal, prepare, register } = built.ok
     const host = input.host()
     if (host === null) return unavailable('the HITL host is not installed')
-    const prepared = await host.prepare(at, prepare)
-    switch (prepared.kind) {
-      case 'committed':
-        break
-      case 'unknown':
-        return fail({ kind: 'commit-unknown', operation: request.operation })
-      case 'rolled_back':
-        return fail({ kind: 'conflict', operation: request.operation })
-      default:
-        return unavailable(`the HITL preparation answered ${prepared.kind}`)
-    }
+    const prepared = preparation(await host.prepare(at, prepare), request.operation)
+    if ('failure' in prepared) return prepared
     const registered = await at.application.registerRequest(principal, register)
     switch (registered.kind) {
       case 'registered':

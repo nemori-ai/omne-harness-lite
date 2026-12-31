@@ -16,8 +16,8 @@ function json(value: Plain): JsonValue {
   }
 }
 
-function blocksOf(body: Plain): WireBlocks {
-  const wire = wireBlocks(json(body))
+function blocksOf(body: Plain, systemMessages = 0): WireBlocks {
+  const wire = wireBlocks(json(body), systemMessages)
   if (wire === null) throw new Error('the body has no conversation')
   return wire
 }
@@ -104,19 +104,22 @@ describe('the blocks of a request body', () => {
     expect(user.summary.whole).not.toBe(assistant.summary.whole)
   })
 
-  it('counts the instructions and the leading system messages as the system, and the rest as history', () => {
-    const chat = blocksOf({
+  it('counts the instructions and the messages said to carry them as the system, and the rest as history, whatever their role', () => {
+    const conversation = {
       tools: [tool],
       messages: [
         { role: 'system', content: 'be brief' },
-        { role: 'developer', content: 'and kind' },
-        { role: 'user', content: 'hello' },
         { role: 'system', content: 'a reminder' },
+        { role: 'user', content: 'hello' },
       ],
-    })
-    expect([chat.summary.tools.blocks, chat.summary.system.blocks, chat.summary.blocks]).toEqual([
-      1, 3, 5,
-    ])
+    }
+    for (const [systemMessages, system] of [
+      [0, 1],
+      [1, 2],
+    ] as const) {
+      const { summary } = blocksOf(conversation, systemMessages)
+      expect([summary.tools.blocks, summary.system.blocks, summary.blocks]).toEqual([1, system, 4])
+    }
     const responses = blocksOf({
       instructions: 'be brief',
       input: [
@@ -125,12 +128,12 @@ describe('the blocks of a request body', () => {
       ],
     })
     expect([responses.summary.system.blocks, responses.summary.blocks]).toEqual([1, 3])
-    const onlySystem = blocksOf({ messages: [{ role: 'system', content: 'be brief' }] })
+    const onlySystem = blocksOf({ messages: [{ role: 'system', content: 'be brief' }] }, 1)
     expect([onlySystem.summary.system.blocks, onlySystem.summary.blocks]).toEqual([1, 1])
   })
 
   it('has no blocks for a body that carries no conversation', () => {
-    expect(wireBlocks(json({ messages: 'none' }))).toBeNull()
+    expect(wireBlocks(json({ messages: 'none' }), 0)).toBeNull()
   })
 })
 

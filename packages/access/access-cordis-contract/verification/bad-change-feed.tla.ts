@@ -1,4 +1,4 @@
-import { createGoalChangePublisher } from '../src/changes.ts'
+import { createChangeFeed } from '../src/change-feed.ts'
 
 /** Two watchers over two sessions of one tenant and one of another: each hears exactly what was written where it watches, and the end once. */
 type Place = readonly [tenant: string, session: string]
@@ -47,7 +47,7 @@ export const doClose = () => {
 
 /** The feed itself, run over the steps so far, beside what each watcher should have heard. */
 function replayed(): readonly [heard: string, due: string] {
-  const feed = createGoalChangePublisher()
+  const feed = createChangeFeed()
   const heard = [0, 0]
   const ended = [0, 0]
   const due = [0, 0]

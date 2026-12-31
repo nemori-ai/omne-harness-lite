@@ -203,10 +203,10 @@ const options = (script: ReturnType<typeof scripted>['script']) => ({
   toolsAttemptMs: UNHURRIED_MS,
   extraHistoryKinds: ['message.system_reminder'],
 })
-/** For calls that are meant to be answered as pending: Tools waits as long as the release does. */
+/** For calls that are meant to be answered as pending: Tools waits only as long as the stand gives. */
 const parking = (script: ReturnType<typeof scripted>['script']) => {
-  const { toolsAttemptMs: _, ...asReleased } = options(script)
-  return asReleased
+  const { toolsAttemptMs: _, ...asTheStand } = options(script)
+  return asTheStand
 }
 
 const world = (tree: ReleaseTree) => ({
@@ -1511,11 +1511,14 @@ it(
           enabled: true,
         })
         expect(on).toMatchObject({ outcome: 'succeeded' })
-        const ended = await read('incident.created')
-        expect(ended).toMatchObject({
-          outcome: 'succeeded',
-          body: { subscription: { state: 'terminated', reason: 'unavailable' } },
-        })
+        const ended = await settled(
+          tree,
+          'the subscription to be ended',
+          () => read('incident.created'),
+          answer =>
+            answer.outcome === 'succeeded' && answer.body.subscription.state === 'terminated',
+        )
+        expect(ended).toMatchObject({ body: { subscription: { reason: 'unavailable' } } })
         expect(ended.outcome === 'succeeded' && ended.body.items.map(item => item.kind)).toEqual([
           'event',
           'ended',

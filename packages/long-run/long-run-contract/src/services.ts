@@ -1,5 +1,5 @@
-import type { Quotes } from './render.ts'
-import type { AskedBlock, OpenBlock } from './render.ts'
+import type { LongRunPages } from './pages.ts'
+import type { Quotes, Told } from './render.ts'
 import type { AskId, Book, Let } from './values.ts'
 import type { Hand, Recording, Refusal, Replied } from './write.ts'
 
@@ -36,7 +36,7 @@ export type Offered = Readonly<{
   again: string | null
   calls: readonly string[]
 }>
-export interface LongRuns {
+export interface LongRuns extends LongRunPages {
   /** Opens the book of a line. An open one is recalled: it is never opened twice, and nothing closes it. */
   open(
     caller: LongRunCaller,
@@ -62,7 +62,6 @@ export interface LongRuns {
   view(caller: LongRunCaller, session: string): Promise<LongRunOutcome<Shown>>
 }
 
-export type Told = Readonly<{ asked: AskedBlock; open: OpenBlock }>
 export type Ends = Readonly<{ kind: 'pass' }> | Readonly<{ kind: 'send-on'; text: string }>
 
 /** What the work of a line is told by the system, and the check before it ends. */

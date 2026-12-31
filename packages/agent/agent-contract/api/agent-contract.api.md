@@ -529,6 +529,7 @@
 - `loopGraphNeeds` · `loop-fit.d.ts`
 - `loopGraphProblemText` · `loop-definition.d.ts`
 - `loopHumanWaits` · `loop-record.d.ts`
+- `loopLackMayPass` · `loop-fit.d.ts`
 - `loopLackText` · `loop-fit.d.ts`
 - `loopLiveAction` · `identity.d.ts`
 - `loopNamedCallOf` · `loop-named.d.ts`
@@ -1210,7 +1211,7 @@ type PendingCommon = Readonly<{
 export type PendingCall = PendingCommon & (Readonly<{
     kind: 'model';
     reference: M.ModelInvocationRef;
-    purpose: ModelPurpose | 'live';
+    purpose: ModelPurpose | 'live' | 'named';
 }> | (Readonly<{
     kind: 'tool';
     purpose: 'action';
@@ -2356,7 +2357,7 @@ export { loopGraphGuide } from './loop-authoring.ts';
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts';
 export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts';
 export type * from './loop-fit.ts';
-export { definitionLoopStanding, LIVE_FROM_LIVE, loopFit, loopGraphDispatches, loopGraphNeeds, loopLackText, loopNeeds, withLoopFacts, } from './loop-fit.ts';
+export { definitionLoopStanding, LIVE_FROM_LIVE, loopFit, loopGraphDispatches, loopGraphNeeds, loopLackMayPass, loopLackText, loopNeeds, withLoopFacts, } from './loop-fit.ts';
 export { LIVE_LOOP_NAME, isLiveLoop, isLiveLoopGraph, liveLoopDispatches, type LiveLoopDispatch, } from './loop-live.ts';
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
@@ -3505,6 +3506,7 @@ export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds' | 'workf
     found: readonly string[];
 }>;
 export declare const withLoopFacts: (standing: LoopStanding, { found, ...facts }: LoopFacts) => LoopStanding;
+export declare const loopLackMayPass: (lack: LoopLack, { tools }: Pick<LoopStanding, 'tools'>) => boolean;
 export declare function definitionLoopStanding(definition: Pick<AgentDefinition, 'references' | 'defaultLoop' | 'allowedLoops'>): LoopStanding;
 export declare function loopLackText(lack: LoopLack): string;
 ```

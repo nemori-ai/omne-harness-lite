@@ -6,9 +6,15 @@ import {
 } from './source-write.ts'
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
-import type { CommitResultV2, QueryResultV2, FactCommandV2 } from '@omne-harness/sql-contract'
+import {
+  readAnswer,
+  type CommitResultV2,
+  type QueryResultV2,
+  type FactCommandV2,
+} from '@omne-harness/sql-contract'
 import { digest, json, equal, withinBudget } from './encoding.ts'
 import { domainSchema, failureSchema } from './schema.ts'
+import { refusedWrite, storeUnavailable } from './storage-answers.ts'
 import {
   StandaloneMutationSchema,
   StandaloneProvisionManySchema,
@@ -179,8 +185,9 @@ function readStandaloneTarget(
       }),
     )
     .then((result): StandaloneTargetReadResult => {
-      if (result.kind !== 'read') return fail('unavailable')
-      const parsed = StandaloneTargetReadResultSchema.parse(result.output)
+      const answer = readAnswer(result)
+      if (answer.kind !== 'read') return storeUnavailable(answer.said)
+      const parsed = StandaloneTargetReadResultSchema.parse(answer.output)
       return parsed.kind === 'found' && !equal(parsed.projection.target, target.data)
         ? fail('unavailable')
         : parsed
@@ -216,10 +223,9 @@ export function createStandaloneSettingsOwner(input: SettingsSqlTerminalOptions)
         const failure = failureSchema.safeParse(response.basis)
         if (failure.success) return failure.data
       }
-      return { kind: 'rejected', reason: 'unavailable' }
+      return storeUnavailable('the change was rolled back')
     }
-    if (value.kind === 'rejected_before_accept')
-      return { kind: 'rejected', reason: value.reason === 'closing' ? 'closing' : 'unavailable' }
+    if (value.kind === 'rejected_before_accept') return refusedWrite(value)
     return { kind: 'unknown', operationId }
   }
   function batchResult(
@@ -243,10 +249,9 @@ export function createStandaloneSettingsOwner(input: SettingsSqlTerminalOptions)
         const failure = failureSchema.safeParse(response.basis)
         if (failure.success) return failure.data
       }
-      return { kind: 'rejected', reason: 'unavailable' }
+      return storeUnavailable('the change was rolled back')
     }
-    if (value.kind === 'rejected_before_accept')
-      return { kind: 'rejected', reason: value.reason === 'closing' ? 'closing' : 'unavailable' }
+    if (value.kind === 'rejected_before_accept') return refusedWrite(value)
     return { kind: 'unknown', operationId }
   }
   const active = new Set<Promise<unknown>>()

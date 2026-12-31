@@ -71,7 +71,7 @@ describe('what a drive of the loop engine reports to the runtime', () => {
 
   it('reports a failed end once when it wrote the end and then reads it', async () => {
     const { drive, ended, read } = driveOn([ADOPTED, FAILED])
-    expect(await drive.write(read, 0, 'stopped', { append: [FAILED] })).toBe('progress')
+    expect(await drive.commit(read, 0, 'stopped', { append: [FAILED] })).toBe('progress')
     expect(await drive.run(new AbortController().signal)).toBeNull()
     expect(ended).toEqual([FAILURE])
   })
@@ -82,7 +82,7 @@ describe('what a drive of the loop engine reports to the runtime', () => {
       operation: operation('loop-0-stopped'),
     })
     const { drive, ended, read } = driveOn([ADOPTED, FAILED], [unknown])
-    expect(await drive.write(read, 0, 'stopped', { append: [FAILED] })).toBe('idle')
+    expect(await drive.commit(read, 0, 'stopped', { append: [FAILED] })).toBe('idle')
     expect(ended).toEqual([])
     expect(await drive.run(new AbortController().signal)).toBeNull()
     expect(ended).toEqual([FAILURE])

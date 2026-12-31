@@ -5,11 +5,14 @@ import { SessionDriver, type SessionDriverDeps } from './session-driver.ts'
 
 export type SessionLease = Readonly<{ driver: SessionDriver; release: () => void }>
 
-type Of<K extends 'newPlace' | 'together' | 'leftOut'> = NonNullable<SessionDriverDeps[K]>
+type Of<K extends 'newPlace' | 'together' | 'leftOut' | 'created'> = NonNullable<
+  SessionDriverDeps[K]
+>
 type Scoped = Readonly<{
   newPlace: (scope: string) => ReturnType<Of<'newPlace'>>
   together: (scope: string, ...asked: Parameters<Of<'together'>>) => ReturnType<Of<'together'>>
   leftOut: (scope: string, ...told: Parameters<Of<'leftOut'>>) => void
+  created: (scope: string, session: string) => void
 }>
 type WorkspacesDeps = Omit<SessionDriverDeps, 'tenant' | 'outbox' | keyof Scoped> &
   Readonly<{
@@ -89,6 +92,7 @@ export class SessionWorkspaces {
             newPlace: () => starts.newPlace(scope),
             together: (...asked) => starts.together(scope, ...asked),
             leftOut: (...told) => starts.leftOut(scope, ...told),
+            created: session => starts.created(scope, session),
           }),
     })
     driver.loadList()

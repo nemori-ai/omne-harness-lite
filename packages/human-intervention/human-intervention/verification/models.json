@@ -393,6 +393,12 @@
       "expected": "RecoverableResult"
     },
     {
+      "name": "registrationprotocol-refused",
+      "model": "models/RegistrationProtocol.tla",
+      "config": "models/registrationprotocol-refused.cfg",
+      "expected": "RefusedStaysOpen"
+    },
+    {
       "name": "governancelifecycle-none",
       "model": "models/GovernanceLifecycle.tla",
       "config": "models/governancelifecycle-none.cfg",

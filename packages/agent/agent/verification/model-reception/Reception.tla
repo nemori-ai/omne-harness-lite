@@ -1,14 +1,15 @@
 ---------------------------- MODULE Reception ----------------------------
 EXTENDS Naturals, FiniteSets, TLC
 
-CONSTANTS Tenants, Deliveries, Capacity, SplitPublish
+CONSTANTS Tenants, Deliveries, Capacity, SplitPublish, Operations, EarlySuccessor
 Keys == Tenants \X Deliveries
 NoIdentity == <<>>
-Identity(k) == <<k[1], "execution", k[2]>>
+\* The operations one delivery may be saved under, in order.
+Identity(k, n) == <<k[1], "execution", k[2], n>>
 Fresh == [commit |-> "absent", material |-> FALSE, entry |-> FALSE,
-          operation |-> NoIdentity, original |-> NoIdentity,
+          at |-> 0, operation |-> NoIdentity, inflight |-> {},
           receipt |-> NoIdentity, saved |-> NoIdentity,
-          known |-> "none", publications |-> 0, wasExcluded |-> FALSE]
+          known |-> "none", publications |-> 0, excluded |-> {}]
 VARIABLES records, attached, receiverGeneration,
           identityOK, isolationOK, detachOK, validationOK
 vars == <<records, attached, receiverGeneration,
@@ -32,8 +33,8 @@ Local(k, authorized, returned, access, authority) ==
        (\A j \in Keys \ {k} : records'[j] = records[j]) /\
        (~authorized => records' = records))
   /\ identityOK' = (identityOK /\
-       (records[k].original # NoIdentity =>
-         records'[k].operation = records[k].original) /\
+       (records[k].operation # NoIdentity /\ records[k].at \notin records[k].excluded =>
+         records'[k].operation = records[k].operation) /\
        (returned = "saved" =>
          records'[k].saved = records[k].receipt))
   /\ validationOK' = (validationOK /\
@@ -49,14 +50,16 @@ Push(k, actor, access, authority, sameContent) ==
                ELSE IF authority # "valid" THEN "unavailable-or-invalid"
                ELSE IF ~sameContent /\ r.commit # "absent" THEN "conflict"
                ELSE IF r.commit = "committed" THEN "saved"
-               ELSE IF r.commit = "excluded" THEN "excluded"
-               ELSE IF r.commit = "pending" THEN "unknown"
-               ELSE IF Held(k[1]) >= Capacity THEN "backpressured"
-               ELSE "begin"
- IN /\ CASE result = "begin" ->
-               records' = [records EXCEPT ![k] =
-                 [@ EXCEPT !.commit = "pending", !.known = "unknown",
-                           !.operation = Identity(k), !.original = Identity(k)]]
+               ELSE IF r.commit = "excluded" /\ r.at + 1 >= Operations THEN "excluded"
+               ELSE IF r.commit = "pending" /\ ~(EarlySuccessor /\ r.at + 1 < Operations)
+                 THEN "unknown"
+               ELSE IF r.commit # "pending" /\ Held(k[1]) >= Capacity THEN "backpressured"
+               ELSE IF r.commit = "absent" THEN "begin" ELSE "next"
+     Under(n) == [records EXCEPT ![k] =
+                   [@ EXCEPT !.commit = "pending", !.known = "unknown", !.at = n,
+                             !.operation = Identity(k, n), !.inflight = @ \cup {n}]]
+ IN /\ CASE result = "begin" -> records' = Under(0)
+         [] result = "next" -> records' = Under(r.at + 1)
          [] result = "saved" ->
                records' = [records EXCEPT ![k] =
                  [@ EXCEPT !.saved = r.receipt, !.known = "committed"]]
@@ -66,12 +69,14 @@ Push(k, actor, access, authority, sameContent) ==
     /\ Local(k, authorized, result, access, authority)
 
 \* Publication is one authoritative step. The bad switch exposes its first half.
-Publish(k, responseKnown) ==
- /\ records[k].commit = "pending"
+\* A write on its way publishes whenever it lands, whatever operation the host is at by then.
+Publish(k, n, responseKnown) ==
+ /\ n \in records[k].inflight
  /\ records' = [records EXCEPT ![k] =
       [@ EXCEPT !.commit = IF SplitPublish THEN "pending" ELSE "committed",
                 !.material = TRUE, !.entry = ~SplitPublish,
-                !.receipt = IF SplitPublish THEN NoIdentity ELSE Identity(k),
+                !.receipt = IF SplitPublish THEN NoIdentity ELSE Identity(k, n),
+                !.inflight = @ \ {n},
                 !.publications = @ + 1,
                 !.known = IF ~SplitPublish /\ responseKnown
                            THEN "committed" ELSE "unknown"]]
@@ -81,14 +86,15 @@ FinishSplit(k) ==
  /\ SplitPublish /\ records[k].material /\ ~records[k].entry
  /\ records' = [records EXCEPT ![k] =
       [@ EXCEPT !.commit = "committed", !.entry = TRUE,
-                !.receipt = Identity(k)]]
+                !.receipt = Identity(k, records[k].at)]]
  /\ Local(k, TRUE, "none", "none", "none")
 
 \* A fence is the positive exclusion evidence; a query never creates it.
 Exclude(k) ==
- /\ records[k].commit = "pending"
+ /\ records[k].commit = "pending" /\ records[k].at \in records[k].inflight
  /\ records' = [records EXCEPT ![k] =
-      [@ EXCEPT !.commit = "excluded", !.wasExcluded = TRUE]]
+      [@ EXCEPT !.commit = "excluded", !.excluded = @ \cup {records[k].at},
+                !.inflight = @ \ {records[k].at}]]
  /\ Local(k, TRUE, "none", "none", "none")
 
 Query(k, actor, access, readable) ==
@@ -127,7 +133,8 @@ Next == (\E k \in Keys :
           \/ Push(k, k[1], "allowed", "invalid", TRUE)
           \/ Push(k, k[1], "allowed", "unavailable", TRUE)
           \/ (\E actor \in Tenants \ {k[1]} : Push(k, actor, "allowed", "valid", TRUE))
-          \/ (\E responseKnown \in BOOLEAN : Publish(k, responseKnown))
+          \/ (\E responseKnown \in BOOLEAN, n \in 0..Operations - 1 :
+                Publish(k, n, responseKnown))
           \/ FinishSplit(k) \/ Exclude(k)
           \/ Query(k, k[1], "allowed", TRUE)
           \/ Query(k, k[1], "allowed", FALSE)
@@ -143,17 +150,25 @@ TypeOK ==
       /\ records[k].commit \in {"absent", "pending", "committed", "excluded"}
       /\ records[k].known \in {"none", "unknown", "committed", "excluded"}
       /\ records[k].publications \in 0..2
+      /\ records[k].at \in 0..Operations - 1
+      /\ records[k].inflight \subseteq 0..Operations - 1
+      /\ records[k].excluded \subseteq 0..Operations - 1
 AtomicVisibility == \A k \in Keys :
  /\ records[k].material = records[k].entry
  /\ (records[k].entry => records[k].commit = "committed" /\
-        records[k].receipt = Identity(k) /\ records[k].publications = 1)
+        records[k].receipt = records[k].operation /\ records[k].publications = 1)
  /\ (records[k].commit = "committed" => records[k].entry)
-ExcludedNeverRevives == \A k \in Keys : records[k].wasExcluded =>
- records[k].commit = "excluded" /\ ~records[k].material /\ ~records[k].entry
+ExcludedNeverRevives == \A k \in Keys :
+ /\ \A n \in records[k].excluded :
+      n \notin records[k].inflight /\ records[k].receipt # Identity(k, n)
+ /\ (records[k].commit = "excluded" => ~records[k].material /\ ~records[k].entry)
+\* A later operation is taken only once every one before it is excluded.
+SuccessorAfterExclusion == \A k \in Keys :
+ records[k].operation # NoIdentity => 0..(records[k].at - 1) \subseteq records[k].excluded
 IdentityStable == identityOK /\ \A k \in Keys :
- /\ (records[k].operation # NoIdentity => records[k].operation = records[k].original)
+ /\ (records[k].operation # NoIdentity => records[k].operation = Identity(k, records[k].at))
  /\ (records[k].saved # NoIdentity => records[k].saved = records[k].receipt /\
-       records[k].receipt = Identity(k))
+       records[k].receipt = records[k].operation)
 TenantIsolation == isolationOK /\ \A k \in Keys :
  /\ (records[k].operation # NoIdentity => records[k].operation[1] = k[1])
  /\ (records[k].receipt # NoIdentity => records[k].receipt[1] = k[1])

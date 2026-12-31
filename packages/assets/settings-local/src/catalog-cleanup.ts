@@ -1,5 +1,5 @@
 import type { Qualification, StandingRequest, StandingReservations } from '@omne-harness/identity'
-import type { SqlIdentity } from '@omne-harness/sql-contract'
+import { commitAnswer, type SqlIdentity } from '@omne-harness/sql-contract'
 import { canonical, digest, equal, json } from './encoding.ts'
 import {
   CATALOG_CAPTURES,
@@ -63,9 +63,12 @@ async function removeCapture(custody: CaptureCustody, capture: OperationBinding)
         settingsIdentity(custody, 'settings.catalog-seal', terminalKey(capture)),
       ],
     })
+    .then(commitAnswer)
     .catch(() => undefined)
-  if (result?.kind !== 'committed')
-    custody.warn?.(`settings catalog capture kept its records: ${result?.kind ?? 'unavailable'}`)
+  const kept = (why: string) => custody.warn?.(`settings catalog capture kept its records: ${why}`)
+  if (result === undefined) kept('unavailable')
+  else if (result.kind !== 'settled') kept(`${result.kind}: ${result.said}`)
+  else if (result.receipt.kind !== 'committed') kept(result.receipt.kind)
 }
 
 export async function releaseCapture(custody: CaptureCustody, capture: OperationBinding) {

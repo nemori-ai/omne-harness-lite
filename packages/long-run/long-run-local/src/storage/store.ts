@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { LongRunStore, StoreAnswer, StoreRead } from '@omne-harness/long-run'
-import type { JsonValue, SqlStorage } from '@omne-harness/sql-contract'
+import { soleReply, type JsonValue, type SqlStorage } from '@omne-harness/sql-contract'
 import type { ReadName } from './read.ts'
 import { HANDLER, PARTICIPANT, PROTOCOL } from './schema.ts'
 
@@ -28,24 +28,26 @@ export function createSqlLongRunStore(options: LongRunSqlOptions): LongRunStore 
       const binding = await options.bind(tenant)
       if (binding === null) return { kind: 'rolled-back' }
       const { transactionDomain, combinationVersion, manifestDigest } = binding
-      const result = await options.storage.commit({
-        identity: {
-          scope: scopeOf(tenant),
-          transactionDomain,
-          operation: 'long-run.write',
-          protocolVersion: '2',
-          operationKey: randomUUID(),
-          recall: 'never',
-        },
-        combinationVersion,
-        manifestDigest,
-        commands: [
-          { participant: PARTICIPANT, facts: { script: 'write', command: json(command) } },
-        ],
-      })
-      if (result.kind === 'unknown') return { kind: 'unknown' }
-      if (result.kind !== 'committed') return { kind: 'rolled-back' }
-      return { kind: 'committed', value: result.responses[0].reply.response as T }
+      const answer = soleReply(
+        await options.storage.commit({
+          identity: {
+            scope: scopeOf(tenant),
+            transactionDomain,
+            operation: 'long-run.write',
+            protocolVersion: '2',
+            operationKey: randomUUID(),
+            recall: 'never',
+          },
+          combinationVersion,
+          manifestDigest,
+          commands: [
+            { participant: PARTICIPANT, facts: { script: 'write', command: json(command) } },
+          ],
+        }),
+      )
+      if (answer.kind === 'unknown') return { kind: 'unknown' }
+      if (answer.kind === 'not-done') return { kind: 'rolled-back' }
+      return { kind: 'committed', value: answer.response as T }
     } catch {
       return { kind: 'unknown' }
     }
@@ -78,6 +80,7 @@ export function createSqlLongRunStore(options: LongRunSqlOptions): LongRunStore 
     write,
     load: (tenant, line, operation) => read(tenant, 'load', line, operation),
     version: (tenant, line) => read(tenant, 'version', line),
+    words: (tenant, line, from, to) => read(tenant, 'words', line, from, to),
     lines: tenant => read(tenant, 'lines'),
     owing: (tenant, now) => read(tenant, 'owing', now),
   }

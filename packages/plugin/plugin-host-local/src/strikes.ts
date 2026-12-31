@@ -13,13 +13,19 @@ export type StrikesPorts = Readonly<{
 }>
 
 export type StrikesHolder = Readonly<{
-  /** One call of this version settled as the domain told. */
-  settled(tenant: string, name: string, version: string, kind: GuestOutcome['kind']): void
+  /** One call of this version settled as the domain told; `hostFell` when the host did not give what the call asked of a port. */
+  settled(
+    tenant: string,
+    name: string,
+    version: string,
+    kind: GuestOutcome['kind'],
+    hostFell: boolean,
+  ): void
   /** This version is no longer loaded: its count goes. */
   clear(tenant: string, name: string, version: string): void
 }>
 
-/** A call that found the plugin gone or the domain not there is nobody's failure. */
+/** A call that found the plugin gone or the domain not there is nobody's failure; one that failed for what the host did not give is not the plugin's. */
 const EVENTS: Readonly<Record<GuestOutcome['kind'], StrikeEvent | undefined>> = {
   answered: 'answered',
   threw: 'failed',
@@ -34,9 +40,9 @@ export function createStrikes(ports: StrikesPorts): StrikesHolder {
   const counts = new Map<string, Strikes>()
   const keyOf = (tenant: string, name: string, version: string) => `${tenant}\n${name}\n${version}`
   return {
-    settled(tenant, name, version, kind) {
+    settled(tenant, name, version, kind, hostFell) {
       const event = EVENTS[kind]
-      if (event === undefined) return
+      if (event === undefined || (event === 'failed' && hostFell)) return
       const key = keyOf(tenant, name, version)
       const step = stepStrikes(counts.get(key) ?? STRIKES_START, event, ports.limit)
       if (step === 'unreachable') return

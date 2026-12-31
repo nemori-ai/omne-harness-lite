@@ -1258,6 +1258,7 @@ export type Outcome<T> = Readonly<{
 }> | Readonly<{
     kind: 'basis-unavailable';
     reason: string;
+    lasting?: boolean;
 }> | Readonly<{
     kind: 'unknown';
 }>;

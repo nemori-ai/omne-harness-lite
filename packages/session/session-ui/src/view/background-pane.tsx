@@ -30,6 +30,7 @@ import type { GatheredCalls } from '../model/gathered-calls.ts'
 import type { BackgroundCallItem, BackgroundCallsStore } from '../model/background-calls.ts'
 import { SideFrameContext } from './side-frame.tsx'
 import { SessionLoopTab } from './session-loop-tab.tsx'
+import { useShownTabs, type SideStanding } from './side-standing.ts'
 import { SidePanel, type SideEntry } from './side-panel.tsx'
 import { sessionSideBackgroundCall } from '../parts.ts'
 
@@ -307,11 +308,12 @@ const putFirst = (entries: readonly SideEntry[], id: string | undefined): readon
   entries.toSorted((a, b) => Number(b.id === id) - Number(a.id === id))
 
 export function SideWithBackground({
-  entries,
+  entries: given,
   matched = [],
   store,
   loop,
   place,
+  standing,
   tenant,
   session,
   detail,
@@ -321,10 +323,12 @@ export function SideWithBackground({
   readonly store: BackgroundCallsStore
   readonly loop?: LoopTab
   readonly place?: PlaceTab
+  readonly standing?: Reader<SideStanding> | undefined
   readonly tenant: string
   readonly session: string
   readonly detail: (call: string) => ReactNode
 }) {
+  const entries = useShownTabs(standing, tenant, session, given)
   const view = useBackgroundCalls(store, tenant, session)
   const count = view.kind === 'listed' ? view.calls.length : 0
   const [shownFor, setShownFor] = useState<string | null>(null)

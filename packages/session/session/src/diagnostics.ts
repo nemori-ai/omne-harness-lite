@@ -11,10 +11,14 @@ export type SessionDiagnostic = Readonly<{
     | 'receive'
     | 'finishRun'
     | 'freeze'
+    | 'inspect'
     | 'detach'
     | 'claim'
     | 'resume'
     | 'close'
+    | 'resolve'
+    | 'control'
+    | 'task'
     | 'release'
   tenant: WorkSnapshot['tenant']
   session: SessionId

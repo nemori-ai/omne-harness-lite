@@ -232,6 +232,9 @@ function envelope(tokenInput: JsonValue, items: readonly JsonValue[]): JsonValue
   }
 }
 
+// The output count the source of the reasoning turn would have told, had it told one.
+const TOLD = 31n
+
 function withoutUnit(tokenInput: JsonValue, index: number): JsonValue {
   if (tokenInput.kind !== 'object') throw new Error('object token input')
   const items = unitsOf(tokenInput).filter((_, position) => position !== index)
@@ -355,16 +358,6 @@ describe('a carried signed group as the output count of its source (M5)', () => 
         }),
     ],
     [
-      'source-unavailable',
-      () =>
-        leaseOf(
-          new Map([
-            [Y, { failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'down' } }],
-          ]),
-          { sources: sources() },
-        ),
-    ],
-    [
       'output-unknown',
       () =>
         leaseOf(new Map([[Y, { ok: [recordOf(LAB, { account: accountOf({ output: null }) })] }]]), {
@@ -385,25 +378,37 @@ describe('a carried signed group as the output count of its source (M5)', () => 
       'supplier-changed',
       () => leaseOf(new Map([[Y, { ok: [recordOf(LAB_PREFIX)] }]]), { sources: sources() }),
     ],
-  ] as const)('%s is a named unavailability, never zero', async (reason, lease) => {
-    const acquired = await lease()
-    expect((await measureOn(acquired, currentSigned)).measured).toEqual({
-      failure: {
-        kind: 'unavailable',
-        dependency: LAB_OWNER,
-        diagnostic: reason,
-      },
-    })
-    await acquired.release()
-  })
+    [
+      'source-unreadable',
+      () =>
+        leaseOf(new Map([[Y, { failure: { kind: 'denied', action: 'account' } }]]), {
+          sources: sources(),
+        }),
+    ],
+  ] as const)(
+    'a source that will never tell its output (%s) counts as a ceiling, not below what it would have told',
+    async (_reason, lease) => {
+      const acquired = await lease()
+      const { measured, representation } = await measureOn(acquired, currentSigned)
+      const check = inputCheckOf(budgetOf(measured))
+      const visible = await count(withoutUnit(representation.tokenInput, 2))
+      expect(check.method.name).toContain('-estimated/1')
+      expect(BigInt(check.amount) - visible).toBeGreaterThanOrEqual(TOLD)
+      expect(check).toMatchObject({
+        kind: 'estimate',
+        margin: String(ceil10(BigInt(check.amount))),
+      })
+      await acquired.release()
+    },
+  )
 
-  it('a source call that does not exist is a named invalid input, so the round ends instead of waiting', async () => {
+  it('a source that does not read right now is a named unavailability, never zero', async () => {
     const acquired = await leaseOf(
-      new Map([[Y, { failure: { kind: 'denied', action: 'account' } }]]),
+      new Map([[Y, { failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'down' } }]]),
       { sources: sources() },
     )
     expect((await measureOn(acquired, currentSigned)).measured).toEqual({
-      failure: { kind: 'invalid', field: 'calibration.outputs', reason: 'source-unreadable' },
+      failure: { kind: 'unavailable', dependency: LAB_OWNER, diagnostic: 'source-unavailable' },
     })
     await acquired.release()
   })

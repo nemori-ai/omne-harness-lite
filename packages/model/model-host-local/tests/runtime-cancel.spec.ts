@@ -283,6 +283,7 @@ function assembleHost(label: string) {
       },
     },
     transportLimits: TRANSPORT_LIMITS,
+    prepareAttempts: 3,
     preparation: { maxCitedCalls: 8, supplierOf: factorySupplier() },
   })
   const provider = createModelRuntime(

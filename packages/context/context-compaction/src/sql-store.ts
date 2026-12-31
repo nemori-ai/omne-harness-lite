@@ -38,7 +38,11 @@ function refusedBy(result: Refused, ref: CompactionTaskRef, what: string) {
   if (result.kind === 'identity_conflict') return fail<CompactionFailure>({ kind: 'conflict', ref })
   if (result.kind !== 'rejected_before_accept') return unavailable(`${what} ${result.kind}`)
   return commitRejectionNature(result.reason) === 'definite'
-    ? fail<CompactionFailure>({ kind: 'invalid', field: what, reason: result.reason })
+    ? fail<CompactionFailure>({
+        kind: 'invalid',
+        field: what,
+        reason: result.diagnostic ?? result.reason,
+      })
     : unavailable(`${what} ${result.kind}: ${result.reason}`)
 }
 function keyOf(ref: CompactionTaskRef) {

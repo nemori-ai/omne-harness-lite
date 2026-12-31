@@ -7,7 +7,6 @@ import {
   type Reader,
   needProtocol,
   serviceKey,
-  type AttachedEntry,
   type ItemOf,
   type RenderPointSink,
   type ServiceKey,
@@ -98,6 +97,8 @@ import {
   sessionSide,
   sessionStatus,
   sessionToolCall,
+  sessionNewChoices,
+  sessionVerbs,
   type SessionRunFailureSubject,
   type SessionBlockSubject,
 } from './points.ts'
@@ -110,12 +111,7 @@ import { ChildSessionsStore } from './model/child-sessions.ts'
 import { CallRecordsStore } from './model/call-records.ts'
 import { LoopKindsStore } from './model/loop-kinds.ts'
 import type { SessionLoopSource } from './model/session-loop.ts'
-import {
-  BackgroundHint,
-  SideWithBackground,
-  type LoopTab,
-  type PlaceTab,
-} from './view/background-pane.tsx'
+import { BackgroundHint, type LoopTab, type PlaceTab } from './view/background-pane.tsx'
 import { MainArea } from './view/carrier-main.tsx'
 import { Companion, COMPANION } from './view/companion.tsx'
 import { callsOf, type PassedOnReader, type SayIn } from './view/call-drawing.tsx'
@@ -140,13 +136,15 @@ import { PaperPicker, PaperSession } from './view/paper.tsx'
 import { SessionOpenings } from './view/session-openings.tsx'
 import { ToldFilesOpened, type ToldFileOpener } from './view/others-changed.tsx'
 import { SessionListPanel, SessionListRail } from './view/session-list-panel.tsx'
-import { SidePanel } from './view/side-panel.tsx'
+import { fragments, sideDrawer } from './side-drawer.tsx'
 import { SubjectOpener } from './view/subject-opener.tsx'
 import { AttachedLine } from './view/attached-line.tsx'
 import type { PlacePicking } from './view/place-picker.tsx'
 import { PlacelessNotice } from './view/placeless-notice.tsx'
 import { saveHearingOf, type SaveHearing } from './model/save-hearing.ts'
 import { runsEndedOf, type SessionRunsEnded } from './model/runs-ended.ts'
+import { createSessionsCreated, type SessionsCreated } from './model/sessions-created.ts'
+import type { SideStanding } from './view/side-standing.ts'
 
 import type { SessionCallFace } from './model/call-face.ts'
 
@@ -190,6 +188,7 @@ export type SessionUiOptions = Readonly<{
   preferences?: ServiceKey<AccountPreferences>
   changedFiles?: ServiceKey<ChangedFiles>
   copies?: ServiceKey<CopiesTold>
+  sideStanding?: ServiceKey<SideStanding>
   drafts?: DeviceDrafts
   passages?: string
   leaving?: (allKept: () => Promise<boolean>) => () => void
@@ -220,6 +219,7 @@ export const sessionSideOpenerKey = serviceKey<SessionSideOpener>('session.side-
 export const sessionDoingKey = serviceKey<SessionDoing>('session.doing')
 export const sessionOpeningKey = serviceKey<SessionOpening>('session.opening')
 export const sessionSaveHearingKey = serviceKey<SaveHearing>('session.save-hearing')
+export const sessionsCreatedKey = serviceKey<SessionsCreated>('session.created')
 export const sessionRunsEndedKey = serviceKey<SessionRunsEnded>('session.runs-ended')
 export const sessionResourcesKey = serviceKey<SessionResources>('session.resources')
 
@@ -234,6 +234,8 @@ const SESSION_POINTS = [
   sessionToolCall,
   sessionRunFailure,
   sessionMentionOpen,
+  sessionVerbs,
+  sessionNewChoices,
 ]
 
 const GUEST_FORMS = [
@@ -294,9 +296,6 @@ function sayingIn(workspaces: SessionWorkspaces, scope: string | undefined): Say
   }
 }
 
-const fragments = (entries: readonly Readonly<{ id: string; node: ReactNode }>[]) =>
-  entries.map(entry => <Fragment key={entry.id}>{entry.node}</Fragment>)
-
 /** The places of the open session whose items stand one after another, as the page draws them. */
 function placesOf(shell: ShellService) {
   return {
@@ -311,40 +310,6 @@ function placesOf(shell: ShellService) {
     attachments: (session: string, draft: string) =>
       sessionComposerAttachments.slot(shell, { session, draft }, fragments),
   }
-}
-
-function sideDrawer(
-  shell: ShellService,
-  background: BackgroundCallsStore,
-  loop: LoopTab,
-  place: PlaceTab,
-  scope: string | undefined,
-) {
-  return (session: string, preview?: AttachedEntry, definition?: string): ReactNode =>
-    sessionSide.slot(shell, { session }, entries => {
-      const shown = preview === undefined ? entries : [...entries, preview]
-      if (scope === undefined) return <SidePanel entries={shown} />
-      const draw = (matched: readonly AttachedEntry[]) => (
-        <SideWithBackground
-          key={JSON.stringify([scope, session])}
-          entries={shown}
-          matched={matched.map(entry => ({
-            ...entry,
-            label: entry.label ?? entry.id,
-            id: JSON.stringify([sessionAgentSide.name, definition, entry.id]),
-          }))}
-          store={background}
-          loop={loop}
-          place={place}
-          tenant={scope}
-          session={session}
-          detail={call => sessionCallDetail.slot(shell, { session, call }, fragments)}
-        />
-      )
-      return !definition
-        ? shell.arranged('', '', () => draw([]))
-        : sessionAgentSide.slot(shell, definition, { session }, draw)
-    })
 }
 
 function mainDrawer(
@@ -473,7 +438,7 @@ function searchPage(
   })
 }
 
-type ListGiven = Omit<Parameters<typeof SessionListPanel>[0], 'scope' | 'onShow'>
+type ListGiven = Omit<Parameters<typeof SessionListPanel>[0], 'scope' | 'onShow' | 'newChoices'>
 
 function listItem(
   shell: ShellService,
@@ -486,7 +451,12 @@ function listItem(
     order: 0,
     render: ({ scope }) => (
       <PartDrawContext.Provider value={shell}>
-        <SessionListPanel {...given} scope={scope} onShow={show} />
+        <SessionListPanel
+          {...given}
+          scope={scope}
+          newChoices={sessionNewChoices.slot(shell, {}, fragments)}
+          onShow={show}
+        />
       </PartDrawContext.Provider>
     ),
     rail: ({ scope }) =>
@@ -555,6 +525,7 @@ const needsOf = (options: SessionUiOptions) => ({
   preferences: needPoint(options.preferences, { optional: true }),
   changedFiles: needPoint(options.changedFiles, { optional: true }),
   copies: needPoint(options.copies, { optional: true }),
+  sideStanding: needPoint(options.sideStanding, { optional: true }),
 })
 
 type Apply = UiModuleDefinition<ReturnType<typeof needsOf>>['apply']
@@ -590,11 +561,14 @@ function providedWorkspaces(
     if (last === null) return {}
     return store.isOneOnly() ? startOfOne(last) : startOf(last)
   }
+  const created = createSessionsCreated()
+  provide(sessionsCreatedKey, created.told)
   const starts = {
     newPlace,
     together: store.together.bind(store),
     leftOut: (tenant: string, session: string, { resourceName = '', leftOut = [] }: CreatePlace) =>
       changes.leftOut({ tenant, session }, resourceName, leftOut),
+    created: created.tell,
   }
   const workspaces = new SessionWorkspaces({
     client,
@@ -630,6 +604,7 @@ const verbStoresOf = (client: Given[1]['session'], names: SessionNames) => ({
 
 const verbsDrawer =
   (
+    shell: ShellService,
     stores: SessionVerbStores & Readonly<{ settings: SessionOwnSettings; denials: SessionDenials }>,
     workspaces: SessionWorkspaces,
     scope: string | undefined,
@@ -641,6 +616,7 @@ const verbsDrawer =
         workspaces={workspaces}
         settings={stores.settings}
         denials={stores.denials}
+        others={sessionVerbs.slot(shell, { session }, fragments)}
         tenant={scope}
         session={session}
         {...at}
@@ -874,8 +850,7 @@ const apply = (
     attachWhile(blockReads, source => reads.attach(source)),
   ]
   const { archive, archived, standing } = archivesOf(client)
-  const told = { client, archive }
-  const workspaces = providedWorkspaces(told, provide, placed.picking, drafts, taken)
+  const workspaces = providedWorkspaces({ client, archive }, provide, placed.picking, drafts, taken)
   const background = new BackgroundCallsStore(client)
   const loopTab: LoopTab = {
     source: loop,
@@ -884,6 +859,7 @@ const apply = (
     kinds: new LoopKindsStore(client),
     records: new CallRecordsStore(client),
   }
+  const beside = { background, loop: loopTab, place, standing: listReads.sideStanding }
   const modes = new PermissionModeStore(client)
   const held = new SessionWorkStore(client)
   const waitingCalls = waitingCallsOf(held)
@@ -945,7 +921,7 @@ const apply = (
                       <SessionHeading stores={{ models, modes }} at={{ tenant: scope, session }} />
                     )
                   }
-                  more={verbsDrawer(verbs, workspaces, scope)}
+                  more={verbsDrawer(shell, verbs, workspaces, scope)}
                   opening={openingDrawer({ own: verbs.settings, modes }, generalSettings, scope)}
                   waitingCalls={waitingCalls}
                   attached={attachedLine(
@@ -966,7 +942,7 @@ const apply = (
                   {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
                   reply={replyDrawer(reads, scope)}
                   {...callsOf(shell, sayingIn(workspaces, scope), options.passedOnCall, gathered)}
-                  side={sideDrawer(shell, background, loopTab, place, scope)}
+                  side={sideDrawer(shell, beside, scope)}
                   main={mainDrawer(loopTab, scope)}
                 />
               </ToldFilesOpened>

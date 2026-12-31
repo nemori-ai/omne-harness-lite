@@ -4,6 +4,7 @@ import * as testing from '@omne-harness/session-contract/testing'
 
 it('exports exactly the declared root runtime surface', () => {
   expect(Object.keys(session).sort()).toEqual([
+    'CALL_ANSWER_KINDS',
     'COMPACTION_COMMIT_CLEARS',
     'CONTEXT_SCOPE_KINDS',
     'DEFAULT_SESSION_INTAKE_LIMITS',
@@ -51,6 +52,7 @@ it('exports exactly the declared root runtime surface', () => {
     'boundConsumptions',
     'bringsOrigin',
     'budgetTermsOf',
+    'callAnswerReads',
     'callKeysIn',
     'callKeysOutside',
     'callWithLate',
@@ -113,7 +115,6 @@ it('exports exactly the declared root runtime surface', () => {
     'ingressFacts',
     'ingressLookup',
     'ingressOperations',
-    'ingressReads',
     'initializationCommandInput',
     'initializationRegistrationCommit',
     'inputFateOfRows',
@@ -137,6 +138,7 @@ it('exports exactly the declared root runtime surface', () => {
     'judgeStanding',
     'judgeWaiting',
     'keepsTheWords',
+    'keptReads',
     'lastKnownOf',
     'lendCalls',
     'listedWorkspaces',

@@ -1,3 +1,4 @@
+import { refusedWrite } from '@omne-harness/settings-local'
 import type {
   CommitResultV2,
   DomainRef,
@@ -25,15 +26,7 @@ export function receiptResult(
     case 'identity_conflict':
       return receiptResult(result.existing, domain, operationId, same)
     case 'rejected_before_accept':
-      return {
-        kind: 'rejected',
-        reason:
-          result.reason === 'closing'
-            ? 'closing'
-            : result.reason === 'combination_unregistered'
-              ? 'unsupported'
-              : 'unavailable',
-      }
+      return refusedWrite(result)
     case 'committed':
     case 'rolled_back':
       return terminalReceipt(result, domain, operationId, same)
@@ -127,15 +120,7 @@ export function installReceiptResult(
     case 'identity_conflict':
       return installReceiptResult(result.existing, domain, operationId, same)
     case 'rejected_before_accept':
-      return {
-        kind: 'rejected',
-        reason:
-          result.reason === 'closing'
-            ? 'closing'
-            : result.reason === 'combination_unregistered'
-              ? 'unsupported'
-              : 'unavailable',
-      }
+      return refusedWrite(result)
     case 'committed':
     case 'rolled_back': {
       const receipt = decodeReceipt(result, domain, operationId)

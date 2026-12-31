@@ -15,9 +15,11 @@ export type Entry = Readonly<{ item: ItemId }> | Readonly<{ pile: PileId }>
 
 export type Denied = Readonly<{ kind: 'denied' }>
 export type Unknown = Readonly<{ kind: 'unknown' }>
-/** `conflict`: the kind is declared twice, by these two. */
+/** `conflict`: the kind is declared twice, by these two. `said`: what the store that did not write said; `lasting`: it would refuse the same write again. */
 export type BasisUnavailable = Readonly<{
   kind: 'basis-unavailable'
+  said?: string
+  lasting?: boolean
   conflict?: Readonly<{ name: KindName; by: readonly string[] }>
 }>
 export type NotFound = Readonly<{ kind: 'not-found'; entry: Entry }>

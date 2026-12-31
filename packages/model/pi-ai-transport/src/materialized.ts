@@ -69,9 +69,10 @@ function wireOf(
   fitted: Fitted,
   continued: ContinuedMarks | undefined,
 ): WireRecord | undefined {
-  if (input.send.conversation !== true) return undefined
+  const { body, systemMessages } = fitted.encoded
+  if (systemMessages === undefined) return undefined
   try {
-    const blocks = wireBlocks(fitted.encoded.body)
+    const blocks = wireBlocks(body, systemMessages)
     if (blocks === null) return undefined
     const before = new Set(
       input.continued?.kind === 'known' ? (input.continued.unaccepted ?? []) : input.unaccepted,
@@ -86,6 +87,7 @@ function wireOf(
       relation: relate(input.continued, blocks),
       ...(input.send.opening === true ? { opening: blocks.opening } : {}),
       ...(input.send.kept === undefined ? {} : { kept: input.send.kept }),
+      ...(input.send.effort === undefined ? {} : { effort: input.send.effort }),
       ...(own.length === 0 ? {} : { own }),
     }
   } catch {

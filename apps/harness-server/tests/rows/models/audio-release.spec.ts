@@ -203,7 +203,8 @@ describe('audio generations on the release tree (C2, C3, C5)', () => {
             voice: 'Kore',
           })
           const [receipt] = answersOf(textsOf(reminders).join('\n'), 'generate')
-          expect(receipt).toEqual({
+          const { cost, ...told } = receipt as Readonly<Record<string, unknown>>
+          expect(told).toEqual({
             model: SPEECH_MODEL,
             products: [
               {
@@ -227,9 +228,13 @@ describe('audio generations on the release tree (C2, C3, C5)', () => {
               { name: 'input', state: 'unknown', unit: 'token' },
               { name: 'output', state: 'unknown', unit: 'token' },
             ]),
-            // The answer reports no cost: unknown until the lookup the route states finds it, never zero.
-            cost: [{ source: 'billable', state: 'unknown', unit: 'openrouter-credit' }],
           })
+          // The answer reports no cost: unknown, never zero, unless the lookup the route states found it first.
+          const about = { source: 'billable', unit: 'openrouter-credit' }
+          expect([
+            [{ ...about, state: 'unknown' }],
+            [{ ...about, state: 'known', lexeme: '0.0004' }],
+          ]).toContainEqual(cost)
           // The gateway hands a script the path alone: that the lookup came is what it can tell.
           const asked = await pollUntil(
             'the cost of the speech to be asked after the fact',

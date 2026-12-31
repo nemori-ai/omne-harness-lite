@@ -16,7 +16,7 @@ import {
   type NamedLoop,
   type PermittedCall,
 } from '@omne-harness/dispatch-contract'
-import { INVALID, UNAVAILABLE, UNKNOWN, done, type Environment } from './answers.ts'
+import { INVALID, UNAVAILABLE, UNKNOWN, done, notWritten, type Environment } from './answers.ts'
 import { dispatchIdOf } from './identity.ts'
 import type { ContextMoment, PortRead, WorkflowHeld } from './ports.ts'
 import { copiesPossible, isolationJudged, type IsolationJudged } from './isolating.ts'
@@ -416,6 +416,7 @@ function candidate(
     stop: null,
     delivery: null,
     notice: null,
+    isInnerStep: false,
     loop,
     model: null,
     interrupted: null,
@@ -449,7 +450,7 @@ export function createAccepting(env: Environment): Pick<Dispatching, 'dispatch'>
       const asked = await meantIsolation(env, ctx, request, offered.offer)
       const answer = await env.store.accept(ctx.tenant, { dispatch: offered.offer, asked, maxOpen })
       if (answer.kind === 'unknown') return UNKNOWN
-      if (answer.kind === 'rolled-back') return UNAVAILABLE
+      if (answer.kind === 'rolled-back') return notWritten(answer)
       const result = answer.value
       if (result.kind === 'conflict') return CONFLICT
       if (result.kind === 'refused') return { kind: 'refused', reason: result.reason }

@@ -36,6 +36,9 @@ export type Recording = Readonly<{
 }>
 export type Proof = Readonly<{ ask: AskId; evidence: Evidence }>
 
+export const ANSWERED_IN_WORDS = 'the person answered in the conversation'
+export const CLOSED_UNANSWERED = 'the question was closed without an answer'
+
 const OPEN: Standing = { kind: 'open', back: null }
 
 function draftOf(book: Book) {
@@ -126,7 +129,7 @@ function apply(draft: Draft, given: Recording, at: string): readonly string[] {
 }
 
 function answeredInWords(ask: Ask): Ask {
-  const back = { by: 'person', why: 'the person answered in the conversation' } as const
+  const back = { by: 'person', why: ANSWERED_IN_WORDS } as const
   return { ...ask, standing: { kind: 'open', back } }
 }
 
@@ -265,7 +268,7 @@ export const askingCalls = ({ asks }: Pick<Book, 'asks'>): readonly string[] =>
 
 /** Every ask whose question was closed without an answer is with the agent again: nobody can answer it any more. */
 export function forsake(book: Book, ended: readonly string[]): Book {
-  const back = { by: 'person', why: 'the question was closed without an answer' } as const
+  const back = { by: 'person', why: CLOSED_UNANSWERED } as const
   return {
     ...book,
     asks: book.asks.map(ask =>

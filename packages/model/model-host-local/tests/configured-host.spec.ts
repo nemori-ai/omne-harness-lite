@@ -240,6 +240,24 @@ it('rejects a result push or drive interval table that is empty or lists anythin
   }
 })
 
+it('takes the pauses for a job whose products media cannot keep, leaves them to the runtime when absent, and refuses no table', () => {
+  const f = fixture()
+  const runtimeOf = (runtime: object) => {
+    const config = { ...CONFIG, runtime: { ...CONFIG.runtime, ...runtime } }
+    const parsed = f.Plugin.Config['~standard'].validate(config)
+    return 'value' in parsed ? parsed.value.runtime : parsed.issues.map(issue => issue.message)
+  }
+  expect(runtimeOf({ unkeptDelaysMs: [7, 9] })).toEqual({
+    ...CONFIG.runtime,
+    unkeptDelaysMs: [7, 9],
+  })
+  expect(runtimeOf({})).toStrictEqual(CONFIG.runtime)
+  for (const unkeptDelaysMs of [[], [0], 5])
+    expect(runtimeOf({ unkeptDelaysMs })).toEqual([
+      'runtime.unkeptDelaysMs must list integers of at least 1',
+    ])
+})
+
 it('rejects every missing or invalid numeric setting through the Cordis configuration boundary', async () => {
   const f = fixture()
   await f.services()

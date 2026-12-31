@@ -101,10 +101,12 @@ async function keepsWhatIsSaid(given: readonly Step[], on: Around = files => fil
       const around: Around = files => person.during(moments)(on(files))
       const answer = await session.call(command, params, { around })
       told.push(answer.text)
-      if (answer.isDone) known[line] = new_text
       await person.over()
       text = await read()
-      expect(text.includes(known[line] ?? '')).toBe(true)
+      const [now = ''] = new RegExp(`agent ${line}\\.\\d+`, 'u').exec(text) ?? []
+      // A save that goes on beside the call may put back all of a file read before it.
+      if (!moments.includes('beside')) expect(now).toBe(answer.isDone ? new_text : old_text)
+      known[line] = now
     }
     const aside = told.filter(answer => /set.aside/u.test(answer)).length
     const lost = person.said.filter(line => !text.includes(line))

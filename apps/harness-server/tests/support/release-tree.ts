@@ -890,7 +890,7 @@ export type ReleaseTreeOptions = Readonly<{
   toolSettings?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   /** The limits of one program of Code, over the operator defaults. */
   programLimits?: Readonly<Record<string, number>>
-  /** How long a call of Tools waits for what it calls before it answers that it is pending; absent: the operator default. */
+  /** How long a call of Tools waits for what it calls before it answers that it is pending; absent: what the stand gives, far less than the release. */
   toolsAttemptMs?: number
   /** The rows left out of every run, or of each run by its index. */
   withoutRows?: readonly string[] | ((run: number) => readonly string[])

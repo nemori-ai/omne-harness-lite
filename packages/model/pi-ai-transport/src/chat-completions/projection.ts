@@ -68,6 +68,7 @@ export type WireMessage = Readonly<{
 
 export type Projection = Readonly<{
   instruction: readonly ContentBlock[]
+  systemMessages: number
   messages: readonly WireMessage[]
   tools: readonly JsonValue[]
   toolChoice: JsonValue | undefined
@@ -281,6 +282,7 @@ export function project(input: ProjectionInput): Outcome<Projection, TransportFa
   return {
     ok: {
       instruction: input.system.filter(block => block.visibility.toModel),
+      systemMessages: instruction.ok === null ? 0 : 1,
       messages,
       tools,
       toolChoice: toolChoice.ok.json,

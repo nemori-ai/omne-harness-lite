@@ -1,6 +1,7 @@
 import {
   askIdOf,
   askLine,
+  hintOf,
   itemLine,
   short,
   standsOf,
@@ -159,5 +160,8 @@ export function shownText(
       ),
     ),
     ...list('Taken as done, nobody can look again:', stands.unchecked.map(askLine)),
-  ].join('\n')
+    hintOf(book, stands) ?? '',
+  ]
+    .filter(line => line !== '')
+    .join('\n')
 }

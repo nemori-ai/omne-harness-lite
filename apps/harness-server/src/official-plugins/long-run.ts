@@ -1,13 +1,19 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { longRunPlugin, type LongRunHost } from '@omne-harness/long-run-plugin/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
+import type { Principal } from '@omne-harness/access-cordis-contract'
+import { loginEntryOrigin } from '@omne-harness/session-access'
 import { filesInNews } from '@omne-harness/session-adapters'
 import { unlimitedHandoffsItem } from '@omne-harness/session-adapters/cordis'
 import {
+  deriveIngressOperation,
   deriveSessionOperation,
+  INGRESS_FAMILIES,
   onceAuthorizationOf,
   type ReleasedCall,
   type SessionId,
+  type SessionManagement,
+  type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import {
@@ -21,6 +27,8 @@ import { sessionWorkReaderOf } from '../entry/tool-requests.ts'
 import { localityKey } from '../locality/index.ts'
 import { onceTarget } from '../rows/authorization/authorization-facts.ts'
 import { tenantIndependentSettingsKey } from '../rows/governance/independent-settings-service.ts'
+import { memberActingOfCall } from '../rows/server-entry/identity.ts'
+import { principalFacts } from '../rows/session-access/principal-facts.ts'
 import { handoffsLiftedReader } from '../rows/session-handoffs/index.ts'
 import { SYSTEM_EXTENSIONS_KEY } from '../rows/system-extensions/index.ts'
 import { pluginHost } from './host.ts'
@@ -28,10 +36,60 @@ import { pluginHost } from './host.ts'
 const shared = pluginHost('long-run')
 const ON = { kind: 'boolean', value: true } as const
 
-/** Asks Session to take the limit off the handoffs on a call a person released. Session looks for itself whether they did; then what the tenant set may still hold the limit. */
+type Asked = Parameters<LongRunHost['lift']>[1]
+type Written = Pick<
+  Parameters<SessionManagement<unknown>['change']>[0],
+  'principal' | 'operation' | 'declaration'
+>
+const setBy = (from: Pick<Declared, 'basis' | 'allowedBy'>) =>
+  ({ kind: 'declaration', item: unlimitedHandoffsItem, value: ON, ...from }) as const
+type Declared = Extract<NonNullable<Written['declaration']>, { kind: 'declaration' }>
+
+/** Set as a person sets it on the page of the conversation: their login is what it rests on. */
+function byPerson(person: unknown, session: SessionId, revision: string): Written | null {
+  const principal = person as Principal
+  const who = principalFacts.describe(principal)
+  if (who === undefined) return null
+  return {
+    principal,
+    operation: deriveIngressOperation(INGRESS_FAMILIES.control, [
+      who.login,
+      session,
+      unlimitedHandoffsItem,
+      revision,
+    ]),
+    declaration: setBy({ basis: loginEntryOrigin(who.account, who.login) }),
+  }
+}
+
+/** Set on a call the person released. Session looks for itself whether they did. */
+function byCall(
+  call: string,
+  session: SessionId,
+  { authorizations }: Pick<WorkSnapshot, 'authorizations'>,
+): Omit<Written, 'principal'> | null {
+  const named = JSON.parse(call) as ReleasedCall
+  // A call that Tools carried was released under the action of the agent, which the call itself cannot name.
+  const released =
+    onceAuthorizationOf(authorizations, named.consumer) ??
+    authorizations.once.find(({ target }) => target === named.target)
+  if (released === undefined) return null
+  const { source, consumer } = released
+  return {
+    operation: deriveSessionOperation({
+      kind: 'authorization',
+      session,
+      card: source,
+      decision: { ...source, record: `${source.record}/${unlimitedHandoffsItem}` },
+    }),
+    declaration: setBy({ basis: source, allowedBy: { consumer, target: named.target } }),
+  }
+}
+
+/** Asks Session to take the limit off the handoffs; then what the tenant set may still hold it. */
 async function lift(
   ctx: Context,
-  { tenant, session, call }: Parameters<LongRunHost['lift']>[1],
+  { tenant, session, allowed }: Asked,
 ): ReturnType<LongRunHost['lift']> {
   const at = { tenant, session: session as SessionId }
   const issued = await shared.workPrincipals(ctx)?.forSession({ actor: 'maintainer', ...at })
@@ -42,34 +100,13 @@ async function lift(
   const before = await readWork(access)
   if (before === undefined || 'failure' in before) return 'unknown'
   if ((await isLifted(access, before.ok)) === true) return 'lifted'
-  const named = JSON.parse(call) as ReleasedCall
-  const { authorizations } = before.ok
-  // A call that Tools carried was released under the action of the agent, which the call itself cannot name.
-  const released =
-    onceAuthorizationOf(authorizations, named.consumer) ??
-    authorizations.once.find(({ target }) => target === named.target)
-  if (released === undefined) return 'refused'
-  const allowedBy = { consumer: released.consumer, target: named.target }
+  const change =
+    'person' in allowed
+      ? byPerson(allowed.person, at.session, before.ok.revision)
+      : byCall(allowed.call, at.session, before.ok)
+  if (change === null) return 'refused'
   const intake = ctx.intercept(sessionKey, { caller: 'intake' }).get(sessionKey, false)
-  const written = await intake?.management.change({
-    ...access,
-    operation: deriveSessionOperation({
-      kind: 'authorization',
-      session: at.session,
-      card: released.source,
-      decision: {
-        ...released.source,
-        record: `${released.source.record}/${unlimitedHandoffsItem}`,
-      },
-    }),
-    declaration: {
-      kind: 'declaration',
-      item: unlimitedHandoffsItem,
-      value: ON,
-      basis: released.source,
-      allowedBy,
-    },
-  })
+  const written = await intake?.management.change({ ...access, ...change })
   if (written === undefined) return 'unknown'
   if ('failure' in written) return written.failure.kind === 'denied' ? 'refused' : 'unknown'
   const after = await readWork(access)
@@ -92,6 +129,7 @@ export const longRunHost: LongRunHost = {
     officialPrincipalsKey,
     SYSTEM_EXTENSIONS_KEY,
   ],
+  actForMember: ctx => memberActingOfCall(ctx),
   changedIn: filesInNews,
   releasedBy({ request }) {
     const { owner, work, position } = request.consumer

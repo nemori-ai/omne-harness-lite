@@ -87,3 +87,9 @@ export function clipDiagnostic(text: string, limit: number): string {
   }
   return out
 }
+
+/** What a refusal says when nothing was measured: a quarantined domain also says what ends it. */
+export const refusedText = (reason: string): string =>
+  reason === 'domain_quarantined'
+    ? `${reason}: the storage domain is broken until a restart`
+    : reason

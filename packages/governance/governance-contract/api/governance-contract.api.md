@@ -117,6 +117,8 @@ export type GovernanceFailure = Readonly<{
     kind: 'unavailable';
     owner: string;
     member?: number;
+    said?: string;
+    lasting?: boolean;
 }> | Readonly<{
     kind: 'conflict';
     reason: 'operation' | 'definition' | 'basis' | 'selection';

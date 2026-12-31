@@ -65,7 +65,11 @@ function conversation(upTo: number): LlmModelRequest {
   return fixedRequest(RECORD, { system: [textBlock('sys', 'be careful')], messages })
 }
 
-function sender(limit?: number, now: () => number = () => Date.now()) {
+function sender(
+  limit?: number,
+  now: () => number = () => Date.now(),
+  over: Partial<Parameters<typeof bindMessages>[0]> = {},
+) {
   const families: PiFamilyContributions = {
     async acquire() {
       return {
@@ -75,6 +79,7 @@ function sender(limit?: number, now: () => number = () => Date.now()) {
           meter: testMeter(RECORD, engineProbe()),
           limits: ENGINE_LIMITS,
           release: async () => {},
+          ...over,
         }),
       }
     },
@@ -130,6 +135,21 @@ function prefixOf(receipt: MaterializationReceipt) {
 }
 
 describe('the fingerprint in the receipt of a dispatch', () => {
+  it('tells the reasoning effort of the request, none included, only where the cache keeps the history of each apart', async () => {
+    const asked = (effort?: string) =>
+      fixedRequest(RECORD, {
+        messages: [message('u0', 'user', [textBlock('t0', 'one')])],
+        ...(effort === undefined
+          ? {}
+          : { parameters: [{ kind: 'reasoning-effort', scale: 'unified', value: effort }] }),
+      })
+    const source = { measuredAt: '2026-12-10', evidence: 'test' }
+    const apart = sender(undefined, undefined, { historyPerEffort: source })
+    expect((await apart(asked('low'))).wire?.effort).toBe('low')
+    expect((await apart(asked())).wire?.effort).toBeNull()
+    expect((await sender()(asked('low'))).wire).not.toHaveProperty('effort')
+  })
+
   it('ages the marks of the request it continues by the clock it is given, not by the system clock', async () => {
     const SENT = '2020-01-01T00:00:00.000Z'
     let now = Date.parse(SENT)

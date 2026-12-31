@@ -15,6 +15,9 @@ const refusal = (answer: Readonly<{ outcome: string }>, prefix: string): CallSai
     ? null
     : { text: refused(answer.outcome, prefix).text, failed: true }
 
+/** Session refuses to move a call that is no longer out: there is nothing left of it to move. */
+const ENDED: CallSaid = { text: '没有转到后台：这次调用已经结束，没有可转的。', failed: true }
+
 /** The two controls of one tool call the run is waiting on. */
 export class CallControls {
   readonly #client: Client
@@ -31,7 +34,7 @@ export class CallControls {
     const answer = await notSent(() =>
       this.#client['background-call']({ tenant, session, controlId, producer }),
     )
-    return refusal(answer, '没有转到后台：')
+    return answer.outcome === 'invalid' ? ENDED : refusal(answer, '没有转到后台：')
   }
 
   async stop(scope: string, session: string, call: string): Promise<CallSaid> {

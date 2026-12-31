@@ -53,12 +53,28 @@ function tokensAt(body: string, position: number): number {
     maxNumberLength: 64,
   })
   if (read.kind !== 'ok') throw new Error('the body is not JSON')
-  return Math.floor(Number(wireBlocks(read.value)?.bytesAt(position)) / 4)
+  return Math.floor(Number(wireBlocks(read.value, 0)?.bytesAt(position)) / 4)
 }
 
 const LONG = 'a long turn of the conversation '.repeat(30)
 
 describe('the prefix cache the scripted gateway simulates', () => {
+  it.each([
+    ['chat', { messages: [{ role: 'system' }, { role: 'system' }, { role: 'user' }] }, 1],
+    ['a developer prompt', { input: [{ role: 'developer' }, { role: 'developer' }] }, 1],
+    ['a prompt stated apart', { instructions: 'be brief', input: [{ role: 'developer' }] }, 1],
+    ['no prompt', { messages: [{ role: 'user' }, { role: 'assistant' }] }, 0],
+  ])(
+    'counts the first message alone as the system prompt, and only where the body states none: %s',
+    (_name, body, system) => {
+      const taken = createGatewayCache().take(
+        { path: '/api/v1/chat/completions', rawBody: JSON.stringify(body) },
+        0,
+      )
+      expect(taken?.wire.summary.system.blocks).toBe(system)
+    },
+  )
+
   it('reads nothing of a first request, and writes it up to its last mark', () => {
     const cache = createGatewayCache()
     const first = messages([LONG])
@@ -125,6 +141,22 @@ describe('the prefix cache the scripted gateway simulates', () => {
     cache.take({ path: MESSAGES, rawBody: messages([LONG], 'anthropic/one') }, 0)
     const other = cache.take({ path: MESSAGES, rawBody: messages([LONG], 'anthropic/other') }, 1)
     expect(other === null ? null : usageOf(other).read).toBe(0)
+  })
+
+  it('keeps none of the turns of a request for one that differs only in the effort it asks for', () => {
+    const cache = createGatewayCache()
+    const at = (effort: string, now: number) => {
+      const rawBody = JSON.stringify({
+        ...JSON.parse(messages([LONG])),
+        output_config: { effort },
+      })
+      const taken = cache.take({ path: MESSAGES, rawBody }, now)
+      return taken === null ? 0 : usageOf(taken).read
+    }
+    at('high', 0)
+    const same = at('high', 1)
+    expect(same).toBeGreaterThan(0)
+    expect(at('low', 2)).toBeLessThan(same)
   })
 
   it('finds the model wherever the body names it, and keeps one cache for the requests that name none', () => {

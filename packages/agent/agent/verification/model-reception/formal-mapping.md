@@ -16,7 +16,7 @@
 
 ## 状态与有限范围
 
-两个租户各有一个同名 execution。每个 execution 有两个 delivery。身份包含租户、execution 和本地 delivery 编号，因而相同文本可以在两个租户内并存。
+两个租户各有一个同名 execution。每个 execution 有两个 delivery，每个 delivery 依次最多有两个操作可用（`Operations`）。身份包含租户、execution 和本地 delivery 编号，因而相同文本可以在两个租户内并存。
 
 `records` 按租户与 delivery 索引，保存以下状态：
 
@@ -36,7 +36,7 @@
 | `Push`             | 按 actor 租户、当前 access、Model authority、同 key 内容、原记录、容量的顺序处理。新交付开始原 operation；重复交付认回原结果。每次调用均重新检查，包括 cached saved |
 | `Publish`          | 从 pending 一次建立材料、条目和 receipt，并记录一次发布。响应可以使宿主知道 committed，也可以保持 unknown                                                           |
 | `Query`            | 核验当前访问后读取原操作。可返回已知 committed/excluded，也可持续不可读或 unknown；查询不创建排除依据                                                               |
-| `Exclude`          | 在 pending 时建立权威排除。后续 Publish 不再允许执行                                                                                                                |
+| `Exclude`          | 在 pending 时建立权威排除。这个操作此后不再发布；之后的 `Push` 换到后一个操作，用完时照旧答排除                                                                                                                |
 | `Detach`、`Attach` | 只改变实例挂接状态。迟到的提交与接收不依赖 attached                                                                                                                 |
 | `Rebuild`          | 改变接收组件代次，保留宿主记录，包括 unknown 与原身份                                                                                                               |
 
@@ -49,8 +49,9 @@
 | 名称                         | 表达方式与判据                                                                                        |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `AtomicVisibility`           | 状态不变量。材料可见当且仅当条目可见；条目要求 committed、原 receipt 和一次发布；committed 必须有条目 |
-| `ExcludedNeverRevives`       | 历史位 `wasExcluded`。排除后始终为 excluded，材料与条目均不可见                                       |
-| `IdentityStable`             | 状态与动作监视位。后续 operation 保持原身份，返回的 saved 引用原 receipt                              |
+| `ExcludedNeverRevives`       | 历史集合 `excluded`。被排除的操作不再在途，也不是任何回执的操作；停在排除上时材料与条目均不可见         |
+| `SuccessorAfterExclusion`    | 状态不变量。换到后一个操作时，排在它前面的每一个都已被排除                                              |
+| `IdentityStable`             | 状态与动作监视位。没被排除的 operation 保持原身份，返回的 saved 引用原 receipt                              |
 | `TenantIsolation`            | 状态与动作监视位。局部动作不改变其他键；无权动作不改变记录；operation 和 receipt 的租户与记录一致     |
 | `DetachPreservesSaved`       | 动作监视位。Detach 前后的完整宿主记录相同，包含 unknown、材料、回执和待办                             |
 | `FreshValidationBeforeSaved` | 动作监视位。每次返回 saved 都要求本次 access=allowed 且 authority=valid                               |
@@ -66,8 +67,9 @@
 | `valid`        | 2 租户 × 2 delivery，每租户容量 2           | 全部性质成立，完整搜索结束                       |
 | `capacity-one` | 相同身份空间，每租户容量 1                  | 全部性质成立，完整搜索结束；容量不足时拒绝新接管 |
 | `bad-split`    | `SplitPublish` 使发布先公开材料，再公开条目 | 命中 `AtomicVisibility`                          |
+| `bad-early-successor` | `EarlySuccessor` 使结果还不知道时就换操作再交 | 命中 `AtomicVisibility`：两次写都落下，同一份交付有两次发布 |
 
-`FinishSplit` 只用于拆分发布负控。三个故障开关在两个正控中均关闭。负控证明判据能检出指定错误，不证明判据覆盖所有错误。
+`FinishSplit` 只用于拆分发布负控。故障开关在两个正控中均关闭。负控证明判据能检出指定错误，不证明判据覆盖所有错误。
 
 ## 假设、遗漏与实现对照
 
@@ -78,7 +80,7 @@
 - 两个租户均作为合法标识进入模型。未铸造标识、畸形输入、公开失败字段、完整输入冻结、副本防篡改和序列化没有展开。
 - 发布点表示同一提供者的一次权威原子发布。它不为跨越发布点的两次独立读取提供共同快照。真实 Journal 与材料视图必须验证共同可见，不能从这个原子动作反推实现具有原子性。
 - 宿主状态在同进程内保留。存储故障、跨进程恢复、磁盘耐久、Model ACK、Cordis 装配和 loop 推进不由此模型证明。
-- 接收目标的查询规则（Model 与 Tool 的接收目标、路由 denied）和 ACK 证据核验不在模型内。模型检查的七条性质所依据的条款没有变。
+- 接收目标的查询规则（Model 与 Tool 的接收目标、路由 denied）和 ACK 证据核验不在模型内。模型检查的性质所依据的条款没有变。
 
 实现对照应从公开入口观察：发布前后的材料与条目、重复提交的原 receipt 和 revision、未知查询的原 operation、排除后的迟到提交、核验失败时的缓存拒绝，以及 detach/rebuild 后的宿主状态。保留模型与实现之间尚未覆盖的映射，不把模型运行替代这些场景。
 

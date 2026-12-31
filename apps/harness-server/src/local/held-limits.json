@@ -172,7 +172,7 @@
       "field": "modelRecords.observation.maxRetainedCalls",
       "holds": "观察留存的调用：读过的调用记录，与驱动发布的观察",
       "taken": "记录在 `packages/model/model/src/stream-source.ts#records.set(key, entry)`，发布在 `packages/model/model/src/stream-source.ts#publications.set(key, publication)`",
-      "returned": "记录被淘汰时 `packages/model/model/src/stream-source.ts#records.delete(key)`；发布在结果清理已释放、换代放不下或给别的调用让位时 `packages/model/model/src/stream-source.ts#publications.delete(key)`，宿主不再驱动、驱动放手时经 `packages/model/model/src/let-go.ts#if (active) await holdings.instances.withdraw(active.publication)` 撤回；进程退出时清空，已结清的调用不再发布",
+      "returned": "记录被淘汰时 `packages/model/model/src/stream-source.ts#records.delete(key)`；发布在结果清理已释放、换代放不下或给别的调用让位时 `packages/model/model/src/stream-source.ts#publications.delete(key)`，宿主不再驱动、驱动放手时经 `packages/model/model/src/let-go.ts#if (active) await instances.withdraw(active.publication)` 撤回；进程退出时清空，已结清的调用不再发布",
       "whenFull": "记录：淘汰没有观察者、最久没读的；发布：已收场而没有观察者的调用让出，先让最早的（`packages/model/model/src/stream-source.ts#if (entry?.record.state.phase !== 'settled' || entry.stream?.watchers.size) continue`），让不出就不发布这一个，调用照常驱动，current 的观察目标为空（`packages/model/model/src/stream-source.ts#if (release === null) {`）",
       "guard": "`packages/model/model-host-local/tests/observation-room.spec.ts#drives a call to its end while the call before it holds the only observation room`",
       "derivedFrom": "两倍的 LOCAL_CONCURRENT_MODEL_CALLS：要容下在途调用加上未确认的结果"

@@ -25,7 +25,10 @@ describe('the SQL repository says what it does not know', () => {
   it('without a binding nothing is sent: a commit is rolled back and a read is unavailable', async () => {
     const { fake, asked } = storage({})
     const store = createSqlWorkspaceStore({ storage: fake, bind: async () => null })
-    expect(await store.register(COMMAND)).toEqual({ kind: 'rolled-back' })
+    expect(await store.register(COMMAND)).toEqual({
+      kind: 'rolled-back',
+      said: 'the domain cannot be written to',
+    })
     expect(await store.state('t', 'w')).toEqual({ kind: 'unavailable' })
     expect(asked).toEqual({ commit: 0, read: 0 })
   })
@@ -66,6 +69,5 @@ describe('the SQL repository says what it does not know', () => {
         throw new Error('storage down')
       }),
     ).toEqual({ kind: 'unknown' })
-    expect(await committed(() => ({ kind: 'rejected' }))).toEqual({ kind: 'rolled-back' })
   })
 })

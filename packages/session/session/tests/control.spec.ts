@@ -21,9 +21,12 @@ import {
   readControlWork,
   turn,
 } from './fixtures/control-fixture.ts'
+import { defaultSchedulingPolicy } from '../src/policy.ts'
 import { TENANT_A, TENANT_B, type Harness } from './fixtures/harness.ts'
 
 const open: Harness[] = []
+/** A control sent again every 100 ms: the cases here never reach the longer waits. */
+const REPLAY = { intervalMs: 100, steadyRepeats: 100, multiplier: 2, maxIntervalMs: 1000 }
 afterEach(async () => {
   for (const h of open.splice(0)) await h.close()
 })
@@ -105,7 +108,7 @@ it('归档只向它自己终结的那个 Run 的执行发送', async () => {
 })
 
 it('后继 Run 不接原取消', async () => {
-  const f = await controlFixture({ policy: { controlReplay: { intervalMs: 100, maxReplays: 3 } } })
+  const f = await controlFixture({ policy: { controlReplay: REPLAY } })
   open.push(f.h)
   await f.cancel()
   await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(1))
@@ -220,7 +223,7 @@ it('background-tool 只以原 producer 的执行与意图发送', async () => {
 })
 
 it('后继 Run 开始后旧调用控制仍只指向原执行', async () => {
-  const f = await controlFixture({ policy: { controlReplay: { intervalMs: 100, maxReplays: 3 } } })
+  const f = await controlFixture({ policy: { controlReplay: REPLAY } })
   open.push(f.h)
   const [binding] = await f.calls()
   if (binding === undefined) throw new Error('no binding')
@@ -271,7 +274,7 @@ it('原 Run 的执行记录不是恰好一个时不发送', async () => {
 })
 
 it('离开传播的控制不再重放，且不留重放记录', async () => {
-  const f = await controlFixture({ policy: { controlReplay: { intervalMs: 100, maxReplays: 5 } } })
+  const f = await controlFixture({ policy: { controlReplay: REPLAY } })
   open.push(f.h)
   let settled = false
   const read = f.h.backend.transactions.readWork.bind(f.h.backend.transactions)
@@ -304,7 +307,7 @@ it('离开传播的控制不再重放，且不留重放记录', async () => {
 })
 
 it('受理后停止的重放记录在控制离开传播后随发现清除', async () => {
-  const f = await controlFixture({ policy: { controlReplay: { intervalMs: 100, maxReplays: 1 } } })
+  const f = await controlFixture({ policy: { controlReplay: REPLAY } })
   open.push(f.h)
   let settled = false
   let settledReads = 0
@@ -323,8 +326,10 @@ it('受理后停止的重放记录在控制离开传播后随发现清除', asyn
       })),
     })
   })
+  f.control.mockResolvedValue(fail({ kind: 'commit-unknown', operation: 'ignored-port-operation' }))
+  f.query.mockResolvedValue(succeed('committed'))
   await f.cancel()
-  await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(1))
+  await vi.waitFor(() => expect(f.query).toHaveBeenCalledTimes(1))
   f.h.clock.controls.advance(100)
   await turn()
   await f.notice()
@@ -391,7 +396,7 @@ it('受理不结清责任', async () => {
 })
 
 it('未知先查询', async () => {
-  const f = await controlFixture({ policy: { controlReplay: { intervalMs: 100, maxReplays: 10 } } })
+  const f = await controlFixture({ policy: { controlReplay: REPLAY } })
   open.push(f.h)
   f.control.mockResolvedValue(fail({ kind: 'commit-unknown', operation: 'ignored-port-operation' }))
   f.query
@@ -422,8 +427,8 @@ it('未知先查询', async () => {
   expect((await readControlWork(f.h)).controls[0]?.state).toBe('propagating')
 })
 
-it('最小预算下未知提交仍先查询原身份', async () => {
-  const f = await controlFixture({ policy: { controlReplay: { intervalMs: 100, maxReplays: 1 } } })
+it('未知提交先查询原身份，已提交就不再发', async () => {
+  const f = await controlFixture({ policy: { controlReplay: REPLAY } })
   open.push(f.h)
   f.control.mockResolvedValue(fail({ kind: 'commit-unknown', operation: 'ignored-port-operation' }))
   f.query.mockResolvedValue(succeed('committed'))
@@ -440,8 +445,9 @@ it('最小预算下未知提交仍先查询原身份', async () => {
   expect(f.query).toHaveBeenCalledTimes(1)
 })
 
-it('重复通知不绕过间隔与上限，关闭停止发送', async () => {
-  const f = await controlFixture({ policy: { controlReplay: { intervalMs: 100, maxReplays: 2 } } })
+it('重复通知不绕过间隔，关闭停止发送', async () => {
+  const replay = { intervalMs: 100, steadyRepeats: 1, multiplier: 2, maxIntervalMs: 200 }
+  const f = await controlFixture({ policy: { controlReplay: replay } })
   open.push(f.h)
   f.control.mockResolvedValue(fail({ kind: 'busy' }))
   await f.cancel()
@@ -450,14 +456,86 @@ it('重复通知不绕过间隔与上限，关闭停止发送', async () => {
   expect(f.control).toHaveBeenCalledTimes(1)
   f.h.clock.controls.advance(100)
   await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(2))
-  f.h.clock.controls.advance(100)
+  await turn()
+  f.h.clock.controls.advance(199)
   await f.notice()
   expect(f.control).toHaveBeenCalledTimes(2)
+  f.h.clock.controls.advance(1)
+  await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(3))
   await f.h.instance.close()
   f.h.clock.controls.advance(10000)
   await f.notice()
-  expect(f.control).toHaveBeenCalledTimes(2)
+  expect(f.control).toHaveBeenCalledTimes(3)
   expect((await readControlWork(f.h)).controls[0]?.state).toBe('propagating')
+})
+
+it.each(['busy', 'unavailable'] as const)(
+  '对方很久一直答 %s，控制一直送到它答应为止，间隔拉长到封顶，只报告一次',
+  async kind => {
+    const f = await controlFixture()
+    open.push(f.h)
+    f.control.mockResolvedValue(
+      fail(kind === 'busy' ? { kind } : { kind, diagnostic: 'the holder is away' }),
+    )
+    await f.cancel()
+    await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(1))
+    const cap = 300_000
+    for (let sent = 2; sent <= 40; sent += 1) {
+      await turn()
+      f.h.clock.controls.advance(cap)
+      await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(sent))
+    }
+    const operations = f.control.mock.calls.map(([input]) => input.operation)
+    expect(new Set(operations).size).toBe(1)
+    await turn()
+    f.h.clock.controls.advance(cap - 1)
+    await turn()
+    expect(f.control).toHaveBeenCalledTimes(40)
+    expect(f.h.diagnostics().filter(item => item.step === 'control')).toEqual([
+      expect.objectContaining({
+        owner: 'C2',
+        run: f.original.run,
+        reason: 'still-owed',
+        detail: expect.stringContaining('cancel'),
+      }),
+    ])
+  },
+)
+
+it('对方每次都说那次提交被排除：当场只重发一次，之后仍等过间隔', async () => {
+  const f = await controlFixture()
+  open.push(f.h)
+  f.control.mockResolvedValue(fail({ kind: 'commit-unknown', operation: 'ignored-port-operation' }))
+  f.query.mockResolvedValue(succeed('excluded'))
+  await f.cancel()
+  await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(2))
+  for (let round = 0; round < 10; round += 1) await turn()
+  expect(f.control).toHaveBeenCalledTimes(2)
+  f.h.clock.controls.advance(10_000)
+  await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(4))
+})
+
+it('对方每次都说那次提交被排除：间隔照样拉长到封顶，第一次到封顶时报告，只报告一次', async () => {
+  const f = await controlFixture()
+  open.push(f.h)
+  f.control.mockResolvedValue(fail({ kind: 'commit-unknown', operation: 'ignored-port-operation' }))
+  f.query.mockResolvedValue(succeed('excluded'))
+  const said = () => f.h.diagnostics().filter(item => item.step === 'control')
+  await f.cancel()
+  await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(2))
+  const delays = [10, 10, 10, 10, 10, 10, 20, 40, 80, 160, 300, 300, 300].map(s => s * 1000)
+  for (const [index, delay] of delays.entries()) {
+    await turn()
+    expect(said()).toHaveLength(index < 10 ? 0 : 1)
+    f.h.clock.controls.advance(delay - 1)
+    await turn()
+    expect(f.control).toHaveBeenCalledTimes(2 * (index + 1))
+    f.h.clock.controls.advance(1)
+    await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(2 * (index + 2)))
+  }
+  expect(said()).toEqual([
+    expect.objectContaining({ owner: 'C2', run: f.original.run, reason: 'still-owed' }),
+  ])
 })
 
 it('在途发送只保留一个任务', async () => {
@@ -478,7 +556,7 @@ it('在途发送只保留一个任务', async () => {
 })
 
 it('关闭时在途发送完成后不再发送', async () => {
-  const f = await controlFixture({ policy: { controlReplay: { intervalMs: 100, maxReplays: 5 } } })
+  const f = await controlFixture({ policy: { controlReplay: REPLAY } })
   open.push(f.h)
   let complete: (() => void) | undefined
   f.control.mockImplementation(
@@ -559,12 +637,7 @@ it('启动找回已保存控制', async () => {
 it('周期找回遗漏通知的控制', async () => {
   const f = await controlFixture({
     policy: {
-      recoveryScan: {
-        periodMs: 100,
-        pageSize: 100,
-        startupRetryDelaysMs: [1000, 5000, 30000],
-        sessionBackoff: { initialMs: 1, multiplier: 2, maxMs: 10 },
-      },
+      recoveryScan: { ...defaultSchedulingPolicy.recoveryScan, periodMs: 100 },
     },
   })
   open.push(f.h)
@@ -577,7 +650,7 @@ it('周期找回遗漏通知的控制', async () => {
 })
 
 it('租户间控制独立', async () => {
-  const f = await controlFixture({ policy: { controlReplay: { intervalMs: 100, maxReplays: 1 } } })
+  const f = await controlFixture({ policy: { controlReplay: REPLAY } })
   open.push(f.h)
   const other = f.h.other()
   succeeded(
@@ -721,7 +794,7 @@ it('归档对转了后台的调用凭引用送撤回，仍经 Agent 取消它终
 })
 
 it('直交答不可用时按回放间隔再送，答已记下就停', async () => {
-  const f = await controlFixture({ policy: { controlReplay: { intervalMs: 100, maxReplays: 3 } } })
+  const f = await controlFixture({ policy: { controlReplay: REPLAY } })
   open.push(f.h)
   const { binding, sent } = await backgroundedCall(f)
   sent.mockResolvedValueOnce(fail({ kind: 'unavailable', owner: 'tool', diagnostic: 'away' }))
@@ -742,8 +815,8 @@ it('直交答不可用时按回放间隔再送，答已记下就停', async () =
   expect(sent).toHaveBeenCalledTimes(2)
 })
 
-it('直交一直不可用时只送到回放上限', async () => {
-  const f = await controlFixture({ policy: { controlReplay: { intervalMs: 100, maxReplays: 3 } } })
+it('直交一直不可用时一直送', async () => {
+  const f = await controlFixture({ policy: { controlReplay: REPLAY } })
   open.push(f.h)
   const { binding, sent } = await backgroundedCall(f)
   sent.mockResolvedValue(fail({ kind: 'unavailable', owner: 'tool', diagnostic: 'away' }))
@@ -755,13 +828,12 @@ it('直交一直不可用时只送到回放上限', async () => {
     }),
     'stopCall',
   )
-  for (const count of [1, 2, 3]) {
+  for (const count of [1, 2, 3, 4, 5]) {
     await vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(count))
+    await turn()
     f.h.clock.controls.advance(100)
   }
-  f.h.clock.controls.advance(100)
-  await new Promise(resolve => setTimeout(resolve, 20))
-  expect(sent).toHaveBeenCalledTimes(3)
+  await vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(6))
 })
 
 it('已记下的直交不再重送；同一调用的第二条停止答第一条，不另送（C19）', async () => {
@@ -885,7 +957,7 @@ it('受理方与协调方按短号认一项：本会话的认得出，别的会�
 })
 
 it('执行读完之后才来的停止：Agent 确定拒绝时由会话把它对上账；执行还没读完时同样的拒绝不改变控制', async () => {
-  const f = await controlFixture({ policy: { controlReplay: { intervalMs: 100, maxReplays: 5 } } })
+  const f = await controlFixture({ policy: { controlReplay: REPLAY } })
   open.push(f.h)
   const [binding] = await f.calls()
   if (binding === undefined) throw new Error('no call')
@@ -934,7 +1006,7 @@ it.each(['busy', 'unavailable'] as const)(
   'Agent 答 %s 不是确定的拒绝：控制照间隔再送，不由会话收口',
   async kind => {
     const f = await controlFixture({
-      policy: { controlReplay: { intervalMs: 100, maxReplays: 5 } },
+      policy: { controlReplay: REPLAY },
     })
     open.push(f.h)
     const [binding] = await f.calls()

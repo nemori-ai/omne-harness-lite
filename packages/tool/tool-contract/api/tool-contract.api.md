@@ -39,6 +39,7 @@
 - `ForegroundReturn` · `operations.d.ts`
 - `Handoff` · `operations.d.ts`
 - `IMPLICIT_TOOL_GATE` · `gates.d.ts`
+- `INTENT_MAX_BYTES` · `command-call.d.ts`
 - `InspectArguments` · `tools-protocol.d.ts`
 - `IntentFault` · `command-call.d.ts`
 - `InterruptionCause` · `results.d.ts`
@@ -288,7 +289,6 @@
 - `FactProgress` · `records.d.ts`
 - `FactReceipt` · `records.d.ts`
 - `FreezeVerdict` · `dynamics.d.ts`
-- `INTENT_MAX_BYTES` · `command-call.d.ts`
 - `IndependentToolScopeInput` · `author-context.d.ts`
 - `Mutation` · `identity.d.ts`
 - `NOTE_MAX_CHARS` · `call-label.d.ts`
@@ -376,6 +376,7 @@
 - `ToolBodyRef` · `body-store.d.ts`
 - `ToolBodySealAnswer` · `body-store.d.ts`
 - `ToolBodyStore` · `body-store.d.ts`
+- `ToolBodyStoreRejected` · `body-store.d.ts`
 - `ToolBodyStoreUnavailable` · `body-store.d.ts`
 - `ToolBodyWriteFailure` · `body-writer.d.ts`
 - `ToolBodyWriteInput` · `body-writer.d.ts`
@@ -1479,6 +1480,10 @@ export type ToolBodyStoreUnavailable = Readonly<{
     kind: 'unavailable';
     diagnostic: string;
 }>;
+export type ToolBodyStoreRejected = Readonly<{
+    kind: 'rejected';
+    reason: string;
+}>;
 export type ToolBodyPutAnswer = Readonly<{
     kind: 'kept';
 }> | Readonly<{
@@ -1487,7 +1492,7 @@ export type ToolBodyPutAnswer = Readonly<{
     kind: 'permit-expired';
 }> | Readonly<{
     kind: 'permit-invalid';
-}> | ToolBodyStoreUnavailable;
+}> | ToolBodyStoreRejected | ToolBodyStoreUnavailable;
 export type ToolBodySealAnswer = Readonly<{
     kind: 'sealed';
 }> | Readonly<{
@@ -1499,7 +1504,7 @@ export type ToolBodySealAnswer = Readonly<{
     kind: 'permit-expired';
 }> | Readonly<{
     kind: 'permit-invalid';
-}> | ToolBodyStoreUnavailable;
+}> | ToolBodyStoreRejected | ToolBodyStoreUnavailable;
 export type ToolBodyReadAnswer = Readonly<{
     kind: 'found';
     manifest: ToolBodyManifest;
@@ -1515,7 +1520,7 @@ export type ToolBodyOpenReadAnswer = Readonly<{
 }> | ToolBodyStoreUnavailable;
 export type ToolBodyDeleteAnswer = Readonly<{
     kind: 'deleted';
-}> | ToolBodyStoreUnavailable;
+}> | ToolBodyStoreRejected | ToolBodyStoreUnavailable;
 export interface ToolBodyStore {
     readonly durability: 'none' | 'durable';
     put(permit: ToolBodyPermit, seq: number, bytes: Uint8Array): Promise<ToolBodyPutAnswer>;
@@ -3130,7 +3135,7 @@ export type { ToolBackgroundCallsValue } from './background-calls.ts';
 export { decodeResidentKey, encodeResidentKey, projectResidentReferences, residentToolFacts, } from './resident-key.ts';
 export { standInDefinition } from './stand-in.ts';
 export type { ResidentHolderPage, ResidentKeyFailure, ResidentReferencesPage, } from './resident-key.ts';
-export { COMMAND_CALL_MAX_BYTES, commandCallSchema, commandMenu, decodeCommandCallText, describeCommandCallRejection, selectCommandText, } from './command-call.ts';
+export { COMMAND_CALL_MAX_BYTES, commandCallSchema, commandMenu, decodeCommandCallText, describeCommandCallRejection, INTENT_MAX_BYTES, selectCommandText, } from './command-call.ts';
 export type { CommandCall, CommandCallEncoding, CommandCallRejection, CommandShape, CommandTable, IntentFault, } from './command-call.ts';
 export { describeCall, type CallDescription } from './call-description.ts';
 export { callLabel } from './call-label.ts';
@@ -4037,7 +4042,7 @@ export {};
 export type { ToolBodyWrites, ToolBodyWriteInput, ToolBodyWriteFailure, ToolBodyWriteReply, SealedToolBody, } from './body-writer.ts';
 export type { ToolBodyReader } from './body-reads.ts';
 export { OUTPUT_BODY_KEY } from './body-reads.ts';
-export { decodeToolInstant, manifestOf, sha256Hex, signBodyPermit, verifyBodyPermit, type ToolBodyChunk, type ToolBodyDeleteAnswer, type ToolBodyManifest, type ToolBodyPermit, type ToolBodyPermitClaims, type ToolBodyPermitKey, type ToolBodyPermitVerdict, type ToolBodyPutAnswer, type ToolBodyRange, type ToolBodyOpenReadAnswer, type ToolBodyReadAnswer, type ToolBodyRef, type ToolBodySealAnswer, type ToolBodyStore, type ToolBodyStoreUnavailable, type ToolInstant, type ToolInstantClock, } from './body-store.ts';
+export { decodeToolInstant, manifestOf, sha256Hex, signBodyPermit, verifyBodyPermit, type ToolBodyChunk, type ToolBodyDeleteAnswer, type ToolBodyManifest, type ToolBodyPermit, type ToolBodyPermitClaims, type ToolBodyPermitKey, type ToolBodyPermitVerdict, type ToolBodyPutAnswer, type ToolBodyRange, type ToolBodyOpenReadAnswer, type ToolBodyReadAnswer, type ToolBodyRef, type ToolBodySealAnswer, type ToolBodyStore, type ToolBodyStoreRejected, type ToolBodyStoreUnavailable, type ToolInstant, type ToolInstantClock, } from './body-store.ts';
 export type { ToolCanonicalFingerprint, ToolFinalEnvelope, ToolPlannedFinal, ToolFinalPlanner, } from './materials.ts';
 export { describedAdoption } from './adoption.ts';
 export type { AdoptionRules } from './adoption.ts';
@@ -4080,7 +4085,7 @@ export { attachProgramTools, inReachOf, isProgramSettled, owesDisposal } from '.
 export type { NestedAdmission, NestedAdmissionInput, PositionExclusion, PositionMedium, PositionStop, PositionTarget, ProgramActionAdmission, ProgramFence, ProgramParent, ProgramPosition, ProgramTable, ProgramTargetOutcome, ToolChildren, ToolProgramRuntime, ToolProgramSource, } from './program.ts';
 export { projectToolBackgroundCalls } from './background-calls-projection.ts';
 export type { ToolBackgroundCallSource, ToolBackgroundCallsSource, } from './background-calls-projection.ts';
-export { COMMAND_CALL_ENCODINGS, commandArguments, commandExample, commandGuide, commandSignature, decodeCommandCall, argumentsRefusedText, describeCommandArgumentsRejection, encodeCommandCall, INTENT_MAX_BYTES, intentFault, needsIntent, } from './command-call.ts';
+export { COMMAND_CALL_ENCODINGS, commandArguments, commandExample, commandGuide, commandSignature, decodeCommandCall, argumentsRefusedText, describeCommandArgumentsRejection, encodeCommandCall, intentFault, needsIntent, } from './command-call.ts';
 export { NOTE_MAX_CHARS, PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from './call-label.ts';
 export { toolUsageOf, type ToolUsageRefusal } from './declaration.ts';
 export { attachToolsCapability } from './tools-capability.ts';

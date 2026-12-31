@@ -250,14 +250,13 @@ it.each(['applied', 'pending', 'dropped'] as const)(
     }
     const rebuilt = ok(createAgentToolReceiver(dependencies, s.state))
     const replay = await rebuilt.push({ access, delivery: s.delivery, signal: signal() })
-    expect(replay).toHaveProperty(
-      outcome === 'dropped' ? 'failure.dependency' : 'ok',
-      outcome === 'dropped' ? 'responsibility' : expect.anything(),
-    )
-    expect(commits).toBe(1)
+    expect(replay).toHaveProperty('ok')
+    // What is known to have written nothing, for good, is written under another operation.
+    expect(commits).toBe(outcome === 'dropped' ? 2 : 1)
+    expect(await rebuilt.push({ access, delivery: s.delivery, signal: signal() })).toEqual(replay)
     expect(
       await entriesOf(s.journal.provider.entries, { ...access, execution: execution() }),
-    ).toHaveLength(outcome === 'dropped' ? 0 : 1)
+    ).toHaveLength(1)
   },
 )
 

@@ -81,6 +81,15 @@ describe('what the cost model expects of the cache account of one request', () =
     expect(expected).toMatchObject({ read: 120, declared: 880, expired: 0, unexplained: 0 })
   })
 
+  it('is the tools and the system read, and the rest of what could be read lost for the reason given, once the effort changed', () => {
+    const expected = expectedOf({
+      event: 'effort-changed',
+      sent: sent(1400),
+      continued: sent(1000),
+    })
+    expect(expected).toMatchObject({ read: 200, declared: 800, expired: 0, unexplained: 0 })
+  })
+
   it('is the longest live entry the request still began with, and the rest lost for the reason given, once the history was rewritten midway', () => {
     const spliced = sent(1400, 1400, 640)
     const expected = expectedOf({ event: 'spliced', sent: spliced, continued: sent(1000) })
@@ -134,6 +143,7 @@ describe('what the cost model expects of the cache account of one request', () =
       'expired+tools-changed': { differs: 'tools', expired: true },
       'system-changed': { differs: 'system', expired: false },
       'expired+system-changed': { differs: 'system', expired: true },
+      'effort-changed': { differs: 'effort', expired: false },
       rewritten: { differs: 'history', expired: false },
       'expired+rewritten': { differs: 'history', expired: true },
       spliced: { differs: 'midway', expired: false },

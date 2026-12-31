@@ -83,6 +83,12 @@ export function loaded(port: SqlPort, line: string, operation: string | null): L
   }
 }
 
+export function wordsBetween(port: SqlPort, line: string, from: number, to: number) {
+  const words =
+    "SELECT item FROM lr_landing WHERE line = ? AND kind = 'word' AND no BETWEEN ? AND ? ORDER BY no"
+  return all(port, words, [line, from, to]).map(([item]) => itemSchema.parse(json(item)))
+}
+
 export const linesOf = (port: SqlPort): readonly string[] =>
   all(port, 'SELECT line FROM lr_line ORDER BY line', []).map(([line]) => String(line))
 

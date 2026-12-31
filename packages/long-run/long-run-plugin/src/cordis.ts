@@ -1,4 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { createChangeFeed, type ChangeFeed } from '@omne-harness/access-cordis-contract'
+import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
 import { canonicalDigest } from '@omne-harness/canonical-json'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { createLongRunCheck } from '@omne-harness/long-run-check'
@@ -30,6 +32,7 @@ import {
   sessionContextBlocksKey,
   sessionInputSourcesKey,
 } from '@omne-harness/session-cordis-contract/cordis'
+import { mountLongRunAccess } from './access.ts'
 import { longRunConfigSchema } from './config.ts'
 import { longRunCore, type Jobs } from './core.ts'
 import { LONG_RUN_COMPONENT, longRunDeclares, TOOLS_POINT } from './declares.ts'
@@ -41,6 +44,8 @@ export type { Call, LongRunHost, StuckEvent, WhoAsks } from './host.ts'
 
 const CHECK = 'long-run-check'
 const JOB = 'long-run'
+const PROTOCOL = 'long-run/v1'
+const PROTOCOLS_POINT = 'access.protocols'
 
 /** Where the code of a member is: every one of them is made by this module. */
 const here = { module: 'dist/cordis.js', export: 'longRunPlugin' } as const
@@ -110,13 +115,21 @@ const blockMembers = (['asked', 'open'] as const).map(name =>
     { needs: [sessionContextBlocksKey] },
   ),
 )
-type Shared = Readonly<{ blocks: ReturnType<typeof longRunBlocks>; jobs: Jobs }>
+type Shared = Readonly<{
+  blocks: ReturnType<typeof longRunBlocks>
+  jobs: Jobs
+  changes: ChangeFeed
+}>
 const shared = new WeakMap<object, Shared>()
-/** What the members of one tree have in common: both blocks are made of one read, and the provider asks the job the member put. */
+/** What the members of one tree have in common: both blocks are made of one read, the provider asks the job the member put, and whoever watches a book hears of it from the provider. */
 function sharedOf(ctx: Context): Shared {
   const held = shared.get(ctx.root)
   if (held !== undefined) return held
-  const made = { blocks: longRunBlocks(ctx.root), jobs: { owns: async () => false } }
+  const made = {
+    blocks: longRunBlocks(ctx.root),
+    jobs: { owns: async () => false },
+    changes: createChangeFeed(),
+  }
   shared.set(ctx.root, made)
   return made
 }
@@ -141,12 +154,21 @@ export const longRunPlugin = (host: LongRunHost): OfficialPlugin =>
     root: new URL('../', import.meta.url),
     needs: host.needs,
     declares: longRunDeclares,
+    ui: { module: '@omne-harness/long-run-ui', protocol: PROTOCOL, point: PROTOCOLS_POINT },
     Config: longRunConfigSchema as never,
-    inside: [longRunCore(host, ctx => sharedOf(ctx).jobs)],
+    inside: [longRunCore(host, sharedOf)],
     members: [
       member(TOOLS_POINT, 'LongRun', ctx => ctx.officialTools.bring('LongRun', bindCall(host)), {
         needs: [officialToolsKey, longRunsKey],
       }),
+      member(
+        PROTOCOLS_POINT,
+        PROTOCOL,
+        ctx => {
+          mountLongRunAccess(ctx, host, sharedOf(ctx).changes)
+        },
+        { needs: [accessRegistryKey] },
+      ),
       member('harness.system-extensions', CHECK, ctx =>
         host.extend(ctx, CHECK, checkOf(ctx, host)),
       ),

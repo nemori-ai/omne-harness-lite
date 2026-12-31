@@ -4,13 +4,16 @@ import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { humanInterventionProtocol } from '@omne-harness/human-intervention-protocol'
 import {
+  attachWhile,
   defineChoicePoint,
   definePoint,
+  needPoint,
   partsOn,
   type ServiceKey,
 } from '@omne-harness/shell-contract'
+import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { serveProtocol } from '@omne-harness/shell-contract/testing'
-import { createHumanInterventionUiModule } from '../src/cordis.ts'
+import { createHumanInterventionUiModule, sessionAsksKey, type SessionAsks } from '../src/cordis.ts'
 import type { PlaceWaitings } from '../src/model/place-waitings.ts'
 import type { SessionTitles } from '../src/model/session-titles.ts'
 import { page, questionItem } from './fixtures/cards.ts'
@@ -348,4 +351,32 @@ it('U16 给了会话在哪一页：块头的钮去那段对话', async () => {
   await settle()
   act(() => view.getByRole('button', { name: '去这段对话' }).click())
   expect(shell.navigated).toEqual(['session'])
+})
+
+it('U17 别的页可以要一段对话里等人的那张纸：画的是这一段的，与别处读同一份；别的对话是空的', async () => {
+  const { root, shell } = await startShell()
+  const fake = createFakeClient()
+  await serveProtocol(root, humanInterventionProtocol, fake.client)
+  shell.tenant = TENANT
+  await root.plugin(createHumanInterventionUiModule())
+  let asks: SessionAsks | undefined
+  await root.plugin(
+    defineUiModule({
+      name: 'beside',
+      needs: { asks: needPoint(sessionAsksKey) },
+      apply: (_own, given) => attachWhile(given.asks, source => ((asks = source), () => undefined)),
+    }),
+  )
+  const view = render(
+    <>
+      <div data-testid="here">{asks!.draw(TENANT, SESSION)}</div>
+      <div data-testid="there">{asks!.draw(TENANT, 'ses_other')}</div>
+    </>,
+  )
+  await settle()
+  ;(await fake.next('list-cards')).answer(page([questionItem()]))
+  await settle()
+  expect(view.getByTestId('here').querySelectorAll('.hitl-paper')).toHaveLength(1)
+  expect(view.getByTestId('there').querySelectorAll('.hitl-paper')).toHaveLength(0)
+  expect(fake.calls.map(call => call.operation)).toEqual(['list-cards'])
 })

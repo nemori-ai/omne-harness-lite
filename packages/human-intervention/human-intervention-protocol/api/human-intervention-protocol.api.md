@@ -386,7 +386,7 @@ declare const item: {
                                                         readonly kind: 'text';
                                                     };
                                                     readonly optional: true;
-                                                    readonly since: 2;
+                                                    readonly since: 3;
                                                 };
                                                 readonly gate: {
                                                     readonly rule: {
@@ -1096,7 +1096,7 @@ declare const item: {
                                                         readonly kind: 'text';
                                                     };
                                                     readonly optional: true;
-                                                    readonly since: 2;
+                                                    readonly since: 3;
                                                 };
                                                 readonly gate: {
                                                     readonly rule: {
@@ -2151,7 +2151,7 @@ declare const item: {
                                                         readonly kind: 'text';
                                                     };
                                                     readonly optional: true;
-                                                    readonly since: 2;
+                                                    readonly since: 3;
                                                 };
                                                 readonly gate: {
                                                     readonly rule: {
@@ -2941,7 +2941,7 @@ declare const cardPage: {
                                                                         readonly kind: 'text';
                                                                     };
                                                                     readonly optional: true;
-                                                                    readonly since: 2;
+                                                                    readonly since: 3;
                                                                 };
                                                                 readonly gate: {
                                                                     readonly rule: {
@@ -3651,7 +3651,7 @@ declare const cardPage: {
                                                                         readonly kind: 'text';
                                                                     };
                                                                     readonly optional: true;
-                                                                    readonly since: 2;
+                                                                    readonly since: 3;
                                                                 };
                                                                 readonly gate: {
                                                                     readonly rule: {
@@ -4706,7 +4706,7 @@ declare const cardPage: {
                                                                         readonly kind: 'text';
                                                                     };
                                                                     readonly optional: true;
-                                                                    readonly since: 2;
+                                                                    readonly since: 3;
                                                                 };
                                                                 readonly gate: {
                                                                     readonly rule: {
@@ -6624,7 +6624,9 @@ export declare const humanInterventionProtocol: {
                     readonly kind: "invalidated";
                     readonly reason: string;
                 }>;
-                readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason?: string;
+                }>;
                 readonly limited: import("@omne-harness/public-contract").Codec<{
                     readonly limit: number;
                     readonly resource: string;

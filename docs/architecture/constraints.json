@@ -1734,6 +1734,30 @@
       "source": "packages/guardian/SPEC.md"
     },
     {
+      "id": "packages/long-run/long-run-protocol",
+      "paths": ["packages/long-run/long-run-protocol/src/**"],
+      "layer": "contract",
+      "domains": ["long-run"],
+      "status": "candidate",
+      "source": "packages/long-run/SPEC.md"
+    },
+    {
+      "id": "packages/long-run/long-run-access",
+      "paths": ["packages/long-run/long-run-access/src/**"],
+      "layer": "contract",
+      "domains": ["long-run"],
+      "status": "candidate",
+      "source": "packages/long-run/SPEC.md"
+    },
+    {
+      "id": "packages/long-run/long-run-ui",
+      "paths": ["packages/long-run/long-run-ui/src/**"],
+      "layer": "unknown",
+      "domains": ["long-run"],
+      "status": "candidate",
+      "source": "packages/long-run/SPEC.md"
+    },
+    {
       "id": "packages/goal/goal-contract",
       "paths": ["packages/goal/goal-contract/src/**"],
       "layer": "contract",
@@ -3176,7 +3200,10 @@
         "packages/long-run/long-run-local",
         "packages/long-run/long-run-session",
         "packages/long-run/long-run-tools",
-        "packages/long-run/long-run-check"
+        "packages/long-run/long-run-check",
+        "packages/long-run/long-run-protocol",
+        "packages/long-run/long-run-access",
+        "packages/long-run/long-run-ui"
       ],
       "source": "packages/long-run/SPEC.md"
     },
@@ -3237,7 +3264,10 @@
         "packages/long-run/long-run-local",
         "packages/long-run/long-run-session",
         "packages/long-run/long-run-tools",
-        "packages/long-run/long-run-check"
+        "packages/long-run/long-run-check",
+        "packages/long-run/long-run-protocol",
+        "packages/long-run/long-run-access",
+        "packages/long-run/long-run-ui"
       ],
       "source": "packages/long-run/SPEC.md"
     },

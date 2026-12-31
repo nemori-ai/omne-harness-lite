@@ -318,6 +318,7 @@
     "ajv": "catalog:",
     "zod": "catalog:",
     "@omne-harness/long-run-plugin": "workspace:*",
+    "@omne-harness/long-run-protocol": "workspace:*",
     "@omne-harness/long-run-tools": "workspace:*"
   },
   "devDependencies": {

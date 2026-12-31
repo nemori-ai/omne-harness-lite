@@ -22,10 +22,12 @@ import type {
 /** A read either returns the facts or says it could not read. It never answers empty instead. */
 export type StoreRead<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind: 'unavailable' }>
 
-/** What a commit answered. `unknown`: it is not known whether the facts were written. */
+export type NotWritten = Readonly<{ kind: 'rolled-back'; said?: string; lasting?: boolean }>
+
+/** What a commit answered. `unknown`: it is not known whether the facts were written. `lasting`: the store would refuse the same write again. */
 export type StoreAnswer<T> =
   | Readonly<{ kind: 'committed'; value: T }>
-  | Readonly<{ kind: 'rolled-back' }>
+  | NotWritten
   | Readonly<{ kind: 'unknown' }>
 
 export type Arrangement = Readonly<{

@@ -1,4 +1,5 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
+import type { ChangeFeed } from '@omne-harness/access-cordis-contract'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   longRunPersistenceParticipant,
@@ -23,15 +24,22 @@ import { lineReadsOf } from './reads.ts'
 export type Jobs = { owns(tenant: string): Promise<boolean> }
 
 /** The provider of long runs, one for every tenant. Session and Notification are looked up at each use: while one is away, what needs it answers that it is. */
-export const longRunCore = (host: LongRunHost, jobsOf: (ctx: Context) => Jobs): Plugin.Object => ({
+export const longRunCore = (
+  host: LongRunHost,
+  sharedOf: (ctx: Context) => Readonly<{ jobs: Jobs; changes: ChangeFeed }>,
+): Plugin.Object => ({
   name: 'long-run-core',
   inject: [storageKey],
   async apply(ctx: Context, { policy }: LongRunConfig) {
     const logger = ctx.logger('long-run')
     const { now, timers, wait } = host.clock(ctx)
     const reads = lineReadsOf(ctx, host)
+    const { jobs, changes } = sharedOf(ctx)
     let application: Pick<LongRunLocalApplication, 'elsewhere'> | undefined
-    host.elsewhere(ctx, 'long-run.elsewhere', tenant => application?.elsewhere(tenant))
+    host.elsewhere(ctx, 'long-run.elsewhere', tenant => {
+      application?.elsewhere(tenant)
+      changes.changedTenant(tenant)
+    })
     const provider = ctx.plugin(createLongRunLocalPlugin(), {
       policy,
       sql: host.storage(ctx, {
@@ -39,7 +47,7 @@ export const longRunCore = (host: LongRunHost, jobsOf: (ctx: Context) => Jobs): 
         report: (tenant, why) => logger.warn('no storage of books for tenant %s: %s', tenant, why),
       }),
       ports: {
-        owns: tenant => jobsOf(ctx).owns(tenant),
+        owns: tenant => jobs.owns(tenant),
         authority: createLongRunAuthority((subject, tenant) => host.whoAsks(ctx, subject, tenant)),
         sessions: createLineSessions(reads, wait),
         history: createLineHistory(reads, host.changedIn),
@@ -52,10 +60,10 @@ export const longRunCore = (host: LongRunHost, jobsOf: (ctx: Context) => Jobs): 
           },
         }),
         handoffs: {
-          async lift(tenant, session, call) {
+          async lift(tenant, session, allowed) {
             const legal = tenantCodec.parse(tenant)
-            if (!legal.ok || call === null) return 'refused'
-            return host.lift(ctx, { tenant: legal.value, session, call }).catch(() => 'unknown')
+            if (!legal.ok) return 'refused'
+            return host.lift(ctx, { tenant: legal.value, session, allowed }).catch(() => 'unknown')
           },
         },
         notices: createNotices(
@@ -64,6 +72,7 @@ export const longRunCore = (host: LongRunHost, jobsOf: (ctx: Context) => Jobs): 
           (tenant, session) => host.conversationOf(ctx, tenant, session),
         ),
         beginning: beginningOf,
+        changes,
       },
       clock: { now },
       timers,

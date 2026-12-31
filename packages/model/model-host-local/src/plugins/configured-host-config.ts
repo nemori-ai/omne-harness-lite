@@ -37,7 +37,7 @@ const RUNTIME_BOUNDS = {
   batchFollowIntervalMs: { minimum: 1, safe: true, optional: true },
   readIdleMs: { minimum: 1, safe: false },
   resultPageTargetBytes: { minimum: 1, safe: false },
-} satisfies Record<Exclude<keyof ModelConfiguration, 'keepAlive'>, Bound>
+} satisfies Record<Exclude<keyof ModelConfiguration, 'keepAlive' | 'unkeptDelaysMs'>, Bound>
 const KEEP_ALIVE_BOUNDS = {
   marginMs: { minimum: 1, safe: true },
   spareMs: { minimum: 0, safe: true },
@@ -140,10 +140,15 @@ function parseRetry(value: unknown): Parsed<ConfiguredModelHostSettings['retry']
   }
 }
 
-const warmthRuntime = (
-  runtime: Omit<ModelConfiguration, 'keepAlive'>,
+const runtimeOf = (
+  runtime: Omit<ModelConfiguration, 'keepAlive' | 'unkeptDelaysMs'>,
   keepAlive: ModelConfiguration['keepAlive'],
-): ModelConfiguration => (keepAlive === undefined ? runtime : { ...runtime, keepAlive })
+  unkeptDelaysMs: ModelConfiguration['unkeptDelaysMs'],
+): ModelConfiguration => ({
+  ...runtime,
+  ...(keepAlive === undefined ? {} : { keepAlive }),
+  ...(unkeptDelaysMs === undefined ? {} : { unkeptDelaysMs }),
+})
 
 function parseConfig(value: unknown): Parsed<ConfiguredModelHostSettings> {
   const host = modelHostConfigSchema['~standard'].validate(fieldOf(value, 'host'))
@@ -156,6 +161,10 @@ function parseConfig(value: unknown): Parsed<ConfiguredModelHostSettings> {
       ? { value: undefined }
       : parseNumbers(given, 'runtime.keepAlive', KEEP_ALIVE_BOUNDS)
   if ('issues' in warmth) return warmth
+  const pauses = fieldOf(fieldOf(value, 'runtime'), 'unkeptDelaysMs')
+  const unkept =
+    pauses === undefined ? { value: undefined } : parseDelays(pauses, 'runtime.unkeptDelaysMs')
+  if ('issues' in unkept) return unkept
   const results = parseNumbers(fieldOf(value, 'results'), 'results', RESULT_BOUNDS)
   if ('issues' in results) return results
   const delays = parseDelays(fieldOf(fieldOf(value, 'results'), 'delaysMs'), 'results.delaysMs')
@@ -178,7 +187,7 @@ function parseConfig(value: unknown): Parsed<ConfiguredModelHostSettings> {
   return {
     value: {
       host: host.value,
-      runtime: warmthRuntime(runtime.value, warmth.value),
+      runtime: runtimeOf(runtime.value, warmth.value, unkept.value),
       results: { ...results.value, delaysMs: delays.value, costLookupAfterMs: schedule.value },
       retry: retry.value,
       live: { capacity: live.value.capacity, deadlines: deadlines.value },
