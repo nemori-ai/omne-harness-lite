@@ -1,4 +1,10 @@
-import { decisionAnswersBlock, type ModelDelivery } from '@omne-harness/model-contract'
+import {
+  decisionAnswersBlock,
+  embeddingsBlock,
+  packVector,
+  rankingBlock,
+  type ModelDelivery,
+} from '@omne-harness/model-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { expect, it } from 'vitest'
 import {
@@ -64,6 +70,8 @@ function world(over: { admit?: () => Promise<unknown>; runtime?: () => undefined
     requests: () => ({ prepare: async () => succeed({ kind: 'llm' }) }),
     generations: () => ({ prepare: async () => succeed({ kind: 'generation' }) }),
     decisions: () => ({ prepare: async () => succeed({ kind: 'decisions' }) }),
+    embeddings: () => ({ prepare: async () => succeed({ kind: 'embedding' }) }),
+    reranks: () => ({ prepare: async () => succeed({ kind: 'rerank' }) }),
     runtime: over.runtime ?? (() => ({ calls })),
   } as unknown as ModelsCallSource
   const push = (given: ModelDelivery) =>
@@ -148,6 +156,37 @@ it.each([
   const answer = await as('plugin:notes').ask('chat', CHAT, 1_000)
   expect(answer).toMatchObject({ kind, why: expect.stringContaining(failure.kind) })
   expect(time.running()).toBe(0)
+})
+
+it('gives the vectors themselves and the order, as code that asks needs them', async () => {
+  const { as, ends } = world()
+  const sealed = (block: unknown) => ({
+    parts: [{ kind: 'sealed', block, trims: [] }] as unknown as Result['parts'],
+  })
+  const placing = as('p').ask('embed', { model: 'm-1', items: ['a', 'b'] }, 100)
+  await settle()
+  const vectors = [packVector([3, 4])!, packVector([1, 0])!]
+  const space = { name: 'one', dimensions: '2' }
+  await ends(0, undefined, sealed(embeddingsBlock({ space, form: 'single', vectors })))
+  expect(await placing).toMatchObject({
+    kind: 'done',
+    value: {
+      space: 'one',
+      dimensions: 2,
+      vectors: [
+        [0.6, 0.8],
+        [1, 0],
+      ],
+    },
+  })
+  const ranking = as('p').ask('rerank', { model: 'm-1', query: 'q', documents: ['a', 'b'] }, 100)
+  await settle()
+  const order = [
+    { document: 1, score: 0.9 },
+    { document: 0, score: 0.1 },
+  ]
+  await ends(1, undefined, sealed(rankingBlock(order)))
+  expect(await ranking).toMatchObject({ kind: 'done', value: { ranking: order } })
 })
 
 it('is unavailable while Model is away, and lists models all the same', async () => {

@@ -38,6 +38,7 @@ import type {
   LoopShareCount,
   LoopStopCount,
 } from './loop-record-shape.ts'
+import { LOOP_NAMED_COMMANDS } from './loop-record-shape.ts'
 import type { LoopAdmissionAnswer, LoopSlot, LoopVerdict } from './loop-act.ts'
 import type { LoopDenial } from './loop-act.ts'
 import { COMPACTION_FAILURES } from './compaction.ts'
@@ -279,14 +280,12 @@ function actionOrNull(value: unknown): Read<ActionId | null> {
   return value === null ? succeed(null) : identity(decodeActionId, value, 'the action')
 }
 
-const NAMED = ['chat', 'decide', 'generate', 'live'] as const
-
 function namedTarget(value: Plain): Read<LoopIssueTarget> {
   const read = fields(value, ['kind', 'action', 'named'], 'the target')
   if (!('ok' in read)) return read
   const action = identity(decodeActionId, value['action'], 'the action')
   if (!('ok' in action)) return action
-  const named = oneOf(value['named'], NAMED, 'the command of the named call')
+  const named = oneOf(value['named'], LOOP_NAMED_COMMANDS, 'the command of the named call')
   return 'ok' in named ? succeed({ kind: 'model', action: action.ok, named: named.ok }) : named
 }
 

@@ -53,6 +53,8 @@ const DONE = new Map([
   ['code', 'result'],
   ['chat', 'reply'],
   ['generate', 'made'],
+  ['embed', 'placed'],
+  ['rerank', 'ranked'],
   ['media', 'result'],
   ['live_open', 'opened'],
 ])

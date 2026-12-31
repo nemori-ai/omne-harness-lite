@@ -304,6 +304,8 @@ describe('what the faces keep exact', () => {
     'chat',
     'decide',
     'generate',
+    'embed',
+    'rerank',
     'live_open',
     'live_say',
     'live_end',

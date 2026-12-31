@@ -76,20 +76,20 @@ it(
 )
 
 it(
-  'puts the first hits in the order a small model gives, only for a person who turned that on',
+  'puts the first hits in the order a rerank model gives, only for a person who turned that on',
   { timeout: 300_000 },
   async () => {
     const plain = toolCallsByRequest(() => [])
-    const asked: string[] = []
+    const asked: unknown[] = []
     const script: typeof plain = request => {
-      const { model, transcript } = request.asked
-      if (!transcript.includes('"passages"')) return plain(request)
-      asked.push(transcript)
-      const frames = [
-        { model, provider: 'Anthropic', choices: [{ delta: { content: '{"best":[2]}' } }] },
-        { choices: [{ delta: {}, finish_reason: 'stop' }] },
+      if (request.posted?.['model'] !== 'mongodb/rerank-3') return plain(request)
+      asked.push(request.posted)
+      const results = [
+        { index: 1, relevance_score: 0.9 },
+        { index: 0, relevance_score: 0.2 },
       ]
-      return { status: 200, contentType: 'text/event-stream', body: sse(frames) }
+      const body = JSON.stringify({ results, usage: { total_tokens: 9, cost: 0.000001 } })
+      return { status: 200, contentType: 'application/json', body }
     }
     await onReleaseTree({ script }, async tree => {
       const said = ['the kernel kernel of the matter', 'the kernel is loaded first, then its rows']
@@ -123,8 +123,15 @@ it(
       await turn(tree, { definition: 'search-page', item: 'reread' }, true)
       expect(await search(false)).toEqual({ ...before, reread: 'offered' })
       expect(await search(true)).toEqual({ reread: 'done', order: before.order.toReversed() })
-      expect(asked).toHaveLength(1)
-      for (const text of said) expect(asked[0]).toContain(text)
+      expect(asked).toEqual([
+        {
+          model: 'mongodb/rerank-3',
+          query: 'kernel',
+          documents: expect.toSatisfy(
+            (given: string[]) => given.toSorted().join() === said.toSorted().join(),
+          ),
+        },
+      ])
     })
   },
 )

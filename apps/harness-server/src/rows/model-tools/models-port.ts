@@ -14,7 +14,15 @@ export const MODELS_PORT = 'models'
 const WAIT_MS = 25_000
 
 type Asking = ReturnType<typeof createModelsAsking>
-type Command = 'providers' | 'search' | 'inspect' | 'chat' | 'decide' | 'generate'
+type Command =
+  | 'providers'
+  | 'search'
+  | 'inspect'
+  | 'chat'
+  | 'decide'
+  | 'embed'
+  | 'rerank'
+  | 'generate'
 
 const away = (reason: string): PortAnswer => ({ outcome: 'unavailable', reason })
 
@@ -60,6 +68,8 @@ export function modelsPort(ctx: Context, asking: Asking): PortFactory<PortCaller
       inspect: does('inspect'),
       decide: does('decide'),
       chat: does('chat'),
+      embed: does('embed'),
+      rerank: does('rerank'),
       generate: does('generate'),
       async take(input) {
         const { running } = input as { running: string }
@@ -98,7 +108,7 @@ export const modelsPortEntry = (ctx: Context, asking: Asking) => ({
         takes: {
           kind: 'object',
           fields: {
-            kind: optional(text, 'llm, decisions, live or generation'),
+            kind: optional(text, 'llm, decisions, live, generation, embedding or rerank'),
             input: optional(json),
             output: optional(json),
           },
@@ -149,6 +159,37 @@ export const modelsPortEntry = (ctx: Context, asking: Asking) => ({
         },
         says: AS_THE_TOOL,
         answers: `done with { reply, limit, usage, cost }; ${ENDS}`,
+      },
+      embed: {
+        carriesCredential: true,
+        takes: {
+          kind: 'object',
+          fields: {
+            model: { shape: text, says: 'one of kind embedding' },
+            items: { shape: json, says: 'a list of texts, content references, or lists of those' },
+            purpose: optional(text, 'one of the purposes inspect gives'),
+            dimensions: optional(json),
+            documents: optional(json),
+            form: optional(text),
+          },
+        },
+        says: AS_THE_TOOL,
+        answers: `done with { space, dimensions, vectors, usage, cost }: a vector of unit length for each item, in their order, to compare only with vectors of the same space and dimensions; ${ENDS}`,
+      },
+      rerank: {
+        carriesCredential: true,
+        takes: {
+          kind: 'object',
+          fields: {
+            model: { shape: text, says: 'one of kind rerank' },
+            query: { shape: json, says: 'a text, a content reference, or a list of those' },
+            documents: { shape: json, says: 'a list of such' },
+            top: optional(json),
+            instructions: optional(text),
+          },
+        },
+        says: AS_THE_TOOL,
+        answers: `done with { ranking, usage, cost }: { document, score } by the place of each in documents, the best first; a score compares within this answer only; ${ENDS}`,
       },
       generate: {
         carriesCredential: true,
