@@ -49,7 +49,7 @@ describe('what a loop asks of the definition it runs for', () => {
     expect(loopNeeds(graphOf(graph), LOOP_DEFINITION_CATALOG)).toEqual(NOTHING)
   })
 
-  it('a node that calls a model by its name asks for a model of its kind: chat, decide and generate each their own (C207)', () => {
+  it('a node that calls a model by its name asks for a model of its kind: each its own (C207)', () => {
     const calling = (node: Record<string, unknown>) => {
       const graph = fanning()
       const read = graph['nodes']['each']['body']['nodes']['read']
@@ -87,6 +87,18 @@ describe('what a loop asks of the definition it runs for', () => {
     expect(
       calling({ kind: 'generate', model: "'g'", parameters: '{}', outcomes: ['made', ...ends] }),
     ).toEqual({ ...NOTHING, modelKinds: ['generation'] })
+    expect(
+      calling({ kind: 'embed', model: "'e'", items: '[]', outcomes: ['placed', ...ends] }),
+    ).toEqual({ ...NOTHING, modelKinds: ['embedding'] })
+    expect(
+      calling({
+        kind: 'rerank',
+        model: "'r'",
+        query: "'q'",
+        documents: '[]',
+        outcomes: ['ranked', ...ends],
+      }),
+    ).toEqual({ ...NOTHING, modelKinds: ['rerank'] })
   })
 
   it('an agent node that spawns asks for no definition; one that writes its model asks for a chat model (C106)', () => {

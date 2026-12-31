@@ -2003,6 +2003,11 @@
               "pending": false
             },
             {
+              "name": "EmbeddingsShown",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "EmbeddingSpace",
               "kind": "type",
               "pending": false
@@ -2039,6 +2044,11 @@
             },
             {
               "name": "embeddingsOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "embeddingsShown",
               "kind": "value",
               "pending": false
             },
@@ -3387,7 +3397,9 @@
     {
       "module": "@omne-harness/runtime-context-contract",
       "interface": "ContextBlocks",
-      "members": ["model.output-token-budget"],
+      "members": [
+        "model.output-token-budget"
+      ],
       "pending": false
     }
   ]

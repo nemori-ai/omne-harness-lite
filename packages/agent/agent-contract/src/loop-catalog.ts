@@ -238,6 +238,20 @@ export const LOOP_DEFINITION_CATALOG = {
     uses: [{ of: 'model', kind: 'generation' }],
     variants: [],
   },
+  embed: {
+    where: 'anywhere',
+    fields: namedFields(NAMED_CALL_PARAMETERS.embed),
+    outcomes: ['placed', 'failed', 'blocked'],
+    uses: [{ of: 'model', kind: 'embedding' }],
+    variants: [],
+  },
+  rerank: {
+    where: 'anywhere',
+    fields: namedFields(NAMED_CALL_PARAMETERS.rerank),
+    outcomes: ['ranked', 'failed', 'blocked'],
+    uses: [{ of: 'model', kind: 'rerank' }],
+    variants: [],
+  },
   live_open: {
     where: 'anywhere',
     fields: {

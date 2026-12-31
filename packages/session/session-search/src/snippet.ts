@@ -8,6 +8,10 @@ export type Snippet = Readonly<{
   rest?: readonly Readonly<{ match: string; after: string }>[]
 }>
 
+/** All a snippet shows, as one text. */
+export const snippetText = ({ before, match, after, rest = [] }: Snippet): string =>
+  before + match + after + rest.map(piece => piece.match + piece.after).join('')
+
 export const SNIPPET_CONTEXT = 48
 export const SNIPPET_MATCH = 160
 /** A snippet long enough that the answer is mostly in it. */
