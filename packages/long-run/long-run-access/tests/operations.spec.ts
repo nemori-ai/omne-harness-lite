@@ -160,6 +160,29 @@ describe('looking', () => {
     expect(read.body.line.items[1]).toEqual({ id: 'C1', kind: 'change', says: 'docs/CHANGELOG.md' })
   })
 
+  it('names every file others changed, and says how much of what the agent is told had no room', async () => {
+    const of = await kept()
+    of.othersChange('a.md', 'b.md')
+    const long = Array.from({ length: 40 }, (_, no) => ({
+      says: `${String(no)}${'长'.repeat(200)}`,
+    }))
+    await of.registry.longRuns.record(of.caller, {
+      session: LINE,
+      operation: 'agent-many',
+      recording: { words: [], asks: long },
+    })
+    for (let no = 0; no < 20; no += 1) of.says('再说一句'.repeat(20))
+    const { body } = (await of.run('read-line')) as {
+      body: { line: { items: { id: string; says: string }[]; told: { more: number } } }
+    }
+    const told = await of.registry.telling.told(BOOKS, LINE)
+    if (told.kind !== 'read' || told.value === null) throw new Error('nothing is told')
+    const { asked, open } = told.value
+    expect(body.line.items.find(({ id }) => id === 'C1')?.says).toBe('a.md、b.md')
+    expect([asked.more > 0, open.more > 0]).toEqual([true, true])
+    expect(body.line.told.more).toBe(asked.more + open.more)
+  })
+
   it('has every word with what became of it', async () => {
     const { run } = await kept()
     expect(await run('list-said', SAID)).toEqual({
@@ -202,6 +225,14 @@ it.each([
         operation: 'agent-answers',
         recording: { words: 'new', answers: ['R2'] },
       }),
+  ],
+  [
+    'closed',
+    'the card went away without an answer',
+    async (of: Awaited<ReturnType<typeof kept>>) => {
+      of.ended.push('call-ask')
+      await of.registry.telling.ending(of.caller, { session: LINE, check: 'check-1' })
+    },
   ],
   [
     'person',

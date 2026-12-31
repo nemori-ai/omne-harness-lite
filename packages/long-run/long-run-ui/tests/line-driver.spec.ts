@@ -58,6 +58,28 @@ it('keeps what it read while it cannot read, says so, and comes back by itself',
   expect(driver.getState()).toMatchObject({ read: 'read', line: null })
 })
 
+it('reads once where the frames do not come, tries them again only while somebody listens, and is let go of whole', async () => {
+  const { driver, streams, later, named } = driven()
+  const stop = driver.subscribe(() => {})
+  streams[0]!.end()
+  await turns()
+  expect([driver.isHeld(), later.length]).toEqual([true, 1])
+  const before = named('read-line').length
+  later[0]!()
+  await turns()
+  expect([streams.length, named('read-line').length]).toEqual([2, before + 1])
+  stop()
+  await turns()
+  expect([driver.isHeld(), streams[1]!.signal.aborted, streams.length]).toEqual([false, true, 2])
+  const again = driver.subscribe(() => {})
+  await turns()
+  streams[2]!.end()
+  await turns()
+  expect(later).toHaveLength(2)
+  again()
+  expect(later).toHaveLength(1)
+})
+
 it('opens as one named operation and shows what stands after it', async () => {
   const { driver, script, named } = driven(null)
   script.read = read(LINE)
@@ -92,7 +114,10 @@ it('reads the words only once they are asked for, then page by page, and the lat
   await turns()
   expect(named('list-said')).toEqual([])
   script.said = { outcome: 'succeeded', body: { said: [word(4), word(3)], before: 3 } }
-  await driver.showSaid()
+  await driver.showEarlier()
+  const reading = driver.showSaid()
+  expect(driver.getState().said).toMatchObject({ said: [], isReading: true, failed: false })
+  await reading
   await driver.showSaid()
   script.said = { outcome: 'succeeded', body: { said: [word(2), word(1)], before: null } }
   await driver.showEarlier()

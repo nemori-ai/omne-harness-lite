@@ -361,6 +361,41 @@ describe('what a person sees', () => {
     )
   })
 
+  it('is asked for as looking, and has the words alone among what others changed', async () => {
+    const asked: string[] = []
+    const looking = createLongRuns({
+      ...world.deps,
+      authority: {
+        decide: async (_caller, _session, action) => {
+          asked.push(action)
+          return 'permitted'
+        },
+      },
+    }).longRuns
+    await open('一')
+    world.says('要更快')
+    world.othersChange('a.md')
+    const { said: words } = value(await looking.said(world.caller, { session: LINE, before: null }))
+    expect(words.map(({ id }) => id)).toEqual(['W2', 'W1'])
+    expect(value(await looking.said(world.caller, { session: LINE, before: 2 })).said).toHaveLength(
+      1,
+    )
+    await looking.page(world.caller, LINE)
+    expect(asked).toEqual(['view', 'view', 'view'])
+  })
+
+  it('says it cannot tell while the lines or the words cannot be read', async () => {
+    await open('一')
+    const without = (read: 'lines' | 'words') =>
+      createLongRuns({
+        ...world.deps,
+        store: { ...world.store, [read]: async () => ({ kind: 'unavailable' }) },
+      }).longRuns
+    const said = { session: LINE, before: null }
+    expect(await without('lines').page(world.caller, LINE)).toEqual({ kind: 'basis-unavailable' })
+    expect(await without('words').said(world.caller, said)).toEqual({ kind: 'basis-unavailable' })
+  })
+
   it('needs the standing to look and a basis', async () => {
     await open('一')
     world.set.allowed = false
