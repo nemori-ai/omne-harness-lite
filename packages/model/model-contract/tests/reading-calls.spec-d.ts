@@ -2,6 +2,7 @@ import { describe, expectTypeOf, it } from 'vitest'
 import type {
   AskProblem,
   AskRefusal,
+  Chatting,
   EmbeddingAsk,
   EmbeddingForm,
   EmbeddingModelRequest,
@@ -11,11 +12,13 @@ import type {
   Embeddings,
   EmbeddingSpace,
   ModelFailure,
+  ModelProfile,
   NamedEmbedding,
   NamedRerank,
   PackedVector,
   Ranking,
   ReadingItem,
+  ReadingLimits,
   ReadingPart,
   RerankAsk,
   RerankModelRequest,
@@ -39,6 +42,9 @@ describe('the calls that read items', () => {
     expectTypeOf<RerankModelRequest['ask']>().toEqualTypeOf<RerankAsk>()
     expectTypeOf<RerankProfile>().not.toHaveProperty('dimensions')
     expectTypeOf<EmbeddingProfile>().not.toHaveProperty('maxDocuments')
+    expectTypeOf<EmbeddingProfile>().toExtend<ReadingLimits>()
+    expectTypeOf<RerankProfile>().toExtend<ReadingLimits>()
+    expectTypeOf<Chatting['profile']>().toEqualTypeOf<ModelProfile<'llm'>>()
   })
 
   it('give vectors with the space they stand in, one an item or a list an item, and never both', () => {
