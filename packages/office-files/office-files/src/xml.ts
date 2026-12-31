@@ -1,4 +1,3 @@
-/** One tag as it stands in the text. Names are without their prefix. */
 export type Tag = Readonly<{
   name: string
   attributes: string
@@ -37,21 +36,28 @@ export const unescaped = (text: string): string =>
 
 const withoutPrefix = (name: string) => name.slice(name.indexOf(':') + 1)
 
+/** The value of an attribute. A name with a prefix is met by its rest too: a writer may call the namespace what it likes. */
 export function attributeOf(
   { attributes }: Pick<Tag, 'attributes'>,
   name: string,
 ): string | undefined {
-  let from = 0
-  for (;;) {
-    const at = attributes.indexOf(name, from)
-    if (at < 0) return undefined
-    from = at + name.length
-    const before = attributes.charCodeAt(at - 1)
-    if (at > 0 && before > 32) continue
-    const [, quote, value] =
-      /^\s*=\s*(["'])([\s\S]*?)\1/u.exec(attributes.slice(from, from + 4096)) ?? []
-    if (quote !== undefined && value !== undefined) return unescaped(value)
+  const local = name.includes(':') ? name.slice(name.indexOf(':')) : undefined
+  if (!attributes.includes(local ?? name)) return undefined
+  let near: string | undefined
+  for (let from = 0; ;) {
+    const equals = attributes.indexOf('=', from)
+    if (equals < 0) break
+    const said = attributes.slice(from, equals).trim()
+    let at = equals + 1
+    while (attributes.charCodeAt(at) <= 32) at += 1
+    const end = attributes.indexOf(attributes[at] ?? '"', at + 1)
+    if (end < 0) break
+    if (said === name) return unescaped(attributes.slice(at + 1, end))
+    if (local !== undefined && said.endsWith(local) && !said.startsWith('xmlns:'))
+      near ??= attributes.slice(at + 1, end)
+    from = end + 1
   }
+  return near === undefined ? undefined : unescaped(near)
 }
 
 /** Where a tag that begins at `from` ends: a `>` within a quoted value is not its end. */
@@ -137,16 +143,20 @@ export type TagReader = Readonly<{
   opened?: Readonly<Record<string, OnTag>>
   closed?: Readonly<Record<string, (within: readonly string[]) => void>>
   text?(value: string, within: readonly string[]): void
+  passed?: ReadonlySet<string>
 }>
 
 /** Tells of tags by their names, and once of what is drawn a second time for programs that do not know the first form. */
-export function readTags(source: string, { opened = {}, closed = {}, text }: TagReader): void {
+export function readTags(
+  source: string,
+  { opened = {}, closed = {}, text, passed }: TagReader,
+): void {
   const within: string[] = []
   let skipped = 0
   readXml(source, {
     open(tag) {
       within.push(tag.name)
-      if (skipped > 0 || tag.name === 'Fallback') skipped += 1
+      if (skipped > 0 || tag.name === 'Fallback' || passed?.has(tag.name)) skipped += 1
       else if (Object.hasOwn(opened, tag.name)) opened[tag.name]!(tag, within)
     },
     text(value) {

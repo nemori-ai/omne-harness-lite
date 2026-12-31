@@ -61,7 +61,8 @@ it('tells a chart by its kind, its title and its numbers, and counts what it doe
     '<c:chartSpace><c:chart><c:title><c:tx><c:rich><a:p><a:r><a:t>利润</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea><c:barChart><c:ser><c:cat><c:strRef><c:f>表!A2:A5</c:f></c:strRef></c:cat><c:val><c:numRef><c:f>表!B2:B5</c:f></c:numRef></c:val></c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>'
   const parts = {
     'xl/worksheets/_rels/sheet1.xml.rels': relations(['d', 'drawing', '../drawings/drawing1.xml']),
-    'xl/drawings/drawing1.xml': '<xdr:wsDr/>',
+    'xl/drawings/drawing1.xml':
+      '<xdr:wsDr><xdr:graphicFrame><c:chart r:id="c"/></xdr:graphicFrame><xdr:pic/></xdr:wsDr>',
     'xl/drawings/_rels/drawing1.xml.rels': relations(
       ['c', 'chart', '../charts/chart1.xml'],
       ['p', 'image', '../media/image1.png'],
@@ -69,7 +70,7 @@ it('tells a chart by its kind, its title and its numbers, and counts what it doe
     'xl/charts/chart1.xml': chart,
   }
   const file = workbook([['表', sheetXml([[1]])]], parts)
-  expect(said(file).at(-1)).toBe('表 | chart (bar) "利润" of 表!B2:B5')
+  expect(said(file).at(-1)).toBe('表 › 图表 1 | chart (bar) "利润" of 表!B2:B5')
   expect(read(file).unread).toEqual([{ what: 'pictures', count: 1 }])
 })
 

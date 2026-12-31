@@ -111,13 +111,19 @@ describe.each(Object.entries(TREES))('a search by content, %s', (_, tree) => {
   it('keeps the beginning of a long line, which says where it stands', async () => {
     const root = await directory()
     await put(root, { 'a.docx': packed('a') })
-    const line = `付款方式 › 第 9 段\t${'条'.repeat(400)}违约金${'款'.repeat(400)}`
-    const { port } = reader(() => ({ kind: 'text', text: line }))
-    const [hit] = (await searched(tree({ textOf: port }), root, fine)).hits
-    const excerpt = hit?.line?.excerpt ?? ''
-    expect(excerpt.startsWith('付款方式 › 第 9 段\t条')).toBe(true)
-    expect(excerpt).toContain('违约金')
-    expect(excerpt.length).toBeLessThanOrEqual(241)
+    const lines = [0, 100, 150, 160, 200, 250, 900].flatMap(before =>
+      [0, 3, 400].map(
+        after => `付款方式 › 第 9 段\t${'条'.repeat(before)}违约金${'款'.repeat(after)}`,
+      ),
+    )
+    const { port } = reader(() => ({ kind: 'text', text: lines.join('\n') }))
+    const { hits } = await searched(tree({ textOf: port }), root, fine)
+    expect(hits).toHaveLength(lines.length)
+    for (const { line } of hits) {
+      expect(line!.excerpt.startsWith('付款方式 › 第 9 段\t')).toBe(true)
+      expect(line!.excerpt).toContain('违约金')
+      expect(line!.excerpt.length).toBeLessThanOrEqual(241)
+    }
   })
 
   it('stops before a file its time does not reach, and reads it first the next time; one that is never done is left out', async () => {
@@ -140,7 +146,7 @@ describe.each(Object.entries(TREES))('a search by content, %s', (_, tree) => {
       after = found.end.after
     }
     expect(paths).toEqual(['a.txt', 'c.txt'])
-    expect(skipped).toEqual({ notReadThisTime: ['b.docx'] })
+    expect(skipped).toEqual({ tooLarge: ['b.docx'] })
     expect(asked.length).toBeLessThanOrEqual(2)
     expect(aborted).toHaveLength(asked.length)
   })

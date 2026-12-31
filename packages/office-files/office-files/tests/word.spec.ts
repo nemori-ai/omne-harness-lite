@@ -45,7 +45,7 @@ it('reads a box that is written twice for older programs once, and headers and n
   const body = `<w:p><w:r><mc:AlternateContent>${box('Choice')}${box('Fallback')}</mc:AlternateContent></w:r><w:r><w:t>正文</w:t></w:r></w:p>`
   const parts = { 'word/header1.xml': `<w:hdr>${paragraph('内部')}</w:hdr>` }
   expect(said(document(body, parts, [['h', 'header', 'header1.xml']]))).toEqual([
-    '文本框 | 框里',
+    '文本框 1 | 框里',
     '第 1 段 | 正文',
     '页眉 › 第 1 段 | 内部',
   ])

@@ -21,14 +21,18 @@ const isOutOfMemory = (error: unknown) =>
 /** Threads that read one file each. One that is late, no longer wanted or broken is ended, not waited for. */
 export function createReadingThreads({ timeMs, heapMegabytes, idleMs }: ThreadLimits) {
   const all = new Set<Worker>()
+  const ending = new Set<Worker>()
   const resting = new Map<Worker, NodeJS.Timeout>()
   let isClosed = false
 
   function end(worker: Worker): Promise<unknown> {
     clearTimeout(resting.get(worker))
     resting.delete(worker)
-    all.delete(worker)
-    return worker.terminate()
+    ending.add(worker)
+    return worker.terminate().finally(() => {
+      ending.delete(worker)
+      all.delete(worker)
+    })
   }
 
   function started(): Worker {
@@ -48,7 +52,7 @@ export function createReadingThreads({ timeMs, heapMegabytes, idleMs }: ThreadLi
   }
 
   function rest(worker: Worker): void {
-    if (!all.has(worker)) return
+    if (ending.has(worker) || !all.has(worker)) return
     const timer = setTimeout(() => void end(worker), idleMs)
     resting.set(worker, timer.unref())
   }

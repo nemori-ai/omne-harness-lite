@@ -2,7 +2,6 @@ import type { OfficeKind } from './package.ts'
 
 export type Line = Readonly<{ at: string; text: string }>
 
-/** One sheet, one heading and what is under it, or one slide. */
 export type Section = Readonly<{ at: string; lines: readonly Line[] }>
 
 export type Unread = Readonly<{ what: string; count: number }>
@@ -10,6 +9,9 @@ export type Unread = Readonly<{ what: string; count: number }>
 export type Reading = Readonly<{
   kind: OfficeKind
   hasMacros: boolean
+  isSigned: boolean
+  /** Nothing is written in it but what it is made of: empty sheets, slides of pictures. */
+  isSilent: boolean
   sections: readonly Section[]
   /** What the file holds and this does not tell. */
   unread: readonly Unread[]
@@ -44,43 +46,78 @@ function shares(needs: readonly number[], room: number): readonly number[] {
   return given
 }
 
-/** As much of a reading as fits in `room` characters: the beginning of every section, its first line always. */
+const SECTION_LEAST = 200
+const CUT = '…'
+
+function sectionsWithin(needs: readonly number[], room: number): number {
+  let used = 0
+  const beyond = needs.findIndex(need => (used += Math.min(need, SECTION_LEAST)) > room)
+  return beyond < 0 ? needs.length : Math.max(1, beyond)
+}
+
+function beginningOf(line: Line, room: number): Line | undefined {
+  const most = room - line.at.length - 2 - CUT.length
+  if (most <= 0) return undefined
+  return { at: line.at, text: line.text.slice(0, most).replace(/[\uD800-\uDBFF]$/u, '') + CUT }
+}
+
+/** As much of a reading as fits in `room` characters: the beginning of every section while there is room for them. A first line that is cut counts among those left. */
 export function pageOf({ sections }: Pick<Reading, 'sections'>, room = Infinity): Page {
   const sizes = sections.map(({ lines }) => lines.map(line => written(line).length + 1))
   const needs = sizes.map(all => all.reduce((sum, size) => sum + size, 0))
-  const given = room === Infinity ? needs : shares(needs, room)
+  const total = needs.reduce((sum, need) => sum + need, 0)
+  const told = total <= room ? sections.length : sectionsWithin(needs, room)
+  const given = total <= room ? needs : shares(needs.slice(0, told), room)
   const lines: Line[] = []
   const left: { at: string; lines: number }[] = []
   sections.forEach((section, index) => {
+    const most = given[index] ?? 0
     let used = 0
     let taken = 0
     for (const size of sizes[index]!) {
-      if (taken > 0 && used + size > given[index]!) break
+      if (used + size > most) break
       used += size
       taken += 1
     }
     for (const line of section.lines.slice(0, taken)) lines.push(line)
+    const [first] = section.lines
+    const cut = taken === 0 && first !== undefined ? beginningOf(first, most) : undefined
+    if (cut !== undefined) lines.push(cut)
     const missing = section.lines.length - taken
     if (missing > 0) left.push({ at: section.at, lines: missing })
   })
   return { lines, left }
 }
 
+const LEFT_NAMED = 20
+function leftText(left: Page['left']): readonly string[] {
+  const more = (count: number) => `${String(count)} more line${count === 1 ? '' : 's'}`
+  const named = left.slice(0, LEFT_NAMED).map(({ at, lines }) => {
+    const where = at === '' ? 'the file' : at
+    return `[${more(lines)} in ${where} ${lines === 1 ? 'is' : 'are'} not shown whole]`
+  })
+  const others = left.slice(LEFT_NAMED)
+  if (others.length === 0) return named
+  const lines = others.reduce((sum, each) => sum + each.lines, 0)
+  return [...named, `[nor are ${more(lines)} in ${String(others.length)} parts after them]`]
+}
+
 export function readingText(reading: Reading, room = Infinity): string {
   const { lines, left } = pageOf(reading, room)
+  const { kind, hasMacros, isSigned, unread } = reading
+  const about = [
+    NAMES[kind],
+    ...(hasMacros ? ['with macros, which are not run'] : []),
+    ...(isSigned ? ['digitally signed'] : []),
+  ].join(', ')
   return [
-    `${NAMES[reading.kind]}${reading.hasMacros ? ', with macros, which are not run' : ''}. Each line: the place, a tab, what stands there.`,
+    `${about}. Each line: the place, a tab, what stands there.`,
     ...lines.map(written),
-    ...left.map(
-      ({ at, lines: count }) =>
-        `[${String(count)} more lines in ${at === '' ? 'the file' : at} are not shown]`,
-    ),
+    ...leftText(left),
     ...(left.length === 0 ? [] : [HOW_TO_READ_ON]),
-    ...(reading.unread.length === 0
+    ...(unread.length === 0
       ? []
-      : [
-          `[not read: ${reading.unread.map(({ what, count }) => `${what} ${String(count)}`).join(', ')}]`,
-        ]),
+      : [`[not read: ${unread.map(({ what, count }) => `${what} ${String(count)}`).join(', ')}]`]),
   ].join('\n')
 }
 

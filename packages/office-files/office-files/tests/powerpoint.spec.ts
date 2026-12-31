@@ -9,7 +9,7 @@ it('tells each slide shape by shape, with its notes, in the order they are shown
       'notesSlide',
       '../notesSlides/notesSlide1.xml',
     ]),
-    'ppt/notesSlides/notesSlide1.xml': `<p:notes>${shape('备注占位符', '先讲照片')}${shape('页码', '1')}</p:notes>`,
+    'ppt/notesSlides/notesSlide1.xml': `<p:notes>${shape('备注占位符', '先讲照片')}</p:notes>`,
   }
   expect(
     said(

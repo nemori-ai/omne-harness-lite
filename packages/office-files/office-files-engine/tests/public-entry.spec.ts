@@ -138,6 +138,8 @@ describe('what is told of a file', () => {
     const why = async (bytes: Uint8Array) => engine.convert(inputOf(bytes))
     const none = (reason: string) => ({ kind: 'inconvertible', reason })
     expect(await why(document(''))).toEqual(none('no-text'))
+    expect(await why(workbook([['表', sheetXml([])]]))).toEqual(none('no-text'))
+    expect(await why(slides(['<p:pic/>']))).toEqual(none('no-text'))
     expect(await why(contract.subarray(0, 200))).toEqual(none('damaged'))
     expect(await why(packed('word', { 'word/document.xml': '<w:document>' }))).toEqual(
       none('damaged'),
@@ -180,13 +182,13 @@ describe('the threads', () => {
   it('end at the time limit and when nobody wants the answer; the next file is read all the same', async () => {
     const late = engineWith({ timeMs: 1 })
     expect(await late.engine.convert(inputOf(long))).toEqual({ kind: 'failed', reason: 'error' })
-    expect(late.threads()).toBe(0)
+    await expect.poll(late.threads).toBe(0)
     const { engine, threads } = engineWith()
     const stop = new AbortController()
     const reading = engine.convertInPlace!(inPlace(long, stop.signal))
     setTimeout(() => stop.abort(), 5)
     expect(await reading).toEqual({ kind: 'failed', reason: 'unavailable' })
-    expect(threads()).toBe(0)
+    await expect.poll(threads).toBe(0)
     expect(await engine.convert(inputOf(contract))).toMatchObject({ kind: 'converted' })
   })
 
@@ -196,6 +198,13 @@ describe('the threads', () => {
       kind: 'inconvertible',
       reason: 'too-large',
     })
+    await expect.poll(threads).toBe(0)
+  })
+
+  it('are waited for by a close, those too that a time limit has just ended', async () => {
+    const { engine, threads, close } = engineWith({ timeMs: 1 })
+    await engine.convert(inputOf(long))
+    await close()
     expect(threads()).toBe(0)
   })
 

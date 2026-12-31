@@ -296,8 +296,9 @@ class Walk {
     const { path } = entry
     const held = await this.textOf(entry)
     if (typeof held === 'string') {
-      if (held === 'notReadThisTime' && this.looked > 1 && this.isLate()) return 'unread'
-      this.skip(held, path)
+      const isLate = held === 'notReadThisTime' && this.isLate()
+      if (isLate && this.looked > 1) return 'unread'
+      this.skip(isLate ? 'tooLarge' : held, path)
       return undefined
     }
     const { text, readOut } = held

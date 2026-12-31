@@ -1,5 +1,7 @@
 import type { Line } from './reading.ts'
 
+const COLUMNS_MOST = 16_384
+
 export function columnNumber(letters: string): number {
   let number = 0
   for (const letter of letters) number = number * 26 + letter.charCodeAt(0) - 64
@@ -8,7 +10,7 @@ export function columnNumber(letters: string): number {
 
 export function columnLetters(number: number): string {
   let letters = ''
-  for (let rest = number; rest > 0; rest = Math.floor((rest - 1) / 26))
+  for (let rest = Math.min(number, COLUMNS_MOST); rest > 0; rest = Math.floor((rest - 1) / 26))
     letters = String.fromCharCode(65 + ((rest - 1) % 26)) + letters
   return letters
 }

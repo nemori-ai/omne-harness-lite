@@ -11,6 +11,7 @@ export function createTurns(queueLimit: number) {
     engine: ConverterEngine,
     signal: AbortSignal,
   ): Promise<(() => void) | 'full' | 'cancelled'> {
+    if (signal.aborted) return Promise.resolve('cancelled')
     const gate = gates.get(engine) ?? { running: 0, waiting: [] }
     gates.set(engine, gate)
     const leave = (): void => {

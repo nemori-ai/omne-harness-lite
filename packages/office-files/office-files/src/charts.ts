@@ -4,6 +4,8 @@ import { readXml } from './xml.ts'
 
 const PLOTS = /^(area|bar|bubble|doughnut|line|ofPie|pie|radar|scatter|stock|surface)(3D)?Chart$/u
 
+const VALUES = ['val', 'xVal', 'yVal', 'bubbleSize']
+
 /** What a chart says in words: what it is, its title, and where each of its series takes its numbers. */
 export function chartText(pack: OfficePackage, path: string): string {
   const source = pack.text(path)
@@ -23,11 +25,12 @@ export function chartText(pack: OfficePackage, path: string): string {
     text(value) {
       const name = within.at(-1)
       if (name === 'f') formula += value
-      if (name === 't' && within.includes('title') && !within.includes('plotArea')) title += value
+      const isTitle = within.includes('title') && !within.includes('plotArea')
+      if ((name === 't' || name === 'v') && isTitle) title += value
     },
     close(name) {
       within.pop()
-      if (name === 'f' && within.includes('val')) ranges.push(formula)
+      if (name === 'f' && VALUES.some(each => within.includes(each))) ranges.push(formula)
     },
   })
   const what = kinds.size === 0 ? 'chart' : `chart (${[...kinds].join(', ')})`

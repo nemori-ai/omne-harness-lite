@@ -2,29 +2,12 @@ import { chartText } from './charts.ts'
 import type { OfficePackage, Relation } from './package.ts'
 import { linesWithin, oneLine, unreadCounts, type Line, type Reading } from './reading.ts'
 import { rowLine } from './table-rows.ts'
+import { paragraphNumbers, type Numbered } from './word-numbers.ts'
+import { isOutlined, paragraphStyles, type ParagraphStyle } from './word-styles.ts'
+import { symbolOf } from './word-symbols.ts'
 import { attributeOf, readTags, type Tag, type TagReader } from './xml.ts'
 
-const HEADING_NAME = /^(heading \d|标题 ?\d|title)$/iu
 const IS_OFF = /^(0|false|off)$/u
-const isOutlined = (tag: Tag) => Number(attributeOf(tag, 'w:val') ?? 9) < 9
-
-function headingStyles(source: string): ReadonlySet<string> {
-  const headings = new Set<string>()
-  let id = ''
-  readTags(source, {
-    opened: {
-      style: tag => void (id = attributeOf(tag, 'w:styleId') ?? ''),
-      name(tag) {
-        if (HEADING_NAME.test(attributeOf(tag, 'w:val') ?? '')) headings.add(id)
-      },
-      outlineLvl(tag) {
-        if (isOutlined(tag)) headings.add(id)
-      },
-    },
-  })
-  headings.delete('')
-  return headings
-}
 
 function commentsOf(source: string): ReadonlyMap<string, string> {
   const found = new Map<string, string>()
@@ -50,12 +33,15 @@ function commentsOf(source: string): ReadonlyMap<string, string> {
   return found
 }
 
-/** Where things stand in one text: under which heading, and the how-manieth of its kind there. */
 function placesOf(start: string) {
   const met = new Map<string, number>()
   let heading = start
-  let paragraphs = 0
-  let tables = 0
+  let counts = new Map<string, number>()
+  const next = (kind: string) => {
+    const count = (counts.get(kind) ?? 0) + 1
+    counts.set(kind, count)
+    return count
+  }
   const under = (what: string) => (heading === '' ? what : `${heading} › ${what}`)
   return {
     under,
@@ -63,12 +49,11 @@ function placesOf(start: string) {
       const times = (met.get(title) ?? 0) + 1
       met.set(title, times)
       heading = times === 1 ? title : `${title} (${String(times)})`
-      paragraphs = 0
-      tables = 0
+      counts = new Map()
       return heading
     },
-    paragraph: () => under(`第 ${String((paragraphs += 1))} 段`),
-    table: () => under(`表 ${String((tables += 1))}`),
+    paragraph: () => under(`第 ${String(next('段'))} 段`),
+    numbered: (kind: '表' | '图表' | '文本框') => under(`${kind} ${String(next(kind))}`),
   }
 }
 
@@ -76,16 +61,25 @@ type Table = {
   at: string
   row: number
   column: number
+  /** Where the next cell begins: past all the columns this one spans. */
+  next: number
   cells: { column: number; text: string }[]
   /** The paragraphs so far of the cell that is read. */
   said: string[]
 }
-/** A paragraph that is read, and the text boxes that stand in it before it goes on. */
-type Paragraph = { text: string; isHeading: boolean }
+type Paragraph = {
+  text: string
+  style: ParagraphStyle
+  isHeading: boolean | undefined
+  list: string | undefined
+  level: number | undefined
+}
 type Section = { at: string; lines: Line[] }
-/** What the texts of one document share. */
 type Document = Readonly<{
-  headings: ReadonlySet<string>
+  styleOf(id: string): ParagraphStyle
+  numberOf(numbered: Numbered): string
+  /** The number a note is called by, the same wherever it is asked for. */
+  noteOf(kind: string, id: string): string
   comments: ReadonlyMap<string, string>
   chartOf(id: string): string | undefined
   kept(line: Line): Line
@@ -93,16 +87,31 @@ type Document = Readonly<{
 }>
 
 const HEADING_MOST = 60
+/** What a paragraph, a run or a cell was before a change that is tracked. */
+const BEFORE_CHANGES = new Set(['pPrChange', 'rPrChange', 'tcPrChange', 'trPrChange'])
+const FORMULA: Readonly<Record<string, readonly [begin: string, end: string]>> = {
+  num: ['(', ')'],
+  den: ['/(', ')'],
+  sup: ['^(', ')'],
+  sub: ['_(', ')'],
+  rad: ['√(', ')'],
+}
+const countOf = (tag: Tag, otherwise: number) => {
+  const count = Number(attributeOf(tag, 'w:val') ?? otherwise)
+  return Number.isSafeInteger(count) && count >= 0 && count < 1000 ? count : otherwise
+}
 
 /** One text of a document: its body, or a header, a footer, the notes. Only the body is parted by its headings. */
 class Story {
   readonly sections: Section[]
   private readonly document: Document
   private readonly isBody: boolean
-  private readonly places: ReturnType<typeof placesOf>
+  private places: ReturnType<typeof placesOf>
   private readonly open: Paragraph[] = []
   private readonly tables: Table[] = []
+  private readonly boxes: string[] = []
   private isHidden = false
+  private raised = ''
 
   constructor(document: Document, start: string) {
     this.document = document
@@ -113,11 +122,19 @@ class Story {
 
   reader(): TagReader {
     return {
-      opened: { ...this.paragraphTags(), ...this.runTags(), ...this.tableTags(), ...this.drawn() },
+      passed: BEFORE_CHANGES,
+      opened: {
+        ...this.paragraphTags(),
+        ...this.runTags(),
+        ...this.formulaTags(),
+        ...this.tableTags(),
+        ...this.drawn(),
+      },
       text: (value, within) => {
         const name = within.at(-1)
-        if (name === 't' || name === 'delText')
-          this.say(this.isHidden ? `[hidden ${value}]` : value)
+        if (name !== 't' && name !== 'delText') return
+        this.say(this.raised + (this.isHidden ? `[hidden ${value}]` : value))
+        this.raised = ''
       },
       closed: {
         ins: within => this.mark(within, '+]'),
@@ -128,6 +145,10 @@ class Story {
         tc: () => this.endCell(this.tables.at(-1)),
         tr: () => this.endRow(this.tables.at(-1)),
         tbl: () => void this.tables.pop(),
+        txbxContent: () => void this.boxes.pop(),
+        ...Object.fromEntries(
+          Object.entries(FORMULA).map(([name, [, end]]) => [name, () => this.say(end)]),
+        ),
       },
     }
   }
@@ -147,14 +168,33 @@ class Story {
   }
 
   private paragraphTags(): TagReader['opened'] {
-    const heads = (does: boolean) => {
+    const { styleOf, noteOf } = this.document
+    const now = (does: (paragraph: Paragraph) => void) => {
       const paragraph = this.open.at(-1)
-      if (paragraph !== undefined && does) paragraph.isHeading = true
+      if (paragraph !== undefined) does(paragraph)
+    }
+    const note = (kind: string) => (tag: Tag) => {
+      const isDivider = (attributeOf(tag, 'w:type') ?? 'normal') !== 'normal'
+      this.places = placesOf(isDivider ? kind : noteOf(kind, attributeOf(tag, 'w:id') ?? ''))
     }
     return {
-      p: () => void this.open.push({ text: '', isHeading: false }),
-      pStyle: tag => heads(this.document.headings.has(attributeOf(tag, 'w:val') ?? '')),
-      outlineLvl: (tag, within) => heads(within.includes('pPr') && isOutlined(tag)),
+      footnote: note('脚注'),
+      endnote: note('尾注'),
+      p: () =>
+        void this.open.push({
+          text: '',
+          style: styleOf(''),
+          isHeading: undefined,
+          list: undefined,
+          level: undefined,
+        }),
+      pStyle: tag => now(each => (each.style = styleOf(attributeOf(tag, 'w:val') ?? ''))),
+      outlineLvl: (tag, within) =>
+        now(each => {
+          if (within.includes('pPr')) each.isHeading = isOutlined(tag)
+        }),
+      numId: tag => now(each => (each.list = attributeOf(tag, 'w:val'))),
+      ilvl: tag => now(each => (each.level = Number(attributeOf(tag, 'w:val') ?? 0))),
     }
   }
 
@@ -162,9 +202,13 @@ class Story {
     const blank = (_: Tag, within: readonly string[]) => {
       if (within.includes('r')) this.say(' ')
     }
-    const note = (tag: Tag) => this.say(`[note ${attributeOf(tag, 'w:id') ?? ''}]`)
+    const note = (kind: string) => (tag: Tag) =>
+      this.say(`[${this.document.noteOf(kind, attributeOf(tag, 'w:id') ?? '')}]`)
     return {
-      r: () => void (this.isHidden = false),
+      r: () => {
+        this.isHidden = false
+        this.raised = ''
+      },
       vanish: (tag, within) =>
         void (this.isHidden =
           within.includes('r') && !IS_OFF.test(attributeOf(tag, 'w:val') ?? '')),
@@ -175,8 +219,18 @@ class Story {
       moveTo: (_, within) => this.mark(within, '[+'),
       del: (_, within) => this.mark(within, '[-'),
       moveFrom: (_, within) => this.mark(within, '[-'),
-      footnoteReference: note,
-      endnoteReference: note,
+      footnoteReference: note('脚注'),
+      endnoteReference: note('尾注'),
+      noBreakHyphen: () => this.say('-'),
+      sym: tag => {
+        const symbol = symbolOf(attributeOf(tag, 'w:font') ?? '', attributeOf(tag, 'w:char') ?? '')
+        if (symbol === undefined) this.document.unread.add('symbols')
+        this.say(symbol ?? '[symbol]')
+      },
+      vertAlign: (tag, within) => {
+        const sign = { superscript: '^', subscript: '_' }[attributeOf(tag, 'w:val') ?? '']
+        if (sign !== undefined && within.includes('r')) this.raised = sign
+      },
       commentReference: tag => {
         const comment = this.document.comments.get(attributeOf(tag, 'w:id') ?? '')
         if (comment !== undefined) this.say(` [comment ${comment}]`)
@@ -184,26 +238,30 @@ class Story {
     }
   }
 
+  private formulaTags(): TagReader['opened'] {
+    return Object.fromEntries(
+      Object.entries(FORMULA).map(([name, [begin]]) => [name, () => this.say(begin)]),
+    )
+  }
+
   private tableTags(): TagReader['opened'] {
+    const now = (does: (table: Table) => void) => {
+      const table = this.tables.at(-1)
+      if (table !== undefined) does(table)
+    }
     return {
       tbl: () => {
         const around = this.tables.at(-1)
-        const at = around === undefined ? this.places.table() : `${around.at} 内表`
-        this.tables.push({ at, row: 0, column: 0, cells: [], said: [] })
+        const at = around === undefined ? this.places.numbered('表') : `${around.at} 内表`
+        this.tables.push({ at, row: 0, column: 0, next: 1, cells: [], said: [] })
       },
-      tr: () => {
-        const table = this.tables.at(-1)
-        if (table !== undefined) [table.row, table.column] = [table.row + 1, 0]
-      },
-      tc: () => {
-        const table = this.tables.at(-1)
-        if (table !== undefined) table.column += 1
-      },
-      gridSpan: (tag, within) => {
-        const table = this.tables.at(-1)
-        if (table !== undefined && within.includes('tcPr'))
-          table.column += Math.max(0, Number(attributeOf(tag, 'w:val') ?? 1) - 1)
-      },
+      tr: () => now(table => Object.assign(table, { row: table.row + 1, column: 0, next: 1 })),
+      gridBefore: tag => now(table => (table.next += countOf(tag, 0))),
+      tc: () => now(table => Object.assign(table, { column: table.next, next: table.next + 1 })),
+      gridSpan: (tag, within) =>
+        now(table => {
+          if (within.includes('tcPr')) table.next = table.column + Math.max(1, countOf(tag, 1))
+        }),
     }
   }
 
@@ -214,34 +272,43 @@ class Story {
       imagedata: () => unread.add('pictures'),
       OLEObject: () => unread.add('embedded objects'),
       relIds: () => unread.add('diagrams'),
+      altChunk: () => unread.add('inserted documents'),
+      txbxContent: () => void this.boxes.push(this.places.numbered('文本框')),
       chart: tag => {
         const chart = chartOf(attributeOf(tag, 'r:id') ?? '')
-        if (chart !== undefined) this.add(this.places.under('图表'), chart)
+        if (chart !== undefined) this.add(this.places.numbered('图表'), chart)
       },
     }
   }
 
   private endParagraph(paragraph: Paragraph | undefined): void {
-    const said = oneLine(paragraph?.text ?? '')
-    const isHeading = paragraph?.isHeading === true
+    if (paragraph === undefined) return
+    const { style, level = style.numbered?.level ?? 0 } = paragraph
+    const list = paragraph.list ?? style.numbered?.list
+    const text = oneLine(paragraph.text)
+    const number =
+      text === '' || list === undefined ? '' : oneLine(this.document.numberOf({ list, level }))
+    const said = number === '' ? text : `${number} ${text}`
+    const isHeading = paragraph.isHeading ?? style.isHeading
+    const box = this.boxes.at(-1)
     const table = this.tables.at(-1)
     if (this.open.length > 0) {
-      if (said !== '') this.add(this.places.under('文本框'), said)
+      if (said !== '') this.add(box ?? this.places.numbered('文本框'), said)
     } else if (table !== undefined) {
       if (said !== '') table.said.push(said)
     } else if (isHeading && this.isBody) {
-      if (said !== '') this.enter(said)
+      if (said !== '') this.enter(text, said)
     } else {
       const at = this.places.paragraph()
       if (said !== '') this.add(at, said)
     }
   }
 
-  private enter(title: string): void {
+  private enter(title: string, said: string): void {
     const isLong = title.length > HEADING_MOST
     const at = this.places.enter(isLong ? `${title.slice(0, HEADING_MOST)}…` : title)
     this.sections.push({ at, lines: [] })
-    this.add(at, `heading: ${title}`)
+    this.add(at, `heading: ${said}`)
   }
 
   private endCell(table: Table | undefined): void {
@@ -272,8 +339,17 @@ export function readWord(pack: OfficePackage, room: number): Reading {
     const path = relations.find(relation => relation.type === type)?.target
     return (path === undefined ? undefined : pack.text(path)) ?? NOTHING
   }
+  const notes = new Map<string, Map<string, number>>()
   const document: Document = {
-    headings: headingStyles(sourceOf('styles')),
+    styleOf: paragraphStyles(sourceOf('styles')),
+    numberOf: paragraphNumbers(sourceOf('numbering')),
+    noteOf(kind, id) {
+      const known = notes.get(kind) ?? new Map<string, number>()
+      notes.set(kind, known)
+      const number = known.get(id) ?? known.size + 1
+      known.set(id, number)
+      return `${kind} ${String(number)}`
+    },
     comments: commentsOf(sourceOf('comments')),
     chartOf(id) {
       const path = byId.get(id)
@@ -287,13 +363,21 @@ export function readWord(pack: OfficePackage, room: number): Reading {
     readTags(pack.text(path) ?? NOTHING, story.reader())
     return story.sections
   }
+  const body = told(pack.main, '')
   const beside = BESIDE.flatMap(([type, name]) => {
     const parts = relations.filter((relation: Relation) => relation.type === type)
     return parts.flatMap(({ target }, index) =>
       told(target, parts.length === 1 ? name : `${name} ${String(index + 1)}`),
     )
   })
-  const sections = [...told(pack.main, ''), ...beside].filter(({ lines }) => lines.length > 0)
+  const sections = [...body, ...beside].filter(({ lines }) => lines.length > 0)
   if (pack.hasMacros) unread.add('macro projects')
-  return { kind: 'word', hasMacros: pack.hasMacros, sections, unread: unread.all() }
+  return {
+    kind: 'word',
+    hasMacros: pack.hasMacros,
+    isSigned: pack.isSigned,
+    isSilent: sections.length === 0,
+    sections,
+    unread: unread.all(),
+  }
 }

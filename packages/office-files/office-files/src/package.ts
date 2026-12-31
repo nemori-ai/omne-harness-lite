@@ -11,6 +11,7 @@ export type OfficePackage = Readonly<{
   /** The path of the part the others hang on. */
   main: string
   hasMacros: boolean
+  isSigned: boolean
   entries: ReadonlyMap<string, ZipEntry>
   /** The text of a part. A part that is missing has none; one that cannot be unpacked throws `BadPart`. */
   text(path: string): string | undefined
@@ -102,5 +103,6 @@ export function openPackage(bytes: Uint8Array, limits: PackageLimits): OfficePac
   if (kind === undefined || !byName.has(main.toLowerCase())) return 'damaged'
   const hasMacros =
     relationsOf(main).some(({ type }) => type === 'vbaProject') || /macroEnabled/iu.test(mainType)
-  return { kind, main, hasMacros, entries, text, relationsOf }
+  const isSigned = relationsOf('').some(({ type }) => type === 'origin')
+  return { kind, main, hasMacros, isSigned, entries, text, relationsOf }
 }

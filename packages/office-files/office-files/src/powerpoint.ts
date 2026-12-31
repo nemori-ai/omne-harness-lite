@@ -11,7 +11,7 @@ import {
 import { rowLine } from './table-rows.ts'
 import { attributeOf, readTags, type Tag, type TagReader } from './xml.ts'
 
-type Shape = { at: string; described: string; paragraphs: string[] }
+type Shape = { at: string; described: string; paragraphs: string[]; isPageNumber: boolean }
 type Table = { row: number; column: number; cells: { column: number; text: string }[] }
 /** What the drawings of one presentation share. */
 type Told = Readonly<{
@@ -32,6 +32,7 @@ class Drawing {
   private readonly names = new Map<string, number>()
   private readonly shapes: Shape[] = []
   private paragraph = ''
+  private isPageField = false
   private table: Table | undefined
 
   constructor(at: string, told: Told) {
@@ -44,9 +45,10 @@ class Drawing {
     return {
       opened: { ...this.shapeTags(), ...this.textTags(), ...this.uncounted() },
       text: (value, within) => {
-        if (within.at(-1) === 't') this.paragraph += value
+        if (within.at(-1) === 't' && !this.isPageField) this.paragraph += value
       },
       closed: {
+        fld: () => void (this.isPageField = false),
         p: () => {
           const said = oneLine(this.paragraph)
           if (said !== '') this.shapes.at(-1)?.paragraphs.push(said)
@@ -78,7 +80,8 @@ class Drawing {
   }
 
   private shapeTags(): TagReader['opened'] {
-    const begin = () => void this.shapes.push({ at: '', described: '', paragraphs: [] })
+    const begin = () =>
+      void this.shapes.push({ at: '', described: '', paragraphs: [], isPageNumber: false })
     return {
       sld: tag => void (this.isHidden = ['0', 'false'].includes(attributeOf(tag, 'show') ?? '')),
       sp: begin,
@@ -89,6 +92,10 @@ class Drawing {
         if (shape === undefined || shape.at !== '') return
         shape.at = this.placeOf(oneLine(attributeOf(tag, 'name') ?? ''))
         shape.described = oneLine(attributeOf(tag, 'descr') ?? '')
+      },
+      ph: tag => {
+        const shape = this.shapes.at(-1)
+        if (shape !== undefined) shape.isPageNumber = attributeOf(tag, 'type') === 'sldNum'
       },
       chart: tag => {
         const chart = this.told.chartOf(attributeOf(tag, 'r:id') ?? '')
@@ -101,6 +108,7 @@ class Drawing {
     return {
       p: () => void (this.paragraph = ''),
       br: () => void (this.paragraph += ' '),
+      fld: tag => void (this.isPageField = attributeOf(tag, 'type') === 'slidenum'),
       tbl: () => void (this.table = { row: 0, column: 0, cells: [] }),
       tr: () => {
         if (this.table !== undefined) this.table = { row: this.table.row + 1, column: 0, cells: [] }
@@ -136,7 +144,8 @@ class Drawing {
   }
 
   private endShape(shape: Shape | undefined): void {
-    for (const text of shape?.paragraphs ?? []) this.add(shape!.at, text)
+    if (shape === undefined || shape.isPageNumber) return
+    for (const text of shape.paragraphs) this.add(shape.at, text)
   }
 }
 
@@ -157,6 +166,7 @@ function slidePaths(pack: OfficePackage): readonly string[] {
   const byId = new Map(pack.relationsOf(pack.main).map(({ id, target }) => [id, target]))
   const paths: string[] = []
   readTags(pack.text(pack.main) ?? NOTHING, {
+    passed: new Set(['sectionLst']),
     opened: {
       sldId: tag => void paths.push(byId.get(attributeOf(tag, 'r:id') ?? '') ?? ''),
     },
@@ -189,13 +199,17 @@ export function readPowerPoint(pack: OfficePackage, room: number): Reading {
         )
       if (type !== 'notesSlide') return []
       const notes = `${at} › 备注`
-      const isPageNumber = /^\d+$/u
-      return drawn(target, notes)
-        .lines.filter(({ text }) => !isPageNumber.test(text))
-        .map(({ text }) => ({ at: notes, text }))
+      return drawn(target, notes).lines.map(({ text }) => ({ at: notes, text }))
     })
     return { at, lines: [{ at, text: isHidden ? 'slide, hidden' : 'slide' }, ...lines, ...beside] }
   })
   if (pack.hasMacros) unread.add('macro projects')
-  return { kind: 'powerpoint', hasMacros: pack.hasMacros, sections, unread: unread.all() }
+  return {
+    kind: 'powerpoint',
+    hasMacros: pack.hasMacros,
+    isSigned: pack.isSigned,
+    isSilent: sections.every(({ lines }) => lines.length === 1),
+    sections,
+    unread: unread.all(),
+  }
 }

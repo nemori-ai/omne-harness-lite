@@ -14,7 +14,7 @@ export type ReadAnswer =
 function answered({ bytes, limits, as }: ReadJob): ReadAnswer {
   const reading = readOffice(bytes, limits)
   if (typeof reading === 'string') return { none: reading }
-  if (reading.sections.length === 0) return { none: 'no-text' }
+  if (reading.isSilent) return { none: 'no-text' }
   if (as.kind === 'page') return { text: readingText(reading, as.characters) }
   return { text: reading.sections.flatMap(({ lines }) => lines.map(written)).join('\n') }
 }
