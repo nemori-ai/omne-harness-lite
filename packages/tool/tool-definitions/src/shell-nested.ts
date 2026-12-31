@@ -159,7 +159,6 @@ class Reading {
     return /^[A-Za-z_]\w*\+?=/u.test(this.#plain.slice(this.#word))
   }
 
-  /** What a variable is set to runs nothing: only that it is set is left. */
   #assigned(char: string): true | null {
     if (char !== '$' || !this.#isAssigned()) return null
     this.#at += 1
