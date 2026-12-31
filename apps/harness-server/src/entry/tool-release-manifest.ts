@@ -17,6 +17,7 @@ import {
   type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
 import { z } from 'zod'
+import { TOOL_RELEASE_OWNER } from './tool-release-owner.ts'
 import {
   releasedGateSchema,
   releasedGatesOf,
@@ -30,7 +31,7 @@ export const TOOL_RELEASE_FILE = 'tool-release.json'
 export const TOOL_RELEASE_MANIFEST_PATH = fileURLToPath(
   new URL(`../../config/${TOOL_RELEASE_FILE}`, import.meta.url),
 )
-export const TOOL_RELEASE_OWNER = '@omne-harness/harness-server'
+export { TOOL_RELEASE_OWNER }
 export const TOOL_DEFINITIONS_PACKAGE = '@omne-harness/tool-definitions' as const
 export const CALENDAR_TOOLS_PACKAGE = '@omne-harness/calendar-tools' as const
 export const SCHEDULE_TOOLS_PACKAGE = '@omne-harness/schedule-tools' as const

@@ -177,6 +177,14 @@ const ASKING = new Map<string, Asking>(
       isRecord(fields['parameters'] ?? null)
         ? named('generate', fields)
         : 'parameters is not a mapping of names to values',
+    embed: fields =>
+      Array.isArray(fields['items']) ? named('embed', fields) : 'items is not a list',
+    rerank: fields =>
+      fields['query'] === undefined || fields['query'] === null
+        ? 'query is not given'
+        : Array.isArray(fields['documents'])
+          ? named('rerank', fields)
+          : 'documents is not a list',
     extend: ({ point, object = null }) =>
       typeof point === 'string'
         ? { kind: 'extend', point, object }

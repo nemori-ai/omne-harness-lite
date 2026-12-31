@@ -2210,6 +2210,7 @@ export type ToolGovernance = Readonly<{
 export type ToolCommandBackground = Readonly<{
     unless: readonly string[];
     start?: 'launch';
+    afterMs?: number;
 }>;
 export type ToolProgramAccess = Readonly<{
     kind: 'open';
@@ -2225,6 +2226,7 @@ export type ToolGate = Readonly<{
     default: ToolGateDefault;
     ceiling?: ToolGateCeiling;
     targeted?: true;
+    refusedFor?: 'session';
 }>;
 export type ToolCommandReleaseDetail = Readonly<{
     kind: string;
@@ -3159,6 +3161,7 @@ export declare const toolGates: Check<readonly ({
 } & Partial<{
     readonly ceiling: "ask" | "deny";
     readonly targeted: true;
+    readonly refusedFor: "session";
 }>)[]>;
 export declare const commandRelease: Check<ToolCommandRelease>;
 export declare const commandModalities: Check<readonly Modality[]>;

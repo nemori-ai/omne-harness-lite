@@ -189,7 +189,11 @@ async function lastingOf(
   const tenant = (await picks?.writable(asked)) ?? NO_PICK
   return tenant === 'unavailable'
     ? tenant
-    : { tenant, sessionDeny: denials?.writable(asked) ?? false }
+    : {
+        tenant,
+        sessionDeny: denials?.writable(asked) ?? false,
+        ...(gate.refusedFor === 'session' ? { wholeSession: true } : {}),
+      }
 }
 
 export type Standing = Pick<

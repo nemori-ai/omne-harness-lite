@@ -43,6 +43,7 @@ it('the root entry exports exactly the runtime values of the consumer face', () 
       'embeddingProblems',
       'embeddingsBlock',
       'embeddingsOf',
+      'embeddingsShown',
       'floatsOf',
       'formNamedEmbedding',
       'formNamedRerank',

@@ -419,7 +419,7 @@ export type ReleaseCardAction = Readonly<{
     detail?: ReleaseCardDetail;
     landing?: ReleaseCardLanding;
 }>;
-export type ReleaseOffer = Readonly<Record<ReleaseOption, boolean>>;
+export type ReleaseOffer = Readonly<Record<ReleaseOption, boolean | 'absent'>>;
 export type ReleaseCardOption = Readonly<{
     id: ReleaseOption;
     label: string;

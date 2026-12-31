@@ -11,7 +11,7 @@ import {
 import { createExaminerPlaces, MOVED } from './examiner-places.ts'
 import { reminderInput } from './inputs.ts'
 import type { ExaminerCalls, SessionCalls } from './ports.ts'
-import { encodePosition } from './positions.ts'
+import { encodePosition } from '@omne-harness/session-reading'
 import { GOAL_SOURCES } from './sources.ts'
 
 const FAMILY = 'goal-session/1'

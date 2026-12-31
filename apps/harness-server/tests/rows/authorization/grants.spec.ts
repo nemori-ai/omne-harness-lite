@@ -66,6 +66,7 @@ describe('the release grant table', () => {
       'drb',
       'goal',
       'live',
+      'long-run',
       'model-tools',
       'notification',
       'schedule',
@@ -86,6 +87,10 @@ describe('the release grant table', () => {
 
   it('gives goals two purposes and nothing else: creating the session that examines for a goal, and sending a session an input', () => {
     expect(MAINTENANCE_GRANTS['goal']?.purposes).toEqual(['session-create', 'session-input'])
+  })
+
+  it('gives long runs sending a session an input, and nothing else', () => {
+    expect(MAINTENANCE_GRANTS['long-run']?.purposes).toEqual(['session-input'])
   })
 
   it('gives live what the front of a call takes: making its session and sending inputs, and nothing else', () => {

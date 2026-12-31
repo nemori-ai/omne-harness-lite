@@ -19,12 +19,12 @@ import {
   IndependentCommandSchema,
   type IndependentCommand,
 } from '@omne-harness/human-intervention-local'
-import { hitlDecisionWait } from '@omne-harness/human-intervention-tool'
+import { hitlBackgroundWait, hitlDecisionWait } from '@omne-harness/human-intervention-tool'
 import { standingPrincipalRef } from '@omne-harness/identity'
 import { readJsonText } from '@omne-harness/json-text'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { SessionId, WorkSnapshot } from '@omne-harness/session-contract'
+import { standingOf, type SessionId, type WorkSnapshot } from '@omne-harness/session-contract'
 import { commitAnswer, requestIsRefused, type CommitResultV2 } from '@omne-harness/sql-contract'
 import { canonicalDigest } from '@omne-harness/tool'
 import { TOOL_FORWARDING_OWNER } from '@omne-harness/tool-host-local'
@@ -178,13 +178,16 @@ type FindWait = (recovery: Pick<ToolRecovery, 'waits' | 'tasks'>) => ToolWaitId 
 type Questions = DecisionRequest['questions']
 type AskIntent = Extract<Recovery['waits'][number]['intent'], { kind: 'ask' }>
 
+const isContract = ({ schemas }: AskIntent, { adoption }: typeof hitlDecisionWait): boolean =>
+  canonicalDigest(schemas.contract) === canonicalDigest(adoption)
+
 function keptQuestions(
   fixed: Recovery,
   wait: ToolWaitId,
   intent: AskIntent,
   request: DurableEvidence | null,
 ): Outcome<Questions, ToolFailure> {
-  if (canonicalDigest(intent.schemas.contract) !== canonicalDigest(hitlDecisionWait.adoption))
+  if (!isContract(intent, hitlDecisionWait) && !isContract(intent, hitlBackgroundWait))
     return invalid('wait', 'the wait is not a decision wait of human intervention')
   if (request !== null && canonicalDigest(intent.request) !== canonicalDigest(request))
     return invalid('request', 'the request is not the request of the wait')
@@ -205,7 +208,11 @@ async function keptCards(
   request: DurableEvidence | null,
 ): Promise<
   Outcome<
-    Readonly<{ fixed: Recovery; cards: { wait: ToolWaitId; questions: Questions; tool: string } }>,
+    Readonly<{
+      fixed: Recovery
+      outlivesRun: boolean
+      cards: { wait: ToolWaitId; questions: Questions; tool: string }
+    }>,
     ToolFailure
   >
 > {
@@ -218,18 +225,21 @@ async function keptCards(
   const questions = keptQuestions(fixed.ok, wait, intent, request)
   if ('failure' in questions) return questions
   const tool = fixed.ok.request.availability.definition.name
-  return succeed({ fixed: fixed.ok, cards: { wait, questions: questions.ok, tool } })
+  const outlivesRun = isContract(intent, hitlBackgroundWait)
+  return succeed({ fixed: fixed.ok, outlivesRun, cards: { wait, questions: questions.ok, tool } })
 }
 
-// A call that Tools forwarded outlives the turn that started it: its card is the session's, answerable after that Run ends.
+// A call that Tools forwarded, or one that waits in the background, outlives the turn that started it: its card is the session's, answerable after that Run ends.
 async function located(
   input: ToolHitlBridgeInput,
   access: Access,
-  consumer: Recovery['request']['consumer'],
+  { consumer }: Recovery['request'],
+  outlivesRun: boolean,
 ): Promise<Outcome<Readonly<{ session: SessionId; run?: string }>, ToolFailure>> {
   // A person's call has no session to hang a card on, and the person is not waiting there: it is not done now.
   if (consumer.owner === PERSON_CALL_CONSUMER.owner)
     return fail({ kind: 'unsupported', adoption: hitlDecisionWait.adoption, reason: ASKS_A_PERSON })
+  if (outlivesRun) return attendedSession(input, access)
   if (consumer.owner !== TOOL_FORWARDING_OWNER) return sessionRun(input, access, consumer.work)
   const work = sessionWorkOf(access.principal, access.tenant)
   return work === undefined
@@ -237,21 +247,48 @@ async function located(
     : succeed({ session: work.session as SessionId })
 }
 
+type Work = Readonly<{ session: SessionId; snapshot: WorkSnapshot }>
+async function workOf(
+  input: ToolHitlBridgeInput,
+  access: Access,
+): Promise<Outcome<Work, ToolFailure>> {
+  const work = sessionWorkOf(access.principal, access.tenant)
+  if (work === undefined) return fail({ kind: 'denied', action: 'tool-decisions' })
+  const session = work.session as SessionId
+  const read = await input.readWork({ tenant: access.tenant, session })
+  if (read === undefined) return unavailable('the session is not readable')
+  if ('failure' in read) return unavailable(`the session read answered ${read.failure.kind}`)
+  return succeed({ session, snapshot: read.ok })
+}
+
+async function attendedSession(
+  input: ToolHitlBridgeInput,
+  access: Access,
+): Promise<Outcome<Readonly<{ session: SessionId }>, ToolFailure>> {
+  const work = await workOf(input, access)
+  if ('failure' in work) return work
+  const { session, snapshot } = work.ok
+  return standingOf(snapshot).attendance === 'attended'
+    ? succeed({ session })
+    : fail({
+        kind: 'unsupported',
+        adoption: hitlBackgroundWait.adoption,
+        reason: 'nobody attends this session',
+      })
+}
+
 async function sessionRun(
   input: ToolHitlBridgeInput,
   access: Access,
   execution: string,
 ): Promise<Outcome<Readonly<{ session: SessionId; run: string }>, ToolFailure>> {
-  const work = sessionWorkOf(access.principal, access.tenant)
-  if (work === undefined) return fail({ kind: 'denied', action: 'tool-decisions' })
-  const session = work.session as SessionId
-  const snapshot = await input.readWork({ tenant: access.tenant, session })
-  if (snapshot === undefined) return unavailable('the session is not readable')
-  if ('failure' in snapshot)
-    return unavailable(`the session read answered ${snapshot.failure.kind}`)
-  const run = runOf(snapshot.ok, execution)
-  if (run === undefined) return invalid('consumer', 'the call belongs to no run of its session')
-  return succeed({ session, run })
+  const work = await workOf(input, access)
+  if ('failure' in work) return work
+  const { session, snapshot } = work.ok
+  const run = runOf(snapshot, execution)
+  return run === undefined
+    ? invalid('consumer', 'the call belongs to no run of its session')
+    : succeed({ session, run })
 }
 
 type Commands = Readonly<{
@@ -444,8 +481,8 @@ export function createToolHitlBridge(input: ToolHitlBridgeInput): ToolHitlBridge
     if (!tenantText.ok) return invalid('tenant', 'not-a-tenant')
     const kept = await keptCards(input, access, find, request)
     if ('failure' in kept) return kept
-    const { fixed, cards } = kept.ok
-    const place = await located(input, access, fixed.request.consumer)
+    const { fixed, outlivesRun, cards } = kept.ok
+    const place = await located(input, access, fixed.request, outlivesRun)
     if ('failure' in place) return place
     const principal = input.registrar(access.tenant)
     if (principal === undefined) return unavailable('the registering principal is not issued')

@@ -18,7 +18,7 @@ import {
   type GoalOutcome,
   type Goals,
 } from '@omne-harness/goal-contract'
-import { encodePosition } from '@omne-harness/goal-session'
+import { encodePosition } from '@omne-harness/session-reading'
 import { createGoalAims, type GoalAimsPorts } from '@omne-harness/goal-schedule'
 import {
   ScheduleWorkSchema,

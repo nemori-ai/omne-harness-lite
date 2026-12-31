@@ -34,6 +34,8 @@ describe('the calls a person reads, in a write of the record, with the answer fe
     ['a chat node', { kind: 'model', action, named: 'chat' }, true],
     ['a decide node', { kind: 'model', action, named: 'decide' }, true],
     ['a generate node', { kind: 'model', action, named: 'generate' }, true],
+    ['an embed node', { kind: 'model', action, named: 'embed' }, true],
+    ['a rerank node', { kind: 'model', action, named: 'rerank' }, true],
     ['the model call of the conversation', { kind: 'model', action }, false],
     ['a live call', { kind: 'model', action, named: 'live' }, false],
   ])('%s: recorded %s', (_name, target, recorded) => {
