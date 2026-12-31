@@ -66,6 +66,7 @@
     "@omne-harness/session-adapters": "workspace:*",
     "@omne-harness/session-contract": "workspace:*",
     "@omne-harness/session-cordis-contract": "workspace:*",
+    "@omne-harness/session-reading": "workspace:*",
     "@omne-harness/settings": "workspace:*",
     "@omne-harness/slash-command-contract": "workspace:*",
     "@omne-harness/slash-command-cordis-contract": "workspace:*",

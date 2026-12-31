@@ -28,16 +28,29 @@ type Request = Parameters<ActionAdmission<unknown>['admit']>[0]
 export type LastingOffer = Readonly<{
   tenant: Readonly<Record<LastingEffect, boolean>>
   sessionDeny: boolean
+  wholeSession?: true
 }>
 
-function offerOf({ tenant, sessionDeny }: LastingOffer, alwaysAsks: boolean): ReleaseOffer {
-  return {
+function offerOf(
+  { tenant, sessionDeny, wholeSession }: LastingOffer,
+  alwaysAsks: boolean,
+): ReleaseOffer {
+  const offer = {
     'deny-once': true,
     'allow-once': true,
     'allow-session': !alwaysAsks,
     'deny-session': sessionDeny,
     'allow-always': tenant.allow,
     'deny-always': tenant.deny,
+  }
+  if (wholeSession !== true || !sessionDeny) return offer
+  const shown = (isOffered: boolean) => isOffered || ('absent' as const)
+  return {
+    ...offer,
+    'deny-once': 'absent',
+    'allow-session': shown(offer['allow-session']),
+    'allow-always': shown(offer['allow-always']),
+    'deny-always': shown(offer['deny-always']),
   }
 }
 const DESCRIPTION = '下面是 agent 要执行的这一次调用。看过之后选一档，每档下面写着它管多大。'

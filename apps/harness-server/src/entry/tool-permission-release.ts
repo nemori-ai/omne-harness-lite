@@ -35,6 +35,7 @@ export const releasedGateSchema = z.strictObject({
   ceiling: z.enum(['ask', 'deny']).optional(),
   targeted: z.literal(true).exactOptional(),
   known: z.array(z.string().min(1)).min(1).readonly().exactOptional(),
+  refusedFor: z.literal('session').exactOptional(),
   commands: z.array(z.string().min(1)),
 })
 export type ReleasedGate = z.infer<typeof releasedGateSchema>

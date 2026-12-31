@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
 import { createSchemaProvider, validate } from '@omne-harness/schema-provider'
 import { DecisionRequestSchema, DecisionResponseSchema } from '@omne-harness/human-intervention'
-import { hitlDecisionWait } from '../src/index.ts'
+import { hitlBackgroundWait, hitlDecisionWait } from '../src/index.ts'
 
 const provider = createSchemaProvider({
   maxSnapshots: 4,
@@ -72,6 +72,18 @@ describe('the wait contract of a decision a tool waits for', () => {
     expect(hitlDecisionWait.kind).toBe('ask')
     expect(hitlDecisionWait.expiry).toBe('forbidden')
     expect(hitlDecisionWait.adoption.owner).toBe('@omne-harness/human-intervention-tool')
+  })
+
+  it('is waited for in the foreground, unless the tool takes the one that says it waits in the background', () => {
+    expect(hitlDecisionWait.background).toBeUndefined()
+    expect(hitlBackgroundWait).toMatchObject({
+      kind: 'ask',
+      expiry: 'forbidden',
+      background: 'waits',
+    })
+    expect(hitlBackgroundWait.adoption.name).not.toBe(hitlDecisionWait.adoption.name)
+    expect(hitlBackgroundWait.request.identity).toEqual(hitlDecisionWait.request.identity)
+    expect(hitlBackgroundWait.response.identity).toEqual(hitlDecisionWait.response.identity)
   })
 
   it.each([

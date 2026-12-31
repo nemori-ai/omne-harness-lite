@@ -16,6 +16,7 @@
     {"category": "tool", "name": "Agents", "resident": true},
     {"category": "tool", "name": "Skills", "resident": true},
     {"category": "tool", "name": "Sessions", "resident": true},
+    {"category": "tool", "name": "LongRun", "resident": true},
     {"category": "tool", "name": "Web", "resident": true},
     {"category": "tool", "name": "Browser", "resident": true},
     {"category": "tool", "name": "Computer", "resident": true}

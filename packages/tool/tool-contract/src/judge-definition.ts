@@ -285,6 +285,7 @@ const gate = refine(
     {
       ceiling: literal('ask', 'deny'),
       targeted: yes,
+      refusedFor: literal('session'),
       known: nonEmpty(names(filled)),
       on: record({ layers: nonEmpty(names(filled)) }, { without: gateId }),
     },
@@ -346,7 +347,10 @@ export const programAccess: Check<ToolProgramAccess> = variant('kind', {
   closed: record({ kind: literal('closed') }),
 })
 const command = record(commandFields, {
-  background: record({ unless: names(filled) }, { start: literal('launch') }),
+  background: record(
+    { unless: names(filled) },
+    { start: literal('launch'), afterMs: positiveSafeInteger },
+  ),
   program: programAccess,
   release: commandRelease,
   modalities: commandModalities,
@@ -411,6 +415,11 @@ function backgroundDeclared(
   )
   if (launched >= 0)
     return { field: member(item(at, launched), 'background'), reason: 'launch-with-unless' }
+  const timed = commands.findIndex(
+    entry => entry.background?.start === 'launch' && entry.background.afterMs !== undefined,
+  )
+  if (timed >= 0)
+    return { field: member(item(at, timed), 'background'), reason: 'launch-with-after' }
   return allowed && index < 0 ? { field: at, reason: 'no-background-command' } : undefined
 }
 

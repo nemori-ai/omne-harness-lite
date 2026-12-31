@@ -12,6 +12,7 @@
 - `DecisionQuestion` · 包 `@omne-harness/human-intervention`
 - `DecisionRequest` · 包 `@omne-harness/human-intervention`
 - `DecisionResponse` · 包 `@omne-harness/human-intervention`
+- `hitlBackgroundWait` · `index.d.ts`
 - `hitlDecisionWait` · `index.d.ts`
 
 ## 声明文件 `index.d.ts`
@@ -23,4 +24,5 @@ export type { DecisionAnswer, DecisionQuestion, DecisionRequest, DecisionRespons
 export declare const DECISION_REQUEST_MAX_BYTES = 196608;
 export declare const DECISION_RESPONSE_MAX_BYTES = 393216;
 export declare const hitlDecisionWait: ToolWaitContract<DecisionResponse, 'ask'>;
+export declare const hitlBackgroundWait: ToolWaitContract<DecisionResponse, 'ask'>;
 ```

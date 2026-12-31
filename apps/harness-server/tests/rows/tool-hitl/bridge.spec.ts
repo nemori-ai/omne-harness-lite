@@ -6,7 +6,7 @@ import {
   type RegisterRequest,
 } from '@omne-harness/human-intervention'
 import { hitlCommandBinding } from '@omne-harness/human-intervention-local'
-import { hitlDecisionWait } from '@omne-harness/human-intervention-tool'
+import { hitlBackgroundWait, hitlDecisionWait } from '@omne-harness/human-intervention-tool'
 import { ASKS_A_PERSON, PERSON_CALL_CONSUMER } from '../../../src/rows/tool-runtime/person-call.ts'
 import { inProcessPrincipalAuthority, standingPrincipalRef } from '@omne-harness/identity'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
@@ -84,6 +84,7 @@ function world(
     tool?: string
     original?: string
     consumer?: Readonly<Record<string, string>>
+    attendance?: 'attended' | 'unattended'
   }> = {},
 ) {
   const original = options.original ?? ORIGINAL
@@ -208,6 +209,7 @@ function world(
     readWork: async () =>
       succeed({
         run: { kind: 'active', run: 'run-1', execution: { execution: 'exec-1' } },
+        ...(options.attendance === undefined ? {} : { attendance: options.attendance }),
       } as never),
   })
   const access = { principal: caller, tenant, call, operation: duty }
@@ -295,6 +297,24 @@ describe('the Tool decision owner over HITL', () => {
     unwrap(await w.ensure())
     expect(w.calls.registered[1]).toEqual(registered)
     expect(w.calls.prepared[1]).toEqual(w.calls.prepared[0])
+  })
+
+  it('registers one that waits in the background under its session alone, so it outlives the Run', async () => {
+    const w = world({ contract: hitlBackgroundWait.adoption, tool: 'LongRun' })
+    unwrap(await w.ensure())
+    const origin = w.calls.registered[0]?.origin
+    expect(origin).toMatchObject({ kind: 'tool', toolCallRef: call, sessionRef: 'session-1' })
+    expect(origin).not.toHaveProperty('runRef')
+    w.committed()
+    expect(unwrap(await w.bridge.inspect({ ...w.access, wait }))).toMatchObject({ decision: null })
+  })
+
+  it('leaves no card in the background of a session that nobody attends', async () => {
+    const w = world({ contract: hitlBackgroundWait.adoption, attendance: 'unattended' })
+    expect(await w.ensure()).toMatchObject({
+      failure: { kind: 'unsupported', reason: 'nobody attends this session' },
+    })
+    expect([w.calls.prepared, w.calls.registered]).toEqual([[], []])
   })
 
   it('with the release audience the tenant entry principal reads and answers, the registrar only reads', async () => {

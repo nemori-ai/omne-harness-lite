@@ -1,0 +1,61 @@
+{
+  "name": "@omne-harness/long-run-plugin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Long runs as one official Plugin: a book of what a person asked, kept through compactions and handoffs, and gone through before the work ends",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    "./cordis": {
+      "source": "./src/cordis.ts",
+      "types": "./dist/cordis.d.ts",
+      "import": "./dist/cordis.js"
+    },
+    "./declares": {
+      "source": "./src/declares.ts",
+      "types": "./dist/declares.d.ts",
+      "import": "./dist/declares.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@omne-harness/agent-contract": "workspace:*",
+    "@omne-harness/canonical-json": "workspace:*",
+    "@omne-harness/legal-identity": "workspace:*",
+    "@omne-harness/long-run": "workspace:*",
+    "@omne-harness/long-run-check": "workspace:*",
+    "@omne-harness/long-run-contract": "workspace:*",
+    "@omne-harness/long-run-cordis-contract": "workspace:*",
+    "@omne-harness/long-run-local": "workspace:*",
+    "@omne-harness/long-run-session": "workspace:*",
+    "@omne-harness/long-run-tools": "workspace:*",
+    "@omne-harness/notification-contract": "workspace:*",
+    "@omne-harness/notification-cordis-contract": "workspace:*",
+    "@omne-harness/plugin-official": "workspace:*",
+    "@omne-harness/runtime-context-contract": "workspace:*",
+    "@omne-harness/runtime-context-cordis-contract": "workspace:*",
+    "@omne-harness/session-contract": "workspace:*",
+    "@omne-harness/session-cordis-contract": "workspace:*",
+    "@omne-harness/session-reading": "workspace:*",
+    "@omne-harness/sql-contract": "workspace:*",
+    "@omne-harness/tool-contract": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

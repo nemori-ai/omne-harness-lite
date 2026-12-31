@@ -227,6 +227,7 @@
 - `RelatedSession` · 包 `@omne-harness/session-contract`
 - `Relation` · 包 `@omne-harness/session-contract`
 - `RelationToReference` · 包 `@omne-harness/session-contract`
+- `ReleasedCall` · 包 `@omne-harness/session-contract`
 - `ReleasedScope` · 包 `@omne-harness/session-contract`
 - `ReloadOutcome` · 包 `@omne-harness/session-contract`
 - `Reply` · 包 `@omne-harness/session-contract`

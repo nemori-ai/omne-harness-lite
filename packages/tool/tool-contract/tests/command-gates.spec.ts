@@ -121,6 +121,14 @@ describe('a tool declares its gates and the gate of each command', () => {
     })
   })
 
+  it('keeps whether a no at a gate is for the whole session, and refuses any other extent of it', () => {
+    const whole = { ...READ, refusedFor: 'session' }
+    expect(judgeToolDefinition(gated([whole], []))).toHaveProperty('ok')
+    expect(judgeToolDefinition(gated([{ ...READ, refusedFor: 'tenant' }], []))).toEqual({
+      failure: { field: 'gates[0].refusedFor', reason: 'value' },
+    })
+  })
+
   it('accepts each of the three defaults a gate can have', () => {
     for (const pick of ['deny', 'ask', 'auto'])
       expect(judgeToolDefinition(gated([{ ...READ, default: pick }], []))).toHaveProperty('ok')

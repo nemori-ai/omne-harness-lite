@@ -8,7 +8,7 @@ import {
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { segmentOf, type SessionId } from '@omne-harness/session-contract'
 import type { SessionCalls } from './ports.ts'
-import { entriesSince, type Placed } from './thread.ts'
+import { entriesSince, type Placed } from '@omne-harness/session-reading'
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
 /** How many pages of the history of one segment one check reads before it says it could not tell. */

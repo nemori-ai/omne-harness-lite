@@ -20,8 +20,12 @@ const keyOf = ({ work, position }: AdmittedAction) => `${work}\n${position}`
 function gateDigest(definition: Adoption, action: ToolActionGate): string {
   const { owner, name } = definition
   if (action.kind === 'ungated') return canonicalDigest({ owner, name, gate: null })
-  const { id, default: asked, ceiling = null, targeted = false } = action.gate
-  return canonicalDigest({ owner, name, gate: { id, default: asked, ceiling, targeted } })
+  const { id, default: asked, ceiling = null, targeted = false, refusedFor = null } = action.gate
+  return canonicalDigest({
+    owner,
+    name,
+    gate: { id, default: asked, ceiling, targeted, refusedFor },
+  })
 }
 
 const keptOf = ({ definition, gate }: AdmittedTarget): Kept => ({

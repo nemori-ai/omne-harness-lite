@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { dispatchDomain } from '../../support/unseen/dispatches.ts'
 import { goalDomain } from '../../support/unseen/goals.ts'
 import { jobDomain } from '../../support/unseen/jobs.ts'
+import { longRunDomain } from '../../support/unseen/long-runs.ts'
 import { noticeDomain } from '../../support/unseen/notices.ts'
 import { play, stepsOf, type MakesDomain, type Played } from '../../support/unseen/play.ts'
 import { sessionWorld, type Fault } from '../../support/unseen/sessions.ts'
@@ -21,6 +22,7 @@ const DOMAINS: readonly (readonly [string, MakesDomain, readonly Fault[]])[] = [
   ],
   ['dispatches and messages', dispatchDomain, ['keyed-by-segment', 'drops-what-comes-between']],
   ['scheduled jobs', jobDomain, ['keyed-by-segment', 'handed-off-is-done']],
+  ['long runs', longRunDomain, ['keyed-by-segment', 'drops-what-comes-between']],
   ['notifications', noticeDomain, ['keyed-by-segment', 'drops-what-comes-between']],
 ]
 

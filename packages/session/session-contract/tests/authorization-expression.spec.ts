@@ -6,6 +6,8 @@ import {
   reduce,
   reduceAuthorizations,
   retireOnce,
+  settingItem,
+  threadSetting,
   type AuthorizationExpression,
   type CommittedBatch,
   type Decision,
@@ -282,5 +284,55 @@ describe('the session authorization context', () => {
     const ended = retireOnce(context)
     expect(ended).toMatchObject({ revision: '4', once: [], session: [{ capabilityId: 'Shell' }] })
     expect(retireOnce(ended)).toBe(ended)
+  })
+})
+
+describe('a setting of the session written on the release of one call', () => {
+  const name = { providerId: 'session', definitionId: 'handoffs', itemId: 'unlimited' }
+  const setting = (snapshot: WorkSnapshot, target = 'Shell#1', position = consumer.position) =>
+    ({
+      kind: 'change',
+      input: {
+        tenant: snapshot.tenant,
+        session: snapshot.session,
+        operation: operationId('lift'),
+        declaration: {
+          kind: 'declaration',
+          item: settingItem(name),
+          value: { kind: 'boolean', value: true },
+          basis: evidence('call'),
+          allowedBy: { consumer: { ...consumer, position }, target },
+        },
+      },
+    }) satisfies SessionCommand
+  const decided = (snapshot: WorkSnapshot, command: SessionCommand) =>
+    decide(snapshot, command, [], null, reads)
+  const denied = { kind: 'rejected', failure: { kind: 'denied', action: 'change' } }
+
+  it('stands while a person released that very call in the Run that goes on', () => {
+    const before = initializationScenario().preview()
+    const released = committed(before, decided(before, expressing(before, once())))
+    const after = committed(released, decided(released, setting(released)))
+    expect(threadSetting(after, name)).toBe(true)
+  })
+
+  it('is refused for a call nobody released, one that does something else, or one whose release was taken back', () => {
+    const before = initializationScenario().preview()
+    expect(decided(before, setting(before))).toMatchObject(denied)
+    const released = committed(before, decided(before, expressing(before, once())))
+    expect(decided(released, setting(released, 'Files#1'))).toMatchObject(denied)
+    expect(decided(released, setting(released, 'Shell#1', 'step-1/tool/1'))).toMatchObject(denied)
+    const taken = committed(
+      released,
+      decided(released, expressing(released, once({}, 'revoke'), 'taken')),
+    )
+    expect(decided(taken, setting(taken))).toMatchObject(denied)
+  })
+
+  it('is kept as any other setting: the log says nothing of the call', () => {
+    const before = initializationScenario().preview()
+    const released = committed(before, decided(before, expressing(before, once())))
+    const decision = decided(released, setting(released))
+    expect(JSON.stringify(decision)).not.toContain('allowedBy')
   })
 })

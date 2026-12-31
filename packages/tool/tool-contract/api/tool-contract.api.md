@@ -2209,6 +2209,7 @@ export type ToolGovernance = Readonly<{
 export type ToolCommandBackground = Readonly<{
     unless: readonly string[];
     start?: 'launch';
+    afterMs?: number;
 }>;
 export type ToolProgramAccess = Readonly<{
     kind: 'open';
@@ -2229,6 +2230,7 @@ export type ToolGate = Readonly<{
         layers: readonly string[];
         without?: string;
     }>;
+    refusedFor?: 'session';
 }>;
 export type ToolCommandReleaseDetail = Readonly<{
     kind: string;

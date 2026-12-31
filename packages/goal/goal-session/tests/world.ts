@@ -1,5 +1,4 @@
 import type { PortRead } from '@omne-harness/goal'
-import { encodePosition } from '../src/index.ts'
 import { accountCodec, organizationCodec, tenant, tenantCodec } from '@omne-harness/legal-identity'
 import {
   createWorkPort,
@@ -7,16 +6,15 @@ import {
   type WorkPorts,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
+import { encodePosition, OPENED, type HistoryPage } from '@omne-harness/session-reading'
 import {
   createGoalCalls,
   createGoalHistory,
   createGoalSessions,
-  OPENED,
   type DescribeReminder,
   type SinceTheLast,
   type DescribeCall,
   type Called,
-  type HistoryResults,
   type SessionCalls,
 } from '../src/index.ts'
 
@@ -72,7 +70,7 @@ export function world({ describe = describeRun, reminder, sinceTheLast }: Readin
     failure: { kind: 'read', value: null } as PortRead<string | null>,
     asked: { kind: 'read', value: null } as Awaited<ReturnType<SessionCalls['asked']>> | Error,
     where: { kind: 'read', value: null } as PortRead<string | null>,
-    pages: [] as PortRead<HistoryResults>[],
+    pages: [] as PortRead<HistoryPage>[],
   }
   const asked: { after: string | null; cursor: string | null }[] = []
   const read: { tenant: unknown; session: string }[] = []
@@ -190,7 +188,7 @@ export const page = (
   entries: readonly unknown[],
   next: string | null = null,
   segment = 1,
-): PortRead<HistoryResults> => ({
+): PortRead<HistoryPage> => ({
   kind: 'read',
   value: { entries, next, segment },
 })

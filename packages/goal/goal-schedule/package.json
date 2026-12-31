@@ -29,7 +29,8 @@
     "@omne-harness/goal-session": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/schedule-contract": "workspace:*",
-    "@omne-harness/session-contract": "workspace:*"
+    "@omne-harness/session-contract": "workspace:*",
+    "@omne-harness/session-reading": "workspace:*"
   },
   "devDependencies": {
     "@omne-harness/goal": "workspace:*",

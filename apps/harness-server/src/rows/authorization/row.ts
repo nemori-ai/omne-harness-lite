@@ -58,7 +58,7 @@ import {
 } from '../../entry/tool-action-resolution.ts'
 import { sourcedEntriesOf } from '../../entry/tool-entry-sources.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
-import { officialRules } from '../../official-declared.ts'
+import { officialReleasedSettings, officialRules } from '../../official-declared.ts'
 import { releaseCatalogViewOf } from '../tool-bindings/catalog-view.ts'
 
 class SessionAccessCheckImpl extends SessionAccessCheckService<unknown> {
@@ -109,6 +109,7 @@ function portsOf(ctx: Context, grants: ReturnType<typeof releaseMaintenanceGrant
     admission: referenceAdmissionCheck({ verifier, standing, permits: null }),
     login: { queryCurrentTenant: input => ctx.identityGovernance.queryCurrentTenant(input) },
     cards: () => ctx.get(agentDecisionCardsKey, false),
+    releasedSettings: officialReleasedSettings(),
     systemActions: referenceSystemActionAuthorization({
       verifier,
       grants,

@@ -41,8 +41,8 @@ export type ReleaseCardAction = Readonly<{
   landing?: ReleaseCardLanding
 }>
 
-/** Which options the card offers now; one that cannot take effect is shown and not offered. */
-export type ReleaseOffer = Readonly<Record<ReleaseOption, boolean>>
+/** Which options the card offers now; one that cannot take effect is shown and not offered, unless it is `absent`. */
+export type ReleaseOffer = Readonly<Record<ReleaseOption, boolean | 'absent'>>
 
 export type ReleaseCardOption = Readonly<{
   id: ReleaseOption
@@ -121,12 +121,13 @@ export function releaseCard(action: ReleaseCardAction, offer: ReleaseOffer): Rel
       id,
       label: LABELS[id],
       scope: scopeOf(id, gate, landsOn),
-      offered: offer[id] && !(lasting && unread),
+      offered: offer[id] === true && !(lasting && unread),
       lasting,
       role: id.startsWith('deny') ? 'reject' : 'approve',
     }
   }
-  const [first, ...rest] = RELEASE_OPTIONS
+  const [first, ...rest] = RELEASE_OPTIONS.filter(id => offer[id] !== 'absent')
+  if (first === undefined) throw new TypeError('a release card offers nothing')
   return {
     title: `${action.title ?? `要执行 ${call}`}，放行吗？`,
     target,

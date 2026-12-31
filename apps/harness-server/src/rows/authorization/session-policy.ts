@@ -127,10 +127,16 @@ export const SESSION_POLICY = Object.freeze({
       { kind: 'declaration', kinds: LOGIN_DECLARATIONS },
     ),
     member(
-      'packages/session/SPEC.md「权限配值与待办」：会话授权上下文的追加要专属的写资格。只有这个会话的这一轮能写，并且只凭卡上那一个答复（准入的适配在答复之后写，访问检查回读卡）。工作区的更换见 apps/harness-server/SPEC.md「SwitchWorkspace 的绑定」：这个会话的这一轮用切换工具提交，目标先由工作区核验，不取得会话租户本来没有的资格。逐权限配值只在一种情形：人在放行卡上选了「本会话禁止」，凭那一个答复写一道禁止，见应用规格「权限的接线」。选环见 apps/harness-server/SPEC.md「Loops 的绑定」：这个会话的这一轮用 Loops 提交，名字先由租户的各层核过，只影响之后的运行。别的声明照 SW:129：Agent 不能直接写模式',
+      'packages/session/SPEC.md「权限配值与待办」：会话授权上下文的追加要专属的写资格。只有这个会话的这一轮能写，并且只凭卡上那一个答复（准入的适配在答复之后写，访问检查回读卡）。工作区的更换见 apps/harness-server/SPEC.md「SwitchWorkspace 的绑定」：这个会话的这一轮用切换工具提交，目标先由工作区核验，不取得会话租户本来没有的资格。逐权限配值只在一种情形：人在放行卡上选了「本会话禁止」，凭那一个答复写一道禁止，见应用规格「权限的接线」。选环见 apps/harness-server/SPEC.md「Loops 的绑定」：这个会话的这一轮用 Loops 提交，名字先由租户的各层核过，只影响之后的运行。会话自己的设置只在一种情形：发行清单写明的那一项、那一个值，凭人刚放行的那件工具的那次调用，见应用规格「权限的接线」，人放没放行由会话在同一次提交里核。别的声明照 SW:129：Agent 不能直接写模式',
       {
         kind: 'declaration',
-        kinds: ['authorization-expression', 'permission-assignment', 'workspace', 'loop'],
+        kinds: [
+          'authorization-expression',
+          'permission-assignment',
+          'workspace',
+          'loop',
+          'declaration',
+        ],
       },
     ),
     deny(OUTSIDE_MATRIX),

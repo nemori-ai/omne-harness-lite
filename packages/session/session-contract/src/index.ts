@@ -326,6 +326,7 @@ export {
   type AuthorizationExpression,
   type AuthorizationScope,
   type OnceAuthorization,
+  type ReleasedCall,
   type SessionAuthorization,
 } from './authorizations.ts'
 export { batchCallKeys, reduce } from './reduce.ts'

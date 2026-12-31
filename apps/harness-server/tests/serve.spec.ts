@@ -97,6 +97,7 @@ describe('serve: the release tree of doubles', () => {
         'coding',
         'deep-research',
         'goal',
+        'long-run',
       ])
       const implementations = new Map(run.of('tree').map(r => [r['id'], r['implementation']]))
       expect(
@@ -259,6 +260,7 @@ describe('serve: the release tree of doubles', () => {
         'coding:real',
         'deep-research:real',
         'goal:real',
+        'long-run:real',
       ])
       expect(run.of('row-state').every(r => r['state'] === 'ACTIVE')).toBe(true)
       expect(run.startup).toMatchObject({

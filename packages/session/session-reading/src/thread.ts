@@ -1,7 +1,5 @@
-import type { PortRead } from '@omne-harness/goal'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { SessionId } from '@omne-harness/session-contract'
-import type { HistoryResults } from './ports.ts'
+import type { HistoryPage, PageOf, Read } from './pages.ts'
 import { decodePosition } from './positions.ts'
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
@@ -17,22 +15,13 @@ const openedAs = (entry: unknown): number | null => {
   return kind === OPENED && typeof payload?.ordinal === 'number' ? payload.ordinal : null
 }
 
-function placed({ entries, segment }: HistoryResults): readonly Placed[] {
+function placed({ entries, segment }: HistoryPage): readonly Placed[] {
   let current = segment
   return entries.map(entry => {
     current = openedAs(entry) ?? current
     return { segment: current, entry }
   })
 }
-
-type PageOf = (
-  input: Readonly<{
-    tenant: TenantId
-    session: SessionId
-    after: string | null
-    cursor: string | null
-  }>,
-) => Promise<PortRead<HistoryResults>>
 
 /** The entries of a session from a place on, oldest first, until `sawEnough`, asked of every page, says so.
  * Null: the place is not in this session, a page is not readable, or a segment is not over after `limit` pages. */
@@ -50,7 +39,7 @@ export async function entriesSince(
   let cursor: string | null = null
   let segment = 0
   for (let left = limit; left > 0; left -= 1) {
-    const read: PortRead<HistoryResults> = await pageOf({ tenant, session, after, cursor }).catch(
+    const read: Read<HistoryPage> = await pageOf({ tenant, session, after, cursor }).catch(
       () => UNAVAILABLE,
     )
     if (read.kind !== 'read') return null
