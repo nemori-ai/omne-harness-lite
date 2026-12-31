@@ -51,6 +51,9 @@ export const doBroke = () => {
 export const doLacking = () => {
   if (state.kind === 'loading') apply({ kind: 'lacking', lacks: [{ kind: 'point', name: 'q' }] })
 }
+export const doLackingFile = () => {
+  if (state.kind === 'loading') apply({ kind: 'lacking', lacks: [{ kind: 'file', name: 'a.js' }] })
+}
 export const doAppeared = () => {
   if (state.kind === 'waiting') apply({ kind: 'appeared' })
 }

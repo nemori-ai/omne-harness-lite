@@ -328,7 +328,7 @@
       },
       "packages/mcp/mcp/src/internal/table.ts": {
         "count": 1,
-        "longest": 260
+        "longest": 254
       },
       "packages/model/model-contract/src/conformance/conformance-admission.ts": {
         "count": 1,

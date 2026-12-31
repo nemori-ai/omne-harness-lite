@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { parseInstant } from '@omne-harness/utc-instant'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { McpPage, type McpStatus } from '../src/index.ts'
@@ -721,4 +721,27 @@ it('E31 with nothing held and one placed endpoint, the page lists it instead of 
   render(<McpPage governance={fake.governance} tenant={TENANT} status={status} />)
   expect(await screen.findByRole('region', { name: 'gmail' })).toBeTruthy()
   expect(screen.queryByText('接进来的 MCP 接入点会列在这里。')).toBeNull()
+})
+
+it('changes told while a read is on its way are one more read after it, however many they are', async () => {
+  const due: ((value: ReturnType<typeof answered>) => void)[] = []
+  const listed: (() => void)[] = []
+  const lost = stood({ connection: { state: 'lost', reason: 'the endpoint could not be reached' } })
+  const feed = observed({
+    ...fakeStatus(answered(stood(), [])).status,
+    'read-endpoint': () => new Promise(resolve => due.push(resolve)),
+    'list-endpoints': () => new Promise(() => void listed.push(() => undefined)),
+  })
+  shownWith(feed.status)
+  await waitFor(() => expect(feed.opened()).toBe(1))
+  for (let told = 0; told < 5; told += 1) await act(async () => feed.frame())
+  expect([due.length, listed.length]).toEqual([1, 1])
+  await act(async () => due[0]!(answered(lost, null)))
+  expect(await screen.findByText('连不上：它的地址打不开')).toBeTruthy()
+  expect(due.length).toBe(2)
+  await act(async () => due[1]!(answered(stood(), [])))
+  expect(await screen.findByText('这个接入点没有动作。')).toBeTruthy()
+  expect(due.length).toBe(2)
+  await act(async () => feed.frame())
+  expect(due.length).toBe(3)
 })

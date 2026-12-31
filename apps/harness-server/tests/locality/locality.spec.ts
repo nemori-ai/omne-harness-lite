@@ -496,7 +496,7 @@ describe('locality constructs against Locality.tla properties and totalization t
     expect(await unavailSysJob.owns()).toBe(false)
     await unavailSysJob.wake()
     unavailSysJob.withdraw()
-    const unavailSig = localityUnavailable.signal('s')
+    const unavailSig = localityUnavailable.signal('s', { participants: [] })
     const unsubSig = unavailSig.subscribe(() => undefined)
     unavailSig.emit(TENANT_TEXT)
     unsubSig()
@@ -837,7 +837,7 @@ describe('locality constructs against Locality.tla properties and totalization t
     expect(await tJob.owns(TENANT_TEXT)).toBe(true)
 
     const sigEvents: string[] = []
-    const sig = svc.signal('sig')
+    const sig = svc.signal('sig', { participants: ['heeded'] })
     const unsub1 = sig.subscribe(t => sigEvents.push(`1:${t}`))
     sig.subscribe(t => sigEvents.push(`2:${t}`))
     sig.emit(TENANT_TEXT)
@@ -865,7 +865,7 @@ describe('locality constructs against Locality.tla properties and totalization t
       return new Promise(r => setTimeout(r, 0))
     }
     const heardOf: string[] = []
-    const sourced = svc.signal('files', filed)
+    const sourced = svc.signal('files', { domain: filed })
     sourced.subscribe(t => heardOf.push(t))
     const jobHeard: string[] = []
     const job = svc.job('quiet-job', (_t, r) => {

@@ -9,10 +9,12 @@ import {
   scheduleQueriesKey,
 } from '@omne-harness/schedule-cordis-contract/cordis'
 import { z } from 'zod'
-import { localityKey, type Locality } from '../../locality/index.ts'
+import { localityKey } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
 import { conversationOf } from '../notification/conversation.ts'
 import { publishStandingItems } from '../notification/standing.ts'
+import { elsewhereOf } from '../work-unit/elsewhere.ts'
+import { HEEDED } from '../work-unit/heeded.ts'
 import { archiveAwaitingContribution } from './archive-standing.ts'
 import { createReturnCarrier } from './returns.ts'
 import { createScheduleNoticeSink } from './sink.ts'
@@ -46,21 +48,24 @@ export const scheduleNotificationRow = defineRow({
     // 归档等确认 opens when a schedule is made and closes when its owner answers: both are management commands.
     const queries = () => ctx.get(scheduleQueriesKey, false) as ScheduleQueries | undefined
     let changed: ((tenant?: string) => void) | undefined
-    publishStandingItems(ctx, archiveAwaitingContribution(queries, conversationOf(ctx)), told => {
-      changed = told
-      const off = ctx.on('schedule-cordis-contract/managed', tenant => told(tenant))
-      return () => {
-        off()
-        changed = undefined
-      }
-    })
-    // The holder of a tenant recomputes when a management command ran in another process.
+    publishStandingItems(
+      ctx,
+      archiveAwaitingContribution(queries, conversationOf(ctx)),
+      (_said, told) => {
+        changed = told
+        const off = ctx.on('schedule-cordis-contract/managed', tenant => told(tenant))
+        return () => {
+          off()
+          changed = undefined
+        }
+      },
+    )
+    // A management command may run in another process.
     ctx.inject([localityKey], child => {
-      const locality = child.get(localityKey) as Locality
-      child.effect(() => {
-        const job = locality.job('schedule-notification', tenant => changed?.(tenant))
-        return () => job.withdraw()
-      }, 'schedule-notification.noticed')
+      child.effect(
+        () => elsewhereOf(child, { participants: HEEDED.JOBS })(tenant => changed?.(tenant)),
+        'schedule-notification.noticed',
+      )
     })
     return { stop: async () => ({ kind: 'settled' as const }) }
   },

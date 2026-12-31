@@ -20,6 +20,7 @@ import { instantTextOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
+import { HEEDED } from '../work-unit/heeded.ts'
 
 /** A login that acts for a tenant is the person the tenant is: the actor is the owner. */
 function principalsOf(ctx: Context): NotificationPrincipals {
@@ -57,7 +58,7 @@ function facesOf(ctx: Context): NotificationFaces | undefined {
 export function notificationChangesOf(ctx: Context): NotificationChangeFeed | undefined {
   const feed = ctx.get(notificationChangesKey)
   if (feed === undefined) return undefined
-  const elsewhere = elsewhereOf(ctx)
+  const elsewhere = elsewhereOf(ctx, { participants: HEEDED.NOTIFICATIONS })
   return {
     subscribe: listener =>
       bothEnded(

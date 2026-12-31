@@ -1,6 +1,7 @@
 // The write set of a tenant domain: operations are answered as they run, the set is committed at the gate.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { StorageReadings } from '@omne-harness/sql-contract'
+import type { CommitNotice, StorageReadings } from '@omne-harness/sql-contract'
+import { noticesOf } from '../src/notices.ts'
 import { gate, tick, until } from './gate.ts'
 import { readRows } from './group-support.ts'
 import {
@@ -69,6 +70,16 @@ describe('a write set stays open until the gate', () => {
     expect(notes()).toEqual([])
     expect((await provider.control.sync()).kind).toBe('synced')
     expect(notes()).toEqual(['a'])
+  })
+
+  it('tells which participants wrote when it answers, and names nobody for one it had answered before', async () => {
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
+    const seen: CommitNotice[] = []
+    noticesOf(provider.storage)?.subscribe(notice => seen.push(notice))
+    await provider.storage.commit(commitOf(built, 'a'))
+    await provider.storage.commit(commitOf(built, 'a'))
+    expect(seen).toMatchObject([{ writers: ['ledger'] }, {}])
+    expect(seen[1]).not.toHaveProperty('writers')
   })
 
   it('commits the operations between two gates once', async () => {

@@ -14,7 +14,7 @@ import {
   PartialNotice,
 } from '@omne-harness/ui-kit'
 import { readTenantText } from '@omne-harness/public-contract'
-import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type JSX } from 'react'
 import { EndpointConnect, useEnding } from './endpoint-connect.tsx'
 import {
   EndpointActions,
@@ -33,6 +33,7 @@ import type {
   McpStatus,
   McpView,
 } from './port.ts'
+import { useRereading } from './rereading.ts'
 
 export const MCP_CATEGORY = 'mcp'
 
@@ -145,25 +146,23 @@ const isPermission = (row: McpRow): boolean => row.view.kind === 'permission'
 function usePlaced(reach: Reach, holdings: readonly McpEndpoint[] | null): readonly string[] {
   const { status, tenant, changes } = reach
   const [names, setNames] = useState<readonly string[]>([])
-  const held = holdings === null ? null : holdings.map(endpoint => endpoint.name).join('\n')
-  useEffect(() => {
+  const isKnown = holdings !== null
+  const ask = useMemo(() => {
     const owner = readTenantText(tenant)
     const list = status?.['list-endpoints']
-    if (held === null || list === undefined || owner === undefined) return
-    let live = true
-    const own = new Set(held.split('\n'))
-    list({ tenant: owner }).then(
-      answer => {
-        if (!live || answer.outcome !== 'succeeded') return
-        setNames(answer.body.items.map(item => item.name).filter(name => !own.has(name)))
-      },
-      () => undefined,
-    )
-    return () => {
-      live = false
-    }
-  }, [status, tenant, changes, held])
-  return names
+    return !isKnown || list === undefined || owner === undefined
+      ? undefined
+      : () => list({ tenant: owner })
+  }, [status, tenant, isKnown])
+  const held = (holdings ?? []).map(endpoint => endpoint.name)
+  useRereading(
+    ask,
+    answer => {
+      if (answer?.outcome === 'succeeded') setNames(answer.body.items.map(item => item.name))
+    },
+    JSON.stringify([changes, held]),
+  )
+  return names.filter(name => !held.includes(name))
 }
 
 /** A placed endpoint: its state and connecting here, its settings on the page of the plugin that placed it. */
