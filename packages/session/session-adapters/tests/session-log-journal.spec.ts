@@ -376,7 +376,7 @@ describe('unknown, tenancy and registration', () => {
     },
   )
 
-  it.each(['closing', 'domain_unavailable', 'writer_not_current'] as const)(
+  it.each(['closing', 'domain_unavailable'] as const)(
     'a storage that refuses for the temporary reason %s is unavailable and names the reason',
     async reason => {
       const { s, open } = await opened(`refused-temporary-${reason}`)

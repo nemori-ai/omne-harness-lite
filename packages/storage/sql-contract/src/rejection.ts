@@ -8,7 +8,6 @@ type Natures<R extends string> = Readonly<Record<R, RejectionNature>>
 const COMMIT_NATURE: Natures<CommitRejectReason> = {
   closing: 'temporary',
   queue_full: 'temporary',
-  writer_not_current: 'temporary',
   domain_unavailable: 'temporary',
   cancelled: 'temporary',
   domain_quarantined: 'definite',
@@ -28,7 +27,6 @@ const COMMIT_NATURE: Natures<CommitRejectReason> = {
 const REGISTER_NATURE: Natures<RegisterRejectReason> = {
   closing: 'temporary',
   queue_full: 'temporary',
-  writer_not_current: 'temporary',
   domain_unavailable: 'temporary',
   domain_quarantined: 'definite',
   field_missing: 'definite',

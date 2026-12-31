@@ -20,7 +20,6 @@ const REASONS: Readonly<Record<CommitRejectReason, true>> = {
   facts_not_json: true,
   command_limit: true,
   queue_full: true,
-  writer_not_current: true,
   domain_unavailable: true,
   domain_quarantined: true,
   combination_unregistered: true,

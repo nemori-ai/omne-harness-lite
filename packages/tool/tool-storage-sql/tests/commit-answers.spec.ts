@@ -75,7 +75,6 @@ const TRANSIENT: readonly CommitRejectReason[] = [
   'closing',
   'cancelled',
   'queue_full',
-  'writer_not_current',
   'domain_unavailable',
 ]
 const DEFINITE: readonly CommitRejectReason[] = [

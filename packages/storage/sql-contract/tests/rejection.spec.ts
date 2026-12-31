@@ -15,7 +15,6 @@ import type {
 const commit: Readonly<Record<CommitRejectReason, RejectionNature>> = {
   closing: 'temporary',
   queue_full: 'temporary',
-  writer_not_current: 'temporary',
   domain_unavailable: 'temporary',
   cancelled: 'temporary',
   field_missing: 'definite',
@@ -35,7 +34,6 @@ const commit: Readonly<Record<CommitRejectReason, RejectionNature>> = {
 const register: Readonly<Record<RegisterRejectReason, RejectionNature>> = {
   closing: 'temporary',
   queue_full: 'temporary',
-  writer_not_current: 'temporary',
   domain_unavailable: 'temporary',
   field_missing: 'definite',
   participant_empty: 'definite',
