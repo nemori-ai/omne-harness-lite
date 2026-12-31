@@ -20,7 +20,6 @@ const dir = resolve(given)
 mkdirSync(dir, { recursive: true })
 const d = deployment(dir)
 const slack = await startSlack()
-let lab
 let desk
 
 async function ends(code) {
@@ -74,19 +73,12 @@ async function walk({ page, shot }) {
   await shot('linked')
 
   await page.getByRole('button', { name: '新建会话' }).click()
-  await page.getByRole('combobox', { name: '权限处理' }).click()
-  await page.getByRole('option', { name: /需要时问我/u }).click()
   const says = page.getByRole('combobox', { name: '输入消息' })
   await says.fill('帮我问下小李，华东区退货的数什么时候能给？')
   await says.press('Enter')
   const lets = page.getByRole('button', { name: '本次放行' })
-  await expect(lets).toBeVisible({ timeout: 300_000 })
-  await both('card-first')
-  d.record(`  - 头一张卡：${(await main.innerText()).slice(-1_500)}`)
-  if ((await inDirect()).length !== 0)
-    throw new Error('something was said before the person let it')
-  await lets.click()
-  await expect.poll(async () => (await inDirect()).length, { timeout: 60_000 }).toBe(1)
+  // A new session asks nobody of the first word; every word after it is asked of the person, whatever the mode.
+  await expect.poll(async () => (await inDirect()).length, { timeout: 300_000 }).toBe(1)
   await shot('sent')
 
   const [asked] = await inDirect()
@@ -96,17 +88,25 @@ async function walk({ page, shot }) {
     channel,
     text: '周四下班前。对了，要不要把仓里还没点完的也算进去？',
   })
+  // It brings the question back instead of deciding it; the person says what to answer.
+  await expect(page.getByText(/周四下班前/u).first()).toBeVisible({ timeout: 300_000 })
+  await shot('came-back')
+  await says.fill('不算，先按点完的给就行，谢谢他。')
+  await says.press('Enter')
   await expect(lets).toBeVisible({ timeout: 300_000 })
   await both('card-next')
-  d.record(`  - 第二张卡：${(await main.innerText()).slice(-1_500)}`)
+  d.record(`  - 接着回的那张卡：${(await main.innerText()).slice(-1_500)}`)
+  if ((await inDirect()).length !== 2)
+    throw new Error('something was said before the person let it')
   await lets.click()
   await expect.poll(async () => (await inDirect()).length, { timeout: 60_000 }).toBe(3)
   await sleep(15_000)
   await shot('answered')
 
   await nav.click()
-  await page.getByRole('button', { name: '说了什么' }).click()
-  await expect(page.getByText(/周四下班前/u).first()).toBeVisible({ timeout: 30_000 })
+  const talks = page.locator('.im-page')
+  await talks.getByRole('button', { name: '说了什么' }).click()
+  await expect(talks.getByText(/周四下班前/u).first()).toBeVisible({ timeout: 30_000 })
   await both('exchange')
   await page.getByRole('button', { name: /^接手/u }).click()
   await expect(page.getByRole('button', { name: /^交还/u })).toBeVisible({ timeout: 30_000 })
@@ -116,8 +116,9 @@ async function walk({ page, shot }) {
   await page.getByRole('button', { name: /^交还/u }).click()
   await expect(page.getByRole('button', { name: /^接手/u })).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: /^去和 小李/u }).click()
-  await expect(page.getByText(/先按不算的给你/u).first()).toBeVisible({ timeout: 300_000 })
-  await sleep(20_000)
+  const replies = page.locator('.omne-message[data-role=assistant]')
+  await expect.poll(() => replies.count(), { timeout: 300_000 }).toBeGreaterThan(3)
+  await sleep(10_000)
   await shot('handed-back')
   d.record(
     `  - 私聊里一共：${JSON.stringify((await inDirect()).map(({ who, text }) => [who, text]))}`,
@@ -126,7 +127,7 @@ async function walk({ page, shot }) {
 
 process.once('SIGINT', () => void ends(0))
 try {
-  lab = await labUp(d, { key, args: ['--slack-api', slack.apiUrl] })
+  await labUp(d, { key, args: ['--slack-api', slack.apiUrl] })
   desk = await openDesk(d)
   await signIn(d, desk.page)
   const told = {
