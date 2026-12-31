@@ -76,12 +76,17 @@ describe('publishing standing items to Notification', () => {
         ctx.provide(runtimeContextTenantBlocksKey)
         ctx.set(runtimeContextTenantBlocksKey, { register: () => undefined } as never)
         standingElsewhere(ctx)
-        let tell: Parameters<StandingWatch>[0] = () => {}
-        publishStandingItems(ctx, { needs: [standingItemsBinding('probe.open-items')] }, told => {
+        let tell: Parameters<StandingWatch> = [() => {}, () => {}]
+        const items = { needs: [standingItemsBinding('probe.open-items')] }
+        publishStandingItems(ctx, items, (...told) => {
           tell = told
           return () => undefined
         })
-        return { changed, tell: (tenant?: string) => tell(tenant) }
+        return {
+          changed,
+          tell: (tenant?: string) => tell[0](tenant),
+          committed: (tenant?: string) => tell[1](tenant),
+        }
       })
       await vi.advanceTimersByTimeAsync(0)
       workers[0]!.tell(TENANT)
@@ -92,6 +97,10 @@ describe('publishing standing items to Notification', () => {
         [TENANT, undefined],
         [TENANT, undefined],
       ])
+      // What a commit did each process hears of by itself: it is not said once more.
+      workers[1]!.committed(TENANT)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(workers.map(({ changed }) => changed.length)).toEqual([2, 3, 2])
     } finally {
       vi.useRealTimers()
     }

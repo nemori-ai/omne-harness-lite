@@ -111,7 +111,9 @@ export function createLoader(deps: LoaderDeps): Loader {
     if (outcome.kind === 'waiting') {
       move(name, { kind: 'lacking', lacks: outcome.lacks })
       const over = (): void => {
-        if (!stopped && sides.get(name)?.version === version) move(name, { kind: 'appeared' })
+        if (stopped || latest.get(name)?.version !== version) return
+        move(name, { kind: 'appeared' })
+        move(name, { kind: 'listed', version, ...(present !== undefined && { present }) })
       }
       void outcome.until?.then(over, over)
       return

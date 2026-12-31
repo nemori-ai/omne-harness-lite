@@ -260,7 +260,11 @@ export async function createNotificationLocalApplication(
 
   const owns = options.ports.owns ?? (() => Promise.resolve(true))
   const again = () => ({ pull: look, deliver: advance })
-  const passes = createPasses(options.timers, policy.retryIntervalMs, owns, again)
+  const standingOf = (tenant: TenantId): void => {
+    changes.emit({ kind: 'inbox', tenant, recipient: null })
+    advance(tenant)
+  }
+  const passes = createPasses(options.timers, policy.retryIntervalMs, owns, again, standingOf)
   const deliver = (tenant: TenantId) =>
     passes.run('deliver', tenant, () => delivery.advance(tenant))
   const { hints, look, advance, wake } = createTurns(options.timers, lifetime, report, {
@@ -335,10 +339,6 @@ export async function createNotificationLocalApplication(
     catalog: createCatalog({ authority, sources, channels }),
   }
 
-  const standingOf = (tenant: TenantId): void => {
-    changes.emit({ kind: 'inbox', tenant, recipient: null })
-    advance(tenant)
-  }
   const demand = createDemand({ store, clock, sources })
   const pulling = { store: passes.pullStore(store), clock, sources }
   const pullParts = { ...pulling, demand: createDemand(pulling), report }

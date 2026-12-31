@@ -326,11 +326,30 @@ describe('a plugin whose file does not come for a while', () => {
       t.shell.registry().placed.filter(each => each.point === RENDER_POINT && each.key === now.name)
         .length
     t.source.set(ALICE, [given('tint', 'v2', drawn('blue'))])
-    await vi.waitFor(() => expect(t.asked).toHaveLength(2))
-    expect([t.impatient.length, placed()]).toEqual([0, 1])
+    await vi.waitFor(() => expect(t.impatient).toHaveLength(1))
+    t.impatient[0]!()
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect([t.told('tint'), placed()]).toMatchObject([{ version: 'v1', state: 'loaded' }, 1])
     t.coming.get('client/blue.js')!.resolve(file('blue'))
     await vi.waitFor(() => expect(t.told('tint')).toMatchObject({ version: 'v2', state: 'loaded' }))
     expect(placed()).toBe(1)
+  })
+
+  it('drops a version that is no longer wanted at once, though the files of the next one are still on their way', async () => {
+    const t = await slow()
+    t.source.set(ALICE, [given('tint', 'v1', drawn('red'))])
+    await vi.waitFor(() => expect(t.impatient).toHaveLength(1))
+    t.coming.get('client/red.js')!.resolve(file('red'))
+    await vi.waitFor(() => expect(t.told('tint')).toMatchObject({ version: 'v1', state: 'loaded' }))
+    t.source.set(ALICE, [given('tint', 'v2', drawn('blue'))])
+    await vi.waitFor(() => expect(t.impatient).toHaveLength(1))
+    t.impatient[0]!()
+    await new Promise(resolve => setTimeout(resolve, 10))
+    t.source.set(ALICE, [])
+    await vi.waitFor(() => expect(t.told('tint')).toBeUndefined())
+    t.coming.get('client/blue.js')!.resolve(file('blue'))
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect([t.told('tint'), t.asked.length]).toEqual([undefined, 2])
   })
 
   it('says which file is not there at once, though another of its files is still on its way', async () => {

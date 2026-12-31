@@ -157,7 +157,9 @@ export function standingElsewhere(ctx: Context): void {
   })
 }
 
-export type StandingWatch = (changed: (tenant?: string) => void) => () => void
+type StandingTold = (tenant?: string) => void
+/** `changed` is for what this process alone knows; `committed` for what a commit did: each process hears of that one itself. */
+export type StandingWatch = (changed: StandingTold, committed: StandingTold) => () => void
 
 export function publishStandingItems(
   ctx: Context,
@@ -170,6 +172,7 @@ export function publishStandingItems(
       heardStanding(child, tenant ?? null)
       void child.parallel('harness-server/standing-changed', tenant ?? null).catch(() => undefined)
     }
-    child.effect(() => watch(told), 'notification.standing-watch')
+    const committed = (tenant?: string): void => heardStanding(child, tenant ?? null)
+    child.effect(() => watch(told, committed), 'notification.standing-watch')
   })
 }

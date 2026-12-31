@@ -467,7 +467,6 @@ function stepsOf(
 type Loaded = Readonly<{ label: string; put: Put }>
 
 const PATIENCE_MS = 10_000
-const whileOlderIsUp = (): (() => void) => () => undefined
 const tenSeconds = (run: () => void): (() => void) => {
   const timer = setTimeout(run, PATIENCE_MS)
   return () => clearTimeout(timer)
@@ -577,12 +576,7 @@ async function installedWith(
 ): Promise<Outcome> {
   const steps = stepsOf(shell, listed, scope, made.ports, code)
   if (!Array.isArray(steps)) return steps as Outcome
-  const ready = await loadedOf(
-    listed,
-    steps,
-    scope,
-    serving.now() === undefined ? code?.patience : whileOlderIsUp,
-  )
+  const ready = await loadedOf(listed, steps, scope, code?.patience)
   if ('kind' in ready) return ready
   const hosted = await shell
     .host(fiberOf(listed.name), inside => putAll(inside, ready), scope, serving.now())

@@ -150,13 +150,12 @@ function stateAmong(found: readonly Entry[]): ConnectionState {
 
 type Building = Promise<Outcome<Ensured, EnsureFailure>>
 
-/** Tells once an attempt ended, if the endpoint stands otherwise than before it: whoever tries again on being told would else never stop at one that stays out of reach. */
+/** Tells once an attempt ended, however it did: whoever read the endpoint meanwhile read it as preparing. */
 function attempted(entry: Entry, build: () => Building, tell: () => void): Started {
-  const before = JSON.stringify(entry.connection.state)
   const pending = build()
   const done = () => {
     if (entry.pending === pending) entry.pending = undefined
-    if (JSON.stringify(entry.connection.state) !== before) tell()
+    tell()
   }
   entry.pending = pending
   void pending.then(done, done)

@@ -197,6 +197,19 @@ function stopped(state: SideState, version: string, reason: string): SideStep {
   }
 }
 
+/** Only its own files are not here yet: the generation that is up stays up, and the newer one is loaded once they are. */
+function olderKept(state: SideState, lacks: readonly Absent[]): SideState | undefined {
+  if (state.kind !== 'loading' || state.next !== 'keep') return undefined
+  const over = overIn(state)
+  if (over === undefined || !lacks.every(({ kind }) => kind === 'file')) return undefined
+  return {
+    kind: 'loaded',
+    version: over.version,
+    ...withPresent(over.present),
+    ...withAside(over.aside),
+  }
+}
+
 /** A load came to an outcome: only a plugin in loading has one to end; `up` when it brought its generation up. */
 function landed(state: SideState, left: (loading: Loading) => SideState, up: boolean): SideStep {
   if (state.kind !== 'loading') return stay(state)
@@ -236,7 +249,9 @@ export function stepSide(state: SideState, event: SideEvent): SideStep {
         }),
         false,
       )
-    case 'lacking':
+    case 'lacking': {
+      const older = olderKept(state, event.lacks)
+      if (older !== undefined) return stay(older)
       return landed(
         state,
         ({ version, present }) => ({
@@ -247,6 +262,7 @@ export function stepSide(state: SideState, event: SideEvent): SideStep {
         }),
         false,
       )
+    }
     case 'appeared':
       return state.kind === 'waiting' ? begin(state.version, state.present) : stay(state)
     case 'lost':

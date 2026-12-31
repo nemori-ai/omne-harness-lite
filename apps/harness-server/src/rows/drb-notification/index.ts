@@ -89,7 +89,7 @@ export const drbNotificationRow = defineRow({
     ctx.inject([drbChangesKey], child => {
       const services = () => child.get(drbKey) as DrbServices | undefined
       const changes = child.get(drbChangesKey) as DrbChangesService
-      publishStandingItems(child, unsettledContribution(services), changed => {
+      publishStandingItems(child, unsettledContribution(services), (_said, changed) => {
         const offChanges = changes.subscribe((tenant, write) => {
           if (write === undefined || write === 'close' || write === 'pending') changed(tenant)
         })
