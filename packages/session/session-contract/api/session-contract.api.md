@@ -5477,13 +5477,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-<<<<<<< HEAD
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:871f1cb8fa3d9714363f4acc1ad775998226ba7851a61456e53b4ad55277b33a";
-export declare const SESSION_RELEASE_DIGEST = "sha256:871f1cb8fa3d9714363f4acc1ad775998226ba7851a61456e53b4ad55277b33a";
-=======
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:d4b3655abfbb8a68ec0eafee0a428660f3634d45fe6d3190498cbcf5bc46238e";
-export declare const SESSION_RELEASE_DIGEST = "sha256:d4b3655abfbb8a68ec0eafee0a428660f3634d45fe6d3190498cbcf5bc46238e";
->>>>>>> panqiwei/fix-agent-engine
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:2b97db29e484ad5472a48e0c797d9c36430bb4cf5e71a01f3f1473d5bb85f681";
+export declare const SESSION_RELEASE_DIGEST = "sha256:2b97db29e484ad5472a48e0c797d9c36430bb4cf5e71a01f3f1473d5bb85f681";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
