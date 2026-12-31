@@ -20,8 +20,7 @@ it('releases the forwarded copies once the delivery is released, and only then m
   )
   expect(forwardedCopies).toHaveBeenCalledTimes(1)
   expect(forwardedCopies).toHaveBeenCalledWith({
-    tenant: f.access.tenant,
-    call: f.access.call,
+    ...f.access,
     request: f.call.request,
     terminal: { kind: 'completed' },
   })

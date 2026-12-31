@@ -20,6 +20,7 @@ import {
   type FileChangeTelling,
 } from './change-telling.ts'
 import { withTimers } from './foreground-timers.ts'
+import { createForwardedEnds } from './forwarded-ends.ts'
 import type { LostExecutionsInput } from './lost-execution.ts'
 import { createRecoveryScans } from './recovery-scans.ts'
 import { createLocalToolResultDelivery } from './result-delivery.ts'
@@ -192,6 +193,7 @@ export function createRuntimeExecutor(input: ExecutorInput) {
   let unownedRuns = 0
   let dormantExits = 0
   let reentries = 0
+  const endForwarded = createForwardedEnds(dependencies.commands, dependencies)
   const delivery = createLocalToolResultDelivery({
     store: settings.store,
     commands: dependencies.commands,
@@ -200,7 +202,7 @@ export function createRuntimeExecutor(input: ExecutorInput) {
     identities: dependencies.operationIdentities,
     access: settings.access.guard,
     position: { access: settings.resolveAccess, receiver: input.receiver },
-    forwardedCopies: settings.sources.releaseReceivedCopies,
+    forwardedCopies: given => settings.sources.releaseReceivedCopies(given, endForwarded),
     capacity: settings.capacity,
     pacing: {
       initialMs: settings.configuration.driverRetryDelayMs ?? 1000,

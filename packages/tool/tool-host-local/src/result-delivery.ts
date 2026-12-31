@@ -64,13 +64,12 @@ export type LocalDeliveryInput<P, B extends ContentBlock> = Readonly<{
   warn?: (message: string) => void
   now?: () => number
   forwardedCopies?: (
-    call: Readonly<{
-      tenant: TenantId
-      call: ToolCallId
-      request: FixedToolRequest
-      /** How the call ended; absent for a later version of its result. */
-      terminal?: ToolTerminal
-    }>,
+    call: CallAccess<P> &
+      Readonly<{
+        request: FixedToolRequest
+        /** How the call ended; absent for a later version of its result. */
+        terminal?: ToolTerminal
+      }>,
   ) => Promise<'released' | 'unavailable'>
 }>
 
@@ -520,9 +519,8 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
   ): Promise<boolean> {
     if (record.phase.kind !== 'released') return record.phase.kind === 'done'
     const { payload } = record
-    const { tenant, call } = access
     const ended = payload.relation === 'original'
-    const given = { tenant, call, request, ...(ended ? { terminal: payload.terminal } : {}) }
+    const given = { ...access, request, ...(ended ? { terminal: payload.terminal } : {}) }
     const released = await input.forwardedCopies?.(given)
     if (released !== undefined && released !== 'released') return false
     const finished = await state.save(

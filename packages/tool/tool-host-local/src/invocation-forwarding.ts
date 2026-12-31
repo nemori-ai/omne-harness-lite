@@ -1,6 +1,7 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
+  CALL_RECORD_KEY,
   canonicalDigest,
   hostKey,
   recordKey,
@@ -19,9 +20,11 @@ import {
   type Access,
   type ConsumerRef,
   type FixedToolRequest,
+  type InterruptionCause,
   type Reply,
   type ToolCallFields,
   type ToolCallId,
+  type ToolControl,
   type ToolDelivery,
   type ToolForwardIntent,
   type ToolTerminal,
@@ -33,6 +36,7 @@ import {
   judgeToolArguments,
   judgeToolInvokeRequest,
   toolInvokeRequestOf,
+  type CallAccess,
   type ToolForwardBinding,
   type ToolForwardedResult,
   type ToolForwardLeft,
@@ -41,7 +45,12 @@ import {
   type ToolForwardSourceOutcome,
 } from '@omne-harness/tool-contract/provider'
 import type { ResolveDefinition } from './definition-resolution.ts'
-import type { LocalInvocationSourceInput, PrincipalJson } from './invocation-source.ts'
+import type {
+  LocalInvocationSource,
+  LocalInvocationSourceInput,
+  PrincipalJson,
+} from './invocation-source.ts'
+import { forwardedControl, type EndForwarded } from './forwarded-ends.ts'
 import { argumentLimitsOf } from './ledger-guards.ts'
 import { leavingOf, type AskerEnd, type Place } from './late-outcome-judgments.ts'
 import { endOf, isOriginal, leftRecord, sealRecord, tellOutcome } from './late-outcomes.ts'
@@ -343,24 +352,59 @@ const wasCutOff = (terminal: ToolTerminal | undefined): boolean =>
   terminal?.kind === 'interrupted' ||
   (terminal?.kind === 'failed' && terminal.cause === 'runtime-lost')
 
+type LastStep<P> = CallAccess<P> &
+  Ended &
+  Readonly<{ isUndecided: boolean; endForwarded: EndForwarded<P> | undefined }>
+
+/** What ended the parent, as it was asked for; without its record, what the end itself still says. */
+async function controlOf(
+  store: ToolLedgerStore,
+  { tenant, call }: Asker,
+  cause: Extract<InterruptionCause, { kind: 'control' }>,
+): Promise<ToolControl | null> {
+  const read = await store.readRecord({ kind: 'call', tenant, call }, CALL_RECORD_KEY)
+  if (read.kind !== 'complete') return null
+  const controls = read.record?.kind === 'call' ? read.record.call.state.controls : []
+  const asked = controls.find(({ operation }) => operation === cause.operation)
+  if (asked !== undefined) return asked.intent
+  return cause.withdrawn
+    ? { kind: 'withdraw', reach: 'foreground-and-unadmitted' }
+    : { kind: 'stop' }
+}
+
+/** A target its parent does not bring back gets the control that ended the parent; any other end leaves it going. */
+async function endedWithParent<P>(
+  store: ToolLedgerStore,
+  { principal, tenant, call, terminal, endForwarded }: LastStep<P>,
+  target: StoredForward,
+): Promise<boolean> {
+  if (terminal?.kind !== 'interrupted' || terminal.cause.kind !== 'control') return true
+  if (endForwarded === undefined) return true
+  const intent = await controlOf(store, { tenant, call }, terminal.cause)
+  if (intent === null) return false
+  const operation = forwardedControl(call, terminal.cause.operation)
+  return endForwarded({ principal, tenant, target, operation, intent })
+}
+
 async function brokeOff<P>(
   input: LocalInvocationSourceInput<P>,
-  asker: Asker,
-  terminal: ToolTerminal | undefined,
-  isUndecided: boolean,
+  asker: LastStep<P>,
 ): Promise<'released' | 'unavailable'> {
+  const { tenant, terminal, isUndecided } = asker
   const end = terminal === undefined ? 'answered' : endOf(terminal)
   if (end === 'answered' && !isUndecided) return 'released'
-  const { tenant } = asker
   const found = await readIssued(input.store, tenant, forwardingConsumer(asker.call), 'forwarded')
   if ('failure' in found) return 'unavailable'
   const { stored, sealed } = found.ok
   if (sealed || (stored === null && !isUndecided && !wasCutOff(terminal))) return 'released'
   const leaving = await leavingAt(input, asker, end)
-  if (leaving.kind !== 'saved') return leaving.kind === 'unavailable' ? 'unavailable' : 'released'
-  const tell = input.outcomes?.()
+  if (leaving.kind === 'sealed') return 'released'
   // Taken since it was read: the next try reads it.
-  if (stored === null || tell === undefined) return 'unavailable'
+  if (stored === null || leaving.kind === 'unavailable') return 'unavailable'
+  if (leaving.kind !== 'saved')
+    return (await endedWithParent(input.store, asker, stored)) ? 'released' : 'unavailable'
+  const tell = input.outcomes?.()
+  if (tell === undefined) return 'unavailable'
   const principal = input.principalCodec.decode(stored.principal)
   if ('failure' in principal) return 'unavailable'
   const outcome = { delivery: leaving.delivery, stored, asker: end }
@@ -683,10 +727,14 @@ export function nextSourceRevision(revision: string) {
 
 // A parent releases what it received for its target only once it brought the result back; one that answered
 // pending keeps it for a later read. The marks live in this process: after a restart nothing is released.
-export function createInvocationForwarding<P>(
-  ...args: Parameters<typeof forwardingOf<P>>
-): ReturnType<typeof forwardingOf<P>> &
-  Readonly<{ standing: (access: Access<P>, stored: StoredForward) => Promise<boolean> }> {
+export function createInvocationForwarding<P>(...args: Parameters<typeof forwardingOf<P>>): Omit<
+  ReturnType<typeof forwardingOf<P>>,
+  'releaseReceivedCopies'
+> &
+  Readonly<{
+    standing: (access: Access<P>, stored: StoredForward) => Promise<boolean>
+    releaseReceivedCopies: LocalInvocationSource<P>['releaseReceivedCopies']
+  }> {
   const forwards = forwardingOf(...args)
   const presented = new Set<string>()
   const undecided = new Set<string>()
@@ -707,13 +755,11 @@ export function createInvocationForwarding<P>(
         ),
       undecided: parent => void undecided.add(keyOf(parent)),
     },
-    async releaseReceivedCopies(
-      given: Parameters<typeof forwards.releaseReceivedCopies>[0] & Ended,
-    ) {
+    async releaseReceivedCopies(given, endForwarded) {
       const isAsker = args[0].forwarding?.isParent(given.request) === true
       if (isAsker && !presented.has(keyOf(given))) {
         const isUndecided = undecided.has(keyOf(given))
-        const left = await brokeOff(args[0], given, given.terminal, isUndecided).catch(
+        const left = await brokeOff(args[0], { ...given, isUndecided, endForwarded }).catch(
           () => 'unavailable' as const,
         )
         if (left === 'released') undecided.delete(keyOf(given))

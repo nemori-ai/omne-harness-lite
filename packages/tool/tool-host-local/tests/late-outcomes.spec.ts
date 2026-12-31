@@ -16,6 +16,7 @@ import { createLocalInvocationSource, type LateOutcome } from '@omne-harness/too
 import { describe, expect, it } from 'vitest'
 import { forwardingConsumer, sourceDomain } from '../src/invocation-forwarding.ts'
 import { createLocalCallRecords } from '../src/call-records.ts'
+import type { ForwardedEnd } from '../src/forwarded-ends.ts'
 import { leftKey } from '../src/late-outcomes.ts'
 import { createLocalTextResults } from '../src/text-results.ts'
 import { evidence } from './coordinator-values.ts'
@@ -289,8 +290,15 @@ describe('an asker that ended without its answer leaves with the last step of it
     const f = await lateFixture()
     await f.parentIs(RUNNING)
     const { tenant, call, request } = f.parent
-    const farewell = () => f.source.releaseReceivedCopies({ tenant, call, request, terminal })
-    return { ...f, farewell, ends: () => f.parentIs({ phase: 'settled', terminal }) }
+    const { principal } = f.parent
+    const sent: ForwardedEnd<string>[] = []
+    const taken: boolean[] = []
+    const farewell = () =>
+      f.source.releaseReceivedCopies({ principal, tenant, call, request, terminal }, async end => {
+        sent.push(end)
+        return taken.shift() ?? true
+      })
+    return { ...f, sent, taken, farewell, ends: () => f.parentIs({ phase: 'settled', terminal }) }
   }
 
   it('an outcome saved while it still waited is told then, and again until it is heard', async () => {
@@ -329,6 +337,45 @@ describe('an asker that ended without its answer leaves with the last step of it
     expect(f.told).toMatchObject([{ wake: false }])
   })
 
+  it('a control that ended it goes on to the target, the same one each time until it is taken; another end does not', async () => {
+    const f = await ended(control)
+    const intent = { kind: 'withdraw', reach: 'all' } as const
+    await f.parentIs({
+      phase: 'settled',
+      terminal: control,
+      controls: [{ operation: control.cause.operation, intent } as never],
+    })
+    f.taken.push(false)
+    expect(await f.farewell()).toBe('unavailable')
+    expect(await f.farewell()).toBe('released')
+    expect(f.sent).toHaveLength(2)
+    expect(f.sent[0]).toMatchObject({ principal: 'alice', intent, target: { call: f.target.call } })
+    expect(f.sent[1]!.operation).toBe(f.sent[0]!.operation)
+
+    for (const [terminal, isSaved] of [
+      [lost, false],
+      [control, true],
+    ] as const) {
+      const other = await ended(terminal)
+      if (isSaved) ok(await other.push())
+      await other.ends()
+      expect(await other.farewell()).toBe('released')
+      expect(other.sent).toEqual([])
+    }
+  })
+
+  it('without the record of that control it asks what the end still says', async () => {
+    for (const [withdrawn, intent] of [
+      [true, { kind: 'withdraw', reach: 'foreground-and-unadmitted' }],
+      [false, { kind: 'stop' }],
+    ] as const) {
+      const f = await ended({ ...control, cause: { ...control.cause, withdrawn } })
+      await f.ends()
+      expect(await f.farewell()).toBe('released')
+      expect(f.sent).toMatchObject([{ intent }])
+    }
+  })
+
   it('a mark that cannot be written keeps the step owed', async () => {
     const f = await ended(lost)
     f.arm('unavailable')
@@ -350,8 +397,7 @@ describe('an asker that ended without its answer leaves with the last step of it
   it('one that never forwarded anything has nothing to leave', async () => {
     const f = await forwardingFixture({ durableDeclaration: true })
     const source = createLocalInvocationSource({ ...f.input, outcomes: () => async () => true })
-    const { tenant, call, request } = f.parent
-    const given = { tenant, call, request, terminal: lost }
+    const given = { ...f.parent, terminal: lost }
     expect(await source.releaseReceivedCopies(given)).toBe('released')
   })
 })
@@ -381,7 +427,7 @@ describe('a place no target took is sealed when its parent waits no more', () =>
     const register = () =>
       source.forwarding.resolve({ ...f.parent, intent: f.intent, target: f.target })
     const farewell = (terminal: ToolTerminal) =>
-      source.releaseReceivedCopies({ tenant, call, request, terminal })
+      source.releaseReceivedCopies({ principal, tenant, call, request, terminal })
     const lookup = (by = principal) =>
       source.forwarding.lookup({ principal: by, tenant, reference: f.reference })
     const place = sourceDomain(tenant, forwardingConsumer(call))
