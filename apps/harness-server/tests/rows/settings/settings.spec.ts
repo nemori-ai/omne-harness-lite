@@ -72,7 +72,7 @@ const SEARCH_HOLDING = 'harness.preinstalled.web-search.Exa'
 const searchKey = (scope: Parameters<typeof holdingKey>[0]) =>
   searchCredentialKey(
     holdingKey(scope, SEARCH.holding.ref.holding, ITEM),
-    'https://api.exa.ai/search',
+    { target: 'https://api.exa.ai/search' },
     SEARCH_HOLDING,
   )
 const ITEM = 'apiKey'

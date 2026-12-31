@@ -116,6 +116,35 @@ describe('search configuration assets', () => {
       }).success,
     ).toBe(false)
   })
+  it('gives no page of a site to anyone until the person turns it on, and offers that only where the service reads pages', () => {
+    const items = (more: object) =>
+      webSearchSettings(webSearchConfigurationSchema.parse({ ...config, ...more }), 'Test', 'test')
+        .items
+    const reads = items({ readingTarget: 'https://reader.example/' })
+    expect(reads.find(({ id }) => id === 'readWithheldPages')).toMatchObject({
+      default: { kind: 'value', value: false },
+    })
+    expect(reads.find(({ id }) => id === 'readingTarget')).toMatchObject({
+      default: { kind: 'value', value: 'https://reader.example/' },
+      category: 'binding',
+    })
+    expect(items({}).map(({ id }) => id)).not.toContain('readWithheldPages')
+    expect(
+      webSearchConfigurationSchema.safeParse({ ...config, readWithheldPages: true }).success,
+    ).toBe(false)
+  })
+  it('a key goes only to the addresses it was given for, the one that reads pages among them', () => {
+    const key = holdingKey(
+      { layer: 'official' },
+      { providerId: 'test', definitionId: 'test' },
+      'apiKey',
+    )
+    const target = 'https://a.example/search'
+    const at = (readingTarget?: string) =>
+      JSON.stringify(searchCredentialKey(key, { target, readingTarget }, 'holding-a'))
+    const kept = new Set([at(), at('https://r.example/'), at('https://other.example/')])
+    expect(kept.size).toBe(3)
+  })
   it('never reuses a credential at another address', () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'web-search-credentials-')))
     try {
@@ -128,8 +157,8 @@ describe('search configuration assets', () => {
       )
       const text = parseSecretText('test-secret-marker')
       if (!text.ok) throw new Error('secret invalid')
-      const a = searchCredentialKey(key, 'https://a.example/search', 'holding-a')
-      const b = searchCredentialKey(key, 'https://b.example/search', 'holding-a')
+      const a = searchCredentialKey(key, { target: 'https://a.example/search' }, 'holding-a')
+      const b = searchCredentialKey(key, { target: 'https://b.example/search' }, 'holding-a')
       expect(a).not.toEqual(b)
       const holding = {
         asset: { category: 'web-search', name: 'Test' },
@@ -175,7 +204,9 @@ describe('search configuration assets', () => {
         expect(managerA.bind(other, text.value, null)).toBe('written')
         expect(opened.vault.use(other)).toMatchObject({ kind: 'secret' })
         expect(
-          opened.vault.use(searchCredentialKey(other, 'https://a.example/search', 'holding-a')),
+          opened.vault.use(
+            searchCredentialKey(other, { target: 'https://a.example/search' }, 'holding-a'),
+          ),
         ).toBe('missing')
         expect(managerA.unbind(other)).toBe('removed')
       }
@@ -198,7 +229,7 @@ describe('search configuration assets', () => {
       expect(opened.vault.use(b)).toBe('missing')
       expect(
         opened.vault.use(
-          searchCredentialKey(key, 'https://a.example/search', 'replacement-holding'),
+          searchCredentialKey(key, { target: 'https://a.example/search' }, 'replacement-holding'),
         ),
       ).toBe('missing')
       managerB.unbind(key)
