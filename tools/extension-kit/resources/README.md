@@ -77,4 +77,4 @@ omne ext add https://github.com/you/your-plugin.git#<commit> --path plugin
 
 ## License
 
-MIT
+MIT. `kit/THIRD-PARTY.txt` has the licenses of the packages inside `kit/kit.mjs`.
