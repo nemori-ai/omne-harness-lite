@@ -14,9 +14,11 @@ let book: Book = bookOf({ line: 'l', by: 'person', at: NOW, through: '0' })
 let ahead: Seen['kind'][] = []
 let going = false
 let said = 0
-let changed = false
-/** Checks follow one another, and two of them are enough to tell one from the one before. */
-let check: 'one' | 'other' = 'one'
+/** One file is written once, by others or by the agent. */
+let written = false
+/** Whether anything was said or written since the last check, and whether the round was let go all the same with checks to spare. */
+let moved = false
+let letGoTooSoon = false
 /** What the last round ended with: nothing in the hands of the agent, something the person was told of, or neither. */
 let left: 'nothing' | 'told' | 'silent' = 'nothing'
 /** The wording the evidence of the ask was given for. */
@@ -26,7 +28,12 @@ let proved = 0
 function put({ head, asks, items }: Book) {
   const back = { by: 'person', why: '' } as const
   book = {
-    head: { ...head, words: 0, changes: 0 },
+    head: {
+      ...head,
+      words: 0,
+      changes: 0,
+      ending: head.ending === null ? null : { ...head.ending, check: 'before' },
+    },
     asks: asks.map(ask =>
       ask.standing.kind === 'open' && ask.standing.back !== null
         ? { ...ask, says: 'a', was: null, standing: { kind: 'open', back } }
@@ -49,16 +56,26 @@ const wrote = (answer: Wrote): boolean => {
   return 'ok' in answer
 }
 
+/** All that comes in between two looks is taken in at once, so its order is no state of its own. */
+const comes = (kind: Seen['kind']): void => {
+  ahead = [...ahead, kind].sort()
+  moved = true
+}
 export const doSpeaks = () => {
   if (said >= WORDS) return
   said += 1
-  ahead = [...ahead, 'word']
+  comes('word')
   going = true
 }
 export const doOthersChange = () => {
-  if (changed) return
-  changed = true
-  ahead = [...ahead, 'change']
+  if (written) return
+  written = true
+  comes('change')
+}
+export const doWrites = () => {
+  if (!going || written) return
+  written = true
+  comes('wrote')
 }
 export const doRecords = (as: 'ask' | 'tighten' | 'aside') => {
   if (!going) return
@@ -81,10 +98,11 @@ export const doProves = () => {
 export const doEnds = () => {
   if (!going) return
   // Broken on purpose: what came in since the last write is not looked at before the round ends.
-  check = check === 'one' ? 'other' : 'one'
-  const { ending, head } = endingOf(book, { check, now: NOW, limit: LIMIT })
+  const { ending, head } = endingOf(book, { check: 'now', now: NOW, limit: LIMIT })
   const isTold = head.stuck || left === 'told'
   put({ ...book, head: { ...head, stuck: false } })
+  letGoTooSoon ||= ending.kind === 'stuck' && moved && (head.ending?.sent ?? 0) < LIMIT
+  moved = false
   if (ending.kind === 'send-on') return
   going = false
   taken()
@@ -96,4 +114,5 @@ export const doEnds = () => {
 export const invNothingEndsInSilence = () => left !== 'silent'
 export const invEvidenceIsForTheWording = () =>
   book.asks.every(ask => ask.standing.kind !== 'met' || ask.revision === proved)
+export const invItIsNotLetGoWhileItWorks = () => !letGoTooSoon
 export const invItIsSentOnSoOften = () => (book.head.ending?.sent ?? 0) <= LIMIT

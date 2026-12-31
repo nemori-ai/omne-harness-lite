@@ -6,6 +6,7 @@ import {
   foldLoopRecord,
   loopFit,
   loopGraphNeeds,
+  loopLackMayPass,
   loopLackText,
   withLoopFacts,
   type Access,
@@ -173,6 +174,10 @@ export type LoopPin = Readonly<{ name: string; version: string }> | Readonly<{ d
 type Found = Readonly<{ pin: LoopPin; loop: DrivenLoop }>
 type LoopSources<P> = Pick<LoopEnginePorts<P>, 'definitions' | 'graphs'>
 
+const ANSWERED_BY_THE_CALL = [] as const
+
+const notTaken = (reason: string): Failure => ({ kind: 'invalid', field: 'loop', reason })
+
 async function loopOf<P>(
   { definitions, graphs }: LoopSources<P>,
   at: Access<P>,
@@ -186,8 +191,7 @@ async function loopOf<P>(
     const checked = checkLoopGraph(read.ok, [])
     if ('ok' in checked)
       return succeed({ pin: { digest }, loop: { graph: checked.ok, points: [] } })
-    const diagnostic = `the graph ${digest} does not pass its check: ${checked.failure}`
-    return fail({ kind: 'unavailable', owner: 'loop-graphs', diagnostic })
+    return fail(notTaken(`the graph ${digest} does not pass its check: ${checked.failure}`))
   }
   const resolved = await resolveLoop(definitions, { ...at, ...asked })
   if ('failure' in resolved) return resolved
@@ -209,8 +213,10 @@ function unfitOf(
   const lacks = [...(fit.fits ? [] : fit.lacks), ...live]
   if (lacks.length === 0) return null
   const loop = handed ? `the loop graph ${pin.digest}` : `the loop ${pin.name}`
-  const diagnostic = `${loop} does not fit this Agent definition: ${lacks.map(loopLackText).join('; ')}`
-  return { kind: 'unavailable', owner: 'agent-definition', diagnostic }
+  const said = `${loop} does not fit this Agent definition: ${lacks.map(loopLackText).join('; ')}`
+  return lacks.every(lack => loopLackMayPass(lack, standing))
+    ? { kind: 'unavailable', owner: 'agent-definition', diagnostic: said }
+    : notTaken(said)
 }
 
 const CLOSED_OPEN = 'the coordinator closed the Run of an execution with no cancel and no end'
@@ -243,7 +249,10 @@ async function openingOf<P, B extends ContentBlock>(
   const found = await chosenLoop(deps, at, runtime.definition, input.loop, execution)
   if ('failure' in found) return found
   const { pin, loop, standing } = found.ok
-  const needs = loopGraphNeeds(loop.graph, LOOP_DEFINITION_CATALOG)
+  const needs = {
+    ...loopGraphNeeds(loop.graph, LOOP_DEFINITION_CATALOG),
+    modelKinds: ANSWERED_BY_THE_CALL,
+  }
   const given = await deps.loops.definitions.facts({ principal, tenant, asks: needs })
   if ('failure' in given) return given
   const live = await liveLoopLacks(deps.loops.definitions, { principal, tenant }, loop.graph)

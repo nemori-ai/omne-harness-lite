@@ -1,12 +1,12 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import type { AgentExecutionId, AgentLoopJournal } from '@omne-harness/agent-contract'
+import type { AgentLoopJournal, Authority } from '@omne-harness/agent-contract'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { ModelFault } from '@omne-harness/model-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { testEvidence } from '@omne-harness/agent/testing'
 import { entriesOf, loopJournal } from './loop-world.ts'
-import { TENANT, ok } from './world.ts'
+import { TENANT } from './world.ts'
 import {
   hostService,
   openW2World,
@@ -28,7 +28,8 @@ const endedFailed = (w: W2World) => warned(w, 'agent run ended with a failure')
 const waited = (w: W2World) => warned(w, 'agent run waits for a dependency')
 
 // A Run whose record refuses the take and every write after it: the node failure cannot be written as an end, so
-// the drive stops.
+// the drive stops. The session may take it up again under a new attachment, to stop again: `stops` holds the
+// attachments whose writes were refused, and `reported` waits until as many records were written.
 async function refused(name: string) {
   const w = await openW2World({
     model: () => ({ parts: [replyText('reply', 'never asked')], reason: 'stop' }),
@@ -37,43 +38,51 @@ async function refused(name: string) {
   const journal = loopJournal(w) as { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
   const append = journal.appendLoop.bind(journal)
   let refusing = false
+  const stops = new Map<string, Authority>()
   journal.appendLoop = input => {
     refusing ||= String(input.operation) === 'loop-1-take'
-    return refusing ? Promise.resolve({ failure: STORAGE_REFUSED }) : append(input)
+    if (!refusing) return append(input)
+    stops.set(input.authority.executionAttachment, input.authority)
+    return Promise.resolve({ failure: STORAGE_REFUSED })
   }
   await w.createSession(name)
   await w.accept(`${name}-in`, 'hello')
   await w.until(() => stopped(w).length > 0)
-  return { w, execution: await w.execution() }
-}
-
-async function attachmentOf(w: W2World, execution: AgentExecutionId) {
-  const read = ok(await loopJournal(w).loadLoop({ ...w.agentAccess, execution }))
-  if (read.executionAttachment === null) throw new Error('the execution has no attachment')
-  return read.executionAttachment
+  const reported = async () => {
+    let seen = { records: stopped(w), refused: [...stops.values()] }
+    await w.until(() => {
+      seen = { records: stopped(w), refused: [...stops.values()] }
+      return seen.refused.length > 0 && seen.records.length >= seen.refused.length
+    })
+    return seen
+  }
+  return { w, execution: await w.execution(), stops, reported }
 }
 
 describe('a run that stops: its end cannot be written', () => {
   it('writes one named warn record through the host log', async () => {
-    const { w, execution } = await refused('stops-once')
-    const { instance } = await attachmentOf(w, execution)
+    const { w, execution, reported } = await refused('stops-once')
+    const { records, refused: drives } = await reported()
     const tenant = tenantCodec.encode(TENANT)
     if (!tenant.ok) throw new Error('fixture tenant does not encode')
-    const [record, ...more] = stopped(w)
-    expect(more).toEqual([])
-    expect(record).toContain(`tenant=${tenant.value} `)
-    expect(record).toContain(`instance=${instance} `)
-    expect(record).toContain(`execution=${execution} `)
-    expect(record).toContain('failure=invalid')
-    expect(record).toContain('diagnostic=field storage: command_limit')
+    expect(records).toHaveLength(drives.length)
+    for (const [at, record] of records.entries()) {
+      expect(record).toContain(`tenant=${tenant.value} `)
+      expect(record).toContain(`instance=${String(drives[at]?.instance)} `)
+      expect(record).toContain(`execution=${execution} `)
+      expect(record).toContain('failure=invalid')
+      expect(record).toContain('diagnostic=field storage: command_limit')
+    }
     expect((await entriesOf(w, execution)).some(entry => entry.kind === 'finished')).toBe(false)
   })
 
   // The stopped drive gave its slot back, so the runtime holds nothing at the ordered stop: the stop settles.
   it('settles the ordered stop: the stopped execution is no longer held by the runtime', async () => {
-    const { w } = await refused('stops-then-quiesce')
+    const { w, stops, reported } = await refused('stops-then-quiesce')
+    const { records, refused: drives } = await reported()
+    expect(records).toHaveLength(drives.length)
     expect(await w.stopHost()).toEqual({ kind: 'settled' })
-    expect(stopped(w)).toHaveLength(1)
+    expect(stopped(w).length).toBeLessThanOrEqual(stops.size)
   })
 })
 

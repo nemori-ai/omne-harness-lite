@@ -1,4 +1,4 @@
-import { TURN_MS, signedIn, type Cell } from './cell.ts'
+import { signedIn, type Cell } from './cell.ts'
 import { chatAgain, historyMatches } from './cells-g.ts'
 
 const INSTANCE_IDLE_MS = 60_000
@@ -15,7 +15,7 @@ export const rCells: readonly Cell[] = [
       const session = await client.createSession()
       tools.stub.push({ kind: 'reply', text: 'r0-reply' })
       await client.send(session, 'r0 hello')
-      await tools.waitLog(session, 'first run terminal', log => log.terminals.length === 1, TURN_MS)
+      await tools.waitLog(session, 'first run terminal', log => log.terminals.length === 1)
       const mark = tools.env.mark()
       await tools.sleep(INSTANCE_IDLE_MS + 10_000)
       const reclaimed = tools.env.output().includes('reclaimed after')

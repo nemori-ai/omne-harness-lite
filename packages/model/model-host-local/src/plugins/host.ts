@@ -5,10 +5,12 @@ import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { LiveEventPort, ModelLiveness, ModelRuntimeProvider } from '@omne-harness/model'
 import {
   drivable,
+  thrownWords,
   type ModelInitialExecution,
   type ModelObservationHost,
   type ModelObservationSource,
 } from '@omne-harness/model/commands'
+import { failureWords } from '@omne-harness/operation-result'
 import type {
   CallAccess,
   DurableEvidence,
@@ -51,9 +53,8 @@ function unavailable(diagnostic: string): { failure: ModelFailure } {
 type Wake = Readonly<{ tenant: TenantId; call: ModelCallId }>
 
 export type HostEvent =
-  | Readonly<{ kind: 'blocked'; failure: ModelFailure['kind'] }>
-  | Readonly<{ kind: 'drive-failed'; failure: ModelFailure['kind'] }>
-  | Readonly<{ kind: 'drive-threw' }>
+  | Readonly<{ kind: 'blocked' | 'drive-failed'; call: ModelCallId; failure: ModelFailure }>
+  | Readonly<{ kind: 'drive-threw'; call: ModelCallId; thrown: unknown }>
   | Readonly<{ kind: 'handed-over'; undispatched: number }>
 
 type HostInput = Readonly<{
@@ -87,10 +88,11 @@ async function driveOnce(
   driver: ModelDriver<unknown>,
   target: Wake,
 ): Promise<Turn> {
+  const { call } = target
   try {
     const resolved = await authority.resolve(target)
     if ('failure' in resolved) {
-      report({ kind: 'blocked', failure: resolved.failure.kind })
+      report({ kind: 'blocked', call, failure: resolved.failure })
       if (drivable(resolved.failure)) return 'again'
       await letGo(driver, target)
       return 'ended'
@@ -98,10 +100,10 @@ async function driveOnce(
     if (signal.aborted) return 'ended'
     const outcome = await driver.drive(resolved.ok, signal)
     if ('ok' in outcome) return 'ended'
-    report({ kind: 'drive-failed', failure: outcome.failure.kind })
+    report({ kind: 'drive-failed', call, failure: outcome.failure })
     return drivable(outcome.failure) ? 'again' : 'ended'
-  } catch {
-    report({ kind: 'drive-threw' })
+  } catch (thrown) {
+    report({ kind: 'drive-threw', call, thrown })
     return 'again'
   }
 }
@@ -642,13 +644,17 @@ function orderedShutdown(
 function reportOf(ctx: Context, event: HostEvent): void {
   switch (event.kind) {
     case 'blocked':
-      ctx.logger.warn(`model host: a call was not driven, no trusted input (${event.failure})`)
+      ctx.logger.warn(
+        `model host: a call was not driven, no trusted input: ${failureWords(event.failure)} (call ${event.call})`,
+      )
       return
     case 'drive-failed':
-      ctx.logger.warn(`model host: a drive ended with ${event.failure}`)
+      ctx.logger.warn(
+        `model host: a drive ended with ${failureWords(event.failure)} (call ${event.call})`,
+      )
       return
     case 'drive-threw':
-      ctx.logger.warn('model host: a drive threw')
+      ctx.logger.warn(`model host: a drive threw ${thrownWords(event.thrown)} (call ${event.call})`)
       return
     case 'handed-over':
       if (event.undispatched > 0)

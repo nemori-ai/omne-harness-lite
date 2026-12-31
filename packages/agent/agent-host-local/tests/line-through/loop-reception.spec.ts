@@ -160,7 +160,7 @@ async function entriesFor(w: W2World, { execution, consumption }: Committed) {
 
 async function completes(w: W2World, release: () => void) {
   release()
-  await w.until(() => w.endedRuns().length === 1, 30_000)
+  await w.until(() => w.endedRuns().length === 1)
   expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
   const assistant = (await w.modelView()).filter(message => message.role === 'assistant')
   expect(JSON.stringify(assistant)).toContain(SAID)

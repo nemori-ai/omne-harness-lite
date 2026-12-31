@@ -60,6 +60,8 @@ export type LocalModelConfig<P> = Readonly<{
   /** The side holding the devices of direct live calls, read at each send. */
   handshake?: ModelSendBoundaryOptions<P>['handshake']
   handshakeWait?: ModelSendBoundaryOptions<P>['handshakeWait']
+  /** How often preparing one send may throw before its dispatch ends as failed. */
+  prepareAttempts: number
   media?: PiSendResourcesConfig<P>['media']
   products?: PiSendResourcesConfig<P>['products']
   preparation: Readonly<{
@@ -167,6 +169,7 @@ const sendBoundaryOf = <P>(config: LocalModelConfig<P>, resources: PiSendResourc
     credentials: config.credentials,
     resources,
     clock: config.clock,
+    prepareAttempts: config.prepareAttempts,
     ...(config.beforeStart === undefined ? {} : { beforeStart: config.beforeStart }),
     ...(config.warmFirst === undefined ? {} : { warmFirst: warmFirstOf(config, config.warmFirst) }),
     ...(config.handshake === undefined ? {} : { handshake: config.handshake }),

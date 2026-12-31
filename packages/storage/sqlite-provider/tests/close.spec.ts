@@ -163,7 +163,7 @@ describe('close after a quarantine (13.3 step 5)', () => {
     const provider = await ready()
     await appendFile(built.files['participant-ledger'] as string, '\n// changed\n')
     expect(kindOf(await provider.storage.commit(plain('a')))).toBe(
-      'rejected_before_accept/domain_unavailable',
+      'rejected_before_accept/domain_quarantined',
     )
     const writer = leases.admitted.find(name => name.includes('/writer/'))
     expect(await provider.control.close({ initiator: 'assembly' })).toEqual({ kind: 'closed' })

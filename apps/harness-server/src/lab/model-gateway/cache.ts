@@ -33,9 +33,26 @@ export type GatewayCache = Readonly<{
   ): Taken | null
 }>
 
+function effortOf(entries: readonly JsonEntry[]): string | null {
+  const config = entries.find(entry => entry.key === 'output_config')?.value
+  if (config?.kind !== 'object') return null
+  const effort = config.entries.find(entry => entry.key === 'effort')?.value
+  return effort?.kind === 'string' ? effort.value : null
+}
+
 function modelOf(entries: readonly JsonEntry[]): string {
   const model = entries.find(entry => entry.key === 'model')?.value
   return model?.kind === 'string' ? model.value : ''
+}
+
+/** The gateway has the body alone: a first message in the role of a system prompt is one, unless the body states it elsewhere. */
+function systemMessagesOf(entries: readonly JsonEntry[]): number {
+  const at = (...keys: readonly string[]) => entries.find(entry => keys.includes(entry.key))?.value
+  const history = at('messages', 'input')
+  const first = history?.kind === 'array' ? history.items[0] : undefined
+  if (at('system', 'instructions') !== undefined || first?.kind !== 'object') return 0
+  const role = first.entries.find(entry => entry.key === 'role')?.value
+  return role?.kind === 'string' && (role.value === 'system' || role.value === 'developer') ? 1 : 0
 }
 
 /** One cache for each model: the Messages interface caches by the marks of a request, every other by itself. */
@@ -45,7 +62,7 @@ export function createGatewayCache(make: () => UpstreamCache = createUpstreamCac
     take(request, now, answeredAt = now) {
       const read = readJsonText(request.rawBody, LIMITS)
       if (read.kind !== 'ok' || read.value.kind !== 'object') return null
-      const wire = wireBlocks(read.value)
+      const wire = wireBlocks(read.value, systemMessagesOf(read.value.entries))
       if (wire === null) return null
       const model = modelOf(read.value.entries)
       const upstream = upstreams.get(model) ?? make()
@@ -53,7 +70,7 @@ export function createGatewayCache(make: () => UpstreamCache = createUpstreamCac
       const explicit = wireOf(interfacePath(request.path, request.rawBody)) === 'messages'
       const reading = upstream.send(
         explicit
-          ? { wire, now, answeredAt }
+          ? { wire, now, answeredAt, effort: effortOf(read.value.entries) }
           : { wire, now, answeredAt, automatic: AUTOMATIC_LIFETIME },
       )
       return { wire, reading, explicit }

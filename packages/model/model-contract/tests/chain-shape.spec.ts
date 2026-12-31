@@ -192,6 +192,18 @@ describe('what a fixed request says of the call it continues', () => {
     expect(chainOf(dropped)).toEqual(dropped)
   })
 
+  it('carries the effort of the continued call, none included, and refuses one that is no word', () => {
+    const told = (effort: unknown) => ({
+      ...CHAIN,
+      basis: { ...KNOWN, continued: { ...CONTINUED, effort } },
+    })
+    for (const effort of ['low', null]) expect(chainOf(told(effort))).toEqual(told(effort))
+    for (const effort of ['', 3])
+      expect(judged(told(effort))).toMatchObject({
+        failure: { field: '/chain/basis/continued', reason: 'value' },
+      })
+  })
+
   it('carries sixteen marks, the most a record may', () => {
     const full = {
       ...CHAIN,

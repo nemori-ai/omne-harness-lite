@@ -8,7 +8,7 @@ import {
   type GuestValue,
   type HostBridge,
 } from '@omne-harness/execution-environment-contract'
-import { isBoundPorts, type Bound } from '@omne-harness/plugin-protocol'
+import { isBoundPorts, type Bound, type PortAnswer } from '@omne-harness/plugin-protocol'
 
 export type GuestCalls = Readonly<{
   modules: GuestModules
@@ -16,8 +16,8 @@ export type GuestCalls = Readonly<{
   /** How long one call of the guest may run, from when the host makes it. */
   callMs: number
   now(): number
-  /** Told how each call settled, for the count of failures in a row. */
-  settled?: (kind: GuestOutcome['kind']) => void
+  /** Told how each call settled, for the count of failures in a row, and whether the host did not give what the call asked of a port. */
+  settled?: (kind: GuestOutcome['kind'], hostFell: boolean) => void
 }>
 
 const ENTRY = '#entry.js'
@@ -88,6 +88,32 @@ function split(args: readonly unknown[]): Split {
 
 const nobody: HostBridge = async () => ({ outcome: 'closed' })
 
+const NOT_GIVEN: readonly unknown[] = [
+  'refused',
+  'unavailable',
+  'unknown',
+] satisfies PortAnswer['outcome'][]
+
+/** The bridge of one call, seen from the host's side: what the guest says of its ports is not asked. */
+function watched(bridge: HostBridge) {
+  let notGiven = false
+  let owed = 0
+  const host: HostBridge = async (port, method, input) => {
+    owed += 1
+    try {
+      const answer = await bridge(port, method, input)
+      notGiven ||= NOT_GIVEN.includes(Reflect.get(Object(answer), 'outcome'))
+      return answer
+    } finally {
+      owed -= 1
+    }
+  }
+  return {
+    host,
+    hostFell: (kind: GuestOutcome['kind']) => notGiven || (kind === 'timed-out' && owed > 0),
+  }
+}
+
 /** A value from the guest as the host uses it: each function handle is a function that calls the guest, asynchronously. */
 export function hosted(calls: GuestCalls, value: GuestValue): unknown {
   if (value instanceof Uint8Array) return value
@@ -102,13 +128,14 @@ export function hosted(calls: GuestCalls, value: GuestValue): unknown {
 
 function proxyOf(calls: GuestCalls, fn: GuestFunction): (...args: unknown[]) => Promise<unknown> {
   return async (...given: unknown[]) => {
-    const { args, ports, host } = split(given)
+    const { args, ports, host: bridge } = split(given)
+    const { host, hostFell } = watched(bridge ?? nobody)
     const outcome = await calls.modules.call(calls.handle, fn, args, {
       deadlineMs: calls.now() + calls.callMs,
-      host: host ?? nobody,
+      host,
       ...(ports === undefined ? {} : { ports }),
     })
-    calls.settled?.(outcome.kind)
+    calls.settled?.(outcome.kind, hostFell(outcome.kind))
     if (outcome.kind !== 'answered') throw failed(outcome, calls.callMs)
     return hosted(calls, outcome.value)
   }

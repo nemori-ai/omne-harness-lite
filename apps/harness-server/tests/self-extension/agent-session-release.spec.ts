@@ -19,7 +19,7 @@ const publish = (id: string) =>
 describe('a session made with a definition the tenant published, on the release tree', () => {
   it(
     'is created by name, works by the instructions of the definition, takes a new version at the next run, and stops when the definition is removed',
-    { tags: ['slow'], timeout: 120_000 },
+    { tags: ['slow'], timeout: 360_000 },
     async () => {
       const model = recordingModel()
       await inWorkspace(

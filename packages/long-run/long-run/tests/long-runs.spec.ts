@@ -334,7 +334,7 @@ describe('what a person sees', () => {
     world.says('开头那句')
     await open('一')
     world.says('要更快')
-    await record({ asks: [{ says: '更快' }], mended: '改了说明' })
+    await record({ asks: [{ says: '更快' }], aside: '改了说明' })
     world.says('谢谢')
     await record({ aside: '不用做什么' })
     world.says('还有一件')

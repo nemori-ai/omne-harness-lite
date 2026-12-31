@@ -9,6 +9,7 @@ export type SimulatedRequest = Readonly<{
   /** When the request is answered: no request that starts before then reads an entry this one made. Unstated: at once. */
   answeredAt?: number
   marks?: readonly SimulatedMark[]
+  effort?: string | null
   automatic?: number
 }>
 
@@ -55,7 +56,8 @@ export function createUpstreamCache(
     const digestOf = (at: number): string => {
       const digest = wire.digestAt(at)
       if (digest === null) throw new RangeError(`the request has no block ${String(at)}`)
-      return digest
+      const sharedByEfforts = at <= wire.summary.system.blocks
+      return sharedByEfforts || !request.effort ? digest : `${request.effort} ${digest}`
     }
     const aliveAt = (at: number): Entry | undefined => {
       const entry = entries.get(digestOf(at))

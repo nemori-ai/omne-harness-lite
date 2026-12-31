@@ -15,6 +15,8 @@ import {
   ref,
 } from './fixtures/world.ts'
 
+const cordisEntry = await import('@omne-harness/mcp-access/cordis')
+
 class RecordingRegistry extends AccessRegistryService {
   readonly mounted: AccessContribution<McpProtocol>[] = []
   readonly unmounted: AccessContribution<McpProtocol>[] = []
@@ -47,8 +49,8 @@ async function assemble() {
   return { world, plugin, registry, contribution }
 }
 
-it('the cordis entry gives the plugin factory and nothing else at run time', async () => {
-  const cordis = (await import('@omne-harness/mcp-access/cordis')) as Record<string, unknown>
+it('the cordis entry gives the plugin factory and nothing else at run time', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis)).toEqual(['createMcpAccessPlugin'])
 })
 

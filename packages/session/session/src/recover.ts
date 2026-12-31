@@ -18,8 +18,10 @@ import type { Advance } from './advance.ts'
 import { messageOf, type DriveRefusal } from './failures.ts'
 import { handedRun, type KnownHandovers } from './known-handovers.ts'
 import type { Lifecycle } from './lifecycle.ts'
+import type { SchedulingPolicy } from './policy.ts'
 import { sessionKey, type Scheduling, type SessionRef } from './scheduling.ts'
 import { sessionSlotReference } from './slot-reference.ts'
+import { createUnanswered, type NoAnswer } from './unanswered.ts'
 
 export type Joining = Readonly<{
   run: RunId
@@ -66,20 +68,38 @@ export async function outbound<T>(
 const transient = (failure: DriveFailure): boolean =>
   failure.kind === 'unavailable' || failure.kind === 'busy' || failure.kind === 'commit-unknown'
 
-async function closeRefusal<P>(
-  dependencies: SessionDependencies<P>,
-  ref: SessionRef,
-): Promise<DriveFailure | null> {
-  const port = currentDrive(dependencies)
-  if (port === null) return null
-  const closed = await outbound(() => port.close(ref))
-  return 'failure' in closed && !transient(closed.failure) ? closed.failure : null
+type Step = SessionDiagnostic['step']
+
+function reportsOf(lifecycle: Lifecycle) {
+  const report = (
+    { tenant, session }: SessionRef,
+    step: Step,
+    run: RunId | null,
+    failure: SessionFailure | DriveFailure,
+  ): void => {
+    if (lifecycle.closed) return
+    const [reason, detail] = [failure.kind, JSON.stringify(failure)]
+    lifecycle.diagnose({ owner: 'C2', step, tenant, session, run, reason, detail })
+  }
+  /** What a failed step leaves: a passing failure goes to the next check, a definite one is reported here. */
+  const left = (
+    ref: SessionRef,
+    step: Step,
+    run: RunId | null,
+    failure: DriveFailure,
+  ): NoAnswer | null => {
+    if (transient(failure)) return { step, run, failure }
+    report(ref, step, run, failure)
+    return null
+  }
+  return { report, left }
 }
 
 export function createRecovery<P>(
   input: Readonly<{
     dependencies: SessionDependencies<P>
     lifecycle: Lifecycle
+    policy: SchedulingPolicy
     scheduling: Scheduling<P>
     coordinator: SessionFaces<P>
     known: KnownHandovers
@@ -88,24 +108,9 @@ export function createRecovery<P>(
 ): Recovery {
   const { dependencies, lifecycle, scheduling, coordinator, known, closeRefused } = input
   const held = new Map<string, number>()
+  const unanswered = createUnanswered(lifecycle, input.policy.recoveryScan.unansweredChecks)
 
-  const report = (
-    ref: SessionRef,
-    step: SessionDiagnostic['step'],
-    run: RunId | null,
-    failure: SessionFailure | DriveFailure,
-  ): void => {
-    if (lifecycle.closed) return
-    lifecycle.diagnose({
-      owner: 'C2',
-      step,
-      tenant: ref.tenant,
-      session: ref.session,
-      run,
-      reason: failure.kind,
-      detail: JSON.stringify(failure),
-    })
-  }
+  const { report, left } = reportsOf(lifecycle)
 
   const claimedGrant = async (
     ref: SessionRef,
@@ -113,7 +118,7 @@ export function createRecovery<P>(
     snapshot: WorkSnapshot,
     run: ActiveRun,
     handover: DurableEvidence,
-  ): Promise<DurableEvidence | null> => {
+  ): Promise<Outcome<DurableEvidence | null, SessionFailure>> => {
     const instance = sessionSlotReference(ref.session, run.adoption)
     const operation = deriveSessionOperation({
       kind: 'claim',
@@ -122,8 +127,8 @@ export function createRecovery<P>(
       continuity: handover,
     })
     const known = await coordinator.work.queryOperation({ principal, ...ref, operation })
-    if ('failure' in known) return null
-    if (known.ok.kind === 'committed') return known.ok.receipt.source
+    if ('failure' in known) return known
+    if (known.ok.kind === 'committed') return { ok: known.ok.receipt.source }
     const claimed = await coordinator.work.claim({
       principal,
       ...ref,
@@ -133,10 +138,10 @@ export function createRecovery<P>(
       continuity: handover,
       expected: expectedRevision(snapshot, 'claim'),
     })
-    if ('ok' in claimed) return claimed.ok.receipt.source
+    if ('ok' in claimed) return { ok: claimed.ok.receipt.source }
     if (!['stale-advance', 'changed', 'conflict'].includes(claimed.failure.kind))
       report(ref, 'claim', run.run, claimed.failure)
-    return null
+    return { ok: null }
   }
 
   const closeRun = async (ref: SessionRef, run: RunId, refusal: DriveRefusal): Promise<void> => {
@@ -149,8 +154,12 @@ export function createRecovery<P>(
       await closeRefused(ref, active.advance, refusal)
   }
 
-  const join: Recovery['join'] = async (ref, port, { run, execution, handover, grant }) => {
-    if (scheduling.paused(ref)) return false
+  const resume = async (
+    ref: SessionRef,
+    port: AgentDrivePort,
+    { run, execution, handover, grant }: Joining,
+  ): Promise<'joined' | NoAnswer | null> => {
+    if (scheduling.paused(ref)) return null
     const resumed = await outbound(() =>
       port.resume({
         ...ref,
@@ -160,10 +169,10 @@ export function createRecovery<P>(
         grant,
       }),
     )
-    if ('ok' in resumed) return true
-    if (resumed.failure.kind === 'refused') await closeRun(ref, run, resumed.failure)
-    else if (!transient(resumed.failure)) report(ref, 'resume', run, resumed.failure)
-    return false
+    if ('ok' in resumed) return 'joined'
+    if (resumed.failure.kind !== 'refused') return left(ref, 'resume', run, resumed.failure)
+    await closeRun(ref, run, resumed.failure)
+    return null
   }
 
   const takeUp = async (
@@ -173,29 +182,36 @@ export function createRecovery<P>(
     snapshot: WorkSnapshot,
     run: ActiveRun,
     handover: DurableEvidence,
-  ): Promise<void> => {
+  ): Promise<NoAnswer | null> => {
     const grant = await claimedGrant(ref, principal, snapshot, run, handover)
-    if (grant === null) return
-    await join(ref, port, { run: run.run, execution: run.execution.execution, handover, grant })
+    if ('failure' in grant) return { step: 'claim', run: run.run, failure: grant.failure }
+    if (grant.ok === null) return null
+    const { execution } = run.execution
+    const joining = { run: run.run, execution, handover, grant: grant.ok }
+    const resumed = await resume(ref, port, joining)
+    return resumed === 'joined' ? null : resumed
   }
 
-  const holding = holdingOf(held)
-
-  const check = async (ref: SessionRef): Promise<void> => {
-    if (held.has(sessionKey(ref)) || scheduling.paused(ref)) return
+  const check = async (ref: SessionRef): Promise<NoAnswer | null> => {
+    if (held.has(sessionKey(ref)) || scheduling.paused(ref)) return null
     const port = currentDrive(dependencies)
-    if (port === null) return
+    if (port === null) return null
     const principal = await scheduling.principal('coordinator', ref)
-    if ('failure' in principal) return
+    if ('failure' in principal) return null
     const snapshot = await coordinator.work.readWork({ principal: principal.ok, ...ref })
-    if ('failure' in snapshot) return
+    if ('failure' in snapshot) return null
     const run = handedRun(snapshot.ok, known.of(ref, snapshot.ok))
-    if (run === null) return
+    if (run === null) return null
     const { advance } = run
-    if (advance === null) return
+    if (advance === null) return null
     const execution = run.execution.execution
     const status = await outbound(() => port.inspect({ ...ref, execution }))
-    if ('failure' in status || !handsBack(status.ok) || scheduling.paused(ref)) return
+    // A record settled already: how the execution ended comes to the session by the log.
+    if ('failure' in status)
+      return status.failure.kind === 'terminal'
+        ? null
+        : left(ref, 'inspect', run.run, status.failure)
+    if (!handsBack(status.ok) || scheduling.paused(ref)) return null
     const handover = await outbound(() =>
       port.detach({
         ...ref,
@@ -204,18 +220,25 @@ export function createRecovery<P>(
         advance,
       }),
     )
-    if ('failure' in handover) {
-      if (!transient(handover.failure)) report(ref, 'detach', run.run, handover.failure)
-      return
-    }
-    await takeUp(ref, port, principal.ok, snapshot.ok, run, handover.ok)
+    if ('failure' in handover) return left(ref, 'detach', run.run, handover.failure)
+    return takeUp(ref, port, principal.ok, snapshot.ok, run, handover.ok)
   }
 
-  const close = absorbing(lifecycle, scheduling, async ref => {
-    const refused = await closeRefusal(dependencies, ref)
-    if (refused !== null) report(ref, 'close', null, refused)
-  })
-  return { trigger: absorbing(lifecycle, scheduling, check), close, holding, join }
+  const closeOut = async (ref: SessionRef): Promise<NoAnswer | null> => {
+    const port = currentDrive(dependencies)
+    if (port === null) return null
+    const closed = await outbound(() => port.close(ref))
+    return 'failure' in closed ? left(ref, 'close', null, closed.failure) : null
+  }
+
+  const checked = (ask: (ref: SessionRef) => Promise<NoAnswer | null>) =>
+    absorbing(lifecycle, scheduling, async ref => unanswered(ref, await ask(ref)))
+  return {
+    trigger: checked(check),
+    close: checked(closeOut),
+    holding: holdingOf(held),
+    join: async (ref, port, joining) => (await resume(ref, port, joining)) === 'joined',
+  }
 }
 
 /** Holds a session for the length of a piece of work: its recovery is not asked meanwhile. */

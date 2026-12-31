@@ -61,11 +61,11 @@ Assistant(c) ==
   /\ UNCHANGED <<run, state, answers, refused>>
 
 (* The loop hands over the tool message of call c. Session takes it only while the Run that wrote
-   c is the active Run. The loop hands over one message per call (one slot per action); Session
-   does not check that the call is still open. *)
+   c is the active Run and the call is still open. The loop may hand over a second one: Session
+   recognizes the same message and refuses another one, and neither changes anything here. *)
 Answer(c) ==
   /\ owner[c] # 0 /\ answers[c] < 2
-  /\ \/ (state = "active" /\ owner[c] = run /\ Open(c))
+  /\ \/ (state = "active" /\ owner[c] = run /\ (Open(c) \/ Bug = "second-answer"))
      \/ (Bug = "late-accept" /\ ~(state = "active" /\ owner[c] = run))
   /\ answers' = [answers EXCEPT ![c] = @ + 1]
   /\ UNCHANGED <<run, state, owner, requested, refused>>

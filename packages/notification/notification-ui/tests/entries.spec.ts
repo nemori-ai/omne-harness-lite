@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest'
 
-it('the cordis entry gives the interface module, the page id and order, and the points for what waits, rows and pickers', async () => {
-  const cordis = (await import('@omne-harness/notification-ui/cordis')) as Record<string, unknown>
+const cordisEntry = await import('@omne-harness/notification-ui/cordis')
+const rootEntry = await import('@omne-harness/notification-ui')
+
+it('the cordis entry gives the interface module, the page id and order, and the points for what waits, rows and pickers', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
     'NOTIFICATION_ENTRY',
     'NOTIFICATION_OBJECT_PICKER',
@@ -21,7 +24,7 @@ it('the cordis entry gives the interface module, the page id and order, and the 
   expect(cordis['notificationUiModule']).toMatchObject({ name: 'notification-ui' })
 })
 
-it('the root entry gives the hub and the two views', async () => {
-  const root = (await import('@omne-harness/notification-ui')) as Record<string, unknown>
+it('the root entry gives the hub and the two views', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(['InboxHub', 'InboxPage', 'UnresolvedBadge'])
 })

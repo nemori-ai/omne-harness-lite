@@ -14,7 +14,7 @@ import {
 } from './ports.ts'
 import type { IsolationPorts } from './copies-port.ts'
 import type { DispatchSessions } from './session-port.ts'
-import type { DispatchStore } from './store.ts'
+import type { DispatchStore, NotWritten } from './store.ts'
 import type { ReportWaits } from './wait-port.ts'
 
 export type DispatchLimits = Readonly<{
@@ -46,6 +46,12 @@ export const UNKNOWN = { kind: 'unknown' } as const
 export const INVALID = { kind: 'refused', reason: 'invalid-request' } as const
 export const DENIED = { kind: 'refused', reason: 'not-permitted' } as const
 export const done = <T>(value: T, recalled = false) => ({ kind: 'done', value, recalled }) as const
+
+export const notWritten = ({ said, lasting }: NotWritten) => ({
+  ...UNAVAILABLE,
+  ...(said === undefined ? {} : { said }),
+  ...(lasting === true ? { lasting } : {}),
+})
 
 export type Blocked = typeof UNAVAILABLE | typeof DENIED
 

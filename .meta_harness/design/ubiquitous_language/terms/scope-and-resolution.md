@@ -44,7 +44,8 @@
 - **别混 ②**：[上级组织](subjects-and-ownership.md#ul-parent-organization--上级组织--parent-organization)**不进这四层**——否则层数会随隶属链变化，且把「隶属」悄悄变成「被管辖」
 - **别混 ③**：**裸写「层」不作数。**系统里到处是层
 - **别混 ④**：**不是[资产归属](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#58-三条层序各答一个问题)那条层序**——那条答「这份资产是谁的、谁替换得了谁」，是 official < 组织 < 租户 < 工作区。那条层序上的一格叫[来源层](#ul-source-layer--来源层--source-layer)
-- **注意**：**每一格由哪重身份充当**，归[作用域层身份](#ul-scope-layer-identity--作用域层身份--scope-layer-identity)
+- **注意 ①**：**每一格由哪重身份充当**，归[作用域层身份](#ul-scope-layer-identity--作用域层身份--scope-layer-identity)
+- **注意 ②**：**「出厂默认」有两种用法，不能互推。**说一个设置项或权限项的值时，它是这一项自己的定义声明的默认值，不论这份定义由哪一层持有。说一份资产在哪一层时，它是官方持有的那一格，正式名是[来源层](#ul-source-layer--来源层--source-layer)的「官方」。官方持有一份资产，不等于给它的设置项配了值（[资产规格：合法候选与替换](../../../../packages/assets/SPEC.md#合法候选与替换)、[配值](../../../../packages/assets/SPEC.md#设置配值清除与锁定)）
 - **弃用**：~~「账号层」~~
 
 ### UL-scope-layer-identity · 作用域层身份 · Scope Layer Identity

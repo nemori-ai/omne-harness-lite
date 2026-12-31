@@ -205,9 +205,9 @@ describe('the qualification of an action a loop record asked (Agent SPEC 70, 343
     await w.until(async () => {
       const read = await loopJournal(w).loadLoop({ ...w.agentAccess, execution: input.execution })
       return 'failure' in read || read.ok.entries.some(entry => entry.kind === 'judged')
-    }, 15_000)
+    })
     expect(await qualifier.qualify(input)).toMatchObject({ failure: { kind: 'denied' } })
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
   })
 })

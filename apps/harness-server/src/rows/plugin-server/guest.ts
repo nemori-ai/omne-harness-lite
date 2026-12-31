@@ -39,7 +39,7 @@ const now = () =>
 export function guestUnits(
   guests: GuestModules,
   callMs: number,
-  settled?: (tenant: string, wanted: Wanted, kind: GuestOutcome['kind']) => void,
+  settled?: (tenant: string, wanted: Wanted, kind: GuestOutcome['kind'], hostFell: boolean) => void,
 ): GuestUnits {
   const units = new Map<string, Promise<Unit>>()
   const holds = new Map<string, number>()
@@ -77,7 +77,9 @@ export function guestUnits(
       handle,
       callMs,
       now,
-      ...(settled !== undefined && { settled: kind => settled(tenant, wanted, kind) }),
+      ...(settled !== undefined && {
+        settled: (kind, hostFell) => settled(tenant, wanted, kind, hostFell),
+      }),
     }
     return { calls, exports: told.exports, modules }
   }

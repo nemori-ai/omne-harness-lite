@@ -72,7 +72,7 @@ it(
 
       const watch = page.watch()
       try {
-        await until(() => watch.heard.length > 0, 'the first frame', 10_000)
+        await until(() => watch.heard.length > 0, 'the first frame')
         expect(await page.open('op-1')).toEqual({
           outcome: 'succeeded',
           body: { handoffs: 'lifted' },
@@ -86,7 +86,7 @@ it(
           outcome: 'succeeded',
           body: { handoffs: 'lifted' },
         })
-        await until(() => watch.heard.length > 1, 'the frame of the opening', 10_000)
+        await until(() => watch.heard.length > 1, 'the frame of the opening')
 
         const before = watch.heard.length
         await sendInput(tree, session, '接着做')

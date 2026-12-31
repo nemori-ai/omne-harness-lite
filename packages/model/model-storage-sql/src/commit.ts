@@ -372,7 +372,7 @@ async function sideCommits(
       committed(at)
       continue
     }
-    return result.kind === 'rejected_before_accept' && result.reason !== 'writer_not_current'
+    return result.kind === 'rejected_before_accept'
       ? rejected(result.reason)
       : unavailable(`${what} did not commit: ${result.kind}`)
   }
@@ -597,9 +597,7 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
       case 'unknown':
         return unknownStep(tenant, staged)
       case 'rejected_before_accept':
-        return result.reason === 'writer_not_current'
-          ? unknownStep(tenant, staged)
-          : { kind: 'done', failure: rejected(result.reason) }
+        return { kind: 'done', failure: rejected(result.reason) }
     }
   }
 

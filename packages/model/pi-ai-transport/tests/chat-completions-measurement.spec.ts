@@ -161,7 +161,7 @@ describe('calibratedDigest', () => {
       measure,
       calibration: {
         anchor: null,
-        outputs: [{ message: U1, kind: 'withheld', reason: 'source-missing' }],
+        outputs: [{ message: U1, kind: 'withheld', reason: 'source-unavailable' }],
       },
     })
     expect(new Set([plain, anchor100, anchor101, output, withheld]).size).toBe(5)

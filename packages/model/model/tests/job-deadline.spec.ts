@@ -36,7 +36,11 @@ it('judges a request stored before the deadline moved to the send by the instant
 
 describe('when a job is looked at next', () => {
   const now = '2026-12-22T10:00:00.000Z'
-  const every = { jobFollowIntervalMs: 1000, batchFollowIntervalMs: 15_000 }
+  const every = {
+    jobFollowIntervalMs: 1000,
+    batchFollowIntervalMs: 15_000,
+    unkeptDelaysMs: [2000, 7000],
+  }
   const batch = { batch: true } as const
   it('waits the interval of its kind, and no longer than just past its deadline', () => {
     expect(nextLook(now, every, { demand: {} })).toBe('2026-12-22T10:00:01.000Z')
@@ -48,12 +52,29 @@ describe('when a job is looked at next', () => {
     const past = { demand: batch, due: '2026-12-22T09:00:00.000Z' }
     expect(nextLook(now, every, past)).toBe('2026-12-22T10:00:15.000Z')
   })
+
+  it('waits longer each time media keeps its products out, holds the last, and starts over after any other answer', () => {
+    const entry = { demand: {}, due: '2026-12-22T10:00:07.000Z' }
+    const look = (kind: 'unkept' | 'running') => nextLook(now, every, entry, { kind })
+    expect(look('unkept')).toBe('2026-12-22T10:00:02.000Z')
+    for (let more = 0; more < 3; more += 1) expect(look('unkept')).toBe('2026-12-22T10:00:07.000Z')
+    expect(look('running')).toBe('2026-12-22T10:00:01.000Z')
+    expect(look('unkept')).toBe('2026-12-22T10:00:02.000Z')
+    const soon = { demand: {}, due: '2026-12-22T10:00:01.000Z' }
+    expect(nextLook(now, every, soon, { kind: 'unkept' })).toBe('2026-12-22T10:00:01.001Z')
+  })
 })
 
 it('looks at a generation each second and at a batch each quarter of a minute, unless told otherwise', () => {
-  expect(followIntervals({})).toEqual({ jobFollowIntervalMs: 1000, batchFollowIntervalMs: 15_000 })
-  expect(followIntervals({ batchFollowIntervalMs: 1 })).toEqual({
+  const own = {
     jobFollowIntervalMs: 1000,
+    batchFollowIntervalMs: 15_000,
+    unkeptDelaysMs: [1000, 5000, 30_000],
+  }
+  expect(followIntervals({})).toEqual(own)
+  expect(followIntervals({ batchFollowIntervalMs: 1, unkeptDelaysMs: [3] })).toEqual({
+    ...own,
     batchFollowIntervalMs: 1,
+    unkeptDelaysMs: [3],
   })
 })

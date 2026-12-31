@@ -48,6 +48,7 @@ import {
   type ReleaseSettingsRebaseResult,
 } from './settings-rebase.ts'
 import { secretRevisionCommand } from './secret-revision.ts'
+import { capturedBy } from './settings-capture.ts'
 import { governanceStorageCombinations } from './storage-combinations.ts'
 import { GOVERNANCE_PROJECTION_READ } from './storage-materials.ts'
 import { NAMED_TARGETS } from './governed-capture.ts'
@@ -82,6 +83,7 @@ export type TenantSettingsWriteOptions = Readonly<{
   release(): ToolRelease | undefined
   declared?(): readonly PermissionDeclaration[]
   epoch(): Promise<string | undefined>
+  warn?: ((message: string) => void) | undefined
 }>
 
 const reference = (value: Registration): Registration => ({
@@ -170,19 +172,23 @@ async function snapshotOf(
   entry: PermissionDeclaration,
   target: SettingsTarget,
 ): Promise<TargetSnapshot | undefined> {
-  const result = await shared.options.storage.commit({
-    identity: {
-      ...shared.domain,
-      operation: 'harness.tenant-settings-plan',
-      protocolVersion: '2',
-      operationKey: randomUUID(),
+  const receipt = await capturedBy(
+    shared.options.storage,
+    {
+      identity: {
+        ...shared.domain,
+        operation: 'harness.tenant-settings-plan',
+        protocolVersion: '2',
+        operationKey: randomUUID(),
+      },
+      ...reference(shared.combinations.tenantSettingsSnapshot),
+      commands: targetSnapshotCommands(snapshotBinding(shared, epoch, entry, target)),
     },
-    ...reference(shared.combinations.tenantSettingsSnapshot),
-    commands: targetSnapshotCommands(snapshotBinding(shared, epoch, entry, target)),
-  })
-  if (result.kind !== 'committed') return undefined
+    shared.options.warn,
+  )
+  if (receipt === undefined) return undefined
   const parsed = targetSnapshotSchema.safeParse(
-    result.responses.find(value => value.participant === TARGET_SNAPSHOT.participant)?.reply
+    receipt.responses.find(value => value.participant === TARGET_SNAPSHOT.participant)?.reply
       .response,
   )
   return parsed.success ? parsed.data : undefined

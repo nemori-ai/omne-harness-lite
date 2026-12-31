@@ -450,12 +450,10 @@ const SCENARIOS: readonly Scenario[] = [
           await w.accept('in-1', 'first question')
           await w.until(() => w.modelCalls.length === 1)
           await w.accept('in-2', 'and a second one')
-          await w.until(
-            async () =>
-              ok(await w.transactions.readWork(intakeAccess)).handed.some(
-                id => String(id) === 'in-2',
-              ),
-            15_000,
+          await w.until(async () =>
+            ok(await w.transactions.readWork(intakeAccess)).handed.some(
+              id => String(id) === 'in-2',
+            ),
           )
           release.resolve()
           await ended(w, 1)
@@ -851,10 +849,8 @@ const SCENARIOS: readonly Scenario[] = [
           await w.until(() => w.replies.length === 1)
           await new Promise(resolve => setTimeout(resolve, 1_000))
           handIn.resolve()
-          await w.until(async () => {
-            const work = ok(await w.probe.readWork(intakeAccess))
-            return work.run.kind === 'terminal' && work.pending.length === 0
-          }, 60_000)
+          await ended(w, 1)
+          await w.until(async () => ok(await w.probe.readWork(intakeAccess)).pending.length === 0)
         },
       }
     },

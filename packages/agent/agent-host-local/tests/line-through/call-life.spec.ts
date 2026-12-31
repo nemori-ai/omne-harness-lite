@@ -94,17 +94,14 @@ describe('a tool call Tool never took though the record holds its reference', ()
     const commits = committedTo(w)
     await w.createSession('unassociated-on-cancel')
     await w.accept('in-1', 'read it')
-    await w.until(
-      () =>
-        commits.some(
-          commit =>
-            commit.effects.length > 0 &&
-            commit.effects.every(
-              effect =>
-                effect.pending.kind === 'tool' && effect.pending.association === 'associated',
-            ),
-        ),
-      15_000,
+    await w.until(() =>
+      commits.some(
+        commit =>
+          commit.effects.length > 0 &&
+          commit.effects.every(
+            effect => effect.pending.kind === 'tool' && effect.pending.association === 'associated',
+          ),
+      ),
     )
     const execution = await w.execution()
     await cancelRun(w, 'cancel-1')

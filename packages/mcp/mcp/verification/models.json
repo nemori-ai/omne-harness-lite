@@ -1,7 +1,7 @@
 {
   "member": "mcp",
   "model": "models/ConnectionTable.tla",
-  "scope": "finite models: ConnectionTable (the connection table of Streamable HTTP endpoints with a credential: one or two keys, at most two ensure, one release, one closeAll, one lose, one port deviation; bounds fire in creation order; two keys fire no bound), Calls (the call port over an abstract table: at most four keys, one correlation key, one task), Continuation (one action call as a checkpointed entry source: at most three checkpoints, one task, two process losses) and Events (one event subscription: three events, two subscribers, two process losses). Safety, and P8 T1 and P14 T1 under weak fairness. No refinement proof between the models or to the implementation; no real transport, peer or storage.",
+  "scope": "finite models: ConnectionTable (the connection table of Streamable HTTP endpoints with a credential: one or two keys, at most two ensure, one release, one closeAll, one lose, one port deviation; bounds fire in creation order; two keys fire no bound), Calls (the call port over an abstract table: at most four keys, one correlation key, one task), Continuation (one action call as a checkpointed entry source: at most three checkpoints, one task, two process losses) and Events (one event subscription: three events, two subscribers, two process losses, an endpoint withdrawn and given back at any time). Safety, and P8 T1, P14 T1 and P_WithdrawnEnds (one event, one subscriber, one process loss) under weak fairness. No refinement proof between the models or to the implementation; no real transport, peer or storage.",
   "workers": 2,
   "timeoutSeconds": 600,
   "cases": [
@@ -81,6 +81,12 @@
       "name": "events-valid",
       "model": "models/Events.tla",
       "config": "models/events-valid.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "events-live",
+      "model": "models/Events.tla",
+      "config": "models/events-live.cfg",
       "expected": "complete"
     }
   ],
@@ -276,6 +282,12 @@
       "model": "models/Events.tla",
       "config": "models/events-bad-keep-stream.cfg",
       "expected": "I16_NoSubscriberNoStream"
+    },
+    {
+      "name": "events-bad-reopen-withdrawn",
+      "model": "models/Events.tla",
+      "config": "models/events-bad-reopen-withdrawn.cfg",
+      "expected": "P_WithdrawnTakesNoMore"
     }
   ]
 }

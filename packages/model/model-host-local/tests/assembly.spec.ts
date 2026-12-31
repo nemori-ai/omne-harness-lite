@@ -110,6 +110,7 @@ function config(overrides: Partial<LocalModelConfig<Principal>> = {}): LocalMode
     materialization: {
       execution: () => ({ failure: { kind: 'denied', action: 'execution-channel' } }),
     },
+    prepareAttempts: 3,
     preparation: { maxCitedCalls: 4, supplierOf: factorySupplier() },
     ...overrides,
   }

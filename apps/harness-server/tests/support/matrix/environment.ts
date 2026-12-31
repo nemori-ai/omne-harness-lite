@@ -1,5 +1,6 @@
 import { spawn, spawnSync, type ChildProcessByStdio } from 'node:child_process'
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -18,6 +19,7 @@ import { freePort } from '../listening.ts'
 import { cpuSecondsOf } from './cpu-time.ts'
 import { prepareKeychain } from '../temp-keychain.ts'
 
+const STORAGE_TOUCH = new URL('./storage-touch.mjs', import.meta.url).href
 const memberDir = fileURLToPath(new URL('../../..', import.meta.url))
 const serverBin = join(memberDir, 'dist', 'bin.js')
 const distributionPath = join(memberDir, 'config', 'serve.distribution.json')
@@ -38,6 +40,8 @@ export type StopReport = Readonly<{
   code: number | null
   shutdown: LogRecord | undefined
 }>
+
+export type StorageStatement = Readonly<{ at: number; sql: string }>
 
 export type Launch = Readonly<{
   nodeArgs?: readonly string[]
@@ -64,6 +68,8 @@ export type Environment = Readonly<{
   mark(): number
   warnings(since: number): string[]
   cpuPercent(seconds: number): Promise<number>
+  /** The statements the storage of every process of the server runs while `during` does. */
+  storageStatements(during: () => Promise<void>): Promise<StorageStatement[]>
   dispose(): Promise<string[]>
 }>
 
@@ -214,6 +220,8 @@ export async function createEnvironment(options: {
   const oneWorkerPath = join(base, 'one-worker-distribution.json')
   writeFileSync(oneWorkerPath, JSON.stringify({ ...(distribution as object), workers: 1 }))
   const stateDir = join(home, 'state')
+  const touchMark = join(base, 'storage-touch.mark')
+  const touchLog = join(base, 'storage-touch.log')
 
   let child: ChildProcessByStdio<null, Readable, Readable> | undefined
   let exited: Promise<number | null> = Promise.resolve(null)
@@ -237,7 +245,12 @@ export async function createEnvironment(options: {
     if (isAlive()) throw new Error('the server is already running')
     const from = output.length
     const preload = (launch.nodeArgs ?? []).join(' ')
-    const mergedOpts = [env['NODE_OPTIONS'], launch.env?.['NODE_OPTIONS'], preload]
+    const mergedOpts = [
+      env['NODE_OPTIONS'],
+      launch.env?.['NODE_OPTIONS'],
+      `--import ${STORAGE_TOUCH}`,
+      preload,
+    ]
       .filter(Boolean)
       .join(' ')
     const spawned = spawn(
@@ -255,7 +268,9 @@ export async function createEnvironment(options: {
         env: {
           ...env,
           ...launch.env,
-          ...(mergedOpts === '' ? {} : { NODE_OPTIONS: mergedOpts }),
+          STORAGE_TOUCH_MARK: touchMark,
+          STORAGE_TOUCH_LOG: touchLog,
+          NODE_OPTIONS: mergedOpts,
           NODE_EXTRA_CA_CERTS: options.certPath,
         },
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -343,6 +358,18 @@ export async function createEnvironment(options: {
       const before = cpuSecondsOf(pid)
       await sleep(seconds * 1000)
       return ((cpuSecondsOf(pid) - before) * 100) / seconds
+    },
+    storageStatements: async during => {
+      rmSync(touchLog, { force: true })
+      writeFileSync(touchMark, '')
+      try {
+        await during()
+      } finally {
+        rmSync(touchMark, { force: true })
+      }
+      if (!existsSync(touchLog)) return []
+      const lines = readFileSync(touchLog, 'utf8').split('\n').filter(Boolean)
+      return lines.map(line => JSON.parse(line) as StorageStatement)
     },
     dispose: async () => {
       await finish('SIGKILL', 30_000)

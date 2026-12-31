@@ -3,23 +3,18 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { formatMoment } from '../src/view/moment.ts'
 
 const Original = Intl.DateTimeFormat
-let zone: string | undefined
 
 beforeEach(() => {
-  zone = process.env['TZ']
-  process.env['TZ'] = 'UTC'
   vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (
     locales?: Intl.LocalesArgument,
     options?: Intl.DateTimeFormatOptions,
   ) {
-    return new Original(locales ?? 'en-US', options)
+    return new Original(locales ?? 'en-US', { timeZone: 'UTC', ...options })
   } as typeof Intl.DateTimeFormat)
 })
 
 afterEach(() => {
   vi.restoreAllMocks()
-  if (zone === undefined) delete process.env['TZ']
-  else process.env['TZ'] = zone
 })
 
 it('区域是 en-US 的环境里，时刻也是中文的写法，二十四小时制', () => {

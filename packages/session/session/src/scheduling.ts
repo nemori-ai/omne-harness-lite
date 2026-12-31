@@ -51,7 +51,7 @@ export function tenantKey(tenant: TenantId): string {
 export type Scheduling<P> = Readonly<{
   principal(actor: Actor, ref: SessionRef): Promise<Outcome<P, SessionFailure>>
   wait(milliseconds: number, stop?: AbortSignal): Promise<WaitResult>
-  serial(key: string, work: () => Promise<void>): Promise<void>
+  serial<T>(key: string, work: () => Promise<T>): Promise<T>
   /** Marks the session while its paused Run is ended: recovery, advance and reload leave it alone meanwhile. */
   pausing<T>(ref: SessionRef, work: () => Promise<T>): Promise<T>
   /** Whether nothing here may start work of the session: its paused Run is ending, or it goes to another process. */

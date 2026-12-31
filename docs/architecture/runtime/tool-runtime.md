@@ -92,7 +92,7 @@ Tool Definition 的 `programmable` 决定该工具是否允许被 Agent 脚本�
 
 ```mermaid
 flowchart TD
-    Queue[准入与环境成立后排队] --> Run[开始同一工具执行]
+    Queue[受理与环境成立后排队] --> Run[开始同一工具执行]
     Run --> Front[前台关联]
     Front -->|需要外部输入| Wait[执行内部等待]
     Wait -->|合法答复| Front

@@ -9,6 +9,8 @@ import {
 import { expect, it } from 'vitest'
 import { createWorld, fixtureLogin, loginIdentity, runEntries } from './fixtures/world.ts'
 
+const cordisEntry = await import('@omne-harness/session-diagnostics-access/cordis')
+
 class RecordingRegistry extends AccessRegistryService {
   readonly mounted: AccessContribution<SessionDiagnosticsProtocol>[] = []
   readonly unmounted: AccessContribution<SessionDiagnosticsProtocol>[] = []
@@ -63,11 +65,8 @@ const complete = {
   maxCallsPerRun: 2,
 }
 
-it('the cordis entry gives the plugin factory and nothing else at run time', async () => {
-  const cordis = (await import('@omne-harness/session-diagnostics-access/cordis')) as Record<
-    string,
-    unknown
-  >
+it('the cordis entry gives the plugin factory and nothing else at run time', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis)).toEqual(['createSessionDiagnosticsAccessPlugin'])
 })
 

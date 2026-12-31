@@ -138,3 +138,13 @@ describe('what the goal services answered, as the result of a call', () => {
     )
   })
 })
+
+it('says why a goal was not written, and whether asking again helps', () => {
+  const said = 'command_limit: 9 > 8'
+  expect(told('track', { kind: 'basis-unavailable', said, lasting: true })).toContain(
+    'the goal was not written: command_limit: 9 > 8; asking again does not help',
+  )
+  expect(told('track', { kind: 'basis-unavailable', said: 'queue_full' })).toContain(
+    'the goal was not written: queue_full.',
+  )
+})

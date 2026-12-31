@@ -415,9 +415,8 @@ describe('a batch admission cannot decide after a pass allowed an action', () =>
     const landed = appendedTo(w)
     await w.createSession('loop-batch-superseded-undecided')
     const round = w.runRound(1, 'read three', 60_000)
-    await w.until(
-      async () => landed.some(entry => entry.kind === 'card-closed' && entry.why === 'superseded'),
-      15_000,
+    await w.until(async () =>
+      landed.some(entry => entry.kind === 'card-closed' && entry.why === 'superseded'),
     )
     lastAnswered = true
     w.cards.changes.emit()

@@ -1,6 +1,5 @@
 import type { HistoryEntry, ProtocolDriver } from '../support/matrix/protocol-driver.ts'
 import {
-  TURN_MS,
   messageText,
   sameHistory,
   shellCommand,
@@ -27,7 +26,6 @@ async function turns(
       session,
       `turn ${String(index)} terminal`,
       log => log.terminals.length === index + 1 && settled(log),
-      TURN_MS,
     )
   }
 }
@@ -84,7 +82,7 @@ export const hCells: readonly Cell[] = [
       )
       tools.stub.push({ kind: 'reply', text: 'h4-new-reply' })
       await client.send(session, 'h4 new message')
-      await tools.waitLog(session, 'new turn terminal', log => log.terminals.length === 9, TURN_MS)
+      await tools.waitLog(session, 'new turn terminal', log => log.terminals.length === 9)
       const older: (readonly HistoryEntry[])[] = []
       let cursor = first.next
       let pages = 1
@@ -149,7 +147,7 @@ export const hCells: readonly Cell[] = [
         { kind: 'reply', text: 'h5-done' },
       )
       await client.send(session, 'h5 parallel')
-      const log = await tools.waitLog(session, 'run terminal', entry => settled(entry), TURN_MS)
+      const log = await tools.waitLog(session, 'run terminal', entry => settled(entry))
       tools.check(
         'the run completed',
         log?.terminals[0] === 'completed',

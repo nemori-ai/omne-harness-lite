@@ -24,6 +24,10 @@ import { responsesRecord } from './support/responses-record.ts'
 const MARKED = messagesRecord({
   wire: { ...messagesRecord().wire, cache: { kind: 'explicit', ttl: '1h' } },
 })
+// A reminder goes out here in the role of the system prompt, as on most of the models.
+const CHAT = testRecord({
+  wire: { ...testRecord().wire, roles: { instruction: 'developer', reminder: 'developer' } },
+})
 const release = async (): Promise<void> => {}
 const probe = engineProbe()
 const ENGINES: readonly (readonly [string, PiChatBinding, Parameters<typeof fixedRequest>[0]])[] = [
@@ -41,14 +45,14 @@ const ENGINES: readonly (readonly [string, PiChatBinding, Parameters<typeof fixe
   [
     'chat completions',
     bindChatCompletions({
-      record: testRecord(),
-      supplier: supplierOf(testRecord()),
+      record: CHAT,
+      supplier: supplierOf(CHAT),
       hooks: testHooks(probe),
-      meter: testMeter(testRecord(), probe),
+      meter: testMeter(CHAT, probe),
       limits: LIMITS,
       release,
     }),
-    testRecord(),
+    CHAT,
   ],
   [
     'responses',
@@ -63,7 +67,7 @@ const ENGINES: readonly (readonly [string, PiChatBinding, Parameters<typeof fixe
   ],
 ]
 
-function bodyOf(engine: (typeof ENGINES)[number], parts: RequestParts): JsonValue {
+function encodedOf(engine: (typeof ENGINES)[number], parts: RequestParts) {
   const request = fixedRequest(engine[2], parts)
   const encoded = engine[1].encode({
     request,
@@ -72,11 +76,12 @@ function bodyOf(engine: (typeof ENGINES)[number], parts: RequestParts): JsonValu
     unaccepted: [],
   })
   if (!('ok' in encoded)) throw new Error(`encode failed: ${JSON.stringify(encoded.failure)}`)
-  return encoded.ok.body
+  return encoded.ok
 }
 
 function wireOf(engine: (typeof ENGINES)[number], parts: RequestParts): WireBlocks {
-  const wire = wireBlocks(bodyOf(engine, parts))
+  const { body, systemMessages } = encodedOf(engine, parts)
+  const wire = wireBlocks(body, systemMessages)
   if (wire === null) throw new Error('a chat request has blocks')
   return wire
 }
@@ -144,6 +149,24 @@ describe.each(ENGINES)('the wire prefix of a %s request', (...engine) => {
     })
   })
 
+  it('counts a reminder at the head of the history as history, whatever role it goes out in', () => {
+    const reminded = (text: string, parts: RequestParts = FIRST) =>
+      wireOf(engine, {
+        ...parts,
+        messages: [message('r1', 'system_reminder', [textBlock('r1-0', text)]), ...SECOND],
+      })
+    const before = reminded('the plan so far')
+    const after = reminded('the plan after a compaction')
+    expect(before.summary.system).toEqual(wireOf(engine, FIRST).summary.system)
+    expect(relate(known(before), after)).toMatchObject({
+      kind: 'diverges',
+      layer: 'history',
+      kept: before.summary.system.blocks,
+    })
+    const bare = reminded('the plan so far', { ...FIRST, system: [] })
+    expect(bare.summary.system).toEqual(bare.summary.tools)
+  })
+
   it('has a fingerprint whose size does not grow with the history', () => {
     const long = Array.from({ length: 201 }, (_, index) =>
       index % 2 === 0
@@ -198,7 +221,7 @@ describe('the wire prefix', () => {
   })
 
   it('has no blocks for a body that carries no conversation', () => {
-    expect(wireBlocks({ kind: 'object', entries: [] })).toBeNull()
+    expect(wireBlocks({ kind: 'object', entries: [] }, 0)).toBeNull()
   })
 })
 
@@ -223,7 +246,7 @@ describe('the cost of a wire prefix', () => {
     let best = Number.POSITIVE_INFINITY
     for (let round = 0; round < 3; round += 1) {
       const from = performance.now()
-      wireBlocks(body)
+      wireBlocks(body, 0)
       best = Math.min(best, performance.now() - from)
     }
     return best
@@ -233,8 +256,8 @@ describe('the cost of a wire prefix', () => {
   it('grows with the bytes of the request and no faster', { tags: ['slow'] }, () => {
     const small = bodyOfSize(64)
     const large = bodyOfSize(512)
-    expect(Number(wireBlocks(small)?.summary.bytes)).toBeGreaterThan(4 * 1024 * 1024)
-    expect(Number(wireBlocks(large)?.summary.bytes)).toBeGreaterThan(32 * 1024 * 1024)
+    expect(Number(wireBlocks(small, 0)?.summary.bytes)).toBeGreaterThan(4 * 1024 * 1024)
+    expect(Number(wireBlocks(large, 0)?.summary.bytes)).toBeGreaterThan(32 * 1024 * 1024)
     const four = fastest(small)
     const thirtyTwo = fastest(large)
     console.log(`wire prefix: 4 MiB in ${four.toFixed(1)} ms, 32 MiB in ${thirtyTwo.toFixed(1)} ms`)

@@ -118,7 +118,7 @@ describe('a code node (C206)', () => {
           name: 'Code',
           arguments: {
             command: 'execute',
-            intent: 'run the program of a code node',
+            intent: 'return input.n * 2',
             code: 'return input.n * 2',
             input: { n: 21 },
           },

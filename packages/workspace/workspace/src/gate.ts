@@ -113,7 +113,10 @@ export function uncommitted(
   answer: Exclude<StoreAnswer<unknown>, { kind: 'committed' }>,
   operation: OperationId,
 ): Answer<never> {
-  return answer.kind === 'unknown' ? { kind: 'unknown', operation } : unavailable('store')
+  if (answer.kind === 'unknown') return { kind: 'unknown', operation }
+  const { said, lasting } = answer
+  if (said === undefined) return unavailable('store')
+  return unavailable(`store: ${said}${lasting === true ? ' (it would refuse this again)' : ''}`)
 }
 
 /** `read` returns undefined when the store answered a value this group never wrote. */

@@ -7,6 +7,8 @@ import { modelProtocol, type ModelProtocol } from '@omne-harness/model-protocol'
 import { expect, it } from 'vitest'
 import { createWorld, fixtureLogin, loginIdentity, REQUIRED } from './fixtures/world.ts'
 
+const cordisEntry = await import('@omne-harness/model-access/cordis')
+
 class RecordingRegistry extends AccessRegistryService {
   readonly mounted: AccessContribution<ModelProtocol>[] = []
   readonly unmounted: AccessContribution<ModelProtocol>[] = []
@@ -40,8 +42,8 @@ async function assemble() {
   return { world, plugin, registry, contribution, list }
 }
 
-it('the cordis entry gives the plugin factory and nothing else at run time', async () => {
-  const cordis = (await import('@omne-harness/model-access/cordis')) as Record<string, unknown>
+it('the cordis entry gives the plugin factory and nothing else at run time', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis)).toEqual(['createModelAccessPlugin'])
 })
 

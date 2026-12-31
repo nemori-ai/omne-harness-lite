@@ -6,6 +6,8 @@ import { pageBundlesProtocol, type PageBundlesProtocol } from '@omne-harness/pag
 import { expect, it } from 'vitest'
 import { scratch } from './fixtures/bundles.ts'
 
+const cordisEntry = await import('@omne-harness/page-bundle-access/cordis')
+
 class RecordingRegistry extends AccessRegistryService {
   readonly mounted: AccessContribution<PageBundlesProtocol>[] = []
   readonly unmounted: AccessContribution<PageBundlesProtocol>[] = []
@@ -17,11 +19,8 @@ class RecordingRegistry extends AccessRegistryService {
   }
 }
 
-it('exports the plugin factory only', async () => {
-  const cordis = (await import('@omne-harness/page-bundle-access/cordis')) as Record<
-    string,
-    unknown
-  >
+it('exports the plugin factory only', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis)).toEqual(['createPageBundleAccessPlugin'])
 })
 

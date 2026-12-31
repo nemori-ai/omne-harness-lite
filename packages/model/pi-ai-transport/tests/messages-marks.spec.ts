@@ -150,7 +150,7 @@ function run(seed: number, broken: (marks: readonly number[], shape: Shape) => r
       ...(carried === undefined ? {} : { continued: carried }),
     })
     if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded.failure))
-    const wire = wireBlocks(encoded.ok.body)
+    const wire = wireBlocks(encoded.ok.body, encoded.ok.systemMessages)
     if (wire === null) throw new Error('no blocks')
     const system = wire.summary.system.blocks
     const shape = { system, length: wire.summary.blocks, previousEnd: previous?.prefix.blocks ?? 0 }
@@ -250,7 +250,7 @@ describe('several questions on one opening', () => {
         unaccepted: [],
       })
       if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded.failure))
-      const wire = wireBlocks(encoded.ok.body)
+      const wire = wireBlocks(encoded.ok.body, encoded.ok.systemMessages)
       if (wire === null) throw new Error('no blocks')
       const marks = wire.summary.marks.map(mark => mark.at)
       const { read, written } = send(upstream, wire, marks, index)

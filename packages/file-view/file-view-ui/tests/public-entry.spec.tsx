@@ -6,19 +6,22 @@ import { createFileViewUiModule, fileViewerKey, type DeviceDrafts } from '../src
 import { LivingFile } from './fixtures/living-file.ts'
 import { memorySource } from './fixtures/memory-source.ts'
 
+const rootEntry = await import('@omne-harness/file-view-ui')
+const cordisEntry = await import('@omne-harness/file-view-ui/cordis')
+
 Object.assign(Element.prototype, {
   animate: () => ({ cancel: () => undefined, finished: Promise.resolve() }),
 })
 afterEach(cleanup)
 const encode = (value: string) => new TextEncoder().encode(value)
 
-it('the root entry exports the shell alone, and no Cordis binding', async () => {
-  const root = (await import('@omne-harness/file-view-ui')) as Record<string, unknown>
+it('the root entry exports the shell alone, and no Cordis binding', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root)).toEqual(['FileView'])
 })
 
-it('the ./cordis entry exports the module factory, the key of the viewer, the drafts kept in a database and the point of the views only', async () => {
-  const cordis = (await import('@omne-harness/file-view-ui/cordis')) as Record<string, unknown>
+it('the ./cordis entry exports the module factory, the key of the viewer, the drafts kept in a database and the point of the views only', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
     'createFileViewUiModule',
     'databaseDrafts',

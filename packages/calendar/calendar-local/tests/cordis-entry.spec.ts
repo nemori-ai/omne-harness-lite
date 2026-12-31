@@ -9,8 +9,10 @@ import { createSettingsRegistry } from '@omne-harness/settings'
 import { calendarEnvironmentSettings } from '@omne-harness/calendar-local'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 
-it('exports local providers inheriting the unique calendar service definitions', async () => {
-  const cordis = await import('@omne-harness/calendar-local/cordis')
+const cordisEntry = await import('@omne-harness/calendar-local/cordis')
+
+it('exports local providers inheriting the unique calendar service definitions', () => {
+  const cordis = cordisEntry
   expect(Object.keys(cordis).sort()).toEqual([
     'CalendarLocalQueryProvider',
     'CalendarLocalSupplyProvider',
@@ -21,7 +23,7 @@ it('exports local providers inheriting the unique calendar service definitions',
 })
 
 it('brings its own environment settings to the independent settings point', async () => {
-  const { calendarEnvironmentSettingsPlugin } = await import('@omne-harness/calendar-local/cordis')
+  const { calendarEnvironmentSettingsPlugin } = cordisEntry
   const root = new Context()
   await root.plugin(DynamisService)
   await root.plugin({

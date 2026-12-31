@@ -147,6 +147,10 @@ it.each([
     answer: { kind: 'unavailable' as const, diagnostic: 'disk' },
     failure: { kind: 'unavailable', operation: 'put-answer-2', reason: 'body-store: disk' },
   },
+  {
+    answer: { kind: 'rejected' as const, reason: 'maxCommandBytes 2 > 1' },
+    failure: { kind: 'invalid', reason: 'storage: maxCommandBytes 2 > 1' },
+  },
 ])(
   'maps the store answer $answer.kind to a put into the author failure',
   async ({ answer, failure }) => {
@@ -196,6 +200,10 @@ it.each([
   {
     answer: { kind: 'unavailable' as const, diagnostic: 'disk' },
     failure: { kind: 'unavailable', operation: 'seal-answer-3', reason: 'body-store: disk' },
+  },
+  {
+    answer: { kind: 'rejected' as const, reason: 'maxCommandBytes 2 > 1' },
+    failure: { kind: 'invalid', reason: 'storage: maxCommandBytes 2 > 1' },
   },
 ])(
   'maps the store answer $answer.kind to a seal into the author failure and keeps the body open',

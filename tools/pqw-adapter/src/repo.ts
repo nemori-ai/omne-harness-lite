@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { changedFiles, fileAt, git } from '@omne-harness/repo-toolchain/core/git'
 import {
@@ -15,6 +15,7 @@ export interface Repo {
   changedMatching(mergeBase: string, pathspecs: readonly string[]): string[]
   show(ref: string, path: string): string | undefined
   read(path: string): string | undefined
+  hasFile(path: string): boolean
   dirty(): boolean
   members(): WorkspaceMember[]
 }
@@ -44,6 +45,7 @@ export function gitRepo(cwd: string): Repo {
     show: (ref, path) => fileAt(root, ref, path),
     read: path =>
       existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : undefined,
+    hasFile: path => statSync(join(root, path), { throwIfNoEntry: false })?.isFile() ?? false,
     dirty: () => git(root, ['status', '--porcelain']) !== '',
     members: () => listWorkspaceMembers(fileTree(root), []),
   }

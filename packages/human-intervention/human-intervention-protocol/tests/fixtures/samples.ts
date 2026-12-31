@@ -28,6 +28,13 @@ export function readSample(codec: AnyCodec, sample: unknown) {
   return codec.read(tree(sample), limits)
 }
 
+/** The JSON a writer of that revision sends for a value. */
+export function writeSample(codec: AnyCodec, value: unknown, revision: number): unknown {
+  const written = codec.write(value, limits, revision)
+  if (!written.ok) throw new Error('value not written')
+  return JSON.parse(writeJsonText(written.value))
+}
+
 export function expectRoundTrip(codec: AnyCodec, sample: unknown): unknown {
   const read = readSample(codec, sample)
   if (!read.ok) throw new Error('sample not accepted')

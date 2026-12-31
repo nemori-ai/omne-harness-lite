@@ -20,7 +20,7 @@ import { viewOfItems, type ExecutionView, type RequestView } from '../journal/in
 import { SESSION_FORM } from './adoption-rows.ts'
 import { blobRowDigest } from './journal-batch.ts'
 import { readBlob, type Reader, type Scope } from './journal-read.ts'
-import { contextEpochOf, epochBegins } from './history-epoch.ts'
+import { epochBegins } from './history-epoch.ts'
 import { keep } from '../testing/canonical.ts'
 
 type AdoptedPart = Readonly<{
@@ -225,9 +225,8 @@ function boundedBy(point: ForkPoint, part: AdoptedPart): boolean {
   const { epoch, upper } = decoded.ok.coverage.history
   const boundary = upper.kind === 'empty' ? 0n : BigInt(upper.seq) + 1n
   const previous = point.previous === null ? 0n : BigInt(point.previous)
-  return (
-    epoch === contextEpochOf(point.epoch) && previous <= boundary && boundary < BigInt(point.reply)
-  )
+  const sameEpoch = epochBegins(epoch) === epochBegins(point.epoch)
+  return sameEpoch && previous <= boundary && boundary < BigInt(point.reply)
 }
 
 /** The request of the call that wrote the reply at a fork point: the newest one whose boundary comes right before it. */

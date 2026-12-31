@@ -31,7 +31,7 @@ describe('a main model request', () => {
       prepare(input.beforeModelCall === null ? { ...input, beforeModelCall: [] } : input)
     await w.createSession('model-ready-early')
     await w.accept('in-1', 'say something')
-    await w.until(async () => (await w.lastOutcome()) !== null, 30_000)
+    await w.until(async () => (await w.lastOutcome()) !== null)
     expect(await w.lastOutcome()).toBe('failed')
     const [ended] = w.endedRuns()
     expect(await w.runEnd(ended!.run)).toMatchObject({
@@ -63,7 +63,7 @@ describe('a main model call the Model does not take', () => {
     // A dependency wait, not a spin: past the wake the issuing commit itself brings, each ask comes at a later check.
     expect(new Set(at.slice(0, 4)).size).toBeGreaterThanOrEqual(3)
     down = false
-    await w.until(async () => (await w.lastOutcome()) !== null, 30_000)
+    await w.until(async () => (await w.lastOutcome()) !== null)
     expect(await w.lastOutcome()).toBe('completed')
     expect(new Set(asked).size).toBe(1)
   })
@@ -73,7 +73,7 @@ describe('a main model call the Model does not take', () => {
     calls.admit = () => Promise.resolve({ failure: { kind: 'denied', action: 'admit' } as const })
     await w.createSession('model-refused')
     await w.accept('in-1', 'say something')
-    await w.until(async () => (await w.lastOutcome()) !== null, 30_000)
+    await w.until(async () => (await w.lastOutcome()) !== null)
     expect(await w.lastOutcome()).toBe('failed')
     const [ended] = w.endedRuns()
     expect(await w.runEnd(ended!.run)).toEqual({
@@ -101,7 +101,7 @@ describe('a main model call the Model does not take', () => {
       forget = 'next'
       await w.until(() => w.modelCalls.length === 2)
       expect(w.modelCalls[1]).not.toBe(w.modelCalls[0])
-      await w.until(async () => (await w.lastOutcome()) !== null, 30_000)
+      await w.until(async () => (await w.lastOutcome()) !== null)
       expect(await w.lastOutcome()).toBe('completed')
       const voided = landed.flatMap(entry => (entry.kind === 'voided' ? [entry] : []))
       expect(voided).toEqual([

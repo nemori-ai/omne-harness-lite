@@ -194,6 +194,7 @@ export const dispatchSchema = z
     stop: stopSchema.nullable(),
     delivery: deliverySchema.nullable(),
     notice: noticeSchema.nullable().default(null),
+    isInnerStep: z.boolean().default(false),
     loop: dispatchLoopSchema.nullable().default(null),
     model: modelSelectionSchema.nullable().default(null),
     interrupted: interruptedSchema.nullable().default(null),

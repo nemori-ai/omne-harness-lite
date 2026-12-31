@@ -37,6 +37,7 @@ import { rowDeclarationOf } from '../../../src/row.ts'
 import { sessionAd12Row } from '../../../src/rows/session-ad12/index.ts'
 import { declared, loadTree, makeBase, type LoadedTree } from '../session-fixtures/tree.ts'
 import { runtimeContextDoubleRow } from './support.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 const access: SessionAccess<unknown> = memoryAccess('caller')
 
@@ -145,7 +146,7 @@ async function start(options: { runtimeContext: boolean }): Promise<LoadedTree> 
       ...(options.runtimeContext ? [runtimeContextDoubleRow()] : []),
       declared(sessionAd12Row),
     ],
-    readinessTimeoutMs: options.runtimeContext ? 10_000 : 2000,
+    readinessTimeoutMs: options.runtimeContext ? READINESS_TIMEOUT_MS : 2000,
   })
   release.push(() => tree.dispose())
   return tree

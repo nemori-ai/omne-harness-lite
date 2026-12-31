@@ -18,6 +18,7 @@ it('exports on the root only the names members outside the Tool group import, an
   expect(Object.keys(tool).sort()).toEqual([
     'COMMAND_CALL_MAX_BYTES',
     'IMPLICIT_TOOL_GATE',
+    'INTENT_MAX_BYTES',
     'REACH_GATE',
     'backgroundCallsBlock',
     'backgroundCallsSchema',
@@ -74,7 +75,6 @@ it('exports the provider protocol on the provider entry, and no name on both ent
     'COMMAND_CALL_ENCODINGS',
     'DEFAULT_RELEASE_DETAIL_POLICY',
     'FILE_TOUCH_LIMIT',
-    'INTENT_MAX_BYTES',
     'NOTE_MAX_CHARS',
     'OUTPUT_BODY_KEY',
     'PREVIEW_MAX_CHARS',

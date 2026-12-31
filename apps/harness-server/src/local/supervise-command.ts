@@ -29,7 +29,8 @@ type Own = keyof typeof OWN
 const STDIN_FLAG = '--stop-on-stdin-close'
 const ROOT_FLAG = '--install-root'
 const LOG_FLAG = '--log-file'
-const ACCEPTING = /"kind":"startup-result"[^\n]*"accepting":true/
+const ACCEPTING = /"kind":"startup-result".*"accepting":true/
+const LINE_LIMIT = 1 << 20
 
 type Plan = Readonly<{
   numbers: Record<Own, number>
@@ -106,6 +107,27 @@ function shutdownDeadlineOf(args: readonly string[]): number {
 }
 
 type Verdict = Readonly<{ line: string; replaced: boolean }>
+
+function lineSeen(test: RegExp, limit: number): (chunk: string) => boolean {
+  let line = ''
+  let dropping = false
+  const take = (part: string): void => {
+    if (dropping) return
+    dropping = line.length + part.length > limit
+    line = dropping ? '' : line + part
+  }
+  return chunk => {
+    const [first = '', ...rest] = chunk.split('\n')
+    take(first)
+    return rest.some(next => {
+      const passed = test.test(line)
+      line = ''
+      dropping = false
+      take(next)
+      return passed
+    })
+  }
+}
 
 /** The supervisor's side of the pointer: the version it started last, and what the pointer says once that one left. */
 function pointerTalk(io: Io, say: (line: string) => void) {
@@ -202,12 +224,11 @@ export function runSupervisor(plan: Plan, io: Io): Promise<number> {
       say(
         `started serve, process ${String(started.pid)}${version === undefined ? '' : `, version ${version}`}`,
       )
-      let seen = ''
+      const accepting = lineSeen(ACCEPTING, LINE_LIMIT)
       started.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
         io.stdout(chunk)
         if (settle !== undefined || child !== started) return
-        seen = (seen + chunk).slice(-4096)
-        if (!ACCEPTING.test(seen)) return
+        if (!accepting(chunk)) return
         const timer = monotonicClock.after(plan.numbers['--stable-ms'])
         settle = timer
         void timer.promise.then(() => {

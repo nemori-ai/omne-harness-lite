@@ -8,11 +8,11 @@ import {
   selectCommandText,
   type CommandCallEncoding,
   type ToolDefinition,
+  INTENT_MAX_BYTES,
 } from '@omne-harness/tool-contract'
 import { readToolOperation, readToolRegistration } from '@omne-harness/tool-contract/binding'
 import {
   COMMAND_CALL_ENCODINGS,
-  INTENT_MAX_BYTES,
   commandArguments,
   commandGuide,
   commandExample,

@@ -36,8 +36,18 @@
    (runtime-lost); its first content cannot be ruled out, so the call ends
    with that failure and no further dispatch goes out.
 
-   So every call ends, whatever the store refuses, whatever the policy
-   answers and however often the process restarts, and the consumer is told. *)
+   Preparing the request of a dispatch can throw, before anything goes out. The driver stops and
+   the host runs it again, a bounded number of times in one process; the last time ends the
+   dispatch as failed and not sent, and brings the call to the policy point.
+
+   The stored rows of a call can become unreadable: they are there, and they do not read as what
+   was written. That is a fact, not a moment: no write of the driver and no push can go on, and
+   waking either again finds the same. So the first drive or push that meets it stops for good,
+   the startup scan wakes no such call, and a consumer that asks is told that the call is lost.
+
+   So every call whose rows read ends, whatever the store refuses, whatever the policy
+   answers and however often the process restarts, and the consumer is told the result, or that
+   the call is lost. *)
 EXTENDS Naturals
 
 CONSTANTS MaxBatches,   \* batches of output the supplier sends
@@ -53,7 +63,12 @@ CONSTANTS MaxBatches,   \* batches of output the supplier sends
           ResendNoWake,        \* negative control: the saved decision to send again does not run the driver
           MaxCrashes,          \* how many times the process may crash
           ScanSkipsUnsettled,  \* negative control: the startup scan wakes no call that is not settled
-          ResendAfterLost      \* negative control: a dispatch whose transport was lost is retried
+          ResendAfterLost,     \* negative control: a dispatch whose transport was lost is retried
+          MayDamage,           \* whether the stored rows of the call may become unreadable
+          UnreadableRewakes,   \* negative control: an unreadable row is taken for a store that cannot answer now (the defect)
+          UnreadableUntold,    \* negative control: the consumer that asks gets no answer for an unreadable row
+          MaxThrows,           \* how many times preparing one request may throw in one process; 0: it never throws
+          ThrowsForever        \* negative control: a prepare that threw is always run again (the defect)
 
 VARIABLES phase,     \* "accepted", "prepared", "receiving", "deciding", "ending", "settled"
           outcome,   \* "none", "completed", "failed", "interrupted": the terminal in the store
@@ -72,19 +87,23 @@ VARIABLES phase,     \* "accepted", "prepared", "receiving", "deciding", "ending
           resends,    \* sends again without reasoning state so far
           crashes,    \* crashes so far
           live,       \* whether the transport of the dispatch in flight still runs in this process
-          lostAt      \* the dispatch whose transport was lost, numbered as dispatches; 0 when none
+          lostAt,     \* the dispatch whose transport was lost, numbered as dispatches; 0 when none
+          throws,     \* times the prepare of this dispatch threw in this process
+          rows        \* "whole", "unreadable": the stored rows of the call; "told": unreadable, and the consumer was told
 
 vars == <<phase, outcome, batches, sent, driver, woken, cancelled, delivered, unknowns,
-          dispatches, retry, due, carried, rejected, resends, crashes, live, lostAt>>
+          dispatches, retry, due, carried, rejected, resends, crashes, live, lostAt,
+          throws, rows>>
 
 Init == /\ phase = "accepted" /\ outcome = "none" /\ batches = 0 /\ sent = FALSE
         /\ driver = "idle" /\ woken = TRUE /\ cancelled = FALSE /\ delivered = FALSE
         /\ unknowns = 0 /\ dispatches = 0 /\ retry = "none" /\ due = FALSE
         /\ carried \in BOOLEAN /\ rejected = FALSE /\ resends = 0
-        /\ crashes = 0 /\ live = FALSE /\ lostAt = 0
+        /\ crashes = 0 /\ live = FALSE /\ lostAt = 0 /\ throws = 0 /\ rows = "whole"
 
 Replay == <<carried, rejected, resends>>
 Restart == <<crashes, live, lostAt>>
+Whole == rows = "whole"
 
 (* The admission woke the driver; a cancel wakes it again. Nothing else does. *)
 Start == /\ driver \in {"idle", "stopped"} /\ woken /\ phase # "settled"
@@ -248,40 +267,74 @@ Crash == /\ crashes < MaxCrashes /\ phase # "settled" /\ driver # "down"
          /\ crashes' = crashes + 1 /\ driver' = "down" /\ woken' = FALSE /\ live' = FALSE
          /\ UNCHANGED <<phase, outcome, batches, sent, cancelled, delivered, unknowns,
                          dispatches, retry, due, lostAt>>
-    /\ UNCHANGED Replay
+    /\ UNCHANGED Replay /\ UNCHANGED rows /\ throws' = 0
 
-(* The next start scans the store and wakes every call that is not settled. *)
+(* The next start scans the store and wakes every call that is not settled and whose rows read. *)
 Scan == /\ driver = "down"
-        /\ driver' = "idle" /\ woken' = ~ScanSkipsUnsettled
+        /\ driver' = "idle" /\ woken' = (~ScanSkipsUnsettled /\ (Whole \/ UnreadableRewakes))
         /\ UNCHANGED <<phase, outcome, batches, sent, cancelled, delivered, unknowns,
                         dispatches, retry, due>>
-    /\ UNCHANGED Replay /\ UNCHANGED Restart
+    /\ UNCHANGED Replay /\ UNCHANGED Restart /\ UNCHANGED <<throws, rows>>
 
 (* The dispatch was sent and its transport is gone: it ends failed as runtime-lost. Its first
    content cannot be ruled out, so the call ends with it. With the negative control it is taken
    as a failure before any content and brought to the policy point. *)
-RuntimeLost == /\ driver = "running" /\ phase = "receiving" /\ ~live
+RuntimeLost == /\ driver = "running" /\ phase = "receiving" /\ ~live /\ Whole
                /\ lostAt' = dispatches
                /\ IF ResendAfterLost
                     THEN /\ phase' = "deciding" /\ rejected' = FALSE /\ UNCHANGED outcome
                     ELSE /\ phase' = "ending" /\ outcome' = "failed" /\ UNCHANGED rejected
                /\ UNCHANGED <<batches, sent, driver, woken, cancelled, delivered, unknowns,
                                dispatches, retry, due, carried, resends, crashes, live>>
+               /\ UNCHANGED <<throws, rows>>
 
-(* The steps of one process leave the crash bookkeeping as it is; the send starts a transport. *)
-Kept(A) == A /\ UNCHANGED Restart
-Sent == Send /\ live' = TRUE /\ UNCHANGED <<crashes, lostAt>>
+(* Preparing the request threw: nothing left the process. The host runs the driver again; the
+   throw that reaches the bound ends the dispatch as not sent. *)
+Throw == /\ Whole /\ driver = "running" /\ phase = "prepared" /\ ~cancelled /\ throws < MaxThrows
+         /\ IF ThrowsForever \/ throws + 1 < MaxThrows
+              THEN /\ driver' = "stopped" /\ woken' = TRUE /\ UNCHANGED phase
+                   /\ throws' = IF ThrowsForever THEN throws ELSE throws + 1
+              ELSE /\ phase' = "deciding" /\ throws' = throws + 1 /\ UNCHANGED <<driver, woken>>
+         /\ UNCHANGED <<outcome, batches, sent, cancelled, delivered, unknowns, dispatches, retry,
+                         due, carried, resends, rows>>
+         /\ rejected' = FALSE /\ UNCHANGED Restart
+
+(* The stored rows of the call stop reading, at any moment before the consumer has the result. *)
+Damage == /\ MayDamage /\ Whole /\ ~delivered /\ rows' = "unreadable"
+          /\ UNCHANGED <<phase, outcome, batches, sent, driver, woken, cancelled, delivered,
+                          unknowns, dispatches, retry, due>>
+          /\ UNCHANGED Replay /\ UNCHANGED Restart /\ UNCHANGED throws
+
+(* The drive or the push that meets the unreadable rows ends, and nothing wakes the call again. *)
+Unreadable == /\ ~Whole /\ driver # "down" /\ (woken \/ driver = "running")
+              /\ driver' = "stopped" /\ woken' = UnreadableRewakes
+              /\ UNCHANGED <<phase, outcome, batches, sent, cancelled, delivered, unknowns,
+                              dispatches, retry, due>>
+              /\ UNCHANGED Replay /\ UNCHANGED Restart /\ UNCHANGED <<throws, rows>>
+
+(* The consumer asks whether the call is still advanced: nothing holds it and its rows do not read. *)
+Ask == /\ rows = "unreadable" /\ ~UnreadableUntold /\ driver \in {"idle", "stopped"} /\ ~woken
+       /\ rows' = "told"
+       /\ UNCHANGED <<phase, outcome, batches, sent, driver, woken, cancelled, delivered,
+                       unknowns, dispatches, retry, due>>
+       /\ UNCHANGED Replay /\ UNCHANGED Restart /\ UNCHANGED throws
+
+(* The steps of one process need rows that read and leave the crash bookkeeping as it is; the
+   send starts a transport. A new dispatch has thrown no time yet. *)
+Kept(A) == /\ Whole /\ A /\ UNCHANGED Restart /\ UNCHANGED rows
+           /\ throws' = IF dispatches' = dispatches THEN throws ELSE 0
+Sent == Whole /\ Send /\ live' = TRUE /\ UNCHANGED <<crashes, lostAt, throws, rows>>
 
 Next == Kept(Start \/ Cancel \/ Prepare \/ Preserve \/ Settle \/ Push
              \/ Yield \/ Position \/ Decide \/ Stop \/ Wait \/ Timer \/ Redispatch \/ Resend)
-        \/ Sent \/ Crash \/ Scan \/ RuntimeLost
+        \/ Sent \/ Throw \/ Crash \/ Scan \/ RuntimeLost \/ Damage \/ Unreadable \/ Ask
 Spec == Init /\ [][Next]_vars
           /\ WF_vars(Kept(Start)) /\ WF_vars(Kept(Prepare)) /\ WF_vars(Sent)
           /\ WF_vars(Kept(Settle)) /\ WF_vars(Kept(Push))
           /\ SF_vars(Kept(Preserve) /\ phase' # phase) /\ SF_vars(Kept(Preserve) /\ batches' # batches)
           /\ WF_vars(Kept(Yield)) /\ WF_vars(Kept(Position)) /\ WF_vars(Kept(Decide)) /\ WF_vars(Kept(Stop))
           /\ WF_vars(Kept(Timer)) /\ WF_vars(Kept(Redispatch)) /\ WF_vars(Kept(Resend))
-          /\ WF_vars(Scan) /\ WF_vars(RuntimeLost)
+          /\ WF_vars(Scan) /\ WF_vars(RuntimeLost) /\ WF_vars(Unreadable) /\ WF_vars(Ask)
 
 (* Safety. *)
 TerminalOnlyWhenEnding == (outcome # "none") => phase \in {"ending", "settled"}
@@ -302,7 +355,10 @@ NeverLost == lostAt = 0
 (* A retry record exists only from the policy point on. *)
 RetryOnlyFromPolicyPoint == retry # "none" => phase \in {"deciding", "ending", "settled"}
 
-(* Liveness: every call ends, and the consumer gets its result. *)
-CallEnds == <>(phase = "settled")
-ResultDelivered == <>delivered
+(* A result that was delivered is not told lost. *)
+ToldOnlyUndelivered == rows = "told" => ~delivered
+
+(* Liveness: every call whose rows read ends, and the consumer gets its result or is told it is lost. *)
+CallEnds == <>(phase = "settled" \/ ~Whole)
+ResultDelivered == <>(delivered \/ rows = "told")
 =============================================================================

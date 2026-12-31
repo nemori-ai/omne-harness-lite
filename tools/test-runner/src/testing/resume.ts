@@ -284,6 +284,7 @@ function composePlan(
     acceptance: pick('acceptance'),
     python: wholeScope.has('python') ? whole.python : since.python,
     ...(since.documentsOnly === undefined ? {} : { documentsOnly: since.documentsOnly }),
+    ...(since.formalModels === undefined ? {} : { formalModels: since.formalModels }),
     ...(testFiles === undefined ? {} : { testResume: { files: testFiles } }),
   }
 }

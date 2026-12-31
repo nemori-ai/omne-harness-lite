@@ -43,7 +43,7 @@ it('a loop reads what the producer of an input said, field by field, from the in
       value: { ...ordinaryInput('said-1', 'go'), said: SAID },
     }),
   )
-  await w.until(() => w.endedRuns().length === 1, 30_000)
+  await w.until(() => w.endedRuns().length === 1)
   const replies = (await w.modelView()).filter(message => message.role === 'assistant')
   expect(
     replies.map(message => message.blocks.map(block => ('text' in block ? block.text : ''))),

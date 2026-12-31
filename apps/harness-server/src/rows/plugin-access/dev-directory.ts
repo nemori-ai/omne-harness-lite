@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { watch } from 'node:fs'
 import { readdir, realpath } from 'node:fs/promises'
 import { join, sep } from 'node:path'
+import type { Cancel, TimeSource } from '@omne-harness/time-source'
 import { MANIFEST_FILE, judgePackage, readManifest } from '@omne-harness/plugin-protocol'
 import type {
   PluginSource,
@@ -24,7 +25,7 @@ export type Watch = (
   onError: (error: unknown) => void,
 ) => () => void
 
-const nodeWatch: Watch = (root, onEvent, onError) => {
+export const nodeWatch: Watch = (root, onEvent, onError) => {
   const watcher = watch(root, { recursive: true }, onEvent)
   watcher.on('error', onError)
   return () => watcher.close()
@@ -45,9 +46,6 @@ const ABSENT_PLUGIN: Absent = Object.freeze({ kind: 'absent', what: 'plugin' })
 const ABSENT_FILE: Absent = Object.freeze({ kind: 'absent', what: 'file' })
 
 const hidden = (name: string): boolean => name.startsWith('.')
-
-const now = (): number =>
-  /* wall-clock: operation-timing -- how long ago the directory was scanned, or a burst of file events began */ performance.now()
 
 const sha256 = (bytes: Uint8Array | string): string =>
   createHash('sha256').update(bytes).digest('hex')
@@ -196,6 +194,7 @@ const EMPTY: DevDirectorySource = {
 export function createDevDirectorySource(
   input: Readonly<{
     root: string | undefined
+    time: Pick<TimeSource, 'elapsed' | 'after'>
     warn: (line: string) => void
     io?: FileIo
     restMs?: number
@@ -203,7 +202,7 @@ export function createDevDirectorySource(
     scanned?: () => Promise<void>
   }>,
 ): DevDirectorySource {
-  const { root, warn } = input
+  const { root, time, warn } = input
   if (root === undefined) return EMPTY
   const reading: Reading = {
     io: input.io ?? nodeFileIo,
@@ -220,9 +219,10 @@ export function createDevDirectorySource(
   let warned = new Map<string, string>()
   let signature: string | undefined
   let readable = true
-  const fresh = (): boolean => readable && scanned === events && now() - scannedAt < round
+  const sinceScan = (): number => time.elapsed() - scannedAt
+  const fresh = (): boolean => readable && scanned === events && sinceScan() < round
   let queue: Promise<Scan> = Promise.resolve(last)
-  let quiet: ReturnType<typeof setTimeout> | undefined
+  let quiet: Cancel | undefined
   let unwatch: (() => void) | undefined
 
   const tell = (listener: () => void): void => {
@@ -235,15 +235,15 @@ export function createDevDirectorySource(
   const rescan = (): Promise<Scan> => {
     queue = queue.then(async () => {
       const seen = events
-      const startedAt = now()
+      const startedAt = time.elapsed()
       reading.visited.clear()
       const found = await scan(reading, root)
       await input.scanned?.()
-      round = Math.max(POLL_MS, POLL_SHARE * (now() - startedAt))
+      round = Math.max(POLL_MS, POLL_SHARE * (time.elapsed() - startedAt))
       for (const path of reading.known.keys())
         if (!reading.visited.has(path)) reading.known.delete(path)
       scanned = seen
-      scannedAt = now()
+      scannedAt = time.elapsed()
       for (const [name, fault] of found.faults)
         if (warned.get(name) !== fault)
           warn(`the plugin dev directory leaves out ${name}: ${fault}`)
@@ -261,16 +261,13 @@ export function createDevDirectorySource(
   let began: number | undefined
   const soon = (): void => {
     events += 1
-    const at = now()
+    const at = time.elapsed()
     const first = (began ??= at)
-    clearTimeout(quiet)
-    quiet = setTimeout(
-      () => {
-        began = undefined
-        void rescan()
-      },
-      Math.max(0, Math.min(QUIET_MS, first + MOST_WAIT_MS - at)),
-    )
+    quiet?.()
+    quiet = time.after(Math.max(0, Math.min(QUIET_MS, first + MOST_WAIT_MS - at)), () => {
+      began = undefined
+      void rescan()
+    })
   }
   try {
     unwatch = (input.watch ?? nodeWatch)(root, soon, error =>
@@ -279,17 +276,13 @@ export function createDevDirectorySource(
   } catch (error) {
     warn(`the plugin dev directory ${root} cannot be watched: ${String(error)}`)
   }
-  let poll: ReturnType<typeof setTimeout> | undefined
+  let poll: Cancel | undefined
   let closed = false
   const pollLater = (): void => {
     if (closed) return
-    poll = setTimeout(
-      () => {
-        const due = now() - scannedAt >= round
-        void (due ? rescan() : queue).then(pollLater, pollLater)
-      },
-      Math.max(50, round - (now() - scannedAt)),
-    )
+    poll = time.after(Math.max(50, round - sinceScan()), () => {
+      void (sinceScan() >= round ? rescan() : queue).then(pollLater, pollLater)
+    })
   }
   void rescan().then(pollLater, pollLater)
 
@@ -315,9 +308,9 @@ export function createDevDirectorySource(
       await queue
     },
     close() {
-      clearTimeout(quiet)
+      quiet?.()
       closed = true
-      clearTimeout(poll)
+      poll?.()
       unwatch?.()
       listeners.clear()
     },

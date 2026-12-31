@@ -17,7 +17,8 @@ export const terminalCommandSchema = z.strictObject({
 export type SettingsSqlTerminal = z.infer<typeof terminalSchema>
 export type SettingsSqlTerminalResult =
   | Readonly<{ kind: 'terminal'; terminal: SettingsSqlTerminal }>
-  | Readonly<{ kind: 'absent' | 'unavailable' | 'conflict' }>
+  | Readonly<{ kind: 'absent' | 'conflict' }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 export type SettingsSqlTerminalOptions = Readonly<{
   storage: SqlStorage
   domain: DomainRef

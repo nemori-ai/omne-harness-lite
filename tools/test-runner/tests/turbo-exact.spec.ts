@@ -87,7 +87,7 @@ const built = (
   ...over,
 })
 
-describe.skipIf(process.platform === 'win32')('scripts/turbo-exact.mjs', () => {
+describe('scripts/turbo-exact.mjs', { skip: process.platform === 'win32' }, () => {
   it('a cache hit leaves in the output directory exactly the files turbo recorded: files of an earlier layout go, with the directories they emptied', () => {
     const kept = [`${MEMBER}/dist/index.js`, `${MEMBER}/dist/deep/kept.js`]
     const stale = [`${MEMBER}/dist/cordis.js`, `${MEMBER}/dist/old/environment.js`]

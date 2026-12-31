@@ -229,7 +229,7 @@ async function quiet(w: W2World, execution: AgentExecutionId, commits: readonly 
       if ('ok' in read && read.ok.some(item => item.delivery.key.kind === 'result')) received += 1
     }
     return received >= w.modelCalls.length + w.tools.invoke.calls.length
-  }, 15_000)
+  })
 }
 
 // A draft kept ahead of its entry is one per pass, named by the revision that pass read and by what it holds (Agent
@@ -317,7 +317,7 @@ async function lostAfter(
     ...seated,
   })
   const after = landedOn(next)
-  await next.until(() => next.endedRuns().length === 1, 30_000)
+  await next.until(() => next.endedRuns().length === 1)
   const { settled } = await recordUntilSettled(next, execution)
   return {
     outcome: next.endedRuns()[0]?.outcome,
@@ -527,7 +527,7 @@ describe('AG-55: a Run already has its terminal, its execution record is still o
       await first.until(async () => {
         const read = await loopJournal(first).loadLoop(record)
         return 'ok' in read && read.ok.controls.some(control => control.command.kind === 'cancel')
-      }, 15_000)
+      })
 
       const { next, execution, attached } = await nextAfter(worlds, first, gone =>
         openProcess({ root, asked, lostContact: instance => instance === gone }),
@@ -538,7 +538,7 @@ describe('AG-55: a Run already has its terminal, its execution record is still o
         if ('failure' in read) return read.failure.kind === 'terminal'
         return read.ok.entries.some(entry => entry.kind === 'finished')
       }
-      const finished = await next.until(closing, 15_000).then(
+      const finished = await next.until(closing).then(
         () => true,
         () => false,
       )
@@ -630,7 +630,7 @@ describe('AG-55: a Run already has its terminal, its execution record is still o
     const first = await witnessed(root, never())
     await first.w.createSession('loop-terminal')
     await first.w.accept('in-1', 'what does the readme say')
-    await first.w.until(() => first.w.endedRuns().length === 1 && first.heard.count === 1, 30_000)
+    await first.w.until(() => first.w.endedRuns().length === 1 && first.heard.count === 1)
     expect(await first.w.lastOutcome()).toBe('completed')
     // Ended and not settled: a read of the record answers it, with the end, and not that it is over.
     const owed = { ...first.w.agentAccess, execution: await first.w.execution() }

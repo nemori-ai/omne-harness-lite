@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, posix } from 'node:path'
 import { linesArgument, type ReadingConfig } from './config.ts'
+import { guardsOf, testsIn, type Guard } from './guards.ts'
 import { EXACT_BUILD, pqwScripts, slugOf } from './locations.ts'
-import type { ChangedMember, Grouping } from './members.ts'
+import { needsCoverage, type ChangedMember, type Grouping } from './members.ts'
 import type { Executor, Outcome } from './process.ts'
 
 export type Tier = 'fast' | 'slow'
@@ -13,7 +14,21 @@ export function buildArgs(names: readonly string[]): string[] {
   return [...EXACT_BUILD, '--output-logs=errors-only', ...names.map(name => `--filter=${name}...`)]
 }
 
-export function coverageArgs(tier: Tier, reportsDirectory: string, workers: number): string[] {
+const OWN_SOURCES = ['--coverage.include=src/**', '--coverage.include=dist/**/*.js']
+
+/** The sources of another member, and its build, which the source maps lead back to them. */
+const sourcesOf = (member: string) => [
+  '--coverage.allowExternal',
+  `--coverage.include=**/${member}/src/**`,
+  `--coverage.include=**/${member}/dist/**/*.js`,
+]
+
+export function coverageArgs(
+  tier: Tier,
+  reportsDirectory: string,
+  workers: number,
+  sources: readonly string[] = OWN_SOURCES,
+): string[] {
   return [
     'exec',
     'vitest',
@@ -24,8 +39,7 @@ export function coverageArgs(tier: Tier, reportsDirectory: string, workers: numb
     '--coverage.enabled',
     '--coverage.provider=v8',
     '--coverage.reporter=lcovonly',
-    '--coverage.include=src/**',
-    '--coverage.include=dist/**/*.js',
+    ...sources,
     '--coverage.reportOnFailure',
     `--coverage.reportsDirectory=${reportsDirectory}`,
     '--typecheck.enabled=false',
@@ -65,6 +79,18 @@ export function ranRecords(reports: readonly string[]): string[] {
       .map(item => item.text)
       .join(''),
   )
+}
+
+/** The records of the guarded files, named as the member that holds them names them. */
+export function guardedRecords(report: string, guard: Guard, member: string): string {
+  return recordsOf(report)
+    .flatMap(({ file, text }) => {
+      const path = file === null ? '' : posix.join(guard.member, file)
+      return guard.files.includes(path)
+        ? [text.replace(/^SF:.*$/mu, `SF:${path.slice(member.length + 1)}`)]
+        : []
+    })
+    .join('')
 }
 
 /** Writes beside each report the records of the files its tier ran, and answers those paths. */
@@ -144,6 +170,7 @@ export interface MetricsContext {
   readonly config: ReadingConfig
   readonly outDir: string
   readonly workers: number
+  readonly guards: readonly Guard[]
   readonly exec: Executor
 }
 
@@ -166,18 +193,44 @@ export async function measureMember(
   mkdirSync(dir, { recursive: true })
   const lcovs: string[] = []
   const failedTiers: string[] = []
-  if (member.testable)
-    for (const tier of tiersOf(context.full)) {
-      const reports = join(dir, tier)
-      const outcome = await context.exec({
-        command: 'pnpm',
-        args: coverageArgs(tier, reports, context.workers),
-        cwd: join(context.root, member.path),
-      })
-      writeLog(join(dir, `${tier}.vitest.log`), outcome)
-      if (outcome.code !== 0) failedTiers.push(`${tier} 退出 ${outcome.code ?? '信号'}`)
-      if (existsSync(join(reports, 'lcov.info'))) lcovs.push(join(reports, 'lcov.info'))
+  const cover = async (
+    label: string,
+    slot: string,
+    cwd: string,
+    args: (to: string) => string[],
+  ) => {
+    const reports = join(dir, slot)
+    const outcome = await context.exec({
+      command: 'pnpm',
+      args: args(reports),
+      cwd: join(context.root, cwd),
+    })
+    writeLog(join(dir, `${slot}.vitest.log`), outcome)
+    if (outcome.code !== 0) failedTiers.push(`${label} 退出 ${outcome.code ?? '信号'}`)
+    const lcov = join(reports, 'lcov.info')
+    if (!existsSync(lcov)) {
+      failedTiers.push(`${label} 没有写出 lcov`)
+      return undefined
     }
+    lcovs.push(lcov)
+    return lcov
+  }
+  if (needsCoverage(member))
+    for (const tier of tiersOf(context.full))
+      await cover(tier, tier, member.path, to => coverageArgs(tier, to, context.workers))
+  for (const [at, guard] of guardsOf(context.guards, member).entries()) {
+    const lcov = await cover(
+      `守护用例 ${guard.member} ${guard.tier}`,
+      `guard-${String(at)}`,
+      guard.member,
+      to => [
+        ...coverageArgs(guard.tier, to, context.workers, sourcesOf(member.path)),
+        ...testsIn(guard),
+      ],
+    )
+    if (lcov !== undefined)
+      writeFileSync(lcov, guardedRecords(readFileSync(lcov, 'utf8'), guard, member.path))
+  }
   const given = writeRanRecords(lcovs)
   const json = join(context.outDir, `${slug}.metrics.json`)
   const outcome = await context.exec({
@@ -216,9 +269,14 @@ function scopeLines(
   functions: readonly PqwFunction[],
 ): string[] {
   const { warn, alert } = context.config.cyclomatic
+  const sameSource = grouping.members.filter(member => member.testable && !needsCoverage(member))
+  const skipped =
+    sameSource.length === 0
+      ? ''
+      : `（没改源码、没跑覆盖率：${sameSource.map(member => member.path).join('、')}）`
   return [
     `结构读数 ${short(context.head)}${context.dirty ? '（工作树不干净）' : ''} · 基线 ${short(context.base)} · ${context.full ? '快慢两层' : '快层'} · 圈复杂度与 CRAP 线 warn ${warn}／alert ${alert}`,
-    `范围：改动成员 ${grouping.members.length} 个、改动函数 ${functions.length} 个${grouping.outside.length === 0 ? '' : `；成员外改动 ${grouping.outside.length} 个文件，只量复杂度`}`,
+    `范围：改动成员 ${grouping.members.length} 个${skipped}、改动函数 ${functions.length} 个${grouping.outside.length === 0 ? '' : `；成员外改动 ${grouping.outside.length} 个文件，只量复杂度`}`,
   ]
 }
 
@@ -248,7 +306,7 @@ function problemLines(readings: readonly MemberReading[]): string[] {
     ...(failedTests.length === 0
       ? []
       : [
-          `覆盖率那趟测试没通过：${failedTests.map(r => `${r.member}（${r.failedTiers.join('，')}）`).join('、')}`,
+          `覆盖率那趟有问题：${failedTests.map(r => `${r.member}（${r.failedTiers.join('，')}）`).join('、')}`,
         ]),
     ...(untested.length === 0
       ? []

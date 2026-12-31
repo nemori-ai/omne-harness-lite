@@ -65,9 +65,9 @@ import type {
   SessionCommand,
   SessionTransactionPort,
 } from './ports.ts'
-import { decide, commandDigest } from './decide.ts'
-import { deliveryReads } from './decide-delivery.ts'
-import { ingressReads } from './decide-withdrawal.ts'
+import { commandDigest } from './command-digest.ts'
+import { decide } from './decide.ts'
+import { keptReads } from './kept-reads.ts'
 import { judgeCompletion, type OperationRecord } from './judgments.ts'
 import { resultOf, type Recall } from './testing-results.ts'
 import {
@@ -97,6 +97,7 @@ import { digestSessionEntries, projectSessionEntries } from './entries-interpret
 import { admittedInputs, inputScope, withInputs } from './testing-inputs.ts'
 import { inputSourceName } from './input-sources.ts'
 import { selectionCases } from './testing-selections.ts'
+import { callAnswerCases } from './testing-call-answers.ts'
 import { testingWriter, type TestingWriterOptions } from './testing-sources.ts'
 import { digestSessionLog, executionReadThrough } from './log-interpretation.ts'
 import type {
@@ -387,7 +388,6 @@ function sameCheckedCommand(left: SessionCommand, right: SessionCommand): boolea
     return { kind: command.kind, input } as SessionCommand
   }
   return (
-    left.kind === right.kind &&
     left.input.operation === right.input.operation &&
     commandDigest(strip(left)) === commandDigest(strip(right))
   )
@@ -567,8 +567,7 @@ export function createMemorySessionTransactionPair<P>(
         ...relatedReads(stores, keyOf, command),
         ...forks.reads(started),
         ...forks.contextReads(store, key.ok, command),
-        ...deliveryReads(command, input => store?.inputs.get(input)?.message),
-        ...ingressReads(command, store?.operations, store?.entries),
+        ...keptReads(command, store),
         intakeLimits,
         ...(material === undefined ? {} : { history: material.reads }),
         ...(frozen === undefined ? {} : { frozenReceipt: frozen.record.receipt }),
@@ -2182,7 +2181,7 @@ export function sessionTransactionsConformance<P>(): readonly ConformanceCase<
       },
     ),
 
-    ...selectionCases<P>(scene),
+    ...[selectionCases<P>, callAnswerCases<P>].flatMap(casesOf => casesOf(scene)),
   ]
 }
 

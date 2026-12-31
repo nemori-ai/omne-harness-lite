@@ -345,7 +345,7 @@ export const humanInterventionProtocol = defineProtocol({
       body: ruleCodec(submission),
       outcomes: {
         succeeded: ruleCodec(replyResult),
-        invalid: empty,
+        invalid: ruleCodec(object({ reason: { rule: text, optional: true, since: 2 } })),
         limited,
         conflict: empty,
       },

@@ -6,16 +6,17 @@ import { MODELS_ASKER_CONSUMER, MODELS_CONSUMER } from '@omne-harness/model-tool
 import { z } from 'zod'
 import { executionHost, sandboxRowsOf } from './operator-execution.ts'
 import { pathsOf, type ServerLocations } from './locations.ts'
-import {
-  isSecretName,
-  type ExternalRowSetting,
-  type ModelRequestSettings,
-  type ServerSettings,
-  type StorageLimits,
+import type {
+  ExternalRowSetting,
+  ModelRequestSettings,
+  ServerSettings,
+  StorageLimits,
 } from './settings.ts'
+import { shellArguments, shellEnvironment } from './shell-defaults.ts'
 import { DEFAULT_COMPACTION_BINDING } from '../assembly/compaction-provider.ts'
 import { HANDOFF, MAX_LOOP_CALLS } from '../assembly/run-length.ts'
 import { SEARCH_RANKING } from '../entry/search-ranking.ts'
+import { longestPageTurnMs } from '../model/page-turn.ts'
 import { VECTOR_BYTES_OF_A_CALL } from '../model/vector-bytes.ts'
 import { mediaConfig, publishMaxBytesOf } from '../rows/media/config.ts'
 
@@ -245,6 +246,7 @@ export const LOCAL_CONCURRENT_MODEL_CALLS = 20
 export const LIVE_OPEN_MS = 15_000
 
 const STORAGE_LOCK_WAIT_MS = 5000
+const STORAGE_READ_RUN_MS = 2000
 export const STORAGE_WRITER_MIN_STAY_MS = 60_000
 const STORAGE_WORKERS = 32
 const OWNER_WRITER_THREADS = 8
@@ -274,7 +276,11 @@ const MODEL_HOST = {
     outputBatchDelayMs: 100,
     observerBufferBytes: 65_536,
     observerCheckIntervalMs: 25,
-    readIdleMs: 1000,
+    readIdleMs: longestPageTurnMs({
+      lockWaitMs: STORAGE_LOCK_WAIT_MS,
+      readQueueTimeoutMs: LOCAL_READ_WAIT_MS,
+      readObservationMs: STORAGE_READ_RUN_MS,
+    }),
     resultPageTargetBytes: 4096,
     keepAlive: { marginMs: 120_000, spareMs: 15_000, most: 19 },
   },
@@ -373,6 +379,7 @@ function modelRecords(combinationVersion: string, requests: ModelRequestSettings
     initial: { maxBindings: 4 },
     sendStage: {
       warmFirst: { waitMs: 5000 },
+      prepareAttempts: 3,
       profiles: {
         retryPolicy: PROFILES.retryPolicy,
         compactionTriggerPercent: PROFILES.compactionTriggerPercent,
@@ -422,7 +429,7 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
     maxReadInputBytes: 262_144,
     maxReadResultBytes: 20_971_520,
     globalReadResultBytes: 268_435_456,
-    readObservationMs: 2000,
+    readObservationMs: STORAGE_READ_RUN_MS,
     readerIdleMs: 30_000,
     writerIdleMs: THREAD_IDLE_MS,
     writerMinStayMs: STORAGE_WRITER_MIN_STAY_MS,
@@ -453,65 +460,6 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
 
 export function storageCloseDeadlineMs(shutdownDeadlineMs: number): number {
   return shutdownDeadlineMs - Math.min(1000, Math.floor(shutdownDeadlineMs / 2))
-}
-
-const POWERSHELL_ARGS = ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command'] as const
-
-export const WINDOWS_POWERSHELL_PRELUDE = [
-  '$omneUtf8 = New-Object System.Text.UTF8Encoding $false',
-  '[Console]::InputEncoding = $omneUtf8',
-  '[Console]::OutputEncoding = $omneUtf8',
-  '$OutputEncoding = $omneUtf8',
-  "$PSDefaultParameterValues['Get-Content:Encoding'] = 'UTF8'",
-  "$PSDefaultParameterValues['Select-String:Encoding'] = 'UTF8'",
-  'Remove-Variable omneUtf8',
-  '',
-].join('; ')
-
-const WINDOWS_POWERSHELL_ARGS = [
-  '-NoLogo',
-  '-NoProfile',
-  '-NonInteractive',
-  '-ExecutionPolicy',
-  'Bypass',
-  '-Command',
-  WINDOWS_POWERSHELL_PRELUDE,
-] as const
-
-export function shellArguments(platform: NodeJS.Platform, executable: string): readonly string[] {
-  const name = pathsOf(platform)
-    .basename(executable)
-    .toLowerCase()
-    .replace(/\.exe$/, '')
-  if (name !== 'powershell' && name !== 'pwsh') return ['-c']
-  return platform === 'win32' ? WINDOWS_POWERSHELL_ARGS : POWERSHELL_ARGS
-}
-
-const NOBODY_AT_GIT = { GIT_PAGER: 'cat', GIT_EDITOR: 'true', GIT_TERMINAL_PROMPT: '0' } as const
-
-export function shellEnvironment(
-  platform: NodeJS.Platform,
-  saved: Readonly<Record<string, string>>,
-  hostFilesDir: string,
-): Record<string, string> {
-  const kept = Object.fromEntries(Object.entries(saved).filter(([name]) => !isSecretName(name)))
-  if (platform !== 'win32')
-    return {
-      PAGER: 'cat',
-      ...NOBODY_AT_GIT,
-      PATH: '/usr/bin:/bin',
-      ...kept,
-      TMPDIR: hostFilesDir,
-    }
-  const systemRoot = kept['SystemRoot'] ?? 'C:\\Windows'
-  return {
-    ...NOBODY_AT_GIT,
-    SystemRoot: systemRoot,
-    WINDIR: systemRoot,
-    ...kept,
-    TEMP: hostFilesDir,
-    TMP: hostFilesDir,
-  }
 }
 
 export const LOCAL_TOOL_RESULT_BYTES = 1_048_576

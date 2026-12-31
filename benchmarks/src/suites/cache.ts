@@ -9,7 +9,7 @@ import {
   type Suite,
 } from '@omne-harness/perf-harness'
 import { coverageGate } from '../coverage.ts'
-import { clientOf, goalOf, type Client, type UsageRecord } from '../driver/client.ts'
+import { NotDone, clientOf, goalOf, type Client, type UsageRecord } from '../driver/client.ts'
 import { startLab, type Lab, type StepLine } from '../driver/lab.ts'
 import { onePagePdf } from '../driver/media.ts'
 import { noisePng } from '../driver/png.ts'
@@ -100,6 +100,11 @@ export type ScenarioRun = Readonly<{
   shared?: 'once' | 'each'
   /** How many keep-alives it is there to make; absent: none. */
   keeps?: number
+  /**
+   * The request of its own chain, counted from 0, from which on they hold what a tool printed after real time
+   * passed on it: how long it ran is in their text, and their length moves with it.
+   */
+  timed?: number
 }>
 
 export type CacheRun = Readonly<{
@@ -135,6 +140,7 @@ const LABELS: Readonly<Record<Event, string>> = {
   expired: 'past the lifetime',
   'tools-changed': 'the tools changed',
   'system-changed': 'the system prompt changed',
+  'effort-changed': 'the reasoning effort changed',
   spliced: 'the history was rewritten midway',
   'expired+tools-changed': 'past the lifetime, and the tools changed',
   'expired+system-changed': 'past the lifetime, and the system prompt changed',
@@ -381,23 +387,12 @@ function wireGate(scenario: string, placed: Placed): Judgment {
   }
 }
 
-const HEAD_REMINDER = {
-  card: '#2183',
-  reason:
-    'a reminder at the head of the history is counted into the system layer of the wire, so a compaction that replaces it leaves the system layer changed with no reason for it',
-}
-
 /** The gates of one request: four counts where the upstream caches by marks, two where it caches by itself. */
 function requestGates(scenario: string, placed: Placed, marks: boolean): Judgment {
   if (marks) return countGates(scenario, placed)
   const [counted, wire] = [countGates(scenario, placed, UNEXPLAINED), wireGate(scenario, placed)]
-  const moved =
-    placed.event === 'rewritten' && placed.continued?.fixed !== placed.request.sent.fixed
   return {
-    gates: [
-      ...counted.gates.map(gate => (moved ? { ...gate, known: HEAD_REMINDER } : gate)),
-      ...wire.gates,
-    ],
+    gates: [...counted.gates, ...wire.gates],
     controls: [...counted.controls, ...wire.controls],
   }
 }
@@ -463,9 +458,20 @@ export function keptGates(scenario: ScenarioRun): readonly Gate[] {
   return [counted, ...each]
 }
 
+const ACCOUNTS_GATE = /^the accounts of (.+) are those of the requests the gateway saw$/su
+export const accountsGate = (scenario: string): string =>
+  `the accounts of ${scenario} are those of the requests the gateway saw`
+
+/** The scenarios of a result whose two books do not agree, each with how: their readings are no measurement. */
+export const apartIn = (gates: readonly Gate[]): string[] =>
+  gates.flatMap(({ name, state, detail }) => {
+    const scenario = ACCOUNTS_GATE.exec(name)?.[1]
+    return scenario === undefined || state === 'pass' ? [] : [`${scenario} (${detail})`]
+  })
+
 function scenarioGates(scenario: ScenarioRun, marks: boolean): Judgment {
   const placed = placedIn(scenario)
-  const name = `the accounts of ${scenario.name} are those of the requests the gateway saw`
+  const name = accountsGate(scenario.name)
   if (typeof placed === 'string')
     return {
       gates: [{ name, from: BOOKS, state: 'blocked', detail: placed }],
@@ -507,23 +513,30 @@ function scenarioGates(scenario: ScenarioRun, marks: boolean): Judgment {
   }
 }
 
-const count = (name: string, value: number): Reading => ({
-  name,
-  kind: 'count',
-  unit: 'tokens',
-  value,
-})
-
 function readingsOf(scenario: ScenarioRun): readonly Reading[] {
   const measured = scenario.chains.flatMap(chain =>
     chain.requests.flatMap(({ account, sent }, index) =>
       account.cache === null
         ? []
-        : [{ account, sent, cache: account.cache, at: atOf(chain.name, index) }],
+        : [
+            {
+              account,
+              sent,
+              cache: account.cache,
+              at: atOf(chain.name, index),
+              isTimed: chain.name === MAIN && index >= (scenario.timed ?? Infinity),
+            },
+          ],
     ),
   )
-  const each = measured.flatMap(({ account, sent, cache, at: request }) => {
+  const each = measured.flatMap(({ account, sent, cache, at: request, isTimed }) => {
     const at = `${scenario.name}, ${request}`
+    const count = (name: string, value: number): Reading => ({
+      name,
+      kind: isTimed ? 'clocked' : 'count',
+      unit: 'tokens',
+      value,
+    })
     return [
       count(`tokens of the request, ${at}`, sent.tokens),
       count(`cache read, ${at}`, cache.read),
@@ -687,15 +700,15 @@ const long = (count: number): Act[] =>
 const FORKED = 'This session is forked from the dispatching session'
 const CHILD = 'child'
 const ROUND_MARKS = roundMark(0).replace(/[0-9]+$/u, '')
-/** The dispatch of a forked session: under the definition of the dispatching session, or under the one named. */
-const spawnOf = (agent?: string): Call => ({
+/** The dispatch of a forked session: under the definition and the effort of the dispatching session, or under what is named. */
+const spawnOf = (named: Readonly<{ agent?: string; effort?: string }> = {}): Call => ({
   tool: 'Agents',
   arguments: {
     command: 'dispatch',
     intent: 'hand one piece of work to a forked agent',
     params: {
       mode: 'spawn',
-      ...(agent === undefined ? {} : { agent }),
+      ...named,
       instruction: 'Reply with the single word done.',
     },
   },
@@ -940,10 +953,23 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
     // Another definition has other tools: this loss is what naming it costs, and it stays. It is the one
     // scenario that walks to the reason `tool-set`.
     acts: [
-      round({ steps: [[spawnOf('general-purpose')]] }, { chain: CHILD, event: 'tools-changed' }),
+      round(
+        { steps: [[spawnOf({ agent: 'general-purpose' })]] },
+        { chain: CHILD, event: 'tools-changed' },
+      ),
     ],
     reaches: [LABELS['tools-changed']],
     reasons: ['tool-set'],
+  },
+  {
+    name: 'fork under another effort',
+    // The upstream keeps the history of each effort apart. The first request of the fork begins with all its source
+    // sent and reads the two layers alone. This loss is what naming an effort costs, and it stays.
+    acts: [
+      round({ steps: [[spawnOf({ effort: 'low' })]] }, { chain: CHILD, event: 'effort-changed' }),
+    ],
+    reaches: [LABELS['effort-changed']],
+    reasons: ['effort-changed'],
   },
   {
     name: 'model switch',
@@ -1364,7 +1390,8 @@ const VOCABULARY: Vocabulary = {
   apart: APART,
   // The shortest retention measured of a model the release turns on is 20 minutes: the wait that must stay within one is shorter even on an upstream that caches by itself.
   within: engine => (engine === 'automatic' ? '10s' : '30m'),
-  fork: (agent, event) => round({ steps: [[spawnOf(agent)]] }, { chain: CHILD, event }),
+  fork: (agent, event) =>
+    round({ steps: [[spawnOf(agent === undefined ? {} : { agent })]] }, { chain: CHILD, event }),
   together: round({ steps: [TOGETHER.map(delegateOf)] }, ...TOGETHER.map(togetherOf)),
   goal: { kind: 'goal', examiner: { chain: EXAMINER, event: 'first' } },
   guidance: {
@@ -1507,26 +1534,42 @@ export function measuredOf(run: CacheRun): Measured {
   }
 }
 
-/** The accounts of a session once there is one for every request the gateway saw, or what there is when the wait runs out. A request the upstream refused (null) has an account that is never measured. */
-async function accountsOf(
-  client: Pick<Client, 'usage'>,
+type Warm = ReturnType<Seen['kept']>
+/** The two books of a chain, read together: the requests and keep-alives of the gateway, the accounts of the product. */
+type Books = Readonly<{
+  sent: readonly (Sent | null)[]
+  warm: Warm
+  accounts: readonly UsageRecord[]
+  kept: readonly UsageRecord[]
+}>
+
+/** One account for every request and every keep-alive, each measured. A request the upstream refused (null) has an account that is never measured. */
+const agree = ({ sent, warm, accounts, kept }: Books): boolean =>
+  accounts.length === sent.length &&
+  kept.length === warm.length &&
+  kept.every(account => account.cache !== null) &&
+  accounts.every((account, at) => sent[at] === null || account.cache !== null)
+
+/**
+ * The two books once they agree and a second reading found them no longer, or what there is when the wait runs
+ * out. Both are read each time: a request may reach the one before the other, whichever is asked first.
+ */
+async function booksOf(
+  walk: Pick<Walk, 'client' | 'accountsMs'>,
   session: string,
-  sent: readonly (Sent | null)[],
-  waitMs: number,
-  kept = 0,
-): Promise<Readonly<{ accounts: readonly UsageRecord[]; kept: readonly UsageRecord[] }>> {
-  const deadline = performance.now() + waitMs
+  gateway: () => Pick<Books, 'sent' | 'warm'>,
+): Promise<Books> {
+  const deadline = performance.now() + walk.accountsMs
+  let agreedOn: number | undefined
   for (;;) {
-    const all = await client.usage(session)
-    const accounts = all.filter(account => account.keepAlive !== true)
-    const warm = all.filter(account => account.keepAlive === true)
-    // A keep-alive is waited for as a request is: until the product has given the account of what it read.
-    const settled =
-      accounts.length >= sent.length &&
-      warm.length >= kept &&
-      warm.every(account => account.cache !== null) &&
-      accounts.every((account, at) => sent[at] === null || account.cache !== null)
-    if (settled || performance.now() > deadline) return { accounts, kept: warm }
+    const all = await walk.client.usage(session)
+    const books: Books = {
+      ...gateway(),
+      accounts: all.filter(account => account.keepAlive !== true),
+      kept: all.filter(account => account.keepAlive === true),
+    }
+    if ((agree(books) && agreedOn === all.length) || performance.now() > deadline) return books
+    agreedOn = agree(books) ? all.length : undefined
     await new Promise(done => setTimeout(done, ACCOUNTS_POLL_MS))
   }
 }
@@ -1618,30 +1661,30 @@ async function chainOf(
   given: Readonly<{
     name: string
     session: string | undefined
-    /** What the gateway saw of each request, in order; null for one the upstream refused. */
-    sent: readonly (Sent | null)[]
+    /** What the gateway saw by now of each request, in order; null for one the upstream refused. */
+    sent: () => readonly (Sent | null)[]
     continues: number | null
     events: Readonly<Record<number, Event>>
     refusals?: readonly number[]
     waits?: readonly number[]
     compacted?: readonly number[]
     together?: true
-    kept?: ReturnType<Seen['kept']>
+    kept?: () => Warm
     /** Where the session of this chain is not there: what the walk was still waiting for when it gave up. */
     why?: string
   }>,
 ): Promise<ChainRun> {
-  const { name, sent, continues, events } = given
+  const { name, continues, events } = given
   const waits = given.waits === undefined || given.waits.length === 0 ? {} : { waits: given.waits }
-  const warm = given.kept ?? []
-  const read =
+  const gateway = () => ({ sent: given.sent(), warm: given.kept?.() ?? [] })
+  const books: Books =
     given.session === undefined
-      ? { accounts: [], kept: [] }
-      : await accountsOf(walk.client, given.session, sent, walk.accountsMs, warm.length)
-  const { accounts } = read
+      ? { ...gateway(), accounts: [], kept: [] }
+      : await booksOf(walk, given.session, gateway)
+  const { sent, warm, accounts } = books
   // A keep-alive the gateway saw and the product gave no account of stays, with none: its gate then says so.
   const kept = warm.flatMap((each, at): Kept[] => {
-    const account = read.kept[at]
+    const account = books.kept[at]
     return account === undefined ? [] : [{ ...each, account }]
   })
   const at = name === MAIN ? '' : `${name}: `
@@ -1675,11 +1718,11 @@ async function chainOf(
     ...(given.compacted === undefined || given.compacted.length === 0
       ? {}
       : { compacted: given.compacted }),
-    ...(warm.length === 0 && read.kept.length === 0 ? {} : { kept }),
-    ...(warm.length === read.kept.length
+    ...(warm.length === 0 && books.kept.length === 0 ? {} : { kept }),
+    ...(warm.length === books.kept.length
       ? {}
       : {
-          mismatch: `${at}${String(warm.length)} keep-alives at the gateway, ${String(read.kept.length)} in the accounts`,
+          mismatch: `${at}${String(warm.length)} keep-alives at the gateway, ${String(books.kept.length)} in the accounts`,
         }),
     ...(fault === undefined ? {} : { mismatch: fault }),
   }
@@ -1772,6 +1815,8 @@ type Acted = Readonly<{
   waits: readonly number[]
   dispatched: readonly Dispatched[]
   examined: readonly Examined[]
+  /** The first request after a tool was held while real time passed. */
+  timed?: number
 }>
 
 /** The request lines of the gateway since a session was opened, by the chain each belongs to. */
@@ -1884,6 +1929,7 @@ async function acted(walk: Walk, session: string, doing: Doing, seen: Seen): Pro
   const dispatched: Dispatched[] = []
   const examined: Examined[] = []
   let rounds = 0
+  let timed: number | undefined
   for (const act of walk.scenario.acts) {
     if (act.kind === 'wait') await walk.lab.skip(act.duration)
     if (act.kind === 'files') written(walk, act)
@@ -1898,11 +1944,23 @@ async function acted(walk: Walk, session: string, doing: Doing, seen: Seen): Pro
     if (act.kind === 'round' && act.refused === true) refusals.push(seen.answered(MAIN).length)
     if (act.kind !== 'round') continue
     // The request after the held tool is the second of the round.
-    if (act.held?.makes !== undefined) events[seen.answered(MAIN).length + 1] = act.held.makes
+    if (act.held !== undefined) {
+      const after = seen.answered(MAIN).length + 1
+      timed ??= after
+      if (act.held.makes !== undefined) events[after] = act.held.makes
+    }
     rounds += 1
     dispatched.push(...(await rounded(walk, session, act, walk.roundsBefore + rounds, doing, seen)))
   }
-  return { rounds, events, refusals, waits, dispatched, examined }
+  return {
+    rounds,
+    events,
+    refusals,
+    waits,
+    dispatched,
+    examined,
+    ...(timed === undefined ? {} : { timed }),
+  }
 }
 
 /** Refuses a walk in which what the scenario is there for did not happen, or a request found no step of the script. */
@@ -1932,13 +1990,13 @@ async function chainsOf(
   const main = await chainOf(walk, {
     name: MAIN,
     session,
-    sent: seen.sent(MAIN),
+    sent: () => seen.sent(MAIN),
     continues: null,
     events: done.events,
     refusals: done.refusals,
     waits: done.waits,
     compacted: compactedIn(history),
-    kept: seen.kept(MAIN),
+    kept: () => seen.kept(MAIN),
   })
   const sessions = await sessionsOf(
     walk,
@@ -1954,7 +2012,7 @@ async function chainsOf(
       return chainOf(walk, {
         name: child.chain,
         session: sessions[index],
-        sent: seen.sent(child.chain),
+        sent: () => seen.sent(child.chain),
         continues: child.event === 'first' ? null : from,
         events: { 0: child.event },
         ...(child.together === true ? { together: true } : {}),
@@ -1966,7 +2024,7 @@ async function chainsOf(
       chainOf(walk, {
         name: child.chain,
         session: examiner,
-        sent: seen.sent(child.chain),
+        sent: () => seen.sent(child.chain),
         continues: null,
         events: { 0: child.event, ...child.later },
         ...(why === undefined ? {} : { why }),
@@ -2006,6 +2064,7 @@ export async function runScenario(
       reaches: scenario.reaches,
       ...(scenario.shared === undefined ? {} : { shared: scenario.shared }),
       ...(scenario.keeps === undefined ? {} : { keeps: scenario.keeps }),
+      ...(done.timed === undefined ? {} : { timed: done.timed }),
     },
     history,
   }
@@ -2052,6 +2111,17 @@ export function labsOf(scenarios: readonly Scenario[]): readonly LabOf[] {
   return [...labs.values()]
 }
 
+/** Whatever stopped a walk is told with what the server had said by then. */
+const toldBy =
+  (lab: Lab) =>
+  (failure: unknown): never => {
+    if (failure instanceof NotDone) throw failure
+    throw new NotDone(failure instanceof Error ? failure.message : String(failure), lab)
+  }
+
+/** Enough for what failed and for what the server said by then. */
+const WHY_KEPT = 10_000
+
 /** A scenario that could not be walked, told as one whose two books do not agree, with why. */
 const unwalked =
   (scenario: Scenario) =>
@@ -2064,7 +2134,7 @@ const unwalked =
           requests: [],
           continues: null,
           events: {},
-          mismatch: `it was not walked: ${String(failure instanceof Error ? failure.message : failure).slice(0, 300)}`,
+          mismatch: `it was not walked: ${String(failure instanceof Error ? failure.message : failure).slice(0, WHY_KEPT)}`,
         },
       ],
       reaches: scenario.reaches,
@@ -2095,7 +2165,7 @@ async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
       ...(held.warmFirstMs === undefined ? {} : { warmFirstMs: held.warmFirstMs }),
     })
     try {
-      const client = clientOf({ root: place.root, directory, server: lab.server })
+      const client = clientOf({ root: place.root, directory, lab })
       for (const scenario of held.scenarios) {
         const at = scenarios.indexOf(scenario)
         const walked = runScenario({
@@ -2109,7 +2179,7 @@ async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
           files: WORKSPACE_FILES,
           accountsMs: ACCOUNTS_MS,
           settleMs: SETTLE_MS,
-        })
+        }).catch(toldBy(lab))
         const settled =
           tier.keepsGoing === true ? await walked.catch(unwalked(scenario)) : await walked
         const { run, history } = settled

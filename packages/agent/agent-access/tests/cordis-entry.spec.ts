@@ -7,6 +7,8 @@ import { expect, it } from 'vitest'
 import { loopWorld, openOf } from './fixtures/loops.ts'
 import { TENANT, bodyOf, world } from './fixtures/world.ts'
 
+const cordisEntry = await import('@omne-harness/agent-access/cordis')
+
 class RecordingRegistry extends AccessRegistryService {
   readonly mounted: AccessContribution<AgentProtocol>[] = []
   mount(contribution: never): void {
@@ -19,8 +21,8 @@ class RecordingRegistry extends AccessRegistryService {
 
 const call = { principal: {}, messageId: 'm-1', signal: new AbortController().signal } as never
 
-it('the cordis entry gives the plugin factory and nothing else at run time', async () => {
-  const cordis = (await import('@omne-harness/agent-access/cordis')) as Record<string, unknown>
+it('the cordis entry gives the plugin factory and nothing else at run time', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis)).toEqual(['createAgentAccessPlugin'])
 })
 

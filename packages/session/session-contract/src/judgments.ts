@@ -174,6 +174,7 @@ export type DecideReads = Readonly<{
   /** The intake terms Session prepared for this commit, read from its guards. */
   intake?: IntakeTerms
   delivered?: readonly Readonly<{ input: InputId; message: Message }>[]
+  callAnswer?: import('./answered-call.ts').CallAnswer | null
 }>
 
 export const OFF_PATH_DIAGNOSTIC =
@@ -481,7 +482,7 @@ function runScope(
   }
 }
 
-// A background control of a call already in the background has nothing to send: its scope is empty.
+// A background control of a call already in the background has nothing to send; one of a call no longer out has nobody to answer it.
 function producerScope(
   snapshot: WorkSnapshot,
   producer: ProducerRef,
@@ -491,14 +492,15 @@ function producerScope(
     return { kind: 'invalid', reason: 'the session is archived' }
   if (!snapshot.consumptions.some(item => digestOf(item.binding.producer) === digestOf(producer)))
     return { kind: 'invalid', reason: 'the producer is not bound' }
+  const held =
+    kind === 'background-tool' &&
+    backgroundCalls(snapshot).some(item => digestOf(item) === digestOf(producer))
+  if (kind === 'background-tool' && !held && !producerOut(snapshot, producer))
+    return { kind: 'invalid', reason: 'the call has ended' }
   return {
     kind: 'scope',
     unassociatedWaiting: [],
-    producers:
-      kind === 'background-tool' &&
-      backgroundCalls(snapshot).some(item => digestOf(item) === digestOf(producer))
-        ? []
-        : [producer],
+    producers: held ? [] : [producer],
     revokes: [],
     cancelsRun: null,
     cascade: [],

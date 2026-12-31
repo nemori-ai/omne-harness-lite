@@ -130,6 +130,7 @@ function binding(supplier: Supplier, probe: Probe): PiChatBinding {
             requestBytes: '0',
           },
           diagnostics: [],
+          systemMessages: 0,
           replayPrefix: 'p:test',
           carried: [],
         },

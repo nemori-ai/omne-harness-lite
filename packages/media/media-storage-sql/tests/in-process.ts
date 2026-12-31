@@ -60,7 +60,7 @@ export function createInProcessStorage(): SqlStorage {
         return { kind: 'committed', responses: [{ reply: json(reply) }] }
       } catch {
         db.exec('ROLLBACK')
-        return { kind: 'rolled_back' }
+        return { kind: 'rolled_back', responses: [] }
       }
     },
     async read(request: Parameters<SqlStorage['read']>[0]) {

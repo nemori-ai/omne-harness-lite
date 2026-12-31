@@ -79,7 +79,7 @@
 - 外壳给装载方的口：`packages/frontend/SPEC.md`「外壳契约」
 - 入口的第二次问：`packages/access/SPEC.md`「管道」
 - 服务端应用的那一半（装载行、借出的口与客人写法、一份 plugin 带着的定义、底存在哪）：`apps/harness-server/SPEC.md`「拓展件」
-- 借给 plugin 的两个点：`docs/architecture/cross-cutting-concepts.md`「已有的拓展点」里「服务端借给 plugin 的代码的两个点」一表
+- 借给 plugin 的两个点：`packages/plugin/SPEC.md`「一个成员怎样判」「服务端的装载方」
 - 桌面应用的那一半（取文件的路、底存在哪、没起来的怎样写、第一帧）：`apps/desktop/SPEC.md`
 - 受限执行域：`packages/execution/SPEC.md` 的 INV-EE10、INV-EE11
 - 词：`.meta_harness/design/ubiquitous_language/terms/capabilities-and-composition.md` 的 UL-plugin

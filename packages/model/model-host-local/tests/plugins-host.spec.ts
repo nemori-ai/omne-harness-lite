@@ -1186,6 +1186,38 @@ describe('a full answer has a waiter that comes back (#2404)', () => {
     expect(f.letGo).toEqual([wake('a')])
   })
 
+  it.each([
+    [{ kind: 'unavailable', dependency: 'media', diagnostic: 'away' }, 2],
+    [{ kind: 'invalid', field: 'stored-row', reason: 'json' }, 1],
+  ] as const)('says which call a drive that failed was of, and why: %j', async (failure, times) => {
+    let drives = 0
+    const f = fixture(
+      {},
+      {
+        provider: () => ({
+          driver: {
+            drive: async () => {
+              drives += 1
+              return drives === 1 ? { failure } : { ok: undefined }
+            },
+          },
+          quiesce: async () => ({ ok: { pending: '0', running: '0' } }),
+        }),
+      },
+    )
+    await f.load()
+    await f.ctx.modelInstanceHost.schedule(wake('a'))
+    await until(() => drives === times, 'the drives')
+    const words = Object.entries(failure).flatMap(([name, said]) =>
+      name === 'kind' ? [] : [`${name}=${said}`],
+    )
+    expect(f.messages).toContainEqual(
+      expect.stringContaining(
+        `a drive ended with ${failure.kind}: ${words.join(' ')} (call ${wake('a').call})`,
+      ),
+    )
+  })
+
   it('wakes a call again on the table after its drive threw', async () => {
     let throws = 1
     const drives: string[] = []
@@ -1196,7 +1228,7 @@ describe('a full answer has a waiter that comes back (#2404)', () => {
           driver: {
             drive: async input => {
               drives.push(input.call)
-              if (throws-- > 0) throw new Error('synthetic')
+              if (throws-- > 0) throw new RangeError('what the person wrote')
               return { ok: undefined }
             },
           },
@@ -1208,5 +1240,11 @@ describe('a full answer has a waiter that comes back (#2404)', () => {
     await f.ctx.modelInstanceHost.schedule(wake('a'))
     await until(() => drives.length === 2, 'the drive after the throw')
     expect(f.waits).toEqual(['2026-11-02T00:00:00.250Z'])
+    const said = f.messages.join('\n')
+    expect(said).toMatch(
+      /a drive threw RangeError at \S+ \S*plugins-host\.spec\.ts:\d+ \(call \S+\)/u,
+    )
+    expect(said).toContain(`(call ${wake('a').call})`)
+    expect(said).not.toContain('what the person wrote')
   })
 })

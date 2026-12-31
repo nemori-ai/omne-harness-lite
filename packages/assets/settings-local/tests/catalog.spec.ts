@@ -384,7 +384,7 @@ it('keeps a successful read when the capture cleanup fails, and the next catalog
   const before = captureLeftovers(w)
   const first = await w.catalog.read(w.principal, w.view)
   expect(first).toMatchObject({ completeness: 'complete' })
-  expect(warnings).toEqual(['settings catalog capture kept its records: unknown'])
+  expect(warnings).toEqual(['settings catalog capture kept its records: unknown: fixture-lost'])
   expect(captureLeftovers(w)).toEqual({ ...before, terminals: 1, captures: 1, seals: 1 })
   expect(await w.reopenCatalog().read(w.principal, w.view)).toMatchObject({
     completeness: 'complete',

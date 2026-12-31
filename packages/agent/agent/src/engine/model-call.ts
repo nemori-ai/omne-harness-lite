@@ -8,6 +8,7 @@ import {
   type DurableEvidence,
   type Failure,
   type LoopData,
+  type LoopIssueTarget,
   type LoopRecordView,
   type PendingCall,
   type Preparation,
@@ -41,16 +42,28 @@ export type ReadyRequest = Extract<Preparation, { kind: 'ready' }>
 export const modelPosition = (execution: AgentExecutionId, call: number) =>
   mainPositionOf(execution, stepOf(call))
 
+type Named = Extract<LoopIssueTarget, { kind: 'model' }>['named']
+
+type Purposes = Readonly<{ registered: ModelPending['purpose']; accounted: string }>
+
+function purposesOf(named: Named): Purposes {
+  if (named === undefined) return { registered: 'main', accounted: 'main' }
+  if (named === 'live') return { registered: 'live', accounted: 'main' }
+  return { registered: 'named', accounted: named }
+}
+
 export function modelPending(
   tenant: TenantId,
   execution: AgentExecutionId,
   [call, attempt]: readonly [number, number],
   action: ActionId,
   fixed: DurableEvidence,
-  purpose: ModelPending['purpose'],
+  named: Named,
 ): ModelPending {
   const seat = modelSeat(tenant, execution, call, attempt)
-  return { kind: 'model', purpose, action, ...seat, fixed }
+  const { registered, accounted } = purposesOf(named)
+  const position = { ...seat.position, purpose: accounted }
+  return { kind: 'model', purpose: registered, action, ...seat, position, fixed }
 }
 
 /** Which attempt a model call is at: one more for each time the Model authoritatively took no call of it. */
@@ -93,7 +106,7 @@ export function actsOf(
 
 type Seat = Pick<ModelPending, 'consumption' | 'position' | 'reference'>
 
-/** Where the result of model call k is received: fixed by the tenant, the execution, k and its attempt alone. */
+/** Where the result of model call k is received: fixed by the tenant, the execution, k and its attempt alone, but for the purpose a named call adds. */
 export const modelSeat = (
   tenant: TenantId,
   execution: AgentExecutionId,

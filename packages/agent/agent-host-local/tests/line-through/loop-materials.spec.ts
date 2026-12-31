@@ -56,7 +56,7 @@ async function stepping(name: string, last: Promise<void>) {
   const { kept, materials } = watched(w)
   await w.createSession(name)
   await w.accept('in-1', 'read the files')
-  await w.until(() => w.modelCalls.length === ROUNDS + 1, 30_000)
+  await w.until(() => w.modelCalls.length === ROUNDS + 1)
   return { w, kept, materials }
 }
 
@@ -130,7 +130,7 @@ describe('the materials an execution keeps (Agent SPEC 186)', () => {
             ({ pending }) => pending.kind === 'tool' && pending.acceptance === 'accepted',
           )
         )
-      }, 15_000)
+      })
       const requests = kept.filter(item => item.schema === TOOL_REQUEST)
       expect(new Set(requests.map(item => item.identity.split('/').at(-1)))).toEqual(
         new Set(['allowed', 'request']),

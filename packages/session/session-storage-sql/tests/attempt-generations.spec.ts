@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type {
+  CommitRejectReason,
   CommitRequestV2,
   CommitResultV2,
   FailureCategory,
   SqlIdentity,
 } from '@omne-harness/sql-contract'
+import { UNWRITTEN_COMMITS } from '@omne-harness/sql-contract/testing'
 import { operationId } from '@omne-harness/session-contract/testing'
 import { app, TENANT_A, textOf, type App } from './fixtures/app.ts'
 
@@ -81,13 +83,14 @@ describe('the attempt generations of one operation have no bound', () => {
 
 describe('a storage refusal keeps its nature (sql-contract 提交拒绝原因的定性)', () => {
   const rejected =
-    (reason: 'queue_full' | 'command_limit') =>
-    (request: CommitRequestV2): CommitResultV2 => ({
-      kind: 'rejected_before_accept',
-      identity: request.identity,
-      reason,
-      diagnostic: null,
-    })
+    (reason: CommitRejectReason, diagnostic: string | null = null) =>
+    (request: CommitRequestV2): CommitResultV2 =>
+      ({
+        kind: 'rejected_before_accept',
+        identity: request.identity,
+        reason,
+        diagnostic,
+      }) as CommitResultV2
 
   it('a full queue is temporary: unavailable, with the reason in the diagnostic', async () => {
     const a = await started()
@@ -95,6 +98,15 @@ describe('a storage refusal keeps its nature (sql-contract 提交拒绝原因的
     const answer = await a.accept(TENANT_A, 'session-1', 'full')
     expect(answer).toHaveProperty('failure.kind', 'unavailable')
     expect(answer).toHaveProperty('failure.diagnostic', expect.stringContaining('queue_full'))
+  })
+
+  it('a quarantined domain is no fault of the command: unavailable, and it says a restart ends it', async () => {
+    const a = await started()
+    const said = 'domain_quarantined: the storage domain is broken until a restart'
+    answerNextCommit(a, rejected('domain_quarantined', said))
+    expect(await a.accept(TENANT_A, 'session-1', 'broken')).toMatchObject({
+      failure: { kind: 'unavailable', diagnostic: expect.stringContaining(said) },
+    })
   })
 
   it('a command over the limit is definite: invalid on the field storage, with the reason name', async () => {
@@ -156,4 +168,28 @@ describe('a storage refusal keeps its nature (sql-contract 提交拒绝原因的
     })
     expect(await a.accept(TENANT_A, 'session-1', 'io')).toHaveProperty('ok')
   })
+})
+
+describe('looking an operation up', () => {
+  const lookedUp = (a: App) =>
+    a.port.queryOperation({
+      ...a.access(TENANT_A),
+      operation: operationId('accept-any'),
+    })
+
+  it.each(UNWRITTEN_COMMITS)(
+    'a lookup the storage answers with "$name" is unavailable, never "not there", and says why',
+    async ({ answer, lasting, said, name }) => {
+      const a = await started()
+      answerNextCommit(a, answer)
+      const failure = {
+        kind: 'unavailable',
+        diagnostic: expect.stringContaining(name.startsWith('rolled back') ? 'rolled back' : said),
+      }
+      const found = await lookedUp(a)
+      expect(found).toMatchObject({ failure })
+      expect(JSON.stringify(found).includes('cannot run')).toBe(lasting)
+      expect(await lookedUp(a)).toHaveProperty('ok')
+    },
+  )
 })

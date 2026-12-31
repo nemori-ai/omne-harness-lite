@@ -261,7 +261,7 @@ describe('opening an existing domain (path A)', () => {
     const failing = await buildMaterials(workspace, { suffix: '-j', journal: 'throw' })
     const second = await provide(failing)
     const result = await second.storage.commit(commitRequest(failing, { combinationVersion: 'v1' }))
-    expect(kindOf(result)).toBe('rejected_before_accept/domain_unavailable')
+    expect(kindOf(result)).toBe('rejected_before_accept/domain_quarantined')
     await second.control.close({ initiator: 'disposal' })
     expect(rows(domainFile(), 'select combination_version from _sql_registration')).toEqual([
       { combination_version: 'v1' },
@@ -293,10 +293,10 @@ describe('opening an existing domain (path A)', () => {
     const changed = await buildMaterials(workspace, { suffix: '-c', migration: 'verify-fails' })
     const second = await provide(changed)
     const result = await second.storage.commit(commitRequest(changed))
-    expect(kindOf(result)).toBe('rejected_before_accept/domain_unavailable')
+    expect(kindOf(result)).toBe('rejected_before_accept/domain_quarantined')
     expect((await second.storage.query(identity())).kind).toBe('unknown')
     expect(kindOf(await second.storage.registerCombination(registration(changed)))).toBe(
-      'rejected_before_accept/domain_unavailable',
+      'rejected_before_accept/domain_quarantined',
     )
   })
 
@@ -352,7 +352,7 @@ describe('opening an existing domain (path A)', () => {
       const other = await buildMaterials(workspace, { suffix: '-o', journal: 'throw' })
       const second = await provide(other)
       expect(kindOf(await second.storage.commit(commitRequest(other)))).toBe(
-        'rejected_before_accept/domain_unavailable',
+        'rejected_before_accept/domain_quarantined',
       )
     })
 
@@ -386,7 +386,7 @@ describe('opening an existing domain (path A)', () => {
     const result = await second.storage.commit(
       commitRequest(built, { identity: identity({ transactionDomain: 'domain-b' }) }),
     )
-    expect(kindOf(result)).toBe('rejected_before_accept/domain_unavailable')
+    expect(kindOf(result)).toBe('rejected_before_accept/domain_quarantined')
     expect((await second.storage.query(identity({ transactionDomain: 'domain-b' }))).kind).toBe(
       'unknown',
     )
@@ -398,7 +398,7 @@ describe('opening an existing domain (path A)', () => {
     await writeFile(domainFile(), 'this is not a database, but long enough to be read as a header')
     const { storage } = await provide(built)
     const commit = await storage.commit(commitRequest(built))
-    expect(kindOf(commit)).toBe('rejected_before_accept/domain_unavailable')
+    expect(kindOf(commit)).toBe('rejected_before_accept/domain_quarantined')
     const query = await storage.query(identity())
     expect(query.kind).toBe('unknown')
     const register = await storage.registerCombination(registration(built))

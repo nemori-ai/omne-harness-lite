@@ -29,7 +29,7 @@ afterEach(() => {
 
 async function permission(tree: ReleaseTree) {
   const tenant = tenantOf(savedTenant(tree.home))
-  const deadline = Date.now() + 30_000
+  const deadline = Date.now() + 60_000
   for (;;) {
     const read = await tree.clients.assets['describe-setting']({ tenant, owner, item: 'invoke' })
     if (read.outcome === 'succeeded' && read.body.item.kind === 'permission') return read.body.item

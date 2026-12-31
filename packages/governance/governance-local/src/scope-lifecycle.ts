@@ -74,7 +74,10 @@ export class GovernanceScopeLifecycle {
       previousEpoch,
     })
     const result = await this.command('governance.scope-open', { kind: 'bootstrap', input })
-    if (result.kind !== 'applied') return this.currentlyOpen()
+    if (result.kind !== 'applied') {
+      const now = await this.currentlyOpen()
+      return now.kind === 'opened' || result.kind !== 'unavailable' ? now : result
+    }
     const parsed = z
       .union([
         z.strictObject({

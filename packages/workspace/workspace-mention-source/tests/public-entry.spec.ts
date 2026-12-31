@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 
-it('exports the source and its name', async () => {
-  const root = (await import('@omne-harness/workspace-mention-source')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/workspace-mention-source')
+
+it('exports the source and its name', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(['WORKSPACE_MENTION_SOURCE', 'workspaceMentionSource'])
 })

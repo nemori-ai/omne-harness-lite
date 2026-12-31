@@ -79,7 +79,6 @@ const shapes = {
       .min(1)
       .optional(),
     answers: askIds.optional(),
-    mended: says.optional(),
     aside: says.optional(),
     next: z
       .array(z.strictObject({ ask: askIdSchema, says }))

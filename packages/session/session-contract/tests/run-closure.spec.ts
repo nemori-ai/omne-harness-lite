@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { judgeMessage, type Message } from '@omne-harness/message'
 import {
+  callAnswerReads,
   decide,
   reduce,
   type BoundedClose,
   type HistoryEntry,
   type RunId,
+  type SessionCommand,
   type SessionLogConsequence,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
@@ -30,13 +32,13 @@ const assistant = (name: string, calls: readonly string[]): Message =>
     })),
   }) as unknown as Message
 
-const answer = (callId: string): Message =>
+const answer = (callId: string, text = 'done'): Message =>
   ({
     id: `msg_tool0000000000000000${callId}`,
     role: 'tool',
     blocks: [
       { kind: 'tool_result', id: `${callId}/result`, visibility: VISIBLE, callId },
-      { kind: 'text', id: `${callId}/text`, visibility: VISIBLE, text: 'done' },
+      { kind: 'text', id: `${callId}/text`, visibility: VISIBLE, text },
     ],
   }) as unknown as Message
 
@@ -252,6 +254,58 @@ describe('the commit that ends a Run answers its open tool calls', () => {
     const before = rows(s).length
     succeeded(await cancel(s, run), 'cancelRun')
     expect(closings(s, before).map(closing => closing.callId)).toEqual(['call-a'])
+  })
+
+  it('refuses another tool message for a call that has one', async () => {
+    const { s } = await running(['call-a', 'call-b'])
+    succeeded(await record(s, 'answer-a', answer('call-a'), '3'), 'tool message')
+    const before = rows(s).length
+    const second = answer('call-a', 'something else')
+    expect(refused(await record(s, 'again-a', second, '4'), 'second tool message')).toEqual({
+      kind: 'invalid',
+      field: 'value.message',
+      reason: 'the call already has a tool message',
+    })
+    expect(rows(s)).toHaveLength(before)
+    succeeded(await record(s, 'answer-b', answer('call-b'), '5'), 'the other call')
+  })
+
+  it('recognizes the same tool message under another operation and writes nothing', async () => {
+    const { s } = await running(['call-a'])
+    const first = succeeded(await record(s, 'answer-a', answer('call-a'), '3'), 'tool message')
+    const before = rows(s).length
+    const again = succeeded(await record(s, 'again-a', answer('call-a'), '4'), 'tool message')
+    expect(again).toEqual({ ...first, recovered: true })
+    expect(rows(s)).toHaveLength(before)
+  })
+
+  it('reads the log for a tool message only when the call is not open', async () => {
+    const { s } = await running(['call-a'])
+    const first = answer('call-a')
+    const command = { kind: 'recordMessage', input: { value: { message: first } } }
+    const asked: string[] = []
+    const reads = async (): Promise<unknown> =>
+      callAnswerReads(command as unknown as SessionCommand, await s.read(), {
+        newestFirst: () => {
+          asked.push('log')
+          return []
+        },
+        receiptAt: () => null,
+      })
+    expect(await reads()).toEqual({})
+    expect(asked).toEqual([])
+    succeeded(await record(s, 'answer-a', first, '3'), 'tool message')
+    expect(await reads()).toEqual({ callAnswer: null })
+    expect(asked).toEqual(['log'])
+  })
+
+  it('takes a tool message again once a later assistant message writes the call again', async () => {
+    const { s } = await running(['call-a'])
+    succeeded(await record(s, 'answer-a', answer('call-a'), '3'), 'tool message')
+    succeeded(await record(s, 'reused', assistant('reused', ['call-a']), '4'), 'assistant message')
+    const second = answer('call-a', 'something else')
+    succeeded(await record(s, 'again-a', second, '5'), 'tool message')
+    expect((await s.read()).unansweredCalls).toEqual([])
   })
 
   it('a Run that the execution ended answers its open call with the same commit', async () => {

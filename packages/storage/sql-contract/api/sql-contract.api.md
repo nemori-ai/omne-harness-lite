@@ -13,6 +13,7 @@
 - `CombinationManifestResult` · `types.d.ts`
 - `CombinationProblem` · `types.d.ts`
 - `CombinationRegistrationV2` · `types.d.ts`
+- `CommitAnswer` · `answers.d.ts`
 - `CommitNotice` · `types.d.ts`
 - `CommitOptions` · `types.d.ts`
 - `CommitPosition` · `types.d.ts`
@@ -46,6 +47,8 @@
 - `MigrationDescriptor` · `types.d.ts`
 - `MigrationRef` · `types.d.ts`
 - `NotCommittedV2` · `types.d.ts`
+- `NotDone` · `answers.d.ts`
+- `NotRead` · `answers.d.ts`
 - `OperationIdentityV1` · `types.d.ts`
 - `OwnerDomainAccess` · `owner-domains.d.ts`
 - `ParticipantDescriptor` · `types.d.ts`
@@ -73,6 +76,7 @@
 - `SessionDomainLookup` · `types.d.ts`
 - `SettledV2` · `types.d.ts`
 - `SettlementProofsV2` · `types.d.ts`
+- `SoleReply` · `answers.d.ts`
 - `SqlIdentity` · `types.d.ts`
 - `SqlMaterialCatalog` · `types.d.ts`
 - `SqlStorage` · `types.d.ts`
@@ -111,14 +115,20 @@
 - `WorkerCode` · `types.d.ts`
 - `combinationManifest` · `manifest.d.ts`
 - `commandTextBytes` · `text-chunks.d.ts`
+- `commitAnswer` · `answers.d.ts`
 - `commitRejectionNature` · `rejection.d.ts`
 - `inputDigestV2` · `digest.d.ts`
 - `inputDigestV2Written` · `digest.d.ts`
 - `isOwnerDomain` · `owner-domains.d.ts`
 - `manifestDigest` · `manifest.d.ts`
 - `noticeIsNewer` · `types.d.ts`
+- `readAnswer` · `answers.d.ts`
+- `readUnavailableNature` · `rejection.d.ts`
+- `registerRejectionNature` · `rejection.d.ts`
+- `requestIsRefused` · `rejection.d.ts`
 - `sessionDomainOf` · `owner-domains.d.ts`
 - `slotDomainOf` · `owner-domains.d.ts`
+- `soleReply` · `answers.d.ts`
 - `textChunks` · `text-chunks.d.ts`
 
 ## 入口 `./cordis` · `cordis.d.ts`
@@ -146,17 +156,24 @@
 
 ## 入口 `./testing` · `testing/index.d.ts`
 
+- `COMMIT_REJECT_REASONS` · `testing/answers.d.ts`
 - `MemorySqlStorageInput` · `testing/memory.d.ts`
 - `MemorySqlStorageLimits` · `testing/memory.d.ts`
 - `MemoryTenantDomainLookup` · `testing/tenant-domain-lookup.d.ts`
 - `SqlConformanceFailure` · `testing/conformance.d.ts`
 - `SqlConformanceSubject` · `testing/conformance.d.ts`
+- `SqlStorageFault` · `testing/answers.d.ts`
 - `TenantDomainLookupFixture` · `testing/tenant-domain-lookup.d.ts`
 - `TenantDomainLookupVerdicts` · `testing/tenant-domain-lookup.d.ts`
+- `UNWRITTEN_COMMITS` · `testing/answers.d.ts`
 - `createMemorySqlStorage` · `testing/memory.d.ts`
 - `createMemoryTenantDomainLookup` · `testing/tenant-domain-lookup.d.ts`
+- `faultySqlStorage` · `testing/answers.d.ts`
+- `refusedCommit` · `testing/answers.d.ts`
 - `runSqlStorageConformance` · `testing/conformance.d.ts`
 - `runTenantDomainLookupConformance` · `testing/tenant-domain-lookup.d.ts`
+- `unavailableRead` · `testing/answers.d.ts`
+- `unknownCommit` · `testing/answers.d.ts`
 
 ## 入口 `./worker` · `worker.d.ts`
 
@@ -174,6 +191,47 @@
 - `SqlValue` · `worker.d.ts`
 - `packText` · `text-pack.d.ts`
 - `unpackText` · `text-pack.d.ts`
+
+## 声明文件 `answers.d.ts`
+
+```ts
+import { type RejectionNature } from './rejection.ts';
+import type { CommitReceiptV2, CommitRejectReason, CommitResultV2, JsonValue, ReadResult } from './types.ts';
+export type NotDone = Readonly<{
+    kind: 'not-done';
+    nature: RejectionNature;
+    reason: CommitRejectReason | 'identity_conflict';
+    said: string;
+}>;
+export type CommitAnswer = Readonly<{
+    kind: 'settled';
+    receipt: CommitReceiptV2;
+}> | NotDone | Readonly<{
+    kind: 'unknown';
+    said: string;
+}>;
+export declare function commitAnswer(result: CommitResultV2): CommitAnswer;
+export type SoleReply = Readonly<{
+    kind: 'replied';
+    response: JsonValue;
+}> | Readonly<{
+    kind: 'not-done';
+    lasting: boolean;
+    said: string;
+}> | Readonly<{
+    kind: 'unknown';
+    said: string;
+}>;
+export declare function soleReply(result: CommitResultV2): SoleReply;
+export type NotRead = Readonly<{
+    kind: 'not-read';
+    nature: RejectionNature;
+    said: string;
+}>;
+export declare function readAnswer(result: ReadResult): Extract<ReadResult, {
+    kind: 'read';
+}> | NotRead;
+```
 
 ## 声明文件 `canonical.d.ts`
 
@@ -310,7 +368,8 @@ export type * from './types.ts';
 export { noticeIsNewer } from './types.ts';
 export { combinationManifest, manifestDigest } from './manifest.ts';
 export { inputDigestV2, inputDigestV2Written } from './digest.ts';
-export { commitRejectionNature, type RejectionNature } from './rejection.ts';
+export { commitAnswer, readAnswer, soleReply, type CommitAnswer, type NotDone, type NotRead, type SoleReply, } from './answers.ts';
+export { commitRejectionNature, readUnavailableNature, registerRejectionNature, requestIsRefused, type RejectionNature, } from './rejection.ts';
 export { isOwnerDomain, sessionDomainOf, slotDomainOf } from './owner-domains.ts';
 export { commandTextBytes, textChunks } from './text-chunks.ts';
 export type { OwnerDomainAccess } from './owner-domains.ts';
@@ -359,9 +418,40 @@ export declare function registrationText(result: RegisterResultV2): string;
 ## 声明文件 `rejection.d.ts`
 
 ```ts
-import type { CommitRejectReason } from './types.ts';
+import type { CommitRejectReason, ReadUnavailableReason, RegisterRejectReason } from './types.ts';
 export type RejectionNature = 'temporary' | 'definite';
 export declare const commitRejectionNature: (reason: CommitRejectReason) => RejectionNature;
+export declare const requestIsRefused: (reason: CommitRejectReason) => boolean;
+export declare const registerRejectionNature: (reason: RegisterRejectReason) => RejectionNature;
+export declare const readUnavailableNature: (reason: ReadUnavailableReason) => RejectionNature;
+```
+
+## 声明文件 `testing/answers.d.ts`
+
+```ts
+import type { CommitRejectReason, CommitRejectedV2, CommitRequestV2, CommitResultV2, ReadRequest, ReadResult, ReadUnavailableReason, SqlStorage } from '../types.ts';
+export declare const COMMIT_REJECT_REASONS: readonly CommitRejectReason[];
+export declare const refusedCommit: ({ identity }: Pick<CommitRequestV2, 'identity'>, reason: CommitRejectReason, diagnostic?: string) => CommitRejectedV2;
+export declare const unknownCommit: ({ identity }: Pick<CommitRequestV2, 'identity'>, diagnostic?: string) => CommitResultV2;
+export declare const unavailableRead: ({ requestKey }: Pick<ReadRequest, 'requestKey'>, reason: ReadUnavailableReason, diagnostic?: string) => ReadResult;
+type CommitAnswerCase = Readonly<{
+    name: string;
+    answer: (request: CommitRequestV2) => CommitResultV2;
+    known: boolean;
+    lasting: boolean;
+    said: string;
+}>;
+export declare const UNWRITTEN_COMMITS: readonly CommitAnswerCase[];
+export type SqlStorageFault = Readonly<{
+    commit?: (request: CommitRequestV2, next: () => Promise<CommitResultV2>) => CommitResultV2 | Promise<CommitResultV2>;
+    read?: (request: ReadRequest, next: () => Promise<ReadResult>) => ReadResult | Promise<ReadResult>;
+}>;
+export declare function faultySqlStorage(storage: SqlStorage, first?: SqlStorageFault): {
+    storage: SqlStorage;
+    fails: (next: SqlStorageFault) => undefined;
+    recovers: () => undefined;
+};
+export {};
 ```
 
 ## 声明文件 `testing/builders.d.ts`
@@ -443,6 +533,8 @@ export { runSqlStorageConformance } from './conformance.ts';
 export type { SqlConformanceFailure, SqlConformanceSubject } from './conformance.ts';
 export { createMemoryTenantDomainLookup, runTenantDomainLookupConformance, } from './tenant-domain-lookup.ts';
 export type { MemoryTenantDomainLookup, TenantDomainLookupFixture, TenantDomainLookupVerdicts, } from './tenant-domain-lookup.ts';
+export { COMMIT_REJECT_REASONS, UNWRITTEN_COMMITS, faultySqlStorage, refusedCommit, unavailableRead, unknownCommit, } from './answers.ts';
+export type { SqlStorageFault } from './answers.ts';
 ```
 
 ## 声明文件 `testing/manifest-vector.d.ts`
@@ -683,7 +775,7 @@ export type IdentityConflictV2 = Readonly<{
     identity: SqlIdentity;
     existing: ReceiptV2;
 }>;
-export type CommitRejectReason = 'closing' | 'cancelled' | 'field_missing' | 'unsupported_protocol' | 'release_outside_domain' | 'participant_repeated' | 'facts_not_json' | 'command_limit' | 'queue_full' | 'writer_not_current' | 'domain_unavailable' | 'combination_unregistered' | 'manifest_mismatch' | 'material_unavailable' | 'participant_not_in_combination' | 'participant_dependency_missing';
+export type CommitRejectReason = 'closing' | 'cancelled' | 'field_missing' | 'unsupported_protocol' | 'release_outside_domain' | 'participant_repeated' | 'facts_not_json' | 'command_limit' | 'queue_full' | 'domain_unavailable' | 'domain_quarantined' | 'combination_unregistered' | 'manifest_mismatch' | 'material_unavailable' | 'participant_not_in_combination' | 'participant_dependency_missing';
 export type PreDecodeRejectReason = 'closing' | 'cancelled' | 'field_missing' | 'unsupported_protocol';
 export type CommitRejectedV2 = Readonly<{
     kind: 'rejected_before_accept';
@@ -730,7 +822,7 @@ export type CombinationRegistrationV2 = Readonly<{
     manifestDigest: string;
     participants: readonly string[];
 }>;
-export type RegisterRejectReason = 'closing' | 'field_missing' | 'participant_empty' | 'participant_repeated' | 'material_unavailable' | 'combination_invalid' | 'manifest_mismatch' | 'queue_full' | 'writer_not_current' | 'domain_unavailable' | 'domain_occupied' | 'registration_conflict';
+export type RegisterRejectReason = 'closing' | 'field_missing' | 'participant_empty' | 'participant_repeated' | 'material_unavailable' | 'combination_invalid' | 'manifest_mismatch' | 'queue_full' | 'domain_unavailable' | 'domain_quarantined' | 'domain_occupied' | 'registration_conflict';
 export type RegisterResultV2 = Readonly<{
     kind: 'registered';
     registration: CombinationRegistrationV2;
@@ -756,7 +848,7 @@ export type ReadOptions = Readonly<{
     share?: string;
     opensAtRest?: boolean;
 }>;
-export type ReadUnavailableReason = 'closing' | 'invalid' | 'read_limit' | 'handler_unavailable' | 'queue_full' | 'domain_unavailable' | 'schema_unavailable' | 'queue_timeout' | 'read_timeout' | 'worker_exited' | 'read_failed';
+export type ReadUnavailableReason = 'closing' | 'invalid' | 'read_limit' | 'handler_unavailable' | 'queue_full' | 'domain_unavailable' | 'domain_quarantined' | 'schema_unavailable' | 'queue_timeout' | 'read_timeout' | 'worker_exited' | 'read_failed';
 type PreDecodeReadReason = 'closing' | 'invalid';
 export type ReadResult = Readonly<{
     kind: 'read';

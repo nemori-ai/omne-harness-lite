@@ -1,10 +1,17 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import type { RecoveryTask, WorkSnapshot } from '@omne-harness/session-contract'
+import type { ProducerFact, RecoveryTask, WorkSnapshot } from '@omne-harness/session-contract'
 import { sessionId } from '@omne-harness/session-contract/testing'
+import type { SessionDiagnostic } from '../src/diagnostics.ts'
 import { Lifecycle } from '../src/lifecycle.ts'
 import { defaultSchedulingPolicy } from '../src/policy.ts'
 import { createScheduling } from '../src/scheduling.ts'
-import { createTaskDrive, hasDrivenTask, LATER, type TaskStep } from '../src/task-drive.ts'
+import {
+  createTaskDrive,
+  hasDrivenTask,
+  LATER,
+  type TaskKind,
+  type TaskStep,
+} from '../src/task-drive.ts'
 import { turn } from './fixtures/control-fixture.ts'
 import { memoryBackend } from './fixtures/backends.ts'
 import { harness, TENANT_A, type Harness } from './fixtures/harness.ts'
@@ -24,21 +31,27 @@ async function settle(): Promise<void> {
 }
 
 /** A drive over one session whose only task takes `step` each time it is driven. */
-async function drive(step: () => Promise<TaskStep>, created = true) {
+async function drive(
+  step: () => Promise<TaskStep>,
+  created = true,
+  kind: TaskKind = () => [{ key: 'task', step }],
+) {
+  const said: SessionDiagnostic[] = []
   const h = await harness({ backend: memoryBackend })
   open.push(h)
   if (created) await h.create('session-1')
   h.bindings.controls.bind(TENANT_A, REF.session)
-  const lifecycle = new Lifecycle()
+  const lifecycle = new Lifecycle(item => said.push(item))
   lifecycles.push(lifecycle)
   return {
     h,
+    said,
     tasks: createTaskDrive({
       lifecycle,
       policy: defaultSchedulingPolicy,
       scheduling: createScheduling({ ...h.dependencies, clock: h.clock }, lifecycle),
       maintainer: h.faces('maintainer'),
-      kinds: [() => [{ key: 'task', step }]],
+      kinds: [kind],
     }),
   }
 }
@@ -76,6 +89,78 @@ describe('the drive of the tasks of a session', () => {
     h.clock.controls.advance(INTERVAL)
     await settle()
     expect(steps).toBe(2)
+  })
+
+  it('goes on driving a task that is never ready, ever further apart, and says once that it is still owed', async () => {
+    let steps = 0
+    let ready = false
+    const { h, tasks, said } = await drive(async () => {
+      steps += 1
+      if (!ready) return LATER
+      return { kind: 'record', fact: {} as ProducerFact, open: false }
+    })
+    tasks.trigger(REF)
+    await settle()
+    const cap = 300_000
+    for (let made = 1; made <= 40; made += 1) {
+      expect(steps).toBe(made)
+      h.clock.controls.advance(cap)
+      await settle()
+    }
+    h.clock.controls.advance(cap - 1)
+    await settle()
+    expect(steps).toBe(41)
+    expect(said).toEqual([
+      expect.objectContaining({ owner: 'C2', step: 'task', reason: 'still-owed', detail: 'task' }),
+    ])
+    ready = true
+    h.clock.controls.advance(1)
+    await settle()
+    expect(steps).toBe(42)
+  })
+
+  it('a trigger during a long wait drives at once the task that came with it, and not the one that waits', async () => {
+    const steps = { old: 0, new: 0 }
+    const keys: ('old' | 'new')[] = ['old']
+    const { h, tasks } = await drive(
+      async () => LATER,
+      true,
+      () =>
+        keys.map(key => ({
+          key,
+          step: async () => {
+            steps[key] += 1
+            return LATER
+          },
+        })),
+    )
+    tasks.trigger(REF)
+    await settle()
+    h.clock.controls.advance(INTERVAL)
+    await settle()
+    expect(steps).toEqual({ old: 2, new: 0 })
+    keys.push('new')
+    tasks.trigger(REF)
+    await settle()
+    expect(steps).toEqual({ old: 2, new: 1 })
+    tasks.trigger(REF)
+    await settle()
+    expect(steps).toEqual({ old: 2, new: 1 })
+  })
+
+  it('reads the session once for the tasks that wait together', async () => {
+    const keys = ['a', 'b', 'c', 'd']
+    const { h, tasks } = await drive(
+      async () => LATER,
+      true,
+      () => keys.map(key => ({ key, step: async () => LATER })),
+    )
+    tasks.trigger(REF)
+    await settle()
+    h.view.reset()
+    h.clock.controls.advance(INTERVAL)
+    await settle()
+    expect(h.view.calls().filter(call => call.method === 'readWork')).toHaveLength(1)
   })
 
   it('drives nothing for a session it cannot read', async () => {

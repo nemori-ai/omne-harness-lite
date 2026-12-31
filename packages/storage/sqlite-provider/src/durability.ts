@@ -97,7 +97,7 @@ export class Durability {
     return this.#ledgers.get(domain)?.broken ?? null
   }
 
-  /** The first domain whose answered writes are gone: a system commit may rest on none of them. */
+  /** The first domain whose answered writes are gone: what a system domain keeps may rest on none of them. */
   anyBroken(): string | null {
     for (const ledger of this.#ledgers.values()) if (ledger.broken !== null) return ledger.broken
     return null

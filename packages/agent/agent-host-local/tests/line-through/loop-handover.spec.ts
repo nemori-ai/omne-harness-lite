@@ -158,7 +158,7 @@ describe('a loop execution handed over while its tool call is out', () => {
         await first.until(async () => {
           const known = await contact()
           return 'ok' in known && known.ok.kind === 'lost'
-        }, 5_000)
+        })
       }
       await first.close()
 
@@ -238,7 +238,7 @@ describe('a loop execution taken up when the loop it adopted is held at another 
       if (execution === null) return false
       const read = await loopJournal(first).loadLoop({ ...first.agentAccess, execution })
       return 'ok' in read && read.ok.entries.some(entry => entry.kind === 'taken')
-    }, 15_000)
+    })
     expect(await first.stopHost()).toEqual({ kind: 'settled' })
     await first.close()
 
@@ -296,7 +296,7 @@ describe('a loop execution taken up when the same name and version answer anothe
       if (execution === null) return false
       const read = await loopJournal(first).loadLoop({ ...first.agentAccess, execution })
       return 'ok' in read && read.ok.entries.some(entry => entry.kind === 'fed' && entry.call === 2)
-    }, 15_000)
+    })
     expect(await first.stopHost()).toEqual({ kind: 'settled' })
     await first.close()
 
@@ -350,7 +350,7 @@ describe('a loop execution that is ending', () => {
     await w.until(async () => {
       const read = await loopJournal(w).loadLoop({ ...w.agentAccess, execution })
       return 'ok' in read && read.ok.controls.some(control => control.command.kind === 'cancel')
-    }, 15_000)
+    })
     const held = await attachmentOf(w, execution)
     expect(await reload(w, execution, held)).toEqual({ failure: { kind: 'terminal' } })
     const stopped = await w.stopHost()
@@ -476,7 +476,7 @@ describe('a loop execution driven by a runtime', () => {
     }
     await w.createSession('loop-handover-definition')
     await w.accept('in-1', 'say something')
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     const bound = creation().definition.candidate
     expect(prepared).not.toEqual([])
@@ -524,7 +524,7 @@ describe('a loop execution whose handover the Journal does not take', () => {
     expect(refused).toBe(1)
     expect(await attachmentOf(w, execution)).toEqual(held)
     gate.resolve()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(w.tools.invoke.calls).toHaveLength(1)
   })

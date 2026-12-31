@@ -25,6 +25,7 @@ export type {
   Rules,
   ScatterCommand,
   SettleCommand,
+  NotWritten,
   StoreAnswer,
   StoreRead,
   TakeCommand,

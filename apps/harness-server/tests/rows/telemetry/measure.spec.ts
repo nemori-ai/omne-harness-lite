@@ -151,7 +151,6 @@ async function withRelease<T>(
         return connectable('127.0.0.1', port)
       },
       `port ${String(port)} to listen`,
-      20_000,
     )
     const value = await scenario({
       home,

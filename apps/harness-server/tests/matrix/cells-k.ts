@@ -1,16 +1,7 @@
 import { existsSync } from 'node:fs'
 import type { Observation } from '../support/matrix/protocol-driver.ts'
 import { runsSettled } from '../support/matrix/session-log.ts'
-import {
-  TURN_MS,
-  plain,
-  sameHistory,
-  settled,
-  signedIn,
-  waitArrivals,
-  type Cell,
-  type CellTools,
-} from './cell.ts'
+import { plain, sameHistory, settled, signedIn, waitArrivals, type Cell } from './cell.ts'
 import { chatAgain, historyMatches, lines, toolRunning } from './cells-g.ts'
 
 const DIGITS = Array.from({ length: 400 }, (_, index) => String(index % 10)).join('')
@@ -54,25 +45,6 @@ function lastState(observation: Observation) {
   return state !== undefined && state.kind === 'state' ? state : undefined
 }
 
-async function waitFrames(
-  tools: CellTools,
-  observation: Observation,
-  what: string,
-  satisfied: () => boolean,
-): Promise<boolean> {
-  const until = Date.now() + 10_000
-  while (!satisfied()) {
-    if (Date.now() > until) {
-      tools.note(
-        `timeout after 10000 ms waiting for: ${what}; frames ${JSON.stringify(observation.frames().map(recorded => recorded.frame)).slice(0, 600)}`,
-      )
-      return false
-    }
-    await tools.sleep(50)
-  }
-  return true
-}
-
 export const kCells: readonly Cell[] = [
   {
     id: 'K-0',
@@ -84,12 +56,7 @@ export const kCells: readonly Cell[] = [
       const first = await signedIn(tools)
       const session = await first.createSession()
       check('input accepted', (await first.send(session, 'k0 one')) === 'succeeded')
-      const ended = await waitLog(
-        session,
-        'first run terminal',
-        log => log.terminals.length === 1,
-        TURN_MS,
-      )
+      const ended = await waitLog(session, 'first run terminal', log => log.terminals.length === 1)
       check(
         'o3 first run completed',
         ended?.terminals[0] === 'completed',
@@ -135,11 +102,10 @@ export const kCells: readonly Cell[] = [
       const back = tools.driver(first.account)
       tools.check('logged in again', (await back.login()) === 'succeeded')
       const observation = back.observe(session)
-      await waitFrames(
-        tools,
-        observation,
+      await tools.waitFor(
         'state and snapshot frames',
         () => lastState(observation) !== undefined && snapshotText(observation) !== '',
+        there => there,
       )
       const state = lastState(observation)
       tools.check(
@@ -164,7 +130,6 @@ export const kCells: readonly Cell[] = [
         session,
         'run terminal',
         entry => entry.terminals.length === 1,
-        TURN_MS,
       )
       tools.check(
         'o3 the run completed',
@@ -200,16 +165,14 @@ export const kCells: readonly Cell[] = [
         session,
         'run terminal while away',
         entry => entry.terminals.length === 1,
-        TURN_MS,
       )
       const back = tools.driver(first.account)
       tools.check('logged in again', (await back.login()) === 'succeeded')
       const observation = back.observe(session)
-      await waitFrames(
-        tools,
-        observation,
+      await tools.waitFor(
         'a state frame',
-        () => lastState(observation) !== undefined,
+        () => lastState(observation),
+        state => state !== undefined,
       )
       tools.check(
         'o2 the run shows as ended',
@@ -236,11 +199,10 @@ export const kCells: readonly Cell[] = [
       const back = tools.driver(setup.client.account)
       tools.check('logged in again', (await back.login()) === 'succeeded')
       const observation = back.observe(setup.session)
-      await waitFrames(
-        tools,
-        observation,
+      await tools.waitFor(
         'a state frame',
-        () => lastState(observation) !== undefined,
+        () => lastState(observation),
+        state => state !== undefined,
       )
       tools.check(
         'o2 the run shows as in progress while the tool runs',
@@ -250,7 +212,7 @@ export const kCells: readonly Cell[] = [
         JSON.stringify(lastState(observation)),
       )
       observation.stop()
-      const log = await tools.waitLog(setup.session, 'run terminal', settled, TURN_MS)
+      const log = await tools.waitLog(setup.session, 'run terminal', settled)
       tools.check(
         'o3 the run completed',
         log?.terminals[0] === 'completed',
@@ -274,7 +236,7 @@ export const kCells: readonly Cell[] = [
     run: async tools => {
       const setup = await toolRunning(tools, 1)
       setup.client.close()
-      const log = await tools.waitLog(setup.session, 'run terminal while away', settled, TURN_MS)
+      const log = await tools.waitLog(setup.session, 'run terminal while away', settled)
       const back = tools.driver(setup.client.account)
       tools.check('logged in again', (await back.login()) === 'succeeded')
       const history = await back.readHistory(setup.session)
@@ -314,12 +276,7 @@ export const kCells: readonly Cell[] = [
         const session = await first.createSession()
         tools.stub.push({ kind: 'reply', text: `reply ${word}` })
         await first.send(session, `kc ${word}`)
-        await tools.waitLog(
-          session,
-          `run of ${word}`,
-          entry => entry.terminals.length === 1,
-          TURN_MS,
-        )
+        await tools.waitLog(session, `run of ${word}`, entry => entry.terminals.length === 1)
         sessions.push(session)
       }
       const tenant = first.tenantOnly()

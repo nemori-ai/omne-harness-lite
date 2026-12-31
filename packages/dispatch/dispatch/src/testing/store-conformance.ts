@@ -50,6 +50,7 @@ export function acceptedDispatch(number: number, change: Partial<Dispatch> = {})
     stop: null,
     delivery: null,
     notice: null,
+    isInnerStep: false,
     loop: null,
     model: null,
     interrupted: null,
@@ -222,6 +223,36 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const chosen = acceptedDispatch(4, { mode: 'spawn', model })
       same(await accept(store, chosen), { kind: 'accepted', dispatch: chosen }, 'with a model')
       same(read(await store.dispatch(T1, chosen.id), 'read'), chosen, 'the stored model')
+    },
+  },
+  {
+    name: 'registers what a workflow dispatches as its inner steps, at every depth, and recalls it as registered',
+    async run(open) {
+      const store = await open()
+      const by = (dispatcher: Dispatch, number: number, mode: Dispatch['mode'] = 'delegate') =>
+        acceptedDispatch(number, { dispatcher: dispatcher.session, mode })
+      const registered = async (dispatch: Dispatch, isInnerStep: boolean, what: string) => {
+        const wanted = { ...dispatch, isInnerStep }
+        same(await accept(store, dispatch), { kind: 'accepted', dispatch: wanted }, what)
+        same(
+          await accept(store, dispatch),
+          { kind: 'recalled', dispatch: wanted },
+          `${what}, again`,
+        )
+        same(read(await store.dispatch(T1, dispatch.id), 'read'), wanted, `${what}, stored`)
+      }
+      const graph = { start: 'end', nodes: {} }
+      const workflow = acceptedDispatch(1, { mode: 'workflow', loop: { graph } })
+      const step = by(workflow, 2)
+      const handedOff = by(step, 4, 'handoff')
+      const plain = acceptedDispatch(6)
+      await registered(workflow, false, 'the workflow')
+      await registered(step, true, 'its step')
+      await registered(by(step, 3, 'spawn'), true, 'a step of the step')
+      await registered(handedOff, true, 'work the step hands off')
+      await registered(by(handedOff, 5), false, 'what the session handed to dispatches')
+      await registered(plain, false, 'a dispatch outside a workflow')
+      await registered(by(plain, 7), false, 'one below it')
     },
   },
   {

@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { CalendarJournalResult } from '@omne-harness/calendar'
-import type {
-  CombinationRegistrationV2,
-  CommitResultV2,
-  QueryResultV2,
-  ReceiptV2,
-  SqlStorage,
-  SqlIdentity,
+import {
+  requestIsRefused,
+  type CombinationRegistrationV2,
+  type CommitResultV2,
+  type QueryResultV2,
+  type ReceiptV2,
+  type SqlStorage,
+  type SqlIdentity,
 } from '@omne-harness/sql-contract'
 import type { CalendarSupplyStorageAuthority } from './authority.ts'
 import { binding, canonical, intent, writeIdentity } from './encoding.ts'
@@ -142,7 +143,10 @@ function commitResult<T>(
     case 'unknown':
       return { kind: 'unknown', reason: 'operationUnknown' }
     case 'rejected_before_accept':
-      return { kind: 'unavailable', reason: result.reason }
+      return {
+        kind: requestIsRefused(result.reason) ? 'conflict' : 'unavailable',
+        reason: result.diagnostic ?? result.reason,
+      }
   }
 }
 export async function write<T>(

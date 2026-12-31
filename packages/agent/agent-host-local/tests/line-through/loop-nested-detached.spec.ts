@@ -126,9 +126,9 @@ async function programWorld(scene: Scene) {
   )
   await w.createSession('nested-detached')
   await w.accept('in-1', 'run the program')
-  if (scene.call === 'foreground') await w.until(() => w.tools.invoke.calls.length === 1, 30_000)
-  else if (scene.running === true) await w.until(() => w.modelCalls.length === 2, 30_000)
-  else await w.until(() => w.endedRuns().length === 1, 30_000)
+  if (scene.call === 'foreground') await w.until(() => w.tools.invoke.calls.length === 1)
+  else if (scene.running === true) await w.until(() => w.modelCalls.length === 2)
+  else await w.until(() => w.endedRuns().length === 1)
   const execution = await w.execution()
   const parent = (await entriesOf(w, execution)).flatMap(entry =>
     entry.kind === 'asked' && entry.target.kind === 'act' ? entry.target.actions : [],
@@ -290,7 +290,6 @@ describe('AG-32 who answers follows who waits on the parent', () => {
     world.finish()
     await w.until(
       async () => 'failure' in (await loopJournal(w).loadLoop({ ...w.agentAccess, execution })),
-      30_000,
     )
     expect(await world.ask('background')).toEqual({
       kind: 'denied',

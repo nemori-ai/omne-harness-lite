@@ -114,6 +114,7 @@ function exampleBinding(bound: Supplier): PiChatBinding {
           kind: 'object',
           entries: [{ key: 'model', value: { kind: 'string', value: bound.model } }],
         },
+        systemMessages: 0,
         representation: {
           kind: 'materialized',
           adoption: adoption('meter-representation'),

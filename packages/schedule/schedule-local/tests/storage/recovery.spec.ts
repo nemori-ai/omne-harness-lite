@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'vitest'
 import { createScheduleManagementSqlBackend } from '@omne-harness/schedule-local'
 import type { SqlStorage } from '@omne-harness/sql-contract'
+import { faultySqlStorage, refusedCommit } from '@omne-harness/sql-contract/testing'
 import { ScheduleIdSchema } from '@omne-harness/schedule-contract'
 import { context, createCommand, definition, recovery } from './data.ts'
 import { openWorld, type World } from './world.ts'
@@ -63,6 +64,36 @@ test('a lost committed response keeps the original identity and is recovered by 
     }),
   ).toEqual(address)
 }, 15000)
+
+test.each([
+  ['queue_full', true],
+  ['command_limit', false],
+] as const)(
+  'a management commit refused for %s is an unavailable store, not an unknown outcome; retryable: %s',
+  async (reason, retryable) => {
+    let recovers = () => {}
+    const w = await world({
+      wrap: storage => {
+        const faulty = faultySqlStorage(storage, {
+          commit: (input, next) =>
+            input.identity.operation.startsWith('schedule.management.')
+              ? refusedCommit(input, reason)
+              : next(),
+        })
+        recovers = faulty.recovers
+        return faulty.storage
+      },
+    })
+    const command = createCommand()
+    expect(await w.persistence.commit(command)).toMatchObject({
+      kind: 'rejected',
+      error: { code: 'provider_failure', retryable, message: expect.stringContaining(reason) },
+    })
+    recovers()
+    expect(await w.persistence.commit(command)).toMatchObject({ kind: 'recorded' })
+  },
+  15000,
+)
 
 test('only a real SQL negative with all five proofs maps to notCommitted; missing ref, thrown query and partial proofs remain unknown', async () => {
   const w = await world()

@@ -84,11 +84,7 @@ describe('what arrives on the extension tree, on the release tree', () => {
 
         const late = tree.scope.plugin(noteCategory)
         await late.await()
-        await until(
-          async () => (await arrivals()).length >= 2,
-          'the two arrivals to be told',
-          20_000,
-        )
+        await until(async () => (await arrivals()).length >= 2, 'the two arrivals to be told')
         const told = await arrivals()
         expect(told).toHaveLength(2)
         expect(told.some(item => item.includes('category-added') && item.includes('note'))).toBe(

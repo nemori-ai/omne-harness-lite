@@ -124,11 +124,7 @@ describe('a skill a plugin carries, on the release tree', () => {
         if (made.outcome !== 'succeeded') throw new Error(JSON.stringify(made))
         const states = () =>
           (tree.scope.get(pluginServerKey) as PluginServerService).states(bob.tenant)
-        await until(
-          () => states()?.get('tidy')?.kind === 'loaded',
-          'the plugin to be loaded',
-          30_000,
-        )
+        await until(() => states()?.get('tidy')?.kind === 'loaded', 'the plugin to be loaded')
         const carried = await ran(bob, bobSession, 1, READS)
         expect(carried[0]).toContain('1. notes - How notes are kept.')
         expect(carried[1]).toMatch(
@@ -143,7 +139,7 @@ describe('a skill a plugin carries, on the release tree', () => {
           enabled: false,
         })
         expect(off.outcome).toBe('succeeded')
-        await until(() => states()?.has('tidy') !== true, 'the plugin to go', 30_000)
+        await until(() => states()?.has('tidy') !== true, 'the plugin to go')
         const gone = await ran(bob, bobSession, 2, plan([skills('search', { query: 'notes' })]))
         expect(gone.at(-1)).toContain('results=0')
         expect(gone.at(-1)).not.toContain('1. notes')

@@ -45,8 +45,10 @@ export function createSettingsCatalogDestination(
         operationId: binding.operationId,
         commandDigest: binding.inputDigest,
       })
-      return result.kind === 'terminal'
-        ? { kind: 'terminal', reservation, outcome: result.terminal.state }
+      if (result.kind === 'terminal')
+        return { kind: 'terminal', reservation, outcome: result.terminal.state }
+      return result.kind === 'unavailable'
+        ? { ...unavailable, diagnostic: `${unavailable.diagnostic}: ${result.diagnostic}` }
         : unavailable
     },
   }

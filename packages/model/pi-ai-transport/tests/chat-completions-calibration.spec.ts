@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
-import type { MeterCalibration, OutputWithheld } from '@omne-harness/model-contract/provider'
+import type { MeterCalibration } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { TransportFailure } from '@omne-harness/model-contract'
 import {
@@ -175,43 +175,44 @@ describe('full metering', () => {
     })
   })
 
-  it('a source call that does not exist is a named invalid input, never a wait and never zero', async () => {
+  it('an output that will never be told counts as its ceiling, and the result is an estimate with its margin', async () => {
+    const h = harness()
+    const outcome = await calibratedAmount(
+      h.input({
+        calibration: {
+          anchor: null,
+          outputs: [
+            { message: A1, kind: 'at-most', outputTokens: '900', reason: 'output-unknown' },
+          ],
+        },
+      }),
+    )
+    const estimated = len(whole([items[0]!, items[1]!, items[3]!])) + 900n
+    expect(outcome).toEqual({
+      ok: { amount: estimated, margin: ceil10(estimated), anchor: null, substituted: true },
+    })
+  })
+
+  it('a source that does not read right now is a named unavailability, never zero', async () => {
     const h = harness()
     expect(
       await calibratedAmount(
         h.input({
           calibration: {
             anchor: null,
-            outputs: [{ message: A1, kind: 'withheld', reason: 'source-unreadable' }],
+            outputs: [{ message: A1, kind: 'withheld', reason: 'source-unavailable' }],
           },
         }),
       ),
     ).toEqual({
-      failure: { kind: 'invalid', field: 'calibration.outputs', reason: 'source-unreadable' },
+      failure: {
+        kind: 'unavailable',
+        dependency: 'test-family',
+        diagnostic: 'source-unavailable',
+      },
     })
     expect(h.counts).toEqual([])
   })
-
-  it.each([
-    'source-missing',
-    'source-unavailable',
-    'output-unknown',
-    'reasoning-exceeds-output',
-    'supplier-changed',
-  ] as const satisfies readonly OutputWithheld[])(
-    'a withheld source (%s) is a named unavailability, never zero',
-    async reason => {
-      const h = harness()
-      expect(
-        await calibratedAmount(
-          h.input({
-            calibration: { anchor: null, outputs: [{ message: A1, kind: 'withheld', reason }] },
-          }),
-        ),
-      ).toEqual({ failure: { kind: 'unavailable', dependency: 'test-family', diagnostic: reason } })
-      expect(h.counts).toEqual([])
-    },
-  )
 
   it('adds the extra tokens of the counted units and never those of a replaced unit', async () => {
     const h = harness()

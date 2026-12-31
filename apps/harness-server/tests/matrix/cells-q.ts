@@ -2,7 +2,6 @@ import { gate, type Gate } from '../support/matrix/provider-stub.ts'
 import type { ProtocolDriver } from '../support/matrix/protocol-driver.ts'
 import type { SessionLog } from '../support/matrix/session-log.ts'
 import {
-  TURN_MS,
   eachInputTakenOnce,
   sameHistory,
   signedIn,
@@ -38,7 +37,6 @@ async function queued(tools: CellTools, words: readonly string[], answer: string
     session,
     'appended messages in the log',
     log => log.users.length === 1 + words.length,
-    TURN_MS,
   )
   return { client, session, held }
 }
@@ -89,7 +87,6 @@ async function chatAgain(tools: CellTools, client: ProtocolDriver, session: stri
     session,
     'o5 run terminal',
     log => log.terminals.length > before && log.started === log.terminals.length,
-    TURN_MS,
   )
   tools.check(
     'o5 next run completed',
@@ -98,7 +95,6 @@ async function chatAgain(tools: CellTools, client: ProtocolDriver, session: stri
   )
 }
 
-const KILLED_READABLE_MS = 10_000
 const ONE = ['甲'] as const
 
 export const qCells: readonly Cell[] = [
@@ -109,7 +105,7 @@ export const qCells: readonly Cell[] = [
     run: async tools => {
       const { client, session, held } = await queued(tools, ONE, '收到甲')
       held.open()
-      const log = await tools.waitLog(session, 'appended message answered', answered(ONE), TURN_MS)
+      const log = await tools.waitLog(session, 'appended message answered', answered(ONE))
       o4(tools, log, ONE)
       tools.check(
         'the run completed',
@@ -132,12 +128,7 @@ export const qCells: readonly Cell[] = [
       const words = ['甲', '乙', '丙'] as const
       const { client, session, held } = await queued(tools, words, '收到甲 收到乙 收到丙')
       held.open()
-      const log = await tools.waitLog(
-        session,
-        'appended messages answered',
-        answered(words),
-        TURN_MS,
-      )
+      const log = await tools.waitLog(session, 'appended messages answered', answered(words))
       o4(tools, log, words)
       tools.check(
         'the run completed',
@@ -170,7 +161,7 @@ export const qCells: readonly Cell[] = [
       )
       tools.check('the appended message is visible when the client is back', seen)
       held.open()
-      const log = await tools.waitLog(session, 'appended message answered', answered(ONE), TURN_MS)
+      const log = await tools.waitLog(session, 'appended message answered', answered(ONE))
       o4(tools, log, ONE)
       await historyMatches(tools, back, session)
     },
@@ -187,7 +178,6 @@ export const qCells: readonly Cell[] = [
         session,
         'appended message answered with no client',
         answered(ONE),
-        TURN_MS,
       )
       o4(tools, log, ONE)
       tools.check(
@@ -214,7 +204,6 @@ export const qCells: readonly Cell[] = [
         session,
         'appended message answered by the next run',
         answered(ONE),
-        TURN_MS,
       )
       o4(tools, log, ONE)
       tools.check(
@@ -250,12 +239,7 @@ export const qCells: readonly Cell[] = [
         'appended input accepted',
         (await client.send(session, 'appended 甲: reply 收到甲')) === 'succeeded',
       )
-      await tools.waitLog(
-        session,
-        'appended message in the log',
-        log => log.users.length === 2,
-        TURN_MS,
-      )
+      await tools.waitLog(session, 'appended message in the log', log => log.users.length === 2)
       first.open()
       await waitArrivals(tools, 2, 'the model call that carries the appended input')
       const taking = tools.log(session)
@@ -273,7 +257,6 @@ export const qCells: readonly Cell[] = [
         session,
         'the cancelled run terminal',
         log => log.terminals.length === 1,
-        TURN_MS,
       )
       second.open()
       tools.check(
@@ -315,7 +298,6 @@ export const qCells: readonly Cell[] = [
         session,
         'appended message answered after restart',
         answered(ONE),
-        TURN_MS,
       )
       o4(tools, log, ONE)
       const back = tools.driver(client.account)
@@ -342,7 +324,6 @@ export const qCells: readonly Cell[] = [
         session,
         'the log to be readable after the kill',
         log => log.users.length === 2,
-        KILLED_READABLE_MS,
       )
       tools.check(
         'confirmed inputs are still there after the kill',
@@ -354,7 +335,6 @@ export const qCells: readonly Cell[] = [
         session,
         'appended message answered after the kill',
         answered(ONE),
-        TURN_MS,
       )
       o4(tools, log, ONE)
     },

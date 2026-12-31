@@ -66,7 +66,7 @@ describe('goals over their protocol', () => {
             }
           })()
           try {
-            await until(() => frames.length >= 1, 'the first frame', 10_000)
+            await until(() => frames.length >= 1, 'the first frame')
             expect(await read()).toBeNull()
 
             const set = await write('op-set-1', SET, '把改动说明写下来')
@@ -144,7 +144,7 @@ describe('goals over their protocol', () => {
             )
             expect(settled?.state).toMatchObject({ outcome: { kind: 'achieved' }, pause: null })
             expect(await command(1, 'pause')).toMatchObject({ outcome: 'conflict' })
-            await until(() => frames.length >= 4, 'a frame for each change', 10_000)
+            await until(() => frames.length >= 4, 'a frame for each change')
             for (const frame of frames) expect(frame).toEqual({ kind: 'changed' })
 
             const other = JSON.parse(text) as { organization: string; account: string }

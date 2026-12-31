@@ -1,6 +1,49 @@
 import { ToolCallError } from '@omne-harness/tool-contract/provider'
 import { expect, it } from 'vitest'
+import { createMemoryToolBodies } from '@omne-harness/tool/testing'
 import { accepted, fixture } from './fixture.ts'
+
+it('ends a call with a failed final, once, when the body store will never take what its result offloads', async () => {
+  const bodies = createMemoryToolBodies()
+  let puts = 0
+  const none = undefined
+  const world = await fixture(
+    async () => 'offloaded '.repeat(20_000),
+    none,
+    32,
+    false,
+    none,
+    none,
+    none,
+    none,
+    none,
+    false,
+    none,
+    none,
+    none,
+    {
+      ...bodies,
+      store: {
+        ...bodies.store,
+        put: async () => {
+          puts += 1
+          return { kind: 'rejected', reason: 'maxCommandBytes 2 > 1' }
+        },
+      },
+    },
+  )
+  try {
+    const reference = accepted(await world.api.invoke(world.invocation('refused-body')))
+    expect((await world.settled(reference)).terminal).toMatchObject({
+      kind: 'failed',
+      cause: 'result',
+      diagnostic: expect.stringContaining('the store does not take it (maxCommandBytes 2 > 1)'),
+    })
+    expect(puts).toBe(1)
+  } finally {
+    await world.close()
+  }
+})
 
 it(
   'ends a call with a failed final when the ledger refuses the result of the author for good',

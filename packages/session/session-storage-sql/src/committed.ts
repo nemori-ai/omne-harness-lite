@@ -156,9 +156,8 @@ export function heardOf(result: CommitResultV2): SessionCommitHeard {
       return { kind: 'applied', receipt: result, recalled: result.recalled }
     case 'rolled_back':
     case 'identity_conflict':
-      return { kind: 'not-applied' }
     case 'rejected_before_accept':
-      return { kind: result.reason === 'writer_not_current' ? 'unknown' : 'not-applied' }
+      return { kind: 'not-applied' }
     case 'unknown':
       return { kind: 'unknown' }
   }
