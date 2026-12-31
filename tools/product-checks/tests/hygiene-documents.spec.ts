@@ -88,6 +88,8 @@ describe('hygiene-document-allowlist', () => {
     'packages/agent/agent-contract/examples/loops/a/b/c/LOOP.md',
     'packages/official-plugins/work-plugin/skills/examples/AGENTS.md',
     'packages/official-plugins/work-plugin/skills/work-setup/examples.md',
+    'tmp/packages/official-plugins/work-plugin/skills/work-setup/examples/library/AGENTS.md',
+    'packages/official-plugins/work-plugin/skills/work-setup/examples/library/AGENTS.md.bak',
     'packages/official-plugins/work-plugin/examples/library/AGENTS.md',
   ])('rejects %s', path => {
     expect(isAllowedDocument(path, open)).toBe(false)
