@@ -1279,6 +1279,58 @@
 - **别混**：**不是[允许的供应商](#ul-allowed-providers--允许的供应商--allowed-providers)**——那是档案指向供应商；目录是供应商列出它的型号
 - **别混 ②**：**不是设置的「目录」**——资产设置里按目标列出设置项的那份也叫目录，跨 topic 引用写全名
 
+### UL-upstream-model · 型号 · Upstream Model
+
+> **中**：**厂商发布的一个具体的模型。**它在系统外面；我们经一家[模型供应商](#ul-model-provider--模型供应商--model-provider)、用那家对它的称呼叫到它，这个称呼叫型号名。
+> 同一个型号可以由几家供应商提供，也可以在一家供应商那里按几种[模型类型](#ul-model-kind--模型类型--model-kind)提供；每一种提供各有自己的[型号记录](#ul-model-record--型号记录--model-record)与[模型档案](#ul-model-profile--模型档案--model-profile)。
+>
+> **EN**: **One specific model that a vendor releases.** It is outside the system. The system reaches it
+> through a model provider and by the name that the provider gives it, which is its model name. More than
+> one provider can serve the same upstream model, and one provider can serve it as more than one model kind.
+> Each such offer has its own model record and its own model profile.
+
+- **形态**：属性
+- **出处**：[模型调用：档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用)（rev 17）；[Model 规格：传输与家族](../../../../packages/model/SPEC.md#传输与家族)
+- **别混 ①**：**不是[模型档案](#ul-model-profile--模型档案--model-profile)**——档案是我们对它的记载
+- **别混 ②**：**不是厂商，也不是家族**——家族是一组型号记录连同它们的规则与计量，由一个包带来；一个家族里有许多型号
+- **别混 ③**：**不是[模型供应商](#ul-model-provider--模型供应商--model-provider)**——供应商是请求到达的那一家，厂商是做出模型的那一家，两者可以不是一家
+- **注意**：系统里没有单独存着的「型号」：型号记录与模型档案各写明自己说的是哪一个
+
+### UL-model-record · 型号记录 · Model Record
+
+> **中**：**写明一家[模型供应商](#ul-model-provider--模型供应商--model-provider)经一种接口提供的一个[型号](#ul-upstream-model--型号--upstream-model)怎样收发的一份纯数据。**
+> 它写线上的写法、参数怎样编、用量怎样数，走哪一份[引擎](#ul-model-engine--模型引擎--model-engine)，以及每条事实的依据。
+> 一条记录是哪一条，看供应商、[模型类型](#ul-model-kind--模型类型--model-kind)与型号名。它带修订；内容变了就升修订、换掉旧的，旧的不留。
+> 一次请求采用的是哪一份，由所有者、名字、修订与整条记录的摘要四项点名，发送时四项都相等才用。
+>
+> **EN**: **Plain data that states how to exchange requests and replies with one upstream model that one
+> model provider serves on one interface.** It states the wire form, how to encode the parameters, how to
+> count usage, which engine it uses, and the evidence for each fact. The provider, the model kind and the
+> model name identify a record. A record has a revision: when its content changes, a new revision replaces
+> the old one, and the old one is not kept. A request adopts a record by four items: the owner, the name,
+> the revision and the digest of the whole record. The send uses a record only when all four are equal.
+
+- **形态**：对象
+- **出处**：[Model 规格：传输与家族](../../../../packages/model/SPEC.md#传输与家族)
+- **别混 ①**：**不是[模型档案](#ul-model-profile--模型档案--model-profile)**——档案说这个模型能不能用、收什么、有多大，给选模型的一方读；型号记录说线上怎样写、怎样数，给请求的计量与发送用
+- **别混 ②**：**不是[模型适配绑定](#ul-model-adaptation-binding--模型适配绑定--model-adaptation-binding)**——绑定是一次调用持有的那一份采用，记录是被采用的数据
+- **注意**：型号记录由各家族的包带来，装配时合成一张家族表
+- **弃用**：~~「家族记录」~~（同一样东西的另一个叫法）
+
+### UL-model-engine · 模型引擎 · Model Engine
+
+> **中**：**Model 里照一种接口收发的那部分代码**：把一次模型请求编成那种接口的线上写法，把上游的应答读成系统的事实。
+> 一份引擎管一种接口，或相近的几种；一次发出走哪一份由[型号记录](#ul-model-record--型号记录--model-record)写明。引擎不认识任何供应商、厂商或型号家族：它们之间的差别只写在型号记录里，或写成带修订名的规则。
+>
+> **EN**: **The code in Model that sends and receives on an interface.** It encodes a model request in the
+> wire form of that interface and decodes the upstream reply into facts of the system. An engine is for
+> one interface, or for a few that are close. The model record states which engine to use. An engine knows no provider, vendor or
+> model family. Their differences are in the model records, or in rules that have a revision name.
+
+- **形态**：总称
+- **出处**：[Model 规格：传输与家族](../../../../packages/model/SPEC.md#传输与家族)
+- **别混**：**不是[转换引擎](#ul-converter-engine--转换引擎--converter-engine)**——那是媒体里可以装上、卸下的部件；讲 Model 的正文里可以简称「引擎」，别处写全名
+
 ### UL-model-enablement · 模型启用 · Model Enablement
 
 > **中**：**租户对一家[模型供应商](#ul-model-provider--模型供应商--model-provider)的[供应商模型目录](#ul-provider-model-catalog--供应商模型目录--provider-model-catalog)里一项定的开或关。**
