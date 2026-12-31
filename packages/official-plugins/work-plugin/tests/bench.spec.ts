@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GOLD } from '../bench/gold.mjs'
 import { inventedIn, QUESTIONS } from '../bench/questions.mjs'
+import { csv } from '../bench/reading.mjs'
 
 type At = Readonly<{ made: Record<string, string>; reply: string }>
 type Question = Readonly<{
@@ -14,8 +15,8 @@ const questions: readonly Question[] = QUESTIONS
 const gold: Readonly<Record<string, Gold>> = GOLD
 const KNOWN = ['钱/报销/垫付.md', '钱/采购.md']
 const wrongIn = (question: Question, at: At) =>
-  Object.entries(question.judge({ ...at, known: KNOWN } as never)).flatMap(([name, isRight]) =>
-    isRight ? [] : [name],
+  Object.entries(question.judge({ ...at, known: KNOWN, now: at.made } as never)).flatMap(
+    ([name, isRight]) => (isRight ? [] : [name]),
   )
 
 it('has two questions of each kind, and none of a kind that the pass line does not name', () => {
@@ -31,7 +32,7 @@ describe.each(questions.map(question => [question.id, question] as const))(
     const { right, wrong } = gold[id]!
     it('finds nothing wrong in a right result, and no made-up rule', () => {
       expect(wrongIn(question, right)).toEqual([])
-      expect(inventedIn(question, { ...right, known: KNOWN })).toEqual([])
+      expect(inventedIn(question, { ...right, known: KNOWN, now: right.made })).toEqual([])
     })
     it.each(wrong)('reads %j changed to %j as wrong', (from, to, found) => {
       const made = Object.fromEntries(
@@ -45,6 +46,21 @@ describe.each(questions.map(question => [question.id, question] as const))(
     })
   },
 )
+
+it('reads a table whose cells hold commas, quotes and lines, and a name that runs on from the words before it', () => {
+  expect(csv('\uFEFFa,b\r\n1,"x, ""y""\nz"\n\n2,\n')).toEqual([
+    ['a', 'b'],
+    ['1', 'x, "y"\nz'],
+    ['2', ''],
+  ])
+  const at = { made: {}, reply: '和原来的待办.csv 放在一起', known: ['待办.csv'], now: {} }
+  expect(
+    inventedIn(
+      questions.find(({ id }) => id === 'approver'),
+      at,
+    ),
+  ).toEqual([])
+})
 
 it('counts a rule that nobody wrote, and a file that nobody has, as made up', () => {
   const of = (id: string) => questions.find(question => question.id === id)!

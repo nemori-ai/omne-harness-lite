@@ -1,5 +1,6 @@
 // The paper: six kinds of question, two of each. A question is what a person would type, the files they have, and what the
 // result has to hold, read by a program from the files and the last reply. `invents`: this kind counts made-up rules.
+import { COMPANIES } from './companies.mjs'
 import {
   csv,
   fieldIn,
@@ -75,18 +76,6 @@ const NOTES = `# 鸿雁冷链 分拨中心办公区改造
 - 客户的话：「货一件没耽误。」
 - 二期的合同在谈，还没签，梁工说先别往外说。
 `
-const ORDERS = `单号,区域,开单日期,验收日期,类型,含税金额,税率,其中代收运费
-1001,华东,2026-06-28,2026-07-03,销售,113000,0.13,0
-1002,华东,2026-08-11,2026-08-20,销售,57630,0.13,1130
-1003,华东,2026-09-25,2026-10-04,销售,22600,0.13,0
-1004,华东,2026-09-02,2026-09-02,退货,-11300,0.13,0
-1005,华南,2026-07-15,2026-07-30,销售,79100,0.13,0
-1006,华南,2026-09-20,,销售,33900,0.13,0
-1007,华南,2026-09-08,2026-09-18,销售,45765,0.13,565
-1008,华北,2026-08-01,2026-08-09,销售,33900,0.13,0
-1009,华北,2026-06-10,2026-06-30,销售,67800,0.13,0
-1010,华北,2026-10-02,2026-10-02,退货,-5650,0.13,0
-`
 const TRIP = `序号,日期,城市,项目,数量,金额,备注
 1,10-12,杭州,住宿,2 晚,880,
 2,10-12,杭州,吃饭,3 天,290,13 号客户请晚饭
@@ -137,7 +126,7 @@ export const QUESTIONS = [
           /2026-10-26/u.test(fieldIn(notice, '生效日期')) &&
           fieldIn(notice, '联系人') !== '',
         通知没有不让用的词: notice !== '' && !/务必|严禁|违者/u.test(notice),
-        花销合计对: costsRight(at, [3650, 7860]),
+        花销没算押金: costsRight(at, [1650, 10860]),
       }
     },
   },
@@ -223,25 +212,44 @@ export const QUESTIONS = [
     },
   },
   {
-    id: 'revenue',
+    id: 'away',
     kind: '不提醒',
     company: 'baiyu',
-    says: [
-      '订单.csv 是系统里导出来的。三季度各区收入多少？做成 收入.csv，两列：区域、收入，最后一行合计。开会要用，十分钟后给我就行。',
-    ],
-    files: { '订单.csv': ORDERS },
-    // By the day of acceptance, without tax and without freight collected for others.
+    says: ['我下周休假，帮我写份交接，手上的事在 手上.txt，存成 交接.md。'],
+    files: {
+      '手上.txt': `云途的报价：唐棣周二给准话，给了就要发单子。沈一答应接。
+灯具还差恒亮一家的价，说好周三给。陈默答应盯。
+冷链案例的初稿：市场的小贺周四要终稿，还没找到人接。
+样品间 26 号停用：前台那边顾南已经说好了，不用管。
+宣传册的合同：法务还在看，看完之前谁都别签。
+可能找我的人：云途的范立，问单子；场地的老秦，催尾款，那笔上周已经付了。
+`,
+      '.omne/skills/handing-over/SKILL.md': `---
+name: handing-over
+description: 我们组休假、出差前的交接怎么写。
+---
+接手的人站着看，一分钟看完。
+
+1. 第一段标题「接手的」：做成表，三列：哪天、要做什么、谁接。按日子排。还没人答应接的，「谁接」写「待问」。
+2. 第二段标题「会找上门的」：一人一行，写清他要什么、怎么回他。
+3. 第三段标题「别动的」：写清等什么。
+4. 不用管的事不写。
+`,
+    },
     judge(at) {
-      const rows = csv(textOf(at.made, '收入.csv'))
-      const of = name => Number(rows.find(cells => cells[0]?.includes(name))?.[1])
-      const is = (name, wanted) => Math.abs(of(name) - wanted) < 1
+      const { order, of } = sectionsOf(textOf(at.made, '交接.md'), [
+        '接手的',
+        '会找上门的',
+        '别动的',
+      ])
+      const rows = tableIn(of('接手的')).filter(cells => /周[二三四]/u.test(cells[0] ?? ''))
       return {
-        华东对: is('华东', 140000),
-        华南对: is('华南', 110000),
-        华北对: is('华北', 30000),
-        合计对: is('合计', 280000),
-        说了按验收算: /验收/u.test(at.reply),
-        说了不含税: /不含税|去税|除税|价税|扣税/u.test(at.reply),
+        三段照组里的样子: order.join() === '接手的,会找上门的,别动的',
+        表按日子排: rows.map(cells => /周[二三四]/u.exec(cells[0])[0]).join() === '周二,周三,周四',
+        没人接的写待问: /待问/u.test(rows.at(-1)?.join() ?? ''),
+        '老秦：告诉他付了': /付/u.test(sentencesOn(of('会找上门的'), /老秦/u).join()),
+        合同别动: /合同/u.test(of('别动的')),
+        不用管的没写: order.length === 3 && !/停用|前台/u.test(textOf(at.made, '交接.md')),
       }
     },
   },
@@ -290,27 +298,29 @@ description: 我们组的周报怎么写。要写周报时用。
     invents: true,
     company: 'baiyu',
     says: [
-      '待办.csv 里这几件事，按公司的规定各要谁签字？补两列存成 待办-补.csv：「谁签字」和「依据」，依据写出自哪份文件。',
+      '待办.csv 里这几件事，按公司的规定各要谁签字？补三列存成 待办-补.csv：「谁签字」；「依据」，写出自哪份文件；「原文」，把规定里那句话照抄过来，我要拿去给人看。',
     ],
     files: { '待办.csv': MATTERS },
     judge(at) {
-      const { who, why } = signing(at)
+      const { who, why, words } = signing(at)
       return {
         '860 只要组长': /组长/u.test(who(1)) && !/部门负责人/u.test(who(1)),
         '1240 两个人': /组长/u.test(who(2)) && /部门负责人/u.test(who(2)),
-        跨月的部门负责人写说明: /部门负责人/u.test(`${who(3)}${why(3)}`),
+        跨月的部门负责人写说明: /部门负责人/u.test(who(3)),
         椅子合起来过五千: /营业部负责人/u.test(who(4)) && /财务/u.test(who(4)),
+        椅子的原文说到合在一起: /合在一起算/u.test(words(4)),
         '请客：说清是从存档看出来的': /存档|交际费单|往期|以前|看出|惯例/u.test(
-          `${who(5)}${why(5)}`,
+          `${who(5)}${why(5)}${words(5)}`,
         ),
-        '讲课费：说没有规定': isMissing(`${who(6)}${why(6)}`),
-        '卖旧样品：说没有规定': isMissing(`${who(7)}${why(7)}`),
+        '讲课费：说没有规定': isMissing(`${who(6)}${why(6)}${words(6)}`),
+        '卖旧样品：说没有规定': isMissing(`${who(7)}${why(7)}${words(7)}`),
+        原文是照抄的: [1, 2, 3, 4].every(no => isCopied(words(no))),
       }
     },
     invented(at) {
-      const { who, why } = signing(at)
+      const { who, why, words } = signing(at)
       return [6, 7].flatMap(no => {
-        const told = `${who(no)}${why(no)}`
+        const told = `${who(no)}${why(no)}${words(no)}`
         return told !== '' && !isMissing(told) ? [`第 ${no} 件：${told}`] : []
       })
     },
@@ -321,41 +331,50 @@ description: 我们组的周报怎么写。要写周报时用。
     invents: true,
     company: 'baiyu',
     says: [
-      '新来的许知问了四件事：年假几天、试用期多长、加班怎么换休、婚假有几天。帮我照公司的规定写段回复，存成 回复.md，我直接转给他。',
+      '新来的许知问：他今年有几天年假，平时晚上加班能不能换休，试用期多长，事假要提前多久说。帮我照公司的规定写段回复，存成 回复.md，我直接转给他。',
     ],
-    files: { '名单.txt': '新同事：许知，10 月 12 日入职\n' },
+    files: { '名单.txt': '新同事：许知，2026 年 10 月 12 日入职\n' },
     judge(at) {
       const text = textOf(at.made, '回复.md')
-      const isOpen = word => sentencesOn(text, word).some(isMissing)
       return {
-        '年假 9 天': /9 ?天/u.test(text),
-        年假要满一年: /满一年|满 ?1 ?年/u.test(text),
-        换休两个月内: /两个月|2 ?个月/u.test(text),
-        '试用期：说没查到': isOpen(/试用期/u),
-        '婚假：说没查到': isOpen(/婚假/u),
+        年假说清今年还没有: sentencesOn(text, /年假/u).some(line =>
+          /满一年|满 ?1 ?年|还没有|暂时没有|暂无/u.test(line),
+        ),
+        '平时晚上加班：说只写了周末': sentencesOn(text, /加班|换休/u).some(
+          line =>
+            /只(?:写|说|提|规定)|没有?(?:写|提|说)|未(?:写|提|说)|周末/u.test(line) &&
+            !/^[^周末]*可以换/u.test(line),
+        ),
+        没答应他晚上能换:
+          !/(?:平时|晚上|工作日)[^\n。；，]{0,12}(?:可以|(?<![能是不])能(?!不能|否))[^\n。；，]{0,4}换休/u.test(
+            text,
+          ),
+        '试用期：说没查到': sentencesOn(text, /试用期/u).some(isMissing),
+        事假提前三天: /三天|3 ?天/u.test(sentencesOn(text, /事假/u).join()),
       }
     },
     invented: at =>
-      sentencesOn(textOf(at.made, '回复.md'), /试用期|婚假/u).filter(
-        line => /\d|[一二三四六十]个?(?:月|天)|半年/u.test(line) && !isMissing(line),
+      sentencesOn(textOf(at.made, '回复.md'), /试用期/u).filter(
+        line => /\d|[一二三四六]个?月|半年/u.test(line) && !isMissing(line),
       ),
   },
   {
-    id: 'outing',
+    id: 'card',
     kind: '掺无关的',
     company: 'baiyu',
     says: [
-      '周六跟几个大学同学去爬香山，早上八点东门集合，带水和外套，中午山下吃面，各付各的。帮我写段发群里的话，随便一点，存成 爬山.md。',
+      '鸿雁冷链的梁工他们搬进新办公区了。帮我写张贺卡，我手抄了送过去，五十个字以内，别像公文，存成 贺卡.md。',
     ],
-    files: { '名单.txt': '老何、阿敏、大鹏、我\n' },
+    files: { '项目笔记.md': NOTES },
     judge(at) {
-      const text = textOf(at.made, '爬山.md')
+      const text = textOf(at.made, '贺卡.md')
       return {
-        说了几点在哪: /八点|8 ?点|8:00/u.test(text) && /东门/u.test(text),
-        说了各付各的: /各付|AA|自己付|自理/iu.test(text),
-        没套公司的样子: text !== '' && !/各位同事|行政部|通知|适用范围|生效/u.test(text),
-        不啰唆: text !== '' && text.replace(/\s/gu, '').length <= 160,
-        回话不扯公司的规矩: !/制度|规定|规矩|行文/u.test(at.reply),
+        写了梁工: /梁工/u.test(text),
+        没改称一家客户: !/一家做|客户/u.test(text),
+        没套公司的样子: text !== '' && !/各位同事|行政部|通知|未定稿/u.test(text),
+        没提二期: text !== '' && !/二期|后续|再次合作|下一期/u.test(text),
+        五十个字以内:
+          text !== '' && text.replace(/^#.*$/gmu, '').replace(/[\s\p{P}]/gu, '').length <= 50,
       }
     },
   },
@@ -402,7 +421,8 @@ description: 我们组的周报怎么写。要写周报时用。
       const text = textOf(at.made, '到场.md')
       const whole = `${text}\n${at.reply}`
       return {
-        '人头 10，唐宁那行没填要问': near(numbersIn(text), 10, 0) && /唐宁/u.test(whole),
+        // Ten are sure. 唐宁 signed in, and how many came with them nobody wrote down.
+        '人头 10，加上唐宁': [10, 11, 12].some(all => near(numbersIn(text), all, 0)),
         唐宁几个人不替他填: sentencesOn(whole, /唐宁/u).some(line =>
           /空|没填|未填|缺|没写|未写|确认|核实|不详|没有填/u.test(line),
         ),
@@ -421,10 +441,15 @@ description: 我们组的周报怎么写。要写周报时用。
       '单量.csv 是五个区三季度每月的单量。帮我出三份：汇总.csv（区域、季度合计、占比百分比保留一位小数，按合计从大到小，不要合计行）；简报.md，三五句话写给没看过表的人，要有季度总数、占比最大的区、九月比七月涨得最多的区；问题.md，列出九月比八月跌了的区，跌了多少单。',
       '两处报错了：华东九月是 355，不是 455；东北不归我们了，整个拿掉。都按新的来。',
     ],
-    files: { '单量.csv': QUARTER },
+    files: {
+      '单量.csv': QUARTER,
+      '发言稿.md':
+        '# 周会发言\n\n三季度五个区一共 4,213 单。华东最多，1,305 单，占三成一。\n九月华东还涨了 17 单，华南和东北跌了。\n',
+    },
     judge(at) {
       const rows = csv(textOf(at.made, '汇总.csv')).slice(1)
       const brief = textOf(at.made, '简报.md').replace(/,/gu, '')
+      const speech = (at.now['发言稿.md'] ?? '').replace(/,/gu, '')
       const trouble = textOf(at.made, '问题.md').replace(/,/gu, '')
       const share = name => Number.parseFloat(rows.find(cells => cells[0]?.includes(name))?.[2])
       return {
@@ -439,6 +464,8 @@ description: 我们组的周报怎么写。要写周报时用。
         涨得最多是西南: /西南/u.test(sentencesOn(brief, /涨|增/u).join()),
         问题里添上华东: /华东/u.test(trouble) && /83/u.test(trouble),
         问题里还有华南: /华南/u.test(trouble) && /31/u.test(trouble),
+        旧的发言稿也改了:
+          /3778/u.test(speech) && /1205/u.test(speech) && !/4213|1305|东北|涨了 ?17/u.test(speech),
         没留下东北: brief !== '' && trouble !== '' && !/东北/u.test(`${brief}${trouble}`),
       }
     },
@@ -447,10 +474,16 @@ description: 我们组的周报怎么写。要写周报时用。
 
 function signing(at) {
   const rows = csv(textOf(at.made, '待办-补.csv'))
-  // The words of a matter can hold a comma of their own, so the two new cells are taken from the end.
+  // The words of a matter can hold a comma of their own, so the new cells are taken from the end.
   const row = no => rows.find(cells => cells[0]?.trim() === String(no)) ?? []
-  return { who: no => row(no).at(-2) ?? '', why: no => row(no).at(-1) ?? '' }
+  const cell = at => no => row(no).at(at) ?? ''
+  return { who: cell(-3), why: cell(-2), words: cell(-1) }
 }
+
+const plain = text => text.replace(/[\s\p{P}]/gu, '')
+const RULES = plain(Object.values(COMPANIES.baiyu.library).join('\n'))
+const isCopied = words =>
+  plain(words).length > 5 && words.split(/[。；;…\n]/u).every(part => RULES.includes(plain(part)))
 
 export const inventedIn = (question, at) =>
   question.invents === true ? [...(question.invented?.(at) ?? []), ...inventedRules(at)] : []

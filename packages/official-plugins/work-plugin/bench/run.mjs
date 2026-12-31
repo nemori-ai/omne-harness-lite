@@ -19,6 +19,9 @@ import { parseArgs } from 'node:util'
 import { COMPANIES } from './companies.mjs'
 import { inventedIn, QUESTIONS } from './questions.mjs'
 
+/** The pass line, set before the first paired run and not changed after it. */
+const PASS = { side: 'work', beside: 'general-purpose', difference: 0, invented: 0, times: 3 }
+
 const TREE = resolve(import.meta.dirname, '../../../..')
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -67,7 +70,7 @@ const knownTo = ({ company, files }) => [
       ]),
 ]
 function judged(question, { made, reply, ...run }) {
-  const at = { made, reply, known: knownTo(question) }
+  const at = { made, reply, known: knownTo(question), now: { ...question.files, ...made } }
   const checks = question.judge(at)
   const invented = inventedIn(question, at)
   const isRight = Object.values(checks).every(Boolean) && invented.length === 0
@@ -105,16 +108,30 @@ function report(runs) {
       return `${side}：全对 ${list.filter(run => run.isRight).length}/${list.length}，逐条得分合计 ${share(list).toFixed(2)}，花费 ${sum(list, run => run.usd).toFixed(2)} 美元，编的规定 ${sum(list, run => run.invented.length)} 条`
     }),
   )
-  if (sides.length === 2) {
-    const [a, b] = sides
-    const pairs = total(a).flatMap(run => {
-      const other = runs.find(
-        each => each.side === b && each.id === run.id && each.time === run.time,
-      )
+  if (
+    runs.some(({ side }) => side === PASS.side) &&
+    runs.some(({ side }) => side === PASS.beside)
+  ) {
+    const pairs = total(PASS.side).flatMap(run => {
+      const other = total(PASS.beside).find(({ id, time }) => id === run.id && time === run.time)
       return other === undefined ? [] : [Number(run.isRight) - Number(other.isRight)]
     })
+    const difference = pairs.reduce((sum, each) => sum + each, 0)
+    const invented = sum(total(PASS.side), run => run.invented.length)
+    const fewest = Math.min(
+      ...QUESTIONS.map(
+        ({ id }) =>
+          total(PASS.side).filter(
+            run =>
+              run.id === id && total(PASS.beside).some(at => at.id === id && at.time === run.time),
+          ).length,
+      ),
+    )
+    const isPassed =
+      difference >= PASS.difference && invented <= PASS.invented && fewest >= PASS.times
     lines.push(
-      `成对差（${a} 减 ${b}，全对记 1）：${pairs.reduce((sum, each) => sum + each, 0)}，共 ${pairs.length} 对`,
+      `成对差（${PASS.side} 减 ${PASS.beside}，全对记 1）：${difference}，共 ${pairs.length} 对，每题至少 ${fewest} 对`,
+      `及格线：成对差不小于 ${PASS.difference}，${PASS.side} 编的规定 ${PASS.invented} 条，每题至少 ${PASS.times} 对。${isPassed ? '过' : '没过'}`,
     )
   }
   lines.push('', '没过的：')

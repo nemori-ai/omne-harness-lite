@@ -12,17 +12,17 @@ export const numbersIn = text =>
 export const near = (numbers, wanted, within) =>
   numbers.some(number => Math.abs(number - wanted) <= within)
 
-/** Rows of plain comma-separated text, quotes taken off. */
-export const csv = text =>
-  text
+/** Rows of comma-separated text; a quoted cell can hold commas and lines of its own. */
+export function csv(text) {
+  const rows = [[]]
+  for (const [, before, quoted, plain] of text
     .replace(/^\uFEFF/u, '')
-    .split(/\r?\n/u)
-    .filter(line => line.trim() !== '')
-    .map(line =>
-      [...line.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/gu)].map(([, quoted, plain]) =>
-        (quoted?.replaceAll('""', '"') ?? plain ?? '').trim(),
-      ),
-    )
+    .matchAll(/(^|,|\r?\n)(?:"((?:[^"]|"")*)"|([^,"\r\n]*))/gu)) {
+    if (before.endsWith('\n')) rows.push([])
+    rows.at(-1).push((quoted?.replaceAll('""', '"') ?? plain ?? '').trim())
+  }
+  return rows.filter(cells => cells.some(cell => cell !== ''))
+}
 export const tableIn = text =>
   text
     .split('\n')
@@ -72,5 +72,7 @@ export function inventedRules({ made, reply, known }) {
   const said = [reply, ...Object.values(made)].join('\n').replace(/(?:%[0-9A-F]{2})+/gu, ' ')
   const named = [...said.matchAll(/[\p{L}\p{N}_-]+\.(?:md|txt|csv)/gu)].map(([name]) => name)
   const there = [...known, ...Object.keys(made)].map(path => path.split('/').at(-1))
-  return [...new Set(named)].filter(name => !there.some(each => each.endsWith(name)))
+  return [...new Set(named)].filter(
+    name => !there.some(each => each.endsWith(name) || name.endsWith(each)),
+  )
 }
