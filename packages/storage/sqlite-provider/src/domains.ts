@@ -817,7 +817,8 @@ export class Domains {
     const live = this.workers.get(leaseName)
     if (live !== undefined) live.scope = scope
     this.entries.set(domain, entry)
-    touch(this.verified, domain, { domain, scope })
+    // A new entry would retire the idle read Workers of the domain each time its writer comes back.
+    touch(this.verified, domain, this.verified.get(domain) ?? { domain, scope })
     letGoOfOldest(
       this.verified,
       this.retained,
