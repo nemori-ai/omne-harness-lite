@@ -1,8 +1,5 @@
 import { z } from 'zod'
-import {
-  calendarProbeInputSchema,
-  calendarSourceStandingSchema,
-} from '@omne-harness/calendar-contract'
+import { calendarProbeInputSchema } from '@omne-harness/calendar-contract'
 import type { ReadHandlerModule, ReadPort } from '@omne-harness/sql-contract/worker'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import {
@@ -12,6 +9,7 @@ import {
   readSchema,
   runSchema,
   storedSchema,
+  storedStandingSchema,
   type Read,
 } from './schema.ts'
 import { count, record, records } from './records.ts'
@@ -28,7 +26,7 @@ function health(input: Extract<Read, { kind: 'health' }>, port: ReadPort): JsonV
     port,
     'SELECT standing FROM ca_supply_sources WHERE scope = ? AND calendar = ? ORDER BY source LIMIT ?',
     [...params, PAGE_LIMIT + 1],
-    calendarSourceStandingSchema,
+    storedStandingSchema,
   )
   if (pendingRuns.length > PAGE_LIMIT || sources.length > PAGE_LIMIT)
     return { kind: 'capacity', reason: 'healthCapacityExceeded' }
@@ -37,13 +35,17 @@ function health(input: Extract<Read, { kind: 'health' }>, port: ReadPort): JsonV
     params,
   ).rows[0]
   const failures = port.execute(
-    "SELECT count(*) FROM ca_supply_runs WHERE scope = ? AND calendar = ? AND sequence > ? AND outcome IN ('withheld','rejected','refused') LIMIT 1",
+    "SELECT count(*), min(completed_at) FROM ca_supply_runs WHERE scope = ? AND calendar = ? AND sequence > ? AND outcome IN ('withheld','rejected','refused') LIMIT 1",
     [...params, success?.[0] ?? 0],
   ).rows[0]
   return {
     pendingRuns,
     sources,
     consecutiveFailures: count(failures?.[0]),
+    failingSince: z
+      .string()
+      .nullable()
+      .parse(failures?.[1] ?? null),
     lastSuccess: success === undefined ? null : z.string().parse(success[1]),
   }
 }

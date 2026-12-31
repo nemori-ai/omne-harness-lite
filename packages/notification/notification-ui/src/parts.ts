@@ -18,11 +18,11 @@ export const notificationPageFilter = definePart({
 
 export const notificationPageGroup = definePart({
   name: 'notification.page.group',
-  label: '通知的分组',
-  summary: '没了结的一组，或已了结的一组',
+  label: '一段对话的一块',
+  summary: '同一段对话里等你的、还开着的与通知，或不属于哪段对话的',
   within: 'notification.page',
   depths: ['tokens', 'style'],
-  when: '这一组有通知时',
+  when: '有等你的事、还开着的事或通知时',
 })
 
 export const notificationRow = definePart({
@@ -46,10 +46,10 @@ export const notificationRowTitle = definePart({
 export const notificationRowPost = definePart({
   name: 'notification.row.post',
   label: 'Agent 写的一条出自哪个会话',
-  summary: '写它的 agent 所在的会话，点一下打开；会被新的一份顶替时也写在这里',
+  summary: '不在这一块那段对话里写的，写明是哪个会话，点一下打开；会被新的一份顶替时也写在这里',
   within: 'notification.row',
   depths: ['tokens', 'style'],
-  when: '这一条是 agent 写的',
+  when: '这一条是 agent 在别的会话里写的，或会被顶替',
 })
 
 export const notificationRowActions = definePart({
@@ -207,10 +207,10 @@ export const notificationCeiling = definePart({
 export const notificationStanding = definePart({
   name: 'notification.page.standing',
   label: '要你处理',
-  summary: '来源说现在还开着、要你去办的事',
-  within: 'notification.page',
+  summary: '这一块里，来源说现在还开着、要你去办的事',
+  within: 'notification.page.group',
   depths: ['tokens', 'style'],
-  when: '有还开着的事，或这些事读不出时',
+  when: '有还开着的事时',
 })
 
 export const notificationStandingRow = definePart({

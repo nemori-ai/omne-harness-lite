@@ -1,24 +1,75 @@
 import type { NotificationSummaryBody } from '@omne-harness/notification-protocol'
 import {
-  definePoint,
+  defineChoicePoint,
   defineRenderPoint,
-  type Point,
   type RenderPoint,
 } from '@omne-harness/shell-contract'
 
-/** What a section in the panel is about: the inbox of the person the tenant is. */
-export type InboxSubject = Readonly<{ recipient: 'person' }>
+/** What waits for the person in one place: how many, when the newest came, and what the block says of it while it is closed. */
+export type PlaceWaiting = Readonly<{
+  place: string | null
+  count: number
+  at: number
+  line: string
+}>
 
-export const INBOX_SECTIONS = 'notification.inbox-sections'
+/** `unreadable`: what waits cannot be read now, said in `why`; it is never taken for nothing waiting. */
+export type PlaceWaitings =
+  | Readonly<{ kind: 'reading' }>
+  | Readonly<{ kind: 'read'; places: readonly PlaceWaiting[] }>
+  | Readonly<{
+      kind: 'unreadable'
+      why: string
+      again: () => void
+      places?: readonly PlaceWaiting[]
+    }>
 
-/** Where another domain puts a section into the notification panel, under the notifications. */
-export const inboxSections: Point<InboxSubject> = definePoint({
-  name: INBOX_SECTIONS,
-  title: '通知面板的栏',
-  summary: 'The sections other domains put into the notification page, under the notifications.',
-  subject: {
-    encode: subject => subject.recipient,
-    decode: text => (text === 'person' ? { recipient: text } : undefined),
+export type PlaceItemsSays = Readonly<{
+  subscribe: (tenant: string, listener: () => void) => () => void
+  waiting: (tenant: string) => PlaceWaitings
+}>
+
+export type PlaceItemsSubject = Readonly<{ place: string | null }>
+
+export const PLACE_ITEMS = 'notification.place-items'
+export const PLACE_ITEMS_OF_PERSON = 'person'
+
+export const placeItems = defineChoicePoint<PlaceItemsSubject, PlaceItemsSays>({
+  name: PLACE_ITEMS,
+  title: '通知页里等着人的事',
+  summary:
+    'What waits for the person, put into the blocks of the notification page: one block for each conversation, and what waits comes first in its block.',
+  key: 'person: the inbox of the person the tenant is',
+  subject:
+    'place: the conversation whose block is drawn, or null for what belongs to none; draw all that waits there, and nothing when nothing does',
+  example: [
+    '{"point":"notification.place-items","key":"person","id":"checks","title":"检查结果","module":"checks.js","export":"checks"}',
+    'checks.js:',
+    "export const checks = ({ React }) => ({ id: 'checks', title: '检查结果',",
+    '  subscribe: () => () => undefined,',
+    "  waiting: () => ({ kind: 'read', places: [{ place: null, count: 1, at: 0, line: '有一项检查没过' }] }),",
+    "  render: ({ subject }) => subject.place === null ? React.createElement('p', null, '有一项检查没过') : null })",
+  ].join('\n'),
+  carries: {
+    subscribe: {
+      shape: {
+        kind: 'function',
+        takes: [
+          { name: 'tenant', shape: { kind: 'text' } },
+          { name: 'listener', shape: { kind: 'function', takes: [], gives: { kind: 'null' } } },
+        ],
+        gives: { kind: 'function', takes: [], gives: { kind: 'null' } },
+      },
+      says: 'calls the listener whenever what waits may have changed, and answers what stops it',
+    },
+    waiting: {
+      shape: {
+        kind: 'function',
+        takes: [{ name: 'tenant', shape: { kind: 'text' } }],
+        gives: { kind: 'json' },
+      },
+      says: '{ kind: "read", places: [{ place, count, at, line }] }: for each place how many wait, when the newest came in milliseconds, and the line its block shows while closed; { kind: "reading" }; or { kind: "unreadable", why, again(), places: what was read before }',
+    },
   },
 })
 

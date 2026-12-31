@@ -117,6 +117,15 @@
         {
           "title": "资产类别的点",
           "names": [{ "name": "modelProvidersPoint", "kind": "value", "pending": false }]
+        },
+        {
+          "title": "向量与重排的准备",
+          "names": [
+            { "name": "ModelEmbeddingPreparationService", "kind": "class", "pending": false },
+            { "name": "modelEmbeddingPreparationKey", "kind": "value", "pending": false },
+            { "name": "ModelRerankPreparationService", "kind": "class", "pending": false },
+            { "name": "modelRerankPreparationKey", "kind": "value", "pending": false }
+          ]
         }
       ]
     },
@@ -170,6 +179,8 @@
         "modelProfileMaintenance",
         "modelRequestPreparation",
         "modelDecisionPreparation",
+        "modelEmbeddingPreparation",
+        "modelRerankPreparation",
         "modelLivePreparation",
         "modelGenerationPreparation",
         "modelLiveCalls",

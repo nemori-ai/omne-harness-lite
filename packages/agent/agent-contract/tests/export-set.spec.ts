@@ -149,6 +149,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'toolActionOf',
     'unattendedLoopGraph',
     'withLoopFacts',
+    'withStepModels',
     'workflowBodyContract',
     'workflowDefinitionCategoryDisplay',
   ])

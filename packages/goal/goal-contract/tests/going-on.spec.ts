@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BrokeSchema,
   attested,
   examinedAgain,
   goingOnAgain,
@@ -96,11 +97,15 @@ describe('a round of the work that broke off', () => {
   })
 
   it('stops the goal when it broke off too often, or only a person can mend it', () => {
-    for (const next of [
-      interrupted(brokenOff(2), { ...HOW, call: 'c' }),
-      interrupted(recordOf(), { ...HOW, call: 'c', mends: 'person' }),
-    ])
-      expect(next).toMatchObject({ state: { status: 'paused' }, wake: null })
+    expect(interrupted(brokenOff(2), { ...HOW, call: 'c' })).toMatchObject({
+      state: { status: 'paused', pause: { row: 9, broke: 'kept-breaking' } },
+      wake: null,
+    })
+    for (const broke of BrokeSchema.options)
+      expect(interrupted(recordOf(), { ...HOW, call: 'c', broke })).toMatchObject({
+        state: { status: 'paused', pause: { row: 9, broke } },
+        wake: null,
+      })
     expect(goingOnAgain(brokenOff(2), 'round-failed', HOW)).toBeNull()
   })
 
@@ -109,7 +114,10 @@ describe('a round of the work that broke off', () => {
     const alone = { ...ACTIVE, attendance: 'unattended', interrupted: 2 }
     const over = { state: alone, examination: { ...NO_EXAMINATION, batch, used: 1 } }
     const next = interrupted(recordOf(over), { ...HOW, call: 'c' })
-    expect(next?.state).toMatchObject({ status: 'settled', outcome: { kind: 'aborted' } })
+    expect(next?.state).toMatchObject({
+      status: 'settled',
+      outcome: { kind: 'aborted', broke: 'kept-breaking' },
+    })
     expect(next?.examination.batch).toBeNull()
     const goesOn = interrupted(recordOf({ ...over, state: { ...alone, interrupted: 0 } }), {
       ...HOW,

@@ -1,5 +1,9 @@
-import { expect, it } from 'vitest'
-import { judgePermissionAssignment, evaluatePermission } from '@omne-harness/permissions'
+import { describe, expect, it } from 'vitest'
+import {
+  evaluatePermission,
+  judgePermissionAssignment,
+  type PermissionRule,
+} from '@omne-harness/permissions'
 import { evaluation, source } from './fixtures.ts'
 
 it('checks a new pick against outer bounds without requiring the corresponding action to be allowed', () => {
@@ -169,4 +173,38 @@ it('never turns a definite restriction into permission across 192 outer-source c
     }
   }
   expect(checked).toBe(192)
+})
+
+describe('a rule with picks for targets', () => {
+  const at = (pick: string | null, target: string): PermissionRule => ({
+    pick,
+    allowedSet: null,
+    targets: [{ target: 'https://a.test', pick: target }],
+  })
+  const judged = (rule: PermissionRule, organization: object, isTargeted = true) => {
+    const current = evaluation()
+    if (isTargeted) Object.assign(current.declaration.definition, { targeted: true })
+    return judgePermissionAssignment({
+      layer: 'session',
+      rule,
+      current: { ...current, sources: { ...current.sources, organization } },
+    })
+  }
+  const unread = { kind: 'unavailable', sourceRef: 'organization' }
+
+  it('is a restriction only when every pick permits nothing', () => {
+    expect(judged(at(null, 'deny'), unread)).toEqual({ kind: 'valid', basis: 'restrictive' })
+    expect(judged(at('deny', 'deny'), unread)).toEqual({ kind: 'valid', basis: 'restrictive' })
+    expect(judged(at('deny', 'auto'), unread)).toMatchObject({ kind: 'unavailable' })
+  })
+
+  it('stays inside the bound of the outer layers at each target', () => {
+    const bound = source(null, ['deny', 'ask'])
+    expect(judged(at(null, 'ask'), bound)).toEqual({ kind: 'valid', basis: 'current-bounds' })
+    expect(judged(at(null, 'auto'), bound)).toEqual({ kind: 'denied', reason: 'outside-bound' })
+  })
+
+  it('is refused at a gate that is not targeted', () => {
+    expect(judged(at(null, 'deny'), unread, false)).toMatchObject({ kind: 'invalid-input' })
+  })
 })

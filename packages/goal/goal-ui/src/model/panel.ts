@@ -87,7 +87,6 @@ export type Changes =
 
 const AMOUNT = /^[1-9]\d*$/u
 
-/** The limits of an entry as the form has them: `bad` when one is not a positive whole number, `same` when none moved. */
 function editedLimits(entry: Entry, edits: Edits): readonly Limit[] | 'bad' | 'same' {
   const before = limitsOf(entry)
   const texts = before.map((_limit, index) => edits.amounts[amountKey(entry.id, index)]?.trim())
@@ -113,7 +112,6 @@ function replaced(entry: Entry, edits: Edits): Fields | 'unchanged' | 'bad-amoun
   }
 }
 
-/** What the form changed, as a revision by number: the purpose by name, and each entry that differs replaced whole. */
 export function changesOf(body: Body, edits: Edits): Changes {
   const changes: unknown[] = []
   if (edits.purpose.trim() !== body.purpose) changes.push({ op: 'purpose', text: edits.purpose })
@@ -133,18 +131,19 @@ export type Standing = Readonly<{
 }>
 
 const VERDICT_WORDS: Readonly<Record<number, string>> = {
+  3: '预算用完了',
   5: '一条要人定的退出成立了',
   6: '遇到了正文没写到的阻碍',
   7: '没有新的进展',
   8: '判定答不出',
-  9: '接连中断，没能做到可以核对的一步',
+  9: '中断了',
 }
 const ENDED: Readonly<Record<string, Standing>> = {
   achieved: { state: 'completed', detail: '达成' },
   unattainable: { state: 'failed', detail: '无法达成' },
   stalled: { state: 'failed', detail: '停滞' },
   'judge-unavailable': { state: 'failed', detail: '判定不可用' },
-  aborted: { state: 'stopped', detail: '被建它的一方中止' },
+  aborted: { state: 'stopped', detail: '中途停了' },
   cancelled: { state: 'cancelled', detail: null },
 }
 
@@ -180,6 +179,31 @@ export function standingOf(state: GoalStateView, again?: Again): Standing {
   return state.outcome === null ? { state: 'stopped', detail: null } : endedBy(state.outcome)
 }
 
+export const stoppedBecause = ({ pause, outcome }: GoalStateView): string | null =>
+  pause?.says ?? outcome?.says ?? null
+
+export type Raise = Readonly<{ entry: Entry; unit: string; amount: number }>
+
+/** What is to be raised before a goal that used up its budget goes on, or null when nothing holds it. */
+export function raiseOf(body: Body, { pause }: GoalStateView): Raise | null {
+  const unit = pause?.spent
+  if (unit === undefined) return null
+  const exits = body.sections.flatMap(({ name, entries }) => (name === 'exits' ? entries : []))
+  const entry = exits.find(({ id }) => id === pause?.exit)
+  const amount = entry && limitsOf(entry).find(limit => limit.unit === unit)?.amount
+  return entry === undefined || amount === undefined ? null : { entry, unit, amount }
+}
+
+/** The revision that gives so many more of what ran out. Null: not a positive whole number. */
+export function raisedBy({ entry, unit }: Raise, more: string): readonly unknown[] | null {
+  if (!AMOUNT.test(more.trim())) return null
+  const { id, ...rest } = entry
+  const limits = limitsOf(entry).map(limit =>
+    limit.unit === unit ? { ...limit, amount: limit.amount + Number(more) } : limit,
+  )
+  return [{ op: 'replace', id, entry: { ...rest, limits } }]
+}
+
 /** The exit a paused goal may be settled by: the one whose coming about paused it. */
 export const settlingExit = (state: GoalStateView): string | null =>
   state.status === 'paused' && state.pause?.by === 'verdict' ? (state.pause.exit ?? null) : null
@@ -191,6 +215,7 @@ export const REFUSAL_WORDS: Readonly<Record<string, string>> = {
   attended: '有人值守的会话里目标不能被中止。',
   'not-its-cause': '目标不是因为这条退出停下的，不能照它收场。',
   'another-goal': '会话已经换了一个目标，现在显示的是新的。',
+  'budget-used-up': '预算还是用完的样子，先加预算才能接着做。',
 }
 export const SOURCE_WORDS: Readonly<Record<string, string>> = {
   system: '系统读的',

@@ -412,7 +412,7 @@ export const filesCommands: readonly Command[] = withHelp([
 export const OUTSIDE = 'outside'
 export const OUTSIDE_HOST = 'host'
 const OUTSIDE_SAYS =
-  'What the command needs outside the sandbox, only when it needs it. "host": run it on the computer itself, as the user, outside the sandbox (Docker, gh, pushing over SSH, writing outside the working directory). "name:port": keep it in the sandbox and let it connect to that one destination, for example "api.example.com:443", or "localhost:5432" for a service already running here. Either may be asked about first. Leave it out for everything else, and not with terminal.'
+  'What the command needs outside the sandbox. "host": run it on the computer itself, as the user, outside the sandbox (Docker, gh, pushing over SSH, writing outside the working directory). "name:port": keep it in the sandbox and let it connect to that one destination, for example "api.example.com:443", or "localhost:5432" for a service already running here. Either may be asked about first. Leave it out for everything else, and not with terminal.'
 
 export const shellCommands: readonly Command[] = withHelp([
   {
@@ -437,7 +437,7 @@ export const shellCommands: readonly Command[] = withHelp([
   {
     name: 'execute',
     summary:
-      'Execute a script once or in the referenced terminal. For slow one-shot commands while doing independent work in parallel, set run_in_background=true (what it prints meanwhile is kept, and the outcome comes back as a system reminder).',
+      'Execute a script once or in the referenced terminal. For slow one-shot commands while doing independent work, set run_in_background=true (what it prints meanwhile is kept, and the outcome comes back as a system reminder).',
     program: {
       ...value(['exit_code', 'signal', 'stdout', 'stderr', 'duration_ms'], {
         exit_code: { type: ['integer', 'null'] },

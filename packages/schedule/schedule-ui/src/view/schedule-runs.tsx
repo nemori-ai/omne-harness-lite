@@ -14,8 +14,15 @@ import {
   type HistoryRow,
 } from '../model/jobs.ts'
 import { READING, readOnce, useReading, type Answer, type Reading } from '../model/reading.ts'
-import { localText, unplannedText, type ScheduleCard, type Succeeded } from '../model/words.ts'
+import {
+  localText,
+  noTimeText,
+  unplannedText,
+  type ScheduleCard,
+  type Succeeded,
+} from '../model/words.ts'
 import { dueText } from '../model/features.ts'
+import { refusalText } from '../model/writes.ts'
 import { scheduleHappened, scheduleRun, scheduleUpcoming } from '../parts.ts'
 import { shown } from './shown.ts'
 import type { OpenedJob } from './job-detail.tsx'
@@ -125,6 +132,7 @@ export function ScheduleRuns(props: RunsProps): JSX.Element | null {
   const noUpcoming =
     unplanned === undefined &&
     preview.kind === 'read' &&
+    preview.value.complete &&
     stillTaken(stillPlanned(preview.value, until)).upcoming.length === 0
   const noneHappened = first.kind === 'read' && first.value.items.length === 0
   if (!blocked && noUpcoming && noneHappened) return null
@@ -163,11 +171,8 @@ export function ScheduleRuns(props: RunsProps): JSX.Element | null {
   )
 }
 
-function previewRefusal(outcome: string): string {
-  if (outcome === 'not-visible') return '看不到这条日程。'
-  if (outcome === 'unsupported') return '当前日历答不了接下来几次。'
-  return '接下来几次现在算不出。'
-}
+const previewRefusal = (outcome: string, body: unknown): string =>
+  refusalText(outcome, body, '接下来几次现在算不出。').text
 
 /** The calendar whose working days the times follow, said once by its name; none, or several, says nothing. */
 function workingDaysText(preview: Preview): string | undefined {
@@ -177,6 +182,8 @@ function workingDaysText(preview: Preview): string | undefined {
 }
 
 function UpcomingList({ preview }: Readonly<{ preview: Preview }>): JSX.Element {
+  if (preview.upcoming.length === 0)
+    return <p className="schedule-note">{noTimeText(preview.complete)}</p>
   const workingDays = workingDaysText(preview)
   return (
     <>

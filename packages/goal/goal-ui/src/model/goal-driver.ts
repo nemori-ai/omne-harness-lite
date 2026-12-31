@@ -131,22 +131,23 @@ export class GoalDriver {
     if (goal === null || this.#state.busy !== null) return
     this.#set({ busy, notice: null, issues: [] })
     const answer = await ask({ ...this.#where, generation: goal.state.generation })
-    if (answer.outcome === 'conflict') return this.#refused(answer.body.reason, '这件事')
+    if (answer.outcome === 'conflict') return this.#refused(answer.body, '这件事')
     if (answer.outcome !== 'succeeded') return this.#failed(answer.outcome)
     const after = answer.body.goal
     this.#set({ busy: null, ...(after === null ? {} : { goal: after }) })
     if (after === null) await this.read()
   }
 
-  async revise(changes: readonly unknown[]): Promise<boolean> {
+  /** `goesOn`: a paused goal goes on with it, in the same write. */
+  async revise(changes: readonly unknown[], goesOn = false): Promise<boolean> {
     const tree = treeOf(changes)
     if (this.#state.goal === null || this.#state.busy !== null || tree === undefined) return false
     this.#set({ busy: 'revise', notice: null, issues: [] })
     const operation = (this.#deps.newId ?? (() => crypto.randomUUID()))()
-    const proposal = { kind: 'revise' as const, changes: tree }
+    const proposal = { kind: 'revise' as const, changes: tree, ...(goesOn ? { goesOn } : {}) }
     const answer = await this.#written({ ...this.#where, operation, proposal, words: null })
     if (answer.outcome === 'succeeded') this.#set({ busy: null, goal: answer.body.goal })
-    else if (answer.outcome === 'conflict') await this.#refused(answer.body.reason, '修改')
+    else if (answer.outcome === 'conflict') await this.#refused(answer.body, '修改')
     else if (answer.outcome === 'not-committed' || answer.outcome === 'invalid')
       this.#set({ busy: null, ...UNWRITTEN[answer.outcome], issues: issuesOf(answer) })
     else await this.#failed(answer.outcome)
@@ -162,8 +163,11 @@ export class GoalDriver {
     return told ? recalled : write
   }
 
-  async #refused(reason: string, what: string): Promise<void> {
-    this.#set({ busy: null, notice: REFUSAL_WORDS[reason] ?? `目标现在不接受${what}。` })
+  async #refused(
+    { reason, because = reason }: Readonly<{ reason: string; because?: string }>,
+    what: string,
+  ): Promise<void> {
+    this.#set({ busy: null, notice: REFUSAL_WORDS[because] ?? `目标现在不接受${what}。` })
     await this.read()
   }
 
@@ -223,7 +227,6 @@ export class GoalDriver {
     })
   }
 
-  /** Whether the server sent a frame before the frames ended or failed. */
   async #followed(signal: AbortSignal): Promise<boolean> {
     let framed = false
     try {

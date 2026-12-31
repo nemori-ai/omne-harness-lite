@@ -98,6 +98,7 @@ export {
   definePart,
   partFault,
   partsOn,
+  type BuiltInDrawing,
   type DeclaredPart,
   type Part,
   type PartDeclaration,
@@ -107,7 +108,9 @@ export {
   type PartDrawer,
   type PartProps,
   type PartRender,
+  type PartRoot,
   type PartsRead,
+  type PartStanding,
 } from './part.ts'
 export { serviceKey, type ServiceKey } from './service-key.ts'
 export {

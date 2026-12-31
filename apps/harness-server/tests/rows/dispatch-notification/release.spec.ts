@@ -44,6 +44,7 @@ async function inbox(tree: ReleaseTree) {
       level: entry.level,
       cause: entry.cause,
       subject: view?.subject ?? null,
+      place: view?.place ?? null,
       body: view?.body ?? null,
       locator: view?.locator ?? null,
     })
@@ -118,10 +119,27 @@ describe('dispatch as a source of notification, on the release tree', () => {
               level: 'weak',
               cause: { kind: 'type-default' },
               subject: 'coding',
+              place: parent,
               body: 'done',
               locator: { kind: 'session', ref: good.session },
             },
           ])
+          const child = good.session as unknown as SessionRef
+          const asChild = await toolRuntimeHolder(tree.scope)
+            .workPrincipals()
+            ?.forSession({ actor: 'coordinator', tenant, session: child as never })
+          if (asChild === undefined || !('ok' in asChild)) throw new Error(JSON.stringify(asChild))
+          const deeper = await dispatching.dispatch(
+            { ...ctx, subject: asChild.ok, session: child },
+            { mode: 'delegate', agent: 'coding', instruction: 'Again.', call: 'call-deep' },
+          )
+          expect(deeper.kind).toBe('done')
+          const both = await pollUntil(
+            'the event of the deeper one',
+            () => inbox(tree),
+            entries => entries.length >= 2,
+          )
+          expect(both.map(entry => entry.place)).toEqual([parent, parent])
         },
       )
     },

@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { definitionLoopStanding, type LoopFacts } from '@omne-harness/agent-contract'
 import { straightLoop } from '@omne-harness/agent-contract/testing'
 import type { DispatchSessions, ReportWaits } from '@omne-harness/dispatch'
-import type { CallContext, DispatchId, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
+import type {
+  CallContext,
+  DispatchId,
+  SessionRef,
+  StepModels,
+  TenantId,
+} from '@omne-harness/dispatch-contract'
 import type { PrincipalVerifier } from '@omne-harness/identity'
 import { tenantCodec, type TenantId as LegalTenant } from '@omne-harness/legal-identity'
 import { SESSION_WORK_OWNER } from '../../../src/rows/authorization/principals.ts'
@@ -546,16 +552,30 @@ describe('the workflow definition a name stands for, as the tenant of the dispat
       fault,
       'WorkflowDefinition',
     )
-  const of = (name: string, layers: () => Promise<LoopLayers | undefined> = held()) =>
+  const of = (
+    name: string,
+    layers: () => Promise<LoopLayers | undefined> = held(),
+    models: StepModels = {},
+  ) =>
     definitionsOf(() => undefined, undefined, undefined, undefined, layers).workflowOf(
       textOf(A),
       name,
+      models,
     )
 
   it('gives its exact version, its graph and the shapes it declares', async () => {
     expect(await of('triage')).toEqual({
       kind: 'read',
       value: { version: 'sha256:v7', graph: GRAPH, input: SHAPE, outcome: null },
+    })
+  })
+
+  it('says which steps take a model when its caller sets one where there is none (#2805)', async () => {
+    expect(await of('triage', held(), { take: { model: 'm' } })).toEqual({
+      kind: 'read',
+      value: {
+        problems: ['models.take: no step of that name takes a model; this workflow has none'],
+      },
     })
   })
 

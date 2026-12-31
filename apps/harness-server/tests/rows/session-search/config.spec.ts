@@ -23,6 +23,8 @@ const PLACES: Readonly<Record<string, string>> = {
   query: '/policy/query/',
   closest: '/policy/query/closest/',
   ranking: '/policy/query/closest/ranking/',
+  pieces: '/policy/query/closest/pieces/',
+  languages: '/policy/languages/',
   search: '/policy/search/',
   gates: '/policy/',
   follow: '/follow/',
@@ -39,7 +41,7 @@ describe('the history search a deployment configures', () => {
       const [group, place] = Object.entries(PLACES)
         .filter(([, at]) => path.startsWith(at) && !path.slice(at.length).includes('/'))
         .at(-1)!
-      const other = value === 0.75 ? 0.5 : value + 1
+      const other = value < 1 ? 0.5 : value + 1
       const now = numbersIn(configured({ [group]: { [path.slice(place.length)]: other } }))
       expect(Object.fromEntries(now)).toEqual({ ...Object.fromEntries(shipped), [path]: other })
     }
@@ -50,6 +52,8 @@ describe('the history search a deployment configures', () => {
       { ranking: { k2: 1 } },
       { closest: { judged: 0 } },
       { ranking: { b: 1.5 } },
+      { languages: { share: 2 } },
+      { pieces: { own: 0 } },
       { query: { closest: {} } },
       { other: {} },
     ])

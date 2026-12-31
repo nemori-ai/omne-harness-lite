@@ -99,11 +99,17 @@ describe('search-history', () => {
       scope: { kind: 'tenant' },
       content: { kind: 'closest', text: 'what was the threshold' },
     })
-    await search(world, { content: words, closest: true, elsewhere: ['email', 'opt-in'] })
+    await search(world, {
+      content: words,
+      closest: true,
+      elsewhere: ['email', 'opt-in'],
+      said: ['An email.'],
+    })
     expect(world.searching.calls().at(-1)?.query.content).toEqual({
       kind: 'closest',
       text: 'what was the threshold',
       elsewhere: 'email opt-in',
+      said: ['An email.'],
     })
     await search(world, { closest: false })
     expect(world.searching.calls()[3]?.query.content).toEqual(literals)
@@ -123,7 +129,8 @@ describe('search-history', () => {
 
   it('refuses words of other languages for a search that lists every match', async () => {
     const world = createWorld()
-    expect(await search(world, { elsewhere: ['email'] })).toMatchObject({ outcome: 'invalid' })
+    for (const more of [{ elsewhere: ['email'] }, { said: ['An email.'] }])
+      expect(await search(world, more)).toMatchObject({ outcome: 'invalid' })
     expect(world.searching.calls()).toEqual([])
   })
 
@@ -137,8 +144,8 @@ describe('search-history', () => {
         complete: false,
         incomplete,
         nowhere: ['cu13'],
-        unasked: ['Latin'],
         unplaced: 3,
+        meaning: 'preparing',
       },
     })
     expect(await search(world)).toEqual({
@@ -153,6 +160,7 @@ describe('search-history', () => {
         incomplete,
         nowhere: ['cu13'],
         unplaced: 3,
+        meaning: 'preparing',
       },
     })
   })
@@ -190,7 +198,6 @@ describe('search-history', () => {
         complete: true,
         incomplete: null,
         nowhere: [],
-        unasked: [],
         unplaced: 0,
       },
     })
@@ -211,42 +218,93 @@ describe('search-history', () => {
   })
 })
 
+describe('the first hits, read by a model', () => {
+  const HITS = ['1', '2', '3', '4'].map(position => ({ ...hit, position: position as never }))
+  const ordered = (answer: Awaited<ReturnType<typeof search>>) =>
+    answer.outcome === 'succeeded'
+      ? [answer.body.reread, answer.body.hits.map(({ position }) => position).join('')]
+      : answer
+  const finding = (reads: number | 'throw', order?: readonly number[] | null | 'throw') => {
+    const world = createWorld()
+    const more = { next: null, complete: true, incomplete: null, nowhere: [], unplaced: 0 }
+    world.searching.answer({ ok: { hits: HITS, ...more } })
+    world.rereading.answer(reads, order)
+    return world
+  }
+  const closest = { closest: true, elsewhere: ['nadel'] }
+
+  it('are offered where the person has it on, and read only when that is asked for', async () => {
+    const world = finding(3, [2, 0, 1])
+    expect(ordered(await search(world, closest))).toEqual(['offered', '1234'])
+    expect(world.rereading.calls()).toEqual([])
+    expect(ordered(await search(world, { ...closest, reread: true }))).toEqual(['done', '3124'])
+    const { snippet } = hit
+    const passages = [snippet, snippet, snippet]
+    const access = { principal: world.issue(ALICE), tenant: ALICE.tenant }
+    expect(world.rereading.calls()).toEqual([{ ...access, text: 'needle', passages }])
+  })
+
+  it.each([
+    ['the person has it off', 0],
+    ['that cannot be told', 'throw'],
+  ] as const)('are read by nobody where %s', async (_label, reads) => {
+    const world = finding(reads, [1, 0])
+    expect(ordered(await search(world, { ...closest, reread: true }))).toEqual([undefined, '1234'])
+    expect(world.rereading.calls()).toEqual([])
+  })
+
+  it.each([null, 'throw'] as const)(
+    'stay as they were when it gives no order (%s)',
+    async order => {
+      const world = finding(3, order)
+      expect(ordered(await search(world, { ...closest, reread: true }))).toEqual(['failed', '1234'])
+    },
+  )
+
+  it('are not offered in a list of every match, of one hit, or without a model', async () => {
+    const world = finding(3)
+    expect(ordered(await search(world))).toEqual([undefined, '1234'])
+    world.remove('rereading')
+    expect(ordered(await search(world, closest))).toEqual([undefined, '1234'])
+    const one = finding(3)
+    const more = { next: null, complete: true, incomplete: null, nowhere: [], unplaced: 0 }
+    one.searching.answer({ ok: { hits: HITS.slice(0, 1), ...more } })
+    expect(ordered(await search(one, closest))).toEqual([undefined, '1'])
+  })
+})
+
 describe('reword-search', () => {
   const reword = (world: World, who = ALICE, tenant = who.tenant) =>
     world.contribution.operations['reword-search'](as(loginIdentity(who)), { tenant, text: '邮箱' })
 
-  it('asks for other words as the person, telling the titles of the newest conversations', async () => {
-    const world = createWorld({ defaultListLimit: 20, maxListLimit: 30 })
-    const items = [{ title: 'Opt-in form' }, { title: null }] as never
-    world.listing.answer({ ok: { items, next: 'more', completeness: 'partial' } })
-    world.rewording.answer(['email', 'opt-in'])
+  it('asks for what stands for it as the person, in the languages of the history', async () => {
+    const world = createWorld()
+    world.searching.speak(['Chinese', 'English'])
+    world.rewording.answer({ words: ['email', 'opt-in'], said: ['It asks for an email.'] })
     expect(await reword(world)).toEqual({
       outcome: 'succeeded',
-      body: { words: ['email', 'opt-in'] },
+      body: { words: ['email', 'opt-in'], said: ['It asks for an email.'] },
     })
     expect(world.rewording.calls()).toEqual([
       {
         principal: world.issue(ALICE),
         tenant: ALICE.tenant,
         text: '邮箱',
-        titles: ['Opt-in form', null],
+        languages: ['Chinese', 'English'],
       },
-    ])
-    expect(world.listing.calls()).toMatchObject([
-      { after: null, limit: 20, filter: { conversations: true, workspace: null } },
     ])
   })
 
-  it('goes without titles when they cannot be read', async () => {
+  it('names no language where they cannot be told', async () => {
     const world = createWorld()
-    world.listing.answer({ refused: 'basis-unavailable' })
-    world.rewording.answer(['email'])
+    world.rewording.answer({ words: ['email'], said: [] })
+    for (const languages of [null, 'throw'] as const) {
+      world.searching.speak(languages)
+      expect(await reword(world)).toMatchObject({ outcome: 'succeeded' })
+    }
+    world.remove('searching')
     expect(await reword(world)).toMatchObject({ outcome: 'succeeded' })
-    world.listing.answer('throw')
-    expect(await reword(world)).toMatchObject({ outcome: 'succeeded' })
-    world.remove('listing')
-    expect(await reword(world)).toMatchObject({ outcome: 'succeeded' })
-    expect(world.rewording.calls().map(call => call.titles)).toEqual([[], [], []])
+    expect(world.rewording.calls().map(call => call.languages)).toEqual([[], [], []])
   })
 
   it('has no words where the deployment asks no model, and says when they cannot be told', async () => {

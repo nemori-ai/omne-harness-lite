@@ -40,12 +40,13 @@ function author() {
 }
 
 describe('the Models declaration', () => {
-  it('is one wrapped declaration with help, the query commands and the three calls', () => {
+  it('is one wrapped declaration with help, the query commands and the calls', () => {
     const { definition } = author()
     expect(judgeToolDefinition(definition)).toHaveProperty('ok')
     if (definition.kind !== 'commands') throw new Error('commands')
     expect(definition.encoding).toBe('wrapped')
-    const names = ['help', 'providers', 'search', 'inspect', 'generate', 'chat', 'decide']
+    const calls = ['generate', 'chat', 'decide', 'embed', 'rerank']
+    const names = ['help', 'providers', 'search', 'inspect', ...calls]
     expect(definition.commands.map(item => item.name)).toEqual(names)
     expect(modelsCommandNames).toEqual(names)
     expect(definition.backgroundAllowed).toBe(true)
@@ -57,6 +58,8 @@ describe('the Models declaration', () => {
       ['generate', { unless: [], start: 'launch' }],
       ['chat', { unless: [] }],
       ['decide', { unless: [] }],
+      ['embed', { unless: [] }],
+      ['rerank', { unless: [] }],
     ])
   })
 
@@ -117,6 +120,8 @@ describe('the Models declaration', () => {
       generate: 'call',
       chat: 'call',
       decide: 'call',
+      embed: 'call',
+      rerank: 'call',
     })
   })
 

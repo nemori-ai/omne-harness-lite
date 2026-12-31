@@ -119,6 +119,10 @@ async function install(
 export const executionSandboxRow = defineRow({
   row: 'execution-sandbox',
   implementation: 'real',
+  swap: {
+    way: 'restart',
+    why: 'whether this machine has a sandbox is settled once, when the server starts',
+  },
   manifest: { provides: [], injects: [executionEnvironmentKey], sameProviderGroup: null },
   lifecycle: { kind: 'none' },
   plugin: {

@@ -9,12 +9,16 @@ import {
 } from '@omne-harness/schedule-contract'
 import { describe, expect, it } from 'vitest'
 import {
-  createScheduleNoticeSink,
+  createScheduleNoticeSink as sinkOf,
   noticeRequest,
 } from '../../../src/rows/schedule-notification/sink.ts'
 
 const JOB = ScheduleJobIdSchema.parse('6f1c2a4e-1b2c-4d3e-8f90-0a1b2c3d4e5f')
 const SCHEDULE = ScheduleIdSchema.parse('7a1c2a4e-1b2c-4d3e-8f90-0a1b2c3d4e5f')
+const own = async (_tenant: string, session: string) => session
+const createScheduleNoticeSink = (sending: () => NotificationSending | undefined) =>
+  sinkOf(sending, own)
+
 const AT = ScheduleInstantSchema.parse('2026-12-01T08:00:00.000Z')
 const OWNER = ScheduleOwnerSchema.parse({ kind: 'tenant', tenantId: 't-1', ownerId: 'a-1' })
 
@@ -30,6 +34,7 @@ const notice = (
   at: AT,
   reason: null,
   content: null,
+  session: null,
   ...over,
 })
 
@@ -44,6 +49,7 @@ const request = (
   event: {
     type: event,
     subject: SCHEDULE,
+    place: null,
     at: AT,
     content: { title, body, locator: { kind: 'job', ref: JOB } },
     replaceKey: null,
@@ -149,6 +155,19 @@ describe('the schedule notice sink', () => {
       { tenant: 't-1', subject: null, actor: { kind: 'system', source: 'schedule.jobs' } },
       { tenant: 't-1', subject: null, actor: { kind: 'system', source: 'schedule.reminders' } },
     ])
+  })
+
+  it('goes with the conversation of the session behind the work, and with none where there is none', async () => {
+    const places: unknown[] = []
+    const send = async (_ctx: unknown, request: SendRequestInput) => {
+      places.push(request.event.place)
+      return { kind: 'unknown' } as const
+    }
+    const top = async (tenant: string, session: string) => `${tenant}/${session}/top`
+    const sink = sinkOf(() => ({ ...sending(never, never), send }), top)
+    await sink.hand(notice('failed', { session: 'ses-1' }))
+    await sink.hand(notice('failed'))
+    expect(places).toEqual(['t-1/ses-1/top', null])
   })
 
   it('refuses an owner that is no tenant without sending', async () => {

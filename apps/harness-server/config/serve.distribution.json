@@ -232,6 +232,11 @@
       "config": {}
     },
     {
+      "id": "session-history-meaning",
+      "plugin": "sessionHistoryMeaningRow",
+      "config": {}
+    },
+    {
       "id": "session-search",
       "plugin": "sessionSearchRow",
       "config": {}

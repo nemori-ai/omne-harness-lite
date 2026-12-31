@@ -124,6 +124,51 @@ describe('accepting a send', () => {
     expect([...facts.notifications.values()].map(record => record.quiet)).toEqual([false, true])
   })
 
+  it('gives the same people the same notifications, as strong and in the same stead, whatever place the source says', async () => {
+    const sent = async (placeOf: (at: number) => string | null | undefined) => {
+      const w = world(declared({ defaults: { person: 'weak', agent: 'weak' } }))
+      const wanted = {
+        source: 'demo.things',
+        type: 'changed',
+        level: 'strong',
+        note: null,
+      } as const
+      await w.subscriptions.set(w.ctx, {
+        ...wanted,
+        recipient: agent('a'),
+        scope: { kind: 'subject-prefix', prefix: 'repo/b' },
+        term: { kind: 'standing' },
+      })
+      const events = [
+        { subject: 'repo/a' },
+        { subject: 'repo/b', named: [agent('b')] },
+        { replaceKey: 'progress' },
+        { replaceKey: 'progress', renotify: true },
+        { origin: { emitter: agent('a'), depth: 1 } },
+      ]
+      for (const [at, event] of events.entries()) {
+        const place = placeOf(at)
+        await w.sending.send(
+          w.ctx,
+          request(`e${at}`, { ...event, ...(place === undefined ? {} : { place }) }),
+        )
+      }
+      const records = [...w.store.facts(w.ctx.tenant).notifications.values()]
+      const lists = await Promise.all([person, agent('a'), agent('b')].map(each => w.list(each)))
+      return {
+        quiet: records.map(record => record.quiet),
+        lists: lists.map(list => list.map(({ place: _place, ...rest }) => rest)),
+      }
+    }
+    const without = await sent(() => undefined)
+    expect(without.lists.map(list => list.length)).toEqual([5, 4, 4])
+    expect(await sent(() => null)).toEqual(without)
+    expect(await sent(() => 'repo/b')).toEqual(without)
+    expect(await sent(at => ['b', 'progress', 'agent:b', 'a', 'person'][at] ?? null)).toEqual(
+      without,
+    )
+  })
+
   it('is not quiet when the send asks to remind again', async () => {
     const w = world()
     await w.sending.send(w.ctx, request('old', { replaceKey: 'progress' }))

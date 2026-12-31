@@ -317,3 +317,36 @@ it('returns explicit capacity failure for incomplete health and keeps all pendin
     await world.close()
   }
 }, 15000)
+
+it('says since when the supply runs fail: the first failure after the last success', async () => {
+  const world = await openWorld()
+  const day = (n: number) => instantSchema.parse(`2026-01-0${n}T00:00:00.000Z`)
+  const finish = async (n: number, disposition: 'withheld' | 'published') => {
+    const { command, preparedAt } = run(`v${n}`)
+    const prepared = {
+      command:
+        disposition === 'withheld' ? { ...command, disposition: { kind: disposition } } : command,
+      preparedAt,
+    }
+    expect(await world.journal.prepareRun(prepared)).toMatchObject({ kind: 'ok' })
+    const done = { ...completion(prepared, disposition), completedAt: day(n) }
+    expect(await world.journal.completeRun(done)).toMatchObject({ kind: 'ok' })
+    return world.journal.health({
+      systemScopeRef: scope,
+      calendarId: command.address.calendarId,
+    })
+  }
+  const failing = (consecutiveFailures: number, failingSince: string | null) => ({
+    kind: 'ok',
+    value: { consecutiveFailures, failingSince },
+  })
+  try {
+    expect(await finish(2, 'withheld')).toMatchObject(failing(1, day(2)))
+    expect(await finish(3, 'withheld')).toMatchObject(failing(2, day(2)))
+    expect(await finish(4, 'published')).toMatchObject(failing(0, null))
+    expect(await finish(5, 'withheld')).toMatchObject(failing(1, day(5)))
+    expect(await finish(6, 'withheld')).toMatchObject(failing(2, day(5)))
+  } finally {
+    await world.close()
+  }
+})

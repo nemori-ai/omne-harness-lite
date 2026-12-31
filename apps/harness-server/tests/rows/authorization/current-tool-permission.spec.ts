@@ -7,6 +7,7 @@ import {
   identityClockKey,
   identityGovernanceKey,
 } from '@omne-harness/identity/cordis'
+import { tenantIndependentSettingsKey } from '../../../src/rows/governance/independent-settings-service.ts'
 import { authorization } from '../../../src/rows/authorization/row.ts'
 import { agentPermissionOperation } from '../../../src/rows/authorization/current-tool-permission.ts'
 import { CurrentPermissionService } from '../../../src/rows/governance/current-permission-service.ts'
@@ -1132,6 +1133,7 @@ it('the default authorization row adopts the current source on each call without
     scope.provide(identityGovernanceKey, { queryCurrentTenant: async () => ({ kind: 'denied' }) })
     // The action resolution reads the judged definition from the catalog.
     scope.provide(toolCatalogKey, releaseCatalog(release))
+    scope.provide(tenantIndependentSettingsKey, { valuesOf: async () => ({}) })
     new ReleaseToolContributionAuthority(scope, release, () => null)
   })
   const row = await ctx.plugin(authorization, {

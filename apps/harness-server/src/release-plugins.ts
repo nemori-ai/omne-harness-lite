@@ -19,6 +19,8 @@ export const RELEASE_PLUGIN_LOADERS = {
     import('./rows/session-before-intake/index.ts').then(m => m.sessionBeforeIntakeRow),
   sessionHistoryIndexRow: () =>
     import('./rows/session-history-index/index.ts').then(m => m.sessionHistoryIndexRow),
+  sessionHistoryMeaningRow: () =>
+    import('./rows/session-history-meaning/index.ts').then(m => m.sessionHistoryMeaningRow),
   sessionSearchRow: () => import('./rows/session-search/index.ts').then(m => m.sessionSearchRow),
   runtimeContextTenantScopeRow: () =>
     import('./rows/runtime-context-tenant-scope/index.ts').then(

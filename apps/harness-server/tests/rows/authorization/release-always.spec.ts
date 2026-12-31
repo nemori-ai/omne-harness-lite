@@ -57,6 +57,7 @@ it(
         'deny-once',
         'allow-once',
         'allow-session',
+        'deny-session',
         'allow-always',
         'deny-always',
       ])
@@ -186,6 +187,7 @@ it(
         'deny-once',
         'allow-once',
         'allow-session',
+        'deny-session',
         'deny-always',
       ])
       await answerCard(tree, narrowed, ['--option', 'deny-once'], 'reply-bound')

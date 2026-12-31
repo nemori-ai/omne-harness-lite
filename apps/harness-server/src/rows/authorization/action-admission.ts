@@ -21,7 +21,14 @@ import {
   type AuthorizationWriter,
   type JudgeAgain,
 } from './answer-effects.ts'
-import { answerEffect, askedDecision, boundTargetOf, type AnswerEffect } from './release-asking.ts'
+import {
+  answerEffect,
+  askedDecision,
+  boundTargetOf,
+  type AnswerEffect,
+  type LastingOffer,
+} from './release-asking.ts'
+import type { SessionDenials } from './session-denials.ts'
 import type { TenantPicks } from './tenant-picks.ts'
 import { toolCapability } from '../../entry/permission-declarations.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
@@ -48,6 +55,7 @@ type Readers = Readonly<{
   readTargets?: () => ToolCallTargets | undefined
   /** The tenant's own setting of a gate; absent, the deployment gives no lasting option. */
   readPicks?: () => TenantPicks | undefined
+  readDenials?: () => SessionDenials | undefined
   carried?: (action: AdmittedAction, target: AdmittedTarget | null) => void
 }>
 
@@ -163,6 +171,7 @@ type Judging = Readonly<{
   permission: ToolPermissionCheck | undefined
   labeling: ToolCallLabeling | undefined
   picks: TenantPicks | undefined
+  denials: SessionDenials | undefined
 }>
 
 function permissionAction(judging: Judging, gate: Judged, of: ToolGate): ToolPermissionAction {
@@ -195,18 +204,18 @@ function permissionAction(judging: Judging, gate: Judged, of: ToolGate): ToolPer
   }
 }
 
-const NO_LASTING = Object.freeze({ allow: false, deny: false })
+const NO_PICK = Object.freeze({ allow: false, deny: false })
 
-function lastingOf(judging: Judging, gate: Judged, of: ToolGate) {
-  if (judging.picks === undefined) return NO_LASTING
-  const { principal, input } = judging
-  return judging.picks.writable({
-    principal,
-    tenant: input.tenant,
-    capability: gate.capability,
-    definition: gate.definition,
-    gate: of,
-  })
+async function lastingOf(
+  { principal, input, picks, denials }: Judging,
+  { capability, definition }: Judged,
+  gate: ToolGate,
+): Promise<LastingOffer | 'unavailable'> {
+  const asked = { principal, tenant: input.tenant, capability, definition, gate }
+  const tenant = (await picks?.writable(asked)) ?? NO_PICK
+  return tenant === 'unavailable'
+    ? tenant
+    : { tenant, sessionDeny: denials?.writable(asked) ?? false }
 }
 
 export type Standing = Pick<
@@ -384,6 +393,7 @@ async function judgeAdmitted(
     permission: readers.readPermission(),
     labeling: readers.readLabeling?.(),
     picks: readers.readPicks?.(),
+    denials: readers.readDenials?.(),
   }
   const applied = effect === null ? null : await answered(judging, gates, effect, readers)
   const verdict =
@@ -456,6 +466,7 @@ function answered(
   return applyAnswer(action, effect, {
     authorizations: readers.readAuthorizations?.(),
     picks: judging.picks,
+    denials: judging.denials,
   })
 }
 

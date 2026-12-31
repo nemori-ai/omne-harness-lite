@@ -2,7 +2,7 @@
 id: PD-guardian
 title: 自动安全审查
 status: draft
-revision: 1
+revision: 2
 relations:
   supersedes: []
   depends-on: []

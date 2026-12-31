@@ -19,6 +19,7 @@ import {
   type ToolPermissionCheck,
   type ToolPermissionDecision,
 } from '../../../src/rows/authorization/current-tool-permission.ts'
+import type { SessionDenials } from '../../../src/rows/authorization/session-denials.ts'
 import type { TenantPicks } from '../../../src/rows/authorization/tenant-picks.ts'
 import type { ToolReleaseDetails } from '@omne-harness/tool-contract'
 import { echoCall, toolsCall } from '../../entry/tool-call-support.ts'
@@ -50,6 +51,7 @@ type Setup = Readonly<{
     action: ToolPermissionAction,
   ) => ToolPermissionDecision | Promise<ToolPermissionDecision> | undefined
   picks?: TenantPicks | null
+  denials?: SessionDenials | null
   writer?: true
   details?: Pick<ToolReleaseDetails<unknown>, 'describe'>
   express?: (input: unknown) => Promise<'written'>
@@ -89,6 +91,10 @@ async function world(setup: Setup = {}) {
     deniesTarget: async () => false,
     write: async () => 'written',
   }
+  const denials: SessionDenials = setup.denials ?? {
+    writable: () => true,
+    deny: async () => 'written',
+  }
   const forwarding = {
     places: noSandbox,
     release: () => forward.release,
@@ -127,6 +133,7 @@ async function world(setup: Setup = {}) {
     readLabeling: () => labeling,
     readTargets: () => labeling,
     ...(setup.picks === null ? {} : { readPicks: () => picks }),
+    ...(setup.denials === null ? {} : { readDenials: () => denials }),
     ...(setup.writer
       ? {
           readAuthorizations: () => ({
@@ -188,6 +195,7 @@ describe('an action whose gate asks', () => {
         'deny-once': true,
         'allow-once': true,
         'allow-session': true,
+        'deny-session': true,
         'allow-always': true,
         'deny-always': false,
       },
@@ -861,6 +869,7 @@ describe('where a call lands, read through the one opening every command has', (
         'deny-once': true,
         'allow-once': true,
         'allow-session': true,
+        'deny-session': true,
         'allow-always': true,
         'deny-always': false,
       })
@@ -879,6 +888,7 @@ describe('the lasting answers at a gate declared targeted land on the target the
   async function scene(more: Readonly<{ targeted?: true; read?: 'none' }> = { targeted: true }) {
     const expressed: Said[] = []
     const written: Readonly<Record<string, unknown>>[] = []
+    const denied: unknown[] = []
     let answered = false
     const w = await world({
       rules: rules('Web'),
@@ -895,6 +905,13 @@ describe('the lasting answers at a gate declared targeted land on the target the
         write: async input => {
           written.push(input as never)
           answered = true
+          return 'written'
+        },
+      },
+      denials: {
+        writable: () => true,
+        deny: async ({ asked: at, target, session }) => {
+          denied.push({ at, target, session: typeof session })
           return 'written'
         },
       },
@@ -917,7 +934,7 @@ describe('the lasting answers at a gate declared targeted land on the target the
           questionDetail: first.card.detail,
         },
       })
-    return { w, first, answer, expressed, written }
+    return { denied, w, first, answer, expressed, written }
   }
 
   it('names the target in the scope of every lasting option, and offers none when it lands nowhere', async () => {
@@ -938,6 +955,7 @@ describe('the lasting answers at a gate declared targeted land on the target the
     try {
       expect(offeredOf(nowhere.first).offered).toMatchObject({
         'allow-session': false,
+        'deny-session': false,
         'allow-always': false,
         'deny-always': false,
       })
@@ -976,6 +994,17 @@ describe('the lasting answers at a gate declared targeted land on the target the
       expect(s.expressed).toEqual([
         { direction: 'revoke', scope: { kind: 'session', ...asked, target: 'A' }, source: said },
       ])
+    } finally {
+      await s.w.forward.close()
+    }
+  })
+
+  it('prohibits this target for this session, and touches neither the tenant nor a grant', async () => {
+    const s = await scene()
+    try {
+      expect(await s.answer('deny-session')).toMatchObject({ kind: 'deny', reason: 'deny-session' })
+      expect(s.denied).toEqual([{ at: asked, target: 'A', session: 'string' }])
+      expect([s.written, s.expressed]).toEqual([[], []])
     } finally {
       await s.w.forward.close()
     }

@@ -44,6 +44,11 @@ const lab = {
   },
   compare: async (origin: string, before: string, after: string) =>
     put([await LivingFile.of(origin, before), await LivingFile.of(origin, after)]),
+  compareBytes: async (origin: string, before: readonly number[], after: readonly number[]) =>
+    put([
+      await LivingFile.of(origin, new Uint8Array(before)),
+      await LivingFile.of(origin, new Uint8Array(after)),
+    ]),
   /** Two pictures of these widths, each half as high. */
   comparePictures: async (...widths: readonly [number, number]) => {
     const [before, after] = await Promise.all(

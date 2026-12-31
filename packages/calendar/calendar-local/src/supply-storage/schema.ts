@@ -86,9 +86,19 @@ export const storedSchema = z.strictObject({
   reference: text,
   material: calendarSeedMaterialSchema,
 })
+/** A standing as stored. One written before the first failure was kept counts from the observation it holds. */
+export const storedStandingSchema = calendarSourceStandingSchema
+  .unwrap()
+  .partial({ failingSince: true })
+  .transform(({ failingSince, ...standing }) => ({
+    ...standing,
+    failingSince:
+      failingSince ?? (standing.consecutiveFailures > 0 ? standing.observation.observedAt : null),
+  }))
 export const healthSchema = z.strictObject({
   sources: z.array(calendarSourceStandingSchema),
   consecutiveFailures: z.int().nonnegative(),
+  failingSince: instantSchema.nullable(),
   lastSuccess: instantSchema.nullable(),
   pendingRuns: z.array(runSchema),
 })

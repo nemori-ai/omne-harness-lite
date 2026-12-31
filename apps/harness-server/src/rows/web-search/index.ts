@@ -28,16 +28,28 @@ import {
   webSearchBodyContract,
   webSearchCategoryDisplay,
   webSearchConfigurationsPoint,
-  webSearchConfigurationSchema,
+  heldSearchConfigurationSchema,
 } from './category.ts'
 import { searchCredentialKey } from './credentials.ts'
 import type {
   SearchConfigurationBinding,
   SearchConfigurations,
   SearchConfigurationResolution,
+  SearchConfigurationSelection,
 } from './contracts.ts'
 import { WebSearchEnginesService } from './engines.ts'
 export { webSearchEnginesKey, WebSearchEnginesService } from './engines.ts'
+/** The configuration of that name as the release installs it for a tenant. */
+function preinstalled(name: string, tenant: string): SearchConfigurationSelection | undefined {
+  const official = releaseSearchConfigurations().find(item => item.name === name)
+  return official === undefined
+    ? undefined
+    : {
+        ...official.holding.ref,
+        holdingRef: `harness.preinstalled.${WEB_SEARCH_CATEGORY}.${name}`,
+        tenant,
+      }
+}
 async function readSearchConfiguration(
   ctx: Context,
   layersOf: ReturnType<typeof askerLayersOf>,
@@ -55,8 +67,6 @@ async function readSearchConfiguration(
     kind: 'unavailable',
     reason,
   })
-  const official = releaseSearchConfigurations().find(item => item.name === 'Exa')
-  if (!official) return unavailable('official search configuration absent')
   const encoded = tenantCodec.encode(tenant)
   if (!encoded.ok) return unavailable('invalid tenant')
   const settings = ctx.get(tenantAssetSettingsKey)
@@ -66,13 +76,10 @@ async function readSearchConfiguration(
     const web = await settings.valuesOf(tenant, releaseToolHolding('Web'))
     if (web === 'unknown') return unavailable('Web selection settings unavailable')
     const preference = web['searchConfiguration']
-    if (preference === undefined)
-      selected = {
-        ...official.holding.ref,
-        holdingRef: 'harness.preinstalled.web-search.Exa',
-        tenant: encoded.value,
-      }
-    else {
+    if (preference === undefined) {
+      selected = preinstalled('Exa', encoded.value)
+      if (selected === undefined) return unavailable('official search configuration absent')
+    } else {
       const parsed = searchConfigurationSelectionSchema.safeParse(preference)
       if (!parsed.success) return unavailable('invalid Web search selection')
       selected = parsed.data
@@ -129,7 +136,7 @@ async function readSearchConfiguration(
     return unavailable('selected configuration holding changed')
   const overrides = await settings.valuesOf(tenant, selected.holdingRef)
   if (overrides === 'unknown') return unavailable('configuration settings unreadable')
-  const config = webSearchConfigurationSchema.safeParse({ ...parsed.data, ...overrides })
+  const config = heldSearchConfigurationSchema.safeParse({ ...parsed.data, ...overrides })
   if (!config.success) return unavailable('invalid configuration settings')
   const revision = canonicalDigest(overrides)
   return {
@@ -150,6 +157,7 @@ async function readSearchConfiguration(
 export class WebSearchConfigurationsService extends Service implements SearchConfigurations {
   static readonly provide = 'webSearchConfigurations'
   readonly resolve: SearchConfigurations['resolve']
+  readonly reading: SearchConfigurations['reading']
   readonly validateSelection: (
     input: Parameters<SearchConfigurations['resolve']>[0],
   ) => Promise<
@@ -193,7 +201,7 @@ export class WebSearchConfigurationsService extends Service implements SearchCon
               : {
                   key: searchCredentialKey(
                     holdingKey({ layer: 'tenant', tenant }, base.holding.holding, credential.item),
-                    configuration.target,
+                    configuration,
                     base.holdingRef,
                   ),
                   header: credential.header,
@@ -202,6 +210,15 @@ export class WebSearchConfigurationsService extends Service implements SearchCon
                 },
         },
       }
+    }
+    this.reading = async tenant => {
+      const encoded = tenantCodec.encode(tenant)
+      const selection = encoded.ok ? preinstalled('Jina', encoded.value) : undefined
+      if (selection === undefined) return undefined
+      const held = await this.resolve({ tenant, selection })
+      return held.kind === 'resolved' && held.binding.configuration.readWithheldPages
+        ? held.binding
+        : undefined
     }
   }
 }

@@ -16,6 +16,7 @@ import {
 import { DEFAULT_COMPACTION_BINDING } from '../assembly/compaction-provider.ts'
 import { HANDOFF, MAX_LOOP_CALLS } from '../assembly/run-length.ts'
 import { SEARCH_RANKING } from '../entry/search-ranking.ts'
+import { VECTOR_BYTES_OF_A_CALL } from '../model/vector-bytes.ts'
 import { mediaConfig, publishMaxBytesOf } from '../rows/media/config.ts'
 
 export const DEFAULT_READINESS_TIMEOUT_MS = 60_000
@@ -31,6 +32,7 @@ export const MODEL_TRANSPORT_LIMITS = {
   connectTimeoutMs: 10_000,
   connectRetry: { backoffMs: [500, 1000] },
   maxDecisionBytes: 524_288,
+  maxVectorBytes: VECTOR_BYTES_OF_A_CALL,
   maxProductBytes: 20_971_520,
   maxDownloadBytes: 268_435_456,
   maxRequestBytes: 'per-model',
@@ -114,6 +116,8 @@ export const LOCAL_HISTORY_SEARCH = {
         rowsOfTheRarest: 60_000,
         measuredRows: 4000,
         longTextBytes: 10_000,
+        pieces: { own: 48, elsewhere: 96 },
+        joining: 10,
       },
     },
     search: {
@@ -124,6 +128,7 @@ export const LOCAL_HISTORY_SEARCH = {
       tailPageBytes: 1024 * 1024,
       maxFrozen: 64,
     },
+    languages: { share: 0.04, sessions: 1 },
     maxPageSize: 100,
     maxConcurrent: 2,
     maxQueued: 8,
@@ -173,7 +178,16 @@ const PROFILES = {
 
 export const THREAD_IDLE_MS = 30_000
 
-const historyIndexOf = (root: string) => ({ root, idleMs: THREAD_IDLE_MS })
+function historyRowsOf(
+  rows: ReadonlyMap<string, unknown>,
+  { historyIndexRoot: root, historyMeaningModels: models }: LocalOperatorInput['locations'],
+) {
+  const both = [
+    ['session-history-index', { root, idleMs: THREAD_IDLE_MS }],
+    ['session-history-meaning', { root, models }],
+  ] as const
+  return both.filter(([row]) => rows.has(row))
+}
 
 export const LOCAL_TOKENIZERS = {
   workers: 2,
@@ -212,6 +226,7 @@ const PREPARATION = {
   maxCitedCalls: 1_024,
   generationDeadlineMs: 900_000,
   generationSendWithinMs: 900_000,
+  maxVectorBytes: VECTOR_BYTES_OF_A_CALL,
   openai: FAMILY,
   anthropic: FAMILY,
   qwen: FAMILY,
@@ -675,6 +690,7 @@ export type LocalOperatorInput = Readonly<{
     | 'hostFilesDir'
     | 'assetsRoot'
     | 'historyIndexRoot'
+    | 'historyMeaningModels'
     | 'mediaRoot'
     | 'pluginFloorDir'
   > &
@@ -864,9 +880,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ],
     ['governance', {}],
     ['session-provider', { policy: SESSION_POLICY }],
-    ...(rows.has('session-history-index')
-      ? ([['session-history-index', historyIndexOf(locations.historyIndexRoot)]] as const)
-      : []),
+    ...historyRowsOf(rows, locations),
     ...(rows.has('secret-custody')
       ? ([['secret-custody', { path: locations.vaultFile, keys: 'platform' }]] as const)
       : []),

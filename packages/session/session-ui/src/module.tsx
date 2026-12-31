@@ -64,7 +64,7 @@ import type { CreatePlace } from './model/session-start.ts'
 import { SessionPlaces } from './model/session-place.ts'
 import type { SessionsWaiting } from './model/sessions-waiting.ts'
 import { SessionWorkStore } from './model/session-work.ts'
-import { SessionWorkspaces } from './model/session-workspaces.ts'
+import { onReturn, SessionWorkspaces } from './model/session-workspaces.ts'
 import type { CopiesTold } from './model/copies-here.ts'
 import { GatheredCalls } from './model/gathered-calls.ts'
 import { DoingStore, type SessionDoing } from './model/doing-now.ts'
@@ -103,6 +103,7 @@ import {
 } from './points.ts'
 import { ArchivedSessions } from './view/archive.tsx'
 import { HeadingVerbs, type SessionVerbStores } from './view/session-verbs.tsx'
+import { SessionDenials } from './model/session-denials.ts'
 import { SessionOwnSettings, type GeneralSettings } from './model/session-own-settings.ts'
 import { SessionPins } from './model/session-pins.ts'
 import { ChildSessionsStore } from './model/child-sessions.ts'
@@ -570,18 +571,6 @@ function archivesOf(client: Given[1]['session']) {
   return { archive, archived, standing: archivedStanding(archive, archived) }
 }
 
-function onReturn(read: () => void): () => void {
-  const back = (): void => {
-    if (document.visibilityState === 'visible') read()
-  }
-  window.addEventListener('focus', back)
-  document.addEventListener('visibilitychange', back)
-  return () => {
-    window.removeEventListener('focus', back)
-    document.removeEventListener('visibilitychange', back)
-  }
-}
-
 function providedDrafts({ drafts: device, leaving }: SessionUiOptions, provide: Given[2]) {
   const drafts = new ComposerDraftStore(new DraftDesk(device))
   provide(sessionComposerIntakeKey, drafts)
@@ -589,7 +578,7 @@ function providedDrafts({ drafts: device, leaving }: SessionUiOptions, provide: 
 }
 
 function providedWorkspaces(
-  client: Given[1]['session'],
+  { client, archive }: Readonly<{ client: Given[1]['session']; archive: ArchiveStore }>,
   provide: Given[2],
   { memory, store, changes }: PlacePicking,
   { desk }: ComposerDraftStore,
@@ -606,7 +595,12 @@ function providedWorkspaces(
     leftOut: (tenant: string, session: string, { resourceName = '', leftOut = [] }: CreatePlace) =>
       changes.leftOut({ tenant, session }, resourceName, leftOut),
   }
-  const workspaces = new SessionWorkspaces({ client, starts, outbox: desk.outbox })
+  const workspaces = new SessionWorkspaces({
+    client,
+    starts,
+    outbox: desk.outbox,
+    changed: scope => archive.changed(scope),
+  })
   provide(sessionRunsEndedKey, runsEndedOf(workspaces))
   taken.push(onReturn(() => workspaces.cameBack()))
   return workspaces
@@ -630,11 +624,12 @@ const verbStoresOf = (client: Given[1]['session'], names: SessionNames) => ({
   names,
   pins: new SessionPins(client),
   settings: new SessionOwnSettings(client),
+  denials: new SessionDenials(client),
 })
 
 const verbsDrawer =
   (
-    stores: SessionVerbStores & Readonly<{ settings: SessionOwnSettings }>,
+    stores: SessionVerbStores & Readonly<{ settings: SessionOwnSettings; denials: SessionDenials }>,
     workspaces: SessionWorkspaces,
     scope: string | undefined,
   ): NonNullable<ConversationPageProps['more']> =>
@@ -644,6 +639,7 @@ const verbsDrawer =
         stores={stores}
         workspaces={workspaces}
         settings={stores.settings}
+        denials={stores.denials}
         tenant={scope}
         session={session}
         {...at}
@@ -877,7 +873,9 @@ const apply = (
     attachWhile(attachedPlaces, source => places.attachPlaces(source)),
     attachWhile(blockReads, source => reads.attach(source)),
   ]
-  const workspaces = providedWorkspaces(client, provide, placed.picking, drafts, taken)
+  const { archive, archived, standing } = archivesOf(client)
+  const told = { client, archive }
+  const workspaces = providedWorkspaces(told, provide, placed.picking, drafts, taken)
   const background = new BackgroundCallsStore(client)
   const loopTab: LoopTab = {
     source: loop,
@@ -893,7 +891,6 @@ const apply = (
   provideWaysIn(shell, client, provide, focus)
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
-  const { archive, archived, standing } = archivesOf(client)
   const resources = { resources: place.resources, archived: standing }
   provide(sessionSaveHearingKey, saveHearingOf(workspaces, resources))
   const verbs = { ...verbStoresOf(client, listed.page.names), archive }

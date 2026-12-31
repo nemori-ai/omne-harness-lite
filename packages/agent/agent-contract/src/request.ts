@@ -40,8 +40,8 @@ export interface ModelSelection<P> {
         history: DurableEvidence
         conditions: RuntimeConditions
         alterations: readonly DurableEvidence[]
-        /** The model a node names for this one request, in place of the one the session chose. */
-        route?: string
+        /** What a node sets for this one request, in place of what the session chose. */
+        asked?: M.ConversationRequest
       }>,
   ): Reply<SelectedModel>
 }

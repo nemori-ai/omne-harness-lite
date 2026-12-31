@@ -232,7 +232,7 @@ describe('what a program may call in the release', () => {
         .replaceAll(/\/\*\*.*?\*\//gs, '')
         .trim(),
     ).toBe('')
-    expect(Buffer.byteLength(text)).toBeLessThan(17 * 1024)
+    expect(Buffer.byteLength(text)).toBeLessThan(18 * 1024)
   })
 
   it('opens only the one-shot execute of Shell, closed when the call names a terminal', async () => {

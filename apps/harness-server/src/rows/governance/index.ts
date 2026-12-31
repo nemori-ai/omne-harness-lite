@@ -146,7 +146,7 @@ class SessionBackend extends SessionPermissionBackendService {
     super(ctx)
     this.basis = async commit => {
       const who = classify(commit.access.principal)
-      if (who?.column !== 'login') return fail({ kind: 'denied', action: 'change' })
+      if (who === null || who.column === 'system') return fail({ kind: 'denied', action: 'change' })
       const tenant = tenantCodec.encode(who.principal.tenant)
       const runtime = tenant.ok ? await host.runtime(tenant.value) : undefined
       return runtime === undefined

@@ -18,10 +18,15 @@ import {
 } from '@omne-harness/pi-ai-google'
 import { createGlmFamily } from '@omne-harness/pi-ai-glm'
 import { createJevFamily } from '@omne-harness/pi-ai-jev'
+import { createJinaEmbeddingFamily, createJinaRerankFamily } from '@omne-harness/pi-ai-jina'
 import { createKimiFamily } from '@omne-harness/pi-ai-kimi'
 import { createXiaomiFamily } from '@omne-harness/pi-ai-xiaomi'
 import { createMiniMaxFamily } from '@omne-harness/pi-ai-minimax'
 import { createQwenFamily, createQwenGenerationFamilies } from '@omne-harness/pi-ai-qwen'
+import {
+  createRetrievalEmbeddingFamily,
+  createRetrievalRerankFamily,
+} from '@omne-harness/pi-ai-retrieval'
 import { createStudiosFamilies } from '@omne-harness/pi-ai-studios'
 import { createXaiFamily } from '@omne-harness/pi-ai-xai'
 import type { MediaReaderBinding } from '@omne-harness/model-contract'
@@ -112,6 +117,10 @@ export function releaseFamilies(
     createJevFamily(),
     createOpenAiLiveFamily({ tokenizers: executor }),
     ...releaseGenerationFamilies(),
+    createRetrievalEmbeddingFamily(),
+    createRetrievalRerankFamily(),
+    createJinaEmbeddingFamily(),
+    createJinaRerankFamily(),
   ])
 }
 

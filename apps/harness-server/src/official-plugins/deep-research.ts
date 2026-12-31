@@ -1,5 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { deepResearch as plugin, type ResearchHost } from '@omne-harness/deep-research/cordis'
+import {
+  deepResearch as plugin,
+  type ResearchHost,
+} from '@omne-harness/deep-research-plugin/cordis'
 import { settingItem } from '@omne-harness/session-contract'
 import { sessionSettings } from '../rows/session-access/session-settings.ts'
 

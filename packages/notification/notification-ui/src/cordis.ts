@@ -12,14 +12,18 @@ export type {
   SessionTitles,
 } from './model/sessions.ts'
 export {
-  INBOX_SECTIONS,
   NOTIFICATION_ENTRY,
   NOTIFICATION_OBJECT_PICKER,
-  inboxSections,
+  PLACE_ITEMS,
+  PLACE_ITEMS_OF_PERSON,
   notificationEntry,
   notificationObjectPicker,
-  type InboxSubject,
+  placeItems,
   type NotificationEntrySubject,
   type ObjectPickerSubject,
+  type PlaceItemsSays,
+  type PlaceItemsSubject,
+  type PlaceWaiting,
+  type PlaceWaitings,
 } from './points.ts'
 export { notificationParts } from './parts.ts'

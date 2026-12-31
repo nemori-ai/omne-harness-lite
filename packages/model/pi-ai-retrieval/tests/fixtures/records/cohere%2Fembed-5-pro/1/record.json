@@ -1,0 +1,112 @@
+{
+ "request": {
+  "dimensions": 256,
+  "encoding_format": "base64",
+  "input": [
+   {
+    "content": [
+     {
+      "text": "The night train was cancelled.",
+      "type": "text"
+     }
+    ]
+   },
+   {
+    "content": [
+     {
+      "text": "Chop the onions before the garlic.",
+      "type": "text"
+     }
+    ]
+   },
+   {
+    "content": [
+     {
+      "image_url": {
+       "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR42mO4IydHU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAJI2YD30P/0LAAAAAElFTkSuQmCC"
+      },
+      "type": "image_url"
+     }
+    ]
+   }
+  ],
+  "input_type": "search_document",
+  "model": "cohere/embed-5-pro"
+ },
+ "answer": {
+  "id": "gen-emb-1798655646-tRHbDbgVKv9lt3bvudun",
+  "object": "list",
+  "data": [
+   {
+    "object": "embedding",
+    "embedding": "TZ0KPdlxCTwadi89t2vfPY1/vT3ByAs+FRBWPaQou71yklm97mcaPWBxKL2IGWQ9QPz3PRhUvL0xH6281r4cvKDCYT2QwyO+LtvGvKmOlLs2hQY7k5iDPErqHT0dupU8HbqVPYgZ5L1a6du9NGMTPQjEBL1kRog9zxTdPQLNMT3pAUE9Q0DePJMHCrwE7yQ9zNB2PbmN0jv/iEu9/4jLvaMGyL2986s8keUWvbzROD2LXcq9qrCHPSp1bTwVENa8RGLRvJDDozwE7yS9R6a3PXo8GT2pH449LttGPY1/PT0FEZg9LbnTPY1/vb0E7yQ9eBqmPKDCYbt6zZI9BREYOkemtz1gcag9BO8kvDRjk70Rqvw9GFS8PEaERL0Bq768FzJJPW9Oc70qdW09NGOTvDaFhrzlm+e8YyQVvdJYw73sRSe90ljDPP+ISz2TBwq87EWnunKSWT03FgA9RoREPPGrgD1JyKq7zNB2vWRGCL00Y5O9pkouPJMHCr1vTvO9H22CvYgZ5LvQNlC9V6X1vfGrAL0xH629hdV9vXrNkjzo3808LttGPQURmD0duhW8LttGveN59Lu80Ti903o2O6qwhzu986s9p2whvaQouzwadi8+QPx3POa92r3lm+c8uq9FPb8VH7wfbQI8SuqdPesjND1cC089BqIRPaZKLj0IxIS9BRGYPRcyST0tudO9+yLyPdJYwzzpAUG9p2whvdN6Nr2gwuG703q2vTD9ObwYVLy9ZdcBPl0twrzjefQ8hdX9PWBxqDu6r0W90lhDvNa+HL16PBk97EUnvUnIqjxdLUI8hdX9vAcziz3SWMO9GnavPQjEhLy80Tg+pCg7vfsicj3N8mm9wDeSvWBxKDy/FZ+8FRBWPWXXAT0e3Ii9Aas+vIo7Vz3sRac7SciqPWBxqDxkRoi9/mZYvXf4sr2h5FS9t2vfPB5LD76SdhC9vfOrO5DDoz2qsIe8vNE4PQLNMb3jeXQ86yM0PaZKrj35AP+9FRBWPJ1+e7yIGeQ8nX77PLqvRb1GhES9SuodOwLNsbwAAAAAGnavvS2507x11r+8H22CvGXXgT16zZK9R6Y3vrZJbL3sRSe+03o2vUemt72R5Za9M0EgPZJ2kLx6zZI9oeRUPaMGyLy2Sew9d/iyvWMklTo3FoA9iBlkvRp2r73pAcE8zfLpvbqvRT1a6Vs9KFN6PDNBoD1gcSi96yM0Pda+HL0rl2A81r4cvWMklTyQw6O9eBomPBGq/Lz+Zti86yO0vTNBoLzANxK70DZQvDcWAL53+LK8k5gDPON59L16PBm9M0GgvSuXYD2qsAc9pCg7uhhUvLyh5NQ9p2whPErqnT3lm2e7vfOrPA==",
+    "index": 0
+   },
+   {
+    "object": "embedding",
+    "embedding": "YVUoPfc9073WcWA8G7jEu30cHT041rg9cxKhPbmvhDy3WIW9p/KLvPHh1Ts/MrY9sfyHPboGhLx+cxy9pj/0Oz8ytjuglo69cxKhvMO5AD1M6jC9FFxHvV/+KD1cUCq9hc8ZPuqFWL2V2fq9KHC/O/6Z0L2aOpE8ldn6PcO5gD2K1Jc9nDX4PUWOMzzx4dW8bLYjuv6ZUL2O2RU7RY4zPVmiq72LK5e8C1LLu2Zapr0ocL+8cGSivKY/dD041ji959fZvKY/9Ls/Mra9XFCqPVJGrrz0j9Q9a18kPblTbD2s94k9GArGPWQDJ7w7hDc9FFxHvKCWjj2Ayps9kit8vQ4Ayj1mWqa8ldl6vJXZer3669E9wWIBPVxQKruV2fq9SDyyvSXCQL17xZ29vF0DPfHh1bw/Mra9tqXtuwekzL3x4VW8TOqwPZAwlT0BSE+9GApGvGFVqD2cNXi7QuC0vULgtD3ge1y9rU6JPd3N3TwBSM+9RY6zvJ3oD72/C4K95CnbOqnt8jw7hLc68eHVvShwvzx7xZ297TNXPbalbT2ShxS8eW4evW4NIz2LK5e99I/Uvfc9070hFMK759dZvJmHeb2fP489rU4JvXbAHz0eZsM74HtcPK1Oib2VNRM9pZsMO5/j9juNgpY91nFgPWy2ozwRrkg91nFgPeqFWD0ocL+99I/UPFxQqr0hFMK9gSGbPULgND2SK3w9QuC0vKhJCz1SRi69X/4ovZXZeryfPw8+itQXPkzqsL1kA6e959fZPRRcRz3n19k83c1dO6fyC72tTok8opF1vYYmGT1FjrM9opF1vWy2Iz3Ar+k83c1dPbdYhbzBYgE+nz+PvUWOsz3WceC9eBcfPb8LAj3WceA7pj90PTJ6Oz2Pff28zWdkvZXZej1FjjO9KHC/O61OCTwhFEK9kDAVvoh9mD1Zoqu9cxIhPUg8sr01KLq92h9fvRRcR70uzLy9w7mAPEWOsz2mP3Q9fRydO8YLZz2XjBK95CnbPfHhVb2/C4K7gSGbPUg8Mr1xuyG8HmZDvLP37rxuDaO8hiYZvYsrl7zge1y9C1LLvSXCwDzGC2e9TOqwvUzqML2oSYu9xBAAvaz3ib2Mz/684HtcPZo6kbykRI29AUjPPcO5gLySK/y7opF1vYEhmz0Rrkg9xgvnvVJGrr0OAEq9YVWovVxQqj2VNRM8j319PSsevj2i7Q08/plQvWKsp71xuyE98eFVPOqFWLyXjJK9w13oPXbAHz2tTgm9Z7ElPWFVKD10aSA9JcJAPcQQgL2p7fK9TOqwvVmiq71FjjM9rU4JvVxQqj3NZ2S8hc8ZvZU1k7zAr2m8nz8PPnMSoT0LUsu8l4ySPQ==",
+    "index": 1
+   },
+   {
+    "object": "embedding",
+    "embedding": "7LozPdAIGz0OfZO9hVptPeWQxTwkAA48LUlTPRKSir1tuBs71TzpPZSuybk1c0E8F8bYPWioVL0QnGo8PKLfPM0S+znlkMW9h1CNPIdQjbw8ot88YXm2vBnBKL14/DA9UQYDPmN0hrxK++u9wq8OPb6aFzzlkMU8H/BGPRKSijx+K888lK7JvVtKGDwtSVO9ePwwvWioVD2+mhc9zRL7PNgyCb1J3JQ87LozPBCcaj3UHRI9PKLfPfj5mDxbSpg9Y3SGvNY3OT0Rl7q94naeOxGXujx+K089S/Y7PIZVPTse9fY9m93nPUv2O72b3ee98+lRPR3WHz2b3Wc9LUlTvQM+rj0tSdM8WFR4vIdQjbyOfyu8k7P5vHDSwr2xYGI8Y3SGvTNZmr3qoAy9x+NcvBfGWL1RBgO9aaOkPGF5tr03bhE9679jPB3Wnz3UHRK8SvvrPdAImz1gfmY9zPOjvZvd5z2pNvS9x+PcPDR4cbx594C9L0QjPcC0vr35GPC9YH5mvNY3Ob17Eag9ePywvTR4cb2yWzK9nNi3vKgXHT7mi5U9PKJfvYtlBD0vRKM9aaOku7+5bjwe9fa63mGnPbiKULwDPi493EcAvr+5br3eYac8+xPAPGB+Zr3utYO8lK7JvNAIG7vsurM7Az4uPfsTwL2vQQs9ogfWPPDPqrzqoIy845X1PKIHVjvNEvu8x+PcPfPp0bz05CE9ZY4tvak2dD3AtD48mb6QvBfGWL3VPOk7bbibPBKSCrxBsiY90AibPIVa7byUrkm8YH7mvKwslLuLZQS8CW3MvUv2u73PDcs8zPOjPDqDCD1aT8i9yN4sPcfj3L0BQ949gzuWvdU86TwkAA69QbImPH8mn726hSA9tnApvFtKmD3YMom6PKJfvd1mVz77E8A8btdyPR719r34+Zg8qjFEvE3xi70DPq49Wk/IO9AImzyUrkm9Dn0TvWN0Br3utQM+TfELvRGXOr24ilC9EpKKvMC0Pj1tuJu99OShPX0wf7tJ3JQ83WZXPbJbMjoAJIc9H/BGvVIl2r3UHZK9hlU9Ox719jz8DhA8SdyUvEr7az0OfZO9mb6QvWio1D3PDcu8L0QjvYVa7b2VqRm87rWDPFpPSLwf8EY9zPMjPDVzQb2oF509ePwwOysvrD3PDUu9EZc6PO61Az3dZle9zw3LuxCcaj4g65a9btfyvEGypj1xzRI91TzpPXXiiTyqMcQ9+RhwPZ3Thz2qMcQ9SdyUOQ59E7wmH2W9NHhxPfPp0b0zWZo86qAMPYtlhL2yW7K9zRJ7vVMgKj3VPGm9zw3LPCDrlryZvpC9HdafvG24G7514gk+ndMHPjNZGj7PDUu8sluyvA==",
+    "index": 2
+   }
+  ],
+  "model": "embed-v5.0-pro",
+  "usage": {
+   "prompt_tokens": 19,
+   "total_tokens": 19,
+   "prompt_tokens_details": {
+    "text_tokens": 13,
+    "image_tokens": 6
+   },
+   "cost": 0.00000396,
+   "is_byok": false,
+   "cost_details": {
+    "upstream_inference_cost": 0.00000396,
+    "upstream_inference_prompt_cost": 0.00000396,
+    "upstream_inference_completions_cost": 0
+   }
+  },
+  "provider": "Cohere"
+ },
+ "facts": {
+  "block": {
+   "kind": "text",
+   "id": "embeddings",
+   "visibility": {
+    "toHuman": false,
+    "toModel": false
+   },
+   "text": "{\"space\":{\"name\":\"cohere/embed-5\",\"dimensions\":\"256\"},\"form\":\"single\",\"vectors\":[\"TZ0KPdlxCTwadi89tmvfPY1/vT3ByAs+FBBWPaQou71xklm97mcaPWBxKL2HGWQ9P/z3PRhUvL0xH6281r4cvJ/CYT2QwyO+LtvGvKmOlLs2hQY7k5iDPErqHT0dupU8HbqVPYcZ5L1Z6du9NGMTPQjEBL1kRog9zhTdPQLNMT3pAUE9QkDePJMHCrwE7yQ9y9B2PbiN0jv+iEu9/ojLvaMGyL2986s8keUWvbzROD2LXcq9qrCHPSl1bTwUENa8Q2LRvJDDozwE7yS9R6a3PXo8GT2pH449LttGPY1/PT0FEZg9LLnTPY1/vb0E7yQ9eBqmPJ/CYbt6zZI9BREYOkemtz1gcag9BO8kvDRjk70Qqvw9GFS8PEaERL0Bq768FzJJPW5Oc70pdW09NGOTvDaFhrzkm+e8YyQVvdJYw73sRSe90ljDPP6ISz2TBwq87EWnunGSWT03FgA9RoREPPGrgD1JyKq7y9B2vWRGCL00Y5O9pkouPJMHCr1uTvO9H22CvYcZ5LvPNlC9VqX1vfGrAL0xH629hNV9vXrNkjzn3808LttGPQURmD0duhW8LttGveJ59Lu80Ti903o2O6qwhzu986s9p2whvaQouzwadi8+P/x3POW92r3km+c8uq9FPb8VH7wfbQI8SuqdPesjND1bC089BqIRPaZKLj0IxIS9BRGYPRcyST0sudO9+iLyPdJYwzzpAUG9p2whvdN6Nr2fwuG703q2vTD9ObwYVLy9ZdcBPl0twrziefQ8hNX9PWBxqDu6r0W90lhDvNa+HL16PBk97EUnvUnIqjxdLUI8hNX9vAcziz3SWMO9GnavPQjEhLy80Tg+pCg7vfoicj3M8mm9wDeSvWBxKDy/FZ+8FBBWPWXXAT0e3Ii9Aas+vIk7Vz3sRac7SciqPWBxqDxkRoi9/WZYvXf4sr2g5FS9tmvfPB5LD76SdhC9vfOrO5DDoz2qsIe8vNE4PQLNMb3ieXQ86yM0PaZKrj34AP+9FBBWPJx+e7yHGeQ8nH77PLqvRb1GhES9SuodOwLNsbwAAAAAGnavvSy507x11r+8H22CvGXXgT16zZK9R6Y3vrVJbL3sRSe+03o2vUemt72R5Za9M0EgPZJ2kLx6zZI9oORUPaMGyLy1Sew9d/iyvWMklTo3FoA9hxlkvRp2r73pAcE8zPLpvbqvRT1Z6Vs9J1N6PDNBoD1gcSi96yM0Pda+HL0ql2A81r4cvWMklTyQw6O9eBomPBCq/Lz9Zti86yO0vTNBoLzANxK7zzZQvDcWAL53+LK8k5gDPOJ59L16PBm9M0GgvSqXYD2qsAc9pCg7uhhUvLyg5NQ9p2whPErqnT3km2e7vfOrPA==\",\"YVUoPfc9073WcWA8G7jEu30cHT041rg9cxKhPbmvhDy3WIW9p/KLvPHh1Ts/MrY9sfyHPboGhLx+cxy9pj/0Oz8ytjuglo69cxKhvMO5AD1M6jC9FFxHvV/+KD1cUCq9hc8ZPuqFWL2V2fq9KHC/O/6Z0L2aOpE8ldn6PcO5gD2K1Jc9nDX4PUWOMzzx4dW8bLYjuv6ZUL2O2RU7RY4zPVmiq72LK5e8C1LLu2Zapr0ocL+8cGSivKY/dD041ji959fZvKY/9Ls/Mra9XFCqPVJGrrz0j9Q9a18kPblTbD2s94k9GArGPWQDJ7w7hDc9FFxHvKCWjj2Ayps9kit8vQ4Ayj1mWqa8ldl6vJXZer3669E9wWIBPVxQKruV2fq9SDyyvSXCQL17xZ29vF0DPfHh1bw/Mra9tqXtuwekzL3x4VW8TOqwPZAwlT0BSE+9GApGvGFVqD2cNXi7QuC0vULgtD3ge1y9rU6JPd3N3TwBSM+9RY6zvJ3oD72/C4K95CnbOqnt8jw7hLc68eHVvShwvzx7xZ297TNXPbalbT2ShxS8eW4evW4NIz2LK5e99I/Uvfc9070hFMK759dZvJmHeb2fP489rU4JvXbAHz0eZsM74HtcPK1Oib2VNRM9pZsMO5/j9juNgpY91nFgPWy2ozwRrkg91nFgPeqFWD0ocL+99I/UPFxQqr0hFMK9gSGbPULgND2SK3w9QuC0vKhJCz1SRi69X/4ovZXZeryfPw8+itQXPkzqsL1kA6e959fZPRRcRz3n19k83c1dO6fyC72tTok8opF1vYYmGT1FjrM9opF1vWy2Iz3Ar+k83c1dPbdYhbzBYgE+nz+PvUWOsz3WceC9eBcfPb8LAj3WceA7pj90PTJ6Oz2Pff28zWdkvZXZej1FjjO9KHC/O61OCTwhFEK9kDAVvoh9mD1Zoqu9cxIhPUg8sr01KLq92h9fvRRcR70uzLy9w7mAPEWOsz2mP3Q9fRydO8YLZz2XjBK95CnbPfHhVb2/C4K7gSGbPUg8Mr1xuyG8HmZDvLP37rxuDaO8hiYZvYsrl7zge1y9C1LLvSXCwDzGC2e9TOqwvUzqML2oSYu9xBAAvaz3ib2Mz/684HtcPZo6kbykRI29AUjPPcO5gLySK/y7opF1vYEhmz0Rrkg9xgvnvVJGrr0OAEq9YVWovVxQqj2VNRM8j319PSsevj2i7Q08/plQvWKsp71xuyE98eFVPOqFWLyXjJK9w13oPXbAHz2tTgm9Z7ElPWFVKD10aSA9JcJAPcQQgL2p7fK9TOqwvVmiq71FjjM9rU4JvVxQqj3NZ2S8hc8ZvZU1k7zAr2m8nz8PPnMSoT0LUsu8l4ySPQ==\",\"7bozPdEIGz0PfZO9hlptPeaQxTwlAA48LklTPROSir1uuBs71jzpPZWuybk2c0E8GMbYPWmoVL0RnGo8PaLfPM4S+znmkMW9iFCNPIhQjbw9ot88Ynm2vBrBKL15/DA9UQYDPmR0hrxL++u9w68OPb+aFzzmkMU8IPBGPROSijx/K888la7JvVxKGDwuSVO9efwwvWmoVD2/mhc9zhL7PNkyCb1K3JQ87bozPBGcaj3VHRI9PaLfPfn5mDxcSpg9ZHSGvNc3OT0Sl7q943aeOxKXujx/K089TPY7PIdVPTsf9fY9nN3nPUz2O72c3ee99OlRPR7WHz2c3Wc9LklTvQQ+rj0uSdM8WVR4vIhQjbyPfyu8lLP5vHHSwr2yYGI8ZHSGvTRZmr3roAy9yONcvBjGWL1RBgO9aqOkPGJ5tr04bhE97L9jPB7Wnz3VHRK8S/vrPdEImz1hfmY9zfOjvZzd5z2qNvS9yOPcPDV4cbx594C9MEQjPcG0vr36GPC9YX5mvNc3Ob18Eag9efywvTV4cb2zWzK9ndi3vKkXHT7ni5U9PaJfvYxlBD0wRKM9aqOku8C5bjwf9fa632GnPbmKULwEPi493EcAvsC5br3fYac8/BPAPGF+Zr3vtYO8la7JvNEIG7vturM7BD4uPfwTwL2wQQs9owfWPPHPqrzroIy85JX1PKMHVjvOEvu8yOPcPfTp0bz15CE9Zo4tvao2dD3BtD48mr6QvBjGWL3WPOk7bribPBOSCrxCsiY90QibPIZa7byVrkm8YX7mvK0slLuMZQS8Cm3MvUz2u73QDcs8zfOjPDuDCD1bT8i9yd4sPcjj3L0CQ949hDuWvdY86TwlAA69QrImPIAmn727hSA9t3ApvFxKmD3ZMom6PaJfvd5mVz78E8A8b9dyPR/19r35+Zg8qzFEvE7xi70EPq49W0/IO9EImzyVrkm9D30TvWR0Br3vtQM+TvELvRKXOr25ilC9E5KKvMG0Pj1uuJu99eShPX4wf7tK3JQ83mZXPbNbMjoBJIc9IPBGvVMl2r3VHZK9h1U9Ox/19jz9DhA8StyUvEv7az0PfZO9mr6QvWmo1D3QDcu8MEQjvYZa7b2WqRm877WDPFtPSLwg8EY9zfMjPDZzQb2pF509efwwOywvrD3QDUu9Epc6PO+1Az3eZle90A3LuxGcaj4h65a9b9fyvEKypj1yzRI91jzpPXbiiTyrMcQ9+hhwPZ7Thz2rMcQ9StyUOQ99E7wnH2W9NXhxPfTp0b00WZo866AMPYxlhL2zW7K9zhJ7vVQgKj3WPGm90A3LPCHrlryavpC9HtafvG64G7524gk+ntMHPjRZGj7QDUu8s1uyvA==\"]}"
+  },
+  "account": {
+   "usage": [
+    {
+     "name": "input",
+     "state": "known",
+     "lexeme": "19",
+     "unit": "token"
+    }
+   ],
+   "cost": [
+    {
+     "state": "known",
+     "lexeme": "0.00000396",
+     "unit": "openrouter-credit",
+     "source": "billable"
+    }
+   ],
+   "trimmed": {
+    "state": "unknown",
+    "unit": "token"
+   },
+   "place": "openrouter/Cohere",
+   "duration": {
+    "state": "unknown"
+   },
+   "revision": "1"
+  }
+ }
+}

@@ -339,6 +339,7 @@ it.each([
   [{ outcome: 'invalid', body: { code: 'invalid_input', reason: 'x' } }, '没有订上。'],
   [{ outcome: 'limited', body: {} }, '日程已经到了上限，订不了。'],
   [{ outcome: 'denied' }, '你没有权限订阅。'],
+  [{ outcome: 'basis-unavailable' }, '没有订上，稍后再试。'],
   [{ outcome: 'protocol-rejected' }, '订阅没有发出：这一页与服务的版本对不上，更新之后再试。'],
 ])('F5 a refused 订阅 %o says %s under its row, the form left open', async (refusal, text) => {
   const fake = await page()
@@ -371,6 +372,18 @@ it.each(['unknown', 'uncertain', 'unavailable'])(
     expect(label(row(0))).toBe('每日自检已订')
   },
 )
+
+it('F6b a 订阅 sent again and answered by a service that could not take it now is still not known: the first may have landed', async () => {
+  const fake = await page()
+  await features(fake)
+  fireEvent.click(within(row(0)).getByRole('button', { name: '订阅' }))
+  const form = within(row(0)).getByRole('form', { name: '订阅每日自检' })
+  fireEvent.click(within(form).getByRole('button', { name: '订阅' }))
+  await answer(await fake.next('subscribe-feature'), { outcome: 'uncertain' })
+  fireEvent.click(within(row(0)).getByRole('button', { name: '再确认一次' }))
+  await answer(await fake.next('subscribe-feature'), { outcome: 'basis-unavailable' })
+  expect(told(row(0))).toEqual(['不知道订没订上。再确认一次'])
+})
 
 it('F7 a number that is not a number is said under the row and nothing is sent', async () => {
   const fake = await page()

@@ -120,7 +120,7 @@ it('keeps resident authoring text at or below the frozen total, and free of conc
 
   const prompts = ['general-purpose', 'coding'].map(name =>
     readFileSync(
-      join(PACKAGES, 'official-agents/official-agents/agents', name, 'AGENT.md'),
+      join(PACKAGES, `official-plugins/${name}-plugin/agents`, name, 'AGENT.md'),
       'utf8',
     ),
   )

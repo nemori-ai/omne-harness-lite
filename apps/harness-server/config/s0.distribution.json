@@ -41,6 +41,11 @@
       "config": {}
     },
     {
+      "id": "session-history-meaning",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "session-search",
       "plugin": "stubPlugin",
       "config": {}

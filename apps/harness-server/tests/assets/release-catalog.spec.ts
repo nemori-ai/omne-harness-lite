@@ -66,6 +66,8 @@ const FROM_FAL = [
   'kling/v4.5-preview/text-to-video',
   'kling/v4.5-preview/image-to-video',
 ]
+// One that embeds and one that reranks, through the provider a tenant has a key of; those Jina serves are off.
+const READING = ['google/gemini-embedding-2', 'mongodb/rerank-3']
 
 const INPUT = {
   retryPolicy: { owner: 'test', name: 'retry', revision: '1', digest: '0'.repeat(64) },
@@ -119,16 +121,19 @@ describe('the release provider carries its model catalog (C1, C4)', () => {
     expect(triples).toContain('openai decisions gpt-6-luna')
   })
 
-  it('enables by default exactly the chat models of the release default, every decisions model and the named generation models', () => {
+  it('enables by default exactly the chat models of the release default, every decisions model, the named generation models and one of each kind that reads', () => {
     const enabled = (provider: string) =>
       releaseProvider(provider)
         ?.body.models.filter(entry => entry.enabled)
         .map(entry => entry.model)
         .sort()
-    expect(enabled('openrouter')).toEqual([...ENABLED, ...DECISIONS, ...GENERATION].sort())
+    expect(enabled('openrouter')).toEqual(
+      [...ENABLED, ...DECISIONS, ...GENERATION, ...READING].sort(),
+    )
     expect(enabled('fal')).toEqual([...FROM_FAL].sort())
+    expect(enabled('jina')).toEqual([])
     expect(RELEASE_ENABLED_MODELS).toEqual(
-      new Set([...ENABLED, ...DECISIONS, ...GENERATION, ...FROM_FAL]),
+      new Set([...ENABLED, ...DECISIONS, ...GENERATION, ...FROM_FAL, ...READING]),
     )
   })
 

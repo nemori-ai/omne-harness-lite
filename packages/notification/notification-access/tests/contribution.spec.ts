@@ -298,6 +298,7 @@ describe('the inbox', () => {
             external: false,
             subject: 'repo/a',
             replaceKey: null,
+            place: null,
           },
         ],
         next: 1,
@@ -314,6 +315,7 @@ describe('the inbox', () => {
   it('reads one notification in full and does not mark it seen', async () => {
     const w = world()
     await w.send('e1', {
+      place: 'talk-1',
       content: { title: 'T', body: 'B', locator: { kind: 'session', ref: 's-1' } },
     })
     const read = await w.call('read-notification', ref('e1'))
@@ -322,6 +324,7 @@ describe('the inbox', () => {
       body: {
         ...ref('e1'),
         subject: 'repo/a',
+        place: 'talk-1',
         at: '2026-11-18T05:59:00.000Z',
         body: 'B',
         locator: { kind: 'session', ref: 's-1' },
@@ -345,6 +348,7 @@ describe('the inbox', () => {
       external: true,
       subject: 'repo/a',
       replaceKey: null,
+      place: null,
     }
     expect(
       await w.call('list-inbox', { recipient: person, filter: 'all', after: null, limit: 10 }),
@@ -1097,14 +1101,17 @@ describe('list-standing', () => {
     const w = world()
     w.standing.set({
       kind: 'ok',
-      items: [item, { ...item, id: 'i2', subject: null, locator: null }] as never,
+      items: [
+        { ...item, place: 'talk-1' },
+        { ...item, id: 'i2', subject: null, locator: null },
+      ] as never,
     })
     expect(await w.call('list-standing', SAMPLES['list-standing'])).toEqual({
       outcome: 'succeeded',
       body: {
         items: [
-          { ...item, level: 'weak' },
-          { ...item, id: 'i2', subject: null, locator: null, level: 'weak' },
+          { ...item, place: 'talk-1', level: 'weak' },
+          { ...item, id: 'i2', subject: null, locator: null, place: null, level: 'weak' },
         ],
       },
     })

@@ -110,6 +110,22 @@ describe('the catalog a provider body carries', () => {
     expect(catalogOf({ models: [{ ...shaped, maxProducts: 4 }] })).toBeUndefined()
   })
 
+  it('reads a model that embeds and one that reranks only with the limits they always state', () => {
+    const { maxSessionSeconds: _limit, ...head } = TALK
+    const embeds = { ...head, kind: 'embedding', output: [], dimensions: ['8', '4'], maxItems: '9' }
+    const reranks = { ...head, kind: 'rerank', output: [], maxDocuments: '7' }
+    expect(catalogOf({ models: [embeds, reranks] })).toMatchObject([
+      { kind: 'embedding', dimensions: ['8', '4'], maxItems: '9' },
+      { kind: 'rerank', maxDocuments: '7' },
+    ])
+    for (const broken of [
+      { ...embeds, dimensions: 8 },
+      { ...embeds, maxItems: undefined },
+      { ...reranks, maxDocuments: 7 },
+    ])
+      expect(catalogOf({ models: [broken] })).toBeUndefined()
+  })
+
   it('is not read from a body without a list of models, or with a model it cannot read', () => {
     for (const body of [undefined, null, {}, { models: {} }])
       expect(catalogOf(body)).toBeUndefined()

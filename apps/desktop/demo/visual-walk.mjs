@@ -613,13 +613,14 @@ const TOLD_LONG =
   '时间到了：该给阳台的花浇水啦。顺便看看客厅那盆绿萝，叶子有点发黄，先摸摸土干不干，再决定浇多少；浇完把水壶放回门口的架子上。'
 
 /** One notification the owner writes to themselves under its own event id (source owner.posts, type post: strong). */
-async function sendOwnPost(stack, event, title) {
+async function sendOwnPost(stack, event, title, place = null) {
   const sent = await client(stack, 'notification').send({
     tenant: await tenantOf(stack),
     source: 'owner.posts',
     event,
     type: 'post',
     subject: null,
+    place,
     title,
     body: '',
     locator: null,
@@ -645,17 +646,49 @@ async function markOwnPost(stack, event, operation) {
     throw new Error(`notification mark answered ${JSON.stringify(marked)}`)
 }
 
+/** The session whose first words begin with `words`, as the server lists it. */
+async function sessionSaying(stack, words) {
+  const listed = await client(stack, 'session')['list-sessions']({
+    tenant: await tenantOf(stack),
+    cursor: null,
+    limit: 50,
+  })
+  if (listed.outcome !== 'succeeded')
+    throw new Error(`list-sessions answered ${JSON.stringify(listed)}`)
+  const found = listed.body.sessions.find(({ title }) => title?.startsWith(words))
+  if (found === undefined) throw new Error(`no session says ${words}`)
+  return found.session
+}
+
 /**
- * The inbox the notification page is shot with, once per walk: one strong and not yet seen (the dot, done and
- * dismiss), one seen, and one done (restore, under 「全部」). Sent with the figure at home, so the walk waits for the
+ * The inbox the notification page is shot with, once per walk: a conversation with cards that wait and one post, one
+ * with more posts than its block draws at once, and what belongs to none: one strong and not yet seen (the dot, done
+ * and dismiss), one seen, and one done (restore, under 「全部」). Sent with the figure at home, so the walk waits for the
  * last one's told note: going to the notification page then puts it away instead of it arriving there.
  */
+const BUSY_POSTS = [
+  '第一章的总结写好了。',
+  '第二章的总结写好了。',
+  '第三章引的两处数字对不上，先照原文写了。',
+  '第四章的总结写好了。',
+  '全书的提要写好了，共一千二百字。',
+]
 const INBOX_NEW = '构建失败：主分支的第 214 次构建没有通过。'
 let inboxSeeded = false
 async function seedInbox(walk) {
   if (inboxSeeded) return
   inboxSeeded = true
   const { stack } = walk
+  const asking = await sessionSaying(stack, '有几件事要问我')
+  const busy = await sessionSaying(stack, '请总结')
+  await sendOwnPost(
+    stack,
+    'visual-walk-inbox-asking',
+    '发布说明的初稿写好了，等你答完再接着改。',
+    asking,
+  )
+  for (const [at, title] of BUSY_POSTS.entries())
+    await sendOwnPost(stack, `visual-walk-inbox-busy-${at}`, title, busy)
   await sendOwnPost(stack, 'visual-walk-inbox-done', '张三在「发布计划」里提到了你。')
   await markOwnPost(stack, 'visual-walk-inbox-done', 'done')
   await sendOwnPost(stack, 'visual-walk-inbox-seen', '日程提醒：周五下午三点的评审改到四点。')
@@ -1832,13 +1865,13 @@ const SCENES = [
   { id: 'C5-decisions', title: '待你决定', act: `await goTo('待你决定')` },
   {
     id: 'C6-notifications',
-    title: '通知：未了结的两条，一条强的没看过',
+    title: '通知：一段对话一块，有卡等着的在前，不属于哪段对话的在后',
     tiers: true,
     act: [ON_ASSETS, seedInbox, `await goTo('通知')`],
   },
   {
     id: 'C6b-notifications-all',
-    title: '通知的「全部」：未了结与已了结两组',
+    title: '通知的「全部」：各块摊开，已了结的在块的后面',
     tiers: true,
     act: [
       ON_ASSETS,
@@ -1846,7 +1879,12 @@ const SCENES = [
       `
       await goTo('通知')
       await press('section[data-page=notifications] [data-segment]', '全部')
-      await wait('the settled group', () => document.querySelector('[role=region][aria-label="已了结"]'))`,
+      const heads = await wait('the blocks', () => {
+        const found = [...document.querySelectorAll('section[data-page=notifications] .place-block-press')]
+        return found.length >= 3 ? found : undefined
+      })
+      for (const head of heads) if (head.getAttribute('aria-expanded') === 'false') head.click()
+      await wait('the settled ones', () => document.querySelector('.notification-settled'))`,
     ],
     leave: `await press('section[data-page=notifications] [data-segment]', '未了结')`,
   },

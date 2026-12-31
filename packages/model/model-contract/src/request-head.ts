@@ -1,4 +1,6 @@
 import { DECISION_REPRESENTATION } from './decision-call.ts'
+import { EMBEDDING_REPRESENTATION } from './embedding-call.ts'
+import { RERANK_REPRESENTATION } from './rerank-call.ts'
 import { GENERATION_REPRESENTATION } from './generation-call.ts'
 import { LIVE_REPRESENTATION } from './live-call.ts'
 import { messagesWitness } from './messages-witness.ts'
@@ -10,7 +12,9 @@ export function requestHead(request: FixedModelRequest): FixedRequestHead {
       const { system: _system, messages, tools: _tools, ...head } = request
       return { ...head, witness: messagesWitness(messages.map(message => message.id)) }
     }
-    case 'decisions': {
+    case 'decisions':
+    case 'embedding':
+    case 'rerank': {
       const { ask: _ask, ...head } = request
       return head
     }
@@ -40,6 +44,10 @@ export function requestRepresentation(request: FixedModelRequest | FixedRequestH
       return LIVE_REPRESENTATION
     case 'generation':
       return GENERATION_REPRESENTATION
+    case 'embedding':
+      return EMBEDDING_REPRESENTATION
+    case 'rerank':
+      return RERANK_REPRESENTATION
     default: {
       const _exhaustive: never = request
       return _exhaustive

@@ -17,6 +17,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import { TenantStandingSourceService, tenantStandingKey } from '@omne-harness/identity/cordis'
+import { tenantIndependentSettingsKey } from '../../../src/rows/governance/independent-settings-service.ts'
 import type { TenantStandingReading } from '@omne-harness/identity'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import { tenantEquals, type TenantId } from '@omne-harness/legal-identity'
@@ -126,11 +127,17 @@ const MEMBER: TenantStandingReading = Object.freeze({
 const identityStandIn = defineRow({
   row: 'identity',
   implementation: 'contract-double',
-  manifest: { provides: [tenantStandingKey], injects: [], sameProviderGroup: null },
+  manifest: {
+    provides: [tenantStandingKey, tenantIndependentSettingsKey],
+    injects: [],
+    sameProviderGroup: null,
+  },
   lifecycle: { kind: 'none' },
   plugin: {
     name: 'identity-stand-in',
     apply(ctx: Context) {
+      // Nobody set where commands may run.
+      ctx.provide(tenantIndependentSettingsKey, { valuesOf: async () => ({}) })
       class Standing extends TenantStandingSourceService {
         readonly read = ({ tenant }: { tenant: TenantId }) =>
           Promise.resolve(

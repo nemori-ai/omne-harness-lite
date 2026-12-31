@@ -5,6 +5,7 @@ import {
 } from '@omne-harness/notification-cordis-contract/cordis'
 import { defineRow } from '../../row.ts'
 import { dispatchHolder } from '../dispatch/holder.ts'
+import { conversationOf } from '../notification/conversation.ts'
 import { createDispatchReportsSink } from './sink.ts'
 import { DISPATCH_REPORTS } from './sources.ts'
 
@@ -20,7 +21,10 @@ export const dispatchNotificationRow = defineRow({
     const holder = dispatchHolder(ctx)
     ctx.inject([notificationSourcesKey, notificationSendingKey], child => {
       child[notificationSourcesKey].register(DISPATCH_REPORTS)
-      const sink = createDispatchReportsSink(() => child[notificationSendingKey])
+      const sink = createDispatchReportsSink(
+        () => child[notificationSendingKey],
+        conversationOf(child),
+      )
       child.effect(() => {
         holder.reports = sink
         return () => {

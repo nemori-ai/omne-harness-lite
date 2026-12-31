@@ -369,8 +369,8 @@ it('E6c a time that has happened is not drawn as planned, whichever of the two r
   expect(times.textContent).toContain('12-31 17:00')
 })
 
-/** The times asked for and drawn as planned, with the given room left on the schedule. */
-async function plannedWith(remaining: object): Promise<(string | null)[]> {
+/** The times drawn as planned from a preview of 5, or as the given one says. */
+async function plannedWith(preview: object): Promise<(string | null)[]> {
   const shown = createFakeClient<Client>(OPERATIONS)
   render(<SchedulePage client={shown.client} tenant={TENANT} />)
   await answer(await shown.next('list-schedules'), {
@@ -385,7 +385,7 @@ async function plannedWith(remaining: object): Promise<(string | null)[]> {
     body: {
       upcoming: days.map(day => planned(`2026-12-${day}T09:00:00Z`, `2026-12-${day}T17:00:00`)),
       complete: true,
-      ...remaining,
+      ...preview,
     },
   })
   await answer(await shown.next('list-jobs'), {
@@ -415,6 +415,13 @@ it('E6e a schedule that takes no more Jobs draws no planned time: with nothing h
   expect(await plannedWith({ remainingJobs: 0 })).toEqual([])
   expect(screen.queryByText('接下来')).toBeNull()
   expect(document.querySelector('#schedule-runs')).toBeNull()
+})
+
+it('E6f a preview cut short before any time was found says so; the runs are not left out as if there were none', async () => {
+  expect(await plannedWith({ upcoming: [], complete: false })).toEqual([])
+  expect(screen.getByRole('heading', { name: '接下来' })).toBeTruthy()
+  expect(screen.getByText('这次没算出下一次，稍后再试。')).toBeTruthy()
+  expect(screen.queryByText('只列出了能确定的几次。')).toBeNull()
 })
 
 it('E6 a frame of observe-jobs reads the runs and the record again, behind what is shown', async () => {

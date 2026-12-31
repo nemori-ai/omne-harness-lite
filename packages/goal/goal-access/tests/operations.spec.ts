@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { JUDGE_MODELS, type JudgeModel } from '@omne-harness/goal-contract'
+import { JUDGE_MODELS, type GoalRecord, type JudgeModel } from '@omne-harness/goal-contract'
 import {
   ACTIVE,
   done,
@@ -120,7 +120,12 @@ describe('read-goal', () => {
       generation: 2,
       revision: 2,
       rounds: 7,
-      pause: { by: 'verdict', row: 7, exit: null },
+      pause: {
+        by: 'verdict',
+        row: 7,
+        exit: null,
+        says: expect.stringContaining('连续 3 次核对'),
+      },
       outcome: null,
     })
     expect(goal.rendered).toContain('把首页的加载时间降下来')
@@ -168,6 +173,35 @@ describe('read-goal', () => {
     })
     script.read = done(null)
     expect(await run('read-goal', WHERE)).toEqual({ outcome: 'succeeded', body: { goal: null } })
+  })
+
+  it('says why a goal stopped in one sentence, and what of the budget holds it while it does', async () => {
+    const { script, run } = world()
+    const stateOf = async (record: GoalRecord) => {
+      script.read = done(record)
+      const read = (await run('read-goal', WHERE)) as { body: { goal: { state: unknown } } }
+      return read.body.goal.state
+    }
+    const budget = ACTIVE.body.exits.find(({ kind }) => kind === 'budget')!
+    const most = budget.limits.find(({ unit }) => unit === 'rounds')!.amount
+    const stopped = (rounds: number, pause: object) =>
+      ({ ...ACTIVE, state: { ...ACTIVE.state, status: 'paused', rounds, pause } }) as GoalRecord
+    const used = { by: 'verdict', row: 3, exit: budget.id, spent: 'rounds' }
+    expect(await stateOf(stopped(most, used))).toMatchObject({
+      pause: { ...used, says: expect.stringContaining('预算用完了') },
+    })
+    const raised = (await stateOf(stopped(most - 1, used))) as { pause: object }
+    expect(raised.pause).not.toHaveProperty('spent')
+    const broke = { by: 'verdict', row: 9, exit: null, broke: 'model-refused' }
+    expect(await stateOf(stopped(1, broke))).toMatchObject({
+      pause: { by: 'verdict', row: 9, exit: null, says: expect.stringContaining('型号拒绝') },
+    })
+    expect(await stateOf(stopped(1, { by: 'person' }))).toMatchObject({ pause: { by: 'person' } })
+    const outcome = { kind: 'aborted', broke: 'cannot-fit' }
+    const ended = { ...SETTLED, state: { ...SETTLED.state, outcome } } as GoalRecord
+    expect(await stateOf(ended)).toMatchObject({
+      outcome: { kind: 'aborted', says: expect.stringContaining('上下文') },
+    })
   })
 
   it('carries a goal in progress with no pause and no outcome', async () => {
@@ -240,6 +274,9 @@ describe('write-goal', () => {
     ])
     expect(answer.outcome).toBe('succeeded')
     expect(Object.keys(answer.body.goal)).toContain('gap')
+    const goesOn = { ...REVISE, proposal: { ...REVISE.proposal, goesOn: true } }
+    await run('write-goal', goesOn)
+    expect(asked.pop()).toMatchObject(['write', CALLER, { proposal: { goesOn: true } }])
     const set = { ...REVISE, proposal: { kind: 'set', draft: { purpose: '降首页' } }, words: null }
     await run('write-goal', set)
     expect(asked[1]).toMatchObject([
@@ -362,6 +399,11 @@ describe('command-goal', () => {
     expect(await run('command-goal', PAUSE)).toEqual({
       outcome: 'conflict',
       body: { reason: 'not-its-cause' },
+    })
+    script.command = refused({ kind: 'state', reason: 'budget-used-up' })
+    expect(await run('command-goal', PAUSE)).toEqual({
+      outcome: 'conflict',
+      body: { reason: 'not-its-cause', because: 'budget-used-up' },
     })
     script.command = refused({ kind: 'another-goal' })
     expect(await run('command-goal', PAUSE)).toEqual({

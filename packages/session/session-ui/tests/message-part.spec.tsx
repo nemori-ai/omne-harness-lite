@@ -67,6 +67,19 @@ it('a message is drawn through the shell: by its part, with who spoke, whether i
   expect(document.querySelector('[data-drawn="mine"]')?.textContent).toContain('好的')
 })
 
+it('a message with a drawing around it leaves its name to that drawing', () => {
+  const drawer = { drawn: (_part: string, builtIn: () => ReactNode) => builtIn() }
+  render(
+    <PartDrawContext.Provider value={drawer}>
+      {items.map(item => (
+        <ItemView key={item.key} item={item} />
+      ))}
+    </PartDrawContext.Provider>,
+  )
+  const articles = Array.from(document.querySelectorAll('article.omne-message'))
+  expect(articles.map(element => element.hasAttribute('data-omne-part'))).toEqual([false, false])
+})
+
 it('with no shell to draw through, each run of words is a bubble that carries its part and whose words they are', () => {
   render(
     <>
@@ -116,6 +129,9 @@ it('a bubble is drawn through the shell by its part, with whose words, whether l
     ['user', true],
   ])
   expect(document.querySelector('[data-drawn="bubble"]')?.textContent).toBe('好的')
+  expect(
+    document.querySelector('[data-wrapped] [data-omne-part="session.transcript.bubble"]'),
+  ).toBe(null)
   expect(
     Array.from(document.querySelectorAll('[data-wrapped] > .omne-message-body')).map(element => [
       element.getAttribute('data-role'),

@@ -20,6 +20,7 @@
 - `ModelDecisionPreparationService` · `cordis.d.ts`
 - `ModelDiagnosticsService` · `cordis.d.ts`
 - `ModelDispatchFactsService` · `cordis.d.ts`
+- `ModelEmbeddingPreparationService` · `cordis.d.ts`
 - `ModelGenerationPreparationService` · `cordis.d.ts`
 - `ModelHostAuthorityService` · `cordis.d.ts`
 - `ModelInstanceHostService` · `cordis.d.ts`
@@ -40,6 +41,7 @@
 - `ModelRegistrationFailure` · `registration.d.ts`
 - `ModelRegistrationInput` · `registration.d.ts`
 - `ModelRequestPreparationService` · `cordis.d.ts`
+- `ModelRerankPreparationService` · `cordis.d.ts`
 - `ModelResultReceiverConflictError` · `receivers.d.ts`
 - `ModelResultReceiverTable` · `receivers.d.ts`
 - `ModelRetryPolicyService` · `cordis.d.ts`
@@ -54,6 +56,7 @@
 - `modelDecisionPreparationKey` · `cordis.d.ts`
 - `modelDiagnosticsKey` · `cordis.d.ts`
 - `modelDispatchFactsKey` · `cordis.d.ts`
+- `modelEmbeddingPreparationKey` · `cordis.d.ts`
 - `modelGenerationPreparationKey` · `cordis.d.ts`
 - `modelHostAuthorityKey` · `cordis.d.ts`
 - `modelInstanceHostKey` · `cordis.d.ts`
@@ -70,6 +73,7 @@
 - `modelProvidersPoint` · `cordis.d.ts`
 - `modelPublicationAuthorityKey` · `cordis.d.ts`
 - `modelRequestPreparationKey` · `cordis.d.ts`
+- `modelRerankPreparationKey` · `cordis.d.ts`
 - `modelRetryPolicyKey` · `cordis.d.ts`
 - `modelRuntimeKey` · `cordis.d.ts`
 - `modelSendBoundaryKey` · `cordis.d.ts`
@@ -99,7 +103,7 @@
 import { Service, type Context as CordisContext } from '@deepseek-ai/cordis';
 import type { TenantId } from '@omne-harness/legal-identity';
 import type { ConsumerRef, ModelCallId, ModelDiagnostics, ModelDispatchFacts, ModelLiveCalls, ModelLiveHandshake, ModelPreparationResources, ModelResultReceiver, ModelRuntime, ModelStreamReferences, ModelStreamObservation, Revision } from '@omne-harness/model-contract';
-import type { CredentialPort, ModelClock, ModelCommands, ModelDecisionPreparation, ModelGenerationPreparation, ModelHostAuthority, ModelLivePreparation, ModelInstanceHost, ModelMediaSource, ModelProductStore, ModelPreferencesPort, ModelProfileMaintenance, ModelProfiles, ModelRequestPreparation, ModelRetryPolicy, ModelSendBoundary } from '@omne-harness/model-contract/provider';
+import type { CredentialPort, ModelClock, ModelCommands, ModelDecisionPreparation, ModelEmbeddingPreparation, ModelRerankPreparation, ModelGenerationPreparation, ModelHostAuthority, ModelLivePreparation, ModelInstanceHost, ModelMediaSource, ModelProductStore, ModelPreferencesPort, ModelProfileMaintenance, ModelProfiles, ModelRequestPreparation, ModelRetryPolicy, ModelSendBoundary } from '@omne-harness/model-contract/provider';
 import type { ModelInstancesService } from './instances.ts';
 import { type ModelResultReceiverTable } from './receivers.ts';
 import type { ModelPublicationAuthority } from './registration.ts';
@@ -266,6 +270,18 @@ export declare abstract class ModelDecisionPreparationService<P> extends Service
     abstract readonly prepare: ModelDecisionPreparation<P>['prepare'];
 }
 export declare const modelDecisionPreparationKey = "modelDecisionPreparation";
+export declare abstract class ModelEmbeddingPreparationService<P> extends Service implements ModelEmbeddingPreparation<P> {
+    static readonly provide = "modelEmbeddingPreparation";
+    constructor(ctx: CordisContext);
+    abstract readonly prepare: ModelEmbeddingPreparation<P>['prepare'];
+}
+export declare const modelEmbeddingPreparationKey = "modelEmbeddingPreparation";
+export declare abstract class ModelRerankPreparationService<P> extends Service implements ModelRerankPreparation<P> {
+    static readonly provide = "modelRerankPreparation";
+    constructor(ctx: CordisContext);
+    abstract readonly prepare: ModelRerankPreparation<P>['prepare'];
+}
+export declare const modelRerankPreparationKey = "modelRerankPreparation";
 export declare abstract class ModelLivePreparationService<P> extends Service implements ModelLivePreparation<P> {
     static readonly provide = "modelLivePreparation";
     constructor(ctx: CordisContext);
@@ -326,6 +342,8 @@ declare module '@deepseek-ai/cordis' {
         modelProfileMaintenance: ModelProfileMaintenanceService<unknown>;
         modelRequestPreparation: ModelRequestPreparationService<unknown>;
         modelDecisionPreparation?: ModelDecisionPreparationService<unknown>;
+        modelEmbeddingPreparation?: ModelEmbeddingPreparationService<unknown>;
+        modelRerankPreparation?: ModelRerankPreparationService<unknown>;
         modelLivePreparation?: ModelLivePreparationService<unknown>;
         modelGenerationPreparation?: ModelGenerationPreparationService<unknown>;
         modelLiveCalls?: ModelLiveCallsService<unknown>;

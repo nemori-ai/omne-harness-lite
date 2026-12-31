@@ -178,6 +178,7 @@ it('a release card the person does not release never starts the call, whatever t
         ['deny-once', true],
         ['allow-once', true],
         ['allow-session', true],
+        ['deny-session', true],
         ['allow-always', true],
         ['deny-always', true],
       ])

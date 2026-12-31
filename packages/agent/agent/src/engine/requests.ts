@@ -86,6 +86,11 @@ export function namedCallAt(
     : null
 }
 
+export function requestAt(view: Pick<LoopRecordView, 'calls'>, call: number): LoopData {
+  const recorded = view.calls[call - 1]
+  return (recorded !== undefined && 'request' in recorded ? recorded.request : null) ?? null
+}
+
 /** The tool action a call of a model by its name is judged as: the one its gate names, under the action of the call. */
 export function gatedToolCall(
   call: number,

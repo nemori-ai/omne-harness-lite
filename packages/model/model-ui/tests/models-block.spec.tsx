@@ -99,6 +99,25 @@ const DRAW = {
   maxProducts: '4',
   enabled: true,
 }
+const PLACE = {
+  kind: 'embedding',
+  model: 'jina-embeddings-v5.1-omni-small',
+  title: 'jina-embeddings-v5.1-omni-small',
+  input: ['text', 'image', 'voice', 'video'],
+  output: [],
+  dimensions: ['1024', '512'],
+  maxItems: '1024',
+  enabled: false,
+}
+const ORDER = {
+  kind: 'rerank',
+  model: 'jina-reranker-v3.5',
+  title: 'jina-reranker-v3.5',
+  input: ['text'],
+  output: [],
+  maxDocuments: '2048',
+  enabled: false,
+}
 const BODY = { name: 'openrouter', models: [GLM53, GLM52, VISION] }
 const BOTH = { name: 'openrouter', models: [GLM53, GLM52, VISION, JUDGE] }
 
@@ -339,6 +358,24 @@ it('a generation model shows what it makes and how many under its own group, tak
   fireEvent.click(draw.getByRole('switch', { name: '启用 GPT Image 2.6 Flare' }))
   expect(fake.writes).toEqual([
     { key: 'k-switches', value: { generation: { 'openai/gpt-image-2.6-flare': false } } },
+  ])
+})
+
+it('models that embed and that rerank stand in groups of their own, say what they take and how much, and no word of what they give', async () => {
+  const fake = await shown(
+    { name: 'jina', models: [ORDER, PLACE] },
+    { switches: UNSET, efforts: UNSET },
+  )
+  expect(groupsShown().map(group => group.title)).toEqual(['向量', '重排'])
+  const place = rowOf('jina-embeddings-v5.1-omni-small')
+  expect(place.getByText('收：文字、图片、语音、视频')).toBeTruthy()
+  expect(place.getByText('1024 维 · 一次至多 1024 项')).toBeTruthy()
+  const order = rowOf('jina-reranker-v3.5')
+  expect(order.getByText('一次至多 2048 份')).toBeTruthy()
+  expect(order.queryByRole('combobox')).toBeNull()
+  fireEvent.click(order.getByRole('switch', { name: '启用 jina-reranker-v3.5' }))
+  expect(fake.writes).toEqual([
+    { key: 'k-switches', value: { rerank: { 'jina-reranker-v3.5': true } } },
   ])
 })
 

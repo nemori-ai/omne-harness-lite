@@ -14,6 +14,7 @@ import {
   type ReceivedEntry,
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
+import { outputValueOf, readOutputSchema } from '@omne-harness/model-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { AssistantMessage, UnparsedToolCallPart } from '@omne-harness/message'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -29,6 +30,7 @@ import {
 import { consumeModelResult, type ModelResult } from '../model-result.ts'
 import { actionOf } from '../tool-calls.ts'
 import { readModelDeliveryMaterial } from '../receiving-material.ts'
+import { isRecord } from './loop-request.ts'
 import { minted } from './requests.ts'
 
 // A model call of a loop execution, named by its call number: the number stands for the step of the current loop.
@@ -126,16 +128,28 @@ const callsOf = (
 ): readonly ProposedToolCall[] =>
   blocks.filter(block => block.kind === 'tool_call' || block.kind === 'tool_call_unparsed')
 
+function heldTo(request: LoopData, text: string): Readonly<Record<string, LoopData>> {
+  const output = isRecord(request) ? request['output'] : undefined
+  if (output === undefined) return {}
+  const schema = readOutputSchema(output)
+  const value = 'ok' in schema ? outputValueOf(schema.ok, text) : schema
+  return 'ok' in value
+    ? { value: JSON.parse(JSON.stringify(value.ok)) as LoopData }
+    : { unfit: value.failure }
+}
+
 /** What the decider hears of a model call: the reply's text and the actions it proposes, or why there is none. */
-export function modelAnswer(result: ModelResult): LoopData {
+export function modelAnswer(result: ModelResult, request: LoopData = null): LoopData {
   if (result.kind === 'interrupted')
     return { ok: false, interrupted: true, text: 'the model call was interrupted', actions: [] }
   if (result.kind === 'unusable')
     return { ok: false, text: `the model gave no usable reply (${result.kind})`, actions: [] }
   const blocks = result.reply?.blocks ?? []
+  const text = blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n')
   const said = {
     ok: true,
-    text: blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n'),
+    text,
+    ...heldTo(request, text),
     actions: callsOf(blocks).map(block => ({
       id: block.callId,
       name: block.name,

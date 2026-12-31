@@ -97,6 +97,8 @@ export const calendarSourceStandingSchema = z
     observation: calendarProbeObservationSchema,
     nextDue: instantSchema,
     consecutiveFailures: z.int().nonnegative(),
+    /** When the first of the consecutive failures was observed; null with none. */
+    failingSince: instantSchema.nullable(),
     lastSuccess: instantSchema.nullable(),
   })
   .readonly()
@@ -113,11 +115,15 @@ export const calendarHealthSchema = z
     queryAvailability: z.enum(['available', 'missing', 'unavailable']),
     supply: z.enum(['ok', 'failed', 'pending', 'unknown']),
     horizon: z.enum(['ok', 'warning', 'critical', 'unknown']),
+    /** Since when the horizon is `warning` or `critical`; null while it is neither. */
+    horizonSince: instantSchema.nullable(),
     coverageStart: localDateSchema.nullable(),
     coverageEnd: localDateSchema.nullable(),
     knowledgeAsOf: instantSchema.nullable(),
     remainingCoverageDays: z.int().nullable(),
     consecutiveFailures: z.int().nonnegative(),
+    /** Since when the supply is `failed`; null while it is not. */
+    failingSince: instantSchema.nullable(),
     lastSuccess: instantSchema.nullable(),
     pendingRuns: z.int().nonnegative(),
     sources: z.array(calendarSourceStandingSchema).readonly(),

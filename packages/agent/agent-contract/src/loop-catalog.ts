@@ -1,4 +1,10 @@
-import { readOutputSchema, type ModelKind } from '@omne-harness/model-contract'
+import {
+  CONVERSATION_REQUEST_PARAMETERS,
+  DECISION_GUIDANCE,
+  NAMED_CALL_PARAMETERS,
+  readOutputSchema,
+  type ModelKind,
+} from '@omne-harness/model-contract'
 import { z } from 'zod'
 import type { LoopData } from './loop-record.ts'
 
@@ -87,12 +93,12 @@ export function loopNodeOutcomes(
 const DECIDE_ENDS = ['refused', 'failed', 'blocked']
 const QUESTION_NAME = /^[a-z][a-z0-9_]{0,63}$/u
 const OPTIONS = z
-  .record(z.string().regex(QUESTION_NAME), z.string().min(1).nullable())
+  .record(z.string().regex(QUESTION_NAME), DECISION_GUIDANCE)
   .refine(options => Object.keys(options).length >= 2)
   .refine(options => !Object.keys(options).some(name => DECIDE_ENDS.includes(name)))
-const CHECKS = z
-  .record(z.string().regex(QUESTION_NAME), z.string().min(1))
-  .refine(checks => Object.keys(checks).length >= 1)
+const QUESTIONS = NAMED_CALL_PARAMETERS.decide.shape.ask.shape.questions.refine(
+  questions => Object.keys(questions).length >= 1,
+)
 
 const SOURCES = z.array(z.string().min(1)).min(1)
 const DETACHED = { field: 'detach', equals: true, outcomes: ['backgrounded', 'failed', 'blocked'] }
@@ -108,6 +114,17 @@ const literal = (accepts: z.ZodType, required = false): LoopFieldRule => ({
   required,
   accepts,
 })
+
+const namedFields = (
+  parameters: z.ZodObject,
+  written: Readonly<Record<string, LoopFieldRule>> = {},
+): Readonly<Record<string, LoopFieldRule>> =>
+  Object.fromEntries(
+    Object.entries(parameters.shape).map(([name, takes]) => [
+      name,
+      written[name] ?? expression(!(takes as z.ZodType).safeParse(undefined).success),
+    ]),
+  )
 
 /** The nodes a loop definition may use. */
 export const LOOP_DEFINITION_CATALOG = {
@@ -126,7 +143,7 @@ export const LOOP_DEFINITION_CATALOG = {
   },
   model: {
     where: 'top',
-    fields: { model: expression(false) },
+    fields: namedFields(CONVERSATION_REQUEST_PARAMETERS, { output: literal(OUTPUT) }),
     uses: [{ of: 'model', kind: 'llm' }],
     outcomes: [
       'reply',
@@ -194,14 +211,7 @@ export const LOOP_DEFINITION_CATALOG = {
   },
   chat: {
     where: 'anywhere',
-    fields: {
-      model: expression(true),
-      prompt: expression(true),
-      system: expression(false),
-      media: expression(false),
-      max_output_tokens: expression(false),
-      output: literal(OUTPUT),
-    },
+    fields: namedFields(NAMED_CALL_PARAMETERS.chat, { output: literal(OUTPUT) }),
     outcomes: ['reply', 'failed', 'blocked'],
     uses: [{ of: 'model', kind: 'llm' }],
     variants: [],
@@ -214,7 +224,7 @@ export const LOOP_DEFINITION_CATALOG = {
       state: expression(true),
       instructions: expression(true),
       options: literal(OPTIONS, true),
-      checks: literal(CHECKS),
+      questions: literal(QUESTIONS),
     },
     outcomes: DECIDE_ENDS,
     named: 'options',
@@ -223,7 +233,7 @@ export const LOOP_DEFINITION_CATALOG = {
   },
   generate: {
     where: 'anywhere',
-    fields: { model: expression(true), parameters: expression(true) },
+    fields: namedFields(NAMED_CALL_PARAMETERS.generate),
     outcomes: ['made', 'failed', 'blocked'],
     uses: [{ of: 'model', kind: 'generation' }],
     variants: [],

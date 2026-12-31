@@ -10,6 +10,12 @@ import {
   type ProfileCommon,
   type ProfileIdentity,
   type DecisionsModelRequest,
+  type EmbeddingModelRequest,
+  type EmbeddingProfile,
+  type EmbeddingRequest,
+  type RerankModelRequest,
+  type RerankProfile,
+  type RerankRequest,
   type LiveCounting,
   type LiveLimits,
   type LiveModelRequest,
@@ -118,8 +124,22 @@ describe('the kinds of model', () => {
       'text' | 'image' | 'voice'
     >()
     expectTypeOf<FixedModelRequest>().toEqualTypeOf<
-      LlmModelRequest | DecisionsModelRequest | LiveModelRequest | GenerationModelRequest
+      | LlmModelRequest
+      | DecisionsModelRequest
+      | LiveModelRequest
+      | GenerationModelRequest
+      | EmbeddingModelRequest
+      | RerankModelRequest
     >()
+    expectTypeOf<EmbeddingModelRequest>().toEqualTypeOf<RequestCommon & EmbeddingRequest>()
+    expectTypeOf<RerankModelRequest>().toEqualTypeOf<RequestCommon & RerankRequest>()
+    expectTypeOf<ModelProfileDefinition<'embedding'>>().toEqualTypeOf<
+      Omit<ProfileCommon, 'output' | 'input'> & EmbeddingProfile
+    >()
+    expectTypeOf<ModelProfileDefinition<'rerank'>>().toEqualTypeOf<
+      Omit<ProfileCommon, 'output' | 'input'> & RerankProfile
+    >()
+    expectTypeOf<ModelProfileDefinition<'embedding' | 'rerank'>>().not.toHaveProperty('output')
     expectTypeOf<GenerationModelRequest>().toEqualTypeOf<RequestCommon & GenerationRequest>()
     expectTypeOf<LiveModelRequest>().toEqualTypeOf<RequestCommon & LiveRequest>()
     expectTypeOf<FixedModelRequest['kind']>().toExtend<ModelKind>()

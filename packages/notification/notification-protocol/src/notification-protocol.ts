@@ -91,6 +91,7 @@ const summaryFields = {
   external: { rule: boolean, optional: true, since: 3 },
   subject: { rule: nullable(text), optional: true, since: 6 },
   replaceKey: { rule: nullable(text), optional: true, since: 6 },
+  place: { rule: nullable(text), optional: true, since: 8 },
 } as const
 const summary = object(summaryFields)
 const locator = nullable(object({ kind: { rule: text }, ref: { rule: text } }))
@@ -110,6 +111,7 @@ const standingItem = object({
   locator: { rule: locator },
   since: { rule: instant },
   level: { rule: literal('weak', 'strong') },
+  place: { rule: nullable(text), optional: true, since: 8 },
 })
 const received = ruleCodec(object({ recipients: { rule: array(recipient) } }))
 const subscriptionKey = {
@@ -237,6 +239,7 @@ export const notificationProtocol = defineProtocol({
           body: { rule: string },
           locator: { rule: locator },
           replaceKey: { rule: nullable(text) },
+          place: { rule: nullable(text), optional: true, since: 8 },
           renotify: { rule: boolean },
           named: { rule: atMost(16, recipient) },
         }),

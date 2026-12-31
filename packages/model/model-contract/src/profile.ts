@@ -24,6 +24,7 @@ import type { CommitQuery, TransportFailure } from './provider-protocol.ts'
 import type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts'
 import type { DeclaredChange, FollowUp } from './cache-account.ts'
 import type { GenerationGuide } from './generation-guide.ts'
+import type { EmbeddingForm, EmbeddingPurpose } from './embedding-call.ts'
 
 export type ModelModality = Extract<Modality, 'text' | 'image' | 'voice'>
 export type ProfileScope =
@@ -221,12 +222,44 @@ export function generationInputOf(
   )
   return ['text', ...(['image', 'voice', 'video'] as const).filter(each => media.has(each))]
 }
+export type ReadingLimits = Readonly<{
+  input: readonly [Modality, ...Modality[]]
+  fileTypes?: readonly string[]
+  overlong: 'refused' | 'cut'
+}>
+export type EmbeddingProfile = ReadingLimits &
+  Readonly<{
+    kind: 'embedding'
+    dimensions: readonly [string, ...string[]]
+    purposes: readonly EmbeddingPurpose[]
+    needsPurpose?: true
+    forms: readonly [EmbeddingForm, ...EmbeddingForm[]]
+    space: string
+    maxItems: string
+    maxItemTokens: string
+    fuses?: true
+    documents?: 'one' | 'several'
+    filesAlone?: true
+    textApart?: true
+  }>
+export type RerankProfile = ReadingLimits &
+  Readonly<{
+    kind: 'rerank'
+    query: readonly [Modality, ...Modality[]]
+    maxDocuments: string
+    maxDocumentTokens: string
+    fuses?: true
+    instructions?: true
+    scores: 'zero-to-one' | 'any'
+  }>
 export type ProfileKind = ModelKind
 export type ModelProfileDefinition<K extends ProfileKind = ProfileKind> = Readonly<{
   llm: ProfileCommon & LlmProfile
   decisions: ProfileCommon & DecisionsProfile
   live: ProfileCommon & LiveProfile
   generation: Omit<ProfileCommon, 'output' | 'input'> & GenerationProfile
+  embedding: Omit<ProfileCommon, 'output' | 'input'> & EmbeddingProfile
+  rerank: Omit<ProfileCommon, 'output' | 'input'> & RerankProfile
 }>[K]
 export type ModelProfile<K extends ProfileKind = ProfileKind> = Readonly<{
   identity: ProfileIdentity
@@ -280,10 +313,11 @@ export function chatNeedOf(content: ModalityRequirement): ModelNeed<'llm'> {
 /** Whether a profile meets a need: it takes and gives every modality asked, and takes the file types natively. */
 export function meetsNeed(definition: ModelProfileDefinition, need: ModelNeed): boolean {
   if (definition.kind !== need.kind) return false
-  const natively = definition.kind === 'llm' ? definition.fileTypes : undefined
+  const natively = 'fileTypes' in definition ? definition.fileTypes : undefined
+  const given = 'output' in definition ? definition.output : []
   return (
     holdsAll(definition.input, need.modalities?.input) &&
-    holdsAll(definition.output, need.modalities?.output) &&
+    holdsAll(given, need.modalities?.output) &&
     holdsAll(natively, need.fileTypes)
   )
 }
