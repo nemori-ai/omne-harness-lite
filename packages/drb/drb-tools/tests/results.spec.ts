@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { callFailureText } from '@omne-harness/tool-contract/provider'
-import { refusalOf, unsettled, type Called } from '../src/results.ts'
+import { answered, refusalOf, unsettled, type Called } from '../src/results.ts'
 
 const lost = (command: Called['command'], params: object = {}) => {
   const answer = unsettled({ command, params })
@@ -82,4 +82,20 @@ describe('a refusal of DRB as the model reads it', () => {
   ])('%s with %j', (code, detail, text) => {
     expect(told(code, detail)).toBe(`DRB do${text}`)
   })
+})
+
+it('says why a DRB was not written, and whether asking again helps', () => {
+  const told = (reason: string, lasting?: boolean) => {
+    const answer = answered(
+      { command: 'adjust', params: {} },
+      { kind: 'basis-unavailable', reason, ...(lasting === undefined ? {} : { lasting }) },
+      String,
+    )
+    if (!('failure' in answer)) throw new Error('not a failure')
+    return callFailureText('DRB adjust', answer.failure)
+  }
+  expect(told('command_limit: 9 > 8', true)).toBe(
+    'DRB adjust broke inside: command_limit: 9 > 8; asking again does not help. This is a fault of the tool, not of your call. Nothing was done.',
+  )
+  expect(told('queue_full')).toContain('broke inside: queue_full. This is')
 })
