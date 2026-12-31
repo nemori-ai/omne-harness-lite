@@ -48,16 +48,16 @@ function typeProblem(type: unknown): string | undefined {
     : `${AGENT_FILE}: type is ${JSON.stringify(type)}; write master or non-master, or leave type out for non-master`
 }
 
-const REFERENCE_KEYS = ['category', 'name', 'resident']
+const REFERENCE_KEYS = ['category', 'name', 'resident', 'optional']
+const isMark = (value: unknown) => value === undefined || typeof value === 'boolean'
 
 function referenceOf(value: unknown): object | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
-  const { category, name, resident } = value as Record<string, unknown>
+  const { category, name, resident, optional } = value as Record<string, unknown>
   const known = Object.keys(value).every(key => REFERENCE_KEYS.includes(key))
   if (!known || typeof category !== 'string' || typeof name !== 'string') return undefined
-  if (resident !== undefined && typeof resident !== 'boolean') return undefined
-  const capability = { category, name }
-  return resident === undefined ? { capability } : { capability, resident }
+  if (!isMark(resident) || !isMark(optional)) return undefined
+  return { capability: { category, name }, resident, optional }
 }
 
 function referencesOf(value: unknown): Read<readonly object[]> {
@@ -68,7 +68,7 @@ function referencesOf(value: unknown): Read<readonly object[]> {
     const reference = referenceOf(item)
     if (reference === undefined)
       return said(
-        `${AGENT_FILE}: references[${String(index)}] is not {category, name, resident?} with category and name as text and resident as true or false`,
+        `${AGENT_FILE}: references[${String(index)}] is not {category, name, resident?, optional?} with category and name as text, and resident and optional as true or false`,
       )
     references.push(reference)
   }

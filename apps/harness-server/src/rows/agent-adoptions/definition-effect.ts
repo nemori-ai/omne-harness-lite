@@ -78,8 +78,13 @@ function residentsOf(
   tenant: TenantId | undefined,
   definition: AgentDefinition,
 ): readonly ResidentTool[] {
-  return residentReferencesOf(definition.references).map(({ category, name }) => {
-    const told = { category, name, point: RESIDENT_POINTS[category] ?? category }
+  return residentReferencesOf(definition.references).map(({ category, name, spare }) => {
+    const told = {
+      category,
+      name,
+      point: RESIDENT_POINTS[category] ?? category,
+      ...(spare === undefined ? {} : { optional: spare }),
+    }
     return category === TOOL_CATEGORY
       ? { ...told, there: toolThere(ctx, tenant, name) }
       : { ...told, ...heldThere(ctx, tenantRef, { category, name }) }
