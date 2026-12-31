@@ -56,7 +56,7 @@ function judge(core: Core, input: CombinationRegistrationV2): Judged {
 
 type BatchOutcome =
   | Readonly<{ kind: 'reply'; reply: RegisterReply }>
-  | Readonly<{ kind: 'rejected'; reason: RegisterRejectReason }>
+  | Readonly<{ kind: 'rejected'; reason: RegisterRejectReason; diagnostic?: string }>
   | Readonly<{ kind: 'unknown'; diagnostic: string }>
   | Readonly<{ kind: 'error'; error: unknown }>
 
@@ -112,7 +112,8 @@ function resolveEnsureFailure(item: BatchItem, outcome: OpenOutcome): boolean {
     return true
   }
   if (outcome.kind !== 'ready') {
-    item.resolve({ kind: 'rejected', reason: 'domain_unavailable' })
+    const said = outcome.kind === 'failed' ? { diagnostic: outcome.diagnostic } : {}
+    item.resolve({ kind: 'rejected', reason: 'domain_unavailable', ...said })
     return true
   }
   return false
@@ -333,10 +334,10 @@ function enqueueItem(
 export function createRegister(core: Core): SqlStorage['registerCombination'] {
   const queues = new Map<string, BatchQueue>()
   return async (input: CombinationRegistrationV2): Promise<RegisterResultV2> => {
-    const rejection = (reason: RegisterRejectReason): RegisterResultV2 => ({
+    const rejection = (reason: RegisterRejectReason, said?: string): RegisterResultV2 => ({
       kind: 'rejected_before_accept',
       reason,
-      diagnostic: core.diagnostic(refusedText(reason)),
+      diagnostic: core.diagnostic(said ?? refusedText(reason)),
     })
     const judged = judge(core, input)
     if (judged.kind === 'rejected') return rejection(judged.reason)
@@ -378,7 +379,7 @@ export function createRegister(core: Core): SqlStorage['registerCombination'] {
         })
         switch (outcome.kind) {
           case 'rejected':
-            return rejection(outcome.reason)
+            return rejection(outcome.reason, outcome.diagnostic)
           case 'unknown':
             return unknown(outcome.diagnostic)
           case 'error':

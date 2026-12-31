@@ -375,7 +375,7 @@ describe('a domain waiting for the seat of another', () => {
     expect(await waiting).toEqual({
       kind: 'rejected_before_accept',
       reason: 'domain_unavailable',
-      diagnostic: 'domain_unavailable',
+      diagnostic: 'no_worker_slot',
     })
   })
 })
