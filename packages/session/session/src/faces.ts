@@ -183,12 +183,12 @@ type Control<P> = SessionWork<P>['control']
 
 function controlOf<P>(control: Control<P>, leftCalls: LeftCalls<P>): Control<P> {
   return async value => {
-    // Counted before the commit: the withdrawal that follows it may end them at once.
-    const left = value.intent.kind === 'archive' ? await leftCalls(value).catch(() => []) : []
+    const isArchive = value.intent.kind === 'archive'
+    const beforeCommit = isArchive ? await leftCalls(value).catch(() => []) : []
     const answer = await control(value)
-    if ('failure' in answer || answer.ok.collapsed == null || left.length === 0) return answer
+    if ('failure' in answer || answer.ok.collapsed == null) return answer
     const { runs, backgroundCalls } = answer.ok.collapsed
-    const collapsed = { runs, backgroundCalls: backgroundCalls + left.length }
+    const collapsed = { runs, backgroundCalls: backgroundCalls + beforeCommit.length }
     return succeed({ ...answer.ok, collapsed })
   }
 }
