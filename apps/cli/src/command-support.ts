@@ -215,7 +215,7 @@ export function loadLogin(
   return { kind: 'login', directory: directory.path, state: login.state, tenant, link }
 }
 
-/** A login a person gave to another is denied what is the person's: that is said once, beside the answer. */
+/** Why a login a person gave to another is denied: the call is the person's to make, or the login has ended. Said once, beside the answer. */
 function tellingWhose(link: Link, delegate: string, output: CliOutput): Link {
   let told = false
   return {
@@ -224,9 +224,11 @@ function tellingWhose(link: Link, delegate: string, output: CliOutput): Link {
       const result = await link.call(protocol, operation, body, messageId)
       if (result.kind === 'response' && result.outcome === 'denied' && !told) {
         told = true
-        output.stderr(
-          `omne: this login was given to ${delegate} to extend this omne, and this is not part of it: ${protocol.name} ${operation} takes the login of the person. Tell the person what to do and where.\n`,
-        )
+        const why =
+          protocol.operations[operation]?.delegable === true
+            ? `${protocol.name} ${operation} was refused, though such a login may call it. Most likely it was ended by the person or ran out. Ask the person for another: omne delegate-login.`
+            : `this is not part of it: ${protocol.name} ${operation} takes the login of the person. Tell the person what to do and where.`
+        output.stderr(`omne: this login was given to ${delegate} to extend this omne, and ${why}\n`)
       }
       return result
     },

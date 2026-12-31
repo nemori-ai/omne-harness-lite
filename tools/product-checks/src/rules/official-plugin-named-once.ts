@@ -18,6 +18,8 @@ const CLIENT = [
 ] as const
 const APPLICATION = /(^|\/)(harness-server|desktop)\/src\//u
 
+const ALSO_NAMES_SOMETHING_ELSE: ReadonlySet<string> = new Set(['work'])
+
 /** An official Plugin: the packages it brings are called by its name, alone or with more after it. */
 type Owned = Readonly<{
   name: string
@@ -151,7 +153,7 @@ export const officialPluginNamedOnce: Rule = {
               index,
               `导入了官方 Plugin「${name}」的包；要它的事实经 Runtime Context，要它做事经自己的点`,
             )
-        if (!application || !named(file.text)) continue
+        if (!application || ALSO_NAMES_SOMETHING_ELSE.has(name) || !named(file.text)) continue
         const syntax = syntaxOf(file)
         visitSyntax(syntax, node => {
           const written = writtenName(node)

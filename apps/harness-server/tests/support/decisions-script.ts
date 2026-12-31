@@ -23,6 +23,18 @@ export const decisionOf = ({
 }: Pick<Parameters<GatewayScript>[0], 'posted'>): AskedDecision | null =>
   posted !== null && 'questions' in posted ? (posted as AskedDecision) : null
 
+/** Every decision a model is asked is refused, and the script sees none of them: a review comes to nothing, so the person is asked. */
+export const undecided =
+  (script: GatewayScript): GatewayScript =>
+  request =>
+    decisionOf(request) === null
+      ? script(request)
+      : {
+          status: 400,
+          contentType: 'application/json',
+          body: '{"error":{"message":"no","code":400}}',
+        }
+
 function answerOf(
   name: string,
   question: AskedQuestion,

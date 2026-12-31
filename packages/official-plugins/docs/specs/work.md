@@ -39,7 +39,7 @@
 
 工具名只在「手边有什么」一段出现，不写怎样用。可缺的工具不在时，那一句仍要读得通。
 
-`work-hand` 不带「手边有什么」，工具里没有 `Agents`、`DynamicWorkflow`、`Tools`，所以不能再往下派。
+`work-hand` 不带「手边有什么」，工具里没有 `Agents`、`DynamicWorkflow`、`Tools`，也没有 `Code`：程序按名字就调得到派人的工具，不看定义点了谁的名。所以不能再往下派，要算数用 `Shell`。
 
 ## `work-setup` 的样例
 

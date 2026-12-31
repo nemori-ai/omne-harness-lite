@@ -128,7 +128,7 @@ it('publishes original Session mode changes through a coordinator Cordis fiber a
       value: [
         {
           value: {
-            inquiry: { policy: { onAsk: 'ask-human' } },
+            inquiry: { policy: { onAsk: 'review' } },
             basis: { permissionRevision: '0' },
           },
         },
@@ -218,7 +218,7 @@ it('publishes original Session mode changes through a coordinator Cordis fiber a
       value: [
         {
           value: {
-            inquiry: { policy: { onAsk: 'ask-human' } },
+            inquiry: { policy: { onAsk: 'review' } },
             basis: { permissionRevision: '2' },
           },
         },

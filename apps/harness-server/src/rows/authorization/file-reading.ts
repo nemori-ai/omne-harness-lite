@@ -11,6 +11,7 @@ const READING: Readonly<Record<ActionStands, ReadingNow>> = {
   allowed: true,
   denied: false,
   asks: 'asks-first',
+  reviews: 'asks-first',
   unavailable: 'unavailable',
 }
 

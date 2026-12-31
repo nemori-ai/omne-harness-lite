@@ -96,7 +96,7 @@ it('keeps an old inquiry paired with its old basis when a newer mode is observed
   })
   const second = createSessionModesPublication(latest)
   expect(second).toMatchObject({ kind: 'ready', value: { inquiry: { policy: { onAsk: 'deny' } } } })
-  expect(first.value.inquiry.policy.onAsk).toBe('ask-human')
+  expect(first.value.inquiry.policy.onAsk).toBe('review')
   const selected = sessionInquiryBinding.translate(first.value)
   expect(selected.inquiry).toEqual(first.value.inquiry)
   expect(selected.basis).toEqual(first.value.basis)
@@ -357,7 +357,10 @@ it('publishes an unattended child as one where no person answers, whatever the c
     deepest: false,
     humanInteraction: false,
   })
-  expect(result.value.inquiry.policy).toEqual({ onAsk: 'deny', denial: 'nobody-to-ask' })
+  expect(result.value.inquiry.policy).toEqual({
+    onAsk: 'review',
+    undecided: { onAsk: 'deny', denial: 'nobody-to-ask' },
+  })
 })
 
 it('publishes a session at the deepest layer as one with no room for a session below it', async () => {

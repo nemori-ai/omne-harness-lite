@@ -7,6 +7,7 @@
     "authorization",
     "session-storage",
     "session-input-sources",
+    "action-reviewer",
     "session-before-intake",
     "session-history-index",
     "session-history-meaning",
@@ -1303,6 +1304,10 @@
     },
     {
       "row": "session-input-sources",
+      "states": []
+    },
+    {
+      "row": "action-reviewer",
       "states": []
     },
     {

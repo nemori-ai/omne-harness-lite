@@ -17,6 +17,8 @@ export type CapabilityRef = {
 export type AssetReference = {
   readonly capability: CapabilityRef
   readonly resident?: boolean
+  /** Where the capability is not there at an adoption, or cannot be read, the session goes without it and the reason is kept. */
+  readonly optional?: boolean
 }
 
 export type AttributeDeclaration = {

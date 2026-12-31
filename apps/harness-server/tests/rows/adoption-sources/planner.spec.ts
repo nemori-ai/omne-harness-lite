@@ -91,6 +91,50 @@ describe('adoption planner over the RD-COORD memory registry', () => {
     expect(f.scripted.calls[0]?.authority).toBe(f.definition.authority)
   })
 
+  it('counts as live only what is of the capability it loads and stands live, whatever else the registry holds', async () => {
+    const f = setup()
+    f.scripted.answer(f.loaded.key, succeed({ key: f.loaded.key, state: 'loaded' }), f.loaded)
+    const own = { key: f.loaded.key, shape: f.loaded.shape }
+    const asset = { ...f.loaded.key.asset, name: 'another' }
+    const others = [
+      { ...own, state: 'draining' },
+      { key: { ...f.loaded.key, asset }, shape: f.loaded.shape, state: 'live' },
+    ]
+    f.snapshot
+      .mockReturnValueOnce(succeed(others as never))
+      .mockReturnValueOnce(succeed([...others, { ...own, state: 'live' }] as never))
+    expect(
+      await createAdoptionPlanner(f.options).plan(f.access, {
+        recorded: [],
+        capabilities: [f.recorded.capability],
+      }),
+    ).toMatchObject({
+      ok: { material: { keys: [{ capability: f.recorded.capability }] }, verdict: null },
+    })
+    expect(f.scripted.calls).toHaveLength(1)
+  })
+
+  it('goes without a new capability where it is told to, and never without one the session keeps', async () => {
+    const f = setup()
+    const goesWithout = vi.fn(() => true)
+    const planner = createAdoptionPlanner({
+      ...f.options,
+      readGenerations: () => undefined,
+      goesWithout,
+    })
+    const nothing = { material: { residents: [], keys: [] }, verdict: null }
+    const { capability } = f.recorded
+    expect(await planner.plan(f.access, { recorded: [], capabilities: [capability] })).toEqual(
+      succeed(nothing),
+    )
+    expect(goesWithout.mock.calls).toEqual([[capability]])
+    const kept = { ...f.recorded, key: 'not a key' as never }
+    expect(await planner.plan(f.access, { recorded: [kept], capabilities: [] })).toEqual(
+      fail({ kind: 'unavailable' }),
+    )
+    expect(goesWithout).toHaveBeenCalledTimes(1)
+  })
+
   it('fails the whole request when the binding registry is absent', async () => {
     const f = setup()
     expect(
