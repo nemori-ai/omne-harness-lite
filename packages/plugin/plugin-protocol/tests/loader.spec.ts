@@ -447,3 +447,54 @@ describe('two generations of the same version', () => {
     expect(t.flights[1]!.listed).toEqual(listed('v1'))
   })
 })
+
+describe('a load that waits until something ends', () => {
+  const FILE = [{ kind: 'file', name: 'client/a.js' }] as const
+
+  function waits(until: () => Promise<unknown>) {
+    const asked: string[] = []
+    const loader = createLoader({
+      async install({ version }) {
+        asked.push(version)
+        if (version === 'v2')
+          return { kind: 'waiting', lacks: FILE, until: Promise.withResolvers().promise }
+        return asked.length === 1
+          ? { kind: 'waiting', lacks: FILE, until: until() }
+          : { kind: 'failed', reason: 'broke' }
+      },
+    })
+    return { loader, asked, state: () => loader.states().get('p')?.kind }
+  }
+
+  it.each([
+    ['ended before it was told to wait', () => Promise.resolve()],
+    ['broke off before it was told to wait', () => Promise.reject(new Error('gone'))],
+  ])('is loaded again though what it waits for %s', async (_when, until) => {
+    const t = waits(until)
+    t.loader.converge([listed('v1')])
+    await tick()
+    expect([t.asked, t.state()]).toEqual([['v1', 'v1'], 'failed'])
+  })
+
+  it('is left alone when it ends after another version took its place, or after the loader stopped', async () => {
+    const ending = Promise.withResolvers<undefined>()
+    const t = waits(() => ending.promise)
+    t.loader.converge([listed('v1')])
+    await tick()
+    expect([t.asked, t.state()]).toEqual([['v1'], 'waiting'])
+    t.loader.converge([listed('v2')])
+    await tick()
+    ending.resolve(undefined)
+    await tick()
+    expect(t.asked).toEqual(['v1', 'v2'])
+
+    const late = Promise.withResolvers<undefined>()
+    const stopped = waits(() => late.promise)
+    stopped.loader.converge([listed('v1')])
+    await tick()
+    await stopped.loader.stop()
+    late.resolve(undefined)
+    await tick()
+    expect(stopped.asked).toEqual(['v1'])
+  })
+})

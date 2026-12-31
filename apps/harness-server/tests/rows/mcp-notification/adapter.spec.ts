@@ -286,6 +286,10 @@ describe('the endpoints of a tenant as sources', () => {
     expect(told()).toBe(1)
     w.verdict = 'receiving'
     w.clock += 1000
+    await adapter.look(T, 'endpoint')
+    expect(w.did.filter(each => each.startsWith('subscribe'))).toHaveLength(1)
+    expect(w.timers.at(-1)?.moment).toBe('2026-12-01T00:00:02.500Z')
+    w.clock += 1500
     await adapter.look(T, 'quiet')
     expect(adapter.troubles(T)).toEqual([])
     expect(told()).toBe(2)
@@ -298,7 +302,7 @@ describe('the endpoints of a tenant as sources', () => {
       {
         ...item,
         title: 'live 的「incident.created」断了：对端拒绝了这条订阅',
-        since: '2026-12-01T00:00:01.000Z',
+        since: '2026-12-01T00:00:02.500Z',
       },
     ])
     w.clock += 60_000
@@ -310,6 +314,27 @@ describe('the endpoints of a tenant as sources', () => {
     expect(adapter.troubles(T)).toMatchObject([
       { title: 'live 的「incident.created」断了：在等连接' },
     ])
+  })
+
+  it('a try that fails is told as a change of the endpoint: it is not tried again for that, but at its moment, which moves away up to a minute', async () => {
+    const { w, adapter } = world()
+    w.wanted = [INCIDENT]
+    w.verdict = 'failed'
+    const tries = () => w.did.filter(each => each.startsWith('subscribe')).length
+    const start = w.clock
+    await adapter.look(T, 'start')
+    const waits: number[] = []
+    for (let round = 1; round <= 7; round += 1) {
+      await adapter.look(T, 'endpoint')
+      await adapter.look(T, 'elsewhere')
+      expect(tries()).toBe(round)
+      const at = Date.parse(w.timers.at(-1)!.moment)
+      waits.push(at - w.clock)
+      w.clock = at
+      await adapter.look(T, 'quiet')
+    }
+    expect(waits).toEqual([2_500, 5_000, 10_000, 20_000, 40_000, 60_000, 60_000])
+    expect(w.clock).toBeGreaterThan(start)
   })
 
   it('a gap the peer told of stands as 漏了一段 until the next event of the kind is taken or the subscription ends', async () => {

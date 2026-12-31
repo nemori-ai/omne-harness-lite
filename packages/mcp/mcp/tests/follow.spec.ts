@@ -71,13 +71,13 @@ it('follows the changes of the tools on a connection: a change takes the catalog
   })
   await settle()
   expect(listens.map(listened => listened.filter)).toEqual([{ toolsListChanged: true }])
-  expect(heard).toEqual([home])
+  expect(heard.splice(0)).toEqual([home, home])
   listens[0]?.observe(ACK(true))
   expect(listens[0]?.signal.aborted).toBe(false)
   listens[0]?.observe({ kind: 'tools-changed' })
   await settle()
   expect(await names()).toEqual(['read', 'write'])
-  expect(heard).toEqual([home, home])
+  expect(heard).toEqual([home])
   expect(await services.discovery.refresh(alice, { ref: files })).toMatchObject({
     ok: { kind: 'published' },
   })

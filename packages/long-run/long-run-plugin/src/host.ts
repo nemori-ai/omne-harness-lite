@@ -48,7 +48,11 @@ export type LongRunHost = Readonly<{
     name: string,
     run: (tenant: string) => void,
   ): Readonly<{ owns(tenant: string): Promise<boolean> }>
-  elsewhere(ctx: Context, name: string, told: (tenant: string) => void): void
+  elsewhere(
+    ctx: Context,
+    heard: Readonly<{ name: string; participants: readonly string[] }>,
+    told: (tenant: string) => void,
+  ): void
   clock(ctx: Context): Readonly<{
     now(): string
     timers: Timers

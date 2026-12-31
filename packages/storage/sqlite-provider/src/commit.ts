@@ -178,9 +178,11 @@ const tally =
     return result
   }
 
+type Mark = { staged: boolean; writers?: readonly string[] | undefined }
+
 type Answering = Readonly<{
   identity: SqlIdentity
-  mark: { staged: boolean }
+  mark: Mark
   reject(reason: CommitRejectReason): CommitResultV2
   unknown(text: string): CommitResultV2
 }>
@@ -195,6 +197,7 @@ function answered(
   switch (reply.kind) {
     case 'receipt':
       by.mark.staged = reply.staged === true
+      by.mark.writers = reply.writers
       core.memo.wrote(ready, reply.wrote ?? [])
       return { ...reply.receipt, recalled: reply.recalled }
     case 'conflict':
@@ -240,7 +243,7 @@ export function createCommit(core: Core, notices?: Notices): SqlStorage['commit'
     const { identity, requestBytes, commandBytes, inputDigest } = judged
     const key = identityKey(identity)
     core.pending.add(key)
-    const mark = { staged: false }
+    const mark: Mark = { staged: false }
     const answer = (acquired: Acquired): Promise<CommitResultV2> => {
       if (acquired.kind === 'granted')
         return admitted(acquired, { input, identity, inputDigest, key, signal, rejection, mark })
@@ -255,6 +258,7 @@ export function createCommit(core: Core, notices?: Notices): SqlStorage['commit'
         notices?.publish(
           { scope: identity.scope, transactionDomain: identity.transactionDomain },
           options?.origin,
+          mark.writers,
         )
       return counted(result, requestBytes, commandBytes, mark.staged)
     })
@@ -365,7 +369,7 @@ type Sent = Readonly<{
   signal: AbortSignal | undefined
   rejection: (reason: CommitRejectReason, identity: SqlIdentity | null) => CommitResultV2
   /** Set when the writer answered that the operation joined its write set. */
-  mark: { staged: boolean }
+  mark: Mark
 }>
 
 const WAIT_REFUSAL = {
