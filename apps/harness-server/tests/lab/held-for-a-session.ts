@@ -64,6 +64,8 @@ const UNTIL_A_BOUND: Readonly<Record<string, number>> = {
   'packages/storage/sqlite-provider/readings noTallies Map': 56,
   'packages/storage/sqlite-provider/retained new Map': 1,
   'packages/tool/tool-host-local/instance-directory createLocalToolInstanceDirectory Map': 4,
+  'packages/tool/tool-storage-sql/ledger-keeper applied Map': 2,
+  'packages/tool/tool-storage-sql/ledger-keeper inKeyOrder Map': 5,
   'packages/tool/tool-storage-sql/ledger-keeper new Map': 16,
 }
 

@@ -78,7 +78,7 @@ function counted(readings: Readings | undefined): ReadonlyMap<string, number> {
 }
 
 const SPEED = 60
-/** Both pass the hour, so a source that comes hourly falls in the window. The settle also outlasts the one piece of work the round leaves for later: its tool call record is removed a minute of the host clock after the result was delivered. */
+/** Both pass the hour, so a source that comes hourly falls in the window. The settle also outlasts the one piece of work the round leaves for later: its tool call record is removed a minute after the result was delivered. */
 const SETTLE_MINUTES = 75
 const WINDOW_MINUTES = 75
 const realMs = (minutes: number): number => (minutes * 60_000) / SPEED
