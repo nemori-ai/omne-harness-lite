@@ -25,6 +25,14 @@ function agentOf(session: string): unknown {
   return issued.ok
 }
 
+const ASIDE = {
+  kind: 'text',
+  id: 'aside',
+  visibility: { toHuman: true, toModel: false },
+  text: 'for the person alone',
+} as never
+const PICTURE = { kind: 'image', id: 'picture', ref: { key: 'k' } } as never
+
 async function told(sent: WorkSent, principal: unknown = agentOf('ses-1')) {
   const asked: Sending[] = []
   const tell = outcomesIntoSessions({ send: async input => (asked.push(input), sent) })
@@ -33,7 +41,8 @@ async function told(sent: WorkSent, principal: unknown = agentOf('ses-1')) {
     tenant: TENANT,
     parent: 'call-1' as never,
     request: 'r-1',
-    text: 'it ended',
+    said: 'it ended',
+    content: [ASIDE, PICTURE],
     wake: false,
   })
   return { answer, asked }
@@ -51,10 +60,12 @@ describe('an outcome that came after the call that asked for it had answered', (
       input: 'in',
       source: TOOL_OUTCOMES_SOURCE,
       wake: false,
-      message: { role: 'system_reminder', blocks: [{ text: 'it ended' }] },
+      message: { role: 'system_reminder', blocks: [{ text: 'it ended' }, ASIDE, PICTURE] },
     })
     expect(asked[0]!.input('in' as never, 'This is background call b1.')).toMatchObject({
-      message: { blocks: [{ text: 'This is background call b1.\n\nit ended' }] },
+      message: {
+        blocks: [{ text: 'This is background call b1.\n\nit ended' }, ASIDE, PICTURE],
+      },
     })
   })
 

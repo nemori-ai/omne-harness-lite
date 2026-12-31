@@ -8,7 +8,7 @@ import {
   type WorkPort,
 } from '@omne-harness/session-contract'
 import { sessionInputSourcesKey } from '@omne-harness/session-cordis-contract/cordis'
-import type { TellLateOutcome } from '@omne-harness/tool-host-local'
+import type { LateOutcome, TellLateOutcome } from '@omne-harness/tool-host-local'
 import { TOOL_OUTCOMES_PRINCIPAL_KEY } from '../../entry/tool-outcomes-principal.ts'
 import { defineRow } from '../../row.ts'
 import { TOOL_OUTCOMES_COMPONENT } from '../authorization/grants.ts'
@@ -26,11 +26,16 @@ const ORIGIN_OWNER = 'harness-server/tool-outcomes-session'
 const toolOutcomesSource: InputSourceDeclaration = {
   name: TOOL_OUTCOMES_SOURCE,
   label: '工具调用的结局',
-  accepts: { subject: 'system', component: TOOL_OUTCOMES_COMPONENT, screened: false },
+  // Screened: what an outcome refers to is measured and held for the session on its way in.
+  accepts: { subject: 'system', component: TOOL_OUTCOMES_COMPONENT, screened: true },
   wake: 'as-requested',
 }
 
-function outcomeInput(input: InputId, text: string, wake: boolean): Ordinary {
+function outcomeInput(
+  input: InputId,
+  text: string,
+  { content, wake }: Pick<LateOutcome<unknown>, 'content' | 'wake'>,
+): Ordinary {
   const id = createHash('sha256').update(`tool-outcomes-session/1:message/${input}`).digest('hex')
   const message = {
     id: `msg_${id.slice(0, 40)}`,
@@ -42,6 +47,7 @@ function outcomeInput(input: InputId, text: string, wake: boolean): Ordinary {
         visibility: { toHuman: true, toModel: true },
         text,
       },
+      ...content,
     ],
   } as unknown as Ordinary['message']
   return {
@@ -56,7 +62,7 @@ function outcomeInput(input: InputId, text: string, wake: boolean): Ordinary {
 
 /** One input per outcome, the same request recalled. A call of no session, and work that takes no more input, leave nobody to tell. */
 export function outcomesIntoSessions(work: Pick<WorkPort, 'send'>): TellLateOutcome<unknown> {
-  return async ({ principal, tenant, parent, request, text, wake }) => {
+  return async ({ principal, tenant, parent, request, said, ...outcome }) => {
     const session = sessionWorkOf(principal, tenant)?.session
     if (session === undefined) return true
     const sent = await work.send({
@@ -66,7 +72,7 @@ export function outcomesIntoSessions(work: Pick<WorkPort, 'send'>): TellLateOutc
       request,
       about: parent,
       input: (id, opening) =>
-        outcomeInput(id, opening === null ? text : `${opening}\n\n${text}`, wake),
+        outcomeInput(id, opening === null ? said : `${opening}\n\n${said}`, outcome),
     })
     if (sent.kind === 'refused') return sent.reason === 'archived' || sent.reason === 'frozen'
     return sent.kind === 'arrived'

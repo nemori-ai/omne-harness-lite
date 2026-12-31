@@ -57,8 +57,11 @@ it('a target that ends after its parent answered is told once, and only then the
     await world.settledState(answer.reference)
     await expect.poll(() => world.plugins.diagnostics().executor?.knownCalls).toBe(0)
     expect(world.outcomes).toHaveLength(1)
-    expect(world.outcomes[0]).toMatchObject({ principal: 'alice', wake: true })
-    expect(world.outcomes[0]!.text).toContain('came later')
+    expect(world.outcomes[0]).toMatchObject({
+      principal: 'alice',
+      wake: true,
+      content: [{ text: 'came later' }],
+    })
   } finally {
     await world.close()
   }

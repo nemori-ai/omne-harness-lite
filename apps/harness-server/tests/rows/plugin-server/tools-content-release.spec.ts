@@ -6,7 +6,12 @@ import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
-import { onReleaseTree, toolCallsByRequest } from '../../support/release-tree.ts'
+import {
+  onReleaseTree,
+  pollUntil,
+  toolCallsByRequest,
+  type ReleaseTree,
+} from '../../support/release-tree.ts'
 import { expectSameSize, sentPictures } from '../../support/sent-pictures.ts'
 import { lastResult, recoveryOf, toolsCall, UNHURRIED_MS } from '../../support/tools-flow.ts'
 import { endedRuns, sendInput } from '../authorization/release-flow-support.ts'
@@ -34,6 +39,16 @@ const TOOLS = `export function tools() {
         effect: 'read',
         modalities: ['image'],
         run: async input => ({ content: [{ kind: 'text', text: 'The picture asked for.' }, { kind: 'image', ref: input.picture }] }),
+      },
+      late: {
+        summary: 'Shows a picture after a while.',
+        params,
+        effect: 'read',
+        modalities: ['image'],
+        run: async input => {
+          await new Promise(resolve => setTimeout(resolve, 5_000))
+          return { content: [{ kind: 'text', text: 'The picture, late.' }, { kind: 'image', ref: input.picture }] }
+        },
       },
       inline: {
         summary: 'Shows a picture by its bytes.',
@@ -69,6 +84,32 @@ const script = toolCallsByRequest(asked => {
   ]
 })
 
+type Kept = Awaited<ReturnType<typeof uploaded>>
+const refOf = ({ storage, key, mediaType, bytes, digest }: Kept) => ({
+  storage,
+  key,
+  mediaType,
+  bytes,
+  digest,
+})
+
+/** A session in the tree, once the tenant has the tools of the plugin. */
+async function withTools(tree: ReleaseTree): Promise<string> {
+  const session = await tree.startSession('hello')
+  await endedRuns(tree, session, 1)
+  const made = await uploadPlugin(
+    tree.clients.assets,
+    tenantOf(savedTenant(tree.home)),
+    'gallery',
+    {
+      'plugin.json': MANIFEST,
+      'tools.js': TOOLS,
+    },
+  )
+  expect(made.outcome, JSON.stringify(made)).toBe('succeeded')
+  return session
+}
+
 describe("a tool of a tenant's plugin that gives back a picture, on the release tree (C11)", () => {
   it(
     'the picture it refers to is in the model next request; inline bytes are refused; a reference of another tenant fails the call naming the block',
@@ -77,31 +118,17 @@ describe("a tool of a tenant's plugin that gives back a picture, on the release 
       const exitCode = await onReleaseTree(
         { script, permission: 'bypass-permissions', toolsAttemptMs: UNHURRIED_MS },
         async tree => {
-          const alice = tenantOf(savedTenant(tree.home))
           const mine = mediaClientOf(tree.port, tree.home)
           const png = noisePng(24, 16)
           const own = await uploaded(mine.client, mine.tenant, 'gallery-own', png)
           const frank = await stranger(tree)
           const other = noisePng(8, 8)
           const theirs = await uploaded(frank.client, frank.tenant, 'gallery-theirs', other)
-          const refOf = ({ storage, key, mediaType, bytes, digest }: typeof own) => ({
-            storage,
-            key,
-            mediaType,
-            bytes,
-            digest,
-          })
           pictures.set('own', refOf(own))
           pictures.set('theirs', refOf(theirs))
           pictures.set('none', {})
 
-          const session = await tree.startSession('hello')
-          await endedRuns(tree, session, 1)
-          const made = await uploadPlugin(tree.clients.assets, alice, 'gallery', {
-            'plugin.json': MANIFEST,
-            'tools.js': TOOLS,
-          })
-          expect(made.outcome, JSON.stringify(made)).toBe('succeeded')
+          const session = await withTools(tree)
 
           const before = requests.length
           await sendInput(tree, session, 'call show own')
@@ -124,6 +151,33 @@ describe("a tool of a tenant's plugin that gives back a picture, on the release 
           const all = requests.flatMap(sentPictures)
           expect(all.length).toBeGreaterThan(1)
           for (const each of all) expect(each).toEqual(sent)
+        },
+      )
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'the picture of a call that ended after Tools answered comes to the model with the words of its outcome',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const exitCode = await onReleaseTree(
+        { script, permission: 'bypass-permissions' },
+        async tree => {
+          const mine = mediaClientOf(tree.port, tree.home)
+          const png = noisePng(24, 16)
+          pictures.set('own', refOf(await uploaded(mine.client, mine.tenant, 'gallery-late', png)))
+          const session = await withTools(tree)
+          const before = requests.length
+          await sendInput(tree, session, 'call late own')
+          expect(await lastResult(tree, session, 2)).toContain('"kind":"pending"')
+          const [sent] = await pollUntil(
+            'the model to be shown the picture',
+            () => requests.slice(before).flatMap(sentPictures),
+            found => found.length > 0,
+          )
+          await expectSameSize(sent!, png, [24, 16])
+          expect(requests.at(-1)?.mentions('The picture, late.')).toBe(true)
         },
       )
       expect(exitCode).toBe(0)

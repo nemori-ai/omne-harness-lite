@@ -14,6 +14,7 @@ import {
   type ToolDelivery,
   type ToolTerminal,
 } from '@omne-harness/tool-contract'
+import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 import { isDismissed } from './forwarded-ends.ts'
 import type { StoredForward } from './invocation-forwarding.ts'
 import { isWaking, outcomeRequest, savingOf, type AskerEnd } from './late-outcome-judgments.ts'
@@ -21,13 +22,22 @@ import { sourceDomain, sourceKey } from './source-identities.ts'
 
 /** What came of a call after the call that had asked for it stopped waiting. One `request` is one outcome, however often it is told. */
 export type LateOutcome<P> = Access<P> &
-  Readonly<{ parent: ToolCallId; request: string; text: string; wake: boolean }>
+  Readonly<{
+    parent: ToolCallId
+    request: string
+    /** Which call it was, and how to read what is kept apart from the result. */
+    said: string
+    /** The blocks of the result as they are, each seen by whom it was seen before. */
+    content: readonly ToolMessageContentBlock[]
+    wake: boolean
+  }>
 /** Answers false when it could not be told now: the outcome is then told again. */
 export type TellLateOutcome<P> = (outcome: LateOutcome<P>) => Promise<boolean>
 
 type Original = Extract<ToolDelivery<ContentBlock>, { kind: 'result' }>
 
-const TEXT_MAX_BYTES = 32_768
+const isMessageBlock = (block: ContentBlock): block is ToolMessageContentBlock =>
+  block.kind !== 'thinking'
 
 export const leftKey = (consumer: ConsumerRef): string => `${sourceKey(consumer)}/left`
 
@@ -50,34 +60,20 @@ const isStoppedMark = (record: LedgerRecord | null): boolean =>
   'asker' in record.host.value &&
   record.host.value.asker === 'stopped'
 
-function fitted(text: string): string {
-  const bytes = Buffer.from(text)
-  if (bytes.byteLength <= TEXT_MAX_BYTES) return text
-  let end = TEXT_MAX_BYTES
-  while (((bytes[end] ?? 0) & 0xc0) === 0x80) end--
-  return bytes.subarray(0, end).toString()
-}
-
-function textOf(stored: StoredForward, { key, value }: Original): string {
+function headOf(stored: StoredForward, { key, value }: Original): string {
   const { definition } = stored.request.availability
   const name = [definition.name, stored.request.command].filter(Boolean).join(' ')
-  const whole = value.content
-    .flatMap(block => ('text' in block && typeof block.text === 'string' ? [block.text] : []))
-    .join('\n')
-  const said = fitted(whole)
-  const all =
-    said === whole &&
-    value.original.kind === 'none' &&
-    value.content.every(block => block.kind === 'text')
-  const rest = `This is not all of it: read the whole with Tools ${JSON.stringify({
+  const whole = JSON.stringify({
     command: 'read_result',
     params: { kind: 'invocation', reference: key.reference, after: null },
-  })}`
+  })
   return [
-    `The ${name} call you made through Tools has ended. What came of it:`,
-    said,
-    ...(all ? [] : [rest]),
-  ].join('\n')
+    `The ${name} call you made through Tools has ended.`,
+    ...(value.original.kind === 'offloaded'
+      ? [`Its whole output is kept and is not shown here: read it with Tools ${whole}.`]
+      : []),
+    'What came of it:',
+  ].join(' ')
 }
 
 type Tellers<P> = Readonly<{
@@ -154,7 +150,8 @@ export async function tellOutcome<P>(
     tenant,
     parent: parent.ok,
     request: outcomeRequest(call, delivery.key.result),
-    text: textOf(stored, delivery),
+    said: headOf(stored, delivery),
+    content: delivery.value.content.filter(isMessageBlock),
     wake: isWaking({ asker, answered, targetStopped }),
   }).catch(() => false)
 }

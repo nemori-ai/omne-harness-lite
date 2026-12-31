@@ -194,9 +194,10 @@ describe('what comes of a forwarded call goes one way: its parent brings it back
       new Set([`tool-outcome/${f.target.call}/result-1`]),
     )
     expect(f.told[2]).toMatchObject({ parent: f.parent.call, wake: true })
-    expect(f.told[2]!.text).toBe(
-      'The read_file call you made through Tools has ended. What came of it:\nthe person said yes',
-    )
+    expect(f.told[2]).toMatchObject({
+      said: 'The read_file call you made through Tools has ended. What came of it:',
+      content: [{ kind: 'text', text: 'the person said yes' }],
+    })
   })
 
   it('a mark written while the outcome is being saved is seen: the save is tried again and the outcome is told', async () => {
@@ -610,27 +611,59 @@ describe('with nobody to tell', () => {
   )
 })
 
-describe('the words an outcome is told in', () => {
-  it('a picture or an offloaded body is said to be left out, and how to read it', async () => {
+type Value = Extract<ToolDelivery<ContentBlock>, { kind: 'result' }>['value']
+
+describe('what an outcome is told with', () => {
+  const toldWith = async (change: (value: Value) => Value): Promise<LateOutcome<string>> => {
     const f = await lateFixture()
     await f.leave()
-    const { value } = f.payload
-    const picture = { ...value.content[0]!, kind: 'image' } as never
-    ok(await f.push({ ...f.payload, value: { ...value, content: [...value.content, picture] } }))
-    expect(f.told[0]!.text).toContain('This is not all of it')
+    ok(await f.push({ ...f.payload, value: change(f.payload.value) }))
+    expect(f.told).toHaveLength(1)
+    return f.told[0]!
+  }
+  const adding = (block: unknown) => (value: Value) => ({
+    ...value,
+    content: [...value.content, block as ContentBlock],
   })
 
-  it('says how to read the whole when it is cut, on a whole character', async () => {
-    const f = await lateFixture()
-    await f.leave()
+  it('a text up to what a result carries itself comes whole', async () => {
     const value = ok(createLocalTextResults().text('字'.repeat(20_000)))
-    ok(await f.push({ ...f.payload, value }))
-    const [{ text }] = f.told as [LateOutcome<string>]
-    expect(text).not.toContain('\uFFFD')
-    expect(text.split('\n')[1]).toBe('字'.repeat(10_922))
-    expect(text).toContain(
-      'This is not all of it: read the whole with Tools {"command":"read_result"',
-    )
-    expect(text).toContain(JSON.stringify(f.payload.key.reference))
+    const { said, content } = await toldWith(() => value)
+    expect(content).toEqual(value.content)
+    expect(said).not.toContain('read_result')
+  })
+
+  it('a picture comes as the block it is', async () => {
+    const picture = {
+      kind: 'image',
+      id: 'picture',
+      visibility: { toHuman: true, toModel: true },
+      ref: { key: 'k' },
+      transcript: null,
+    }
+    const { said, content } = await toldWith(adding(picture))
+    expect(content).toHaveLength(2)
+    expect(content[1]).toEqual(picture)
+    expect(said).not.toContain('read_result')
+  })
+
+  it('a text for the person alone stays for the person alone, and is not in the words for the model', async () => {
+    const aside = {
+      kind: 'text',
+      id: 'aside',
+      visibility: { toHuman: true, toModel: false },
+      text: 'only you read this',
+    }
+    const { said, content } = await toldWith(adding(aside))
+    expect(said).not.toContain('only you read this')
+    expect(content[1]).toEqual(aside)
+  })
+
+  it('a body that is kept apart is said to be, and how to read it', async () => {
+    const { said } = await toldWith(value => ({
+      ...value,
+      original: { kind: 'offloaded' } as never,
+    }))
+    expect(said).toContain('read it with Tools {"command":"read_result"')
   })
 })
