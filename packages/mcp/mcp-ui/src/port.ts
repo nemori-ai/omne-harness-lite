@@ -19,7 +19,13 @@ export type McpWrite =
 /** One setting of an endpoint; the page draws every one with the default part `Row`. */
 export type McpRow = Readonly<{
   key: string
-  view: Readonly<{ kind: 'permission' | 'ordinary' | 'secret'; item: string; revision: string }>
+  view: Readonly<{
+    kind: 'permission' | 'ordinary' | 'secret'
+    item: string
+    revision: string
+    /** No governance declaration interprets the permission now; `Row` draws nothing for it. */
+    undeclared?: boolean
+  }>
   read: Readonly<{ kind: 'read' | 'reading' | 'failed' }>
   write: McpWrite
 }>
