@@ -21,48 +21,101 @@ export type Executor = (command: Command) => Promise<Outcome>
 
 const STOPS = ['SIGHUP', 'SIGINT', 'SIGTERM'] as const
 
-// A group of its own does not hear the signals of this terminal: they are passed on.
-/** Stops the group of a child after `timeoutMs`; the answer ends the watch and says whether it did. */
-function watch(child: ChildProcess, timeoutMs: number): () => boolean {
-  let timedOut = false
-  const stop = () => {
-    try {
-      if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL')
-    } catch {
-      child.kill('SIGKILL')
-    }
-  }
-  const timer = setTimeout(() => {
-    timedOut = true
-    stop()
-  }, timeoutMs)
-  const pass = (signal: NodeJS.Signals) => {
-    stop()
-    process.exit(128 + constants.signals[signal])
-  }
-  for (const signal of STOPS) process.once(signal, pass)
-  return () => {
-    clearTimeout(timer)
-    for (const signal of STOPS) process.off(signal, pass)
-    return timedOut
+/** How long commands have to undo what they set up before they are stopped outright. */
+const GRACE_MS = 10_000
+
+class Stopped extends Error {}
+
+function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
+  try {
+    if (child.pid !== undefined) process.kill(-child.pid, signal)
+  } catch {
+    child.kill(signal)
   }
 }
 
-export const spawnExecutor: Executor = ({ command, args, cwd, env, timeoutMs }) =>
-  new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
-      cwd,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      detached: timeoutMs !== undefined,
-      ...(env === undefined ? {} : { env: { ...process.env, ...env } }),
-    })
-    const watched = timeoutMs === undefined ? undefined : watch(child, timeoutMs)
+// Each command leads a group of its own, so that whatever it started stops with it.
+function start({ command, args, cwd, env, timeoutMs }: Command) {
+  const child = spawn(command, args, {
+    cwd,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: process.platform !== 'win32',
+    ...(env === undefined ? {} : { env: { ...process.env, ...env } }),
+  })
+  const outcome = new Promise<Outcome>((resolve, reject) => {
+    let timedOut = false
+    const expire = () => {
+      timedOut = true
+      signalGroup(child, 'SIGKILL')
+    }
+    const timer = timeoutMs === undefined ? undefined : setTimeout(expire, timeoutMs)
     let stdout = ''
     let stderr = ''
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk))
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk))
-    child.on('error', reject)
-    child.on('close', code =>
-      resolve({ code, stdout, stderr, ...(watched?.() === true ? { timedOut: true } : {}) }),
-    )
+    child.on('error', error => {
+      clearTimeout(timer)
+      reject(error)
+    })
+    child.on('close', code => {
+      clearTimeout(timer)
+      resolve({ code, stdout, stderr, ...(timedOut ? { timedOut } : {}) })
+    })
   })
+  return { child, outcome }
+}
+
+/** Runs commands until it is stopped; from then on every command, under way or new, is refused. */
+class Runner {
+  readonly #running = new Map<ChildProcess, Promise<Outcome>>()
+  #stopped: Promise<never> | undefined
+
+  readonly run: Executor = async command => {
+    if (this.#stopped !== undefined) return this.#stopped
+    const { child, outcome } = start(command)
+    this.#running.set(child, outcome)
+    try {
+      const result = await outcome
+      return await (this.#stopped ?? result)
+    } finally {
+      this.#running.delete(child)
+    }
+  }
+
+  /** The refusal comes once every group is gone, so that undoing starts on a still tree. */
+  stop(signal: NodeJS.Signals): void {
+    if (this.#stopped !== undefined) return
+    const groups = [...this.#running.keys()]
+    const signalAll = (sent: NodeJS.Signals) => {
+      for (const child of groups) signalGroup(child, sent)
+    }
+    signalAll(signal)
+    const late = setTimeout(signalAll, GRACE_MS, 'SIGKILL')
+    this.#stopped = Promise.allSettled(this.#running.values()).then(() => {
+      clearTimeout(late)
+      signalAll('SIGKILL')
+      throw new Stopped(signal)
+    })
+    this.#stopped.catch(() => {})
+  }
+}
+
+/** Runs `main`. A signal stops the commands it has under way, and the answer is then its exit code. */
+export async function untilSignalled(main: (exec: Executor) => Promise<number>): Promise<number> {
+  const runner = new Runner()
+  let stoppedAs: number | undefined
+  const stop = (signal: NodeJS.Signals) => {
+    stoppedAs ??= 128 + constants.signals[signal]
+    runner.stop(signal)
+  }
+  for (const signal of STOPS) process.on(signal, stop)
+  try {
+    const code = await main(runner.run)
+    return stoppedAs ?? code
+  } catch (error) {
+    if (stoppedAs !== undefined && error instanceof Stopped) return stoppedAs
+    throw error
+  } finally {
+    for (const signal of STOPS) process.off(signal, stop)
+  }
+}
