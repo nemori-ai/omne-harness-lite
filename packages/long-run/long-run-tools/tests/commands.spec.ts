@@ -1,3 +1,4 @@
+import { LINE } from '@omne-harness/long-run/testing'
 import { describe, expect, it } from 'vitest'
 import { askedOf, picks, skips, textOf, world, writes } from './world.ts'
 
@@ -199,6 +200,20 @@ describe('show', () => {
     expect(text).toContain('saw: 1,234\n  look again: cat 合计.txt')
     expect(text).toContain('Not in the book: R9.')
   })
+})
+
+it('show lists the words where it is given their numbers, and says to write the asks down where there are none', async () => {
+  const { run, says, longRuns, caller } = world()
+  says('把首页弄快')
+  await longRuns.open(caller, { session: LINE, operation: 'by-person', call: null, asks: [] })
+  const text = textOf(await run('show', { asks: ['W1'] }))
+  expect(text).toContain('W1 把首页弄快')
+  expect(text).toContain('What they want is not written down yet.')
+  await run('record', { words: 'new', asks: ['首页快'] })
+  const mixed = textOf(await run('show', { asks: ['W1', 'R1'] }))
+  expect(mixed).toMatch(/^done LongRun show\nR1 /u)
+  expect(mixed).not.toContain('W1')
+  expect(textOf(await run('show', {}))).not.toContain('not written down yet')
 })
 
 describe('a note of what is next', () => {

@@ -103,6 +103,10 @@ it(
         await sendInput(tree, session, '到哪了')
         await endedRuns(tree, session, 3)
         expect(toldBy(requests.at(-1), 'long-run.asked')).toMatchObject({ asks: line?.told.asks })
+        // Before anything was written down, the agent was told to do that first.
+        expect(toldBy(requests[2], 'long-run.open')).toMatchObject({
+          do: expect.stringContaining('not written down yet'),
+        })
         expect(await page.said()).toMatchObject({
           outcome: 'succeeded',
           body: {
