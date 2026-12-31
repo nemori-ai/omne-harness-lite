@@ -286,7 +286,7 @@ describe('IdentitySqlPlugin', () => {
       expect((await standing.read({ tenant: registered.tenant })).kind).toBe('unavailable')
       expect(
         await operations.registerAndActivate({ loginIdentifier: 'bob', credential: 'c' }),
-      ).toEqual({ kind: 'not-loginable' })
+      ).toEqual({ kind: 'basis-unavailable', diagnostic: 'provider-stopped' })
     },
   )
 })

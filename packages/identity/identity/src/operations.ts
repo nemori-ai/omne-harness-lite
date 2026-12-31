@@ -17,7 +17,10 @@ export type RegisterAndActivateOutcome =
       organization: OrganizationId
       tenant: TenantId
     }>
+  /** Something this registration needs certainly cannot hold; it does not say what. */
   | Readonly<{ kind: 'not-loginable' }>
+  /** Nobody could judge it now, whoever the identifier belongs to: nothing was opened, and the same one may be sent again. */
+  | Readonly<{ kind: 'basis-unavailable'; diagnostic: string }>
 
 export type IssueLoginInput = LoginCredentialInput
 

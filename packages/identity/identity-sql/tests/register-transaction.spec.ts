@@ -1,4 +1,14 @@
 import { tenant, type AccountId, type OrganizationId } from '@omne-harness/legal-identity'
+import {
+  requestIsRefused,
+  type CommitRequestV2,
+  type CommitResultV2,
+} from '@omne-harness/sql-contract'
+import {
+  COMMIT_REJECT_REASONS,
+  refusedCommit,
+  unknownCommit,
+} from '@omne-harness/sql-contract/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { randomIdentifiers, type IdentifierSource } from '@omne-harness/identity-sql'
 import { withLostReplies } from './fixtures/faults.ts'
@@ -88,6 +98,66 @@ describe('registration is one transaction', () => {
       (await sql.operations.issueLogin({ loginIdentifier: 'ada', credential: 'credential-ada' }))
         .kind,
     ).toBe('succeeded')
+  })
+})
+
+describe('a registration the storage did not take', () => {
+  const ada = { loginIdentifier: 'ada', credential: 'credential-ada' }
+  /** A provider whose next registration the storage answers as given; the ones after it go through. */
+  async function answeredOnce(answer: (request: CommitRequestV2) => CommitResultV2) {
+    let once = false
+    const { provider: sql } = await provider({
+      wrap: storage => ({
+        ...storage,
+        commit: (request, options) => {
+          if (once || request.identity.operation !== 'identity.register-and-activate')
+            return storage.commit(request, options)
+          once = true
+          return Promise.resolve(answer(request))
+        },
+        query: async identity => ({ kind: 'not_committed', identity }) as never,
+      }),
+    })
+    return sql.operations
+  }
+
+  it.each(COMMIT_REJECT_REASONS)(
+    'refused before the accept for %s, it cannot be opened only when the request itself is refused; anything else is no basis, and says nothing of the identifier',
+    async reason => {
+      const operations = await answeredOnce(request => refusedCommit(request, reason))
+      expect(await operations.registerAndActivate(ada)).toEqual(
+        requestIsRefused(reason)
+          ? { kind: 'not-loginable' }
+          : { kind: 'basis-unavailable', diagnostic: `registration-refused:${reason}` },
+      )
+      expect((await operations.registerAndActivate(ada)).kind).toBe('succeeded')
+    },
+  )
+
+  it('found not committed when recalled, there is no basis to say it cannot be opened, and the same one goes through', async () => {
+    const operations = await answeredOnce(request => unknownCommit(request, 'reply_wait_expired'))
+    expect(await operations.registerAndActivate(ada)).toEqual({
+      kind: 'basis-unavailable',
+      diagnostic: 'registration-not-committed',
+    })
+    expect((await operations.registerAndActivate(ada)).kind).toBe('succeeded')
+  })
+
+  it('found rolled back when recalled, it cannot be opened: the identifier was taken', async () => {
+    const lost = { now: false }
+    const { provider: sql } = await provider({
+      wrap: storage => ({
+        ...storage,
+        commit: async (request, options) => {
+          const result = await storage.commit(request, options)
+          return lost.now ? unknownCommit(request, 'reply_wait_expired') : result
+        },
+        query: async identity => ({ kind: 'rolled_back', identity }) as never,
+      }),
+    })
+    expect((await sql.operations.registerAndActivate(ada)).kind).toBe('succeeded')
+    lost.now = true
+    expect(await sql.operations.registerAndActivate(ada)).toEqual({ kind: 'not-loginable' })
   })
 })
 

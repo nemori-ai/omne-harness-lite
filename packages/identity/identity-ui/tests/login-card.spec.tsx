@@ -127,6 +127,13 @@ describe('登录门', () => {
     expect(alert()).toBe('填写的内容不合规则。')
   })
 
+  it('没有依据判定能不能注册时说服务暂时不可用，不说登录名不能注册', async () => {
+    setup({ register: async () => ({ outcome: 'basis-unavailable', body: {} }) })
+    fireEvent.click(screen.getByRole('button', { name: '第一次使用' }))
+    await fillAndSubmit('bob', 'pw')
+    expect(alert()).toBe('现在注册不了：服务暂时不可用。请稍后再试。')
+  })
+
   it('五种注册文案各不相同，成功没有文案', () => {
     const texts = [
       'not-loginable',
