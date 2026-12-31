@@ -5,12 +5,14 @@ import type {
   ProcessHandle,
   ResidueReport,
 } from '@omne-harness/execution-environment-contract'
+import { confinementLines, neverBegan } from './confinement-lines.ts'
 import type { Answer } from './program-side.ts'
 import type { OutputStage } from './shell-staging.ts'
 import { testsBrief, TestTotalsReader } from './test-totals.ts'
 import type { TestRunner } from './tests-run.ts'
 import { bounded, TextWindow, utf8Length } from './text.ts'
 
+const PRINTED_BYTES = 16_384
 type Stream = OutputChunk['stream']
 type StreamState = {
   readonly text: TextWindow
@@ -77,6 +79,7 @@ function allocateStreamBudgets(
 
 const NOT_KNOWN =
   'Shell execute: the command started, but how it ended is not known. Check what it did before you send it again. What it left:'
+const NOT_BEGUN = 'Shell execute: the command did not run, and nothing was changed:'
 const CUT =
   'part of the output is not shown: to read all of it, have the command write it to a file, and read that\n'
 
@@ -125,12 +128,15 @@ export async function collectProcess(
   try {
     const readFailure = await drainOutput(handle, streams, { maximum, stage, tests })
     const outcome = await result
+    const why = neverBegan(outcome)
+    if (why !== undefined) return { failure: { kind: 'reported', text: `${NOT_BEGUN} ${why}` } }
     const stopped = stop === undefined ? 'not-requested' : await stop
     const staged = stage === null ? '' : await stage.finish()
     const status =
       outcome?.kind === 'completed' && !readFailure && !signal.aborted ? 'done' : 'unknown'
     const named = status === 'done' ? processLeft(handle, outcome) : processNamed(handle)
-    const head = `${status}${named} output_mode=${handle.outputMode} stop=${stopped}\n${outcomeText(outcome)}${readFailure ? '\noutput_reader=unknown' : ''}\n${staged}`
+    const printed = [...streams.values()].map(({ text }) => text.render(PRINTED_BYTES)).join('\n')
+    const head = `${status}${named} output_mode=${handle.outputMode} stop=${stopped}\n${outcomeText(outcome, printed)}${readFailure ? '\noutput_reader=unknown' : ''}\n${staged}`
     const written = [...streams.values()].reduce((sum, { text }) => sum + text.bytes, 0)
     const metadata = utf8Length(head) + written > maximum ? `${head}${CUT}` : head
     const allowance = Math.max(0, maximum - utf8Length(metadata))
@@ -236,7 +242,7 @@ function appendChunk(
   state.next = chunk.observedOffset + chunk.data.byteLength
   return text
 }
-function outcomeText(outcome: CommandOutcome | undefined): string {
+function outcomeText(outcome: CommandOutcome | undefined, printed: string): string {
   if (outcome === undefined) return 'outcome=unknown'
   const ending =
     outcome.kind === 'completed'
@@ -251,6 +257,7 @@ function outcomeText(outcome: CommandOutcome | undefined): string {
   const between = betweenOf(outcome)
   const lines = [
     ...(residue === undefined ? [] : [residue]),
+    ...confinementLines(outcome, printed),
     ...streams.map(
       ([name, count]) =>
         `${name} observed_bytes=${count.observedBytes} facility_discarded_bytes=${count.discardedBytes}`,

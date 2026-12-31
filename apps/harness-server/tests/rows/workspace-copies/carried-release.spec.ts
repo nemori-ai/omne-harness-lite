@@ -1,5 +1,6 @@
 // @module-tag slow
 // Where a person is asked when it is needed, work in copies goes on with what that person allowed the dispatching session: on the release tree with a scripted model.
+import { pickAtShell } from '../../support/shell-gates.ts'
 import { SHARED_SETTINGS } from '@omne-harness/workspace-contract'
 import { expect, it } from 'vitest'
 import { faceOf } from '../../governance/tenant-settings-support.ts'
@@ -67,6 +68,8 @@ it(
     const settings = { [SHARED_SETTINGS]: JSON.stringify({ copies: { check: CHECK } }) }
     const root = shopIn(newBase(), { 'src/start.ts': 'start\n', ...settings })
     const exit = await onReleaseTree(OPTIONS, async tree => {
+      // Asked about here as well, or a check in the sandbox needs nobody.
+      await pickAtShell(tree, 'run', 'ask')
       const shop = await registered(tree, root)
       const { parent, ended } = await dispatcherIn(tree, shop)
       const registry = await registryAs(tree, parent)

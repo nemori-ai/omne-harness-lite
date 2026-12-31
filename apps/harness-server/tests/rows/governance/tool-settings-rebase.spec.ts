@@ -74,7 +74,11 @@ const fateOf = (previous: SettingDefinitions, value: Rule, next: SettingDefiniti
 
 describe('what a person decided of a gate', () => {
   const targeted = (gate: ReleasedGate): ReleasedGate => ({ ...gate, targeted: true })
-  const capped = (gate: ReleasedGate): ReleasedGate => ({ ...gate, ceiling: 'ask' })
+  const capped = (gate: ReleasedGate): ReleasedGate => ({
+    ...gate,
+    default: 'ask',
+    ceiling: 'ask',
+  })
   const mixed: Rule = {
     pick: 'ask',
     allowedSet: null,
@@ -101,7 +105,7 @@ describe('what a person decided of a gate', () => {
 
   it('stays when the gate begins to ask of targets, or has another default', () => {
     expect(fateOf(declared(), denied, declared(targeted))).toBe('retain')
-    const later = declared(gate => ({ ...gate, default: 'auto' }))
+    const later = declared(gate => ({ ...gate, default: gate.default === 'ask' ? 'auto' : 'ask' }))
     expect(fateOf(declared(), denied, later)).toBe('retain')
   })
 

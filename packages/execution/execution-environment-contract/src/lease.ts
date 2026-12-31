@@ -1,11 +1,12 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import type { EnvironmentBinding, EnvironmentContinuity } from './binding.ts'
+import type { Destination } from './destination.ts'
 import type { EnvironmentFacilities, FacilityKey } from './facility.ts'
 import type { FilesScope } from './files-scope.ts'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import type { AcquisitionRef, OriginRef } from './identity.ts'
-import type { ManagedResource } from './ports.ts'
+import type { ManagedResource, ReachOpen } from './ports.ts'
 import type { EnvironmentRequirement } from './requirement.ts'
 
 export type ProviderIdentity = Readonly<{ name: string; generation: string; version: string }>
@@ -154,6 +155,9 @@ export type LookupUnknown = Readonly<{
   cause: 'authority' | 'scope-binding' | 'provider' | 'quota'
 }>
 
+/** Where an acquisition may connect from the start: whoever acquires had it ruled already. */
+export type OpenedDestination = Readonly<{ destination: Destination; by: ReachOpen }>
+
 export type OriginalAcquisition = Readonly<{
   tenant: TenantId
   acquisition: AcquisitionRef
@@ -161,6 +165,7 @@ export type OriginalAcquisition = Readonly<{
   scope: ScopeRef
   placement: Placement
   retentionScope?: ScopeRef
+  opened?: readonly OpenedDestination[]
 }>
 
 export type AcquisitionQuery =

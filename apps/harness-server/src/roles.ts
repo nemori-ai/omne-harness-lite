@@ -130,6 +130,7 @@ const OWN_PLACES: Readonly<
   'session-access': withSlotJournal,
   'tenant-assets': withStagingArea,
   'loop-extension': withSlotLedgers,
+  'execution-sandbox': withOwnDirectory('stateDirectory'),
   'plugin-server': withOwnDirectory('floorDirectory'),
   workspace: withOwnDirectory('mergeDirectory'),
 }

@@ -507,6 +507,16 @@ export const CLOSED_CALENDAR_SOURCES: Readonly<Record<string, string>> = Object.
   ),
 )
 
+/** As the operator defaults lay it out, below the state of this test. */
+export const sandboxAt = (storageRoot: string) => ({
+  own: { roots: [storageRoot], shown: [], worked: [join(storageRoot, 'workspace-copies')] },
+  installed: [join(dirname(storageRoot), 'assets')],
+  stateDirectory: `${storageRoot}-sandbox/host`,
+  cacheDirectory: `${storageRoot}-sandbox/cache`,
+  connectionsDirectory: `${storageRoot}-sandbox/connections`,
+  upstream: 'none',
+})
+
 export function operatorLayer(options: {
   storageRoot: string
   port: number
@@ -551,6 +561,7 @@ export function operatorLayer(options: {
       { kind: 'replace', id: 'model-host', config: model.host },
       { kind: 'replace', id: 'model-records', config: model.records },
       { kind: 'replace', id: 'tool-host', config: { construction: tools.construction } },
+      { kind: 'replace', id: 'execution-sandbox', config: sandboxAt(options.storageRoot) },
       {
         kind: 'replace',
         id: 'tool-bindings',

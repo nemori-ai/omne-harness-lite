@@ -1,3 +1,5 @@
+import { callOfFiles } from '../../support/files-request.ts'
+import { noSandbox } from '../../support/tool-places.ts'
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -267,6 +269,7 @@ describe('the binding hands the retained view as both retention ledgers (#1137)'
     if ('failure' in scope) throw new Error('fixture scope')
     const holder = toolRuntimeHolder({ root: {} } as unknown as Context)
     const { input } = createReleaseEnvironment(holder, {} as unknown as ReleaseToolIdentity, {
+      places: noSandbox,
       workspaces: () => undefined,
       kinds: () => undefined,
       commitAttempts: 1,
@@ -283,7 +286,7 @@ describe('the binding hands the retained view as both retention ledgers (#1137)'
       preparation,
       request: {
         requesterScope: scope.ok,
-        availability: { definition: { declarations: { environment: null } } },
+        ...callOfFiles(null),
       },
     } as unknown as Parameters<typeof input.plan.binding>[0]
     const bound = await input.plan.binding(request)
@@ -308,6 +311,7 @@ describe('the facility guard of a call holds the files pinned when the call was 
     const holder = toolRuntimeHolder({ root: {} } as unknown as Context)
     const identity = { caller: async () => caller }
     const { input } = createReleaseEnvironment(holder, identity as unknown as ReleaseToolIdentity, {
+      places: noSandbox,
       workspaces: () => undefined,
       kinds: () => undefined,
       commitAttempts: 1,
@@ -320,7 +324,7 @@ describe('the facility guard of a call holds the files pinned when the call was 
       preparation: { tenant: TENANT_A, call, operation: 'prepare' },
       request: {
         requesterScope: scope.ok,
-        availability: { definition: { declarations: { environment: {} } } },
+        ...callOfFiles(),
         directory,
       },
     } as unknown as Parameters<typeof input.plan.binding>[0])

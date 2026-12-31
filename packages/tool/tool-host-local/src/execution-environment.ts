@@ -5,6 +5,7 @@ import {
   type EnvironmentRequirement,
   type ExecutionEnvironment,
   type FacilityGuard,
+  type FilesScope,
   type OriginalInspection,
   type OriginRef,
   type Placement,
@@ -21,7 +22,6 @@ import {
   type Adoption,
   type DurableEvidence,
   type Reply,
-  type ToolCallDirectory,
   type ToolFailure,
 } from '@omne-harness/tool-contract'
 import type {
@@ -79,6 +79,9 @@ export type LocalEnvironmentPlanInput<P> = Readonly<{
       scope: AcquireInput<P>['scope']
       retention?: EnvironmentRetention
       admitted?: AdmittedDirectory
+      /** What its processes may touch, where that is less than what the call itself may. */
+      files?: FilesScope
+      opened?: AcquireInput<P>['opened']
     }>
   >
   guard: FacilityGuard<P>
@@ -90,11 +93,9 @@ export type LocalEnvironmentPlanInput<P> = Readonly<{
 function wantedPlacement(
   scope: ScopeRef,
   requirement: EnvironmentRequirement,
-  pinned: ToolCallDirectory | undefined,
+  filesScope: FilesScope | undefined,
 ) {
-  return pinned === undefined
-    ? { scope, requirement }
-    : { scope, requirement, filesScope: pinnedFiles(pinned) }
+  return filesScope === undefined ? { scope, requirement } : { scope, requirement, filesScope }
 }
 
 /** The author of a prepared call: its lease, and the directory it was let into as its own. */
@@ -134,12 +135,13 @@ export function createLocalEnvironmentPlanResolver<P>(
         return fail({ kind: 'denied', action: 'environment-scope' })
       const required = await input.requirement(request)
       if ('failure' in required) return required
+      const directory = binding.ok.admitted?.directory ?? request.request.directory
       const placement = await input.execution.resolvePlacement(
         { principal: request.principal, tenant: request.tenant },
         wantedPlacement(
           binding.ok.scope,
           required.ok,
-          binding.ok.admitted?.directory ?? request.request.directory,
+          binding.ok.files ?? (directory && pinnedFiles(directory)),
         ),
       )
       if (placement.kind === 'rejected')
@@ -176,6 +178,7 @@ export function createLocalEnvironmentPlanResolver<P>(
           ledger: await ledger,
           guard: input.guard,
           ...(binding.ok.retention ? { retention: binding.ok.retention } : {}),
+          ...(binding.ok.opened ? { opened: binding.ok.opened } : {}),
         },
         facts: facts.ok,
         ...(binding.ok.admitted === undefined ? {} : { admitted: binding.ok.admitted }),
@@ -296,6 +299,26 @@ function inspectedState(
     default:
       return succeed(current)
   }
+}
+
+/** A plan refused for what it is, not for want of an answer, stays refused: the call ends with the reason. Before anything was asked for. */
+function refusedPlan<P>(
+  { preparation }: EnvPreparationInput<P>,
+  refused: Readonly<{ failure: ToolFailure }>,
+): Outcome<PreparationProgress<never>, ToolFailure> {
+  const { failure } = refused
+  if (failure.kind !== 'denied' && failure.kind !== 'invalid') return refused
+  const reason = failure.kind === 'invalid' ? failure.reason : `${failure.action} was refused`
+  return succeed({
+    kind: 'rejected',
+    reason,
+    evidence: {
+      owner: '@omne-harness/tool-host-local',
+      record: `refused-plan:${preparation.operation}`,
+      revision: '1',
+      digest: canonicalDigest({ preparation, failure }),
+    },
+  })
 }
 
 function acquiredState(
@@ -477,7 +500,7 @@ export function createLocalExecutionEnvironment<P>(
     const local = live.get(key(request.preparation))
     if (existing.ok && !local) return succeed(coldPreparation(existing.ok))
     const plan = await input.plans.resolve(request)
-    if ('failure' in plan) return plan
+    if ('failure' in plan) return refusedPlan(request, plan)
     if (
       !tenantEquals(request.tenant, request.preparation.tenant) ||
       canonicalDigest(plan.ok.acquire.scope) !== canonicalDigest(request.request.requesterScope)

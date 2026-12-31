@@ -1,3 +1,4 @@
+import { noSandbox } from '../../support/tool-places.ts'
 import { describe, expect, it } from 'vitest'
 import { decisionEvidence, type AdmissionCheck } from '@omne-harness/authorization'
 import { IMPLICIT_TOOL_GATE, type ToolActionResolution } from '@omne-harness/tool-contract'
@@ -65,6 +66,7 @@ async function both(
   mode: Mode,
 ) {
   const resolution = createToolActionResolution({
+    places: noSandbox,
     release: () => world.release,
     catalog: () => world.catalog,
     view: () => world.view,
@@ -255,6 +257,7 @@ describe('one judging pass over a batch reads the session once', () => {
         readPermission: () => check,
         readResolution: () =>
           createToolActionResolution({
+            places: noSandbox,
             release: () => world.release,
             catalog: () => world.catalog,
             view: () => world.view,

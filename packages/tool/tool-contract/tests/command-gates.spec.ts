@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { commandGateOf, commandGatesOf, type ToolDefinition } from '@omne-harness/tool-contract'
+import {
+  REACH_GATE,
+  commandGatesOf,
+  commandGateOf,
+  reachGateOf,
+  toolGatesOf,
+  type ToolDefinition,
+} from '@omne-harness/tool-contract'
 import {
   defineCommandTool,
   defineToolOperation,
@@ -141,6 +148,18 @@ describe('the gate a command belongs to is read from the definition alone', () =
     expect(commandGateOf(definition, 'shell', ['read'])).toEqual({ kind: 'gate', gate: READ })
   })
 
+  it('may be called under no gate only when the assembly names it, and under the first one otherwise', () => {
+    expect(commandGatesOf(definition, 'shell', ['shell'])).toEqual([{ kind: 'ungated' }])
+    for (const [command, named] of [
+      ['shell', []],
+      ['shell', ['read']],
+      ['missing', ['missing']],
+      [null, []],
+    ] as const)
+      expect(commandGatesOf(definition, command, named)).toEqual([{ kind: 'gate', gate: READ }])
+    expect(commandGatesOf(definition, 'read', ['read'])).toEqual([{ kind: 'gate', gate: WRITE }])
+  })
+
   it('puts a command without a release, and a command the tool lacks, under the first gate', () => {
     const partial = gated([WRITE, READ], [{ gate: 'read' }])
     expect(commandGateOf(partial, 'shell', [])).toEqual({ kind: 'gate', gate: WRITE })
@@ -257,5 +276,50 @@ describe('a gate may carry a ceiling its default is not wider than (关口的上
     expect(judgeToolDefinition(gated([{ ...RELEASE, ceiling: 'auto' }], []))).toEqual({
       failure: { field: 'gates[0].ceiling', reason: 'value' },
     })
+  })
+})
+
+describe('the gate for where the programs of a tool connect', () => {
+  const source = functionDefinition()
+  const plain = Object.fromEntries(
+    Object.entries(source).filter(([key]) => key !== 'connects'),
+  ) as unknown as ToolDefinition
+
+  it('is there for a function that starts programs, over the gate it is called under', () => {
+    const starts = { ...plain, connects: [] } as ToolDefinition
+    expect(judgeToolDefinition(starts)).toHaveProperty('ok')
+    expect(toolGatesOf(starts).map(({ id }) => id)).toEqual(['invoke', REACH_GATE])
+    expect(reachGateOf(starts, null)).toMatchObject({
+      gate: { id: REACH_GATE, default: 'ask', targeted: true },
+      under: { id: 'invoke' },
+    })
+    expect(commandGateOf(starts, null, [])).toMatchObject({ gate: { id: 'invoke' } })
+  })
+
+  it('is not there for one that does not say so: what it starts connects nowhere', () => {
+    expect(toolGatesOf(plain).map(({ id }) => id)).toEqual(['invoke'])
+    expect(reachGateOf(plain, null)).toBeUndefined()
+  })
+
+  it('is there for commands only where the gate tells targets apart, over the one the command names', () => {
+    const REACH = { id: REACH_GATE, title: '连', default: 'ask', targeted: true } as const
+    const releases = [undefined, { gate: 'read', under: 'write' }]
+    const tool = gated([READ, WRITE, REACH], releases)
+    expect(reachGateOf(tool, 'shell')).toEqual({ gate: REACH, under: WRITE })
+    expect(reachGateOf(tool, 'read')).toEqual({ gate: REACH })
+    expect(reachGateOf(tool, 'missing')).toEqual({ gate: REACH })
+    const { targeted: _apart, ...whole } = REACH
+    expect(reachGateOf(gated([READ, WRITE, whole], releases), 'shell')).toBeUndefined()
+    expect(
+      reachGateOf(gated([{ ...READ, targeted: true }, WRITE], releases), 'shell'),
+    ).toBeUndefined()
+  })
+
+  it('may bring known targets only where it tells targets apart and nothing holds it below', () => {
+    const reach = { id: REACH_GATE, title: '连', default: 'ask', known: ['a.example:443'] }
+    const judged = (gate: object) => judgeToolDefinition(gated([gate], []))
+    expect(judged({ ...reach, targeted: true })).toHaveProperty('ok')
+    for (const gate of [reach, { ...reach, targeted: true, ceiling: 'ask' }])
+      expect(judged(gate)).toMatchObject({ failure: { reason: 'nothing-to-know-of' } })
   })
 })

@@ -1,3 +1,4 @@
+import { noSandbox } from '../support/tool-places.ts'
 import { describe, expect, it } from 'vitest'
 import { writeJsonText } from '@omne-harness/json-text'
 import { IMPLICIT_TOOL_GATE, type ToolCatalog } from '@omne-harness/tool-contract'
@@ -72,6 +73,7 @@ function withFunctionTool(world: World) {
     },
   } as LocalToolCatalogViewSource<unknown>
   return createToolActionResolution({
+    places: noSandbox,
     release: () => release,
     catalog: () => catalog,
     view: () => view,
@@ -96,6 +98,7 @@ describe('the action a tool call performs', () => {
     try {
       let inspected = 0
       const resolution = createToolActionResolution({
+        places: noSandbox,
         release: () => world.release,
         catalog: () => ({
           ...world.catalog,
@@ -144,6 +147,7 @@ describe('the action a tool call performs', () => {
     const world = await forwardWorld()
     try {
       const resolution = createToolActionResolution({
+        places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
         view: () => world.view,
@@ -319,7 +323,12 @@ describe('the reason a Tools call that carries no valid target is an argument er
 
 describe('the label a person reads on a release card', () => {
   const labelingOf = (world: World, release: () => World['release'] = () => world.release) =>
-    createToolCallLabeling({ release, catalog: () => world.catalog, view: () => world.view })
+    createToolCallLabeling({
+      places: noSandbox,
+      release,
+      catalog: () => world.catalog,
+      view: () => world.view,
+    })
   const judged = (world: World) => {
     const echo = world.request('ToyEcho').availability
     if (echo.kind !== 'available') throw new Error('fixture ToyEcho unavailable')
@@ -363,6 +372,7 @@ describe('the label a person reads on a release card', () => {
       const effectiveArguments = call({ script: 'ls' })
       const given = { kind: 'detail', rows: [{ label: '命令', value: 'ls' }] } as const
       const labeling = createToolCallLabeling({
+        places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
         view: () => world.view,
@@ -391,6 +401,7 @@ describe('the label a person reads on a release card', () => {
         },
       ])
       const throwing = createToolCallLabeling({
+        places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
         view: () => world.view,
@@ -414,6 +425,7 @@ describe('the label a person reads on a release card', () => {
     const world = await forwardWorld()
     try {
       const resolution = createToolActionResolution({
+        places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
         view: () => world.view,
@@ -461,6 +473,7 @@ describe('the label a person reads on a release card', () => {
         rows: [{ label: '接收地址', value: 'https://A.test' }],
       } as const
       const targets = createToolCallLabeling({
+        places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
         view: () => world.view,
@@ -630,6 +643,7 @@ describe('a Tools call whose carrier or target cannot be resolved now', () => {
       const world = await forwardWorld()
       try {
         const resolution = createToolActionResolution({
+          places: noSandbox,
           release: () => world.release,
           catalog: () => world.catalog,
           view: () => world.view,
@@ -659,6 +673,7 @@ describe('a Tools call whose carrier or target cannot be resolved now', () => {
     try {
       const down = { kind: 'unavailable', dependency: 'catalog', diagnostic: 'down' } as const
       const resolution = createToolActionResolution({
+        places: noSandbox,
         release: () => world.release,
         catalog: () => ({
           ...world.catalog,
@@ -685,6 +700,7 @@ describe('a Tools call whose carrier or target cannot be resolved now', () => {
     const world = await forwardWorld()
     try {
       const resolution = createToolActionResolution({
+        places: noSandbox,
         release: () => world.release,
         catalog: () => ({
           ...world.catalog,
@@ -715,6 +731,7 @@ describe('a Tools call whose carrier or target cannot be resolved now', () => {
     const world = await forwardWorld()
     try {
       const resolution = createToolActionResolution({
+        places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
         view: () => world.view,
@@ -739,6 +756,7 @@ describe('a Tools call whose carrier or target cannot be resolved now', () => {
     const world = await forwardWorld()
     try {
       const resolution = createToolActionResolution({
+        places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
         view: () => world.view,
@@ -765,7 +783,7 @@ describe('a Tools call whose carrier or target cannot be resolved now', () => {
           effectiveArguments: '{"command":"execute","params":{"script":"ls"}}',
         }),
       ).toMatchObject({
-        ok: { kind: 'argument-error', gate: { kind: 'gate', gate: { id: 'run' } } },
+        ok: { kind: 'argument-error', gate: { kind: 'gate', gate: { id: 'host' } } },
       })
       expect(await resolve(toolsCall(world, { command: 'info' }))).toEqual({
         ok: {
@@ -791,6 +809,7 @@ describe('a Tools call whose carrier or target cannot be resolved now', () => {
     const world = await forwardWorld()
     try {
       const resolution = createToolActionResolution({
+        places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
         view: () => ({
@@ -838,6 +857,7 @@ describe('a Tools call whose carrier or target cannot be resolved now', () => {
       if (echo.kind !== 'available') throw new Error('fixture ToyEcho unavailable')
       const label = (catalog: () => ToolCatalog<unknown> | undefined) =>
         createToolCallLabeling({
+          places: noSandbox,
           release: () => world.release,
           catalog,
           view: () => world.view,

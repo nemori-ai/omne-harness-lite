@@ -76,7 +76,11 @@ const ASKER_GRAPH = JSON.stringify({
     take: { kind: 'take', exits: { taken: { to: 'run' } } },
     run: toolNode(
       'Shell',
-      { command: 'execute', intent: 'say it is done', params: { script: 'echo program-done' } },
+      {
+        command: 'execute',
+        intent: 'say it is done',
+        params: { script: 'echo program-done', outside: 'host' },
+      },
       'ran',
     ),
     end: finishing(

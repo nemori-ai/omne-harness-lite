@@ -4,6 +4,7 @@ import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import { toolToolsPoint } from '@omne-harness/tool-cordis-contract/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
+  scriptConstructionOf,
   scriptToolImpact,
   scriptToolPlace,
   type ScriptToolLoad,
@@ -50,7 +51,15 @@ export function toolEffectOf(ctx: Context, deployed: (name: string) => boolean):
               : { failure: { kind: 'invalid-package' as const, reason: NOT_A_DIRECTORY } }
         const refused =
           judged !== undefined && 'failure' in judged ? rejectionText(judged.failure) : null
-        const told = scriptToolImpact(POINT, { name, deployed: deployed(name), refused })
+        const made =
+          judged !== undefined && 'ok' in judged ? scriptConstructionOf(judged.ok.body) : undefined
+        const connects = made !== undefined && 'ok' in made ? made.ok.connects : []
+        const told = scriptToolImpact(POINT, {
+          name,
+          deployed: deployed(name),
+          refused,
+          connects,
+        })
         return { kind: 'changes', ...told, loads: null }
       },
     },

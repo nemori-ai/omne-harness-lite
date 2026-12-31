@@ -42,7 +42,7 @@ const LOGS_AS_IT_GOES = [
 // The program is refused one call and goes on to the next: what it was told is what it returns.
 const ONE_REFUSED = [
   'let shell',
-  'try { shell = (await Shell.execute({ script: "echo never-done" })).stdout }',
+  'try { shell = (await Shell.execute({ script: "echo never-done", outside: "host" })).stdout }',
   'catch (error) { shell = { kind: error.kind, effect: error.effect, message: String(error.message) } }',
   'const a = await Files.read({ path: "a.txt" })',
   'return { shell, read: a.text }',

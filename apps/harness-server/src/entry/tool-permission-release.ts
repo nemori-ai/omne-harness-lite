@@ -4,6 +4,7 @@ import { projectPermissionSettings, type PermissionDefinition } from '@omne-harn
 import { canonicalDigest } from '@omne-harness/tool/digest'
 import {
   commandGatesOf,
+  reachGateOf,
   toolGatesOf,
   type Adoption,
   type ToolDefinition,
@@ -33,6 +34,7 @@ export const releasedGateSchema = z.strictObject({
   default: z.enum(['deny', 'ask', 'auto']),
   ceiling: z.enum(['ask', 'deny']).optional(),
   targeted: z.literal(true).exactOptional(),
+  known: z.array(z.string().min(1)).min(1).readonly().exactOptional(),
   refusedFor: z.literal('session').exactOptional(),
   commands: z.array(z.string().min(1)),
 })
@@ -47,7 +49,9 @@ export function releasedGatesOf(
   named: readonly string[],
 ): ReleasedGate[] {
   const commands = definition.kind === 'commands' ? definition.commands.map(c => c.name) : [null]
-  return toolGatesOf(definition).flatMap(gate => {
+  const reach = definition.kind === 'function' ? reachGateOf(definition, null)?.gate : undefined
+  return toolGatesOf(definition).flatMap(({ on: _layers, ...gate }) => {
+    if (gate.id === reach?.id) return [{ ...gate, commands: [] }]
     const own = commands.filter(command =>
       commandGatesOf(definition, command, named).some(
         found => found.kind === 'gate' && found.gate.id === gate.id,
@@ -67,10 +71,14 @@ function gatePolicy(name: string, gate: ReleasedGate) {
       : ` ${commands.join('、')} ${commands.length === 1 ? '这条命令' : '这几条命令'}`
   return gateRules({
     title: `${name}：${gate.title}`,
-    description: `管 ${name} 的${covers}。`,
+    description:
+      gate.targeted === true && commands.length === 0
+        ? `管 ${name} 起的程序能连哪里。`
+        : `管 ${name} 的${covers}。`,
     default: gate.default,
     ...(gate.ceiling === undefined ? {} : { ceiling: gate.ceiling }),
     ...(gate.targeted === undefined ? {} : { targeted: gate.targeted }),
+    ...(gate.known === undefined ? {} : { known: gate.known }),
   })
 }
 
@@ -102,7 +110,7 @@ function valuesUnder(ceiling: ReleasedGate['ceiling']) {
 }
 
 export function gateRules(
-  gate: Pick<ReleasedGate, 'title' | 'default' | 'ceiling' | 'targeted'> & {
+  gate: Pick<ReleasedGate, 'title' | 'default' | 'ceiling' | 'targeted' | 'known'> & {
     description: string
     standing?: true
   },
@@ -124,7 +132,11 @@ export function gateRules(
       strictOrder: ids,
       distances: ids.map((_, row) => ids.map((_, column) => Math.abs(row - column))),
     },
-    defaultRule: { pick: gate.default, allowedSet: null },
+    defaultRule: {
+      pick: gate.default,
+      allowedSet: null,
+      ...(gate.known && { targets: gate.known.map(target => ({ target, pick: 'auto' })) }),
+    },
     ...(gate.targeted === undefined ? {} : { targeted: gate.targeted }),
     effects: ids.map(value => ({ value, effect: GATE_EFFECTS[value] })),
     interpretationRef: PERMISSION_INTERPRETATION,
