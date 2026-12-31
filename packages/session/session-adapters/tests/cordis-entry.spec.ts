@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('cordis entry exports the production plugins that have landed', async () => {
-  const cordis = (await import('@omne-harness/session-adapters/cordis')) as Record<string, unknown>
+const cordisEntry = await import('@omne-harness/session-adapters/cordis')
+
+it('cordis entry exports the production plugins that have landed', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
     'BACKGROUND_CALLS_COMPONENT',
     'BACKGROUND_OUTCOME_SOURCE',

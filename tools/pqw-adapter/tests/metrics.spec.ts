@@ -13,6 +13,7 @@ import {
   type MemberReading,
   type PqwFunction,
 } from '../src/metrics.ts'
+import type { Guard } from '../src/guards.ts'
 import { CONFIG, changedMember, recorder, scratch, valueOf, writeJson } from './support.ts'
 
 it('runs the fast tier by default and both tiers for the full-run scale', () => {
@@ -88,6 +89,7 @@ const context = (outDir: string, exec: ReturnType<typeof recorder>['exec'], full
   config: CONFIG,
   outDir,
   workers: 2,
+  guards: [] as readonly Guard[],
   exec,
 })
 
@@ -194,6 +196,115 @@ it('skips coverage for a member without tests and reports a failed metrics.mjs c
   expect(reading.error).toBe('metrics.mjs 退出 2：typescript 找不到')
 })
 
+it('runs no tier for a member whose sources did not change, and still asks metrics.mjs about its tests', async () => {
+  for (const file of [
+    'tests/a.spec.ts',
+    'SPEC.md',
+    'src/a.json',
+    'src/a.d.ts',
+    'scripts/src/a.ts',
+  ]) {
+    const { calls, exec } = recorder(command => {
+      writeJson(valueOf(command.args, '--json') ?? '', pqwResult)
+      return {}
+    })
+    const reading = await measureMember(
+      changedMember('tools/t', { files: [`tools/t/${file}`] }),
+      context(scratch(), exec, true),
+    )
+    expect(calls.map(call => call.command)).toEqual([process.execPath])
+    expect(calls[0]?.args).not.toContain('--lcov')
+    expect(reading).toMatchObject({ failedTiers: [], untested: false, result: pqwResult })
+  }
+})
+
+it('names the members it ran no coverage for because their sources did not change', () => {
+  const lines = metricsSummary(
+    [clean([])],
+    {
+      members: [
+        changedMember('m/a'),
+        changedMember('m/b', { files: ['m/b/tests/b.spec.ts'] }),
+        changedMember('m/c', { files: ['m/c/SPEC.md'] }),
+        changedMember('m/d', { files: ['m/d/SPEC.md'], testable: false }),
+      ],
+      outside: [],
+    },
+    { base: 'b', head: 'h', dirty: false, full: false, config: CONFIG },
+  )
+  expect(lines[1]).toBe('范围：改动成员 4 个（没改源码、没跑覆盖率：m/b、m/c）、改动函数 0 个')
+})
+
+it('runs the tests that guard a changed file where they live, and reads their coverage as that of the file', async () => {
+  const out = scratch()
+  const guard: Guard = {
+    files: ['m/core/src/a.ts', 'm/core/src/untouched.ts'],
+    member: 'm/host',
+    tier: 'slow',
+    tests: ['m/host/tests/a.spec.ts', 'm/host/tests/b.spec.ts'],
+  }
+  const { calls, exec } = recorder(command => {
+    if (command.command === 'pnpm') {
+      const dir =
+        command.args.find(a => a.startsWith('--coverage.reportsDirectory='))?.split('=')[1] ?? ''
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(
+        join(dir, 'lcov.info'),
+        command.cwd.endsWith('m/host')
+          ? record('../core/src/a.ts', [1, 1]) +
+              record('../core/src/b.ts', [1]) +
+              record('src/a.ts', [9])
+          : record('src/a.ts', [0, 0]) + record('src/b.ts', [0]),
+      )
+      return {}
+    }
+    writeJson(valueOf(command.args, '--json') ?? '', pqwResult)
+    return {}
+  })
+  const reading = await measureMember(changedMember('m/core'), {
+    ...context(out, exec),
+    guards: [guard],
+  })
+  expect(calls.map(call => call.cwd)).toEqual(['/repo/m/core', '/repo/m/host', '/repo'])
+  const args = calls[1]?.args ?? []
+  expect(valueOf(args, '--mode')).toBe('slow')
+  expect(args.slice(-2)).toEqual(['tests/a.spec.ts', 'tests/b.spec.ts'])
+  expect(args).toContain('--coverage.allowExternal')
+  expect(args).toContain('--coverage.include=**/m/core/dist/**/*.js')
+  const [own, guarded] = (valueOf(calls[2]?.args ?? [], '--lcov') ?? '').split(',')
+  expect(readFileSync(own ?? '', 'utf8')).toBe(record('src/b.ts', [0]))
+  expect(readFileSync(guarded ?? '', 'utf8')).toBe(record('src/a.ts', [1, 1]))
+  expect(reading.failedTiers).toEqual([])
+})
+
+it('leaves a guard alone when none of its files changed, and names one whose tests did not pass', async () => {
+  const guard: Guard = {
+    files: ['m/core/src/a.ts'],
+    member: 'm/host',
+    tier: 'fast',
+    tests: ['m/host/tests/a.spec.ts'],
+  }
+  const { calls, exec } = recorder(command => {
+    if (command.command === 'pnpm') return { code: 1 }
+    writeJson(valueOf(command.args, '--json') ?? '', pqwResult)
+    return {}
+  })
+  const guards = [guard]
+  await measureMember(changedMember('m/core', { files: ['m/core/src/b.ts'] }), {
+    ...context(scratch(), exec),
+    guards,
+  })
+  expect(calls.map(call => call.cwd)).toEqual(['/repo/m/core', '/repo'])
+  const reading = await measureMember(changedMember('m/core'), {
+    ...context(scratch(), exec),
+    guards,
+  })
+  expect(reading.failedTiers.slice(2)).toEqual([
+    '守护用例 m/host fast 退出 1',
+    '守护用例 m/host fast 没有写出 lcov',
+  ])
+})
+
 const fn = (name: string, worse: boolean): PqwFunction => ({
   name,
   path: `m/src/${name}.ts`,
@@ -284,7 +395,7 @@ it('names each kind of problem on its own line, in the order tests, no test scri
     { base: 'b', head: 'h', dirty: false, full: false, config: CONFIG },
   )
   expect(lines.slice(4, -1)).toEqual([
-    '覆盖率那趟测试没通过：m/t（fast 退出 1，slow 退出 2）',
+    '覆盖率那趟有问题：m/t（fast 退出 1，slow 退出 2）',
     '没有 test 脚本、CRAP 记无覆盖：m/u',
     '读数失败：m/e（metrics.mjs 退出 2）',
   ])
@@ -350,7 +461,16 @@ it('passes no lcov to metrics.mjs when the coverage run wrote none, and names a 
   })
   const reading = await measureMember(changedMember('tools/t'), context(scratch(), exec))
   expect(calls[1]?.args).not.toContain('--lcov')
-  expect(reading.failedTiers).toEqual(['fast 退出 信号'])
+  expect(reading.failedTiers).toEqual(['fast 退出 信号', 'fast 没有写出 lcov'])
+})
+
+it('names a tier that passed without writing its lcov, so an empty CRAP column has a stated reason', async () => {
+  const { exec } = recorder(command => {
+    if (command.command !== 'pnpm') writeJson(valueOf(command.args, '--json') ?? '', pqwResult)
+    return {}
+  })
+  const reading = await measureMember(changedMember('tools/t'), context(scratch(), exec))
+  expect(reading.failedTiers).toEqual(['fast 没有写出 lcov'])
 })
 
 it('reports a failed metrics.mjs call even when an earlier JSON is still in the output directory', async () => {
@@ -418,7 +538,7 @@ it('counts a reading that has only an error as no functions and no counts, and l
   expect(lines[1]).toBe('范围：改动成员 0 个、改动函数 0 个')
   expect(lines.slice(3)).toEqual([
     '无断言用例 0 个；未覆盖的改动文件 0 个；覆盖率警告 0 条',
-    '覆盖率那趟测试没通过：m/a（fast 退出 1）、m/b（slow 退出 3）',
+    '覆盖率那趟有问题：m/a（fast 退出 1）、m/b（slow 退出 3）',
     '没有 test 脚本、CRAP 记无覆盖：m/a、m/b',
     '读数失败：m/a（x 退出 2）；m/b（y 退出 4）',
     expect.stringMatching(/^限制：/),

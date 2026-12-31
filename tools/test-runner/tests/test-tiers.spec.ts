@@ -193,11 +193,17 @@ describe('根上的分层定义', () => {
       ],
       exclude: [...VITEST_DEFAULT_EXCLUDE, ARCHIVE_EXCLUDE],
       testTimeout: FAST_TEST_TIMEOUT_MS,
+      hookTimeout: SLOW_TEST_TIMEOUT_MS,
       typecheck: { exclude: [...VITEST_DEFAULT_EXCLUDE, ARCHIVE_EXCLUDE] },
       setupFiles: [],
     })
     expect(FAST_TEST_TIMEOUT_MS).toBe(15_000)
     expect(testTiers('test', {}, REPOSITORY, PLAIN)).toEqual(tiers)
+  })
+
+  it('准备与收尾的时限跟着这一层的用例走，不用 vitest 缺省的 10 秒', () => {
+    expect(testTiers('fast', {}, REPOSITORY, PLAIN).hookTimeout).toBe(FAST_TEST_TIMEOUT_MS)
+    expect(testTiers('slow', {}, REPOSITORY, PLAIN).hookTimeout).toBe(SLOW_TEST_TIMEOUT_MS)
   })
 
   it('快层滤掉 slow，慢层只留 slow；两层都允许一个测试也不剩、都开 preParse', () => {
@@ -560,6 +566,34 @@ describe('真起 vitest：各层跑了什么、导入了什么', { timeout: 60_0
     const result = vitest(root, 'slow')
     expect(result.status, result.output).toBe(0)
     expect(result.passed).toEqual(['单条归慢', '整文件归慢'])
+  })
+
+  it('条件写成 skipIf 时整份选不中，写进 skip 选项时选中并在运行时判', () => {
+    const conditions = project({
+      'chained.spec.ts': [
+        ...MARK('chained'),
+        "test.skipIf(false)('条件写在链上', () => {})",
+        "describe.runIf(true)('一组', () => { test('条件写在组上', () => {}) })",
+      ].join('\n'),
+      'option.spec.ts': [
+        ...MARK('option'),
+        "test('条件为假', { skip: process.platform === '' }, () => {})",
+        "test.each([1])('展开的 %s', { skip: process.platform === '' }, () => {})",
+        "describe('跳过的一组', { skip: process.platform !== '' }, () => {",
+        "  test('条件为真', () => { throw new Error('ran') })",
+        '})',
+      ].join('\n'),
+    })
+    expect(vitest(conditions, '').passed).toEqual([
+      '展开的 1',
+      '条件为假',
+      '条件写在组上',
+      '条件写在链上',
+    ])
+    const fast = vitest(conditions, 'fast')
+    expect(fast.status, fast.output).toBe(0)
+    expect(fast.imported).toEqual(['option'])
+    expect(fast.passed).toEqual(['展开的 1', '条件为假'])
   })
 
   it('没有慢测试的项目在慢层下退出 0', () => {

@@ -56,8 +56,13 @@ async function phases(window) {
   say(`LISTEN ${listening()}`)
 
   // The utility process belongs to the app: killing it loses no login, the cookie is in the jar.
-  const utility = app.getAppMetrics().find(metric => metric.type === 'Utility')
-  process.kill(utility.pid, 'SIGKILL')
+  // Chromium runs utility processes of its own, the network service among them: the name tells ours.
+  const forwarding = app.getAppMetrics().find(metric => metric.name === 'omne-forwarding')
+  if (forwarding === undefined)
+    throw new Error(
+      `no omne-forwarding process: ${JSON.stringify(app.getAppMetrics().map(({ type, name }) => [type, name]))}`,
+    )
+  process.kill(forwarding.pid, 'SIGKILL')
   say(`PHASE utility-restart ${await contents.executeJavaScript(standing)}`)
 
   await contents.executeJavaScript(leaveOpen)

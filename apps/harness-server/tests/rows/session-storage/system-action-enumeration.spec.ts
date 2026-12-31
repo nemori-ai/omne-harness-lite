@@ -32,6 +32,7 @@ import { storageRow } from '../../../src/rows/storage/index.ts'
 import { createTrust } from '../../../src/trust.ts'
 import type { EntryEnv, EntryObjectModule, LifecyclePhase, RowId } from '../../../src/types.ts'
 import { accessPolicyRow, allowAll, declared, providerConfig } from '../storage/fixtures/tree.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 const SCANNER_RECORD = `maintenance-grant/${TENANT_DOMAIN_SCANNER_COMPONENT}`
 const END = '2027-01-01T00:00:00Z'
@@ -180,7 +181,7 @@ async function load(setup: Setup) {
     trust,
     rows: specs,
     entryObjects,
-    readinessTimeoutMs: 10_000,
+    readinessTimeoutMs: READINESS_TIMEOUT_MS,
     barrier: () => {},
   })
   disposers.push(async () => {

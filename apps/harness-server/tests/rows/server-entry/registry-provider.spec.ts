@@ -128,7 +128,7 @@ describe('server-entry row: the registry provider on the release tree', () => {
           expect(tree.scope.get(accessRegistryKey)).toBeDefined()
           const availability = openAvailability(tree.port)
           try {
-            await until(() => availability.frames.length >= 1, 'the snapshot', 10_000)
+            await until(() => availability.frames.length >= 1, 'the snapshot')
             expect(availability.frames[0]).toMatchObject({
               kind: 'snapshot',
               protocols: expect.arrayContaining([
@@ -139,11 +139,7 @@ describe('server-entry row: the registry provider on the release tree', () => {
             })
 
             const fiber = await loadProbe(tree.scope)
-            await until(
-              () => availability.frames.length >= 2,
-              'the change frame of the mount',
-              10_000,
-            )
+            await until(() => availability.frames.length >= 2, 'the change frame of the mount')
             expect(availability.frames[1]).toMatchObject({
               kind: 'change',
               added: [PROBE],
@@ -154,11 +150,7 @@ describe('server-entry row: the registry provider on the release tree', () => {
             expect(JSON.parse(mounted.body)).toEqual({ outcome: 'succeeded', body: {} })
 
             await fiber.dispose()
-            await until(
-              () => availability.frames.length >= 3,
-              'the change frame of the take-down',
-              10_000,
-            )
+            await until(() => availability.frames.length >= 3, 'the change frame of the take-down')
             expect(availability.frames[2]).toMatchObject({
               kind: 'change',
               added: [],

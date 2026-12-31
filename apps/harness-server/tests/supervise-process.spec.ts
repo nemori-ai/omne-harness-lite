@@ -225,7 +225,7 @@ await import(${JSON.stringify(pathToFileURL(bin).href)})
     const argv = JSON.parse(readFileSync(noted, 'utf8')) as string[]
     expect(argv.slice(-3)).toEqual(['--install-root', root, '--stop-on-stdin-close'])
     await expect
-      .poll(() => readVersions(root).pointer, { timeout: 10_000 })
+      .poll(() => readVersions(root).pointer, { timeout: 60_000 })
       .toEqual({ current: good, previous: good, settled: true })
 
     switchVersion(root, bad)

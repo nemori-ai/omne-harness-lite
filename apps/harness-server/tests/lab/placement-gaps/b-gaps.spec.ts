@@ -149,7 +149,14 @@ async function k312ObserveToolCallScenario(world: Placed): Promise<unknown> {
     }, 'tool call reference to appear in session diagnostics')
     const tenant = tenantOf(world.tenant)
     const tool = toolClient(world)
-    const liveCall = await tool['read-call']({ tenant, reference })
+    // The command runs a moment before its record says so.
+    let whileRunning: unknown = null
+    await until(async () => {
+      const read = await tool['read-call']({ tenant, reference })
+      if (read.outcome !== 'succeeded') return false
+      whileRunning = { outcome: read.outcome, phase: read.body.call.phase }
+      return read.body.call.phase === 'running'
+    }, 'the call to be read as running')
     writeFileSync(gatePath, '1')
     await until(async () => {
       const history = (await world.omne(['read-history', '--session', world.first])).stdout
@@ -169,10 +176,7 @@ async function k312ObserveToolCallScenario(world: Placed): Promise<unknown> {
       )
     }
     return {
-      whileRunning:
-        liveCall.outcome === 'succeeded'
-          ? { outcome: 'succeeded', phase: liveCall.body.call.phase }
-          : { outcome: liveCall.outcome },
+      whileRunning,
       observedFrames,
       observeEnding,
     }

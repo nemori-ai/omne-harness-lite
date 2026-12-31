@@ -66,7 +66,7 @@ describe('RunLifecycle P2 on the engine: the limit counts calls', () => {
     const landed = appendedTo(w)
     await w.createSession('lifecycle-rejected-counted')
     await w.accept('in-1', 'say something')
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['failed'])
     expect(failures(landed)).toMatchObject([{ kind: 'guard', limit: 'calls' }])
     expect(model.asked()).toBe(3)
@@ -84,7 +84,7 @@ describe('RunLifecycle P2 on the engine: the limit counts calls', () => {
     const landed = appendedTo(w)
     await w.createSession('lifecycle-fail-not-counted')
     await w.accept('in-1', 'read it')
-    await w.until(() => landed.some(entry => entry.kind === 'finished'), 30_000)
+    await w.until(() => landed.some(entry => entry.kind === 'finished'))
     expect(failures(landed)).toMatchObject([
       {
         kind: 'node-failed',
@@ -222,7 +222,7 @@ describe('RunLifecycle P6 on the engine: commits of a step', () => {
     const total = () => steps.reduce((sum, count) => sum + count, 0)
     const done = async () => {
       gate.resolve()
-      await w.until(() => w.endedRuns().length === 1, 30_000)
+      await w.until(() => w.endedRuns().length === 1)
       expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     }
     return { steps, actions, total, done }

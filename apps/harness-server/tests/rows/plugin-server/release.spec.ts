@@ -76,7 +76,7 @@ describe('the server loads what a tenant holds, on the release tree', () => {
 
         const made = await uploadPlugin(assets, tenant, 'tidy', { 'plugin.json': manifest('red') })
         if (made.outcome !== 'succeeded') throw new Error(JSON.stringify(made))
-        await until(() => labels(mine).length === 1, 'the label to be put', 20_000)
+        await until(() => labels(mine).length === 1, 'the label to be put')
         expect(labels(mine)).toMatchObject([
           { point: 'notes.labels', key: 'urgent', scope: mine, item: { colour: 'red' } },
         ])
@@ -95,7 +95,6 @@ describe('the server loads what a tenant holds, on the release tree', () => {
         await until(
           () => labels(mine)[0]?.item.colour === 'green',
           'the new version to replace the label',
-          20_000,
         )
         expect(labels(mine)).toHaveLength(1)
 
@@ -106,7 +105,7 @@ describe('the server loads what a tenant holds, on the release tree', () => {
           enabled: false,
         })
         expect(off.outcome).toBe('succeeded')
-        await until(() => labels(mine).length === 0, 'the label to leave', 20_000)
+        await until(() => labels(mine).length === 0, 'the label to leave')
         expect(states()?.has('tidy')).toBe(false)
         await point.dispose()
       })

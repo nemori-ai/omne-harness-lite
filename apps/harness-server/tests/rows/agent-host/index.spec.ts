@@ -42,6 +42,7 @@ import {
   type HostDoubles,
   type Inject,
 } from './doubles.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 const release: Array<() => Promise<void> | void> = []
 afterEach(async () => {
@@ -69,7 +70,7 @@ async function start(options: {
       ...(options.directory === true ? [declared(agentInstancesRow)] : []),
     ],
     entryObjects: options.omit === 'agentHostPrincipal' ? [] : [principalObject()],
-    readinessTimeoutMs: complete && options.config === undefined ? 10_000 : 1500,
+    readinessTimeoutMs: complete && options.config === undefined ? READINESS_TIMEOUT_MS : 1500,
   })
   release.push(() => tree.dispose())
   return { tree, doubles }

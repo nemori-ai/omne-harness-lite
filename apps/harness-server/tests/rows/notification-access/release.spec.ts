@@ -147,7 +147,7 @@ describe('notification and notification-access rows', () => {
 
           const watching = owner.observe()
           try {
-            await until(() => watching.frames.length >= 2, 'the opening frames', 10_000)
+            await until(() => watching.frames.length >= 2, 'the opening frames')
             const heard = watching.frames.length
 
             expect(await owner.call('send', POST)).toMatchObject({
@@ -155,7 +155,7 @@ describe('notification and notification-access rows', () => {
               outcome: 'succeeded',
               body: { recipients: [person] },
             })
-            await until(() => watching.frames.length > heard, 'a frame after the send', 10_000)
+            await until(() => watching.frames.length > heard, 'a frame after the send')
             expect(watching.frames.at(-1)).toEqual({ kind: 'changed', about: 'inbox' })
           } finally {
             watching.close()

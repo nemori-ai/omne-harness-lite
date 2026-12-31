@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('the Cordis entry gives the module, its parts and the four client points with their names', async () => {
-  const cordis = (await import('@omne-harness/canvas-ui/cordis')) as Record<string, unknown>
+const cordisEntry = await import('@omne-harness/canvas-ui/cordis')
+
+it('the Cordis entry gives the module, its parts and the four client points with their names', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
     'CANVAS_APP_RENDER',
     'CANVAS_BACK_ID',

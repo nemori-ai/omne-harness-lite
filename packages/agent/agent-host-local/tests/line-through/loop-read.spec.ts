@@ -56,7 +56,7 @@ async function ran(graph: LoopData, name: string, given: Partial<Parameters<type
   const landed = appendedTo(w)
   await w.createSession(`loop-read-${name}`)
   await w.accept('in-1', 'go')
-  await w.until(() => w.endedRuns().length === 1, 30_000)
+  await w.until(() => w.endedRuns().length === 1)
   return { w, landed }
 }
 

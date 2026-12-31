@@ -1,3 +1,4 @@
+import { RELEASE_ROWS } from '../support/release-rows.ts'
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { startModelGateway, type ModelGateway } from '../fixtures/model-gateway.ts'
@@ -221,11 +222,10 @@ export async function runR9Flow(): Promise<FlowRecord> {
     checks.push(
       check(
         1,
-        'the real tree is accepting with 155 real and 1 s0-double row',
+        'the real tree is accepting with every row real but one double',
         first?.startup?.['accepting'] === true &&
           first.startup['outcome'] === 'ready' &&
-          JSON.stringify(first.implementations) ===
-            JSON.stringify({ real: 155, 'contract-double': 0, 's0-double': 1 }) &&
+          JSON.stringify(first.implementations) === JSON.stringify(RELEASE_ROWS) &&
           first.pending.length === 0,
         `startup ${shortJson(first?.startup)}, impl ${shortJson(first?.implementations)}, not ACTIVE: ${(first?.pending ?? []).join(', ')}`,
       ),

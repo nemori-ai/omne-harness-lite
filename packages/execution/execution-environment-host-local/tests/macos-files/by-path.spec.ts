@@ -42,7 +42,7 @@ vi.mock('node:fs/promises', async original => {
 })
 
 /** Where no file is found by its number, so a directory is found by its path at every use of it. */
-describe.skipIf(process.platform !== 'darwin')('a directory held open on ExFAT', () => {
+describe('a directory held open on ExFAT', { skip: process.platform !== 'darwin' }, () => {
   let volume: Awaited<ReturnType<typeof volumeOf>> | undefined
   let base: string
   let held: HeldDirectory

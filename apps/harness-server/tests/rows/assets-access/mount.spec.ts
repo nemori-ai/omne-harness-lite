@@ -107,7 +107,7 @@ describe('assets-access row', () => {
       const exitCode = await onReleaseTree({ script: toolCallsThenText(() => []) }, async tree => {
         const availability = openAvailability(tree.port)
         try {
-          await until(() => availability.frames.length >= 1, 'the snapshot', 10_000)
+          await until(() => availability.frames.length >= 1, 'the snapshot')
           expect(availability.frames[0]?.protocols).toContainEqual({ name: 'assets', major: 1 })
         } finally {
           availability.close()

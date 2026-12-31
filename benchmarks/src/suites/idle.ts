@@ -43,7 +43,7 @@ async function runIdle(place: Parameters<Suite['measure']>[1], tier: Tier): Prom
     for (let index = 0; index < tier.tenants; index += 1) {
       const directory = join(place.dataDirectory, `client-${String(index)}`)
       mkdirSync(directory, { recursive: true })
-      const client = clientOf({ root: place.root, directory, server: lab.server })
+      const client = clientOf({ root: place.root, directory, lab })
       const session = await client.session()
       await client.answered(session, await client.send(session, inputOf(1, SHAPE)), ROUND_MS)
     }

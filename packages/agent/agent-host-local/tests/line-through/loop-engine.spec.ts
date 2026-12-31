@@ -615,7 +615,7 @@ describe('a session that chose a loop', () => {
     await w.until(async () => {
       const read = await journal.loadLoop({ ...w.agentAccess, execution })
       return 'failure' in read && read.failure.kind === 'terminal'
-    }, 15_000)
+    })
     expect(landed).toMatchObject([
       { kind: 'agent-member', point: 'after_terminal', index: 0 },
       { kind: 'agent-passed', point: 'after_terminal', outcome: 'go' },

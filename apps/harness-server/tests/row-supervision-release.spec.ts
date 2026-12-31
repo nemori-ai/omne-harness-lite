@@ -1,3 +1,5 @@
+// @module-tag slow
+// Slow: it starts the whole release tree and waits for its exit.
 import type { Fiber } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import { until } from './support/listening.ts'
@@ -21,7 +23,7 @@ describe('发行树：运行中一行没了（C21）', () => {
         records = tree.records
         expect(of(tree, 'row-supervision')).toEqual([])
         await rowFiber(tree, 'usage-access').dispose()
-        await until(() => of(tree, 'shutdown-result').length > 0, 'the shutdown report', 20_000)
+        await until(() => of(tree, 'shutdown-result').length > 0, 'the shutdown report')
       },
     )
     const kinds = (kind: string) => records.filter(record => record.kind === kind)

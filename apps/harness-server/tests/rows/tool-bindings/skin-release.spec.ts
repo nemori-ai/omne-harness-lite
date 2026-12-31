@@ -117,7 +117,7 @@ describe('a skin with an image, made by an agent on the release tree', () => {
             frames.push(next.value)
           }
         })()
-        await until(() => frames.length >= 1, 'the first frame', 10_000)
+        await until(() => frames.length >= 1, 'the first frame')
         const told = await plugins['report-loaded']({
           tenant,
           client: 'desktop-1',
@@ -184,7 +184,7 @@ describe('a skin with an image, made by an agent on the release tree', () => {
         expect(published).toContain('done OmneExtensions publish')
         expect(published).toMatch(/"id":"op-skin-1".*"changed":true,"enabled":true/u)
 
-        await until(async () => (await wanted()).length === 1, 'the client to be told', 15_000)
+        await until(async () => (await wanted()).length === 1, 'the client to be told')
         const [held] = await wanted()
         expect(held?.name).toBe('sea')
         expect(JSON.parse(held!.manifest)).toMatchObject({ kind: 'skin', name: 'sea' })
@@ -216,10 +216,10 @@ describe('a skin with an image, made by an agent on the release tree', () => {
 
         const off = await ask([extensions('disable', { id: 'op-skin-3', ...SEA })])
         expect(off).toContain('done OmneExtensions disable')
-        await until(async () => (await wanted()).length === 0, 'the skin to be taken away', 15_000)
+        await until(async () => (await wanted()).length === 0, 'the skin to be taken away')
         const on = await ask([extensions('enable', { id: 'op-skin-4', ...SEA })])
         expect(on).toContain('done OmneExtensions enable')
-        await until(async () => (await wanted()).length === 1, 'the skin to come back', 15_000)
+        await until(async () => (await wanted()).length === 1, 'the skin to come back')
 
         watching.abort()
         await pumping.catch(() => undefined)

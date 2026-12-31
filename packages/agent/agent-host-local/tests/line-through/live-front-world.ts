@@ -316,5 +316,5 @@ export const settle = () => new Promise(resolve => setTimeout(resolve, 1_000))
 export async function pickedUp(front: Front, said: LoopData = {}) {
   const { w, double } = front
   await give(w, 'leg-1', 'live.leg', 'Call', said)
-  await w.until(() => double.calls().length === 1, 30_000)
+  await w.until(() => double.calls().length === 1)
 }

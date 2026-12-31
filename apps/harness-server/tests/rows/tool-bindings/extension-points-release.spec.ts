@@ -247,7 +247,6 @@ describe('OmneExtensionPoints on the release tree', () => {
         await until(
           async () => (await ask('points: client tree')).includes('none connected'),
           'the client to be gone',
-          30_000,
         )
 
         expect(

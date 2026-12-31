@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { operationId } from '@omne-harness/session-contract/testing'
 import { intakeAccess, ok } from './world.ts'
 import { replyText, openW2World, type W2World } from './w2-world.ts'
-import { loopJournal } from './loop-world.ts'
+import { appendedTo } from './loop-world.ts'
 
 const worlds: W2World[] = []
 afterEach(async () => {
@@ -28,17 +28,18 @@ async function openHeld(holds: readonly Promise<void>[]): Promise<W2World> {
   return w
 }
 
-// The execution of the Run a control cancelled, once the model call it waited for is let go.
+// How the execution of the Run a control cancelled ends, once the model call it waited for is let go. A record that
+// has ended is settled and released soon after, so the end is taken as it lands, not read back.
 async function endOf(w: W2World, release: () => void, control: () => Promise<unknown>) {
-  const execution = await w.execution()
+  const landed = appendedTo(w)
   await control()
   release()
-  const state = async () => ok(await loopJournal(w).loadLoop({ ...w.agentAccess, execution })).state
-  await w.until(async () => (await state()).kind === 'ended').catch(() => undefined)
-  return state()
+  const ends = () => landed.filter(entry => entry.kind === 'finished')
+  await w.until(() => ends().length > 0)
+  return ends()
 }
 
-const CANCELLED = { kind: 'ended', conclusion: { kind: 'cancelled' } }
+const CANCELLED = [{ kind: 'finished', outcome: { kind: 'cancelled' } }]
 
 describe('the execution of a Run that Session cancelled ends cancelled', () => {
   it('each Run cancelled by cancel-run ends, the second one of a session like the first', async () => {

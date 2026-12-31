@@ -13,6 +13,8 @@ import type { ToolState } from '@omne-harness/tool-contract'
 import { toolProtocol, type ToolProtocol } from '@omne-harness/tool-protocol'
 import { expect, it } from 'vitest'
 
+const cordisEntry = await import('@omne-harness/tool-access/cordis')
+
 class RecordingRegistry extends AccessRegistryService {
   readonly mounted: AccessContribution<ToolProtocol>[] = []
   readonly unmounted: AccessContribution<ToolProtocol>[] = []
@@ -65,8 +67,8 @@ async function assemble() {
   return { plugin, registry, contribution, read, remove: () => (present = false) }
 }
 
-it('the cordis entry gives the plugin factory and nothing else at run time', async () => {
-  const cordis = (await import('@omne-harness/tool-access/cordis')) as Record<string, unknown>
+it('the cordis entry gives the plugin factory and nothing else at run time', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis)).toEqual(['createToolAccessPlugin'])
 })
 

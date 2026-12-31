@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('the cordis entry gives the module factory, the example module, the two points and the place names', async () => {
-  const cordis = (await import('../src/cordis.tsx')) as Record<string, unknown>
+const cordisEntry = await import('../src/cordis.tsx')
+
+it('the cordis entry gives the module factory, the example module, the two points and the place names', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual(
     [
       'USAGE_IN_SESSION',

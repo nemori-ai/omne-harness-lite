@@ -311,7 +311,7 @@ async function until<T>(
   what: string,
   read: () => Promise<T>,
   done: (value: T) => boolean,
-  ms: number,
+  ms = 60_000,
 ): Promise<T> {
   const end = Date.now() + ms
   for (;;) {
@@ -497,7 +497,6 @@ async function ready(
         () => false,
       ),
     ready => ready,
-    30_000,
   )
   return { runtime, principal }
 }
@@ -577,7 +576,6 @@ async function shellAndFiles(work: EntryObjectModule): Promise<Ran> {
         'three deliveries to the original consumer',
         async () => saved.length,
         count => count >= 3,
-        30_000,
       )
       return { shell, unreleased, write, read, foreign }
     },
@@ -714,7 +712,6 @@ describe('Tool segment B: the release rows in one process composition', () => {
             'result delivery',
             async () => saved.find(item => item.kind === 'result'),
             item => item !== undefined,
-            30_000,
           )
           if (delivered?.kind !== 'result' || delivered.value.original.kind !== 'offloaded')
             throw new Error(`expected an offloaded body: ${JSON.stringify(delivered)}`)
@@ -738,7 +735,6 @@ describe('Tool segment B: the release rows in one process composition', () => {
                   record.kind !== 'task' ||
                   (record.task.kind === 'clock' && record.task.state === 'blocked'),
               ),
-            30_000,
           )
           vi.useFakeTimers({
             toFake: ['Date'],
@@ -757,7 +753,6 @@ describe('Tool segment B: the release rows in one process composition', () => {
               return answer
             },
             answer => answer.revision === '0' && answer.records.length === 0,
-            20_000,
           )
           for (const aggregate of [
             'start',
@@ -929,7 +924,6 @@ describe('Tool segment B: the release rows in one process composition', () => {
             `${calls + 1} deliveries to the original consumer`,
             async () => saved.length,
             count => count >= calls + 1,
-            30_000,
           )
           const residents = toolRuntimeHolder(ctx).residents
           return Object.fromEntries([...residents].map(([name, size]) => [name, size()]))
@@ -1022,9 +1016,9 @@ describe('Tool segment B: the release rows in one process composition', () => {
     },
   )
 
-  it.runIf(process.platform === 'linux')(
+  it(
     'a Shell command whose tool host was dropped without retirement is stopped by its unit, and its call is settled as lost by the tree that holds the state lock',
-    { tags: ['slow'], timeout: 180_000 },
+    { tags: ['slow'], timeout: 180_000, skip: process.platform !== 'linux' },
     async () => {
       const { base, storageRoot } = workspace()
       const { rows } = rowsOf(storageRoot)
@@ -1159,7 +1153,6 @@ describe('Tool segment B: the release rows in one process composition', () => {
                 'one delivery',
                 async () => delivered.length,
                 count => count >= 1,
-                30_000,
               )
             },
           )

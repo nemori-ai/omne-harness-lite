@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { freePort, killTree, runOmne, serverBin, testDistribution } from '../r9/support.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
+import { pollUntil } from '../support/poll.ts'
 
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'lab-quiet-')))
@@ -43,15 +44,6 @@ function lab(args: readonly string[], serverHome: string, input?: string) {
   return { child, ended, out: () => stdout, err: () => stderr }
 }
 
-async function until(holds: () => boolean | Promise<boolean>, what: string, ms = 60_000) {
-  const deadline = Date.now() + ms
-  while (Date.now() < deadline) {
-    if (await holds()) return
-    await new Promise(done => setTimeout(done, 200))
-  }
-  throw new Error(`timed out waiting for ${what}`)
-}
-
 type Readings = Readonly<{
   reads: readonly Readonly<{ domain: string; handler: string; read: number }>[]
   participants: readonly Readonly<{ domain: string; participant: string; committed: number }>[]
@@ -82,6 +74,8 @@ const SPEED = 60
 const SETTLE_MINUTES = 75
 const WINDOW_MINUTES = 75
 const realMs = (minutes: number): number => (minutes * 60_000) / SPEED
+/** Both waits, and what the rest takes on a busy machine: starting the processes and one round, 40 seconds on a quiet one. */
+const TEST_MS = realMs(SETTLE_MINUTES + WINDOW_MINUTES) + 300_000
 
 /** What still moves on a quiet instance, under the driver that moves it. Nothing does: a source found moving is fixed, not listed. */
 const STILL_MOVING: Readonly<Record<string, readonly string[]>> = {}
@@ -106,7 +100,7 @@ const SCRIPT = {
 describe('a quiet instance leaves its storage alone', () => {
   it.each([1, 2])(
     'reads and commits nothing over an hour and a quarter with %i worker(s), once a round with a tool call ended as long ago and nothing was asked since',
-    { tags: ['slow'], timeout: 300_000 },
+    { tags: ['slow'], timeout: TEST_MS },
     async workers => {
       const home = join(root, `home-w${String(workers)}`)
       const workspace = join(root, `workspace-w${String(workers)}`)
@@ -133,7 +127,7 @@ describe('a quiet instance leaves its storage alone', () => {
         ],
         home,
       )
-      await until(() => serving.out().includes('"accepting":true'), 'the lab to accept', 120_000)
+      await pollUntil('the lab accepts', serving.out, out => out.includes('"accepting":true'))
       expect(linesOf(serving.out(), 'startup-result')[0]).toMatchObject({
         profile: 'daemon',
         workers,
@@ -153,19 +147,21 @@ describe('a quiet instance leaves its storage alone', () => {
       const session = (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
       expect(session, created.stdout + created.stderr).not.toBe('')
       expect((await omne(['send-input', '--session', session, '--text', WORDS])).status).toBe(0)
-      await until(async () => {
-        const history = (await omne(['read-history', '--session', session])).stdout
-        return /run\.terminal: .* ended: completed/u.test(history)
-      }, 'the run to end')
+      await pollUntil(
+        'the run ends',
+        async () => (await omne(['read-history', '--session', session])).stdout,
+        history => /run\.terminal: .* ended: completed/u.test(history),
+      )
 
       const readings = async (): Promise<ReadonlyMap<string, number>> => {
         const before = linesOf(serving.out(), 'lab-storage').length
         serving.child.stdin?.write('readings\n')
-        await until(
-          () => linesOf(serving.out(), 'lab-storage').length > before,
+        const lines = await pollUntil(
           'the readings line',
+          () => linesOf(serving.out(), 'lab-storage'),
+          said => said.length > before,
         )
-        const line = linesOf(serving.out(), 'lab-storage')[before]
+        const line = lines[before]
         expect(line?.['ok']).toBe(true)
         return counted(line?.storage)
       }

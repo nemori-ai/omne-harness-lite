@@ -212,7 +212,7 @@ async function runTenants(place: Parameters<Suite['measure']>[1], tier: Tier): P
   const tenant = (name: string) => {
     const directory = join(place.dataDirectory, name)
     mkdirSync(directory, { recursive: true })
-    return { directory, client: clientOf({ root: place.root, directory, server: lab.server }) }
+    return { directory, client: clientOf({ root: place.root, directory, lab }) }
   }
   const roundsFrom = (first: number): number[] =>
     Array.from({ length: tier.rounds }, (_, index) => first + index)

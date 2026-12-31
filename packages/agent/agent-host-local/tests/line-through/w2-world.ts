@@ -408,8 +408,10 @@ export async function openW2World(options: W2Options) {
   let recorder: StageRecorder | null = null
 
   let roundsComplete = 0
-  const answeredTerminals = new Set<string>()
   const endedRuns: { run: string; execution: AgentExecutionId; outcome: string }[] = []
+  // A Run reads as ended from the moment its commit is stored, a little before that commit answers and `endedRuns`
+  // takes it. The readers of the last terminal wait here, so whoever read an end finds it in `endedRuns`.
+  let endsRecorded: Promise<unknown> = Promise.resolve()
   let afterSave: () => void = () => undefined
   const observe = (event: unknown): void => {
     if ((event as { kind?: string }).kind === 'round-complete') roundsComplete += 1
@@ -521,23 +523,24 @@ export async function openW2World(options: W2Options) {
     },
     wrapTransactions: port => ({
       ...port,
-      commitLog: async value => {
+      commitLog: value => {
         const commit = port.commitLog
         if (commit === undefined) throw new Error('the Session transactions offer no commitLog')
-        const answer = await commit.call(port, value)
-        counters.ad02Commit('ok' in answer)
         const ended = value.observation.consequences.find(
           consequence => consequence.kind === 'ended',
         )
-        if ('ok' in answer && ended !== undefined) {
-          answeredTerminals.add(String(value.observation.run))
-          endedRuns.push({
-            run: String(value.observation.run),
-            execution: executionOf(value.observation.execution),
-            outcome: ended.outcome,
-          })
-        }
-        return answer
+        const answered = commit.call(port, value).then(answer => {
+          counters.ad02Commit('ok' in answer)
+          if ('ok' in answer && ended !== undefined)
+            endedRuns.push({
+              run: String(value.observation.run),
+              execution: executionOf(value.observation.execution),
+              outcome: ended.outcome,
+            })
+          return answer
+        })
+        if (ended !== undefined) endsRecorded = Promise.allSettled([endsRecorded, answered])
+        return answered
       },
     }),
     wrapProvider: provider => {
@@ -968,14 +971,19 @@ export async function openW2World(options: W2Options) {
     )
   }
 
-  async function lastTerminal(): Promise<string | null> {
+  async function terminalOf() {
     const { run } = ok(await w.probe.readWork(intakeAccess))
-    return run.kind === 'terminal' ? String(run.terminal.run) : null
+    await endsRecorded
+    return run.kind === 'terminal' ? run.terminal : null
+  }
+
+  async function lastTerminal(): Promise<string | null> {
+    const terminal = await terminalOf()
+    return terminal === null ? null : String(terminal.run)
   }
 
   async function lastOutcome(): Promise<string | null> {
-    const { run } = ok(await w.probe.readWork(intakeAccess))
-    return run.kind === 'terminal' ? run.terminal.outcome : null
+    return (await terminalOf())?.outcome ?? null
   }
 
   async function settled(who: AgentExecutionId): Promise<boolean> {
@@ -1086,7 +1094,7 @@ export async function openW2World(options: W2Options) {
       await accept(`in-${round}`, body)
       await until(async () => {
         const ended = await lastTerminal()
-        return ended !== null && ended !== before && answeredTerminals.has(ended)
+        return ended !== null && ended !== before && endedRuns.some(({ run }) => run === ended)
       }, ms)
       if (through === 'settled') {
         const ended = endedRuns.at(-1)

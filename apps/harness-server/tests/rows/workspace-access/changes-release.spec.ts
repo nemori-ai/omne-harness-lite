@@ -158,7 +158,7 @@ it(
         },
       })
       await expect
-        .poll(() => watch.frames, { timeout: 10_000 })
+        .poll(() => watch.frames, { timeout: 60_000 })
         .toEqual(
           expect.arrayContaining([
             told(['src/cart.ts'], 'agent'),

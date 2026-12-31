@@ -236,7 +236,7 @@ it('lists survivors, uncovered sites and unmutated segments, and ends with the l
         mutate: [],
         summary: { valid: true, killed: 3, survived: 1, uncovered: 1, notRun: 0, score: 0.75 },
         survivors: [site],
-        sites: [{ ...site, line: 9, mutant: '', verdict: 'uncovered' }],
+        sites: [{ ...site, line: 9, start: 0, end: 1, mutant: '', verdict: 'uncovered' }],
         unmutated: [
           { file: 'm/src/a.ts', lines: [20, 22], unit: 'g', reason: '引擎没有在这段生成变异体' },
         ],
@@ -312,7 +312,7 @@ it('does not list sites whose verdict is not uncovered', () => {
       result: {
         mutate: [],
         summary: { valid: true, score: 1 },
-        sites: [{ ...site, verdict: 'killed' }],
+        sites: [{ ...site, start: 0, end: 1, verdict: 'killed' }],
       },
     },
   ])

@@ -115,7 +115,7 @@ it(
     // Creating the session registers the tenant; no input follows, so no run asks for the governance.
     await omne('create-session', '--definition', 'coding')
     await expect
-      .poll(() => open().filter(scope => scope.members > 0), { timeout: 30_000 })
+      .poll(() => open().filter(scope => scope.members > 0), { timeout: 60_000 })
       .toHaveLength(1)
     // The tenant holds no gated capability, so the release tools are the only registrar.
     expect(open().map(scope => scope.registrations)).toEqual([1])

@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 
-it('draft public entries export nothing until the accepted contract replaces them', async () => {
-  const root = (await import('@omne-harness/{{PACKAGE_NAME}}')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/{{PACKAGE_NAME}}')
+
+it('draft public entries export nothing until the accepted contract replaces them', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root)).toEqual([])
 })

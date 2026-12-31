@@ -7,6 +7,7 @@ import {
   CLOSING_TURN,
   FORK_TURN,
   forkOf,
+  isTold,
   journeyFiles,
   journeyOptions,
   journeyReport,
@@ -33,6 +34,7 @@ const request = (over: Partial<JourneyRequest> = {}): JourneyRequest => ({
   written: 100,
   lost: NONE,
   costUsd: 0.01,
+  outcome: 'completed',
   ...over,
 })
 
@@ -318,7 +320,8 @@ describe('the readings of a journey', () => {
       { name: 'keep-alives sent', value: 0 },
       { name: 'keep-alives, cache read', value: 0 },
       { name: 'keep-alives, cost USD, those with an account', value: 0 },
-      { name: 'keep-alives the product has no account of', value: 0 },
+      { name: 'keep-alives still pending', value: 0 },
+      { name: 'keep-alives that ended with no cost', value: 0 },
       { name: 'calls of a refused command', value: 4 },
       { name: 'commands refused more than once in one session', value: 1 },
       { name: 'cost reported by the upstream, USD', value: 0.5 },
@@ -330,17 +333,29 @@ describe('the readings of a journey', () => {
       { name: 'keep-alives sent', value: 1 },
       { name: 'keep-alives, cache read', value: 700 },
       { name: 'keep-alives, cost USD, those with an account', value: 0.002 },
-      { name: 'keep-alives the product has no account of', value: 0 },
+      { name: 'keep-alives still pending', value: 0 },
+      { name: 'keep-alives that ended with no cost', value: 0 },
     ])
-    // One the product has no account of is counted, and what it would have cost is not guessed.
-    const silent = { ...kept, costUsd: null, lost: null }
-    const waiting = readingsOf({ ...WALKED, requests: [...WALKED.requests, kept, silent] })
+    // One Model gave up before it went out ended with no cost, and is no lost account; one that never ended is.
+    // What either would have cost is not guessed.
+    const givenUp = { ...kept, costUsd: null, lost: null, outcome: 'failed' as const }
+    const open = { ...givenUp, outcome: 'pending' as const }
+    const waiting = readingsOf({
+      ...WALKED,
+      requests: [...WALKED.requests, kept, givenUp, givenUp, open],
+    })
     expect(waiting.filter(reading => reading.name.startsWith('keep-alives'))).toEqual([
-      { name: 'keep-alives sent', value: 2 },
-      { name: 'keep-alives, cache read', value: 1400 },
+      { name: 'keep-alives sent', value: 4 },
+      { name: 'keep-alives, cache read', value: 2800 },
       { name: 'keep-alives, cost USD, those with an account', value: 0.002 },
-      { name: 'keep-alives the product has no account of', value: 1 },
+      { name: 'keep-alives still pending', value: 1 },
+      { name: 'keep-alives that ended with no cost', value: 2 },
     ])
+    // Neither is waited for as if a cost were to come: only the one that has not ended is.
+    expect(isTold(kept)).toBe(true)
+    expect(isTold(givenUp)).toBe(true)
+    expect(isTold(open)).toBe(false)
+    expect(isTold({ ...WALKED.requests[0], costUsd: null, outcome: 'failed' })).toBe(false)
     const same = (readings: readonly { name: string; value: number | null }[]) =>
       readings.filter(reading => !reading.name.startsWith('keep-alives'))
     expect(same(warm)).toEqual(same(readingsOf(WALKED)))

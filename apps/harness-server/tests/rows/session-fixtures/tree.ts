@@ -43,6 +43,7 @@ import {
   providerConfig,
   type AccessPolicy,
 } from '../storage/fixtures/tree.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 export { declared }
 
@@ -147,7 +148,7 @@ export async function loadTree(options: TreeOptions): Promise<LoadedTree> {
     rows: options.rows,
     entryObjects,
     prepare: () => prepareStartupDirectory(options.rows),
-    readinessTimeoutMs: options.readinessTimeoutMs ?? 10_000,
+    readinessTimeoutMs: options.readinessTimeoutMs ?? READINESS_TIMEOUT_MS,
     barrier: () => {},
   })
   if (result.kind !== 'started') throw new Error(`tree did not start: ${result.kind}`)

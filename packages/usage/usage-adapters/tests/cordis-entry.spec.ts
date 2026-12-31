@@ -9,6 +9,8 @@ import {
 } from '@omne-harness/usage-cordis-contract/cordis'
 import { createUsageAdaptersPlugin } from '@omne-harness/usage-adapters/cordis'
 
+const cordisEntry = await import('@omne-harness/usage-adapters/cordis')
+
 const input = {
   owners: {
     agent: '@omne-harness/agent',
@@ -21,8 +23,8 @@ const input = {
 }
 
 describe('the usage adapters for Cordis', () => {
-  it('exports the one plugin factory', async () => {
-    const cordis = (await import('@omne-harness/usage-adapters/cordis')) as Record<string, unknown>
+  it('exports the one plugin factory', () => {
+    const cordis = cordisEntry as Record<string, unknown>
     expect(Object.keys(cordis)).toEqual(['createUsageAdaptersPlugin'])
   })
 

@@ -4,14 +4,16 @@ import { modelProtocol } from '@omne-harness/model-protocol'
 import { providedOn, serveProtocol } from '@omne-harness/shell-contract/testing'
 import { startShell } from './fixtures/shell.ts'
 
+const cordisEntry = await import('@omne-harness/model-ui/cordis')
+
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
 const client = {
   'list-models': async () => ({ outcome: 'succeeded', body: { models: [] } }),
 }
 
-it('the cordis entry gives the module and the key of its service', async () => {
-  const cordis = (await import('@omne-harness/model-ui/cordis')) as Record<string, unknown>
+it('the cordis entry gives the module and the key of its service', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
     'CREDENTIAL_REMEDY_ID',
     'MODELS_BLOCK_ID',

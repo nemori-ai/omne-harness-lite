@@ -3,6 +3,12 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+const rootEntry = await import('@omne-harness/sql-contract')
+const workerEntry = await import('@omne-harness/sql-contract/worker')
+const cordisEntry = await import('@omne-harness/sql-contract/cordis')
+const registerEntry = await import('@omne-harness/sql-contract/register')
+const testingEntry = await import('@omne-harness/sql-contract/testing')
+
 const here = dirname(fileURLToPath(import.meta.url))
 const packageRoot = resolve(here, '..')
 const src = join(packageRoot, 'src')
@@ -36,8 +42,8 @@ function closure(entry: string): { files: Set<string>; external: Set<string> } {
 }
 
 describe('runtime exports of the entries', () => {
-  it('the root exports the pure functions and nothing else', async () => {
-    const root = await import('@omne-harness/sql-contract')
+  it('the root exports the pure functions and nothing else', () => {
+    const root = rootEntry
     expect(Object.keys(root).sort()).toEqual([
       'combinationManifest',
       'commandTextBytes',
@@ -59,13 +65,13 @@ describe('runtime exports of the entries', () => {
     ])
   })
 
-  it('the worker entry exports the text pack pair and nothing else', async () => {
-    const worker = await import('@omne-harness/sql-contract/worker')
+  it('the worker entry exports the text pack pair and nothing else', () => {
+    const worker = workerEntry
     expect(Object.keys(worker).sort()).toEqual(['packText', 'unpackText'])
   })
 
-  it('the cordis entry exports the seven services and their keys', async () => {
-    const cordis = await import('@omne-harness/sql-contract/cordis')
+  it('the cordis entry exports the seven services and their keys', () => {
+    const cordis = cordisEntry
     expect(Object.keys(cordis).sort()).toEqual([
       'SessionDomainLookupService',
       'SlotDomainLookupService',
@@ -84,8 +90,8 @@ describe('runtime exports of the entries', () => {
     ])
   })
 
-  it('the register entry exports the asking of a registration and nothing else', async () => {
-    const register = await import('@omne-harness/sql-contract/register')
+  it('the register entry exports the asking of a registration and nothing else', () => {
+    const register = registerEntry
     expect(Object.keys(register).sort()).toEqual([
       'REGISTER_ASKS',
       'registerKnown',
@@ -93,8 +99,8 @@ describe('runtime exports of the entries', () => {
     ])
   })
 
-  it('the testing entry exports the doubles and the suites', async () => {
-    const testing = await import('@omne-harness/sql-contract/testing')
+  it('the testing entry exports the doubles and the suites', () => {
+    const testing = testingEntry
     expect(Object.keys(testing).sort()).toEqual([
       'COMMIT_REJECT_REASONS',
       'UNWRITTEN_COMMITS',
@@ -160,8 +166,8 @@ describe('forbidden service names', () => {
     }
   })
 
-  it('the cordis entry has no export under a forbidden name', async () => {
-    const cordis = await import('@omne-harness/sql-contract/cordis')
+  it('the cordis entry has no export under a forbidden name', () => {
+    const cordis = cordisEntry
     for (const name of forbidden) expect(name in cordis).toBe(false)
   })
 })

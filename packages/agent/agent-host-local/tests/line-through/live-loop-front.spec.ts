@@ -29,12 +29,12 @@ const entry = (text: string, more: Readonly<Record<string, boolean>> = {}) => ({
   carry: 1,
   ...more,
 })
-const ended = (front: Front) => front.w.until(() => front.w.endedRuns().length === 1, 30_000)
+const ended = (front: Front) => front.w.until(() => front.w.endedRuns().length === 1)
 const outcomes = (front: Front) => front.w.endedRuns().map(run => run.outcome)
 const phase = (front: Front) => front.double.calls()[0]?.phase
 const errand = async (front: Front, seq: number, id: string, count: number) => {
   await front.double.frames(0, [delegation(seq, id)])
-  await front.w.until(() => front.line.errands().length === count, 30_000)
+  await front.w.until(() => front.line.errands().length === count)
 }
 /** What the session of the call says, as Live gives it to the front. */
 const says = (front: Front, name: string, text: string, speak: boolean, settles: string[] = []) =>
@@ -67,9 +67,9 @@ describe('the official loop live, the front of a call (C205)', () => {
       transcript(4, 'now read note.txt', 700, 900),
       delegation(5, 'd1'),
     ])
-    await front.w.until(() => front.line.errands().length === 1, 30_000)
+    await front.w.until(() => front.line.errands().length === 1)
     await front.double.frames(0, [transcript(6, 'the second one', 1000, 1200)])
-    await front.w.until(() => front.line.words().length === 4, 30_000)
+    await front.w.until(() => front.line.words().length === 4)
     front.double.close(0)
     await ended(front)
     const call = front.double.calls()[0]!
@@ -98,7 +98,7 @@ describe('the official loop live, the front of a call (C205)', () => {
     await pickedUp(front)
     front.line.answers.away = 3
     await front.double.frames(0, [transcript(1, 'one'), delegation(2, 'd1')])
-    await front.w.until(() => front.line.errands().length === 1, 30_000)
+    await front.w.until(() => front.line.errands().length === 1)
     expect(front.line.words()).toEqual(['one'])
     const asked = front.line.asked.map(item => item.kind)
     expect(asked).toEqual(['heard', 'heard', 'heard', 'heard', 'errand'])
@@ -120,9 +120,9 @@ describe('the official loop live, the front of a call (C205)', () => {
     await pickedUp(front)
     front.line.answers.away = Number.POSITIVE_INFINITY
     await front.double.frames(0, [transcript(1, 'one')])
-    await front.w.until(() => front.line.asked.length > 0, 30_000)
+    await front.w.until(() => front.line.asked.length > 0)
     await cancelRun(front.w, 'cancel-away')
-    await front.w.until(() => front.double.calls()[0]?.cancelled === true, 30_000)
+    await front.w.until(() => front.double.calls()[0]?.cancelled === true)
     front.double.close(0)
     await ended(front)
     expect(outcomes(front)).toEqual(['cancelled'])
@@ -135,14 +135,14 @@ describe('the official loop live, the front of a call (C205)', () => {
     await says(front, 'doing', 'Looking at the file.', false)
     await says(front, 'answer', 'It has three lines.', true, ['d1'])
     await says(front, 'more', 'And one is empty.', true)
-    await front.w.until(() => spoken(front).length === 3, 30_000)
+    await front.w.until(() => spoken(front).length === 3)
     expect(spoken(front)).toEqual([
       { use: 'context', about: null, text: 'Looking at the file.' },
       { use: 'speak', about: 'd1', text: 'It has three lines.' },
       { use: 'speak', about: null, text: 'And one is empty.' },
     ])
     await front.double.frames(0, [transcript(2, 'thanks', 1000, 1100)])
-    await front.w.until(() => front.line.words().length === 1, 30_000)
+    await front.w.until(() => front.line.words().length === 1)
     expect(front.line.all().at(-1)).toMatchObject({ kind: 'heard', wake: false })
   })
 
@@ -150,10 +150,10 @@ describe('the official loop live, the front of a call (C205)', () => {
     const front = await openFront(worlds, 'hung-up')
     await pickedUp(front)
     await give(front.w, 'over', 'live.line', 'The person hung up.', { over: true })
-    await front.w.until(() => endsAsked(front.landed) === 1, 30_000)
+    await front.w.until(() => endsAsked(front.landed) === 1)
     expect(spoken(front)).toEqual([])
     front.double.close(0)
-    await front.w.until(() => front.w.endedRuns().length === 1, 30_000)
+    await front.w.until(() => front.w.endedRuns().length === 1)
     expect(front.line.all().at(-1)).toMatchObject({ kind: 'heard', said: { ended: {} } })
   })
 
@@ -164,7 +164,7 @@ describe('the official loop live, the front of a call (C205)', () => {
     held.phase = 'closing'
     await says(front, 'one', 'booked', true)
     await says(front, 'two', 'and one more', false)
-    await front.w.until(() => saysAsked(front.landed).length === 2, 30_000)
+    await front.w.until(() => saysAsked(front.landed).length === 2)
     expect(saysAsked(front.landed)).toEqual([
       { call: held.reference, use: 'speak', about: null, content: 'booked' },
       { call: held.reference, use: 'context', about: null, content: 'and one more' },
@@ -177,7 +177,7 @@ describe('the official loop live, the front of a call (C205)', () => {
     await pickedUp(front)
     front.line.answers.away = 2
     front.double.close(0)
-    await front.w.until(() => front.line.asked.length > 0, 30_000)
+    await front.w.until(() => front.line.asked.length > 0)
     await says(front, 'late', 'the train leaves at nine', true)
     await give(front.w, 'intake-1', 'live.intake', 'A map.', entry('A map.'))
     await ended(front)
@@ -190,7 +190,7 @@ describe('the official loop live, the front of a call (C205)', () => {
     await pickedUp(front)
     const text = 'The screen shows a map.'
     await give(front.w, 'intake-1', 'live.intake', text, entry(text))
-    await front.w.until(() => spoken(front).length === 1, 30_000)
+    await front.w.until(() => spoken(front).length === 1)
     expect(front.line.errands()).toEqual([])
     await errand(front, 1, 'd1', 1)
     expect(spoken(front)).toEqual([{ use: 'context', about: null, text }])
@@ -201,10 +201,10 @@ describe('the official loop live, the front of a call (C205)', () => {
     const front = await openFront(worlds, 'intake-wake')
     await pickedUp(front)
     await give(front.w, 'intake-1', 'live.intake', 'A map.', entry('A map.'))
-    await front.w.until(() => spoken(front).length === 1, 30_000)
+    await front.w.until(() => spoken(front).length === 1)
     const urges = entry('It is done.', { wake: true })
     await give(front.w, 'intake-2', 'live.intake', 'It is done.', urges)
-    await front.w.until(() => front.line.errands().length === 1, 30_000)
+    await front.w.until(() => front.line.errands().length === 1)
     expect(spoken(front).map(one => one.text)).toEqual(['A map.', 'It is done.'])
     expect(front.line.errands()).toEqual([
       { kind: 'errand', id: 'shown0', text: 'It is done.\nA map.', media: [], seq: null },
@@ -250,7 +250,7 @@ describe('the official loop live: the person says goodbye (C503)', () => {
     const front = await openFront(worlds, 'goodbye')
     await pickedUp(front)
     await front.double.frames(0, [transcript(1, 'read note.txt'), delegation(2, 'd1')])
-    await front.w.until(() => front.line.errands().length === 1, 30_000)
+    await front.w.until(() => front.line.errands().length === 1)
     await front.double.frames(0, [
       transcript(3, 'okay, bye.', 1000, 1300),
       answer(4, 'closes', 'caller', 0.97, [1000, 1300]),
@@ -262,7 +262,7 @@ describe('the official loop live: the person says goodbye (C503)', () => {
       modelSaid(6, 'Bye, take care.', 1600, 1900),
       answer(7, 'lets_go', 'model', 0.96, [1600, 1900]),
     ])
-    await front.w.until(() => endsAsked(front.landed) === 1, 30_000)
+    await front.w.until(() => endsAsked(front.landed) === 1)
     expect(phase(front)).toBe('closing')
     await front.double.frames(0, [
       modelSaid(8, 'Bye!', 2000, 2300),
@@ -336,7 +336,7 @@ describe('the official loop live: the person says goodbye (C503)', () => {
     const front = await openFront(worlds, `ends-${String(name.length)}`)
     await pickedUp(front)
     await front.double.frames(0, frames)
-    await front.w.until(() => endsAsked(front.landed) === 1, 30_000)
+    await front.w.until(() => endsAsked(front.landed) === 1)
     expect(phase(front)).toBe('closing')
     expect(front.line.errands()).toEqual([])
   })
@@ -409,7 +409,7 @@ describe('the official loop live: the person says goodbye (C503)', () => {
       delegation(3, 'd1'),
       ...LET_GO.map((f, at) => ({ ...f, seq: at + 4 })),
     ])
-    await front.w.until(() => front.line.errands().length === 1, 30_000)
+    await front.w.until(() => front.line.errands().length === 1)
     await settle()
     expect(endsAsked(front.landed)).toBe(0)
     expect(phase(front)).toBe('open')
@@ -426,7 +426,7 @@ describe('the official loop live: the person says goodbye (C503)', () => {
       delegation(4, 'd1'),
       answer(5, 'closes', 'caller', 1, [0, 300]),
     ])
-    await front.w.until(() => front.line.errands().length === 1, 30_000)
+    await front.w.until(() => front.line.errands().length === 1)
     await settle()
     expect(endsAsked(front.landed)).toBe(0)
     expect(phase(front)).toBe('open')
@@ -468,7 +468,7 @@ describe('the official loop live: the person says goodbye (C503)', () => {
       modelSaid(4, '好。', 1500, 1700),
       answer(5, 'lets_go', 'model', 0.95, [1500, 1700]),
     ])
-    await vetoFront.w.until(() => vetoFront.judgedCalls.length === 1, 30_000)
+    await vetoFront.w.until(() => vetoFront.judgedCalls.length === 1)
     await settle()
     expect(endsAsked(vetoFront.landed)).toBe(0)
     expect(phase(vetoFront)).toBe('open')
@@ -493,7 +493,7 @@ describe('the official loop live: the person says goodbye (C503)', () => {
       modelSaid(4, '嗯,祝你顺利。', 1500, 1900),
       answer(5, 'lets_go', 'model', 0.45, [1500, 1900]),
     ])
-    await ratifyFront.w.until(() => endsAsked(ratifyFront.landed) === 1, 30_000)
+    await ratifyFront.w.until(() => endsAsked(ratifyFront.landed) === 1)
     expect(ratifyFront.judgedCalls).toHaveLength(1)
     expect(phase(ratifyFront)).toBe('closing')
   })
