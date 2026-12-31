@@ -1,0 +1,81 @@
+import type { Exchange, HomeKind } from './exchange.ts'
+import type { Place } from './heard.ts'
+import type { AccountFault, AccountForm, HistoryAnswer, PeopleAnswer, Person } from './provider.ts'
+import type { NotClear } from './sending.ts'
+import type { Barred } from './step.ts'
+
+export type ImRefusal =
+  | Readonly<{ kind: 'no-account' | 'accounts-collide' }>
+  | Readonly<{ kind: 'no-such-exchange'; exchange: string }>
+  | Readonly<{ kind: 'barred'; why: Barred; exchange: Exchange }>
+  | Readonly<{ kind: 'not-clear'; why: NotClear; exchange: Exchange }>
+  | Readonly<{ kind: 'too-long'; max: number }>
+  | Readonly<{ kind: 'starts-no-talks' }>
+  | Readonly<{ kind: 'platform'; reason: string }>
+
+export type ImOutcome<T> =
+  | Readonly<{ kind: 'done'; value: T }>
+  | Readonly<{ kind: 'refused'; reason: ImRefusal }>
+  | Readonly<{ kind: 'unavailable' }>
+export type ImRead<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind: 'unavailable' }>
+
+/** `waiting`: the platform asked for time, and it goes when that is over. `unknown`: it was given and is being looked for. Neither is sent again. */
+export type SentTo = Readonly<{
+  exchange: Exchange
+  fate: 'sent' | 'waiting' | 'unknown' | 'unsure'
+}>
+/** `before`: what to ask the next page with; null when this is the last one. */
+export type ExchangePage = Readonly<{ exchanges: readonly Exchange[]; before: string | null }>
+export type ReadBack = Readonly<{ exchange: Exchange; history: HistoryAnswer }>
+export type Found = Extract<PeopleAnswer, { kind: 'read' }>
+
+export type Target =
+  | Readonly<{ person: Pick<Person, 'id' | 'name'> }>
+  | Readonly<{ group: Pick<Place, 'id' | 'name'> }>
+export type Said = Readonly<{ id: string; session: string; text: string }>
+/** What goes out, as a person reads it on the card before it does. */
+export type Preview = Readonly<{ exchange: Exchange | null; to: string; text: string }>
+
+export type AccountStanding = Readonly<{
+  state: 'linking' | 'linked' | 'away' | 'fault' | 'collides'
+  faults: readonly AccountFault[]
+  name: string | null
+  since: string
+}>
+export type AccountView = Readonly<{
+  account: string
+  platform: string
+  standing: AccountStanding | null
+}>
+export type PlatformView = Readonly<{ platform: string; form: AccountForm }>
+
+/** The register of talks on an IM, for whoever acts in it: the sessions of a tenant and the person. */
+export interface ImExchanges {
+  send(tenant: string, said: Said & Readonly<{ target: Target }>): Promise<ImOutcome<SentTo>>
+  follow(tenant: string, said: Said & Readonly<{ exchange: string }>): Promise<ImOutcome<SentTo>>
+  preview(
+    tenant: string,
+    said: Readonly<{ text: string }> &
+      (Readonly<{ target: Target }> | Readonly<{ exchange: string }>),
+  ): Promise<ImOutcome<Preview>>
+  takeOver(tenant: string, id: string): Promise<ImOutcome<Exchange>>
+  handBack(tenant: string, id: string): Promise<ImOutcome<Exchange>>
+  finish(tenant: string, id: string, by: string): Promise<ImOutcome<Exchange>>
+  read(
+    tenant: string,
+    id: string,
+    page: Readonly<{ before: string | null; limit: number }>,
+  ): Promise<ImOutcome<ReadBack>>
+  people(
+    tenant: string,
+    find: Readonly<{ name: string }> | Readonly<{ group: string }>,
+  ): Promise<ImOutcome<Found>>
+  mine(tenant: string, session: string): Promise<ImOutcome<readonly Exchange[]>>
+  page(tenant: string, before: string | null, limit: number): Promise<ImOutcome<ExchangePage>>
+  /** The sessions with something going on; nothing is read for a tenant without an account. */
+  sessions(tenant: string, home: HomeKind): Promise<ImRead<readonly string[]>>
+}
+export interface ImAccounts {
+  list(tenant: string): Promise<ImRead<readonly AccountView[]>>
+  platforms(tenant: string): readonly PlatformView[]
+}

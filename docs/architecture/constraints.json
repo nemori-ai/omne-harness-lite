@@ -1742,6 +1742,22 @@
       "source": "packages/im/SPEC.md"
     },
     {
+      "id": "packages/im/im-protocol",
+      "paths": ["packages/im/im-protocol/src/**"],
+      "layer": "contract",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-access",
+      "paths": ["packages/im/im-access/src/**"],
+      "layer": "contract",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
       "id": "packages/im/im-slack",
       "paths": ["packages/im/im-slack/src/**"],
       "layer": "contract",
@@ -3209,6 +3225,8 @@
         "packages/im/im-cordis-contract",
         "packages/im/im-local",
         "packages/im/im-session",
+        "packages/im/im-protocol",
+        "packages/im/im-access",
         "packages/im/im-slack"
       ],
       "source": "packages/im/SPEC.md"
@@ -3275,6 +3293,8 @@
         "packages/im/im-cordis-contract",
         "packages/im/im-local",
         "packages/im/im-session",
+        "packages/im/im-protocol",
+        "packages/im/im-access",
         "packages/im/im-slack"
       ],
       "source": "packages/im/SPEC.md"

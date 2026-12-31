@@ -1,7 +1,7 @@
 import { ErrorCode, LogLevel, WebClient, type Logger } from '@slack/web-api'
 import type { AccountFault } from '@omne-harness/im-contract'
 
-export const KEYS = { app: 'app-token', bot: 'bot-token' } as const
+export const KEYS = { app: 'appToken', bot: 'botToken' } as const
 export type SlackEnvironment = Readonly<{
   apiUrl: string
   /** How long one call may take before nobody waits for it any more. */

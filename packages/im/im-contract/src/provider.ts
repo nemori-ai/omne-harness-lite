@@ -14,6 +14,11 @@ export type ImAbout = Readonly<{
 }>
 export type Self = Readonly<{ id: string; name: string; bot: string | null; team: string | null }>
 
+export type AccountForm = Readonly<{
+  title: string
+  keys: readonly Readonly<{ item: string; title: string; hint: string }>[]
+  steps: readonly Readonly<{ says: string; link: string | null }>[]
+}>
 export type AccountFault = Readonly<{
   kind: 'key-missing' | 'key-refused' | 'permission-missing' | 'unreachable' | 'taken-away'
   what: string | null
@@ -43,11 +48,14 @@ export type LinkInput = AccountAccess &
     /** It will not come back by itself: something of the account has to be mended. */
     lost(fault: AccountFault): void
   }>
-export type ImLink = Readonly<{ close(): Promise<void> }>
+export type ImLink = Readonly<{
+  /** How far it has heard, whether or not anything was said to the assistant. */
+  cursor(): string | null
+  close(): Promise<void>
+}>
 
 export type SendInput = AccountAccess &
   Readonly<{
-    /** Ours, random, and nothing else: whoever can see the message may see it. */
     id: string
     to: Readonly<{ place: Place | null; person: string | null; topic: string | null }>
     text: string
@@ -69,6 +77,7 @@ export type PeopleAnswer =
 /** What one platform is reached by. It never tries a message again by itself, and it holds nothing once it is closed. */
 export type ImProvider = Readonly<{
   about: ImAbout
+  form: AccountForm
   check(on: AccountAccess): Promise<Checked>
   connect(on: LinkInput): Promise<ImLink>
   send(input: SendInput): Promise<SendAnswer>

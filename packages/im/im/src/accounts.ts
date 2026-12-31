@@ -1,5 +1,5 @@
-import type { AccountAccess, ImProvider } from '@omne-harness/im-contract'
-import { refused, UNAVAILABLE, type ImOutcome } from './answers.ts'
+import type { AccountAccess, ImOutcome, ImProvider } from '@omne-harness/im-contract'
+import { refused, UNAVAILABLE } from './answers.ts'
 import type { Deps } from './deps.ts'
 import type { AccountInUse } from './ports.ts'
 

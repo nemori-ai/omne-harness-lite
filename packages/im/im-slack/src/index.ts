@@ -7,7 +7,7 @@ import type {
 } from '@omne-harness/im-contract'
 import { faultOf, KEYS, readerOf, SLACK, writerOf, type SlackEnvironment } from './client.ts'
 import { LinkFault, linkTo } from './link.ts'
-import { BOT_SCOPES } from './manifest.ts'
+import { BOT_SCOPES, SLACK_FORM } from './manifest.ts'
 import { historyOf, peopleOf } from './read.ts'
 import { findSent, sendOnce } from './send.ts'
 
@@ -56,6 +56,7 @@ export function createSlackProvider(environment: SlackEnvironment = SLACK): ImPr
   const withSelf = async (on: AccountAccess) => (await selfOf(on, environment)).self
   const unavailable = { kind: 'unavailable', reason: 'unreachable' } as const
   return {
+    form: SLACK_FORM,
     about: {
       hearsUnaddressed: true,
       topics: true,

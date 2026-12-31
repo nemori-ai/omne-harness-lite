@@ -1,5 +1,5 @@
 import type { Exchange } from '@omne-harness/im-contract'
-import { opened } from './hearing.ts'
+import { opened } from './taking-down.ts'
 import type { Owed, Sending, Word } from './records.ts'
 import type { WriteCommand } from './command.ts'
 import type { ImStore } from './store.ts'
@@ -256,10 +256,10 @@ export const imStoreConformance: readonly Case[] = [
         await going(null),
         await going('h'),
         ids(await value(store.page(T, null, 2))),
-        ids(await value(store.page(T, LATER, 9))),
+        ids(await value(store.page(T, { lastAt: AT, id: 'e' }, 9))),
       ]
     },
-    is: [['e', 'g'], ['s'], ['r'], [['e', 'own'], ['f']], [], ['f', 'e'], ['e', 'g']],
+    is: [['e', 'g'], ['s'], ['r'], [['e', 'own'], ['f']], [], ['f', 'e'], ['g']],
   },
   {
     name: 'an account remembers what it was told, a part at a time',
@@ -273,9 +273,9 @@ export const imStoreConformance: readonly Case[] = [
       return [before, await value(store.account(T, 'a')), await value(store.account('other', 'a'))]
     },
     is: [
-      { cursor: null, marks: null },
-      { cursor: '5', marks: true },
-      { cursor: null, marks: null },
+      { cursor: null, marks: null, standing: null },
+      { cursor: '5', marks: true, standing: null },
+      { cursor: null, marks: null, standing: null },
     ],
   },
   {

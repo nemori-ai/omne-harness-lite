@@ -1,5 +1,14 @@
 import type { Exchange } from '@omne-harness/im-contract'
-import type { AccountNote, GoingOn, Heeded, Owed, Owing, Sending, Word } from '@omne-harness/im'
+import type {
+  AccountNote,
+  GoingOn,
+  Heeded,
+  Owed,
+  Owing,
+  PageMark,
+  Sending,
+  Word,
+} from '@omne-harness/im'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 import { ROW_LIMIT } from './schema.ts'
 import type { SqlPort } from './write.ts'
@@ -53,12 +62,14 @@ export const sendingOf = (port: SqlPort, id: string): Sending | null =>
   first(port, 'SELECT sending FROM im_sending WHERE id = ?', [id])
 
 export function accountOf(port: SqlPort, id: string): AccountNote {
-  const row = port.execute('SELECT cursor, marks FROM im_account WHERE id = ? LIMIT 1', [id])
-    .rows[0]
-  const [cursor, marks] = row ?? []
+  const row = port.execute('SELECT cursor, marks, standing FROM im_account WHERE id = ? LIMIT 1', [
+    id,
+  ]).rows[0]
+  const [cursor, marks, standing] = row ?? []
   return {
     cursor: cursor == null ? null : String(cursor),
     marks: marks == null ? null : Number(marks) === 1,
+    standing: standing == null ? null : parsed(standing),
   }
 }
 
@@ -90,13 +101,16 @@ export function goingOn(port: SqlPort, account: string, place: string | null): r
   })
 }
 
-export function page(port: SqlPort, before: string | null, limit: number): readonly Exchange[] {
+export function page(port: SqlPort, before: PageMark | null, limit: number): readonly Exchange[] {
   const size = Math.min(limit, ROW_LIMIT)
   const order = `ORDER BY last_at DESC, id LIMIT ${String(size)}`
   const { rows } =
     before === null
       ? port.execute(`SELECT exchange FROM im_exchange ${order}`, [])
-      : port.execute(`SELECT exchange FROM im_exchange WHERE last_at < ? ${order}`, [before])
+      : port.execute(
+          `SELECT exchange FROM im_exchange WHERE last_at < ? OR (last_at = ? AND id > ?) ${order}`,
+          [before.lastAt, before.lastAt, before.id],
+        )
   return rows.map(([row]) => parsed<Exchange>(row))
 }
 

@@ -35,7 +35,7 @@ export async function linkTo(on: On): Promise<ImLink> {
   const { self, reader, environment, signal } = on
   const names = createNames(reader, self.team)
   const working = new Set<Promise<unknown>>()
-  let { cursor } = on
+  let cursor = on.cursor
   let isClosing = false
 
   const client = new SocketModeClient({
@@ -127,7 +127,6 @@ export async function linkTo(on: On): Promise<ImLink> {
     working.add(held)
     void held.then(() => working.delete(held))
   }
-  // An event that could not be written down is not acknowledged: Slack sends it again.
   client.on('slack_event', (envelope: Envelope) => keep(arrived(envelope)))
   client.on('connected', () => {
     on.state('linked')
@@ -167,5 +166,7 @@ export async function linkTo(on: On): Promise<ImLink> {
     await close()
     throw new LinkFault(faultOf(error, KEYS.app))
   }
-  return { close }
+  // One that never listened before starts here: what is said from now on is not lost to a fall.
+  cursor ??= String(/* wall-clock: observation-time -- since when it listens */ Date.now() / 1_000)
+  return { cursor: () => cursor, close }
 }

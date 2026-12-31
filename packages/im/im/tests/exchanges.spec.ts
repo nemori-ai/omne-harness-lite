@@ -1,6 +1,7 @@
 import { assert, asyncProperty, array, constantFrom, record } from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import type { Im, ImOutcome } from '../src/index.ts'
+import type { ImOutcome } from '@omne-harness/im-contract'
+import type { Im } from '../src/index.ts'
 import { createWorld, GROUP, heardOf, hears, inPrivate, TENANT, type World } from './world.ts'
 
 const li = { person: { id: 'li', name: '小李' } } as const
@@ -321,4 +322,23 @@ describe('many exchanges at once', () => {
       { numRuns: 60 },
     )
   })
+})
+
+it('shows every exchange, a page at a time, whether or not two were touched at the same moment', async () => {
+  const im = createWorld().starts()
+  const people = ['p1', 'p2', 'p3', 'p4', 'p5']
+  await Promise.all(people.map(id => send(im, 's', `问 ${id}`, { person: { id, name: id } })))
+  const seen: string[] = []
+  let before: string | null = null
+  do {
+    const page: Awaited<ReturnType<Im['exchanges']['page']>> = await im.exchanges.page(
+      TENANT,
+      before,
+      2,
+    )
+    if (page.kind !== 'done') throw new Error(page.kind)
+    seen.push(...page.value.exchanges.map(each => each.with?.id ?? ''))
+    before = page.value.before
+  } while (before !== null)
+  expect(seen.toSorted()).toEqual(people)
 })

@@ -68,9 +68,14 @@ function putSending(port: SqlPort, sending: Sending): void {
 }
 
 function putAccount(port: SqlPort, { id, note }: NonNullable<WriteCommand['account']>): void {
-  port.execute('INSERT OR IGNORE INTO im_account (id, cursor, marks) VALUES (?, NULL, NULL)', [id])
+  port.execute('INSERT OR IGNORE INTO im_account (id) VALUES (?)', [id])
   if (note.cursor !== undefined)
     port.execute('UPDATE im_account SET cursor = ? WHERE id = ?', [note.cursor, id])
+  if (note.standing !== undefined)
+    port.execute('UPDATE im_account SET standing = ? WHERE id = ?', [
+      note.standing === null ? null : JSON.stringify(note.standing),
+      id,
+    ])
   if (note.marks !== undefined)
     port.execute('UPDATE im_account SET marks = ? WHERE id = ?', [
       note.marks === null ? null : Number(note.marks),

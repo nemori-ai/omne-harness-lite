@@ -64,9 +64,10 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
       maxChars: 200,
       carriesId: true,
     },
+    form: { title: 'p', keys: [], steps: [] },
     check: () =>
       Promise.resolve({ kind: 'ready', self: { id: 'bot', name: 'bot', bot: 'b', team: null } }),
-    connect: () => Promise.resolve({ close: () => Promise.resolve() }),
+    connect: () => Promise.resolve({ cursor: () => null, close: () => Promise.resolve() }),
     async send({ id: mark, text, to }): Promise<SendAnswer> {
       const fault = faults.shift()
       if (fault === 'too-soon') return { kind: 'too-soon', afterMs: 3_000 }

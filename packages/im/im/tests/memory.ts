@@ -25,7 +25,7 @@ type Tenant = {
   accounts: Map<string, AccountNote>
   owes: Map<string, Owed>
 }
-const NOTE: AccountNote = { cursor: null, marks: null }
+const NOTE: AccountNote = { cursor: null, marks: null, standing: null }
 const at = (account: string, id: string): string => JSON.stringify([account, id])
 const read = <T>(value: T) => Promise.resolve({ kind: 'read', value } as const)
 
@@ -151,7 +151,12 @@ export function createMemoryStore(): ImStore & Readonly<{ tenant(name: string): 
     page: (name, before, limit) =>
       read(
         all(name)
-          .filter(({ lastAt }) => before === null || lastAt < before)
+          .filter(
+            ({ lastAt, id }) =>
+              before === null ||
+              lastAt < before.lastAt ||
+              (lastAt === before.lastAt && id > before.id),
+          )
           .toSorted((a, b) => b.lastAt.localeCompare(a.lastAt) || a.id.localeCompare(b.id))
           .slice(0, limit),
       ),

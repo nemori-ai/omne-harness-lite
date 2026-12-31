@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest'
+import { ACCOUNT, createWorld, settled, TENANT } from './world.ts'
+
+const standing = async (
+  application: Awaited<ReturnType<ReturnType<typeof createWorld>['holds']>>['application'],
+) => {
+  const read = await application.accounts.list(TENANT)
+  if (read.kind !== 'read') return read.kind
+  return read.value.map(({ account, standing: now }) => `${account}: ${now?.state ?? 'none'}`)
+}
+const ask = {
+  id: 'c1',
+  session: 's',
+  text: '数什么时候能给？',
+  target: { person: { id: 'li', name: '小李' } },
+} as const
+
+describe('a tenant without an account', () => {
+  it('costs nothing: no connection, no timer, not one read of the storage', async () => {
+    const world = createWorld()
+    const { application, lets } = await world.holds()
+    expect(await application.exchanges.sessions(TENANT, 'work')).toEqual({
+      kind: 'read',
+      value: [],
+    })
+    expect(await application.accounts.list(TENANT)).toEqual({ kind: 'read', value: [] })
+    await world.passes(3 * 86_400_000)
+    expect([world.links.size, world.timers.size, world.state.inUse]).toEqual([0, 0, 0])
+    expect(world.storage.counts).toEqual({ commits: 0, reads: 0 })
+    await lets()
+    expect(world.watchers.size).toBe(0)
+  })
+})
+
+describe('an account', () => {
+  it('is linked as soon as it is there, and let go as soon as it is not', async () => {
+    const world = createWorld()
+    const { application } = await world.holds()
+    await world.changes([ACCOUNT])
+    expect(await standing(application)).toEqual(['slack: linked'])
+    expect(world.links.size).toBe(1)
+    await world.changes([ACCOUNT])
+    expect(world.state.checks).toBe(1)
+    await world.changes([{ ...ACCOUNT, keys: { ...ACCOUNT.keys, botToken: 'z' } }])
+    expect([world.state.checks, world.links.size]).toEqual([2, 1])
+    await world.changes([])
+    expect(world.links.size).toBe(0)
+  })
+
+  it('goes on from where it was, whoever holds the tenant next', async () => {
+    const world = createWorld()
+    const { application, lets } = await world.holds([ACCOUNT])
+    await application.exchanges.send(TENANT, ask)
+    await world.hears('周四')
+    await lets()
+    expect([world.links.size, world.timers.size]).toEqual([0, 0])
+    const next = await world.holds([ACCOUNT])
+    expect(world.state.cursors).toEqual([null, 'here'])
+    await world.passes(3_000)
+    expect(world.said.map(({ session }) => session)).toEqual(['s'])
+    await next.lets()
+  })
+
+  it('says what is wrong with it, and is tried again later, less and less often', async () => {
+    const world = createWorld()
+    const faults = [{ kind: 'key-refused', what: 'botToken' }] as const
+    world.state.checked = { kind: 'fault', faults }
+    const { application } = await world.holds([ACCOUNT])
+    const read = await application.accounts.list(TENANT)
+    expect(read).toMatchObject({ value: [{ standing: { state: 'fault', faults } }] })
+    await world.passes(60_000)
+    const early = world.state.checks
+    await world.passes(3_600_000)
+    expect(early).toBeGreaterThan(2)
+    expect(world.state.checks - early).toBeLessThan(10)
+    world.state.checked = { kind: 'ready', self: { id: 'bot', name: '助理', bot: 'b', team: null } }
+    await world.passes(600_000)
+    expect(await standing(application)).toEqual(['slack: linked'])
+  })
+
+  it('is not used where two are of one platform, or where nobody brings the platform', async () => {
+    const world = createWorld()
+    const { application } = await world.holds([ACCOUNT, { ...ACCOUNT, account: 'other' }])
+    expect(await standing(application)).toEqual(['slack: collides', 'other: collides'])
+    expect(world.links.size).toBe(0)
+    await world.changes([ACCOUNT])
+    expect(await standing(application)).toEqual(['slack: linked'])
+    world.state.placed = false
+    await world.changes([ACCOUNT])
+    expect(await standing(application)).toEqual(['slack: fault'])
+    expect(world.links.size).toBe(0)
+  })
+
+  it('that hears nothing for a while tells the person once, and not where it comes back in time', async () => {
+    const world = createWorld()
+    await world.holds([ACCOUNT])
+    const [link] = world.links
+    link?.state('away')
+    await world.passes(60_000)
+    link?.state('linked')
+    await world.passes(3_600_000)
+    expect(world.told).toEqual([])
+    link?.state('away')
+    await world.passes(3_600_000)
+    expect(world.told.map(({ kind, place }) => [kind, place])).toEqual([['not-hearing', 'Slack']])
+  })
+
+  it('whose key was taken back is let go, told of, and tried again', async () => {
+    const world = createWorld()
+    const { application } = await world.holds([ACCOUNT])
+    world.state.checked = { kind: 'fault', faults: [{ kind: 'key-refused', what: 'appToken' }] }
+    const [link] = world.links
+    link?.lost({ kind: 'key-refused', what: 'appToken' })
+    await settled()
+    expect(world.links.size).toBe(0)
+    expect(await standing(application)).toEqual(['slack: fault'])
+    await world.passes(3_600_000)
+    expect(world.told.map(({ kind }) => kind)).toEqual(['not-hearing'])
+  })
+})
+
+describe('the end of the provider', () => {
+  it('lets what is being sent have its ending, hears no more, and answers that it is away', async () => {
+    const world = createWorld()
+    const { application } = await world.holds([ACCOUNT])
+    const sending = application.exchanges.send(TENANT, ask)
+    await application.close()
+    expect(await sending).toMatchObject({ kind: 'done', value: { fate: 'sent' } })
+    expect([world.links.size, world.timers.size, world.watchers.size]).toEqual([0, 0, 0])
+    expect(await application.exchanges.send(TENANT, { ...ask, id: 'c2' })).toEqual({
+      kind: 'unavailable',
+    })
+    expect(world.errors).toEqual([])
+  })
+})

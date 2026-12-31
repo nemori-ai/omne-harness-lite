@@ -198,18 +198,18 @@ describe('an account', () => {
         ? checked.faults.map(({ kind, what }) => `${kind} ${what ?? ''}`)
         : []
     }
-    expect(await faults({ keys: {} })).toEqual(['key-missing app-token', 'key-missing bot-token'])
-    expect(await faults({ keys: { ...KEYS, 'app-token': 'xapp-wrong' } })).toEqual([
-      'key-refused app-token',
+    expect(await faults({ keys: {} })).toEqual(['key-missing appToken', 'key-missing botToken'])
+    expect(await faults({ keys: { ...KEYS, appToken: 'xapp-wrong' } })).toEqual([
+      'key-refused appToken',
     ])
-    expect(await faults({ keys: { ...KEYS, 'bot-token': 'xoxb-wrong' } })).toEqual([
-      'key-refused bot-token',
+    expect(await faults({ keys: { ...KEYS, botToken: 'xoxb-wrong' } })).toEqual([
+      'key-refused botToken',
     ])
     // The two keys in each other's place.
-    const swapped = { 'app-token': KEYS['bot-token'], 'bot-token': KEYS['app-token'] }
+    const swapped = { appToken: KEYS['botToken'], botToken: KEYS['appToken'] }
     expect(await faults({ keys: swapped })).toEqual([
-      'key-refused bot-token',
-      'key-refused app-token',
+      'key-refused botToken',
+      'key-refused appToken',
     ])
     slack.faults.withoutScopes.add('im:history').add('connections:write')
     expect(await faults()).toEqual([
@@ -220,10 +220,10 @@ describe('an account', () => {
 
   it('cannot be linked with a key that is refused, and leaves nothing open', async () => {
     const { slack, provider, access } = await world()
-    slack.faults.badKeys.add('app-token')
+    slack.faults.badKeys.add('appToken')
     const { on } = ledger()
     const linking = provider.connect({ ...access(), ...on, cursor: null })
-    await expect(linking).rejects.toEqual(new LinkFault({ kind: 'key-refused', what: 'app-token' }))
+    await expect(linking).rejects.toEqual(new LinkFault({ kind: 'key-refused', what: 'appToken' }))
     expect(slack.links()).toBe(0)
   })
 
@@ -239,10 +239,10 @@ describe('an account', () => {
 
   it('says that a key was taken back while it was away, instead of falling over it', async () => {
     const { slack, book } = await linked()
-    slack.faults.badKeys.add('app-token')
+    slack.faults.badKeys.add('appToken')
     slack.drop()
     await until(() => book.faults.length > 0)
-    expect(book.faults[0]).toEqual({ kind: 'key-refused', what: 'app-token' })
+    expect(book.faults[0]).toEqual({ kind: 'key-refused', what: 'appToken' })
   })
 
   it('asks for the threads that go on when it comes back', async () => {

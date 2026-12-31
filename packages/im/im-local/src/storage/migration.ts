@@ -14,7 +14,7 @@ const STATEMENTS = [
   'CREATE INDEX im_message_at ON im_message(at) WHERE word IS NULL',
   'CREATE TABLE im_sending (id TEXT NOT NULL PRIMARY KEY, revision INTEGER NOT NULL, due TEXT, sending TEXT NOT NULL)',
   'CREATE INDEX im_sending_due ON im_sending(due) WHERE due IS NOT NULL',
-  'CREATE TABLE im_account (id TEXT NOT NULL PRIMARY KEY, cursor TEXT, marks INTEGER)',
+  'CREATE TABLE im_account (id TEXT NOT NULL PRIMARY KEY, cursor TEXT, marks INTEGER, standing TEXT)',
   'CREATE TABLE im_owed (id TEXT NOT NULL PRIMARY KEY, owed TEXT NOT NULL)',
 ]
 

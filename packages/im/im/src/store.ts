@@ -15,7 +15,9 @@ export type Owing = Readonly<{
 }>
 export type GoingOn = Readonly<{ exchange: Exchange; sent: readonly string[] }>
 
-/** The register of every tenant. */
+/** The last one of a page: two may have been touched at the same moment. */
+export type PageMark = Pick<Exchange, 'lastAt' | 'id'>
+
 export interface ImStore {
   /** Everything one heard message is judged on. */
   heeds(
@@ -45,7 +47,7 @@ export interface ImStore {
   ): Promise<StoreRead<readonly GoingOn[]>>
   page(
     tenant: string,
-    before: string | null,
+    before: PageMark | null,
     limit: number,
   ): Promise<StoreRead<readonly Exchange[]>>
   owing(tenant: string, now: string): Promise<StoreRead<Owing>>

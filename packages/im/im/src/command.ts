@@ -1,7 +1,7 @@
-import type { Exchange } from '@omne-harness/im-contract'
+import type { Exchange, ImRead } from '@omne-harness/im-contract'
 import type { AccountNote, Owed, Sending, Word } from './records.ts'
 
-export type StoreRead<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind: 'unavailable' }>
+export type StoreRead<T> = ImRead<T>
 export type StoreAnswer<T> =
   | Readonly<{ kind: 'committed'; value: T }>
   | Readonly<{ kind: 'rolled-back' | 'unknown' }>

@@ -1,4 +1,11 @@
-import type { AttachedFile, Exchange, Landed, SendState, Speaker } from '@omne-harness/im-contract'
+import type {
+  AccountStanding,
+  AttachedFile,
+  Exchange,
+  Landed,
+  SendState,
+  Speaker,
+} from '@omne-harness/im-contract'
 
 /** One thing somebody said, kept with its words only until it is with the session that answers. */
 export type Word = Readonly<{
@@ -48,4 +55,8 @@ export type Owed = Readonly<{
   at: string
 }>
 /** What is remembered of one account. `marks`: whether the numbers of messages come back there; null: nobody looked yet. */
-export type AccountNote = Readonly<{ cursor: string | null; marks: boolean | null }>
+export type AccountNote = Readonly<{
+  cursor: string | null
+  marks: boolean | null
+  standing: AccountStanding | null
+}>

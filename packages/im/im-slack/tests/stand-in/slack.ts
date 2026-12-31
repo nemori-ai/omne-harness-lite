@@ -17,7 +17,7 @@ export type SlackOptions = Readonly<{
   ackMs?: number
 }>
 type Json = Record<string, any>
-export const KEYS = { 'app-token': 'xapp-stand-in', 'bot-token': 'xoxb-stand-in' } as const
+export const KEYS = { appToken: 'xapp-stand-in', botToken: 'xoxb-stand-in' } as const
 export const BOT = { user: 'U_IM', bot: 'B_IM', app: 'A_IM' } as const
 const TEAM = 'Acme'
 const EVERYTHING = [
@@ -163,12 +163,12 @@ export async function startSlack(options: SlackOptions = {}) {
     answer: Json,
     before: string,
   ): Promise<void> {
-    const { channel } = await call(KEYS['bot-token'], 'conversations.info', {
+    const { channel } = await call(KEYS['botToken'], 'conversations.info', {
       channel: answer.channel,
     })
     if (channel === undefined || (channel.is_im !== true && channel.is_member === false)) return
     const who = await call(token, 'auth.test')
-    const isBot = token === KEYS['bot-token']
+    const isBot = token === KEYS['botToken']
     const stamp = `${String(Date.now() / 1000)}00`
     const at = {
       channel: answer.channel,
@@ -298,7 +298,7 @@ export async function startSlack(options: SlackOptions = {}) {
       (req.headers.authorization ?? '').replace('Bearer ', '') || String(args.token ?? '')
     if (method === 'apps.connections.open') {
       if (faults.offline) return void req.socket.destroy()
-      if (token !== KEYS['app-token'] || faults.badKeys.has('app-token'))
+      if (token !== KEYS['appToken'] || faults.badKeys.has('appToken'))
         return json({
           ok: false,
           error: token.startsWith('xoxb') ? 'not_allowed_token_type' : 'invalid_auth',
@@ -315,8 +315,8 @@ export async function startSlack(options: SlackOptions = {}) {
         url: `ws://127.0.0.1:${String(port)}/link/?ticket=stand-in&app_id=${BOT.app}`,
       })
     }
-    const isBot = token === KEYS['bot-token']
-    if ((isBot && faults.badKeys.has('bot-token')) || (!isBot && !token.startsWith('xoxp-')))
+    const isBot = token === KEYS['botToken']
+    if ((isBot && faults.badKeys.has('botToken')) || (!isBot && !token.startsWith('xoxp-')))
       return json({ ok: false, error: token === '' ? 'not_authed' : 'invalid_auth' })
     if (isBot && faults.offline) return void req.socket.destroy()
     const isPost = isBot && method === 'chat.postMessage'
@@ -429,7 +429,7 @@ export async function startSlack(options: SlackOptions = {}) {
         ],
         tokens: [
           {
-            token: KEYS['bot-token'],
+            token: KEYS['botToken'],
             user: BOT.user,
             type: 'bot',
             app_id: BOT.app,
@@ -464,7 +464,7 @@ export async function startSlack(options: SlackOptions = {}) {
     roomIds.set(name, id)
     for (const { name: person } of people)
       await call(tokenOf(person), 'conversations.join', { channel: id })
-    await call(KEYS['bot-token'], 'conversations.join', { channel: id })
+    await call(KEYS['botToken'], 'conversations.join', { channel: id })
   }
   const userIds = new Map<string, string>()
   for (const { name } of people)

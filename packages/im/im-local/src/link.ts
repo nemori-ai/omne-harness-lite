@@ -1,0 +1,149 @@
+import type { AccountInUse, Im, Owed } from '@omne-harness/im'
+import type { AccountFault, AccountStanding, ImLink, ImProvider } from '@omne-harness/im-contract'
+import type { ImPolicy } from './policy.ts'
+
+export type Timers = Readonly<{ after(delayMs: number, fire: () => void): () => void }>
+export type LinkDeps = Readonly<{
+  im: Pick<Im, 'hearing' | 'goingOn' | 'noteOf' | 'notes'>
+  policy: ImPolicy['link']
+  clock: Readonly<{ now(): string }>
+  timers: Timers
+  report(error: unknown): void
+}>
+
+const faultsOf = (error: unknown): readonly AccountFault[] => {
+  const { fault } = (error ?? {}) as Readonly<{ fault?: AccountFault }>
+  return [fault ?? { kind: 'unreachable', what: null }]
+}
+
+/** One account as it is used: linked while it can be, tried again while it cannot, and told of when nothing was heard for a while. */
+export function createAccountLink(
+  { im, policy, clock, timers, report }: LinkDeps,
+  tenant: string,
+  use: AccountInUse,
+  provider: ImProvider,
+) {
+  const stop = new AbortController()
+  const { account, options, keys } = use
+  const access = { account, options, keys, signal: stop.signal }
+  let link: ImLink | null = null
+  let failed = 0
+  let name: string | null = null
+  let last: AccountStanding['state'] | null = null
+  let again = (): void => {}
+  let tells = (): void => {}
+  let working: Promise<void> = Promise.resolve()
+
+  async function stands(
+    state: AccountStanding['state'],
+    faults: readonly AccountFault[] = [],
+    owes: readonly Owed[] = [],
+  ): Promise<void> {
+    if (stop.signal.aborted || (state === last && faults.length === 0)) return
+    last = state
+    const standing = { state, faults, name, since: clock.now() }
+    await im.notes(tenant, account, { standing }, owes)
+  }
+  const notHearing = (since: string): Owed => ({
+    id: `not-hearing/${account}/${since}`,
+    kind: 'not-hearing',
+    exchange: null,
+    place: provider.form.title,
+    who: '',
+    text: '',
+    at: since,
+  })
+  /** Nothing can be heard from now on. Said once, and only where something was heard before. */
+  function goesAway(): void {
+    const since = clock.now()
+    tells()
+    tells = timers.after(policy.awayMs, () => {
+      im.notes(tenant, account, {}, [notHearing(since)]).catch(report)
+    })
+  }
+  function triesLater(): void {
+    const ms = Math.min(policy.againMs * 2 ** failed, policy.againAtMostMs)
+    failed += 1
+    again()
+    again = timers.after(ms, start)
+  }
+  const does = (work: () => Promise<void>): void => {
+    working = working.then(() => (stop.signal.aborted ? undefined : work())).catch(report)
+  }
+
+  async function links(): Promise<void> {
+    await stands('linking')
+    const checked = await provider.check(access)
+    if (checked.kind === 'fault') {
+      await stands('fault', checked.faults)
+      return triesLater()
+    }
+    const { self } = checked
+    name = self.name
+    const note = await im.noteOf(tenant, account)
+    if (note.kind !== 'read') return triesLater()
+    const on = { use, self: self.id, asPerson: provider.about.speaksAs === 'person' }
+    const { cursor } = note.value
+    const made = await provider.connect({
+      ...access,
+      cursor,
+      taken: (heard, at) => im.hearing.taken(tenant, on, heard, at),
+      moved: (place, now) =>
+        now === 'out' ? im.hearing.removed(tenant, account, place) : Promise.resolve(),
+      async goingOn() {
+        const read = await im.goingOn(tenant, account)
+        if (read.kind !== 'read') throw new Error('what goes on cannot be read')
+        return read.value.map(({ exchange: { place, topic }, sent }) => ({
+          place: place.id,
+          topic,
+          sent,
+        }))
+      },
+      state(now) {
+        if (now === 'linked') tells()
+        else goesAway()
+        does(() => stands(now))
+      },
+      lost(fault) {
+        goesAway()
+        does(async () => {
+          await link?.close()
+          link = null
+          await stands('fault', [fault])
+          triesLater()
+        })
+      },
+    })
+    link = made
+    failed = 0
+    tells()
+    if (cursor === null) await im.notes(tenant, account, { cursor: made.cursor() })
+    await stands('linked')
+  }
+
+  function start(): void {
+    does(() =>
+      links().catch(async error => {
+        await stands('fault', faultsOf(error))
+        triesLater()
+      }),
+    )
+  }
+  start()
+
+  return {
+    /** Hears nothing more, and remembers how far it came. */
+    async close(): Promise<void> {
+      again()
+      tells()
+      const held = link
+      link = null
+      stop.abort()
+      await held?.close()
+      await working
+      const cursor = held?.cursor() ?? null
+      if (cursor !== null) await im.notes(tenant, account, { cursor, standing: null })
+    },
+  }
+}
+export type AccountLink = ReturnType<typeof createAccountLink>

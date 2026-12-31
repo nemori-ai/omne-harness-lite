@@ -1,8 +1,9 @@
 import { stepOf, type Exchange } from '@omne-harness/im-contract'
 import type { Deps } from './deps.ts'
-import { endedWith, type Hearing } from './hearing.ts'
+import type { Hearing } from './hearing.ts'
 import type { Register } from './register.ts'
 import type { Word } from './records.ts'
+import { endedWith } from './taking-down.ts'
 import { messageText, noticeText } from './told.ts'
 
 export const requestOf = (exchange: string, from: number, to: number, about: string): string =>

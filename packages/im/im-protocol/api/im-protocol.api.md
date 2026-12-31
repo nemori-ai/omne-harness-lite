@@ -1,0 +1,507 @@
+# @omne-harness/im-protocol 的 API 快照
+
+<!-- omne-contract-api 快照格式 1 -->
+
+> 由 `omne-contract-api --write` 从 dist 的声明生成，不要手改。
+
+## 入口 `.` · `index.d.ts`
+
+- `ImAccountView` · `im-protocol.d.ts`
+- `ImExchangeView` · `im-protocol.d.ts`
+- `ImMessageView` · `im-protocol.d.ts`
+- `ImPlatformView` · `im-protocol.d.ts`
+- `imProtocol` · `im-protocol.d.ts`
+
+## 声明文件 `im-protocol.d.ts`
+
+```ts
+import { type RuleValue } from '@omne-harness/public-contract';
+declare const account: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly account: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly platform: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly state: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "linking",
+                            "linked",
+                            "away",
+                            "fault",
+                            "collides"
+                        ];
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly faults: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly kind: {
+                            rule: {
+                                readonly kind: 'literal';
+                                readonly values: readonly [
+                                    "key-missing",
+                                    "key-refused",
+                                    "permission-missing",
+                                    "unreachable",
+                                    "taken-away"
+                                ];
+                            };
+                        };
+                        readonly what: {
+                            rule: {
+                                readonly kind: 'one-of';
+                                readonly rules: readonly [
+                                    {
+                                        readonly kind: 'text';
+                                    },
+                                    {
+                                        readonly kind: 'null';
+                                    }
+                                ];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        readonly name: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'string';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly since: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+    };
+};
+declare const platform: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly platform: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly title: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly keys: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly item: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly title: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly hint: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        readonly steps: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly says: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly link: {
+                            rule: {
+                                readonly kind: 'one-of';
+                                readonly rules: readonly [
+                                    {
+                                        readonly kind: 'text';
+                                    },
+                                    {
+                                        readonly kind: 'null';
+                                    }
+                                ];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+};
+declare const exchange: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly id: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly with: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly place: {
+            rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "group",
+                    "private"
+                ];
+            };
+        };
+        readonly state: {
+            rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "talking",
+                    "taken",
+                    "stopped",
+                    "over"
+                ];
+            };
+        };
+        readonly why: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "no-brief",
+                            "removed",
+                            "too-many",
+                            "archived",
+                            "asked"
+                        ];
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly answers: {
+            rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "conversation",
+                    "assistant"
+                ];
+            };
+        };
+        readonly session: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly waiting: {
+            rule: {
+                readonly kind: 'boolean';
+            };
+        };
+        readonly lastAt: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+    };
+};
+declare const message: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly id: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly from: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly ours: {
+            rule: {
+                readonly kind: 'boolean';
+            };
+        };
+        readonly text: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly at: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+    };
+};
+export declare const imProtocol: {
+    readonly operations: {
+        readonly 'read-accounts': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly accounts: readonly {
+                        readonly account: string;
+                        readonly faults: readonly {
+                            readonly kind: "key-missing" | "key-refused" | "permission-missing" | "taken-away" | "unreachable";
+                            readonly what: string | null;
+                        }[];
+                        readonly name: string | null;
+                        readonly platform: string;
+                        readonly since: string | null;
+                        readonly state: "away" | "collides" | "fault" | "linked" | "linking" | null;
+                    }[];
+                    readonly platforms: readonly {
+                        readonly keys: readonly {
+                            readonly hint: string;
+                            readonly item: string;
+                            readonly title: string;
+                        }[];
+                        readonly platform: string;
+                        readonly steps: readonly {
+                            readonly link: string | null;
+                            readonly says: string;
+                        }[];
+                        readonly title: string;
+                    }[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: "login";
+            readonly effect: "read";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'connect-platform': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly account: string;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: "login";
+            readonly effect: "commit";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly operation: string;
+                readonly platform: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'list-exchanges': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly before: string | null;
+                    readonly exchanges: readonly {
+                        readonly answers: "assistant" | "conversation";
+                        readonly id: string;
+                        readonly lastAt: string;
+                        readonly place: "group" | "private";
+                        readonly session: string | null;
+                        readonly state: "over" | "stopped" | "taken" | "talking";
+                        readonly waiting: boolean;
+                        readonly why: "archived" | "asked" | "no-brief" | "removed" | "too-many" | null;
+                        readonly with: string;
+                    }[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: "login";
+            readonly effect: "read";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly before: string | null;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'read-exchange': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly before: string | null;
+                    readonly messages: readonly {
+                        readonly at: string;
+                        readonly from: string;
+                        readonly id: string;
+                        readonly ours: boolean;
+                        readonly text: string;
+                    }[];
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: "login";
+            readonly effect: "read";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly before: string | null;
+                readonly exchange: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'take-over': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly exchange: {
+                        readonly answers: "assistant" | "conversation";
+                        readonly id: string;
+                        readonly lastAt: string;
+                        readonly place: "group" | "private";
+                        readonly session: string | null;
+                        readonly state: "over" | "stopped" | "taken" | "talking";
+                        readonly waiting: boolean;
+                        readonly why: "archived" | "asked" | "no-brief" | "removed" | "too-many" | null;
+                        readonly with: string;
+                    };
+                }>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "cause-stands" | "no-brief";
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'commit';
+            readonly limit: 'small';
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly exchange: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'hand-back': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly exchange: {
+                        readonly answers: "assistant" | "conversation";
+                        readonly id: string;
+                        readonly lastAt: string;
+                        readonly place: "group" | "private";
+                        readonly session: string | null;
+                        readonly state: "over" | "stopped" | "taken" | "talking";
+                        readonly waiting: boolean;
+                        readonly why: "archived" | "asked" | "no-brief" | "removed" | "too-many" | null;
+                        readonly with: string;
+                    };
+                }>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "cause-stands" | "no-brief";
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'commit';
+            readonly limit: 'small';
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly exchange: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+    };
+    readonly name: "im";
+    readonly major: 1;
+    readonly observations: {
+        readonly 'observe-im': {
+            readonly identity: "login";
+            readonly open: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly frame: import("@omne-harness/public-contract").Codec<{
+                readonly kind: "changed";
+            }>;
+            readonly ends: readonly [
+            ];
+        };
+    };
+};
+export type ImAccountView = RuleValue<typeof account>;
+export type ImPlatformView = RuleValue<typeof platform>;
+export type ImExchangeView = RuleValue<typeof exchange>;
+export type ImMessageView = RuleValue<typeof message>;
+export {};
+```
+
+## 声明文件 `index.d.ts`
+
+```ts
+export { imProtocol, type ImAccountView, type ImExchangeView, type ImMessageView, type ImPlatformView, } from './im-protocol.ts';
+```
