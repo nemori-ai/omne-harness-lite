@@ -11,13 +11,13 @@ const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.repeat(2)
 
 it(
   'leaves the person every key and what they have not finished writing, whoever comes to the front',
-  { skip: !MAY_ADD_A_SCREEN, timeout: 120_000 },
+  { skip: !MAY_ADD_A_SCREEN, timeout: 240_000 },
   async () => {
     const program = trialProgram('fronted.swift')
     // It only comes forward, for which it needs no permission.
     const grabs = spawn(program.executable, ['grabs'], { stdio: 'ignore' })
     const said = (...how: string[]) => {
-      const told = program.said([String(grabs.pid), ...how], { front: true, withinMs: 20_000 })
+      const told = program.said([String(grabs.pid), ...how], { front: true, withinMs: 40_000 })
       process.stdout.write(`${how.join(' ')}: ${told}\n`)
       expect(told, 'the person came back: to be run again').not.toContain('somebody came')
       return JSON.parse(told) as {
@@ -39,6 +39,16 @@ it(
       expect(pinyin.taken, 'it takes the front all the same').toBeGreaterThan(0)
       expect(pinyin.unfinished, 'what is not chosen yet is still open').toBeGreaterThan(0)
       expect(pinyin.chosen).toBe('你好')
+      // The system lets it come some hundred times, or but once or twice: then nothing was tried.
+      let taken = 0
+      for (let tries = 0; tries < 5 && taken < 40; tries += 1) {
+        const hurried = said('guarded', 'hurried')
+        taken += hurried.taken
+        expect(hurried.written, 'none is gone, and none comes before one pressed earlier').toBe(
+          LETTERS.repeat(15),
+        )
+      }
+      expect(taken, 'it takes the front often enough').toBeGreaterThanOrEqual(40)
     } finally {
       grabs.kill('SIGKILL')
       program.ends()

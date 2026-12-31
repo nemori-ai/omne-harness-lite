@@ -26,8 +26,8 @@ import Carbon
       return withExtendedLifetime(speck) { app.run() }
     }
     if CommandLine.arguments[2] == "goes" { return goes(from: pid_t(CommandLine.arguments[1])!, to: pid_t(CommandLine.arguments[3])!, CommandLine.arguments[4]) }
-    let (agent, isGuarded, isPinyin) = (
-      pid_t(CommandLine.arguments[1])!, CommandLine.arguments[2] == "guarded", CommandLine.arguments[3] == "pinyin"
+    let (agent, isGuarded, isPinyin, isHurried) = (
+      pid_t(CommandLine.arguments[1])!, CommandLine.arguments[2] == "guarded", CommandLine.arguments[3] == "pinyin", CommandLine.arguments[3] == "hurried"
     )
     let window = NSWindow(contentRect: NSRect(x: 60, y: 60, width: 420, height: 120), styleMask: [.titled], backing: .buffered, defer: false)
     let page = NSTextView(frame: window.contentView!.bounds)
@@ -48,7 +48,7 @@ import Carbon
       usleep(1_200_000)
       if isGuarded { keys.stands(at: agent) }
       seat.begins("one", 1, on: agent)
-      let typed = isPinyin ? Array("nihao") : Array("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz")
+      let typed = isPinyin ? Array("nihao") : Array(String(repeating: "abcdefghijklmnopqrstuvwxyz", count: isHurried ? 30 : 2))
       for (at, letter) in typed.enumerated() {
         if at % (isPinyin ? 2 : 6) == 1 {
           // Long enough apart that the system lets it come, and close enough before a key that the key finds it there.
@@ -62,12 +62,14 @@ import Carbon
           }
         }
         // Whoever works holds a key now and then, and clicks in what is theirs.
-        if !isPinyin, at % 3 == 0 { shifts() }
-        if !isPinyin, at % 9 == 4 { clicks(in: DispatchQueue.main.sync { window.frame }) }
+        let isAtWork = !isPinyin && !isHurried
+        if isAtWork, at % 3 == 0 { shifts() }
+        if isAtWork, at % 9 == 4 { clicks(in: DispatchQueue.main.sync { window.frame }) }
         guard types(codes[letter]!, agent) else { print("somebody came"); break }
-        usleep(isPinyin ? 60_000 : 25_000)
+        // Faster than a hand: on a machine out of breath the keys of one come as close together.
+        usleep(isPinyin ? 60_000 : isHurried ? 4_000 : 25_000)
       }
-      usleep(400_000)
+      usleep(isHurried ? 2_000_000 : 400_000)
       let (written, unfinished) = DispatchQueue.main.sync { (page.string, page.hasMarkedText() ? page.markedRange().length : 0) }
       if isPinyin {
         _ = types(49, agent)
