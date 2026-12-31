@@ -284,17 +284,10 @@ describe('the local provider', () => {
       asked += 1
       return asked === 1 ? first.promise : Promise.resolve(true)
     }
-    const { options } = optionsOf(
-      sql,
-      { ...fakePorts(), owns },
-      {
-        sql: {
-          storage: reads.storage,
-          bind: tenant => sql.bind(tenant),
-          tenants: async () => [T1],
-        },
-      },
-    )
+    const { options } = optionsOf(sql, fakePorts(), {
+      ports: { ...fakePorts(), owns },
+      sql: { storage: reads.storage, bind: tenant => sql.bind(tenant), tenants: async () => [T1] },
+    })
     const application = await createGoalLocalApplication(options)
     const { reconcile } = application.reconciling
     const before = reads.seen.started
