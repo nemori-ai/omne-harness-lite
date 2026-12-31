@@ -335,6 +335,10 @@ export async function createNotificationLocalApplication(
     catalog: createCatalog({ authority, sources, channels }),
   }
 
+  const standingOf = (tenant: TenantId): void => {
+    changes.emit({ kind: 'inbox', tenant, recipient: null })
+    advance(tenant)
+  }
   const demand = createDemand({ store, clock, sources })
   const pulling = { store: passes.pullStore(store), clock, sources }
   const pullParts = { ...pulling, demand: createDemand(pulling), report }
@@ -354,7 +358,8 @@ export async function createNotificationLocalApplication(
       everyTenant(wake)
     },
     look: wake,
-    standingChanged: tenant => (tenant === undefined ? everyTenant(advance) : advance(tenant)),
+    standingChanged: tenant =>
+      tenant === undefined ? everyTenant(standingOf) : standingOf(tenant),
     changes: { subscribe: changes.subscribe },
     demand: {
       wanted: (tenant, source, types) =>

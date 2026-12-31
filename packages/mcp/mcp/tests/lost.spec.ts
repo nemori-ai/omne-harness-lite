@@ -120,10 +120,9 @@ describe('loseIfLost: the one place a request hands what lostOf found to the tab
 })
 
 describe('a status page hears when a connection is lost', () => {
-  it('a connection that could not be made tells it too, once the endpoint stands as lost', async () => {
-    const w = world({
-      script: [{ discover: { kind: 'not-sent', cause: 'connection-unavailable' } }],
-    })
+  it('a connection that could not be made tells it too, once the endpoint stands as lost, and not again while it stays so: one that tries again on each telling comes to rest', async () => {
+    const out = { discover: { kind: 'not-sent', cause: 'connection-unavailable' } } as const
+    const w = world({ script: [out, out, out, { discover: peerIdentityOf() }] })
     adoptHttp(w, files, { auth: 'none' })
     const stood: string[] = []
     const decision = await admit(w.ports, alice, files)
@@ -133,8 +132,11 @@ describe('a status page hears when a connection is lost', () => {
       startBound: startTimeout,
       changed: tenant => stood.push(table.stateOf(tenant, holding).kind),
     })
-    expect(await table.ensure(decision.endpoint, alice)).toHaveProperty('failure')
+    for (let tries = 0; tries < 3; tries += 1)
+      expect(await table.ensure(decision.endpoint, alice)).toHaveProperty('failure')
     expect(stood).toEqual(['lost'])
+    expect(await table.ensure(decision.endpoint, alice)).toHaveProperty('ok')
+    expect(stood).toEqual(['lost', 'ready'])
   })
 
   it('losing a ready connection tells the change for its tenant once; an answer that leaves it ready tells nothing', async () => {

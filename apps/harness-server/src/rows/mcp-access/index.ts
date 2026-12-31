@@ -55,7 +55,7 @@ export function mcpStatusOf(status: McpFaces['status'], ctx: Context): McpFaces[
       }
       const ends = [
         status.subscribe(listener),
-        others?.changes(changed),
+        others?.changes(({ tenant, about }) => changed(tenant, about)),
         elsewhere(other => {
           changed(other, 'endpoints')
           changed(other, 'events')

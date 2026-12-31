@@ -40,6 +40,12 @@ const now = definePart({
   summary: '一开始就在',
   depths: ['style', 'render'],
 })
+const button = definePart({
+  name: 'now.button',
+  label: '现在的按钮',
+  summary: '一开始就在',
+  depths: ['render'],
+})
 const style = (part: string, color: string) => ({
   point: STYLE_POINT,
   key: part,
@@ -58,7 +64,10 @@ async function world(options: PluginUiOptions = {}) {
   await started.root.plugin({
     name: 'now-ui',
     inject: ['shell'],
-    apply: (ctx: Context) => now.declare(ctx.shell),
+    apply(ctx: Context) {
+      now.declare(ctx.shell)
+      button.declare(ctx.shell)
+    },
   })
   const source = fakeSource()
   await serveProtocol(started.root, pluginProtocol, source.client)
@@ -305,5 +314,37 @@ describe('a plugin whose file does not come for a while', () => {
     expect(t.asked).toEqual(['v1 client/red.js', 'v2 client/blue.js'])
     t.coming.get('client/blue.js')!.resolve(file('blue'))
     await vi.waitFor(() => expect(t.told('tint')).toMatchObject({ version: 'v2', state: 'loaded' }))
+  })
+
+  it('keeps the version that is up until the files of the next one come, however long that takes', async () => {
+    const t = await slow()
+    t.source.set(ALICE, [given('tint', 'v1', drawn('red'))])
+    await vi.waitFor(() => expect(t.impatient).toHaveLength(1))
+    t.coming.get('client/red.js')!.resolve(file('red'))
+    await vi.waitFor(() => expect(t.told('tint')).toMatchObject({ version: 'v1', state: 'loaded' }))
+    const placed = () =>
+      t.shell.registry().placed.filter(each => each.point === RENDER_POINT && each.key === now.name)
+        .length
+    t.source.set(ALICE, [given('tint', 'v2', drawn('blue'))])
+    await vi.waitFor(() => expect(t.asked).toHaveLength(2))
+    expect([t.impatient.length, placed()]).toEqual([0, 1])
+    t.coming.get('client/blue.js')!.resolve(file('blue'))
+    await vi.waitFor(() => expect(t.told('tint')).toMatchObject({ version: 'v2', state: 'loaded' }))
+    expect(placed()).toBe(1)
+  })
+
+  it('says which file is not there at once, though another of its files is still on its way', async () => {
+    const t = await slow()
+    const other = { ...drawn('blue'), key: button.name }
+    t.source.set(ALICE, [given('tint', 'v1', drawn('red'), other)])
+    await vi.waitFor(() => expect(t.asked).toHaveLength(2))
+    t.coming.get('client/blue.js')!.reject(new Error('no such file'))
+    await vi.waitFor(() =>
+      expect(t.told('tint')).toMatchObject({
+        state: 'failed',
+        reason: expect.stringContaining('client/blue.js could not be loaded: no such file'),
+      }),
+    )
+    expect(t.told('tint')).not.toHaveProperty('waiting')
   })
 })

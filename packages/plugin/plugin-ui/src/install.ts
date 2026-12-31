@@ -467,6 +467,7 @@ function stepsOf(
 type Loaded = Readonly<{ label: string; put: Put }>
 
 const PATIENCE_MS = 10_000
+const whileOlderIsUp = (): (() => void) => () => undefined
 const tenSeconds = (run: () => void): (() => void) => {
   const timer = setTimeout(run, PATIENCE_MS)
   return () => clearTimeout(timer)
@@ -477,36 +478,32 @@ async function loadedOf(
   steps: readonly Ready[],
   scope: Scope,
   patience: Code['patience'] = tenSeconds,
-): Promise<readonly Loaded[] | string | Outcome> {
+): Promise<readonly Loaded[] | Outcome> {
   const awaited = new Set<string>()
-  const drawn = async (pending: Pending): Promise<Put | string> => {
+  const drawn = async (label: string, pending: Pending): Promise<Put> => {
     awaited.add(pending.member.module)
     const drawing = await drawingOf(listed, pending, scope)
     awaited.delete(pending.member.module)
+    if (typeof drawing === 'string') throw new Error(`${label}: ${drawing}`)
     return drawing
   }
   const all = Promise.all(
     steps.map(async ({ label, step }) => ({
       label,
-      put: step.kind === 'put' ? step.put : await drawn(step.pending),
+      put: step.kind === 'put' ? step.put : await drawn(label, step.pending),
     })),
   )
   let callOff = (): void => undefined
   const late = new Promise<undefined>(resolve => {
     if (awaited.size > 0) callOff = patience(() => resolve(undefined))
   })
-  const loaded = await Promise.race([all, late])
+  const loaded = await Promise.race([all, late]).catch((error: unknown) => failed(reasonOf(error)))
   callOff()
   if (loaded === undefined) {
     const lacks = [...awaited].map(name => ({ kind: 'file', name }) as const)
     return { kind: 'waiting', lacks, until: all }
   }
-  const ready: Loaded[] = []
-  for (const { label, put: one } of loaded) {
-    if (typeof one === 'string') return `${label}: ${one}`
-    ready.push({ label, put: one })
-  }
-  return ready
+  return loaded
 }
 
 function putAll(inside: InstallShell, ready: readonly Loaded[]): void {
@@ -580,8 +577,12 @@ async function installedWith(
 ): Promise<Outcome> {
   const steps = stepsOf(shell, listed, scope, made.ports, code)
   if (!Array.isArray(steps)) return steps as Outcome
-  const ready = await loadedOf(listed, steps, scope, code?.patience)
-  if (typeof ready === 'string') return failed(ready)
+  const ready = await loadedOf(
+    listed,
+    steps,
+    scope,
+    serving.now() === undefined ? code?.patience : whileOlderIsUp,
+  )
   if ('kind' in ready) return ready
   const hosted = await shell
     .host(fiberOf(listed.name), inside => putAll(inside, ready), scope, serving.now())

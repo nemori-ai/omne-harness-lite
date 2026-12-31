@@ -6,7 +6,8 @@ const MEDIA = ['media.index']
 const NOTIFICATIONS = ['notification.persistence']
 const JOBS = ['schedule.management.persistence']
 const SESSIONS = ['session.directory']
-const ENDPOINTS = ['mcp.store', 'assets.settings', 'plugin.store']
+const SETTINGS = ['settings.persistence', 'settings.targets', 'harness.secret-revision']
+const ENDPOINTS = ['mcp.store', 'assets.settings', 'plugin.store', ...SETTINGS]
 const ENDPOINT_EVENTS = [...ENDPOINTS, ...NOTIFICATIONS]
 
 export const HEEDED = {

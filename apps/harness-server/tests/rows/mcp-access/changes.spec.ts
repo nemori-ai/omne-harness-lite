@@ -4,10 +4,10 @@ import type { EndpointChangeListener } from '@omne-harness/mcp-contract'
 import { mcpEndpointStatusKey } from '@omne-harness/mcp-cordis-contract/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { createBody, localityKey, type BodyPeers } from '../../../src/locality/index.ts'
-import { changesOnSlots } from '../../../src/rows/mcp-access/slots.ts'
+import { MCP_CHANGED_TOPIC, changesOnSlots } from '../../../src/rows/mcp-access/slots.ts'
 import { NOTICED_AFTER_MS } from '../../../src/rows/work-unit/held-outbox.ts'
 import { fixtureTenant } from '../../entry/support.ts'
+import { slotPeers } from '../../support/slot-peers.ts'
 
 const TENANT = fixtureTenant('a')
 const encoded = tenantCodec.encode(TENANT)
@@ -18,32 +18,11 @@ beforeEach(() => void vi.useFakeTimers())
 afterEach(() => void vi.useRealTimers())
 
 function workers(names: readonly string[]) {
-  const answers = new Map<string, Parameters<BodyPeers['answer']>[1]>()
-  const sent: unknown[] = []
+  const peers = slotPeers(names)
   return names.map(name => {
     const ctx = new Context()
     const own = new Set<EndpointChangeListener>()
-    const peers: BodyPeers = {
-      self: name,
-      answer: (topic, by) => {
-        answers.set(`${name}/${topic}`, by)
-        return () => void answers.delete(`${name}/${topic}`)
-      },
-      async ask(owner, topic, asking) {
-        sent.push(asking)
-        const by = answers.get(`${owner}/${topic}`)
-        if (by === undefined) throw new Error('no such process')
-        return { kind: 'answered', answer: await by(structuredClone(asking)) }
-      },
-      holderOf: async () => null,
-    }
-    ctx.provide(localityKey)
-    ctx.set(localityKey, {
-      body: (topic: string, of: never, here: never) =>
-        createBody(() => peers, new Set(), topic, of, here),
-      slots: () => names,
-      selfSlot: () => name,
-    } as never)
+    peers.seat(ctx, name)
     ctx.provide(mcpEndpointStatusKey)
     ctx.set(mcpEndpointStatusKey, {
       subscribe: (listener: EndpointChangeListener) => {
@@ -52,13 +31,12 @@ function workers(names: readonly string[]) {
       },
     } as never)
     const heard: string[] = []
-    const stop = changesOnSlots(ctx)((tenant, about) => heard.push(`${about} ${tenant}`))
+    const stop = changesOnSlots(ctx)(({ tenant, about }) => void heard.push(`${about} ${tenant}`))
     return {
       heard,
       stop,
-      sent,
-      own,
-      answers,
+      sent: peers.sent,
+      answer: (raw: unknown) => peers.answerOf(name, MCP_CHANGED_TOPIC)!(raw),
       changed: (about: 'endpoints' | 'events') => own.forEach(each => each.changed(TENANT, about)),
     }
   })
@@ -82,7 +60,7 @@ it('a change of a connection is heard in every other worker, once for a burst of
 it('what is not such a word is refused, and tells nobody', async () => {
   const [one] = workers(['worker-1', 'worker-2'])
   await vi.advanceTimersByTimeAsync(0)
-  const answer = [...one!.answers].find(([key]) => key.startsWith('worker-1/'))![1]
+  const answer = one!.answer
   for (const raw of [
     null,
     { word: { tenant: TEXT, about: 'endpoints' } },
@@ -90,6 +68,6 @@ it('what is not such a word is refused, and tells nobody', async () => {
     { slot: 'worker-1', word: { tenant: 7, about: 'endpoints' } },
     { slot: 'worker-1', word: { tenant: TEXT, about: 'weather' } },
   ])
-    await expect(answer(raw)).rejects.toThrow('malformed')
+    await expect(Promise.resolve().then(() => answer(raw))).rejects.toThrow('malformed')
   expect(one!.heard).toEqual([])
 })

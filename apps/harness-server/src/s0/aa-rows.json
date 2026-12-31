@@ -4050,20 +4050,7 @@
     },
     {
       "row": "mcp-access",
-      "states": [
-        {
-          "name": "listeners",
-          "kind": "进程自己的",
-          "scope": "进程",
-          "scenario": "—"
-        },
-        {
-          "name": "owed",
-          "kind": "进程自己的",
-          "scope": "进程",
-          "scenario": "—"
-        }
-      ]
+      "states": []
     },
     {
       "row": "calendar-access",

@@ -15,6 +15,7 @@ import {
   type StandingRead,
   type TenantId,
 } from '@omne-harness/notification-contract'
+import { saidElsewhere } from '../work-unit/elsewhere.ts'
 import type {
   NeedBinding,
   StaticBlock,
@@ -126,6 +127,36 @@ export function createStandingItemsReader<P>(deps: StandingReaderDeps<P>): Stand
   })
 }
 
+declare module '@deepseek-ai/cordis' {
+  interface Events {
+    /**
+     * A publisher in this process said that its standing items of a tenant, or of every one (null), may have changed.
+     *
+     * @mode parallel
+     */
+    'harness-server/standing-changed'(tenant: string | null): void
+  }
+}
+
+const heardStanding = (ctx: Context, tenant: string | null): void => {
+  const { changed } = ctx[notificationStandingKey]
+  if (tenant === null) return changed()
+  const parsed = tenantIdSchema.safeParse(tenant)
+  if (parsed.success) changed(parsed.data)
+}
+
+/** Items may stand by what one process alone knows, such as a source that broke off: it says so to the others, for a client may read them anywhere. */
+export function standingElsewhere(ctx: Context): void {
+  ctx.inject([notificationStandingKey], child => {
+    const said = saidElsewhere<string | null>(child, {
+      topic: 'notification.standing-changed',
+      read: raw => (raw === null || typeof raw === 'string' ? raw : undefined),
+      own: (own, say) => own.on('harness-server/standing-changed', say),
+    })
+    child.effect(() => said(tenant => heardStanding(child, tenant)), 'notification.standing-heard')
+  })
+}
+
 export type StandingWatch = (changed: (tenant?: string) => void) => () => void
 
 export function publishStandingItems(
@@ -135,11 +166,9 @@ export function publishStandingItems(
 ): void {
   ctx.inject([runtimeContextTenantBlocksKey, notificationStandingKey], child => {
     child[runtimeContextTenantBlocksKey].register(contribution)
-    const { changed } = child[notificationStandingKey]
     const told = (tenant?: string): void => {
-      if (tenant === undefined) return changed()
-      const parsed = tenantIdSchema.safeParse(tenant)
-      if (parsed.success) changed(parsed.data)
+      heardStanding(child, tenant ?? null)
+      void child.parallel('harness-server/standing-changed', tenant ?? null).catch(() => undefined)
     }
     child.effect(() => watch(told), 'notification.standing-watch')
   })

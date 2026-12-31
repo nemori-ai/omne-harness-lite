@@ -148,6 +148,21 @@ function stateAmong(found: readonly Entry[]): ConnectionState {
   return state.kind === 'closed' ? { kind: 'none' } : state
 }
 
+type Building = Promise<Outcome<Ensured, EnsureFailure>>
+
+/** Tells once an attempt ended, if the endpoint stands otherwise than before it: whoever tries again on being told would else never stop at one that stays out of reach. */
+function attempted(entry: Entry, build: () => Building, tell: () => void): Started {
+  const before = JSON.stringify(entry.connection.state)
+  const pending = build()
+  const done = () => {
+    if (entry.pending === pending) entry.pending = undefined
+    if (JSON.stringify(entry.connection.state) !== before) tell()
+  }
+  entry.pending = pending
+  void pending.then(done, done)
+  return { outcome: pending, joined: false }
+}
+
 export function createConnectionTable<P, S>(
   ports: McpPorts<P, S>,
   config: McpConfig<P>,
@@ -281,14 +296,8 @@ export function createConnectionTable<P, S>(
       const entry = entryOf(existing, admitted, access, prepared, key, keyText)
       entries.set(keyText, entry)
       byView.set(entry.view, entry)
-      const pending = builder.build(entry, access, prepared)
-      const done = () => {
-        if (entry.pending === pending) entry.pending = undefined
-        runtime.changed?.(access.tenant)
-      }
-      entry.pending = pending
-      void pending.then(done, done)
-      return { outcome: pending, joined: false }
+      const build = () => builder.build(entry, access, prepared)
+      return attempted(entry, build, () => runtime.changed?.(access.tenant))
     }
   }
 

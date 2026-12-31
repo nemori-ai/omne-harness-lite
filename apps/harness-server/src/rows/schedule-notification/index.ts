@@ -9,10 +9,12 @@ import {
   scheduleQueriesKey,
 } from '@omne-harness/schedule-cordis-contract/cordis'
 import { z } from 'zod'
-import { localityKey, type Locality } from '../../locality/index.ts'
+import { localityKey } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
 import { conversationOf } from '../notification/conversation.ts'
 import { publishStandingItems } from '../notification/standing.ts'
+import { elsewhereOf } from '../work-unit/elsewhere.ts'
+import { HEEDED } from '../work-unit/heeded.ts'
 import { archiveAwaitingContribution } from './archive-standing.ts'
 import { createReturnCarrier } from './returns.ts'
 import { createScheduleNoticeSink } from './sink.ts'
@@ -54,13 +56,12 @@ export const scheduleNotificationRow = defineRow({
         changed = undefined
       }
     })
-    // The holder of a tenant recomputes when a management command ran in another process.
+    // A management command may run in another process.
     ctx.inject([localityKey], child => {
-      const locality = child.get(localityKey) as Locality
-      child.effect(() => {
-        const job = locality.job('schedule-notification', tenant => changed?.(tenant))
-        return () => job.withdraw()
-      }, 'schedule-notification.noticed')
+      child.effect(
+        () => elsewhereOf(child, { participants: HEEDED.JOBS })(tenant => changed?.(tenant)),
+        'schedule-notification.noticed',
+      )
     })
     return { stop: async () => ({ kind: 'settled' as const }) }
   },

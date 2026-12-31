@@ -405,7 +405,14 @@ describe('wake-ups', () => {
     await settled(app)
     const read = vi.spyOn(app.standing, 'read')
     const passes = (count: number) => vi.waitFor(() => expect(read).toHaveBeenCalledTimes(count))
+    const heard: unknown[] = []
+    const stop = app.application.changes.subscribe({
+      changed: change => heard.push(change),
+      closed: () => undefined,
+    })
     app.application.standingChanged(T1)
+    expect(heard).toEqual([{ kind: 'inbox', tenant: T1, recipient: null }])
+    stop()
     await passes(1)
     app.application.standingChanged()
     await passes(2)

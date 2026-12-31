@@ -843,7 +843,7 @@ flowchart LR
 | `human-intervention-access` | `active`（进程自己的／进程／—） |
 | `session-diagnostics-access` | `kept`（进程自己的／进程／—）；`receipts`（进程自己的／进程／—）；`records`（进程自己的／进程／—）；`seen`（进程自己的／进程／—） |
 | `slash-command-access` | 无 |
-| `mcp-access` | `listeners`（进程自己的／进程／—）；`owed`（进程自己的／进程／—） |
+| `mcp-access` | 无 |
 | `calendar-access` | 无 |
 | `schedule-access` | `CONFLICT`（固定的／进程／—）；`INVALID`（固定的／进程／—）；`TERMINAL`（固定的／进程／—）；`UNSUPPORTED`（固定的／进程／—） |
 | `notification-access` | `pending`（进程自己的／进程／—） |

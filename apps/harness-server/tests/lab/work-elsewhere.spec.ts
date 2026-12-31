@@ -1,7 +1,6 @@
 // @module-tag slow
-// A conversation goes on in one worker while a client reads the tenant from another. Its steps commit in the domain of
-// the tenant: what they do not touch says nothing, and what does change is still told.
-import { randomUUID } from 'node:crypto'
+// A conversation goes on in one worker while a client reads the tenant from the one that owns it. Its steps commit in the
+// domain of the tenant: what they do not touch says nothing, and what does change is still told.
 import { canvasProtocol } from '@omne-harness/canvas-protocol'
 import { drbProtocol } from '@omne-harness/drb-protocol'
 import { mcpProtocol } from '@omne-harness/mcp-protocol'
@@ -9,6 +8,7 @@ import { notificationProtocol } from '@omne-harness/notification-protocol'
 import { scheduleProtocol } from '@omne-harness/schedule-protocol'
 import { createClient } from '@omne-harness/sdk/core'
 import { afterAll, beforeAll, expect, it } from 'vitest'
+import { testPeer, type TestPeer } from '../rows/mcp/peer.ts'
 import {
   place,
   roundOf,
@@ -19,10 +19,29 @@ import {
 } from '../support/lab-placement.ts'
 import { protocolTransport, savedCredentials, tenantOf } from '../support/protocol-clients.ts'
 import { pollUntil } from '../support/poll.ts'
-import { jsonObject, jsonString, setOrdinarySetting } from './placement-gaps/b-support.ts'
+import { registerMcpEndpoint, writeSetting } from './placement-gaps/c-support.ts'
 
 const STEPS = 12
 const callOf = (step: number) => `call_step_${String(step).padStart(2, '0')}`
+const LAST = callOf(STEPS - 1)
+const [WRITES, CALLS_ON] = ['建一份，再问问店', '再问问关着的']
+
+const ask = (name: string) => ({
+  tool: 'Tools',
+  arguments: {
+    command: 'execute',
+    intent: 'ask an endpoint',
+    params: { name: `mcp__${name}`, command: 'echo', arguments: { text: 'open?' } },
+  },
+})
+const makeDrb = {
+  tool: 'DRB',
+  arguments: {
+    command: 'create',
+    intent: 'keep what belongs together',
+    params: { title: '另一处建的', purpose: '', scope: '', members: [], request: 'made-elsewhere' },
+  },
+}
 
 const SCRIPT = {
   usage: true,
@@ -38,12 +57,27 @@ const SCRIPT = {
         },
       ],
     })),
-    { when: { has: ['连走多步', callOf(STEPS - 1)], lacks: [] }, say: '走完了。' },
+    { when: { has: [LAST], lacks: [WRITES] }, say: '走完了。' },
+    {
+      when: { has: [WRITES], lacks: ['call_shop'] },
+      call: [
+        { id: 'call_drb', ...makeDrb },
+        { id: 'call_shop', ...ask('shop') },
+      ],
+    },
+    { when: { has: ['call_shop'], lacks: [CALLS_ON] }, say: '建了，也问了。' },
+    {
+      when: { has: [CALLS_ON], lacks: ['call_shut'] },
+      call: [{ id: 'call_shut', ...ask('shut') }],
+    },
+    { when: { has: ['call_shut'], lacks: [] }, say: '没人应。' },
   ],
 }
 
 let lab: LabDaemon | undefined
+let shop: TestPeer
 beforeAll(async () => {
+  shop = await testPeer([{ name: 'echo', description: 'Echoes text.', answer: 'echo' }])
   lab = await startLabDaemon({
     prefix: 'lab-work-elsewhere',
     script: SCRIPT,
@@ -52,19 +86,20 @@ beforeAll(async () => {
 }, 360_000)
 afterAll(async () => {
   if (lab !== undefined) expect(await lab.stop(), stopped(lab)).toBe(0)
+  await shop.close()
 }, 60_000)
 
 type Frames = AsyncIterator<unknown>
 
 const settled = () => new Promise(done => setTimeout(done, 1_500))
-const clientAt = (world: Placed, slot: number) =>
-  protocolTransport(world.lab.at(slot), savedCredentials(world.cli))
+const clientOver = (world: Placed) =>
+  protocolTransport(world.lab.origin, savedCredentials(world.cli))
 
-/** Each page that watches the tenant from the worker that owns it, and how often it was told to read again. */
+/** Each page that watches the tenant, and how often it was told to read again. */
 function watched(world: Placed) {
   const stop = new AbortController()
   const tenant = tenantOf(world.tenant)
-  const over = clientAt(world, 2)
+  const over = clientOver(world)
   const at = { signal: stop.signal }
   const pages: Readonly<Record<string, Frames>> = {
     canvas: createClient(canvasProtocol, over).observe['observe-changes']({ tenant }, at),
@@ -97,32 +132,26 @@ function watched(world: Placed) {
 const NOTHING = { canvas: 0, drbs: 0, mcp: 0, notification: 0, schedule: 0 }
 
 it(
-  'a conversation in another worker tells no page to read again, whatever its steps; an endpoint that worker cannot reach does, and reading it tells no page',
+  'a conversation in another worker tells no page to read again, whatever its steps; what it writes, the endpoint it reached and the one it did not are told, and reading them tells no page',
   { tags: ['slow'], timeout: 120_000 },
   async () => {
     const world = await place(lab!, 'apart', 'elsewhere')
+    for (const [name, target] of [
+      ['shop', shop.target],
+      ['shut', 'http://127.0.0.1:9/mcp'],
+    ] as const) {
+      await registerMcpEndpoint(world, name, 'none', target)
+      const asset = { kind: 'asset', category: 'mcp', name } as const
+      const allowed = { kind: 'permission', pick: 'auto' } as const
+      await writeSetting(world, asset, 'invoke', allowed, `allow-${name}`)
+    }
     await roundOf(world, world.second, '先走一轮')
-    const tenant = tenantOf(world.tenant)
-    const made = await world.clients().assets['create-asset']({
-      tenant,
-      operation: `create-${randomUUID()}`,
-      category: 'mcp',
-      name: 'shop',
-      body: jsonObject({
-        name: jsonString('shop'),
-        transport: jsonString('streamable-http'),
-        auth: jsonString('none'),
-      }) as never,
-    })
-    expect(made).toMatchObject({ outcome: 'succeeded' })
-    const shop = { kind: 'asset', category: 'mcp', name: 'shop' } as const
-    await setOrdinarySetting(world, shop, 'target', jsonString('http://127.0.0.1:9/mcp'))
     const pages = watched(world)
     try {
       await pollUntil(
         'each page to be told once',
-        () => pages.told,
-        told => Object.values(told).every(times => times > 0),
+        () => Object.values(pages.told),
+        told => told.every(times => times > 0),
       )
       await settled()
       const before = { ...pages.told }
@@ -130,23 +159,36 @@ it(
       await settled()
       expect(pages.since(before)).toEqual(NOTHING)
 
-      const page = createClient(mcpProtocol, clientAt(world, 2))
-      const stood: unknown[] = []
-      pages.reads['mcp'] = () =>
-        void page['read-endpoint']({ tenant, name: 'shop' }).then(read => stood.push(read))
-      await createClient(mcpProtocol, clientAt(world, 3))['refresh-endpoint']({
-        tenant,
-        name: 'shop',
-      })
+      const page = createClient(mcpProtocol, clientOver(world))
+      const tenant = tenantOf(world.tenant)
+      const stood: Record<string, string> = {}
+      pages.reads['mcp'] = () => {
+        for (const name of ['shop', 'shut'])
+          void page['read-endpoint']({ tenant, name }).then(
+            answer => {
+              if (answer.outcome === 'succeeded')
+                stood[name] = answer.body.endpoint.connection.state
+            },
+            () => undefined,
+          )
+      }
+      await roundOf(world, world.first, WRITES)
       await pollUntil(
-        'the page to read that the endpoint is lost',
-        () => stood.at(-1),
-        read => JSON.stringify(read ?? null).includes('"state":"lost"'),
+        'the pages to be told of the DRB and to read the endpoint as reached',
+        () => [pages.since(before)['drbs'], stood['shop']],
+        ([drbs, at]) => drbs !== 0 && at === 'ready',
+      )
+      expect(pages.since(before)).toMatchObject({ canvas: 0, schedule: 0 })
+      await roundOf(world, world.first, CALLS_ON)
+      await pollUntil(
+        'the page to read that the other endpoint is lost',
+        () => stood['shut'],
+        at => at === 'lost',
       )
       await settled()
-      const read = { ...pages.told }
+      const after = { ...pages.told }
       await settled()
-      expect(pages.since(read)).toEqual(NOTHING)
+      expect(pages.since(after)).toEqual(NOTHING)
     } finally {
       pages.stop()
     }

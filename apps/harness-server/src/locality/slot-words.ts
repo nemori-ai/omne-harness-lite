@@ -11,6 +11,8 @@ export type SlotWordsOptions<W> = Readonly<{
   topic: string
   read(raw: unknown): W | undefined
   hear(word: W): void
+  /** Given, the same word is said once for all that say it within this wait. */
+  settle?(run: () => void): () => void
 }>
 
 type Wire<W> = Readonly<{ slot: string; word: W }>
@@ -24,6 +26,7 @@ export function createSlotWords<W>({
   topic,
   read,
   hear,
+  settle,
 }: SlotWordsOptions<W>): SlotWords<W> {
   const body = locality.body<Wire<W>, true>(topic, ({ slot }) => ({ kind: 'slot', slot }), {
     async answer({ word }) {
@@ -38,12 +41,29 @@ export function createSlotWords<W>({
     read: raw => (raw === true ? true : undefined),
     drop: () => undefined,
   })
+  const say = (word: W): void => {
+    const own = locality.selfSlot()
+    for (const slot of locality.slots())
+      if (slot !== own) void body.ask({ slot, word }).catch(() => undefined)
+  }
+  const owed = new Map<string, () => void>()
+  const sayOnce = (word: W): void => {
+    const key = JSON.stringify(word)
+    if (settle === undefined) return say(word)
+    if (owed.has(key)) return
+    owed.set(
+      key,
+      settle(() => {
+        owed.delete(key)
+        say(word)
+      }),
+    )
+  }
   return {
-    tell(word) {
-      const own = locality.selfSlot()
-      for (const slot of locality.slots())
-        if (slot !== own) void body.ask({ slot, word }).catch(() => undefined)
+    tell: sayOnce,
+    withdraw() {
+      for (const cancel of owed.values()) cancel()
+      body.withdraw()
     },
-    withdraw: () => body.withdraw(),
   }
 }
