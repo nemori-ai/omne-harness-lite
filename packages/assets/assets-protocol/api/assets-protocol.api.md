@@ -1266,7 +1266,7 @@ declare const settingView: {
                         readonly kind: 'boolean';
                     };
                     readonly optional: true;
-                    readonly since: 18;
+                    readonly since: 20;
                 };
                 readonly bound: {
                     rule: {
