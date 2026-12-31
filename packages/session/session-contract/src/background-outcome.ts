@@ -369,7 +369,6 @@ export function applyBackgrounded(
   return null
 }
 
-/** The snapshot holds the calls that have not ended; the placeholder of one may still come. */
 export function takeInCalls(draft: Draft): void {
   const open = draft.consumptions.filter(({ binding }) => binding.producer.kind === 'tool')
   if (open.length === 0) delete draft.takenInCalls

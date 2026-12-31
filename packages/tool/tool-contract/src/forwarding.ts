@@ -80,22 +80,16 @@ export type ToolForwardSourceOutcome =
   | Readonly<{ kind: 'rejected'; failure: ToolDefiniteFailure }>
 /** The place a target is registered in was sealed before one took it: the target did not run and never will. */
 export type ToolForwardClosed = Readonly<{ kind: 'not-executed' }>
-/** What came of the place when its parent stopped waiting. `untold`: nobody is told, or it could not be written now. */
 export type ToolForwardLeft = 'told' | 'received' | 'untold' | 'not-executed'
 export type ToolForwardOutcome = ToolInvokeOutcome | ToolForwardClosed
 export type ToolForwardLookup =
   | Readonly<{ kind: 'bound'; binding: ToolForwardBinding }>
-  /** `ended`: the parent settled, so whoever asks may seal the place. */
   | Readonly<{ kind: 'unresolved'; ended: boolean }>
   | ToolForwardClosed
 type ForwardingParent<P> = Pick<ToolForwardParent<P>, 'tenant' | 'call'>
-/** What a parent tells of its target when it stops waiting. */
 type ToolForwardEnding<P> = Readonly<{
-  /** It brought its target's result back: what it received for the target may go when it ends. */
   presented?(parent: ForwardingParent<P>): void
-  /** Seals the place no target took yet, or marks that the outcome of its target is told instead. */
   leave?(parent: ForwardingParent<P>): Promise<ToolForwardLeft>
-  /** It ended without either: the last step of its own delivery does it then. */
   undecided?(parent: ForwardingParent<P>): void
 }>
 export interface ToolForwardSource<P> extends ToolForwardEnding<P> {
@@ -112,7 +106,6 @@ export interface ToolForwardRuntime<P> extends ToolForwardEnding<P> {
     input: ToolForwardParent<P> &
       Readonly<{ intent: ToolForwardIntent; target: ToolInvokeRequest }>,
   ): Promise<ToolForwardOutcome>
-  /** The original call again. The place of a parent that settled with no target in it is sealed on the way. */
   resume(input: InvocationAccess<P>): Promise<ToolForwardOutcome>
   received(given: ToolForwardedResult<P>): Promise<boolean>
 }

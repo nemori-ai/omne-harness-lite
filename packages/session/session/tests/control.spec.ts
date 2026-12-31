@@ -902,6 +902,7 @@ it('受理方与协调方读到同一份后台调用：短号、标签、来源�
       asked.push(input)
       return succeed({ phase: 'running', stop: null, lastLine: 'step 3/7', openedIn })
     },
+    forwarded: async () => succeed([]),
   }
   const intake = succeeded(await f.h.faces('intake').work.readBackgroundCalls(f.h.access()), 'read')
   const coordinator = succeeded(
@@ -916,7 +917,10 @@ it('受理方与协调方读到同一份后台调用：短号、标签、来源�
     [{ phase: 'running', stop: 'accepted', lastLine: null }, 'stopping'],
     [{ phase: 'settled', stop: 'stopped', lastLine: null }, 'ended-pending'],
   ] as const) {
-    f.h.callStates.port = { read: async () => succeed(state) }
+    f.h.callStates.port = {
+      read: async () => succeed(state),
+      forwarded: async () => succeed([]),
+    }
     expect(
       succeeded(await f.h.faces('intake').work.readBackgroundCalls(f.h.access()), 'read'),
     ).toMatchObject([{ status }])

@@ -3065,6 +3065,12 @@
           "scenario": "—"
         },
         {
+          "name": "undecided",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "unencoded",
           "kind": "进程自己的",
           "scope": "进程",
@@ -3988,6 +3994,12 @@
         },
         {
           "name": "timers",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "underway",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

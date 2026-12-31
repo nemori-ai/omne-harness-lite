@@ -177,7 +177,11 @@ async function host(store: ToolLedgerStore) {
     },
     accountAtFreeze: async () => succeed(null),
     capacity: 2,
-    forwardedCopies: source.releaseReceivedCopies,
+    forwardedCopies: given =>
+      source.releaseReceivedCopies({
+        ...given,
+        principal: { ...given.principal, session: 'session' },
+      }),
   })
   return {
     store,

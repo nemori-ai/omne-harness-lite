@@ -76,7 +76,6 @@ const READ_NOTES: Readonly<Record<string, string>> = {
     'No record of this call is kept: it was never taken, or it ended long ago and its outcome was already given to this conversation. Look for the outcome in the conversation, or check what the call would have changed. Do not make it again before that.',
 }
 
-/** What a read says beside a state that asks something of the reader. */
 function readNoteOf(value: object): string | undefined {
   const { kind, reason } = value as Readonly<Record<string, unknown>>
   return READ_NOTES[String(kind === 'pending' ? reason : kind)]
@@ -151,7 +150,6 @@ function boundedBy<T>(
 }
 
 type PendingAnswer = Extract<ToolsExecuteAnswer, { kind: 'pending' }>
-/** What a read finds: a call that has no records, or that is of another subject, is told as one and the same. */
 type LookedAt = ToolsExecuteAnswer | Readonly<{ kind: 'no-record'; reference: ToolInvocationRef }>
 
 const isDenied = (answer: LookedAt): boolean =>
@@ -187,7 +185,6 @@ async function settledWithin(
   return current
 }
 
-/** This try says nothing of the target, or that the source could not be reached: the same intent may be forwarded again. */
 const isForwardedAgain = (outcome: ToolForwardOutcome): boolean =>
   outcome.kind === 'association-unknown' ||
   (outcome.kind === 'rejected' && isSourceAway(outcome.failure))
@@ -214,7 +211,6 @@ const isUnconfirmed = (answer: ToolsExecuteAnswer): boolean =>
   answer.kind === 'association-unknown' ||
   (answer.kind === 'pending' && answer.reason === 'commit-unknown')
 
-/** Which target the place holds, without looking at how far it is. */
 function heldAnswer(outcome: ToolForwardOutcome, parent: ToolInvocationRef): ToolsExecuteAnswer {
   if (outcome.kind === 'accepted' || outcome.kind === 'commit-unknown') {
     const reason = outcome.kind === 'accepted' ? 'waiting' : 'commit-unknown'
@@ -227,14 +223,12 @@ function heldAnswer(outcome: ToolForwardOutcome, parent: ToolInvocationRef): Too
 type Asking<P> = Readonly<{
   forwarding: ToolForwardRuntime<P> | undefined
   parent: ToolForwardParent<P>
-  /** What an asker that was not cut off can still look at. */
   looks: Readonly<{
     held: () => Promise<ToolsExecuteAnswer>
     present: (pending: PendingAnswer) => Promise<ToolsExecuteAnswer>
   }> | null
 }>
 
-/** The place decides what the parent says last: sealed, the target never runs; taken, its outcome is told, or comes back now. */
 async function leaving<P>(
   answer: Unfinished,
   { forwarding, parent, looks }: Asking<P>,
@@ -273,13 +267,36 @@ async function isReceived<P>(
   return (await forwarding?.received({ ...target, result, consumer })) ?? false
 }
 
+const lookingAt =
+  <P>(input: LocalToolForwardingInput<P>, access: Access<P>) =>
+  async (asked: PendingAnswer): Promise<LookedAt> => {
+    const { reference } = asked
+    const runtime = input.runtime()
+    if (runtime === undefined) return asked
+    const at = { ...access, reference }
+    const current = await runtime.queries.lookup(at)
+    if ('failure' in current)
+      return current.failure.kind === 'commit-unknown'
+        ? { ...asked, reason: 'commit-unknown' }
+        : { kind: 'rejected', failure: current.failure }
+    if (current.ok.kind !== 'found') return { kind: 'no-record', reference }
+    const { state } = current.ok
+    if (state.phase !== 'settled') return { ...asked, reason: pendingReasonOf(state, asked.reason) }
+    const reader = input.reader()
+    // The target ran: without a reader its result is read later, never answered as refused.
+    if (reader === undefined) return asked
+    if (!(await isReceived(input.forwarding(), { ...at, state })))
+      return { ...asked, reason: 'waiting' }
+    const { result } = state
+    return { kind: 'completed', reference, result, value: await reader.present({ ...at, result }) }
+  }
+
 export function createLocalToolForwarding<P>(
   input: LocalToolForwardingInput<P>,
 ): LocalToolForwarding<P> {
   if (!Number.isSafeInteger(input.attemptMs) || input.attemptMs <= 0)
     throw new TypeError('attemptMs: range')
   let closed = false
-  /** Handed over to be forwarded, and no definite answer since. */
   const unresolved = new Set<ToolInvocationRef>()
   const pending = new Set<Promise<unknown>>()
   const scopes = new Set<() => void>()
@@ -317,65 +334,17 @@ export function createLocalToolForwarding<P>(
       const bounded = <T>(...work: Bounded<T>) =>
         boundedBy(input.attemptMs, lifetime.signal, ...work)
       const access = { principal: parent.principal, tenant: parent.tenant }
-      const look = async (
-        target: ToolInvocationRef,
-        reason: 'waiting' | 'commit-unknown',
-        recoveryParent = reference,
-      ): Promise<LookedAt> => {
-        const runtime = input.runtime()
-        if (runtime === undefined)
-          return { kind: 'pending', reference: target, parent: recoveryParent, reason }
-        const at = { ...access, reference: target }
-        const current = await runtime.queries.lookup(at)
-        if ('failure' in current)
-          return current.failure.kind === 'commit-unknown'
-            ? {
-                kind: 'pending',
-                reference: target,
-                parent: recoveryParent,
-                reason: 'commit-unknown',
-              }
-            : { kind: 'rejected', failure: current.failure }
-        if (current.ok.kind !== 'found') return { kind: 'no-record', reference: target }
-        if (current.ok.state.phase === 'settled') {
-          const reader = input.reader()
-          // The target ran: without a reader its result is read later, never answered as refused.
-          if (reader === undefined)
-            return { kind: 'pending', reference: target, parent: recoveryParent, reason }
-          const { state } = current.ok
-          if (!(await isReceived(input.forwarding(), { ...at, state })))
-            return { kind: 'pending', reference: target, parent: recoveryParent, reason: 'waiting' }
-          return {
-            kind: 'completed',
-            reference: target,
-            result: state.result,
-            value: await reader.present({ ...at, result: state.result }),
-          }
-        }
-        return {
-          kind: 'pending',
-          reference: target,
-          parent: recoveryParent,
-          reason: pendingReasonOf(current.ok.state, reason),
-        }
-      }
-      /** A target that was just handed over and has no record yet: whether it was taken is not known. */
-      const present = async (
-        reference: ToolInvocationRef,
-        reason: 'waiting' | 'commit-unknown',
-        parent: ToolInvocationRef,
-      ): Promise<ToolsExecuteAnswer> => {
-        const looked = await look(reference, reason, parent)
-        return looked.kind === 'no-record'
-          ? { kind: 'pending', reference, parent, reason: 'commit-unknown' }
-          : looked
+      const look = lookingAt(input, access)
+      const present = async (asked: PendingAnswer): Promise<ToolsExecuteAnswer> => {
+        const looked = await look(asked)
+        return looked.kind === 'no-record' ? { ...asked, reason: 'commit-unknown' } : looked
       }
       const awaitSettled = (first: ToolsExecuteAnswer, attempt: AbortSignal) =>
         input.reader() === undefined
           ? Promise.resolve(first)
           : settledWithin(first, attempt, live, looks.present)
       const looks: NonNullable<Asking<P>['looks']> = {
-        present: pending => present(pending.reference, 'waiting', pending.parent),
+        present: pending => present({ ...pending, reason: 'waiting' }),
         held: async () => {
           const forward = input.forwarding()
           if (forward === undefined) return { kind: 'association-unknown', parent: reference }
@@ -391,11 +360,13 @@ export function createLocalToolForwarding<P>(
           return Promise.resolve({ kind: outcome.kind, parent: recoveryParent })
         if (outcome.kind === 'commit-unknown') unresolved.add(recoveryParent)
         else unresolved.delete(recoveryParent)
-        return present(
-          outcome.reference,
-          outcome.kind === 'commit-unknown' ? 'commit-unknown' : 'waiting',
-          recoveryParent,
-        )
+        const reason = outcome.kind === 'commit-unknown' ? 'commit-unknown' : 'waiting'
+        return present({
+          kind: 'pending',
+          reference: outcome.reference,
+          parent: recoveryParent,
+          reason,
+        })
       }
       const value: ToolsCapability = {
         async search(argumentsValue) {
@@ -518,34 +489,27 @@ export function createLocalToolForwarding<P>(
           }
           if (argumentsValue.kind !== 'invocation' && argumentsValue.kind !== 'forwarding')
             return statusResult(unavailable('tools-reference'))
-          const fallback: LookedAt =
-            argumentsValue.kind === 'invocation'
-              ? {
-                  kind: 'pending',
-                  reference: argumentsValue.reference,
-                  parent: reference,
-                  reason: 'waiting',
-                }
-              : { kind: 'association-unknown', parent: argumentsValue.reference }
-          const work = track(
-            (async () => {
-              if (argumentsValue.kind === 'forwarding') {
-                const forward = input.forwarding()
-                return forward === undefined
-                  ? rejected()
-                  : answer(
-                      await forward.resume({ ...access, reference: argumentsValue.reference }),
-                      argumentsValue.reference,
-                    )
-              }
-              return look(argumentsValue.reference, 'waiting')
-            })(),
-          )
+          const { kind, reference: asked } = argumentsValue
+          const waiting: PendingAnswer = {
+            kind: 'pending',
+            reference: asked,
+            parent: reference,
+            reason: 'waiting',
+          }
+          const resume = async (): Promise<LookedAt> => {
+            const forward = input.forwarding()
+            if (forward === undefined) return rejected()
+            return answer(await forward.resume({ ...access, reference: asked }), asked)
+          }
+          const isTarget = kind === 'invocation'
+          const work = track(isTarget ? look(waiting) : resume())
+          const fallback: LookedAt = isTarget
+            ? waiting
+            : { kind: 'association-unknown', parent: asked }
           const result = await bounded(work, () => fallback)
-          if (isDenied(result))
-            return statusResult({ kind: 'no-record', reference: argumentsValue.reference })
+          if (isDenied(result)) return statusResult({ kind: 'no-record', reference: asked })
           if (result.kind === 'completed') return result.value
-          if (argumentsValue.kind === 'invocation' && result.kind === 'pending')
+          if (isTarget && result.kind === 'pending')
             return statusResult({
               kind: result.kind,
               reference: result.reference,

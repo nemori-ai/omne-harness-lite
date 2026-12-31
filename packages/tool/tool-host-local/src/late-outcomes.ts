@@ -25,9 +25,7 @@ export type LateOutcome<P> = Access<P> &
   Readonly<{
     parent: ToolCallId
     request: string
-    /** Which call it was, and how to read what is kept apart from the result. */
     said: string
-    /** The blocks of the result as they are, each seen by whom it was seen before. */
     content: readonly ToolMessageContentBlock[]
     wake: boolean
   }>
@@ -127,7 +125,6 @@ async function wasAnswered(
 export const isOriginal = (delivery: ToolDelivery<ContentBlock>): delivery is Original =>
   delivery.kind === 'result' && delivery.relation === 'original'
 
-/** Answers true once nothing is left to tell: it was told, or an archive took the call in and its outcome is only kept. */
 export async function tellOutcome<P>(
   store: ToolLedgerStore,
   tell: TellLateOutcome<P>,

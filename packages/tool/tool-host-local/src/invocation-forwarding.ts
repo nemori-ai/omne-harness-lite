@@ -60,7 +60,6 @@ import { createParentChecks } from './source-parent.ts'
 export { isReceivedCopyKey, receivedCopyKey, sourceDomain, sourceKey }
 
 export const TOOL_FORWARDING_OWNER = '@omne-harness/tool-host-local/tools-forwarding'
-/** What answers `unavailable` when a registration can be tried again. */
 export const FORWARDING_SOURCE = 'invocation-source'
 export const forwardingConsumer = (call: string): ConsumerRef => ({
   owner: TOOL_FORWARDING_OWNER,
@@ -101,7 +100,6 @@ const SOURCE_AWAY = {
   diagnostic: 'The original forwarding association cannot be verified.',
 }
 const unavailable = () => fail(SOURCE_AWAY)
-/** This try wrote nothing: the same intent may be forwarded again. */
 const notRegistered = () => ({ kind: 'rejected' as const, failure: SOURCE_AWAY })
 const denied = () => fail({ kind: 'denied' as const, action: 'admit' })
 
@@ -347,7 +345,6 @@ const LEFT: Readonly<Record<Leaving['kind'], ToolForwardLeft>> = {
   unavailable: 'untold',
 }
 
-/** An ended author whose registration may still be on its way: it was cut off, or lost. */
 const wasCutOff = (terminal: ToolTerminal | undefined): boolean =>
   terminal?.kind === 'interrupted' ||
   (terminal?.kind === 'failed' && terminal.cause === 'runtime-lost')
@@ -356,7 +353,6 @@ type LastStep<P> = CallAccess<P> &
   Ended &
   Readonly<{ isUndecided: boolean; endForwarded: EndForwarded<P> | undefined }>
 
-/** What ended the parent, as it was asked for; without its record, what the end itself still says. */
 async function controlOf(
   store: ToolLedgerStore,
   { tenant, call }: Asker,
@@ -372,7 +368,6 @@ async function controlOf(
     : { kind: 'stop' }
 }
 
-/** A target its parent does not bring back gets the control that ended the parent; any other end leaves it going. */
 async function endedWithParent<P>(
   store: ToolLedgerStore,
   { principal, tenant, call, terminal, endForwarded }: LastStep<P>,
@@ -399,7 +394,6 @@ async function brokeOff<P>(
   if (sealed || (stored === null && !isUndecided && !wasCutOff(terminal))) return 'released'
   const leaving = await leavingAt(input, asker, end)
   if (leaving.kind === 'sealed') return 'released'
-  // Taken since it was read: the next try reads it.
   if (stored === null || leaving.kind === 'unavailable') return 'unavailable'
   if (leaving.kind !== 'saved')
     return (await endedWithParent(input.store, asker, stored)) ? 'released' : 'unavailable'
@@ -660,13 +654,9 @@ function forwardingOf<P>(
         const found = await storedOf(access, forwardingConsumer(parent.ok.call))
         if ('failure' in found) return found
         if (found.ok.stored === null) {
-          if (parent.ok.start?.kind !== 'start') return denied()
-          const checked = await checkParent({
-            ...access,
-            call: parent.ok.call,
-            request: parent.ok.request,
-            start: parent.ok.start,
-          })
+          const { call, request, start } = parent.ok
+          if (start?.kind !== 'start') return denied()
+          const checked = await checkParent({ ...access, call, request, start })
           if ('failure' in checked) return checked
           if (found.ok.sealed) return succeed({ kind: 'not-executed' })
           return succeed({ kind: 'unresolved', ended: checked.ok.state.phase === 'settled' })

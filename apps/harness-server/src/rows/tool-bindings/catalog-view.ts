@@ -186,7 +186,6 @@ export function createReleaseCatalogView(
           return work.failure.kind === 'denied' ? denied() : unavailable('Session read failed')
         if (work.ok.session !== session || !tenantEquals(work.ok.tenant, access.tenant))
           return denied()
-        // An archived session begins no call: its asker is told so, and does not wait for an answer that cannot come.
         if (work.ok.lifecycle === 'archived') return denied()
         if (
           work.ok.frozen !== null ||

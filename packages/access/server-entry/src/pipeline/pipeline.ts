@@ -533,7 +533,6 @@ function loginOf(
   }
 }
 
-/** The call also ends when the entry halts; what listens for that goes when the call leaves. */
 function haltedWith(entered: Entered, halt: AbortSignal): Entered {
   const ended = new AbortController()
   const abort = (): void => ended.abort()

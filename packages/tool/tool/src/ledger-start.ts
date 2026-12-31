@@ -1,18 +1,12 @@
 import { syntheticChannels } from './ledger-decider.ts'
-import type {
-  PreparedSynthetic,
-  SyntheticDecision,
-  SyntheticNeed,
-} from './ledger-result-preparation.ts'
+import type { PreparedSynthetic, SyntheticDecision } from './ledger-result-preparation.ts'
 
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   Adoption,
   ClockSegment,
-  ControlRecord,
   DurableEvidence,
-  Effect,
   FixedToolRequest,
   QueuePosition,
   ToolCallId,
@@ -32,13 +26,8 @@ import type {
   ToolTask,
 } from '@omne-harness/tool-contract/provider'
 import { timerSchedules } from './ledger-timers.ts'
-import {
-  ENDED_BEFORE_START,
-  endOfStarting,
-  executionResultOf,
-  unstartedReleaseBasis,
-  withdrawnBy,
-} from './ledger-ending.ts'
+import { executionResultOf, unstartedReleaseBasis } from './ledger-ending.ts'
+import { effectOf, needOf, stoppedBy, unstartedOf, type Unstarted } from './ledger-unstarted.ts'
 import { invalid } from './boundary.ts'
 import { commonOf, resumePlanningBody, type StateBody, type CommonState } from './ledger-state.ts'
 import { mintEvidence, digestOf, sameFactValue } from './evidence.ts'
@@ -708,36 +697,8 @@ function rejectionWrites(
   prepared: PreparedSynthetic | null,
   mint: Mint,
 ): SyntheticDecision<ToolState> {
-  const ended = endOfStarting(record.state, snapshot.tasks)
-  if (ended !== undefined)
-    return unstartedWrites(snapshot, record, command, endedBy(ended), rejection, prepared, mint)
-  const terminal = { kind: 'unavailable', reason: rejection.reason } as const
-  return unstartedWrites(snapshot, record, command, { terminal }, rejection, prepared, mint)
-}
-
-/** How a call that never started ends: its start did not go through, or a control ended it first. */
-type Unstarted =
-  | Readonly<{ terminal: Extract<ToolTerminal, { kind: 'unavailable' | 'failed' }> }>
-  | Readonly<{
-      terminal: Extract<ToolTerminal, { kind: 'interrupted' }>
-      closedResult: string
-      by: ToolOperationId
-    }>
-
-const endedBy = ({ operation, intent }: ControlRecord): Unstarted => ({
-  terminal: {
-    kind: 'interrupted',
-    cause: { kind: 'control', operation, withdrawn: withdrawnBy(intent) },
-  },
-  closedResult: ENDED_BEFORE_START,
-  by: operation,
-})
-
-function needOf(end: Unstarted, { request }: CallRecord): SyntheticNeed {
-  const { consumer } = request
-  return 'by' in end
-    ? { terminal: end.terminal, consumer, closedResult: end.closedResult }
-    : { terminal: end.terminal, consumer }
+  const end = unstartedOf(record.state, snapshot.tasks, rejection)
+  return unstartedWrites(snapshot, record, command, end, rejection, prepared, mint)
 }
 
 function unstartedWrites(
@@ -750,10 +711,7 @@ function unstartedWrites(
   mint: Mint,
 ): SyntheticDecision<ToolState> {
   const { terminal } = end
-  const effect: Effect =
-    'by' in end && rejection !== null
-      ? { kind: 'not-occurred', evidence: rejection.exclusion }
-      : { kind: 'not-started' }
+  const effect = effectOf(end, rejection)
   const made = syntheticChannels(command, needOf(end, record), prepared)
   if ('kind' in made) return made
   if ('failure' in made) return reply(made)
@@ -770,11 +728,7 @@ function unstartedWrites(
   const settled = settledReply.ok
   const { version, delivery, record: result } = settled.version
   const release = rejection?.exclusion ?? result.source
-  const controls = record.state.controls.map(each =>
-    'by' in end && each.operation === end.by
-      ? { ...each, progress: { kind: 'stopped' as const, evidence: release } }
-      : each,
-  )
+  const controls = stoppedBy(end, record.state.controls, release)
   const body = { result: version, terminal, effect, delivery, controls }
   const state = rejectedState(record, body, release, mint.revision)
   const queue: LedgerWrite[] =

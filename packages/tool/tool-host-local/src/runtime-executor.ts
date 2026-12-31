@@ -175,6 +175,15 @@ function tellingOfChanges(
   }
 }
 
+function forwardedCopiesOf(
+  { sources }: ExecutorInput['settings'],
+  dependencies: ExecutorInput['dependencies'],
+) {
+  const end = createForwardedEnds(dependencies.commands, dependencies)
+  return (given: Parameters<typeof sources.releaseReceivedCopies>[0]) =>
+    sources.releaseReceivedCopies(given, end)
+}
+
 const keyOf = (wake: Wake) => canonicalDigest([wake.tenant, wake.call])
 
 export function createRuntimeExecutor(input: ExecutorInput) {
@@ -193,7 +202,6 @@ export function createRuntimeExecutor(input: ExecutorInput) {
   let unownedRuns = 0
   let dormantExits = 0
   let reentries = 0
-  const endForwarded = createForwardedEnds(dependencies.commands, dependencies)
   const delivery = createLocalToolResultDelivery({
     store: settings.store,
     commands: dependencies.commands,
@@ -202,7 +210,7 @@ export function createRuntimeExecutor(input: ExecutorInput) {
     identities: dependencies.operationIdentities,
     access: settings.access.guard,
     position: { access: settings.resolveAccess, receiver: input.receiver },
-    forwardedCopies: given => settings.sources.releaseReceivedCopies(given, endForwarded),
+    forwardedCopies: forwardedCopiesOf(settings, dependencies),
     capacity: settings.capacity,
     pacing: {
       initialMs: settings.configuration.driverRetryDelayMs ?? 1000,

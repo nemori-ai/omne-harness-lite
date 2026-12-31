@@ -32,7 +32,6 @@ import type {
 } from './identity.ts'
 import type {
   ControlOperationResolution,
-  SessionCallTerminal,
   SessionControlReceipt,
   SessionStopReceipt,
   SessionModelSelection,

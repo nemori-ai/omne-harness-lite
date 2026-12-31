@@ -42,7 +42,8 @@ import {
   currentWait,
   type TimingClose,
 } from './ledger-background.ts'
-import { ENDED_BEFORE_START, releasedQueue, withdrawnBy } from './ledger-ending.ts'
+import { releasedQueue } from './ledger-ending.ts'
+import { ENDED_BEFORE_START, withdrawnBy } from './ledger-unstarted.ts'
 import { deleteTasks, dropSuspensionContent, nextState } from './ledger-start.ts'
 import { giveBack } from './ledger-release-plan.ts'
 import { commonOf, type StateBody } from './ledger-state.ts'
@@ -522,7 +523,6 @@ function decideLiveStop(
   command: ControlCommand,
   mint: Mint,
 ): Decision<ControlReceipt> {
-  // Not known to have started: the driver excludes a first start, and stops one that was accepted after all.
   const isStarting =
     call.state.execution.kind === 'starting' ||
     (start.kind === 'start' && call.state.phase === 'starting')

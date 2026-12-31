@@ -17,6 +17,7 @@ import {
   type ToldLanding,
 } from './others-changed.ts'
 import { callHeads, callPiece, type CallBlock, type CallHead } from './live-call.ts'
+import { noteConsumption, noteSettled, settledResult, type Settled } from './settled-calls.ts'
 import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
 import { movedBy, workspaceChangeWords } from './workspace-change.ts'
 
@@ -27,9 +28,7 @@ export type CallOutcome =
   | 'background'
   | 'ended'
   | 'cancelled'
-  /** In the background until an archive took it in, or until it ended with nobody left to tell. */
-  | 'withdrawn'
-  | 'kept'
+  | Settled
 
 export type ToolResultView = Readonly<{
   parts: readonly Part[]
@@ -314,8 +313,7 @@ type Walk = {
   readonly takenReminders: Set<string>
   /** What the reminder of each input tells of, and which changes are drawn already. */
   readonly toldOf: Map<string, readonly ToldChange[]>
-  /** By the reference of a call that was in the background: how it ended when no input tells of it. */
-  readonly settled: Map<string, 'withdrawn' | 'kept'>
+  readonly settled: Map<string, Settled>
   readonly drawnChanges: Set<string>
   readonly briefsOfCalls: Map<string, string>
   readonly heads: ReadonlyMap<string, CallHead>
@@ -456,7 +454,7 @@ function linkCall(walk: Walk, part: Part): Part {
   if (part.kind !== 'tool-call' || part.callId === null) return part
   const call = called(walk, part.callId)
   const reference = walk.references.get(call)
-  const result = settledResult(walk, walk.results.get(call) ?? null, reference)
+  const result = settledResult(walk.settled, walk.results.get(call) ?? null, reference)
   const linked = {
     ...part,
     result,
@@ -467,18 +465,6 @@ function linkCall(walk: Walk, part: Part): Part {
   walk.openCalls.push(linked)
   if (reference !== undefined) walk.byReference.set(reference, linked)
   return linked
-}
-
-/** The placeholder stands for a call in the background until the log says how that came to an end. */
-function settledResult(
-  walk: Walk,
-  result: ToolResultView | null,
-  reference: string | undefined,
-): ToolResultView | null {
-  const settled = reference === undefined ? undefined : walk.settled.get(reference)
-  return result?.outcome === 'background' && settled !== undefined
-    ? { ...result, outcome: settled }
-    : result
 }
 
 const endOf = (block: Plain): string | undefined => {
@@ -494,32 +480,6 @@ const callsAsked = (walk: Walk, message: MessageRead | null): readonly string[] 
 
 const ASKED: ReadonlySet<string> = new Set(['tool_call', 'tool_call_unparsed'])
 const PLACE = /^step-\d+\/tool\/(\d+)$/u
-
-function toolReferenceOf(payload: Plain): string | undefined {
-  const registration = isRecord(payload) ? payload['registration'] : undefined
-  const binding = isRecord(registration) ? registration['binding'] : undefined
-  const producer = isRecord(binding) ? binding['producer'] : undefined
-  return isRecord(producer) && producer['kind'] === 'tool' ? textOf(producer['call']) : undefined
-}
-
-function noteConsumption(consumed: Map<string, string>, payload: Plain): void {
-  const consumption = isRecord(payload) ? textOf(payload['consumption']) : undefined
-  const reference = toolReferenceOf(payload)
-  if (consumption !== undefined && reference !== undefined) consumed.set(consumption, reference)
-}
-
-/** An outcome that became an input is told by that input; one that was only kept is told on the line of its call. */
-function noteSettled(
-  settled: Map<string, 'withdrawn' | 'kept'>,
-  consumed: ReadonlyMap<string, string>,
-  payload: Plain,
-): void {
-  if (!isRecord(payload)) return
-  const { consumption, disposition } = payload
-  const reference = consumed.get(textOf(consumption) ?? '')
-  if (reference === undefined || !isRecord(disposition) || disposition['kind'] !== 'kept') return
-  settled.set(reference, disposition['reason'] === 'archived' ? 'withdrawn' : 'kept')
-}
 
 /** A call is bound before it runs: which of the calls of the reply before it, and its reference. */
 function noteBinding(

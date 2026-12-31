@@ -1,30 +1,22 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { ContentBlock } from '@omne-harness/content-block'
-import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { SessionCallControl, SessionFailure, SessionId } from '@omne-harness/session-contract'
+import type { SessionCallControl, SessionFailure } from '@omne-harness/session-contract'
 import { SessionCallControlService } from '@omne-harness/session-cordis-contract/cordis'
 import {
   resolveToolInvocationRef,
   type ToolControl,
   type ToolFailure,
   type ToolInvocationRef,
-  type ToolRuntime,
-  type ToolState,
 } from '@omne-harness/tool-contract'
-import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
 import { provideBackgroundSources } from './background-sources.ts'
-import { createToolCallStates, provideSessionCallStates } from './tool-call-states.ts'
+import {
+  createToolCallStates,
+  endsAsked,
+  provideSessionCallStates,
+  type ToolCallControlInput,
+} from './tool-call-states.ts'
 
 const OWNER = 'session-adapters/tool-call-control'
-
-export type ToolCallControlInput<P> = Readonly<{
-  /** The Tool runtime of this moment, or null while it is away. */
-  tools(): Pick<ToolRuntime<P, ContentBlock>, 'queries' | 'commands' | 'forwarded'> | null
-  principal(
-    scope: Readonly<{ tenant: TenantId; session: SessionId }>,
-  ): Promise<Outcome<P, SessionCoordinatorPrincipalFailure>>
-}>
 
 const unavailable = (diagnostic: string): Outcome<never, SessionFailure> =>
   fail({ kind: 'unavailable', owner: OWNER, diagnostic })
@@ -46,13 +38,6 @@ function toolFailure(failure: ToolFailure): Outcome<never, SessionFailure> {
       return unavailable(`Tool answered ${failure.kind}`)
   }
 }
-
-/** The controls that were to end the call and reached it: one out of its reach asked it nothing. */
-export const endsAsked = (state: ToolState): ToolState['controls'] =>
-  state.controls.filter(
-    ({ intent, progress }) =>
-      (intent.kind === 'stop' || intent.kind === 'withdraw') && progress.kind !== 'rejected',
-  )
 
 // Tool mints an operation per control, so the call state is read first: a held control of the
 // same kind is the original one, and an unknown commit is read back on the next round.

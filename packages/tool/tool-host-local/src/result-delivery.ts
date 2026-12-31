@@ -180,6 +180,11 @@ function describeError(error: unknown): string {
 type Sweep = { owed: Set<string>; certain: boolean; unfinished: boolean; readonly whole: boolean }
 type Pending = Reply<Readonly<{ pending: number }>>
 
+const letGo = (sweep: Sweep, copies: 'released' | 'unavailable' | undefined): boolean => {
+  if (copies === 'unavailable') sweep.unfinished = true
+  return copies !== 'unavailable'
+}
+
 const OWED_TASKS: ReadonlySet<ToolTask['kind']> = new Set(['deliver', 'account', 'placeholder'])
 
 function wait<T>(promise: Promise<T>, signal: AbortSignal): Promise<T | null> {
@@ -522,11 +527,7 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
     const { payload } = record
     const ended = payload.relation === 'original'
     const given = { ...access, request, ...(ended ? { terminal: payload.terminal } : {}) }
-    const released = await input.forwardedCopies?.(given)
-    if (released !== undefined && released !== 'released') {
-      sweep.unfinished = true
-      return false
-    }
+    if (!letGo(sweep, await input.forwardedCopies?.(given))) return false
     const finished = await state.save(
       access,
       { ...record, phase: { kind: 'done', evidence: record.phase.evidence } },

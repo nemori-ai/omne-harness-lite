@@ -163,7 +163,6 @@ export interface SessionCallStates {
       producer: Extract<ProducerRef, { kind: 'tool' }>
     }>,
   ): Reply<BackgroundCallState>
-  /** The calls under the scope of a work thread that calls of it made and left, and that still go on. */
   forwarded(
     input: Readonly<{ tenant: TenantId; session: SessionId; scope: string }>,
   ): Reply<readonly ForwardedCall[]>

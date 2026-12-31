@@ -181,7 +181,6 @@ function snapshotReads<P>(
 
 type Control<P> = SessionWork<P>['control']
 
-/** An archive also takes in the calls its calls left under the scope: its answer counts those Tool can tell of now. */
 function controlOf<P>(
   reads: Reads<P>,
   caller: SessionCallerClass,

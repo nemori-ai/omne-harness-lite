@@ -1,22 +1,34 @@
 import type { Context } from '@deepseek-ai/cordis'
+import type { ContentBlock } from '@omne-harness/content-block'
+import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   BackgroundCallState,
   ForwardedCall,
   SessionCallStates,
   SessionFailure,
+  SessionId,
 } from '@omne-harness/session-contract'
 import { SessionCallStatesService } from '@omne-harness/session-cordis-contract/cordis'
 import {
   resolveToolInvocationRef,
   type ToolInvocationRef,
+  type ToolRuntime,
   type ToolState,
 } from '@omne-harness/tool-contract'
-import { endsAsked, type ToolCallControlInput } from './tool-call-control.ts'
+import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
 
 const OWNER = 'session-adapters/tool-call-states'
 const LAST_PART_BYTES = 1024
 const LAST_LINE_CHARS = 160
+
+export type ToolCallControlInput<P> = Readonly<{
+  /** The Tool runtime of this moment, or null while it is away. */
+  tools(): Pick<ToolRuntime<P, ContentBlock>, 'queries' | 'commands' | 'forwarded'> | null
+  principal(
+    scope: Readonly<{ tenant: TenantId; session: SessionId }>,
+  ): Promise<Outcome<P, SessionCoordinatorPrincipalFailure>>
+}>
 
 const unavailable = (diagnostic: string): Outcome<never, SessionFailure> =>
   fail({ kind: 'unavailable', owner: OWNER, diagnostic })
@@ -25,6 +37,13 @@ function phaseOf(state: ToolState): BackgroundCallState['phase'] {
   if (state.phase === 'settled') return 'settled'
   return state.phase === 'running' || state.phase === 'suspended' ? 'running' : 'queued'
 }
+
+/** The controls that were to end the call and reached it: one out of its reach asked it nothing. */
+export const endsAsked = (state: ToolState): ToolState['controls'] =>
+  state.controls.filter(
+    ({ intent, progress }) =>
+      (intent.kind === 'stop' || intent.kind === 'withdraw') && progress.kind !== 'rejected',
+  )
 
 function stopOf(state: ToolState): BackgroundCallState['stop'] {
   const control = endsAsked(state).at(-1)

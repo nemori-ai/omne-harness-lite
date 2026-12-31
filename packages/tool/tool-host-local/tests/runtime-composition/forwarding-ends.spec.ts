@@ -137,7 +137,7 @@ it('the calls of a scope whose parents ended are listed while they go on, read b
     f.release()
     await world.settledState(f.parent)
     expect(await listed()).toMatchObject([{ reference: f.target, state: { phase: 'running' } }])
-    expect(await listed('another-scope')).toEqual([])
+    expect(await listed('another-scope' as typeof scope)).toEqual([])
     f.ends.resolve('ended')
     await world.settledState(f.target)
     await expect.poll(() => world.plugins.diagnostics().executor?.knownCalls).toBe(0)

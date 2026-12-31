@@ -52,7 +52,6 @@ export type BackgroundCallState = Readonly<{
   openedIn?: OpenedIn
 }>
 
-/** A call that a call of the session made and left: it goes on, and Session holds no record of it. */
 export type ForwardedCall = Readonly<{
   producer: ToolProducer
   label: BackgroundCallLabel
@@ -84,12 +83,10 @@ export function shortCallId(ordinal: number): string {
   return `b${ordinal}`
 }
 
-/** A call that was left has no number in the log; its reference gives it a name that stays. */
 export function forwardedCallId({ call }: ToolProducer): string {
   return `t${digestOf({ kind: 'forwarded-call', call }).slice(0, 8)}`
 }
 
-/** It went on once the wait of the call that made it was over, and who asked it to stop is told with its outcome. */
 export function forwardedCallView({ producer, label, state }: ForwardedCall): BackgroundCallView {
   const { lastLine, note, openedIn } = state
   return {
