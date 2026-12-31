@@ -64,12 +64,14 @@ async function both(
   world: Awaited<ReturnType<typeof forwardWorld>>,
   tiers: Readonly<Record<string, Tier>>,
   mode: Mode,
+  args: Readonly<Record<string, unknown>> = {},
 ) {
   const resolution = createToolActionResolution({
     places: noSandbox,
     release: () => world.release,
     catalog: () => world.catalog,
     view: () => world.view,
+    checkArguments: world.checkArguments,
   })
   const current = permission(tiers, mode)
   const admission = createActionAdmission({
@@ -88,8 +90,8 @@ async function both(
     permissions: [],
     decision: null,
   }
-  const direct = echoCall(world, {})
-  const carried = toolsCall(world, { name: 'ToyEcho', command: 'info', arguments: {} })
+  const direct = echoCall(world, args)
+  const carried = toolsCall(world, { name: 'ToyEcho', command: 'info', arguments: args })
   const adoption = (name: 'Tools' | 'ToyEcho') => {
     const availability = world.request(name).availability
     if (availability.kind !== 'available') throw new Error(`${name} unavailable`)
@@ -123,6 +125,28 @@ describe('one action judged the same whether called directly or through Tools', 
           const answer = await both(world, { ToyEcho: tier, Tools: 'decision-required' }, mode)
           expect(answer.viaTools, `${tier} × ${mode}`).toEqual(answer.direct)
         }
+    } finally {
+      await world.close()
+    }
+  })
+
+  it('asks nobody about arguments the command does not take, and still refuses what is prohibited', async () => {
+    const world = await forwardWorld()
+    try {
+      for (const tier of TIERS)
+        for (const mode of MODES) {
+          const tiers = { ToyEcho: tier, Tools: 'decision-required' } as const
+          const answer = await both(world, tiers, mode, { nope: 1 })
+          const expected =
+            tier === 'prohibited'
+              ? { kind: 'deny', reason: 'permission-policy' }
+              : { kind: 'allow', reason: undefined }
+          expect(answer.direct, `${tier} × ${mode}`).toEqual(expected)
+          expect(answer.viaTools, `${tier} × ${mode} through Tools`).toEqual(expected)
+        }
+      const closed = { ToyEcho: 'allowed', Tools: 'prohibited' } as const
+      const refused = await both(world, closed, 'bypass-permissions', { nope: 1 })
+      expect(refused.viaTools).toEqual({ kind: 'deny', reason: 'permission-policy' })
     } finally {
       await world.close()
     }
