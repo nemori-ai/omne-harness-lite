@@ -20,12 +20,14 @@ import {
 import type { Deps } from './deps.ts'
 import { done, refused, UNAVAILABLE } from './answers.ts'
 import type { Books, Decided } from './books.ts'
+import { createPages } from './pages.ts'
+import type { Telling } from './telling.ts'
 
 /** The operations of the books. Each reads the book, takes in what was said and written since, decides, and writes on the version it read. */
 export function createOperations(
   deps: Deps,
   books: Books,
-  opens: (tenant: string, line: string) => void,
+  { lines, opened: opens }: Pick<Telling, 'lines' | 'opened'>,
 ): LongRuns {
   const decidedOf = (wrote: Wrote, more: Partial<Done> = {}): Decided =>
     'refused' in wrote
@@ -91,7 +93,11 @@ export function createOperations(
     if (kind.value !== 'conversation' && kind.value !== 'unattended')
       return refused({ kind: 'not-a-conversation' })
     const by = call === null ? 'person' : 'agent'
-    const lifted = await deps.handoffs.lift(tenant, session, call)
+    const lifted = await deps.handoffs.lift(
+      tenant,
+      session,
+      call === null ? { person: caller.subject } : { call },
+    )
     const answer = await books.settle(tenant, session, operation, async book => {
       if (book !== null) return { kind: 'stands', book, lifted }
       const read = await deps.history.since(tenant, session, null, false)
@@ -108,6 +114,7 @@ export function createOperations(
   }
 
   return {
+    ...createPages(deps, books, lines),
     async open(caller, input) {
       return (await books.barred(caller, input.session, 'open')) ?? opened(caller, input)
     },

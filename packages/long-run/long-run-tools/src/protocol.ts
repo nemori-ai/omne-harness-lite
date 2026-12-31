@@ -144,9 +144,17 @@ function tidied(name: LongRunCommandName, given: unknown): unknown {
     next: value => each(value, aboutAsk),
     asks: value => each(value, name === 'done' ? aboutAsk : isNew ? wording : numberOf),
   }
-  return Object.fromEntries(
+  const read = Object.fromEntries(
     Object.entries(given).map(([key, value]) => [key, byField[key]?.(value) ?? value]),
   )
+  return name === 'show' ? shownOnly(read) : read
+}
+
+/** Words and changes are listed whole where nothing is named: asking for one of them is asking for that list. */
+function shownOnly({ asks: named, ...read }: Record<string, unknown>): unknown {
+  if (!Array.isArray(named)) return named === undefined ? read : { ...read, asks: named }
+  const kept = named.filter(id => typeof id !== 'string' || !/^[WC][1-9]/u.test(id))
+  return kept.length === 0 && named.length > 0 ? read : { ...read, asks: kept }
 }
 
 const strictJson = createDefaultParameterCodec(limits)

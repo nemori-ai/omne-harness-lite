@@ -15,6 +15,7 @@ import {
   type ServiceKey,
 } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
+import type { ReactNode } from 'react'
 import { CardsHub } from './model/cards-hub.ts'
 import { awaitingCount } from './model/cards-machine.ts'
 import { placeWaitingsOf, type PlaceWaitings } from './model/place-waitings.ts'
@@ -36,6 +37,10 @@ const IN_PLACES_ID = 'decisions'
 const OF_PERSON = 'person'
 
 export const sessionsWaitingKey = serviceKey<SessionsWaiting>('human-intervention.sessions-waiting')
+
+/** What waits on the person in one session, for a page beside it: the same cards, answered where they stand. */
+export type SessionAsks = Readonly<{ draw: (tenant: string, session: string) => ReactNode }>
+export const sessionAsksKey = serviceKey<SessionAsks>('human-intervention.session-asks')
 
 /** Where a page that has one block for each place takes what waits in them, and how one place of it is drawn. */
 export type PlaceItemsSink = Readonly<{
@@ -169,6 +174,13 @@ export function createHumanInterventionUiModule(
       for (const part of humanInterventionParts) part.declare(shell)
       const hub = new CardsHub({ client })
       provide(sessionsWaitingKey, sessionsWaitingOf(hub))
+      provide(sessionAsksKey, {
+        draw: (tenant, session) => (
+          <DetailHost.Provider value={shell}>
+            <PlaceCards hub={hub} tenant={tenant} place={session} />
+          </DetailHost.Provider>
+        ),
+      })
       const stopFigure = reportAwaiting(shell, hub)
       declareReleaseDetail(shell)
       contribute(shell, hub, options, sessionTitles, runsEnded)

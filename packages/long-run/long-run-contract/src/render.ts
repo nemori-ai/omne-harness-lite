@@ -48,10 +48,21 @@ export type OpenBlock = Readonly<{
   changes: readonly string[]
   again: readonly string[]
   more: number
+  do?: string
 }>
 
+const FIRST =
+  'What they want is not written down yet. Do that now, before you go on with the work: LongRun {"command":"record","intent":"write down what they asked","params":{"words":"new","asks":["…","…"]}}, each thing they want as an ask of its own.'
+const THEN =
+  'Say what these became before you go on with the work: LongRun record, words: "new", with asks, changes, drops, reopens, answers, mended, or aside when there is nothing to do.'
+
+export function hintOf({ asks }: Pick<Book, 'asks'>, { items }: Pick<Stands, 'items'>) {
+  if (items.length === 0) return null
+  return asks.length === 0 ? FIRST : THEN
+}
+
 export const ASKED_BYTES = 4_096
-export const OPEN_BYTES = 1_024
+export const OPEN_BYTES = 1_280
 const USE = 'LongRun, or through Tools if it is not among your tools'
 
 /** What stands to be done, kept in front of the model: it changes when an ask does, not when the work moves. */
@@ -74,9 +85,10 @@ export function openBlock(book: Book, quotes: Quotes, now: string): OpenBlock {
         : [['again', `${row.id} open again: ${short(back.why, WORD_CHARS)}`] as const]
     }),
   ]
+  const hint = hintOf(book, stands)
   const [shown, more] = fitted(
     lines.map(([, line]) => line),
-    OPEN_BYTES - 128,
+    OPEN_BYTES - 128 - bytes(hint ?? ''),
   )
   const of = (kind: string) =>
     lines.slice(0, shown.length).flatMap(([is, line]) => (is === kind ? [line] : []))
@@ -89,16 +101,24 @@ export function openBlock(book: Book, quotes: Quotes, now: string): OpenBlock {
     changes: of('change'),
     again: of('again'),
     more,
+    ...(hint === null ? {} : { do: hint }),
   }
 }
+
+export type Told = Readonly<{ asked: AskedBlock; open: OpenBlock }>
+export const toldOf = (book: Book, quotes: Quotes, now: string): Told => ({
+  asked: askedBlock(book, now),
+  open: openBlock(book, quotes, now),
+})
 
 const WAYS = [
   'For each one, look at the workspace as it is now, the early parts as well as the last.',
   '  It holds            -> LongRun `done`, with what you saw. Several fit in one call.',
   '  It is not there yet -> go on with it.',
   '  Only the person can settle it, or it has to wait for a time or for something outside -> LongRun `wait`.',
-  '  A word or a change (W, C) -> LongRun `record` what it became; `aside` when there is nothing to do.',
 ].join('\n')
+const WAY_OF_WORDS =
+  '  A word or a change (W, C) -> LongRun `record`, words: "new", with what they became: `asks` for each thing they want, `changes` to an ask that stands, `mended`, or `aside` when there is nothing to do. Do this first: what they want is met only as an ask (R).'
 
 const ENDING_BYTES = 6_000
 
@@ -117,6 +137,7 @@ export function endingText(stands: Stands, quotes: Quotes): string {
     ...shown,
     ...(more === 0 ? [] : [`  and ${String(more)} more: LongRun show lists them`]),
     WAYS,
+    ...(stands.items.length === 0 ? [] : [WAY_OF_WORDS]),
   ].join('\n')
 }
 

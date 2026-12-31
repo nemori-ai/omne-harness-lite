@@ -15,6 +15,7 @@
 - `CallerToKeep` · `calls.d.ts`
 - `CallerTokens` · `identity.d.ts`
 - `ChangeAdmission` · `change-observation.d.ts`
+- `ChangeFeed` · `change-feed.d.ts`
 - `ChangeListener` · `change-observation.d.ts`
 - `ChangeObservationInput` · `change-observation.d.ts`
 - `CredentialedCall` · `calls.d.ts`
@@ -34,6 +35,7 @@
 - `Principal` · `contribution.d.ts`
 - `PrincipalFor` · `contribution.d.ts`
 - `ProtocolKey` · `contribution.d.ts`
+- `createChangeFeed` · `change-feed.d.ts`
 - `createChangeObservation` · `change-observation.d.ts`
 
 ## 入口 `./cordis` · `cordis.d.ts`
@@ -82,6 +84,19 @@ export type InProcessAnswer = Readonly<{
     kind: 'not-executed';
     reason: NotExecuted;
 }>;
+```
+
+## 声明文件 `change-feed.d.ts`
+
+```ts
+import type { ChangeListener } from './change-observation.ts';
+export type ChangeFeed = Readonly<{
+    changed(tenant: string, thing: string): void;
+    changedTenant(tenant: string): void;
+    subscribe(tenant: string, thing: string, listener: ChangeListener): () => void;
+    close(): void;
+}>;
+export declare function createChangeFeed(): ChangeFeed;
 ```
 
 ## 声明文件 `change-observation.d.ts`
@@ -242,6 +257,7 @@ export type CallerTokens = {
 ## 声明文件 `index.d.ts`
 
 ```ts
+export { createChangeFeed, type ChangeFeed } from './change-feed.ts';
 export { createChangeObservation, type ChangeAdmission, type ChangeListener, type ChangeObservationInput, } from './change-observation.ts';
 export type { AccessContribution, AnswerOf, BodyOf, CallContext, EndOf, FrameOf, FrameSource, LoginIdentity, ObservationContext, OpenOf, OperationHandler, Principal, PrincipalFor, ProtocolKey, } from './contribution.ts';
 export type { CallerToKeep, CredentialedCall, InProcessAnswer, InProcessCall, NotExecuted, } from './calls.ts';

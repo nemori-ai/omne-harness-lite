@@ -1,7 +1,8 @@
 import { z } from 'zod'
 
 export const askIdSchema = z.templateLiteral(['R', z.int().positive()], {
-  error: 'the number of an ask in the book, such as R1',
+  error:
+    'the number of an ask in the book, such as R1; a word (W) or a change (C) is no ask: record says what it became',
 })
 export const itemIdSchema = z.union(
   [z.templateLiteral(['W', z.int().positive()]), z.templateLiteral(['C', z.int().positive()])],

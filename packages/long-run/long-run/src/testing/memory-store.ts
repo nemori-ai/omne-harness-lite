@@ -85,6 +85,12 @@ export function createMemoryLongRunStore(): MemoryLongRunStore {
         return { book: { head: row.head, asks, items }, answer }
       }),
     version: (tenant, line) => read(tenant, rows => rows.get(line)?.head.version ?? 0),
+    words: (tenant, line, from, to) =>
+      read(tenant, rows =>
+        [...(rows.get(line)?.items.values() ?? [])]
+          .filter(({ kind, no }) => kind === 'word' && no >= from && no <= to)
+          .sort((one, other) => one.no - other.no),
+      ),
     lines: tenant => read(tenant, rows => [...rows.keys()].sort()),
     owing: (tenant, now) =>
       read(tenant, rows => {

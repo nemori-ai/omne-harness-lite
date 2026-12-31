@@ -113,6 +113,24 @@ export const sessionAgentSideForm: ClientGuestForm = {
   },
 }
 
+export const SESSION_VERBS = 'session.verbs'
+export const SESSION_NEW_CHOICES = 'session.new-choices'
+
+export const sessionVerbs: Point<SessionSubject> = definePoint({
+  name: SESSION_VERBS,
+  title: '会话「⋯」里的动作',
+  summary:
+    'What a person can do to the open session from its `⋯`, beside what the session module puts there: items of a menu.',
+  subject: sessionSubject,
+})
+
+export const sessionNewChoices: Point<Readonly<Record<string, never>>> = definePoint({
+  name: SESSION_NEW_CHOICES,
+  title: '下一个新会话的选项',
+  summary: 'What a person chooses for the next new session beside its agent and its place.',
+  subject: { encode: () => '', decode: () => ({}) },
+})
+
 export const SESSION_MENTION_OPEN = 'session.mention-open'
 
 export type MentionOpened = 'opened' | 'gone' | 'cannot'

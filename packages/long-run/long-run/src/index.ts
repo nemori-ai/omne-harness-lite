@@ -16,7 +16,7 @@ export function createLongRuns(deps: Deps): LongRunRegistry {
   const books = createBooks(deps)
   const { forget, opened, ...telling } = createTelling(deps, books)
   return {
-    longRuns: createOperations(deps, books, opened),
+    longRuns: createOperations(deps, books, { lines: telling.lines, opened }),
     telling,
     reconciling: { reconcile: tenant => books.owed.reconcile(tenant) },
     forget,

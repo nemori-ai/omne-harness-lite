@@ -331,6 +331,7 @@ describe('the serve process with the release', () => {
         'identity/v1',
         'interface/v1',
         'live/v1',
+        'long-run/v1',
         'mcp/v1',
         'media/v1',
         'model/v1',

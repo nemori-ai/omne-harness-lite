@@ -46,7 +46,7 @@ describe('opening', () => {
       [],
       'agent',
       'lifted',
-      ['call-open'],
+      [{ call: 'call-open' }],
     ])
   })
 
@@ -55,7 +55,7 @@ describe('opening', () => {
     world.says('二')
     const opened = await registry.longRuns.open(world.caller, { ...at(), call: null, asks: [] })
     expect(value(opened).book.items.map(({ no }) => no)).toEqual([1, 2])
-    expect(world.lifts).toEqual([null])
+    expect(world.lifts).toEqual([{ person: 'agent' }])
   })
 
   it('is once: an open book is recalled as it stands', async () => {
@@ -302,6 +302,111 @@ it('tells the model of a line what stands and what it has not seen to, from one 
     value: { asked: { asks: ['R1 录进台账'] }, open: { yours: 1, words: ['W2 再加一件'] } },
   })
   expect([world.store.asked().reads - reads, world.historyReads() - history]).toEqual([1, 1])
+})
+
+describe('what a person sees', () => {
+  const page = () => registry.longRuns.page(world.caller, LINE)
+  const said = (before: number | null = null) =>
+    registry.longRuns.said(world.caller, { session: LINE, before })
+
+  it('is nothing for a line without a book, and nothing is read for it', async () => {
+    await registry.telling.lines(TENANT)
+    const { reads } = world.store.asked()
+    expect([await page(), await said()]).toEqual([
+      { kind: 'refused', reason: { kind: 'not-open' } },
+      { kind: 'refused', reason: { kind: 'not-open' } },
+    ])
+    expect([world.store.asked().reads, world.historyReads()]).toEqual([reads, 0])
+  })
+
+  it('is the book with the very words the agent is told', async () => {
+    await open('一', '二')
+    await wait(askPerson('call-ask'))
+    world.says('再快一点')
+    const seen = value(await page())
+    const told = await registry.telling.told(TENANT, LINE)
+    expect(told).toEqual({ kind: 'read', value: seen.told })
+    expect(seen.told.open).toMatchObject({ yours: 1, person: 1, words: ['W2 再快一点'] })
+    expect(seen.quotes).toEqual({ W2: '再快一点' })
+  })
+
+  it('has every word the person said, the latest first, with what each became', async () => {
+    world.says('开头那句')
+    await open('一')
+    world.says('要更快')
+    await record({ asks: [{ says: '更快' }], mended: '改了说明' })
+    world.says('谢谢')
+    await record({ aside: '不用做什么' })
+    world.says('还有一件')
+    expect(value(await said())).toEqual({
+      said: [
+        { id: 'W4', says: '还有一件', opening: false, became: null },
+        { id: 'W3', says: '谢谢', opening: false, became: { asks: [], note: '不用做什么' } },
+        { id: 'W2', says: '要更快', opening: false, became: { asks: ['R2'], note: '改了说明' } },
+        { id: 'W1', says: null, opening: true, became: { asks: ['R1'], note: null } },
+      ],
+      before: null,
+    })
+  })
+
+  it('gives the words page by page, each once', async () => {
+    for (let no = 1; no <= 120; no += 1) world.says(String(no))
+    await registry.longRuns.open(world.caller, { ...at(), call: null, asks: [] })
+    const first = value(await said())
+    const next = value(await said(first.before))
+    const last = value(await said(next.before))
+    expect([first.before, next.before, last.before]).toEqual([71, 21, null])
+    expect([first, next, last].flatMap(each => each.said).map(({ says }) => says)).toEqual(
+      Array.from({ length: 120 }, (_, index) => String(120 - index)),
+    )
+  })
+
+  it('is asked for as looking, and has the words alone among what others changed', async () => {
+    const asked: string[] = []
+    const looking = createLongRuns({
+      ...world.deps,
+      authority: {
+        decide: async (_caller, _session, action) => {
+          asked.push(action)
+          return 'permitted'
+        },
+      },
+    }).longRuns
+    await open('一')
+    world.says('要更快')
+    world.othersChange('a.md')
+    const { said: words } = value(await looking.said(world.caller, { session: LINE, before: null }))
+    expect(words.map(({ id }) => id)).toEqual(['W2', 'W1'])
+    expect(value(await looking.said(world.caller, { session: LINE, before: 2 })).said).toHaveLength(
+      1,
+    )
+    await looking.page(world.caller, LINE)
+    expect(asked).toEqual(['view', 'view', 'view'])
+  })
+
+  it('says it cannot tell while the lines or the words cannot be read', async () => {
+    await open('一')
+    const without = (read: 'lines' | 'words') =>
+      createLongRuns({
+        ...world.deps,
+        store: { ...world.store, [read]: async () => ({ kind: 'unavailable' }) },
+      }).longRuns
+    const said = { session: LINE, before: null }
+    expect(await without('lines').page(world.caller, LINE)).toEqual({ kind: 'basis-unavailable' })
+    expect(await without('words').said(world.caller, said)).toEqual({ kind: 'basis-unavailable' })
+  })
+
+  it('needs the standing to look and a basis', async () => {
+    await open('一')
+    world.set.allowed = false
+    expect(await page()).toEqual({ kind: 'refused', reason: { kind: 'denied' } })
+    world.set.allowed = true
+    world.set.history = false
+    expect([await page(), await said()]).toEqual([
+      { kind: 'basis-unavailable' },
+      { kind: 'basis-unavailable' },
+    ])
+  })
 })
 
 it('learns of a book another process opened once it is told to look again', async () => {

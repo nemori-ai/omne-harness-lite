@@ -76,6 +76,7 @@ export function createInProcessStore(): LongRunStore {
     write: (tenant, command) => commit(tenant, 'write', command),
     load: (tenant, line, operation) => read(tenant, 'load', line, operation),
     version: (tenant, line) => read(tenant, 'version', line),
+    words: (tenant, line, from, to) => read(tenant, 'words', line, from, to),
     lines: tenant => read(tenant, 'lines'),
     owing: (tenant, now) => read(tenant, 'owing', now),
   }
