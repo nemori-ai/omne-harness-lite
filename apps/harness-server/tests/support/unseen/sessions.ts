@@ -84,11 +84,6 @@ const FOLDED: ReadonlySet<string> = new Set([
   'run.batch-taken',
   'history.annotated',
 ])
-// The creation is by far the longest row, and only a digest is taken over it.
-const shortDigest = (row: HistoryEntry): HistoryEntry =>
-  row.kind === 'session.created'
-    ? Object.defineProperty({ ...row }, 'toJSON', { value: () => row.id })
-    : row
 /** The history of the sessions as the memory source folds it, one log read once: a comparison makes very many commits. */
 function historyOnce(): MemorySessionHistorySource {
   const source = createMemorySessionHistorySource()
@@ -99,7 +94,11 @@ function historyOnce(): MemorySessionHistorySource {
     read(snapshot, rows, scope) {
       const key = `${snapshot.session} ${String(rows.length)}`
       const folded = () =>
-        source.read(snapshot, rows.filter(({ kind }) => FOLDED.has(kind)).map(shortDigest), scope)
+        source.read(
+          snapshot,
+          rows.filter(({ kind }) => FOLDED.has(kind)),
+          scope,
+        )
       const read = held.get(key) ?? folded()
       held.set(key, read)
       return { index: read.index, reads: { ...read.reads, scope } }

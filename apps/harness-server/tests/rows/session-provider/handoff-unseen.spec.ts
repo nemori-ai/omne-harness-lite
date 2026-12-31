@@ -4,33 +4,100 @@ import { goalDomain } from '../../support/unseen/goals.ts'
 import { jobDomain } from '../../support/unseen/jobs.ts'
 import { longRunDomain } from '../../support/unseen/long-runs.ts'
 import { noticeDomain } from '../../support/unseen/notices.ts'
-import { play, stepsOf, type MakesDomain, type Played } from '../../support/unseen/play.ts'
+import {
+  play,
+  stepsOf,
+  type MakesDomain,
+  type Played,
+  type Step,
+} from '../../support/unseen/play.ts'
 import { sessionWorld, type Fault } from '../../support/unseen/sessions.ts'
 
 const LENGTH = 24
 const SCRIPTS = 25
-/** How many scripts a mistake may take to show itself. */
-const LOOKED_AT = 30
 
-/** Each with the mistakes that show in what it does. */
-const DOMAINS: readonly (readonly [string, MakesDomain, readonly Fault[]])[] = [
-  ['goals', goalDomain(false), ['keyed-by-segment', 'drops-what-comes-between']],
+const step = (act: string, handoff: Step['handoff'], pick = 0): Step => ({
+  act,
+  pick,
+  handoff,
+  loses: false,
+  settles: true,
+})
+type Shown = Readonly<Partial<Record<Fault, readonly Step[]>>>
+
+/** Each with the mistakes that show in what it does, and the shortest script that comes to each. */
+const DOMAINS: readonly (readonly [string, MakesDomain, Shown])[] = [
+  [
+    'goals',
+    goalDomain(false),
+    {
+      'keyed-by-segment': [step('set', 'none'), step('read', 'next')],
+      'drops-what-comes-between': [step('set', 'between')],
+    },
+  ],
   [
     'goals a session sets itself',
     goalDomain(true),
-    ['keyed-by-segment', 'drops-what-comes-between'],
+    {
+      'keyed-by-segment': [step('set', 'none'), step('read', 'next')],
+      'drops-what-comes-between': [step('set', 'between')],
+    },
   ],
-  ['dispatches and messages', dispatchDomain, ['keyed-by-segment', 'drops-what-comes-between']],
-  ['scheduled jobs', jobDomain, ['keyed-by-segment', 'handed-off-is-done']],
-  ['long runs', longRunDomain, ['keyed-by-segment', 'drops-what-comes-between']],
-  ['notifications', noticeDomain, ['keyed-by-segment', 'drops-what-comes-between']],
+  [
+    'dispatches and messages',
+    dispatchDomain,
+    {
+      'keyed-by-segment': [step('dispatches', 'none'), step('lists', 'next')],
+      'drops-what-comes-between': [step('hears', 'between')],
+    },
+  ],
+  [
+    'scheduled jobs',
+    jobDomain,
+    {
+      'keyed-by-segment': [step('starts', 'none'), step('looks', 'next')],
+      'handed-off-is-done': [
+        step('starts', 'none'),
+        step('works', 'none'),
+        step('looks', 'between'),
+      ],
+    },
+  ],
+  [
+    'long runs',
+    longRunDomain,
+    {
+      'keyed-by-segment': [step('reads', 'next')],
+      // Pick 5 waits for the time of the next step.
+      'drops-what-comes-between': [step('waits', 'none', 5), step('reads', 'between')],
+    },
+  ],
+  [
+    'notifications',
+    noticeDomain,
+    {
+      'keyed-by-segment': [step('subscribes', 'none', 2), step('subscribed', 'next')],
+      // Pick 10 names the agent, whatever it subscribed to.
+      'drops-what-comes-between': [step('happens', 'between', 10)],
+    },
+  ],
 ]
+
+const NOT_DONE = new Set(['refused', 'notStarted', 'basis-unavailable', 'unavailable', 'unknown'])
+/** The acts that never came to anything: comparing them shows nothing. */
+function neverDone(told: Played['told']): readonly string[] {
+  const answers = (told as readonly (readonly [string, { kind?: string } | null])[]).flatMap(
+    ([act, answer]) => (answer?.kind === undefined ? [] : [[act, answer.kind] as const]),
+  )
+  const done = new Set(answers.filter(([, kind]) => !NOT_DONE.has(kind)).map(([act]) => act))
+  return [...new Set(answers.map(([act]) => act))].filter(act => !done.has(act))
+}
 
 const outcomeOf = ({ told, kept, delivered }: Played) => ({ told, kept, delivered })
 
 describe.each(DOMAINS)(
   'a handoff cannot be told from the outcome of %s (HS-88)',
-  (_name, make, faults) => {
+  (_name, make, shown) => {
     const scriptsOf = async () => {
       const { acts } = await make(sessionWorld())
       return { acts, scriptOf: (seed: number) => stepsOf(seed, Object.keys(acts), LENGTH) }
@@ -43,12 +110,14 @@ describe.each(DOMAINS)(
       async () => {
         const { acts, scriptOf } = await scriptsOf()
         const covered = new Set<string>()
+        const told: unknown[] = []
         let handoffs = 0
         for (let seed = 1; seed <= SCRIPTS; seed += 1) {
           const plain = await play(make, scriptOf(seed), false)
           const handed = await play(make, scriptOf(seed), true)
           expect({ seed, ...outcomeOf(handed) }).toEqual({ seed, ...outcomeOf(plain) })
           for (const each of handed.covered) covered.add(each)
+          told.push(...handed.told)
           handoffs += handed.handoffs
         }
         const expected = Object.entries(acts).flatMap(([name, { by }]) =>
@@ -58,17 +127,36 @@ describe.each(DOMAINS)(
         )
         expect([...covered].toSorted()).toEqual(expected.toSorted())
         expect(handoffs).toBeGreaterThan(SCRIPTS)
+        expect(neverDone(told)).toEqual([])
       },
     )
 
-    it.each(faults)('a domain that meets it %s is told from the right one', async fault => {
-      const { scriptOf } = await scriptsOf()
-      for (let seed = 1; seed <= LOOKED_AT; seed += 1) {
-        const right = JSON.stringify(outcomeOf(await play(make, scriptOf(seed), false)))
-        const wrong = await play(make, scriptOf(seed), true, fault).then(outcomeOf, String)
-        if (JSON.stringify(wrong) !== right) return
-      }
-      expect.unreachable(`no script of ${String(LOOKED_AT)} shows it`)
-    })
+    const faults = Object.entries(shown) as [Fault, readonly Step[]][]
+    const isTold = async (steps: readonly Step[], fault: Fault) => {
+      const right = JSON.stringify(outcomeOf(await play(make, steps, false)))
+      const wrong = await play(make, steps, true, fault).then(outcomeOf, String)
+      return JSON.stringify(wrong) !== right
+    }
+
+    it.each(faults)(
+      'a domain that meets it %s is told from the right one',
+      async (fault, steps) => {
+        expect(outcomeOf(await play(make, steps, true))).toEqual(
+          outcomeOf(await play(make, steps, false)),
+        )
+        expect(await isTold(steps, fault)).toBe(true)
+      },
+    )
+
+    it.each(faults)(
+      'a domain that meets it %s is told by one of the scripts',
+      { tags: ['slow'] },
+      async fault => {
+        const { scriptOf } = await scriptsOf()
+        for (let seed = 1; seed <= SCRIPTS; seed += 1)
+          if (await isTold(scriptOf(seed), fault)) return
+        expect.unreachable(`none of the ${String(SCRIPTS)} scripts shows it`)
+      },
+    )
   },
 )

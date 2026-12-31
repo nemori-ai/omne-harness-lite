@@ -21,7 +21,7 @@ export type MakesDomain = (sessions: SessionWorld) => Promise<Domain>
 /** How far a handoff has come when somebody acts. `between`: the Run that handed off ended, and the next did not begin. */
 export type Phase = 'first' | 'closing' | 'between' | 'next'
 const HANDOFFS = ['none', 'none', 'none', 'closing', 'between', 'next'] as const
-type Step = Readonly<{
+export type Step = Readonly<{
   act: string
   pick: number
   loses: boolean
