@@ -75,8 +75,13 @@ describe('what a command line runs, with what is in it', () => {
     expect(scripts.map(({ text }) => text)).toEqual(['1', '2', '3', null])
   })
 
-  it('is nothing where the line uses what cannot be read: that is asked about like any other', async () => {
-    expect(await files({}).run('$(cat x)')).toEqual({ scripts: [], addresses: [] })
+  it('is told as not read where the line works out what it runs, or is not read and looks as if it ran one', async () => {
+    const texts = async (script: string) =>
+      (await files({ '/w/a.sh': 'ls' }).run(script)).scripts.map(({ text }) => text)
+    expect(await texts('$(cat x)')).toEqual([null])
+    expect(await texts('case $x in a) sh a.sh;; esac')).toEqual([null])
+    expect(await texts('case $x in a) ls;; esac')).toEqual([])
+    expect(await texts('sh a.sh && echo "$(date)"')).toEqual(['ls'])
   })
 })
 
