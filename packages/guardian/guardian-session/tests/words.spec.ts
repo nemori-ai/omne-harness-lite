@@ -64,9 +64,9 @@ describe('what the person said themselves', () => {
     expect(await w.words()).toMatchObject({
       said: [{ text: '好' }, { text: short, answering: '问'.repeat(400) }, { text: `${short}行` }],
     })
-    expect(((await w.words()) as { said: object[] }).said.map(each => 'answering' in each)).toEqual(
-      [false, true, false],
-    )
+    const told = await w.words()
+    if (told === 'unavailable') throw new Error(told)
+    expect(told.said.map(each => 'answering' in each)).toEqual([false, true, false])
   })
 
   it('is no input whose record names neither who sent it nor which it is', async () => {
