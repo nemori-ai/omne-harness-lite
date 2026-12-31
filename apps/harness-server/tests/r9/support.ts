@@ -575,7 +575,7 @@ export function operatorLayer(options: {
         id: 'tool-bindings',
         config: {
           tools: {
-            attemptMs: 250,
+            attemptMs: 2_000,
             resultPageBytes: 65_536,
             replyMaxBytes: 65_536,
             contentPageBytes: 4096,

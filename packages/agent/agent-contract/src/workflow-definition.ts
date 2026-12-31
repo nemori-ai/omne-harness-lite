@@ -131,7 +131,7 @@ export function workflowDefinitionCategoryDisplay(rules: WorkflowRules): Categor
     trial: '发布之后按它的名字发起一次，Dispatch 里看得到它走到了哪一步。',
     creation: `一个目录，根下 ${WORKFLOW_FILE} 与 ${WORKFLOW_GRAPH_FILE}：${WORKFLOW_FILE} 的头部写名字、说明与可缺的输入形状、结局形状，${WORKFLOW_GRAPH_FILE} 是环图。`,
     authoring: [
-      `A workflow definition is a directory with ${WORKFLOW_FILE} and ${WORKFLOW_GRAPH_FILE}. ${WORKFLOW_FILE}, whole and minimal:`,
+      `${WORKFLOW_FILE}, whole and minimal:`,
       '---',
       'name: triage',
       'summary: Sorts the items it is given and says which need a person.',
@@ -142,8 +142,8 @@ export function workflowDefinitionCategoryDisplay(rules: WorkflowRules): Categor
       '  "take": { "kind": "take", "exits": { "taken": { "set": { "given": "answer" }, "to": "end" } } },',
       '  "end": { "kind": "finish", "reply": "\'sorted\'", "exits": { "vetoed": { "to": "end", "back": "budget" } } } } }',
       ...loopGraphBrief(rules.catalog, 'WorkflowDefinition'),
-      'input and outcome are optional JSON Schemas of an object. With input, a run is given JSON text that fits it; with outcome, the last reply of the run is JSON text that fits it.',
-      'Publishing checks the whole graph and refuses it with every node and exit that is wrong. Published, DynamicWorkflow run starts it by its name, and a workflow node of another graph runs it as one step.',
+      'input and outcome are optional JSON Schemas of an object. A run is then given, or ends with a reply of, JSON text that fits.',
+      'Publishing refuses a graph and names every wrong node and exit. Once published, DynamicWorkflow run starts it by name, and a workflow node of another graph runs it as one step.',
     ].join('\n'),
     places: loopGraphPlaces(rules.catalog),
   })
