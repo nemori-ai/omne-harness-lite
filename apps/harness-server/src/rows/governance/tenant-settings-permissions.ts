@@ -33,7 +33,7 @@ import {
   type PermissionDeclaration,
 } from '../../entry/permission-declarations.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
-import { GATE_VALUES } from '../../entry/tool-permission-release.ts'
+import { GATE_VALUES, STANDING_VALUES } from '../../entry/tool-permission-release.ts'
 import { organizationPermissionSource } from './organization-permission-source.ts'
 import { organizationSettingsSource } from './organization-settings.ts'
 import { mappedDefinition } from './session-permission-settings.ts'
@@ -84,6 +84,46 @@ function presented(
   const { title, description } = categoryGatePresentation(name, gate)
   const values = GATE_VALUES.filter(value => permission.values.some(found => found.id === value.id))
   return { title, purpose: description, choices: choicesOf({ values }) }
+}
+
+const PERMITTING: ReadonlySet<string> = new Set(
+  [...GATE_VALUES, ...STANDING_VALUES].flatMap(({ id, permitsOperation }) =>
+    permitsOperation ? [id] : [],
+  ),
+)
+
+/** A permission row no declaration interprets now: worded by the definition the held version declares, with what the
+ * tenant picked and nothing in force. No layer outside is read for it. */
+function undeclaredView(view: SettingsTargetView, itemId: string): PermissionItemView | undefined {
+  const item = view.definition.items.find(found => found.id === itemId)
+  if (item === undefined) return undefined
+  const { title, description, enumLabels = [] } = item.presentation
+  const choices = enumLabels.flatMap(({ value, ...worded }) =>
+    typeof value === 'string'
+      ? {
+          value,
+          label: worded.title,
+          description: worded.description,
+          permitsOperation: PERMITTING.has(value),
+        }
+      : [],
+  )
+  const rule = PermissionRuleSchema.safeParse(
+    item.default.kind === 'value' ? item.default.value : undefined,
+  )
+  const own = ownRule(view, itemId)
+  return {
+    title,
+    purpose: description,
+    appliesAt: TOOL_PERMISSION_APPLIES_AT,
+    choices,
+    default: rule.data?.pick ?? choices[0]?.value ?? STANDING_VALUES[0].id,
+    own: own?.pick ?? null,
+    targets: own?.targets ?? [],
+    effective: { kind: 'undeclared' },
+    bound: null,
+    editable: { kind: 'no', reason: 'not-a-source' },
+  }
 }
 
 function choicesOf(
@@ -229,16 +269,17 @@ export function createTenantSettingsPermissions(
   }
 
   return {
-    kindOf: ({ view, itemId }) => (mapped(view, itemId) === undefined ? 'ordinary' : 'permission'),
+    declared: ({ view, itemId }) => mapped(view, itemId) !== undefined,
 
     async view({ tenant, view, itemId }) {
       const found = mapped(view, itemId)
-      if (found === undefined) return 'unavailable'
+      if (found === undefined) return undeclaredView(view, itemId) ?? 'unavailable'
       const evaluation = await material(tenant, view, found)
       if (evaluation === undefined) return 'unavailable'
       const result = evaluatePermission(evaluation)
       if (result.kind === 'unavailable' || result.kind === 'invalid-input') return 'unavailable'
       const definition = found.permission
+      const own = ownRule(view, itemId)
       const locked = [definition.defaultRule, ...rulesOf(evaluation)].some(
         rule => rule.allowedSet !== null,
       )
@@ -262,8 +303,8 @@ export function createTenantSettingsPermissions(
         ...presented(options.categoryGates ?? [], found),
         appliesAt: TOOL_PERMISSION_APPLIES_AT,
         default: definition.defaultRule.pick ?? definition.values[0]!.id,
-        own: ownRule(view, itemId)?.pick ?? null,
-        targets: ownRule(view, itemId)?.targets ?? [],
+        own: own?.pick ?? null,
+        targets: own?.targets ?? [],
         effective,
         bound: bound === null || bound === undefined ? null : [...bound],
         editable: prohibitedAbove ? { kind: 'no', reason: 'prohibited-above' } : { kind: 'yes' },

@@ -90,7 +90,8 @@ import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { mcpPersonAsk } from './person.ts'
 import { mcpExemplar } from './exemplar.ts'
 import { mountMcpOAuth } from './oauth.ts'
-import { lookPortEntry, type GateLevel } from './look-port.ts'
+import { lookPortEntry } from './look-port.ts'
+import { pluginGateLevel } from './plugin-gate-level.ts'
 import { placedHeldOf } from './plugin-clients.ts'
 import { sweepingRemoved } from './removed-holdings.ts'
 import { mountMcpTasks } from './tasks.ts'
@@ -282,23 +283,6 @@ function invokerOf(ctx: Context): Invoker {
     provideTaskInput: async (...args) =>
       (await service()?.provideTaskInput(...args)) ?? fail(UNKNOWN),
   }
-}
-
-/** How the person set one permission of a plugin the tenant holds: only automatic lets a call go out with nobody to ask. */
-async function pluginGateLevel(
-  ctx: Context,
-  tenant: TenantId,
-  plugin: string,
-  gate: string,
-): Promise<GateLevel> {
-  const service = ctx.get(tenantAssetSettingsKey, false)
-  const asset = { category: PLUGIN_CATEGORY, name: plugin }
-  const views = (await service?.items({ tenant, asset })) ?? 'unknown'
-  const view = views === 'unknown' ? undefined : views.find(each => each.item === gate)
-  if (view?.kind !== 'permission') return 'unknown'
-  if (view.effective.kind !== 'value') return 'deny'
-  const { value } = view.effective
-  return value === 'auto' || value === 'ask' || value === 'deny' ? value : 'unknown'
 }
 
 const mcpPlugin: Plugin.Object = {

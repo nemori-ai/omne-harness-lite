@@ -5,12 +5,19 @@ import { organizationCodec, tenantCodec, type TenantId } from '@omne-harness/leg
 import {
   createTenantSettings,
   type SettingDefinitions,
+  type SettingsTarget,
   type SettingsTargetView,
   type TenantSettingsWriteResult,
 } from '@omne-harness/settings'
 import { canonicalDigest } from '@omne-harness/tool'
 import { openSourceServiceWorld } from '../../../../../packages/assets/settings-local/tests/source-service-world.ts'
-import { loadProductionRelease } from '../../../src/entry/tool-release.ts'
+import {
+  gatedSettings,
+  storedCategoryGateRelease,
+  type CategoryGateTemplate,
+} from '../../../src/entry/category-gates.ts'
+import type { PermissionDeclaration } from '../../../src/entry/permission-declarations.ts'
+import { loadProductionRelease, type ToolRelease } from '../../../src/entry/tool-release.ts'
 import { organizationSettingsSource } from '../../../src/rows/governance/organization-settings.ts'
 import { mappedDefinition } from '../../../src/rows/governance/session-permission-settings.ts'
 import { createTenantSettingsPermissions } from '../../../src/rows/governance/tenant-settings-permissions.ts'
@@ -31,7 +38,17 @@ function tenantOf(): TenantId {
 
 type Rule = Readonly<{ pick: string | null; allowedSet: readonly string[] | null }>
 
-async function world(organization: Rule | null, own: Rule | null = null) {
+type Capability = Readonly<{
+  asset: Readonly<{ category: string; name: string }>
+  itemId: string
+  /** What the version the tenant holds declares. */
+  settings: SettingDefinitions
+  target(tenantRef: string): SettingsTarget & Readonly<{ kind: 'asset' }>
+  release(): ToolRelease | undefined
+  declared(tenantRef: string): readonly PermissionDeclaration[]
+}>
+
+async function shell(): Promise<Capability> {
   const release = await loadProductionRelease()
   if (release.kind !== 'trusted') throw new Error(JSON.stringify(release))
   const entry = release.manifest.entries.find(value => value.asset.name === 'Shell')
@@ -44,6 +61,19 @@ async function world(organization: Rule | null, own: Rule | null = null) {
     permission,
   })
   if (settings === undefined) throw new Error('Shell Settings definition absent')
+  return {
+    asset: { category: 'tool', name: 'Shell' },
+    itemId: permission.settings!.itemId,
+    settings,
+    target: tenantRef => toolAssetTarget(entry, tenantRef),
+    release: () => release,
+    declared: () => [],
+  }
+}
+
+async function world(organization: Rule | null, own: Rule | null = null, given?: Capability) {
+  const capability = given ?? (await shell())
+  const { itemId, asset, settings } = capability
   const tenant = tenantOf()
   const tenantRef = tenantCodec.encode(tenant)
   const organizationId = organizationCodec.encode(tenant.organization)
@@ -71,7 +101,6 @@ async function world(organization: Rule | null, own: Rule | null = null) {
     ).toMatchObject({
       kind: 'committed',
     })
-  const itemId = permission.settings!.itemId
   let state: SettingsTargetView['state'] = {
     revision: own === null ? 0 : 1,
     sources: [
@@ -97,7 +126,7 @@ async function world(organization: Rule | null, own: Rule | null = null) {
     ],
   }
   const view = (): SettingsTargetView => ({
-    target: toolAssetTarget(entry, tenantRef.value),
+    target: capability.target(tenantRef.value),
     enabled: true,
     sources: [
       {
@@ -118,6 +147,7 @@ async function world(organization: Rule | null, own: Rule | null = null) {
     grants: [{ sourceId: 'tenant', actions: ['set', 'clear'] }],
   })
   const writes: string[] = []
+  const calls = { reads: 0, writes: 0 }
   const face = createTenantSettings<string>({
     deploymentRef: 'deployment',
     principals: { admit: async () => 'allowed' },
@@ -129,16 +159,23 @@ async function world(organization: Rule | null, own: Rule | null = null) {
         completeness: 'complete',
         unavailableProviders: [],
       }),
-      holdingOf: async () => ({ category: 'tool', name: 'Shell' }),
-      heldTarget: async () => toolAssetTarget(entry, tenantRef.value),
+      holdingOf: async () => asset,
+      heldTarget: async () => capability.target(tenantRef.value),
     },
     permissions: createTenantSettingsPermissions({
       scope: { deploymentId: 'deployment', logicalServiceId: 'service' },
-      storage: source.storage,
-      release: () => release,
+      storage: {
+        read: query => {
+          calls.reads += 1
+          return source.storage.read(query)
+        },
+      },
+      release: capability.release,
+      declared: capability.declared,
     }),
     writer: {
       async write({ command, beforeWrite }): Promise<TenantSettingsWriteResult> {
+        calls.writes += 1
         const refused = await beforeWrite()
         if (refused !== null) return { kind: 'refused', outcome: refused }
         writes.push(JSON.stringify(command.action))
@@ -155,10 +192,10 @@ async function world(organization: Rule | null, own: Rule | null = null) {
   const item = {
     principal: 'login',
     tenant,
-    owner: { kind: 'asset', name: 'Shell' } as const,
+    owner: { kind: 'asset', name: asset.name } as const,
     item: itemId,
   }
-  return { face, item, writes }
+  return { face, item, writes, calls }
 }
 
 it('an organization allowed set without auto: a tenant pick of auto is out of bound and not written, a pick of deny is written', async () => {
@@ -235,4 +272,159 @@ it('without any organization value the effective value is the tenant pick from t
     kind: 'described',
     item: { effective: { kind: 'value', value: 'auto', source: 'tenant' }, bound: null },
   })
+})
+
+const ENDPOINT = { category: 'mcp-server', name: 'docs' } as const
+const TEMPLATE: CategoryGateTemplate = {
+  category: ENDPOINT.category,
+  ownerId: 'harness.mcp',
+  gates: [
+    { id: 'invoke', title: '调用动作', description: '管 {name} 的动作。', default: 'ask' },
+    {
+      id: 'content',
+      title: '看内容',
+      description: '{name} 看得到内容。',
+      default: 'deny',
+      standing: true,
+    },
+  ],
+}
+const text = (id: string) => ({
+  id,
+  groupId: 'own',
+  category: 'preference' as const,
+  presentation: {
+    title: id,
+    description: id,
+    impact: id,
+    clear: id,
+    adoption: 'next-read' as const,
+  },
+  valueSchema: { type: 'string' },
+  default: { kind: 'value' as const, value: 'here' },
+  merge: 'override' as const,
+  sensitivity: 'ordinary' as const,
+})
+/** An endpoint whose version declares these settings of its own beside its gates. */
+const endpointSettings = (version: string, ...own: string[]) =>
+  gatedSettings(TEMPLATE, ENDPOINT.name, {
+    providerId: 'harness.mcp',
+    definitionId: 'own',
+    version,
+    groups: [{ id: 'own', parentId: null, title: 'own', description: 'own', order: 1 }],
+    items: own.map(text),
+  })
+
+/** An endpoint, the settings its version declares and those its governance declaration was made of, if one stands. */
+function endpoint(settings: SettingDefinitions) {
+  const now = { declaredOf: undefined as SettingDefinitions | undefined }
+  const capability: Capability = {
+    asset: ENDPOINT,
+    itemId: 'invoke',
+    settings,
+    target: scopeRef => ({ kind: 'asset', holdingRef: 'endpoint-docs', scopeRef }),
+    release: () => undefined,
+    declared: tenantRef => {
+      if (now.declaredOf === undefined) return []
+      const stored = storedCategoryGateRelease(
+        {
+          category: ENDPOINT.category,
+          name: ENDPOINT.name,
+          assetRef: 'endpoint-docs',
+          version: '1',
+        } as Parameters<typeof storedCategoryGateRelease>[0],
+        now.declaredOf,
+      )
+      if (stored === undefined) throw new Error('gate declaration fixture')
+      return [
+        {
+          asset: ENDPOINT,
+          definition: null,
+          governance: stored.release,
+          holdingRef: 'endpoint-docs',
+          tenantRef,
+        },
+      ]
+    },
+  }
+  return { capability, now }
+}
+
+const list = (w: Awaited<ReturnType<typeof world>>) =>
+  w.face.list({
+    principal: 'login',
+    tenant: w.item.tenant,
+    scope: { kind: 'asset', asset: ENDPOINT },
+    after: null,
+    limit: 10,
+  })
+
+it('with no governance declaration a permission item is a permission item that says so, and the page beside it is read, with no read of a store', async () => {
+  const { capability } = endpoint(endpointSettings('1', 'address'))
+  const w = await world(null, { pick: 'auto', allowedSet: null }, capability)
+  const listed = await list(w)
+  if (listed.kind !== 'listed') throw new Error(JSON.stringify(listed))
+  const rows = new Map(listed.items.map(item => [item.item, item]))
+  expect(rows.get('address')).toMatchObject({
+    kind: 'ordinary',
+    effective: { value: { kind: 'set', value: 'here' } },
+    editable: { kind: 'yes' },
+  })
+  const gate = rows.get('invoke')
+  expect(gate).toMatchObject({
+    kind: 'permission',
+    declaration: { title: '调用动作', purpose: '管 docs 的动作。' },
+    default: 'ask',
+    own: 'auto',
+    targets: [],
+    effective: { kind: 'undeclared' },
+    bound: null,
+    editable: { kind: 'no', reason: 'not-a-source' },
+  })
+  if (gate?.kind !== 'permission') throw new Error('the gate row')
+  expect(gate.choices.map(({ value, permitsOperation }) => [value, permitsOperation])).toEqual([
+    ['deny', false],
+    ['ask', true],
+    ['auto', true],
+  ])
+  expect(rows.get('content')).toMatchObject({
+    kind: 'permission',
+    default: 'deny',
+    own: null,
+    choices: [
+      { value: 'deny', label: '不允许', permitsOperation: false },
+      { value: 'auto', label: '允许', permitsOperation: true },
+    ],
+  })
+  expect(w.calls.reads).toBe(0)
+})
+
+it('with no governance declaration a permission item takes no write of any kind, and the writer is not asked', async () => {
+  const { capability } = endpoint(endpointSettings('1', 'address'))
+  const w = await world(null, { pick: 'auto', allowedSet: null }, capability)
+  const at = { ...w.item, expectedRevision: '1' }
+  const refused = { kind: 'not-writable', reason: 'not-a-source' }
+  const values = [
+    { kind: 'permission', pick: 'deny' },
+    { kind: 'ordinary', value: { pick: 'auto', allowedSet: null } },
+  ] as const
+  for (const value of values)
+    expect(await w.face.set({ ...at, operation: `set-${value.kind}`, value })).toEqual(refused)
+  expect(await w.face.clear({ ...at, operation: 'clear' })).toEqual(refused)
+  expect(w.calls).toEqual({ reads: 0, writes: 0 })
+})
+
+it('a declaration of the version before does not interpret the settings of the one held: undeclared until the new one stands', async () => {
+  const first = endpointSettings('1', 'address')
+  const second = endpointSettings('2', 'address', 'timeout')
+  const { capability, now } = endpoint(second)
+  now.declaredOf = first
+  const w = await world(null, { pick: 'auto', allowedSet: null }, capability)
+  const effective = async () => {
+    const read = await w.face.describe(w.item)
+    return read.kind === 'described' && read.item.kind === 'permission' ? read.item.effective : read
+  }
+  expect(await effective()).toEqual({ kind: 'undeclared' })
+  now.declaredOf = second
+  expect(await effective()).toEqual({ kind: 'value', value: 'auto', source: 'tenant' })
 })

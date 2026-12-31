@@ -161,7 +161,7 @@ function viewOf(view: SettingView): WireView {
         default: view.default,
         own: view.own,
         targets: view.targets.map(({ target, pick }) => ({ target, pick })),
-        effective: view.effective,
+        effective: view.effective.kind === 'undeclared' ? { kind: 'empty-bound' } : view.effective,
         bound: view.bound,
         editable: view.editable,
       }
