@@ -42,6 +42,7 @@ export type LoginRecord = {
   idleDeadline: Instant
   selection: TenantId
   revoked: boolean
+  readonly delegate?: string
 }
 
 export type InvitationRecord = {

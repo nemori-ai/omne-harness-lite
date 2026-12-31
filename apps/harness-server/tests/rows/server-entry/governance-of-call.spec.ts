@@ -23,6 +23,7 @@ const METHODS = [
   'queryCurrentTenant',
   'readAccountPreference',
   'writeAccountPreference',
+  'delegateLogin',
   'revokeLogin',
   'queryOwnValidLogins',
   'reportBusinessAccess',
@@ -38,7 +39,7 @@ function echoProvider(): IdentityGovernance {
 }
 
 describe('governanceOfCall', () => {
-  it('has the twenty-one methods of the governance port', () => {
+  it('has the twenty-two methods of the governance port', () => {
     expect(Object.keys(governanceOfCall(new Context())).sort()).toEqual([...METHODS].sort())
   })
 

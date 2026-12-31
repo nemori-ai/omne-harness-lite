@@ -100,7 +100,8 @@ export function heldPoint(
       }),
       shape: HELD_SHAPE,
     }),
-    trial: `Publish one with OmneExtensions publish, then OmneExtensions show ${rules.name.split('.')[0] ?? ''} <name> tells where it stands.`,
+    trial:
+      'Publish one with OmneExtensions publish, then OmneExtensions show with its category and its name tells where it stands.',
     example: HELD_EXAMPLE,
     resolve: 'most-specific',
     binding: 'run',

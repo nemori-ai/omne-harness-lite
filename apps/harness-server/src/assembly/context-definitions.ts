@@ -23,6 +23,7 @@ import {
   SESSION_WORKSPACE_GUIDANCE,
   SESSION_MODES_PUBLICATION,
   SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
+  SESSION_MODES_PUBLICATION_BEFORE_REVIEW,
   SESSION_WORKING_DIRECTORY,
 } from '@omne-harness/session-adapters'
 import type { Adoption } from '@omne-harness/session-contract'
@@ -101,16 +102,11 @@ export function createContextDefinitions(
 }
 
 const ADOPTED: readonly DeclaredContextBlocks[] = [
-  {
-    definition: SESSION_MODES_PUBLICATION,
-    bindings: sessionModesBindings,
-    declarations: [],
-  },
-  {
-    definition: SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
-    bindings: sessionModesBindings,
-    declarations: [],
-  },
+  ...[
+    SESSION_MODES_PUBLICATION,
+    SESSION_MODES_PUBLICATION_BEFORE_REVIEW,
+    SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
+  ].map(definition => ({ definition, bindings: sessionModesBindings, declarations: [] })),
   ...[SESSION_WORKING_DIRECTORY, ...EARLIER_SESSION_WORKING_DIRECTORIES].map(definition => ({
     definition,
     bindings: workingDirectoryBindings,

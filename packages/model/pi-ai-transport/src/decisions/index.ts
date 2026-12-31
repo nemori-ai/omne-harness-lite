@@ -24,6 +24,8 @@ export type DecisionsConfig = Readonly<{
   maxRequestBytes: number
   /** The most questions one request may ask; null when the model states no limit. */
   maxQuestions: number | null
+  /** The routes of the gateway that alone may serve it. */
+  only?: readonly string[]
   responseLimits: JsonLimits
 }>
 
@@ -122,7 +124,11 @@ export function createDecisions(config: DecisionsConfig): Decisions {
     async decide(request, signal) {
       if (signal.aborted) return failure('cancelled', 'not-sent')
       if (network.closed) return failure('unavailable', 'not-sent')
-      const fixed = prepareDecision(request, { maxRequestBytes: requestLimit, maxQuestions })
+      const fixed = prepareDecision(request, {
+        maxRequestBytes: requestLimit,
+        maxQuestions,
+        ...(config.only === undefined ? {} : { only: config.only }),
+      })
       if (fixed === null) return failure('invalid-request', 'not-sent')
       const deadline = AbortSignal.timeout(timeout)
       const until = AbortSignal.any([signal, deadline])

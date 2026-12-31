@@ -52,6 +52,7 @@ export async function installGovernance(options: IdentityGovernanceContractProvi
     readonly queryCurrentTenant = delegate.queryCurrentTenant
     readonly readAccountPreference = delegate.readAccountPreference
     readonly writeAccountPreference = delegate.writeAccountPreference
+    readonly delegateLogin = delegate.delegateLogin
     readonly revokeLogin = delegate.revokeLogin
     readonly queryOwnValidLogins = delegate.queryOwnValidLogins
     readonly reportBusinessAccess = delegate.reportBusinessAccess

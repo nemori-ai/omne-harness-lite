@@ -1,5 +1,8 @@
+import type { ReviewFact, ReviewSubject } from '@omne-harness/authorization'
 import { reachGateOf, type ToolDefinition } from '@omne-harness/tool-contract'
 import { toolCapability } from '../../entry/permission-declarations.ts'
+import { connecting, reviewedCall } from '../../entry/reviewed-call.ts'
+import { UNTOLD, type Reviewed } from './reviewing.ts'
 import {
   stoodAt,
   type ActionStandingPorts,
@@ -16,18 +19,20 @@ export type RunningCall = Readonly<{
 export type ReachStanding =
   /** `isKnown`: let through because the tool brings it along, not because somebody decided. */
   | Readonly<{ stands: 'allowed'; by: string; isKnown: boolean }>
-  | Readonly<{ stands: Exclude<ActionStands, 'allowed'> }>
+  | Readonly<{ stands: Exclude<ActionStands, 'allowed'>; said?: string }>
+
+/** For whom somebody looks at a destination while a connection waits. `raising`: the running call; the same destination again in it is the same. */
+export type ReachWaiting = Readonly<{ session: string; raising: string; signal: AbortSignal }>
 
 /** Whether what a running call started may connect to this destination: as if the call had named it. */
-export const reachStandingOf =
-  (ports: ActionStandingPorts) =>
-  async (
-    asked: Asked,
-    { definition, command, effectiveArguments }: RunningCall,
-    destination: string,
-  ): Promise<ReachStanding> => {
+export function reachStandingOf(
+  ports: ActionStandingPorts,
+  look?: (subject: ReviewSubject) => Promise<Reviewed>,
+) {
+  async function stands(asked: Asked, call: RunningCall, to: string, review?: ReviewFact) {
+    const { definition, command, effectiveArguments } = call
     const found = reachGateOf(definition, command)
-    if (found === undefined) return { stands: 'denied' }
+    if (found === undefined) return null
     const { gate, under } = found
     const judged = {
       capability: toolCapability(definition.name),
@@ -36,8 +41,61 @@ export const reachStandingOf =
       gate: { kind: 'gate', gate },
       ...(under === undefined ? {} : { under }),
     } as const
-    const { stands, by } = await stoodAt(ports, asked, judged, destination)
-    if (stands !== 'allowed') return { stands }
-    const isKnown = by === 'verdict' && gate.known?.includes(destination) === true
-    return { stands, by: by ?? 'rule', isKnown }
+    return { gate, standing: await stoodAt(ports, asked, judged, to, review) }
   }
+
+  async function looked(
+    subject: ReviewSubject,
+    signal: AbortSignal,
+  ): Promise<ReviewFact | 'let-go'> {
+    const { promise: gone, resolve } = Promise.withResolvers<void>()
+    const leave = () => resolve()
+    signal.addEventListener('abort', leave, { once: true })
+    try {
+      while (!signal.aborted) {
+        const answer = (await look?.(subject)) ?? UNTOLD
+        if (answer.kind !== 'reviewing') return answer
+        await Promise.race([answer.settled, gone])
+      }
+      return 'let-go'
+    } finally {
+      signal.removeEventListener('abort', leave)
+    }
+  }
+
+  /** `waiting` left out: nobody looks for it, and it is answered that somebody would. */
+  return async (
+    asked: Asked,
+    call: RunningCall,
+    destination: string,
+    waiting?: ReachWaiting,
+  ): Promise<ReachStanding> => {
+    let found = await stands(asked, call, destination)
+    if (found?.standing.stands === 'reviews' && waiting !== undefined) {
+      const { session, raising, signal } = waiting
+      const { gate, standing } = found
+      const called = reviewedCall(call.definition, call.effectiveArguments)
+      if (standing.gate === null || called === null) return { stands: 'unavailable' }
+      const fact = await looked(
+        {
+          tenant: asked.tenant,
+          session,
+          raising,
+          gate: standing.gate,
+          title: gate.title,
+          ...connecting(called, destination),
+          where: 'sandbox',
+        },
+        signal,
+      )
+      if (fact === 'let-go') return { stands: 'unavailable' }
+      found = await stands(asked, call, destination, fact)
+    }
+    if (found === null) return { stands: 'denied' }
+    const { gate, standing } = found
+    const { stands: now, by, said } = standing
+    if (now !== 'allowed') return { stands: now, ...(said === undefined ? {} : { said }) }
+    const isKnown = by === 'verdict' && gate.known?.includes(destination) === true
+    return { stands: now, by: by ?? 'rule', isKnown }
+  }
+}

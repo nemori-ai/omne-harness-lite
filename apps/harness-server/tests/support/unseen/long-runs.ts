@@ -81,7 +81,12 @@ export const longRunDomain: MakesDomain = async (sessions): Promise<Domain> => {
   const askOf = (pick: number) => `R${String((pick % ASKS.length) + 1)}` as `R${number}`
   await sessions.says(work, '开始')
   await sessions.takesUp(work)
-  await longRuns.open(AGENT, { session: work, operation: 'open', call: 'call', asks: ASKS })
+  await longRuns.open(AGENT, {
+    session: sessions.nameOf(work),
+    operation: 'open',
+    call: 'call',
+    asks: ASKS,
+  })
   return {
     work,
     acts: {
@@ -149,8 +154,13 @@ export const longRunDomain: MakesDomain = async (sessions): Promise<Domain> => {
     },
     async goesOn() {
       await reconciling.reconcile(TENANT)
-      book = await store.load(TENANT, work, null)
+      book = await store.load(TENANT, sessions.nameOf(work), null)
     },
-    kept: () => ({ book: plain(book), items: store.items(TENANT, work), notices, stopped }),
+    kept: () => ({
+      book: plain(book),
+      items: store.items(TENANT, sessions.nameOf(work)),
+      notices,
+      stopped,
+    }),
   }
 }

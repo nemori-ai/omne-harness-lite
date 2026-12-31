@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionRef, TenantId as TenantText } from '@omne-harness/dispatch-contract'
+import { isCarriedOn } from '@omne-harness/authorization'
 import { dispatchingKey } from '@omne-harness/dispatch-cordis-contract/cordis'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
@@ -54,7 +55,7 @@ export function createDispatcherGrant(ports: DispatcherSidePorts): DispatcherGra
       operation: readingPermissionOperation(null),
       origin: { kind: 'session-reading', execution: null },
     })
-    return theirs.kind === 'allow' && theirs.release.by !== 'once' ? theirs.release.grant : null
+    return theirs.kind === 'allow' && isCarriedOn(theirs.release.by) ? theirs.release.grant : null
   }
 }
 

@@ -31,6 +31,7 @@ export const RELEASE_ENABLED_MODELS: ReadonlySet<string> = new Set([
   'openai/gpt-6-luna-decisions',
   'typesafe/jev-1.13',
   'typesafe/jev-1.14',
+  'typesafe/jev-1.16',
   'bytedance-seed/seedream-5-5',
   'meta/muse-image-2',
   'openai/gpt-image-2.6-flare',

@@ -15,13 +15,19 @@ it('exports the family, its records and its official profiles', () => {
 
 it('gives each current record one decisions profile whose supplier is the adoption of that record', () => {
   const profiles = root.officialJevProfiles({ retryPolicy: RETRY })
-  expect(profiles.map(profile => profile.kind)).toEqual(['decisions', 'decisions'])
+  expect(profiles.map(profile => profile.kind)).toEqual(['decisions', 'decisions', 'decisions'])
   expect(profiles.map(profile => profile.suppliers[0].adoption)).toEqual(
     root.JEV_RECORDS.map(record => recordAdoption(root.JEV_OWNER, record)),
   )
   expect(profiles.map(profile => profile.suppliers[0].model)).toEqual([
     'typesafe/jev-1.13',
     'typesafe/jev-1.14',
+    'typesafe/jev-1.16',
+  ])
+  expect(root.JEV_RECORDS.map(record => record.decisions.only)).toEqual([
+    undefined,
+    undefined,
+    ['typesafe/zdr'],
   ])
   expect(profiles.every(profile => profile.maxQuestions === null && !profile.fallback)).toBe(true)
 })

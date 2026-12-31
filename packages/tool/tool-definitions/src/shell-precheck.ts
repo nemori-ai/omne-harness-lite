@@ -182,13 +182,12 @@ function writtenIn({ words }: Simple): readonly (string | null)[] {
 
 export type WrittenCommand = Readonly<{ before: string; words: readonly (string | null)[] }>
 
-/** The simple commands of a POSIX script, each with the operators it stands after. Undefined: it uses what this does not read. */
 export const writtenCommands = (script: string): readonly WrittenCommand[] | undefined =>
   simpleCommands(script)?.map(command => ({ before: command.before, words: writtenIn(command) }))
 
 type Standing = Readonly<{ cwd: string | undefined; isSure: boolean }>
 const UNTOLD: Standing = Object.freeze({ cwd: undefined, isSure: true })
-const MOVES = new Set(['cd', 'pushd', 'popd'])
+export const MOVES = new Set(['cd', 'pushd', 'popd'])
 
 const DEVICES = new Set([
   '/dev/null',
@@ -229,6 +228,26 @@ function after(
   const isAlone = !/&&|\|/u.test(command.before) && first?.text === 'cd'
   return isAlone || goesOn ? { cwd: there, isSure: isAlone } : UNTOLD
 }
+
+export type PlacedCommand = Readonly<{
+  words: readonly (string | null)[]
+  cwd: string | undefined
+}>
+/** The simple commands of a POSIX script, each with the directory it runs in. Undefined: it uses what this does not read. */
+export function placedCommands(
+  script: string,
+  from: string | undefined,
+  home: string | undefined,
+): readonly PlacedCommand[] | undefined {
+  const commands = simpleCommands(script)
+  let standing: Standing = { cwd: from, isSure: true }
+  return commands?.map((command, index) => {
+    const { cwd } = standing
+    standing = after(standing, command, commands[index + 1]?.before ?? '', home)
+    return { words: writtenIn(command), cwd }
+  })
+}
+export const pathIn = resolved
 
 function namesPath(text: string, path: string, cwd: string | undefined): boolean {
   if (text.startsWith('/') || text.startsWith('~')) return true

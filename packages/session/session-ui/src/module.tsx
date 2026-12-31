@@ -16,7 +16,7 @@ import {
   type ShellService,
   type UiModuleDefinition,
 } from '@omne-harness/shell-contract/cordis'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import {
   PreviewDoor,
   type FileSources,
@@ -127,6 +127,7 @@ import { LookingSetting } from './view/looking-setting.tsx'
 import { PartDrawContext } from './view/part-draw.ts'
 import { EntryFocusContext } from './view/shown-entry.ts'
 import { PermissionModeAction } from './view/permission-mode.tsx'
+import { ReviewNotice } from './view/review-notice.tsx'
 import { QueuedInputs, SessionWork, type QueueReads } from './view/session-work.tsx'
 import { sessionPaperItem, sessionPaperPick, sessionParts } from './parts.ts'
 import { sessionSayItem } from './say-item.ts'
@@ -624,19 +625,18 @@ const verbsDrawer =
 
 const openingDrawer =
   (
-    store: SessionOwnSettings,
+    stores: Readonly<{ own: SessionOwnSettings; modes: PermissionModeStore }>,
     general: Reader<GeneralSettings>,
     scope: string | undefined,
   ): NonNullable<ConversationPageProps['opening']> =>
-  session =>
+  (session, isBegun) =>
     scope === undefined ? null : (
-      <SessionOpenings
-        key={session}
-        store={store}
-        general={general}
-        tenant={scope}
-        session={session}
-      />
+      <Fragment key={session}>
+        <ReviewNotice store={stores.modes} tenant={scope} session={session} />
+        {isBegun ? null : (
+          <SessionOpenings store={stores.own} general={general} tenant={scope} session={session} />
+        )}
+      </Fragment>
     )
 
 type HeadingProps = Readonly<{
@@ -922,7 +922,7 @@ const apply = (
                     )
                   }
                   more={verbsDrawer(shell, verbs, workspaces, scope)}
-                  opening={openingDrawer(verbs.settings, generalSettings, scope)}
+                  opening={openingDrawer({ own: verbs.settings, modes }, generalSettings, scope)}
                   waitingCalls={waitingCalls}
                   attached={attachedLine(
                     placed,

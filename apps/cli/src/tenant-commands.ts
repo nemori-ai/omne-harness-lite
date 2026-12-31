@@ -1,4 +1,5 @@
 import { assetCommand } from './asset-command.ts'
+import { extCommand } from './ext-command.ts'
 import { calendarCommand } from './calendar-command.ts'
 import { callCommand } from './call-command.ts'
 import type { CommandSpec } from './cli-types.ts'
@@ -17,6 +18,7 @@ export const tenantCommands: readonly CommandSpec[] = [
   workspaceCommand,
   settingCommand,
   assetCommand,
+  extCommand,
   mcpCommand,
   mediaCommand,
   callCommand,

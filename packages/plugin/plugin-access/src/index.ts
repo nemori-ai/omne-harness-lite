@@ -16,6 +16,7 @@ export type {
   PluginReports,
   PluginSource,
   PluginStock,
+  PointQuestions,
   ReportedClient,
   RowChange,
   SourceFile,

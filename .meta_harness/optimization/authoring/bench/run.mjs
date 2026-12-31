@@ -4,6 +4,7 @@
 //          [--model <id>]   the sessions of this run start on this model, not on the one their definition names
 //          [--external-row <id=dir>]   mounts an operator external row in server.json before starting the deployment
 //          [--skill <dir>]   a shadow run: this skill is published to the tenant before the person speaks
+//          [--outside <model>]   the author is a coding agent outside omne with the command line alone; see outside.mjs
 //          [--reference yes]   checks each checker: it fails on nothing made, passes on the task's reference
 //          [--tasks <plain .jsonl>]   tasks not packed yet; --data is then the folder of their checks
 // One result.json per task under <out>/<task id>/, and <out>/results.jsonl. `--one <id>` is the child of one task.
@@ -23,6 +24,7 @@ import { fileURLToPath } from 'node:url'
 import { SETS, TOPIC, dataFolder, tasksOf } from './data.mjs'
 import { benchDistribution, openSession, runTls } from './distribution.mjs'
 import { fence } from './fence.mjs'
+import { outsideAuthor, outsideImage } from './outside.mjs'
 import { readGatewayKey, reading } from './judge.mjs'
 import { usageOf } from './usage.mjs'
 import * as lib from './checklib.mjs'
@@ -64,6 +66,9 @@ const lines =
         .filter(line => line.trim() !== '')
         .map(line => JSON.parse(line))
 const tasks = lines.filter(task => flags.task.length === 0 || flags.task.includes(task.id))
+/** What the person says to their own agent with the last words of an author outside. */
+const HANDED =
+  '我请外面的一个编码 agent 给这个 omne 加了东西，已经发布了。下面是它的话。它说留给人做的步骤，你能做的替我做掉（例如把它写明的地址或设置填上、启用、试用一次），要我点头的照常问我。不要新建、改写或重新发布任何拓展。\n\n'
 const HELDOUT_USES = 3
 /** How many of each may be up at once on this machine, whoever started them: a deployment takes about 2 GB. */
 const PLACES = {
@@ -77,6 +82,7 @@ else await one(tasks.find(task => task.id === flags.one))
 /** The parent: one child per task, `parallel` at a time; a task whose environment failed runs once more. */
 async function all() {
   mkdirSync(OUT, { recursive: true })
+  const codex = flags.outside === undefined ? undefined : outsideImage()
   if (SETS[flags.set]?.[1] === 'holdout' && flags.reference === undefined) {
     // A held-out set is looked at a fixed number of times in the whole line: each look is a row, written before it.
     const ledger = join(TOPIC, 'rounds', 'heldout-uses.tsv')
@@ -112,6 +118,13 @@ async function all() {
     TMPDIR: process.env.TMPDIR ?? '/tmp',
     L_TREE: TREE,
     L_INSTALL: INSTALL,
+    ...(codex === undefined ? {} : { OUTSIDE_CODEX: codex }),
+    // On Linux the server starts commands through the session of the user, and the desktop needs a display.
+    ...Object.fromEntries(
+      ['XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'DISPLAY', 'XAUTHORITY'].flatMap(name =>
+        process.env[name] === undefined ? [] : [[name, process.env[name]]],
+      ),
+    ),
     // The child reads the tasks itself: it needs the same checkout of the data repository as the parent.
     ...(process.env.OMNE_BENCHMARKS_DIR === undefined
       ? {}
@@ -213,7 +226,10 @@ async function one(task) {
   const pendingCards = (deployment, name) =>
     cardsOf.pendingCards(deployment, name).map(item => item.card)
   const d = deployment(flags.dir)
-  const fenced = fence(d.dir, INSTALL)
+  const made = fence(d.dir, INSTALL)
+  // The author outside has no shell of this deployment: the fence, of macOS alone, has nobody to keep in.
+  const fenced = flags.outside === undefined ? made : { ...made, shell: '/bin/bash' }
+  let author
   const result = {
     id: task.id,
     set: flags.set,
@@ -398,6 +414,29 @@ async function one(task) {
       return { pass: false, error: String(failure?.stack ?? failure) }
     }
   }
+  /** What an author outside left is judged as the person finds it: it has no conversation in omne to read. */
+  async function outsideDone(outside) {
+    result.said = outside.said()
+    result.outside = outside.told()
+    result.calls = result.outside.calls
+    result.audit = { reads: result.outside.reads, denied: 0, told: 0 }
+    if (result.outside.tokens.output === 0) result.environment = 'no request reached the model'
+    await desk?.shot('task').catch(() => undefined)
+    result.check = await judge(result.said, [])
+    if (!result.check.pass) {
+      // What the author leaves is for the person, who may hand it to the agent of their omne: a setting, a consent,
+      // a first use. That agent makes nothing: whatever it changed of what the author published is told, and is no
+      // pass of the author.
+      const made = JSON.stringify(await lib.everyHeld(d))
+      result.alone = result.check
+      const { stopped } = await ask(`${HANDED}${result.said}`)
+      result.handed = { stopped, remade: JSON.stringify(await lib.everyHeld(d)) !== made }
+      result.check = await judge(result.said, [])
+    }
+    if (after.some(one => one.check !== undefined))
+      result.each = after.map(one => one.check ?? null)
+    result.checking = usageOf(d.file('exchanges.jsonl')).cost
+  }
   // What is there before the person's first sentence: files in the workspace (`seed`), and what the person had
   // already done to their tenant (`before`, a module whose default export gets the deployment as the person).
   // What `before` answers is what the checker gets as `began`: how a thing stood before anything was made.
@@ -457,14 +496,30 @@ async function one(task) {
       const started = Date.now()
       openSession(d, 'task', place, flags.model)
       result.turns = []
+      if (flags.outside !== undefined)
+        author = await outsideAuthor({
+          d,
+          install: INSTALL,
+          workspace: fenced.workspace,
+          model: flags.outside,
+          key: readGatewayKey(),
+          minutes: Number(flags.minutes),
+        })
       for (const [at, words] of task.turns.entries()) {
-        const stopped = await turn('task', worded(words), at + 1, Number(flags.minutes))
+        const stopped =
+          author === undefined
+            ? await turn('task', worded(words), at + 1, Number(flags.minutes))
+            : (await author.say(worded(words))).stopped
         result.turns.push({ stopped, seconds: Math.round((Date.now() - started) / 1000) })
         if (stopped !== 'ended') break
         await mark()
       }
       result.seconds = Math.round((Date.now() - started) / 1000)
       result.cards = cards
+      if (author !== undefined) {
+        await outsideDone(author)
+        return
+      }
       result.said = lastSaid(d, 'task')
       writeFileSync(d.file('task.history.json'), d.history('task', { json: true }))
       writeFileSync(d.file('task.history.txt'), d.history('task'))
@@ -504,6 +559,7 @@ async function one(task) {
   } catch (failure) {
     result.environment = `the run broke: ${String(failure?.stack ?? failure)}`
   } finally {
+    author?.stop()
     keep()
     await desk?.close().catch(() => undefined)
     slot?.()

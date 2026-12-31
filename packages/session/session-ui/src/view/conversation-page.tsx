@@ -127,7 +127,7 @@ export type ConversationPageProps = Readonly<{
   decisions?: (session: string) => ReactNode
   /** What the domain that knows how to set a failed run right puts under its reason. */
   failure?: (subject: SessionRunFailureSubject) => ReactNode
-  opening?: (session: string) => ReactNode
+  opening?: (session: string, isBegun: boolean) => ReactNode
   drafts: ComposerDraftStore
   attachments?: (session: string, draft: string) => ReactNode
   assistant?: Reader<ComposerAssistant>
@@ -240,7 +240,7 @@ type Parts = Readonly<{
   call: Reader<SessionCallFace> | undefined
   decisions: (session: string) => ReactNode
   failure: (subject: SessionRunFailureSubject) => ReactNode
-  opening: (session: string) => ReactNode
+  opening: (session: string, isBegun: boolean) => ReactNode
   drafts: ComposerDraftStore
   attachments: (session: string, draft: string) => ReactNode
   assistant: Reader<ComposerAssistant> | undefined
@@ -618,7 +618,7 @@ function OpenSession({
                   {state.waiting.fact.kind === 'waiting'
                     ? null
                     : work(state.session, state.revision, reads)}
-                  {isUnbegun(state) && !shut ? opening(state.session) : null}
+                  {shut ? null : opening(state.session, !isUnbegun(state))}
                   <div className="omne-call-deck">
                     {bar}
                     {shut && archived !== undefined && scope !== undefined ? (

@@ -34,6 +34,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['tenantStanding', 'principalVerifier', 'identityClock', 'identityGovernance'],
   },
   'session-input-sources': { provides: ['sessionInputSources'], injects: ['dynamis'] },
+  'action-reviewer': { provides: ['actionReviewer'], injects: ['dynamis'] },
   'session-before-intake': {
     provides: ['sessionBeforeIntake', 'sessionUtteranceResolver', 'sessionMentionSources'],
     injects: ['dynamis'],
@@ -680,7 +681,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     ],
   },
   'tool-bindings': {
-    provides: ['toolBindings', 'toolCatalog', 'toolReleaseDetails'],
+    provides: ['toolBindings', 'toolCatalog', 'toolReleaseDetails', 'authorQuestions'],
     injects: ['toolContributionAuthority', 'dynamis', 'storageSync'],
   },
   skills: {

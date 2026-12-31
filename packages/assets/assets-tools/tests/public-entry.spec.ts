@@ -6,6 +6,7 @@ it('the root entry exports the tool module, its parts and the call source', () =
   const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'answerExtensions',
+    'askExtensions',
     'attachExtensionsSource',
     'attachReleaseSource',
     'createExtensionsAuthor',
@@ -16,5 +17,6 @@ it('the root entry exports the tool module, its parts and the call source', () =
     'extensionsParameterCodec',
     'extensionsSourceOf',
     'extensionsToolModule',
+    'heldPackage',
   ])
 })

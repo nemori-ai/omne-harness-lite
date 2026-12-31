@@ -37,6 +37,21 @@ export const preferenceRevision = {
   fields: { revision: { rule: text } },
 } as const
 
+/** A login of the calling account, for another to act with under the name the person gives it. */
+export const loginDelegation = {
+  kind: 'object',
+  fields: { delegate: { rule: text } },
+} as const
+export const delegatedLogin = {
+  kind: 'object',
+  fields: {
+    loginId: { rule: { kind: 'login' } },
+    tenantId: { rule: tenant },
+    issuedAt: { rule: instant },
+    loginProof: { rule: text },
+  },
+} as const
+
 const invitationState = {
   kind: 'literal',
   values: ['open', 'accepted', 'rejected', 'withdrawn', 'expired'],

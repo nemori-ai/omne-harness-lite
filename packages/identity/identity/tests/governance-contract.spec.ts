@@ -119,6 +119,8 @@ describe('the governance contract suite on the reference double', () => {
     expect(new Set(ids).size).toBe(ids.length)
     expect(ids.filter(id => !SPEC_CASES.includes(id)).sort()).toEqual(
       [
+        'delegate-by-live-login-only',
+        'delegate-named-and-ends-alone',
         'invitation-read-visibility',
         'issued-invitations-admin-only',
         'members-not-visible',

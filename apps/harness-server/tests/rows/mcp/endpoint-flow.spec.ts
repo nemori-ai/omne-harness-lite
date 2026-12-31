@@ -17,6 +17,7 @@ import {
   tenantOf,
   type ProtocolClients,
 } from '../../support/protocol-clients.ts'
+import { undecided } from '../../support/decisions-script.ts'
 import {
   onReleaseTree,
   onReleaseTreeRuns,
@@ -120,7 +121,7 @@ afterEach(async () => {
 // Each new user message asks for one call of Tools; a pending answer is followed by its recovery call.
 function scripted() {
   const requests: Asked[] = []
-  const script = toolCallsByRequest(asked => {
+  const talks = toolCallsByRequest(asked => {
     requests.push(asked)
     const last = asked.last
     const recovery = recoveryOf(last)
@@ -194,7 +195,7 @@ function scripted() {
     }
     return []
   })
-  return { requests, script }
+  return { requests, script: undecided(talks) }
 }
 
 const options = (script: ReturnType<typeof scripted>['script']) => ({

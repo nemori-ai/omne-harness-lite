@@ -61,6 +61,7 @@ export type PluginManifest = Readonly<{
   client?: Side
   server?: Side
   operator?: Readonly<{ rows: readonly OperatorRow[] }>
+  writtenFor?: Readonly<Record<string, string>>
 }>
 
 export type ManifestRead =
@@ -85,6 +86,7 @@ const READ: readonly string[] = [
   'client',
   'server',
   'operator',
+  'writtenFor',
 ]
 
 /** A path that stays inside the package: its segments are plain names, none of them a step up or in place. */
@@ -307,6 +309,18 @@ function kindOf(kind: unknown): PluginKind | undefined {
   )
 }
 
+const POINT_VERSION = /^[1-9]\d*\.\d+$/u
+
+function writtenForOf(value: unknown): Readonly<Record<string, string>> {
+  if (!isFields(value)) throw new Refused('writtenFor is not an object')
+  for (const [point, version] of Object.entries(value))
+    if (typeof version !== 'string' || !POINT_VERSION.test(version))
+      throw new Refused(
+        `writtenFor.${point} is ${JSON.stringify(version)}; it takes "<version>.<revision>", as show writes it after v`,
+      )
+  return value as Readonly<Record<string, string>>
+}
+
 function manifestOf(value: unknown): PluginManifest {
   if (!isFields(value)) throw new Refused('the manifest is not an object')
   const { schema, client, server } = value
@@ -333,6 +347,7 @@ function manifestOf(value: unknown): PluginManifest {
     ...(kind !== undefined && { kind }),
     ...sides,
     ...(value['operator'] !== undefined && { operator: operatorOf(value['operator']) }),
+    ...(value['writtenFor'] !== undefined && { writtenFor: writtenForOf(value['writtenFor']) }),
   }
 }
 

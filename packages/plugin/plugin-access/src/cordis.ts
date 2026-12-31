@@ -8,6 +8,7 @@ import type {
   PluginReports,
   PluginSource,
   PluginStock,
+  PointQuestions,
   TargetTenantPrincipals,
 } from './ports.ts'
 
@@ -18,6 +19,7 @@ export type PluginAccessPluginInput = Readonly<{
   data: (ctx: Context) => KeptData
   operatorRows?: (ctx: Context) => OperatorRows | undefined
   stock?: (ctx: Context) => PluginStock
+  questions?: (ctx: Context) => PointQuestions
 }>
 
 const PLUGIN_ACCESS_PLUGIN = 'plugin-access'
@@ -42,6 +44,7 @@ export function createPluginAccessPlugin(input: PluginAccessPluginInput): Plugin
                 ? {}
                 : { operatorRows: input.operatorRows(ctx) as OperatorRows }),
               ...(input.stock !== undefined && { stock: input.stock(ctx) }),
+              ...(input.questions !== undefined && { questions: input.questions(ctx) }),
             }),
         }),
       )

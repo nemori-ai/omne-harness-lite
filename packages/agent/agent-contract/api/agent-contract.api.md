@@ -983,6 +983,7 @@ export type CapabilityRef = {
 export type AssetReference = {
     readonly capability: CapabilityRef;
     readonly resident?: boolean;
+    readonly optional?: boolean;
 };
 export type AttributeDeclaration = {
     readonly item: AttributeItem;
@@ -1037,6 +1038,7 @@ export type ResidentTool = Readonly<{
     name: string;
     there: boolean | null;
     category?: string;
+    optional?: true;
     why?: string;
     point?: string;
 }>;

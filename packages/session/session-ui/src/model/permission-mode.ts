@@ -19,8 +19,27 @@ export type ModeView =
 
 export const MODE_LABELS: Readonly<Record<PermissionMode, string>> = {
   never: '需要时拒绝',
-  auto_permission: '需要时问我',
+  auto_permission: '替我审',
   'bypass-permissions': '跳过询问',
+}
+
+const REVIEW_TOLD_KEY = 'omne.session.review-told'
+
+/** Whether this device was told what the mode does now; a store that cannot be read means not yet. */
+export function isReviewTold(device: () => Storage): boolean {
+  try {
+    return device().getItem(REVIEW_TOLD_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
+export function writeReviewTold(device: () => Storage): void {
+  try {
+    device().setItem(REVIEW_TOLD_KEY, 'told')
+  } catch {
+    return
+  }
 }
 
 // A change that took says nothing: the dropdown shows the mode read again. One not known to have landed is said as

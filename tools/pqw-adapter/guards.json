@@ -21,6 +21,15 @@
       "member": "tools/pqw-adapter",
       "tier": "slow",
       "tests": ["tools/pqw-adapter/tests/process.spec.ts"]
+    },
+    {
+      "files": [
+        "packages/identity/identity-sql/src/identifiers.ts",
+        "packages/identity/identity-sql/src/own-logins.ts"
+      ],
+      "member": "packages/identity/identity-sql",
+      "tier": "slow",
+      "tests": ["packages/identity/identity-sql/tests/governance-contract.spec.ts"]
     }
   ]
 }
