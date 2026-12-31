@@ -159,6 +159,7 @@ function world(
         failures.set(command.operationId, forced)
         return forced
       }
+      if (forced === 'lost') return { kind: 'unknown' }
       const known = operations.get(command.operationId)
       const made =
         known ??
@@ -613,6 +614,10 @@ describe('a reconciliation that did not come to its end', () => {
     [
       'a registration is not known',
       (w: ReturnType<typeof world>) => w.answers.contribute.push('unknown'),
+    ],
+    [
+      'a registration is not known, of which the catalog has no lease',
+      (w: ReturnType<typeof world>) => w.answers.contribute.push('lost'),
     ],
   ])('is tried again when %s, with nothing changed and nobody asking', async (_why, wrong) => {
     const w = await failing(wrong)
