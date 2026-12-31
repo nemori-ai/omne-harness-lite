@@ -189,18 +189,12 @@ describe('what memory answers of a call is what the store holds of it', () => {
   it('equals the stored records field by field over a run that takes three calls through every kind of write and both faults', async () => {
     const write = (kind: 'admit' | 'claim' | 'stop', call: number): Act => ({ kind, call })
     const fault = (what: 'lost' | 'refused'): Act => ({ kind: 'fault', fault: what })
-    const plan: readonly Act[] = [
-      ...[write('admit', 0), write('claim', 0), write('stop', 0), write('claim', 0)],
-      ...[
-        write('admit', 1),
-        fault('refused'),
-        write('claim', 1),
-        write('claim', 1),
-        write('stop', 1),
-      ],
-      ...[write('admit', 2), write('claim', 2), write('stop', 2), fault('lost'), write('stop', 2)],
-      ...[write('claim', 2), write('stop', 0), write('claim', 1)],
-    ]
+    const plan = [
+      [write('admit', 0), write('claim', 0), write('stop', 0), write('claim', 0)],
+      [write('admit', 1), fault('refused'), write('claim', 1), write('claim', 1), write('stop', 1)],
+      [write('admit', 2), write('claim', 2), write('stop', 2), fault('lost'), write('stop', 2)],
+      [write('claim', 2), write('stop', 0), write('claim', 1)],
+    ].flat()
     const seen = await comparedOver(plan)
     expect(seen.size).toBeGreaterThan(8)
   })
