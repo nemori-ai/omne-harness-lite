@@ -13,12 +13,43 @@ import { decodeEntries } from './entries.ts'
 import { digestOf } from './operations.ts'
 import { evidence } from './testing-values.ts'
 
+const digests = new WeakMap<object, string>()
+/** What was written does not change, and a source reads all of it at every commit: the digest of each is taken once. */
+function digestOnce(written: object): string {
+  const digest = digests.get(written) ?? digestOf(written)
+  digests.set(written, digest)
+  return digest
+}
+
 export function entryEvidence(row: HistoryEntry): DurableEvidence {
   return {
     owner: '@omne-harness/session-contract',
     record: row.id,
     revision: row.revision,
-    digest: `sha256:${digestOf(row)}`,
+    digest: `sha256:${digestOnce(row)}`,
+  }
+}
+
+type Observed = Readonly<{
+  admissions: Map<InputId, SessionInputAdmission[]>
+  observations: SessionLogObservation[]
+}>
+/** What a read was made of: another content, another root. */
+function rootOf(
+  { tenant, session }: WorkSnapshot,
+  entries: readonly HistoryEntry[],
+  { admissions, observations }: Observed,
+) {
+  const contents = {
+    entries: entries.map(digestOnce),
+    observations: observations.map(digestOnce),
+    admissions: [...admissions].map(([input, admitted]) => [input, admitted.map(digestOnce)]),
+  }
+  return {
+    tenant,
+    session,
+    position: String(entries.length + observations.length),
+    source: evidence(`fixture-root:${digestOf(contents)}`),
   }
 }
 
@@ -37,13 +68,7 @@ export interface MemorySessionHistorySource {
 }
 
 export function createMemorySessionHistorySource(): MemorySessionHistorySource {
-  const scopes = new Map<
-    string,
-    {
-      admissions: Map<InputId, SessionInputAdmission[]>
-      observations: SessionLogObservation[]
-    }
-  >()
+  const scopes = new Map<string, Observed>()
   const factsOf = (scope: Pick<SessionAccess<never>, 'tenant' | 'session'>) => {
     const tenant = tenantCodec.encode(scope.tenant)
     if (!tenant.ok || scope.session.length === 0) throw new TypeError('invalid history scope')
@@ -58,7 +83,7 @@ export function createMemorySessionHistorySource(): MemorySessionHistorySource {
   return {
     observe(observation) {
       const { observations } = factsOf(observation)
-      if (!observations.some(original => digestOf(original) === digestOf(observation)))
+      if (!observations.some(original => digestOnce(original) === digestOnce(observation)))
         observations.push(observation)
     },
     admit(scope, input, admission) {
@@ -85,14 +110,7 @@ export function createMemorySessionHistorySource(): MemorySessionHistorySource {
           ? [{ input: value.input, source: receipt(row) }]
           : [],
       )
-      const root = {
-        tenant: snapshot.tenant,
-        session: snapshot.session,
-        position: String(entries.length + observations.length),
-        source: evidence(
-          `fixture-root:${digestOf({ entries, observations, admissions: [...admissions] })}`,
-        ),
-      }
+      const root = rootOf(snapshot, entries, { admissions, observations })
       const inputs = accepted.map(({ input, source }) => ({
         input,
         directory: `fixture-directory:${input}`,
@@ -209,7 +227,7 @@ export function createMemorySessionHistorySource(): MemorySessionHistorySource {
             value.kind === 'run.batch-taken' &&
             value.run === batch.run &&
             value.batch.id === batch.batch.id &&
-            digestOf(row.origin.source) === digestOf(batch.source),
+            digestOnce(row.origin.source) === digestOnce(batch.source),
         )
         return committed === undefined ? [] : [{ ...batch, commit: receipt(committed.row) }]
       })
