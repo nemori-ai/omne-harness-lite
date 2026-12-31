@@ -1,6 +1,6 @@
 import type { DurableEvidence } from '@omne-harness/model-contract'
 import { describe, expect, it } from 'vitest'
-import { quiet, scriptedReceiver, until, world } from './support/push-world.ts'
+import { LIMITS, quiet, scriptedReceiver, until, world } from './support/push-world.ts'
 
 const judged: string[] = []
 function lock(instance: string): DurableEvidence {
@@ -247,6 +247,24 @@ describe('the contact answer of the local host', () => {
       )
       await quiet()
       expect(unbox(await w.contact('one'))).toEqual({ kind: 'lost', evidence: lock('mcall_one') })
+    })
+
+    it('leaves the cleanup of a confirmed result alone, and does not read the call again', async () => {
+      const w = await started({ lostContact: lock, limits: { ...LIMITS, delaysMs: [5] } })
+      await w.register(scriptedReceiver().receiver)
+      let reads = 0
+      w.hooks.unreadable = command => {
+        if (command !== 'loadRecovery' || w.record('one')?.result?.standing.status !== 'saved')
+          return false
+        reads += 1
+        return true
+      }
+      await w.admit('one')
+      await until(() => reads > 0, 'the cleanup that reads the call')
+      await quiet()
+      const before = reads
+      await quiet()
+      expect(reads).toBe(before)
     })
   })
 

@@ -143,6 +143,22 @@ describe('the prefix cache the scripted gateway simulates', () => {
     expect(other === null ? null : usageOf(other).read).toBe(0)
   })
 
+  it('keeps none of the turns of a request for one that differs only in the effort it asks for', () => {
+    const cache = createGatewayCache()
+    const at = (effort: string, now: number) => {
+      const rawBody = JSON.stringify({
+        ...JSON.parse(messages([LONG])),
+        output_config: { effort },
+      })
+      const taken = cache.take({ path: MESSAGES, rawBody }, now)
+      return taken === null ? 0 : usageOf(taken).read
+    }
+    at('high', 0)
+    const same = at('high', 1)
+    expect(same).toBeGreaterThan(0)
+    expect(at('low', 2)).toBeLessThan(same)
+  })
+
   it('finds the model wherever the body names it, and keeps one cache for the requests that name none', () => {
     const reordered = (model: string | null): string => {
       const { model: _model, ...rest } = JSON.parse(messages([LONG])) as Record<string, unknown>
