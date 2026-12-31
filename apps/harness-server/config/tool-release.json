@@ -175,11 +175,11 @@
         },
         {
           "path": "dist/background-calls.js",
-          "sha256": "7f851a2d652c9860a5a78037dd45ab1f265883481e3a20b4eb1725c7a87fe0fa"
+          "sha256": "36f2b8ce9436aa06812061d5ab91408a2852ed8e392850ad941f4aebd021aeab"
         },
         {
           "path": "dist/background-calls.js.map",
-          "sha256": "83acf0fe1840d1ba5d63b00fc9a19768bd4d5f04d28d4a41a81ce2a1a02c4502"
+          "sha256": "37a545d0b88e33ddd5c4bf44d72fafb87e034fb9a9fff3f641a61e5dc49084c6"
         },
         {
           "path": "dist/blocks.d.ts",
@@ -1031,35 +1031,35 @@
         },
         {
           "path": "dist/tools-failures.d.ts",
-          "sha256": "303d5646a7a6fa4c2816593e1b57b0c940ef914cefcdc75f505236b9d94de2e8"
+          "sha256": "59cd3fff68011c6158986dfb90545a6ac712e5226412051cbeb1390a6a333685"
         },
         {
           "path": "dist/tools-failures.d.ts.map",
-          "sha256": "93172960b5b85ddf3e58456a8425ea7349f1be8aa48d969dbdd1048b059d4af7"
+          "sha256": "58b3b2cee3f66e2843b2ca064d9419742726be5e52201c52b329b0b2f6e91e3e"
         },
         {
           "path": "dist/tools-failures.js",
-          "sha256": "2d13d04f94c4152dbce0007cfbe0638fcdee5237bd38abfa2b8d844ff427a7c6"
+          "sha256": "b1f54fb37cf35a3e009961900de9415b06fdfb57d54d00f2389bbb4a5df18be4"
         },
         {
           "path": "dist/tools-failures.js.map",
-          "sha256": "68584e7f2831906cdb7a3857588367f50d3a39fdd5c76c42edff3002617ef7a3"
+          "sha256": "485516fb29de6c9dd53328a5950d3a4ddc8dbf3370c2a46b7c56297bab9858b8"
         },
         {
           "path": "dist/tools-presentation.d.ts",
-          "sha256": "a9404fe303f6bdf1f5435d17746bc735b705fe46bfcb4ac1694dfe68f93880f9"
+          "sha256": "862080d53480dd3737cbe8ccbb7fb0641c019897446f11a4430bfed2751111ca"
         },
         {
           "path": "dist/tools-presentation.d.ts.map",
-          "sha256": "d84ef7a36c40088e3f9f7cf3dc6661ac7a27b53acee0928cfbf14ac5668809d6"
+          "sha256": "50c9ab3c81809b76284a615bb97dbe556351181ec10be17145d95166a417422c"
         },
         {
           "path": "dist/tools-presentation.js",
-          "sha256": "d4b70b62c69583b591af0cfb211fbe72059082a955757aaa0039017c3daf4f05"
+          "sha256": "f8862e284e7176a97b6be89084ab812feb4a1e9e2378b60dce7170e66d6c8dc9"
         },
         {
           "path": "dist/tools-presentation.js.map",
-          "sha256": "cec7c3ca9f05439201f37dcf5a162dd96597c26908e0c7f94c8f986bc889d51a"
+          "sha256": "6ee71e233e383a9d1b02216760f42d27f0b6990d5088980161a8b5be4ba35cce"
         },
         {
           "path": "dist/tools-protocol.d.ts",
@@ -1083,15 +1083,15 @@
         },
         {
           "path": "dist/tools.d.ts.map",
-          "sha256": "0ee39b34c8f5a31b6b724fdb4a1ace79d114c781ab65a4f515be835b17357327"
+          "sha256": "c6bd8a4578f6aff9c8eb299ad8fefa2b69f471ddf2a969e9dc1ff9902cc9cfcf"
         },
         {
           "path": "dist/tools.js",
-          "sha256": "bf69a29221faf9ac822bad5537716bfbb8dd0048537927c1212966f4223ae743"
+          "sha256": "b258876d633001a1c51b9b8f4c767ddb2a4113e8ba9416ad3f1b8315603855c0"
         },
         {
           "path": "dist/tools.js.map",
-          "sha256": "28ce39bebb4f0ce6c9c57680eaf31c15e0928753d4332b95fa100ecc224aae6a"
+          "sha256": "b5fd27e63489bb41bb91f11d9fa7a8c5244f8029f327f3f32782ee2e4663f1d0"
         },
         {
           "path": "dist/web-failures.d.ts",

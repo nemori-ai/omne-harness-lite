@@ -88,6 +88,7 @@ export const LOCAL_HISTORY_KINDS = [
 export const LOCAL_CLIENT_HISTORY_KINDS = [
   ...LOCAL_HISTORY_KINDS,
   'call.bound',
+  'call.background-settled',
   'run.call-recorded',
   'intake.routed',
   'session.workspace-changed',

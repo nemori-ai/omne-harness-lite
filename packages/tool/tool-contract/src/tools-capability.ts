@@ -27,6 +27,9 @@ export type ToolsExecuteAnswer =
       /** What comes of the target is handed on when it ends: nobody has to read it again. */
       told?: true
     }>
+  /** The target did not run and never will: it may be called again. */
+  | Readonly<{ kind: 'not-executed'; parent: ToolInvocationRef }>
+  /** Whether a target was taken cannot be said now: the parent is read again. */
   | Readonly<{ kind: 'association-unknown'; parent: ToolInvocationRef }>
   | Readonly<{ kind: 'rejected'; failure: ToolDefiniteFailure }>
 export interface ToolsCapability {

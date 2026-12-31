@@ -86,30 +86,34 @@ export type ToolForwardSourceOutcome =
   | Readonly<{ kind: 'issuance-unknown'; call: ToolCallId; admission: ToolOperationId }>
   | Readonly<{ kind: 'association-unknown' }>
   | Readonly<{ kind: 'rejected'; failure: ToolDefiniteFailure }>
-export type ToolForwardLeft = 'told' | 'received' | 'untold'
-export interface ToolForwardSource<P> {
+/** The place a target is registered in was sealed before one took it: the target did not run and never will. */
+export type ToolForwardClosed = Readonly<{ kind: 'not-executed' }>
+export type ToolForwardLeft = 'told' | 'received' | 'untold' | 'not-executed'
+export type ToolForwardOutcome = ToolInvokeOutcome | ToolForwardClosed
+export type ToolForwardLookup =
+  | Readonly<{ kind: 'bound'; binding: ToolForwardBinding }>
+  | Readonly<{ kind: 'unresolved'; ended: boolean }>
+  | ToolForwardClosed
+type ForwardingParent<P> = Pick<ToolForwardParent<P>, 'tenant' | 'call'>
+type ToolForwardEnding<P> = Readonly<{
+  presented?(parent: ForwardingParent<P>): void
+  leave?(parent: ForwardingParent<P>): Promise<ToolForwardLeft>
+  undecided?(parent: ForwardingParent<P>): void
+}>
+export interface ToolForwardSource<P> extends ToolForwardEnding<P> {
   resolve(
     input: ToolForwardParent<P> &
       Readonly<{ intent: ToolForwardIntent; target: ToolInvokeRequest }>,
-  ): Promise<ToolForwardSourceOutcome>
-  lookup(
-    input: InvocationAccess<P>,
-  ): Reply<
-    Readonly<{ kind: 'bound'; binding: ToolForwardBinding }> | Readonly<{ kind: 'unresolved' }>
-  >
-  /** The parent brought its target's result back: what it received for the target may go when it ends. */
-  presented?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): void
+  ): Promise<ToolForwardSourceOutcome | ToolForwardClosed>
+  lookup(input: InvocationAccess<P>): Reply<ToolForwardLookup>
   /** Whether it is saved there. What the target did with files was told by then. */
   received(given: ToolForwardedResult<P>): Promise<boolean>
-  leave?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): Promise<ToolForwardLeft>
 }
-export interface ToolForwardRuntime<P> {
+export interface ToolForwardRuntime<P> extends ToolForwardEnding<P> {
   invoke(
     input: ToolForwardParent<P> &
       Readonly<{ intent: ToolForwardIntent; target: ToolInvokeRequest }>,
-  ): Promise<ToolInvokeOutcome>
-  resume(input: InvocationAccess<P>): Promise<ToolInvokeOutcome>
-  presented?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): void
+  ): Promise<ToolForwardOutcome>
+  resume(input: InvocationAccess<P>): Promise<ToolForwardOutcome>
   received(given: ToolForwardedResult<P>): Promise<boolean>
-  leave?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): Promise<ToolForwardLeft>
 }

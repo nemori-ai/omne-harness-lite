@@ -1,8 +1,13 @@
 /** Where the call that asked for an outcome stands: it still runs, it answered, it was stopped, or it broke off, its records gone too. */
 export type AskerEnd = 'runs' | 'answered' | 'stopped' | 'broke-off'
 
-/** What the asker does before it is past bringing the outcome back: brings back what is saved, or marks that it left. */
-export function leavingOf(at: Readonly<{ saved: boolean; marked: boolean }>) {
+/** The place a target is registered in: nobody came yet, a target took it, or it is sealed for good. */
+export type Place = 'open' | 'taken' | 'sealed'
+
+/** What the asker does before it is past bringing the outcome back: seals a place no target took, brings back what is saved, or marks that it left. */
+export function leavingOf(at: Readonly<{ place: Place; saved: boolean; marked: boolean }>) {
+  if (at.place === 'open') return 'seal' as const
+  if (at.place === 'sealed') return 'sealed' as const
   if (at.saved) return 'bring-it-back' as const
   return at.marked ? ('left' as const) : ('mark' as const)
 }

@@ -2848,6 +2848,12 @@
           "scenario": "—"
         },
         {
+          "name": "asked",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "attempts",
           "kind": "进程自己的",
           "scope": "进程",
@@ -3053,6 +3059,12 @@
         },
         {
           "name": "turns",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "undecided",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
@@ -3993,6 +4005,12 @@
         },
         {
           "name": "timers",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "underway",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

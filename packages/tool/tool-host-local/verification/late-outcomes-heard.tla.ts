@@ -1,9 +1,12 @@
 import {
   archived,
   askerIsStopped,
+  entryReads,
+  entryWrites,
   farewellReads,
   farewellWrites,
   isHeard,
+  leaverIsUnsure,
   leaverReads,
   leaverWrites,
   restarted,
@@ -20,6 +23,15 @@ import {
 
 let world: World = worldOf('none', 1, 1)
 
+export const doEntryReads = () => {
+  world = entryReads(world)
+}
+export const doEntryWrites = () => {
+  world = entryWrites(world)
+}
+export const doLeaverIsUnsure = () => {
+  world = leaverIsUnsure(world)
+}
 export const doTargetEnds = (how: 'answered' | 'stopped') => {
   world = targetEnds(world, how)
 }

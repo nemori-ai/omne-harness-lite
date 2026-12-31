@@ -140,8 +140,8 @@ describe('BkgToolCalls: one declaration slot, help from its guide, no background
   })
 
   it.each([
-    ['output', { id: 'x2' }, 'id: it takes text of the form ^b[1-9][0-9]*$'],
-    ['output', { id: 'b0' }, 'id: it takes text of the form ^b[1-9][0-9]*$'],
+    ['output', { id: 'x2' }, 'id: it takes text of the form ^(b[1-9][0-9]*|t[0-9a-f]{8})$'],
+    ['output', { id: 'b0' }, 'id: it takes text of the form ^(b[1-9][0-9]*|t[0-9a-f]{8})$'],
     ['output', { id: 'b2', after: '' }, 'after: it must not be empty'],
     ['output', { id: 'b2', limit: 3 }, 'limit: there is no such field here; leave it out'],
     ['terminate', { id: 'b2' }, 'reason: it is missing; it takes text in quotes'],
