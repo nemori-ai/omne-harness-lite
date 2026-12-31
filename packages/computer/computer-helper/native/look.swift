@@ -45,7 +45,6 @@ struct Look {
     guard answer == .success else { throw Refused.gone }
     let until = ProcessInfo.processInfo.systemUptime + limits.milliseconds / 1000
     var names = NameBook(window)
-    if id == nil { names.forgetOld() }
     let frame = try Self.frame(of: window.element)
     var waiting: [(AXUIElement, Int, (parent: String, at: Int)?)] = [(start, 0, nil)]
     var room = limits.text
@@ -77,7 +76,8 @@ struct Look {
       }
       for (at, child) in seen.children.enumerated().reversed() { waiting.append((child, depth + 1, (named, seen.first + at))) }
     }
-    names.keep()
+    // What a look did not come to may still be there.
+    names.keep(forgets: id == nil && (complete || window.elements.count > limits.elements))
   }
 
   struct Seen {
@@ -205,20 +205,17 @@ func siteShown(in window: AXUIElement) throws -> String? {
 private struct NameBook {
   private let window: Window
   private var old: [Int: [(String, AXUIElement)]] = [:]
-  private var now: [String: AXUIElement]
+  private var now: [String: AXUIElement] = [:]
   private var taken: Set<String> = []
-  private var wholeWindow = false
   private let placed: [Place: String]
   private var places: [String: Place] = [:]
   private var above: [String: String] = [:]
 
   init(_ window: Window) {
     self.window = window
-    now = window.elements
     placed = Dictionary(window.places.map { ($1, $0) }, uniquingKeysWith: { $1 })
     for (name, element) in window.elements { old[Int(CFHash(element)), default: []].append((name, element)) }
   }
-  mutating func forgetOld() { (now, wholeWindow) = ([:], true) }
   mutating func name(of element: AXUIElement, at place: Place?, under parent: String?) -> String {
     let known = old[Int(CFHash(element))]?.first { CFEqual($0.1, element) }?.0
     let name = known ?? place.flatMap { placed[$0] }.flatMap { taken.contains($0) || lives($0) ? nil : $0 } ?? { window.minted += 1; return "e\(window.minted)" }()
@@ -233,10 +230,12 @@ private struct NameBook {
     guard let one = window.elements[name] else { return false }
     return (try? text(one, kAXRoleAttribute) != nil) ?? true
   }
-  func keep() {
-    window.elements = now
-    window.places = wholeWindow ? places : window.places.merging(places) { $1 }
-    window.above = wholeWindow ? above : window.above.merging(above) { $1 }
+  func keep(forgets: Bool) {
+    window.elements = forgets ? now : window.elements.merging(now) { $1 }
+    // Of two that were at one place, it is the one that is there now.
+    let held = Set(places.values)
+    window.places = forgets ? places : window.places.filter { !held.contains($1) }.merging(places) { $1 }
+    window.above = forgets ? above : window.above.merging(above) { $1 }
   }
 }
 

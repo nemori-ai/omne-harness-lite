@@ -18,6 +18,7 @@ import {
   comesTo,
   longestInFront,
   ONLY_BY_HAND,
+  openedAndLeft,
   overEdges,
   pointing,
   RAISES_WHAT_OPENS,
@@ -77,11 +78,7 @@ it(
     const { came, seen, waysOff } = await trials(
       ['TrialShell'],
       async ({ agent, desktop, noted }) => {
-        execFileSync('/usr/bin/open', ['-g', join(TRIAL_APPS, 'Trial Shell.app')])
-        await sleep(3_500)
-        // It comes to the front as it starts, and they go elsewhere.
-        execFileSync('/usr/bin/open', ['-a', 'Finder'])
-        await sleep(1_500)
+        await openedAndLeft('Trial Shell', join(TRIAL_APPS, 'Trial Shell.app'))
         const over = spawn(EDGES, ['over', 'Trial Shell'])
         await sleep(1_500)
         const own = await agent('page', 'Trial Shell')

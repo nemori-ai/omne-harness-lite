@@ -121,15 +121,12 @@ export async function pointing(
     for (let left = 6; ; left -= 1) {
       const now = step()
       const said = (await own.act(now)).steps[0]!
-      // Not known to have come to anything, it is looked at before anything else is done.
-      if (said.end === 'unknown' && left > 0) {
+      // Not known to have come to anything, it is looked at before anything else is done. Or it never came to it, as when the
+      // displays change just then: it is to be done still, once that was looked at as well.
+      if ((said.end === 'unknown' || said.end === 'not-done') && left > 0) {
+        if (said.end === 'not-done') await sleep(500)
         await own.read('text')
         await shot()
-        continue
-      }
-      // It never came to it, as when the displays change just then: it is to be done still.
-      if (said.end === 'not-done' && left > 0) {
-        await sleep(500)
         continue
       }
       if (said.end !== 'refused') return said.end
@@ -165,17 +162,27 @@ export type Typed = Readonly<{
   slowestTurnMs: number
   /** The longest that a letter was not there yet, once they had stopped writing. */
   latestKeyMs: number
+  /** The pages while which the machine itself stood still for more than a tenth of a second, and for how many milliseconds. */
+  stills: readonly number[]
   /** Of what was typed, by an input method and in another application of theirs. */
   chosen: number
   elsewhere: number
   /** Of what else on this machine took the front meanwhile, how often: what was being written then is not counted. */
   others: Readonly<Record<string, number>>
 }>
+const asks = (...args: string[]) =>
+  execFileSync('/usr/bin/lsappinfo', args, { encoding: 'utf8' }).trim()
+const inFront = () => asks('info', '-only', 'name', asks('front'))
+/** Opened by the person, it comes to the front as it starts, however long that takes, and they go elsewhere then. */
+export async function openedAndLeft(name: string, app: string) {
+  execFileSync('/usr/bin/open', ['-g', app])
+  await expect.poll(inFront, { timeout: 20_000 }).toContain(name)
+  execFileSync('/usr/bin/open', ['-a', 'Finder'])
+  await expect.poll(inFront, { timeout: 5_000 }).toContain('Finder')
+}
 /** A person is always at something. Where all was closed nobody is in front, and whatever is opened comes there. */
 async function isAtSomething() {
-  const asks = (...args: string[]) =>
-    execFileSync('/usr/bin/lsappinfo', args, { encoding: 'utf8' }).trim()
-  if (!asks('info', '-only', 'name', asks('front')).includes('loginwindow')) return
+  if (!inFront().includes('loginwindow')) return
   execFileSync('/usr/bin/open', ['-a', 'Finder'])
   await sleep(1_000)
 }

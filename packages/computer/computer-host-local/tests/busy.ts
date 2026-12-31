@@ -63,10 +63,17 @@ export async function works(
       const counts = async () => {
         const { press, read } = await agent('sum', 'Calculator')
         for (let nth = 0; !over(); nth += 1) {
-          for (const name of [CLEAR, CLEAR, '7', 'Multiply|乘', '6', 'Equals|等于'])
-            await press(name)
+          const ends: string[] = []
+          for (const name of [CLEAR, CLEAR, '7', 'Multiply|乘', '6', 'Equals|等于']) {
+            // Not known any more, or not found in a look that was cut short: nothing was pressed, and it is looked for again.
+            for (let left = 10; ; left -= 1) {
+              const [step] = (await press(name)).steps
+              ends.push(step!.end === 'refused' ? step!.why : step!.end)
+              if (ends.at(-1) !== 'stale' || left === 0) break
+            }
+          }
           const shows = await read('text')
-          right(shows.includes('42'), { nth, shows: shows.slice(0, 200) })
+          right(shows.includes('42'), { nth, ends, shows: shows.slice(0, 200) })
         }
       }
       const picks = async () => {
