@@ -17,10 +17,10 @@ const STARTERS: ReadonlyMap<string, Starter> = new Map([
   ['timeout', { flags: /^\d+[smh]?$/u }],
 ])
 
-const nameOf = (word: Written | undefined): string => word?.split('/').at(-1) ?? ''
+export const nameOf = (word: Written | undefined): string => word?.split('/').at(-1) ?? ''
 
 /** What a starter starts; the words as they are where it is none. */
-function startedBy(words: Words): Words {
+export function startedBy(words: Words): Words {
   const starter = STARTERS.get(nameOf(words[0]))
   if (starter === undefined) return words
   const { first = [], flags = PLAIN_FLAGS, valued = [] } = starter

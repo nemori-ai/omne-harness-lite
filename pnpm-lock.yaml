@@ -1200,6 +1200,9 @@ importers:
       '@omne-harness/guardian-plugin':
         specifier: workspace:*
         version: link:../../packages/guardian/guardian-plugin
+      '@omne-harness/guardian-session':
+        specifier: workspace:*
+        version: link:../../packages/guardian/guardian-session
       '@omne-harness/human-intervention':
         specifier: workspace:*
         version: link:../../packages/human-intervention/human-intervention

@@ -230,6 +230,28 @@ function after(
   return isAlone || goesOn ? { cwd: there, isSure: isAlone } : UNTOLD
 }
 
+export type PlacedCommand = Readonly<{
+  words: readonly (string | null)[]
+  /** Where a path in it starts from. Undefined: that cannot be told from the text. */
+  cwd: string | undefined
+}>
+/** The simple commands of a POSIX script, each with the directory it runs in. Undefined: it uses what this does not read. */
+export function placedCommands(
+  script: string,
+  from: string,
+  home: string | undefined,
+): readonly PlacedCommand[] | undefined {
+  const commands = simpleCommands(script)
+  let standing: Standing = { cwd: from, isSure: true }
+  return commands?.map((command, index) => {
+    const { cwd } = standing
+    standing = after(standing, command, commands[index + 1]?.before ?? '', home)
+    return { words: writtenIn(command), cwd }
+  })
+}
+/** A path as a command in this directory means it. */
+export const pathIn = resolved
+
 function namesPath(text: string, path: string, cwd: string | undefined): boolean {
   if (text.startsWith('/') || text.startsWith('~')) return true
   if (cwd === undefined) return false

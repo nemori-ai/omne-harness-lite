@@ -48,9 +48,11 @@ export const guardianCore = (host: GuardianHost): Plugin.Object => ({
       facts: createFacts({
         logs,
         originsOf: createOrigins(reads),
-        async runsWhat({ at }, script) {
+        async runsWhat({ at }, script, cwd) {
           const legal = sessionAt(at)
-          return legal === null ? { scripts: [], addresses: [] } : host.runsWhat(ctx, legal, script)
+          return legal === null
+            ? { scripts: [], addresses: [] }
+            : host.runsWhat(ctx, legal, script, cwd)
         },
         now: () => clock.local(),
       }),

@@ -16,6 +16,7 @@ export {
   shellToolModule,
 } from './shell.ts'
 export { readShellText } from './shell-output.ts'
+export { remotesUsedBy, scriptsRunBy, type RemoteUsed, type ScriptRun } from './scripts-run.ts'
 export { createScriptAuthor, scriptToolModule } from './script.ts'
 export { attachScriptHost, scriptHostOf, type ScriptHost, type ScriptPlace } from './script-port.ts'
 export { createSkillsAuthor, skillsEntryText, skillsReadHead, skillsToolModule } from './skills.ts'

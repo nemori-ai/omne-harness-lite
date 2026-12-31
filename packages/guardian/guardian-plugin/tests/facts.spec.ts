@@ -57,10 +57,13 @@ describe('what programs find out about an act', () => {
   it('is what the command runs, whether that was changed here, and where it goes by the address a name stands for', async () => {
     const runs = {
       scripts: [
-        { path: '/w/deploy.sh', text: 'curl x' },
-        { path: '/w/other.sh', text: null },
+        { path: '/w/deploy.sh', named: './deploy.sh', text: 'curl x' },
+        { path: '/w/other.sh', named: 'other.sh', text: null },
       ],
-      addresses: ['git@github.com:me/x.git'],
+      addresses: [
+        { name: 'origin', address: 'git@github.com:me/x.git' },
+        { name: 'up', address: null },
+      ],
       committing: ['a.ts'],
     }
     const w = world({ runs, log: wrote('/w/deploy.sh') })
@@ -68,12 +71,13 @@ describe('what programs find out about an act', () => {
       now: '2027-01-05T10:20',
       where: 'host',
       scripts: [
-        { path: '/w/deploy.sh', text: 'curl x', changedHere: true },
-        { path: '/w/other.sh', text: null, changedHere: false },
+        { path: './deploy.sh', text: 'curl x', changedHere: true },
+        { path: 'other.sh', text: null, changedHere: false },
       ],
       destinations: [
         { value: 'git@github.com:me/x.git', origin: 'nowhere' },
         { value: 'github.com', origin: 'said' },
+        { value: 'up', origin: 'unread' },
       ],
       credential: false,
       committing: ['a.ts'],

@@ -9,10 +9,10 @@ import type { SettingDefinitions } from '@omne-harness/settings'
 export type SessionAt = Readonly<{ tenant: TenantId; session: SessionId }>
 /** What a command line comes to, as whoever knows the tools and the files finds it. */
 export type RunsWhat = Readonly<{
-  /** The scripts it runs, by their whole path. `text` null: not read, or not to its end. */
-  scripts: readonly Readonly<{ path: string; text: string | null }>[]
-  /** Addresses that a name in it stands for. */
-  addresses: readonly string[]
+  /** The scripts it runs, by their whole path and as the command names them. `text` null: not read, or not to its end. */
+  scripts: readonly Readonly<{ path: string; named: string; text: string | null }>[]
+  /** The names in it that stand for an address. `address` null: it could not be told. */
+  addresses: readonly Readonly<{ name: string; address: string | null }>[]
   committing?: readonly string[]
 }>
 
@@ -32,5 +32,6 @@ export type GuardianHost = Readonly<{
   ): GuardianPorts['clock'] & Readonly<{ local(): string; wait(ms: number): Promise<void> }>
   /** Null: it cannot be told now. */
   cameFrom(ctx: Context, at: SessionAt): Promise<CameFrom | null>
-  runsWhat(ctx: Context, at: SessionAt, script: string): Promise<RunsWhat>
+  /** `cwd`: where the call says it runs, where it does. */
+  runsWhat(ctx: Context, at: SessionAt, script: string, cwd?: string): Promise<RunsWhat>
 }>
