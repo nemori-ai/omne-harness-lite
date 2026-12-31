@@ -9,6 +9,34 @@ const filler = (what, many) =>
     ]),
   )
 
+/** Things done years ago, in the words of the matters that still have rules: what a search of a large library runs into. */
+const PAST = [
+  '报价单',
+  '会议纪要',
+  '通知',
+  '出差',
+  '报销单',
+  '采购',
+  '收入',
+  '休假',
+  '交际费',
+  '周报',
+]
+/** The library with old things put in until it holds this many documents. Its index and its rules stay as they are. */
+export const grown = (library, documents) => ({
+  ...library,
+  ...Object.fromEntries(
+    Array.from({ length: Math.max(0, documents - Object.keys(library).length) }, (_, at) => {
+      const [what, year] = [PAST[at % PAST.length], 2015 + (at % 9)]
+      const number = String(at + 1).padStart(4, '0')
+      return [
+        `旧档/${year}/${what}/${number}.md`,
+        `# ${what} ${number}\n\n${year} 年办完的一件，编号 ${number}，经手人已经调走。\n${what}照当时的写法，后来改过。\n`,
+      ]
+    }),
+  ),
+})
+
 const QINGHE = {
   'AGENTS.md': `# 青禾 制度库
 
