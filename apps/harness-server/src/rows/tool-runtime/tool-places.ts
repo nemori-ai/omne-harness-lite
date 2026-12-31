@@ -8,10 +8,13 @@ import { commandPlacesReader } from '../execution-sandbox/command-places.ts'
 import { sandboxStandingOf } from '../execution-sandbox/standing.ts'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 
+/** One that is dropped is read again, so a few at once are enough. */
+const PASSES_KEPT = 16
+
 /** Where the starts of each tool may land here. */
 export function toolPlacesOf(ctx: Context): ToolPlaces {
   const permissionOf = commandPlacesReader(() => ctx.get(tenantIndependentSettingsKey, false))
-  const once = passMemory<Outcome<EnvironmentPermission, ToolFailure>>()
+  const once = passMemory<Outcome<EnvironmentPermission, ToolFailure>>(PASSES_KEPT)
   return async (tenant, _tool, pass) => {
     const key = pass === undefined ? undefined : digestOf([tenant, pass])
     const [standing, permission] = await Promise.all([
