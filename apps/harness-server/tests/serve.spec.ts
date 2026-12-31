@@ -101,6 +101,7 @@ describe('serve: the release tree of doubles', { timeout: RELEASE_TREE_TEST_MS }
         'deep-research',
         'work',
         'goal',
+        'guardian',
         'long-run',
       ])
       const implementations = new Map(run.of('tree').map(r => [r['id'], r['implementation']]))
@@ -115,6 +116,7 @@ describe('serve: the release tree of doubles', { timeout: RELEASE_TREE_TEST_MS }
         'authorization:real',
         'session-storage:real',
         'session-input-sources:real',
+        'action-reviewer:real',
         'session-before-intake:real',
         'session-history-index:real',
         'session-history-meaning:real',
@@ -265,6 +267,7 @@ describe('serve: the release tree of doubles', { timeout: RELEASE_TREE_TEST_MS }
         'deep-research:real',
         'work:real',
         'goal:real',
+        'guardian:real',
         'long-run:real',
       ])
       expect(run.of('row-state').every(r => r['state'] === 'ACTIVE')).toBe(true)

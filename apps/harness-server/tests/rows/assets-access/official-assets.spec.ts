@@ -34,6 +34,7 @@ describe('assets/v1 lists the official assets every tenant holds', () => {
         const providers = await everyRow(assets, tenant, 'model-provider')
         expect(providers.map(row => [row.name, row.origin, row.enabled])).toEqual([
           ['fal', 'official', true],
+          ['jina', 'official', true],
           ['openai', 'official', true],
           ['openrouter', 'official', true],
         ])

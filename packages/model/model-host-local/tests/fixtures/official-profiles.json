@@ -8004,6 +8004,35 @@
     }
   },
   {
+    "kind": "decisions",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-jev",
+          "name": "typesafe/jev-1.16",
+          "revision": "1",
+          "digest": "c5ae416e1047b1f173143819ba97d8ca9a5938800ea240a2b0d23ab0d9df9617"
+        },
+        "provider": "openrouter",
+        "model": "typesafe/jev-1.16"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "text"
+    ],
+    "maxQuestions": null,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    }
+  },
+  {
     "kind": "live",
     "suppliers": [
       {

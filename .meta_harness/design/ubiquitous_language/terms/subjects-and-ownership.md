@@ -67,6 +67,20 @@
 - **注意 ④**：[当前租户身份](#ul-current-tenant-identity--当前租户身份--current-tenant-identity)这项选择**挂在它身上**：它失效，那项选择随之不存在；重新登录从个人组织重新起算
 - **注意 ⑤**：**属于签发它的那个[治理中心](grounding-and-isolation.md#ul-governance-center--治理中心--governance-center)**，这是它身份的一部分；换一个中心就是另一套身份（[PF-016 §4 治理中心](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-016-cli-tui-delivery-surface/design.md#治理中心)（rev 13））
 
+### UL-restricted-login · 受限登录 · Restricted Login
+
+> **中**：**一个人用自己有效的登录，为外面的一个 agent 或另一个人签发的一份[登录状态](#ul-login-state--登录状态--login-state)，只能做与拓展有关的事。**
+> 它带着签发时起的名字，这个名字改不掉；它与签发它的那一份属于同一个账号，各自失效，互不牵连。
+>
+> **EN**: **A login state that a person issues, from a valid login of their own, for an agent
+> outside or for another person, and that can only do what extending the system takes.** It
+> carries the name it was given at issue, which cannot be changed. It belongs to the same
+> account as the login that issued it, and each of the two ends without the other.
+
+- **形态**：变体（父：[登录状态](#ul-login-state--登录状态--login-state)）
+- **出处**：[身份与授权 §从注册到登录，建立可以使用的身份](../../product/identity-and-authorization/design.md#从注册到登录建立可以使用的身份)（rev 4） · [身份包组规格「受限登录」](../../../../packages/identity/SPEC.md#受限登录)
+- **别混**：不是沙箱：它发布的拓展的代码在这个系统里运行，不受这份登录的限制。不是另一个账号，也不是给系统里的 agent 用的：那些以会话的工作行事，没有登录
+
 ### UL-organization · 组织 · Organization
 
 > **中**：一个**协作范围**。它可以容纳多个账号作为成员，并拥有自己的设置、权限与资产。

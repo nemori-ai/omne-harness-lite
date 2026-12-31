@@ -1,0 +1,13 @@
+{
+  "name": "omne",
+  "owner": { "name": "nemori-ai", "url": "https://github.com/nemori-ai" },
+  "description": "Extend omne from outside.",
+  "plugins": [
+    {
+      "name": "omne-extension",
+      "source": "./plugins/omne-extension",
+      "description": "Teaches a coding agent how to ask an omne what can be extended, and how to make, check and publish an extension.",
+      "category": "development"
+    }
+  ]
+}

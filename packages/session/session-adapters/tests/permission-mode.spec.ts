@@ -38,13 +38,15 @@ const input: SessionPermissionModeInput = {
   attendance: 'attended',
 }
 
+const REVIEWED = { onAsk: 'review', undecided: { onAsk: 'ask-human' } } as const
+
 it.each([
-  ['never', 'deny'],
-  ['auto_permission', 'ask-human'],
-  ['bypass-permissions', 'skip-ask'],
+  ['never', { onAsk: 'deny' }],
+  ['auto_permission', REVIEWED],
+  ['bypass-permissions', { onAsk: 'skip-ask' }],
 ] as const)(
   'projects %s with its committed source and translation version',
-  (permission, onAsk) => {
+  (permission, policy) => {
     expect(
       projectSessionPermissionMode({
         ...input,
@@ -54,7 +56,7 @@ it.each([
     ).toEqual({
       kind: 'projected',
       value: {
-        policy: { onAsk },
+        policy,
         source,
         translation: SESSION_PERMISSION_MODE_TRANSLATION,
       },
@@ -66,7 +68,7 @@ it('uses the exact adopted default and retains its original evidence', () => {
   expect(projectSessionPermissionMode(input)).toEqual({
     kind: 'projected',
     value: {
-      policy: { onAsk: 'ask-human' },
+      policy: REVIEWED,
       source: defaultSource,
       translation: SESSION_PERMISSION_MODE_TRANSLATION,
     },
@@ -161,10 +163,14 @@ it('never lets a projected bypass override a structural prohibition or missing b
 // Rows: whether a person attends. Columns: the permission mode. Each cell is the inquiry policy.
 it.each([
   ['attended', 'never', { onAsk: 'deny' }],
-  ['attended', 'auto_permission', { onAsk: 'ask-human' }],
+  ['attended', 'auto_permission', REVIEWED],
   ['attended', 'bypass-permissions', { onAsk: 'skip-ask' }],
   ['unattended', 'never', { onAsk: 'deny' }],
-  ['unattended', 'auto_permission', { onAsk: 'deny', denial: 'nobody-to-ask' }],
+  [
+    'unattended',
+    'auto_permission',
+    { onAsk: 'review', undecided: { onAsk: 'deny', denial: 'nobody-to-ask' } },
+  ],
   ['unattended', 'bypass-permissions', { onAsk: 'skip-ask', denial: 'nobody-to-ask' }],
 ] as const)('an %s session in %s answers an inquiry with %o', (attendance, permission, policy) => {
   const projected = projectSessionPermissionMode({
@@ -178,14 +184,14 @@ it.each([
   expect(projected.value.policy).toEqual(policy)
 })
 
-it('refuses an action a person would have to decide where nobody attends, and says why', () => {
+it('has an action a person would have to decide looked at first; undecided where nobody attends, it is refused, and says why', () => {
   const projected = projectSessionPermissionMode({ ...input, attendance: 'unattended' })
   if (projected.kind !== 'projected') throw new Error('projected')
-  const decided = decideRelease({
+  const facts = {
     carrier: false,
-    verdict: { kind: 'decision-required', revision: '1' },
+    verdict: { kind: 'decision-required', revision: '1' } as const,
     session: {
-      kind: 'read',
+      kind: 'read' as const,
       revision: '1',
       policy: projected.value.policy,
       policySource: projected.value.source,
@@ -194,6 +200,14 @@ it('refuses an action a person would have to decide where nobody attends, and sa
     },
     holders: { tenant: 'tenant', session: 'session' },
     gate: { capability: 'tool.Shell', key: 'tool.run' },
-  })
-  expect(decided).toMatchObject({ kind: 'refuse', reason: 'nobody-to-ask' })
+  }
+  expect(decideRelease(facts)).toMatchObject({ kind: 'review' })
+  for (const review of [
+    { kind: 'no-reviewer' },
+    { kind: 'not-reviewed', why: 'time-ran-out', said: '没审成' },
+  ] as const)
+    expect(decideRelease({ ...facts, review })).toMatchObject({
+      kind: 'refuse',
+      reason: 'nobody-to-ask',
+    })
 })

@@ -3,6 +3,7 @@ import {
   effectiveArgumentsOf,
   type AdmissionCheck,
   type GateRef,
+  type ReviewFact,
 } from '@omne-harness/authorization'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
 import type { TenantId } from '@omne-harness/legal-identity'
@@ -38,14 +39,16 @@ export type ActionStandingPorts = Pick<ForwardRequestPorts, 'release' | 'catalog
 
 export type Standing = Judged & Readonly<{ under?: ToolGate }>
 
-/** `asks`: a person is asked at each call. */
-export type ActionStands = 'allowed' | 'asks' | 'denied' | 'unavailable'
+/** `asks`: a person is asked at each call. `reviews`: another looks at each first. */
+export type ActionStands = 'allowed' | 'reviews' | 'asks' | 'denied' | 'unavailable'
 /** `gate`: the one it comes to; null where none is declared for it. `isOnce`: a person allowed this one doing of it, and no other. `asksEach`: its owner has a person asked at each, whatever was allowed. */
 export type ActionStanding = Readonly<{
   stands: ActionStands
   gate: GateRef | null
   isOnce?: true
   asksEach?: true
+  /** What came of having it looked at, in words. */
+  said?: string
 }>
 
 function gateOf(
@@ -76,6 +79,7 @@ export async function stoodAt(
   { principal, tenant, execution }: Asked,
   judged: Standing,
   lands: string | undefined,
+  review?: ReviewFact,
 ): Promise<ActionStanding & Readonly<{ by: string | null }>> {
   const { rules, admission, permission } = ports
   if (rules === undefined) return { stands: 'denied', gate: null, by: null }
@@ -102,6 +106,7 @@ export async function stoodAt(
       gate: { ...of },
       ...(of.targeted === true && lands !== undefined ? { target: lands } : {}),
       ...(one.carrier === true ? { carrier: true as const } : {}),
+      ...(review === undefined ? {} : { review }),
       origin: { kind: 'session-reading', execution },
     }))
   const { under, ...own } = judged
@@ -118,8 +123,13 @@ export async function stoodAt(
     const isOnce = by === 'once'
     return { stands: 'allowed', gate, by, ...each, ...(isOnce && { isOnce }) }
   }
-  if (answer.kind === 'ask') return { stands: 'asks', gate, by: null, ...each }
+  if (answer.kind === 'ask') {
+    const { because } = answer
+    return { stands: 'asks', gate, by: null, ...each, ...(because && { said: because }) }
+  }
+  if (answer.kind === 'review') return { stands: 'reviews', gate, by: null }
   const isForNow =
     answer.kind === 'unavailable' || (answer.kind === 'undecidable' && answer.passing === true)
-  return { stands: isForNow ? 'unavailable' : 'denied', gate, by: null }
+  const said = answer.kind === 'deny' && answer.reason === 'held-back' ? answer.notice : undefined
+  return { stands: isForNow ? 'unavailable' : 'denied', gate, by: null, ...(said && { said }) }
 }

@@ -225,12 +225,14 @@ async function say(tree: ReleaseTree, session: string, text: string) {
   const sent = await tree.cli(['send-input', '--session', session, '--text', text])
   expect(sent.status, sent.stderr).toBe(0)
 }
-/** Each reminder as what it carried and when it was formed, on the clock of the tree. */
+/** Each reminder of a notification as what it carried and when it was formed, on the clock of the tree. A beat that only counts standing items, such as a calendar source out of reach here, carries none; quiet hours do not hold it yet (#2882). */
 const reminded = (got: readonly ChannelDelivery[]) =>
-  got.map(({ unit }) => ({
-    carried: unit.members.map(member => member.eventId.split('.').at(-1)),
-    at: unit.formedAt,
-  }))
+  got
+    .filter(({ unit }) => unit.members.length > 0)
+    .map(({ unit }) => ({
+      carried: unit.members.map(member => member.eventId.split('.').at(-1)),
+      at: unit.formedAt,
+    }))
 
 describe('the attention strategy of a recipient on the release tree', () => {
   it(

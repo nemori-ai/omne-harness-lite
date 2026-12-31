@@ -102,6 +102,7 @@ export abstract class IdentityGovernanceService extends Service implements Ident
   abstract readonly queryCurrentTenant: IdentityGovernance['queryCurrentTenant']
   abstract readonly readAccountPreference: IdentityGovernance['readAccountPreference']
   abstract readonly writeAccountPreference: IdentityGovernance['writeAccountPreference']
+  abstract readonly delegateLogin: IdentityGovernance['delegateLogin']
   abstract readonly revokeLogin: IdentityGovernance['revokeLogin']
   abstract readonly queryOwnValidLogins: IdentityGovernance['queryOwnValidLogins']
   abstract readonly reportBusinessAccess: IdentityGovernance['reportBusinessAccess']

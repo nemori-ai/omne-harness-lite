@@ -1,5 +1,7 @@
+export { admissionAt } from './admission.ts'
 export {
   answerExtensionPoints,
+  askExtensionPoints,
   createExtensionPointsAuthor,
   extensionPointsExecutor,
   extensionPointsToolModule,

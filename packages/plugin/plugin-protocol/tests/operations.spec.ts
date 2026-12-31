@@ -8,7 +8,7 @@ const own = (name: keyof typeof pluginProtocol.operations): string[] =>
     .sort()
 
 describe('plugin/v1', () => {
-  it('is plugin major 1 with eleven operations and one observation', () => {
+  it('is plugin major 1 with twelve operations and one observation', () => {
     expect([pluginProtocol.name, pluginProtocol.major]).toEqual(['plugin', 1])
     expect(Object.keys(pluginProtocol.operations)).toEqual([
       'list-wanted',
@@ -22,6 +22,7 @@ describe('plugin/v1', () => {
       'remove-operator-row',
       'list-stock',
       'install-stock',
+      'ask-points',
     ])
     expect(Object.keys(pluginProtocol.observations)).toEqual(['observe-wanted'])
     expect(pluginProtocol.observations['observe-wanted']).toMatchObject({

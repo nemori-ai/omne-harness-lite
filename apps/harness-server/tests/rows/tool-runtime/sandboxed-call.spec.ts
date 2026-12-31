@@ -104,4 +104,44 @@ describe('what a connection nobody decided about is told', () => {
   it('is not open where nobody could judge', async () => {
     expect(await told('execute', false)).toEqual({ kind: 'unavailable' })
   })
+
+  it('is told by whoever looks at it first: why it stays shut, and how the call names it to have the person asked', async () => {
+    const said = '没有放行：用户说过的话里没有依据。'
+    const asking: unknown[] = []
+    const looked = (stands: object) =>
+      reachingOf({
+        identity: {
+          sessionWork: async () =>
+            ({ kind: 'verified', principal: {}, session: 'session-1' }) as never,
+        },
+        requestOf: () => ({ tenant: {}, principal: {}, call: 'call-1', request: asked() }) as never,
+        standing: () =>
+          ({
+            reaching: async (...given: unknown[]) => {
+              asking.push(given.at(-1))
+              return stands
+            },
+          }) as never,
+      })({
+        destination: { key: SITE },
+        origin: originRef('call'),
+        signal: new AbortController().signal,
+      } as never)
+    expect(await looked({ stands: 'allowed', by: 'review', isKnown: false })).toEqual({
+      kind: 'open',
+      because: 'another model looked at it first and let it through',
+    })
+    expect(await looked({ stands: 'denied', said })).toEqual({ kind: 'shut', why: said })
+    expect(await looked({ stands: 'asks', said })).toEqual({
+      kind: 'shut',
+      why: said,
+      next: `make the call again with outside: "${SITE}", and the user is asked`,
+    })
+    expect(asking).toHaveLength(3)
+    expect(asking[0]).toMatchObject({
+      session: 'session-1',
+      raising: '["connection","call-1"]',
+      signal: expect.any(AbortSignal),
+    })
+  })
 })

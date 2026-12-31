@@ -404,7 +404,7 @@ describe('outcome bodies', () => {
     const codec = operations['submit-reply'].outcomes.invalid
     expectRoundTrip(codec, { reason: 'unknown-option' })
     expectRoundTrip(codec, {})
-    expect(revisionOf(humanInterventionProtocol)).toBe(2)
+    expect(revisionOf(humanInterventionProtocol)).toBe(3)
     expect(writeSample(codec, { reason: 'unknown-option' }, 1)).toEqual({})
   })
 

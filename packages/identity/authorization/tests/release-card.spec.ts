@@ -36,6 +36,12 @@ describe('the content of a release card', () => {
     expect(rest).toEqual(plain)
   })
 
+  it('says why it comes to a person where another looked at it first, and changes nothing else', () => {
+    const { because, ...rest } = releaseCard({ ...action, because: '后果大，要他点头。' }, all)
+    expect(because).toBe('后果大，要他点头。')
+    expect(rest).toEqual(releaseCard(action, all))
+  })
+
   it('asks in the words of the tool where it gave some, and changes nothing else', () => {
     const { title, ...rest } = releaseCard({ ...action, title: '要在「A」里动手' }, all)
     expect(title).toBe('要在「A」里动手，放行吗？')

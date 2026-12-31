@@ -30,6 +30,12 @@ describe('who publishes, as the assembly tells the assets (AS-32)', () => {
       principal: standingPrincipalRef(session as never),
       session: 'session-7',
     })
+    const given = acting('identity-delegate', 'login-2/外部/agent')
+    expect(publisherOf(given)).toEqual({
+      kind: 'person',
+      principal: standingPrincipalRef(given as never),
+      through: '外部/agent',
+    })
     expect(publisherOf({ kind: 'system', component: 'release' })).toEqual({ kind: 'unknown' })
     expect(publisherOf('nobody')).toEqual({ kind: 'unknown' })
   })

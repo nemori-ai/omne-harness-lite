@@ -35,7 +35,10 @@ const defaults = {
   agent: { channel: SESSION_INPUT, minLevel: 'weak' },
 } as const
 const agent = (ref: string) => ({ kind: 'agent', ref }) as const
-const as = (ref: string) => context(TENANT, { kind: 'agent', recipient: agent(ref) })
+const as = (ref: string, step: number) => ({
+  ...context(TENANT, { kind: 'agent', recipient: agent(ref) }),
+  call: `call-${String(step)}`,
+})
 
 /** What an agent subscribed to and what waits for it, while its work goes from session to session. */
 export const noticeDomain: MakesDomain = async (sessions): Promise<Domain> => {
@@ -111,8 +114,8 @@ export const noticeDomain: MakesDomain = async (sessions): Promise<Domain> => {
     acts: {
       subscribes: {
         by: 'agent',
-        does: ({ at, pick }) =>
-          faces.subscriptions.set(as(at), {
+        does: ({ at, pick, step }) =>
+          faces.subscriptions.set(as(at, step), {
             ...key(at, pick),
             level: pick % 3 === 0 ? 'weak' : 'strong',
             note: 'look at it',
@@ -121,9 +124,12 @@ export const noticeDomain: MakesDomain = async (sessions): Promise<Domain> => {
       },
       leaves: {
         by: 'agent',
-        does: ({ at, pick }) => faces.subscriptions.remove(as(at), key(at, pick)),
+        does: ({ at, pick, step }) => faces.subscriptions.remove(as(at, step), key(at, pick)),
       },
-      subscribed: { by: 'agent', does: ({ at }) => faces.subscriptions.list(as(at), agent(at)) },
+      subscribed: {
+        by: 'agent',
+        does: ({ at, step }) => faces.subscriptions.list(as(at, step), agent(at)),
+      },
       happens: {
         by: 'other',
         does: ({ at, pick, step }) =>
@@ -143,17 +149,17 @@ export const noticeDomain: MakesDomain = async (sessions): Promise<Domain> => {
       },
       reads: {
         by: 'agent',
-        does: ({ at }) => faces.inbox.list(as(at), { recipient: agent(at), ...box }),
+        does: ({ at, step }) => faces.inbox.list(as(at, step), { recipient: agent(at), ...box }),
       },
       marks: {
         by: 'agent',
-        async does({ at, pick }) {
-          const page = await faces.inbox.list(as(at), { recipient: agent(at), ...box })
+        async does({ at, pick, step }) {
+          const page = await faces.inbox.list(as(at, step), { recipient: agent(at), ...box })
           if (page.kind !== 'done') return page
           const which = page.value.entries[pick % Math.max(page.value.entries.length, 1)]
           if (which === undefined) return null
           const { identity } = which
-          return faces.inbox.mark(as(at), { recipient: agent(at), identity }, 'seen')
+          return faces.inbox.mark(as(at, step), { recipient: agent(at), identity }, 'seen')
         },
       },
       rests: { by: 'agent', does: ({ at }) => sessions.rests(at) },

@@ -38,7 +38,7 @@ import {
   spansLeapSecond,
   timesDuration,
 } from './time.ts'
-import { withPreferenceCases } from './governance-preferences.ts'
+import { withOwnAccountCases } from './governance-own-account.ts'
 
 export type IdentityProviders = Readonly<{
   operations: IdentityOperations
@@ -211,7 +211,7 @@ async function recognition(context: Context, login: IssuedLogin): Promise<string
 
 const DISPOSITIONS = ['acceptMemberInvitation', 'rejectMemberInvitation'] as const
 
-const CASES: readonly ContractCase[] = withPreferenceCases({ check, kindIs }, [
+const CASES: readonly ContractCase[] = withOwnAccountCases({ check, kindIs }, [
   {
     id: 'create-team-atomic',
     rule: 'ID-05, A1: the organization, the creator tenant and the first super administrator exist together',

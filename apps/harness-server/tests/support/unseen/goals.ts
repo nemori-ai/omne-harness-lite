@@ -33,9 +33,9 @@ const replying = (holds: boolean, { request }: DecisionAsk): JudgeReply =>
       const choice = holds ? 'holds' : 'fails'
       return asked.type === 'choice'
         ? [name, { type: 'choice', choice, probabilities: { [choice]: 0.97 } }]
-        : [name, { type: 'boolean', probability: 0.01 }]
+        : [name, { type: 'noul', noul: 0.01 }]
     }),
-  ) as JudgeReply
+  )
 
 const PAGE = 3
 /** The histories of the sessions, read as the release reads them for goals. */

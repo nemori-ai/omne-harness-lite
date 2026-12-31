@@ -3,6 +3,7 @@ import { releasedDefinitions } from '../rows/adoptions/released.ts'
 import {
   SESSION_MODES_PUBLICATION,
   SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
+  SESSION_MODES_PUBLICATION_BEFORE_REVIEW,
   SESSION_WORKING_DIRECTORY,
   EARLIER_SESSION_WORKING_DIRECTORIES,
   EARLIER_SESSION_WORKSPACE_GUIDANCES,
@@ -239,17 +240,24 @@ it('a session that registered the guidance of its one workspace keeps its bindin
   }
 })
 
-it('a session that registered the session modes before they listed the closed commands keeps its bindings', () => {
+it('a session that registered the session modes as they were before keeps its bindings', () => {
+  const named = { owner: '@omne-harness/session-adapters', name: 'session.modes-publication' }
+  const beforeReview = {
+    ...named,
+    revision: '4',
+    digest: 'sha256:eb314763e298081c016dab920997552bbd70d8edc42d556a05beab9cf3bf8a56',
+  }
   const before = {
-    owner: '@omne-harness/session-adapters',
-    name: 'session.modes-publication',
+    ...named,
     revision: '3',
     digest: 'sha256:055b9d5c0c9a94dc65477960f3bd03410396a3d499158b88bf3eaa463f95cdfe',
   }
   expect(SESSION_MODES_PUBLICATION_BEFORE_CLOSED).toEqual(before)
-  expect(SESSION_MODES_PUBLICATION.revision).toBe('4')
-  expect(SESSION_MODES_PUBLICATION.digest).not.toBe(before.digest)
-  for (const definition of [before, SESSION_MODES_PUBLICATION])
+  expect(SESSION_MODES_PUBLICATION_BEFORE_REVIEW).toEqual(beforeReview)
+  expect(SESSION_MODES_PUBLICATION.revision).toBe('5')
+  const digests = [SESSION_MODES_PUBLICATION, beforeReview, before].map(({ digest }) => digest)
+  expect(new Set(digests).size).toBe(3)
+  for (const definition of [before, beforeReview, SESSION_MODES_PUBLICATION])
     for (const bound of [sessionInquiryBinding, sessionModesModelBinding]) {
       const ref = { definition, key: bound.key, need: bound.need.name }
       expect(adoptedContextDefinitions.binding(ref)).toBe(bound)

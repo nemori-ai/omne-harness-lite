@@ -14,6 +14,7 @@ import {
   reachGateOf,
   type FixedToolRequest,
 } from '@omne-harness/tool-contract'
+import { canonicalText } from '@omne-harness/authorization'
 import type { ConnectStanding } from './connect-standing.ts'
 import type { SessionActionStanding } from '../authorization/action-standing.ts'
 import type { LocalToolRuntimeInput } from '@omne-harness/tool-host-local/cordis'
@@ -91,6 +92,7 @@ const BECAUSE: Readonly<Record<string, string>> = {
   session: 'let through for this session',
   carried: 'let through by whoever dispatched this session',
   'skip-ask': 'this session goes on without asking',
+  review: 'another model looked at it first and let it through',
 }
 
 /** What a tool made here is told of a destination nobody has decided about. */
@@ -118,13 +120,20 @@ function toldBy(
       : { kind: 'open', because: BECAUSE[found.by] ?? 'let through' }
   if (found.stands === 'unavailable') return { kind: 'unavailable' }
   if (found.stands === 'denied')
-    return { kind: 'shut', why: 'the settings do not let this tool connect there' }
+    return {
+      kind: 'shut',
+      why: found.said ?? 'the settings do not let this tool connect there',
+    }
   const field = namedBy(request)
   const next =
     field === undefined
       ? `the user can let this tool connect to ${key} in the settings`
       : `make the call again with ${field}: "${key}", and the user is asked`
-  return { kind: 'shut', why: 'the user has to decide about this destination first', next }
+  return {
+    kind: 'shut',
+    why: found.said ?? 'the user has to decide about this destination first',
+    next,
+  }
 }
 
 type Ports = Readonly<{
@@ -150,11 +159,11 @@ export const reachingOf =
     connects,
     warn,
   }: Ports): NonNullable<FacilityGuard<unknown>['reach']> =>
-  async ({ destination: { key }, origin }) => {
+  async ({ destination: { key }, origin, signal }) => {
     const asked = requestOf(origin)
     const service = standing?.()
     if (asked === undefined || service === undefined) return { kind: 'unavailable' }
-    const { tenant, principal, request } = asked
+    const { tenant, principal, call, request } = asked
     const work = await identity.sessionWork(principal, tenant)
     if (work.kind === 'unavailable') {
       warn?.(`where a program connects could not be judged: ${work.diagnostic}`)
@@ -170,8 +179,12 @@ export const reachingOf =
       { principal: work.principal, tenant, execution: null },
       { definition, command: request.command, effectiveArguments: request.arguments.effective },
       key,
+      definition.kind === 'function'
+        ? undefined
+        : { session: work.session, raising: canonicalText(['connection', call]), signal },
     )
-    return found.stands === 'asks' && definition.kind === 'function' && connects !== undefined
+    const undecided = found.stands === 'asks' || found.stands === 'reviews'
+    return undecided && definition.kind === 'function' && connects !== undefined
       ? toldByConnects(key, await connects(tenant, definition, key))
       : toldBy(request, key, found)
   }
