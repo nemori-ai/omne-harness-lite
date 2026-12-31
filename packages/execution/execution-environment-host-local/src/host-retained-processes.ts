@@ -22,6 +22,7 @@ import {
   type StopStatus,
 } from './supervised-scope.ts'
 import type { RetainedTail } from './retained-tail.ts'
+import { createScopeLedgers } from './scope-ledgers.ts'
 
 export type RetainedSupervision = Readonly<{
   bootId(): Promise<string | undefined>
@@ -126,6 +127,7 @@ type Entry = {
   output: RetainedTail | 'unsupported' | 'unavailable'
   stopping: Promise<StopStatus> | undefined
   marker: 'written' | 'notWritten' | 'none'
+  markerWrites: number
 }
 
 const markerVersion = 1
@@ -164,6 +166,26 @@ function countOf(pids: readonly number[], gatePid: number | undefined): number {
   return pids.filter(pid => pid !== gatePid).length
 }
 
+const reservedEntry = (key: string, scope: string, tenant: string): Entry => ({
+  key,
+  scope,
+  tenant,
+  unit: '',
+  bootId: '',
+  origin: '' as OriginRef,
+  generation: '',
+  handedOverAtMs: 0,
+  gatePid: undefined,
+  directory: undefined,
+  state: 'reserved',
+  members: 'unknown',
+  ledger: undefined,
+  output: 'unsupported',
+  stopping: undefined,
+  marker: 'none',
+  markerWrites: 0,
+})
+
 function entryOfMarker(parsed: Marker, reading: MembersReading): Entry {
   const gatePid = parsed.gatePid ?? undefined
   return {
@@ -183,6 +205,7 @@ function entryOfMarker(parsed: Marker, reading: MembersReading): Entry {
     output: 'unavailable',
     stopping: undefined,
     marker: 'written',
+    markerWrites: 0,
   }
 }
 
@@ -212,7 +235,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
   const known = new Set<string>()
   const generations = new Map<string, SupervisionRead | undefined>()
   const watched = new WeakSet<AbortSignal>()
-  const scopeLedgers = new Map<string, RetainedProcessLedger>()
+  const scopeLedgers = createScopeLedgers()
   let loading: Promise<boolean> | undefined
   let rereading: Promise<boolean> | undefined
   let loaded = false
@@ -254,21 +277,27 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
     }
   }
 
+  /** A key is forgotten only once no file of it is left: a file nobody knows is read as a process handed over elsewhere. */
   const removeMarker = async (entry: Entry): Promise<void> => {
-    if (entry.marker === 'none') return
-    try {
-      await rm(markerPath(entry.key), { force: true })
-    } catch {
-      diagnose({ key: entry.key, unit: entry.unit, issue: 'notRemoved' })
+    if (entry.marker !== 'none') {
+      try {
+        await rm(markerPath(entry.key), { force: true })
+      } catch {
+        diagnose({ key: entry.key, unit: entry.unit, issue: 'notRemoved' })
+        return
+      }
     }
+    if (entry.markerWrites === 0 && !entries.has(entry.key)) known.delete(entry.key)
   }
 
   const persist = async (entry: Entry): Promise<boolean> => {
     entry.marker = 'notWritten'
-    if (!(await writeMarker(entry))) return false
-    entry.marker = 'written'
+    entry.markerWrites += 1
+    const written = await writeMarker(entry)
+    entry.markerWrites -= 1
+    if (written) entry.marker = 'written'
     if (!entries.has(entry.key)) await removeMarker(entry)
-    return true
+    return written
   }
 
   const rewriteMarker = async (entry: Entry): Promise<void> => {
@@ -291,8 +320,8 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
     let text: string
     try {
       text = await readFile(join(directory, name), 'utf8')
-    } catch {
-      return 'unreadable'
+    } catch (error) {
+      return missing(error) ? 'discarded' : 'unreadable'
     }
     let parsed: unknown
     try {
@@ -370,8 +399,12 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
     reference: scopeReference({ unit: entry.unit, bootId: entry.bootId }),
   })
 
+  const letLedgerGo = async (scope: string): Promise<void> => {
+    if (await scopeLedgers.letGo(scope, () => occupied(scope) > 0, reread)) startPolling()
+  }
+
   const recordStop = async (entry: Entry, status: StopStatus): Promise<boolean> => {
-    const ledger = entry.ledger ?? scopeLedgers.get(entry.scope)
+    const ledger = entry.ledger ?? scopeLedgers.of(entry.scope)
     if (ledger === undefined) return true
     try {
       return (await ledger.stopped(entry.key, status)) === 'recorded'
@@ -395,6 +428,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       if (reading.status === 'confirmed' && recorded) {
         entries.delete(entry.key)
         await removeMarker(entry)
+        void letLedgerGo(entry.scope)
       }
       return reading.status
     })().finally(() => {
@@ -492,9 +526,10 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
   ): Promise<readonly ManagedResource[]> => {
     await ready()
     const own = ofScope(scope).filter(entry => entry.state !== 'reserved')
-    const view = ledger ?? scopeLedgers.get(scopeDigest(scope))
+    const view = ledger ?? scopeLedgers.of(scopeDigest(scope))
     for (const entry of own) entry.ledger ??= view
     await Promise.all(own.map(entry => stop(entry)))
+    void letLedgerGo(scopeDigest(scope))
     return own.filter(entry => entries.has(entry.key)).map(resourceOf)
   }
 
@@ -506,30 +541,15 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       const owner = tenantText(tenant)
       if (owner === undefined) return 'unavailable'
       if (occupied(digest) >= input.capacityPerScope) return 'capacity'
-      const entry: Entry = {
-        key,
-        scope: digest,
-        tenant: owner,
-        unit: '',
-        bootId: '',
-        origin: '' as OriginRef,
-        generation: '',
-        handedOverAtMs: 0,
-        gatePid: undefined,
-        directory: undefined,
-        state: 'reserved',
-        members: 'unknown',
-        ledger: undefined,
-        output: 'unsupported',
-        stopping: undefined,
-        marker: 'none',
-      }
-      entries.set(key, entry)
+      entries.set(key, reservedEntry(key, digest, owner))
       known.add(key)
       return Object.freeze({
         key,
         abort() {
-          if (entries.get(key)?.state === 'reserved') entries.delete(key)
+          if (entries.get(key)?.state !== 'reserved') return
+          entries.delete(key)
+          known.delete(key)
+          void letLedgerGo(digest)
         },
       })
     },
@@ -608,7 +628,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
     },
     closeScope,
     watchClosure(signal, scope, ledger) {
-      scopeLedgers.set(scopeDigest(scope), ledger)
+      scopeLedgers.watch(scopeDigest(scope), signal, ledger)
       if (signal.aborted) {
         void closeScope(scope)
         return
