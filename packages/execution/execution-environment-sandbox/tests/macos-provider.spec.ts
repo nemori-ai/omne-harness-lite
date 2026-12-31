@@ -89,6 +89,17 @@ describe('a command in the sandbox', { skip: process.platform !== 'darwin' }, ()
     expect(await says(`cat ${w.ssh}/id_ed25519`)).toContain('Operation not permitted')
   })
 
+  it('tells every program the certificates this system trusts, those it asks its service for as well', async () => {
+    const from = '/System/Library/Keychains/SystemRootCertificates.keychain'
+    const trusted = execFileSync('security', ['find-certificate', '-a', '-p', from])
+      .toString()
+      .trim()
+    expect((await w.once('cat "$SSL_CERT_FILE"', { read: w.work, write: w.work })).said).toBe(
+      trusted,
+    )
+    expect((await w.once('echo a >> "$SSL_CERT_FILE" || echo no')).said).toContain('no')
+  })
+
   it('hides a secret that is a link where it really is, and shows the settings that are one', async () => {
     const kept = join(w.home, 'dotfiles')
     await mkdir(join(kept, 'aws'), { recursive: true })
@@ -107,7 +118,7 @@ describe('a command in the sandbox', { skip: process.platform !== 'darwin' }, ()
   it('tells of a failed command what the system refused it', async () => {
     const told = async (script: string) => {
       // On a machine that is busy the log comes late, and then it says that it did not see.
-      for (let turn = 0; turn < 8; turn += 1) {
+      for (let turn = 0; turn < 30; turn += 1) {
         const { outcome } = await w.once(script)
         if (outcome.confinement?.denied.kind === 'seen') return outcome.confinement.denied
       }

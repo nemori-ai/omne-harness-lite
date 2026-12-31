@@ -4,6 +4,8 @@ export type SandboxPlaces = Readonly<{
   temporary: string
   /** Shared by the sandboxes of a tenant; null: nothing is kept between two of them. */
   cache: string | null
+  /** The service that checks certificates fetches addresses they name, so nothing here may ask it: a file tells instead. */
+  roots: string
 }>
 
 /** Where programs put what they download: their own places in the home cannot be written. */
@@ -62,14 +64,12 @@ const PATIENCE: Variables = {
   pnpm_config_fetch_retry_maxtimeout: '2000',
   YARN_HTTP_RETRY: '1',
   YARN_HTTP_TIMEOUT: '60000',
-  // The service that checks certificates fetches addresses they name, so nothing here may ask it.
-  SSL_CERT_FILE: '/etc/ssl/cert.pem',
   GIT_TERMINAL_PROMPT: '0',
 }
 
 /** What every program in here needs, whatever was asked for. */
 export const enforcedVariables = (
-  { temporary, cache }: SandboxPlaces,
+  { temporary, cache }: Omit<SandboxPlaces, 'roots'>,
   door: number | null,
 ): Variables => ({
   TMPDIR: `${temporary}/`,
@@ -84,4 +84,9 @@ export const sandboxVariables = (
   asked: Variables,
   places: SandboxPlaces,
   door: number | null,
-): Variables => ({ ...PATIENCE, ...asked, ...enforcedVariables(places, door) })
+): Variables => ({
+  ...PATIENCE,
+  SSL_CERT_FILE: places.roots,
+  ...asked,
+  ...enforcedVariables(places, door),
+})

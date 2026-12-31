@@ -26,6 +26,8 @@ export interface SandboxBackend {
   /** Its own places, which the rules of every sandbox count in: out of sight, and written beside the temporary directory. */
   readonly hidden: readonly HiddenPlace[]
   readonly own: readonly string[]
+  /** A file of the certificates to trust, readable in every sandbox. */
+  readonly roots: string
   temporaryOf(slot: number): string
   clear(slot: number): Promise<void>
   /** The confined ones among these processes, each with the slot of these it runs in; null: in none of them. */
