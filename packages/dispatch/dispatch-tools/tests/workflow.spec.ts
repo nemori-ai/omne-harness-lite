@@ -194,6 +194,8 @@ describe('the nodes a workflow has (C305)', () => {
       'chat',
       'decide',
       'generate',
+      'embed',
+      'rerank',
       'agent',
       'workflow',
       'finish',

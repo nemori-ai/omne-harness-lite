@@ -11,6 +11,7 @@ import type {
   EmbeddingRequest,
   Embeddings,
   EmbeddingSpace,
+  EmbeddingsShown,
   ModelFailure,
   ModelProfile,
   NamedEmbedding,
@@ -50,6 +51,7 @@ describe('the calls that read items', () => {
   it('give vectors with the space they stand in, one an item or a list an item, and never both', () => {
     expectTypeOf<Embeddings['space']>().toEqualTypeOf<EmbeddingSpace>()
     expectTypeOf<Embeddings['form']>().toEqualTypeOf<EmbeddingForm>()
+    expectTypeOf<EmbeddingsShown>().not.toHaveProperty('vectors')
     type Single = Extract<Embeddings, { form: 'single' }>
     type Many = Extract<Embeddings, { form: 'many' }>
     expectTypeOf<Single['vectors'][number]>().toEqualTypeOf<PackedVector>()

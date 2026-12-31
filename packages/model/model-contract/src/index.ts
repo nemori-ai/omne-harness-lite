@@ -105,6 +105,7 @@ export {
   NAMED_CALL_PARAMETERS,
   type ConversationRequest,
 } from './named-call-parameters.ts'
+export { embeddingsShown, type EmbeddingsShown } from './embeddings-shown.ts'
 export type * from './named-call.ts'
 export {
   askedParameters,

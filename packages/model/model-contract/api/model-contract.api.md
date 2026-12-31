@@ -77,6 +77,7 @@
 - `EmbeddingRequest` · `root.d.ts`
 - `EmbeddingSpace` · `embedding-call.d.ts`
 - `Embeddings` · `embedding-call.d.ts`
+- `EmbeddingsShown` · `embeddings-shown.d.ts`
 - `FixedModelRequest` · `root.d.ts`
 - `FollowUp` · `cache-account.d.ts`
 - `ForeignThinking` · `profile.d.ts`
@@ -340,6 +341,7 @@
 - `embeddingProblems` · `embedding-call.d.ts`
 - `embeddingsBlock` · `embedding-call.d.ts`
 - `embeddingsOf` · `embedding-call.d.ts`
+- `embeddingsShown` · `embeddings-shown.d.ts`
 - `encodeModelInvocationRef` · `reference.d.ts`
 - `encodeModelOutputV1` · `model-output-v1.d.ts`
 - `faultIsTransient` · `result.d.ts`
@@ -1948,6 +1950,28 @@ export interface ModelEmbeddingPreparation<P> {
 }
 ```
 
+## 声明文件 `embeddings-shown.d.ts`
+
+```ts
+import type { Embeddings } from './embedding-call.ts';
+export type EmbeddingsShown = Readonly<{
+    space: string;
+    dimensions: number;
+    items: number;
+}> & (Readonly<{
+    closest: readonly Readonly<{
+        items: readonly [
+            number,
+            number
+        ];
+        similarity: number;
+    }>[];
+}> | Readonly<{
+    vectorsOfEach: readonly number[];
+}>);
+export declare function embeddingsShown(embeddings: Embeddings): EmbeddingsShown;
+```
+
 ## 声明文件 `equality-digest.d.ts`
 
 ```ts
@@ -2175,6 +2199,7 @@ export { growingContentOf, readGrowingContent } from './call-surface.ts';
 export type * from './decision-call.ts';
 export { DECISION_REPRESENTATION, decisionAnswersBlock, decisionAnswersOf, judgeDecisionAsk, } from './decision-call.ts';
 export { CONVERSATION_REQUEST_PARAMETERS, DECISION_GUIDANCE, NAMED_CALL_PARAMETERS, type ConversationRequest, } from './named-call-parameters.ts';
+export { embeddingsShown, type EmbeddingsShown } from './embeddings-shown.ts';
 export type * from './named-call.ts';
 export { askedParameters, formNamedChat, formNamedDecision, formNamedEmbedding, formNamedGeneration, formNamedLive, formNamedRerank, namedCallEnd, namedCallProducts, namedCallReply, } from './named-call.ts';
 export { outputMisfit, outputSchemaDefect, outputValueOf, readOutputSchema, } from './output-schema.ts';

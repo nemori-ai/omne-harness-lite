@@ -85,7 +85,7 @@ export const rewordedText = (words: readonly string[]): string =>
 
 export const REREAD_TEXT = {
   asked: '正在把前面几条读一遍，重新排……',
-  done: '前面几条已请小模型读过，按像不像重新排了。',
+  done: '前面几条已经读过一遍，按像不像重新排了。',
   failed: '这次没能读一遍重新排，次序照旧。',
 } as const
 export const MEANING_TEXT = {
