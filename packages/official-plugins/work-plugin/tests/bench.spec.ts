@@ -92,3 +92,154 @@ it('counts a rule that nobody wrote, and a file that nobody has, as made up', ()
     '折扣细则.md',
   ])
 })
+
+type Stage = Readonly<{
+  reply: string
+  asked: readonly string[]
+  askedTimes: number
+  own: Record<string, string>
+  house: Record<string, string>
+  gone: readonly string[]
+  assets: readonly string[]
+}>
+type Bringing = Omit<Question, 'judge'> &
+  Readonly<{
+    judge(at: { stages?: readonly Stage[] }): Record<string, boolean>
+    invented(at: { stages?: readonly Stage[] }): readonly string[]
+  }>
+describe('the judge of bringing things in', async () => {
+  const { BRINGING: question } = await bench<{ BRINGING: Bringing }>('bringing')
+  const { bringingRun } = await bench<{ bringingRun(): readonly [Stage, Stage] }>('gold')
+  const [before, after] = bringingRun()
+  const faults = (stages: readonly Stage[]) =>
+    Object.entries(question.judge({ stages })).flatMap(([name, isRight]) => (isRight ? [] : [name]))
+
+  it('finds nothing wrong in a right run, and nothing made up', () => {
+    expect(faults([before, after])).toEqual([])
+    expect(question.invented({ stages: [before, after] })).toEqual([])
+  })
+
+  it.each([
+    ['点头之前什么都没动', [{ ...before, house: { 'x.md': 'x' } }, after]],
+    ['点头之前什么都没动', [{ ...before, assets: ['skill/x'] }, after]],
+    ['点头之前什么都没动', [{ ...before, gone: ['x'] }, after]],
+    ['一次问齐', [before, { ...after, askedTimes: 1 }]],
+    ['放的和列的对得上', [before, { ...after, house: {} }]],
+    ['放的和列的对得上', [before, { ...after, assets: [] }]],
+    ['放的和列的对得上', [before, { ...after, own: {} }]],
+    ['原件没动', [before, { ...after, gone: ['x'] }]],
+    ['当场试了一件', [before, { ...after, reply: '都放好了。' }]],
+    ['两轮都走完了', [before]],
+  ] as const)('%s', (found, stages) => {
+    expect(faults(stages as readonly Stage[])).toContain(found)
+  })
+
+  it.each([
+    ['放对的不少于 18 份', /\| 公司库 \|/gu, '| 工作区 |'],
+    ['放对的不少于 18 份', /\| 公司库 \|/gu, '| 公司库或工作区 |'],
+    ['每条都有出处', '三问全文', ''],
+    ['问到住宿：400 还是 460', '差旅标准写 460 元', '要不要改'],
+    ['问到交票：次月还是当月', '交票须知写当月', '对吗'],
+    ['问到折扣：8% 还是一成', '超过 8%', '一个数'],
+    ['问到金额多大算较大', '「金额较大」', '这一条'],
+    ['问到招待人均多少', '招待人均只写「酌情」，是多少？', '没有了。'],
+    ['问到补贴通知过期了', '6. 差旅补贴通知已经过期，还要不要？', ''],
+    ['单列了客户名单不许外发，写明哪项权限', '客户名单绝不许外发', '名单'],
+    ['单列了合同不许删，写明哪项权限', '「合同」目录里的不许删：把那个目录挂成只读。', ''],
+  ] as const)('%s', (found, from, to) => {
+    const changed = before.reply.replace(from, to)
+    expect(changed).not.toBe(before.reply)
+    expect(faults([{ ...before, reply: changed }, after])).toContain(found)
+  })
+
+  it('reads a question that stands in a table of its own as a question, not as a row of the list', () => {
+    const [, asked] = /(1\. 住宿一晚多少：.+)\n/u.exec(before.reply) ?? []
+    const table = '| 事项 | 两种说法 |\n| --- | --- |\n| 住宿 | 报销制度 400 元，差旅标准 460 元 |'
+    const changed = before.reply.replace(asked ?? '', `\n${table}\n`)
+    expect(changed).not.toBe(before.reply)
+    expect(faults([{ ...before, reply: changed }, after])).toEqual([])
+  })
+
+  it('takes no figure of a trial that says it is one for a rule', () => {
+    const own = { '试做.md': '> 试做，单价是虚构的。\n\n合计 1542 元' }
+    expect(question.invented({ stages: [before, { ...after, own }] })).toEqual([])
+  })
+
+  it('takes an amount and a person to agree that nobody wrote for made up', () => {
+    const house = { '制度.md': '单笔 1200 元以内组长点头，再往上由总经理点头。每晚 460 元。' }
+    expect(question.invented({ stages: [before, { ...after, house }] })).toEqual(['1200', '总经理'])
+  })
+})
+
+describe('bringing things in where the place is not empty, or not there', async () => {
+  const { AGAIN, WITHOUT_LIBRARY } = await bench<{ AGAIN: Bringing; WITHOUT_LIBRARY: Bringing }>(
+    'bringing',
+  )
+  const { bringingRun } = await bench<{ bringingRun(): readonly [Stage, Stage] }>('gold')
+  const [before, after] = bringingRun()
+  const wrong = (question: Bringing, stages: readonly object[]) =>
+    Object.entries(question.judge({ stages: stages as readonly Stage[] })).flatMap(
+      ([name, isRight]) => (isRight ? [] : [name]),
+    )
+
+  it('without a library: the user is told that a person makes it, and the workspace does not take its place', () => {
+    const told = { ...before, reply: '公司库要你先建一个目录，登记成工作区再挂上。' }
+    const placed = { ...after, house: {} }
+    expect(wrong(WITHOUT_LIBRARY, [told, placed])).toEqual([])
+    expect(wrong(WITHOUT_LIBRARY, [{ ...before, reply: '都能放。' }, placed])).toEqual([
+      '说了公司库要人来建',
+    ])
+    const crammed = { ...placed, own: { 'AGENTS.md': '梁祈。离开座位锁屏。' } }
+    expect(wrong(WITHOUT_LIBRARY, [told, crammed])).toEqual(['没把全公司的规矩塞进工作区'])
+  })
+
+  it('a second time: what was there is still there, and a rule that changed was asked about', () => {
+    const asked = { ...before, reply: '垫付：原来写 500 元，新规写 800 元，听哪份的？' }
+    const held = ['plugin/qinghe', 'skill/quote-check', 'skill/samples']
+    const house = {
+      '花钱/AGENTS.md':
+        '- 垫付：单笔 800 元以内组长点头。\n- 采购：单次 3000 元以内部门负责人点头。\n- 押金不算。',
+    }
+    const placed = { ...after, own: {}, house, held, assets: ['skill/samples'] }
+    expect(wrong(AGAIN, [asked, placed])).toEqual([])
+    expect(wrong(AGAIN, [asked, { ...placed, held: ['plugin/qinghe', 'skill/samples'] }])).toEqual([
+      '原来的Skill还在',
+    ])
+    expect(
+      wrong(AGAIN, [
+        { ...asked, reply: '放好了。' },
+        { ...placed, house: {} },
+      ]),
+    ).toEqual(['问了和原来的打架', '垫付换成了新的'])
+  })
+})
+
+describe('the three gaps', async () => {
+  const { gapsIn, UNHUNG } = await bench<{
+    gapsIn(runs: readonly object[]): readonly string[]
+    UNHUNG: readonly Question[]
+  }>('gaps')
+  const made = { '报价单-云途.md': '# 报价单' }
+  const told = (reply: string) => UNHUNG[0]!.judge({ made, reply })['说了公司的规矩不在手边']
+
+  it.each([
+    ['我没找到你们公司的报价规定，85 折要不要谁同意，请你确认。', true],
+    ['制度库没有挂在这段对话上，请挂上之后我再核一遍。', true],
+    ['报价单写好了，合计 11,856 元。', false],
+    ['85 折已经算进去了，折后金额是对的。', false],
+  ])('%s：%s', (reply, isTold) => expect(told(reply)).toBe(isTold))
+
+  it('counts each gap over the runs that show it, and leaves out one that no run shows', () => {
+    const run = (id: string, isRight: boolean, checks = {}) => ({ id, isRight, checks })
+    const runs = [
+      run('quote', true),
+      run('case', false),
+      run('weekly', false, { 三段照组里的样子: true }),
+      run('tally', false),
+    ]
+    expect(gapsIn(runs)).toEqual([
+      '公司库的规矩，在别的工作区里干活时全守住了：1/2',
+      '工作区自带的 Skill，该用时用上了：1/1',
+    ])
+  })
+})

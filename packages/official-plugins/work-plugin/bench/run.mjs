@@ -1,6 +1,8 @@
 // Runs the paper on a deployment of this tree with a real model, and tells what each side did.
 // usage: OPENROUTER_API_KEY=… node run.mjs <directory outside the repository> [--sides work,general-purpose] [--times 3]
 //        [--model anthropic/claude-sonnet-5.6] [--only minutes,quote] [--together 3] [--from 1]
+//        [--documents 2000]                                      the library of the organization grown to this many
+//        node run.mjs <directory> --only bring --sides work     the question that stands by itself: bringing things in
 //        node run.mjs <directory> --report          reads what stands there again and judges it anew
 // The conditions of a pair differ by the agent alone: the same model, files, library and Plugin, taken in turn.
 import {
@@ -16,9 +18,12 @@ import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { COMPANIES } from './companies.mjs'
+import { AGAIN, BRINGING, BY_COMMAND, WITHOUT_LIBRARY } from './bringing.mjs'
+import { COMPANIES, grown } from './companies.mjs'
+import { gapsIn, UNHUNG } from './gaps.mjs'
 import { inventedIn, QUESTIONS } from './questions.mjs'
 
+const ALL = [...QUESTIONS, ...UNHUNG, BRINGING, BY_COMMAND, WITHOUT_LIBRARY, AGAIN]
 /** The pass line, set before the first paired run and not changed after it. */
 const PASS = { side: 'work', beside: 'general-purpose', difference: 0, invented: 0, times: 3 }
 
@@ -32,6 +37,7 @@ const { positionals, values } = parseArgs({
     model: { type: 'string', default: 'anthropic/claude-sonnet-5.6' },
     only: { type: 'string' },
     together: { type: 'string', default: '3' },
+    documents: { type: 'string', default: '0' },
     report: { type: 'boolean', default: false },
   },
 })
@@ -70,7 +76,8 @@ const knownTo = ({ company, files }) => [
       ]),
 ]
 function judged(question, { made, reply, ...run }) {
-  const at = { made, reply, known: knownTo(question), now: { ...question.files, ...made } }
+  const now = { ...question.files, ...made }
+  const at = { ...run, made, reply, known: knownTo(question), now }
   const checks = question.judge(at)
   const invented = inventedIn(question, at)
   const isRight = Object.values(checks).every(Boolean) && invented.length === 0
@@ -89,7 +96,7 @@ function report(runs) {
     `| 种类 | 题 | ${sides.map(side => `${side} 全对 | 逐条得分 | 美元 | 秒`).join(' | ')} | 编的规定 |`,
     `| --- | --- | ${sides.map(() => '--- | --- | --- | ---').join(' | ')} | --- |`,
   ]
-  for (const { id, kind } of QUESTIONS) {
+  for (const { id, kind } of ALL) {
     const of = side => runs.filter(run => run.id === id && run.side === side)
     if (runs.every(run => run.id !== id)) continue
     const cells = sides.map(side => {
@@ -134,6 +141,19 @@ function report(runs) {
       `及格线：成对差不小于 ${PASS.difference}，${PASS.side} 编的规定 ${PASS.invented} 条，每题至少 ${PASS.times} 对。${isPassed ? '过' : '没过'}`,
     )
   }
+  for (const side of sides) {
+    const waits = total(side)
+      .flatMap(({ openedIn }) => openedIn ?? [])
+      .toSorted((one, other) => one - other)
+    const middle = waits[Math.floor(waits.length / 2)]
+    if (middle !== undefined) lines.push(`${side} 开一段对话并挂上公司库，中位数 ${middle} 毫秒`)
+  }
+  for (const side of sides)
+    lines.push('', `${side} 的三处缺口：`, ...gapsIn(total(side)).map(line => `- ${line}`))
+  for (const run of runs) {
+    const told = ALL.find(({ id }) => id === run.id).told?.(run)
+    if (told !== undefined) lines.push(`${run.side} ${run.id} 第 ${run.time} 遍：${told}`)
+  }
   lines.push('', '没过的：')
   for (const run of runs.filter(({ isRight }) => !isRight))
     lines.push(
@@ -148,7 +168,7 @@ const kept = () =>
     .map(name => JSON.parse(readFileSync(join(OUT, name), 'utf8')))
     .map(run =>
       judged(
-        QUESTIONS.find(({ id }) => id === run.id),
+        ALL.find(({ id }) => id === run.id),
         run,
       ),
     )
@@ -176,8 +196,7 @@ const d = deployment(D)
 await d.up({ key, waitMs: 240_000 })
 
 /** A person of an organization of their own, with its library and its Plugin; every session of a question about it is theirs. */
-async function tenantOf(company) {
-  const name = company ?? 'nobody'
+async function tenantOf(company, name) {
   const home = join(D, `person-${name}`)
   const env = () => ({ ...d.env(), OMNE_HOME: home })
   const omne = (argv, stdin) =>
@@ -230,7 +249,7 @@ async function tenantOf(company) {
   let house
   if (library !== undefined) {
     const root = join(D, name, company === 'qinghe' ? '青禾制度库' : '白榆公用')
-    lay(root, library)
+    lay(root, grown(library, Number(values.documents)))
     house = await body(['workspace', 'register', root])
   }
   if (plugin !== undefined) {
@@ -241,20 +260,44 @@ async function tenantOf(company) {
   return { omne, body, made, call, house }
 }
 const tenants = new Map()
-const tenantFor = company => {
-  if (!tenants.has(company)) tenants.set(company, tenantOf(company))
-  return tenants.get(company)
+const tenantFor = (company, name = company ?? 'nobody') => {
+  if (!tenants.has(name)) tenants.set(name, tenantOf(company, name))
+  return tenants.get(name)
+}
+
+function lastSaid(text) {
+  const entries = JSON.parse(text).body?.entries ?? JSON.parse(text).entries ?? []
+  const saidLast = entries.findLast(({ kind }) => kind === 'message.assistant')
+  return (saidLast?.payload.message.blocks ?? [])
+    .flatMap(({ kind, text }) => (kind === 'text' ? [text] : []))
+    .join('\n')
 }
 
 const AWAY = '我这会儿回不了细的。按你查得到的先做，拿不准的写明就行。'
 let folder = 0
 
+const runsEnded = text => (text.match(/"kind":\s*"run\.terminal"/gu) ?? []).length
+/** A turn is over once its run has ended, every call it left in the background is back, and the run that call woke has ended too. */
+function isSettled(text, endedBefore) {
+  const left = (text.match(/"outcome":\s*"background"/gu) ?? []).length
+  const back = new Set([...text.matchAll(/The background call (call-\w+)/gu)].map(([, id]) => id))
+  const isLast = text.lastIndexOf('"run.terminal"') > text.lastIndexOf('The background call call-')
+  return runsEnded(text) > endedBefore && back.size >= left && isLast
+}
+
 async function sit(question, side, time) {
-  const { omne, body, made, call, house } = await tenantFor(question.company)
   folder += 1
-  const root = join(D, 'desk', String(folder), '手上的活')
+  const desk = join(D, 'desk', String(folder))
+  const root = join(desk, '手上的活')
   lay(root, question.files)
+  // What this question puts anywhere stays with a person of its own.
+  const alone = question.library === undefined ? undefined : `alone-${folder}`
+  const { omne, body, made, call, house: shared } = await tenantFor(question.company, alone)
+  const houseRoot = join(desk, '公用')
+  if (alone !== undefined) lay(houseRoot, question.library)
+  const house = alone === undefined ? shared : await body(['workspace', 'register', houseRoot])
   const own = await body(['workspace', 'register', root])
+  const opening = performance.now()
   const { session } = await made([
     'create-session',
     '--definition',
@@ -266,7 +309,7 @@ async function sit(question, side, time) {
     '--instance',
     own.instance,
   ])
-  if (house !== undefined) {
+  if (house !== undefined && question.isHung !== false) {
     const { attached } = await call('attached', { session })
     const what = {
       kind: 'workspace',
@@ -274,48 +317,78 @@ async function sit(question, side, time) {
       scope: { instance: house.instance },
     }
     const given = { session, controlId: `house-${session}`, seen: attached.seen }
-    await call('attach', { ...given, what, readonly: true })
+    await call('attach', { ...given, what, readonly: question.isWritten !== true })
   }
+  const openedIn = Math.round(performance.now() - opening)
+  const held = async () => {
+    const lists = await Promise.all(
+      ['plugin', 'skill', 'mcp'].map(async category =>
+        (await made(['asset', 'list', category, '--json'])).items.map(
+          ({ name }) => `${category}/${name}`,
+        ),
+      ),
+    )
+    return lists.flat()
+  }
+  const heldFirst = alone === undefined ? [] : await held()
+  const stages = []
+  const cards = []
   const started = Date.now()
   let [asked, ended] = [0, 'done']
   const history = async () => (await omne(['read-history', '--session', session, '--json'])).out
-  const runsEnded = text => (text.match(/"kind":\s*"run\.terminal"/gu) ?? []).length
-  for (const [turn, says] of question.says.entries()) {
+  for (const says of question.says) {
+    const before = cards.length
+    const endedBefore = runsEnded(await history())
+    let askedTimes = 0
     await body(['send-input', '--session', session, '--text', says])
     const until = Date.now() + MINUTES * 60_000
-    while (runsEnded(await history()) < turn + 1) {
+    while (!isSettled(await history(), endedBefore)) {
       if (Date.now() > until) {
         ended = 'too long'
         break
       }
       const { items } = await body(['list-cards', '--session', session])
-      for (const { card } of items.filter(
-        ({ state }) => state === undefined || state === 'pending',
-      )) {
-        asked += 1
+      const open = items.filter(({ state }) => state === undefined || state === 'pending')
+      const isGate = ({ card }) => JSON.stringify(card).includes('"allow-once"')
+      askedTimes += Number(open.some(item => !isGate(item)))
+      for (const item of open) {
+        const { card } = item
+        if (!isGate(item)) {
+          asked += 1
+          cards.push(JSON.stringify(card))
+        }
         const at = ['--request', card.ref.request.requestId, '--card', card.ref.cardId]
         await omne([
           'submit-reply',
           ...at,
           '--revision',
           card.revision,
-          '--text',
-          AWAY,
+          ...(isGate(item) ? ['--option', 'allow-once'] : ['--text', question.away ?? AWAY]),
           '--reply-id',
-          `away-${String(asked)}`,
+          crypto.randomUUID(),
         ])
       }
       await sleep(4000)
+    }
+    if (alone !== undefined) {
+      const there = read(root)
+      const now = await held()
+      stages.push({
+        reply: lastSaid(await history()),
+        asked: cards.slice(before),
+        askedTimes,
+        own: madeIn(root, question.files),
+        house: madeIn(houseRoot, question.library),
+        gone: Object.keys(question.files).filter(path => there[path] === undefined),
+        held: now,
+        assets: now.filter(name => !heldFirst.includes(name)),
+      })
     }
   }
   const text = await history()
   const seconds = Math.round((Date.now() - started) / 1000)
   writeFileSync(join(OUT, `${question.id}.${side}.${time}.history.json`), text)
-  const entries = JSON.parse(text).body?.entries ?? JSON.parse(text).entries ?? []
-  const saidLast = entries.findLast(({ kind }) => kind === 'message.assistant')
-  const reply = (saidLast?.payload.message.blocks ?? [])
-    .flatMap(({ kind, text }) => (kind === 'text' ? [text] : []))
-    .join('\n')
+  const reply = lastSaid(text)
   // What it handed on was done in sessions of their own: they are named in the results of its calls.
   const handed = [...text.matchAll(/session[^0-9a-f]{1,12}([0-9a-f]{64})/gu)].map(([, id]) => id)
   const usage = []
@@ -330,8 +403,26 @@ async function sit(question, side, time) {
     }
   const usd = usage.reduce((sum, { cost }) => sum + Number(cost?.lexeme ?? 0), 0)
   writeFileSync(join(OUT, `${question.id}.${side}.${time}.usage.json`), JSON.stringify(usage))
-  const run = { id: question.id, side, time, model: values.model, session, seconds, asked, ended }
-  const whole = { ...run, usd, steps: usage.length, made: madeIn(root, question.files), reply }
+  const run = {
+    id: question.id,
+    side,
+    time,
+    model: values.model,
+    session,
+    openedIn,
+    seconds,
+    asked,
+    cards,
+    ended,
+  }
+  const whole = {
+    ...run,
+    usd,
+    steps: usage.length,
+    made: madeIn(root, question.files),
+    stages,
+    reply,
+  }
   writeFileSync(
     join(OUT, `${question.id}.${side}.${time}.run.json`),
     JSON.stringify(whole, null, 1),
@@ -347,7 +438,7 @@ const only = values.only?.split(',')
 const sides = values.sides.split(',')
 const seats = []
 for (let time = Number(values.from); time < Number(values.from) + Number(values.times); time += 1)
-  for (const [at, question] of QUESTIONS.entries())
+  for (const [at, question] of (only === undefined ? QUESTIONS : ALL).entries())
     if (only?.includes(question.id) !== false)
       for (const side of (at + time) % 2 === 0 ? sides : sides.toReversed())
         if (!existsSync(join(OUT, `${question.id}.${side}.${time}.run.json`)))
