@@ -59,7 +59,15 @@ export type ToolCallAction =
       carrier: Readonly<{ name: string; definition: Adoption; gate: ToolActionGate }>
       target: ToolActionTarget
     }>
-  | Readonly<{ kind: 'argument-error'; gate: ToolActionGate; field: string; reason: string }>
+  | Readonly<{
+      kind: 'argument-error'
+      gate: ToolActionGate
+      field: string
+      reason: string
+      under?: ToolGate
+      capability?: ToolCapabilityIdentity
+      target?: ToolActionTarget
+    }>
   | Readonly<{ kind: 'nowhere'; why: string }>
 /** Answered before the call is made, for the exact definition the caller judges. */
 export interface ToolActionResolution<P> {

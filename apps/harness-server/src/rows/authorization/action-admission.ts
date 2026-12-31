@@ -7,7 +7,12 @@ import {
   type AdmissionInput,
 } from '@omne-harness/authorization'
 import { succeed } from '@omne-harness/operation-result'
-import type { ReleaseTarget, ToolActionGate, ToolGate } from '@omne-harness/tool-contract'
+import type {
+  ReleaseTarget,
+  ToolActionGate,
+  ToolActionTarget,
+  ToolGate,
+} from '@omne-harness/tool-contract'
 import type {
   ActionResolution,
   ToolCallLabeling,
@@ -36,7 +41,7 @@ import {
   type ToolPermissionAction,
   type ToolPermissionCheck,
 } from './current-tool-permission.ts'
-import type { AdmittedAction, AdmittedTarget } from './admitted-targets.ts'
+import type { AdmittedAction, CarriedTarget } from './admitted-targets.ts'
 import { agentActionConsumer } from './authorization-facts.ts'
 
 type Request = Parameters<ActionAdmission<unknown>['admit']>[0]
@@ -44,6 +49,7 @@ export type AdmissionReader = () => AdmissionCheck | undefined
 export type ToolPermissionReader = () => ToolPermissionCheck | undefined
 export type ResolutionReader = () => ActionResolution | undefined
 export type { AuthorizationWriter } from './answer-effects.ts'
+type Remember = (action: AdmittedAction, target: CarriedTarget | null) => void
 type Readers = Readonly<{
   warn?: (line: string) => void
   readAdmission: AdmissionReader
@@ -55,7 +61,7 @@ type Readers = Readonly<{
   /** The tenant's own setting of a gate; absent, the deployment gives no lasting option. */
   readPicks?: () => TenantPicks | undefined
   readDenials?: () => SessionDenials | undefined
-  carried?: (action: AdmittedAction, target: AdmittedTarget | null) => void
+  carried?: Remember
 }>
 
 function unavailable(diagnostic: string): AdmissionDecision {
@@ -129,24 +135,41 @@ async function judgedOf(
   if ('failure' in resolved) return unavailable('the action could not be resolved now')
   const action = resolved.ok
   if (action.kind === 'nowhere') return nowhere(action.why, own)
+  const performs = {
+    ...own,
+    ...(action.kind !== 'carried' && action.capability !== undefined
+      ? { capability: action.capability }
+      : {}),
+  }
   if (action.kind === 'own')
     return [
-      ...bottomOf(
-        { ...own, ...(action.capability && { capability: action.capability }) },
-        action.under,
-      ),
+      ...bottomOf(performs, action.under),
       {
-        ...own,
-        ...(action.capability === undefined ? {} : { capability: action.capability }),
+        ...performs,
         gate: action.gate,
         ...(action.target === undefined ? {} : { target: action.target }),
       },
     ]
   const made = { work: input.execution, position: input.action }
-  carried?.(made, action.kind === 'carried' ? action.target : null)
   // A call that performs no action is judged as a carrier: it answers the argument error itself.
-  if (action.kind === 'argument-error') return [{ ...own, gate: action.gate, carrier: true }]
+  if (action.kind === 'argument-error') {
+    const { target, under } = action
+    carried?.(made, target === undefined ? null : { ...target, malformed: true })
+    const named = target === undefined ? [] : gatesOfTarget(own, target).map(nothingDone)
+    return [
+      ...bottomOf(performs, under),
+      ...named,
+      { ...performs, gate: action.gate, carrier: true },
+    ]
+  }
   const { target } = action
+  carried?.(made, target)
+  return [{ ...own, gate: action.carrier.gate, carrier: true }, ...gatesOfTarget(own, target)]
+}
+
+const nothingDone = (gate: Judged): Judged => ({ ...gate, carrier: true })
+
+function gatesOfTarget(own: Omit<Judged, 'gate'>, target: ToolActionTarget): Gates {
   const performed = {
     capability: target.capability ?? toolCapability(target.definition.name),
     definition: target.definition,
@@ -154,7 +177,6 @@ async function judgedOf(
     carried: { definition: own.definition, effectiveArguments: own.effectiveArguments },
   }
   return [
-    { ...own, gate: action.carrier.gate, carrier: true },
     ...bottomOf(performed, target.under),
     {
       ...performed,

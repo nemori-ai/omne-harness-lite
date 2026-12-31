@@ -7,6 +7,7 @@ import {
   newScratch,
   operatorLayer,
   runOmne,
+  savedLoginId,
   savedLoginProof,
   savedTenant,
   startServer,
@@ -21,6 +22,7 @@ const PASSWORDS = {
   alice: 'alice-pw-MARKER-1a2b',
   bob: 'bob-pw-MARKER-3c4d',
   carol: 'carol-pw-MARKER-5e6f',
+  dave: 'dave-pw-MARKER-7a8b',
 } as const
 const TEAM_NAME = 'k10-team'
 const DEFAULT_TEAM_MODEL = 'default-team'
@@ -130,6 +132,8 @@ export async function runIdentityFlow(): Promise<FlowRecord> {
       alice: join(scratch.base, 'home-alice'),
       bob: join(scratch.base, 'home-bob'),
       carol: join(scratch.base, 'home-carol'),
+      dave: join(scratch.base, 'home-dave'),
+      daveApp: join(scratch.base, 'home-dave-app'),
     }
 
     const writeLayer = (name: string, idleSeconds: number | undefined): string => {
@@ -633,6 +637,46 @@ export async function runIdentityFlow(): Promise<FlowRecord> {
       ['send-input', '--session', sessionId, '--text', 'k10 after logout'],
       denied,
     )
+
+    const loginOfD = async (step: number, where: string, home: string): Promise<string> => {
+      await cli(step, `D logs in ${where}`, home, ['login', '--login-identifier', 'dave'], ok, {
+        credential: PASSWORDS.dave,
+      })
+      must()
+      return savedLoginId(home)
+    }
+    const works = ['create-session', '--definition', 'coding'] as const
+    await cli(14, 'D registers', homes.dave, ['register', '--login-identifier', 'dave'], ok, {
+      credential: PASSWORDS.dave,
+    })
+    must()
+    await loginOfD(14, 'here', homes.dave)
+    const inTheApp = await loginOfD(14, 'in the app', homes.daveApp)
+    await cli(14, 'D works in the app', homes.daveApp, works, ok)
+    must()
+    await cli(
+      14,
+      'D revokes the login of the app from here',
+      homes.dave,
+      ['revoke-login', '--target-login', inTheApp],
+      ok,
+    )
+    await cli(14, 'the next call of the app with its revoked login', homes.daveApp, works, denied)
+    await cli(14, 'D goes on working here', homes.dave, works, ok)
+
+    const again = await loginOfD(15, 'in the app again', homes.daveApp)
+    const staleDave = join(scratch.base, 'home-dave-stale')
+    cpSync(homes.dave, staleDave, { recursive: true })
+    await cli(15, 'D revokes the login here first', homes.dave, ['revoke-login'], ok)
+    must()
+    await cli(
+      15,
+      'the revoked login (copy of the home before logout) revokes the one of the app',
+      staleDave,
+      ['revoke-login', '--target-login', again],
+      denied,
+    )
+    await cli(15, 'the login of the app stands', homes.daveApp, works, ok)
 
     await stop(server)
     server = undefined

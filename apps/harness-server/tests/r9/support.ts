@@ -948,6 +948,14 @@ export function savedLoginProof(home: string): string {
   return state.loginProof
 }
 
+export function savedLoginId(home: string): string {
+  const { loginId } = JSON.parse(readFileSync(join(home, 'login.json'), 'utf8')) as {
+    loginId?: string
+  }
+  if (loginId === undefined) throw new Error('the saved login has no id')
+  return loginId
+}
+
 export function savedTenant(home: string): string {
   const state = JSON.parse(readFileSync(join(home, 'login.json'), 'utf8')) as { tenantId: string }
   return state.tenantId

@@ -219,6 +219,10 @@ function stringMember(value: JsonValue, key: string): string | undefined {
   const found = member(value, key)
   return found?.kind === 'string' ? found.value : undefined
 }
+function itemsOf(value: JsonValue, key: string): readonly JsonValue[] {
+  const found = member(value, key)
+  return found?.kind === 'array' ? found.items : []
+}
 function unionItems(value: JsonValue): readonly JsonValue[] | undefined {
   const union = member(value, 'oneOf') ?? member(value, 'anyOf')
   return union?.kind === 'array' ? union.items : undefined
@@ -342,6 +346,17 @@ function isScalarBranch(item: JsonValue): boolean {
   return COMBINATORS.every(key => member(item, key) === undefined)
 }
 
+function writtenType(schema: JsonValue): string | undefined {
+  const type = stringMember(schema, 'type')
+  if (type !== undefined) return type
+  if (member(schema, 'properties') !== undefined) return 'object'
+  const literal = member(schema, 'const')
+  const [first, ...rest] = literal === undefined ? itemsOf(schema, 'enum') : [literal]
+  if (first !== undefined)
+    return rest.every(({ kind }) => kind === first.kind) ? first.kind : undefined
+  return itemsOf(schema, 'allOf').map(writtenType).find(Boolean)
+}
+
 function compactUnion(
   items: readonly JsonValue[],
   depth: number,
@@ -360,13 +375,8 @@ function compactUnion(
     const mapped = nonNull.map(item => compactSchema(item, depth, depth, inRequired))
     return { kind: 'object', entries: [entry('anyOf', { kind: 'array', items: mapped })] }
   }
-  const kinds = [
-    ...new Set(
-      nonNull
-        .map(item => stringMember(item, 'type'))
-        .filter((kind): kind is string => kind !== undefined),
-    ),
-  ]
+  const kinds = [...new Set(nonNull.map(writtenType))]
+  if (kinds.includes(undefined)) return EMPTY
   return {
     kind: 'object',
     entries: [entry('type', string(kinds.length === 1 ? kinds[0]! : 'string'))],
@@ -462,7 +472,8 @@ function compactSchema(
       entries: [...kept, entry('items', compactSchema(items, depth, maxDepth, inRequired, true))],
     }
   }
-  return kept.length > 0 ? { kind: 'object', entries: kept } : OPEN_OBJECT
+  if (kept.length > 0) return { kind: 'object', entries: kept }
+  return writtenType(value) === 'object' ? OPEN_OBJECT : EMPTY
 }
 
 function hasOptionalFields(form: JsonValue): boolean {

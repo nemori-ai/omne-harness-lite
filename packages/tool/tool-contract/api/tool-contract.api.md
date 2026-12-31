@@ -2972,6 +2972,9 @@ export type ToolCallAction = Readonly<{
     gate: ToolActionGate;
     field: string;
     reason: string;
+    under?: ToolGate;
+    capability?: ToolCapabilityIdentity;
+    target?: ToolActionTarget;
 }> | Readonly<{
     kind: 'nowhere';
     why: string;
