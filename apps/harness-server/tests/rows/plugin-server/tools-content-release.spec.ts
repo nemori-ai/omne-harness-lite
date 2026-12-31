@@ -7,9 +7,11 @@ import { savedTenant } from '../../r9/support.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
+  historyOf,
   onReleaseTree,
   pollUntil,
   toolCallsByRequest,
+  toolLedger,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { expectSameSize, sentPictures } from '../../support/sent-pictures.ts'
@@ -50,6 +52,16 @@ const TOOLS = `export function tools() {
           return { content: [{ kind: 'text', text: 'The picture, late.' }, { kind: 'image', ref: input.picture }] }
         },
       },
+      latesound: {
+        summary: 'Gives a sound after a while.',
+        params,
+        effect: 'read',
+        modalities: ['voice'],
+        run: async input => {
+          await new Promise(resolve => setTimeout(resolve, 5_000))
+          return { content: [{ kind: 'text', text: 'The sound, late.' }, { kind: 'voice', ref: input.picture }] }
+        },
+      },
       inline: {
         summary: 'Shows a picture by its bytes.',
         params,
@@ -61,6 +73,25 @@ const TOOLS = `export function tools() {
   }
 }
 `
+
+/** A WAV of a few samples: a sound nobody has prepared, so its words are not known. */
+function wav(): Uint8Array {
+  const samples = 8
+  const bytes = Buffer.alloc(44 + samples)
+  bytes.write('RIFF', 0)
+  bytes.writeUInt32LE(36 + samples, 4)
+  bytes.write('WAVEfmt ', 8)
+  bytes.writeUInt32LE(16, 16)
+  bytes.writeUInt16LE(1, 20)
+  bytes.writeUInt16LE(1, 22)
+  bytes.writeUInt32LE(8000, 24)
+  bytes.writeUInt32LE(8000, 28)
+  bytes.writeUInt16LE(1, 32)
+  bytes.writeUInt16LE(8, 34)
+  bytes.write('data', 36)
+  bytes.writeUInt32LE(samples, 40)
+  return new Uint8Array(bytes)
+}
 
 // The picture each call names is the one the test set for it.
 const pictures = new Map<string, unknown>()
@@ -178,6 +209,48 @@ describe("a tool of a tenant's plugin that gives back a picture, on the release 
           )
           await expectSameSize(sent!, png, [24, 16])
           expect(requests.at(-1)?.mentions('The picture, late.')).toBe(true)
+        },
+      )
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'a sound of a call that ended after Tools answered comes once, held for the session, though nobody prepared it',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const exitCode = await onReleaseTree(
+        {
+          script,
+          permission: 'bypass-permissions',
+          extraHistoryKinds: ['message.system_reminder'],
+        },
+        async tree => {
+          const mine = mediaClientOf(tree.port, tree.home)
+          const sound = await uploaded(mine.client, mine.tenant, 'late-sound', wav(), 'audio/wav')
+          pictures.set('sound', refOf(sound))
+          const session = await withTools(tree)
+          await sendInput(tree, session, 'call latesound sound')
+          expect(await lastResult(tree, session, 2)).toContain('"kind":"pending"')
+          const outcomes = async () =>
+            (await historyOf(tree, session)).filter(item =>
+              JSON.stringify(item).includes('The sound, late.'),
+            )
+          await pollUntil('the outcome', outcomes, found => found.length > 0)
+          await pollUntil(
+            'its delivery to be over',
+            async () =>
+              toolLedger(tree.storageRoot).filter(({ tasks }) => tasks.includes('deliver')),
+            owed => owed.length === 0,
+          )
+          const [came, ...again] = await outcomes()
+          expect(again).toEqual([])
+          expect(JSON.stringify(came)).toContain(sound.key)
+          await pollUntil(
+            'the model to be told',
+            () => requests.at(-1)?.mentions('The sound, late.') === true,
+            Boolean,
+          )
         },
       )
       expect(exitCode).toBe(0)

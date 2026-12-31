@@ -27,6 +27,7 @@ export type LateOutcome<P> = Access<P> &
     request: string
     said: string
     content: readonly ToolMessageContentBlock[]
+    readBack: string
     wake: boolean
   }>
 /** Answers false when it could not be told now: the outcome is then told again. */
@@ -58,17 +59,18 @@ const isStoppedMark = (record: LedgerRecord | null): boolean =>
   'asker' in record.host.value &&
   record.host.value.asker === 'stopped'
 
-function headOf(stored: StoredForward, { key, value }: Original): string {
+function readBackOf({ key }: Original): string {
+  const params = { kind: 'invocation', reference: key.reference, after: null }
+  return `read it with Tools ${JSON.stringify({ command: 'read_result', params })}.`
+}
+
+function headOf(stored: StoredForward, delivery: Original): string {
   const { definition } = stored.request.availability
   const name = [definition.name, stored.request.command].filter(Boolean).join(' ')
-  const whole = JSON.stringify({
-    command: 'read_result',
-    params: { kind: 'invocation', reference: key.reference, after: null },
-  })
   return [
     `The ${name} call you made through Tools has ended.`,
-    ...(value.original.kind === 'offloaded'
-      ? [`Its whole output is kept and is not shown here: read it with Tools ${whole}.`]
+    ...(delivery.value.original.kind === 'offloaded'
+      ? [`Its whole output is kept and is not shown here: ${readBackOf(delivery)}`]
       : []),
     'What came of it:',
   ].join(' ')
@@ -149,6 +151,7 @@ export async function tellOutcome<P>(
     request: outcomeRequest(call, delivery.key.result),
     said: headOf(stored, delivery),
     content: delivery.value.content.filter(isMessageBlock),
+    readBack: readBackOf(delivery),
     wake: isWaking({ asker, answered, targetStopped }),
   }).catch(() => false)
 }

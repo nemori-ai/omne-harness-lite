@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkPort, WorkSent } from '@omne-harness/session-contract'
-import {
-  outcomesIntoSessions,
-  TOOL_OUTCOMES_SOURCE,
-} from '../../src/rows/tool-outcomes-session/index.ts'
+import { outcomesIntoSessions } from '../../src/rows/tool-outcomes-session/index.ts'
+import { TOOL_OUTCOMES_SOURCE } from '../../src/rows/tool-outcomes-session/source.ts'
 import { fixtureTenant } from '../entry/support.ts'
 import { inProcessPrincipalAuthority } from '@omne-harness/identity'
 import { SESSION_WORK_OWNER } from '../../src/rows/authorization/principals.ts'
@@ -33,19 +31,35 @@ const ASIDE = {
 } as never
 const PICTURE = { kind: 'image', id: 'picture', ref: { key: 'k' } } as never
 
-async function told(sent: WorkSent, principal: unknown = agentOf('ses-1')) {
+async function told(
+  sent: WorkSent | readonly WorkSent[],
+  principal: unknown = agentOf('ses-1'),
+  content = [ASIDE, PICTURE],
+) {
   const asked: Sending[] = []
-  const tell = outcomesIntoSessions({ send: async input => (asked.push(input), sent) })
+  const warned: string[] = []
+  const answers = [sent].flat()
+  const tell = outcomesIntoSessions(
+    {
+      send: async input => {
+        asked.push(input)
+        return answers[Math.min(asked.length, answers.length) - 1]!
+      },
+    },
+    message => warned.push(message),
+  )
   const answer = await tell({
     principal,
     tenant: TENANT,
     parent: 'call-1' as never,
     request: 'r-1',
     said: 'it ended',
-    content: [ASIDE, PICTURE],
+    content,
+    readBack: 'read it so.',
     wake: false,
   })
-  return { answer, asked }
+  const blocks = asked.map(({ input }) => input('in' as never, null).message.blocks)
+  return { answer, asked, warned, blocks }
 }
 
 describe('an outcome that came after the call that asked for it had answered', () => {
@@ -72,12 +86,55 @@ describe('an outcome that came after the call that asked for it had answered', (
   it.each([
     [{ kind: 'later', diagnostic: 'not created yet' }, false],
     [{ kind: 'unknown' }, false],
-    [{ kind: 'refused', reason: 'invalid', detail: '' }, false],
-    [{ kind: 'refused', reason: 'denied', detail: '' }, false],
+    [{ kind: 'refused', reason: 'invalid', detail: '' }, true],
+    [{ kind: 'refused', reason: 'denied', detail: '' }, true],
     [{ kind: 'refused', reason: 'archived', detail: '' }, true],
     [{ kind: 'refused', reason: 'frozen', detail: '' }, true],
   ] as const)('%j leaves it told: %j', async (sent, answer) => {
     expect((await told(sent)).answer).toBe(answer)
+  })
+
+  const REFUSED = {
+    kind: 'refused',
+    reason: 'invalid',
+    detail: 'blocks[2]: no such medium',
+  } as const
+  const REST = { text: 'Not all of what it gave could be put into this conversation: read it so.' }
+  const HEAD = { text: 'it ended' }
+
+  it('refused as it is, it comes once with its words and how the rest is read, as the same request', async () => {
+    const ARRIVED = { kind: 'arrived', input: 'in' as never } as const
+    const { answer, asked, warned, blocks } = await told([REFUSED, ARRIVED])
+    expect(answer).toBe(true)
+    expect(asked.map(({ request }) => request)).toEqual(['r-1', 'r-1'])
+    expect(blocks).toMatchObject([
+      [HEAD, ASIDE, PICTURE],
+      [HEAD, ASIDE, REST],
+    ])
+    expect(new Set(blocks[1]!.map(({ id }) => id)).size).toBe(3)
+    expect(warned).toEqual([expect.stringContaining('blocks[2]: no such medium')])
+  })
+
+  it('its words refused too, it says that the call ended and how what came of it is read; that refused, nobody is asked again', async () => {
+    const { answer, blocks, warned } = await told(REFUSED)
+    expect(answer).toBe(true)
+    expect(blocks).toMatchObject([
+      [HEAD, ASIDE, PICTURE],
+      [HEAD, ASIDE, REST],
+      [HEAD, REST],
+    ])
+    expect(warned).toHaveLength(3)
+    expect((await told(REFUSED, undefined, [])).blocks).toMatchObject([[HEAD]])
+  })
+
+  it('not taken now after a refusal, it is told again later from the start', async () => {
+    const { answer, asked } = await told([REFUSED, { kind: 'unknown' }])
+    expect([answer, asked.length]).toEqual([false, 2])
+  })
+
+  it('refused to the sender, no other form of it is tried', async () => {
+    const { asked } = await told({ kind: 'refused', reason: 'denied', detail: '' })
+    expect(asked).toHaveLength(1)
   })
 
   it('a call of no session has nobody to tell', async () => {

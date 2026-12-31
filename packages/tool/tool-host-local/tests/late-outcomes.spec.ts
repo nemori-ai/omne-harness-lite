@@ -197,6 +197,7 @@ describe('what comes of a forwarded call goes one way: its parent brings it back
     expect(f.told[2]).toMatchObject({
       said: 'The read_file call you made through Tools has ended. What came of it:',
       content: [{ kind: 'text', text: 'the person said yes' }],
+      readBack: expect.stringContaining('read it with Tools {"command":"read_result"'),
     })
   })
 
