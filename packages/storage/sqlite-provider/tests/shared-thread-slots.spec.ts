@@ -135,6 +135,122 @@ describe('the slots beside the threads that session writers share', () => {
     for (const written of writing) expect(kindOf(await written)).toBe('committed')
   })
 
+  describe('a domain that wants a writer while every slot is at work', () => {
+    const BUSY = ['domain-a', ...tenants(3)]
+    const LATE = ['domain-late', 'domain-later'] as const
+
+    /** Four writers in the middle of an operation and eight readers in the middle of a read: every slot at work. */
+    async function everySlotAtWork(over: Readonly<Record<string, number>> = {}) {
+      const before = await sharing()
+      for (const domain of LATE) expect(await opened(before, domain)).toBe('registered')
+      await before.control.close({ initiator: 'disposal' })
+      const provider = (await readyProvider(workspace, built, { ...SLOTS, ...over })) as Limited
+      for (const domain of tenants(3)) expect(await opened(provider, domain)).toBe('registered')
+      const readersEnd = await readersAtWork(provider, BUSY)
+      const at = BUSY.map(() => gate(workspace.root))
+      const writing = BUSY.map((domain, index) =>
+        provider.storage.commit(heldCommit(domain, at[index]!.path)).then(kindOf),
+      )
+      for (const { entered } of at) await entered()
+      expect(provider.workers.state().used).toBe(SLOTS.maxWorkers)
+      const within = () =>
+        expect(provider.workers.state().used).toBeLessThanOrEqual(SLOTS.maxWorkers)
+      const end = async () => {
+        for (const { open } of at) open()
+        expect(await Promise.all(writing)).toEqual(BUSY.map(() => 'committed'))
+      }
+      return { provider, at, writing, readersEnd, within, end }
+    }
+
+    it('waits, and gets the slot of the first writer to end its operation', async () => {
+      const { provider, at, writing, readersEnd, within, end } = await everySlotAtWork()
+      const late = committed(provider, LATE[0], 'late')
+      await stillPending(late)
+      at[2]!.open()
+      expect(await writing[2]).toBe('committed')
+      expect(await late).toBe('committed')
+      within()
+      await end()
+      await readersEnd()
+    })
+
+    it('gets the slot of a reader that comes to rest, while every writer is still at work', async () => {
+      const { provider, readersEnd, within, end } = await everySlotAtWork()
+      const late = committed(provider, LATE[0], 'late')
+      await stillPending(late)
+      await readersEnd()
+      expect(await late).toBe('committed')
+      within()
+      await end()
+    })
+
+    it('those that wait get theirs in the order they came', async () => {
+      const { provider, at, readersEnd, end } = await everySlotAtWork()
+      const holding = gate(workspace.root)
+      const first = provider.storage.commit(heldCommit(LATE[0], holding.path)).then(kindOf)
+      const second = committed(provider, LATE[1], 'two')
+      await stillPending(second)
+      at[0]!.open()
+      await holding.entered()
+      await stillPending(second)
+      at[1]!.open()
+      expect(await second).toBe('committed')
+      holding.open()
+      expect(await first).toBe('committed')
+      await end()
+      await readersEnd()
+    })
+
+    it('gets one though the domains with a writer are used without a break: the one told to leave takes nothing new until it had its turn', async () => {
+      const { provider, at, readersEnd, within, end } = await everySlotAtWork()
+      const late = committed(provider, LATE[0], 'late')
+      await stillPending(late)
+      // The domain that stayed longest was told to leave: what comes for it now begins after the one that waits.
+      const holding = gate(workspace.root)
+      const next = provider.storage
+        .commit(
+          commitRequest(built, {
+            identity: identity({ transactionDomain: BUSY[0]!, operationKey: 'next' }),
+            commands: [command('ledger', { mode: 'hold', gate: holding.path, note: 'next' })],
+          }),
+        )
+        .then(kindOf)
+      at[0]!.open()
+      expect(await late).toBe('committed')
+      within()
+      await holding.entered()
+      holding.open()
+      expect(await next).toBe('committed')
+      await end()
+      await readersEnd()
+    })
+
+    it('is refused once it waited as long as a write waits for a lock, as one that may be sent again', async () => {
+      const waited = 1_000
+      const { provider, readersEnd, end } = await everySlotAtWork({
+        lockWaitMs: waited,
+        writerMinStayMs: 600_000,
+      })
+      const late = provider.storage.commit(
+        commitRequest(built, {
+          identity: identity({ transactionDomain: LATE[0], operationKey: 'late' }),
+        }),
+      )
+      await stillPending(late)
+      advance(waited - 1)
+      await stillPending(late)
+      advance(1)
+      expect(await late).toMatchObject({
+        kind: 'rejected_before_accept',
+        reason: 'domain_unavailable',
+        diagnostic: 'no_worker_slot',
+      })
+      await end()
+      await readersEnd()
+      expect(await committed(provider, LATE[0], 'late')).toBe('committed')
+    })
+  })
+
   it('at the least limit there is, sessions and the other domains both go on, and no more Workers are used', async () => {
     const provider = await sharing()
     await provider.workers.limit(1)

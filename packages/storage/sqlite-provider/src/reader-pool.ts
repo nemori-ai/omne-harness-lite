@@ -533,6 +533,7 @@ export class ReaderPool {
     if (at >= 0) d.readers.splice(at, 1)
     this.readerCount -= 1
     this.domains.releaseLease(reader.lease)
+    this.domains.readerAtRest()
     this.pumpAll()
     this.domains.readerLeft()
   }
@@ -693,6 +694,7 @@ export class ReaderPool {
     this.idleFrom(reader)
     this.freed(reader)
     this.pump(reader.domain)
+    this.domains.readerAtRest()
     this.pumpAll()
     this.domains.roomForFirstThread()
   }
