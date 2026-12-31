@@ -433,11 +433,13 @@ function keptByRankWithin(
   return keep
 }
 
-/** The first look at one entry, cut to one readable go: the head, whether plugins may put there, what code gives back, how to try one, the exemplars, the ports lent, the member to copy and a share of what is placed now stay whole; the rest stays while it fits, the fields last, since each can be read on its own. Exemplars give way first where these do not fit: to their names, and with no room for those either, altogether. */
+/** The first look at one entry, cut to one readable go: the head, whether plugins may put there, what code gives back, how to try one, the exemplars, the ports lent, and the member to copy stay whole; what is placed now has a share, less where those need it; the rest stays while it fits, the fields last, since each can be read on its own. Exemplars give way first where these do not fit: to their names, and with no room for those either, altogether. */
 export function firstLook(lines: readonly string[]): readonly string[] {
   const at = lines.indexOf('now:')
   const told = at < 0 ? lines : lines.slice(0, at)
-  const placed = at < 0 ? [] : cutTo(lines.slice(at), PLACED_BYTES, MORE_PLACED)
+  const spare =
+    FIRST_LOOK_BYTES - 160 - bytesOf([...wholeButExemplars(told), MORE_PLACED(lines.length)])
+  const placed = at < 0 ? [] : cutTo(lines.slice(at), Math.min(PLACED_BYTES, spare), MORE_PLACED)
   const room = FIRST_LOOK_BYTES - 160 - bytesOf(placed)
   const shown = cutToRoom(told, room)
   const brief = exemplarsByName(told)
@@ -448,6 +450,14 @@ export function firstLook(lines: readonly string[]): readonly string[] {
 
 const wholeOf = (told: readonly string[], rank: readonly number[]): readonly string[] =>
   told.filter((_, index) => rank[index] === 0)
+
+function wholeButExemplars(told: readonly string[]): readonly string[] {
+  const exemplars = exemplarsIn(told)
+  return wholeOf(
+    told,
+    cutRanks(told).map((rank, index) => (exemplars.has(index) ? 1 : rank)),
+  )
+}
 
 function cutToRoom(told: readonly string[], room: number): readonly string[] {
   if (bytesOf(told) <= room) return told

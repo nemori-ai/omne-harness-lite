@@ -19,7 +19,12 @@ test('identifyLogin takes the proof text and gives a login or a failure', () => 
   expectTypeOf<AccessIdentity['identifyLogin']>().parameters.toEqualTypeOf<[proof: string]>()
   expectTypeOf<AccessIdentity['identifyLogin']>().returns.toEqualTypeOf<Promise<LoginResult>>()
   expectTypeOf<LoginResult>().toEqualTypeOf<
-    { readonly outcome: 'identified'; readonly login: LoginIdentity } | IdentityFailure
+    | {
+        readonly outcome: 'identified'
+        readonly login: LoginIdentity
+        readonly delegated?: true
+      }
+    | IdentityFailure
   >()
 })
 

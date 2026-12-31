@@ -37,6 +37,15 @@ it('with no member to copy, what the first ports are is what the page is for, an
   expect(shown.join('\n')).toMatch(MORE)
 })
 
+it('what is placed now gives way to the ports: every method has its line while the page has room for them', () => {
+  const placed = Array.from({ length: 13 }, (_, n) => `  port ${n}   ${'p'.repeat(60)}`)
+  const page = ['x', 'server', PORTS, ...portsOf(15), 'now:', ...placed]
+  const shown = firstLook(page)
+  expect(shown).toEqual(expect.arrayContaining([PORTS, ...portsOf(15), 'now:']))
+  expect(shown.at(-1)).toMatch(/^… \d+ more placed now/u)
+  expect(new TextEncoder().encode(shown.join('\n')).length).toBeLessThanOrEqual(4096)
+})
+
 it('the lines after the exemplars are no exemplars: they stay where those give way', () => {
   const page = ['x', 'server', EXEMPLARS, ...exemplarsOf(40), PORTS, ...portsOf(2), ...EXAMPLE]
   expect(firstLook(page).slice(-10)).toEqual([PORTS, ...portsOf(2), ...EXAMPLE])

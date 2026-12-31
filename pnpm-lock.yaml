@@ -622,6 +622,9 @@ importers:
       '@omne-harness/notification-protocol':
         specifier: workspace:*
         version: link:../../packages/notification/notification-protocol
+      '@omne-harness/plugin-protocol':
+        specifier: workspace:*
+        version: link:../../packages/plugin/plugin-protocol
       '@omne-harness/public-contract':
         specifier: workspace:*
         version: link:../../packages/access/public-contract
@@ -13176,6 +13179,76 @@ importers:
       '@typescript/typescript6':
         specifier: 'catalog:'
         version: 6.0.2
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  tools/extension-kit:
+    dependencies:
+      '@omne-harness/agent-contract':
+        specifier: workspace:*
+        version: link:../../packages/agent/agent-contract
+      '@omne-harness/assets':
+        specifier: workspace:*
+        version: link:../../packages/assets/assets
+      '@omne-harness/assets-tools':
+        specifier: workspace:*
+        version: link:../../packages/assets/assets-tools
+      '@omne-harness/cli':
+        specifier: workspace:*
+        version: link:../../apps/cli
+      '@omne-harness/dispatch-tools':
+        specifier: workspace:*
+        version: link:../../packages/dispatch/dispatch-tools
+      '@omne-harness/dynamis':
+        specifier: workspace:*
+        version: link:../../packages/dynamis/dynamis
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../packages/common/json-text
+      '@omne-harness/loop-extension-contract':
+        specifier: workspace:*
+        version: link:../../packages/loop-extension/loop-extension-contract
+      '@omne-harness/mcp-contract':
+        specifier: workspace:*
+        version: link:../../packages/mcp/mcp-contract
+      '@omne-harness/media-adapters':
+        specifier: workspace:*
+        version: link:../../packages/media/media-adapters
+      '@omne-harness/plugin-host-local':
+        specifier: workspace:*
+        version: link:../../packages/plugin/plugin-host-local
+      '@omne-harness/plugin-protocol':
+        specifier: workspace:*
+        version: link:../../packages/plugin/plugin-protocol
+      '@omne-harness/plugin-tools':
+        specifier: workspace:*
+        version: link:../../packages/plugin/plugin-tools
+      '@omne-harness/prompt-command-source':
+        specifier: workspace:*
+        version: link:../../packages/slash-command/prompt-command-source
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../packages/common/shape
+      '@omne-harness/skill-contract':
+        specifier: workspace:*
+        version: link:../../packages/skills/skill-contract
+      '@omne-harness/tool-contract':
+        specifier: workspace:*
+        version: link:../../packages/tool/tool-contract
+    devDependencies:
+      '@omne-harness/repo-toolchain':
+        specifier: 'catalog:'
+        version: 0.0.22(vitest@4.1.11)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

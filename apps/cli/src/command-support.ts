@@ -208,5 +208,27 @@ export function loadLogin(
     tenant: encodeTenantText(tenant),
   })
   if (opened.kind === 'refused') return { kind: 'exit', code: localFailure(output, invalidLogin) }
-  return { kind: 'login', directory: directory.path, state: login.state, tenant, link: opened.link }
+  const link =
+    login.state.delegate === undefined
+      ? opened.link
+      : tellingWhose(opened.link, login.state.delegate, output)
+  return { kind: 'login', directory: directory.path, state: login.state, tenant, link }
+}
+
+/** A login a person gave to another is denied what is the person's: that is said once, beside the answer. */
+function tellingWhose(link: Link, delegate: string, output: CliOutput): Link {
+  let told = false
+  return {
+    ...link,
+    async call(protocol, operation, body, messageId) {
+      const result = await link.call(protocol, operation, body, messageId)
+      if (result.kind === 'response' && result.outcome === 'denied' && !told) {
+        told = true
+        output.stderr(
+          `omne: this login was given to ${delegate} to extend this omne, and this is not part of it: ${protocol.name} ${operation} takes the login of the person. Tell the person what to do and where.\n`,
+        )
+      }
+      return result
+    },
+  }
 }

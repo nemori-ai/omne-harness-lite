@@ -58,6 +58,32 @@ export declare const identityProtocol: {
                 readonly loginIdentifier: string;
             }>;
             readonly carriesCredential: true;
+            readonly issuesLogin: true;
+        };
+        readonly 'delegate-login': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly issuedAt: import("@omne-harness/utc-instant").Instant;
+                    readonly loginId: import("@omne-harness/legal-identity").LoginStateId;
+                    readonly loginProof: string;
+                    readonly tenantId: import("@omne-harness/legal-identity").TenantId;
+                }>;
+                readonly 'stage-not-provided': true;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: "login";
+            readonly effect: "commit";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly delegate: string;
+            }>;
+            readonly carriesCredential: true;
+            readonly issuesLogin: true;
+            readonly byPerson: true;
+            readonly since: 3;
         };
         readonly 'revoke-login': {
             readonly outcomes: {
@@ -865,6 +891,41 @@ export declare const preferenceRevision: {
     readonly kind: 'object';
     readonly fields: {
         readonly revision: {
+            readonly rule: {
+                readonly kind: 'text';
+            };
+        };
+    };
+};
+export declare const loginDelegation: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly delegate: {
+            readonly rule: {
+                readonly kind: 'text';
+            };
+        };
+    };
+};
+export declare const delegatedLogin: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly loginId: {
+            readonly rule: {
+                readonly kind: 'login';
+            };
+        };
+        readonly tenantId: {
+            readonly rule: {
+                readonly kind: 'tenant';
+            };
+        };
+        readonly issuedAt: {
+            readonly rule: {
+                readonly kind: 'instant';
+            };
+        };
+        readonly loginProof: {
             readonly rule: {
                 readonly kind: 'text';
             };

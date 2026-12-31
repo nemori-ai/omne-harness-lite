@@ -1,4 +1,5 @@
 import type { ActingForTenantPrincipal, SystemPrincipal } from '@omne-harness/identity'
+import { delegationOf } from '@omne-harness/identity-access'
 
 export const LOGIN_WORK_OWNER = 'identity-login'
 export const SESSION_WORK_OWNER = 'session'
@@ -36,6 +37,15 @@ function isActingShape(value: unknown): value is ActingForTenantPrincipal {
     isSystemShape(Reflect.get(record, 'actor')) &&
     Reflect.get(record, 'tenant') !== undefined
   )
+}
+
+/** A login a person gave to another. `classify` answers nothing for it, so a place takes one only by asking here. */
+export function delegateOf(
+  value: unknown,
+): Readonly<{ principal: ActingForTenantPrincipal; through: string }> | null {
+  if (!isActingShape(value)) return null
+  const delegation = delegationOf(value.work)
+  return delegation === undefined ? null : { principal: value, ...delegation }
 }
 
 export function classify(value: unknown): Classified | null {

@@ -39,6 +39,8 @@ describe('hygiene-document-allowlist', () => {
     'packages/model/model-contract/verification/models/formal-mapping.md',
     'packages/model/tokenizer-tiktoken/verification/proofs/executor.md',
     'packages/plugin/plugin-host-local/skills/skin-authoring/SKILL.md',
+    'tools/extension-kit/resources/README.md',
+    'tools/extension-kit/resources/plugins/omne-extension/skills/extend-omne/SKILL.md',
     'packages/skills/skill-host-local/skills/skill-authoring/references/format.md',
     'packages/official-plugins/coding-plugin/agents/coding/AGENT.md',
     'packages/official-plugins/deep-research-plugin/workflows/deep-research/WORKFLOW.md',
@@ -51,6 +53,7 @@ describe('hygiene-document-allowlist', () => {
 
   it.each([
     'docs/development.md',
+    'tools/extension-kit/resources/notes.md',
     'notes.md',
     '.meta_harness/design/notes/topic.md',
     '.meta_harness/design/architecture.md',

@@ -71,6 +71,7 @@ class IdentitySqlGovernanceService extends IdentityGovernanceService {
   readonly queryCurrentTenant: IdentityGovernance['queryCurrentTenant']
   readonly readAccountPreference: IdentityGovernance['readAccountPreference']
   readonly writeAccountPreference: IdentityGovernance['writeAccountPreference']
+  readonly delegateLogin: IdentityGovernance['delegateLogin']
   readonly revokeLogin: IdentityGovernance['revokeLogin']
   readonly queryOwnValidLogins: IdentityGovernance['queryOwnValidLogins']
   readonly reportBusinessAccess: IdentityGovernance['reportBusinessAccess']
@@ -95,6 +96,7 @@ class IdentitySqlGovernanceService extends IdentityGovernanceService {
     this.queryCurrentTenant = input => governance.queryCurrentTenant(input)
     this.readAccountPreference = input => governance.readAccountPreference(input)
     this.writeAccountPreference = input => governance.writeAccountPreference(input)
+    this.delegateLogin = input => governance.delegateLogin(input)
     this.revokeLogin = input => governance.revokeLogin(input)
     this.queryOwnValidLogins = input => governance.queryOwnValidLogins(input)
     this.reportBusinessAccess = input => governance.reportBusinessAccess(input)

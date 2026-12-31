@@ -154,6 +154,13 @@ function governanceAnswer(operation: string, body: Record<string, unknown>): Ans
   const succeeded = (answer: unknown): Answer => ({ outcome: 'succeeded', body: answer })
   if (emptyOperations.has(operation)) return succeeded({})
   switch (operation) {
+    case 'delegate-login':
+      return succeeded({
+        loginId: otherLoginId,
+        tenantId: tenantText,
+        issuedAt: at,
+        loginProof: 'delegate.given.proof',
+      })
     case 'create-organization':
     case 'query-create-organization':
       return succeeded({ organizationId, tenantId: otherTenantText })

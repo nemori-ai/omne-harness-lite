@@ -87,6 +87,7 @@ export function pipelineNotesProtocol(major = 1) {
         body: noteRef,
         outcomes: { succeeded: note },
         countsAsAccess: true,
+        delegable: true,
       },
       ping: {
         identity: 'none',

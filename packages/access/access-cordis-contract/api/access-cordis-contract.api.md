@@ -233,6 +233,7 @@ export type IdentityFailure = {
 export type LoginResult = {
     readonly outcome: 'identified';
     readonly login: LoginIdentity;
+    readonly delegated?: true;
 } | IdentityFailure;
 export type KeptCaller = {
     readonly outcome: 'kept';
