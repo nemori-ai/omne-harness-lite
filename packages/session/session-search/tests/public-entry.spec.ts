@@ -34,11 +34,11 @@ it('exports the query compiler, the text rules, the plan reference and the hit',
     'partMarker',
     'planAdmits',
     'queryDigest',
-    'snippetText',
     'rewordedBy',
     'rewordingOf',
     'searchHistory',
     'snippetOf',
+    'snippetText',
     'weightOf',
   ])
 })
