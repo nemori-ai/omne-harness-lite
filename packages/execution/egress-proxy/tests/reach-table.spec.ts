@@ -6,6 +6,8 @@ import {
   type ReachAnswer,
 } from '@omne-harness/execution-environment-contract'
 import {
+  NOBODY_ANSWERS,
+  NO_ANSWER,
   reachStep,
   reachTableOf,
   type ReachEffect,
@@ -218,5 +220,30 @@ describe('what a connection is told', () => {
     expect(effects.map(effect => effect.kind)).toEqual(['refuse'])
     const told = at(left, { kind: 'answered', for: '1', to: keys[0]!, answer: open })[1]
     expect(told).toEqual([{ kind: 'pass', connection: 'two', by: open }])
+  })
+
+  it('ends with the call that asked: what it was told stays open to what it left, nothing else', () => {
+    const [asked] = at(reachTableOf('1', [[keys[1]!, open]]), dial('one'))
+    expect(at(asked, { kind: 'held-by', holder: '1' })).toEqual([asked, []])
+    const [left, effects] = at(asked, { kind: 'held-by', holder: null })
+    expect(effects).toEqual([
+      { kind: 'refuse', connection: 'one', by: NOBODY_ANSWERS },
+      { kind: 'let-go', for: '1', to: keys[0] },
+    ])
+    expect([...left.known.keys()]).toEqual([keys[1]])
+    expect(at(left, dial('two'))[1]).toEqual([
+      { kind: 'refuse', connection: 'two', by: NOBODY_ANSWERS },
+    ])
+    expect(at(left, { kind: 'held-by', holder: '2' })).toEqual([reachTableOf('2', []), []])
+  })
+
+  it('is asked again after a guard that could not answer, and never told by an answer to no question', () => {
+    const [asked] = at(reachTableOf('1', []), dial('one'))
+    const answer = { kind: 'answered', for: '1', to: keys[0]! } as const
+    const [none, effects] = at(asked, { ...answer, answer: { kind: 'unavailable' } })
+    expect(effects).toEqual([{ kind: 'refuse', connection: 'one', by: NO_ANSWER }])
+    expect(at(none, { ...answer, answer: open })).toEqual([none, []])
+    expect(at(none, { kind: 'waited-out', connection: 'one' })).toEqual([none, []])
+    expect(at(none, dial('two'))[1]).toEqual([{ kind: 'ask', for: '1', to: keys[0] }])
   })
 })

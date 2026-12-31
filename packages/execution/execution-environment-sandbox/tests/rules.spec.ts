@@ -104,6 +104,37 @@ describe('what a confined command meets', () => {
     },
   )
 
+  it('only reads what is shown of a place out of sight, though a call may write or read all of it', () => {
+    const assets = `${STATE}/assets`
+    expect(at({}).of(`${assets}/skills/a`)).toBe('read')
+    expect(at({ scope: { read: assets, write: WORK } }).of(`${assets}/skills/a`)).toBe('read')
+  })
+
+  it('opens what an exclusion leaves out of itself, and refuses the rest of it', () => {
+    const { of } = at({
+      scope: {
+        write: WORK,
+        except: { read: [{ root: '/vault', below: 'deepest', but: ['/vault/open'] }] },
+      },
+      kept: ['/vault/kept', '/kept'],
+    })
+    expect(['/vault/a', '/vault/kept', '/vault/open/a', '/kept'].map(of)).toEqual([
+      'refused',
+      'refused',
+      'read',
+      'read',
+    ])
+  })
+
+  it('measures a root against the settings by the deepest one that holds it, in whatever order given', () => {
+    const mine = `${HOME}/.config/mine`
+    for (const write of [
+      [mine, HOME],
+      [HOME, mine],
+    ])
+      expect(at({ scope: { write } }).of(`${mine}/a`)).toBe('write')
+  })
+
   it('keeps out of an excluded root whatever lies deeper, but the git directory of the tree it works in', () => {
     const source = `${HOME}/source`
     const scope: FilesScope = {
