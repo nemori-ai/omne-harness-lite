@@ -1,4 +1,5 @@
 import type { Command, Field } from '@omne-harness/tool-definitions/authoring'
+import { stepsOf } from './steps.ts'
 
 type Data = Readonly<{ kind: 'data'; external: boolean; schema: object }>
 const CLOSED = { kind: 'closed' } as const
@@ -199,6 +200,7 @@ export const browserCommands: readonly Command[] = withHelp([
         name: 'steps',
         kind: 'steps',
         step: STEP_SCHEMA,
+        read: stepsOf,
         required: true,
         description:
           'A list of steps: {do:"click"|"hover",on}, {do:"fill",on,text}, {do:"select",on,option}, {do:"press",key}, {do:"wait",text} or {do:"scroll",direction:"up"|"down"|"top"|"bottom",on?}; on is {ref}, {role,name}, or {x,y} (pixel of last whole-page shot, first step only).',

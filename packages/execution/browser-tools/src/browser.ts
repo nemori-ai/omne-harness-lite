@@ -4,7 +4,6 @@ import type {
   BrowserIdentity,
   BrowserStep,
   BrowserTarget,
-  FillValue,
   Matches,
   OutlineItem,
   PageBrief,
@@ -12,7 +11,6 @@ import type {
   PageEvent,
   PageFrame,
   ReadPage,
-  ScrollDirection,
   StepOutcome,
   TabInfo,
 } from '@omne-harness/browser-contract'
@@ -20,9 +18,7 @@ import { open as openImage, type ImageBudget } from '@omne-harness/image'
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
-  readSecretReference,
   releaseRowsOf,
-  startsAsSecretReference,
   type ToolReleaseDescriber,
   type ToolReleaseTargeter,
 } from '@omne-harness/tool-contract'
@@ -46,13 +42,9 @@ import {
   pictureResult,
   type PictureAnswer,
 } from '@omne-harness/tool-definitions/authoring'
-import {
-  MOST_STEPS,
-  parseConstruction,
-  type Arguments,
-} from '@omne-harness/tool-definitions/authoring'
+import { parseConstruction, type Arguments } from '@omne-harness/tool-definitions/authoring'
 import { externalData } from '@omne-harness/tool-definitions/authoring'
-import { everyStepDone } from './steps.ts'
+import { everyStepDone, stepsOf } from './steps.ts'
 import { releaseTargetOf } from '@omne-harness/tool-definitions/authoring'
 import { handoffExecutor, handoffWaits, TAKEN_BACK, takenBackIfDead } from './browser-handoff.ts'
 import {
@@ -188,107 +180,6 @@ export function actText(report: ActReport, steps: number, command = 'act'): stri
   ])}`
 }
 
-const STEP_DOES = ['click', 'hover', 'fill', 'select', 'press', 'wait', 'scroll'] as const
-const SCROLL_DIRECTIONS: readonly ScrollDirection[] = ['up', 'down', 'top', 'bottom']
-const isScrollDirection = (value: string | undefined): value is ScrollDirection =>
-  (SCROLL_DIRECTIONS as readonly (string | undefined)[]).includes(value)
-function stringOf(fields: ReadonlyMap<string, JsonValue>, name: string): string | undefined {
-  const value = fields.get(name)
-  return value?.kind === 'string' && value.value.length > 0 ? value.value : undefined
-}
-const PIXEL = /^(0|[1-9][0-9]{0,5})$/u
-const pixelOf = (value: JsonValue | undefined) =>
-  value?.kind === 'number' && PIXEL.test(value.lexeme) ? Number(value.lexeme) : undefined
-function targetOf(value: JsonValue | undefined): BrowserTarget | undefined {
-  if (value?.kind !== 'object') return undefined
-  const fields = new Map(value.entries.map(entry => [entry.key, entry.value]))
-  const ref = stringOf(fields, 'ref')
-  if (ref !== undefined) return { by: 'ref', ref }
-  const x = pixelOf(fields.get('x'))
-  const y = pixelOf(fields.get('y'))
-  if (x !== undefined && y !== undefined) return { by: 'point', x, y }
-  const role = stringOf(fields, 'role')
-  const name = stringOf(fields, 'name')
-  return role === undefined || name === undefined ? undefined : { by: 'name', role, name }
-}
-type StepDo = (typeof STEP_DOES)[number]
-type StepFields = ReadonlyMap<string, JsonValue>
-function textOf(fields: StepFields, name: string): string | undefined {
-  const value = fields.get(name)
-  return value?.kind === 'string' ? value.value : undefined
-}
-const onTarget =
-  (
-    does: 'click' | 'hover' | 'fill' | 'select',
-    then: (on: BrowserTarget, fields: StepFields) => BrowserStep | string,
-  ) =>
-  (fields: StepFields): BrowserStep | string => {
-    const on = targetOf(fields.get('on'))
-    return on === undefined ? `${does} needs on: {ref}, {role,name} or {x,y}` : then(on, fields)
-  }
-const STEP_OF: Readonly<Record<StepDo, (fields: StepFields) => BrowserStep | string>> = {
-  press: fields => {
-    const key = stringOf(fields, 'key')
-    return key === undefined ? 'press needs key' : { do: 'press', key }
-  },
-  wait: fields => {
-    const text = stringOf(fields, 'text')
-    return text === undefined ? 'wait needs text' : { do: 'wait', text }
-  },
-  click: onTarget('click', on => ({ do: 'click', on })),
-  hover: onTarget('hover', on => ({ do: 'hover', on })),
-  scroll: fields => {
-    const rawDir = stringOf(fields, 'direction')
-    if (rawDir !== undefined && !isScrollDirection(rawDir))
-      return `scroll direction is one of ${SCROLL_DIRECTIONS.join(', ')}`
-    const on = fields.has('on') ? targetOf(fields.get('on')) : undefined
-    if (fields.has('on') && on === undefined) return 'scroll on needs {ref} or {role,name}'
-    if (rawDir === undefined && on === undefined) return 'scroll needs direction or on'
-    return {
-      do: 'scroll',
-      ...(rawDir === undefined ? {} : { direction: rawDir }),
-      ...(on === undefined ? {} : { on }),
-    }
-  },
-  select: onTarget('select', (on, fields) => {
-    const option = textOf(fields, 'option')
-    return option === undefined ? 'select needs option' : { do: 'select', on, option }
-  }),
-  fill: onTarget('fill', (on, fields) => {
-    const text = textOf(fields, 'text')
-    if (text === undefined) return 'fill needs text'
-    const value = fillValueOf(text)
-    return typeof value === 'string' ? value : { do: 'fill', on, value }
-  }),
-}
-const isStepDo = (does: string | undefined): does is StepDo =>
-  (STEP_DOES as readonly (string | undefined)[]).includes(does)
-function stepOf(value: JsonValue): BrowserStep | string {
-  if (value.kind !== 'object') return 'a step is an object'
-  const fields = new Map(value.entries.map(entry => [entry.key, entry.value]))
-  const does = stringOf(fields, 'do')
-  return isStepDo(does) ? STEP_OF[does](fields) : `do is one of ${STEP_DOES.join(', ')}`
-}
-/** Text that reads as a secret reference is one; text that only starts like one is refused rather than typed. */
-function fillValueOf(text: string): FillValue | string {
-  if (readSecretReference(text) !== undefined) return { kind: 'secret', reference: text }
-  return startsAsSecretReference(text)
-    ? 'fill text starts like a secret reference but is not one; copy the reference whole'
-    : { kind: 'text', text }
-}
-/** The steps of an act, or why they are not steps; at most twenty in one act. */
-export function stepsOf(value: JsonValue | undefined): readonly BrowserStep[] | string {
-  if (value?.kind !== 'array' || value.items.length === 0 || value.items.length > MOST_STEPS)
-    return 'a list of one to twenty steps'
-  const steps: BrowserStep[] = []
-  for (const [index, item] of value.items.entries()) {
-    const step = stepOf(item)
-    if (typeof step === 'string') return `step ${String(index + 1)}: ${step}`
-    steps.push(step)
-  }
-  return steps
-}
-
 type Tenant = Parameters<ToolReleaseDescriber<unknown>>[0]['tenant']
 type Named = Readonly<{ role: string; name: string }>
 /** Where a tab of a tenant is now and what the references name there; null names nothing on the page now. */
@@ -374,9 +265,7 @@ const describeSignin: ToolReleaseDescriber<Arguments> = async input => ({
   ],
 })
 const describeAct: ToolReleaseDescriber<Arguments> = async input => {
-  const steps = stepsOf(input.arguments.fields.get('steps'))
-  if (typeof steps === 'string')
-    return { rows: [siteRow((await whereOf(input, []))?.site), { label: '步骤', value: steps }] }
+  const steps = input.arguments.steps('steps', stepsOf)
   const refs = steps.flatMap(step =>
     'on' in step && step.on !== undefined && step.on.by === 'ref' ? [step.on.ref] : [],
   )
@@ -584,8 +473,7 @@ async function runRead(run: Run): Promise<Answer> {
 
 async function runAct(run: Run): Promise<Answer> {
   const { args, browser, execution } = run
-  const steps = stepsOf(args.fields.get('steps'))
-  if (typeof steps === 'string') return { failure: wrong(run, 'steps', steps) }
+  const steps = args.steps('steps', stepsOf)
   const expect = releaseTargetOf(execution)
   const tab = args.text('tab')
   return onTabAnswer(
