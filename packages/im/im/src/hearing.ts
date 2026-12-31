@@ -94,7 +94,6 @@ export function createHearing(deps: Deps, register: Register) {
   ): Promise<WriteCommand | null> {
     if (isKnown || heard.from.id === self || heard.from.kind === 'bot') return null
     const age = Date.parse(clock.now()) - Date.parse(heard.at)
-    // Of what is older than the ids that are kept, nobody can tell whether it was taken down.
     if (age > limits.keptMs) return null
     if (exchange === null && (await mayAnswerUs(tenant, use.account, heard))) throw new NotTaken()
     const key = quoted ?? first

@@ -73,7 +73,6 @@ export type PeopleFind =
   | Readonly<{ id: string }>
 export type PeopleInput = AccountAccess & Readonly<{ find: PeopleFind }>
 export type Person = Readonly<{ id: string; name: string; title: string | null; outside: boolean }>
-/** `outside`: people of another company read along there. */
 export type Group = Place & Readonly<{ outside: boolean }>
 export type PeopleAnswer =
   | Readonly<{ kind: 'read'; people: readonly Person[]; groups: readonly Group[] }>

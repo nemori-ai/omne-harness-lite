@@ -13,7 +13,7 @@ export type Owing = Readonly<{
   notices: readonly Owed[]
   next: string | null
 }>
-/** `isUnsettled`: something said to a group may be there, and nobody knows yet: neither does anybody know the thread its answers hang on. */
+/** `isUnsettled`: nobody knows yet whether our word to a group is there, nor which thread its answers hang on. */
 export type GoingOn = Readonly<{
   exchange: Exchange
   sent: readonly string[]
@@ -24,7 +24,6 @@ export type GoingOn = Readonly<{
 export type PageMark = Pick<Exchange, 'lastAt' | 'id'>
 
 export interface ImStore {
-  /** Everything one heard message is judged on. */
   heeds(
     tenant: string,
     asked: Readonly<{

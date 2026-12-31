@@ -7,15 +7,15 @@ import {
   type SentTo,
 } from '@omne-harness/im-contract'
 import type { Used, UsedAccounts } from './accounts.ts'
-import { done, refused, UNAVAILABLE } from './answers.ts'
+import { refused, UNAVAILABLE } from './answers.ts'
 import type { Deps } from './deps.ts'
 import type { Asking } from './asking.ts'
+import { createEndings } from './endings.ts'
 import type { Fates } from './fates.ts'
 import type { Hearing } from './hearing.ts'
 import { later, type Register } from './register.ts'
 import type { Sending } from './records.ts'
 import type { WriteCommand } from './command.ts'
-import { fateText } from './told.ts'
 
 export type Draft = Readonly<{
   id: string
@@ -39,19 +39,9 @@ export function createSending(
   moved: Fates,
   { gives, looks, triesMarks, lookAt }: Asking,
 ) {
-  const { store, clock, limits, talks } = deps
+  const { store, clock, limits } = deps
+  const { outcomeOf, tells } = createEndings(deps)
   const going = new Map<string, Promise<ImOutcome<SentTo>>>()
-
-  /** Rejects where the message may be there and nothing of it can be told: that is never answered as if nothing had been done. */
-  async function outcomeOf(tenant: string, sending: Sending): Promise<ImOutcome<SentTo>> {
-    const { state, why } = sending
-    if (state === 'refused') return refused({ kind: 'platform', reason: why ?? '' })
-    const read = await store.exchange(tenant, sending.exchange)
-    if (read.kind !== 'read' || read.value === null)
-      throw new Error('what became of a message cannot be read')
-    const fate = state === 'sending' ? 'unknown' : state
-    return done({ exchange: read.value, fate })
-  }
 
   async function givesOver(tenant: string, first: Sending, used: Used): Promise<Sending | null> {
     let sending: Sending | null = await gives(tenant, first, used)
@@ -151,17 +141,6 @@ export function createSending(
       return sees(tenant, { ...sending, revision: 1 }, used)
     }
     return UNAVAILABLE
-  }
-
-  async function tells(tenant: string, sending: Sending, text: string): Promise<void> {
-    if (sending.state !== 'sent' && sending.state !== 'unsure') return
-    const read = await store.exchange(tenant, sending.exchange)
-    if (read.kind !== 'read' || read.value === null) return
-    const request = `im/fate/${sending.id}`
-    const words = fateText(read.value, sending.state, text)
-    await talks
-      .say(tenant, { session: sending.session, request, text: words, about: 'notice' })
-      .catch(() => {})
   }
 
   return {
