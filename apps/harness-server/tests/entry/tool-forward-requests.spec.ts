@@ -1,3 +1,4 @@
+import { noSandbox } from '../support/tool-places.ts'
 import { describe, expect, it } from 'vitest'
 import { commandArguments } from '@omne-harness/tool-contract/provider'
 import {
@@ -14,6 +15,7 @@ describe('trusted forwarding target preparation', () => {
     const world = await forwardWorld()
     try {
       const prepare = createForwardTargetRequests({
+        places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
         view: () => world.view,
@@ -64,6 +66,7 @@ describe('trusted forwarding target preparation', () => {
     const world = await forwardWorld()
     try {
       const prepare = createForwardTargetRequests({
+        places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
         view: () => world.view,
@@ -96,6 +99,7 @@ describe('trusted forwarding target preparation', () => {
       const asked: unknown[] = []
       const send = (stands: boolean) =>
         createForwardTargetRequests({
+          places: noSandbox,
           release: () => world.release,
           catalog: () => ({
             ...world.catalog,
@@ -146,6 +150,7 @@ describe('trusted forwarding target preparation', () => {
         }),
       ).toBe(false)
       const prepare = createForwardTargetRequests({
+        places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
         view: () => world.view,
@@ -158,6 +163,7 @@ describe('trusted forwarding target preparation', () => {
       ).toMatchObject({ failure: { kind: 'invalid' } })
       expect(
         await createForwardTargetRequests({
+          places: noSandbox,
           release: () => world.release,
           catalog: () => undefined,
           view: () => world.view,
@@ -186,6 +192,7 @@ describe('the reasons a target of a Tools execute call is refused', () => {
     const world = await forwardWorld()
     try {
       const ports: ForwardRequestPorts = {
+        places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
         view: () => world.view,
@@ -229,6 +236,7 @@ describe('the reasons a target of a Tools execute call is refused', () => {
     const world = await forwardWorld()
     try {
       const ports: ForwardRequestPorts = {
+        places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
         view: () => world.view,
@@ -285,7 +293,11 @@ describe('the reasons a target of a Tools execute call is refused', () => {
     const world = await forwardWorld()
     try {
       const access = { principal: world.principal, tenant: world.tenant }
-      const ports = { release: () => world.release, catalog: () => world.catalog }
+      const ports = {
+        places: noSandbox,
+        release: () => world.release,
+        catalog: () => world.catalog,
+      }
       expect(
         await resolveForwardTarget({ ...ports, view: () => undefined }, access, echo('info')),
       ).toEqual({

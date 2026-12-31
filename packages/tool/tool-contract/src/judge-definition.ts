@@ -282,15 +282,37 @@ const GATE_ORDER: readonly string[] = ['deny', 'ask', 'auto']
 const gate = refine(
   record(
     { id: gateId, title: oneLine, default: literal('deny', 'ask', 'auto') },
-    { ceiling: literal('ask', 'deny'), targeted: yes, refusedFor: literal('session') },
+    {
+      ceiling: literal('ask', 'deny'),
+      targeted: yes,
+      refusedFor: literal('session'),
+      known: nonEmpty(names(filled)),
+      on: record({ layers: nonEmpty(names(filled)) }, { without: gateId }),
+    },
   ),
-  (value, at) =>
-    value.ceiling !== undefined &&
-    GATE_ORDER.indexOf(value.default) > GATE_ORDER.indexOf(value.ceiling)
+  (value, at) => {
+    if (value.known !== undefined && (value.targeted !== true || value.ceiling !== undefined))
+      return { field: member(at, 'known'), reason: 'nothing-to-know-of' }
+    return value.ceiling !== undefined &&
+      GATE_ORDER.indexOf(value.default) > GATE_ORDER.indexOf(value.ceiling)
       ? { field: member(at, 'default'), reason: 'wider-than-ceiling' }
-      : undefined,
+      : undefined
+  },
 )
-export const toolGates = unique(nonEmpty(list(gate)), entry => entry.id, 'id')
+/** A gate gives way to one of the others, and that one to none: one step says where a call comes to. */
+export const toolGates: Check<readonly ToolGate[]> = refine(
+  unique(nonEmpty(list(gate)), entry => entry.id, 'id'),
+  (gates, at) => {
+    for (const [index, { on }] of gates.entries()) {
+      if (on?.without === undefined) continue
+      const instead = gates.find(entry => entry.id === on.without)
+      const field = member(member(item(at, index), 'on'), 'without')
+      if (instead === undefined) return { field, reason: 'unknown-gate' }
+      if (instead.on?.without !== undefined) return { field, reason: 'gives-way-again' }
+    }
+    return undefined
+  },
+)
 const detailKind: Check<string> = (value, at) => {
   if (typeof value !== 'string') return reject(at, 'type')
   return /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*@[1-9][0-9]{0,5}$/u.test(value) && value.length <= 128
@@ -301,12 +323,15 @@ const releaseDetail = {
   detail: record({ kind: detailKind, schema: jsonObject }),
   target: yes,
 }
-const staticRelease = record({ gate: nullable(gateId) }, releaseDetail)
+const staticRelease = record({ gate: nullable(gateId) }, { ...releaseDetail, under: gateId })
 const selection = record(
   { field: filled, cases: list(record({ value: filled, gate: gateId })) },
-  { otherwise: gateId },
+  { given: gateId, otherwise: gateId },
 )
-const selectedRelease = record({ gates: nonEmpty(names(gateId)), select: selection }, releaseDetail)
+const selectedRelease = record(
+  { gates: nonEmpty(names(gateId)), select: selection },
+  { ...releaseDetail, under: gateId },
+)
 export const commandRelease: Check<ToolCommandRelease> = (value, at) =>
   typeof value === 'object' && value !== null && 'gates' in value
     ? selectedRelease(value, at)
@@ -336,6 +361,7 @@ const command = record(commandFields, {
 
 const chosenOf = (release: Extract<ToolCommandRelease, { gates: readonly string[] }>) => [
   ...release.select.cases.map(entry => entry.gate),
+  ...(release.select.given === undefined ? [] : [release.select.given]),
   ...(release.select.otherwise === undefined ? [] : [release.select.otherwise]),
 ]
 
@@ -351,6 +377,8 @@ export function unknownGateAt(
     const named = 'gates' in release ? release.gates : release.gate === null ? [] : [release.gate]
     if (named.some(id => !ids.has(id)))
       return { index, field: 'gates' in release ? 'gates' : 'gate', reason: 'unknown-gate' }
+    if (release.under !== undefined && !ids.has(release.under))
+      return { index, field: 'under', reason: 'unknown-gate' }
     if ('gates' in release && chosenOf(release).some(id => !release.gates.includes(id)))
       return { index, field: 'select', reason: 'unselectable-gate' }
     if (release.target !== true && named.some(id => targeted.has(id)))
@@ -400,7 +428,13 @@ const functionShapeFields = {
   parameters: parameterContract,
   returns: returnDeclaration,
 }
-const functionShapeOptional = { conditions: callConditions, program: programAccess, readOnly: bool }
+export const connects = names(filled)
+const functionShapeOptional = {
+  conditions: callConditions,
+  program: programAccess,
+  readOnly: bool,
+  connects,
+}
 const commandsShapeFields = {
   kind: literal('commands'),
   encoding: literal(...COMMAND_CALL_ENCODINGS),

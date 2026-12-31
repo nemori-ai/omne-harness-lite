@@ -33,7 +33,9 @@ function shellDefinition() {
 function withCeiling(ceiling: ToolGate['ceiling']) {
   const definition = shellDefinition()
   if (definition.kind !== 'commands') throw new Error('Shell has commands')
-  const gates = definition.gates!.map(gate => (gate.id === 'run' ? { ...gate, ceiling } : gate))
+  const gates = definition.gates!.map(gate =>
+    gate.id === 'run' ? { ...gate, default: 'ask' as const, ceiling } : gate,
+  )
   return { ...definition, gates }
 }
 
@@ -44,17 +46,16 @@ describe('the ceiling of a gate is in the digest of the definition (B)', () => {
     if (!('ok' in plain) || !('ok' in bounded)) throw new Error('judged')
     expect(canonicalDigest(plain.ok)).toEqual(shell!.definition)
     expect(canonicalDigest(bounded.ok)).not.toEqual(shell!.definition)
-    expect(shell!.gates.map(gate => Object.keys(gate))).toEqual([
-      ['id', 'title', 'default', 'commands'],
-      ['id', 'title', 'default', 'commands'],
-    ])
+    const plainly = ['id', 'title', 'default', 'commands']
+    expect(shell!.gates.map(gate => Object.keys(gate).toSorted())).toEqual(
+      [plainly, plainly, [...plainly, 'targeted', 'known'], plainly].map(keys => keys.toSorted()),
+    )
   })
 })
 
 function governanceWith(ceiling: 'ask' | 'deny', pick: 'ask' | 'deny') {
-  const gates = shell!.gates.map(gate =>
-    gate.id === 'run' ? { ...gate, default: pick, ceiling } : gate,
-  )
+  const two = shell!.gates.filter(({ id }) => id === 'read' || id === 'run')
+  const gates = two.map(gate => (gate.id === 'run' ? { ...gate, default: pick, ceiling } : gate))
   return toolPermissionRelease({
     name: 'Shell',
     adoption: shell!.asset.adoption,

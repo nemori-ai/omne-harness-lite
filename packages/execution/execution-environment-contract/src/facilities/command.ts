@@ -4,6 +4,7 @@ import {
   type FacilityRequest,
   type FacilityResult,
 } from '../facility.ts'
+import type { DestinationKey } from '../destination.ts'
 import type { OriginRef } from '../identity.ts'
 
 export type OutputChunk = {
@@ -49,6 +50,28 @@ export type ResidueReport =
   | { readonly kind: 'stopping'; readonly reason: ResidueStopReason }
   | { readonly kind: 'unknown' }
 
+export type ConfinementReport = Readonly<{
+  reached: readonly Readonly<{
+    to: DestinationKey
+    times: number
+    sentBytes: number
+    receivedBytes: number
+  }>[]
+  unreached: readonly Readonly<{ to: DestinationKey; times: number; why: string }>[]
+  refused: readonly Readonly<{ to: DestinationKey; times: number; why: string; next?: string }>[]
+  local: readonly number[]
+  denied:
+    | Readonly<{ kind: 'seen'; what: readonly DeniedAct[] }>
+    | Readonly<{ kind: 'not-observed' }>
+  missing: readonly string[]
+  more?: true
+}>
+export type DeniedAct =
+  | Readonly<{ doing: 'read' | 'write' | 'socket'; path: string; secret?: true; next?: string }>
+  /** Without the proxy; `*`: the system does not say which machine. */
+  | Readonly<{ doing: 'connect'; to: string }>
+  | Readonly<{ doing: 'service'; name: string }>
+
 export type CommandOutcome =
   | {
       readonly kind: 'completed'
@@ -61,12 +84,14 @@ export type CommandOutcome =
       readonly durationMs: number
       readonly output: OutputSummary
       readonly residue?: ResidueReport
+      readonly confinement?: ConfinementReport
     }
   | {
       readonly kind: 'failed'
       readonly reason: 'unavailable' | 'effectUnknown'
       readonly observedDurationMs: number
       readonly output: OutputSummary
+      readonly confinement?: ConfinementReport
     }
 
 export interface ProcessHandle {

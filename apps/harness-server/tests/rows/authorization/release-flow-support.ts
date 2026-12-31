@@ -111,7 +111,7 @@ const perMessage = (through: 'Shell' | 'Tools') =>
         arguments: JSON.stringify({
           command: 'execute',
           intent: 'test call',
-          params: { script: `echo ${batch}-${String(n)}-done` },
+          params: { script: `echo ${batch}-${String(n)}-done`, outside: 'host' },
         }),
       }))
     if (label === undefined) return []
@@ -119,7 +119,10 @@ const perMessage = (through: 'Shell' | 'Tools') =>
     const params =
       through === 'Shell'
         ? // A label that starts with slow- keeps its call running for a while.
-          { script: `${label.startsWith('slow-') ? 'sleep 12; ' : ''}echo ${label}-done` }
+          {
+            script: `${label.startsWith('slow-') ? 'sleep 12; ' : ''}echo ${label}-done`,
+            outside: 'host',
+          }
         : { name: 'TodoItems', command: 'add', arguments: { text: `${label}-done` } }
     const call = JSON.stringify({ command: 'execute', intent: 'test call', params })
     return [{ id: `call_${label}`, tool: through, arguments: call }]
@@ -161,9 +164,9 @@ export async function answerCard(
   expect(answer.status, answer.stderr).toBe(0)
 }
 
-/** Sets the tenant's value of the Shell run gate, as a person does in the settings. */
+/** Sets the tenant's value of the gate a command on the computer itself comes to, as a person does in the settings. */
 export function setShell(tree: ReleaseTree, pick: 'deny' | 'ask' | 'auto', operation: string) {
-  return setGate(tree, SHELL, 'run', pick, operation)
+  return setGate(tree, SHELL, 'host', pick, operation)
 }
 
 /** Sets the tenant's value of one gate of a released tool, as a person does in the settings. */

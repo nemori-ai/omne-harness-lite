@@ -42,6 +42,7 @@ import {
   copyPlacement,
   copyScope,
   placementOn,
+  copyOpened,
   fingerprint,
   sameBinding,
   sameScope,
@@ -56,6 +57,7 @@ import {
   rejected,
   replayAnswer,
   unknownAcquisition,
+  providerInputOf,
   type AcquisitionRecord,
   type ProviderEntry,
   type ProviderReceipt,
@@ -353,6 +355,7 @@ export function createEnvironmentRegistry<P>(
     })
     work.invalidate = view.invalidate
     work.lease = view.lease
+    work.reach = view.reach
     work.receipt = null
     transition(record, { kind: 'acquired', adoption })
     return Object.freeze({ kind: 'acquired', lease: view.lease, adoption })
@@ -391,15 +394,7 @@ export function createEnvironmentRegistry<P>(
     const original = record.original
     let result: ProviderAcquisition
     try {
-      result = await entry.provider.acquire({
-        acquisition: original.acquisition,
-        origin: original.origin,
-        scope: original.scope,
-        placement: original.placement,
-        tenant: original.tenant,
-        ledger: work.ledger,
-        ...(work.retention === undefined ? {} : { retention: work.retention }),
-      })
+      result = await entry.provider.acquire(providerInputOf(original, work))
     } catch {
       diagnose({ event: 'providerThrew', acquisition: original.acquisition })
       result = { kind: 'unknown', acquisition: original.acquisition }
@@ -689,6 +684,7 @@ export function createEnvironmentRegistry<P>(
         ...(input.retention === undefined
           ? {}
           : { retentionScope: copyScope(input.retention.scope) }),
+        ...(input.opened === undefined ? {} : { opened: copyOpened(input.opened) }),
       })
       const { ledger, guard, retention } = input
       const asked = {

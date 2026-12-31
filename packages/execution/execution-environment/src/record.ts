@@ -12,6 +12,8 @@ import type {
   Pending,
   ProviderAcquireInput,
   ProviderIdentity,
+  ReachAnswer,
+  ReachQuestion,
   RejectReason,
   Rejected,
   ResourceLedger,
@@ -40,6 +42,7 @@ export type Work<P> = {
   receipt: ProviderReceipt | null
   lease: EnvironmentLease | null
   invalidate: (invalidation: LeaseInvalidation) => void
+  reach: (question: ReachQuestion) => Promise<ReachAnswer>
 }
 
 // A repeat names the ports the acquisition was asked with. Held weakly: the record outlives them.
@@ -110,6 +113,7 @@ export function recordOf<P>(
       receipt: null,
       lease: null,
       invalidate: () => undefined,
+      reach: () => Promise.resolve({ kind: 'unavailable' }),
     },
     state: { kind: 'acquiring' },
     version: 0,
@@ -131,6 +135,21 @@ export function asksTheSame<P>(
     askedWith.processLedger?.deref() === retention?.processes
   )
 }
+
+export const providerInputOf = <P>(
+  original: OriginalAcquisition,
+  work: Work<P>,
+): ProviderAcquireInput => ({
+  acquisition: original.acquisition,
+  origin: original.origin,
+  scope: original.scope,
+  placement: original.placement,
+  tenant: original.tenant,
+  ledger: work.ledger,
+  ...(work.retention === undefined ? {} : { retention: work.retention }),
+  ...(original.opened === undefined ? {} : { opened: original.opened }),
+  ...(work.guard.reach === undefined ? {} : { reach: question => work.reach(question) }),
+})
 
 export function rejected(reason: RejectReason): Rejected {
   return Object.freeze({ kind: 'rejected', reason })

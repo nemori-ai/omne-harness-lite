@@ -216,7 +216,7 @@ describe('Ask has no gate', () => {
       const run = JSON.stringify({
         command: 'execute',
         intent: 'run the build',
-        params: { script: 'echo built' },
+        params: { script: 'echo built', outside: 'host' },
       })
       const script = toolCallsByRequest(asked => {
         if (asked.last?.from === 'person' && asked.mentions(MAY_I))
@@ -254,7 +254,11 @@ describe('Ask has no gate', () => {
           value => value.some(item => item.card.question.kind === 'release'),
         )
         expect(released.map(item => item.card.question)).toMatchObject([
-          { kind: 'release', target: { tool: 'Shell', command: 'execute' }, gateTitle: '执行' },
+          {
+            kind: 'release',
+            target: { tool: 'Shell', command: 'execute' },
+            gateTitle: '在宿主机上执行',
+          },
         ])
         expect(toolCalls(world.storageRoot).filter(row => row.tool === 'Shell')).toEqual([])
       })

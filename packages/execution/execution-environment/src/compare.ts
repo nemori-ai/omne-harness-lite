@@ -4,6 +4,7 @@ import {
   filesScopeKey,
   type EnvironmentBinding,
   type FilesScope,
+  type OpenedDestination,
   type OriginalAcquisition,
   type Placement,
 } from '@omne-harness/execution-environment-contract'
@@ -93,6 +94,7 @@ export function fingerprint(original: OriginalAcquisition): string {
     [...new Set(p.requirement.isolation)].sort(),
     p.requirement.allowedBindings.map(bindingFacts),
     filesScopeKey(p.filesScope),
+    original.opened?.map(({ destination, by }) => [destination.key, by.because, by.only]),
   ])
 }
 
@@ -164,5 +166,18 @@ export function copyOriginal(original: OriginalAcquisition): OriginalAcquisition
     ...(original.retentionScope === undefined
       ? {}
       : { retentionScope: copyScope(original.retentionScope) }),
+    ...(original.opened === undefined ? {} : { opened: copyOpened(original.opened) }),
   })
 }
+
+export const copyOpened = (
+  opened: readonly OpenedDestination[],
+): NonNullable<OriginalAcquisition['opened']> =>
+  Object.freeze(
+    opened.map(({ destination, by }) =>
+      Object.freeze({
+        destination: Object.freeze({ ...destination }),
+        by: Object.freeze({ ...by }),
+      }),
+    ),
+  )

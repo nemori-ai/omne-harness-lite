@@ -127,7 +127,11 @@ export type TerminalPlatform = Readonly<{
   ): Promise<StopStatus>
 }>
 
-type CreateRequest = Parameters<TerminalFacility<unknown>['create']>[0]
+/** `launchedBy`: the program that becomes the shell, with all it is told before the shell; it hands on descriptors 7 and 8. */
+export type HostTerminalRequest = Parameters<TerminalFacility<unknown>['create']>[0] &
+  Readonly<{ launchedBy?: readonly string[] }>
+type CreateRequest = HostTerminalRequest
+const startOf = ({ cwd, env, launchedBy }: CreateRequest) => ({ cwd, env, launchedBy })
 type ExecuteRequest = Parameters<TerminalFacility<unknown>['execute']>[0]
 type Deferred<T> = { promise: Promise<T>; settle(value: T): void }
 type Leg = {
@@ -358,8 +362,7 @@ export function createHostTerminals(input: Input): HostTerminals {
     })
     send(entry, {
       generation: ref.generation,
-      cwd: request.cwd,
-      env: request.env,
+      ...startOf(request),
       columns: request.geometry?.columns ?? settings.columns,
       rows: request.geometry?.rows ?? settings.rows,
       maxChunkBytes: settings.maxChunkBytes,

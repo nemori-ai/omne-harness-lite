@@ -64,6 +64,17 @@ module.exports = {
       },
     },
     {
+      name: 'confinement-knows-no-agent',
+      comment:
+        'A sandbox and its way out serve whoever starts a program: they know no Agent, no Session, no identity, no tool and no model. packages/execution/docs/specs/sandbox-and-egress.md',
+      severity: 'error',
+      from: { path: '^packages/execution/(execution-environment-sandbox|egress-proxy)/src/' },
+      to: {
+        path: '^(packages|apps|tools)/',
+        pathNot: '^packages/(execution|common)/|^packages/context/runtime-context-contract/',
+      },
+    },
+    {
       name: 'nobody-knows-computer',
       comment:
         'The computer group is to leave for a repository of its own: outside it, only its row and the lists of what is assembled and released import it. packages/computer/SPEC.md「领域边界」',

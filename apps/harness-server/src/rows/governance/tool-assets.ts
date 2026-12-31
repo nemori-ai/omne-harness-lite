@@ -12,6 +12,7 @@ import { writeJsonText } from '@omne-harness/json-text'
 import { canonicalDigest } from '@omne-harness/tool'
 import { toolBodyContract } from '@omne-harness/tool-contract'
 import { scriptConstructionOf, scriptToolLayout } from '@omne-harness/tool-contract/provider'
+import { connectSettings } from '../../entry/tool-connects.ts'
 import { TOOL_GOVERNANCE_OWNER } from '../../entry/tool-permission-release.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import type { ToolReleaseEntry } from '../../entry/tool-release-manifest.ts'
@@ -100,7 +101,13 @@ export function createToolAssetCategory(
     layout: scriptToolLayout,
     settings(body, context) {
       const entry = entryFor(body, context)
-      if (entry === undefined && scriptProblem(body, context) === undefined) return null
+      if (entry === undefined && scriptProblem(body, context) === undefined) {
+        const script = isReadBody(body) ? scriptConstructionOf(body) : undefined
+        const name = context?.capabilityName
+        return script === undefined || !('ok' in script) || name === undefined
+          ? null
+          : connectSettings(name, script.ok.connects)
+      }
       const declaration = entry?.governance.declaration
       if (
         declaration?.settings.length === 0 &&

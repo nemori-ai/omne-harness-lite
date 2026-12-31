@@ -124,7 +124,7 @@ export const A_SCRIPT = {
           arguments: {
             command: 'execute',
             intent: 'k27 one',
-            params: { script: 'echo k27-one-ok' },
+            params: { script: 'echo k27-one-ok', outside: 'host' },
           },
         },
       ],

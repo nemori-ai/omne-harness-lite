@@ -15,7 +15,7 @@ it('a deny pick of the tenant layer stops the next Shell call at its admission s
     const item = { principal, tenant, owner: SHELL, item: 'run' }
     const read = await face.describe(item)
     if (read.kind !== 'described') throw new Error(JSON.stringify(read))
-    expect(read.item).toMatchObject({ effective: { kind: 'value', value: 'ask' } })
+    expect(read.item).toMatchObject({ effective: { kind: 'value', value: 'auto' } })
     const denied = await face.set({
       ...item,
       operation: 'deny-shell',
@@ -44,7 +44,7 @@ it('a deny pick of the tenant layer stops the next Shell call at its admission s
     expect(cleared).toEqual({ kind: 'written', revision: String(Number(denied.revision) + 1) })
 
     expect(await face.describe(item)).toMatchObject({
-      item: { own: null, effective: { kind: 'value', value: 'ask', source: 'default' } },
+      item: { own: null, effective: { kind: 'value', value: 'auto', source: 'default' } },
     })
     const resumed = await shellRound(tree, 'resumed')
     expect(resumed.started).toBe(true)

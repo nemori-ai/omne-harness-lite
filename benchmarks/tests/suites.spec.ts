@@ -459,7 +459,7 @@ describe('what a trajectory comes to', () => {
       'commit bytes of a step': BYTE_ALLOWANCE,
     })
     // The suites that measure a step; the others time nothing a smallest change is named for.
-    const others = ['two-tenants', 'swarm', 'cache', 'new-session', 'fan-out', 'idle']
+    const others = ['two-tenants', 'swarm', 'cache', 'new-session', 'fan-out', 'idle', 'sandbox']
     for (const suite of SUITES.filter(suite => !others.includes(suite.id)))
       expect(suite.changes).toBe(CHANGES)
     for (const suite of SUITES.filter(suite => others.includes(suite.id)))
@@ -818,6 +818,7 @@ describe('the suites', () => {
       'new-session',
       'fan-out',
       'idle',
+      'sandbox',
     ])
     for (const suite of SUITES) {
       // The cache suite has one tier more: its other assembly, on the default model of the release.
@@ -840,7 +841,10 @@ describe('the suites', () => {
             ]
           : ['short', 'full'],
       )
-      expect(suite.paths).toContain('packages/storage')
+      // The sandbox suite starts no server.
+      expect(suite.paths).toContain(
+        suite.id === 'sandbox' ? 'packages/execution' : 'packages/storage',
+      )
       expect(suite.limits.length).toBeGreaterThan(0)
       const short = suite.plan('short')
       expect(short.workload).toMatchObject({ suite: suite.id, tier: 'short' })

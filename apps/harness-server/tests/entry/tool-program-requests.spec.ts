@@ -1,3 +1,4 @@
+import { noSandbox } from '../support/tool-places.ts'
 import { describe, expect, it } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ReleaseTargetReading } from '@omne-harness/tool-contract'
@@ -14,6 +15,7 @@ import { forwardWorld } from './tool-forward-support.ts'
 type World = Awaited<ReturnType<typeof forwardWorld>>
 
 const portsOf = (world: World, over: Partial<ProgramRequestPorts> = {}): ProgramRequestPorts => ({
+  places: noSandbox,
   release: () => world.release,
   catalog: () => world.catalog,
   view: () => world.view,

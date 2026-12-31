@@ -62,7 +62,7 @@ export function validDefinition(definition: PermissionDefinition): boolean {
     unique(ids) &&
     unique(definition.assignmentLayers) &&
     unique(definition.supportedScopes.map(scope => scope.kind)) &&
-    validRule(definition.defaultRule, ids) &&
+    validRule(definition.defaultRule, ids, definition.targeted === true) &&
     validComparison(definition)
   )
 }

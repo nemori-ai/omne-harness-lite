@@ -36,6 +36,7 @@ const holdShellCalls = (tag: string, count: number) => {
       params: {
         run_in_background: true,
         script: `mkdir -p "${readyDir}" "${doneDir}" && : > "${readyDir}/$$-${String(idx)}" && while [ ! -f "${gate}" ]; do sleep 0.1; done && : > "${doneDir}/$$-${String(idx)}"`,
+        outside: 'host',
       },
     },
   }))
@@ -53,6 +54,7 @@ const streamShellCall = (tag: string) => {
         intent: 'emit live tool output',
         params: {
           script: `printf 'tick-k312-1\\n' && : > "${ready}" && while [ ! -f "${gate}" ]; do sleep 0.05; done && printf 'tick-k312-2\\n'`,
+          outside: 'host',
         },
       },
     },

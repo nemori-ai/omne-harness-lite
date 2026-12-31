@@ -76,3 +76,13 @@ describe('where a held tool stands', () => {
     expect(place({ kind: 'selected' }, 'unknown').standing).toBe('not known')
   })
 })
+
+it('names each place its script says it connects to, and who allows it', () => {
+  const told = scriptToolImpact(POINT, { ...facts, connects: ['api.example:443', 'b.example:80'] })
+  expect(told.lines.map(({ mark, says }) => `${mark} ${says}`)).toEqual([
+    '+ → held; Tools of this tenant finds it and calls it from now',
+    '! → says its script connects to api.example:443',
+    '! → says its script connects to b.example:80',
+  ])
+  expect(told.advice).toContain('only once the user allows it in the settings of the tool')
+})
