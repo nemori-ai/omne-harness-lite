@@ -432,7 +432,7 @@ React、Tailwind 4（无配置文件，`@theme inline` 把 Tailwind 的主题名
 
 样子的改动是放在登记表上的条目，键是部位的名字。改法有三种：令牌、样式、画法。外壳把现在算数的令牌与样式变成一张样式表，写在 `omne-changes` 这一层里；条目撤掉，下一次生成里就没有它，自带的样子原样回来。页面的次序另有一个点，写在本节末尾。
 
-- 每个改样子的点的规矩都写给只看得到文字的读者：`summary` 第一句说它改的是什么，用用户会说的词（主题、品牌色、样式、画法、页面次序）；`key` 说键是什么、从哪知道有哪些键；`gives` 说一项是什么或宿主给它什么；`example` 是一项照 plugin 清单里一个成员的写法写出来的文本，照抄就装得上（数据成员一行；代码成员一行之后跟文件的最小写法）。例子：令牌在 `shell.app` 上放 `--omne-accent`，样式给 `session.composer.send` 写 `base` 与 `hover`，画法给 `session.transcript.agent-message` 包一层（把 `part` 展开到最外层元素上，`builtIn()` 是原来的画法），布局把两页提到前面。外壳自己的六个位置随应用构建时定，`summary` 末尾写 `Fixed when the app is built: a plugin cannot add to it while the app runs.`，不给 `example`。
+- 每个改样子的点的规矩都写给只看得到文字的读者：`summary` 第一句说它改的是什么，用用户会说的词（主题、品牌色、样式、画法、页面次序）；`key` 说键是什么、从哪知道有哪些键；`gives` 说一项是什么或宿主给它什么；`example` 是一项照 plugin 清单里一个成员的写法写出来的文本，照抄就装得上（数据成员一行；代码成员一行之后跟文件的最小写法）。例子：令牌在 `shell.app` 上放 `--omne-accent`，样式给 `session.composer.send` 写 `base` 与 `hover`，画法给 `session.transcript.agent-message` 包一层（把 `part` 展开到最外层元素上，`builtIn()` 是原来的画法），布局把两页提到前面。外壳自己的六个位置里只有登录门在构建时就定：`summary` 末尾写 `Fixed when the app is built: a plugin cannot add to it while the app runs.`，`example` 只说这里不写 plugin 的成员。其余五个运行中能放，`example` 照上面的写法给。
 - 第一种改法是令牌：点 `shell.tokens`，每键一项，键取自 `shell.parts`，一项是数据 `{ tokens: { 令牌名: 值 } }`。`shell.putTokens(部位, 令牌, 作用域, 文件的位置)` 放一项（最后一样可以不给，见下面值的那一条），返回撤掉它的函数；放它的模块卸载时也跟着撤掉。
 - 写到哪：键是 `shell.app` 的，写成页面根上的自定义属性；别的部位，写在带着这个名字的元素上（`[data-omne-part="<名字>"]`），所以只有那一块和它里面的东西读到新值。
 - 谁算数：同一个键上作用域最深的一项。整个部署的作用域是空的；一个租户放的是 `['tenant', 租户]`（`tenantScope(租户)`），只有这个租户看得到，没登录时谁的都看不到。
