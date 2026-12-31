@@ -289,7 +289,9 @@ describe('the builtin source, channel and standing items', () => {
     expect(await app.application.blocked(T1)).toEqual({ kind: 'ok', items: [] })
     app.probe.answer({ kind: 'failed', reason: 'gone', retryable: false })
     await app.application.sending.send(owner(), request('b1'))
+    app.changes.length = 0
     await settled(app)
+    expect(app.changes).toContainEqual({ kind: 'inbox', tenant: T1, recipient: null })
     const blocked = await app.application.blocked(T1)
     expect(blocked).toMatchObject({
       kind: 'ok',

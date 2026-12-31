@@ -60,7 +60,6 @@ export type AdapterPorts = Readonly<{
   tenantText(ref: SubscriptionRef): string | null
   troubled(tenant: string): void
   now(): string
-  /** Calls back once at the moment or later; the answer cancels. */
   at(moment: string, run: () => void): () => void
   warn(line: string): void
 }>
@@ -290,7 +289,6 @@ async function settleKind(
     const cool = now - unit.triedAt < RETRY_MS
     Object.assign(unit, { wanted, state: view?.state ?? null, reason: view?.reason ?? null })
     const own: Cause = flipped ? 'demand' : cause !== 'quiet' && cool ? 'quiet' : cause
-    // A try that fails is told as a change of the endpoint: what could not be subscribed waits for its moment.
     if (!flipped && now < (againAt(unit) ?? now)) continue
     await settle(w, tenant, [ref, kind.name], unit, own).catch(() => {
       w.ports.warn(
@@ -302,7 +300,7 @@ async function settleKind(
   }
 }
 
-/** When what somebody wants and could not be subscribed is asked for again. */
+/** When what somebody wants and could not be subscribed is asked for again: not sooner, for a try that fails is itself told as a change of the endpoint. */
 const againAt = ({ wanted, misses, triedAt }: Unit): number | null =>
   wanted && misses > 0 ? triedAt + Math.min(AGAIN_MS * 2 ** (misses - 1), RETRY_MS) : null
 
@@ -347,7 +345,7 @@ async function settleSource(
   const demand = await w.ports.demand(tenant, name, [...source.kinds.keys()])
   const views = await w.ports.subscriptions(tenant, source.ref)
   if (demand === 'unavailable' || views === 'unknown') return 'unread'
-  let changesAt = demand.changesAt
+  let changesAt: string | null = demand.changesAt
   for (const [type, kind] of source.kinds) {
     const wanted = argumentsWanted(type, demand)
     await settleKind(w, tenant, [name, source.ref, kind, views], wanted, cause)

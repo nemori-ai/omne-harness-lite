@@ -197,7 +197,6 @@ function stopped(state: SideState, version: string, reason: string): SideStep {
   }
 }
 
-/** Only its own files are not here yet: the generation that is up stays up, and the newer one is loaded once they are. */
 function olderKept(state: SideState, lacks: readonly Absent[]): SideState | undefined {
   if (state.kind !== 'loading' || state.next !== 'keep') return undefined
   const over = overIn(state)

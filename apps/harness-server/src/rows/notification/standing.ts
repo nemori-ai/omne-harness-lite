@@ -129,11 +129,7 @@ export function createStandingItemsReader<P>(deps: StandingReaderDeps<P>): Stand
 
 declare module '@deepseek-ai/cordis' {
   interface Events {
-    /**
-     * A publisher in this process said that its standing items of a tenant, or of every one (null), may have changed.
-     *
-     * @mode parallel
-     */
+    /** A publisher said that its items of a tenant, or of every one, may have changed, by what this process alone knows. */
     'harness-server/standing-changed'(tenant: string | null): void
   }
 }
@@ -145,7 +141,6 @@ const heardStanding = (ctx: Context, tenant: string | null): void => {
   if (parsed.success) changed(parsed.data)
 }
 
-/** Items may stand by what one process alone knows, such as a source that broke off: it says so to the others, for a client may read them anywhere. */
 export function standingElsewhere(ctx: Context): void {
   ctx.inject([notificationStandingKey], child => {
     const said = saidElsewhere<string | null>(child, {
