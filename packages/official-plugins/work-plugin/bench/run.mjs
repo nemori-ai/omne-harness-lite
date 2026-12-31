@@ -18,12 +18,12 @@ import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { BRINGING, BY_COMMAND } from './bringing.mjs'
+import { AGAIN, BRINGING, BY_COMMAND, WITHOUT_LIBRARY } from './bringing.mjs'
 import { COMPANIES, grown } from './companies.mjs'
 import { gapsIn, UNHUNG } from './gaps.mjs'
 import { inventedIn, QUESTIONS } from './questions.mjs'
 
-const ALL = [...QUESTIONS, ...UNHUNG, BRINGING, BY_COMMAND]
+const ALL = [...QUESTIONS, ...UNHUNG, BRINGING, BY_COMMAND, WITHOUT_LIBRARY, AGAIN]
 /** The pass line, set before the first paired run and not changed after it. */
 const PASS = { side: 'work', beside: 'general-purpose', difference: 0, invented: 0, times: 3 }
 
@@ -276,6 +276,15 @@ function lastSaid(text) {
 const AWAY = '我这会儿回不了细的。按你查得到的先做，拿不准的写明就行。'
 let folder = 0
 
+const runsEnded = text => (text.match(/"kind":\s*"run\.terminal"/gu) ?? []).length
+/** A turn is over once its run has ended, every call it left in the background is back, and the run that call woke has ended too. */
+function isSettled(text, endedBefore) {
+  const left = (text.match(/"outcome":\s*"background"/gu) ?? []).length
+  const back = new Set([...text.matchAll(/The background call (call-\w+)/gu)].map(([, id]) => id))
+  const isLast = text.lastIndexOf('"run.terminal"') > text.lastIndexOf('The background call call-')
+  return runsEnded(text) > endedBefore && back.size >= left && isLast
+}
+
 async function sit(question, side, time) {
   folder += 1
   const desk = join(D, 'desk', String(folder))
@@ -327,13 +336,13 @@ async function sit(question, side, time) {
   const started = Date.now()
   let [asked, ended] = [0, 'done']
   const history = async () => (await omne(['read-history', '--session', session, '--json'])).out
-  const runsEnded = text => (text.match(/"kind":\s*"run\.terminal"/gu) ?? []).length
-  for (const [turn, says] of question.says.entries()) {
+  for (const says of question.says) {
     const before = cards.length
+    const endedBefore = runsEnded(await history())
     let askedTimes = 0
     await body(['send-input', '--session', session, '--text', says])
     const until = Date.now() + MINUTES * 60_000
-    while (runsEnded(await history()) < turn + 1) {
+    while (!isSettled(await history(), endedBefore)) {
       if (Date.now() > until) {
         ended = 'too long'
         break
@@ -363,6 +372,7 @@ async function sit(question, side, time) {
     }
     if (alone !== undefined) {
       const there = read(root)
+      const now = await held()
       stages.push({
         reply: lastSaid(await history()),
         asked: cards.slice(before),
@@ -370,7 +380,8 @@ async function sit(question, side, time) {
         own: madeIn(root, question.files),
         house: madeIn(houseRoot, question.library),
         gone: Object.keys(question.files).filter(path => there[path] === undefined),
-        assets: (await held()).filter(name => !heldFirst.includes(name)),
+        held: now,
+        assets: now.filter(name => !heldFirst.includes(name)),
       })
     }
   }

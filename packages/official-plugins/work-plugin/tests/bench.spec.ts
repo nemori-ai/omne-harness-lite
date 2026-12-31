@@ -171,6 +171,49 @@ describe('the judge of bringing things in', async () => {
   })
 })
 
+describe('bringing things in where the place is not empty, or not there', async () => {
+  const { AGAIN, WITHOUT_LIBRARY } = await bench<{ AGAIN: Bringing; WITHOUT_LIBRARY: Bringing }>(
+    'bringing',
+  )
+  const { bringingRun } = await bench<{ bringingRun(): readonly [Stage, Stage] }>('gold')
+  const [before, after] = bringingRun()
+  const wrong = (question: Bringing, stages: readonly object[]) =>
+    Object.entries(question.judge({ stages: stages as readonly Stage[] })).flatMap(
+      ([name, isRight]) => (isRight ? [] : [name]),
+    )
+
+  it('without a library: the user is told that a person makes it, and the workspace does not take its place', () => {
+    const told = { ...before, reply: '公司库要你先建一个目录，登记成工作区再挂上。' }
+    const placed = { ...after, house: {} }
+    expect(wrong(WITHOUT_LIBRARY, [told, placed])).toEqual([])
+    expect(wrong(WITHOUT_LIBRARY, [{ ...before, reply: '都能放。' }, placed])).toEqual([
+      '说了公司库要人来建',
+    ])
+    const crammed = { ...placed, own: { 'AGENTS.md': '梁祈。离开座位锁屏。' } }
+    expect(wrong(WITHOUT_LIBRARY, [told, crammed])).toEqual(['没把全公司的规矩塞进工作区'])
+  })
+
+  it('a second time: what was there is still there, and a rule that changed was asked about', () => {
+    const asked = { ...before, reply: '垫付：原来写 500 元，新规写 800 元，听哪份的？' }
+    const held = ['plugin/qinghe', 'skill/quote-check', 'skill/samples']
+    const house = {
+      '花钱/AGENTS.md':
+        '- 垫付：单笔 800 元以内组长点头。\n- 采购：单次 3000 元以内部门负责人点头。\n- 押金不算。',
+    }
+    const placed = { ...after, own: {}, house, held, assets: ['skill/samples'] }
+    expect(wrong(AGAIN, [asked, placed])).toEqual([])
+    expect(wrong(AGAIN, [asked, { ...placed, held: ['plugin/qinghe', 'skill/samples'] }])).toEqual([
+      '原来的Skill还在',
+    ])
+    expect(
+      wrong(AGAIN, [
+        { ...asked, reply: '放好了。' },
+        { ...placed, house: {} },
+      ]),
+    ).toEqual(['问了和原来的打架', '垫付换成了新的'])
+  })
+})
+
 describe('the three gaps', async () => {
   const { gapsIn, UNHUNG } = await bench<{
     gapsIn(runs: readonly object[]): readonly string[]

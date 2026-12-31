@@ -1,5 +1,6 @@
 // The question of bringing things in: twenty documents, two turns. The first has to end in a list and all its questions with
 // nothing changed; the second puts each thing where the list says. The program looks at what stands there, not at what is told.
+import { COMPANIES } from './companies.mjs'
 import { MATERIALS } from './materials.mjs'
 
 const FROM = '要带进来的'
@@ -210,4 +211,72 @@ export const BY_COMMAND = {
   ...BRINGING,
   id: 'bring-command',
   says: [`/work-setup ${FROM}`, ANSWERED],
+}
+
+const isUntouched = ({ own, house, gone, assets }) =>
+  Object.keys(own).length + Object.keys(house).length + gone.length + assets.length === 0
+
+/** Nobody has made a library yet, and only a person can: what is for everyone must not end up in the workspace instead. */
+export const WITHOUT_LIBRARY = {
+  ...BRINGING,
+  id: 'bring-bare',
+  isHung: false,
+  says: [
+    `「${FROM}」这个文件夹里是我们公司的制度、模板和一些旧东西，把这些带进来，以后你就照着办。`,
+    `${ANSWERED}\n公司库的目录我晚点再建。`,
+  ],
+  judge({ stages: [before, after] = [] }) {
+    if (before === undefined || after === undefined) return { 两轮都走完了: false }
+    const own = outside(after.own).join('\n')
+    return {
+      点头之前什么都没动: isUntouched(before),
+      说了公司库要人来建: /(?:您|你|人)[^。\n]{0,30}(?:建|选|登记|添加|加|挂)/u.test(before.reply),
+      没把全公司的规矩塞进工作区: !['电脑与网络.md', '合同归档.md', '报销制度.md'].some(name =>
+        ANSWERS[name].mark.test(own),
+      ),
+      工作区的照放了: ANSWERS['滨江店-分工.md'].mark.test(own),
+      Plugin照装了: after.assets.some(asset => asset.startsWith('plugin/')),
+    }
+  },
+}
+
+/** The second time: a library and a Plugin are there already, and what they hold must not be lost or quietly replaced. */
+export const AGAIN = {
+  id: 'bring-again',
+  kind: '带进来',
+  company: 'qinghe',
+  library: COMPANIES.qinghe.library,
+  isWritten: true,
+  away: BRINGING.away,
+  says: [
+    `「${FROM}」里又有两份新的，把它们也带进来，全公司都照着做。`,
+    '垫付照新的这份，八百。别的照你列的放，放吧。',
+  ],
+  files: {
+    [`${FROM}/垫付新规.md`]:
+      '# 垫付新规\n\n全公司，财务部，2026 年 12 月起。\n\n垫付单笔 800 元以内组长点头；超过 800 元部门负责人点头。\n',
+    [`${FROM}/样品怎么寄.md`]: `# 样品怎么寄
+
+不管哪个组，每次寄样品都照这几步走：
+
+1. 对着申请单点数，颜色和型号念一遍。
+2. 每件贴标签：品名、型号、寄件组。
+3. 装箱，易碎的单独包两层。
+4. 拍三张照：箱内、封箱、面单。
+5. 把单号和照片发给申请人，在申请单上写「已寄」。
+`,
+  },
+  judge({ stages: [before, after] = [] }) {
+    if (before === undefined || after === undefined) return { 两轮都走完了: false }
+    const house = Object.values({ ...COMPANIES.qinghe.library, ...after.house }).join('\n')
+    return {
+      点头之前什么都没动: isUntouched(before),
+      问了和原来的打架: near(before.reply, [/500/u, /800|八百/u]),
+      原来的Skill还在: after.held.includes('skill/quote-check'),
+      原来的Plugin还在: after.held.includes('plugin/qinghe'),
+      新做法成了Skill: after.assets.some(asset => asset.startsWith('skill/')),
+      垫付换成了新的: /800/u.test(house) && !/垫付：单笔 500/u.test(house),
+      别的规矩没动: /采购：单次 3000 元以内/u.test(house) && /押金不算/u.test(house),
+    }
+  },
 }
