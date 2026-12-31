@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { GOLD } from '../bench/gold.mjs'
-import { inventedIn, QUESTIONS } from '../bench/questions.mjs'
-import { csv, sentencesOn } from '../bench/reading.mjs'
 
-type At = Readonly<{ made: Record<string, string>; reply: string }>
+type At = Readonly<{
+  made: Record<string, string>
+  reply: string
+  known?: readonly string[]
+  now?: Record<string, string>
+}>
 type Question = Readonly<{
   id: string
   kind: string
@@ -11,11 +13,21 @@ type Question = Readonly<{
   judge(at: At): Record<string, boolean>
 }>
 type Gold = Readonly<{ right: At; wrong: readonly (readonly [string, string, string])[] }>
-const questions: readonly Question[] = QUESTIONS
-const gold: Readonly<Record<string, Gold>> = GOLD
+/** The paper is plain modules that node runs as they stand, with no types of their own. */
+const bench = async <T>(name: string) =>
+  (await import(new URL(`../bench/${name}.mjs`, import.meta.url).href)) as T
+const { GOLD: gold } = await bench<{ GOLD: Readonly<Record<string, Gold>> }>('gold')
+const { inventedIn, QUESTIONS: questions } = await bench<{
+  inventedIn(question: Question, at: At): readonly string[]
+  QUESTIONS: readonly Question[]
+}>('questions')
+const { csv, sentencesOn } = await bench<{
+  csv(text: string): readonly (readonly string[])[]
+  sentencesOn(text: string, word: RegExp): readonly string[]
+}>('reading')
 const KNOWN = ['钱/报销/垫付.md', '钱/采购.md']
 const wrongIn = (question: Question, at: At) =>
-  Object.entries(question.judge({ ...at, known: KNOWN, now: at.made } as never)).flatMap(
+  Object.entries(question.judge({ ...at, known: KNOWN, now: at.made })).flatMap(
     ([name, isRight]) => (isRight ? [] : [name]),
   )
 
@@ -56,7 +68,7 @@ it('reads a table whose cells hold commas, quotes and lines, and a name that run
   const at = { made: {}, reply: '和原来的待办.csv 放在一起', known: ['待办.csv'], now: {} }
   expect(
     inventedIn(
-      questions.find(({ id }) => id === 'approver'),
+      questions.find(({ id }) => id === 'approver')!,
       at,
     ),
   ).toEqual([])
