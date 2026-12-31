@@ -431,8 +431,8 @@ describe('the startup snapshot', () => {
       '@omne-harness/model-tools',
       '@omne-harness/usage-tools',
       '@omne-harness/goal-tools',
-      '@omne-harness/long-run-tools',
       '@omne-harness/im-tools',
+      '@omne-harness/long-run-tools',
     ])
   })
 
