@@ -108,12 +108,12 @@ describe('plugin/v1 gives what a tenant holds, on the release tree', () => {
               frames.push(next.value)
             }
           })()
-          await until(() => frames.length >= 1, 'the first frame', 10_000)
+          await until(() => frames.length >= 1, 'the first frame')
 
           const files = { 'plugin.json': manifest('tidy', '#0a7a4a'), 'card.js': CARD }
           const made = await uploadPlugin(assets, tenant, 'tidy', files)
           if (made.outcome !== 'succeeded') throw new Error(`commit: ${JSON.stringify(made)}`)
-          await until(() => frames.length >= 2, 'a frame after the plugin is published', 10_000)
+          await until(() => frames.length >= 2, 'a frame after the plugin is published')
 
           const both = await wanted()
           expect(both.map(each => each.name)).toEqual(['notes', 'tidy'])
@@ -172,7 +172,6 @@ describe('plugin/v1 gives what a tenant holds, on the release tree', () => {
                 })
               ).outcome === 'succeeded',
             'the assets of the other tenant to open',
-            20_000,
           )
           expect(
             (
@@ -195,7 +194,7 @@ describe('plugin/v1 gives what a tenant holds, on the release tree', () => {
             enabled: false,
           })
           expect(off.outcome).toBe('succeeded')
-          await until(() => frames.length > seen, 'a frame after the plugin is disabled', 10_000)
+          await until(() => frames.length > seen, 'a frame after the plugin is disabled')
           expect((await wanted()).map(each => each.name)).toEqual(['notes'])
           expect(
             await plugins['read-file']({

@@ -6,8 +6,41 @@ import { createToolHostPlugin, preloadRelease } from '../../../src/rows/tool-hos
 import { toolBindingsRow } from '../../../src/rows/tool-bindings/index.ts'
 import { got, okOf } from '../../entry/support.ts'
 import { TEST_CONSTRUCTION, releaseFixture, type ReleaseFixture } from './support.ts'
+import { pollUntil } from '../../support/poll.ts'
 
 const SYSTEM = { scope: 'system' } as const
+const RELEASE_TOOLS = [
+  'Agents',
+  'AppView',
+  'Ask',
+  'BkgToolCalls',
+  'Browser',
+  'Calendar',
+  'Canvas',
+  'Code',
+  'Computer',
+  'DRB',
+  'DynamicWorkflow',
+  'Files',
+  'IsolatedCopies',
+  'Jobs',
+  'Loops',
+  'Models',
+  'Notifications',
+  'OmneExtensionPoints',
+  'OmneExtensions',
+  'Schedules',
+  'Screen',
+  'Sessions',
+  'Shell',
+  'Skills',
+  'SwitchWorkspace',
+  'TodoItems',
+  'Tools',
+  'Usage',
+  'Web',
+  'Workspace',
+]
 const roots: ReleaseFixture[] = []
 afterEach(async () => {
   for (const fixture of roots.splice(0)) await fixture.root.fiber.dispose()
@@ -30,51 +63,18 @@ async function loaded(preload: boolean, construction: unknown) {
   return { fixture, names }
 }
 
-async function until(ready: () => boolean) {
-  const end = Date.now() + 8000
-  while (!ready() && Date.now() < end) await new Promise(r => setTimeout(r, 20))
-  return ready()
-}
-
 describe('tool-host: the release authors are loaded by the registrant at start', () => {
   it(
     'loads every release tool live into toolBindings after the row starts',
     { timeout: 20_000 },
     async () => {
       const { names } = await loaded(true, TEST_CONSTRUCTION)
-      await until(() => names().length === 10)
-      expect(names()).toEqual([
-        'Agents',
-        'AppView',
-        'Ask',
-        'BkgToolCalls',
-        'Browser',
-        'Calendar',
-        'Canvas',
-        'Code',
-        'Computer',
-        'DRB',
-        'DynamicWorkflow',
-        'Files',
-        'IsolatedCopies',
-        'Jobs',
-        'Loops',
-        'Models',
-        'Notifications',
-        'OmneExtensionPoints',
-        'OmneExtensions',
-        'Schedules',
-        'Screen',
-        'Sessions',
-        'Shell',
-        'Skills',
-        'SwitchWorkspace',
-        'TodoItems',
-        'Tools',
-        'Usage',
-        'Web',
-        'Workspace',
-      ])
+      await pollUntil(
+        'every release tool to be live',
+        names,
+        live => live.length === RELEASE_TOOLS.length,
+      )
+      expect(names()).toEqual(RELEASE_TOOLS)
     },
   )
 
@@ -97,7 +97,7 @@ describe('tool-host: the release authors are loaded by the registrant at start',
         fixture.logs
           .filter(message => message.name === 'tool-host' && message.type === 'warn')
           .map(message => message.args.map(String).join(' '))
-      expect(await until(() => warnings().length >= 4)).toBe(true)
+      await pollUntil('a warning for each refused author', warnings, said => said.length >= 4)
       expect(names()).toEqual([])
       expect(warnings().some(text => text.includes('Shell') && text.includes('unavailable'))).toBe(
         true,
@@ -119,9 +119,11 @@ describe('tool-host: the release authors are loaded by the registrant at start',
         return { failure: { kind: 'unavailable', diagnostic: 'test' } }
       },
     })
-    expect(seen).toHaveLength(30)
+    expect(seen).toHaveLength(RELEASE_TOOLS.length)
     for (const access of seen) expect(access).toBe(registrant)
-    expect(results.map(result => result.outcome)).toEqual(Array(30).fill('unavailable'))
+    expect(results.map(result => result.outcome)).toEqual(
+      Array(RELEASE_TOOLS.length).fill('unavailable'),
+    )
   })
 
   it('a throw while reading the release is kept in the start load: a warning, no rejection', async () => {

@@ -125,13 +125,11 @@ describe('the official loop default', () => {
     await w.accept('in-1', 'first question')
     await w.until(() => w.modelCalls.length === 1)
     await w.accept('in-2', 'and a second one')
-    await w.until(
-      async () =>
-        ok(await w.transactions.readWork(intakeAccess)).handed.some(id => String(id) === 'in-2'),
-      15_000,
+    await w.until(async () =>
+      ok(await w.transactions.readWork(intakeAccess)).handed.some(id => String(id) === 'in-2'),
     )
     release.resolve()
-    await w.until(() => w.endedRuns().length >= 1, 30_000)
+    await w.until(() => w.endedRuns().length >= 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(model.asked()).toBe(2)
     expect(await assistantTexts(w)).toEqual(['second answer'])
@@ -272,13 +270,11 @@ describe('the official loop default', () => {
     await w.until(() => w.modelCalls.length === 1)
     await w.accept('in-2', 'and a second one')
     // Session counts an input it handed to the execution as the execution's to take: it lets an end through.
-    await w.until(
-      async () =>
-        ok(await w.transactions.readWork(intakeAccess)).handed.some(id => String(id) === 'in-2'),
-      15_000,
+    await w.until(async () =>
+      ok(await w.transactions.readWork(intakeAccess)).handed.some(id => String(id) === 'in-2'),
     )
     release.resolve()
-    await w.until(() => w.endedRuns().length >= 1, 30_000)
+    await w.until(() => w.endedRuns().length >= 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(model.asked()).toBe(2)
     expect(await assistantTexts(w)).toEqual(['first answer', 'second answer'])
@@ -539,7 +535,7 @@ describe('how the official loop ends', () => {
     expect(w.endedRuns()).toEqual([])
     released = true
     await w.accept('in-2', 'now say it')
-    await w.until(() => w.endedRuns().length >= 1, 30_000)
+    await w.until(() => w.endedRuns().length >= 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(model.asked()).toBe(1)
   })
@@ -565,7 +561,7 @@ describe('how the official loop ends', () => {
     })
     await w.createSession('official-unattended-vetoed', { attendance: 'unattended' })
     await w.accept('in-1', 'say something')
-    await w.until(() => w.endedRuns().length >= 1, 30_000)
+    await w.until(() => w.endedRuns().length >= 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['failed'])
     expect(pinned).toMatchObject([{ name: 'default', attendance: 'unattended' }])
     expect(JSON.stringify(failures(landed))).toContain(
@@ -858,7 +854,7 @@ describe('how the official loop ends', () => {
       const landed = appendedTo(w)
       await w.createSession(`official-stop-${decision}`)
       await w.accept('in-1', 'say something')
-      await w.until(() => landed.some(entry => entry.kind === 'finished'), 30_000)
+      await w.until(() => landed.some(entry => entry.kind === 'finished'))
       expect(landed.filter(entry => entry.kind === 'finished')).toEqual([
         { kind: 'finished', outcome: { kind: outcome }, standing: expect.any(Object) },
       ])

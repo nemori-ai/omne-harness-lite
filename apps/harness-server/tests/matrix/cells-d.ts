@@ -1,6 +1,5 @@
 import { gate } from '../support/matrix/provider-stub.ts'
 import {
-  TURN_MS,
   bystander,
   bystanderUnchanged,
   plain,
@@ -48,7 +47,6 @@ function causeInServerLog(tools: CellTools, mark: number): void {
   )
 }
 
-const OUTAGE_MS = 120_000
 const QUIET_MS = 5_000
 
 async function retryInDiagnostics(
@@ -83,7 +81,6 @@ async function retryWorks(
     session,
     'run after recovery terminal',
     log => log.terminals.length > terminalsBefore,
-    TURN_MS,
   )
   tools.check(
     'provider back: next run completed',
@@ -109,7 +106,6 @@ export const dCells: readonly Cell[] = [
         brief,
         'run terminal after a short outage',
         entry => entry.terminals.length === 1,
-        TURN_MS,
       )
       tools.check(
         'a short outage: the run completes by itself',
@@ -131,7 +127,6 @@ export const dCells: readonly Cell[] = [
         long,
         'run terminal after an outage longer than the budget',
         entry => entry.terminals.length === 1,
-        OUTAGE_MS,
       )
       tools.stub.clear()
       tools.check(
@@ -195,7 +190,6 @@ export const dCells: readonly Cell[] = [
         session,
         'the run after the new input ends',
         log => log.started === 2 && log.terminals.length === 2,
-        TURN_MS,
       )
       tools.check(
         'the next run completes and answers',
@@ -239,7 +233,6 @@ export const dCells: readonly Cell[] = [
         session,
         'the run after the retry ends',
         log => log.started === 2 && log.terminals.length === 2,
-        TURN_MS,
       )
       tools.check(
         'the next run completes and answers',
@@ -291,18 +284,12 @@ async function failedWithAppended(tools: CellTools) {
     'appended input accepted',
     (await client.send(session, 'qf appended: reply 收到甲')) === 'succeeded',
   )
-  await tools.waitLog(
-    session,
-    'appended message in the log',
-    log => log.users.length === 2,
-    TURN_MS,
-  )
+  await tools.waitLog(session, 'appended message in the log', log => log.users.length === 2)
   held.open()
   const failed = await tools.waitLog(
     session,
     'failing run terminal',
     log => log.terminals.length >= 1,
-    TURN_MS,
   )
   const appended = failed?.inputs[1] ?? ''
   tools.check(

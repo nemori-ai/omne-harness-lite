@@ -116,14 +116,10 @@ describe('a block a plugin puts on session.context-blocks, on the release tree (
       }
       const standing = (tree: ReleaseTree, there: boolean) => {
         const mine = ['tenant', savedTenant(tree.home)]
-        return until(
-          () => {
-            const read = list(registry(tree), POINT, KEY, mine)
-            return read.kind === 'read' && (read.items.length === 1) === there
-          },
-          'the block to come or go',
-          20_000,
-        )
+        return until(() => {
+          const read = list(registry(tree), POINT, KEY, mine)
+          return read.kind === 'read' && (read.items.length === 1) === there
+        }, 'the block to come or go')
       }
       const enable = async (tree: ReleaseTree, enabled: boolean, operation: string) => {
         const answer = await tree.clients.assets['set-asset-enabled']({
@@ -264,14 +260,10 @@ describe('a block a plugin puts on session.context-blocks, on the release tree (
         return requests.at(-1)
       }
       const standing = (tree: ReleaseTree) =>
-        until(
-          () => {
-            const read = list(registry(tree), POINT, KEY, ['tenant', savedTenant(tree.home)])
-            return read.kind === 'read' && read.items.length === 1
-          },
-          'the block to come',
-          20_000,
-        )
+        until(() => {
+          const read = list(registry(tree), POINT, KEY, ['tenant', savedTenant(tree.home)])
+          return read.kind === 'read' && read.items.length === 1
+        }, 'the block to come')
       const value = '{"value":{"writer":"model-one"}}'
       const unreadable = JSON.stringify({ unavailable: CONTRIBUTED_UNAVAILABLE.unreadable })
       try {

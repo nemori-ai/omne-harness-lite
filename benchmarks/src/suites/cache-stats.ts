@@ -72,8 +72,8 @@ export function summaryOf(values: readonly number[], seed = 1): Summary {
   return { ...momentsOf(values), interval: meanInterval(values, seed) }
 }
 
-/** The chance that Student's t of so many degrees lies within `t` either way: its kernel, integrated on the angle whose tangent is t over the root of the degrees. */
-function within(t: number, degrees: number): number {
+/** The chance that Student's t of so many degrees lies within a `t` either way: its kernel, integrated on the angle whose tangent is t over the root of the degrees. */
+function withinOf(degrees: number): (t: number) => number {
   const kernel = (angle: number): number => Math.cos(angle) ** (degrees - 1)
   const STEPS = 2000
   const simpson = (to: number): number => {
@@ -82,7 +82,8 @@ function within(t: number, degrees: number): number {
     for (let at = 1; at < STEPS; at += 1) sum += kernel(at * step) * (at % 2 === 0 ? 2 : 4)
     return (sum * step) / 3
   }
-  return simpson(Math.atan(t / Math.sqrt(degrees))) / simpson(Math.PI / 2)
+  const whole = simpson(Math.PI / 2)
+  return t => simpson(Math.atan(t / Math.sqrt(degrees))) / whole
 }
 
 /** How far either way Student's t of so many degrees lies 95 times of 100: found by halving, on the distribution itself. */
@@ -90,10 +91,11 @@ export function studentBound(degrees: number): number {
   if (!(degrees >= 1)) throw new RangeError(`${String(degrees)} is no count of degrees`)
   const known = BOUNDS.get(degrees)
   if (known !== undefined) return known
+  const within = withinOf(degrees)
   let [low, high] = [0, 1e6]
   for (let step = 0; step < 80; step += 1) {
     const middle = (low + high) / 2
-    if (within(middle, degrees) < CONFIDENCE) low = middle
+    if (within(middle) < CONFIDENCE) low = middle
     else high = middle
   }
   BOUNDS.set(degrees, high)

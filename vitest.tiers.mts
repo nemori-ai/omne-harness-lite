@@ -271,6 +271,8 @@ export interface TestTiers extends Omit<Reporting, 'setupFiles' | 'experimental'
   }[]
   /** 没有 `slow` 标签的用例的时限。 */
   readonly testTimeout: number
+  /** 准备与收尾的时限，与这一层的用例相同；不分层时取慢层的。 */
+  readonly hookTimeout: number
   readonly exclude: string[]
   readonly typecheck: { readonly exclude: string[] }
   /** 共用的 setup 文件。成员有自己的 setup 文件时写成 `[...tiers.setupFiles, 自己的]`，不要盖掉它。 */
@@ -364,6 +366,7 @@ export function testTiers(
       },
     ],
     testTimeout: FAST_TEST_TIMEOUT_MS,
+    hookTimeout: mode === 'fast' ? FAST_TEST_TIMEOUT_MS : SLOW_TEST_TIMEOUT_MS,
     exclude: [...VITEST_DEFAULT_EXCLUDE, ARCHIVE_EXCLUDE],
     typecheck: { exclude: [...VITEST_DEFAULT_EXCLUDE, ARCHIVE_EXCLUDE] },
     setupFiles: [],

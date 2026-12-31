@@ -7,6 +7,8 @@ import { expect, it } from 'vitest'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { TENANT, world } from './fixtures/world.ts'
 
+const cordisEntry = await import('@omne-harness/workspace-access/cordis')
+
 class RecordingRegistry extends AccessRegistryService {
   readonly mounted: AccessContribution<WorkspaceProtocol>[] = []
   mount(contribution: never): void {
@@ -36,8 +38,8 @@ async function mount(present: boolean) {
   return { registry, seen, plugin }
 }
 
-it('the cordis entry gives the plugin factory and nothing else at run time', async () => {
-  const cordis = (await import('@omne-harness/workspace-access/cordis')) as Record<string, unknown>
+it('the cordis entry gives the plugin factory and nothing else at run time', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis)).toEqual(['createWorkspaceAccessPlugin'])
 })
 

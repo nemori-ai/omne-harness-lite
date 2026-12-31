@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import type { TransportFailure } from '@omne-harness/mcp-contract/provider'
 
+const rootEntry = await import('@omne-harness/mcp-contract')
+const providerEntry = await import('@omne-harness/mcp-contract/provider')
+const testingEntry = await import('@omne-harness/mcp-contract/testing')
+
 const BRAND_GUARDS = [
   'isActionName',
   'isAdoptionRevision',
@@ -263,18 +267,18 @@ const TESTING = [
   'taskIdOf',
 ].sort()
 
-it('the root entry exports the values and pure functions of the contract', async () => {
-  const root = (await import('@omne-harness/mcp-contract')) as Record<string, unknown>
+it('the root entry exports the values and pure functions of the contract', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(ROOT)
 })
 
-it('the provider entry exports port types only', async () => {
-  const provider = (await import('@omne-harness/mcp-contract/provider')) as Record<string, unknown>
+it('the provider entry exports port types only', () => {
+  const provider = providerEntry as Record<string, unknown>
   expect(Object.keys(provider)).toEqual([])
 })
 
-it('the testing entry exports the conformance facilities', async () => {
-  const testing = (await import('@omne-harness/mcp-contract/testing')) as Record<string, unknown>
+it('the testing entry exports the conformance facilities', () => {
+  const testing = testingEntry as Record<string, unknown>
   expect(Object.keys(testing).sort()).toEqual(TESTING)
 })
 

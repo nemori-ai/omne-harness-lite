@@ -48,27 +48,28 @@ describe('a loop execution that Session cancels', () => {
         hold: child.promise,
       }),
     })
+    const landed = appendedTo(w)
     await w.createSession('loop-cancel')
     await w.accept('in-1', 'dispatch and wait')
     await w.until(() => w.tools.invoke.calls.length === 1)
-    const execution = await w.execution()
     const consumption = await backgroundConsumption(w)
     await cancelRun(w, 'cancel-1')
     await w.until(async () => (await w.lastOutcome()) === 'cancelled')
-    const before = await recordUntilSettled(w, execution, 1500)
-    const kinds = before.entries.map(entry => entry.kind)
+    await w.until(() => landed.some(entry => entry.kind === 'finished'))
+    const before = [...landed]
+    const kinds = before.map(entry => entry.kind)
     const cancelled = kinds.indexOf('cancelled')
     expect(cancelled).toBeGreaterThan(0)
     // The node was never fed: the closing hands the call to the custodian, and feeds nothing.
-    expect(before.entries.slice(cancelled)).toMatchObject([
+    expect(before.slice(cancelled)).toMatchObject([
       { kind: 'cancelled' },
       { kind: 'custody', call: 2, why: 'cancel' },
       { kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) },
     ])
-    expect(before.entries.slice(0, cancelled).some(entry => entry.kind === 'custody')).toBe(false)
-    expect(before.entries.some(entry => entry.kind === 'fed' && entry.call === 2)).toBe(false)
+    expect(before.slice(0, cancelled).some(entry => entry.kind === 'custody')).toBe(false)
+    expect(before.some(entry => entry.kind === 'fed' && entry.call === 2)).toBe(false)
     // The end is Session's own; the standing Agent ended with is kept where its cancel is recognised.
-    const finished = before.entries.at(-1)
+    const finished = before.at(-1)
     if (finished?.kind !== 'finished') throw new Error('the execution did not finish')
     expect(finished.standing.exits).toEqual(
       expect.arrayContaining([
@@ -76,6 +77,8 @@ describe('a loop execution that Session cancels', () => {
         { node: 'step_2', exit: 'result', to: 'end', times: 0 },
       ]),
     )
+    // The cancel ends the Run in Session's own log before Agent's end is interpreted there.
+    await w.until(() => w.endedRuns().length === 1)
     const [round] = w.endedRuns()
     await w.until(async () => (await standingKept(w, round!.run)) !== undefined)
     expect(await standingKept(w, round!.run)).toEqual(finished.standing)
@@ -254,6 +257,7 @@ describe('a loop execution that Session cancels', () => {
     expect(landed.filter(entry => entry.kind === 'finished')).toEqual([
       { kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) },
     ])
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['cancelled'])
   })
 
@@ -277,12 +281,14 @@ describe('a loop execution that Session cancels', () => {
         },
       }),
     })
+    const landed = appendedTo(w)
     await w.createSession('loop-cancel-unknown')
     await w.accept('in-1', 'say something')
     await w.until(() => w.modelCalls.length === 1)
     const execution = await w.execution()
     await cancelRun(w, 'cancel-1')
     await w.until(async () => (await w.lastOutcome()) === 'cancelled')
+    await w.until(() => landed.some(entry => entry.kind === 'cancelled'))
     const held = await recordUntilSettled(w, execution, 3000)
     const kinds = held.entries.map(entry => entry.kind)
     expect(held.settled).toBe(false)

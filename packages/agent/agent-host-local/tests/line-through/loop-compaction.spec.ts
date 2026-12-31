@@ -280,10 +280,10 @@ describe('a loop execution whose request needs compaction', () => {
     const landed = appendedTo(w)
     await w.createSession('loop-compaction-cancel')
     await w.accept('in-1', 'read it')
-    await w.until(() => compaction.requests.length > 0, 30_000)
+    await w.until(() => compaction.requests.length > 0)
     await cancelRun(w, 'cancel-compaction')
     // Session ends the Run first; the execution ends once the compaction is cancelled and handed over.
-    await w.until(() => landed.some(entry => entry.kind === 'finished'), 30_000)
+    await w.until(() => landed.some(entry => entry.kind === 'finished'))
     expect(await w.lastOutcome()).toBe('cancelled')
     expect(compaction.cancelled).toHaveLength(1)
     expect(landed).toContainEqual(
@@ -331,7 +331,7 @@ describe('a compaction the person asked for', () => {
       async run() {
         const answer = ok(await ask(world.w))
         expect(answer).toMatchObject({ kind: 'accepted', starts: 'compact-only-run' })
-        await world.w.until(() => world.w.endedRuns().length === 2, 30_000)
+        await world.w.until(() => world.w.endedRuns().length === 2)
       },
     }
   }
@@ -476,7 +476,7 @@ describe('a compaction the person asked for', () => {
     tellConditions(w)
     await w.runRound(1, 'read it', 60_000)
     ok(await ask(w))
-    await w.until(() => w.endedRuns().length === 2, 30_000)
+    await w.until(() => w.endedRuns().length === 2)
     expect(await w.lastOutcome()).toBe('completed')
     expect(heardBy(w).slice(1)).toMatchObject([
       { ok: false, blocked: 'needs-compaction' },
@@ -496,7 +496,7 @@ describe('a compaction the person asked for', () => {
     await w.createSession('compact-only-empty')
     tellConditions(w)
     ok(await ask(w))
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(await w.lastOutcome()).toBe('completed')
     expect(heardBy(w)).toMatchObject([NOT_ASKED])
     expect(compaction.requests).toEqual([])

@@ -329,7 +329,6 @@ async function journey(placement: Placement): Promise<Seen> {
   await until(
     () => last.events().length > 0 || last.type()?.includes('json') === true,
     'its first frame',
-    15_000,
   ).catch(() => undefined)
   const afterLeaving = { status: last.status(), stream: last.type()?.includes('text/event-stream') }
   last.leave()

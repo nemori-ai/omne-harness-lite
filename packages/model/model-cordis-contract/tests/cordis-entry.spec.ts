@@ -1,10 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('the cordis entry exports the service definitions with their keys, and no other value', async () => {
-  const cordis = (await import('@omne-harness/model-cordis-contract/cordis')) as Record<
-    string,
-    unknown
-  >
+const cordisEntry = await import('@omne-harness/model-cordis-contract/cordis')
+
+it('the cordis entry exports the service definitions with their keys, and no other value', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   const definitions = {
     ModelStreamReferencesService: 'modelStreamReferences',
     ModelStreamObservationService: 'modelStreamObservation',

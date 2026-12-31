@@ -460,7 +460,7 @@ describe('a node that calls a model by its name (C207)', () => {
     const landed = appendedTo(w)
     await w.createSession('loop-named-voided')
     await w.accept('in-1', 'go')
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(landed.filter(entry => entry.kind === 'voided')).toMatchObject([
       { call: 2, cause: 'not-accepted' },

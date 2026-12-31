@@ -1,8 +1,10 @@
 import { Context } from '@deepseek-ai/cordis'
 import { expect, it } from 'vitest'
 
+const cordisEntry = await import('@omne-harness/dynamis-cordis/cordis')
+
 it('./cordis 入口经构建产物装进一棵真的树', async () => {
-  const cordis = await import('@omne-harness/dynamis-cordis/cordis')
+  const cordis = cordisEntry
   expect(Object.keys(cordis).sort()).toEqual([
     'DeploymentContributionsService',
     'DynamisRefused',
@@ -29,7 +31,7 @@ it('./cordis 入口经构建产物装进一棵真的树', async () => {
 })
 
 it('经构建产物：要排空的批在卸载时先正在撤下，排空完才取走', async () => {
-  const cordis = await import('@omne-harness/dynamis-cordis/cordis')
+  const cordis = cordisEntry
   const ctx = new Context()
   await ctx.plugin(cordis.DynamisService)
   const dynamis = ctx.get(cordis.dynamisKey) as InstanceType<typeof cordis.DynamisService>

@@ -118,7 +118,6 @@ describe('an external row lends a port to the plugin of a tenant, on the release
             await until(
               async () => (await post(tree, '/api/asker/v1/who', alice)).status === 200,
               'the protocol of the plugin to be mounted for its tenant',
-              30_000,
             )
 
             const asked = await post(tree, '/api/asker/v1/who', alice)

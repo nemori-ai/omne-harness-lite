@@ -59,7 +59,7 @@ it('waits on Session pending input without replacing the completion candidate', 
       const entries = await entriesOf(w, active)
       const last = entries.at(-1)
       return last?.kind === 'agent-passed' && last.point === 'before_terminal'
-    }, 10_000)
+    })
     expect(await ends()).toMatchObject([{ target: { outcome: { kind: 'complete' } } }])
     const work = ok(await w.probe.readWork(intakeAccess))
     if (work.run.kind !== 'active') throw new Error('the second Run is not active')

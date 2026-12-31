@@ -4,15 +4,15 @@
 
 product-checks 是本仓库的产品规则检查器。规则写死本仓库的产品路径或契约，随产品代码变化，所以不发布到 npm。规则引擎、源码收集、提交署名与验收锁来自 repo-toolchain。
 
-| 部分 | 源码 | 入口命令 |
-| --- | --- | --- |
-| 包规则 | `src/rules`，登记在 `RULES` | `pnpm run lint:rules`（成员脚本 `scan`） |
-| 仓库路径规则 | `src/repository.ts`，登记在 `REPOSITORY_RULES` | 同上 |
-| 整洁检查 | `src/hygiene` | 同上，给 `--hygiene` 时跑；基线由 `hygiene:baseline` 写 |
-| 验收覆盖声明 | `src/acceptance/coverage.ts` | 同上 |
-| 提交署名的历史审计基线 | `src/attribution-baseline.ts` | 同上 |
-| 场景状态 | `src/acceptance/scenario-status.ts` | `pnpm run acceptance:scenarios` |
-| 替身清点 | `src/retire` | 成员脚本 `retire` |
+| 部分                   | 源码                                           | 入口命令                                                |
+| ---------------------- | ---------------------------------------------- | ------------------------------------------------------- |
+| 包规则                 | `src/rules`，登记在 `RULES`                    | `pnpm run lint:rules`（成员脚本 `scan`）                |
+| 仓库路径规则           | `src/repository.ts`，登记在 `REPOSITORY_RULES` | 同上                                                    |
+| 整洁检查               | `src/hygiene`                                  | 同上，给 `--hygiene` 时跑；基线由 `hygiene:baseline` 写 |
+| 验收覆盖声明           | `src/acceptance/coverage.ts`                   | 同上                                                    |
+| 提交署名的历史审计基线 | `src/attribution-baseline.ts`                  | 同上                                                    |
+| 场景状态               | `src/acceptance/scenario-status.ts`            | `pnpm run acceptance:scenarios`                         |
+| 替身清点               | `src/retire`                                   | 成员脚本 `retire`                                       |
 
 每个命令的参数、环境变量与退出码见它的 `--help`。
 
@@ -58,35 +58,35 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 
 ### 包规则
 
-| 规则 | 报出 | 不覆盖 |
-| --- | --- | --- |
-| `no-wall-clock` | 生产源码里的 `Date.now`、`performance.now` 与无参 `new Date`，含解码成员、`globalThis` 访问与同文件的 const 或解构别名。测试豁免。非领域取时按下一节标注 | 跨文件、可变赋值、函数传参或动态成员的数据流 |
-| `outbound-effects-registered` | 服务端源码（`packages/*/*/src` 与 `apps/harness-server/src`，实验装配除外）里的文件用到能对外的运行时原语，而没有登记在 `OUTBOUND_SITES`：非类型导入 `node:child_process`、`http`、`https`、`http2`、`net`、`tls`、`dgram`、`undici`、`ws`，把全局 `fetch` 当值用，`new WebSocket(`。登记了而不再用的也报出。每条登记写明它的效果由哪道闸守着，或为什么不用过闸 | 别的写法（动态导入、经别名或经参数传进来的原语）；登记里写的那道闸是否真的在；自己同步的文件与另一个库 |
-| `no-bail-control` | 调用 `ctx.bail(`；异步控制走 `serial` | 无 |
-| `no-testing-import` | 产品源码导入 testing 子入口：静态、侧效应、字面的动态导入与 require、重导出、类型导入与解码说明符都算 | 非字面说明符、经函数传参的动态装载 |
-| `restricted-call-sites` | `accounts.produce(`、`'organization-purge'`、`createPersonal(`、`activate(`、`purge(`、`sweepStaleSelections(` 出现在注册组合包与定义它们的包之外；入口层包里出现即违反 | `apps/` 不在扫描根内；经别名或计算成员的调用 |
-| `ops-import-whitelist` | 入口层包 `src/ops/**` 导入白名单之外的模块，或动态导入的说明符不是字面量。`src/events.ts` 只许导入 `node:*`、`@deepseek-ai/cordis`、`zod` | 类型导入与运行时导入不分，都算 |
-| `ops-event-whitelist` | `src/ops/**` 里 Cordis 上下文的 `on`、`once` 第一个实参不是从 `src/events.ts` 导入的 `serving`、`stopped`、`defect`，或 `emit`、`parallel`、`serial` 不是 `listening`；字符串字面量与计算出的名字报出 | Node 发射器；经解构、函数返回值或多次转手的上下文 |
-| `single-table-entry` | 入口层包的查询构造里表名不是 `'governance_center'` 或本包里定义为该字面量的常量；出现 `sql` 模板或 `sql.raw(`。判不出的写法按违反处理 | `createIndex(...).on(...)` |
-| `no-peer-address` | 入口层包源码出现对端地址字段或转发头 | 遍历 `rawHeaders` 后以非字面量比对 |
-| `credentials-parse-only` | 入口层包源码出现 `.derive(`、`.verify(`、`.checkPolicy(` | 经别名或计算成员的调用 |
-| `presentation-only-authn` | 入口层包源码出现 `.verify(`、`parseLoginStateId`、对 `LoginStateId` 的断言；`accounts` 的方法调用不是 `participate` 或 `resolveActivatedIdentifier` | 以改名导入的类型做断言；实参来源（类型层） |
-| `no-network-listen-in-tenancy` | `tenancy/*/src` 导入 `node:http`、`https`、`net`、`tls` 或调用 `.listen(`；入口层包之内只许 `src/transport/**` 与 `src/ops/**` | `node:http2`、`node:dgram`；非字面量的动态导入 |
-| `no-presentation-in-diagnostics` | 账号能力包的日志、事件、错误与 `defect(` 的实参里出现展示值 | 经别的变量或辅助函数转手 |
-| `no-random-source-inline` | 账号能力包出现 `Math.random`；crypto 随机函数在 `src/presentation.ts` 之外；插件体 `random:` 的值不是 `cryptoRandomSource` | 以位置参数接随机源；插件体构造分散到别的模块 |
-| `ai-r8-no-credential-in-write` | 账号能力包里 `storage.write(` 实参的词法范围内出现凭据服务的调用 | 经辅助函数的间接调用、改名的凭据服务变量 |
-| `sc-oe-1` | 消费者包里名为 `*Record`、`*Row`、`*Table` 的类型以 `OfferState` 为字段类型 | 不按命名约定起名的持久记录类型 |
-| `sc-oe-2` | 名为 `accept` 后接大写字母的接受路径里，对报价状态字面量做相等比较或 `case`，而不是经 `acceptable()` | 经辅助函数逐值比较；查表式分派 |
-| `sc-cv-1` | `tenancy/*` 除凭据校验包外，对凭据材料值做成员访问、下标、正则或 `JSON.parse` | 经别的变量转手后再解析 |
-| `terminal-outcome-closed` | 注册组合包的 `TERMINAL_OUTCOMES` 不恰为四个字面量；`TerminalOutcome` 不由它派生；返回字面量不在常量里；对 `TerminalOutcome` 断言 | 条件表达式或辅助函数给出的返回值 |
-| `og-s42-dynamic-resolve` | `organization-purge` 服务在注册组合包之外被解析 | 服务名经变量拼出后再解析 |
-| `no-dialect-bypass` | `tenancy/*/src` 从 `@omne-harness/storage-sql` 导入方言、驱动或 `openStorage`，或 `new Kysely(`；测试豁免 | 经别的包转手取得连接 |
-| `core-pure-imports` | 登记的纯 core 节点导入其登记的公开依赖之外的模块；类型导入、重导出、动态导入与 require 都查，动态说明符不是字面量即报出 | 第三方内部的传递依赖、tsconfig 路径别名、经全局对象的 I/O |
-| `identity-decision-inputs` | 显式登记或带 JSDoc `@identityDecision` 的准入函数，参数类型里没有登记的物理类型名或品牌 | 未登记也未标注的函数；跨文件的类型别名与继承 |
-| `identity-account-references` | 账号身份包的账号记录直接声明第二个 `AccountId` 字段 | 跨文件、继承或联合形式的记录 |
-| `identity-scope-columns` | 持久记录的直接对象形状里，组织列与租户列成对可空 | 改名的归属字段；跨文件或复合形式的记录 |
-| `long-wait-comes-off` | 产品源码里，挂在取消信号上的监听在同一个最外层函数或同一个类里没有 `removeEventListener`；`Promise.race` 的数组里有一项是所在函数之外的承诺（外层的名字，或 `this` 的成员）。函数自己造的 `AbortController` 的信号不算。只等一次的、与被等的同寿的，登记在 `WAITS_THAT_STAY`，写文件、函数与理由；登记了而不再有的也报出。测试、测试入口、测试台与实验装配豁免 | 经变量传入 `Promise.race` 的数组、`Promise.any` 与 `then` 链留在长寿承诺上的续延；`AbortSignal.any` 合成的信号；监听是不是每条路径都摘下；同一个类里另一个监听的摘除 |
-| `one-loop` | `agent/agent/src/loop/` 下有文件；任何源码里出现现行的环、检查点与求值器的标识符（`AgentCheckpoint`、`AgentEvaluator`、`agentEvaluator`、`agentCheckpointSchema`、`createExecutionCoordinator`、`createResumedCoordinator`）；`POSITIONS` 出现在 agent 与 loop-extension 包组里，或从 `@omne-harness/agent-contract` 导入、重导出 | 字符串与注释里的旧名；别的领域同名的 `POSITIONS`（例如用量看板的布局）；经别名或动态导入取得的旧符号 |
+| 规则                             | 报出                                                                                                                                                                                                                                                                                                                                                            | 不覆盖                                                                                                                                                               |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `no-wall-clock`                  | 生产源码里的 `Date.now`、`performance.now` 与无参 `new Date`，含解码成员、`globalThis` 访问与同文件的 const 或解构别名。测试豁免。非领域取时按下一节标注                                                                                                                                                                                                        | 跨文件、可变赋值、函数传参或动态成员的数据流                                                                                                                         |
+| `outbound-effects-registered`    | 服务端源码（`packages/*/*/src` 与 `apps/harness-server/src`，实验装配除外）里的文件用到能对外的运行时原语，而没有登记在 `OUTBOUND_SITES`：非类型导入 `node:child_process`、`http`、`https`、`http2`、`net`、`tls`、`dgram`、`undici`、`ws`，把全局 `fetch` 当值用，`new WebSocket(`。登记了而不再用的也报出。每条登记写明它的效果由哪道闸守着，或为什么不用过闸 | 别的写法（动态导入、经别名或经参数传进来的原语）；登记里写的那道闸是否真的在；自己同步的文件与另一个库                                                               |
+| `no-bail-control`                | 调用 `ctx.bail(`；异步控制走 `serial`                                                                                                                                                                                                                                                                                                                           | 无                                                                                                                                                                   |
+| `no-testing-import`              | 产品源码导入 testing 子入口：静态、侧效应、字面的动态导入与 require、重导出、类型导入与解码说明符都算                                                                                                                                                                                                                                                           | 非字面说明符、经函数传参的动态装载                                                                                                                                   |
+| `restricted-call-sites`          | `accounts.produce(`、`'organization-purge'`、`createPersonal(`、`activate(`、`purge(`、`sweepStaleSelections(` 出现在注册组合包与定义它们的包之外；入口层包里出现即违反                                                                                                                                                                                         | `apps/` 不在扫描根内；经别名或计算成员的调用                                                                                                                         |
+| `ops-import-whitelist`           | 入口层包 `src/ops/**` 导入白名单之外的模块，或动态导入的说明符不是字面量。`src/events.ts` 只许导入 `node:*`、`@deepseek-ai/cordis`、`zod`                                                                                                                                                                                                                       | 类型导入与运行时导入不分，都算                                                                                                                                       |
+| `ops-event-whitelist`            | `src/ops/**` 里 Cordis 上下文的 `on`、`once` 第一个实参不是从 `src/events.ts` 导入的 `serving`、`stopped`、`defect`，或 `emit`、`parallel`、`serial` 不是 `listening`；字符串字面量与计算出的名字报出                                                                                                                                                           | Node 发射器；经解构、函数返回值或多次转手的上下文                                                                                                                    |
+| `single-table-entry`             | 入口层包的查询构造里表名不是 `'governance_center'` 或本包里定义为该字面量的常量；出现 `sql` 模板或 `sql.raw(`。判不出的写法按违反处理                                                                                                                                                                                                                           | `createIndex(...).on(...)`                                                                                                                                           |
+| `no-peer-address`                | 入口层包源码出现对端地址字段或转发头                                                                                                                                                                                                                                                                                                                            | 遍历 `rawHeaders` 后以非字面量比对                                                                                                                                   |
+| `credentials-parse-only`         | 入口层包源码出现 `.derive(`、`.verify(`、`.checkPolicy(`                                                                                                                                                                                                                                                                                                        | 经别名或计算成员的调用                                                                                                                                               |
+| `presentation-only-authn`        | 入口层包源码出现 `.verify(`、`parseLoginStateId`、对 `LoginStateId` 的断言；`accounts` 的方法调用不是 `participate` 或 `resolveActivatedIdentifier`                                                                                                                                                                                                             | 以改名导入的类型做断言；实参来源（类型层）                                                                                                                           |
+| `no-network-listen-in-tenancy`   | `tenancy/*/src` 导入 `node:http`、`https`、`net`、`tls` 或调用 `.listen(`；入口层包之内只许 `src/transport/**` 与 `src/ops/**`                                                                                                                                                                                                                                  | `node:http2`、`node:dgram`；非字面量的动态导入                                                                                                                       |
+| `no-presentation-in-diagnostics` | 账号能力包的日志、事件、错误与 `defect(` 的实参里出现展示值                                                                                                                                                                                                                                                                                                     | 经别的变量或辅助函数转手                                                                                                                                             |
+| `no-random-source-inline`        | 账号能力包出现 `Math.random`；crypto 随机函数在 `src/presentation.ts` 之外；插件体 `random:` 的值不是 `cryptoRandomSource`                                                                                                                                                                                                                                      | 以位置参数接随机源；插件体构造分散到别的模块                                                                                                                         |
+| `ai-r8-no-credential-in-write`   | 账号能力包里 `storage.write(` 实参的词法范围内出现凭据服务的调用                                                                                                                                                                                                                                                                                                | 经辅助函数的间接调用、改名的凭据服务变量                                                                                                                             |
+| `sc-oe-1`                        | 消费者包里名为 `*Record`、`*Row`、`*Table` 的类型以 `OfferState` 为字段类型                                                                                                                                                                                                                                                                                     | 不按命名约定起名的持久记录类型                                                                                                                                       |
+| `sc-oe-2`                        | 名为 `accept` 后接大写字母的接受路径里，对报价状态字面量做相等比较或 `case`，而不是经 `acceptable()`                                                                                                                                                                                                                                                            | 经辅助函数逐值比较；查表式分派                                                                                                                                       |
+| `sc-cv-1`                        | `tenancy/*` 除凭据校验包外，对凭据材料值做成员访问、下标、正则或 `JSON.parse`                                                                                                                                                                                                                                                                                   | 经别的变量转手后再解析                                                                                                                                               |
+| `terminal-outcome-closed`        | 注册组合包的 `TERMINAL_OUTCOMES` 不恰为四个字面量；`TerminalOutcome` 不由它派生；返回字面量不在常量里；对 `TerminalOutcome` 断言                                                                                                                                                                                                                                | 条件表达式或辅助函数给出的返回值                                                                                                                                     |
+| `og-s42-dynamic-resolve`         | `organization-purge` 服务在注册组合包之外被解析                                                                                                                                                                                                                                                                                                                 | 服务名经变量拼出后再解析                                                                                                                                             |
+| `no-dialect-bypass`              | `tenancy/*/src` 从 `@omne-harness/storage-sql` 导入方言、驱动或 `openStorage`，或 `new Kysely(`；测试豁免                                                                                                                                                                                                                                                       | 经别的包转手取得连接                                                                                                                                                 |
+| `core-pure-imports`              | 登记的纯 core 节点导入其登记的公开依赖之外的模块；类型导入、重导出、动态导入与 require 都查，动态说明符不是字面量即报出                                                                                                                                                                                                                                         | 第三方内部的传递依赖、tsconfig 路径别名、经全局对象的 I/O                                                                                                            |
+| `identity-decision-inputs`       | 显式登记或带 JSDoc `@identityDecision` 的准入函数，参数类型里没有登记的物理类型名或品牌                                                                                                                                                                                                                                                                         | 未登记也未标注的函数；跨文件的类型别名与继承                                                                                                                         |
+| `identity-account-references`    | 账号身份包的账号记录直接声明第二个 `AccountId` 字段                                                                                                                                                                                                                                                                                                             | 跨文件、继承或联合形式的记录                                                                                                                                         |
+| `identity-scope-columns`         | 持久记录的直接对象形状里，组织列与租户列成对可空                                                                                                                                                                                                                                                                                                                | 改名的归属字段；跨文件或复合形式的记录                                                                                                                               |
+| `long-wait-comes-off`            | 产品源码里，挂在取消信号上的监听在同一个最外层函数或同一个类里没有 `removeEventListener`；`Promise.race` 的数组里有一项是所在函数之外的承诺（外层的名字，或 `this` 的成员）。函数自己造的 `AbortController` 的信号不算。只等一次的、与被等的同寿的，登记在 `WAITS_THAT_STAY`，写文件、函数与理由；登记了而不再有的也报出。测试、测试入口、测试台与实验装配豁免  | 经变量传入 `Promise.race` 的数组、`Promise.any` 与 `then` 链留在长寿承诺上的续延；`AbortSignal.any` 合成的信号；监听是不是每条路径都摘下；同一个类里另一个监听的摘除 |
+| `one-loop`                       | `agent/agent/src/loop/` 下有文件；任何源码里出现现行的环、检查点与求值器的标识符（`AgentCheckpoint`、`AgentEvaluator`、`agentEvaluator`、`agentCheckpointSchema`、`createExecutionCoordinator`、`createResumedCoordinator`）；`POSITIONS` 出现在 agent 与 loop-extension 包组里，或从 `@omne-harness/agent-contract` 导入、重导出                               | 字符串与注释里的旧名；别的领域同名的 `POSITIONS`（例如用量看板的布局）；经别名或动态导入取得的旧符号                                                                 |
 
 ### 非领域取时的标注
 
@@ -122,6 +122,14 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - 放过：条件写进选项 `{ skip: 条件 }`；整份都写成无条件的 `skip` 或 `todo`；有一个组的用例由别处的函数造出，看不到条数。
 - 与 vitest 有一处不同：vitest 把名字以 `test` 开头或 `Test` 结尾的任何调用都当成用例，文件会因此碰巧选中；这里只认带函数体的，所以这样的文件照样报出。
 - 不覆盖：给 `describe.skipIf(…)` 起的别名。vitest 认不出别名，把里面的用例当成照常跑。
+
+### 等待不另设短上限
+
+`wait-no-short-limit` 登记在 `REPOSITORY_RULES`。
+
+- 扫描测试路径下的文件：路径含 `/tests/`，或名字是 `*.spec.ts`、`*.test.ts`。
+- 报出：`until(条件, '等的是什么', 毫秒)`，第二个实参是字符串或模板，第三个是小于 60000 的数字字面量。60000 是公用等待的缺省上限。
+- 不覆盖：`expect.poll` 与 `vi.waitFor` 的 `timeout`、自己写的 `Date.now() + N` 循环、名字不叫 `until` 的等待。这些写法也用来断言「多久之内必须」与「一段时间里没有发生」，从语法上分不出是哪一种。经常量传入的毫秒也不覆盖。
 
 ### 资产的入口不写类别名
 
@@ -163,14 +171,14 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 
 `model-credential-boundary` 登记在 `REPOSITORY_RULES`，只许下列点使用这些能力：
 
-| 符号 | 允许点 |
-| --- | --- |
-| `createCredentialBindingReader` | 目录 owner；精确 bootstrap 文件中 `createAcceptanceApplication` 的 `start` 构造，交给凭据保管工厂 |
-| 返回的 binding reader | 目录 `cordis.ts` 的 `localCredentialLookupPlugin` 与凭据保管的 `model-replica.ts` 执行；bootstrap 不执行、不返回 |
-| `createModelReplicaCustodian` | 同一应用的 `start` 唯一构造点 |
-| `storeBoundReplica` | 应用 `publishCredential` 的真实来源写入路径 |
-| `readBoundReplicaIn` | 应用 `start` 经 `ReplicaReader` 只借出读方法 |
-| 组件 `close` | 应用 `closeResources` 与凭据保管的所有者；借用者不得取得 |
+| 符号                            | 允许点                                                                                                           |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `createCredentialBindingReader` | 目录 owner；精确 bootstrap 文件中 `createAcceptanceApplication` 的 `start` 构造，交给凭据保管工厂                |
+| 返回的 binding reader           | 目录 `cordis.ts` 的 `localCredentialLookupPlugin` 与凭据保管的 `model-replica.ts` 执行；bootstrap 不执行、不返回 |
+| `createModelReplicaCustodian`   | 同一应用的 `start` 唯一构造点                                                                                    |
+| `storeBoundReplica`             | 应用 `publishCredential` 的真实来源写入路径                                                                      |
+| `readBoundReplicaIn`            | 应用 `start` 经 `ReplicaReader` 只借出读方法                                                                     |
+| 组件 `close`                    | 应用 `closeResources` 与凭据保管的所有者；借用者不得取得                                                         |
 
 守卫跟踪同文件的词法绑定、赋值别名、具名与命名空间导入、普通解构、字面计算成员与有界聚合别名。已识别的受限值不能经未知参数、构造器、返回或导出、回调结果、对象写入或文本呈现逃逸，非字面成员报错。产品测试路径豁免。它不证明真实来源、共同事务、运行期唯一实例或资源实际关闭。
 

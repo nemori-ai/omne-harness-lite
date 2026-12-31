@@ -7,6 +7,7 @@ import {
   type S0Record,
   type ServeResult,
 } from '../../../src/run.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 export type ServeOnceOptions = Omit<
   RunServeOptions,
@@ -51,7 +52,7 @@ export async function serveOnce(options: ServeOnceOptions): Promise<ServeRun> {
     const result = await runServe({
       ...rest,
       stateRoot,
-      readinessTimeoutMs: readinessTimeoutMs ?? 5000,
+      readinessTimeoutMs: readinessTimeoutMs ?? READINESS_TIMEOUT_MS,
       shutdownDeadlineMs: shutdownDeadlineMs ?? 2000,
       stop: controller.signal,
       write: record => {

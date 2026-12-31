@@ -8,7 +8,7 @@ import { createEnvironment, type Environment, type Launch } from '../support/mat
 import { createProtocolDriver, type ProtocolDriver } from '../support/matrix/protocol-driver.ts'
 import { startProviderStub, type ProviderStub } from '../support/matrix/provider-stub.ts'
 import { readSessionLog, type SessionLog } from '../support/matrix/session-log.ts'
-import { shellCommand, sleep, TURN_MS } from './cell.ts'
+import { CELL_BUDGET_MS, shellCommand, sleep } from './cell.ts'
 
 const PRELOAD = new URL('../support/matrix/commit-cut.mjs', import.meta.url).href
 const EXPECTED_PATH = fileURLToPath(new URL('./crash-points.expected.json', import.meta.url))
@@ -32,6 +32,8 @@ const SESSION_QUIET_MS = 1_500
 const CREATE_ATTEMPTS = 5
 const CREATE_RETRY_MS = 1_000
 const CUT_EXIT_MS = 5_000
+/** How long after the run settled a cut may still be reached: what a run leaves for later is committed within a minute. */
+const LATE_CUT_MS = 60_000
 const PARALLEL = 2
 
 type Green = 'equivalent' | 'not-accepted'
@@ -195,7 +197,7 @@ async function record(print: (line: string) => void): Promise<{
     drivers.push(driver)
     const sent = await driver.send(session, INPUT)
     if (sent !== 'succeeded') throw new Error(`send answered ${sent}`)
-    const ended = await waitFor(() => settledLog(made, session), TURN_MS)
+    const ended = await waitFor(() => settledLog(made, session), CELL_BUDGET_MS)
     if (ended === undefined) throw new Error('the recorded run did not settle')
     if (ended.terminals[0] !== 'completed' || ended.assistants[0] !== REPLY)
       throw new Error(`the recorded run is not a plain reply: ${JSON.stringify(ended.kinds)}`)
@@ -312,11 +314,13 @@ async function crash(cut: string): Promise<Row> {
       () => (answered = 'connection error'),
     )
     const [kind, ordinal] = splitCut(cut)
-    const reached = await waitFor(
-      () => (existsSync(join(made.counts, `${kind}-${String(ordinal)}`)) ? true : undefined),
-      TURN_MS,
-    )
-    if (reached === undefined) return row(...(await unreached(made, session, cut, () => answered)))
+    let settledAt: number | undefined
+    const reached = await waitFor(() => {
+      if (existsSync(join(made.counts, `${kind}-${String(ordinal)}`))) return true
+      if (settledLog(made, session) !== undefined) settledAt ??= Date.now()
+      return settledAt !== undefined && Date.now() - settledAt > LATE_CUT_MS ? false : undefined
+    }, CELL_BUDGET_MS)
+    if (reached !== true) return row(...(await unreached(made, session, cut, () => answered)))
     const gone = await waitFor(() => (made.env.running() ? undefined : true), CUT_EXIT_MS)
     if (gone === undefined) return row('error', 'the server was still alive at the cut point')
     await made.env.start()
@@ -484,9 +488,9 @@ async function processKill(column: ProcessColumn): Promise<Row> {
     )
     if ((await driver.send(session, INPUT)) !== 'succeeded')
       return row('error', 'the input was not accepted')
-    const ran = await waitFor(() => (effectLines(effects) > 0 ? true : undefined), TURN_MS)
+    const ran = await waitFor(() => (effectLines(effects) > 0 ? true : undefined), CELL_BUDGET_MS)
     if (ran === undefined) return row('error', 'the tool effect never happened')
-    if (!(await made.stub.waitArrivals(2, TURN_MS)))
+    if (!(await made.stub.waitArrivals(2, CELL_BUDGET_MS)))
       return row('error', 'the second model request never arrived')
     const children = childrenOf(made.env.pid())
     const target = targetOf(column, made, session, children)

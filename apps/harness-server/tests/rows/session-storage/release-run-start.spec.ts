@@ -1,7 +1,6 @@
 // @module-tag slow
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { describe, expect, it } from 'vitest'
 import type { Principal } from '@omne-harness/identity'
 import type { SessionPrincipalBindingSource } from '@omne-harness/session-contract'
@@ -28,6 +27,7 @@ import { startModelGateway } from '../../fixtures/model-gateway.ts'
 import { readHistoryPage, savedClients } from '../../support/protocol-clients.ts'
 import { connectable, until } from '../../support/listening.ts'
 import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
+import { pollUntil } from '../../support/poll.ts'
 
 const CREDENTIAL = 'carol-pw-RUNSTART-7c41'
 const INPUT_TEXT = 'run start check MARKER-run-start'
@@ -140,7 +140,6 @@ describe('the release tree with the release session ownership read', () => {
             return connectable('127.0.0.1', port)
           },
           `port ${String(port)} to listen`,
-          20_000,
         )
         const cli = (args: readonly string[], credential?: string) =>
           runOmne({
@@ -164,18 +163,12 @@ describe('the release tree with the release session ownership read', () => {
         const clients = savedClients(port, home)
         const readHistory = () => readHistoryPage(clients, savedTenant(home), session, '65536')
         const mine = () => issued.filter(entry => entry.session === session)
-        for (
-          const end = Date.now() + 30_000;
-          Date.now() < end && !mine().some(entry => entry.actor === 'coordinator');
-          await sleep(100)
-        );
-        let history = await readHistory()
-        for (
-          const end = Date.now() + 30_000;
-          Date.now() < end && !kindsOf(history).includes('run.started');
-          await sleep(200)
+        await pollUntil('the coordinator to be issued a principal', mine, entries =>
+          entries.some(entry => entry.actor === 'coordinator'),
         )
-          history = await readHistory()
+        const history = await pollUntil('the run to start', readHistory, read =>
+          kindsOf(read).includes('run.started'),
+        )
         expect(history.outcome, JSON.stringify(history)).toBe('succeeded')
         expect(kindsOf(history)).toContain('message.user')
         expect(kindsOf(history)).toContain('run.started')

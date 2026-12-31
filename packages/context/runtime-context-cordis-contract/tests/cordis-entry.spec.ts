@@ -15,6 +15,8 @@ import {
 } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import { Probe, plugin } from './support.js'
 
+const cordisEntry = await import('@omne-harness/runtime-context-cordis-contract/cordis')
+
 function scope(ref: string): ScopeRef {
   const result = decodeScopeRef({ ref })
   if ('failure' in result) throw new Error('invalid fixture')
@@ -42,10 +44,8 @@ const descriptor: SuppliedBlockDescriptor<'probe.value', unknown> & { volatility
   recovery: 'reread',
 }
 
-it('exports the Services, their unique keys, the scope metadata key and the plugin of the tenant blocks point', async () => {
-  expect(
-    Object.keys(await import('@omne-harness/runtime-context-cordis-contract/cordis')).sort(),
-  ).toEqual(
+it('exports the Services, their unique keys, the scope metadata key and the plugin of the tenant blocks point', () => {
+  expect(Object.keys(cordisEntry).sort()).toEqual(
     [
       'RuntimeContextService',
       'RuntimeContextTrustService',

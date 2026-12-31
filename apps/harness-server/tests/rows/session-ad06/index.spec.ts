@@ -30,6 +30,7 @@ import {
   makeBase,
   type LoadedTree,
 } from '../session-fixtures/tree.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 const access = memoryAccess({ kind: 'test-principal' })
 
@@ -142,7 +143,7 @@ async function start(options: {
         : []),
       declared(options.consumptionRow ?? sessionAd06Row),
     ],
-    readinessTimeoutMs: options.journalViews ? 10_000 : 2000,
+    readinessTimeoutMs: options.journalViews ? READINESS_TIMEOUT_MS : 2000,
   })
   release.push(() => tree.dispose())
   return tree

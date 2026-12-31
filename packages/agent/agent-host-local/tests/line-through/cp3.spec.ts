@@ -161,7 +161,7 @@ describe('CP3: from a Session input to the save of the Model result on the sessi
           )
           .map(({ seen }) => ({ log: seen.log, responses: seen.result }))
       }
-      await until(async () => (await unexplained()).length === 0, 10_000).catch(() => undefined)
+      await until(async () => (await unexplained()).length === 0).catch(() => undefined)
       expect(await unexplained()).toEqual([])
       const kinds = await historyKinds(w)
       expect(kinds.filter(kind => kind === 'run.batch-taken')).toHaveLength(1)

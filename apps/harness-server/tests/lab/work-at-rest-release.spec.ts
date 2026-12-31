@@ -67,7 +67,7 @@ it(
         proposal: { kind: 'set', draft: treeOf(DRAFT) },
         words: DRAFT.purpose,
       } as never)
-    const set = await eventually(setting, answer => answer.outcome === 'succeeded', 30_000)
+    const set = await eventually(setting, answer => answer.outcome === 'succeeded')
     expect(set).toMatchObject({ outcome: 'succeeded' })
 
     const times = async (kind: RegExp) =>

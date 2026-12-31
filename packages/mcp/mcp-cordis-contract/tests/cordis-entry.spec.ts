@@ -15,6 +15,8 @@ import {
   mcpUseEligibilityKey,
 } from '@omne-harness/mcp-cordis-contract/cordis'
 
+const cordisEntry = await import('@omne-harness/mcp-cordis-contract/cordis')
+
 const KEYS = [
   [ActionDiscoveryService, mcpActionDiscoveryKey, 'mcpActionDiscovery'],
   [ActionInvokerService, mcpActionInvokerKey, 'mcpActionInvoker'],
@@ -35,8 +37,8 @@ it('gives the six services six different keys', () => {
   expect(new Set(KEYS.map(([, key]) => key)).size).toBe(6)
 })
 
-it('exports exactly the twenty-one abstract Service classes, the twenty-one key constants and the point of the category', async () => {
-  const cordis: Record<string, unknown> = await import('@omne-harness/mcp-cordis-contract/cordis')
+it('exports exactly the twenty-one abstract Service classes, the twenty-one key constants and the point of the category', () => {
+  const cordis: Record<string, unknown> = cordisEntry
   expect(Object.keys(cordis).sort()).toEqual([
     'ActionDiscoveryService',
     'ActionInvokerService',

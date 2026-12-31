@@ -11,7 +11,6 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { expect, it, onTestFinished } from 'vitest'
 import { coverablePrefix, decodeCompactionOutcome } from '@omne-harness/agent-contract'
 import { agentCompactionInputsKey } from '@omne-harness/agent-cordis-contract/cordis'
@@ -254,15 +253,13 @@ it(
             '--text',
             'Continue the original task using only currently legal information.',
           ])
-          const deadline = Date.now() + 30000
-          for (;;) {
-            const leaked =
-              requests.some(request => request.revoked && request.asked.carries(PRIVATE_A)) ||
-              summaries.some(summary => summary.revoked && summary.material.includes(PRIVATE_A))
-            const sent = requests.some(request => request.revoked)
-            if (leaked || sent || Date.now() > deadline) break
-            await sleep(200)
-          }
+          await pollUntil(
+            'a request after the revocation, or a summary that leaks',
+            () =>
+              requests.some(request => request.revoked) ||
+              summaries.some(summary => summary.revoked && summary.material.includes(PRIVATE_A)),
+            seen => seen,
+          )
           const afterRequests = requests.filter(request => request.revoked)
           const afterSummaries = summaries.filter(summary => summary.revoked)
           observations.push({

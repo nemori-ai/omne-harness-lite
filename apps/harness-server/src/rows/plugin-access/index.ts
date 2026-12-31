@@ -17,6 +17,7 @@ import { GUEST_FORMS_POINT, type GuestForm } from '@omne-harness/plugin-host-loc
 import { guestItem } from '@omne-harness/server-entry'
 import { PROTOCOLS } from '@omne-harness/server-entry/cordis'
 import { z } from 'zod'
+import { runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { createDevDirectorySource } from './dev-directory.ts'
@@ -86,6 +87,7 @@ export const pluginAccessRow = defineRow({
       const logger = ctx.logger('plugin-access')
       const dev = createDevDirectorySource({
         root: devDirectory,
+        time: runTimeOf(ctx),
         warn: line => logger.warn(line),
       })
       ctx.effect(() => () => dev.close(), 'plugin-access.dev-directory.close')

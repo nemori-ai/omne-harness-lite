@@ -107,7 +107,7 @@ async function carded(name: string, first: CardAnswer | null) {
   await w.accept('in-1', 'read it')
   await w.until(() => person.presented.size === 1)
   await interrupt(w, 'urgent-1')
-  await w.until(() => w.endedRuns().length === 1, 30_000)
+  await w.until(() => w.endedRuns().length === 1)
   return { w, landed }
 }
 
@@ -122,7 +122,7 @@ describe('an urgent input while a loop execution waits', () => {
     await w.accept('in-1', 'read it')
     await w.until(() => w.tools.invoke.calls.length === 1)
     const first = await interrupt(w, 'urgent-1')
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(heardBy(w)).toMatchObject([
       { inputs: [{ text: 'read it' }] },
@@ -162,7 +162,7 @@ describe('an urgent input while a loop execution waits', () => {
     // The model engine of this world stops once told to: the call then settles as interrupted.
     await w.until(() => cancelled.length === 1)
     stopped.resolve()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(heardBy(w)).toMatchObject([
       { inputs: [{ text: 'say something' }] },

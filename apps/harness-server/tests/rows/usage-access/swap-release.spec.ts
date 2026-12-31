@@ -86,11 +86,7 @@ describe('发行树：服务不停换 usage-access（C15、C16）', () => {
         expect.objectContaining({ outcome: 'swapped' }),
       ])
       const inFlight = usage(tree)
-      await until(
-        () => held.__usageHeld === 1,
-        'the query to be taken by the slow generation',
-        20_000,
-      )
+      await until(() => held.__usageHeld === 1, 'the query to be taken by the slow generation')
 
       // The next generation takes over while that call is in flight.
       const answer = await swap(tree, second)

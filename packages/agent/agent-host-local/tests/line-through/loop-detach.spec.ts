@@ -65,7 +65,7 @@ async function ran(
 }
 
 const reply = async (w: W2World) => JSON.stringify(await w.modelView())
-const ended = (w: W2World) => w.until(() => w.endedRuns().length === 1, 30_000)
+const ended = (w: W2World) => w.until(() => w.endedRuns().length === 1)
 const askedOf = (landed: readonly LoopRecordEntry[], call: number) =>
   landed.find(entry => entry.kind === 'asked' && entry.call === call)
 

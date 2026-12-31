@@ -94,7 +94,8 @@ describe('server-entry row: listening', () => {
         { id: 'blocked', plugin: 'blocked' },
       ],
       extraPlugins: { probe: portProbe(port, seen), blocked },
-      readinessTimeoutMs: 1200,
+      // The blocked row never starts, so the tree ends when this runs out: long enough for the entry row to have run.
+      readinessTimeoutMs: 5000,
     })
     const run = await tree.finished
     expect(run.state('server-entry')).toMatchObject({ state: 'ACTIVE' })

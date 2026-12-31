@@ -8,6 +8,9 @@ import type { LegView } from '@omne-harness/live-contract'
 import { liveProtocol, type LiveProtocol } from '@omne-harness/live-protocol'
 import { expect, it } from 'vitest'
 
+const cordisEntry = await import('@omne-harness/live-access/cordis')
+const rootEntry = await import('@omne-harness/live-access')
+
 class RecordingRegistry extends AccessRegistryService {
   readonly mounted: AccessContribution<LiveProtocol>[] = []
   mount(contribution: never): void {
@@ -18,10 +21,10 @@ class RecordingRegistry extends AccessRegistryService {
   }
 }
 
-it('the entries give the plugin factory and the contribution factory and nothing else at run time', async () => {
-  const cordis = (await import('@omne-harness/live-access/cordis')) as Record<string, unknown>
+it('the entries give the plugin factory and the contribution factory and nothing else at run time', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis)).toEqual(['createLiveAccessPlugin'])
-  const root = (await import('@omne-harness/live-access')) as Record<string, unknown>
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(['DEVICE_ABSENCE_MS', 'createLiveContribution'])
 })
 
