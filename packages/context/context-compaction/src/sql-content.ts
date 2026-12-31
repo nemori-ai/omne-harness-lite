@@ -44,7 +44,7 @@ export function decodeRecordManifest(text: string): Outcome<RecordManifest, Comp
 }
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
-export function contentOf(ports: ContentPorts, tenant: string) {
+export function contentOf(ports: ContentPorts, key: string) {
   async function put(text: string, prior: ContentRef | undefined): CompactionReply<ContentRef> {
     const bytes = Buffer.from(text, 'utf8')
     const digest = hash(bytes)
@@ -55,7 +55,7 @@ export function contentOf(ports: ContentPorts, tenant: string) {
         .subarray(part * CHUNK_BYTES, (part + 1) * CHUNK_BYTES)
         .toString('base64')
       const saved = await ports.write(
-        { kind: 'content', tenant, digest, part, payload },
+        { kind: 'content', key, digest, part, payload },
         `${digest}/${part}`,
       )
       if ('failure' in saved) return saved
@@ -66,7 +66,7 @@ export function contentOf(ports: ContentPorts, tenant: string) {
     const chunks: Buffer[] = []
     for (let after = 0; after < ref.parts; after += READ_PARTS) {
       const count = Math.min(READ_PARTS, ref.parts - after)
-      const read = await ports.read({ tenant, content: ref.digest, after, limit: count })
+      const read = await ports.read({ key, content: ref.digest, after, limit: count })
       if ('failure' in read) return read
       if (!Array.isArray(read.ok) || read.ok.length !== count)
         return unavailable('missing content chunks')
