@@ -18,6 +18,7 @@ import {
   isText,
   type ChangeMemberFacts,
   type CreateOrganizationFacts,
+  type DelegateLoginFacts,
   type DisposeInvitationFacts,
   type GovernanceFacts,
   type IdentityFacts,
@@ -127,6 +128,18 @@ const GOVERNANCE_SHAPES: Readonly<Record<GovernanceFacts['kind'], Shape>> = {
     nullable: ['targetTenant', 'targetOrganization', 'targetAccount'],
   },
   'write-preference': { text: [...CALLER, 'name', 'expected'], nullable: ['value'] },
+  'delegate-login': {
+    text: [
+      ...CALLER,
+      'delegated',
+      'proofDigest',
+      'issuedAt',
+      'maxDeadline',
+      'idleDeadline',
+      'maxLifetime',
+      'idlePeriod',
+    ],
+  },
   'revoke-login': { text: [...CALLER, 'revokedAt'], nullable: ['target'] },
   'report-access': { text: [...CALLER, 'idleDeadline', 'idleKey'] },
 }
@@ -579,6 +592,23 @@ function writePreference(facts: WritePreferenceFacts, port: ParticipantPort) {
   return reply('succeeded', { revision: String(now + 1) })
 }
 
+/** A login of the account of a live caller, that stands where the caller stands. */
+function delegateLogin(facts: DelegateLoginFacts, port: ParticipantPort) {
+  const who = liveCaller(port, facts.login, facts.nowKey)
+  if (who.kind !== 'caller') return reply(who.outcome)
+  issueLogin(
+    {
+      ...facts,
+      kind: 'issue-login',
+      login: facts.delegated,
+      account: who.account,
+      tenantText: who.selection,
+    },
+    port,
+  )
+  return reply('succeeded', { tenantText: who.selection })
+}
+
 function revokeLogin(facts: RevokeLoginFacts, port: ParticipantPort) {
   const who = liveCaller(port, facts.login, facts.nowKey)
   if (who.kind !== 'caller') return reply(who.outcome)
@@ -639,6 +669,8 @@ function governance(
       return switchTenant(facts, port)
     case 'write-preference':
       return writePreference(facts, port)
+    case 'delegate-login':
+      return delegateLogin(facts, port)
     case 'revoke-login':
       return revokeLogin(facts, port)
     case 'report-access':

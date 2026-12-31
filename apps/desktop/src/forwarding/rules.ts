@@ -89,7 +89,7 @@ const LOGIN_RESULTS: Readonly<
 }
 
 type Identity = ProtocolContract['operations'][string]['identity']
-/** `opens-login`: it takes a credential and needs no login, so its answer is a login; the login route asks it, no page does. */
+/** `opens-login`: its answer carries a login proof; the login route asks for one, no page does. */
 type Demand = Identity | 'opens-login'
 
 const targetOf = (key: ProtocolKey, name: string): string =>
@@ -121,9 +121,7 @@ function demandsOf(contracts: readonly ProtocolContract[]): ReadonlyMap<string, 
     for (const [name, operation] of Object.entries(contract.operations))
       demands.set(
         targetOf(contract, name),
-        operation.carriesCredential === true && operation.identity === 'none'
-          ? 'opens-login'
-          : operation.identity,
+        operation.issuesLogin === true ? 'opens-login' : operation.identity,
       )
     for (const [name, observation] of Object.entries(contract.observations))
       demands.set(targetOf(contract, name), observation.identity)

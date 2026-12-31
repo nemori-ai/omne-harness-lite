@@ -148,7 +148,7 @@ const programsContract: Contract = Object.freeze({
     } as const),
   }),
   trial:
-    'Publish it, then Schedule create a Job whose work names it: the run log tells how it ended.',
+    'Publish it, then in a session Schedule create a Job whose work names it: the run log tells how it ended.',
   onError:
     'a name with two programs has none, nor has a name whose program is under another name: its work is blocked as missing the program',
   summary:

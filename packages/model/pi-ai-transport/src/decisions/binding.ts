@@ -22,7 +22,8 @@ const BLOCK = '0'
 
 /** What a decisions record states beside its head. */
 export type DecisionsRecordData = Readonly<{
-  decisions: Readonly<{ maxQuestions: string | null }>
+  /** `only`: the routes of the gateway that alone may serve it, for what they promise; without them the call fails. */
+  decisions: Readonly<{ maxQuestions: string | null; only?: readonly [string, ...string[]] }>
 }>
 
 /** Binds a decisions record to a supplier on the interface its family speaks: the record is data, and holds nothing to release. */
@@ -32,12 +33,13 @@ export function bindDecisions(
   supplier: Supplier,
   endpoint: DecisionsEndpoint,
 ): PiDecisionsBinding {
-  const { maxQuestions } = record.decisions
+  const { maxQuestions, only } = record.decisions
   return Object.freeze({
     supplier,
     adoption: recordAdoption(owner, record),
     endpoint,
     maxQuestions: maxQuestions === null ? null : Number(maxQuestions),
+    ...(only === undefined ? {} : { only }),
     release: async () => {},
   })
 }
@@ -131,7 +133,11 @@ export function decisionsCodec(
   const wire = DECISION_WIRES[binding.endpoint]
   const fixed = wire.prepare(
     { model: binding.supplier.model, ...ask },
-    { maxRequestBytes: limits.maxRequestBytes, maxQuestions: binding.maxQuestions },
+    {
+      maxRequestBytes: limits.maxRequestBytes,
+      maxQuestions: binding.maxQuestions,
+      ...(binding.only === undefined ? {} : { only: binding.only }),
+    },
   )
   return {
     encode() {

@@ -60,7 +60,8 @@ export function serverPointsOf(
     const when = binding === 'run' ? 'running' : 'build'
     const form = formOf(registry, name, made, asker)
     const rules = made === 'none' ? { rules: contract as unknown as PointRules } : {}
-    return { name, side: 'server', takes, when, title, ...closed, ...form, ...rules }
+    const version = `${String(contract.version)}.${String(contract.revision)}`
+    return { name, side: 'server', takes, when, title, version, ...closed, ...form, ...rules }
   })
 }
 

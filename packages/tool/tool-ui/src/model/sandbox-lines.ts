@@ -43,8 +43,9 @@ const READINGS: readonly Reading[] = [
     say: ([, name]) => `拦下：用系统的服务 ${name}`,
   },
   {
-    form: /^sandbox blocked: (?:connect to )?(\S+:\d+)(?: \((\d+) times\))?/u,
-    say: ([, to, count]) => `拦下：连 ${to}${count === undefined ? '' : `（${count} 次）`}`,
+    form: /^sandbox blocked: (?:connect to )?(\S+:\d+)(?: \((\d+) times\))?(?:: ((?:没有放行|交给用户决定|没审成)[^；;]*))?/u,
+    say: ([, to, count, why]) =>
+      `拦下：连 ${to}${count === undefined ? '' : `（${count} 次）`}${why === undefined ? '' : `。${why}`}`,
   },
   {
     form: /^sandbox did not give: (.+) cannot be written here$/u,

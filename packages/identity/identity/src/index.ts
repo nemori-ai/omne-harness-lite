@@ -91,6 +91,8 @@ export type {
   QueryInvitationOutcome,
   QueryOrganizationMembersInput,
   RemoveMemberInput,
+  DelegateLoginInput,
+  DelegateLoginOutcome,
   RevokeLoginInput,
   RevokeLoginOutcome,
   SwitchCurrentTenantInput,
@@ -125,4 +127,4 @@ export type {
   GovernanceRecoveryOutcome,
   IdentityGovernanceRecovery,
 } from './governance.ts'
-export { ACCOUNT_PREFERENCE_LIMITS } from './governance.ts'
+export { ACCOUNT_PREFERENCE_LIMITS, isDelegateName } from './governance.ts'

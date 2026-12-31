@@ -61,6 +61,8 @@ const noteOf = (gate: ForeseenGate): readonly string[] => {
   if (gate.stands === 'denied') return [`${saying(gate)} is not allowed.`]
   if (gate.stands === 'partly')
     return [`${USES[gate.use]} is judged again for some paths: ${gate.about}.`]
+  if (gate.stands === 'reviews')
+    return [`${saying(gate)} is looked at there each time before it is done; it may be held back.`]
   return []
 }
 

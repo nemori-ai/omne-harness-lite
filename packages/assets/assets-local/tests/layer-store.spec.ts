@@ -14,6 +14,19 @@ const id = (category: string, name: string): CapabilityId => {
   return made.id
 }
 
+const readJson = (value: unknown) => {
+  const read = readBodyText(JSON.stringify(value), {
+    maxBytes: 1024,
+    maxDepth: 8,
+    maxItems: 8,
+    maxMembers: 8,
+    maxStringLength: 64,
+    maxNumberLength: 8,
+  })
+  if (read.kind !== 'ok') throw new Error('fixture body')
+  return read.value
+}
+
 const HOLDING = {
   assetRef: 'asset-1',
   holdingRef: 'held-1',
@@ -180,12 +193,24 @@ describe('the tenant layer over the local store', () => {
       readHeldCapability: {
         kind: 'holding',
         holding: HOLDING,
-        selected: { version: 'v1', body: { text: 'hi' }, definitionRef: null },
+        selected: { version: 'v1', body: readJson({ text: 'hi' }), definitionRef: null },
+      },
+    }
+    let held: Readonly<Record<'readHeldCapability', unknown>>
+    const packed = {
+      readHeldCapability: {
+        kind: 'holding',
+        holding: HOLDING,
+        selected: {
+          version: 'v1',
+          body: readJson({ manifest: { entries: [{ path: 'a.md', bytes: 1, digest: 'd' }] } }),
+          definitionRef: null,
+        },
       },
     }
     const reader = { manifest: async () => ({ ok: { entries: [] } }), open: async () => ({}) }
     const local = {
-      readHeldCapability: async () => answers.readHeldCapability,
+      readHeldCapability: async () => held.readHeldCapability,
       packages: {
         reader: (input: unknown) => {
           asked.push(input)
@@ -201,6 +226,7 @@ describe('the tenant layer over the local store', () => {
       } as never,
       [],
     )
+    held = packed
     expect(await directory.files(id('note', 'a'))).toEqual({
       kind: 'files',
       version: 'v1',
@@ -208,11 +234,14 @@ describe('the tenant layer over the local store', () => {
     })
     expect(asked).toEqual([{ assetRef: 'asset-1', version: 'v1' }])
     const data = createTenantLayerStore(local, 'tenant-a', { lookup: () => ({}) } as never, [])
-    expect(await data.files(id('note', 'a'))).toEqual({
-      kind: 'body',
-      version: 'v1',
-      body: { text: 'hi' },
-    })
+    held = answers
+    // A tool of the release is held as a body, though its category takes a directory.
+    for (const store of [data, directory])
+      expect(await store.files(id('note', 'a'))).toEqual({
+        kind: 'body',
+        version: 'v1',
+        body: readJson({ text: 'hi' }),
+      })
   })
 
   it.each([

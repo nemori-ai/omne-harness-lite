@@ -7,6 +7,7 @@ import {
   sessionCallControlKey,
   sessionWorkPrincipalsKey,
 } from '@omne-harness/session-cordis-contract/cordis'
+import type { SettingDefinitions } from '@omne-harness/settings'
 import {
   combinationManifest,
   manifestDigest,
@@ -22,6 +23,7 @@ import { officialPrincipalsKey } from '../entry/official-principals.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../entry/tenant-domain-scanner.ts'
 import { instantTextOf, runTimeOf } from '../entry/time.ts'
 import { localityKey, type Locality } from '../locality/index.ts'
+import { tenantIndependentSettingsKey } from '../rows/governance/independent-settings-service.ts'
 import { tenantDomainRegistrationKey } from '../rows/governance/tenant-domain-registration-service.ts'
 import { conversationOf } from '../rows/notification/conversation.ts'
 import { sendAsSource } from '../rows/notification/source-send.ts'
@@ -59,6 +61,14 @@ export function pluginHost(name: string) {
       whoAsks(ctx.get(principalVerifierKey, false), subject, tenant),
     system: (ctx: Context) => ctx.get(officialPrincipalsKey)?.of(name),
     workPrincipals: (ctx: Context) => ctx.get(sessionWorkPrincipalsKey, false),
+    async settingBasis(
+      ctx: Context,
+      tenant: string,
+      definition: SettingDefinitions,
+    ): Promise<unknown> {
+      const settings = ctx.get(tenantIndependentSettingsKey, false)
+      return settings?.read(tenant, settings.bindingOf(tenant, definition).request)
+    },
 
     storage(ctx: Context, { participants, report }: Given) {
       const directory = ctx.get(tenantDomainsKey) as TenantDomains<unknown>

@@ -23,6 +23,7 @@ it('publishes the authorization shapes: the decision, the system action decision
       'effectiveArgumentsOf',
       'grantLayerOf',
       'grantRefText',
+      'isCarriedOn',
       'inMemoryPermitLedger',
       'parseGrantRef',
       'operationEquals',

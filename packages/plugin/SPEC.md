@@ -247,6 +247,12 @@ flowchart LR
 - `read-file` 一次至多给 720 000 字节，要得更多时给这么多的一段：字节在线上是文本，这么多字节的文本放得进一个答复。
 - 页面不直接调 `read-file` 取代码：它从宿主应用同源的一条路取文件，那条路带着登录替它读。路径的写法与那条路的答复归宿主应用的规格（桌面应用见 [`apps/desktop/SPEC.md`](../../apps/desktop/SPEC.md#取-plugin-的文件)）。
 
+### 外面的作者
+
+- 外面的人或 agent 写拓展时，问的与 omne 里的 agent 用工具问的是同一件事。`ask-points` 带命令与参数，答的是 `OmneExtensionPoints` 对同一问的原话；它与工具接同一个函数，由服务端应用接上，本组的接入插件只声明端口 `PointQuestions`。答不了的写明是哪一处，走 `invalid`；端口不在答依据不可用。
+- 所以拓展点、口、范例与协议一登记，里外同时问得到，不另发一份说明。文字里对工具的称呼由问的一方换成自己的命令，这里不为谁改字。
+- 清单可以写 `writtenFor`：照哪些点的哪一版写的，键是点名，值是 `<版本>.<修订>`，就是 `show` 写在 `v` 后面的那个。它不拒绝什么。预检时这里的点是另一版，或修订比写的旧，就在建议里逐个写出写的是哪一版、这里是哪一版；修订比写的新时不说，因为同一版里只增不改。
+
 ### 接入插件与来源
 
 - 每个处理函数的次序：核这次登录可以为目标租户行事，拒绝答 `denied`，依据取不到答 `basis-unavailable`；取为这个租户行事的主体；再问来源。来源答取不到时答 `basis-unavailable`；来源抛出时读操作答 `basis-unavailable`，提交操作答 `unknown`。
@@ -590,3 +596,5 @@ flowchart LR
 | PL-I48 | `optional` 只出现在服务端一侧、落在别的 Plugin 声明的点上的成员：写在客户端一侧、落在这一份自己声明的点上、落在应用的点上或本身是声明的，清单不合格，原因指到成员 | 一份 Plugin 把官方的点标成可选，官方的点不在时它悄悄缺一块；一份把自己的点标成可选 | `plugin-protocol/tests/manifest.spec.ts` 的可选一组；`plugin-host-local/tests/category.spec.ts` 与 `server-install.spec.ts` 的官方宿主一条 |
 | PL-I49 | 可选成员的点出现或消失时，这一份用同一版换一代：旧的一代在新的一代有结局之前一直在点上，两代各自撤下、不互相撤；两代共用的代码在两代都撤下之后才卸 | 换代的一瞬间必需成员失效；旧一代的撤下把新一代撤掉，或新一代的代码被卸掉 | `plugin-protocol/verification/side-state.tla.ts`（含 `invOverIsLiveWhileLoading`）；`loader.spec.ts` 同一版的两代；发行树上：监听者在换代的每一刻都读得到必需成员的条目 |
 | PL-I51 | 一份 Plugin 为一份工作存的会话块只有一个值：以工作线的标识为键，换会话不变 | 接续交接之后，Plugin 写到新的键上，模型永远看着旧值，或什么都看不到 | `apps/harness-server` 的 `tests/rows/plugin-storage/block-form.spec.ts`（宿主读的键）、`work-line-release.spec.ts`（发行树上真的交接一次） |
+| PL-I52 | 外面问拓展点得到的，与 agent 用工具问到的逐字相同 | 外面的作者照着过时或缺失的说法写 | 发行树用例 `tests/rows/tool-bindings/author-questions-release.spec.ts` 逐个点比对 |
+| PL-I53 | 清单的 `writtenFor` 与这里的点不是同一版，或这里更旧时，预检说出差在哪一点、哪一版 | 装到旧的 omne 上，只看见不知所以的失败 | 开发包与发行树的用例 |

@@ -1023,7 +1023,7 @@ function tipScenes(id, title, { act, ready = 'await rest()', find, leave = [], s
 
 /**
  * R7 W1, the decision paper. Each scene has its own conversation: the release card (C2-decision-one) asks for the
- * permission mode 需要时问我 first; the two-question paper (C2-decision-two) is the walk's three questions with one
+ * permission mode 替我审 first; the two-question paper (C2-decision-two) is the walk's three questions with one
  * of them answered from outside the page, so the page reads two; that same paper answered (C3-decision-answered) and
  * sent (C3-decision-sent). A section closed elsewhere cannot be brought about on purpose in the real app: the specimen
  * page draws it from card data (C4-decision-closed, demo/specimen/decision.tsx). The C3 scenes go on in the
@@ -1050,14 +1050,14 @@ const DECISION_HELPERS = `
 /** The session's permission mode through its heading select, opened and chosen with the keys. */
 const MODE_ASK = `
   const trigger = await wait('the permission mode', () => conversation()?.querySelector('[aria-label="权限处理"]'))
-  if (!trigger.textContent.includes('需要时问我')) {
+  if (!trigger.textContent.includes('替我审')) {
     trigger.focus()
     keyOn(trigger, 'Enter')
-    const item = await wait('the 需要时问我 option', () =>
-      [...document.querySelectorAll('[role=option]')].find(option => option.textContent.includes('需要时问我')))
+    const item = await wait('the 替我审 option', () =>
+      [...document.querySelectorAll('[role=option]')].find(option => option.textContent.includes('替我审')))
     item.focus()
     keyOn(item, 'Enter')
-    await wait('the mode in force', () => trigger.textContent.includes('需要时问我'))
+    await wait('the mode in force', () => trigger.textContent.includes('替我审'))
   }`
 
 /** Every pending card of the walk's tenant, read the way the page reads them. */

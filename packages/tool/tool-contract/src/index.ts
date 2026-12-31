@@ -62,6 +62,7 @@ export type {
   ToolCommandBackground,
   ToolCommandDeclaration,
   ToolCallConditions,
+  ToolConsequence,
   ToolCommandRelease,
   ToolCommandReleaseDetail,
   ToolGateSelection,
@@ -214,7 +215,7 @@ export {
   reachGateOf,
   toolGatesOf,
 } from './gates.ts'
-export { isReadOnlyCall } from './read-only.ts'
+export { isReadOnlyCall, toolConsequenceOf } from './read-only.ts'
 export { releaseRowsOf } from './release-detail.ts'
 export type {
   ReleaseDescription,

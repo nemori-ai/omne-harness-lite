@@ -118,6 +118,29 @@ describe('the body of a decision dispatch', () => {
     expect(JSON.parse(writeJsonText(encoded.ok.body))).toEqual({ model: MODEL, ...ask })
   })
 
+  it('names the routes a record allows, and no other may serve it in their place', () => {
+    const bodyFor = (endpoint: 'decisions' | 'decisions-v1') => {
+      const routed = {
+        ...RECORD,
+        decisions: { maxQuestions: null, only: ['typesafe/zdr'] },
+      } as const
+      const bound = bindDecisions(OWNER, routed, SUPPLIER, endpoint)
+      const paired = sendOf(bound, requestOf(), 0, { maxDecisionBytes: 4096, json: LIMITS.json })
+      if (!('ok' in paired) || isLiveSend(paired.ok)) throw new Error(JSON.stringify(paired))
+      return paired.ok.encode([], [])
+    }
+    const encoded = bodyFor('decisions')
+    if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded))
+    expect(JSON.parse(writeJsonText(encoded.ok.body))).toEqual({
+      model: MODEL,
+      provider: { only: ['typesafe/zdr'], allow_fallbacks: false },
+      ...ask,
+    })
+    expect(bodyFor('decisions-v1')).toEqual({
+      failure: { kind: 'invalid', field: 'request', reason: 'not-a-decision' },
+    })
+  })
+
   it('carries nothing of a replay and no media, and is written in the one form of a decision call', async () => {
     const made = send()
     const encoded = made.encode([], [])

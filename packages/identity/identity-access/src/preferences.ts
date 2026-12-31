@@ -5,7 +5,7 @@ import { callerOf } from './caller.ts'
 
 type Handlers = AccessContribution<IdentityProtocol>['operations']
 type Names = 'read-account-preference' | 'write-account-preference'
-type Governed = <A>(
+export type Governed = <A>(
   work: (governance: IdentityGovernance) => Promise<A>,
 ) => Promise<A | Readonly<{ outcome: 'basis-unavailable' }>>
 

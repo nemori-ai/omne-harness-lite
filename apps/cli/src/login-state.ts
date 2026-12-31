@@ -11,6 +11,8 @@ export interface LoginState {
   readonly tenantId: string
   readonly loginProof: string
   readonly loginId?: string
+  /** The name a person gave this login to another under; absent for a login of the person. */
+  readonly delegate?: string
 }
 
 export type LoginStateRead =
@@ -27,7 +29,7 @@ export type LoginStateWrite =
 
 const fileName = 'login.json'
 const keys = ['version', 'server', 'loginIdentifier', 'issuedAt', 'tenantId', 'loginProof'] as const
-const optionalKeys = ['loginId'] as const
+const optionalKeys = ['loginId', 'delegate'] as const
 
 export function loginStatePath(directory: string): string {
   return join(directory, fileName)

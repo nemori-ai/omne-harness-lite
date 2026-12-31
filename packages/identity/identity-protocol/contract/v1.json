@@ -1,11 +1,12 @@
 {
   "digests": {
     "1": "sha256:6491433adfeb4ab8b3102bb6751e24a4dabc50fb3768295481aea9b5b6634795",
-    "2": "sha256:2594c9773b687350e31d6063c631081243afa5ef5e4f20114b6dc11094b5d4fd"
+    "2": "sha256:2594c9773b687350e31d6063c631081243afa5ef5e4f20114b6dc11094b5d4fd",
+    "3": "sha256:b6b13f48fc64497e60bb6efda0d0d725551ca8812eaac346e14e75cd506f031d"
   },
   "major": 1,
   "name": "identity",
-  "revision": 2,
+  "revision": 3,
   "rules": {
     "observations": {},
     "operations": {
@@ -255,6 +256,55 @@
           },
           "unknown": true
         }
+      },
+      "delegate-login": {
+        "body": {
+          "fields": {
+            "delegate": {
+              "rule": {
+                "kind": "text"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "carriesCredential": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "stage-not-provided": true,
+          "succeeded": {
+            "fields": {
+              "issuedAt": {
+                "rule": {
+                  "kind": "instant"
+                }
+              },
+              "loginId": {
+                "rule": {
+                  "kind": "login"
+                }
+              },
+              "loginProof": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "tenantId": {
+                "rule": {
+                  "kind": "tenant"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 3
       },
       "issue-login": {
         "body": {

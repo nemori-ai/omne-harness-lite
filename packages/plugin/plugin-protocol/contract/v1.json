@@ -12,11 +12,12 @@
     "10": "sha256:ba0b996b0449d396684060033e802c0a5bd6b042c1f148570df7179f0ecd3a99",
     "11": "sha256:a4cc9565274b2a64ed9c101b2e3a4d64b897df4fea2e4b2cbe81f9c479c8636c",
     "12": "sha256:be593fbf71967bfa72bdbddf4973a05d7af0239fe90e46a1fc3ad0bcc2cfa634",
-    "13": "sha256:a78079821dd7f121d4d8214645a261678813b0a0fb0c070e23678792a81615e1"
+    "13": "sha256:a78079821dd7f121d4d8214645a261678813b0a0fb0c070e23678792a81615e1",
+    "14": "sha256:010fdfc52e3d762145a44858d66065205e48e0fbca737af814cc323d55bed0d5"
   },
   "major": 1,
   "name": "plugin",
-  "revision": 13,
+  "revision": 14,
   "rules": {
     "observations": {
       "observe-wanted": {
@@ -202,6 +203,65 @@
           }
         },
         "since": 12
+      },
+      "ask-points": {
+        "body": {
+          "fields": {
+            "command": {
+              "rule": {
+                "kind": "literal",
+                "values": [
+                  "help",
+                  "tree",
+                  "find",
+                  "show",
+                  "changes"
+                ]
+              }
+            },
+            "params": {
+              "rule": {
+                "kind": "json"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {
+              "text": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "text": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 14
       },
       "clear-data": {
         "body": {

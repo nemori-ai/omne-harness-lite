@@ -607,7 +607,7 @@ const entrySourcesContract: Contract = Object.freeze({
     } as const),
   }),
   trial:
-    'Publish it, then Tools search finds its entries under your prefix and Tools execute runs one.',
+    'Publish it, then in a session Tools search finds its entries under your prefix and Tools execute runs one.',
   resolve: 'conflict',
   binding: 'run',
   onError:

@@ -38,6 +38,7 @@
     "@omne-harness/media-protocol": "workspace:*",
     "@omne-harness/model-protocol": "workspace:*",
     "@omne-harness/notification-protocol": "workspace:*",
+    "@omne-harness/plugin-protocol": "workspace:*",
     "@omne-harness/public-contract": "workspace:*",
     "@omne-harness/schedule-protocol": "workspace:*",
     "@omne-harness/sdk": "workspace:*",

@@ -143,6 +143,7 @@ export {
   type AssetStanding,
   type HeldAssetReads,
   type HeldFiles,
+  type StagedPackage,
   type HeldOpen,
   type HoldingChange,
   type HoldingOutcome,
@@ -190,6 +191,7 @@ export {
   type PlacedLine,
   type Placement,
 } from './effect.ts'
+export { emptyLayerStore } from './empty-store.ts'
 export {
   PORTRAIT_LIMITS,
   readPortrait,

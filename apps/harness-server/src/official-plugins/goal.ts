@@ -17,7 +17,6 @@ import {
   definitionMappingsKey,
   mappedDefinitionFor,
 } from '../rows/agent-adoptions/definition-mappings.ts'
-import { tenantIndependentSettingsKey } from '../rows/governance/independent-settings-service.ts'
 import { memberActingOfCall } from '../rows/server-entry/identity.ts'
 import { checkedPlace } from '../rows/session-access/place.ts'
 import { closedByLists } from '../rows/session-ad03/closed-commands.ts'
@@ -51,10 +50,6 @@ export const goalHost: GoalHost = {
   ],
   actForMember: ctx => memberActingOfCall(ctx),
 
-  async settingBasis(ctx, tenant, definition) {
-    const settings = ctx.get(tenantIndependentSettingsKey, false)
-    return settings?.read(tenant, settings.bindingOf(tenant, definition).request)
-  },
   clock: ctx => ({ ...shared.clock(ctx), elapsed: () => monotonicClock.now() }),
   beforeOutbound: ctx => outboundGateOf(ctx),
 

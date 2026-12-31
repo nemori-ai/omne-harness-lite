@@ -46,6 +46,7 @@ expectTypeOf<keyof IdentityGovernance>().toEqualTypeOf<
   | 'queryCurrentTenant'
   | 'readAccountPreference'
   | 'writeAccountPreference'
+  | 'delegateLogin'
   | 'revokeLogin'
   | 'queryOwnValidLogins'
   | 'reportBusinessAccess'

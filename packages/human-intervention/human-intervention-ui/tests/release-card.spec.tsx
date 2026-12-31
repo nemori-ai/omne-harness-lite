@@ -89,6 +89,18 @@ describe('the release card body', () => {
     ])
   })
 
+  it('a card of an action another looked at first says why it comes to the person all the same', async () => {
+    const item = releaseItem()
+    const because = '交给用户决定：风险最高，用户点明了要做这一步，后果大，要他点头。'
+    const question = { ...item.card.question, because }
+    const card = await shown({ ...item, card: { ...item.card, question } } as typeof item)
+    expect(facts(card)).toEqual([
+      ['工具', 'Shell run ls -la'],
+      ['动作类别', 'Shell：执行'],
+      ['为什么问你', because],
+    ])
+  })
+
   it('a call the tool gave no detail of shows what it was given as one row a parameter, in the words given; the text stays behind 详情', async () => {
     const mail = {
       to: 'zhangsan@example.com',

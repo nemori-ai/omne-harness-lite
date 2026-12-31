@@ -83,6 +83,10 @@ export function createExtensionsSource(
         const listing = faces.categories.describe(named, tenant)
         return listing !== undefined && 'point' in listing ? listing.point : undefined
       },
+      trial(named) {
+        const listing = faces.categories.describe(named, tenant)
+        return listing !== undefined && 'display' in listing ? listing.display.trial : undefined
+      },
       async standing(capability) {
         const described = await faces.management.describe({ tenant, principal, capability })
         return described.kind === 'asset' ? described.standing : undefined
@@ -90,24 +94,31 @@ export function createExtensionsSource(
     })
   }
   const UNREAD = { kind: 'unavailable', reason: 'the assets cannot be read now' } as const
+  const refusedFor = (capability: CapabilityId, reason: string, advice: string | null) => {
+    const listing = ports.faces()?.categories.describe(capability.category, tenant)
+    const point = listing !== undefined && 'point' in listing ? listing.point : capability.category
+    const says = `→ would be refused: ${reason}`
+    const line = { mark: '!', of: null, point, key: capability.name, says } as const
+    return { kind: 'changes', lines: [line], loads: null, advice } as const
+  }
   const refusedImpact = (capability: CapabilityId) => {
     const refused = publishRefusal(ports.standing(capability, tenant), capability)
     if (refused === undefined) return undefined
-    if (refused.kind !== 'invalid')
-      return {
-        kind: 'unavailable',
-        reason: 'whether a wider layer holds this name cannot be read now',
-      } as const
-    const listing = ports.faces()?.categories.describe(capability.category, tenant)
-    const point = listing !== undefined && 'point' in listing ? listing.point : capability.category
-    const says = `→ would be refused: ${refused.reason}`
-    const line = { mark: '!', of: null, point, key: capability.name, says } as const
-    return {
-      kind: 'changes',
-      lines: [line],
-      loads: null,
-      advice: 'Publish it under another name.',
-    } as const
+    return refused.kind === 'invalid'
+      ? refusedFor(capability, refused.reason, 'Publish it under another name.')
+      : ({
+          kind: 'unavailable',
+          reason: 'whether a wider layer holds this name cannot be read now',
+        } as const)
+  }
+  const judgedImpact: ExtensionsCallSource['impact']['of'] = async input => {
+    const told = await effectOf(input.capability.category)?.impact.of({ ...input, tenant })
+    if (told === undefined) return UNREAD
+    const { capability, change, content } = input
+    if (change !== 'publish' || content === undefined || told.kind !== 'changes') return told
+    if (told.lines.some(line => line.mark === '!')) return told
+    const judged = await ports.faces()?.publishing.check({ tenant, principal, capability, content })
+    return judged?.kind === 'invalid' ? refusedFor(capability, judged.reason, null) : told
   }
   return {
     tenant,
@@ -127,8 +138,7 @@ export function createExtensionsSource(
     impact: {
       of: async input =>
         (input.change === 'publish' ? refusedImpact(input.capability) : undefined) ??
-        (await effectOf(input.capability.category)?.impact.of({ ...input, tenant })) ??
-        UNREAD,
+        (await judgedImpact(input)),
     },
     placement: {
       of: async input =>
@@ -298,6 +308,24 @@ function extensionsPortsOf(
     },
     revision: () => extensionRevisionOf(ctx),
   }
+}
+
+/** What the questions of an author outside a session are answered from: no directory of a workspace is there. */
+export function extensionsSourceFor(
+  ctx: Context,
+  { principal, tenant }: Readonly<{ principal: unknown; tenant: TenantId }>,
+): ExtensionsCallSource | undefined {
+  const encoded = tenantCodec.encode(tenant)
+  if (!encoded.ok) return undefined
+  const call = { tenant: encoded.value, principal }
+  return createExtensionsSource(
+    extensionsPortsOf(
+      ctx,
+      { principal, tenant, tenantText: encoded.value },
+      async () => 'absent' as const,
+    ),
+    call,
+  )
 }
 
 /** OmneExtensions acts for the tenant of the call, with its principal; the model gives neither. */

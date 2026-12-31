@@ -99,7 +99,7 @@ describe('the permission mode over session/v2 on the release tree', () => {
             timeout: 60_000,
           })
           .toBe(next)
-        expect((await inquiryOf(tree, session)).inquiry.policy.onAsk).toBe('ask-human')
+        expect((await inquiryOf(tree, session)).inquiry.policy.onAsk).toBe('review')
 
         expect(
           await call(tree, 'change-permission-mode', {
@@ -108,7 +108,7 @@ describe('the permission mode over session/v2 on the release tree', () => {
             expectedRevision: revision,
           }),
         ).toMatchObject({ outcome: 'conflict' })
-        expect((await inquiryOf(tree, session)).inquiry.policy.onAsk).toBe('ask-human')
+        expect((await inquiryOf(tree, session)).inquiry.policy.onAsk).toBe('review')
       })
       expect(exitCode).toBe(0)
     },

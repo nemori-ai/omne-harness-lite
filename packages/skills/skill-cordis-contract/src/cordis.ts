@@ -145,7 +145,7 @@ const entrySourcesContract: Contract = Object.freeze({
     } as const),
   }),
   trial:
-    'Publish it, then Skills list finds its skills under your prefix and Skills read reads one.',
+    'Publish it, then in a session Skills list finds its skills under your prefix and Skills read reads one.',
   resolve: 'conflict',
   binding: 'run',
   onError:

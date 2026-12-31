@@ -251,6 +251,33 @@ async function heldFiles(
   }
 }
 
+export type HeldPackage = Readonly<{
+  kind: 'package'
+  version: string
+  from: PackageReader
+  isBody: boolean
+}>
+
+/** The files of one held, official or exemplar, as export writes them: a body is one file of it. */
+export async function heldPackage(
+  source: ExtensionsCallSource,
+  asked: Readonly<{ category: string; name: string }>,
+): Promise<HeldPackage | Answer> {
+  const faces = facesOf(source)
+  if (faces === undefined) return silent()
+  if (faces.categories.describe(asked.category) === undefined)
+    return noCategory(faces.categories, asked.category)
+  const scope = { tenant: source.tenant, principal: source.principal }
+  const held = await heldFiles({ source, faces, scope }, capabilityOf(asked.category, asked.name))
+  if (!('kind' in held)) return held
+  return {
+    kind: 'package',
+    version: held.kind === 'exemplar' ? 'exemplar' : held.version,
+    from: held.kind === 'body' ? bodyPackage(held.body) : held.from,
+    isBody: held.kind === 'body',
+  }
+}
+
 function placedAnswer(
   params: ArgumentsOf<'export'>['params'],
   version: string,
@@ -298,20 +325,16 @@ function placedAnswer(
 }
 
 const exportHeld: Handler<'export'> = async (ready, params) => {
-  const { source, faces } = ready
-  const { category, name, dir } = params
-  if (faces.categories.describe(category) === undefined)
-    return noCategory(faces.categories, category)
-  const held = await heldFiles(ready, capabilityOf(category, name))
+  const { source } = ready
+  const held = await heldPackage(source, params)
   if (!('kind' in held)) return held
-  const from = held.kind === 'body' ? bodyPackage(held.body) : held.from
-  const version = held.kind === 'exemplar' ? 'exemplar' : held.version
+  const { from, version, isBody } = held
   const manifest = await settle(() => from.manifest())
   if (manifest === undefined || 'failure' in manifest)
     return silent('the held files cannot be read now')
   const paths = manifest.ok.entries.map(entry => entry.path)
-  const placed = (await settle(() => source.place(dir, from))) ?? { kind: 'unavailable' }
-  return placedAnswer(params, version, placed, paths, held.kind === 'body', revisionOf(source))
+  const placed = (await settle(() => source.place(params.dir, from))) ?? { kind: 'unavailable' }
+  return placedAnswer(params, version, placed, paths, isBody, revisionOf(source))
 }
 
 const lastSegment = (path: string) =>
