@@ -1,11 +1,15 @@
 import type { Embeddings } from './embedding-call.ts'
 import { floatsOf } from './packed-vector.ts'
 
-type Alike = Readonly<{ items: readonly [number, number]; similarity: number }>
-
 /** What an embedding says to a reader, who can do nothing with the numbers: how many items stand in which space, and which of them are nearest to each other. */
 export type EmbeddingsShown = Readonly<{ space: string; dimensions: number; items: number }> &
-  (Readonly<{ closest: readonly Alike[] }> | Readonly<{ vectorsOfEach: readonly number[] }>)
+  (
+    | Readonly<{
+        closest: readonly Readonly<{ items: readonly [number, number]; similarity: number }>[]
+      }>
+    | Readonly<{ vectorsOfEach: readonly number[] }>
+  )
+type Alike = Extract<EmbeddingsShown, { closest: unknown }>['closest'][number]
 
 const CLOSEST = 10
 const DIGITS = 4

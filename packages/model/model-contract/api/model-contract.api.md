@@ -1954,24 +1954,22 @@ export interface ModelEmbeddingPreparation<P> {
 
 ```ts
 import type { Embeddings } from './embedding-call.ts';
-type Alike = Readonly<{
-    items: readonly [
-        number,
-        number
-    ];
-    similarity: number;
-}>;
 export type EmbeddingsShown = Readonly<{
     space: string;
     dimensions: number;
     items: number;
 }> & (Readonly<{
-    closest: readonly Alike[];
+    closest: readonly Readonly<{
+        items: readonly [
+            number,
+            number
+        ];
+        similarity: number;
+    }>[];
 }> | Readonly<{
     vectorsOfEach: readonly number[];
 }>);
 export declare function embeddingsShown(embeddings: Embeddings): EmbeddingsShown;
-export {};
 ```
 
 ## 声明文件 `equality-digest.d.ts`
