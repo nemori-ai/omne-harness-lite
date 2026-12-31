@@ -1,0 +1,251 @@
+import type { ImOutcome } from '@omne-harness/im-contract'
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import type { CommandTable, ToolCommandRelease, ToolGate } from '@omne-harness/tool-contract'
+import {
+  commandGuide,
+  defineCommandTool,
+  defineToolOperation,
+  describedAdoption,
+  ToolCallError,
+  type CallFailure,
+  type ToolExecutionContext,
+  type ToolImplementationModule,
+  type ToolMessageContentBlock,
+  type ToolOperation,
+  type ToolOperationParameters,
+} from '@omne-harness/tool-contract/provider'
+import { z } from 'zod'
+import { imOf, type Reached } from './port.ts'
+import {
+  imAdoption,
+  imCommandNames,
+  imContract,
+  imParameterCodec,
+  OWNER,
+  tree,
+  type ArgumentsOf,
+  type ImArguments,
+  type ImCommandName,
+} from './protocol.ts'
+import { refusalOf } from './refusals.ts'
+import { describeMessage, IM_MESSAGE_KIND, imMessageSchema, messageTarget } from './release.ts'
+import { foundText, imDescription, imSummaries, mineText, readText, sentText } from './words.ts'
+
+/** Speaking first may be let through for one person or one group. Going on never is: a colleague could otherwise draw out one sentence after another. */
+export const IM_GATES: readonly ToolGate[] = [
+  { id: 'start', title: '替你开口', default: 'ask', targeted: true },
+  { id: 'follow', title: '接着回', default: 'ask', ceiling: 'ask' },
+  { id: 'look', title: '看 IM', default: 'auto' },
+]
+const detail = { kind: IM_MESSAGE_KIND, schema: imMessageSchema }
+const RELEASE: Readonly<Record<ImCommandName, ToolCommandRelease>> = {
+  help: { gate: 'look' },
+  people: { gate: 'look' },
+  read: { gate: 'look' },
+  send: { gate: 'start', target: true, detail },
+  follow: { gate: 'follow', detail },
+  done: { gate: null },
+}
+/** Going on is there only where this conversation has something going on. */
+export const FOLLOW_CONDITIONS = ['im-asked'] as const
+const PAGE = 30
+const ENCODING = 'wrapped' as const
+const encoder = new TextEncoder()
+const adopted = (name: string, extra: object) =>
+  describedAdoption({ owner: OWNER, name, revision: '1', ...extra })
+
+const returns = {
+  kind: 'ordinary',
+  value: {
+    kind: 'encoded-value',
+    codec: imAdoption,
+    value: {
+      identity: {
+        id: `${OWNER}/text`,
+        revision: '1',
+        digest: adopted('text', { schema: { type: 'string' } }).digest,
+      },
+      definition: {
+        schema: tree({ type: 'string' }),
+        vocabulary: imAdoption,
+        descriptions: [],
+      },
+    },
+  },
+  program: { kind: 'none' },
+  body: { kind: 'text', codec: adopted('utf8-text-body', { encoding: 'UTF-8' }) },
+  offloading: { inline: { kind: 'system' }, retention: { kind: 'system' } },
+} as const
+
+const menu: CommandTable = {
+  name: 'IM',
+  encoding: ENCODING,
+  guide: imDescription,
+  commands: imCommandNames.map(name => ({
+    name,
+    summary: imSummaries[name],
+    parameters: { kind: 'declared', value: imContract(name) },
+    returns,
+  })),
+}
+
+type Answer = Outcome<string, CallFailure>
+const AWAY: CallFailure = { kind: 'fault', what: 'the IM cannot be reached now', effect: 'none' }
+const NOT_SET_UP: CallFailure = {
+  kind: 'closed',
+  why: 'the company IM is not set up here',
+  instead: 'ask the user to talk with the colleague',
+}
+const NOT_YOURS: CallFailure = {
+  kind: 'denied',
+  why: 'this call does not act for a conversation of this tenant',
+  change: null,
+}
+/** Asked again with the same call, a message that went is found and not given a second time. */
+const NOT_KNOWN: CallFailure = { kind: 'resend', what: 'the message was sent' }
+
+async function run(
+  { im, tenant, session, call }: Reached,
+  args: Exclude<ImArguments, ArgumentsOf<'help'>>,
+): Promise<Answer> {
+  const answered = <T>(outcome: ImOutcome<T>, text: (value: T) => string): Answer => {
+    if (outcome.kind === 'done') return succeed(`done IM ${args.command}\n${text(outcome.value)}`)
+    return fail(outcome.kind === 'refused' ? refusalOf(outcome.reason, session) : AWAY)
+  }
+  const said = { id: call, session }
+  const lost = () => null
+  switch (args.command) {
+    case 'people':
+      return answered(await im.people(tenant, args.params), foundText)
+    case 'send': {
+      const { to: target, text } = args.params
+      const sent = await im.send(tenant, { ...said, text, target }).catch(lost)
+      return sent === null ? fail(NOT_KNOWN) : answered(sent, sentText)
+    }
+    case 'follow': {
+      const sent = await im.follow(tenant, { ...said, ...args.params }).catch(lost)
+      return sent === null ? fail(NOT_KNOWN) : answered(sent, sentText)
+    }
+    case 'read': {
+      const { exchange, before = null } = args.params
+      return exchange === undefined
+        ? answered(await im.mine(tenant, session), mineText)
+        : answered(await im.read(tenant, exchange, { before, limit: PAGE }), readText)
+    }
+    case 'done':
+      return answered(
+        await im.finish(tenant, args.params.exchange, session),
+        ({ id }) => `exchange ${id} is over`,
+      )
+  }
+}
+
+const executor = {
+  async execute(args: ImArguments, _environment: null, context: ToolExecutionContext) {
+    if (args.command === 'help') return `done IM help\n${commandGuide(menu, args.params.name)}`
+    const reached = (await imOf(context)?.reach()) ?? 'not-set-up'
+    if (typeof reached === 'string') {
+      const why = { unavailable: AWAY, forbidden: NOT_YOURS, 'not-set-up': NOT_SET_UP }
+      throw new ToolCallError(why[reached])
+    }
+    const answer = await run(reached, args).catch(() => fail(AWAY))
+    if ('failure' in answer) throw new ToolCallError(answer.failure)
+    return answer.ok
+  },
+}
+
+const constructionSchema = z.strictObject({ resultMaxBytes: z.int().min(64) })
+
+function operationOf(name: ImCommandName, maximum: number) {
+  const speaks = name === 'send' || name === 'follow'
+  return defineToolOperation<
+    ImArguments,
+    string,
+    null,
+    ToolMessageContentBlock,
+    Extract<ToolOperationParameters, { kind: 'declared' }>
+  >({
+    parameters: { kind: 'declared', value: imContract(name) },
+    returns,
+    ...(speaks ? { describeRelease: describeMessage } : {}),
+    ...(name === 'send' ? { releaseTarget: messageTarget } : {}),
+    author: {
+      kind: 'ordinary',
+      parameters: imParameterCodec(name),
+      waits: [],
+      executor,
+      codec: {
+        adoption: imAdoption,
+        encode: (value: unknown) =>
+          typeof value === 'string'
+            ? succeed(encoder.encode(value))
+            : fail({ reason: 'text-required' }),
+        decode(bytes) {
+          try {
+            return succeed(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+          } catch {
+            return fail({ reason: 'invalid-utf8' })
+          }
+        },
+      },
+      output: {
+        adoption: imAdoption,
+        check: ({ value }: { value: unknown }) =>
+          typeof value === 'string' && encoder.encode(value).byteLength <= maximum
+            ? succeed(value)
+            : fail({ reason: 'the IM result exceeds resultMaxBytes' }),
+      },
+      renderer: { render: (value: string) => succeed(value) },
+      program: { kind: 'none' },
+    },
+  })
+}
+
+type Commands = Parameters<typeof defineCommandTool<null, ToolMessageContentBlock>>[0]['commands']
+
+export function createImAuthor(
+  construction: JsonValue,
+): ReturnType<ToolImplementationModule<null, ToolMessageContentBlock>['createAuthor']> {
+  const read = constructionSchema.safeParse(JSON.parse(writeJsonText(construction)))
+  if (!read.success) return fail({ field: 'construction', reason: 'IM takes resultMaxBytes' })
+  const operations: Record<string, Commands[string]> = {}
+  for (const name of imCommandNames) {
+    const operation = operationOf(name, read.data.resultMaxBytes)
+    if ('failure' in operation)
+      return fail({ field: 'commands', reason: JSON.stringify(operation.failure) })
+    operations[name] = {
+      summary: imSummaries[name],
+      operation: operation.ok as ToolOperation<null, ToolMessageContentBlock>,
+      release: RELEASE[name],
+      readOnly: 'gate' in RELEASE[name] && RELEASE[name].gate === 'look',
+      ...(name === 'follow' ? { conditions: FOLLOW_CONDITIONS } : {}),
+    }
+  }
+  const author = defineCommandTool({
+    gates: IM_GATES,
+    implementation: {
+      description: imDescription,
+      backgroundAllowed: false,
+      declarations: {
+        adoption: imAdoption,
+        environment: null,
+        attachments: [],
+        inputModalities: ['text'],
+        outputModalities: ['text'],
+        settings: null,
+      },
+    },
+    encoding: ENCODING,
+    guide: imDescription,
+    commands: operations,
+  })
+  return 'failure' in author
+    ? fail({ field: 'commands', reason: JSON.stringify(author.failure) })
+    : author
+}
+
+export const imToolModule: ToolImplementationModule<null, ToolMessageContentBlock> = {
+  executor: adopted('IM', { changes: 'Commands over an attached port.' }),
+  createAuthor: createImAuthor,
+}

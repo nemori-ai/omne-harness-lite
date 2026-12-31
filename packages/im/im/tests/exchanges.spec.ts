@@ -4,7 +4,7 @@ import type { ImOutcome } from '@omne-harness/im-contract'
 import type { Im } from '../src/index.ts'
 import { createWorld, GROUP, heardOf, hears, inPrivate, TENANT, type World } from './world.ts'
 
-const li = { person: { id: 'li', name: '小李' } } as const
+const li = { person: 'li' } as const
 let calls = 0
 const call = (): string => `c-${String((calls += 1))}`
 const send = (
@@ -48,7 +48,7 @@ describe('a question of the person', () => {
     const { im } = await started()
     const first = await im.exchanges.preview(TENANT, {
       text: '问一句',
-      target: { group: { id: 'g', name: '华东' } },
+      target: { group: 'g' },
     })
     expect(first).toMatchObject({
       value: { to: '#华东', text: '问一句\n（我是王宁的助理，王宁的电脑开着时我才在线。）' },
@@ -94,7 +94,7 @@ describe('a question of the person', () => {
   it('opens a thread of its own in a group each time, and hears what hangs on it', async () => {
     const world = createWorld()
     const im = world.starts()
-    const group = { group: { id: 'g', name: '华东' } }
+    const group = { group: 'g' }
     const first = await send(im, 's', '谁有上周的数？', group)
     const id = first.kind === 'done' ? first.value.exchange.id : ''
     expect(why(await send(im, 's', '再问', group))).toBe('barred: elsewhere')
@@ -131,6 +131,30 @@ describe('a question of the person', () => {
     world.flags.mayLeave = false
     expect(why(await send(world.starts(), 's', '在吗'))).toBe('platform')
     expect(world.posted).toHaveLength(0)
+  })
+})
+
+describe('whom a word goes to', () => {
+  it('is who the platform says the id is: that name is on the card, and an id that means nobody goes nowhere', async () => {
+    const world = createWorld()
+    const im = world.starts()
+    const card = async (target: Parameters<typeof send>[3]) => {
+      const read = await im.exchanges.preview(TENANT, { text: '在吗', target: target ?? li })
+      return read.kind === 'done' ? [read.value.to, read.value.outside] : why(read)
+    }
+    expect(await card({ person: 'li' })).toEqual(['小李', false])
+    expect(await card({ person: 'guest' })).toEqual(['外面的人', true])
+    expect(await card({ group: 'g' })).toEqual(['#华东', false])
+    // Neither a group passed off as a person, nor an id nobody has.
+    for (const target of [{ person: 'g' }, { group: 'li' }, { person: 'nobody' }]) {
+      expect(await card(target)).toBe('no-such-target')
+      expect(why(await send(im, 's', '在吗', target))).toBe('no-such-target')
+    }
+    expect(world.posted).toEqual([])
+    const sent = await send(im, 's', '在吗', { person: 'guest' })
+    expect(sent).toMatchObject({
+      value: { exchange: { with: { name: '外面的人' }, outsiders: true } },
+    })
   })
 })
 
@@ -211,7 +235,7 @@ describe('an exchange that ends', () => {
     })
     const other = createWorld()
     const next = other.starts()
-    await send(next, 's', '问群里', { group: { id: 'g', name: '华东' } })
+    await send(next, 's', '问群里', { group: 'g' })
     await next.hearing.removed(TENANT, 'a', 'g')
     expect(await next.exchanges.mine(TENANT, 's')).toMatchObject({
       value: [{ state: 'stopped', why: 'removed' }],
@@ -297,9 +321,7 @@ describe('many exchanges at once', () => {
       asyncProperty(array(event, { maxLength: 60 }), async events => {
         const world = createWorld()
         let im = world.starts()
-        await Promise.all(
-          people.map(id => send(im, `s-${id}`, `问 ${id}`, { person: { id, name: '陈晨' } })),
-        )
+        await Promise.all(people.map(id => send(im, `s-${id}`, `问 ${id}`, { person: id })))
         const said = new Map<string, string[]>()
         for (const [at, { who, what }] of events.entries()) {
           if (what === 'falls') im = world.starts()
@@ -327,7 +349,7 @@ describe('many exchanges at once', () => {
 it('shows every exchange, a page at a time, whether or not two were touched at the same moment', async () => {
   const im = createWorld().starts()
   const people = ['p1', 'p2', 'p3', 'p4', 'p5']
-  await Promise.all(people.map(id => send(im, 's', `问 ${id}`, { person: { id, name: id } })))
+  await Promise.all(people.map(id => send(im, 's', `问 ${id}`, { person: id })))
   const seen: string[] = []
   let before: string | null = null
   do {

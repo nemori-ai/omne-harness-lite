@@ -17,7 +17,8 @@ import { tenantAssetsKey } from '../rows/tenant-assets/service.ts'
 import { pluginHost } from './host.ts'
 import { imAccountsOf } from './im-accounts.ts'
 
-const { clock, elsewhere, storage, system, tell, work } = pluginHost('im')
+const { clock, elsewhere, storage, system, tell, work, referenceOf, callerOf, holdCall } =
+  pluginHost('im')
 
 /** What the IM asks of the application, answered by what the rows of the release provide. */
 export const imHost: ImHost = {
@@ -27,6 +28,9 @@ export const imHost: ImHost = {
   system,
   tell,
   work,
+  referenceOf,
+  callerOf,
+  holdCall,
   needs: [
     localityKey,
     storageKey,

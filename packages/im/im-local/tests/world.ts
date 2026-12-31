@@ -71,7 +71,12 @@ export function createWorld() {
       return Promise.resolve(script.answer)
     },
     find: () => Promise.resolve({ kind: 'not-there' }),
-    people: () => Promise.resolve({ kind: 'read', people: [], groups: [] }),
+    people: () =>
+      Promise.resolve({
+        kind: 'read',
+        people: [{ id: 'li', name: '小李', title: null, outside: false }],
+        groups: [],
+      }),
   }
   const state = Object.assign(script, { provider })
   const options: ImLocalOptions = {

@@ -6,7 +6,7 @@ const ASK = {
   id: 'call-1',
   session: 's',
   text: '退货的数什么时候能给？',
-  target: { person: { id: 'li', name: '小李' } },
+  target: { person: 'li' },
 } as const
 const asks = (im: Im) => im.exchanges.send(TENANT, ASK)
 

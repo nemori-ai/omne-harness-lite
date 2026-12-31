@@ -1,12 +1,18 @@
 import type { Exchange, HomeKind } from './exchange.ts'
-import type { Place } from './heard.ts'
-import type { AccountFault, AccountForm, HistoryAnswer, PeopleAnswer, Person } from './provider.ts'
+import type {
+  AccountFault,
+  AccountForm,
+  HistoryAnswer,
+  PeopleAnswer,
+  PeopleFind,
+} from './provider.ts'
 import type { NotClear } from './sending.ts'
 import type { Barred } from './step.ts'
 
 export type ImRefusal =
   | Readonly<{ kind: 'no-account' | 'accounts-collide' }>
   | Readonly<{ kind: 'no-such-exchange'; exchange: string }>
+  | Readonly<{ kind: 'no-such-target'; id: string }>
   | Readonly<{ kind: 'barred'; why: Barred; exchange: Exchange }>
   | Readonly<{ kind: 'not-clear'; why: NotClear; exchange: Exchange }>
   | Readonly<{ kind: 'too-long'; max: number }>
@@ -29,12 +35,19 @@ export type ExchangePage = Readonly<{ exchanges: readonly Exchange[]; before: st
 export type ReadBack = Readonly<{ exchange: Exchange; history: HistoryAnswer }>
 export type Found = Extract<PeopleAnswer, { kind: 'read' }>
 
-export type Target =
-  | Readonly<{ person: Pick<Person, 'id' | 'name'> }>
-  | Readonly<{ group: Pick<Place, 'id' | 'name'> }>
+/** By id alone: the name a person reads is asked of the platform, so a card cannot name one and send to another. */
+export type Target = Readonly<{ person: string }> | Readonly<{ group: string }>
 export type Said = Readonly<{ id: string; session: string; text: string }>
 /** What goes out, as a person reads it on the card before it does. */
-export type Preview = Readonly<{ exchange: Exchange | null; to: string; text: string }>
+export type Preview = Readonly<{
+  account: string
+  exchange: Exchange | null
+  to: string
+  outside: boolean
+  /** What a colleague said there last; null where nothing was, or it cannot be read now. */
+  answers: string | null
+  text: string
+}>
 
 export type AccountStanding = Readonly<{
   state: 'linking' | 'linked' | 'away' | 'fault' | 'collides'
@@ -66,10 +79,7 @@ export interface ImExchanges {
     id: string,
     page: Readonly<{ before: string | null; limit: number }>,
   ): Promise<ImOutcome<ReadBack>>
-  people(
-    tenant: string,
-    find: Readonly<{ name: string }> | Readonly<{ group: string }>,
-  ): Promise<ImOutcome<Found>>
+  people(tenant: string, find: PeopleFind): Promise<ImOutcome<Found>>
   mine(tenant: string, session: string): Promise<ImOutcome<readonly Exchange[]>>
   page(tenant: string, before: string | null, limit: number): Promise<ImOutcome<ExchangePage>>
   /** The sessions with something going on; nothing is read for a tenant without an account. */

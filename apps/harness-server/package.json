@@ -320,7 +320,8 @@
     "@omne-harness/im": "workspace:*",
     "@omne-harness/im-cordis-contract": "workspace:*",
     "@omne-harness/im-plugin": "workspace:*",
-    "@omne-harness/im-protocol": "workspace:*"
+    "@omne-harness/im-protocol": "workspace:*",
+    "@omne-harness/im-tools": "workspace:*"
   },
   "devDependencies": {
     "@modelcontextprotocol/node": "catalog:",

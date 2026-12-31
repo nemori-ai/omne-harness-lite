@@ -11,7 +11,7 @@ import type {
 import type { WebClient } from '@slack/web-api'
 import { troubleOf } from './client.ts'
 import { heardOf, instantOf, tsOf, type MessageEvent } from './hear.ts'
-import { createNames, isOutsider, nameIn } from './names.ts'
+import { createNames, isOutsider, nameIn, type Member } from './names.ts'
 
 const PAGE = 200
 const USER_PAGES = 25
@@ -59,6 +59,12 @@ export async function historyOf(
   }
 }
 
+const personOf = (member: Member, id: string, self: Self): Person => ({
+  id,
+  name: nameIn(member),
+  title: member.profile?.title?.trim() || null,
+  outside: isOutsider(member, self.team),
+})
 type Named = Readonly<{ found: Person; names: readonly string[] }>
 async function everybody(reader: WebClient, self: Self): Promise<readonly Named[]> {
   const people: Named[] = []
@@ -71,12 +77,7 @@ async function everybody(reader: WebClient, self: Self): Promise<readonly Named[
       if (member.is_bot === true || member.id === 'USLACKBOT') continue
       const { profile, real_name: real = '', name: handle = '' } = member
       people.push({
-        found: {
-          id: member.id,
-          name: nameIn(member),
-          title: profile?.title?.trim() || null,
-          outside: isOutsider(member, self.team),
-        },
+        found: personOf(member, member.id, self),
         names: [nameIn(member), profile?.real_name ?? real, handle],
       })
     }
@@ -95,6 +96,30 @@ async function rooms(reader: WebClient): Promise<readonly Place[]> {
   return (read.channels ?? []).flatMap(({ id, name }) =>
     id === undefined ? [] : [{ id, name: name ?? id, kind: 'group' as const }],
   )
+}
+
+/** Slack says for an id that means nothing that it does not exist, and not that it could not look. */
+const NOBODY: ReadonlySet<string> = new Set([
+  'user_not_found',
+  'user_not_visible',
+  'channel_not_found',
+])
+const orNothing = (error: unknown): undefined => {
+  const trouble = troubleOf(error)
+  if (trouble.kind === 'said' && NOBODY.has(trouble.error)) return undefined
+  throw error
+}
+/** Slack begins the ids of people and of rooms with letters of their own. */
+async function meantBy(reader: WebClient, self: Self, id: string): Promise<PeopleAnswer> {
+  if (/^[UW]/u.test(id)) {
+    const member = (await reader.users.info({ user: id }).catch(orNothing))?.user
+    const isPerson = member !== undefined && member.is_bot !== true && member.deleted !== true
+    return { kind: 'read', people: isPerson ? [personOf(member, id, self)] : [], groups: [] }
+  }
+  const room = (await reader.conversations.info({ channel: id }).catch(orNothing))?.channel
+  const isGroup = room !== undefined && room.is_im !== true
+  const group = { id, name: room?.name ?? id, kind: 'group' } as const
+  return { kind: 'read', people: [], groups: isGroup ? [group] : [] }
 }
 
 /** Everybody whose name has the words in it, the ones whose whole name it is first; or who is in a group. */
@@ -118,6 +143,7 @@ export async function peopleOf(
       }
       return { kind: 'read', people, groups: [] }
     }
+    if ('id' in find) return await meantBy(reader, self, find.id)
     const wanted = find.name.trim().replace(/^[@#]/u, '').toLowerCase()
     const matching = <T>(all: readonly Readonly<{ found: T; names: readonly string[] }>[]) => {
       const has = all.filter(({ names }) => names.some(name => name.toLowerCase().includes(wanted)))

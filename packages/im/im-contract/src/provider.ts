@@ -67,8 +67,12 @@ export type HistoryInput = AccountAccess &
 export type HistoryAnswer =
   | Readonly<{ kind: 'read'; messages: readonly Shown[]; more: string | null }>
   | Readonly<{ kind: 'unavailable'; reason: string }>
-export type PeopleInput = AccountAccess &
-  Readonly<{ find: Readonly<{ name: string }> | Readonly<{ group: string }> }>
+/** By words of a name; who is in a group; or whom, or which group, an id means: nobody and none where it means nothing. */
+export type PeopleFind =
+  | Readonly<{ name: string }>
+  | Readonly<{ group: string }>
+  | Readonly<{ id: string }>
+export type PeopleInput = AccountAccess & Readonly<{ find: PeopleFind }>
 export type Person = Readonly<{ id: string; name: string; title: string | null; outside: boolean }>
 export type PeopleAnswer =
   | Readonly<{ kind: 'read'; people: readonly Person[]; groups: readonly Place[] }>

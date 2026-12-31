@@ -16,6 +16,12 @@ export const LIMITS: ImLimits = {
 }
 export const TENANT = 't'
 export const GROUP = { id: 'g', name: '华东', kind: 'group' } as const
+/** Who there is; several are called the same. */
+const NAMES: Readonly<Record<string, string>> = {
+  li: '小李',
+  guest: '外面的人',
+  ...Object.fromEntries(['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map(id => [id, '陈晨'])),
+}
 export type Posted = Readonly<{
   id: string
   mark: string
@@ -94,7 +100,17 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
       )
     },
     history: () => Promise.resolve({ kind: 'read', messages: [], more: null }),
-    people: () => Promise.resolve({ kind: 'read', people: [], groups: [] }),
+    people({ find }) {
+      const id = 'id' in find ? find.id : ''
+      const name = NAMES[id]
+      if (id === GROUP.id) return Promise.resolve({ kind: 'read', people: [], groups: [GROUP] })
+      const person = { id, name: name ?? '', title: null, outside: id === 'guest' }
+      return Promise.resolve({
+        kind: 'read',
+        people: name === undefined ? [] : [person],
+        groups: [],
+      })
+    },
   }
 
   /** One register in one process. What it does outside itself is a step, and the process can fall before or after each. */

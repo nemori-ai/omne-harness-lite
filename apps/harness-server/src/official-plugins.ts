@@ -16,6 +16,8 @@ export type ListedPlugin = Readonly<{
   sees?: readonly ServiceName[]
   /** The rules its tools are judged by. A tool without one asks a person. */
   rules?: readonly Readonly<{ id: string; effect: 'allow' | 'deny'; tool: string }>[]
+  /** The commands of its tools that come to no gate, by tool: what they do needs nobody's leave. */
+  ungated?: Readonly<Record<string, readonly string[]>>
   /** The settings of a session that a call of its tool, once a person released it, may write there. */
   released?: readonly Readonly<{ tool: string; setting: SettingName; value: unknown }>[]
 }>
@@ -63,6 +65,8 @@ export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
       'sessionWorkPrincipals',
       'settingsSecretCustody',
     ],
+    rules: [{ id: 'im', effect: 'allow', tool: 'IM' }],
+    ungated: { IM: ['done'] },
   },
   'long-run': {
     config: { policy: { reconcileIntervalMs: 5_000 } },

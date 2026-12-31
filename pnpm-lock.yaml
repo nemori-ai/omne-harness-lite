@@ -1254,6 +1254,9 @@ importers:
       '@omne-harness/im-protocol':
         specifier: workspace:*
         version: link:../../packages/im/im-protocol
+      '@omne-harness/im-tools':
+        specifier: workspace:*
+        version: link:../../packages/im/im-tools
       '@omne-harness/interface-access':
         specifier: workspace:*
         version: link:../../packages/interface/interface-access
@@ -7020,6 +7023,9 @@ importers:
       '@omne-harness/im-slack':
         specifier: workspace:*
         version: link:../im-slack
+      '@omne-harness/im-tools':
+        specifier: workspace:*
+        version: link:../im-tools
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../common/legal-identity
@@ -7032,6 +7038,12 @@ importers:
       '@omne-harness/plugin-official':
         specifier: workspace:*
         version: link:../../plugin/plugin-official
+      '@omne-harness/runtime-context-contract':
+        specifier: workspace:*
+        version: link:../../context/runtime-context-contract
+      '@omne-harness/runtime-context-cordis-contract':
+        specifier: workspace:*
+        version: link:../../context/runtime-context-cordis-contract
       '@omne-harness/session-contract':
         specifier: workspace:*
         version: link:../../session/session-contract
@@ -7041,6 +7053,9 @@ importers:
       '@omne-harness/sql-contract':
         specifier: workspace:*
         version: link:../../storage/sql-contract
+      '@omne-harness/tool-contract':
+        specifier: workspace:*
+        version: link:../../tool/tool-contract
       zod:
         specifier: 'catalog:'
         version: 4.6.5
@@ -7126,6 +7141,37 @@ importers:
       ws:
         specifier: 'catalog:'
         version: 8.23.0
+
+  packages/im/im-tools:
+    dependencies:
+      '@omne-harness/im-contract':
+        specifier: workspace:*
+        version: link:../im-contract
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../common/json-text
+      '@omne-harness/legal-identity':
+        specifier: workspace:*
+        version: link:../../common/legal-identity
+      '@omne-harness/operation-result':
+        specifier: workspace:*
+        version: link:../../common/operation-result
+      '@omne-harness/tool-contract':
+        specifier: workspace:*
+        version: link:../../tool/tool-contract
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/im/im-ui:
     dependencies:
@@ -10253,6 +10299,9 @@ importers:
       '@omne-harness/dynamis-cordis':
         specifier: workspace:*
         version: link:../../dynamis/dynamis-cordis
+      '@omne-harness/legal-identity':
+        specifier: workspace:*
+        version: link:../../common/legal-identity
       '@omne-harness/model-contract':
         specifier: workspace:*
         version: link:../../model/model-contract

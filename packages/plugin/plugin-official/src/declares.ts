@@ -10,6 +10,7 @@ import type {
   ParticipantDescriptor,
   ReadHandlerDescriptor,
 } from '@omne-harness/sql-contract'
+import type { TenantId } from '@omne-harness/legal-identity'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 
@@ -64,6 +65,12 @@ export type BindOfficialTool = (
   scope: ToolExecutionScope,
 ) => ToolExecutionScope
 
+/** Lends the tool what the card of a call is written from, under the signal of that one description; what is given back takes it away. */
+export type LendOfficialTool = (
+  ctx: Context,
+  input: Readonly<{ principal: unknown; tenant: TenantId; signal: AbortSignal }>,
+) => () => void
+
 /** Where an official plugin puts a tool it declares: the tool is of the release only while it is put.
  * @owner packages/plugin/plugin-official */
 export abstract class OfficialToolsService extends Service {
@@ -71,7 +78,7 @@ export abstract class OfficialToolsService extends Service {
   constructor(ctx: Context) {
     super(ctx, OfficialToolsService.provide)
   }
-  abstract bring(name: string, bind: BindOfficialTool): void
+  abstract bring(name: string, bind: BindOfficialTool, lend?: LendOfficialTool): void
 }
 export const officialToolsKey = OfficialToolsService.provide
 

@@ -43,13 +43,17 @@
     "@omne-harness/im-local": "workspace:*",
     "@omne-harness/im-session": "workspace:*",
     "@omne-harness/im-slack": "workspace:*",
+    "@omne-harness/im-tools": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/notification-contract": "workspace:*",
     "@omne-harness/notification-cordis-contract": "workspace:*",
     "@omne-harness/plugin-official": "workspace:*",
+    "@omne-harness/runtime-context-contract": "workspace:*",
+    "@omne-harness/runtime-context-cordis-contract": "workspace:*",
     "@omne-harness/session-contract": "workspace:*",
     "@omne-harness/session-cordis-contract": "workspace:*",
     "@omne-harness/sql-contract": "workspace:*",
+    "@omne-harness/tool-contract": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

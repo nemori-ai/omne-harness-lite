@@ -12,7 +12,7 @@ const ask = {
   id: 'c1',
   session: 's',
   text: '数什么时候能给？',
-  target: { person: { id: 'li', name: '小李' } },
+  target: { person: 'li' },
 } as const
 
 describe('a tenant without an account', () => {

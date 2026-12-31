@@ -166,6 +166,16 @@ export const PROVIDER_CASES: readonly ProviderCase[] = [
     },
   },
   {
+    name: 'an id says which group it is, and one that means nothing says nobody',
+    async run({ provider, access, group }) {
+      const known = await provider.people({ ...access, find: { id: group.id } })
+      ok(known.kind === 'read')
+      deepStrictEqual([known.people, known.groups.map(({ id }) => id)], [[], [group.id]])
+      const nobody = await provider.people({ ...access, find: { id: 'nobody' } })
+      deepStrictEqual(nobody, { kind: 'read', people: [], groups: [] })
+    },
+  },
+  {
     name: 'closed, it holds no connection and hears nothing more',
     async run({ provider, access, speak, links }) {
       const { on, texts } = book()

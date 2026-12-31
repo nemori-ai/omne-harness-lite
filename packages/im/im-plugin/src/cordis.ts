@@ -10,9 +10,10 @@ import {
   imAccountDisplay,
   imAccountsPoint,
 } from '@omne-harness/im-cordis-contract'
-import { imPointsPlugin } from '@omne-harness/im-cordis-contract/cordis'
+import { imExchangesKey, imPointsPlugin } from '@omne-harness/im-cordis-contract/cordis'
 import { imInputSources } from '@omne-harness/im-session'
 import { createSlackProvider } from '@omne-harness/im-slack'
+import { attachIm, bindIm, lendIm } from '@omne-harness/im-tools'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   NOTIFICATION_SOURCES_POINT,
@@ -20,9 +21,16 @@ import {
 } from '@omne-harness/notification-cordis-contract/cordis'
 import {
   officialPlugin,
+  officialToolsKey,
+  type BindOfficialTool,
+  type LendOfficialTool,
   type OfficialItem,
   type OfficialPlugin,
 } from '@omne-harness/plugin-official/cordis'
+import {
+  runtimeContextTenantBlocksKey,
+  TENANT_BLOCKS_POINT,
+} from '@omne-harness/runtime-context-cordis-contract/cordis'
 import {
   SESSION_INPUT_SOURCES_POINT,
   sessionInputSourcesKey,
@@ -30,12 +38,13 @@ import {
 import { mountImAccess } from './access.ts'
 import { imConfigSchema, type ImConfig } from './config.ts'
 import { imCore } from './core.ts'
-import { IM_COMPONENT, imDeclares } from './declares.ts'
+import { IM_COMPONENT, imDeclares, TOOLS_POINT } from './declares.ts'
 import { createHolding, type Holding } from './holding.ts'
 import type { ImHost } from './host.ts'
 import { IM_NOTICES } from './notices.ts'
+import { ASKED_NEED, askedSessions, imConditions } from './standing.ts'
 
-export type { ImEvent, ImHost } from './host.ts'
+export type { Call, ImEvent, ImHost } from './host.ts'
 
 const JOB = 'im'
 const PROTOCOL = 'im/v1'
@@ -50,6 +59,48 @@ const member = (
   put: Put,
   more: Partial<Pick<OfficialItem, 'id' | 'needs' | 'supplies'>> = {},
 ): OfficialItem => ({ point, key, ...here, put, ...more })
+
+const imIn = (ctx: Context) => () => ctx.get(imExchangesKey, false)?.exchanges
+/** The agent is the verified session of the call: what it says is said for that conversation. */
+const bindCall =
+  (host: ImHost): BindOfficialTool =>
+  (ctx, call, scope) => {
+    const tenant = tenantCodec.encode(call.tenant)
+    const bound = bindIm({
+      tenant: tenant.ok ? tenant.value : '',
+      call: host.referenceOf(call),
+      im: imIn(ctx),
+      context: () => host.callerOf(ctx, call),
+    })
+    return host.holdCall(ctx, call, attachIm(scope, bound))
+  }
+const lendCard: LendOfficialTool = (ctx, { tenant, signal }) => {
+  const text = tenantCodec.encode(tenant)
+  return text.ok ? lendIm(signal, { tenant: text.value, im: imIn(ctx) }) : () => undefined
+}
+
+const lineNeeds = [runtimeContextTenantBlocksKey]
+/** A list of works is two entries on its point: the block, and the binding that says which need it answers. */
+const listMembers = [
+  member(
+    TENANT_BLOCKS_POINT,
+    ASKED_NEED,
+    ctx => ctx.runtimeContextTenantBlocks.register({ blocks: askedSessions(ctx).blocks ?? [] }),
+    { needs: lineNeeds, supplies: [ASKED_NEED] },
+  ),
+  member(
+    TENANT_BLOCKS_POINT,
+    ASKED_NEED,
+    ctx => ctx.runtimeContextTenantBlocks.register({ needs: askedSessions(ctx).needs ?? [] }),
+    { id: `need:${ASKED_NEED}`, needs: lineNeeds },
+  ),
+]
+const conditionMembers = Object.entries(imConditions).map(([key, item]): OfficialItem => ({
+  point: 'harness.command-conditions',
+  key,
+  ...here,
+  make: () => ({ digest: canonicalDigest(item), item }),
+}))
 
 type Shared = Readonly<{ holding: Holding; changes: ChangeFeed }>
 const shared = new WeakMap<object, Shared>()
@@ -107,6 +158,9 @@ export const imPlugin = (host: ImHost): OfficialPlugin =>
     Config: imConfigSchema as never,
     inside: [imPointsPlugin, imCore(host, sharedOf)],
     members: [
+      member(TOOLS_POINT, 'IM', ctx => ctx.officialTools.bring('IM', bindCall(host), lendCard), {
+        needs: [officialToolsKey, imExchangesKey],
+      }),
       member(
         ASSET_CATEGORIES_POINT,
         IM_ACCOUNT_CATEGORY,
@@ -124,5 +178,7 @@ export const imPlugin = (host: ImHost): OfficialPlugin =>
       member(NOTIFICATION_SOURCES_POINT, IM_NOTICES.name, ctx => putSource(ctx, IM_NOTICES)),
       jobMember,
       ...sourceMembers,
+      ...listMembers,
+      ...conditionMembers,
     ],
   })

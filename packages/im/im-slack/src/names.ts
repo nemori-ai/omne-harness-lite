@@ -4,7 +4,7 @@ import type { WebClient } from '@slack/web-api'
 const KEPT = 2_000
 const FRESH_MS = 30 * 60_000
 
-type Member = NonNullable<Awaited<ReturnType<WebClient['users']['info']>>['user']>
+export type Member = NonNullable<Awaited<ReturnType<WebClient['users']['info']>>['user']>
 export type Known = Readonly<{ name: string; kind: Speaker['kind'] }>
 export type Room = Readonly<{ place: Place; shared: boolean; with: string | null }>
 

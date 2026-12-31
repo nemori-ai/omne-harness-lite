@@ -5,28 +5,45 @@ import {
   type Exchange,
   type ImExchanges,
   type ImOutcome,
+  type Person,
+  type Place,
   type Preview,
   type Said,
   type SentTo,
   type Target,
 } from '@omne-harness/im-contract'
-import type { UsedAccounts } from './accounts.ts'
+import type { Used, UsedAccounts } from './accounts.ts'
 import { done, refused, UNAVAILABLE } from './answers.ts'
 import type { Deps } from './deps.ts'
 import { requestOf } from './giving.ts'
 import type { Draft, ImSending, Placing } from './sending.ts'
 import { opened } from './taking-down.ts'
 
-const targetOf = (account: string, target: Target) => {
+type Named = Readonly<{
+  place: Place
+  from: Pick<Person, 'id' | 'name' | 'outside'>
+  key: string
+  /** What the last talk with them is found by. Each question to a group is a thread of its own. */
+  lookup: string
+}>
+/** Whom an id means, as the platform says it now. */
+async function namedBy({ use, provider, access }: Used, target: Target): Promise<ImOutcome<Named>> {
+  const id = 'person' in target ? target.person : target.group
+  const read = await provider
+    .people({ ...access, find: { id } })
+    .catch(() => ({ kind: 'unavailable', reason: 'failed' }) as const)
+  if (read.kind !== 'read') return refused({ kind: 'platform', reason: read.reason })
   if ('person' in target) {
-    const place = { id: '', name: target.person.name, kind: 'private' } as const
-    const key = placeKey(account, place, target.person.id)
-    return { place, from: target.person, key, lookup: key }
+    const from = read.people.find(each => each.id === id)
+    if (from === undefined) return refused({ kind: 'no-such-target', id })
+    const place = { id: '', name: from.name, kind: 'private' } as const
+    const key = placeKey(use.account, place, id)
+    return done({ place, from, key, lookup: key })
   }
-  const place = { ...target.group, kind: 'group' } as const
-  const group = placeKey(account, place, '')
-  // Each question to a group is a thread of its own; the last one asked is found by this key.
-  return { place, from: { id: '', name: '' }, key: group, lookup: `${group}/asked` }
+  const place = read.groups.find(each => each.id === id)
+  if (place === undefined) return refused({ kind: 'no-such-target', id })
+  const key = placeKey(use.account, place, '')
+  return done({ place, from: { id: '', name: '', outside: false }, key, lookup: `${key}/asked` })
 }
 
 export async function exchangeIn(
@@ -41,6 +58,18 @@ export async function exchangeIn(
     : done(read.value)
 }
 
+const LAST = 10
+/** What a colleague said last, for the person to see what is being answered. */
+async function saidLast({ provider, access }: Used, exchange: Exchange): Promise<string | null> {
+  const { place, topic } = exchange
+  if (provider.history === undefined || place.id === '') return null
+  const read = await provider
+    .history({ ...access, place, topic, before: null, limit: LAST })
+    .catch(() => null)
+  if (read?.kind !== 'read') return null
+  return read.messages.findLast(({ from }) => from.kind !== 'bot')?.text ?? null
+}
+
 /** What the assistant says on an IM: a first word to somebody, and the next one in what goes on. */
 export function createSpeaking(
   { store, clock, talks }: Pick<Deps, 'store' | 'clock' | 'talks'>,
@@ -51,10 +80,9 @@ export function createSpeaking(
   async function begun(
     tenant: string,
     account: string,
-    target: Target,
+    { place, from, key, lookup }: Named,
     { id, session }: Pick<Said, 'id' | 'session'>,
   ): Promise<Placing | ImOutcome<never>> {
-    const { place, from, key, lookup } = targetOf(account, target)
     const read = await store.byKey(tenant, lookup)
     if (read.kind !== 'read') return UNAVAILABLE
     const before = read.value
@@ -78,7 +106,8 @@ export function createSpeaking(
     }
     const named = isGroup ? `${key}/asked/${encodeURIComponent(id)}` : key
     const first = opened(named, account, { place, topic: null, from, at: clock.now() })
-    const exchange = { ...first, home: { kind: 'work', session } } as const
+    const home = { kind: 'work', session } as const
+    const exchange = { ...first, home, outsiders: from.outside }
     return {
       exchange,
       to: { person: isGroup ? null : from.id, topic: null, place: isGroup ? place : null },
@@ -137,8 +166,9 @@ export function createSpeaking(
     if (used.kind !== 'done') return used
     const { use, provider } = used.value
     if (!provider.about.startsTalks) return refused({ kind: 'starts-no-talks' })
-    const { lookup } = targetOf(use.account, said.target)
-    const before = await store.byKey(tenant, lookup)
+    const named = await namedBy(used.value, said.target)
+    if (named.kind !== 'done') return named
+    const before = await store.byKey(tenant, named.value.lookup)
     if (before.kind !== 'read') return UNAVAILABLE
     const introduced = 'person' in said.target && before.value?.introduced === true
     const text = wholeText(said.text, { person: use.person, about: provider.about, introduced })
@@ -146,7 +176,7 @@ export function createSpeaking(
       return refused({ kind: 'too-long', max: provider.about.maxChars })
     const draft: Draft = { id: said.id, session: said.session, text, unseen: false }
     return sending.sends(tenant, draft, used.value, () =>
-      begun(tenant, use.account, said.target, said),
+      begun(tenant, use.account, named.value, said),
     )
   }
 
@@ -161,8 +191,10 @@ export function createSpeaking(
     const used = await accounts.of(tenant, found?.value?.account ?? null)
     if (used.kind !== 'done') return used
     const { use, provider } = used.value
-    const target = isStart ? targetOf(use.account, said.target) : null
-    const before = target === null ? found : await store.byKey(tenant, target.lookup)
+    const named = isStart ? await namedBy(used.value, said.target) : null
+    if (named !== null && named.kind !== 'done') return named
+    const target = named?.value
+    const before = target === undefined ? found : await store.byKey(tenant, target.lookup)
     if (before?.kind !== 'read') return UNAVAILABLE
     const exchange = before.value
     const isAgain = isStart && 'group' in said.target ? false : exchange?.introduced === true
@@ -172,8 +204,15 @@ export function createSpeaking(
       introduced: isAgain,
     })
     const place = target?.place ?? exchange?.place
-    const to = exchange?.with?.name ?? place?.name ?? ''
-    return done({ exchange, to: place?.kind === 'group' ? `#${to.replace(/^#/u, '')}` : to, text })
+    const to = target?.place.name ?? exchange?.with?.name ?? place?.name ?? ''
+    return done({
+      account: use.account,
+      exchange,
+      to: place?.kind === 'group' ? `#${to.replace(/^#/u, '')}` : to,
+      outside: target?.from.outside === true || exchange?.outsiders === true,
+      answers: isStart || exchange === null ? null : await saidLast(used.value, exchange),
+      text,
+    })
   }
 
   return { send, follow, preview }

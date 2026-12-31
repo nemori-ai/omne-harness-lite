@@ -1,10 +1,14 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { AccessIdentity } from '@omne-harness/access-cordis-contract'
 import type { TenantManagement } from '@omne-harness/assets'
+import type { TenantId } from '@omne-harness/legal-identity'
 import type { HeldAccounts, ImLocalOptions, Timers } from '@omne-harness/im-local'
 import type { NotificationSending, SourceName } from '@omne-harness/notification-contract'
 import type { WorkPort } from '@omne-harness/session-contract'
+import type { FixedToolRequest } from '@omne-harness/tool-contract'
+import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 
+export type Call = CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>
 export type ImEvent = Readonly<{
   tenant: string
   source: SourceName
@@ -42,6 +46,13 @@ export type ImHost = Readonly<{
   /** Resolves when what was written may be relied on outside. */
   beforeOutbound(ctx: Context): () => Promise<void>
   actForMember(ctx: Context): AccessIdentity['actFor']
+  /** This call as Tool names it, so that made again it is the same one. */
+  referenceOf(call: Call): string | undefined
+  callerOf(
+    ctx: Context,
+    call: Readonly<{ principal: unknown; tenant: TenantId }>,
+  ): Promise<Readonly<{ tenant: string; session: string }> | undefined>
+  holdCall(ctx: Context, call: CallAccess<unknown>, scope: ToolExecutionScope): ToolExecutionScope
   tell(
     sending: NotificationSending | undefined,
     event: ImEvent,

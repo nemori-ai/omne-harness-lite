@@ -11,7 +11,10 @@ import {
 import type { ImHost } from '@omne-harness/im-plugin/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { holdingKey } from '../assets/official-holdings.ts'
-import { tenantAssetSettingsKey, tenantSettingsKey } from '../rows/governance/tenant-settings-service.ts'
+import {
+  tenantAssetSettingsKey,
+  tenantSettingsKey,
+} from '../rows/governance/tenant-settings-service.ts'
 import { settingsSecretCustodyKey } from '../rows/secret-custody/index.ts'
 import { boundKey } from '../rows/settings/bound-keys.ts'
 import { askerLayersOf } from '../rows/tenant-assets/asker-layers.ts'
@@ -62,7 +65,13 @@ export function imAccountsOf(ctx: Context): HeldAccounts {
       keys[item] = used.value
     }
     const person = values[PERSON_ITEM]
-    return { account: name, platform, options, keys, person: typeof person === 'string' ? person : '' }
+    return {
+      account: name,
+      platform,
+      options,
+      keys,
+      person: typeof person === 'string' ? person : '',
+    }
   }
 
   return {

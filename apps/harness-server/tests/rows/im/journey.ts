@@ -1,13 +1,20 @@
 import {
+  KEYS,
   startSlack,
   type SlackOptions,
 } from '../../../../../packages/im/im-slack/tests/stand-in/slack.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { pollUntil } from '../../support/poll.ts'
-import type { ReleaseTree } from '../../support/release-tree.ts'
+import {
+  toolCallsByRequest,
+  type ReleaseTree,
+  type ScriptedToolCall,
+} from '../../support/release-tree.ts'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 
 export { startSlack }
+export type Slack = Awaited<ReturnType<typeof startSlack>>
 export type { SlackOptions }
 export const PERSON = '王宁'
 
@@ -59,3 +66,33 @@ export function person(tree: ReleaseTree) {
   }
 }
 export type Person = ReturnType<typeof person>
+
+/** Links the account and waits until it hears. */
+export async function links(tree: ReleaseTree): Promise<Person> {
+  const me = person(tree)
+  await me.connects()
+  await me.fills('person', PERSON, false)
+  await me.fills('appToken', KEYS.appToken, true)
+  await me.fills('botToken', KEYS.botToken, true)
+  await me.stands('linked')
+  return me
+}
+
+export const call = (id: string, command: string, params: object): ScriptedToolCall => ({
+  id,
+  tool: 'IM',
+  arguments: JSON.stringify({ command, intent: 'ask a colleague', params }),
+})
+/** An agent that makes these calls, request by request, and ends its turn where there are none. */
+export function agentThat(
+  steps: readonly ((asked: Asked) => readonly ScriptedToolCall[])[],
+  isMine: (asked: Asked) => boolean = () => true,
+) {
+  const requests: Asked[] = []
+  const script = toolCallsByRequest(asked => {
+    if (!isMine(asked)) return []
+    requests.push(asked)
+    return steps[requests.length - 1]?.(asked) ?? []
+  })
+  return { requests, script }
+}

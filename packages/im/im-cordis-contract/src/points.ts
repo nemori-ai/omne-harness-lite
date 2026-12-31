@@ -115,7 +115,7 @@ export const imProvidersContract: Contract = Object.freeze({
         }),
         people: Object.freeze({
           shape: call,
-          says: 'finds people and groups by a name, or lists who is in a group',
+          says: 'finds people and groups by a name, lists who is in a group, or says whom an id means',
         }),
       }),
     } as const),

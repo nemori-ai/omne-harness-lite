@@ -5,6 +5,7 @@ import {
   type Found,
   type ImExchanges,
   type ImOutcome,
+  type PeopleFind,
   type ReadBack,
 } from '@omne-harness/im-contract'
 import type { UsedAccounts } from './accounts.ts'
@@ -109,10 +110,7 @@ export function createExchanges(
           : await provider.history({ ...access, place, topic, before, limit })
       return done({ exchange: found.value, history })
     },
-    async people(
-      tenant: string,
-      find: Readonly<{ name: string }> | Readonly<{ group: string }>,
-    ): Promise<ImOutcome<Found>> {
+    async people(tenant: string, find: PeopleFind): Promise<ImOutcome<Found>> {
       const used = await accounts.of(tenant, null)
       if (used.kind !== 'done') return used
       const { provider, access } = used.value
