@@ -15,6 +15,12 @@
         "packages/agent/agent-host-local/tests/line-through/loop-nested.spec.ts",
         "packages/agent/agent-host-local/tests/line-through/loop-tool-scope.spec.ts"
       ]
+    },
+    {
+      "files": ["tools/pqw-adapter/src/process.ts"],
+      "member": "tools/pqw-adapter",
+      "tier": "slow",
+      "tests": ["tools/pqw-adapter/tests/process.spec.ts"]
     }
   ]
 }

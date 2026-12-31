@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { untilSignalled, type Command, type Outcome } from '../src/process.ts'
+import { untilSignalled, type Command, type Executor, type Outcome } from '../src/process.ts'
 import { scratch } from './support.ts'
 
 const isAlive = (pid: number) => {
@@ -58,6 +58,35 @@ it('a command that ends in time answers as one without a limit', async () => {
   expect(process.listenerCount('SIGINT')).toBe(0)
 })
 
+it('a command is given its variables beside those of this process', async () => {
+  const outcome = await runOne({
+    command: process.execPath,
+    args: ['-e', 'console.log(process.env.OMNE_ADDED, process.env.PATH !== undefined)'],
+    cwd: scratch(),
+    env: { OMNE_ADDED: 'yes' },
+  })
+  expect(outcome.stdout).toBe('yes true\n')
+})
+
+it('a command that cannot be started is an error, not an outcome', async () => {
+  const missing = { command: join(scratch(), 'missing'), args: [], cwd: scratch() }
+  await expect(runOne(missing)).rejects.toThrow('ENOENT')
+})
+
+it('a signal between two commands refuses the next, and is the answer even when none follows', async () => {
+  const signalled = (then: (run: Executor) => Promise<unknown>) =>
+    untilSignalled(async run => {
+      process.emit('SIGHUP', 'SIGHUP')
+      await then(run)
+      return 0
+    })
+  const cwd = scratch()
+  const touch = { command: process.execPath, args: ['-e', "fs.writeFileSync('ran', '')"], cwd }
+  expect(await signalled(run => run(touch))).toBe(129)
+  expect(existsSync(join(cwd, 'ran'))).toBe(false)
+  expect(await signalled(async () => {})).toBe(129)
+})
+
 const PROCESS = pathToFileURL(join(import.meta.dirname, '../src/process.ts')).href
 
 // 每条命令起一个不理 SIGTERM、也不占命令管道的孩子：只有整组停掉才停得掉它。
@@ -74,7 +103,7 @@ const command = (pid, limit) => ({
 process.exitCode = await untilSignalled(async run => {
   const lane = async (at, limit) => {
     await run(command('pid-' + at, limit))
-    await run(command('next-' + at, limit))
+    writeFileSync('outcome-' + at, '')
   }
   try {
     await Promise.all([lane(0, { timeoutMs: 60_000 }), lane(1, { timeoutMs: 60_000 }), lane(2, {})])
@@ -85,7 +114,7 @@ process.exitCode = await untilSignalled(async run => {
 })
 `
 
-it('a signal stops every command under way, starts no other, and lets the caller undo its own', async () => {
+it('a signal stops every command under way, hands out none of their outcomes, and lets the caller undo its own', async () => {
   const cwd = scratch()
   writeFileSync(join(cwd, 'lanes.mjs'), LANES)
   const main = spawn(process.execPath, ['lanes.mjs'], { cwd, stdio: 'ignore' })
@@ -100,9 +129,12 @@ it('a signal stops every command under way, starts no other, and lets the caller
   onTestFinished(() => {
     for (const pid of pids.filter(isAlive)) process.kill(pid, 'SIGKILL')
   })
+  const asked = Date.now()
   main.kill('SIGTERM')
   expect(await ended).toEqual([143, null])
+  // 命令自己听信号停下，不等到 10 秒后的强杀。
+  expect(Date.now() - asked).toBeLessThan(8_000)
   await vi.waitFor(() => expect(pids.filter(isAlive)).toEqual([]), 5_000)
   expect(existsSync(join(cwd, 'undone'))).toBe(true)
-  expect([0, 1, 2].filter(at => existsSync(join(cwd, `next-${String(at)}`)))).toEqual([])
+  expect([0, 1, 2].filter(at => existsSync(join(cwd, `outcome-${String(at)}`)))).toEqual([])
 })
