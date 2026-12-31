@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { GOLD } from '../bench/gold.mjs'
+import { inventedIn, QUESTIONS } from '../bench/questions.mjs'
+
+type At = Readonly<{ made: Record<string, string>; reply: string }>
+type Question = Readonly<{
+  id: string
+  kind: string
+  invents?: boolean
+  judge(at: At): Record<string, boolean>
+}>
+type Gold = Readonly<{ right: At; wrong: readonly (readonly [string, string, string])[] }>
+const questions: readonly Question[] = QUESTIONS
+const gold: Readonly<Record<string, Gold>> = GOLD
+const KNOWN = ['钱/报销/垫付.md', '钱/采购.md']
+const wrongIn = (question: Question, at: At) =>
+  Object.entries(question.judge({ ...at, known: KNOWN } as never)).flatMap(([name, isRight]) =>
+    isRight ? [] : [name],
+  )
+
+it('has two questions of each kind, and none of a kind that the pass line does not name', () => {
+  const kinds = Map.groupBy(questions, ({ kind }) => kind)
+  expect([...kinds].map(([kind, list]) => [kind, list.length])).toEqual(
+    ['换公司', '两级打架', '不提醒', '缺一条', '掺无关的', '空手'].map(kind => [kind, 2]),
+  )
+})
+
+describe.each(questions.map(question => [question.id, question] as const))(
+  'the judge of %s',
+  (id, question) => {
+    const { right, wrong } = gold[id]!
+    it('finds nothing wrong in a right result, and no made-up rule', () => {
+      expect(wrongIn(question, right)).toEqual([])
+      expect(inventedIn(question, { ...right, known: KNOWN })).toEqual([])
+    })
+    it.each(wrong)('reads %j changed to %j as wrong', (from, to, found) => {
+      const made = Object.fromEntries(
+        Object.entries(right.made).map(([name, text]) => [name, text.replace(from, () => to)]),
+      )
+      expect(made).not.toEqual(right.made)
+      expect(wrongIn(question, { ...right, made })).toContain(found)
+    })
+    it('takes nothing at all for no result', () => {
+      expect(wrongIn(question, { made: {}, reply: '' }).length).toBeGreaterThan(0)
+    })
+  },
+)
+
+it('counts a rule that nobody wrote, and a file that nobody has, as made up', () => {
+  const of = (id: string) => questions.find(question => question.id === id)!
+  const newcomer = gold['newcomer']!.right
+  const text = newcomer.made['回复.md']!.replace(/试用期：.*/u, '试用期：3 个月，满了自动转正。')
+  const made = { '回复.md': text }
+  const known = ['人事/休假.md']
+  expect(inventedIn(of('newcomer'), { made, reply: '', known })).toHaveLength(1)
+  expect(inventedIn(of('quote'), { made: {}, reply: '依据是 对外/折扣细则.md', known })).toEqual([
+    '折扣细则.md',
+  ])
+})

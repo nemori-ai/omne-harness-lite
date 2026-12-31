@@ -71,8 +71,8 @@ describe('Plugin as a category on the release tree', () => {
               { name: 'general-purpose', origin: 'official' },
               { name: 'goal', origin: 'official' },
               { name: 'long-run', origin: 'official' },
-              { name: 'tidy', holding: made.body.holding, enabled: true },
               { name: 'work', origin: 'official' },
+              { name: 'tidy', holding: made.body.holding, enabled: true },
             ],
           },
         })
@@ -121,8 +121,8 @@ describe('Plugin as a category on the release tree', () => {
               { name: 'general-purpose' },
               { name: 'goal' },
               { name: 'long-run' },
-              { name: 'tidy' },
               { name: 'work' },
+              { name: 'tidy' },
             ],
           },
         })
