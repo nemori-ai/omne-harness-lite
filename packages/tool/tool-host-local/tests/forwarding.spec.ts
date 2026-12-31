@@ -125,6 +125,7 @@ describe('trusted forwarding association', () => {
     const before = await f.memory.read(slot)
     expect(ok(await f.source.forwarding.lookup({ ...f.parent, reference: f.reference }))).toEqual({
       kind: 'unresolved',
+      ended: true,
     })
     f.arm('unwritten')
     expect(
@@ -132,6 +133,7 @@ describe('trusted forwarding association', () => {
     ).toBe('issuance-unknown')
     expect(ok(await f.source.forwarding.lookup({ ...f.parent, reference: f.reference }))).toEqual({
       kind: 'unresolved',
+      ended: true,
     })
     expect(canonicalDigest(await f.memory.read(slot))).toBe(canonicalDigest(before))
   })
@@ -146,6 +148,7 @@ describe('trusted forwarding association', () => {
     })
     expect(ok(await f.source.forwarding.lookup({ ...f.parent, reference: f.reference }))).toEqual({
       kind: 'unresolved',
+      ended: true,
     })
   })
 })

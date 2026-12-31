@@ -339,7 +339,11 @@ it.each(['execute', 'forwarding-read'] as const)(
           content: [
             {
               kind: 'text',
-              text: JSON.stringify({ kind: 'association-unknown', parent: f.reference }),
+              text: JSON.stringify({
+                kind: 'association-unknown',
+                parent: f.reference,
+                note: 'Whether the target was taken cannot be told now. Read this slot again before you call it again.',
+              }),
             },
           ],
         })
@@ -355,7 +359,7 @@ it.each(['execute', 'forwarding-read'] as const)(
       expect(await closing).toEqual({ pending: 0, unknown: 0 })
       expect(invoked).toBe(0)
       expect(await f.source.forwarding.lookup({ ...f.parent, reference: f.reference })).toEqual({
-        ok: { kind: 'unresolved' },
+        ok: { kind: 'unresolved', ended: true },
       })
     } finally {
       gate.resolve()

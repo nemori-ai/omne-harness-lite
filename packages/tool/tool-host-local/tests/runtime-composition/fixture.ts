@@ -573,9 +573,23 @@ export async function fixture(
   const executor = root.plugin(plugins.executor)
   const runtime = root.plugin(plugins.runtime)
   await Promise.all([external, records, host, directory, environments, executor, runtime])
+  /** Runs between a forward and its answer: the target is taken, and whoever forwarded it does not know yet. */
+  const answering: { held?: () => Promise<void> } = {}
   const forwarding = createLocalToolForwarding<unknown>({
     runtime: () => root.get('toolRuntime'),
-    forwarding: plugins.forwarding,
+    forwarding: () => {
+      const forwards = plugins.forwarding()
+      return (
+        forwards && {
+          ...forwards,
+          invoke: async input => {
+            const outcome = await forwards.invoke(input)
+            await answering.held?.()
+            return outcome
+          },
+        }
+      )
+    },
     catalog: () => catalog,
     consumer: async () =>
       succeed({
@@ -786,6 +800,7 @@ export async function fixture(
     forwarded,
     outcomes,
     forwarding,
+    answering,
     forwardInvocation(value: string) {
       if (toolsLoaded === null) throw new Error('Forwarding fixture is disabled')
       const base = invocation(value)

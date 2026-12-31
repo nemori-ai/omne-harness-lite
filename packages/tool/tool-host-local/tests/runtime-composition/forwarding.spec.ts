@@ -108,7 +108,32 @@ it('does not run a forwarded target that leaves the current view after preparati
   }
 })
 
-it('continues a slow accepted preparation after the parent finishes and drains the original slot before close', async () => {
+it('a target that was taken while its answer was late goes on: the parent says it runs, and its outcome is told', async () => {
+  const ends = Promise.withResolvers<string>()
+  const gate = Promise.withResolvers<void>()
+  const world = await fixture(() => ends.promise, undefined, 2, true)
+  world.answering.held = () => gate.promise
+  try {
+    const parent = accepted(await world.api.invoke(world.forwardInvocation('late-answer')))
+    await world.settledState(parent)
+    const [answer] = world.forwarded
+    expect(answer).toMatchObject({ kind: 'pending', parent, told: true })
+    if (answer?.kind !== 'pending') throw new Error(JSON.stringify(answer))
+    ends.resolve('came later')
+    await world.settledState(answer.reference)
+    await expect.poll(() => world.outcomes.length).toBe(1)
+    expect(world.outcomes[0]).toMatchObject({ wake: true })
+    gate.resolve()
+    expect(await world.forwarding.close()).toEqual({ pending: 0, unknown: 0 })
+    expect(world.launches()).toBe(1)
+  } finally {
+    ends.resolve('')
+    gate.resolve()
+    await world.close()
+  }
+})
+
+it('a target that was not taken within the attempt never runs: the parent says so, and so does every later read', async () => {
   const entered = Promise.withResolvers<void>()
   const gate = Promise.withResolvers<void>()
   const world = await fixture(undefined, undefined, 2, true, undefined, async () => {
@@ -119,10 +144,7 @@ it('continues a slow accepted preparation after the parent finishes and drains t
     const parent = accepted(await world.api.invoke(world.forwardInvocation('slow-preparation')))
     await entered.promise
     await world.settledState(parent)
-    expect(world.forwarded).toEqual([{ kind: 'association-unknown', parent }])
-    expect((await world.plugins.forwarding()?.resume(world.query(parent)))?.kind).toBe(
-      'association-unknown',
-    )
+    expect(world.forwarded).toEqual([{ kind: 'not-executed', parent }])
     let drained = false
     const closing = world.forwarding.close().then(value => {
       drained = true
@@ -131,17 +153,72 @@ it('continues a slow accepted preparation after the parent finishes and drains t
     await new Promise<void>(resolve => setImmediate(resolve))
     expect(drained).toBe(false)
     gate.resolve()
-    await expect(closing).resolves.toEqual({ pending: 0, unknown: 0 })
-    const resumed = await world.plugins.forwarding()?.resume(world.query(parent))
-    if (resumed?.kind !== 'accepted') throw new Error(JSON.stringify(resumed))
-    await world.settledState(resumed.reference)
-    expect(world.launches()).toBe(1)
-    const again = await world.plugins.forwarding()?.resume(world.query(parent))
-    expect(again).toMatchObject({ kind: 'accepted', reference: resumed.reference, recovered: true })
-    expect(world.launches()).toBe(1)
-    await expect.poll(() => world.plugins.diagnostics().executor?.knownCalls).toBe(0)
+    expect(await closing).toEqual({ pending: 0, unknown: 0 })
+    for (let read = 0; read < 2; read++)
+      expect(await world.plugins.forwarding()?.resume(world.query(parent))).toEqual({
+        kind: 'not-executed',
+      })
+    expect(world.launches()).toBe(0)
   } finally {
     gate.resolve()
+    await world.close()
+  }
+})
+
+const slotOf = (domain: { kind: string; key?: string }, parent: string) =>
+  domain.kind === 'host' &&
+  domain.key?.startsWith('source@') === true &&
+  !domain.key.includes(parent)
+
+it('a source that cannot be read at first is asked again with the same intent: the target runs once', async () => {
+  const world = await fixture(undefined, undefined, 2, true)
+  const { readRecord } = world.store
+  let away = 2
+  try {
+    const invoked = await world.api.invoke(world.forwardInvocation('source-away'))
+    const parent = accepted(invoked)
+    const { call } = unbox(resolveToolInvocationRef(parent, world.tenantA))
+    world.store.readRecord = async (domain, key) =>
+      slotOf(domain, call) && away-- > 0
+        ? { kind: 'unavailable', diagnostic: 'offline' }
+        : readRecord(domain, key)
+    await world.settledState(parent)
+    const [answer] = world.forwarded
+    expect(answer).toMatchObject({ kind: 'pending', parent, told: true })
+    if (answer?.kind !== 'pending') throw new Error(JSON.stringify(answer))
+    await world.settledState(answer.reference)
+    expect(world.launches()).toBe(1)
+  } finally {
+    world.store.readRecord = readRecord
+    await world.close()
+  }
+})
+
+it('while neither can be written the parent is not sure, and what it owes is done with its last step', async () => {
+  const gate = Promise.withResolvers<void>()
+  const world = await fixture(undefined, undefined, 2, true, undefined, () => gate.promise)
+  const { commit } = world.store
+  let isAway = true
+  try {
+    const parent = accepted(await world.api.invoke(world.forwardInvocation('store-away')))
+    const { call } = unbox(resolveToolInvocationRef(parent, world.tenantA))
+    world.store.commit = async input =>
+      isAway && slotOf(input.domain, call)
+        ? { kind: 'unavailable', diagnostic: 'offline' }
+        : commit(input)
+    await world.settledState(parent)
+    expect(world.forwarded).toEqual([{ kind: 'association-unknown', parent }])
+    isAway = false
+    await expect.poll(() => world.plugins.diagnostics().executor?.knownCalls).toBe(0)
+    gate.resolve()
+    expect(await world.forwarding.close()).toEqual({ pending: 0, unknown: 0 })
+    expect(world.launches()).toBe(0)
+    expect(await world.plugins.forwarding()?.resume(world.query(parent))).toEqual({
+      kind: 'not-executed',
+    })
+  } finally {
+    gate.resolve()
+    world.store.commit = commit
     await world.close()
   }
 })

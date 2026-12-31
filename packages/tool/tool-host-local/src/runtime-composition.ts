@@ -289,6 +289,7 @@ export function createRuntimeDependencies(
       },
       received: given => input.sources.forwarding.received(given),
       leave: async parent => (await input.sources.forwarding.leave?.(parent)) ?? 'untold',
+      undecided: parent => input.sources.forwarding.undecided?.(parent),
     },
     programSource: {
       async resolve(request) {

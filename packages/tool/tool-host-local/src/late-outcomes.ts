@@ -25,6 +25,12 @@ const TEXT_MAX_BYTES = 32_768
 
 export const leftKey = (consumer: ConsumerRef): string => `${sourceKey(consumer)}/left`
 
+/** Put where a registration goes: only one of the two is ever written. */
+export const sealRecord = (consumer: ConsumerRef): LedgerRecord => ({
+  kind: 'host',
+  host: { key: sourceKey(consumer), value: { kind: 'forwarding-sealed' } },
+})
+
 /** The mark keeps whether the asker was stopped: its own records may be deleted before the outcome comes. */
 export const leftRecord = (consumer: ConsumerRef, asker: AskerEnd): LedgerRecord => ({
   kind: 'host',

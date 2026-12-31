@@ -38,18 +38,21 @@ import {
   type ToolForwardLeft,
   type ToolForwardParent,
   type ToolForwardSource,
+  type ToolForwardSourceOutcome,
 } from '@omne-harness/tool-contract/provider'
 import type { ResolveDefinition } from './definition-resolution.ts'
 import type { LocalInvocationSourceInput, PrincipalJson } from './invocation-source.ts'
 import { argumentLimitsOf } from './ledger-guards.ts'
-import { leavingOf, type AskerEnd } from './late-outcome-judgments.ts'
-import { endOf, isOriginal, leftRecord, tellOutcome } from './late-outcomes.ts'
+import { leavingOf, type AskerEnd, type Place } from './late-outcome-judgments.ts'
+import { endOf, isOriginal, leftRecord, sealRecord, tellOutcome } from './late-outcomes.ts'
 import { isReceivedCopyKey, receivedCopyKey, sourceDomain, sourceKey } from './source-identities.ts'
 import { createParentChecks } from './source-parent.ts'
 
 export { isReceivedCopyKey, receivedCopyKey, sourceDomain, sourceKey }
 
 export const TOOL_FORWARDING_OWNER = '@omne-harness/tool-host-local/tools-forwarding'
+/** What answers `unavailable` when a registration can be tried again. */
+export const FORWARDING_SOURCE = 'invocation-source'
 export const forwardingConsumer = (call: string): ConsumerRef => ({
   owner: TOOL_FORWARDING_OWNER,
   work: call,
@@ -83,12 +86,14 @@ function normalizeJson(value: ToolForwardIntent['arguments']): ToolForwardIntent
 export const forwardingIntentDigest = (intent: ToolForwardIntent) =>
   canonicalDigest({ ...intent, arguments: normalizeJson(intent.arguments) })
 const same = (a: unknown, b: unknown) => canonicalDigest(a) === canonicalDigest(b)
-const unavailable = () =>
-  fail({
-    kind: 'unavailable' as const,
-    dependency: 'invocation-source',
-    diagnostic: 'The original forwarding association cannot be verified.',
-  })
+const SOURCE_AWAY = {
+  kind: 'unavailable' as const,
+  dependency: FORWARDING_SOURCE,
+  diagnostic: 'The original forwarding association cannot be verified.',
+}
+const unavailable = () => fail(SOURCE_AWAY)
+/** This try wrote nothing: the same intent may be forwarded again. */
+const notRegistered = () => ({ kind: 'rejected' as const, failure: SOURCE_AWAY })
 const denied = () => fail({ kind: 'denied' as const, action: 'admit' })
 
 export type StoredForward = Readonly<{
@@ -223,7 +228,7 @@ export function forwardCommitted(
   commit: Awaited<ReturnType<ToolLedgerStore['commit']>>,
   ids: Pick<ToolForwardBinding, 'call' | 'admission'>,
   request: FixedToolRequest,
-): Awaited<ReturnType<ToolForwardSource<unknown>['resolve']>> | null {
+): ToolForwardSourceOutcome | null {
   if (commit.kind === 'committed') return { kind: 'bound', ...ids, request, recovered: false }
   if (commit.kind === 'unknown') return { kind: 'issuance-unknown', ...ids }
   if (commit.kind === 'unavailable')
@@ -231,7 +236,7 @@ export function forwardCommitted(
       kind: 'rejected',
       failure: {
         kind: 'unavailable',
-        dependency: 'invocation-source',
+        dependency: FORWARDING_SOURCE,
         diagnostic: commit.diagnostic,
       },
     }
@@ -243,6 +248,9 @@ export function forwardCommitted(
   return null
 }
 
+export const isSeal = (row: LedgerRecord): boolean =>
+  row.kind === 'host' && isObject(row.host.value) && row.host.value.kind === 'forwarding-sealed'
+
 export async function readIssued(
   store: ToolLedgerStore,
   tenant: LedgerDomain['tenant'],
@@ -252,9 +260,9 @@ export async function readIssued(
   const read = await store.readRecord(sourceDomain(tenant, consumer), hostKey(sourceKey(consumer)))
   if (read.kind !== 'complete') return unavailable()
   const row = read.record
-  if (row === null) return succeed({ read, stored: null })
+  if (row === null || isSeal(row)) return succeed({ read, stored: null, sealed: row !== null })
   const stored = row.kind === 'host' ? parseIssued(row.host, origin) : null
-  return stored === null ? unavailable() : succeed({ read, stored })
+  return stored === null ? unavailable() : succeed({ read, stored, sealed: false })
 }
 
 async function isReceived<P>(
@@ -275,17 +283,27 @@ const outcomeIn = (consumer: ConsumerRef) => (row: LedgerRecord) => {
   return isOriginal(payload) ? [payload] : []
 }
 
+function placeOf(consumer: ConsumerRef, records: readonly LedgerRecord[]): Place {
+  const row = records.find(
+    record => record.kind === 'host' && record.host.key === sourceKey(consumer),
+  )
+  if (row === undefined) return 'open'
+  return isSeal(row) ? 'sealed' : 'taken'
+}
+
 type Ended = Readonly<{ terminal?: ToolTerminal }>
 type Asker = Pick<ToolForwardParent<unknown>, 'tenant' | 'call'>
 type Leaving =
-  | Readonly<{ kind: 'left' | 'unavailable' }>
+  | Readonly<{ kind: 'left' | 'sealed' | 'untold' | 'unavailable' }>
   | Readonly<{ kind: 'saved'; delivery: Extract<ToolDelivery<ContentBlock>, { kind: 'result' }> }>
 
-async function leavingAt(
-  { store, commitAttempts }: Pick<LocalInvocationSourceInput<unknown>, 'store' | 'commitAttempts'>,
+/** Decides the place of an asker that waits no more; with nobody to tell, a place that is taken is left as it is. */
+async function leavingAt<P>(
+  input: LocalInvocationSourceInput<P>,
   { tenant, call }: Asker,
   end: AskerEnd,
 ): Promise<Leaving> {
+  const { store, commitAttempts } = input
   const consumer = forwardingConsumer(call)
   const domain = sourceDomain(tenant, consumer)
   const mark = leftRecord(consumer, end)
@@ -294,46 +312,55 @@ async function leavingAt(
     if (read.kind !== 'complete') return { kind: 'unavailable' }
     const [delivery] = read.records.flatMap(outcomeIn(consumer))
     const marked = read.records.some(row => recordKey(row) === recordKey(mark))
-    const leaving = leavingOf({ saved: delivery !== undefined, marked })
+    const place = placeOf(consumer, read.records)
+    const leaving = leavingOf({ place, saved: delivery !== undefined, marked })
+    if (leaving === 'sealed') return { kind: 'sealed' }
+    if (leaving !== 'seal' && input.outcomes?.() === undefined) return { kind: 'untold' }
     if (delivery !== undefined && leaving === 'bring-it-back') return { kind: 'saved', delivery }
     if (leaving === 'left') return { kind: 'left' }
     const committed = await store.commit({
       domain,
       expected: read.revision,
       revision: nextSourceRevision(read.revision),
-      writes: [{ kind: 'put', record: mark }],
+      writes: [{ kind: 'put', record: leaving === 'seal' ? sealRecord(consumer) : mark }],
     })
-    if (committed.kind === 'committed') return { kind: 'left' }
+    if (committed.kind === 'committed') return { kind: leaving === 'seal' ? 'sealed' : 'left' }
     if (committed.kind === 'unavailable' || committed.kind === 'rejected') break
   }
   return { kind: 'unavailable' }
 }
 
-async function leave<P>(
-  input: LocalInvocationSourceInput<P>,
-  asker: Asker,
-): Promise<ToolForwardLeft> {
-  if (input.outcomes?.() === undefined) return 'untold'
-  const { kind } = await leavingAt(input, asker, 'answered')
-  if (kind === 'unavailable') return 'untold'
-  return kind === 'left' ? 'told' : 'received'
+const LEFT: Readonly<Record<Leaving['kind'], ToolForwardLeft>> = {
+  left: 'told',
+  saved: 'received',
+  sealed: 'not-executed',
+  untold: 'untold',
+  unavailable: 'untold',
 }
+
+/** An ended author whose registration may still be on its way: it was cut off, or lost. */
+const wasCutOff = (terminal: ToolTerminal | undefined): boolean =>
+  terminal?.kind === 'interrupted' ||
+  (terminal?.kind === 'failed' && terminal.cause === 'runtime-lost')
 
 async function brokeOff<P>(
   input: LocalInvocationSourceInput<P>,
   asker: Asker,
   terminal: ToolTerminal | undefined,
+  isUndecided: boolean,
 ): Promise<'released' | 'unavailable'> {
-  const tell = input.outcomes?.()
   const end = terminal === undefined ? 'answered' : endOf(terminal)
-  if (tell === undefined || end === 'answered') return 'released'
+  if (end === 'answered' && !isUndecided) return 'released'
   const { tenant } = asker
   const found = await readIssued(input.store, tenant, forwardingConsumer(asker.call), 'forwarded')
   if ('failure' in found) return 'unavailable'
-  const { stored } = found.ok
-  if (stored === null) return 'released'
+  const { stored, sealed } = found.ok
+  if (sealed || (stored === null && !isUndecided && !wasCutOff(terminal))) return 'released'
   const leaving = await leavingAt(input, asker, end)
-  if (leaving.kind !== 'saved') return leaving.kind === 'left' ? 'released' : 'unavailable'
+  if (leaving.kind !== 'saved') return leaving.kind === 'unavailable' ? 'unavailable' : 'released'
+  const tell = input.outcomes?.()
+  // Taken since it was read: the next try reads it.
+  if (stored === null || tell === undefined) return 'unavailable'
   const principal = input.principalCodec.decode(stored.principal)
   if ('failure' in principal) return 'unavailable'
   const outcome = { delivery: leaving.delivery, stored, asker: end }
@@ -509,7 +536,8 @@ function forwardingOf<P>(
         const ids = identitiesOf(parent.tenant, consumer)
         for (let attempt = 0; attempt < input.commitAttempts; attempt++) {
           const found = await storedOf(parent, consumer)
-          if ('failure' in found) return { kind: 'association-unknown' }
+          if ('failure' in found) return notRegistered()
+          if (found.ok.sealed) return { kind: 'not-executed' }
           const known = found.ok.stored
           if (known !== null) {
             const current = await verifyStored(parent, known)
@@ -573,9 +601,9 @@ function forwardingOf<P>(
           const outcome = forwardCommitted(commit, ids, request)
           if (outcome !== null) return outcome
         }
-        return { kind: 'association-unknown' }
+        return notRegistered()
       } catch {
-        return { kind: 'association-unknown' }
+        return notRegistered()
       }
     },
     async lookup(access) {
@@ -595,7 +623,9 @@ function forwardingOf<P>(
             request: parent.ok.request,
             start: parent.ok.start,
           })
-          return 'failure' in checked ? checked : succeed({ kind: 'unresolved' })
+          if ('failure' in checked) return checked
+          if (found.ok.sealed) return succeed({ kind: 'not-executed' })
+          return succeed({ kind: 'unresolved', ended: checked.ok.state.phase === 'settled' })
         }
         const checked = await verifyStored(access, found.ok.stored)
         return 'failure' in checked
@@ -659,6 +689,7 @@ export function createInvocationForwarding<P>(
   Readonly<{ standing: (access: Access<P>, stored: StoredForward) => Promise<boolean> }> {
   const forwards = forwardingOf(...args)
   const presented = new Set<string>()
+  const undecided = new Set<string>()
   const keyOf = (parent: Readonly<{ tenant: unknown; call: ToolCallId }>) =>
     JSON.stringify([parent.tenant, parent.call])
   return {
@@ -669,14 +700,25 @@ export function createInvocationForwarding<P>(
       ...forwards.source,
       lookup: standingLookup(args[0], forwards.source.lookup, forwards.storedOf),
       presented: parent => void presented.add(keyOf(parent)),
-      leave: parent => leave(args[0], parent).catch(() => 'untold' as const),
+      leave: parent =>
+        leavingAt(args[0], parent, 'answered').then(
+          ({ kind }) => LEFT[kind],
+          () => 'untold',
+        ),
+      undecided: parent => void undecided.add(keyOf(parent)),
     },
     async releaseReceivedCopies(
       given: Parameters<typeof forwards.releaseReceivedCopies>[0] & Ended,
     ) {
       const isAsker = args[0].forwarding?.isParent(given.request) === true
-      if (isAsker && !presented.has(keyOf(given)))
-        return brokeOff(args[0], given, given.terminal).catch(() => 'unavailable' as const)
+      if (isAsker && !presented.has(keyOf(given))) {
+        const isUndecided = undecided.has(keyOf(given))
+        const left = await brokeOff(args[0], given, given.terminal, isUndecided).catch(
+          () => 'unavailable' as const,
+        )
+        if (left === 'released') undecided.delete(keyOf(given))
+        return left
+      }
       if (!presented.has(keyOf(given))) return 'released'
       const released = await forwards.releaseReceivedCopies(given)
       if (released === 'released') presented.delete(keyOf(given))

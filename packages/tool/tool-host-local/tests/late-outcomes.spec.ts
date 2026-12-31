@@ -15,6 +15,7 @@ import {
 import { createLocalInvocationSource, type LateOutcome } from '@omne-harness/tool-host-local'
 import { describe, expect, it } from 'vitest'
 import { forwardingConsumer, sourceDomain } from '../src/invocation-forwarding.ts'
+import { createLocalCallRecords } from '../src/call-records.ts'
 import { leftKey } from '../src/late-outcomes.ts'
 import { createLocalTextResults } from '../src/text-results.ts'
 import { evidence } from './coordinator-values.ts'
@@ -352,6 +353,129 @@ describe('an asker that ended without its answer leaves with the last step of it
     const { tenant, call, request } = f.parent
     const given = { tenant, call, request, terminal: lost }
     expect(await source.releaseReceivedCopies(given)).toBe('released')
+  })
+})
+
+describe('a place no target took is sealed when its parent waits no more', () => {
+  const fixture = async (state: Partial<CallRecord['state']> = RUNNING) => {
+    const f = await forwardingFixture({ durableDeclaration: true })
+    const teller = { present: true }
+    const source = createLocalInvocationSource({
+      ...f.input,
+      outcomes: () => (teller.present ? async () => true : undefined),
+    })
+    const domain = { kind: 'call', tenant: f.parent.tenant, call: f.parent.call } as const
+    const parentIs = async (next: Partial<CallRecord['state']>) => {
+      const read = await f.memory.read(domain)
+      if (read.kind !== 'complete') throw new Error('fixture read')
+      const call = { ...f.call, state: { ...f.call.state, ...next } as CallRecord['state'] }
+      await f.memory.commit({
+        domain,
+        expected: read.revision,
+        revision: ok(decodeToolRevision(String(BigInt(read.revision) + 1n))),
+        writes: [{ kind: 'put', record: { kind: 'call', call } }],
+      })
+    }
+    await parentIs(state)
+    const { tenant, call, request, principal } = f.parent
+    const register = () =>
+      source.forwarding.resolve({ ...f.parent, intent: f.intent, target: f.target })
+    const farewell = (terminal: ToolTerminal) =>
+      source.releaseReceivedCopies({ tenant, call, request, terminal })
+    const lookup = (by = principal) =>
+      source.forwarding.lookup({ principal: by, tenant, reference: f.reference })
+    const place = sourceDomain(tenant, forwardingConsumer(call))
+    return { ...f, source, teller, parentIs, register, farewell, lookup, place }
+  }
+
+  it('sealed first: a registration that comes later is refused, and every look says that nothing ran', async () => {
+    const f = await fixture()
+    expect(await f.source.forwarding.leave!(f.parent)).toBe('not-executed')
+    expect(await f.register()).toEqual({ kind: 'not-executed' })
+    expect(ok(await f.lookup())).toEqual({ kind: 'not-executed' })
+    expect(await f.source.forwarding.leave!(f.parent)).toBe('not-executed')
+  })
+
+  it('a registration on its way is overtaken by the seal, and a seal on its way by the registration', async () => {
+    for (const first of ['seal', 'registration'] as const) {
+      const f = await fixture()
+      const { commit } = f.memory
+      const leave = () => f.source.forwarding.leave!(f.parent)
+      let isFirst = true
+      f.memory.commit = async input => {
+        if (isFirst) {
+          isFirst = false
+          await (first === 'seal' ? leave() : f.register())
+        }
+        return commit.call(f.memory, input)
+      }
+      const last = first === 'seal' ? await f.register() : await leave()
+      if (first === 'seal') expect(last).toEqual({ kind: 'not-executed' })
+      else expect(last).toBe('told')
+    }
+  })
+
+  it('with nobody to tell it is sealed all the same', async () => {
+    const f = await fixture()
+    f.teller.present = false
+    expect(await f.source.forwarding.leave!(f.parent)).toBe('not-executed')
+  })
+
+  it.each([
+    ['cut off', control, 'not-executed'],
+    ['lost', lost, 'not-executed'],
+    ['answered with a refusal', { kind: 'failed', cause: 'executor', diagnostic: '' }, 'bound'],
+    ['answered', { kind: 'completed' }, 'bound'],
+  ] as const)(
+    'a parent that was %s: its last step seals only what may still be on its way',
+    async (_, terminal, then) => {
+      const f = await fixture()
+      expect(await f.farewell(terminal)).toBe('released')
+      expect((await f.register()).kind).toBe(then)
+    },
+  )
+
+  it('a parent that answered without being sure seals with its last step, which stays owed until it is written', async () => {
+    const f = await fixture()
+    f.arm('unavailable')
+    expect(await f.source.forwarding.leave!(f.parent)).toBe('untold')
+    f.source.forwarding.undecided!(f.parent)
+    f.arm('unavailable')
+    expect(await f.farewell({ kind: 'completed' })).toBe('unavailable')
+    expect(await f.farewell({ kind: 'completed' })).toBe('released')
+    expect(await f.register()).toEqual({ kind: 'not-executed' })
+  })
+
+  it('a target taken while its parent was not sure is told: the last step leaves the mark', async () => {
+    const f = await fixture()
+    await f.register()
+    f.source.forwarding.undecided!(f.parent)
+    expect(await f.farewell({ kind: 'completed' })).toBe('released')
+    const consumer = forwardingConsumer(f.parent.call)
+    const read = await f.memory.readRecord(f.place, hostKey(leftKey(consumer)))
+    expect(read.kind === 'complete' && read.record !== null).toBe(true)
+  })
+
+  it('says whether the parent has ended, and only to the subject of the parent', async () => {
+    const f = await fixture()
+    expect(ok(await f.lookup())).toEqual({ kind: 'unresolved', ended: false })
+    await f.parentIs({ phase: 'settled' })
+    expect(ok(await f.lookup())).toEqual({ kind: 'unresolved', ended: true })
+    expect(await f.lookup('mallory')).toMatchObject({ failure: { kind: 'denied' } })
+  })
+
+  it('goes with the records of the parent; a place a target took stays with that target', async () => {
+    for (const isTaken of [false, true]) {
+      const f = await fixture()
+      if (isTaken) await f.register()
+      await f.source.forwarding.leave!(f.parent)
+      const { tenant, call, request } = f.parent
+      const remove = createLocalCallRecords(f.memory)
+      expect(await remove(tenant, call, request)).toEqual({ ok: 'removed' })
+      const read = await f.memory.read(f.place)
+      if (read.kind !== 'complete') throw new Error('fixture read')
+      expect(read.records.length > 0).toBe(isTaken)
+    }
   })
 })
 
