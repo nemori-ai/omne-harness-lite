@@ -26,6 +26,7 @@ import { serveProfile } from '../../../src/profile.ts'
 import { runtimeContextRow } from '../../../src/rows/runtime-context/index.ts'
 import type { EntryObjectModule, RowId } from '../../../src/types.ts'
 import { declared, loadTree, makeBase, type LoadedTree } from '../session-fixtures/tree.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 const tenantResult = tenantCodec.parse(
   JSON.stringify({
@@ -69,7 +70,7 @@ async function start(options: {
     base,
     rows: [declared(runtimeContextRow, options.config ?? {})],
     entryObjects: options.trust === null ? [] : [trustObject(options.trust)],
-    readinessTimeoutMs: options.trust === null ? 2000 : 10_000,
+    readinessTimeoutMs: options.trust === null ? 2000 : READINESS_TIMEOUT_MS,
   })
   release.push(() => tree.dispose())
   return tree

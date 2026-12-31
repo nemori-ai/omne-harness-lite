@@ -10,6 +10,7 @@ import { sessionStorageRow } from '../../../src/rows/session-storage/index.ts'
 import { storageRow } from '../../../src/rows/storage/index.ts'
 import { runServe, type S0Record } from '../../../src/run.ts'
 import { accessPolicyRow, allowAll, providerConfig } from './fixtures/tree.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -52,7 +53,7 @@ async function serveRows(): Promise<Run> {
       ],
     },
     stateRoot,
-    readinessTimeoutMs: 10_000,
+    readinessTimeoutMs: READINESS_TIMEOUT_MS,
     shutdownDeadlineMs: 5000,
     stop: controller.signal,
     plugins: { stubPlugin, storageRow, policyRow: policy.plugin, sessionStorageRow },

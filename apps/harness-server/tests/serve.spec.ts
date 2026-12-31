@@ -13,6 +13,8 @@ import type { EntryObjectModule } from '../src/types.ts'
 import { serveOnce, type ServeRun } from './fixtures/serve/harness.ts'
 import { freePort, operatorLayer } from './r9/support.ts'
 import { RELEASE_TREE_TEST_MS } from './support/readiness.ts'
+// Loads the plugins of every release row with this file, so the first test measures the tree and not their import.
+import './support/release-plugins.ts'
 import {
   failingEntryObject,
   fixturePlugins,

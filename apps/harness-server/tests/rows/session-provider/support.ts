@@ -36,6 +36,7 @@ import {
 } from '../../../src/rows/session-provider/index.ts'
 import { createTrust } from '../../../src/trust.ts'
 import type { EntryEnv, EntryObjectModule, RowId, PluginRow } from '../../../src/types.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 export const TENANT_A: TenantId = testingTenant(
   'org_app8c0pr0v1der000000000000',
@@ -199,7 +200,7 @@ export async function loadProviderTree(options: ProviderTreeOptions = {}): Promi
     trust,
     rows: specs,
     entryObjects,
-    readinessTimeoutMs: 10_000,
+    readinessTimeoutMs: READINESS_TIMEOUT_MS,
     barrier: () => {},
   })
   if (result.kind !== 'started') throw new Error(`tree did not start: ${result.kind}`)

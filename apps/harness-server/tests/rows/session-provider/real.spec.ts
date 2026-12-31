@@ -21,6 +21,7 @@ import {
 } from '../session-fixtures/tree.ts'
 import { disabledTelemetryRow } from '../telemetry/support.ts'
 import { stubPlugin } from '../../../src/cordis.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 const live: Array<() => Promise<void> | void> = []
 afterEach(async () => {
@@ -169,7 +170,7 @@ describe('the real session-provider row: through the serve tree', () => {
           ],
         },
         stateRoot: base.stateRoot,
-        readinessTimeoutMs: 10_000,
+        readinessTimeoutMs: READINESS_TIMEOUT_MS,
         shutdownDeadlineMs: 5000,
         stop: stop.signal,
         plugins: {
