@@ -13,10 +13,12 @@ const shell = (command: string, params: object) => ({
 const say = (words: string, outside?: string) =>
   shell('execute', { script: `echo ${words}`, ...(outside && { outside }) })
 const place = (tree: ReleaseTree, level: string) =>
-  cliOk(tree, [
-    ...['setting', 'set', '--independent', 'execution/command-places', 'level'],
-    ...['--value', JSON.stringify(level)],
-  ])
+  cliOk(
+    tree,
+    ['setting', 'set', '--independent', 'execution/command-places', 'level', '--value'].concat(
+      JSON.stringify(level),
+    ),
+  )
 
 describe('where a person lets commands run', { skip: process.platform !== 'darwin' }, () => {
   it(

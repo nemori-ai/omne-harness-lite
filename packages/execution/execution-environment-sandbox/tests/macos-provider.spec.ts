@@ -75,12 +75,9 @@ describe('a command in the sandbox', { skip: process.platform !== 'darwin' }, ()
     const only = { read: w.work, write: w.work }
     const says = async (script: string) => (await w.once(script, only)).said
     const tools = ['python3 -c "print(40+2)"', 'git init -q . && echo 42', 'perl -e "print 42"']
-    for (const tool of tools) {
-      const began = performance.now()
-      expect(await says(tool)).toBe('42')
-      // Looking for itself anew, a tool of the system takes seconds.
-      expect(performance.now() - began).toBeLessThan(3_000)
-    }
+    for (const tool of tools) expect(await says(tool)).toBe('42')
+    // Without what was found before, a tool of the system looks for itself at every start, for seconds.
+    expect(await says('head -c 4 "$(getconf DARWIN_USER_TEMP_DIR)xcrun_db"')).toBe('XR1L')
     expect(await says('cd .. && cd work && realpath .')).toBe(w.work)
     expect(await says('cat ~/.zshrc')).toBe('export A=1')
     // By the links the system has at its root as well.
@@ -135,11 +132,10 @@ describe('a command in the sandbox', { skip: process.platform !== 'darwin' }, ()
     const below = await realpath(await mkdtemp(join(shared, 'omne-below-')))
     try {
       for (const scope of [{ read: below, write: below }, { write: below }]) {
-        const began = performance.now()
         const past = `python3 -c 'import os; print(os.lstat("${shared}").st_uid > 0)'`
-        const { said } = await w.once(`git --version; ${past}`, scope, below)
-        for (const line of [/^git version /mu, /^True$/mu]) expect(said).toMatch(line)
-        expect(performance.now() - began).toBeLessThan(3_000)
+        const found = 'head -c 4 "$(getconf DARWIN_USER_TEMP_DIR)xcrun_db"'
+        const { said } = await w.once(`git --version; ${past}; ${found}`, scope, below)
+        for (const line of [/^git version /mu, /^True$/mu, /^XR1L$/mu]) expect(said).toMatch(line)
       }
     } finally {
       await rm(below, { recursive: true })
