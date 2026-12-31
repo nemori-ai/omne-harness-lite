@@ -75,7 +75,7 @@ const EXPECTED: Readonly<
   ],
   Models: [
     ['read', 'auto', ['help', 'providers', 'search', 'inspect']],
-    ['call', 'ask', ['generate', 'chat', 'decide']],
+    ['call', 'ask', ['generate', 'chat', 'decide', 'embed', 'rerank']],
   ],
   Goal: [
     ['read', 'auto', ['help', 'show', 'brief']],

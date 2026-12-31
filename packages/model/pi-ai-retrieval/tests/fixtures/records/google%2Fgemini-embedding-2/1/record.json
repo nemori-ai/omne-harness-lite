@@ -1,0 +1,112 @@
+{
+ "request": {
+  "dimensions": 128,
+  "encoding_format": "base64",
+  "input": [
+   {
+    "content": [
+     {
+      "text": "The night train was cancelled.",
+      "type": "text"
+     }
+    ]
+   },
+   {
+    "content": [
+     {
+      "text": "Chop the onions before the garlic.",
+      "type": "text"
+     }
+    ]
+   },
+   {
+    "content": [
+     {
+      "image_url": {
+       "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR42mO4IydHU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAJI2YD30P/0LAAAAAElFTkSuQmCC"
+      },
+      "type": "image_url"
+     }
+    ]
+   }
+  ],
+  "input_type": "search_document",
+  "model": "google/gemini-embedding-2"
+ },
+ "answer": {
+  "object": "list",
+  "data": [
+   {
+    "object": "embedding",
+    "embedding": "H4mWPf6X17y0rQi7cY0BvvDsnb0a+qi8wEZBvP7Kij1/dAk9iDOJvtu8gb3FTog9eR4UPVPBiT0ikqw9595WvZ1dHj2S6Tu9rUmyvBSUOzzt1HK9eGEQvO0sZb0S8qw9MCqvPRvXiDzZVD08IheCPFwrCL2Plc8+eYggvGZ04rwue6m8ia2KPUFt+rwBvcA81kl9PCidlDzwoDI9lByOPKd5EDxer0Q9Vq4hveq5V73mPUe8YSpjPQT2fL1aRUo9YHAcPe1PFT19PEM8TrjbvKFEfr1B35I894MdvRK0+bzwJPs7UhU3PErWRz3D9ky7IzlJvTe5PD1l4Us94BY2PcVbR70JynW9W/CVPWUp1722ObO7bSxkPDr9Gr6xX+S9hjmPvQwkOD1rBbe8oroEvoF9872ca3Q9vTpTvbpvwT2RUPQ7pjVJvcxDi73SgZc9HPu3PKz+lT2Qh6Q9wE9+vGQuh72FJAC76s7bvbILkD1AyeW8tZlevRY8E72Y64k9CvZZPdpuAjwxxRk9Mbk7PY4jpb12+Im91xV7vfiZKTzso+W8uD9BvakjSDz4Bao7GGpiPK3RObwiJjg9W24gv0lbijzgWBu9DuvMPXcvyr0aWd+7RIkiuw31bb3+chI9gSd2Pf02tLrwT2E9wpuLPT50prr7vgg9os+OPWYpL7w=",
+    "index": 0
+   },
+   {
+    "object": "embedding",
+    "embedding": "JJYCPZZLjzzXf5k8VBISveIRozzcaP86J02UPfYhajyEGQG9D20FvkXjozwZKsE9xJudumvwiz0frsE9PdBtPWWLlD30lo+9TyeLvHaCab3D5pY9ZSYUvnYybrz7b6m8AzcruyCSCL24IJU8ZBsKvouqA73tf9E+qz2GuuV+Yr1UUYc9oth0vSx2NT2msq+9c8kIPWHs+rw+gUq9p7NtuZzhXj1cCHE8O06PvZtHJDlwhQ+91OgqPOwsnr345ji9pogSveXFKD3OYDs93SWfPENYz72eRxy8xuUkPGeWab3tagw9ekcUPHTwGz11A1I98JVSPen6GL2FxoM8jMFCvGtRRz1rI3W9bjwPPtBF97ziXlU96bU2vUI3Mjwku3q9rVNBvfR2+DxxLiU8DjETvqitpL3ndPe7JLLpPH1Zqrxekms9BiOdPPeyejsCJTO9nEYlPTfmAL0gV7C9qUF2vLzmiLsU/Ze6vBCVPeL217vuMPq7MJpUPXaxhbsdNJM8fyrOPMKLIzz4wwe8VDdLPYQ5CTqNwVA9xVQAu/zKQD2q7G889wp2vWw4gDsnlSq9cq2NvJmVBr33Wt85eiMsv4s++zsnNiY9iOeIvALhFb41Fag8bLBWu7fFpz3Kji89W11BPCB3fT00APo8x05NvolcGj01niy9EIulPWdoJD0=",
+    "index": 1
+   },
+   {
+    "object": "embedding",
+    "embedding": "q0/+O1zvt72izbE6QI6avaqw8jth9h+88NKwPKb6Yzzak5G8ssa8vb2WR72UtIC9VNqquxN8gTygcYs8K+WEPU7w4LyX3SW9WKmFPOrMNjvKPMu8Q74hvfJ9cbsc0qK9l7+DvC7Q9LuygX49+Vs/OmX7jb0tf4Q+7+5avN7KXz01fmc9VnkZvXeowrz1Bwg88d08PU5dmD05yvS8faorPRpq2rtM9dS80XgVvdIep71U45k8JyuFvUo43jsQ73y8F1tfvFR8oLx6t/88Ya5pvULhyrz7V6C8sxREPRtMTbzZ9Fq7nEP4PXlVbLyVfBe9DYRevZCnAzzoojG9NkyavCMetTxkPA89tr8qPbvi4TxCBie9KkBZPUT8bz0RvQw7zlw/u+Iz/jwkYWE9Q6rRvW5D/rxczag8bEwYvAx7jbyPbSa9vL22vEAk2TwOOC29FXBwPLiz87w2QXI9E75aO9X2PjzKMtY8vkH3vH+OyLz4rYG9YIo+PSicxbzuMpO97q0XvXyjmbzj3Qy9IVUZvG9bojwBLl+8fF5rPSI1sDo9wbW82XiMumO8Zj09VIU97t9fvUpVnLxsuBm8V8G+vrA0dz1flEq8MvGePOySQD+rzqS9nR02vTrpLT18bNo9eRI6vcPuWb0je6y9CU0OvZgFpzy4FS49GV2HPI6IBTs=",
+    "index": 2
+   }
+  ],
+  "model": "gemini-embedding-2",
+  "usage": {
+   "prompt_tokens": 275,
+   "total_tokens": 275,
+   "prompt_tokens_details": {
+    "text_tokens": 17,
+    "image_tokens": 258
+   },
+   "cost": 0.0001195,
+   "is_byok": false,
+   "cost_details": {
+    "upstream_inference_cost": 0.0001195,
+    "upstream_inference_prompt_cost": 0.0001195,
+    "upstream_inference_completions_cost": 0
+   }
+  },
+  "provider": "Google AI Studio",
+  "id": "gen-emb-1798655645-X3nQc53nrQD9MfIfkD7n"
+ },
+ "facts": {
+  "block": {
+   "kind": "text",
+   "id": "embeddings",
+   "visibility": {
+    "toHuman": false,
+    "toModel": false
+   },
+   "text": "{\"space\":{\"name\":\"google/gemini-embedding-2\",\"dimensions\":\"128\"},\"form\":\"single\",\"vectors\":[\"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\"]}"
+  },
+  "account": {
+   "usage": [
+    {
+     "name": "input",
+     "state": "known",
+     "lexeme": "275",
+     "unit": "token"
+    }
+   ],
+   "cost": [
+    {
+     "state": "known",
+     "lexeme": "0.0001195",
+     "unit": "openrouter-credit",
+     "source": "billable"
+    }
+   ],
+   "trimmed": {
+    "state": "unknown",
+    "unit": "token"
+   },
+   "place": "openrouter/Google AI Studio",
+   "duration": {
+    "state": "unknown"
+   },
+   "revision": "1"
+  }
+ }
+}

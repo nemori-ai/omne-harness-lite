@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { EMBEDDING_FORMS } from './embedding-call.ts'
 import { REASONING_EFFORTS } from './root.ts'
 
 const MEDIA_CEILING = 64
@@ -83,6 +84,55 @@ const chat = z.strictObject({
     ),
 })
 
+const MOST_ITEMS = 1024
+const part = z.union([text, reference])
+/** One thing to compare: a text, a medium, or several of them that are read as one. */
+const item = z.union([part, z.array(part).min(1).max(16)])
+
+const embed = z.strictObject({
+  model,
+  items: z
+    .array(item)
+    .min(1)
+    .max(MOST_ITEMS)
+    .describe(
+      'What to place, one after another: a text, a content reference, or a list of those that is read as one item.',
+    ),
+  purpose: z
+    .string()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      'What the vectors are for, one of the purposes inspect gives: to search, embed what is searched as document and the question as query.',
+    ),
+  dimensions: z.int().min(1).max(100_000).optional(),
+  documents: z
+    .array(z.int().min(1))
+    .min(1)
+    .max(MOST_ITEMS)
+    .optional()
+    .describe(
+      'When the items are pieces of documents: how many pieces each document has, in order. Each piece is then read with the rest of its document in view.',
+    ),
+  form: z
+    .enum(EMBEDDING_FORMS)
+    .optional()
+    .describe('single: one vector an item; many: one for each token of it.'),
+})
+
+const rerank = z.strictObject({
+  model,
+  query: item.describe('What is looked for: a text, a content reference, or a list of those.'),
+  documents: z
+    .array(item)
+    .min(1)
+    .max(MOST_ITEMS)
+    .describe('What to put in order. The result names them by their place here, from 0.'),
+  top: z.int().min(1).max(MOST_ITEMS).optional().describe('Only this many of the best.'),
+  instructions: text.optional().describe('What counts as a match, for a model that takes it.'),
+})
+
 /** What a caller may set on a model it calls by name, by the call. Every surface that offers such a call takes its
  * parameters from here, under these names. */
 export const NAMED_CALL_PARAMETERS = {
@@ -105,6 +155,8 @@ export const NAMED_CALL_PARAMETERS = {
         'Each parameter by its name, as inspect of the model declares them; prompt is one. A media parameter takes a content reference or a list of them.',
       ),
   }),
+  embed,
+  rerank,
 } as const
 
 export const CONVERSATION_REQUEST_PARAMETERS = chat

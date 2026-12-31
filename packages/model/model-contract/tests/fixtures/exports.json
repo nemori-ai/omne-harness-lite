@@ -1608,6 +1608,11 @@
               "pending": false
             },
             {
+              "name": "Chatting",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "NamedDecision",
               "kind": "type",
               "pending": false
@@ -1909,6 +1914,211 @@
             },
             {
               "name": "OutputTokenBudget",
+              "kind": "type",
+              "pending": false
+            }
+          ]
+        },
+        {
+          "title": "向量与重排",
+          "names": [
+            {
+              "name": "EmbeddingRequest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "RerankRequest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "EmbeddingModelRequest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "RerankModelRequest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "formNamedEmbedding",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "formNamedRerank",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "AskProblem",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "AskRefusal",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ReadingItem",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ReadingPart",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "isFile",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "mediaOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "EmbeddingAsk",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "EmbeddingForm",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "EmbeddingPurpose",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "Embeddings",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "EmbeddingSpace",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "PackedVector",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "EMBEDDING_FORMS",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "EMBEDDING_REPRESENTATION",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "chosenDimensions",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "embeddingProblems",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "embeddingsBlock",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "embeddingsOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "judgeEmbeddingAsk",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "floatsOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "packVector",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "similarityOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "Ranking",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "RerankAsk",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "RERANK_REPRESENTATION",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "judgeRerankAsk",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "rankingBlock",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "rankingOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "rerankProblems",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "EmbeddingProfile",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ReadingLimits",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "RerankProfile",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedEmbedding",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedRerank",
               "kind": "type",
               "pending": false
             }
@@ -2589,6 +2799,21 @@
               "pending": false
             }
           ]
+        },
+        {
+          "title": "向量与重排",
+          "names": [
+            {
+              "name": "ModelEmbeddingPreparation",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ModelRerankPreparation",
+              "kind": "type",
+              "pending": false
+            }
+          ]
         }
       ]
     },
@@ -3135,6 +3360,21 @@
             },
             {
               "name": "ProviderBatches",
+              "kind": "type",
+              "pending": false
+            }
+          ]
+        },
+        {
+          "title": "向量与重排",
+          "names": [
+            {
+              "name": "EmbeddingCatalog",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "RerankCatalog",
               "kind": "type",
               "pending": false
             }

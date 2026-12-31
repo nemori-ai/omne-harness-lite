@@ -460,6 +460,24 @@ describe('Web author: failures', () => {
       await test.run(
         'fetch',
         { url: 'https://x.test/' },
+        access(
+          { ok: [] },
+          {
+            failure: {
+              kind: 'not-text',
+              mediaType: 'application/pdf',
+              why: 'it asks for a password',
+            },
+          },
+        ),
+      ),
+    ).toMatch(
+      /^fetch did not run: the page is application\/pdf, not text: it asks for a password\. /u,
+    )
+    expect(
+      await test.run(
+        'fetch',
+        { url: 'https://x.test/' },
         access({ ok: [] }, { failure: { kind: 'network', diagnostic: 'reset' } }),
       ),
     ).toBe(

@@ -8,6 +8,7 @@ import {
   type Settlement,
 } from '@omne-harness/model-contract'
 import { failureText } from './failing.ts'
+import { isReading, keptReading, readingOf } from './reading.ts'
 
 type Account = Pick<NonNullable<DispatchRecord['account']>, 'usage' | 'cost'>
 
@@ -27,12 +28,21 @@ export function generationContent(parts: readonly ResultPart[], account: Account
 }
 
 /** What a call gave as text: the reply of a chat, the answers of a decide as JSON, the products of a
- * generate as JSON. Undefined: it cannot be read. */
+ * generate as JSON, the numbers of an embed or a rerank as JSON. Undefined: it cannot be read. */
 export function contentOf(purpose: string, parts: readonly ResultPart[]): string | undefined {
   if (purpose === 'generate') return generationContent(parts, null)
+  if (isReading(purpose)) return keptReading(purpose, parts)
   if (purpose !== 'decide') return namedCallReply(parts)
   const answers = decisionAnswersOf(parts)
   return answers === null ? undefined : JSON.stringify(answers)
+}
+
+/** The same for a reader: the numbers of an embed never enter a conversation. */
+export function shownContentOf(purpose: string, parts: readonly ResultPart[]): string | undefined {
+  const content = contentOf(purpose, parts)
+  if (content === undefined || !isReading(purpose)) return content
+  const read = readingOf(purpose, content)
+  return read === undefined ? undefined : JSON.stringify(read.shown)
 }
 
 export function lateProductsText(parts: readonly ResultPart[]): string {

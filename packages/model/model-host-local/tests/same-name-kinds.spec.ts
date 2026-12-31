@@ -52,6 +52,8 @@ function onAtOpenAi(kinds: readonly ProfileKind[]): ModelPreferencesPort {
             decisions: on('decisions'),
             live: on('live'),
             generation: on('generation'),
+            embedding: on('embedding'),
+            rerank: on('rerank'),
           },
           efforts: new Map(),
         },

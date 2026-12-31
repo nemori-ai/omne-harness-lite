@@ -1,8 +1,19 @@
 // @module-tag slow
 // What only the person can let happen waits on a card behind the work: the work goes on and ends, and the answer counts whenever it comes, once.
 import { expect, it } from 'vitest'
-import { onReleaseTreeRuns, toolResults, type ReleaseTree } from '../../support/release-tree.ts'
-import { answerCard, endedRuns, pendingCard } from '../authorization/release-flow-support.ts'
+import {
+  onReleaseTree,
+  onReleaseTreeRuns,
+  pollUntil,
+  toolResults,
+  type ReleaseTree,
+} from '../../support/release-tree.ts'
+import {
+  answerCard,
+  endedRuns,
+  pendingCard,
+  sendInput,
+} from '../authorization/release-flow-support.ts'
 import { reminders } from '../goal/journey.ts'
 import {
   agentThat,
@@ -13,6 +24,7 @@ import {
   OPENS,
   records,
   shows,
+  waits,
 } from './journey.ts'
 
 const LET = 'R2: the person let it be so.'
@@ -66,5 +78,38 @@ it.each([
             },
           ],
     )
+  },
+)
+
+it(
+  'answered in the conversation instead, the card of the question goes away, and the ask is with the agent again',
+  { timeout: 180_000 },
+  async () => {
+    const question = { question: '登录用哪一种？', options: ['短信', '邮箱'], ifNoAnswer: '先做短信' }
+    const { requests, script } = agentThat([
+      [OPENS],
+      [waits('call-ask', 'R1', { person: question }), waits('call-later', 'R2', { event: '定稿' })],
+      [],
+      [records('call-answered', { words: 'new', answers: ['R1'] })],
+      [waits('call-later-2', 'R1', { event: '定稿' })],
+      [],
+      [],
+    ])
+    await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
+      const session = await tree.startSession('把首页弄快', 'general-purpose')
+      await letsItOpen(tree, session)
+      await endedRuns(tree, session, 1)
+      const card = await pendingCard(tree, session, 'the question')
+      expect(card.question.title).toBe('登录用哪一种？')
+      await sendInput(tree, session, '用邮箱')
+      await pollUntil(
+        'the card to go away',
+        () => tree.cards({ sessionRef: session, states: ['pending'] }),
+        cards => cards.length === 0,
+      )
+      expect(requests.length).toBeGreaterThan(3)
+      const later = toolResults(await endedRuns(tree, session, 3)).join('\n')
+      expect(later).toContain('R1 is with you')
+    })
   },
 )

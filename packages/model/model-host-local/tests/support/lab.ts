@@ -38,7 +38,11 @@ import {
   officialLiveProfilesOf,
   officialProfilesOf,
   type DecisionsRecord,
+  officialEmbeddingProfilesOf,
+  officialRerankProfilesOf,
+  type EmbeddingRecord,
   type LiveRecord,
+  type RerankRecord,
   type OfficialProfilesInput,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import type { RecordFixture } from './records.ts'
@@ -327,6 +331,37 @@ function decisionsRecord(name: string, provider: string): DecisionsRecord {
 export const LAB_DECISIONS = decisionsRecord('lab/decisions', 'openrouter')
 export const LAB_OTHER_DECISIONS = decisionsRecord('lab/other-decisions', 'openrouter')
 
+const READING_HEAD = { revision: '1', status: 'current', evidence: EVIDENCE } as const
+export const LAB_EMBEDDING: EmbeddingRecord = {
+  ...READING_HEAD,
+  name: 'lab/embedding',
+  route: { provider: 'openrouter', model: 'lab/embedding' },
+  embedding: {
+    input: ['text'],
+    dimensions: ['8', '4'],
+    purposes: { query: 'q' },
+    purposeField: 'purpose',
+    forms: ['single'],
+    space: 'lab/embedding',
+    maxItems: '4',
+    maxItemTokens: '100',
+    overlong: 'refused',
+  },
+}
+export const LAB_RERANK: RerankRecord = {
+  ...READING_HEAD,
+  name: 'lab/rerank',
+  route: { provider: 'openrouter', model: 'lab/rerank' },
+  rerank: {
+    input: ['text'],
+    query: ['text'],
+    maxDocuments: '2',
+    maxDocumentTokens: '100',
+    overlong: 'cut',
+    scores: 'any',
+  },
+}
+
 export const LAB_LIVE: LiveRecord = {
   name: 'lab/live',
   revision: '1',
@@ -372,6 +407,8 @@ export function labDefinitions(input: OfficialProfilesInput): readonly ModelProf
       once,
     ),
     ...officialLiveProfilesOf(LAB_LIVE_OWNER, [LAB_LIVE], once),
+    ...officialEmbeddingProfilesOf('model-host-local-lab-embedding', [LAB_EMBEDDING], once),
+    ...officialRerankProfilesOf('model-host-local-lab-rerank', [LAB_RERANK], once),
   ]
 }
 

@@ -601,6 +601,8 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'modelDecisionPreparation',
       'modelLivePreparation',
       'modelGenerationPreparation',
+      'modelEmbeddingPreparation',
+      'modelRerankPreparation',
     ],
     injects: ['modelCommands', 'modelTokenizers'],
   },

@@ -1,3 +1,4 @@
+import { isEmbeddingPurpose } from './embedding-call.ts'
 import {
   GENERATION_MEDIA,
   GENERATION_OUTPUTS,
@@ -147,6 +148,26 @@ function generationProblems(definition: ModelProfileDefinition<'generation'>): r
   return problems
 }
 
+const PLAIN_NAME = /\S/u
+
+function limitProblems(limits: Readonly<Record<string, string>>): string[] {
+  return Object.entries(limits).flatMap(([name, limit]) => (POSITIVE.test(limit) ? [] : [name]))
+}
+
+function embeddingDefinitionProblems(
+  definition: ModelProfileDefinition<'embedding'>,
+): readonly string[] {
+  const { dimensions, purposes, forms, space, maxItems, maxItemTokens } = definition
+  const problems = limitProblems({ maxItems, maxItemTokens })
+  const once = (values: readonly string[]) => new Set(values).size === values.length
+  if (!dimensions.every(each => POSITIVE.test(each)) || !once(dimensions))
+    problems.push('dimensions')
+  if (!purposes.every(isEmbeddingPurpose) || !once(purposes)) problems.push('purposes')
+  if (!once(forms)) problems.push('forms')
+  if (!PLAIN_NAME.test(space)) problems.push('space')
+  return problems
+}
+
 /** The fields of a profile that break the profile rules; empty when it may be adopted. */
 export function profileProblems(definition: ModelProfileDefinition): readonly string[] {
   switch (definition.kind) {
@@ -158,6 +179,12 @@ export function profileProblems(definition: ModelProfileDefinition): readonly st
       return liveProblems(definition)
     case 'generation':
       return generationProblems(definition)
+    case 'embedding':
+      return embeddingDefinitionProblems(definition)
+    case 'rerank': {
+      const { maxDocuments, maxDocumentTokens } = definition
+      return limitProblems({ maxDocuments, maxDocumentTokens })
+    }
     default: {
       const _exhaustive: never = definition
       return _exhaustive

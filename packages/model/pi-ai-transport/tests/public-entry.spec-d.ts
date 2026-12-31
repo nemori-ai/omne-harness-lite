@@ -111,7 +111,11 @@ it('a route names its endpoints by interface, its accounting, auth, product host
             | 'videos'
             | 'speech'
             | 'transcriptions'
-            | 'completions-media',
+            | 'completions-media'
+            | 'embeddings'
+            | 'embeddings-jina'
+            | 'rerank'
+            | 'rerank-jina',
             Readonly<{ url: string; endMarker: string | null; requestEncoding?: 'gzip' }>
           >
         >

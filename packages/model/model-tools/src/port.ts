@@ -2,8 +2,10 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { ModalityRequirement, ModelRuntime } from '@omne-harness/model-contract'
 import type {
   ModelDecisionPreparation,
+  ModelEmbeddingPreparation,
   ModelGenerationPreparation,
   ModelProfiles,
+  ModelRerankPreparation,
   ModelRequestPreparation,
 } from '@omne-harness/model-contract/provider'
 import type {
@@ -27,6 +29,8 @@ export type ModelsCallSource = Readonly<{
   requests(): ModelRequestPreparation<unknown> | undefined
   decisions(): ModelDecisionPreparation<unknown> | undefined
   generations(): ModelGenerationPreparation<unknown> | undefined
+  embeddings(): ModelEmbeddingPreparation<unknown> | undefined
+  reranks(): ModelRerankPreparation<unknown> | undefined
   /** Makes this tool call hold a product its Model call stored: the holder is Tool's, for this call. */
   media: Pick<ToolMediaSink, 'hold'>
   /** The session this call runs for; undefined when it cannot be read now. */

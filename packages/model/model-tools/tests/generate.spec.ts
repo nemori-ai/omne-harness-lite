@@ -49,6 +49,8 @@ function sourceOf(
     requests: () => undefined,
     decisions: () => undefined,
     generations: () => given.generations,
+    embeddings: () => undefined,
+    reranks: () => undefined,
     media: { hold: given.hold ?? (async ({ ref }) => succeed({ ref, facts: FACTS as never })) },
     session: async () => 'ses_one',
   }

@@ -1,7 +1,7 @@
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { SecretBindingKey, SettingsHoldingRef } from '@omne-harness/settings'
 import type { WebSearchCodec } from '@omne-harness/tool-host-local/web'
-import type { WebSearchConfiguration } from './category.ts'
+import type { HeldSearchConfiguration } from './category.ts'
 export type SearchConfigurationSelection = SettingsHoldingRef &
   Readonly<{ holdingRef: string; tenant: string }>
 export type SearchEngineBinding = Readonly<{
@@ -18,7 +18,7 @@ export type SearchConfigurationBinding = Readonly<{
   version: string
   revision: string
   digest: string
-  configuration: WebSearchConfiguration
+  configuration: HeldSearchConfiguration
   engine: SearchEngineBinding
   credential: Readonly<{
     key: SecretBindingKey
@@ -34,4 +34,6 @@ export type SearchConfigurations = Readonly<{
   resolve(
     input: Readonly<{ tenant: TenantId; selection?: SearchConfigurationSelection }>,
   ): Promise<SearchConfigurationResolution>
+  /** The configuration whose service reads the pages a site withholds, where the tenant turned that on. */
+  reading(tenant: TenantId): Promise<SearchConfigurationBinding | undefined>
 }>

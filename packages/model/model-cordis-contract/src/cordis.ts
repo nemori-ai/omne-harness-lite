@@ -20,6 +20,8 @@ import type {
   ModelClock,
   ModelCommands,
   ModelDecisionPreparation,
+  ModelEmbeddingPreparation,
+  ModelRerankPreparation,
   ModelGenerationPreparation,
   ModelHostAuthority,
   ModelLivePreparation,
@@ -382,6 +384,36 @@ export abstract class ModelDecisionPreparationService<P>
 export const modelDecisionPreparationKey = ModelDecisionPreparationService.provide
 
 /** @owner packages/model/model-cordis-contract */
+export abstract class ModelEmbeddingPreparationService<P>
+  extends Service
+  implements ModelEmbeddingPreparation<P>
+{
+  static readonly provide = 'modelEmbeddingPreparation'
+
+  constructor(ctx: CordisContext) {
+    super(ctx, ModelEmbeddingPreparationService.provide)
+  }
+
+  abstract readonly prepare: ModelEmbeddingPreparation<P>['prepare']
+}
+export const modelEmbeddingPreparationKey = ModelEmbeddingPreparationService.provide
+
+/** @owner packages/model/model-cordis-contract */
+export abstract class ModelRerankPreparationService<P>
+  extends Service
+  implements ModelRerankPreparation<P>
+{
+  static readonly provide = 'modelRerankPreparation'
+
+  constructor(ctx: CordisContext) {
+    super(ctx, ModelRerankPreparationService.provide)
+  }
+
+  abstract readonly prepare: ModelRerankPreparation<P>['prepare']
+}
+export const modelRerankPreparationKey = ModelRerankPreparationService.provide
+
+/** @owner packages/model/model-cordis-contract */
 export abstract class ModelLivePreparationService<P>
   extends Service
   implements ModelLivePreparation<P>
@@ -511,6 +543,8 @@ declare module '@deepseek-ai/cordis' {
     modelProfileMaintenance: ModelProfileMaintenanceService<unknown>
     modelRequestPreparation: ModelRequestPreparationService<unknown>
     modelDecisionPreparation?: ModelDecisionPreparationService<unknown>
+    modelEmbeddingPreparation?: ModelEmbeddingPreparationService<unknown>
+    modelRerankPreparation?: ModelRerankPreparationService<unknown>
     modelLivePreparation?: ModelLivePreparationService<unknown>
     modelGenerationPreparation?: ModelGenerationPreparationService<unknown>
     modelLiveCalls?: ModelLiveCallsService<unknown>

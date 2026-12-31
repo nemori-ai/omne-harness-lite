@@ -1,0 +1,70 @@
+{
+ "request": {
+  "documents": [
+   "Chop the onions before the garlic.",
+   "The night train to Vienna was cancelled at ten.",
+   "Le train de nuit a été annulé.",
+   {
+    "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR42mO4IydHU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAJI2YD30P/0LAAAAAElFTkSuQmCC"
+   }
+  ],
+  "model": "jina-reranker-m0",
+  "query": "夜班火车取消了",
+  "return_documents": false,
+  "top_n": 2
+ },
+ "answer": {
+  "model": "jina-reranker-m0",
+  "object": "list",
+  "usage": {
+   "total_tokens": 91
+  },
+  "results": [
+   {
+    "index": 2,
+    "relevance_score": 0.98450619
+   },
+   {
+    "index": 1,
+    "relevance_score": 0.94517642
+   }
+  ]
+ },
+ "facts": {
+  "block": {
+   "kind": "text",
+   "id": "ranking",
+   "visibility": {
+    "toHuman": false,
+    "toModel": false
+   },
+   "text": "[{\"document\":2,\"score\":0.98450619},{\"document\":1,\"score\":0.94517642}]"
+  },
+  "account": {
+   "usage": [
+    {
+     "name": "input",
+     "state": "known",
+     "lexeme": "91",
+     "unit": "token"
+    }
+   ],
+   "cost": [
+    {
+     "state": "unknown",
+     "unit": "usd",
+     "source": "billable"
+    }
+   ],
+   "trimmed": {
+    "state": "unknown",
+    "unit": "token"
+   },
+   "place": "jina",
+   "duration": {
+    "state": "unknown"
+   },
+   "revision": "1"
+  }
+ }
+}
