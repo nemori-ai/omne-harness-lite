@@ -129,7 +129,6 @@ export function createStandingItemsReader<P>(deps: StandingReaderDeps<P>): Stand
 
 declare module '@deepseek-ai/cordis' {
   interface Events {
-    /** A publisher said that its items of a tenant, or of every one, may have changed, by what this process alone knows. */
     'harness-server/standing-changed'(tenant: string | null): void
   }
 }
