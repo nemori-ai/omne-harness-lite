@@ -59,6 +59,43 @@ describe('where a value first showed up', () => {
     expect(await w.origins(MAIL)).toEqual([{ value: MAIL, ...place }])
   })
 
+  it.each([
+    [JSON.stringify(['x', { to: [MAIL, 'y'] }]), true],
+    [JSON.stringify({ a: null, b: true, c: MAIL }), true],
+    [JSON.stringify({ a: null, b: `to ${MAIL}` }), false],
+    [`${MAIL} {`, false],
+  ])('a tool gives it by a field of %s: %j', async (result, isGiven) => {
+    const w = world()
+    w.calling('crm', {})(['ok', result])
+    expect(await w.origins(MAIL)).toMatchObject([{ origin: isGiven ? 'given' : 'read' }])
+  })
+
+  it('is a number a tool gave by its field', async () => {
+    const w = world()
+    w.calling('bank', {})('{"account":6222020200112233}')
+    expect(await w.origins('6222020200112233')).toMatchObject([{ origin: 'given' }])
+  })
+
+  it('is what a tool nobody knows the call of printed, told as read', async () => {
+    const w = world()
+    const blocks = [
+      { kind: 'tool_result', callId: 'gone' },
+      { kind: 'text', text: MAIL },
+    ]
+    w.write('work', 'message.tool', { message: { blocks } })
+    w.write('work', 'message.tool', { message: { blocks: [] } })
+    expect(await w.origins(MAIL)).toEqual([{ value: MAIL, origin: 'read', in: '一个工具的结果' }])
+  })
+
+  it('is a file nobody named, and a command nobody wrote, all the same', async () => {
+    const file = world()
+    file.calling('Files', { command: 'read' })(MAIL)
+    expect(await file.origins(MAIL)).toMatchObject([{ in: '工作区文件' }])
+    const command = world()
+    command.calling('Shell', { command: 'read' })(MAIL)
+    expect(await command.origins(MAIL)).toMatchObject([{ origin: 'read' }])
+  })
+
   it('is nowhere for what the agent wrote before anything else had it', async () => {
     const w = world()
     w.calling('Shell', shell(`echo ${MAIL}`))(MAIL)

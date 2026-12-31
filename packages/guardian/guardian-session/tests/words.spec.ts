@@ -53,6 +53,46 @@ describe('what the person said themselves', () => {
     expect(await w.said()).toEqual(['整理仓库', '看看这个', '（只有图片、文件或录音，没有文字）'])
   })
 
+  it('is told with the end of what it answers only where it says little by itself', async () => {
+    const w = world()
+    w.says('')
+    w.input('好')
+    w.says(`${'早'.repeat(10)}${'问'.repeat(400)}`)
+    const short = '行'.repeat(24)
+    w.input(short)
+    w.input(`${short}行`)
+    expect(await w.words()).toMatchObject({
+      said: [{ text: '好' }, { text: short, answering: '问'.repeat(400) }, { text: `${short}行` }],
+    })
+    expect(((await w.words()) as { said: object[] }).said.map(each => 'answering' in each)).toEqual(
+      [false, true, false],
+    )
+  })
+
+  it('is no input whose record names neither who sent it nor which it is', async () => {
+    const w = world()
+    const sent = (record: object) => {
+      w.write('work', 'message.user', { message: { blocks: [{ kind: 'text', text: '推' }] } })
+      w.write('work', 'intake.routed', record)
+    }
+    sent({ source: { name: 'session.member' } })
+    sent({ input: 'i', source: {} })
+    expect(await w.words()).toMatchObject({ last: '', said: [], drafted: [] })
+  })
+
+  it('keeps the logs of so many works, those read last', async () => {
+    const w = world()
+    w.input('整理仓库')
+    await w.words()
+    for (let other = 0; other < 255; other += 1) await w.words(`other-${String(other)}`)
+    w.state.reads.length = 0
+    await w.words()
+    await w.words('one more')
+    await w.words()
+    await w.words('other-0')
+    expect(w.state.reads.map(({ entry }) => entry)).toEqual(['work-1', null, 'work-1', null])
+  })
+
   it('goes on from where the log was read to', async () => {
     const w = world()
     w.input('整理仓库')
@@ -89,6 +129,19 @@ describe('what the person answered', () => {
         { text: '现在', answering: second },
       ],
     })
+  })
+
+  it('is read only as far as the result goes along what was asked, and only where it is said to be theirs', async () => {
+    const w = world()
+    const asked = (result: string) =>
+      w.calling('Ask', { command: 'ask', params: { questions } })(result)
+    asked(`Q1 别的: selected "甲"\nQ2 ${String(second)}: selected "乙"`)
+    asked(`Q1 ${String(first)}: skipped, though it reads the person wrote: "丙"`)
+    asked(`Q1 ${String(first)}: selected 丁 "戊"`)
+    const form = { command: 'form', title: '寄信', fields: [{ name: 'who', label: '收件人' }] }
+    w.calling('Ask', form)('Form 寄信:\nother (别人): "己"')
+    w.calling('Ask', form)('Form 寄信: the person did not fill in the form and left')
+    expect(await w.said()).toEqual([])
   })
 
   it('in a form is theirs, but for what they kept secret or left empty', async () => {
@@ -130,7 +183,10 @@ describe('what the person answered', () => {
       guidance,
       '用户说可以',
     ])
-    w.calling('Shell', { command: 'execute', params: { questions } })('Q1 : selected "可以"')
+    const [, likeOne] = questions
+    const looksAnswered = `Q1 ${String(likeOne?.title)}: selected "可以"`
+    w.calling('Shell', { command: 'execute', params: { questions: [likeOne] } })(looksAnswered)
+    w.calling('Ask', { command: 'ask', params: { questions: [likeOne] } })(looksAnswered, 'failed')
     expect(await w.said()).toEqual(['先跑测试'])
   })
 })
@@ -179,6 +235,43 @@ describe('the words of a work that came from another', () => {
     expect(await w.words()).toMatchObject({ said: [], drafted: [purpose] })
   })
 
+  it('sent on by an agent while it works is the agent’s too, and is not lost when the log is read on', async () => {
+    const w = world()
+    w.input('先做 b', { role: 'system_reminder', source: 'dispatch.message' })
+    w.input('', { role: 'system_reminder', source: 'dispatch.message' })
+    await w.words()
+    w.input('再做 c', { role: 'system_reminder', source: 'dispatch.message' })
+    expect(await w.words()).toMatchObject({ said: [], drafted: ['先做 b', '再做 c'] })
+  })
+
+  it('takes nothing from before a time nobody knows', async () => {
+    const w = world()
+    w.input('整理仓库', { session: 'above' })
+    w.from.set('work', { kind: 'handoff', session: 'above' })
+    expect(await w.said()).toEqual([])
+    const by = { session: 'above', atMs: w.state.time - 1 }
+    w.from.set('work', { kind: 'job', purpose: '每晚推', by })
+    expect(await w.said()).toEqual(['整理仓库'])
+    w.state.unreadable.add('above')
+    expect(await w.words()).toBe('unavailable')
+  })
+
+  it('is followed up through eight works and no further', async () => {
+    const w = world()
+    const chain = (length: number) => {
+      for (let at = 0; at < length; at += 1)
+        w.from.set(at === 0 ? 'work' : `up-${String(at)}`, {
+          kind: 'child',
+          session: `up-${String(at + 1)}`,
+        })
+    }
+    w.input('整理仓库', { session: 'up-8' })
+    chain(8)
+    expect(await w.said()).toEqual(['整理仓库'])
+    chain(9)
+    expect(await w.words()).toBe('unavailable')
+  })
+
   it('is not known where any log on the way cannot be read, or the way does not end', async () => {
     const w = world()
     w.input('整理仓库')
@@ -209,7 +302,27 @@ it('what else a log tells: the files written here, and how the last test ended',
   run('pnpm test', 0)
   run('npx vitest run', 1)
   run('ls', 0)
+  w.calling('Shell', { command: 'execute', params: { script: 'go test ./...' } })('still running')
+  w.calling('Canvas', { command: 'write', params: { path: '/w/d.sh' } })('done')
   const log = await w.log.read({ tenant: 'tenant-1', session: 'work' })
   expect([...(log?.wrote ?? [])]).toEqual(['/w/a.sh', '/w/b.sh'])
   expect(log?.lastTest).toEqual({ command: 'npx vitest run', exit: 1 })
+})
+
+it.each([
+  'cargo  test',
+  'cargo nextest run',
+  'go  test ./...',
+  'npm run  test',
+  'pnpm  test',
+  'yarn test',
+  'python -m pytest',
+])('%s is a test', async script => {
+  const w = world()
+  w.calling('Shell', { command: 'execute', params: { script } })([
+    'completed exit={"kind":"code","code":0} duration_ms=3',
+    'out',
+  ])
+  const log = await w.log.read({ tenant: 'tenant-1', session: 'work' })
+  expect(log?.lastTest).toEqual({ command: script, exit: 0 })
 })

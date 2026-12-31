@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Kept, Reviews } from '@omne-harness/guardian'
-import type { JsonValue, SqlStorage } from '@omne-harness/sql-contract'
+import { soleReply, type JsonValue, type SqlStorage } from '@omne-harness/sql-contract'
 import { z } from 'zod'
 import type { ReadName } from './read.ts'
 import { keptSchema } from './record.ts'
@@ -71,8 +71,10 @@ export function createSqlReviews({ storage, bind }: ReviewsSqlOptions): Reviews 
           },
         ],
       })
-      if (result.kind !== 'committed') throw new Error(`a review was not kept: ${result.kind}`)
-      return z.boolean().parse(result.responses[0].reply.response)
+      const answer = soleReply(result)
+      if (answer.kind !== 'replied')
+        throw new Error(`a review was not kept (${answer.kind}): ${answer.said}`)
+      return z.boolean().parse(answer.response)
     },
   }
 }

@@ -18,7 +18,6 @@ const MAKEFILES = ['GNUmakefile', 'makefile', 'Makefile', 'justfile', 'Justfile'
 const short = (text: string | null) =>
   text === null || text.length > SCRIPT_CHARACTERS ? null : text
 
-/** What a package has under these names, with what runs before and after it. Undefined: it has none. */
 function entryOf(text: string, name: string): string | undefined {
   const { scripts } = JSON.parse(text) as { scripts?: Readonly<Record<string, unknown>> }
   if (typeof scripts?.[name] !== 'string') return undefined
