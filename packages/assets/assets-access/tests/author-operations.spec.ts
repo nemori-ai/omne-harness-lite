@@ -119,6 +119,24 @@ describe('read-package', () => {
     const missing = { outcome: 'not-found', body: {} }
     expect(await read({ path: 'other.js' })).toEqual(missing)
     expect(await read({ path: 'plugin.json', offset: 3 })).toEqual(missing)
+    expect(await read({ path: 'plugin.json', offset: 2 })).toEqual({
+      outcome: 'succeeded',
+      body: { kind: 'part', part: new Uint8Array(), next: null },
+    })
+  })
+
+  it('asks for the one that was named, and a file that cannot be opened has no basis', async () => {
+    const asked: unknown[] = []
+    const shut = { ...from, open: async () => ({ failure: 'gone' }) } as never
+    const operations = handlers({
+      package: async (_asker, named) => {
+        asked.push(named)
+        return { kind: 'package', version: 'v1', from: shut }
+      },
+    })
+    const answer = await operations['read-package'](call, { ...READ, path: 'big.js' } as never)
+    expect(answer).toEqual({ outcome: 'basis-unavailable' })
+    expect(asked).toEqual([{ category: 'plugin', name: 'notes' }])
   })
 
   it('what is not held is refused in words; what cannot be read has no basis', async () => {
@@ -147,5 +165,9 @@ describe('read-package', () => {
       expect(await operations['read-package'](call, READ as never)).toEqual({ outcome: refused })
       expect(await operations['ask-extensions'](call, ASK)).toEqual({ outcome: refused })
     }
+    const failing = handlers(held, { actingFor: () => Promise.reject(new Error('gone')) })
+    expect(await failing['read-package'](call, READ as never)).toEqual({
+      outcome: 'basis-unavailable',
+    })
   })
 })

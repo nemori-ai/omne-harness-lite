@@ -77,7 +77,9 @@ export function heldOf({
     } catch {
       return undefined
     }
-  const named = /^---\r?\n[\s\S]*?^name:\s*["']?([\w-]+)["']?\s*$/mu.exec(skill ?? '')?.[1]
+  const named = /^---\r?\n(?:[\s\S]*?\n)?name:[ \t]*["']?([\w-]+)["']?[ \t]*(?:\r?\n|$)/u.exec(
+    skill ?? '',
+  )?.[1]
   return named === undefined ? undefined : { category: 'skill', name: named }
 }
 

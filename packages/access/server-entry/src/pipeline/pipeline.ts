@@ -258,6 +258,20 @@ function refusedBy(address: Address, entered: Refusal): Admission {
   }
 }
 
+async function ownsThere(
+  identity: PipelineAccess['identity'],
+  proof: string,
+  tenant: string,
+): Promise<boolean> {
+  try {
+    const login = await identity.identifyLogin(proof)
+    if (login.outcome !== 'identified' || login.delegated === true) return false
+    return (await identity.actFor(login.login, tenant)).outcome === 'issued'
+  } catch {
+    return false
+  }
+}
+
 /** A protocol the deployment does not have may be the caller's tenant's own: asked again in that scope only once the login may act for it. */
 async function ownAdmission(
   req: IncomingMessage,
@@ -270,14 +284,7 @@ async function ownAdmission(
   const tenant = tenantOf(req)
   if (tenantScope === undefined || first.address === undefined) return undefined
   if (proof === undefined || tenant === undefined) return undefined
-  try {
-    const login = await access.identity.identifyLogin(proof)
-    if (login.outcome !== 'identified' || login.delegated === true) return undefined
-    const acting = await access.identity.actFor(login.login, tenant)
-    if (acting.outcome !== 'issued') return undefined
-  } catch {
-    return undefined
-  }
+  if (!(await ownsThere(access.identity, proof, tenant))) return undefined
   const { address } = first
   const key = { name: address.protocol, major: address.major }
   const entered = access.registry.enter(key, address.name, tenantScope(tenant))
