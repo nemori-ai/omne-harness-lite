@@ -73,8 +73,10 @@ export type PeopleFind =
   | Readonly<{ id: string }>
 export type PeopleInput = AccountAccess & Readonly<{ find: PeopleFind }>
 export type Person = Readonly<{ id: string; name: string; title: string | null; outside: boolean }>
+/** `outside`: people of another company read along there. */
+export type Group = Place & Readonly<{ outside: boolean }>
 export type PeopleAnswer =
-  | Readonly<{ kind: 'read'; people: readonly Person[]; groups: readonly Place[] }>
+  | Readonly<{ kind: 'read'; people: readonly Person[]; groups: readonly Group[] }>
   | Readonly<{ kind: 'unavailable'; reason: string }>
 
 /** What one platform is reached by. It never tries a message again by itself, and it holds nothing once it is closed. */

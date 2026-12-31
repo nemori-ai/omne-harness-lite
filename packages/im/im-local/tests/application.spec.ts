@@ -129,6 +129,42 @@ describe('an account', () => {
     expect(seen.slice(before)).toEqual(['slack: linked'])
   })
 
+  it('leaves no connection behind where it is let go of while it is being linked', async () => {
+    const world = createWorld()
+    let goes = (): void => {}
+    world.state.checking = new Promise<void>(resolve => {
+      goes = resolve
+    })
+    const { application, lets } = await world.holds([ACCOUNT])
+    const letting = lets()
+    goes()
+    await letting
+    await settled()
+    expect([world.links.size, world.timers.size]).toEqual([0, 0])
+    await application.close()
+  })
+
+  it('is read again in a while where it cannot be read', async () => {
+    const world = createWorld()
+    world.state.readable = false
+    const { application } = await world.holds([ACCOUNT])
+    expect(world.links.size).toBe(0)
+    world.state.readable = true
+    await world.passes(60_000)
+    expect(await standing(application)).toEqual(['slack: linked'])
+  })
+
+  it('that is taken away still has what was heard on it handed over', async () => {
+    const world = createWorld()
+    const { application } = await world.holds([ACCOUNT])
+    await application.exchanges.send(TENANT, ask)
+    await world.hears('周四能给')
+    await world.changes([])
+    expect(world.links.size).toBe(0)
+    await world.passes(10_000)
+    expect(world.said.map(({ text }) => text).join()).toContain('周四能给')
+  })
+
   it('is not used where two are of one platform, or where nobody brings the platform', async () => {
     const world = createWorld()
     const { application } = await world.holds([ACCOUNT, { ...ACCOUNT, account: 'other' }])

@@ -259,6 +259,67 @@ describe('an account', () => {
     await until(() => second.said().some(({ text }) => text === '话题里接着说的'))
   })
 
+  it('misses nothing where one thread is gone, or something cannot be written down at first', async () => {
+    const { slack, book, provider, access, room } = await linked({
+      channels: [{ name: 'huadong' }, { name: 'second' }],
+    })
+    const parent = await slack.say('xiaoli', room, `<@${BOT.user}> 问一句`)
+    await until(() => book.said().length === 1)
+    const { cursor } = book
+    await open.pop()?.()
+    await slack.say('xiaoli', room, '话题里接着说的', { thread: parent })
+    await slack.say('chenchen', slack.room('second'), '另一个群里说的')
+    const second = ledger()
+    second.fails = 1
+    second.goingOn.push(
+      { place: room, topic: '1.000100', sent: [] },
+      { place: 'C_GONE', topic: parent, sent: [] },
+      { place: room, topic: parent, sent: [] },
+    )
+    const link = await provider.connect({ ...access(), ...second.on, cursor })
+    open.push(link.close)
+    await until(() => second.said().length >= 3)
+    expect(new Set(second.said().map(({ text }) => text))).toEqual(
+      new Set([
+        expect.stringContaining('问一句'),
+        '话题里接着说的',
+        '另一个群里说的',
+      ]) as Set<string>,
+    )
+  })
+
+  it('does not remember to have come further than what is not written down, and fetches it itself', async () => {
+    const { slack, provider, access } = await world({ retriesMs: [] })
+    const room = slack.room('huadong')
+    const book = ledger()
+    const cursors: (string | null)[] = []
+    let isAway = true
+    const taken = async (heard: Heard, cursor: string | null) => {
+      if (isAway && heard.text === '写不下的') throw new Error('the storage is away')
+      await book.on.taken(heard, cursor)
+      cursors.push(cursor)
+    }
+    const link = await provider.connect({ ...access(), ...book.on, taken, cursor: null })
+    open.push(link.close)
+    const start = link.cursor()
+    await slack.say('xiaoli', room, '写不下的')
+    await slack.say('xiaoli', room, '后说的')
+    await until(() => book.said().length === 1)
+    expect([cursors.at(-1), link.cursor()]).toEqual([start, start])
+    isAway = false
+    await until(() => book.said().length === 2)
+  })
+
+  it('is not left connected where whoever asked for it is gone before it is there', async () => {
+    const { slack, provider, access } = await world()
+    const stop = new AbortController()
+    const { on } = ledger()
+    const linking = provider.connect({ ...access({ signal: stop.signal }), ...on, cursor: null })
+    stop.abort()
+    await expect(linking).rejects.toBeInstanceOf(LinkFault)
+    await until(() => slack.links() === 0)
+  })
+
   it('closes with the signal it was given, and keeps no timer running', async () => {
     const { slack, provider, access } = await world()
     const before = process.getActiveResourcesInfo().filter(kind => kind === 'Timeout').length
@@ -291,11 +352,22 @@ describe('finding people', () => {
       people: [{ name: '陈晨' }, { name: '陈晨' }, { name: '陈晨光' }],
     })
     const groups = await provider.people({ ...access(), find: { name: '#chen' } })
-    expect(groups).toMatchObject({ groups: [{ id: slack.room('chenlun'), name: 'chenlun' }] })
+    expect(groups).toMatchObject({
+      groups: [{ id: slack.room('chenlun'), name: 'chenlun', outside: false }],
+    })
     const inside = await provider.people({ ...access(), find: { group: slack.room('chenlun') } })
     expect(inside.kind === 'read' && inside.people.map(({ name }) => name)).toEqual(
       expect.arrayContaining(['小李', '陈晨', '陈晨光']),
     )
+  })
+
+  it('says of a channel shared with another company that others read it', async () => {
+    const { slack, provider, access } = await world({ channels: [{ name: 'both', shared: true }] })
+    const id = slack.room('both')
+    for (const find of [{ id }, { name: 'both' }])
+      expect(await provider.people({ ...access(), find })).toMatchObject({
+        groups: [{ id, outside: true }],
+      })
   })
 
   it('reads back what was said, oldest first', async () => {

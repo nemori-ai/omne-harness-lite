@@ -10,7 +10,9 @@ export function MessageDetail({ value }: Readonly<{ value: string }>): JSX.Eleme
   const { to, outside, answers, text } = message
   return (
     <FactList>
-      <FactRow term="发给">{outside ? `${to}（公司外的人）` : to}</FactRow>
+      <FactRow term="发给">
+        {outside ? `${to}（${to.startsWith('#') ? '里面有公司外的人' : '公司外的人'}）` : to}
+      </FactRow>
       {answers === null ? null : (
         <FactRow term="在回">
           <span className="im-words">{answers}</span>

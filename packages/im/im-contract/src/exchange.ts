@@ -18,7 +18,8 @@ export type Exchange = Readonly<{
   heard: number
   /** The number of the last word handed to the session that answers. */
   given: number
-  batch: number
+  /** The words of the last batch that session was given something of. */
+  batch: Readonly<{ from: number; to: number }> | null
   /** The number of the last word there was when the assistant last spoke, or was told that nothing is owed. */
   answered: number
   handing: number | null

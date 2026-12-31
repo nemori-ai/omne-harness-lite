@@ -69,12 +69,12 @@ describe('whether a word leaves without the person', () => {
     expect(everyMode('follow', { dispatcherGrant: grant })).toEqual(each)
   })
 
-  it('speaking first goes by the mode the person chose: it asks, or skips the ask where they said so', () => {
+  it('speaking first goes by the mode the person chose: it is refused, reviewed before it asks, or let through', () => {
     expect(everyMode('start')).toEqual([
       'refuse: inquiry-policy',
       'refuse: inquiry-policy',
-      'ask',
-      'refuse: nobody-to-ask',
+      'review',
+      'review',
       'release',
       'release',
     ])

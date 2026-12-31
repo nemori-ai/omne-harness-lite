@@ -113,10 +113,13 @@ export function applied(port: SqlPort, command: WriteCommand): WriteResult {
   return 'written'
 }
 
-/** Lets go of the ids of messages from before. A word that is still kept keeps its own. */
+/** Lets go of the ids of messages from before, and of ours whose fate is known. A word that is still kept keeps its own. */
 export function forgotten(port: SqlPort, before: string): number {
   const old = 'im_message WHERE word IS NULL AND at < ?'
   const count = Number(one(port, `SELECT COUNT(*) FROM ${old}`, [before]) ?? 0)
   if (count > 0) port.execute(`DELETE FROM ${old}`, [before])
+  port.execute("DELETE FROM im_sending WHERE due IS NULL AND json_extract(sending, '$.at') < ?", [
+    before,
+  ])
   return count
 }

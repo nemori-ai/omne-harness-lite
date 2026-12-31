@@ -102,8 +102,12 @@ const NOT_YOURS: CallFailure = {
   why: 'this call does not act for a conversation of this tenant',
   change: null,
 }
-/** Asked again with the same call, a message that went is found and not given a second time. */
-const NOT_KNOWN: CallFailure = { kind: 'resend', what: 'the message was sent' }
+/** Another call is another message: sent again, it would be there twice. */
+const NOT_KNOWN: CallFailure = {
+  kind: 'unknown',
+  what: 'the message was sent',
+  look: 'IM read',
+}
 
 async function run(
   { im, tenant, session, call }: Reached,

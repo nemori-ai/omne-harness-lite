@@ -3,12 +3,12 @@ import type { AccountFault, ImLink, LinkInput, Self } from '@omne-harness/im-con
 import type { WebClient } from '@slack/web-api'
 import { faultOf, KEYS, SILENT, troubleOf, type SlackEnvironment } from './client.ts'
 import { heardOf, tsOf, type MessageEvent } from './hear.ts'
+import { createBehind } from './behind.ts'
 import { createNames } from './names.ts'
 
 /** Slack tells of a message a little out of order, so what is fetched again starts a little earlier. */
 const OVERLAP_S = 60
 const PAGE = 200
-const PAGES = 10
 const PONG_MS = 5_000
 /** Its own waits grow without end; after a night without a network it would come back hours late. */
 const AGAIN = { forever: true, factor: 1.5, minTimeout: 1_000, maxTimeout: 30_000 } as const
@@ -28,6 +28,20 @@ type Envelope = Readonly<{
 }>
 type On = LinkInput & Readonly<{ self: Self; reader: WebClient; environment: SlackEnvironment }>
 
+/** A room or a thread that is there no more has nothing left to be fetched, and holds up none of the others. */
+const GONE = new Set([
+  'channel_not_found',
+  'not_in_channel',
+  'is_archived',
+  'thread_not_found',
+  'message_not_found',
+])
+function orGone(error: unknown): null {
+  const trouble = troubleOf(error)
+  if (trouble.kind === 'said' && GONE.has(trouble.error)) return null
+  throw error
+}
+
 const later = (a: string | null, b: string): string => (a !== null && Number(a) > Number(b) ? a : b)
 
 /** Hears over one connection from this machine. An event is acknowledged once it is written down; what was said while nobody listened is fetched from where the last one is. */
@@ -35,7 +49,7 @@ export async function linkTo(on: On): Promise<ImLink> {
   const { self, reader, environment, signal } = on
   const names = createNames(reader, self.team)
   const working = new Set<Promise<unknown>>()
-  let cursor = on.cursor
+  const stopping = new AbortController()
   let isClosing = false
 
   const client = new SocketModeClient({
@@ -49,11 +63,33 @@ export async function linkTo(on: On): Promise<ImLink> {
     },
   })
 
+  /** Everything up to here is written down: what is fetched again starts from it. It stands still while something before what is heard is not. */
+  let reached = on.cursor
+  let furthest = on.cursor
+  const open = new Set<object>()
+  const behind = createBehind({ round: catchesUp, stopped: stopping.signal })
+
   async function takes(channel: string, event: MessageEvent, ts: string): Promise<void> {
-    const heard = await heardOf(channel, event, { names, self })
-    const next = later(cursor, ts)
-    if (heard !== null) await on.taken(heard, next)
-    cursor = next
+    const own = {}
+    open.add(own)
+    try {
+      const heard = await heardOf(channel, event, { names, self })
+      const isNext = open.size === 1 && !behind.isBehind()
+      if (heard !== null) await on.taken(heard, isNext ? later(furthest, ts) : reached)
+      furthest = later(furthest, ts)
+    } catch (error) {
+      looks()
+      throw error
+    } finally {
+      open.delete(own)
+      settles()
+    }
+  }
+  const looks = (): void => {
+    if (reached !== null) keep(behind.looks().then(settles))
+  }
+  function settles(): void {
+    if (open.size === 0 && !behind.isBehind()) reached = furthest
   }
 
   async function arrived({ ack, type, body }: Envelope): Promise<void> {
@@ -84,40 +120,47 @@ export async function linkTo(on: On): Promise<ImLink> {
       rooms.push(...(page.channels ?? []).flatMap(({ id }) => (id === undefined ? [] : [id])))
       next = page.response_metadata?.next_cursor || undefined
     } while (next !== undefined)
+    for (const channel of rooms) yield* saidIn(channel, null, oldest)
     // What hangs on a message is not in the history of its room, so each thread that goes on is asked for.
-    const threads = (await on.goingOn()).flatMap(({ place, topic, sent }) =>
-      (topic === null ? sent.map(tsOf) : [topic]).map(ts => ({ channel: place, topic: ts })),
-    )
-    const asked = [...rooms.map(channel => ({ channel, topic: null })), ...threads]
-    for (const { channel, topic } of asked) {
-      const found: MessageEvent[] = []
-      let after: string | undefined
-      for (let page = 0; page < PAGES; page += 1) {
-        const at = {
-          channel,
-          oldest,
-          limit: PAGE,
-          ...(after === undefined ? {} : { cursor: after }),
-        }
-        const read =
-          topic === null
-            ? await reader.conversations.history(at)
-            : await reader.conversations.replies({ ...at, ts: topic })
-        found.push(...((read.messages ?? []) as MessageEvent[]))
-        after = read.response_metadata?.next_cursor || undefined
-        if (after === undefined) break
-      }
-      const since = found.filter(({ ts = '0' }) => Number(ts) > Number(oldest))
-      for (const event of since.toSorted((a, b) => Number(a.ts) - Number(b.ts)))
-        yield { channel, event }
-    }
+    for (const { place, topic, sent } of await on.goingOn())
+      for (const thread of topic === null ? sent.map(tsOf) : [topic])
+        yield* saidIn(place, thread, oldest)
   }
 
+  async function* saidIn(
+    channel: string,
+    topic: string | null,
+    oldest: string,
+  ): AsyncGenerator<Readonly<{ channel: string; event: MessageEvent }>> {
+    const found: MessageEvent[] = []
+    let after: string | undefined
+    do {
+      const at = {
+        channel,
+        oldest,
+        limit: PAGE,
+        ...(after === undefined ? {} : { cursor: after }),
+      }
+      const read = await (
+        topic === null
+          ? reader.conversations.history(at)
+          : reader.conversations.replies({ ...at, ts: topic })
+      ).catch(orGone)
+      if (read === null) return
+      found.push(...((read.messages ?? []) as MessageEvent[]))
+      after = read.response_metadata?.next_cursor || undefined
+    } while (after !== undefined)
+    const since = found.filter(({ ts = '0' }) => Number(ts) > Number(oldest))
+    for (const event of since.toSorted((a, b) => Number(a.ts) - Number(b.ts)))
+      yield { channel, event }
+  }
+
+  /** Rejects where anything could not be fetched or written down: then all of it is fetched again from the same place. */
   async function catchesUp(): Promise<void> {
-    if (cursor === null) return
-    const from = String(Math.max(0, Number(cursor) - OVERLAP_S))
+    if (reached === null) return
+    const from = String(Math.max(0, Number(reached) - OVERLAP_S))
     for await (const { channel, event } of said(from)) {
-      if (isClosing) return
+      if (isClosing) throw new Error('cut short')
       await takes(channel, event, event.ts ?? '0')
     }
   }
@@ -130,7 +173,7 @@ export async function linkTo(on: On): Promise<ImLink> {
   client.on('slack_event', (envelope: Envelope) => keep(arrived(envelope)))
   client.on('connected', () => {
     on.state('linked')
-    keep(catchesUp())
+    looks()
   })
   for (const gone of ['reconnecting', 'close'] as const)
     client.on(gone, () => {
@@ -151,6 +194,7 @@ export async function linkTo(on: On): Promise<ImLink> {
   let closing: Promise<void> | undefined
   const close = (): Promise<void> => {
     isClosing = true
+    stopping.abort()
     signal.removeEventListener('abort', closes)
     closing ??= client.disconnect().then(async () => {
       await Promise.allSettled(working)
@@ -166,7 +210,13 @@ export async function linkTo(on: On): Promise<ImLink> {
     await close()
     throw new LinkFault(faultOf(error, KEYS.app))
   }
+  // Whoever asked for it may be gone by now, and nobody would ever close it.
+  if (signal.aborted) {
+    await close()
+    throw new LinkFault({ kind: 'unreachable', what: null })
+  }
   // One that never listened before starts here: what is said from now on is not lost to a fall.
-  cursor ??= String(/* wall-clock: observation-time -- since when it listens */ Date.now() / 1_000)
-  return { cursor: () => cursor, close }
+  reached ??= String(/* wall-clock: observation-time -- since when it listens */ Date.now() / 1_000)
+  furthest ??= reached
+  return { cursor: () => reached, close }
 }

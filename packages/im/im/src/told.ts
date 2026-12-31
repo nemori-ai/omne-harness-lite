@@ -1,4 +1,4 @@
-import type { Exchange } from '@omne-harness/im-contract'
+import { isOutside, type Exchange } from '@omne-harness/im-contract'
 import type { Word } from './records.ts'
 
 /** Names and words come from outside: each stands in a field that says whose it is, and can end no field. */
@@ -14,11 +14,12 @@ function wordText({ from, at, kind, text, files, own }: Word): string {
   const attached = files.map(
     ({ name, type }) => `[attached, not shown: ${plain(name)}, ${plain(type)}]`,
   )
-  const said = [plain(text), ...attached].filter(Boolean).join('\n')
+  const said = [plain(text), ...attached].filter(Boolean).join('\n') || '[no text, not shown]'
   const who = own ? 'the user you work for' : attribute(from.name)
-  if (kind === 'withdrawn') return `<withdrawn by="${who}" at="${at}"/>`
+  const of = !own && isOutside(from.kind) ? ' company="outside"' : ''
+  if (kind === 'withdrawn') return `<withdrawn by="${who}"${of} at="${at}"/>`
   const tag = kind === 'edited' ? 'edited' : 'said'
-  return `<${tag} by="${who}" at="${at}">\n${said}\n</${tag}>`
+  return `<${tag} by="${who}"${of} at="${at}">\n${said}\n</${tag}>`
 }
 
 /** What a colleague said, as the agent reads it. */

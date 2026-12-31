@@ -47,7 +47,7 @@ export const exchangeOf = (more: Partial<Exchange> = {}): Exchange => ({
   home: { kind: 'work', session: SESSION },
   heard: 0,
   given: 0,
-  batch: 0,
+  batch: null,
   answered: 0,
   handing: null,
   noted: false,

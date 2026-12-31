@@ -1,10 +1,10 @@
 import type {
+  Group,
   HistoryAnswer,
   HistoryInput,
   PeopleAnswer,
   PeopleInput,
   Person,
-  Place,
   Self,
   Shown,
 } from '@omne-harness/im-contract'
@@ -87,14 +87,14 @@ async function everybody(reader: WebClient, self: Self): Promise<readonly Named[
   return people
 }
 
-async function rooms(reader: WebClient): Promise<readonly Place[]> {
+async function rooms(reader: WebClient): Promise<readonly Group[]> {
   const read = await reader.users.conversations({
     types: 'public_channel,private_channel',
     exclude_archived: true,
     limit: PAGE,
   })
-  return (read.channels ?? []).flatMap(({ id, name }) =>
-    id === undefined ? [] : [{ id, name: name ?? id, kind: 'group' as const }],
+  return (read.channels ?? []).flatMap(({ id, name, is_ext_shared: outside = false }) =>
+    id === undefined ? [] : [{ id, name: name ?? id, kind: 'group' as const, outside }],
   )
 }
 
@@ -118,7 +118,8 @@ async function meantBy(reader: WebClient, self: Self, id: string): Promise<Peopl
   }
   const room = (await reader.conversations.info({ channel: id }).catch(orNothing))?.channel
   const isGroup = room !== undefined && room.is_im !== true
-  const group = { id, name: room?.name ?? id, kind: 'group' } as const
+  const outside = room?.is_ext_shared === true
+  const group = { id, name: room?.name ?? id, kind: 'group', outside } as const
   return { kind: 'read', people: [], groups: isGroup ? [group] : [] }
 }
 

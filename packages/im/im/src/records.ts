@@ -15,7 +15,7 @@ export type Word = Readonly<{
   no: number
   kind: 'said' | 'edited' | 'withdrawn'
   of: string | null
-  from: Pick<Speaker, 'id' | 'name'>
+  from: Speaker
   /** The person themselves said it. */
   own: boolean
   meanwhile: boolean

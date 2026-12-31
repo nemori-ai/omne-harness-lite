@@ -58,7 +58,8 @@ export function createFates({ store, clock }: Pick<Deps, 'store' | 'clock'>, reg
       if (command === null) return null
       const written = await register.write(tenant, { ...command, sending })
       if (written === 'written') return { sending: { ...sending, text: next.text }, act }
-      if (written !== 'stale') return null
+      // Whether it stands is seen by reading it again.
+      if (written !== 'stale' && written !== 'unknown') return null
     }
     return null
   }

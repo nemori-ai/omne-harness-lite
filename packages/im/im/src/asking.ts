@@ -80,10 +80,13 @@ export function createAsking(
     if (note.kind !== 'read' || note.value.marks !== null) return
     const { mark: id, text, at: since, landed } = sending
     const to = { ...sending.to, topic: landed?.topic ?? sending.to.topic }
-    const answer = provider.about.carriesId
-      ? await provider.find({ ...access, id, text, to, since, byText: false })
-      : ({ kind: 'cannot' } as const)
-    const marks = answer.kind === 'found'
+    const reads = async (byText: boolean): Promise<boolean> => {
+      const found = await provider.find({ ...access, id, text, to, since, byText })
+      return found.kind === 'found' && found.id === landed?.id
+    }
+    const marks = provider.about.carriesId && (await reads(false))
+    // It is said not to come back only where the message itself was read.
+    if (!marks && provider.about.carriesId && !(await reads(true))) return
     await register.write(tenant, { account: { id: sending.account, note: { marks } } })
   }
 

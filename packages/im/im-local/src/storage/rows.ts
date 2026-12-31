@@ -88,6 +88,8 @@ export const sessionsOf = (port: SqlPort, home: string): readonly string[] =>
 
 /** How many messages of the assistant are told of: a thread hangs on one of the latest. */
 const LATEST = 5
+const UNSETTLED =
+  "SELECT 1 FROM im_sending WHERE due IS NOT NULL AND json_extract(sending, '$.exchange') = ? AND json_extract(sending, '$.state') IN ('sending', 'unknown') LIMIT 1"
 export function goingOn(port: SqlPort, account: string, place: string | null): readonly GoingOn[] {
   const at = "SELECT exchange FROM im_exchange WHERE account = ? AND state <> 'over'"
   const rows =
@@ -97,7 +99,14 @@ export function goingOn(port: SqlPort, account: string, place: string | null): r
   return rows.map(([row]) => {
     const exchange = parsed<Exchange>(row)
     const ours = `SELECT id FROM im_message WHERE exchange = ? AND ours = 1 ORDER BY at DESC LIMIT ${String(LATEST)}`
-    return { exchange, sent: texts(port.execute(ours, [exchange.id]).rows) }
+    return {
+      exchange,
+      sent: texts(port.execute(ours, [exchange.id]).rows),
+      isUnsettled:
+        exchange.topic === null &&
+        exchange.place.kind === 'group' &&
+        port.execute(UNSETTLED, [exchange.id]).rows.length > 0,
+    }
   })
 }
 

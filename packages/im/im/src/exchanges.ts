@@ -14,7 +14,6 @@ import type { Deps } from './deps.ts'
 import type { Register } from './register.ts'
 import { createSpeaking, exchangeIn } from './speaking.ts'
 import type { Owed } from './records.ts'
-import type { WriteCommand } from './command.ts'
 import type { PageMark } from './store.ts'
 import { endedWith } from './taking-down.ts'
 import type { ImSending } from './sending.ts'
@@ -40,8 +39,6 @@ export function createExchanges(
     eventFor: (now: Exchange) => Promise<ExchangeEvent | null>,
   ): Promise<ImOutcome<Exchange>> {
     type Moved = ImOutcome<Exchange>
-    const kept = await store.words(tenant, id)
-    if (kept.kind !== 'read') return UNAVAILABLE
     const answer = await register.change<Moved>(tenant, id, async now => {
       const event = await eventFor(now)
       if (event === null) return { answer: UNAVAILABLE }
@@ -50,11 +47,13 @@ export function createExchanges(
         return { answer: refused({ kind: 'barred', why: step.why, exchange: now }) }
       if (step.kind === 'stays') return { answer: done(now) }
       const { next, along } = step
-      const isEnding = next.state === 'over' || next.state === 'stopped'
-      const command: WriteCommand = isEnding
-        ? endedWith(now, next, along.tells as Owed['kind'] | null, kept.value, clock.now())
-        : { exchange: { ...next, handing: null } }
-      return { command, answer: done(next) }
+      // What is on its way to the session stays so: handed back, it goes as the same request and arrives once.
+      if (next.state !== 'over' && next.state !== 'stopped')
+        return { command: { exchange: next }, answer: done(next) }
+      const kept = await store.words(tenant, id)
+      if (kept.kind !== 'read') return { answer: UNAVAILABLE }
+      const tells = along.tells as Owed['kind'] | null
+      return { command: endedWith(now, next, tells, kept.value, clock.now()), answer: done(next) }
     })
     if (answer.kind !== 'read') return UNAVAILABLE
     return answer.value ?? refused({ kind: 'no-such-exchange', exchange: id })

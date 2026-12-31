@@ -32,6 +32,9 @@ export function createWorld() {
     accounts: [] as AccountInUse[],
     checked: { kind: 'ready', self: { id: 'bot', name: '助理', bot: 'b', team: null } } as Checked,
     connects: 'yes' as 'yes' | 'no',
+    /** What a check waits for before it answers. */
+    checking: Promise.resolve() as Promise<unknown>,
+    readable: true,
     placed: true,
     checks: 0,
     inUse: 0,
@@ -53,7 +56,7 @@ export function createWorld() {
     form: FORM,
     check() {
       script.checks += 1
-      return Promise.resolve(script.checked)
+      return script.checking.then(() => script.checked)
     },
     connect(on) {
       if (script.connects === 'no') return Promise.reject(new Error('no answer'))
@@ -107,7 +110,9 @@ export function createWorld() {
         any: () => state.accounts.length > 0,
         inUse() {
           state.inUse += 1
-          return Promise.resolve({ kind: 'read', value: state.accounts })
+          return Promise.resolve(
+            state.readable ? { kind: 'read', value: state.accounts } : { kind: 'unavailable' },
+          )
         },
         watch(_tenant, changed) {
           watchers.add(changed)

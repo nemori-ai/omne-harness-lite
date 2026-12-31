@@ -40,10 +40,11 @@ async function namedBy({ use, provider, access }: Used, target: Target): Promise
     const key = placeKey(use.account, place, id)
     return done({ place, from, key, lookup: key })
   }
-  const place = read.groups.find(each => each.id === id)
-  if (place === undefined) return refused({ kind: 'no-such-target', id })
+  const group = read.groups.find(each => each.id === id)
+  if (group === undefined) return refused({ kind: 'no-such-target', id })
+  const { outside, ...place } = group
   const key = placeKey(use.account, place, '')
-  return done({ place, from: { id: '', name: '', outside: false }, key, lookup: `${key}/asked` })
+  return done({ place, from: { id: '', name: '', outside }, key, lookup: `${key}/asked` })
 }
 
 export async function exchangeIn(
@@ -101,7 +102,7 @@ export function createSpeaking(
           topic: null,
           place: before.place.id === '' ? null : before.place,
         }
-        return { exchange: step.next, to, more: {} }
+        return { exchange: step.next, to, more: {}, unseen: false }
       }
     }
     const named = isGroup ? `${key}/asked/${encodeURIComponent(id)}` : key
@@ -112,6 +113,7 @@ export function createSpeaking(
       exchange,
       to: { person: isGroup ? null : from.id, topic: null, place: isGroup ? place : null },
       more: { keys: [named, lookup], expects: { key: lookup, exchange: before?.id ?? null } },
+      unseen: false,
     }
   }
 
@@ -121,10 +123,10 @@ export function createSpeaking(
     session: string,
     exchange: Exchange,
   ): Promise<boolean | null> {
-    const { batch, given, id } = exchange
-    if (batch === 0) return false
+    const { batch, id } = exchange
+    if (batch === null) return false
     const requests = (['message', 'notice'] as const).map(about =>
-      requestOf(id, batch, given, about),
+      requestOf(id, batch.from, batch.to, about),
     )
     const read = await talks.unread(tenant, session, requests).catch(() => UNAVAILABLE)
     return read.kind === 'read' ? read.value : null
@@ -146,15 +148,15 @@ export function createSpeaking(
     })
     if (written.length > provider.about.maxChars)
       return refused({ kind: 'too-long', max: provider.about.maxChars })
-    const unseen = await unseenIn(tenant, said.session, found.value)
-    if (unseen === null) return UNAVAILABLE
-    const draft: Draft = { id: said.id, session: said.session, text: written, unseen }
+    const draft: Draft = { id: said.id, session: said.session, text: written }
     return sending.sends(tenant, draft, used.value, async () => {
       const now = await exchangeIn(store, tenant, said.exchange)
       if (now.kind !== 'done') return now
+      const unseen = await unseenIn(tenant, said.session, now.value)
+      if (unseen === null) return UNAVAILABLE
       const { with: other, topic, place } = now.value
       const to = { person: other?.id ?? null, topic, place: place.id === '' ? null : place }
-      return { exchange: now.value, to, more: {} }
+      return { exchange: now.value, to, more: {}, unseen }
     })
   }
 
@@ -174,7 +176,7 @@ export function createSpeaking(
     const text = wholeText(said.text, { person: use.person, about: provider.about, introduced })
     if (text.length > provider.about.maxChars)
       return refused({ kind: 'too-long', max: provider.about.maxChars })
-    const draft: Draft = { id: said.id, session: said.session, text, unseen: false }
+    const draft: Draft = { id: said.id, session: said.session, text }
     return sending.sends(tenant, draft, used.value, () =>
       begun(tenant, use.account, named.value, said),
     )

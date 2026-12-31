@@ -14,7 +14,7 @@ const FIRST: Exchange = {
   home: { kind: 'work', session: 's' },
   heard: 0,
   given: 0,
-  batch: 0,
+  batch: null,
   answered: 0,
   handing: null,
   noted: false,

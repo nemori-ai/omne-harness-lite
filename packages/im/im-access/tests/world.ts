@@ -43,7 +43,7 @@ export const LI: Exchange = {
   home: { kind: 'work', session: 's-1' },
   heard: 1,
   given: 1,
-  batch: 1,
+  batch: { from: 1, to: 1 },
   answered: 1,
   handing: null,
   noted: false,

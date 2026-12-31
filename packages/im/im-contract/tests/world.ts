@@ -43,7 +43,7 @@ export const EXCHANGE: Exchange = {
   home: null,
   heard: 0,
   given: 0,
-  batch: 0,
+  batch: null,
   answered: 0,
   handing: null,
   noted: false,

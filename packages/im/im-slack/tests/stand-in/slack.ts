@@ -252,11 +252,11 @@ export async function startSlack(options: SlackOptions = {}) {
       return { ...answer, user: memberOf(answer.user) }
     if (method === 'users.list' && answer.members !== undefined)
       return { ...answer, members: (answer.members as Json[]).map(memberOf) }
+    const told = (channel: Json): Json => ({ ...channel, is_ext_shared: isShared(channel.name) })
     if (method === 'conversations.info' && answer.channel !== undefined)
-      return {
-        ...answer,
-        channel: { ...answer.channel, is_ext_shared: isShared(answer.channel.name) },
-      }
+      return { ...answer, channel: told(answer.channel) }
+    if (method === 'users.conversations' && answer.channels !== undefined)
+      return { ...answer, channels: (answer.channels as Json[]).map(told) }
     if (method === 'conversations.history' || method === 'conversations.replies') {
       const isAsked = String(args.include_all_metadata) === 'true' && !faults.hidesIds
       const messages = ((answer.messages ?? []) as Json[]).filter(
@@ -338,7 +338,8 @@ export async function startSlack(options: SlackOptions = {}) {
       const mine = ((listed.channels ?? []) as Json[]).filter(
         each => each.is_im === true || each.is_member !== false,
       )
-      return json({ ok: true, channels: mine, response_metadata: { next_cursor: '' } })
+      const answer = { ok: true, channels: mine, response_metadata: { next_cursor: '' } }
+      return json(dressed(method, args, answer))
     }
     const before =
       method === 'chat.update' || method === 'chat.delete' ? await textOf(token, parsed) : ''

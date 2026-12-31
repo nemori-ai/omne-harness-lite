@@ -79,7 +79,12 @@ const DOMAINS: readonly (readonly [string, MakesDomain, Shown])[] = [
     imDomain,
     {
       'keyed-by-segment': [step('asks', 'none'), step('goesOnTalking', 'next')],
-      'drops-what-comes-between': [step('asks', 'none'), step('answers', 'between')],
+      // What was heard a moment ago goes to the session at the next look, when nobody spoke for a little while.
+      'drops-what-comes-between': [
+        step('asks', 'none'),
+        step('answers', 'none'),
+        step('looks', 'between'),
+      ],
     },
   ],
   [

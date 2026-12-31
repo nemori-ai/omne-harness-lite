@@ -13,7 +13,12 @@ export type Owing = Readonly<{
   notices: readonly Owed[]
   next: string | null
 }>
-export type GoingOn = Readonly<{ exchange: Exchange; sent: readonly string[] }>
+/** `isUnsettled`: something said to a group may be there, and nobody knows yet: neither does anybody know the thread its answers hang on. */
+export type GoingOn = Readonly<{
+  exchange: Exchange
+  sent: readonly string[]
+  isUnsettled: boolean
+}>
 
 /** The last one of a page: two may have been touched at the same moment. */
 export type PageMark = Pick<Exchange, 'lastAt' | 'id'>
@@ -52,6 +57,6 @@ export interface ImStore {
   ): Promise<StoreRead<readonly Exchange[]>>
   owing(tenant: string, now: string): Promise<StoreRead<Owing>>
   write(tenant: string, command: WriteCommand): Promise<StoreAnswer<WriteResult>>
-  /** Lets go of the ids of messages nobody can send again. */
+  /** Lets go of the ids of messages nobody can send again, and of what became of ours. */
   forgets(tenant: string, before: string): Promise<StoreAnswer<number>>
 }

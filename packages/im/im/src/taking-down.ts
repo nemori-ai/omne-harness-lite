@@ -3,6 +3,9 @@ import type { WriteCommand } from './command.ts'
 import type { AccountInUse } from './ports.ts'
 import type { Owed, Word } from './records.ts'
 
+/** What somebody said, for the person to read: a file alone is said too. */
+const saidIn = ({ text, files }: Pick<Word, 'text' | 'files'>): string =>
+  [text, ...files.map(({ name }) => `［附件：${name}］`)].filter(Boolean).join('\n')
 const nameOf = ({ place, with: other }: Pick<Exchange, 'place' | 'with'>): string =>
   other?.name ?? place.name
 export const owedOf = (
@@ -32,7 +35,7 @@ export const opened = (
   home: { kind: 'reply', session: null },
   heard: 0,
   given: 0,
-  batch: 0,
+  batch: null,
   answered: 0,
   handing: null,
   noted: false,
@@ -51,7 +54,7 @@ const wordOf = (exchange: Exchange, account: string, heard: Heard): Word => ({
   no: exchange.heard + 1,
   kind: heard.kind,
   of: heard.of,
-  from: { id: heard.from.id, name: heard.from.name },
+  from: heard.from,
   own: false,
   meanwhile: exchange.state === 'taken',
   text: heard.text,
@@ -80,7 +83,7 @@ function told(
   exchange: Exchange,
   { use, heard }: Readonly<{ use: AccountInUse; heard: Heard }>,
 ): WriteCommand {
-  const about = { who: heard.from.name, text: heard.text, at: heard.at }
+  const about = { who: heard.from.name, text: saidIn(heard), at: heard.at }
   return {
     word: closed(exchange.id, use.account, heard),
     owes: [owedOf(what, `${use.account}/${heard.id}`, exchange, about)],
@@ -111,11 +114,12 @@ export function endedWith(
   before: Exchange,
   next: Exchange,
   tells: Owed['kind'] | null,
-  words: readonly Word[],
+  kept: readonly Word[],
   at: string,
 ): WriteCommand {
+  const words = kept.filter(({ kind }) => kind !== 'withdrawn')
   const who = [...new Set(words.map(({ from }) => from.name))].join('、')
-  const text = words.map(({ from, text: said }) => `${from.name}：${said}`).join('\n')
+  const text = words.map(word => `${word.from.name}：${saidIn(word)}`).join('\n')
   const heard = { ...next, given: next.heard, answered: next.heard, handing: null }
   return {
     exchange: heard,

@@ -25,10 +25,10 @@ export function createGiving(deps: Deps, register: Register, { stops }: Pick<Hea
       { about: 'message', words: words.filter(word => isMessage(word) && !word.meanwhile) },
       { about: 'notice', words: words.filter(word => !isMessage(word) || word.meanwhile) },
     ] as const
+    let isGiven = false
     for (const { about, words: some } of parts) {
-      const kept = some.filter(
-        ({ kind, text, of }) => text !== '' || (kind === 'withdrawn' && of !== null),
-      )
+      // What was taken back before anybody read it was never said.
+      const kept = some.filter(({ kind, of }) => kind !== 'withdrawn' || of !== null)
       if (kept.length === 0) continue
       const text = about === 'message' ? messageText(exchange, kept) : noticeText(exchange, kept)
       const request = requestOf(exchange.id, from, upTo, about)
@@ -37,12 +37,18 @@ export function createGiving(deps: Deps, register: Register, { stops }: Pick<Hea
         .catch(() => 'unknown' as const)
       if (sent === 'gone') return stops(tenant, exchange.id, 'archived')
       if (sent === 'unknown') return
+      isGiven = true
     }
     await register.change(tenant, exchange.id, async now =>
       now.handing === upTo
         ? {
             command: {
-              exchange: { ...now, given: upTo, batch: from, handing: null },
+              exchange: {
+                ...now,
+                given: upTo,
+                batch: isGiven ? { from, to: upTo } : now.batch,
+                handing: null,
+              },
               forgets: { exchange: now.id, upTo },
             },
             answer: null,
@@ -68,12 +74,11 @@ export function createGiving(deps: Deps, register: Register, { stops }: Pick<Hea
 
   /** Nobody spoke for days: it is over. */
   async function quiets(tenant: string, exchange: Exchange): Promise<void> {
-    const kept = await store.words(tenant, exchange.id)
-    if (kept.kind !== 'read') return
     await register.change(tenant, exchange.id, async now => {
       if (Date.parse(clock.now()) - Date.parse(now.lastAt) < limits.quietMs) return { answer: null }
       const step = stepOf(now, { kind: 'quiet' })
-      if (step.kind !== 'to') return { answer: null }
+      const kept = await store.words(tenant, exchange.id)
+      if (step.kind !== 'to' || kept.kind !== 'read') return { answer: null }
       const command = endedWith(now, step.next, step.along.tells, kept.value, clock.now())
       return { command, answer: null }
     })

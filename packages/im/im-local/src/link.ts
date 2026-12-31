@@ -63,6 +63,7 @@ export function createAccountLink(
     })
   }
   function triesLater(): void {
+    if (stop.signal.aborted) return
     const ms = Math.min(policy.againMs * 2 ** failed, policy.againAtMostMs)
     failed += 1
     again()
@@ -95,7 +96,9 @@ export function createAccountLink(
         now === 'out' ? im.hearing.removed(tenant, account, place) : Promise.resolve(),
       async goingOn() {
         const read = await im.goingOn(tenant, account)
-        if (read.kind !== 'read') throw new Error('what goes on cannot be read')
+        // Until it is known where the last word to a group went, neither is it which thread to ask for.
+        if (read.kind !== 'read' || read.value.some(({ isUnsettled }) => isUnsettled))
+          throw new Error('what goes on cannot be told yet')
         return read.value.map(({ exchange: { place, topic }, sent }) => ({
           place: place.id,
           topic,
@@ -139,12 +142,15 @@ export function createAccountLink(
     async close(): Promise<void> {
       again()
       tells()
-      const held = link
-      link = null
       stop.abort()
+      const held = link
       await held?.close()
       await working
-      const cursor = held?.cursor() ?? null
+      // It may have been on its way while this was called.
+      const last = link
+      link = null
+      if (last !== held) await last?.close()
+      const cursor = last?.cursor() ?? null
       if (cursor !== null) await im.notes(tenant, account, { cursor, standing: null })
     },
   }

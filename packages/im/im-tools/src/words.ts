@@ -35,7 +35,10 @@ export function foundText({ people, groups }: Found): string {
       ({ id, name, title, outside }) =>
         `- ${[quoted(name), title === null ? '' : quoted(title), outside ? 'outside the company' : '', `person ${id}`].filter(Boolean).join(', ')}`,
     ),
-    ...groups.map(({ id, name }) => `- ${quoted(`#${name}`)}, group ${id}`),
+    ...groups.map(
+      ({ id, name, outside }) =>
+        `- ${quoted(`#${name}`)}${outside ? ', people outside the company read it' : ''}, group ${id}`,
+    ),
   ]
   const names = people.map(({ name }) => name)
   const isShared = new Set(names).size < names.length

@@ -1,5 +1,6 @@
 import {
   clearToSend,
+  sendStep,
   sentLately,
   type Exchange,
   type ImOutcome,
@@ -20,11 +21,11 @@ export type Draft = Readonly<{
   id: string
   session: string
   text: string
-  /** The session had words of this exchange it had not read when it wrote. */
-  unseen: boolean
 }>
 export type Placing = Readonly<{
   exchange: Exchange
+  /** The session has words of this exchange, as it reads now, that it had not read when it wrote. */
+  unseen: boolean
   to: Sending['to']
   more: Pick<WriteCommand, 'keys' | 'expects'>
 }>
@@ -41,12 +42,13 @@ export function createSending(
   const { store, clock, limits, talks } = deps
   const going = new Map<string, Promise<ImOutcome<SentTo>>>()
 
-  async function outcomeOf(tenant: string, sending: Sending | null): Promise<ImOutcome<SentTo>> {
-    if (sending === null) return UNAVAILABLE
-    const read = await store.exchange(tenant, sending.exchange)
-    if (read.kind !== 'read' || read.value === null) return UNAVAILABLE
+  /** Rejects where the message may be there and nothing of it can be told: that is never answered as if nothing had been done. */
+  async function outcomeOf(tenant: string, sending: Sending): Promise<ImOutcome<SentTo>> {
     const { state, why } = sending
     if (state === 'refused') return refused({ kind: 'platform', reason: why ?? '' })
+    const read = await store.exchange(tenant, sending.exchange)
+    if (read.kind !== 'read' || read.value === null)
+      throw new Error('what became of a message cannot be read')
     const fate = state === 'sending' ? 'unknown' : state
     return done({ exchange: read.value, fate })
   }
@@ -63,17 +65,41 @@ export function createSending(
     return sending
   }
 
-  /** The platform never had it, so it may be given, if it would still be given now. */
-  async function givesAgain(tenant: string, sending: Sending, used: Used): Promise<Sending | null> {
-    const read = await store.exchange(tenant, sending.exchange)
-    if (read.kind !== 'read' || read.value === null) return null
-    const unseen = read.value.heard > sending.seen
-    const by = { session: sending.session, unseen, now: clock.now(), hourly: Infinity }
-    const clear = clearToSend(read.value, by)
-    const more = { at: clock.now(), due: later(clock.now(), limits.givenUpMs), why: clear }
-    const next = await moved(tenant, sending.id, { kind: 'give', clear }, more)
-    if (next === null) return null
-    return next.act === 'give' ? gives(tenant, next.sending, used) : next.sending
+  /** The platform never had it, so it may be given, if it would still be given now. It is written with the exchange it was judged on, so nothing comes in between. */
+  async function givesAgain(tenant: string, first: Sending, used: Used): Promise<Sending | null> {
+    let sending = first
+    for (let attempt = 0; attempt < register.attempts; attempt += 1) {
+      const read = await store.exchange(tenant, sending.exchange)
+      if (read.kind !== 'read' || read.value === null) return null
+      const unseen = read.value.heard > sending.seen
+      const by = { session: sending.session, unseen, now: clock.now(), hourly: Infinity }
+      const why = clearToSend(read.value, by)
+      const { id } = sending
+      if (why !== null)
+        return (await moved(tenant, id, { kind: 'give', clear: why }, { why }))?.sending ?? null
+      const { state, act } = sendStep(sending.state, { kind: 'give', clear: null })
+      if (act !== 'give' || state === null) return sending
+      const at = clock.now()
+      const next = { ...sending, state, at, due: later(at, limits.givenUpMs), why }
+      const written = await register.write(tenant, { exchange: read.value, sending: next })
+      if (written === 'written')
+        return gives(tenant, { ...next, revision: next.revision + 1 }, used)
+      if (written !== 'stale') return null
+      const now = await store.sending(tenant, id)
+      if (now.kind !== 'read' || now.value === null) return null
+      sending = now.value
+    }
+    return null
+  }
+
+  /** Gives what was just written down, and answers with what is known of it afterwards. */
+  async function sees(tenant: string, sending: Sending, used: Used): Promise<ImOutcome<SentTo>> {
+    const given = await givesOver(tenant, sending, used)
+    const looked = given?.state === 'unknown' ? ((await looks(tenant, given)) ?? given) : given
+    if (looked?.state === 'sent') await triesMarks(tenant, looked, used).catch(() => {})
+    if (looked !== null) return outcomeOf(tenant, looked)
+    const now = await store.sending(tenant, sending.id)
+    return outcomeOf(tenant, (now.kind === 'read' ? now.value : null) ?? sending)
   }
 
   async function begins(
@@ -82,14 +108,17 @@ export function createSending(
     used: Used,
     placed: () => Promise<Placing | ImOutcome<never>>,
   ): Promise<ImOutcome<SentTo>> {
+    const mark = deps.mark()
     for (let attempt = 0; attempt < register.attempts; attempt += 1) {
       const known = await store.sending(tenant, draft.id)
       if (known.kind !== 'read') return UNAVAILABLE
+      // Written by this very call, though the storage could not say so: nobody gave it yet.
+      if (known.value?.mark === mark) return sees(tenant, known.value, used)
       if (known.value !== null) return outcomeOf(tenant, known.value)
       const placing = await placed()
       if ('kind' in placing) return placing
-      const { exchange, to, more } = placing
-      const { session, unseen } = draft
+      const { exchange, to, more, unseen } = placing
+      const { session } = draft
       const now = clock.now()
       const why = clearToSend(exchange, { session, unseen, now, hourly: limits.hourly })
       if (why !== null) {
@@ -99,7 +128,7 @@ export function createSending(
       }
       const sending: Sending = {
         id: draft.id,
-        mark: deps.mark(),
+        mark,
         account: exchange.account,
         exchange: exchange.id,
         session,
@@ -117,12 +146,9 @@ export function createSending(
       const sentAt = [...sentLately(exchange.sentAt, now), now]
       const next = { ...exchange, sentAt, lastAt: now }
       const written = await register.write(tenant, { ...more, exchange: next, sending })
-      if (written === 'stale') continue
+      if (written === 'stale' || written === 'unknown') continue
       if (written !== 'written') return UNAVAILABLE
-      const given = await givesOver(tenant, { ...sending, revision: 1 }, used)
-      const settled = given?.state === 'unknown' ? ((await looks(tenant, given)) ?? given) : given
-      if (settled?.state === 'sent') await triesMarks(tenant, settled, used).catch(() => {})
-      return outcomeOf(tenant, settled)
+      return sees(tenant, { ...sending, revision: 1 }, used)
     }
     return UNAVAILABLE
   }

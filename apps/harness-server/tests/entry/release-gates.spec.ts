@@ -86,6 +86,11 @@ const EXPECTED: Readonly<
     ['track', 'auto', ['track']],
     ['submit', 'auto', ['submit']],
   ],
+  IM: [
+    ['start', 'ask', ['send']],
+    ['follow', 'ask', ['follow']],
+    ['look', 'auto', ['help', 'people', 'read']],
+  ],
   LongRun: [
     ['open', 'ask', ['open']],
     ['write', 'auto', ['record', 'done', 'wait']],
@@ -178,6 +183,7 @@ describe('the gates of the release tools', () => {
         'derive',
         'help',
       ],
+      IM: ['done'],
     })
     const catalog = releaseCatalog(release)
     for (const entry of release.manifest.entries) {

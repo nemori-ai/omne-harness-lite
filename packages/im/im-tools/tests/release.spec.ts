@@ -16,7 +16,7 @@ it('the card says to whom, what it answers and every word that will go, those th
   const { described } = await card('follow', { exchange: 'e', text: '行' })
   expect(described).toMatchObject({
     rows: [
-      { label: '发给', value: '#华东（公司外的人）' },
+      { label: '发给', value: '#华东（里面有公司外的人）' },
       { label: '在回', value: '明天行吗' },
       { label: '要说的', value: PREVIEW.text },
       { label: '发出去之后', value: '收不回来' },

@@ -16,6 +16,8 @@ export const LIMITS: ImLimits = {
 }
 export const TENANT = 't'
 export const GROUP = { id: 'g', name: '华东', kind: 'group' } as const
+/** People of another company read along in it. */
+export const SHARED = { id: 'x', name: '两家', kind: 'group' } as const
 /** Who there is; several are called the same. */
 const NAMES: Readonly<Record<string, string>> = {
   li: '小李',
@@ -57,8 +59,15 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
     mayLeave: true,
     talksAway: false,
   }
-  const hooks = { waits: (): Promise<unknown> => Promise.resolve() }
+  const hooks = {
+    waits: (): Promise<unknown> => Promise.resolve(),
+    said: (): Promise<unknown> => Promise.resolve(),
+    unread: (): Promise<unknown> => Promise.resolve(),
+  }
 
+  /** How many times in a row the platform does not find what is there. */
+  let hidden = 0
+  let onPosted = (): void => {}
   const provider: ImProvider = {
     about: {
       hearsUnaddressed: true,
@@ -84,13 +93,18 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
       const id = `own-${String(posted.length + 1)}`
       const topic = to.place?.kind === 'group' ? (to.topic ?? id) : null
       posted.push({ id, mark, place, topic, text })
+      onPosted()
       return fault === 'answer-lost'
         ? { kind: 'unknown', reason: 'no answer' }
         : { kind: 'sent', id, place, topic }
     },
     find({ id: mark, text, byText }) {
       if (flags.noHistory) return Promise.resolve({ kind: 'cannot' })
-      const found = posted.find(each =>
+      if (hidden > 0) {
+        hidden -= 1
+        return Promise.resolve({ kind: 'not-there' })
+      }
+      const found = posted.findLast(each =>
         byText ? each.text === text : !flags.hidesMarks && each.mark === mark,
       )
       return Promise.resolve(
@@ -103,7 +117,10 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
     people({ find }) {
       const id = 'id' in find ? find.id : ''
       const name = NAMES[id]
-      if (id === GROUP.id) return Promise.resolve({ kind: 'read', people: [], groups: [GROUP] })
+      if (id === GROUP.id)
+        return Promise.resolve({ kind: 'read', people: [], groups: [{ ...GROUP, outside: false }] })
+      if (id === SHARED.id)
+        return Promise.resolve({ kind: 'read', people: [], groups: [{ ...SHARED, outside: true }] })
       const person = { id, name: name ?? '', title: null, outside: id === 'guest' }
       return Promise.resolve({
         kind: 'read',
@@ -132,7 +149,11 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
       }
     const account = { account: 'a', platform: 'p', options: {}, keys: {}, person: '王宁' }
     const deps: Deps = {
-      store: { ...store, write: step(store.write) },
+      store: {
+        ...store,
+        exchange: (tenant, id) => store.exchange(tenant, id),
+        write: step(store.write),
+      },
       talks: {
         say: step(async (_tenant, { session, request, text, about }) => {
           if (flags.talksAway) return 'unknown'
@@ -141,10 +162,14 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
             inbox.set(request, { session, text, about })
             unread.add(request)
           }
+          await hooks.said()
           return 'sent'
         }),
-        unread: (_tenant, _session, requests) =>
-          Promise.resolve({ kind: 'read', value: requests.some(request => unread.has(request)) }),
+        async unread(_tenant, _session, requests) {
+          const value = requests.some(request => unread.has(request))
+          await hooks.unread()
+          return { kind: 'read', value }
+        },
         stands: (_tenant, session) =>
           Promise.resolve({ kind: 'read', value: archived.has(session) ? 'archived' : 'open' }),
       },
@@ -194,6 +219,17 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
     inbox,
     hooks,
     starts,
+    hidesNext(times: number) {
+      hidden = times
+      return {
+        shows() {
+          hidden = 0
+        },
+      }
+    },
+    posts(does: () => void) {
+      onPosted = does
+    },
     now: () => new Date(now).toISOString(),
     passes(ms: number) {
       now += ms

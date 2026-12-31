@@ -30,6 +30,9 @@ export function holdTenant(deps: TenantDeps, tenant: string) {
   const links = new Map<string, Linked>()
   let isStopped = false
   let cancel = (): void => {}
+  let again = (): void => {}
+  /** Something was linked here, so something may still be owed, even where nothing is linked any more. */
+  let mayOwe = false
   let working: Promise<void> = Promise.resolve()
   let isLooking = false
   let isAsked = false
@@ -38,7 +41,12 @@ export function holdTenant(deps: TenantDeps, tenant: string) {
   async function relinks(): Promise<void> {
     if (!accounts.any(tenant) && links.size === 0) return
     const read = await accounts.inUse(tenant)
-    if (read.kind !== 'read' || isStopped) return
+    if (isStopped) return
+    again()
+    if (read.kind !== 'read') {
+      again = timers.after(deps.policy.againMs, changed)
+      return
+    }
     const wanted = new Map(read.value.map(use => [use.account, use]))
     const of = Map.groupBy(read.value, ({ platform }) => platform)
     const isAlone = ({ platform }: AccountInUse): boolean => of.get(platform)?.length === 1
@@ -61,6 +69,7 @@ export function holdTenant(deps: TenantDeps, tenant: string) {
           ? createAccountLink(deps, tenant, use, provider)
           : null
       links.set(account, { print: marked(use), provider, link })
+      mayOwe = true
       if (link !== null) continue
       const state = isAlone(use) ? 'fault' : 'collides'
       const faults = isAlone(use) ? [{ kind: 'taken-away', what: use.platform } as const] : []
@@ -70,8 +79,9 @@ export function holdTenant(deps: TenantDeps, tenant: string) {
   }
 
   async function looks(): Promise<void> {
-    if (links.size === 0) return
+    if (!mayOwe) return
     const next = await im.reconcile(tenant)
+    if (next === null) mayOwe = links.size > 0
     const now = Date.parse(clock.now())
     if (now - tidied > DAY_MS) {
       tidied = now
@@ -109,6 +119,7 @@ export function holdTenant(deps: TenantDeps, tenant: string) {
       isStopped = true
       unwatch()
       cancel()
+      again()
       await working
       await Promise.all([...links.values()].map(({ link }) => link?.close()))
       links.clear()

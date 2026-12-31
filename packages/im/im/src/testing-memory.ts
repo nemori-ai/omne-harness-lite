@@ -136,6 +136,13 @@ export function createMemoryImStore(): ImStore & Readonly<{ tenant(name: string)
                 ? [(JSON.parse(key) as string[])[1] ?? '']
                 : [],
             ),
+            isUnsettled:
+              exchange.topic === null &&
+              exchange.place.kind === 'group' &&
+              [...tenant(name).sendings.values()].some(
+                ({ exchange: id, state }) =>
+                  id === exchange.id && (state === 'sending' || state === 'unknown'),
+              ),
           })),
       ),
     page: (name, before, limit) =>
@@ -181,6 +188,9 @@ export function createMemoryImStore(): ImStore & Readonly<{ tenant(name: string)
       const { marks } = tenant(name)
       const old = [...marks].filter(([, mark]) => mark.word === null && mark.at < before)
       for (const [key] of old) marks.delete(key)
+      const { sendings } = tenant(name)
+      for (const { id, due, at: since } of sendings.values())
+        if (due === null && since < before) sendings.delete(id)
       return Promise.resolve({ kind: 'committed', value: old.length })
     },
   }

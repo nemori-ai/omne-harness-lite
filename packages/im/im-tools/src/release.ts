@@ -43,7 +43,10 @@ const cut = (text: string): string => {
     ? text
     : `${letters.slice(0, SHOWN).join('')}…（共 ${String(letters.length)} 字）`
 }
-const whom = ({ to, outside }: Preview): string => (outside ? `${to}（公司外的人）` : to)
+const whom = ({ to, outside }: Preview): string => {
+  if (!outside) return to
+  return to.startsWith('#') ? `${to}（里面有公司外的人）` : `${to}（公司外的人）`
+}
 
 /** The person reads whom it goes to, what it answers, and every word that will go. Where that cannot be told, there is no card to allow. */
 export const describeMessage: ToolReleaseDescriber<ImArguments> = async asked => {

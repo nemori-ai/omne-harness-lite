@@ -26,10 +26,12 @@ describe('a message', () => {
     },
   )
 
-  it('whose end is lost is asked after with the same call, never as a new one', async () => {
+  it('whose end is lost is looked for before anything is sent again: another call would be another message', async () => {
     const { run, script } = world()
     script['send'] = new Error('the register went away')
-    expect(await run('send', LI)).toMatchObject({ failure: { kind: 'resend' } })
+    expect(await run('send', LI)).toMatchObject({
+      failure: { kind: 'unknown', look: 'IM read' },
+    })
   })
 
   it('acts for nobody of another tenant, and says so while the IM is away', async () => {

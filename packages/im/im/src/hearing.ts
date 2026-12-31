@@ -42,7 +42,12 @@ export function createHearing(deps: Deps, register: Register) {
       const id = closed(exchange.id, account, heard)
       return {
         exchange,
-        rewords: { ...kept, text, kind: heard.kind === 'withdrawn' ? 'withdrawn' : 'said' },
+        rewords: {
+          ...kept,
+          text,
+          files: heard.kind === 'withdrawn' ? [] : heard.files,
+          kind: heard.kind === 'withdrawn' ? 'withdrawn' : 'said',
+        },
         word: id,
       }
     }
@@ -88,6 +93,10 @@ export function createHearing(deps: Deps, register: Register) {
     first: string,
   ): Promise<WriteCommand | null> {
     if (isKnown || heard.from.id === self || heard.from.kind === 'bot') return null
+    const age = Date.parse(clock.now()) - Date.parse(heard.at)
+    // Of what is older than the ids that are kept, nobody can tell whether it was taken down.
+    if (age > limits.keptMs) return null
+    if (exchange === null && (await mayAnswerUs(tenant, use.account, heard))) throw new NotTaken()
     const key = quoted ?? first
     const at = exchange ?? opened(key, use.account, heard)
     const brief = await briefs.covers(tenant, at)
@@ -95,7 +104,7 @@ export function createHearing(deps: Deps, register: Register) {
     const dispatch = dispatchOf({
       heard,
       speaker: heard.from.kind,
-      late: Date.parse(clock.now()) - Date.parse(heard.at) > limits.lateMs,
+      late: age > limits.lateMs,
       known: null,
       word: null,
       exchange,
@@ -109,6 +118,18 @@ export function createHearing(deps: Deps, register: Register) {
     return commandOf(dispatch, at, heard, use)
   }
 
+  /** It hangs on a thread nobody knows, in a group where something of ours may have opened one: until that is known, it cannot be told whose it is. */
+  async function mayAnswerUs(
+    tenant: string,
+    account: string,
+    { place, topic }: Heard,
+  ): Promise<boolean> {
+    if (topic === null || place.kind !== 'group') return false
+    const read = await store.goingOn(tenant, account, place.id)
+    if (read.kind !== 'read') throw new NotTaken()
+    return read.value.some(({ isUnsettled }) => isUnsettled)
+  }
+
   async function removed(tenant: string, account: string, place: string): Promise<void> {
     const read = await store.goingOn(tenant, account, place)
     if (read.kind !== 'read') throw new NotTaken()
@@ -116,13 +137,13 @@ export function createHearing(deps: Deps, register: Register) {
   }
 
   async function stops(tenant: string, id: string, why: StopReason): Promise<void> {
-    const kept = await store.words(tenant, id)
-    const words = kept.kind === 'read' ? kept.value.filter(({ text }) => text !== '') : []
     const answer = await register.change(tenant, id, async now => {
       const step = stepOf(now, { kind: 'stop', why })
       if (step.kind !== 'to') return { answer: null }
+      const kept = await store.words(tenant, id)
+      if (kept.kind !== 'read') throw new NotTaken()
       return {
-        command: endedWith(now, step.next, step.along.tells, words, clock.now()),
+        command: endedWith(now, step.next, step.along.tells, kept.value, clock.now()),
         answer: null,
       }
     })

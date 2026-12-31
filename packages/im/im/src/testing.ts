@@ -2,7 +2,7 @@ import type { Exchange } from '@omne-harness/im-contract'
 import { opened } from './taking-down.ts'
 import type { Owed, Sending, Word } from './records.ts'
 import type { WriteCommand } from './command.ts'
-import type { ImStore } from './store.ts'
+import type { GoingOn, ImStore } from './store.ts'
 
 export { createMemoryImStore } from './testing-memory.ts'
 
@@ -30,7 +30,7 @@ export const wordOf = (
   no,
   kind: 'said',
   of: null,
-  from: { id: 'u', name: 'u' },
+  from: { id: 'u', name: 'u', kind: 'colleague' },
   own: false,
   meanwhile: false,
   text: id,
@@ -249,8 +249,13 @@ export const imStoreConformance: readonly Case[] = [
           (await value(store.goingOn(T, 'a', place))) as {
             exchange: Exchange
             sent: readonly string[]
+            isUnsettled: boolean
           }[]
-        ).map(({ exchange, sent }) => [exchange.id, ...sent])
+        ).map(({ exchange, sent, isUnsettled }) => [
+          exchange.id,
+          ...sent,
+          ...(isUnsettled ? ['unsettled'] : []),
+        ])
       return [
         ids(await value(store.answeredBy(T, 's'))),
         await value(store.sessions(T, 'work')),
@@ -262,6 +267,39 @@ export const imStoreConformance: readonly Case[] = [
       ]
     },
     is: [['e', 'g'], ['s'], ['r'], [['e', 'own'], ['f']], [], ['f', 'e'], ['g']],
+  },
+  {
+    name: 'a word to a group is unsettled while nobody knows its fate, and a private one never is',
+    async run(store) {
+      const states = async (state: Sending['state'], due: string | null) => {
+        const { revision = 0 } =
+          ((await value(store.sending(T, 's1'))) as Sending | null) ?? ({} as Partial<Sending>)
+        await result(store, { sending: sendingOf('s1', 'g', { state, due, revision }) })
+        const all = (await value(store.goingOn(T, 'a', null))) as readonly GoingOn[]
+        return all.map(({ exchange, isUnsettled }) => `${exchange.id}: ${String(isUnsettled)}`)
+      }
+      const place = { id: 'h', name: 'h', kind: 'group' } as const
+      await result(
+        store,
+        { exchange: exchangeOf('g', { place, topic: null }) },
+        {
+          exchange: exchangeOf('p', { place: { ...place, kind: 'private' }, topic: null }),
+          sending: sendingOf('s2', 'p', { state: 'unknown', due: AT }),
+        },
+      )
+      return [
+        await states('waiting', AT),
+        await states('sending', AT),
+        await states('unknown', AT),
+        await states('unsure', null),
+      ]
+    },
+    is: [
+      ['g: false', 'p: false'],
+      ['g: true', 'p: false'],
+      ['g: true', 'p: false'],
+      ['g: false', 'p: false'],
+    ],
   },
   {
     name: 'an account remembers what it was told, a part at a time',
@@ -289,16 +327,27 @@ export const imStoreConformance: readonly Case[] = [
         { word: wordOf('m2', 'e', 2) },
         { word: wordOf('m3', 'e', 3, { at: LATER }) },
         { forgets: { exchange: 'e', upTo: 1 } },
+        { sending: sendingOf('old', 'e', { state: 'sent', due: null }) },
+        { sending: sendingOf('owed', 'e', { state: 'unknown', due: AT }) },
+        { sending: sendingOf('new', 'e', { state: 'sent', due: null, at: LATER }) },
       )
       await store.forgets(T, LATER)
+      const kept = async (id: string) => (await value(store.sending(T, id))) !== null
       const known = async (id: string) =>
         (
           (await value(store.heeds(T, { account: 'a', id, keys: [], quotes: null }))) as {
             isKnown: boolean
           }
         ).isKnown
-      return [await known('m1'), await known('m2'), await known('m3')]
+      return [
+        await known('m1'),
+        await known('m2'),
+        await known('m3'),
+        await kept('old'),
+        await kept('owed'),
+        await kept('new'),
+      ]
     },
-    is: [false, true, true],
+    is: [false, true, true, false, true, true],
   },
 ]
