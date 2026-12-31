@@ -193,11 +193,17 @@ describe('根上的分层定义', () => {
       ],
       exclude: [...VITEST_DEFAULT_EXCLUDE, ARCHIVE_EXCLUDE],
       testTimeout: FAST_TEST_TIMEOUT_MS,
+      hookTimeout: SLOW_TEST_TIMEOUT_MS,
       typecheck: { exclude: [...VITEST_DEFAULT_EXCLUDE, ARCHIVE_EXCLUDE] },
       setupFiles: [],
     })
     expect(FAST_TEST_TIMEOUT_MS).toBe(15_000)
     expect(testTiers('test', {}, REPOSITORY, PLAIN)).toEqual(tiers)
+  })
+
+  it('准备与收尾的时限跟着这一层的用例走，不用 vitest 缺省的 10 秒', () => {
+    expect(testTiers('fast', {}, REPOSITORY, PLAIN).hookTimeout).toBe(FAST_TEST_TIMEOUT_MS)
+    expect(testTiers('slow', {}, REPOSITORY, PLAIN).hookTimeout).toBe(SLOW_TEST_TIMEOUT_MS)
   })
 
   it('快层滤掉 slow，慢层只留 slow；两层都允许一个测试也不剩、都开 preParse', () => {
