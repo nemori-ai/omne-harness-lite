@@ -187,7 +187,7 @@ export const writtenCommands = (script: string): readonly WrittenCommand[] | und
 
 type Standing = Readonly<{ cwd: string | undefined; isSure: boolean }>
 const UNTOLD: Standing = Object.freeze({ cwd: undefined, isSure: true })
-const MOVES = new Set(['cd', 'pushd', 'popd'])
+export const MOVES = new Set(['cd', 'pushd', 'popd'])
 
 const DEVICES = new Set([
   '/dev/null',
@@ -236,7 +236,7 @@ export type PlacedCommand = Readonly<{
 /** The simple commands of a POSIX script, each with the directory it runs in. Undefined: it uses what this does not read. */
 export function placedCommands(
   script: string,
-  from: string,
+  from: string | undefined,
   home: string | undefined,
 ): readonly PlacedCommand[] | undefined {
   const commands = simpleCommands(script)

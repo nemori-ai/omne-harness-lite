@@ -134,7 +134,7 @@ export async function runsWhat(
   home: string | undefined,
   read: ReadText,
 ): Promise<RunsWhat> {
-  const runs = scriptsRunBy(script, from, home) ?? []
+  const runs = scriptsRunBy(script, from, home)
   const first = await Promise.all(runs.map(run => scriptOf(run, read)))
   const found = first.filter(each => each !== null)
   // An entry of a package mostly runs a file in turn: that one is what does the work.
@@ -142,7 +142,7 @@ export async function runsWhat(
     const text = run.kind === 'package' ? first[at]?.text : null
     const lines = text?.replaceAll(/^\w[\w:-]*: /gmu, '')
     return typeof lines === 'string' && run.kind === 'package' && run.cwd !== null
-      ? (scriptsRunBy(lines, run.cwd, home) ?? []).filter(each => each.kind === 'file')
+      ? scriptsRunBy(lines, run.cwd, home).filter(each => each.kind === 'file')
       : []
   })
   found.push(...(await Promise.all(nested.map(run => scriptOf(run, read)))).filter(x => x !== null))

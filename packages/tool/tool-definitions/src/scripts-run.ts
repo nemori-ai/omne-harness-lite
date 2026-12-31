@@ -1,4 +1,5 @@
-import { pathIn, placedCommands, type PlacedCommand } from './shell-precheck.ts'
+import { nestedIn } from './shell-nested.ts'
+import { MOVES, pathIn, placedCommands, type PlacedCommand } from './shell-precheck.ts'
 import type { Written } from './shell-writes.ts'
 import { nameOf, startedBy } from './tests-run.ts'
 
@@ -109,6 +110,7 @@ function makeRun(rest: Words, at: At): ScriptRun {
 function runIn({ words, cwd }: PlacedCommand, home: string | undefined): readonly ScriptRun[] {
   const [program = '', ...rest] = bare(words)
   const at = { cwd, home }
+  if (program === null) return [fileRun(null, at)]
   const name = nameOf(program)
   if (program === '.' || name === 'source') return rest.length === 0 ? [] : [fileRun(rest[0]!, at)]
   if (SHELLS.test(name)) {
@@ -136,22 +138,50 @@ function runIn({ words, cwd }: PlacedCommand, home: string | undefined): readonl
   return program?.includes('/') === true && !INSTALLED.test(program) ? [fileRun(program, at)] : []
 }
 
-/** The scripts a POSIX command line runs, as far as a program can tell from its words. Undefined: it uses what this does not read. */
-export const scriptsRunBy = (
-  script: string,
-  from: string,
-  home?: string,
-): readonly ScriptRun[] | undefined =>
-  placedCommands(script, from, home)?.flatMap(command => runIn(command, home))
+type Read = Readonly<{ commands: readonly PlacedCommand[]; isWhole: boolean }>
+const UNREAD: Read = { commands: [], isWhole: false }
+
+/** Every command of a line, those inside of others too: what is read of it, and whether that is all. */
+function commandsOf(script: string, from: string | undefined, home: string | undefined): Read {
+  const nested = nestedIn(script)
+  const own = nested === undefined ? undefined : placedCommands(nested.plain, from, home)
+  if (nested === undefined || own === undefined) return UNREAD
+  // Where a line moves, one inside of another may stand before or after that.
+  const there = own.some(({ words: [name] }) => MOVES.has(name ?? '')) ? undefined : from
+  const inner = nested.inner.map(each => commandsOf(each, there, home))
+  return {
+    commands: [...own, ...inner.flatMap(({ commands }) => commands)],
+    isWhole: inner.every(({ isWhole }) => isWhole),
+  }
+}
+
+const LOOKS_LIKE_ONE =
+  /(?:^|[\s;&|(`/])(?:(?:ba|z|da|k)?sh|source|python3?|node|bun|deno|tsx|ruby|perl|php|osascript)\s+(?!-\w*[cep]\b|-\s|<)\S|(?:^|[\s;&|(`])(?:npm|pnpm|yarn|make|gmake|just|\.)\s+\S|(?:^|[;&|(`)])\s*\.{0,2}~?\/\S/u
+const UNTOLD: ScriptRun = {
+  kind: 'file',
+  named: '(what this line runs could not be told)',
+  path: null,
+}
+
+/** The scripts a POSIX command line runs, as far as a program can tell from its words; where it cannot, that it may run one. */
+export function scriptsRunBy(script: string, from: string, home?: string): readonly ScriptRun[] {
+  const { commands, isWhole } = commandsOf(script, from, home)
+  const runs = commands.flatMap(command => runIn(command, home))
+  return isWhole || !LOOKS_LIKE_ONE.test(script) ? runs : [...runs, UNTOLD]
+}
 
 const GIT_VALUED = /^(?:-C|-c|--git-dir|--work-tree|--namespace)$/u
 const PUSH_VALUED = /^(?:-o|--push-option|--receive-pack|--exec|--repo|--upload-pack|--depth|-j)$/u
 const GOES_OUT = new Set(['push', 'fetch', 'pull', 'ls-remote'])
 const IS_ADDRESS = /[:/]/u
 
+const UNREAD_GIT =
+  /\bgit\b[^;&|\n]*?\b(?:push|fetch|pull|ls-remote)\b((?:\s+-\S+)*)(?:\s+([\w.-]+))?/gu
+
 /** The remotes the `git` commands of a line go to by a name. One written as an address is there to be read anyway. */
-export const remotesUsedBy = (script: string, from: string, home?: string): readonly RemoteUsed[] =>
-  (placedCommands(script, from, home) ?? []).flatMap(({ words, cwd }): readonly RemoteUsed[] => {
+export function remotesUsedBy(script: string, from: string, home?: string): readonly RemoteUsed[] {
+  const { commands, isWhole } = commandsOf(script, from, home)
+  const used = commands.flatMap(({ words, cwd }): readonly RemoteUsed[] => {
     const [program, ...rest] = bare(words)
     if (nameOf(program) !== 'git') return []
     const verb = operand(rest, GIT_VALUED)
@@ -160,3 +190,6 @@ export const remotesUsedBy = (script: string, from: string, home?: string): read
     if (name !== null && IS_ADDRESS.test(name)) return []
     return [{ name, cwd: movedBy(rest, /^-C$/u, { cwd, home }) }]
   })
+  if (isWhole || used.length > 0) return used
+  return [...script.matchAll(UNREAD_GIT)].map(([, , name]) => ({ name: name ?? null, cwd: null }))
+}

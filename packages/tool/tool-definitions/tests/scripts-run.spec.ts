@@ -60,8 +60,45 @@ describe('the scripts a command line runs', () => {
     expect(scriptsRunBy(script, '/w')).toEqual([])
   })
 
-  it('are not known where the line uses what this does not read', () => {
-    expect(scriptsRunBy('./$(cat name).sh', '/w')).toBeUndefined()
+  it.each([
+    ['bash a.sh && echo "at $(date)"', [file('a.sh')]],
+    ['x=$(bash a.sh); echo "$x"', [file('a.sh')]],
+    ['echo "`sh a.sh`"', [file('a.sh')]],
+    ['echo "$(echo "$(sh a.sh)")" && sh b.sh', [file('b.sh'), file('a.sh')]],
+    ['(cd ops && sh a.sh); sh b.sh', [file('b.sh'), file('a.sh', '/w/ops/a.sh')]],
+    ['cd ops && x=$(sh a.sh)', [file('a.sh', null)]],
+    ['{ sh a.sh; } > out', [file('a.sh')]],
+    ['f() { sh a.sh; }; f', [file('a.sh')]],
+    ['diff <(sh a.sh) b', [file('a.sh')]],
+    ['echo $((1 + 2)) && sh a.sh', [file('a.sh')]],
+    ["cat > b.md <<'E'\nrun $(sh no.sh) or sh no.sh )\nE\nsh a.sh", [file('a.sh')]],
+    ['cat <<-E\n\t$(sh a.sh)\n\tE', [file('a.sh')]],
+    ['bash <<E\nsh a.sh\nE', [file('a.sh')]],
+    ["python3 - <<'E'\nprint('sh a.sh')\nE", []],
+    ['./$(cat name).sh', [file('(a name worked out as it runs)', null)]],
+    ["echo '$(sh no.sh) (sh no.sh)' \\$x", []],
+    ['D=$HOME/x P="a $B/c" && ls', []],
+    ['A="x y $(sh a.sh)" sh b.sh', [file('b.sh'), file('a.sh')]],
+    ["sh a.sh # don't", [file('a.sh')]],
+    ['git log --format="%h (%an)"', []],
+  ])('are found where one command stands in another: %s', (line, runs) => {
+    expect(scriptsRunBy(line, '/w', '/home/me')).toEqual(runs)
+  })
+
+  const UNTOLD = [file('(what this line runs could not be told)', null)]
+  it.each([
+    'case $x in a) sh a.sh;; esac',
+    'case $x in a) ./a;; esac',
+    'case $x in a) npm run a;; esac',
+    'echo $(sh a.sh',
+    'cat <<E; sh a.sh\nno end',
+  ])('are told as not known where the line is not read and looks as if it runs one: %s', line => {
+    expect(scriptsRunBy(line, '/w', '/home/me')).toEqual(UNTOLD)
+  })
+
+  it('are none where the line is not read and nothing in it looks like one', () => {
+    for (const line of ['case $x in a) ls;; esac', "case $x in a) python3 -c 'x';; esac"])
+      expect(scriptsRunBy(line, '/w', '/home/me')).toEqual([])
   })
 })
 
@@ -75,4 +112,14 @@ it('the remotes git goes to by a name, each with the directory it is looked up i
   ])
   expect(used('git push git@github.com:me/x.git main')).toEqual([])
   expect(used('$(x)')).toEqual([])
+})
+
+it('the remotes of a line that is not read are named, and where they stand is not known', () => {
+  const inner = 'git push origin a && test "$(git rev-parse a)" = b'
+  expect(remotesUsedBy(inner, '/w', '/home/me')).toEqual([{ name: 'origin', cwd: '/w' }])
+  const line = 'case $x in a) git push -u evil a;; b) git fetch;; esac'
+  expect(remotesUsedBy(line, '/w', '/home/me')).toEqual([
+    { name: 'evil', cwd: null },
+    { name: null, cwd: null },
+  ])
 })
