@@ -1,7 +1,14 @@
 import { readOffice } from '@omne-harness/office-files'
 import { unzipSync, zipSync } from 'fflate'
 import { expect, it } from 'vitest'
-import { document, packed, paragraph, relations, sheetXml, workbook } from './made-files.ts'
+import {
+  document,
+  packed,
+  paragraph,
+  relations,
+  sheetXml,
+  workbook,
+} from '@omne-harness/office-files/testing'
 import { LIMITS } from './said.ts'
 
 const answer = (bytes: Uint8Array, limits = LIMITS) => {

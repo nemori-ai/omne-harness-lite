@@ -1,6 +1,5 @@
 import type { OfficeKind } from './package.ts'
 
-/** One line of what a file says, and the place it stands at. */
 export type Line = Readonly<{ at: string; text: string }>
 
 /** One sheet, one heading and what is under it, or one slide. */
@@ -8,7 +7,6 @@ export type Section = Readonly<{ at: string; lines: readonly Line[] }>
 
 export type Unread = Readonly<{ what: string; count: number }>
 
-/** All that a file says. */
 export type Reading = Readonly<{
   kind: OfficeKind
   hasMacros: boolean
@@ -17,7 +15,6 @@ export type Reading = Readonly<{
   unread: readonly Unread[]
 }>
 
-/** The lines there is room for, and how many of each section are left out. */
 export type Page = Readonly<{
   lines: readonly Line[]
   left: readonly Readonly<{ at: string; lines: number }>[]
@@ -28,6 +25,9 @@ const NAMES: Readonly<Record<OfficeKind, string>> = {
   excel: 'Excel workbook',
   powerpoint: 'PowerPoint presentation',
 }
+
+const HOW_TO_READ_ON =
+  '[to read them, look through the file by its content, or take the file apart with code]'
 
 export const written = ({ at, text }: Line): string => (at === '' ? text : `${at}\t${text}`)
 
@@ -66,7 +66,6 @@ export function pageOf({ sections }: Pick<Reading, 'sections'>, room = Infinity)
   return { lines, left }
 }
 
-/** What a file says as one text, with what is not in it named at its end. */
 export function readingText(reading: Reading, room = Infinity): string {
   const { lines, left } = pageOf(reading, room)
   return [
@@ -76,6 +75,7 @@ export function readingText(reading: Reading, room = Infinity): string {
       ({ at, lines: count }) =>
         `[${String(count)} more lines in ${at === '' ? 'the file' : at} are not shown]`,
     ),
+    ...(left.length === 0 ? [] : [HOW_TO_READ_ON]),
     ...(reading.unread.length === 0
       ? []
       : [
@@ -87,7 +87,6 @@ export function readingText(reading: Reading, room = Infinity): string {
 /** What a file says is longer than is told here: a small file can name one long text from every cell. */
 export class TooMuchSaid extends Error {}
 
-/** Keeps the lines of a file, as many characters of them as there is room for in all. */
 export function linesWithin(room: number) {
   let used = 0
   return (line: Line): Line => {
@@ -97,7 +96,6 @@ export function linesWithin(room: number) {
   }
 }
 
-/** Counts what was met and not read. */
 export function unreadCounts() {
   const counts = new Map<string, number>()
   return {
@@ -109,40 +107,3 @@ export function unreadCounts() {
 
 /** One line of a text: breaks and runs of blanks become one blank. */
 export const oneLine = (text: string): string => text.replace(/\s+/gu, ' ').trim()
-
-export function columnNumber(letters: string): number {
-  let number = 0
-  for (const letter of letters) number = number * 26 + letter.charCodeAt(0) - 64
-  return number
-}
-
-export function columnLetters(number: number): string {
-  let letters = ''
-  for (let rest = number; rest > 0; rest = Math.floor((rest - 1) / 26))
-    letters = String.fromCharCode(65 + ((rest - 1) % 26)) + letters
-  return letters
-}
-
-const GAP_SHOWN = 3
-
-/** One row of a table as one line, from its first cell that holds something to its last. A wide gap names the column after it. */
-export function rowLine(
-  table: string,
-  row: number,
-  cells: readonly Readonly<{ column: number; text: string }>[],
-): Line | undefined {
-  const [first] = cells
-  const last = cells.at(-1)
-  if (first === undefined || last === undefined) return undefined
-  const values: string[] = []
-  let next = first.column
-  for (const { column, text } of cells) {
-    if (column - next > GAP_SHOWN) values.push(`(${columnLetters(column)})`)
-    else for (; next < column; next += 1) values.push('')
-    values.push(text)
-    next = column + 1
-  }
-  const at = (column: number) => `${columnLetters(column)}${String(row)}`
-  const range = first === last ? at(first.column) : `${at(first.column)}:${at(last.column)}`
-  return { at: `${table}!${range}`, text: values.join(' | ') }
-}

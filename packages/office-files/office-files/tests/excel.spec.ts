@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { relations, sheetXml, workbook } from './made-files.ts'
+import { relations, sheetXml, workbook } from '@omne-harness/office-files/testing'
 import { read, said } from './said.ts'
 
 it('tells each row at its cells, and each formula with the value the file keeps', () => {
@@ -104,4 +104,12 @@ it('writes a clock that hides its date with the date, and hours that add up as h
   expect(said(workbook([['表', sheet]], parts))[1]).toBe(
     '表!A1:C1 | 2015-07-28 07:30:00 | 36:00:00 | 1:30:00',
   )
+})
+
+it('tells the choices that come from another sheet, which Excel writes in a form of their own', () => {
+  const newer =
+    '<extLst><ext><x14:dataValidations><x14:dataValidation type="list"><x14:formula1><xm:f>选项!$A$1:$A$3</xm:f></x14:formula1><xm:sqref>B2:B9</xm:sqref></x14:dataValidation><x14:dataValidation type="whole"><x14:formula1><xm:f>1</xm:f></x14:formula1><xm:sqref>C2</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst>'
+  expect(said(workbook([['表', sheetXml([['状态']], newer)]])).slice(2)).toEqual([
+    '表!B2:B9 | choose one of 选项!$A$1:$A$3',
+  ])
 })

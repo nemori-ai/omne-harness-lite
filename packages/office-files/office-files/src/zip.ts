@@ -4,7 +4,6 @@ import { inflateSync } from 'fflate'
 export type Unreadable = 'encrypted' | 'damaged' | 'too-large'
 
 export type PackageLimits = Readonly<{
-  /** Parts in one package. */
   entries: number
   /** Bytes of all its parts, unpacked. */
   expandedBytes: number
@@ -14,7 +13,6 @@ export type ZipEntry = Readonly<{
   name: string
   method: 0 | 8
   crc: number
-  /** Its bytes as they are packed. */
   packed: Uint8Array
   expandedBytes: number
 }>

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { document, paragraph, relations } from './made-files.ts'
+import { document, paragraph, relations } from '@omne-harness/office-files/testing'
 import { read, said } from './said.ts'
 
 const cell = (text: string) => `<w:tc>${paragraph(text)}</w:tc>`
@@ -59,4 +59,13 @@ it('counts pictures it does not read and never follows a relation out of the pac
     ),
   })
   expect(read(file)).toMatchObject({ sections: [], unread: [{ what: 'pictures', count: 1 }] })
+})
+
+it('keeps what a cell says before and after a table that stands in it', () => {
+  const inner = `<w:tbl><w:tr>${cell('里')}</w:tr></w:tbl>`
+  const outer = `<w:tc>${paragraph('前')}${inner}${paragraph('后')}</w:tc>`
+  expect(said(document(`<w:tbl><w:tr>${outer}${cell('旁')}</w:tr></w:tbl>`))).toEqual([
+    '表 1 内表!A1 | 里',
+    '表 1!A1:B1 | 前 后 | 旁',
+  ])
 })

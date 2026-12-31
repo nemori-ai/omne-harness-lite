@@ -2,17 +2,15 @@ import { chartText } from './charts.ts'
 import { numberKinds, shownNumber } from './excel-formats.ts'
 import type { OfficePackage, Relation } from './package.ts'
 import {
-  columnLetters,
-  columnNumber,
   linesWithin,
   oneLine,
-  rowLine,
   unreadCounts,
   type Line,
   type Reading,
   type Section,
 } from './reading.ts'
-import { attributeOf, readXml, type Tag } from './xml.ts'
+import { columnLetters, columnNumber, rowLine } from './table-rows.ts'
+import { attributeOf, readTags, type Tag, type TagReader } from './xml.ts'
 
 type Sheet = Readonly<{ name: string; path: string; state: string }>
 type Workbook = Readonly<{
@@ -30,60 +28,49 @@ function workbookOf(pack: OfficePackage): Workbook {
   const sheets: Sheet[] = []
   const names: Line[] = []
   let calendar: Workbook['calendar'] = 1900
-  let named: string | undefined
-  readXml(pack.text(pack.main) ?? '', {
-    open(tag) {
-      if (tag.name === 'workbookPr' && isTrue(attributeOf(tag, 'date1904'))) calendar = 1904
-      if (tag.name === 'sheet') {
-        const relation = relations.get(
-          attributeOf(tag, 'r:id') ?? attributeOf(tag, 'relationships:id') ?? '',
-        )
+  let formula = ''
+  let named = ''
+  readTags(pack.text(pack.main) ?? '', {
+    opened: {
+      workbookPr(tag) {
+        if (isTrue(attributeOf(tag, 'date1904'))) calendar = 1904
+      },
+      sheet(tag) {
+        const id = attributeOf(tag, 'r:id') ?? attributeOf(tag, 'relationships:id') ?? ''
+        const path = relations.get(id)?.target ?? ''
         const state = attributeOf(tag, 'state') ?? 'visible'
-        sheets.push({ name: attributeOf(tag, 'name') ?? '', path: relation?.target ?? '', state })
-      }
-      if (tag.name === 'definedName') {
+        sheets.push({ name: attributeOf(tag, 'name') ?? '', path, state })
+      },
+      definedName(tag) {
         const name = attributeOf(tag, 'name') ?? ''
-        named = name.startsWith('_xlnm.') || isTrue(attributeOf(tag, 'hidden')) ? undefined : name
-        if (named !== undefined) names.push({ at: named, text: '' })
-      }
+        named = name.startsWith('_xlnm.') || isTrue(attributeOf(tag, 'hidden')) ? '' : name
+        formula = ''
+      },
     },
-    text(value) {
-      const last = names.at(-1)
-      if (named !== undefined && last !== undefined)
-        names[names.length - 1] = { at: named, text: last.text + value }
-    },
-    close(name) {
-      if (name === 'definedName') named = undefined
+    text: value => void (formula += value),
+    closed: {
+      definedName() {
+        if (named !== '') names.push({ at: named, text: `name for ${formula}` })
+      },
     },
   })
   return { sheets, names, calendar }
 }
 
-function sharedTexts(pack: OfficePackage, path: string | undefined): readonly string[] {
+function sharedTexts(source: string): readonly string[] {
   const texts: string[] = []
-  const source = path === undefined ? undefined : pack.text(path)
-  if (source === undefined) return texts
   let text = ''
-  let isText = false
-  let isSound = false
-  readXml(source, {
-    open({ name }) {
-      if (name === 'si') text = ''
-      if (name === 'rPh') isSound = true
-      isText = name === 't' && !isSound
+  readTags(source, {
+    opened: { si: () => void (text = '') },
+    text(value, within) {
+      if (within.at(-1) === 't' && !within.includes('rPh')) text += value
     },
-    text(value) {
-      if (isText) text += value
-    },
-    close(name) {
-      if (name === 't') isText = false
-      if (name === 'rPh') isSound = false
-      if (name === 'si') texts.push(text)
-    },
+    closed: { si: () => void texts.push(text) },
   })
   return texts
 }
 
+const NOTHING = '<none/>'
 /** The most characters a cell of a workbook holds. */
 const CELL_MOST = 32_767
 
@@ -126,127 +113,173 @@ const list = (values: readonly string[], most = 20) =>
     ? values.join(', ')
     : `${values.slice(0, most).join(', ')} and ${String(values.length - most)} more`
 
+type Told = Readonly<{
+  shown(cell: Cell): string
+  kept(line: Line): Line
+  unread: ReturnType<typeof unreadCounts>
+}>
+
+/** One sheet as it is read: its rows as lines, and what holds for all of it. */
+class SheetReading {
+  private readonly lines: Line[] = []
+  private readonly choices: Line[] = []
+  private readonly merged: string[] = []
+  private readonly hiddenRows: string[] = []
+  private readonly hiddenColumns: string[] = []
+  private readonly sheet: Sheet
+  private readonly told: Told
+  private extent = ''
+  private row: Cell[] = []
+  private rowNumber = 0
+  private cell: Cell | undefined
+  private choice = { isList: false, at: '', formula: '' }
+
+  constructor(sheet: Sheet, told: Told) {
+    this.sheet = sheet
+    this.told = told
+  }
+
+  reader(): TagReader {
+    return {
+      opened: { ...this.sheetTags(), ...this.cellTags() },
+      text: (value, within) => this.text(value, within),
+      closed: {
+        c: () => this.endCell(),
+        dataValidation: () => {
+          const { isList, at, formula } = this.choice
+          if (!isList) return
+          this.choices.push({ at: `${this.sheet.name}!${at}`, text: `choose one of ${formula}` })
+        },
+        row: () => {
+          for (const line of rowLines(this.sheet.name, this.row, this.told.shown))
+            this.lines.push(this.told.kept(line))
+        },
+      },
+    }
+  }
+
+  section(hung: readonly Line[]): Section {
+    const { name, state } = this.sheet
+    const some = (what: string, values: readonly string[]) =>
+      values.length === 0 ? [] : [`${what} ${list(values)}`]
+    const facts = [
+      ...(this.extent === '' ? [] : [this.extent]),
+      ...(state === 'visible' ? [] : ['hidden sheet']),
+      ...some('merged', this.merged),
+      ...some('hidden rows', this.hiddenRows),
+      ...some('hidden columns', this.hiddenColumns),
+    ]
+    const about = { at: name, text: `sheet ${facts.join('; ')}`.trim() }
+    return { at: name, lines: [about, ...this.lines, ...this.choices, ...hung] }
+  }
+
+  private sheetTags(): TagReader['opened'] {
+    return {
+      dimension: tag => void (this.extent = attributeOf(tag, 'ref') ?? ''),
+      col: tag => {
+        if (!isTrue(attributeOf(tag, 'hidden'))) return
+        const end = (name: string) => columnLetters(Number(attributeOf(tag, name)))
+        this.hiddenColumns.push(`${end('min')}:${end('max')}`)
+      },
+      mergeCell: tag => void this.merged.push(attributeOf(tag, 'ref') ?? ''),
+      conditionalFormatting: () => this.told.unread.add('conditional formats'),
+      dataValidation: tag => {
+        const isList = attributeOf(tag, 'type') === 'list'
+        this.choice = { isList, at: attributeOf(tag, 'sqref') ?? '', formula: '' }
+      },
+    }
+  }
+
+  private cellTags(): TagReader['opened'] {
+    return {
+      row: tag => {
+        this.row = []
+        this.rowNumber = Number(attributeOf(tag, 'r') ?? this.rowNumber + 1)
+        if (isTrue(attributeOf(tag, 'hidden'))) this.hiddenRows.push(String(this.rowNumber))
+      },
+      c: tag => {
+        this.cell = this.cellOf(tag)
+        this.row.push(this.cell)
+      },
+      f: tag => {
+        if (this.cell === undefined) return
+        this.cell.formula = ''
+        this.cell.filled = attributeOf(tag, 'ref')
+      },
+    }
+  }
+
+  private cellOf(tag: Tag): Cell {
+    const [, letters, digits] = /^([A-Z]+)(\d+)$/u.exec(attributeOf(tag, 'r') ?? '') ?? []
+    return {
+      column: letters === undefined ? (this.row.at(-1)?.column ?? 0) + 1 : columnNumber(letters),
+      row: digits === undefined ? this.rowNumber : Number(digits),
+      type: attributeOf(tag, 't') ?? 'n',
+      style: attributeOf(tag, 's'),
+      value: '',
+      formula: undefined,
+      filled: undefined,
+    }
+  }
+
+  private text(value: string, within: readonly string[]): void {
+    const { cell } = this
+    const name = within.at(-1)
+    if (cell === undefined) {
+      if (name === 'formula1' || (name === 'f' && within.at(-2) === 'formula1'))
+        this.choice.formula += value
+      else if (name === 'sqref') this.choice.at += value
+    } else if (name === 'f') cell.formula = (cell.formula ?? '') + value
+    else if (name === 'v' || (name === 't' && !within.includes('rPh'))) cell.value += value
+  }
+
+  /** A cell filled from another holds no formula of its own: the line of that one says over which cells. */
+  private endCell(): void {
+    if (this.cell?.formula === '') this.cell.formula = undefined
+    this.cell = undefined
+  }
+}
+
+function commentLines(source: string, name: string): readonly Line[] {
+  const lines: Line[] = []
+  let at = ''
+  let said = ''
+  readTags(source, {
+    opened: {
+      comment(tag) {
+        at = attributeOf(tag, 'ref') ?? ''
+        said = ''
+      },
+    },
+    text(value, within) {
+      if (within.at(-1) === 't') said += value
+    },
+    closed: {
+      comment: () => void lines.push({ at: `${name}!${at}`, text: `comment: ${oneLine(said)}` }),
+    },
+  })
+  return lines
+}
+
 export function readExcel(pack: OfficePackage, room: number): Reading {
-  const kept = linesWithin(room)
   const unread = unreadCounts()
   const book = workbookOf(pack)
   const relations = pack.relationsOf(pack.main)
-  const texts = sharedTexts(pack, partOf(relations, 'sharedStrings'))
-  const kindOf = numberKinds(pack, partOf(relations, 'styles'))
+  const stylesPath = partOf(relations, 'styles')
+  const textsPath = partOf(relations, 'sharedStrings')
+  const texts = sharedTexts((textsPath === undefined ? undefined : pack.text(textsPath)) ?? NOTHING)
+  const kindOf = numberKinds(pack, stylesPath)
   const shown = ({ type, value, style }: Cell): string => {
     if (type === 's') return oneLine((texts[Number(value)] ?? '').slice(0, CELL_MOST))
     if (type === 'b') return value === '1' ? 'TRUE' : 'FALSE'
     return type === 'n' ? shownNumber(value, kindOf(style), book.calendar) : oneLine(value)
   }
+  const told: Told = { shown, kept: linesWithin(room), unread }
 
-  function sheetSection({ name, path, state }: Sheet): Section {
-    const source = path === '' ? undefined : pack.text(path)
-    const lines: Line[] = []
-    const merged: string[] = []
-    const hiddenRows: string[] = []
-    const hiddenColumns: string[] = []
-    const choices: Line[] = []
-    const within: string[] = []
-    let extent = ''
-    let row: Cell[] = []
-    let rowNumber = 0
-    let cell: Cell | undefined
-    let choice: { at: string; formula: string } | undefined
-    const openCell = (tag: Tag) => {
-      const [, letters, digits] = /^([A-Z]+)(\d+)$/u.exec(attributeOf(tag, 'r') ?? '') ?? []
-      cell = {
-        column: letters === undefined ? (row.at(-1)?.column ?? 0) + 1 : columnNumber(letters),
-        row: digits === undefined ? rowNumber : Number(digits),
-        type: attributeOf(tag, 't') ?? 'n',
-        style: attributeOf(tag, 's'),
-        value: '',
-        formula: undefined,
-        filled: undefined,
-      }
-      row.push(cell)
-    }
-    if (source === undefined)
-      return { at: name, lines: [{ at: name, text: 'sheet without cells' }] }
-    readXml(source, {
-      open(tag) {
-        within.push(tag.name)
-        switch (tag.name) {
-          case 'dimension':
-            extent = attributeOf(tag, 'ref') ?? ''
-            return
-          case 'col':
-            if (isTrue(attributeOf(tag, 'hidden')))
-              hiddenColumns.push(
-                `${columnLetters(Number(attributeOf(tag, 'min')))}:${columnLetters(Number(attributeOf(tag, 'max')))}`,
-              )
-            return
-          case 'row':
-            row = []
-            rowNumber = Number(attributeOf(tag, 'r') ?? rowNumber + 1)
-            if (isTrue(attributeOf(tag, 'hidden'))) hiddenRows.push(String(rowNumber))
-            return
-          case 'c':
-            openCell(tag)
-            return
-          case 'f':
-            if (cell === undefined || within.at(-2) !== 'c') return
-            cell.formula = ''
-            cell.filled = attributeOf(tag, 'ref')
-            return
-          case 'mergeCell':
-            merged.push(attributeOf(tag, 'ref') ?? '')
-            return
-          case 'dataValidation':
-            if (attributeOf(tag, 'type') === 'list')
-              choice = { at: attributeOf(tag, 'sqref') ?? '', formula: '' }
-            return
-          case 'conditionalFormatting':
-            unread.add('conditional formats')
-        }
-      },
-      text(value) {
-        const name = within.at(-1)
-        if (cell !== undefined) {
-          if (name === 'v' || (name === 't' && !within.includes('rPh'))) cell.value += value
-          else if (name === 'f') cell.formula = (cell.formula ?? '') + value
-        } else if (choice !== undefined && name === 'formula1') choice.formula += value
-      },
-      close(closed) {
-        within.pop()
-        if (closed === 'c') {
-          // A cell filled from another holds no formula of its own: the line of that one says over which cells.
-          if (cell?.formula === '') cell.formula = undefined
-          cell = undefined
-        } else if (closed === 'row')
-          for (const line of rowLines(name, row, shown)) lines.push(kept(line))
-        else if (closed === 'dataValidation' && choice !== undefined) {
-          choices.push({ at: `${name}!${choice.at}`, text: `choose one of ${choice.formula}` })
-          choice = undefined
-        }
-      },
-    })
-    const hung = pack.relationsOf(path).flatMap(relation => hanging(name, relation))
-    const facts = [
-      extent,
-      state === 'visible' ? '' : 'hidden sheet',
-      merged.length === 0 ? '' : `merged ${list(merged)}`,
-      hiddenRows.length === 0 ? '' : `hidden rows ${list(hiddenRows)}`,
-      hiddenColumns.length === 0 ? '' : `hidden columns ${list(hiddenColumns)}`,
-    ].filter(fact => fact !== '')
-    return {
-      at: name,
-      lines: [
-        { at: name, text: `sheet ${facts.join('; ')}`.trim() },
-        ...lines,
-        ...choices,
-        ...hung,
-      ],
-    }
-  }
-
+  /** What is laid over a sheet: its comments, its charts, and what is only counted. */
   function hanging(name: string, { type, target, isOutside }: Relation): readonly Line[] {
     if (isOutside) return []
-    if (type === 'comments') return commentLines(name, target)
+    if (type === 'comments') return commentLines(pack.text(target) ?? NOTHING, name)
     if (type === 'pivotTable') unread.add('pivot tables')
     if (type !== 'drawing') return []
     return pack.relationsOf(target).flatMap(drawn => {
@@ -256,37 +289,25 @@ export function readExcel(pack: OfficePackage, room: number): Reading {
     })
   }
 
-  function commentLines(name: string, path: string): readonly Line[] {
-    const lines: Line[] = []
-    let at = ''
-    let text = ''
-    let isText = false
-    readXml(pack.text(path) ?? '<none/>', {
-      open(tag) {
-        if (tag.name === 'comment') [at, text] = [attributeOf(tag, 'ref') ?? '', '']
-        isText = tag.name === 't'
-      },
-      text(value) {
-        if (isText) text += value
-      },
-      close(closed) {
-        isText = false
-        if (closed === 'comment')
-          lines.push({ at: `${name}!${at}`, text: `comment: ${oneLine(text)}` })
-      },
-    })
-    return lines
-  }
-
-  const sections = book.sheets.map(sheetSection)
-  const outside = relations.filter(({ type }) => type === 'externalLink').length
-  unread.add('links to other workbooks', outside)
+  const sections = book.sheets.map((sheet): Section => {
+    const { name, path } = sheet
+    const source = path === '' ? undefined : pack.text(path)
+    if (source === undefined)
+      return { at: name, lines: [{ at: name, text: 'sheet without cells' }] }
+    const reading = new SheetReading(sheet, told)
+    readTags(source, reading.reader())
+    return reading.section(pack.relationsOf(path).flatMap(relation => hanging(name, relation)))
+  })
+  unread.add(
+    'links to other workbooks',
+    relations.filter(({ type }) => type === 'externalLink').length,
+  )
   if (pack.hasMacros) unread.add('macro projects')
-  const named = book.names.map(({ at, text }) => ({ at, text: `name for ${text}` }))
   return {
     kind: 'excel',
     hasMacros: pack.hasMacros,
-    sections: named.length === 0 ? sections : [...sections, { at: 'names', lines: named }],
+    sections:
+      book.names.length === 0 ? sections : [...sections, { at: 'names', lines: book.names }],
     unread: unread.all(),
   }
 }

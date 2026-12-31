@@ -10,6 +10,7 @@ import type {
 } from '@omne-harness/media-contract'
 import { createConversion, done, failed, type Todo } from './conversion.ts'
 import { tenantText, type MediaDependencies } from './deps.ts'
+import type { Turns } from './lending.ts'
 import type { Objects } from './objects.ts'
 
 type Flight = {
@@ -20,12 +21,16 @@ type Flight = {
 
 const REMEMBERED = 1024
 /** Makes media ready for a model that cannot take them as they are. Only an outcome is kept. */
-export function createRepresentations(deps: MediaDependencies, objects: Objects): Representations {
+export function createRepresentations(
+  deps: MediaDependencies,
+  objects: Objects,
+  enter: Turns,
+): Representations {
   const { index } = deps
   const flights = new Map<string, Flight>()
   const lastFailure = new Map<string, PreprocessFailure>()
   const watching = new Map<string, Set<() => void>>()
-  const converting = createConversion(deps, objects)
+  const converting = createConversion(deps, objects, enter)
   const changed = (row: MediaRow): void =>
     watching.get(`${row.tenant}\n${row.key}`)?.forEach(wake => wake())
 

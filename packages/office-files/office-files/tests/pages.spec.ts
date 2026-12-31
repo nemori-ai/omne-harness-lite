@@ -1,7 +1,7 @@
 import { pageOf, readingText, written, type Section } from '@omne-harness/office-files'
 import fc from 'fast-check'
 import { expect, it } from 'vitest'
-import { sheetXml, workbook } from './made-files.ts'
+import { sheetXml, workbook } from '@omne-harness/office-files/testing'
 import { read } from './said.ts'
 
 const line = fc.record({ at: fc.string({ maxLength: 8 }), text: fc.string({ maxLength: 40 }) })
@@ -54,7 +54,7 @@ it('says in the text how much of what is not shown', () => {
   )
   const text = readingText(reading, 400)
   expect(text).toContain('短!A1\t只有一行')
-  expect(text).toMatch(/\[\d+ more lines in 长 are not shown\]$/u)
+  expect(text).toMatch(/\[\d+ more lines in 长 are not shown\]\n\[to read them, .*\]$/u)
   const whole = readingText(reading)
   for (const each of pageOf(reading, 400).lines) expect(whole).toContain(written(each))
 })

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { relations, shape, slides } from './made-files.ts'
+import { relations, shape, slides } from '@omne-harness/office-files/testing'
 import { said } from './said.ts'
 
 it('tells each slide shape by shape, with its notes, in the order they are shown', () => {

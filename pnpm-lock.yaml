@@ -1404,6 +1404,9 @@ importers:
       '@omne-harness/notification-tools':
         specifier: workspace:*
         version: link:../../packages/notification/notification-tools
+      '@omne-harness/office-files-plugin':
+        specifier: workspace:*
+        version: link:../../packages/office-files/office-files-plugin
       '@omne-harness/operation-result':
         specifier: workspace:*
         version: link:../../packages/common/operation-result
@@ -9709,6 +9712,74 @@ importers:
       fast-check:
         specifier: 'catalog:'
         version: 4.10.2
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/office-files/office-files-engine:
+    dependencies:
+      '@omne-harness/media-contract':
+        specifier: workspace:*
+        version: link:../../media/media-contract
+      '@omne-harness/office-files':
+        specifier: workspace:*
+        version: link:../office-files
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.2
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/office-files/office-files-plugin:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@omne-harness/assets':
+        specifier: workspace:*
+        version: link:../../assets/assets
+      '@omne-harness/assets-cordis-contract':
+        specifier: workspace:*
+        version: link:../../assets/assets-cordis-contract
+      '@omne-harness/media-adapters':
+        specifier: workspace:*
+        version: link:../../media/media-adapters
+      '@omne-harness/media-cordis-contract':
+        specifier: workspace:*
+        version: link:../../media/media-cordis-contract
+      '@omne-harness/office-files-engine':
+        specifier: workspace:*
+        version: link:../office-files-engine
+      '@omne-harness/plugin-official':
+        specifier: workspace:*
+        version: link:../../plugin/plugin-official
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
+    devDependencies:
+      '@omne-harness/dynamis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis
+      '@omne-harness/dynamis-cordis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis-cordis
+      '@omne-harness/office-files':
+        specifier: workspace:*
+        version: link:../office-files
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

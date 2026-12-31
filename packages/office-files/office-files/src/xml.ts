@@ -1,15 +1,12 @@
 /** One tag as it stands in the text. Names are without their prefix. */
 export type Tag = Readonly<{
   name: string
-  /** What stands between the name and the end of the tag. */
   attributes: string
-  /** Where the tag begins and ends in the text. */
   start: number
   end: number
 }>
 
 export type XmlReader = Readonly<{
-  /** `isEmpty`: the tag closes itself; `close` is told of it all the same. */
   open?(tag: Tag, isEmpty: boolean): void
   close?(name: string, end: number): void
   text?(value: string): void
@@ -40,7 +37,6 @@ export const unescaped = (text: string): string =>
 
 const withoutPrefix = (name: string) => name.slice(name.indexOf(':') + 1)
 
-/** The value of one attribute, by its name with its prefix if it has one. */
 export function attributeOf(
   { attributes }: Pick<Tag, 'attributes'>,
   name: string,
@@ -128,10 +124,38 @@ export function readXml(source: string, reader: XmlReader): void {
   if (open.length > 0) throw new BadXml(`<${open.at(-1)}> is not closed`)
 }
 
-/** The text of an XML part, by the byte order mark it begins with. */
 export function xmlText(bytes: Uint8Array): string {
   const [first, second] = bytes
   if (first === 0xff && second === 0xfe) return new TextDecoder('utf-16le').decode(bytes)
   if (first === 0xfe && second === 0xff) return new TextDecoder('utf-16be').decode(bytes)
   return new TextDecoder('utf-8').decode(bytes)
+}
+
+/** `within`: the names of the tags around, the last of them the one told of. */
+type OnTag = (tag: Tag, within: readonly string[]) => void
+export type TagReader = Readonly<{
+  opened?: Readonly<Record<string, OnTag>>
+  closed?: Readonly<Record<string, (within: readonly string[]) => void>>
+  text?(value: string, within: readonly string[]): void
+}>
+
+/** Tells of tags by their names, and once of what is drawn a second time for programs that do not know the first form. */
+export function readTags(source: string, { opened = {}, closed = {}, text }: TagReader): void {
+  const within: string[] = []
+  let skipped = 0
+  readXml(source, {
+    open(tag) {
+      within.push(tag.name)
+      if (skipped > 0 || tag.name === 'Fallback') skipped += 1
+      else if (Object.hasOwn(opened, tag.name)) opened[tag.name]!(tag, within)
+    },
+    text(value) {
+      if (skipped === 0) text?.(value, within)
+    },
+    close(name) {
+      within.pop()
+      if (skipped > 0) skipped -= 1
+      else if (Object.hasOwn(closed, name)) closed[name]!(within)
+    },
+  })
 }

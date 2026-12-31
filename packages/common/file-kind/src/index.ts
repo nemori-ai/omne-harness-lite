@@ -24,15 +24,33 @@ const ROWS: readonly Row[] = [
     label: 'Word 文档',
   },
   {
+    mediaType: 'application/vnd.ms-word.document.macroenabled.12',
+    text: false,
+    storable: ['docm'],
+    label: 'Word 文档',
+  },
+  {
     mediaType: `${OFFICE}.spreadsheetml.sheet`,
     text: false,
     storable: ['xlsx'],
     label: 'Excel 表格',
   },
   {
+    mediaType: 'application/vnd.ms-excel.sheet.macroenabled.12',
+    text: false,
+    storable: ['xlsm'],
+    label: 'Excel 表格',
+  },
+  {
     mediaType: `${OFFICE}.presentationml.presentation`,
     text: false,
     storable: ['pptx'],
+    label: 'PowerPoint 演示文稿',
+  },
+  {
+    mediaType: 'application/vnd.ms-powerpoint.presentation.macroenabled.12',
+    text: false,
+    storable: ['pptm'],
     label: 'PowerPoint 演示文稿',
   },
   { mediaType: 'image/png', text: false, storable: ['png'] },
