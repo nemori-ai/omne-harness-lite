@@ -1,0 +1,75 @@
+{
+ "request": {
+  "documents": [
+   "Chop the onions before the garlic.",
+   "The night train to Vienna was cancelled at ten.",
+   "Le train de nuit a été annulé."
+  ],
+  "model": "mongodb/rerank-3",
+  "query": "夜班火车取消了",
+  "top_n": 2
+ },
+ "answer": {
+  "model": "rerank-3",
+  "results": [
+   {
+    "index": 2,
+    "relevance_score": 0.8251795768737793,
+    "document": {
+     "text": "Le train de nuit a été annulé."
+    }
+   },
+   {
+    "index": 1,
+    "relevance_score": 0.7867744565010071,
+    "document": {
+     "text": "The night train to Vienna was cancelled at ten."
+    }
+   }
+  ],
+  "usage": {
+   "total_tokens": 36,
+   "cost": 0.0000018
+  },
+  "provider": "VoyageAI by MongoDB",
+  "id": "gen-rerank-1798655562-P4YVLVUwHrke0jtSEvzY"
+ },
+ "facts": {
+  "block": {
+   "kind": "text",
+   "id": "ranking",
+   "visibility": {
+    "toHuman": false,
+    "toModel": false
+   },
+   "text": "[{\"document\":2,\"score\":0.8251795768737793},{\"document\":1,\"score\":0.7867744565010071}]"
+  },
+  "account": {
+   "usage": [
+    {
+     "name": "input",
+     "state": "known",
+     "lexeme": "36",
+     "unit": "token"
+    }
+   ],
+   "cost": [
+    {
+     "state": "known",
+     "lexeme": "0.0000018",
+     "unit": "openrouter-credit",
+     "source": "billable"
+    }
+   ],
+   "trimmed": {
+    "state": "unknown",
+    "unit": "token"
+   },
+   "place": "openrouter/VoyageAI by MongoDB",
+   "duration": {
+    "state": "unknown"
+   },
+   "revision": "1"
+  }
+ }
+}

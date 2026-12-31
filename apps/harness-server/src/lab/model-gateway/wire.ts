@@ -14,7 +14,7 @@ import type { GatewayAnswer } from './gateway.ts'
 import { messagesWriter, responsesWriter } from './wire-writers.ts'
 
 // An operator address replaces every endpoint of the release, so any request can arrive on the chat path: the body tells.
-// A Responses body has a list of `input` and no `messages`, where a text to be spoken has a string; a Messages body has `messages` and the `thinking` member its engine always writes.
+// A Responses body has a list of `input` whose items say their role or type, and no `messages`; a text to be spoken is a string, and items to embed are strings or say neither; a Messages body has `messages` and the `thinking` member its engine always writes.
 export function interfacePath(path: string, raw: string): string {
   if (wireOf(path) !== null) return path
   let body: unknown
@@ -24,11 +24,17 @@ export function interfacePath(path: string, raw: string): string {
     return path
   }
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return path
-  if ('input' in body && Array.isArray(body.input) && !('messages' in body))
+  if ('input' in body && isConversation(body.input) && !('messages' in body))
     return '/api/v1/responses'
   if ('messages' in body && 'thinking' in body) return '/api/v1/messages'
   return path
 }
+
+const isConversation = (input: unknown): boolean =>
+  Array.isArray(input) &&
+  input.every(
+    item => typeof item === 'object' && item !== null && ('role' in item || 'type' in item),
+  )
 
 /** The upstream a request pins, as the gateway reports the one that served it; undefined when it pins none. */
 export function pinnedUpstream(raw: string): string | undefined {

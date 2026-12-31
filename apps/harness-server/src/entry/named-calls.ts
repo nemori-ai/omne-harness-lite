@@ -13,10 +13,12 @@ import { liveFrontKey } from '@omne-harness/live-adapters/cordis'
 import type { ModelLiveCalls } from '@omne-harness/model-contract'
 import {
   modelDecisionPreparationKey,
+  modelEmbeddingPreparationKey,
   modelGenerationPreparationKey,
   modelLiveCallsKey,
   modelLivePreparationKey,
   modelProfilesKey,
+  modelRerankPreparationKey,
   modelRequestPreparationKey,
 } from '@omne-harness/model-cordis-contract/cordis'
 
@@ -34,6 +36,8 @@ export function releaseNamedCallsOf(ctx: Context): ReleaseNamedCalls {
       decisions: () => ctx.get(modelDecisionPreparationKey, false),
       generations: () => ctx.get(modelGenerationPreparationKey, false),
       lives: () => ctx.get(modelLivePreparationKey, false),
+      embeddings: () => ctx.get(modelEmbeddingPreparationKey, false),
+      reranks: () => ctx.get(modelRerankPreparationKey, false),
     },
     gate: (command, params) => ({
       name: GATE,

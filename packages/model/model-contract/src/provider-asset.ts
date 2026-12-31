@@ -46,6 +46,7 @@ type CatalogCommon = Readonly<{
   model: string
   title: string
   input: readonly Modality[]
+  /** Empty where a model gives no content: vectors, or an order. */
   output: readonly Modality[]
   enabled: boolean
 }>
@@ -57,7 +58,19 @@ export type LlmCatalog = Readonly<{
 export type DecisionsCatalog = Readonly<{ kind: 'decisions'; maxQuestions?: string }>
 export type LiveCatalog = Readonly<{ kind: 'live'; maxSessionSeconds?: string }>
 export type GenerationCatalog = Readonly<{ kind: 'generation'; maxProducts?: string }>
-type OwnCatalog = LlmCatalog | DecisionsCatalog | LiveCatalog | GenerationCatalog
+export type EmbeddingCatalog = Readonly<{
+  kind: 'embedding'
+  dimensions: readonly string[]
+  maxItems: string
+}>
+export type RerankCatalog = Readonly<{ kind: 'rerank'; maxDocuments: string }>
+type OwnCatalog =
+  | LlmCatalog
+  | DecisionsCatalog
+  | LiveCatalog
+  | GenerationCatalog
+  | EmbeddingCatalog
+  | RerankCatalog
 export type CatalogModel = CatalogCommon & OwnCatalog
 export type CatalogKind = CatalogModel['kind']
 
@@ -66,6 +79,8 @@ export const CATALOG_KINDS = [
   'decisions',
   'live',
   'generation',
+  'embedding',
+  'rerank',
 ] as const satisfies readonly CatalogKind[]
 
 export type ProviderAccounting = Readonly<{
@@ -137,7 +152,7 @@ const CREDENTIALS_GROUP = 'credentials'
 const SETTINGS_PROVIDER_ID = MODEL_PROVIDER_CATEGORY
 
 const schemaRead = readBodyText(
-  '{"kind":"model-provider-body","properties":{"name":"string","auth":"string","productHosts":["string"],"uploads":{"url":"string","hosts":["string"],"lifetime":{"header":"string","field":"string"}},"batches":{"url":"string","paths":[{"protocol":"string","path":"string"}],"cancels":"boolean","files":"string","priceRatio":"string"},"endpoints":[{"protocol":"string","url":"string","endMarker":"string","requestEncoding":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"},"prices":{"url":"string","query":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","enabled":"boolean"}]}}',
+  '{"kind":"model-provider-body","properties":{"name":"string","auth":"string","productHosts":["string"],"uploads":{"url":"string","hosts":["string"],"lifetime":{"header":"string","field":"string"}},"batches":{"url":"string","paths":[{"protocol":"string","path":"string"}],"cancels":"boolean","files":"string","priceRatio":"string"},"endpoints":[{"protocol":"string","url":"string","endMarker":"string","requestEncoding":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"},"prices":{"url":"string","query":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","dimensions":["string"],"maxItems":"string","maxDocuments":"string","enabled":"boolean"}]}}',
   {
     maxBytes: 2200,
     maxDepth: 8,
@@ -449,6 +464,8 @@ const PREFERENCE_ITEMS = [
         decisions: { type: 'object', additionalProperties: { type: 'boolean' } },
         live: { type: 'object', additionalProperties: { type: 'boolean' } },
         generation: { type: 'object', additionalProperties: { type: 'boolean' } },
+        embedding: { type: 'object', additionalProperties: { type: 'boolean' } },
+        rerank: { type: 'object', additionalProperties: { type: 'boolean' } },
       } satisfies Record<CatalogKind, unknown>,
       additionalProperties: false,
     },
@@ -531,7 +548,8 @@ function textsOf(value: JsonValue | undefined): string[] | undefined {
   return out
 }
 
-const takesVideoIn = (kind: CatalogKind): boolean => kind === 'generation'
+const TAKE_VIDEO: ReadonlySet<CatalogKind> = new Set(['generation', 'embedding', 'rerank'])
+const GIVE_NO_CONTENT: ReadonlySet<CatalogKind> = new Set(['embedding', 'rerank'])
 
 function modalitiesOf(value: JsonValue | undefined): Modality[] | undefined {
   const texts = textsOf(value)
@@ -541,6 +559,9 @@ function modalitiesOf(value: JsonValue | undefined): Modality[] | undefined {
   )
   return modalities.length === texts.length ? modalities : undefined
 }
+
+const nothingOf = (value: JsonValue | undefined): Modality[] | undefined =>
+  textsOf(value)?.length === 0 ? [] : undefined
 
 function effortsOf(value: JsonValue | undefined): ReasoningEffort[] | undefined {
   const texts = textsOf(value)
@@ -588,6 +609,19 @@ function generationCatalogOf(entry: JsonValue): GenerationCatalog | undefined {
     : { kind: 'generation', maxProducts: limit.value }
 }
 
+function embeddingCatalogOf(entry: JsonValue): EmbeddingCatalog | undefined {
+  const dimensions = textsOf(field(entry, 'dimensions'))
+  const maxItems = statedLimit(entry, 'maxItems')?.value
+  return dimensions === undefined || dimensions.length === 0 || maxItems === undefined
+    ? undefined
+    : { kind: 'embedding', dimensions, maxItems }
+}
+
+function rerankCatalogOf(entry: JsonValue): RerankCatalog | undefined {
+  const maxDocuments = statedLimit(entry, 'maxDocuments')?.value
+  return maxDocuments === undefined ? undefined : { kind: 'rerank', maxDocuments }
+}
+
 function ownCatalogOf(entry: JsonValue): OwnCatalog | undefined {
   switch (stringField(entry, 'kind')) {
     case 'llm':
@@ -598,6 +632,10 @@ function ownCatalogOf(entry: JsonValue): OwnCatalog | undefined {
       return liveCatalogOf(entry)
     case 'generation':
       return generationCatalogOf(entry)
+    case 'embedding':
+      return embeddingCatalogOf(entry)
+    case 'rerank':
+      return rerankCatalogOf(entry)
   }
   return undefined
 }
@@ -607,11 +645,13 @@ function catalogModelOf(entry: JsonValue): CatalogModel | undefined {
   const title = stringField(entry, 'title')
   const enabled = field(entry, 'enabled')
   const input = modalitiesOf(field(entry, 'input'))
-  const output = modalitiesOf(field(entry, 'output'))
   const own = ownCatalogOf(entry)
   if (!model || !title || own === undefined) return undefined
+  const output = GIVE_NO_CONTENT.has(own.kind)
+    ? nothingOf(field(entry, 'output'))
+    : modalitiesOf(field(entry, 'output'))
   if (enabled?.kind !== 'boolean' || input === undefined || output === undefined) return undefined
-  if (!takesVideoIn(own.kind) && input.includes('video')) return undefined
+  if (!TAKE_VIDEO.has(own.kind) && input.includes('video')) return undefined
   return { model, title, input, output, enabled: enabled.value, ...own }
 }
 
@@ -646,6 +686,8 @@ export function preferencesOf(
     decisions: new Set(),
     live: new Set(),
     generation: new Set(),
+    embedding: new Set(),
+    rerank: new Set(),
   }
   const chosen = new Map<string, ReasoningEffort>()
   for (const entry of body.models) {

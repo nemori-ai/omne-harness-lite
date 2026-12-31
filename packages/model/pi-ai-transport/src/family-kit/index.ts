@@ -13,6 +13,14 @@ export {
   type DecisionsRecord,
 } from './decisions.ts'
 export {
+  defineEmbeddingFamily,
+  defineRerankFamily,
+  officialEmbeddingProfilesOf,
+  officialRerankProfilesOf,
+  type EmbeddingRecord,
+  type RerankRecord,
+} from './reading.ts'
+export {
   defineLiveFamily,
   officialLiveProfilesOf,
   type LiveRecord,

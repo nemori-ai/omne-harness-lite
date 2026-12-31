@@ -24,6 +24,10 @@ export type {
   RequestCommon,
   LlmRequest,
   DecisionsRequest,
+  EmbeddingRequest,
+  RerankRequest,
+  EmbeddingModelRequest,
+  RerankModelRequest,
   LlmModelRequest,
   DecisionsModelRequest,
   LiveModelRequest,
@@ -106,8 +110,10 @@ export {
   askedParameters,
   formNamedChat,
   formNamedDecision,
+  formNamedEmbedding,
   formNamedGeneration,
   formNamedLive,
+  formNamedRerank,
   namedCallEnd,
   namedCallProducts,
   namedCallReply,
@@ -121,6 +127,34 @@ export {
 export type * from './dispatch-facts.ts'
 export type * from './live-call.ts'
 export { LIVE_NOT_OPENED, LIVE_REPRESENTATION } from './live-call.ts'
+export type { AskProblem, AskRefusal, ReadingItem, ReadingPart } from './reading-item.ts'
+export { isFile, mediaOf } from './reading-item.ts'
+export type {
+  EmbeddingAsk,
+  EmbeddingForm,
+  EmbeddingPurpose,
+  Embeddings,
+  EmbeddingSpace,
+  PackedVector,
+} from './embedding-call.ts'
+export {
+  EMBEDDING_FORMS,
+  EMBEDDING_REPRESENTATION,
+  chosenDimensions,
+  embeddingProblems,
+  embeddingsBlock,
+  embeddingsOf,
+  judgeEmbeddingAsk,
+} from './embedding-call.ts'
+export { floatsOf, packVector, similarityOf } from './packed-vector.ts'
+export type { Ranking, RerankAsk } from './rerank-call.ts'
+export {
+  RERANK_REPRESENTATION,
+  judgeRerankAsk,
+  rankingBlock,
+  rankingOf,
+  rerankProblems,
+} from './rerank-call.ts'
 export type * from './generation-call.ts'
 export {
   GENERATION_REPRESENTATION,
@@ -159,6 +193,9 @@ export type {
   ModelProfileDefinition,
   LlmProfile,
   DecisionsProfile,
+  EmbeddingProfile,
+  ReadingLimits,
+  RerankProfile,
   LiveCounting,
   LiveLimits,
   LiveMediaVia,

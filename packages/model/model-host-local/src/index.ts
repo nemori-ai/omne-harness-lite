@@ -23,6 +23,7 @@ export {
   createDecisionPreparation,
   type DecisionPreparationOptions,
 } from './decision-preparation.ts'
+export { createEmbeddingPreparation, createRerankPreparation } from './reading-preparation.ts'
 export { createLivePreparation, type LivePreparationOptions } from './live-preparation.ts'
 export {
   createGenerationPreparation,

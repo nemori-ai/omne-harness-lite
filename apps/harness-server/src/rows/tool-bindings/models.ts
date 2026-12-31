@@ -1,8 +1,10 @@
 import type { Context } from '@deepseek-ai/cordis'
 import {
   modelDecisionPreparationKey,
+  modelEmbeddingPreparationKey,
   modelGenerationPreparationKey,
   modelProfilesKey,
+  modelRerankPreparationKey,
   modelRequestPreparationKey,
   modelRuntimeKey,
 } from '@omne-harness/model-cordis-contract/cordis'
@@ -66,6 +68,8 @@ export function bindReleaseModels(
         withEffort(ctx.get(modelRequestPreparationKey, false), modelToolsHolder(ctx).chatEffort),
       decisions: () => ctx.get(modelDecisionPreparationKey, false),
       generations: () => ctx.get(modelGenerationPreparationKey, false),
+      embeddings: () => ctx.get(modelEmbeddingPreparationKey, false),
+      reranks: () => ctx.get(modelRerankPreparationKey, false),
       media: {
         async hold({ ref }) {
           const store = ctx.get(toolMediaStoreKey, false)

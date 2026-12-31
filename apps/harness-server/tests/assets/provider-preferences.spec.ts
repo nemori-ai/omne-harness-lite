@@ -99,8 +99,13 @@ const enabledOf = (answer: {
     llm: ReadonlySet<string>
     decisions: ReadonlySet<string>
     generation: ReadonlySet<string>
+    embedding: ReadonlySet<string>
+    rerank: ReadonlySet<string>
   }
-}) => new Set([...answer.enabled.llm, ...answer.enabled.decisions, ...answer.enabled.generation])
+}) => {
+  const { llm, decisions, generation, embedding, rerank } = answer.enabled
+  return new Set([...llm, ...decisions, ...generation, ...embedding, ...rerank])
+}
 
 describe('the preferences a tenant holds on a release provider (C4, C6)', () => {
   it('without values each model is as the release enables it', async () => {

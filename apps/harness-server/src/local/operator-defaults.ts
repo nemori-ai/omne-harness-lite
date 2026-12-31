@@ -16,6 +16,7 @@ import { DEFAULT_COMPACTION_BINDING } from '../assembly/compaction-provider.ts'
 import { HANDOFF, MAX_LOOP_CALLS } from '../assembly/run-length.ts'
 import { SEARCH_RANKING } from '../entry/search-ranking.ts'
 import { longestPageTurnMs } from '../model/page-turn.ts'
+import { VECTOR_BYTES_OF_A_CALL } from '../model/vector-bytes.ts'
 import { mediaConfig, publishMaxBytesOf } from '../rows/media/config.ts'
 
 export const DEFAULT_READINESS_TIMEOUT_MS = 60_000
@@ -31,6 +32,7 @@ export const MODEL_TRANSPORT_LIMITS = {
   connectTimeoutMs: 10_000,
   connectRetry: { backoffMs: [500, 1000] },
   maxDecisionBytes: 524_288,
+  maxVectorBytes: VECTOR_BYTES_OF_A_CALL,
   maxProductBytes: 20_971_520,
   maxDownloadBytes: 268_435_456,
   maxRequestBytes: 'per-model',
@@ -224,6 +226,7 @@ const PREPARATION = {
   maxCitedCalls: 1_024,
   generationDeadlineMs: 900_000,
   generationSendWithinMs: 900_000,
+  maxVectorBytes: VECTOR_BYTES_OF_A_CALL,
   openai: FAMILY,
   anthropic: FAMILY,
   qwen: FAMILY,

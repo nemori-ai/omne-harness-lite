@@ -1,7 +1,9 @@
 import {
   PROTOCOLS,
   type DecisionsEndpoint,
+  type EmbeddingEndpoint,
   type GenerationEndpoint,
+  type RerankEndpoint,
   type LiveEndpoint,
   type EngineEndpoint,
   type ProviderEndpoint,
@@ -21,6 +23,8 @@ import type {
   ModelCountingBasis,
   TransportFailure,
   ModelFault,
+  EmbeddingForm,
+  EmbeddingPurpose,
   MeterRepresentation,
   MediaMeasurementFact,
   ReplayDeclaration,
@@ -38,6 +42,7 @@ import type {
   ProviderDiagnostic,
 } from '@omne-harness/model-contract/provider'
 import type { ProductFiles } from './product-files.ts'
+import type { ReadingMedia } from './reading/binding.ts'
 import type { ReplyBudget } from './reply-budget.ts'
 import type { ContinuedMarks } from './wire-prefix.ts'
 
@@ -164,11 +169,34 @@ export type PiGenerationBinding = Readonly<{
   framing?: 'whole'
   release(): Promise<void>
 }>
+export type PiEmbeddingBinding = Readonly<{
+  supplier: Supplier
+  adoption: Adoption
+  endpoint: EmbeddingEndpoint
+  dimensions: readonly [string, ...string[]]
+  forms: readonly [EmbeddingForm, ...EmbeddingForm[]]
+  space: string
+  purposes: Readonly<Partial<Record<EmbeddingPurpose, string>>>
+  purposeField: string
+  media: ReadingMedia
+  fixed: Readonly<Record<string, string | boolean>>
+  release(): Promise<void>
+}>
+export type PiRerankBinding = Readonly<{
+  supplier: Supplier
+  adoption: Adoption
+  endpoint: RerankEndpoint
+  media: ReadingMedia
+  fixed: Readonly<Record<string, string | boolean>>
+  release(): Promise<void>
+}>
 export type PiFamilyBinding =
   | PiChatBinding
   | PiDecisionsBinding
   | PiLiveBinding
   | PiGenerationBinding
+  | PiEmbeddingBinding
+  | PiRerankBinding
 type EndpointOf<K extends ModelKind> = {
   [E in ProviderEndpoint]: (typeof PROTOCOLS)[E]['kind'] extends K ? E : never
 }[ProviderEndpoint]

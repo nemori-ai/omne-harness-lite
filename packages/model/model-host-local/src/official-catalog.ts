@@ -17,13 +17,16 @@ const CATALOG_INPUT = {
   compactionTriggerPercent: '80',
 } as const
 
+let formed: readonly ModelProfileDefinition[] | undefined
+const catalogProfiles = () => (formed ??= officialProfiles(CATALOG_INPUT))
+
 function catalogModel(definition: ModelProfileDefinition, enabled: boolean): CatalogModel {
   const [supplier] = definition.suppliers
   const common = {
     model: supplier.model,
     title: supplier.model,
     input: definition.input,
-    output: definition.output,
+    output: 'output' in definition ? definition.output : [],
     enabled,
   }
   switch (definition.kind) {
@@ -50,6 +53,15 @@ function catalogModel(definition: ModelProfileDefinition, enabled: boolean): Cat
       }
     case 'generation':
       return { ...common, kind: 'generation', maxProducts: definition.maxProducts }
+    case 'embedding':
+      return {
+        ...common,
+        kind: 'embedding',
+        dimensions: definition.dimensions,
+        maxItems: definition.maxItems,
+      }
+    case 'rerank':
+      return { ...common, kind: 'rerank', maxDocuments: definition.maxDocuments }
     default: {
       const _exhaustive: never = definition
       return _exhaustive
@@ -62,14 +74,12 @@ export function officialCatalog(
   provider: ProviderName,
   enabled: (model: string) => boolean,
 ): readonly CatalogModel[] {
-  return officialProfiles(CATALOG_INPUT)
+  return catalogProfiles()
     .filter(definition => definition.suppliers[0].provider === provider)
     .map(definition => catalogModel(definition, enabled(definition.suppliers[0].model)))
 }
 
 /** Every provider an official profile goes through: the release must hold each of them. */
 export function officialSupplierProviders(): readonly ProviderName[] {
-  return [
-    ...new Set(officialProfiles(CATALOG_INPUT).map(definition => definition.suppliers[0].provider)),
-  ]
+  return [...new Set(catalogProfiles().map(definition => definition.suppliers[0].provider))]
 }

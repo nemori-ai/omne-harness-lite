@@ -77,6 +77,7 @@ const searchKey = (scope: Parameters<typeof holdingKey>[0]) =>
   )
 const ITEM = 'apiKey'
 const FAL = releaseProvider('fal')?.holding?.ref
+const JINA = releaseProvider('jina')?.holding?.ref
 const OPENROUTER = releaseProvider('openrouter')?.holding?.ref
 const OPENAI = releaseProvider('openai')?.holding?.ref
 if (FAL === undefined || OPENROUTER === undefined || OPENAI === undefined)
@@ -434,7 +435,7 @@ describe('the settings row: registry, secret items and governance', () => {
       }
       expect(webItems()).toMatchObject([{ itemId: ITEM, title: 'API 密钥' }])
       const before = registry.snapshot().definitions.map(entry => entry.version)
-      expect(before).toHaveLength(4 + releaseSearchConfigurations().length)
+      expect(before).toHaveLength(5 + releaseSearchConfigurations().length)
 
       const next: ToolDefinition = structuredClone(definition)
       ;(next.adoption as { digest: string }).digest = `${definition.adoption.digest}-next`
@@ -458,12 +459,13 @@ describe('the settings row: registry, secret items and governance', () => {
       expect(rememberReleaseDefinition(root, generation, next)).toBe(true)
       expect(webItems()).toMatchObject([{ itemId: ITEM, title: 'API 密钥' }])
       const after = registry.snapshot().definitions.map(entry => entry.version)
-      expect(after).toHaveLength(4 + releaseSearchConfigurations().length)
+      expect(after).toHaveLength(5 + releaseSearchConfigurations().length)
       expect(after).not.toEqual(before)
       expect(registry.holdings()).toEqual([
         OPENROUTER,
         OPENAI,
         FAL,
+        JINA,
         ...releaseSearchConfigurations().map(item => item.holding.ref),
         {
           asset: { category: 'tool', name: 'Web' },

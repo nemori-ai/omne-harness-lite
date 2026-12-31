@@ -11,6 +11,7 @@ import {
   type ModelsArguments,
   type ModelsCallSource,
 } from '../src/index.ts'
+import { SEARCHABLE_KINDS } from '../src/protocol.ts'
 import { createWorld, resolved } from './world.ts'
 
 const LLM_DEFINITION = {
@@ -116,7 +117,7 @@ describe('Models search reads the model list a person reads', () => {
       'a/usable',
       'a/judge',
     ])
-    expect(Object.keys(every.supply as object)).toEqual(['llm', 'decisions', 'live', 'generation'])
+    expect(Object.keys(every.supply as object)).toEqual([...SEARCHABLE_KINDS])
     const seeing = valueOf(
       (await run(world.source(), { command: 'search', params: { input: ['image'] } })).text,
     )
@@ -225,6 +226,71 @@ describe('Models providers and inspect', () => {
             'there is no usage guide for this model: what is declared here is all that is known of it.',
         },
       ],
+    })
+  })
+
+  it('gives what a choice between models that embed or rerank turns on', async () => {
+    const world = createWorld()
+    const common = { output: [], input: ['text', 'image'] }
+    world.state.profiles = [
+      resolved(
+        'embedding',
+        'a/place',
+        {},
+        {
+          ...common,
+          dimensions: ['1024', '256'],
+          purposes: ['query', 'document'],
+          needsPurpose: true,
+          forms: ['single'],
+          space: 'a/space',
+          maxItems: '96',
+          maxItemTokens: '8192',
+          overlong: 'cut',
+          textApart: true,
+        },
+      ),
+      resolved(
+        'rerank',
+        'a/order',
+        {},
+        {
+          ...common,
+          query: ['text'],
+          maxDocuments: '1000',
+          maxDocumentTokens: '32000',
+          overlong: 'refused',
+          scores: 'any',
+        },
+      ),
+    ]
+    const cardOf = async (model: string) => {
+      const answer = await run(world.source(), { command: 'inspect', params: { model } })
+      return (valueOf(answer.text).models as Record<string, unknown>[])[0]
+    }
+    expect(await cardOf('a/place')).toMatchObject({
+      kind: 'embedding',
+      output: [],
+      usage: 'token',
+      dimensions: ['1024', '256'],
+      purposes: ['query', 'document'],
+      purpose: 'must be given',
+      space: 'a/space',
+      maxItems: '96',
+      maxItemTokens: '8192',
+      tooLong: 'it is cut with nothing said, and charged',
+      severalPartsInOneItem: false,
+      piecesOfDocuments: 'none',
+      media: 'in a call without texts',
+    })
+    expect(await cardOf('a/order')).toMatchObject({
+      kind: 'rerank',
+      output: [],
+      query: ['text'],
+      maxDocuments: '1000',
+      tooLong: 'the call is refused',
+      instructions: false,
+      scores: 'any number; compare within one call',
     })
   })
 

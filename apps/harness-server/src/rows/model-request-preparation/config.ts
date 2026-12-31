@@ -25,6 +25,8 @@ export const modelRequestPreparationConfig = z.strictObject({
   generationDeadlineMs: count,
   /** How long a prepared generation request may wait in the host; past that it is not sent. */
   generationSendWithinMs: count,
+  /** The most bytes the vectors of one embedding call take, as the transport is told. */
+  maxVectorBytes: count,
   openai: family,
   anthropic: family,
   qwen: family,

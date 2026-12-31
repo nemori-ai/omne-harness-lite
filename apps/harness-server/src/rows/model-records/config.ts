@@ -45,6 +45,8 @@ export const modelRecordsAppConfig = z
         connectRetry: z.strictObject({ backoffMs: z.array(count).max(8) }),
         /** The most bytes of one decision request. Absent: this release sends no decision. */
         maxDecisionBytes: count.optional(),
+        /** The most bytes the vectors of one embedding call take. Absent: this release embeds nothing. */
+        maxVectorBytes: count.optional(),
         maxProductBytes: count.optional(),
         maxDownloadBytes: count.optional(),
         /** The most bytes of one request, never above what its model takes; `per-model`: what its model takes. */

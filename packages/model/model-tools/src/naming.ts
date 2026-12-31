@@ -10,12 +10,16 @@ const A_KIND: Readonly<Record<Kind, string>> = {
   decisions: 'a decision model',
   live: 'a live model',
   generation: 'a generation model',
+  embedding: 'an embedding model',
+  rerank: 'a rerank model',
 }
 const USED_BY: Readonly<Record<Kind, string>> = {
   llm: 'Models chat asks it',
   decisions: 'Models decide asks it',
   live: 'only a live loop starts it',
   generation: 'Models generate asks it',
+  embedding: 'Models embed asks it',
+  rerank: 'Models rerank asks it',
 }
 const NEAREST = 3
 

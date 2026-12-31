@@ -103,6 +103,8 @@ export function createWorld() {
     requests: () => undefined,
     decisions: () => undefined,
     generations: () => undefined,
+    embeddings: () => undefined,
+    reranks: () => undefined,
     media: {
       hold: async () => {
         throw new Error('not asked')

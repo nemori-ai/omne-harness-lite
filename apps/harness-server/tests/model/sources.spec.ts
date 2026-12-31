@@ -5,6 +5,7 @@ import { officialProfileAdoption } from '@omne-harness/model-host-local'
 import { ModelProfilesLocalPlugin } from '@omne-harness/model-host-local/cordis'
 import type { ModelNeed } from '@omne-harness/model-contract'
 import type { ModelProfiles } from '@omne-harness/model-contract/provider'
+import { EMBEDDING_RECORDS, RERANK_RECORDS } from '@omne-harness/pi-ai-retrieval'
 import { officialSendSources } from '../../src/model/sources.ts'
 import { fixtureTenant } from '../entry/support.ts'
 
@@ -67,6 +68,15 @@ const GENERATION_ROUTES = [
   'google/lyria-4',
 ]
 
+const namesOf = (records: readonly Readonly<{ name: string }>[]) => records.map(({ name }) => name)
+/** The routes that are asked once, by the kind they resolve in. */
+const ASKED_ONCE = [
+  ['decisions', DECISION_ROUTES],
+  ['generation', GENERATION_ROUTES],
+  ['embedding', namesOf(EMBEDDING_RECORDS)],
+  ['rerank', namesOf(RERANK_RECORDS)],
+] as const
+
 describe('the official send sources', () => {
   it('name every official profile of the release families with the adoption the real profiles plugin resolves, and are official', async () => {
     const all = officialSendSources({
@@ -99,6 +109,11 @@ describe('the official send sources', () => {
         'stepfun',
         'assemblyai',
         'fish-audio',
+        'cohere',
+        'mongodb',
+        'perplexity',
+        'nvidia',
+        'baai',
       ]),
     )
     expect(
@@ -119,6 +134,7 @@ describe('the official send sources', () => {
       'google/gemini-4-carbon',
       'google/gemini-4-hydrogen',
       'google/gemini-4-neon',
+      'google/gemini-embedding-2',
       'google/gemini-helium',
       'google/lyria-4',
       'google/veo-3.1-lite',
@@ -144,45 +160,29 @@ describe('the official send sources', () => {
     await ctx.plugin(ModelProfilesLocalPlugin, { ...PROFILES, updatedAt: '2026-11-02T00:00:00Z' })
     const profiles = ctx.get(modelProfilesKey) as ModelProfiles<unknown>
     const access = { principal: Object.freeze({ subject: 'test' }), tenant: fixtureTenant('a') }
-    const decisionRoutes = routes.filter(route => DECISION_ROUTES.includes(route))
-    expect(decisionRoutes.toSorted()).toEqual(DECISION_ROUTES)
-    for (const route of decisionRoutes) {
-      const judged = await profiles.resolve({
-        ...access,
-        route,
-        required: { kind: 'decisions', source: REQUIRED.source },
-      })
-      if (!('ok' in judged) || judged.ok.kind !== 'resolved')
-        throw new Error(`${route}: not resolved`)
-      const [supplier] = judged.ok.profile.definition.suppliers
-      expect(sources.filter(source => source.model === route)).toEqual([
-        expect.objectContaining({
-          profile: judged.ok.profile.adoption,
-          supplier: supplier.adoption,
-          provider: supplier.provider,
-          official: true,
-        }),
-      ])
-    }
-    for (const route of GENERATION_ROUTES) {
-      const judged = await profiles.resolve({
-        ...access,
-        route,
-        required: { kind: 'generation', source: REQUIRED.source },
-      })
-      if (!('ok' in judged) || judged.ok.kind !== 'resolved')
-        throw new Error(`${route}: not resolved`)
-      const [supplier] = judged.ok.profile.definition.suppliers
-      expect(all.filter(source => source.model === route)).toEqual([
-        expect.objectContaining({
-          profile: judged.ok.profile.adoption,
-          supplier: supplier.adoption,
-          provider: supplier.provider,
-          official: true,
-        }),
-      ])
-    }
-    const once = [...DECISION_ROUTES, ...GENERATION_ROUTES]
+    expect(routes.filter(route => DECISION_ROUTES.includes(route)).toSorted()).toEqual(
+      DECISION_ROUTES,
+    )
+    for (const [kind, named] of ASKED_ONCE)
+      for (const route of named) {
+        const judged = await profiles.resolve({
+          ...access,
+          route,
+          required: { kind, source: REQUIRED.source },
+        })
+        if (!('ok' in judged) || judged.ok.kind !== 'resolved')
+          throw new Error(`${route}: not resolved`)
+        const [supplier] = judged.ok.profile.definition.suppliers
+        expect(all.filter(source => source.model === route)).toEqual([
+          expect.objectContaining({
+            profile: judged.ok.profile.adoption,
+            supplier: supplier.adoption,
+            provider: supplier.provider,
+            official: true,
+          }),
+        ])
+      }
+    const once = ASKED_ONCE.flatMap(([, named]) => named)
     for (const route of routes.filter(route => !once.includes(route))) {
       const matching = sources.filter(source => source.model === route)
       const resolved = await profiles.resolve({

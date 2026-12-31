@@ -2,8 +2,10 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
 import {
   modelDecisionPreparationKey,
+  modelEmbeddingPreparationKey,
   modelGenerationPreparationKey,
   modelProfilesKey,
+  modelRerankPreparationKey,
   modelRequestPreparationKey,
   modelRuntimeKey,
 } from '@omne-harness/model-cordis-contract/cordis'
@@ -32,6 +34,8 @@ export const askerOf = (
         withEffort(ctx.get(modelRequestPreparationKey, false), modelToolsHolder(ctx).chatEffort),
       decisions: () => ctx.get(modelDecisionPreparationKey, false),
       generations: () => ctx.get(modelGenerationPreparationKey, false),
+      embeddings: () => ctx.get(modelEmbeddingPreparationKey, false),
+      reranks: () => ctx.get(modelRerankPreparationKey, false),
       media: {
         hold: async () =>
           fail({ kind: 'unavailable', operation: 'media.hold', reason: 'the port holds none' }),
