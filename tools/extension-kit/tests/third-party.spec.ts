@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, expect, it } from 'vitest'
 import { licencesOf } from '../src/third-party.ts'
 
-const root = mkdtempSync(join(tmpdir(), 'kit-licences-'))
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'kit-licences-')))
 afterAll(() => rmSync(root, { recursive: true }))
 
 const holds = (name: string, files: Readonly<Record<string, string>>) => {
