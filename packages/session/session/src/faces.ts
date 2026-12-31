@@ -29,7 +29,7 @@ import { guarded, OWNERS, unavailable } from './failures.ts'
 import { createHistoryPages, type HistoryPages } from './history-pages.ts'
 import { readInputFateOf, readPendingOf, readWaitingCallsOf } from './intake-reads.ts'
 import { readSnapshot } from './qualify.ts'
-import { forwardedCallsOf, leftCallsOf, stoppingLeft, type LeftCalls } from './forwarded-calls.ts'
+import { leftCallsOf, stoppingLeft, type LeftCalls } from './forwarded-calls.ts'
 import type { Reads } from './reads.ts'
 
 type FaceMutations<P> = Pick<
@@ -181,36 +181,15 @@ function snapshotReads<P>(
 
 type Control<P> = SessionWork<P>['control']
 
-function controlOf<P>(
-  reads: Reads<P>,
-  caller: SessionCallerClass,
-  states: Current<SessionCallStates>,
-  control: Control<P>,
-): Control<P> {
-  const left = async (value: Parameters<Control<P>>[0]): Promise<number> => {
-    const snapshot = await reads.session(caller, 'readBackgroundCalls', value, view =>
-      readSnapshot(view, accessOf(value), 'readBackgroundCalls'),
-    )
-    const task =
-      'ok' in snapshot
-        ? snapshot.ok.tasks.find(
-            item => item.kind === 'scope-release' && item.archive === value.operation,
-          )
-        : undefined
-    if (task?.kind !== 'scope-release') return 0
-    const { tenant, session } = value
-    const calls = await forwardedCallsOf(states, { tenant, session }, task.scope)
-    return 'ok' in calls ? calls.ok.length : 0
-  }
+function controlOf<P>(control: Control<P>, leftCalls: LeftCalls<P>): Control<P> {
   return async value => {
+    // Counted before the commit: the withdrawal that follows it may end them at once.
+    const left = value.intent.kind === 'archive' ? await leftCalls(value).catch(() => []) : []
     const answer = await control(value)
-    if ('failure' in answer || answer.ok.collapsed == null) return answer
+    if ('failure' in answer || answer.ok.collapsed == null || left.length === 0) return answer
     const { runs, backgroundCalls } = answer.ok.collapsed
-    const more = await left(value).catch(() => 0)
-    return succeed({
-      ...answer.ok,
-      collapsed: { runs, backgroundCalls: backgroundCalls + more },
-    })
+    const collapsed = { runs, backgroundCalls: backgroundCalls + left.length }
+    return succeed({ ...answer.ok, collapsed })
   }
 }
 
@@ -352,7 +331,7 @@ export function createFaces<P>(
     bindExternalCall: mutation('bindExternalCall'),
     commitDerived: mutation('commitDerived'),
     release: mutation('release'),
-    control: controlOf(reads, caller, dependencies.callStates, mutation('control')),
+    control: controlOf(mutation('control'), leftCalls),
     finishRun: mutation('finishRun'),
     queryOperation: value =>
       reads.session(caller, 'queryOperation', value, view =>

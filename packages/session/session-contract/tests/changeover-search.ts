@@ -245,7 +245,8 @@ function judgeCall(before: Node, after: Node, written: readonly SessionEntry[], 
     violate('OutcomeIsTold', `${text(settled ?? null)} with ${text(routed)}`)
   const all = ofKind(after.session.log, 'call.background-settled')
   if (all.length > 1) violate('OutcomeIsTold', `told ${all.length} times`)
-  const closed = was.lifecycle === 'archived' || (was.run.kind !== 'active' && was.frozen !== null)
+  const wasTakenIn = ofKind(before.session.log, 'session.archived').length > 0
+  const closed = wasTakenIn || (was.run.kind !== 'active' && was.frozen !== null)
   if (settled !== undefined && (told.length === 0) !== closed)
     violate('OutcomeIsTold', text(settled.disposition))
   const numbers = ({ backgroundCalls = [] }: WorkSnapshot) =>

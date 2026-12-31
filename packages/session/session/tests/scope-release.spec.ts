@@ -76,6 +76,24 @@ describe('the release of the scope of an archived session', () => {
     expect(facts.map(fact => fact.kind)).toEqual(['scope-release'])
   })
 
+  it('counts the calls that were left as the archive found them, also when they end at once', async () => {
+    const producer = { kind: 'tool', call: 'forwarded-1' } as const
+    const left = { producer, label: null as never, state: null as never }
+    let isArchived = false
+    const { h } = await archived(made => {
+      made.view.onCommit(async (input, next) => {
+        const answer = await next()
+        if (input.command.kind === 'control') isArchived = true
+        return answer
+      })
+      made.callStates.port = {
+        read: async () => ({ failure: { kind: 'not-found' } }),
+        forwarded: async () => ({ ok: isArchived ? [] : [left] }),
+      }
+    })
+    expect(archives(h)).toEqual({ runs: 0, backgroundCalls: 1 })
+  })
+
   it('withdraws the calls that were left under the scope, counts them, and sweeps it once none is left', async () => {
     const producer = { kind: 'tool', call: 'forwarded-1' } as const
     const left = { producer, label: null as never, state: null as never }
