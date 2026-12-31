@@ -296,17 +296,10 @@ describe('the registry is in the storage of the tenant, and reconciliation goes 
       asked += 1
       return asked === 1 ? first.promise : Promise.resolve(true)
     }
-    const { application } = await openApplication(
-      sql,
-      { ...fakePorts(), owns },
-      {
-        sql: {
-          storage: reads.storage,
-          bind: tenant => sql.bind(tenant),
-          tenants: async () => [T1],
-        },
-      },
-    )
+    const { application } = await openApplication(sql, fakePorts(), {
+      ports: { ...fakePorts(), owns },
+      sql: { storage: reads.storage, bind: tenant => sql.bind(tenant), tenants: async () => [T1] },
+    })
     const { reconcile } = application.reconciling
     const before = reads.seen.started
     const failing = expect(reconcile(T1)).rejects.toThrow('no hands now')
