@@ -1,4 +1,4 @@
-import type { Access } from '@omne-harness/legal-identity'
+import type { Access, TenantId } from '@omne-harness/legal-identity'
 import { currentHeldTool } from '../tool-host/held-current.ts'
 import { rememberAdmittedTarget } from './admitted-targets.ts'
 import type { Context, Plugin } from '@deepseek-ai/cordis'
@@ -15,6 +15,7 @@ import {
   agentDecisionCardsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import type { ActionAdmission, AgentAccessCheck } from '@omne-harness/agent-contract'
+import { actionReviewerKey } from '@omne-harness/authorization-cordis-contract/cordis'
 import type { IdentityClock, PrincipalVerifier, TenantStandingSource } from '@omne-harness/identity'
 import {
   identityClockKey,
@@ -51,6 +52,9 @@ import { tenantSettingsKey } from '../governance/tenant-settings-service.ts'
 import { SessionActionStanding, sessionActionStandingKey } from './action-standing.ts'
 import { fileReadingOf, SessionFileReading, sessionFileReadingKey } from './file-reading.ts'
 import { currentPermissionOf } from './current-permission.ts'
+import { reviewedBy, whileServing, type Reviewing } from './reviewing.ts'
+import { isStopping } from '../../entry/stopping.ts'
+import { runTimeOf } from '../../entry/time.ts'
 import { toolCatalogKey, toolReleaseDetailsKey } from '@omne-harness/tool-cordis-contract/cordis'
 import {
   createToolActionResolution,
@@ -165,9 +169,17 @@ const plugin: Plugin.Object = {
       settings: () => ctx.get(tenantSettingsKey, false),
     })
     const denials = sessionDenialsOf(ctx)
+    const reviewing: Reviewing = {
+      reviewed: input => labeling.reviewed(input),
+      ask: subject =>
+        whileServing(
+          () => isStopping(ctx),
+          () => reviewedBy(ctx.get(actionReviewerKey, false)?.current(), subject, runTimeOf(ctx)),
+        ),
+    }
     const readPermission = () => (active ? permission : undefined)
     new SystemActionAuthorizationImpl(ctx, ports.systemActions, () => active)
-    const standing = new SessionActionStanding(ctx, {
+    const standingPorts = {
       ...forwarding,
       rules: actionRules,
       admission: ports.admission,
@@ -175,8 +187,9 @@ const plugin: Plugin.Object = {
       // Its askers name a kind of doing, and need not know how a call of it is written out.
       resolution: createToolActionResolution(forwarding),
       targets: labeling,
-      declarations: tenant => tenantPermissionDeclarations(ctx, tenant),
-    })
+      declarations: (tenant: TenantId) => tenantPermissionDeclarations(ctx, tenant),
+    }
+    const standing = new SessionActionStanding(ctx, standingPorts, reviewing.ask)
     new SessionFileReading(ctx, fileReadingOf(standing.of))
     new SessionAccessCheckImpl(ctx, createSessionAccessCheck(ports))
     new AgentAccessCheckImpl(ctx, createAgentAccessCheck(ports))
@@ -192,6 +205,7 @@ const plugin: Plugin.Object = {
         readTargets: () => (active ? labeling : undefined),
         readAuthorizations: () => (active ? authorizations : undefined),
         readPicks: () => (active ? picks : undefined),
+        readReviewing: () => (active ? reviewing : undefined),
         readDenials: () => (active ? denials : undefined),
         carried: (action, target) => rememberAdmittedTarget(ctx, action, target),
       }),

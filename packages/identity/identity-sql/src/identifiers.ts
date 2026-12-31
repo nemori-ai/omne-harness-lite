@@ -53,6 +53,20 @@ export function sha256Hex(text: string): string {
 
 export type LoginProof = Readonly<{ proof: string; digest: string }>
 
+const DELEGATED = /^delegate\.([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+$/u
+
+/** A proof that says whom it was given to. Only the digest of the whole is kept, so no other name, and no proof without one, is known by it. */
+export function newDelegateProof(delegate: string): LoginProof {
+  const name = Buffer.from(delegate, 'utf8').toString('base64url')
+  const proof = `delegate.${name}.${randomBytes(32).toString('base64url')}`
+  return { proof, digest: sha256Hex(proof) }
+}
+
+export function delegateOf(proof: string): Readonly<{ delegate?: string }> {
+  const name = DELEGATED.exec(proof)?.[1]
+  return name === undefined ? {} : { delegate: Buffer.from(name, 'base64url').toString('utf8') }
+}
+
 export function newLoginProof(): LoginProof {
   const proof = randomBytes(32).toString('base64url')
   return { proof, digest: sha256Hex(proof) }

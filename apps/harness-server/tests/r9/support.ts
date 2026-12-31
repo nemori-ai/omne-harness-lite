@@ -202,6 +202,11 @@ export function modelRowsOperatorConfig(options: {
         work: { kind: 'exempt' },
       },
       {
+        consumerOwner: '@omne-harness/guardian-decisions',
+        evidence: { ...MODEL_TEST_ADOPTION, name: 'guardian-decisions-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
+      {
         consumerOwner: '@omne-harness/model-tools',
         evidence: { ...MODEL_TEST_ADOPTION, name: 'model-tools-consumer-evidence' },
         work: { kind: 'exempt' },

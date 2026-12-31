@@ -32,6 +32,7 @@ export type AssetsContributionInput = Readonly<{
   changes: () => ChangesPort | undefined
   principals: TargetTenantPrincipals
   settingsHolding?: AssetOperationsInput['settingsHolding']
+  questions?: AssetOperationsInput['questions']
 }>
 
 type Operations = AssetsProtocol['operations']

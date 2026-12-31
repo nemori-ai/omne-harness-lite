@@ -194,6 +194,7 @@ function world(target?: string) {
     dispatcherGrant: async () => null,
     declarations: () => releasedEntries(declared).map(releasedDeclaration),
     inquiry: async () => inquiry,
+    hasReviewer: () => false,
     declarationState: async () => ({ kind: 'not-held' }),
     source: () => ({
       readCurrent: async () => {

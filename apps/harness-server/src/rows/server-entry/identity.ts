@@ -144,6 +144,10 @@ export function governanceOfCall(ctx: Context): IdentityGovernance {
       const governance = current()
       return governance === undefined ? ABSENT : governance.queryCurrentTenant(input)
     },
+    async delegateLogin(input) {
+      const governance = current()
+      return governance === undefined ? ABSENT : governance.delegateLogin(input)
+    },
     async revokeLogin(input) {
       const governance = current()
       return governance === undefined ? ABSENT : governance.revokeLogin(input)

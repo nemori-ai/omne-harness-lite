@@ -58,6 +58,10 @@ function commandHead(command: CommandSpec): string {
   return command.usage === '' ? `omne ${command.name}` : `omne ${command.name} ${command.usage}`
 }
 
+/** What `omne <command> --help` says: the line of the command in the whole help, on its own. */
+export const renderCommand = (command: CommandSpec): string =>
+  `${commandHead(command)}\n\n${command.summary}\n`
+
 function renderOptions(options: readonly DocumentedOption[]): string {
   if (options.length === 0) return ''
   const width = Math.max(...options.map(option => option.usage.length))

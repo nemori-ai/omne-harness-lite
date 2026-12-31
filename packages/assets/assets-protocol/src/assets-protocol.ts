@@ -89,7 +89,11 @@ const assetSummary = object({
 })
 /** Who published the version held: a person, an agent in its session, or not known; from revision 5. */
 const publisher = oneOf(
-  object({ kind: { rule: literal('person') } }),
+  object({
+    kind: { rule: literal('person') },
+    through: { rule: text, optional: true, since: 19 },
+    takenFrom: { rule: text, optional: true, since: 19 },
+  }),
   object({ kind: { rule: literal('agent') }, session: { rule: text } }),
   object({ kind: { rule: literal('unknown') } }),
 )
@@ -345,7 +349,7 @@ const settingView = {
           ],
         },
       },
-      undeclared: { rule: boolean, optional: true, since: 18 },
+      undeclared: { rule: boolean, optional: true, since: 20 },
       bound: { rule: nullable({ kind: 'array', item: text }) },
       editable: { rule: editable },
     }),
@@ -490,6 +494,22 @@ export type AssetStandingView = RuleValue<typeof standing>
 export type AssetRequest = RuleValue<typeof assetRequest>
 export type AssetPortraitView = RuleValue<typeof assetPortrait>
 
+const wordsSaid = ruleCodec(object({ text: { rule: anyText } }))
+const packageRead = oneOf(
+  object({
+    kind: { rule: literal('files') },
+    version: { rule: text },
+    entries: {
+      rule: array(object({ path: { rule: text }, bytes: { rule: count }, digest: { rule: text } })),
+    },
+  }),
+  object({
+    kind: { rule: literal('part') },
+    part: { rule: { kind: 'bytes' } },
+    next: { rule: nullable(count) },
+  }),
+)
+
 export const assetsProtocol = defineProtocol({
   name: 'assets',
   major: 1,
@@ -562,6 +582,7 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'list-categories': {
+      delegable: true,
       identity: 'login',
       effect: 'read',
       limit: 'small',
@@ -582,6 +603,7 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'describe-category': {
+      delegable: true,
       ...assetRead,
       body: ruleCodec(
         object({
@@ -603,6 +625,7 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'list-assets': {
+      delegable: true,
       ...assetRead,
       body: ruleCodec(
         object({
@@ -625,6 +648,7 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'describe-asset': {
+      delegable: true,
       ...assetRead,
       body: ruleCodec(object({ ...ofTenant, ...capability })),
       outcomes: {
@@ -642,6 +666,7 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'describe-asset-portrait': {
+      delegable: true,
       ...assetRead,
       since: 10,
       body: ruleCodec(object({ ...ofTenant, ...capability })),
@@ -651,12 +676,14 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'create-asset': {
+      delegable: true,
       ...assetWrite,
       limit: 'input',
       body: ruleCodec(object({ ...ofTenant, operation: { rule: text }, ...createRequest })),
       outcomes: publishOutcomes,
     },
     'begin-asset-upload': {
+      delegable: true,
       ...assetWrite,
       limit: 'input',
       body: ruleCodec(object({ ...ofTenant, operation: { rule: text }, ...beginRequest })),
@@ -669,6 +696,7 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'append-asset-upload': {
+      delegable: true,
       ...assetWrite,
       limit: 'input',
       body: ruleCodec(
@@ -687,12 +715,27 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'commit-asset-upload': {
+      delegable: true,
       ...assetWrite,
-      body: ruleCodec(object({ ...ofTenant, upload: { rule: text } })),
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          upload: { rule: text },
+          takenFrom: { rule: text, optional: true, since: 19 },
+        }),
+      ),
       outcomes: publishOutcomes,
+    },
+    'discard-asset-upload': {
+      delegable: true,
+      ...assetWrite,
+      since: 19,
+      body: ruleCodec(object({ ...ofTenant, upload: { rule: text } })),
+      outcomes: { succeeded: empty },
     },
     /** What a create or a commit of this content would answer, with nothing written and the upload kept (AS-38). */
     'check-asset': {
+      delegable: true,
       ...assetRead,
       limit: 'input',
       since: 12,
@@ -709,6 +752,7 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'read-asset-version': {
+      delegable: true,
       ...assetRead,
       since: 12,
       body: ruleCodec(
@@ -726,7 +770,40 @@ export const assetsProtocol = defineProtocol({
         'not-found': empty,
       },
     },
+    'ask-extensions': {
+      delegable: true,
+      ...assetRead,
+      since: 18,
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          command: { rule: literal('help', 'categories', 'list', 'show', 'impact', 'result') },
+          params: { rule: json },
+          upload: { rule: text, optional: true },
+        }),
+      ),
+      outcomes: { succeeded: wordsSaid, invalid: wordsSaid },
+    },
+    'read-package': {
+      delegable: true,
+      ...assetRead,
+      since: 18,
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          ...capability,
+          path: { rule: text, optional: true },
+          offset: { rule: count, optional: true },
+        }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(packageRead),
+        invalid: wordsSaid,
+        'not-found': empty,
+      },
+    },
     'set-asset-enabled': {
+      delegable: true,
       ...assetWrite,
       body: ruleCodec(
         object({
@@ -744,6 +821,7 @@ export const assetsProtocol = defineProtocol({
       outcomes: holdingOutcomes,
     },
     'query-asset-operation': {
+      delegable: true,
       ...assetRead,
       limit: 'input',
       body: ruleCodec(

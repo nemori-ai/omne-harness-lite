@@ -49,6 +49,28 @@ describe('identity none', () => {
   })
 })
 
+describe('a login a person gave to another', () => {
+  it('calls what says it is delegable, and nothing else: no handler runs and no tenant is acted for', async () => {
+    const login = fixture.accessIdentity.logins.get(PROOF)
+    if (login === undefined) throw new Error('fixture login')
+    fixture.accessIdentity.identifyLogin = {
+      kind: 'answer',
+      value: { outcome: 'identified', login, delegated: true },
+    }
+    const body = '{"noteId":"n-1"}'
+    expect((await call(fixture.port, 'open-note', { body })).status).toBe(200)
+    expect((await call(fixture.port, 'ping')).status).toBe(200)
+    const acted = methods().filter(name => name === 'actFor').length
+    const ran = fixture.notes.calls.length
+    expectDenied(await call(fixture.port, 'read-note', { body }))
+    expectDenied(await call(fixture.port, 'save-note', { body: '{"noteId":"n-1","title":"t"}' }))
+    for (const name of ['watch-note', 'watch-tenant'])
+      expectDenied(await call(fixture.port, name, { body }))
+    expect(fixture.notes.calls).toHaveLength(ran)
+    expect(methods().filter(name => name === 'actFor')).toHaveLength(acted)
+  })
+})
+
 describe('login and acting-tenant: the Authorization header', () => {
   it.each([
     ['missing', undefined],

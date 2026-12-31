@@ -276,7 +276,7 @@ it('收进「更多」的选择在最上面，会话标识在分隔线之后，�
   expect(order).toEqual([
     '模型gpt-x',
     '推理强度默认',
-    '权限处理需要时问我',
+    '权限处理替我审',
     '—',
     `会话标识${LONG.slice(0, 12)}…`,
     '复制会话标识',
@@ -481,9 +481,9 @@ const foldedItems = (menu: HTMLElement) =>
 it('头部三栏放不下：右端只用自己那一栏，留出远端让开的宽，先把权限处理、再把模型收进「更多」，菜单里写当前的值', async () => {
   const cases: readonly (readonly [number, number, readonly string[], readonly string[]])[] = [
     [1000, 0, ['模型', '权限处理'], []],
-    [800, 0, ['模型'], ['权限处理需要时问我']],
-    [560, 0, [], ['模型gpt-x', '权限处理需要时问我']],
-    [1000, 100, ['模型'], ['权限处理需要时问我']],
+    [800, 0, ['模型'], ['权限处理替我审']],
+    [560, 0, [], ['模型gpt-x', '权限处理替我审']],
+    [1000, 100, ['模型'], ['权限处理替我审']],
   ]
   for (const [row, corner, bar, folded] of cases) {
     layOut(row, corner)
@@ -784,7 +784,7 @@ it('收进「更多」的权限处理照样能改：选一个值就发；改成�
       .map(item => item.textContent),
   ).toEqual([
     '需要时拒绝agent 要你许可的动作直接不做',
-    '需要时问我agent 要你许可的动作先停下来问你',
+    '替我审要你许可的动作先由另一个模型看：像你要的就做，后果大的才来问你',
     '跳过询问agent 的动作直接做，只有每次都问的那些还问你',
   ])
   fireEvent.click(within(choices).getByRole('menuitemradio', { name: /^跳过询问/u }))
@@ -895,7 +895,7 @@ it('头部与输入框下沿跟着会话的修订号重读：谁改的都一样�
   await settle()
   await answerAll(SHOP, 'anthropic/claude-y', 'bypass-permissions', '2')
   expect({ before, after: shown() }).toEqual({
-    before: ['blog', '模型：gpt-x推理强度：默认', '需要时问我'],
+    before: ['blog', '模型：gpt-x推理强度：默认', '替我审'],
     after: ['shop', '模型：claude-y推理强度：默认', '跳过询问'],
   })
 })

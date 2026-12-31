@@ -214,6 +214,11 @@ describe('a release card on the human channel', () => {
     expect((await reading(release())()).stderr).not.toContain('来源')
   })
 
+  it('says why it comes to the person all the same, where another looked at it first', async () => {
+    const result = await reading({ ...release(), because: '没审成：审查没在时限内答完。' })()
+    expect(result.stderr.split('\n')[2]).toBe('为什么问你：没审成：审查没在时限内答完。')
+  })
+
   it('prints the call, its gate, what each option covers and the rows, and leaves the result as it was', async () => {
     const result = await reading(release(given))()
     expect(result.code).toBe(0)

@@ -1,5 +1,15 @@
-import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
-import type { CategoryAsker, CategoryView, TenantManagement } from '@omne-harness/assets'
+import type {
+  AccessContribution,
+  LoginIdentity,
+  Principal,
+} from '@omne-harness/access-cordis-contract'
+import type {
+  CategoryAsker,
+  CategoryView,
+  PackageReader,
+  TenantManagement,
+} from '@omne-harness/assets'
+import type { AssetsProtocol } from '@omne-harness/assets-protocol'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 
 export interface TargetTenantPrincipals {
@@ -137,6 +147,26 @@ export type CategoriesPort = Pick<
 >
 
 export type ManagementPort = TenantManagement<Principal>
+
+export type AuthorAsker = Readonly<{ principal: Principal; tenant: string }>
+type AuthorQuestion = Parameters<
+  AccessContribution<AssetsProtocol>['operations']['ask-extensions']
+>[1]
+export type Said =
+  | Readonly<{ kind: 'said' | 'refused'; text: string }>
+  | Readonly<{ kind: 'not-found' | 'unavailable' }>
+
+/** Answers what an author asks of the extensions of a tenant, in the words the agents of that tenant get. */
+export interface AuthorQuestions {
+  ask(
+    asker: AuthorAsker,
+    asked: Pick<AuthorQuestion, 'command' | 'params'> & Readonly<{ upload?: string | undefined }>,
+  ): Promise<Said>
+  package(
+    asker: AuthorAsker,
+    asked: Readonly<{ category: string; name: string }>,
+  ): Promise<Readonly<{ kind: 'package'; version: string; from: PackageReader }> | Said>
+}
 
 export type ChangeListener = Readonly<{ changed(): void; closed(): void }>
 export interface ChangesPort {

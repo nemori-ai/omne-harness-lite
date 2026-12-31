@@ -7,11 +7,12 @@ import {
   type AdmissionInput,
 } from '@omne-harness/authorization'
 import { succeed } from '@omne-harness/operation-result'
-import type {
-  ReleaseTarget,
-  ToolActionGate,
-  ToolActionTarget,
-  ToolGate,
+import {
+  REACH_GATE,
+  type ReleaseTarget,
+  type ToolActionGate,
+  type ToolActionTarget,
+  type ToolGate,
 } from '@omne-harness/tool-contract'
 import type {
   ActionResolution,
@@ -35,13 +36,16 @@ import {
 import type { SessionDenials } from './session-denials.ts'
 import type { TenantPicks } from './tenant-picks.ts'
 import { toolCapability } from '../../entry/permission-declarations.ts'
+import { connecting } from '../../entry/reviewed-call.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import {
   agentPermissionOperation,
+  type AskedGate,
   type ToolPermissionAction,
   type ToolPermissionCheck,
 } from './current-tool-permission.ts'
 import type { AdmittedAction, CarriedTarget } from './admitted-targets.ts'
+import { UNTOLD, type Reviewed, type Reviewing } from './reviewing.ts'
 import { agentActionConsumer } from './authorization-facts.ts'
 
 type Request = Parameters<ActionAdmission<unknown>['admit']>[0]
@@ -61,6 +65,7 @@ type Readers = Readonly<{
   /** The tenant's own setting of a gate; absent, the deployment gives no lasting option. */
   readPicks?: () => TenantPicks | undefined
   readDenials?: () => SessionDenials | undefined
+  readReviewing?: () => Reviewing | undefined
   carried?: Remember
 }>
 
@@ -200,6 +205,7 @@ type Judging = Readonly<{
   labeling: ToolCallLabeling | undefined
   picks: TenantPicks | undefined
   denials: SessionDenials | undefined
+  reviewing: Reviewing | undefined
 }>
 
 function permissionAction(judging: Judging, gate: Judged, of: ToolGate): ToolPermissionAction {
@@ -251,7 +257,8 @@ export type Standing = Pick<
   Judging,
   'rules' | 'identity' | 'target' | 'argumentsDigest' | 'permission'
 >
-type Asks = Extract<Awaited<ReturnType<ToolPermissionCheck['check']>>, { kind: 'ask' }>
+type Checked = Awaited<ReturnType<ToolPermissionCheck['check']>>
+type Asks = Extract<Checked, { kind: 'ask' | 'review' }>
 
 // One gate passes its action rule (a carrier with no rule passes it) and then its current permission.
 export async function judgeStanding(
@@ -287,6 +294,7 @@ export async function judgeStanding(
   const { by, grant } = current.release
   return {
     kind: 'allow',
+    ...(current.notice === undefined ? {} : { notice: current.notice }),
     evidence: decisionEvidence(
       canonicalText({ decision: 'action-current-permission', by, grant }),
       rules.revision,
@@ -316,13 +324,57 @@ async function strictWhereUnread(
   return denies ? { ...gate, gate: { ...gate.gate, gate: { ...of, ceiling: 'ask' } } } : gate
 }
 
+const raisingOf = ({ execution, passage, action }: Request) =>
+  canonicalText([execution, passage, action])
+
+async function lookedAt(
+  judging: Judging,
+  gate: Judged,
+  { id, title }: ToolGate,
+  asked: AskedGate | undefined,
+): Promise<Reviewed> {
+  const { input, reviewing, principal, session, releaseTarget } = judging
+  const called = await reviewing?.reviewed({
+    principal,
+    tenant: input.tenant,
+    definition: gate.definition,
+    effectiveArguments: gate.effectiveArguments,
+  })
+  if (reviewing === undefined || called === undefined || asked === undefined) return UNTOLD
+  const target = releaseTarget?.key ?? null
+  const gateRef = { capability: asked.capabilityId, key: asked.enforcementKey }
+  return reviewing.ask({
+    tenant: input.tenant,
+    session,
+    raising: raisingOf(input),
+    gate: target === null ? gateRef : { ...gateRef, target },
+    title,
+    ...called,
+    ...(id === REACH_GATE && target !== null ? connecting(called, target) : { target }),
+  })
+}
+
 async function judgeGate(judging: Judging, asked: Judged): Promise<AdmissionDecision> {
   const gate = await strictWhereUnread(judging, asked)
   if ('kind' in gate) return gate
-  const current = await judgeStanding(judging, gate, of => permissionAction(judging, gate, of))
-  if (current.kind !== 'ask') return current
+  const asking = (of: ToolGate) => permissionAction(judging, gate, of)
+  const first = await judgeStanding(judging, gate, asking)
+  if (first.kind !== 'ask' && first.kind !== 'review') return first
   if (gate.gate.kind === 'ungated') return undecidable('an action without a gate was asked about')
   const of = gate.gate.gate
+  const reviewed = first.kind === 'review' ? await lookedAt(judging, gate, of, first.gate) : null
+  if (reviewed?.kind === 'reviewing')
+    return {
+      kind: 'unavailable',
+      diagnostic: 'the action is being looked at first',
+      wake: reviewed.settled,
+    }
+  const current =
+    reviewed === null
+      ? first
+      : await judgeStanding(judging, gate, one => ({ ...asking(one), review: reviewed }))
+  if (current.kind === 'review') return undecidable('an action that was looked at is to be again')
+  if (current.kind !== 'ask') return current
   const lasting = await lastingOf(judging, gate, of)
   if (lasting === 'unavailable')
     return unavailable('the tenant setting of the gate could not be read now')
@@ -339,6 +391,7 @@ async function judgeGate(judging: Judging, asked: Judged): Promise<AdmissionDeci
     gate: current.gate,
     lasting,
     alwaysAsks: of.ceiling === 'ask',
+    ...(current.because === undefined ? {} : { because: current.because }),
   })
 }
 
@@ -423,6 +476,7 @@ async function judgeAdmitted(
     labeling: readers.readLabeling?.(),
     picks: readers.readPicks?.(),
     denials: readers.readDenials?.(),
+    reviewing: readers.readReviewing?.(),
   }
   const applied = effect === null ? null : await answered(judging, gates, effect, readers)
   const verdict =

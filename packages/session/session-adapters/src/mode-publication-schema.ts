@@ -10,14 +10,20 @@ const adoption = z
 const evidence = z
   .strictObject({ owner: text, record: text, revision: text, digest: text })
   .readonly()
+const plainPolicy = <const K extends readonly [string, ...string[]]>(onAsk: K) =>
+  z.strictObject({ onAsk: z.enum(onAsk), denial: z.literal('nobody-to-ask').optional() }).readonly()
+const policy = z.union([
+  plainPolicy(['deny', 'ask-human', 'skip-ask']),
+  z
+    .strictObject({
+      onAsk: z.literal('review'),
+      undecided: plainPolicy(['deny', 'ask-human']),
+    })
+    .readonly(),
+])
 const inquiry = z
   .strictObject({
-    policy: z
-      .strictObject({
-        onAsk: z.enum(['deny', 'ask-human', 'skip-ask']),
-        denial: z.literal('nobody-to-ask').optional(),
-      })
-      .readonly(),
+    policy,
     source: evidence,
     translation: adoption,
   })
@@ -71,10 +77,18 @@ export type SessionModesPublication = z.infer<typeof sessionModesPublicationSche
 export const SESSION_MODES_PUBLICATION: Adoption = Object.freeze({
   owner: '@omne-harness/session-adapters',
   name: 'session.modes-publication',
-  revision: '4',
+  revision: '5',
   digest: `sha256:${createHash('sha256')
     .update(JSON.stringify(z.toJSONSchema(sessionModesPublicationSchema)))
     .digest('hex')}`,
+})
+
+/** The block as sessions created before an inquiry could be looked at first registered it. */
+export const SESSION_MODES_PUBLICATION_BEFORE_REVIEW: Adoption = Object.freeze({
+  owner: SESSION_MODES_PUBLICATION.owner,
+  name: SESSION_MODES_PUBLICATION.name,
+  revision: '4',
+  digest: 'sha256:eb314763e298081c016dab920997552bbd70d8edc42d556a05beab9cf3bf8a56',
 })
 
 /** The block as sessions created before it listed the closed commands registered it. */

@@ -6,6 +6,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import { savedTenant } from '../../r9/support.ts'
 import { gateInForce } from '../../support/gate-in-force.ts'
 import { tenantOf, type ProtocolClients } from '../../support/protocol-clients.ts'
+import { undecided } from '../../support/decisions-script.ts'
 import {
   onReleaseTree,
   releaseDistribution,
@@ -63,7 +64,7 @@ function scripted() {
       return [tools('search', 'search', { query: 'probe', after: null, limit: 10 })]
     return []
   })
-  return { requests, script }
+  return { requests, script: undecided(script) }
 }
 
 // The action rules of the release, plus one that lets the deployment use the entries of the probe source.

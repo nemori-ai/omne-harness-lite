@@ -285,11 +285,18 @@ export function shortVersion(version: string): string {
 }
 
 const publishedBy = (publisher: NonNullable<Described['item']['publisher']>): string | null =>
-  'session' in publisher ? '会话里的 agent' : publisher.kind === 'person' ? '人' : null
+  'session' in publisher
+    ? '会话里的 agent'
+    : publisher.kind !== 'person'
+      ? null
+      : publisher.through === undefined
+        ? '人'
+        : `人，经${publisher.through}`
 
 function AssetFacts({ asset }: Readonly<{ asset: Described }>) {
   const { item, content, standing } = asset
   const publisher = item.publisher === undefined ? null : publishedBy(item.publisher)
+  const takenFrom = item.publisher?.kind === 'person' ? item.publisher.takenFrom : undefined
   return (
     <>
       <FactList>
@@ -305,6 +312,7 @@ function AssetFacts({ asset }: Readonly<{ asset: Described }>) {
         </FactRow>
         <FactRow term="来源">{item.origin === 'official' ? '官方' : '本租户'}</FactRow>
         {publisher !== null && <FactRow term="发布者">{publisher}</FactRow>}
+        {takenFrom !== undefined && <FactRow term="取自">{takenFrom}</FactRow>}
         {standing.kind !== 'selected' && (
           <FactRow term="现在能不能用">{standingText(standing)}</FactRow>
         )}

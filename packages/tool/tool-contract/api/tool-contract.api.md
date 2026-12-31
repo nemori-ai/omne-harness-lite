@@ -114,6 +114,7 @@
 - `ToolCommandOutcome` · `operations.d.ts`
 - `ToolCommandRelease` · `definitions.d.ts`
 - `ToolCommandReleaseDetail` · `definitions.d.ts`
+- `ToolConsequence` · `definitions.d.ts`
 - `ToolConsumerProfile` · `authoring.d.ts`
 - `ToolControl` · `operations.d.ts`
 - `ToolCursor` · `identity.d.ts`
@@ -246,6 +247,7 @@
 - `toolAssetBody` · `asset-body.d.ts`
 - `toolBodyContract` · `contract.d.ts`
 - `toolCategoryDisplay` · `contract.d.ts`
+- `toolConsequenceOf` · `read-only.d.ts`
 - `toolDeclarationOf` · `declaration.d.ts`
 - `toolGatesOf` · `gates.d.ts`
 - `toolsCapabilityOf` · `tools-capability.d.ts`
@@ -2279,8 +2281,10 @@ export type ToolCommandDeclaration = Readonly<{
     slices?: boolean;
     conditions?: ToolCallConditions;
     readOnly?: boolean;
+    consequence?: ToolConsequence;
 }>;
 export type ToolCallConditions = readonly string[];
+export type ToolConsequence = 'lasting' | 'grave';
 export type ToolImplementationShape = Readonly<{
     kind: 'function';
     parameters: ParameterContract;
@@ -2288,6 +2292,7 @@ export type ToolImplementationShape = Readonly<{
     program?: ToolProgramAccess;
     conditions?: ToolCallConditions;
     readOnly?: boolean;
+    consequence?: ToolConsequence;
     connects?: readonly string[];
 }> | Readonly<{
     kind: 'commands';
@@ -3115,7 +3120,7 @@ export { encodeToolInvocationRef, encodeToolOperationRef, readToolOperationRef, 
 export type { ToolInvocationLocation, ToolInvocationParts, ToolInvocationRef, ToolOperationLocation, ToolOperationParts, ToolOperationRef, ToolReferenceFailure, ToolReferenceRejection, } from './reference.ts';
 export { directoryVisitsOf } from './results.ts';
 export { mainRootOf, pinnedFiles, pinnedRoots, type PinnedInstance } from './call-directory.ts';
-export type { FixedToolRequest, ParameterContract, ResourceScope, SourceLayer, ToolArguments, ToolAvailability, ToolAvailabilityReference, ToolBodyDeclaration, ToolCallFields, ToolCommandBackground, ToolCommandDeclaration, ToolCallConditions, ToolCommandRelease, ToolCommandReleaseDetail, ToolGateSelection, ToolDefinition, ToolCallDirectory, ToolCallRoot, ToolEnvironmentDeclaration, ToolGate, ToolGateCeiling, ToolGateDefault, ToolImplementationShape, ToolInvocation, ToolProgramAccess, ToolProgramDeclaration, ToolOffloadingDeclaration, ToolPublishedSchema, ToolReturnDeclaration, ToolSchemaIdentity, } from './definitions.ts';
+export type { FixedToolRequest, ParameterContract, ResourceScope, SourceLayer, ToolArguments, ToolAvailability, ToolAvailabilityReference, ToolBodyDeclaration, ToolCallFields, ToolCommandBackground, ToolCommandDeclaration, ToolCallConditions, ToolConsequence, ToolCommandRelease, ToolCommandReleaseDetail, ToolGateSelection, ToolDefinition, ToolCallDirectory, ToolCallRoot, ToolEnvironmentDeclaration, ToolGate, ToolGateCeiling, ToolGateDefault, ToolImplementationShape, ToolInvocation, ToolProgramAccess, ToolProgramDeclaration, ToolOffloadingDeclaration, ToolPublishedSchema, ToolReturnDeclaration, ToolSchemaIdentity, } from './definitions.ts';
 export type { ActiveRelation, Attachment, DeliveryState, Effect, InterruptionCause, OperationResolution, ReleasedDelivery, Reply, ResultPage, ToolCallContact, ToolFailure, ToolLookup, ToolRelation, ToolResult, ToolDirectoryVisit, ToolRenderedResult, ToolOffloadedBody, ToolBodyRetention, ToolBodyRepresentation, ToolResultData, ToolState, ToolTerminal, WaitState, } from './results.ts';
 export type { BackgroundSource, ControlReceipt, ForegroundReturn, Handoff, InvocationAccess, ProcessBlock, ToolCommandOutcome, ToolControl, ToolDefiniteFailure, ToolInvocationCommands, ToolInvocationContentReader, ToolInvocationQueries, ToolInvokeOutcome, ToolInvokeRequest, ToolReleaseDeliveryOutcome, ToolRuntime, ToolStreamDelta, ToolStreamEnd, ToolStreamObservation, ToolStreamReferences, ToolStreamSelection, ToolStreamSnapshot, } from './operations.ts';
 export type { ToolDecision, ToolWaitSchemaSnapshot } from './author-context.ts';
@@ -3139,7 +3144,7 @@ export { describeCall, type CallDescription } from './call-description.ts';
 export { callLabel } from './call-label.ts';
 export { toolDeclarationOf, type ToolDeclarationText } from './declaration.ts';
 export { IMPLICIT_TOOL_GATE, REACH_GATE, commandGateOf, commandGatesOf, commandStandingOf, reachGateOf, toolGatesOf, } from './gates.ts';
-export { isReadOnlyCall } from './read-only.ts';
+export { isReadOnlyCall, toolConsequenceOf } from './read-only.ts';
 export { releaseRowsOf } from './release-detail.ts';
 export type { ReleaseDescription, ReleaseDetail, ReleaseDetailAnswer, ReleaseDetailPolicy, ReleaseRow, ReleaseTarget, ReleaseTargetReading, ToolReleaseDescriber, ToolReleaseDetails, ToolReleaseTargeter, } from './release-detail.ts';
 export type { CommandStanding, ToolActionGate } from './gates.ts';
@@ -3177,7 +3182,7 @@ import { type Modality } from '@omne-harness/modality';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { ToolDeclarations } from './authoring.ts';
 import type { ToolImplementationDeclaration } from './authoring.ts';
-import type { ParameterContract, ToolCommandDeclaration, ToolCommandRelease, ToolDefinition, ToolGate, ToolImplementationFacts, ToolProgramAccess, ToolProgramDeclaration, ToolReturnDeclaration } from './definitions.ts';
+import type { ParameterContract, ToolCommandDeclaration, ToolCommandRelease, ToolDefinition, ToolGate, ToolImplementationFacts, ToolProgramAccess, ToolProgramDeclaration, ToolReturnDeclaration, ToolConsequence } from './definitions.ts';
 import { type Check } from './shape.ts';
 export declare const parameterContract: Check<ParameterContract>;
 export declare const programDeclaration: Check<ToolProgramDeclaration>;
@@ -3191,13 +3196,14 @@ export declare const toolGates: Check<readonly ToolGate[]>;
 export declare const commandRelease: Check<ToolCommandRelease>;
 export declare const commandModalities: Check<readonly Modality[]>;
 export declare const callConditions: Check<readonly string[]>;
+export declare const connects: Check<readonly string[]>;
+export declare const consequence: Check<ToolConsequence>;
 export declare const programAccess: Check<ToolProgramAccess>;
 export declare function unknownGateAt(gates: readonly Pick<ToolGate, 'id' | 'targeted'>[] | undefined, commands: readonly Pick<ToolCommandDeclaration, 'release'>[]): Readonly<{
     index: number;
     field: string;
     reason: string;
 }> | undefined;
-export declare const connects: Check<readonly string[]>;
 export declare const toolDefinition: Check<ToolDefinition>;
 export declare function judgeImplementationFacts(value: unknown): Outcome<ToolImplementationFacts, Readonly<{
     field: string;
@@ -4101,8 +4107,9 @@ export { argumentProblems, type ArgumentIssue } from './argument-problems.ts';
 ## 声明文件 `read-only.d.ts`
 
 ```ts
-import type { ToolDefinition, ToolImplementationShape } from './definitions.ts';
+import type { ToolConsequence, ToolDefinition, ToolImplementationShape } from './definitions.ts';
 export declare function isReadOnlyCall(definition: Pick<ToolDefinition, 'kind'> & ToolImplementationShape, command: string | null): boolean;
+export declare function toolConsequenceOf(definition: ToolDefinition, command: string | null): ToolConsequence | undefined;
 ```
 
 ## 声明文件 `records.d.ts`
@@ -4606,7 +4613,7 @@ import { type Outcome } from '@omne-harness/operation-result';
 import { type CheckpointedToolExecutor } from './checkpointed-author.ts';
 import type { ToolReleaseDescriber, ToolReleaseTargeter } from './release-detail.ts';
 import type { ToolAuthor, ToolImplementation, ToolImplementationDeclaration, ToolOperation, ToolOperationParameters, ToolOperationSpec } from './authoring.ts';
-import type { ToolCallConditions, ToolCommandBackground, ToolProgramAccess, ToolCommandRelease, ToolGate, ToolReturnDeclaration } from './definitions.ts';
+import type { ToolCallConditions, ToolConsequence, ToolCommandBackground, ToolProgramAccess, ToolCommandRelease, ToolGate, ToolReturnDeclaration } from './definitions.ts';
 import { type CommandCallEncoding } from './command-call.ts';
 type Rejection = Readonly<{
     field: string;
@@ -4643,6 +4650,7 @@ export declare function defineFunctionTool<E, B extends ContentBlock>(input: Rea
     conditions?: ToolCallConditions;
     program?: ToolProgramAccess;
     readOnly?: boolean;
+    consequence?: ToolConsequence;
     connects?: readonly string[];
 }>): Outcome<ToolImplementation<E, B>, Rejection>;
 export declare function defineCommandTool<E, B extends ContentBlock>(input: Readonly<{
@@ -4660,6 +4668,7 @@ export declare function defineCommandTool<E, B extends ContentBlock>(input: Read
         slices?: boolean;
         conditions?: ToolCallConditions;
         readOnly?: boolean;
+        consequence?: ToolConsequence;
     }>>>;
 }>): Outcome<ToolImplementation<E, B>, Rejection>;
 export {};

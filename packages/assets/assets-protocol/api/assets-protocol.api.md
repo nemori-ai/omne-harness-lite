@@ -263,6 +263,20 @@ declare const assetRow: {
                                     ];
                                 };
                             };
+                            readonly through: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                                readonly optional: true;
+                                readonly since: 19;
+                            };
+                            readonly takenFrom: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                                readonly optional: true;
+                                readonly since: 19;
+                            };
                         };
                     },
                     {
@@ -4054,6 +4068,7 @@ export declare const assetsProtocol: {
                 readonly denied: true;
                 readonly "protocol-rejected": true;
             };
+            readonly delegable: true;
             readonly identity: "login";
             readonly effect: "read";
             readonly limit: "small";
@@ -4093,6 +4108,7 @@ export declare const assetsProtocol: {
             readonly identity: 'login';
             readonly effect: 'read';
             readonly limit: 'small';
+            readonly delegable: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly category: string;
                 readonly tenant?: import("@omne-harness/legal-identity").TenantId;
@@ -4111,6 +4127,8 @@ export declare const assetsProtocol: {
                         readonly origin: "customized" | "official";
                         readonly publisher?: {
                             readonly kind: "person";
+                            readonly takenFrom?: string;
+                            readonly through?: string;
                         } | {
                             readonly kind: "agent";
                             readonly session: string;
@@ -4143,6 +4161,7 @@ export declare const assetsProtocol: {
             readonly identity: 'login';
             readonly effect: 'read';
             readonly limit: 'small';
+            readonly delegable: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly after: string | null;
                 readonly category: string;
@@ -4226,6 +4245,8 @@ export declare const assetsProtocol: {
                         readonly origin: "customized" | "official";
                         readonly publisher?: {
                             readonly kind: "person";
+                            readonly takenFrom?: string;
+                            readonly through?: string;
                         } | {
                             readonly kind: "agent";
                             readonly session: string;
@@ -4268,6 +4289,7 @@ export declare const assetsProtocol: {
             readonly identity: 'login';
             readonly effect: 'read';
             readonly limit: 'small';
+            readonly delegable: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly category: string;
                 readonly name: string;
@@ -4614,6 +4636,7 @@ export declare const assetsProtocol: {
             readonly identity: 'login';
             readonly effect: 'read';
             readonly limit: 'small';
+            readonly delegable: true;
             readonly since: 10;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly category: string;
@@ -4641,6 +4664,7 @@ export declare const assetsProtocol: {
             };
             readonly identity: 'login';
             readonly effect: 'commit';
+            readonly delegable: true;
             readonly limit: "input";
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly body: import("@omne-harness/json-text").JsonValue;
@@ -4674,6 +4698,7 @@ export declare const assetsProtocol: {
             };
             readonly identity: 'login';
             readonly effect: 'commit';
+            readonly delegable: true;
             readonly limit: "input";
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly category: string;
@@ -4704,6 +4729,7 @@ export declare const assetsProtocol: {
             };
             readonly identity: 'login';
             readonly effect: 'commit';
+            readonly delegable: true;
             readonly limit: "input";
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly bytes: Uint8Array<ArrayBufferLike>;
@@ -4734,6 +4760,26 @@ export declare const assetsProtocol: {
             readonly identity: 'login';
             readonly effect: 'commit';
             readonly limit: 'small';
+            readonly delegable: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly takenFrom?: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly upload: string;
+            }>;
+        };
+        readonly 'discard-asset-upload': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'commit';
+            readonly limit: 'small';
+            readonly delegable: true;
+            readonly since: 19;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
                 readonly upload: string;
@@ -4760,6 +4806,7 @@ export declare const assetsProtocol: {
             };
             readonly identity: 'login';
             readonly effect: 'read';
+            readonly delegable: true;
             readonly limit: "input";
             readonly since: 12;
             readonly body: import("@omne-harness/public-contract").Codec<{
@@ -4802,6 +4849,7 @@ export declare const assetsProtocol: {
             readonly identity: 'login';
             readonly effect: 'read';
             readonly limit: 'small';
+            readonly delegable: true;
             readonly since: 12;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly category: string;
@@ -4811,6 +4859,66 @@ export declare const assetsProtocol: {
                 readonly path?: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
                 readonly version: string;
+            }>;
+        };
+        readonly 'ask-extensions': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly text: string;
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly text: string;
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly delegable: true;
+            readonly since: 18;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly command: "categories" | "help" | "impact" | "list" | "result" | "show";
+                readonly params: import("@omne-harness/json-text").JsonValue;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly upload?: string;
+            }>;
+        };
+        readonly 'read-package': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly entries: readonly {
+                        readonly bytes: number;
+                        readonly digest: string;
+                        readonly path: string;
+                    }[];
+                    readonly kind: "files";
+                    readonly version: string;
+                } | {
+                    readonly kind: "part";
+                    readonly next: number | null;
+                    readonly part: Uint8Array<ArrayBufferLike>;
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly text: string;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly delegable: true;
+            readonly since: 18;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly category: string;
+                readonly name: string;
+                readonly offset?: number;
+                readonly path?: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
         readonly 'set-asset-enabled': {
@@ -4832,6 +4940,7 @@ export declare const assetsProtocol: {
             readonly identity: 'login';
             readonly effect: 'commit';
             readonly limit: 'small';
+            readonly delegable: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly enabled: boolean;
                 readonly holding: string;
@@ -4895,6 +5004,7 @@ export declare const assetsProtocol: {
             };
             readonly identity: 'login';
             readonly effect: 'read';
+            readonly delegable: true;
             readonly limit: "input";
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly operation: string;

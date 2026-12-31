@@ -1,9 +1,13 @@
 export {
   answerExtensions,
+  askExtensions,
   createExtensionsAuthor,
   extensionsExecutor,
   extensionsToolModule,
 } from './author.ts'
+export type { ExtensionsReading } from './author.ts'
+export { heldPackage } from './commands.ts'
+export type { HeldPackage } from './commands.ts'
 export { attachExtensionsSource, attachReleaseSource, extensionsSourceOf } from './port.ts'
 export type {
   ExtensionsCallSource,

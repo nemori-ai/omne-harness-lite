@@ -22,6 +22,8 @@ const CHECK = 'test -d src'
 const OPTIONS = {
   script: plannedModel,
   permission: 'auto_permission',
+  // What another model looks at first is sent out all the same: here each gate has to ask the person.
+  withoutRows: ['guardian'],
   extraHistoryKinds: ['message.system_reminder'],
 } as const
 const NOBODY = /no person can be asked here/u

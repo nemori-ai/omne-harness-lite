@@ -110,6 +110,26 @@ describe('issue-login', () => {
   })
 })
 
+describe('delegate-login', () => {
+  it('gives a login of the caller under the name, and answers denied for no name', async () => {
+    const f = fixture()
+    const alice = await signUp(f.operations, 'alice')
+    const login = await loginOf(f, alice.proof)
+    const h = handlers(f)
+    const given = await h['delegate-login'](call(login), { delegate: 'Codex' })
+    if (given.outcome !== 'succeeded') throw new Error(given.outcome)
+    expect(given.body.tenantId).toEqual(alice.tenant)
+    expect(await f.operations.recognizeLogin(given.body)).toMatchObject({
+      kind: 'recognized',
+      login: given.body.loginId,
+      delegate: 'Codex',
+    })
+    expect(await h['delegate-login'](call(login), { delegate: ' ' })).toEqual({ outcome: 'denied' })
+    const absent = handlers(f, { governance: 'absent' })
+    expect(await absent['delegate-login'](call(login), { delegate: 'Codex' })).toEqual(ABSENT)
+  })
+})
+
 describe('revoke-login', () => {
   it('revokes another login of the same account, then answers no-change', async () => {
     const f = fixture()

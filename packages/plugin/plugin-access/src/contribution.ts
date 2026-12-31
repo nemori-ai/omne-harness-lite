@@ -11,6 +11,7 @@ import type {
   PluginReports,
   PluginSource,
   PluginStock,
+  PointQuestions,
   SourcePlugin,
   TargetTenantPrincipals,
 } from './ports.ts'
@@ -23,6 +24,7 @@ export type PluginContributionInput = Readonly<{
   /** Absent: this deployment takes no operator row from a plugin, and says so. */
   operatorRows?: OperatorRows
   stock?: PluginStock
+  questions?: PointQuestions
 }>
 
 type Answer<K extends keyof PluginProtocol['operations']> = AnswerOf<
@@ -52,7 +54,7 @@ function loadable(offered: readonly SourcePlugin[]): readonly SourcePlugin[] {
 export function createPluginContribution(
   input: PluginContributionInput,
 ): AccessContribution<PluginProtocol> {
-  const { principals, source, reports, data, operatorRows, stock } = input
+  const { principals, source, reports, data, operatorRows, stock, questions } = input
   const listed = (asker: Asker) =>
     source.list(asker).catch(() => ({ kind: 'unavailable' as const }))
 
@@ -146,6 +148,20 @@ export function createPluginContribution(
         const done = await data.clear({ principal, tenant }, body.name).catch(() => LOST)
         if (done.kind === 'done') return { outcome: 'succeeded', body: done.value }
         return done.kind === 'unknown' ? UNKNOWN : UNAVAILABLE
+      },
+      async 'ask-points'(call, body): Promise<Answer<'ask-points'>> {
+        const tenant = tenantText(body.tenant)
+        const principal = await actingFor(principals, call.principal, tenant)
+        if ('outcome' in principal) return principal
+        const { command, params } = body
+        const told = await questions
+          ?.ask({ principal, tenant }, { command, params })
+          .catch(() => GONE)
+        if (told === undefined || told.kind === 'unavailable') return UNAVAILABLE
+        return {
+          outcome: told.kind === 'said' ? 'succeeded' : 'invalid',
+          body: { text: told.text },
+        }
       },
       ...stockOperations({ principals, stock }),
       ...operatorRowOperations({ principals, source, operatorRows, listed }),

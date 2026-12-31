@@ -1,0 +1,60 @@
+{
+  "name": "@omne-harness/guardian-plugin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reviews as one official Plugin: the reviewer it puts where identity asks for one, and the model a tenant has it use",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    "./cordis": {
+      "source": "./src/cordis.ts",
+      "types": "./dist/cordis.d.ts",
+      "import": "./dist/cordis.js"
+    },
+    "./declares": {
+      "source": "./src/declares.ts",
+      "types": "./dist/declares.d.ts",
+      "import": "./dist/declares.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@omne-harness/assets-cordis-contract": "workspace:*",
+    "@omne-harness/authorization": "workspace:*",
+    "@omne-harness/authorization-cordis-contract": "workspace:*",
+    "@omne-harness/guardian": "workspace:*",
+    "@omne-harness/guardian-contract": "workspace:*",
+    "@omne-harness/guardian-cordis-contract": "workspace:*",
+    "@omne-harness/guardian-decisions": "workspace:*",
+    "@omne-harness/guardian-local": "workspace:*",
+    "@omne-harness/guardian-session": "workspace:*",
+    "@omne-harness/legal-identity": "workspace:*",
+    "@omne-harness/model-contract": "workspace:*",
+    "@omne-harness/model-cordis-contract": "workspace:*",
+    "@omne-harness/plugin-official": "workspace:*",
+    "@omne-harness/session-contract": "workspace:*",
+    "@omne-harness/session-cordis-contract": "workspace:*",
+    "@omne-harness/session-reading": "workspace:*",
+    "@omne-harness/session-search": "workspace:*",
+    "@omne-harness/settings": "workspace:*",
+    "@omne-harness/sql-contract": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

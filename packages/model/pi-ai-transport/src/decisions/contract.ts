@@ -9,8 +9,12 @@ export type { DecisionAnswer, DecisionQuestion, DecisionState }
 
 /** The body of one decisions request: the ask, and the model that answers it. */
 export type DecisionRequest = DecisionAsk & Readonly<{ model: string }>
-/** What bounds one request: the bytes the assembly allows, and the questions the model takes. */
-export type DecisionLimits = Readonly<{ maxRequestBytes: number; maxQuestions: number | null }>
+/** What bounds one request: the bytes the assembly allows, the questions the model takes, and the routes that alone may serve it. */
+export type DecisionLimits = Readonly<{
+  maxRequestBytes: number
+  maxQuestions: number | null
+  only?: readonly string[]
+}>
 
 export type DecisionResponse = Readonly<{
   id?: string

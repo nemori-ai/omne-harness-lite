@@ -48,7 +48,12 @@ export const summarySchema = z.strictObject({
   facts: z.array(z.strictObject({ name: z.string(), text: z.string() })).max(SUMMARY_LIMITS.facts),
 })
 export const publisherSchema = z.union([
-  z.strictObject({ kind: z.literal('person'), principal: z.string().min(1) }),
+  z.strictObject({
+    kind: z.literal('person'),
+    principal: z.string().min(1),
+    through: z.string().min(1).optional(),
+    takenFrom: z.string().min(1).optional(),
+  }),
   z.strictObject({
     kind: z.literal('agent'),
     principal: z.string().min(1),

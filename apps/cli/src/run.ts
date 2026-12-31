@@ -1,4 +1,4 @@
-import { renderHelp } from './catalog.ts'
+import { renderCommand, renderHelp } from './catalog.ts'
 import type { CliOutput, CliRuntime, ExitCode } from './cli-types.ts'
 import { parseArgv } from './argv.ts'
 
@@ -24,6 +24,10 @@ export async function run(
       return 0
     }
     case 'command':
+      if (command.command.name !== 'ext' && command.args.includes('--help')) {
+        output.stdout(renderCommand(command.command))
+        return 0
+      }
       return command.command.run(command.args, output, {
         homeFlag: command.homeFlag,
         environmentHome: runtime.environmentHome,
