@@ -28,6 +28,19 @@ describe('config validation', () => {
       expect(fieldsOf({ ...base(), statementReadings: value })).toEqual(['statementReadings'])
   })
 
+  it('takes maxRetainedDomains only where it holds every domain that may be open at once', () => {
+    const open = { ...base(), maxWorkers: 32, reservedWriterSlots: 4 }
+    const shared = { ownerWriterThreads: 8, maxOwnerWriters: 256 }
+    expect(validateConfig({ ...open, maxRetainedDomains: 32 }).kind).toBe('valid')
+    expect(fieldsOf({ ...open, maxRetainedDomains: 31 })).toEqual(['maxRetainedDomains'])
+    expect(validateConfig({ ...open, ...shared, maxRetainedDomains: 288 }).kind).toBe('valid')
+    expect(fieldsOf({ ...open, ...shared, maxRetainedDomains: 287 })).toEqual([
+      'maxRetainedDomains',
+    ])
+    for (const value of [0, -1, 1.5, '64', null])
+      expect(fieldsOf({ ...open, maxRetainedDomains: value })).toEqual(['maxRetainedDomains'])
+  })
+
   it('rejects a value that is not an object', () => {
     for (const value of [null, undefined, 3, 'x', []]) {
       expect(validateConfig(value).kind).toBe('invalid')

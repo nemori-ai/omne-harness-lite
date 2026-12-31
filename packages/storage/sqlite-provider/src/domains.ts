@@ -23,6 +23,7 @@ import type {
   WriteSetNote,
 } from './worker/protocol.ts'
 import type { StatementDelta } from './worker/statements.ts'
+import { letGoOfOldest, touch, WriterCounts } from './retained.ts'
 import { SeatTable, type SeatRules } from './seats.ts'
 import { WriterClient } from './writer-client.ts'
 import { ownThread, SharedThreads, type WriterHome } from './writer-threads.ts'
@@ -34,6 +35,7 @@ export type CloseHooks = Readonly<{
   readGate: Readonly<{ pause(domain: string): void; resume(domain: string): void }>
   readers: Readonly<{
     count(): number
+    readsPending(domain: string): boolean
     retireIdle(): Promise<void> | null
     slotFreed(): void
   }>
@@ -153,8 +155,8 @@ export class Domains {
   private readonly verified = new Map<string, VerifiedDomain>()
   private readonly resting = new Map<string, NodeJS.Timeout>()
   private idler: ((domain: string, scope: StorageScope) => void) | undefined = undefined
-  private readonly opened = new Map<string, number>()
-  private readonly left = new Map<string, Record<Left, number>>()
+  private readonly writers: WriterCounts
+  private readonly retained: number
   private readonly seats: SeatTable
   private readonly shared: Readonly<{ threads: SharedThreads; most: number; open: number }> | null
 
@@ -174,6 +176,8 @@ export class Domains {
     this.workerCode = catalog.workerCode
     this.leases = leases
     this.lifecycle = lifecycle
+    this.retained = config.maxRetainedDomains ?? Infinity
+    this.writers = new WriterCounts(this.retained, domain => this.isOpen(domain))
     providerCounter += 1
     this.providerGeneration = providerCounter
     const { ownerWriterThreads, maxOwnerWriters } = config
@@ -203,6 +207,7 @@ export class Domains {
       busy: domain => this.holds.has(domain),
       usedAt: domain => this.heldAt.get(domain),
       takeBack: domain => this.takeBackSeat(domain),
+      marked: domain => this.writers.count(domain, 'marked'),
     })
   }
 
@@ -279,7 +284,7 @@ export class Domains {
   }
 
   opens(domain: string): number {
-    return this.opened.get(domain) ?? 0
+    return this.writers.opened(domain)
   }
 
   private restUntilIdle(domain: string): void {
@@ -394,7 +399,7 @@ export class Domains {
     return {
       ...state,
       held: [...this.holds.keys()],
-      taken: [...this.left.values()].reduce((sum, left) => sum + left.yielded, 0),
+      taken: this.writerCounts().reduce((sum, writer) => sum + writer.yielded, 0),
     }
   }
 
@@ -432,23 +437,12 @@ export class Domains {
   }
 
   writerCounts(): StorageWriterCount[] {
-    return [...this.opened]
-      .sort(([left], [right]) => (left < right ? -1 : 1))
-      .map(([domain, opened]) => ({
-        domain,
-        opened,
-        yielded: this.left.get(domain)?.yielded ?? 0,
-        idled: this.left.get(domain)?.idled ?? 0,
-        marked: this.seats.marksOf(domain),
-      }))
+    return this.writers.rows()
   }
 
   private leave({ domain, client }: ReadyDomain, why?: Left): Promise<void> {
-    if (why !== undefined) {
-      const counted = this.left.get(domain) ?? { yielded: 0, idled: 0 }
-      counted[why] += 1
-      this.left.set(domain, counted)
-    }
+    if (why !== undefined) this.writers.count(domain, why)
+    this.usedNow(domain)
     this.entries.delete(domain)
     this.lastHeld.delete(domain)
     this.heldAt.delete(domain)
@@ -552,7 +546,19 @@ export class Domains {
   }
 
   readable(domain: string): VerifiedDomain | null {
-    return this.lifecycle.closing ? null : (this.verified.get(domain) ?? null)
+    return this.lifecycle.closing ? null : this.usedNow(domain)
+  }
+
+  private usedNow(domain: string): VerifiedDomain | null {
+    const known = this.verified.get(domain)
+    if (known === undefined) return null
+    touch(this.verified, domain, known)
+    return known
+  }
+
+  private isOpen(domain: string): boolean {
+    const state = this.entries.get(domain)?.state
+    return state === 'ready' || state === 'opening'
   }
 
   peekReady(domain: string): ReadyDomain | null {
@@ -684,7 +690,7 @@ export class Domains {
       return { kind: 'failed', diagnostic: 'writer_claim_held' }
     }
     this.workerGeneration += 1
-    this.opened.set(domain, this.opens(domain) + 1)
+    this.writers.count(domain, 'opened')
     const leaseName = `storage/${String(this.providerGeneration)}/writer/${hex(domain)}.sqlite/${String(this.workerGeneration)}`
     let lease: object
     try {
@@ -811,7 +817,12 @@ export class Domains {
     const live = this.workers.get(leaseName)
     if (live !== undefined) live.scope = scope
     this.entries.set(domain, entry)
-    if (!this.verified.has(domain)) this.verified.set(domain, { domain, scope })
+    touch(this.verified, domain, this.verified.get(domain) ?? { domain, scope })
+    letGoOfOldest(
+      this.verified,
+      this.retained,
+      known => this.isOpen(known) || this.hooks.readers.readsPending(known),
+    )
     if (!this.holds.has(domain)) this.restUntilIdle(domain)
     return { kind: 'ready', entry, created: reply.created ? opened.create : null }
   }

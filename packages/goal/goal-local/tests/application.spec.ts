@@ -6,6 +6,7 @@ import {
   CHECKED,
   examined,
   fakePorts,
+  heldReads,
   openApplication,
   optionsOf,
   OWNER,
@@ -15,6 +16,7 @@ import {
   settled,
   SNAKE,
   T1,
+  turns,
 } from './fixture.ts'
 import { openSqlWorld, type SqlWorld } from './storage/world.ts'
 
@@ -199,6 +201,124 @@ describe('the local provider', () => {
     await application.scan()
     expect(await sql.store.owing(T1)).toEqual({ kind: 'read', value: [] })
     await application.close()
+  })
+
+  it('starts no second look while one still runs, however many intervals pass, and looks again after it', async () => {
+    const sql = await world()
+    const reads = heldReads(sql)
+    const tenants = async () => [T1, 't2']
+    const { options, manual } = optionsOf(sql, fakePorts(), {
+      sql: { storage: reads.storage, bind: tenant => sql.bind(tenant), tenants },
+    })
+    const application = await createGoalLocalApplication(options)
+    await application.goals.read(OWNER, SESSION)
+    reads.hold(T1)
+    const before = reads.seen.started
+    for (let interval = 0; interval < 61; interval += 1) {
+      manual.fire()
+      await turns()
+    }
+    expect(reads.seen.most).toBe(1)
+    expect(reads.seen.started - before).toBe(2)
+    reads.letGo()
+    await settled()
+    await application.goals.read(OWNER, SESSION)
+    const after = reads.seen.started
+    manual.fire()
+    await settled()
+    expect(reads.seen.started - after).toBe(2)
+    await application.close()
+  })
+
+  it('goes on looking when a look failed', async () => {
+    const sql = await world()
+    const reported: unknown[] = []
+    let asked = 0
+    const tenants = async () => {
+      asked += 1
+      if (asked === 2) throw new Error('no tenants now')
+      return [T1]
+    }
+    const { options, manual } = optionsOf(sql, fakePorts(), {
+      sql: { storage: sql.storage, bind: tenant => sql.bind(tenant), tenants },
+      report: error => void reported.push(error),
+    })
+    const application = await createGoalLocalApplication(options)
+    manual.fire()
+    await settled()
+    expect(reported).toHaveLength(1)
+    manual.fire()
+    await settled()
+    expect(asked).toBe(3)
+    await application.close()
+  })
+
+  it('settles a tenant one pass at a time: asked twice while a pass runs, it does one more after it', async () => {
+    const sql = await world()
+    const reads = heldReads(sql)
+    const { options } = optionsOf(sql, fakePorts(), {
+      sql: { storage: reads.storage, bind: tenant => sql.bind(tenant), tenants: async () => [T1] },
+    })
+    const application = await createGoalLocalApplication(options)
+    const { reconcile } = application.reconciling
+    reads.hold(T1)
+    const before = reads.seen.started
+    const asked = [reconcile(T1), reconcile(T1), reconcile(T1)]
+    await turns()
+    expect(reads.seen.started - before).toBe(1)
+    reads.letGo()
+    await Promise.all(asked)
+    expect(reads.seen.started - before).toBe(2)
+    expect(reads.seen.most).toBe(1)
+    await reconcile(T1)
+    expect(reads.seen.started - before).toBe(3)
+    await application.close()
+  })
+
+  it('settles a tenant again after a pass that failed, for who asked while it ran and for who asks later', async () => {
+    const sql = await world()
+    const reads = heldReads(sql)
+    const first = Promise.withResolvers<boolean>()
+    let asked = 0
+    const owns = () => {
+      asked += 1
+      return asked === 1 ? first.promise : Promise.resolve(true)
+    }
+    const { options } = optionsOf(sql, fakePorts(), {
+      ports: { ...fakePorts(), owns },
+      sql: { storage: reads.storage, bind: tenant => sql.bind(tenant), tenants: async () => [T1] },
+    })
+    const application = await createGoalLocalApplication(options)
+    const { reconcile } = application.reconciling
+    const before = reads.seen.started
+    const failing = expect(reconcile(T1)).rejects.toThrow('no hands now')
+    const meanwhile = [reconcile(T1), reconcile(T1)]
+    first.reject(new Error('no hands now'))
+    await failing
+    await Promise.all(meanwhile)
+    expect(reads.seen.started - before).toBe(1)
+    await reconcile(T1)
+    expect(reads.seen.started - before).toBe(2)
+    await application.close()
+  })
+
+  it('closing waits for the pass that runs and starts none of those asked for after it', async () => {
+    const sql = await world()
+    const reads = heldReads(sql)
+    const { options } = optionsOf(sql, fakePorts(), {
+      sql: { storage: reads.storage, bind: tenant => sql.bind(tenant), tenants: async () => [T1] },
+    })
+    const application = await createGoalLocalApplication(options)
+    reads.hold(T1)
+    const before = reads.seen.started
+    const asked = [application.reconciling.reconcile(T1), application.reconciling.reconcile(T1)]
+    let closed = false
+    const closing = application.close().then(() => void (closed = true))
+    await settled()
+    expect(closed).toBe(false)
+    reads.letGo()
+    await Promise.all([...asked, closing])
+    expect(reads.seen.started - before).toBe(1)
   })
 
   it('once closing began it admits nothing and settles no goal', async () => {

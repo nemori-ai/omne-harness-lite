@@ -219,6 +219,10 @@ export class ReaderPool {
     await Promise.all(closing)
   }
 
+  readsPending(domain: string): boolean {
+    return this.places.holds(domain)
+  }
+
   liveReaders(): readonly LiveReader[] {
     const live: LiveReader[] = []
     for (const [domain, d] of this.byDomain)

@@ -21,6 +21,7 @@ import type {
 import { parsePolicy } from './policy.ts'
 import { staysQuiet, type FoundQuiet } from './quiet.ts'
 import { createSqlGoalStore, type GoalSqlOptions } from './storage/store.ts'
+import { alone, inTurn } from './turn.ts'
 
 export type Timers = Readonly<{ after(delayMs: number, fire: () => void): () => void }>
 
@@ -137,9 +138,9 @@ export async function createGoalLocalApplication(
     hands: owns,
   })
   const { reconcile: settle, observe, compacted, begun, reran, of, standings, ...goals } = registry
-  const reconcile = async (tenant: string): Promise<void> => {
-    if (await owns(tenant)) await settle(tenant)
-  }
+  const reconcile = inTurn(async (tenant: string): Promise<void> => {
+    if (!lifetime.stopping && (await owns(tenant))) await settle(tenant)
+  })
 
   const quiet = new Map<string, FoundQuiet>()
 
@@ -151,17 +152,21 @@ export async function createGoalLocalApplication(
     quiet.set(tenant, changes)
   }
 
-  async function scan(): Promise<void> {
-    const tenants = await options.sql.tenants()
-    if (tenants === null) return
-    await Promise.all(tenants.map(tenant => lifetime.keep(pass(tenant))))
-  }
+  type Tenants = readonly string[] | null
+  const looking =
+    (list: () => Promise<Tenants>, one: (tenant: string) => Promise<unknown>) => async () => {
+      const tenants = (await list()) ?? []
+      await Promise.all(tenants.map(tenant => lifetime.keep(one(tenant))))
+    }
+  const list = (): Promise<Tenants> => options.sql.tenants()
+  const scan = looking(list, pass)
+  const scanTheRest = looking(alone<void, Tenants>(list), alone(pass))
 
   let cancelPeriodic = (): void => {}
   const schedule = () => {
     cancelPeriodic = timers.after(policy.reconcileIntervalMs, () => {
       if (lifetime.stopping) return
-      lifetime.keep(scan()).catch(report)
+      lifetime.keep(scanTheRest()).catch(report)
       schedule()
     })
   }

@@ -36,7 +36,6 @@ import { SESSION_PERMISSION_OWN_LOGIN_POLICY } from '../../../src/rows/authoriza
 import { createSessionPermissionBasisSource } from '../../../src/rows/governance/session-permission-basis-source.ts'
 import {
   createSessionPermissionSettingsResolver,
-  type SessionPermissionSettingsReader,
   type SessionPermissionMappedSource,
 } from '../../../src/rows/governance/session-permission-settings.ts'
 import { sessionPermissionBasisParticipant } from '../../../dist/rows/governance/session-permission-basis.js'
@@ -65,10 +64,6 @@ it.each(['set', 'organization-deny', 'tenant-deny', 'selected-source'] as const)
       unmapped: sessionPermissionBasisParticipant({ mode: 'unmapped', requiredConstraintIds: [] }),
       mapped: sessionPermissionBasisParticipant({ mode: 'mapped', requiredConstraintIds: [] }),
     }
-    let readSettings: SessionPermissionSettingsReader = async () => ({
-      kind: 'rejected',
-      reason: 'unavailable',
-    })
     let route: SessionPermissionMappedSource['source'] | undefined
     const w = await settingsPreparationWorld({
       extraParticipants: [
@@ -120,7 +115,6 @@ it.each(['set', 'organization-deny', 'tenant-deny', 'selected-source'] as const)
       await reader.close()
       registry.close()
     })
-    readSettings = request => reader.read(w.principal, request)
     const organization = organizationCodec.encode(w.principal.tenant.organization)
     if (!organization.ok) throw new Error('Organization encoding')
     route = {
@@ -215,7 +209,15 @@ it.each(['set', 'organization-deny', 'tenant-deny', 'selected-source'] as const)
       read: w.extendedRead,
       login: () => w.identityGovernance,
       settings: createSessionPermissionSettingsResolver({
-        read: request => readSettings(request),
+        declarations: () => [
+          {
+            asset: { category: 'tool', name: 'Shell' },
+            definition: null,
+            governance: { declaration: w.declaration, interpretations: [] } as never,
+            holdingRef: w.target.holdingRef,
+            tenantRef: null,
+          },
+        ],
         organizationSource: async () =>
           route === undefined || scenario !== 'selected-source'
             ? route
