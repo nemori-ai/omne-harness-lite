@@ -44,6 +44,8 @@ type Name = Exclude<
   | 'pin-session'
   | 'list-session-settings'
   | 'set-session-setting'
+  | 'list-session-denials'
+  | 'lift-session-denial'
 >
 type Samples = Readonly<Record<Name, readonly Record<string, unknown>[]>>
 

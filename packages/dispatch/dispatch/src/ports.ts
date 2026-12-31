@@ -12,6 +12,7 @@ import type {
   ReportShape,
   ReportsAnswer,
   SessionRef,
+  StepModels,
   TenantId,
 } from '@omne-harness/dispatch-contract'
 
@@ -63,6 +64,8 @@ export type WorkflowHeld = Readonly<{
   outcome: ReportShape | null
 }>
 
+export type StepModelProblems = Readonly<{ problems: readonly string[] }>
+
 export interface AgentDefinitions {
   /** The type of the definition of this name as the dispatching session sees it now, or null when it sees none. */
   typeOf(
@@ -80,7 +83,11 @@ export interface AgentDefinitions {
     asked: Readonly<{ graph: LoopGraph; agent: string }>,
     dispatcher: SessionRef,
   ): Promise<PortRead<GraphFact>>
-  workflowOf(tenant: TenantId, name: string): Promise<PortRead<WorkflowHeld | null>>
+  workflowOf(
+    tenant: TenantId,
+    name: string,
+    models: StepModels,
+  ): Promise<PortRead<WorkflowHeld | StepModelProblems | null>>
 }
 
 export type ModelAsked = Readonly<{

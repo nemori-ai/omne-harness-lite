@@ -43,14 +43,6 @@ export interface CalendarSourceAdapterOptions {
   readonly httpClient?: CalendarHttpClient
   readonly limits?: Partial<CalendarSourceLimits>
   readonly testEndpoints?: Readonly<{ origins: Readonly<Record<string, string>> }>
-  readonly sourceKnowledgeResolver?: (
-    input: Readonly<{
-      sourceId: string
-      response: CalendarSourceResponseEvidence
-      acquiredAt: Instant
-      signal: AbortSignal
-    }>,
-  ) => Promise<CalendarSourceKnowledge | null>
   readonly vacanzaArtifact?: CalendarVacanzaArtifact
   readonly usWindow?: Readonly<{
     start: string
@@ -58,6 +50,5 @@ export interface CalendarSourceAdapterOptions {
     knowledgeAsOf: Instant
     authorityRef: string
     federalRegisterScanFloor: string
-    federalRegisterScanThrough?: string
   }>
 }

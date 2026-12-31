@@ -1,4 +1,4 @@
-import type { HistorySearch } from '@omne-harness/session-search'
+import type { HistorySearch, Language, Reworded } from '@omne-harness/session-search'
 import type {
   InProcessAnswer,
   InProcessCall,
@@ -39,6 +39,7 @@ import type {
   RequestJournal,
   ResolvedDefinition,
   RunFailureCauses,
+  SearchRereading,
   SearchRewording,
   RunFailureReading,
   SessionAccessSettings,
@@ -55,6 +56,8 @@ import type {
   LoopSelections,
   OpenedWork,
   SessionSetting,
+  SessionDenial,
+  SessionDenials,
   SessionSettings,
   LoopTargetCheck,
   LoopTargets,
@@ -159,6 +162,7 @@ type Port =
   | 'listing'
   | 'searching'
   | 'rewording'
+  | 'rereading'
   | 'causes'
   | 'permissionModes'
   | 'listChanges'
@@ -170,9 +174,11 @@ type Port =
   | 'loopSelections'
   | 'openedWork'
   | 'sessionSettings'
+  | 'denials'
   | 'mentions'
 
-type RewordCall = Parameters<SearchRewording['wordsFor']>[0]
+type RewordCall = Parameters<SearchRewording['reword']>[0]
+type RereadCall = Parameters<SearchRereading['reread']>[0]
 type SearchCall = Parameters<HistorySearch<Principal>['search']>[0]
 type SearchScript = Awaited<ReturnType<HistorySearch<Principal>['search']>> | 'throw'
 
@@ -270,10 +276,16 @@ export type World = Readonly<{
   searching: Readonly<{
     calls(): readonly SearchCall[]
     answer(script: SearchScript): void
+    speak(languages: readonly Language[] | null | 'throw'): void
   }>
   rewording: Readonly<{
     calls(): readonly RewordCall[]
-    answer(words: readonly string[] | null | 'throw'): void
+    answer(reworded: Reworded | null | 'throw'): void
+  }>
+  rereading: Readonly<{
+    calls(): readonly RereadCall[]
+    /** How many it reads, and in what order it gives them. */
+    answer(reads: number | 'throw', order?: readonly number[] | null | 'throw'): void
   }>
   causes: Readonly<{
     calls(): readonly CauseCall[]
@@ -310,6 +322,7 @@ export type World = Readonly<{
   opens(): readonly SessionAccess<Principal>[]
   openedWorks: readonly SessionAccess<Principal>[]
   holdSettings(next: readonly SessionSetting[] | undefined | 'throw'): void
+  holdDenials(next: readonly SessionDenial[]): void
   /** What was looked for, and by which session. */
   mentionCalls: readonly Readonly<{
     access: SessionAccess<Principal>
@@ -446,25 +459,44 @@ export function createWorld(
       complete: true,
       incomplete: null,
       nowhere: [],
-      unasked: [],
       unplaced: 0,
     },
   }
+  let languages: readonly Language[] | null | 'throw' = ['English']
   const searching: HistorySearch<Principal> = {
     async search(call) {
       searchCalls.push(call)
       if (searched === 'throw') throw new Error('search fault')
       return searched
     },
+    async languages() {
+      if (languages === 'throw') throw new Error('languages fault')
+      return languages
+    },
   }
 
   const rewordCalls: RewordCall[] = []
-  let reworded: readonly string[] | null | 'throw' = []
+  let reworded: Reworded | null | 'throw' = { words: [], said: [] }
   const rewording: SearchRewording = {
-    async wordsFor(call) {
+    async reword(call) {
       rewordCalls.push(call)
       if (reworded === 'throw') throw new Error('rewording fault')
       return reworded
+    },
+  }
+
+  const rereadCalls: RereadCall[] = []
+  let reads: number | 'throw' = 0
+  let order: readonly number[] | null | 'throw' = null
+  const rereading: SearchRereading = {
+    async reads() {
+      if (reads === 'throw') throw new Error('settings fault')
+      return reads
+    },
+    async reread(call) {
+      rereadCalls.push(call)
+      if (order === 'throw') throw new Error('rereading fault')
+      return order
     },
   }
 
@@ -566,6 +598,8 @@ export function createWorld(
       return openToSession
     },
   }
+  let deniedHere: readonly SessionDenial[] = []
+  const denials: SessionDenials = { read: () => deniedHere }
   const loopSelections: LoopSelections = {
     async read(access) {
       loopReadCalls.push(access)
@@ -659,6 +693,7 @@ export function createWorld(
       listing: () => (removed.has('listing') ? undefined : listing),
       searching: () => (removed.has('searching') ? undefined : searching),
       rewording: () => (removed.has('rewording') ? undefined : rewording),
+      rereading: () => (removed.has('rereading') ? undefined : rereading),
       causes: () => (removed.has('causes') ? undefined : causes),
       modelTargets: () => (removed.has('modelTargets') ? undefined : modelTargets),
       workspaceTargets: () => (removed.has('workspaceTargets') ? undefined : workspaceTargets),
@@ -669,6 +704,7 @@ export function createWorld(
       loopSelections: () => (removed.has('loopSelections') ? undefined : loopSelections),
       openedWork: () => (removed.has('openedWork') ? undefined : openedWork),
       sessionSettings: () => (removed.has('sessionSettings') ? undefined : sessionSettings),
+      denials: () => (removed.has('denials') ? undefined : denials),
       mentions: () => (removed.has('mentions') ? undefined : mentions),
       keptValues: () => undefined,
       permissionModes: () => (removed.has('permissionModes') ? undefined : permissionModes),
@@ -686,6 +722,7 @@ export function createWorld(
   return {
     openedWorks,
     holdSettings: next => void (openToSession = next),
+    holdDenials: next => void (deniedHere = next),
     mentionCalls,
     holdMentions: next => {
       mentionAnswers = { ...mentionAnswers, ...next }
@@ -739,6 +776,13 @@ export function createWorld(
         placed = next
       },
     },
+    rereading: {
+      calls: () => [...rereadCalls],
+      answer: (many, given = null) => {
+        reads = many
+        order = given
+      },
+    },
     rewording: {
       calls: () => [...rewordCalls],
       answer: next => {
@@ -749,6 +793,9 @@ export function createWorld(
       calls: () => [...searchCalls],
       answer: next => {
         searched = next
+      },
+      speak: next => {
+        languages = next
       },
     },
     causes: {

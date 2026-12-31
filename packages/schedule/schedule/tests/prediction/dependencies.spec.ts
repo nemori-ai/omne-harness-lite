@@ -252,7 +252,7 @@ test('management resolution requires completeness and obtains only the external 
   })
   expect(await limited.service.definitions.resolve(request)).toMatchObject({
     kind: 'unavailable',
-    error: { code: 'search_limit', details: { reason: 'deadline_exceeded' } },
+    error: { code: 'deadline_exceeded', retryable: true },
   })
   expect(prepare).toHaveBeenCalledTimes(1)
 })

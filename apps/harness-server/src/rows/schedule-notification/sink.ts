@@ -12,6 +12,7 @@ import type {
   ScheduleNoticeSink,
   ScheduleNoticeStanding,
 } from '@omne-harness/schedule-contract'
+import type { ConversationOf } from '../notification/conversation.ts'
 import { sendAsSource, sourceRequest, type SourceEvent } from '../notification/source-send.ts'
 import { SCHEDULE_JOBS, SCHEDULE_REMINDERS } from './sources.ts'
 
@@ -48,7 +49,7 @@ function contentOf(notice: ScheduleNotice): Readonly<{ title: string; body: stri
 }
 
 /** One event of a Job as an event of the schedule's sources. Its identity is the Job and the event: handed again, it is recalled, not sent twice. Null when the owner is no tenant. */
-function noticeEvent(notice: ScheduleNotice): SourceEvent | null {
+function noticeEvent(notice: ScheduleNotice, place: string | null): SourceEvent | null {
   if (notice.owner.kind !== 'tenant') return null
   const { tenant, source, eventId } = identityOf(notice.owner.tenantId, notice)
   return {
@@ -57,6 +58,7 @@ function noticeEvent(notice: ScheduleNotice): SourceEvent | null {
     eventId,
     type: notice.event,
     subject: notice.scheduleId ?? notice.jobId,
+    place,
     at: notice.at,
     ...contentOf(notice),
     locator: { kind: 'job', ref: notice.jobId },
@@ -64,9 +66,19 @@ function noticeEvent(notice: ScheduleNotice): SourceEvent | null {
   }
 }
 
-export function noticeRequest(notice: ScheduleNotice): SendRequestInput | null {
-  const event = noticeEvent(notice)
+export function noticeRequest(
+  notice: ScheduleNotice,
+  place: string | null = null,
+): SendRequestInput | null {
+  const event = noticeEvent(notice, place)
   return event === null ? null : sourceRequest(event)
+}
+
+async function placeOf(
+  { owner, session }: ScheduleNotice,
+  conversation: ConversationOf,
+): Promise<string | null> {
+  return owner.kind !== 'tenant' || session === null ? null : conversation(owner.tenantId, session)
 }
 
 const contextOf = (tenant: string, notice: ScheduleNotice): CallContext => ({
@@ -78,10 +90,11 @@ const contextOf = (tenant: string, notice: ScheduleNotice): CallContext => ({
 /** The schedule's events told through Notification, as the system under the schedule's own sources, to the tenant that owns the Job. */
 export function createScheduleNoticeSink(
   sending: () => NotificationSending | undefined,
+  conversation: ConversationOf,
 ): ScheduleNoticeSink {
   return {
     async hand(notice): Promise<ScheduleNoticeAnswer> {
-      const event = noticeEvent(notice)
+      const event = noticeEvent(notice, await placeOf(notice, conversation))
       if (event === null) return { kind: 'refused', reason: 'owner-is-not-a-tenant' }
       return sendAsSource(sending(), event)
     },

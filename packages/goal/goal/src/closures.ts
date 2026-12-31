@@ -3,7 +3,6 @@ import {
   isImpliedKey,
   sessionOfKey,
   waitingForPerson,
-  type GoalLimits,
   type GoalOutcome,
   type GoalRecord,
 } from '@omne-harness/goal-contract'
@@ -44,7 +43,7 @@ export function withClosure(before: GoalRecord | null, next: GoalRecord, at: str
 }
 
 /** The closure a record owes, or null. */
-export function closureOf(record: GoalRecord, limits: GoalLimits): GoalClosure | null {
+export function closureOf(record: GoalRecord): GoalClosure | null {
   const { closure, state, body } = record
   if (closure === null) return null
   const of = {
@@ -54,9 +53,7 @@ export function closureOf(record: GoalRecord, limits: GoalLimits): GoalClosure |
     at: closure.at,
   }
   if (state.status !== 'settled')
-    return closure.waits === true
-      ? { ...of, kind: 'waits', why: handedNote(record, limits) ?? '' }
-      : null
+    return closure.waits === true ? { ...of, kind: 'waits', why: handedNote(record) ?? '' } : null
   const { outcome } = state
   const exit =
     outcome.kind === 'exit'

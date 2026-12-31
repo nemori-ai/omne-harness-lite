@@ -1,8 +1,7 @@
 import type { Failure, ModelSelection } from '@omne-harness/agent-contract'
 import {
+  askedParameters,
   chatNeedOf,
-  reasoningEffortOf,
-  supportedReasoningEfforts,
   type ModalityRequirement,
   type ModelFailure,
   type ProfileResolution,
@@ -92,7 +91,8 @@ export async function selectModel(
     return fail(unavailable('session', 'the session service is not available'))
   const saved = await reading
   if ('failure' in saved) return fail(fromSession(saved.failure))
-  const route = input.route ?? saved.ok.selection.name
+  const { asked = {} } = input
+  const route = asked.model ?? saved.ok.selection.name
 
   const resolving = ports.resolveProfile({
     principal: input.principal,
@@ -120,25 +120,27 @@ export async function selectModel(
     )
 
   const { definition } = resolution.profile
-  // The effort the session chose is for the model it chose; a model a node names takes the tenant's default.
-  const reasoningEffort = input.route === undefined ? saved.ok.selection.reasoningEffort : undefined
-  if (
-    reasoningEffort !== undefined &&
-    !supportedReasoningEfforts(definition).includes(reasoningEffort)
+  // The effort the session chose is for the model it chose; a model a node names takes its own, or the tenant's default.
+  const reasoningEffort =
+    asked.reasoningEffort ??
+    (asked.model === undefined ? saved.ok.selection.reasoningEffort : undefined)
+  const chosen = askedParameters(
+    { ...asked, model: route, reasoningEffort },
+    { profile: resolution.profile, preferred: resolution.defaultReasoningEffort },
   )
-    return fail({ kind: 'invalid', field: 'reasoningEffort', reason: 'unsupported-effort' })
-
-  const effort = reasoningEffortOf(reasoningEffort, resolution.defaultReasoningEffort)
+  if ('failure' in chosen) {
+    const { code, text } = chosen.failure
+    return code === 'no-such-effort'
+      ? fail({ kind: 'invalid', field: 'reasoningEffort', reason: 'unsupported-effort' })
+      : fail({ kind: 'invalid', field: 'output', reason: text })
+  }
   return succeed({
     recipient: { route, profile: resolution.profile.adoption },
     resolution: { ...resolution, selectable: true },
-    parameters:
-      effort === undefined
-        ? definition.parameters
-        : [
-            ...definition.parameters.filter(parameter => parameter.kind !== 'reasoning-effort'),
-            effort,
-          ],
+    parameters: [
+      ...definition.parameters.filter(({ kind }) => !chosen.ok.some(set => set.kind === kind)),
+      ...chosen.ok,
+    ],
     tools: input.scope,
     evidence: saved.ok.source,
   })

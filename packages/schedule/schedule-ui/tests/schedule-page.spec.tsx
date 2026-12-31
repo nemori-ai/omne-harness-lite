@@ -342,6 +342,15 @@ it('D3 a schedule that is not visible any more, and a preview the calendar canno
   expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
 })
 
+it('D3b a preview that came to the end of what is searched says that, and does not put it on the calendar', async () => {
+  const fake = await listed([MONTHLY])
+  const { read, preview } = await picked(fake)
+  await answer(read, { outcome: 'succeeded', body: DETAIL })
+  await answer(preview, { outcome: 'unsupported', body: { code: 'search_limit' } })
+  expect(screen.getByText('在能算的范围里找不到下一次。')).toBeTruthy()
+  expect(screen.queryByText('当前日历答不了接下来几次。')).toBeNull()
+})
+
 it('D4 picking another schedule drops the late answer of the one picked before', async () => {
   const fake = await listed([MONTHLY, { ...WEEKLY, label: '周报' }])
   fireEvent.click(row('月报提醒'))

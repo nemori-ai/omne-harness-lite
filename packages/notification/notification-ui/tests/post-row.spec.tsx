@@ -33,6 +33,7 @@ const report = (more: Partial<NotificationSummaryBody> = {}): NotificationSummar
     marks: { seenAt: null, resolved: null, supersededBy: null, snoozedUntil: null },
     external: false,
     subject: 'ses_1',
+    place: 'ses_top',
     replaceKey: 'abc.daily',
     ...more,
   }) as NotificationSummaryBody
@@ -68,7 +69,7 @@ const failing: SessionTitles = { read: async () => Promise.reject(new Error('off
 const line = () => document.querySelector('.notification-post')?.textContent
 
 describe('a report an agent posted, as the inbox draws it', () => {
-  it('under the row, names the session its agent wrote in, says a newer one replaces it, and opens that session', async () => {
+  it('written in another session than its block is of: under the row, names that session, says a newer one replaces it, and opens that session', async () => {
     const { opened, asked } = drawn(report(), named('盯 issue 的会话'))
     await settle()
     expect(document.body.textContent?.startsWith('the generic row')).toBe(true)
@@ -89,6 +90,19 @@ describe('a report an agent posted, as the inbox draws it', () => {
     fireEvent.click(screen.getByRole('button', { name: '一个会话' }))
     expect(opened).toEqual(['ses_1'])
   })
+
+  it.each([[{ place: 'ses_1' }], [{ place: null }]])(
+    'written in the conversation of its own block (%o): names no session and asks for no title',
+    async at => {
+      const { asked } = drawn(report(at), named('盯 issue 的会话'))
+      await settle()
+      expect(line()).toBe('新的一份会顶替这一份')
+      expect(asked).toEqual([])
+      cleanup()
+      drawn(report({ ...at, replaceKey: null }), named('盯 issue 的会话'))
+      expect(line()).toBeUndefined()
+    },
+  )
 
   it('once a newer one replaced it, says nothing more about being replaced', async () => {
     const supersededBy = { source: 'agent.posts', event: 'abc.daily-12-03' }

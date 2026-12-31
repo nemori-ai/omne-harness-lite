@@ -1,7 +1,6 @@
 // The product code the bench builds every message with. Nothing here is a copy: each piece is imported from the
 // built product checkout (and the screen plugin checkout), so a change there changes what the bench sends.
 import { execFileSync } from 'node:child_process'
-import { readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -39,10 +38,13 @@ async function loadDefinitions(productDir, { agentBodyContract }) {
     productDir,
     'apps/harness-server/dist/rows/agent-adoptions/entry.js',
   )
-  const agents = join(productDir, 'packages/official-agents/official-agents/agents')
+  const plugins = join(productDir, 'packages/official-plugins')
   const read = await officialPackages(
     agentBodyContract(),
-    readdirSync(agents).map(name => ({ name, directory: join(agents, name) })),
+    ['general-purpose', 'coding'].map(name => ({
+      name,
+      directory: join(plugins, `${name}-plugin/agents/${name}`),
+    })),
   )
   const definitions = new Map()
   for (const { name, body } of read) {

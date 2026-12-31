@@ -32,6 +32,7 @@ function lacking(shell: ShellService): ShellService {
       if (key === 'contributeAll')
         return (slot: Exclude<SlotName, 'pages'>, items: readonly never[]) =>
           slot === 'gate' ? target.contributeAll(slot, items) : () => undefined
+      if (key === 'putChoice') return () => () => undefined
       const value: unknown = Reflect.get(target, key)
       return typeof value === 'function' ? value.bind(target) : value
     },

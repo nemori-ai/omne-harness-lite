@@ -16,11 +16,12 @@ import { identitiesOf, modelCallOf } from './identities.ts'
 import { NOT_CONNECTED } from './listing.ts'
 import { modelsOf, type ModelsCallSource } from './port.ts'
 import { said, type Said } from './program.ts'
-import { OWNER, type ArgumentsOf, type CallCommand } from './protocol.ts'
+import { CALL_COMMANDS, OWNER, type ArgumentsOf, type CallCommand } from './protocol.ts'
+import { isReading, readingOf, type ReadingCommand } from './reading.ts'
 import { wentOf } from './went.ts'
 
 type Segment<R = Said> = Outcome<AuthorSegment<Uint8Array, R>, CallFailure>
-type CallArgs = ArgumentsOf<'chat' | 'decide'>
+type CallArgs = ArgumentsOf<Exclude<CallCommand, 'generate'>>
 
 const LIMIT =
   'the model stopped at its output limit before it finished; maxOutputTokens counts its reasoning too, so ask again with a higher one'
@@ -41,7 +42,7 @@ const stateAdoption = describedAdoption({
 const stateSchema = z.strictObject({
   call: z.string().min(1),
   model: z.string().min(1),
-  purpose: z.enum(['generate', 'chat', 'decide']),
+  purpose: z.enum(CALL_COMMANDS),
 })
 const answerSchema = z.strictObject({
   call: z.string(),
@@ -99,7 +100,7 @@ function notSeen(tries: Tries): Readonly<Record<string, string>> {
 }
 
 function ended(
-  { purpose, model }: Readonly<{ purpose: 'chat' | 'decide'; model: string }>,
+  { purpose, model }: Readonly<{ purpose: CallArgs['command']; model: string }>,
   answer: WaitAnswer,
   tries: Tries,
   byProgram: boolean,
@@ -124,6 +125,10 @@ function ended(
       kind: 'completed',
       value: chatted(model, content, notes, byProgram, maximum),
     })
+  if (isReading(purpose))
+    return answer.truncated
+      ? lostHere('what it gave is longer than omne can hand over')
+      : numbered(purpose, model, content, notes, byProgram, maximum)
   const answers = readAnswers(content)
   if (answers === undefined) return lostHere('omne cannot read the answers the model gave')
   const value = said(`done Models decide ${model}`, { model, answers, ...notes }, byProgram)
@@ -132,6 +137,29 @@ function ended(
     : lostHere(
         `its answers take ${String(bytesOf(value.text))} bytes and one result holds ${String(maximum)}`,
       )
+}
+
+function numbered(
+  purpose: ReadingCommand,
+  model: string,
+  content: string,
+  notes: Readonly<Record<string, string>>,
+  byProgram: boolean,
+  maximum: number,
+): Segment {
+  const read = readingOf(purpose, content)
+  if (read === undefined) return lostHere('omne cannot read what the model gave')
+  const { text } = said(
+    `done Models ${purpose} ${model}`,
+    { model, ...read.shown, ...notes },
+    false,
+  )
+  if (bytesOf(text) > maximum)
+    return lostHere(
+      `what it gave takes ${String(bytesOf(text))} bytes and one result holds ${String(maximum)}`,
+    )
+  const data = { model, ...read.numbers, ...notes }
+  return succeed({ kind: 'completed', value: byProgram ? { text, data } : { text } })
 }
 
 function readAnswers(content: string): unknown {
@@ -258,12 +286,12 @@ async function triesOf(source: ModelsCallSource | undefined): Promise<Tries> {
   return read === undefined || 'failure' in read ? null : read.ok
 }
 
-/** chat and decide run in two segments: they make the Model call and suspend, then take what it gave. */
+/** Every call command but generate runs in two segments: they make the Model call and suspend, then take what it gave. */
 export const callExecutor = (maximum: number): CheckpointedToolExecutor<CallArgs, Said, null> => ({
   checkpoint,
   initial: (args, _environment, context) => begin(args, context),
   async resume(input, _environment, context) {
-    const read = resumed(input, ['chat', 'decide'])
+    const read = resumed(input, ['chat', 'decide', 'embed', 'rerank'])
     if ('failure' in read) return read
     const { state, answer } = read.ok
     const source = modelsOf(context)

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { evaluatePermission } from '@omne-harness/permissions'
+import { evaluatePermission, type PermissionRule } from '@omne-harness/permissions'
 import type { SessionPermissionCurrent } from '@omne-harness/session-storage-sql/participants'
 import { sessionPermissionSource } from '../../../src/rows/governance/permission-session-current.ts'
 import { permissionFixture } from './permission-fixture.ts'
@@ -68,6 +68,32 @@ it('retains a known outer prohibition when the current Session row still names a
     kind: 'denied',
     reason: 'active-prohibition',
   })
+})
+
+it('keeps a prohibition of the Session when the definition it was written under was replaced', () => {
+  const w = fixture()
+  const under = (rule: PermissionRule) => {
+    const { capabilityId, enforcementKey, definition } = w.request
+    w.session.assignment = {
+      capabilityId,
+      enforcementKey,
+      definition: { ...definition, revision: 'retired' },
+      rule,
+      source: w.source,
+    }
+    return sessionPermissionSource(w.session, w.request, w.released.definition)
+  }
+  const value = under({ pick: 'blocked', allowedSet: null })
+  expect(value).toMatchObject({ kind: 'available', definition: w.request.definition })
+  if (value === undefined) throw new Error('Unbound fixture')
+  w.current.evaluation.sources.session = value
+  expect(evaluatePermission(w.current.evaluation)).toMatchObject({ reason: 'active-prohibition' })
+  for (const rule of [
+    { pick: 'gone-value', allowedSet: null },
+    { pick: 'blocked', allowedSet: ['trusted'] },
+    { pick: null, allowedSet: null, targets: [{ target: 'A', pick: 'blocked' }] },
+  ])
+    expect(under(rule)).toMatchObject({ kind: 'unavailable' })
 })
 
 it('rejects a current Session fact bound to another tenant, Session or enforcement point', () => {

@@ -15,6 +15,7 @@ import {
   type SessionPermissionCurrentRead,
 } from '@omne-harness/session-storage-sql/participants'
 import {
+  onlyProhibits,
   PermissionSourceSchema,
   type PermissionBasisRequest,
   type PermissionDefinition,
@@ -122,7 +123,7 @@ export async function readBoundSessionPermission(
     : undefined
 }
 
-/** A stale definition is an unknown layer; it must not erase a prohibition from another layer. */
+/** A rule of a stale definition is an unknown layer, and must not erase a prohibition from another one; one that is itself only prohibitions still prohibits. */
 export function sessionPermissionSource(
   current: SessionPermissionCurrent,
   request: PermissionBasisRequest,
@@ -139,10 +140,12 @@ export function sessionPermissionSource(
     capabilityId: current.capabilityId,
     enforcementKey: current.enforcementKey,
   })
-  if (
-    canonicalText(assignment.definition) !== canonicalText(request.definition) ||
-    !definition.assignmentLayers.includes('session')
-  )
+  const isCurrent = canonicalText(assignment.definition) === canonicalText(request.definition)
+  const { rule } = assignment
+  const stillProhibits =
+    onlyProhibits(null, rule, definition) &&
+    (rule.targets === undefined || definition.targeted === true)
+  if (!definition.assignmentLayers.includes('session') || !(isCurrent || stillProhibits))
     return { kind: 'unavailable', sourceRef }
   return PermissionSourceSchema.parse({
     kind: 'available',
@@ -150,6 +153,6 @@ export function sessionPermissionSource(
     revision,
     scope: request.scope,
     definition: request.definition,
-    rule: assignment.rule,
+    rule,
   })
 }

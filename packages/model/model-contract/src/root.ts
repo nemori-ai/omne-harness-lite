@@ -4,6 +4,8 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import type { Message } from '@omne-harness/message'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { ModelInvocationRef } from './reference.ts'
+import type { EmbeddingAsk } from './embedding-call.ts'
+import type { RerankAsk } from './rerank-call.ts'
 import type { DecisionAsk } from './decision-call.ts'
 import type { GenerationParameter } from './generation-call.ts'
 import type { MessagesWitness } from './messages-witness.ts'
@@ -145,15 +147,21 @@ export type GenerationRequest = Readonly<{
   sendBy: string
   deadlineMs: string
 }>
+export type EmbeddingRequest = Readonly<{ kind: 'embedding'; ask: EmbeddingAsk }>
+export type RerankRequest = Readonly<{ kind: 'rerank'; ask: RerankAsk }>
 export type LlmModelRequest = RequestCommon & LlmRequest
 export type DecisionsModelRequest = RequestCommon & DecisionsRequest
 export type LiveModelRequest = RequestCommon & LiveRequest
 export type GenerationModelRequest = RequestCommon & GenerationRequest
+export type EmbeddingModelRequest = RequestCommon & EmbeddingRequest
+export type RerankModelRequest = RequestCommon & RerankRequest
 export type FixedModelRequest =
   | LlmModelRequest
   | DecisionsModelRequest
   | LiveModelRequest
   | GenerationModelRequest
+  | EmbeddingModelRequest
+  | RerankModelRequest
 export type LlmRequestHead = Readonly<
   Omit<LlmModelRequest, 'system' | 'messages' | 'tools'> & { witness: MessagesWitness }
 >
@@ -162,11 +170,15 @@ export type LiveRequestHead = Readonly<
   Omit<LiveModelRequest, 'instructions' | 'history'> & { witness: MessagesWitness }
 >
 export type GenerationRequestHead = Readonly<Omit<GenerationModelRequest, 'parameters'>>
+export type EmbeddingRequestHead = Readonly<Omit<EmbeddingModelRequest, 'ask'>>
+export type RerankRequestHead = Readonly<Omit<RerankModelRequest, 'ask'>>
 export type FixedRequestHead =
   | LlmRequestHead
   | DecisionsRequestHead
   | LiveRequestHead
   | GenerationRequestHead
+  | EmbeddingRequestHead
+  | RerankRequestHead
 export type Admit<P> = Mutation<P> &
   Readonly<{
     request: FixedModelRequest

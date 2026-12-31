@@ -11,6 +11,7 @@ import {
 import { ScheduleDefinitionSchema } from './definition.ts'
 import { ScheduleCandidateSchema } from './candidates.ts'
 import { ScheduleSubscriptionSchema } from './features.ts'
+import type { SchedulePurpose } from './work.ts'
 export const ScheduleAuthorSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('human'), actorRef: ref }),
   z.strictObject({
@@ -124,4 +125,17 @@ export function scheduleAuthorIdentity(author: ScheduleAuthor) {
   if (author.kind !== 'agent') return author
   const { kind, actorRef, originatingSessionRef } = author
   return { kind, actorRef, originatingSessionRef }
+}
+
+/** A session made anew for each period is no place a person knows; where it returns to, or was arranged in, is. */
+export function sessionBehind(
+  purpose: SchedulePurpose,
+  author: ScheduleAuthor | null,
+): string | null {
+  const work = purpose.kind === 'execution' ? purpose.work : null
+  if (work?.kind === 'agent') {
+    if (work.session.mode === 'existing') return work.session.sessionRef
+    if (work.returnTo !== null) return work.returnTo.targetRef
+  }
+  return author?.kind === 'agent' ? author.originatingSessionRef : null
 }

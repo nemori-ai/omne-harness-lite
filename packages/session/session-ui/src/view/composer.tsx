@@ -1,4 +1,4 @@
-import type { KeyPress, Reader } from '@omne-harness/shell-contract'
+import type { BuiltInDrawing, KeyPress, Reader } from '@omne-harness/shell-contract'
 import {
   createContext,
   useContext,
@@ -334,10 +334,10 @@ export function Composer({
   }
   useRowInSight(found === null ? undefined : selectedRow(menuId, found))
   const keyOf = (action: string): string | null => keys?.keyOf(action) ?? null
-  const builtIn = () => (
+  const builtIn: BuiltInDrawing = name => (
     <form
       className="omne-composer"
-      {...sessionComposer.props}
+      {...name}
       onMouseDown={event => focusFromCard(event, field.current)}
       {...drops}
       onSubmit={event => {
@@ -406,6 +406,6 @@ export function Composer({
       {workspaces}
     </form>
   )
-  if (drawer === null) return builtIn()
+  if (drawer === null) return builtIn(sessionComposer.props)
   return sessionComposer.draw(drawer, builtIn, { running, empty: isBlank(words) })
 }

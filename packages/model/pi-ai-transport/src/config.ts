@@ -35,12 +35,17 @@ export type GenerationEndpoint =
   | 'transcriptions'
   | 'completions-media'
 
+export type EmbeddingEndpoint = 'embeddings' | 'embeddings-jina'
+export type RerankEndpoint = 'rerank' | 'rerank-jina'
+
 export type ProviderEndpoint =
   | EngineEndpoint
   | DecisionsEndpoint
   | LiveEndpoint
   | LiveDirectEndpoint
   | GenerationEndpoint
+  | EmbeddingEndpoint
+  | RerankEndpoint
 
 export type Framing = 'events' | 'whole' | 'socket' | 'peer' | 'job' | 'media'
 
@@ -59,6 +64,10 @@ export const PROTOCOLS = {
   speech: { kind: 'generation', framing: 'media' },
   transcriptions: { kind: 'generation', framing: 'whole' },
   'completions-media': { kind: 'generation', framing: 'events' },
+  embeddings: { kind: 'embedding', framing: 'whole' },
+  'embeddings-jina': { kind: 'embedding', framing: 'whole' },
+  rerank: { kind: 'rerank', framing: 'whole' },
+  'rerank-jina': { kind: 'rerank', framing: 'whole' },
 } as const satisfies Readonly<
   Record<ProviderEndpoint, Readonly<{ kind: ModelKind; framing: Framing }>>
 >
@@ -120,6 +129,7 @@ export type PiTransportLimits = Readonly<{
   streamStallTimeoutMs?: number
   connectRetry?: ConnectRetryLimits
   maxDecisionBytes?: number
+  maxVectorBytes?: number
   maxProductBytes?: number
   maxDownloadBytes?: number
   maxRequestBytes?: number
@@ -425,6 +435,7 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     streamStallTimeoutMs,
     connectRetry,
     maxDecisionBytes,
+    maxVectorBytes,
     maxProductBytes,
     maxDownloadBytes,
     maxRequestBytes,
@@ -441,16 +452,17 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
       `limits.streamStallTimeoutMs must be absent or a positive integer of at most ${MAX_TIMER_MS}`,
     )
   const checkedRetry = checkConnectRetry(connectRetry)
-  if (maxDecisionBytes !== undefined && !isPositiveInteger(maxDecisionBytes))
-    throw new RangeError('limits.maxDecisionBytes must be absent or a positive integer')
-  if (maxProductBytes !== undefined && !isPositiveInteger(maxProductBytes))
-    throw new RangeError('limits.maxProductBytes must be absent or a positive integer')
-  if (maxDownloadBytes !== undefined && !isPositiveInteger(maxDownloadBytes))
-    throw new RangeError('limits.maxDownloadBytes must be absent or a positive integer')
-  if (maxRequestBytes !== undefined && !isPositiveInteger(maxRequestBytes))
-    throw new RangeError('limits.maxRequestBytes must be absent or a positive integer')
-  if (carriedMediaBytes !== undefined && !isPositiveInteger(carriedMediaBytes))
-    throw new RangeError('limits.carriedMediaBytes must be absent or a positive integer')
+  const byteLimits = {
+    maxDecisionBytes,
+    maxVectorBytes,
+    maxProductBytes,
+    maxDownloadBytes,
+    maxRequestBytes,
+    carriedMediaBytes,
+  }
+  for (const [name, limit] of Object.entries(byteLimits))
+    if (limit !== undefined && !isPositiveInteger(limit))
+      throw new RangeError(`limits.${name} must be absent or a positive integer`)
   if (!isPositiveInteger(maxErrorBodyBytes))
     throw new RangeError('limits.maxErrorBodyBytes must be a positive integer')
   return Object.freeze({
@@ -458,6 +470,7 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     ...(streamStallTimeoutMs === undefined ? {} : { streamStallTimeoutMs }),
     ...(checkedRetry === undefined ? {} : { connectRetry: checkedRetry }),
     ...(maxDecisionBytes === undefined ? {} : { maxDecisionBytes }),
+    ...(maxVectorBytes === undefined ? {} : { maxVectorBytes }),
     ...(maxProductBytes === undefined ? {} : { maxProductBytes }),
     ...(maxDownloadBytes === undefined ? {} : { maxDownloadBytes }),
     ...(maxRequestBytes === undefined ? {} : { maxRequestBytes }),

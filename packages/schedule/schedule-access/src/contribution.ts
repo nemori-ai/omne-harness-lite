@@ -407,10 +407,16 @@ function readHandlers(
       if (previewed === undefined) return UNAVAILABLE
       if (previewed.kind === 'error')
         return refused(previewed.error, ['invalid', 'unsupported', 'not-visible'])
+      const { candidates, reason } = previewed.value
+      // Cut short before any time was found: that is why there is none to give, not that there is none.
+      if (candidates.length === 0 && reason !== null)
+        return reason === 'deadline_exceeded'
+          ? UNAVAILABLE
+          : { outcome: 'unsupported', body: { code: 'search_limit' } }
       return {
         outcome: 'succeeded',
         body: {
-          upcoming: previewed.value.candidates.map(candidate => {
+          upcoming: candidates.map(candidate => {
             const item = upcomingOf(candidate)
             const title =
               item.calendar === null ? undefined : input.calendarTitleOf?.(item.calendar)

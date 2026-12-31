@@ -202,8 +202,12 @@ describe('the request a call of the engine is to the driver', () => {
         },
       },
     ],
-    [node(2, 'model', {}), { kind: 'model', route: null }],
-    [node(2, 'model', { model: 'm-2' }), { kind: 'model', route: 'm-2' }],
+    [node(2, 'model', {}), { kind: 'model', asked: {} }],
+    [node(2, 'model', { model: 'm-2' }), { kind: 'model', asked: { model: 'm-2' } }],
+    [
+      node(2, 'model', { model: null, reasoningEffort: 'low', maxOutputTokens: 900 }),
+      { kind: 'model', asked: { reasoningEffort: 'low', maxOutputTokens: 900 } },
+    ],
     [node(3, 'act', { actions: ['a', 'b'] }), { kind: 'act', ids: ['a', 'b'] }],
     [node(4, 'compact', {}), { kind: 'compact' }],
     [
@@ -365,7 +369,7 @@ describe('the request a call of the engine is to the driver', () => {
         state: { line: 1 },
         instructions: 'Closed?',
         options: { keep: 'worth it', drop: null },
-        checks: { hang_now: 'True when closed.' },
+        questions: { hang_now: { type: 'noul', instructions: 'True when closed.' } },
       }),
       {
         kind: 'named',
@@ -375,7 +379,7 @@ describe('the request a call of the engine is to the driver', () => {
           state: { line: 1 },
           instructions: 'Closed?',
           options: { keep: 'worth it', drop: null },
-          checks: { hang_now: 'True when closed.' },
+          questions: { hang_now: { type: 'noul', instructions: 'True when closed.' } },
         },
       },
     ],
@@ -462,6 +466,11 @@ describe('the request a call of the engine is to the driver', () => {
         'agent is not the name of an agent definition, or instruction is not text',
       ],
       ['model', { model: 7 }, 'model is not the name of a model'],
+      [
+        'model',
+        { maxOutputTokens: 0 },
+        'maxOutputTokens is not what a model takes: Too small: expected number to be >=1',
+      ],
       ['chat', { model: '', prompt: 'hi' }, 'model is not the name of a model'],
       ['chat', { model: 7, prompt: 'hi' }, 'model is not the name of a model'],
       ['chat', { model: 'm-1', prompt: { text: 'hi' } }, 'prompt is not text'],
@@ -477,13 +486,13 @@ describe('the request a call of the engine is to the driver', () => {
       ],
       [
         'decide',
-        { checks: {}, state: 's', options: { a: null, b: null } },
-        'checks is not a mapping of question names to instructions',
+        { questions: {}, state: 's', options: { a: null, b: null } },
+        'questions is not a mapping of question names to typed questions',
       ],
       [
         'decide',
-        { checks: { choice: 'dup' }, state: 's', options: { a: null, b: null } },
-        'checks cannot also use the question name "choice"',
+        { questions: { choice: { type: 'noul' } }, state: 's', options: { a: null, b: null } },
+        'questions cannot also use the question name "choice"',
       ],
       [
         'generate',
@@ -789,7 +798,7 @@ describe('the graph engine as the decider of a drive', () => {
   it('asks only the calls beyond the record, and waits when the record holds them all', () => {
     expect(official().wake(...recordOf(...TOOK))).toEqual({
       kind: 'asked',
-      calls: [{ call: 2, request: { kind: 'model', route: null } }],
+      calls: [{ call: 2, request: { kind: 'model', asked: {} } }],
     })
     expect(official().wake(...recordOf(...TOOK, modelAt(2)))).toEqual({ kind: 'waiting' })
   })
@@ -800,7 +809,7 @@ describe('the graph engine as the decider of a drive', () => {
     expect(living.wake(...recordOf())).toMatchObject({ calls: [{ call: 1 }] })
     expect(living.wake(...recordOf(...TOOK))).toEqual({
       kind: 'asked',
-      calls: [{ call: 2, request: { kind: 'model', route: null } }],
+      calls: [{ call: 2, request: { kind: 'model', asked: {} } }],
     })
     expect(living.wake(...recordOf(...TOOK, modelAt(2)))).toEqual({ kind: 'waiting' })
   })

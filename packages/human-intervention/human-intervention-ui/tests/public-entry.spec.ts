@@ -7,8 +7,8 @@ it('根入口只给出卡的存放与四处视图', () => {
   expect(Object.keys(root).sort()).toEqual([
     'CardsHub',
     'DecisionsPage',
-    'InboxCards',
     'PendingBadge',
+    'PlaceCards',
     'SessionCards',
   ])
 })

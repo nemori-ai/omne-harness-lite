@@ -10,7 +10,7 @@ import {
 
 export const jinaSearchConfigurationSchema = z
   .strictObject({
-    provider: z.enum(['bing', 'reader']).default('bing'),
+    provider: z.enum(['bing', 'google', 'reader']).default('google'),
     respondWith: z.enum(['no-content', 'content', 'markdown', 'text']).default('no-content'),
     site: z.array(z.string().min(1).max(253)).max(20).optional(),
     maxTokens: z.number().int().min(500).max(100_000).optional(),
@@ -38,6 +38,8 @@ const responseSchema = z.looseObject({
   ),
   error: z.unknown().optional(),
 })
+/** Where Google sends a reader on to a source, given in place of the source itself. */
+const GOOGLE_REDIRECT = /^https?:\/\/(?:www\.)?google\.[a-z.]+\/(?:goto|url)\?/iu
 const noResultsSchema = z.looseObject({
   code: z.literal(422),
   status: z.literal(42206),
@@ -63,6 +65,8 @@ export const jinaSearchCodec: WebSearchCodec = Object.freeze<WebSearchCodec>({
     const response = responseSchema.safeParse(value)
     if (!config.success || !response.success || response.data.error !== undefined)
       return protocolFailure('Jina response has an unexpected shape or error')
+    if (response.data.data.some(({ url }) => GOOGLE_REDIRECT.test(url)))
+      return protocolFailure('Jina gave redirects of Google in place of the sources')
     return decodedHits(
       response.data.data.map(row => ({
         url: row.url,

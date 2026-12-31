@@ -167,6 +167,40 @@ describe('what the supply still owes', () => {
       value: { reactions: false },
     })
   })
+  it('reads no reaction while there is nowhere to hand it, and still refuses a caller who may not', async () => {
+    const w = world()
+    await w.app().refresh(context, intent)
+    const reads: string[] = []
+    const counted = <A, R>(name: string, read: (input: A) => R) => {
+      return (input: A) => {
+        reads.push(name)
+        return read(input)
+      }
+    }
+    const { reactionSink: _none, ...sinkless } = w.deps
+    const { journal, repository } = w.deps
+    const app = createCalendarSupplyApplication({
+      ...sinkless,
+      repository: {
+        ...repository,
+        listPendingReactions: counted('pending', repository.listPendingReactions),
+      },
+      journal: {
+        ...journal,
+        findRun: counted('run', journal.findRun),
+        readAcknowledgement: counted('acknowledgement', journal.readAcknowledgement),
+      },
+    })
+    const input = { limit: 10, acknowledgementKey: 'ack-1' }
+    expect(await app.deliverReactions(context, input)).toEqual({ kind: 'ok', value: [] })
+    expect(reads).toEqual([])
+    expect(w.pending.size).toBe(1)
+    w.flags.deny = true
+    expect(await app.deliverReactions(context, input)).toMatchObject({
+      kind: 'error',
+      error: { code: 'forbidden' },
+    })
+  })
   it('answers that it cannot tell when the journal cannot be read or the caller is refused', async () => {
     const w = world()
     const app = createCalendarSupplyApplication({

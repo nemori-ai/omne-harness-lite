@@ -4,12 +4,23 @@ import { Agent, ProxyAgent, fetch as undiciFetch, type Response } from 'undici'
 import { classifyThrown, decodeText, parseContentType, readCapped } from './body.ts'
 import { htmlToMarkdown } from './markdown.ts'
 
+/** Makes text of a body that is not text; or says why there is none. */
+export type BodyReader = Readonly<{
+  maxBytes: number
+  read(
+    body: Uint8Array,
+    signal: AbortSignal,
+  ): Promise<Readonly<{ text: string }> | Readonly<{ problem: string }>>
+}>
+
 export type WebFetchOptions = Readonly<{
   maxRedirects: number
   timeoutMs: number
   maxBodyBytes: number
   /** An http or https proxy every request goes out through, with its user and password in the address where it takes them. The proxy looks the hosts up. */
   proxy?: string | undefined
+  /** What reads a body of a type that is not text, by media type. A type without one is not read. */
+  readers?: Readonly<Record<string, BodyReader>> | undefined
 }>
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
@@ -113,6 +124,20 @@ async function landed<T>(
   }
 }
 
+async function readWith(
+  reader: BodyReader,
+  { url, response, mediaType }: Landed & Readonly<{ mediaType: string }>,
+  signal: AbortSignal,
+): Promise<Outcome<FetchedPage, WebFailure>> {
+  const body = await readCapped(response.body, reader.maxBytes)
+  const read = body.truncated
+    ? { problem: `it is larger than ${String(reader.maxBytes)} bytes` }
+    : await reader.read(body.bytes, signal)
+  return 'problem' in read
+    ? fail({ kind: 'not-text', mediaType, why: read.problem })
+    : succeed({ finalUrl: url.href, mediaType, markdown: read.text, truncated: false })
+}
+
 export function fetchPage(
   input: Readonly<{ url: string }>,
   options: WebFetchOptions,
@@ -120,19 +145,20 @@ export function fetchPage(
 ): Promise<Outcome<FetchedPage, WebFailure>> {
   return landed(input, options, signal, HEADERS, async ({ url, response }) => {
     const contentType = parseContentType(response.headers.get('content-type'))
-    if (!isTextual(contentType.mediaType)) {
+    const { mediaType } = contentType
+    if (!isTextual(mediaType)) {
+      const reader = options.readers?.[mediaType]
+      if (reader !== undefined) return readWith(reader, { url, response, mediaType }, signal)
       await response.body?.cancel()
-      return fail({ kind: 'not-text', mediaType: contentType.mediaType })
+      return fail({ kind: 'not-text', mediaType })
     }
     const body = await readCapped(response.body, options.maxBodyBytes)
     const text = decodeText(body, contentType)
     if ('failure' in text) return text
-    const markdown = HTML_TYPES.has(contentType.mediaType)
-      ? htmlToMarkdown(text.ok).markdown
-      : text.ok
+    const markdown = HTML_TYPES.has(mediaType) ? htmlToMarkdown(text.ok).markdown : text.ok
     return succeed({
       finalUrl: url.href,
-      mediaType: contentType.mediaType,
+      mediaType,
       markdown,
       truncated: body.truncated,
     })

@@ -33,6 +33,8 @@ const allOn = (provider: ProviderName) => ({
   decisions: new Set(modelsOf(provider, 'decisions')),
   live: new Set(modelsOf(provider, 'live')),
   generation: new Set(modelsOf(provider, 'generation')),
+  embedding: new Set(modelsOf(provider, 'embedding')),
+  rerank: new Set(modelsOf(provider, 'rerank')),
 })
 
 /** Serves the preferences directly, for a tree without the model-credential row. */

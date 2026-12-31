@@ -1,6 +1,7 @@
 import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { documentRow, type IndexDocument } from '@omne-harness/session-search'
+import type { IndexDocument } from '@omne-harness/session-search'
+import { documentRow } from '@omne-harness/session-search/judge'
 import {
   buildingFile,
   buildingOf,

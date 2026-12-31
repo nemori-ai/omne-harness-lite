@@ -341,7 +341,7 @@ describe('agenda snapshots and budgets', () => {
     }).queries.agenda(context, request())
     expect(result).toMatchObject({
       kind: 'error',
-      error: { code: 'search_limit', details: { reason: 'deadline_exceeded' } },
+      error: { code: 'deadline_exceeded', retryable: true },
     })
     expect(f.calls.filter(call => call === 'list')).toHaveLength(1)
   })
@@ -360,10 +360,29 @@ describe('agenda snapshots and budgets', () => {
     }).queries.agenda(context, request())
     expect(result).toMatchObject({
       kind: 'error',
-      error: { code: 'search_limit', details: { reason: 'deadline_exceeded' } },
+      error: { code: 'deadline_exceeded', retryable: true },
     })
     rejectProvider(new Error('late provider failure'))
     await Promise.resolve()
+  })
+  it('gives what it has read when a prediction runs out of time', async () => {
+    const f = fixture()
+    f.dependencies.prediction.preview = async context => ({
+      kind: 'error',
+      error: {
+        code: 'deadline_exceeded',
+        message: 'deadline_exceeded',
+        retryable: true,
+        requestId: context.requestId,
+        details: {},
+      },
+    })
+    expect(
+      await createScheduleQueryApplication(f.dependencies).queries.agenda(context, request()),
+    ).toMatchObject({
+      kind: 'ok',
+      value: { complete: false, nextCursor: null, incompleteReason: 'deadline_exceeded' },
+    })
   })
   it('marks an incomplete prediction as unknown total and refuses a continuation', async () => {
     const f = fixture()

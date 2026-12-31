@@ -270,7 +270,9 @@ export function createBoundSessions(parent: Parent, ports: SessionsBindingPorts)
         pageSize: input.limit,
       })
       if ('failure' in found) return { failure: failureOf(found.failure) }
-      const { hits, next, complete, incomplete, nowhere, unasked, unplaced } = found.ok
+      const { hits, next, complete, incomplete, nowhere, unplaced } = found.ok
+      const everywhere = input.content.kind === 'closest' && input.sessions === null
+      const languages = everywhere ? await search.languages(access) : null
       return {
         ok: {
           hits: hits.map(({ snippet, ...hit }) => ({
@@ -282,7 +284,7 @@ export function createBoundSessions(parent: Parent, ports: SessionsBindingPorts)
           complete,
           incomplete: incomplete?.reason ?? null,
           nowhere,
-          unasked,
+          languages: languages ?? [],
           unplaced,
         },
       }

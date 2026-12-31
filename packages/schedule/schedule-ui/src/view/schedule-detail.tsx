@@ -251,8 +251,9 @@ type Written = Readonly<{
 function useWrite({ onSaved, onChanged }: Written) {
   const [state, setState] = useState<Holding>({ kind: 'idle' })
   const run = async (act: Hold, send: () => Promise<Answer>, recall: () => Promise<Answer>) => {
+    const sent = state.kind === 'unknown' ? 'again' : 'first'
     setState({ kind: 'pending' })
-    const settled = settledOf(act, await readOnce<ScheduleDetail>(send))
+    const settled = settledOf(act, await readOnce<ScheduleDetail>(send), sent)
     if (settled.kind === 'done') {
       setState({ kind: 'idle' })
       return onSaved(settled.detail)

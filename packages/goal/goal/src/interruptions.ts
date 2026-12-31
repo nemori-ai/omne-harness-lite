@@ -45,7 +45,7 @@ export async function dueNow(
   if (read.value.outcome !== (why === 'round-failed' ? 'failed' : 'completed')) return 'dropped'
   const now = deps.clock.now()
   const how = { call: record.observed?.call ?? execution, execution, now, limits: deps.limits }
-  if (read.value.mends === 'person')
-    return interrupted(record, { ...how, mends: 'person' }) ?? 'dropped'
+  const { broke } = read.value
+  if (broke !== undefined) return interrupted(record, { ...how, broke }) ?? 'dropped'
   return notBefore !== undefined && now < notBefore ? 'later' : 'now'
 }

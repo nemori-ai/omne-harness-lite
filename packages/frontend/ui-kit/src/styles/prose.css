@@ -550,6 +550,10 @@ body > .mermaidTooltip {
   max-width: 100%;
   height: auto;
 }
+.omne-image[data-fills-width],
+.omne-image[data-fills-width] :is(.aimd-image, img) {
+  width: 100%;
+}
 .omne-image .aimd-image:is([data-status='loading'], [data-status='error']),
 .omne-prose .aimd-image-generating {
   min-width: calc(var(--spacing) * 48);

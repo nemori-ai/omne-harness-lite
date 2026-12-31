@@ -43,6 +43,7 @@ import {
 } from './system-action-service.ts'
 import { authorizationConfig, type ActionRules } from './action-rules.ts'
 import { sessionAuthorizationWriter } from './session-authorization-writer.ts'
+import { sessionDenialsOf } from './session-denials-row.ts'
 import { createTenantPicks } from './tenant-picks.ts'
 import { tenantPermissionDeclarations } from '../../entry/permission-declarations.ts'
 import { tenantSettingsKey } from '../governance/tenant-settings-service.ts'
@@ -162,6 +163,7 @@ const plugin: Plugin.Object = {
       declarations: tenant => tenantPermissionDeclarations(ctx, tenant),
       settings: () => ctx.get(tenantSettingsKey, false),
     })
+    const denials = sessionDenialsOf(ctx)
     const readPermission = () => (active ? permission : undefined)
     new SystemActionAuthorizationImpl(ctx, ports.systemActions, () => active)
     const standing = actionStandingOf({
@@ -189,6 +191,7 @@ const plugin: Plugin.Object = {
         readTargets: () => (active ? labeling : undefined),
         readAuthorizations: () => (active ? authorizations : undefined),
         readPicks: () => (active ? picks : undefined),
+        readDenials: () => (active ? denials : undefined),
         carried: (action, target) => rememberAdmittedTarget(ctx, action, target),
       }),
     )

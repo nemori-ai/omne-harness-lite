@@ -1,0 +1,78 @@
+{
+ "request": {
+  "dimensions": 256,
+  "encoding_format": "base64",
+  "input": [
+   "The night train was cancelled.",
+   "Chop the onions before the garlic."
+  ],
+  "model": "baai/bge-m3"
+ },
+ "answer": {
+  "id": "gen-emb-1798655561-C742YJUEv6g3nFbDtkaD",
+  "object": "list",
+  "data": [
+   {
+    "object": "embedding",
+    "embedding": "XSW+vGWVEDwT41G97RhRvX8vAb0n8Vy92YAKPd4oAz25yFw9AtgCvbuwF72HXNW8318XvTLuJr3Q8Wg9G09WvfOoBD6WxjW9RgAAvZKQs714MSU9Mq/2uzmxoL37nkQ9RgCAvF930zzMu+a7mGtyPc2f0zx0NoU9uj6hvFBMI75NiJc9Z7CRvX6CKL5aXeS8B3jfPVIodD0Sdam9c1IYvI2tWL1KMjQ9FBrmPA92uzuYa/I7yhYqvZbGNTz3bJA7K2YPPWRarj1mdS+9Dj8nvaxC6T0GCje7/0qLPFXwTb1qqzE9y8MCPQLUtLvMMau93A2CPXEzyb3P+QQ+7zPSvJXmFj3SQ34+hJyXPQTvNT0w0yW9WpyUvZcBmL3M8vq7RoZtvNZC7LvZDhS+1UqIPZtqYDy3ehW9/AxtPclp0T1JxAs+H4VYvfjWarvsNOQ9pbpRO1jziT2sef0892jCPfm6170qgiK9dW2ZPYqu6ru8WaI7KdXJvUepCr1syoC9lK8CPNAwmb1ieg89EnWpPfrx6zx+vQo9PhrpusTFpr3f0Q29CgklvRbmDT6aAAY8M2CdPJ9pTjxFjok9UmckPZr8NzzmlIc8rSbWvIokr7yqZpi9hnhovcvDAj04yeW8WEJjPYFKgjxZZQC9xTPPvKvUQD1lyFa935LdPANC3TwIJTi7SU5HPWgabL1vT9w8B3jfvCAysTzfkt28HhewvPm61zxsj569IWlFuwCCH74zJbu7gNgLPLCv/7xvHJa9JRWMPMMYTjx9nrs9Y+wFPIjSmTwfhdi9SBezPJGwFL23dke9Y3bBPbXRCrzNaL89WWWAu44jnT2unJq958ubPBUCIb3QMBk9G0/WvS1C4Dxy4KE9EZG8O51Smz3kdbg9kpAzPGvmkz3Una+9EJUKvnbXcz2TPYy9EQcBPRU9gz10NoU9IaBZPfm617zp4k69ASdcvfKF5zws2IU9X7aDvOvGu728kDY+kpSBPAMLyb0X4j88pij6O6hDe72SlAE7FxlUPdEUBj16TCY+vcuYO5UZXb0e2H88Mq92vWqrsbzNn9O93A2CvOGt3j22ye65CCkGvSzYBTsV/lK98KF6vbjk7zwe2P+8YO2XPaOjnr0rJ9+8Mu4mvR2pB72tJta8z/kEPMMcnLyoQ3s9Ik0yu+F2Sj3/1EY9QDXqPMMcnL3Mu2Y9J76WPZ9pzj0s1Lc9O8jTvaW60b1FHBM9gkLmvIHUPb16TKa8+mcwPrkHjT1kWq69Csp0PatKhTzxUqG9R6kKPLxZoj1Pn8o8nYXhvHD8tDtkWq48wI8kPYokL7xBGVe9c4VePXzx4jws1De9nzI6vT/Hwbwln0c945FLPQ==",
+    "index": 0
+   },
+   {
+    "object": "embedding",
+    "embedding": "5WUDvWlSoT3hquK98sh+PXFbELxmXw29krDyPMK22bwZA5a9FxCCuxSFlLxfYly8iEYqvbZlO7xy+Qg+xdkgtLtL47zDVNI8DddfPAUXzr3p9o+9hQSaPLmt6r3XQJo9GlixvctdwTzay4e9DSA9vGTavj3IFZK8JWDyvKq/Ab4YtJk7lOxjveink7zvySy7qnYkPfoaS7yU4KW94pG4um9uGzxqp7w9ZeZ8vK7uBr7r78I8OUw6vWFVcL3Msly8IQyFO2zdDjtdAQM96fYPPZjGzT0BegO9/FCdPXKwKz0JOhU9NnLQvfAeyLw0i3o9SmpWvTzRiL3yEVy9mMbNO/nFL7qqdiQ+jON0PeumZT2ltWS9bYEmPU2mR7yvPQM9dOwcPcOdr72ieXO9QVWpvLcDtDwcAui8x3cZPl4NwT0dMps9plNdPfFzYz1YiaC96fwuPRpYsT1HawS+3mKzPSTCeb03WaY9COsYPQvky7yDheo7URgLvYfxDjwxhgm9/mL6vT0mpLyBJJE9REg9u204ST3t1hg92tEmPalwBb1YgwE+b26bPTHVBT2T2oY9mRvpPZq54bxotKg9a7P6PTs/Tr3268W9To0dvbaumLyeJYa9ySHQvFDJjj0OLHu9sx0MPh6HtrtwdLo60n9au+CeJD5bfDQ9G/AKPgGGwT0xjCg9QU+KPT3dxr0An2u7MiohvX5W5TxX6yc80jZ9vSF6yr3fAKy9gPRdvI5cBb6B27O9Y9SfPXkboj2jVAu937dOPfCwAr79n5k9rp8KPVA3VD34J7e9jG8QvXffsDzcxLo91wN7vSxdoz0OuJa9XQGDvX5W5T3vyay8NrstOvUEcDxLSw09TTiCvZ5K7rxfqzk90x3TvDqhVTxPUH6902YwvPrR7bwaD1Q9X6UavRxLxbwFYCu8WzPXPOTHij3Eqe08YEOTvP5i+jyun4q9Olj4vfgntz2pcIU9BRfOvfwBIb3vyaw8Jv5qPexE3rwgJa89cclVPBD0h71Wloy94fO/PLYc3jxvbhs9fGNRPR6Htr3VTQa9lOClvBbBhb3pavQ8/AGhPfCwgj17CJe9Q/9fvafxVbz7+4G9kjyOvOvjhD3yVJo97nQRPankab0onOO9tHKnvTpY+Lx9RIg9i9c2vMSEhbzkhEy9ieSivdvd5DxQehI9PW+BvBpYMT3Hdxk9fBp0vOL/fT3EO6i7GQMWPaacOr3ay4e8pGBJPeqaJzxhko+9rGm4PQ1pmr0OLPu9g4XqPU8rlr2un4o8dOycuyqP97zwZyU9CUbTO3fr7jwDbZe9id6DPTFDy7zvww29CKhaO3SjPz1Wlgw9tcdCvRyOgz2e1ok9aVKhPQ==",
+    "index": 1
+   }
+  ],
+  "model": "parasail-bge-m3",
+  "usage": {
+   "prompt_tokens": 21,
+   "total_tokens": 21,
+   "cost": 2.1e-7,
+   "is_byok": false,
+   "cost_details": {
+    "upstream_inference_cost": 2.1e-7,
+    "upstream_inference_prompt_cost": 2.1e-7,
+    "upstream_inference_completions_cost": 0
+   }
+  },
+  "provider": "Parasail"
+ },
+ "facts": {
+  "block": {
+   "kind": "text",
+   "id": "embeddings",
+   "visibility": {
+    "toHuman": false,
+    "toModel": false
+   },
+   "text": "{\"space\":{\"name\":\"baai/bge-m3\",\"dimensions\":\"256\"},\"form\":\"single\",\"vectors\":[\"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\"]}"
+  },
+  "account": {
+   "usage": [
+    {
+     "name": "input",
+     "state": "known",
+     "lexeme": "21",
+     "unit": "token"
+    }
+   ],
+   "cost": [
+    {
+     "state": "known",
+     "lexeme": "0.00000021",
+     "unit": "openrouter-credit",
+     "source": "billable"
+    }
+   ],
+   "trimmed": {
+    "state": "unknown",
+    "unit": "token"
+   },
+   "place": "openrouter/Parasail",
+   "duration": {
+    "state": "unknown"
+   },
+   "revision": "1"
+  }
+ }
+}

@@ -1,10 +1,11 @@
 import { digestOf } from './evidence.ts'
 
-/** The five options of a release card, a closed set; each answer has fixed effects. */
+/** The six options of a release card, a closed set; each answer has fixed effects. */
 export const RELEASE_OPTIONS = [
   'deny-once',
   'allow-once',
   'allow-session',
+  'deny-session',
   'allow-always',
   'deny-always',
 ] as const
@@ -69,6 +70,7 @@ const LABELS: Readonly<Record<ReleaseOption, string>> = {
   'deny-once': '本次不放行',
   'allow-once': '本次放行',
   'allow-session': '本会话放行',
+  'deny-session': '本会话禁止',
   'allow-always': '始终放行',
   'deny-always': '始终禁止',
 }
@@ -86,6 +88,8 @@ function scopeOf(option: ReleaseOption, gate: string, target: string | undefined
       return '只执行这一次调用，参数不变'
     case 'allow-session':
       return `这个会话里${at}不再问你；设置变了会重新问`
+    case 'deny-session':
+      return `这段对话里${at}不再执行，也不再问你；别的对话不变，在这段对话的「更多」里能改回`
     case 'allow-always':
       return lasting('自动')
     case 'deny-always':
@@ -119,7 +123,7 @@ export function releaseCard(action: ReleaseCardAction, offer: ReleaseOffer): Rel
       scope: scopeOf(id, gate, landsOn),
       offered: offer[id] && !(lasting && unread),
       lasting,
-      role: id === 'deny-once' || id === 'deny-always' ? 'reject' : 'approve',
+      role: id.startsWith('deny') ? 'reject' : 'approve',
     }
   }
   const [first, ...rest] = RELEASE_OPTIONS

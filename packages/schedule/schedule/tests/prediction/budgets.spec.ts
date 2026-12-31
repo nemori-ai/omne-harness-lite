@@ -207,7 +207,7 @@ test('a late rejecting environment does not leave an unhandled rejection', async
     await vi.advanceTimersByTimeAsync(10)
     expect(await pending).toMatchObject({
       kind: 'error',
-      error: { code: 'search_limit', details: { reason: 'deadline_exceeded' } },
+      error: { code: 'deadline_exceeded', retryable: true },
     })
     await vi.advanceTimersByTimeAsync(20)
   } finally {

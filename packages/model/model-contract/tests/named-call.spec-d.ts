@@ -1,5 +1,6 @@
 import type { ContentReference } from '@omne-harness/content-block'
 import type {
+  ConversationRequest,
   DecisionsModelRequest,
   GenerationModelRequest,
   LiveModelRequest,
@@ -66,4 +67,13 @@ it('the end of a named call is one of three, and only a completed one says wheth
   expectTypeOf<Extract<NamedCallProduct, { kind: 'text' }>['text']>().toBeString()
   expectTypeOf<NamedCallEnd['kind']>().toEqualTypeOf<'failed' | 'interrupted' | 'completed'>()
   expectTypeOf<Extract<NamedCallEnd, { kind: 'completed' }>['limit']>().toBeBoolean()
+})
+
+it('a step of a conversation sets what a named chat may, less what the conversation itself says', () => {
+  expectTypeOf<keyof ConversationRequest>().toEqualTypeOf<
+    'model' | 'reasoningEffort' | 'maxOutputTokens' | 'output'
+  >()
+  expectTypeOf<ConversationRequest['reasoningEffort']>().toEqualTypeOf<
+    NamedChat['reasoningEffort']
+  >()
 })

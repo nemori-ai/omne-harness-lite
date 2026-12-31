@@ -43,6 +43,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['storageSync'],
     phase: 'composition',
   },
+  'session-history-meaning': {
+    provides: ['sessionHistoryMeaning'],
+    injects: ['tenantIndependentSettings'],
+    phase: 'composition',
+  },
   'session-search': {
     provides: ['sessionSearch'],
     injects: [
@@ -596,6 +601,8 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'modelDecisionPreparation',
       'modelLivePreparation',
       'modelGenerationPreparation',
+      'modelEmbeddingPreparation',
+      'modelRerankPreparation',
     ],
     injects: ['modelCommands', 'modelTokenizers'],
   },

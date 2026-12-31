@@ -61,6 +61,7 @@ it('exports the values, the table of transitions, the pure decisions and the req
     'settleWait',
     'shortNameSchema',
     'stateSchema',
+    'stepModelsSchema',
     'stopConfirmed',
     'stopDue',
     'stopSchema',

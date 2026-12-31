@@ -70,6 +70,8 @@ export type {
 } from '../profile.ts'
 export type { ModelTextTokenizer, TokenizationFailure, TokenizationSegment } from '../tokenizer.ts'
 export type { ModelDecisionPreparation } from '../decision-preparation.ts'
+export type { ModelEmbeddingPreparation } from '../embedding-preparation.ts'
+export type { ModelRerankPreparation } from '../rerank-preparation.ts'
 export type { LiveMeasure, ModelLivePreparation } from '../live-preparation.ts'
 export { countTexts, type TokenizerSource } from '../text-count.ts'
 export type { GenerationRefusal, ModelGenerationPreparation } from '../generation-preparation.ts'

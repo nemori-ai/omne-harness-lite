@@ -19,6 +19,7 @@ export {
 } from './controls/dropdown-menu.tsx'
 export { menuPointOf, PointMenu, type MenuPoint } from './controls/point-menu.tsx'
 export { Field, fieldHintId, Section } from './controls/field.tsx'
+export { FilePicker } from './controls/file-picker.tsx'
 export { Input } from './controls/input.tsx'
 export { Label } from './controls/label.tsx'
 export {
@@ -46,6 +47,7 @@ export {
 } from './controls/select.tsx'
 export {
   Sheet,
+  SheetBody,
   SheetClose,
   SheetContent,
   SheetDescription,
@@ -131,6 +133,15 @@ export {
   ReadingToolbar,
 } from './patterns/list-reading.tsx'
 export { PageColumn } from './patterns/page-column.tsx'
+export { PlaceBlock } from './patterns/place-block.tsx'
+export {
+  placeName,
+  placesOf,
+  useSteadyPlaces,
+  type PlaceGroup,
+  type Placing,
+  type SteadyPlaces,
+} from './patterns/places.ts'
 export { PageHeader } from './patterns/page-header.tsx'
 export {
   Picture,

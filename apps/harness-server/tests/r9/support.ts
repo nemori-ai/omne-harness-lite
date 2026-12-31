@@ -141,6 +141,7 @@ export function modelRowsOperatorConfig(options: {
     maxCitedCalls: 1_024,
     generationDeadlineMs: 900_000,
     generationSendWithinMs: 900_000,
+    maxVectorBytes: 393_216,
     openai: family,
     anthropic: structuredClone(family),
     qwen: structuredClone(family),
@@ -259,12 +260,14 @@ export function modelRowsOperatorConfig(options: {
         openrouter: options.modelRoute ?? UNUSED_MODEL_ROUTE,
         openai: options.modelRoute ?? UNUSED_MODEL_ROUTE,
         fal: options.modelRoute ?? UNUSED_MODEL_ROUTE,
+        jina: options.modelRoute ?? UNUSED_MODEL_ROUTE,
       },
       transportLimits: {
         connectTimeoutMs: 5000,
         connectRetry: { backoffMs: [500, 1000] },
         maxErrorBodyBytes: 4096,
         maxDecisionBytes: 524_288,
+        maxVectorBytes: 393_216,
         maxProductBytes: 20_971_520,
         maxRequestBytes: 10_485_760,
         json: {
@@ -299,6 +302,7 @@ const TEST_DEPLOYMENT_KEYS: Readonly<Record<string, string>> = {
   openrouter: TEST_DEPLOYMENT_KEY,
   openai: TEST_OPENAI_DEPLOYMENT_KEY,
   fal: 'r9-test-fal-factory-secret',
+  jina: 'r9-test-jina-factory-secret',
 }
 
 export function seedTestVault(path: string): string {
@@ -494,6 +498,7 @@ export const CANVAS_POLICY = {
 export const CLOSED_CALENDAR_SOURCES: Readonly<Record<string, string>> = Object.freeze(
   Object.fromEntries(
     [
+      'https://api.github.com',
       'https://raw.githubusercontent.com',
       'https://www8.cao.go.jp',
       'https://www.opm.gov',
@@ -582,6 +587,14 @@ export function operatorLayer(options: {
         kind: 'replace',
         id: 'session-history-index',
         config: { root: join(dirname(options.storageRoot), 'history-index') },
+      },
+      {
+        kind: 'replace',
+        id: 'session-history-meaning',
+        config: {
+          root: join(dirname(options.storageRoot), 'history-index'),
+          models: join(dirname(options.storageRoot), 'history-meaning-models'),
+        },
       },
       {
         kind: 'replace',

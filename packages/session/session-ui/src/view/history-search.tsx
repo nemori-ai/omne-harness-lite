@@ -29,9 +29,12 @@ import {
   REWORDING,
   REWORDING_FAILED,
   rewordedText,
+  MEANING_TEXT,
+  REREAD_TEXT,
   unplacedText,
   type HistorySearchStore,
   type HitGroup,
+  type Reread,
   type Reworded,
   type SearchAsk,
   type SearchHit,
@@ -202,6 +205,12 @@ function TitledSessions({
 }
 
 /** Whether other words were looked for as well, and which. */
+function RereadLine({ reread }: { reread: Reread }) {
+  if (reread === null) return null
+  if (reread === 'asked') return <LoadingState label={REREAD_TEXT.asked} />
+  return <p className="omne-search-note">{REREAD_TEXT[reread]}</p>
+}
+
 function RewordedLine({ reworded }: { reworded: Reworded }) {
   if (reworded === null || reworded.length === 0) return null
   if (reworded === 'asked') return <LoadingState label={REWORDING} />
@@ -332,6 +341,7 @@ export function HistorySearchPage({
         </form>
         {view.kind === 'searching' ? <LoadingState label="正在搜……" /> : null}
         {listed === null ? null : <RewordedLine reworded={listed.reworded} />}
+        {listed === null ? null : <RereadLine reread={listed.reread} />}
         {listed === null || listed.nowhere.length === 0 || hits.length === 0 ? null : (
           <p className="omne-search-note">{nowhereText(listed.nowhere)}</p>
         )}
@@ -348,6 +358,9 @@ export function HistorySearchPage({
             more={() => void store.more(tenant)}
             clear={clear}
           />
+        )}
+        {listed === null || listed.meaning === null ? null : (
+          <p className="omne-search-note">{MEANING_TEXT[listed.meaning]}</p>
         )}
         {listed === null || listed.unplaced === 0 ? null : (
           <p className="omne-search-note">{unplacedText(listed.unplaced)}</p>

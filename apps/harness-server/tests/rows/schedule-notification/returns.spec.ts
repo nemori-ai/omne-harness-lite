@@ -1,4 +1,4 @@
-import type { NotificationSending } from '@omne-harness/notification-contract'
+import type { NotificationSending, SendRequestInput } from '@omne-harness/notification-contract'
 import {
   ScheduleIdSchema,
   ScheduleInstantSchema,
@@ -15,7 +15,7 @@ import { SESSION_PUBLICATION_CARRIER } from '../../../src/rows/schedule-session/
 
 const returnEvent = (told: ScheduleDelivery) => eventOf(told, 400)
 const createReturnCarrier = (sending: () => NotificationSending | undefined) =>
-  carrierOf(sending, 400)
+  carrierOf(sending, 400, async (_tenant, session) => `${session}/top`)
 
 const JOB = ScheduleJobIdSchema.parse('6f1c2a4e-1b2c-4d3e-8f90-0a1b2c3d4e5f')
 const SCHEDULE = ScheduleIdSchema.parse('7a1c2a4e-1b2c-4d3e-8f90-0a1b2c3d4e5f')
@@ -64,6 +64,7 @@ describe('the return of a timed handoff', () => {
       eventId: `${JOB}:return`,
       type: 'report',
       subject: SCHEDULE,
+      place: null,
       at: AT,
       title: '周报交接 做完了',
       body: `当初交代的：把这一周的改动写成周报\n作业：${JOB}\n会话：ses_child`,
@@ -99,6 +100,16 @@ describe('the return of a timed handoff', () => {
       null,
       null,
     ])
+  })
+
+  it('goes with the conversation it returns to', async () => {
+    const places: unknown[] = []
+    const send = async (...args: unknown[]) => {
+      places.push((args[1] as SendRequestInput).event.place)
+      return { kind: 'unknown' } as const
+    }
+    await createReturnCarrier(() => ({ ...sending(never, never), send })).hand(delivery())
+    expect(places).toEqual(['ses_master/top'])
   })
 
   it('sends as the system under schedule.handoffs and maps the answers of a send', async () => {

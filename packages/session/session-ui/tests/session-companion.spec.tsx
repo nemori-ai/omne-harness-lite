@@ -88,6 +88,19 @@ describe('随身入口：在哪、长什么样', () => {
     expect(figure()?.querySelector('[data-ink-motes]')).not.toBeNull()
   })
 
+  it('形象的画法铺了 part，名字仍只在外面那个按钮上', async () => {
+    const made = await mounted(createFakeClient())
+    made.shell.putRender<CompanionFigureDrawing>('session.companion.figure', given => (
+      <span {...given.part} data-drawn="pet">
+        {given.builtIn()}
+      </span>
+    ))
+    act(() => made.rerender(TENANT))
+    expect(document.querySelector('[data-drawn="pet"] [data-ink-motes]')).not.toBeNull()
+    const named = document.querySelectorAll('[data-omne-part="session.companion.figure"]')
+    expect([...named].map(element => element.tagName)).toEqual(['BUTTON'])
+  })
+
   it('整个的画法收到口、此刻在做什么与外壳给的那几样；可以包着自带的画', async () => {
     const fake = createFakeClient()
     const made = await mounted(fake)
@@ -117,6 +130,7 @@ describe('随身入口：在哪、长什么样', () => {
     expect(typeof last.say).toBe('function')
     expect(typeof last.show).toBe('function')
     expect(document.querySelector('[data-drawn="whole"] [data-ink-motes]')).not.toBeNull()
+    expect(document.querySelectorAll('[data-omne-part="session.companion"]')).toHaveLength(1)
     act(() => last.show())
     expect(made.shell.navigated.at(-1)).toBe('conversation')
   })

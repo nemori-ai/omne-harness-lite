@@ -101,6 +101,7 @@ export type NotificationSummary = Readonly<{
   external: boolean
   subject: string | null
   replaceKey: string | null
+  place: string | null
 }>
 
 export type InboxPage = Readonly<{ entries: readonly NotificationSummary[]; next: number | null }>

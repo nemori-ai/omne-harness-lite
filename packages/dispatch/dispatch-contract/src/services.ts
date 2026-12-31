@@ -86,12 +86,31 @@ const ordinaryRequest = z
     path: ['agent'],
     message: 'only a spawn may leave the agent definition out',
   })
+export const stepModelsSchema = z
+  .record(
+    z.string().min(1).max(200),
+    z
+      .strictObject({
+        model: z.string().min(1).max(200).exactOptional(),
+        effort: effortSchema.exactOptional(),
+      })
+      .readonly(),
+  )
+  .readonly()
+export type StepModels = z.infer<typeof stepModelsSchema>
+
 const workflow = { mode: z.literal('workflow'), instruction: text, call: callSchema }
 
 export const dispatchRequestSchema = z.union([
   ordinaryRequest,
   z.strictObject({ ...workflow, graph: z.json() }).readonly(),
-  z.strictObject({ ...workflow, definition: loopNameSchema }).readonly(),
+  z
+    .strictObject({
+      ...workflow,
+      definition: loopNameSchema,
+      models: stepModelsSchema.exactOptional(),
+    })
+    .readonly(),
 ])
 export type DispatchRequest = z.infer<typeof dispatchRequestSchema>
 

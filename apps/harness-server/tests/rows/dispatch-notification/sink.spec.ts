@@ -8,6 +8,7 @@ import type {
   TenantId,
 } from '@omne-harness/dispatch-contract'
 import { dispatchSchema } from '@omne-harness/dispatch-contract'
+import type { SendRequestInput } from '@omne-harness/notification-contract'
 import { describe, expect, it } from 'vitest'
 import {
   createDispatchReportsSink,
@@ -46,6 +47,7 @@ const common = {
   tenant: 'tenant-1',
   source: DISPATCH_REPORTS.name,
   subject: 'coding',
+  place: null,
   at: AT,
   locator: { kind: 'session', ref: 'session-child' },
   named: [],
@@ -96,7 +98,10 @@ describe('the event of a dispatch as one send of dispatch.reports', () => {
       null,
       null,
     ])
-    const sink = createDispatchReportsSink(() => undefined)
+    const sink = createDispatchReportsSink(
+      () => undefined,
+      async (_tenant, session) => session,
+    )
     expect(await sink.told(dispatch({ state: 'withdrawn' }))).toEqual({
       kind: 'refused',
       reason: 'not-an-event',
@@ -157,5 +162,20 @@ describe('the event of work in copies of its own (DP-18)', () => {
     ],
   ])('is titled and begins by the records of landing, then the report', (landing, title, body) => {
     expect(told(landing)).toMatchObject({ title, body: `${body}\n\nall tests pass` })
+  })
+  it('goes with the conversation of the session that dispatched it, not the dispatched one', async () => {
+    const places: unknown[] = []
+    const sending = {
+      send: async (_ctx: unknown, request: SendRequestInput) => {
+        places.push(request.event.place)
+        return { kind: 'unknown' }
+      },
+    } as never
+    const top = async (tenant: string, session: string) => `${tenant}/${session}/top`
+    const report = { text: 'x', origin: 'report' } as const
+    await createDispatchReportsSink(() => sending, top).told(
+      dispatch({ state: 'reported', report }),
+    )
+    expect(places).toEqual(['tenant-1/session-parent/top'])
   })
 })

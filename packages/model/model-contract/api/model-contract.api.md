@@ -17,11 +17,14 @@
 - `Admit` · `root.d.ts`
 - `Adoption` · 包 `@omne-harness/exchange-refs`
 - `AnchorMiss` · `profile.d.ts`
+- `AskProblem` · `reading-item.d.ts`
+- `AskRefusal` · `reading-item.d.ts`
 - `AssembledContent` · `profile.d.ts`
 - `AssembledModelInput` · `profile.d.ts`
 - `BYTES_PER_OUTPUT_TOKEN` · `output-token-budget.d.ts`
 - `BudgetCheck` · `profile.d.ts`
 - `CACHE_LOSSES` · `cache-account.d.ts`
+- `CONVERSATION_REQUEST_PARAMETERS` · `named-call-parameters.d.ts`
 - `CacheAccount` · `cache-account.d.ts`
 - `CacheLoss` · `cache-account.d.ts`
 - `CacheLossPart` · `cache-account.d.ts`
@@ -30,6 +33,7 @@
 - `CallContact` · `result.d.ts`
 - `CallState` · `result.d.ts`
 - `ChainBasis` · `cache-account.d.ts`
+- `Chatting` · `named-call.d.ts`
 - `CleanupStage` · `result.d.ts`
 - `CompletedTermination` · `result.d.ts`
 - `ConnectRetryReason` · `call-surface.d.ts`
@@ -39,9 +43,11 @@
 - `ContinuedCall` · `cache-account.d.ts`
 - `ContinuedEntryFacts` · `profile.d.ts`
 - `ControlState` · `result.d.ts`
+- `ConversationRequest` · `named-call-parameters.d.ts`
 - `CostLookupState` · `cost-lookup.d.ts`
 - `CredentialLayer` · `root.d.ts`
 - `CustodyState` · `result.d.ts`
+- `DECISION_GUIDANCE` · `named-call-parameters.d.ts`
 - `DECISION_REPRESENTATION` · `decision-call.d.ts`
 - `DECLARED_CHANGES` · `cache-account.d.ts`
 - `DecisionAnswer` · `decision-call.d.ts`
@@ -60,7 +66,17 @@
 - `DispatchProgress` · `result.d.ts`
 - `DispatchRecord` · `call-surface.d.ts`
 - `DurableEvidence` · 包 `@omne-harness/exchange-refs`
+- `EMBEDDING_FORMS` · `embedding-call.d.ts`
+- `EMBEDDING_REPRESENTATION` · `embedding-call.d.ts`
 - `EMPTY_FINISH` · `result.d.ts`
+- `EmbeddingAsk` · `embedding-call.d.ts`
+- `EmbeddingForm` · `embedding-call.d.ts`
+- `EmbeddingModelRequest` · `root.d.ts`
+- `EmbeddingProfile` · `profile.d.ts`
+- `EmbeddingPurpose` · `embedding-call.d.ts`
+- `EmbeddingRequest` · `root.d.ts`
+- `EmbeddingSpace` · `embedding-call.d.ts`
+- `Embeddings` · `embedding-call.d.ts`
 - `FixedModelRequest` · `root.d.ts`
 - `FollowUp` · `cache-account.d.ts`
 - `ForeignThinking` · `profile.d.ts`
@@ -204,6 +220,7 @@
 - `ModelStreamSnapshot` · `model-stream-values.d.ts`
 - `ModelWarmth` · `call-surface.d.ts`
 - `Mutation` · `root.d.ts`
+- `NAMED_CALL_PARAMETERS` · `named-call-parameters.d.ts`
 - `NamedCallEnd` · `named-call.d.ts`
 - `NamedCallOrigin` · `named-call.d.ts`
 - `NamedCallPorts` · `named-call.d.ts`
@@ -212,9 +229,11 @@
 - `NamedCallRefusal` · `named-call.d.ts`
 - `NamedChat` · `named-call.d.ts`
 - `NamedDecision` · `named-call.d.ts`
+- `NamedEmbedding` · `named-call.d.ts`
 - `NamedGeneration` · `named-call.d.ts`
 - `NamedLive` · `named-call.d.ts`
 - `NamedOpening` · `named-call.d.ts`
+- `NamedRerank` · `named-call.d.ts`
 - `OUTPUT_TOKEN_BUDGET_KEY` · `output-token-budget.d.ts`
 - `OVER_LIMIT_METRICS` · `profile.d.ts`
 - `OWN_CHANGES` · `cache-account.d.ts`
@@ -223,6 +242,7 @@
 - `OutputTokenBudget` · `output-token-budget.d.ts`
 - `OverLimitMetric` · `result.d.ts`
 - `OwnChange` · `cache-account.d.ts`
+- `PackedVector` · `embedding-call.d.ts`
 - `Parameter` · `root.d.ts`
 - `ParameterAdoption` · `profile.d.ts`
 - `PlacedMark` · `cache-account.d.ts`
@@ -238,15 +258,24 @@
 - `ProfileSupplier` · `profile.d.ts`
 - `ProviderName` · `root.d.ts`
 - `REASONING_EFFORTS` · `root.d.ts`
+- `RERANK_REPRESENTATION` · `rerank-call.d.ts`
+- `Ranking` · `rerank-call.d.ts`
 - `ReadId` · `root.d.ts`
 - `ReadStart` · `call-surface.d.ts`
 - `ReadState` · `call-surface.d.ts`
+- `ReadingItem` · `reading-item.d.ts`
+- `ReadingLimits` · `profile.d.ts`
+- `ReadingPart` · `reading-item.d.ts`
 - `ReasoningEffort` · `root.d.ts`
 - `ReplayDeclaration` · `profile.d.ts`
 - `Reply` · `result.d.ts`
 - `RequestBudget` · `profile.d.ts`
 - `RequestChain` · `cache-account.d.ts`
 - `RequestCommon` · `root.d.ts`
+- `RerankAsk` · `rerank-call.d.ts`
+- `RerankModelRequest` · `root.d.ts`
+- `RerankProfile` · `profile.d.ts`
+- `RerankRequest` · `root.d.ts`
 - `ResultPage` · `call-surface.d.ts`
 - `ResultPart` · `call-surface.d.ts`
 - `ResultTrim` · `call-surface.d.ts`
@@ -283,9 +312,11 @@
 - `accountUndelivered` · `cost-lookup.d.ts`
 - `applyModelStreamDelta` · `model-stream-values.d.ts`
 - `askedDispatches` · `cost-lookup.d.ts`
+- `askedParameters` · `named-call.d.ts`
 - `assembledContent` · `profile.d.ts`
 - `chainOf` · `cache-account.d.ts`
 - `chatNeedOf` · `profile.d.ts`
+- `chosenDimensions` · `embedding-call.d.ts`
 - `compareOutputCursors` · `identity-values.d.ts`
 - `costLookupOf` · `cost-lookup.d.ts`
 - `decisionAnswersBlock` · `decision-call.d.ts`
@@ -306,14 +337,20 @@
 - `deriveGuardControlOperation` · `guard-control.d.ts`
 - `diffModelStream` · `model-stream-values.d.ts`
 - `dispatchSend` · `dispatch-facts.d.ts`
+- `embeddingProblems` · `embedding-call.d.ts`
+- `embeddingsBlock` · `embedding-call.d.ts`
+- `embeddingsOf` · `embedding-call.d.ts`
 - `encodeModelInvocationRef` · `reference.d.ts`
 - `encodeModelOutputV1` · `model-output-v1.d.ts`
 - `faultIsTransient` · `result.d.ts`
 - `faultProblem` · `fault-shape.d.ts`
+- `floatsOf` · `packed-vector.d.ts`
 - `formNamedChat` · `named-call.d.ts`
 - `formNamedDecision` · `named-call.d.ts`
+- `formNamedEmbedding` · `named-call.d.ts`
 - `formNamedGeneration` · `named-call.d.ts`
 - `formNamedLive` · `named-call.d.ts`
+- `formNamedRerank` · `named-call.d.ts`
 - `generationExample` · `generation-guide.d.ts`
 - `generationGuideProblems` · `generation-guide.d.ts`
 - `generationInputOf` · `profile.d.ts`
@@ -324,18 +361,22 @@
 - `generationTaken` · `generation-rules.d.ts`
 - `growingContentOf` · `call-surface.d.ts`
 - `inlineTaken` · `generation-rules.d.ts`
+- `isFile` · `reading-item.d.ts`
 - `isModelKind` · `model-kind.d.ts`
 - `isNativeFileType` · `profile.d.ts`
 - `isProfileOf` · `profile.d.ts`
 - `isReasoningEffort` · `root.d.ts`
 - `judgeDecisionAsk` · `decision-call.d.ts`
+- `judgeEmbeddingAsk` · `embedding-call.d.ts`
 - `judgeGeneration` · `generation-rules.d.ts`
 - `judgeGenerationMedia` · `generation-call.d.ts`
 - `judgeModelDelivery` · `result-delivery-judge.d.ts`
 - `judgeModelParameters` · `profile-codec.d.ts`
+- `judgeRerankAsk` · `rerank-call.d.ts`
 - `judgeToolDeclarations` · `profile-codec.d.ts`
 - `lateProductsOf` · `late-products.d.ts`
 - `mediaLimitMetric` · `profile.d.ts`
+- `mediaOf` · `reading-item.d.ts`
 - `meetsNeed` · `profile.d.ts`
 - `namedCallEnd` · `named-call.d.ts`
 - `namedCallProducts` · `named-call.d.ts`
@@ -349,9 +390,12 @@
 - `outputTokenBudgetOf` · `output-token-budget.d.ts`
 - `outputTokenBudgetSchema` · `output-token-budget.d.ts`
 - `outputValueOf` · `output-schema.d.ts`
+- `packVector` · `packed-vector.d.ts`
 - `profileProblems` · `profile-problems.d.ts`
 - `profileResolutionValue` · `profile-codec.d.ts`
 - `projectModelOutputV1` · `model-output-v1.d.ts`
+- `rankingBlock` · `rerank-call.d.ts`
+- `rankingOf` · `rerank-call.d.ts`
 - `readGrowingContent` · `call-surface.d.ts`
 - `readOutputSchema` · `output-schema.d.ts`
 - `readProfileResolution` · `profile-codec.d.ts`
@@ -359,7 +403,9 @@
 - `reasoningEffortOf` · `profile.d.ts`
 - `receiptMismatch` · `result-delivery-judge.d.ts`
 - `replaySourceCall` · `replay-values.d.ts`
+- `rerankProblems` · `rerank-call.d.ts`
 - `resolveModelInvocationRef` · `reference.d.ts`
+- `similarityOf` · `packed-vector.d.ts`
 - `supportedReasoningEfforts` · `profile.d.ts`
 - `videoFragmentOf` · `video-read.d.ts`
 - `videoReadHeader` · `video-read.d.ts`
@@ -452,6 +498,7 @@
 - `ModelDriver` · `driver.d.ts`
 - `ModelDriverBinding` · `driver.d.ts`
 - `ModelDriverHost` · `driver.d.ts`
+- `ModelEmbeddingPreparation` · `embedding-preparation.d.ts`
 - `ModelGenerationPreparation` · `generation-preparation.d.ts`
 - `ModelHostAuthority` · `driver.d.ts`
 - `ModelInputRejection` · `judge-request.d.ts`
@@ -472,6 +519,7 @@
 - `ModelProfiles` · `profile.d.ts`
 - `ModelProvider` · `provider-protocol.d.ts`
 - `ModelRequestPreparation` · `profile.d.ts`
+- `ModelRerankPreparation` · `rerank-preparation.d.ts`
 - `ModelRetryPolicy` · `provider-protocol.d.ts`
 - `ModelSendBoundary` · `provider-protocol.d.ts`
 - `ModelSupply` · `supply.d.ts`
@@ -534,6 +582,7 @@
 - `CatalogModel` · `provider-asset.d.ts`
 - `CredentialItemDeclaration` · `provider-asset.d.ts`
 - `DecisionsCatalog` · `provider-asset.d.ts`
+- `EmbeddingCatalog` · `provider-asset.d.ts`
 - `GenerationCatalog` · `provider-asset.d.ts`
 - `LiveCatalog` · `provider-asset.d.ts`
 - `LlmCatalog` · `provider-asset.d.ts`
@@ -548,6 +597,7 @@
 - `ProviderBatches` · `provider-asset.d.ts`
 - `ProviderPreferences` · `provider-asset.d.ts`
 - `ProviderUploads` · `provider-asset.d.ts`
+- `RerankCatalog` · `provider-asset.d.ts`
 - `modelProviderBodyContract` · `provider-asset.d.ts`
 - `modelProviderCategoryDisplay` · `provider-asset.d.ts`
 - `parseModelProviderBody` · `provider-asset.d.ts`
@@ -1823,6 +1873,81 @@ export interface ModelDriverHost<P> extends ModelInstanceHost<P> {
 }
 ```
 
+## 声明文件 `embedding-call.d.ts`
+
+```ts
+import type { ResultPart } from './call-surface.ts';
+import type { EmbeddingProfile } from './profile.ts';
+import { type AskProblem, type ReadingItem } from './reading-item.ts';
+import type { ModelBlock } from './result.ts';
+import type { Adoption } from './root.ts';
+export declare const EMBEDDING_PURPOSES: readonly [
+    'query',
+    'document',
+    'similarity',
+    'classification',
+    'clustering',
+    'code-query',
+    'code-document'
+];
+export type EmbeddingPurpose = (typeof EMBEDDING_PURPOSES)[number] | `x-${string}`;
+export declare const isEmbeddingPurpose: (value: unknown) => value is EmbeddingPurpose;
+export declare const EMBEDDING_FORMS: readonly [
+    'single',
+    'many'
+];
+export type EmbeddingForm = (typeof EMBEDDING_FORMS)[number];
+export type EmbeddingAsk = Readonly<{
+    items: readonly [
+        ReadingItem,
+        ...ReadingItem[]
+    ];
+    purpose?: EmbeddingPurpose;
+    dimensions?: string;
+    documents?: readonly string[];
+    form?: EmbeddingForm;
+}>;
+export type EmbeddingSpace = Readonly<{
+    name: string;
+    dimensions: string;
+}>;
+export type PackedVector = string;
+export type Embeddings = Readonly<{
+    space: EmbeddingSpace;
+}> & (Readonly<{
+    form: 'single';
+    vectors: readonly PackedVector[];
+}> | Readonly<{
+    form: 'many';
+    vectors: readonly (readonly PackedVector[])[];
+}>);
+export declare const EMBEDDING_REPRESENTATION: Adoption;
+export declare function judgeEmbeddingAsk(value: unknown): EmbeddingAsk | null;
+export declare const packedBytesOf: (dimensions: string) => number;
+export declare const chosenDimensions: (profile: EmbeddingProfile, ask: EmbeddingAsk) => string;
+export declare const chosenForm: (profile: EmbeddingProfile, ask: EmbeddingAsk) => EmbeddingForm;
+export declare function embeddingProblems(profile: EmbeddingProfile, ask: EmbeddingAsk, resultBytes: number): readonly AskProblem[];
+export declare function embeddingsBlock(embeddings: Embeddings): ModelBlock;
+export declare function embeddingsOf(parts: readonly ResultPart[]): Embeddings | null;
+```
+
+## 声明文件 `embedding-preparation.d.ts`
+
+```ts
+import type { EmbeddingAsk } from './embedding-call.ts';
+import type { AskRefusal } from './reading-item.ts';
+import type { ModelFailure } from './result.ts';
+import type { Outcome } from '@omne-harness/operation-result';
+import type { Access, Adoption, EmbeddingModelRequest } from './root.ts';
+export interface ModelEmbeddingPreparation<P> {
+    prepare(input: Access<P> & Readonly<{
+        model: string;
+        ask: EmbeddingAsk;
+        source: Adoption;
+    }>): Promise<Outcome<EmbeddingModelRequest, ModelFailure | AskRefusal>>;
+}
+```
+
 ## 声明文件 `equality-digest.d.ts`
 
 ```ts
@@ -2024,7 +2149,7 @@ export declare function compareOutputCursors(left: OutputCursor, right: OutputCu
 ## 声明文件 `index.d.ts`
 
 ```ts
-export type { Access, Admit, Adoption, CallAccess, ConsumerRef, ContextWindow, DispatchId, FixedModelRequest, Identity, ModelCallId, ModelIdentityKey, ModelIdentityRejection, ModelInstanceId, ModelOperationId, ModelReferenceAccess, Mutation, OutputCursor, Parameter, CredentialLayer, ProviderName, ReadId, ReasoningEffort, RequestCommon, LlmRequest, DecisionsRequest, LlmModelRequest, DecisionsModelRequest, LiveModelRequest, LiveAsk, LiveRequest, GenerationModelRequest, GenerationRequest, GenerationRequestHead, ResultVersion, Revision, Supplier, ToolDeclaration, } from './root.ts';
+export type { Access, Admit, Adoption, CallAccess, ConsumerRef, ContextWindow, DispatchId, FixedModelRequest, Identity, ModelCallId, ModelIdentityKey, ModelIdentityRejection, ModelInstanceId, ModelOperationId, ModelReferenceAccess, Mutation, OutputCursor, Parameter, CredentialLayer, ProviderName, ReadId, ReasoningEffort, RequestCommon, LlmRequest, DecisionsRequest, EmbeddingRequest, RerankRequest, EmbeddingModelRequest, RerankModelRequest, LlmModelRequest, DecisionsModelRequest, LiveModelRequest, LiveAsk, LiveRequest, GenerationModelRequest, GenerationRequest, GenerationRequestHead, ResultVersion, Revision, Supplier, ToolDeclaration, } from './root.ts';
 export { REASONING_EFFORTS, isReasoningEffort } from './root.ts';
 export { KIND_TRAITS, MODEL_KINDS, isModelKind } from './model-kind.ts';
 export type { KindTraits, ModelKind } from './model-kind.ts';
@@ -2049,16 +2174,24 @@ export type * from './call-surface.ts';
 export { growingContentOf, readGrowingContent } from './call-surface.ts';
 export type * from './decision-call.ts';
 export { DECISION_REPRESENTATION, decisionAnswersBlock, decisionAnswersOf, judgeDecisionAsk, } from './decision-call.ts';
+export { CONVERSATION_REQUEST_PARAMETERS, DECISION_GUIDANCE, NAMED_CALL_PARAMETERS, type ConversationRequest, } from './named-call-parameters.ts';
 export type * from './named-call.ts';
-export { formNamedChat, formNamedDecision, formNamedGeneration, formNamedLive, namedCallEnd, namedCallProducts, namedCallReply, } from './named-call.ts';
+export { askedParameters, formNamedChat, formNamedDecision, formNamedEmbedding, formNamedGeneration, formNamedLive, formNamedRerank, namedCallEnd, namedCallProducts, namedCallReply, } from './named-call.ts';
 export { outputMisfit, outputSchemaDefect, outputValueOf, readOutputSchema, } from './output-schema.ts';
 export type * from './dispatch-facts.ts';
 export type * from './live-call.ts';
 export { LIVE_NOT_OPENED, LIVE_REPRESENTATION } from './live-call.ts';
+export type { AskProblem, AskRefusal, ReadingItem, ReadingPart } from './reading-item.ts';
+export { isFile, mediaOf } from './reading-item.ts';
+export type { EmbeddingAsk, EmbeddingForm, EmbeddingPurpose, Embeddings, EmbeddingSpace, PackedVector, } from './embedding-call.ts';
+export { EMBEDDING_FORMS, EMBEDDING_REPRESENTATION, chosenDimensions, embeddingProblems, embeddingsBlock, embeddingsOf, judgeEmbeddingAsk, } from './embedding-call.ts';
+export { floatsOf, packVector, similarityOf } from './packed-vector.ts';
+export type { Ranking, RerankAsk } from './rerank-call.ts';
+export { RERANK_REPRESENTATION, judgeRerankAsk, rankingBlock, rankingOf, rerankProblems, } from './rerank-call.ts';
 export type * from './generation-call.ts';
 export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judgeGenerationMedia, } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
-export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveCounting, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationMediaOutput, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationParameterNames, GenerationProfile, GenerationRule, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ProfileScope, ProfileSupplier, ReplayDeclaration, ContinuedEntryFacts, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
+export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, EmbeddingProfile, ReadingLimits, RerankProfile, LiveCounting, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationMediaOutput, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationParameterNames, GenerationProfile, GenerationRule, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ProfileScope, ProfileSupplier, ReplayDeclaration, ContinuedEntryFacts, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { GENERATION_TASKS, generationExample, generationGuideProblems, nearestGenerationExample, type GenerationExample, type GenerationGuide, type GenerationNote, type GenerationTask, type GenerationTaskName, type GenerationParameterNotes, } from './generation-guide.ts';
 export { generationPairs, generationRuleText, inlineTaken, generationTaken, judgeGeneration, type GenerationProblem, type GenerationProfileTerms, } from './generation-rules.ts';
 export { assembledContent, GENERATION_MEDIA, GENERATION_OUTPUTS, GENERATION_PARAMETERS, GENERATION_SOURCES, generationInputOf, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, reasoningEffortOf, supportedReasoningEfforts, } from './profile.ts';
@@ -2359,7 +2492,9 @@ export declare const MODEL_KINDS: readonly [
     'llm',
     'decisions',
     'live',
-    'generation'
+    'generation',
+    'embedding',
+    'rerank'
 ];
 export type ModelKind = (typeof MODEL_KINDS)[number];
 export declare function isModelKind(value: unknown): value is ModelKind;
@@ -2381,6 +2516,14 @@ export declare const KIND_TRAITS: {
         readonly usage: 'second';
     };
     readonly generation: {
+        readonly input: false;
+        readonly usage: 'upstream';
+    };
+    readonly embedding: {
+        readonly input: false;
+        readonly usage: 'token';
+    };
+    readonly rerank: {
         readonly input: false;
         readonly usage: 'upstream';
     };
@@ -2548,6 +2691,232 @@ export interface ModelStreamReferences<P> {
 }
 ```
 
+## 声明文件 `named-call-parameters.d.ts`
+
+```ts
+import { z } from 'zod';
+export declare const DECISION_GUIDANCE: z.ZodUnion<readonly [
+    z.ZodString,
+    z.ZodArray<z.ZodUnknown>,
+    z.ZodRecord<z.ZodString, z.ZodUnknown>,
+    z.ZodNull
+]>;
+export declare const NAMED_CALL_PARAMETERS: {
+    readonly chat: z.ZodObject<{
+        model: z.ZodString;
+        prompt: z.ZodString;
+        system: z.ZodOptional<z.ZodString>;
+        media: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            storage: z.ZodString;
+            key: z.ZodString;
+            mediaType: z.ZodString;
+            bytes: z.ZodString;
+            digest: z.ZodString;
+        }, z.core.$strict>>>;
+        opening: z.ZodOptional<z.ZodObject<{
+            text: z.ZodOptional<z.ZodString>;
+            media: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                storage: z.ZodString;
+                key: z.ZodString;
+                mediaType: z.ZodString;
+                bytes: z.ZodString;
+                digest: z.ZodString;
+            }, z.core.$strict>>>;
+            again: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strict>>;
+        maxOutputTokens: z.ZodOptional<z.ZodInt>;
+        reasoningEffort: z.ZodOptional<z.ZodEnum<{
+            high: "high";
+            low: "low";
+            max: "max";
+            medium: "medium";
+            xhigh: "xhigh";
+        }>>;
+        output: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    }, z.core.$strict>;
+    readonly decide: z.ZodObject<{
+        model: z.ZodString;
+        ask: z.ZodObject<{
+            state: z.ZodUnion<readonly [
+                z.ZodString,
+                z.ZodArray<z.ZodUnknown>,
+                z.ZodRecord<z.ZodString, z.ZodUnknown>
+            ]>;
+            questions: z.ZodRecord<z.ZodString, z.ZodDiscriminatedUnion<[
+                z.ZodObject<{
+                    type: z.ZodLiteral<"noul">;
+                    instructions: z.ZodOptional<z.ZodUnion<readonly [
+                        z.ZodString,
+                        z.ZodArray<z.ZodUnknown>,
+                        z.ZodRecord<z.ZodString, z.ZodUnknown>,
+                        z.ZodNull
+                    ]>>;
+                    criteria: z.ZodOptional<z.ZodObject<{
+                        true: z.ZodOptional<z.ZodUnion<readonly [
+                            z.ZodString,
+                            z.ZodArray<z.ZodUnknown>,
+                            z.ZodRecord<z.ZodString, z.ZodUnknown>,
+                            z.ZodNull
+                        ]>>;
+                        false: z.ZodOptional<z.ZodUnion<readonly [
+                            z.ZodString,
+                            z.ZodArray<z.ZodUnknown>,
+                            z.ZodRecord<z.ZodString, z.ZodUnknown>,
+                            z.ZodNull
+                        ]>>;
+                    }, z.core.$strict>>;
+                }, z.core.$strict>,
+                z.ZodObject<{
+                    type: z.ZodLiteral<"choice">;
+                    instructions: z.ZodOptional<z.ZodUnion<readonly [
+                        z.ZodString,
+                        z.ZodArray<z.ZodUnknown>,
+                        z.ZodRecord<z.ZodString, z.ZodUnknown>,
+                        z.ZodNull
+                    ]>>;
+                    criteria: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [
+                        z.ZodString,
+                        z.ZodArray<z.ZodUnknown>,
+                        z.ZodRecord<z.ZodString, z.ZodUnknown>,
+                        z.ZodNull
+                    ]>>;
+                }, z.core.$strict>,
+                z.ZodObject<{
+                    type: z.ZodLiteral<"score">;
+                    instructions: z.ZodOptional<z.ZodUnion<readonly [
+                        z.ZodString,
+                        z.ZodArray<z.ZodUnknown>,
+                        z.ZodRecord<z.ZodString, z.ZodUnknown>,
+                        z.ZodNull
+                    ]>>;
+                    criteria: z.ZodArray<z.ZodUnion<readonly [
+                        z.ZodString,
+                        z.ZodArray<z.ZodUnknown>,
+                        z.ZodRecord<z.ZodString, z.ZodUnknown>
+                    ]>>;
+                }, z.core.$strict>
+            ], "type">>;
+        }, z.core.$strict>;
+    }, z.core.$strict>;
+    readonly generate: z.ZodObject<{
+        model: z.ZodString;
+        parameters: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [
+            z.ZodString,
+            z.ZodNumber,
+            z.ZodBoolean,
+            z.ZodObject<{
+                storage: z.ZodString;
+                key: z.ZodString;
+                mediaType: z.ZodString;
+                bytes: z.ZodString;
+                digest: z.ZodString;
+            }, z.core.$strict>,
+            z.ZodArray<z.ZodObject<{
+                storage: z.ZodString;
+                key: z.ZodString;
+                mediaType: z.ZodString;
+                bytes: z.ZodString;
+                digest: z.ZodString;
+            }, z.core.$strict>>
+        ]>>;
+    }, z.core.$strict>;
+    readonly embed: z.ZodObject<{
+        model: z.ZodString;
+        items: z.ZodArray<z.ZodUnion<readonly [
+            z.ZodUnion<readonly [
+                z.ZodString,
+                z.ZodObject<{
+                    storage: z.ZodString;
+                    key: z.ZodString;
+                    mediaType: z.ZodString;
+                    bytes: z.ZodString;
+                    digest: z.ZodString;
+                }, z.core.$strict>
+            ]>,
+            z.ZodArray<z.ZodUnion<readonly [
+                z.ZodString,
+                z.ZodObject<{
+                    storage: z.ZodString;
+                    key: z.ZodString;
+                    mediaType: z.ZodString;
+                    bytes: z.ZodString;
+                    digest: z.ZodString;
+                }, z.core.$strict>
+            ]>>
+        ]>>;
+        purpose: z.ZodOptional<z.ZodString>;
+        dimensions: z.ZodOptional<z.ZodInt>;
+        documents: z.ZodOptional<z.ZodArray<z.ZodInt>>;
+        form: z.ZodOptional<z.ZodEnum<{
+            many: "many";
+            single: "single";
+        }>>;
+    }, z.core.$strict>;
+    readonly rerank: z.ZodObject<{
+        model: z.ZodString;
+        query: z.ZodUnion<readonly [
+            z.ZodUnion<readonly [
+                z.ZodString,
+                z.ZodObject<{
+                    storage: z.ZodString;
+                    key: z.ZodString;
+                    mediaType: z.ZodString;
+                    bytes: z.ZodString;
+                    digest: z.ZodString;
+                }, z.core.$strict>
+            ]>,
+            z.ZodArray<z.ZodUnion<readonly [
+                z.ZodString,
+                z.ZodObject<{
+                    storage: z.ZodString;
+                    key: z.ZodString;
+                    mediaType: z.ZodString;
+                    bytes: z.ZodString;
+                    digest: z.ZodString;
+                }, z.core.$strict>
+            ]>>
+        ]>;
+        documents: z.ZodArray<z.ZodUnion<readonly [
+            z.ZodUnion<readonly [
+                z.ZodString,
+                z.ZodObject<{
+                    storage: z.ZodString;
+                    key: z.ZodString;
+                    mediaType: z.ZodString;
+                    bytes: z.ZodString;
+                    digest: z.ZodString;
+                }, z.core.$strict>
+            ]>,
+            z.ZodArray<z.ZodUnion<readonly [
+                z.ZodString,
+                z.ZodObject<{
+                    storage: z.ZodString;
+                    key: z.ZodString;
+                    mediaType: z.ZodString;
+                    bytes: z.ZodString;
+                    digest: z.ZodString;
+                }, z.core.$strict>
+            ]>>
+        ]>>;
+        top: z.ZodOptional<z.ZodInt>;
+        instructions: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>;
+};
+export declare const CONVERSATION_REQUEST_PARAMETERS: z.ZodObject<{
+    model: z.ZodOptional<z.ZodString>;
+    maxOutputTokens: z.ZodOptional<z.ZodOptional<z.ZodInt>>;
+    reasoningEffort: z.ZodOptional<z.ZodOptional<z.ZodEnum<{
+        high: "high";
+        low: "low";
+        max: "max";
+        medium: "medium";
+        xhigh: "xhigh";
+    }>>>;
+    output: z.ZodOptional<z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
+}, z.core.$strict>;
+export type ConversationRequest = Readonly<z.output<typeof CONVERSATION_REQUEST_PARAMETERS>>;
+```
+
 ## 声明文件 `named-call.d.ts`
 
 ```ts
@@ -2555,17 +2924,21 @@ import { type ContentReference, type ReferenceContentBlock } from '@omne-harness
 import { type Outcome } from '@omne-harness/operation-result';
 import type { ResultPart } from './call-surface.ts';
 import type { ModelDecisionPreparation } from './decision-preparation.ts';
+import type { ModelEmbeddingPreparation } from './embedding-preparation.ts';
+import type { ModelRerankPreparation } from './rerank-preparation.ts';
 import type { ModelGenerationPreparation } from './generation-preparation.ts';
 import type { ModelLivePreparation } from './live-preparation.ts';
-import { type ModelProfiles, type ModelRequestPreparation } from './profile.ts';
+import { type ModelProfile, type ModelProfiles, type ModelRequestPreparation } from './profile.ts';
 import type { DurableEvidence, Termination } from './result.ts';
-import type { Access, Adoption, DecisionsModelRequest, GenerationModelRequest, LiveModelRequest, LlmModelRequest, ReasoningEffort } from './root.ts';
+import type { Access, Adoption, DecisionsModelRequest, EmbeddingModelRequest, GenerationModelRequest, LiveModelRequest, LlmModelRequest, Parameter, ReasoningEffort, RerankModelRequest } from './root.ts';
 export type NamedCallPorts<P> = Readonly<{
     profiles(): ModelProfiles<P> | undefined;
     requests(): ModelRequestPreparation<P> | undefined;
     decisions(): ModelDecisionPreparation<P> | undefined;
     generations(): ModelGenerationPreparation<P> | undefined;
     lives(): ModelLivePreparation<P> | undefined;
+    embeddings(): ModelEmbeddingPreparation<P> | undefined;
+    reranks(): ModelRerankPreparation<P> | undefined;
 }>;
 export type NamedCallOrigin = Readonly<{
     evidence: DurableEvidence;
@@ -2579,7 +2952,7 @@ export type NamedCallProblem = Readonly<{
 }>;
 export type NamedCallRefusal = Readonly<{
     kind: 'unavailable' | 'refused';
-    code: 'unreachable' | 'unreadable' | 'unformed' | 'no-such-model' | 'not-selectable' | 'invalid-content' | 'invalid-system' | 'invalid-output' | 'no-such-effort' | 'not-a-decision' | 'cannot-generate' | 'cannot-decide' | 'cannot-talk' | 'denied' | 'prepare';
+    code: 'unreachable' | 'unreadable' | 'unformed' | 'no-such-model' | 'not-selectable' | 'invalid-content' | 'invalid-system' | 'invalid-output' | 'no-such-effort' | 'not-a-decision' | 'cannot-generate' | 'cannot-decide' | 'cannot-talk' | 'not-an-ask' | 'cannot-embed' | 'cannot-rerank' | 'denied' | 'prepare';
     text: string;
     problems?: readonly [
         NamedCallProblem,
@@ -2619,10 +2992,32 @@ export type NamedGeneration = Readonly<{
     model: string;
     parameters: Readonly<Record<string, unknown>>;
 }>;
+export type NamedEmbedding = Readonly<{
+    model: string;
+    items: readonly unknown[];
+    purpose?: string | undefined;
+    dimensions?: number | undefined;
+    documents?: readonly number[] | undefined;
+    form?: string | undefined;
+}>;
+export type NamedRerank = Readonly<{
+    model: string;
+    query: unknown;
+    documents: readonly unknown[];
+    top?: number | undefined;
+    instructions?: string | undefined;
+}>;
+export type Chatting = Readonly<{
+    profile: ModelProfile<'llm'>;
+    preferred: ReasoningEffort | undefined;
+}>;
+export declare function askedParameters(chat: Pick<NamedChat, 'model' | 'reasoningEffort' | 'maxOutputTokens' | 'output'>, { profile, preferred }: Chatting): Outcome<readonly Parameter[], NamedCallRefusal>;
 export declare function formNamedChat<P>(ports: Pick<NamedCallPorts<P>, 'profiles' | 'requests'>, access: Access<P>, origin: NamedCallOrigin, chat: NamedChat): Promise<Outcome<LlmModelRequest, NamedCallRefusal>>;
 export declare function formNamedDecision<P>(ports: Pick<NamedCallPorts<P>, 'decisions'>, access: Access<P>, origin: NamedCallOrigin, { model, ask: given }: NamedDecision): Promise<Outcome<DecisionsModelRequest, NamedCallRefusal>>;
 export declare function formNamedLive<P>(ports: Pick<NamedCallPorts<P>, 'lives'>, access: Access<P>, origin: NamedCallOrigin, named: NamedLive): Promise<Outcome<LiveModelRequest, NamedCallRefusal>>;
 export declare function formNamedGeneration<P>(ports: Pick<NamedCallPorts<P>, 'generations'>, access: Access<P>, origin: NamedCallOrigin, { model, parameters }: NamedGeneration): Promise<Outcome<GenerationModelRequest, NamedCallRefusal>>;
+export declare function formNamedEmbedding<P>(ports: Pick<NamedCallPorts<P>, 'embeddings'>, access: Access<P>, origin: NamedCallOrigin, { model, items, purpose, dimensions, documents, form }: NamedEmbedding): Promise<Outcome<EmbeddingModelRequest, NamedCallRefusal>>;
+export declare function formNamedRerank<P>(ports: Pick<NamedCallPorts<P>, 'reranks'>, access: Access<P>, origin: NamedCallOrigin, { model, query, documents, top, instructions }: NamedRerank): Promise<Outcome<RerankModelRequest, NamedCallRefusal>>;
 export type NamedCallEnd = Readonly<{
     kind: 'failed';
     cause: string;
@@ -2695,6 +3090,19 @@ export declare const outputTokenBudgetBindings: readonly Readonly<{
 export declare const BYTES_PER_OUTPUT_TOKEN = 8;
 export declare function outputCapOf(context: Pick<ContextLimits, 'output'>, replyCapacityBytes: number | undefined): number | null;
 export declare function outputTokenBudgetOf(context: Pick<ContextLimits, 'output'>, replyCapacityBytes?: number): OutputTokenBudget;
+```
+
+## 声明文件 `packed-vector.d.ts`
+
+```ts
+import type { Embeddings, PackedVector } from './embedding-call.ts';
+export declare function packVector(numbers: ArrayLike<number>): PackedVector | null;
+export declare function floatsOf(packed: string): Float32Array | null;
+export declare function similarityOf(left: Extract<Embeddings, {
+    form: 'single';
+}>, leftAt: number, right: Extract<Embeddings, {
+    form: 'single';
+}>, rightAt: number): number | null;
 ```
 
 ## 声明文件 `profile-codec.d.ts`
@@ -2822,6 +3230,7 @@ import type { CommitQuery, TransportFailure } from './provider-protocol.ts';
 import type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts';
 import type { DeclaredChange, FollowUp } from './cache-account.ts';
 import type { GenerationGuide } from './generation-guide.ts';
+import type { EmbeddingForm, EmbeddingPurpose } from './embedding-call.ts';
 export type ModelModality = Extract<Modality, 'text' | 'image' | 'voice'>;
 export type ProfileScope = Readonly<{
     kind: 'factory';
@@ -3069,12 +3478,54 @@ export declare function generationInputOf(parameters: readonly GenerationParamet
     Modality,
     ...Modality[]
 ];
+export type ReadingLimits = Readonly<{
+    input: readonly [
+        Modality,
+        ...Modality[]
+    ];
+    fileTypes?: readonly string[];
+    overlong: 'refused' | 'cut';
+}>;
+export type EmbeddingProfile = ReadingLimits & Readonly<{
+    kind: 'embedding';
+    dimensions: readonly [
+        string,
+        ...string[]
+    ];
+    purposes: readonly EmbeddingPurpose[];
+    needsPurpose?: true;
+    forms: readonly [
+        EmbeddingForm,
+        ...EmbeddingForm[]
+    ];
+    space: string;
+    maxItems: string;
+    maxItemTokens: string;
+    fuses?: true;
+    documents?: 'one' | 'several';
+    filesAlone?: true;
+    textApart?: true;
+}>;
+export type RerankProfile = ReadingLimits & Readonly<{
+    kind: 'rerank';
+    query: readonly [
+        Modality,
+        ...Modality[]
+    ];
+    maxDocuments: string;
+    maxDocumentTokens: string;
+    fuses?: true;
+    instructions?: true;
+    scores: 'zero-to-one' | 'any';
+}>;
 export type ProfileKind = ModelKind;
 export type ModelProfileDefinition<K extends ProfileKind = ProfileKind> = Readonly<{
     llm: ProfileCommon & LlmProfile;
     decisions: ProfileCommon & DecisionsProfile;
     live: ProfileCommon & LiveProfile;
     generation: Omit<ProfileCommon, 'output' | 'input'> & GenerationProfile;
+    embedding: Omit<ProfileCommon, 'output' | 'input'> & EmbeddingProfile;
+    rerank: Omit<ProfileCommon, 'output' | 'input'> & RerankProfile;
 }>[K];
 export type ModelProfile<K extends ProfileKind = ProfileKind> = Readonly<{
     identity: ProfileIdentity;
@@ -3398,14 +3849,25 @@ export type GenerationCatalog = Readonly<{
     kind: 'generation';
     maxProducts?: string;
 }>;
-type OwnCatalog = LlmCatalog | DecisionsCatalog | LiveCatalog | GenerationCatalog;
+export type EmbeddingCatalog = Readonly<{
+    kind: 'embedding';
+    dimensions: readonly string[];
+    maxItems: string;
+}>;
+export type RerankCatalog = Readonly<{
+    kind: 'rerank';
+    maxDocuments: string;
+}>;
+type OwnCatalog = LlmCatalog | DecisionsCatalog | LiveCatalog | GenerationCatalog | EmbeddingCatalog | RerankCatalog;
 export type CatalogModel = CatalogCommon & OwnCatalog;
 export type CatalogKind = CatalogModel['kind'];
 export declare const CATALOG_KINDS: readonly [
     "llm",
     "decisions",
     "live",
-    "generation"
+    "generation",
+    "embedding",
+    "rerank"
 ];
 export type ProviderAccounting = Readonly<{
     place: string;
@@ -4088,6 +4550,8 @@ export type { CallAccountReport, CommitQuery, CostLookupAnswer, DispatchPlan, Ex
 export type { CalibratedInputMeter, MeterCalibration, ModelChoices, ModelProfileMaintenance, ModelProfiles, ModelRequestPreparation, OutputWithheld, ProfileChange, ReplayBinding, ReplayDiagnostic, ReplayOmission, ReplayProjection, ReplayProjectionInput, ReplayTreatment, } from '../profile.ts';
 export type { ModelTextTokenizer, TokenizationFailure, TokenizationSegment } from '../tokenizer.ts';
 export type { ModelDecisionPreparation } from '../decision-preparation.ts';
+export type { ModelEmbeddingPreparation } from '../embedding-preparation.ts';
+export type { ModelRerankPreparation } from '../rerank-preparation.ts';
 export type { LiveMeasure, ModelLivePreparation } from '../live-preparation.ts';
 export { countTexts, type TokenizerSource } from '../text-count.ts';
 export type { GenerationRefusal, ModelGenerationPreparation } from '../generation-preparation.ts';
@@ -4107,6 +4571,57 @@ export { requestHead, requestRepresentation } from '../request-head.ts';
 export { messagesWitness, witnessed } from '../messages-witness.ts';
 export { continuedMessages, judgeReplayDeclaration, projectReplay } from '../replay-values.ts';
 export { supplyOf, type ModelSupply } from '../supply.ts';
+```
+
+## 声明文件 `reading-item.d.ts`
+
+```ts
+import type { ContentReference } from '@omne-harness/content-block';
+import { type Modality } from '@omne-harness/modality';
+import type { ModelFailure } from './result.ts';
+export type ReadingPart = Readonly<{
+    kind: 'text';
+    text: string;
+}> | Readonly<{
+    kind: 'media';
+    ref: ContentReference;
+}>;
+export type ReadingItem = readonly [
+    ReadingPart,
+    ...ReadingPart[]
+];
+export type AskProblem = Readonly<{
+    at: string;
+    given: string;
+    takes: string;
+}>;
+export type AskRefusal = Extract<ModelFailure, {
+    kind: 'invalid';
+}> & Readonly<{
+    problems: readonly [
+        AskProblem,
+        ...AskProblem[]
+    ];
+}>;
+type Dict = Readonly<Record<string, unknown>>;
+export declare const isDict: (value: unknown) => value is Dict;
+export declare const hasOnly: (value: Dict, names: readonly string[]) => boolean;
+type Several<T> = readonly [
+    T,
+    ...T[]
+];
+export declare const readingItemOf: (value: unknown) => ReadingItem | null;
+export declare const readingItemsOf: (value: unknown) => Several<ReadingItem> | null;
+export declare const itemGiven: (given: unknown) => readonly unknown[];
+export declare const mediaOf: (items: readonly ReadingItem[]) => readonly ContentReference[];
+export declare const isFile: (part: ReadingPart) => boolean;
+export type ReadingTaken = Readonly<{
+    input: readonly Modality[];
+    fileTypes?: readonly string[];
+    fuses?: true;
+}>;
+export declare function itemProblems(at: string, item: ReadingItem, taken: ReadingTaken): AskProblem[];
+export {};
 ```
 
 ## 声明文件 `reference.d.ts`
@@ -4194,6 +4709,51 @@ export declare function judgeLiveAsks(value: unknown, field: string): Checked<re
 export declare function requestShape(value: unknown, field: string): Checked<FixedModelRequest>;
 export declare function consumerShape(value: unknown): Checked<ConsumerRef>;
 export {};
+```
+
+## 声明文件 `rerank-call.d.ts`
+
+```ts
+import type { ResultPart } from './call-surface.ts';
+import type { RerankProfile } from './profile.ts';
+import { type AskProblem, type ReadingItem } from './reading-item.ts';
+import type { ModelBlock } from './result.ts';
+import type { Adoption } from './root.ts';
+export type RerankAsk = Readonly<{
+    query: ReadingItem;
+    documents: readonly [
+        ReadingItem,
+        ...ReadingItem[]
+    ];
+    top?: string;
+    instructions?: string;
+}>;
+export type Ranking = readonly Readonly<{
+    document: number;
+    score: number;
+}>[];
+export declare const RERANK_REPRESENTATION: Adoption;
+export declare function judgeRerankAsk(value: unknown): RerankAsk | null;
+export declare function rerankProblems(profile: RerankProfile, ask: RerankAsk): readonly AskProblem[];
+export declare function rankingBlock(ranking: Ranking): ModelBlock;
+export declare function rankingOf(parts: readonly ResultPart[]): Ranking | null;
+```
+
+## 声明文件 `rerank-preparation.d.ts`
+
+```ts
+import type { AskRefusal } from './reading-item.ts';
+import type { RerankAsk } from './rerank-call.ts';
+import type { ModelFailure } from './result.ts';
+import type { Outcome } from '@omne-harness/operation-result';
+import type { Access, Adoption, RerankModelRequest } from './root.ts';
+export interface ModelRerankPreparation<P> {
+    prepare(input: Access<P> & Readonly<{
+        model: string;
+        ask: RerankAsk;
+        source: Adoption;
+    }>): Promise<Outcome<RerankModelRequest, ModelFailure | AskRefusal>>;
+}
 ```
 
 ## 声明文件 `result-delivery-judge.d.ts`
@@ -4577,6 +5137,8 @@ import type { ContentBlock } from '@omne-harness/content-block';
 import type { Message } from '@omne-harness/message';
 import type { JsonValue } from '@omne-harness/json-text';
 import type { ModelInvocationRef } from './reference.ts';
+import type { EmbeddingAsk } from './embedding-call.ts';
+import type { RerankAsk } from './rerank-call.ts';
 import type { DecisionAsk } from './decision-call.ts';
 import type { GenerationParameter } from './generation-call.ts';
 import type { MessagesWitness } from './messages-witness.ts';
@@ -4754,11 +5316,21 @@ export type GenerationRequest = Readonly<{
     sendBy: string;
     deadlineMs: string;
 }>;
+export type EmbeddingRequest = Readonly<{
+    kind: 'embedding';
+    ask: EmbeddingAsk;
+}>;
+export type RerankRequest = Readonly<{
+    kind: 'rerank';
+    ask: RerankAsk;
+}>;
 export type LlmModelRequest = RequestCommon & LlmRequest;
 export type DecisionsModelRequest = RequestCommon & DecisionsRequest;
 export type LiveModelRequest = RequestCommon & LiveRequest;
 export type GenerationModelRequest = RequestCommon & GenerationRequest;
-export type FixedModelRequest = LlmModelRequest | DecisionsModelRequest | LiveModelRequest | GenerationModelRequest;
+export type EmbeddingModelRequest = RequestCommon & EmbeddingRequest;
+export type RerankModelRequest = RequestCommon & RerankRequest;
+export type FixedModelRequest = LlmModelRequest | DecisionsModelRequest | LiveModelRequest | GenerationModelRequest | EmbeddingModelRequest | RerankModelRequest;
 export type LlmRequestHead = Readonly<Omit<LlmModelRequest, 'system' | 'messages' | 'tools'> & {
     witness: MessagesWitness;
 }>;
@@ -4767,7 +5339,9 @@ export type LiveRequestHead = Readonly<Omit<LiveModelRequest, 'instructions' | '
     witness: MessagesWitness;
 }>;
 export type GenerationRequestHead = Readonly<Omit<GenerationModelRequest, 'parameters'>>;
-export type FixedRequestHead = LlmRequestHead | DecisionsRequestHead | LiveRequestHead | GenerationRequestHead;
+export type EmbeddingRequestHead = Readonly<Omit<EmbeddingModelRequest, 'ask'>>;
+export type RerankRequestHead = Readonly<Omit<RerankModelRequest, 'ask'>>;
+export type FixedRequestHead = LlmRequestHead | DecisionsRequestHead | LiveRequestHead | GenerationRequestHead | EmbeddingRequestHead | RerankRequestHead;
 export type Admit<P> = Mutation<P> & Readonly<{
     request: FixedModelRequest;
     consumer: ConsumerRef;

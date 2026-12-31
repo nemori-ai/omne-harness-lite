@@ -18,12 +18,17 @@ const ENDED: Readonly<Record<GoalOutcome['kind'], string>> = {
 }
 
 /** One closure as one event of the source. Handed again, its identity recalls it instead of sending twice. */
-export function closureEvent(tenant: string, closure: GoalClosure): ClosureEvent {
+export function closureEvent(
+  tenant: string,
+  closure: GoalClosure,
+  place: string | null = null,
+): ClosureEvent {
   const { session, generation, purpose, at } = closure
   const event = {
     tenant,
     source: GOAL_CLOSURES.name,
     subject: session,
+    place,
     at,
     locator: { kind: 'session', ref: session },
     named: [],
@@ -42,8 +47,14 @@ export function closureEvent(tenant: string, closure: GoalClosure): ClosureEvent
 export function createGoalClosureSink(
   tell: GoalHost['tell'],
   sending: () => NotificationSending | undefined,
+  conversation: (tenant: string, session: string) => Promise<string>,
 ): GoalClosures {
-  return { told: (tenant, closure) => tell(sending(), closureEvent(tenant, closure)) }
+  return {
+    async told(tenant, closure) {
+      const place = await conversation(tenant, closure.session)
+      return tell(sending(), closureEvent(tenant, closure, place))
+    },
+  }
 }
 
 /** The side of goals that tells people a goal settled or waits for them. Without Notification goals keep working and their closures stay owed. */
@@ -52,7 +63,11 @@ export const goalClosuresSide = (host: GoalHost): Plugin.Object => ({
   inject: [goalPartsKey],
   apply(ctx: Context) {
     ctx.inject([notificationSendingKey, goalPartsKey], child => {
-      const closures = createGoalClosureSink(host.tell, () => child[notificationSendingKey])
+      const closures = createGoalClosureSink(
+        host.tell,
+        () => child[notificationSendingKey],
+        (tenant, session) => host.conversationOf(child, tenant, session),
+      )
       child.goalParts.mount({ closures })
     })
   },

@@ -25,6 +25,9 @@ import {
 } from './boundary.ts'
 import { predictionInput, QueryObservation } from './observation.ts'
 
+/** What ends a scan early and leaves the rows already read standing. */
+const RAN_OUT: ReadonlySet<string> = new Set(['search_limit', 'deadline_exceeded'])
+
 type KeyedRow = Readonly<{ key: string[]; row: ScheduleAgendaRow }>
 type Accumulator = {
   rows: Map<string, KeyedRow>
@@ -491,8 +494,8 @@ export async function agenda(
         state,
       )
   } catch (error) {
-    if (!(error instanceof QueryFailure) || error.error.code !== 'search_limit') throw error
-    state.incompleteReason = String(error.error.details.reason ?? 'search_limit')
+    if (!(error instanceof QueryFailure) || !RAN_OUT.has(error.error.code)) throw error
+    state.incompleteReason = String(error.error.details.reason ?? error.error.code)
   }
   observation.reserve = 0
   const finalPage = await observation.list(access, listRequest)

@@ -5,7 +5,7 @@ import type {
   EngineOutput,
   InconvertibleReason,
 } from '@omne-harness/media-contract'
-import { extractText } from 'unpdf'
+import { extractText, getDocumentProxy } from 'unpdf'
 import { unifyRadicals } from './radicals.ts'
 
 const DECLARATION: EngineDeclaration = {
@@ -19,6 +19,8 @@ const DECLARATION: EngineDeclaration = {
 }
 
 const FAILED: EngineOutput = Object.freeze({ kind: 'failed', reason: 'error' })
+/** pdf.js tells the console what it finds odd in a PDF, page after page, unless only errors are asked for. */
+const ERRORS_ONLY = 0
 const inconvertible = (reason: InconvertibleReason): EngineOutput => ({
   kind: 'inconvertible',
   reason,
@@ -47,10 +49,12 @@ export function createPdfTextEngine(): ConverterEngine {
     declaration: DECLARATION,
     async convert(input) {
       const bytes = await bytesOf(input)
-      const read = await extractText(bytes, { mergePages: true }).then(
-        ({ text }) => ({ text }),
-        (error: unknown) => ({ error }),
-      )
+      const read = await getDocumentProxy(bytes, { verbosity: ERRORS_ONLY })
+        .then(document => extractText(document, { mergePages: true }))
+        .then(
+          ({ text }) => ({ text }),
+          (error: unknown) => ({ error }),
+        )
       if (input.signal.aborted) return FAILED
       if ('error' in read) {
         const reason = read.error instanceof Error ? NAMED.get(read.error.name) : undefined

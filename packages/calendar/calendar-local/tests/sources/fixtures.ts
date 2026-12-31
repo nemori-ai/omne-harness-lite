@@ -49,6 +49,33 @@ export function sendJson(
   response.writeHead(200, { 'content-type': 'application/json', 'last-modified': modified })
   response.end(JSON.stringify(value))
 }
+export const commit = {
+  sha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9001122334',
+  at: '2026-09-01T00:00:00Z',
+}
+/** A GitHub that answers the last commit of a path and the files as they stand at that commit; files carry no date. */
+export async function gitHub(
+  files: (path: string, response: ServerResponse) => void,
+  commits: (response: ServerResponse) => void = response =>
+    sendJson(response, [{ sha: commit.sha, commit: { committer: { date: commit.at } } }]),
+) {
+  const requested: string[] = []
+  const origin = await server((request, response) => {
+    const url = request.url ?? ''
+    requested.push(url)
+    if (url.startsWith('/repos/')) commits(response)
+    else files(url, response)
+  })
+  const origins = {
+    'https://raw.githubusercontent.com': origin,
+    'https://api.github.com': origin,
+  }
+  return { requested, options: { testEndpoints: { origins } } }
+}
+export function sendUndated(response: ServerResponse, content: string) {
+  response.writeHead(200, { 'content-type': 'application/json', etag: '"content"' })
+  response.end(content)
+}
 export function yearDocument(year: number, name = 'New Year') {
   return {
     year,

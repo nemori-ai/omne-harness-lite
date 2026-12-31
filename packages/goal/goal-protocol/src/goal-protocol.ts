@@ -25,6 +25,10 @@ const pause = object({
   by: { rule: literal('person', 'verdict') },
   row: { rule: number, optional: true },
   exit: { rule: nullable(text), optional: true },
+  /** Why it stopped, as the person is to read it; absent when the person stopped it. */
+  says: { rule: words, optional: true, since: 5 },
+  /** The budget ran out of these: the goal goes on only once the budget holds more. */
+  spent: { rule: literal('rounds', 'examinations'), optional: true, since: 5 },
 })
 const outcome = object({
   kind: {
@@ -40,6 +44,7 @@ const outcome = object({
   },
   exit: { rule: text, optional: true },
   counts: { rule: literal('success', 'failure'), optional: true },
+  says: { rule: words, optional: true, since: 5 },
 })
 const state = object({
   status: { rule: literal('active', 'paused', 'settled') },
@@ -93,7 +98,11 @@ const proposal = {
   kind: 'one-of',
   rules: [
     object({ kind: { rule: literal('set') }, draft: { rule: json } }),
-    object({ kind: { rule: literal('revise') }, changes: { rule: json } }),
+    object({
+      kind: { rule: literal('revise') },
+      changes: { rule: json },
+      goesOn: { rule: flag, optional: true, since: 5 },
+    }),
   ],
 } as const
 const write = object({
@@ -126,6 +135,8 @@ const refused = ruleCodec(
         'another-goal',
       ),
     },
+    /** What the reason leaves unsaid to a client that knows it. */
+    because: { rule: literal('budget-used-up'), optional: true, since: 5 },
   }),
 )
 const one = ruleCodec(object({ goal: { rule: goal } }))

@@ -338,6 +338,7 @@ function summary(facts: TenantFacts, record: NotificationRecord): NotificationSu
     external: send.external,
     subject: send.event.subject,
     replaceKey: send.event.replaceKey,
+    place: send.event.place ?? null,
   }
 }
 

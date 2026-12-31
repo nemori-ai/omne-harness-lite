@@ -4,6 +4,7 @@ import type { SearchCursor } from './cursor.ts'
 import type { FoundHit } from './hit.ts'
 import type { CandidateRequest, CoverStamp, DocId, HistoryIndex } from './index-port.ts'
 import type { HistoryLogReader } from './log-port.ts'
+import type { HistoryMeaning } from './meaning-port.ts'
 import type { CompiledQuery } from './query.ts'
 import type { SearchMemo } from './search-memo.ts'
 
@@ -22,6 +23,7 @@ export type SearchLimits = Readonly<{
 export type SearchDeps = Readonly<{
   index: HistoryIndex
   log: HistoryLogReader
+  meaning?: HistoryMeaning
   now(): number
   memo?: SearchMemo
 }>

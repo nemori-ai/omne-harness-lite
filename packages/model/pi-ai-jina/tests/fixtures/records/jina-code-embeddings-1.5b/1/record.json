@@ -1,0 +1,68 @@
+{
+ "request": {
+  "dimensions": 128,
+  "embedding_type": "base64",
+  "input": [
+   "The night train was cancelled.",
+   "Chop the onions before the garlic."
+  ],
+  "model": "jina-code-embeddings-1.5b",
+  "truncate": false
+ },
+ "answer": {
+  "model": "jina-code-embeddings-1.5b",
+  "object": "list",
+  "usage": {
+   "total_tokens": 36
+  },
+  "data": [
+   {
+    "object": "embedding",
+    "index": 0,
+    "embedding": "fei/PQ20kj1+Ob08kkQAPI6J9T09Y1G96n6ZvGnXWr2fXt899hm9u06vBT0mo3E9/2X6PR7wp73YqAU8pXoQPPH0oz0S1xC+ejh+PBNCfD2XvXi9cHBsPVomW7xxRzI86cBBvMGrwbwvEee77beCvbwXhz6S1vs90AAVPKrdHz1Zl7m6PiBgPFNxa7yjRLs7P2jWPWalxb0owrY9WPA5PJyBID00Lfa9SQeOvQVsMz3LKkE93TGFvU7TMD4yQj88GSddPZB6yrwxbXo8yrx4vI1yAD6FpiI+QonQPWH5Bz54ezG8ihPgO9WERr3QdLM9B7ZKPlPBgL3z6Gk9vRnePGhqQ70ObWS9W8jnvKpUAD4qHQY+M2XXvCphKb10i3s9FW7TvFc7V7343Uu9SpUkvUapMr0xWAy9sbc8vZiKnz0x8Ea+QnN/vRCSD757I00+i0lOPIsCBz4Za9s9wTIkvkOxJT5uOia8aHrnPe0zEr7nHoQ9/KyBPTHNlr3BlYk8gA3eu8qSAL68mwg8sv6rvUHgijzrdMC9q7WlPh1m3zxl0IU7hs6avROttz3EEQE9lpK/PX1YCr31K/I9GgvhvY54mj1vk6k9KU4XPi+ier3l7By9BRnkPU0wAL0Kb0M7DJulPFo61z2aVRO+H93zvD7CSj3MT8S9/lAovD+8nLw="
+   },
+   {
+    "object": "embedding",
+    "index": 1,
+    "embedding": "nsc0PSbmlTqVfXC9eHZ8vChPVjzp1Om9CK0rPRLc1jwlhia9kElWPg7aBz4Cj0U9LeV9PcX/nb1qdeE8UXiKu/5DBb7nhBE9MSCMPJU907vnoKY9f0LmPUyP/TyQaHw8yMZ3Pb9GpLxgBcM9/+NUPp7fe72IDVa8kr6JPQHKvD26nds9ye6bvmoFZ7wJjA69OfILvqpttbucj6090A5avj79vzz1foS8aCQEvr33zL0TIi49j6eXvFAafL1mAPI8bFuiPbd/LT2veK88nXgmPpbHsT1ry7U93RoLPk9H5L2Hiwe+31iZvZR2mr2BYlq9CQiOPZ58mb0Wszu9i8YfOusEE70Xul+9NuyuPTtU8jypR909nz4ivuQ2QL6rXKo9j2iePP9ITT1lokw9Gr5gvcE9Gj3dWFO+FoT/vApbOD5Mvic9/xpnvcUZ47yWKUI+sQgOPv33/TwIZeE8U/ofPaqar71hwCM+lB3jPFHTrb0UTpy8Bcs0PCk/KjyIfB693rWuvBIvpTyVYKG7mI7aPLGA17oFLEU8ODoxvI+E7ryopB2+DEOwvXxs/DwaCh89tEXHPXPLO7rdO4I8We9kPLmOwD3sDwQ+BPApPZTsUr2epCe+3OkrPkoDS72cVNC7GE0iPEuVcrkAQ0e9PtcsvQ5eIz3t+sm7fVH7vWUQ/D0="
+   }
+  ]
+ },
+ "facts": {
+  "block": {
+   "kind": "text",
+   "id": "embeddings",
+   "visibility": {
+    "toHuman": false,
+    "toModel": false
+   },
+   "text": "{\"space\":{\"name\":\"jina-code-embeddings-1.5b\",\"dimensions\":\"128\"},\"form\":\"single\",\"vectors\":[\"fei/PQ20kj1+Ob08kkQAPI2J9T09Y1G96n6ZvGnXWr2fXt899hm9u06vBT0lo3E9/mX6PR7wp73YqAU8pXoQPPH0oz0S1xC+eTh+PBJCfD2WvXi9cHBsPVomW7xxRzI86cBBvMGrwbwvEee77beCvbwXhz6R1vs90AAVPKrdHz1Zl7m6PiBgPFNxa7yjRLs7P2jWPWalxb0owrY9WPA5PJyBID0zLfa9SQeOvQVsMz3LKkE93TGFvU7TMD4yQj88GSddPZB6yrwwbXo8ybx4vI1yAD6FpiI+QonQPWH5Bz54ezG8ihPgO9WERr3QdLM9B7ZKPlPBgL3z6Gk9vRnePGhqQ70ObWS9W8jnvKpUAD4qHQY+M2XXvCphKb1zi3s9FW7TvFc7V7343Uu9SpUkvUapMr0xWAy9sbc8vZiKnz0x8Ea+QXN/vRCSD757I00+i0lOPIsCBz4Za9s9wTIkvkOxJT5uOia8aHrnPe0zEr7nHoQ9/KyBPTHNlr3BlYk8gA3eu8qSAL68mwg8sv6rvUHgijzrdMC9q7WlPh1m3zxl0IU7hs6avROttz3EEQE9lpK/PX1YCr30K/I9GgvhvY54mj1vk6k9KU4XPi6ier3l7By9BRnkPU0wAL0Kb0M7DJulPFo61z2aVRO+Ht3zvD7CSj3MT8S9/lAovD+8nLw=\",\"nsc0PSbmlTqWfXC9eXZ8vClPVjzq1Om9CK0rPRPc1jwlhia9kUlWPg7aBz4Dj0U9LuV9PcX/nb1rdeE8UXiKu/5DBb7nhBE9MSCMPJY907vnoKY9gELmPU2P/TyRaHw8ycZ3Pb9GpLxhBcM9AORUPp/fe72JDVa8kr6JPQHKvD27nds9ye6bvmsFZ7wJjA69OfILvqpttbucj6090Q5avj/9vzz1foS8aCQEvr73zL0TIi49j6eXvFEafL1nAPI8bFuiPbd/LT2veK88nXgmPpbHsT1ry7U93RoLPlBH5L2Hiwe+31iZvZR2mr2CYlq9CQiOPZ58mb0Wszu9i8YfOusEE70Yul+9NuyuPTxU8jyqR909nz4ivuU2QL6rXKo9j2iePABJTT1mokw9G75gvcE9Gj3eWFO+F4T/vApbOD5Mvic9ABtnvcYZ47yXKUI+sQgOPv73/TwJZeE8U/ofPaqar71hwCM+lR3jPFHTrb0UTpy8Bcs0PCk/KjyIfB693rWuvBIvpTyVYKG7mY7aPLKA17oGLEU8ODoxvJCE7ryopB2+DEOwvX1s/DwaCh89tUXHPXPLO7rdO4I8Wu9kPLqOwD3sDwQ+BPApPZXsUr2epCe+3OkrPksDS72dVNC7GE0iPEyVcrkBQ0e9PtcsvQ5eIz3u+sm7flH7vWYQ/D0=\"]}"
+  },
+  "account": {
+   "usage": [
+    {
+     "name": "input",
+     "state": "known",
+     "lexeme": "36",
+     "unit": "token"
+    }
+   ],
+   "cost": [
+    {
+     "state": "unknown",
+     "unit": "usd",
+     "source": "billable"
+    }
+   ],
+   "trimmed": {
+    "state": "unknown",
+    "unit": "token"
+   },
+   "place": "jina",
+   "duration": {
+    "state": "unknown"
+   },
+   "revision": "1"
+  }
+ }
+}

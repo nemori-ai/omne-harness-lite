@@ -124,7 +124,7 @@ describe('a round of card requests as HITL questions', () => {
         definition: { owner: 'tool', name: 'Shell', revision: '1', digest: 'd' },
         effectiveArguments: '{"command":"run","params":{"cmd":"ls"}}',
         gateTitle: '调用',
-        lasting: { allow: false, deny: false },
+        lasting: { tenant: { allow: false, deny: false }, sessionDeny: false },
         alwaysAsks: false,
         evidence: decisionEvidence('cards-test', '1', {}),
       },

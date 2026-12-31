@@ -40,7 +40,7 @@ import {
 import { AGENT_POSTS_SOURCE } from '../model/sessions.ts'
 import { ConditionForm } from './condition-form.tsx'
 import { Landed } from './landed.tsx'
-import { useSessionTitle } from './post-row.tsx'
+import { useSessionTitles } from './session-titles.ts'
 import { blockReadOf, type PaneProps } from './pane.ts'
 
 const LEVEL_WORDS: Readonly<Record<Level, string>> = { off: '不收', weak: '弱', strong: '强' }
@@ -351,7 +351,8 @@ function AgentGroup({
   items: readonly Subscription[]
   catalogue: Catalogue
 }>): JSX.Element {
-  const title = useSessionTitle(props.titles, props.tenant, session)
+  const known = useSessionTitles(props.titles, props.tenant, session === null ? [] : [session])
+  const title = session === null ? null : (known.get(session) ?? null)
   return (
     <div className="notification-subscriptions-group">
       <h4 className="notification-subscriptions-group-title">{title ?? '一个会话'}</h4>

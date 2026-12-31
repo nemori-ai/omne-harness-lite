@@ -39,6 +39,7 @@ describe('send', () => {
     const stored = d.store.facts(d.owner.tenant).sends.values().next().value!
     expect(stored.event).toMatchObject({
       subject: 'a1',
+      place: 'talk-1',
       at: NOW,
       named: [person],
       origin: { emitter: agent('a1'), depth: 2 },

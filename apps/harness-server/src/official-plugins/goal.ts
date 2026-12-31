@@ -39,6 +39,7 @@ import {
 } from '../rows/agent-adoptions/definition-mappings.ts'
 import { tenantIndependentSettingsKey } from '../rows/governance/independent-settings-service.ts'
 import { tenantDomainRegistrationKey } from '../rows/governance/tenant-domain-registration-service.ts'
+import { conversationOf } from '../rows/notification/conversation.ts'
 import { sendAsSource } from '../rows/notification/source-send.ts'
 import { memberActingOfCall } from '../rows/server-entry/identity.ts'
 import { checkedPlace } from '../rows/session-access/place.ts'
@@ -196,6 +197,7 @@ export const goalHost: GoalHost = {
   extend(ctx, name, { members, invoke }) {
     ctx[SYSTEM_EXTENSIONS_KEY].contribute({ name, members, invoke })
   },
+  conversationOf: (ctx, tenant, session) => conversationOf(ctx)(tenant, session),
   tell: (sending, event) => sendAsSource(sending, event),
 }
 

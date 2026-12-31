@@ -18,6 +18,7 @@ import { readSettingsSource } from '@omne-harness/settings-local'
 import type { DomainRef, FactCommandV2, SqlStorage } from '@omne-harness/sql-contract'
 import {
   recheckSessionPermissionLogin,
+  SESSION_PERMISSION_CARD_ANSWER_POLICY,
   SESSION_PERMISSION_OWN_LOGIN_POLICY,
   type SessionPermissionLogin,
 } from '../authorization/session-permission-write.ts'
@@ -88,18 +89,23 @@ function stated(
   )
     return null
   const principalRef = standingPrincipalRef(access.principal)
+  const policy =
+    declaration.answer === undefined
+      ? SESSION_PERMISSION_OWN_LOGIN_POLICY
+      : SESSION_PERMISSION_CARD_ANSWER_POLICY
   const expected = {
     session: command.input.session,
     operation: command.input.operation,
     commandDigest: commandDigest(command),
     permissionRevision: declaration.expectedRevision,
     principalRef,
-    policy: SESSION_PERMISSION_OWN_LOGIN_POLICY,
+    policy,
   }
   const { tenant: _tenant, ...received } = qualification
   if (
     canonicalText(received) !== canonicalText(expected) ||
-    canonicalText(declaration.authorization) !== canonicalText(expected.policy)
+    (declaration.answer === undefined &&
+      canonicalText(declaration.authorization) !== canonicalText(policy))
   )
     return null
   return {
@@ -224,7 +230,11 @@ export function createSessionPermissionBasisSource(
   return async commit => {
     const original = stated(scope, commit)
     if (original === null) return denied()
-    const login = await recheckSessionPermissionLogin(commit.access.principal, options.login?.())
+    // An answer given on a card stays given; a login may have ended since the access check.
+    const login =
+      original.change.authority === SESSION_PERMISSION_CARD_ANSWER_POLICY
+        ? ({ kind: 'current' } as const)
+        : await recheckSessionPermissionLogin(commit.access.principal, options.login?.())
     if (login.kind !== 'current')
       return login.kind === 'denied' ? denied() : unavailable('the login source is unavailable')
     if (original.assignment.rule !== null) return set(original, commit.command.input.session)

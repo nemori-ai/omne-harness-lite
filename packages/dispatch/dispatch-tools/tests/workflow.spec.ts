@@ -296,13 +296,28 @@ describe('run: the first segment', () => {
     expect(decode('run', named.params, 'triage the items')).toEqual({ ok: named })
     expect(decode('run', { input: 'x' }, 'run')).toHaveProperty('failure')
     expect(decode('run', { ...RUN.params, name: 'triage' }, 'run')).toHaveProperty('failure')
+    const models = { sort: { model: 'cheap/one', effort: 'low' } } as const
+    const set = { command: 'run', params: { ...named.params, models } } as const
+    expect(decode('run', set.params, 'triage the items')).toEqual({ ok: set })
+    expect(decode('run', { ...RUN.params, models }, 'run')).toHaveProperty('failure')
     const accepted = dispatchOf({ mode: 'workflow', agent: 'coding', loop: { graph: GRAPH } })
     const w = world({ dispatch: async () => done(accepted) })
     await runExecutor.initial(named, null, segment(w))
+    await runExecutor.initial(set, null, segment(w))
     expect(w.made('dispatch')).toEqual([
       [
         CONTEXT,
         { mode: 'workflow', definition: 'triage', instruction: 'the eight items', call: 'call-1' },
+      ],
+      [
+        CONTEXT,
+        {
+          mode: 'workflow',
+          definition: 'triage',
+          instruction: 'the eight items',
+          call: 'call-1',
+          models,
+        },
       ],
     ])
   })

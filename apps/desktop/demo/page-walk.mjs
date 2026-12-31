@@ -1228,16 +1228,16 @@ async function walk(browser, origin, proofs, elsewhere) {
     return { turns, unstacked }`,
   )
   await step(
-    '「待你决定」页按会话分组，是同一组卡',
+    '「待你决定」页那段对话的一块里，是同一组卡',
     `
     document.querySelector('.shell-nav-link[data-page=decisions]').click()
     const page = await wait('the decisions page', () => document.querySelector('.hitl-decisions'))
     const groups = await wait('the group of this session', () => {
-      const found = [...page.querySelectorAll('.hitl-group')]
+      const found = [...page.querySelectorAll('.place-block')]
       return found.length > 0 && sections(found[0]).length === 3 ? found : undefined
     })
     if (groups.length !== 1) throw new Error('the pool has ' + groups.length + ' groups')
-    return { groups: groups.length, title: groups[0].querySelector('.hitl-group-title').innerText, sections: sections(groups[0]).length }`,
+    return { groups: groups.length, title: groups[0].querySelector('.place-block-name').innerText, sections: sections(groups[0]).length }`,
   )
   await step(
     '照纸底的链接逐节答齐、一次提交：纸收走，两次 Ask 各自走完，这一轮接着走完',

@@ -1,5 +1,4 @@
 import { decodeToolInstanceId } from '@omne-harness/tool-contract/provider'
-import { createIndependentToolScope } from '@omne-harness/tool'
 import { decodeToolOperationId, type FixedToolRequest } from '@omne-harness/tool-contract'
 import { todoItemsOf, webAccessOf } from '@omne-harness/tool-definitions'
 import { describe, expect, it } from 'vitest'
@@ -7,26 +6,11 @@ import { releaseCapability } from '../../../src/rows/tool-bindings/index.ts'
 import { bindReleaseWeb, type WebBindingConfig } from '../../../src/rows/tool-bindings/web.ts'
 import { forwardWorld } from '../../entry/tool-forward-support.ts'
 import { fixtureTenant, okOf } from '../../entry/support.ts'
+import { webScope } from './web-scope.ts'
 
 const UNUSED: WebBindingConfig = {
   search: { timeoutMs: 2000 },
   fetch: { maxRedirects: 5, timeoutMs: 1000, maxBodyBytes: 65536 },
-}
-
-function scope() {
-  const answer = createIndependentToolScope({
-    limits: {
-      authorBufferBytes: 65536,
-      authorBufferItems: 100,
-      authorWaitHistoryBytes: 65536,
-      authorWaitHistoryItems: 100,
-    },
-    signal: new AbortController().signal,
-    process: null,
-    waits: null,
-  })
-  if ('failure' in answer) throw new Error(JSON.stringify(answer.failure))
-  return answer.ok
 }
 
 describe('tool-bindings: the Web attachment', () => {
@@ -39,7 +23,7 @@ describe('tool-bindings: the Web attachment', () => {
         call: w.call,
         request: w.request('Web'),
       }
-      const attached = bindReleaseWeb(w.fixture.root, parent, scope(), UNUSED)
+      const attached = bindReleaseWeb(w.fixture.root, parent, webScope(), UNUSED)
       const access = webAccessOf(attached.context)
       expect(await access?.search({ query: 'q', limit: 1 }, attached.context.signal)).toMatchObject(
         { failure: { kind: 'unavailable' } },
@@ -53,7 +37,7 @@ describe('tool-bindings: the Web attachment', () => {
         { ...parent, tenant: fixtureTenant('b') },
         { ...parent, principal: { kind: 'system', component: 'test' } },
       ]) {
-        const rejected = bindReleaseWeb(w.fixture.root, other, scope(), UNUSED)
+        const rejected = bindReleaseWeb(w.fixture.root, other, webScope(), UNUSED)
         expect(
           await webAccessOf(rejected.context)?.search(
             { query: 'q', limit: 1 },
@@ -90,19 +74,19 @@ describe('tool-bindings: the Web attachment', () => {
           },
         }
       }
-      const web = capability(input('Web'), scope())
+      const web = capability(input('Web'), webScope())
       expect(webAccessOf(web.context)).toBeDefined()
       expect(todoItemsOf(web.context)).toBeUndefined()
       for (const name of ['Shell', 'Files'] as const) {
-        const other = capability(input(name), scope())
+        const other = capability(input(name), webScope())
         expect(webAccessOf(other.context)).toBeUndefined()
         expect(todoItemsOf(other.context)).toBeUndefined()
       }
-      const todos = capability(input('TodoItems'), scope())
+      const todos = capability(input('TodoItems'), webScope())
       expect(todoItemsOf(todos.context)).toBeDefined()
       expect(webAccessOf(todos.context)).toBeUndefined()
       const without = releaseCapability(w.fixture.root, { tools: null, web: null })
-      expect(webAccessOf(without(input('Web'), scope()).context)).toBeUndefined()
+      expect(webAccessOf(without(input('Web'), webScope()).context)).toBeUndefined()
     } finally {
       await w.close()
     }

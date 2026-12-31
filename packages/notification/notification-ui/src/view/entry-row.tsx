@@ -40,7 +40,7 @@ import {
 } from '../parts.ts'
 import { wallNow } from '../model/snooze-times.ts'
 import { SnoozeMenu } from './snooze-menu.tsx'
-import type { Locate } from './standing-section.tsx'
+import type { Locate } from './standing-rows.tsx'
 
 const NOTICE: Readonly<Record<Notice, string>> = {
   'restore-first': '这一条已经办完或划掉了，要先恢复才能改。',

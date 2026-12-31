@@ -514,6 +514,55 @@ describe('sessionAccessCheck: members and branches', () => {
       })
     })
 
+    const denied = (more: Readonly<Record<string, unknown>> = {}) => ({
+      declaration: {
+        kind: 'permission-assignment',
+        capabilityId: gate.capabilityId,
+        enforcementKey: gate.enforcementKey,
+        definition: { origin: {}, itemId: 'run', revision: '1' },
+        rule: { pick: 'deny', allowedSet: null },
+        expectedRevision: '3',
+        authorization: card,
+        answer: said,
+        ...more,
+      },
+    })
+    const denying = { ...handingBack(gate), option: 'deny-session' }
+
+    it('lets the Run write a permission of its session only on an answer for the prohibition naming the gate', async () => {
+      const held = answering(denying)
+      const answer = await held.check.check(mutate(held.w.work(), 'change', denied()))
+      expect(answer).toMatchObject({
+        kind: 'allowed',
+        writeQualification: {
+          permissionRevision: '3',
+          policy: { record: 'session.permission-card-answer' },
+        },
+      })
+      expect(held.read).toMatchObject([{ card }])
+    })
+
+    it.each([
+      ['another option', handingBack(gate), {}],
+      ['another gate', denying, { enforcementKey: 'tool.read' }],
+      ['another answer', { ...denying, evidence: { ...said, record: 'answer-2' } }, {}],
+      ['no gate', { ...denying, value: null }, {}],
+      ['no answer named', denying, { answer: undefined }],
+      ['a revision that is none', denying, { expectedRevision: 'x' }],
+    ])('denies that write on %s', async (_, reply, more) => {
+      const { w, check } = answering(reply)
+      expect(await check.check(mutate(w.work(), 'change', denied(more)))).toEqual({
+        kind: 'denied',
+      })
+    })
+
+    it('denies that write to a login, a foreign principal and the Run of another session', async () => {
+      const { w, read, check } = answering(denying)
+      for (const principal of [w.login(), w.foreign(), w.work(OTHER)])
+        expect(await check.check(mutate(principal, 'change', denied()))).toEqual({ kind: 'denied' })
+      expect(read).toEqual([])
+    })
+
     it('denies the login, a foreign principal and the Run of another session, and reads no card', async () => {
       const { w, read, check } = answering(chosen('allow-once'))
       for (const principal of [w.login(), w.foreign(), w.work(OTHER)])
