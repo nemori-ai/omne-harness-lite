@@ -181,7 +181,12 @@ const CALL_WORD: Readonly<Record<CallStanding, ReactNode>> = {
   background: <StateWord state="background" />,
   cancelled: <StateWord state="cancelled" />,
   withdrawn: <span className="omne-process-word">撤回了</span>,
-  kept: <span className="omne-process-word">已结束，结果留着</span>,
+  kept: (
+    <>
+      <StateWord state="ended" />
+      <span className="omne-process-word">结果留着</span>
+    </>
+  ),
   ended: UNKNOWN_RESULT,
   'no-result': UNKNOWN_RESULT,
 }
