@@ -113,6 +113,18 @@ export function commandStandingOf(
   return there.length === 0 ? 'nowhere' : at(instead, there)
 }
 
+/** The gate alone, of a call that no layer is asked about. */
+export function commandGateOf(
+  definition: ToolImplementationShape,
+  command: string | null,
+  named: readonly string[],
+  effectiveArguments?: string,
+): ToolActionGate {
+  const standing = commandStandingOf(definition, command, named, effectiveArguments, null)
+  if (standing === 'nowhere') throw new Error('without layers every call comes to a gate')
+  return standing.gate
+}
+
 /** Every gate a command may be called under: each its arguments choose among, and the one each gives way to. */
 export function commandGatesOf(
   definition: ToolImplementationShape,

@@ -207,6 +207,7 @@ export { toolDeclarationOf, type ToolDeclarationText } from './declaration.ts'
 export {
   IMPLICIT_TOOL_GATE,
   REACH_GATE,
+  commandGateOf,
   commandGatesOf,
   commandStandingOf,
   reachGateOf,
