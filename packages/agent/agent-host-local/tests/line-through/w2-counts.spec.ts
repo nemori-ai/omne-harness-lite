@@ -41,18 +41,32 @@ const stable = ({
   storageReadRows: untimed(storageReadRows),
 })
 
-const SESSION_COMMITS: readonly string[] = ['session', 'session-ordinary-basis']
-const SESSION_COMMIT_SPREAD = 1
+type Counted = Readonly<{ name: string; of: (count: RoundCount) => number }>
 
-function sessionCommitsOffBound(rounds: readonly RoundCount[]): string[] {
-  return SESSION_COMMITS.flatMap(participant => {
-    const values = rounds.map(count => count.storageCommits[participant] ?? 0)
-    const largest = Math.max(...values)
-    return rounds.flatMap((count, at) =>
-      largest - values[at]! > SESSION_COMMIT_SPREAD
-        ? [
-            `round ${String(count.round)}: storageCommits.${participant} ${String(values[at])}, largest ${String(largest)}`,
-          ]
+const commitsOf = (participant: string): Counted => ({
+  name: `storageCommits.${participant}`,
+  of: count => count.storageCommits[participant] ?? 0,
+})
+const readsOf = (handler: string): Counted => ({
+  name: `storageReads.${handler}`,
+  of: count => count.storageReads[handler] ?? 0,
+})
+const readRowsOf = (handler: string): Counted => ({
+  name: `storageReadRows.${handler}`,
+  of: count => count.storageReadRows[handler] ?? 0,
+})
+
+const SESSION_COMMITS: readonly string[] = ['session', 'session-ordinary-basis']
+const OPEN_ITEMS = 'execution-record.open-items'
+/** What a round does once more, or not, as its steps interleave: one apart between any two rounds, no more. */
+const ONE_APART: readonly Counted[] = [...SESSION_COMMITS.map(commitsOf), readsOf(OPEN_ITEMS)]
+
+function offBound(rounds: readonly RoundCount[]): string[] {
+  return ONE_APART.flatMap(({ name, of }) => {
+    const largest = Math.max(...rounds.map(of))
+    return rounds.flatMap(count =>
+      largest - of(count) > 1
+        ? [`round ${String(count.round)}: ${name} ${String(of(count))}, largest ${String(largest)}`]
         : [],
     )
   })
@@ -62,29 +76,16 @@ const SHIFTING_READS: readonly string[] = [
   'session.calls-left',
   'execution-record.items',
   'execution-record.blob',
+  OPEN_ITEMS,
 ]
 
-type Shifting = Readonly<{ name: string; of: (count: RoundCount) => number }>
-
-function shiftingCounts(rounds: readonly RoundCount[]): Shifting[] {
+function shiftingCounts(rounds: readonly RoundCount[]): Counted[] {
   const participants = new Set(rounds.flatMap(count => Object.keys(count.storageCommits)))
   return [
     ...[...participants]
       .filter(participant => !SESSION_COMMITS.includes(participant))
-      .map(participant => ({
-        name: `storageCommits.${participant}`,
-        of: (count: RoundCount) => count.storageCommits[participant] ?? 0,
-      })),
-    ...SHIFTING_READS.flatMap(handler => [
-      {
-        name: `storageReads.${handler}`,
-        of: (count: RoundCount) => count.storageReads[handler] ?? 0,
-      },
-      {
-        name: `storageReadRows.${handler}`,
-        of: (count: RoundCount) => count.storageReadRows[handler] ?? 0,
-      },
-    ]),
+      .map(commitsOf),
+    ...SHIFTING_READS.flatMap(handler => [readsOf(handler), readRowsOf(handler)]),
   ]
 }
 
@@ -281,7 +282,7 @@ describe('J6: fixed round counts', () => {
       for (const count of completed)
         expect(count).toMatchObject({ modelReceives: 1, toolReceives: 0 })
       expect(partsOverBound('plain', completed, w.counters.partsRounds)).toEqual([])
-      expect(sessionCommitsOffBound(windowsOf(completed))).toEqual([])
+      expect(offBound(windowsOf(completed))).toEqual([])
       expect(shiftingGrows(earlyOf(completed), lateOf(completed))).toEqual([])
       expect(lateOf(completed).map(stable)).toEqual(earlyOf(completed).map(stable))
     },
@@ -307,7 +308,7 @@ describe('J6: fixed round counts', () => {
           toolReceives: 1,
         })
       expect(partsOverBound('tool', completed, w.counters.partsRounds)).toEqual([])
-      expect(sessionCommitsOffBound(windowsOf(completed))).toEqual([])
+      expect(offBound(windowsOf(completed))).toEqual([])
       expect(shiftingGrows(earlyOf(completed), lateOf(completed))).toEqual([])
       expect(lateOf(completed).map(stable)).toEqual(earlyOf(completed).map(stable))
     },

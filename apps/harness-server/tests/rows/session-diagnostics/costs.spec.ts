@@ -26,6 +26,7 @@ import {
   type ScenarioAnswer,
   type ScenarioGateway,
 } from './support.ts'
+import { pollUntil } from '../../support/poll.ts'
 
 // The cost of a dispatch on the release tree, as the command line shows it (C13, C16): a cost the
 // stream carried; a cost looked up after the stream was cut, marked late; and a cost the upstream
@@ -218,10 +219,11 @@ describe('the cost of a dispatch on the release tree, read on the command line',
       const session = await createSession(dana)
       await sendInput(dana, session, 'COSTS-MISS answer briefly')
       await untilRunEnded(dana, session, RUN_END_TIMEOUT_MS)
-      const deadline = Date.now() + 30_000
-      while (!lookups.some(path => path.includes(MISS_ID)) && Date.now() < deadline)
-        await new Promise(resolve => setTimeout(resolve, 200))
-      expect(lookups.some(path => path.includes(MISS_ID))).toBe(true)
+      await pollUntil(
+        'the cost of the cut stream to be looked up',
+        () => lookups,
+        asked => asked.some(path => path.includes(MISS_ID)),
+      )
       const read = await dana(['read-session-diagnostics', '--session', session])
       expect(read.stdout).toContain('account: unknown (not-recorded)')
       expect(read.stdout).not.toMatch(/billable 0(\.0+)? openrouter-credit/)

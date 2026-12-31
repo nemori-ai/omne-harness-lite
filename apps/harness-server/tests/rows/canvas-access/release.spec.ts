@@ -176,7 +176,7 @@ function writer(owner: Client, watching: Watch) {
       const heard = watching.frames.length
       const reply = await owner.call(operation, { canvas: 'main', ...body })
       expect([operation, reply.status, reply.outcome]).toEqual([operation, 200, 'succeeded'])
-      await until(() => watching.frames.length > heard, `a frame after ${operation}`, 10_000)
+      await until(() => watching.frames.length > heard, `a frame after ${operation}`)
       expect(watching.frames).toHaveLength(heard + 1)
       return reply
     },
@@ -216,7 +216,7 @@ describe('canvas and canvas-access rows', () => {
             const owner = clientOf(tree.port, tree.home)
             const watching = owner.observe()
             try {
-              await until(() => watching.frames.length >= 1, 'the opening frame', 10_000)
+              await until(() => watching.frames.length >= 1, 'the opening frame')
               expect(watching.frames).toEqual([{ kind: 'changed' }])
               const write = writer(owner, watching)
 
@@ -343,10 +343,9 @@ describe('canvas and canvas-access rows', () => {
               await until(
                 () => mine.frames.length >= 1 && theirs.frames.length >= 1,
                 'the opening frames',
-                10_000,
               )
               expect((await owner.call('place', BODIES['place']!)).outcome).toBe('succeeded')
-              await until(() => mine.frames.length >= 2, 'the owner hearing its own place', 10_000)
+              await until(() => mine.frames.length >= 2, 'the owner hearing its own place')
               expect(await other.call('look', { canvas: 'main' })).toMatchObject({
                 outcome: 'succeeded',
                 body: EMPTY,
@@ -357,11 +356,7 @@ describe('canvas and canvas-access rows', () => {
 
               const heard = mine.frames.length
               expect((await other.call('place', BODIES['place']!)).outcome).toBe('succeeded')
-              await until(
-                () => theirs.frames.length >= 2,
-                'the stranger hearing its own place',
-                10_000,
-              )
+              await until(() => theirs.frames.length >= 2, 'the stranger hearing its own place')
               await new Promise(resolve => setTimeout(resolve, 400))
               expect(mine.frames).toHaveLength(heard)
             } finally {
@@ -378,11 +373,7 @@ describe('canvas and canvas-access rows', () => {
             }
             const watching = other.observe(owner.tenant)
             try {
-              await until(
-                () => watching.refused() !== undefined,
-                'the refusal of the observation',
-                10_000,
-              )
+              await until(() => watching.refused() !== undefined, 'the refusal of the observation')
               expect(watching.refused()).toMatchObject({ status: 403, outcome: 'denied', body: {} })
               expect(watching.refused()?.text).toBe(elsewhere.text)
               expect(watching.frames).toEqual([])

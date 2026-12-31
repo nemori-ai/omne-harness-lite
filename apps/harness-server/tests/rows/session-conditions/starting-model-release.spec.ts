@@ -108,7 +108,7 @@ async function firstConditionsRead(distribution: Distribution): Promise<Round> {
     stderr: () => undefined,
   })
   try {
-    await until(() => connectable('127.0.0.1', port), 'the server to listen', 20_000)
+    await until(() => connectable('127.0.0.1', port), 'the server to listen')
     const cli = (args: readonly string[], credential?: string) =>
       runOmne({
         args: [...args],
@@ -131,7 +131,7 @@ async function firstConditionsRead(distribution: Distribution): Promise<Round> {
     const session = String(bodyOf(created)['session'])
     const sent = await cli(['send-input', '--session', session, '--text', 'hello'])
     expect(sent.status, sent.stderr).toBe(0)
-    await until(() => answers.length > 0, 'the first agentConditions read', 30_000)
+    await until(() => answers.length > 0, 'the first agentConditions read')
     return { created: true, first: answers[0] as Answer }
   } finally {
     controller.abort('test: stop')

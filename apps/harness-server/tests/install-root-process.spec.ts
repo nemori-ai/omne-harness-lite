@@ -86,7 +86,7 @@ describe('写指针是写临时文件再原子改名', () => {
 describe('装的时候先装进临时名字', () => {
   it(
     '装到一半进程被杀掉：最后的名字下没有这一版，切不过去；再装一次装得完',
-    { tags: ['slow'], timeout: 60_000 },
+    { tags: ['slow'] },
     async () => {
       const root = join(scratch, 'cut-root')
       const source = join(scratch, 'cut-source')
@@ -98,14 +98,21 @@ describe('装的时候先装进临时名字', () => {
       const versions = join(root, VERSIONS_DIR)
       const args = ['versions', 'install', '--install-root', root, '--from', source]
       const installer = spawn(process.execPath, [bin, ...args], { stdio: 'ignore' })
-      const left = new Promise(resolve => installer.once('exit', resolve))
-      const begun = (): boolean => existsSync(versions) && readdirSync(versions).length > 0
-      for (let turn = 0; turn < 2000 && !begun(); turn += 1)
-        await new Promise(resolve => setTimeout(resolve, 2))
+      let ended = false
+      const left = new Promise<void>(resolve =>
+        installer.once('exit', () => {
+          ended = true
+          resolve()
+        }),
+      )
+      const copied = () => (existsSync(versions) ? readdirSync(versions) : [])
+      while (!ended && copied().length === 0) await new Promise(resolve => setTimeout(resolve, 2))
       installer.kill('SIGKILL')
       await left
 
-      const [name] = readdirSync(versions)
+      const [name] = copied()
+      if (name === undefined || !name.endsWith('.partial'))
+        throw new Error(`the install was not caught midway: it left ${name ?? 'nothing'}`)
       expect(readdirSync(versions)).toHaveLength(1)
       expect(name).toMatch(/^3\.0\.0-[0-9a-f]{12}\.partial$/)
       const version = String(name).replace(/\.partial$/, '')

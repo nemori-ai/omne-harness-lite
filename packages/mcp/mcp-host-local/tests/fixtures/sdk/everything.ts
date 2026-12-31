@@ -45,14 +45,20 @@ export async function everythingHttp(mode: 'sse' | 'streamableHttp'): Promise<Ev
   track(child, () => {
     if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL')
   })
-  child.stderr?.on('data', () => undefined)
-  const exited = new Promise<void>(resolve => child.once('exit', () => resolve()))
-  for (let round = 0; round < 200; round += 1) {
-    if (await reachable(port)) break
+  let said = ''
+  child.stderr?.setEncoding('utf8').on('data', (text: string) => (said += text))
+  let gone = false
+  const exited = new Promise<void>(resolve =>
+    child.once('exit', () => {
+      gone = true
+      resolve()
+    }),
+  )
+  // The test that asks for the server bounds the wait; a server that went down will never listen.
+  while (!(await reachable(port))) {
+    if (gone) throw new Error(`server-everything ${mode} went down before it listened: ${said}`)
     await new Promise(resolve => setTimeout(resolve, 50))
   }
-  if (!(await reachable(port)))
-    throw new Error(`server-everything ${mode} did not listen on ${port}`)
   const text = `http://127.0.0.1:${port}/${mode === 'sse' ? 'sse' : 'mcp'}`
   if (!isConnectionTarget(text)) throw new Error(`not a connection target: ${text}`)
   return {

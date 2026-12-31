@@ -10,21 +10,17 @@ describe('the unit a piece of work is traced to', () => {
 
   it('is the unit while its work runs, after a wait, and in a timer the work started; the inner unit where one runs inside another', async () => {
     const seen: (string | undefined)[] = []
-    let fired = (): void => {}
-    const timer = new Promise<void>(resolve => (fired = resolve))
+    const timed = Promise.withResolvers<string | undefined>()
     await onUnit('t/a', async () => {
       seen.push(unitNow())
-      setTimeout(() => {
-        seen.push(unitNow())
-        fired()
-      }, 2)
+      setTimeout(() => timed.resolve(unitNow()), 2)
       await later()
       seen.push(unitNow())
       onUnit('t/b', () => seen.push(unitNow()))
       seen.push(unitNow())
     })
-    await timer
-    expect(seen).toEqual(['t/a', 't/a', 't/b', 't/a', 't/a'])
+    expect(seen).toEqual(['t/a', 't/a', 't/b', 't/a'])
+    expect(await timed.promise).toBe('t/a')
     expect(unitNow()).toBeUndefined()
   })
 

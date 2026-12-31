@@ -992,6 +992,23 @@ describe('the readings of the cache suite', () => {
     expect(named(run({ extension: lossy }), 'hit efficiency, extension')?.value).toBeCloseTo(0.1, 9)
   })
 
+  it('are read by the clock from the request on that holds what a held tool printed, and there only', () => {
+    const plain = run()
+    const { readings } = measuredOf({
+      ...plain,
+      scenarios: plain.scenarios.map(each => (each.name === 'fork' ? { ...each, timed: 1 } : each)),
+    })
+    const clocked = readings.filter(reading => reading.kind === 'clocked')
+    expect(new Set(clocked.map(reading => reading.name.split(', ').slice(1).join(', ')))).toEqual(
+      new Set(['fork, request 2', 'fork, request 3']),
+    )
+    expect(clocked).toHaveLength(14)
+    expect(readings.map(reading => reading.name)).toEqual(
+      measuredOf(plain).readings.map(reading => reading.name),
+    )
+    expect(measuredOf(plain).readings.some(reading => reading.kind === 'clocked')).toBe(false)
+  })
+
   it('name the requests of a dispatched session by its chain', () => {
     expect(named(run(), 'cache lost for a reason given, fork, child request 1')?.value).toBe(1000)
     expect(named(run(), 'cache read, fork, request 2')?.value).toBe(1000)
@@ -2083,6 +2100,8 @@ describe('walking one scenario of the cache suite', () => {
       'skip 2h',
       'send s1 please work mk-round-0017',
       'answered input-3',
+      // Read again once they agree: a request on its way would show in the second reading.
+      'usage s1',
       'usage s1',
     ])
     // The requests the lab saw before the scenario began are not its requests; the wait that changes nothing
@@ -2193,7 +2212,12 @@ describe('walking one scenario of the cache suite', () => {
         events: { 0: 'tools-changed' },
       },
     ])
-    expect(stage.log.filter(each => each.startsWith('usage'))).toEqual(['usage s1', 'usage c1'])
+    expect(stage.log.filter(each => each.startsWith('usage'))).toEqual([
+      'usage s1',
+      'usage s1',
+      'usage c1',
+      'usage c1',
+    ])
   })
 
   it('gives each session dispatched in one step its own chain, found by the word its instruction holds, and lets a chain that begins a chain of its own continue nothing', async () => {
@@ -2503,9 +2527,58 @@ describe('walking one scenario of the cache suite', () => {
     const two: Scenario = { ...scenario, acts: [round, round] }
     const stage = staged([[line(1, 1000)], [line(2, 1100)]], () => reads[read++] ?? reads[2]!)
     const { run } = await runScenario({ ...stage, scenario: two })
-    expect(read).toBe(3)
+    expect(read).toBe(4)
     expect(run.chains[0]?.requests.map(each => each.account.cache === null)).toEqual([false, false])
     expect('mismatch' in (run.chains[0] ?? {})).toBe(false)
+  })
+
+  it('reads both books again until they agree and stay as they are: a request the gateway told of late is laid beside its account', async () => {
+    const lines: StepLine[] = [line(1, 1000)]
+    const late = staged([lines], () => {
+      reads += 1
+      // The account of the second request is there before the gateway tells of that request.
+      if (reads === 2) late.lab.steps().push(line(2, 1100))
+      return [account(1000), account(1100)]
+    })
+    let reads = 0
+    const { run } = await runScenario({ ...late, scenario: { ...scenario, acts: [round] } })
+    expect(run.chains[0]?.requests.map(each => each.sent)).toEqual([sentOf(1000), sentOf(1100)])
+    expect('mismatch' in (run.chains[0] ?? {})).toBe(false)
+
+    // Books that agree and then both grow by one are read on, not taken at the first agreement.
+    const growing = staged([[line(1, 1000)]], () => {
+      grown += 1
+      if (grown === 1) queueMicrotask(() => growing.lab.steps().push(line(2, 1100)))
+      return grown === 1 ? [account(1000)] : [account(1000), account(1100)]
+    })
+    let grown = 0
+    const { run: both } = await runScenario({
+      ...growing,
+      scenario: { ...scenario, acts: [round] },
+    })
+    expect(both.chains[0]?.requests).toHaveLength(2)
+  })
+
+  it('tells from which request on the text holds how long a held tool ran: the one after it was let go', async () => {
+    const stage = staged([[line(1, 1000)], [line(2, 1100)], [line(4, 1300)]], () => [
+      ...[1000, 1100, 1200, 1300].map(account),
+      { ...account(1100), keepAlive: true as const },
+    ])
+    const steps = stage.lab.steps() as StepLine[]
+    const lab = {
+      ...stage.lab,
+      skip: async (duration: string) =>
+        void (duration === '1s' && steps.push({ ...line(2, 1100), maxTokens: 1 })),
+    }
+    const files = {
+      ...stage.files,
+      write: (file: string) => void (file.endsWith('.released') && steps.push(line(3, 1200))),
+    }
+    const held = { ...round, held: { skips: ['1s', '2s'] } }
+    const holding: Scenario = { ...scenario, acts: [round, held, round], keeps: 1 }
+    const { run } = await runScenario({ ...stage, lab, files, scenario: holding })
+    expect(run.chains[0]?.requests.map(each => each.sent.tokens)).toEqual([1000, 1100, 1200, 1300])
+    expect(run.timed).toBe(2)
   })
 
   it('says how many requests and how many accounts there are when the accounts never come', async () => {
@@ -2555,8 +2628,8 @@ describe('walking one scenario of the cache suite', () => {
     // What a round makes names the first of its requests that was answered: the refused one is not counted.
     expect(run.chains[0]?.events).toEqual({ 1: 'spliced', 2: 'expired' })
     expect('mismatch' in (run.chains[0] ?? {})).toBe(false)
-    // The accounts are read once: the unmeasured one of the refused request is not waited for.
-    expect(stage.log.filter(each => each === 'usage s1')).toEqual(['usage s1'])
+    // Agreed on the first reading: the unmeasured account of the refused request is not waited for.
+    expect(stage.log.filter(each => each === 'usage s1')).toEqual(['usage s1', 'usage s1'])
   })
 
   it('says so when the request the upstream refused has a measured account, or has none', async () => {

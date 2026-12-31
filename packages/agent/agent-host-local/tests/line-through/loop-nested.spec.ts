@@ -135,7 +135,7 @@ describe('a program that asks for an action under a waiting call of the batch', 
     ])
     expect(w.admission.calls.map(input => input.nested)).toContainEqual({ parent, ordinal: 1 })
     release()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
   })
 
@@ -155,7 +155,7 @@ describe('a program that asks for an action under a waiting call of the batch', 
     )
     expect(await ask(1)).toEqual({ kind: 'allowed' })
     release()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
   })
 
   it("is qualified as the Agent's own action while admission judges it; other arguments and a concluded position are not", async () => {
@@ -189,7 +189,7 @@ describe('a program that asks for an action under a waiting call of the batch', 
       failure: { kind: 'denied', action: 'qualify-action' },
     })
     release()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
   })
 
   it('can ask a person: the card waits in the session, and the answer goes back to admission', async () => {
@@ -204,7 +204,7 @@ describe('a program that asks for an action under a waiting call of the batch', 
     expect(await verdict).toEqual({ kind: 'allowed' })
     expect(w.cards.present.calls).toHaveLength(1)
     release()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
   })
 
   it('TL-87 puts no card out for a position its caller has not marked: it hears that the position asks, and the card goes out when it asks again marked', async () => {
@@ -225,14 +225,14 @@ describe('a program that asks for an action under a waiting call of the batch', 
     expect(await verdict).toEqual({ kind: 'allowed' })
     expect(landed.filter(entry => entry.kind === 'card-opened')).toHaveLength(1)
     release()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
   })
 
   it('TL-87 answers an unmarked position that needs no person as it answers any other', async () => {
     const { w, execution, parent, release } = await codeWorld()
     expect(await asker(w, execution, parent)(1, undefined, false)).toEqual({ kind: 'allowed' })
     release()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
   })
 
   it("goes through the parent batch's own chain: its veto refuses the action, the batch call itself went out", async () => {
@@ -252,7 +252,7 @@ describe('a program that asks for an action under a waiting call of the batch', 
     expect(before.map(entry => entry.action)).toEqual([parent, `${parent}/nested/1`])
     expect(before[1]?.chain).toEqual(before[0]?.chain)
     release()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
   })
 
   it('is refused when an extension rewrites it: a call the program fixed is not changed behind its back', async () => {
@@ -263,14 +263,14 @@ describe('a program that asks for an action under a waiting call of the batch', 
     })
     expect(w.admission.calls.map(input => input.nested ?? null)).toEqual([null])
     release()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
   })
 
   it('is refused with no card once its parent has its result, or once the run is cancelled', async () => {
     const { w, execution, parent, program, later } = await codeWorld()
     program.resolve()
     // The batch has its slots and the loop asks the model again: the execution runs on, the parent is done.
-    await w.until(() => w.modelCalls.length === 2, 30_000)
+    await w.until(() => w.modelCalls.length === 2)
     expect(await asker(w, execution, parent)(2)).toEqual({
       kind: 'denied',
       reason: 'the tool call that made this action is no longer waiting',
@@ -279,7 +279,7 @@ describe('a program that asks for an action under a waiting call of the batch', 
 
     const cancelled = await codeWorld()
     await cancelRun(cancelled.w, 'cancel-1')
-    await cancelled.w.until(async () => (await cancelled.w.lastOutcome()) === 'cancelled', 15_000)
+    await cancelled.w.until(async () => (await cancelled.w.lastOutcome()) === 'cancelled')
     expect(await asker(cancelled.w, cancelled.execution, cancelled.parent)(1)).toEqual({
       kind: 'denied',
       reason: 'the run was cancelled',
@@ -310,7 +310,7 @@ describe('a program that asks for an action under a waiting call of the batch', 
     })
     expect(nestedOf(landed)).toEqual([])
     release()
-    await w.until(async () => (await w.lastOutcome()) === 'failed', 30_000)
+    await w.until(async () => (await w.lastOutcome()) === 'failed')
   })
 
   it('withdrawn by the program while a person has its card: the card is closed and no conclusion is given', async () => {
@@ -349,7 +349,7 @@ describe('a program that asks for an action under a waiting call of the batch', 
       { kind: 'waiting', waits: [expect.objectContaining({ kind: 'producer' })] },
     ])
     release()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
   })
 })
 
@@ -391,7 +391,7 @@ describe('a nested position whose drive is lost', () => {
       const status = await recoveryOf(w).status({ ...w.agentAccess, execution })
       const now = 'ok' in status ? status.ok.executionAttachment : null
       return now !== null && now.instance !== lost.instance
-    }, 30_000)
+    })
     const ask = asker(w, execution, parent)
     expect(await ask(1)).toEqual({ kind: 'allowed' })
     expect(w.admission.calls).toHaveLength(0)
@@ -471,7 +471,7 @@ describe('nested positions are concluded one by one (Agent SPEC 265, 268, 269)',
     w.cards.changes.emit()
     expect(await first).toEqual({ kind: 'allowed' })
     release()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
   })
 
@@ -496,7 +496,7 @@ describe('nested positions are concluded one by one (Agent SPEC 265, 268, 269)',
     ])
     expect(w.cards.present.calls).toHaveLength(1)
     release()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
   })
 
   it('that admission cannot judge refuses that one only; a port that refuses to judge refuses only its own', async () => {
@@ -519,7 +519,7 @@ describe('nested positions are concluded one by one (Agent SPEC 265, 268, 269)',
       1, 2, 3,
     ])
     release()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
   })
 
@@ -550,7 +550,7 @@ describe('nested positions are concluded one by one (Agent SPEC 265, 268, 269)',
     expect(nestedOf(landed)).toMatchObject([{ kind: 'nested-asked' }, { kind: 'nested-judged' }])
     expect(nestedAsks()).toHaveLength(1)
     release()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
   })
 })
 
@@ -597,7 +597,7 @@ describe('a parent sent with another call of the same reply (Agent SPEC 267)', (
     expect(await second).toEqual({ kind: 'allowed' })
     expect(w.cards.present.calls).toHaveLength(1)
     program.resolve()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
   })
 })
@@ -633,7 +633,7 @@ describe('a nested card left open when its parent call ends (Agent SPEC 268, 270
     expect(w.cards.invalidate.calls).toHaveLength(1)
     await w.until(async () => (await waitingOn(w)).length === 0)
     later.resolve()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
   })
 

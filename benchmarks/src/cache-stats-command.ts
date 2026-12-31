@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isUnknown, readResult, type Result } from '@omne-harness/perf-harness'
+import { apartIn } from './suites/cache.ts'
 import {
   journeysCompared,
   journeysPage,
@@ -71,11 +72,14 @@ function keptSide(read: Result, references: string): Side | string {
   }
 }
 
-/** Keeps the sessions of a result; one of a tree with changes not committed is the reading of no version. */
+/** Keeps the sessions of a result; one of a tree with changes not committed is the reading of no version, and one whose books do not agree is no measurement. */
 function keepSessions(read: Result, references: string, io: Io): number {
   const { commit, dirty } = read.environment.subject
   if (isUnknown(commit) || dirty !== false)
     return refused(io, 'not kept: the result is of no clean commit')
+  const apart = apartIn(read.gates)
+  if (apart.length > 0)
+    return refused(io, `not kept: the two books do not agree for ${apart.join(', ')}`)
   const kept: SessionsReference = {
     schema: 1,
     tier: read.tier,

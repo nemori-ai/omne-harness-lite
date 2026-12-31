@@ -25,6 +25,7 @@ import { serveProfile } from '../../../src/profile.ts'
 import { agentInstancesRow } from '../../../src/rows/agent-instances/index.ts'
 import type { RowId } from '../../../src/types.ts'
 import { declared, loadTree, makeBase, type LoadedTree } from '../session-fixtures/tree.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 type Answer = Outcome<Registration, Failure>
 
@@ -148,7 +149,7 @@ async function start(options: {
       ...(options.probe === undefined ? [] : [probeRow(options.probe)]),
     ],
     entryObjects: [],
-    readinessTimeoutMs: options.authority !== null && options.access ? 10_000 : 2000,
+    readinessTimeoutMs: options.authority !== null && options.access ? READINESS_TIMEOUT_MS : 2000,
   })
   release.push(() => tree.dispose())
   return tree

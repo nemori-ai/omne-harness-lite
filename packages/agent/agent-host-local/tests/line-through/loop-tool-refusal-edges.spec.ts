@@ -51,7 +51,7 @@ async function refusing(name: string, patch: (w: W2World) => void = () => {}) {
   const landed = appendedTo(w)
   await w.createSession(name)
   await w.accept('in-1', 'read it')
-  await w.until(async () => (await w.lastOutcome()) === 'completed', 30_000)
+  await w.until(async () => (await w.lastOutcome()) === 'completed')
   const slots = landed.flatMap((entry: LoopRecordEntry) =>
     entry.kind === 'slot' ? [entry.slot.kind] : [],
   )

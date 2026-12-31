@@ -7,6 +7,8 @@ import { expect, it } from 'vitest'
 import type { MediaFace } from '../src/ports.ts'
 import { fixtureLogin, loginIdentity } from './fixtures/world.ts'
 
+const cordisEntry = await import('@omne-harness/media-access/cordis')
+
 class RecordingRegistry extends AccessRegistryService {
   readonly mounted: AccessContribution<MediaProtocol>[] = []
   readonly unmounted: AccessContribution<MediaProtocol>[] = []
@@ -49,8 +51,8 @@ async function assemble() {
   return { registry, plugin, query, asked, load: (next: MediaFace | undefined) => (face = next) }
 }
 
-it('exports the plugin factory only', async () => {
-  const cordis = (await import('@omne-harness/media-access/cordis')) as Record<string, unknown>
+it('exports the plugin factory only', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis)).toEqual(['createMediaAccessPlugin'])
 })
 

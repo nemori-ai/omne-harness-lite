@@ -6,8 +6,11 @@ import { pluginCategoryDisplay, skinCategoryDisplay } from '@omne-harness/plugin
 import { pluginCategory } from '@omne-harness/plugin-host-local/cordis'
 import { expect, it } from 'vitest'
 
-it('the cordis entry exports the plugin that registers the category', async () => {
-  const cordis = (await import('@omne-harness/plugin-host-local/cordis')) as Record<string, unknown>
+const cordisEntry = await import('@omne-harness/plugin-host-local/cordis')
+const assetsEntry = await import('@omne-harness/assets')
+
+it('the cordis entry exports the plugin that registers the category', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis)).toEqual(['pluginCategory'])
 })
 
@@ -104,7 +107,7 @@ it('asks the categories as they stand when a package is judged, not as they stoo
       },
     },
     {
-      ...(await import('@omne-harness/assets')).heldPoint({
+      ...assetsEntry.heldPoint({
         name: 'note.notes',
         key: 'k',
         summary: 's',

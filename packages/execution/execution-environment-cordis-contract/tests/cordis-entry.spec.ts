@@ -1,13 +1,24 @@
-import { Context } from '@deepseek-ai/cordis'
+import { Context, Service } from '@deepseek-ai/cordis'
 import { expect, it } from 'vitest'
 import {
+  acquisitionRef,
+  commandFacility,
   createRecoveryAccess,
+  originRef,
+  resolvePlacementParamsSchema,
   type AcquisitionInspection,
   type EnvironmentBinding,
   type RecoveryInspection,
   type Rejected,
 } from '@omne-harness/execution-environment-contract'
 import {
+  createMemoryResourceLedger,
+  createScriptedEnvironmentProvider,
+  createScriptedFacilityGuard,
+} from '@omne-harness/execution-environment-contract/testing'
+import * as cordis from '@omne-harness/execution-environment-cordis-contract/cordis'
+import {
+  CallerClassMismatch,
   ExecutionEnvironmentAuthorityService,
   ExecutionEnvironmentService,
   ExecutionRecoveryAuthorityService,
@@ -34,9 +45,7 @@ it('writes the service key once, on the abstract Service', () => {
   expect(ExecutionEnvironmentService.provide).toBe(executionEnvironmentKey)
 })
 
-it('exports only the public Cordis definitions', async () => {
-  const cordis: Record<string, unknown> =
-    await import('@omne-harness/execution-environment-cordis-contract/cordis')
+it('exports only the public Cordis definitions', () => {
   expect(Object.keys(cordis).sort()).toEqual([
     'CallerClassMismatch',
     'EXECUTION_FACILITIES_POINT',
@@ -219,13 +228,6 @@ class FaceProbe extends ExecutionEnvironmentService<unknown> {
   }
 }
 async function invocationFixture() {
-  const { resolvePlacementParamsSchema, acquisitionRef, originRef, commandFacility } =
-    await import('@omne-harness/execution-environment-contract')
-  const {
-    createMemoryResourceLedger,
-    createScriptedFacilityGuard,
-    createScriptedEnvironmentProvider,
-  } = await import('@omne-harness/execution-environment-contract/testing')
   const parsed = await resolvePlacementParamsSchema['~standard'].validate([
     {
       principal: 'test',
@@ -280,8 +282,6 @@ async function invocationFixture() {
 }
 for (const caller of ['integrator', 'maintainer', 'provider', 'admin', undefined] as const)
   it(`checks all nine templates for caller ${String(caller)}`, async () => {
-    const { CallerClassMismatch } =
-      await import('@omne-harness/execution-environment-cordis-contract/cordis')
     const ctx = new Context()
     const serviceFiber = await ctx.plugin(FaceProbe)
     const fixture = await invocationFixture()
@@ -422,7 +422,6 @@ it('template delegation keeps registration effects on the caller fiber', async (
   await provider.dispose()
 })
 it('inject-object-config-reaches-service-resolve-config', async () => {
-  const { Service } = await import('@deepseek-ai/cordis')
   class ConfigProbe extends FaceProbe {
     configuration(): unknown {
       return this[Service.resolveConfig]()
@@ -521,8 +520,6 @@ it('ctx-set-does-not-notify', async () => {
 })
 
 it('keeps error details and refuses an explicit undefined caller rather than treating it as absent', async () => {
-  const { CallerClassMismatch } =
-    await import('@omne-harness/execution-environment-cordis-contract/cordis')
   const ctx = new Context()
   const provider = await ctx.plugin(FaceProbe)
   const fixture = await invocationFixture()

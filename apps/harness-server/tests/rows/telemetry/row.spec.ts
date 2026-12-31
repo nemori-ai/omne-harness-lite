@@ -1,11 +1,11 @@
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import fs, { fstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import { systemScope } from '@omne-harness/legal-identity'
 import { defineEvent, defineSegment, isSegment } from '@omne-harness/telemetry-contract'
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { stubPlugin } from '../../../src/cordis.ts'
 import { defineRow } from '../../../src/row.ts'
 import { telemetryRowConfig } from '../../../src/rows/telemetry/config.ts'
@@ -185,6 +185,20 @@ describe('M1: the stderr outlet', () => {
   })
 })
 
+/** Holds the closing of one file until the test is over: the outlet that writes it cannot close before a deadline. */
+function holdClosing(path: string): void {
+  const close = fs.close.bind(fs)
+  const held: (() => void)[] = []
+  const spy = vi.spyOn(fs, 'close').mockImplementation((fd, done) => {
+    if (fstatSync(fd).ino === statSync(path).ino) held.push(() => close(fd, done))
+    else close(fd, done)
+  })
+  onTestFinished(() => {
+    spy.mockRestore()
+    for (const release of held) release()
+  })
+}
+
 describe('M4: the close step with the deadline spent', () => {
   function disposerWarnRow(): Plugin.Object {
     return defineRow({
@@ -208,6 +222,7 @@ describe('M4: the close step with the deadline spent', () => {
 
   it('a warn from a disposer still reaches stdout when the telemetry close ran past the deadline', async () => {
     const path = join(scratch(), 'telemetry.jsonl')
+    holdClosing(path)
     const run = await serveOnce({
       distribution: tree([
         TELEMETRY(node({ kind: 'file', path })),

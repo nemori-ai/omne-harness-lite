@@ -672,7 +672,7 @@
       },
       "tools/repo-toolchain/src/loop/run.ts": {
         "count": 1,
-        "longest": 188
+        "longest": 182
       },
       "tools/repo-toolchain/src/report/architecture-browser.ts": {
         "count": 1,

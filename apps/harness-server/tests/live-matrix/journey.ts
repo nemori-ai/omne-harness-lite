@@ -70,6 +70,8 @@ export type JourneyRequest = Readonly<{
   /** What the cache account says was lost; null when the request has no measured account. */
   lost: Lost | null
   costUsd: number | null
+  /** How the product says it ended; `pending` while it has not. */
+  outcome: 'pending' | 'completed' | 'interrupted' | 'failed'
   /** Model sent it only to read the entry of the chain again: it is no request of the consumer's. */
   keepAlive?: true
 }>
@@ -140,7 +142,14 @@ export function journeyFiles(count: number): Readonly<Record<string, string>> {
 }
 
 /**
- * What the walk has spent. A keep-alive the product has no account of yet has no cost of its own to add: it is Model's
+ * Whether the product told of a request all it will. A request of the walk's own costs something, and its cost
+ * is waited for. A keep-alive is told once it ended: one Model gave up before it went out never costs anything.
+ */
+export const isTold = (request: JourneyRequest): boolean =>
+  request.keepAlive === true ? request.outcome !== 'pending' : request.costUsd !== null
+
+/**
+ * What the walk has spent. A keep-alive with no cost has no cost of its own to add: it is Model's
  * own request, bounded by what it reads, and the walk is not held up by one. A request of the walk's own without
  * a cost leaves the spend unknown, and the walk stops rather than go on blind.
  */
@@ -303,8 +312,13 @@ export function readingsOf(walked: Walked): readonly Reading[] {
     { name: 'keep-alives, cache read', value: kept.reduce((all, each) => all + each.read, 0) },
     { name: 'keep-alives, cost USD, those with an account', value: keptCost },
     {
-      name: 'keep-alives the product has no account of',
-      value: kept.filter(each => each.costUsd === null).length,
+      // Each is an account that was lost: a keep-alive is always ended, given up ones too.
+      name: 'keep-alives still pending',
+      value: kept.filter(each => each.outcome === 'pending').length,
+    },
+    {
+      name: 'keep-alives that ended with no cost',
+      value: kept.filter(each => each.outcome !== 'pending' && each.costUsd === null).length,
     },
     { name: 'calls of a refused command', value: walked.refused.length },
     {

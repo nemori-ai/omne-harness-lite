@@ -100,7 +100,7 @@ describe('identity-access row: identity/v1 on the release tree', () => {
         async tree => {
           const availability = openAvailability(tree.port)
           try {
-            await until(() => availability.frames.length >= 1, 'the snapshot', 10_000)
+            await until(() => availability.frames.length >= 1, 'the snapshot')
             expect(availability.frames[0]?.protocols).toContainEqual({ name: 'identity', major: 1 })
 
             const registered = await callIdentity(tree, 'register-and-activate', credentials)

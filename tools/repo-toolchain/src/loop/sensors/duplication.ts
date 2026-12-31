@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module'
-import { Detector, MemoryStore, type IClone } from '@jscpd/core'
+import { Detector, type IClone, type IMapFrame, type IStore } from '@jscpd/core'
 import { memberOf } from '../../deps/graph.ts'
 import type { SourceFile } from '../../core/rule.ts'
 
@@ -63,11 +63,59 @@ export function plausibleEnd(
   return { end: b.start + span, estimated: true }
 }
 
+interface Place {
+  readonly sourceId: string
+  readonly start: number
+  readonly end: number
+}
+
+// The store of the library keeps the tokens at both ends of every window: gigabytes for a repository.
+/** Keeps of each window only its file and its lines, which is all that is read of a clone. */
+class PlaceStore implements IStore<IMapFrame> {
+  #places = new Map<string, Place>()
+  readonly #formats = new Map<string, Map<string, Place>>()
+
+  namespace(format: string): void {
+    this.#places = this.#formats.get(format) ?? new Map<string, Place>()
+    this.#formats.set(format, this.#places)
+  }
+
+  async get(id: string): Promise<IMapFrame> {
+    const place = this.#places.get(id)
+    if (place === undefined) throw new Error('not found')
+    const at = (line: number): IMapFrame['start'] => ({
+      type: '',
+      value: '',
+      length: 0,
+      format: '',
+      range: [0, 0],
+      loc: { start: { line }, end: { line } },
+    })
+    return { id, sourceId: place.sourceId, start: at(place.start), end: at(place.end) }
+  }
+
+  async set(id: string, frame: IMapFrame): Promise<IMapFrame> {
+    const { start, end } = frame
+    if (start.loc === undefined || end.loc === undefined)
+      throw new Error(`${frame.sourceId}: a token without a place`)
+    this.#places.set(id, {
+      sourceId: frame.sourceId,
+      start: start.loc.start.line,
+      end: end.loc.end.line,
+    })
+    return frame
+  }
+
+  close(): void {
+    this.#formats.clear()
+  }
+}
+
 export async function detectDuplication(
   files: readonly SourceFile[],
   options: DuplicationOptions,
 ): Promise<DuplicationResult> {
-  const detector = new Detector(new Tokenizer(), new MemoryStore(), [], {
+  const detector = new Detector(new Tokenizer(), new PlaceStore(), [], {
     minTokens: options.minTokens,
     minLines: options.minLines,
   })

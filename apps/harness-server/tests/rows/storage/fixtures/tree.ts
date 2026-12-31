@@ -35,6 +35,7 @@ import { cursorSigning } from '../../../../src/entry/cursor-signing.ts'
 import { storageHost } from '../../../../src/entry/storage-host.ts'
 import { declaredParts, S0AssemblyLifecycleService } from '../../../../src/row.ts'
 import type { RowSupervision } from '../../../../src/shutdown.ts'
+import { READINESS_TIMEOUT_MS } from '../../../support/readiness.ts'
 import { rowSupervision } from '../../../support/row-supervision.ts'
 import {
   disposeTree,
@@ -52,6 +53,8 @@ import { defineRow, rowDeclarationOf } from '../../../../src/row.ts'
 import { sessionStorageRow } from '../../../../src/rows/session-storage/index.ts'
 import { prepareTenantDirectory } from '../../../../src/rows/session-storage/initialize.ts'
 import { storageRow } from '../../../../src/rows/storage/index.ts'
+// The entry object imports it while the tree starts: loaded with this file, so a test measures the start alone.
+import '../../../../src/rows/storage/production-catalog.ts'
 import {
   monotonicClock,
   runShutdown,
@@ -308,14 +311,12 @@ export async function loadStorageTree(options: TreeOptions): Promise<LoadedTree>
     registersFor: module.registersFor ?? [],
     install: scope => module.install(scope, env),
   }))
-  // The entry object imports it while the tree starts: read here first, so the deadline measures the start alone.
-  await import('../../../../src/rows/storage/production-catalog.ts')
   const result = await startTree({
     root,
     trust,
     rows: specs,
     entryObjects,
-    readinessTimeoutMs: 10_000,
+    readinessTimeoutMs: READINESS_TIMEOUT_MS,
     barrier: () => {},
   })
   let disposed = false

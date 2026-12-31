@@ -1,10 +1,9 @@
 import { textsOf } from './texts.ts'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { unpackText } from '@omne-harness/sql-contract/worker'
-import { expect, onTestFailed, onTestFinished } from 'vitest'
+import { expect } from 'vitest'
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import { ListPoolSchema, type PoolItem } from '@omne-harness/human-intervention'
 import { standingPrincipalRef, type ActingForTenantPrincipal } from '@omne-harness/identity'
@@ -55,6 +54,7 @@ import {
   type HistoryEntry,
   type ProtocolClients,
 } from './protocol-clients.ts'
+import { pollUntil } from './poll.ts'
 import { READINESS_TIMEOUT_MS } from './readiness.ts'
 
 export function releaseDistribution(modes: ReleaseModes = {}): unknown {
@@ -1392,29 +1392,7 @@ function unsettled(records: readonly S0Record[]): string {
   })
 }
 
-export async function pollUntil<T>(
-  what: string,
-  read: () => T | Promise<T>,
-  done: (value: T) => boolean,
-): Promise<T> {
-  let value = await read()
-  let testOver = false
-  onTestFinished(() => {
-    testOver = true
-  })
-  onTestFailed(() => {
-    if (!done(value))
-      process.stderr.write(`release tree: ${what} had not happened: ${JSON.stringify(value)}\n`)
-  })
-  while (!done(value)) {
-    if (testOver) throw new Error(`${what} did not happen: ${JSON.stringify(value)}`)
-    await sleep(200)
-    value = await read()
-  }
-  return value
-}
-
-export { textsOf }
+export { pollUntil, textsOf }
 
 export const toolResults = (entries: readonly Entry[]): string[] =>
   entries

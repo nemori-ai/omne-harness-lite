@@ -123,7 +123,6 @@ describe("a protocol a tenant's plugin mounts on the server, on the release tree
         await until(
           async () => (await post(tree, '/api/tidy/v1/post', own, alice)).status === 200,
           'the protocol of the plugin to be mounted for its tenant',
-          30_000,
         )
 
         const sent = await post(tree, '/api/tidy/v1/post', { ...own, event: 'e-2' }, alice)
@@ -180,7 +179,6 @@ describe("a protocol a tenant's plugin mounts on the server, on the release tree
         await until(
           async () => (await post(tree, '/api/tidy/v1/post', own, alice)).status === 404,
           'the protocol to go with the plugin',
-          30_000,
         )
         const gone = await post(tree, '/api/tidy/v1/post', own, alice)
         expect([gone.status, gone.text]).toEqual([nothing.status, nothing.text])

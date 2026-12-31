@@ -135,6 +135,17 @@
       "tools/*/*.md",
       "apps/*/deploy/**/*.md"
     ],
+    "memberModels": [
+      "packages/*/*/verification/**/*.tla",
+      "packages/*/*/verification/**/*.cfg",
+      "packages/*/*/verification/**/models.json",
+      "apps/*/verification/**/*.tla",
+      "apps/*/verification/**/*.cfg",
+      "apps/*/verification/**/models.json",
+      "tools/*/verification/**/*.tla",
+      "tools/*/verification/**/*.cfg",
+      "tools/*/verification/**/models.json"
+    ],
     "pythonPaths": [
       "pyproject.toml",
       "uv.lock",

@@ -1,0 +1,26 @@
+{
+  "guards": [
+    {
+      "files": [
+        "packages/agent/agent/src/action-qualification.ts",
+        "packages/agent/agent/src/detached-nested.ts",
+        "packages/agent/agent/src/engine/nested-judgment.ts",
+        "packages/agent/agent/src/engine/nested-steps.ts"
+      ],
+      "member": "packages/agent/agent-host-local",
+      "tier": "slow",
+      "tests": [
+        "packages/agent/agent-host-local/tests/line-through/loop-action-qualification.spec.ts",
+        "packages/agent/agent-host-local/tests/line-through/loop-nested-detached.spec.ts",
+        "packages/agent/agent-host-local/tests/line-through/loop-nested.spec.ts",
+        "packages/agent/agent-host-local/tests/line-through/loop-tool-scope.spec.ts"
+      ]
+    },
+    {
+      "files": ["tools/pqw-adapter/src/process.ts"],
+      "member": "tools/pqw-adapter",
+      "tier": "slow",
+      "tests": ["tools/pqw-adapter/tests/process.spec.ts"]
+    }
+  ]
+}

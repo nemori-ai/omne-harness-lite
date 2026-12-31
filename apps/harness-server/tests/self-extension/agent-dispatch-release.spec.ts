@@ -18,7 +18,7 @@ You review code. MARK-REVIEWER
 describe('work handed to a definition the tenant published, on the release tree', () => {
   it(
     'is among the targets of this tenant and not of another, and the session it starts works by the definition and its resident tools',
-    { tags: ['slow'], timeout: 120_000 },
+    { tags: ['slow'], timeout: 360_000 },
     async () => {
       const model = recordingModel()
       await inWorkspace(

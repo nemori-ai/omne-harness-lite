@@ -32,7 +32,12 @@ export function refusalOf(reason: LongRunRefusal): CallFailure {
       return invalid(
         'the arguments',
         null,
-        'say what the words became: asks, changes, drops, reopens, answers, mended or aside',
+        'say what the words became: asks, changes, drops, reopens, answers or aside',
+      )
+    case 'nobody-said':
+      return closed(
+        `an ask changes only by what the person said, and no word of theirs is named here for ${listed(reason.asks)}`,
+        'say how far the work is in next, what a changed file calls for in asks, or name the word that changed it',
       )
     case 'calls-before':
       return closed(

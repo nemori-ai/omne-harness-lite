@@ -78,19 +78,17 @@ describe('a control on a loop call that Tool refuses', () => {
         producer: { kind: 'tool', call: reference },
       })
       return 'ok' in stop && stop.ok.answer.kind !== 'not-found'
-    }, 15_000)
+    })
     await w.until(() => w.tools.commands.control.calls.length > 0)
     gate.resolve()
     // The result is in while Tool still holds the call: the end passes before_terminal and waits on the control.
-    await w.until(
-      async () =>
-        (await entriesOf(w, execution)).some(
-          entry => entry.kind === 'agent-passed' && entry.point === 'before_terminal',
-        ),
-      15_000,
+    await w.until(async () =>
+      (await entriesOf(w, execution)).some(
+        entry => entry.kind === 'agent-passed' && entry.point === 'before_terminal',
+      ),
     )
     ran = false
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(atEnd).toEqual([
       expect.objectContaining({
         'physically-stopped': expect.objectContaining({ state: 'reached' }),
@@ -170,12 +168,12 @@ describe('a loop call that goes to the background', () => {
         intent: { kind: 'background-tool', producer: { kind: 'tool', call: reference } },
       })
       return 'ok' in asked
-    }, 15_000)
+    })
     // The placeholder reconciles the control; the node still waits for the outcome.
     await w.until(async () => {
       const { controls } = ok(await w.probe.readWork(intakeAccess))
       return controls.length > 0 && controls.every(control => control.state === 'reconciled')
-    }, 15_000)
+    })
     const asked = w.tools.commands.control.calls.filter(input => input.intent.kind === 'background')
     expect(asked).toHaveLength(1)
     expect(ofCall(landed)).toMatchObject([{ kind: 'issued' }])
@@ -305,7 +303,7 @@ describe('an interrupt on one of two loop calls out at once', () => {
     await stopToolCall(w, toolReferenceAt(0), 'interrupt-a')
     await w.until(() => told.length > 0)
     pair.open()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(told).toEqual([{ reference: toolReferenceAt(0), intent: 'stop' }])
     expect(heardBy(w).flat()).toMatchObject([

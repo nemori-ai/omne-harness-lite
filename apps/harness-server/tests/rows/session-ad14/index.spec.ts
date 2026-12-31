@@ -29,6 +29,7 @@ import {
   tenant,
   type HostDoubles,
 } from '../agent-host/doubles.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 const release: Array<() => Promise<void> | void> = []
 afterEach(async () => {
@@ -100,7 +101,7 @@ async function start(options: {
       principalObject(),
       ...(options.principals === null ? [] : [options.principals ?? workPrincipals([])]),
     ],
-    readinessTimeoutMs: complete ? 10_000 : 1500,
+    readinessTimeoutMs: complete ? READINESS_TIMEOUT_MS : 1500,
   })
   release.push(() => tree.dispose())
   return { tree, doubles }

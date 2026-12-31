@@ -543,7 +543,7 @@ export async function runRounds(
     const client = clientOf({
       root: place.root,
       directory: place.dataDirectory,
-      server: lab.server,
+      lab,
     })
     const session = setup.resume?.session ?? (await client.session())
     const observing =

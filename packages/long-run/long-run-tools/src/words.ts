@@ -25,7 +25,7 @@ export const longRunSummaries: Readonly<Record<LongRunCommandName, string>> = {
   show: 'What is asked, what is still open, and how to look again at what is done. asks: ["R1"], those in full.',
   open: 'Ask the person for a book. asks: ["…"], what they asked for and nothing you add, each one thing they could call right or wrong on its own. How you will go about it is no ask.',
   record:
-    'Say what the person\'s words (W) and the changes others made (C) became. words: "new" for all without an outcome, or ["W2"]. asks: ["…"], new ones. changes: [{ask, says, looser?}], a new wording, looser: true when it asks for less than before. drops: ["R2"], no longer wanted. reopens: [{ask, why}], they say it is not right. answers: ["R3"], they answered it here. mended: what you changed because a file changed. aside: why there is nothing to do. next: [{ask, says}], where to go on and what did not work, for whoever takes over. A looser wording and a drop ask the person first.',
+    'Say what the person\'s words (W) and the changes others made (C) became. words: "new" for all without an outcome, or ["W2"]. asks: ["…"], new ones. changes: [{ask, says, looser?}], the whole ask as their words now have it, looser: true when it asks for less than before; how far you are is not a change. drops: ["R2"], no longer wanted. reopens: [{ask, why}], they say it is not right. answers: ["R3"], they answered it here. A file others changed: a new ask that all you made from it so far agrees with it as it is now, not only what you make next. aside: why there is nothing to do. next: [{ask, says}], where to go on and what did not work, for whoever takes over. A looser wording and a drop ask the person first.',
   done: 'Say asks are met: [{ask, saw, again, calls}]. saw: what you see in the result now, not what you did. again: how anyone can look again, or null when nobody can. calls: the ids of the calls you looked with, from recent tool calls.',
   wait: 'For an ask that nothing you do can move on now. for: {"person": {question, options: ["…"], ifNoAnswer}} when only they can settle it: they get a card, you go on with other work, and the answer comes to you; ifNoAnswer: what you will then do. {"until": "<ISO time>"} when it has to wait for a time, {"event": "…"} for something outside, null to take it back.',
 }
@@ -98,7 +98,7 @@ export function wroteText(done: Done, before: string, now: string): string {
     ...moved.map(touchedLine),
     ...reworded.map(
       ask =>
-        `Look again at what was written before ${askIdOf(ask.no)} changed: it said "${short(ask.was ?? '', 160)}".`,
+        `Before, ${askIdOf(ask.no)} said "${short(ask.was ?? '', 160)}". Look again at what was written for that, and change ${askIdOf(ask.no)} again if some of it is still wanted: it asks only what it says now.`,
     ),
     openLine(standsOf(book, now)),
   ]

@@ -380,6 +380,52 @@ describe('严格模式', { timeout: 60_000 }, () => {
     expect(readdirSync(home)).toEqual([])
   })
 
+  it('给了基线时一样事实在产物里只写一次：两份大明细在旁边的文件里，status.json 指过去', () => {
+    const { root, home, out, base } = complete()
+    write(
+      root,
+      'packages/core/a/src/plugin.ts',
+      "import type { Context } from '@deepseek-ai/cordis'\nexport function apply(ctx: Context) { ctx.provide('calendar', {}) }\n",
+    )
+    const result = run(root, home, '--strict', '--base', base, '--out', out)
+    expect(result.status, result.stdout + result.stderr).toBe(0)
+    const text = (name: string) => readFileSync(join(out, name), 'utf8')
+    const status = JSON.parse(text('status.json'))
+    expect(status.sensors).toMatchObject({
+      conformance: { status: 'data', file: 'conformance.json' },
+      architecture: { status: 'data', file: 'architecture.json' },
+      assemblyDelta: {
+        status: 'data',
+        data: { added: expect.arrayContaining([expect.anything()]) },
+      },
+    })
+    expect(Object.keys(status.sensors.conformance)).toEqual(['status', 'file'])
+    expect(status.explain).not.toHaveProperty('conformance')
+    expect(status.explain).not.toHaveProperty('assemblyDelta')
+    expect(JSON.parse(text('conformance.json')).kind).toBe('architecture-conformance')
+    const architecture = JSON.parse(text('architecture.json'))
+    expect(architecture.facts.length).toBeGreaterThan(0)
+    expect(architecture).not.toHaveProperty('current')
+    expect(result.stdout).toContain('完整事实、元数据及出处见 architecture.json')
+    expect(readdirSync(out).sort()).toEqual([
+      'architecture.json',
+      'conformance.json',
+      'status.json',
+      'status.md',
+    ])
+  })
+
+  it('有一份写不出时照样打印摘要与硬线结论，点名那一份，退出 2', () => {
+    const { root, home, out, base } = complete()
+    mkdirSync(join(out, 'conformance.json', 'taken'), { recursive: true })
+    const result = run(root, home, '--strict', '--base', base, '--out', out)
+    expect(result.status, result.stdout + result.stderr).toBe(2)
+    expect(result.stdout).toContain('  传感器有数据 是\n')
+    expect(result.stdout).toContain('没写出 conformance.json：')
+    expect(readFileSync(join(out, 'status.md'), 'utf8')).toContain('没写出 conformance.json：')
+    expect(existsSync(join(out, 'status.json'))).toBe(true)
+  })
+
   it('一个开着的传感器没数据：退出 1，硬线一段点名它和原因', () => {
     const { root, home, out, base } = complete()
     git(root, 'rm', '-q', 'packages/core/a/tests/a.spec.ts')
@@ -439,6 +485,7 @@ describe('严格模式', { timeout: 60_000 }, () => {
       sensors: {
         architecture: { status: 'no-data' },
         architectureChanges: { status: 'data', data: [{ id: 'global-architecture', after: null }] },
+        conformance: { status: 'data', file: 'conformance.json' },
       },
       indicators: expect.arrayContaining([
         expect.objectContaining({
@@ -446,12 +493,10 @@ describe('严格模式', { timeout: 60_000 }, () => {
           reading: { status: 'data', data: 1 },
         }),
       ]),
-      explain: {
-        conformance: {
-          status: 'data',
-          data: { changes: [{ id: 'global-architecture', after: null }] },
-        },
-      },
+    })
+    expect(existsSync(join(out, 'architecture.json'))).toBe(false)
+    expect(JSON.parse(readFileSync(join(out, 'conformance.json'), 'utf8'))).toMatchObject({
+      changes: [{ id: 'global-architecture', after: null }],
     })
   })
   it('有效全局预期无装配事实：真实空结果，不依赖已删除的手写声明', () => {
@@ -459,10 +504,11 @@ describe('严格模式', { timeout: 60_000 }, () => {
     const result = run(root, home, '--strict', '--base', base, '--out', out)
     expect(result.status).toBe(0)
     const status = JSON.parse(readFileSync(join(out, 'status.json'), 'utf8'))
-    expect(status.sensors.architecture).toMatchObject({
-      status: 'data',
-      data: { facts: [], delta: { status: 'data', data: { added: [], removed: [], changed: [] } } },
+    expect(status.sensors).toMatchObject({
+      architecture: { status: 'data', file: 'architecture.json' },
+      assemblyDelta: { status: 'data', data: { added: [], removed: [], changed: [] } },
     })
+    expect(JSON.parse(readFileSync(join(out, 'architecture.json'), 'utf8')).facts).toEqual([])
     expect(readdirSync(home)).toEqual([])
   })
 

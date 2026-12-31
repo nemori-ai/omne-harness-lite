@@ -17,8 +17,8 @@ import {
 import { readTenantText } from '@omne-harness/public-contract'
 import { createClient, createHttpProtocolTransport } from '@omne-harness/sdk'
 import { sessionProtocol, userTextMessage } from '@omne-harness/session-protocol'
-import { clientOf, runEnded, type Client } from '../driver/client.ts'
-import { startLab, type Readings, type WriterStarts } from '../driver/lab.ts'
+import { NotDone, clientOf, runEnded, type Client } from '../driver/client.ts'
+import { startLab, type Lab, type Readings, type WriterStarts } from '../driver/lab.ts'
 import { inputOf, LIST, scriptOf, type RoundShape } from '../script.ts'
 import { digestsOf } from '../trajectory.ts'
 
@@ -322,20 +322,21 @@ const protocolOf = (server: string, proof: string) =>
   )
 
 type Tenant = Readonly<{
+  lab: Lab
   client: Client
   protocol: ReturnType<typeof protocolOf>
   tenant: NonNullable<ReturnType<typeof readTenantText>>
   first: string
 }>
 
-async function tenantAt(root: string, directory: string, server: string): Promise<Tenant> {
+async function tenantAt(root: string, directory: string, lab: Lab): Promise<Tenant> {
   mkdirSync(directory, { recursive: true })
-  const client = clientOf({ root, directory, server })
+  const client = clientOf({ root, directory, lab })
   const first = await client.session()
   const login = JSON.parse(readFileSync(join(directory, 'omne', 'login.json'), 'utf8')) as Login
   const tenant = readTenantText(login.tenantId)
   if (tenant === undefined) throw new Error('the login of the client names no tenant')
-  return { client, protocol: protocolOf(server, login.loginProof), tenant, first }
+  return { lab, client, protocol: protocolOf(lab.server, login.loginProof), tenant, first }
 }
 
 async function created(of: Tenant): Promise<string> {
@@ -351,7 +352,7 @@ async function created(of: Tenant): Promise<string> {
     if (parsed.outcome !== 'basis-unavailable') break
     await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)))
   }
-  throw new Error(`no session was created: ${last}`)
+  throw new NotDone(`no session was created: ${last}`, of.lab)
 }
 
 type Tally = { calls: number; refused: number }
@@ -636,11 +637,7 @@ async function runSwarm(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
     const tenants: Tenant[] = []
     for (let index = 0; index < tier.tenants; index += 1)
       tenants.push(
-        await tenantAt(
-          place.root,
-          join(place.dataDirectory, `tenant-${String(index)}`),
-          lab.server,
-        ),
+        await tenantAt(place.root, join(place.dataDirectory, `tenant-${String(index)}`), lab),
       )
     const levels: Level[] = []
     for (const sessions of tier.levels)

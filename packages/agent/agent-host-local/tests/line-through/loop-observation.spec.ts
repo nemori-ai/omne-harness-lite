@@ -43,7 +43,7 @@ describe('the observation of an instance whose execution the loop engine drives'
     await w.until(() => states.length > 0)
     expect(states[0]).toMatchObject({ kind: 'state', value: { kind: 'occupied', execution } })
     hold.resolve()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     const idle = () => {
       const last = states.at(-1)
       return last?.kind === 'state' && last.value.kind === 'idle'

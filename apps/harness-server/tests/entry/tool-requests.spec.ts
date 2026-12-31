@@ -1039,28 +1039,22 @@ describe('a command whose result carries more than the tool declares is judged b
   type Inspect = ToolCatalog<unknown>['inspect']
   type Answer = Awaited<ReturnType<Inspect>> | 'available'
 
-  async function hosted(forCommand: () => Answer) {
-    const { ports, principalA } = await world()
+  async function hosted(forCommand: (files: ToolDefinition) => Answer) {
+    const { ports, principalA, definitions } = await world()
     const whole = ports.catalog()
     if (whole === undefined) throw new Error('fixture: no catalog')
     const asked: (string | null)[] = []
     const inspect: Inspect = async input => {
       asked.push(input.command)
-      const answer = input.command === null ? 'available' : forCommand()
+      const answer = input.command === null ? 'available' : forCommand(definitions.get('Files')!)
       return answer === 'available' ? whole.inspect({ ...input, command: null }) : answer
     }
     const source = createReleaseToolRequests({ ...ports, catalog: () => ({ ...whole, inspect }) })
     const call = (args: string) => actionInput(principalA, TENANT_A, 'Files', args)
     return { source, call, asked }
   }
-  const unavailableFor = (reason: string) => async () => {
-    const { definitions } = await world()
-    return succeed({
-      kind: 'known-unavailable' as const,
-      definition: definitions.get('Files')!,
-      reason,
-    })
-  }
+  const unavailableFor = (reason: string) => (files: ToolDefinition) =>
+    succeed({ kind: 'known-unavailable' as const, definition: files, reason })
 
   it('asks the catalog about the command, and runs it while the catalog says available', async () => {
     const { source, call, asked } = await hosted(() => 'available')
@@ -1097,8 +1091,7 @@ describe('a command whose result carries more than the tool declares is judged b
       'Files: the command "open" is not available now (qualification-denied; output-incompatible). Continue without it.',
     ],
   ])('answers with the reason and never runs it: %s', async (reason, text) => {
-    const known = await unavailableFor(reason)()
-    const { source, call } = await hosted(() => known)
+    const { source, call } = await hosted(unavailableFor(reason))
     expect(await source.describe(call(OPEN))).toEqual({ ok: { kind: 'answered', text } })
   })
 
@@ -1138,13 +1131,14 @@ describe('a command whose result carries more than the tool declares is judged b
   })
 
   it('judges again at prepare: a command that became unavailable after describe is not run', async () => {
-    const known = await unavailableFor('products-unstorable')()
-    let answer: Answer = 'available'
-    const { source, call } = await hosted(() => answer)
+    let available = true
+    const { source, call } = await hosted(files =>
+      available ? 'available' : unavailableFor('products-unstorable')(files),
+    )
     const input = call(OPEN)
     const described = await source.describe(input)
     if ('failure' in described || described.ok.kind !== 'tool') throw new Error('not a tool')
-    answer = known
+    available = false
     expect(
       await source.prepare({ ...input, definition: described.ok.definition.adoption }),
     ).toMatchObject({

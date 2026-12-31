@@ -47,15 +47,11 @@ async function publish(tree: ReleaseTree) {
     }),
   })
   expect(made.outcome, JSON.stringify(made)).toBe('succeeded')
-  await until(
-    () => {
-      const registry = (tree.scope.get(dynamisKey) as DynamisService).registry()
-      const read = list(registry, POINT, KEY, ['tenant', tenant])
-      return read.kind === 'read' && read.items.length === 1
-    },
-    'the block to come',
-    20_000,
-  )
+  await until(() => {
+    const registry = (tree.scope.get(dynamisKey) as DynamisService).registry()
+    const read = list(registry, POINT, KEY, ['tenant', tenant])
+    return read.kind === 'read' && read.items.length === 1
+  }, 'the block to come')
 }
 
 /** The agent fills its context until it hands off; from then on it answers each request with a word. */

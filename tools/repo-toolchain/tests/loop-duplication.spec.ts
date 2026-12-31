@@ -33,6 +33,18 @@ describe('重复代码', () => {
     expect(result.percent).toBe(87.5)
   })
 
+  it('.ts 与 .tsx 分开比，内容相同也不算重复', async () => {
+    const text = `export function alpha(input, other, factor) {\n${BODY}\n  return value1\n}\n`
+    const result = await detectDuplication(
+      [
+        { path: 'packages/core/a/src/a.ts', text },
+        { path: 'packages/core/b/src/b.tsx', text },
+      ],
+      options,
+    )
+    expect(result.clones).toEqual([])
+  })
+
   it('同一个成员里的重复也算，排在跨成员的后面', async () => {
     const one = `export function alpha(input, other, factor) {\n${BODY}\n  return value1\n}\n`
     const result = await detectDuplication(

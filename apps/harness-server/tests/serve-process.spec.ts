@@ -35,6 +35,7 @@ import {
 } from './rows/storage/fixtures/layout-1.ts'
 import { TENANT_A, TENANT_B, textOf } from './rows/storage/fixtures/tree.ts'
 import { READINESS_TIMEOUT_MS } from './support/readiness.ts'
+import { RELEASE_ROWS } from './support/release-rows.ts'
 
 const memberDir = fileURLToPath(new URL('..', import.meta.url))
 const bin = join(memberDir, 'dist', 'bin.js')
@@ -140,7 +141,7 @@ describe('serve process', () => {
       const key = String(row['implementation']) as keyof typeof counts
       counts[key] = (counts[key] ?? 0) + 1
     }
-    expect(counts).toEqual({ real: 155, 'contract-double': 0, 's0-double': 1 })
+    expect(counts).toEqual(RELEASE_ROWS)
     expect(of('startup-result')[0]).toMatchObject({
       profile: 'daemon',
       scope: 'serving',

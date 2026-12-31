@@ -18,6 +18,7 @@ import {
   releaseFixture,
   type ReleaseFixture,
 } from './support.ts'
+import { pollUntil } from '../../support/poll.ts'
 
 const CODING = [
   'Agents',
@@ -66,12 +67,6 @@ function definitionOf(fixture: ReleaseFixture, name: string): AdoptionDefinition
   }
 }
 
-async function until(ready: () => boolean) {
-  const end = Date.now() + 8000
-  while (!ready() && Date.now() < end) await new Promise(r => setTimeout(r, 20))
-  return ready()
-}
-
 async function treeWith(preload: boolean, construction: unknown) {
   const fixture = await releaseFixture()
   roots.push(fixture)
@@ -102,7 +97,7 @@ describe('the resident tools of a coding create follow the start load', () => {
     { timeout: 20_000 },
     async () => {
       const { live, plan } = await treeWith(true, TEST_CONSTRUCTION)
-      expect(await until(() => live() === OWN.length)).toBe(true)
+      await pollUntil('every resident to be live', live, count => count === OWN.length)
       const planned = await plan()
       if (!('ok' in planned)) throw new Error(`plan: ${JSON.stringify(planned)}`)
       expect(planned.ok.material.keys.map(pair => pair.capability)).toEqual([...CODING])
@@ -114,7 +109,7 @@ describe('the resident tools of a coding create follow the start load', () => {
     { timeout: 20_000 },
     async () => {
       const { live, warnings, plan } = await treeWith(true, {})
-      expect(await until(() => warnings() >= OWN.length)).toBe(true)
+      await pollUntil('a warning for each resident', warnings, count => count >= OWN.length)
       expect(live()).toBe(0)
       expect(await plan()).toEqual({ failure: { kind: 'unavailable' } })
     },

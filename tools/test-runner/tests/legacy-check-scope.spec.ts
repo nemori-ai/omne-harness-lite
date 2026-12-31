@@ -25,6 +25,7 @@ const rules: AffectedRules = {
   globalPaths: ['package.json'],
   readers: [],
   memberDocuments: [],
+  memberModels: [],
   pythonPaths: [],
   residentPaths: ['docs/**'],
   residentBuild: [],

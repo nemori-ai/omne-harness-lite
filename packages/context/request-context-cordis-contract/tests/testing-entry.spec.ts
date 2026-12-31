@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
+const testingEntry = await import('@omne-harness/request-context-cordis-contract/testing')
+
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const files = (dir: string): string[] =>
   readdirSync(new URL(`../${dir}`, import.meta.url), { withFileTypes: true }).flatMap(entry =>
@@ -28,11 +30,7 @@ describe('the ./testing subpath', () => {
       'createScriptedRequestContextTrust',
       'requestContextTrustConformance',
     ])
-    const resolved =
-      (await import('@omne-harness/request-context-cordis-contract/testing')) as Record<
-        string,
-        unknown
-      >
+    const resolved = testingEntry as Record<string, unknown>
     expect(Object.keys(resolved).sort()).toEqual(Object.keys(built).sort())
   })
   it('neither source nor build of the testing entry imports a provider member', () => {

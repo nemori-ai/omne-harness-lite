@@ -12,6 +12,7 @@ import { dynamisRow } from '../../../src/rows/dynamis/index.ts'
 import { adoptionsConfig, officialLayer } from '../adoptions/definitions.ts'
 import { createCommand, definitionsRow, deployed, factsOf } from '../adoptions/support.ts'
 import { declared, loadTree, makeBase, type LoadedTree } from '../session-fixtures/tree.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 const PROBE = 'ad10-probe'
 
@@ -56,7 +57,7 @@ async function start(): Promise<{
       declared(sessionAd10Row),
       probeRow(captured => (bridge = captured)),
     ],
-    readinessTimeoutMs: 10_000,
+    readinessTimeoutMs: READINESS_TIMEOUT_MS,
   })
   release.push(() => tree.dispose())
   if (bridge === undefined) throw new Error('the probe row did not run')

@@ -70,7 +70,7 @@ async function runOn(path: string, by: 'exchange' | 'link'): Promise<Report> {
   return JSON.parse(await readFile(report, 'utf8')) as Report
 }
 
-describe.skipIf(process.platform !== 'darwin')('another volume of a Mac', () => {
+describe('another volume of a Mac', { skip: process.platform !== 'darwin' }, () => {
   it.each([
     ['Case-sensitive APFS', 'exchange'],
     ['HFS+', 'link'],

@@ -7,6 +7,8 @@ import { expect, it } from 'vitest'
 import { createPluginReports } from '../src/reports.ts'
 import { fixtureLogin, loginIdentity } from './fixtures/world.ts'
 
+const cordisEntry = await import('@omne-harness/plugin-access/cordis')
+
 class RecordingRegistry extends AccessRegistryService {
   readonly mounted: AccessContribution<PluginProtocol>[] = []
   readonly unmounted: AccessContribution<PluginProtocol>[] = []
@@ -49,8 +51,8 @@ async function assemble() {
   return { registry, plugin, asked }
 }
 
-it('exports the plugin factory only', async () => {
-  const cordis = (await import('@omne-harness/plugin-access/cordis')) as Record<string, unknown>
+it('exports the plugin factory only', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis)).toEqual(['createPluginAccessPlugin'])
 })
 

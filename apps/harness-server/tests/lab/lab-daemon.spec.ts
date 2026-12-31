@@ -586,6 +586,7 @@ describe('the lab assembly under the daemon profile', () => {
         'drb-outbox',
         'goal',
         'history-index',
+        'long-run',
         'mcp-events',
         'media-sweep',
         'notification',
@@ -885,15 +886,11 @@ describe('the lab assembly under the daemon profile', () => {
           await unit.close()
         }
       }
-      await until(
-        async () => {
-          const [one, two] = [await standingOf('worker-1'), await standingOf('worker-2')]
-          const heard = one.others.length === 1 && two.others[0]?.queued === 5
-          return one.placing === (tag !== 'off') && two.placing === one.placing && heard
-        },
-        'both workers to hear of the rule and of the backlog worker-1 tells of',
-        30_000,
-      )
+      await until(async () => {
+        const [one, two] = [await standingOf('worker-1'), await standingOf('worker-2')]
+        const heard = one.others.length === 1 && two.others[0]?.queued === 5
+        return one.placing === (tag !== 'off') && two.placing === one.placing && heard
+      }, 'both workers to hear of the rule and of the backlog worker-1 tells of')
       const server = `http://127.0.0.1:${String(port)}`
       const credential = `pw-${randomBytes(8).toString('hex')}`
       const omne = (args: readonly string[]) =>
