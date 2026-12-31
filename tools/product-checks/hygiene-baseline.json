@@ -132,7 +132,7 @@
       },
       "packages/agent/agent/src/receiving.ts": {
         "count": 1,
-        "longest": 274
+        "longest": 270
       },
       "packages/agent/agent/src/testing/journal-receiving.ts": {
         "count": 1,
