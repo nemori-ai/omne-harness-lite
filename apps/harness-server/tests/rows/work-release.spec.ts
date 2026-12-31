@@ -181,3 +181,55 @@ it.each([
     })
   },
 )
+
+const FURTHER = 'Hand on further.'
+const NOT_ITS_OWN = 'The tool call did not run: this session may not make it (admit).'
+const HANDS_FURTHER = `Agents.dispatch({ mode: 'delegate', agent: 'work-hand', model: '${LUNA}', instruction: '${FURTHER}' })`
+
+it(
+  'work-hand hands nothing on: neither by a call of its own nor from a program (WK-2)',
+  { timeout: 240_000 },
+  async () => {
+    const requests: Asked[] = []
+    const toHand = { mode: 'delegate', agent: 'work-hand', model: LUNA }
+    const call = (id: string, tool: string, args: object) => ({
+      id,
+      tool,
+      arguments: JSON.stringify(args),
+    })
+    const script = toolCallsByRequest(asked => {
+      requests.push(asked)
+      if (!asked.transcript.includes(DISPATCHED)) return plannedStep(asked)
+      if (asked.answered) return []
+      const dispatch = { command: 'dispatch', intent: 'hand on' }
+      return [
+        call('call-further', 'Agents', {
+          ...dispatch,
+          params: { ...toHand, instruction: FURTHER },
+        }),
+        call('call-program', 'Code', {
+          command: 'execute',
+          intent: 'hand on',
+          code: `return await ${HANDS_FURTHER}`,
+        }),
+      ]
+    })
+    await onReleaseTree({ ...OPTIONS, script }, async tree => {
+      const session = await sessionOf(tree, 'coding')
+      const params = { ...toHand, instruction: 'One part.' }
+      const text = plan([
+        direct('Agents', { command: 'dispatch', intent: 'hand a part on', params }),
+      ])
+      await said(tree, session, text)
+      await outcomesOf(tree, session, 1)
+      const tried = requests.find(asked => asked.mentions('call-program') && asked.answered)
+      expect(tried?.by('tool').map(({ text: told }) => told)).toEqual([NOT_ITS_OWN, NOT_ITS_OWN])
+      const further = requests.filter(
+        ({ transcript }) =>
+          transcript.split(DISPATCHED).slice(1).join().includes(FURTHER) &&
+          !transcript.includes('One part.'),
+      )
+      expect(further).toEqual([])
+    })
+  },
+)

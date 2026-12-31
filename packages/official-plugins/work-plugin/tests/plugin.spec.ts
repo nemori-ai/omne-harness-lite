@@ -65,7 +65,16 @@ it('work-hand is only handed work, and reaches no tool that hands work on or fin
   expect(hand.head.type).toBe('non-master')
   expect(hand.head.inherit.categories).not.toContain('tool')
   const own = toolsOf(hand).map(({ name }) => name)
-  for (const name of ['Agents', 'DynamicWorkflow', 'Tools', 'Jobs', 'Schedules', 'Sessions'])
+  // A program that Code runs calls any tool by its name, whatever the definition names.
+  for (const name of [
+    'Agents',
+    'DynamicWorkflow',
+    'Tools',
+    'Code',
+    'Jobs',
+    'Schedules',
+    'Sessions',
+  ])
     expect(own).not.toContain(name)
 })
 
