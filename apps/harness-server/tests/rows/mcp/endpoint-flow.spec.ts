@@ -203,10 +203,10 @@ const options = (script: ReturnType<typeof scripted>['script']) => ({
   toolsAttemptMs: UNHURRIED_MS,
   extraHistoryKinds: ['message.system_reminder'],
 })
-/** For calls that are meant to be answered as pending: Tools waits as long as the release does. */
+/** For calls that are meant to be answered as pending: Tools waits only as long as the stand gives. */
 const parking = (script: ReturnType<typeof scripted>['script']) => {
-  const { toolsAttemptMs: _, ...asReleased } = options(script)
-  return asReleased
+  const { toolsAttemptMs: _, ...asTheStand } = options(script)
+  return asTheStand
 }
 
 const world = (tree: ReleaseTree) => ({
