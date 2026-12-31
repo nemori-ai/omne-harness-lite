@@ -10,6 +10,7 @@ import {
   type MakesDomain,
   type Played,
   type Step,
+  type Told,
 } from '../../support/unseen/play.ts'
 import { sessionWorld, type Fault } from '../../support/unseen/sessions.ts'
 
@@ -55,7 +56,7 @@ const DOMAINS: readonly (readonly [string, MakesDomain, Shown])[] = [
     'scheduled jobs',
     jobDomain,
     {
-      'keyed-by-segment': [step('starts', 'none'), step('looks', 'next')],
+      'keyed-by-segment': [step('starts', 'none'), step('works', 'none'), step('starts', 'next')],
       'handed-off-is-done': [
         step('starts', 'none'),
         step('works', 'none'),
@@ -85,19 +86,24 @@ const DOMAINS: readonly (readonly [string, MakesDomain, Shown])[] = [
 
 const NOT_DONE = new Set(['refused', 'notStarted', 'basis-unavailable', 'unavailable', 'unknown'])
 /** The acts that never came to anything: comparing them shows nothing. */
-function neverDone(told: Played['told']): readonly string[] {
-  const answers = (told as readonly (readonly [string, { kind?: string } | null])[]).flatMap(
-    ([act, answer]) => (answer?.kind === undefined ? [] : [[act, answer.kind] as const]),
+function neverDone(told: readonly Told[]): readonly string[] {
+  const answered = told.filter(each => each.length > 1) as [string, { kind: string } | null][]
+  const done = new Set(
+    answered
+      .filter(([, answer]) => answer !== null && !NOT_DONE.has(answer.kind))
+      .map(([act]) => act),
   )
-  const done = new Set(answers.filter(([, kind]) => !NOT_DONE.has(kind)).map(([act]) => act))
-  return [...new Set(answers.map(([act]) => act))].filter(act => !done.has(act))
+  return [...new Set(answered.map(([act]) => act))].filter(act => !done.has(act))
 }
+
+/** What these work towards: a judge nobody understands would let none of them get there. */
+const ACHIEVED = new Set(['goals', 'goals a session sets itself', 'scheduled jobs'])
 
 const outcomeOf = ({ told, kept, delivered }: Played) => ({ told, kept, delivered })
 
 describe.each(DOMAINS)(
   'a handoff cannot be told from the outcome of %s (HS-88)',
-  (_name, make, shown) => {
+  (name, make, shown) => {
     const scriptsOf = async () => {
       const { acts } = await make(sessionWorld())
       return { acts, scriptOf: (seed: number) => stepsOf(seed, Object.keys(acts), LENGTH) }
@@ -110,7 +116,8 @@ describe.each(DOMAINS)(
       async () => {
         const { acts, scriptOf } = await scriptsOf()
         const covered = new Set<string>()
-        const told: unknown[] = []
+        const told: Told[] = []
+        let achieved = false
         let handoffs = 0
         for (let seed = 1; seed <= SCRIPTS; seed += 1) {
           const plain = await play(make, scriptOf(seed), false)
@@ -118,6 +125,7 @@ describe.each(DOMAINS)(
           expect({ seed, ...outcomeOf(handed) }).toEqual({ seed, ...outcomeOf(plain) })
           for (const each of handed.covered) covered.add(each)
           told.push(...handed.told)
+          achieved ||= JSON.stringify(outcomeOf(handed)).includes('"achieved"')
           handoffs += handed.handoffs
         }
         const expected = Object.entries(acts).flatMap(([name, { by }]) =>
@@ -128,23 +136,25 @@ describe.each(DOMAINS)(
         expect([...covered].toSorted()).toEqual(expected.toSorted())
         expect(handoffs).toBeGreaterThan(SCRIPTS)
         expect(neverDone(told)).toEqual([])
+        expect(achieved).toBe(ACHIEVED.has(name))
       },
     )
 
     const faults = Object.entries(shown) as [Fault, readonly Step[]][]
-    const isTold = async (steps: readonly Step[], fault: Fault) => {
+    const isTold = async (steps: readonly Step[], fault: Fault, handsOn = true) => {
       const right = JSON.stringify(outcomeOf(await play(make, steps, false)))
-      const wrong = await play(make, steps, true, fault).then(outcomeOf, String)
+      const wrong = await play(make, steps, handsOn, fault).then(outcomeOf, String)
       return JSON.stringify(wrong) !== right
     }
 
     it.each(faults)(
       'a domain that meets it %s is told from the right one',
       async (fault, steps) => {
-        expect(outcomeOf(await play(make, steps, true))).toEqual(
-          outcomeOf(await play(make, steps, false)),
-        )
+        const handed = await play(make, steps, true)
+        expect(handed.handoffs).toBeGreaterThan(0)
+        expect(outcomeOf(handed)).toEqual(outcomeOf(await play(make, steps, false)))
         expect(await isTold(steps, fault)).toBe(true)
+        expect(await isTold(steps, fault, false), 'the handoff is what tells it').toBe(false)
       },
     )
 

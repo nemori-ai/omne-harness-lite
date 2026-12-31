@@ -483,16 +483,13 @@ export function sessionWorld(fault: Fault | null = null) {
       const now = await memory.read(real(session))
       if (now.run.kind === 'active' || isBetween(now)) await this.takesUp(session)
     },
-    /** A value as the work has it: a session, a place or a call named by what it is in its work. */
+    /** A value as the work has it: a session, a place or a call named by what it is in its work. What a mistaken domain calls a session is no difference by itself. */
     inTermsOfTheWork(session: string, value: unknown): unknown {
       const { id: at } = seat(session)
       const text = JSON.stringify(value)
         .replace(placed, (_all, id: string, entry: string) => `@${String(placeOf(id, entry))}`)
         .replace(named, ref => `#${String(callNumbers.get(`${at}/${ref}`) ?? ref)}`)
-        .replace(identity, (all, id: string, segment = '') => {
-          const name = names.get(id)
-          return name === undefined ? all : `${name}${segment}`
-        })
+        .replace(identity, (all, id: string) => names.get(id) ?? all)
       return JSON.parse(text)
     },
   }

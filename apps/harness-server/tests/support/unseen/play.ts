@@ -56,10 +56,11 @@ const isNotNow = (told: unknown): boolean =>
 
 /** An answer to a repeat says that it is one; how often one has to ask is not compared. */
 const withoutRepeats = (told: unknown): unknown =>
-  typeof told === 'object' && told !== null ? { ...told, recalled: undefined } : (told ?? null)
+  typeof told === 'object' && told !== null ? { ...told, recalled: undefined } : told
 
+export type Told = readonly [act: string, answer?: unknown]
 export type Played = Readonly<{
-  told: readonly unknown[]
+  told: readonly Told[]
   kept: unknown
   delivered: readonly string[]
   covered: ReadonlySet<`${string}/${Phase}`>
@@ -91,7 +92,7 @@ export async function play(
   const sessions = sessionWorld(fault)
   const domain = await make(sessions)
   const { work, acts } = domain
-  const told: unknown[] = []
+  const told: Told[] = []
   const covered = new Set<`${string}/${Phase}`>()
   let handoffs = 0
 
@@ -113,7 +114,12 @@ export async function play(
     let answer = await act.does(asked)
     for (let again = 0; again < ASKS_AGAIN && isNotNow(answer); again += 1)
       answer = await act.does(asked)
-    told.push([name, sessions.inTermsOfTheWork(work, withoutRepeats(answer))])
+    // An act that never answers is told by its name alone; null is an answer: there was nothing to do it on.
+    told.push(
+      answer === undefined
+        ? [name]
+        : [name, sessions.inTermsOfTheWork(work, withoutRepeats(answer))],
+    )
     if (settles) await domain.goesOn()
   }
   sessions.state.losesNextAnswer = false
