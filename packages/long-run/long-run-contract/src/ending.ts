@@ -15,7 +15,7 @@ export function sightOf(stands: Stands): string {
   return [...stands.items.map(({ id }) => id), ...asks].join('\n')
 }
 
-/** The check before the work ends. The agent is sent on while something is in its hands, but not twice over the same sight, and `limit` times in a row at most while no less is left. Then the work may end, and the person is to be told. */
+/** The check before the work ends. The agent is sent on while something is in its hands, but not twice over the same sight when nothing was said or written between, and `limit` times in a row at most while no less is left. Then the work may end, and the person is to be told. */
 export function endingOf(
   book: Book,
   asked: Readonly<{ check: string; now: string; limit: number }>,
