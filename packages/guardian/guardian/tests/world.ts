@@ -29,7 +29,7 @@ export const HOLD = answers('low', 'none')
 /** Everything a review needs of others, by hand: who speaks, what the model says and when, and the clock. */
 export function world(over: Partial<GuardianLimits> = {}, reviews = memoryReviews()) {
   let now = 0
-  const timers = new Set<{ at: number; then: () => void }>()
+  const timers = new Set<{ at: number; ring: () => void }>()
   const asked: Asked[] = []
   const replies: ((reply: Reply) => void)[] = []
   const said: Said[] = [{ text: '把它做完' }]
@@ -64,8 +64,8 @@ export function world(over: Partial<GuardianLimits> = {}, reviews = memoryReview
       model: async () => model,
       clock: {
         now: () => now,
-        after(ms, then) {
-          const timer = { at: now + ms, then }
+        after(ms, ring) {
+          const timer = { at: now + ms, ring }
           timers.add(timer)
           return () => void timers.delete(timer)
         },
@@ -100,7 +100,7 @@ export function world(over: Partial<GuardianLimits> = {}, reviews = memoryReview
       now += ms
       for (const timer of [...timers].filter(({ at }) => at <= now)) {
         timers.delete(timer)
-        timer.then()
+        timer.ring()
       }
       await settle()
     },

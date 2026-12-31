@@ -31,7 +31,9 @@ function reviewingWorld(review: NonNullable<Setup['review']> | null) {
       if (fact.kind === 'hold')
         return { kind: 'deny', category: 'rule', reason: 'held-back', evidence, notice: fact.said }
       return {
-        ...{ kind: 'ask', evidence, gate },
+        kind: 'ask',
+        evidence,
+        gate,
         ...(fact.kind === 'no-reviewer' ? {} : { because: fact.said }),
       }
     },

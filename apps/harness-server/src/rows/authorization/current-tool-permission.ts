@@ -384,7 +384,13 @@ export function permissionDecisionOf(
   const session = sessionFactsOf(inquiry, found.once?.source ?? null, found.sessionGrant ?? null)
   const { holders, gateRef: gate, ceiling, dispatcherGrant = null, review } = found
   const facts = {
-    ...{ carrier, verdict, session, holders, gate, ceiling, dispatcherGrant },
+    carrier,
+    verdict,
+    session,
+    holders,
+    gate,
+    ceiling,
+    dispatcherGrant,
     ...(review === undefined ? {} : { review }),
   }
   return releaseDecision(decideRelease(facts), found)
@@ -438,7 +444,8 @@ function releaseDecision(decided: ReleaseDecision, found: Found): ToolPermission
       }
     case 'ask':
       return {
-        ...{ kind: 'ask', evidence },
+        kind: 'ask',
+        evidence,
         ...(gate === undefined ? {} : { gate }),
         ...(decided.said === undefined ? {} : { because: decided.said }),
       }

@@ -20,7 +20,7 @@ import {
   type Told,
 } from '@omne-harness/guardian-contract'
 import { contentOf, reviewName } from './names.ts'
-import type { GuardianPorts, Kept, Reply, Words } from './ports.ts'
+import type { GuardianPorts, Kept, Reply } from './ports.ts'
 import { isUnfavourable, LATELY, notReviewed, settledBefore } from './settled-before.ts'
 import { createWaiting } from './waiting.ts'
 
@@ -197,7 +197,7 @@ export function createGuardian(ports: GuardianPorts): Guardian {
     },
     async close() {
       isClosed = true
-      for (const id of [...running.keys()]) wake(id)
+      for (const id of running.keys()) wake(id)
     },
   }
 }

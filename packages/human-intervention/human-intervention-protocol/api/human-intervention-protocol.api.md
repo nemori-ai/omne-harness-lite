@@ -381,6 +381,13 @@ declare const item: {
                                                         readonly kind: 'text';
                                                     };
                                                 };
+                                                readonly because: {
+                                                    readonly rule: {
+                                                        readonly kind: 'text';
+                                                    };
+                                                    readonly optional: true;
+                                                    readonly since: 2;
+                                                };
                                                 readonly gate: {
                                                     readonly rule: {
                                                         readonly kind: 'object';
@@ -1083,6 +1090,13 @@ declare const item: {
                                                     rule: {
                                                         readonly kind: 'text';
                                                     };
+                                                };
+                                                readonly because: {
+                                                    readonly rule: {
+                                                        readonly kind: 'text';
+                                                    };
+                                                    readonly optional: true;
+                                                    readonly since: 2;
                                                 };
                                                 readonly gate: {
                                                     readonly rule: {
@@ -2132,6 +2146,13 @@ declare const item: {
                                                         readonly kind: 'text';
                                                     };
                                                 };
+                                                readonly because: {
+                                                    readonly rule: {
+                                                        readonly kind: 'text';
+                                                    };
+                                                    readonly optional: true;
+                                                    readonly since: 2;
+                                                };
                                                 readonly gate: {
                                                     readonly rule: {
                                                         readonly kind: 'object';
@@ -2915,6 +2936,13 @@ declare const cardPage: {
                                                                         readonly kind: 'text';
                                                                     };
                                                                 };
+                                                                readonly because: {
+                                                                    readonly rule: {
+                                                                        readonly kind: 'text';
+                                                                    };
+                                                                    readonly optional: true;
+                                                                    readonly since: 2;
+                                                                };
                                                                 readonly gate: {
                                                                     readonly rule: {
                                                                         readonly kind: 'object';
@@ -3617,6 +3645,13 @@ declare const cardPage: {
                                                                     rule: {
                                                                         readonly kind: 'text';
                                                                     };
+                                                                };
+                                                                readonly because: {
+                                                                    readonly rule: {
+                                                                        readonly kind: 'text';
+                                                                    };
+                                                                    readonly optional: true;
+                                                                    readonly since: 2;
                                                                 };
                                                                 readonly gate: {
                                                                     readonly rule: {
@@ -4666,6 +4701,13 @@ declare const cardPage: {
                                                                         readonly kind: 'text';
                                                                     };
                                                                 };
+                                                                readonly because: {
+                                                                    readonly rule: {
+                                                                        readonly kind: 'text';
+                                                                    };
+                                                                    readonly optional: true;
+                                                                    readonly since: 2;
+                                                                };
                                                                 readonly gate: {
                                                                     readonly rule: {
                                                                         readonly kind: 'object';
@@ -5592,6 +5634,7 @@ export declare const humanInterventionProtocol: {
                                     readonly text: string;
                                     readonly truncated: boolean;
                                 };
+                                readonly because?: string;
                                 readonly boundTarget?: string;
                                 readonly cardId: string;
                                 readonly declineConsequence: string;
@@ -5777,6 +5820,7 @@ export declare const humanInterventionProtocol: {
                                     readonly text: string;
                                     readonly truncated: boolean;
                                 };
+                                readonly because?: string;
                                 readonly boundTarget?: string;
                                 readonly cardId: string;
                                 readonly declineConsequence: string;
@@ -5901,6 +5945,7 @@ export declare const humanInterventionProtocol: {
                                     readonly text: string;
                                     readonly truncated: boolean;
                                 };
+                                readonly because?: string;
                                 readonly boundTarget?: string;
                                 readonly cardId: string;
                                 readonly declineConsequence: string;
@@ -6069,6 +6114,7 @@ export declare const humanInterventionProtocol: {
                                     readonly text: string;
                                     readonly truncated: boolean;
                                 };
+                                readonly because?: string;
                                 readonly boundTarget?: string;
                                 readonly cardId: string;
                                 readonly declineConsequence: string;
@@ -6254,6 +6300,7 @@ export declare const humanInterventionProtocol: {
                                     readonly text: string;
                                     readonly truncated: boolean;
                                 };
+                                readonly because?: string;
                                 readonly boundTarget?: string;
                                 readonly cardId: string;
                                 readonly declineConsequence: string;
@@ -6378,6 +6425,7 @@ export declare const humanInterventionProtocol: {
                                     readonly text: string;
                                     readonly truncated: boolean;
                                 };
+                                readonly because?: string;
                                 readonly boundTarget?: string;
                                 readonly cardId: string;
                                 readonly declineConsequence: string;

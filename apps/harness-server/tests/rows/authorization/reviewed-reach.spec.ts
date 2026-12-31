@@ -42,7 +42,8 @@ function reach(look?: (subject: ReviewSubject) => Promise<Reviewed>) {
     if (review.kind === 'hold')
       return { kind: 'deny', category: 'rule', reason: 'held-back', evidence, notice: review.said }
     return {
-      ...{ kind: 'ask', evidence },
+      kind: 'ask',
+      evidence,
       ...(review.kind === 'no-reviewer' ? {} : { because: review.said }),
     }
   }

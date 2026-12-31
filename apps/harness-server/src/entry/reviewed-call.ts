@@ -32,7 +32,9 @@ export function reviewedCall(
   const tool = definition.name
   if (definition.kind === 'function')
     return {
-      ...{ tool, command: null, arguments: effectiveArguments },
+      tool,
+      command: null,
+      arguments: effectiveArguments,
       ...declaredOf(definition, null),
     }
   const call = decodeCommandCallText(definition, effectiveArguments)
@@ -41,7 +43,9 @@ export function reviewedCall(
   const field = choosing(definition, command)
   const entries = params.entries.filter(({ key }) => key !== field)
   return {
-    ...{ tool, command, arguments: writeJsonText({ ...params, entries }) },
+    tool,
+    command,
+    arguments: writeJsonText({ ...params, entries }),
     ...declaredOf(definition, command),
   }
 }
