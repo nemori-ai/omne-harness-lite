@@ -50,7 +50,7 @@ async function letRun(tree: ReleaseTree, name: string) {
     tree,
     `the gate of ${name} to be adopted`,
     () => tree.clients.assets['describe-setting']({ tenant, owner, item: 'invoke' }),
-    answer => answer.outcome === 'succeeded',
+    answer => answer.outcome === 'succeeded' && answer.body.item.undeclared !== true,
   )
   if (read.outcome !== 'succeeded') throw new Error('no gate')
   expect(JSON.stringify(read.body.item), 'runs without asking').toMatch(/"effective":[^]*"auto"/u)
