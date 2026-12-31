@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AskId } from '@omne-harness/long-run-contract'
+import type { LongRunLineView } from '@omne-harness/long-run-protocol'
 import { BOOKS, LINE, SESSION, SUBJECT, TENANT, WHERE, world } from './world.ts'
 
 const OPEN = { ...WHERE, operation: 'op-1' }
@@ -148,6 +149,17 @@ describe('looking', () => {
     expect(shown.asks).toEqual(told.value.asked.asks)
     expect(shown.open).toEqual(told.value.open.words)
     expect(asks.filter(ask => ask.with !== 'nobody')).toHaveLength(shown.asks.length)
+  })
+
+  it('shows apart what holds for all the work, and to the agent it comes first', async () => {
+    const of = await kept()
+    const asks = [{ says: '每件都跟我说一声', holds: true as const }]
+    const recording = { words: 'new', asks } as const
+    await of.registry.longRuns.record(of.caller, { session: LINE, operation: 'rule', recording })
+    const { line } = ((await of.run('read-line')) as { body: { line: LongRunLineView } }).body
+    expect(line.rules).toEqual([{ id: 'R7', says: '每件都跟我说一声', was: null }])
+    expect(line.asks.some(({ id }) => id === 'R7')).toBe(false)
+    expect(line.told.asks[0]).toBe('R7 每件都跟我说一声')
   })
 
   it('says why an ask is open again, and names what others changed', async () => {

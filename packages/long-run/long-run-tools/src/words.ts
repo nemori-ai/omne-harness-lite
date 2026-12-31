@@ -23,9 +23,9 @@ export const longRunDescription = [
 export const longRunSummaries: Readonly<Record<LongRunCommandName, string>> = {
   help: 'How to use it, or one command.',
   show: 'What is asked, what is still open, and how to look again at what is done. asks: ["R1"], those in full.',
-  open: 'Ask the person for a book. asks: ["…"], what they asked for and nothing you add, each one thing they could call right or wrong on its own. How you will go about it is no ask.',
+  open: 'Ask the person for a book. asks: ["…"], what they asked for and nothing you add, each one thing they could call right or wrong on its own. How you will go about it is no ask. rules: ["…"], what they want kept to each time, for all the work from now on.',
   record:
-    'Say what the person\'s words (W) and the changes others made (C) became. words: "new" for all without an outcome, or ["W2"]. asks: ["…"], new ones. changes: [{ask, says, looser?}], the whole ask as their words now have it, looser: true when it asks for less than before; how far you are is not a change. drops: ["R2"], no longer wanted. reopens: [{ask, why}], they say it is not right. answers: ["R3"], they answered it here. A file others changed: a new ask that all you made from it so far agrees with it as it is now, not only what you make next. aside: why there is nothing to do. next: [{ask, says}], where to go on and what did not work, for whoever takes over. A looser wording and a drop ask the person first.',
+    'Say what the person\'s words (W) and the changes others made (C) became. words: "new" for all without an outcome, or ["W2"]. asks: ["…"], new ones that can be done and are then over. rules: ["…"], what holds from now on, each time ("whenever", "always", "never", "from now on", "the same for the rest"): it stays in front of you and is never done. changes: [{ask, says, looser?}], the whole ask as their words now have it, looser: true when it asks for less than before; how far you are is not a change. drops: ["R2"], no longer wanted. reopens: [{ask, why}], they say it is not right. answers: ["R3"], they answered it here. A file others changed: a new ask that all you made from it so far agrees with it as it is now, not only what you make next. aside: why there is nothing to do. next: [{ask, says}], where to go on and what did not work, for whoever takes over. A looser wording and a drop ask the person first.',
   done: 'Say asks are met: [{ask, saw, again, calls}]. saw: what you see in the result now, not what you did. again: how anyone can look again, or null when nobody can. calls: the ids of the calls you looked with, from recent tool calls.',
   wait: 'For an ask that nothing you do can move on now. for: {"person": {question, options: ["…"], ifNoAnswer}} when only they can settle it: they get a card, you go on with other work, and the answer comes to you; ifNoAnswer: what you will then do. {"until": "<ISO time>"} when it has to wait for a time, {"event": "…"} for something outside, null to take it back.',
 }
@@ -62,7 +62,9 @@ const LIFTED = {
 
 export function openedText({ book, lifted }: Done, recalled: boolean, now: string): string {
   const stands = standsOf(book, now)
-  const all = [...stands.open, ...stands.met, ...stands.unchecked].map(({ id }) => id)
+  const all = [...stands.open, ...stands.rules, ...stands.met, ...stands.unchecked].map(
+    ({ id }) => id,
+  )
   return [
     recalled
       ? 'It is open already, as it stands.'
@@ -75,6 +77,8 @@ function touchedLine(ask: Ask): string {
   const id = askIdOf(ask.no)
   const { standing } = ask
   if (standing.kind === 'dropped') return `${id} is dropped.`
+  if (ask.holds === true && standing.kind === 'open')
+    return `${id} holds from now on: ${short(ask.says, 160)}`
   if (standing.kind === 'met')
     return standing.evidence.again === null
       ? `${id} taken as done, listed for the person as something nobody can look at again.`
@@ -137,7 +141,7 @@ export function shownText(
   only: readonly AskId[] | undefined,
 ): string {
   const stands = standsOf(book, now)
-  const all = [...stands.open, ...stands.met, ...stands.unchecked]
+  const all = [...stands.open, ...stands.rules, ...stands.met, ...stands.unchecked]
   if (only !== undefined) {
     const missing = only.filter(id => !all.some(row => row.id === id))
     const none = missing.length === 0 ? [] : [`Not in the book: ${missing.join(', ')}.`]
@@ -151,6 +155,7 @@ export function shownText(
       'Without an outcome:',
       stands.items.map(each => itemLine(each, quotes)),
     ),
+    ...list('Holds for all the work:', stands.rules.map(askLine)),
     ...list('Not met:', stands.open.map(askLine)),
     ...list(
       'Met, and how to look again:',
