@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
 import { savedTenant } from '../../r9/support.ts'
+import { gateInForce } from '../../support/gate-in-force.ts'
 import { tenantOf, type ProtocolClients } from '../../support/protocol-clients.ts'
 import {
   onReleaseTreeRuns,
@@ -84,21 +85,19 @@ const gateOf = (assets: Assets, tenant: TenantId, name: string) =>
 async function gate({ tree, assets, tenant }: World, name: string) {
   const described = await settled(
     tree,
-    `the gate of ${name} to be a permission`,
+    `the gate of ${name} to be in force`,
     () => gateOf(assets, tenant, name),
-    value => value.outcome === 'succeeded' && value.body.item.kind === 'permission',
+    value => gateInForce(value) !== undefined,
   )
-  if (described.outcome !== 'succeeded' || described.body.item.kind !== 'permission')
-    throw new Error('unreachable')
-  return described.body.item
+  return gateInForce(described)!
 }
 
 async function withoutGate({ tree, assets, tenant }: World, name: string) {
   return settled(
     tree,
-    `the gate of ${name} to be no permission`,
+    `the gate of ${name} to be in force no more`,
     () => gateOf(assets, tenant, name),
-    value => !(value.outcome === 'succeeded' && value.body.item.kind === 'permission'),
+    value => gateInForce(value) === undefined,
   )
 }
 

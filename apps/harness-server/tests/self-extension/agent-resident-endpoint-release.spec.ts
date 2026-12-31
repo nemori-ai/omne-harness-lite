@@ -6,6 +6,7 @@ import type { ActionDiscovery, EndpointRef, Millis } from '@omne-harness/mcp-con
 import { mcpActionDiscoveryKey } from '@omne-harness/mcp-cordis-contract/cordis'
 import { loginAccess } from '../model/public-stream-support.ts'
 import { savedTenant } from '../r9/support.ts'
+import { gateInForce } from '../support/gate-in-force.ts'
 import { cliOk, direct, extensions, plan, tools } from '../support/planned-model.ts'
 import { tenantOf } from '../support/protocol-clients.ts'
 import { historyOf, pollUntil, toolResults, type ReleaseTree } from '../support/release-tree.ts'
@@ -72,10 +73,11 @@ async function endpoint(tree: ReleaseTree, name: string, target: string) {
   ] as const) {
     const read = await settled(
       tree,
-      `the setting ${item} of ${name} to be read as ${value.kind}`,
+      `the setting ${item} of ${name} to be there`,
       () => setting(item),
-      // The gate turns into a permission item only once the category's capabilities are adopted.
-      answer => answer.outcome === 'succeeded' && answer.body.item.kind === value.kind,
+      // The gate is in force only once the category's capabilities are adopted.
+      answer =>
+        item === 'invoke' ? gateInForce(answer) !== undefined : answer.outcome === 'succeeded',
     )
     if (read.outcome !== 'succeeded') throw new Error('unreachable')
     const written = await assets['set-setting']({

@@ -4,6 +4,7 @@ import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { expect, it } from 'vitest'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { savedTenant } from '../../r9/support.ts'
+import { gateInForce } from '../../support/gate-in-force.ts'
 import { tenantOf, type ProtocolClients } from '../../support/protocol-clients.ts'
 import {
   onReleaseTree,
@@ -99,7 +100,7 @@ type World = ReturnType<typeof world>
 const gateOf = (assets: Assets, tenant: TenantId, name: string) =>
   assets['describe-setting']({ tenant, owner: ownerOf(name), item: 'invoke' })
 
-// Holds a probe of this name and waits until its gate is a permission of the tenant.
+// Holds a probe of this name and waits until its gate is in force for the tenant.
 async function held({ tree, assets, tenant }: World, name: string) {
   const created = await assets['create-asset']({
     tenant,
@@ -111,9 +112,9 @@ async function held({ tree, assets, tenant }: World, name: string) {
   if (created.outcome !== 'succeeded') throw new Error(`create ${name}: ${JSON.stringify(created)}`)
   await settled(
     tree,
-    `the gate of ${name} to be a permission`,
+    `the gate of ${name} to be in force`,
     () => gateOf(assets, tenant, name),
-    value => value.outcome === 'succeeded' && value.body.item.kind === 'permission',
+    value => gateInForce(value) !== undefined,
   )
 }
 

@@ -5,6 +5,7 @@ import type { JsonValue } from '@omne-harness/json-text'
 import { mcpProtocol } from '@omne-harness/mcp-protocol'
 import { createClient } from '@omne-harness/sdk/core'
 import { toolProtocol } from '@omne-harness/tool-protocol'
+import { gateInForce } from '../../support/gate-in-force.ts'
 import {
   PLACES,
   until,
@@ -394,7 +395,7 @@ export async function setPermissionSetting(
   let current = await assets['describe-setting']({ tenant, owner, item })
   await until(async () => {
     current = await assets['describe-setting']({ tenant, owner, item })
-    return current.outcome === 'succeeded' && current.body.item.kind === 'permission'
+    return gateInForce(current) !== undefined
   }, `permission setting ${owner.category}/${owner.name}.${item}`)
   if (current.outcome !== 'succeeded') throw new Error('unreachable')
   const written = await assets['set-setting']({

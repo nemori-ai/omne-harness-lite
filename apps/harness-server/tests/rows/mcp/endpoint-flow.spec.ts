@@ -10,6 +10,7 @@ import { mcpProtocol } from '@omne-harness/mcp-protocol'
 import { createClient } from '@omne-harness/sdk/core'
 import { loginAccess } from '../../model/public-stream-support.ts'
 import { savedTenant } from '../../r9/support.ts'
+import { gateInForce } from '../../support/gate-in-force.ts'
 import {
   originOf,
   protocolTransport,
@@ -230,7 +231,7 @@ async function described({ tree, assets, tenant }: World, name: string, item: st
   return read.body.item
 }
 
-// Registers an endpoint and returns its holding; its gate is a permission once this returns.
+// Registers an endpoint and returns its holding; its gate is in force once this returns.
 async function registered(
   w: World,
   name: string,
@@ -246,9 +247,9 @@ async function registered(
   if (created.outcome !== 'succeeded') throw new Error(`create ${name}: ${JSON.stringify(created)}`)
   await settled(
     w.tree,
-    `the gate of ${name} to be a permission`,
+    `the gate of ${name} to be in force`,
     () => settingOf(w.assets, w.tenant, name, 'invoke'),
-    value => value.outcome === 'succeeded' && value.body.item.kind === 'permission',
+    value => gateInForce(value) !== undefined,
   )
   const page = await w.assets['list-assets']({
     tenant: w.tenant,
@@ -850,9 +851,9 @@ it(
         at('the three settings are as they were')
         await settled(
           tree,
-          'the gate of docs to be a permission again',
+          'the gate of docs to be in force again',
           () => settingOf(w.assets, w.tenant, 'docs', 'invoke'),
-          value => value.outcome === 'succeeded' && value.body.item.kind === 'permission',
+          value => gateInForce(value) !== undefined,
         )
         expect(await effectiveOf('target')).toEqual(before.target)
         expect(await effectiveOf('invoke')).toEqual(before.invoke)
