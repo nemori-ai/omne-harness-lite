@@ -1,4 +1,10 @@
-import type { ScriptedToolCall } from '../../support/release-tree.ts'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
+import {
+  toolCallsByRequest,
+  type ReleaseTree,
+  type ScriptedToolCall,
+} from '../../support/release-tree.ts'
+import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
 
 const call = (id: string, command: string, params: object): ScriptedToolCall => ({
   id,
@@ -13,13 +19,41 @@ export const OPENS = call('call-open', 'open', {
   asks: [{ says: FAST }, { says: NOTED }],
 })
 export const records = (id: string, params: object) => call(id, 'record', params)
-export const meets = (id: string, asks: readonly string[]) =>
+/** `looked`: the call it looked with. */
+export const meets = (id: string, asks: readonly string[], looked: string) =>
   call(id, 'done', {
-    asks: asks.map(ask => ({ ask, saw: '打开看过，是这样', again: '再打开看一眼', calls: [] })),
+    asks: asks.map(ask => ({
+      ask,
+      saw: '打开看过，是这样',
+      again: '再打开看一眼',
+      calls: [looked],
+    })),
   })
+export const looks = (id: string): ScriptedToolCall => ({
+  id,
+  tool: 'Files',
+  arguments: JSON.stringify({ command: 'list', params: { path: '.' } }),
+})
 export const waits = (id: string, ask: string, what: unknown) =>
   call(id, 'wait', { ask, for: what })
 export const shows = (id: string) => call(id, 'show', {})
 
 /** The question before the work ends. */
 export const ASKED_FIRST = 'Before you stop, each of these needs an outcome.'
+
+/** An agent that makes these calls, request by request, and says it is done where there are none. */
+export function agentThat(steps: readonly (readonly ScriptedToolCall[])[]) {
+  const requests: Asked[] = []
+  const script = toolCallsByRequest(asked => {
+    requests.push(asked)
+    return steps[requests.length - 1] ?? []
+  })
+  return { requests, script }
+}
+
+/** The person lets the conversation have its book. */
+export async function letsItOpen(tree: ReleaseTree, session: string) {
+  const card = await pendingCard(tree, session, 'the book')
+  await answerCard(tree, card, ['--option', 'allow-once'], 'reply-open')
+  return card
+}

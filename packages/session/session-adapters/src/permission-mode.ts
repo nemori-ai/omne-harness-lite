@@ -14,12 +14,13 @@ const attended = {
   'bypass-permissions': Object.freeze({ onAsk: 'skip-ask' }),
 } as const satisfies Readonly<Record<Modes['permission'], InquiryPolicy>>
 
-// Where nobody attends, an action a person would have to decide is refused: not let through, not awaited.
+// Where nobody attends, an action a person would have to decide is refused: not let through, not awaited. A mode that skips the ask still has nobody for the gates that always ask.
 const policies = {
   attended,
   unattended: {
     ...attended,
     auto_permission: Object.freeze({ onAsk: 'deny', denial: 'nobody-to-ask' }),
+    'bypass-permissions': Object.freeze({ onAsk: 'skip-ask', denial: 'nobody-to-ask' }),
   },
 } as const satisfies Readonly<
   Record<Attendance, Readonly<Record<Modes['permission'], InquiryPolicy>>>
@@ -28,7 +29,7 @@ const policies = {
 export const SESSION_PERMISSION_MODE_TRANSLATION: Adoption = Object.freeze({
   owner: '@omne-harness/session-adapters',
   name: 'permission-mode',
-  revision: '2',
+  revision: '3',
   digest: `sha256:${createHash('sha256').update(JSON.stringify(policies)).digest('hex')}`,
 })
 

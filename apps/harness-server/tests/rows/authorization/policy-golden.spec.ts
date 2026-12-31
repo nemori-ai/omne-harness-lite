@@ -43,7 +43,7 @@ const SESSION_GOLDEN = {
   completeInitialization: NOT_MEMBER_ROW,
   change: [
     'member [declaration permission-assignment|permission-mode|collaboration-mode|environment-mode|workspace|model|loop|title|pinned|declaration|context-registration|context-step-commit|recovery-input]',
-    'member [declaration authorization-expression|permission-assignment|workspace|loop]',
+    'member [declaration authorization-expression|permission-assignment|workspace|loop|declaration]',
     D,
   ],
   setResident: [M, D, D],

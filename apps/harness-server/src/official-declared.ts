@@ -5,6 +5,7 @@ import type {
 } from '@omne-harness/plugin-official/cordis'
 import { settingItem } from '@omne-harness/session-contract'
 import { OFFICIAL_PLUGINS, type ListedPlugin } from './official-plugins.ts'
+import { TOOL_RELEASE_OWNER } from './entry/tool-release-owner.ts'
 import type { ReleasedSetting } from './rows/authorization/adapters.ts'
 import type { SystemPurpose } from './rows/authorization/cells.ts'
 import type { RowId, ServiceName } from './types.ts'
@@ -46,7 +47,11 @@ export const officialReleasedSettings = (
     released.flatMap(({ tool: name, setting, value }) =>
       (declares?.tools ?? [])
         .filter(tool => tool.name === name)
-        .map(tool => ({ tool: { owner: tool.package, name }, item: settingItem(setting), value })),
+        .map(() => ({
+          tool: { owner: TOOL_RELEASE_OWNER, name },
+          item: settingItem(setting),
+          value,
+        })),
     ),
   )
 

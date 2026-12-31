@@ -12,9 +12,9 @@ import {
   createGoalCalls,
   createGoalHistory,
   createGoalSessions,
-  OPENED,
   type SessionCalls,
 } from '@omne-harness/goal-session'
+import { OPENED } from '@omne-harness/session-reading'
 import type { Domain, MakesDomain } from './play.ts'
 import { TENANT, type Entry, type SessionWorld } from './sessions.ts'
 

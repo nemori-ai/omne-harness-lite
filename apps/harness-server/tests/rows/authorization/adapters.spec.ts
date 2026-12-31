@@ -1,3 +1,5 @@
+import { TOOL_RELEASE_OWNER } from '../../../src/entry/tool-release-owner.ts'
+import { officialReleasedSettings } from '../../../src/official-declared.ts'
 import { describe, expect, it } from 'vitest'
 import { Service, Context } from '@deepseek-ai/cordis'
 import { toolAccessGuardConformance, type ToolAccessGuardFixture } from '@omne-harness/tool/testing'
@@ -337,7 +339,7 @@ describe('sessionAccessCheck: members and branches', () => {
   })
 
   describe('a setting of the session written on a call a person released', () => {
-    const tool = { owner: '@omne-harness/long-run-tools', name: 'LongRun' }
+    const tool = { owner: TOOL_RELEASE_OWNER, name: 'LongRun' }
     const item = 'setting:["session","handoffs","unlimited"]'
     const consumer = { owner: '@omne-harness/agent', work: 'execution', position: 'action' }
     const target = JSON.stringify({ ...tool, revision: '1', digest: 'd' })
@@ -357,7 +359,7 @@ describe('sessionAccessCheck: members and branches', () => {
       const listed = settings === undefined ? {} : { releasedSettings: settings }
       return { w, check: createSessionAccessCheck({ ...w.ports, ...listed }) }
     }
-    const listed = [{ tool, item, value: true }]
+    const listed = officialReleasedSettings()
 
     it('is let through for the work of that session, for the one setting, value and tool the deployment lists', async () => {
       const { w, check } = checking(listed)
@@ -369,6 +371,10 @@ describe('sessionAccessCheck: members and branches', () => {
       ['another value', { value: { kind: 'boolean', value: false } }],
       ['no value', { value: null }],
       ['no call named', { allowedBy: undefined }],
+      [
+        'a tool of that name somebody else owns',
+        { allowedBy: { consumer, target: target.replace(TOOL_RELEASE_OWNER, 'mine') } },
+      ],
       ['another tool', { allowedBy: { consumer, target: target.replace('LongRun', 'Shell') } }],
       ['no tool that can be read', { allowedBy: { consumer, target: 'LongRun' } }],
     ])('is refused for %s', async (_what, more) => {

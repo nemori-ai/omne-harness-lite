@@ -267,9 +267,9 @@ describe('serve: the release tree of doubles', () => {
         scope: 'serving',
         accepting: true,
         outcome: 'ready',
-        enabledRows: 155,
+        enabledRows: 156,
         barrierCalls: 1,
-        implementations: { real: 154, 'contract-double': 0, 's0-double': 1 },
+        implementations: { real: 155, 'contract-double': 0, 's0-double': 1 },
       })
       expect(run.of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
       expect(run.stderr).toEqual(['serve: stop requested: test: startup seen'])
