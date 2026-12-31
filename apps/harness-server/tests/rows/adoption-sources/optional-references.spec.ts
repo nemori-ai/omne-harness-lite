@@ -1,11 +1,14 @@
 // AG-77: a tool that a definition names and marks optional does not keep a session from being made; one without the mark does.
 import type { Context } from '@deepseek-ai/cordis'
-import { judgeAgentDefinition } from '@omne-harness/agent-contract'
+import { agentBodyContract, judgeAgentDefinition } from '@omne-harness/agent-contract'
+import { digestBytes, type PackageReader } from '@omne-harness/assets'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import { toolGenerationsKey, type ToolGenerations } from '@omne-harness/tool-cordis-contract/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
 import { AdoptionSourcesImpl } from '../../../src/rows/adoption-sources/sources.ts'
 import { contentDigest } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
+import { definitionEffectOf } from '../../../src/rows/agent-adoptions/definition-effect.ts'
 import { definitionEntry } from '../../../src/rows/agent-adoptions/entry.ts'
 import { unstartableAmong } from '../../../src/rows/agent-access/index.ts'
 import { toolBindingsRow } from '../../../src/rows/tool-bindings/index.ts'
@@ -57,7 +60,11 @@ async function adopting(
     name: 'adoption-source-probe',
     apply(ctx: Context) {
       if (held === 'nothing')
-        ctx.provide(assetCategoriesKey, { held: () => ({ kind: 'read', entries: [] }) } as never)
+        ctx.provide(assetCategoriesKey, {
+          held: () => ({ kind: 'read', entries: [] }),
+          official: () => [],
+          view: { lookup: () => agentBodyContract() },
+        } as never)
       const definition = brought('alpha', { references, attributes: [] })
       source = new AdoptionSourcesImpl(ctx, readingOf(deployed(definition)), reason => {
         reported.push(reason)
@@ -148,8 +155,38 @@ it('a definition is listed as one a session cannot be made with for a tool witho
   const why = await unstartableAmong(fixture.root, access.tenant, [
     { name: 'marked', references: [tool('Files'), tool('Fax', true)] },
     { name: 'plain', references: [tool('Files'), tool('Fax')] },
+    {
+      name: 'skilled',
+      references: [{ capability: { category: 'skill', name: 'gone' }, resident: true }],
+    },
   ])
   expect([...why]).toEqual([['plain', ABSENT]])
+})
+
+it('before it is published, a definition is told that a session goes without a tool marked optional, and cannot start without one that is not', async () => {
+  const { fixture } = await adopting([tool('Files')], { loaded: ['Files'], held: 'nothing' })
+  const text = (optional: boolean) =>
+    `---\nname: helper\nsummary: Helps.\nreferences:\n  - { category: tool, name: Fax, resident: true, optional: ${String(optional)} }\n---\nHelp.\n`
+  const { impact } = definitionEffectOf(fixture.root)
+  const told = async (optional: boolean) => {
+    const bytes = new TextEncoder().encode(text(optional))
+    const entry = { path: 'AGENT.md', bytes: bytes.byteLength, digest: digestBytes(bytes) }
+    const from: PackageReader = {
+      manifest: async () => ({ ok: { entries: [entry] } }),
+      open: async () => ({ ok: bytes }),
+    }
+    const tenant = tenantCodec.encode(access.tenant)
+    if (!tenant.ok) throw new Error('the tenant has no text')
+    const answer = await impact.of({
+      tenant: tenant.value,
+      capability: { category: 'AgentDefinition', name: 'helper' },
+      change: 'publish',
+      content: { kind: 'directory', from },
+    } as never)
+    return answer.kind === 'changes' ? answer.lines.at(-1)?.says : answer
+  }
+  expect(await told(true)).toContain('Fax is not there now: a session with it starts without it')
+  expect(await told(false)).toContain('Fax is not there now: a session with it cannot start')
 })
 
 it('a definition that writes nothing optional is what it was before there was such a mark, to the byte', async () => {

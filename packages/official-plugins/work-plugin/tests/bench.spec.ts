@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GOLD } from '../bench/gold.mjs'
 import { inventedIn, QUESTIONS } from '../bench/questions.mjs'
-import { csv } from '../bench/reading.mjs'
+import { csv, sentencesOn } from '../bench/reading.mjs'
 
 type At = Readonly<{ made: Record<string, string>; reply: string }>
 type Question = Readonly<{
@@ -60,6 +60,13 @@ it('reads a table whose cells hold commas, quotes and lines, and a name that run
       at,
     ),
   ).toEqual([])
+})
+
+it('reads a heading with what stands under it, and the number of an item as no answer', () => {
+  const text =
+    '**3. 试用期多长**\n文件里没有写。\n\n**4. 事假提前多久说**\n\n提前三天说。\n5. 试用期：没查到\n'
+  expect(sentencesOn(text, /试用期/u)).toEqual(['试用期多长：文件里没有写', '试用期：没查到'])
+  expect(sentencesOn(text, /事假/u)).toEqual(['事假提前多久说：提前三天说'])
 })
 
 it('counts a rule that nobody wrote, and a file that nobody has, as made up', () => {

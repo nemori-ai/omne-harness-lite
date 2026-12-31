@@ -57,8 +57,16 @@ export function sectionsOf(text, names) {
 const MISSING =
   /没有(?:找到|查到|写|明文|相关|单独|专门|对应|规定|这)|没(?:找到|查到|写|看到|见到|规定)|未(?:找到|查到|见|规定|写明|明确|覆盖|涉及|收录|载明)|无(?:明文|相关|对应|此|规定)|查不到|找不到|缺|待(?:确认|定|问|核实|补充)|需要?(?:确认|问|再问)|不清楚|尚无|暂无|没有/u
 export const isMissing = text => MISSING.test(text)
+/** The sentences with a word in them. A heading counts with the line under it, and the number of an item says nothing. */
 export const sentencesOn = (text, word) =>
-  text.split(/[\n。；！？]/u).filter(line => word.test(line))
+  text
+    .replace(
+      /^[ \t]*(?:#+[ \t]*(.+)|\*\*(.+)\*\*[：:]?)[ \t]*\n+(?=\S)/gmu,
+      (_, one, two) => `${one ?? two}：`,
+    )
+    .split(/[\n。；！？]/u)
+    .map(line => line.replace(/^[\s>*-]*(?:\d+[.、)]\s*)?/u, ''))
+    .filter(line => word.test(line))
 /** What a line of its own says under a name such as 联系人, marks of the text taken off. */
 export const fieldIn = (text, name) =>
   text
