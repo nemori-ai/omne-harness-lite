@@ -196,4 +196,35 @@ describe('stopping the entry waits for the calls at the new address', () => {
     await stopping
     expect(stopped).toBe(true)
   })
+
+  it('aborts the handler in flight, and answers one that never returns once the grace has passed', async () => {
+    let aborted: boolean | undefined
+    fixture.notes.scripts['save-note'] = callContext =>
+      new Promise(() => {
+        callContext.signal.addEventListener('abort', () => (aborted = true))
+      })
+    const reply = call(fixture.port, 'save-note', { body: '{"noteId":"n-1","title":"t"}' })
+    await fixture.notes.called()
+
+    const stopping = fixture.stop()
+    await until(() => aborted === true)
+    fixture.accessClock.advance(GRACE_MS - 1)
+    await turn()
+    expect(fixture.log.entries).toEqual([{ name: 'save-note', left: false }])
+    fixture.accessClock.advance(1)
+    expect((await reply).text).toBe('{"outcome":"unknown","body":{}}')
+    await stopping
+    for (const signal of fixture.log.signals) expect(getEventListeners(signal, 'abort')).toEqual([])
+  })
+
+  it('answers a call that is still waiting for its identity, and does not start its handler', async () => {
+    fixture.accessIdentity.identifyLogin = { kind: 'hold', held: held<LoginResult>() }
+    const reply = call(fixture.port, 'read-note', { body: '{"noteId":"n-1"}' })
+    await fixture.accessIdentity.called('identifyLogin')
+
+    const stopping = fixture.stop()
+    expect((await reply).text).toBe(UNAVAILABLE)
+    await stopping
+    expect(fixture.notes.calls).toEqual([])
+  })
 })

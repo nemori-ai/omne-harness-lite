@@ -533,8 +533,25 @@ function loginOf(
   }
 }
 
+/** The call also ends when the entry halts; what listens for that goes when the call leaves. */
+function haltedWith(entered: Entered, halt: AbortSignal): Entered {
+  const ended = new AbortController()
+  const abort = (): void => ended.abort()
+  const sources = [entered.signal, halt]
+  for (const source of sources) source.addEventListener('abort', abort)
+  if (sources.some(source => source.aborted)) abort()
+  return {
+    ...entered,
+    signal: ended.signal,
+    leave: () => {
+      for (const source of sources) source.removeEventListener('abort', abort)
+      entered.leave()
+    },
+  }
+}
+
 export type Pipeline = Readonly<{
-  handle: (req: IncomingMessage, res: ServerResponse) => Promise<void>
+  handle: (req: IncomingMessage, res: ServerResponse, halt: AbortSignal) => Promise<void>
   unitWatched: (unit: string) => boolean
   endUnitObservations: (unit: string) => void
   endObservations: () => Promise<void>
@@ -722,12 +739,17 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
     )
   }
 
-  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const admission = await admitFor(req, access, settings.loopback)
-    if (admission.kind === 'refused') {
-      diagnose(eventOf(admission.code, admission.path, admission.address, admission.by))
-      return refuse(res, admission)
+  async function handle(
+    req: IncomingMessage,
+    res: ServerResponse,
+    halt: AbortSignal,
+  ): Promise<void> {
+    const admitted = await admitFor(req, access, settings.loopback)
+    if (admitted.kind === 'refused') {
+      diagnose(eventOf(admitted.code, admitted.path, admitted.address, admitted.by))
+      return refuse(res, admitted)
     }
+    const admission = { ...admitted, entered: haltedWith(admitted.entered, halt) }
     const release = settings.slots.take(res)
     if (release === undefined) {
       diagnose(eventOf('access.busy', admission.address.path, admission.address))
@@ -749,9 +771,9 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
     unitWatched: hub.watched,
     endUnitObservations: unit => hub.endUnit(unit),
     endObservations: () => hub.endAll(),
-    async handle(req, res) {
+    async handle(req, res, halt) {
       try {
-        await handle(req, res)
+        await handle(req, res, halt)
       } catch (fault) {
         const target = req.url ?? ''
         const address = parseAddress(target)
