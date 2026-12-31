@@ -209,11 +209,11 @@ export class Domains {
     })
     this.line = new WriterLine(
       {
-        take: domain => this.takeFreeSlot(domain),
+        takeIfFree: domain => this.takeFreeSlot(domain),
         yieldAtRest: domain => this.leftAtRest(domain, this.full()),
-        claim: () => this.claimSeat(),
+        claimSeat: () => this.claimSeat(),
         longestAtWork: () => this.longestAtWork(),
-        takeBack: domain => void this.takeBackSeat(domain),
+        leaveOnceQuiet: domain => void this.takeBackSeat(domain),
         now: () => this.heldNow(),
       },
       { waitMs: config.lockWaitMs, minStayMs: rules.minStayMs },

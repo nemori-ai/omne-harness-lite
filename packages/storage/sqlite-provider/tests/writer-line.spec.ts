@@ -29,7 +29,7 @@ function slots(rules: Rules) {
   }
   const line = new WriterLine(
     {
-      take(domain) {
+      takeIfFree(domain) {
         if (used() >= SLOTS) return false
         open.set(domain, { ops: 1, since: now })
         seen.push(domain)
@@ -41,13 +41,13 @@ function slots(rules: Rules) {
           if (ops === 0 && !line.isLeaving(domain)) return goes(() => void open.delete(domain))
         return null
       },
-      claim: () => null,
+      claimSeat: () => null,
       longestAtWork() {
         if (!rules.marks) return null
         const [first] = [...open].sort(([, left], [, right]) => left.since - right.since)
         return first === undefined ? null : { domain: first[0], since: first[1].since }
       },
-      takeBack: leaveIfQuiet,
+      leaveOnceQuiet: leaveIfQuiet,
       now: () => now,
     },
     { waitMs: WAIT_MS, minStayMs: STAY_MS },

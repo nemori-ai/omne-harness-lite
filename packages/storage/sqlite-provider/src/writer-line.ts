@@ -1,15 +1,9 @@
-/** What a line for writers asks of the slots it waits on. */
 export type LineHooks = Readonly<{
-  /** Takes a slot for the domain if one is free now. */
-  take: (domain: string) => boolean
-  /** Has something at rest give its slot up for the domain; null when nothing rests. */
+  takeIfFree: (domain: string) => boolean
   yieldAtRest: (domain: string) => Promise<unknown> | null
-  /** Asks for the slot of a seat, which goes by its own rules; null when there is no seat. */
-  claim: () => Promise<void> | null
-  /** The writer at work that has stayed longest, and since when. */
+  claimSeat: () => Promise<void> | null
   longestAtWork: () => Readonly<{ domain: string; since: number }> | null
-  /** Closes the writer of a domain told to leave, once none of its operations is under way. */
-  takeBack: (domain: string) => void
+  leaveOnceQuiet: (domain: string) => void
   now: () => number
 }>
 
@@ -39,7 +33,7 @@ export class WriterLine {
   }
 
   take(domain: string): true | Promise<boolean> {
-    if (this.#waiting.length === 0 && this.#hooks.take(domain)) return true
+    if (this.#waiting.length === 0 && this.#hooks.takeIfFree(domain)) return true
     return new Promise(grant => {
       const timer = setTimeout(() => {
         this.#waiting.splice(this.#waiting.indexOf(waiter), 1)
@@ -55,23 +49,20 @@ export class WriterLine {
     return this.#leaving?.domain === domain
   }
 
-  /** The end of the writer of a domain told to leave. */
   gave(domain: string): Promise<void> {
     return this.#leaving?.domain === domain ? this.#leaving.gone.promise : Promise.resolve()
   }
 
-  /** The writer of the domain is gone, told to leave or not. */
   left(domain: string): void {
     if (this.#leaving?.domain !== domain) return
     this.#leaving.gone.resolve()
     this.#leaving = null
   }
 
-  /** Something may have come free or to rest: hands on what is free, and has room made for those still waiting. Told at
-   *  once whenever a slot comes free, so none is free while a domain waits. */
+  /** Told at once whenever a slot comes free or something comes to rest, so none is free while a domain waits. */
   wake(): void {
     let [head] = this.#waiting
-    while (head !== undefined && this.#hooks.take(head.domain)) {
+    while (head !== undefined && this.#hooks.takeIfFree(head.domain)) {
       this.#waiting.shift()
       clearTimeout(head.timer)
       head.grant(true)
@@ -100,7 +91,7 @@ export class WriterLine {
   /** Nothing rests: one writer at work starts nothing new, the one that stayed longest, once it stayed its least stay. */
   #press(): void {
     if (this.#leaving !== null || this.#claimed) return
-    const claimed = this.#hooks.claim()
+    const claimed = this.#hooks.claimSeat()
     if (claimed !== null) {
       this.#claimed = true
       void claimed.then(() => {
@@ -118,6 +109,6 @@ export class WriterLine {
       return void this.#recheck.unref()
     }
     this.#leaving = { domain: longest.domain, gone: Promise.withResolvers() }
-    this.#hooks.takeBack(longest.domain)
+    this.#hooks.leaveOnceQuiet(longest.domain)
   }
 }
