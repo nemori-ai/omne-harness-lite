@@ -2,7 +2,7 @@ import type { ReviewAnswer, ReviewFact, ReviewSubject } from '@omne-harness/auth
 import { writeJsonText } from '@omne-harness/json-text'
 import { describe, expect, it } from 'vitest'
 import type { ToolPermissionDecision } from '../../../src/rows/authorization/current-tool-permission.ts'
-import { reviewedBy, UNTOLD } from '../../../src/rows/authorization/reviewing.ts'
+import { reviewedBy, UNTOLD, whileServing } from '../../../src/rows/authorization/reviewing.ts'
 import { VERDICT_RELEASE } from '../../support/permission-release.ts'
 import { echoCall, toolsCall } from '../../entry/tool-call-support.ts'
 import { evidence, gate, world, type Setup } from './admission-world.ts'
@@ -166,6 +166,24 @@ describe('the one who looks', () => {
     )
     if (answer.kind !== 'reviewing') throw new Error(answer.kind)
     await expect(answer.settled).resolves.toBeUndefined()
+  })
+
+  it('is still looking for whoever asks while the server stops, whatever comes back meanwhile', async () => {
+    const asked: string[] = []
+    const answerOf = (before: boolean, after: boolean) => {
+      const stops = [before, after]
+      return whileServing(
+        () => stops.shift()!,
+        async () => {
+          asked.push(String(before))
+          return UNTOLD
+        },
+      )
+    }
+    expect(await answerOf(true, true)).toMatchObject({ kind: 'reviewing' })
+    expect(asked).toEqual([])
+    expect(await answerOf(false, true)).toMatchObject({ kind: 'reviewing' })
+    expect(await answerOf(false, false)).toBe(UNTOLD)
   })
 
   it('is told nothing of a call nobody can read, which is no review either', () => {

@@ -66,6 +66,18 @@ export async function reviewedBy(
   return kind === 'settled' && read.success ? read.data : UNREADABLE
 }
 
+const STILL: Reviewed = { kind: 'reviewing', settled: new Promise(() => {}) }
+
+/** A server that stops takes its rows away one by one: nothing is decided any more, and what came of a review is found again after the start. */
+export async function whileServing(
+  isStopping: () => boolean,
+  ask: () => Promise<Reviewed>,
+): Promise<Reviewed> {
+  if (isStopping()) return STILL
+  const answer = await ask()
+  return isStopping() ? STILL : answer
+}
+
 /** What the admission has to have an action looked at. */
 export type Reviewing = ToolCallReviewed &
   Readonly<{ ask(subject: ReviewSubject): Promise<Reviewed> }>
