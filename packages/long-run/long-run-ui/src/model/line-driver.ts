@@ -136,7 +136,6 @@ export class LineDriver {
     })
   }
 
-  /** Reads at each frame; when the frames end while somebody still listens, opens them again after a while. */
   async #watch(): Promise<void> {
     const controller = new AbortController()
     this.#watching = controller

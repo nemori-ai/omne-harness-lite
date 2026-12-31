@@ -56,7 +56,6 @@ const FIRST =
 const THEN =
   'Say what these became before you go on with the work: LongRun record, words: "new", with asks, changes, drops, reopens, answers, mended, or aside when there is nothing to do.'
 
-/** What to do about words and changes that have no outcome; null where there are none. */
 export function hintOf({ asks }: Pick<Book, 'asks'>, { items }: Pick<Stands, 'items'>) {
   if (items.length === 0) return null
   return asks.length === 0 ? FIRST : THEN
