@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { reviewName, type Reviews } from '@omne-harness/guardian'
+import { reviewName, type Reply, type Reviews } from '@omne-harness/guardian'
 import { answers, HOLD, LIMITS, PASS, raised, toldBy, world } from './world.ts'
 
 const notReviewed = (why: string) => ({ kind: 'not-reviewed', why })
@@ -42,6 +42,56 @@ describe('one review', () => {
     if (first.kind === 'reviewing') await first.settled
     expect(toldBy(await guardian.review(raised('1')))).toBe('reviewing')
     expect(w.asked).toHaveLength(2)
+  })
+
+  it('has less time for a connection that waits than for an action, and is not late before', async () => {
+    const to = (raising: string) =>
+      raised(raising, { doing: { kind: 'connection', to: 'a.example:443', running: 'curl a' } })
+    for (const [one, ms] of [
+      [raised('1'), LIMITS.actionMs],
+      [to('1'), LIMITS.connectionMs],
+    ] as const) {
+      const w = world()
+      const guardian = w.make()
+      await w.passes(70)
+      await guardian.review(one)
+      await w.passes(ms - 1)
+      expect(toldBy(await guardian.review(one))).toBe('reviewing')
+      await w.passes(1)
+      expect(toldBy(await guardian.review(one))).toEqual(notReviewed('time-ran-out'))
+    }
+  })
+
+  it('shows the model what was held before, by what it was, and nothing that was let through', async () => {
+    const w = world()
+    const guardian = w.make()
+    await guardian.review(raised('1'))
+    await w.says(PASS)
+    const push = { kind: 'call', tool: 'Shell', command: 'execute', arguments: { script: 'push' } }
+    await guardian.review(raised('2', { doing: push as never }))
+    await w.says(HOLD)
+    const to = { kind: 'connection', to: 'a.example:443', running: 'curl a' } as const
+    await guardian.review(raised('3', { doing: to }))
+    await w.says(HOLD)
+    await guardian.review(raised('4', { doing: { ...to, to: 'b.example:443' } }))
+    expect(w.asked.at(-1)?.state).toMatchObject({
+      held_before: ['连 a.example:443', 'Shell execute {"script":"push"}'],
+    })
+    expect(w.asked).toHaveLength(4)
+  })
+
+  it('says to the one who keeps the call that it was taken only once the outcome is kept', async () => {
+    const w = world()
+    const guardian = w.make()
+    await guardian.review(raised('1'))
+    const order: string[] = []
+    const taken = async () => {
+      order.push(String(toldBy(await guardian.review(raised('1'))) !== 'reviewing'))
+      throw new Error('the call is gone')
+    }
+    await w.says({ ...PASS, taken } as Reply)
+    expect(order).toEqual(['true'])
+    expect(w.warned).toEqual(['a review could not go on: the call is gone'])
   })
 
   it('takes the answer of a model no lower than what is known', async () => {
@@ -97,6 +147,11 @@ describe('what is not reviewed lets nothing through, and says which way it was',
   it.each([
     ['an answer of another shape', { kind: 'answered', answers: { risk: { choice: 'none' } } }],
     ['a refusal', { kind: 'answered', answers: { risk: { type: 'refusal' } } }],
+    ['only one of the two answers', { kind: 'answered', answers: { risk: { choice: 'low' } } }],
+    [
+      'the other one alone, and nothing for the first',
+      { kind: 'answered', answers: { risk: null, basis: { choice: 'explicit' } } },
+    ],
     ['no answers at all', { kind: 'answered', answers: null }],
   ] as const)('where the model gives %s', async (_what, reply) => {
     const w = world()
