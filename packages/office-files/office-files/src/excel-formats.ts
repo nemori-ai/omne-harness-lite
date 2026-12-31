@@ -1,0 +1,74 @@
+import type { OfficePackage } from './package.ts'
+import { attributeOf, readXml } from './xml.ts'
+
+export type NumberKind = 'plain' | 'date' | 'time' | 'date-time' | 'percent'
+
+const BUILT_IN: ReadonlyMap<number, NumberKind> = new Map([
+  ...[9, 10].map(id => [id, 'percent'] as const),
+  ...[14, 15, 16, 17, 27, 28, 29, 30, 31, 36, 50, 51, 52, 53, 54, 57, 58].map(
+    id => [id, 'date'] as const,
+  ),
+  ...[18, 19, 20, 21, 32, 33, 34, 35, 45, 46, 47, 55, 56].map(id => [id, 'time'] as const),
+  [22, 'date-time'],
+])
+
+/** What kind of number a format code writes: colors, quoted words and escaped characters say nothing of it. */
+export function kindOfFormat(code: string): NumberKind {
+  const bare = code
+    .replace(/"[^"]*"|\\.|_.|\*./gu, '')
+    .replace(/\[(?!h+\]|m+\]|s+\])[^\]]*\]/giu, '')
+    .split(';')[0]!
+    .toLowerCase()
+  const hasClock = /[hs]/u.test(bare)
+  const hasDay = /[yde]/u.test(bare.replace(/e[+-]/gu, '')) || (/m/u.test(bare) && !hasClock)
+  if (hasDay) return hasClock ? 'date-time' : 'date'
+  if (hasClock) return 'time'
+  return bare.includes('%') ? 'percent' : 'plain'
+}
+
+/** The kind of number each style of a workbook writes, by the index a cell names it with. */
+export function numberKinds(
+  pack: OfficePackage,
+  path: string | undefined,
+): (style: string | undefined) => NumberKind {
+  const codes = new Map<number, string>()
+  const kinds: NumberKind[] = []
+  let isInCells = false
+  const source = path === undefined ? undefined : pack.text(path)
+  if (source !== undefined)
+    readXml(source, {
+      open(tag) {
+        if (tag.name === 'numFmt')
+          codes.set(Number(attributeOf(tag, 'numFmtId')), attributeOf(tag, 'formatCode') ?? '')
+        if (tag.name === 'cellXfs') isInCells = true
+        if (tag.name !== 'xf' || !isInCells) return
+        const id = Number(attributeOf(tag, 'numFmtId') ?? 0)
+        const code = codes.get(id)
+        kinds.push(code === undefined ? (BUILT_IN.get(id) ?? 'plain') : kindOfFormat(code))
+      },
+      close(name) {
+        if (name === 'cellXfs') isInCells = false
+      },
+    })
+  return style => kinds[Number(style ?? 0)] ?? 'plain'
+}
+
+const DAY_MS = 86_400_000
+/** Day 0 of each of the two calendars a workbook may count in. The first holds a 29 February 1900 that never was. */
+const START = { 1900: Date.UTC(1899, 11, 30), 1904: Date.UTC(1904, 0, 1) }
+
+/** A stored number as a person sees it, where the number alone does not say it. */
+export function shownNumber(value: string, kind: NumberKind, calendar: 1900 | 1904): string {
+  const number = Number(value)
+  if (kind === 'plain' || value === '' || !Number.isFinite(number)) return value
+  if (kind === 'percent') return `${String(Number((number * 100).toPrecision(12)))}%`
+  const days = calendar === 1900 && number < 60 && kind !== 'time' ? number + 1 : number
+  const at = new Date(START[calendar] + Math.round(days * DAY_MS))
+  if (Number.isNaN(at.getTime()) || number < 0) return value
+  const [date, clock] = at
+    .toISOString()
+    .replace(/\.\d+Z$/u, '')
+    .split('T') as [string, string]
+  if (kind === 'time') return number < 1 ? clock : `${String(Number(number.toPrecision(12)))} days`
+  return kind === 'date' && clock === '00:00:00' ? date : `${date} ${clock}`
+}
