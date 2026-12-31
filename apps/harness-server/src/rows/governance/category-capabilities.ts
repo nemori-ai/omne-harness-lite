@@ -39,6 +39,7 @@ import {
 } from './tool-installation.ts'
 import { installOrganizationSource } from './tool-installation-source.ts'
 import type { GovernedToolSettings } from './tool-settings-rebase.ts'
+import { unendedAgain } from './unended-again.ts'
 
 export const MAX_SCOPE_LEASES = 128
 
@@ -491,7 +492,12 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     const wanted = namedBy(templates, read)
     wakes.settle(named => stateAmong(wanted, named, judgement()).kind !== 'pending')
   }
-  const followed = () => follow().then(wake)
+  const retry = unendedAgain(() => schedule())
+  async function followed() {
+    retry.began()
+    retry.ended(await follow())
+    await wake()
+  }
 
   const registering = registrations(options, released, (capability, contribution) => {
     leased.set(keyOf(capability), { capability, contribution })
@@ -510,21 +516,43 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     ])
   }
 
-  async function follow() {
-    if (closed) return
+  /** Whether it declared what the tenant holds now; there is nothing to do once closed. */
+  async function follow(): Promise<boolean> {
+    if (closed) return true
     const read = await heldBy(options)
-    if (closed) return
-    if (read === undefined) return options.warn(UNREADABLE)
-    declare((desired = namedBy(templates, read)))
-    judged = new Set(desired.map(keyOf))
-  }
-
-  async function reconcile(current: Opened): Promise<ToolInstallationResult> {
-    const read = await heldBy(options)
+    if (closed) return true
     if (read === undefined) {
       options.warn(UNREADABLE)
-      return adoptLeased(options, leased, current, new Set(desired.map(keyOf)))
+      return false
     }
+    declare((desired = namedBy(templates, read)))
+    judged = new Set(desired.map(keyOf))
+    return true
+  }
+
+  /** One reconciliation. It came to its end when what is held was read, every registration is known and the collection
+   * is adopted; otherwise a capability may stay pending, so it is brought back with nobody asking. */
+  async function reconcile(current: Opened): Promise<ToolInstallationResult> {
+    retry.began()
+    let whole = false
+    try {
+      const read = await heldBy(options)
+      const result = await (read === undefined
+        ? keepDesired(current)
+        : reconcileOnto(current, read))
+      whole = read !== undefined && result.kind === 'installed' && registering.unknown().size === 0
+      return result
+    } finally {
+      retry.ended(whole)
+    }
+  }
+
+  function keepDesired(current: Opened) {
+    options.warn(UNREADABLE)
+    return adoptLeased(options, leased, current, new Set(desired.map(keyOf)))
+  }
+
+  async function reconcileOnto(current: Opened, read: readonly GovernedCategoryCapability[]) {
     const wanted = namedBy(templates, read)
     const budget = Math.max(0, MAX_SCOPE_LEASES - current.tools.length)
     const within = wanted.slice(0, budget)
@@ -602,6 +630,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     settled: () => running,
     close() {
       closed = true
+      retry.close()
       for (const withdraw of declared) withdraw()
       declared = []
       wakes.settle(() => true)
