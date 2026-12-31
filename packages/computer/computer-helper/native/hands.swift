@@ -537,11 +537,14 @@ struct Hand {
   mutating func enter(_ field: AXUIElement, _ aim: Aim, web: Bool) throws {
     if web {
       let place = try middle(of: field, in: aim)
+      let isMarked = try marks(field)
       try go()
       sent = true
       aim.mouse(.leftMouseDown, at: place, count: 1, flags: [])
       usleep(12_000)
       aim.mouse(.leftMouseUp, at: place, count: 1, flags: [])
+      // One that comes later than what is chosen next would put the letters where it fell.
+      if isMarked { _ = try until(1_000) { try chosen(in: field)?.length == 0 } }
     } else if try !focused(field) {
       acts()
       AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
@@ -552,13 +555,21 @@ struct Hand {
     }
     throw Unable.notTheKeyWindow
   }
+  /// A press goes to a page another way than what is asked of it, and either may come first. With all of the text chosen before
+  /// it, that nothing is chosen any more says that the press was there. Whether all of it is chosen now: an empty one has nothing.
+  private func marks(_ field: AXUIElement) throws -> Bool {
+    let length = try text(field, kAXValueAttribute)?.utf16.count ?? 0
+    guard length > 0, try focused(field) || hasFocus(field) else { return false }
+    return (try? choose(field, NSRange(location: 0, length: length))) != nil
+  }
+  private func chosen(in field: AXUIElement) throws -> NSRange? {
+    var now = CFRange()
+    guard let told = try attribute(field, kAXSelectedTextRangeAttribute), AXValueGetValue(told as! AXValue, .cfRange, &now) else { return nil }
+    return NSRange(location: now.location, length: now.length)
+  }
   /// What is chosen is what the first key replaces, so it is read back before that key.
   func choose(_ field: AXUIElement, _ part: NSRange) throws {
-    func isChosen(_ part: NSRange) throws -> Bool {
-      var now = CFRange(location: -1, length: -1)
-      if let told = try attribute(field, kAXSelectedTextRangeAttribute) { AXValueGetValue(told as! AXValue, .cfRange, &now) }
-      return now.location == part.location && now.length == part.length
-    }
+    func isChosen(_ part: NSRange) throws -> Bool { try chosen(in: field) == part }
     func asks(_ part: NSRange) throws {
       var range = CFRange(location: part.location, length: part.length)
       if let value = AXValueCreate(.cfRange, &range) {
