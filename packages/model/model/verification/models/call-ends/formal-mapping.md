@@ -103,7 +103,7 @@
 | 崩溃与启动扫描（`Crash`、`Scan`） | `model-host-local` 的 `src/plugins/runtime.ts`：启动时按租户扫描，没收场的经宿主的 `schedule` 叫醒驱动，已收场的重新交回；发行应用 `src/rows/model-host/index.ts` 的 `startScan` 给扫描来源，`src/rows/model-records/index.ts` 让本运行凭状态锁接手上一个进程的调用（`createModelInitialRun` 的 `adopt`） | `model-host-local` 的 `tests/runtime-push.spec.ts`（重启后驱动没收场的、只受理就死掉的）；`tests/initial-execution.spec.ts` 的接手；发行应用的 `tests/rows/model-host/restart.spec.ts` |
 | 失联收场（`RuntimeLost`） | `src/driver.ts` 的 `resumeStage`：本进程第一次驱动、最后一次发出物化过而没结束的，以 `runtime-lost` 收场，不再发；`src/commands/judge.ts` 的 `runtimeLost` 与 `src/commands/state.ts` 的 `loseLatest`：这一次收场同时给这次发出记终止、开着的窗口按未证明闭合 | `tests/runtime-restart.spec.ts`；发行应用的 `tests/rows/model-host/restart.spec.ts` |
 | 行读不出时停下（`Unreadable`） | `model-storage-sql` 的 `src/reads.ts` 答 `invalid`、字段 `STORED_ROW`；`verdictOf` 归为确定拒绝，宿主不再唤醒；`model-host-local` 的 `src/plugins/push-again.ts` 对读不出的调用不再安排唤醒 | `model-storage-sql` 的 `tests/unreadable-row.spec.ts`；`model-host-local` 的 `tests/runtime-contact.spec.ts` |
-| 准备抛异常（`Throw`） | `src/send/attempt.ts` 的 `threw`：放掉资源、计一次，答不可用；抛满 `prepareAttempts` 次走确定拒绝那条路，写未发出与失败终止 | `tests/send-prepare-throws.spec.ts`；`model-host-local` 的 `tests/runtime-push-again.spec.ts` |
+| 准备抛异常（`Throw`） | `src/send/attempt.ts` 的 `threw`：放掉资源、计一次，答不可用；`stop` 让计数留到这次发出收场或被驱动放下；抛满 `prepareAttempts` 次走确定拒绝那条路，写未发出与失败终止 | `tests/send-prepare-throws.spec.ts`；`model-host-local` 的 `tests/runtime-push-again.spec.ts` |
 | 答失联（`Ask`） | `src/contact.ts`：记录读不出、活体里没有、判断来源给出证据时答 `lost` | `tests/runtime-contact.spec.ts` |
 
 ## 6. 模型不覆盖的
@@ -111,6 +111,7 @@
 - 执行被别的实例接管（`verdictOf` 答 `superseded`）。那时这个 driver 不写终局，收场归接手的实例。由用例守。
 - 扫描读不到某个租户。模型里扫描总能读到调用；读不到的租户整个留到下一轮，由宿主的间隔保证。
 - 一次启动之内的扫描次序与并发。模型里只有一个调用。
+- 准备时依赖自己答不可用。它不计数，也不改 `throws`，在模型里是不动的一步；夹在两次抛出之间不清计数由 `tests/send-prepare-throws.spec.ts` 守。
 - 策略答「未决」。模型里策略每次都给出停止、再发或答不了。
 - 读不出的那次调用占着的租户份额，与它在上游还在跑的那次发出。
 - 存储写入的大小。收场写入不被容量或单行大小拒绝，由存储布局保证，不在本模型里。

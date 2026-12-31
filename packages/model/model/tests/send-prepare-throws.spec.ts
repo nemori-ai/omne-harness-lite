@@ -15,8 +15,11 @@ const ATTEMPTS = 3
 type Stage = 'acquire' | 'prepare' | 'materialize'
 type Fault = () => ModelFailure | null
 
-/** A call whose send fails at one stage: `fault` throws, or gives a failure to answer with, or null to go on. */
-async function failing(stage: Stage, fault: Fault) {
+/**
+ * A call whose send fails at one stage: `fault` throws, or gives a failure to answer with, or null to go on.
+ * When `outdated`, the store answers the write of a prepared request with a conflict.
+ */
+async function failing(stage: Stage, fault: Fault, outdated = false) {
   const f = await sendFixture()
   const [evidence] = f.options.evidence
   if (evidence === undefined) throw new Error('missing evidence adapter')
@@ -59,7 +62,19 @@ async function failing(stage: Stage, fault: Fault) {
     sends: [],
     sending: { credentials: f.credentials, sources: [f.source] },
   })
-  const send = assembly.controls.send.createSender({ resources, prepareAttempts: ATTEMPTS })
+  const stored = assembly.dependencies.commands
+  const send = assembly.controls.send.createSender({
+    resources,
+    prepareAttempts: ATTEMPTS,
+    commands: {
+      ...stored,
+      async recordMaterialization(input) {
+        if (!outdated) return stored.recordMaterialization(input)
+        const { operation, expected: revision } = input
+        return { failure: { kind: 'conflict', operation, revision } }
+      },
+    },
+  })
   const retry = createDefaultRetryPolicy<typeof f.principal>({
     adoption: f.request.retryPolicy,
     policy: { maxAttempts: 8, maxElapsedMs: 600_000, delaysMs: [1], jitter: 0 },
@@ -84,6 +99,8 @@ async function failing(stage: Stage, fault: Fault) {
     dispatches: async () => unbox(await commands.dispatches(f.admit)),
   }
 }
+
+const AWAY: ModelFailure = { kind: 'unavailable', dependency: 'media', diagnostic: 'away' }
 
 const thrown = (): never => {
   throw new RangeError(`Invalid count value: ${CANARY}\n    at ${CANARY} (secret.ts:1:2)`)
@@ -130,9 +147,7 @@ it.each(['acquire', 'prepare', 'materialize'] as const)(
   'a dependency that says at %s that it is not there is waited for, however often, and the call completes',
   async stage => {
     let away = 2 * ATTEMPTS
-    const w = await failing(stage, () =>
-      away-- > 0 ? { kind: 'unavailable', dependency: 'media', diagnostic: 'away' } : null,
-    )
+    const w = await failing(stage, () => (away-- > 0 ? AWAY : null))
     for (let tries = 0; tries < 2 * ATTEMPTS; tries += 1)
       expect(await w.drive()).toMatchObject({ failure: { dependency: 'media' } })
     await w.drive()
@@ -140,6 +155,41 @@ it.each(['acquire', 'prepare', 'materialize'] as const)(
     expect(w.f.counts()).toMatchObject({ starts: 1 })
   },
 )
+
+it.each(['acquire', 'prepare', 'materialize'] as const)(
+  'a dependency that is not there at %s between two throws does not give the send new tries',
+  async stage => {
+    const faults = [thrown, () => AWAY, thrown, () => AWAY, () => AWAY, thrown]
+    const w = await failing(stage, () => faults.shift()?.() ?? null)
+    while (faults.length > 1) expect(await w.drive()).toHaveProperty('failure')
+    expect(await w.state()).not.toMatchObject({ phase: 'settled' })
+    expect(await w.drive()).toEqual({ ok: undefined })
+    expect(await w.state()).toMatchObject({
+      phase: 'settled',
+      settlement: { termination: { kind: 'failed', fault: { cause: 'unclassified' } } },
+    })
+    expect(w.f.counts()).toMatchObject({ starts: 0 })
+  },
+)
+
+it('a prepared request that the store finds outdated does not give the send new tries', async () => {
+  const faults = [thrown, () => null, thrown, () => null, thrown]
+  const w = await failing('materialize', () => faults.shift()?.() ?? null, true)
+  while (faults.length > 1) expect(await w.drive()).toHaveProperty('failure')
+  expect(await w.drive()).toEqual({ ok: undefined })
+  expect(await w.state()).toMatchObject({ phase: 'settled' })
+})
+
+it('a send that also fails to give its resources back has the same number of tries', async () => {
+  const w = await failing('materialize', thrown)
+  w.f.releaseFailures.add('resource')
+  for (let tries = 1; tries < ATTEMPTS; tries += 1)
+    expect(await w.drive()).toMatchObject({
+      failure: { kind: 'unavailable', diagnostic: 'resource-release-failed' },
+    })
+  expect(await w.drive()).toEqual({ ok: undefined })
+  expect(await w.state()).toMatchObject({ phase: 'settled' })
+})
 
 it('a fault that passes within the tries does not end the call', async () => {
   let throws = ATTEMPTS - 1

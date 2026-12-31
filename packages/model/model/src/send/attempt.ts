@@ -392,14 +392,13 @@ export function createAttemptRunner<P>(
     failure: ModelFailure,
     unreleased: ModelFailure = unavailable('model-send', 'resource-release-failed'),
   ): Promise<SendResult> {
-    try {
-      await attempt.lifetime.close()
-    } catch {
-      attempt.stage = { kind: 'unknown', diagnostic: 'resource-release-failed' }
-      return refused(unreleased)
-    }
-    attempts.delete(id)
-    return refused(failure)
+    const released = await attempt.lifetime.close().then(
+      () => true,
+      () => false,
+    )
+    const countsOn = attempt.stage.kind === 'acquire' && attempt.threw > 0
+    if (!countsOn) attempts.delete(id)
+    return refused(released ? failure : unreleased)
   }
   function resolveCredential(
     attempt: SendAttempt<P>,
@@ -530,8 +529,10 @@ export function createAttemptRunner<P>(
     const result = await write(attempt, entry.write)
     if (result.kind === 'unconfirmed')
       return { kind: 'complete', result: unknown(attempt, 'materialization-commit-unknown') }
-    if (result.kind === 'rejected')
+    if (result.kind === 'rejected') {
+      attempt.stage = { kind: 'acquire' }
       return { kind: 'complete', result: stop(id, attempt, result.failure) }
+    }
     attempt.stage = { kind: 'start', revision: result.value.revision }
     return { kind: 'continue' }
   }
@@ -692,9 +693,7 @@ export function createAttemptRunner<P>(
   async function threw(id: string, attempt: SendAttempt<P>, thrown: unknown): Promise<Progress> {
     const { failure, fault } = prepareThrew(attempt, thrown, options.prepareAttempts)
     if (fault !== undefined) return refuse(attempt, { kind: 'refused', failure, fault })
-    const result = await stop(id, attempt, failure)
-    if (attempt.threw > 0) attempts.set(id, attempt)
-    return { kind: 'complete', result }
+    return { kind: 'complete', result: await stop(id, attempt, failure) }
   }
   async function failed(id: string, attempt: SendAttempt<P>): Promise<Completion> {
     // A coordinator exception can occur after calling start. Never retry that stage.
