@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { releasePlugins as cordis } from '../support/release-plugins.ts'
+import { RELEASE_ROWS } from '../support/release-rows.ts'
 import {
   createSessionProviderRow,
   type SessionProviderArrival,
@@ -190,7 +191,7 @@ describe('R9 release tree, in process: the principal that reaches the Session fa
     expect(run.of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
     expect(run.of('startup-result')[0]).toMatchObject({
       accepting: true,
-      implementations: { real: 156, 'contract-double': 0, 's0-double': 1 },
+      implementations: RELEASE_ROWS,
     })
     const LET_THROUGH = { access: 'allowed', subject: { kind: 'member', actor: 'server-entry' } }
     const of = (kind: string) => value.entries.filter(entry => entry.kind === kind)
