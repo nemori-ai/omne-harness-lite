@@ -5,7 +5,6 @@ export type ExchangeEvent =
   | Readonly<{ kind: 'colleague'; addressed: boolean; brief: boolean }>
   | Readonly<{ kind: 'person-speaks' }>
   | Readonly<{ kind: 'take-over' }>
-  /** `gone`: what it was stopped for is no more. */
   | Readonly<{ kind: 'hand-back'; brief: boolean; gone: boolean }>
   | Readonly<{ kind: 'stop'; why: StopReason }>
   | Readonly<{ kind: 'brief-gone' }>
@@ -43,7 +42,6 @@ const barred = (why: Barred): Step => ({ kind: 'barred', why })
 
 /** Words that did not reach the session that answers. */
 export const hasWaiting = ({ heard, given, noted }: Exchange): boolean => noted || given < heard
-/** Words nobody answered yet, wherever they are. */
 const isOwed = (now: Exchange): boolean => hasWaiting(now) || now.answered < now.heard
 
 function colleague(

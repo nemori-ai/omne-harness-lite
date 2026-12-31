@@ -9,7 +9,6 @@ import { createNames } from './names.ts'
 const OVERLAP_S = 60
 const PAGE = 200
 const PAGES = 10
-/** The library waits this long for a pong, and so long, times how often it failed, before it links again. */
 const PONG_MS = 5_000
 /** Its own waits grow without end; after a night without a network it would come back hours late. */
 const AGAIN = { forever: true, factor: 1.5, minTimeout: 1_000, maxTimeout: 30_000 } as const
@@ -108,7 +107,6 @@ export async function linkTo(on: On): Promise<ImLink> {
         after = read.response_metadata?.next_cursor || undefined
         if (after === undefined) break
       }
-      // A thread always comes with the message it hangs on, however old that one is.
       const since = found.filter(({ ts = '0' }) => Number(ts) > Number(oldest))
       for (const event of since.toSorted((a, b) => Number(a.ts) - Number(b.ts)))
         yield { channel, event }

@@ -173,7 +173,11 @@ describe('what is sent', () => {
     const input = sending(access(), slack.room('huadong'))
     await slack.close()
     open.length = 0
-    expect(await provider.send(input)).toEqual({ kind: 'refused', reason: 'unreachable' })
+    expect(await provider.send(input)).toEqual({
+      kind: 'refused',
+      reason: 'unreachable',
+      gone: false,
+    })
   })
 })
 

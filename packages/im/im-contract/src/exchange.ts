@@ -2,7 +2,6 @@ import type { Heard, Place } from './heard.ts'
 
 export type ExchangeState = 'talking' | 'taken' | 'stopped' | 'over'
 export type StopReason = 'no-brief' | 'removed' | 'too-many' | 'archived' | 'asked'
-/** Who answers: a session of its own that `im` opened, or the session the person works in. */
 export type HomeKind = 'reply' | 'work'
 export type Home = Readonly<{ kind: HomeKind; session: string | null }>
 
@@ -11,20 +10,17 @@ export type Exchange = Readonly<{
   id: string
   account: string
   place: Place
-  /** The one it is with, in private. */
   with: Readonly<{ id: string; name: string }> | null
-  /** Where the platform puts what belongs together; null until there is one. */
   topic: string | null
   state: ExchangeState
   why: StopReason | null
   home: Home | null
-  /** The number of the last word taken down. */
   heard: number
   /** The number of the last word handed to the session that answers. */
   given: number
+  batch: number
   /** The number of the last word there was when the assistant last spoke, or was told that nothing is owed. */
   answered: number
-  /** Up to which word a batch is being handed over; null: none is. */
   handing: number | null
   /** Words came while the person talked themselves, and wait for the hand-back. */
   noted: boolean
@@ -32,7 +28,6 @@ export type Exchange = Readonly<{
   /** It goes on from words fetched too late: until the next new word it may only be drafted. */
   onlyDrafts: boolean
   introduced: boolean
-  /** When the messages of the last hour went out. */
   sentAt: readonly string[]
   lastAt: string
   version: number

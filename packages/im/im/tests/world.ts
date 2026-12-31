@@ -1,0 +1,238 @@
+import type { Heard, ImProvider, SendAnswer } from '@omne-harness/im-contract'
+import { createIm, type Deps, type Im, type ImLimits, type Owed } from '../src/index.ts'
+import { createMemoryStore } from './memory.ts'
+
+export const LIMITS: ImLimits = {
+  gatherMs: 1_500,
+  gather: 20,
+  quietMs: 7 * 86_400_000,
+  lateMs: 7_200_000,
+  hourly: 20,
+  looks: 5,
+  lookMs: 1_000,
+  waitMs: 60_000,
+  givenUpMs: 60_000,
+  keptMs: 14 * 86_400_000,
+}
+export const TENANT = 't'
+export const GROUP = { id: 'g', name: '华东', kind: 'group' } as const
+export type Posted = Readonly<{
+  id: string
+  mark: string
+  place: string
+  topic: string | null
+  text: string
+}>
+type Fault = 'answer-lost' | 'post-lost' | 'too-soon' | 'refused' | 'gone'
+/** The process fell: whatever it was doing never comes back. */
+export class Fell extends Error {}
+const never = <T>(): Promise<T> => new Promise<T>(() => {})
+
+/** Everything outside a register, kept while the register falls and is made anew: the storage, the platform, the sessions and the clock. */
+export function createWorld(limits: Partial<ImLimits> = {}) {
+  const store = createMemoryStore()
+  const posted: Posted[] = []
+  const faults: Fault[] = []
+  const inbox = new Map<string, Readonly<{ session: string; text: string; about: string }>>()
+  const unread = new Set<string>()
+  const archived = new Set<string>()
+  const told = new Map<string, Owed>()
+  let now = Date.parse('2027-01-01T01:00:00.000Z')
+  let marks = 0
+  let fallsAt: number | null = null
+  let steps = 0
+  let fell: (() => void) | null = null
+  const flags = {
+    hidesMarks: false,
+    noHistory: false,
+    brief: false,
+    noAccount: false,
+    collides: false,
+    mayLeave: true,
+    talksAway: false,
+  }
+  const hooks = { waits: (): Promise<unknown> => Promise.resolve() }
+
+  const provider: ImProvider = {
+    about: {
+      hearsUnaddressed: true,
+      topics: true,
+      history: true,
+      startsTalks: true,
+      buttons: false,
+      speaksAs: 'assistant',
+      maxChars: 200,
+      carriesId: true,
+    },
+    check: () =>
+      Promise.resolve({ kind: 'ready', self: { id: 'bot', name: 'bot', bot: 'b', team: null } }),
+    connect: () => Promise.resolve({ close: () => Promise.resolve() }),
+    async send({ id: mark, text, to }): Promise<SendAnswer> {
+      const fault = faults.shift()
+      if (fault === 'too-soon') return { kind: 'too-soon', afterMs: 3_000 }
+      if (fault === 'refused') return { kind: 'refused', reason: 'not allowed', gone: false }
+      if (fault === 'gone') return { kind: 'refused', reason: 'not there', gone: true }
+      if (fault === 'post-lost') return { kind: 'unknown', reason: 'no answer' }
+      const place = to.place?.id ?? `dm-${to.person ?? ''}`
+      const id = `own-${String(posted.length + 1)}`
+      const topic = to.place?.kind === 'group' ? (to.topic ?? id) : null
+      posted.push({ id, mark, place, topic, text })
+      return fault === 'answer-lost'
+        ? { kind: 'unknown', reason: 'no answer' }
+        : { kind: 'sent', id, place, topic }
+    },
+    find({ id: mark, text, byText }) {
+      if (flags.noHistory) return Promise.resolve({ kind: 'cannot' })
+      const found = posted.find(each =>
+        byText ? each.text === text : !flags.hidesMarks && each.mark === mark,
+      )
+      return Promise.resolve(
+        found === undefined
+          ? { kind: 'not-there' }
+          : { kind: 'found', id: found.id, place: found.place, topic: found.topic },
+      )
+    },
+    history: () => Promise.resolve({ kind: 'read', messages: [], more: null }),
+    people: () => Promise.resolve({ kind: 'read', people: [], groups: [] }),
+  }
+
+  /** One register in one process. What it does outside itself is a step, and the process can fall before or after each. */
+  function starts(): Im {
+    let isDead = false
+    const step =
+      <A extends unknown[], T>(does: (...args: A) => Promise<T>) =>
+      async (...args: A): Promise<T> => {
+        if (isDead) return never<T>()
+        const at = (steps += 1)
+        const falls = (): Promise<T> => {
+          isDead = true
+          fell?.()
+          return never<T>()
+        }
+        if (fallsAt === 2 * at - 1) return falls()
+        const answer = await does(...args)
+        return fallsAt === 2 * at ? falls() : answer
+      }
+    const account = { account: 'a', platform: 'p', options: {}, keys: {}, person: '王宁' }
+    const deps: Deps = {
+      store: { ...store, write: step(store.write) },
+      talks: {
+        say: step(async (_tenant, { session, request, text, about }) => {
+          if (flags.talksAway) return 'unknown'
+          if (archived.has(session)) return 'gone'
+          if (!inbox.has(request)) {
+            inbox.set(request, { session, text, about })
+            unread.add(request)
+          }
+          return 'sent'
+        }),
+        unread: (_tenant, _session, requests) =>
+          Promise.resolve({ kind: 'read', value: requests.some(request => unread.has(request)) }),
+        stands: (_tenant, session) =>
+          Promise.resolve({ kind: 'read', value: archived.has(session) ? 'archived' : 'open' }),
+      },
+      accounts: {
+        inUse: () =>
+          Promise.resolve({
+            kind: 'read',
+            value: flags.noAccount
+              ? []
+              : flags.collides
+                ? [account, { ...account, account: 'b' }]
+                : [account],
+          }),
+      },
+      providers: { of: () => ({ ...provider, send: step(provider.send) }) },
+      briefs: { covers: () => Promise.resolve({ kind: 'read', value: flags.brief }) },
+      notices: {
+        tell: step((_tenant: string, owed: Owed) => {
+          told.set(owed.id, owed)
+          return Promise.resolve('settled' as const)
+        }),
+      },
+      changes: { changed: () => {} },
+      mayLeave: () =>
+        flags.mayLeave ? Promise.resolve() : Promise.reject(new Error('nothing may leave')),
+      clock: {
+        now: () => new Date(now).toISOString(),
+        async wait(ms) {
+          now += ms
+          await hooks.waits()
+        },
+      },
+      mark: () => `mark-${String((marks += 1))}`,
+      wake: () => {},
+      limits: { ...LIMITS, ...limits },
+    }
+    return createIm(deps)
+  }
+
+  const world = {
+    store,
+    posted,
+    faults,
+    flags,
+    told,
+    archived,
+    inbox,
+    hooks,
+    starts,
+    now: () => new Date(now).toISOString(),
+    passes(ms: number) {
+      now += ms
+    },
+    steps: () => steps,
+    fallsAt(step: number | null) {
+      steps = 0
+      fallsAt = step
+    },
+    /** Runs until it is through or the process falls. */
+    async runs<T>(work: () => Promise<T>): Promise<T | Fell> {
+      const fall = new Promise<Fell>(resolve => {
+        fell = () => resolve(new Fell())
+      })
+      return Promise.race([work(), fall])
+    },
+    /** Does what is due, as time goes on, until nothing is owed any more. */
+    async settles(im: Im, ms = 600_000): Promise<void> {
+      const end = now + ms
+      while (now < end) {
+        await im.reconcile(TENANT)
+        now += 1_000
+      }
+    },
+    /** The session reads what came in: from now on what it writes is written after that. */
+    reads: () => unread.clear(),
+    textsTo: (session: string) =>
+      [...inbox.values()].filter(each => each.session === session).map(({ text }) => text),
+  }
+  return world
+}
+export type World = ReturnType<typeof createWorld>
+
+let count = 0
+export const heardOf = (world: World, text: string, more: Partial<Heard> = {}): Heard => ({
+  id: `h-${String((count += 1))}`,
+  kind: 'said',
+  of: null,
+  place: GROUP,
+  topic: null,
+  quotes: null,
+  from: { id: 'li', name: '小李', kind: 'colleague' },
+  addressed: 'no',
+  text,
+  files: [],
+  at: world.now(),
+  ...more,
+})
+const ON = {
+  use: { account: 'a', platform: 'p', options: {}, keys: {}, person: '王宁' },
+  self: 'bot',
+  asPerson: false,
+}
+export const hears = (im: Im, heard: Heard) => im.hearing.taken(TENANT, ON, heard, null)
+/** The colleague a private talk is with, and what they say in it. */
+export const inPrivate = (id: string, name = id): Partial<Heard> => ({
+  place: { id: `dm-${id}`, name, kind: 'private' },
+  from: { id, name, kind: 'colleague' },
+})

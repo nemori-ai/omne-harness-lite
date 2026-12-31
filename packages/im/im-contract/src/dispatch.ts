@@ -5,25 +5,22 @@ import { stepOf, type Step } from './step.ts'
 export type DispatchInput = Readonly<{
   heard: Heard
   speaker: SpeaksAs
-  /** It was fetched after a time away longer than the person lets pass. */
   late: boolean
-  /** It was taken down before, or the assistant wrote it. */
   known: 'seen' | 'own' | null
   /** What private words can be besides words: a code to bind an account with, or the answer to a card. */
   word: 'binding' | 'card' | null
   exchange: Exchange | null
-  /** Whether what the person wrote down covers this group or this colleague. */
   brief: boolean
   /** What the exchange was stopped for is no more. */
   gone: boolean
   /** The account the assistant hears with is the person's own. */
   asPerson: boolean
 }>
-/** What the person is told when nobody answers a colleague; a word of their own is answered by pointing at the application. */
 export type Tell = 'no-brief' | 'late' | 'self-spoke'
 export type Dispatch =
   | Readonly<{ kind: 'ignore'; why: 'seen' | 'own' | 'bot' | 'not-ours' }>
-  | Readonly<{ kind: 'binding' | 'card' }>
+  | Readonly<{ kind: 'binding' }>
+  | Readonly<{ kind: 'card' }>
   /** It is a change of a message that was handed over, or that still waits to be. */
   | Readonly<{ kind: 'change' }>
   | Readonly<{ kind: 'exchange'; step: Exclude<Step, { kind: 'barred' }> }>
@@ -35,7 +32,6 @@ const ignore = (why: Extract<Dispatch, { kind: 'ignore' }>['why']): Dispatch => 
   why,
 })
 
-/** The word as an event of the exchange it is in. */
 function inExchange(input: DispatchInput, exchange: Exchange): Dispatch {
   const { heard, speaker, brief } = input
   const isAsked = heard.addressed === 'yes' || heard.place.kind === 'private'

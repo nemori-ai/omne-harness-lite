@@ -1,0 +1,302 @@
+import type { Exchange } from '@omne-harness/im-contract'
+import { opened } from './hearing.ts'
+import type { Owed, Sending, Word } from './records.ts'
+import type { WriteCommand } from './command.ts'
+import type { ImStore } from './store.ts'
+
+const AT = '2027-01-01T00:00:00.000Z'
+const LATER = '2027-01-02T00:00:00.000Z'
+export const exchangeOf = (id: string, more: Partial<Exchange> = {}): Exchange => ({
+  ...opened(id, 'a', {
+    place: { id: 'g', name: 'g', kind: 'group' },
+    topic: null,
+    from: { id: 'u', name: 'u' },
+    at: AT,
+  }),
+  home: { kind: 'work', session: 's' },
+  ...more,
+})
+export const wordOf = (
+  id: string,
+  exchange: string,
+  no: number,
+  more: Partial<Word> = {},
+): Word => ({
+  id,
+  account: 'a',
+  exchange,
+  no,
+  kind: 'said',
+  of: null,
+  from: { id: 'u', name: 'u' },
+  own: false,
+  meanwhile: false,
+  text: id,
+  files: [],
+  at: AT,
+  ...more,
+})
+export const sendingOf = (id: string, exchange: string, more: Partial<Sending> = {}): Sending => ({
+  id,
+  mark: `m-${id}`,
+  account: 'a',
+  exchange,
+  session: 's',
+  state: 'sending',
+  revision: 0,
+  text: id,
+  to: { person: null, topic: null, place: null },
+  at: AT,
+  seen: 0,
+  looks: 0,
+  due: AT,
+  landed: null,
+  why: null,
+  ...more,
+})
+const owedOf = (id: string): Owed => ({
+  id,
+  kind: 'unsure',
+  exchange: null,
+  place: '',
+  who: '',
+  text: '',
+  at: AT,
+})
+
+type Case = Readonly<{ name: string; run(store: ImStore): Promise<unknown>; is: unknown }>
+const T = 't'
+const result = async (store: ImStore, ...commands: readonly WriteCommand[]) => {
+  const results: unknown[] = []
+  for (const command of commands) {
+    const answer = await store.write(T, command)
+    results.push(answer.kind === 'committed' ? answer.value : answer.kind)
+  }
+  return results
+}
+const value = async <V>(
+  read: Promise<Readonly<{ kind: 'read'; value: V }> | Readonly<{ kind: 'unavailable' }>>,
+) => {
+  const answer = await read
+  return answer.kind === 'read' ? answer.value : answer
+}
+const first = { exchange: exchangeOf('e'), keys: ['k'], word: wordOf('m1', 'e', 1) }
+
+/** What every storage of the register keeps. */
+export const imStoreConformance: readonly Case[] = [
+  {
+    name: 'an exchange is written on the version it was read at, and only there',
+    run: async store => [
+      ...(await result(
+        store,
+        first,
+        { exchange: exchangeOf('e') },
+        { exchange: exchangeOf('e', { version: 1, heard: 1 }) },
+      )),
+      ((await value(store.exchange(T, 'e'))) as Exchange).version,
+    ],
+    is: ['written', 'stale', 'written', 2],
+  },
+  {
+    name: 'a message taken down before makes the whole command a repeat',
+    async run(store) {
+      const again = { ...first, exchange: exchangeOf('e', { version: 1, heard: 9 }) }
+      const results = await result(store, first, again)
+      return [...results, ((await value(store.exchange(T, 'e'))) as Exchange).heard]
+    },
+    is: ['written', 'repeated', 0],
+  },
+  {
+    name: 'a key stands for the exchange it was last given, and is asked for as it was',
+    async run(store) {
+      const next = {
+        exchange: exchangeOf('f'),
+        keys: ['k'],
+        expects: { key: 'k', exchange: 'other' },
+      }
+      const results = await result(store, first, next, {
+        ...next,
+        expects: { key: 'k', exchange: 'e' },
+      })
+      const found = (await value(store.byKey(T, 'k'))) as Exchange
+      return [...results, found.id, await value(store.byKey(T, 'none'))]
+    },
+    is: ['written', 'stale', 'written', 'f', null],
+  },
+  {
+    name: 'one message is judged on whether it is known, its exchange, and the one it quotes',
+    async run(store) {
+      await result(store, first, { ours: [{ id: 'own', account: 'a', exchange: 'e', at: AT }] })
+      const heeds = async (id: string, keys: readonly string[], quotes: string | null) => {
+        const heeded = (await value(store.heeds(T, { account: 'a', id, keys, quotes }))) as {
+          isKnown: boolean
+          exchange: Exchange | null
+          quoted: string | null
+        }
+        return [heeded.isKnown, heeded.exchange?.id ?? null, heeded.quoted]
+      }
+      return [
+        await heeds('m1', ['none', 'k'], null),
+        await heeds('own', [], null),
+        await heeds('m2', ['none'], 'own'),
+        await heeds('m2', ['none'], 'strange'),
+      ]
+    },
+    is: [
+      [true, 'e', null],
+      [true, null, null],
+      [false, 'e', 'e'],
+      [false, null, null],
+    ],
+  },
+  {
+    name: 'words are kept in their order until they are let go, and their ids after that',
+    async run(store) {
+      await result(store, first, { word: wordOf('m2', 'e', 2) })
+      const texts = async () =>
+        ((await value(store.words(T, 'e'))) as Word[]).map(({ text }) => text)
+      const before = await texts()
+      await result(store, { rewords: wordOf('m2', 'e', 2, { text: 'new' }) })
+      const between = await texts()
+      await result(store, { forgets: { exchange: 'e', upTo: 1 } })
+      return [
+        before,
+        between,
+        await texts(),
+        await value(store.word(T, 'a', 'm1')),
+        ...(await result(store, first)),
+      ]
+    },
+    is: [['m1', 'm2'], ['m1', 'new'], ['new'], null, 'stale'],
+  },
+  {
+    name: 'a message on its way is written on the revision it was read at',
+    async run(store) {
+      const sending = sendingOf('n', 'e')
+      const results = await result(
+        store,
+        { sending },
+        { sending },
+        { sending: { ...sending, revision: 1, state: 'sent', due: null } },
+      )
+      const found = (await value(store.sending(T, 'n'))) as Sending
+      return [...results, found.state, found.revision, await value(store.sending(T, 'none'))]
+    },
+    is: ['written', 'stale', 'written', 'sent', 2, null],
+  },
+  {
+    name: 'nothing of a command stands when a part of it does not',
+    async run(store) {
+      await result(store, first, { sending: sendingOf('n', 'e') })
+      const command = {
+        exchange: exchangeOf('e', { version: 1, heard: 7 }),
+        word: wordOf('m9', 'e', 9),
+        sending: sendingOf('n', 'e'),
+        owes: [owedOf('o')],
+      }
+      const results = await result(store, command)
+      const owing = (await value(store.owing(T, AT))) as { notices: readonly Owed[] }
+      return [
+        ...results,
+        ((await value(store.exchange(T, 'e'))) as Exchange).heard,
+        await value(store.word(T, 'a', 'm9')),
+        owing.notices,
+      ]
+    },
+    is: ['stale', 0, null, []],
+  },
+  {
+    name: 'only what is due is looked after, and what comes next is known',
+    async run(store) {
+      await result(
+        store,
+        { exchange: exchangeOf('e'), due: AT },
+        { exchange: exchangeOf('f'), due: LATER },
+        { exchange: exchangeOf('g'), due: null },
+        { sending: sendingOf('n', 'e'), owes: [owedOf('o'), owedOf('p')] },
+        { settled: ['o'], owes: [owedOf('p')] },
+      )
+      const owing = (await value(store.owing(T, AT))) as Record<
+        'exchanges' | 'sendings',
+        unknown
+      > & { notices: readonly Owed[]; next: unknown }
+      return [owing.exchanges, owing.sendings, owing.notices.map(({ id }) => id), owing.next]
+    },
+    is: [['e'], ['n'], ['p'], LATER],
+  },
+  {
+    name: 'exchanges are found by who answers them, where they are and when they last moved',
+    async run(store) {
+      await result(
+        store,
+        {
+          exchange: exchangeOf('e', { lastAt: AT }),
+          ours: [{ id: 'own', account: 'a', exchange: 'e', at: AT }],
+        },
+        { exchange: exchangeOf('f', { lastAt: LATER, home: { kind: 'reply', session: 'r' } }) },
+        {
+          exchange: exchangeOf('g', {
+            state: 'over',
+            place: { id: 'h', name: 'h', kind: 'group' },
+          }),
+        },
+      )
+      const ids = (all: unknown) => (all as Exchange[]).map(({ id }) => id)
+      const going = async (place: string | null) =>
+        (
+          (await value(store.goingOn(T, 'a', place))) as {
+            exchange: Exchange
+            sent: readonly string[]
+          }[]
+        ).map(({ exchange, sent }) => [exchange.id, ...sent])
+      return [
+        ids(await value(store.answeredBy(T, 's'))),
+        await value(store.sessions(T, 'work')),
+        await value(store.sessions(T, 'reply')),
+        await going(null),
+        await going('h'),
+        ids(await value(store.page(T, null, 2))),
+        ids(await value(store.page(T, LATER, 9))),
+      ]
+    },
+    is: [['e', 'g'], ['s'], ['r'], [['e', 'own'], ['f']], [], ['f', 'e'], ['e', 'g']],
+  },
+  {
+    name: 'an account remembers what it was told, a part at a time',
+    async run(store) {
+      const before = await value(store.account(T, 'a'))
+      await result(
+        store,
+        { account: { id: 'a', note: { cursor: '5' } } },
+        { account: { id: 'a', note: { marks: true } } },
+      )
+      return [before, await value(store.account(T, 'a')), await value(store.account('other', 'a'))]
+    },
+    is: [
+      { cursor: null, marks: null },
+      { cursor: '5', marks: true },
+      { cursor: null, marks: null },
+    ],
+  },
+  {
+    name: 'the ids of old messages are let go, and words that are still kept are not',
+    async run(store) {
+      await result(
+        store,
+        first,
+        { word: wordOf('m2', 'e', 2) },
+        { word: wordOf('m3', 'e', 3, { at: LATER }) },
+        { forgets: { exchange: 'e', upTo: 1 } },
+      )
+      await store.forgets(T, LATER)
+      const known = async (id: string) =>
+        (
+          (await value(store.heeds(T, { account: 'a', id, keys: [], quotes: null }))) as {
+            isKnown: boolean
+          }
+        ).isKnown
+      return [await known('m1'), await known('m2'), await known('m3')]
+    },
+    is: [false, true, true],
+  },
+]

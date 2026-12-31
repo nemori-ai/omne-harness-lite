@@ -16,6 +16,13 @@ async function channelOf(client: WebClient, { place, person }: To): Promise<stri
   return channel?.id ?? ''
 }
 
+const AWAY = new Set(['not_in_channel', 'channel_not_found', 'is_archived'])
+const refusedFor = (reason: string): SendAnswer => ({
+  kind: 'refused',
+  reason,
+  gone: AWAY.has(reason),
+})
+
 export async function sendOnce(
   writer: WebClient,
   { id, to, text }: SendInput,
@@ -27,7 +34,7 @@ export async function sendOnce(
     // Nothing was said yet, so whatever went wrong here, the message did not go.
     const trouble = troubleOf(error)
     if (trouble.kind === 'too-soon') return trouble
-    return { kind: 'refused', reason: trouble.kind === 'said' ? trouble.error : 'unreachable' }
+    return refusedFor(trouble.kind === 'said' ? trouble.error : 'unreachable')
   }
   try {
     const { ts = '' } = await writer.chat.postMessage({
@@ -46,8 +53,8 @@ export async function sendOnce(
     }
   } catch (error) {
     const trouble = troubleOf(error)
-    if (trouble.kind === 'said') return { kind: 'refused', reason: trouble.error }
-    if (trouble.kind === 'not-made') return { kind: 'refused', reason: 'unreachable' }
+    if (trouble.kind === 'said') return refusedFor(trouble.error)
+    if (trouble.kind === 'not-made') return refusedFor('unreachable')
     return trouble.kind === 'too-soon' ? trouble : { kind: 'unknown', reason: 'no-answer' }
   }
 }

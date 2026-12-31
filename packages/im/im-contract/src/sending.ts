@@ -3,12 +3,12 @@ import type { Exchange } from './exchange.ts'
 /** `waiting`: the platform said it was too soon, so it was never given. `unsure`: nobody could tell to the end, and the person was told. */
 export type SendState = 'sending' | 'waiting' | 'sent' | 'refused' | 'unknown' | 'unsure'
 
-/** Where a message is on the platform. */
 export type Landed = Readonly<{ id: string; place: string; topic: string | null }>
 /** What a platform answers of one message. `too-soon` says that this one did not go. */
 export type SendAnswer =
   | Readonly<{ kind: 'sent' } & Landed>
-  | Readonly<{ kind: 'refused'; reason: string }>
+  /** `gone`: the assistant is no more where it would speak. */
+  | Readonly<{ kind: 'refused'; reason: string; gone: boolean }>
   | Readonly<{ kind: 'too-soon'; afterMs: number }>
   | Readonly<{ kind: 'unknown'; reason: string }>
 export type FindAnswer =

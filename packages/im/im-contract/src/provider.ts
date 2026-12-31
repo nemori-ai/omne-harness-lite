@@ -3,32 +3,25 @@ import type { FindAnswer, SendAnswer } from './sending.ts'
 
 /** What one platform can do. What it cannot is said here, and never pretended. */
 export type ImAbout = Readonly<{
-  /** Hears what does not name the assistant. */
   hearsUnaddressed: boolean
   topics: boolean
   history: boolean
-  /** Can speak to somebody who has not spoken first. */
   startsTalks: boolean
   buttons: boolean
   speaksAs: 'assistant' | 'person'
   maxChars: number
-  /** A message can carry an id of ours that comes back when it is read. */
   carriesId: boolean
 }>
-/** Who the assistant is on the platform, as the platform itself says. */
 export type Self = Readonly<{ id: string; name: string; bot: string | null; team: string | null }>
 
-/** What is wrong with an account, for the person to mend: which key, or which permission. */
 export type AccountFault = Readonly<{
   kind: 'key-missing' | 'key-refused' | 'permission-missing' | 'unreachable' | 'taken-away'
-  /** The key or the permission it is about; none for the platform itself. */
   what: string | null
 }>
 export type Checked =
   | Readonly<{ kind: 'ready'; self: Self }>
   | Readonly<{ kind: 'fault'; faults: readonly AccountFault[] }>
 
-/** One account in use: what the person filled in for this platform. The keys live in memory for as long as it is used. */
 export type AccountAccess = Readonly<{
   account: string
   options: Readonly<Record<string, string>>
@@ -38,11 +31,9 @@ export type AccountAccess = Readonly<{
 export type LinkState = 'linked' | 'away'
 export type LinkInput = AccountAccess &
   Readonly<{
-    /** Where the last one that was taken down is; null: from now on. */
     cursor: string | null
     /** Resolves once it is written down, and only then is the platform told that it arrived; rejects when it could not be. */
     taken(heard: Heard, cursor: string | null): Promise<void>
-    /** The assistant is no more in a place, or is again. */
     moved(place: string, now: 'out' | 'in'): Promise<void>
     /** Where something goes on, with what the assistant sent there of late: what was said while nobody listened is asked for by name. */
     goingOn(): Promise<

@@ -1,0 +1,51 @@
+import type { AttachedFile, Exchange, Landed, SendState, Speaker } from '@omne-harness/im-contract'
+
+/** One thing somebody said, kept with its words only until it is with the session that answers. */
+export type Word = Readonly<{
+  id: string
+  account: string
+  exchange: string
+  no: number
+  kind: 'said' | 'edited' | 'withdrawn'
+  of: string | null
+  from: Pick<Speaker, 'id' | 'name'>
+  /** The person themselves said it. */
+  own: boolean
+  meanwhile: boolean
+  text: string
+  files: readonly AttachedFile[]
+  at: string
+}>
+
+export type Sending = Readonly<{
+  id: string
+  /** What the platform is told to carry: random, so that it tells nothing. */
+  mark: string
+  account: string
+  exchange: string
+  session: string
+  state: SendState
+  revision: number
+  text: string
+  to: Readonly<{ person: string | null; topic: string | null; place: Exchange['place'] | null }>
+  at: string
+  seen: number
+  looks: number
+  /** When it is to be looked after again; null: never. */
+  due: string | null
+  landed: Landed | null
+  why: string | null
+}>
+
+/** Something the person has to be told, kept until somebody took it. */
+export type Owed = Readonly<{
+  id: string
+  kind: 'somebody-looks-for-you' | 'left-unanswered' | 'unsure' | 'not-hearing' | 'late'
+  exchange: string | null
+  place: string
+  who: string
+  text: string
+  at: string
+}>
+/** What is remembered of one account. `marks`: whether the numbers of messages come back there; null: nobody looked yet. */
+export type AccountNote = Readonly<{ cursor: string | null; marks: boolean | null }>

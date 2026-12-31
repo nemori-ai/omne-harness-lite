@@ -1710,6 +1710,38 @@
       "source": "packages/im/SPEC.md"
     },
     {
+      "id": "packages/im/im",
+      "paths": ["packages/im/im/src/**"],
+      "layer": "unknown",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-cordis-contract",
+      "paths": ["packages/im/im-cordis-contract/src/**"],
+      "layer": "unknown",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-local",
+      "paths": ["packages/im/im-local/src/**"],
+      "layer": "assembly",
+      "domains": ["im"],
+      "status": "adopted",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-session",
+      "paths": ["packages/im/im-session/src/**"],
+      "layer": "contract",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
       "id": "packages/im/im-slack",
       "paths": ["packages/im/im-slack/src/**"],
       "layer": "contract",
@@ -3173,6 +3205,10 @@
       ],
       "to": [
         "packages/im/im-contract",
+        "packages/im/im",
+        "packages/im/im-cordis-contract",
+        "packages/im/im-local",
+        "packages/im/im-session",
         "packages/im/im-slack"
       ],
       "source": "packages/im/SPEC.md"
@@ -3180,7 +3216,8 @@
     {
       "id": "DIR-IM-OUTWARD",
       "from": [
-        "packages/im/im-contract"
+        "packages/im/im-contract",
+        "packages/im/im"
       ],
       "to": [
         "packages/session/session",
@@ -3231,10 +3268,25 @@
     {
       "id": "DIR-IM-PURE",
       "from": [
-        "packages/im/im-contract"
+        "packages/im/im-contract",
+        "packages/im/im"
       ],
       "to": [
+        "packages/im/im-cordis-contract",
+        "packages/im/im-local",
+        "packages/im/im-session",
         "packages/im/im-slack"
+      ],
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "DIR-IM-DEFINITION",
+      "from": [
+        "packages/im/im-cordis-contract"
+      ],
+      "to": [
+        "packages/im/im",
+        "packages/im/im-local"
       ],
       "source": "packages/im/SPEC.md"
     },

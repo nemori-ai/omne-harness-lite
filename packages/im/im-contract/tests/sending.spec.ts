@@ -53,7 +53,7 @@ describe('the table of a message', () => {
       'sent',
       ...rest,
     ])
-    expect(answered({ kind: 'refused', reason: '' })).toEqual([
+    expect(answered({ kind: 'refused', reason: '', gone: false })).toEqual([
       'null',
       'refused',
       'waiting',

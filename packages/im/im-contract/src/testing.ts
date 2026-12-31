@@ -6,19 +6,14 @@ import type { AccountAccess, ImProvider, LinkInput } from './provider.ts'
 export type PlatformWorld = Readonly<{
   provider: ImProvider
   access: AccountAccess
-  /** A group the assistant is in. */
   group: Place
-  /** A colleague names the assistant in the group. */
   speak(text: string): Promise<void>
   /** The platform tells of the last word once more, as after an acknowledgement that got lost. */
   repeats(): Promise<void>
   /** The connection breaks, and nobody can link until the function that is given back is called. */
   goesAway(): () => void
-  /** The next message meets this. */
   meets(what: 'answer-lost' | 'too-soon' | 'refused'): void
-  /** The texts the platform has from the assistant. */
   sent(): Promise<readonly string[]>
-  /** How many connections the platform holds open. */
   links(): number
   close(): Promise<void>
 }>

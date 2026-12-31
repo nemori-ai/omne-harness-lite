@@ -3,7 +3,6 @@ import type { AccountFault } from '@omne-harness/im-contract'
 
 export const KEYS = { app: 'app-token', bot: 'bot-token' } as const
 export type SlackEnvironment = Readonly<{
-  /** Where the methods are. Only a stand-in is anywhere else than Slack itself. */
   apiUrl: string
   /** How long one call may take before nobody waits for it any more. */
   timeoutMs: number

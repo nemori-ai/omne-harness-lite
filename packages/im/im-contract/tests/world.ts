@@ -43,6 +43,7 @@ export const EXCHANGE: Exchange = {
   home: null,
   heard: 0,
   given: 0,
+  batch: 0,
   answered: 0,
   handing: null,
   noted: false,
@@ -286,7 +287,11 @@ function sending(
       { kind: 'answered', answer: { kind: 'sent', id: 'm', place: 'g', topic: null } },
       1,
     )
-    settle('it is refused', { kind: 'answered', answer: { kind: 'refused', reason: '' } }, 0)
+    settle(
+      'it is refused',
+      { kind: 'answered', answer: { kind: 'refused', reason: '', gone: false } },
+      0,
+    )
     settle('it is too soon', { kind: 'answered', answer: { kind: 'too-soon', afterMs: 1 } }, 0)
     for (const took of [0, 1])
       settle('no answer comes', { kind: 'answered', answer: { kind: 'unknown', reason: '' } }, took)

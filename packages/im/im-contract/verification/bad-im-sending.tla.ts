@@ -14,6 +14,7 @@ const FIRST: Exchange = {
   home: { kind: 'work', session: 's' },
   heard: 0,
   given: 0,
+  batch: 0,
   answered: 0,
   handing: null,
   noted: false,
@@ -63,7 +64,7 @@ export const doPlatform = (how: 'sent' | 'refused' | 'too-soon' | 'taken-unheard
   if (how === 'sent' || how === 'taken-unheard') taken += 1
   const answer = {
     sent: { kind: 'sent', id: 'm', place: 'g', topic: null },
-    refused: { kind: 'refused', reason: '' },
+    refused: { kind: 'refused', reason: '', gone: false },
     'too-soon': { kind: 'too-soon', afterMs: 1 },
     'taken-unheard': { kind: 'unknown', reason: '' },
     lost: { kind: 'unknown', reason: '' },
