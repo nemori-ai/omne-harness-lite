@@ -10,7 +10,7 @@ import {
 import { type Core, sameScope } from './core.ts'
 import type { Acquired } from './admission.ts'
 import type { Granted } from './waiting.ts'
-import type { OpenOutcome, ReadyDomain } from './domains.ts'
+import type { Hold, OpenOutcome, ReadyDomain } from './domains.ts'
 import { DOMAIN_BYTES, decodeScope, isDigest, isName, refusedText } from './fields.ts'
 import type { RegisterBatchReply, RegisterReply, RegistrationSpec } from './worker/protocol.ts'
 import { observeReply, WorkerExited } from './writer-client.ts'
@@ -62,6 +62,7 @@ type BatchOutcome =
 
 type BatchItem = Readonly<{
   spec: RegistrationSpec
+  unhold: Hold
   resolve: (outcome: BatchOutcome) => void
   expire: (diagnostic: string) => void
 }>
@@ -148,17 +149,19 @@ async function prepareBatch(
       item.resolve({ kind: 'rejected', reason: 'domain_quarantined' })
       continue
     }
-    const outcome = await core.domains.ensure(domain, item.spec)
-    if (resolveEnsureFailure(item, outcome)) continue
-    if (outcome.kind !== 'ready') continue
-    if (outcome.created === item.spec) {
-      item.resolve({ kind: 'reply', reply: { kind: 'registered' } })
-      continue
+    // Asked once: a later item may have come to a writer told to leave, which these here still hold.
+    if (entry === null) {
+      const outcome = await core.domains.ensure(domain, item.spec, item.unhold)
+      if (resolveEnsureFailure(item, outcome)) continue
+      if (outcome.kind !== 'ready') continue
+      entry = outcome.entry
+      if (outcome.created === item.spec) {
+        item.resolve({ kind: 'reply', reply: { kind: 'registered' } })
+        continue
+      }
     }
-    const ready = outcome.entry
-    if (resolveReadyIssue(core, item, ready)) continue
-    core.memo.doubt(ready)
-    entry = ready
+    if (resolveReadyIssue(core, item, entry)) continue
+    core.memo.doubt(entry)
     active.push(item)
   }
   return entry === null || active.length === 0 ? null : { entry, active }
@@ -375,7 +378,7 @@ export function createRegister(core: Core): SqlStorage['registerCombination'] {
     const work = async (): Promise<RegisterResultV2> => {
       try {
         const outcome = await new Promise<BatchOutcome>(resolve => {
-          enqueueItem(core, queues, transactionDomain, { spec, resolve, expire })
+          enqueueItem(core, queues, transactionDomain, { spec, unhold, resolve, expire })
         })
         switch (outcome.kind) {
           case 'rejected':

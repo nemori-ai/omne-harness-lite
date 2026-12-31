@@ -52,6 +52,9 @@ const setAtRest = (writeSet: WriteSetState): boolean => !writeSet.open && writeS
 
 type Left = 'yielded' | 'idled'
 
+/** Ends one operation on a domain. It counts as under way there, unless it came to a writer told to leave: then from the next writer on. */
+export type Hold = { (): void; held: boolean }
+
 type LiveWorker = {
   readonly domain: string
   readonly leaseName: string
@@ -148,7 +151,7 @@ export class Domains {
   private readerStarved = false
   private readonly heldAt = new Map<string, number>()
   private readonly holds = new Map<string, number>()
-  private readonly parked = new Map<string, Set<{ held: boolean }>>()
+  private readonly parked = new Map<string, Set<Hold>>()
   private readonly lastHeld = new Map<string, number>()
   private holdClock = 0
   private readonly departing = new Map<string, Promise<void>>()
@@ -252,11 +255,20 @@ export class Domains {
     this.hooks.latch.release(() => this.leases.release(lease))
   }
 
-  hold(domain: string): () => void {
-    const token = { held: !this.isLeaving(domain) }
-    if (!token.held) {
-      const set = this.parked.get(domain) ?? new Set<{ held: boolean }>()
-      set.add(token)
+  hold(domain: string): Hold {
+    let ended = false
+    const end = (): void => {
+      if (ended) return
+      ended = true
+      if (end.held) return this.releaseHold(domain)
+      const set = this.parked.get(domain)
+      set?.delete(end)
+      if (set !== undefined && set.size === 0) this.parked.delete(domain)
+    }
+    end.held = !this.isLeaving(domain)
+    if (!end.held) {
+      const set = this.parked.get(domain) ?? new Set<Hold>()
+      set.add(end)
       this.parked.set(domain, set)
     } else {
       this.holds.set(domain, (this.holds.get(domain) ?? 0) + 1)
@@ -264,25 +276,14 @@ export class Domains {
       this.lastHeld.set(domain, this.holdClock)
       if (isOwnerDomain(domain)) this.seats.wake(this.heldNow())
     }
-    let done = false
-    return () => {
-      if (done) return
-      done = true
-      if (!token.held) {
-        const set = this.parked.get(domain)
-        set?.delete(token)
-        if (set !== undefined && set.size === 0) this.parked.delete(domain)
-        return
-      }
-      this.releaseHold(domain)
-    }
+    return end
   }
 
   private activateParked(domain: string): void {
     const set = this.parked.get(domain)
     if (set === undefined) return
     this.parked.delete(domain)
-    for (const token of set) token.held = true
+    for (const end of set) end.held = true
     this.holds.set(domain, (this.holds.get(domain) ?? 0) + set.size)
     this.holdClock += 1
     this.lastHeld.set(domain, this.holdClock)
@@ -606,10 +607,16 @@ export class Domains {
     return this.isLeaving(domain) ? null : entry
   }
 
-  async ensure(domain: string, create: RegistrationSpec | null): Promise<OpenOutcome> {
+  /** A writer told to leave goes only once nothing holds its domain: one that holds it does not wait for that. */
+  async ensure(
+    domain: string,
+    create: RegistrationSpec | null,
+    hold: Hold | null = null,
+  ): Promise<OpenOutcome> {
     for (;;) {
       if (this.lifecycle.closing) return { kind: 'closing' }
-      if (this.isLeaving(domain)) {
+      const stays = hold?.held === true && this.entries.has(domain)
+      if (this.isLeaving(domain) && !stays) {
         await Promise.all([this.seats.gave(domain), this.line.gave(domain)])
         continue
       }

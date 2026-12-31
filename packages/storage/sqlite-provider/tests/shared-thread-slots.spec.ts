@@ -1,6 +1,7 @@
 // What the threads that session writers share leave of the Worker slots to readers and to the other writers.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { WorkerSlots } from '../src/index.ts'
+import type { OwnerDomains } from '../src/provider.ts'
 import { advance, chance, gate, stillPending, until } from './gate.ts'
 import {
   buildReadMaterials,
@@ -38,7 +39,7 @@ afterEach(async () => {
   await workspace.remove()
 })
 
-type Limited = Provider & Readonly<{ workers: WorkerSlots }>
+type Limited = Provider & Readonly<{ workers: WorkerSlots; owned: OwnerDomains }>
 const SLOTS = {
   maxWorkers: 12,
   reservedWriterSlots: 2,
@@ -219,9 +220,51 @@ describe('the slots beside the threads that session writers share', () => {
       expect(await late).toBe('committed')
       within()
       await holding.entered()
+      expect(await provider.owned.release(BUSY[0]!), 'what began there holds it').toBe(false)
       holding.open()
       expect(await next).toBe('committed')
       await end()
+      await readersEnd()
+    })
+
+    it('gets one though the domain told to leave has a registration that waits for its turn: that one goes on after it', async () => {
+      const { provider, readersEnd, within, end } = await everySlotAtWork({
+        controlQueuePerDomain: 1,
+      })
+      const under = opened(provider, BUSY[0]!)
+      await chance()
+      const waiting = opened(provider, BUSY[0]!)
+      await chance()
+      const late = committed(provider, LATE[0], 'late')
+      await stillPending(late)
+      await end()
+      expect(await Promise.all([under, late, waiting])).toEqual([
+        'registered',
+        'committed',
+        'registered',
+      ])
+      expect(await committed(provider, BUSY[0]!, 'after')).toBe('committed')
+      within()
+      await readersEnd()
+    })
+
+    it('gets one though the domain is told to leave between two registrations sent together: neither waits for the other', async () => {
+      const stay = 1_000
+      const { provider, readersEnd, within, end } = await everySlotAtWork({
+        writerMinStayMs: stay,
+      })
+      const late = committed(provider, LATE[0], 'late')
+      await stillPending(late)
+      const before = opened(provider, BUSY[0]!)
+      advance(stay)
+      const together = [before, opened(provider, BUSY[0]!)]
+      await end()
+      expect(await Promise.all([...together, late])).toEqual([
+        'registered',
+        'registered',
+        'committed',
+      ])
+      within()
       await readersEnd()
     })
 
