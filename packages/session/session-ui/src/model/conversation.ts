@@ -20,7 +20,16 @@ import { callHeads, callPiece, type CallBlock, type CallHead } from './live-call
 import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
 import { movedBy, workspaceChangeWords } from './workspace-change.ts'
 
-export type CallOutcome = 'returned' | 'failed' | 'denied' | 'background' | 'ended' | 'cancelled'
+export type CallOutcome =
+  | 'returned'
+  | 'failed'
+  | 'denied'
+  | 'background'
+  | 'ended'
+  | 'cancelled'
+  /** In the background until an archive took it in, or until it ended with nobody left to tell. */
+  | 'withdrawn'
+  | 'kept'
 
 export type ToolResultView = Readonly<{
   parts: readonly Part[]
@@ -305,6 +314,8 @@ type Walk = {
   readonly takenReminders: Set<string>
   /** What the reminder of each input tells of, and which changes are drawn already. */
   readonly toldOf: Map<string, readonly ToldChange[]>
+  /** By the reference of a call that was in the background: how it ended when no input tells of it. */
+  readonly settled: Map<string, 'withdrawn' | 'kept'>
   readonly drawnChanges: Set<string>
   readonly briefsOfCalls: Map<string, string>
   readonly heads: ReadonlyMap<string, CallHead>
@@ -354,6 +365,7 @@ function walkOf({ entries, segments, replies }: Content): Walk {
     reminders: new Map(),
     takenReminders: new Set(),
     toldOf: new Map(),
+    settled: new Map(),
     drawnChanges: new Set(),
     briefsOfCalls: new Map(),
     heads: callHeads(entries),
@@ -365,6 +377,7 @@ function walkOf({ entries, segments, replies }: Content): Walk {
   }
   const closed: Closed[] = []
   const bound = new Map<string, string>()
+  const consumed = new Map<string, string>()
   let asked: readonly string[] = []
   for (const entry of entries) {
     enter(walk, entry)
@@ -372,7 +385,9 @@ function walkOf({ entries, segments, replies }: Content): Walk {
       const made = noteBinding(bound, entry.payload)
       const call = made === null ? undefined : asked[made.ordinal]
       if (made !== null && call !== undefined) walk.references.set(call, made.reference)
+      noteConsumption(consumed, entry.payload)
     }
+    if (entry.kind === 'call.background-settled') noteSettled(walk.settled, consumed, entry.payload)
     const told = toldBy(entry)
     if (told !== null) walk.toldOf.set(told.input, told.changes)
     noteBrief(walk.briefsOfCalls, entry)
@@ -440,8 +455,8 @@ function noteToolMessage(
 function linkCall(walk: Walk, part: Part): Part {
   if (part.kind !== 'tool-call' || part.callId === null) return part
   const call = called(walk, part.callId)
-  const result = walk.results.get(call) ?? null
   const reference = walk.references.get(call)
+  const result = settledResult(walk, walk.results.get(call) ?? null, reference)
   const linked = {
     ...part,
     result,
@@ -452,6 +467,18 @@ function linkCall(walk: Walk, part: Part): Part {
   walk.openCalls.push(linked)
   if (reference !== undefined) walk.byReference.set(reference, linked)
   return linked
+}
+
+/** The placeholder stands for a call in the background until the log says how that came to an end. */
+function settledResult(
+  walk: Walk,
+  result: ToolResultView | null,
+  reference: string | undefined,
+): ToolResultView | null {
+  const settled = reference === undefined ? undefined : walk.settled.get(reference)
+  return result?.outcome === 'background' && settled !== undefined
+    ? { ...result, outcome: settled }
+    : result
 }
 
 const endOf = (block: Plain): string | undefined => {
@@ -467,6 +494,32 @@ const callsAsked = (walk: Walk, message: MessageRead | null): readonly string[] 
 
 const ASKED: ReadonlySet<string> = new Set(['tool_call', 'tool_call_unparsed'])
 const PLACE = /^step-\d+\/tool\/(\d+)$/u
+
+function toolReferenceOf(payload: Plain): string | undefined {
+  const registration = isRecord(payload) ? payload['registration'] : undefined
+  const binding = isRecord(registration) ? registration['binding'] : undefined
+  const producer = isRecord(binding) ? binding['producer'] : undefined
+  return isRecord(producer) && producer['kind'] === 'tool' ? textOf(producer['call']) : undefined
+}
+
+function noteConsumption(consumed: Map<string, string>, payload: Plain): void {
+  const consumption = isRecord(payload) ? textOf(payload['consumption']) : undefined
+  const reference = toolReferenceOf(payload)
+  if (consumption !== undefined && reference !== undefined) consumed.set(consumption, reference)
+}
+
+/** An outcome that became an input is told by that input; one that was only kept is told on the line of its call. */
+function noteSettled(
+  settled: Map<string, 'withdrawn' | 'kept'>,
+  consumed: ReadonlyMap<string, string>,
+  payload: Plain,
+): void {
+  if (!isRecord(payload)) return
+  const { consumption, disposition } = payload
+  const reference = consumed.get(textOf(consumption) ?? '')
+  if (reference === undefined || !isRecord(disposition) || disposition['kind'] !== 'kept') return
+  settled.set(reference, disposition['reason'] === 'archived' ? 'withdrawn' : 'kept')
+}
 
 /** A call is bound before it runs: which of the calls of the reply before it, and its reference. */
 function noteBinding(
@@ -755,6 +808,7 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['message.tool_internal', noteItem],
   ['message.system_reminder', backgroundOutcomeItem],
   ['call.bound', () => null],
+  ['call.background-settled', () => null],
   ['run.call-recorded', () => null],
   ['message.compaction', markerItem('前面的对话已压缩')],
   ['run.started', startedItem],
@@ -882,6 +936,8 @@ const SUBJECT_STATE: Readonly<Record<CallStanding, SubjectState>> = {
   denied: 'no-result',
   ended: 'no-result',
   cancelled: 'no-result',
+  withdrawn: 'no-result',
+  kept: 'no-result',
   'no-result': 'no-result',
 }
 
@@ -892,7 +948,9 @@ export function toolCallState(part: ToolCallView): SubjectState {
 const WHY: Readonly<Partial<Record<CallStanding, 'denied' | 'cancelled' | 'ended'>>> = {
   denied: 'denied',
   cancelled: 'cancelled',
+  withdrawn: 'cancelled',
   ended: 'ended',
+  kept: 'ended',
 }
 
 export const toolCallWhy = (part: ToolCallView): 'denied' | 'cancelled' | 'ended' | null =>
