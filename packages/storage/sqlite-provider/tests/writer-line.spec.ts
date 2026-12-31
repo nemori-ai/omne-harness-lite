@@ -21,6 +21,7 @@ function slots(rules: Rules) {
   const seen: string[] = []
   const violations: string[] = []
   let now = 0
+  let closing = false
   const used = () => open.size + readers.working + readers.resting
   const goes = async (free: () => void) => {
     await Promise.resolve()
@@ -49,8 +50,9 @@ function slots(rules: Rules) {
       },
       leaveOnceQuiet: leaveIfQuiet,
       now: () => now,
+      closing: () => closing,
     },
-    { waitMs: WAIT_MS, minStayMs: STAY_MS },
+    STAY_MS,
   )
   function leaveIfQuiet(domain: string) {
     if (!line.isLeaving(domain) || open.get(domain)?.ops !== 0) return
@@ -63,6 +65,7 @@ function slots(rules: Rules) {
   }
   return {
     line,
+    closes: () => void (closing = true),
     open,
     seen,
     violations,
@@ -117,7 +120,7 @@ async function run(seed: number, rules: Rules = { marks: true }) {
     domain => {
       if (world.open.has(domain) || waiting.has(domain)) return
       asked.push(domain)
-      const taken = world.line.take(domain)
+      const taken = world.line.take(domain, WAIT_MS)
       if (taken === true) return
       waiting.add(domain)
       void taken.then(got => {
@@ -159,9 +162,9 @@ describe('the line for writers', () => {
   /** Every domain that has a writer is used without a break: a next operation begins before the last one ends. */
   async function alwaysUsed(rules: Rules) {
     const world = slots(rules)
-    for (const domain of ['a', 'b', 'c']) expect(world.line.take(domain)).toBe(true)
+    for (const domain of ['a', 'b', 'c']) expect(world.line.take(domain, WAIT_MS)).toBe(true)
     let got: boolean | null = null
-    void Promise.resolve(world.line.take('d')).then(taken => (got = taken))
+    void Promise.resolve(world.line.take('d', WAIT_MS)).then(taken => (got = taken))
     for (let round = 0; round < 20 && got === null; round += 1) {
       for (const domain of world.open.keys()) {
         world.begin(domain)
@@ -185,10 +188,10 @@ describe('the line for writers', () => {
 
   it('a wait ends at its limit, and the domains behind it keep their place', async () => {
     const world = slots({ marks: false })
-    for (const domain of ['a', 'b', 'c']) world.line.take(domain)
-    const first = world.line.take('d')
+    for (const domain of ['a', 'b', 'c']) world.line.take(domain, WAIT_MS)
+    const first = world.line.take('d', WAIT_MS)
     world.later(WAIT_MS / 2)
-    const second = world.line.take('e')
+    const second = world.line.take('e', WAIT_MS)
     world.later(WAIT_MS / 2)
     expect(await first).toBe(false)
     world.end('b')
@@ -196,10 +199,19 @@ describe('the line for writers', () => {
     expect(world.seen).toEqual(['a', 'b', 'c', 'e'])
   })
 
+  it('once nothing more is opened, the next wake tells everyone who waits that there is none', async () => {
+    const world = slots({ marks: true })
+    for (const domain of ['a', 'b', 'c']) world.line.take(domain, WAIT_MS)
+    const waits = [world.line.take('d', WAIT_MS), world.line.take('e', WAIT_MS)]
+    world.closes()
+    world.line.wake()
+    expect(await Promise.all(waits)).toEqual([false, false])
+  })
+
   it('closed, it tells everyone who waits that there is none', async () => {
     const world = slots({ marks: true })
-    for (const domain of ['a', 'b', 'c']) world.line.take(domain)
-    const waits = [world.line.take('d'), world.line.take('e')]
+    for (const domain of ['a', 'b', 'c']) world.line.take(domain, WAIT_MS)
+    const waits = [world.line.take('d', WAIT_MS), world.line.take('e', WAIT_MS)]
     world.line.close()
     expect(await Promise.all(waits)).toEqual([false, false])
   })

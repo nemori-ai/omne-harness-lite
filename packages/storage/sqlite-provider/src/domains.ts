@@ -99,6 +99,8 @@ let providerCounter = 0
 
 type Presence = Readonly<{ kind: 'present' | 'missing' | 'unknown'; file: string }>
 
+export const NO_SLOT = { kind: 'failed', diagnostic: 'no_worker_slot' } as const
+
 /** A file that was seen missing before an open began. Only such a file may be removed again. */
 type SeenMissing = Presence & Readonly<{ kind: 'missing' }>
 
@@ -217,8 +219,9 @@ export class Domains {
         longestAtWork: () => this.longestAtWork(),
         leaveOnceQuiet: domain => void this.takeBackSeat(domain),
         now: () => this.heldNow(),
+        closing: () => this.lifecycle.closing,
       },
-      { waitMs: config.lockWaitMs, minStayMs: rules.minStayMs },
+      rules.minStayMs,
     )
   }
 
@@ -556,10 +559,10 @@ export class Domains {
     return true
   }
 
-  private async takeSlot(domain: string): Promise<boolean> {
+  private async takeSlot(domain: string, until: number): Promise<boolean> {
     if (isOwnerDomain(domain)) return this.takeSeat(domain)
     if (this.lifecycle.closing) return false
-    const taken = this.line.take(domain)
+    const taken = this.line.take(domain, until - this.heldNow())
     if (taken === true) return true
     this.pressed += 1
     this.pressedNow += 1
@@ -611,15 +614,16 @@ export class Domains {
     create: RegistrationSpec | null,
     hold: Hold | null = null,
   ): Promise<OpenOutcome> {
+    const until = this.heldNow() + this.slotWaitOf(domain)
     for (;;) {
       if (this.lifecycle.closing) return { kind: 'closing' }
       const wouldAwaitItself = hold?.held === true && this.entries.has(domain)
       if (this.isLeaving(domain) && !wouldAwaitItself) {
-        await Promise.all([this.seats.gave(domain), this.line.gave(domain)])
-        continue
+        if (await this.writerLeaves(domain, until - this.heldNow())) continue
+        return this.lifecycle.closing ? { kind: 'closing' } : NO_SLOT
       }
       let entry = this.entries.get(domain)
-      if (entry === undefined) entry = this.startOpening(domain, create)
+      if (entry === undefined) entry = this.startOpening(domain, create, until)
       if (entry.state === 'ready') return { kind: 'ready', entry, created: null }
       if (entry.state === 'quarantined')
         return { kind: 'quarantined', diagnostic: entry.diagnostic }
@@ -627,6 +631,21 @@ export class Domains {
       if (outcome.kind === 'absent' && create !== null) continue
       return outcome
     }
+  }
+
+  private slotWaitOf(domain: string): number {
+    const { slotWaitMs = 0, lockWaitMs } = this.config
+    return isOwnerDomain(domain) && slotWaitMs > 0 ? slotWaitMs : lockWaitMs
+  }
+
+  private writerLeaves(domain: string, withinMs: number): Promise<boolean> {
+    return new Promise(resolve => {
+      const timer = setTimeout(() => resolve(false), withinMs)
+      void Promise.all([this.seats.gave(domain), this.line.gave(domain)]).then(() => {
+        clearTimeout(timer)
+        resolve(true)
+      })
+    })
   }
 
   /** Has the writer commit what its write set holds; answers the diagnostic when the set was lost. */
@@ -698,19 +717,27 @@ export class Domains {
     this.verified.delete(domain)
   }
 
-  private startOpening(domain: string, create: RegistrationSpec | null): OpeningDomain {
-    const opening = this.open(domain, create)
+  private startOpening(
+    domain: string,
+    create: RegistrationSpec | null,
+    until: number,
+  ): OpeningDomain {
+    const opening = this.open(domain, create, until)
     const entry: OpeningDomain = { state: 'opening', opening }
     this.entries.set(domain, entry)
     return entry
   }
 
-  private async open(domain: string, create: RegistrationSpec | null): Promise<OpenOutcome> {
+  private async open(
+    domain: string,
+    create: RegistrationSpec | null,
+    until: number,
+  ): Promise<OpenOutcome> {
     await this.departing.get(domain)
     const file = this.fileOf(domain)
     const before = await presence(file)
     const forget = (): void => void this.entries.delete(domain)
-    const refused = await this.refusal(domain, before, create)
+    const refused = await this.refusal(domain, before, create, until)
     if (refused !== null) {
       forget()
       return refused
@@ -820,14 +847,13 @@ export class Domains {
     domain: string,
     before: Presence,
     create: RegistrationSpec | null,
+    until: number,
   ): Promise<OpenOutcome | null> {
     if (before.kind === 'unknown') return { kind: 'failed', diagnostic: 'domain_presence_unknown' }
     if (before.kind === 'missing' && create === null) return { kind: 'absent' }
     if (this.lifecycle.closing) return { kind: 'closing' }
-    if (await this.takeSlot(domain)) return null
-    return this.lifecycle.closing
-      ? { kind: 'closing' }
-      : { kind: 'failed', diagnostic: 'no_worker_slot' }
+    if (await this.takeSlot(domain, until)) return null
+    return this.lifecycle.closing ? { kind: 'closing' } : NO_SLOT
   }
 
   private async openedBroken(

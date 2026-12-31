@@ -139,6 +139,7 @@ describe('the slots beside the threads that session writers share', () => {
   describe('a domain that wants a writer while every slot is at work', () => {
     const BUSY = ['domain-a', ...tenants(3)]
     const LATE = ['domain-late', 'domain-later'] as const
+    const UNAVAILABLE = 'rejected_before_accept/domain_unavailable'
 
     /** Four writers in the middle of an operation and eight readers in the middle of a read: every slot at work. */
     async function everySlotAtWork(over: Readonly<Record<string, number>> = {}) {
@@ -189,6 +190,8 @@ describe('the slots beside the threads that session writers share', () => {
       const { provider, at, readersEnd, end } = await everySlotAtWork()
       const holding = gate(workspace.root)
       const first = provider.storage.commit(heldCommit(LATE[0], holding.path)).then(kindOf)
+      // Each looks for its file before it joins the line: sent at once, either may be there first.
+      await stillPending(first)
       const second = committed(provider, LATE[1], 'two')
       await stillPending(second)
       at[0]!.open()
@@ -291,6 +294,43 @@ describe('the slots beside the threads that session writers share', () => {
       await end()
       await readersEnd()
       expect(await committed(provider, LATE[0], 'late')).toBe('committed')
+    })
+
+    it('what comes to the domain told to leave is refused at the same limit, though the operation under way there does not end', async () => {
+      const waited = 1_000
+      const { provider, readersEnd, end } = await everySlotAtWork({ lockWaitMs: waited })
+      const late = committed(provider, LATE[0], 'late')
+      await stillPending(late)
+      const next = identity({ transactionDomain: BUSY[0]!, operationKey: 'next' })
+      const came = Promise.all([
+        committed(provider, BUSY[0]!, 'next'),
+        opened(provider, BUSY[0]!),
+        provider.storage.query(next).then(kindOf),
+      ])
+      // A registration collects what comes with it for a moment before it asks for the writer.
+      advance(10)
+      await stillPending(came)
+      advance(waited)
+      expect(await came).toEqual([UNAVAILABLE, UNAVAILABLE, 'unknown'])
+      await end()
+      await readersEnd()
+      expect(await committed(provider, BUSY[0]!, 'next')).toBe('committed')
+    })
+
+    it('registrations of one domain sent together are refused together, not one limit after the other', async () => {
+      const waited = 1_000
+      const { provider, readersEnd, end } = await everySlotAtWork({
+        lockWaitMs: waited,
+        writerMinStayMs: 600_000,
+      })
+      const together = Promise.all([1, 2, 3].map(async () => opened(provider, LATE[0])))
+      advance(10)
+      await stillPending(together)
+      advance(waited)
+      expect(await together).toEqual([1, 2, 3].map(() => UNAVAILABLE))
+      await end()
+      await readersEnd()
+      expect(await opened(provider, LATE[0])).toBe('registered')
     })
   })
 

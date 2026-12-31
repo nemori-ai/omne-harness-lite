@@ -10,7 +10,7 @@ import {
 import { type Core, sameScope } from './core.ts'
 import type { Acquired } from './admission.ts'
 import type { Granted } from './waiting.ts'
-import type { Hold, OpenOutcome, ReadyDomain } from './domains.ts'
+import { NO_SLOT, type Hold, type OpenOutcome, type ReadyDomain } from './domains.ts'
 import { DOMAIN_BYTES, decodeScope, isDigest, isName, refusedText } from './fields.ts'
 import type { RegisterBatchReply, RegisterReply, RegistrationSpec } from './worker/protocol.ts'
 import { observeReply, WorkerExited } from './writer-client.ts'
@@ -142,6 +142,7 @@ async function prepareBatch(
   items: readonly BatchItem[],
 ): Promise<Readonly<{ entry: ReadyDomain; active: BatchItem[] }> | null> {
   let entry: ReadyDomain | null = null
+  let refused: OpenOutcome | null = null
   const active: BatchItem[] = []
   for (const item of items) {
     // What a system domain keeps rests on facts other owners answered; asked before a new one is made.
@@ -151,7 +152,9 @@ async function prepareBatch(
     }
     // Asked once: a later item may have come to a writer told to leave, which these here still hold.
     if (entry === null) {
-      const outcome = await core.domains.ensure(domain, item.spec, item.unhold)
+      const outcome: OpenOutcome =
+        refused ?? (await core.domains.ensure(domain, item.spec, item.unhold))
+      if (outcome === NO_SLOT) refused = outcome
       if (resolveEnsureFailure(item, outcome)) continue
       if (outcome.kind !== 'ready') continue
       entry = outcome.entry

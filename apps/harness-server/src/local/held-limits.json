@@ -265,7 +265,7 @@
       "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "storage.maxWorkers",
       "holds": "Worker 线程名额：系统域与租户域每个开着的写者一条，读者每个一条，会话域与执行槽域的写者合住的线程按已起的与要用的里大的算",
-      "taken": "开域时 `packages/storage/sqlite-provider/src/domains.ts#if (await this.takeSlot(domain)) return null`，起读者时 `packages/storage/sqlite-provider/src/reader-pool.ts#this.readerCount += 1`",
+      "taken": "开域时 `packages/storage/sqlite-provider/src/domains.ts#if (await this.takeSlot(domain, until)) return null`，起读者时 `packages/storage/sqlite-provider/src/reader-pool.ts#this.readerCount += 1`",
       "returned": "闲置的写者退出时 `packages/storage/sqlite-provider/src/domains.ts#this.workers.delete(leaseName)`，读者退出时 `packages/storage/sqlite-provider/src/reader-pool.ts#this.readerCount -= 1`；钉住的都在 finally 里放；进程退出时线程随进程结束",
       "whenFull": "先腾出闲置的 Worker；全部被钉住时，系统域与租户域的写者按先后排队（`packages/storage/sqlite-provider/src/writer-line.ts#this.#waiting.push(waiter)`），等满 lockWaitMs 答 `packages/storage/sqlite-provider/src/domains.ts#diagnostic: 'no_worker_slot'`；读在读队列里等",
       "guard": "`packages/storage/sqlite-provider/tests/domain-yield.spec.ts#reads and writes every domain, and never has more Workers than slots`",

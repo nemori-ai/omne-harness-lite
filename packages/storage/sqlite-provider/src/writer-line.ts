@@ -5,6 +5,7 @@ export type LineHooks = Readonly<{
   longestAtWork: () => Readonly<{ domain: string; since: number }> | null
   leaveOnceQuiet: (domain: string) => void
   now: () => number
+  closing: () => boolean
 }>
 
 type Waiter = Readonly<{
@@ -17,7 +18,6 @@ type Waiter = Readonly<{
  *  docs/architecture/verification/writer-line/WriterLine.tla. A wait ends at its limit whatever the slots do. */
 export class WriterLine {
   readonly #hooks: LineHooks
-  readonly #waitMs: number
   readonly #minStayMs: number
   readonly #waiting: Waiter[] = []
   /** How many slots are being given up for those that wait: never more than wait. */
@@ -26,19 +26,18 @@ export class WriterLine {
   #leaving: Readonly<{ domain: string; gone: PromiseWithResolvers<void> }> | null = null
   #recheck: NodeJS.Timeout | undefined
 
-  constructor(hooks: LineHooks, waits: Readonly<{ waitMs: number; minStayMs: number }>) {
+  constructor(hooks: LineHooks, minStayMs: number) {
     this.#hooks = hooks
-    this.#waitMs = waits.waitMs
-    this.#minStayMs = waits.minStayMs
+    this.#minStayMs = minStayMs
   }
 
-  take(domain: string): true | Promise<boolean> {
+  take(domain: string, waitMs: number): true | Promise<boolean> {
     if (this.#waiting.length === 0 && this.#hooks.takeIfFree(domain)) return true
     return new Promise(grant => {
       const timer = setTimeout(() => {
         this.#waiting.splice(this.#waiting.indexOf(waiter), 1)
         grant(false)
-      }, this.#waitMs)
+      }, waitMs)
       const waiter: Waiter = { domain, grant, timer }
       this.#waiting.push(waiter)
       this.wake()
@@ -61,6 +60,7 @@ export class WriterLine {
 
   /** Told at once whenever a slot comes free or something comes to rest, so none is free while a domain waits. */
   wake(): void {
+    if (this.#hooks.closing()) return this.close()
     let [head] = this.#waiting
     while (head !== undefined && this.#hooks.takeIfFree(head.domain)) {
       this.#waiting.shift()
