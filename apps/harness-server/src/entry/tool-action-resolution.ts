@@ -187,7 +187,6 @@ function namedCommand(definition: Definition, effectiveArguments: string): strin
 
 type ResolutionPorts = ForwardRequestPorts & Readonly<{ checkArguments?: ArgumentsCheck<unknown> }>
 
-/** Whether the tool itself would answer the call with what is wrong in its arguments; not known is no. */
 async function isMalformed(
   { checkArguments }: ResolutionPorts,
   { principal, tenant }: Input,

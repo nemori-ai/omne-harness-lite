@@ -13,7 +13,6 @@ export type CarriedTarget = AdmittedTarget & Readonly<{ malformed?: true }>
 /** `same-definition`: the target is one version of a held tool. `same-gate`: it is an entry of a source, whose definition also changes for reasons that are not this command's. */
 export type AdmittedMatch = 'same-definition' | 'same-gate'
 
-/** `gate` null: only the very same definition will do. */
 type Kept = Readonly<{ definition: string; gate: string | null }>
 
 const LIMIT = 4096

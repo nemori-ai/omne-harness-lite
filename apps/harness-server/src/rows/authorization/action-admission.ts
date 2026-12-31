@@ -155,7 +155,7 @@ async function judgedOf(
   if (action.kind === 'argument-error') {
     const { target, under } = action
     carried?.(made, target === undefined ? null : { ...target, malformed: true })
-    const named = target === undefined ? [] : carriedBy(own, target).map(nothingDone)
+    const named = target === undefined ? [] : gatesOfTarget(own, target).map(nothingDone)
     return [
       ...bottomOf(performs, under),
       ...named,
@@ -164,13 +164,12 @@ async function judgedOf(
   }
   const { target } = action
   carried?.(made, target)
-  return [{ ...own, gate: action.carrier.gate, carrier: true }, ...carriedBy(own, target)]
+  return [{ ...own, gate: action.carrier.gate, carrier: true }, ...gatesOfTarget(own, target)]
 }
 
 const nothingDone = (gate: Judged): Judged => ({ ...gate, carrier: true })
 
-/** The gates of what a call passes on to, the lowest first. */
-function carriedBy(own: Omit<Judged, 'gate'>, target: ToolActionTarget): Gates {
+function gatesOfTarget(own: Omit<Judged, 'gate'>, target: ToolActionTarget): Gates {
   const performed = {
     capability: target.capability ?? toolCapability(target.definition.name),
     definition: target.definition,

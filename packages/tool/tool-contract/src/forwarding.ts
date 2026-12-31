@@ -59,7 +59,6 @@ export type ToolCallAction =
       carrier: Readonly<{ name: string; definition: Adoption; gate: ToolActionGate }>
       target: ToolActionTarget
     }>
-  /** It performs no action, so nobody is asked; what is prohibited stays refused. `target`: what it named with arguments the target does not read. */
   | Readonly<{
       kind: 'argument-error'
       gate: ToolActionGate

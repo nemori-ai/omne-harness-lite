@@ -46,7 +46,6 @@ export type ArgumentsVerdict =
   | Readonly<{ kind: 'invalid'; reason: string }>
   | Readonly<{ kind: 'unavailable' }>
 
-/** By the very parser the call is run with; without it, nothing is said of the arguments. */
 export type ArgumentsCheck<P> = (
   access: Access<P>,
   request: Pick<FixedToolRequest, 'availability' | 'command' | 'arguments'>,

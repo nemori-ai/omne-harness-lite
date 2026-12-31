@@ -346,8 +346,7 @@ function isScalarBranch(item: JsonValue): boolean {
   return COMBINATORS.every(key => member(item, key) === undefined)
 }
 
-/** The one type a schema gives the values it takes; undefined when it does not say it here. */
-function saidType(schema: JsonValue): string | undefined {
+function writtenType(schema: JsonValue): string | undefined {
   const type = stringMember(schema, 'type')
   if (type !== undefined) return type
   if (member(schema, 'properties') !== undefined) return 'object'
@@ -355,7 +354,7 @@ function saidType(schema: JsonValue): string | undefined {
   const [first, ...rest] = literal === undefined ? itemsOf(schema, 'enum') : [literal]
   if (first !== undefined)
     return rest.every(({ kind }) => kind === first.kind) ? first.kind : undefined
-  return itemsOf(schema, 'allOf').map(saidType).find(Boolean)
+  return itemsOf(schema, 'allOf').map(writtenType).find(Boolean)
 }
 
 function compactUnion(
@@ -376,7 +375,7 @@ function compactUnion(
     const mapped = nonNull.map(item => compactSchema(item, depth, depth, inRequired))
     return { kind: 'object', entries: [entry('anyOf', { kind: 'array', items: mapped })] }
   }
-  const kinds = [...new Set(nonNull.map(saidType))]
+  const kinds = [...new Set(nonNull.map(writtenType))]
   if (kinds.includes(undefined)) return EMPTY
   return {
     kind: 'object',
@@ -474,7 +473,7 @@ function compactSchema(
     }
   }
   if (kept.length > 0) return { kind: 'object', entries: kept }
-  return saidType(value) === 'object' ? OPEN_OBJECT : EMPTY
+  return writtenType(value) === 'object' ? OPEN_OBJECT : EMPTY
 }
 
 function hasOptionalFields(form: JsonValue): boolean {
