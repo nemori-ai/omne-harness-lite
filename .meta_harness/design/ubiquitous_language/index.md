@@ -59,6 +59,7 @@
 | [UL-acting-for-tenant-principal](terms/subjects-and-ownership.md#ul-acting-for-tenant-principal--代租户行事主体--acting-for-tenant-principal) | 代租户行事主体 | Acting-for-Tenant Principal | 代表一个明确租户行事的主体：实际代行者、租户、原工作关联；**没有不带租户的形式，签发与核验只证明来源** |
 | [UL-system-principal](terms/subjects-and-ownership.md#ul-system-principal--系统主体--system-principal) | 系统主体 | System Principal | 不代表任何租户的内部调用主体，由部件名指明；**系统作用域不自动授予业务正文读取或代租户访问** |
 | [UL-session-work-principal](terms/subjects-and-ownership.md#ul-session-work-principal--会话工作主体--session-work-principal) | 会话工作主体 | Session Work Principal | 原工作关联属于某个会话的代租户行事主体；**签发前核对会话归属，不符不签发** |
+| [UL-bound-outside-account](terms/subjects-and-ownership.md#ul-bound-outside-account--绑定的外部账号--bound-outside-account) | 绑定的外部账号 | Bound Outside Account | 另一个平台上认作某个租户身份本人的账号；**不是登录，只证明话是本人说的** |
 
 ## [作用域与求值](terms/scope-and-resolution.md)
 
@@ -599,6 +600,10 @@
 | [UL-window-handoff](terms/interaction-and-dispatch.md#ul-window-handoff--窗口交接--window-handoff) | 窗口交接 | Window Handoff | 把一个窗口、一个应用的全部窗口，或系统弹的框交给人操作再收回，是窗口归属的两次翻转；收回后先前看到的全部作废；**裸写「交接」不指它** |
 | [UL-form-card](terms/interaction-and-dispatch.md#ul-form-card--表单卡--form-card) | 表单卡 | Form Card | 决策卡片的一种：工具一次列出几个字段让人填，字段可以加密；答复逐字段是值、秘密引用或没填 |
 | [UL-notice-place](terms/interaction-and-dispatch.md#ul-notice-place--通知归处--notice-place) | 通知归处 | Notice Place | 来源写明一条通知或一件持续事项归在哪一处，面板照它聚成块；**不影响送给谁、多急** |
+| [UL-im-exchange](terms/interaction-and-dispatch.md#ul-im-exchange--im-往来--im-exchange) | IM 往来 | IM Exchange | 助理在公司 IM 上与同事谈的一件事，至多由一段对话来答；**不是会话** |
+| [UL-im-reply-brief](terms/interaction-and-dispatch.md#ul-im-reply-brief--代答说明--reply-brief) | 代答说明 | Reply Brief | 人写给助理的、对一个群或一个人怎样答；**不是权限** |
+| [UL-im-account](terms/interaction-and-dispatch.md#ul-im-account--im-账号--im-account) | IM 账号 | IM Account | 租户持有的、助理在一家 IM 平台上的应用身份与密钥；**不是本人的平台账号** |
+| [UL-im-provider](terms/interaction-and-dispatch.md#ul-im-provider--im-收发--im-provider) | IM 收发 | IM Provider | 一家 IM 平台的收与发，附能力表；**不是通知的投递渠道** |
 | [UL-secret-field](terms/interaction-and-dispatch.md#ul-secret-field--加密字段--secret-field) | 加密字段 | Secret Field | 表单卡字段上的标记：值进秘密保管，答复里只留引用；**人只能加，不能去掉出卡方标的** |
 | [UL-secret-reference](terms/interaction-and-dispatch.md#ul-secret-reference--秘密引用--secret-reference) | 秘密引用 | Secret Reference | 代替秘密值出现在答复与工具参数里的不透明记号；持有者读不出值 |
 | [UL-secret-destination](terms/interaction-and-dispatch.md#ul-secret-destination--秘密去处--secret-destination) | 秘密去处 | Secret Destination | 一个秘密值可以被用在哪，登记时定下并写在卡上；**只收紧，不替代放行判断** |

@@ -418,7 +418,7 @@
 > Only the identity issuer can issue it. It has no form without a tenant. A change of membership does not invalidate it. The next admission uses the new facts.
 
 - **形态**：属性
-- **出处**：[ID-16 两种主体](../../../../packages/identity/SPEC.md#主体的签发与核验) · [IC-18](../../../../docs/architecture/cordis-integration-conventions.md#ic-18)；[身份与授权 §加入组织后，按明确的租户身份协作](../../product/identity-and-authorization/design.md#加入组织后按明确的租户身份协作)（rev 3）
+- **出处**：[ID-16 两种主体](../../../../packages/identity/SPEC.md#主体的签发与核验) · [IC-18](../../../../docs/architecture/cordis-integration-conventions.md#ic-18)；[身份与授权 §加入组织后，按明确的租户身份协作](../../product/identity-and-authorization/design.md#加入组织后按明确的租户身份协作)（rev 4）
 - **别混**：已签发或核验通过只证明来源，不证明成员资格有效，也不证明动作获准——成员资格要读[当前资格](#ul-current-standing--当前资格--current-standing)，动作要取授权裁定
 - **注意**：形态判「属性」，因为系统里没有按标识引用「这一个主体」的做法，它是租户或系统部件在一次行事里扮演的角色，不是一份有自己存储的记录
 
@@ -449,5 +449,15 @@
 - **形态**：属性
 - **出处**：[ID-16 签发与核验](../../../../packages/identity/SPEC.md#主体的签发与核验) · [Session 契约的端口表](../../../../packages/session/SPEC.md#领域边界)；[IC-18](../../../../docs/architecture/cordis-integration-conventions.md#ic-18)
 - **别混**：原工作关联为登录的代租户行事主体不是它——那一种的 `work.owner` 是 `identity-login`，工作拥有者是 identity。它也不是[系统主体](#ul-system-principal--系统主体--system-principal)：它带租户
+
+### UL-bound-outside-account · 绑定的外部账号 · Bound Outside Account
+
+> **中**：另一个平台上的一个账号，经它的主人在应用里起头、从那个平台交回一次性的码，认作某个[租户](#ul-tenant--租户--tenant)身份的本人。由平台与那边的账号编号指明。同一平台的同一账号至多绑一个租户身份，一个租户身份在一个平台上至多绑一个账号。它只证明从那里来的话是这个人说的。
+>
+> **EN**: An account on another platform recognised as the person behind one tenant, after that person started the binding in the application and sent a one-time code back from that platform. It is named by the platform and the account's identifier there; such a pair is bound to at most one tenant, and a tenant has at most one per platform. It proves only that what comes from there was said by that person.
+
+- **形态**：对象
+- **出处**：[从注册到登录，建立可以使用的身份](../../product/identity-and-authorization/design.md#bound-account)（rev 4）
+- **别混**：不是登录，也不是[登录标识](#ul-login-identifier--登录标识--login-identifier)。凭它进不了应用，换不来任何登录；它能做什么由收它的领域逐项写明
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

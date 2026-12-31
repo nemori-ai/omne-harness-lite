@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { releasedDeclaration } from '../../../src/entry/permission-declarations.ts'
 import { localDurableFiles, createSqliteStorage } from '@omne-harness/sqlite-provider'
 import { toolPermissionRelease } from '../../../src/entry/tool-permission-release.ts'
@@ -801,40 +802,14 @@ async function installedWorld(extraParticipants: SqlMaterialCatalog['participant
   return { w, sources, prepare, registry, categories, independent, tenantAssets, warnings }
 }
 
-/** Every tool the release brings, in the order of their names: a new one is added here once. */
-const OFFICIAL_TOOLS = [
-  'Agents',
-  'AppView',
-  'Ask',
-  'BkgToolCalls',
-  'Browser',
-  'Calendar',
-  'Canvas',
-  'Code',
-  'Computer',
-  'DRB',
-  'DynamicWorkflow',
-  'Files',
-  'Goal',
-  'IsolatedCopies',
-  'Jobs',
-  'Loops',
-  'Models',
-  'Notifications',
-  'OmneExtensionPoints',
-  'OmneExtensions',
-  'Schedules',
-  'Screen',
-  'Sessions',
-  'Shell',
-  'Skills',
-  'SwitchWorkspace',
-  'TodoItems',
-  'Tools',
-  'Usage',
-  'Web',
-  'Workspace',
-]
+/** Every tool the release brings, in the order of their names. */
+const OFFICIAL_TOOLS = (
+  JSON.parse(
+    readFileSync(new URL('../../../config/tool-release.json', import.meta.url), 'utf8'),
+  ) as { entries: { asset: { name: string } }[] }
+).entries
+  .map(entry => entry.asset.name)
+  .toSorted()
 
 it('installs the actual Tool release and adopts its original holdings before exposing the tenant backend', async () => {
   const { w, prepare } = await installedWorld()
@@ -1330,6 +1305,7 @@ async function upgradedWorld({ holding, permissionsChanged }: Upgrade) {
           owner: sources.targets,
           organizationId: organization.value,
           definition: settings(entry),
+          epoch: 'opening-1',
         }),
         entry.asset.name,
       ).toMatchObject({ kind: 'ready' })

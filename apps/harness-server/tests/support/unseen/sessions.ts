@@ -84,11 +84,6 @@ const FOLDED: ReadonlySet<string> = new Set([
   'run.batch-taken',
   'history.annotated',
 ])
-// The creation is by far the longest row, and only a digest is taken over it.
-const shortDigest = (row: HistoryEntry): HistoryEntry =>
-  row.kind === 'session.created'
-    ? Object.defineProperty({ ...row }, 'toJSON', { value: () => row.id })
-    : row
 /** The history of the sessions as the memory source folds it, one log read once: a comparison makes very many commits. */
 function historyOnce(): MemorySessionHistorySource {
   const source = createMemorySessionHistorySource()
@@ -99,7 +94,11 @@ function historyOnce(): MemorySessionHistorySource {
     read(snapshot, rows, scope) {
       const key = `${snapshot.session} ${String(rows.length)}`
       const folded = () =>
-        source.read(snapshot, rows.filter(({ kind }) => FOLDED.has(kind)).map(shortDigest), scope)
+        source.read(
+          snapshot,
+          rows.filter(({ kind }) => FOLDED.has(kind)),
+          scope,
+        )
       const read = held.get(key) ?? folded()
       held.set(key, read)
       return { index: read.index, reads: { ...read.reads, scope } }
@@ -484,16 +483,13 @@ export function sessionWorld(fault: Fault | null = null) {
       const now = await memory.read(real(session))
       if (now.run.kind === 'active' || isBetween(now)) await this.takesUp(session)
     },
-    /** A value as the work has it: a session, a place or a call named by what it is in its work. */
+    /** A value as the work has it: a session, a place or a call named by what it is in its work. What a mistaken domain calls a session is no difference by itself. */
     inTermsOfTheWork(session: string, value: unknown): unknown {
       const { id: at } = seat(session)
       const text = JSON.stringify(value)
         .replace(placed, (_all, id: string, entry: string) => `@${String(placeOf(id, entry))}`)
         .replace(named, ref => `#${String(callNumbers.get(`${at}/${ref}`) ?? ref)}`)
-        .replace(identity, (all, id: string, segment = '') => {
-          const name = names.get(id)
-          return name === undefined ? all : `${name}${segment}`
-        })
+        .replace(identity, (all, id: string) => names.get(id) ?? all)
       return JSON.parse(text)
     },
   }
