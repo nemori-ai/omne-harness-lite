@@ -37,7 +37,7 @@ import { createResumptionDriver } from './driver-resumption.ts'
 import { createSuspensionDriver } from './driver-suspension.ts'
 import { isExcludedFailure } from './ledger-exclusion.ts'
 import { resumePreparationOperation } from './ledger-resumption.ts'
-import { awaitsFinal, needsNoExecution } from './ledger-ending.ts'
+import { awaitsFinal, endOfStarting, needsNoExecution } from './ledger-ending.ts'
 import { LEDGER_REJECTED_DIAGNOSTIC, queueKeyOf } from './ledger-start.ts'
 import type { TenantId } from './ledger-store.ts'
 
@@ -711,6 +711,20 @@ export function createToolDriver<P, B extends ContentBlock, E>(
     return reconcileInvocation(step, recovery, start, invoked, recordBindingFailureMarker)
   }
 
+  /** The call was asked to end before its start was accepted: the start is excluded, unless it was accepted after all. */
+  const endStarting = async (
+    step: Step<P>,
+    recovery: ToolRecovery,
+    start: ToolStartRecord,
+  ): Promise<StepResult> => {
+    const access = { principal: step.principal, tenant: step.tenant, call: step.call }
+    const standing = await authority.inspect({ ...access, start })
+    if ('failure' in standing) return { kind: 'failed', failure: standing.failure }
+    if (standing.ok.kind === 'started' || standing.ok.kind === 'rejected')
+      return recordStart(step, recovery, start, standing.ok)
+    return rejectUnstarted(step, recovery, start, 'ended before it started')
+  }
+
   const repairRelease = async (
     step: Step<P>,
     recovery: ToolRecovery,
@@ -775,7 +789,10 @@ export function createToolDriver<P, B extends ContentBlock, E>(
 
   const startStep: Action = async (step, recovery) => {
     const owesStart = recovery.tasks.some(task => task.kind === 'start')
-    return owesStart && recovery.start !== null ? fence(step, recovery, recovery.start) : IDLE
+    if (!owesStart || recovery.start === null) return IDLE
+    return endOfStarting(recovery.state, recovery.tasks) === undefined
+      ? fence(step, recovery, recovery.start)
+      : endStarting(step, recovery, recovery.start)
   }
 
   const resumeStep: Action = async (step, recovery) => {

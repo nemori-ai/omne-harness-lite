@@ -1,12 +1,34 @@
 import type {
+  ControlRecord,
   DurableEvidence,
   QueuePosition,
+  ToolControl,
   ToolState,
   ToolTerminal,
 } from '@omne-harness/tool-contract'
 import type { ToolTask } from '@omne-harness/tool-contract/provider'
 import type { Snapshot } from './ledger-decider.ts'
 import type { ReleaseBasis, ResultRecord } from './ledger-store.ts'
+
+export const ENDED_BEFORE_START = 'The call was ended before it started. Nothing ran.'
+
+export function withdrawnBy(intent: ToolControl): boolean {
+  return (
+    intent.kind === 'withdraw' || (intent.kind === 'background' && intent.otherwise === 'withdraw')
+  )
+}
+
+/** The control that asked a call to end while its first start was not accepted yet: its stop is still owed. */
+export function endOfStarting(
+  state: ToolState,
+  tasks: readonly ToolTask[],
+): ControlRecord | undefined {
+  if (state.phase !== 'starting') return undefined
+  const owed = tasks.flatMap(task =>
+    task.kind === 'stop' && task.control.start.kind === 'start' ? [task.operation] : [],
+  )
+  return state.controls.find(({ operation }) => owed.includes(operation))
+}
 
 export function releasedQueue(queue: QueuePosition, evidence: DurableEvidence): QueuePosition {
   return queue.kind === 'held' || queue.kind === 'waiting'
