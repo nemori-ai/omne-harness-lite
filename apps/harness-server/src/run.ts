@@ -15,6 +15,7 @@ import type { SqlStorage } from '@omne-harness/sql-contract'
 import { rmSync } from 'node:fs'
 import type { StorageHostAdapter } from './entry/storage-host.ts'
 import { rolePaths } from './local/platform-paths.ts'
+import { holdStopping } from './entry/stopping.ts'
 import { S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
 import { rowOrder, startOrderOf, stopOrderOf } from './row-order.ts'
 import { serveUntilStop } from './serve-watch.ts'
@@ -771,6 +772,7 @@ async function runServeWithHostFiles(
   root.provide(EXTERNAL_ROWS_KEY, externalRowsUp)
   let shutdownReport: ReturnType<typeof runShutdown> | undefined
   const shutdown = () => {
+    holdStopping(root)
     hostFiles.stopPeriodic()
     return (shutdownReport ??= runShutdown(
       registry,

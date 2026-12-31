@@ -71,7 +71,7 @@ export type ForeseenGate = Readonly<{
   gate: GateRef | null
   use: 'change-copy' | 'write-source' | 'run-check' | 'run-prepare'
   about: string
-  stands: 'allowed' | 'asks' | 'denied' | 'partly'
+  stands: 'allowed' | 'reviews' | 'asks' | 'denied' | 'partly'
 }>
 
 export interface CopyPermissions {

@@ -129,8 +129,10 @@ export type ToolCommandDeclaration = Readonly<{
   slices?: boolean
   conditions?: ToolCallConditions
   readOnly?: boolean
+  consequence?: ToolConsequence
 }>
 export type ToolCallConditions = readonly string[]
+export type ToolConsequence = 'lasting' | 'grave'
 export type ToolImplementationShape =
   | Readonly<{
       kind: 'function'
@@ -139,6 +141,7 @@ export type ToolImplementationShape =
       program?: ToolProgramAccess
       conditions?: ToolCallConditions
       readOnly?: boolean
+      consequence?: ToolConsequence
       connects?: readonly string[]
     }>
   | Readonly<{

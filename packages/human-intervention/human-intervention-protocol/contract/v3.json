@@ -1,11 +1,12 @@
 {
   "digests": {
     "1": "sha256:130826e6bf903fa7d06d5949ff8926c98763578e23eaf87c0537e337728bff25",
-    "2": "sha256:cbf3436c3e81c0ca139176b99a96a4cdb947c81448cbbf89315bf4d5d38647ea"
+    "2": "sha256:cbf3436c3e81c0ca139176b99a96a4cdb947c81448cbbf89315bf4d5d38647ea",
+    "3": "sha256:0502e14f1d04a36c0d38650b36c22c63c1762fb4a3113df3a473aa55d46b7ace"
   },
   "major": 3,
   "name": "human-intervention",
-  "revision": 2,
+  "revision": 3,
   "rules": {
     "observations": {
       "observe-cards": {
@@ -411,6 +412,13 @@
                                               },
                                               "kind": "object"
                                             }
+                                          },
+                                          "because": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "text"
+                                            },
+                                            "since": 3
                                           },
                                           "boundTarget": {
                                             "optional": true,
@@ -1460,6 +1468,13 @@
                                               "kind": "object"
                                             }
                                           },
+                                          "because": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "text"
+                                            },
+                                            "since": 3
+                                          },
                                           "boundTarget": {
                                             "optional": true,
                                             "rule": {
@@ -2162,6 +2177,13 @@
                                               },
                                               "kind": "object"
                                             }
+                                          },
+                                          "because": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "text"
+                                            },
+                                            "since": 3
                                           },
                                           "boundTarget": {
                                             "optional": true,
@@ -4286,6 +4308,13 @@
                                             "kind": "object"
                                           }
                                         },
+                                        "because": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "text"
+                                          },
+                                          "since": 3
+                                        },
                                         "boundTarget": {
                                           "optional": true,
                                           "rule": {
@@ -5334,6 +5363,13 @@
                                             "kind": "object"
                                           }
                                         },
+                                        "because": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "text"
+                                          },
+                                          "since": 3
+                                        },
                                         "boundTarget": {
                                           "optional": true,
                                           "rule": {
@@ -6036,6 +6072,13 @@
                                             },
                                             "kind": "object"
                                           }
+                                        },
+                                        "because": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "text"
+                                          },
+                                          "since": 3
                                         },
                                         "boundTarget": {
                                           "optional": true,

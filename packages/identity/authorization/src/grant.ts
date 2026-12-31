@@ -9,6 +9,8 @@ export type GrantRef =
   | Readonly<{ via: 'session-grant'; holder: string; gate: GateRef; source: DurableEvidence }>
   | Readonly<{ via: 'once'; holder: string; source: DurableEvidence }>
   | Readonly<{ via: 'skip-ask'; holder: string; source: DurableEvidence }>
+  /** The mode a person chose, and the review that said of this one action that it may pass. */
+  | Readonly<{ via: 'review'; holder: string; source: DurableEvidence; review: DurableEvidence }>
 
 export const GRANT_REF_TEXT_LIMIT = 2048
 
@@ -57,6 +59,7 @@ const GRANTS: Readonly<Record<GrantRef['via'], Check>> = {
   'session-grant': shaped({ via: oneOf('session-grant'), holder: text, gate, source: evidence }),
   once: shaped({ via: oneOf('once'), holder: text, source: evidence }),
   'skip-ask': shaped({ via: oneOf('skip-ask'), holder: text, source: evidence }),
+  review: shaped({ via: oneOf('review'), holder: text, source: evidence, review: evidence }),
 }
 
 function isGrant(value: unknown): value is GrantRef {

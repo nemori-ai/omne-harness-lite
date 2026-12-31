@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isReadOnlyCall, type ToolDefinition } from '@omne-harness/tool-contract'
+import { isReadOnlyCall, toolConsequenceOf, type ToolDefinition } from '@omne-harness/tool-contract'
 import { judgeToolDefinition } from '@omne-harness/tool-contract/provider'
 import { commandsDefinition, functionDefinition, json, parameters } from './tool-values.ts'
 
@@ -82,6 +82,27 @@ describe('definition judgment', () => {
     expect(isReadOnlyCall({ ...plain, readOnly: true }, null)).toBe(true)
     expect(isReadOnlyCall({ ...plain, readOnly: true }, 'read')).toBe(false)
     expect(isReadOnlyCall(plain, null)).toBe(false)
+  })
+
+  it('what its author said of doing it is of the command it is said of, and is one of two words', () => {
+    const base = commandsDefinition()
+    const plain = functionDefinition()
+    if (base.kind !== 'commands' || plain.kind !== 'function') throw new Error('fixture')
+    const [first, ...rest] = base.commands
+    const lasting = { ...base, commands: [{ ...first!, consequence: 'lasting' as const }, ...rest] }
+    expect(judgeToolDefinition(lasting)).toMatchObject({
+      ok: { commands: [{ consequence: 'lasting' }, {}] },
+    })
+    expect(toolConsequenceOf(lasting, first!.name)).toBe('lasting')
+    expect(toolConsequenceOf(lasting, rest[0]!.name)).toBeUndefined()
+    expect(toolConsequenceOf(lasting, null)).toBeUndefined()
+    const grave = { ...plain, consequence: 'grave' as const }
+    expect(judgeToolDefinition(grave)).toMatchObject({ ok: { consequence: 'grave' } })
+    expect(toolConsequenceOf(grave, null)).toBe('grave')
+    expect(toolConsequenceOf(grave, 'execute')).toBeUndefined()
+    expect(rejection({ ...plain, consequence: 'none' } as never)).toMatchObject({
+      field: 'consequence',
+    })
   })
 
   it('definition judgment: rejects a repeated command name and names the second one', () => {

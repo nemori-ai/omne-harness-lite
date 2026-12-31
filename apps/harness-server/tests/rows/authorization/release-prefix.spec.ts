@@ -3,6 +3,7 @@
 import { expect, it } from 'vitest'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
+import { undecided } from '../../support/decisions-script.ts'
 import { onReleaseTree, toolResults } from '../../support/release-tree.ts'
 import { prefixOf } from '../../support/tools-flow.ts'
 import {
@@ -21,7 +22,7 @@ function recording(script: GatewayScript) {
     requests.push(request.asked)
     return script(request)
   }
-  return { requests, recorded }
+  return { requests, recorded: undecided(recorded) }
 }
 
 it(
