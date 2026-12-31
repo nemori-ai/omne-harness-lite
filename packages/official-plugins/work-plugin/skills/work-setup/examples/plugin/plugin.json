@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "name": "songshi",
+  "summary": "松石家具：规矩放在哪，报价单怎样核，指标去哪查。",
+  "server": {
+    "members": [
+      {
+        "point": "session.context-blocks",
+        "key": "songshi.where",
+        "title": "规矩放在哪",
+        "data": {
+          "says": "松石家具的规矩和样板在公司库里，按事分目录：expenses 管花钱和报销，quotes 管给外面的报价单。动手之前先进那个目录读说明。这段对话没挂公司库，就请人挂上（只读）。数字的定义以数据平台为准，用之前先查。"
+        }
+      },
+      {
+        "point": "skill.skills",
+        "key": "quote-check",
+        "title": "核报价单",
+        "directory": "skills/quote-check"
+      },
+      {
+        "point": "mcp.endpoints",
+        "key": "songshi-data",
+        "title": "数据平台",
+        "data": {
+          "name": "songshi-data",
+          "transport": "streamable-http",
+          "auth": "oauth",
+          "defaults": { "target": "https://data.songshi.example/mcp" }
+        }
+      }
+    ]
+  }
+}

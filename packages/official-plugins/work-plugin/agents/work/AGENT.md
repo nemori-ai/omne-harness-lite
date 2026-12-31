@@ -25,7 +25,8 @@
     {"category": "skill", "name": "connect-source"},
     {"category": "skill", "name": "watch-and-report"},
     {"category": "skill", "name": "browser-use"},
-    {"category": "skill", "name": "drb"}
+    {"category": "skill", "name": "drb"},
+    {"category": "skill", "name": "work-setup"}
   ]
 }
 ---

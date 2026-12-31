@@ -47,6 +47,8 @@ describe('hygiene-document-allowlist', () => {
     'packages/official-plugins/deep-research-plugin/prompts/deep-research/PROMPT.md',
     'packages/agent/agent-contract/examples/loops/live-front/LOOP.md',
     'packages/agent/agent-contract/examples/loops/live-front/worker/LOOP.md',
+    'packages/official-plugins/work-plugin/skills/work-setup/examples/library/AGENTS.md',
+    'packages/official-plugins/work-plugin/skills/work-setup/examples/plugin/skills/check/SKILL.md',
   ])('accepts %s', path => {
     expect(isAllowedDocument(path, open)).toBe(true)
   })
@@ -84,6 +86,9 @@ describe('hygiene-document-allowlist', () => {
     'packages/agent/agent-contract/examples/loops/live-front/notes.md',
     'packages/agent/agent-contract/examples/LOOP.md',
     'packages/agent/agent-contract/examples/loops/a/b/c/LOOP.md',
+    'packages/official-plugins/work-plugin/skills/examples/AGENTS.md',
+    'packages/official-plugins/work-plugin/skills/work-setup/examples.md',
+    'packages/official-plugins/work-plugin/examples/library/AGENTS.md',
   ])('rejects %s', path => {
     expect(isAllowedDocument(path, open)).toBe(false)
   })

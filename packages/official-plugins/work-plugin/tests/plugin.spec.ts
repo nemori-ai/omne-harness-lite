@@ -1,5 +1,5 @@
 import { work } from '@omne-harness/work-plugin/cordis'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 type Head = Readonly<{
@@ -23,12 +23,14 @@ function agent(name: string) {
 const toolsOf = ({ head }: ReturnType<typeof agent>) =>
   head.references.filter(({ category }) => category === 'tool')
 
-it('is the Plugin of the agent work, with the one that does a part and the command', () => {
+it('is the Plugin of the agent work, with the one that does a part, the skill that brings an organization in, and the commands', () => {
   expect(work.manifest).toMatchObject({ schema: 1, name: 'work' })
   expect(work.manifest.server?.members.map(({ point, key }) => `${point}/${key}`)).toEqual([
     'agent.definitions/work',
     'agent.definitions/work-hand',
     'slash-command.prompts/work',
+    'slash-command.prompts/work-setup',
+    'skill.skills/work-setup',
   ])
 })
 
@@ -92,10 +94,28 @@ const foreign = (text: string) =>
   )
 
 describe('the words the Plugin brings', () => {
-  it.each(['agents/work/AGENT.md', 'agents/work-hand/AGENT.md', 'prompts/work/PROMPT.md'])(
-    '%s holds in any organization',
-    path => expect(foreign(file(path))).toEqual([]),
-  )
+  /** Everything it brings, but the examples: they are of an organization, and have to be. */
+  const brought = ['agents', 'prompts', 'skills']
+    .flatMap(root =>
+      readdirSync(new URL(`../${root}`, import.meta.url), { recursive: true, encoding: 'utf8' })
+        .filter(path => path.endsWith('.md'))
+        .map(path => `${root}/${path}`),
+    )
+    .filter(path => !path.startsWith('skills/work-setup/examples/'))
+
+  it('are read here, every file of them', () => {
+    expect(brought.toSorted()).toEqual([
+      'agents/work-hand/AGENT.md',
+      'agents/work/AGENT.md',
+      'prompts/work-setup/PROMPT.md',
+      'prompts/work/PROMPT.md',
+      'skills/work-setup/SKILL.md',
+    ])
+  })
+
+  it.each(brought)('%s holds in any organization', path => {
+    expect(foreign(file(path))).toEqual([])
+  })
 
   it('the list finds a word of one trade where there is one', () => {
     expect(foreign('先看报销的规矩。')).toEqual(['报销'])
@@ -104,5 +124,35 @@ describe('the words the Plugin brings', () => {
       'sales',
       'director',
     ])
+  })
+})
+
+describe('the examples of work-setup', () => {
+  const example = (path: string) => file(`skills/work-setup/examples/${path}`)
+  const plugin = JSON.parse(example('plugin/plugin.json')) as {
+    server: { members: readonly { point: string; data?: { says?: string } }[] }
+  }
+
+  it('a library with an index of some ten lines, and rules that say where each comes from', () => {
+    expect(example('library/AGENTS.md').trim().split('\n').length).toBeLessThan(20)
+    for (const matter of ['expenses', 'quotes']) {
+      const rules = example(`library/${matter}/AGENTS.md`)
+        .split('\n')
+        .filter(line => line.startsWith('- '))
+      expect(rules.length, matter).toBeGreaterThan(2)
+      expect(
+        rules.filter(line => !/（.+）$/u.test(line)),
+        matter,
+      ).toEqual([])
+    }
+  })
+
+  it('a Plugin with one line for every session, one skill, and one connection', () => {
+    expect(plugin.server.members.map(({ point }) => point)).toEqual([
+      'session.context-blocks',
+      'skill.skills',
+      'mcp.endpoints',
+    ])
+    expect(plugin.server.members[0]?.data?.says?.length).toBeLessThanOrEqual(500)
   })
 })
