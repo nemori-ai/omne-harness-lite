@@ -1,6 +1,6 @@
 import ts from '@typescript/typescript6'
 import type { SourceFile } from '../../core/rule.ts'
-import { syntaxOf, visitSyntax } from '../../core/syntax.ts'
+import { parseSyntax, visitSyntax } from '../../core/syntax.ts'
 
 export interface AssertionPatterns {
   readonly assertionPattern: RegExp
@@ -132,7 +132,7 @@ export function casesWithoutAssertions(
   file: SourceFile,
   patterns: AssertionPatterns,
 ): CaseWithoutAssertion[] {
-  const syntax = syntaxOf(file)
+  const syntax = parseSyntax(file)
   const direct = (call: ts.CallExpression) => {
     const name = leftmost(call.expression)
     return (

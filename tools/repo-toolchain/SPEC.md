@@ -218,6 +218,7 @@
 - 严格模式要求给 `--base` 与 `--out`，不写趋势快照，草稿写进 `--out` 下的 `proposals/`，回路目录一个字节都不动。范围 `engineering` 只与严格模式同用：当前与全部基线都没有产品源码与测试时，`duplication`、`assertions` 没数据列入 `hardLines.sensors.notApplicable`，原因码 `engineering-without-product-inputs`，证据存在 `scope.evidence`。工程范围不证明产品质量。
 - 回路目录是 `$OMNE_METRICS_HOME`，没设时是主检出的 `tmp/clean-loop/`。产物：`status/<提交短号>[-dirty]/` 下的 `status.md`、`status.json`、`conformance.json` 与 `architecture.json`；超预算成员的草稿 `proposals/<成员路径>.md`，六个固定章节取常量 `CLEANUP_SECTIONS`；`trend.jsonl`；收工钩子的 `hook-readings.json` 与 `hook.log`。
 - 一样事实在产物里只写一次。符合性明细只在 `conformance.json`，当前装配的事实只在 `architecture.json`，`status.json` 的 `sensors.conformance` 与 `sensors.architecture` 有数据时只写 `file` 指过去；基线与现状的装配差别在 `sensors.assemblyDelta`，`explain` 不重复它们。没数据时照写原因，旁边没有那份文件。
+- 用 Node 缺省的堆跑得完，不要求调用方给内存参数：逐文件的读数读完一份就放掉那一份的语法树，同时在内存里的整仓语法树只有实际装配正在解析的那一版。查重复代码时每个窗口只留它在哪个文件的哪几行，不留记号。
 - 产物分段写，先写临时名再换名，多大的明细都不必拼成一个字符串。哪一份没写出，终端上的摘要照出，写明是哪一份与原因，其余各份照写；这时硬线被破退出 1，否则按工具出错退出 2。
 - 三条带：每个指标与每项成员预算都有提醒线、处置线、解除线，数值越大越差，`release ≤ warn ≤ act`。值到处置线进入处置，回落到解除线及以下才解除。上一次的带位取趋势里最近一条是当前提交祖先的快照。配置为与基线比的指标另与基线快照比，比基线差至少是提醒，没有基线快照标未判。基线快照是 `BASE` 合并点的快照，没有就取合并点之前最近的一条。不给 `BASE` 时用与 `primaryBranch` 的合并点。
 - 趋势快照只在工作树干净时写：给了 `--snapshot`，或 HEAD 正是 `primaryBranch` 的头。同一提交已有一条就不再写。坏行跳过并报出行号。
