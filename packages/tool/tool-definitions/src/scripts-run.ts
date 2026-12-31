@@ -14,7 +14,6 @@ export type ScriptRun =
 
 export type RemoteUsed = Readonly<{ name: string | null; cwd: string | null }>
 
-/** Options that take the next word, by program: that word is not the script. */
 const SHELLS = /^(?:ba|z|da|k)?sh$/u
 const INTERPRETERS: ReadonlyMap<string, Readonly<{ valued: RegExp; inline: RegExp }>> = new Map(
   (
@@ -139,16 +138,22 @@ function runIn({ words, cwd }: PlacedCommand, home: string | undefined): readonl
 }
 
 type Read = Readonly<{ commands: readonly PlacedCommand[]; isWhole: boolean }>
+const DEEPEST = 8
 const UNREAD: Read = { commands: [], isWhole: false }
 
 /** Every command of a line, those inside of others too: what is read of it, and whether that is all. */
-function commandsOf(script: string, from: string | undefined, home: string | undefined): Read {
-  const nested = nestedIn(script)
+function commandsOf(
+  script: string,
+  from: string | undefined,
+  home: string | undefined,
+  deep = 0,
+): Read {
+  const nested = deep > DEEPEST ? undefined : nestedIn(script)
   const own = nested === undefined ? undefined : placedCommands(nested.plain, from, home)
   if (nested === undefined || own === undefined) return UNREAD
   // Where a line moves, one inside of another may stand before or after that.
   const there = own.some(({ words: [name] }) => MOVES.has(name ?? '')) ? undefined : from
-  const inner = nested.inner.map(each => commandsOf(each, there, home))
+  const inner = nested.inner.map(each => commandsOf(each, there, home, deep + 1))
   return {
     commands: [...own, ...inner.flatMap(({ commands }) => commands)],
     isWhole: inner.every(({ isWhole }) => isWhole),
@@ -178,7 +183,6 @@ const IS_ADDRESS = /[:/]/u
 const UNREAD_GIT =
   /\bgit\b[^;&|\n]*?\b(?:push|fetch|pull|ls-remote)\b((?:\s+-\S+)*)(?:\s+([\w.-]+))?/gu
 
-/** The remotes the `git` commands of a line go to by a name. One written as an address is there to be read anyway. */
 export function remotesUsedBy(script: string, from: string, home?: string): readonly RemoteUsed[] {
   const { commands, isWhole } = commandsOf(script, from, home)
   const used = commands.flatMap(({ words, cwd }): readonly RemoteUsed[] => {

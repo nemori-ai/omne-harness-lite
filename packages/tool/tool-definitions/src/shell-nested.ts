@@ -2,7 +2,9 @@
 export type Nested = Readonly<{ plain: string; inner: readonly string[] }>
 
 const WORKED_OUT = '$_'
+const LONGEST_START = 200
 const SHELL_BEFORE = /(?:^|[\s;|&(/])(?:ba|z|da|k)?sh(?:\s+-\S+)*\s*$/u
+const startsWord = (before: string) => /^[\s;&|]?$/u.test(before.slice(-1))
 const HEREDOC = /^<<(-?)\s*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([\w.-]+))/u
 
 /** Where the text that opened just before `from` closes. Undefined: it does not. */
@@ -49,9 +51,8 @@ function grouped(script: string, at: number, before: string): Taken | null | und
   if (char === '(')
     return script[at + 1] === ')'
       ? { next: at + 2, plain: ' ', drops: true }
-      : taken(script, at, '(', ')', /(?:^|[\s;&|])$/u.test(before) ? ':' : WORKED_OUT)
-  const isAlone =
-    /(?:^|[\s;&|])$/u.test(before) && /^.(?:[\s;&|]|$)/u.test(script.slice(at, at + 2))
+      : taken(script, at, '(', ')', startsWord(before) ? ':' : WORKED_OUT)
+  const isAlone = startsWord(before) && /^.(?:[\s;&|]|$)/u.test(script.slice(at, at + 2))
   return isAlone && (char === '{' || char === '}')
     ? { next: at + 1, plain: char === '{' ? ' ' : ':' }
     : null
@@ -74,7 +75,6 @@ function bodyOf(script: string, at: number, bodies: readonly Body[], inner: stri
   return next
 }
 
-/** Undefined: something in it does not close. */
 export function nestedIn(script: string): Nested | undefined {
   const inner: string[] = []
   let plain = ''
@@ -89,15 +89,20 @@ export function nestedIn(script: string): Nested | undefined {
       at += 2
       continue
     }
-    if (char === '#' && quote === '' && /(?:^|[\s;&|])$/u.test(plain)) {
+    if (char === '#' && quote === '' && startsWord(plain)) {
       at = script.indexOf('\n', at) < 0 ? script.length : script.indexOf('\n', at)
       continue
     }
-    const heredoc = quote === '' && script[at + 2] !== '<' ? HEREDOC.exec(script.slice(at)) : null
+    const heredoc =
+      quote === '' && char === '<' && script[at + 2] !== '<' ? HEREDOC.exec(script.slice(at)) : null
     if (heredoc !== null) {
       const [all, dash, single, double, bare] = heredoc
       const isQuoted = bare === undefined || all.includes('\\')
-      const reads = SHELL_BEFORE.test(plain) ? 'all' : isQuoted ? 'none' : 'inner'
+      const reads = SHELL_BEFORE.test(plain.slice(-LONGEST_START))
+        ? 'all'
+        : isQuoted
+          ? 'none'
+          : 'inner'
       bodies.push({ until: single ?? double ?? bare!, isTabbed: dash === '-', reads })
       at += all.length
       continue
@@ -106,7 +111,9 @@ export function nestedIn(script: string): Nested | undefined {
     if (opened === null && quote === '') opened = grouped(script, at, plain)
     if (opened === undefined) return undefined
     if (opened !== null) {
-      if (opened.drops === true) plain = plain.replace(/[\w-]+\s*$/u, '')
+      if (opened.drops === true)
+        plain =
+          plain.slice(0, -LONGEST_START) + plain.slice(-LONGEST_START).replace(/[\w-]+\s*$/u, '')
       if (!isAssigned()) plain += opened.plain
       if (opened.inner !== undefined) inner.push(opened.inner)
       at = opened.next

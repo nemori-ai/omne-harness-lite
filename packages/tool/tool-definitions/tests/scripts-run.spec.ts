@@ -123,3 +123,17 @@ it('the remotes of a line that is not read are named, and where they stand is no
     { name: null, cwd: null },
   ])
 })
+
+it('a long line is read in a blink', () => {
+  const line = `${'{ a "$(b)" (c); } # x\n'.repeat(3000)}sh a.sh`
+  const began = performance.now()
+  expect(scriptsRunBy(line, '/w')).toContainEqual(file('a.sh'))
+  expect(performance.now() - began).toBeLessThan(2000)
+})
+
+it('what stands deeper than anyone writes is told as not known', () => {
+  const line = `${'$('.repeat(20)}sh a.sh${')'.repeat(20)}`
+  const runs = scriptsRunBy(line, '/w')
+  expect(runs).not.toContainEqual(file('a.sh'))
+  expect(runs.at(-1)).toEqual(file('(what this line runs could not be told)', null))
+})

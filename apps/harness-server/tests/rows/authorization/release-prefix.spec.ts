@@ -3,6 +3,7 @@
 import { expect, it } from 'vitest'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
+import { decisionOf } from '../../support/decisions-script.ts'
 import { onReleaseTree, toolResults } from '../../support/release-tree.ts'
 import { prefixOf } from '../../support/tools-flow.ts'
 import {
@@ -18,7 +19,8 @@ import {
 function recording(script: GatewayScript) {
   const requests: Asked[] = []
   const recorded: GatewayScript = request => {
-    requests.push(request.asked)
+    // What a decision model is asked has no conversation in it.
+    if (decisionOf(request) === null) requests.push(request.asked)
     return script(request)
   }
   return { requests, recorded }
