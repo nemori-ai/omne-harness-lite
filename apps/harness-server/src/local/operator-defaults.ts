@@ -4,7 +4,7 @@ import { officialPluginRows } from '../official-rows.ts'
 import { TRANSCRIPTION_CONSUMER } from '@omne-harness/media-engine-transcribe'
 import { MODELS_ASKER_CONSUMER, MODELS_CONSUMER } from '@omne-harness/model-tools'
 import { z } from 'zod'
-import { sandboxRowsOf } from './operator-sandbox.ts'
+import { executionHost, sandboxRowsOf } from './operator-execution.ts'
 import { pathsOf, type ServerLocations } from './locations.ts'
 import {
   isSecretName,
@@ -773,17 +773,9 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Code: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, ...LOCAL_PROGRAM_LIMITS },
 })
 
-/** With a browser of its own the agent has no business in the browsers of the person. */
-const WEB_ELSEWHERE = {
-  what: { opens: 'web-addresses' },
-  words: 'Web pages are read with the Browser tool here.',
-} as const
-
-const LOCAL_SENT_PARTS = { heldBytes: 64 * 1024 * 1024, keepMs: 10 * 60 * 1000 }
-
 const LOCAL_PLUGIN_READS = { maxConcurrent: 32, perTenant: 16, perCall: 8, waitMs: 15_000 }
 
-const LOCAL_OVERWRITTEN = { retainedBytes: 256 * 1024 * 1024, keepMs: 14 * 24 * 60 * 60 * 1000 }
+const LOCAL_SENT_PARTS = { heldBytes: 64 * 1024 * 1024, keepMs: 10 * 60 * 1000 }
 
 const workspaceRow = (
   { storageRoot }: Pick<ServerLocations, 'storageRoot'>,
@@ -795,38 +787,6 @@ const workspaceRow = (
   copiesDirectory: path.join(storageRoot, 'workspace-copies'),
   sentParts: LOCAL_SENT_PARTS,
   pluginReads: LOCAL_PLUGIN_READS,
-})
-
-const executionHost = (
-  stateDirectory: string,
-  path: ReturnType<typeof pathsOf>,
-  {
-    browserHost,
-    browserProxy,
-    computerHelper,
-    computerTenant,
-  }: Pick<ServerSettings, 'browserHost' | 'browserProxy' | 'computerHelper' | 'computerTenant'>,
-) => ({
-  stateDirectory,
-  overwritten: LOCAL_OVERWRITTEN,
-  ...(browserHost === undefined
-    ? {}
-    : {
-        browser: {
-          executable: browserHost,
-          ...(browserProxy === undefined ? {} : { proxy: browserProxy }),
-        },
-      }),
-  ...(computerHelper === undefined
-    ? {}
-    : {
-        computer: {
-          helper: computerHelper,
-          stopped: path.join(stateDirectory, 'computer-stopped.json'),
-          ...(computerTenant === undefined ? {} : { tenant: computerTenant }),
-          exclusions: browserHost === undefined ? [] : [WEB_ELSEWHERE],
-        },
-      }),
 })
 
 /** The largest file `Files` publishes, from the product limits of the media row of the distribution. */

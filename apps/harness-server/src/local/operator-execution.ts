@@ -1,5 +1,6 @@
 import type { posix, win32 } from 'node:path'
 import type { ServerLocations } from './locations.ts'
+import type { ServerSettings } from './settings.ts'
 
 type Places = Pick<ServerLocations, 'storageRoot' | 'assetsRoot'> &
   Partial<Pick<ServerLocations, 'stateDir' | 'settingsFile'>>
@@ -28,3 +29,43 @@ export const sandboxRowsOf = (
   ...given: Parameters<typeof executionSandbox>
 ): readonly (readonly [string, ReturnType<typeof executionSandbox>])[] =>
   rows.has('execution-sandbox') ? [['execution-sandbox', executionSandbox(...given)]] : []
+
+/** With a browser of its own the agent has no business in the browsers of the person. */
+const WEB_ELSEWHERE = {
+  what: { opens: 'web-addresses' },
+  words: 'Web pages are read with the Browser tool here.',
+} as const
+
+const LOCAL_OVERWRITTEN = { retainedBytes: 256 * 1024 * 1024, keepMs: 14 * 24 * 60 * 60 * 1000 }
+
+export const executionHost = (
+  stateDirectory: string,
+  path: Pick<typeof posix | typeof win32, 'join'>,
+  {
+    browserHost,
+    browserProxy,
+    computerHelper,
+    computerTenant,
+  }: Pick<ServerSettings, 'browserHost' | 'browserProxy' | 'computerHelper' | 'computerTenant'>,
+) => ({
+  stateDirectory,
+  overwritten: LOCAL_OVERWRITTEN,
+  ...(browserHost === undefined
+    ? {}
+    : {
+        browser: {
+          executable: browserHost,
+          ...(browserProxy === undefined ? {} : { proxy: browserProxy }),
+        },
+      }),
+  ...(computerHelper === undefined
+    ? {}
+    : {
+        computer: {
+          helper: computerHelper,
+          stopped: path.join(stateDirectory, 'computer-stopped.json'),
+          ...(computerTenant === undefined ? {} : { tenant: computerTenant }),
+          exclusions: browserHost === undefined ? [] : [WEB_ELSEWHERE],
+        },
+      }),
+})
