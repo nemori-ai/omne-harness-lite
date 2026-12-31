@@ -489,6 +489,7 @@
 - **注意 ②**：**[放行判断的第 ③ 步拿它算](../../product/official-tools/design.md#动作放行与环境准入)**：
   权限结果为「问一下」时，按本会话流水（本会话 ＋ 这一次）判断这次动作是否已获准。
   由全局那一档落成的租户层权限值不在这一步，它在第 ① 步随权限设置一起求值
+- **注意 ④**：**作用域是「这一次」的那一笔给出，叫单次授权。**它绑定一个动作的操作、目标与生效参数摘要，至多用一次（[身份规格：许可与消费](../../../../packages/identity/SPEC.md#许可与消费)）。人在放行卡上按「本次放行」，就追加这一笔；「始终放行」没有写成租户设置时，也按它处理。「本次放行」是卡上选项的名字，「单次授权」是记下的那一笔，不混用
 - **弃用**：~~「决策记录」~~——**撞[记录条目](record-and-context.md#ul-record-entry--记录条目--record-entry)**，过不了取名那一关
 
 ### UL-carried-permission · 沿用许可 · Carried Permission
@@ -499,7 +500,7 @@
 
 - **形态**：属性
 - **出处**：[官方工具：派发有三种模式](../../product/official-tools/design.md#三种派发模式)（rev 39）
-- **别混**：不是本次放行，那绑定一个动作、只用一次；也不是[授权引用](#ul-grant-reference--授权引用--grant-reference)，那是放行之后记下凭的是哪一份
+- **别混**：不是[单次授权](#ul-authorization-expression--授权表达--authorization-expression)，那绑定一个动作、只用一次；也不是[授权引用](#ul-grant-reference--授权引用--grant-reference)，那是放行之后记下凭的是哪一份
 
 
 ### UL-grant-reference · 授权引用 · Grant Reference
