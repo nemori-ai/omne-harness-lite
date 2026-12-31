@@ -44,7 +44,7 @@ export type BackgroundArguments =
   | Readonly<{ kind: 'terminate'; id: string; reason: string }>
 
 const REASON_MAX = 500
-const id = { type: 'string', pattern: '^b[1-9][0-9]*$' }
+const id = { type: 'string', pattern: '^(b[1-9][0-9]*|t[0-9a-f]{8})$' }
 const definitions: Readonly<
   Record<
     CommandName,
@@ -150,7 +150,7 @@ function parameterCodec(name: CommandName): ParameterCodec<BackgroundArguments> 
 
 const returns = textReturns(backgroundCallsAdoption)
 const guide =
-  'BkgToolCalls sees, reads and stops the calls of this Session that run in the background. list shows each call with its short id (b1, b2, ...), intent, action, state, last output line and, when the tool says it, which way the call goes. output reads one call: pass the next position it gives as after to read only what came since. terminate asks Tool to stop one call and needs a reason; the answer is requested, not stopped, and the outcome still arrives later as a system reminder. Do not poll: you are woken when a background call ends. It starts nothing in the background itself.'
+  'BkgToolCalls sees, reads and stops the calls of this Session that run in the background. list shows each call with its short id (b1, b2, ...; t and eight digits for a call Tools made that goes on), intent, action, state, last output line and, when the tool says it, which way the call goes. output reads one call: pass the next position it gives as after to read only what came since. terminate asks Tool to stop one call and needs a reason; the answer is requested, not stopped, and the outcome still arrives later as a system reminder. Do not poll: you are woken when a background call ends. It starts nothing in the background itself.'
 const menu: CommandTable = {
   name: BKG_TOOL_CALLS,
   encoding: 'wrapped',

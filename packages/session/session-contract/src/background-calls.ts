@@ -1,3 +1,4 @@
+import { digestOf } from './operations.ts'
 import type { ConsumptionId, InputId, SessionOperationId } from './identity.ts'
 import type { ProducerRef } from './values.ts'
 
@@ -81,6 +82,27 @@ export type BackgroundCallView = Readonly<{
 
 export function shortCallId(ordinal: number): string {
   return `b${ordinal}`
+}
+
+/** A call that was left has no number in the log; its reference gives it a name that stays. */
+export function forwardedCallId({ call }: ToolProducer): string {
+  return `t${digestOf({ kind: 'forwarded-call', call }).slice(0, 8)}`
+}
+
+/** It went on once the wait of the call that made it was over, and who asked it to stop is told with its outcome. */
+export function forwardedCallView({ producer, label, state }: ForwardedCall): BackgroundCallView {
+  const { lastLine, note, openedIn } = state
+  return {
+    id: forwardedCallId(producer),
+    producer,
+    label,
+    source: 'threshold',
+    status: statusOf(state),
+    stop: null,
+    lastLine,
+    ...(note === undefined ? {} : { note }),
+    ...(openedIn === undefined ? {} : { openedIn }),
+  }
 }
 
 function stopOf(record: BackgroundCallRecord, state: BackgroundCallState | null): StopView | null {

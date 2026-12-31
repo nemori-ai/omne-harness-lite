@@ -2,6 +2,7 @@ import { listTodos } from './todos.ts'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   backgroundCallView,
+  forwardedCallView,
   judgeWaiting,
   shortCallId,
   type MutationName,
@@ -28,7 +29,7 @@ import { guarded, OWNERS, unavailable } from './failures.ts'
 import { createHistoryPages, type HistoryPages } from './history-pages.ts'
 import { readInputFateOf, readPendingOf, readWaitingCallsOf } from './intake-reads.ts'
 import { readSnapshot } from './qualify.ts'
-import { forwardedCallsOf } from './forwarded-calls.ts'
+import { forwardedCallsOf, leftCallsOf, stoppingLeft, type LeftCalls } from './forwarded-calls.ts'
 import type { Reads } from './reads.ts'
 
 type FaceMutations<P> = Pick<
@@ -114,6 +115,7 @@ async function readBackgroundCallsOf<P>(
   caller: SessionCallerClass,
   value: SessionAccess<P>,
   states: Current<SessionCallStates>,
+  leftCalls: LeftCalls<P>,
 ): Reply<readonly BackgroundCallView[]> {
   const records = await reads.session(caller, 'readBackgroundCalls', value, async view => {
     const snapshot = await readSnapshot(view, accessOf(value), 'readBackgroundCalls')
@@ -123,24 +125,32 @@ async function readBackgroundCallsOf<P>(
   })
   if ('failure' in records) return records
   const port = states.current()
-  const views = await Promise.all(
-    records.ok.map(async record => backgroundCallView(record, await stateOf(port, value, record))),
+  const own = records.ok.map(async record =>
+    backgroundCallView(record, await stateOf(port, value, record)),
   )
-  return succeed(views)
+  const [views, left] = await Promise.all([Promise.all(own), leftCalls(value)])
+  return succeed([...views, ...left.map(forwardedCallView)])
 }
 
-function resolveBackgroundCallOf<P>(
+async function resolveBackgroundCallOf<P>(
   reads: Reads<P>,
   caller: SessionCallerClass,
   value: SessionAccess<P> & Readonly<{ id: string }>,
+  leftCalls: LeftCalls<P>,
 ): Reply<BackgroundCallResolution> {
-  return reads.session(caller, 'resolveBackgroundCall', value, async view => {
+  const known = await reads.session(caller, 'resolveBackgroundCall', value, async view => {
     const snapshot = await readSnapshot(view, accessOf(value), 'resolveBackgroundCall')
     if ('failure' in snapshot) return snapshot
     const record = snapshot.ok.backgroundCalls?.find(item => shortCallId(item.ordinal) === value.id)
-    if (record === undefined) return fail({ kind: 'not-found' })
-    return succeed({ producer: record.producer, settled: record.settled ?? null })
+    return succeed(record ?? null)
   })
+  if ('failure' in known) return known
+  if (known.ok !== null)
+    return succeed({ producer: known.ok.producer, settled: known.ok.settled ?? null })
+  const left = (await leftCalls(value)).find(item => forwardedCallView(item).id === value.id)
+  return left === undefined
+    ? fail({ kind: 'not-found' })
+    : succeed({ producer: left.producer, settled: null })
 }
 
 // The reads that answer from one snapshot of the session.
@@ -148,6 +158,7 @@ function snapshotReads<P>(
   reads: Reads<P>,
   caller: SessionCallerClass,
   states: Current<SessionCallStates>,
+  leftCalls: LeftCalls<P>,
 ) {
   return {
     readWork: (value: WorkReadAccess<P>) => readSnapshotOf(reads, caller, 'readWork', value),
@@ -158,9 +169,9 @@ function snapshotReads<P>(
     readInputFate: (value: Parameters<SessionWork<P>['readInputFate']>[0]) =>
       readInputFateOf(reads, caller, value),
     readBackgroundCalls: (value: SessionAccess<P>) =>
-      readBackgroundCallsOf(reads, caller, value, states),
+      readBackgroundCallsOf(reads, caller, value, states, leftCalls),
     resolveBackgroundCall: (value: SessionAccess<P> & Readonly<{ id: string }>) =>
-      resolveBackgroundCallOf(reads, caller, value),
+      resolveBackgroundCallOf(reads, caller, value, leftCalls),
     readCurrentScope: (value: SessionAccess<P>) =>
       reads.session(caller, 'readCurrentScope', value, view =>
         view.readCurrentScope(accessOf(value)),
@@ -309,6 +320,7 @@ export function createFaces<P>(
       return handle(caller, command, principal) as ReturnType<FaceMutations<P>[K]>
     }
 
+  const leftCalls = leftCallsOf(reads, caller, dependencies.callStates)
   const work: SessionWork<P> = {
     addTodo: mutation('addTodo'),
     removeTodo: mutation('removeTodo'),
@@ -317,7 +329,7 @@ export function createFaces<P>(
     accept: mutation('accept'),
     withdrawInput: mutation('withdrawInput'),
     takeBackInput: mutation('takeBackInput'),
-    ...snapshotReads(reads, caller, dependencies.callStates),
+    ...snapshotReads(reads, caller, dependencies.callStates, leftCalls),
     readCall: value =>
       reads.session(caller, 'readWork', value, view =>
         view.readCall({ ...accessOf(value), producer: value.producer }),
@@ -353,7 +365,7 @@ export function createFaces<P>(
         view.readModelSelection(accessOf(value)),
       ),
     cancelRun: mutation('cancelRun'),
-    stopCall: stopCallOf(handle, caller),
+    stopCall: stoppingLeft(stopCallOf(handle, caller), leftCalls, dependencies.callControl),
     retryRun: mutation('retryRun'),
     queryControlOperation: value =>
       reads.session(caller, 'queryControlOperation', value, view =>

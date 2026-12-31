@@ -5,6 +5,7 @@ import {
   deriveDriveOperation,
   type ConsumptionId,
   type SessionCallControl,
+  type SessionCallStates,
 } from '@omne-harness/session-contract'
 import {
   creation,
@@ -936,6 +937,54 @@ it('受理方与协调方读到同一份后台调用：短号、标签、来源�
   expect(await f.h.faces('maintainer').work.readBackgroundCalls(f.h.access())).toMatchObject({
     failure: { kind: 'denied', action: 'readBackgroundCalls' },
   })
+})
+
+it('离开了的转发目标列在同一份里，按它的名字认得出、停得了，日志不多一条；向 Tool 问不到时只列会话自己的', async () => {
+  const f = await controlFixture()
+  open.push(f.h)
+  await backgroundedCall(f)
+  const label = { intent: 'propose', tool: 'Goal', command: 'propose', preview: '' }
+  const producer = { kind: 'tool', call: 'forwarded-1' } as const
+  const state = { phase: 'running', stop: null, lastLine: null } as const
+  const away = fail({ kind: 'unavailable', owner: 'tool', diagnostic: 'away' } as const)
+  let left: Awaited<ReturnType<SessionCallStates['forwarded']>> = succeed([
+    { producer, label, state },
+  ])
+  f.h.callStates.port = { read: async () => away, forwarded: async () => left }
+  const sent: unknown[] = []
+  f.h.callControl.port = {
+    control: async ({ producer: at, intent, control }) => {
+      sent.push([at, intent, control])
+      return succeed('recorded')
+    },
+  }
+  const work = f.h.faces('intake').work
+  const list = async () => succeeded(await work.readBackgroundCalls(f.h.access()), 'read')
+  const [own, forwarded] = await list()
+  expect(own?.id).toBe('b1')
+  expect(forwarded).toMatchObject({ producer, label, status: 'running', stop: null })
+  const id = forwarded!.id
+  expect(id).toMatch(/^t[0-9a-f]{8}$/u)
+  expect(await work.resolveBackgroundCall({ ...f.h.access(), id })).toEqual(
+    succeed({ producer, settled: null }),
+  )
+  const before = (await readControlWork(f.h)).revision
+  const stop = (call: string, operation: string) =>
+    work.stopCall({
+      ...f.h.access(),
+      operation: operationId(operation),
+      producer: { kind: 'tool', call },
+    })
+  expect(await stop(producer.call, 'stop-left')).toMatchObject({
+    ok: { answer: { kind: 'handed-to-tool' } },
+  })
+  expect(sent).toEqual([[producer, 'stop', operationId('stop-left')]])
+  expect((await readControlWork(f.h)).revision).toBe(before)
+  expect(await stop('no-such-call', 'stop-none')).toMatchObject({
+    ok: { answer: { kind: 'not-found' } },
+  })
+  left = away
+  expect((await list()).map(call => call.id)).toEqual(['b1'])
 })
 
 it('受理方与协调方按短号认一项：本会话的认得出，别的会话的与不存在的同答 not-found（C17）', async () => {

@@ -10,7 +10,7 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { toolsCall } from '../../support/tools-flow.ts'
-import { ASKED, DRAFT, proposed } from '../goal/journey.ts'
+import { ASKED, count, DRAFT, proposed, reminders } from '../goal/journey.ts'
 
 const THROUGH = toolsCall('call-propose-through', 'execute', {
   name: 'Goal',
@@ -32,6 +32,13 @@ const script = toolCallsByRequest(asked => {
   return asked.mentions(LINGER.id) ? [] : [LINGER]
 })
 const options = { script, permission: 'bypass-permissions' }
+
+const quietly = {
+  ...options,
+  script: toolCallsByRequest(asked =>
+    asked.mentions(ASKED) && !asked.mentions(THROUGH.id) ? [THROUGH] : [],
+  ),
+}
 
 const rowOf = (tree: ReleaseTree, tool: string) =>
   toolLedger(tree.storageRoot).find(row => row.tool === tool)
@@ -85,13 +92,38 @@ it(
 )
 
 it(
+  'a call that goes on after Tools answered is listed with the calls in the background, and a stop of it by that name ends it without waking the agent',
+  { timeout: 300_000 },
+  async () => {
+    const seen = { ...quietly, extraHistoryKinds: ['message.system_reminder'] }
+    const exitCode = await onReleaseTree(seen, async tree => {
+      const { session } = await proposed(tree, 'coding')
+      await phase(tree, 'Tools', 'settled')
+      const list = await tree.cli(['calls', 'list', '--session', session])
+      expect(list.status, list.stderr).toBe(0)
+      const id = /^(t[0-9a-f]{8})  running  .*Goal propose/mu.exec(list.stdout)?.[1]
+      expect(id, list.stdout).toBeDefined()
+      const stopped = await tree.cli(['calls', 'stop', '--session', session, '--call', id!])
+      expect(stopped.status, stopped.stderr).toBe(0)
+      expect(await phase(tree, 'Goal', 'settled')).toMatchObject({ terminal: 'interrupted' })
+      const told = () =>
+        historyOf(tree, session).then(entries =>
+          reminders(entries).filter(text => text.includes('Goal propose call you made')),
+        )
+      await pollUntil('the outcome to come back', told, found => found.length > 0)
+      expect(await told()).toHaveLength(1)
+      expect(count(await historyOf(tree, session), 'run.started')).toBe(2)
+      expect((await tree.cli(['calls', 'list', '--session', session])).stdout).not.toContain(id)
+    })
+    expect(exitCode).toBe(0)
+  },
+)
+
+it(
   'archiving the session ends the call that goes on after Tools answered, and says that it took one in',
   { timeout: 300_000 },
   async () => {
-    const quiet = toolCallsByRequest(asked =>
-      asked.mentions(ASKED) && !asked.mentions(THROUGH.id) ? [THROUGH] : [],
-    )
-    const exitCode = await onReleaseTree({ ...options, script: quiet }, async tree => {
+    const exitCode = await onReleaseTree(quietly, async tree => {
       const { session } = await proposed(tree, 'coding')
       await phase(tree, 'Tools', 'settled')
       const archived = await tree.cli(['archive-session', '--session', session])

@@ -34,6 +34,7 @@ import type {
   ControlOperationResolution,
   SessionCallTerminal,
   SessionControlReceipt,
+  SessionStopReceipt,
   SessionModelSelection,
 } from './control-values.ts'
 import type {
@@ -316,7 +317,7 @@ export interface SessionWork<P> {
   /** Who stops is the caller class, not an input; a second stop of a call answers the first. */
   stopCall(
     input: Mutation<P> & Readonly<{ producer: ProducerRef; reason?: string | null }>,
-  ): Reply<SessionControlReceipt<SessionCallTerminal>>
+  ): Reply<SessionStopReceipt>
   retryRun(input: Mutation<P> & Readonly<{ run: RunId }>): Reply<CommitReceipt>
   queryControlOperation(
     input: SessionAccess<P> & Readonly<{ operation: SessionOperationId }>,
