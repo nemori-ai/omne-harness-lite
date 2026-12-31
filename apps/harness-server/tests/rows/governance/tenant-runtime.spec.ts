@@ -1330,6 +1330,7 @@ async function upgradedWorld({ holding, permissionsChanged }: Upgrade) {
           owner: sources.targets,
           organizationId: organization.value,
           definition: settings(entry),
+          epoch: 'opening-1',
         }),
         entry.asset.name,
       ).toMatchObject({ kind: 'ready' })

@@ -17,6 +17,8 @@ type Installation = Readonly<{
   organizationId: string
   definition: SettingDefinitions
   ownerRef: string
+  /** The opening of the governance that asks: a request is never the one a release with another store made. */
+  epoch: string
 }>
 
 const GRANTS = [
@@ -71,7 +73,7 @@ export async function installOrganizationSource(
         }
       : { kind: current.kind }
   const command = {
-    operationId: canonicalDigest({ owner: input.ownerRef, item, state }),
+    operationId: canonicalDigest({ owner: input.ownerRef, epoch: input.epoch, item, state }),
     items: [item],
   }
   const result = await recognised(() => input.owner.provisionMany(command))
