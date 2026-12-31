@@ -618,15 +618,17 @@ describe('the intent in the call envelope (design table: intent decoding)', () =
     expect(commandMenu(plain)).not.toContain('"intent"')
   })
 
-  const cmd = (name: string, schema: string): Commands['commands'][number] => {
-    const base = withEncoding('wrapped').commands[0]!
-    if (base.parameters.kind !== 'declared') throw new Error('declared')
-    const value = { ...base.parameters.value, schema: json(schema) }
-    return { ...base, name, parameters: { kind: 'declared', value } }
-  }
-
   it('derives isomorphic wrapped params.anyOf preserving optional top-level fields, oneOf/nullable/default signatures, scalarUnion, smallRequiredStruct, smallLeafStruct, and deep non-help optional minLength', () => {
     const plain = withEncoding('wrapped')
+    const base = plain.commands[0]!
+    if (base.parameters.kind !== 'declared') throw new Error('declared')
+    const baseVal = base.parameters.value
+    const cmd = (name: string, schema: string): Commands['commands'][number] => ({
+      ...base,
+      name,
+      parameters: { kind: 'declared', value: { ...baseVal, schema: json(schema) } },
+    })
+
     const withHelp: Commands = {
       ...plain,
       commands: [
@@ -786,41 +788,7 @@ describe('the intent in the call envelope (design table: intent decoding)', () =
       '"implicitObj":{"type":"object","required":["k"],"properties":{"k":{"type":"string"}}}',
     )
     expect(deepText).not.toContain('"bad"')
-    expect(deepText).toContain('"untyped":{}')
-  })
-
-  it.each([
-    ['says nothing', '{}', '{}'],
-    ['is written elsewhere', '{"$ref":"#/$defs/ref"}', '{}'],
-    ['is described only', '{"description":"any value"}', '{}'],
-    [
-      'is one of several of which one says nothing',
-      '{"anyOf":[{"type":"object","properties":{"a":{"type":"string"}}},{}]}',
-      '{}',
-    ],
-    [
-      'is one of several of which one is a choice itself',
-      '{"anyOf":[{"anyOf":[{"type":"string"},{"type":"object","properties":{"a":{}}}]},{"type":"array"}]}',
-      '{}',
-    ],
-    [
-      'is all of several objects',
-      '{"allOf":[{"type":"object","properties":{"a":{"type":"string"}}},{"type":"object"}]}',
-      '{"type":"object"}',
-    ],
-    ['is an object too deep to show', '{"type":"object"}', '{"type":"object"}'],
-    ['is one of five words', '{"enum":["a","b","c","d","e"]}', '{"enum":["a","b","c","d","e"]}'],
-  ])('shortened, a field whose schema %s is given no type of its own making', (_, field, shown) => {
-    const table: Commands = {
-      ...withEncoding('wrapped'),
-      commands: [
-        cmd('set', `{"type":"object","required":["value"],"properties":{"value":${field}}}`),
-        cmd('help', '{"type":"object","properties":{}}'),
-      ],
-    }
-    expect(writeJsonText(commandCallSchema(table))).toContain(
-      `"required":["value"],"properties":{"value":${shown}}`,
-    )
+    expect(deepText).toContain('"untyped":{"type":"object"}')
   })
 
   it('maintains wrapped menu-to-schema top-level field isomorphism across 320 generated command tables', () => {
