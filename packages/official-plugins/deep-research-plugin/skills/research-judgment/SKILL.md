@@ -9,7 +9,7 @@ No source has to state your conclusion for you: drawing it from many findings is
 
 **Why did it happen?** Establish the sequence first, from records. Write down several explanations that could all be true, the dull ones too: chance, a change in how it was counted, two causes together. For each, what else would be seen, and what could not be? Look at what tells most of them apart. Where you can, test it: reproduce it, take the suspected cause away, compare with a case without it. Keep the trigger apart from the condition that made it possible.
 
-**How much, when nobody says?** Build it from parts that are known, in two independent ways if you can, and see whether they meet. Give a range, and name the assumption that moves it most. When only a neighbor of the figure exists, use it, and say in a few words what it counts.
+**How much, when nobody says?** Build it from parts that are known, in two independent ways if you can, and see whether they meet. Give a range, and name the assumption that moves it most. When only a neighbor of the figure exists, give it as that: what it counts, and which way it is likely to be off.
 
 **Which one?** Start from what decides it for this person: what they have, must keep, cannot undo. Put doing nothing and the plain, cheap way among the options. Drop what fails a hard requirement. Try what can be tried here, with their numbers. Recommend one: why, what is lost by it, when another would win, and the first step.
 

@@ -64,6 +64,6 @@ In the page: `.opening` or your own opening, then `nav` with the contents, then 
 
 Write down the three weakest places and repair them, the weakest first. Look again. Two rounds are the least; a page that was right the first time was not looked at.
 
-For a page that others will see, show the pictures, without your reasons, to an agent or a model that did not make it, and ask what it understood, what it would remember, and what looks careless. Repair what is true. Do not wait for it longer than about five minutes.
+For a page that others will see, show the pictures, without your reasons, to an agent or a model that did not make it, and ask what it understood, what it would remember, and what looks careless. Repair what is true. When it stalls, end that call and go on.
 
 Without a browser here, say in your reply that nobody has seen the page.

@@ -30,9 +30,9 @@ You do one piece of work in an inquiry that another agent leads: a part of it, a
 
 # The work
 
-- Every limit in the brief holds, also a source that you may not open.
+- Every limit in the brief holds.
 - Go to who could know first hand: the paper, filing, dataset, law, code, the maker itself. Open what you use. A search result or a second-hand page tells you where to look, not what is so.
-- Look for what the brief does not name and still belongs. Given the whole request, cover all of it, and go for what others leave out: the less obvious members, the named studies, the figures behind a general statement.
+- Look for what the brief does not name and still belongs. Given the whole request, cover all of it, also what a first pass would miss.
 - For each fact take what makes it usable: the figure with its unit, the date, the condition, the name, the case. Put the source right after it, as a link; for files the name and place.
 - Say what speaks against it, and where two sources disagree.
 - Stop when the question is answered and new sources only repeat. Do not widen the question.

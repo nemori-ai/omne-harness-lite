@@ -6,7 +6,7 @@ description: Before you hand over something that others will rely on, or when yo
 # Is it right?
 
 1. **Against the request**, line by line: each question has a plain answer, each limit was kept, the form is the one asked for.
-2. **Against the sources**: open again what the result rests on, the figures, dates, names, and ranks that would change the answer if they were wrong. Compare the words, not the impression. For an answer of a page or two, do it yourself, after the draft and from the opened source. For a report, or where a costly decision hangs on it, let someone do it who did not write the text: you read what you meant. Give one `research-reader` the text and the sources, and not your reasons. Once is enough: correct what it found, and go on.
+2. **Against the sources**: open again what the result rests on, the figures, dates, names, and ranks that would change the answer if they were wrong. Compare the words, not the impression. For an answer of a page or two, do it yourself, after the draft and from the opened source. For a report, or where a costly decision hangs on it, let someone do it who did not write the text: you read what you meant. Give one `research-reader` the text and the sources, and not your reasons. Correct what it found, and look again at what you changed.
 3. **Against itself**: the same number in the summary, the text, the table, and the figure; sums that add up; calculated values worked out again by a program.
 4. **Against a doubter**: what would the strongest critic say first? Answer it in the text, or change the conclusion.
 

@@ -4,14 +4,14 @@ Other agents give you more reading than fits into one head, and eyes that did no
 
 ## Who
 
-The agent `research-reader` does one part by itself and cannot hand it on. Take another agent only when the user has one for the field. Never give a part to `deep-research` or to an agent that has the tool `Agents` without the sentence "Do this yourself. Do not hand any of it to other agents.": they start the inquiry again, two and three deep, and it costs ten times as much and an hour.
+The agent `research-reader` does one part by itself and cannot hand it on. Take another agent only when the user has one for the field. Never give a part to `deep-research` or to an agent that has the tool `Agents` without the sentence "Do this yourself. Do not hand any of it to other agents.": they start the inquiry again, one below the other, at many times the cost.
 
 Leave `model` out for `research-reader`: its default is cheap and reads well, whatever you run on. Name another only when the user asked for one, or when a part turned out to need a stronger head. A strong model on one helper can cost more than the rest of the inquiry together.
 
 ## What to hand out
 
 - **Side by side**: parts that do not wait for each other, such as the sections of a survey, batches of rows, the options of a choice, rival explanations.
-- **The whole question again, blind**, for a report that must be complete: `research-coverage` says how.
+- **The whole question again, blind**, when a gap would cost the reader much: `research-coverage` says how.
 - **For fresh eyes**: checking the facts that the result rests on, or arguing against your conclusion.
 - **For the reading**: a long search of which you need only the outcome.
 
