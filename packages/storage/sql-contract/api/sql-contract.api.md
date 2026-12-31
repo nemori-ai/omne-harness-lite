@@ -775,7 +775,7 @@ export type IdentityConflictV2 = Readonly<{
     identity: SqlIdentity;
     existing: ReceiptV2;
 }>;
-export type CommitRejectReason = 'closing' | 'cancelled' | 'field_missing' | 'unsupported_protocol' | 'release_outside_domain' | 'participant_repeated' | 'facts_not_json' | 'command_limit' | 'queue_full' | 'writer_not_current' | 'domain_unavailable' | 'domain_quarantined' | 'combination_unregistered' | 'manifest_mismatch' | 'material_unavailable' | 'participant_not_in_combination' | 'participant_dependency_missing';
+export type CommitRejectReason = 'closing' | 'cancelled' | 'field_missing' | 'unsupported_protocol' | 'release_outside_domain' | 'participant_repeated' | 'facts_not_json' | 'command_limit' | 'queue_full' | 'domain_unavailable' | 'domain_quarantined' | 'combination_unregistered' | 'manifest_mismatch' | 'material_unavailable' | 'participant_not_in_combination' | 'participant_dependency_missing';
 export type PreDecodeRejectReason = 'closing' | 'cancelled' | 'field_missing' | 'unsupported_protocol';
 export type CommitRejectedV2 = Readonly<{
     kind: 'rejected_before_accept';
@@ -822,7 +822,7 @@ export type CombinationRegistrationV2 = Readonly<{
     manifestDigest: string;
     participants: readonly string[];
 }>;
-export type RegisterRejectReason = 'closing' | 'field_missing' | 'participant_empty' | 'participant_repeated' | 'material_unavailable' | 'combination_invalid' | 'manifest_mismatch' | 'queue_full' | 'writer_not_current' | 'domain_unavailable' | 'domain_quarantined' | 'domain_occupied' | 'registration_conflict';
+export type RegisterRejectReason = 'closing' | 'field_missing' | 'participant_empty' | 'participant_repeated' | 'material_unavailable' | 'combination_invalid' | 'manifest_mismatch' | 'queue_full' | 'domain_unavailable' | 'domain_quarantined' | 'domain_occupied' | 'registration_conflict';
 export type RegisterResultV2 = Readonly<{
     kind: 'registered';
     registration: CombinationRegistrationV2;

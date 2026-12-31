@@ -65,7 +65,8 @@ import type {
   SessionCommand,
   SessionTransactionPort,
 } from './ports.ts'
-import { decide, commandDigest } from './decide.ts'
+import { commandDigest } from './command-digest.ts'
+import { decide } from './decide.ts'
 import { keptReads } from './kept-reads.ts'
 import { judgeCompletion, type OperationRecord } from './judgments.ts'
 import { resultOf, type Recall } from './testing-results.ts'
@@ -387,7 +388,6 @@ function sameCheckedCommand(left: SessionCommand, right: SessionCommand): boolea
     return { kind: command.kind, input } as SessionCommand
   }
   return (
-    left.kind === right.kind &&
     left.input.operation === right.input.operation &&
     commandDigest(strip(left)) === commandDigest(strip(right))
   )

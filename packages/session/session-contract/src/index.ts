@@ -231,7 +231,8 @@ export {
   type RouteJudgment,
   type RunStartJudgment,
 } from './judgments.ts'
-export { decide, commandDigest, runIdOf } from './decide.ts'
+export { commandDigest } from './command-digest.ts'
+export { decide, runIdOf } from './decide.ts'
 export {
   ingressFacts,
   ingressLookup,

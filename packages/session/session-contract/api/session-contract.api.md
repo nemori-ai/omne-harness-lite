@@ -464,7 +464,7 @@
 - `childRecorded` · `standing.d.ts`
 - `closingOf` · `standing.d.ts`
 - `commandControlOf` · `operations.d.ts`
-- `commandDigest` · `decide.d.ts`
+- `commandDigest` · `command-digest.d.ts`
 - `commandInput` · `input-sources.d.ts`
 - `commitWithinBudget` · `input-sources.d.ts`
 - `committedBindings` · `committed-bindings.d.ts`
@@ -1365,6 +1365,13 @@ export declare function changeover(snapshot: WorkSnapshot, terminal: RunTerminal
 export {};
 ```
 
+## 声明文件 `command-digest.d.ts`
+
+```ts
+import type { SessionCommand } from './ports.ts';
+export declare function commandDigest(command: SessionCommand): string;
+```
+
 ## 声明文件 `committed-bindings.d.ts`
 
 ```ts
@@ -1857,7 +1864,6 @@ export declare const PATH_MUTATIONS: readonly [
 export declare function runIdOf(session: SessionId, first: InputId, predecessor: RunId | null): RunId;
 export declare function attemptIdOf(run: RunId, ordinal: string): AttemptId;
 export declare function executionIdOf(run: RunId): string;
-export declare function commandDigest(command: SessionCommand): string;
 export declare function decide(previous: WorkSnapshot | null, command: SessionCommand, guards: readonly GuardCommand[], record: OperationRecord | null, reads: DecideReads): Decision;
 ```
 
@@ -3373,7 +3379,8 @@ export type { SessionEntriesBoundary, SessionEntriesChannel, SessionEntriesInter
 export type { AdoptionEvidenceCommand, AgentDrivePort, RunAdoption, RunAdoptionInput, SessionAdoptionPlanAnswer, SessionAdoptionPlanInput, SessionAdoptionRecorded, SessionAdoptionSource, DriveFailure, DriveReceipt, DriveReply, DriveTarget, ExecutionStatus, GuardCommand, MutationName, ScopeReleasePort, ScopeReleaseReadback, SessionCallControl, SessionCallStates, SessionBlockDeclaration, SessionClock, SessionCommand, SessionContextInput, SessionEvidenceBridge, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionTransactionPort, SessionWorkPrincipals, } from './ports.ts';
 export { sessionModesBlock } from './block.ts';
 export { cancelEstablished, expectedHolds, expectedRevision, judgeAdvance, judgeCompletion, judgeIdle, judgeRunStart, judgeWaiting, openWork, runStartBar, resolveCascade, resolveControlScope, resolveOperation, routeInput, type AdvanceClaim, type AdvanceJudgment, type CommittedBatch, type CompletionJudgment, type ControlScope, type DecideReads, type IngressFacts, type Decision, type EncodedEntry, type IdleJudgment, type OpenWork, type OperationJudgment, type OperationRecord, type ReduceResult, type RouteJudgment, type RunStartJudgment, } from './judgments.ts';
-export { decide, commandDigest, runIdOf } from './decide.ts';
+export { commandDigest } from './command-digest.ts';
+export { decide, runIdOf } from './decide.ts';
 export { ingressFacts, ingressLookup, withdrawalAnswer, type HeldOperation, type IngressLookup, } from './decide-withdrawal.ts';
 export { CALL_ANSWER_KINDS, callAnswerReads, type AnswerLog, type CallAnswer, } from './answered-call.ts';
 export { keptReads, type KeptSession } from './kept-reads.ts';
@@ -5483,13 +5490,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-<<<<<<< HEAD
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:2b97db29e484ad5472a48e0c797d9c36430bb4cf5e71a01f3f1473d5bb85f681";
-export declare const SESSION_RELEASE_DIGEST = "sha256:2b97db29e484ad5472a48e0c797d9c36430bb4cf5e71a01f3f1473d5bb85f681";
-=======
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:04914b8a202746c56beb98e2947c9ebbd539540189c3849d38900f449ffdc511";
-export declare const SESSION_RELEASE_DIGEST = "sha256:04914b8a202746c56beb98e2947c9ebbd539540189c3849d38900f449ffdc511";
->>>>>>> origin/integration/mainline
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:d8fafee70cfac30df910c37dc9daa6249f43e5b381a2c2483efda0f72c926a9d";
+export declare const SESSION_RELEASE_DIGEST = "sha256:d8fafee70cfac30df910c37dc9daa6249f43e5b381a2c2483efda0f72c926a9d";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
