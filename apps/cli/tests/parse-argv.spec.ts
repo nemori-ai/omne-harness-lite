@@ -41,7 +41,7 @@ describe('parseArgv usage errors', () => {
   it.each([
     [['-h']],
     [['-v']],
-    [['help']],
+    [['helps']],
     [['--verbose']],
     [['--help', '--version']],
     [['--version', '--help']],

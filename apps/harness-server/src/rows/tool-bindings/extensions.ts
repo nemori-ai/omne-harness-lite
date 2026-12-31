@@ -83,6 +83,10 @@ export function createExtensionsSource(
         const listing = faces.categories.describe(named, tenant)
         return listing !== undefined && 'point' in listing ? listing.point : undefined
       },
+      trial(named) {
+        const listing = faces.categories.describe(named, tenant)
+        return listing !== undefined && 'display' in listing ? listing.display.trial : undefined
+      },
       async standing(capability) {
         const described = await faces.management.describe({ tenant, principal, capability })
         return described.kind === 'asset' ? described.standing : undefined

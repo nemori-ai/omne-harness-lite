@@ -90,10 +90,12 @@ export type CategoryEffect = Readonly<{ impact: ChangeImpact; placement: Placeme
 export type HeldEffectPorts = Readonly<{
   point(category: string): string | undefined
   standing(capability: CapabilityId): Promise<AssetStanding | undefined>
+  /** The words of the owner on how one is tried: holding one is not always using it. */
+  trial(category: string): string | undefined
 }>
 
 function stood(standing: AssetStanding): readonly [string, string] {
-  if (standing.kind === 'selected') return ['selected', 'sessions of this tenant get this one']
+  if (standing.kind === 'selected') return ['selected', 'of this name, this tenant has this one']
   if (standing.kind === 'unavailable')
     return ['not known', `the ${standing.layer} layer cannot be read now`]
   const { reason, by } = standing
@@ -106,15 +108,17 @@ function stood(standing: AssetStanding): readonly [string, string] {
 export function heldEffect(ports: HeldEffectPorts): CategoryEffect {
   const pointless = (category: string) =>
     ({ kind: 'unavailable', reason: `category ${category} has no point now` }) as const
+  const tried = ({ category }: CapabilityId) => {
+    const trial = ports.trial(category)
+    return trial === undefined ? null : `How one of these is used: ${trial}`
+  }
   return {
     impact: {
       async of({ capability, change }) {
         const point = ports.point(capability.category)
         if (point === undefined) return pointless(capability.category)
         const going = change === 'disable' || change === 'remove'
-        const says = going
-          ? '→ no longer held'
-          : '→ held; the asset rules pick which one sessions get'
+        const says = going ? '→ no longer held' : '→ held; of this name, this tenant has this one'
         const line = {
           mark: going ? '-' : '+',
           of: null,
@@ -122,7 +126,12 @@ export function heldEffect(ports: HeldEffectPorts): CategoryEffect {
           key: capability.name,
           says,
         } as const
-        return { kind: 'changes', lines: [line], loads: null, advice: null }
+        return {
+          kind: 'changes',
+          lines: [line],
+          loads: null,
+          advice: going ? null : tried(capability),
+        }
       },
     },
     placement: {
@@ -134,7 +143,8 @@ export function heldEffect(ports: HeldEffectPorts): CategoryEffect {
           return { kind: 'unavailable', reason: 'how this one stands cannot be read now' }
         const [word, says] = stood(standing)
         const places = [{ point, key: capability.name, standing: word, says }]
-        return { kind: 'placed', places, clients: null, advice: null }
+        const advice = standing.kind === 'selected' ? tried(capability) : null
+        return { kind: 'placed', places, clients: null, advice }
       },
     },
   }
