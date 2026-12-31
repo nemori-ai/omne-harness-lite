@@ -343,11 +343,8 @@ describe('the local provider', () => {
     const sql = await world()
     const reads = heldReads(sql)
     const first = Promise.withResolvers<boolean>()
-    let asked = 0
-    const owns = () => {
-      asked += 1
-      return asked === 1 ? first.promise : Promise.resolve(true)
-    }
+    const answers: Promise<boolean>[] = []
+    const owns = () => answers.shift() ?? Promise.resolve(true)
     const { options } = optionsOf(sql, fakePorts(), {
       ports: { ...fakePorts(), owns },
       sql: { storage: reads.storage, bind: tenant => sql.bind(tenant), tenants: async () => [T1] },
@@ -355,6 +352,7 @@ describe('the local provider', () => {
     const application = await createGoalLocalApplication(options)
     const { reconcile } = application.reconciling
     const before = reads.seen.started
+    answers.push(first.promise)
     const failing = expect(reconcile(T1)).rejects.toThrow('no hands now')
     const meanwhile = [reconcile(T1), reconcile(T1)]
     first.reject(new Error('no hands now'))
