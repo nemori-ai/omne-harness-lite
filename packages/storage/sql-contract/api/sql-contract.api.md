@@ -881,6 +881,7 @@ export type CommitNotice = Readonly<{
     seq: number;
     own?: true;
     scopeSeq?: number;
+    writers?: readonly string[];
 }> | Readonly<{
     kind: 'resubscribed';
 }>;

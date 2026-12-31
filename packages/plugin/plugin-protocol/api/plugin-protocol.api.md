@@ -346,6 +346,7 @@ export type Outcome = Readonly<{
 }> | Readonly<{
     kind: 'waiting';
     lacks: readonly Absent[];
+    until?: Promise<unknown>;
 }> | Readonly<{
     kind: 'held';
 }>;
@@ -1727,7 +1728,7 @@ export declare const ITEM_WAITS = "\u2192 waits: its point leaves with this plug
 
 ```ts
 export type Absent = Readonly<{
-    kind: 'port' | 'point' | 'reference';
+    kind: 'port' | 'point' | 'reference' | 'file';
     name: string;
 }>;
 export declare const lacksText: (lacks: readonly Absent[]) => string;

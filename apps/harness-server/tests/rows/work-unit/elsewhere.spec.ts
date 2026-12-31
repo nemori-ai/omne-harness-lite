@@ -35,7 +35,7 @@ function tree(key: string, feed: object, alone = false) {
   if (!alone) {
     ctx.provide(localityKey)
     ctx.set(localityKey, {
-      signal: (_name: string, source?: unknown) => (
+      signal: (_name: string, source: unknown) => (
         sources.push(source),
         {
           emit: (tenant: string) => elsewhere.forEach(told => told(tenant)),
@@ -83,7 +83,7 @@ describe('the change feeds of the access rows', () => {
     t.committedElsewhere(TENANT_TEXT)
     own.state.listener?.closed()
     expect(heard).toEqual([change, 'reads on', 'closed'])
-    expect(t.sources).toEqual([workspaceStorageDomain])
+    expect(t.sources).toEqual([{ domain: workspaceStorageDomain }])
     stop?.()
     const changes = workspaceFileChangesOf(t.ctx)
     const both = [changes.subscribe(at, listener), changes.subscribe(at, listener)]

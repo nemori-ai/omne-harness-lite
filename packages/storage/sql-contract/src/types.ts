@@ -315,7 +315,14 @@ export interface SqlStorage {
 }
 
 export type CommitNotice =
-  | Readonly<{ domain: DomainRef; generation: number; seq: number; own?: true; scopeSeq?: number }>
+  | Readonly<{
+      domain: DomainRef
+      generation: number
+      seq: number
+      own?: true
+      scopeSeq?: number
+      writers?: readonly string[]
+    }>
   | Readonly<{ kind: 'resubscribed' }>
 
 export interface StorageNotices {

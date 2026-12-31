@@ -10,6 +10,7 @@ import { sessionIdentity } from '@omne-harness/session-access'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
+import { HEEDED } from '../work-unit/heeded.ts'
 
 /** The account of a tenant is the person it is: the person a record of DRB writes. */
 export function personOf(tenant: string): string {
@@ -37,7 +38,7 @@ function principalsOf(ctx: Context): DrbPrincipals {
 export function drbChangesOf(ctx: Context): DrbChangeFeed | undefined {
   const feed = ctx.get(drbChangesKey)
   if (feed === undefined) return undefined
-  const elsewhere = elsewhereOf(ctx)
+  const elsewhere = elsewhereOf(ctx, { participants: HEEDED.DRBS })
   return {
     subscribe: listener =>
       bothEnded(

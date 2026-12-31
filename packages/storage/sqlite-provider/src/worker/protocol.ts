@@ -103,6 +103,7 @@ export type CommitReply =
       recalled: boolean
       staged?: true
       wrote?: readonly string[]
+      writers?: readonly string[]
     }>
   | Readonly<{ kind: 'conflict'; existing: ReceiptV2 }>
   | Readonly<{ kind: 'rejected'; reason: CommitWorkerRejection }>

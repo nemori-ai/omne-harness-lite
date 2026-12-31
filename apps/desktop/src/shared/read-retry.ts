@@ -30,3 +30,9 @@ function waitToAsk(ms: number, signal: AbortSignal | undefined): Promise<void> {
 
 /** The policy with a plain timer, for a reader that has no connection of its own to watch. */
 export const readRetry: ReadRetry = { delayMs: readRetryDelayMs, wait: waitToAsk }
+
+/** For a read nothing can stand in for, which the page asks for once: the same waits, the longest of them until it is answered or nobody waits for it. */
+export const lastingReadRetry: ReadRetry = {
+  delayMs: failures => readRetryDelayMs(Math.min(failures, readRetryPolicy.maxAttempts - 1), 0),
+  wait: waitToAsk,
+}

@@ -264,11 +264,10 @@ export function createConnectionTable<P, S>(
     if (shut || bound.aborted) return refused(CONNECTION_UNAVAILABLE)
     const read = await readAgain(admitted, access, bound)
     if (read !== 'current') return refused(read)
-    const { holding } = admitted.ref
     const ofOtherRevision = (entry: Entry) => entry.adoptionRevision !== admitted.revision
     for (;;) {
       if (shut || bound.aborted) return refused(CONNECTION_UNAVAILABLE)
-      const blocking = blockingOf(tenantText, holding, keyText, ofOtherRevision)
+      const blocking = blockingOf(tenantText, admitted.ref.holding, keyText, ofOtherRevision)
       if (blocking !== undefined) {
         const waited = blocking.owned
           ? await within(blocking.work, bound, scope)
@@ -285,6 +284,7 @@ export function createConnectionTable<P, S>(
       const pending = builder.build(entry, access, prepared)
       const done = () => {
         if (entry.pending === pending) entry.pending = undefined
+        runtime.changed?.(access.tenant)
       }
       entry.pending = pending
       void pending.then(done, done)

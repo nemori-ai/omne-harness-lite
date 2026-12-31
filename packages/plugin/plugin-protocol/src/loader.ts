@@ -25,7 +25,7 @@ export type Kept = Exclude<SideState, { kind: 'unwanted' }>
 export type Outcome =
   | Readonly<{ kind: 'installed'; remove: () => unknown; aside?: readonly Aside[] }>
   | Readonly<{ kind: 'failed'; reason: string }>
-  | Readonly<{ kind: 'waiting'; lacks: readonly Absent[] }>
+  | Readonly<{ kind: 'waiting'; lacks: readonly Absent[]; until?: Promise<unknown> }>
   | Readonly<{ kind: 'held' }>
 
 export type LoaderDeps = Readonly<{
@@ -108,7 +108,14 @@ export function createLoader(deps: LoaderDeps): Loader {
         ...(outcome.aside !== undefined && { aside: outcome.aside }),
       })
     }
-    if (outcome.kind === 'waiting') return move(name, { kind: 'lacking', lacks: outcome.lacks })
+    if (outcome.kind === 'waiting') {
+      move(name, { kind: 'lacking', lacks: outcome.lacks })
+      const over = (): void => {
+        if (!stopped && sides.get(name)?.version === version) move(name, { kind: 'appeared' })
+      }
+      void outcome.until?.then(over, over)
+      return
+    }
     move(
       name,
       outcome.kind === 'held' ? { kind: 'held' } : { kind: 'broke', reason: outcome.reason },

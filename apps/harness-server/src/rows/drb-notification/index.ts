@@ -36,6 +36,7 @@ import { publishStandingItems } from '../notification/standing.ts'
 import { unsettledContribution } from './standing.ts'
 import { drbSubscriptions } from './subscriptions.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
+import { HEEDED } from '../work-unit/heeded.ts'
 
 /** The session and the tool call whose access is the asker's principal, while that call is open. */
 function originOf(ctx: Context) {
@@ -95,7 +96,7 @@ export const drbNotificationRow = defineRow({
         const fork = child.inject([localityKey], local => {
           local.effect(() => {
             const locality = local.get(localityKey) as Locality
-            const signal = locality.signal('drb.noticed')
+            const signal = locality.signal('drb.noticed', { participants: HEEDED.DRBS })
             const unsub = signal.subscribe(tenant => changed(tenant))
             return () => {
               unsub()

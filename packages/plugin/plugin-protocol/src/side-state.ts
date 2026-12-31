@@ -1,5 +1,5 @@
-/** What a waiting plugin lacks on one side: a port, a point, or a reference a point needs, by its name. */
-export type Absent = Readonly<{ kind: 'port' | 'point' | 'reference'; name: string }>
+/** What a waiting plugin lacks on one side: a port, a point, or a reference a point needs, by its name, or a file of its own that has not come yet, by its path. */
+export type Absent = Readonly<{ kind: 'port' | 'point' | 'reference' | 'file'; name: string }>
 
 /** What a waiting plugin lacks, in words: each one by its kind and its name. */
 export const lacksText = (lacks: readonly Absent[]): string =>

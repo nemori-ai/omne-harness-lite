@@ -1,8 +1,14 @@
 import type { Context, Fiber } from '@deepseek-ai/cordis'
 import { describe, expect, it, vi } from 'vitest'
 import { pluginProtocol } from '@omne-harness/plugin-protocol'
-import { createPluginUiModule } from '@omne-harness/plugin-ui/cordis'
-import { STYLE_POINT, changesOn, definePart, tenantScope } from '@omne-harness/shell-contract'
+import { createPluginUiModule, type PluginUiOptions } from '@omne-harness/plugin-ui/cordis'
+import {
+  RENDER_POINT,
+  STYLE_POINT,
+  changesOn,
+  definePart,
+  tenantScope,
+} from '@omne-harness/shell-contract'
 import { ReferenceShell, serveProtocol, startShellOf } from '@omne-harness/shell-contract/testing'
 import { fakeSource, given } from './support/fake-source.ts'
 
@@ -32,7 +38,7 @@ const now = definePart({
   name: 'now.part',
   label: '现在的部位',
   summary: '一开始就在',
-  depths: ['style'],
+  depths: ['style', 'render'],
 })
 const style = (part: string, color: string) => ({
   point: STYLE_POINT,
@@ -47,7 +53,7 @@ type Told = Readonly<{
   waiting?: readonly string[]
 }>
 
-async function world() {
+async function world(options: PluginUiOptions = {}) {
   const started = await startShellOf(Signed)
   await started.root.plugin({
     name: 'now-ui',
@@ -56,7 +62,7 @@ async function world() {
   })
   const source = fakeSource()
   await serveProtocol(started.root, pluginProtocol, source.client)
-  await started.root.plugin(createPluginUiModule({ backoff: { delayMs: () => 1 } }))
+  await started.root.plugin(createPluginUiModule({ backoff: { delayMs: () => 1 }, ...options }))
   const styles = () =>
     changesOn(started.shell.registry(), tenantScope(ALICE), () => true)
       .standing.filter(each => each.point === STYLE_POINT)
@@ -214,5 +220,90 @@ describe('a plugin whose part is declared later', () => {
         reason: 'waits for reference late.part',
       }),
     )
+  })
+})
+
+describe('a plugin whose file does not come for a while', () => {
+  const drawn = (color: string) => ({
+    point: RENDER_POINT,
+    key: now.name,
+    module: `client/${color}.js`,
+    export: 'draw',
+  })
+  const file = (color: string) => ({ draw: () => () => color })
+
+  /** A tree whose files come when the test says, and whose patience runs out at once or when it says. */
+  async function slow() {
+    const coming = new Map<string, PromiseWithResolvers<unknown>>()
+    const asked: string[] = []
+    const impatient: (() => void)[] = []
+    const t = await world({
+      code: {
+        given: {},
+        load: (_name, version, path) => {
+          asked.push(`${version} ${path}`)
+          const known = coming.get(path) ?? Promise.withResolvers<unknown>()
+          coming.set(path, known)
+          return known.promise
+        },
+        patience: run => {
+          impatient.push(run)
+          return () => void impatient.splice(impatient.indexOf(run), 1)
+        },
+      },
+    })
+    return { ...t, coming, asked, impatient }
+  }
+  const waitsFor = (path: string) => ({
+    state: 'failed',
+    reason: `waits for file ${path}`,
+    waiting: [path],
+  })
+
+  it('says which file it waits for and loads by itself when the file comes', async () => {
+    const t = await slow()
+    t.source.set(ALICE, [given('tint', 'v1', drawn('red'))])
+    await vi.waitFor(() => expect(t.impatient).toHaveLength(1))
+    t.impatient[0]!()
+    await vi.waitFor(() => expect(t.told('tint')).toMatchObject(waitsFor('client/red.js')))
+    expect(t.asked).toEqual(['v1 client/red.js'])
+
+    t.coming.get('client/red.js')!.resolve(file('red'))
+    await vi.waitFor(() => expect(t.told('tint')).toMatchObject({ state: 'loaded', reason: null }))
+    expect(t.impatient).toEqual([])
+  })
+
+  it('fails with the reason when the file turns out not to be there, and does not ask on', async () => {
+    const t = await slow()
+    t.source.set(ALICE, [given('tint', 'v1', drawn('red'))])
+    await vi.waitFor(() => expect(t.impatient).toHaveLength(1))
+    t.impatient[0]!()
+    await vi.waitFor(() => expect(t.told('tint')).toMatchObject(waitsFor('client/red.js')))
+    t.coming.get('client/red.js')!.reject(new Error('no such file'))
+    await vi.waitFor(() =>
+      expect(t.told('tint')).toMatchObject({
+        state: 'failed',
+        reason: expect.stringContaining('client/red.js could not be loaded: no such file'),
+      }),
+    )
+    expect(t.told('tint')).not.toHaveProperty('waiting')
+    expect(t.asked).toHaveLength(2)
+  })
+
+  it('a file of a version that was replaced meanwhile moves nothing of the one that waits now', async () => {
+    const t = await slow()
+    t.source.set(ALICE, [given('tint', 'v1', drawn('red'))])
+    await vi.waitFor(() => expect(t.impatient).toHaveLength(1))
+    t.impatient[0]!()
+    await vi.waitFor(() => expect(t.told('tint')).toMatchObject(waitsFor('client/red.js')))
+    t.source.set(ALICE, [given('tint', 'v2', drawn('blue'))])
+    await vi.waitFor(() => expect(t.impatient).toHaveLength(1))
+    t.impatient[0]!()
+    await vi.waitFor(() => expect(t.told('tint')).toMatchObject(waitsFor('client/blue.js')))
+    t.coming.get('client/red.js')!.resolve(file('red'))
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(t.asked).toEqual(['v1 client/red.js', 'v2 client/blue.js'])
+    t.coming.get('client/blue.js')!.resolve(file('blue'))
+    await vi.waitFor(() => expect(t.told('tint')).toMatchObject({ version: 'v2', state: 'loaded' }))
   })
 })

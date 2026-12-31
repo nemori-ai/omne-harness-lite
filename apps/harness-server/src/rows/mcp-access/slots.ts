@@ -1,14 +1,19 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity/cordis'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import type { McpFaces } from '@omne-harness/mcp-access'
-import type { ConnectionState, EndpointRef } from '@omne-harness/mcp-contract'
+import type { ChangeAbout, ConnectionState, EndpointRef } from '@omne-harness/mcp-contract'
+import { mcpEndpointStatusKey } from '@omne-harness/mcp-cordis-contract/cordis'
+import { systemTime } from '@omne-harness/time-source'
 import {
   createSlotReads,
+  createSlotWords,
   localityKey,
   type Locality,
   type SlotAccess,
   type SlotReads,
 } from '../../locality/index.ts'
+import { NOTICED_AFTER_MS } from '../work-unit/held-outbox.ts'
 
 export const MCP_STATUS_TOPIC = 'mcp.endpoint-status'
 
@@ -82,4 +87,62 @@ export function statusOnSlots(
     }, 'mcp-access.status-slots')
   })
   return () => held.reads
+}
+
+export const MCP_CHANGED_TOPIC = 'mcp.endpoints-changed'
+
+type Changed = (tenant: string, about: ChangeAbout) => void
+type Word = Readonly<{ tenant: string; about: ChangeAbout }>
+
+function wordOf(raw: unknown): Word | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined
+  const tenant: unknown = Reflect.get(raw, 'tenant')
+  const about: unknown = Reflect.get(raw, 'about')
+  return typeof tenant === 'string' && (about === 'endpoints' || about === 'events')
+    ? { tenant, about }
+    : undefined
+}
+
+/** Each worker keeps its own connections, and no commit tells that one of them came or went: each worker says it to
+ *  the others, once for a burst. What it hears it tells its own listeners, and says no further. */
+export function changesOnSlots(ctx: Context): (changed: Changed) => () => void {
+  const listeners = new Set<Changed>()
+  ctx.inject([localityKey, mcpEndpointStatusKey], function mcpChangesSlots(child) {
+    const locality = child.get(localityKey) as Locality
+    if (locality.selfSlot() === undefined) return
+    child.effect(() => {
+      const words = createSlotWords<Word>({
+        locality,
+        topic: MCP_CHANGED_TOPIC,
+        read: wordOf,
+        hear: ({ tenant, about }) => {
+          for (const changed of listeners) changed(tenant, about)
+        },
+      })
+      const time = systemTime()
+      const owed = new Map<string, () => void>()
+      const unsubscribe = (child.get(mcpEndpointStatusKey) as Status).subscribe({
+        changed(of, about) {
+          const tenant = tenantCodec.encode(of)
+          const key = tenant.ok ? `${about} ${tenant.value}` : undefined
+          if (!tenant.ok || key === undefined || owed.has(key)) return
+          const say = (): void => {
+            owed.delete(key)
+            words.tell({ tenant: tenant.value, about })
+          }
+          owed.set(key, time.after(NOTICED_AFTER_MS, say))
+        },
+        closed: () => undefined,
+      })
+      return () => {
+        unsubscribe()
+        for (const cancel of owed.values()) cancel()
+        words.withdraw()
+      }
+    }, 'mcp-access.changes-slots')
+  })
+  return changed => {
+    listeners.add(changed)
+    return () => void listeners.delete(changed)
+  }
 }
