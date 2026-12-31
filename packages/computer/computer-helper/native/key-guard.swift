@@ -5,7 +5,16 @@ import AppKit
 
 final class KeyGuard: @unchecked Sendable {
   private let lock = NSLock()
-  private var taps: [pid_t: CFMachPort] = [:]
+  /// Two at each, one behind the other. The system waits a second for the first, and where the whole machine stood still for
+  /// that long it is sent away before it could answer: what comes until it hears again would be the application's. The other
+  /// hears that, for it is waited for from then on.
+  private(set) var taps: [pid_t: [CFMachPort]] = [:]
+  /// What went on to the person already: the first may hear a key after all that has gone on to the other.
+  private var brought: [Pressed] = []
+  private struct Pressed: Equatable {
+    let at: CGEventTimestamp, kind: CGEventType, code: Int64
+    init(_ kind: CGEventType, _ event: CGEvent) { (at, self.kind, code) = (event.timestamp, kind, event.getIntegerValueField(.keyboardEventKeycode)) }
+  }
   /// Whose panels each of those draws that draw some: whoever is at that application writes there.
   private var drawing: [pid_t: pid_t] = [:]
   /// Those whose windows the person has before them: it stands there only while something is dragged.
@@ -38,14 +47,34 @@ final class KeyGuard: @unchecked Sendable {
 
   func stands(at pid: pid_t, drawingFor app: pid_t? = nil) {
     guard lock.withLock({ taps[pid] == nil }) else { return }
+    let both = (0..<2).compactMap { _ in listens(at: pid) }
+    guard !both.isEmpty else { return }
+    lock.withLock { (taps[pid], drawing[pid]) = (both, app) }
+  }
+  /// Behind those that listen there already.
+  private func listens(at pid: pid_t) -> CFMachPort? {
     let kinds: [CGEventType] = [.keyDown, .keyUp, .flagsChanged]
     let tap = CGEvent.tapCreateForPid(
-      pid: pid, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: kinds.reduce(0) { $0 | 1 << $1.rawValue },
+      pid: pid, place: .tailAppendEventTap, options: .defaultTap, eventsOfInterest: kinds.reduce(0) { $0 | 1 << $1.rawValue },
       callback: { _, kind, event, own in Unmanaged<KeyGuard>.fromOpaque(own!).takeUnretainedValue().hears(kind, event) },
       userInfo: Unmanaged.passUnretained(self).toOpaque())
-    guard let tap else { return }
-    lock.withLock { (taps[pid], drawing[pid]) = (tap, app) }
-    CFRunLoopAddSource(loop, CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
+    if let tap { CFRunLoopAddSource(loop, CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes) }
+    return tap
+  }
+  /// One that was sent away comes to stand behind the other. In its old place it would hear what is pressed next while the other
+  /// still has what was pressed before.
+  func standsAgain() {
+    for (pid, was) in lock.withLock({ taps }) {
+      let gone = was.filter { !CGEvent.tapIsEnabled(tap: $0) }
+      let new = gone.compactMap { _ in listens(at: pid) }
+      let isTaken = lock.withLock { () -> Bool in
+        guard new.count == gone.count, taps[pid] == was else { return false }
+        taps[pid] = was.filter { !gone.contains($0) } + new
+        return true
+      }
+      for tap in isTaken ? gone : new { Self.ends(tap) }
+      if !isTaken { for tap in gone { CGEvent.tapEnable(tap: tap, enable: true) } }
+    }
   }
   var stood: Set<pid_t> { lock.withLock { Set(taps.keys).subtracting(brief) } }
   var stoodBriefly: Set<pid_t> { lock.withLock { brief } }
@@ -60,7 +89,7 @@ final class KeyGuard: @unchecked Sendable {
     return try work()
   }
   func leaves(_ pid: pid_t) {
-    if let tap = lock.withLock({ drawing[pid] = nil; return taps.removeValue(forKey: pid) }) { Self.ends(tap) }
+    for tap in lock.withLock({ drawing[pid] = nil; return taps.removeValue(forKey: pid) ?? [] }) { Self.ends(tap) }
   }
   /// A key on its way through one that is gone is gone with it: it hears no more first, and what it has heard goes on.
   private static func ends(_ tap: CFMachPort) {
@@ -81,7 +110,7 @@ final class KeyGuard: @unchecked Sendable {
   }
   private func hears(_ kind: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
     guard kind != .tapDisabledByTimeout, kind != .tapDisabledByUserInput else {
-      for tap in lock.withLock({ Array(taps.values) }) { CGEvent.tapEnable(tap: tap, enable: true) }
+      standsAgain()
       return nil
     }
     // What the helper sends comes from hands of its own; what comes from the keyboard itself is the person's.
@@ -90,6 +119,9 @@ final class KeyGuard: @unchecked Sendable {
     guard isTheirs, home != 0, home != target, lock.withLock({ taps[home] == nil && drawing[target] != home }), let copy = event.copy() else {
       return Unmanaged.passUnretained(event)
     }
+    let pressed = Pressed(kind, event)
+    if brought.contains(pressed) { return nil }
+    brought = brought.suffix(63) + [pressed]
     guard Layout.now.goesByMethod || lock.withLock({ waiting > 0 }) else {
       Aim.passes(copy, to: home)
       return nil

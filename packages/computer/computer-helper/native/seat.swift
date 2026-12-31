@@ -211,7 +211,8 @@ final class SeatWatch: @unchecked Sendable {
     let (front, order, key, copied) = (frontPid(), before(), keyboardOwner(system), clipboard.changeCount)
     lock.withLock {
       if isIdle {
-        displays = displaysNow()
+        // They may have changed just now, while nobody looked.
+        changes(to: displaysNow())
         (person, keyboard, copies, copiesSeen, began) = (front, key, copied, copied, uptime())
         (self.order, listed) = (order, asked)
         went = []
@@ -351,9 +352,16 @@ final class SeatWatch: @unchecked Sendable {
     let (now, there) = (before(), displaysNow())
     // One that was asked for before the watch began says how it was then.
     lock.withLock {
-      if there != displays { (displays, shaken) = (there, uptime() + 2) }
+      changes(to: there)
       if asked >= listed { (order, listed) = (now, asked) }
     }
+  }
+  /// The system puts windows elsewhere for a while after that, and what it does says nothing of an application.
+  private func changes(to there: [CGDirectDisplayID: CGRect]) {
+    guard there != displays else { return }
+    // Where that of the agents is there at the first look, it came just before.
+    if !displays.isEmpty || unseen() != nil { shaken = uptime() + 2 }
+    displays = there
   }
   private func displaysNow() -> [CGDirectDisplayID: CGRect] {
     var (ids, count) = ([CGDirectDisplayID](repeating: 0, count: 32), UInt32(0))
@@ -417,6 +425,8 @@ final class SeatWatch: @unchecked Sendable {
   private func watch() {
     let (front, now) = (frontPid(), uptime())
     let ((home, order, asked), safe, brief) = (lock.withLock { (person, self.order, listed) }, guarded(), guardedBriefly())
+    // After the windows were: they may be told of where they are now while the displays still seem to be as they were.
+    let there = displaysNow()
     // Where their application ended, the system puts another in front, and nobody took it.
     let isOver = front != home && !isRunning(home)
     let gone = mayHaveGone(now) || isOver
@@ -430,6 +440,7 @@ final class SeatWatch: @unchecked Sendable {
     let (taken, back, isAgain) = lock.withLock {
       let isAgain = now - gaveBack < 0.3
       var taken = Taken()
+      changes(to: there)
       comes(whose, front, now, &taken)
       for path in opening.keys { comes(path, front, order, wentTo, safe, now, &taken) }
       for target in all.keys { comes(target, front, (order, asked), wentTo(target), safe, brief, now, &taken) }

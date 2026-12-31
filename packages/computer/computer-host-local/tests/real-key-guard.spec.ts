@@ -26,6 +26,7 @@ it(
     try {
       expect(await said('open')).toBe('agent aXbYcZ person')
       expect(await said('guarded')).toBe('agent abc person XYZ')
+      expect(await said('sent away')).toBe('agent  person abcdefghijklmnopqrstuvwxyz')
     } finally {
       program.ends()
     }

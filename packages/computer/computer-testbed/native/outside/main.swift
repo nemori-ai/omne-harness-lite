@@ -236,11 +236,14 @@ private var isOver = false
 private let told = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
 told.setEventHandler { isOver = true }
 told.resume()
+private let asker = getppid()
 // What comes from here on is none of the person's.
 print("ready")
 fflush(stdout)
 while true {
   RunLoop.main.run(until: Date() + 0.002)
   if isOver { ends(isBack: false) }
+  // Nobody is left to hear it, and what looks on for nothing slows down whatever is tried next.
+  if getppid() != asker { exit(0) }
   autoreleasepool(invoking: looks)
 }

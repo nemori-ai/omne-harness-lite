@@ -6,13 +6,23 @@ import AppKit
     let (agent, person) = (pid_t(CommandLine.arguments[1])!, pid_t(CommandLine.arguments[2])!)
     let ((aim, theirs), (_, own)) = (ready(agent), ready(person))
     let guards = KeyGuard { person }
-    if CommandLine.arguments[3] == "guarded" { guards.stands(at: agent) }
+    if CommandLine.arguments[3] != "open" { guards.stands(at: agent) }
     usleep(100_000)
     let real = Aim(pid: agent, window: aim.window, bounds: aim.bounds, hands: CGEventSource(stateID: .hidSystemState)!)
-    for (letter, by) in [("a", aim), ("X", real), ("b", aim), ("Y", real), ("c", aim), ("Z", real)] {
-      for down in [true, false] {
-        by.key(0, text: letter, down: down)
-        usleep(12_000)
+    if CommandLine.arguments[3] == "sent away" {
+      // As the system does with the first of them where the machine stood still for longer than it waits.
+      for (nth, letter) in "abcdefghijklmnopqrstuvwxyz".enumerated() {
+        if nth % 4 == 1, let first = guards.taps[agent]?.first { CGEvent.tapEnable(tap: first, enable: false) }
+        if nth % 4 == 3 { guards.standsAgain() }
+        for down in [true, false] { real.key(0, text: String(letter), down: down) }
+        usleep(4_000)
+      }
+    } else {
+      for (letter, by) in [("a", aim), ("X", real), ("b", aim), ("Y", real), ("c", aim), ("Z", real)] {
+        for down in [true, false] {
+          by.key(0, text: letter, down: down)
+          usleep(12_000)
+        }
       }
     }
     // Neither is in front, so what is kept for the person waits as long as anything does.

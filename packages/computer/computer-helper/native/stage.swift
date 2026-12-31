@@ -163,11 +163,22 @@ final class Stage: @unchecked Sendable {
         else { continue }
         unborn[pid] = -.infinity
         seat.shows(pid, for: 5)
-        if screen.frame == nil { _ = screen.opens() }
+        let isHidden = screen.frame == nil
+        if isHidden { opensUnseen(app) }
         expects(new, begunBy: run.name)
+        if isHidden { app.unhide() }
       }
     }
     if unborn.count > 512 { unborn = unborn.filter { isRunning($0.key) } }
+  }
+  /// A screen takes half a second to come, and until then the window of one that was just begun would stand before the person.
+  /// The system hides it, for it may answer nobody itself; it is shown again once it belongs to the other desktop.
+  private func opensUnseen(_ app: NSRunningApplication) {
+    let isOpen = DispatchGroup()
+    DispatchQueue.global(qos: .userInteractive).async(group: isOpen) { [screen] in _ = screen.opens() }
+    // One that is only just starting does not hear it the first time.
+    repeat { app.hide() } while isOpen.wait(timeout: .now() + 0.01) == .timedOut
+    if let desktop = screen.desktop { Desktops.give(app.processIdentifier, to: desktop) }
   }
   /// On some systems what draws a panel takes the keyboard as soon as it shows, from whoever has it.
   private func guardsPanels() {
@@ -386,7 +397,7 @@ final class Stage: @unchecked Sendable {
     guard guest.parent != nil, guest.moved.isEmpty, let window = visible(guest.run.pid).first else { return guest.out = nil }
     let since = guest.out ?? uptime()
     guest.out = since
-    guard uptime() - since > 0.2, let theirs = screen.desktop(at: window.frame), theirs != desktop else { return }
+    guard uptime() - since > 0.05, let theirs = screen.desktop(at: window.frame), theirs != desktop else { return }
     Desktops.give(guest.run.pid, to: theirs)
     Desktops.give(guest.run.pid, to: desktop)
     guest.out = nil
