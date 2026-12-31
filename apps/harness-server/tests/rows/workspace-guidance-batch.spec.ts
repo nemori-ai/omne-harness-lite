@@ -134,11 +134,9 @@ async function fixture(rooted: boolean) {
   return { root, paths, entries, facility, environment }
 }
 
-it
-  .skipIf(process.platform === 'win32')
-  .each(['committed', 'partial', 'rejected', 'lost-reply', 'unrooted'] as const)(
+it.each(['committed', 'partial', 'rejected', 'lost-reply', 'unrooted'] as const)(
   'C2 native batch %s reports only confirmed publications and recovery adds no visit',
-  { tags: ['slow'], timeout: 120_000 },
+  { tags: ['slow'], timeout: 120_000, skip: process.platform === 'win32' },
   async mode => {
     const f = await fixture(mode !== 'unrooted')
     const first = f.paths[0]!,

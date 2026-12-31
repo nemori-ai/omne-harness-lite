@@ -20,6 +20,7 @@ export interface AffectedRules {
   readonly globalPaths: readonly string[]
   readonly readers: readonly ReaderRule[]
   readonly memberDocuments: readonly string[]
+  readonly memberModels: readonly string[]
   readonly pythonPaths: readonly string[]
   readonly residentPaths: readonly string[]
   readonly residentBuild: readonly { readonly member: string; readonly why: string }[]
@@ -109,6 +110,7 @@ function parseAffected(raw: Record<string, unknown> | undefined): AffectedRules 
       return { paths, members, why: text(reader['why'], `${name}.why`) }
     }),
     memberDocuments: strings(raw?.['memberDocuments'], 'affected.memberDocuments'),
+    memberModels: strings(raw?.['memberModels'], 'affected.memberModels'),
     pythonPaths: strings(raw?.['pythonPaths'], 'affected.pythonPaths'),
     residentPaths: strings(raw?.['residentPaths'], 'affected.residentPaths'),
     residentBuild: records(raw?.['residentBuild'], 'affected.residentBuild').map(

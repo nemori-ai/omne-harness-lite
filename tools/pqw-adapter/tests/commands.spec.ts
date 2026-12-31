@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { expect, it } from 'vitest'
 import {
   closeoutMetrics,
@@ -61,6 +62,49 @@ it('metrics measures against the merge base, builds testable members first, and 
   expect(d.printed).toContain(`- tools/c：${out}/tools__c.metrics.json`)
   expect(d.printed).toContain(`- 成员外：${out}/成员外.metrics.json`)
   expect(readFileSync(`${out}/summary.md`, 'utf8')).toContain('成员外改动 1 个文件，只量复杂度')
+})
+
+it('takes a relative --out from the repository root, for the run that writes the coverage and the call that reads it', async () => {
+  const root = scratch()
+  const { calls, exec } = recorder(command => {
+    const reports = command.args.find(arg => arg.startsWith('--coverage.reportsDirectory='))
+    if (reports !== undefined) {
+      const dir = resolve(command.cwd, reports.slice(reports.indexOf('=') + 1))
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, 'lcov.info'), 'SF:src/a.ts\nDA:1,1\nend_of_record\n')
+    }
+    return measured(command)
+  })
+  mkdirSync(join(root, 'tools/t'), { recursive: true })
+  const d = deps({ repo: fakeRepo({ ...repo, root }), exec })
+  expect(await closeoutMetrics(['--base', 'B', '--out', 'tmp/reading'], d)).toBe(0)
+  expect(calls.find(c => c.args.includes('--coverage.enabled'))?.args).toContain(
+    `--coverage.reportsDirectory=${root}/tmp/reading/tools__t/fast`,
+  )
+  expect(calls.map(c => valueOf(c.args, '--lcov')).filter(value => value !== undefined)).toEqual([
+    `${root}/tmp/reading/tools__t/fast/lcov.ran.info`,
+  ])
+})
+
+it('metrics builds only the members it will measure: one with only a changed test is not built', async () => {
+  const { calls, exec } = recorder(measured)
+  const changed = (files: string[]) =>
+    deps({
+      repo: fakeRepo({
+        changedFiles: () => files,
+        members: () => [member('tools/t'), member('tools/u')],
+      }),
+      exec,
+    })
+  const args = ['--base', 'B', '--full', '--out', scratch()]
+  expect(
+    await closeoutMetrics(args, changed(['tools/t/src/a.ts', 'tools/u/tests/b.spec.ts'])),
+  ).toBe(0)
+  expect(calls[0]?.args).toContain('--filter=@omne-harness/t...')
+  expect(calls[0]?.args).not.toContain('--filter=@omne-harness/u...')
+  calls.length = 0
+  expect(await closeoutMetrics(args, changed(['tools/u/tests/b.spec.ts']))).toBe(0)
+  expect(calls.map(call => call.command)).toEqual([process.execPath])
 })
 
 it('metrics stops with exit 1 when the build fails', async () => {
@@ -573,4 +617,50 @@ it('mutation with --tests says how many test files were named and what that does
   const whole = deps({ repo, exec })
   await closeoutMutation(['--base', 'B', '--plan-only', '--out', scratch()], whole)
   expect(whole.printed.some(line => line.startsWith('点名用例'))).toBe(false)
+})
+
+it('mutation refuses a named test it cannot use, says paths start at the repository root, and starts nothing', async () => {
+  const files = ['tools/t/tests/a.spec.ts', 'tools/c/tests/c.spec.ts', 'tests/other.spec.ts']
+  for (const [named, reason] of [
+    ['tests/a.spec.ts', '不是仓库里的一份文件'],
+    ['tools/t/tests/gone.spec.ts', '不是仓库里的一份文件'],
+    ['tools/c/tests/c.spec.ts', '不归任何会变异的改动成员'],
+    ['tests/other.spec.ts', '不归任何会变异的改动成员'],
+  ] as const) {
+    const { calls, exec } = planned(['tools/t/src/a.ts:1-10'])
+    const d = deps({
+      repo: fakeRepo({ ...repo, hasFile: path => files.includes(path) }),
+      exec,
+    })
+    const args = ['--base', 'B', '--tests', 'tools/t/tests/a.spec.ts', named, '--out', scratch()]
+    expect(await runCommand(closeoutMutation, args, d)).toBe(2)
+    expect(calls).toEqual([])
+    expect(d.printed.join('\n')).toContain(`${named}（${reason}）`)
+    expect(d.printed.join('\n')).toContain('路径从仓库根写')
+  }
+})
+
+it('mutation says at once that a member one level below the root cannot be measured, and measures the others', async () => {
+  const shallow = (changed: string[]) =>
+    fakeRepo({
+      changedFiles: () => changed,
+      members: () => [member('benchmarks'), member('tools/t')],
+    })
+  const { calls, exec } = planned(['benchmarks/src/a.ts:1-10'])
+  const alone = deps({ repo: shallow(['benchmarks/src/a.ts']), exec })
+  expect(await closeoutMutation(['--base', 'B', '--out', scratch()], alone)).toBe(1)
+  expect(calls.every(call => call.args.includes('--plan-only'))).toBe(true)
+  expect(alone.printed.join('\n')).toMatch(/benchmarks：测量无效（.*沙箱比成员深一层/u)
+
+  calls.length = 0
+  const both = deps({ repo: shallow(['benchmarks/src/a.ts', 'tools/t/src/a.ts']), exec })
+  expect(await closeoutMutation(['--base', 'B', '--out', scratch()], both)).toBe(1)
+  const run = calls.filter(call => !call.args.includes('--plan-only'))
+  expect(
+    run.map(
+      call => call.args.find(arg => arg.startsWith('--filter=')) ?? valueOf(call.args, '--project'),
+    ),
+  ).toEqual(['--filter=@omne-harness/t^...', 'tools/t'])
+  expect(both.printed.some(line => line.startsWith('tools/t：杀死'))).toBe(true)
+  expect(both.printed.join('\n')).toMatch(/benchmarks：测量无效/u)
 })

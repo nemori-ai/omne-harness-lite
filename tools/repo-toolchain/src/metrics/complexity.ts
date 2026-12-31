@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import ts from '@typescript/typescript6'
 import type { SourceFile } from '../core/rule.ts'
-import { nodeName, syntaxOf } from '../core/syntax.ts'
+import { nodeName, parseSyntax } from '../core/syntax.ts'
 
 export interface FunctionMetric {
   readonly name: string
@@ -78,7 +78,7 @@ interface Unit {
 }
 
 export function functionMetrics(file: SourceFile): FunctionMetric[] {
-  const syntax = syntaxOf(file)
+  const syntax = parseSyntax(file)
   const lineOf = (position: number) => syntax.getLineAndCharacterOfPosition(position).line + 1
   const units: Unit[] = []
   const moduleUnit: Unit = {

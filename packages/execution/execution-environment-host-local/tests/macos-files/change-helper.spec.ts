@@ -42,7 +42,7 @@ vi.mock('node:child_process', async original => {
   }
 })
 
-describe.skipIf(process.platform !== 'darwin')('the helper of a change', () => {
+describe('the helper of a change', { skip: process.platform !== 'darwin' }, () => {
   let base: string
 
   beforeEach(async () => {

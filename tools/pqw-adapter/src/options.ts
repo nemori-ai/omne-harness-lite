@@ -8,6 +8,7 @@ export interface Options {
   readonly full: boolean
   readonly planOnly: boolean
   readonly out?: string
+  readonly guards?: string
   readonly workers?: number
   readonly maxLines?: number
   readonly timeout?: string
@@ -20,7 +21,7 @@ type Spec =
   | { readonly kind: 'flag'; readonly field: 'full' | 'planOnly' | 'recheck' }
   | {
       readonly kind: 'single'
-      readonly field: 'base' | 'out' | 'timeout' | 'timeoutFactor' | 'recheckLimit'
+      readonly field: 'base' | 'out' | 'guards' | 'timeout' | 'timeoutFactor' | 'recheckLimit'
     }
   | { readonly kind: 'count'; readonly field: 'workers' | 'maxLines' }
   | { readonly kind: 'multi'; readonly field: 'scopes' | 'files' | 'tests' }
@@ -28,6 +29,7 @@ type Spec =
 const SPECS: ReadonlyMap<string, Spec> = new Map<string, Spec>([
   ['--base', { kind: 'single', field: 'base' }],
   ['--out', { kind: 'single', field: 'out' }],
+  ['--guards', { kind: 'single', field: 'guards' }],
   ['--workers', { kind: 'count', field: 'workers' }],
   ['--max-lines', { kind: 'count', field: 'maxLines' }],
   ['--scope', { kind: 'multi', field: 'scopes' }],

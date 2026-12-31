@@ -12,6 +12,7 @@ import { createProtocolDriver, type UsageRecord } from '../support/matrix/protoc
 import { CACHE_REPRESENTATIVE, accountsOf, type Lost } from './cache-cells.ts'
 import {
   JOURNEY_USAGE,
+  isTold,
   journeyFiles,
   journeyOptions,
   journeyReport,
@@ -63,6 +64,7 @@ function requestOf(chain: JourneyRequest['chain'], record: UsageRecord): Journey
           }
         : null,
     costUsd: record.cost?.state === 'known' ? number(record.cost.lexeme) : null,
+    outcome: record.outcome,
     ...(record.keepAlive === true ? { keepAlive: true as const } : {}),
   }
 }
@@ -137,27 +139,25 @@ async function main(): Promise<number> {
       },
       // The accounts of a turn come after its Run ends: wait for more of them than before, each with its cost,
       // and give what there is when the wait runs out. A cost that never came then stops the walk. A keep-alive
-      // goes out after the turn it belongs to ended, so it is waited for again on its own: one of them still in
-      // flight is no reason to give up what the turn did.
+      // goes out after the turn it belongs to ended, so its end is waited for again on its own: one of them still
+      // in flight is no reason to give up what the turn did.
       requests: async () => {
         const mapped = async (): Promise<readonly JourneyRequest[]> =>
           (await records()).map(([chain, record]) => requestOf(chain, record))
-        const costed = (requests: readonly JourneyRequest[], kept: boolean): boolean =>
-          requests.every(each => each.costUsd !== null || (!kept && each.keepAlive === true))
         const settled = (requests: readonly JourneyRequest[]): boolean =>
-          requests.length > seen && costed(requests, false)
+          requests.length > seen && requests.every(each => each.keepAlive === true || isTold(each))
         const first = await until(
           'the accounts of the turn',
           mapped,
           settled,
           ACCOUNTS_BOUND_MS,
         ).catch(mapped)
-        const requests = costed(first, true)
+        const requests = first.every(isTold)
           ? first
           : await until(
               'the accounts of the keep-alives of the turn',
               mapped,
-              made => costed(made, true),
+              made => made.every(isTold),
               ACCOUNTS_BOUND_MS,
             ).catch(mapped)
         seen = requests.length
