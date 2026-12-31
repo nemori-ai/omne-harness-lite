@@ -12,10 +12,8 @@ import {
   parseWebSearchConfiguration,
   webSearchSettings,
 } from '../../../src/rows/web-search/category.ts'
-import {
-  searchCredentialKey,
-  targetBoundSearchCustody,
-} from '../../../src/rows/web-search/credentials.ts'
+import { boundCustody } from '../../../src/rows/settings/bound-keys.ts'
+import { SEARCH_KEYS, searchCredentialKey } from '../../../src/rows/web-search/credentials.ts'
 import { holdingKey } from '../../../src/assets/official-holdings.ts'
 
 const config = {
@@ -145,6 +143,23 @@ describe('search configuration assets', () => {
     const kept = new Set([at(), at('https://r.example/'), at('https://other.example/')])
     expect(kept.size).toBe(3)
   })
+  it('keeps the keys people have stored: what they are found by did not change', () => {
+    const key = { scope: { layer: 'official' }, target: { key: '["p","d","apiKey"]' } } as never
+    const at = (addresses: Parameters<typeof searchCredentialKey>[1]): unknown =>
+      JSON.parse(searchCredentialKey(key, addresses, 'h').target.key)
+    expect(at({ target: 'https://api.exa.ai/search' })).toEqual([
+      '["p","d","apiKey"]',
+      'web-search-target',
+      'h',
+      'b139b9bf8f07e4f64c9251c5729994d9fcde2be69a42efd1fdfb113f827e292c',
+    ])
+    expect(at({ target: 'https://S.jina.ai', readingTarget: 'https://r.jina.ai/' })).toEqual([
+      '["p","d","apiKey"]',
+      'web-search-target',
+      'h',
+      '2272a0dc429eee265e8952430b19701df34aff61b707b10cacbf2e957a2a0f85',
+    ])
+  })
   it('never reuses a credential at another address', () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'web-search-credentials-')))
     try {
@@ -189,7 +204,9 @@ describe('search configuration assets', () => {
                   editable: { kind: 'yes' },
                 },
               ]
-        return targetBoundSearchCustody(opened.vault, views, [{ ref, holdingRef: 'holding-a' }])
+        const bindingOf = (category: string) =>
+          category === 'web-search' ? SEARCH_KEYS : undefined
+        return boundCustody(opened.vault, bindingOf, views, [{ ref, holdingRef: 'holding-a' }])
       }
       const managerA = targets('https://a.example/search'),
         managerB = targets('https://b.example/search')
