@@ -437,7 +437,8 @@ function keptByRankWithin(
 export function firstLook(lines: readonly string[]): readonly string[] {
   const at = lines.indexOf('now:')
   const told = at < 0 ? lines : lines.slice(0, at)
-  const spare = FIRST_LOOK_BYTES - 160 - bytesOf([...staying(told), MORE_PLACED(lines.length)])
+  const spare =
+    FIRST_LOOK_BYTES - 160 - bytesOf([...wholeButExemplars(told), MORE_PLACED(lines.length)])
   const placed = at < 0 ? [] : cutTo(lines.slice(at), Math.min(PLACED_BYTES, spare), MORE_PLACED)
   const room = FIRST_LOOK_BYTES - 160 - bytesOf(placed)
   const shown = cutToRoom(told, room)
@@ -450,8 +451,7 @@ export function firstLook(lines: readonly string[]): readonly string[] {
 const wholeOf = (told: readonly string[], rank: readonly number[]): readonly string[] =>
   told.filter((_, index) => rank[index] === 0)
 
-/** What of the first look gives way to nothing: neither to the exemplars nor to what is placed now. */
-function staying(told: readonly string[]): readonly string[] {
+function wholeButExemplars(told: readonly string[]): readonly string[] {
   const exemplars = exemplarsIn(told)
   return wholeOf(
     told,
