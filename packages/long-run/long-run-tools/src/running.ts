@@ -31,7 +31,7 @@ import {
   type LongRunCommandName,
 } from './protocol.ts'
 import { refusalOf } from './refusals.ts'
-import { openedText, shownText, wroteText } from './words.ts'
+import { notedText, openedText, shownText, wroteText } from './words.ts'
 
 type Answer = Outcome<string, CallFailure>
 const SILENT: CallFailure = {
@@ -94,7 +94,7 @@ export async function run(reached: Reached, args: Plain): Promise<Answer> {
       return answered('show', shown, value => shownText(value, args.params.asks))
     }
     case 'open': {
-      const { asks } = args.params
+      const asks = args.params.asks.map(says => ({ says }))
       const opened = await longRuns.open(caller, { ...at(reached), call, asks }).catch(unknown)
       return answered('open', opened, (value, recalled) =>
         openedText(value, recalled, reached.now()),
@@ -164,8 +164,20 @@ async function asking(
 
 async function recording(reached: Reached, { params }: ArgumentsOf<'record'>) {
   const { longRuns, caller, reference } = reached
-  const wrote = await longRuns.record(caller, { ...at(reached), recording: params }).catch(unknown)
-  const text = answered('record', wrote, value => wroteText(value, '', reached.now()))
+  const recording = {
+    ...params,
+    asks: params.asks?.map(says => ({ says })),
+    changes: params.changes?.map(({ ask, says, looser }) =>
+      looser === true ? { ask, says, looser } : { ask, says },
+    ),
+  }
+  const wrote = await longRuns.record(caller, { ...at(reached), recording }).catch(unknown)
+  const noted = (params.next ?? []).map(({ ask }) => ask)
+  const told = (value: Done) => {
+    const now = reached.now()
+    return [wroteText(value, '', now), notedText(value, noted, now)].filter(Boolean).join('\n')
+  }
+  const text = answered('record', wrote, told)
   if (wrote.kind !== 'done' || wrote.value.lets.length === 0) return whole(text)
   if (reference === undefined) return fail(NO_CARD)
   const { lets } = wrote.value
@@ -179,7 +191,7 @@ async function recording(reached: Reached, { params }: ArgumentsOf<'record'>) {
     } as const
     return { ask, wait }
   })
-  const before = wroteText(wrote.value, '', reached.now())
+  const before = told(wrote.value)
   return asking(reached, 'record', hands, before, ask => {
     const found = lets.find(each => each.ask === askIdOf(ask.no))
     return letCard(ask, found?.lets ?? { kind: 'drop' })

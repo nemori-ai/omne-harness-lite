@@ -16,7 +16,7 @@ export const FAST = '首页在常用手机上一秒内打开'
 export const NOTED = '改动说明写进 CHANGELOG'
 export const OPENS = call('call-open', 'open', {
   why: '这件事要做好几天，中间会压缩、会换会话。',
-  asks: [{ says: FAST }, { says: NOTED }],
+  asks: [FAST, NOTED],
 })
 export const records = (id: string, params: object) => call(id, 'record', params)
 /** `looked`: the call it looked with. */

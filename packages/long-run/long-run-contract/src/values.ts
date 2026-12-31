@@ -1,10 +1,12 @@
 import { z } from 'zod'
 
-export const askIdSchema = z.templateLiteral(['R', z.int().positive()])
-export const itemIdSchema = z.union([
-  z.templateLiteral(['W', z.int().positive()]),
-  z.templateLiteral(['C', z.int().positive()]),
-])
+export const askIdSchema = z.templateLiteral(['R', z.int().positive()], {
+  error: 'the number of an ask in the book, such as R1',
+})
+export const itemIdSchema = z.union(
+  [z.templateLiteral(['W', z.int().positive()]), z.templateLiteral(['C', z.int().positive()])],
+  { error: 'the number of a word or a change in the book, such as W2 or C1' },
+)
 export type AskId = z.infer<typeof askIdSchema>
 /** A word of the person (W) or a change others made (C), by its number in the book. */
 export type ItemId = z.infer<typeof itemIdSchema>

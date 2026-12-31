@@ -30,7 +30,7 @@ it(
       [meets('call-met', ['R1', 'R2'], 'call-look')],
       [],
       [],
-      [records('call-word', { words: 'new', asks: [{ says: '版本号是 1.2' }] })],
+      [records('call-word', { words: 'new', asks: ['版本号是 1.2'] })],
       [looks('call-look-again')],
       [meets('call-version', ['R3'], 'call-look-again')],
       [],

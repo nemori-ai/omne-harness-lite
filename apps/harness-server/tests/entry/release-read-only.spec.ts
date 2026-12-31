@@ -26,6 +26,7 @@ const READ_ONLY: Readonly<Record<string, readonly string[]>> = {
   Models: ['help', 'providers', 'search', 'inspect'],
   Usage: ['help', 'query', 'records'],
   Goal: ['help', 'show', 'brief'],
+  LongRun: ['help', 'show'],
   Notifications: ['help', 'sent', 'inbox', 'read', 'sources', 'subscriptions'],
   DRB: ['show', 'find', 'history', 'impact', 'help'],
   SwitchWorkspace: [],

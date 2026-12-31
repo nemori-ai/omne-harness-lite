@@ -31,7 +31,7 @@ const THROUGH_TOOLS = {
     params: {
       name: 'LongRun',
       command: 'open',
-      arguments: { why: '要做好几天。', asks: [{ says: '首页快' }] },
+      arguments: { why: '要做好几天。', asks: ['首页快'] },
     },
   }),
 }

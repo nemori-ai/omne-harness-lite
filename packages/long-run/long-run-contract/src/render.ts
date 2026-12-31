@@ -96,7 +96,7 @@ const WAYS = [
   'For each one, look at the workspace as it is now, the early parts as well as the last.',
   '  It holds            -> LongRun `done`, with what you saw. Several fit in one call.',
   '  It is not there yet -> go on with it.',
-  '  Only the person can settle it -> LongRun `wait`, with the question.',
+  '  Only the person can settle it, or it has to wait for a time or for something outside -> LongRun `wait`.',
   '  A word or a change (W, C) -> LongRun `record` what it became; `aside` when there is nothing to do.',
 ].join('\n')
 

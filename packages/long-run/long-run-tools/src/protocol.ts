@@ -45,7 +45,7 @@ export type LongRunCommandName = (typeof longRunCommandNames)[number]
 
 /** What one card, one line of a block and one receipt still show whole. */
 const says = z.string().trim().min(1).max(2_000)
-const asks = z.array(z.strictObject({ says })).min(1).max(50)
+const asks = z.array(says).min(1).max(50)
 const askIds = z.array(askIdSchema).min(1).max(50)
 const instant = z.iso.datetime({ offset: true })
 
@@ -70,7 +70,7 @@ const shapes = {
     words: z.union([z.literal('new'), z.array(itemIdSchema).max(200)]),
     asks: asks.optional(),
     changes: z
-      .array(z.strictObject({ ask: askIdSchema, says, looser: z.literal(true).optional() }))
+      .array(z.strictObject({ ask: askIdSchema, says, looser: z.boolean().optional() }))
       .min(1)
       .optional(),
     drops: askIds.optional(),
@@ -112,6 +112,43 @@ export function longRunContract(name: LongRunCommandName): ParameterContract {
   return { schema: tree(schema), vocabulary, descriptions: [] }
 }
 
+const NUMBERED = /^([RWC][1-9][0-9]*)(?![0-9])/u
+const numberOf = (given: unknown): unknown =>
+  typeof given === 'string' ? (NUMBERED.exec(given.trim())?.[1] ?? given) : given
+const isPlain = (given: unknown): given is Readonly<Record<string, unknown>> =>
+  typeof given === 'object' && given !== null && !Array.isArray(given)
+const each = (given: unknown, one: (item: unknown) => unknown): unknown =>
+  Array.isArray(given) ? given.map(one) : given
+const wording = (given: unknown): unknown =>
+  typeof given === 'string' ? given.replace(/^R[1-9][0-9]*[\s:：.、]+/u, '') : given
+const aboutAsk = (given: unknown): unknown =>
+  isPlain(given)
+    ? {
+        ...given,
+        ask: numberOf(given['ask']),
+        ...(given['again'] === '' ? { again: null } : {}),
+      }
+    : given
+
+/** An agent names an ask by the whole line it reads: the number at its start is what is meant. A new wording needs no number. */
+function tidied(name: LongRunCommandName, given: unknown): unknown {
+  if (!isPlain(given)) return given
+  const isNew = name === 'open' || name === 'record'
+  const byField: Readonly<Record<string, (value: unknown) => unknown>> = {
+    ask: numberOf,
+    words: value => each(value, numberOf),
+    drops: value => each(value, numberOf),
+    answers: value => each(value, numberOf),
+    changes: value => each(value, aboutAsk),
+    reopens: value => each(value, aboutAsk),
+    next: value => each(value, aboutAsk),
+    asks: value => each(value, name === 'done' ? aboutAsk : isNew ? wording : numberOf),
+  }
+  return Object.fromEntries(
+    Object.entries(given).map(([key, value]) => [key, byField[key]?.(value) ?? value]),
+  )
+}
+
 const strictJson = createDefaultParameterCodec(limits)
 
 /** Parses the params of one command. A field the command does not have is invalid: it is never dropped silently. */
@@ -123,7 +160,7 @@ export function longRunParameterCodec(name: LongRunCommandName): ParameterCodec<
     parse(input) {
       const read = base.parse(input)
       if ('failure' in read) return read
-      const value: unknown = JSON.parse(writeJsonText(read.ok))
+      const value = tidied(name, JSON.parse(writeJsonText(read.ok)))
       const parsed = shapes[name].safeParse(value)
       if (parsed.success) return succeed({ command: name, params: parsed.data } as LongRunArguments)
       const problems = argumentProblems(parsed.error.issues, value)

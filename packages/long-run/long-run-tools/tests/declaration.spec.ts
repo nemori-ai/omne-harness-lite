@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { judgeToolDefinition } from '@omne-harness/tool-contract/provider'
 import { createLongRunAuthor, longRunOf } from '../src/index.ts'
+import { longRunParameterCodec } from '../src/protocol.ts'
 import { author, json, textOf, world } from './world.ts'
 
 const { definition } = author()
@@ -55,6 +56,44 @@ describe('the LongRun declaration', () => {
       ['record', after],
       ['wait', after],
     ])
+  })
+
+  it.each([
+    [
+      'record',
+      { words: ['W2 再快点'], drops: ['R2 改动写进日志'] },
+      { words: ['W2'], drops: ['R2'] },
+    ],
+    [
+      'record',
+      { words: 'new', asks: ['R5 首页有搜索框'], changes: [{ ask: 'R1 首页快', says: '更快' }] },
+      { words: 'new', asks: ['首页有搜索框'], changes: [{ ask: 'R1', says: '更快' }] },
+    ],
+    ['show', { asks: ['R1 首页快'] }, { asks: ['R1'] }],
+    [
+      'wait',
+      { ask: 'R12：域名', for: { event: '稿子来了' } },
+      { ask: 'R12', for: { event: '稿子来了' } },
+    ],
+    [
+      'done',
+      { asks: [{ ask: 'R1 首页快', saw: '一秒内', again: '', calls: [] }] },
+      { asks: [{ ask: 'R1', saw: '一秒内', again: null, calls: [] }] },
+    ],
+  ] as const)('%s takes an ask by the whole line it was read in', (name, given, meant) => {
+    const read = longRunParameterCodec(name).parse({
+      complete: true,
+      effective: JSON.stringify(given),
+    } as never)
+    expect(read).toEqual({ ok: { command: name, params: meant } })
+  })
+
+  it('says what a number looks like where none is given', () => {
+    const read = longRunParameterCodec('record').parse({
+      complete: true,
+      effective: JSON.stringify({ words: 'new', reopens: [{ ask: '首页快', why: '还是慢' }] }),
+    } as never)
+    expect(JSON.stringify(read)).toContain('such as R1')
   })
 
   it('is not made without the number it runs on', () => {

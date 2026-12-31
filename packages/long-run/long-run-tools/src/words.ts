@@ -16,17 +16,17 @@ import type { LongRunCommandName } from './protocol.ts'
 
 export const longRunDescription = [
   'Keeps what a person asked for when one conversation carries work for hours, days or weeks: each thing they asked, what became of each word they said since, and what shows it is done. It survives compactions and new sessions.',
-  'It needs a book, and the person decides whether this conversation has one. If they have not opened it, `open` asks them and waits for the answer, so call it at the start, while they are likely still there. Do not open one for a question or for work that ends in this sitting. Once open it stays open, and a turn does not end while something is still in your hands.',
+  'It needs a book, and the person decides whether this conversation has one. When they bring work that will take many hours, days or weeks, make `open` your first call, before you look around: it asks them and waits for the answer, and they are likely still there. Do not open one for a question or for work that ends in this sitting. Once open it stays open, and a turn does not end while something is still in your hands.',
 ].join('\n')
 
 export const longRunSummaries: Readonly<Record<LongRunCommandName, string>> = {
   help: 'How to use it, or one command.',
-  show: 'What is asked, what is still open, and how to look again at what is done. asks: those in full.',
-  open: 'Ask the person for a book, with the asks you would write in it. One ask is one thing they could call right or wrong on its own.',
+  show: 'What is asked, what is still open, and how to look again at what is done. asks: ["R1"], those in full.',
+  open: 'Ask the person for a book. asks: ["…"], what they asked for and nothing you add, each one thing they could call right or wrong on its own. How you will go about it is no ask.',
   record:
-    'Say what the person\'s words (W) and the changes others made (C) became. words: "new" for all without an outcome, or their numbers. asks: new ones. changes: a new wording, looser: true when it asks for less than before. drops: no longer wanted. reopens: they say it is not right. answers: the asks they answered here. mended: what you changed because a file changed. aside: why there is nothing to do. next: where to go on and what did not work, kept for whoever takes over. A looser wording and a drop ask the person first.',
-  done: 'Say asks are met. saw: what you see in the result now, not what you did. again: how anyone can look again, or null when nobody can. calls: the ids of the calls you looked with, from recent tool calls.',
-  wait: 'Put an ask in the hands of the person, of a time or of an event, or take it back with null. The person gets a card; go on with other work, the answer comes to you. options: the choices you see. ifNoAnswer: what you will do if they do not answer.',
+    'Say what the person\'s words (W) and the changes others made (C) became. words: "new" for all without an outcome, or ["W2"]. asks: ["…"], new ones. changes: [{ask, says, looser?}], a new wording, looser: true when it asks for less than before. drops: ["R2"], no longer wanted. reopens: [{ask, why}], they say it is not right. answers: ["R3"], they answered it here. mended: what you changed because a file changed. aside: why there is nothing to do. next: [{ask, says}], where to go on and what did not work, for whoever takes over. A looser wording and a drop ask the person first.',
+  done: 'Say asks are met: [{ask, saw, again, calls}]. saw: what you see in the result now, not what you did. again: how anyone can look again, or null when nobody can. calls: the ids of the calls you looked with, from recent tool calls.',
+  wait: 'For an ask that nothing you do can move on now. for: {"person": {question, options: ["…"], ifNoAnswer}} when only they can settle it: they get a card, you go on with other work, and the answer comes to you; ifNoAnswer: what you will then do. {"until": "<ISO time>"} when it has to wait for a time, {"event": "…"} for something outside, null to take it back.',
 }
 
 const count = (many: number, what: string): string => `${String(many)} ${what}`
@@ -66,7 +66,6 @@ export function openedText({ book, lifted }: Done, recalled: boolean, now: strin
     recalled
       ? 'It is open already, as it stands.'
       : `Open. ${all.join(', ')} stand as you wrote them; ${LIFTED[lifted ?? 'unknown']}.`,
-    'If this will take days, read the skill long-running-work before you go on.',
     openLine(stands),
   ].join('\n')
 }
@@ -104,6 +103,15 @@ export function wroteText(done: Done, before: string, now: string): string {
   ]
     .filter(line => line !== '')
     .join('\n')
+}
+
+/** A note of what is next moves nothing: an agent that wrote it to wait reads that nobody was asked. */
+export function notedText({ book }: Done, noted: readonly AskId[], now: string): string {
+  const mine = withAgent(standsOf(book, now)).map(({ id }) => id)
+  const still = noted.filter(id => mine.includes(id))
+  return still.length === 0
+    ? ''
+    : `Noted. ${still.join(', ')} ${still.length === 1 ? 'is' : 'are'} still with you: nobody was asked and nothing is waited for. If you cannot move it on now, hand it over with LongRun wait.`
 }
 
 function fullText({ ask, ...row }: Row): string {

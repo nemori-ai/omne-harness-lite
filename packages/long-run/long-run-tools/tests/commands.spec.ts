@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { askedOf, picks, skips, textOf, world, writes } from './world.ts'
 
-const ASKS = [{ says: '把合同录进台账' }, { says: '总价写进合计.txt' }]
+const ASKS = ['把合同录进台账', '总价写进合计.txt']
 async function opened(asks = ASKS) {
   const made = world()
   made.says('把合同录进台账，总价写进合计.txt')
@@ -19,7 +19,7 @@ describe('open', () => {
     const first = textOf(await run('open', { why: '要干很久', asks: ASKS }))
     expect(first).toContain('Open. R1, R2 stand as you wrote them; handoffs are no longer limited.')
     expect(first).toContain('Open: 2 with you (R1, R2).')
-    const again = textOf(await run('open', { why: '再来', asks: [{ says: '别的' }] }))
+    const again = textOf(await run('open', { why: '再来', asks: ['别的'] }))
     expect(again).toContain('It is open already')
   })
 
@@ -198,6 +198,28 @@ describe('show', () => {
     expect(text).toContain('next: 从 HT015 起；作废的 desk.py 读不了')
     expect(text).toContain('saw: 1,234\n  look again: cat 合计.txt')
     expect(text).toContain('Not in the book: R9.')
+  })
+})
+
+describe('a note of what is next', () => {
+  it('says the ask is still with the agent, and says nothing of one that is not', async () => {
+    const { run, says } = await opened()
+    await run('wait', { ask: 'R2', for: { event: '稿子来了' } })
+    says('等翻译稿')
+    const noted = textOf(
+      await run('record', {
+        words: 'new',
+        aside: '在等',
+        next: [
+          { ask: 'R1', says: '稿子到了再做' },
+          { ask: 'R2', says: '到了再合' },
+        ],
+      }),
+    )
+    expect(noted).toContain('R1 is still with you: nobody was asked and nothing is waited for.')
+    says('知道了')
+    const waits = { words: 'new', aside: '好', next: [{ ask: 'R2', says: '合完再看' }] }
+    expect(textOf(await run('record', waits))).not.toContain('still with you')
   })
 })
 
