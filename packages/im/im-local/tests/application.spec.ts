@@ -144,6 +144,57 @@ describe('an account', () => {
     await application.close()
   })
 
+  it('says what kept it from being linked, and that the name of the person is missing before all else', async () => {
+    const world = createWorld()
+    world.state.connects = 'no'
+    const { application } = await world.holds([ACCOUNT])
+    const faults = async () => {
+      const read = await application.accounts.list(TENANT)
+      return read.kind === 'read' ? read.value.flatMap(each => each.standing?.faults ?? []) : []
+    }
+    expect(await faults()).toEqual([{ kind: 'unreachable', what: null }])
+    world.state.fault = { kind: 'key-refused', what: 'appToken' }
+    await world.passes(60_000)
+    expect(await faults()).toEqual([{ kind: 'key-refused', what: 'appToken' }])
+    world.state.connects = 'yes'
+    await world.passes(600_000)
+    expect(await standing(application)).toEqual(['slack: linked'])
+    await world.changes([{ ...ACCOUNT, person: '' }])
+    expect(await faults()).toEqual([{ kind: 'key-missing', what: 'person' }])
+    expect(world.links.size).toBe(0)
+  })
+
+  it('is asked which threads go on only once it is known where the last word to a group went', async () => {
+    const world = createWorld()
+    const { application } = await world.holds([ACCOUNT])
+    const [link] = world.links
+    world.state.answer = { kind: 'unknown', reason: 'no answer' }
+    await application.exchanges.send(TENANT, { ...ask, target: { group: 'g' } })
+    await expect(link?.goingOn()).rejects.toThrow('cannot be told yet')
+    const alone = createWorld()
+    const other = await alone.holds([ACCOUNT])
+    await other.application.exchanges.send(TENANT, ask)
+    expect(await [...alone.links][0]?.goingOn()).toEqual([
+      { place: 'dm', topic: null, sent: ['m1'] },
+    ])
+  })
+
+  it('stops the talks of a place the assistant is taken out of, and of no other', async () => {
+    const world = createWorld()
+    const { application } = await world.holds([ACCOUNT])
+    await application.exchanges.send(TENANT, ask)
+    const [link] = world.links
+    const states = async () => {
+      const mine = await application.exchanges.mine(TENANT, 's')
+      return mine.kind === 'done' ? mine.value.map(({ state }) => state) : []
+    }
+    await link?.moved('dm', 'in')
+    await link?.moved('elsewhere', 'out')
+    expect(await states()).toEqual(['talking'])
+    await link?.moved('dm', 'out')
+    expect(await states()).toEqual(['stopped'])
+  })
+
   it('is read again in a while where it cannot be read', async () => {
     const world = createWorld()
     world.state.readable = false

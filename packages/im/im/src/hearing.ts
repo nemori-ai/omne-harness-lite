@@ -76,7 +76,7 @@ export function createHearing(deps: Deps, register: Register) {
       const isNew = command.exchange?.version === 0
       const answer = await register.write(tenant, {
         ...command,
-        ...(isNew ? { keys: [first] } : {}),
+        ...(isNew ? { keys } : {}),
         account: { id: account, note: { cursor } },
       })
       if (answer === 'written' || answer === 'repeated') return

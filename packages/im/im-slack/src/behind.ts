@@ -1,4 +1,4 @@
-import { setTimeout as pause } from 'node:timers/promises'
+import { setTimeout as waited } from 'node:timers/promises'
 
 const FIRST_MS = 1_000
 const AT_MOST_MS = 60_000
@@ -7,7 +7,12 @@ const AT_MOST_MS = 60_000
 export function createBehind({
   round,
   stopped,
-}: Readonly<{ round(): Promise<void>; stopped: AbortSignal }>) {
+  pause = (ms, signal) => waited(ms, undefined, { signal }),
+}: Readonly<{
+  round(): Promise<void>
+  stopped: AbortSignal
+  pause?: (ms: number, signal: AbortSignal) => Promise<unknown>
+}>) {
   let asked = 0
   let isMissing = false
   let looking: Promise<void> | null = null
@@ -26,7 +31,7 @@ export function createBehind({
       if (isThrough) continue
       const ms = Math.min(FIRST_MS * 2 ** failed, AT_MOST_MS)
       failed += 1
-      await pause(ms, undefined, { signal: stopped }).catch(() => {})
+      await pause(ms, stopped).catch(() => {})
     }
   }
 
@@ -37,9 +42,11 @@ export function createBehind({
     looks(): Promise<void> {
       asked += 1
       isMissing = true
-      looking ??= rounds().finally(() => {
-        looking = null
-      })
+      looking ??= Promise.resolve()
+        .then(rounds)
+        .finally(() => {
+          looking = null
+        })
       return looking
     },
   }

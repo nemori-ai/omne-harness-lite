@@ -1,5 +1,12 @@
 import type { Heard, ImProvider, SendAnswer } from '@omne-harness/im-contract'
-import { createIm, type Deps, type Im, type ImLimits, type Owed } from '../src/index.ts'
+import {
+  createIm,
+  type Deps,
+  type Im,
+  type ImLimits,
+  type ImStore,
+  type Owed,
+} from '../src/index.ts'
 import { createMemoryImStore } from '../src/testing-memory.ts'
 
 export const LIMITS: ImLimits = {
@@ -34,6 +41,9 @@ export type Posted = Readonly<{
 type Fault = 'answer-lost' | 'post-lost' | 'too-soon' | 'refused' | 'gone'
 /** The process fell: whatever it was doing never comes back. */
 export class Fell extends Error {}
+/** How one call of the storage goes wrong: it cannot be read; or written, and that it is written cannot always be said. */
+export const BREAKS = ['nothing done', 'done, and not said', 'not done, and not said'] as const
+type Break = (typeof BREAKS)[number]
 const never = <T>(): Promise<T> => new Promise<T>(() => {})
 
 /** Everything outside a register, kept while the register falls and is made anew: the storage, the platform, the sessions and the clock. */
@@ -50,6 +60,23 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
   let fallsAt: number | null = null
   let steps = 0
   let fell: (() => void) | null = null
+  let calls = 0
+  let broken: Readonly<{ at: number; how: Break }> | null = null
+  /** The storage as it is at each call, with the one call that goes wrong. */
+  const kept = (write: ImStore['write']): ImStore => {
+    const names = Object.keys(store).filter(name => name !== 'tenant') as (keyof ImStore)[]
+    const guarded = names.map(name => [
+      name,
+      async (...args: unknown[]) => {
+        const does = (name === 'write' ? write : store[name]) as (...args: unknown[]) => unknown
+        if ((calls += 1) !== broken?.at) return does(...args)
+        if (name !== 'write') return { kind: 'unavailable' }
+        if (broken.how === 'done, and not said') await does(...args)
+        return { kind: broken.how === 'nothing done' ? 'rolled-back' : 'unknown' }
+      },
+    ])
+    return Object.fromEntries(guarded) as ImStore
+  }
   const flags = {
     hidesMarks: false,
     noHistory: false,
@@ -58,6 +85,8 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
     collides: false,
     mayLeave: true,
     talksAway: false,
+    /** The assistant is no more in any group. */
+    isOut: false,
   }
   const hooks = {
     waits: (): Promise<unknown> => Promise.resolve(),
@@ -115,6 +144,7 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
     },
     history: () => Promise.resolve({ kind: 'read', messages: [], more: null }),
     people({ find }) {
+      if (flags.isOut) return Promise.resolve({ kind: 'unavailable', reason: 'not there' })
       const id = 'id' in find ? find.id : ''
       const name = NAMES[id]
       if (id === GROUP.id)
@@ -149,11 +179,7 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
       }
     const account = { account: 'a', platform: 'p', options: {}, keys: {}, person: '王宁' }
     const deps: Deps = {
-      store: {
-        ...store,
-        exchange: (tenant, id) => store.exchange(tenant, id),
-        write: step(store.write),
-      },
+      store: kept(step(store.write)),
       talks: {
         say: step(async (_tenant, { session, request, text, about }) => {
           if (flags.talksAway) return 'unknown'
@@ -235,6 +261,12 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
       now += ms
     },
     steps: () => steps,
+    calls: () => calls,
+    /** The storage goes wrong at this call from now on, once; null: at none. */
+    breaks(at: number | null, how: Break = 'nothing done') {
+      calls = 0
+      broken = at === null ? null : { at, how }
+    },
     fallsAt(step: number | null) {
       steps = 0
       fallsAt = step

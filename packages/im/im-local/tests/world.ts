@@ -1,5 +1,12 @@
 import type { AccountInUse, Owed } from '@omne-harness/im'
-import type { Checked, Heard, ImProvider, LinkInput, SendAnswer } from '@omne-harness/im-contract'
+import type {
+  AccountFault,
+  Checked,
+  Heard,
+  ImProvider,
+  LinkInput,
+  SendAnswer,
+} from '@omne-harness/im-contract'
 import { createImLocalApplication, type ImLocalOptions } from '../src/index.ts'
 import { countedStorage } from './storage/storage.ts'
 
@@ -32,6 +39,7 @@ export function createWorld() {
     accounts: [] as AccountInUse[],
     checked: { kind: 'ready', self: { id: 'bot', name: '助理', bot: 'b', team: null } } as Checked,
     connects: 'yes' as 'yes' | 'no',
+    fault: null as AccountFault | null,
     /** What a check waits for before it answers. */
     checking: Promise.resolve() as Promise<unknown>,
     readable: true,
@@ -59,7 +67,10 @@ export function createWorld() {
       return script.checking.then(() => script.checked)
     },
     connect(on) {
-      if (script.connects === 'no') return Promise.reject(new Error('no answer'))
+      if (script.connects === 'no')
+        return Promise.reject(
+          Object.assign(new Error('no answer'), { fault: script.fault ?? undefined }),
+        )
       script.cursors.push(on.cursor)
       links.add(on)
       return Promise.resolve({
@@ -79,7 +90,7 @@ export function createWorld() {
       Promise.resolve({
         kind: 'read',
         people: [{ id: 'li', name: '小李', title: null, outside: false }],
-        groups: [],
+        groups: [{ id: 'g', name: '华东', kind: 'group', outside: false }],
       }),
   }
   const state = Object.assign(script, { provider })
