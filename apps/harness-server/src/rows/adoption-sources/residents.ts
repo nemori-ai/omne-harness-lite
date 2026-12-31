@@ -240,7 +240,7 @@ async function plannedTools<P>(
     definitionFor: capability => definitions.get(capability),
     authorityOf: key => authorityOf(release, key),
     goesWithout(capability) {
-      const goes = leftOut(capability, 'it is of the release and cannot be loaded now')
+      const goes = leftOut(capability, 'it cannot be loaded now')
       if (goes) without.push(capability)
       return goes
     },

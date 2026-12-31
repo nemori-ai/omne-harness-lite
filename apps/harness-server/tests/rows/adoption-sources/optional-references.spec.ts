@@ -84,7 +84,7 @@ async function adopting(
 const ABSENT =
   'the resident tool Fax is not a tool of the trusted release, nor one this tenant holds in force, nor under the prefix of a source of tool entries'
 const UNREAD = 'what the tenant holds as Fax cannot be read'
-const NOT_LOADED = 'it is of the release and cannot be loaded now'
+const NOT_LOADED = 'it cannot be loaded now'
 
 describe('a resident tool that a definition names beside another', () => {
   it.each([true, undefined])('there, with optional %s: the session keeps both', async optional => {
