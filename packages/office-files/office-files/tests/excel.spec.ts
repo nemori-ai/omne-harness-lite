@@ -72,3 +72,18 @@ it('tells a chart by its kind, its title and its numbers, and counts what it doe
   expect(said(file).at(-1)).toBe('表 | chart (bar) "利润" of 表!B2:B5')
   expect(read(file).unread).toEqual([{ what: 'pictures', count: 1 }])
 })
+
+it('takes a format written out as General for the plain number it is, as LibreOffice saves it', () => {
+  const styles =
+    '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="General"/><numFmt numFmtId="165" formatCode="0.00E+00"/></numFmts><cellXfs><xf numFmtId="164"/><xf numFmtId="165"/></cellXfs></styleSheet>'
+  const parts = {
+    'xl/styles.xml': styles,
+    'xl/_rels/workbook.xml.rels': relations(
+      ['s0', 'worksheet', 'worksheets/sheet1.xml'],
+      ['s', 'styles', 'styles.xml'],
+    ),
+  }
+  const cells = '<c r="A1" s="0"><v>1000</v></c><c r="B1" s="1"><v>1000</v></c>'
+  const sheet = `<worksheet><sheetData><row r="1">${cells}</row></sheetData></worksheet>`
+  expect(said(workbook([['表', sheet]], parts))[1]).toBe('表!A1:B1 | 1000 | 1000')
+})

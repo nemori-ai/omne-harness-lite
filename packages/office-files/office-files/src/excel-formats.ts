@@ -15,7 +15,7 @@ const BUILT_IN: ReadonlyMap<number, NumberKind> = new Map([
 /** What kind of number a format code writes: colors, quoted words and escaped characters say nothing of it. */
 export function kindOfFormat(code: string): NumberKind {
   const bare = code
-    .replace(/"[^"]*"|\\.|_.|\*./gu, '')
+    .replace(/"[^"]*"|\\.|_.|\*.|general/giu, '')
     .replace(/\[(?!h+\]|m+\]|s+\])[^\]]*\]/giu, '')
     .split(';')[0]!
     .toLowerCase()
