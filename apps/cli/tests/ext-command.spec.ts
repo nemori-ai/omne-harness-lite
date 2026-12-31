@@ -70,6 +70,19 @@ describe('omne ext asks', () => {
     expect(sent('ask-points')).toEqual([{ tenant: tenantText, command, params }])
   })
 
+  it('a login a person gave and that is no longer taken is said to be so, not to ask for what is the person’s', async () => {
+    await loggedIn(seen =>
+      seen.operation === 'ask-points' ? { outcome: 'denied', body: {} } : undefined,
+    )
+    const into = join(root, 'given')
+    expect((await cli('delegate-login', '--name', 'Codex', '--into', into)).code).toBe(0)
+    const theirs = await cli('ext', 'find', 'page', '--home', into)
+    expect(theirs.code).toBe(3)
+    expect(theirs.stderr).toContain('this login was given to Codex')
+    expect(theirs.stderr).toContain('ended by the person or ran out')
+    expect(theirs.stderr).not.toContain('takes the login of the person')
+  })
+
   it.each([
     [['categories'], 'categories', {}],
     [['help', 'skill'], 'help', { name: 'publish', category: 'skill' }],
