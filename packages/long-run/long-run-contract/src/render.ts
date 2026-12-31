@@ -54,15 +54,24 @@ export type OpenBlock = Readonly<{
 const FIRST =
   'What they want is not written down yet. Do that now, before you go on with the work: LongRun {"command":"record","intent":"write down what they asked","params":{"words":"new","asks":["…","…"]}}, each thing they want as an ask of its own.'
 const THEN =
-  'Say what these became before you go on with the work: LongRun record, words: "new", with asks, changes, drops, reopens, answers, mended, or aside when there is nothing to do.'
+  'Say what these words became before you go on with the work: LongRun record, words: "new", with asks (new ones only), changes, drops, reopens or answers, or aside when there is nothing to do.'
+const agrees = (file: string): string =>
+  `What you made from ${file} before may be wrong now. Before you go on with the work: LongRun {"command":"record","intent":"keep what was made from it right","params":{"words":"new","asks":["all that was made so far from ${file} agrees with it as it is now"]}}, or aside in place of asks when nothing was made from it.`
 
 export function hintOf({ asks }: Pick<Book, 'asks'>, { items }: Pick<Stands, 'items'>) {
-  if (items.length === 0) return null
-  return asks.length === 0 ? FIRST : THEN
+  const changed = items
+    .flatMap(({ item }) => (item.kind === 'change' ? item.paths : []))
+    .map(path => path.split('/').at(-1) ?? path)
+  const isSpoken = items.some(({ item }) => item.kind === 'word')
+  const told = [
+    ...(isSpoken ? [asks.length === 0 ? FIRST : THEN] : []),
+    ...(changed.length === 0 ? [] : [agrees(short([...new Set(changed)].join(', '), 60))]),
+  ]
+  return told.length === 0 ? null : told.join(' ')
 }
 
 export const ASKED_BYTES = 4_096
-export const OPEN_BYTES = 1_280
+export const OPEN_BYTES = 1_536
 const USE = 'LongRun, or through Tools if it is not among your tools'
 
 /** What stands to be done, kept in front of the model: it changes when an ask does, not when the work moves. */
@@ -118,7 +127,7 @@ const WAYS = [
   '  Only the person can settle it, or it has to wait for a time or for something outside -> LongRun `wait`.',
 ].join('\n')
 const WAY_OF_WORDS =
-  '  A word or a change (W, C) -> LongRun `record`, words: "new", with what they became: `asks` for each thing they want, `changes` to an ask that stands, `mended`, or `aside` when there is nothing to do. Do this first: what they want is met only as an ask (R).'
+  '  A word or a change (W, C) -> LongRun `record`, words: "new", with what they became: `asks` for each thing they want and for what has to agree with a file others changed, `changes` to an ask that stands, or `aside` when there is nothing to do. Do this first: what they want is met only as an ask (R).'
 
 const ENDING_BYTES = 6_000
 

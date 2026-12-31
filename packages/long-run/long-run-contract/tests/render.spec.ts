@@ -42,10 +42,30 @@ describe('what stays in front of the model', () => {
     expect(told).toContain('not written down yet')
     const call = JSON.parse(told?.slice(told.indexOf('{'), told.lastIndexOf('}') + 1) ?? '')
     expect(call).toMatchObject({ command: 'record', params: { words: 'new' } })
-    expect(doOf(take(asking('录进台账'), [word('5')]))).toContain('Say what these became')
+    expect(doOf(take(asking('录进台账'), [word('5')]))).toContain('Say what these words became')
     expect(doOf(asking('录进台账'))).toBeUndefined()
     expect(endingText(standsOf(first, NOW), {})).toContain('Do this first')
     expect(endingText(standsOf(asking('录进台账'), NOW), {})).not.toContain('(W, C)')
+  })
+
+  it('says what a file others changed calls for, by the name of the file, and beside it what the words do', () => {
+    const doOf = (book: Parameters<typeof openBlock>[0]) => openBlock(book, {}, NOW).do ?? ''
+    const changed = take(asking('录进台账'), [
+      change('5', '/w/HT/名录.csv'),
+      change('6', '/w/名录.csv'),
+    ])
+    const told = doOf(changed)
+    expect(told).not.toContain('these words')
+    expect(JSON.parse(told.slice(told.indexOf('{'), told.lastIndexOf('}') + 1))).toMatchObject({
+      command: 'record',
+      params: {
+        words: 'new',
+        asks: ['all that was made so far from 名录.csv agrees with it as it is now'],
+      },
+    })
+    const both = doOf(take(changed, [word('7')]))
+    expect(both).toContain('Say what these words became')
+    expect(both).toContain('What you made from 名录.csv')
   })
 
   it('tells of what the agent wrote itself only when it is about to stop', () => {

@@ -79,7 +79,7 @@ it(
         [],
         [],
         [readsIt('call-read-again')],
-        [records('call-mended', { words: 'new', mended: '照改过的 README 又核了一遍' })],
+        [records('call-aside', { words: 'new', aside: '没有照它写过别的' })],
         [meets('call-met-again', ['R2'], 'call-read-again')],
         [],
       )

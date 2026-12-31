@@ -194,6 +194,24 @@ describe('words and changes', () => {
     expect(book.asks).toHaveLength(1)
   })
 
+  it('are what an ask changes by: how far the work is changes none', () => {
+    const changes = [{ ask: 'R1', says: '录到第 40 份' }] as const
+    const refusal = { kind: 'nobody-said', asks: ['R1'] }
+    const book = take(open, [change('5', '名录.csv')])
+    expect(refused(record(open, { words: 'new', changes }, '6'))).toEqual(refusal)
+    expect(refused(record(book, { words: 'new', changes }, '6'))).toEqual(refusal)
+    const spoken = take(book, [word('6')])
+    expect(refused(record(spoken, { words: ['C1'], changes }, '7'))).toEqual(refusal)
+    expect(standsOf(ok(record(spoken, { words: ['W2'], changes }, '7')), NOW).open).toMatchObject([
+      { ask: { says: '录到第 40 份' } },
+    ])
+  })
+
+  it('are not needed to ask the person for less', () => {
+    const changes = [{ ask: 'R1', says: '大致录一遍', looser: true }] as const
+    expect(record(open, { words: 'new', changes }, '6')).toHaveProperty('ok')
+  })
+
   it('become what the record says, in the ids it touched and its own words', () => {
     const book = take(open, [word('5'), change('6', '名录.csv')])
     const next = ok(

@@ -17,6 +17,7 @@ export type Refusal =
   | Readonly<{ kind: 'no-such-ask'; ask: string; have: readonly AskId[] }>
   | Readonly<{ kind: 'dropped' | 'with-the-person' | 'not-asked' | 'not-waiting'; ask: AskId }>
   | Readonly<{ kind: 'nothing-said' }>
+  | Readonly<{ kind: 'nobody-said'; asks: readonly AskId[] }>
   | Readonly<{ kind: 'calls-before' | 'calls-unknown'; ask: AskId; calls: readonly string[] }>
 
 export type Written = Readonly<{ book: Book; touched: readonly AskId[] }>
@@ -30,7 +31,6 @@ export type Recording = Readonly<{
   drops?: readonly AskId[] | undefined
   reopens?: readonly Readonly<{ ask: AskId; why: string }>[] | undefined
   answers?: readonly AskId[] | undefined
-  mended?: string | undefined
   aside?: string | undefined
   next?: readonly Readonly<{ ask: AskId; says: string }>[] | undefined
 }>
@@ -139,6 +139,9 @@ export function record(book: Book, given: Recording, at: string): Wrote {
   if ('kind' in items) return { refused: items as Refusal }
   if (saysNothing(given) && (given.next === undefined || items.length > 0))
     return { refused: { kind: 'nothing-said' } }
+  const unasked = (given.changes ?? []).filter(({ looser }) => looser !== true)
+  if (unasked.length > 0 && !items.some(({ kind }) => kind === 'word'))
+    return { refused: { kind: 'nobody-said', asks: unasked.map(({ ask }) => ask) } }
   const draft = draftOf(book)
   const stops = apply(draft, given, at)
   const added = (given.asks ?? []).map(({ says }, index): Ask => {
@@ -167,9 +170,7 @@ function becameOf(given: Recording, added: readonly Ask[], lets: readonly (Ask |
     ...(given.reopens ?? []).map(({ ask }) => ask),
     ...(given.answers ?? []),
   ]
-  return [[...new Set(ids)].join(' '), given.mended ?? '', given.aside ?? '']
-    .filter(part => part !== '')
-    .join('; ')
+  return [[...new Set(ids)].join(' '), given.aside ?? ''].filter(part => part !== '').join('; ')
 }
 
 export const letsOf = (

@@ -46,10 +46,20 @@ describe('record', () => {
       [
         'done LongRun record',
         'R2 is with you (wording 2): 总价带千分位',
-        'Look again at what was written before R2 changed: it said "总价写进合计.txt".',
+        'Before, R2 said "总价写进合计.txt". Look again at what was written for that, and change R2 again if some of it is still wanted: it asks only what it says now.',
         'Open: 2 with you (R1, R2).',
       ].join('\n'),
     )
+  })
+
+  it('turns away a wording no word of the person calls for, and says where it goes', async () => {
+    const { run } = await opened()
+    const text = JSON.stringify(
+      await run('record', { words: 'new', changes: [{ ask: 'R1', says: '已录到第 40 份' }] }),
+    )
+    expect(text).toContain('no word of theirs is named here for R1')
+    expect(text).toContain('say how far the work is in next')
+    expect(textOf(await run('show', { asks: ['R1'] }))).toContain('把合同录进台账')
   })
 
   it('that loosens or drops asks the person about each, with what stands beside what would', async () => {
