@@ -113,6 +113,14 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - 放过：建目录的调用直接是 `realpathSync`、`realpath` 或 `realpathSync.native` 的第一个实参；实参里的 `tmpdir()` 已先取物理路径；基准目录不来自系统临时目录。
 - 不覆盖：`scripts/` 与 `examples/` 下的测试、`.tsx` 与 `.jsx`、跨文件传入的临时目录、重新赋值、`require` 解构时改名。
 
+### 等待不另设短上限
+
+`wait-no-short-limit` 登记在 `REPOSITORY_RULES`。
+
+- 扫描测试路径下的文件：路径含 `/tests/`，或名字是 `*.spec.ts`、`*.test.ts`。
+- 报出：`until(条件, '等的是什么', 毫秒)`，第二个实参是字符串或模板，第三个是小于 60000 的数字字面量。60000 是公用等待的缺省上限。
+- 不覆盖：`expect.poll` 与 `vi.waitFor` 的 `timeout`、自己写的 `Date.now() + N` 循环、名字不叫 `until` 的等待。这些写法也用来断言「多久之内必须」与「一段时间里没有发生」，从语法上分不出是哪一种。经常量传入的毫秒也不覆盖。
+
 ### 资产的入口不写类别名
 
 `asset-category-names` 登记在 `REPOSITORY_RULES`，守资产规格[不变式](../../packages/assets/SPEC.md#不变式)里的 AS-22。
