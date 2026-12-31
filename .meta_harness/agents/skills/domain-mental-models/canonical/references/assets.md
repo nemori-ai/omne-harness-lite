@@ -47,7 +47,7 @@
 
 - `docs/domains/assets-and-rules/README.md`（「内容的存放与包的读口」「协作与依赖」）、`architecture.md`（「内容的存放与读口」「候选与登记表」）、`key-flows.md`
 - `packages/assets/SPEC.md`「心智模型」「持有、启禁与移除」「合法候选与替换」「类别提供方与正文」「列出与取候选」「发布到租户这一层」「给 agent 的工具」「协议、接入与界面」「Cordis 装配」
-- `docs/architecture/cross-cutting-concepts.md`「资产类别的点」与「已有的拓展点」里「各资产类别的点」一列
+- `docs/architecture/cross-cutting-concepts.md`「资产类别的点」
 - `apps/harness-server/SPEC.md`「接入」「Skill」「拓展件」
 - `docs/architecture/deployment/distributed-storage.md`：权威数据与内容两种提供者
 - [cross-domain.md](cross-domain.md)「能力怎样到 agent 手上」

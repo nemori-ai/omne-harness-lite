@@ -46,12 +46,12 @@
 
 ## 现状
 
-上面是目标。客户端的拓展点与服务端的一部分拓展点已经在登记表上。共同契约「已有的拓展点」表里还各用各的登记表的点是偏离，都要迁上来，先后由各点的拥有者排；它们和第一条通则对不上的地方，在表的「冲突时」一行写明。做到哪一步，以源码为准。
+上面是目标。两棵树的拓展点都在登记表上。做到哪一步，以源码为准。
 
 ## 出处
 
 - `packages/dynamis/SPEC.md`「总体架构」「领域边界」「心智模型」「目录与规矩」「引用」「树」「给 agent 读登记表的工具」「撤下」「原则与约束」「不变式」
-- `docs/architecture/cross-cutting-concepts.md`「拓展点的共同契约」：开头三段、「每个拓展点要答的十一个问题」「对所有拓展点都一样的五条」「宿主交给贡献方的口」「贡献方的代码出的错」「递归的两条规则」「和 Cordis 怎样接」「什么时候开一个拓展点」「已有的拓展点」的说明文字
+- `docs/architecture/cross-cutting-concepts.md`「拓展点的共同契约」：开头三段、「每个拓展点要答的十一个问题」「对所有拓展点都一样的五条」「宿主交给贡献方的口」「贡献方的代码出的错」「递归的两条规则」「和 Cordis 怎样接」「什么时候开一个拓展点」「已有的拓展点」
 - `docs/domains/assets-and-rules/architecture.md`「候选与登记表」
 - 根 `AGENTS.md`「动态性从哪来，Cordis 做什么」
 - 词：`.meta_harness/design/ubiquitous_language/terms/architecture-core-and-extension.md` 的 UL-extension-point、UL-extension-contribution
