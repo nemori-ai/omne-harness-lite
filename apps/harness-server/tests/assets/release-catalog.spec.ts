@@ -40,7 +40,12 @@ const ENABLED = [
   'x-ai/grok-4.7',
 ]
 
-const DECISIONS = ['openai/gpt-6-luna-decisions', 'typesafe/jev-1.13', 'typesafe/jev-1.14']
+const DECISIONS = [
+  'openai/gpt-6-luna-decisions',
+  'typesafe/jev-1.13',
+  'typesafe/jev-1.14',
+  'typesafe/jev-1.16',
+]
 
 // One generation model of each kind: the ByteDance Seed ones the owner named (2026-12-05), and the one
 // the voice converter of the release asks; beside them those the owner named on 2026-12-24 and 2026-12-25.

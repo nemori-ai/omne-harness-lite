@@ -22,7 +22,12 @@ const REQUIRED: ModelNeed<'llm'> = {
   source: { owner: 'test', record: 'required', revision: '1', digest: '1'.repeat(64) },
 }
 
-const DECISION_ROUTES = ['openai/gpt-6-luna-decisions', 'typesafe/jev-1.13', 'typesafe/jev-1.14']
+const DECISION_ROUTES = [
+  'openai/gpt-6-luna-decisions',
+  'typesafe/jev-1.13',
+  'typesafe/jev-1.14',
+  'typesafe/jev-1.16',
+]
 const GENERATION_ROUTES = [
   'openai/gpt-image-2.6-flare',
   'google/veo-3.1-lite',

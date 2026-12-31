@@ -62,7 +62,10 @@ function bodyOf({ model, ask }: OwnedAsk): string {
   return canonicalJson({ model, input: inputOf(ask.state), questions })
 }
 
-export const prepareDecisionV1 = preparedIn(bodyOf)
+// The supplier itself answers here and takes no routes: what may go by named ones alone is not sent.
+export const prepareDecisionV1 = preparedIn((owned, only) =>
+  only === undefined ? bodyOf(owned) : null,
+)
 
 function distributionOf(
   value: unknown,

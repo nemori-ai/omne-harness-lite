@@ -39,18 +39,26 @@ function ownedAsk(request: DecisionRequest, maxQuestions: number | null): OwnedA
 }
 
 /** Prepares a request in one wire shape: the bytes sent and the questions used to check the answer are the same owned snapshot. */
-export function preparedIn(write: (owned: OwnedAsk) => string) {
+export function preparedIn(
+  write: (owned: OwnedAsk, only: DecisionLimits['only']) => string | null,
+) {
   return (request: DecisionRequest, limits: DecisionLimits): PreparedDecision | null => {
     const owned = ownedAsk(request, limits.maxQuestions)
     if (owned === null) return null
-    const text = write(owned)
-    if (Buffer.byteLength(text) > limits.maxRequestBytes) return null
+    const text = write(owned, limits.only)
+    if (text === null || Buffer.byteLength(text) > limits.maxRequestBytes) return null
     return { body: Buffer.from(text), questions: owned.ask.questions }
   }
 }
 
-/** The request as this interface takes it: the ask itself beside the model. */
-export const prepareDecision = preparedIn(({ model, ask }) => canonicalJson({ model, ...ask }))
+/** The request as this interface takes it: the ask itself beside the model, and the routes named for it, none other in their place. */
+export const prepareDecision = preparedIn(({ model, ask }, only) =>
+  canonicalJson({
+    model,
+    ...(only === undefined ? {} : { provider: { only, allow_fallbacks: false } }),
+    ...ask,
+  }),
+)
 
 function probability(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1

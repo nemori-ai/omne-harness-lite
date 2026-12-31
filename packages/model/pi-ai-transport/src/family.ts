@@ -113,6 +113,7 @@ export type PiDecisionsBinding = Readonly<{
   adoption: Adoption
   endpoint: DecisionsEndpoint
   maxQuestions: number | null
+  only?: readonly string[]
   release(): Promise<void>
 }>
 export type PiLiveBinding = Readonly<{
