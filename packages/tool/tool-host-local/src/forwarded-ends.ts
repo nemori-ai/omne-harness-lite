@@ -45,7 +45,7 @@ export function forwardedControl(parent: ToolCallId, control: ToolOperationId): 
   return made.ok
 }
 
-/** Not known, not reachable, or refused only while the call is starting: the same control is sent again. */
+/** Not known, not reachable, or refused only for now: the same control is sent again. */
 const isUnsettled = ({ kind }: ToolFailure): boolean =>
   kind === 'commit-unknown' || kind === 'unavailable' || kind === 'unsupported'
 const isUnknownCall = (failure: ToolFailure): boolean =>

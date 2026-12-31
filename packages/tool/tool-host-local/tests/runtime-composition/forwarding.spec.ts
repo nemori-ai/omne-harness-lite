@@ -199,17 +199,22 @@ it('while neither can be written the parent is not sure, and what it owes is don
   const world = await fixture(undefined, undefined, 2, true, undefined, () => gate.promise)
   const { commit } = world.store
   let isAway = true
+  const written: string[] = []
   try {
     const parent = accepted(await world.api.invoke(world.forwardInvocation('store-away')))
     const { call } = unbox(resolveToolInvocationRef(parent, world.tenantA))
-    world.store.commit = async input =>
-      isAway && slotOf(input.domain, call)
-        ? { kind: 'unavailable', diagnostic: 'offline' }
-        : commit(input)
+    world.store.commit = async input => {
+      if (!slotOf(input.domain, call)) return commit(input)
+      if (isAway) return { kind: 'unavailable', diagnostic: 'offline' }
+      const outcome = await commit(input)
+      written.push(outcome.kind)
+      return outcome
+    }
     await world.settledState(parent)
     expect(world.forwarded).toEqual([{ kind: 'association-unknown', parent }])
     isAway = false
-    await expect.poll(() => world.plugins.diagnostics().executor?.knownCalls).toBe(0)
+    // The slot is closed before the target gets to it: the first to write holds.
+    await expect.poll(() => written, { timeout: 4_000 }).toHaveLength(1)
     gate.resolve()
     expect(await world.forwarding.close()).toEqual({ pending: 0, unknown: 0 })
     expect(world.launches()).toBe(0)
