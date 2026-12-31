@@ -200,6 +200,22 @@ describe('what is not reviewed lets nothing through, and says which way it was',
     expect(unsure.asked).toHaveLength(1)
   })
 
+  it('does not stop asking where one of the last came about, however many others did not', async () => {
+    const w = world()
+    const guardian = w.make()
+    await w.passes(50_000)
+    for (const [raising, reply] of [
+      ['1', { kind: 'no-route' }],
+      ['2', PASS],
+      ['3', { kind: 'no-route' }],
+    ] as const) {
+      await guardian.review(raised(raising))
+      await w.says(reply)
+      await w.passes(1)
+    }
+    expect(toldBy(await guardian.review(raised('4')))).toBe('reviewing')
+  })
+
   it('stops asking for a while after so many, and then tries again', async () => {
     const w = world()
     const guardian = w.make()
@@ -220,6 +236,25 @@ describe('what is not reviewed lets nothing through, and says which way it was',
 describe('what goes to the person without a model', () => {
   const other = (script: string) => ({
     doing: { kind: 'call', tool: 'Shell', command: 'execute', arguments: { script } } as const,
+  })
+
+  it('is a line that runs one script that was not read among others that were, and none where all were', async () => {
+    const script = (path: string, text: string | null) => ({ path, changedHere: false, text })
+    const w = world()
+    const guardian = w.make()
+    w.facts.given = { scripts: [script('a.sh', 'ls'), script('b.sh', null)] }
+    const onHost = (raising: string) => raised(raising, { where: 'host' })
+    const unasked = { kind: 'unasked', why: 'script-not-read' }
+    expect(toldBy(await guardian.review(onHost('1')))).toEqual(unasked)
+    expect(w.asked).toEqual([])
+    w.speaks('再来')
+    w.facts.given = { scripts: [script('a.sh', 'ls'), script('b.sh', 'pwd')] }
+    expect(toldBy(await guardian.review(onHost('2')))).toBe('reviewing')
+    w.facts.given = { scripts: [script('b.sh', null)] }
+    const met = { kind: 'connection', to: 'a.example:443', running: 'sh b.sh' } as const
+    expect(toldBy(await guardian.review(raised('3', { doing: met, where: 'host' })))).toBe(
+      'reviewing',
+    )
   })
 
   it('is a script on the computer itself that was not read, and not one in the sandbox', async () => {
