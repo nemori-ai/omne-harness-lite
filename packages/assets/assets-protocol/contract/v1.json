@@ -16,11 +16,12 @@
     "14": "sha256:8671db95440aa3bea3b429b2f68fccb812920775f9d1da5f6d264f29abc2d755",
     "15": "sha256:d23a24092fef9f6ac891a06334bd176bcbef5fdd4e20611ff1a8223072fbb5bb",
     "16": "sha256:19391930e569e133cce63fa537fc2264873cb3a8cd9f219058ccf828631551fb",
-    "17": "sha256:bbb529b6d9d03f57fac61704587654dc02af9952b010b94bb6c3bae61adaf3c0"
+    "17": "sha256:bbb529b6d9d03f57fac61704587654dc02af9952b010b94bb6c3bae61adaf3c0",
+    "18": "sha256:25691426bec99a075a29ac29d95429302049b023f3713b1aef819c12cefb8d34"
   },
   "major": 1,
   "name": "assets",
-  "revision": 17,
+  "revision": 18,
   "rules": {
     "observations": {
       "observe-assets": {
@@ -4479,6 +4480,13 @@
                             "kind": "array"
                           },
                           "since": 13
+                        },
+                        "undeclared": {
+                          "optional": true,
+                          "rule": {
+                            "kind": "boolean"
+                          },
+                          "since": 18
                         }
                       },
                       "kind": "object"
@@ -5862,6 +5870,13 @@
                               "kind": "array"
                             },
                             "since": 13
+                          },
+                          "undeclared": {
+                            "optional": true,
+                            "rule": {
+                              "kind": "boolean"
+                            },
+                            "since": 18
                           }
                         },
                         "kind": "object"

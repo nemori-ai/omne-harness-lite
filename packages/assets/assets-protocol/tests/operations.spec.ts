@@ -458,6 +458,24 @@ describe('answers', () => {
     rejects(codec, { item: { ...views.ordinary, enumLabels: [{ value: 'read', title: '许读' }] } })
   })
 
+  it('a permission view says that no governance declaration interprets it now from revision 18; an older reader is told that nothing is let through', () => {
+    const codec = operations['describe-setting'].outcomes.succeeded
+    const older = {
+      ...views.permission,
+      effective: { kind: 'empty-bound' },
+      bound: null,
+      editable: { kind: 'no', reason: 'not-a-source' },
+    }
+    const undeclared = { item: { ...older, undeclared: true } }
+    expectRoundTrip(codec, undeclared)
+    const read = codec.read(tree(undeclared), limits)
+    if (!read.ok) throw new Error('the undeclared view does not read')
+    const written = codec.write(read.value, limits, 17)
+    expect(written.ok && JSON.parse(writeJsonText(written.value))).toEqual({ item: older })
+    expect(codec.read(tree({ item: older }), limits, 17).ok).toBe(true)
+    expect(codec.read(tree(undeclared), limits, 17).ok).toBe(false)
+  })
+
   it('a directory category says where a package writes its name from revision 8, and not before', () => {
     const codec = operations['describe-category'].outcomes.succeeded
     const limits8 = { files: 1, fileBytes: 2, totalBytes: 3 }
