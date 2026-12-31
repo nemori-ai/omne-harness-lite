@@ -456,6 +456,8 @@ describe('a load that waits until something ends', () => {
     const loader = createLoader({
       async install({ version }) {
         asked.push(version)
+        if (version === 'v2')
+          return { kind: 'waiting', lacks: FILE, until: Promise.withResolvers().promise }
         return asked.length === 1
           ? { kind: 'waiting', lacks: FILE, until: until() }
           : { kind: 'failed', reason: 'broke' }
