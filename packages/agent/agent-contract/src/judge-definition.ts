@@ -28,6 +28,7 @@ const reference = z.strictObject({
     name: z.string().min(1),
   }),
   resident: z.boolean().optional(),
+  optional: z.boolean().optional(),
 })
 
 const attribute = z.strictObject({
@@ -58,13 +59,16 @@ const definition = z.strictObject({
 
 type Parsed = z.output<typeof definition>
 
-function copyReference(reference: Parsed['references'][number]): AssetReference {
-  const capability = Object.freeze({
-    category: reference.capability.category,
-    name: reference.capability.name,
+function copyReference({
+  capability: { category, name },
+  resident,
+  optional,
+}: Parsed['references'][number]): AssetReference {
+  return Object.freeze({
+    capability: Object.freeze({ category, name }),
+    ...(resident === undefined ? {} : { resident }),
+    ...(optional === undefined ? {} : { optional }),
   })
-  if (reference.resident === undefined) return Object.freeze({ capability })
-  return Object.freeze({ capability, resident: reference.resident })
 }
 
 function readData(value: unknown, path: readonly (string | number)[]): unknown {

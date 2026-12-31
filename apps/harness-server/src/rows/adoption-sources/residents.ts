@@ -233,11 +233,17 @@ async function plannedTools<P>(
     return succeed({ ...NO_RESIDENTS, claimed })
   if (current(ctx, toolBindingsKey, ToolBindingsService) === undefined)
     return unavailable('the tool binding registry (toolBindings) is absent')
+  const without: string[] = []
   const planner = createAdoptionPlanner<P>({
     readBindings: () => current(ctx, toolBindingsKey, ToolBindingsService) as never,
     readGenerations: () => current(ctx, toolGenerationsKey, ToolGenerationsService) as never,
     definitionFor: capability => definitions.get(capability),
     authorityOf: key => authorityOf(release, key),
+    goesWithout(capability) {
+      const goes = leftOut(capability, 'it is of the release and cannot be loaded now')
+      if (goes) without.push(capability)
+      return goes
+    },
   })
   const planned = await planner.plan(access, { recorded, capabilities })
   const all = [...recorded.map(item => item.capability), ...capabilities]
@@ -249,8 +255,8 @@ async function plannedTools<P>(
   const { material, verdict } = planned.ok
   if (verdict !== null) return succeed({ ...material, verdict, claimed })
   const covered = new Set(material.keys.map(pair => pair.capability))
-  const missing = all.filter(capability => !covered.has(capability))
-  if (missing.length > 0 || material.residents.length !== capabilities.length)
+  const missing = all.filter(each => !covered.has(each) && !without.includes(each))
+  if (missing.length > 0 || material.residents.length !== capabilities.length - without.length)
     return unavailable(`the plan left out ${missing.join(', ') || 'a first definition'}`)
   return succeed({ ...material, claimed })
 }
