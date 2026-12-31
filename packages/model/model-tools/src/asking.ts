@@ -21,6 +21,7 @@ import { modelCallOf } from './identities.ts'
 import { contentOf, generationContent } from './outcome.ts'
 import type { ModelsCallSource } from './port.ts'
 import { OWNER, readModelsParams, type ArgumentsOf, type CallCommand } from './protocol.ts'
+import { isReading, readingOf } from './reading.ts'
 import { inspectModel, listProviders, searchModels, type Answer } from './queries.ts'
 
 /** The consumer owner of a Model call made by a caller that is no tool call: it waits itself, and nothing brings it the result later. */
@@ -85,6 +86,7 @@ const NOT_YOURS: Asked = {
   why: 'this is no call you made, or it was taken, or it is kept no longer',
 }
 
+const UNREADABLE: Asked = { kind: 'refused', why: 'what the call gave cannot be read' }
 const CLOSING: Asked = { kind: 'unavailable', why: 'the server is letting go of its calls' }
 
 const refusedBy = (command: Command, failure: CallFailure): Asked => {
@@ -104,8 +106,12 @@ function askedOf(purpose: CallCommand, { settlement, parts, accounts }: Result):
   if (purpose === 'generate')
     return { kind: 'done', value: JSON.parse(generationContent(parts, account)) }
   const content = contentOf(purpose, parts)
-  if (content === undefined) return { kind: 'refused', why: 'what the call gave cannot be read' }
+  if (content === undefined) return UNREADABLE
   const spent = account === null ? {} : { usage: account.usage, cost: account.cost }
+  if (isReading(purpose)) {
+    const read = readingOf(purpose, content)
+    return read === undefined ? UNREADABLE : { kind: 'done', value: { ...read.numbers, ...spent } }
+  }
   const value =
     purpose === 'decide'
       ? { answers: JSON.parse(content), ...spent }
@@ -262,6 +268,8 @@ export function createModelsAsking({ after, keptMs }: ModelsAskingPorts) {
           case 'chat':
           case 'decide':
           case 'generate':
+          case 'embed':
+          case 'rerank':
             return call(args, waitMs)
         }
       },

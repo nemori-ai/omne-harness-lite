@@ -460,7 +460,7 @@ it('reads the current trusted credential service for the caller without consumin
       ),
     ).toBe(true)
     // One read per provider of the official profiles, each once.
-    expect(reads.toSorted()).toEqual(['fal', 'openai', 'openrouter'])
+    expect(reads.toSorted()).toEqual(['fal', 'jina', 'openai', 'openrouter'])
     configured = true
     const second = must(await service.list(input))
     expect(
@@ -469,7 +469,16 @@ it('reads the current trusted credential service for the caller without consumin
           choice.kind === 'resolved' && choice.selectable && choice.credential === 'available',
       ),
     ).toBe(true)
-    expect(reads.toSorted()).toEqual(['fal', 'fal', 'openai', 'openai', 'openrouter', 'openrouter'])
+    expect(reads.toSorted()).toEqual([
+      'fal',
+      'fal',
+      'jina',
+      'jina',
+      'openai',
+      'openai',
+      'openrouter',
+      'openrouter',
+    ])
   } finally {
     await ctx.fiber.dispose()
   }

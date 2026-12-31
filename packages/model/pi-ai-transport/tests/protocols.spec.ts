@@ -16,6 +16,10 @@ it('an interface is of one model kind and frames its reply one way', () => {
     speech: { kind: 'generation', framing: 'media' },
     transcriptions: { kind: 'generation', framing: 'whole' },
     'completions-media': { kind: 'generation', framing: 'events' },
+    embeddings: { kind: 'embedding', framing: 'whole' },
+    'embeddings-jina': { kind: 'embedding', framing: 'whole' },
+    rerank: { kind: 'rerank', framing: 'whole' },
+    'rerank-jina': { kind: 'rerank', framing: 'whole' },
   })
 })
 

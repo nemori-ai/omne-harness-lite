@@ -68,7 +68,7 @@ function entryOf(definition: ModelProfileDefinition, enabled: boolean): CatalogM
     model,
     title: model,
     input: definition.input,
-    output: definition.output,
+    output: 'output' in definition ? definition.output : [],
     enabled,
   }
   switch (definition.kind) {
@@ -95,6 +95,12 @@ function entryOf(definition: ModelProfileDefinition, enabled: boolean): CatalogM
       }
     case 'generation':
       return { ...common, kind: 'generation', maxProducts: definition.maxProducts }
+    case 'embedding': {
+      const { kind, dimensions, maxItems } = definition
+      return { ...common, kind, dimensions, maxItems }
+    }
+    case 'rerank':
+      return { ...common, kind: 'rerank', maxDocuments: definition.maxDocuments }
   }
 }
 
@@ -182,6 +188,12 @@ it('lists the chat, the decisions and the live model OpenAI serves itself, each 
   expect(catalog).toEqual(
     profilesOf(openai).map(profile => entryOf(profile, live.has(profile.suppliers[0].model))),
   )
+})
+
+it('lists the models of Jina, each of the two kinds with its limits', () => {
+  const catalog = officialCatalog(provider('jina'), () => false)
+  expect(new Set(catalog.map(each => each.kind))).toEqual(new Set(['embedding', 'rerank']))
+  for (const each of catalog) expect(each.output).toEqual([])
 })
 
 it('a provider with no official profile has an empty catalog', () => {

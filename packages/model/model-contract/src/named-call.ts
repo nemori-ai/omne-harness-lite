@@ -14,6 +14,11 @@ import type { GenerationProblem } from './generation-rules.ts'
 import { readOutputSchema } from './output-schema.ts'
 import { judgeLiveAsks } from './request-shape.ts'
 import type { ModelDecisionPreparation } from './decision-preparation.ts'
+import { judgeEmbeddingAsk } from './embedding-call.ts'
+import type { ModelEmbeddingPreparation } from './embedding-preparation.ts'
+import { itemGiven, type AskRefusal } from './reading-item.ts'
+import { judgeRerankAsk } from './rerank-call.ts'
+import type { ModelRerankPreparation } from './rerank-preparation.ts'
 import type { GenerationRefusal, ModelGenerationPreparation } from './generation-preparation.ts'
 import type { ModelLivePreparation } from './live-preparation.ts'
 import {
@@ -29,11 +34,13 @@ import type {
   Access,
   Adoption,
   DecisionsModelRequest,
+  EmbeddingModelRequest,
   GenerationModelRequest,
   LiveModelRequest,
   LlmModelRequest,
   Parameter,
   ReasoningEffort,
+  RerankModelRequest,
 } from './root.ts'
 
 // A named call: a chat, a decision, a generation or a live call asked of a model by its name, with what the caller gave and
@@ -46,6 +53,8 @@ export type NamedCallPorts<P> = Readonly<{
   decisions(): ModelDecisionPreparation<P> | undefined
   generations(): ModelGenerationPreparation<P> | undefined
   lives(): ModelLivePreparation<P> | undefined
+  embeddings(): ModelEmbeddingPreparation<P> | undefined
+  reranks(): ModelRerankPreparation<P> | undefined
 }>
 
 /** Whose call it is: what its request is formed from, the id of the one message of a chat, where requests come from. */
@@ -74,6 +83,9 @@ export type NamedCallRefusal = Readonly<{
     | 'cannot-generate'
     | 'cannot-decide'
     | 'cannot-talk'
+    | 'not-an-ask'
+    | 'cannot-embed'
+    | 'cannot-rerank'
     | 'denied'
     | 'prepare'
   text: string
@@ -109,6 +121,22 @@ export type NamedLive = Readonly<{
 export type NamedGeneration = Readonly<{
   model: string
   parameters: Readonly<Record<string, unknown>>
+}>
+
+export type NamedEmbedding = Readonly<{
+  model: string
+  items: readonly unknown[]
+  purpose?: string | undefined
+  dimensions?: number | undefined
+  documents?: readonly number[] | undefined
+  form?: string | undefined
+}>
+export type NamedRerank = Readonly<{
+  model: string
+  query: unknown
+  documents: readonly unknown[]
+  top?: number | undefined
+  instructions?: string | undefined
 }>
 
 const refuse = (kind: NamedCallRefusal['kind'], code: NamedCallRefusal['code'], text: string) =>
@@ -207,7 +235,7 @@ const PROMPT = 'it takes text a message can hold'
 const chats = (profile: ModelProfile): profile is ModelProfile<'llm'> =>
   profile.definition.kind === 'llm'
 
-type Chatting = Readonly<{
+export type Chatting = Readonly<{
   profile: ModelProfile<'llm'>
   preferred: ReasoningEffort | undefined
 }>
@@ -487,6 +515,78 @@ export async function formNamedGeneration<P>(
   return failure.kind === 'invalid' && failure.field === 'model'
     ? refuse('refused', 'cannot-generate', `${model} cannot generate for you: ${failure.reason}.`)
     : unprepared(failure, model)
+}
+
+function notAsked(
+  model: string,
+  failure: ModelFailure | AskRefusal,
+  code: 'cannot-embed' | 'cannot-rerank',
+) {
+  if ('problems' in failure) {
+    const [first, ...rest] = failure.problems
+    const lines = failure.problems
+      .map(({ at, given, takes }) => `- ${at} is ${given}: ${takes}.`)
+      .join('\n')
+    return fail<NamedCallRefusal>({
+      kind: 'refused',
+      code: 'prepare',
+      text: `nothing was sent and nothing was charged: ${model} does not take this.\n${lines}`,
+      problems: [first, ...rest],
+    })
+  }
+  return failure.kind === 'invalid' && failure.field === 'model'
+    ? refuse('refused', code, `${model} cannot do this for you: ${failure.reason}.`)
+    : unprepared(failure, model)
+}
+
+const AN_ITEM = 'each is a text that is not empty, a content reference, or a list of those'
+const given = (fields: Readonly<Record<string, unknown>>) =>
+  Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
+
+export async function formNamedEmbedding<P>(
+  ports: Pick<NamedCallPorts<P>, 'embeddings'>,
+  access: Access<P>,
+  origin: NamedCallOrigin,
+  { model, items, purpose, dimensions, documents, form }: NamedEmbedding,
+): Promise<Outcome<EmbeddingModelRequest, NamedCallRefusal>> {
+  const embeddings = ports.embeddings()
+  if (embeddings === undefined)
+    return refuse('unavailable', 'unreachable', 'the embedding models cannot be reached now.')
+  const ask = judgeEmbeddingAsk({
+    items: items.map(itemGiven),
+    ...given({ purpose, form, documents: documents?.map(String) }),
+    ...(dimensions === undefined ? {} : { dimensions: String(dimensions) }),
+  })
+  if (ask === null)
+    return wrong('not-an-ask', 'this is no list of things to embed.', 'items', AN_ITEM)
+  const prepared = await embeddings.prepare({ ...access, model, ask, source: origin.source })
+  return 'ok' in prepared ? prepared : notAsked(model, prepared.failure, 'cannot-embed')
+}
+
+export async function formNamedRerank<P>(
+  ports: Pick<NamedCallPorts<P>, 'reranks'>,
+  access: Access<P>,
+  origin: NamedCallOrigin,
+  { model, query, documents, top, instructions }: NamedRerank,
+): Promise<Outcome<RerankModelRequest, NamedCallRefusal>> {
+  const reranks = ports.reranks()
+  if (reranks === undefined)
+    return refuse('unavailable', 'unreachable', 'the rerank models cannot be reached now.')
+  const ask = judgeRerankAsk({
+    query: itemGiven(query),
+    documents: documents.map(itemGiven),
+    ...given({ instructions }),
+    ...(top === undefined ? {} : { top: String(top) }),
+  })
+  if (ask === null)
+    return wrong(
+      'not-an-ask',
+      'this is no query with documents to put in order.',
+      'documents',
+      AN_ITEM,
+    )
+  const prepared = await reranks.prepare({ ...access, model, ask, source: origin.source })
+  return 'ok' in prepared ? prepared : notAsked(model, prepared.failure, 'cannot-rerank')
 }
 
 export type NamedCallEnd =

@@ -1,5 +1,12 @@
 /** How a model is called. The kind says nothing about what goes in or comes out: that is the modalities. */
-export const MODEL_KINDS = ['llm', 'decisions', 'live', 'generation'] as const
+export const MODEL_KINDS = [
+  'llm',
+  'decisions',
+  'live',
+  'generation',
+  'embedding',
+  'rerank',
+] as const
 export type ModelKind = (typeof MODEL_KINDS)[number]
 
 export function isModelKind(value: unknown): value is ModelKind {
@@ -19,4 +26,6 @@ export const KIND_TRAITS = {
   decisions: { input: false, usage: 'token' },
   live: { input: true, usage: 'second' },
   generation: { input: false, usage: 'upstream' },
+  embedding: { input: false, usage: 'token' },
+  rerank: { input: false, usage: 'upstream' },
 } as const satisfies Readonly<Record<ModelKind, KindTraits>>

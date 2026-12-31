@@ -39,3 +39,8 @@ export {
   GENERATION_PROMPTS,
   type GenerationEncodeCase,
 } from './generation-encode.ts'
+export {
+  captureReadingRecords,
+  readingRecordProblems,
+  type ReadingSend,
+} from './reading-records.ts'
