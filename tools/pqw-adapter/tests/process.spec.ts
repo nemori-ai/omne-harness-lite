@@ -18,6 +18,17 @@ const isAlive = (pid: number) => {
   }
 }
 
+/** Stops, however the test ends, each process that wrote its pid to one of these files; one that wrote none ends by itself. */
+function stopsAtTheEnd(files: readonly string[]): void {
+  onTestFinished(() => {
+    const pids = files.filter(existsSync).map(file => Number(readFileSync(file, 'utf8')))
+    for (const pid of pids.filter(each => each > 0 && isAlive(each))) process.kill(pid, 'SIGKILL')
+  })
+}
+
+/** Stays, without work, a minute at most. */
+const STAYS = 'setTimeout(() => {}, 60_000)'
+
 async function runOne(command: Command): Promise<Outcome> {
   let outcome: Outcome | undefined
   await untilSignalled(async run => {
@@ -30,7 +41,8 @@ async function runOne(command: Command): Promise<Outcome> {
 
 it('a command past its time is stopped with what it started, and the outcome says so', async () => {
   const cwd = scratch()
-  const child = `require('fs').writeFileSync('pid', String(process.pid)); for (;;);`
+  stopsAtTheEnd([join(cwd, 'pid')])
+  const child = `require('fs').writeFileSync('pid', String(process.pid)); ${STAYS}`
   const outcome = await runOne({
     command: process.execPath,
     args: [
@@ -93,7 +105,7 @@ const PROCESS = pathToFileURL(join(import.meta.dirname, '../src/process.ts')).hr
 const LANES = `
 import { writeFileSync } from 'node:fs'
 import { untilSignalled } from ${JSON.stringify(PROCESS)}
-const child = "process.on('SIGTERM', () => {}); require('fs').writeFileSync(process.argv[1], String(process.pid)); setInterval(() => {}, 1000)"
+const child = "process.on('SIGTERM', () => {}); require('fs').writeFileSync(process.argv[1], String(process.pid)); ${STAYS}"
 const command = (pid, limit) => ({
   command: process.execPath,
   args: ['-e', "require('child_process').spawnSync(process.execPath, ['-e', process.argv[1], process.argv[2]], { stdio: 'ignore' })", child, pid],
@@ -117,17 +129,16 @@ process.exitCode = await untilSignalled(async run => {
 it('a signal stops every command under way, hands out none of their outcomes, and lets the caller undo its own', async () => {
   const cwd = scratch()
   writeFileSync(join(cwd, 'lanes.mjs'), LANES)
-  const main = spawn(process.execPath, ['lanes.mjs'], { cwd, stdio: 'ignore' })
-  const ended = once(main, 'exit')
   const files = [0, 1, 2].map(at => join(cwd, `pid-${String(at)}`))
+  stopsAtTheEnd(files)
+  const main = spawn(process.execPath, ['lanes.mjs'], { cwd, stdio: 'ignore' })
+  onTestFinished(() => void main.kill('SIGKILL'))
+  const ended = once(main, 'exit')
   await vi.waitFor(() => expect(files.every(existsSync)).toBe(true), 30_000)
   const pids = await vi.waitFor(() => {
     const read = files.map(file => Number(readFileSync(file, 'utf8')))
     expect(read.every(pid => pid > 0)).toBe(true)
     return read
-  })
-  onTestFinished(() => {
-    for (const pid of pids.filter(isAlive)) process.kill(pid, 'SIGKILL')
   })
   const asked = Date.now()
   main.kill('SIGTERM')
