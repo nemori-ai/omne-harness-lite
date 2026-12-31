@@ -102,13 +102,14 @@ export function judgeBackgroundOutcome(
   return awaited ? { kind: 'kept', reason: 'awaited' } : judged
 }
 
-// Only archiving revokes the outcome (SW-I14); a stopped call's outcome comes back, waking nobody.
+// Only archiving revokes the outcome, for good (SW-I14); a stopped call's outcome comes back, waking nobody.
 function eligibility(
   snapshot: WorkSnapshot,
   consumption: ConsumptionId,
 ): BackgroundOutcomeJudgment {
   if (!(snapshot.backgroundPlaceholders ?? []).includes(consumption)) return { kind: 'refused' }
-  if (snapshot.lifecycle === 'archived') return { kind: 'kept', reason: 'archived' }
+  if (snapshot.lifecycle === 'archived' || snapshot.takenInCalls?.includes(consumption) === true)
+    return { kind: 'kept', reason: 'archived' }
   if (snapshot.creation.once === true && snapshot.run.kind !== 'active')
     return { kind: 'kept', reason: 'once' }
   const stop = backgroundRecordOf(snapshot, consumption)?.stop ?? null
@@ -368,6 +369,13 @@ export function applyBackgrounded(
   return null
 }
 
+/** The snapshot holds the calls that have not ended; the placeholder of one may still come. */
+export function takeInCalls(draft: Draft): void {
+  const open = draft.consumptions.filter(({ binding }) => binding.producer.kind === 'tool')
+  if (open.length === 0) delete draft.takenInCalls
+  else draft.takenInCalls = open.map(({ id }) => id)
+}
+
 export function applyBackgroundStop(draft: Draft, progress: ControlProgress): void {
   const { intent } = progress
   if (intent.kind !== 'control' || intent.value.kind !== 'stop-call') return
@@ -393,6 +401,8 @@ export function applyBackgroundSettled(
   const placeholders = draft.backgroundPlaceholders ?? []
   if (!placeholders.includes(entry.consumption)) return 'a settlement of a call not in background'
   draft.backgroundPlaceholders = placeholders.filter(item => item !== entry.consumption)
+  if (draft.takenInCalls !== undefined)
+    draft.takenInCalls = draft.takenInCalls.filter(item => item !== entry.consumption)
   if (draft.workspaceBackgroundVisits !== undefined)
     draft.workspaceBackgroundVisits = draft.workspaceBackgroundVisits.flatMap(item =>
       item.consumption !== entry.consumption

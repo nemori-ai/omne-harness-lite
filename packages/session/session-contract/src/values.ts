@@ -596,6 +596,8 @@ export type WorkSnapshot = Readonly<{
   goingOn?: GoingOn
   spokenTitle?: string
   backgroundPlaceholders?: readonly ConsumptionId[]
+  /** The calls an archive took in before they ended: what comes of them is kept and never an input, also after it is undone. */
+  takenInCalls?: readonly ConsumptionId[]
   /** The calls in the background, with their short numbers; the last number given so far. */
   backgroundCalls?: readonly BackgroundCallRecord[]
   backgroundOrdinal?: number

@@ -72,6 +72,7 @@ type SessionField =
   | 'controls'
   | 'unresolved'
   | 'backgroundPlaceholders'
+  | 'takenInCalls'
   | 'entriesProgress'
   | 'historyIndex'
   | 'touchedFiles'
@@ -155,6 +156,7 @@ export function nextSession(closed: WorkSnapshot, segment: SessionSegment): Next
     controls: closed.controls,
     unresolved: closed.unresolved,
     backgroundPlaceholders: closed.backgroundPlaceholders,
+    takenInCalls: closed.takenInCalls,
     entriesProgress: closed.entriesProgress,
     historyIndex: closed.historyIndex,
     touchedFiles: closed.touchedFiles,
