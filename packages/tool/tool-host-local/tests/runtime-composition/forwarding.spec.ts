@@ -1,5 +1,12 @@
-import { expect, it, vi } from 'vitest'
-import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  encodeToolInvocationRef,
+  resolveToolInvocationRef,
+  toolsCapabilityOf,
+  type ToolCallId,
+  type ToolInvocationRef,
+  type ToolOperationId,
+} from '@omne-harness/tool-contract'
 import { decodeToolRevision } from '@omne-harness/tool-contract/provider'
 import { forwardingConsumer, sourceDomain } from '../../src/invocation-forwarding.ts'
 import { accepted, fixture, unbox } from './fixture.ts'
@@ -422,4 +429,71 @@ it('reads a forwarded result after the records of its parent were deleted, for t
   } finally {
     await world.close()
   }
+})
+
+describe('a read of a call that has no records', () => {
+  type World = Awaited<ReturnType<typeof fixture>>
+  const NOWHERE = {
+    call: 'call-of-nobody' as ToolCallId,
+    admission: 'admit-of-nobody' as ToolOperationId,
+  }
+
+  const reading = async (
+    world: World,
+    kind: 'invocation' | 'forwarding',
+    reference: ToolInvocationRef,
+    principal = 'alice',
+  ): Promise<unknown> => {
+    const { request } = world.forwardInvocation('reads')
+    const reader = { ...world.query(reference), principal, call: NOWHERE.call, request, start: {} }
+    const { signal } = new AbortController()
+    const context = { mode: 'managed', signal, wait: async () => undefined }
+    const attached = world.forwarding.bind(reader as never, { context } as never)
+    const tools = toolsCapabilityOf(attached.context)
+    if (tools === undefined) throw new Error('no capability')
+    const { content } = await tools.readResult({ kind, reference, after: null })
+    const [block] = content
+    if (block?.kind !== 'text') throw new Error('no text')
+    return JSON.parse(block.text)
+  }
+
+  it.each(['invocation', 'forwarding'] as const)(
+    'by %s says so, and what may have become of it; a call of another subject is answered the same',
+    async kind => {
+      const world = await fixture(async () => 'ended', undefined, 2, true)
+      try {
+        const parent = accepted(await world.api.invoke(world.forwardInvocation('kept')))
+        await world.settledState(parent)
+        const [answer] = world.forwarded
+        if (answer?.kind !== 'pending') throw new Error(JSON.stringify(answer))
+        await world.settledState(answer.reference)
+        const nobody = unbox(encodeToolInvocationRef({ tenant: world.tenantA, ...NOWHERE }))
+        const gone = await reading(world, kind, nobody)
+        expect(gone).toMatchObject({
+          kind: 'no-record',
+          reference: nobody,
+          note: expect.stringContaining('Do not make it again before that'),
+        })
+        const held = kind === 'invocation' ? answer.reference : parent
+        const others = await reading(world, kind, held, 'mallory')
+        expect(others).toEqual({ ...(gone as object), reference: held })
+      } finally {
+        await world.close()
+      }
+    },
+  )
+
+  it('that cannot be made is not told as no record', async () => {
+    const world = await fixture(async () => 'ended', undefined, 2, true)
+    const { read } = world.store
+    try {
+      world.store.read = async () => ({ kind: 'unavailable', diagnostic: 'offline' })
+      const nobody = unbox(encodeToolInvocationRef({ tenant: world.tenantA, ...NOWHERE }))
+      for (const kind of ['invocation', 'forwarding'] as const)
+        expect(await reading(world, kind, nobody)).not.toMatchObject({ kind: 'no-record' })
+    } finally {
+      world.store.read = read
+      await world.close()
+    }
+  })
 })

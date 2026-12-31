@@ -72,6 +72,8 @@ const READ_NOTES: Readonly<Record<string, string>> = {
   'not-executed': 'The target did not run and never will. Call it again if it is still needed.',
   'association-unknown':
     'Whether the target was taken cannot be told now. Read this slot again before you call it again.',
+  'no-record':
+    'No record of this call is kept: it was never taken, or it ended long ago and its outcome was already given to this conversation. Look for the outcome in the conversation, or check what the call would have changed. Do not make it again before that.',
 }
 
 /** What a read says beside a state that asks something of the reader. */
@@ -149,15 +151,19 @@ function boundedBy<T>(
 }
 
 type PendingAnswer = Extract<ToolsExecuteAnswer, { kind: 'pending' }>
+/** What a read finds: a call that has no records, or that is of another subject, is told as one and the same. */
+type LookedAt = ToolsExecuteAnswer | Readonly<{ kind: 'no-record'; reference: ToolInvocationRef }>
+
+const isDenied = (answer: LookedAt): boolean =>
+  answer.kind === 'rejected' && answer.failure.kind === 'denied'
 
 function pendingReasonOf(
-  looked: Readonly<{ kind: string; state?: Readonly<{ phase: string; foreground?: unknown }> }>,
+  state: Readonly<{ phase: string; foreground?: unknown }>,
   reason: PendingAnswer['reason'],
 ): PendingAnswer['reason'] {
-  if (looked.kind !== 'found' || looked.state === undefined) return 'commit-unknown'
-  const { foreground } = looked.state as Readonly<{ foreground?: { kind?: unknown } | null }>
+  const { foreground } = state as Readonly<{ foreground?: { kind?: unknown } | null }>
   if (foreground?.kind === 'background') return 'background'
-  return looked.state.phase === 'suspended' ? 'suspended' : reason
+  return state.phase === 'suspended' ? 'suspended' : reason
 }
 
 const isLookedAgain = (answer: ToolsExecuteAnswer): answer is PendingAnswer =>
@@ -311,11 +317,11 @@ export function createLocalToolForwarding<P>(
       const bounded = <T>(...work: Bounded<T>) =>
         boundedBy(input.attemptMs, lifetime.signal, ...work)
       const access = { principal: parent.principal, tenant: parent.tenant }
-      const present = async (
+      const look = async (
         target: ToolInvocationRef,
-        reason: 'waiting' | 'background' | 'commit-unknown',
+        reason: 'waiting' | 'commit-unknown',
         recoveryParent = reference,
-      ): Promise<ToolsExecuteAnswer> => {
+      ): Promise<LookedAt> => {
         const runtime = input.runtime()
         if (runtime === undefined)
           return { kind: 'pending', reference: target, parent: recoveryParent, reason }
@@ -330,7 +336,8 @@ export function createLocalToolForwarding<P>(
                 reason: 'commit-unknown',
               }
             : { kind: 'rejected', failure: current.failure }
-        if (current.ok.kind === 'found' && current.ok.state.phase === 'settled') {
+        if (current.ok.kind !== 'found') return { kind: 'no-record', reference: target }
+        if (current.ok.state.phase === 'settled') {
           const reader = input.reader()
           // The target ran: without a reader its result is read later, never answered as refused.
           if (reader === undefined)
@@ -349,8 +356,19 @@ export function createLocalToolForwarding<P>(
           kind: 'pending',
           reference: target,
           parent: recoveryParent,
-          reason: pendingReasonOf(current.ok, reason),
+          reason: pendingReasonOf(current.ok.state, reason),
         }
+      }
+      /** A target that was just handed over and has no record yet: whether it was taken is not known. */
+      const present = async (
+        reference: ToolInvocationRef,
+        reason: 'waiting' | 'commit-unknown',
+        parent: ToolInvocationRef,
+      ): Promise<ToolsExecuteAnswer> => {
+        const looked = await look(reference, reason, parent)
+        return looked.kind === 'no-record'
+          ? { kind: 'pending', reference, parent, reason: 'commit-unknown' }
+          : looked
       }
       const awaitSettled = (first: ToolsExecuteAnswer, attempt: AbortSignal) =>
         input.reader() === undefined
@@ -500,7 +518,7 @@ export function createLocalToolForwarding<P>(
           }
           if (argumentsValue.kind !== 'invocation' && argumentsValue.kind !== 'forwarding')
             return statusResult(unavailable('tools-reference'))
-          const fallback: ToolsExecuteAnswer =
+          const fallback: LookedAt =
             argumentsValue.kind === 'invocation'
               ? {
                   kind: 'pending',
@@ -520,10 +538,12 @@ export function createLocalToolForwarding<P>(
                       argumentsValue.reference,
                     )
               }
-              return present(argumentsValue.reference, 'waiting')
+              return look(argumentsValue.reference, 'waiting')
             })(),
           )
           const result = await bounded(work, () => fallback)
+          if (isDenied(result))
+            return statusResult({ kind: 'no-record', reference: argumentsValue.reference })
           if (result.kind === 'completed') return result.value
           if (argumentsValue.kind === 'invocation' && result.kind === 'pending')
             return statusResult({
