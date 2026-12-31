@@ -1,6 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
+import type { AccessIdentity } from '@omne-harness/access-cordis-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { LongRunCheck } from '@omne-harness/long-run-check'
+import type { LiftAllowed } from '@omne-harness/long-run'
 import type { Lifted } from '@omne-harness/long-run-contract'
 import type { LongRunLocalOptions, Timers } from '@omne-harness/long-run-local'
 import type { ChangedIn } from '@omne-harness/long-run-session'
@@ -56,11 +58,13 @@ export type LongRunHost = Readonly<{
   readonly changedIn: ChangedIn
   /** The call as its session names what a person released: handed back to `lift`, and read by nobody else. */
   releasedBy(call: Call): string
-  /** Takes the limit off the handoffs of a session on the release of that call. */
+  /** Takes the limit off the handoffs of a session: a person set it so themselves, or released that call. */
   lift(
     ctx: Context,
-    asked: Readonly<{ tenant: TenantId; session: string; call: string }>,
+    asked: Readonly<{ tenant: TenantId; session: string; allowed: LiftAllowed }>,
   ): Promise<Lifted>
+  /** Acts for the tenant a login is a member of. */
+  actForMember(ctx: Context): AccessIdentity['actFor']
   referenceOf(call: Call): string | undefined
   stopCall(
     ctx: Context,

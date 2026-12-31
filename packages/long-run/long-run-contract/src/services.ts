@@ -1,7 +1,6 @@
-import type { Quotes } from './render.ts'
-import type { AskedBlock, OpenBlock } from './render.ts'
-import type { AskId, Book, Let } from './values.ts'
-import type { Hand, Recording, Refusal, Replied } from './write.ts'
+import type { Quotes, Told } from './render.ts'
+import type { AskId, Book, ItemId, Let } from './values.ts'
+import type { Hand, Landing, Recording, Refusal, Replied } from './write.ts'
 
 export type LongRunCaller = Readonly<{ tenant: string; subject: unknown }>
 
@@ -30,6 +29,20 @@ export type Done = Readonly<{
 }>
 export type At = Readonly<{ session: string; operation: string }>
 export type Shown = Readonly<{ book: Book; quotes: Quotes; now: string }>
+/** A book as a person looks at it: what the agent is told now, and the book that was made from. */
+export type Page = Shown & Readonly<{ told: Told }>
+/** One word of the person. `says` null: it cannot be read now. `opening`: it stands for all that was said before the book was opened. `became` null: it has no outcome yet. */
+export type Said = Readonly<{
+  id: ItemId
+  says: string | null
+  opening: boolean
+  became: Landing | null
+}>
+export type SaidPage = Readonly<{
+  said: readonly Said[]
+  /** The number to ask for what was said before these; null: nothing was. */
+  before: number | null
+}>
 export type Offered = Readonly<{
   ask: AskId
   saw: string
@@ -60,9 +73,15 @@ export interface LongRuns {
     input: Readonly<{ session: string; call: string; replies: readonly Replied[] }>,
   ): Promise<LongRunOutcome<Done>>
   view(caller: LongRunCaller, session: string): Promise<LongRunOutcome<Shown>>
+  /** For a person who looks. Nothing is read for a line that has no book. */
+  page(caller: LongRunCaller, session: string): Promise<LongRunOutcome<Page>>
+  /** The latest words of the person first, and what became of each. `before` null: from the last one on. */
+  said(
+    caller: LongRunCaller,
+    input: Readonly<{ session: string; before: number | null }>,
+  ): Promise<LongRunOutcome<SaidPage>>
 }
 
-export type Told = Readonly<{ asked: AskedBlock; open: OpenBlock }>
 export type Ends = Readonly<{ kind: 'pass' }> | Readonly<{ kind: 'send-on'; text: string }>
 
 /** What the work of a line is told by the system, and the check before it ends. */

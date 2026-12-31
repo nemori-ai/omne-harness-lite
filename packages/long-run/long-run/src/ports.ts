@@ -61,9 +61,11 @@ export interface LineCalls {
   stop(tenant: string, session: string, call: string): Promise<'closed' | 'unknown'>
 }
 
+/** Who let it: the person who opened the book themselves, or whoever released that call of the agent. */
+export type LiftAllowed = Readonly<{ person: unknown }> | Readonly<{ call: string }>
 export interface HandoffLift {
-  /** Takes the limit off the handoffs of a line. Session checks for itself that a person allowed it, in this call or by their own act: null. */
-  lift(tenant: string, session: string, because: string | null): Promise<Lifted>
+  /** Takes the limit off the handoffs of a line. Session checks for itself that a person allowed it. */
+  lift(tenant: string, session: string, allowed: LiftAllowed): Promise<Lifted>
 }
 export interface LongRunNotices {
   stuck(

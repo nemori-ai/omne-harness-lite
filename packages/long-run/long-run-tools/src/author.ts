@@ -24,6 +24,7 @@ import {
   type LongRunArguments,
   type LongRunCommandName,
 } from './protocol.ts'
+import { describeOpen } from './release.ts'
 import { askingExecutor, reach, run } from './running.ts'
 import { longRunDescription, longRunSummaries } from './words.ts'
 
@@ -121,6 +122,7 @@ function operationOf(name: LongRunCommandName, maximum: number) {
   >({
     parameters: { kind: 'declared', value: longRunContract(name) },
     returns,
+    ...(name === 'open' ? { describeRelease: describeOpen } : {}),
     author: {
       kind: 'ordinary',
       parameters: longRunParameterCodec(name),

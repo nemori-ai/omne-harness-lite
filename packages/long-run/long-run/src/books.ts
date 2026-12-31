@@ -8,6 +8,7 @@ import {
   type AskId,
   type Book,
   type Done,
+  type Item,
   type LongRunCaller,
   type LongRunOutcome,
   type LongRunRead,
@@ -160,15 +161,20 @@ export function createBooks(deps: Deps) {
     return { kind: 'read', value: caughtUp(book, since.value) }
   }
 
-  const quotes = (tenant: string, session: string, { items }: Book): Promise<Quotes> => {
-    const words = items.filter(item => item.kind === 'word' && item.became === null)
+  function quoted(tenant: string, session: string, words: readonly Item[]): Promise<Quotes> {
     if (words.length === 0) return Promise.resolve({})
     return history
       .quote(tenant, session, Object.fromEntries(words.map(({ no, at }) => [`W${no}`, at])))
       .catch(() => ({}))
   }
+  const quotes = (tenant: string, session: string, { items }: Book): Promise<Quotes> =>
+    quoted(
+      tenant,
+      session,
+      items.filter(item => item.kind === 'word' && item.became === null),
+    )
 
-  return { barred, settle, change, current, quotes, save, caughtUp, asked, owed }
+  return { barred, settle, change, current, quotes, quoted, save, caughtUp, asked, owed }
 }
 export type Books = ReturnType<typeof createBooks>
 export type { AskId }

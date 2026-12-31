@@ -92,6 +92,13 @@ export function openBlock(book: Book, quotes: Quotes, now: string): OpenBlock {
   }
 }
 
+export type Told = Readonly<{ asked: AskedBlock; open: OpenBlock }>
+/** Both blocks of one book: the agent is told these, and a person who looks is shown the same. */
+export const toldOf = (book: Book, quotes: Quotes, now: string): Told => ({
+  asked: askedBlock(book, now),
+  open: openBlock(book, quotes, now),
+})
+
 const WAYS = [
   'For each one, look at the workspace as it is now, the early parts as well as the last.',
   '  It holds            -> LongRun `done`, with what you saw. Several fit in one call.',

@@ -27,6 +27,8 @@ class LocalLongRuns extends LongRunsService {
   readonly wait: LongRuns['wait']
   readonly answered: LongRuns['answered']
   readonly view: LongRuns['view']
+  readonly page: LongRuns['page']
+  readonly said: LongRuns['said']
   constructor(ctx: Context, face: LongRuns) {
     super(ctx)
     this.open = face.open
@@ -35,6 +37,8 @@ class LocalLongRuns extends LongRunsService {
     this.wait = face.wait
     this.answered = face.answered
     this.view = face.view
+    this.page = face.page
+    this.said = face.said
   }
 }
 

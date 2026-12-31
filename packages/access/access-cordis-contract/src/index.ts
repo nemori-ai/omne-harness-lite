@@ -1,3 +1,4 @@
+export { createChangeFeed, type ChangeFeed } from './change-feed.ts'
 export {
   createChangeObservation,
   type ChangeAdmission,
