@@ -277,6 +277,24 @@ describe('host Model receiver', () => {
     expect(await again.push({ access: alice, delivery: s.delivery, signal })).toEqual(saved)
     expect((await viewWithEntries(journal, at)).entries).toHaveLength(1)
   })
+  it('recognises a delivery saved under a later operation when it is pushed with a wait already stopped, and writes nothing for one that is not saved', async () => {
+    const s = await setup()
+    const journal = s.assembly.controls.journal
+    const at = { ...alice, execution: execution() }
+    const stopped = () => {
+      const receiver = createAgentModelReceiver(s.dependencies, createModelReceiverState<string>())
+      return receiver.push({ access: alice, delivery: s.delivery, signal: AbortSignal.abort() })
+    }
+    journal.failNext('received', { kind: 'commit-unknown', outcome: 'dropped' })
+    expect(await s.push()).toEqual({ failure: { kind: 'outcome-unknown' } })
+    // The first operation is excluded for good and nothing is known of the next: there is nothing to recognise.
+    expect(await stopped()).toEqual({ failure: { kind: 'cancelled-before-accept' } })
+    expect((await viewWithEntries(journal, at)).entries).toEqual([])
+    const saved = await s.push()
+    expect(saved).toHaveProperty('ok')
+    expect(await stopped()).toEqual(saved)
+    expect((await viewWithEntries(journal, at)).entries).toHaveLength(1)
+  })
   it('rechecks authorization and full dispatch authority before returning cached saved', async () => {
     const s = await setup()
     ok(await s.push())

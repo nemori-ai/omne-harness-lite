@@ -281,11 +281,7 @@ export function createAgentModelReceiver<P>(
     }
     let found
     try {
-      found = await received.query({
-        ...access,
-        execution: target.execution,
-        operation: probe.operation,
-      })
+      found = (await saveDelivery(probe, true, savingPort(received, probe), () => true)).answer
     } catch {
       return unknown()
     }
