@@ -817,7 +817,7 @@ flowchart LR
 | `session-handoffs` | 无 |
 | `workspace-outside-files` | 无 |
 | `session-observation` | 无 |
-| `dispatch` | `pending`（作业／租户／e-gaps）；`quiet`（作业／租户／e-gaps）；`woken`（作业／租户／e-gaps） |
+| `dispatch` | `pending`（作业／租户／e-gaps）；`quiet`（作业／租户／e-gaps）；`running`（作业／租户／e-gaps）；`turns`（作业／租户／e-gaps）；`woken`（作业／租户／e-gaps） |
 | `dispatch-session` | 无 |
 | `dispatch-tool` | 无 |
 | `schedule-session` | `UNSETTLED`（固定的／进程／—） |
