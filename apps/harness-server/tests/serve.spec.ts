@@ -99,6 +99,7 @@ describe('serve: the release tree of doubles', { timeout: RELEASE_TREE_TEST_MS }
         'general-purpose',
         'coding',
         'deep-research',
+        'work',
         'goal',
         'long-run',
       ])
@@ -262,6 +263,7 @@ describe('serve: the release tree of doubles', { timeout: RELEASE_TREE_TEST_MS }
         'general-purpose:real',
         'coding:real',
         'deep-research:real',
+        'work:real',
         'goal:real',
         'long-run:real',
       ])

@@ -154,6 +154,8 @@ describe('adoptedContextDefinitions: the definitions the release adopted', () =>
       'general-purpose',
       'research-designer',
       'research-reader',
+      'work',
+      'work-hand',
     ])
     for (const { body } of released) {
       const members = body.kind === 'object' ? body.entries.map(entry => entry.key) : []
