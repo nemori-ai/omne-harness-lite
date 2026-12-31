@@ -1,3 +1,4 @@
+import { noSandbox } from '../../support/tool-places.ts'
 import { describe, expect, it } from 'vitest'
 import { decisionEvidence, type AdmissionCheck } from '@omne-harness/authorization'
 import { writeJsonText } from '@omne-harness/json-text'
@@ -43,6 +44,7 @@ async function paths(
   decision: Decision = { kind: 'allow', evidence, release: VERDICT_RELEASE },
 ) {
   const resolution = createToolActionResolution({
+    places: noSandbox,
     release: () => world.release,
     catalog: () => world.catalog,
     view: () => world.view,
@@ -88,7 +90,17 @@ async function paths(
 describe('admission takes the gate the tool declares for the call', () => {
   it.each([
     ['Shell help', 'Shell', 'help', {}, undefined, [['read', false]]],
-    ['Shell execute', 'Shell', 'execute', { script: 'ls' }, 'list files', [['run', false]]],
+    [
+      'Shell execute',
+      'Shell',
+      'execute',
+      { script: 'ls' },
+      'list files',
+      [
+        ['run', true],
+        ['host', false],
+      ],
+    ],
     ['Files read', 'Files', 'read', { path: 'a.md' }, undefined, [['read', false]]],
     ['Files write', 'Files', 'write', { path: 'a.md', text: 'x' }, undefined, [['write', false]]],
     ['Tools search', 'Tools', 'search', { query: 'echo' }, undefined, [['discover', false]]],

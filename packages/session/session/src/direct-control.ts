@@ -8,6 +8,7 @@ import {
 import type { Current } from './dependencies.ts'
 import type { Lifecycle } from './lifecycle.ts'
 import type { SchedulingPolicy } from './policy.ts'
+import { sayOwed, waitToRepeat, type Waits } from './repeats.ts'
 import { sessionKey, type Scheduling, type SessionRef } from './scheduling.ts'
 
 /** Sends the controls of backgrounded calls to Tool by reference; nobody waits on those calls. */
@@ -16,9 +17,19 @@ export type DirectControl = Readonly<{
   forget(ref: SessionRef, operation: ControlProgress['operation']): void
 }>
 
-type Send = { attempts: number; running: boolean; done: boolean }
+type Send = Waits & { running: boolean; done: boolean }
 
 const AGAIN: ReadonlySet<string> = new Set(['unavailable', 'commit-unknown'])
+
+/** Says that a control was sent again and again and has not left its propagation. */
+export const sayPropagating =
+  (lifecycle: Lifecycle, ref: SessionRef, { operation, target }: ControlProgress) =>
+  (): void =>
+    sayOwed(lifecycle, ref, {
+      step: 'control',
+      run: target.kind === 'run' ? target.run : null,
+      detail: JSON.stringify({ operation, target }),
+    })
 
 export function createDirectControl<P>(
   input: Readonly<{
@@ -59,21 +70,27 @@ export function createDirectControl<P>(
     }
   }
 
-  const run = (ref: SessionRef, progress: ControlProgress, target: DirectCallControl, send: Send) =>
+  const run = (
+    ref: SessionRef,
+    progress: ControlProgress,
+    target: DirectCallControl,
+    send: Send,
+  ) => {
+    const owed = sayPropagating(lifecycle, ref, progress)
     lifecycle.spawn(async () => {
       try {
-        while (!lifecycle.closed && send.attempts < policy.controlReplay.maxReplays) {
-          send.attempts += 1
+        while (!lifecycle.closed) {
           if ((await once(ref, progress, target)) === 'done') {
             send.done = true
             return
           }
-          if ((await scheduling.wait(policy.controlReplay.intervalMs)) !== 'elapsed') return
+          if (!(await waitToRepeat(scheduling, policy.controlReplay, send, owed))) return
         }
       } finally {
         send.running = false
       }
     })
+  }
 
   return {
     launch: (ref, snapshot, progress) => {
@@ -81,10 +98,10 @@ export function createDirectControl<P>(
         const key = `${prefix(ref, progress.operation)}${target.producer.call}\u0000${target.intent}`
         let send = sends.get(key)
         if (send === undefined) {
-          send = { attempts: 0, running: false, done: false }
+          send = { waits: 0, running: false, done: false }
           sends.set(key, send)
         }
-        if (send.running || send.done || send.attempts >= policy.controlReplay.maxReplays) continue
+        if (send.running || send.done) continue
         send.running = true
         run(ref, progress, target, send)
       }

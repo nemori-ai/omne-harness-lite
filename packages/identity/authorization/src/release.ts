@@ -91,7 +91,10 @@ function withoutGrant(
     case 'ask-human':
       return { kind: 'ask', basis }
     case 'skip-ask': {
-      if (ceiling === 'ask') return { kind: 'ask', basis }
+      if (ceiling === 'ask')
+        return policy.denial === undefined
+          ? { kind: 'ask', basis }
+          : { kind: 'refuse', reason: policy.denial, basis }
       const grant = { via: 'skip-ask', holder, source: policySource } as const
       return { kind: 'release', by: 'skip-ask', basis, grant }
     }

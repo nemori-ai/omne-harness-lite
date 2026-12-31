@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import type { IncomingHttpHeaders, Server } from 'node:http'
+import type { IncomingHttpHeaders, Server, ServerResponse } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -1309,5 +1309,173 @@ describe('the front door when the worker of a unit at rest is full', () => {
     const { front, call } = await full()
     front.beat(1, { working: [], more: true })
     expect(await call('send-input')).toBe('200 slot 2')
+  })
+})
+
+describe('a request that waits holds a constant number of things, and lets them go when its client leaves', () => {
+  const TENANT = {
+    organization: 'org_1agv4vfym4e07zx6k6nt7md0nr',
+    account: 'acc_znvan1y6t8hz4rr91pmkan1cx4',
+  }
+  const BEATS = 20
+
+  /** One worker; `answer` says what it answers, `runs` whether the door sees it running. */
+  async function waiting(answer: () => { status: number; text: string; owner?: string }) {
+    root = sharedRoot()
+    const worker = { runs: true, asked: 0, looked: 0 }
+    await workerAt(root, 1, () => {
+      worker.asked += 1
+      return answer()
+    })
+    const front = new Front({
+      stateRoot: root,
+      slots: [{ role: 'worker', slot: 1 }],
+      live: () => {
+        worker.looked += 1
+        return worker.runs
+      },
+      write: () => undefined,
+      stderr: () => undefined,
+      returning: { everyMs: 2, withinMs: 30_000 },
+    })
+    front.announced(
+      { role: 'worker', slot: 1 },
+      { announce: 'routes', routes, owner: 'worker-1', maxBytes: 1 << 20 },
+    )
+    const { url, server } = await door(front)
+    const answers: ServerResponse[] = []
+    server.on('request', (_incoming, outgoing) => answers.push(outgoing))
+    const leaving = new AbortController()
+    const post = (path: string, body: unknown) =>
+      fetch(`${url}/api/${path}`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+        signal: leaving.signal,
+      })
+    const listeners = () => answers.at(-1)?.listenerCount('close')
+    return { worker, post, listeners, leave: () => leaving.abort() }
+  }
+
+  const beats = async (count: () => number, more = BEATS) => {
+    const from = count()
+    await vi.waitFor(() => expect(count()).toBeGreaterThanOrEqual(from + more), { timeout: 5000 })
+  }
+
+  it('hangs no further listener on the answer while a tenant waits for an owner the ledger still sees', async () => {
+    let owner: string | undefined = 'worker-3'
+    const { worker, post, listeners } = await waiting(() =>
+      owner === undefined ? { status: 200, text: 'served' } : { status: 409, owner, text: '' },
+    )
+    const answer = post('settings/v1/read', { tenant: TENANT })
+    await beats(() => worker.asked, 2)
+    const before = listeners()
+    await beats(() => worker.asked)
+    expect(listeners()).toBe(before)
+    owner = undefined
+    expect(await (await answer).text()).toBe('served')
+  })
+
+  it('hangs no further listener on the answer while a session waits for its worker to run again', async () => {
+    const { worker, post, listeners } = await waiting(() => ({ status: 200, text: 'served' }))
+    const send = () => post('session/v2/send-input', { session: 'ses_a' })
+    expect((await send()).status).toBe(200)
+    worker.runs = false
+    const answer = send()
+    await beats(() => worker.looked)
+    const before = listeners()
+    await beats(() => worker.looked)
+    expect(listeners()).toBe(before)
+    worker.runs = true
+    expect(await (await answer).text()).toBe('served')
+  })
+
+  it('stops waiting when the client leaves: no worker is asked for it any more', async () => {
+    const { worker, post, leave } = await waiting(() => ({
+      status: 409,
+      owner: 'worker-3',
+      text: '',
+    }))
+    const answer = post('settings/v1/read', { tenant: TENANT })
+    await beats(() => worker.asked, 3)
+    leave()
+    await expect(answer).rejects.toThrow()
+    await vi.waitFor(async () => {
+      const asked = worker.asked
+      await new Promise(resolve => setTimeout(resolve, 60))
+      expect(worker.asked).toBe(asked)
+    })
+  })
+
+  it('sends nothing on when the client leaves while the slot it needs is being started', async () => {
+    root = sharedRoot()
+    const seen: string[] = []
+    await workerAt(root, 1, () => {
+      seen.push('one')
+      return { status: 200, text: 'served' }
+    })
+    const slot = { up: false, started: Promise.withResolvers<boolean>() }
+    const asked = Promise.withResolvers<void>()
+    const front = new Front({
+      stateRoot: root,
+      slots: [{ role: 'worker', slot: 1 }],
+      live: () => slot.up,
+      status: () => (slot.up ? 'up' : 'cold'),
+      start: () => {
+        asked.resolve()
+        return slot.started.promise
+      },
+      write: () => undefined,
+      stderr: () => undefined,
+    })
+    front.announced(
+      { role: 'worker', slot: 1 },
+      { announce: 'routes', routes, owner: 'worker-1', maxBytes: 1 << 20 },
+    )
+    const { url, server } = await door(front)
+    const gone = Promise.withResolvers<void>()
+    server.on('request', (_incoming, outgoing) => outgoing.once('close', () => gone.resolve()))
+    const leaving = new AbortController()
+    const send = (signal?: AbortSignal) =>
+      fetch(`${url}/api/session/v2/send-input`, {
+        method: 'POST',
+        body: JSON.stringify({ session: 'ses_a' }),
+        ...(signal === undefined ? {} : { signal }),
+      })
+    const answer = send(leaving.signal)
+    await asked.promise
+    leaving.abort()
+    await expect(answer).rejects.toThrow()
+    await gone.promise
+    slot.up = true
+    slot.started.resolve(true)
+    expect((await send()).status).toBe(200)
+    expect(seen).toEqual(['one'])
+  })
+
+  it('breaks the request it sent on when the client leaves while a worker is at it', async () => {
+    root = sharedRoot()
+    const [arrived, broken] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+    const worker = createServer(incoming => {
+      incoming.once('close', () => broken.resolve())
+      arrived.resolve()
+    })
+    servers.push(worker)
+    await new Promise<void>(resolve => {
+      worker.listen(socketOf(root, { role: 'worker', slot: 1 }), resolve)
+    })
+    const front = new Front({
+      stateRoot: root,
+      slots: [{ role: 'worker', slot: 1 }],
+      live: () => true,
+      write: () => undefined,
+      stderr: () => undefined,
+    })
+    const { url } = await door(front)
+    const leaving = new AbortController()
+    const answer = fetch(`${url}/api/any/v1/read`, { method: 'POST', signal: leaving.signal })
+    await arrived.promise
+    leaving.abort()
+    await expect(answer).rejects.toThrow()
+    await broken.promise
   })
 })

@@ -1,4 +1,11 @@
-import { newAssociation, pendingCalls, referenceOf } from './pending.ts'
+import {
+  associatesAnew,
+  pendingCalls,
+  referenceOf,
+  takeBack,
+  takenBack,
+  type CallOrigin,
+} from './pending.ts'
 export { pendingCalls } from './pending.ts'
 import { corrupt, unavailable } from './history-failure.ts'
 import { itemText, peekClosed } from './closed-items.ts'
@@ -94,7 +101,7 @@ function callConsequences(
   event: AgentEvent,
   pending: PendingCall,
 ): SessionLogConsequence[] {
-  const origin = originOf(root, execution, pending.consumption)
+  const origin = originOf(root, execution, pending)
   if (!origin) unavailable('original call event registration')
   const result: SessionLogConsequence[] = [],
     consumption = String(pending.consumption) as ConsumptionId
@@ -279,7 +286,7 @@ function rememberCallOrigin(
 ): void {
   registration(root, execution, value)
   const key = `${execution.id}\0${value.consumption}`,
-    prior = originOf(root, execution, value.consumption),
+    prior = originOf(root, execution, value),
     refOf = (family: string) => ({ execution: execution.id, family, item: value.consumption })
   if (prior && !root.agent.callOrigins.has(key)) root.agent.callOrigins.set(key, prior)
   if (!prior) {
@@ -288,22 +295,38 @@ function rememberCallOrigin(
     root.agent.closed.set(itemText(refOf(ORIGIN_FAMILY)), origin)
     return
   }
-  if (!newAssociation(prior.pending, value) || associationOf(root, execution, value) !== null)
-    return
-  const association = { sequence: event.sequence, pending: value, source: event.cause }
-  root.agent.callOrigins.set(key, { ...prior, association })
-  root.agent.closed.set(itemText(associationRef(execution, value)), association)
+  if (!associatesAnew(prior, value)) return
+  const { first, pending } = prior
+  const known = associationOf(root, execution, value)
+  const association = known ?? { sequence: event.sequence, pending: value, source: event.cause }
+  root.agent.callOrigins.set(key, { first, pending, association })
+  if (known === null)
+    root.agent.closed.set(itemText(associationRef(root, execution, value)), association)
 }
 
-type CallOrigin = CommonRoot['agent']['callOrigins'] extends Map<string, infer V> ? V : never
 type Association = NonNullable<CallOrigin['association']>
 
-// Every association of a call is its own item, by the consumption and the reference Tool took it under.
-const associationRef = (execution: MemoryExecution, pending: PendingCall) => ({
-  execution: execution.id,
-  family: ASSOCIATION_FAMILY,
-  item: canonical([pending.consumption, referenceOf(pending)]),
-})
+// What took back the association before this one, when Tool takes a call again under the reference it had.
+function takenBackBefore(root: CommonRoot, execution: MemoryExecution, pending: PendingCall) {
+  const reference = referenceOf(pending)
+  const binding = root.agent.view.executions
+    .get(execution.id)
+    ?.bindings.findLast(
+      item => item.consumption === pending.consumption && item.reference === reference,
+    )
+  return binding?.unbound ?? binding?.reboundAfter
+}
+
+// Every association of a call is its own item, by the consumption, the reference Tool took it under and what took the one before back.
+function associationRef(root: CommonRoot, execution: MemoryExecution, pending: PendingCall) {
+  const before = takenBackBefore(root, execution, pending)
+  const named = [pending.consumption, referenceOf(pending)]
+  return {
+    execution: execution.id,
+    family: ASSOCIATION_FAMILY,
+    item: canonical(before === undefined ? named : [...named, before]),
+  }
+}
 
 function associationOf(
   root: CommonRoot,
@@ -314,7 +337,7 @@ function associationOf(
   if (reference === null) return null
   const held = root.agent.callOrigins.get(`${execution.id}\0${pending.consumption}`)?.association
   if (held !== null && held !== undefined && referenceOf(held.pending) === reference) return held
-  return peekClosed(root.agent, associationRef(execution, pending)) as Association | null
+  return peekClosed(root.agent, associationRef(root, execution, pending)) as Association | null
 }
 
 // The origin of a call: what the record remembers, else the two items it was written as. A core
@@ -322,15 +345,17 @@ function associationOf(
 function originOf(
   root: CommonRoot,
   execution: MemoryExecution,
-  consumption: string,
+  value: PendingCall,
 ): CallOrigin | undefined {
+  const { consumption } = value
   const held = root.agent.callOrigins.get(`${execution.id}\0${consumption}`)
   if (held !== undefined) return held
   const at = (family: string) =>
     peekClosed(root.agent, { execution: execution.id, family, item: consumption })
   const first = at(ORIGIN_FAMILY) as Pick<CallOrigin, 'first' | 'pending'> | null
   if (first === null) return undefined
-  return { ...first, association: null }
+  const origin = { ...first, association: null }
+  return takenBackBefore(root, execution, value) === undefined ? origin : takenBack(origin)
 }
 
 export function captureEventOriginal(
@@ -350,6 +375,8 @@ export function captureEventOriginal(
   const pending = pendingOf(root, execution, event)
   root.agent.pendingEvents.set(`${execution.id}\0${event.sequence}`, pending)
   for (const value of pending) rememberCallOrigin(root, execution, event, value)
+  if (event.body.kind === 'unassociated')
+    takeBack(root.agent.callOrigins, execution.id, event.body.consumption)
   if (
     execution.loop !== null &&
     event.body.kind === 'waiting' &&

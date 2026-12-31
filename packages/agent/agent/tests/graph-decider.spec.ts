@@ -160,6 +160,10 @@ describe('what an answer the record fed amounts to for the node that asked', () 
     ['chat', { ok: false, failed: true, unfit: true, text: 'x' }, 'failed'],
     ['chat', { ok: false, blocked: 'admission', text: 'x' }, 'blocked'],
     ['generate', { ok: true, products: [] }, 'made'],
+    ['embed', { ok: true, closest: [] }, 'placed'],
+    ['embed', { ok: false, failed: true, text: 'x' }, 'failed'],
+    ['rerank', { ok: true, ranking: [] }, 'ranked'],
+    ['rerank', { ok: false, blocked: 'admission', text: 'x' }, 'blocked'],
     ['generate', { ok: false, failed: true, text: 'x' }, 'failed'],
     ['generate', { ok: false, blocked: 'admission', text: 'x' }, 'blocked'],
     ['decide', { ok: true, choice: 'keep' }, 'keep'],
@@ -197,7 +201,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: true,
         arguments: {
           command: 'dispatch',
-          intent: 'delegate to coder',
+          intent: 'fix it',
           params: { mode: 'delegate', agent: 'coder', instruction: 'fix it' },
         },
       },
@@ -231,7 +235,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: false,
         arguments: {
           command: 'run',
-          intent: 'run workflow triage',
+          intent: 'triage',
           params: { name: 'triage', input: 'the eight items' },
         },
       },
@@ -244,7 +248,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: true,
         arguments: {
           command: 'run',
-          intent: 'run workflow triage',
+          intent: 'triage',
           params: { name: 'triage', input: 'the eight items' },
         },
       },
@@ -258,7 +262,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: false,
         arguments: {
           command: 'dispatch',
-          intent: 'delegate to coder',
+          intent: 'fix it',
           params: { mode: 'delegate', agent: 'coder', instruction: 'fix it' },
         },
       },
@@ -282,7 +286,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: false,
         arguments: {
           command: 'dispatch',
-          intent: 'delegate to coder',
+          intent: 'fix it',
           params: {
             mode: 'delegate',
             agent: 'coder',
@@ -308,7 +312,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: false,
         arguments: {
           command: 'execute',
-          intent: 'run the program of a code node',
+          intent: 'return input.n * 2',
           code: 'return input.n * 2',
           input: { n: 21 },
         },
@@ -322,7 +326,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: false,
         arguments: {
           command: 'execute',
-          intent: 'run the program of a code node',
+          intent: 'return 1',
           code: 'return 1',
         },
       },
@@ -335,7 +339,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: false,
         arguments: {
           command: 'execute',
-          intent: 'run the program of a code node',
+          intent: 'return input',
           code: 'return input',
           input: null,
         },
@@ -389,6 +393,18 @@ describe('the request a call of the engine is to the driver', () => {
         kind: 'named',
         command: 'generate',
         fields: { model: 'g-1', parameters: { prompt: 'a cat' } },
+      },
+    ],
+    [
+      node(5, 'embed', { model: 'e-1', items: ['a', 'b'] }),
+      { kind: 'named', command: 'embed', fields: { model: 'e-1', items: ['a', 'b'] } },
+    ],
+    [
+      node(5, 'rerank', { model: 'r-1', query: 'q', documents: ['a'] }),
+      {
+        kind: 'named',
+        command: 'rerank',
+        fields: { model: 'r-1', query: 'q', documents: ['a'] },
       },
     ],
     [node(7, 'finish', {}), { kind: 'finish', reply: null }],
@@ -500,6 +516,11 @@ describe('the request a call of the engine is to the driver', () => {
         'parameters is not a mapping of names to values',
       ],
       ['generate', { model: null, parameters: {} }, 'model is not the name of a model'],
+      ['embed', { model: 'e-1', items: 'a' }, 'items is not a list'],
+      ['embed', { items: ['a'] }, 'model is not the name of a model'],
+      ['rerank', { model: 'r-1', query: null, documents: ['a'] }, 'query is not given'],
+      ['rerank', { model: 'r-1', query: 'q', documents: 'a' }, 'documents is not a list'],
+      ['rerank', { query: 'q', documents: ['a'] }, 'model is not the name of a model'],
       ['extend', { point: null }, 'point is not the name of a point'],
       ['finish', { reply: 7 }, 'reply is not text'],
       ['fail', { reason: 'no', cause: 'other' }, 'reason is not text, or cause is not cannot-fit'],

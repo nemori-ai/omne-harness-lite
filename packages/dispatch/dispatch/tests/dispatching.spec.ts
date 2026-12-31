@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { DispatchId } from '@omne-harness/dispatch-contract'
+import type { DispatchId, SessionRef } from '@omne-harness/dispatch-contract'
 import { reportInputOf } from '@omne-harness/dispatch'
 import { FAKE_LOOP_BASIS, sessionNamed, tenantOf } from '@omne-harness/dispatch/testing'
 import { ASKING, PARENT, TENANT, read, started, valueOf, world } from './world.ts'
@@ -64,6 +64,31 @@ describe('a dispatch is accepted once and creates one session (DP-06, DP-12)', (
       refused('conflict'),
     )
     expect(w.definitions.graphAsked).toEqual([])
+  })
+
+  it('asks the storage as often for an inner step of a workflow as for any other dispatch', async () => {
+    const w = world()
+    const graph = { start: 'end', nodes: {} }
+    const carrier = valueOf(
+      await w.registry.dispatch(w.ctx(), { mode: 'workflow', graph, instruction: 'x', call: 'w' }),
+    )
+    const asked: string[] = []
+    const store = w.store as unknown as Record<string, unknown>
+    for (const [name, port] of Object.entries(store))
+      if (typeof port === 'function')
+        store[name] = (...given: unknown[]) => {
+          asked.push(name)
+          return port(...given)
+        }
+    const askedBy = async (session: SessionRef) => {
+      asked.length = 0
+      const made = valueOf(await w.registry.dispatch(w.ctx(session), ASK))
+      return { isInnerStep: made.isInnerStep, asked: [...asked] }
+    }
+    const advanced = ['dispatch', 'apply', 'dispatch', 'dispatch', 'dispatch']
+    const usual = ['dispatch', 'openOf', 'accept', ...advanced]
+    expect(await askedBy(PARENT)).toEqual({ isInnerStep: false, asked: usual })
+    expect(await askedBy(carrier.session)).toEqual({ isInnerStep: true, asked: usual })
   })
 
   it('creates the same session again when the creation had no known result', async () => {

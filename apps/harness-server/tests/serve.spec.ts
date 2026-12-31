@@ -12,6 +12,10 @@ import { identityClock } from '../src/entry/identity-clock.ts'
 import type { EntryObjectModule } from '../src/types.ts'
 import { serveOnce, type ServeRun } from './fixtures/serve/harness.ts'
 import { freePort, operatorLayer } from './r9/support.ts'
+import { RELEASE_TREE_TEST_MS } from './support/readiness.ts'
+import { RELEASE_ROWS } from './support/release-rows.ts'
+// Loads the plugins of every release row with this file, so the first test measures the tree and not their import.
+import './support/release-plugins.ts'
 import {
   failingEntryObject,
   fixturePlugins,
@@ -79,15 +83,14 @@ afterEach(() => {
   for (const base of scratches.splice(0)) rmSync(base, { recursive: true, force: true })
 })
 
-describe('serve: the release tree of doubles', () => {
-  it('the release tree of 154 real and 1 s0-double row loads, accepts, stops on request and exits 0', async () => {
+describe('serve: the release tree of doubles', { timeout: RELEASE_TREE_TEST_MS }, () => {
+  it('the release tree of real rows and one double loads, accepts, stops on request and exits 0', async () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'serve-release-')))
     try {
       const port = await freePort()
       const run = await serveOnce({
         distribution: release,
         operator: withTelemetry(operatorLayer({ storageRoot: join(base, 'storage'), port })),
-        readinessTimeoutMs: 15_000,
         shutdownDeadlineMs: 5000,
       })
       expect(run.result.exitCode).toBe(0)
@@ -97,6 +100,7 @@ describe('serve: the release tree of doubles', () => {
         'coding',
         'deep-research',
         'goal',
+        'long-run',
       ])
       const implementations = new Map(run.of('tree').map(r => [r['id'], r['implementation']]))
       expect(
@@ -194,6 +198,7 @@ describe('serve: the release tree of doubles', () => {
         'execution-files:real',
         'execution-command:real',
         'execution-program:real',
+        'execution-sandbox:real',
         'execution-host:real',
         'request-context:real',
         'agent-context:real',
@@ -258,6 +263,7 @@ describe('serve: the release tree of doubles', () => {
         'coding:real',
         'deep-research:real',
         'goal:real',
+        'long-run:real',
       ])
       expect(run.of('row-state').every(r => r['state'] === 'ACTIVE')).toBe(true)
       expect(run.startup).toMatchObject({
@@ -265,9 +271,9 @@ describe('serve: the release tree of doubles', () => {
         scope: 'serving',
         accepting: true,
         outcome: 'ready',
-        enabledRows: 155,
+        enabledRows: RELEASE_ROWS.real + 1,
         barrierCalls: 1,
-        implementations: { real: 154, 'contract-double': 0, 's0-double': 1 },
+        implementations: RELEASE_ROWS,
       })
       expect(run.of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
       expect(run.stderr).toEqual(['serve: stop requested: test: startup seen'])
@@ -291,7 +297,6 @@ describe('serve: the release tree of doubles', () => {
         const run = await serveOnce({
           distribution: release,
           operator: { ops: ops.filter(op => op.id !== id) },
-          readinessTimeoutMs: 15_000,
           shutdownDeadlineMs: 5000,
         })
         expect(run.result).toMatchObject({ exitCode: 3, accepting: false })
@@ -322,7 +327,6 @@ describe('serve: the release tree of doubles', () => {
     const run = await serveOnce({
       distribution: release,
       operator: await releaseOperator(),
-      readinessTimeoutMs: 15_000,
       shutdownDeadlineMs: 5000,
     })
     expect(run.result.exitCode).toBe(0)

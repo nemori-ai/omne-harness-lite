@@ -66,6 +66,7 @@
 - `DispatchProgress` · `result.d.ts`
 - `DispatchRecord` · `call-surface.d.ts`
 - `DurableEvidence` · 包 `@omne-harness/exchange-refs`
+- `EFFORT_CHANGED` · `cache-account.d.ts`
 - `EMBEDDING_FORMS` · `embedding-call.d.ts`
 - `EMBEDDING_REPRESENTATION` · `embedding-call.d.ts`
 - `EMPTY_FINISH` · `result.d.ts`
@@ -77,6 +78,7 @@
 - `EmbeddingRequest` · `root.d.ts`
 - `EmbeddingSpace` · `embedding-call.d.ts`
 - `Embeddings` · `embedding-call.d.ts`
+- `EmbeddingsShown` · `embeddings-shown.d.ts`
 - `FixedModelRequest` · `root.d.ts`
 - `FollowUp` · `cache-account.d.ts`
 - `ForeignThinking` · `profile.d.ts`
@@ -340,6 +342,7 @@
 - `embeddingProblems` · `embedding-call.d.ts`
 - `embeddingsBlock` · `embedding-call.d.ts`
 - `embeddingsOf` · `embedding-call.d.ts`
+- `embeddingsShown` · `embeddings-shown.d.ts`
 - `encodeModelInvocationRef` · `reference.d.ts`
 - `encodeModelOutputV1` · `model-output-v1.d.ts`
 - `faultIsTransient` · `result.d.ts`
@@ -527,6 +530,7 @@
 - `ModelToolPayloadAdapter` · `provider-protocol.d.ts`
 - `ModelTransport` · `provider-protocol.d.ts`
 - `OmittedMedium` · `provider-protocol.d.ts`
+- `OutputNeverTold` · `profile.d.ts`
 - `OutputWithheld` · `profile.d.ts`
 - `PreparedTransport` · `provider-protocol.d.ts`
 - `ProductFact` · `provider-protocol.d.ts`
@@ -559,6 +563,7 @@
 - `encodeModelOperationRef` · `reference.d.ts`
 - `isJudgedModelMessage` = `isJudgedMessage` · `judged-messages.d.ts`
 - `isJudgedModelRequest` · `judge-request.d.ts`
+- `isUnreadable` · `stored-row.d.ts`
 - `judgeAdmit` · `judge-request.d.ts`
 - `judgeFixedModelRequest` · `judge-request.d.ts`
 - `judgeModelMessage` · `judged-messages.d.ts`
@@ -573,6 +578,7 @@
 - `resolveModelOperationRef` · `reference.d.ts`
 - `selectCredentialLayer` · `credential-values.d.ts`
 - `supplyOf` · `supply.d.ts`
+- `unreadableRow` · `stored-row.d.ts`
 - `witnessed` · `messages-witness.d.ts`
 
 ## 入口 `./provider-asset` · `provider-asset.d.ts`
@@ -691,6 +697,7 @@ export declare const OWN_CHANGES: readonly [
     'replay-dropped'
 ];
 export type OwnChange = (typeof OWN_CHANGES)[number];
+export declare const EFFORT_CHANGED = "effort-changed";
 export declare const CACHE_LOSSES: readonly [
     'declared',
     'expired',
@@ -738,6 +745,7 @@ export type WireRecord = Readonly<{
     relation: WireRelation;
     own?: readonly OwnChange[];
     kept?: string | null;
+    effort?: string | null;
 }>;
 export type ContinuedCall = Readonly<{
     call: ModelCallId;
@@ -747,12 +755,13 @@ export type ContinuedCall = Readonly<{
     lifetime: string | null;
     at: string | null;
     own?: readonly OwnChange[];
+    effort?: string | null;
     unaccepted?: readonly MessageId[];
 }>;
 export type CacheLossPart = Readonly<{
     cause: CacheLoss;
     tokens: string;
-    change: DeclaredChange | OwnChange | null;
+    change: DeclaredChange | OwnChange | typeof EFFORT_CHANGED | null;
 }>;
 export type CacheAccount = Readonly<{
     kind: 'unmeasured';
@@ -1948,6 +1957,28 @@ export interface ModelEmbeddingPreparation<P> {
 }
 ```
 
+## 声明文件 `embeddings-shown.d.ts`
+
+```ts
+import type { Embeddings } from './embedding-call.ts';
+export type EmbeddingsShown = Readonly<{
+    space: string;
+    dimensions: number;
+    items: number;
+}> & (Readonly<{
+    closest: readonly Readonly<{
+        items: readonly [
+            number,
+            number
+        ];
+        similarity: number;
+    }>[];
+}> | Readonly<{
+    vectorsOfEach: readonly number[];
+}>);
+export declare function embeddingsShown(embeddings: Embeddings): EmbeddingsShown;
+```
+
 ## 声明文件 `equality-digest.d.ts`
 
 ```ts
@@ -2175,6 +2206,7 @@ export { growingContentOf, readGrowingContent } from './call-surface.ts';
 export type * from './decision-call.ts';
 export { DECISION_REPRESENTATION, decisionAnswersBlock, decisionAnswersOf, judgeDecisionAsk, } from './decision-call.ts';
 export { CONVERSATION_REQUEST_PARAMETERS, DECISION_GUIDANCE, NAMED_CALL_PARAMETERS, type ConversationRequest, } from './named-call-parameters.ts';
+export { embeddingsShown, type EmbeddingsShown } from './embeddings-shown.ts';
 export type * from './named-call.ts';
 export { askedParameters, formNamedChat, formNamedDecision, formNamedEmbedding, formNamedGeneration, formNamedLive, formNamedRerank, namedCallEnd, namedCallProducts, namedCallReply, } from './named-call.ts';
 export { outputMisfit, outputSchemaDefect, outputValueOf, readOutputSchema, } from './output-schema.ts';
@@ -2209,7 +2241,7 @@ export { MODEL_IDENTITY_MAX_LENGTH, MODEL_IDENTITY_PREFIXES, compareOutputCursor
 export { deriveGuardControlOperation } from './guard-control.ts';
 export { replaySourceCall } from './replay-values.ts';
 export type { MessagesWitness } from './messages-witness.ts';
-export { CACHE_LOSSES, DECLARED_CHANGES, OWN_CHANGES, WIRE_LAYERS, chainOf, } from './cache-account.ts';
+export { CACHE_LOSSES, DECLARED_CHANGES, OWN_CHANGES, EFFORT_CHANGED, WIRE_LAYERS, chainOf, } from './cache-account.ts';
 export type { CacheAccount, CacheLoss, CacheLossPart, ChainBasis, ContinuedCall, DeclaredChange, FollowUp, LayerMark, OwnChange, PlacedMark, RequestChain, WireLayer, WirePrefix, WireRecord, WireRelation, } from './cache-account.ts';
 export type { ModelInvocationParts, ModelInvocationRef, ModelReferenceFailure, ModelReferenceRejection, } from './reference.ts';
 export { MODEL_REFERENCE_MAX_LENGTH, encodeModelInvocationRef, decodeModelInvocationRef, resolveModelInvocationRef, } from './reference.ts';
@@ -3649,7 +3681,8 @@ export type BudgetCheck = Readonly<{
     }>;
 }>;
 export type AnchorMiss = 'not-declared' | 'call-unreadable' | 'facts-unavailable' | 'messages-unrecorded' | 'supplier-changed' | 'representation-changed' | 'not-a-prefix' | 'usage-unknown' | 'units-missing' | 'continuation-shrank';
-export type OutputWithheld = 'source-missing' | 'source-unreadable' | 'source-unavailable' | 'output-unknown' | 'reasoning-exceeds-output' | 'supplier-changed';
+export type OutputWithheld = 'source-unavailable';
+export type OutputNeverTold = 'source-missing' | 'source-unreadable' | 'output-unknown' | 'reasoning-exceeds-output' | 'supplier-changed';
 export type MeterCalibration = Readonly<{
     anchor: Readonly<{
         covered: readonly MessageId[];
@@ -3660,6 +3693,10 @@ export type MeterCalibration = Readonly<{
     }> & (Readonly<{
         kind: 'known';
         outputTokens: string;
+    }> | Readonly<{
+        kind: 'at-most';
+        outputTokens: string;
+        reason: OutputNeverTold;
     }> | Readonly<{
         kind: 'withheld';
         reason: OutputWithheld;
@@ -4217,6 +4254,9 @@ export type JobAnswer<F = TransportFact> = Readonly<{
     kind: 'finished';
     facts: AsyncIterable<F>;
 }> | Readonly<{
+    kind: 'unkept';
+    diagnostic: string;
+}> | Readonly<{
     kind: 'unavailable';
     diagnostic: string;
 }>;
@@ -4547,12 +4587,13 @@ export interface ModelProvider<P> {
 ```ts
 export type { ActorRef, FixedRequestHead } from '../root.ts';
 export type { CallAccountReport, CommitQuery, CostLookupAnswer, DispatchPlan, ExecutionRef, IndependentModelFact, JobFollow, LateDispatchFact, LiveDevice, LiveFact, LiveInput, LiveSession, MaterializedLiveTransport, MaterializedTransport, ModelClock, ModelCommands, ModelInstanceDirectory, ModelInstanceHost, MaterializeFailure, JobAnswer, JobCancelAnswer, JobDropAnswer, JobHandle, MediaRefusal, ModelMedia, ModelMediaFailure, ModelMediaLimits, ModelMediaSource, OmittedMedium, ModelProductStore, ProductStoreFailure, ModelProvider, ModelRetryPolicy, ModelSendBoundary, ModelToolPayloadAdapter, ModelTransport, PreparedTransport, ProviderDiagnostic, Publication, RecoveryRecord, ControlRecord, CallOrigin, SendDemand, SendResult, TransportDispatch, ContinuedPrefix, TransportFact, ProductFact, SentFact, TransportTermination, WriteContext, } from '../provider-protocol.ts';
-export type { CalibratedInputMeter, MeterCalibration, ModelChoices, ModelProfileMaintenance, ModelProfiles, ModelRequestPreparation, OutputWithheld, ProfileChange, ReplayBinding, ReplayDiagnostic, ReplayOmission, ReplayProjection, ReplayProjectionInput, ReplayTreatment, } from '../profile.ts';
+export type { CalibratedInputMeter, MeterCalibration, ModelChoices, ModelProfileMaintenance, ModelProfiles, ModelRequestPreparation, OutputNeverTold, OutputWithheld, ProfileChange, ReplayBinding, ReplayDiagnostic, ReplayOmission, ReplayProjection, ReplayProjectionInput, ReplayTreatment, } from '../profile.ts';
 export type { ModelTextTokenizer, TokenizationFailure, TokenizationSegment } from '../tokenizer.ts';
 export type { ModelDecisionPreparation } from '../decision-preparation.ts';
 export type { ModelEmbeddingPreparation } from '../embedding-preparation.ts';
 export type { ModelRerankPreparation } from '../rerank-preparation.ts';
 export type { LiveMeasure, ModelLivePreparation } from '../live-preparation.ts';
+export { isUnreadable, unreadableRow } from '../stored-row.ts';
 export { countTexts, type TokenizerSource } from '../text-count.ts';
 export type { GenerationRefusal, ModelGenerationPreparation } from '../generation-preparation.ts';
 export type { ModelBindingFailure, ModelDriveInput, ModelDriver, ModelDriverBinding, ModelDriverHost, ModelHostAuthority, } from '../driver.ts';
@@ -5349,6 +5390,14 @@ export type Admit<P> = Mutation<P> & Readonly<{
         until: string;
     }>;
 }>;
+```
+
+## 声明文件 `stored-row.d.ts`
+
+```ts
+import type { ModelFailure } from './result.ts';
+export declare function unreadableRow(reason: string): ModelFailure;
+export declare function isUnreadable(failure: ModelFailure): boolean;
 ```
 
 ## 声明文件 `supply.d.ts`

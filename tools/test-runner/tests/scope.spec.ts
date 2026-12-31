@@ -213,12 +213,12 @@ describe('影响面计划（真实规则）', () => {
     expect([result.test, result.typecheck, result.acceptance]).toEqual([[], [], []])
     expect(result.build).toEqual(RESIDENT_BUILD)
     expect(result.reason).toBe(
-      '只需常驻检查：1 个改动文件都只被常驻检查读；只改了文档、不选的成员 1 个',
+      '只需常驻检查：1 个改动文件都只被常驻检查读；只改了文档或形式模型、不选的成员 1 个',
     )
     const text = describe_(result)
     expect(text).toContain('判为只需常驻检查')
     expect(text).toContain(
-      '只改了文档、不选的成员（成员根目录文档不算成员改动，也不带下游；依据：tools/test-runner/test-runs.config.json 的 affected.memberDocuments）：',
+      '只改了文档或形式模型、不选的成员（这两样没有用例读，不算成员改动，也不带下游；依据：tools/test-runner/test-runs.config.json 的 affected.memberDocuments 与 memberModels）：',
     )
     expect(text).toContain('  packages/infra/plain：只改了 packages/infra/plain/README.md')
   })
@@ -396,6 +396,59 @@ describe('影响面计划（真实规则）', () => {
       'tools/product-checks',
       'tools/test-runner',
     ])
+  })
+
+  const MODEL = 'packages/core/base/verification'
+
+  it('只改成员的形式模型：不算成员改动，也不带出依赖方；计划点名要另跑谁的 verify:formal', () => {
+    const paths = [
+      `${MODEL}/models/run/Run.tla`,
+      `${MODEL}/models/run/Run.cfg`,
+      `${MODEL}/models.json`,
+      'apps/top/verification/Top.tla',
+    ]
+    const members = MEMBERS.map(entry =>
+      entry.path === 'packages/core/base'
+        ? { ...entry, scripts: { ...entry.scripts, 'verify:formal': 'python3 check.py' } }
+        : entry,
+    )
+    const result = planWith(paths, members)
+    expect(result.files.map(file => [file.category, file.modelOf, file.owner])).toEqual([
+      ['resident', 'apps/top', undefined],
+      ['resident', 'packages/core/base', undefined],
+      ['resident', 'packages/core/base', undefined],
+      ['resident', 'packages/core/base', undefined],
+    ])
+    expect([result.members, result.test, result.acceptance]).toEqual([[], [], []])
+    expect(result.build).toEqual(RESIDENT_BUILD)
+    expect(result.formalModels).toEqual([
+      { path: 'packages/core/base', files: paths.slice(0, 3).sort(), hasCommand: true },
+      { path: 'apps/top', files: [paths[3]], hasCommand: false },
+    ])
+    const text = describe_(result)
+    expect(text).toContain('没有形式工具时写「未执行」')
+    expect(text).toContain(
+      '  packages/core/base：pnpm --dir packages/core/base run verify:formal（',
+    )
+    expect(text).toContain('  apps/top：没有 verify:formal，照它 verification/ 下的说明跑（')
+  })
+
+  it('形式模型与它旁边的 `.ts` 一起改、或只改那里的 `.ts`：用例导入得到它们，照旧选中成员与下游', () => {
+    const selected = ['packages/core/base', 'packages/core/mid', 'apps/top']
+    const both = plan([`${MODEL}/run-world.ts`, `${MODEL}/Run.tla`])
+    expect(both.test).toEqual(selected)
+    expect(both.formalModels?.map(entry => entry.path)).toEqual(['packages/core/base'])
+    const code = plan([`${MODEL}/Run.tla.ts`])
+    expect(code.test).toEqual(selected)
+    expect(code.formalModels).toEqual([])
+    // Only what a `verification/` directory holds is a model: the same names elsewhere may be fixtures.
+    expect(plan(['packages/core/base/tests/Run.tla']).test).toEqual(selected)
+  })
+
+  it('判为全量时照样点名要另跑的形式模型', () => {
+    const result = plan(['vitest.tiers.mts', `${MODEL}/Run.tla`])
+    expect(result.mode).toBe('full')
+    expect(result.formalModels?.map(entry => entry.path)).toEqual(['packages/core/base'])
   })
 
   it('依赖成环：turbo 选出的环上成员都进来', () => {
@@ -646,7 +699,7 @@ describe('锁文件按 importer 映射到成员', () => {
     expect(result.documentsOnly).toEqual([
       { path: 'packages/core/base', files: ['packages/core/base/SPEC.md'] },
     ])
-    expect(result.reason).toContain('只改了文档、不选的成员 1 个')
+    expect(result.reason).toContain('只改了文档或形式模型、不选的成员 1 个')
   })
 
   it('锁文件与别的成员的代码一起改：两边的成员都进来；映射成员自己也改了代码时不算依赖方', () => {
@@ -726,7 +779,7 @@ describe('按测量收窄的规则（#793）', () => {
     ])
     expect(result.test).toEqual([READER])
     expect(describeCheckPlan(result, READ_RULES, CONFIG).join('\n')).not.toContain(
-      '只改了文档、不选的成员',
+      '只改了文档或形式模型、不选的成员',
     )
   })
 
@@ -734,7 +787,7 @@ describe('按测量收窄的规则（#793）', () => {
     const result = plan(['packages/core/base/SPEC.md', 'packages/core/base/src/a.ts'])
     expect(result.test).toEqual(['packages/core/base', 'packages/core/mid', 'apps/top'])
     expect(result.members.find(entry => entry.path === 'packages/core/mid')?.downstream).toBe(true)
-    expect(describe_(result)).not.toContain('只改了文档、不选的成员')
+    expect(describe_(result)).not.toContain('只改了文档或形式模型、不选的成员')
   })
 
   it('N2：只改了文档的成员同时是代码改动成员的下游，照旧作为下游选中', () => {
@@ -751,7 +804,7 @@ describe('按测量收窄的规则（#793）', () => {
   it('N2：文档改在一个成员、代码改在不相干的成员，只选代码这一侧', () => {
     const result = plan(['packages/core/base/README.md', 'packages/infra/leaf/src/a.ts'])
     expect(result.test).toEqual(['packages/infra/leaf'])
-    expect(result.reason).toContain('只改了文档、不选的成员 1 个')
+    expect(result.reason).toContain('只改了文档或形式模型、不选的成员 1 个')
   })
 
   it('N2：被读的文档与别处代码一起改：读者是代码下游时两个原因都记', () => {
@@ -767,7 +820,7 @@ describe('按测量收窄的规则（#793）', () => {
   it('N2：有只改了文档的成员却没给依赖图，算计划报错，不照 turbo 多选也不猜着少选', () => {
     const paths = ['packages/core/base/SPEC.md']
     expect(() => planCheck(paths, MEMBERS, RULES, turboLike(paths, MEMBERS))).toThrow(
-      'packages/core/base 只改了文档，要拿掉它们带出的下游，但没有给出 turbo 的依赖图',
+      'packages/core/base 只改了文档或形式模型，要拿掉它们带出的下游，但没有给出 turbo 的依赖图',
     )
   })
 

@@ -58,7 +58,12 @@ type ReleaseQuestion = Readonly<{
   target: Readonly<{ tool: string; command: string | null }>
   gateTitle: string
   origin?: Readonly<{ program?: true }>
-  options: readonly Readonly<{ label: string; description: string; offered: boolean }>[]
+  options: readonly Readonly<{
+    id: string
+    label: string
+    description: string
+    offered: boolean
+  }>[]
   detail?: GivenDetail | Readonly<{ state: 'unavailable' }>
 }>
 type DetailedQuestion = Readonly<{ kind: 'question'; title: string; detail: GivenDetail }>
@@ -115,7 +120,9 @@ function releaseLines(question: ReleaseQuestion): string {
   const lines = [`放行卡：${call}`, `关口：${question.gateTitle}`]
   if (question.origin?.program === true) lines.push('来源：由程序发起')
   for (const option of question.options)
-    lines.push(`  ${option.label}：${option.description}${option.offered ? '' : '（现在不能选）'}`)
+    lines.push(
+      `  ${option.id} ${option.label}：${option.description}${option.offered ? '' : '（现在不能选）'}`,
+    )
   const { detail } = question
   if (detail?.state === 'unavailable') lines.push('工具没能给出这次调用的详情')
   if (detail?.state === 'given') lines.push(...detailLines(detail))
@@ -163,7 +170,21 @@ async function runHitl(
   if (result.kind === 'rejected') return usageError(output, refusedRequest(name, result.rejection))
   const code = report(name, result, built.echo, output)
   printCards(command, result, output)
+  printRefusal(name, result, output)
   return code
+}
+
+const NO_SUCH_OPTION =
+  'the card has no such option, or it cannot be chosen now; read-card gives the id of each option'
+
+// A server of an earlier revision gives no reason; then nothing is said beyond the machine result.
+function printRefusal(name: string, result: CallResult, output: CliOutput): void {
+  if (result.kind !== 'response' || result.outcome !== 'invalid') return
+  const { reason } = result.body as Readonly<{ reason?: string }>
+  if (reason === undefined) return
+  output.stderr(
+    `omne ${name}: ${reason === 'unknown-option' ? NO_SUCH_OPTION : `refused: ${reason}`}\n`,
+  )
 }
 
 // The human channel also gets every release card, form card and inquiry card with a detail the answer holds; the machine result stays as it was.

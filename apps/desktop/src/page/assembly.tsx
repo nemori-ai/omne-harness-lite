@@ -58,10 +58,13 @@ import {
 } from '@omne-harness/file-view-ui/cordis'
 import { createGoalUiModule } from '@omne-harness/goal-ui/cordis'
 import '@omne-harness/goal-ui/goal-ui.css'
+import { createLongRunUiModule, longRunStandingKey } from '@omne-harness/long-run-ui/cordis'
+import '@omne-harness/long-run-ui/long-run-ui.css'
 import '@omne-harness/human-intervention-ui/human-intervention-ui.css'
 import {
   createHumanInterventionUiModule,
   releaseDetail,
+  sessionAsksKey,
   sessionsWaitingKey,
   type SessionTitles,
 } from '@omne-harness/human-intervention-ui/cordis'
@@ -115,6 +118,9 @@ import {
   conversationTarget,
   createSessionUiModule,
   sessionBlockRender,
+  sessionNewChoices,
+  sessionsCreatedKey,
+  sessionVerbs,
   sessionCallDetail,
   sessionToolCall,
   sessionComposerAttachments,
@@ -421,6 +427,15 @@ const BESIDE_SESSION = {
   titles: sessionTitlesKey,
 }
 
+const LONG_RUN = {
+  sessionSide,
+  sessionVerbs,
+  newChoices: sessionNewChoices,
+  sessionsCreated: sessionsCreatedKey,
+  sideOpener: sessionSideOpenerKey,
+  asks: sessionAsksKey,
+}
+
 function pageModules(
   { store, looks, viewing }: PageOptions,
   floor: Assembly['floor'],
@@ -438,6 +453,7 @@ function pageModules(
       toldFiles: workspaceFileOpenerKey,
       changedFiles: workspaceChangedFilesKey,
       copies: workspaceCopiesHereKey,
+      sideStanding: longRunStandingKey,
       placeTab: WORKSPACE_FILES_ID,
       definitionChoices: agentDefinitionChoicesKey,
       generalSettings: generalValuesKey,
@@ -479,6 +495,7 @@ function pageModules(
       conversation: conversationTarget,
     }),
     createGoalUiModule({ sessionSide, conversation: conversationTarget }),
+    createLongRunUiModule(LONG_RUN),
     createBrowserUiModule(BESIDE),
     createComputerUiModule({ settingControl: assetsControl, ...BESIDE }),
     createLiveUiModule({ graceMs: CALL_GRACE_MS, speechEveryMs: SPEECH_EVERY_MS }),

@@ -132,13 +132,9 @@ describe('a touched seat stops the browsers of every worker of the machine, for 
 
       markTouched(daemon, await runOf(daemon))
       const touched = Date.now()
-      await until(
-        () => hostsUnder(daemon.root) === 0,
-        'every browser of the machine to stop',
-        10_000,
-      )
+      await until(() => hostsUnder(daemon.root) === 0, 'every browser of the machine to stop')
       expect(Date.now() - touched).toBeLessThanOrEqual(2_000)
-      await until(() => touchedLogs(daemon) === 2, 'both workers to say why', 10_000)
+      await until(() => touchedLogs(daemon) === 2, 'both workers to say why')
       for (const world of [one, two])
         expect(await roundOf(world, world.second, OPEN)).toContain(REFUSED)
 

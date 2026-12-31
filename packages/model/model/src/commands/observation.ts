@@ -15,6 +15,7 @@ import type {
   ObservationFacts,
   ObservationRead,
 } from '../stream-types.ts'
+import { answersOf } from './judge.ts'
 import { initialRunPort, type ModelInitialRun } from './initial.ts'
 import type { InitialTarget } from './initial.ts'
 import type { ModelCommandStorage, RunScope } from './storage.ts'
@@ -41,7 +42,7 @@ function facts(tenant: string, call: CallDocument): ObservationFacts | null {
   const dispatchId =
     call.state.phase === 'running' || call.state.phase === 'retry-decision'
       ? call.state.dispatch
-      : call.dispatches.at(-1)?.record.dispatch
+      : answersOf(call).at(-1)?.record.dispatch
   const dispatch = call.dispatches.find(d => d.record.dispatch === dispatchId)
   return {
     tenant: target.tenant,

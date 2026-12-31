@@ -1,0 +1,46 @@
+{
+  "name": "@omne-harness/long-run-local",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The single-machine provider of long runs over SQL storage",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./cordis": {
+      "source": "./src/cordis.ts",
+      "types": "./dist/cordis.d.ts",
+      "import": "./dist/cordis.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@omne-harness/long-run": "workspace:*",
+    "@omne-harness/long-run-contract": "workspace:*",
+    "@omne-harness/long-run-cordis-contract": "workspace:*",
+    "@omne-harness/sql-contract": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@omne-harness/sqlite-provider": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

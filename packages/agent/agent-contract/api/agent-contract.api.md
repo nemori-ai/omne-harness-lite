@@ -213,6 +213,7 @@
 - `LOOP_FILE` · `loop-definition.d.ts`
 - `LOOP_GRAPH_FILE` · `loop-definition.d.ts`
 - `LOOP_GRAPH_LIMITS` · `loop-check.d.ts`
+- `LOOP_NAMED_COMMANDS` 仅类型 · `loop-record-shape.d.ts`
 - `LOOP_POINT_ALLOWS` · `loop-definition.d.ts`
 - `LOOP_RECORD_SCHEMA` · `loop-journal.d.ts`
 - `LiveLoopDispatch` · `loop-live.d.ts`
@@ -281,6 +282,7 @@
 - `LoopMediaAnswer` · `loop-ports.d.ts`
 - `LoopNamedCall` · `loop-named.d.ts`
 - `LoopNamedCalls` · `loop-ports.d.ts`
+- `LoopNamedCommand` · `loop-record-shape.d.ts`
 - `LoopNamedFormed` · `loop-ports.d.ts`
 - `LoopNames` · `loop-fit.d.ts`
 - `LoopNeeds` · `loop-fit.d.ts`
@@ -527,6 +529,7 @@
 - `loopGraphNeeds` · `loop-fit.d.ts`
 - `loopGraphProblemText` · `loop-definition.d.ts`
 - `loopHumanWaits` · `loop-record.d.ts`
+- `loopLackMayPass` · `loop-fit.d.ts`
 - `loopLackText` · `loop-fit.d.ts`
 - `loopLiveAction` · `identity.d.ts`
 - `loopNamedCallOf` · `loop-named.d.ts`
@@ -1208,7 +1211,7 @@ type PendingCommon = Readonly<{
 export type PendingCall = PendingCommon & (Readonly<{
     kind: 'model';
     reference: M.ModelInvocationRef;
-    purpose: ModelPurpose | 'live';
+    purpose: ModelPurpose | 'live' | 'named';
 }> | (Readonly<{
     kind: 'tool';
     purpose: 'action';
@@ -2354,7 +2357,7 @@ export { loopGraphGuide } from './loop-authoring.ts';
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts';
 export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts';
 export type * from './loop-fit.ts';
-export { definitionLoopStanding, LIVE_FROM_LIVE, loopFit, loopGraphDispatches, loopGraphNeeds, loopLackText, loopNeeds, withLoopFacts, } from './loop-fit.ts';
+export { definitionLoopStanding, LIVE_FROM_LIVE, loopFit, loopGraphDispatches, loopGraphNeeds, loopLackMayPass, loopLackText, loopNeeds, withLoopFacts, } from './loop-fit.ts';
 export { LIVE_LOOP_NAME, isLiveLoop, isLiveLoopGraph, liveLoopDispatches, type LiveLoopDispatch, } from './loop-live.ts';
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
@@ -2809,6 +2812,8 @@ export declare const LOOP_NODE_SUMMARIES: {
     readonly chat: 'Asks the model in model one question: prompt, with system and media when given. It takes what chat of the tool Models takes, under the same names: reasoningEffort is how hard the model thinks, maxOutputTokens bounds the reply, and opening is what many calls share word for word. answer has text, and limit is true when the reply stopped at its output limit. With output, a JSON Schema, answer.value is the reply read by that schema. The schema is of a subset: the top is an object, and every object gives properties, lists each of them once in required and sets additionalProperties to false. An array gives items. Any other value gives one type (string, number, integer, boolean or null) and may give enum. Any schema may give description.';
     readonly decide: 'Asks the decisions model in model about state: instructions say what to judge, and the model chooses one of options. Without model, it takes the decisions model the person can choose now, the first by name when there are several. name sets the question key (choice by default). questions maps the names of further questions to questions as decide of the tool Models takes them, each with type (noul, choice or score), instructions and criteria: they are asked in the same call, and answer.answers maps each name to its answer, with noul, choice or score in it. The node leaves by the name of the chosen option, and answer.choice is that name.';
     readonly generate: 'Asks the generation model in model to make media from parameters. answer.products lists each product with kind and ref.';
+    readonly embed: 'Asks the embedding model in model how near items are to each other; the fields are those of embed of the tool Models. answer.closest has the nearest pairs of items, each with items (their two places, from 0) and similarity. The node gives no vectors: a program that needs the numbers calls Models.embed itself in a code node.';
+    readonly rerank: 'Asks the rerank model in model to put documents in the order of how well they match query; the fields are those of rerank of the tool Models. answer.ranking has one { document, score } for each, the best first, where document is its place in documents, from 0. A score tells the order in this one answer and nothing else: do not compare it with a fixed line.';
     readonly live_open: 'Opens a live call with the live model in model and gives it instructions. Without model, it takes the live model the person can choose now, the first by name when there are several. With conversation true, the call opens on the conversation of the session so far: the instructions of the Agent definition come before instructions, and the words said so far are the history of the call. Give history or conversation, not both. media is a handshake reference: with it, the voice goes straight between a device and the model. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call. asks lists questions about what one side just said, each with name, about (caller or model), instructions and from, the line between 0 and 1: when the answer to the last part of a sentence of that side is at least from, an event of kind answer comes with the name and the probability.';
     readonly live_say: 'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).';
     readonly live_end: 'Asks the open live call in call to end. Its end comes back as the last input of that call. When a loop reaches its end with a call still open, the run asks the call to end and waits.';
@@ -3112,6 +3117,40 @@ export declare const LOOP_DEFINITION_CATALOG: {
             {
                 readonly of: 'model';
                 readonly kind: 'generation';
+            }
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly embed: {
+        readonly where: 'anywhere';
+        readonly fields: Readonly<Record<string, LoopFieldRule>>;
+        readonly outcomes: readonly [
+            "placed",
+            "failed",
+            "blocked"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'model';
+                readonly kind: 'embedding';
+            }
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly rerank: {
+        readonly where: 'anywhere';
+        readonly fields: Readonly<Record<string, LoopFieldRule>>;
+        readonly outcomes: readonly [
+            "ranked",
+            "failed",
+            "blocked"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'model';
+                readonly kind: 'rerank';
             }
         ];
         readonly variants: readonly [
@@ -3467,6 +3506,7 @@ export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds' | 'workf
     found: readonly string[];
 }>;
 export declare const withLoopFacts: (standing: LoopStanding, { found, ...facts }: LoopFacts) => LoopStanding;
+export declare const loopLackMayPass: (lack: LoopLack, { tools }: Pick<LoopStanding, 'tools'>) => boolean;
 export declare function definitionLoopStanding(definition: Pick<AgentDefinition, 'references' | 'defaultLoop' | 'allowedLoops'>): LoopStanding;
 export declare function loopLackText(lack: LoopLack): string;
 ```
@@ -3701,16 +3741,14 @@ export declare function definitionLoopsProblem(defaultLoop: unknown, allowedLoop
 ## 声明文件 `loop-named.d.ts`
 
 ```ts
-import type { LoopData, LoopIssueTarget } from './loop-record.ts';
+import type { LoopData, LoopNamedCommand } from './loop-record.ts';
 export type LoopNamedCall = Readonly<{
-    command: NonNullable<Extract<LoopIssueTarget, {
-        kind: 'model';
-    }>['named']>;
+    command: LoopNamedCommand;
     fields: Readonly<Record<string, LoopData>>;
 }>;
 type Target = Readonly<{
     kind: string;
-    named?: LoopNamedCall['command'];
+    named?: LoopNamedCommand;
 }>;
 export declare function loopNamedCallOf(target: Target, request: LoopData | undefined): LoopNamedCall | null;
 export {};
@@ -3985,10 +4023,19 @@ export type LoopAdoptionPin = (Readonly<{
 }> & PinnedTerms) | (Readonly<{
     digest: string;
 }> & PinnedTerms);
+export declare const LOOP_NAMED_COMMANDS: readonly [
+    'chat',
+    'decide',
+    'generate',
+    'embed',
+    'rerank',
+    'live'
+];
+export type LoopNamedCommand = (typeof LOOP_NAMED_COMMANDS)[number];
 export type LoopIssueTarget = Readonly<{
     kind: 'model';
     action: ActionId;
-    named?: 'chat' | 'decide' | 'generate' | 'live';
+    named?: LoopNamedCommand;
 }> | Readonly<{
     kind: 'tool';
     tool: string;

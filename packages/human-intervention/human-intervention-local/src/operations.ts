@@ -41,7 +41,7 @@ export function createHitlSqlOperations(options: HitlSqlTerminalOptions) {
       case 'absent':
         return { kind: 'unknown', operationRef }
       case 'unavailable':
-        return { kind: 'unavailable', reason: 'operation-terminal' }
+        return terminal
       case 'terminal':
         break
     }

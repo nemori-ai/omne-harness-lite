@@ -1,5 +1,5 @@
 import type { JsonValue } from '@omne-harness/json-text'
-import type { FixedToolRequest } from './definitions.ts'
+import type { FixedToolRequest, ToolGate } from './definitions.ts'
 import type { ToolCapabilityIdentity } from './entry-source.ts'
 import type { ToolActionGate } from './gates.ts'
 import type {
@@ -17,6 +17,7 @@ import type {
   ToolDefiniteFailure,
   ToolInvokeOutcome,
 } from './operations.ts'
+import type { ReleaseTarget } from './release-detail.ts'
 import type { ToolStartRecord } from './ports.ts'
 import type { Reply } from './results.ts'
 
@@ -41,15 +42,17 @@ export type ToolActionTarget = Readonly<{
   command: string | null
   effectiveArguments: string
   gate: ToolActionGate
-  /** The command lands on a release target its implementer reads. */
-  target?: true
+  under?: ToolGate
+  /** The release target it lands on, or true: its implementer reads that. */
+  target?: true | ReleaseTarget
 }>
 export type ToolCallAction =
   | Readonly<{
       kind: 'own'
       gate: ToolActionGate
+      under?: ToolGate
       capability?: ToolCapabilityIdentity
-      target?: true
+      target?: true | ReleaseTarget
     }>
   | Readonly<{
       kind: 'carried'
@@ -57,6 +60,7 @@ export type ToolCallAction =
       target: ToolActionTarget
     }>
   | Readonly<{ kind: 'argument-error'; gate: ToolActionGate; field: string; reason: string }>
+  | Readonly<{ kind: 'nowhere'; why: string }>
 /** Answered before the call is made, for the exact definition the caller judges. */
 export interface ToolActionResolution<P> {
   resolve(

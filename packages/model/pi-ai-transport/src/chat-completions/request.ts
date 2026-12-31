@@ -225,6 +225,7 @@ export function encodeRequest(
 ): Outcome<
   Readonly<{
     body: JsonValue
+    systemMessages: number
     representation: Materialized
     diagnostics: readonly ProviderDiagnostic[]
     replayPrefix: string
@@ -265,6 +266,7 @@ export function encodeRequest(
   return {
     ok: {
       ...encoded.ok,
+      systemMessages: projection.ok.systemMessages,
       diagnostics: diagnosticsOf(projection.ok),
       replayPrefix: projection.ok.replayPrefix,
       carried: carriedStates(projection.ok.treatments),

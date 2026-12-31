@@ -1713,6 +1713,11 @@
               "pending": false
             },
             {
+              "name": "EFFORT_CHANGED",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "WIRE_LAYERS",
               "kind": "value",
               "pending": false
@@ -2003,6 +2008,11 @@
               "pending": false
             },
             {
+              "name": "EmbeddingsShown",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "EmbeddingSpace",
               "kind": "type",
               "pending": false
@@ -2039,6 +2049,11 @@
             },
             {
               "name": "embeddingsOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "embeddingsShown",
               "kind": "value",
               "pending": false
             },
@@ -2584,6 +2599,11 @@
               "pending": false
             },
             {
+              "name": "OutputNeverTold",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "OutputWithheld",
               "kind": "type",
               "pending": false
@@ -2776,6 +2796,16 @@
             {
               "name": "TokenizerSource",
               "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "isUnreadable",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "unreadableRow",
+              "kind": "value",
               "pending": false
             },
             {
@@ -3387,7 +3417,9 @@
     {
       "module": "@omne-harness/runtime-context-contract",
       "interface": "ContextBlocks",
-      "members": ["model.output-token-budget"],
+      "members": [
+        "model.output-token-budget"
+      ],
       "pending": false
     }
   ]

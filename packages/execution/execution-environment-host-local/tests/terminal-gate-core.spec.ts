@@ -214,6 +214,23 @@ describe('driver and segment source', () => {
     )
   })
 
+  it('has the shell launched by what it is told, with both channels open before that', () => {
+    const plain = shellDriver(config, paths)
+    const [opening, ...rest] = plain.split('\n')
+    const loop = rest.join('\n')
+    const launched = shellDriver({ ...config, launchedBy: ['/opt/a launcher', '-x', '--'] }, paths)
+    expect(launched.startsWith(`${opening}\nexec '/opt/a launcher' '-x' '--' '/bin/bash'`)).toBe(
+      true,
+    )
+    expect(launched).toContain(`'-c' '${loop.replaceAll("'", "'\\''")}'\n`)
+  })
+
+  it('takes no launcher that is not a list of words', () => {
+    expect(parseInitial({ ...config, launchedBy: ['a', 'b'] })?.launchedBy).toEqual(['a', 'b'])
+    for (const launchedBy of ['a', [1], {}, null])
+      expect(parseInitial({ ...config, launchedBy })).toBeUndefined()
+  })
+
   it('writes a plain segment as before', () => {
     expect(legSource(active({}))).toBe(
       "__omne_script() {\nbuiltin eval 'echo hi'\n}\n__omne_leg() {\nbuiltin printf '\\033]7770;omne-b;%s\\a' '0123456789abcdef0123456789abcdef' >/dev/tty || return 125\n\n\n__omne_report 'leg-1' started 0 || return 125\n__omne_script\nlocal __omne_code=$?\n\nbuiltin printf '\\033]7770;omne-e;%s\\a' '0123456789abcdef0123456789abcdef' >/dev/tty || return 125\n__omne_report 'leg-1' finished \"$__omne_code\" || return 125\n}\n__omne_leg\nif [ $? -ne 0 ]; then exit 125; fi\n",

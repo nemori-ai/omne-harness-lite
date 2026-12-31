@@ -161,9 +161,9 @@ describe('operations whose outcome stays unknown', () => {
     expect('ok' in (await commands.admit(core.admitOf(B, callId('other'), opId('b1'))))).toBe(true)
   })
 
-  it('answers commit-unknown when the writer is not current, and writes on the retry once the storage says the commit never ran', async () => {
+  it('answers commit-unknown when the answer of a commit that never ran is lost, and writes on the retry once the storage says so', async () => {
     const { commands, sqlite, admit, count } = setup()
-    sqlite.hooks.rejectNext = 'writer_not_current'
+    sqlite.hooks.dropNext = true
     expect(await commands.admit(admit)).toEqual({
       failure: { kind: 'commit-unknown', operation: ADMISSION },
     })
@@ -197,7 +197,7 @@ describe('an unknown write is decided from md_operation once the storage settles
 
   it('keeps an admission still in flight unknown, and lets it go once the storage settles without a binding', async () => {
     const { commands, sqlite, admit, count } = setup()
-    sqlite.hooks.rejectNext = 'writer_not_current'
+    sqlite.hooks.dropNext = true
     expect(await commands.admit(admit)).toEqual({
       failure: { kind: 'commit-unknown', operation: ADMISSION },
     })

@@ -74,6 +74,7 @@ export type SessionListPanelProps = Readonly<{
   conversationShown?: Readonly<{ get(): boolean; subscribe(listener: () => void): () => void }>
   waiting?: Reader<SessionsWaiting>
   verbs?: RowVerbs
+  newChoices?: ReactNode
 }>
 
 type ConversationShown = NonNullable<SessionListPanelProps['conversationShown']>
@@ -116,6 +117,7 @@ export function SessionListPanel({
   conversationShown = ALWAYS_SHOWN,
   waiting = NOBODY,
   verbs,
+  newChoices = null,
 }: SessionListPanelProps) {
   const handle = useSession(workspaces, scope)
   if (handle.kind !== 'ready' || scope === undefined)
@@ -132,6 +134,7 @@ export function SessionListPanel({
       shown={conversationShown}
       waiting={waiting}
       verbs={verbs}
+      newChoices={newChoices}
     />
   )
 }
@@ -175,8 +178,10 @@ function Panel({
   shown,
   waiting,
   verbs,
+  newChoices,
 }: {
   readonly verbs: RowVerbs | undefined
+  readonly newChoices: ReactNode
   readonly driver: SessionDriver
   readonly picking: PlacePicking
   readonly choice: ResourceChoice
@@ -245,6 +250,7 @@ function Panel({
         </Button>
         {agent.picker}
         <NewSessionPlace {...picking} tenant={tenant} choice={choice} />
+        {newChoices}
       </div>
       <ListWorkspace
         store={picking.store}

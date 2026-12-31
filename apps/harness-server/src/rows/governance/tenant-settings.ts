@@ -69,6 +69,7 @@ export function prepareTenantGovernanceWithSettings(
     materials: options.materials,
     identity: options.identity,
     writer: options.catalogPrincipal,
+    warn: options.warn,
     release: () => permissionRelease?.(),
     ...(options.permissionDeclared === undefined ? {} : { declared: options.permissionDeclared }),
     async epoch() {

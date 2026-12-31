@@ -223,17 +223,19 @@ describe('how the DRB stands, and whom it reaches', () => {
 })
 
 describe('how the members are subscribed to, as their kinds answer when a DRB wakes', () => {
-  /** A kind of mail threads that answers as the test switches it. */
+  const SEEN = { type: 'thread.seen', scope: { kind: 'all' } } as const
+  /** A kind of mail threads that answers as the test switches it; `more` has one event type besides. */
   function switching() {
-    const state = { mode: 'told' as 'told' | 'thrown' | 'read-only', asked: 0 }
+    const state = { mode: 'told' as 'told' | 'more' | 'thrown' | 'read-only', asked: 0 }
     const kind: ResourceKind = {
       ...mailKind,
       changes: async (ref, asker) => {
         state.asked += 1
         if (state.mode === 'thrown') throw new Error('away')
-        return state.mode === 'told'
-          ? mailKind.changes(ref, asker)
-          : { state: 'query-only', how: 'read it again' }
+        if (state.mode === 'read-only') return { state: 'query-only', how: 'read it again' }
+        const told = await mailKind.changes(ref, asker)
+        if (state.mode === 'told' || told.state !== 'observable') return told
+        return { ...told, subscriptions: [...(told.subscriptions ?? []), SEEN] }
       },
     }
     return { state, kind }
@@ -255,6 +257,20 @@ describe('how the members are subscribed to, as their kinds answer when a DRB wa
     const followed = state.asked
     await nap(w)
     expect(state.asked).toBe(followed + 3)
+  })
+
+  it('an event type the source of a member came to have is subscribed to once the DRB is adjusted, not before', async () => {
+    const { state, kind } = switching()
+    const w = await campaign(kind)
+    valueOf(await w.services.use.subscribe(ASKER, follow('session-1', w.id, 'zhang')))
+    state.mode = 'more'
+    await settle(w)
+    expect(w.stands('session:session-1')).toEqual(w.keys(target('t1')))
+    const add = [{ ref: thread('t3'), role: { name: 'sun', purpose: '' } }]
+    valueOf(await w.services.manage.adjust(ASKER, PERSON, w.id, 1, { add }))
+    await w.drain()
+    const seen = { kind: 'member', source: 'mcp.mail', entry: SEEN } as const
+    expect(w.stands('session:session-1')).toEqual(w.keys(target('t1'), seen))
   })
 
   it('keeps what a member answered before while its kind does not answer, and ends it when the member can only be read', async () => {

@@ -1,6 +1,8 @@
 import { readCompactionWindow } from './compaction-window.ts'
 import { modelViewPrefix } from '../model-view-identity.ts'
 import {
+  CALL_ANSWER_KINDS,
+  callAnswerReads,
   deliveryReads,
   ingressFacts,
   ingressLookup,
@@ -28,6 +30,7 @@ import { canonicalText, decodeValue, sha256 } from '../codec.ts'
 import type { CoveringSnapshot } from './log.ts'
 import { forkFacts, type ForkStart } from './fork.ts'
 import { readEntryText } from '../entry-codec.ts'
+import { withSharedBody } from './shared-messages.ts'
 import { big, definite, oneRow, packed, PAGE_ROWS, rowsOf, text } from './support.ts'
 
 const OWNER = '@omne-harness/session-storage-sql'
@@ -72,11 +75,12 @@ function ingressReads(
   }
 }
 
-// Both kinds walk back from the tail to the acceptance of the input, a page at a time: as far as the words are old.
+// Walks back from the tail a page at a time, as far as the reader asks: the words, or the call, are as old as that.
 function* newestFirst(
   port: ParticipantPort,
   { tenant, session }: Started,
-): Generator<Pick<HistoryEntry, 'kind' | 'payload'>> {
+  [first, second]: readonly [string, string],
+): Generator<HistoryEntry> {
   let below = PAST_EVERY_POSITION
   for (;;) {
     const rows = rowsOf(
@@ -84,7 +88,7 @@ function* newestFirst(
       `SELECT position, entry FROM sl_entry
         WHERE tenant = ? AND session = ? AND kind IN (?, ?) AND position < ?
         ORDER BY position DESC LIMIT ?`,
-      [tenant, session, ...TAKE_BACK_KINDS, below, BigInt(PAGE_ROWS)],
+      [tenant, session, first, second, below, BigInt(PAGE_ROWS)],
     )
     for (const row of rows) {
       below = big(row['position'])
@@ -100,8 +104,30 @@ function takeBackReads(
   command: SessionCommand,
 ): Pick<Reads, 'takeBack'> {
   if (command.kind !== 'takeBackInput') return {}
-  const facts = takeBackFacts(command.input.input, newestFirst(port, start))
+  const facts = takeBackFacts(command.input.input, newestFirst(port, start, TAKE_BACK_KINDS))
   return facts === 'unreadable' ? {} : { takeBack: facts }
+}
+
+function answerReads(
+  port: ParticipantPort,
+  start: Started,
+  command: SessionCommand,
+): Pick<Reads, 'callAnswer'> {
+  const { tenant, session, previous } = start
+  return callAnswerReads(command, previous, {
+    *newestFirst() {
+      for (const entry of newestFirst(port, start, CALL_ANSWER_KINDS))
+        yield withSharedBody(port, tenant, entry)
+    },
+    receiptAt: revision => {
+      const row = oneRow(
+        port,
+        "SELECT receipt FROM sl_operation WHERE tenant = ? AND session = ? AND revision = ? AND form = 'batch' LIMIT 1",
+        [tenant, session, BigInt(revision)],
+      )
+      return row === undefined ? null : (JSON.parse(packed(row['receipt'])) as CommitReceipt)
+    },
+  })
 }
 
 function admittedMessage(
@@ -245,6 +271,7 @@ export function commandReads(
     ...deliveryReads(command, input => admittedMessage(port, tenant, session, input)),
     ...ingressReads(port, start, command),
     ...takeBackReads(port, start, command),
+    ...answerReads(port, start, command),
     ...(command.kind === 'completeInitialization'
       ? {
           initializationReceipts: receipts,

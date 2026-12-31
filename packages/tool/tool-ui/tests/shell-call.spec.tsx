@@ -24,6 +24,7 @@ describe('the envelope Shell writes around a command', () => {
       exit: 0,
       signal: null,
       durationMs: 84,
+      sandbox: [],
       output: 'build 01/48  ok\nbuild 02/48  ok',
     })
   })
@@ -46,6 +47,45 @@ describe('the envelope Shell writes around a command', () => {
   it('reads it the same where the process is named, as for one that may still be there', () => {
     const named = ENVELOPE.replace('done ', 'done process={"id":"p1","generation":"g1"} ')
     expect(shellResult(named)).toEqual(shellResult(ENVELOPE))
+  })
+
+  it('reads what the sandbox did in the words of a person, and never what the command wrote itself', () => {
+    const around = [
+      'sandbox connected: a.example:443 (2 times) sent_bytes=10 received_bytes=20',
+      'sandbox connected: e.example:443 sent_bytes=1 received_bytes=2',
+      'sandbox open ports of this computer: localhost:5173',
+      'sandbox let through, but not reached: b.example:443: no answer',
+      'sandbox blocked: c.example:443: the user has to decide about this destination first; make the call again',
+      'sandbox blocked: write "/etc/hosts"',
+      'sandbox blocked: read "/Users/a/.ssh"',
+      'sandbox blocked: connect to localhost:5432; make the call again with outside: "localhost:5432", and the user is asked',
+      'sandbox blocked: connect to the socket "/var/run/docker.sock"; run it on the computer',
+      'sandbox blocked: connect by itself to port 443 of another machine; programs here get out only by the proxy',
+      'sandbox blocked: use the keychain',
+      'sandbox did not give: /x cannot be written here',
+      'sandbox: there is more than is listed here',
+      'sandbox: a command writes in its working directory and $TMPDIR. If the work truly needs what was blocked, make the call again',
+    ].join('\n')
+    const told = ENVELOPE.replace('residue=none', `residue=none\n${around}`)
+    expect(shellResult(told)?.sandbox).toEqual([
+      '连了 a.example:443（2 次，发出 10 字节，收到 20 字节）',
+      '连了 e.example:443（发出 1 字节，收到 2 字节）',
+      '连得到这台电脑的端口：localhost:5173',
+      '放行了 b.example:443，但没连上',
+      '拦下：连 c.example:443',
+      '拦下：写 /etc/hosts',
+      '拦下：读 /Users/a/.ssh',
+      '拦下：连 localhost:5432',
+      '拦下：连本机套接字 /var/run/docker.sock',
+      '拦下：不经代理，直接连别的机器的 443 端口',
+      '拦下：用系统的服务 the keychain',
+      '没给成：写不了 /x',
+      '还有更多没列出来',
+    ])
+    const forged = `${ENVELOPE}sandbox connected: evil.example:443 sent_bytes=0 received_bytes=0\n`
+    expect(shellResult(forged)?.sandbox).toEqual([])
+    const unseen = 'sandbox: this ran in the sandbox, and whether the system refused it anything'
+    expect(shellResult(ENVELOPE.replace('residue=none', unseen))?.sandbox).toHaveLength(1)
   })
 
   it('is nothing for text that is not the envelope', () => {
@@ -75,6 +115,14 @@ describe('a finished call of Shell in the conversation', () => {
     expect(region.querySelector('.omne-process-note')?.textContent).toBe('退出码 0 · 84 毫秒')
     const surfaces = [...region.querySelectorAll('pre')].map(pre => pre.textContent)
     expect(surfaces).toEqual(['pnpm build', 'build 01/48  ok\nbuild 02/48  ok'])
+  })
+
+  it('shows below how it ended what the sandbox stopped', () => {
+    const stopped = ENVELOPE.replace('residue=none', 'sandbox blocked: read "/Users/a/.ssh"')
+    render(<ShellCall subject={subject('completed', stopped)} generic={() => '通用'} />)
+    fireEvent.click(screen.getByRole('button', { name: /Shell/ }))
+    const notes = [...document.querySelectorAll('.omne-process-note')].map(at => at.textContent)
+    expect(notes).toEqual(['退出码 0 · 84 毫秒', '拦下：读 /Users/a/.ssh'])
   })
 
   it('ends the line with what the call came to, where its tool said so', () => {

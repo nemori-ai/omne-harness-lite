@@ -2,6 +2,7 @@ import {
   deliveryPlaced,
   copiesDropped,
   dispatchLoopKey,
+  dispatchesInnerSteps,
   namingRefusal,
   stopConfirmed,
   transition,
@@ -40,7 +41,7 @@ const sameRequest = (known: Dispatch, asked: Dispatch): boolean =>
   dispatchLoopKey(known.loop) === dispatchLoopKey(asked.loop) &&
   JSON.stringify(known.shape) === JSON.stringify(asked.shape)
 
-/** One transaction: the dispatch is registered once, and what is open beside it is judged with it. */
+/** One transaction: the dispatch is registered once; what is open beside it, and whether it is an inner step, is judged with it. */
 export function acceptDispatch(txn: DispatchTxn, command: AcceptCommand): AcceptResult {
   const { dispatch } = command
   const known = txn.dispatch(dispatch.id)
@@ -52,8 +53,10 @@ export function acceptDispatch(txn: DispatchTxn, command: AcceptCommand): Accept
   if (open.length >= command.maxOpen) return { kind: 'refused', reason: 'too-many-open' }
   const reason = namingRefusal(dispatch, command.asked, open)
   if (reason !== null) return { kind: 'refused', reason }
-  txn.insert(dispatch)
-  return { kind: 'accepted', dispatch }
+  const isInnerStep = dispatchesInnerSteps(txn.ofSession(dispatch.dispatcher))
+  const registered = Object.freeze({ ...dispatch, isInnerStep })
+  txn.insert(registered)
+  return { kind: 'accepted', dispatch: registered }
 }
 
 export type EventCommand = Readonly<{

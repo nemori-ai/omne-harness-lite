@@ -30,7 +30,7 @@ import { probeMacosFilesPrerequisite } from '../../src/macos-files/prerequisite.
 const run = (file: string, ...args: readonly string[]) =>
   execFileSync(file, args, { encoding: 'utf8' })
 
-describe.skipIf(process.platform !== 'darwin')('a directory held open on macOS', () => {
+describe('a directory held open on macOS', { skip: process.platform !== 'darwin' }, () => {
   let base: string
   let parent: HeldDirectory
   let turns: Turns

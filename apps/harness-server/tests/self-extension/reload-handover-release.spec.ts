@@ -19,7 +19,7 @@ import {
   say,
   type Entry,
 } from './noter.ts'
-import { inWorkspace, recordingModel, workspaceExit, write } from './support.ts'
+import { inWorkspace, recordingModel, write } from './support.ts'
 
 const NOTER = 'You say back what you are told.'
 const TOOLS = ['Files', 'Shell']
@@ -206,8 +206,7 @@ describe('a person reloads a session while its run goes on, on the release tree'
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const model = recordingModel()
-      // The subject is the reload, not how the server stops: a cancelled Shell call is not settled by then.
-      await workspaceExit(
+      await inWorkspace(
         async (ask, tree, project) => {
           const child = await noterSession(ask, tree, definition('MARK-ONE', TOOLS))
           await say(tree, child, plan([waitFor(project)], []))

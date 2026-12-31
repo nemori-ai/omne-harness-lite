@@ -20,6 +20,7 @@ import {
   tenantOf,
 } from '../../support/protocol-clients.ts'
 import { registerAndLogin, type Cli } from '../session-diagnostics/support.ts'
+import { pollUntil } from '../../support/poll.ts'
 
 const CREDENTIAL = 'erin-pw-FLOOR-41d9'
 const MANIFEST = JSON.stringify({
@@ -90,10 +91,9 @@ describe('a tenant plugin cannot take the server down (PL-I35)', () => {
           ? JSON.stringify(read.body.effect ?? null)
           : read.outcome
       }
-      const reported = Date.now() + 30_000
-      while (!(await said()).includes('process is not defined') && Date.now() < reported)
-        await new Promise(resolve => setTimeout(resolve, 200))
-      expect(await said()).toContain('ReferenceError: process is not defined')
+      await pollUntil('the plugin to be told why it did not load', said, effect =>
+        effect.includes('ReferenceError: process is not defined'),
+      )
 
       const fixed = await uploadPlugin(
         assets(),
@@ -116,10 +116,8 @@ describe('a tenant plugin cannot take the server down (PL-I35)', () => {
         })
         return [reply.status, await reply.text()] as const
       }
-      const loaded = Date.now() + 30_000
-      while ((await ping())[0] !== 200 && Date.now() < loaded)
-        await new Promise(resolve => setTimeout(resolve, 200))
-      expect(await ping()).toEqual([200, expect.stringContaining('pong')])
+      const pong = await pollUntil('the fixed plugin to answer', ping, ([status]) => status === 200)
+      expect(pong).toEqual([200, expect.stringContaining('pong')])
       const exits = await Promise.race([
         server.exited,
         new Promise(resolve => setTimeout(() => resolve('up'), 2000)),

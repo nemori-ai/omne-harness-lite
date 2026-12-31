@@ -114,12 +114,12 @@ describe('J4: stopCall interrupts one call and leaves the rest alone', () => {
 
     let attempt = 0
     let first = ok(await stop(`j4a-stop-${attempt}`))
-    const end = Date.now() + 5000
-    while (first.answer.kind === 'not-found' && Date.now() < end) {
-      await new Promise(resolve => setTimeout(resolve, 50))
+    await w.until(async () => {
+      if (first.answer.kind !== 'not-found') return true
       attempt += 1
       first = ok(await stop(`j4a-stop-${attempt}`))
-    }
+      return false
+    })
     const receipt = first
     expect(receipt.answer).toMatchObject({ kind: 'requested' })
     const interrupt = async () =>
@@ -127,10 +127,7 @@ describe('J4: stopCall interrupts one call and leaves the rest alone', () => {
         record => record.command.kind === 'interrupt-model',
       )
     await w
-      .until(
-        async () => (await interrupt())?.stages['producer-confirmed']?.state === 'reached',
-        5000,
-      )
+      .until(async () => (await interrupt())?.stages['producer-confirmed']?.state === 'reached')
       .catch(() => undefined)
     expect((await interrupt())?.stages['producer-confirmed']).toMatchObject({ state: 'reached' })
     stopped.resolve()

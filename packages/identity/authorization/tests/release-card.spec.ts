@@ -145,6 +145,17 @@ describe('the content of a release card', () => {
     ])
   })
 
+  it('leaves an absent option off the card, and keeps the others in their order', () => {
+    const offer = { ...all, 'deny-once': 'absent', 'allow-session': 'absent' } as const
+    const { options } = releaseCard(action, offer)
+    expect(options.map(option => [option.id, option.offered])).toEqual([
+      ['allow-once', true],
+      ['deny-session', true],
+      ['allow-always', true],
+      ['deny-always', true],
+    ])
+  })
+
   it('cuts long arguments at the limit and keeps the digest of the whole', () => {
     const long = `{"cmd":"${'汉'.repeat(RELEASE_ARGUMENTS_LIMIT)}"}`
     const card = releaseCard({ ...action, effectiveArguments: long }, all)

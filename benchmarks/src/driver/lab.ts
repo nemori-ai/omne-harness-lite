@@ -111,6 +111,8 @@ export type Lab = Readonly<{
   memory: () => Memory | null
   stateBytes: () => number
   runningSlots: () => number
+  /** The last the server said of what went wrong, by now; empty when it said nothing. */
+  told: () => string
   startedMs: number
   readyMs: number
   stop: () => Promise<void>
@@ -336,7 +338,17 @@ export const answers = (line: Readonly<Record<string, unknown>>): boolean =>
   line['accepting'] === true ||
   line['kind'] === 'child-started' ||
   (typeof line['kind'] === 'string' && line['kind'].startsWith('lab-'))
+const TROUBLE = new Set(['error', 'warn', 'failure', 'unknown'])
+
+/** Whether a line the server printed says that something went wrong, or is no telemetry: a start, a stop, a defect. */
+export const tellsTrouble = (line: Readonly<Record<string, unknown>>): boolean =>
+  line['kind'] !== 'telemetry' ||
+  TROUBLE.has(String(line['level'])) ||
+  TROUBLE.has(String(line['outcome']))
+
 const STDERR_KEPT = 16_384
+const TOLD_KEPT = 4_096
+const lastOf = (text: string, kept: number): string => text.slice(-kept)
 
 export async function startLab(
   input: Readonly<{
@@ -405,6 +417,7 @@ export async function startLab(
   const lines: Line[] = []
   let pending = ''
   let stderr = ''
+  let trouble = ''
   // Where a walk is looked into: every line the lab prints, as it prints it, in the file this names.
   const tee = process.env['OMNE_LAB_TEE']
   child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
@@ -417,6 +430,7 @@ export async function startLab(
       try {
         const line = JSON.parse(part) as Line
         if (answers(line)) lines.push({ ...line, receivedMs: performance.now() })
+        else if (tellsTrouble(line)) trouble = lastOf(`${trouble}${part}\n`, TOLD_KEPT)
       } catch {
         continue
       }
@@ -424,7 +438,7 @@ export async function startLab(
   })
   child.stderr
     .setEncoding('utf8')
-    .on('data', (chunk: string) => (stderr = (stderr + chunk).slice(-STDERR_KEPT)))
+    .on('data', (chunk: string) => (stderr = lastOf(stderr + chunk, STDERR_KEPT)))
   child.stdin.on('error', () => {})
   const alive = <T>(value: T | undefined): T | undefined => {
     if (child.exitCode !== null)
@@ -494,6 +508,7 @@ export async function startLab(
     memory: () => memoryUnder(child.pid),
     stateBytes: () => bytesUnder(home),
     runningSlots,
+    told: () => [trouble.trim(), lastOf(stderr, TOLD_KEPT).trim()].filter(Boolean).join('\n'),
     startedMs,
     readyMs,
     stop: async () => {

@@ -19,6 +19,8 @@ import { identityProtocol, type IdentityProtocol } from '@omne-harness/identity-
 import { expect, it } from 'vitest'
 import { fixture, signUp } from './support.ts'
 
+const cordisEntry = await import('@omne-harness/identity-access/cordis')
+
 class RecordingRegistry extends AccessRegistryService {
   readonly mounted: AccessContribution<IdentityProtocol>[] = []
   mount(contribution: never): void {
@@ -29,8 +31,8 @@ class RecordingRegistry extends AccessRegistryService {
   }
 }
 
-it('the cordis entry exports the identity/v1 access plugin and the provider of principalStanding', async () => {
-  const cordis = (await import('@omne-harness/identity-access/cordis')) as Record<string, unknown>
+it('the cordis entry exports the identity/v1 access plugin and the provider of principalStanding', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual(['PrincipalStandingProvider', 'identityAccessPlugin'])
 })
 

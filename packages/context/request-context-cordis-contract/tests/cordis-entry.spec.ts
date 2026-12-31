@@ -9,6 +9,8 @@ import {
 import { createAssemblyFixture } from '@omne-harness/request-context-contract/testing'
 import type { ScopeRef, ContributionResult } from '@omne-harness/request-context-contract'
 import { ProbeProvider } from './provider.js'
+
+const cordisEntry = await import('@omne-harness/request-context-cordis-contract/cordis')
 const source = { owner: 'test', name: 'prompt', revision: '1', digest: 'd' }
 const variable = (name: string, value: string) => ({
   kind: 'variable' as const,
@@ -22,13 +24,11 @@ function current(ctx: Context, scope: ScopeRef | null) {
   if (result.kind !== 'current') throw new Error('Registry closed')
   return result.set
 }
-it('exports only the Service definitions and their derived keys', async () => {
+it('exports only the Service definitions and their derived keys', () => {
   expect(requestContextKey).toBe(RequestContextService.provide)
   expect(contextHolderSourcesKey).toBe(ContextHolderSourcesService.provide)
   expect(contextHolderSourcesKey).toBe('contextHolderSources')
-  expect(
-    Object.keys(await import('@omne-harness/request-context-cordis-contract/cordis')).sort(),
-  ).toEqual([
+  expect(Object.keys(cordisEntry).sort()).toEqual([
     'ContextHolderSourcesService',
     'RequestContextService',
     'RequestContextTrustService',

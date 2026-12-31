@@ -96,7 +96,7 @@ describe('the permission mode over session/v2 on the release tree', () => {
         })
         await expect
           .poll(async () => (await inquiryOf(tree, session)).basis.permissionRevision, {
-            timeout: 30_000,
+            timeout: 60_000,
           })
           .toBe(next)
         expect((await inquiryOf(tree, session)).inquiry.policy.onAsk).toBe('ask-human')

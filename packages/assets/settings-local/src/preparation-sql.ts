@@ -18,6 +18,7 @@ import type { IntentIdentity } from './intent-schema.ts'
 import type { SettingsPreparationOptions, PreparationPhase } from './preparation-types.ts'
 import { SOURCE_SERVICE_READ, sourceUpdateReadinessSchema } from './source-service-schema.ts'
 import type { SourceUpdate } from './source-retention-schema.ts'
+import { readOutput, refusedWrite, StoreNotTaken } from './storage-answers.ts'
 import { equal, json } from './encoding.ts'
 const participants = {
   checkpoint: SETTINGS_CHECKPOINT_PARTICIPANTS,
@@ -75,8 +76,7 @@ export class PreparationSql {
       requestKey: randomUUID(),
       input: json(input),
     })
-    if (result.kind !== 'read') throw new Error('Settings preparation observation unavailable')
-    return result.output
+    return readOutput(result)
   }
   async root(identity: IntentIdentity) {
     const result = intentObservationSchema.parse(await this.read({ kind: 'root', identity }))
@@ -91,8 +91,7 @@ export class PreparationSql {
       requestKey: randomUUID(),
       input: json({ kind: 'update-readiness', update }),
     })
-    if (result.kind !== 'read') throw new Error('Settings source readiness unavailable')
-    const readiness = sourceUpdateReadinessSchema.parse(result.output)
+    const readiness = sourceUpdateReadinessSchema.parse(readOutput(result))
     if (readiness.kind === 'conflict' || !equal(readiness.update, update))
       throw new Error('Settings source update no longer pending')
     return readiness.kind === 'ready' && readiness.held === 0
@@ -119,8 +118,9 @@ export class PreparationSql {
     if (result.kind === 'rolled_back') throw new PreparationRolledBack(result)
     if (result.kind === 'identity_conflict' && result.existing.kind === 'rolled_back')
       throw new PreparationRolledBack(result.existing)
+    if (result.kind === 'rejected_before_accept') throw new StoreNotTaken(refusedWrite(result))
     if (result.kind !== 'committed')
-      throw new Error('Settings preparation transaction outcome unavailable')
+      throw new Error('Settings preparation transaction outcome unknown')
     const reply = result.responses.find(value => value.participant === PARTICIPANT)?.reply.response
     if (reply === undefined) throw new Error('Settings preparation response missing')
     return reply

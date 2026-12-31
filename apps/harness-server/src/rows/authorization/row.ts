@@ -36,6 +36,7 @@ import {
 } from './adapters.ts'
 import { grantClockOf, tightenMaintenanceGrants } from './grant-tightening.ts'
 import { releaseMaintenanceGrants } from './grants.ts'
+import { toolPlacesOf } from '../tool-runtime/tool-places.ts'
 import { rowGrantInstalled } from './row-grants.ts'
 import {
   SystemActionAuthorizationService,
@@ -47,11 +48,7 @@ import { sessionDenialsOf } from './session-denials-row.ts'
 import { createTenantPicks } from './tenant-picks.ts'
 import { tenantPermissionDeclarations } from '../../entry/permission-declarations.ts'
 import { tenantSettingsKey } from '../governance/tenant-settings-service.ts'
-import {
-  actionStandingOf,
-  SessionActionStanding,
-  sessionActionStandingKey,
-} from './action-standing.ts'
+import { SessionActionStanding, sessionActionStandingKey } from './action-standing.ts'
 import { fileReadingOf, SessionFileReading, sessionFileReadingKey } from './file-reading.ts'
 import { currentPermissionOf } from './current-permission.ts'
 import { toolCatalogKey, toolReleaseDetailsKey } from '@omne-harness/tool-cordis-contract/cordis'
@@ -61,7 +58,7 @@ import {
 } from '../../entry/tool-action-resolution.ts'
 import { sourcedEntriesOf } from '../../entry/tool-entry-sources.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
-import { officialRules } from '../../official-declared.ts'
+import { officialReleasedSettings, officialRules } from '../../official-declared.ts'
 import { releaseCatalogViewOf } from '../tool-bindings/catalog-view.ts'
 
 class SessionAccessCheckImpl extends SessionAccessCheckService<unknown> {
@@ -112,6 +109,7 @@ function portsOf(ctx: Context, grants: ReturnType<typeof releaseMaintenanceGrant
     admission: referenceAdmissionCheck({ verifier, standing, permits: null }),
     login: { queryCurrentTenant: input => ctx.identityGovernance.queryCurrentTenant(input) },
     cards: () => ctx.get(agentDecisionCardsKey, false),
+    releasedSettings: officialReleasedSettings(),
     systemActions: referenceSystemActionAuthorization({
       verifier,
       grants,
@@ -152,6 +150,7 @@ const plugin: Plugin.Object = {
       view: () => releaseCatalogViewOf(ctx),
       held: (access: Access<unknown>, name: string) => currentHeldTool(ctx, access, name),
       sourced: () => sourcedEntriesOf(ctx),
+      places: toolPlacesOf(ctx),
     }
     const resolution = createToolActionResolution(forwarding)
     const labeling = createToolCallLabeling({
@@ -166,7 +165,7 @@ const plugin: Plugin.Object = {
     const denials = sessionDenialsOf(ctx)
     const readPermission = () => (active ? permission : undefined)
     new SystemActionAuthorizationImpl(ctx, ports.systemActions, () => active)
-    const standing = actionStandingOf({
+    const standing = new SessionActionStanding(ctx, {
       ...forwarding,
       rules: actionRules,
       admission: ports.admission,
@@ -175,8 +174,7 @@ const plugin: Plugin.Object = {
       targets: labeling,
       declarations: tenant => tenantPermissionDeclarations(ctx, tenant),
     })
-    new SessionActionStanding(ctx, standing)
-    new SessionFileReading(ctx, fileReadingOf(standing))
+    new SessionFileReading(ctx, fileReadingOf(standing.of))
     new SessionAccessCheckImpl(ctx, createSessionAccessCheck(ports))
     new AgentAccessCheckImpl(ctx, createAgentAccessCheck(ports))
     new ActionAdmissionImpl(

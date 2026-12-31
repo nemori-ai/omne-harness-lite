@@ -25,6 +25,8 @@ const PURPOSES: Readonly<Partial<Record<string, string>>> = {
   generate: '生成',
   chat: '对话',
   decide: '判断',
+  embed: '向量',
+  rerank: '重排',
 }
 
 export function splitName(split: Split, name: string | null): string {

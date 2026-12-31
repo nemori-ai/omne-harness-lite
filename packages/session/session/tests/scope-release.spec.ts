@@ -128,16 +128,21 @@ describe('the release of the scope of an archived session', () => {
     expect(releases(await read(h))).toMatchObject([{ last: [] }])
   })
 
-  it('stops asking after the limit of drives while the readback stays the same', async () => {
-    const { h } = await archived(h => h.scopeRelease.controls.dispositions(['unavailable']), {
-      cascade: { intervalMs: INTERVAL, maxDrives: 3 },
-    })
-    for (let round = 0; round < 6; round += 1) {
-      h.clock.controls.advance(INTERVAL)
+  it('goes on asking, further apart, while the readback stays the same, until the scope is released', async () => {
+    const { h, facts } = await archived(h => h.scopeRelease.controls.dispositions(['unavailable']))
+    for (let round = 0; round < 40; round += 1) {
+      h.clock.controls.advance(300_000)
       await settle()
     }
-    expect(h.scopeRelease.controls.requests()).toHaveLength(4)
-    expect(releases(await read(h))).toHaveLength(1)
+    expect(h.scopeRelease.controls.requests()).toHaveLength(41)
+    expect(facts).toHaveLength(1)
+    expect(h.diagnostics().filter(item => item.reason === 'still-owed')).toEqual([
+      expect.objectContaining({ step: 'task', detail: 'scope-release' }),
+    ])
+    h.scopeRelease.controls.dispositions(['released'])
+    h.clock.controls.advance(300_000)
+    await settle()
+    expect(releases(await read(h))).toEqual([])
   })
 
   it('keeps the task while the port is away, and releases once it is back', async () => {

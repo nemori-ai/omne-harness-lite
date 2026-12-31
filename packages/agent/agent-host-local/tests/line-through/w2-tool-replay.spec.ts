@@ -44,7 +44,7 @@ it('answers saved to a Tool result pushed again for its settled execution, and k
     await w.until(async () => {
       const terminal = await w.lastTerminal()
       return terminal !== null && terminal !== first.run
-    }, 10_000)
+    })
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.tools.invoke.calls).toHaveLength(1)
   } finally {

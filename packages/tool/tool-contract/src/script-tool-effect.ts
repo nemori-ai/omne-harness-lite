@@ -7,6 +7,7 @@ export type ScriptToolPublishFacts = Readonly<{
   deployed: boolean
   /** The first thing its category refuses in the directory; null when it would be taken. */
   refused: string | null
+  connects?: readonly string[]
 }>
 
 export type Told = Readonly<{ lines: readonly ImpactLine[]; advice: string | null }>
@@ -27,9 +28,17 @@ export function scriptToolImpact(point: string, facts: ScriptToolPublishFacts): 
     }
   if (facts.refused !== null)
     return { lines: [line('!', `→ would be refused: ${facts.refused}`)], advice: null }
+  const connects = facts.connects ?? []
+  const asks = 'A call of it asks a person unless the session lets it through.'
   return {
-    lines: [line('+', '→ held; Tools of this tenant finds it and calls it from now')],
-    advice: 'A call of it asks a person unless the session lets it through.',
+    lines: [
+      line('+', '→ held; Tools of this tenant finds it and calls it from now'),
+      ...connects.map(to => line('!', `→ says its script connects to ${to}`)),
+    ],
+    advice:
+      connects.length === 0
+        ? asks
+        : `${asks} In a sandbox its script reaches each of these only once the user allows it in the settings of the tool.`,
   }
 }
 

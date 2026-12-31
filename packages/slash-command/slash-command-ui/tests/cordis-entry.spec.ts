@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('the cordis entry makes the module and names the key the assembly hands to the composer', async () => {
-  const cordis = (await import('@omne-harness/slash-command-ui/cordis')) as Record<string, unknown>
+const cordisEntry = await import('@omne-harness/slash-command-ui/cordis')
+
+it('the cordis entry makes the module and names the key the assembly hands to the composer', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
     'createSlashCommandUiModule',
     'slashCommandComposerKey',

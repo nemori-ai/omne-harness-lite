@@ -223,13 +223,15 @@ export function sqliteStorage() {
   const hooks: {
     loseNextReply: boolean
     beforeCommit: (() => void) | null
-    rejectNext: 'writer_not_current' | 'queue_full' | null
+    rejectNext: 'queue_full' | null
+    dropNext: boolean
     holdNext: boolean
     landLate: boolean
   } = {
     loseNextReply: false,
     beforeCommit: null,
     rejectNext: null,
+    dropNext: false,
     holdNext: false,
     landLate: false,
   }
@@ -261,6 +263,10 @@ export function sqliteStorage() {
           reason: rejected,
           diagnostic: null,
         })
+      if (hooks.dropNext) {
+        hooks.dropNext = false
+        return Promise.resolve({ kind: 'unknown', identity: request.identity, diagnostic: null })
+      }
       const before = hooks.beforeCommit
       hooks.beforeCommit = null
       before?.()

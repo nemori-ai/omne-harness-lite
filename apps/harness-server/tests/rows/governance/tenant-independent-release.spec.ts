@@ -67,6 +67,11 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: 55 }, source: 'default' },
         ],
         [
+          'execution/command-places/level',
+          '命令在哪里跑',
+          { value: { kind: 'set', value: 'computed' }, source: 'default' },
+        ],
+        [
           'file-view/saving/most-writes',
           '保存打开的文件',
           { value: { kind: 'set', value: 3 }, source: 'default' },

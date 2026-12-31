@@ -11,11 +11,12 @@ import {
   type ModelDelivery,
   type ModelOperationId,
 } from '@omne-harness/model-contract'
-import type {
-  LateDispatchFact,
-  ModelCommands,
-  ModelSendBoundary,
-  TransportFact,
+import {
+  isUnreadable,
+  type LateDispatchFact,
+  type ModelCommands,
+  type ModelSendBoundary,
+  type TransportFact,
 } from '@omne-harness/model-contract/provider'
 import { lookupSource } from './cost-lookups.ts'
 import type { ResultPushRecord, RuntimeEvent } from './runtime.ts'
@@ -52,7 +53,7 @@ type Round = Readonly<{
 type Ended = Readonly<{
   products: readonly ModelBlock[]
   account: Extract<TransportFact, { kind: 'account' }> | null
-  /** Media could not keep a product now: the job still has it, and is asked again. */
+  /** There is no store to keep a product: the job still has it, and is asked again. */
   unkept: boolean
 }>
 
@@ -64,7 +65,7 @@ async function endOf(facts: AsyncIterable<TransportFact>): Promise<Ended> {
     if (fact.kind === 'block-seal') products.push(fact.block)
     else if (fact.kind === 'account') account = fact
     else if (fact.kind === 'ended' && fact.termination.kind === 'failed')
-      unkept = /^(store-|product-store-absent$)/u.test(fact.termination.fault.diagnostic)
+      unkept = fact.termination.fault.diagnostic === 'product-store-absent'
   }
   return { products, account, unkept }
 }
@@ -134,7 +135,7 @@ export function createLateProducts(input: LateProductsInput) {
 
   async function step(round: Round): Promise<number | null> {
     const records = await input.commands.dispatches({ ...round.access, call: round.call })
-    if ('failure' in records) return 0
+    if ('failure' in records) return isUnreadable(records.failure) ? null : 0
     let wait: number | null = null
     for (const record of records.ok) {
       const state = lateProductsOf(record)

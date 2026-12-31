@@ -238,6 +238,8 @@ describe('the new engine on the release tree, as a person walks it', () => {
         {
           script: plannedModel,
           permission: 'bypass-permissions',
+          // Longer than this test may take: a call that moved to the background leaves no run to hand over.
+          toolSettings: { Shell: { backgroundAfterMs: 600_000 } },
           extraHistoryKinds: ['run.attempt-started'],
         },
         async tree => {
@@ -300,7 +302,7 @@ describe('the new engine on the release tree, as a person walks it', () => {
             String(mode['revision']),
           ])
           const code = [
-            'const ran = await Shell.execute({ script: "echo nested-done" })',
+            'const ran = await Shell.execute({ script: "echo nested-done", outside: "host" })',
             'return ran.stdout.trim()',
           ].join('\n')
           await cliOk(tree, [

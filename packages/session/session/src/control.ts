@@ -12,14 +12,14 @@ import type { SessionDependencies } from './dependencies.ts'
 import type { Lifecycle } from './lifecycle.ts'
 import type { SchedulingPolicy } from './policy.ts'
 import { sessionKey, type Scheduling, type SessionRef } from './scheduling.ts'
-import { createDirectControl } from './direct-control.ts'
+import { createDirectControl, sayPropagating } from './direct-control.ts'
+import { waitToRepeat, type Waits } from './repeats.ts'
 import { createRefusalHandOff } from './control-refusal.ts'
 import type { SessionFaces } from '@omne-harness/session-contract'
 
 export type ControlPropagation = Readonly<{ trigger(ref: SessionRef): void }>
-type Replay = {
+type Replay = Waits & {
   phase: 'send' | 'query' | 'stopped'
-  attempts: number
   running: boolean
 }
 
@@ -136,11 +136,7 @@ export function createControlPropagation<P>(
   }
   const replayKey = (ref: SessionRef, operation: ControlProgress['operation']): string =>
     `${sessionKey(ref)}\u0000${operation}`
-  const plan = async (
-    ref: SessionRef,
-    operation: ControlProgress['operation'],
-    replay: Replay,
-  ): Promise<Round> => {
+  const plan = async (ref: SessionRef, operation: ControlProgress['operation']): Promise<Round> => {
     const stop = { kind: 'done', next: 'stop' } as const
     const snapshot = await read(ref)
     if (snapshot === null) return stop
@@ -153,7 +149,6 @@ export function createControlPropagation<P>(
     const execution = originalExecution(snapshot, progress)
     if (execution === null) return stop
     const port = driveOf(dependencies)
-    replay.attempts += 1
     if (port === null || lifecycle.closed) return { kind: 'done', next: 'wait' }
     const request = {
       ...ref,
@@ -217,7 +212,7 @@ export function createControlPropagation<P>(
   ): Promise<Next> => {
     let round: Round = { kind: 'done', next: 'stop' }
     await scheduling.serial(sessionKey(ref), async () => {
-      round = await plan(ref, operation, replay)
+      round = await plan(ref, operation)
     })
     return round.kind === 'done' ? round.next : exchange(round, replay)
   }
@@ -225,27 +220,22 @@ export function createControlPropagation<P>(
     const key = replayKey(ref, progress.operation)
     let replay = replays.get(key)
     if (replay === undefined) {
-      replay = { phase: 'send', attempts: 0, running: false }
+      replay = { phase: 'send', waits: 0, running: false }
       replays.set(key, replay)
     }
-    if (
-      replay.running ||
-      replay.phase === 'stopped' ||
-      replay.attempts >= policy.controlReplay.maxReplays
-    )
-      return
+    if (replay.running || replay.phase === 'stopped') return
     replay.running = true
     const state = replay
+    const owed = sayPropagating(lifecycle, ref, progress)
     lifecycle.spawn(async () => {
       try {
-        while (!lifecycle.closed && state.attempts < policy.controlReplay.maxReplays) {
+        let hurried = false
+        while (!lifecycle.closed) {
           const next = await step(ref, progress.operation, state)
           if (next === 'stop') return
-          if (
-            next === 'wait' &&
-            (await scheduling.wait(policy.controlReplay.intervalMs)) !== 'elapsed'
-          )
-            return
+          hurried = next === 'again' && !hurried
+          if (hurried) continue
+          if (!(await waitToRepeat(scheduling, policy.controlReplay, state, owed))) return
         }
       } finally {
         state.running = false

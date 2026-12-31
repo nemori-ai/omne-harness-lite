@@ -2,8 +2,11 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 
-it('the commands subpath exports the shared core and its method set, and the root entry does not', async () => {
-  const commands = await import('@omne-harness/model/commands')
+const commandsEntry = await import('@omne-harness/model/commands')
+const rootEntry = await import('@omne-harness/model')
+
+it('the commands subpath exports the shared core and its method set, and the root entry does not', () => {
+  const commands = commandsEntry
   expect(Object.keys(commands).sort()).toEqual(
     [
       'MODEL_WRITE_METHODS',
@@ -24,9 +27,10 @@ it('the commands subpath exports the shared core and its method set, and the roo
       'judgeCache',
       'modelCommands',
       'modelRequestDigest',
+      'thrownWords',
     ].sort(),
   )
-  const root = await import('@omne-harness/model')
+  const root = rootEntry
   expect(Object.keys(root)).not.toContain('createModelCommandsCore')
   expect(
     execFileSync(

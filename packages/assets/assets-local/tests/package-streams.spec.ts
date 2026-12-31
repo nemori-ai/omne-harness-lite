@@ -4,12 +4,13 @@ import {
   mkdtempSync,
   readdirSync,
   realpathSync,
+  rmSync,
   truncateSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   PACKAGE_PART_BYTES,
   PackageReadFailure,
@@ -75,8 +76,15 @@ function keptRecords(over: Partial<PackageRecords> = {}) {
   return { records, commits: () => commits }
 }
 
+const roots: string[] = []
+
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+})
+
 function setup(over: Partial<PackageRecords> = {}, durable: DurableFiles = localDurableFiles) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'assets-package-streams-')))
+  roots.push(root)
   const kept = keptRecords(over)
   const packages = createPublishedPackages({
     packageDurability: durable,

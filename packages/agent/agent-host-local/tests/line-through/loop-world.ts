@@ -247,7 +247,7 @@ export async function backgroundConsumption(w: W2World): Promise<string> {
     const { backgroundCalls } = ok(await w.probe.readWork(intakeAccess))
     found = backgroundCalls?.length === 1 ? backgroundCalls[0]?.consumption : undefined
     return found !== undefined
-  }, 15_000)
+  })
   return String(found)
 }
 
@@ -348,7 +348,7 @@ export async function stopToolCall(w: W2World, reference: ToolInvocationRef, nam
       producer: { kind: 'tool', call: reference },
     })
     return 'ok' in stop && stop.ok.answer.kind !== 'not-found'
-  }, 15_000)
+  })
 }
 
 const KEPT = { to: 'out', set: { out: 'answer' } } as const

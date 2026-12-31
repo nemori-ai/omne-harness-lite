@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@omne-harness/cli": "workspace:*",
+    "@omne-harness/execution-environment-sandbox": "workspace:*",
     "@omne-harness/harness-server": "workspace:*",
     "@omne-harness/repo-toolchain": "catalog:",
     "@types/node": "catalog:",

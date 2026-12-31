@@ -801,10 +801,10 @@ describe('reading a stored entry', () => {
     })
   })
 
-  it('reads no command of a named call that is none of the three, and none on a target that is no model call', () => {
+  it('reads no command of a named call that is none a loop makes, and none on a target that is no model call', () => {
     const target = (over: object) => ({ kind: 'model', action: 'loop-call-1', ...over })
     const asked = (aimed: object) => ({ kind: 'asked', call: 1, target: aimed, request: null })
-    for (const named of ['chat', 'decide', 'generate'])
+    for (const named of ['chat', 'decide', 'generate', 'embed', 'rerank', 'live'])
       expect(decodeLoopRecordEntry(asked(target({ named })))).toEqual({
         ok: {
           kind: 'asked',

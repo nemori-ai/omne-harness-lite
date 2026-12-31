@@ -72,6 +72,7 @@ export type ShellAuthorEnvironment = Readonly<{
   terminal: BoundTerminal
   facts: Readonly<{
     os: string
+    layer?: string
     release: string
     architecture: string
     facilities: readonly string[]

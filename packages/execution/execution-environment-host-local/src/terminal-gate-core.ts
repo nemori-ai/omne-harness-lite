@@ -16,6 +16,7 @@ export type Initial = Readonly<{
   maxChunkBytes: number
   maxControlBytes: number
   betweenSegmentBytes: number
+  launchedBy?: readonly string[]
 }>
 
 export type Leg = Readonly<{
@@ -97,6 +98,9 @@ const record = (value: unknown): value is Record<string, unknown> =>
 const strings = (value: unknown): value is Record<string, string> =>
   record(value) && Object.values(value).every(v => typeof v === 'string')
 
+const listOfStrings = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every(each => typeof each === 'string')
+
 export function parseInitial(value: Record<string, unknown>): Initial | undefined {
   const {
     generation,
@@ -107,6 +111,7 @@ export function parseInitial(value: Record<string, unknown>): Initial | undefine
     maxChunkBytes,
     maxControlBytes,
     betweenSegmentBytes,
+    launchedBy,
   } = value
   if (
     typeof generation !== 'string' ||
@@ -116,7 +121,8 @@ export function parseInitial(value: Record<string, unknown>): Initial | undefine
     !positive(rows) ||
     !positive(maxChunkBytes) ||
     !positive(maxControlBytes) ||
-    !positive(betweenSegmentBytes)
+    !positive(betweenSegmentBytes) ||
+    !(launchedBy === undefined || listOfStrings(launchedBy))
   )
     return undefined
   return {
@@ -128,6 +134,7 @@ export function parseInitial(value: Record<string, unknown>): Initial | undefine
     maxChunkBytes,
     maxControlBytes,
     betweenSegmentBytes,
+    ...(launchedBy === undefined ? {} : { launchedBy }),
   }
 }
 
@@ -150,9 +157,10 @@ export function parseLeg(value: Record<string, unknown>): Leg | undefined {
   }
 }
 
+/** The shell has its two channels from the start, so whatever launches it need not let it at the place they are in. */
 export function shellDriver(config: Initial, paths: DriverPaths): string {
-  return `exec 7<${quote(paths.commands)} 8>${quote(paths.observations)}
-__omne_report() {
+  const opening = `exec 7<${quote(paths.commands)} 8>${quote(paths.observations)}\n`
+  const loop = `__omne_report() {
   local __omne_cwd
   __omne_cwd=$(builtin pwd -P; builtin printf .) || return 1
   __omne_cwd=\${__omne_cwd%?}
@@ -165,6 +173,9 @@ while IFS= builtin read -r -d '' __omne_source <&7; do
   builtin eval "$__omne_source"
 done
 `
+  if (config.launchedBy === undefined) return opening + loop
+  const shell = [...config.launchedBy, '/bin/bash', '--noprofile', '--norc', '-c', loop]
+  return `${opening}exec ${shell.map(quote).join(' ')}\n`
 }
 
 /** Sentinels go to the controlling terminal through the builtin printf, so they share the PTY's one

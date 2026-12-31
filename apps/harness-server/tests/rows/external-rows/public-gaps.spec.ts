@@ -229,7 +229,6 @@ async function mounted(tree: ReleaseTree, as: As) {
   await until(
     async () => (await run(tree, 'ping', as)).status === 200,
     'the protocol of the plugin to be mounted for its tenant',
-    30_000,
   )
 }
 

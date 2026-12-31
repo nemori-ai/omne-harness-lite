@@ -9,6 +9,7 @@ import type {
   WorkPort,
   WorkSnapshot,
 } from '@omne-harness/session-contract'
+import type { HistoryPage } from '@omne-harness/session-reading'
 
 export type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 export type Called<T> = Readonly<{ ok: T }> | Readonly<{ failure: SessionFailure }> | 'unknown'
@@ -31,10 +32,10 @@ export type SessionCalls = Readonly<{
   /** One page of the tool results of the session after an entry, oldest first, with the entries its segments began with; `after` null reads from its beginning. */
   resultsAfter(
     input: At & Readonly<{ after: string | null; cursor: string | null }>,
-  ): Promise<PortRead<HistoryResults>>
+  ): Promise<PortRead<HistoryPage>>
   callsAfter(
     input: At & Readonly<{ after: string | null; cursor: string | null }>,
-  ): Promise<PortRead<HistoryResults>>
+  ): Promise<PortRead<HistoryPage>>
 }>
 export type PlaceCheck =
   | Readonly<{ kind: 'usable'; place: SessionPlace }>
@@ -50,10 +51,4 @@ export type ExaminerCalls = Readonly<{
   cancelRun(input: At & Readonly<{ operation: SessionOperationId; run: string }>): Promise<void>
   archive(input: At & Readonly<{ operation: SessionOperationId }>): Promise<void>
   reminderWith(input: At & Readonly<{ line: string }>): Promise<PortRead<string | null>>
-}>
-/** `next` null: the end. `segment`: the one the first entry of the page was written in. */
-export type HistoryResults = Readonly<{
-  entries: readonly unknown[]
-  next: string | null
-  segment: number
 }>

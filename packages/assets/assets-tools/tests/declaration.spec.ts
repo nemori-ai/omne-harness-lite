@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createExtensionsAuthor } from '@omne-harness/assets-tools'
 import {
-  commandGateOf,
+  commandStandingOf,
   commandMenu,
   decodeCommandCallText,
   describeCommandCallRejection,
@@ -115,13 +115,15 @@ describe('the OmneExtensions declaration', () => {
     const { definition } = author()
     if (definition.kind !== 'commands') throw new Error('commands')
     const gate = (command: string, params: string) => {
-      const found = commandGateOf(
+      const found = commandStandingOf(
         definition,
         command,
         [],
         `{"command":"${command}","params":${params}}`,
+        null,
       )
-      return found.kind === 'gate' ? found.gate.id : found.kind
+      if (found === 'nowhere') return found
+      return found.gate.kind === 'gate' ? found.gate.gate.id : found.gate.kind
     }
     const named = { source: 'connect-source', code: 'run-code', data: 'change' } as const
     const said = { ...named, none: 'connect-source', other: 'connect-source' } as const

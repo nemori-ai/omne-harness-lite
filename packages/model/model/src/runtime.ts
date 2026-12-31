@@ -36,6 +36,7 @@ export type ModelConfiguration = Readonly<{
   /** How long a submitted job is left alone before the next look at it; absent: one second. */
   jobFollowIntervalMs?: number
   batchFollowIntervalMs?: number
+  unkeptDelaysMs?: readonly number[]
   /** How a chain is kept warm; absent: this assembly keeps none. */
   keepAlive?: KeepAlivePolicy
   readIdleMs: number

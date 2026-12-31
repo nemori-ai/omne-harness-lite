@@ -163,6 +163,7 @@ const AFFECTED_EMPTY = {
   globalPaths: [],
   readers: [],
   memberDocuments: [],
+  memberModels: [],
   pythonPaths: [],
   residentPaths: [],
   residentBuild: [],

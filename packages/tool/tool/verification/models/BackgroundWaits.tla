@@ -158,8 +158,8 @@ Spec == Init /\ [][Next]_vars /\ \A c \in Calls : WF_vars(HonourStop(c))
 BackgroundWaitsOnlyWhereDeclared ==
   \A c \in Calls : (relation[c] = "bg" /\ phase[c] = "suspended") => wait[c] = "askBg"
 
-(* 等人的 Ask 永远在前台：没有人会在后台被问 *)
-HumanAskStaysForeground ==
+(* 契约没有声明能在后台等的 Ask 永远在前台：问它的人不会在后台被问 *)
+ForegroundAskStaysForeground ==
   \A c \in Calls : wait[c] = "askFg" => relation[c] = "fg"
 
 (* 交给消费者的：占位只给后台、至多一份；final 恰好一份，只在收场之后 *)

@@ -63,6 +63,7 @@ export function createTestModelDependencies<P>(options: TestModelDependenciesOpt
       },
       resources: scripted.resources,
       clock: clock.clock,
+      prepareAttempts: 3,
       ...overrides,
     })
   const send = createSender()

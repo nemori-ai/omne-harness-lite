@@ -10,13 +10,14 @@ import {
   type SessionDirectoryOperation,
   type SessionExecutionRow,
 } from '@omne-harness/session-storage-sql'
-import type {
-  DomainRef,
-  JsonValue,
-  ReadOptions,
-  SessionDomainLookup,
-  SqlStorage,
-  TenantDomainLookup,
+import {
+  commitAnswer,
+  type DomainRef,
+  type JsonValue,
+  type ReadOptions,
+  type SessionDomainLookup,
+  type SqlStorage,
+  type TenantDomainLookup,
 } from '@omne-harness/sql-contract'
 
 import { createRecovery } from './directory-recovery.ts'
@@ -223,9 +224,11 @@ export function createDirectoryReconciler(
           manifestDigest: options.combination.manifestDigest,
           commands: [{ participant: SESSION_DIRECTORY, facts: { kind: 'projection', ops } }],
         })
-        if (result.kind === 'committed') return true
-        if (result.kind !== 'unknown') {
-          options.warn(`session directory reconcile: the repair did not land (${result.kind})`)
+        const answer = commitAnswer(result)
+        if (answer.kind === 'settled' && answer.receipt.kind === 'committed') return true
+        if (answer.kind !== 'unknown') {
+          const why = answer.kind === 'settled' ? answer.receipt.kind : answer.said
+          options.warn(`session directory reconcile: the repair did not land (${why})`)
           return false
         }
       } catch (error) {

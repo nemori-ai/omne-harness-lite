@@ -112,6 +112,7 @@ export const TEST_CONSTRUCTION = Object.freeze({
   Models: { resultMaxBytes: 4096 },
   Usage: { resultMaxBytes: 4096 },
   Goal: { resultMaxBytes: 4096 },
+  LongRun: { resultMaxBytes: 4096 },
   SwitchWorkspace: { resultMaxBytes: 4096 },
   Workspace: { resultMaxBytes: 4096 },
   IsolatedCopies: { resultMaxBytes: 4096 },

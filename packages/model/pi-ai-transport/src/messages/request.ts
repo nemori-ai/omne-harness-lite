@@ -292,7 +292,7 @@ export function planMessages(
 /** The marks of the request continued that are live and that this request still begins with. */
 function beliefOf(body: JsonValue, continued: ContinuedMarks | undefined): MarkBelief | null {
   if (continued === undefined) return null
-  const wire = wireBlocks(body)
+  const wire = wireBlocks(body, 0)
   if (wire === null) return null
   const { prefix, live } = continued
   return {
@@ -315,6 +315,7 @@ export function encodeMessages(
 ): Outcome<
   Readonly<{
     body: JsonValue
+    systemMessages: number
     representation: Materialized
     diagnostics: readonly ProviderDiagnostic[]
     replayPrefix: string
@@ -357,6 +358,7 @@ export function encodeMessages(
   return {
     ok: {
       ...encoded.ok,
+      systemMessages: 0,
       diagnostics: projection.ok.diagnostics.map(item => ({
         kind: 'replay-omitted',
         message: item.message,

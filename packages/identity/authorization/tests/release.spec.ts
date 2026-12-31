@@ -227,6 +227,22 @@ describe('a gate whose ceiling is ask: skipping the ask is asking a person (å…³å
     })
   })
 
+  it('where nobody can be asked, a gate with ceiling ask refuses and says so; skipping still releases at one without', () => {
+    const nobody = {
+      ...read('skip-ask'),
+      policy: { onAsk: 'skip-ask', denial: 'nobody-to-ask' },
+    } as const
+    expect(decideRelease({ ...facts(required, nobody), ceiling: 'ask' })).toEqual({
+      kind: 'refuse',
+      reason: 'nobody-to-ask',
+      basis,
+    })
+    expect(decideRelease(facts(required, nobody))).toMatchObject({
+      kind: 'release',
+      by: 'skip-ask',
+    })
+  })
+
   it('a grant for the session does not release at a gate with ceiling ask: the person is asked for this very action', () => {
     const granted = read('ask-human', { sessionGrant: { basis: '7', source: GRANT } })
     expect(decideRelease({ ...facts(required, granted), ceiling: 'ask' })).toEqual({

@@ -25,6 +25,8 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import { succeed } from '@omne-harness/operation-result'
 import { CONFIG, T1, T2, digestOf, fakeImage, holder, png, tenantText, wav } from './world.ts'
 
+const cordisEntry = await import('@omne-harness/media/cordis')
+
 class Index extends MediaIndexService {
   private readonly port = createMemoryMediaIndex()
   readonly insertUploading = this.port.insertUploading
@@ -158,8 +160,8 @@ const tenantEngine = (name: string, engine: ConverterEngine, tenant: TenantId) =
 })
 
 describe('the media entry for Cordis', () => {
-  it('exports the custody plugin only', async () => {
-    const cordis = (await import('@omne-harness/media/cordis')) as Record<string, unknown>
+  it('exports the custody plugin only', () => {
+    const cordis = cordisEntry as Record<string, unknown>
     expect(Object.keys(cordis).sort()).toEqual(['createMediaPlugin'])
   })
 

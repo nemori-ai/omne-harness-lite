@@ -95,7 +95,7 @@ describe('OmneExtensions on the release tree', () => {
             frames.push(next.value)
           }
         })()
-        await until(() => frames.length >= 1, 'the first frame', 10_000)
+        await until(() => frames.length >= 1, 'the first frame')
         const wantedNames = async () => {
           const listed = await plugins['list-wanted']({ tenant, side: 'client' })
           if (listed.outcome !== 'succeeded') throw new Error(JSON.stringify(listed))
@@ -135,7 +135,7 @@ describe('OmneExtensions on the release tree', () => {
         )
         expect(first).toContain('Clients: 1 connected.')
 
-        await until(() => frames.length >= 2, 'a frame after the agent published', 15_000)
+        await until(() => frames.length >= 2, 'a frame after the agent published')
         const [held] = await wantedNames()
         expect(held?.name).toBe('tidy')
         expect(JSON.parse(held!.manifest)).toEqual(JSON.parse(manifest('green')))
@@ -230,14 +230,10 @@ describe('OmneExtensions on the release tree', () => {
         )
         expect(readFileSync(join(elsewhere, 'work/tidy/plugin.json'), 'utf8')).toBe(TEAL)
         expect(edited).toMatch(/"id":"op-publish-2".*"changed":true/u)
-        await until(
-          async () => {
-            const [now] = await wantedNames()
-            return now !== undefined && now.version !== held!.version
-          },
-          'the client to be told of the new version',
-          15_000,
-        )
+        await until(async () => {
+          const [now] = await wantedNames()
+          return now !== undefined && now.version !== held!.version
+        }, 'the client to be told of the new version')
         expect(JSON.parse((await wantedNames())[0]!.manifest)).toEqual(JSON.parse(TEAL))
 
         // Every category of the release answers list, and one held in each of two of them answers show.
@@ -273,7 +269,7 @@ describe('OmneExtensions on the release tree', () => {
         expect(off).toContain('done OmneExtensions disable')
         expect(off).toMatch(/plugin tidy\s+sha256:[0-9a-f]{64}\s+disabled/u)
         expect(off).toMatch(/\[not in effect\]\s+it is disabled/u)
-        await until(async () => (await wantedNames()).length === 0, 'the client to be told', 15_000)
+        await until(async () => (await wantedNames()).length === 0, 'the client to be told')
 
         const back = await ask(
           [extensions('enable', { id: 'op-enable-1', ...TIDY })],
@@ -286,7 +282,7 @@ describe('OmneExtensions on the release tree', () => {
         expect(back).not.toContain('done OmneExtensions show')
         expect(back).toMatch(/holds no|not held/u)
         expect(back).toContain('plugin')
-        await until(async () => (await wantedNames()).length === 0, 'nothing wanted', 15_000)
+        await until(async () => (await wantedNames()).length === 0, 'nothing wanted')
 
         const outside = await ask([extensions('impact', { category: 'plugin', dir: '../outside' })])
         expect(outside).not.toContain('done OmneExtensions impact')

@@ -73,13 +73,11 @@ describe('Ask on the release tree puts its cards before a person and parks its c
         expect(moments[0]).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
         expect(await world.cards({})).toEqual(asked)
 
-        let tool = toolRecords(world.storageRoot)
-        for (
-          const end = Date.now() + 30_000;
-          Date.now() < end && !tool.stages.includes('parked');
-          await sleep(250)
+        const tool = await pollUntil(
+          'the call to be parked',
+          () => toolRecords(world.storageRoot),
+          records => records.stages.includes('parked'),
         )
-          tool = toolRecords(world.storageRoot)
         expect(tool.phases).toEqual(['suspended'])
         expect(tool.stages).toEqual(['parked'])
 
@@ -134,13 +132,11 @@ describe('Ask on the release tree puts its cards before a person and parks its c
           'force',
         ])
         expect(cancelled.status, cancelled.stdout).toBe(0)
-        for (
-          const end = Date.now() + 60_000;
-          Date.now() < end &&
-          !(await historyOf(world, session)).some(e => e.kind === 'run.terminal');
-          await sleep(250)
-        );
-        expect((await historyOf(world, session)).some(e => e.kind === 'run.terminal')).toBe(true)
+        await pollUntil(
+          'the cancelled run to end',
+          () => historyOf(world, session),
+          entries => entries.some(entry => entry.kind === 'run.terminal'),
+        )
         expect(unsettledExecutions(world.storageRoot, session)).toBe(1)
         const at = await world.hitl.host?.tenant(savedTenant(world.home))
         if (at?.kind !== 'ready') throw new Error('no HITL application')
@@ -152,8 +148,11 @@ describe('Ask on the release tree puts its cards before a person and parks its c
           return answer
         }
         release?.()
-        for (const end = Date.now() + 30_000; Date.now() < end && answers.length === 0;)
-          await sleep(100)
+        await pollUntil(
+          'the held request to be answered',
+          () => answers,
+          given => given.length > 0,
+        )
 
         expect(registered).toMatchObject([{ kind: 'conflict', reason: 'guard-rejected' }])
         expect(answers[0]).toMatchObject({ failure: { kind: 'conflict' } })
@@ -216,7 +215,7 @@ describe('Ask has no gate', () => {
       const run = JSON.stringify({
         command: 'execute',
         intent: 'run the build',
-        params: { script: 'echo built' },
+        params: { script: 'echo built', outside: 'host' },
       })
       const script = toolCallsByRequest(asked => {
         if (asked.last?.from === 'person' && asked.mentions(MAY_I))
@@ -254,7 +253,11 @@ describe('Ask has no gate', () => {
           value => value.some(item => item.card.question.kind === 'release'),
         )
         expect(released.map(item => item.card.question)).toMatchObject([
-          { kind: 'release', target: { tool: 'Shell', command: 'execute' }, gateTitle: '执行' },
+          {
+            kind: 'release',
+            target: { tool: 'Shell', command: 'execute' },
+            gateTitle: '在宿主机上执行',
+          },
         ])
         expect(toolCalls(world.storageRoot).filter(row => row.tool === 'Shell')).toEqual([])
       })

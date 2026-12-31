@@ -274,6 +274,7 @@ export type BindingView = Readonly<{
   pub: number
   ord: number
   unbound?: DurableEvidence
+  reboundAfter?: DurableEvidence
 }>
 
 export type ExclusionEntry = Readonly<{

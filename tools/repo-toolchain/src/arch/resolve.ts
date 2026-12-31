@@ -1,7 +1,7 @@
 import { posix } from 'node:path'
 import ts from '@typescript/typescript6'
 import { isTestPath, type SourceFile } from '../core/rule.ts'
-import { syntaxOf } from '../core/syntax.ts'
+import { parseSyntax } from '../core/syntax.ts'
 import { ownerOf } from '../core/workspace.ts'
 import type { Member } from '../deps/graph.ts'
 import type { Site, Snapshot } from './actual-model.ts'
@@ -204,7 +204,7 @@ export class StaticResolver {
         if (text === undefined) return undefined
         let tree = syntax.get(path)
         if (tree === undefined) {
-          tree = syntaxOf({ path, text })
+          tree = parseSyntax({ path, text })
           syntax.set(path, tree)
         }
         return tree

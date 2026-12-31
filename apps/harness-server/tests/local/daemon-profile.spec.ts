@@ -1,13 +1,14 @@
 // @module-tag slow
 import { randomBytes } from 'node:crypto'
-import { spawn, spawnSync } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { connect } from 'node:net'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism, totalmem } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, describe, expect, it, onTestFinished } from 'vitest'
+import { afterAll, describe, expect, it, onTestFailed, onTestFinished } from 'vitest'
 import { cliBin, freePort, operatorLayer, serverBin } from '../r9/support.ts'
 import { defaultWorkers } from '../../src/workers.ts'
+import { pollUntil } from '../support/poll.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const memberDir = new URL('../..', import.meta.url).pathname
@@ -37,6 +38,14 @@ function envFor(serverHome: string): NodeJS.ProcessEnv {
 }
 
 type Outcome = { code: number | null; stdout: string; stderr: string }
+
+/** The test's own timeout is the only bound of a daemon: a test that is over ends it, a failed one prints its records. */
+function endsWithTest(child: ChildProcess, stdout: () => string): void {
+  onTestFinished(() => {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+  })
+  onTestFailed(() => void process.stderr.write(stdout()))
+}
 
 function run(
   bin: string,
@@ -80,7 +89,7 @@ function serve(
     let stderr = ''
     let started = false
     let duringError: unknown
-    const timer = setTimeout(() => child.kill('SIGKILL'), 120_000)
+    endsWithTest(child, () => stdout)
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       stdout += chunk
       if (
@@ -98,7 +107,6 @@ function serve(
     })
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk))
     child.on('close', code => {
-      clearTimeout(timer)
       resolve({ code, stdout, stderr, ...(duringError === undefined ? {} : { duringError }) })
     })
   })
@@ -196,9 +204,8 @@ describe('the daemon profile', () => {
         .then(() => askControl(join(home, 'state'), { op: 'stop' }))
         .then(lines => (reply = lines))
     })
-    const timer = setTimeout(() => child.kill('SIGKILL'), 120_000)
+    endsWithTest(child, () => stdout)
     const code = await new Promise<number | null>(resolve => child.on('close', resolve))
-    clearTimeout(timer)
     expect(passedOn.at(-1)).toMatchObject({ kind: 'result', outcome: 'refused' })
     expect(passedOn.at(-1)?.['reason']).not.toBeUndefined()
     expect(reply).toEqual([{ kind: 'result', outcome: 'stopping' }])
@@ -251,9 +258,8 @@ describe('the daemon profile', () => {
           .then(() => askControl(join(home, 'state'), { op: 'stop' }))
       }
     })
-    const timer = setTimeout(() => child.kill('SIGKILL'), 120_000)
+    endsWithTest(child, () => stdout)
     const code = await new Promise<number | null>(resolve => child.on('close', resolve))
-    clearTimeout(timer)
     expect(records(stdout).filter(r => r['kind'] === 'child-exited')).toEqual([
       { kind: 'child-exited', role: 'worker', slot: 1, code: null, signal: 'SIGKILL' },
     ])
@@ -308,24 +314,25 @@ describe('the daemon profile', () => {
     onTestFinished(() => {
       for (const each of childrenOf(child.pid))
         if (alive(each.pid)) process.kill(each.pid, 'SIGKILL')
-      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
     })
     let stdout = ''
+    endsWithTest(child, () => stdout)
     child.stderr.setEncoding('utf8').on('data', () => undefined)
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk))
     const up = () =>
       records(stdout).some(r => r['kind'] === 'startup-result' && r['profile'] === 'daemon')
-    for (let tries = 0; tries < 600 && !up(); tries += 1)
-      await new Promise(done => setTimeout(done, 100))
-    expect(up()).toBe(true)
+    await pollUntil('the daemon is up', up, Boolean)
     const children = childrenOf(child.pid)
     expect(children.map(each => each.role).sort()).toEqual(['storage', 'worker'])
+    onTestFinished(() => {
+      for (const each of children) if (alive(each.pid)) process.kill(each.pid, 'SIGKILL')
+    })
     child.kill('SIGKILL')
-    for (let tries = 0; tries < 300 && children.some(each => alive(each.pid)); tries += 1)
-      await new Promise(done => setTimeout(done, 100))
-    const left = children.filter(each => alive(each.pid))
-    for (const each of left) process.kill(each.pid, 'SIGKILL')
-    expect(left.map(each => each.role)).toEqual([])
+    await pollUntil(
+      'the children are gone',
+      () => children.filter(each => alive(each.pid)),
+      left => left.length === 0,
+    )
   }, 180_000)
 
   it('may run as many workers as the machine holds when the distribution names none, starts the first only, and tells its children that count', async () => {

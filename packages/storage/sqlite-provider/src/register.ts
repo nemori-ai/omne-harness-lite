@@ -11,7 +11,7 @@ import { type Core, sameScope } from './core.ts'
 import type { Acquired } from './admission.ts'
 import type { Granted } from './waiting.ts'
 import type { OpenOutcome, ReadyDomain } from './domains.ts'
-import { DOMAIN_BYTES, decodeScope, isDigest, isName } from './fields.ts'
+import { DOMAIN_BYTES, decodeScope, isDigest, isName, refusedText } from './fields.ts'
 import type { RegisterBatchReply, RegisterReply, RegistrationSpec } from './worker/protocol.ts'
 import { observeReply, WorkerExited } from './writer-client.ts'
 
@@ -107,6 +107,10 @@ function resolveEnsureFailure(item: BatchItem, outcome: OpenOutcome): boolean {
     item.resolve({ kind: 'unknown', diagnostic: outcome.diagnostic })
     return true
   }
+  if (outcome.kind === 'quarantined') {
+    item.resolve({ kind: 'rejected', reason: 'domain_quarantined' })
+    return true
+  }
   if (outcome.kind !== 'ready') {
     item.resolve({ kind: 'rejected', reason: 'domain_unavailable' })
     return true
@@ -138,6 +142,11 @@ async function prepareBatch(
   let entry: ReadyDomain | null = null
   const active: BatchItem[] = []
   for (const item of items) {
+    // What a system domain keeps rests on facts other owners answered; asked before a new one is made.
+    if (item.spec.scope.kind === 'system' && core.durability.anyBroken() !== null) {
+      item.resolve({ kind: 'rejected', reason: 'domain_quarantined' })
+      continue
+    }
     const outcome = await core.domains.ensure(domain, item.spec)
     if (resolveEnsureFailure(item, outcome)) continue
     if (outcome.kind !== 'ready') continue
@@ -327,7 +336,7 @@ export function createRegister(core: Core): SqlStorage['registerCombination'] {
     const rejection = (reason: RegisterRejectReason): RegisterResultV2 => ({
       kind: 'rejected_before_accept',
       reason,
-      diagnostic: core.diagnostic(reason),
+      diagnostic: core.diagnostic(refusedText(reason)),
     })
     const judged = judge(core, input)
     if (judged.kind === 'rejected') return rejection(judged.reason)

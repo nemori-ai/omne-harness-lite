@@ -1,11 +1,15 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { runProtocolCell, type Cell, type CellOutcome, type Verdict } from './cell.ts'
+import {
+  CELL_BUDGET_MS,
+  runProtocolCell,
+  type Cell,
+  type CellOutcome,
+  type Verdict,
+} from './cell.ts'
 import { cells } from './cells.ts'
 import { expectations, type Expectation } from './expectations.ts'
-
-export const CELL_BUDGET_MS = 420_000
 
 export type Row = CellOutcome &
   Readonly<{

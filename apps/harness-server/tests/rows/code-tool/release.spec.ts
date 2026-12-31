@@ -24,19 +24,19 @@ const PROGRAMS: Readonly<Record<string, string>> = {
     'return { total: a.text.length + b.text.length, first: a.text.slice(0, 5) }',
   ].join('\n'),
   twice: [
-    'const first = await Shell.execute({ script: "echo one-done" })',
+    'const first = await Shell.execute({ script: "echo one-done", outside: "host" })',
     'let second',
-    'try { second = (await Shell.execute({ script: "echo one-done" })).stdout }',
+    'try { second = (await Shell.execute({ script: "echo one-done", outside: "host" })).stdout }',
     'catch (error) { second = "refused:" + error.kind + ":" + error.effect }',
     'return { first: first.stdout.trim(), second }',
   ].join('\n'),
   refused: [
-    'try { await Shell.execute({ script: "echo never-done" }); return "ran" }',
+    'try { await Shell.execute({ script: "echo never-done", outside: "host" }); return "ran" }',
     'catch (error) { return { kind: error.kind, tool: error.tool, command: error.command, effect: error.effect } }',
   ].join('\n'),
   together: [
     'const [held, read] = await Promise.all([',
-    '  Shell.execute({ script: "echo held-done" }),',
+    '  Shell.execute({ script: "echo held-done", outside: "host" }),',
     '  Files.read({ path: "a.txt" }),',
     '])',
     'return { held: held.stdout.trim(), read: read.text }',
@@ -159,7 +159,7 @@ type Child = Readonly<{
 }>
 
 /** What `tool/v1` answers for the positions under one call. */
-async function childrenOf(tree: ReleaseTree, reference: string) {
+async function askChildrenOf(tree: ReleaseTree, reference: string) {
   const response = await fetch(
     `http://127.0.0.1:${String(tree.port)}/api/tool/v1/list-call-children`,
     {
@@ -176,6 +176,14 @@ async function childrenOf(tree: ReleaseTree, reference: string) {
   const json = (await response.json()) as { outcome: string; body?: { items?: Child[] } }
   return { outcome: json.outcome, items: json.body?.items ?? [] }
 }
+
+/** The same once its basis can be read: `basis-unavailable` says no more than that it cannot be told now. */
+const childrenOf = (tree: ReleaseTree, reference: string) =>
+  pollUntil(
+    'the positions under the call to be readable',
+    () => askChildrenOf(tree, reference),
+    ({ outcome }) => outcome !== 'basis-unavailable',
+  )
 
 const codeReference = (tree: ReleaseTree): string => {
   const [reference] = toolCallReferences(tree.storageRoot, 'Code')

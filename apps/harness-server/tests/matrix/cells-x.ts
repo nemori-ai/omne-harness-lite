@@ -1,6 +1,5 @@
 import { gate } from '../support/matrix/provider-stub.ts'
 import {
-  TURN_MS,
   idleHealth,
   bystander,
   bystanderUnchanged,
@@ -11,13 +10,7 @@ import {
   wentOnInANewCall,
   type Cell,
 } from './cell.ts'
-import {
-  RECOVERY_MS,
-  chatAgain,
-  historyMatches,
-  interruptedCommand,
-  toolRunning,
-} from './cells-g.ts'
+import { chatAgain, historyMatches, interruptedCommand, toolRunning } from './cells-g.ts'
 
 export const xCells: readonly Cell[] = [
   {
@@ -80,7 +73,6 @@ export const xCells: readonly Cell[] = [
         session,
         'first run terminal',
         entry => entry.terminals.length === 1,
-        TURN_MS,
       )
       await tools.env.restart('kill')
       const after = tools.log(session)
@@ -113,7 +105,7 @@ export const xCells: readonly Cell[] = [
       await client.send(session, 'x health')
       await waitArrivals(tools, 1, 'model call in flight')
       await tools.env.restart('kill')
-      const log = await tools.waitLog(session, 'run terminal after the kill', settled, RECOVERY_MS)
+      const log = await tools.waitLog(session, 'run terminal after the kill', settled)
       tools.check(
         'o3 the run ended after the kill',
         log !== null && settled(log),

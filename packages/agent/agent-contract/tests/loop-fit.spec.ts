@@ -5,6 +5,7 @@ import {
   definitionLoopStanding,
   loopFit,
   loopGraphNeeds,
+  loopLackMayPass,
   loopLackText,
   loopNeeds,
   withLoopFacts,
@@ -49,7 +50,7 @@ describe('what a loop asks of the definition it runs for', () => {
     expect(loopNeeds(graphOf(graph), LOOP_DEFINITION_CATALOG)).toEqual(NOTHING)
   })
 
-  it('a node that calls a model by its name asks for a model of its kind: chat, decide and generate each their own (C207)', () => {
+  it('a node that calls a model by its name asks for a model of its kind: each its own (C207)', () => {
     const calling = (node: Record<string, unknown>) => {
       const graph = fanning()
       const read = graph['nodes']['each']['body']['nodes']['read']
@@ -87,6 +88,18 @@ describe('what a loop asks of the definition it runs for', () => {
     expect(
       calling({ kind: 'generate', model: "'g'", parameters: '{}', outcomes: ['made', ...ends] }),
     ).toEqual({ ...NOTHING, modelKinds: ['generation'] })
+    expect(
+      calling({ kind: 'embed', model: "'e'", items: '[]', outcomes: ['placed', ...ends] }),
+    ).toEqual({ ...NOTHING, modelKinds: ['embedding'] })
+    expect(
+      calling({
+        kind: 'rerank',
+        model: "'r'",
+        query: "'q'",
+        documents: '[]',
+        outcomes: ['ranked', ...ends],
+      }),
+    ).toEqual({ ...NOTHING, modelKinds: ['rerank'] })
   })
 
   it('an agent node that spawns asks for no definition; one that writes its model asks for a chat model (C106)', () => {
@@ -439,6 +452,27 @@ describe('how a definition stands to loops by what it writes', () => {
         { what: 'model-kind', kind: 'decisions' },
       ],
     })
+  })
+})
+
+describe('whether what is missing may be there later with nothing changed', () => {
+  const tool = { what: 'tool', name: 'mcp__notes__find' } as const
+  it.each([
+    [
+      'a tool, where the definition has `Tools`: a source that starts again lists it later',
+      tool,
+      ['Tools'],
+      true,
+    ],
+    [
+      'a tool, where the definition has not: what a definition writes stays',
+      tool,
+      ['Agents'],
+      false,
+    ],
+    ['anything else', { what: 'definition', name: 'helper' }, ['Tools'], false],
+  ] as const)('%s', (_case, lack, tools, may) => {
+    expect(loopLackMayPass(lack, { tools })).toBe(may)
   })
 })
 

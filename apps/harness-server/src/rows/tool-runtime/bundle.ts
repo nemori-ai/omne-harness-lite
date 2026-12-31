@@ -2,6 +2,7 @@ import { defaultResultPolicy } from '@omne-harness/tool-contract/provider'
 import { PROGRAM_PARENTS } from '../../entry/tool-program-requests.ts'
 import { TOOL_READ_ARGUMENTS } from '../../entry/tool-read-budget.ts'
 import { releaseCatalogViewOf } from '../tool-bindings/catalog-view.ts'
+import { toolPlacesOf } from './tool-places.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { createRecoveryAccess } from '@omne-harness/execution-environment-contract'
 import { isHeldNow } from '../tool-host/held-now.ts'
@@ -28,6 +29,7 @@ import {
 import { createReleaseToolIdentity, releasePrincipalCodec } from './access.ts'
 import { toolCrossing } from './crossing.ts'
 import { REPLY_CAPACITY_BYTES } from '../../reply-limits.ts'
+import { connectStandingIn } from './connect-standing.ts'
 import { slotStandings } from '../../slot-standing.ts'
 import { filesTouchedBySession } from './files-touched.ts'
 import { seenFilesOf } from './seen-files.ts'
@@ -35,6 +37,7 @@ import { sessionWorkOf } from './session-work.ts'
 import type { ToolRuntimeConfig } from './config.ts'
 import { callSettledIn } from '../workspace/file-news.ts'
 import { toolChangesKept } from '../workspace/tool-changes.ts'
+import { sessionActionStandingKey } from '../authorization/action-standing.ts'
 import { standingSourcesOf } from './call-standing.ts'
 import { createReleaseEnvironment } from './environment.ts'
 import { createVideoReader } from '@omne-harness/media-adapters'
@@ -156,6 +159,9 @@ function inputFor(
     ...standingSourcesOf(root),
     commitAttempts: config.configuration.ledgerCommitAttempts,
     schemaProvider: () => holder.schemaProvider,
+    places: toolPlacesOf(root),
+    standing: () => root.get(sessionActionStandingKey, false),
+    connects: connectStandingIn(root),
     warn: text => root.logger('tool-runtime').warn(text),
     settledIn: instance => callSettledIn(root, instance),
   })

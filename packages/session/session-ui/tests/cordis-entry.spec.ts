@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('Cordis 入口给出界面模块与读法的小模块、跳到对话页的对象写法、三个位置标识、九个拓展点与它们的名字、交模型、工作区与 DRB 列表的三个口、挑一个会话的口、读一个会话此刻在哪里工作的口、在预览里打开一个文件的口、交回附件的口、给别的模块写输入框的口、哪几轮已经结束的口、点名侧边页签的口、读法的口和来源', async () => {
-  const cordis = (await import('@omne-harness/session-ui/cordis')) as Record<string, unknown>
+const cordisEntry = await import('@omne-harness/session-ui/cordis')
+
+it('Cordis 入口给出界面模块与读法的小模块、跳到对话页的对象写法、三个位置标识、十一个拓展点与它们的名字、交模型、工作区与 DRB 列表的三个口、挑一个会话的口、读一个会话此刻在哪里工作的口、在预览里打开一个文件的口、交回附件的口、给别的模块写输入框的口、哪几轮已经结束的口、建成了新会话的口、点名侧边页签的口、读法的口和来源', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
     'CONVERSATION_PAGE',
     'RESULT_VIEW_BLOCK',
@@ -28,6 +30,7 @@ it('Cordis 入口给出界面模块与读法的小模块、跳到对话页的对
     'sessionDoingKey',
     'sessionMentionOpen',
     'sessionModelChoiceKey',
+    'sessionNewChoices',
     'sessionOpeningKey',
     'sessionParts',
     'sessionPickerKey',
@@ -44,6 +47,8 @@ it('Cordis 入口给出界面模块与读法的小模块、跳到对话页的对
     'sessionStatus',
     'sessionToolCall',
     'sessionUiModule',
+    'sessionVerbs',
+    'sessionsCreatedKey',
   ])
   expect(cordis['sessionReadsSourceKey']).toBe('session.block-reads-source')
   expect(cordis['sessionRunsEndedKey']).toBe('session.runs-ended')

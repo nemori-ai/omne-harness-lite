@@ -251,6 +251,7 @@ export type TransportDispatch = Readonly<{
 export type JobAnswer<F = TransportFact> =
   | Readonly<{ kind: 'running' }>
   | Readonly<{ kind: 'finished'; facts: AsyncIterable<F> }>
+  | Readonly<{ kind: 'unkept'; diagnostic: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 export type JobCancelAnswer = 'requested' | 'unsupported' | 'unavailable'
 export type JobDropAnswer = 'dropped' | 'unsupported' | 'unavailable'

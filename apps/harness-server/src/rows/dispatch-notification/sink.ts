@@ -70,11 +70,12 @@ export function dispatchEvent(dispatch: Dispatch, place: string | null = null): 
         ? { type: 'failed', title: '失败了', body: withChanges(dispatch, bodyOf(dispatch.failure)) }
         : null
   if (ended === null) return null
+  const type = dispatch.isInnerStep ? `step-${ended.type}` : ended.type
   return {
     tenant: dispatch.tenant,
     source: DISPATCH_REPORTS.name,
-    eventId: `${dispatch.id}:${ended.type}`,
-    type: ended.type,
+    eventId: `${dispatch.id}:${type}`,
+    type,
     subject: dispatch.agent,
     place,
     at: dispatch.changedAt,

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { JsonValue } from '@omne-harness/sql-contract'
+import type { CommitResultV2, JsonValue } from '@omne-harness/sql-contract'
 import type {
   ToolBodyChunk,
   ToolBodyDeleteAnswer,
@@ -13,10 +13,10 @@ import type {
   ToolBodyRef,
   ToolBodySealAnswer,
   ToolBodyStore,
-  ToolBodyStoreUnavailable,
   ToolInstantClock,
 } from '@omne-harness/tool-contract/provider'
 import { verifyBodyPermit } from '@omne-harness/tool-contract/provider'
+import { notWritten, unavailable, type NotWritten } from './ledger-wire.ts'
 import type { SqlToolStorageOptions } from './options.ts'
 import { requestOf, resolveTenant, type Resolution } from './tenant.ts'
 import type { BodyAddress, BodyFacts, StopBasis } from './worker/facts.ts'
@@ -31,13 +31,6 @@ export type SqlToolBodyStoreOptions = SqlToolStorageOptions &
 
 export type SqlToolBodyStore = ToolBodyStore & Readonly<{ durability: 'durable' }>
 
-const unavailable = (diagnostic: string): ToolBodyStoreUnavailable => ({
-  kind: 'unavailable',
-  diagnostic,
-})
-
-type CommitAnswer = Awaited<ReturnType<SqlToolStorageOptions['storage']['commit']>>
-
 function stopOf(basis: JsonValue): StopBasis | null {
   if (!isObject(basis)) return null
   if (basis['reason'] === 'body-conflict') return { reason: 'body-conflict' }
@@ -49,34 +42,20 @@ function stopOf(basis: JsonValue): StopBasis | null {
 type Outcome =
   | Readonly<{ kind: 'landed' }>
   | Readonly<{ kind: 'stopped'; basis: StopBasis }>
-  | ToolBodyStoreUnavailable
+  | NotWritten
 
-function rolledBackOutcome(answer: Extract<CommitAnswer, { kind: 'rolled_back' }>, what: string) {
-  const reply = answer.responses[answer.responses.length - 1]?.reply
+function outcomeOf(result: CommitResultV2, what: string): Outcome {
+  const reply =
+    result.kind === 'rolled_back' ? result.responses[result.responses.length - 1]?.reply : undefined
   const basis = reply?.kind === 'conflict' ? stopOf(reply.basis) : null
-  if (basis !== null) return { kind: 'stopped', basis } as const
-  const why = reply?.kind === 'failed' ? reply.category : (reply?.kind ?? 'no reply')
-  return unavailable(`${what} rolled back: ${why}`)
+  if (basis !== null) return { kind: 'stopped', basis }
+  return notWritten(result, what) ?? { kind: 'landed' }
 }
 
-function outcomeOf(answer: CommitAnswer, what: string): Outcome {
-  switch (answer.kind) {
-    case 'committed':
-      return { kind: 'landed' }
-    case 'rolled_back':
-      return rolledBackOutcome(answer, what)
-    case 'unknown':
-      return unavailable(`${what}: ${answer.diagnostic ?? 'unknown'}`)
-    case 'identity_conflict':
-      return unavailable(`${what}: the operation key was already used`)
-    case 'rejected_before_accept':
-      return unavailable(`${what} rejected: ${answer.reason}`)
-    default: {
-      const exhaustive: never = answer
-      return exhaustive
-    }
-  }
-}
+const strayStop = (what: string, basis: StopBasis): NotWritten => ({
+  kind: 'rejected',
+  reason: `${what} stopped: ${basis.reason}`,
+})
 
 function manifestRowOf(value: JsonValue | undefined): ToolBodyManifest | null {
   if (!isObject(value)) return null
@@ -142,10 +121,10 @@ export function createSqlToolBodyStore(options: SqlToolBodyStoreOptions): SqlToo
       'body put',
     )
     if (outcome.kind === 'landed') return { kind: 'kept' }
-    if (outcome.kind === 'unavailable') return outcome
+    if (outcome.kind !== 'stopped') return outcome
     return outcome.basis.reason === 'body-conflict'
       ? { kind: 'conflict' }
-      : unavailable(`body put stopped: ${outcome.basis.reason}`)
+      : strayStop('body put', outcome.basis)
   }
 
   const seal = async (
@@ -160,14 +139,14 @@ export function createSqlToolBodyStore(options: SqlToolBodyStoreOptions): SqlToo
       'body seal',
     )
     if (outcome.kind === 'landed') return { kind: 'sealed' }
-    if (outcome.kind === 'unavailable') return outcome
+    if (outcome.kind !== 'stopped') return outcome
     switch (outcome.basis.reason) {
       case 'body-conflict':
         return { kind: 'conflict' }
       case 'body-not-ready':
         return { kind: 'not-ready', diagnostic: outcome.basis.diagnostic }
       default:
-        return unavailable(`body seal stopped: ${outcome.basis.reason}`)
+        return strayStop('body seal', outcome.basis)
     }
   }
 
@@ -222,9 +201,7 @@ export function createSqlToolBodyStore(options: SqlToolBodyStoreOptions): SqlToo
       'body delete',
     )
     if (outcome.kind === 'landed') return { kind: 'deleted' }
-    return outcome.kind === 'unavailable'
-      ? outcome
-      : unavailable(`body delete stopped: ${outcome.basis.reason}`)
+    return outcome.kind === 'stopped' ? strayStop('body delete', outcome.basis) : outcome
   }
 
   return { durability: 'durable', put, seal, read, readOpen, delete: remove }

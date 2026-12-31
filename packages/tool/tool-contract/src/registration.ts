@@ -27,6 +27,7 @@ import {
   commandModalities,
   commandName,
   callConditions,
+  connects,
   commandRelease,
   programAccess,
   commandSummary,
@@ -332,18 +333,19 @@ export function defineFunctionTool<E, B extends ContentBlock>(
     conditions?: ToolCallConditions
     program?: ToolProgramAccess
     readOnly?: boolean
+    connects?: readonly string[]
   }>,
 ): Outcome<ToolImplementation<E, B>, Rejection> {
   const checked = judgeUnknown(
     record(
       { implementation: implementationDeclaration, operation: operationHandle },
-      { conditions: callConditions, program: programAccess, readOnly: bool },
+      { conditions: callConditions, program: programAccess, readOnly: bool, connects },
     ),
     input,
     'input',
   )
   if ('failure' in checked) return checked
-  const { implementation, operation, conditions, program, readOnly } = checked.ok
+  const { implementation, operation, conditions, program, readOnly, connects: to } = checked.ok
   if (operation.parameters.kind !== 'declared')
     return reject('operation.parameters.kind', 'executor-owned')
   if (operation.releaseTarget !== undefined)
@@ -356,6 +358,7 @@ export function defineFunctionTool<E, B extends ContentBlock>(
     ...(conditions === undefined ? {} : { conditions }),
     ...(program === undefined ? {} : { program }),
     ...(readOnly === undefined ? {} : { readOnly }),
+    ...(to === undefined ? {} : { connects: to }),
   } as const
   return implement(implementation, shape, { kind: 'function', operation })
 }
@@ -363,7 +366,10 @@ export function defineFunctionTool<E, B extends ContentBlock>(
 const commandEntry = record(
   { summary: commandSummary, operation: operationHandle },
   {
-    background: record({ unless: list(filled) }, { start: literal('launch') }),
+    background: record(
+      { unless: list(filled) },
+      { start: literal('launch'), afterMs: positiveSafeInteger },
+    ),
     program: programAccess,
     release: commandRelease,
     modalities: commandModalities,

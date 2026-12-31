@@ -1,10 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('exports the three usage services and their keys', async () => {
-  const cordis = (await import('@omne-harness/usage-cordis-contract/cordis')) as Record<
-    string,
-    unknown
-  >
+const cordisEntry = await import('@omne-harness/usage-cordis-contract/cordis')
+
+it('exports the three usage services and their keys', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
     'USAGE_SOURCES_POINT',
     'UsageService',

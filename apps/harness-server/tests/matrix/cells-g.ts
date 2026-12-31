@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { gate } from '../support/matrix/provider-stub.ts'
 import type { ProtocolDriver } from '../support/matrix/protocol-driver.ts'
 import {
-  TURN_MS,
   idleHealth,
   bystander,
   bystanderUnchanged,
@@ -18,27 +17,18 @@ import {
   type CellTools,
 } from './cell.ts'
 
-export const RECOVERY_MS = 60_000
 const WAITING_TENANTS = 8
 
 export function lines(file: string): number {
   return existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).length : 0
 }
 
-export async function waitFile(
-  tools: CellTools,
-  file: string,
-  timeoutMs: number,
-): Promise<boolean> {
-  const until = Date.now() + timeoutMs
-  while (!existsSync(file)) {
-    if (Date.now() > until) {
-      tools.note(`timeout after ${String(timeoutMs)} ms waiting for: file ${file}`)
-      return false
-    }
-    await tools.sleep(100)
-  }
-  return true
+export async function waitFile(tools: CellTools, file: string): Promise<void> {
+  await tools.waitFor(
+    `file ${file}`,
+    () => existsSync(file),
+    there => there,
+  )
 }
 
 export async function chatAgain(
@@ -53,7 +43,6 @@ export async function chatAgain(
     session,
     'o5 run terminal',
     log => log.terminals.length > before && log.started === log.terminals.length,
-    TURN_MS,
   )
   tools.check(
     'o5 next run completed',
@@ -102,7 +91,7 @@ export async function toolRunning(
     { kind: 'reply', text: `the command said ${marker}` },
   )
   tools.check('input accepted', (await client.send(session, 'run the command')) === 'succeeded')
-  tools.check('the command started before the stop', await waitFile(tools, counter, TURN_MS))
+  await waitFile(tools, counter)
   return { client, session, counter, finished, marker, by }
 }
 
@@ -111,7 +100,7 @@ export async function interruptedCommand(
   setup: ToolSetup,
   what: string,
 ): Promise<void> {
-  const log = await tools.waitLog(setup.session, what, settled, RECOVERY_MS)
+  const log = await tools.waitLog(setup.session, what, settled)
   tools.check(
     'o3 the run went on after the interrupted call and completed',
     log?.terminals[0] === 'completed',
@@ -143,7 +132,6 @@ export const gCells: readonly Cell[] = [
         session,
         'first run terminal',
         log => log.terminals.length === 1,
-        TURN_MS,
       )
       const report = await tools.env.restart('stop')
       tools.note(`ordered stop ${String(report.tookMs)} ms`)
@@ -184,7 +172,6 @@ export const gCells: readonly Cell[] = [
         session,
         'run terminal after restart',
         entry => entry.terminals.length === 1,
-        RECOVERY_MS,
       )
       tools.check(
         'o3 the run completed',
@@ -236,7 +223,6 @@ export const gCells: readonly Cell[] = [
         session,
         'run terminal after restart',
         entry => entry.terminals.length === 1,
-        RECOVERY_MS,
       )
       tools.check(
         'o3 the run went on and completed',
@@ -388,8 +374,7 @@ export const gCells: readonly Cell[] = [
           tools.check('input accepted', sent === 'succeeded', sent)
           sessions.set(text, session)
         }
-        const arrived = await waitArrivals(tools, 1, 'a run reached the provider')
-        tools.check('calls reached the provider', arrived, String(tools.stub.arrivals().length))
+        await waitArrivals(tools, 1, 'a run reached the provider')
         quietFrom = Date.now()
         await tools.sleep(CROWD_QUIET_MS)
         tools.note(`${String(tools.stub.arrivals().length)} calls at the provider while held`)
@@ -407,19 +392,17 @@ export const gCells: readonly Cell[] = [
         tools.check('the newcomer lists its session', listed.sessions.includes(own), listed.outcome)
         for (let step = 0; step < sessions.size; step += 1) {
           const mark = tools.env.mark()
-          const arrived = await tools.stub.waitArrivals(step + 1, TURN_MS)
+          await waitArrivals(tools, step + 1, `call ${String(step + 1)} reached the provider`)
           const text = tools.stub.arrivals()[step]?.lastUserText ?? ''
           held[step]?.open()
           const session = sessions.get(text)
           const log =
-            arrived && session !== undefined
-              ? await tools.waitLog(session, 'run terminal', settled, TURN_MS)
-              : null
+            session !== undefined ? await tools.waitLog(session, 'run terminal', settled) : null
           const done = log?.terminals[0] === 'completed'
           tools.check('the run completed', done, `call ${String(step + 1)} (${text})`)
           if (!done)
             tools.note(
-              `call ${String(step + 1)} (${text}) arrived ${String(arrived)} started ${String(log?.started)} ended ${JSON.stringify(log?.terminals)}: ${warningsSince(tools, mark)}`,
+              `call ${String(step + 1)} (${text}) started ${String(log?.started)} ended ${JSON.stringify(log?.terminals)}: ${warningsSince(tools, mark)}`,
             )
         }
       } finally {

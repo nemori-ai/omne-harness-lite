@@ -31,6 +31,9 @@ import { reload } from '../../self-extension/noter.ts'
 const shell = (intent: string, script: string): PlannedCall =>
   direct('Shell', { command: 'execute', intent, params: { script } })
 
+const onHost = (intent: string, script: string): PlannedCall =>
+  direct('Shell', { command: 'execute', intent, params: { script, outside: 'host' } })
+
 /** A Shell call that marks that it runs, then waits for the test to write `go`. */
 const waitFor = (project: string) =>
   shell(
@@ -125,7 +128,7 @@ describe('the official loop on the release tree, as a person walks a session tha
           const { session } = await officialSession(tree, dir)
           await askingPermission(tree, session)
           const marked = `echo ran >> ${join(dir, 'runs.txt')}; echo card-done`
-          await send(tree, session, plan([shell('mark that it ran', marked)], []))
+          await send(tree, session, plan([onHost('mark that it ran', marked)], []))
           const seen = await cardOrEnd(tree, session)
           expect(seen.cards, toolResults(seen.entries).join('\n')).toHaveLength(1)
           const { card } = seen.cards[0]!
@@ -238,6 +241,8 @@ describe('the official loop on the release tree, as a person walks a session tha
         {
           script: plannedModel,
           permission: 'bypass-permissions',
+          // Longer than this test may take: a call that moved to the background leaves no run to hand over.
+          toolSettings: { Shell: { backgroundAfterMs: 600_000 } },
           extraHistoryKinds: ['run.attempt-started'],
         },
         async tree => {
@@ -303,7 +308,7 @@ describe('the official loop on the release tree, as a person walks a session tha
           const { session } = await officialSession(tree, dir)
           await askingPermission(tree, session)
           const code = [
-            'const ran = await Shell.execute({ script: "echo nested-done" })',
+            'const ran = await Shell.execute({ script: "echo nested-done", outside: "host" })',
             'return ran.stdout.trim()',
           ].join('\n')
           await send(

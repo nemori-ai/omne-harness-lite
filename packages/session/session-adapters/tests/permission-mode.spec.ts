@@ -165,7 +165,7 @@ it.each([
   ['attended', 'bypass-permissions', { onAsk: 'skip-ask' }],
   ['unattended', 'never', { onAsk: 'deny' }],
   ['unattended', 'auto_permission', { onAsk: 'deny', denial: 'nobody-to-ask' }],
-  ['unattended', 'bypass-permissions', { onAsk: 'skip-ask' }],
+  ['unattended', 'bypass-permissions', { onAsk: 'skip-ask', denial: 'nobody-to-ask' }],
 ] as const)('an %s session in %s answers an inquiry with %o', (attendance, permission, policy) => {
   const projected = projectSessionPermissionMode({
     ...input,

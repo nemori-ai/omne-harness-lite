@@ -8,15 +8,20 @@ import type {
 } from '@omne-harness/agent-contract'
 import {
   decisionAnswersOf,
+  embeddingsOf,
+  embeddingsShown,
   NAMED_CALL_PARAMETERS,
   formNamedChat,
   formNamedDecision,
+  formNamedEmbedding,
   formNamedGeneration,
   formNamedLive,
+  formNamedRerank,
   namedCallEnd,
   namedCallProducts,
   namedCallReply,
   outputValueOf,
+  rankingOf,
   readOutputSchema,
   type FixedModelRequest,
   type ModelNeed,
@@ -26,6 +31,8 @@ import {
   type NamedCallPorts,
   type NamedCallRefusal,
   type NamedChat,
+  type NamedEmbedding,
+  type NamedRerank,
   type ResultPart,
 } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -68,22 +75,23 @@ const questionNameOf = (fields: Fields): string =>
 /** The parameters of the call as Model's named call takes them: the fields of the node under its names. */
 function paramsOf({ command, fields }: LoopNamedCall): Params {
   const { model = null, state = null, instructions = null, options = null } = fields
-  if (command === 'generate') return fields
   if (command === 'live') {
     const names = { model: 'model', instructions: 'instructions', history: 'history' }
     const more = { voice: 'voice', media: 'media', asks: 'asks', shorter: 'shorter' }
     return given(fields, { ...names, ...more })
   }
-  if (command === 'chat') return fields
+  if (command !== 'decide') return fields
   const question = questionNameOf(fields)
   const asking = { type: 'choice', instructions, criteria: options }
   const others = isDict(fields['questions']) ? fields['questions'] : {}
   return { model, ask: { state, questions: { [question]: asking, ...others } } }
 }
 
-/** Why the fields of a chat are no parameters of one; undefined when they are. */
-function unfit(params: Params): string | undefined {
-  const read = NAMED_CALL_PARAMETERS.chat.safeParse(params)
+/** The calls whose fields come from data whole: they are held to the parameters of the call before it is formed. */
+type HeldCommand = 'chat' | 'embed' | 'rerank'
+
+function unfit(command: HeldCommand, params: Params): string | undefined {
+  const read = NAMED_CALL_PARAMETERS[command].safeParse(params)
   const issue = read.success ? undefined : read.error.issues[0]
   return issue === undefined ? undefined : `${issue.path.join('.')}: ${issue.message}.`
 }
@@ -169,21 +177,43 @@ function made(model: string, parts: readonly ResultPart[]): LoopData {
     : { ok: true, products }
 }
 
-type Chatting = Readonly<{
+type Forming = Readonly<{
   access: Parameters<typeof formNamedChat>[1]
   origin: NamedCallOrigin
   params: Params
 }>
 type Refusal = Pick<NamedCallRefusal, 'kind' | 'text'>
 
-/** The request of a chat, once its fields are the parameters of one. */
-async function chatting(
+async function forming(
   ports: LoopNamedCallsInput['ports'],
-  { access, origin, params }: Chatting,
+  command: HeldCommand,
+  { access, origin, params }: Forming,
 ): Promise<Outcome<FixedModelRequest, Refusal>> {
-  const wrong = unfit(params)
+  const wrong = unfit(command, params)
   if (wrong !== undefined) return fail({ kind: 'refused', text: wrong })
-  return formNamedChat(ports, access, origin, params as unknown as NamedChat)
+  switch (command) {
+    case 'chat':
+      return formNamedChat(ports, access, origin, params as unknown as NamedChat)
+    case 'embed':
+      return formNamedEmbedding(ports, access, origin, params as unknown as NamedEmbedding)
+    case 'rerank':
+      return formNamedRerank(ports, access, origin, params as unknown as NamedRerank)
+  }
+}
+
+const isHeld = (command: LoopNamedCall['command']): command is HeldCommand =>
+  command === 'chat' || command === 'embed' || command === 'rerank'
+
+/** What an embedding or a rerank gave, as a reader is told it: the record keeps no vectors. */
+function measured(
+  model: string,
+  command: 'embed' | 'rerank',
+  parts: readonly ResultPart[],
+): LoopData {
+  const read = command === 'embed' ? embeddingsOf(parts) : rankingOf(parts)
+  if (read === null) return failed(`what ${model} gave cannot be read.`)
+  const told = 'space' in read ? embeddingsShown(read) : { ranking: read }
+  return JSON.parse(JSON.stringify({ ok: true, ...told })) as LoopData
 }
 
 const SPOKEN: ModelNeed<'live'> = Object.freeze({
@@ -297,27 +327,26 @@ export function createLoopNamedCalls({
       const access = { principal, tenant }
       const params = paramsOf(call)
       const model = String(params['model'])
-      const formed =
-        call.command === 'chat'
-          ? await chatting(ports, { access, origin, params })
-          : call.command === 'decide'
-            ? await formNamedDecision(ports, access, origin, { model, ask: params['ask'] })
-            : call.command === 'live'
-              ? await formNamedLive(ports, access, origin, {
-                  model,
-                  instructions: String(params['instructions']),
-                  ...(Array.isArray(params['history']) ? { history: params['history'] } : {}),
-                  ...(typeof params['voice'] === 'string' ? { voice: params['voice'] } : {}),
-                  ...(params['media'] === undefined ? {} : { media: params['media'] }),
-                  ...(params['asks'] === undefined ? {} : { asks: params['asks'] }),
-                  ...(Array.isArray(params['shorter'])
-                    ? { shorterHistories: params['shorter'] as readonly number[] }
-                    : {}),
-                })
-              : await formNamedGeneration(ports, access, origin, {
-                  model,
-                  parameters: Object(params['parameters']) as Readonly<Record<string, unknown>>,
-                })
+      const formed = isHeld(call.command)
+        ? await forming(ports, call.command, { access, origin, params })
+        : call.command === 'decide'
+          ? await formNamedDecision(ports, access, origin, { model, ask: params['ask'] })
+          : call.command === 'live'
+            ? await formNamedLive(ports, access, origin, {
+                model,
+                instructions: String(params['instructions']),
+                ...(Array.isArray(params['history']) ? { history: params['history'] } : {}),
+                ...(typeof params['voice'] === 'string' ? { voice: params['voice'] } : {}),
+                ...(params['media'] === undefined ? {} : { media: params['media'] }),
+                ...(params['asks'] === undefined ? {} : { asks: params['asks'] }),
+                ...(Array.isArray(params['shorter'])
+                  ? { shorterHistories: params['shorter'] as readonly number[] }
+                  : {}),
+              })
+            : await formNamedGeneration(ports, access, origin, {
+                model,
+                parameters: Object(params['parameters']) as Readonly<Record<string, unknown>>,
+              })
       if ('ok' in formed)
         return succeed({ kind: 'formed', request: formed.ok, fixed: origin.evidence })
       const { kind, text } = formed.failure
@@ -334,6 +363,8 @@ export function createLoopNamedCalls({
         return failed(`the call to ${model} was stopped before it finished.`)
       if (call.command === 'decide') return decided(model, call.fields, parts)
       if (call.command === 'generate') return made(model, parts)
+      if (call.command === 'embed' || call.command === 'rerank')
+        return measured(model, call.command, parts)
       const text = namedCallReply(parts)
       if (text === '') return failed(`${model} finished and gave no text.`)
       const said = { ok: true, text, limit: end.limit } as const

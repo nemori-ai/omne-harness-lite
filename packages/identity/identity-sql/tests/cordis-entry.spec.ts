@@ -31,6 +31,8 @@ import { IdentitySqlPlugin } from '@omne-harness/identity-sql/cordis'
 import { START, duration, instant } from './fixtures/provider.ts'
 import { openSqliteStorage, type OpenedStorage } from './fixtures/storage.ts'
 
+const rootEntry = await import('@omne-harness/identity-sql')
+
 const PENDING = 0
 const FAILED = 3
 
@@ -137,7 +139,7 @@ describe('IdentitySqlPlugin', () => {
       expect(governance).toBeInstanceOf(IdentityGovernanceService)
       if (operations === undefined || standing === undefined || governance === undefined)
         throw new Error('keys missing')
-      const { identitySqlRegistration } = await import('@omne-harness/identity-sql')
+      const { identitySqlRegistration } = rootEntry
       expect((await storage.storage.registerCombination(identitySqlRegistration())).kind).toBe(
         'registered',
       )

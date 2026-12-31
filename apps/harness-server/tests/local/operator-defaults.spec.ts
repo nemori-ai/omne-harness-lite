@@ -26,15 +26,14 @@ import {
   LOCAL_DIAGNOSTICS_LIMITS,
   LOCAL_CLIENT_HISTORY_KINDS,
   LOCAL_HISTORY_KINDS,
-  WINDOWS_POWERSHELL_PRELUDE,
   LocalProfileError,
   THREAD_IDLE_MS,
   externalRowInserts,
   localOperatorLayer,
-  shellArguments,
   storageCloseDeadlineMs,
   type LocalOperatorInput,
 } from '../../src/local/operator-defaults.ts'
+import { shellArguments, WINDOWS_POWERSHELL_PRELUDE } from '../../src/local/shell-defaults.ts'
 import { sessionAccessConfig } from '../../src/rows/session-access/index.ts'
 import { sessionDiagnosticsAccessConfig } from '../../src/rows/session-diagnostics-access/index.ts'
 import { toolRowsOperatorConfig } from '../r9/support.ts'
@@ -129,6 +128,23 @@ describe('localOperatorLayer over the bundled distribution', () => {
       .parse(configOf(layer, 'storage'))
     expect(storage.readQueueTimeoutMs).toBe(2 * storage.lockWaitMs)
     expect(storage.readQueueTimeoutMs).toBeGreaterThanOrEqual(storage.readObservationMs)
+  })
+
+  it('calls a read of a model result idle only past the longest the storage takes to turn one page: a commit and a read', () => {
+    const storage = z
+      .object({
+        lockWaitMs: z.number(),
+        readQueueTimeoutMs: z.number(),
+        readObservationMs: z.number(),
+      })
+      .parse(configOf(layer, 'storage'))
+    const commitMs = 4 * storage.lockWaitMs
+    const { limits } = z
+      .object({ limits: z.object({ readIdleMs: z.number() }) })
+      .parse(configOf(layer, 'model-records'))
+    expect(limits.readIdleMs).toBeGreaterThanOrEqual(
+      commitMs + storage.readQueueTimeoutMs + storage.readObservationMs,
+    )
   })
 
   it('names only the vault path for the secret custody, and no secret anywhere', () => {
@@ -459,6 +475,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
               'media-storage-local',
               'plugin-server',
               'plugin-access',
+              'execution-sandbox',
             ].includes(id),
         ),
     )
@@ -604,6 +621,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Goal',
       'IsolatedCopies',
       'Jobs',
+      'LongRun',
       'Loops',
       'Models',
       'Notifications',

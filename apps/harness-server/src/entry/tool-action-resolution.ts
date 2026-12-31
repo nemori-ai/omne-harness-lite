@@ -1,12 +1,13 @@
 import { fail, succeed } from '@omne-harness/operation-result'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
-  commandGateOf,
   selectCommandText,
   type Adoption,
-  type ToolActionGate,
+  type CommandStanding,
   type ReleaseDetailAnswer,
+  type ReleaseTarget,
   type ReleaseTargetReading,
+  type ToolActionTarget,
   type ToolActionResolution,
   type ToolAvailability,
   type ToolCallLabel,
@@ -20,13 +21,23 @@ import {
   type ForwardRequestPorts,
 } from './tool-forward-requests.ts'
 import { TOOL_CATEGORY } from './permission-declarations.ts'
-import { namedUngated } from './tool-release-manifest.ts'
+import {
+  HOST_RELEASE,
+  releasesToHost,
+  standingAt,
+  whyNowhere,
+  type StandingCall,
+  type ToolPlace,
+} from './tool-layers.ts'
 import { callOf } from './tool-requests.ts'
 
 const unavailable = (diagnostic: string) =>
   fail({ kind: 'unavailable' as const, dependency: 'tool-action', diagnostic })
 
-type Input = Parameters<ToolActionResolution<unknown>['resolve']>[0]
+type Input = Parameters<ToolActionResolution<unknown>['resolve']>[0] & Readonly<{ pass?: string }>
+export type ActionResolution = Readonly<{
+  resolve(input: Input): ReturnType<ToolActionResolution<unknown>['resolve']>
+}>
 
 // A release card's label, from the very definition admission judged; never the model's intent.
 // The detail is what the implementer says this call would do, asked once with the same arguments.
@@ -54,6 +65,24 @@ type Labeled = Readonly<{
   availability: Extract<ToolAvailability, { kind: 'available' }>
   called: Extract<ReturnType<typeof callOf>, { label: unknown }>
 }>
+
+const THE_HOST: ReleaseTarget = {
+  key: HOST_RELEASE,
+  rows: [{ label: '在哪里跑', value: '直接在这台电脑上，以你的身份，不受沙箱限制' }],
+}
+
+/** The host itself, when the gate of this call releases to it; checked again where the call is placed. */
+export function hostLanding(
+  asked: Pick<
+    Parameters<ToolReleaseDetails<unknown>['describe']>[0],
+    'availability' | 'command' | 'effectiveArguments'
+  >,
+  place: ToolPlace,
+): Extract<ReleaseTargetReading, { kind: 'target' }> | null {
+  const { definition } = asked.availability
+  const standing = standingAt({ ...asked, definition }, place)
+  return standing !== 'nowhere' && releasesToHost(standing) ? { kind: 'target', ...THE_HOST } : null
+}
 
 export function createToolCallLabeling(
   ports: ForwardRequestPorts &
@@ -156,38 +185,55 @@ function namedCommand(definition: Definition, effectiveArguments: string): strin
   return 'ok' in selected ? selected.ok : null
 }
 
-export function createToolActionResolution(
-  ports: ForwardRequestPorts,
-): ToolActionResolution<unknown> {
+type Standing = Exclude<CommandStanding, 'nowhere'>
+
+const partsOf = ({ gate, under }: Standing) => ({ gate, ...(under === undefined ? {} : { under }) })
+
+const landsOf = (
+  { definition, command }: StandingCall,
+  standing: Standing,
+): Pick<ToolActionTarget, 'target'> =>
+  releasesToHost(standing) ? { target: THE_HOST } : landsOnTarget(definition, command)
+
+export function createToolActionResolution(ports: ForwardRequestPorts): ActionResolution {
   return {
     async resolve(input) {
       const judged = await judgedDefinition(ports, input)
       if ('failure' in judged) return judged
+      const place = await ports.places(input.tenant, input.name, input.pass)
+      if ('failure' in place) return place
       const { definition, released } = judged.ok
-      const gateOf = (tool: Definition, command: string | null, effective?: string) =>
-        commandGateOf(tool, command, namedUngated(tool.name), effective)
-      const called = callOf(definition, input.effectiveArguments)
+      const { effectiveArguments } = input
+      const called = callOf(definition, effectiveArguments)
+      const command =
+        'answer' in called ? namedCommand(definition, effectiveArguments) : called.command
+      const asked = {
+        definition,
+        command,
+        effectiveArguments: 'answer' in called ? undefined : effectiveArguments,
+      }
+      const own = standingAt(asked, place.ok)
+      if (own === 'nowhere') return succeed({ kind: 'nowhere', why: whyNowhere(place.ok) })
       if ('answer' in called)
         return succeed({
           kind: 'argument-error',
-          gate: gateOf(definition, namedCommand(definition, input.effectiveArguments)),
+          gate: own.gate,
           field: 'command',
           reason: 'unknown-command',
         })
-      const own = gateOf(definition, called.command, input.effectiveArguments)
-      if (input.name !== 'Tools' || called.command !== 'execute') {
+      if (input.name !== 'Tools' || command !== 'execute') {
         const capability = released
           ? undefined
           : ports.sourced?.().entry(input, input.name)?.capability
         return succeed({
           kind: 'own',
-          gate: own,
+          ...partsOf(own),
           ...(capability === undefined ? {} : { capability }),
-          ...landsOnTarget(definition, called.command),
+          ...landsOf(asked, own),
         })
       }
       if (!released) return unavailable('Tools is not available as released')
-      return carriedAction(ports, input, definition, own, gateOf)
+      return carriedAction(ports, input, definition, own.gate)
     },
   }
 }
@@ -196,9 +242,8 @@ async function carriedAction(
   ports: ForwardRequestPorts,
   input: Input,
   definition: Definition,
-  own: ToolActionGate,
-  gateOf: (tool: Definition, command: string | null, effective?: string) => ToolActionGate,
-): ReturnType<ToolActionResolution<unknown>['resolve']> {
+  own: Standing['gate'],
+): ReturnType<ActionResolution['resolve']> {
   const refused = (field: string, reason: string) =>
     succeed({ kind: 'argument-error' as const, gate: own, field, reason })
   const effective = input.effectiveArguments
@@ -223,6 +268,15 @@ async function carriedAction(
   // A call its target would answer with usage carries no action either.
   const targetCall = callOf(target, resolved.ok.effective)
   if ('answer' in targetCall) return refused('arguments', 'target-call-refused')
+  const place = await ports.places(input.tenant, target.name, input.pass)
+  if ('failure' in place) return place
+  const asked = {
+    definition: target,
+    command: targetCall.command,
+    effectiveArguments: resolved.ok.effective,
+  }
+  const standing = standingAt(asked, place.ok)
+  if (standing === 'nowhere') return succeed({ kind: 'nowhere', why: whyNowhere(place.ok) })
   return succeed({
     kind: 'carried',
     carrier: { name: input.name, definition: definition.adoption, gate: own },
@@ -232,8 +286,8 @@ async function carriedAction(
       definition: target.adoption,
       command: intent.command,
       effectiveArguments: resolved.ok.effective,
-      gate: gateOf(target, targetCall.command, resolved.ok.effective),
-      ...landsOnTarget(target, targetCall.command),
+      ...partsOf(standing),
+      ...landsOf(asked, standing),
     },
   })
 }

@@ -26,7 +26,7 @@ async function reading(hold: Promise<unknown>, delays?: readonly number[]) {
 }
 
 const completed = async (w: W2World) => {
-  await w.until(async () => (await w.lastOutcome()) !== null, 30_000)
+  await w.until(async () => (await w.lastOutcome()) !== null)
   return w.lastOutcome()
 }
 
@@ -41,13 +41,11 @@ describe('a Tool call this process handed over (Agent SPEC 113)', () => {
       await w.accept('in-1', 'read it')
       await w.until(() => w.tools.invoke.calls.length === 1)
       const execution = await w.execution()
-      await w.until(
-        () =>
-          waitedToolCall(w, execution).then(
-            () => true,
-            () => false,
-          ),
-        15_000,
+      await w.until(() =>
+        waitedToolCall(w, execution).then(
+          () => true,
+          () => false,
+        ),
       )
       await new Promise(resolve => setTimeout(resolve, 1_000))
       expect(w.tools.queries.contact.calls).toEqual([])

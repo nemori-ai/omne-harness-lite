@@ -1,9 +1,9 @@
 // @module-tag slow
 import { afterEach, expect, it } from 'vitest'
-import type { AgentExecutionId } from '@omne-harness/agent-contract'
+import type { AgentExecutionId, AgentLoopJournal } from '@omne-harness/agent-contract'
 import { operationId } from '@omne-harness/session-contract/testing'
 import { intakeAccess, ok, type ModelAdmission } from './world.ts'
-import { appendedTo, entriesOf } from './loop-world.ts'
+import { appendedTo, entriesOf, loopJournal } from './loop-world.ts'
 import { hostService, openW2World, replyText, toolCallBlock, type W2World } from './w2-world.ts'
 
 const worlds: W2World[] = []
@@ -55,7 +55,7 @@ it('keeps a cancelled producer callback away from the next Run', async () => {
         await w.scripted.provider.runtime.calls.dispatches({ ...w.agentAccess, call: first.call }),
       )
       return dispatches.some(dispatch => dispatch.send === 'started')
-    }, 10_000)
+    })
     const { run } = ok(await w.probe.readWork(intakeAccess))
     if (run.kind !== 'active') throw new Error('the first Run is not active')
     const firstExecution = await w.execution()
@@ -105,6 +105,33 @@ it('keeps a cancelled producer callback away from the next Run', async () => {
     secondRelease.resolve()
   }
 })
+
+it('ends as failed though an input is accepted while the end is being written, and keeps that input for the next Run', async () => {
+  const w = await openW2World({
+    model: () => ({ parts: [replyText('reply', 'done')], reason: 'stop' }),
+  })
+  worlds.push(w)
+  const conditions = hostService(w, 'conditions')
+  conditions.read = () => {
+    throw new Error('the conditions read fails')
+  }
+  const journal = loopJournal(w) as { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
+  const append = journal.appendLoop.bind(journal)
+  let accepted = false
+  journal.appendLoop = async input => {
+    if (!accepted && input.append.some(entry => entry.kind === 'finished')) {
+      accepted = true
+      await w.accept('in-2', 'one thing more')
+    }
+    return append(input)
+  }
+  await w.createSession('accepted-at-the-end')
+  await w.accept('in-1', 'do it')
+  await w.until(() => w.endedRuns().length === 1, 30_000)
+  expect(accepted).toBe(true)
+  expect(w.endedRuns()).toMatchObject([{ outcome: 'failed' }])
+  await w.until(async () => ok(await w.probe.readWork(intakeAccess)).pending.length === 2, 15_000)
+}, 60_000)
 
 it('retains a failed execution and hands its untaken input to the Run a new input starts on real SQL', async () => {
   const failedExecutions: AgentExecutionId[] = []
@@ -260,7 +287,7 @@ it.each([false, true])(
       await w.until(async () => {
         const ended = await w.lastTerminal()
         return ended !== null && ended !== firstRun
-      }, 10_000)
+      })
       expect(await w.lastOutcome()).toBe('completed')
       const second = w.endedRuns().at(-1)!
       expect(second.execution).toBe(secondExecution)

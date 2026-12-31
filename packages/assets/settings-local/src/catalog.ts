@@ -39,6 +39,7 @@ import {
   type SnapshotInput,
 } from './snapshot-schema.ts'
 import { CATALOG_TERMINAL } from './catalog-terminal-schema.ts'
+import { refusedWrite } from './storage-answers.ts'
 import type { SettingsSqlTerminalOptions } from './terminal-schema.ts'
 import type { SettingsSqlAccessGrant, SettingsSqlAccessRequest } from './types.ts'
 import {
@@ -106,6 +107,7 @@ const fail = (reason: SettingsFailure['reason']): SettingsFailure => ({
   reason,
 })
 function response(result: CommitResultV2, capture: SnapshotInput): Captured {
+  if (result.kind === 'rejected_before_accept') return refusedWrite(result)
   if (result.kind === 'committed') {
     const entry = result.responses.find(r => r.participant === SNAPSHOT_PARTICIPANT)?.reply.response
     if (capture.purpose === 'authority') {

@@ -231,15 +231,22 @@ export {
   type RouteJudgment,
   type RunStartJudgment,
 } from './judgments.ts'
-export { decide, commandDigest, runIdOf } from './decide.ts'
+export { commandDigest } from './command-digest.ts'
+export { decide, runIdOf } from './decide.ts'
 export {
   ingressFacts,
-  ingressReads,
   ingressLookup,
   withdrawalAnswer,
   type HeldOperation,
   type IngressLookup,
 } from './decide-withdrawal.ts'
+export {
+  CALL_ANSWER_KINDS,
+  callAnswerReads,
+  type AnswerLog,
+  type CallAnswer,
+} from './answered-call.ts'
+export { keptReads, type KeptSession } from './kept-reads.ts'
 export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts'
 export {
   RELATIONS_TO_REFERENCE,
@@ -326,6 +333,7 @@ export {
   type AuthorizationExpression,
   type AuthorizationScope,
   type OnceAuthorization,
+  type ReleasedCall,
   type SessionAuthorization,
 } from './authorizations.ts'
 export { batchCallKeys, reduce } from './reduce.ts'

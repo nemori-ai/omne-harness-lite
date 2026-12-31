@@ -31,8 +31,9 @@ const cases = contentChangesConformance({
   },
 })
 
-it.skipIf(!holdsDirectories).each(cases.map(each => [each.name, each] as const))(
+it.each(cases.map(each => [each.name, each] as const))(
   'the files of the host: %s',
+  { skip: !holdsDirectories },
   async (_, each) => {
     expect((await runConformanceCase(each)).status).toBe('pass')
   },

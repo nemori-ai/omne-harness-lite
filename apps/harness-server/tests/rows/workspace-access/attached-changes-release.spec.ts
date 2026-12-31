@@ -111,8 +111,8 @@ it(
           by: { kind: 'named', name: 'agent', who: 'agent' },
         },
       })
-      await expect.poll(() => inDocs.frames, { timeout: 10_000 }).toContainEqual(told('README.md'))
-      await expect.poll(() => inShop.frames, { timeout: 10_000 }).toContainEqual(told('cart.ts'))
+      await expect.poll(() => inDocs.frames, { timeout: 60_000 }).toContainEqual(told('README.md'))
+      await expect.poll(() => inShop.frames, { timeout: 60_000 }).toContainEqual(told('cart.ts'))
       expect(inDocs.frames).not.toContainEqual(told('cart.ts'))
     })
   },

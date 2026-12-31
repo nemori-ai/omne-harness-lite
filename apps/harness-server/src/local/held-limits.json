@@ -172,7 +172,7 @@
       "field": "modelRecords.observation.maxRetainedCalls",
       "holds": "观察留存的调用：读过的调用记录，与驱动发布的观察",
       "taken": "记录在 `packages/model/model/src/stream-source.ts#records.set(key, entry)`，发布在 `packages/model/model/src/stream-source.ts#publications.set(key, publication)`",
-      "returned": "记录被淘汰时 `packages/model/model/src/stream-source.ts#records.delete(key)`；发布在结果清理已释放、换代放不下或给别的调用让位时 `packages/model/model/src/stream-source.ts#publications.delete(key)`，宿主不再驱动、驱动放手时经 `packages/model/model/src/let-go.ts#if (active) await holdings.instances.withdraw(active.publication)` 撤回；进程退出时清空，已结清的调用不再发布",
+      "returned": "记录被淘汰时 `packages/model/model/src/stream-source.ts#records.delete(key)`；发布在结果清理已释放、换代放不下或给别的调用让位时 `packages/model/model/src/stream-source.ts#publications.delete(key)`，宿主不再驱动、驱动放手时经 `packages/model/model/src/let-go.ts#if (active) await instances.withdraw(active.publication)` 撤回；进程退出时清空，已结清的调用不再发布",
       "whenFull": "记录：淘汰没有观察者、最久没读的；发布：已收场而没有观察者的调用让出，先让最早的（`packages/model/model/src/stream-source.ts#if (entry?.record.state.phase !== 'settled' || entry.stream?.watchers.size) continue`），让不出就不发布这一个，调用照常驱动，current 的观察目标为空（`packages/model/model/src/stream-source.ts#if (release === null) {`）",
       "guard": "`packages/model/model-host-local/tests/observation-room.spec.ts#drives a call to its end while the call before it holds the only observation room`",
       "derivedFrom": "两倍的 LOCAL_CONCURRENT_MODEL_CALLS：要容下在途调用加上未确认的结果"
@@ -673,6 +673,24 @@
       "returned": "读答复、失败或抛出之后，都在 finally 里 `apps/harness-server/src/rows/workspace/reading-turns.ts#turns.leave(reader)`：三处一起减一，再让下一个进来；进程退出时随进程清空",
       "whenFull": "排队（`apps/harness-server/src/rows/workspace/reading-turns.ts#call.queue.add(waiter)`）：租户轮着来，一个租户的几次调用也轮着来，到了自己上限的先跳过。一次口调用从开始算满 waitMs，它还在等的都不再等，答不可用并写明请再问一次；这次调用结束时，它排着的当场撤掉（`apps/harness-server/src/rows/workspace/reading-turns.ts#turns.giveUp(reader, waiter)`）",
       "guard": "`apps/harness-server/tests/rows/workspace/reading-turns.spec.ts#are only so many of one tenant and of one call: another tenant gets one at once, however much waits`"
+    },
+    {
+      "file": "apps/harness-server/src/rows/execution-sandbox/config.ts",
+      "field": "sandboxConfig.capacity",
+      "holds": "同时在的沙箱，连同它的临时目录与代理口：一次获取占一个，里面还有终端活着时继续占",
+      "taken": "获取时 `packages/execution/execution-environment-sandbox/src/sandboxes.ts#const slot = slots.take()`",
+      "returned": "获取收场、账本上最后一个进程停下之后 `packages/execution/execution-environment-sandbox/src/sandboxes.ts#if (holds === 0) await end()`；进程退出时随进程清空",
+      "whenFull": "新的获取答容量已满（`packages/execution/execution-environment-sandbox/src/provider.ts#reason: 'globalCapacityExceeded'`），不排队，不落宿主机",
+      "guard": "`packages/execution/execution-environment-sandbox/tests/macos-egress.spec.ts#keeps its place and its temporary directory while its terminal lives, and gives both back`"
+    },
+    {
+      "file": "apps/harness-server/src/rows/execution-sandbox/config.ts",
+      "field": "sandboxConfig.connections",
+      "holds": "一份沙箱同时开着的连接，挂着等答复的算在内",
+      "taken": "来连时 `packages/execution/egress-proxy/src/door.ts#underWay += 1`",
+      "returned": "没通的答完就还，通了的断开时还 `packages/execution/egress-proxy/src/door.ts#way.up.once('close', () => (underWay -= 1))`；沙箱收场或代理倒下时全部断开",
+      "whenFull": "当场拒绝，原因写太多（`packages/execution/egress-proxy/src/door.ts#why: 'too many connections are open at once'`）",
+      "guard": "`packages/execution/egress-proxy/tests/door.spec.ts#one too many at once, and says so`"
     }
   ]
 }

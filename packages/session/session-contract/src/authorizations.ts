@@ -19,6 +19,8 @@ export type AuthorizationScope =
       target?: string
     }>
 
+export type ReleasedCall = Readonly<{ consumer: AuthorizationConsumer; target: string }>
+
 /** What a person said about authorizing: Session keeps and reduces it, Authorization interprets it. */
 export type AuthorizationExpression = Readonly<{
   scope: AuthorizationScope
@@ -109,4 +111,11 @@ export function onceAuthorizationOf(
   consumer: AuthorizationConsumer,
 ): OnceAuthorization | undefined {
   return context.once.find(item => sameConsumer(item.consumer, consumer))
+}
+
+export function isReleased(
+  context: AuthorizationContext,
+  { consumer, target }: ReleasedCall,
+): boolean {
+  return onceAuthorizationOf(context, consumer)?.target === target
 }

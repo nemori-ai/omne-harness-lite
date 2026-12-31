@@ -369,7 +369,7 @@ describe('the whitelist page of one call', () => {
       'md_dispatch.record.connectRetries: value',
     ],
   ])(
-    'makes the page unavailable for stored %s, and names the field',
+    'makes the page unreadable for stored %s, and names the field',
     async (_name, stored, field) => {
       const f = scene()
       const call = callId('broken')
@@ -377,7 +377,7 @@ describe('the whitelist page of one call', () => {
         dispatchOf(0, { ...COMPLETED, ...stored } as DispatchDocument['record']),
       ])
       const got = await f.diagnostics.list({ ...f.access(A, call), after: null, limit: 10 })
-      expect(got).toMatchObject({ failure: { kind: 'unavailable' } })
+      expect(got).toMatchObject(UNREADABLE)
       expect(JSON.stringify(got)).toContain(field)
     },
   )
@@ -631,6 +631,7 @@ type AuthorityQuestion = Parameters<ModelCommandsAuthority<Principal>['authorize
 
 const SHARED = 'shared'
 const UNAVAILABLE = { failure: { kind: 'unavailable', dependency: 'model-records' } }
+const UNREADABLE = { failure: { kind: 'invalid', field: 'stored-row' } }
 const INVALID_AFTER = { failure: { kind: 'invalid', field: 'after' } }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -1087,6 +1088,10 @@ const DAMAGED: readonly (readonly [string, (f: Scene, call: ModelCallId) => void
         JSON.stringify({ kind: 'aborted', fault: { cause: 'unclassified', diagnostic: CANARY } }),
       ),
   ],
+  [
+    'a record whose packed bytes do not unpack',
+    (f, call) => rewriteDispatch(f, call, 1, 'record', new Uint8Array([1, 2, 3])),
+  ],
   ['a seq beyond the safe integers', (f, call) => rewriteDispatch(f, call, 3, 'seq', 2n ** 60n)],
 ]
 
@@ -1138,22 +1143,22 @@ describe('a stored row outside the contract shape', () => {
       damage(f, call)
       expect(await f.store.readCall({ tenant: textOf(A), call, operation: null })).toMatchObject({
         failure: {
-          kind: 'unavailable',
-          dependency: 'model-records',
-          diagnostic: `stored row ${field}: fault-shape`,
+          kind: 'invalid',
+          field: 'stored-row',
+          reason: `${field}: fault-shape`,
         },
       })
     }
   })
 
   for (const [name, damage] of DAMAGED)
-    it(`answers unavailable, without the stored text, for ${name}`, async () => {
+    it(`answers unreadable, without the stored text, for ${name}`, async () => {
       const f = scene()
       const call = callId('damaged')
       await f.seeded(call)
       damage(f, call)
       const got = await f.diagnostics.list({ ...f.access(A, call), after: null, limit: 10 })
-      expect(got).toMatchObject(UNAVAILABLE)
+      expect(got).toMatchObject(UNREADABLE)
       expect(JSON.stringify(got)).not.toContain('SECRET-CANARY')
     })
 })
@@ -1221,16 +1226,16 @@ const FORGED: readonly (readonly [string, Forge])[] = [
 
 describe('a read output that the projection cannot trust', () => {
   for (const [name, forge] of FORGED)
-    it(`answers unavailable for ${name}`, async () => {
+    it(`answers unreadable for ${name}`, async () => {
       const f = scene()
       const call = callId('forged')
       await f.seeded(call)
       expect(
         await forgedFace(f, forge).list({ ...f.access(A, call), after: null, limit: 10 }),
-      ).toMatchObject(UNAVAILABLE)
+      ).toMatchObject(UNREADABLE)
     })
 
-  it('answers unavailable for a next page whose rows are not after the cursor', async () => {
+  it('answers unreadable for a next page whose rows are not after the cursor', async () => {
     const f = scene()
     const call = callId('forged-after')
     await f.seeded(call)
@@ -1242,7 +1247,7 @@ describe('a read output that the projection cannot trust', () => {
     const first = page(await face.list({ ...f.access(A, call), after: null, limit: 2 }))
     expect(first.next).not.toBeNull()
     expect(await face.list({ ...f.access(A, call), after: first.next, limit: 2 })).toMatchObject(
-      UNAVAILABLE,
+      UNREADABLE,
     )
   })
 })

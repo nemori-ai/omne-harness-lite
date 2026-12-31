@@ -24,9 +24,13 @@
 - `CommandOutcome` · `facilities/command.d.ts`
 - `CommandRetention` · `facilities/command.d.ts`
 - `CommandRetentionOperation` · `facilities/command.d.ts`
+- `ConfinementReport` · `facilities/command.d.ts`
 - `Containment` · `facilities/command.d.ts`
 - `ContentCheckedChanges` · `facilities/files.d.ts`
 - `DecodeIssue` = `Issue` · `decode.d.ts`
+- `DeniedAct` · `facilities/command.d.ts`
+- `Destination` · `destination.d.ts`
+- `DestinationKey` · `destination.d.ts`
 - `EnvironmentAction` · `environment.d.ts`
 - `EnvironmentAdoption` · `lease.d.ts`
 - `EnvironmentAuthority` · `environment.d.ts`
@@ -112,6 +116,7 @@
 - `LookupUnknown` · `lease.d.ts`
 - `ManagedResource` · `ports.d.ts`
 - `ObjectToken` · `facilities/files.d.ts`
+- `OpenedDestination` · `lease.d.ts`
 - `OperationName` · `operation-schemas.d.ts`
 - `OperationSchema` · `operation-schemas.d.ts`
 - `OriginRef` · `identity.d.ts`
@@ -147,6 +152,9 @@
 - `ProviderQuota` · `environment.d.ts`
 - `ProviderRegistrations` · `environment.d.ts`
 - `QuotaAnswer` · `environment.d.ts`
+- `ReachAnswer` · `ports.d.ts`
+- `ReachOpen` · `ports.d.ts`
+- `ReachQuestion` · `ports.d.ts`
 - `RecoveryAccess` · `ports.d.ts`
 - `RecoveryAuthority` · `ports.d.ts`
 - `RecoveryInspection` · `lease.d.ts`
@@ -196,6 +204,8 @@
 - `describeFacility` · `facility.d.ts`
 - `describeParamsSchema` · `operation-schemas.d.ts`
 - `describeResultSchema` · `operation-schemas.d.ts`
+- `destinationAt` · `destination.d.ts`
+- `destinationOf` · `destination.d.ts`
 - `environmentNeedAdoption` · `need-declaration.d.ts`
 - `environmentNeedSchema` · `need-declaration.d.ts`
 - `environmentNeedSchemaRef` · `need-schema-ref.d.ts`
@@ -436,6 +446,21 @@ export declare const decodeRequirement: Decoder<EnvironmentRequirement>;
 export declare function standardSchema<T>(decode: Decoder<T>): StandardSchemaV1<unknown, T> & StandardTyped<T>;
 ```
 
+## 声明文件 `destination.d.ts`
+
+```ts
+export type DestinationKey = string & {
+    readonly __destination: unique symbol;
+};
+export type Destination = Readonly<{
+    host: string;
+    port: number;
+    key: DestinationKey;
+}>;
+export declare function destinationAt(host: string, port: number): Destination | undefined;
+export declare function destinationOf(text: string): Destination | undefined;
+```
+
 ## 声明文件 `device.d.ts`
 
 ```ts
@@ -464,8 +489,8 @@ import type { BindingKind, EnvironmentBinding, EnvironmentContinuity } from './b
 import type { FacilityDescriptor, FacilityKey } from './facility.ts';
 import type { RetainedProcessInformation } from './facilities/command.ts';
 import type { Access, AcquisitionRef, OriginRef } from './identity.ts';
-import type { AcquisitionInspection, AcquisitionQuery, AcquisitionState, Acquired, AllocationFailed, EnvironmentLease, InstanceIdentity, LookupUnknown, OriginalAcquisition, Pending, Placement, ProviderIdentity, RecoveryInspection, Rejected, UnknownAcquisition } from './lease.ts';
-import type { FacilityGuard, ManagedResource, RecoveryAccess, ResourceLedger, ScopeTerminalRetention } from './ports.ts';
+import type { AcquisitionInspection, AcquisitionQuery, AcquisitionState, Acquired, AllocationFailed, EnvironmentLease, InstanceIdentity, LookupUnknown, OpenedDestination, OriginalAcquisition, Pending, Placement, ProviderIdentity, RecoveryInspection, Rejected, UnknownAcquisition } from './lease.ts';
+import type { FacilityGuard, ManagedResource, ReachAnswer, ReachQuestion, RecoveryAccess, ResourceLedger, ScopeTerminalRetention } from './ports.ts';
 import type { EnvironmentRequirement, IsolationClaim } from './requirement.ts';
 export type PlatformFacts = Readonly<{
     os: string;
@@ -490,6 +515,8 @@ export type ProviderAcquireInput = Readonly<{
     retention?: ScopeTerminalRetention & {
         readonly released: AbortSignal;
     };
+    opened?: readonly OpenedDestination[];
+    reach?(question: ReachQuestion): Promise<ReachAnswer>;
 }>;
 export type ProviderAcquisition = Readonly<{
     kind: 'acquired';
@@ -649,6 +676,7 @@ export type AcquireInput<P> = Readonly<{
     ledger: ResourceLedger;
     guard: FacilityGuard<P>;
     retention?: ScopeTerminalRetention;
+    opened?: readonly OpenedDestination[];
 }>;
 export type EnvironmentAction = Readonly<{
     kind: 'resolve';
@@ -694,6 +722,7 @@ export interface ProviderRegistrations {
 
 ```ts
 import { type FacilityDescriptor, type FacilityRequest, type FacilityResult } from '../facility.ts';
+import type { DestinationKey } from '../destination.ts';
 import type { OriginRef } from '../identity.ts';
 export type OutputChunk = {
     readonly stream: 'stdout' | 'stderr' | 'terminal';
@@ -739,6 +768,46 @@ export type ResidueReport = {
 } | {
     readonly kind: 'unknown';
 };
+export type ConfinementReport = Readonly<{
+    reached: readonly Readonly<{
+        to: DestinationKey;
+        times: number;
+        sentBytes: number;
+        receivedBytes: number;
+    }>[];
+    unreached: readonly Readonly<{
+        to: DestinationKey;
+        times: number;
+        why: string;
+    }>[];
+    refused: readonly Readonly<{
+        to: DestinationKey;
+        times: number;
+        why: string;
+        next?: string;
+    }>[];
+    local: readonly number[];
+    denied: Readonly<{
+        kind: 'seen';
+        what: readonly DeniedAct[];
+    }> | Readonly<{
+        kind: 'not-observed';
+    }>;
+    missing: readonly string[];
+    more?: true;
+}>;
+export type DeniedAct = Readonly<{
+    doing: 'read' | 'write' | 'socket';
+    path: string;
+    secret?: true;
+    next?: string;
+}> | Readonly<{
+    doing: 'connect';
+    to: string;
+}> | Readonly<{
+    doing: 'service';
+    name: string;
+}>;
 export type CommandOutcome = {
     readonly kind: 'completed';
     readonly observedCwd?: string;
@@ -754,11 +823,13 @@ export type CommandOutcome = {
     readonly durationMs: number;
     readonly output: OutputSummary;
     readonly residue?: ResidueReport;
+    readonly confinement?: ConfinementReport;
 } | {
     readonly kind: 'failed';
     readonly reason: 'unavailable' | 'effectUnknown';
     readonly observedDurationMs: number;
     readonly output: OutputSummary;
+    readonly confinement?: ConfinementReport;
 };
 export interface ProcessHandle {
     readonly process: {
@@ -1555,6 +1626,8 @@ export declare function acquisitionRef(text: string): AcquisitionRef;
 ```ts
 export { acquisitionRef, originRef } from './identity.ts';
 export type { Access, AcquisitionRef, OriginRef } from './identity.ts';
+export { destinationAt, destinationOf } from './destination.ts';
+export type { Destination, DestinationKey } from './destination.ts';
 export { bindingKinds, bindingScope } from './binding.ts';
 export type { BindingKind, EnvironmentBinding, EnvironmentContinuity } from './binding.ts';
 export type { EnvironmentRequirement, IsolationClaim, IsolationClaims } from './requirement.ts';
@@ -1568,7 +1641,7 @@ export type { ExcludedRoot, FileEffect, FileRoots, FilesScope, PathStyle, Scoped
 export { filesFacility, nameGlob } from './facilities/files.ts';
 export type { ContentCheckedChanges, ExpectedContent, FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileContent, FileBatchCondition, FileBatchEntry, FileContentConflict, FileDigest, FileEntry, FileIdentity, FileInformation, FileKeptRef, FileSetAside, FileSetAsideAt, FileSetAsideFull, FileSetAsideRoom, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRejection, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileUnsettled, FileVersion, FileWriteResult, HandleGeneration, KeptFile, ObjectToken, } from './facilities/files.ts';
 export { commandFacility } from './facilities/command.ts';
-export type { BetweenSegments, CommandFacility, CommandOutcome, CommandRetention, CommandRetentionOperation, Containment, OutputChunk, OutputCount, OutputPolicy, OutputSummary, ProcessHandle, ResidueReport, ResidueStopReason, RetainedOutput, RetainedOutputFrom, RetainedProcessInformation, RetainedProcessRef, RetainedStreamTail, } from './facilities/command.ts';
+export type { BetweenSegments, CommandFacility, CommandOutcome, ConfinementReport, DeniedAct, CommandRetention, CommandRetentionOperation, Containment, OutputChunk, OutputCount, OutputPolicy, OutputSummary, ProcessHandle, ResidueReport, ResidueStopReason, RetainedOutput, RetainedOutputFrom, RetainedProcessInformation, RetainedProcessRef, RetainedStreamTail, } from './facilities/command.ts';
 export { terminalFacility } from './facilities/terminal.ts';
 export type { AttachedTerminal, TerminalFacility, TerminalInformation, TerminalRef, TerminalRetention, TerminalRetentionOperation, } from './facilities/terminal.ts';
 export { imagePointOnScreen, screenFacility, screenPointOnDesktop } from './facilities/screen.ts';
@@ -1578,8 +1651,8 @@ export type { ProgramAnswer, ProgramCall, ProgramDeterminism, ProgramFacility, P
 export { GuestCallEnded, GuestFunction } from './facilities/guest-modules.ts';
 export type { GuestCallOptions, GuestData, GuestHandle, GuestLimits, GuestLoaded, GuestModules, GuestOutcome, GuestReadiness, GuestUnit, GuestValue, HostBridge, } from './facilities/guest-modules.ts';
 export { createRecoveryAccess } from './ports.ts';
-export type { FacilityGuard, ManagedResource, RecoveryAccess, RecoveryAuthority, ResourceLedger, RetainedProcessLedger, RetainedTerminalLedger, ScopeTerminalRetention, } from './ports.ts';
-export type { AcquisitionInspection, AcquisitionQuery, AcquisitionState, Acquired, AllocationCleanup, AllocationFailed, LookupUnknown, OriginalAcquisition, OriginalInspection, RecoveryInspection, UnknownAcquisition, EnvironmentAdoption, EnvironmentLease, FacilitySet, InstanceIdentity, LeaseInvalidation, LeaseRelease, Pending, Placement, ProviderIdentity, RegistryInvalidationReason, RejectReason, Rejected, } from './lease.ts';
+export type { FacilityGuard, ManagedResource, ReachAnswer, ReachOpen, ReachQuestion, RecoveryAccess, RecoveryAuthority, ResourceLedger, RetainedProcessLedger, RetainedTerminalLedger, ScopeTerminalRetention, } from './ports.ts';
+export type { AcquisitionInspection, AcquisitionQuery, AcquisitionState, Acquired, AllocationCleanup, AllocationFailed, LookupUnknown, OpenedDestination, OriginalAcquisition, OriginalInspection, RecoveryInspection, UnknownAcquisition, EnvironmentAdoption, EnvironmentLease, FacilitySet, InstanceIdentity, LeaseInvalidation, LeaseRelease, Pending, Placement, ProviderIdentity, RegistryInvalidationReason, RejectReason, Rejected, } from './lease.ts';
 export type { AcquireInput, AcquisitionListing, AcquisitionSettlement, EnvironmentAction, EnvironmentAuthority, EnvironmentDescription, EnvironmentProvider, ProviderAcquisitionStatus, ProviderQuota, QuotaAnswer, ExecutionEnvironment, OwnedRecovery, PlacementInput, PlatformFacts, ProviderAcquireInput, ProviderAcquisition, ProviderFacts, ProviderRegistrations, RecoveryListing, ResourceRecovery, ResourcesRecovery, Retirement, UnsupportedRecovery, } from './environment.ts';
 export { environmentNeedAdoption, environmentNeedSchema } from './need-declaration.ts';
 export type { EnvironmentNeedDeclaration } from './need-declaration.ts';
@@ -1623,12 +1696,13 @@ export declare function judgeRequirement(value: unknown): Outcome<EnvironmentReq
 ```ts
 import type { JsonValue } from '@omne-harness/json-text';
 import type { EnvironmentBinding, EnvironmentContinuity } from './binding.ts';
+import type { Destination } from './destination.ts';
 import type { EnvironmentFacilities, FacilityKey } from './facility.ts';
 import type { FilesScope } from './files-scope.ts';
 import type { TenantId } from '@omne-harness/legal-identity';
 import type { ScopeRef } from '@omne-harness/runtime-context-contract';
 import type { AcquisitionRef, OriginRef } from './identity.ts';
-import type { ManagedResource } from './ports.ts';
+import type { ManagedResource, ReachOpen } from './ports.ts';
 import type { EnvironmentRequirement } from './requirement.ts';
 export type ProviderIdentity = Readonly<{
     name: string;
@@ -1752,6 +1826,10 @@ export type LookupUnknown = Readonly<{
     kind: 'unknown';
     cause: 'authority' | 'scope-binding' | 'provider' | 'quota';
 }>;
+export type OpenedDestination = Readonly<{
+    destination: Destination;
+    by: ReachOpen;
+}>;
 export type OriginalAcquisition = Readonly<{
     tenant: TenantId;
     acquisition: AcquisitionRef;
@@ -1759,6 +1837,7 @@ export type OriginalAcquisition = Readonly<{
     scope: ScopeRef;
     placement: Placement;
     retentionScope?: ScopeRef;
+    opened?: readonly OpenedDestination[];
 }>;
 export type AcquisitionQuery = Readonly<{
     kind: 'local';
@@ -1942,14 +2021,35 @@ export {};
 ```ts
 import type { JsonValue } from '@omne-harness/json-text';
 import type { ScopeRef } from '@omne-harness/runtime-context-contract';
+import type { Destination } from './destination.ts';
 import type { FacilityKey, FacilityRequest } from './facility.ts';
+import type { OriginRef } from './identity.ts';
 export interface ManagedResource {
     readonly key: string;
     readonly provider: string;
     readonly reference: JsonValue;
 }
+export type ReachOpen = Readonly<{
+    kind: 'open';
+    because: string;
+    only?: 'public';
+}>;
+export type ReachAnswer = ReachOpen | Readonly<{
+    kind: 'shut';
+    why: string;
+    next?: string;
+}> | Readonly<{
+    kind: 'unavailable';
+}>;
+export type ReachQuestion = Readonly<{
+    destination: Destination;
+    signal: AbortSignal;
+}>;
 export interface FacilityGuard<P> {
     authorize(facility: FacilityKey, operation: string, request: FacilityRequest<P>): Promise<'authorized' | 'notAuthorized' | 'unavailable'>;
+    reach?(question: ReachQuestion & Readonly<{
+        origin: OriginRef;
+    }>): Promise<ReachAnswer>;
 }
 export interface ResourceLedger {
     readonly closed: AbortSignal;
@@ -1989,6 +2089,8 @@ export interface IsolationClaims {
     readonly 'filesystem-root': true;
     readonly 'network-none': true;
     readonly 'restricted-js': true;
+    readonly 'files-confined': true;
+    readonly 'egress-decided': true;
 }
 export type IsolationClaim = keyof IsolationClaims & string;
 export interface EnvironmentRequirement {

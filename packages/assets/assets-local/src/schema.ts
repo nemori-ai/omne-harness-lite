@@ -230,6 +230,7 @@ export const failureSchema = z.strictObject({
     'unsupported',
     'unknown_category',
   ]),
+  diagnostic: z.string().optional(),
 })
 export const committedSchema = z.strictObject({
   kind: z.literal('committed'),

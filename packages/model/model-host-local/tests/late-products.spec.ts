@@ -176,9 +176,12 @@ describe('a job its deadline outlived', () => {
     expect([w.asked, w.facts, w.delivered]).toEqual([[], [], []])
   })
 
-  it('asks again for a product media could not keep now, and never writes that there is none', async () => {
+  it.each([
+    ['media could not keep now', { kind: 'unkept', diagnostic: 'media-down' } as const],
+    ['there was no store for', finished(FAILED('product-store-absent'))],
+  ])('asks again for a product %s, and never writes that there is none', async (_why, unkept) => {
     const w = world({
-      answers: [finished(FAILED('store-media-down')), finished(SEALED, COMPLETED)],
+      answers: [unkept, finished(SEALED, COMPLETED)],
       sinceMs: HOUR,
     })
     expect(await w.step()).toBe(HOUR / 10)

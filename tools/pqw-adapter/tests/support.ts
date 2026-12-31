@@ -51,6 +51,7 @@ export function fakeRepo(overrides: Partial<Repo> = {}): Repo {
     changedMatching: () => [],
     show: () => undefined,
     read: () => undefined,
+    hasFile: () => true,
     dirty: () => false,
     members: () => [],
     ...overrides,

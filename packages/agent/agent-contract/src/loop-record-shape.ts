@@ -33,8 +33,18 @@ export type LoopAdoptionPin =
   | (Readonly<{ name: string; version: string }> & PinnedTerms)
   | (Readonly<{ digest: string }> & PinnedTerms)
 
+export const LOOP_NAMED_COMMANDS = [
+  'chat',
+  'decide',
+  'generate',
+  'embed',
+  'rerank',
+  'live',
+] as const
+export type LoopNamedCommand = (typeof LOOP_NAMED_COMMANDS)[number]
+
 export type LoopIssueTarget =
-  | Readonly<{ kind: 'model'; action: ActionId; named?: 'chat' | 'decide' | 'generate' | 'live' }>
+  | Readonly<{ kind: 'model'; action: ActionId; named?: LoopNamedCommand }>
   | Readonly<{ kind: 'tool'; tool: string; action: ActionId }>
   | Readonly<{ kind: 'compact'; action: ActionId }>
 

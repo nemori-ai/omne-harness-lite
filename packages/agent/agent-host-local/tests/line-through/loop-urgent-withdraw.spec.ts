@@ -92,7 +92,7 @@ describe('an urgent input while the step waits on a tool call Tool cannot move (
         decision: testEvidence('interrupt/urgent-1'),
       }),
     )
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(heardBy(w)).toMatchObject([
       { inputs: [{ text: 'read it' }] },

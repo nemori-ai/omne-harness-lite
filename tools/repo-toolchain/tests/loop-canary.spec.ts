@@ -153,7 +153,7 @@ async function strictRun(root: string, base: string) {
     { OMNE_METRICS_HOME: home, OMNE_ACCEPTANCE_LEDGER_HOME: ledgers },
   )
   const status = JSON.parse(readFileSync(join(out, 'status.json'), 'utf8')) as Status
-  return { result, status }
+  return { result, status, out }
 }
 
 const dataOf = (status: Status, sensor: string): unknown => {
@@ -165,7 +165,7 @@ const dataOf = (status: Status, sensor: string): unknown => {
 describe('传感器金丝雀', { timeout: 120_000 }, () => {
   it('每个传感器都报出了种下的那一处；严格模式因硬线被破判失败', async () => {
     const { root, base } = canary()
-    const { result, status } = await strictRun(root, base)
+    const { result, status, out } = await strictRun(root, base)
 
     expect(status.hardLines.direction).toContainEqual(
       expect.objectContaining({
@@ -182,7 +182,8 @@ describe('传感器金丝雀', { timeout: 120_000 }, () => {
     expect(status.explain.functions).toContainEqual(
       expect.objectContaining({ path: 'apps/cli/src/route.ts', name: 'route', level: 'alert' }),
     )
-    expect(dataOf(status, 'architecture')).toMatchObject({
+    expect(status.sensors['architecture']).toEqual({ status: 'data', file: 'architecture.json' })
+    expect(JSON.parse(readFileSync(join(out, 'architecture.json'), 'utf8'))).toMatchObject({
       facts: expect.arrayContaining([
         expect.objectContaining({
           member: 'packages/core/a',
@@ -191,14 +192,11 @@ describe('传感器金丝雀', { timeout: 120_000 }, () => {
           key: 'canaryUndeclared',
         }),
       ]),
-      delta: {
-        status: 'data',
-        data: {
-          added: expect.arrayContaining([
-            expect.objectContaining({ kind: 'injects', key: 'canaryUndeclared' }),
-          ]),
-        },
-      },
+    })
+    expect(dataOf(status, 'assemblyDelta')).toMatchObject({
+      added: expect.arrayContaining([
+        expect.objectContaining({ kind: 'injects', key: 'canaryUndeclared' }),
+      ]),
     })
     expect(dataOf(status, 'stability')).toEqual([
       expect.objectContaining({ from: 'packages/model/m', to: 'packages/model/n' }),

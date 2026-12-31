@@ -1,6 +1,6 @@
 declare const Shell: {
-  /** Execute a script once or in the referenced terminal. For slow one-shot commands while doing independent work in parallel, set run_in_background=true (what it prints meanwhile is kept, and the outcome comes back as a system reminder). */
-  execute(params: { script: string; cwd?: string; env?: Record<string, string>; stdin?: string; run_in_background?: boolean }): Promise<{ exit_code: number | null; signal: string | null; stdout: string; stderr: string; duration_ms: number }>
+  /** Execute a script once or in the referenced terminal. For slow one-shot commands while doing independent work, set run_in_background=true (what it prints meanwhile is kept, and the outcome comes back as a system reminder). */
+  execute(params: { script: string; cwd?: string; env?: Record<string, string>; stdin?: string; run_in_background?: boolean; outside?: string }): Promise<{ exit_code: number | null; signal: string | null; stdout: string; stderr: string; duration_ms: number }>
 }
 
 declare const Files: {

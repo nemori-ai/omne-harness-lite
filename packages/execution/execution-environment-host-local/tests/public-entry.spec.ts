@@ -7,9 +7,10 @@ const rootEntry = await import('@omne-harness/execution-environment-host-local')
 
 const packageRoot = fileURLToPath(new URL('..', import.meta.url))
 
-it('exports the host files facility, its object token reader, the judgments of a path against a root and against what a scope leaves out, the judgment of ignored paths, the domain, the host provider, the device port and the process tree from the root', () => {
+it('exports the host files facility, its object token reader, the judgments of a path against a root and against what a scope leaves out, the judgment of ignored paths, the domain, the host provider, the device port, the process tree and what another provider makes its programs of machine code with from the root', () => {
   const root: Record<string, unknown> = rootEntry
   expect(Object.keys(root).sort()).toEqual([
+    'COMPILE_FLAGS',
     'anyWorkingBelow',
     'canonicalHostPath',
     'createHostFileLookup',
@@ -23,13 +24,17 @@ it('exports the host files facility, its object token reader, the judgments of a
     'hostSystem',
     'ignoredPaths',
     'killTree',
+    'nativeProgram',
     'screenDevice',
     'settlementOf',
     'spawnTree',
+    'startDirectoryRefusal',
     'tenantScreenDevice',
     'watchLifeline',
   ])
-  for (const name of Object.keys(root)) expect(typeof root[name]).toBe('function')
+  const { COMPILE_FLAGS: flags, ...functions } = root
+  expect(flags).toEqual(expect.arrayContaining(['-O2']))
+  for (const one of Object.values(functions)) expect(typeof one).toBe('function')
 })
 
 const reachable = [

@@ -10,6 +10,8 @@ import {
   loopExtensionViewsKey,
 } from '@omne-harness/loop-extension-cordis-contract/cordis'
 
+const cordisEntry = await import('@omne-harness/loop-extension-cordis-contract/cordis')
+
 it('writes each service key once, on its abstract Service, and exports a constant equal to it', () => {
   expect(EnabledExtensionsViewsService.provide).toBe('loopExtensionViews')
   expect(loopExtensionViewsKey).toBe(EnabledExtensionsViewsService.provide)
@@ -21,9 +23,8 @@ it('writes each service key once, on its abstract Service, and exports a constan
   expect(loopExtensionRunLocationsKey).toBe(RunLocationsService.provide)
 })
 
-it('exports the four Service classes, the four key constants, the point of the category and the point of builtin implementations with its plugin', async () => {
-  const cordis: Record<string, unknown> =
-    await import('@omne-harness/loop-extension-cordis-contract/cordis')
+it('exports the four Service classes, the four key constants, the point of the category and the point of builtin implementations with its plugin', () => {
+  const cordis: Record<string, unknown> = cordisEntry
   expect(Object.keys(cordis).sort()).toEqual([
     'BuiltinExtensionsService',
     'EnabledExtensionsViewsService',

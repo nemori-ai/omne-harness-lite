@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { attachNotifications, notificationsOf } from '@omne-harness/notification-tools'
+import { callFailureText } from '@omne-harness/tool-contract/provider'
+import { answered } from '../src/results.ts'
 import { agent, caller, domain, person } from './world.ts'
 
 const post = (id: string) => ({ id, title: `Title ${id}` })
@@ -85,4 +87,20 @@ describe('the services attached to a call', () => {
     expect(a.bound.scoped(agent('a1'), 'x')).toBe(caller(d, 'a1').bound.scoped(agent('a1'), 'x'))
     expect(a.bound.scoped(agent('a2'), 'x')).not.toBe(a.bound.scoped(agent('a1'), 'x'))
   })
+})
+
+it('says why a notification was not written, and whether asking again helps', () => {
+  const told = (said: string, lasting?: boolean) => {
+    const answer = answered(
+      { command: 'send', params: {} },
+      { kind: 'basis-unavailable', said, ...(lasting === undefined ? {} : { lasting }) },
+      String,
+    )
+    if (!('failure' in answer)) throw new Error('not a failure')
+    return callFailureText('Notifications send', answer.failure)
+  }
+  expect(told('command_limit: 9 > 8', true)).toBe(
+    'Notifications send broke inside: it was not written: command_limit: 9 > 8; asking again does not help. This is a fault of the tool, not of your call. Nothing was done.',
+  )
+  expect(told('queue_full')).toContain('it was not written: queue_full. This is')
 })

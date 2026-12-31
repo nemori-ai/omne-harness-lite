@@ -19,7 +19,7 @@ import { z } from 'zod'
 import { agentsOf } from './port.ts'
 import type { AgentsArguments } from './protocol.ts'
 import { refusalOf, subjectOf, type CommandRef } from './refusals.ts'
-import { SERVICES_SILENT, completed, reachFrom, silent, unsettled } from './results.ts'
+import { completed, noBasis, reachFrom, unsettled } from './results.ts'
 
 /** What the call ends with when its wait is closed before the outcome came. */
 export const DISPATCH_CLOSED_RESULT =
@@ -198,7 +198,7 @@ export function dispatchingExecutor<A extends Readonly<{ params: object }>>(
       const called = { command, params: args.params }
       if (asked.kind === 'refused') return fail(refusalOf(called, asked.reason, asked.detail))
       if (asked.kind === 'unknown') return unsettled(called)
-      if (asked.kind !== 'done') return silent(SERVICES_SILENT)
+      if (asked.kind !== 'done') return noBasis(asked)
       const { id } = asked.value
       return succeed({
         kind: 'suspended',

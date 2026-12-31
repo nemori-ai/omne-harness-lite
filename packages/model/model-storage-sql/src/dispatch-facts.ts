@@ -20,10 +20,11 @@ import {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { JsonValue, SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
 import type { ReadHandlerModule, ReadPort } from '@omne-harness/sql-contract/worker'
-import { countInput, isObject, rows, textInput } from './diagnostics.ts'
+import { countInput, isObject, textInput } from './diagnostics.ts'
 import type { Row } from './documents.ts'
 import { DISPATCH_FACT } from './fact-schema.ts'
-import { domainOf, handler, readHandler, unavailable } from './reads.ts'
+import { unreadableRow } from '@omne-harness/model-contract/provider'
+import { domainOf, handler, readHandler, rows } from './reads.ts'
 
 export const DISPATCH_FACTS_HANDLER = 'model.dispatch-facts'
 export const DISPATCH_FACTS_PAGE_MAX = 200
@@ -356,7 +357,7 @@ async function list<P>(
     return succeed(pageOf(key, scope, output.ok, input.limit))
   } catch (error) {
     if (error instanceof StoredError)
-      return fail(unavailable(`stored dispatch fact ${error.message}`))
+      return fail(unreadableRow(`md_dispatch_fact ${error.message}`))
     throw error
   }
 }
@@ -385,7 +386,7 @@ async function ofCall<P>(
     )
   } catch (error) {
     if (error instanceof StoredError)
-      return fail(unavailable(`stored dispatch fact ${error.message}`))
+      return fail(unreadableRow(`md_dispatch_fact ${error.message}`))
     throw error
   }
 }

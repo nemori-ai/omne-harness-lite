@@ -17,6 +17,7 @@ import { OFFICIAL_PLUGINS } from '../../src/official-plugins.ts'
 import { providerCredentialKey, releaseProvider } from '../../src/assets/model-providers.ts'
 import { CURSOR_KEY_FILE } from '../../src/entry/cursor-signing.ts'
 import { COMBINATION_VERSION } from '../../src/rows/agent-journal/config.ts'
+import { longestPageTurnMs } from '../../src/model/page-turn.ts'
 import {
   LOCAL_OPEN_LIMITS,
   LOCAL_PROGRAM_LIMITS,
@@ -121,6 +122,7 @@ export function modelRowsOperatorConfig(options: {
   modelRoute?: string
   unacknowledgedResults?: number
 }) {
+  const readIdleMs = longestPageTurnMs(providerConfig(options.storageRoot))
   const profiles = {
     retryPolicy: { owner: 'r9', name: 'retry', revision: '1', digest: '0'.repeat(64) },
     compactionTriggerPercent: '80',
@@ -160,7 +162,7 @@ export function modelRowsOperatorConfig(options: {
       outputBatchDelayMs: 100,
       observerBufferBytes: 65_536,
       observerCheckIntervalMs: 25,
-      readIdleMs: 1000,
+      readIdleMs,
       resultPageTargetBytes: 4096,
     },
     retry: {
@@ -224,7 +226,7 @@ export function modelRowsOperatorConfig(options: {
       scanPageCalls: 100,
       resultPageParts: 16,
       resultPageTargetBytes: 4096,
-      readIdleMs: 1000,
+      readIdleMs,
       unacknowledgedResults: options.unacknowledgedResults ?? 1,
     },
     requestChunkBytes: 65536,
@@ -250,6 +252,7 @@ export function modelRowsOperatorConfig(options: {
     },
     initial: { maxBindings: 4 },
     sendStage: {
+      prepareAttempts: 3,
       profiles: {
         retryPolicy: profiles.retryPolicy,
         compactionTriggerPercent: profiles.compactionTriggerPercent,
@@ -507,6 +510,16 @@ export const CLOSED_CALENDAR_SOURCES: Readonly<Record<string, string>> = Object.
   ),
 )
 
+/** As the operator defaults lay it out, below the state of this test. */
+export const sandboxAt = (storageRoot: string) => ({
+  own: { roots: [storageRoot], shown: [], worked: [join(storageRoot, 'workspace-copies')] },
+  installed: [join(dirname(storageRoot), 'assets')],
+  stateDirectory: `${storageRoot}-sandbox/host`,
+  cacheDirectory: `${storageRoot}-sandbox/cache`,
+  connectionsDirectory: `${storageRoot}-sandbox/connections`,
+  upstream: 'none',
+})
+
 export function operatorLayer(options: {
   storageRoot: string
   port: number
@@ -551,6 +564,7 @@ export function operatorLayer(options: {
       { kind: 'replace', id: 'model-host', config: model.host },
       { kind: 'replace', id: 'model-records', config: model.records },
       { kind: 'replace', id: 'tool-host', config: { construction: tools.construction } },
+      { kind: 'replace', id: 'execution-sandbox', config: sandboxAt(options.storageRoot) },
       {
         kind: 'replace',
         id: 'tool-bindings',

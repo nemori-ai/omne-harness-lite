@@ -452,6 +452,11 @@ const unavailable = (diagnostic: string) => ({
   dependency: expect.any(String),
   diagnostic,
 })
+const unreadable = (field: string) => ({
+  kind: 'invalid',
+  field: 'stored-row',
+  reason: `md_dispatch_fact ${field}`,
+})
 
 describe('what the read face accepts at its bounds, and how it pages', () => {
   it('accepts a one-moment range, the largest page and the most works', async () => {
@@ -600,43 +605,43 @@ describe('what the read face refuses, and what it answers when it cannot read', 
   })
 
   it.each([
-    [new Error('down'), 'read model.dispatch-facts: down'],
-    [null, 'stored dispatch fact read'],
-    [{ undated: 0, rows: 'x' }, 'stored dispatch fact read'],
-    [{ undated: 0, rows: [1] }, 'stored dispatch fact row'],
+    [new Error('down'), unavailable('read model.dispatch-facts: down')],
+    [null, unreadable('read')],
+    [{ undated: 0, rows: 'x' }, unreadable('read')],
+    [{ undated: 0, rows: [1] }, unreadable('row')],
   ])(
-    'answers unavailable for the facts of a call when the read gives %j',
-    async (output, diagnostic) => {
+    'answers why the facts of a call do not read when the read gives %j: %j',
+    async (output, failure) => {
       const s = scene()
-      expect(await ofCallOn(s, answering(s, output))).toEqual({ failure: unavailable(diagnostic) })
+      expect(await ofCallOn(s, answering(s, output))).toEqual({ failure })
     },
   )
 
-  it('answers unavailable for a stored effort that is damaged', async () => {
+  it('answers unreadable for a stored effort that is damaged', async () => {
     const s = scene()
     const { call } = await s.dispatched('kept')
     s.built.sqlite.seed(s.built.domain, 'UPDATE md_dispatch_fact SET effort = ?', [
       packText('not json'),
     ])
     expect(await s.facts.ofCall({ principal: s.principalOf(A), tenant: A, call })).toEqual({
-      failure: unavailable('stored dispatch fact effort'),
+      failure: unreadable('effort'),
     })
   })
 
   it.each([
-    [new Error('down'), 'read model.dispatch-facts: down'],
-    ['cancelled', 'read model.dispatch-facts: cancelled'],
-    [null, 'stored dispatch fact read'],
-    [{ undated: 0, rows: 'x' }, 'stored dispatch fact read'],
-    [{ undated: 'x', rows: [] }, 'stored dispatch fact undated'],
-    [{ undated: 1.5, rows: [] }, 'stored dispatch fact undated'],
-    [{ undated: 0, rows: [1] }, 'stored dispatch fact row'],
-  ])('answers unavailable for a read that gives %j', async (output, diagnostic) => {
+    [new Error('down'), unavailable('read model.dispatch-facts: down')],
+    ['cancelled', unavailable('read model.dispatch-facts: cancelled')],
+    [null, unreadable('read')],
+    [{ undated: 0, rows: 'x' }, unreadable('read')],
+    [{ undated: 'x', rows: [] }, unreadable('undated')],
+    [{ undated: 1.5, rows: [] }, unreadable('undated')],
+    [{ undated: 0, rows: [1] }, unreadable('row')],
+  ])('answers why a read that gives %j does not read: %j', async (output, failure) => {
     const s = scene()
-    expect(await listOn(s, answering(s, output))).toEqual({ failure: unavailable(diagnostic) })
+    expect(await listOn(s, answering(s, output))).toEqual({ failure })
   })
 
-  it('answers unavailable for a stored row whose position or window is not what the table holds', async () => {
+  it('answers unreadable for a stored row whose position or window is not what the table holds', async () => {
     const s = scene()
     const row = {
       rid: 1,
@@ -655,7 +660,7 @@ describe('what the read face refuses, and what it answers when it cannot read', 
       [{ ...row, context_window: 5 }, 'context_window'],
     ] as const)
       expect(await listOn(s, answering(s, page(damaged)))).toEqual({
-        failure: unavailable(`stored dispatch fact ${field}`),
+        failure: unreadable(field),
       })
   })
 
@@ -667,7 +672,7 @@ describe('what the read face refuses, and what it answers when it cannot read', 
     ['fact', packText('not json'), 'fact'],
     ['context_window', packText('not json'), 'context_window'],
   ] as const)(
-    'answers unavailable for a stored %s that is damaged',
+    'answers unreadable for a stored %s that is damaged',
     async (column, value, field) => {
       const s = scene()
       const { call } = await s.dispatched('damaged')
@@ -677,7 +682,7 @@ describe('what the read face refuses, and what it answers when it cannot read', 
           : value
       s.built.sqlite.seed(s.built.domain, `UPDATE md_dispatch_fact SET ${column} = ?`, [stored])
       expect(await s.query(A)).toEqual({
-        failure: unavailable(`stored dispatch fact ${field}`),
+        failure: unreadable(field),
       })
     },
   )

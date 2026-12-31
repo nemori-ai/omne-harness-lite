@@ -6,6 +6,7 @@ import {
   type CallContact,
   type DurableEvidence,
 } from '@omne-harness/model-contract'
+import { unreadableRow } from '@omne-harness/model-contract/provider'
 import type { ConformanceSubject } from '@omne-harness/model-contract/conformance'
 import { createScriptedConformanceSubject } from '@omne-harness/model-contract/testing'
 import { runtimeFixture } from './runtime-fixture.ts'
@@ -21,7 +22,7 @@ const LOCK: DurableEvidence = {
   digest: 'call:mcall_one',
 }
 
-function world(options: { liveness?: boolean } = {}) {
+function world(options: { liveness?: boolean; unreadable?: true } = {}) {
   const live = {
     held: [] as readonly ModelHold[],
     evidence: null as DurableEvidence | null,
@@ -40,7 +41,12 @@ function world(options: { liveness?: boolean } = {}) {
   }
   const f = runtimeFixture(
     {},
-    undefined,
+    options.unreadable === true
+      ? commands => ({
+          ...commands,
+          recall: async () => ({ failure: unreadableRow('md_dispatch.record: json') }),
+        })
+      : undefined,
     undefined,
     options.liveness === false ? undefined : liveness,
   )
@@ -143,6 +149,23 @@ describe('the contact answer of the runtime, by the record and the live body', (
       expect(unbox(await ask())).toEqual({ kind: 'lost', evidence: LOCK })
       live.evidence = null
       expect(unbox(await ask())).toEqual({ kind: 'unknown' })
+      await f.dispose()
+    },
+  )
+
+  it.each([
+    [['drive'], LOCK, { kind: 'holding' }],
+    [['push'], LOCK, { kind: 'holding' }],
+    [[], LOCK, { kind: 'lost', evidence: LOCK }],
+    [[], null, { kind: 'unknown' }],
+  ] as const)(
+    'answers for a call whose stored rows do not read, held by %j with the evidence %j: %j',
+    async (held, evidence, answer) => {
+      const { f, live, ask } = world({ unreadable: true })
+      unbox(await f.provider.runtime.calls.admit(f.admit))
+      live.held = held
+      live.evidence = evidence
+      expect(unbox(await ask())).toEqual(answer)
       await f.dispose()
     },
   )

@@ -3,10 +3,15 @@ import type { SourceFile } from './rule.ts'
 
 const cache = new WeakMap<SourceFile, ts.SourceFile>()
 
+/** A tree of its own, for a reading that goes over each file once: those of a repository take gigabytes. */
+export const parseSyntax = (file: SourceFile): ts.SourceFile =>
+  ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest, true)
+
+/** The tree many rules share: it stays for as long as the file does. */
 export function syntaxOf(file: SourceFile): ts.SourceFile {
   let syntax = cache.get(file)
   if (syntax === undefined) {
-    syntax = ts.createSourceFile(file.path, file.text, ts.ScriptTarget.Latest, true)
+    syntax = parseSyntax(file)
     cache.set(file, syntax)
   }
   return syntax

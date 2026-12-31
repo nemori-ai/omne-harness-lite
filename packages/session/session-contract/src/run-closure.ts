@@ -13,6 +13,13 @@ export function writesCall(block: MessageBlock): block is CallBlock {
   return block.kind === 'tool_call' || block.kind === 'tool_call_unparsed'
 }
 
+/** The call a tool message answers: the one its first block marks. */
+export function answersCall(message: Message): string | null {
+  if (message.role !== 'tool') return null
+  const marker = message.blocks[0]
+  return marker?.kind === 'tool_result' ? marker.callId : null
+}
+
 export function unansweredAfter(open: readonly string[], message: Message): readonly string[] {
   if (message.role === 'assistant') {
     const written = message.blocks
@@ -21,10 +28,9 @@ export function unansweredAfter(open: readonly string[], message: Message): read
       .map(block => block.callId)
     return written.length === 0 ? open : [...open, ...written]
   }
-  if (message.role !== 'tool') return open
-  const marker = message.blocks[0]
-  if (marker?.kind !== 'tool_result' || !open.includes(marker.callId)) return open
-  return open.filter(callId => callId !== marker.callId)
+  const answered = answersCall(message)
+  if (answered === null || !open.includes(answered)) return open
+  return open.filter(callId => callId !== answered)
 }
 
 export function trackCalls(draft: { unansweredCalls?: readonly string[] }, message: Message): void {

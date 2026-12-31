@@ -10,6 +10,8 @@ import { expect, it } from 'vitest'
 import { bodyOf, as } from './fixtures/wire.ts'
 import { createWorld, fixtureLogin } from './fixtures/world.ts'
 
+const cordisEntry = await import('@omne-harness/human-intervention-access/cordis')
+
 class RecordingRegistry extends AccessRegistryService {
   readonly mounted: AccessContribution<HumanInterventionProtocol>[] = []
   mount(contribution: never): void {
@@ -46,11 +48,8 @@ const list = {
   limit: 20,
 }
 
-it('the cordis entry gives the plugin factory and nothing else at run time', async () => {
-  const cordis = (await import('@omne-harness/human-intervention-access/cordis')) as Record<
-    string,
-    unknown
-  >
+it('the cordis entry gives the plugin factory and nothing else at run time', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis)).toEqual(['createHitlAccessPlugin'])
 })
 

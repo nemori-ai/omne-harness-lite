@@ -12,7 +12,7 @@ import { BATON, count, FIRST, options, outcomesOf, PADDING, reply } from './chan
 const PROGRAM = [
   'await Shell.execute({ script: "while [ ! -f go ]; do sleep 0.1; done; echo waited" })',
   'let second',
-  'try { second = (await Shell.execute({ script: "echo ran-again" })).stdout }',
+  'try { second = (await Shell.execute({ script: "echo ran-again", outside: "host" })).stdout }',
   'catch (error) { second = { kind: error.kind, effect: error.effect } }',
   'const a = await Files.read({ path: "a.txt" })',
   'return { second, read: a.text }',

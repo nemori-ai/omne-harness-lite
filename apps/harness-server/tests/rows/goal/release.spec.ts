@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { goalsKey } from '@omne-harness/goal-cordis-contract/cordis'
 import type { GoalCaller, Proposal } from '@omne-harness/goal-contract'
-import { decodePosition } from '@omne-harness/goal-session'
+import { decodePosition } from '@omne-harness/session-reading'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { toolRuntimeHolder } from '../../../src/rows/tool-runtime/holder.ts'
 import {

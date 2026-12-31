@@ -1,6 +1,7 @@
 // @module-tag slow
 // What a judging of goals reads of a line that works in a copy, on the release tree with a planned model.
-import { createGoalHistory, encodePosition, type SessionCalls } from '@omne-harness/goal-session'
+import { createGoalHistory, type SessionCalls } from '@omne-harness/goal-session'
+import { encodePosition } from '@omne-harness/session-reading'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { SHARED_SETTINGS } from '@omne-harness/workspace-contract'
 import { expect, it } from 'vitest'

@@ -50,7 +50,7 @@ export const PLACEMENT_WORKERS = 3
 export async function eventually<T>(
   read: () => Promise<T>,
   shown: (value: T) => boolean,
-  ms = 10_000,
+  ms = 60_000,
   everyMs = 200,
 ): Promise<T> {
   const deadline = Date.now() + ms

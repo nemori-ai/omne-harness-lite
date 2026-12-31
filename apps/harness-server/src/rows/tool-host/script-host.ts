@@ -87,9 +87,13 @@ export async function placedFiles(
   }
 }
 
+const workspaceToolsRoot = (env: ScriptSetting['env']): string =>
+  join(env['TMPDIR'] ?? tmpdir(), 'omne-workspace-tools')
+export const workspaceToolsIn = (ctx: Context): string =>
+  workspaceToolsRoot((settings.get(ctx.root) ?? FALLBACK).env)
+
 export function workspaceToolsOf(env: ScriptSetting['env'], tenant: string): string {
-  const place = createHash('sha256').update(tenant).digest('hex')
-  return join(env['TMPDIR'] ?? tmpdir(), 'omne-workspace-tools', place)
+  return join(workspaceToolsRoot(env), createHash('sha256').update(tenant).digest('hex'))
 }
 
 /** Where a version a turn adopted from its workspace is run from: the files as that turn read them, kept apart by tenant. */

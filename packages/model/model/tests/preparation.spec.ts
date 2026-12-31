@@ -31,7 +31,7 @@ import {
   type ModelCommands,
   type TransportFact,
 } from '@omne-harness/model-contract/provider'
-import type { MessageId } from '@omne-harness/message'
+import type { Message, MessageId } from '@omne-harness/message'
 import type { Outcome } from '@omne-harness/operation-result'
 import {
   createModelPreparationResources,
@@ -92,6 +92,17 @@ function assistantWithState(id: string): unknown {
   }
 }
 
+/** What stands for an output that will never be told: the bytes of the message, within `limit` where one binds. */
+function ceilingOf(
+  message: Pick<Message, 'id' | 'blocks'> | undefined,
+  reason: string,
+  limit?: string,
+) {
+  if (message === undefined) throw new Error('fixture')
+  const outputTokens = limit ?? String(Buffer.byteLength(JSON.stringify(message.blocks)))
+  return { message: message.id, kind: 'at-most', outputTokens, reason }
+}
+
 function requestWith(messages: readonly unknown[], overrides: object = {}): LlmModelRequest {
   const judged = judgeModelRequest('llm', { ...request, ...overrides, messages })
   if (!('ok' in judged)) throw new Error(`fixture request: ${JSON.stringify(judged.failure)}`)
@@ -121,6 +132,7 @@ const context: ContextLimits = {
   output: { provided: '100', upstream: [] },
   compactionTriggerPercent: '80',
 }
+const OUTPUT_LIMIT = context.output.provided
 const profile: ModelProfile<'llm'> = {
   identity: { kind: 'llm', scope: { kind: 'factory' }, route: 'test' },
   adoption,
@@ -615,11 +627,7 @@ describe('a lease over the real memory Commands', () => {
       anchor: { kind: 'miss', reason: 'call-unreadable' },
     })
     expect(outcomes[0]!.calibrations[0]?.outputs).toEqual([
-      {
-        message: requestWith([...two, assistantWithState('a3')]).messages[2]!.id,
-        kind: 'withheld',
-        reason: 'source-unreadable',
-      },
+      ceilingOf(withState.messages[2], 'source-unreadable'),
     ])
   })
 })
@@ -793,6 +801,7 @@ describe('sources: the output count of each declared source, or why it is withhe
   async function outputsOf(
     answers: ReadonlyMap<ModelCallId, Outcome<readonly DispatchRecord[], ModelFailure>>,
     lineage: PreparationLineage,
+    facts: Readonly<{ context?: ContextLimits }> = {},
   ) {
     const family = stubFamily()
     const lease = await acquire(
@@ -800,7 +809,7 @@ describe('sources: the output count of each declared source, or why it is withhe
       f.admit,
       lineage,
     )
-    reportOf(await measureWith(lease, history))
+    reportOf(await lease.bindings[0].meter.measure({ ...inputWith(lease, history), ...facts }))
     await lease.release()
     return family.calibrations[0]?.outputs
   }
@@ -822,7 +831,7 @@ describe('sources: the output count of each declared source, or why it is withhe
       await outputsOf(new Map([[Y, { ok: [recordOf()] }]]), {
         sources: [{ message: u1.id, call: Y }],
       }),
-    ).toEqual([{ message: a1.id, kind: 'withheld', reason: 'source-missing' }])
+    ).toEqual([ceilingOf(a1, 'source-missing')])
   })
 
   it('an output is counted at the dispatch that answered, not at those that came back empty before it', async () => {
@@ -835,27 +844,32 @@ describe('sources: the output count of each declared source, or why it is withhe
     ).toEqual([{ message: a1.id, kind: 'known', outputTokens: '40' }])
   })
 
+  it('source-unavailable: a source that does not read right now is withheld, for its record comes back', async () => {
+    const failure = { kind: 'unavailable', dependency: 'store', diagnostic: 'down' } as const
+    expect(
+      await outputsOf(new Map([[Y, { failure }]]), { sources: [{ message: a1.id, call: Y }] }),
+    ).toEqual([{ message: a1.id, kind: 'withheld', reason: 'source-unavailable' }])
+  })
+
   it.each([
     [
       'source-unreadable',
+      undefined,
       new Map([[Y, { failure: { kind: 'denied', action: 'account' } } as const]]),
     ],
     [
-      'source-unavailable',
-      new Map([
-        [Y, { failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'down' } } as const],
-      ]),
-    ],
-    [
       'output-unknown',
+      OUTPUT_LIMIT,
       new Map([[Y, { ok: [recordOf({ account: accountOf({ output: null }) })] }]]),
     ],
     [
       'reasoning-exceeds-output',
+      OUTPUT_LIMIT,
       new Map([[Y, { ok: [recordOf({ account: accountOf({ output: '10', reasoning: '11' }) })] }]]),
     ],
     [
       'supplier-changed',
+      undefined,
       new Map([
         [
           Y,
@@ -876,10 +890,21 @@ describe('sources: the output count of each declared source, or why it is withhe
         ],
       ]),
     ],
-  ] as const)('%s is handed over as a withheld source, never as zero', async (reason, answers) => {
-    expect(await outputsOf(answers, { sources: [{ message: a1.id, call: Y }] })).toEqual([
-      { message: a1.id, kind: 'withheld', reason },
-    ])
+  ] as const)(
+    '%s will not change: a ceiling stands for the output, and only a reply of this supplier (%s) is held to its output limit',
+    async (reason, limit, answers) => {
+      expect(await outputsOf(answers, { sources: [{ message: a1.id, call: Y }] })).toEqual([
+        ceilingOf(a1, reason, limit),
+      ])
+    },
+  )
+
+  it('the ceiling of a reply below the output limit is the bytes of what it says and carries', async () => {
+    const roomy = { ...context, output: { provided: '1000000', upstream: [] } }
+    const unknown = new Map([[Y, { ok: [recordOf({ account: accountOf({ output: null }) })] }]])
+    expect(
+      await outputsOf(unknown, { sources: [{ message: a1.id, call: Y }] }, { context: roomy }),
+    ).toEqual([ceilingOf(a1, 'output-unknown')])
   })
 
   it('a source whose receipt names another representation but the same supplier still gives its O', async () => {
@@ -912,7 +937,7 @@ describe('sources: the output count of each declared source, or why it is withhe
       await outputsOf(new Map([[Y, { ok: [recordOf({ account: null })] }]]), {
         sources: [{ message: a1.id, call: Y }],
       }),
-    ).toEqual([{ message: a1.id, kind: 'withheld', reason: 'output-unknown' }])
+    ).toEqual([ceilingOf(a1, 'output-unknown')])
   })
 })
 
@@ -1400,7 +1425,7 @@ describe('source boundaries', () => {
 
   it('supplier-changed: the source dispatch has no receipt', async () => {
     expect(await outputOf(recordOf({ materialization: null }))).toEqual([
-      { message: a1, kind: 'withheld', reason: 'supplier-changed' },
+      ceilingOf(history.messages[1], 'supplier-changed'),
     ])
   })
 
@@ -1418,13 +1443,13 @@ describe('source boundaries', () => {
           },
         }),
       ),
-    ).toEqual([{ message: a1, kind: 'withheld', reason: 'supplier-changed' }])
+    ).toEqual([ceilingOf(history.messages[1], 'supplier-changed')])
   })
 
   it.each(NOT_A_COUNT)('output-unknown: the output count is %s', async (_name, item) => {
     const account = accountWith('output', item === null ? null : { ...item, name: 'output' })
     expect(await outputOf(recordOf({ account }))).toEqual([
-      { message: a1, kind: 'withheld', reason: 'output-unknown' },
+      ceilingOf(history.messages[1], 'output-unknown', OUTPUT_LIMIT),
     ])
   })
 
@@ -1456,7 +1481,7 @@ describe('source boundaries', () => {
     reportOf(await measureWith(lease, fixed))
     await lease.release()
     expect(family.calibrations[0]?.outputs).toEqual([
-      { message: fixed.messages[2]?.id, kind: 'withheld', reason: 'source-missing' },
+      ceilingOf(fixed.messages[2], 'source-missing'),
     ])
   })
 })

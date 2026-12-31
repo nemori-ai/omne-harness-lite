@@ -96,7 +96,7 @@ describe('where an execution stands, as the instance that drives it shows it (AG
     expect(last.value.revision).toBe(settledAt)
 
     hold.resolve()
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     await w.until(() => shown.at(-1)?.kind === 'absent')
     watch.abort()
     await watched
@@ -128,7 +128,7 @@ describe('where an execution stands, as the instance that drives it shows it (AG
     worlds.push(w)
     await w.createSession('act-detached')
     await w.accept('in-1', 'build in the background, then read')
-    await w.until(() => w.tools.invoke.calls.length === 2, 30_000)
+    await w.until(() => w.tools.invoke.calls.length === 2)
     const execution = await w.execution()
     const read = ok(await loopJournal(w).loadLoop({ ...w.agentAccess, execution }))
     const directory = w.ctx.get(agentInstancesKey) as AgentDirectory<unknown> | undefined

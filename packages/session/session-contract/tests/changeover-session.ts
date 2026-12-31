@@ -22,7 +22,7 @@ import {
   type WorkSnapshot,
 } from '../src/index.ts'
 import { projectSessionEntries } from '../src/entries-interpretation.ts'
-import { ingressReads } from '../src/decide-withdrawal.ts'
+import { keptReads } from '../src/kept-reads.ts'
 import { decodeEntries, encodeEntry, type SessionEntry } from '../src/entries.ts'
 import {
   prepareEntriesTerms,
@@ -206,7 +206,7 @@ export function commit(
   const read = material === undefined ? snapshot : { ...snapshot, historyIndex: material.index }
   const decision = core.decide(read, command, guardsOf(command, read, sender), null, {
     compaction: null,
-    ...ingressReads(command, undefined, rows),
+    ...keptReads(command, { snapshot, entries: rows, operations: new Map(), inputs: new Map() }),
     ...runsOf(snapshot, command),
     ...callsOf(command),
     ...(material === undefined ? {} : { history: material.reads }),
@@ -221,7 +221,7 @@ export function created(core: Core, more: Parameters<typeof creation>[0] = {}): 
   }
   const decision = core.decide(null, command, guardsOf(command, null, 'person'), null, {
     compaction: null,
-    ...ingressReads(command, undefined, undefined),
+    ...keptReads(command, undefined),
   })
   const empty = { core, rows: [], log: [], admissions: [], observations: [] }
   return committed(written(empty, null, decision, undefined))

@@ -17,8 +17,14 @@ describe('the CPU time the matrix reads for a server process', () => {
 
   it('grows with the work this process does on its own host', () => {
     const before = cpuSecondsOf(process.pid)
-    const until = Date.now() + 300
-    while (Date.now() < until);
+    // Spins until the process itself has used 300 ms of processor time: a clock on the wall says nothing of that.
+    const from = process.cpuUsage()
+    const until = Date.now() + 10_000
+    const usedMs = () => {
+      const { user, system } = process.cpuUsage(from)
+      return (user + system) / 1000
+    }
+    while (usedMs() < 300 && Date.now() < until);
     const used = cpuSecondsOf(process.pid) - before
     expect(used).toBeGreaterThan(0.1)
     expect(used).toBeLessThan(5)

@@ -1,5 +1,7 @@
+import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type {
+  EndpointHolding,
   EndpointRef,
   EventSubscriptionRequest,
   EventSubscriptions,
@@ -29,7 +31,12 @@ export type SubscriptionsDependencies<P, S> = Readonly<{
   timer: TaskTimer
 }>
 
-export type ClosableSubscriptions<P> = EventSubscriptions<P> & Readonly<{ close(): void }>
+export type ClosableSubscriptions<P> = EventSubscriptions<P> &
+  Readonly<{
+    /** The endpoint was judged withdrawn: what is received of it ends, also when the endpoint is back by then. */
+    withdrawn(tenant: TenantId, holding: EndpointHolding): void
+    close(): void
+  }>
 
 const RETRIES = 3
 
@@ -79,7 +86,7 @@ export function createEventSubscriptions<P, S>(
     await Promise.race([started, timer(bound, stop.signal)])
     stop.abort()
   }
-  const { prepare, keyOf, typeFor, resume, stopReceiving, deliver, close } =
+  const { prepare, keyOf, typeFor, resume, stopReceiving, deliver, withdrawn, close } =
     createSubscriptionLinks(deps)
 
   const read = (prepared: Prepared<P>, key: SubscriptionKey) =>
@@ -197,6 +204,7 @@ export function createEventSubscriptions<P, S>(
       return succeed({ subscription: viewOf(key, current.ok), items: items.ok })
     },
 
+    withdrawn,
     close,
   }
 }

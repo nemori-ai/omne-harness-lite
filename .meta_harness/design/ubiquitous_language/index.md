@@ -193,6 +193,9 @@
 | [UL-model-provider](terms/capabilities-and-composition.md#ul-model-provider--模型供应商--model-provider) | 模型供应商 | Model Provider | 模型请求真实到达的那一家上游服务，资产类别 `model-provider` 的一份资产；正文声明协议、端点、计费、凭据项与供应商模型目录；**不是档案上「允许的供应商」那一项** |
 | [UL-model-credential](terms/capabilities-and-composition.md#ul-model-credential--模型凭据--model-credential) | 模型凭据 | Model Credential | 模型供应商声明的一项秘密设置（凭据项）在租户层或官方层的那一份值；**一次调用的每个供应商条目按整层选定**，不显示值 |
 | [UL-provider-model-catalog](terms/capabilities-and-composition.md#ul-provider-model-catalog--供应商模型目录--provider-model-catalog) | 供应商模型目录 | Provider Model Catalog | 一家模型供应商正文里列出的、这家适配的全部型号；每项一条同名官方档案；**不是档案上的「允许的供应商」，也不是设置的目录** |
+| [UL-upstream-model](terms/capabilities-and-composition.md#ul-upstream-model--型号--upstream-model) | 型号 | Upstream Model | 厂商发布的一个具体的模型，在系统外面；经一家供应商、用那家的称呼叫到它；**不是模型档案，也不是家族** |
+| [UL-model-record](terms/capabilities-and-composition.md#ul-model-record--型号记录--model-record) | 型号记录 | Model Record | 写明一家供应商经一种接口提供的一个型号怎样收发的纯数据，带修订与依据；弃用 ~~家族记录~~；**不是模型档案** |
+| [UL-model-engine](terms/capabilities-and-composition.md#ul-model-engine--模型引擎--model-engine) | 模型引擎 | Model Engine | Model 里照一种接口编请求、读应答的代码，一份管一种或相近的几种接口，不认识供应商、厂商与家族；**不是转换引擎** |
 | [UL-model-enablement](terms/capabilities-and-composition.md#ul-model-enablement--模型启用--model-enablement) | 模型启用 | Model Enablement | 租户对供应商模型目录里一个型号定的开或关；没配按发行缺省；关着的官方档案算被配置排除；**不是资产启禁，也不是模型切换** |
 | [UL-reasoning-effort](terms/capabilities-and-composition.md#ul-reasoning-effort--推理强度--reasoning-effort) | 推理强度 | Reasoning Effort | 一次模型请求的推理深浅，low、medium、high、xhigh、max 五档之一；型号支持哪几档写在档案里 |
 | [UL-default-reasoning-effort](terms/capabilities-and-composition.md#ul-default-reasoning-effort--缺省推理强度--default-reasoning-effort) | 缺省推理强度 | Default Reasoning Effort | 租户给目录里一个型号定的推理强度，会话没显式选时采用；不再支持时按没设处理；**不是供应商自己的默认** |

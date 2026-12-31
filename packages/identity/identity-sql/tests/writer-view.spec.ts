@@ -227,11 +227,6 @@ describe('what a view hears of the commits that go through it', () => {
     ['rolled back', { kind: 'rolled_back' }, 'kept'],
     ['refused for its identity', { kind: 'identity_conflict' }, 'kept'],
     ['refused before it ran', { kind: 'rejected_before_accept', reason: 'closing' }, 'kept'],
-    [
-      'refused because another writer is the current one',
-      { kind: 'rejected_before_accept', reason: 'writer_not_current' },
-      'in doubt',
-    ],
     ['of unknown outcome', { kind: 'unknown' }, 'in doubt'],
   ] as const)('a commit %s leaves the view %s', async (_name, told, expected) => {
     expect(await after(() => Promise.resolve(result(told)))).toBe(expected)

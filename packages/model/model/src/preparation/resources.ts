@@ -139,7 +139,13 @@ function lineageMeter(
       const outputsBeyond = async (covered: readonly MessageId[]) => {
         const messages = stateMessages(input.assembled.messages, covered)
         const calls = messages.flatMap(message => sources.get(message.id) ?? [])
-        return judgeOutputs({ sources, facts: await facts.view(calls), supplier, messages })
+        return judgeOutputs({
+          sources,
+          facts: await facts.view(calls),
+          supplier,
+          messages,
+          outputLimit: input.context.output.provided,
+        })
       }
       let measured = await binding.meter.measureCalibrated(input, {
         anchor: hit,

@@ -13,6 +13,12 @@ export interface Grouping {
   readonly outside: readonly string[]
 }
 
+const SOURCE = /^src\/.*(?<!\.d)\.[cm]?[jt]sx?$/u
+
+/** Structural readings cover changed source functions: only a member whose code changed needs a coverage run. */
+export const needsCoverage = (member: ChangedMember): boolean =>
+  member.testable && member.files.some(file => SOURCE.test(file.slice(member.path.length + 1)))
+
 export function inScope(path: string, scopes: readonly string[]): boolean {
   return scopes.length === 0 || scopes.some(scope => path.startsWith(scope))
 }
