@@ -1163,6 +1163,30 @@ it('names the step the startup ended at and the closed reason of the store there
   expect(JSON.stringify(opened)).not.toContain('SELECT')
 })
 
+it('names what the registration of the release tools was answered when they were not registered, not the diagnostic of the store', async () => {
+  const { w, prepare } = await installedWorld()
+  const { storage } = w.options
+  const opened = await prepare(undefined, undefined, {
+    ...storage,
+    commit: (input, options) =>
+      input.identity.operation === 'governance.meta.accept'
+        ? Promise.resolve({
+            kind: 'rejected_before_accept',
+            identity: input.identity,
+            reason: 'queue_full',
+            diagnostic: 'waited behind INSERT INTO somewhere',
+          })
+        : storage.commit(input, options),
+  }).open()
+  if ('close' in opened) cleanup.push(opened.close)
+  expect(opened).toMatchObject({
+    kind: 'unavailable',
+    phase: 'installation',
+    reason: 'tool installation contribute (unknown)',
+  })
+  expect(JSON.stringify(opened)).not.toContain('INSERT')
+})
+
 it('does not name the reason of an earlier failure once a read came back', async () => {
   const { script, open } = await scriptedReads()
   script.next = requestKey => ({
