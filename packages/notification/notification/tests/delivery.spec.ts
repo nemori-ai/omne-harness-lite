@@ -392,6 +392,8 @@ describe('standing items', () => {
     since: since as never,
   })
 
+  const weakBlocked = { ...blocked, defaults: { person: 'weak', agent: 'off' } } as typeof blocked
+
   it('reminds a recipient whose level is strong once per item', async () => {
     const w = strongWorld(declared(), blocked)
     w.standing.set({ kind: 'ok', items: [item('i1')] })
@@ -430,8 +432,7 @@ describe('standing items', () => {
   )
 
   it('counts open items in the beat, says so when they could not be read, and skips items of unknown types', async () => {
-    const weak = { ...blocked, defaults: { person: 'weak', agent: 'off' } } as typeof blocked
-    const w = world(declared(), weak)
+    const w = world(declared(), weakBlocked)
     const late = item('i5', 'blocked', '2026-11-18T06:30:00.001Z')
     const items = [item('i1'), item('i2'), item('i3', 'changed'), item('i4', 'nope'), late]
     w.standing.set({ kind: 'ok', items })
@@ -448,8 +449,7 @@ describe('standing items', () => {
   })
 
   it('asks to be woken at the next beat for an item that is open now, and not for one whose start is the moment it was read: that one would never be in a beat', async () => {
-    const weak = { ...blocked, defaults: { person: 'weak', agent: 'off' } } as typeof blocked
-    const w = world(declared(), weak)
+    const w = world(declared(), weakBlocked)
     w.clock.set('2026-11-18T06:40:00.000Z')
     w.standing.set({ kind: 'ok', items: [item('i1', 'blocked', '2026-11-18T06:40:00.250Z')] })
     await w.advance()
@@ -458,6 +458,57 @@ describe('standing items', () => {
     await w.advance()
     expect(w.inApp.deliveries).toEqual([])
     expect(w.hints.wakes).toEqual([{ tenant: w.ctx.tenant, at: '2026-11-18T07:00:00.000Z' }])
+  })
+
+  it('go once in a beat of their own to a channel whose surface draws them, and again when the set of them is another one', async () => {
+    const w = world(declared(), weakBlocked)
+    w.removeInApp()
+    const drawing = fakeChannel('in-app', { drawsStanding: true })
+    w.channels.register(drawing)
+    const digests = () => drawing.deliveries.map(({ unit }) => unit.body)
+    const digest = (standingOpen: number, count = 0) =>
+      expect.objectContaining({ kind: 'digest', count, standingOpen })
+    const beat = async (at: string) => {
+      w.hints.wakes.length = 0
+      w.clock.set(at)
+      await w.advance()
+      return w.hints.wakes.map(wake => wake.at)
+    }
+    w.standing.set({ kind: 'ok', items: [item('i1'), item('i2')] })
+    expect(await beat('2026-11-18T06:10:00.000Z')).toEqual(['2026-11-18T06:30:00.000Z'])
+    expect(await beat('2026-11-18T06:30:00.000Z')).toEqual([])
+    expect(digests()).toEqual([digest(2)])
+
+    w.standing.set({ kind: 'ok', items: [item('i2'), item('i1')] })
+    expect(await beat('2026-11-18T07:00:00.000Z')).toEqual([])
+    w.standing.set({ kind: 'unknown' })
+    expect(await beat('2026-11-18T07:30:00.000Z')).toEqual([])
+    expect(digests()).toHaveLength(1)
+
+    w.standing.set({ kind: 'ok', items: [item('i1')] })
+    expect(await beat('2026-11-18T08:00:00.000Z')).toEqual([])
+    expect(digests()).toEqual([digest(2), digest(1)])
+
+    const reopened = item('i1', 'blocked', '2026-11-18T08:10:00.000Z')
+    w.standing.set({ kind: 'ok', items: [reopened] })
+    expect(await beat('2026-11-18T08:20:00.000Z')).toEqual(['2026-11-18T08:30:00.000Z'])
+    expect(await beat('2026-11-18T08:30:00.000Z')).toEqual([])
+    expect(digests()).toHaveLength(3)
+
+    await w.sending.send(w.ctx, request('e1'))
+    expect(await beat('2026-11-18T09:00:00.000Z')).toEqual(['2026-11-18T09:30:00.000Z'])
+    expect(digests().slice(3)).toEqual([digest(1, 1)])
+  })
+
+  it('go in every beat to a channel that does not say so', async () => {
+    const w = world(declared(), weakBlocked)
+    w.standing.set({ kind: 'ok', items: [item('i1')] })
+    for (const at of ['2026-11-18T06:30:00.000Z', '2026-11-18T07:00:00.000Z']) {
+      w.clock.set(at)
+      await w.advance()
+    }
+    expect(w.inApp.deliveries).toHaveLength(2)
+    expect(w.hints.wakes.at(-1)?.at).toBe('2026-11-18T07:30:00.000Z')
   })
 })
 

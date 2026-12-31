@@ -5,6 +5,7 @@ import {
   recipientKey,
   sameRecipient,
   type Beat,
+  type BeatSlot,
   type BoxEntry,
   type ChannelContribution,
   type DeliveryResult,
@@ -90,9 +91,11 @@ async function attempt(
 
 type Reminder = Readonly<{ recipient: RecipientRef; item: StandingItem }>
 
+type OpenItems = Readonly<{ count: number; set: string }>
+
 type Standing = Readonly<{
   /** Items of a recipient that were open at an instant, or null when they could not be read. */
-  openAt(recipient: RecipientRef, instant: Instant): number | null
+  openAt(recipient: RecipientRef, instant: Instant): OpenItems | null
   strong: readonly Reminder[]
 }>
 
@@ -153,21 +156,30 @@ function passOf(
 async function readStanding(deps: DeliveryDependencies, pass: Pass): Promise<Standing> {
   const addressed = await standingFor(deps, pass.tenant, pass.recipients, pass.now)
   if (addressed === null) return UNREADABLE
-  const open = new Map<string, Instant[]>()
+  const open = new Map<string, StandingItem[]>()
   const strongItems: Reminder[] = []
   for (const { item, selected } of addressed) {
     for (const { recipient, level } of selected) {
       const key = recipientKey(recipient)
-      open.set(key, [...(open.get(key) ?? []), item.since])
+      open.set(key, [...(open.get(key) ?? []), item])
       if (level === 'strong') strongItems.push({ recipient, item })
     }
   }
-  const openAt = (recipient: RecipientRef, instant: Instant) =>
-    (open.get(recipientKey(recipient)) ?? []).filter(since => since <= instant).length
+  const openAt = (recipient: RecipientRef, instant: Instant) => {
+    const items = (open.get(recipientKey(recipient)) ?? []).filter(item => item.since <= instant)
+    const set = JSON.stringify(items.map(item => [item.id, item.since]).toSorted())
+    return { count: items.length, set }
+  }
   return { openAt, strong: strongItems }
 }
 
-function openOf(channels: NotificationChannels, pass: Pass, recipient: RecipientRef) {
+type Place = Readonly<{ destination: Destination; channel: ChannelContribution }>
+
+function openOf(
+  channels: NotificationChannels,
+  pass: Pass,
+  recipient: RecipientRef,
+): readonly Place[] {
   return pass.destinations
     .filter(destination => sameRecipient(destination.recipient, recipient))
     .flatMap(destination => {
@@ -218,18 +230,27 @@ async function gateFor(
   })
 }
 
-function batchCommand(pass: Pass, destination: Destination, standing: Standing, batch: Batched) {
+const standingIn = (channel: ChannelContribution, open: OpenItems | null) => ({
+  standingOpen: open?.count ?? null,
+  ...(channel.drawsStanding && open !== null ? { standingSet: open.set } : {}),
+})
+
+function batchCommand(
+  pass: Pass,
+  { destination, channel }: Place,
+  standing: Standing,
+  batch: Batched,
+) {
   const minutes = pass.beatMinutes(destination.recipient)
   const slot = minutes === null ? { index: 0, start: pass.now } : beatSlot(pass.now, minutes)
   const nextSlot = batch.key === null && minutes !== null ? startOf(slot.index + 1, minutes) : null
   const key = batch.key ?? (minutes === null ? `beat@${pass.now}` : undefined)
-  const standingOpen =
-    batch.key === null ? standing.openAt(destination.recipient, slot.start) : null
+  const open = batch.key === null ? standing.openAt(destination.recipient, slot.start) : null
   const command = {
     destination,
     slot,
     now: pass.now,
-    standingOpen,
+    ...standingIn(channel, open),
     only: batch.members,
     ...(key === undefined ? {} : { key }),
   }
@@ -245,22 +266,25 @@ const wakeOf = (box: readonly BoxEntry[] | null, now: Instant) =>
     .filter((at): at is Instant => at !== null && at > now)
     .reduce<Instant | null>(earliest, null)
 
-function nextBeat(
-  pass: Pass,
-  destination: Destination,
-  standing: Standing,
-  slot: ReturnType<typeof beatSlot>,
-  minutes: number,
+function beatDue(
+  { destination, channel }: Place,
+  slot: BeatSlot,
   box: readonly BoxEntry[],
-): Instant | null {
-  const facts = { ...destination, channelPresent: true, minIntervalMs: 0 }
-  const next = { index: slot.index + 1, start: startOf(slot.index + 1, minutes) }
-  const openNow = standing.openAt(destination.recipient, pass.now)
-  return planBeat(next, facts, box, openNow).kind === 'form' ? next.start : null
+  open: OpenItems | null,
+  told: string | undefined,
+): boolean {
+  const facts = {
+    ...destination,
+    channelPresent: true,
+    minIntervalMs: 0,
+    standingNews: !channel.drawsStanding || open?.set !== told,
+  }
+  return planBeat(slot, facts, box, open?.count ?? null).kind === 'form'
 }
 
 export function createDelivery(deps: DeliveryDependencies): NotificationDelivery {
   const { store, channels, config, defaults } = deps
+  const fixed = { listLimit: config.listLimit, defaults }
 
   const wake = (pass: Pass, at: Instant) => {
     pass.woken.add(at)
@@ -315,39 +339,36 @@ export function createDelivery(deps: DeliveryDependencies): NotificationDelivery
     const disclosure = await disclosureFor(deps, pass, destination, channel)
     if (disclosure === 'unavailable') return
     const { now } = pass
-    const command = {
-      destination,
-      now,
-      minIntervalMs,
-      listLimit: config.listLimit,
-      disclosure,
-      defaults,
-      ...(only === undefined ? {} : { only }),
-    }
+    const chosenOnly = only === undefined ? {} : { only }
+    const command = { destination, now, minIntervalMs, disclosure, ...fixed, ...chosenOnly }
     await formed(pass, await store.formStrong(pass.tenant, command))
   }
 
-  async function batched(pass: Pass, destination: Destination, standing: Standing, batch: Batched) {
-    const { command, nextSlot } = batchCommand(pass, destination, standing, batch)
+  async function batched(pass: Pass, place: Place, standing: Standing, batch: Batched) {
+    const { command, nextSlot } = batchCommand(pass, place, standing, batch)
     if (nextSlot !== null) wake(pass, nextSlot)
-    const full = { ...command, listLimit: config.listLimit, defaults }
-    await formed(pass, await store.formBeat(pass.tenant, full))
+    await formed(pass, await store.formBeat(pass.tenant, { ...command, ...fixed }))
   }
 
-  async function beat(pass: Pass, destination: Destination, standing: Standing) {
-    const minutes = pass.beatMinutes(destination.recipient)
+  async function beat(pass: Pass, place: Place, standing: Standing) {
+    const { destination, channel } = place
+    const { recipient } = destination
+    const minutes = pass.beatMinutes(recipient)
     if (minutes === null || destination.minLevel !== 'weak') return
-    const slot = beatSlot(pass.now, minutes)
-    const box = await pass.box(destination.recipient)
+    const box = await pass.box(recipient)
     if (box === null) return
-    const facts = { ...destination, channelPresent: true, minIntervalMs: 0 }
-    const next = nextBeat(pass, destination, standing, slot, minutes, box)
-    if (next !== null) wake(pass, next)
-    const standingOpen = standing.openAt(destination.recipient, slot.start)
-    if (planBeat(slot, facts, box, standingOpen).kind !== 'form') return
-    const { now } = pass
-    const command = { destination, slot, now, listLimit: config.listLimit, standingOpen, defaults }
-    await formed(pass, await store.formBeat(pass.tenant, command))
+    const slot = beatSlot(pass.now, minutes)
+    const open = standing.openAt(recipient, slot.start)
+    let told = destination.standingTold
+    if (beatDue(place, slot, box, open, told)) {
+      const command = { destination, slot, now: pass.now, ...standingIn(channel, open), ...fixed }
+      const answer = await store.formBeat(pass.tenant, command)
+      if (answer.kind === 'committed' && answer.value.kind === 'formed') told = open?.set ?? told
+      await formed(pass, answer)
+    }
+    const next = beatSlot(startOf(slot.index + 1, minutes), minutes)
+    const later = standing.openAt(recipient, pass.now)
+    if (beatDue(place, next, box, later, told)) wake(pass, next.start)
   }
 
   async function remind(pass: Pass, { recipient, item }: Reminder): Promise<void> {
@@ -368,16 +389,17 @@ export function createDelivery(deps: DeliveryDependencies): NotificationDelivery
     for (const recipient of pass.recipients) {
       const open = openOf(channels, pass, recipient)
       const gate = await gateFor(deps, pass, recipient, open)
-      for (const { destination, channel } of open) {
+      for (const place of open) {
+        const { destination, channel } = place
         if (gate === null) {
           await strong(pass, destination, channel)
-          await beat(pass, destination, standing)
+          await beat(pass, place, standing)
           continue
         }
         const only = gate.strong(destination)
         if (only.length > 0) await strong(pass, destination, channel, only)
         for (const batch of gate.beats(destination))
-          if (batch.members.length > 0) await batched(pass, destination, standing, batch)
+          if (batch.members.length > 0) await batched(pass, place, standing, batch)
       }
       const lookAt = earliest(gate?.lookAt ?? null, wakeOf(await pass.box(recipient), pass.now))
       if (lookAt !== null && !pass.woken.has(lookAt)) wake(pass, lookAt)
