@@ -167,7 +167,7 @@ async function readStanding(deps: DeliveryDependencies, pass: Pass): Promise<Sta
   }
   const openAt = (recipient: RecipientRef, instant: Instant) => {
     const items = (open.get(recipientKey(recipient)) ?? []).filter(item => item.since <= instant)
-    const set = JSON.stringify(items.map(item => [item.id, item.since]).toSorted())
+    const set = JSON.stringify(items.map(item => [item.id, item.since, item.title]).toSorted())
     return { count: items.length, set }
   }
   return { openAt, strong: strongItems }

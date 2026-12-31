@@ -495,9 +495,15 @@ describe('standing items', () => {
     expect(await beat('2026-11-18T08:30:00.000Z')).toEqual([])
     expect(digests()).toHaveLength(3)
 
+    // Still open since the same moment, but its title says something else now.
+    w.standing.set({ kind: 'ok', items: [{ ...reopened, title: '日历供应失败（已连续 2 次）' }] })
+    expect(await beat('2026-11-18T09:00:00.000Z')).toEqual([])
+    expect(await beat('2026-11-18T09:30:00.000Z')).toEqual([])
+    expect(digests()).toHaveLength(4)
+
     await w.sending.send(w.ctx, request('e1'))
-    expect(await beat('2026-11-18T09:00:00.000Z')).toEqual(['2026-11-18T09:30:00.000Z'])
-    expect(digests().slice(3)).toEqual([digest(1, 1)])
+    expect(await beat('2026-11-18T10:00:00.000Z')).toEqual(['2026-11-18T10:30:00.000Z'])
+    expect(digests().slice(4)).toEqual([digest(1, 1)])
   })
 
   it('go in every beat to a channel that does not say so', async () => {
