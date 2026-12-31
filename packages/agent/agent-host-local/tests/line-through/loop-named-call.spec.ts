@@ -1,4 +1,7 @@
 // @module-tag slow
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createAgentActionQualification } from '@omne-harness/agent'
 import type {
@@ -21,11 +24,14 @@ import { testEvidence, testModelRequest } from '@omne-harness/agent/testing'
 import type { ModelFault } from '@omne-harness/model-contract'
 import { succeed } from '@omne-harness/operation-result'
 import { replyText, type W2Options, type W2World } from './w2-world.ts'
-import { appendedTo, loopJournal, openLoop } from './loop-world.ts'
+import { appendedTo, loopJournal, nextAfter, openLoop, recordUntilSettled } from './loop-world.ts'
+import { TENANT } from './world.ts'
 
 const worlds: W2World[] = []
+const roots: string[] = []
 afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
+  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
 })
 
 const leave = (out: string) => ({ to: 'end', set: { out } })
@@ -182,36 +188,77 @@ type Bound = Readonly<{
 }>
 
 describe('a node that calls a model by its name (C207)', () => {
-  it('stands in the log of the session as a named call, accounted where it was before; only the model of the loop is the main call', async () => {
+  it('stands in the log of the session as a named call and is accounted under its command; only the model of the loop is the main call and the main request', async () => {
     const { w } = await ran(EVERY, { namedCalls: port().calls }, 'purposes')
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     const bound = (await w.logOf(['call.bound'])).map(
       entry => (entry.payload as Bound).registration,
     )
     expect(bound.map(each => [each?.purpose, each?.binding.consumer.purpose])).toEqual([
-      ['named', 'main'],
-      ['named', 'main'],
-      ['named', 'main'],
+      ['named', 'chat'],
+      ['named', 'decide'],
+      ['named', 'generate'],
       ['main', 'main'],
     ])
   })
 
-  it('takes the result of a call whose record was written before it had a purpose of its own, and sends it once', async () => {
-    const asBefore = (w: W2World) => {
-      const journal = loopJournal(w) as { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
-      const append = journal.appendLoop.bind(journal)
-      journal.appendLoop = input => {
-        const { effects, events } = input
-        const text = JSON.stringify({ effects, events }).replaceAll('"named"', '"main"')
-        return append({ ...input, ...JSON.parse(text) })
+  it('takes the result of a call an earlier generation recorded as a main one after the process is gone, and sends it once', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-named-before-')))
+    roots.push(root)
+    const admitted: unknown[] = []
+    const { calls } = port()
+    const options = (): Parameters<typeof openLoop>[2] => ({
+      root,
+      model: () => saying(),
+      namedCalls: calls,
+      wrapModels: models => ({
+        ...models,
+        calls: {
+          ...models.calls,
+          admit: async input => {
+            admitted.push(input.consumer.purpose)
+            return models.calls.admit(input)
+          },
+        },
+      }),
+    })
+    const first = await openLoop(worlds, chatting, options())
+    const journal = loopJournal(first) as { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
+    const append = journal.appendLoop.bind(journal)
+    const arrived = Promise.withResolvers<void>()
+    journal.appendLoop = input => {
+      // The process is gone once the result is there: what it read of the result never lands.
+      if (input.append.some(entry => entry.kind === 'fed' && entry.call === 2)) {
+        arrived.resolve()
+        return new Promise(() => {})
       }
+      const { effects, events } = input
+      const before = JSON.stringify({ effects, events }).replaceAll(
+        /"purpose":"(?:named|chat)"/gu,
+        '"purpose":"main"',
+      )
+      return append({ ...input, ...JSON.parse(before) })
     }
-    const { w, admitted } = await ran(chatting, { namedCalls: port().calls }, 'before', asBefore)
-    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
-    expect(admitted).toHaveLength(1)
-    const [bound] = await w.logOf(['call.bound'])
-    expect(bound?.payload).toMatchObject({ registration: { purpose: 'main' } })
-  })
+    await first.createSession('loop-named-before')
+    await first.accept('in-1', 'go')
+    await arrived.promise
+    const [bound] = await first.logOf(['call.bound'])
+    expect(bound?.payload).toMatchObject({
+      registration: { purpose: 'main', binding: { consumer: { purpose: 'main' } } },
+    })
+
+    const { next, execution } = await nextAfter(worlds, first, gone =>
+      openLoop(worlds, chatting, {
+        ...options(),
+        deployedTenants: [TENANT],
+        lostContact: instance => (instance === gone ? testEvidence('process-gone') : null),
+      }),
+    )
+    expect((await recordUntilSettled(next, execution)).settled).toBe(true)
+    expect(next.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(JSON.stringify(await next.modelView())).toContain('reply: what the port read')
+    expect(admitted).toEqual(['main'])
+  }, 90_000)
 
   it('records its request, is judged as the action its gate names, and sends Model the request the port formed; what came back feeds the node alone', async () => {
     const { calls, seen } = port()
