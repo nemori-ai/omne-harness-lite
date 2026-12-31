@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { endingOf, meet, take, type Book } from '@omne-harness/long-run-contract'
-import { asking, EMPTY, hand, NOW, ok, said, saw, word } from './fixtures.ts'
+import { asking, change, EMPTY, hand, NOW, ok, said, saw, word, wrote } from './fixtures.ts'
 
 const look = (book: Book, check: string, limit = 3) => {
   const { ending, head } = endingOf(book, { check, now: NOW, limit })
@@ -20,6 +20,32 @@ describe('the check before the work ends', () => {
     const first = look(asking('一'), 'a')
     expect(first).toMatchObject({ kind: 'send-on', stuck: false })
     expect(look(first.book, 'b')).toMatchObject({ kind: 'stuck', stuck: true })
+  })
+
+  it.each([
+    ['the agent wrote a file', wrote('8', '台账.csv')],
+    ['others changed one', change('8', '名录.csv')],
+  ])(
+    'sends on again over the same asks when %s in between, as often as the limit lets it',
+    (_, news) => {
+      let book = asking('一')
+      const kinds = ['a', 'b', 'c', 'd'].map(check => {
+        const step = look(book, check, 3)
+        const moved = take(step.book, [news])
+        book = { ...moved, items: [] }
+        return step.kind
+      })
+      expect(kinds).toEqual(['send-on', 'send-on', 'send-on', 'stuck'])
+    },
+  )
+
+  it('starts counting anew when the person says something, and tells them again if it stops', () => {
+    const stuck = look(look(asking('一'), 'a', 1).book, 'b', 1).book
+    const told = { ...stuck, head: { ...stuck.head, stuck: false } }
+    const spoken = said(take(told, [word('8')]), { aside: '接着干' }, '9')
+    const next = look(spoken, 'c', 1)
+    expect(next.kind).toBe('send-on')
+    expect(look(next.book, 'd', 1)).toMatchObject({ kind: 'stuck', stuck: true })
   })
 
   it('answers the same check the same, however often it is asked', () => {
@@ -49,19 +75,5 @@ describe('the check before the work ends', () => {
       book = proved(step.book, ask)
     }
     expect(look(book, 'd', 1).kind).toBe('pass')
-  })
-
-  it('stops sending after so many times in a row that left as much', () => {
-    let book = asking('一')
-    const kinds = ['a', 'b', 'c', 'd'].map((check, index) => {
-      const step = look(book, check, 3)
-      book = said(
-        step.book,
-        { changes: [{ ask: 'R1', says: `第 ${String(index)} 版` }] },
-        `9${String(index)}`,
-      )
-      return step.kind
-    })
-    expect(kinds).toEqual(['send-on', 'send-on', 'send-on', 'stuck'])
   })
 })
