@@ -17,7 +17,9 @@ const registers = (storageRoot: string): number =>
   sqliteFiles(storageRoot).filter(file => {
     const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 })
     try {
-      return db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'im_exchange'").get() !== undefined
+      return (
+        db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'im_exchange'").get() !== undefined
+      )
     } finally {
       db.close()
     }

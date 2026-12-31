@@ -69,6 +69,7 @@ describe('the points of the server tree, as a plugin member is checked against t
         takes: 'data',
         when: 'running',
         title: '拓展点的目录',
+        version: expect.stringMatching(/^\d+\.\d+$/u),
       },
       {
         name: 'agent.agents',
@@ -76,16 +77,32 @@ describe('the points of the server tree, as a plugin member is checked against t
         takes: 'data',
         when: 'running',
         title: 'agent.agents',
+        version: expect.stringMatching(/^\d+\.\d+$/u),
       },
-      { name: 'loop.steps', side: 'server', takes: 'code', when: 'build', title: 'loop.steps' },
+      {
+        name: 'loop.steps',
+        side: 'server',
+        takes: 'code',
+        when: 'build',
+        title: 'loop.steps',
+        version: expect.stringMatching(/^\d+\.\d+$/u),
+      },
       {
         name: 'skill.skills',
         side: 'server',
         takes: 'directory',
         when: 'running',
         title: 'skill.skills',
+        version: expect.stringMatching(/^\d+\.\d+$/u),
       },
-      { name: 'tool.cards', side: 'server', takes: 'data', when: 'running', title: 'tool.cards' },
+      {
+        name: 'tool.cards',
+        side: 'server',
+        takes: 'data',
+        when: 'running',
+        title: 'tool.cards',
+        version: expect.stringMatching(/^\d+\.\d+$/u),
+      },
     ])
   })
 

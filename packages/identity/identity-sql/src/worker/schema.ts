@@ -55,6 +55,7 @@ export const OPERATIONS = Object.freeze({
   changeMember: 'identity.change-member',
   switchTenant: 'identity.switch-current-tenant',
   writePreference: 'identity.write-account-preference',
+  delegateLogin: 'identity.delegate-login',
   revokeLogin: 'identity.revoke-login',
   reportAccess: 'identity.report-business-access',
 })
@@ -180,6 +181,18 @@ export const PREFERENCE_TABLES: readonly string[] = Object.freeze(['id_account_p
 export type WritePreferenceFacts = CallerFacts &
   Readonly<{ kind: 'write-preference'; name: string; value: string | null; expected: string }>
 
+export type DelegateLoginFacts = CallerFacts &
+  Readonly<{
+    kind: 'delegate-login'
+    delegated: string
+    proofDigest: string
+    issuedAt: string
+    maxDeadline: string
+    idleDeadline: string
+    maxLifetime: string
+    idlePeriod: string
+  }>
+
 export type RevokeLoginFacts = CallerFacts &
   Readonly<{ kind: 'revoke-login'; target: string | null; revokedAt: string }>
 
@@ -194,6 +207,7 @@ export type GovernanceFacts =
   | ChangeMemberFacts
   | SwitchTenantFacts
   | WritePreferenceFacts
+  | DelegateLoginFacts
   | RevokeLoginFacts
   | ReportAccessFacts
 

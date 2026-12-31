@@ -80,7 +80,7 @@ export const canvasKindsContract: Contract = Object.freeze({
     } as const),
   }),
   trial:
-    'Publish it, then Canvas place one of this kind: the canvas shows it and admit was asked first.',
+    'Publish it, then in a session Canvas place one of this kind: the canvas shows it and admit was asked first.',
   resolve: 'conflict',
   binding: 'run',
   onError:

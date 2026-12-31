@@ -49,7 +49,7 @@ export type SessionCommandPorts<P> = Readonly<{
 
 const MODES: readonly Candidate[] = Object.freeze([
   { value: 'never', title: '需要询问时拒绝' },
-  { value: 'auto_permission', title: '需要询问时问人' },
+  { value: 'auto_permission', title: '需要询问时先替人审，后果大的才问人' },
   { value: 'bypass-permissions', title: '跳过询问；明确禁止的仍然不能做' },
 ])
 

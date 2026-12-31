@@ -3,7 +3,12 @@ import type { LoginIdentity, Principal } from './contribution.ts'
 export type IdentityFailure = { readonly outcome: 'denied' | 'basis-unavailable' }
 
 export type LoginResult =
-  | { readonly outcome: 'identified'; readonly login: LoginIdentity }
+  | {
+      readonly outcome: 'identified'
+      readonly login: LoginIdentity
+      /** The login was given to another to act with: it calls only the operations that say they are delegable. */
+      readonly delegated?: true
+    }
   | IdentityFailure
 
 /** A caller token: the login and tenant the host recognised, sealed so that only this host makes and reads it. */

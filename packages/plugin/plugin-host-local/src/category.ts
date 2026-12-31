@@ -360,6 +360,11 @@ const manifestShape: Shape = {
     kind: { shape: { kind: 'literal', values: ['skin'] }, optional: true },
     client: { shape: side, optional: true },
     server: { shape: side, optional: true },
+    writtenFor: {
+      optional: true,
+      says: 'the version of each point it was written for, by the point: impact says where another is here',
+      shape: { kind: 'record', value: text },
+    },
     operator: {
       optional: true,
       says: 'rows the operator of a deployment may add: each runs only once a person who acts as the operator agrees',

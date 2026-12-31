@@ -14,6 +14,7 @@ import type {
 } from './authoring.ts'
 import type {
   ToolCallConditions,
+  ToolConsequence,
   ToolCommandBackground,
   ToolProgramAccess,
   ToolCommandRelease,
@@ -28,6 +29,7 @@ import {
   commandName,
   callConditions,
   connects,
+  consequence,
   commandRelease,
   programAccess,
   commandSummary,
@@ -333,19 +335,21 @@ export function defineFunctionTool<E, B extends ContentBlock>(
     conditions?: ToolCallConditions
     program?: ToolProgramAccess
     readOnly?: boolean
+    consequence?: ToolConsequence
     connects?: readonly string[]
   }>,
 ): Outcome<ToolImplementation<E, B>, Rejection> {
   const checked = judgeUnknown(
     record(
       { implementation: implementationDeclaration, operation: operationHandle },
-      { conditions: callConditions, program: programAccess, readOnly: bool, connects },
+      { conditions: callConditions, program: programAccess, readOnly: bool, consequence, connects },
     ),
     input,
     'input',
   )
   if ('failure' in checked) return checked
   const { implementation, operation, conditions, program, readOnly, connects: to } = checked.ok
+  const { consequence: at } = checked.ok
   if (operation.parameters.kind !== 'declared')
     return reject('operation.parameters.kind', 'executor-owned')
   if (operation.releaseTarget !== undefined)
@@ -358,6 +362,7 @@ export function defineFunctionTool<E, B extends ContentBlock>(
     ...(conditions === undefined ? {} : { conditions }),
     ...(program === undefined ? {} : { program }),
     ...(readOnly === undefined ? {} : { readOnly }),
+    ...(at === undefined ? {} : { consequence: at }),
     ...(to === undefined ? {} : { connects: to }),
   } as const
   return implement(implementation, shape, { kind: 'function', operation })
@@ -376,6 +381,7 @@ const commandEntry = record(
     slices: bool,
     conditions: callConditions,
     readOnly: bool,
+    consequence,
   },
 )
 type CommandEntry = readonly [
@@ -390,6 +396,7 @@ type CommandEntry = readonly [
     slices?: boolean
     conditions?: ToolCallConditions
     readOnly?: boolean
+    consequence?: ToolConsequence
   }>,
 ]
 
@@ -431,6 +438,7 @@ export function defineCommandTool<E, B extends ContentBlock>(
           slices?: boolean
           conditions?: ToolCallConditions
           readOnly?: boolean
+          consequence?: ToolConsequence
         }>
       >
     >
@@ -490,6 +498,7 @@ export function defineCommandTool<E, B extends ContentBlock>(
         ...(declared.slices === undefined ? {} : { slices: declared.slices }),
         ...(declared.conditions === undefined ? {} : { conditions: declared.conditions }),
         ...(readOnly === undefined ? {} : { readOnly }),
+        ...(declared.consequence === undefined ? {} : { consequence: declared.consequence }),
       })),
     },
     {

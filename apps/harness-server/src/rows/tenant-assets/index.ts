@@ -5,6 +5,7 @@ import {
   createHeldAssetReads,
   createTenantManagement,
   createTenantPublishing,
+  emptyLayerStore,
 } from '@omne-harness/assets'
 import {
   createTenantLayerStore,
@@ -200,7 +201,11 @@ export const tenantAssetsRow = defineRow({
       acting,
       categories,
       publishing,
-      storeOf: async (tenant: string) => layerStoreOf(tenant, await host.open(tenant)),
+      storeOf: async (tenant: string) => {
+        const store = layerStoreOf(tenant, await host.open(tenant))
+        if (store !== undefined || (await host.standing(tenant)) !== 'unregistered') return store
+        return emptyLayerStore(layerSources(tenant))
+      },
       writableStoreOf: async (tenant: string) =>
         layerStoreOf(tenant, await host.openForWriting(tenant)),
       official,

@@ -452,6 +452,45 @@ describe('what a change would do and where a held one stands', () => {
     expect(standings).toEqual(['alice:plugin/tidy'])
   })
 
+  it('a publish the rules of the category would refuse is told as refused, though the category tells of no fault', async () => {
+    const { faces: given } = faces({ kind: 'absent' })
+    const review = capability('skill', 'review')
+    const content = { kind: 'directory', from: {} } as never
+    const checked: unknown[] = []
+    const answers = [
+      { kind: 'invalid', reason: 'declaration-refused: dimension-not-allowed' },
+      { kind: 'checked', version: 'v', references: [] },
+      { kind: 'unavailable' },
+    ]
+    const made = {
+      ...given(),
+      publishing: { check: async (asked: unknown) => (checked.push(asked), answers.shift()) },
+    } as unknown as ExtensionsFaces
+    const { source } = world({ faces: () => made })
+    const lines = async (change: 'publish' | 'disable', files = content) => {
+      const told = await source.impact.of({
+        tenant: 'bob',
+        capability: review,
+        change,
+        ...(files !== undefined && { content: files }),
+      })
+      return told.kind === 'changes' ? told.lines.map(line => `${line.mark} ${line.says}`) : told
+    }
+    expect(await lines('publish')).toEqual([
+      '! → would be refused: declaration-refused: dimension-not-allowed',
+    ])
+    for (const again of [await lines('publish'), await lines('publish')])
+      expect(again).toEqual([expect.stringMatching(/^\+ /u)])
+    expect(checked[0]).toEqual({
+      tenant: 'alice',
+      principal: { who: 'alice' },
+      capability: review,
+      content,
+    })
+    await lines('disable')
+    expect(checked).toHaveLength(3)
+  })
+
   it('a publish whose wider layers cannot be read is not told as free', async () => {
     const { faces: given, asked } = faces()
     const { source } = world({ faces: given, standing: () => ({ kind: 'unavailable' }) })

@@ -1,2 +1,2 @@
 /** The rows of the release tree by how each is implemented: one row more or less is told here alone. */
-export const RELEASE_ROWS = { real: 157, 'contract-double': 0, 's0-double': 1 } as const
+export const RELEASE_ROWS = { real: 160, 'contract-double': 0, 's0-double': 1 } as const

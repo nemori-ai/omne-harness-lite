@@ -1,0 +1,8 @@
+{
+  "name": "omne-extension",
+  "version": "0.1.0",
+  "description": "Teaches a coding agent how to ask an omne what can be extended, and how to make, check and publish an extension.",
+  "author": { "name": "nemori-ai", "url": "https://github.com/nemori-ai" },
+  "homepage": "https://github.com/nemori-ai/omne-extension-kit",
+  "license": "MIT"
+}

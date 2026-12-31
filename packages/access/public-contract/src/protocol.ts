@@ -18,6 +18,10 @@ export type OperationContract<Body = any, Results extends OutcomeBodies = Outcom
   readonly countsAsAccess?: true
   /** The operation is itself a person's decision: a client lent to the code of a plugin does not send it. */
   readonly byPerson?: true
+  /** What succeeds carries a login proof: whoever holds a login for others, such as a page forwarder, never passes this on. */
+  readonly issuesLogin?: true
+  /** A login a person gave to another to act with, within bounds, may call this; what does not say so is refused to it. */
+  readonly delegable?: true
   readonly since?: number
 }
 

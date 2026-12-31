@@ -169,6 +169,23 @@ describe('what brings an official Plugin, and what is its own', () => {
   })
 })
 
+describe('a Plugin called by a word that the source uses for something else', () => {
+  const plugin = file(
+    'packages/official-plugins/work-plugin/src/cordis.ts',
+    "officialPlugin({ name: 'work' })",
+  )
+  const found = (text: string) =>
+    officialPluginNamedOnce.check([plugin, ...goals, file(`${APP}/a.ts`, text)]).length
+
+  it('is told by an import of its packages, and not by the word', () => {
+    expect(found("const kind = 'work'\nconst workHolder = workspaces")).toBe(0)
+    expect(found("import '@omne-harness/work-plugin/cordis'")).toBe(1)
+  })
+
+  it('takes nothing from the check of the others', () =>
+    expect(found("const row = 'goal'")).toBe(1))
+})
+
 describe('the dependency rule one-place-lists-official-plugins', () => {
   type Side = Readonly<{ path: string; pathNot: string }>
   const { forbidden } = createRequire(import.meta.url)('../../../.dependency-cruiser.cjs') as {

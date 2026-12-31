@@ -62,7 +62,10 @@ function bodyOf({ model, ask }: OwnedAsk): string {
   return canonicalJson({ model, input: inputOf(ask.state), questions })
 }
 
-export const prepareDecisionV1 = preparedIn(bodyOf)
+// The supplier itself answers here and takes no routes: what may go by named ones alone is not sent.
+export const prepareDecisionV1 = preparedIn((owned, only) =>
+  only === undefined ? bodyOf(owned) : null,
+)
 
 function distributionOf(
   value: unknown,
@@ -83,7 +86,6 @@ const choiceKey = (option: Dict) => (typeof option['value'] === 'string' ? optio
 const levelKey = (option: Dict) =>
   Number.isSafeInteger(option['value']) ? String(option['value']) : null
 
-// The shape of one answer as the ask names it; the check after says whether it answers the question.
 function answerOf(item: Dict): Dict {
   const { confidence } = item
   switch (item['type']) {

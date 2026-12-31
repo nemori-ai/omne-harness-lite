@@ -1,4 +1,5 @@
 import { goalDeclares } from '@omne-harness/goal-plugin/declares'
+import { guardianDeclares } from '@omne-harness/guardian-plugin/declares'
 import { imDeclares } from '@omne-harness/im-plugin/declares'
 import { longRunDeclares } from '@omne-harness/long-run-plugin/declares'
 import type { OfficialDeclares } from '@omne-harness/plugin-official/cordis'
@@ -26,6 +27,7 @@ export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
   'general-purpose': { config: {} },
   coding: { config: {} },
   'deep-research': { config: {} },
+  work: { config: {} },
   goal: {
     config: {
       policy: { reconcileIntervalMs: 5_000 },
@@ -47,6 +49,21 @@ export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
       'sessionWorkingDirectory',
     ],
     rules: [{ id: 'goal', effect: 'allow', tool: 'Goal' }],
+  },
+  guardian: {
+    config: {},
+    declares: guardianDeclares,
+    sees: [
+      'principalIssuer',
+      'principalVerifier',
+      'tenantStanding',
+      'storage',
+      'tenantDomainLookup',
+      'tenantDomainRegistration',
+      'tenantDomainScannerPrincipal',
+      'sessionWorkPrincipals',
+      'sessionWorkingDirectory',
+    ],
   },
   im: {
     config: {},

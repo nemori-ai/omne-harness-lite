@@ -16,6 +16,7 @@ import { tenantAssetSettingsKey } from '../governance/tenant-settings-service.ts
 import { tenantSettingsKey } from '../governance/tenant-settings-service.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { settingsSecretItemsKey } from '../settings/index.ts'
+import { authorQuestionsKey } from '../tool-bindings/author-questions.ts'
 import { settingsChanges } from './changes.ts'
 import { unifySettings } from './settings.ts'
 
@@ -52,6 +53,14 @@ const plugin = createAssetsAccessPlugin({
       .get(tenantAssetSettingsKey)
       ?.declaredHolding(tenant.value, row.capability)
     return declared === undefined || declared === 'unknown' ? undefined : declared.ref.holding
+  },
+  questions: ctx => {
+    const now = () => ctx.get(authorQuestionsKey, false)?.extensions
+    const gone = { kind: 'unavailable' } as const
+    return {
+      ask: async (asker, asked) => (await now()?.ask(asker, asked)) ?? gone,
+      package: async (asker, asked) => (await now()?.package(asker, asked)) ?? gone,
+    }
   },
   settings: settingsOf,
   categories: ctx => ctx.get(assetCategoriesKey)?.view,

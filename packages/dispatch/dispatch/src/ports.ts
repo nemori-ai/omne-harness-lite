@@ -105,7 +105,10 @@ export interface ModelChoices {
   check(ctx: CallContext, asked: ModelAsked): Promise<PortRead<ModelFitAnswer>>
 }
 
-export type OwnStanding = Readonly<{ gate: GateRef | null; stands: 'allowed' | 'asks' | 'denied' }>
+export type OwnStanding = Readonly<{
+  gate: GateRef | null
+  stands: 'allowed' | 'reviews' | 'asks' | 'denied'
+}>
 
 export interface OwnPermissions {
   standing(ctx: CallContext, call: PermittedCall): Promise<PortRead<OwnStanding>>

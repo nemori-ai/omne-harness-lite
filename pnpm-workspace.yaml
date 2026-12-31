@@ -9,6 +9,7 @@ packages:
   - tools/repo-config
   - tools/pqw-adapter
   - tools/perf-harness
+  - tools/extension-kit
   - benchmarks
   - .meta_harness/optimization/*/bench
 

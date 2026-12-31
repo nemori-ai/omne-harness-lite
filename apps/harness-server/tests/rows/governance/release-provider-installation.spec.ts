@@ -46,6 +46,8 @@ async function batch(w: Awaited<ReturnType<typeof world>>, providers = releasePr
   })
 }
 
+const allReady = releaseProviders().map(() => ({ status: 'ready' }))
+
 it('installs every release provider as an official holding of the tenant, pinned to the release version', async () => {
   const w = await world()
   const installed = await batch(w)
@@ -53,11 +55,7 @@ it('installs every release provider as an official holding of the tenant, pinned
   if (openrouter === undefined) throw new Error('the release brings no provider')
   expect(installed).toMatchObject({
     kind: 'committed',
-    items: [
-      { assetRef: expect.any(String), status: 'ready' },
-      { assetRef: expect.any(String), status: 'ready' },
-      { assetRef: expect.any(String), status: 'ready' },
-    ],
+    items: releaseProviders().map(() => ({ assetRef: expect.any(String), status: 'ready' })),
   })
   const lookup = {
     holdingRef: 'harness.preinstalled.model-provider.openrouter',
@@ -71,7 +69,7 @@ it('installs every release provider as an official holding of the tenant, pinned
   expect(await batch(w)).toMatchObject({
     kind: 'committed',
     changed: false,
-    items: [{ status: 'ready' }, { status: 'ready' }, { status: 'ready' }],
+    items: allReady,
   })
   expect(await w.owner.readHolding(lookup)).toEqual(holding)
 })
@@ -107,7 +105,7 @@ it('a refused holding rolls the whole provider batch back, and a later opening i
   const fresh = await world()
   expect(await batch(fresh)).toMatchObject({
     kind: 'committed',
-    items: [{ status: 'ready' }, { status: 'ready' }, { status: 'ready' }],
+    items: allReady,
   })
 })
 
@@ -138,7 +136,7 @@ it('a provider the release no longer brings is withdrawn, and comes back as it w
   })
   expect(await batch(w, all)).toMatchObject({
     kind: 'committed',
-    items: [{ status: 'ready' }, { status: 'ready' }, { status: 'ready' }],
+    items: allReady,
   })
   expect(await w.owner.readHolding(lookup)).toMatchObject({
     holding: { state: 'held' },
@@ -178,7 +176,7 @@ it('a release that changes what a provider declares and not its body installs ov
   const next = await world(old.root)
   expect(await batch(next)).toMatchObject({
     kind: 'committed',
-    items: [{ status: 'ready' }, { status: 'ready' }, { status: 'ready' }],
+    items: allReady,
   })
   for (const { body, version } of releaseProviders()) {
     const read = await next.owner.readHolding({

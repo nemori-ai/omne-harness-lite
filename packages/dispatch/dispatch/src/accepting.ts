@@ -184,6 +184,7 @@ async function fittedModel(
 }
 
 const LACKS = {
+  reviews: 'it is looked at each time you do it yourself, and only for that time',
   asks: 'a person is asked each time you do it yourself',
   denied: 'you may not do it yourself',
 } as const

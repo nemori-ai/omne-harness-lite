@@ -64,11 +64,11 @@ describe('what the assets tell of a category whose owner tells nothing', () => {
   const effect = (
     standing: AssetStanding | undefined,
     point: string | undefined = 'skill.skills',
-  ) => heldEffect({ point: () => point, standing: async () => standing })
+  ) => heldEffect({ point: () => point, standing: async () => standing, trial: () => 'Name it.' })
 
   it.each([
-    ['publish', '+', '→ held; the asset rules pick which one sessions get'],
-    ['enable', '+', '→ held; the asset rules pick which one sessions get'],
+    ['publish', '+', '→ held; of this name, this tenant has this one'],
+    ['enable', '+', '→ held; of this name, this tenant has this one'],
     ['disable', '-', '→ no longer held'],
     ['remove', '-', '→ no longer held'],
   ] as const)('%s is one line on the point of the category', async (change, mark, says) => {
@@ -78,12 +78,12 @@ describe('what the assets tell of a category whose owner tells nothing', () => {
       kind: 'changes',
       lines: [{ mark, of: null, point: 'skill.skills', key: 'review', says }],
       loads: null,
-      advice: null,
+      advice: mark === '+' ? 'How one of these is used: Name it.' : null,
     })
   })
 
   it.each([
-    [{ kind: 'selected' }, 'selected', 'sessions of this tenant get this one'],
+    [{ kind: 'selected' }, 'selected', 'of this name, this tenant has this one'],
     [{ kind: 'filtered', reason: 'disabled' }, 'not in effect', 'disabled'],
     [{ kind: 'filtered', reason: 'blocked', by: 'a rule' }, 'not in effect', 'blocked by a rule'],
     [{ kind: 'unavailable', layer: 'tenant' }, 'not known', 'the tenant layer cannot be read now'],
@@ -92,7 +92,7 @@ describe('what the assets tell of a category whose owner tells nothing', () => {
       kind: 'placed',
       places: [{ point: 'skill.skills', key: 'review', standing: word, says }],
       clients: null,
-      advice: null,
+      advice: word === 'selected' ? 'How one of these is used: Name it.' : null,
     })
   })
 
@@ -100,6 +100,7 @@ describe('what the assets tell of a category whose owner tells nothing', () => {
     const pointless = heldEffect({
       point: () => undefined,
       standing: async () => ({ kind: 'selected' }),
+      trial: () => undefined,
     })
     const reason = 'category skill has no point now'
     expect(

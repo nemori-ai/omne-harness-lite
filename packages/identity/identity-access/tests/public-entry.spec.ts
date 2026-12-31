@@ -9,6 +9,7 @@ it('the root entry exports the identity port, the caller tokens, the member acti
     'createCallerTokens',
     'createIdentityOperations',
     'createMemberActing',
+    'delegationOf',
     'principalStandingOf',
   ])
 })

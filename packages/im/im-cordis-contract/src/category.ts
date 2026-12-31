@@ -157,11 +157,7 @@ function settingsOf(account: ImAccount, named: string, assetRef: string): Settin
     ...account.credentials.map(({ item, title, hint }) => ({
       ...ordinary,
       id: item,
-      presentation: presentation(
-        title,
-        `${hint}只存本机。`,
-        '清掉之后助理不再连着，要重新填。',
-      ),
+      presentation: presentation(title, `${hint}只存本机。`, '清掉之后助理不再连着，要重新填。'),
       valueSchema: { type: 'string' },
       default: { kind: 'absent' as const },
       sensitivity: 'secret' as const,
