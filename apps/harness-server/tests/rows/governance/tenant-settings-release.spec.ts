@@ -65,6 +65,9 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Jobs/cancel:auto',
         'Jobs/read:auto',
         'Jobs/start:auto',
+        'LongRun/open:ask',
+        'LongRun/read:auto',
+        'LongRun/write:auto',
         'Loops/read:auto',
         'Loops/select:auto',
         'Models/call:ask',
@@ -102,9 +105,12 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Workspace/convention:ask',
         'Workspace/read:auto',
       ])
-      // A gate its owner bounds at ask (DRB release and delete) has only deny and ask; no layer bounds any gate.
+      // A gate its owner bounds at ask has only deny and ask; no layer bounds any gate.
+      const boundedAtAsk = ['DRB/release', 'DRB/delete', 'LongRun/open']
       const choicesOf = (value: (typeof permissions)[number]) =>
-        nameOf(value.owner) === 'DRB' ? ['deny', 'ask'] : ['deny', 'ask', 'auto']
+        boundedAtAsk.includes(`${nameOf(value.owner)}/${value.item}`)
+          ? ['deny', 'ask']
+          : ['deny', 'ask', 'auto']
       for (const value of permissions) {
         expect(value).toMatchObject({
           kind: 'permission',
