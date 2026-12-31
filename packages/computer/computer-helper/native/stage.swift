@@ -109,6 +109,7 @@ final class Stage: @unchecked Sendable {
     watch.start()
     seat.onAct = { [weak self] in self?.acts(on: $0) }
     seat.unseen = { [screen] in screen.frame }
+    seat.isUnseen = { [screen] in screen.desktop.map(Desktops.having($0).contains) ?? false }
     seat.guarded = { [keys] in keys.stood }
     seat.guardedBriefly = { [keys] in keys.stoodBriefly }
   }

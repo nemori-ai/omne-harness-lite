@@ -177,6 +177,9 @@ final class SeatWatch: @unchecked Sendable {
   var onAct: (pid_t) -> Void = { _ in }
   /// Where nobody looks: what lies over what there takes nothing from the person.
   var unseen: () -> CGRect? = { nil }
+  /// Whether a window belongs there, wherever it is said to be. As a display comes or goes the windows are told of at their new
+  /// places while the displays still seem to be at their old ones, and one of the agents would seem to be before the person.
+  var isUnseen: (CGWindowID) -> Bool = { _ in false }
   /// Those from which the keys of the person are kept.
   var guarded: () -> Set<pid_t> = { [] }
   /// And those from which they are kept for as long as something is dragged there: these are before the person, who may go to
@@ -211,8 +214,7 @@ final class SeatWatch: @unchecked Sendable {
     let (front, order, key, copied) = (frontPid(), before(), keyboardOwner(system), clipboard.changeCount)
     lock.withLock {
       if isIdle {
-        // They may have changed just now, while nobody looked.
-        changes(to: displaysNow())
+        displays = displaysNow()
         (person, keyboard, copies, copiesSeen, began) = (front, key, copied, copied, uptime())
         (self.order, listed) = (order, asked)
         went = []
@@ -345,23 +347,17 @@ final class SeatWatch: @unchecked Sendable {
   /// The windows a person has before them, or could have.
   private func before() -> [Shown] {
     guard let out = unseen() else { return inOrder() }
-    return inOrder().filter { !out.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+    let staged = guarded()
+    return inOrder().filter { !out.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) && !(staged.contains($0.pid) && isUnseen($0.id)) }
   }
   private func lists() {
     let asked = uptime()
     let (now, there) = (before(), displaysNow())
     // One that was asked for before the watch began says how it was then.
     lock.withLock {
-      changes(to: there)
+      if there != displays { (displays, shaken) = (there, uptime() + 2) }
       if asked >= listed { (order, listed) = (now, asked) }
     }
-  }
-  /// The system puts windows elsewhere for a while after that, and what it does says nothing of an application.
-  private func changes(to there: [CGDirectDisplayID: CGRect]) {
-    guard there != displays else { return }
-    // Where that of the agents is there at the first look, it came just before.
-    if !displays.isEmpty || unseen() != nil { shaken = uptime() + 2 }
-    displays = there
   }
   private func displaysNow() -> [CGDirectDisplayID: CGRect] {
     var (ids, count) = ([CGDirectDisplayID](repeating: 0, count: 32), UInt32(0))
@@ -425,8 +421,6 @@ final class SeatWatch: @unchecked Sendable {
   private func watch() {
     let (front, now) = (frontPid(), uptime())
     let ((home, order, asked), safe, brief) = (lock.withLock { (person, self.order, listed) }, guarded(), guardedBriefly())
-    // After the windows were: they may be told of where they are now while the displays still seem to be as they were.
-    let there = displaysNow()
     // Where their application ended, the system puts another in front, and nobody took it.
     let isOver = front != home && !isRunning(home)
     let gone = mayHaveGone(now) || isOver
@@ -440,7 +434,6 @@ final class SeatWatch: @unchecked Sendable {
     let (taken, back, isAgain) = lock.withLock {
       let isAgain = now - gaveBack < 0.3
       var taken = Taken()
-      changes(to: there)
       comes(whose, front, now, &taken)
       for path in opening.keys { comes(path, front, order, wentTo, safe, now, &taken) }
       for target in all.keys { comes(target, front, (order, asked), wentTo(target), safe, brief, now, &taken) }
