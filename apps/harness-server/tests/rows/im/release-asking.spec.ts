@@ -9,30 +9,36 @@ import {
 } from '../../support/release-tree.ts'
 import { answerCard, endedRuns, pendingCard } from '../authorization/release-flow-support.ts'
 import { reminders } from '../goal/journey.ts'
+import { reviewing } from '../guardian/reviewing.ts'
 import { agentThat, call, links, person, reaches, startSlack } from './journey.ts'
 
 const ASKS = '退货的数什么时候能给？'
 const ANSWERS = '周四下午，还差华东的'
+const PERSON_SAID = '问下小李，退货的数什么时候能给'
 const GOES_ON = '好，华东的到了也说一声'
 
 describe('sent to ask a colleague', () => {
   it(
     'the first word is shown before it goes, the answer of the next day comes back to the same conversation over a restart, and every word after that is shown too',
-    { timeout: 150_000 },
+    { timeout: 240_000 },
     async () => {
       const slack = await startSlack()
       const li = slack.user('xiaoli')
       const exchange = `slack/private/${li}`
+      const chen = slack.user('chenchen')
       const { script } = agentThat([
         () => [call('c1', 'people', { name: '小李' })],
         () => [call('c2', 'send', { to: { person: li }, text: ASKS })],
         () => [],
         () => [call('c3', 'follow', { exchange, text: GOES_ON })],
         () => [call('c4', 'done', { exchange })],
+        () => [call('c5', 'send', { to: { person: chen }, text: '小李说周四下午，你那边呢？' })],
         () => [],
       ])
+      // Whoever reviews leaves it to the person.
+      const review = reviewing(script, () => ({ risk: 'critical', basis: 'explicit' }))
       const options = {
-        script,
+        script: review.script,
         permission: 'auto_permission',
         ...reaches(slack.apiUrl),
         extraHistoryKinds: ['message.system_reminder'],
@@ -48,7 +54,7 @@ describe('sent to ask a colleague', () => {
         await onReleaseTreeRuns(options, [
           async tree => {
             await links(tree)
-            session = await tree.startSession('问下小李，退货的数什么时候能给')
+            session = await tree.startSession(PERSON_SAID)
             const card = await pendingCard(tree, session, 'the first word')
             const shown = JSON.stringify(card)
             expect(shown).toContain('小李')
@@ -73,6 +79,13 @@ describe('sent to ask a colleague', () => {
             expect(JSON.stringify(byPerson)).not.toContain(ANSWERS)
 
             await answerCard(tree, card, ['--option', 'allow-once'], 'reply-2')
+            const other = await pendingCard(tree, session, 'a word to somebody else')
+            // What a colleague said is no word of the person, to whoever reviews what the agent does.
+            const heard = review
+              .shown()
+              .map(({ user_said: words }) => words.map(({ text }) => text))
+            expect(heard).toEqual([[PERSON_SAID], [PERSON_SAID]])
+            await answerCard(tree, other, ['--option', 'deny-once'], 'reply-3')
             await endedRuns(tree, session, 2)
             expect(await sent()).toEqual([
               expect.stringContaining(ASKS),

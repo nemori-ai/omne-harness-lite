@@ -95,7 +95,7 @@ it(
           .filter(({ kind }) => kind === 'intake.routed')
           .map(({ payload }) => (payload as { source: { name: string } }).source.name)
         expect(from.filter(name => name === 'session.member')).toHaveLength(1)
-        expect(new Set(from)).toEqual(new Set(['session.member', 'im.message']))
+        expect(new Set(from)).toEqual(new Set(['session.member', 'im.message', 'im.notice']))
         const here = (await slack.messages(room)).map(({ text }) => String(text))
         expect(here.filter(text => text === '收到')).toEqual([])
       })
