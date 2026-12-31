@@ -280,3 +280,47 @@ describe('the account of an answer', () => {
     })
   })
 })
+
+describe('the one body of an answer (MD-95, MD-98)', () => {
+  const answer = (results: readonly object[]) => {
+    const read = readJsonText(JSON.stringify({ results }), LIMITS.json)
+    if (read.kind !== 'ok') throw new Error(read.kind)
+    return { kind: 'data', value: read.value } as never
+  }
+  const decoderOfOne = () => {
+    const asked = judgeRerankAsk({ query: [text('q')], documents: [[text('a')]] })!
+    const binding = bindRerank('t', { ...HEAD, ...RERANK }, SUPPLIER, 'rerank')
+    return rerankCodec(binding, asked, { json: LIMITS.json }).createDecoder({
+      place: 'openrouter',
+      costUnit: 'credit',
+    })
+  }
+  const whole = answer([{ index: 0, relevance_score: 1 }])
+  const fault = (diagnostic: string) => ({
+    failure: { cause: 'upstream-protocol', diagnostic, upstreamStatus: null },
+  })
+
+  it('is taken once, whole, and only then has the call ended well', () => {
+    const decoder = decoderOfOne()
+    expect(decoder.end()).toEqual(fault('no-answer'))
+    expect(decoder.accept(whole)).toMatchObject({
+      ok: [
+        { kind: 'block-open', content: 'text' },
+        { kind: 'block-delta', delta: '[{"document":0,"score":1}]' },
+        { kind: 'block-seal', block: { id: 'ranking' } },
+        { kind: 'account' },
+      ],
+    })
+    expect(decoder.end()).toEqual({
+      ok: [{ kind: 'ended', termination: { kind: 'completed', reason: 'stop' } }],
+    })
+    expect(decoder.accept(whole)).toEqual(fault('second-body'))
+  })
+
+  it('gives nothing where it does not match what was asked, or is no data', () => {
+    const decoder = decoderOfOne()
+    expect(decoder.accept(answer([]))).toEqual(fault('answer-does-not-match'))
+    expect(decoder.accept({ kind: 'done' } as never)).toEqual(fault('second-body'))
+    expect(decoder.end()).toEqual(fault('no-answer'))
+  })
+})

@@ -264,6 +264,7 @@
 - `ReadStart` · `call-surface.d.ts`
 - `ReadState` · `call-surface.d.ts`
 - `ReadingItem` · `reading-item.d.ts`
+- `ReadingLimits` · `profile.d.ts`
 - `ReadingPart` · `reading-item.d.ts`
 - `ReasoningEffort` · `root.d.ts`
 - `ReplayDeclaration` · `profile.d.ts`
@@ -2190,7 +2191,7 @@ export { RERANK_REPRESENTATION, judgeRerankAsk, rankingBlock, rankingOf, rerankP
 export type * from './generation-call.ts';
 export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judgeGenerationMedia, } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
-export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, EmbeddingProfile, RerankProfile, LiveCounting, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationMediaOutput, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationParameterNames, GenerationProfile, GenerationRule, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ProfileScope, ProfileSupplier, ReplayDeclaration, ContinuedEntryFacts, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
+export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, EmbeddingProfile, ReadingLimits, RerankProfile, LiveCounting, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationMediaOutput, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationParameterNames, GenerationProfile, GenerationRule, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ProfileScope, ProfileSupplier, ReplayDeclaration, ContinuedEntryFacts, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { GENERATION_TASKS, generationExample, generationGuideProblems, nearestGenerationExample, type GenerationExample, type GenerationGuide, type GenerationNote, type GenerationTask, type GenerationTaskName, type GenerationParameterNotes, } from './generation-guide.ts';
 export { generationPairs, generationRuleText, inlineTaken, generationTaken, judgeGeneration, type GenerationProblem, type GenerationProfileTerms, } from './generation-rules.ts';
 export { assembledContent, GENERATION_MEDIA, GENERATION_OUTPUTS, GENERATION_PARAMETERS, GENERATION_SOURCES, generationInputOf, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, reasoningEffortOf, supportedReasoningEfforts, } from './profile.ts';

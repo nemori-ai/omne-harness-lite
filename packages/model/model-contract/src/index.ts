@@ -194,6 +194,7 @@ export type {
   LlmProfile,
   DecisionsProfile,
   EmbeddingProfile,
+  ReadingLimits,
   RerankProfile,
   LiveCounting,
   LiveLimits,

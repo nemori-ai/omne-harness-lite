@@ -127,7 +127,9 @@ describe('the release provider carries its model catalog (C1, C4)', () => {
         ?.body.models.filter(entry => entry.enabled)
         .map(entry => entry.model)
         .sort()
-    expect(enabled('openrouter')).toEqual([...ENABLED, ...DECISIONS, ...GENERATION, ...READING].sort())
+    expect(enabled('openrouter')).toEqual(
+      [...ENABLED, ...DECISIONS, ...GENERATION, ...READING].sort(),
+    )
     expect(enabled('fal')).toEqual([...FROM_FAL].sort())
     expect(enabled('jina')).toEqual([])
     expect(RELEASE_ENABLED_MODELS).toEqual(
