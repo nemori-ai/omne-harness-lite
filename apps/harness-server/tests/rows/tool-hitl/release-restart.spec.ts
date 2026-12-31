@@ -232,6 +232,26 @@ describe('a waiting Ask goes on after the service restarts on the same state', (
   )
 })
 
+describe('a waiting Ask whose card is answered', () => {
+  // The Agent looks again ten minutes later, and Tool goes over its calls each minute: only the answer itself can end the Run this soon.
+  it(
+    'goes on because it was answered, with nothing else to wake the call or the Run',
+    { timeout: 300_000 },
+    async () => {
+      const quiet = { ...options, reconciliationDelaysMs: [600_000] }
+      const exit = await onReleaseTree(quiet, async world => {
+        const session = await parkedAsk(world)
+        const answeredAt = Date.now()
+        await answerCard(world, session, 'Use 8081')
+        await endedOnce(world, session)
+        expect(Date.now() - answeredAt).toBeLessThan(20_000)
+        await resumedOnce(world, session)
+      })
+      expect(exit).toBe(0)
+    },
+  )
+})
+
 describe('a waiting Ask goes on in the same process when the wake-up after the answer found nothing', () => {
   it(
     'the answer holds in HITL, the one wake-up ran before the Tool could see it, and the call still resumes once without a restart',
