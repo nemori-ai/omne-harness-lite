@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { CommitRequestV2 } from '@omne-harness/sql-contract'
 import { refusedCommit, type SqlStorageFault } from '@omne-harness/sql-contract/testing'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
-import { BUSY, busyStorage, LOST_COMMITS } from '../../support/busy-storage.ts'
+import { BUSY, busyStorage } from '../../support/busy-storage.ts'
 import {
   answerCard,
   answerWith,
@@ -100,7 +100,7 @@ describe('the release while its storage is busy for a while, and after it withou
   it.each(BUSY)(
     'a Run of several rounds with tools ends as it does on a quiet storage when %s, whether the model or a tool is at work',
     { timeout: 300_000 },
-    async (name, fault) => {
+    async (_name, fault) => {
       const storage = busyStorage()
       let onAsked = (): void => {}
       const script: GatewayScript = ({ asked }) => {
@@ -113,7 +113,7 @@ describe('the release while its storage is busy for a while, and after it withou
         const quiet = await ended(world, await world.startSession('start: rounds'))
         expect(outcomes(quiet)).toEqual(['completed'])
         const sessions: string[] = []
-        for (const working of name === LOST_COMMITS ? ['mop_'] : ['mop_', 'tool.']) {
+        for (const working of ['mop_', 'tool.']) {
           // Only once the model of this Run is asked: what the Run before it left behind is past.
           onAsked = () => {
             onAsked = () => {}
@@ -135,9 +135,8 @@ describe('the release while its storage is busy for a while, and after it withou
     },
   )
 
-  // The Agent then ends the Run as failed: it stops on a conflict over the acceptance it published, three times over.
   it.todo(
-    'a Run ends as it does on a quiet storage when nobody knows what became of the commits of a tool at work',
+    '#2881: a registration refused while the storage is busy says to try again, and goes through after it',
   )
 
   it.each(BUSY)(
