@@ -957,6 +957,8 @@ system
           browser-ui#1  [effective]
         computer-window
           computer-ui#1  [effective]
+        im.message@1
+          im-ui#1  [effective]
         schedule.activation@1
           schedule-ui#1  [effective]
       human-intervention.session-asks  [one, closed: grants-itself]

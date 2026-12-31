@@ -46,7 +46,7 @@ it(
     const options = {
       script,
       permission: 'bypass-permissions',
-      extraHistoryKinds: ['message.system_reminder'],
+      extraHistoryKinds: ['message.system_reminder', 'intake.routed'],
       rowConfig: { im },
     }
     try {
@@ -90,6 +90,12 @@ it(
         const told = await inbox.has('不知道发没发出去')
         expect(told).toContain('收到')
         expect(toolResults(await historyOf(tree, session)).at(-1)).toContain('Do not send it again')
+        // What a review reads as the words of the person is told by this name alone; a colleague's come under others.
+        const from = (await historyOf(tree, session))
+          .filter(({ kind }) => kind === 'intake.routed')
+          .map(({ payload }) => (payload as { source: { name: string } }).source.name)
+        expect(from.filter(name => name === 'session.member')).toHaveLength(1)
+        expect(new Set(from)).toEqual(new Set(['session.member', 'im.message']))
         const here = (await slack.messages(room)).map(({ text }) => String(text))
         expect(here.filter(text => text === '收到')).toEqual([])
       })
