@@ -43,8 +43,8 @@ describe('one review, by the table of the specification', () => {
 
   it.each([
     ['is offered again where nobody answered', 1, 99, 2],
-    ['is not offered more often than it may', 3, 99, null],
     ['is not offered again once its time is up', 1, 100, null],
+    ['is left to its time once that is up, however often it was offered', 3, 100, null],
   ])('that is out %s', (_what, attempt, now, next) => {
     const out = reviewing(attempt, 100)
     expect(reviewStep(out, { kind: 'silent', now }, 3)).toEqual(
@@ -52,6 +52,13 @@ describe('one review, by the table of the specification', () => {
         ? { next: out, effects: [] }
         : { next: reviewing(next, 100), effects: [keep, offer(next)] },
     )
+  })
+
+  it('that nobody answered as often as it may be offered is over: nobody will', () => {
+    expect(reviewStep(reviewing(3, 100), SILENT, 3)).toEqual({
+      next: concluded({ kind: 'not-reviewed', why: 'no-route' }),
+      effects: [keep, wake],
+    })
   })
 
   it('that was out when the server stopped is the same offer, with its whole time again', () => {

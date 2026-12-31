@@ -50,6 +50,7 @@ const reviewing = (attempt: number, until: number): ReviewStep => ({
   effects: [KEEP, { kind: 'offer', attempt }],
 })
 const TIME_RAN_OUT: Outcome = { kind: 'not-reviewed', why: 'time-ran-out' }
+const NOBODY_ANSWERS: Outcome = { kind: 'not-reviewed', why: 'no-route' }
 
 /** What one review does next, whatever happens to it. Pure: whoever keeps it carries the effects out. */
 export function reviewStep(known: Review | null, event: ReviewEvent, attempts: number): ReviewStep {
@@ -65,9 +66,10 @@ export function reviewStep(known: Review | null, event: ReviewEvent, attempts: n
     case 'answered':
       return concluded(event.outcome, WAKE)
     case 'silent':
-      return known.attempt < attempts && event.now < known.until
+      if (event.now >= known.until) return same
+      return known.attempt < attempts
         ? reviewing(known.attempt + 1, known.until)
-        : same
+        : concluded(NOBODY_ANSWERS, WAKE)
     case 'time-up':
       return concluded(TIME_RAN_OUT, WAKE)
     case 'restarted':
