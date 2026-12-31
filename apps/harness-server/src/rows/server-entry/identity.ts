@@ -48,7 +48,7 @@ export function identityOfCall(ctx: Context): IdentityOperations {
   return {
     async registerAndActivate(input) {
       const identity = current()
-      if (identity === undefined) throw new Error(MISSING)
+      if (identity === undefined) return { kind: 'basis-unavailable', diagnostic: MISSING }
       return identity.registerAndActivate(input)
     },
     async issueLogin(input) {

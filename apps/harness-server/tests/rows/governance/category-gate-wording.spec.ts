@@ -3,6 +3,7 @@
 import { afterEach, expect, it } from 'vitest'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
 import { savedTenant } from '../../r9/support.ts'
+import { gateInForce } from '../../support/gate-in-force.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   onReleaseTreeRuns,
@@ -32,8 +33,9 @@ async function permission(tree: ReleaseTree) {
   const deadline = Date.now() + 60_000
   for (;;) {
     const read = await tree.clients.assets['describe-setting']({ tenant, owner, item: 'invoke' })
-    if (read.outcome === 'succeeded' && read.body.item.kind === 'permission') return read.body.item
-    if (Date.now() > deadline) throw new Error(`the gate is no permission: ${JSON.stringify(read)}`)
+    const gate = gateInForce(read)
+    if (gate !== undefined) return gate
+    if (Date.now() > deadline) throw new Error(`the gate is not in force: ${JSON.stringify(read)}`)
     await new Promise(resolve => setTimeout(resolve, 200))
   }
 }

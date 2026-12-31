@@ -1,7 +1,7 @@
 import type { SettingView } from '@omne-harness/assets-protocol'
 import type { SettingsDriver } from './settings-driver.ts'
 import type { Row } from './settings-machine.ts'
-import { waitsToReadAsPermission, willTakePick } from './setting-display.ts'
+import { undeclared } from './setting-display.ts'
 
 export type AskingGate = Readonly<{ key: string; title: string }>
 export type LeaveGate = AskingGate & Readonly<{ purpose: string }>
@@ -11,10 +11,10 @@ const UNASKED = 'auto'
 /** The pauses before a refused gate is sent again: the server takes a while to settle the gates of an enable. */
 export const GATE_DELAYS_MS: readonly number[] = [1_000, 4_000, 15_000, 30_000]
 
-const takesOnlyLeave = (view: SettingView): boolean =>
-  view.kind === 'permission'
-    ? !view.choices.some(choice => choice.value === ASK)
-    : waitsToReadAsPermission(view) && willTakePick(view, UNASKED) && !willTakePick(view, ASK)
+const offers = (view: SettingView, value: string): boolean =>
+  view.kind === 'permission' && view.choices.some(choice => choice.value === value)
+
+const takesOnlyLeave = (view: SettingView): boolean => offers(view, UNASKED) && !offers(view, ASK)
 
 type Permission = Extract<SettingView, { kind: 'permission' }>
 
@@ -28,38 +28,25 @@ function takesUnasked(view: SettingView): boolean {
   if (view.kind !== 'permission' || view.editable.kind !== 'yes') return false
   if (!(takesOnlyLeave(view) ? neverGivenOrTakenBack(view) : isAt(view.effective, ASK)))
     return false
-  const offered = view.choices.some(choice => choice.value === UNASKED)
-  return offered && (view.bound === null || view.bound.includes(UNASKED))
+  return offers(view, UNASKED) && (view.bound === null || view.bound.includes(UNASKED))
 }
 
 /** Whether no one may set this gate not to ask: its choices hold no such one. */
-export function alwaysAsks(view: SettingView): boolean {
-  if (view.kind === 'permission')
-    return (
-      view.choices.some(choice => choice.value === ASK) &&
-      !view.choices.some(choice => choice.value === UNASKED)
-    )
-  return waitsToReadAsPermission(view) && !willTakePick(view, UNASKED) && willTakePick(view, ASK)
-}
+export const alwaysAsks = (view: SettingView): boolean =>
+  offers(view, ASK) && !offers(view, UNASKED)
 
-function willStart(view: SettingView, from: string): boolean {
-  if (!waitsToReadAsPermission(view) || view.kind !== 'ordinary') return false
-  const value = view.effective.value.kind === 'set' ? view.effective.value.value : undefined
-  const pick =
-    value?.kind === 'object' ? value.entries.find(entry => entry.key === 'pick')?.value : undefined
-  return pick?.kind === 'string' && pick.value === from
-}
-const willAsk = (view: SettingView): boolean => willStart(view, ASK)
+const willStart = (view: SettingView, at: string): boolean =>
+  undeclared(view) && (view.own ?? view.default) === at
 
 const asks = (view: SettingView): boolean =>
-  willAsk(view) ||
+  willStart(view, ASK) ||
   (view.kind === 'permission' && view.effective.kind === 'value' && view.effective.value === ASK)
 
 /** The gates of one asset that ask now, or will once the asset is enabled, and that the tenant may set not to. */
 export const askingGates = (rows: readonly Row[]): readonly AskingGate[] =>
   rows
     .filter(({ view }) => !takesOnlyLeave(view) && !alwaysAsks(view))
-    .filter(({ view }) => takesUnasked(view) || willAsk(view))
+    .filter(({ view }) => takesUnasked(view) || willStart(view, ASK))
     .map(gateOf)
 
 export const leaveGates = (rows: readonly Row[]): readonly LeaveGate[] =>
@@ -149,7 +136,7 @@ export class GateAllowance {
     const rows = list.rows.filter(row => left.has(row.key))
     if (rows.some(busy)) return
     for (const { key, view } of rows) {
-      if (willAsk(view) || willStart(view, 'deny')) continue
+      if (undeclared(view)) continue
       const sent = left.get(key) ?? 0
       const pause = sent === 0 ? 0 : this.#delaysMs[sent - 1]
       if (!takesUnasked(view) || pause === undefined) {

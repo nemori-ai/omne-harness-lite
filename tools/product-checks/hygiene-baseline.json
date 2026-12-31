@@ -152,7 +152,7 @@
       },
       "packages/assets/settings/src/tenant-settings.ts": {
         "count": 1,
-        "longest": 183
+        "longest": 182
       },
       "packages/common/json-text/src/read.ts": {
         "count": 1,
@@ -296,7 +296,7 @@
       },
       "packages/identity/identity-access/src/operations.ts": {
         "count": 1,
-        "longest": 280
+        "longest": 279
       },
       "packages/identity/identity-sql/src/coordination.ts": {
         "count": 1,
@@ -308,7 +308,7 @@
       },
       "packages/identity/identity-sql/src/provider.ts": {
         "count": 1,
-        "longest": 243
+        "longest": 241
       },
       "packages/identity/identity/src/testing/governance-double.ts": {
         "count": 1,

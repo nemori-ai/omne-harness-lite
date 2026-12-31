@@ -55,6 +55,6 @@ it('leaves a reader behind when the scope is open on another epoch, closed or ab
     leftBehind('e1', { kind: 'open', epoch: 'e2' }),
     leftBehind('e1', { kind: 'closed' }),
     leftBehind('e1', { kind: 'absent' }),
-    leftBehind('e1', { kind: 'unavailable' }),
+    leftBehind('e1', { kind: 'unavailable', reason: 'queue_full' }),
   ]).toEqual([false, true, true, true, undefined])
 })

@@ -569,6 +569,9 @@ export type RegisterAndActivateOutcome = Readonly<{
     tenant: TenantId;
 }> | Readonly<{
     kind: 'not-loginable';
+}> | Readonly<{
+    kind: 'basis-unavailable';
+    diagnostic: string;
 }>;
 export type IssueLoginInput = LoginCredentialInput;
 export type IssuedLogin = Readonly<{

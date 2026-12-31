@@ -26,6 +26,7 @@ import type { StatementDelta } from './worker/statements.ts'
 import { letGoOfOldest, touch, WriterCounts } from './retained.ts'
 import { SeatTable, type SeatRules } from './seats.ts'
 import { WriterClient } from './writer-client.ts'
+import { WriterLine } from './writer-line.ts'
 import { ownThread, SharedThreads, type WriterHome } from './writer-threads.ts'
 
 export type Lifecycle = { closing: boolean }
@@ -53,6 +54,8 @@ const setAtRest = (writeSet: WriteSetState): boolean => !writeSet.open && writeS
 
 type Left = 'yielded' | 'idled'
 
+export type Hold = { (): void; held: boolean }
+
 type LiveWorker = {
   readonly domain: string
   readonly leaseName: string
@@ -70,6 +73,7 @@ export type ReadyDomain = {
   readonly wal: { state: WalState }
   readonly writeSet: WriteSetState
   readonly file: FileIdentity | undefined
+  readonly since: number
 }
 
 export type VerifiedDomain = Readonly<{ domain: string; scope: StorageScope }>
@@ -96,6 +100,8 @@ const hex = (text: string): string => Buffer.from(text, 'utf8').toString('hex')
 let providerCounter = 0
 
 type Presence = Readonly<{ kind: 'present' | 'missing' | 'unknown'; file: string }>
+
+export const NO_SLOT = { kind: 'failed', diagnostic: 'no_worker_slot' } as const
 
 /** A file that was seen missing before an open began. Only such a file may be removed again. */
 type SeenMissing = Presence & Readonly<{ kind: 'missing' }>
@@ -148,7 +154,7 @@ export class Domains {
   private readerStarved = false
   private readonly heldAt = new Map<string, number>()
   private readonly holds = new Map<string, number>()
-  private readonly parked = new Map<string, Set<{ held: boolean }>>()
+  private readonly parked = new Map<string, Set<Hold>>()
   private readonly lastHeld = new Map<string, number>()
   private holdClock = 0
   private readonly departing = new Map<string, Promise<void>>()
@@ -158,6 +164,7 @@ export class Domains {
   private readonly writers: WriterCounts
   private readonly retained: number
   private readonly seats: SeatTable
+  private readonly line: WriterLine
   private readonly shared: Readonly<{ threads: SharedThreads; most: number; open: number }> | null
 
   constructor(
@@ -187,7 +194,7 @@ export class Domains {
         : {
             threads: new SharedThreads(catalog, config.writerIdleMs ?? 0, {
               mayGrow: () => this.threadFits(),
-              ended: () => this.hooks.readers.slotFreed(),
+              ended: () => this.slotFreed(),
             }),
             most: ownerWriterThreads,
             open: maxOwnerWriters,
@@ -209,6 +216,27 @@ export class Domains {
       takeBack: domain => this.takeBackSeat(domain),
       marked: domain => this.writers.count(domain, 'marked'),
     })
+    this.line = new WriterLine(
+      {
+        takeIfFree: domain => this.takeFreeSlot(domain),
+        yieldAtRest: domain => this.leftAtRest(domain, this.full()),
+        claimSeat: () => this.claimSeat(),
+        longestAtWork: () => this.longestAtWork(),
+        leaveOnceQuiet: domain => void this.takeBackSeat(domain),
+        now: () => this.heldNow(),
+        closing: () => this.lifecycle.closing,
+      },
+      rules.minStayMs,
+    )
+  }
+
+  private isLeaving(domain: string): boolean {
+    return this.seats.isLeaving(domain) || this.line.isLeaving(domain)
+  }
+
+  private slotFreed(): void {
+    this.line.wake()
+    this.hooks.readers.slotFreed()
   }
 
   onIdle(listener: (domain: string, scope: StorageScope) => void): void {
@@ -234,11 +262,20 @@ export class Domains {
     this.hooks.latch.release(() => this.leases.release(lease))
   }
 
-  hold(domain: string): () => void {
-    const token = { held: !this.seats.isLeaving(domain) }
-    if (!token.held) {
-      const set = this.parked.get(domain) ?? new Set<{ held: boolean }>()
-      set.add(token)
+  hold(domain: string): Hold {
+    let ended = false
+    const end = (): void => {
+      if (ended) return
+      ended = true
+      if (end.held) return this.releaseHold(domain)
+      const set = this.parked.get(domain)
+      set?.delete(end)
+      if (set !== undefined && set.size === 0) this.parked.delete(domain)
+    }
+    end.held = !this.isLeaving(domain)
+    if (!end.held) {
+      const set = this.parked.get(domain) ?? new Set<Hold>()
+      set.add(end)
       this.parked.set(domain, set)
     } else {
       this.holds.set(domain, (this.holds.get(domain) ?? 0) + 1)
@@ -246,25 +283,14 @@ export class Domains {
       this.lastHeld.set(domain, this.holdClock)
       if (isOwnerDomain(domain)) this.seats.wake(this.heldNow())
     }
-    let done = false
-    return () => {
-      if (done) return
-      done = true
-      if (!token.held) {
-        const set = this.parked.get(domain)
-        set?.delete(token)
-        if (set !== undefined && set.size === 0) this.parked.delete(domain)
-        return
-      }
-      this.releaseHold(domain)
-    }
+    return end
   }
 
   private activateParked(domain: string): void {
     const set = this.parked.get(domain)
     if (set === undefined) return
     this.parked.delete(domain)
-    for (const token of set) token.held = true
+    for (const end of set) end.held = true
     this.holds.set(domain, (this.holds.get(domain) ?? 0) + set.size)
     this.holdClock += 1
     this.lastHeld.set(domain, this.holdClock)
@@ -275,11 +301,12 @@ export class Domains {
     const left = (this.holds.get(domain) ?? 1) - 1
     if (left > 0) return void this.holds.set(domain, left)
     this.holds.delete(domain)
-    if (this.seats.isLeaving(domain)) void this.takeBackSeat(domain)
+    if (this.isLeaving(domain)) void this.takeBackSeat(domain)
     else {
       if (isOwnerDomain(domain)) this.seats.wake(this.heldNow())
       if (!this.seats.isLeaving(domain)) this.restUntilIdle(domain)
       this.roomForFirstThread()
+      this.line.wake()
     }
   }
 
@@ -363,7 +390,7 @@ export class Domains {
   limitWorkers(most: number): Promise<void> {
     const least = this.config.reservedWriterSlots + 1
     this.limit = Math.min(Math.max(most, least), this.config.maxWorkers)
-    this.hooks.readers.slotFreed()
+    this.slotFreed()
     this.seats.wake(this.heldNow())
     return this.trim()
   }
@@ -379,6 +406,10 @@ export class Domains {
 
   readerLeft(): void {
     this.seats.wake(this.heldNow())
+  }
+
+  readerAtRest(): void {
+    this.line.wake()
   }
 
   private idleWriter(domain: string): ReadyDomain | null {
@@ -454,14 +485,31 @@ export class Domains {
   }
 
   yieldIdle(except: string | null): Promise<void> | null {
+    return this.yieldResting(except) ?? this.claimSeat()
+  }
+
+  private claimSeat(): Promise<void> | null {
+    return this.shared === null ? this.seats.claim(this.heldNow()) : null
+  }
+
+  private yieldResting(except: string | null): Promise<void> | null {
     const leaving = this.departing.values().next()
     if (leaving.done !== true) return leaving.value
     const idle = this.idleOldestFirst(except)
     const atRest = idle.find(entry => setAtRest(entry.writeSet))
     if (atRest !== undefined) return this.leave(atRest, 'yielded')
     const [oldest] = idle
-    if (oldest !== undefined) return this.settleWriteSet(oldest.domain).then(() => undefined)
-    return this.shared === null ? this.seats.claim(this.heldNow()) : null
+    return oldest === undefined ? null : this.settleWriteSet(oldest.domain).then(() => undefined)
+  }
+
+  private longestAtWork(): ReadyDomain | null {
+    let longest: ReadyDomain | null = null
+    for (const entry of this.entries.values()) {
+      if (entry.state !== 'ready' || isOwnerDomain(entry.domain) || !this.holds.has(entry.domain))
+        continue
+      if (longest === null || entry.since < longest.since) longest = entry
+    }
+    return longest
   }
 
   async release(domain: string, why?: Left): Promise<boolean> {
@@ -473,49 +521,49 @@ export class Domains {
     return true
   }
 
-  private roomFor(domain: string): Promise<void> | null | 'free' {
-    const writers = this.writerSlots()
-    const full = writers + this.hooks.readers.count() >= this.limit
-    if (!full && writers < this.limit - (this.config.reservedReaderSlots ?? 0)) return 'free'
-    return this.roomMade(domain, full)
+  private full(): boolean {
+    return this.writerSlots() + this.hooks.readers.count() >= this.limit
   }
 
-  private roomMade(except: string | null, readersToo: boolean): Promise<void> | null {
+  private slotFree(): boolean {
+    return !this.full() && this.writerSlots() < this.limit - (this.config.reservedReaderSlots ?? 0)
+  }
+
+  private leftAtRest(except: string | null, readersToo: boolean): Promise<void> | null {
     const leaving = this.departing.values().next().value
     return (
-      leaving ?? (readersToo ? this.hooks.readers.retireIdle() : null) ?? this.yieldIdle(except)
+      leaving ?? (readersToo ? this.hooks.readers.retireIdle() : null) ?? this.yieldResting(except)
     )
   }
 
-  private seatFree(): boolean {
-    const writers = this.writerSlots()
-    if (this.shared !== null && this.sharedSlots() > 0)
-      return this.ownerWriters() < this.shared.open
-    if (writers + this.hooks.readers.count() >= this.limit) return false
-    return writers < this.limit - (this.config.reservedReaderSlots ?? 0)
+  private roomMade(except: string | null, readersToo: boolean): Promise<void> | null {
+    return this.leftAtRest(except, readersToo) ?? this.claimSeat()
   }
 
-  private async takeSlot(domain: string): Promise<boolean> {
+  private seatFree(): boolean {
+    if (this.shared !== null && this.sharedSlots() > 0)
+      return this.ownerWriters() < this.shared.open
+    return this.slotFree()
+  }
+
+  private takeFreeSlot(domain: string): boolean {
+    if (this.lifecycle.closing || !this.slotFree()) return false
+    this.reserved.other += 1
+    this.activateParked(domain)
+    return true
+  }
+
+  private async takeSlot(domain: string, until: number): Promise<boolean> {
     if (isOwnerDomain(domain)) return this.takeSeat(domain)
-    let pressed = false
+    if (this.lifecycle.closing) return false
+    const taken = this.line.take(domain, until - this.heldNow())
+    if (taken === true) return true
+    this.pressed += 1
+    this.pressedNow += 1
     try {
-      for (;;) {
-        if (this.lifecycle.closing) return false
-        const room = this.roomFor(domain)
-        if (room === 'free') {
-          this.reserved.other += 1
-          return true
-        }
-        if (!pressed) {
-          pressed = true
-          this.pressed += 1
-          this.pressedNow += 1
-        }
-        if (room === null) return false
-        await room
-      }
+      return await taken
     } finally {
-      if (pressed) this.pressedNow -= 1
+      this.pressedNow -= 1
     }
   }
 
@@ -564,18 +612,24 @@ export class Domains {
   peekReady(domain: string): ReadyDomain | null {
     const entry = this.entries.get(domain)
     if (entry?.state !== 'ready' || this.lifecycle.closing) return null
-    return this.seats.isLeaving(domain) ? null : entry
+    return this.isLeaving(domain) ? null : entry
   }
 
-  async ensure(domain: string, create: RegistrationSpec | null): Promise<OpenOutcome> {
+  async ensure(
+    domain: string,
+    create: RegistrationSpec | null,
+    hold: Hold | null = null,
+  ): Promise<OpenOutcome> {
+    const until = this.heldNow() + this.slotWaitOf(domain)
     for (;;) {
       if (this.lifecycle.closing) return { kind: 'closing' }
-      if (this.seats.isLeaving(domain)) {
-        await this.seats.gave(domain)
-        continue
+      const wouldAwaitItself = hold?.held === true && this.entries.has(domain)
+      if (this.isLeaving(domain) && !wouldAwaitItself) {
+        if (await this.writerLeaves(domain, until - this.heldNow())) continue
+        return this.lifecycle.closing ? { kind: 'closing' } : NO_SLOT
       }
       let entry = this.entries.get(domain)
-      if (entry === undefined) entry = this.startOpening(domain, create)
+      if (entry === undefined) entry = this.startOpening(domain, create, until)
       if (entry.state === 'ready') return { kind: 'ready', entry, created: null }
       if (entry.state === 'quarantined')
         return { kind: 'quarantined', diagnostic: entry.diagnostic }
@@ -583,6 +637,21 @@ export class Domains {
       if (outcome.kind === 'absent' && create !== null) continue
       return outcome
     }
+  }
+
+  private slotWaitOf(domain: string): number {
+    const { slotWaitMs = 0, lockWaitMs } = this.config
+    return isOwnerDomain(domain) && slotWaitMs > 0 ? slotWaitMs : lockWaitMs
+  }
+
+  private writerLeaves(domain: string, withinMs: number): Promise<boolean> {
+    return new Promise(resolve => {
+      const timer = setTimeout(() => resolve(false), withinMs)
+      void Promise.all([this.seats.gave(domain), this.line.gave(domain)]).then(() => {
+        clearTimeout(timer)
+        resolve(true)
+      })
+    })
   }
 
   /** Has the writer commit what its write set holds; answers the diagnostic when the set was lost. */
@@ -654,19 +723,27 @@ export class Domains {
     this.verified.delete(domain)
   }
 
-  private startOpening(domain: string, create: RegistrationSpec | null): OpeningDomain {
-    const opening = this.open(domain, create)
+  private startOpening(
+    domain: string,
+    create: RegistrationSpec | null,
+    until: number,
+  ): OpeningDomain {
+    const opening = this.open(domain, create, until)
     const entry: OpeningDomain = { state: 'opening', opening }
     this.entries.set(domain, entry)
     return entry
   }
 
-  private async open(domain: string, create: RegistrationSpec | null): Promise<OpenOutcome> {
+  private async open(
+    domain: string,
+    create: RegistrationSpec | null,
+    until: number,
+  ): Promise<OpenOutcome> {
     await this.departing.get(domain)
     const file = this.fileOf(domain)
     const before = await presence(file)
     const forget = (): void => void this.entries.delete(domain)
-    const refused = await this.refusal(domain, before, create)
+    const refused = await this.refusal(domain, before, create, until)
     if (refused !== null) {
       forget()
       return refused
@@ -682,6 +759,7 @@ export class Domains {
       const owned = isOwnerDomain(domain)
       settleSlot()
       if (owned) this.seats.unseat(domain, this.heldNow())
+      this.line.wake()
     }
     const claim = claimWriter(file, this.providerGeneration)
     if (claim === null) {
@@ -729,7 +807,7 @@ export class Domains {
           if (was === 'normal') this.hooks.readGate.pause(domain)
           else if (state === 'normal') {
             this.hooks.readGate.resume(domain)
-            if (this.seats.isLeaving(domain)) void this.takeBackSeat(domain)
+            if (this.isLeaving(domain)) void this.takeBackSeat(domain)
           }
         },
         answered => this.hooks.durability.sent(domain, answered),
@@ -747,7 +825,8 @@ export class Domains {
         else this.seats.wake(this.heldNow())
         releaseWriter(claim)
         this.hooks.latch.release(() => this.leases.release(lease))
-        this.hooks.readers.slotFreed()
+        this.line.left(domain)
+        this.slotFreed()
       })
       reply = await started.request<OpenReply>({ kind: 'open', create })
     } catch {
@@ -774,14 +853,13 @@ export class Domains {
     domain: string,
     before: Presence,
     create: RegistrationSpec | null,
+    until: number,
   ): Promise<OpenOutcome | null> {
     if (before.kind === 'unknown') return { kind: 'failed', diagnostic: 'domain_presence_unknown' }
     if (before.kind === 'missing' && create === null) return { kind: 'absent' }
     if (this.lifecycle.closing) return { kind: 'closing' }
-    if (await this.takeSlot(domain)) return null
-    return this.lifecycle.closing
-      ? { kind: 'closing' }
-      : { kind: 'failed', diagnostic: 'no_worker_slot' }
+    if (await this.takeSlot(domain, until)) return null
+    return this.lifecycle.closing ? { kind: 'closing' } : NO_SLOT
   }
 
   private async openedBroken(
@@ -813,6 +891,7 @@ export class Domains {
       wal,
       writeSet,
       file,
+      since: this.heldNow(),
     }
     const live = this.workers.get(leaseName)
     if (live !== undefined) live.scope = scope
@@ -893,6 +972,7 @@ export class Domains {
 
   async closeAll(): Promise<void> {
     this.seats.close()
+    this.line.close()
     for (const timer of this.resting.values()) clearTimeout(timer)
     this.resting.clear()
     const closing: Promise<void>[] = []

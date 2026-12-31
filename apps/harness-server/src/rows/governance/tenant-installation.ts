@@ -16,7 +16,11 @@ import { governedCapture } from './governed-capture.ts'
 import { independentTargetsOf } from './independent-settings.ts'
 import { governanceStorageCombinations } from './storage-combinations.ts'
 import { GOVERNANCE_PROJECTION_READ } from './storage-materials.ts'
-import { installToolGovernance, toolInstallationGrants } from './tool-installation.ts'
+import {
+  installToolGovernance,
+  toolInstallationGrants,
+  type ToolInstallationResult,
+} from './tool-installation.ts'
 import { WEB_SEARCH_CATEGORY } from '../web-search/category.ts'
 import { searchConfigurationItems } from '../web-search/installation.ts'
 import { reconcileToolSettings } from './tool-settings-rebase.ts'
@@ -71,8 +75,13 @@ async function releaseAssetItems(
 }
 
 // A catalog that could not be read names the closed reason the store gave, never its diagnostic.
-const faultOf = (phase: string, refusal: ReadUnavailableReason | null): string =>
-  `tool installation ${phase}${phase === 'catalog' && refusal !== null ? ` (${refusal})` : ''}`
+function faultOf(
+  { phase, reason }: Extract<ToolInstallationResult, { kind: 'unavailable' }>,
+  refusal: ReadUnavailableReason | null,
+): string {
+  const why = reason ?? (phase === 'catalog' ? refusal : null)
+  return `tool installation ${phase}${why === null ? '' : ` (${why})`}`
+}
 
 function eitherSource(
   first: GovernanceDefinitionSource,
@@ -226,7 +235,7 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
           capabilities.open({ epoch: runtime.epoch, service: runtime.service, tools }),
       })
       if (installed.kind === 'installed') return undefined
-      return faultOf(installed.phase, runtime.readRefusal())
+      return faultOf(installed, runtime.readRefusal())
     } catch {
       return 'tool installation threw'
     }
