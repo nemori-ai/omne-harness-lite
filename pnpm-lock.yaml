@@ -1239,6 +1239,18 @@ importers:
       '@omne-harness/identity-sql':
         specifier: workspace:*
         version: link:../../packages/identity/identity-sql
+      '@omne-harness/im':
+        specifier: workspace:*
+        version: link:../../packages/im/im
+      '@omne-harness/im-cordis-contract':
+        specifier: workspace:*
+        version: link:../../packages/im/im-cordis-contract
+      '@omne-harness/im-plugin':
+        specifier: workspace:*
+        version: link:../../packages/im/im-plugin
+      '@omne-harness/im-protocol':
+        specifier: workspace:*
+        version: link:../../packages/im/im-protocol
       '@omne-harness/interface-access':
         specifier: workspace:*
         version: link:../../packages/interface/interface-access
@@ -6907,6 +6919,18 @@ importers:
       '@omne-harness/im-contract':
         specifier: workspace:*
         version: link:../im-contract
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../common/json-text
+      '@omne-harness/settings':
+        specifier: workspace:*
+        version: link:../../assets/settings
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../common/shape
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -6942,6 +6966,82 @@ importers:
       '@omne-harness/sqlite-provider':
         specifier: workspace:*
         version: link:../../storage/sqlite-provider
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/im/im-plugin:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@omne-harness/access-cordis-contract':
+        specifier: workspace:*
+        version: link:../../access/access-cordis-contract
+      '@omne-harness/assets':
+        specifier: workspace:*
+        version: link:../../assets/assets
+      '@omne-harness/assets-cordis-contract':
+        specifier: workspace:*
+        version: link:../../assets/assets-cordis-contract
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
+      '@omne-harness/dynamis-cordis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis-cordis
+      '@omne-harness/im':
+        specifier: workspace:*
+        version: link:../im
+      '@omne-harness/im-access':
+        specifier: workspace:*
+        version: link:../im-access
+      '@omne-harness/im-contract':
+        specifier: workspace:*
+        version: link:../im-contract
+      '@omne-harness/im-cordis-contract':
+        specifier: workspace:*
+        version: link:../im-cordis-contract
+      '@omne-harness/im-local':
+        specifier: workspace:*
+        version: link:../im-local
+      '@omne-harness/im-session':
+        specifier: workspace:*
+        version: link:../im-session
+      '@omne-harness/im-slack':
+        specifier: workspace:*
+        version: link:../im-slack
+      '@omne-harness/legal-identity':
+        specifier: workspace:*
+        version: link:../../common/legal-identity
+      '@omne-harness/notification-contract':
+        specifier: workspace:*
+        version: link:../../notification/notification-contract
+      '@omne-harness/notification-cordis-contract':
+        specifier: workspace:*
+        version: link:../../notification/notification-cordis-contract
+      '@omne-harness/plugin-official':
+        specifier: workspace:*
+        version: link:../../plugin/plugin-official
+      '@omne-harness/session-contract':
+        specifier: workspace:*
+        version: link:../../session/session-contract
+      '@omne-harness/session-cordis-contract':
+        specifier: workspace:*
+        version: link:../../session/session-cordis-contract
+      '@omne-harness/sql-contract':
+        specifier: workspace:*
+        version: link:../../storage/sql-contract
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
+    devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6

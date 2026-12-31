@@ -34,7 +34,11 @@
     "@omne-harness/assets": "workspace:*",
     "@omne-harness/dynamis": "workspace:*",
     "@omne-harness/dynamis-cordis": "workspace:*",
-    "@omne-harness/im-contract": "workspace:*"
+    "@omne-harness/im-contract": "workspace:*",
+    "@omne-harness/json-text": "workspace:*",
+    "@omne-harness/settings": "workspace:*",
+    "@omne-harness/shape": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

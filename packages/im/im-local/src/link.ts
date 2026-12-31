@@ -74,8 +74,9 @@ export function createAccountLink(
   async function links(): Promise<void> {
     await stands('linking')
     const checked = await provider.check(access)
-    if (checked.kind === 'fault') {
-      await stands('fault', checked.faults)
+    if (checked.kind === 'fault' || use.person === '') {
+      const unnamed = use.person === '' ? [{ kind: 'key-missing', what: 'person' } as const] : []
+      await stands('fault', [...unnamed, ...(checked.kind === 'fault' ? checked.faults : [])])
       return triesLater()
     }
     const { self } = checked

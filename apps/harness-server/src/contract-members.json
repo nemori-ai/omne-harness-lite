@@ -26,6 +26,7 @@
   "@omne-harness/human-intervention-tool",
   "@omne-harness/identity",
   "@omne-harness/identity-protocol",
+  "@omne-harness/im-protocol",
   "@omne-harness/interface-protocol",
   "@omne-harness/json-text",
   "@omne-harness/kernel-basis",

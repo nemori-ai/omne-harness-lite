@@ -1766,6 +1766,14 @@
       "source": "packages/im/SPEC.md"
     },
     {
+      "id": "packages/im/im-plugin",
+      "paths": ["packages/im/im-plugin/src/**"],
+      "layer": "assembly",
+      "domains": ["im"],
+      "status": "adopted",
+      "source": "packages/im/SPEC.md"
+    },
+    {
       "id": "packages/goal/goal-contract",
       "paths": ["packages/goal/goal-contract/src/**"],
       "layer": "contract",
@@ -3227,7 +3235,8 @@
         "packages/im/im-session",
         "packages/im/im-protocol",
         "packages/im/im-access",
-        "packages/im/im-slack"
+        "packages/im/im-slack",
+        "packages/im/im-plugin"
       ],
       "source": "packages/im/SPEC.md"
     },
@@ -3295,7 +3304,8 @@
         "packages/im/im-session",
         "packages/im/im-protocol",
         "packages/im/im-access",
-        "packages/im/im-slack"
+        "packages/im/im-slack",
+        "packages/im/im-plugin"
       ],
       "source": "packages/im/SPEC.md"
     },

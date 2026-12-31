@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { AccountInUse, Accounts, Im, Providers } from '@omne-harness/im'
+import type { ImProvider } from '@omne-harness/im-contract'
 import { createAccountLink, type AccountLink, type LinkDeps } from './link.ts'
 
 export type HeldAccounts = Accounts &
@@ -13,15 +14,20 @@ export type TenantDeps = LinkDeps &
   Readonly<{ im: Pick<Im, 'reconcile' | 'tidies'>; accounts: HeldAccounts; providers: Providers }>
 
 const DAY_MS = 86_400_000
-const printOf = ({ account, platform, options, keys }: AccountInUse): string =>
+const printOf = ({ account, platform, options, keys, person }: AccountInUse): string =>
   createHash('sha256')
-    .update(JSON.stringify([account, platform, options, keys]))
+    .update(JSON.stringify([account, platform, options, keys, person]))
     .digest('hex')
 
 /** What runs for one tenant on the one process that holds it. Without an account it reads nothing and keeps no timer. */
 export function holdTenant(deps: TenantDeps, tenant: string) {
   const { im, accounts, providers, clock, timers, report } = deps
-  const links = new Map<string, Readonly<{ print: string; link: AccountLink | null }>>()
+  type Linked = Readonly<{
+    print: string
+    provider: ImProvider | undefined
+    link: AccountLink | null
+  }>
+  const links = new Map<string, Linked>()
   let isStopped = false
   let cancel = (): void => {}
   let working: Promise<void> = Promise.resolve()
@@ -36,11 +42,14 @@ export function holdTenant(deps: TenantDeps, tenant: string) {
     const wanted = new Map(read.value.map(use => [use.account, use]))
     const of = Map.groupBy(read.value, ({ platform }) => platform)
     const isAlone = ({ platform }: AccountInUse): boolean => of.get(platform)?.length === 1
-    const marked = (use: AccountInUse): string =>
-      `${printOf(use)}/${String(isAlone(use))}/${String(providers.of(tenant, use.platform) !== undefined)}`
-    for (const [account, { print, link }] of links) {
+    const marked = (use: AccountInUse): string => `${printOf(use)}/${String(isAlone(use))}`
+    for (const [account, { print, provider, link }] of links) {
       const use = wanted.get(account)
-      if (use !== undefined && marked(use) === print) continue
+      const isSame =
+        use !== undefined &&
+        marked(use) === print &&
+        providers.of(tenant, use.platform) === provider
+      if (isSame) continue
       links.delete(account)
       await link?.close()
     }
@@ -51,7 +60,7 @@ export function holdTenant(deps: TenantDeps, tenant: string) {
         provider !== undefined && isAlone(use)
           ? createAccountLink(deps, tenant, use, provider)
           : null
-      links.set(account, { print: marked(use), link })
+      links.set(account, { print: marked(use), provider, link })
       if (link !== null) continue
       const state = isAlone(use) ? 'fault' : 'collides'
       const faults = isAlone(use) ? [{ kind: 'taken-away', what: use.platform } as const] : []

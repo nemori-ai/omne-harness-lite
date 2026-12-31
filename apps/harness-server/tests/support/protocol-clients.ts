@@ -2,6 +2,7 @@ import { assetsProtocol } from '@omne-harness/assets-protocol'
 import { goalProtocol } from '@omne-harness/goal-protocol'
 import { humanInterventionProtocol } from '@omne-harness/human-intervention-protocol'
 import { identityProtocol } from '@omne-harness/identity-protocol'
+import { imProtocol } from '@omne-harness/im-protocol'
 import { longRunProtocol } from '@omne-harness/long-run-protocol'
 import { modelProtocol } from '@omne-harness/model-protocol'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
@@ -28,6 +29,7 @@ export type ProtocolClients = Readonly<{
   assets: ClientOf<typeof assetsProtocol>
   slashCommand: ClientOf<typeof slashCommandProtocol>
   goal: ClientOf<typeof goalProtocol>
+  im: ClientOf<typeof imProtocol>
   longRun: ClientOf<typeof longRunProtocol>
   model: ClientOf<typeof modelProtocol>
   workspace: ClientOf<typeof workspaceProtocol>
@@ -48,6 +50,7 @@ export function clientsOver(
     assets: createClient(assetsProtocol, transport),
     slashCommand: createClient(slashCommandProtocol, transport),
     goal: createClient(goalProtocol, transport),
+    im: createClient(imProtocol, transport),
     longRun: createClient(longRunProtocol, transport),
     model: createClient(modelProtocol, transport),
     workspace: createClient(workspaceProtocol, transport),

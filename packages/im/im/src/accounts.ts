@@ -17,7 +17,10 @@ export function createAccounts({ accounts, providers }: Pick<Deps, 'accounts' | 
       .filter(same => same.length === 1)
       .flat()
     if (alone.length === 0) return refused({ kind: 'accounts-collide' })
-    const used = alone.flatMap((use): Used[] => {
+    // The assistant names itself by the person it speaks for: without a name it says nothing.
+    const named = alone.filter(({ person }) => person !== '')
+    if (named.length === 0) return refused({ kind: 'no-account' })
+    const used = named.flatMap((use): Used[] => {
       const provider = providers.of(tenant, use.platform)
       const { account, options, keys } = use
       return provider === undefined

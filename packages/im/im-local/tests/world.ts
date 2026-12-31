@@ -27,7 +27,7 @@ export function createWorld() {
   const told: Owed[] = []
   const said: { session: string; text: string }[] = []
   const errors: unknown[] = []
-  const state = {
+  const script = {
     accounts: [] as AccountInUse[],
     checked: { kind: 'ready', self: { id: 'bot', name: '助理', bot: 'b', team: null } } as Checked,
     connects: 'yes' as 'yes' | 'no',
@@ -51,12 +51,12 @@ export function createWorld() {
     },
     form: FORM,
     check() {
-      state.checks += 1
-      return Promise.resolve(state.checked)
+      script.checks += 1
+      return Promise.resolve(script.checked)
     },
     connect(on) {
-      if (state.connects === 'no') return Promise.reject(new Error('no answer'))
-      state.cursors.push(on.cursor)
+      if (script.connects === 'no') return Promise.reject(new Error('no answer'))
+      script.cursors.push(on.cursor)
       links.add(on)
       return Promise.resolve({
         cursor: () => 'here',
@@ -67,12 +67,13 @@ export function createWorld() {
       })
     },
     send({ text }) {
-      state.sends.push(text)
-      return Promise.resolve(state.answer)
+      script.sends.push(text)
+      return Promise.resolve(script.answer)
     },
     find: () => Promise.resolve({ kind: 'not-there' }),
     people: () => Promise.resolve({ kind: 'read', people: [], groups: [] }),
   }
+  const state = Object.assign(script, { provider })
   const options: ImLocalOptions = {
     policy: {},
     sql: storage.sql,
@@ -85,7 +86,7 @@ export function createWorld() {
         unread: () => Promise.resolve({ kind: 'read', value: false }),
         stands: () => Promise.resolve({ kind: 'read', value: 'open' }),
       },
-      providers: { of: () => (state.placed ? provider : undefined) },
+      providers: { of: () => (state.placed ? state.provider : undefined) },
       platforms: () => [{ platform: 'slack', form: FORM }],
       briefs: { covers: () => Promise.resolve({ kind: 'read', value: false }) },
       notices: {

@@ -47,6 +47,36 @@ describe('an account', () => {
     expect(world.links.size).toBe(0)
   })
 
+  it('is linked anew where its platform is brought anew, and says which of what it needs is not there', async () => {
+    const world = createWorld()
+    const { application } = await world.holds([ACCOUNT])
+    world.state.provider = { ...world.state.provider }
+    await world.changes([ACCOUNT])
+    expect([world.state.checks, world.links.size]).toEqual([2, 1])
+
+    world.state.checked = { kind: 'fault', faults: [{ kind: 'key-missing', what: 'botToken' }] }
+    await world.changes([{ ...ACCOUNT, person: '' }])
+    const read = await application.accounts.list(TENANT)
+    expect(read).toMatchObject({
+      value: [
+        {
+          standing: {
+            state: 'fault',
+            faults: [
+              { kind: 'key-missing', what: 'person' },
+              { kind: 'key-missing', what: 'botToken' },
+            ],
+          },
+        },
+      ],
+    })
+    expect(await application.exchanges.send(TENANT, ask)).toEqual({
+      kind: 'refused',
+      reason: { kind: 'no-account' },
+    })
+    expect([world.links.size, world.state.sends]).toEqual([0, []])
+  })
+
   it('goes on from where it was, whoever holds the tenant next', async () => {
     const world = createWorld()
     const { application, lets } = await world.holds([ACCOUNT])

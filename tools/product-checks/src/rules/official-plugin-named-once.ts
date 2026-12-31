@@ -41,10 +41,14 @@ const wordsOf = (text: string): readonly string[] =>
     .split(/[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/u)
     .map(word => word.toLowerCase())
 
-/** Whether a text names it: its words one after another, the last one perhaps with an ending. */
+/** Whether a text names it: its words one after another, the last one perhaps with an ending. So short a name that other words begin with it takes no ending but that of many. */
 function namedAs(name: string): (text: string) => boolean {
   const own = wordsOf(name)
   const last = own.length - 1
+  const ends = (written: string | undefined, word: string): boolean =>
+    name.length < 4
+      ? written === word || written === `${word}s`
+      : written?.startsWith(word) === true
   const perhaps = new RegExp(own.join('[^A-Za-z0-9]*'), 'iu')
   return text => {
     if (!perhaps.test(text)) return false
@@ -52,7 +56,7 @@ function namedAs(name: string): (text: string) => boolean {
     return words.some((_, start) =>
       own.every((word, at) => {
         const written = words[start + at]
-        return at === last ? written?.startsWith(word) === true : written === word
+        return at === last ? ends(written, word) : written === word
       }),
     )
   }

@@ -1,4 +1,5 @@
 import { goalDeclares } from '@omne-harness/goal-plugin/declares'
+import { imDeclares } from '@omne-harness/im-plugin/declares'
 import { longRunDeclares } from '@omne-harness/long-run-plugin/declares'
 import type { OfficialDeclares } from '@omne-harness/plugin-official/cordis'
 import type { SettingName } from '@omne-harness/session-contract'
@@ -45,6 +46,23 @@ export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
       'sessionWorkingDirectory',
     ],
     rules: [{ id: 'goal', effect: 'allow', tool: 'Goal' }],
+  },
+  im: {
+    config: {},
+    declares: imDeclares,
+    grants: { im: ['session-input'] },
+    sees: [
+      'officialPrincipals',
+      'principalIssuer',
+      'principalVerifier',
+      'tenantStanding',
+      'storage',
+      'tenantDomainLookup',
+      'tenantDomainRegistration',
+      'tenantDomainScannerPrincipal',
+      'sessionWorkPrincipals',
+      'settingsSecretCustody',
+    ],
   },
   'long-run': {
     config: { policy: { reconcileIntervalMs: 5_000 } },
