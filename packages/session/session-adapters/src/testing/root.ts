@@ -96,18 +96,7 @@ export type CommonRoot = Readonly<{
     >
     controls: SharedMap<string, readonly import('@omne-harness/agent-contract').ControlRecord[]>
     pendingEvents: SharedMap<string, readonly import('@omne-harness/agent-contract').PendingCall[]>
-    callOrigins: SharedMap<
-      string,
-      Readonly<{
-        first: string
-        pending: import('@omne-harness/agent-contract').PendingCall
-        association: Readonly<{
-          sequence: string
-          pending: import('@omne-harness/agent-contract').PendingCall
-          source: import('@omne-harness/session-contract').DurableEvidence
-        }> | null
-      }>
-    >
+    callOrigins: SharedMap<string, import('./pending.ts').CallOrigin>
     human: SharedMap<string, readonly import('./human.ts').HumanFragment[]>
     indexedEvents: SharedMap<string, number>
     inputBatches: SharedMap<

@@ -273,7 +273,10 @@ export type BindingView = Readonly<{
   taken: boolean
   pub: number
   ord: number
+  /** What took the binding back: Tool answered it never took the call. */
   unbound?: DurableEvidence
+  /** What took back the binding before this one, when Tool then took the call under the same reference. */
+  rebound?: DurableEvidence
 }>
 
 export type ExclusionEntry = Readonly<{
