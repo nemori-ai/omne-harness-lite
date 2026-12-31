@@ -42,7 +42,7 @@ import {
   type ResultValueCommitment,
 } from './delivery-state.ts'
 import { processMonotonicMs } from './clock.ts'
-import { createDeliveryPacing, tenantKey, type Owed } from './delivery-pacing.ts'
+import { createDeliveryPacing, forwardedOwed, tenantKey, type Owed } from './delivery-pacing.ts'
 
 export type DeliveryPosition<P, B extends ContentBlock> = Readonly<{
   access(input: Readonly<{ tenant: TenantId; call: ToolCallId }>): Reply<CallAccess<P>>
@@ -177,13 +177,8 @@ function describeError(error: unknown): string {
 }
 
 /** `whole`: the run also releases what it pushed; a run that is not only pushes ahead. */
-type Sweep = { owed: Set<string>; certain: boolean; unfinished: boolean; readonly whole: boolean }
+type Sweep = { owed: Set<string>; certain: boolean; readonly whole: boolean }
 type Pending = Reply<Readonly<{ pending: number }>>
-
-const letGo = (sweep: Sweep, copies: 'released' | 'unavailable' | undefined): boolean => {
-  if (copies === 'unavailable') sweep.unfinished = true
-  return copies !== 'unavailable'
-}
 
 const OWED_TASKS: ReadonlySet<ToolTask['kind']> = new Set(['deliver', 'account', 'placeholder'])
 
@@ -517,17 +512,32 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
     return saved.ok
   }
 
-  async function finish(
+  // Before the release: the task of the delivery goes with it, and keeps this owed until then, for the next process too.
+  async function settleForwarded(
     access: CallAccess<P>,
     request: FixedToolRequest,
     record: DeliveryRecord,
     sweep: Sweep,
   ): Promise<boolean> {
-    if (record.phase.kind !== 'released') return record.phase.kind === 'done'
+    if (record.phase.kind !== 'saved' || input.forwardedCopies === undefined) return true
+    const owed = forwardedOwed(record)
+    sweep.owed.add(owed.digest)
+    if (!sweep.whole || paced.away(access, owed) !== null) return false
     const { payload } = record
-    const ended = payload.relation === 'original'
-    const given = { ...access, request, ...(ended ? { terminal: payload.terminal } : {}) }
-    if (!letGo(sweep, await input.forwardedCopies?.(given))) return false
+    const terminal = payload.relation === 'original' ? { terminal: payload.terminal } : {}
+    const copies = await input
+      .forwardedCopies({ ...access, request, ...terminal })
+      .catch(() => 'unavailable' as const)
+    if (copies === 'unavailable') {
+      paced.unforwarded(access, owed)
+      return false
+    }
+    paced.settled(access, owed)
+    return true
+  }
+
+  async function finish(access: CallAccess<P>, record: DeliveryRecord): Promise<boolean> {
+    if (record.phase.kind !== 'released') return record.phase.kind === 'done'
     const finished = await state.save(
       access,
       { ...record, phase: { kind: 'done', evidence: record.phase.evidence } },
@@ -578,9 +588,11 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
     const frozen = await frozenRecord(access, base, task, sweep)
     if (frozen === null || signal.aborted) return false
     const saved = await pushOwed(access, frozen, task, signal, sweep)
-    if (saved === null || signal.aborted || !sweep.whole) return false
+    if (saved === null || signal.aborted) return false
+    const settled = await settleForwarded(access, request, saved, sweep)
+    if (!settled || signal.aborted || !sweep.whole) return false
     const outcome = await release(access, saved, signal)
-    return 'ok' in outcome && (await finish(access, request, outcome.ok, sweep))
+    return 'ok' in outcome && (await finish(access, outcome.ok))
   }
 
   async function run(access: CallAccess<P>, signal: AbortSignal, whole: boolean): Pending {
@@ -599,7 +611,7 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
       row.kind === 'task' && OWED_TASKS.has(row.task.kind) ? [row.task] : [],
     )
     let pending = tasks.length
-    const sweep: Sweep = { owed: new Set(), certain: true, unfinished: false, whole }
+    const sweep: Sweep = { owed: new Set(), certain: true, whole }
     const first = await deliverPlaceholder(qualified.ok, call.call, tasks, signal, sweep)
     if (first === 'released') pending -= 1
     for (const row of first === 'owed' ? [] : read.records) {
@@ -627,8 +639,7 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
         pending -= 1
     }
     if (!signal.aborted && sweep.certain) paced.retain(qualified.ok, sweep.owed)
-    // The task of a delivery goes with its release, before its last step: that step is still owed.
-    return succeed({ pending: pending === 0 && sweep.unfinished ? 1 : pending })
+    return succeed({ pending })
   }
 
   function admit(tenant: string): Turn | null {

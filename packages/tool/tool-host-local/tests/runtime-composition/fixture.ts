@@ -172,6 +172,8 @@ export async function fixture(
   let launches = 0
   const forwarded: ToolsExecuteAnswer[] = []
   const outcomes: LateOutcome<unknown>[] = []
+  /** Whether what came of a forwarded call can be told now. */
+  const telling = { heard: true }
   const forwardIntent: ToolForwardIntent = {
     name: 'read_file',
     command: null,
@@ -209,69 +211,71 @@ export async function fixture(
     start: { qualify },
     ...(target === undefined ? {} : { target }),
   }
-  const sources = createLocalInvocationSource({
-    store,
-    ...(enableForwarding
-      ? {
-          outcomes: () => async (outcome: LateOutcome<unknown>) => {
-            outcomes.push(outcome)
-            return true
-          },
-          forwarding: {
-            results: { access: access.guard, policy: defaultResultPolicy, pageBytes: 4096 },
-            authority: () => root.get('toolStartAuthority'),
-            isParent: (request: import('@omne-harness/tool-contract').FixedToolRequest) =>
-              request.availability.definition.adoption.name === 'Tools',
-          },
-        }
-      : {}),
-    commitAttempts: 8,
-    definitions: {
-      current: async ({ name }) =>
-        succeed(
-          [loaded.definition, toolsLoaded?.definition].find(
-            definition => definition?.name === name,
-          ) ?? null,
-        ),
-    },
-    authority: {
-      qualify,
-      samePrincipal: async input =>
-        input.current === input.original
-          ? { kind: 'allowed' }
-          : { kind: 'denied', reason: 'different-subject' },
-    },
-    principalCodec: {
-      encode(value: unknown) {
-        const identity = subject(value)
-        return {
-          kind: identity.kind,
-          actor: { component: identity.actor.component },
-          work: { owner: identity.work.owner, work: identity.work.work },
-          tenant: {
-            name: 'TenantId',
-            organization: { name: 'OrganizationId', text: identity.tenant.organization.text },
-            account: { name: 'AccountId', text: identity.tenant.account.text },
-          },
-        }
+  const makeSources = () =>
+    createLocalInvocationSource({
+      store,
+      ...(enableForwarding
+        ? {
+            outcomes: () => async (outcome: LateOutcome<unknown>) => {
+              outcomes.push(outcome)
+              return telling.heard
+            },
+            forwarding: {
+              results: { access: access.guard, policy: defaultResultPolicy, pageBytes: 4096 },
+              authority: () => root.get('toolStartAuthority'),
+              isParent: (request: import('@omne-harness/tool-contract').FixedToolRequest) =>
+                request.availability.definition.adoption.name === 'Tools',
+            },
+          }
+        : {}),
+      commitAttempts: 8,
+      definitions: {
+        current: async ({ name }) =>
+          succeed(
+            [loaded.definition, toolsLoaded?.definition].find(
+              definition => definition?.name === name,
+            ) ?? null,
+          ),
       },
-      decode(value) {
-        const stored: unknown = value
-        if (
-          typeof stored === 'object' &&
-          stored !== null &&
-          'work' in stored &&
-          typeof stored.work === 'object' &&
-          stored.work !== null &&
-          'work' in stored.work
-        ) {
-          if (stored.work.work === 'session-alice') return succeed('alice')
-          if (stored.work.work === 'session-bob') return succeed('bob')
-        }
-        return fail({ reason: 'not a fixture principal' })
+      authority: {
+        qualify,
+        samePrincipal: async input =>
+          input.current === input.original
+            ? { kind: 'allowed' }
+            : { kind: 'denied', reason: 'different-subject' },
       },
-    },
-  })
+      principalCodec: {
+        encode(value: unknown) {
+          const identity = subject(value)
+          return {
+            kind: identity.kind,
+            actor: { component: identity.actor.component },
+            work: { owner: identity.work.owner, work: identity.work.work },
+            tenant: {
+              name: 'TenantId',
+              organization: { name: 'OrganizationId', text: identity.tenant.organization.text },
+              account: { name: 'AccountId', text: identity.tenant.account.text },
+            },
+          }
+        },
+        decode(value) {
+          const stored: unknown = value
+          if (
+            typeof stored === 'object' &&
+            stored !== null &&
+            'work' in stored &&
+            typeof stored.work === 'object' &&
+            stored.work !== null &&
+            'work' in stored.work
+          ) {
+            if (stored.work.work === 'session-alice') return succeed('alice')
+            if (stored.work.work === 'session-bob') return succeed('bob')
+          }
+          return fail({ reason: 'not a fixture principal' })
+        },
+      },
+    })
+  const sources = makeSources()
   let bindings: ToolBindings<unknown, ToolEnvironmentValue> | undefined
   let authorsStay = false
   const authority = authorityFor({ kind: 'official' }, 'read_file')
@@ -799,6 +803,9 @@ export async function fixture(
     launches: () => launches,
     forwarded,
     outcomes,
+    telling,
+    /** The sources of another process: what one keeps in memory the other does not have. */
+    makeSources,
     forwarding,
     answering,
     forwardInvocation(value: string) {

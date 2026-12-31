@@ -47,7 +47,7 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 
 ## DeliveryBackoff
 
-模型 [DeliveryBackoff.tla](models/DeliveryBackoff.tla)。退避状态只在内存里，模型不含进程重启，假设 `now()` 不后退。模型的 `End` 在转移的那一刻释放表项；源码在 worker 下一次观察到离开时释放，延迟至多一个重试间隔。
+模型 [DeliveryBackoff.tla](models/DeliveryBackoff.tla)。模型里的一个交付是一件欠着的事：一次推送，或解除之前那一步（`result-delivery.ts` 的 `settleForwarded`），两者各占一条表项、走同一个 `pace`；后者由 `tests/delivery/forwarded-copies.spec.ts` 守。退避状态只在内存里，模型不含进程重启，假设 `now()` 不后退。模型的 `End` 在转移的那一刻释放表项；源码在 worker 下一次观察到离开时释放，延迟至多一个重试间隔。
 
 | 编号 | 性质                                   | 守的规则                                                         | 代码位置与守卫                                                                                                                                                                    |
 | ---- | -------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -269,7 +269,7 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 | `invOneWayOnly`、`invToldOnce` | 父调用带回与送进会话不会都发生；送进会话的只有一条                               |
 | `invNotWokenOnceRead`          | agent 按引用读到之后，这个结局不再叫醒会话                                       |
 | `invStoppedWakesNobody`        | 被停下又没有人答过的，不叫醒                                                     |
-| `invNobodyMissedAtRest`        | 没有人还欠着一步时，结局已带回、已在会话里，或会话已归档                         |
+| `invNobodyMissedAtRest`        | 没有人还欠着一步时，结局已带回、已在会话里、凭答复里的引用读得到，或会话已归档                         |
 | `invDeniedNeverRuns`           | 答过「没有执行」的，登记不会再成立                                               |
 | `invNothingBeginsAfterwards`   | 替载体做完最后一步之后，转发位要么有目标，要么封着，不会再有新的登记             |
 | `invDismissedStaysSaved`       | 归档的撤回到了目标之后，结局只留存，撤销归档后也不送                             |
@@ -288,5 +288,9 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 | `bad-late-outcomes-denied.tla.ts`        | 负控 | 不封口就答「没有执行」，在途的登记随后成立              |
 | `bad-late-outcomes-dismissed.tla.ts`     | 负控 | 不看归档撤回过没有，撤销归档之后结局成了输入            |
 | `bad-late-outcomes-unsure.tla.ts`        | 负控 | 答不准的载体不补最后一步，结局没有人知道                |
+| `bad-late-outcomes-released-first.tla.ts` | 负控 | 先解除交付再做最后一步，进程死在中间，结局没有人知道 |
+| `bad-late-outcomes-told-after-restart.tla.ts` | 负控 | 换了进程还把已收下的结局交出去，带回过的又说一遍 |
+
+换了进程之后，答完了的载体也重做一遍最后一步；那时已有收下的结局就只留着待读（`leftToRead`），算有人知道：载体的答复里有读它的引用。
 
 没有覆盖：账本读不到或写不进时的重试（只有载体离开时答不准这一种在内）；答不准之后、补上最后一步之前就来读的 agent；端口一时不在；会话怎样认回同一个请求号、怎样由一条输入开一轮（归会话的规格）；一个父调用转发多次（转发位只有一个）。前三样由 `tests/late-outcomes.spec.ts` 与发行树的用例守。

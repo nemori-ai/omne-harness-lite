@@ -438,6 +438,34 @@ describe('an asker that ended without its answer leaves with the last step of it
     expect([...f.told, ...g.told]).toEqual([])
   })
 
+  it.each([true, false])(
+    'one that answered to a process that is gone, its outcome saved %s: what is saved is not told again, and the mark is left for what is not',
+    async isSaved => {
+      const f = await ended({ kind: 'completed' })
+      if (isSaved) ok(await f.push())
+      await f.ends()
+      const { principal, tenant, call, request } = f.parent
+      const next = createLocalInvocationSource({
+        ...f.input,
+        outcomes: () => async outcome => (f.told.push(outcome), true),
+      })
+      const terminal = { kind: 'completed' } as const
+      const given = { principal, tenant, call, request, terminal }
+      for (let nth = 0; nth < 2; nth++)
+        expect(await next.releaseReceivedCopies(given)).toBe('released')
+      expect(await f.marked()).toBe(!isSaved)
+      expect(f.told).toEqual([])
+      ok(
+        await next.receiver.push({
+          access: f.parent,
+          delivery: f.payload,
+          signal: new AbortController().signal,
+        }),
+      )
+      expect(f.told).toHaveLength(isSaved ? 0 : 1)
+    },
+  )
+
   it('one that never forwarded anything has nothing to leave', async () => {
     const f = await forwardingFixture({ durableDeclaration: true })
     const source = createLocalInvocationSource({ ...f.input, outcomes: () => async () => true })
@@ -515,7 +543,7 @@ describe('a place no target took is sealed when its parent waits no more', () =>
     ['cut off', control, 'not-executed'],
     ['lost', lost, 'not-executed'],
     ['answered with a refusal', { kind: 'failed', cause: 'executor', diagnostic: '' }, 'bound'],
-    ['answered', { kind: 'completed' }, 'bound'],
+    ['answered, heard by a process that is gone', { kind: 'completed' }, 'not-executed'],
   ] as const)(
     'a parent that was %s: its last step seals only what may still be on its way',
     async (_, terminal, then) => {

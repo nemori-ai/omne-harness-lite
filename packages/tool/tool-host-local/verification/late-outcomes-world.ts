@@ -18,6 +18,8 @@ type Slip =
   | 'denies-without-a-seal'
   | 'nobody-leaves-for-an-unsure-asker'
   | 'tells-what-an-archive-took-in'
+  | 'releases-before-the-last-step'
+  | 'tells-what-another-process-saw-saved'
 
 /**
  * One call forwarded by Tools and the thread that asked. The target is registered, the mark and the outcome are saved,
@@ -39,8 +41,12 @@ export type World = Readonly<{
   saved: boolean
   target: 'open' | 'answered' | 'on-its-own' | 'stopped'
   leaver: 'idle' | 'marking' | 'sealing' | 'overtaken'
-  /** The last step of the delivery of an asker that ended without its answer; it stays owed until it is done. */
+  /** The last step of the delivery of an asker, before that delivery is released: it stays owed until it is done, for whichever process. */
   farewell: 'none' | 'owed' | 'marking' | 'sealing' | 'overtaken' | 'done'
+  /** The process that heard what the asker answered is gone. */
+  unheard: boolean
+  /** The outcome waits to be read by the reference the asker answered with. */
+  leftToRead: boolean
   saver: 'idle' | 'telling' | 'saving'
   saverAsker: AskerEnd
   saverOvertaken: boolean
@@ -73,6 +79,8 @@ export const worldOf = (slip: Slip, restarts: number, lostAnswers: number): Worl
   target: 'open',
   leaver: 'idle',
   farewell: 'none',
+  unheard: false,
+  leftToRead: false,
   saver: 'idle',
   saverAsker: 'runs',
   saverOvertaken: false,
@@ -173,12 +181,18 @@ export function leaverIsUnsure(w: World): World {
 
 export const askerIsStopped = (w: World): World => (w.asker === 'runs' ? ended(w, 'stopped') : w)
 
+/** An answer nobody here heard may have been the outcome itself: it is not told again. */
+function leftBehind(w: World): World {
+  if (!w.unheard || w.slip === 'tells-what-another-process-saw-saved') return arrived(w, w.asker)
+  return { ...w, leftToRead: true }
+}
+
 export function farewellReads(w: World): World {
   if (w.farewell !== 'owed') return w
   const leaving = leavingOf(w)
   if (leaving === 'mark') return { ...w, farewell: 'marking' }
   if (leaving === 'seal') return { ...w, farewell: 'sealing' }
-  return { ...(leaving === 'bring-it-back' ? arrived(w, w.asker) : w), farewell: 'done' }
+  return { ...(leaving === 'bring-it-back' ? leftBehind(w) : w), farewell: 'done' }
 }
 
 export function farewellWrites(w: World): World {
@@ -215,16 +229,23 @@ export function saverSaves(w: World): World {
   return isKept ? written({ ...w, ...IDLE, saved: true }) : { ...w, ...IDLE }
 }
 
+/** The last step after a restart: owed again, also by an asker that answered, for its answer was heard by a process that is gone. */
+function farewellOver(w: World): World['farewell'] {
+  if (w.farewell === 'done') return 'done'
+  if (w.slip === 'releases-before-the-last-step') return w.farewell === 'none' ? 'none' : 'done'
+  return w.asker === 'runs' ? w.farewell : 'owed'
+}
+
 /** An asker still waiting and a registration under way are lost with their process, and what was under way starts over. */
 export function restarted(w: World): World {
   if (w.restarts === 0) return w
-  const isUnderWay = ['marking', 'sealing', 'overtaken'].includes(w.farewell)
   const over: World = {
     ...w,
     ...IDLE,
     restarts: w.restarts - 1,
     entry: 'over',
-    farewell: isUnderWay ? 'owed' : w.farewell,
+    unheard: w.asker === 'answered',
+    farewell: farewellOver(w),
   }
   return over.asker === 'runs' ? ended(over, 'broke-off') : over
 }
@@ -262,7 +283,8 @@ export const unarchived = (w: World): World =>
     : w
 
 const isTakenIn = (w: World): boolean => w.archived || w.dismissed || w.onlyKept
-export const isThere = (w: World): boolean => w.broughtBack || w.inputs.length > 0 || isTakenIn(w)
+export const isThere = (w: World): boolean =>
+  w.broughtBack || w.leftToRead || w.inputs.length > 0 || isTakenIn(w)
 export const isHeard = (w: World): boolean => isThere(w) && (!w.wakeOwed || isTakenIn(w))
 /** Saved, and nobody has anything left to do about it. */
 export const isAtRest = (w: World): boolean => w.saved && w.asker !== 'runs' && isFarewellOver(w)

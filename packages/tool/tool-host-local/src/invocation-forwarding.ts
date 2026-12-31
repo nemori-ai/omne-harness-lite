@@ -298,7 +298,6 @@ function placeOf(consumer: ConsumerRef, records: readonly LedgerRecord[]): Place
   return isSeal(row) ? 'sealed' : 'taken'
 }
 
-type Ended = Readonly<{ terminal?: ToolTerminal }>
 type Asker = Pick<ToolForwardParent<unknown>, 'tenant' | 'call'>
 type Leaving =
   | Readonly<{ kind: 'left' | 'sealed' | 'untold' | 'unavailable' }>
@@ -349,9 +348,10 @@ const wasCutOff = (terminal: ToolTerminal | undefined): boolean =>
   terminal?.kind === 'interrupted' ||
   (terminal?.kind === 'failed' && terminal.cause === 'runtime-lost')
 
+/** What this process knows of the answer an asker gave: nothing when another process heard it. */
+type Heard = 'decided' | 'undecided' | 'nothing'
 type LastStep<P> = CallAccess<P> &
-  Ended &
-  Readonly<{ isUndecided: boolean; endForwarded: EndForwarded<P> | undefined }>
+  Readonly<{ terminal?: ToolTerminal; heard: Heard; endForwarded: EndForwarded<P> | undefined }>
 
 async function controlOf(
   store: ToolLedgerStore,
@@ -385,8 +385,13 @@ async function brokeOff<P>(
   input: LocalInvocationSourceInput<P>,
   asker: LastStep<P>,
 ): Promise<'released' | 'unavailable'> {
-  const { tenant, terminal, isUndecided } = asker
-  const end = terminal === undefined ? 'answered' : endOf(terminal)
+  const { tenant, terminal, heard } = asker
+  // A later version of the answer comes after the last step was done, or while it is owed with the first.
+  if (terminal === undefined) return 'released'
+  const end = endOf(terminal)
+  // A completed answer leaves its place open only when it was not sure, so what is not known is asked of the place.
+  const isUnheard = heard === 'nothing' && end === 'answered'
+  const isUndecided = heard === 'undecided' || isUnheard
   if (end === 'answered' && !isUndecided) return 'released'
   const found = await readIssued(input.store, tenant, forwardingConsumer(asker.call), 'forwarded')
   if ('failure' in found) return 'unavailable'
@@ -397,6 +402,8 @@ async function brokeOff<P>(
   if (stored === null || leaving.kind === 'unavailable') return 'unavailable'
   if (leaving.kind !== 'saved')
     return (await endedWithParent(input.store, asker, stored)) ? 'released' : 'unavailable'
+  // It may have been brought back: whoever got no more than a reference reads it by that.
+  if (isUnheard) return 'released'
   const tell = input.outcomes?.()
   if (tell === undefined) return 'unavailable'
   const principal = input.principalCodec.decode(stored.principal)
@@ -728,14 +735,27 @@ export function createInvocationForwarding<P>(...args: Parameters<typeof forward
   const forwards = forwardingOf(...args)
   const presented = new Set<string>()
   const undecided = new Set<string>()
+  /** The askers whose target was registered from here, until their last step. */
+  const asked = new Set<string>()
   const keyOf = (parent: Readonly<{ tenant: unknown; call: ToolCallId }>) =>
     JSON.stringify([parent.tenant, parent.call])
+  const heardOf = (key: string): Heard => {
+    if (undecided.has(key)) return 'undecided'
+    return asked.has(key) ? 'decided' : 'nothing'
+  }
   return {
     ...forwards,
     standing: (access, stored) => standsAlone(args[0], access, stored),
     recoverBinding: standingAlone(args[0], forwards.recoverBinding, forwards.storedOf),
     source: {
       ...forwards.source,
+      async resolve(given) {
+        const key = keyOf(given)
+        asked.add(key)
+        const bound = await forwards.source.resolve(given)
+        if (bound.kind === 'rejected' || bound.kind === 'not-executed') asked.delete(key)
+        return bound
+      },
       lookup: standingLookup(args[0], forwards.source.lookup, forwards.storedOf),
       presented: parent => void presented.add(keyOf(parent)),
       leave: parent =>
@@ -746,18 +766,25 @@ export function createInvocationForwarding<P>(...args: Parameters<typeof forward
       undecided: parent => void undecided.add(keyOf(parent)),
     },
     async releaseReceivedCopies(given, endForwarded) {
-      const isAsker = args[0].forwarding?.isParent(given.request) === true
-      if (isAsker && !presented.has(keyOf(given))) {
-        const isUndecided = undecided.has(keyOf(given))
-        const left = await brokeOff(args[0], { ...given, isUndecided, endForwarded }).catch(
-          () => 'unavailable' as const,
-        )
-        if (left === 'released') undecided.delete(keyOf(given))
+      const key = keyOf(given)
+      const { request } = given
+      const isAsker =
+        args[0].forwarding?.isParent(request) === true && request.command === 'execute'
+      if (isAsker && !presented.has(key)) {
+        const asker = { ...given, heard: heardOf(key), endForwarded }
+        const left = await brokeOff(args[0], asker).catch(() => 'unavailable' as const)
+        if (left === 'released') {
+          undecided.delete(key)
+          asked.delete(key)
+        }
         return left
       }
-      if (!presented.has(keyOf(given))) return 'released'
+      if (!presented.has(key)) return 'released'
       const released = await forwards.releaseReceivedCopies(given)
-      if (released === 'released') presented.delete(keyOf(given))
+      if (released === 'released') {
+        presented.delete(key)
+        asked.delete(key)
+      }
       return released
     },
   }
