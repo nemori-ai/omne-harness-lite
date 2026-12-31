@@ -1,6 +1,7 @@
 // @module-tag slow
 import { rmSync } from 'node:fs'
 import { afterEach, expect, it } from 'vitest'
+import type { ManagedAsset } from '@omne-harness/assets'
 import { organizationCodec, tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   createTenantSettings,
@@ -18,10 +19,12 @@ import {
 } from '../../../src/entry/category-gates.ts'
 import type { PermissionDeclaration } from '../../../src/entry/permission-declarations.ts'
 import { loadProductionRelease, type ToolRelease } from '../../../src/entry/tool-release.ts'
+import { createActingSettings } from '../../../src/rows/governance/acting-settings.ts'
 import { organizationSettingsSource } from '../../../src/rows/governance/organization-settings.ts'
 import { mappedDefinition } from '../../../src/rows/governance/session-permission-settings.ts'
 import { createTenantSettingsPermissions } from '../../../src/rows/governance/tenant-settings-permissions.ts'
 import { toolAssetTarget } from '../../../src/rows/governance/tool-installation-assets.ts'
+import { heldSettingsOf } from '../../../src/rows/tool-bindings/extension-settings.ts'
 
 const closed: Array<() => Promise<unknown>> = []
 afterEach(async () => {
@@ -427,4 +430,30 @@ it('a declaration of the version before does not interpret the settings of the o
   expect(await effective()).toEqual({ kind: 'undeclared' })
   now.declaredOf = second
   expect(await effective()).toEqual({ kind: 'value', value: 'auto', source: 'tenant' })
+})
+
+it('AS-28 with no governance declaration an agent still reads a permission item by name alone, and writes nothing to it', async () => {
+  const { capability } = endpoint(endpointSettings('1', 'address'))
+  const w = await world(null, { pick: 'auto', allowedSet: null }, capability)
+  const held = heldSettingsOf({
+    acting: createActingSettings(w.face),
+    principal: 'login',
+    tenant: w.item.tenant,
+    describe: async () => ({ kind: 'asset' }) as ManagedAsset,
+    secrets: () => undefined,
+  })
+  const rows = await held.list(ENDPOINT)
+  if (typeof rows === 'string') throw new Error(rows)
+  expect(rows.find(row => row.item === 'invoke')).toEqual({
+    kind: 'permission',
+    item: 'invoke',
+    title: '调用动作',
+    revision: '1',
+  })
+  expect(rows.find(row => row.item === 'address')).toMatchObject({ kind: 'ordinary' })
+  expect(JSON.stringify(rows)).not.toContain('allowedSet')
+  const change = { kind: 'set', value: { pick: 'auto', allowedSet: null } } as const
+  const write = { asset: ENDPOINT, item: 'invoke', operation: 'grab', revision: '1' }
+  expect(await held.write({ ...write, change })).toBe('not-a-source')
+  expect(w.calls.writes).toBe(0)
 })

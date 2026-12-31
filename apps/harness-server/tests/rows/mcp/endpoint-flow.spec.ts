@@ -79,6 +79,10 @@ const EXTENSION_CALLS: Readonly<Record<string, readonly [string, object]>> = {
   settings: ['settings', SHOP],
   open: ['configure', { id: 'open-1', ...SHOP, item: 'program-calls', value: true }],
   'grab-gate': ['configure', { id: 'grab-1', ...SHOP, item: 'invoke', value: 'auto' }],
+  'grab-gate-off': [
+    'configure',
+    { id: 'grab-3', ...SHOP, item: 'invoke', value: { pick: 'auto', allowedSet: null } },
+  ],
   'vault-settings': ['settings', { category: 'mcp', name: 'vault' }],
   'grab-secret': [
     'configure',
@@ -690,7 +694,7 @@ it(
         const w = world(tree)
         const session = await tree.startSession('start: search')
         await searched(tree, session, 1)
-        await registered(w, 'shop')
+        const shop = await registered(w, 'shop')
         await configured(w, 'shop', 'target', peer.target, 'shop-target')
         expect(await described(w, 'shop', 'program-calls')).toMatchObject({ kind: 'ordinary' })
 
@@ -809,6 +813,30 @@ it(
           expect(tool.description, tool.name).not.toContain('declare const')
           expect(tool.description, tool.name).not.toContain('Program data')
         }
+
+        at('the endpoint is disabled: its gate still reads as a permission, and is not written')
+        const disabled = await w.assets['set-asset-enabled']({
+          tenant: w.tenant,
+          operation: 'shop-off',
+          holding: shop,
+          enabled: false,
+        })
+        expect(disabled).toMatchObject({ outcome: 'succeeded' })
+        await settled(
+          tree,
+          'the gate of shop to be in force no more',
+          () => settingOf(w.assets, w.tenant, 'shop', 'invoke'),
+          value => gateInForce(value) === undefined,
+        )
+        await sendInput(tree, session, 'start: extensions settings')
+        const off = await lastResult(tree, session, 15)
+        expect(off).toMatch(/invoke\s+permission\s+not read here/u)
+        expect(off).not.toContain('allowedSet')
+        await sendInput(tree, session, 'start: extensions grab-gate-off')
+        const again = await pendingCard(tree, session, 'the write of the gate that is not in force')
+        await answerCard(tree, again, ['--option', 'allow-once'], 'reply-grab-off')
+        expect(await lastResult(tree, session, 16)).toContain('invoke is a permission')
+        expect(await described(w, 'shop', 'invoke')).toMatchObject({ own: null, undeclared: true })
       }),
     )
     expect(exit).toBe(0)
