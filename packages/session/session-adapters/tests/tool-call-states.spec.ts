@@ -79,8 +79,13 @@ describe('the calls that were left under the scope of a work thread', () => {
     expect(await asked({})).toEqual(succeed([]))
     const away = { failure: { kind: 'unavailable' } }
     expect(await asked(null)).toMatchObject(away)
-    const refused = async () => fail({ kind: 'unavailable', dependency: 'd', diagnostic: '' })
-    expect(await asked({ forwarded: refused })).toMatchObject(away)
+    const refused = async () =>
+      fail({ kind: 'unavailable', dependency: 'ledger-store', diagnostic: 'offline' })
+    expect(await asked({ forwarded: refused })).toMatchObject({
+      failure: {
+        diagnostic: expect.stringContaining('dependency=ledger-store diagnostic=offline'),
+      },
+    })
   })
 })
 

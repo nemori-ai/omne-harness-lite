@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { TenantId } from '@omne-harness/legal-identity'
-import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { fail, failureWords, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   BackgroundCallState,
   ForwardedCall,
@@ -91,7 +91,7 @@ export function createToolCallStates<P>(input: ToolCallControlInput<P>): Session
       if ('failure' in principal) return principal
       const left = await runtime.forwarded?.({ principal: principal.ok, tenant, scope })
       if (left === undefined) return succeed([])
-      if ('failure' in left) return unavailable(`Tool answered ${left.failure.kind}`)
+      if ('failure' in left) return unavailable(`Tool answered ${failureWords(left.failure)}`)
       return succeed(
         left.ok.map(({ reference, state }) => ({
           producer: { kind: 'tool', call: reference },
