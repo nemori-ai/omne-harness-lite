@@ -321,6 +321,129 @@ describe('the reason a Tools call that carries no valid target is an argument er
   })
 })
 
+describe('a call whose arguments its own command does not read', () => {
+  type Check = World['checkArguments']
+  const resolving = (world: World, checkArguments: Check | undefined) =>
+    createToolActionResolution({
+      places: noSandbox,
+      release: () => world.release,
+      catalog: () => world.catalog,
+      view: () => world.view,
+      ...(checkArguments === undefined ? {} : { checkArguments }),
+    })
+  const resolve = async (
+    world: World,
+    name: 'Tools' | 'ToyEcho',
+    effectiveArguments: string,
+    check: Check | undefined = world.checkArguments,
+  ) =>
+    resolving(world, check).resolve({
+      principal: world.principal,
+      tenant: world.tenant,
+      name,
+      definition: adoptionOf(world, name),
+      effectiveArguments,
+    })
+  const executing = (params: unknown) =>
+    writeJsonText(
+      encodeCommandCall('wrapped', {
+        command: 'execute',
+        intent: 'list the files',
+        params: objectTree(params),
+      }),
+    )
+  const HOST = { kind: 'gate', gate: expect.objectContaining({ id: 'host' }) }
+
+  it.each([
+    ['lacks a field it must have', {}],
+    ['gives a field of another type', { script: 5 }],
+    ['gives a field the command does not have', { script: 'ls', scripts: 'ls' }],
+  ])('directly %s: it does nothing, so nobody is asked', async (_label, params) => {
+    const world = await forwardWorld()
+    try {
+      expect(await resolve(world, 'ToyEcho', executing(params))).toMatchObject({
+        ok: {
+          kind: 'argument-error',
+          gate: HOST,
+          under: { id: 'run' },
+          field: 'arguments',
+          reason: 'arguments-refused',
+        },
+      })
+    } finally {
+      await world.close()
+    }
+  })
+
+  it('through Tools: it still says what it named, for a prohibition of that', async () => {
+    const world = await forwardWorld()
+    try {
+      const call = toolsCall(world, { name: 'ToyEcho', command: 'info', arguments: { nope: 1 } })
+      expect(await resolve(world, 'Tools', call)).toEqual({
+        ok: {
+          kind: 'argument-error',
+          gate: FORWARD,
+          field: 'arguments',
+          reason: 'target-arguments-refused',
+          target: {
+            name: 'ToyEcho',
+            definition: adoptionOf(world, 'ToyEcho'),
+            command: 'info',
+            effectiveArguments: echoCall(world, { nope: 1 }),
+            gate: READ,
+          },
+        },
+      })
+      const more = { name: 'ToyEcho', command: 'info', arguments: {}, argument: {} }
+      expect(await resolve(world, 'Tools', toolsCall(world, more))).toEqual({
+        ok: {
+          kind: 'argument-error',
+          gate: FORWARD,
+          field: 'arguments',
+          reason: 'arguments-refused',
+        },
+      })
+    } finally {
+      await world.close()
+    }
+  })
+
+  it('is judged as before where its parser cannot be had now', async () => {
+    const world = await forwardWorld()
+    try {
+      const away: Check = async () => ({ kind: 'unavailable' })
+      const carried = toolsCall(world, { name: 'ToyEcho', command: 'info', arguments: { a: 1 } })
+      for (const check of [away, undefined]) {
+        const resolution = resolving(world, check)
+        const access = { principal: world.principal, tenant: world.tenant }
+        const asked = { ...access, name: 'ToyEcho', definition: adoptionOf(world, 'ToyEcho') }
+        expect(
+          await resolution.resolve({ ...asked, effectiveArguments: executing({}) }),
+        ).toMatchObject({ ok: { kind: 'own', gate: HOST } })
+        const tools = { ...access, name: 'Tools', definition: adoptionOf(world, 'Tools') }
+        expect(await resolution.resolve({ ...tools, effectiveArguments: carried })).toMatchObject({
+          ok: { kind: 'carried' },
+        })
+      }
+    } finally {
+      await world.close()
+    }
+  })
+
+  it('asks nothing of a call that is well formed', async () => {
+    const world = await forwardWorld()
+    try {
+      expect(await resolve(world, 'ToyEcho', executing({ script: 'ls' }))).toMatchObject({
+        ok: { kind: 'own', gate: HOST },
+      })
+      const carried = toolsCall(world, { name: 'ToyEcho', command: 'info', arguments: {} })
+      expect(await resolve(world, 'Tools', carried)).toMatchObject({ ok: { kind: 'carried' } })
+    } finally {
+      await world.close()
+    }
+  })
+})
+
 describe('the label a person reads on a release card', () => {
   const labelingOf = (world: World, release: () => World['release'] = () => world.release) =>
     createToolCallLabeling({
