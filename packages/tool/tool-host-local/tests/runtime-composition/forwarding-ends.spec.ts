@@ -52,7 +52,9 @@ async function forwarding(options: { canGoOn?: boolean } = {}) {
     held.resolve()
     await world.close()
   }
-  return { world, ends, parent, target, control, targetState, over, close }
+  const { ref: scope } = world.forwardInvocation('any').request.requesterScope
+  const release = () => held.resolve()
+  return { world, scope, release, ends, parent, target, control, targetState, over, close }
 }
 
 it('a parent withdrawn with its Run withdraws the target that runs in the foreground, once, and nobody is woken', async () => {
@@ -119,6 +121,44 @@ it('a host that stops controls no target', async () => {
     f.ends.resolve('ended')
     await f.world.settledState(f.target)
     void closing
+  } finally {
+    await f.close()
+  }
+})
+
+it('the calls of a scope whose parents ended are listed while they go on, read by what goes on and not by what was', async () => {
+  const f = await forwarding()
+  const { world } = f
+  const { scope } = f
+  try {
+    const listed = async (at = scope) =>
+      unbox(await world.api.forwarded!({ ...world.query(f.parent), scope: at }))
+    expect(await listed()).toEqual([])
+    f.release()
+    await world.settledState(f.parent)
+    expect(await listed()).toMatchObject([{ reference: f.target, state: { phase: 'running' } }])
+    expect(await listed('another-scope')).toEqual([])
+    f.ends.resolve('ended')
+    await world.settledState(f.target)
+    await expect.poll(() => world.plugins.diagnostics().executor?.knownCalls).toBe(0)
+    expect(await listed()).toEqual([])
+
+    const reads = async () => {
+      let count = 0
+      const { readRecord } = world.store
+      world.store.readRecord = (domain, key) => ((count += 1), readRecord(domain, key))
+      await listed()
+      world.store.readRecord = readRecord
+      return count
+    }
+    const before = await reads()
+    world.answering.held = async () => {}
+    for (let past = 0; past < 3; past++) {
+      const parent = accepted(await world.api.invoke(world.forwardInvocation(`past-${past}`)))
+      await world.settledState(parent)
+    }
+    await expect.poll(() => world.plugins.diagnostics().executor?.knownCalls).toBe(0)
+    expect(await reads()).toBe(before)
   } finally {
     await f.close()
   }

@@ -83,3 +83,22 @@ it(
     expect(exitCode).toBe(0)
   },
 )
+
+it(
+  'archiving the session ends the call that goes on after Tools answered, and says that it took one in',
+  { timeout: 300_000 },
+  async () => {
+    const quiet = toolCallsByRequest(asked =>
+      asked.mentions(ASKED) && !asked.mentions(THROUGH.id) ? [THROUGH] : [],
+    )
+    const exitCode = await onReleaseTree({ ...options, script: quiet }, async tree => {
+      const { session } = await proposed(tree, 'coding')
+      await phase(tree, 'Tools', 'settled')
+      const archived = await tree.cli(['archive-session', '--session', session])
+      expect(archived.status, archived.stderr).toBe(0)
+      expect(JSON.parse(archived.stdout)).toMatchObject({ body: { backgroundCalls: 1 } })
+      expect(await phase(tree, 'Goal', 'settled')).toMatchObject({ terminal: 'interrupted' })
+    })
+    expect(exitCode).toBe(0)
+  },
+)

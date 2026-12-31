@@ -52,6 +52,38 @@ const part = (text: string): CallOutput => ({
   text,
 })
 
+describe('the calls that were left under the scope of a work thread', () => {
+  const asked = (runtime: object | null) =>
+    createToolCallStates<string>({
+      tools: () => runtime as never,
+      principal: async () => succeed('session:coordinator'),
+    }).forwarded({ tenant: access.tenant, session: access.session, scope: 'scope-1' })
+
+  it('come with what a person knows them by; a stop out of reach is no stop', async () => {
+    const rejected = { intent: { kind: 'withdraw' }, progress: { kind: 'rejected' } }
+    const state = { phase: 'running', controls: [rejected], label: LABEL }
+    const forwarded = vi.fn(async () => succeed([{ reference: producer.call, state }]))
+    expect(await asked({ forwarded })).toEqual(
+      succeed([
+        { producer, label: LABEL, state: { phase: 'running', stop: null, lastLine: null } },
+      ]),
+    )
+    expect(forwarded).toHaveBeenCalledWith({
+      principal: 'session:coordinator',
+      tenant: access.tenant,
+      scope: 'scope-1',
+    })
+  })
+
+  it('are none for a runtime that forwards nothing, and not known while Tool cannot say', async () => {
+    expect(await asked({})).toEqual(succeed([]))
+    const away = { failure: { kind: 'unavailable' } }
+    expect(await asked(null)).toMatchObject(away)
+    const refused = async () => fail({ kind: 'unavailable', dependency: 'd', diagnostic: '' })
+    expect(await asked({ forwarded: refused })).toMatchObject(away)
+  })
+})
+
 describe('Session reads the state of a background call from Tool, and keeps none of it', () => {
   it('maps the phase of the call and the progress of its last stop', async () => {
     expect(await states({ phase: 'queued', controls: [] }, { kind: 'none' })).toEqual(

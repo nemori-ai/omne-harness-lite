@@ -548,6 +548,7 @@ export type {
   BackgroundCallRecord,
   BackgroundCallSource,
   BackgroundCallState,
+  ForwardedCall,
   BackgroundCallStatus,
   BackgroundCallStop,
   BackgroundCallView,

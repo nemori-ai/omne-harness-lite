@@ -107,6 +107,7 @@ export type {
   WaitState,
 } from './results.ts'
 export type {
+  ForwardedCall,
   BackgroundSource,
   ControlReceipt,
   ForegroundReturn,

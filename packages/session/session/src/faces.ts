@@ -28,6 +28,7 @@ import { guarded, OWNERS, unavailable } from './failures.ts'
 import { createHistoryPages, type HistoryPages } from './history-pages.ts'
 import { readInputFateOf, readPendingOf, readWaitingCallsOf } from './intake-reads.ts'
 import { readSnapshot } from './qualify.ts'
+import { forwardedCallsOf } from './forwarded-calls.ts'
 import type { Reads } from './reads.ts'
 
 type FaceMutations<P> = Pick<
@@ -164,6 +165,42 @@ function snapshotReads<P>(
       reads.session(caller, 'readCurrentScope', value, view =>
         view.readCurrentScope(accessOf(value)),
       ),
+  }
+}
+
+type Control<P> = SessionWork<P>['control']
+
+/** An archive also takes in the calls its calls left under the scope: its answer counts those Tool can tell of now. */
+function controlOf<P>(
+  reads: Reads<P>,
+  caller: SessionCallerClass,
+  states: Current<SessionCallStates>,
+  control: Control<P>,
+): Control<P> {
+  const left = async (value: Parameters<Control<P>>[0]): Promise<number> => {
+    const snapshot = await reads.session(caller, 'readBackgroundCalls', value, view =>
+      readSnapshot(view, accessOf(value), 'readBackgroundCalls'),
+    )
+    const task =
+      'ok' in snapshot
+        ? snapshot.ok.tasks.find(
+            item => item.kind === 'scope-release' && item.archive === value.operation,
+          )
+        : undefined
+    if (task?.kind !== 'scope-release') return 0
+    const { tenant, session } = value
+    const calls = await forwardedCallsOf(states, { tenant, session }, task.scope)
+    return 'ok' in calls ? calls.ok.length : 0
+  }
+  return async value => {
+    const answer = await control(value)
+    if ('failure' in answer || answer.ok.collapsed == null) return answer
+    const { runs, backgroundCalls } = answer.ok.collapsed
+    const more = await left(value).catch(() => 0)
+    return succeed({
+      ...answer.ok,
+      collapsed: { runs, backgroundCalls: backgroundCalls + more },
+    })
   }
 }
 
@@ -304,7 +341,7 @@ export function createFaces<P>(
     bindExternalCall: mutation('bindExternalCall'),
     commitDerived: mutation('commitDerived'),
     release: mutation('release'),
-    control: mutation('control'),
+    control: controlOf(reads, caller, dependencies.callStates, mutation('control')),
     finishRun: mutation('finishRun'),
     queryOperation: value =>
       reads.session(caller, 'queryOperation', value, view =>

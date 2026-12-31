@@ -51,6 +51,13 @@ export type BackgroundCallState = Readonly<{
   openedIn?: OpenedIn
 }>
 
+/** A call that a call of the session made and left: it goes on, and Session holds no record of it. */
+export type ForwardedCall = Readonly<{
+  producer: ToolProducer
+  label: BackgroundCallLabel
+  state: BackgroundCallState
+}>
+
 export type BackgroundCallStatus = 'queued' | 'running' | 'ended-pending' | 'stopping' | 'unknown'
 
 /** How far a stop got: asked, taken by Tool, or proven by Tool. Never one merged "stopped". */
