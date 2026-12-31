@@ -2,6 +2,7 @@
 // What only the person can let happen waits on a card behind the work: the work goes on and ends, and the answer counts whenever it comes, once.
 import { expect, it } from 'vitest'
 import {
+  historyOf,
   onReleaseTree,
   onReleaseTreeRuns,
   pollUntil,
@@ -85,7 +86,11 @@ it(
   'answered in the conversation instead, the card of the question goes away, and the ask is with the agent again',
   { timeout: 180_000 },
   async () => {
-    const question = { question: '登录用哪一种？', options: ['短信', '邮箱'], ifNoAnswer: '先做短信' }
+    const question = {
+      question: '登录用哪一种？',
+      options: ['短信', '邮箱'],
+      ifNoAnswer: '先做短信',
+    }
     const { requests, script } = agentThat([
       [OPENS],
       [waits('call-ask', 'R1', { person: question }), waits('call-later', 'R2', { event: '定稿' })],
@@ -108,8 +113,12 @@ it(
         cards => cards.length === 0,
       )
       expect(requests.length).toBeGreaterThan(3)
-      const later = toolResults(await endedRuns(tree, session, 3)).join('\n')
-      expect(later).toContain('R1 is with you')
+      const entries = await pollUntil(
+        'the round of the answer to end',
+        () => historyOf(tree, session),
+        seen => seen.filter(({ kind }) => kind === 'run.terminal').length >= 2,
+      )
+      expect(toolResults(entries).join('\n')).toContain('R1 is with you')
     })
   },
 )

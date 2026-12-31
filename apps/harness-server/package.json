@@ -334,6 +334,8 @@
     "@omne-harness/human-intervention-protocol": "workspace:*",
     "@omne-harness/identity-protocol": "workspace:*",
     "@omne-harness/live-protocol": "workspace:*",
+    "@omne-harness/long-run": "workspace:*",
+    "@omne-harness/long-run-session": "workspace:*",
     "@omne-harness/mcp-protocol": "workspace:*",
     "@omne-harness/model-protocol": "workspace:*",
     "@omne-harness/page-bundle-protocol": "workspace:*",

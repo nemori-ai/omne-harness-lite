@@ -1780,6 +1780,12 @@ importers:
       '@omne-harness/live-protocol':
         specifier: workspace:*
         version: link:../../packages/live/live-protocol
+      '@omne-harness/long-run':
+        specifier: workspace:*
+        version: link:../../packages/long-run/long-run
+      '@omne-harness/long-run-session':
+        specifier: workspace:*
+        version: link:../../packages/long-run/long-run-session
       '@omne-harness/sdk':
         specifier: workspace:*
         version: link:../../packages/access/sdk

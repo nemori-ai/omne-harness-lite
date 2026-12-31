@@ -227,6 +227,7 @@
 - `RelatedSession` · `standing.d.ts`
 - `Relation` · `values.d.ts`
 - `RelationToReference` · `directory-relation.d.ts`
+- `ReleasedCall` · `authorizations.d.ts`
 - `ReleasedScope` · `faces.d.ts`
 - `ReloadOutcome` · `faces.d.ts`
 - `Reply` · `faces.d.ts`
@@ -866,6 +867,10 @@ export type AuthorizationScope = Readonly<{
     basis: string;
     target?: string;
 }>;
+export type ReleasedCall = Readonly<{
+    consumer: AuthorizationConsumer;
+    target: string;
+}>;
 export type AuthorizationExpression = Readonly<{
     scope: AuthorizationScope;
     direction: 'grant' | 'revoke';
@@ -888,6 +893,7 @@ export declare function incompleteAuthorization(expression: AuthorizationExpress
 export declare function reduceAuthorizations(context: AuthorizationContext, expression: AuthorizationExpression): AuthorizationContext;
 export declare function retireOnce(context: AuthorizationContext): AuthorizationContext;
 export declare function onceAuthorizationOf(context: AuthorizationContext, consumer: AuthorizationConsumer): OnceAuthorization | undefined;
+export declare function isReleased(context: AuthorizationContext, { consumer, target }: ReleasedCall): boolean;
 export {};
 ```
 
@@ -3361,7 +3367,7 @@ export { workspaceVisitsNow } from './workspace-visit.ts';
 export { handedGraphProblem, LOOP_SELECTION_BLOCK, loopGraphDigest, loopSelection, loopSelectionBlock, loopSelections, runLoopSelection, loopSelectionText, type LoopSelectionBlock, type SessionLoopSelection, type SessionLoopSelections, } from './loop-selection.ts';
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts';
 export { batchEvidence } from './batch-evidence.ts';
-export { EMPTY_AUTHORIZATIONS, incompleteAuthorization, onceAuthorizationOf, reduceAuthorizations, retireOnce, type AuthorizationConsumer, type AuthorizationContext, type AuthorizationExpression, type AuthorizationScope, type OnceAuthorization, type SessionAuthorization, } from './authorizations.ts';
+export { EMPTY_AUTHORIZATIONS, incompleteAuthorization, onceAuthorizationOf, reduceAuthorizations, retireOnce, type AuthorizationConsumer, type AuthorizationContext, type AuthorizationExpression, type AuthorizationScope, type OnceAuthorization, type ReleasedCall, type SessionAuthorization, } from './authorizations.ts';
 export { batchCallKeys, reduce } from './reduce.ts';
 export { consumptionIdOf } from './decide-results.ts';
 export { judgeSourceReach, type SourceReach, type SourceReachQuestion } from './source-reach.ts';
@@ -5419,8 +5425,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:a28cc55a74b86ad59d0df89e29c9bfb253d441ba89ce8966dbb2cce4670b1123";
-export declare const SESSION_RELEASE_DIGEST = "sha256:a28cc55a74b86ad59d0df89e29c9bfb253d441ba89ce8966dbb2cce4670b1123";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:04914b8a202746c56beb98e2947c9ebbd539540189c3849d38900f449ffdc511";
+export declare const SESSION_RELEASE_DIGEST = "sha256:04914b8a202746c56beb98e2947c9ebbd539540189c3849d38900f449ffdc511";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6855,7 +6861,7 @@ import type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts';
 import type { SessionLoopSelection } from './loop-selection.ts';
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts';
 import type { SessionPermissions } from './permission-values.ts';
-import type { AuthorizationContext, AuthorizationExpression } from './authorizations.ts';
+import type { AuthorizationContext, AuthorizationExpression, ReleasedCall } from './authorizations.ts';
 import type { PermissionDefinitionRef, PermissionRule } from '@omne-harness/permissions';
 import type { TodoItem } from './todos.ts';
 import type { BackgroundCallRecord, StopInitiator } from './background-calls.ts';
@@ -7378,6 +7384,7 @@ export type DeclarationChange = Readonly<{
     item: string;
     value: JsonValue | null;
     basis: DurableEvidence;
+    allowedBy?: ReleasedCall;
 }> | Readonly<{
     kind: 'context-registration';
     registration: DurableEvidence;

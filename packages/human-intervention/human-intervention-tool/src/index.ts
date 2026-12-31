@@ -67,14 +67,14 @@ function decisionWait(
 }
 
 /** By this a tool hands a decision to a person and reads the answer back, in the foreground. */
-export const hitlDecisionWait = decisionWait({
+export const hitlDecisionWait: ToolWaitContract<DecisionResponse, 'ask'> = decisionWait({
   name: 'decision-wait',
   revision: '4',
   changes:
     'An inquiry card may carry a detail. A form card may offer to remember, and its answer says whether the person ticked it.',
 })
 /** The same question, waited for in the background: the turn goes on, and the card outlives it. */
-export const hitlBackgroundWait = decisionWait(
+export const hitlBackgroundWait: ToolWaitContract<DecisionResponse, 'ask'> = decisionWait(
   { name: 'background-wait', revision: '1', changes: 'First published.' },
   'waits',
 )

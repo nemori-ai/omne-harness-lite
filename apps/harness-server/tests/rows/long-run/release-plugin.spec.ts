@@ -1,6 +1,7 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
 import { onReleaseTree, onReleaseTreeRuns, toolResults } from '../../support/release-tree.ts'
+import { SYSTEM_EXTENSIONS_KEY } from '../../../src/rows/system-extensions/index.ts'
 import { heldForAll, listedBy } from '../../support/official-plugins.ts'
 import { endedRuns, sendInput } from '../authorization/release-flow-support.ts'
 import { reminders } from '../goal/journey.ts'
@@ -29,6 +30,13 @@ describe('long runs as an official Plugin', () => {
           ].toSorted(),
         )
         expect(without.filter(each => !own.includes(each))).toEqual([])
+        const checks = tree.scope.get(SYSTEM_EXTENSIONS_KEY)?.members()
+        const order = checks !== undefined && 'ok' in checks ? checks.ok : []
+        const owners = order.map(({ implementation }) => implementation.owner)
+        const at = (part: string) => owners.findIndex(owner => owner.includes(part))
+        expect(at('workspace-copies')).toBeGreaterThanOrEqual(0)
+        expect(at('goal-check')).toBeGreaterThan(at('workspace-copies'))
+        expect(at('long-run-check')).toBeGreaterThan(at('goal-check'))
       })
     },
   )
