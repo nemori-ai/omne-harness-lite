@@ -32,7 +32,7 @@ export async function failed(
   return written === 'stale' ? 'again' : written.kind === 'done' ? done(PASS) : written
 }
 
-/** Looks at how the last round of a session ended, or of every session with a goal in progress: a failure no check saw is taken as the work broken off. The registry is read only for a round that failed. False: something could not be read or written, look again. */
+/** Looks at how the last round of a session ended, or of every session with a goal in progress: a failure no check saw is taken as the work broken off. The registry is read only for a round that failed. False: something could not be read or written, or the reminder that may have begun that round is still owed: look again. */
 export function createLooking(
   commit: ReturnType<typeof createWriting>['commit'],
   deps: Pick<GoalsDependencies, 'store' | 'sessions' | 'clock' | 'limits' | 'hints'>,
@@ -51,6 +51,7 @@ export function createLooking(
       const now = deps.clock.now()
       const next = read.value && brokeUnseen(read.value, { ...round.value, now, limits })
       if (next === null) return true
+      if (next === 'later') return false
       const written = await commit(tenant, read.value, next)
       if (written === 'stale') continue
       if (written.kind === 'done') deps.hints.wake(tenant)

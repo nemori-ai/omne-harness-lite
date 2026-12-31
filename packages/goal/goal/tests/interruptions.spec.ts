@@ -236,7 +236,7 @@ describe('a round that Session ended itself, so that no check saw it', () => {
     expect(s.record()).toMatchObject({ wake: null, state: { interrupted: 1 } })
   })
 
-  it('goes on although a reminder of an earlier round still waited, and leaves one alone that begins a round anyway', async () => {
+  it('goes on although a reminder of an earlier round still waited', async () => {
     const s = await at()
     value(await s.check('failed'))
     s.sessions.breaks(SESSION, { execution: E })
@@ -245,14 +245,42 @@ describe('a round that Session ended itself, so that no check saw it', () => {
       wake: { after: { execution: E } },
       state: { interrupted: 2 },
     })
-    const fresh = world(undefined, undefined, undefined, LIMITS)
-    fresh.sessions.sendNext('unknown')
-    value(await fresh.goals.write(OWNER, fresh.direct()))
-    fresh.sessions.breaks(SESSION, { execution: E })
-    await fresh.goals.look(TENANT, SESSION)
-    expect(fresh.store.rows(TENANT)).toMatchObject([
-      { wake: { kind: 'start' }, state: { status: 'active' } },
-    ])
+  })
+
+  /** The session took the reminder and began its round, but the goal does not know that yet. */
+  async function owesTheStart() {
+    const w = world(undefined, undefined, undefined, LIMITS)
+    w.sessions.sendNext('unknown')
+    value(await w.goals.write(OWNER, w.direct()))
+    w.sessions.breaks(SESSION, { execution: E })
+    return { ...w, only: () => w.store.rows(TENANT)[0] }
+  }
+
+  it.each([['of the session', SESSION] as const, ['of every session', undefined] as const])(
+    'that a reminder began which still counts as owed is to be looked at again, and is gone on from once the reminder is cleared: a look %s',
+    async (_name, session) => {
+      const w = await owesTheStart()
+      expect(await w.goals.look(TENANT, session)).toBe(false)
+      expect(w.only()).toMatchObject({ wake: { kind: 'start' }, state: { status: 'active' } })
+      expect(w.only()?.state).not.toHaveProperty('interrupted')
+      await w.goals.reconcile(TENANT)
+      expect(w.only()).toMatchObject({ wake: null, state: { status: 'active' } })
+      expect(await w.goals.look(TENANT, session)).toBe(true)
+      expect(w.only()).toMatchObject({
+        wake: { kind: 'again', after: { why: 'round-failed', execution: E } },
+        state: { status: 'active', interrupted: 1 },
+      })
+    },
+  )
+
+  it('counts for nothing when the reminder still owed begins another round', async () => {
+    const w = await owesTheStart()
+    expect(await w.goals.look(TENANT, SESSION)).toBe(false)
+    await w.goals.reconcile(TENANT)
+    w.sessions.breaks(SESSION, null)
+    expect(await w.goals.look(TENANT, SESSION)).toBe(true)
+    expect(w.only()?.wake).toBeNull()
+    expect(w.only()?.state).not.toHaveProperty('interrupted')
   })
 
   it('leaves a goal that is paused, settled or not there as it is', async () => {

@@ -56,7 +56,7 @@ export type GoalsDependencies = Readonly<{
   hands?: (tenant: string) => Promise<boolean>
 }>
 
-/** `false`: something could not be read or written, look again. */
+/** `false`: how the round ended cannot be settled yet, look again. */
 type Looking = Readonly<{ look(tenant: string, session?: string): Promise<boolean> }>
 
 /** A read of a port; one that fails has no basis. */

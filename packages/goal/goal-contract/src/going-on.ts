@@ -49,14 +49,15 @@ export function interrupted(
   }
 }
 
-/** The last round of the work is over as failed: a goal in progress goes on from it as from one its check saw fail. Null: it was counted before, a reminder is on its way that begins a round anyway, or no goal is in progress. */
+/** The last round of the work is over as failed: a goal in progress goes on from it as from one its check saw fail. Null: it was counted before, or no goal is in progress. `later`: a reminder that begins a round still counts as owed, and nobody can tell whether it is yet to begin one or began this one. */
 export function brokeUnseen(
   record: GoalRecord,
   input: Interrupted & Readonly<{ broke?: Broke }>,
-): GoalRecord | null {
+): GoalRecord | 'later' | null {
   if (record.brokeOff === input.execution) return null
-  if (record.wake !== null && record.wake.kind !== 'again') return null
-  return interrupted(record, { ...input, call: `${input.execution}/ended` })
+  const next = interrupted(record, { ...input, call: `${input.execution}/ended` })
+  const begins = record.wake !== null && record.wake.kind !== 'again'
+  return next !== null && begins ? 'later' : next
 }
 
 /** What of the budget stopped this goal and is still used up under this body, or null: only once it is null does the goal go on. */

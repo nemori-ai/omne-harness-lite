@@ -179,6 +179,28 @@ describe('the local provider', () => {
     await application.close()
   })
 
+  it('goes on from a round that broke off before the reminder it began on was cleared, also when the process ended in between', async () => {
+    const sql = await world()
+    const ports = fakePorts()
+    const before = await openApplication(sql, ports)
+    ports.sessions.sendNext('unknown')
+    await before.application.goals.write(OWNER, SET)
+    await before.application.close()
+    ports.sessions.breaks(SESSION, { execution: 'exec-9' })
+
+    const { application } = await openApplication(sql, ports)
+    expect(await sql.store.latest(T1, KEY)).toMatchObject({ value: { wake: null } })
+    await application.scan()
+    expect(await sql.store.latest(T1, KEY)).toMatchObject({
+      kind: 'read',
+      value: { state: { interrupted: 1 }, wake: { after: { execution: 'exec-9' } } },
+    })
+    ports.sessions.looked.length = 0
+    await application.scan()
+    expect(ports.sessions.looked).toEqual([])
+    await application.close()
+  })
+
   it('looks again at the next pass where the news of an end could not be read, and then reads nothing more', async () => {
     const sql = await world()
     const ports = fakePorts()

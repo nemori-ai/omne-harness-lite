@@ -2,7 +2,7 @@
 export function createLooks(look: (tenant: string, session?: string) => Promise<boolean>) {
   const owed = new Map<string, Set<string | undefined>>()
 
-  /** Looks now; what could not be read or written stays owed. */
+  /** Looks now; what could not be settled stays owed. */
   async function now(tenant: string, session?: string): Promise<void> {
     if (await look(tenant, session).catch(() => false)) return
     owed.set(tenant, (owed.get(tenant) ?? new Set()).add(session))
