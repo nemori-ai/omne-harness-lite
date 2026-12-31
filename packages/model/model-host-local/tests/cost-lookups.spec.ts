@@ -155,7 +155,7 @@ describe('a batch dispatch of a settled call, kept by its upstream', () => {
 })
 
 describe('the cost lookups of a settled call', () => {
-  it('records a found cost as the next revision of the account, from the request id, and owes nothing more', async () => {
+  it('records a found cost where there was no account, with the rest unknown, from the request id, and owes nothing more', async () => {
     const s = stepping(dispatch(), FOUND)
     expect(await s.step()).toBeNull()
     expect(s.asked).toEqual([
@@ -183,14 +183,39 @@ describe('the cost lookups of a settled call', () => {
       revision: '1',
       digest: createHash('sha256').update('gen-1').digest('hex'),
     })
-    const later = stepping(
-      dispatch({
-        account: { usage: [], cost: [], revision: '4' } as unknown as DispatchRecord['account'],
-      }),
-      FOUND,
-    )
-    await later.step()
-    expect(later.facts[0]?.fact).toMatchObject({ value: { revision: '5' } })
+  })
+
+  it('takes over what the account before it says besides the cost: the usage, what was trimmed and the time', async () => {
+    const usage = [
+      { name: 'input', state: 'known', lexeme: '900', unit: 'token' },
+      { name: 'output', state: 'known', lexeme: '40', unit: 'token' },
+    ] as const
+    const before = {
+      subject: { kind: 'model_call', id: CALL },
+      usage,
+      cost: [
+        { state: 'provisional', lexeme: '0.1', unit: 'openrouter-credit', source: 'billable' },
+      ],
+      trimmed: { state: 'known', lexeme: '3', unit: 'token' },
+      place: 'openrouter/unknown',
+      duration: '1500',
+      receipt: 'received',
+      revision: '4',
+    } as const
+    const s = stepping(dispatch({ account: before }), FOUND)
+    await s.step()
+    expect(s.facts[0]?.fact).toEqual({
+      kind: 'account',
+      event: 'cost-lookup',
+      value: {
+        usage,
+        cost: FOUND.kind === 'found' ? FOUND.cost : [],
+        trimmed: before.trimmed,
+        place: 'openrouter/OpenAI',
+        duration: '1500',
+        revision: '5',
+      },
+    })
   })
 
   it('counts a miss and owes a wake when the next lookup of the schedule is due', async () => {

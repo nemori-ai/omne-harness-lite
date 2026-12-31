@@ -1,5 +1,5 @@
 import { withoutProducts } from '@omne-harness/model'
-import { requestRepresentation } from '@omne-harness/model-contract/provider'
+import { requestRepresentation, unreadableRow } from '@omne-harness/model-contract/provider'
 import { Context, symbols, type Fiber } from '@deepseek-ai/cordis'
 import {
   accountCodec,
@@ -226,6 +226,8 @@ type Hooks = {
     command: 'dispatches' | 'acquireRead' | 'nextRead',
     operation?: ModelOperationId,
   ): ModelFailure | null
+  /** Asked at each command on a call: true once its stored rows do not read. */
+  unreadable?(command: string): boolean
   /** Runs before the transport of a send is taken: a send waits here as long as it returns a pending promise. */
   acquire?(call: ModelCallId): Promise<void> | void
 }
@@ -375,7 +377,7 @@ export function world(
             },
           ]),
         ) as unknown as ModelCommands<unknown>)
-  const commands: ModelCommands<unknown> = {
+  const readable: ModelCommands<unknown> = {
     ...raw,
     loadRecovery: async target => {
       const loaded = await raw.loadRecovery(target)
@@ -417,6 +419,15 @@ export function world(
       return failure === null ? raw.dispatches(input) : { failure }
     },
   }
+  const commands = Object.fromEntries(
+    Object.entries(readable).map(([name, command]) => [
+      name,
+      (input: never) =>
+        hooks.unreadable?.(name) === true && Object.hasOwn(input, 'call')
+          ? Promise.resolve({ failure: unreadableRow('md_dispatch.record: json') })
+          : (command as (input: never) => unknown)(input),
+    ]),
+  ) as unknown as ModelCommands<unknown>
   const resources: SendResources<unknown> = {
     async acquire(demand) {
       await hooks.acquire?.(demand.call)

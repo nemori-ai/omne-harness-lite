@@ -11,7 +11,7 @@ import type {
 import {
   witnessed,
   type MeterCalibration,
-  type OutputWithheld,
+  type OutputNeverTold,
 } from '@omne-harness/model-contract/provider'
 import { sameAdoption } from '../adoption.ts'
 import type { CallFactsLookup, CallFactsView } from './facts.ts'
@@ -24,7 +24,8 @@ export type OutputVerdict = MeterCalibration['outputs'][number]
 
 type OutputJudgment =
   | Readonly<{ kind: 'known'; outputTokens: string }>
-  | Readonly<{ kind: 'withheld'; reason: OutputWithheld }>
+  | Readonly<{ kind: 'withheld'; reason: 'source-unavailable' }>
+  | Readonly<{ kind: 'never-told'; reason: OutputNeverTold; sameSupplier: boolean }>
 
 type Accounted = DispatchRecord & Readonly<{ account: CallAccount }>
 
@@ -111,30 +112,43 @@ export function judgeAnchor(
   return { kind: 'hit', covered, inputTotal }
 }
 
-function withheld(reason: OutputWithheld): OutputJudgment {
-  return { kind: 'withheld', reason }
+function neverTold(reason: OutputNeverTold, sameSupplier = false): OutputJudgment {
+  return { kind: 'never-told', reason, sameSupplier }
 }
 
 function judgeOutput(lookup: CallFactsLookup | undefined, supplier: Adoption): OutputJudgment {
-  if (lookup === undefined || lookup.kind === 'absent') return withheld('source-unreadable')
-  if (lookup.kind === 'unavailable') return withheld('source-unavailable')
+  if (lookup === undefined || lookup.kind === 'absent') return neverTold('source-unreadable')
+  if (lookup.kind === 'unavailable') return { kind: 'withheld', reason: 'source-unavailable' }
   const record = answeredBy(lookup.records)
-  if (record === undefined) return withheld('output-unknown')
-  if (!namesSupplier(record, supplier)) return withheld('supplier-changed')
+  if (record === undefined) return neverTold('output-unknown')
+  if (!namesSupplier(record, supplier)) return neverTold('supplier-changed')
   const output = usageOf(record.account, 'output')
-  if (output === null) return withheld('output-unknown')
+  if (output === null) return neverTold('output-unknown', true)
   const reasoning = usageOf(record.account, 'reasoning')
   if (reasoning !== null && BigInt(reasoning) > BigInt(output))
-    return withheld('reasoning-exceeds-output')
+    return neverTold('reasoning-exceeds-output', true)
   return { kind: 'known', outputTokens: output }
 }
 
-function entry(message: MessageId, judgment: OutputJudgment): OutputVerdict {
+/** The most a reply can have counted: a token is at least one byte of its blocks, and the limit binds a reply of this supplier. */
+function ceilingOf(message: Message, outputLimit: string | null): string {
+  const bytes = BigInt(Buffer.byteLength(JSON.stringify(message.blocks)))
+  return String(outputLimit !== null && BigInt(outputLimit) < bytes ? BigInt(outputLimit) : bytes)
+}
+
+function entry(message: Message, judgment: OutputJudgment, outputLimit: string): OutputVerdict {
   switch (judgment.kind) {
     case 'known':
-      return { message, kind: 'known', outputTokens: judgment.outputTokens }
+      return { message: message.id, kind: 'known', outputTokens: judgment.outputTokens }
     case 'withheld':
-      return { message, kind: 'withheld', reason: judgment.reason }
+      return { message: message.id, kind: 'withheld', reason: judgment.reason }
+    case 'never-told':
+      return {
+        message: message.id,
+        kind: 'at-most',
+        outputTokens: ceilingOf(message, judgment.sameSupplier ? outputLimit : null),
+        reason: judgment.reason,
+      }
     default: {
       const _exhaustive: never = judgment
       return _exhaustive
@@ -164,16 +178,19 @@ export function judgeOutputs(
     facts: CallFactsView
     supplier: Adoption
     messages: readonly Message[]
+    outputLimit: string
   }>,
 ): readonly OutputVerdict[] {
   const outputs: OutputVerdict[] = []
   for (const message of input.messages) {
     const source = input.sources.get(message.id)
     if (source === undefined) {
-      if (carriesState(message)) outputs.push(entry(message.id, withheld('source-missing')))
+      if (carriesState(message))
+        outputs.push(entry(message, neverTold('source-missing'), input.outputLimit))
       continue
     }
-    outputs.push(entry(message.id, judgeOutput(input.facts.get(source), input.supplier)))
+    const judged = judgeOutput(input.facts.get(source), input.supplier)
+    outputs.push(entry(message, judged, input.outputLimit))
   }
   return outputs
 }

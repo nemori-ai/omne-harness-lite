@@ -10,7 +10,7 @@ export type Sent = Readonly<{
   best: number
 }>
 
-type Changed = 'rewritten' | 'tools-changed' | 'system-changed' | 'spliced'
+type Changed = 'rewritten' | 'tools-changed' | 'system-changed' | 'effort-changed' | 'spliced'
 
 /** How a request stands to the one it continues, as the scenario makes it happen. */
 export type Event =
@@ -19,14 +19,15 @@ export type Event =
   | 'extends'
   | 'expired'
   | Changed
-  | `expired+${Exclude<Changed, 'spliced'>}`
+  | `expired+${Exclude<Changed, 'spliced' | 'effort-changed'>}`
 
 /**
  * The two things an event is made of, which vary apart: where the request first differs from the one it continues,
  * and whether the entry that one left ran out. Midway past the lifetime is no cell: no live entry tells where.
+ * Another effort past it is none either: the content is the same, so all of it is lost as expired.
  */
 export type Standing = Readonly<{
-  differs: 'nowhere' | 'tools' | 'system' | 'history' | 'midway'
+  differs: 'nowhere' | 'tools' | 'system' | 'effort' | 'history' | 'midway'
   expired: boolean
 }>
 
@@ -37,6 +38,7 @@ export const STANDINGS: Readonly<Record<Exclude<Event, 'first' | 'warm'>, Standi
   'expired+tools-changed': { differs: 'tools', expired: true },
   'system-changed': { differs: 'system', expired: false },
   'expired+system-changed': { differs: 'system', expired: true },
+  'effort-changed': { differs: 'effort', expired: false },
   rewritten: { differs: 'history', expired: false },
   'expired+rewritten': { differs: 'history', expired: true },
   spliced: { differs: 'midway', expired: false },
@@ -57,6 +59,7 @@ const WHY: Readonly<Record<Standing['differs'], string>> = {
   nowhere: 'a request that begins with the one it continues reads all that one left, P',
   tools: `the tools come first, so once they change nothing is read${REST}`,
   system: `once the system prompt changes only the tools are read${REST}`,
+  effort: `under another reasoning effort the tools and the system are read, S${REST}`,
   history: `after a rewrite of the history the tools and the system are read, S${REST}`,
   midway: `once the history is rewritten midway the longest live entry the request still begins with is read${REST}`,
 }
@@ -89,6 +92,7 @@ export function expectedOf(
     nowhere: continued.marked,
     tools: 0,
     system: sent.tools,
+    effort: sent.fixed,
     history: sent.fixed,
     midway: sent.best,
   }[differs]

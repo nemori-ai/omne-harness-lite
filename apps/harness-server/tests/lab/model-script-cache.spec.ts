@@ -53,12 +53,28 @@ function tokensAt(body: string, position: number): number {
     maxNumberLength: 64,
   })
   if (read.kind !== 'ok') throw new Error('the body is not JSON')
-  return Math.floor(Number(wireBlocks(read.value)?.bytesAt(position)) / 4)
+  return Math.floor(Number(wireBlocks(read.value, 0)?.bytesAt(position)) / 4)
 }
 
 const LONG = 'a long turn of the conversation '.repeat(30)
 
 describe('the prefix cache the scripted gateway simulates', () => {
+  it.each([
+    ['chat', { messages: [{ role: 'system' }, { role: 'system' }, { role: 'user' }] }, 1],
+    ['a developer prompt', { input: [{ role: 'developer' }, { role: 'developer' }] }, 1],
+    ['a prompt stated apart', { instructions: 'be brief', input: [{ role: 'developer' }] }, 1],
+    ['no prompt', { messages: [{ role: 'user' }, { role: 'assistant' }] }, 0],
+  ])(
+    'counts the first message alone as the system prompt, and only where the body states none: %s',
+    (_name, body, system) => {
+      const taken = createGatewayCache().take(
+        { path: '/api/v1/chat/completions', rawBody: JSON.stringify(body) },
+        0,
+      )
+      expect(taken?.wire.summary.system.blocks).toBe(system)
+    },
+  )
+
   it('reads nothing of a first request, and writes it up to its last mark', () => {
     const cache = createGatewayCache()
     const first = messages([LONG])

@@ -135,6 +135,7 @@ const LABELS: Readonly<Record<Event, string>> = {
   expired: 'past the lifetime',
   'tools-changed': 'the tools changed',
   'system-changed': 'the system prompt changed',
+  'effort-changed': 'the reasoning effort changed',
   spliced: 'the history was rewritten midway',
   'expired+tools-changed': 'past the lifetime, and the tools changed',
   'expired+system-changed': 'past the lifetime, and the system prompt changed',
@@ -381,23 +382,12 @@ function wireGate(scenario: string, placed: Placed): Judgment {
   }
 }
 
-const HEAD_REMINDER = {
-  card: '#2183',
-  reason:
-    'a reminder at the head of the history is counted into the system layer of the wire, so a compaction that replaces it leaves the system layer changed with no reason for it',
-}
-
 /** The gates of one request: four counts where the upstream caches by marks, two where it caches by itself. */
 function requestGates(scenario: string, placed: Placed, marks: boolean): Judgment {
   if (marks) return countGates(scenario, placed)
   const [counted, wire] = [countGates(scenario, placed, UNEXPLAINED), wireGate(scenario, placed)]
-  const moved =
-    placed.event === 'rewritten' && placed.continued?.fixed !== placed.request.sent.fixed
   return {
-    gates: [
-      ...counted.gates.map(gate => (moved ? { ...gate, known: HEAD_REMINDER } : gate)),
-      ...wire.gates,
-    ],
+    gates: [...counted.gates, ...wire.gates],
     controls: [...counted.controls, ...wire.controls],
   }
 }
@@ -687,15 +677,15 @@ const long = (count: number): Act[] =>
 const FORKED = 'This session is forked from the dispatching session'
 const CHILD = 'child'
 const ROUND_MARKS = roundMark(0).replace(/[0-9]+$/u, '')
-/** The dispatch of a forked session: under the definition of the dispatching session, or under the one named. */
-const spawnOf = (agent?: string): Call => ({
+/** The dispatch of a forked session: under the definition and the effort of the dispatching session, or under what is named. */
+const spawnOf = (named: Readonly<{ agent?: string; effort?: string }> = {}): Call => ({
   tool: 'Agents',
   arguments: {
     command: 'dispatch',
     intent: 'hand one piece of work to a forked agent',
     params: {
       mode: 'spawn',
-      ...(agent === undefined ? {} : { agent }),
+      ...named,
       instruction: 'Reply with the single word done.',
     },
   },
@@ -940,10 +930,23 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
     // Another definition has other tools: this loss is what naming it costs, and it stays. It is the one
     // scenario that walks to the reason `tool-set`.
     acts: [
-      round({ steps: [[spawnOf('general-purpose')]] }, { chain: CHILD, event: 'tools-changed' }),
+      round(
+        { steps: [[spawnOf({ agent: 'general-purpose' })]] },
+        { chain: CHILD, event: 'tools-changed' },
+      ),
     ],
     reaches: [LABELS['tools-changed']],
     reasons: ['tool-set'],
+  },
+  {
+    name: 'fork under another effort',
+    // The upstream keeps the history of each effort apart. The first request of the fork begins with all its source
+    // sent and reads the two layers alone. This loss is what naming an effort costs, and it stays.
+    acts: [
+      round({ steps: [[spawnOf({ effort: 'low' })]] }, { chain: CHILD, event: 'effort-changed' }),
+    ],
+    reaches: [LABELS['effort-changed']],
+    reasons: ['effort-changed'],
   },
   {
     name: 'model switch',
@@ -1364,7 +1367,8 @@ const VOCABULARY: Vocabulary = {
   apart: APART,
   // The shortest retention measured of a model the release turns on is 20 minutes: the wait that must stay within one is shorter even on an upstream that caches by itself.
   within: engine => (engine === 'automatic' ? '10s' : '30m'),
-  fork: (agent, event) => round({ steps: [[spawnOf(agent)]] }, { chain: CHILD, event }),
+  fork: (agent, event) =>
+    round({ steps: [[spawnOf(agent === undefined ? {} : { agent })]] }, { chain: CHILD, event }),
   together: round({ steps: [TOGETHER.map(delegateOf)] }, ...TOGETHER.map(togetherOf)),
   goal: { kind: 'goal', examiner: { chain: EXAMINER, event: 'first' } },
   guidance: {

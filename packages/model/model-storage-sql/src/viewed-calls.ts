@@ -1,5 +1,5 @@
 import type { ModelCallId, ModelFailure, ModelOperationId } from '@omne-harness/model-contract'
-import { fail, type Outcome } from '@omne-harness/operation-result'
+import type { Outcome } from '@omne-harness/operation-result'
 import type {
   CommitRequestV2,
   CommitResultV2,
@@ -8,9 +8,9 @@ import type {
   SqlStorage,
 } from '@omne-harness/sql-contract'
 import { callKey, toldOf, type CallTold, type CallView } from './call-view.ts'
-import { parseCallRead, type CallRead } from './documents.ts'
+import type { CallRead } from './documents.ts'
 import { MODEL_PARTICIPANT } from './schema.ts'
-import { readCall, readCallView, unavailable, type CallReadInput, type DomainOf } from './reads.ts'
+import { parsedCall, readCall, readCallView, type CallReadInput, type DomainOf } from './reads.ts'
 
 export type ViewedCalls = Readonly<{
   read(domain: DomainOf, input: CallReadInput): Promise<Outcome<CallRead, ModelFailure>>
@@ -32,10 +32,7 @@ const viewIn = (result: Extract<CommitResultV2, { kind: 'committed' }>): string 
   result.responses.find(item => item.participant === MODEL_PARTICIPANT)?.reply.carried
 
 function parsedOf(text: string, input: CallReadInput): Outcome<CallRead, ModelFailure> {
-  const parsed = parseCallRead(JSON.parse(text) as JsonValue, input)
-  return 'failure' in parsed
-    ? fail(unavailable(`stored row ${parsed.failure.field}: ${parsed.failure.reason}`))
-    : parsed
+  return parsedCall(JSON.parse(text) as JsonValue, input)
 }
 
 const BOUND_OPERATIONS = 4096

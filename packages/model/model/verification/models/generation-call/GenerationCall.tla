@@ -4,7 +4,8 @@
    Model 的耐久事实：发送状态、作业句柄、已封口的产出块、控制意图、结局。
    活体可以随时丢；丢了之后由下一个活体按耐久事实接手。
    上游在提交之后照跑，不随活体丢。上游答不答、什么时候完成、产出地址什么时候过期，都不由 Model 定。
-   媒体是另一个寿命：存进去的同时被持有，存下就不丢。
+   媒体是另一个寿命：存进去的同时被持有，存下就不丢。它可能暂时存不下：作业型接口放下这一次的产出，下次续收重下重存；
+   同步接口的产出只在一次应答里，以失败收场。期限过了还存不下的，以期限失败收场，交给迟到结算接着存。
    请求可以带输入图（Inputs）：它们只以引用记在请求里，物化时才读字节，读在记下「可能已发出」之前；
    读到的字节在活体里，活体丢了就作废；此刻读不读得到由媒体定，随时可能变。
    时间有两条线：发出前等待的上限从准备起走，过了就不再发出；上游作业的期限从发送点起走，发出之前它不走。
@@ -20,13 +21,13 @@ VARIABLES
   framing, cancellable, up, upDone, subs, atUp,            \* 上游；atUp 是已经到了上游存放的媒体
   held, readable,                                          \* 媒体：已存下并被持有的产出；此刻读得到的输入图
   read,                                                    \* 活体，会丢：这次物化读到的输入图
-  sentWith, crashes, dropped, sentStale, gaveUp                    \* 只为检查：提交时请求里的输入图；活体丢过几次；dropped 是期限收场时上游其实已完成；sentStale 是记下发出时已过最晚发出的时刻；gaveUp 是迟到结算跟到头、不再跟了
+  sentWith, crashes, dropped, sentStale, gaveUp, unkept            \* 只为检查：提交时请求里的输入图；活体丢过几次；dropped 是没问上游就以期限收场、而上游其实已完成；sentStale 是记下发出时已过最晚发出的时刻；gaveUp 是迟到结算跟到头、不再跟了；unkept 是有过一次暂时存不下
 
 durable == <<send, job, sealed, cancel, outcome, late, stale>>
 volatile == <<body, own, collecting, reply>>
 upstream == <<framing, cancellable, up, upDone, subs, atUp>>
 inputs == <<readable, read, sentWith>>
-vars == <<durable, volatile, upstream, held, inputs, crashes, dropped, sentStale, gaveUp>>
+vars == <<durable, volatile, upstream, held, inputs, crashes, dropped, sentStale, gaveUp, unkept>>
 
 Bug(b) == b \in Bugs
 Open == outcome = "none"
@@ -40,7 +41,7 @@ Init ==
   /\ atUp = {}
   /\ held = {} /\ readable \in SUBSET Inputs /\ read = {} /\ sentWith = {}
   /\ crashes = 0 /\ dropped = FALSE /\ sentStale = FALSE
-  /\ gaveUp = FALSE
+  /\ gaveUp = FALSE /\ unkept = FALSE
 
 Settle(o) == /\ outcome' = o /\ collecting' = FALSE
 
@@ -212,12 +213,24 @@ Store(p) ==
   /\ held' = held \cup {p}
   /\ UNCHANGED <<durable, volatile, upstream, inputs, crashes, dropped, sentStale, gaveUp>>
 
-\* 存成之后才把它写成块；改坏 seal-before-store：没存也写块。
+\* 存成之后才把它写成块；作业型接口先把这一次的产出全部存完，再写块。改坏 seal-before-store：没存也写块。
 Seal(p) ==
   /\ body /\ Open /\ collecting /\ p \notin sealed
   /\ (p \in held \/ (Bug("seal-before-store") /\ Fetchable))
+  /\ (framing = "job" => (Products \subseteq held \/ Bug("seal-before-store")))
   /\ sealed' = sealed \cup {p}
   /\ UNCHANGED <<send, job, cancel, outcome, late, stale, volatile, upstream, held, crashes, dropped, sentStale, inputs, gaveUp>>
+
+\* 媒体暂时存不下（含存的结果不知道）。作业型接口期限没过就放下这一次，退回续收；期限过了以期限失败收场，句柄留着给迟到结算；
+\* 不请上游取消，它已经做完。同步接口以失败收场。已存下的都留着。
+\* 改坏 unkept-fails：作业型接口也以失败收场，做完的产出丢掉。改坏 unkept-outlives-deadline：期限过了还退回续收。
+Unkept ==
+  /\ body /\ Open /\ collecting /\ Fetchable /\ ~(Products \subseteq held)
+  /\ unkept' = TRUE
+  /\ CASE framing = "sync" \/ Bug("unkept-fails") -> Settle("failed:output")
+       [] framing = "job" /\ late /\ ~Bug("unkept-outlives-deadline") /\ ~Bug("unkept-fails") -> Settle("failed:deadline")
+       [] OTHER -> collecting' = FALSE /\ UNCHANGED outcome
+  /\ UNCHANGED <<send, job, sealed, cancel, late, stale, body, own, reply, upstream, held, crashes, dropped, sentStale, inputs, gaveUp>>
 
 \* 地址过期或媒体拒收：产出取不回，以失败收场；已存的仍被持有。
 OutputLost ==
@@ -289,7 +302,7 @@ Resubmit ==
   /\ subs' = subs + 1 /\ up' = "queued" /\ reply' = "inflight"
   /\ UNCHANGED <<durable, body, own, collecting, framing, cancellable, atUp, upDone, held, crashes, dropped, sentStale, inputs, gaveUp>>
 
-Next ==
+Others ==
   \/ \E i \in Inputs : ReadInput(i) \/ Revoke(i)
   \/ \E u \in Uploads : Upload(u)
   \/ UploadFail \/ DeadlineDuringUpload
@@ -302,27 +315,29 @@ Next ==
   \/ GiveUp
   \/ RequestCancel \/ TimePasses \/ WaitPasses \/ Crash \/ Takeover \/ Resubmit
 
+Next == (Others /\ UNCHANGED unkept) \/ Unkept
+
 (* 公平性只给 Model 自己的步骤（含收场后的迟到结算）、宿主的接手、媒体收下与时间过去。
    上游完成不完成、失败、过期，取消来不来，崩不崩，输入图读不读得到，都没有公平性。
-   媒体收下有弱公平：媒体终究可用，这是本模型的前提。 *)
+   媒体收下有弱公平：媒体终究可用，这是本模型的前提。暂时存不下没有公平性，也没有次数上限：它可以一直发生到期限。 *)
 Spec ==
   /\ Init /\ [][Next]_vars
-  /\ \A i \in Inputs : WF_vars(ReadInput(i))
-  /\ \A u \in Uploads : WF_vars(Upload(u))
-  /\ WF_vars(DeadlineDuringUpload)
-  /\ WF_vars(InputUnavailable)
-  /\ WF_vars(RecordSend) /\ WF_vars(StaleBeforeSend) /\ WF_vars(CancelBeforeSend) /\ WF_vars(CancelAtFence) /\ WF_vars(Start)
-  /\ WF_vars(SyncDeadline)
-  /\ WF_vars(RecvSubmitted) /\ WF_vars(RecvSync) /\ WF_vars(RecvSyncEnd) /\ WF_vars(SyncStop)
-  /\ WF_vars(Follow) /\ WF_vars(Deadline) /\ WF_vars(OutputLost) /\ WF_vars(SettleCompleted)
-  /\ \A p \in Products : WF_vars(Store(p)) /\ WF_vars(Seal(p)) /\ WF_vars(LateStore(p))
-  /\ WF_vars(TimePasses) /\ WF_vars(WaitPasses) /\ WF_vars(Takeover)
+  /\ \A i \in Inputs : WF_vars(ReadInput(i) /\ UNCHANGED unkept)
+  /\ \A u \in Uploads : WF_vars(Upload(u) /\ UNCHANGED unkept)
+  /\ WF_vars(DeadlineDuringUpload /\ UNCHANGED unkept)
+  /\ WF_vars(InputUnavailable /\ UNCHANGED unkept)
+  /\ WF_vars(RecordSend /\ UNCHANGED unkept) /\ WF_vars(StaleBeforeSend /\ UNCHANGED unkept) /\ WF_vars(CancelBeforeSend /\ UNCHANGED unkept) /\ WF_vars(CancelAtFence /\ UNCHANGED unkept) /\ WF_vars(Start /\ UNCHANGED unkept)
+  /\ WF_vars(SyncDeadline /\ UNCHANGED unkept)
+  /\ WF_vars(RecvSubmitted /\ UNCHANGED unkept) /\ WF_vars(RecvSync /\ UNCHANGED unkept) /\ WF_vars(RecvSyncEnd /\ UNCHANGED unkept) /\ WF_vars(SyncStop /\ UNCHANGED unkept)
+  /\ WF_vars(Follow /\ UNCHANGED unkept) /\ WF_vars(Deadline /\ UNCHANGED unkept) /\ WF_vars(OutputLost /\ UNCHANGED unkept) /\ WF_vars(SettleCompleted /\ UNCHANGED unkept)
+  /\ \A p \in Products : WF_vars(Store(p) /\ UNCHANGED unkept) /\ WF_vars(Seal(p) /\ UNCHANGED unkept) /\ WF_vars(LateStore(p) /\ UNCHANGED unkept)
+  /\ WF_vars(TimePasses /\ UNCHANGED unkept) /\ WF_vars(WaitPasses /\ UNCHANGED unkept) /\ WF_vars(Takeover /\ UNCHANGED unkept)
 
 ---------------------------------------------------------------------------
 TypeOK ==
   /\ send \in {"not-sent", "maybe-sent"}
   /\ job \in BOOLEAN /\ cancel \in BOOLEAN /\ late \in BOOLEAN /\ dropped \in BOOLEAN
-  /\ stale \in BOOLEAN /\ sentStale \in BOOLEAN /\ gaveUp \in BOOLEAN
+  /\ stale \in BOOLEAN /\ sentStale \in BOOLEAN /\ gaveUp \in BOOLEAN /\ unkept \in BOOLEAN
   /\ sealed \subseteq Products /\ held \subseteq Products
   /\ readable \subseteq Inputs /\ read \subseteq Inputs /\ sentWith \subseteq Inputs
   /\ atUp \subseteq Uploads /\ Uploads \subseteq Inputs
@@ -345,6 +360,8 @@ RuntimeLostOnlyWithoutJob == outcome = "failed:runtime" => ~job
 InterruptedHonest == outcome = "interrupted" => (send = "not-sent" \/ up = "cancelled")
 \* 期限收场时上游还没完成：上游已完成的作业不被期限丢掉。
 DeadlineKeepsFinished == ~dropped
+\* 作业型接口的产出只因地址过期而取不回：暂时存不下不算取不回。
+JobOutputLostOnlyExpired == (outcome = "failed:output" /\ framing = "job") => up = "expired"
 \* 句柄只在作业型接口上有。
 JobOnlyForJobs == job => framing = "job"
 \* 输入图读不到的调用没有发出过。
@@ -386,5 +403,7 @@ NeverFailedUnsent == outcome # "failed:unsent"
 NeverCompletedWithInputs == ~(outcome = "completed" /\ sentWith # {} /\ crashes > 0)
 NeverCompletedAfterUploadCrash == ~(outcome = "completed" /\ crashes > 0 /\ Uploads # {})
 NeverSettledUploadedUnsubmitted == ~(outcome # "none" /\ subs = 0 /\ atUp # {})
+NeverCompletedAfterUnkept == ~(outcome = "completed" /\ unkept)
+NeverDeadlineAfterUnkept == ~(outcome = "failed:deadline" /\ unkept /\ Products \subseteq held)
 NeverHeldAfterDeadline == ~(outcome = "failed:deadline" /\ Products \subseteq held)
 ===========================================================================

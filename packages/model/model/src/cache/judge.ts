@@ -1,11 +1,12 @@
-import type {
-  CacheAccount,
-  CacheLossPart,
-  ContinuedCall,
-  DeclaredChange,
-  OwnChange,
-  WireLayer,
-  WireRecord,
+import {
+  EFFORT_CHANGED,
+  type CacheAccount,
+  type CacheLossPart,
+  type ContinuedCall,
+  type DeclaredChange,
+  type OwnChange,
+  type WireLayer,
+  type WireRecord,
 } from '@omne-harness/model-contract'
 
 export type CacheUsage = Readonly<{ input: string; read: string; written: string }>
@@ -41,6 +42,18 @@ function changeLoss(
   const [made] = own
   if (layer === 'history' && made !== undefined) return { cause: 'declared', change: made }
   return { cause: 'unexplained', change: declared === 'none' ? null : declared }
+}
+
+/** Why less was read of what the request still begins with: the entry ran out, the effort is another, or the upstream. */
+function shortLoss(
+  expired: boolean,
+  now: WireRecord['effort'],
+  before: ContinuedCall['effort'],
+): Pick<CacheLossPart, 'cause' | 'change'> {
+  if (expired) return { cause: 'expired', change: null }
+  if (now !== undefined && before !== undefined && now !== before)
+    return { cause: 'declared', change: EFFORT_CHANGED }
+  return { cause: 'upstream', change: null }
 }
 
 type Basis = Readonly<{ cached: bigint; total: bigint; bytes: bigint; expired: boolean }>
@@ -97,9 +110,8 @@ export function judgeCache(input: CacheJudgeInput): CacheAccount {
   const short = kept - read
   if (short > 0n)
     lost.push({
-      cause: basis.expired ? 'expired' : 'upstream',
+      ...shortLoss(basis.expired, wire.effort, input.continued?.effort),
       tokens: String(short),
-      change: null,
     })
   const lostTotal = lost.reduce((sum, part) => sum + BigInt(part.tokens), 0n)
   return {

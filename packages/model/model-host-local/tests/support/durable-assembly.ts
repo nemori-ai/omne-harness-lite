@@ -1129,6 +1129,7 @@ export async function durableSubject(
           },
         },
         transportLimits: TRANSPORT_LIMITS,
+        prepareAttempts: 3,
         preparation: { maxCitedCalls: 8, supplierOf: factorySupplier<unknown>() },
       },
       assemble: config => assembleOver({ config, factories }),

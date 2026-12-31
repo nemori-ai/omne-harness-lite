@@ -344,12 +344,14 @@ async function cleanupExecution(
   { commands, report, clock }: Pick<StageInput, 'commands' | 'report' | 'clock'>,
   record: ResultPushRecord,
   drive: Drive,
+  mark: (record: ResultPushRecord, failure: ModelFailure) => unknown,
 ): Promise<ExecutionRef | 'released' | null> {
   const access = { principal: drive.principal, tenant: record.tenant }
   const recovery = await commands.loadRecovery({ ...access, call: record.call })
   if (materialReleased(recovery)) return 'released'
   if ('failure' in recovery) {
     report({ kind: 'cleanup-pending', reason: recovery.failure.kind })
+    mark(record, recovery.failure)
     return null
   }
   const { execution, state } = recovery.ok
@@ -701,7 +703,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
 
   async function clean(record: ResultPushRecord, drive: Drive): Promise<ResultPushRecord> {
     if (!custodyEnded(record.acknowledgement) || record.cleanup === 'released') return record
-    const execution = await cleanupExecution(input, record, drive)
+    const execution = await cleanupExecution(input, record, drive, owing.mark)
     if (execution === null) return record
     if (execution === 'released' || (await advanceCleanup(input, limits, execution))) {
       const released = save(dropBody({ ...record, cleanup: 'released' }))

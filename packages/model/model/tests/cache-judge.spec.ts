@@ -17,7 +17,11 @@ const SENT = '2026-12-07T10:00:00.000Z'
 const MINUTE_LATER = '2026-12-07T10:01:00.000Z'
 const SEVEN_MINUTES_LATER = '2026-12-07T10:07:00.000Z'
 
-function wire(relation: WireRelation, own: WireRecord['own'] = undefined): WireRecord {
+function wire(
+  relation: WireRelation,
+  own: WireRecord['own'] = undefined,
+  effort: WireRecord['effort'] = undefined,
+): WireRecord {
   const mark = { blocks: 2, digest: 'a'.repeat(64) }
   return {
     prefix: {
@@ -30,6 +34,7 @@ function wire(relation: WireRelation, own: WireRecord['own'] = undefined): WireR
     },
     relation,
     ...(own === undefined ? {} : { own }),
+    ...(effort === undefined ? {} : { effort }),
   }
 }
 
@@ -322,6 +327,62 @@ describe('the cache account of one dispatch', () => {
   })
 })
 
+describe('a request that continues one of another reasoning effort', () => {
+  const EXTENDS = { kind: 'extends' } as const
+  const short = { input: '5', read: '200', written: '995' }
+  const lostOf = (
+    now: string | null | undefined,
+    before: string | null | undefined,
+    sentAt = MINUTE_LATER,
+  ) => {
+    const account = judged({
+      wire: wire(EXTENDS, undefined, now),
+      continued: continued(before === undefined ? {} : { effort: before }),
+      usage: short,
+      sentAt,
+    })
+    return account.kind === 'measured' ? account.lost : null
+  }
+
+  it('lost what it did not read to the change of effort, not to the upstream', () => {
+    const lost = [{ cause: 'declared', tokens: '800', change: 'effort-changed' }]
+    expect(lostOf('low', 'high')).toEqual(lost)
+    expect(lostOf('low', null)).toEqual(lost)
+    expect(lostOf(null, 'low')).toEqual(lost)
+  })
+
+  it('lost it to the upstream where the effort is the same, or was not told of one of the two', () => {
+    const lost = [{ cause: 'upstream', tokens: '800', change: null }]
+    expect(lostOf('low', 'low')).toEqual(lost)
+    expect(lostOf(null, null)).toEqual(lost)
+    expect(lostOf(undefined, 'low')).toEqual(lost)
+    expect(lostOf('low', undefined)).toEqual(lost)
+  })
+
+  it('lost it to the lifetime where that ran out', () => {
+    expect(lostOf('low', 'high', SEVEN_MINUTES_LATER)).toEqual([
+      { cause: 'expired', tokens: '800', change: null },
+    ])
+  })
+
+  it('lost what lies after a change of the content to that change, and the rest to the effort', () => {
+    const relation = { kind: 'diverges', layer: 'history', kept: 4, keptBytes: '6000' } as const
+    expect(
+      judged({
+        wire: wire(relation, undefined, 'low'),
+        continued: continued({ effort: 'high' }),
+        declared: 'compaction',
+        usage: short,
+      }),
+    ).toMatchObject({
+      lost: [
+        { cause: 'declared', tokens: '400', change: 'compaction' },
+        { cause: 'declared', tokens: '400', change: 'effort-changed' },
+      ],
+    })
+  })
+})
+
 describe('the parts of a cache account', () => {
   it('sum to the input, and name no reason only for an undeclared or misplaced change', () => {
     let seed = 2096
@@ -347,8 +408,10 @@ describe('the parts of a cache account', () => {
         read: String(next(3000)),
         written: String(next(500)),
       }
+      const efforts = [undefined, null, 'low', 'high'] as const
+      const before = efforts[next(4)]
       const input: Input = {
-        wire: wire(relation, own),
+        wire: wire(relation, own, efforts[next(4)]),
         continued:
           relation.kind === 'first'
             ? null
@@ -357,6 +420,7 @@ describe('the parts of a cache account', () => {
                 total: String(total),
                 bytes: String(bytes),
                 lifetime: next(2) === 0 ? null : '300',
+                ...(before === undefined ? {} : { effort: before }),
               }),
         declared,
         usage,
@@ -375,6 +439,9 @@ describe('the parts of a cache account', () => {
         (layer === 'history' && (declared !== 'none' || own.length > 0))
       const unexplained = account.lost.some(part => part.cause === 'unexplained')
       if (unexplained) expect(relation.kind === 'diverges' && !allowed).toBe(true)
+      const moved = account.lost.some(part => part.change === 'effort-changed')
+      const [now, then] = [input.wire?.effort, input.continued?.effort]
+      if (moved) expect(now !== undefined && then !== undefined && now !== then).toBe(true)
     }
     console.log(`cache account property: ${String(seen.size)} distinct inputs`)
     expect(seen.size).toBeGreaterThan(3000)

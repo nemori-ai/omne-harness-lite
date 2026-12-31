@@ -30,6 +30,7 @@ import { readInstant } from '../commands/instants.ts'
 import { deadlinePassed } from '../job-deadline.ts'
 import { offerOf } from '../live/handshake.ts'
 import { SendLifetime, ownedFacts } from './lifetime.ts'
+import { prepareThrew } from './prepare-throw.ts'
 import { passWarmFirst } from './warm-first-entry.ts'
 import type {
   CredentialSelection,
@@ -81,6 +82,7 @@ export type SendAttempt<P> = {
   receipt: MaterializationReceipt | undefined
   stage: Stage
   busy: boolean
+  threw: number
   device?: LiveDevice | undefined
 }
 export const unavailable = (dependency: string, diagnostic: string): ModelFailure => ({
@@ -388,26 +390,13 @@ export function createAttemptRunner<P>(
     id: string,
     attempt: SendAttempt<P>,
     failure: ModelFailure,
+    unreleased: ModelFailure = unavailable('model-send', 'resource-release-failed'),
   ): Promise<SendResult> {
     try {
       await attempt.lifetime.close()
     } catch {
       attempt.stage = { kind: 'unknown', diagnostic: 'resource-release-failed' }
-      return refused(unavailable('model-send', 'resource-release-failed'))
-    }
-    attempts.delete(id)
-    return refused(failure)
-  }
-  async function stopFinal(
-    id: string,
-    attempt: SendAttempt<P>,
-    failure: ModelFailure,
-  ): Promise<SendResult> {
-    try {
-      await attempt.lifetime.close()
-    } catch {
-      attempt.stage = { kind: 'unknown', diagnostic: 'resource-release-failed' }
-      return refused(failure)
+      return refused(unreleased)
     }
     attempts.delete(id)
     return refused(failure)
@@ -625,7 +614,7 @@ export function createAttemptRunner<P>(
     rejection: ModelFailure,
   ): Promise<Completion> {
     if (decision.fault !== undefined)
-      return { kind: 'complete', result: await stopFinal(id, attempt, rejection) }
+      return { kind: 'complete', result: await stop(id, attempt, rejection, rejection) }
     if (verdictOf(rejection) === 'outdated')
       return { kind: 'complete', result: await stop(id, attempt, rejection) }
     return {
@@ -698,7 +687,14 @@ export function createAttemptRunner<P>(
     if (written.kind === 'unconfirmed')
       return { kind: 'complete', result: unknown(attempt, 'credential-terminal-unconfirmed') }
     const failure = written.kind === 'rejected' ? written.failure : entry.failure
-    return { kind: 'complete', result: stopFinal(id, attempt, failure) }
+    return { kind: 'complete', result: stop(id, attempt, failure, failure) }
+  }
+  async function threw(id: string, attempt: SendAttempt<P>, thrown: unknown): Promise<Progress> {
+    const { failure, fault } = prepareThrew(attempt, thrown, options.prepareAttempts)
+    if (fault !== undefined) return refuse(attempt, { kind: 'refused', failure, fault })
+    const result = await stop(id, attempt, failure)
+    if (attempt.threw > 0) attempts.set(id, attempt)
+    return { kind: 'complete', result }
   }
   async function failed(id: string, attempt: SendAttempt<P>): Promise<Completion> {
     // A coordinator exception can occur after calling start. Never retry that stage.
@@ -723,7 +719,9 @@ export function createAttemptRunner<P>(
   async function perform(id: string, attempt: SendAttempt<P>): Promise<SendResult> {
     try {
       if (attempt.stage.kind === 'acquire') {
-        const result = await acquire(id, attempt)
+        const result = await acquire(id, attempt).catch((thrown: unknown) =>
+          threw(id, attempt, thrown),
+        )
         if (result.kind !== 'continue') return result.result
       }
       if (attempt.stage.kind === 'refusal') {

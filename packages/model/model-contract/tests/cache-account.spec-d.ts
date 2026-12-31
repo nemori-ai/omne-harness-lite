@@ -61,7 +61,9 @@ it('a cache account is measured in four parts or unmeasured, and every loss name
   >()
   expectTypeOf<CacheLossPart['cause']>().toEqualTypeOf<CacheLoss>()
   expectTypeOf<CacheLoss>().toEqualTypeOf<'declared' | 'expired' | 'upstream' | 'unexplained'>()
-  expectTypeOf<CacheLossPart['change']>().toEqualTypeOf<DeclaredChange | OwnChange | null>()
+  expectTypeOf<CacheLossPart['change']>().toEqualTypeOf<
+    DeclaredChange | OwnChange | 'effort-changed' | null
+  >()
   expectTypeOf<DispatchRecord['cache']>().toEqualTypeOf<CacheAccount | undefined>()
   expectTypeOf<DispatchRecord['continued']>().toEqualTypeOf<ContinuedCall | undefined>()
 })

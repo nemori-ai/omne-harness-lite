@@ -200,35 +200,34 @@ function dispatchesOf(tree: ReleaseTree): Dispatched[] {
 
 /**
  * A reply with no tool call that carries a reasoning state of its own, so it names the call that produced it. It
- * reports its usage as an upstream does: the forked session replays that state, and a request that replays a
- * state is metered by the output count of the call that produced it.
+ * reports no usage: the forked session replays that state, and a request that replays a state goes out although
+ * the call that produced it will never tell its output count.
  */
 function reasoned(answer: Awaited<ReturnType<GatewayScript>>, model: string, id: number) {
   if (answer.body.includes('tool_calls')) return answer
   const item = { type: 'reasoning.encrypted', id: `rs_${String(id)}`, index: 0, data: 'S' }
   const details = [{ ...item, format: 'openai-responses-v1' }]
-  const from = { model }
-  const state = { ...from, choices: [{ delta: { reasoning_details: details } }] }
-  const usage = { prompt_tokens: 100, completion_tokens: 5, total_tokens: 105 }
-  const counted = `data: ${JSON.stringify({ ...from, choices: [], usage })}\n\ndata: [DONE]`
-  if (!answer.body.includes('data: [DONE]')) throw new Error('the scripted reply has no end mark')
-  const body = answer.body.replace('data: [DONE]', counted)
-  return { ...answer, body: `data: ${JSON.stringify(state)}\n\n${body}` }
+  const state = { model, choices: [{ delta: { reasoning_details: details } }] }
+  return { ...answer, body: `data: ${JSON.stringify(state)}\n\n${answer.body}` }
 }
 
 describe('an agent node that spawns, on the release tree', () => {
-  it(
-    'gives the first request of the child the call its fork took over as the one it continues',
+  // A reply that carries no reasoning state names no call: the call is then the one whose request ends right before it.
+  it.each([
+    ['names its call by the reasoning state it carries', true],
+    ['names no call', false],
+  ])(
+    'gives the first request of the child the call its fork took over as the one it continues, where the reply there %s',
     { tags: ['slow'], timeout: 420_000 },
-    async () => {
+    async (_reply, named) => {
       const reporting = toolCallsByRequest(asked =>
         childAnswered(asked) ? [] : [call('c_report', 'report', { text: 'spawned' })],
       )
       let replies = 0
       const script: GatewayScript = async request => {
         if (request.asked.mentions(DISPATCHED)) return reporting(request)
-        const { model } = request.asked
-        return reasoned(await plannedFollowing(request), model, (replies += 1))
+        const answer = await plannedFollowing(request)
+        return named ? reasoned(answer, request.asked.model, (replies += 1)) : answer
       }
       const options = { script, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {

@@ -195,6 +195,61 @@ describe('the contact answer of the local host', () => {
     })
   })
 
+  describe('once the stored rows of a call do not read', () => {
+    /** The commands asked on the call since the rows stopped reading. */
+    function damaged(w: ReturnType<typeof world>) {
+      const asked: string[] = []
+      w.hooks.unreadable = command => {
+        asked.push(command)
+        return true
+      }
+      return asked
+    }
+
+    it('ends the drive for good and answers lost, where a store that cannot answer now is asked again', async () => {
+      const w = await started()
+      const gate = Promise.withResolvers<void>()
+      let sending = 0
+      w.hooks.acquire = () => {
+        sending += 1
+        return gate.promise
+      }
+      await w.admit('one')
+      await until(() => sending === 1, 'the send under way')
+      const asked = damaged(w)
+      expect(unbox(await w.contact('one'))).toEqual({ kind: 'holding' })
+      gate.resolve()
+      await until(
+        () => w.warnings.some(text => text.includes('drive ended with invalid')),
+        'the ended drive',
+      )
+      await quiet()
+      expect(unbox(await w.contact('one'))).toEqual({ kind: 'lost', evidence: lock('mcall_one') })
+      const before = asked.length
+      await quiet()
+      expect(asked.length).toBe(before)
+    })
+
+    it('stops the push of a settled call: its result is offered once more, and then the call is lost', async () => {
+      const w = await started()
+      const scripted = scriptedReceiver()
+      scripted.state.next = Array.from({ length: 200 }, () => 'unknown' as const)
+      await w.register(scripted.receiver)
+      await w.admit('one')
+      await until(
+        () => w.record('one')?.result?.standing.status === 'unknown',
+        'the unknown outcome',
+      )
+      damaged(w)
+      await until(
+        () => w.warnings.some(text => text.includes('could not be frozen (recovery)')),
+        'the unreadable recovery',
+      )
+      await quiet()
+      expect(unbox(await w.contact('one'))).toEqual({ kind: 'lost', evidence: lock('mcall_one') })
+    })
+  })
+
   it('answers settled for a settled call that a drive still runs', async () => {
     const w = await started()
     w.hooks.loadRecovery = settled => (settled ? 'deny' : 'pass')

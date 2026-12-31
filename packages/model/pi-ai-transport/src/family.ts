@@ -70,6 +70,7 @@ export type PiChatBinding = Readonly<{
   requestBytes?: number
   imageCount?: number
   kept?: string | null
+  historyPerEffort?: true
   counting: ModelCountingBasis
   rules: ModelRequestRules
   meter: CalibratedInputMeter
@@ -90,6 +91,7 @@ export type PiChatBinding = Readonly<{
   ): Outcome<
     Readonly<{
       body: JsonValue
+      systemMessages: number
       representation: Extract<MeterRepresentation, { kind: 'materialized' }>
       diagnostics: readonly ProviderDiagnostic[]
       /** The prefix of this request; a reply it produces records it in its replay mark. */

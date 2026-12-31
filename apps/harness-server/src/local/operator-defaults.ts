@@ -375,6 +375,7 @@ function modelRecords(combinationVersion: string, requests: ModelRequestSettings
     initial: { maxBindings: 4 },
     sendStage: {
       warmFirst: { waitMs: 5000 },
+      prepareAttempts: 3,
       profiles: {
         retryPolicy: PROFILES.retryPolicy,
         compactionTriggerPercent: PROFILES.compactionTriggerPercent,

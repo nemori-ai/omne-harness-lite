@@ -37,6 +37,7 @@ import type {
   ModelProfileMaintenance,
   ModelProfiles,
   ModelRequestPreparation,
+  OutputNeverTold,
   OutputWithheld,
   ProfileChange,
   ReplayDiagnostic,
@@ -497,7 +498,8 @@ it('a calibration carries numbers and reasons only, and each miss and withholdin
     anchor: { covered: [message.id], inputTotal: '120' },
     outputs: [
       { message: message.id, kind: 'known', outputTokens: '18' },
-      { message: message.id, kind: 'withheld', reason: 'output-unknown' },
+      { message: message.id, kind: 'at-most', outputTokens: '900', reason: 'output-unknown' },
+      { message: message.id, kind: 'withheld', reason: 'source-unavailable' },
     ],
   }
   const none: MeterCalibration = { anchor: null, outputs: [] }
@@ -520,15 +522,21 @@ it('a calibration carries numbers and reasons only, and each miss and withholdin
     | 'units-missing'
     | 'continuation-shrank'
   >()
-  expectTypeOf<OutputWithheld>().toEqualTypeOf<
+  expectTypeOf<OutputWithheld>().toEqualTypeOf<'source-unavailable'>()
+  expectTypeOf<OutputNeverTold>().toEqualTypeOf<
     | 'source-missing'
     | 'source-unreadable'
-    | 'source-unavailable'
     | 'output-unknown'
     | 'reasoning-exceeds-output'
     | 'supplier-changed'
   >()
-  void [calibration, none, uncounted, identified]
+  const awaited: MeterCalibration['outputs'][number] = {
+    message: message.id,
+    kind: 'withheld',
+    // @ts-expect-error an output that will never be told is bounded, not waited for
+    reason: 'output-unknown',
+  }
+  void [calibration, none, uncounted, identified, awaited]
 })
 
 it('a calibrated meter is a plain meter with one more entry, and the report names reasons only', () => {

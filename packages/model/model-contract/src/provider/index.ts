@@ -59,6 +59,7 @@ export type {
   ModelProfileMaintenance,
   ModelProfiles,
   ModelRequestPreparation,
+  OutputNeverTold,
   OutputWithheld,
   ProfileChange,
   ReplayBinding,
@@ -71,6 +72,7 @@ export type {
 export type { ModelTextTokenizer, TokenizationFailure, TokenizationSegment } from '../tokenizer.ts'
 export type { ModelDecisionPreparation } from '../decision-preparation.ts'
 export type { LiveMeasure, ModelLivePreparation } from '../live-preparation.ts'
+export { isUnreadable, unreadableRow } from '../stored-row.ts'
 export { countTexts, type TokenizerSource } from '../text-count.ts'
 export type { GenerationRefusal, ModelGenerationPreparation } from '../generation-preparation.ts'
 export type {

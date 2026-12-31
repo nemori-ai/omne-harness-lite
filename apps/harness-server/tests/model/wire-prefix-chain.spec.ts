@@ -131,7 +131,7 @@ function wireOf(engine: Engine, request: LlmModelRequest): WireBlocks {
     unaccepted: [],
   })
   if (!('ok' in encoded)) throw new Error(`${engine.model}: ${JSON.stringify(encoded.failure)}`)
-  const wire = wireBlocks(encoded.ok.body)
+  const wire = wireBlocks(encoded.ok.body, encoded.ok.systemMessages)
   if (wire === null) throw new Error(`${engine.model}: the body has no conversation`)
   return wire
 }

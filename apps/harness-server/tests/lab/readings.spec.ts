@@ -160,7 +160,7 @@ describe('the entry kinds the lab tells', () => {
 })
 
 describe('the reasons the lab tells for a request to read less of the cache', () => {
-  it('are those the product can give: what a caller declares, what Model does itself, and a lifetime run out', () => {
+  it('are those the product can give: what a caller declares, what Model does itself, another effort, and a lifetime run out', () => {
     expect(cacheReasonsLine()).toEqual({
       kind: 'lab-cache-reasons',
       reasons: [
@@ -173,6 +173,7 @@ describe('the reasons the lab tells for a request to read less of the cache', ()
         'media-heard',
         'media-omitted',
         'replay-dropped',
+        'effort-changed',
         'expired',
       ],
     })

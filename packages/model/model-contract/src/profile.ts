@@ -376,10 +376,10 @@ export type AnchorMiss =
   | 'usage-unknown'
   | 'units-missing'
   | 'continuation-shrank'
-export type OutputWithheld =
+export type OutputWithheld = 'source-unavailable'
+export type OutputNeverTold =
   | 'source-missing'
   | 'source-unreadable'
-  | 'source-unavailable'
   | 'output-unknown'
   | 'reasoning-exceeds-output'
   | 'supplier-changed'
@@ -388,6 +388,7 @@ export type MeterCalibration = Readonly<{
   outputs: readonly (Readonly<{ message: MessageId }> &
     (
       | Readonly<{ kind: 'known'; outputTokens: string }>
+      | Readonly<{ kind: 'at-most'; outputTokens: string; reason: OutputNeverTold }>
       | Readonly<{ kind: 'withheld'; reason: OutputWithheld }>
     ))[]
 }>

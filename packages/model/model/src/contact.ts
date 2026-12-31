@@ -6,7 +6,7 @@ import type {
   ModelReferenceAccess,
   Reply,
 } from '@omne-harness/model-contract'
-import type { ModelCommands } from '@omne-harness/model-contract/provider'
+import { isUnreadable, type ModelCommands } from '@omne-harness/model-contract/provider'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { referenceFailure } from './reference.ts'
 
@@ -29,7 +29,11 @@ export async function contactOf<P>(
   const resolved = resolveModelInvocationRef(reference, tenant)
   if ('failure' in resolved) return referenceFailure(resolved.failure)
   const found = await commands.recall({ principal, ...resolved.ok })
-  if ('failure' in found) return found
+  const held = () => liveness?.holds(resolved.ok) ?? []
+  if ('failure' in found)
+    return isUnreadable(found.failure)
+      ? { ok: held().length > 0 ? { kind: 'holding' } : unheld(liveness, resolved.ok.call) }
+      : found
   if (found.ok.kind === 'not-accepted') return { ok: { kind: 'not-accepted' } }
   const { state } = found.ok
   const settled = state.phase === 'settled'
@@ -37,8 +41,12 @@ export async function contactOf<P>(
   if (state.custody.kind === 'abandoned')
     return { ok: { kind: 'lost', evidence: structuredClone(state.custody.record) } }
   const advances = settled ? ADVANCES_SETTLED : ADVANCES_OPEN
-  if (liveness?.holds(resolved.ok).some(hold => advances.includes(hold)) === true)
+  if (held().some(hold => advances.includes(hold)))
     return { ok: { kind: settled ? 'settled' : 'holding' } }
-  const evidence = liveness?.lostContact(resolved.ok.call) ?? null
-  return { ok: evidence === null ? { kind: 'unknown' } : { kind: 'lost', evidence } }
+  return { ok: unheld(liveness, resolved.ok.call) }
+}
+
+function unheld(liveness: ModelLiveness | undefined, call: ModelCallId): CallContact {
+  const evidence = liveness?.lostContact(call) ?? null
+  return evidence === null ? { kind: 'unknown' } : { kind: 'lost', evidence }
 }

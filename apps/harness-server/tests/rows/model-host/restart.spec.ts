@@ -1,6 +1,7 @@
 // @module-tag slow
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   freePort,
@@ -12,8 +13,10 @@ import {
   type Scratch,
   type ServerHandle,
 } from '../../r9/support.ts'
+import { sqliteFiles } from '../../support/release-tree.ts'
 import {
   createSession,
+  diagnosticsBodyOf,
   modelCallsOf,
   registerAndLogin,
   sendInput,
@@ -56,7 +59,8 @@ type World = Readonly<{
   gateway: ScenarioGateway
   cli: Cli
   server(): ServerHandle
-  restart(): Promise<void>
+  /** Kills the server and starts it again; `down` runs between the two. */
+  restart(down?: () => void): Promise<void>
   stop(): Promise<void>
 }>
 
@@ -89,8 +93,9 @@ async function world(script: ScenarioScript): Promise<World> {
     gateway,
     cli,
     server: () => server,
-    async restart() {
+    async restart(down) {
       await server.kill()
+      down?.()
       server = await start()
     },
     async stop() {
@@ -120,6 +125,69 @@ async function untilFirstContent(cli: Cli, session: string): Promise<void> {
   }
   throw new Error('the first content was not saved in time')
 }
+
+/** A whole answer that carries a reasoning state of its own. */
+const reasoned = (asked: Asked, text: string) => {
+  const answer = whole(asked, text)
+  const detail = { type: 'reasoning.encrypted', id: 'rs_1', index: 0, data: 'sealed-state' }
+  const delta = { reasoning_details: [{ ...detail, format: 'openai-responses-v1' }] }
+  return { ...answer, body: `${sse([{ model: asked.model, choices: [{ delta }] }])}${answer.body}` }
+}
+
+/** Waits until the session has `count` runs and each of them ended; gives how they ended. */
+async function untilRunsEnded(cli: Cli, session: string, count: number): Promise<unknown[]> {
+  const deadline = Date.now() + RUN_END_TIMEOUT_MS
+  let last = ''
+  while (Date.now() < deadline) {
+    const read = await cli(['read-session-diagnostics', '--session', session, '--json'])
+    last = read.stdout + read.stderr
+    const ends = (diagnosticsBodyOf(read)?.runs ?? []).map(run => run['terminal'])
+    if (ends.length >= count && ends.every(end => end !== null)) return ends
+    await sleep(500)
+  }
+  throw new Error(`the session did not end ${String(count)} runs; last read: ${last}`)
+}
+
+/** Overwrites what the store keeps of every dispatch with bytes that do not read; gives how many. */
+function damageDispatches(storageRoot: string): number {
+  let damaged = 0
+  for (const file of sqliteFiles(storageRoot)) {
+    const db = new DatabaseSync(file, { timeout: 5000 })
+    try {
+      const has = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'md_dispatch'"
+      if (db.prepare(has).get() === undefined) continue
+      damaged += Number(db.prepare("UPDATE md_dispatch SET record = x'010203'").run().changes)
+    } finally {
+      db.close()
+    }
+  }
+  return damaged
+}
+
+describe('a session whose earlier calls no longer read from the store (real processes)', () => {
+  it(
+    'answers the next message: the history carries their reasoning, and their output counts at a ceiling',
+    { timeout: 300_000 },
+    async () => {
+      let answers = 0
+      const w = await world(({ asked }) => reasoned(asked, `answer ${String((answers += 1))}`))
+      const session = await createSession(w.cli)
+      for (const turn of [1, 2, 3]) {
+        await sendInput(w.cli, session, `turn ${String(turn)}`)
+        await untilRunsEnded(w.cli, session, turn)
+      }
+      await w.restart(() => {
+        expect(damageDispatches(w.scratch.storageRoot)).toBeGreaterThanOrEqual(3)
+      })
+      await sendInput(w.cli, session, 'turn 4')
+      const ends = await untilRunsEnded(w.cli, session, 4)
+      expect(ends).toHaveLength(4)
+      for (const end of ends) expect(end).toMatchObject({ outcome: 'completed' })
+      const history = await w.cli(['read-history', '--session', session, '--json'])
+      expect(history.stdout).toContain('answer 4')
+    },
+  )
+})
 
 describe('a Model call whose server is killed and started again (real processes)', () => {
   it(

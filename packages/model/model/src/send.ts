@@ -8,6 +8,7 @@ import {
   type SendDemand,
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
+import { positiveLimit } from './commands/value.ts'
 import { SendLifetime } from './send/lifetime.ts'
 import {
   concluded,
@@ -73,10 +74,26 @@ function sameDemand<P>(left: SendDemand<P>, right: SendDemand<P>): boolean {
   return isDeepStrictEqual(data(left), data(right))
 }
 
+const newAttempt = <P>(
+  input: SendDemand<P>,
+  signal: AbortSignal,
+  threw: number,
+): SendAttempt<P> => ({
+  input,
+  signal,
+  lifetime: new SendLifetime(),
+  window: `receive_${randomUUID()}`,
+  receipt: undefined,
+  stage: { kind: 'acquire' },
+  busy: false,
+  threw,
+})
+
 export function createModelSendBoundary<P>(
   options: ModelSendBoundaryOptions<P>,
 ): ModelSendBoundary<P> {
   const { coordinator } = options
+  positiveLimit(options.prepareAttempts, 'prepareAttempts')
   const attempts = new Map<string, SendAttempt<P>>()
   const perform = createAttemptRunner(options, attempts)
   const unknown = (attempt: SendAttempt<P>, diagnostic: string) => ({
@@ -109,16 +126,10 @@ export function createModelSendBoundary<P>(
         if (!sameDemand(attempt.input, input))
           return refused({ kind: 'invalid', field: 'dispatch', reason: 'send-input-conflict' })
         if (attempt.busy) return unknown(attempt, 'original-send-busy')
-      } else {
-        attempt = {
-          input,
-          signal,
-          lifetime: new SendLifetime(),
-          window: `receive_${randomUUID()}`,
-          receipt: undefined,
-          stage: { kind: 'acquire' },
-          busy: false,
-        }
+      }
+      // Still at its first stage: preparing it threw and gave everything back, so it starts over.
+      if (attempt === undefined || attempt.stage.kind === 'acquire') {
+        attempt = newAttempt(input, signal, attempt?.threw ?? 0)
         attempts.set(id, attempt)
       }
       attempt.busy = true

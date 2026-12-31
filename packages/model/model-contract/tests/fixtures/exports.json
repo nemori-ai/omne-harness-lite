@@ -1708,6 +1708,11 @@
               "pending": false
             },
             {
+              "name": "EFFORT_CHANGED",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "WIRE_LAYERS",
               "kind": "value",
               "pending": false
@@ -2374,6 +2379,11 @@
               "pending": false
             },
             {
+              "name": "OutputNeverTold",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "OutputWithheld",
               "kind": "type",
               "pending": false
@@ -2566,6 +2576,16 @@
             {
               "name": "TokenizerSource",
               "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "isUnreadable",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "unreadableRow",
+              "kind": "value",
               "pending": false
             },
             {
