@@ -275,6 +275,40 @@ describe('the local provider', () => {
     await application.close()
   })
 
+  it('settles a tenant again after a pass that failed, for who asked while it ran and for who asks later', async () => {
+    const sql = await world()
+    const reads = heldReads(sql)
+    const first = Promise.withResolvers<boolean>()
+    let asked = 0
+    const owns = () => {
+      asked += 1
+      return asked === 1 ? first.promise : Promise.resolve(true)
+    }
+    const { options } = optionsOf(
+      sql,
+      { ...fakePorts(), owns },
+      {
+        sql: {
+          storage: reads.storage,
+          bind: tenant => sql.bind(tenant),
+          tenants: async () => [T1],
+        },
+      },
+    )
+    const application = await createGoalLocalApplication(options)
+    const { reconcile } = application.reconciling
+    const before = reads.seen.started
+    const failing = expect(reconcile(T1)).rejects.toThrow('no hands now')
+    const meanwhile = [reconcile(T1), reconcile(T1)]
+    first.reject(new Error('no hands now'))
+    await failing
+    await Promise.all(meanwhile)
+    expect(reads.seen.started - before).toBe(1)
+    await reconcile(T1)
+    expect(reads.seen.started - before).toBe(2)
+    await application.close()
+  })
+
   it('closing waits for the pass that runs and starts none of those asked for after it', async () => {
     const sql = await world()
     const reads = heldReads(sql)
