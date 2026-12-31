@@ -30,10 +30,6 @@ export const officialModelConsumers = (
 ): readonly OfficialModelConsumer[] =>
   Object.values(listed).flatMap(({ declares }) => declares?.modelConsumers ?? [])
 
-/** Whether an official Plugin of this release looks at actions before a person is asked. Away for a while, it is still brought: then nobody looked. */
-export const bringsReviewer = (listed: Listed = OFFICIAL_PLUGINS): boolean =>
-  Object.values(listed).some(({ declares }) => declares?.reviewsActions === true)
-
 export const officialStorage = (listed: Listed = OFFICIAL_PLUGINS) =>
   Object.values(listed).flatMap(({ declares }) => {
     const materials = declares?.storage?.()

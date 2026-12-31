@@ -86,6 +86,11 @@ export function world(over: Partial<GuardianLimits> = {}, reviews = memoryReview
     wordsAre: (now: 'unavailable' | null) => (words = now),
     modelIs: (now: string) => (model = now),
     waiting: () => timers.size,
+    /** What the process held is gone: its timers, and who waited for an answer. */
+    crashes() {
+      timers.clear()
+      replies.length = 0
+    },
     /** The model says this to the oldest it still owes an answer. */
     async says(reply: Reply) {
       replies.shift()!(reply)

@@ -252,6 +252,20 @@ describe('a crash after anything that was kept', () => {
     expect(toldBy(await next.review(raised('1')))).toMatchObject({ conclusion: 'pass' })
   })
 
+  it('has its whole time again: while the server was away nobody was looking', async () => {
+    const w = world()
+    await w.make().review(raised('1'))
+    w.crashes()
+    await w.passes(60_000)
+    const next = w.make()
+    expect(toldBy(await next.review(raised('1')))).toBe('reviewing')
+    // The call it had was lost with the server: nobody answered it, and there is time for another.
+    await w.says({ kind: 'silent' })
+    await w.says(PASS)
+    expect(w.asked.map(({ attempt }) => attempt)).toEqual([1, 1, 2])
+    expect(toldBy(await next.review(raised('1')))).toMatchObject({ conclusion: 'pass' })
+  })
+
   it('keeps the outcome that was there first, whoever comes second', async () => {
     const w = world()
     await w.make().review(raised('1'))

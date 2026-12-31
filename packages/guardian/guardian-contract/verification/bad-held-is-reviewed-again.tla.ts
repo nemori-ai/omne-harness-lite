@@ -110,7 +110,8 @@ export const doCrash = () => {
 }
 /** After a crash every review that is out is found again by the call it already has. */
 export const doFindsAgain = () => {
-  if (crashed && kept[here()]?.state === 'reviewing') take(here(), { kind: 'restarted' }, 9)
+  if (crashed && kept[here()]?.state === 'reviewing')
+    take(here(), { kind: 'restarted', until: 1 }, 9)
 }
 
 export const invNothingWentWrong = () => faults.length === 0

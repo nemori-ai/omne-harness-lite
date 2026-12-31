@@ -4,7 +4,6 @@ import type { OfficialDeclares, OfficialModelConsumer } from '@omne-harness/plug
 export const guardianDeclares = {
   package: '@omne-harness/guardian-plugin',
   storage: async () => (await import('@omne-harness/guardian-local')).guardianSqlMaterials(),
-  reviewsActions: true,
   modelConsumers: [
     {
       owner: '@omne-harness/guardian-decisions',

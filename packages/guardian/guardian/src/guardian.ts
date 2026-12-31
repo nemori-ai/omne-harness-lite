@@ -251,7 +251,7 @@ export function createGuardian(ports: GuardianPorts): Guardian {
       known !== null
         ? running.has(id)
           ? known.review
-          : await step(work, known.review, { kind: 'restarted' })
+          : await step(work, known.review, { kind: 'restarted', until })
         : await begin(work, raised, words, facts, lately, until)
     if (next?.state === 'concluded') return settledAs(id, next.outcome)
     if (next === null) return settledAs(id, notReviewed('reviews-not-readable'))

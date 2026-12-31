@@ -10,7 +10,9 @@ it('puts one reviewer and one setting, and says before it runs that it reviews',
     ['identity.action-reviewer', ''],
     ['settings.independent', expect.stringContaining('guardian')],
   ])
-  expect(declares).toMatchObject({ reviewsActions: true })
+  expect(declares?.modelConsumers?.map(({ owner }) => owner)).toEqual([
+    '@omne-harness/guardian-decisions',
+  ])
   expect(works).toBe(true)
 })
 

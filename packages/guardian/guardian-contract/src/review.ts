@@ -28,7 +28,8 @@ export type ReviewEvent =
   | Readonly<{ kind: 'answered'; outcome: Outcome }>
   | Readonly<{ kind: 'silent'; now: number }>
   | Readonly<{ kind: 'time-up' }>
-  | Readonly<{ kind: 'restarted' }>
+  /** `until`: the time the server was away is not time somebody looked, so it has its whole time again. */
+  | Readonly<{ kind: 'restarted'; until: number }>
 
 /** Carried out in the order given: what is not kept yet is not acted on. */
 export type ReviewEffect =
@@ -70,6 +71,6 @@ export function reviewStep(known: Review | null, event: ReviewEvent, attempts: n
     case 'time-up':
       return concluded(TIME_RAN_OUT, WAKE)
     case 'restarted':
-      return { next: known, effects: [{ kind: 'offer', attempt: known.attempt }] }
+      return reviewing(known.attempt, event.until)
   }
 }

@@ -27,7 +27,7 @@ const json = (status: number, body: unknown) => ({
   body: JSON.stringify(body),
 })
 
-/** A gateway whose reviewer answers as `judge` says of what it is shown. Every other request goes to `script`. */
+/** A gateway whose reviewer answers as `judge` says of what it is shown. Every other request goes to `script`, the judging of goals too. */
 export function reviewing(
   script: GatewayScript,
   judge: (shown: Shown, nth: number) => Judged | Promise<Judged>,
@@ -35,7 +35,7 @@ export function reviewing(
   const asked: AskedReview[] = []
   const gateway: GatewayScript = async request => {
     const ask = decisionOf(request) as AskedReview | null
-    if (ask === null) return script(request)
+    if (ask === null || !('risk' in ask.questions)) return script(request)
     asked.push(ask)
     const judged = await judge(ask.state as Shown, asked.length - 1)
     if ('refused' in judged)

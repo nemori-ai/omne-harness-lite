@@ -53,6 +53,7 @@ import { SessionActionStanding, sessionActionStandingKey } from './action-standi
 import { fileReadingOf, SessionFileReading, sessionFileReadingKey } from './file-reading.ts'
 import { currentPermissionOf } from './current-permission.ts'
 import { reviewedBy, type Reviewing } from './reviewing.ts'
+import { isStopping } from '../../entry/stopping.ts'
 import { runTimeOf } from '../../entry/time.ts'
 import { toolCatalogKey, toolReleaseDetailsKey } from '@omne-harness/tool-cordis-contract/cordis'
 import {
@@ -168,8 +169,10 @@ const plugin: Plugin.Object = {
     const denials = sessionDenialsOf(ctx)
     const reviewing: Reviewing = {
       reviewed: input => labeling.reviewed(input),
-      ask: subject =>
-        reviewedBy(ctx.get(actionReviewerKey, false)?.current(), subject, runTimeOf(ctx)),
+      ask: async subject =>
+        isStopping(ctx)
+          ? { kind: 'reviewing', settled: new Promise(() => {}) }
+          : reviewedBy(ctx.get(actionReviewerKey, false)?.current(), subject, runTimeOf(ctx)),
     }
     const readPermission = () => (active ? permission : undefined)
     new SystemActionAuthorizationImpl(ctx, ports.systemActions, () => active)
