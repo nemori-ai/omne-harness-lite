@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | `kit/snapshot.json` | 目录快照：某个提交的 omne 的两棵拓展树对一个什么都没持有的租户说的自己，写成数据，带提交号 | 两条用例各写一半：发行树的 `registry-dump.spec.ts` 与桌面应用的 `every-point.spec.tsx` |
 | `kit/kit.mjs` | 离线的命令：`find`、`tree`、`show`、`categories`、`help`、`new`、`check`、`stamp`、`about` | 本成员的 `src/`，打成一个文件 |
+| `kit/THIRD-PARTY.txt` | 打进 `kit.mjs` 的每个第三方包的名字、版本与许可原文 | 打包工具报的清单与各包自带的许可文件 |
 | `kit/omne.d.ts` | 每个开着的点收什么的类型，与界面模块收到什么 | 点与类别登记的形状 |
 | `guides/` | omne 里的 agent 照着做的那几份技能 | 各领域的官方技能原文，只把工具名换成命令行的写法 |
 | `plugins/`、`.claude-plugin/` | 启动件：装进 Claude Code 或 Codex 的一个小插件，教它怎样问 omne | `resources/`，人写 |
@@ -52,3 +53,4 @@ pnpm --filter @omne-harness/extension-kit run assemble --out <公开仓库的检
 | EK-2 | omne 拒的，开发包不答收；omne 收的，开发包不答拒 | 同一批包（全部范例与每一种写错）两边各判一遍 |
 | EK-3 | 开发包写着它取自哪次提交，那次提交含着它的全部来源 | `assemble` 在有未提交改动时不做，快照每次现导，不收别处的导出 |
 | EK-4 | 核不过的不写出来 | `assemble` 先跑 `tests/kit.spec.ts`，有红就停 |
+| EK-5 | 打进去的每个第三方包都带着它的许可原文 | `licencesOf` 碰到没带许可的包就抛出，不写出来；`tests/third-party.spec.ts` |

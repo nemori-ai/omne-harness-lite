@@ -15,6 +15,7 @@ import { parseArgs, promisify } from 'node:util'
 import { outsideWords } from '@omne-harness/cli'
 import { build } from 'esbuild'
 import type { Snapshot } from './snapshot.ts'
+import { licencesOf } from './third-party.ts'
 import { declarationsOf } from './types.ts'
 
 const MEMBER = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -81,7 +82,7 @@ export async function assemble(snapshot: Snapshot, out: string): Promise<void> {
   const kit = join(out, 'kit')
   rmSync(kit, { recursive: true, force: true })
   mkdirSync(kit, { recursive: true })
-  await build({
+  const { metafile } = await build({
     entryPoints: [join(MEMBER, 'src/bin.ts')],
     outfile: join(kit, 'kit.mjs'),
     bundle: true,
@@ -91,9 +92,12 @@ export async function assemble(snapshot: Snapshot, out: string): Promise<void> {
     mainFields: ['module', 'main'],
     minify: true,
     legalComments: 'none',
+    metafile: true,
+    absWorkingDir: MEMBER,
     logLevel: 'error',
     banner: { js: "import{createRequire as r}from'node:module';const require=r(import.meta.url);" },
   })
+  writeFileSync(join(kit, 'THIRD-PARTY.txt'), licencesOf(metafile, MEMBER))
   writeFileSync(join(kit, 'snapshot.json'), `${JSON.stringify(snapshot)}\n`)
   writeFileSync(join(kit, 'omne.d.ts'), declarationsOf(snapshot))
   writeGuides(out)
