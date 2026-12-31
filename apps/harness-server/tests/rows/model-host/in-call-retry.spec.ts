@@ -34,10 +34,26 @@ function answered(asked: Asked): GatewayAnswer {
   }
 }
 
-/** A whole text, a tool call only half written, then the stream ends inside an event. */
-function brokenOff(asked: Asked): GatewayAnswer {
+/** A whole reasoning, sealed by the text that follows it. */
+const REASONED = {
+  delta: {
+    reasoning_details: [
+      {
+        type: 'reasoning.encrypted',
+        id: 'rs_1',
+        index: 0,
+        data: 'sealed-state',
+        format: 'openai-responses-v1',
+      },
+    ],
+  },
+}
+
+/** What came first, a whole text, a tool call only half written, then the stream ends inside an event. */
+function brokenOff(asked: Asked, ...first: readonly object[]): GatewayAnswer {
   const half = { name: 'Shell', arguments: '{"command"' }
   const events = [
+    ...first.map(choice => ({ model: asked.model, choices: [choice] })),
     { model: asked.model, choices: [{ delta: { content: 'the part that arrived' } }] },
     {
       choices: [
@@ -120,6 +136,30 @@ describe('a reply that broke off after content, on the release tree', () => {
           expect(after?.[0]?.calls).toEqual([])
           expect(after?.[1]?.text).toContain('The connection to the model broke off')
           expect(after?.[1]?.text).toContain('were not run: Shell.')
+        },
+      )
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'goes on where the reasoning was whole and the usage never came: its state is carried back and counted at a ceiling',
+    { timeout: 180_000 },
+    async () => {
+      const asks: Asked[] = []
+      const exitCode = await onReleaseTree(
+        {
+          script: ({ index, asked }) => {
+            asks.push(asked)
+            return index === 0 ? brokenOff(asked, REASONED) : answered(asked)
+          },
+        },
+        async tree => {
+          const session = await tree.startSession('please answer')
+          const { run } = await untilRunEnded(tree.cli, session, RUN_END_TIMEOUT_MS)
+          expect(run['terminal'], JSON.stringify(run)).toMatchObject({ outcome: 'completed' })
+          expect(modelCallsOf(run)).toHaveLength(2)
+          expect(asks[1]?.carries('sealed-state')).toBe(true)
         },
       )
       expect(exitCode).toBe(0)

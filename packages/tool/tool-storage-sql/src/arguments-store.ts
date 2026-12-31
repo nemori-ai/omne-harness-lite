@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type { ArgumentsRef, ArgumentsText } from './kept-text.ts'
+import { notWritten, type NotWritten } from './ledger-wire.ts'
 import type { SqlToolStorageOptions } from './options.ts'
 import { requestOf, type TenantDomain } from './tenant.ts'
 import {
@@ -17,15 +18,14 @@ export const ARGUMENTS_READ_CHUNKS = 16
 
 type Staged =
   | Readonly<{ kind: 'staged'; facts: readonly ArgumentsFact[] }>
-  | Readonly<{ kind: 'failed'; diagnostic: string }>
+  | Readonly<{ kind: 'failed'; commit: NotWritten }>
 
 async function send(
   options: SqlToolStorageOptions,
   at: TenantDomain,
   facts: BodyFacts,
-): Promise<string | null> {
-  const answer = await options.storage.commit(requestOf(options, at, facts))
-  return answer.kind === 'committed' ? null : `the arguments were not stored: ${answer.kind}`
+): Promise<NotWritten | null> {
+  return notWritten(await options.storage.commit(requestOf(options, at, facts)), 'arguments put')
 }
 
 async function stageOne(
@@ -33,7 +33,7 @@ async function stageOne(
   at: TenantDomain,
   address: BodyAddress,
   given: ArgumentsText,
-): Promise<string | null> {
+): Promise<NotWritten | null> {
   const data = Buffer.from(given.text)
   const chunks = Math.ceil(data.length / ARGUMENTS_CHUNK_BYTES)
   for (let seq = 0; seq < chunks; seq += 1) {
@@ -79,7 +79,7 @@ export async function stageArguments(
       bytes,
       text,
     })
-    if (failed !== null) return { kind: 'failed', diagnostic: failed }
+    if (failed !== null) return { kind: 'failed', commit: failed }
     facts.push({ key, digest, bytes })
   }
   return { kind: 'staged', facts }

@@ -67,6 +67,8 @@ type Of = Readonly<{
   submitted?: () => Promise<Outcome<unknown, Failure>>
   abandoned?: () => Promise<Outcome<unknown, Failure>>
   detached?: () => Promise<Outcome<unknown, Failure>>
+  /** What the journal answers a commit of the record; taken when not given. */
+  taken?: () => Outcome<unknown, Failure>
   delaysMs?: readonly number[]
   graphs?: (input: Readonly<{ digest: string }>) => Promise<Outcome<unknown, Failure>>
 }>
@@ -99,8 +101,9 @@ function runtimeOf(of: Of = {}) {
         (of.opened ?? opens)(input.execution),
       loadLoop: of.loaded ?? gone,
       appendLoop: async (input: unknown) => {
-        appended.push(input)
-        return succeed({})
+        const answer = of.taken?.() ?? succeed({})
+        if ('ok' in answer) appended.push(input)
+        return answer
       },
     },
     definitions: {
@@ -533,13 +536,16 @@ describe('a quiesce that comes when the Run is over in the log of the coordinato
     answer?: typeof STALE | typeof DOWN
     written?: readonly unknown[]
     unread?: boolean
+    /** Another writer moves the record as often between a read and the commit made over it. */
+    moved?: number
   }>
   const parked = async (
     controls: readonly unknown[],
-    { answer = STALE, written = controls, unread = false }: Meanwhile = {},
+    { answer = STALE, written = controls, unread = false, moved = 0 }: Meanwhile = {},
   ) => {
     const asked: unknown[] = []
     let record: object = {}
+    let left = moved
     const away = fail({ kind: 'unavailable', owner: 'journal', diagnostic: 'away' } as const)
     let read: Loaded = async () => away
     const made = runtimeOf({
@@ -549,6 +555,12 @@ describe('a quiesce that comes when the Run is over in the log of the coordinato
         record = { ...record, controls: written }
         if (unread) read = async () => away
         return answer
+      },
+      taken: () => {
+        if (left === 0) return succeed({})
+        left -= 1
+        record = { ...record, revision: `moved-${left}` }
+        return fail({ kind: 'changed' })
       },
       delaysMs: [60_000],
     })
@@ -573,6 +585,13 @@ describe('a quiesce that comes when the Run is over in the log of the coordinato
 
   it('waits while a cancelled Run writes its end, and is then drained', async () => {
     const { runtime, appended, quiesced } = await over([cancel])
+    expect(quiesced).toMatchObject({ kind: 'drained', remaining: [] })
+    expect(JSON.stringify(appended)).toContain('"finished"')
+    expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
+  })
+
+  it('waits as well where the end is answered that the record has changed: it is written over the record as it now is', async () => {
+    const { runtime, appended, quiesced } = await over([cancel], { moved: 2 })
     expect(quiesced).toMatchObject({ kind: 'drained', remaining: [] })
     expect(JSON.stringify(appended)).toContain('"finished"')
     expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
@@ -847,9 +866,9 @@ describe('closing an execution out without taking it up (Agent SPEC「终态之�
     })
     expect(await close(unchecked.runtime)).toMatchObject({
       failure: {
-        kind: 'unavailable',
-        owner: 'loop-graphs',
-        diagnostic: /^the graph sha256:handed does not pass its check: /,
+        kind: 'invalid',
+        field: 'loop',
+        reason: /^the graph sha256:handed does not pass its check: /,
       },
     })
   })

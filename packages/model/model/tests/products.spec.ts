@@ -6,7 +6,7 @@ import type {
   SentFact,
   TransportFact,
 } from '@omne-harness/model-contract/provider'
-import { storingProducts, withoutProducts } from '../src/products.ts'
+import { keepingProducts, storingProducts, withoutProducts } from '../src/products.ts'
 
 const CONSUMER = { owner: 'tests', work: 'session-1', position: 'call-1', purpose: 'generate' }
 const DEMAND = {
@@ -161,5 +161,69 @@ describe('the products of a send', () => {
     expect(
       await collect(withoutProducts(stream({ kind: 'response', request: null }, product(), ENDED))),
     ).toEqual([{ kind: 'response', request: null }, failedWith('product-store-absent')])
+  })
+})
+
+describe('the products of a finished job', () => {
+  const FACTS = { kind: 'image', widthPixels: 2, heightPixels: 2 } as const
+  type Answer = Awaited<ReturnType<ModelProductStore<string>['store']>>
+  const KEPT: Answer = { ok: { ref: REF as never, facts: FACTS } }
+  /** A store that answers in turn, and a source that tells whether it was read to its end or let go. */
+  function world(...answers: (Answer | Error)[]) {
+    const seen = { stored: 0, closed: false }
+    const store: ModelProductStore<string> = {
+      async store() {
+        const answer = answers[seen.stored]
+        seen.stored += 1
+        if (answer === undefined || answer instanceof Error) throw answer ?? new Error('no answer')
+        return answer
+      },
+    }
+    async function* source(...facts: SentFact[]) {
+      try {
+        yield* facts
+      } finally {
+        seen.closed = true
+      }
+    }
+    const kept = (...facts: SentFact[]) =>
+      keepingProducts(source(...facts), DEMAND, () => store, signal)
+    return { seen, kept }
+  }
+
+  it('are all kept before the job is said to be finished', async () => {
+    const { seen, kept } = world(KEPT, KEPT)
+    const answer = await kept(product(), product({ index: '1' }), ENDED)
+    expect(seen).toEqual({ stored: 2, closed: true })
+    if (answer.kind !== 'finished') throw new Error(answer.kind)
+    expect(await collect(answer.facts)).toMatchObject([
+      { kind: 'block-seal', index: '0', block: { ref: REF } },
+      { kind: 'block-seal', index: '1' },
+      ENDED,
+    ])
+  })
+
+  it.each([
+    ['cannot take one now', { failure: { kind: 'unavailable', diagnostic: 'busy' } }, 'busy'],
+    ['throws', new Error('went away'), 'threw'],
+  ] as const)(
+    'are said to be unkept when media %s, the rest is let go, and nothing is told of an end',
+    async (_case, second, diagnostic) => {
+      const { seen, kept } = world(KEPT, second as Answer | Error)
+      const facts = [product(), product({ index: '1' }), product({ index: '2' }), ENDED]
+      expect(await kept(...facts)).toEqual({ kind: 'unkept', diagnostic })
+      expect(seen).toEqual({ stored: 2, closed: true })
+    },
+  )
+
+  it('end the call when media refuses one for good, or there is no store', async () => {
+    const refused = await world({
+      failure: { kind: 'refused', reason: 'too-large' },
+    } as never).kept(product(), ENDED)
+    if (refused.kind !== 'finished') throw new Error(refused.kind)
+    expect(await collect(refused.facts)).toEqual([failedWith('too-large')])
+    const absent = await keepingProducts(stream(product(), ENDED), DEMAND, undefined, signal)
+    if (absent.kind !== 'finished') throw new Error(absent.kind)
+    expect(await collect(absent.facts)).toEqual([failedWith('product-store-absent')])
   })
 })

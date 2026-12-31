@@ -26,7 +26,7 @@ const NODES = [
     asking: (work: string) => ({ kind: 'agent', agent: "'helper'", instruction: work }),
     request: {
       command: 'dispatch',
-      intent: 'delegate to helper',
+      intent: 'sum it up',
       params: { mode: 'delegate', agent: 'helper', instruction: 'sum it up' },
     },
   },
@@ -38,7 +38,7 @@ const NODES = [
     asking: (work: string) => ({ kind: 'workflow', name: "'triage'", input: work }),
     request: {
       command: 'run',
-      intent: 'run workflow triage',
+      intent: 'triage',
       params: { name: 'triage', input: 'sum it up' },
     },
   },

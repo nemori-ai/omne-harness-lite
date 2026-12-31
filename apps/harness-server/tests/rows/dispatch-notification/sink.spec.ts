@@ -90,6 +90,43 @@ describe('the event of a dispatch as one send of dispatch.reports', () => {
     )
   })
 
+  it('an inner step of a workflow says the same under types of its own; the workflow itself does not', () => {
+    const report = { text: 'the sky is blue', origin: 'final-reply' } as const
+    const failure = { cause: 'run-failed', detail: 'why' } as const
+    const ends = [
+      { state: 'reported', report },
+      { state: 'failed', failure },
+    ] as const
+    const told = (change: Partial<Dispatch>) =>
+      ends.map(end => dispatchEvent(dispatch({ ...end, ...change })))
+    const plain = told({})
+    expect(told({ isInnerStep: true })).toEqual(
+      plain.map(event => ({
+        ...event,
+        eventId: `${ID}:step-${String(event?.type)}`,
+        type: `step-${String(event?.type)}`,
+      })),
+    )
+    expect(told({ mode: 'workflow' })).toEqual(plain)
+  })
+
+  it('an inner step is declared off for everyone until asked for; the rest reach the person weakly', () => {
+    expect(
+      DISPATCH_REPORTS.types.map(({ name, defaults, subscribable }) => [
+        name,
+        defaults,
+        subscribable,
+      ]),
+    ).toEqual(
+      [
+        ['delivered', { person: 'weak', agent: 'off' }],
+        ['failed', { person: 'weak', agent: 'off' }],
+        ['step-delivered', { person: 'off', agent: 'off' }],
+        ['step-failed', { person: 'off', agent: 'off' }],
+      ].map(cell => [...cell, ['person', 'agent']]),
+    )
+  })
+
   it('is no event for a dispatch that neither reported nor failed, and is refused by the sink', async () => {
     const states = ['accepted', 'started', 'withdrawn', 'handed-off'] as const
     expect(states.map(state => dispatchEvent(dispatch({ state })))).toEqual([

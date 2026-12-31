@@ -4,11 +4,11 @@ import { member, text } from './payload-members.ts'
 export type CallRegistrationView = Readonly<{
   kind: 'model' | 'tool'
   reference: string | null
-  purpose: 'main' | 'compaction' | 'extension' | 'action'
+  purpose: 'main' | 'compaction' | 'extension' | 'named' | 'action'
 }>
 
 const PURPOSES = {
-  model: new Set(['main', 'compaction', 'extension']),
+  model: new Set(['main', 'compaction', 'extension', 'named']),
   tool: new Set(['action']),
 } as const
 

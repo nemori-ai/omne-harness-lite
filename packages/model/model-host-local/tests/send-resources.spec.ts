@@ -107,6 +107,7 @@ function observingFactory() {
         return Promise.resolve({ kind: 'missed' as const })
       },
       transport: {
+        follow: async () => ({ kind: 'finished', facts }),
         async prepare(request) {
           observed.prepares += 1
           if (fault.prepare !== undefined) return { failure: fault.prepare }
@@ -734,6 +735,36 @@ describe('the products of a resource', () => {
       batchDigest: 'b'.repeat(64),
     })
     expect(proven).toMatchObject({ ok: { window: 'w1' } })
+    await resources.close()
+  })
+
+  it('of a finished job are kept before it is said to be finished: one media cannot keep now is asked for again (#2023)', async () => {
+    let down = true
+    const store: ModelProductStore<Principal> = {
+      store: async () =>
+        down
+          ? { failure: { kind: 'unavailable', diagnostic: 'media-down' } }
+          : { ok: { ref: REF, facts: { kind: 'image', widthPixels: 1, heightPixels: 1 } } },
+    }
+    const { factory, resources } = observed([], undefined, undefined, undefined, () => store)
+    factory.yielding([product, ended])
+    const follow = () =>
+      resources.follow?.(
+        {
+          supplier: DEMAND.supplier,
+          job: { id: 'job-1', poll: 'https://up.invalid/1', result: null, cancel: null },
+          secrets: secretsOf('placeholder-a'),
+          demand: DEMAND,
+        },
+        new AbortController().signal,
+      )
+    expect(await follow()).toEqual({ kind: 'unkept', diagnostic: 'media-down' })
+    down = false
+    const answer = await follow()
+    if (answer?.kind !== 'finished') throw new Error(`the job is ${String(answer?.kind)}`)
+    const handed: TransportFact[] = []
+    for await (const fact of answer.facts) handed.push(fact)
+    expect(handed.map(fact => fact.kind)).toEqual(['block-seal', 'ended'])
     await resources.close()
   })
 

@@ -8,6 +8,9 @@ let endedByTheSession = false
 let ended = false
 let drive: Drive = 'works'
 let asked = 0
+let moves = 0
+/** The end could not be written, whatever the record. */
+let stuck = false
 /** What the quiesce was told: that the record ends, so that it waits for the drive to leave, or that nothing is handed over. */
 let told: 'nothing' | 'handed over' | 'it ends' | 'it leaves' | 'not handed over' = 'nothing'
 
@@ -58,9 +61,14 @@ export const doDriveWritesTheEnd = () => {
   handover.close(refusal('terminal'))
   drive = 'gone'
 }
+/** Another writer moves the record between what the drive reads and the end it writes: the end is written again over the record as it now is. */
+export const doTheRecordMovesFirst = () => {
+  if (drive === 'finishing' && moves < 2) moves += 1
+}
 /** Such as where a Model cannot say whether it took the call: the record cannot end now. */
 export const doDriveGetsNoFurther = () => {
   if (drive !== 'finishing') return
+  stuck = true
   answer('not handed over', refusal('stale-advance'))
   drive = 'rests'
 }
@@ -70,5 +78,5 @@ export const invToldOfAnEndOnlyWhereItCame = () =>
 export const invNobodyWaitsForADriveAtRest = () =>
   (drive !== 'rests' && drive !== 'gone') || handover.pending === null
 export const invRefusedOnlyWhereItCannotEnd = () =>
-  told !== 'not handed over' || (cancelled && !ended)
+  told !== 'not handed over' || (cancelled && !ended && stuck)
 export const invLeavesOnlyWhereNothingIsOwed = () => told !== 'it leaves' || !cancelled

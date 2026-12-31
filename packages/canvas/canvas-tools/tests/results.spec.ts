@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CanvasOperations } from '@omne-harness/canvas-contract'
+import { callFailureText } from '@omne-harness/tool-contract/provider'
+import { changeAnswer, placeAnswer } from '../src/results.ts'
 import { caller, domain, kind, media, OTHER, personOf, SESSION, TENANT } from './world.ts'
 
 /** A canvas with one item i1 a person put on and locked, and one loose item i2. */
@@ -262,3 +264,24 @@ describe('what the agent reads', () => {
     expect([rest.items.map((item: any) => item.reference.ref), rest.next]).toEqual([['a'], null])
   })
 })
+
+it.each([
+  ['a drawing', 'place', placeAnswer],
+  ['a change', 'take', changeAnswer],
+] as const)(
+  'says why %s was not written, and whether asking again helps',
+  (_what, command, said) => {
+    const told = (why: string, lasting?: boolean) => {
+      const answer = said(
+        { command, params: {} },
+        { kind: 'basis-unavailable', said: why, ...(lasting === undefined ? {} : { lasting }) },
+      )
+      if (!('failure' in answer)) throw new Error('not a failure')
+      return callFailureText(`Canvas ${command}`, answer.failure)
+    }
+    expect(told('command_limit: 9 > 8', true)).toBe(
+      `Canvas ${command} broke inside: the canvas was not written: command_limit: 9 > 8; asking again does not help. This is a fault of the tool, not of your call. Nothing was done.`,
+    )
+    expect(told('queue_full')).toContain('the canvas was not written: queue_full. This is')
+  },
+)

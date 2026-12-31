@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { DefinitionMemory } from './definition-memory.ts'
-import type { DefinitionText } from './ledger-wire.ts'
+import { notWritten, type DefinitionText, type NotWritten } from './ledger-wire.ts'
 import type { SqlToolStorageOptions } from './options.ts'
 import { requestOf, type TenantDomain } from './tenant.ts'
 import type { DefinitionFact, DefinitionPutFacts, StoredDefinition } from './worker/facts.ts'
@@ -118,7 +118,7 @@ export function definitionSlices(tenant: string, item: DefinitionText): readonly
 
 export type StagedDefinitions =
   | Readonly<{ kind: 'ready'; facts: readonly DefinitionFact[] }>
-  | Readonly<{ kind: 'failed'; diagnostic: string }>
+  | Readonly<{ kind: 'failed'; commit: NotWritten }>
 
 export async function stageDefinitions(
   options: SqlToolStorageOptions,
@@ -134,7 +134,7 @@ export async function stageDefinitions(
     wanted.map(item => item.digest),
     memory,
   )
-  if (held.kind !== 'read') return { kind: 'failed', diagnostic: held.diagnostic }
+  if (held.kind !== 'read') return { kind: 'failed', commit: held }
   const facts: DefinitionFact[] = []
   let bytes = base
   for (const item of wanted) {
@@ -155,9 +155,11 @@ export async function stageDefinitions(
         seq,
         text,
       }
-      const answer = await options.storage.commit(requestOf(options, at, put))
-      if (answer.kind !== 'committed')
-        return { kind: 'failed', diagnostic: `definition put: ${answer.kind}` }
+      const failed = notWritten(
+        await options.storage.commit(requestOf(options, at, put)),
+        'definition put',
+      )
+      if (failed !== null) return { kind: 'failed', commit: failed }
     }
     facts.push({ digest: item.digest, adoption: item.adoption, chunks: slices.length })
   }

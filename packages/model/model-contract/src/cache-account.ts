@@ -32,6 +32,7 @@ export type ChainBasis =
     }>
 export const OWN_CHANGES = ['media-omitted', 'replay-dropped'] as const
 export type OwnChange = (typeof OWN_CHANGES)[number]
+export const EFFORT_CHANGED = 'effort-changed'
 export const CACHE_LOSSES = ['declared', 'expired', 'upstream', 'unexplained'] as const
 export type CacheLoss = (typeof CACHE_LOSSES)[number]
 export const WIRE_LAYERS = ['tools', 'system', 'history'] as const
@@ -59,6 +60,7 @@ export type WireRecord = Readonly<{
   relation: WireRelation
   own?: readonly OwnChange[]
   kept?: string | null
+  effort?: string | null
 }>
 /** What a dispatch knew of the call it continues when it was sent; the amounts are null when that call reported none. */
 export type ContinuedCall = Readonly<{
@@ -69,12 +71,13 @@ export type ContinuedCall = Readonly<{
   lifetime: string | null
   at: string | null
   own?: readonly OwnChange[]
+  effort?: string | null
   unaccepted?: readonly MessageId[]
 }>
 export type CacheLossPart = Readonly<{
   cause: CacheLoss
   tokens: string
-  change: DeclaredChange | OwnChange | null
+  change: DeclaredChange | OwnChange | typeof EFFORT_CHANGED | null
 }>
 export type CacheAccount =
   | Readonly<{ kind: 'unmeasured'; why: 'usage-absent' | 'no-fingerprint' }>

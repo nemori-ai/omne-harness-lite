@@ -60,6 +60,7 @@ export type ResponsesItem =
 
 export type ResponsesProjection = Readonly<{
   instructions: string | null
+  systemMessages: number
   items: readonly ResponsesItem[]
   view: readonly ProjectedTurn[]
   instruction: readonly ContentBlock[]
@@ -219,7 +220,8 @@ export function projectResponses(
   })
   const system = systemText(input)
   if (!('ok' in system)) return system
-  const built = conversation(input, named.ok, replay.treatments, system.ok)
+  const leading = system.ok !== null && input.record.wire.system === 'developer' ? [system.ok] : []
+  const built = conversation(input, named.ok, replay.treatments, leading)
   if (!('ok' in built)) return built
   const tools = toolsJson(input, named.ok)
   if (!('ok' in tools)) return tools
@@ -228,6 +230,7 @@ export function projectResponses(
   return {
     ok: {
       instructions: input.record.wire.system === 'instructions' ? system.ok : null,
+      systemMessages: leading.length,
       items: built.ok.items,
       view: built.ok.view,
       instruction: input.system.filter(block => block.visibility.toModel),
@@ -246,7 +249,7 @@ function conversation(
   input: ResponsesProjectionInput,
   names: ToolNames,
   treatments: readonly ReplayTreatment[],
-  system: string | null,
+  leading: readonly string[],
 ): Outcome<Built, TransportFailure> {
   const treated = new Map(treatments.map(treatment => [treatment.index, treatment]))
   const built: Built = {
@@ -257,7 +260,7 @@ function conversation(
     images: null,
     last: null,
   }
-  if (system !== null && input.record.wire.system === 'developer')
+  for (const system of leading)
     built.items.push(
       messageItem('developer', [object({ type: text('input_text'), text: text(system) })]),
     )

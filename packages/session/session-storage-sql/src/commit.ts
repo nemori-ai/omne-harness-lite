@@ -27,7 +27,8 @@ import {
   withIntakeTerms,
 } from '@omne-harness/session-contract'
 import {
-  commitRejectionNature,
+  commitAnswer,
+  requestIsRefused,
   type CommitRequestV2,
   type CommitResultV2,
   type FactCommandV2,
@@ -285,11 +286,9 @@ function fromResult(
         ? 'next-attempt'
         : fromCommitted(result.existing, expected, true, mark)
     case 'rejected_before_accept':
-      if (result.reason === 'writer_not_current')
-        return failure({ kind: 'commit-unknown', operation: expected.operation })
-      return commitRejectionNature(result.reason) === 'temporary'
-        ? failure(unavailable(`storage rejected the commit: ${result.reason}`))
-        : failure({ kind: 'invalid', field: 'storage', reason: result.reason })
+      return requestIsRefused(result.reason)
+        ? failure({ kind: 'invalid', field: 'storage', reason: result.reason })
+        : failure(unavailable(`storage rejected the commit: ${result.diagnostic ?? result.reason}`))
   }
 }
 
@@ -653,9 +652,16 @@ async function lookup<P>(
     ...context.options.combination,
     commands: sessionLookupCommands(domain.text, session, operation),
   })
-  if (result.kind !== 'committed')
-    return failure(unavailable(`the receipt lookup did not commit: ${result.kind}`))
-  const answer = sessionLookupAnswer(result.responses)
+  const looked = commitAnswer(result)
+  if (looked.kind !== 'settled') {
+    const lasting = looked.kind === 'not-done' && looked.nature === 'definite'
+    return failure(
+      unavailable(`the receipt lookup ${lasting ? 'cannot run' : 'did not run'}: ${looked.said}`),
+    )
+  }
+  if (looked.receipt.kind !== 'committed')
+    return failure(unavailable('the receipt lookup was rolled back'))
+  const answer = sessionLookupAnswer(looked.receipt.responses)
   if (answer === null) return failure(unavailable('the receipt lookup has no Session answer'))
   if (answer.kind === 'no-session') return failure({ kind: 'denied', action })
   return succeed(answer.kind === 'operation' ? answer : null)

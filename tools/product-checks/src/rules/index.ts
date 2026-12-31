@@ -17,6 +17,7 @@ import { noDialectBypass } from './no-dialect-bypass.ts'
 import { noNetworkListenInTenancy } from './no-network-listen-in-tenancy.ts'
 import { noPeerAddress } from './no-peer-address.ts'
 import { noPresentationInDiagnostics } from './no-presentation-in-diagnostics.ts'
+import { commitAnswerToldApart } from './commit-answer-told-apart.ts'
 import { diagnosticsCarryDetails } from './diagnostics-carry-details.ts'
 import { noRandomSourceInline } from './no-random-source-inline.ts'
 import { createNoTestingImport, noTestingImport } from './no-testing-import.ts'
@@ -76,6 +77,7 @@ export {
   noPeerAddress,
   noPresentationInDiagnostics,
   diagnosticsCarryDetails,
+  commitAnswerToldApart,
   noRandomSourceInline,
   createNoTestingImport,
   noTestingImport,
@@ -111,6 +113,7 @@ export const RULES: readonly Rule[] = [
   noNetworkListenInTenancy,
   noPresentationInDiagnostics,
   diagnosticsCarryDetails,
+  commitAnswerToldApart,
   noRandomSourceInline,
   aiR8NoCredentialInWrite,
   scOe1,

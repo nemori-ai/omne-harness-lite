@@ -270,6 +270,23 @@ describe('the locate axis', () => {
     )
   })
 
+  it('locate, a call a node of the loop makes by the name of a model leaves the main call as it was, and is never asked about', async () => {
+    const log = new FakeLog(started('run_1'), mainCall('m-1'))
+    const w = world(log)
+    const frames = await open(w)
+    await frame(frames)
+    log.append(otherCall('model', 'm-judge', 'named'))
+    w.notices.commit('call.bound')
+    expect(await frame(frames)).toMatchObject({ kind: 'state', run: 'run_1', revision: '3' })
+    expect(w.model.asked).toEqual(['m-1', 'm-1'])
+  })
+
+  it('locate, a run with such calls alone: it is going on, and there is no stream to look at', async () => {
+    const w = world(new FakeLog(started('run_1'), otherCall('model', 'm-judge', 'named')))
+    expect(await frame(await open(w))).toMatchObject({ kind: 'state', run: 'run_1' })
+    expect(w.model.asked).toEqual([])
+  })
+
   it('notice-idle, kinds mixed: a notice with one kind of the set among others locates', async () => {
     const log = new FakeLog(started('run_1'))
     const w = world(log)

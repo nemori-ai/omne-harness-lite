@@ -307,6 +307,7 @@ export {
   CACHE_LOSSES,
   DECLARED_CHANGES,
   OWN_CHANGES,
+  EFFORT_CHANGED,
   WIRE_LAYERS,
   chainOf,
 } from './cache-account.ts'

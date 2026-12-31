@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
+import {
+  commitAnswer,
+  readAnswer,
+  type DomainRef,
+  type SqlStorage,
+} from '@omne-harness/sql-contract'
 import { equal, json, operationKey } from './encoding.ts'
 import {
   HitlSqlBindingSchema,
@@ -11,9 +16,17 @@ import {
   type HitlSqlTerminal,
 } from './terminal-schema.ts'
 
+/** The reason names the storage and what it said, so that a log tells a full queue from a broken domain. */
+export type HitlStorageUnavailable = Readonly<{ kind: 'unavailable'; reason: string }>
+export const storageUnavailable = (said: string): HitlStorageUnavailable => ({
+  kind: 'unavailable',
+  reason: `storage: ${said}`,
+})
+
 export type HitlSqlTerminalResult =
   | Readonly<{ kind: 'terminal'; terminal: HitlSqlTerminal }>
-  | Readonly<{ kind: 'absent' | 'unavailable' | 'conflict' }>
+  | Readonly<{ kind: 'absent' | 'conflict' }>
+  | HitlStorageUnavailable
 export type HitlSqlTerminalOptions = Readonly<{
   storage: SqlStorage
   domain: DomainRef
@@ -31,7 +44,7 @@ export function createHitlSqlTerminals(options: HitlSqlTerminalOptions) {
   }
   function result(value: unknown, expected: HitlSqlBinding): HitlSqlTerminalResult {
     const parsed = terminalSchema.safeParse(value)
-    if (!parsed.success) return { kind: 'unavailable' }
+    if (!parsed.success) return { kind: 'unavailable', reason: 'terminal-record' }
     return equal(parsed.data.binding, expected)
       ? { kind: 'terminal', terminal: parsed.data }
       : { kind: 'conflict' }
@@ -48,10 +61,11 @@ export function createHitlSqlTerminals(options: HitlSqlTerminalOptions) {
           requestKey: randomUUID(),
           input: json(parsed.operationRef),
         })
-        if (read.kind !== 'read') return { kind: 'unavailable' }
-        return read.output === null ? { kind: 'absent' } : result(read.output, parsed)
+        const answer = readAnswer(read)
+        if (answer.kind !== 'read') return storageUnavailable(answer.said)
+        return answer.output === null ? { kind: 'absent' } : result(answer.output, parsed)
       } catch {
-        return { kind: 'unavailable' }
+        return storageUnavailable('terminal-read')
       }
     },
     async seal(input: HitlSqlBinding): Promise<HitlSqlTerminalResult> {
@@ -71,16 +85,21 @@ export function createHitlSqlTerminals(options: HitlSqlTerminalOptions) {
             { participant: TERMINAL_PARTICIPANT, facts: { kind: 'seal', binding: json(parsed) } },
           ],
         })
-        if (committed.kind === 'committed')
-          return result(
-            committed.responses.find(reply => reply.participant === TERMINAL_PARTICIPANT)?.reply
-              .response,
-            parsed,
-          )
-        if (committed.kind === 'identity_conflict') return { kind: 'conflict' }
-        return { kind: 'unavailable' }
+        const answer = commitAnswer(committed)
+        if (answer.kind !== 'settled')
+          return answer.kind === 'not-done' && answer.reason === 'identity_conflict'
+            ? { kind: 'conflict' }
+            : storageUnavailable(answer.said)
+        const { receipt } = answer
+        return receipt.kind === 'committed'
+          ? result(
+              receipt.responses.find(reply => reply.participant === TERMINAL_PARTICIPANT)?.reply
+                .response,
+              parsed,
+            )
+          : storageUnavailable('the seal was rolled back')
       } catch {
-        return { kind: 'unavailable' }
+        return storageUnavailable('terminal-seal')
       }
     },
   }

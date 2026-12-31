@@ -23,6 +23,7 @@ import type { NotificationSources } from './registries.ts'
 import { scopeActs } from './scope-closing.ts'
 import type { NotificationStore } from './store.ts'
 import type { RecipientDefaults } from './transactions/destinations.ts'
+import { notWritten, UNAVAILABLE } from './not-written.ts'
 import type { SendRecord } from './txn.ts'
 
 export type SendingDependencies = Readonly<{
@@ -37,7 +38,6 @@ export type SendingDependencies = Readonly<{
 }>
 
 type SendOutcome = Outcome<Accepted, ParseRefusal | SendRefusal>
-const UNAVAILABLE = { kind: 'basis-unavailable' } as const
 const NOT_ASKED: SourceLookup = { kind: 'absent' }
 
 async function namedChecks(
@@ -103,7 +103,7 @@ export function createSending(deps: SendingDependencies): NotificationSending {
     const { identity } = request
     const command = { request, type, defaults: deps.defaults, now: deps.clock.now() }
     const answer = await deps.store.accept(ctx.tenant, command)
-    if (answer.kind === 'rolled-back') return UNAVAILABLE
+    if (answer.kind === 'rolled-back') return notWritten(answer)
     if (answer.kind === 'unknown') return { kind: 'unknown' }
     if (answer.value.kind === 'conflict') return { kind: 'refused', reason: 'conflict' }
     if (answer.value.kind === 'accepted') deps.accepted?.(ctx.tenant)

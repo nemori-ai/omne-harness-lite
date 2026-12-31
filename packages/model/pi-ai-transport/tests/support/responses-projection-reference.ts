@@ -36,6 +36,7 @@ export type ResponsesItem =
 
 export type ResponsesProjection = Readonly<{
   instructions: string | null
+  systemMessages: number
   items: readonly ResponsesItem[]
   view: readonly ProjectedTurn[]
   instruction: readonly ContentBlock[]
@@ -166,6 +167,7 @@ export function projectResponses(
   return {
     ok: {
       instructions: input.record.wire.system === 'instructions' ? system.ok : null,
+      systemMessages: system.ok !== null && input.record.wire.system === 'developer' ? 1 : 0,
       items: built.ok.items,
       view: built.ok.view,
       instruction: input.system.filter(block => block.visibility.toModel),

@@ -49,7 +49,7 @@ import { BatchSteps } from './batch-steps.ts'
 import { CardSteps, plainData } from './card-steps.ts'
 import type { AgentMeasurer } from '../measure.ts'
 import { Answers } from './answers.ts'
-import { Writes, type Committed } from './writes.ts'
+import { Writes } from './writes.ts'
 import { ChangeWait } from './change-wait.ts'
 import { CallLife, openActions, outcomeOf, outsideOwed, type Stance } from './call-life.ts'
 import { PassRun } from './pass-run.ts'
@@ -139,6 +139,7 @@ export type Closing = 'cancel' | 'fault' | null
 
 export type Step =
   | 'progress'
+  | 'changed'
   | 'idle'
   | 'ended'
   | 'yielded'
@@ -274,11 +275,17 @@ export class LoopDrive<P, B extends ContentBlock> {
 
   private async advance(): Promise<Step> {
     for (;;) {
-      const step = await this.step().catch((error: unknown) => this.fault(error))
+      const made = await this.step().catch((error: unknown) => this.fault(error))
+      const step = made === 'changed' ? await this.overtaken() : made
       if (step === 'idle') this.answerRefused()
       const asked = this.handover.pending !== null && this.refusedWhileCancelled === null
       if (step !== 'progress' || this.signal.aborted || asked) return step
     }
+  }
+
+  private async overtaken(): Promise<Step> {
+    const again = await this.deps.loops.journal.loadLoop(this.at())
+    return 'failure' in again || again.ok.revision !== this.lastRead?.revision ? 'progress' : 'idle'
   }
 
   private answerRefused(): void {
@@ -823,13 +830,13 @@ export class LoopDrive<P, B extends ContentBlock> {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const commit = change(current)
       if (commit === null) return 'progress'
-      const written = await this.write(current, call, phase, commit)
+      const written = await this.commit(current, call, phase, commit)
       if (written !== 'changed') return written
       const again = await this.deps.loops.journal.loadLoop(this.at())
       if ('failure' in again) return this.unless(again.failure)
       current = again.ok
     }
-    return 'idle'
+    return 'changed'
   }
 
   waitsOf(
@@ -858,12 +865,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     return new Set(loopObligations(view).flatMap(owed => ('action' in owed ? [owed.action] : [])))
   }
 
-  async commit(read: LoopRecordRead, call: number, phase: string, change: Commit): Promise<Step> {
-    const committed = await this.write(read, call, phase, change)
-    return committed === 'changed' ? 'idle' : committed
-  }
-
-  write(read: LoopRecordRead, call: number, phase: string, change: Commit): Promise<Committed> {
+  commit(read: LoopRecordRead, call: number, phase: string, change: Commit): Promise<Step> {
     return this.writes.write(read, call, phase, change)
   }
 

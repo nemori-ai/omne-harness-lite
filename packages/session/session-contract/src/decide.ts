@@ -5,8 +5,6 @@ import { declaredEntries } from './declared-entries.ts'
 import { decideModelProjection } from './model-projection.ts'
 import { acceptedOrdinary } from './accepted-ordinary.ts'
 import { validSelectionEffort } from './control-values.ts'
-import { originalContent } from './before-intake.ts'
-import type { Mention } from './mentions.ts'
 import { decidePermissionAssignment } from './permission-state.ts'
 import { incompleteAuthorization, isReleased } from './authorizations.ts'
 import { DEFAULT_SESSION_INTAKE_LIMITS, type SessionIntakeLimits } from './intake.ts'
@@ -31,7 +29,6 @@ import { tenantEquals } from '@omne-harness/legal-identity'
 import type {
   BoundedClose,
   DeclarationChange,
-  RoutedInput,
   RunEnd,
   RunTerminal,
   SessionCreation,
@@ -77,19 +74,15 @@ import {
 import { completeEvidence } from './identity.ts'
 import { decideWithdrawal, ingressGate } from './decide-withdrawal.ts'
 import { decideTakeBack } from './take-back.ts'
+import { judgeCallAnswer } from './answered-call.ts'
 import { judgeSelected } from './judge-selected.ts'
 import { standsAlready } from './session-place.ts'
 import { attachedWorkspaces, selectionIs } from './workspace-selection.ts'
 import { judgeFork, judgeStanding } from './standing.ts'
 import { isTitle } from './title.ts'
 import { handsOff, workOf } from './segment.ts'
+import { commandDigest } from './command-digest.ts'
 import { digestOf } from './operations.ts'
-import {
-  canonicalInitializationValue,
-  creationInput,
-  tenantText,
-  withoutRead,
-} from './initialization-plan.ts'
 import { InitializationInvalid } from './initialization-parse.ts'
 
 export const PATH_MUTATIONS = Object.freeze([
@@ -266,6 +259,8 @@ function decideRecordMessage(
   if (judgment.kind !== 'ok') return rejected(judgment)
   if (value.message.role === 'user' || value.message.role === 'compaction')
     return invalid('value.message', 'not a message that the message hand-over records')
+  const answered = judgeCallAnswer(snapshot, value.message, reads)
+  if (answered !== null) return answered
   return entries([
     encodeEntry(
       {
@@ -352,6 +347,24 @@ type BoundedBasis = Readonly<{
   rejects: Readonly<{ inputs: readonly InputId[]; reason: BoundedClose['kind']; origin: Origin }>
 }>
 
+/** The Agent refused for good and gave no evidence of it: the record Session makes of the answer. */
+function refusalEvidence(
+  operation: SessionOperationId,
+  {
+    failure,
+    field,
+    reason,
+  }: Pick<Extract<BoundedClose, { kind: 'drive-refused' }>, 'failure' | 'field' | 'reason'>,
+): DurableEvidence {
+  const named = [failure, field, reason].filter(part => part !== null).join(' ')
+  return {
+    owner: '@omne-harness/session-contract',
+    record: `drive refused: ${named}`,
+    revision: '1',
+    digest: `sha256:${digestOf({ operation, what: 'drive-refused', failure, field, reason })}`,
+  }
+}
+
 function boundedBasis(operation: SessionOperationId, bounded: BoundedClose): BoundedBasis {
   switch (bounded.kind) {
     case 'uninterpretable':
@@ -370,18 +383,11 @@ function boundedBasis(operation: SessionOperationId, bounded: BoundedClose): Bou
       }
     }
     case 'drive-refused': {
-      const { failure, field, reason, inputs } = bounded
-      const named = [failure, field, reason].filter(part => part !== null).join(' ')
-      const evidence: DurableEvidence = {
-        owner: '@omne-harness/session-contract',
-        record: `drive refused: ${named}`,
-        revision: '1',
-        digest: `sha256:${digestOf({ operation, what: 'drive-refused', failure, field, reason })}`,
-      }
+      const evidence = refusalEvidence(operation, bounded)
       return {
         evidence,
         field: 'bounded',
-        rejects: { inputs, reason: bounded.kind, origin: sessionOrigin(evidence) },
+        rejects: { inputs: bounded.inputs, reason: bounded.kind, origin: sessionOrigin(evidence) },
       }
     }
     case 'unit-paused': {
@@ -409,7 +415,7 @@ function decideReceive(
   const { fact } = command.input
   switch (fact.kind) {
     case 'input-handover':
-      return decideHandover(snapshot, fact)
+      return decideHandover(snapshot, fact, command.input.operation)
     case 'others-changed':
       return decideOthersChanged(snapshot, fact, intake)
     default:
@@ -419,7 +425,8 @@ function decideReceive(
 
 function decideHandover(
   snapshot: WorkSnapshot,
-  fact: Extract<ProducerFact, { kind: 'input-handover' }>,
+  fact: Handover,
+  operation: SessionOperationId,
 ): Decision {
   if (snapshot.lifecycle === 'archived') return rejected({ kind: 'archived' })
   if (snapshot.run.kind !== 'active' || snapshot.run.execution.execution !== fact.execution)
@@ -428,19 +435,28 @@ function decideHandover(
     return invalid('fact.input', 'the input is not pending')
   if (fact.result.kind === 'accepted' && snapshot.handed.includes(fact.input))
     return invalid('fact.input', 'the input was already handed over')
-  const evidence = fact.result.kind === 'accepted' ? fact.result.receipt : fact.result.rejection
-  if (!completeEvidence(evidence)) return invalid('fact.result', 'incomplete evidence')
+  const { result, origin } = handoverResult(fact.result, operation)
+  if (!completeEvidence(origin.source)) return invalid('fact.result', 'incomplete evidence')
   return entries([
     encodeEntry(
-      {
-        kind: 'intake.handed-over',
-        input: fact.input,
-        execution: fact.execution,
-        result: fact.result,
-      },
-      { owner: 'agent', via: 'session-adapter', source: evidence },
+      { kind: 'intake.handed-over', input: fact.input, execution: fact.execution, result },
+      origin,
     ),
   ])
+}
+
+type Handover = Extract<ProducerFact, { kind: 'input-handover' }>
+
+/** What the log keeps of a hand-over: a refusal for good is a rejection on the evidence Session made. */
+function handoverResult(result: Handover['result'], operation: SessionOperationId) {
+  if (result.kind === 'refused') {
+    const evidence = refusalEvidence(operation, result)
+    const kept = { kind: 'rejected', reason: 'drive-refused', rejection: evidence } as const
+    return { result: kept, origin: sessionOrigin(evidence) }
+  }
+  const source = result.kind === 'accepted' ? result.receipt : result.rejection
+  const origin: Origin = { owner: 'agent', via: 'session-adapter', source }
+  return { result, origin }
 }
 
 function decideDeclarationChange(
@@ -733,49 +749,6 @@ function decideDerived(
       sessionOrigin(source),
     ),
   ])
-}
-
-/** A replay is compared by what its sender brought: the facts an intake adds and what a check read are not part of it. */
-function asBrought(input: Record<string, unknown>): Record<string, unknown> {
-  const out = { ...input }
-  for (const key of ['value', 'urgent']) {
-    const routed = out[key] as Partial<Extract<RoutedInput, { kind: 'ordinary' }>> | undefined
-    if (routed?.kind === 'ordinary' && Array.isArray(routed.message?.blocks)) {
-      const { mentions: _mentions, ...brought } = routed
-      out[key] = { ...brought, message: originalContent(routed.message) }
-    }
-  }
-  // What the interface sent along may be left out of the same words sent again: it is not what the person sent.
-  const { mentions } = out as { mentions?: readonly Mention[] }
-  if (mentions !== undefined) out['mentions'] = mentions.filter(({ by }) => by === 'person')
-  if ((out['mentions'] as readonly unknown[] | undefined)?.length === 0) delete out['mentions']
-  const { declaration } = out as { declaration?: DeclarationChange }
-  if (declaration?.kind === 'workspace') out['declaration'] = withoutRead(declaration)
-  return out
-}
-
-export function commandDigest(command: SessionCommand): string {
-  const { operation: _operation, ...given } = command.input as Record<string, unknown> & {
-    operation: SessionOperationId
-  }
-  const rest = asBrought(given)
-  const input =
-    command.kind === 'create'
-      ? {
-          ...rest,
-          tenant: tenantText(command.input.tenant),
-          creation: creationInput(command.input.creation),
-        }
-      : command.kind === 'completeInitialization'
-        ? { ...rest, tenant: tenantText(command.input.tenant) }
-        : rest
-  return digestOf({
-    kind: command.kind,
-    input:
-      command.kind === 'create' || command.kind === 'completeInitialization'
-        ? canonicalInitializationValue(input)
-        : input,
-  })
 }
 
 function recallOperation(

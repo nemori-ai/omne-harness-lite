@@ -1165,15 +1165,6 @@ describe('rejection before acceptance', () => {
     expect(await admit(store)).toEqual({ failure: { kind: 'invalid', field: 'storage', reason } })
   })
 
-  it('answers writer_not_current on an operation write as commit-unknown', async () => {
-    const store = createSqlModelStorage(
-      options(rejecting(sqliteStorage().storage, 'writer_not_current')),
-    )
-    expect(await admit(store)).toEqual({
-      failure: { kind: 'commit-unknown', operation: opId('r') },
-    })
-  })
-
   it.each(['schema_unavailable', 'read_failed'] as const)(
     'answers a read refused for %s as unavailable, with the reason',
     async reason => {

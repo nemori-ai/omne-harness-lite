@@ -1,8 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import type { DispatchCommand, DispatchPending, DispatchStore } from '@omne-harness/schedule'
+import type {
+  DispatchCommand,
+  DispatchPending,
+  DispatchStore,
+  DispatchStoreUnavailable,
+} from '@omne-harness/schedule'
 import { ScheduleRevisionViewSchema, type ScheduleOwner } from '@omne-harness/schedule-contract'
-import type { FactCommandV2, SqlStorage, StorageScope } from '@omne-harness/sql-contract'
+import {
+  commitAnswer,
+  readAnswer,
+  type CommitRequestV2,
+  type FactCommandV2,
+  type SqlStorage,
+  type StorageScope,
+} from '@omne-harness/sql-contract'
 import { digest, json, receiptOf } from './encoding.ts'
 import { scheduleDispatchRequirement } from './dispatch-commit.ts'
 import {
@@ -62,6 +74,31 @@ function identity(options: ScheduleDispatchSqlOptions, command: DispatchCommand)
   }
 }
 
+const unavailable = (retryable: boolean, reason: string): DispatchStoreUnavailable => ({
+  kind: 'unavailable',
+  retryable,
+  reason,
+})
+
+function commitRequest(
+  options: ScheduleDispatchSqlOptions,
+  command: DispatchCommand,
+): CommitRequestV2 {
+  const requirement = scheduleDispatchRequirement(
+    options.scope,
+    dispatchCommandSchema.parse(command),
+  )
+  const guard = options.guards.dispatch(requirement)
+  if (guard.participant !== options.guards.participant)
+    throw new Error('Guard command participant mismatch')
+  return {
+    identity: identity(options, command),
+    combinationVersion: options.combinationVersion,
+    manifestDigest: options.manifestDigest,
+    commands: [guard, { participant: PARTICIPANT, facts: { dispatch: json(requirement) } }],
+  }
+}
+
 export function createScheduleDispatchSqlStore(options: ScheduleDispatchSqlOptions): DispatchStore {
   return {
     async pending(now, limit) {
@@ -97,40 +134,41 @@ export function createScheduleDispatchSqlStore(options: ScheduleDispatchSqlOptio
           requestKey: randomUUID(),
           input: json({ kind: 'dispatchJob', scope: options.scope, owner: options.owner, jobId }),
         })
-        if (result.kind !== 'read') return { kind: 'unavailable' }
-        const output = result.output as { kind?: string; value?: unknown }
+        const answer = readAnswer(result)
+        if (answer.kind !== 'read') return unavailable(answer.nature === 'temporary', answer.said)
+        const output = answer.output as { kind?: string; value?: unknown }
         return output.kind === 'ok'
           ? { kind: 'ok', value: (output.value ?? null) as never }
-          : { kind: 'unavailable' }
+          : unavailable(false, 'the Job cannot be read')
       } catch {
-        return { kind: 'unavailable' }
+        return unavailable(true, 'the read of the Job failed')
       }
     },
     async commit(command) {
+      let request: CommitRequestV2
       try {
-        const requirement = scheduleDispatchRequirement(
-          options.scope,
-          dispatchCommandSchema.parse(command),
-        )
-        const guard = options.guards.dispatch(requirement)
-        if (guard.participant !== options.guards.participant) return { kind: 'unknown' }
-        const commands = [
-          guard,
-          { participant: PARTICIPANT, facts: { dispatch: json(requirement) } },
-        ]
-        const result = await options.storage.commit({
-          identity: identity(options, command),
-          combinationVersion: options.combinationVersion,
-          manifestDigest: options.manifestDigest,
-          commands,
-        })
-        if (result.kind === 'committed') return { kind: 'committed', replayed: result.recalled }
-        if (result.kind === 'rolled_back') return { kind: 'stale' }
-        if (result.kind !== 'identity_conflict' || !receiptOf(result.existing, commands))
-          return { kind: 'unknown' }
-        return result.existing.kind === 'committed'
-          ? { kind: 'committed', replayed: true }
-          : { kind: 'stale' }
+        request = commitRequest(options, command)
+      } catch (error) {
+        return unavailable(false, `the dispatch command cannot be sent: ${String(error)}`)
+      }
+      try {
+        const result = await options.storage.commit(request)
+        const answer = commitAnswer(result)
+        switch (answer.kind) {
+          case 'settled':
+            return answer.receipt.kind === 'committed'
+              ? { kind: 'committed', replayed: answer.receipt.recalled }
+              : { kind: 'stale' }
+          case 'unknown':
+            return { kind: 'unknown' }
+          case 'not-done':
+            return result.kind === 'identity_conflict' &&
+              receiptOf(result.existing, request.commands)
+              ? result.existing.kind === 'committed'
+                ? { kind: 'committed', replayed: true }
+                : { kind: 'stale' }
+              : unavailable(answer.nature === 'temporary', answer.said)
+        }
       } catch {
         return { kind: 'unknown' }
       }

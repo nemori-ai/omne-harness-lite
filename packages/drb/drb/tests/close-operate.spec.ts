@@ -253,6 +253,17 @@ describe('closing when the repository cannot be read', () => {
     ])
   })
 
+  it('says why the storage did not commit, and that it would refuse the same again', async () => {
+    const refused = { kind: 'rolled-back', said: 'command_limit: 9 > 8', lasting: true } as const
+    const w = world([], { over: () => ({ sleep: async () => refused }) })
+    const id = await w.make('Spring', [])
+    expect(await w.services.close.sleep(ASKER, PERSON, id)).toEqual({
+      kind: 'basis-unavailable',
+      reason: 'the DRB storage did not commit: command_limit: 9 > 8',
+      lasting: true,
+    })
+  })
+
   it('says a commit that did not happen, and one that is not known, for a close and for a sleep', async () => {
     const w = world()
     const id = await w.make('Spring', [])

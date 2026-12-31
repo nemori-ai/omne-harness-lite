@@ -1,12 +1,14 @@
 import { expect, it, vi } from 'vitest'
-import { encodeModelInvocationRef } from '@omne-harness/model-contract'
+import { decodeDispatchId, encodeModelInvocationRef } from '@omne-harness/model-contract'
+import type { TransportFact } from '@omne-harness/model-contract/provider'
+import { digest } from '../src/commands/value.ts'
 import {
   createModelCommandsCore,
   createModelObservationStorage,
   modelCommands,
 } from '../src/commands/index.ts'
 import { MemoryState } from '../src/testing/state.ts'
-import { callId, fixture, op, unbox } from './memory-fixture.ts'
+import { callId, fixture, instance, op, proof, unbox } from './memory-fixture.ts'
 
 function observed() {
   const f = fixture()
@@ -40,7 +42,15 @@ function observed() {
   const referenceOf = (call = f.admit.call, admission = f.admit.operation) =>
     unbox(encodeModelInvocationRef({ tenant: f.tenant, call, admission }))
   const current = (reference = referenceOf()) => host.references.current({ access, reference })
-  return { f, memory, commands, current, referenceOf, close: () => bridge.observations?.close() }
+  return {
+    f,
+    memory,
+    commands,
+    host,
+    current,
+    referenceOf,
+    close: () => bridge.observations?.close(),
+  }
 }
 
 it('answers current from a confirmed admit through the facts qualification alone', async () => {
@@ -100,5 +110,59 @@ it('answers current of a held record without a storage read, and reads another a
     failure: { kind: 'invalid', field: 'reference', reason: 'binding' },
   })
   expect(runs).toHaveBeenCalledTimes(1)
+  t.close()
+})
+
+it('streams the last dispatch that answered of a settled call, through a keep-alive that says something of its own: no observer has to subscribe again', async () => {
+  const t = observed()
+  const { admit } = t.f
+  unbox(await t.commands.admit({ ...admit, warmth: { until: '2999-01-01T00:00:00Z' } }))
+  const execution = unbox(
+    await t.commands.claim({
+      ...admit,
+      operation: op('claim'),
+      instance: instance(),
+      continuity: proof(admit.call),
+    }),
+  )
+  let serial = 0
+  const write = async () => ({
+    ...execution,
+    operation: op(`write-${String((serial += 1))}`),
+    expected: unbox(await t.commands.loadRecovery(admit)).state.revision,
+  })
+  const says = async (name: string, delta: string, keepAlive?: true) => {
+    const dispatch = unbox(decodeDispatchId(`mdisp_${name}`))
+    const [supplier] = admit.request.suppliers
+    unbox(
+      await t.commands.prepareDispatch({
+        ...(await write()),
+        dispatch,
+        supplier,
+        policyDecision: null,
+        ...(keepAlive === undefined ? {} : { keepAlive }),
+      }),
+    )
+    const facts: TransportFact[] = [
+      { kind: 'block-open', index: '0', mode: 'append', content: 'text' },
+      { kind: 'block-delta', index: '0', delta },
+      {
+        kind: 'ended',
+        termination: { kind: 'completed', reason: 'limit', truncation: 'output-budget' },
+      },
+    ]
+    unbox(await t.commands.openReceiveWindow({ ...(await write()), dispatch, window: name }))
+    t.f.completeWindows.add(`${admit.call}/${name}/${digest(facts)}`)
+    unbox(await t.commands.preserve({ ...(await write()), dispatch, window: name, facts }))
+    return dispatch
+  }
+  const dispatch = await says('answer', 'the answer')
+  const termination = { kind: 'completed', reason: 'limit', truncation: 'output-budget' } as const
+  unbox(await t.commands.settle({ ...(await write()), termination }))
+  t.host.attach({ execution, registration: 'one' })
+  const { current } = unbox(await t.current())
+  expect(current).toMatchObject({ dispatch })
+  await says('kept', 'said to keep it warm', true)
+  expect(unbox(await t.current()).current).toEqual(current)
   t.close()
 })

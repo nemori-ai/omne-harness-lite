@@ -153,6 +153,8 @@ function storeRefusal(
     case 'permit-expired':
     case 'permit-invalid':
       return fail({ kind: 'invalid', field: 'start', reason: answer.kind })
+    case 'rejected':
+      return fail({ kind: 'invalid', field: 'storage', reason: answer.reason })
     case 'not-ready':
     case 'unavailable':
       return storeUnavailable(answer.diagnostic)

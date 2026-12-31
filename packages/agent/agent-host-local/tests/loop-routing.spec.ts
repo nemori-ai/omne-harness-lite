@@ -175,15 +175,15 @@ describe('which loop an invoke adopts, and whether it fits the definition (Agent
     expect(asked).toEqual(['resolve reads'])
   })
 
-  it('a loop that names a tool the definition does not reference: the basis is unavailable, it says what is missing, nothing is opened', async () => {
+  it('a loop that names a tool the definition does not reference: it is refused, saying what is missing, and nothing is opened', async () => {
     const { provider, asked } = await routed({ kind: 'named', name: 'reads' }, 'checkpoint', {
       graphs: { reads },
     })
     expect(await invoke(provider)).toEqual({
       failure: {
-        kind: 'unavailable',
-        owner: 'agent-definition',
-        diagnostic:
+        kind: 'invalid',
+        field: 'loop',
+        reason:
           'the loop reads does not fit this Agent definition: the definition references no tool named read_file',
       },
     })
@@ -197,9 +197,9 @@ describe('which loop an invoke adopts, and whether it fits the definition (Agent
     })
     expect(await invoke(provider)).toMatchObject({
       failure: {
-        kind: 'unavailable',
-        owner: 'agent-definition',
-        diagnostic: expect.stringContaining('the definition does not allow the loop reads'),
+        kind: 'invalid',
+        field: 'loop',
+        reason: expect.stringContaining('the definition does not allow the loop reads'),
       },
     })
     expect(asked).toEqual(['resolve reads'])
@@ -210,7 +210,7 @@ describe('which loop an invoke adopts, and whether it fits the definition (Agent
       definition: { defaultLoop: 'reads' },
       graphs: { reads },
     })
-    expect(await invoke(provider)).toMatchObject({ failure: { owner: 'agent-definition' } })
+    expect(await invoke(provider)).toMatchObject({ failure: { kind: 'invalid', field: 'loop' } })
   })
 })
 

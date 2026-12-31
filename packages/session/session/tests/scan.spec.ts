@@ -3,6 +3,7 @@ import { fail } from '@omne-harness/operation-result'
 import type { SessionTransactionPort, WorkSnapshot } from '@omne-harness/session-contract'
 import { operationId, ordinaryInput, succeeded } from '@omne-harness/session-contract/testing'
 import type { MaintenanceHandle } from '../src/index.ts'
+import { defaultSchedulingPolicy } from '../src/policy.ts'
 import { turn } from './fixtures/control-fixture.ts'
 import { memoryBackend } from './fixtures/backends.ts'
 import { harness, TENANT_A, type Harness, type HarnessOptions } from './fixtures/harness.ts'
@@ -340,6 +341,32 @@ describe('a session whose execution record is not settled after its Run ended (S
     expect(asked).toEqual([])
     expect(bare.diagnostics()).toEqual([])
     await third.release()
+  })
+
+  it('says once that a record left open cannot be closed out, and goes on asking on every round', async () => {
+    const unansweredChecks = 3
+    const h = await service({
+      advance: true,
+      policy: { recoveryScan: { ...defaultSchedulingPolicy.recoveryScan, unansweredChecks } },
+    })
+    await h.create()
+    unsettled(h)
+    let asked = 0
+    h.drive.close = async () => {
+      asked += 1
+      return { failure: { kind: 'unavailable', diagnostic: 'the host is away' } }
+    }
+    const handle = succeeded(await h.instance.maintain(TENANT_A), 'maintain')
+    for (let round = 1; round <= unansweredChecks + 2; round += 1) {
+      await vi.waitFor(() => expect(asked).toBe(round))
+      await settle()
+      expect(h.diagnostics()).toHaveLength(round < unansweredChecks ? 0 : 1)
+      await elapse(h, PERIOD)
+    }
+    expect(h.diagnostics()).toMatchObject([
+      { owner: 'C2', step: 'close', run: null, reason: 'still-owed' },
+    ])
+    await handle.release()
   })
 
   it('diagnoses a refusal that is not transient as close and stays quiet on a transient one', async () => {

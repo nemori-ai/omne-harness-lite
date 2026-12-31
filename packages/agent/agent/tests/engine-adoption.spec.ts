@@ -36,6 +36,7 @@ const reads = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]
 const broken = { start: 'nowhere', vars: {}, nodes: {} } as unknown as LoopData
 const FILES = { capability: { category: 'tool', name: 'read_file' } }
 const AGENTS = { capability: { category: 'tool', name: 'Agents' } }
+const TOOLS = { capability: { category: 'tool', name: 'Tools' } }
 const AGENT_ENDS = ['report', 'failed', 'withdrawn', 'blocked']
 const delegating = {
   start: 'ask',
@@ -80,6 +81,7 @@ const NONE: LoopFacts = {
 }
 type Given = Awaited<ReturnType<LoopDefinitions<Principal>['facts']>>
 const UNFIT = 'the loop reads does not fit this Agent definition: '
+const refusal = (reason: string): Failure => ({ kind: 'invalid', field: 'loop', reason })
 
 type Written = Partial<Pick<AgentDefinition, 'references' | 'defaultLoop' | 'allowedLoops'>>
 
@@ -175,7 +177,7 @@ describe('the loop an opening adopts', () => {
   })
 })
 
-describe('a loop that does not fit the definition: the basis is unavailable, it says what is missing, nothing opens', () => {
+describe('a loop that does not fit the definition: it is refused, saying what is missing, and nothing opens', () => {
   it.each([
     [
       'a tool the definition does not reference',
@@ -189,18 +191,26 @@ describe('a loop that does not fit the definition: the basis is unavailable, it 
     ],
   ])('%s', async (_case, written, missing) => {
     const opening = adopting(written)
-    expect(await opening.invoke('reads')).toEqual({
-      kind: 'unavailable',
-      owner: 'agent-definition',
-      diagnostic: UNFIT + missing,
-    })
+    expect(await opening.invoke('reads')).toEqual(refusal(UNFIT + missing))
     expect(opening.adopted()).toEqual([])
   })
 
   it('the default of the definition is judged like a named loop, and the official loop is not adopted instead', async () => {
     const opening = adopting({ defaultLoop: 'reads' })
-    expect(await opening.invoke(null)).toMatchObject({ owner: 'agent-definition' })
+    expect(await opening.invoke(null)).toMatchObject({ kind: 'invalid', field: 'loop' })
     expect(opening.adopted()).toEqual([])
+  })
+
+  it('a tool `Tools` does not find now may be found later: the basis is unavailable, unless something else is missing for good', async () => {
+    const opening = adopting({ references: [TOOLS] }, succeed(NONE))
+    expect(await opening.invoke('reads')).toEqual({
+      kind: 'unavailable',
+      owner: 'agent-definition',
+      diagnostic: `${UNFIT}the definition references no tool named read_file`,
+    })
+    const scoped = adopting({ references: [TOOLS], allowedLoops: ['default'] }, succeed(NONE))
+    expect(await scoped.invoke('reads')).toMatchObject({ kind: 'invalid', field: 'loop' })
+    expect([...opening.adopted(), ...scoped.adopted()]).toEqual([])
   })
 
   it('an adoption that cannot be read is answered as it is', async () => {
@@ -230,21 +240,20 @@ describe('a graph handed in with the session, adopted by its digest (Agent SPECã
 
   it('that asks for what the definition does not give is refused as a named loop is', async () => {
     const opening = adopting({}, succeed(ANY), handed)
-    expect(await opening.invoke({ digest: 'sha256:reads' })).toEqual({
-      kind: 'unavailable',
-      owner: 'agent-definition',
-      diagnostic:
+    expect(await opening.invoke({ digest: 'sha256:reads' })).toEqual(
+      refusal(
         'the loop graph sha256:reads does not fit this Agent definition: the definition references no tool named read_file',
-    })
+      ),
+    )
     expect(opening.adopted()).toEqual([])
   })
 
   it('that does not pass the check is refused before anything opens, saying where', async () => {
     const opening = adopting({}, succeed(ANY), handed)
     expect(await opening.invoke({ digest: 'sha256:broken' })).toMatchObject({
-      kind: 'unavailable',
-      owner: 'loop-graphs',
-      diagnostic: expect.stringContaining('the graph sha256:broken does not pass its check'),
+      kind: 'invalid',
+      field: 'loop',
+      reason: expect.stringContaining('the graph sha256:broken does not pass its check'),
     })
     expect(opening.adopted()).toEqual([])
   })
@@ -264,9 +273,9 @@ describe('a graph handed in with the session, adopted by its digest (Agent SPECã
       'sha256:official': OFFICIAL_LOOP.definition.graph,
     })
     expect(await opening.invoke({ digest: 'sha256:official' })).toMatchObject({
-      kind: 'unavailable',
-      owner: 'loop-graphs',
-      diagnostic: expect.stringMatching(
+      kind: 'invalid',
+      field: 'loop',
+      reason: expect.stringMatching(
         /^the graph sha256:official does not pass its check: .*the point "\w+" is not declared \(declared: none\)$/u,
       ),
     })
@@ -283,17 +292,16 @@ describe('a graph the check does not pass', () => {
 
   it('is still held to the scope the definition writes', async () => {
     const opening = adopting({ allowedLoops: ['default'] })
-    expect(await opening.invoke('broken')).toEqual({
-      kind: 'unavailable',
-      owner: 'agent-definition',
-      diagnostic:
+    expect(await opening.invoke('broken')).toEqual(
+      refusal(
         'the loop broken does not fit this Agent definition: the definition does not allow the loop broken',
-    })
+      ),
+    )
     expect(opening.adopted()).toEqual([])
   })
 })
 
-describe('what only the moment can say: the definitions a loop dispatches to, the model kinds it calls (AG-53)', () => {
+describe('what only the moment can say: the definitions a loop dispatches to, the workflows it runs (AG-53)', () => {
   const { principal, tenant } = alice
 
   it('asks the moment, as the caller of the opening, for what the graph names and for nothing else', async () => {
@@ -312,7 +320,7 @@ describe('what only the moment can say: the definitions a loop dispatches to, th
       {
         principal,
         tenant,
-        asks: { tools: [], definitions: [], modelKinds: ['llm'], workflows: [] },
+        asks: { tools: [], definitions: [], modelKinds: [], workflows: [] },
       },
     ])
     const runs = adopting({ references: [WORKFLOWS] })
@@ -337,7 +345,6 @@ describe('what only the moment can say: the definitions a loop dispatches to, th
       'delegating',
       'no Agent definition named helper can be dispatched to now',
     ],
-    ['a model kind it has no model of now', null, 'no llm model can be chosen now'],
     [
       'a workflow definition it is not given now',
       'running',
@@ -347,14 +354,18 @@ describe('what only the moment can say: the definitions a loop dispatches to, th
     'a loop that asks for %s does not fit, says so, and nothing opens',
     async (_case, named, missing) => {
       const opening = adopting({ references: [AGENTS, WORKFLOWS] }, succeed(NONE))
-      expect(await opening.invoke(named)).toEqual({
-        kind: 'unavailable',
-        owner: 'agent-definition',
-        diagnostic: `the loop ${named ?? 'default'} does not fit this Agent definition: ${missing}`,
-      })
+      expect(await opening.invoke(named)).toEqual(
+        refusal(`the loop ${named} does not fit this Agent definition: ${missing}`),
+      )
       expect(opening.adopted()).toEqual([])
     },
   )
+
+  it('a model kind it has no model of now is no lack: the call that needs one is answered, as where one model is off', async () => {
+    const opening = adopting({}, succeed(NONE))
+    expect(await opening.invoke(null)).toEqual(BUSY)
+    expect(opening.adopted()).toEqual(['default'])
+  })
 
   it('fits once the moment gives what it names', async () => {
     const given = {
@@ -461,11 +472,9 @@ describe('a live loop does not dispatch to a live loop by a name it writes (C108
       .then(answer => ({ answer: failure(answer), opened }))
   }
   const refused = (loop: string, named: string) => ({
-    answer: {
-      kind: 'unavailable',
-      owner: 'agent-definition',
-      diagnostic: `the loop ${loop} does not fit this Agent definition: the node ask dispatches to the live loop ${named}, and a session a live loop dispatches cannot run a live loop`,
-    },
+    answer: refusal(
+      `the loop ${loop} does not fit this Agent definition: the node ask dispatches to the live loop ${named}, and a session a live loop dispatches cannot run a live loop`,
+    ),
     opened: [],
   })
 

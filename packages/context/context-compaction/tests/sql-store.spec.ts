@@ -341,6 +341,14 @@ const REFUSALS = [
     { kind: 'rejected_before_accept', reason: 'command_limit' },
     { kind: 'invalid', reason: 'command_limit' },
   ],
+  [
+    {
+      kind: 'rejected_before_accept',
+      reason: 'domain_quarantined',
+      diagnostic: 'domain_quarantined: broken until a restart',
+    },
+    { kind: 'invalid', reason: 'domain_quarantined: broken until a restart' },
+  ],
   [{ kind: 'rejected_before_accept', reason: 'queue_full' }, { kind: 'unavailable' }],
 ] as const
 

@@ -201,7 +201,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: true,
         arguments: {
           command: 'dispatch',
-          intent: 'delegate to coder',
+          intent: 'fix it',
           params: { mode: 'delegate', agent: 'coder', instruction: 'fix it' },
         },
       },
@@ -235,7 +235,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: false,
         arguments: {
           command: 'run',
-          intent: 'run workflow triage',
+          intent: 'triage',
           params: { name: 'triage', input: 'the eight items' },
         },
       },
@@ -248,7 +248,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: true,
         arguments: {
           command: 'run',
-          intent: 'run workflow triage',
+          intent: 'triage',
           params: { name: 'triage', input: 'the eight items' },
         },
       },
@@ -262,7 +262,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: false,
         arguments: {
           command: 'dispatch',
-          intent: 'delegate to coder',
+          intent: 'fix it',
           params: { mode: 'delegate', agent: 'coder', instruction: 'fix it' },
         },
       },
@@ -286,7 +286,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: false,
         arguments: {
           command: 'dispatch',
-          intent: 'delegate to coder',
+          intent: 'fix it',
           params: {
             mode: 'delegate',
             agent: 'coder',
@@ -312,7 +312,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: false,
         arguments: {
           command: 'execute',
-          intent: 'run the program of a code node',
+          intent: 'return input.n * 2',
           code: 'return input.n * 2',
           input: { n: 21 },
         },
@@ -326,7 +326,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: false,
         arguments: {
           command: 'execute',
-          intent: 'run the program of a code node',
+          intent: 'return 1',
           code: 'return 1',
         },
       },
@@ -339,7 +339,7 @@ describe('the request a call of the engine is to the driver', () => {
         detach: false,
         arguments: {
           command: 'execute',
-          intent: 'run the program of a code node',
+          intent: 'return input',
           code: 'return input',
           input: null,
         },

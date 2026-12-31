@@ -8,7 +8,7 @@ import {
   type GoalKey,
   type GoalRecord,
 } from '@omne-harness/goal-contract'
-import { done, refused, UNAVAILABLE, UNKNOWN, type Answer } from './answers.ts'
+import { done, notWritten, refused, UNAVAILABLE, UNKNOWN, type Answer } from './answers.ts'
 import { closureOf, settlesDebt, withClosure } from './closures.ts'
 import type { Decided, Rules } from './decide.ts'
 import { barredFrom } from './entrance.ts'
@@ -115,7 +115,7 @@ export function createWriting(deps: GoalsDependencies) {
     const owed = withClosure(before, next, deps.clock.now())
     const answer = await store.commit(tenant, { session: next.session, expected, next: owed })
     if (answer.kind === 'unknown') return UNKNOWN
-    if (answer.kind === 'rolled-back') return UNAVAILABLE
+    if (answer.kind === 'rolled-back') return notWritten(answer)
     if (answer.value.kind === 'stale') return 'stale'
     const { record } = answer.value
     told(tenant, next.session)

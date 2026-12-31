@@ -33,7 +33,7 @@
 | `readable` | 媒体 | 此刻读得到的输入图 |
 | `read` | 活体 | 这次物化读到的输入图；活体丢了就清空 |
 | `sentWith` | 只为检查 | 上游收到的那次提交里的输入图 |
-| `crashes`、`dropped`、`sentStale` | 只为检查 | 活体丢过几次；期限收场的那一刻上游其实已经完成；记下发出时已过最晚发出的时刻 |
+| `crashes`、`dropped`、`sentStale`、`unkept` | 只为检查 | 活体丢过几次；没问上游就以期限收场、而上游其实已经完成；记下发出时已过最晚发出的时刻；有过一次媒体暂时存不下 |
 
 ## 2. 规则
 
@@ -47,7 +47,10 @@
    - 已过期就以 `output` 失败。
    - 期限只在续收时判。过了也照问上游这一次，已有终局的照上面处理；上游还在跑，才请它取消，以 `deadline` 失败（`Deadline`）。
 5. 同步接口在应答里交出产出（`RecvSync`）。它也有期限（`SyncDeadline`），取消让传输停流（`SyncStop`）。
-6. 每份产出先存进媒体、被持有（`Store`），之后才写成块（`Seal`）。全部写成块才以完成收场（`SettleCompleted`）。地址过期就以 `output` 失败，已存的仍被持有（`OutputLost`）。
+6. 每份产出先存进媒体、被持有（`Store`），之后才写成块（`Seal`）。全部写成块才以完成收场（`SettleCompleted`）。地址过期就以 `output` 失败，已存的仍被持有（`OutputLost`）。媒体暂时存不下（`Unkept`）：
+   - 作业型接口先把这一次的产出全部存完再写块；有一份存不下，期限没过就退回续收，下次重下重存。
+   - 期限过了还存不下，以 `deadline` 失败收场，不请上游取消，句柄留给迟到结算。
+   - 同步接口以 `output` 失败。
 7. 新的活体只按耐久事实接手（`Takeover`）：
    - 没发出的照常推进，输入图重读。
    - 有句柄的接着续收。
@@ -58,7 +61,7 @@
 公平性逐个动作给，只给这几样：
 - Model 自己的步骤；
 - 宿主的接手；
-- 媒体收下：前提是媒体终究可用；
+- 媒体收下：前提是媒体终究可用。暂时存不下没有次数上限，可以一直到期限；
 - 时间过去。
 
 上游完成不完成、失败、过期，取消来不来，活体丢不丢，输入图读不读得到，都没有公平性。
@@ -72,7 +75,7 @@
 | `SealedAreHeld`、`CompletedHasStoredProducts`、`SealedStable` | 写成块的产出都已存下并被持有；完成的调用每份产出都已写成块；块与持有不会被抹掉 | MD-64 |
 | `CompletedOnlyIfUpstreamDone`、`InterruptedHonest` | 上游没说完成就不以完成收场；被中断只在没发出或上游确认停下时成立 | MD-65 |
 | `Settles` | 每次调用终究收场；上游永不答复、活体丢有限次时也成立 | MD-66 |
-| `DeadlineKeepsFinished` | 上游已完成的作业不被期限丢掉 | — |
+| `DeadlineKeepsFinished`、`JobOutputLostOnlyExpired` | 上游已完成的作业不被期限丢掉；作业型接口的产出只因地址过期而取不回，暂时存不下不算 | 规格「生成调用」产出一条 |
 | `MaterialFailedUnsent`、`SentWithAllInputs` | 输入图读不到的调用没有发出过；上游收到的提交带着全部输入图 | MD-76 |
 | `UploadedBeforeSubmit` | 要上传的媒体都在上游存放里之后才提交 | 规格「生成调用」上传一条 |
 | `DeadlineFromSend` | 调用还没收场、也没发出时，上游作业的期限没有过 | 规格「生成调用」期限从发送点起算一条 |
@@ -102,13 +105,16 @@
 | `deadline-from-prepare` | 上游作业的期限从准备起走，排队也吃掉它 | `DeadlineFromSend` 红 |
 | `send-stale` | 过了最晚发出的时刻照样发出 | `SentFresh` 红 |
 | `unsent-after-send` | 已经发出了，还以没有发出收场 | `UnsentHonest` 红 |
-| 十四份 `*-reachable` | 没有。各带一条「永远不会」 | 那一条红，说明对应的状态到得了 |
+| `unkept-fails` | 作业型接口暂时存不下就以 `output` 失败收场 | `JobOutputLostOnlyExpired` 红 |
+| `unkept-outlives-deadline` | 期限过了还存不下，仍退回续收 | `Settles` 红 |
+| `*-reachable` | 没有。各带一条「永远不会」 | 那一条红，说明对应的状态到得了 |
 
 `*-reachable` 盖住的状态：
 - 完成：作业型与同步接口各一次；活体丢过之后凭句柄完成；取消了而上游照样完成。
 - 作业提交之后被中断。
 - 四种失败：`output`、`deadline`、`runtime`，以及过了最晚发出的时刻而没有发出的 `unsent`。
 - 部分产出已存下之后失败。
+- 有过暂时存不下，之后完成；以及期限收场之后由迟到结算存下。
 - 输入图读不到而失败；带输入图、活体丢过之后完成。
 - 上传了而没有提交就收场；带上传、活体丢过之后完成。
 
@@ -125,7 +131,8 @@
 | `StaleBeforeSend` | 发送边界在取资源之前、启动之前各读一次时钟，过了 `sendBy` 就不启动，发出记成 `not-sent`，以 `upstream-unavailable` 失败收场，诊断 `send-deadline` |
 | `RecvSubmitted` | 传输事实 `submitted` 经 `preserve` 写下 |
 | `Follow`、`Deadline` | 驱动的续收阶段与发送边界的 `follow` |
-| `Store`、`Seal` | 驱动收到 `product` 先调 `ModelProductStore.store`，再交出 `block-seal` |
+| `Store`、`Seal` | 传输交来 `product`，先调 `ModelProductStore.store`，再交出 `block-seal`；作业型接口的 `follow` 把这一次的产出全部存完才答完成 |
+| `Unkept` | `follow` 答 `unkept`：驱动按间隔表隔更久再问，期限过了以 `job-deadline` 收场；迟到结算照等 |
 | `SettleCompleted`、`OutputLost` | 收场；成因 `output-unavailable` |
 | `Takeover` | 驱动接手的规则 |
 | `UpCancelled`、`SyncStop` | 发送边界的 `cancelJob`；同步接口的停流 |

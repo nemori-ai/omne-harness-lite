@@ -139,7 +139,7 @@ export type PendingCall = PendingCommon &
     | Readonly<{
         kind: 'model'
         reference: M.ModelInvocationRef
-        purpose: ModelPurpose | 'live'
+        purpose: ModelPurpose | 'live' | 'named'
       }>
     | (Readonly<{
         kind: 'tool'

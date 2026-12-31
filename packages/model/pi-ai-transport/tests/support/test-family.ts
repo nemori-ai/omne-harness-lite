@@ -192,6 +192,7 @@ function binding(supplier: Supplier, probe: FamilyProbe): PiChatBinding {
             requestBytes: '0',
           },
           diagnostics: probe.encodeDiagnostics,
+          systemMessages: 0,
           replayPrefix: 'h:test.s:test.t:test.p:test',
           carried: probe.carried,
         },

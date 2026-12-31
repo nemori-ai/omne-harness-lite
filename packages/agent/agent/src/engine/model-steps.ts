@@ -225,7 +225,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       [call, attempt],
       target.action,
       ready.source,
-      target.named === 'live' ? 'live' : 'main',
+      target.named,
     )
     const effect = { action: target.action, pending, authority: advance }
     this.asking(call).request = request

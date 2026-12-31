@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs every CallEnds configuration with the pinned TLC and judges each result.
 
-The positive configuration must exit 0 with a completed search. A liveness control must exit 13
+The positive configuration and the one with unreadable rows must exit 0 with a completed search. A liveness control must exit 13
 with the temporal properties violated and no invariant violated. A safety control must exit 12
 with exactly its named invariant violated; the reachability witness is one of those. Logs, state directories and a
 summary with the model/config digests go to --out, never into this directory.
@@ -10,11 +10,12 @@ import argparse, hashlib, json, os, pathlib, re, subprocess, time
 ROOT = pathlib.Path(__file__).resolve().parent
 MODULE = 'CallEnds'
 JAR_SHA256 = '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'
-CASES = [('positive', None), ('drive-ends-on-refusal', 'liveness'), ('terminal-refusable', 'liveness'), ('no-rewake', 'liveness'),
+CASES = [('positive', None), ('unreadable', None), ('drive-ends-on-refusal', 'liveness'), ('terminal-refusable', 'liveness'), ('no-rewake', 'liveness'),
          ('policy-fail-stuck', 'liveness'), ('control-blocks-settle', 'liveness'), ('resend-no-wake', 'liveness'),
          ('resend-keeps-state', 'safety:ResendCarriesNoUnaccepted'), ('resend-reachable', 'safety:NeverResends'),
          ('scan-skips-unsettled', 'liveness'), ('resend-after-lost', 'safety:NoDispatchAfterLost'),
-         ('lost-reachable', 'safety:NeverLost')]
+         ('lost-reachable', 'safety:NeverLost'), ('unreadable-rewakes', 'liveness'), ('unreadable-untold', 'liveness'),
+         ('throws-forever', 'liveness')]
 parser = argparse.ArgumentParser()
 parser.add_argument('--case')
 parser.add_argument('--jar', default=os.environ.get('TLA2TOOLS_JAR'))

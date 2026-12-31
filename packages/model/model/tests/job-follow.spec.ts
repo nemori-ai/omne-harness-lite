@@ -255,6 +255,85 @@ describe('a generation job followed past its deadline', () => {
   })
 })
 
+describe('a job whose products media cannot keep now', () => {
+  const quiet = () => new Promise(done => setImmediate(done))
+  const UNKEPT = { kind: 'unkept', diagnostic: 'media-down' } as const
+  const following = async (f: ReturnType<typeof runtimeFixture>, deadlineMs: string) => {
+    unbox(await f.provider.runtime.calls.admit(generation(f, deadlineMs)))
+    await f.start(f.admit.call)
+    f.channel(f.admit.call).push([SUBMITTED])
+    f.channel(f.admit.call).finish()
+    await eventually(() => f.controls.clock.pending() >= 1)
+  }
+  const asksAt = async (f: ReturnType<typeof runtimeFixture>, ms: number) => {
+    f.controls.clock.advanceTo(new Date(Date.parse('2026-10-19T00:00:00.000Z') + ms).toISOString())
+    await quiet()
+    return f.jobAsks.length
+  }
+
+  it('does not end: it is taken again, and completes the call once media keeps them, from one submission', async () => {
+    const f = runtimeFixture()
+    try {
+      await following(f, '600000')
+      f.jobAnswers.push(UNKEPT, { kind: 'finished', facts: finished() })
+      expect(await asksAt(f, 1000)).toBe(1)
+      expect(f.results.has(f.admit.call)).toBe(false)
+      await asksAt(f, 2000)
+      await eventually(() => f.results.has(f.admit.call))
+      expect(await settled(f)).toMatchObject({
+        phase: 'settled',
+        settlement: { termination: { kind: 'completed' } },
+      })
+      expect(f.channel(f.admit.call).starts).toBe(1)
+      expect(f.cancels).toEqual([])
+    } finally {
+      await f.dispose()
+    }
+  })
+
+  it('is taken again after pauses that grow, and grow anew once the upstream said anything else', async () => {
+    const f = runtimeFixture()
+    try {
+      await following(f, '600000')
+      f.jobAnswers.push(UNKEPT, UNKEPT, UNKEPT, UNKEPT, { kind: 'running' }, UNKEPT)
+      const asked: number[] = []
+      for (let second = 1; second <= 70; second += 1) {
+        const before = f.jobAsks.length
+        const after = await asksAt(f, second * 1000)
+        for (let more = before; more < after; more += 1) asked.push(second)
+      }
+      f.jobAnswers.push({ kind: 'finished', facts: finished() })
+      await asksAt(f, 71_000)
+      await eventually(() => f.results.has(f.admit.call))
+      // One look a second after the submission; then 1, 5, 30 and 30 s; the running job 1 s later, and 1 s anew.
+      expect(asked.slice(0, 7)).toEqual([1, 2, 7, 37, 67, 68, 69])
+    } finally {
+      await f.dispose()
+    }
+  })
+
+  it('is looked at no later than just past its deadline, ends the call there, and asks the upstream to stop nothing', async () => {
+    const f = runtimeFixture()
+    try {
+      await following(f, '9000')
+      f.jobAnswers.push(UNKEPT, UNKEPT, UNKEPT, UNKEPT)
+      for (const second of [1, 2, 7]) await asksAt(f, second * 1000)
+      expect(f.jobAsks).toHaveLength(3)
+      expect(await asksAt(f, 8999)).toBe(3)
+      await asksAt(f, 9100)
+      await eventually(() => f.results.has(f.admit.call))
+      expect(f.jobAsks).toHaveLength(4)
+      expect(f.cancels).toEqual([])
+      expect(await settled(f)).toMatchObject({
+        phase: 'settled',
+        settlement: { termination: { kind: 'failed', fault: { diagnostic: 'job-deadline' } } },
+      })
+    } finally {
+      await f.dispose()
+    }
+  })
+})
+
 describe('the deadline of a generation, counted from its send', () => {
   it('does not run while the send waits in the host: a job sent late is followed past the span from its admission', async () => {
     const f = runtimeFixture()

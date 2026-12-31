@@ -319,6 +319,7 @@ function optionsOf(scene: Scene, over: Partial<ModelSendStagePluginOptions> = {}
     network: { maxConnections: 2, idleConnectionTimeoutMs: 1_000 },
     routes: ROUTES,
     transportLimits: TRANSPORT_LIMITS,
+    prepareAttempts: 3,
     preparation: { maxCitedCalls: 8, supplierOf: factorySupplier<unknown>() },
     materialization: {
       execution: () => ({ ok: { owner: 'host', subject: 'legacy-channel', revision: '1' } }),

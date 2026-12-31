@@ -178,3 +178,69 @@ describe('监督者的超时强停', () => {
     expect(said.some(line => line.includes('it is killed'))).toBe(false)
   })
 })
+
+describe('认出子进程已经在接请求', () => {
+  const RECORD = { kind: 'startup-result', accepting: true }
+  const STARTUP = `${JSON.stringify({ ...RECORD, rows: 'x'.repeat(2880) })}\n`
+  const NEXT = `${JSON.stringify({ kind: 'row-edges', edges: 'y'.repeat(1860) })}\n`
+
+  /** What the supervisor told the pointer, and what it passed on, of a child that wrote these chunks. */
+  async function heardOf(chunks: readonly string[]) {
+    const told: string[] = []
+    const passed: string[] = []
+    const settled = Promise.withResolvers<void>()
+    let stop: (reason: string) => void = () => {}
+    const result = runSupervisor(supervisePlan(['--stable-ms', '1']), {
+      start() {
+        const stdout = Object.assign(new EventEmitter(), { setEncoding: () => stdout })
+        const stdin = { end: () => queueMicrotask(() => child.emit('exit', 0, null)) }
+        const child = Object.assign(new EventEmitter(), { pid: 1, stdout, stdin })
+        queueMicrotask(() => {
+          for (const chunk of chunks) stdout.emit('data', chunk)
+        })
+        return child as unknown as ChildProcess
+      },
+      stdout: chunk => passed.push(chunk),
+      stderr: () => {},
+      onStop(handler) {
+        stop = handler
+        return () => {}
+      },
+      versions: {
+        current: () => 'a',
+        tell: (_started, kind) => {
+          told.push(kind)
+          settled.resolve()
+          return { outcome: 'moved', pointer: null }
+        },
+      },
+    })
+    await Promise.race([settled.promise, new Promise(resolve => setTimeout(resolve, 300))])
+    stop('the case is over')
+    await result
+    return { told, passed }
+  }
+
+  it.each([
+    ['后一行分开到', [STARTUP, NEXT]],
+    ['后一行并在同一块里', [STARTUP + NEXT]],
+    ['前面还有别的行', [NEXT + STARTUP + NEXT]],
+    [
+      '这一行自己很长',
+      [`${JSON.stringify({ kind: RECORD.kind, rows: 'x'.repeat(9000), accepting: true })}\n`],
+    ],
+    ['切口落在 kind 中间', [STARTUP.slice(0, 5), STARTUP.slice(5, 12), STARTUP.slice(12), NEXT]],
+  ])('%s，都记成站稳，原样转出', async (_name, chunks) => {
+    const { told, passed } = await heardOf(chunks)
+    expect(told).toEqual(['settled'])
+    expect(passed).toEqual(chunks)
+  })
+
+  it('一直不换行的输出只留到上限：丢掉那一行余下的，从下一行接着认', async () => {
+    const endless = 'z'.repeat(1 << 20)
+    const { told, passed } = await heardOf([endless, STARTUP.trimEnd(), '\n', STARTUP])
+    expect(told).toEqual(['settled'])
+    expect(passed.join('')).toHaveLength(endless.length + 2 * STARTUP.length)
+    expect((await heardOf([endless, STARTUP])).told).toEqual([])
+  })
+})

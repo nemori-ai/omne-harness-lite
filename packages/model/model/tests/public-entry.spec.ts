@@ -24,6 +24,7 @@ it('the public entry exports standalone execution and runtime construction', () 
       'warmthOf',
       'executeModel',
       'routeRetryPolicies',
+      'keepingProducts',
       'storingProducts',
       'verifyRetryDecision',
       'withoutProducts',

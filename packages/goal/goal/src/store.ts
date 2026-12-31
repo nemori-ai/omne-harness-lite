@@ -1,10 +1,12 @@
 import type { GoalKey, GoalRecord, JudgeModel } from '@omne-harness/goal-contract'
 import type { CommitCommand, CommitResult } from './txn.ts'
 
-/** `rolled-back`: nothing was written. `unknown`: written or not, nobody can tell. */
+export type NotWritten = Readonly<{ kind: 'rolled-back'; said?: string; lasting?: boolean }>
+
+/** What a commit answered. `unknown`: it is not known whether the facts were written. `lasting`: the store would refuse the same write again. */
 export type StoreAnswer<T> =
   | Readonly<{ kind: 'committed'; value: T }>
-  | Readonly<{ kind: 'rolled-back' }>
+  | NotWritten
   | Readonly<{ kind: 'unknown' }>
 export type StoreRead<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind: 'unavailable' }>
 

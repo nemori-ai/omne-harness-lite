@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { MediaIndex, PortFailure } from '@omne-harness/media-contract'
 import { fail, type Outcome } from '@omne-harness/operation-result'
-import type { JsonValue, SqlStorage } from '@omne-harness/sql-contract'
+import { readAnswer, soleReply, type JsonValue, type SqlStorage } from '@omne-harness/sql-contract'
 import { HANDLER, PARTICIPANT, PROTOCOL, type ReadRequest, type ScriptName } from './schema.ts'
 
 /** Where one tenant's media metadata is stored, and under which storage combination. */
@@ -44,9 +44,12 @@ export function createSqlMediaIndex(options: MediaSqlOptions): MediaIndex {
         manifestDigest,
         commands: [{ participant: PARTICIPANT, facts: { script, command: json(command) } }],
       })
-      if (result.kind === 'unknown') return unknown(`media.${script} has no known result`)
-      if (result.kind !== 'committed') return unavailable(`media.${script} ${result.kind}`)
-      return result.responses[0].reply.response as Outcome<T, PortFailure>
+      const answer = soleReply(result)
+      if (answer.kind === 'replied') return answer.response as Outcome<T, PortFailure>
+      if (answer.kind === 'unknown')
+        return unknown(`media.${script} has no known result: ${answer.said}`)
+      const again = answer.lasting ? ', and would not be the next time' : ''
+      return unavailable(`media.${script} was not written${again}: ${answer.said}`)
     } catch (error) {
       return unknown(String(error))
     }
@@ -64,9 +67,12 @@ export function createSqlMediaIndex(options: MediaSqlOptions): MediaIndex {
         requestKey,
         input: json(request),
       })
-      if (result.kind !== 'read' || result.requestKey !== requestKey)
-        return unavailable(`media.${request.read} ${result.kind}`)
-      return result.output as Outcome<T, PortFailure>
+      const answer = readAnswer(result)
+      if (answer.kind !== 'read')
+        return unavailable(`media.${request.read} was not read: ${answer.said}`)
+      if (answer.requestKey !== requestKey)
+        return unavailable(`media.${request.read} was answered for another request`)
+      return answer.output as Outcome<T, PortFailure>
     } catch (error) {
       return unavailable(String(error))
     }

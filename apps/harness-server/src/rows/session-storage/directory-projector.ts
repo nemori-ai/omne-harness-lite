@@ -4,7 +4,7 @@ import type {
   SessionDirectoryOperation,
 } from '@omne-harness/session-storage-sql'
 import { SESSION_DIRECTORY } from '@omne-harness/session-storage-sql'
-import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
+import { commitAnswer, type SqlStorage, type TenantDomainLookup } from '@omne-harness/sql-contract'
 
 // The tenant's view follows the rounds of a session, not its commits: what the view already holds
 // is not written, and a row that only moved what every commit moves waits for one that matters.
@@ -119,9 +119,11 @@ async function attempt(
     manifestDigest: options.combination.manifestDigest,
     commands: [{ participant: SESSION_DIRECTORY, facts: { kind: 'projection', ops } }],
   })
-  if (result.kind === 'committed') return 'landed'
-  if (result.kind === 'unknown') return 'again'
-  options.warn(`session directory: the projection commit did not land (${result.kind})`)
+  const answer = commitAnswer(result)
+  if (answer.kind === 'unknown') return 'again'
+  if (answer.kind === 'settled' && answer.receipt.kind === 'committed') return 'landed'
+  const why = answer.kind === 'settled' ? answer.receipt.kind : answer.said
+  options.warn(`session directory: the projection commit did not land (${why})`)
   return 'dropped'
 }
 

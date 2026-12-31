@@ -433,12 +433,16 @@ function toldFailure(request: FixedToolRequest, failure: CallFailure): ProgramCa
   return programFailureOf(failure, callFailureText(subjectOf(request), failure))
 }
 
+const NOT_STORED = 'the store does not take it'
+
 const unkeptResult = (request: FixedToolRequest, reason: string) =>
   toldFailure(request, {
     kind: 'ungiven',
-    why: TOO_LARGE.test(reason)
-      ? `it is larger than one result may be (${reason})`
-      : `it does not fit what the tool declares (${reason})`,
+    why: reason.startsWith(NOT_STORED)
+      ? reason
+      : TOO_LARGE.test(reason)
+        ? `it is larger than one result may be (${reason})`
+        : `it does not fit what the tool declares (${reason})`,
     read: null,
   })
 
@@ -471,7 +475,10 @@ function isResultRefusal(
 }
 
 function refusalText(failure: Extract<ToolFailure, { kind: 'invalid' | 'unsupported' }>): string {
-  return failure.kind === 'invalid' ? `${failure.field}: ${failure.reason}` : failure.reason
+  if (failure.kind === 'unsupported') return failure.reason
+  return failure.field === 'storage'
+    ? `${NOT_STORED} (${failure.reason})`
+    : `${failure.field}: ${failure.reason}`
 }
 
 function savedArguments(author: ToolOperationSlot['author'], request: FixedToolRequest) {

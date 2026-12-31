@@ -306,7 +306,7 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
       const answer = await kept.handle.input.submit({ ...mutation, value: value.ok })
       return 'ok' in answer
         ? succeed(receiptOf(answer.ok))
-        : this.agentFailure('submit', answer.failure)
+        : this.driveFailure('submit', answer.failure)
     })
 
   readonly resume: AgentDrivePort['resume'] = input =>
@@ -664,7 +664,7 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
       : this.driveFailure(operation, retried.failure)
   }
 
-  private driveFailure(operation: 'invoke' | 'resume', failure: Failure): Drive<never> {
+  private driveFailure(operation: 'invoke' | 'submit' | 'resume', failure: Failure): Drive<never> {
     if (failure.kind === 'unsupported')
       return fail({ kind: 'refused', failure: 'unsupported', field: null, reason: null })
     if (failure.kind === 'invalid' && admissionRecord(failure) === null)
@@ -703,15 +703,7 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
       case 'invalid': {
         const rejected = admissionRecord(failure)
         if (rejected !== null) return fail({ kind: 'invalid', reason: failure.reason, ...rejected })
-        if (failure.field !== 'value')
-          return this.defect(
-            operation,
-            `Agent answered invalid ${failure.field}: ${failure.reason}`,
-          )
-        this.scope
-          .logger(LOGGER)
-          .error(`${operation}: Agent invalid value: ${failure.reason} 未带拒收证据（NP-12）`)
-        return unavailable(`Agent invalid value: ${failure.reason} 未带拒收证据（NP-12）`)
+        return this.defect(operation, `Agent answered invalid ${failure.field}: ${failure.reason}`)
       }
       case 'unavailable':
         return unavailable(`${failure.owner}: ${failure.diagnostic}`)

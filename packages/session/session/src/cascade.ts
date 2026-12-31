@@ -64,5 +64,5 @@ export function cascadeTasks<P>(
   return (parent, snapshot) =>
     snapshot.tasks
       .filter((task): task is Task => task.kind === 'cascade' && task.state !== 'denied')
-      .map(task => ({ key: `cascade\u0000${task.childOperation}`, step: () => ask(parent, task) }))
+      .map(task => ({ key: `cascade ${task.childOperation}`, step: () => ask(parent, task) }))
 }

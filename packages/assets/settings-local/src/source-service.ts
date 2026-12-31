@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { SettingsFailure } from '@omne-harness/settings'
-import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
+import { commitAnswer, type DomainRef, type SqlStorage } from '@omne-harness/sql-contract'
 import { accessGrantSchema, domainSchema, failureSchema } from './schema.ts'
 import type { SettingsSqlAccessGrant } from './types.ts'
 import type { PreparationRegistration } from './preparation-types.ts'
@@ -26,6 +26,7 @@ import {
   type SettingsSourceDestination,
   type sourceServiceReadSchema,
 } from './source-service-schema.ts'
+import { notTaken, readOutput, StoreNotTaken, storeUnavailable } from './storage-answers.ts'
 import { equal, json, withinBudget } from './encoding.ts'
 type Receipt = z.infer<typeof sourceCustodyReceiptSchema>
 type Reply = Receipt | SettingsFailure
@@ -45,6 +46,8 @@ const failure = (reason: SettingsFailure['reason']): SettingsFailure => ({
   kind: 'rejected',
   reason,
 })
+const unavailableFor = (error: unknown): SettingsFailure =>
+  error instanceof StoreNotTaken ? error.failure : failure('unavailable')
 function observation(raw: unknown): Reply {
   const result = sourceReservationObservationSchema.parse(raw)
   switch (result.kind) {
@@ -76,7 +79,7 @@ export function createSettingsSourceReservations<Context>(input: SettingsSourceO
   let closing: Promise<void> | undefined
   function run<T>(task: () => Promise<T>): Promise<T | SettingsFailure> {
     if (closing) return Promise.resolve(failure('closing'))
-    const pending = task().catch(() => failure('unavailable'))
+    const pending = task().catch(unavailableFor)
     active.add(pending)
     void pending.then(() => active.delete(pending))
     return pending
@@ -94,8 +97,7 @@ export function createSettingsSourceReservations<Context>(input: SettingsSourceO
       requestKey: randomUUID(),
       input: json(request),
     })
-    if (result.kind !== 'read') throw new Error('Settings source read unavailable')
-    return result.output
+    return readOutput(result)
   }
   async function write(
     facts:
@@ -121,10 +123,14 @@ export function createSettingsSourceReservations<Context>(input: SettingsSourceO
             : { kind: facts.kind, settlement: json(facts.settlement) },
       })),
     })
-    if (result.kind !== 'committed') return failure('unavailable')
+    // A reservation or its settlement is found again by its request, so one not known to stand is written again.
+    const answer = commitAnswer(result)
+    if (answer.kind === 'not-done') return notTaken(answer)
+    if (answer.kind === 'unknown') return storeUnavailable(answer.said)
+    if (answer.receipt.kind !== 'committed') return storeUnavailable('the write was rolled back')
     return observation(
-      result.responses.find(response => response.participant === SOURCE_RETENTION_OWNER)?.reply
-        .response,
+      answer.receipt.responses.find(response => response.participant === SOURCE_RETENTION_OWNER)
+        ?.reply.response,
     )
   }
   async function reserve(context: Context, request: SourceRequest): Promise<Reply> {
@@ -164,7 +170,7 @@ export function createSettingsSourceReservations<Context>(input: SettingsSourceO
     for (const item of page.items) {
       if (request.kind === 'source-holds' && !equal(item.request.source, request.source))
         throw new Error('Settings source recovery scope mismatch')
-      const result = await settle(item.request).catch(() => failure('unavailable'))
+      const result = await settle(item.request).catch(unavailableFor)
       items.push({ request: item.request, result })
     }
     return { kind: 'recovered' as const, items, after: page.after }

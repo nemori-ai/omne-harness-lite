@@ -5,6 +5,7 @@ import {
   type PrincipalVerifier,
   type Qualification,
   type StandingBinding,
+  type StandingReservation,
   type StandingReservations,
   type TenantStandingSource,
 } from '@omne-harness/identity'
@@ -16,12 +17,21 @@ import {
   type HitlReadFailure,
   type OperationRef,
 } from '@omne-harness/human-intervention'
-import type { CommitResultV2, FactCommandV2 } from '@omne-harness/sql-contract'
+import {
+  commitAnswer,
+  requestIsRefused,
+  type CommitResultV2,
+  type FactCommandV2,
+} from '@omne-harness/sql-contract'
 import { canonical, digest, operationKey } from './encoding.ts'
 import { IndependentCommandSchema, type IndependentCommand } from './independent-schema.ts'
 import { independentControlCommands } from './commands.ts'
 import { createHitlSqlOperations, type HitlSqlOperationInspection } from './operations.ts'
-import { createHitlSqlTerminals, type HitlSqlTerminalOptions } from './terminals.ts'
+import {
+  createHitlSqlTerminals,
+  storageUnavailable,
+  type HitlSqlTerminalOptions,
+} from './terminals.ts'
 import { HitlSqlBindingSchema, type HitlSqlBinding } from './terminal-schema.ts'
 
 export type IdentityHitlCommand = Exclude<IndependentCommand, { kind: 'prepare' }>
@@ -51,10 +61,13 @@ type WriteResult =
 function operation(input: IdentityHitlCommand): OperationRef {
   return input.kind === 'request' ? input.input.command.operation : input.command.operation
 }
-function outcome(found: HitlSqlOperationInspection): WriteResult {
+/** What came of a command the storage took: while that cannot be read, nobody knows, which is not the same as not made. */
+function sentOutcome(found: HitlSqlOperationInspection, operationRef: OperationRef): WriteResult {
   switch (found.kind) {
     case 'committed':
       return found.result
+    case 'unavailable':
+      return { kind: 'unknown', operationRef }
     case 'not-committed':
       return { kind: 'conflict', operationRef: found.operationRef, reason: 'operation-sealed' }
     default:
@@ -71,6 +84,15 @@ function guardRejected(
   return stopping?.reply.kind === 'conflict' &&
     guards.some(guard => guard.participant === stopping.participant)
     ? { kind: 'conflict', operationRef, reason: 'guard-rejected' }
+    : undefined
+}
+type HitlSqlOperations = ReturnType<typeof createHitlSqlOperations>
+type UntakenCommand = Readonly<{ said: string; comesAgain: boolean }>
+/** A command the storage refused before it took it: nothing of it was written. */
+function untakenCommand(result: CommitResultV2): UntakenCommand | undefined {
+  const answer = commitAnswer(result)
+  return answer.kind === 'not-done' && answer.reason !== 'identity_conflict'
+    ? { said: answer.said, comesAgain: !requestIsRefused(answer.reason) }
     : undefined
 }
 function tenantReference(principal: ActingForTenantPrincipal, options: IdentityHitlOptions) {
@@ -109,6 +131,43 @@ function qualification(options: IdentityHitlOptions) {
       return { kind: 'unavailable', reason: 'identity-read' }
     }
   }
+}
+
+async function commitHeld(
+  {
+    options,
+    operations,
+  }: Readonly<{ options: IdentityHitlOptions; operations: HitlSqlOperations }>,
+  command: IdentityHitlCommand,
+  binding: HitlSqlBinding,
+  reservation: StandingReservation,
+  guards: readonly FactCommandV2[],
+): Promise<WriteResult> {
+  const { operationRef } = binding
+  let committed: CommitResultV2
+  let untaken: UntakenCommand | undefined
+  try {
+    committed = await options.storage.commit({
+      identity: {
+        ...options.domain,
+        operation: 'hitl.command',
+        protocolVersion: '2',
+        operationKey: operationKey(operationRef),
+      },
+      combinationVersion: options.combinationVersion,
+      manifestDigest: options.manifestDigest,
+      commands: [...independentControlCommands(command), ...guards],
+    })
+    untaken = untakenCommand(committed)
+  } finally {
+    // Settling seals the command for good: one the storage may still take keeps its reservation.
+    if (!untaken?.comesAgain) await options.identity.reservations.settle(reservation)
+  }
+  if (untaken !== undefined) return storageUnavailable(untaken.said)
+  return (
+    guardRejected(committed, guards, operationRef) ??
+    sentOutcome(await operations.inspect(binding), operationRef)
+  )
 }
 
 export function createIdentityQualifiedHitl(input: IdentityHitlOptions) {
@@ -152,12 +211,12 @@ export function createIdentityQualifiedHitl(input: IdentityHitlOptions) {
       operationRef,
       inputDigest: digest(command.kind === 'request' ? command.input : command),
     }
-    const unknown = { kind: 'unknown', operationRef } as const
     const terminal = await terminals.inspect(binding)
     if (terminal.kind === 'conflict')
       return { kind: 'conflict', operationRef, reason: 'operation-binding' }
-    if (terminal.kind === 'unavailable') return unknown
-    if (terminal.kind === 'terminal') return outcome(await operations.inspect(binding))
+    if (terminal.kind === 'unavailable') return terminal
+    if (terminal.kind === 'terminal')
+      return sentOutcome(await operations.inspect(binding), operationRef)
     return reserveAndCommit(command, binding, authorized.principal, guards)
   }
   async function reserveAndCommit(
@@ -167,7 +226,6 @@ export function createIdentityQualifiedHitl(input: IdentityHitlOptions) {
     guards: readonly FactCommandV2[],
   ): Promise<WriteResult> {
     const operationRef = binding.operationRef
-    const unknown = { kind: 'unknown', operationRef } as const
     const standing: StandingBinding = {
       version: 'standing/1',
       owner: 'human-intervention',
@@ -191,31 +249,17 @@ export function createIdentityQualifiedHitl(input: IdentityHitlOptions) {
       case 'operation-conflict':
         return { kind: 'conflict', operationRef, reason: 'operation-binding' }
       case 'unavailable':
-        return unknown
+        return { kind: 'unavailable', reason: `identity: ${reservation.diagnostic}` }
       case 'terminal':
-        return outcome(await operations.inspect(binding))
-      case 'held': {
-        let committed: CommitResultV2
-        try {
-          committed = await options.storage.commit({
-            identity: {
-              ...options.domain,
-              operation: 'hitl.command',
-              protocolVersion: '2',
-              operationKey: operationKey(operationRef),
-            },
-            combinationVersion: options.combinationVersion,
-            manifestDigest: options.manifestDigest,
-            commands: [...independentControlCommands(command), ...guards],
-          })
-        } finally {
-          await options.identity.reservations.settle(reservation.reservation)
-        }
-        return (
-          guardRejected(committed, guards, operationRef) ??
-          outcome(await operations.inspect(binding))
+        return sentOutcome(await operations.inspect(binding), operationRef)
+      case 'held':
+        return commitHeld(
+          { options, operations },
+          command,
+          binding,
+          reservation.reservation,
+          guards,
         )
-      }
     }
   }
   return {

@@ -110,7 +110,7 @@ function viewOf(item: PoolItem): HumanInterventionCardItem {
 }
 
 type Settled = Extract<SubmitResult, { kind: 'decided' | 'already-decided' | 'invalidated' }>
-type SettledAnswer = Extract<Answer<'submit-reply'>, { outcome: 'succeeded' }>
+type SettledAnswer = Extract<Answer<'query-submit-reply'>, { outcome: 'succeeded' }>
 
 function settledAnswer(result: Settled): SettledAnswer {
   switch (result.kind) {
@@ -137,10 +137,11 @@ function settledAnswer(result: Settled): SettledAnswer {
 const settled = (result: SubmitResult): result is Settled =>
   result.kind === 'decided' || result.kind === 'already-decided' || result.kind === 'invalidated'
 
-const replyAnswer = (result: SubmitResult): Answer<'submit-reply'> =>
+const replyAnswer = (result: SubmitResult): Answer<'query-submit-reply'> =>
   settled(result) ? settledAnswer(result) : failure(result)
 
-function formAnswer(result: CommandResult<'submitReply'>): Answer<'submit-form'> {
+/** What a submission is told, of a reply or of a form: refused as invalid, with why. */
+function submissionAnswer(result: CommandResult<'submitReply'>): Answer<'submit-form'> {
   if (result.kind === 'unknown') return UNKNOWN
   if (settled(result)) return settledAnswer(result)
   if (result.kind === 'invalid-input')
@@ -269,13 +270,13 @@ export function createHitlContribution(
         const admitted = await admit(call.principal, body.tenant)
         if ('outcome' in admitted) return admitted
         const { principal, faces } = admitted
-        let result
         try {
-          result = await faces.commands.submitReply(principal, commandOf(body, admitted))
+          return submissionAnswer(
+            await faces.commands.submitReply(principal, commandOf(body, admitted)),
+          )
         } catch {
           return UNKNOWN
         }
-        return result.kind === 'unknown' ? UNKNOWN : replyAnswer(result)
       },
       async 'query-submit-reply'(call, body) {
         const admitted = await admit(call.principal, body.tenant)
@@ -287,7 +288,7 @@ export function createHitlContribution(
         const { fields, secretFields, remember } = body
         const command = { ...addressed(body, admitted), fields, secretFields, remember }
         try {
-          return formAnswer(
+          return submissionAnswer(
             await admitted.faces.forms.submitForm(
               admitted.principal,
               command as unknown as SubmitForm,

@@ -54,6 +54,8 @@ export type DriveWorld = Readonly<{
   member?: () => ReturnType<typeof output>
   waiting?: readonly string[]
   controls?: readonly unknown[]
+  /** Answers a commit `changed` where another writer moved the record first, or where the record stands as it was. */
+  refuses?: (commit: LoopJournalCommit<Principal>) => 'moved' | 'still' | null
 }>
 
 /** A drive of the official loop over a record that takes its commits; a veto fed back, or a wait, stops it there. */
@@ -62,15 +64,28 @@ export function driveOver({
   member = () => output({ kind: 'veto', reason: 'the work is not done' }),
   waiting = [],
   controls = [],
+  refuses = () => null,
 }: DriveWorld) {
   const entries = [...before]
+  const submitted: string[] = []
+  let moves = 0
   const stop = new AbortController()
   const written: LoopRecordEntry[] = []
   const read = () =>
-    ({ revision: String(entries.length), entries: [...entries], controls, effects: [] }) as never
+    ({
+      revision: String(entries.length + moves),
+      entries: [...entries],
+      controls,
+      effects: [],
+    }) as never
   const journal = {
     loadLoop: async (): Promise<Outcome<LoopRecordRead, Failure>> => succeed(read()),
-    appendLoop: async ({ append }: LoopJournalCommit<Principal>) => {
+    appendLoop: async (commit: LoopJournalCommit<Principal>) => {
+      const { append, operation } = commit
+      submitted.push(operation)
+      const refused = refuses(commit)
+      if (refused === 'moved') moves += 1
+      if (refused !== null) return fail({ kind: 'changed' } as const)
       entries.push(...append)
       written.push(...append)
       if (append.some(entry => entry.kind === 'fed')) stop.abort()
@@ -131,6 +146,7 @@ export function driveOver({
     write: (entry: LoopRecordEntry) => void entries.push(entry),
     run: () => drive.run(stop.signal),
     seen: () => ({
+      submitted,
       asked: extensions.invocations.map(invocation => invocation.extension),
       ends: written.flatMap(entry => (entry.kind === 'finished' ? [entry.outcome] : [])),
       vetoes: written.flatMap(entry =>

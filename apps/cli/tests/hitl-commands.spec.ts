@@ -149,8 +149,8 @@ describe('read-card', () => {
 })
 
 describe('a release card on the human channel', () => {
-  const option = (label: string, description: string, offered = true) => ({
-    id: label,
+  const option = (id: string, label: string, description: string, offered = true) => ({
+    id,
     label,
     description,
     offered,
@@ -168,11 +168,11 @@ describe('a release card on the human channel', () => {
     gateTitle: '发送',
     ...(detail === undefined ? {} : { detail }),
     options: [
-      option('本次不放行', '这一次调用不执行'),
-      option('本次放行', '只执行这一次调用，参数不变'),
-      option('本会话放行', '这个会话里「Notifications：发送」不再问你'),
-      option('始终放行', '把「Notifications：发送」设成自动', false),
-      option('始终禁止', '把「Notifications：发送」设成禁止', false),
+      option('deny-once', '本次不放行', '这一次调用不执行'),
+      option('allow-once', '本次放行', '只执行这一次调用，参数不变'),
+      option('allow-session', '本会话放行', '这个会话里「Notifications：发送」不再问你'),
+      option('allow-always', '始终放行', '把「Notifications：发送」设成自动', false),
+      option('deny-always', '始终禁止', '把「Notifications：发送」设成禁止', false),
     ],
   })
   const item = (question: object) => ({
@@ -222,11 +222,11 @@ describe('a release card on the human channel', () => {
       [
         '放行卡：Notifications send',
         '关口：发送',
-        '  本次不放行：这一次调用不执行',
-        '  本次放行：只执行这一次调用，参数不变',
-        '  本会话放行：这个会话里「Notifications：发送」不再问你',
-        '  始终放行：把「Notifications：发送」设成自动（现在不能选）',
-        '  始终禁止：把「Notifications：发送」设成禁止（现在不能选）',
+        '  deny-once 本次不放行：这一次调用不执行',
+        '  allow-once 本次放行：只执行这一次调用，参数不变',
+        '  allow-session 本会话放行：这个会话里「Notifications：发送」不再问你',
+        '  allow-always 始终放行：把「Notifications：发送」设成自动（现在不能选）',
+        '  deny-always 始终禁止：把「Notifications：发送」设成禁止（现在不能选）',
         '详情：',
         '  收件人：你',
         '  标签：a、b',
@@ -349,6 +349,27 @@ describe('submit-reply', () => {
     expect(result.code).toBe(2)
     expect(hitlSeen(service)).toEqual([])
   })
+
+  it.each([
+    [
+      { reason: 'unknown-option' },
+      'omne submit-reply: the card has no such option, or it cannot be chosen now; read-card gives the id of each option\n',
+    ],
+    [{ reason: 'revision-shape' }, 'omne submit-reply: refused: revision-shape\n'],
+    [{}, ''],
+  ])(
+    'a reply refused as invalid with %j says so in words, and leaves the result as it was',
+    async (body, said) => {
+      await loggedIn(seen =>
+        seen.operation === 'submit-reply' ? { outcome: 'invalid', body } : undefined,
+      )
+      const result = await cli(['submit-reply', ...ref, '--revision', '0', '--option', '始终禁止'])
+      expect(result.code).toBe(3)
+      expect(result.stderr).toBe(said)
+      expect(JSON.parse(result.stdout)).toMatchObject({ result: 'response', outcome: 'invalid' })
+      expect(JSON.parse(result.stdout).body).toEqual(body)
+    },
+  )
 
   it.each([
     ['conflict', 3],

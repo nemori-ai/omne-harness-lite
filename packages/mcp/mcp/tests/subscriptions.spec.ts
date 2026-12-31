@@ -4,6 +4,7 @@ import { createMemoryEventRecords, jsonOf, millisOf } from '@omne-harness/mcp-co
 import { alice, home } from './doubles/identities.ts'
 import { desk, eventOf, eventWorld, offering, settle, typeOf } from './doubles/events.ts'
 import type { Step } from './doubles/scripted-transport.ts'
+import { adoptHttp } from './doubles/world.ts'
 
 type World = ReturnType<typeof eventWorld>
 
@@ -472,6 +473,99 @@ describe('missed events, ends and the last subscriber (C304, C305)', () => {
     await settle()
     expect(await rowOf(made)).toMatchObject({ state: 'terminated', reason: 'unavailable' })
     expect(made.streams).toHaveLength(1)
+  })
+
+  const GONE = { failure: { kind: 'no-answer', cause: 'abandoned' } } as const
+  const inspected = (made: World) => made.services.status.inspect(alice, desk)
+  const readAgain = (made: World) => made.services.subscriptions.list(alice, desk)
+  it.each([
+    ['push', 'its status is read', inspected],
+    ['push', 'its subscriptions are read', readAgain],
+    ['poll', 'its status is read', inspected],
+  ] as const)(
+    'an endpoint seen withdrawn ends what it receives by %s, though it is back before the receiver looks again: %s',
+    async (delivery, _name, look) => {
+      const made = arranged(listed(typeOf('incident.created', [delivery])))
+      await made.services.subscriptions.subscribe(alice, desk, created)
+      await settle()
+      const go = made.holdPauses()
+      made.w.adoption.withdraw(home, desk)
+      await look(made)
+      if (delivery === 'push') made.streams[0]?.end({ kind: 'broken' })
+      else made.answer(GONE)
+      adoptHttp(made.w, desk, { auth: 'none' })
+      await settle()
+      go()
+      await settle()
+      expect(await rowOf(made)).toMatchObject({ state: 'terminated', reason: 'unavailable' })
+      expect(made.streams.length + made.polls.length).toBe(1)
+    },
+  )
+
+  it('an endpoint seen withdrawn while the receiver rests ends the subscription too', async () => {
+    const made = arranged()
+    await made.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    const go = made.holdPauses()
+    made.streams[0]?.end({ kind: 'broken' })
+    await settle()
+    made.w.adoption.withdraw(home, desk)
+    await inspected(made)
+    adoptHttp(made.w, desk, { auth: 'none' })
+    go()
+    await settle()
+    expect(await rowOf(made)).toMatchObject({ state: 'terminated', reason: 'unavailable' })
+    expect(made.streams).toHaveLength(1)
+  })
+
+  it.each([
+    ['its status is read', true],
+    ['the peer sends an event', false],
+  ] as const)(
+    'an end the storage could not take is written when it can, though the endpoint is back by then: %s',
+    async (_name, read) => {
+      const records = createMemoryEventRecords()
+      let refusals = 2
+      const made = eventWorld({
+        script: listed(typeOf('incident.created')),
+        records: {
+          ...records,
+          end: async (...given) =>
+            (refusals -= 1) >= 0 ? { failure: 'unavailable' as const } : records.end(...given),
+        },
+      })
+      opened.push(made)
+      await made.services.subscriptions.subscribe(alice, desk, created)
+      await settle()
+      const go = made.holdPauses()
+      made.w.adoption.withdraw(home, desk)
+      if (read) await inspected(made)
+      else made.streams[0]?.send({ kind: 'event', event: eventOf('a'), cursor: 'c1' })
+      made.streams[0]?.end({ kind: 'broken' })
+      await settle()
+      adoptHttp(made.w, desk, { auth: 'none' })
+      go()
+      await settle()
+      await settle()
+      expect(await rowOf(made)).toMatchObject({ state: 'terminated', reason: 'unavailable' })
+      expect(made.streams).toHaveLength(1)
+    },
+  )
+
+  it('an endpoint whose use nobody can tell for a while is received again, where it was', async () => {
+    const made = arranged()
+    await made.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    const go = made.holdPauses()
+    made.w.adoption.setUnreadable(true)
+    await inspected(made)
+    made.streams[0]?.end({ kind: 'broken' })
+    await settle()
+    made.w.adoption.setUnreadable(false)
+    go()
+    await settle()
+    expect(await rowOf(made)).toMatchObject({ state: 'receiving', reason: null })
+    expect(made.streams).toHaveLength(2)
   })
 })
 
