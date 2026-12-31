@@ -264,6 +264,58 @@ it('while neither can be written the parent is not sure, and what it owes is don
   }
 })
 
+it.each([
+  ['answers unknown', 'reads', async () => ({ kind: 'unknown', diagnostic: 'offline' }) as const],
+  [
+    'answers unknown',
+    'reads nothing',
+    async () => ({ kind: 'unknown', diagnostic: 'offline' }) as const,
+  ],
+  ['throws', 'reads nothing', async () => Promise.reject(new Error('offline'))],
+] as const)(
+  'a registration that %s and was never written is no debt of the host once its place is sealed, whoever %s',
+  async (_, then, away) => {
+    const world = await fixture(undefined, undefined, 2, true)
+    const { commit } = world.store
+    let isAway = true
+    try {
+      const parent = accepted(await world.api.invoke(world.forwardInvocation('not-written')))
+      const { call } = unbox(resolveToolInvocationRef(parent, world.tenantA))
+      world.store.commit = async input =>
+        isAway && slotOf(input.domain, call) ? away() : commit(input)
+      await world.settledState(parent)
+      expect(world.forwarded).toMatchObject([{ kind: 'pending', reason: 'commit-unknown' }])
+      isAway = false
+      if (then === 'reads')
+        expect(await world.plugins.forwarding()?.resume(world.query(parent))).toEqual({
+          kind: 'not-executed',
+        })
+      else await expect.poll(() => world.plugins.diagnostics().executor?.knownCalls).toBe(0)
+      expect(await world.forwarding.close()).toEqual({ pending: 0, unknown: 0 })
+      expect(world.launches()).toBe(0)
+    } finally {
+      world.store.commit = commit
+      await world.close()
+    }
+  },
+)
+
+it('a registration whose place cannot be asked for stays a debt of the host', async () => {
+  const world = await fixture(undefined, undefined, 2, true)
+  const { commit } = world.store
+  try {
+    const parent = accepted(await world.api.invoke(world.forwardInvocation('never-known')))
+    const { call } = unbox(resolveToolInvocationRef(parent, world.tenantA))
+    world.store.commit = async input =>
+      slotOf(input.domain, call) ? { kind: 'unknown', diagnostic: 'offline' } : commit(input)
+    await world.settledState(parent)
+    expect(await world.forwarding.close()).toEqual({ pending: 0, unknown: 1 })
+  } finally {
+    world.store.commit = commit
+    await world.close()
+  }
+})
+
 it('reads the saved forwarded result after rebuilding the runtime and refuses revoked access', async () => {
   const world = await fixture(async () => 'saved-across-rebuild', undefined, 2, true)
   try {

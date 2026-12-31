@@ -2,6 +2,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
   encodeToolInvocationRef,
+  resolveToolInvocationRef,
   type Access,
   type Reply,
   type SearchArguments,
@@ -301,7 +302,8 @@ export function createLocalToolForwarding<P>(
   if (!Number.isSafeInteger(input.attemptMs) || input.attemptMs <= 0)
     throw new TypeError('attemptMs: range')
   let closed = false
-  const unresolved = new Set<ToolInvocationRef>()
+  /** The places a target may have been handed to and nothing definite was heard of since, by the call each is of. */
+  const unresolved = new Map<ToolInvocationRef, Access<P>['tenant']>()
   const pending = new Set<Promise<unknown>>()
   const scopes = new Set<() => void>()
   let closing: ReturnType<LocalToolForwarding<P>['close']> | undefined
@@ -310,6 +312,13 @@ export function createLocalToolForwarding<P>(
     pending.add(promise)
     void promise.then(ended, ended)
     return promise
+  }
+  /** Nobody may have asked since, so each place is decided at last; only one that cannot be decided stays. */
+  const decide = async (reference: ToolInvocationRef, tenant: Access<P>['tenant']) => {
+    const parent = resolveToolInvocationRef(reference, tenant)
+    if ('failure' in parent) return
+    const left = await input.forwarding()?.leave?.({ tenant, call: parent.ok.call })
+    if (left !== undefined && left !== 'untold') unresolved.delete(reference)
   }
   return {
     bind(parent, scope) {
@@ -366,9 +375,10 @@ export function createLocalToolForwarding<P>(
         shown: typeof present,
       ): Promise<ToolsExecuteAnswer> => {
         if (outcome.kind === 'rejected') return Promise.resolve(outcome)
+        if (outcome.kind === 'not-executed') unresolved.delete(recoveryParent)
         if (outcome.kind !== 'accepted' && outcome.kind !== 'commit-unknown')
           return Promise.resolve({ kind: outcome.kind, parent: recoveryParent })
-        if (outcome.kind === 'commit-unknown') unresolved.add(recoveryParent)
+        if (outcome.kind === 'commit-unknown') unresolved.set(recoveryParent, parent.tenant)
         else unresolved.delete(recoveryParent)
         const reason = outcome.kind === 'commit-unknown' ? 'commit-unknown' : 'waiting'
         return shown({
@@ -437,7 +447,7 @@ export function createLocalToolForwarding<P>(
             target: ToolInvokeRequest,
           ): Promise<ToolForwardOutcome> => {
             const isKnownUnresolved = unresolved.has(reference)
-            unresolved.add(reference)
+            unresolved.set(reference, parent.tenant)
             const outcome = await forward.invoke({ ...parent, intent: originalIntent, target })
             const isDefinite = outcome.kind === 'rejected' && !isKnownUnresolved
             if (isDefinite || outcome.kind === 'not-executed') unresolved.delete(reference)
@@ -541,6 +551,7 @@ export function createLocalToolForwarding<P>(
       for (const stop of scopes) stop()
       closing = (async () => {
         await Promise.allSettled(pending)
+        await Promise.allSettled([...unresolved].map(([at, tenant]) => decide(at, tenant)))
         return { pending: 0 as const, unknown: unresolved.size }
       })()
       return closing
