@@ -197,6 +197,22 @@ describe('who is heard', () => {
   })
 })
 
+describe('a session that cannot say whether it was told', () => {
+  it('is told again until it can, and the words stay kept till then', async () => {
+    const world = createWorld()
+    const im = world.starts()
+    await send(im)
+    await hears(im, heardOf(world, '周四能给', li))
+    world.flags.talksAway = true
+    await world.settles(im, 10_000)
+    expect(world.inbox.size).toBe(0)
+    expect(await now(world)).toMatchObject({ given: 0, handing: 1 })
+    world.flags.talksAway = false
+    await world.settles(im, 5_000)
+    expect(toS(world).split('周四能给')).toHaveLength(2)
+  })
+})
+
 describe('a change of a word', () => {
   it('goes in as it is told where the session has the word, and is nothing once the talk is over', async () => {
     const world = createWorld()
