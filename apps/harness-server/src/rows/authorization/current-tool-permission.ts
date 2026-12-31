@@ -17,6 +17,7 @@ import {
   type GrantRef,
   type ReleaseDecision,
   type ReleaseFacts,
+  type ReviewFact,
   type SessionFacts,
 } from '@omne-harness/authorization'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
@@ -59,6 +60,8 @@ export type ToolPermissionAction = Readonly<{
   target?: string
   /** The call only carries another action: only a prohibition of this gate counts. */
   carrier?: true
+  /** What came of having it looked at, where that was asked for. */
+  review?: ReviewFact
   origin: AgentActionOrigin | ReadingOrigin
 }>
 type AgentActionOrigin = Readonly<{
@@ -99,11 +102,13 @@ type Decision = Exclude<AdmissionDecision, { kind: 'need-decision' }>
 export type AskedGate = Readonly<{ capabilityId: string; enforcementKey: string; basis: string }>
 export type PermissionRelease = Readonly<
   | { by: 'carrier'; grant: null }
-  | { by: 'verdict' | 'once' | 'session' | 'carried' | 'skip-ask'; grant: GrantRef }
+  | { by: 'verdict' | 'once' | 'session' | 'carried' | 'skip-ask' | 'review'; grant: GrantRef }
 >
 export type ToolPermissionDecision =
   | (Extract<Decision, { kind: 'allow' }> & Readonly<{ release: PermissionRelease }>)
-  | Readonly<{ kind: 'ask'; evidence: DecisionEvidence; gate?: AskedGate }>
+  | Readonly<{ kind: 'ask'; evidence: DecisionEvidence; gate?: AskedGate; because?: string }>
+  /** It is to be looked at first; asked again with what came of that. */
+  | Readonly<{ kind: 'review'; evidence: DecisionEvidence; gate?: AskedGate }>
   | Exclude<Decision, { kind: 'allow' }>
 export type ToolPermissionCheck = Readonly<{
   check(input: ToolPermissionAction): Promise<ToolPermissionDecision>
@@ -130,6 +135,8 @@ export type ToolPermissionPorts = Readonly<{
   declarationState(input: ToolPermissionAction): Promise<DeclarationState>
   source(): CurrentPermissionSource | undefined
   inquiry(input: ToolPermissionAction): Promise<SessionInquiryView | null>
+  /** Whether this deployment brings one who looks before a person is asked. */
+  hasReviewer(): boolean
 }>
 
 const unavailable = (diagnostic: string) => ({ kind: 'unavailable' as const, diagnostic })
@@ -305,7 +312,11 @@ function interpretReading(
   if (sessionId === null) return undecidable('The permission reading names no session.')
   const revision = gateRevision(reading.evaluation)
   const verdict: Exclude<GateVerdict, { kind: 'unavailable' }> =
-    kind === 'allowed' ? { kind, revision, layer: layerOf(reading.evaluation) } : { kind, revision }
+    kind === 'allowed'
+      ? { kind, revision, layer: layerOf(reading.evaluation) }
+      : kind === 'decision-required' && isSetByPerson(reading.evaluation)
+        ? { kind, revision, by: 'person' }
+        : { kind, revision }
   return permissionDecisionOf(verdict, inquiry, input.carrier === true, {
     evidence,
     holders: { tenant: tenantId, session: sessionId },
@@ -323,6 +334,7 @@ function interpretReading(
     },
     sessionGrant: sessionGrantFor(request, read, revision),
     dispatcherGrant,
+    ...(input.review === undefined ? {} : { review: input.review }),
   })
 }
 
@@ -338,6 +350,15 @@ function gateRevision(evaluation: Evaluation): string {
   } = evaluation
   return digestOf(settings)
 }
+
+const LAYERS = ['organization', 'tenant', 'session'] as const
+
+/** A layer says something of its own of this gate and target: it is no longer the default of who made it. */
+const isSetByPerson = ({ sources, target }: Evaluation): boolean =>
+  LAYERS.some(layer => {
+    const source = sources[layer]
+    return source.kind === 'available' && permissionLayerRule(source.rule, target).pick !== null
+  })
 
 function layerOf(evaluation: Evaluation): 'tenant' | 'session' {
   const source = evaluation.sources.session
@@ -355,6 +376,7 @@ type Found = Readonly<{
   gate?: AskedGate
   sessionGrant?: SessionGrant | null
   dispatcherGrant?: GrantRef | null
+  review?: ReviewFact
 }>
 
 export function permissionDecisionOf(
@@ -364,8 +386,11 @@ export function permissionDecisionOf(
   found: Found,
 ): ToolPermissionDecision {
   const session = sessionFactsOf(inquiry, found.once?.source ?? null, found.sessionGrant ?? null)
-  const { holders, gateRef: gate, ceiling, dispatcherGrant = null } = found
-  const facts = { carrier, verdict, session, holders, gate, ceiling, dispatcherGrant }
+  const { holders, gateRef: gate, ceiling, dispatcherGrant = null, review } = found
+  const facts = {
+    ...{ carrier, verdict, session, holders, gate, ceiling, dispatcherGrant },
+    ...(review === undefined ? {} : { review }),
+  }
   return releaseDecision(decideRelease(facts), found)
 }
 
@@ -388,6 +413,15 @@ function sessionFactsOf(
 const NOBODY_TO_ASK =
   'This action needs the approval of a person, and no person can be asked here. Continue without it, or stop and report what you need. If another agent dispatched this session, nothing it let you use covers this now: it can name this under `allow` when it dispatches again.'
 
+/** What was said of it goes first, then what is left to do where nobody attends. */
+function noticeOf({ reason, said }: Extract<ReleaseDecision, { kind: 'refuse' }>) {
+  const told = [
+    ...(said === undefined ? [] : [said]),
+    ...(reason === 'nobody-to-ask' ? [NOBODY_TO_ASK] : []),
+  ]
+  return told.length === 0 ? {} : { notice: told.join(' ') }
+}
+
 function releaseDecision(decided: ReleaseDecision, found: Found): ToolPermissionDecision {
   const { evidence, gate } = found
   switch (decided.kind) {
@@ -396,7 +430,8 @@ function releaseDecision(decided: ReleaseDecision, found: Found): ToolPermission
         decided.by === 'carrier'
           ? { by: 'carrier', grant: null }
           : { by: decided.by, grant: decided.grant }
-      return { kind: 'allow', evidence, release }
+      const said = decided.by === 'review' ? { notice: decided.said } : {}
+      return { kind: 'allow', evidence, release, ...said }
     }
     case 'refuse':
       return {
@@ -404,10 +439,16 @@ function releaseDecision(decided: ReleaseDecision, found: Found): ToolPermission
         category: 'rule',
         reason: decided.reason === 'prohibited' ? 'permission-policy' : decided.reason,
         evidence,
-        ...(decided.reason === 'nobody-to-ask' ? { notice: NOBODY_TO_ASK } : {}),
+        ...noticeOf(decided),
       }
     case 'ask':
-      return gate === undefined ? { kind: 'ask', evidence } : { kind: 'ask', evidence, gate }
+      return {
+        ...{ kind: 'ask', evidence },
+        ...(gate === undefined ? {} : { gate }),
+        ...(decided.said === undefined ? {} : { because: decided.said }),
+      }
+    case 'review':
+      return { kind: 'review', evidence, ...(gate === undefined ? {} : { gate }) }
     case 'unavailable':
       return unavailable('The session inquiry policy could not be read now.')
   }
@@ -415,6 +456,7 @@ function releaseDecision(decided: ReleaseDecision, found: Found): ToolPermission
 
 const wantsAPerson = (decision: ToolPermissionDecision): boolean =>
   decision.kind === 'ask' ||
+  decision.kind === 'review' ||
   (decision.kind === 'deny' && ['inquiry-policy', 'nobody-to-ask'].includes(decision.reason))
 
 export function createCurrentToolPermission(ports: ToolPermissionPorts): ToolPermissionCheck {
@@ -423,6 +465,7 @@ export function createCurrentToolPermission(ports: ToolPermissionPorts): ToolPer
       try {
         const captured = {
           ...input,
+          ...(ports.hasReviewer() ? {} : { review: { kind: 'no-reviewer' } as const }),
           operation: { ...input.operation },
           capability: { ...input.capability },
           definition: { ...input.definition },

@@ -56,6 +56,8 @@ export type OfficialDeclares = Readonly<{
   actors?: readonly OfficialActor[]
   tools?: readonly OfficialTool[]
   modelConsumers?: readonly OfficialModelConsumer[]
+  /** It puts the one who looks at an action before a person is asked. */
+  reviewsActions?: true
 }>
 
 export type BindOfficialTool = (

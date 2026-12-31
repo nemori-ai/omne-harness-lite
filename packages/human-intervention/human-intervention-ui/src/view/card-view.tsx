@@ -396,6 +396,9 @@ function ReleaseCall({ question }: Readonly<{ question: ReleaseQuestion }>): JSX
         </FactRow>
         <FactRow term="动作类别">{`${target.tool}：${question.gateTitle}`}</FactRow>
         {question.origin.program === true ? <FactRow term="来源">由程序发起</FactRow> : null}
+        {question.because === undefined ? null : (
+          <FactRow term="为什么问你">{question.because}</FactRow>
+        )}
       </FactList>
       {detail?.state === 'given' ? <CardDetailView detail={detail} /> : null}
       {others.length === 0 ? null : (

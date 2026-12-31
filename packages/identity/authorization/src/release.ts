@@ -1,6 +1,7 @@
 import type { DurableEvidence } from '@omne-harness/exchange-refs'
 import type { GateRef, GrantLayer, GrantRef } from './grant.ts'
-import type { InquiryPolicy } from './inquiry.ts'
+import type { InquiryPolicy, UndecidedPolicy } from './inquiry.ts'
+import type { ReviewFact } from './review.ts'
 
 export type GateVerdict =
   | Readonly<{
@@ -9,7 +10,9 @@ export type GateVerdict =
       /** The session layer took part in the verdict: the release then lives with the session. */
       layer: GrantLayer
     }>
-  | Readonly<{ kind: 'prohibited' | 'decision-required'; revision: string }>
+  | Readonly<{ kind: 'prohibited'; revision: string }>
+  /** `by`: a person set it to be asked, where it is not the default of who made it. */
+  | Readonly<{ kind: 'decision-required'; revision: string; by?: 'person' }>
   | Readonly<{ kind: 'unavailable' }>
 
 export type SessionGrant = Readonly<{ basis: string; source: DurableEvidence; target?: string }>
@@ -50,6 +53,8 @@ export type ReleaseFacts = Readonly<{
   /** The ceiling the gate's owner gives it: at `ask`, a grant for the session and skipping the ask are asking a person. */
   ceiling?: 'ask' | 'deny' | undefined
   dispatcherGrant?: GrantRef | null
+  /** Of this very action, once it was looked at; without it the answer may be that it has to be. */
+  review?: ReviewFact
 }>
 
 export type ReleaseBasis = Readonly<{ verdict: string; session: string | null }>
@@ -62,34 +67,88 @@ export type ReleaseDecision =
       basis: ReleaseBasis
       grant: GrantRef
     }>
-  | Readonly<{ kind: 'ask'; basis: ReleaseBasis }>
+  | Readonly<{
+      kind: 'release'
+      by: 'review'
+      basis: ReleaseBasis
+      grant: Extract<GrantRef, { via: 'review' }>
+      said: string
+    }>
+  | Readonly<{ kind: 'review'; basis: ReleaseBasis }>
+  | Readonly<{ kind: 'ask'; basis: ReleaseBasis; said?: string }>
   | Readonly<{
       kind: 'refuse'
-      reason: 'prohibited' | 'inquiry-policy' | 'nobody-to-ask'
+      reason: 'prohibited' | 'inquiry-policy' | 'nobody-to-ask' | 'held-back'
       basis: ReleaseBasis
+      said?: string
     }>
   | Readonly<{ kind: 'unavailable'; missing: 'verdict' | 'session' }>
 
-const denialOf = (policy: InquiryPolicy) => policy.denial ?? 'inquiry-policy'
+/** Whether what lets one action through also lets through the like of another session it dispatched. */
+const IS_LASTING: Readonly<Record<Extract<ReleaseDecision, { kind: 'release' }>['by'], boolean>> = {
+  carrier: false,
+  verdict: true,
+  once: false,
+  session: true,
+  carried: true,
+  'skip-ask': true,
+  review: false,
+}
+export const isCarriedOn = (by: keyof typeof IS_LASTING): boolean => IS_LASTING[by]
 
 export const carriedGrantOf = (decision: ReleaseDecision): GrantRef | null =>
-  decision.kind === 'release' && decision.by !== 'carrier' && decision.by !== 'once'
+  decision.kind === 'release' && 'grant' in decision && isCarriedOn(decision.by)
     ? decision.grant
     : null
 
 type AskedSession = Extract<SessionFacts, { kind: 'read' }>
 
-function withoutGrant(
-  ceiling: ReleaseFacts['ceiling'],
-  { policy, policySource }: AskedSession,
+const undecided = (policy: UndecidedPolicy, basis: ReleaseBasis, said?: string) => {
+  const told = said === undefined ? {} : { said }
+  return policy.onAsk === 'deny'
+    ? ({ kind: 'refuse', reason: policy.denial ?? 'inquiry-policy', basis, ...told } as const)
+    : ({ kind: 'ask', basis, ...told } as const)
+}
+
+function reviewed(
+  review: ReviewFact | undefined,
+  policy: Extract<InquiryPolicy, { onAsk: 'review' }>,
+  { policySource: source }: AskedSession,
   holder: string,
   basis: ReleaseBasis,
 ): ReleaseDecision {
+  if (review === undefined) return { kind: 'review', basis }
+  switch (review.kind) {
+    case 'pass': {
+      const grant = { via: 'review', holder, source, review: review.record } as const
+      return { kind: 'release', by: 'review', basis, grant, said: review.said }
+    }
+    case 'hold':
+      return { kind: 'refuse', reason: 'held-back', basis, said: review.said }
+    case 'to-person':
+    case 'not-reviewed':
+      return undecided(policy.undecided, basis, review.said)
+    case 'no-reviewer':
+      return undecided(policy.undecided, basis)
+  }
+}
+
+function withoutGrant(
+  { ceiling, verdict, review }: ReleaseFacts,
+  session: AskedSession,
+  holder: string,
+  basis: ReleaseBasis,
+): ReleaseDecision {
+  const { policy, policySource } = session
   switch (policy.onAsk) {
     case 'deny':
-      return { kind: 'refuse', reason: denialOf(policy), basis }
     case 'ask-human':
-      return { kind: 'ask', basis }
+      return undecided({ ...policy, onAsk: policy.onAsk }, basis)
+    case 'review':
+      return ceiling !== undefined ||
+        (verdict.kind === 'decision-required' && verdict.by === 'person')
+        ? undecided(policy.undecided, basis)
+        : reviewed(review, policy, session, holder, basis)
     case 'skip-ask': {
       if (ceiling === 'ask')
         return policy.denial === undefined
@@ -109,7 +168,7 @@ function askSession(facts: ReleaseFacts, session: AskedSession, revision: string
     const grant = { via: 'once', holder, source: session.once } as const
     return { kind: 'release', by: 'once', basis, grant }
   }
-  if (ceiling === 'ask') return withoutGrant(ceiling, session, holder, basis)
+  if (ceiling === 'ask') return withoutGrant(facts, session, holder, basis)
   const granted = session.sessionGrant
   if (granted?.basis === revision) {
     const { target: _landing, ...whole } = gate
@@ -119,7 +178,7 @@ function askSession(facts: ReleaseFacts, session: AskedSession, revision: string
   }
   if (dispatcherGrant !== null)
     return { kind: 'release', by: 'carried', basis, grant: dispatcherGrant }
-  return withoutGrant(ceiling, session, holder, basis)
+  return withoutGrant(facts, session, holder, basis)
 }
 
 // The four steps in their fixed order (packages/identity/SPEC.md, 人工决定与询问处理).

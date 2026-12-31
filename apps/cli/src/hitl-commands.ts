@@ -58,6 +58,7 @@ type ReleaseQuestion = Readonly<{
   target: Readonly<{ tool: string; command: string | null }>
   gateTitle: string
   origin?: Readonly<{ program?: true }>
+  because?: string
   options: readonly Readonly<{ label: string; description: string; offered: boolean }>[]
   detail?: GivenDetail | Readonly<{ state: 'unavailable' }>
 }>
@@ -114,6 +115,7 @@ function releaseLines(question: ReleaseQuestion): string {
   const call = [question.target.tool, question.target.command].filter(Boolean).join(' ')
   const lines = [`放行卡：${call}`, `关口：${question.gateTitle}`]
   if (question.origin?.program === true) lines.push('来源：由程序发起')
+  if (question.because !== undefined) lines.push(`为什么问你：${question.because}`)
   for (const option of question.options)
     lines.push(`  ${option.label}：${option.description}${option.offered ? '' : '（现在不能选）'}`)
   const { detail } = question

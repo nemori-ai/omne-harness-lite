@@ -233,6 +233,7 @@ export const QuestionSchema = z
         })
         .readonly(),
       gateTitle: text(256),
+      because: text(1024).optional(),
       gate: releaseGate.readonly().optional(),
       boundTarget: text(2048).optional(),
       detail: ReleaseDetailSchema.optional(),

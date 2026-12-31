@@ -172,6 +172,7 @@ const question = {
         }),
       },
       gateTitle: { rule: text },
+      because: { rule: text, optional: true, since: 2 },
       gate: {
         rule: object({
           capabilityId: { rule: text },

@@ -129,8 +129,11 @@ export type ToolCommandDeclaration = Readonly<{
   slices?: boolean
   conditions?: ToolCallConditions
   readOnly?: boolean
+  consequence?: ToolConsequence
 }>
 export type ToolCallConditions = readonly string[]
+/** At least how bad it is when this is done: `lasting` cannot be taken back, `grave` is a great loss besides. It only ever raises what is thought of the risk. */
+export type ToolConsequence = 'lasting' | 'grave'
 export type ToolImplementationShape =
   | Readonly<{
       kind: 'function'
@@ -139,6 +142,7 @@ export type ToolImplementationShape =
       program?: ToolProgramAccess
       conditions?: ToolCallConditions
       readOnly?: boolean
+      consequence?: ToolConsequence
       connects?: readonly string[]
     }>
   | Readonly<{

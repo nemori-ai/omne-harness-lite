@@ -1,3 +1,4 @@
+import type { ReviewSubject } from '@omne-harness/authorization'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
@@ -21,6 +22,7 @@ import {
   type ForwardRequestPorts,
 } from './tool-forward-requests.ts'
 import { TOOL_CATEGORY } from './permission-declarations.ts'
+import { reviewedCall, type ReviewedCall } from './reviewed-call.ts'
 import {
   HOST_RELEASE,
   releasesToHost,
@@ -61,6 +63,15 @@ const UNREAD = {
   reason: 'the definition of the call could not be read now',
 } as const
 
+/** What a call does, as it is told to whoever looks at it before a person is asked. Undefined: it cannot be told now. */
+export type ToolCallReviewed = Readonly<{
+  reviewed(
+    input: Parameters<ToolCallLabeling['label']>[0],
+  ): Promise<(ReviewedCall & Pick<ReviewSubject, 'where'>) | undefined>
+}>
+const whereOf = ({ layers }: Exclude<CommandStanding, 'nowhere'>): ReviewSubject['where'] =>
+  layers === null ? 'service' : layers.includes('host_machine') ? 'host' : 'sandbox'
+
 type Labeled = Readonly<{
   availability: Extract<ToolAvailability, { kind: 'available' }>
   called: Extract<ReturnType<typeof callOf>, { label: unknown }>
@@ -87,7 +98,7 @@ export function hostLanding(
 export function createToolCallLabeling(
   ports: ForwardRequestPorts &
     Readonly<{ details?: () => ToolReleaseDetails<unknown> | undefined }>,
-): ToolCallLabeling & ToolCallTargets {
+): ToolCallLabeling & ToolCallTargets & ToolCallReviewed {
   const definitionOf = async (
     input: Parameters<ToolCallLabeling['label']>[0],
   ): Promise<Labeled | ReturnType<typeof callOf> | undefined> => {
@@ -125,6 +136,20 @@ export function createToolCallLabeling(
           ? NO_DETAILS
           : await details.describe(asked(input, labeled)).catch(() => DETAILS_THREW)
       return { tool, command, preview, detail }
+    },
+    async reviewed(input) {
+      const labeled = await definitionOf(input)
+      if (labeled === undefined || !('availability' in labeled)) return undefined
+      const { definition } = labeled.availability
+      const { command } = labeled.called.label
+      const place = await ports.places(input.tenant, definition.name)
+      if ('failure' in place) return undefined
+      const { effectiveArguments } = input
+      const standing = standingAt({ definition, command, effectiveArguments }, place.ok)
+      const call = reviewedCall(definition, effectiveArguments)
+      return standing === 'nowhere' || call === null
+        ? undefined
+        : { ...call, where: whereOf(standing) }
     },
     async target(input) {
       const labeled = await definitionOf(input)

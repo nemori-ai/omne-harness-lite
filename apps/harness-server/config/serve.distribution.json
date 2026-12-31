@@ -222,6 +222,11 @@
       "config": {}
     },
     {
+      "id": "action-reviewer",
+      "plugin": "actionReviewerRow",
+      "config": {}
+    },
+    {
       "id": "session-before-intake",
       "plugin": "sessionBeforeIntakeRow",
       "config": {}

@@ -15,6 +15,7 @@ export const RELEASE_PLUGIN_LOADERS = {
     import('./rows/asset-categories/index.ts').then(m => m.assetCategoriesRow),
   sessionInputSourcesRow: () =>
     import('./rows/session-input-sources/index.ts').then(m => m.sessionInputSourcesRow),
+  actionReviewerRow: () => import('./rows/action-reviewer/index.ts').then(m => m.actionReviewerRow),
   sessionBeforeIntakeRow: () =>
     import('./rows/session-before-intake/index.ts').then(m => m.sessionBeforeIntakeRow),
   sessionHistoryIndexRow: () =>

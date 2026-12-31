@@ -10,7 +10,10 @@ import type {
 
 const attended = {
   never: Object.freeze({ onAsk: 'deny' }),
-  auto_permission: Object.freeze({ onAsk: 'ask-human' }),
+  auto_permission: Object.freeze({
+    onAsk: 'review',
+    undecided: Object.freeze({ onAsk: 'ask-human' }),
+  }),
   'bypass-permissions': Object.freeze({ onAsk: 'skip-ask' }),
 } as const satisfies Readonly<Record<Modes['permission'], InquiryPolicy>>
 
@@ -19,7 +22,10 @@ const policies = {
   attended,
   unattended: {
     ...attended,
-    auto_permission: Object.freeze({ onAsk: 'deny', denial: 'nobody-to-ask' }),
+    auto_permission: Object.freeze({
+      onAsk: 'review',
+      undecided: Object.freeze({ onAsk: 'deny', denial: 'nobody-to-ask' }),
+    }),
     'bypass-permissions': Object.freeze({ onAsk: 'skip-ask', denial: 'nobody-to-ask' }),
   },
 } as const satisfies Readonly<
@@ -29,7 +35,7 @@ const policies = {
 export const SESSION_PERMISSION_MODE_TRANSLATION: Adoption = Object.freeze({
   owner: '@omne-harness/session-adapters',
   name: 'permission-mode',
-  revision: '3',
+  revision: '4',
   digest: `sha256:${createHash('sha256').update(JSON.stringify(policies)).digest('hex')}`,
 })
 

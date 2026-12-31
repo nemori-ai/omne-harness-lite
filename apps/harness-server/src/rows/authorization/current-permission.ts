@@ -1,9 +1,11 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { canonicalText } from '@omne-harness/authorization'
+import { actionReviewerKey } from '@omne-harness/authorization-cordis-contract/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SessionInquiryView } from '@omne-harness/session-adapters'
 import { sessionInquiryBinding } from '@omne-harness/session-adapters/cordis'
 import type { SessionId } from '@omne-harness/session-contract'
+import { bringsReviewer } from '../../official-declared.ts'
 import { tenantPermissionDeclarations } from '../../entry/permission-declarations.ts'
 import { currentToolPermissionKey } from '../governance/current-permission-service.ts'
 import { publishedViewPortsOf, readPublishedView } from '../session-ad03/published-view.ts'
@@ -62,5 +64,6 @@ export function currentPermissionOf(ctx: Context) {
       (await ctx.get(currentToolPermissionKey)?.declarationState(input)) ?? { kind: 'unreadable' },
     source: () => ctx.get(currentToolPermissionKey),
     inquiry: inquiryOncePerPass(input => inquiryOf(ctx, input)),
+    hasReviewer: () => bringsReviewer() || ctx.get(actionReviewerKey, false)?.current() != null,
   })
 }
