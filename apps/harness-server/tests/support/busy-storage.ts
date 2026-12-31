@@ -10,14 +10,15 @@ import {
 import { SqliteStoragePlugin } from '@omne-harness/sqlite-provider/cordis'
 import { defineRow } from '../../src/row.ts'
 
-export const LOST_COMMITS = 'nobody knows what became of its commits'
-
 /** The ways a storage is busy for a while: full, too slow to read, or not able to say what became of a commit. */
 export const BUSY: readonly (readonly [string, SqlStorageFault])[] = [
   ['its writes are full', { commit: request => refusedCommit(request, 'queue_full') }],
   ['its reads are full', { read: request => unavailableRead(request, 'queue_full') }],
   ['its reads wait too long', { read: request => unavailableRead(request, 'queue_timeout') }],
-  [LOST_COMMITS, { commit: request => unknownCommit(request, 'reply_wait_expired') }],
+  [
+    'nobody knows what became of its commits',
+    { commit: request => unknownCommit(request, 'reply_wait_expired') },
+  ],
 ]
 
 /** The storage row of the release with a fault that the test starts and ends: what is asked meanwhile is counted by its name. */

@@ -292,16 +292,23 @@ describe('a sync that fails', () => {
     })
   })
 
-  it('creates a system domain without asking the tenant domains to sync first', async () => {
+  it('refuses to register in a system domain, new or known, until a restart', async () => {
     const provider = await start()
-    await ready(provider)
+    await ready(provider, [TENANT_B, DOMAIN_B], [SYSTEM, SYSTEM_DOMAIN])
     await write(provider, 'a')
-    // Tenant-domain commits are already on disk at every commit; a failed log sync does not gate
-    // what a system-domain commit may rest on.
     failing = true
     expect(await provider.control.sync()).toEqual({ kind: 'unknown', diagnostic: 'sync_failed' })
     failing = false
-    expect(await register(provider, SYSTEM, SYSTEM_DOMAIN)).toBe('registered')
+    for (const domain of [SYSTEM_DOMAIN, 'domain-system-new'])
+      expect(await register(provider, SYSTEM, domain)).toBe(
+        'rejected_before_accept/domain_quarantined',
+      )
+    expect(await register(provider, TENANT_B, DOMAIN_B)).toBe('registered')
+    providers.length = 0
+    await provider.control.close({ initiator: 'assembly' }).catch(() => undefined)
+    const restarted = await start()
+    for (const domain of [SYSTEM_DOMAIN, 'domain-system-new'])
+      expect(await register(restarted, SYSTEM, domain)).toBe('registered')
   })
 
   it('leaves another tenant as it was', async () => {

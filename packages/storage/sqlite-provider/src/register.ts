@@ -142,6 +142,11 @@ async function prepareBatch(
   let entry: ReadyDomain | null = null
   const active: BatchItem[] = []
   for (const item of items) {
+    // What a system domain keeps rests on facts other owners answered; asked before a new one is made.
+    if (item.spec.scope.kind === 'system' && core.durability.anyBroken() !== null) {
+      item.resolve({ kind: 'rejected', reason: 'domain_quarantined' })
+      continue
+    }
     const outcome = await core.domains.ensure(domain, item.spec)
     if (resolveEnsureFailure(item, outcome)) continue
     if (outcome.kind !== 'ready') continue
