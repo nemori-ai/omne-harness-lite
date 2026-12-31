@@ -18,9 +18,11 @@ import { namedUngated } from './tool-release-manifest.ts'
 export type EnvironmentPermission = 'computed' | 'never-host' | 'host'
 /** What decides the layers of a tool: whether this machine has a sandbox, settled when the server starts, and that setting. */
 export type ToolPlace = Readonly<{ sandbox: boolean; permission: EnvironmentPermission }>
+/** `pass`: the judging pass over a batch, within which the tenant's choice is read once. */
 export type ToolPlaces = (
   tenant: TenantId,
   tool: string,
+  pass?: string,
 ) => Promise<Outcome<ToolPlace, ToolFailure>>
 
 /** What a call released to run on the host itself carries as its release target. A destination never reads so: it has a port. */

@@ -34,7 +34,10 @@ import { callOf } from './tool-requests.ts'
 const unavailable = (diagnostic: string) =>
   fail({ kind: 'unavailable' as const, dependency: 'tool-action', diagnostic })
 
-type Input = Parameters<ToolActionResolution<unknown>['resolve']>[0]
+type Input = Parameters<ToolActionResolution<unknown>['resolve']>[0] & Readonly<{ pass?: string }>
+export type ActionResolution = Readonly<{
+  resolve(input: Input): ReturnType<ToolActionResolution<unknown>['resolve']>
+}>
 
 // A release card's label, from the very definition admission judged; never the model's intent.
 // The detail is what the implementer says this call would do, asked once with the same arguments.
@@ -192,14 +195,12 @@ const landsOf = (
 ): Pick<ToolActionTarget, 'target'> =>
   releasesToHost(standing) ? { target: THE_HOST } : landsOnTarget(definition, command)
 
-export function createToolActionResolution(
-  ports: ForwardRequestPorts,
-): ToolActionResolution<unknown> {
+export function createToolActionResolution(ports: ForwardRequestPorts): ActionResolution {
   return {
     async resolve(input) {
       const judged = await judgedDefinition(ports, input)
       if ('failure' in judged) return judged
-      const place = await ports.places(input.tenant, input.name)
+      const place = await ports.places(input.tenant, input.name, input.pass)
       if ('failure' in place) return place
       const { definition, released } = judged.ok
       const { effectiveArguments } = input
@@ -242,7 +243,7 @@ async function carriedAction(
   input: Input,
   definition: Definition,
   own: Standing['gate'],
-): ReturnType<ToolActionResolution<unknown>['resolve']> {
+): ReturnType<ActionResolution['resolve']> {
   const refused = (field: string, reason: string) =>
     succeed({ kind: 'argument-error' as const, gate: own, field, reason })
   const effective = input.effectiveArguments
@@ -267,7 +268,7 @@ async function carriedAction(
   // A call its target would answer with usage carries no action either.
   const targetCall = callOf(target, resolved.ok.effective)
   if ('answer' in targetCall) return refused('arguments', 'target-call-refused')
-  const place = await ports.places(input.tenant, target.name)
+  const place = await ports.places(input.tenant, target.name, input.pass)
   if ('failure' in place) return place
   const asked = {
     definition: target,

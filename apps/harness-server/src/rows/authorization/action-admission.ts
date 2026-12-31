@@ -7,13 +7,12 @@ import {
   type AdmissionInput,
 } from '@omne-harness/authorization'
 import { succeed } from '@omne-harness/operation-result'
+import type { ReleaseTarget, ToolActionGate, ToolGate } from '@omne-harness/tool-contract'
 import type {
-  ReleaseTarget,
-  ToolActionGate,
-  ToolActionResolution,
-  ToolGate,
-} from '@omne-harness/tool-contract'
-import type { ToolCallLabeling, ToolCallTargets } from '../../entry/tool-action-resolution.ts'
+  ActionResolution,
+  ToolCallLabeling,
+  ToolCallTargets,
+} from '../../entry/tool-action-resolution.ts'
 import { actionRulesSchema, toolActionRule, type ActionRules } from './action-rules.ts'
 import {
   applyAnswer,
@@ -43,7 +42,7 @@ import { agentActionConsumer } from './authorization-facts.ts'
 type Request = Parameters<ActionAdmission<unknown>['admit']>[0]
 export type AdmissionReader = () => AdmissionCheck | undefined
 export type ToolPermissionReader = () => ToolPermissionCheck | undefined
-export type ResolutionReader = () => ToolActionResolution<unknown> | undefined
+export type ResolutionReader = () => ActionResolution | undefined
 export type { AuthorizationWriter } from './answer-effects.ts'
 type Readers = Readonly<{
   warn?: (line: string) => void
@@ -80,6 +79,12 @@ export type Judged = Readonly<{
   carried?: Readonly<{ definition: ToolPermissionAction['definition']; effectiveArguments: string }>
 }>
 type Gates = readonly [...Judged[], Judged]
+
+/** An action that comes with a person's answer reads what the answer wrote, not what the pass read. */
+const passOf = (input: Request): Readonly<{ pass?: string }> =>
+  input.batch === undefined || input.decision !== null
+    ? {}
+    : { pass: canonicalText([input.batch.id, input.batch.pass]) }
 
 const bottomOf = (
   performed: Omit<Judged, 'gate'>,
@@ -119,6 +124,7 @@ async function judgedOf(
     name: input.original.name,
     definition: input.definition,
     effectiveArguments: input.effectiveArguments,
+    ...passOf(input),
   })
   if ('failure' in resolved) return unavailable('the action could not be resolved now')
   const action = resolved.ok
@@ -196,10 +202,7 @@ function permissionAction(judging: Judging, gate: Judged, of: ToolGate): ToolPer
       advance: structuredClone(input.advance),
       original: structuredClone(input.original),
       ...(gate.carried === undefined ? {} : { carrier: structuredClone(gate.carried) }),
-      // An action that comes with a person's answer reads what the answer wrote, not what the pass read.
-      ...(input.batch === undefined || input.decision !== null
-        ? {}
-        : { pass: canonicalText([input.batch.id, input.batch.pass]) }),
+      ...passOf(input),
     },
   }
 }
