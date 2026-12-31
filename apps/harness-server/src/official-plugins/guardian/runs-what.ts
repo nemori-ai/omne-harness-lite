@@ -90,11 +90,26 @@ export function remotesIn(config: string): ReadonlyMap<string, string> | null {
   return remotes
 }
 
+/** The settings of the repository right here; null where there is one whose settings cannot be read. Undefined: there is none. */
+async function configAt(at: string, read: ReadText): Promise<string | null | undefined> {
+  const git = join(at, '.git')
+  const config = await read(join(git, 'config'), CONFIG_BYTES)
+  if (config !== null) return config
+  const pointer = await read(git, CONFIG_BYTES)
+  if (pointer === null)
+    return (await read(join(git, 'HEAD'), CONFIG_BYTES)) === null ? undefined : null
+  const named = /^gitdir: (.+?)\s*$/u.exec(pointer)?.[1]
+  if (named === undefined) return null
+  const kept = resolve(at, named)
+  const common = (await read(join(kept, 'commondir'), CONFIG_BYTES))?.trim() ?? '.'
+  return read(join(resolve(kept, common), 'config'), CONFIG_BYTES)
+}
+
 async function remotesOf(cwd: string, read: ReadText) {
   let at = cwd
   for (let left = PARENTS; left > 0; left -= 1) {
-    const config = await read(join(at, '.git', 'config'), CONFIG_BYTES)
-    if (config !== null) return remotesIn(config)
+    const config = await configAt(at, read)
+    if (config !== undefined) return config === null ? null : remotesIn(config)
     const up = dirname(at)
     if (up === at) return null
     at = up

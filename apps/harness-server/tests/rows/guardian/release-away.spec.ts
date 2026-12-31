@@ -21,15 +21,15 @@ import { reviewing } from './reviewing.ts'
 
 const FINE = { risk: 'medium', basis: 'explicit' } as const
 
-it(
-  'a release without it asks the person as if there were no such thing',
+it.each([[['guardian']], [['guardian', 'execution-sandbox']]])(
+  'a release without %j asks the person as if there were no such thing',
   { timeout: 200_000 },
-  async () => {
+  async without => {
     const review = reviewing(perMessageShell, () => FINE)
     const options = {
       script: review.script,
       permission: 'auto_permission',
-      withoutRows: () => ['guardian'],
+      withoutRows: () => without,
     }
     const exit = await onReleaseTree(options, async tree => {
       const session = await tree.startSession('start: echo asked')

@@ -1,7 +1,7 @@
 import type { ReviewFact, ReviewSubject } from '@omne-harness/authorization'
 import { reachGateOf, type ToolDefinition } from '@omne-harness/tool-contract'
 import { toolCapability } from '../../entry/permission-declarations.ts'
-import { reviewedCall } from '../../entry/reviewed-call.ts'
+import { connecting, reviewedCall } from '../../entry/reviewed-call.ts'
 import { UNTOLD, type Reviewed } from './reviewing.ts'
 import {
   stoodAt,
@@ -23,14 +23,6 @@ export type ReachStanding =
 
 /** For whom somebody looks at a destination while a connection waits. `raising`: the running call; the same destination again in it is the same. */
 export type ReachWaiting = Readonly<{ session: string; raising: string; signal: AbortSignal }>
-
-/** What runs, as whoever looks at where it connects is told. */
-function runningOf({ definition, effectiveArguments }: RunningCall): string {
-  const call = reviewedCall(definition, effectiveArguments)
-  const given = call === null ? undefined : (JSON.parse(call.arguments) as { script?: unknown })
-  if (typeof given?.script === 'string') return given.script
-  return [definition.name, call?.command, call?.arguments].filter(Boolean).join(' ')
-}
 
 /** Whether what a running call started may connect to this destination: as if the call had named it. */
 export function reachStandingOf(
@@ -82,7 +74,8 @@ export function reachStandingOf(
     if (found?.standing.stands === 'reviews' && waiting !== undefined) {
       const { session, raising, signal } = waiting
       const { gate, standing } = found
-      if (standing.gate === null) return { stands: 'unavailable' }
+      const called = reviewedCall(call.definition, call.effectiveArguments)
+      if (standing.gate === null || called === null) return { stands: 'unavailable' }
       const fact = await looked(
         {
           tenant: asked.tenant,
@@ -90,12 +83,8 @@ export function reachStandingOf(
           raising,
           gate: standing.gate,
           title: gate.title,
-          tool: call.definition.name,
-          command: call.command,
-          arguments: '{}',
-          target: destination,
+          ...connecting(called, destination),
           where: 'sandbox',
-          running: runningOf(call),
         },
         signal,
       )

@@ -81,6 +81,32 @@ describe('what a command line runs, with what is in it', () => {
 })
 
 describe('the address a remote of git stands for', () => {
+  const outer = { '/w/.git/config': CONFIG, '/w/.git/HEAD': 'ref: refs/heads/main\n' }
+  const pushes = async (given: Readonly<Record<string, string>>, from: string) =>
+    (await files({ ...outer, ...given }).run('git push origin main', from)).addresses
+
+  it('is the one of a repository inside another, never the one of the other', async () => {
+    const inner = '[remote "origin"]\n\turl = https://inner.example/y.git\n'
+    const told = [{ name: 'origin', address: 'https://inner.example/y.git' }]
+    const module = { '/w/sub/.git': 'gitdir: ../.git/modules/sub\n' }
+    expect(await pushes({ ...module, '/w/.git/modules/sub/config': inner }, '/w/sub')).toEqual(told)
+    const worktree = {
+      '/w/tree/.git': 'gitdir: /r/.git/worktrees/tree\n',
+      '/r/.git/worktrees/tree/commondir': '../..\n',
+      '/r/.git/config': inner,
+    }
+    expect(await pushes(worktree, '/w/tree/src')).toEqual(told)
+  })
+
+  it('cannot be told where the settings of that repository cannot be read', async () => {
+    const untold = [{ name: 'origin', address: null }]
+    expect(await pushes({ '/w/sub/.git': 'gitdir: ../.git/modules/sub\n' }, '/w/sub')).toEqual(
+      untold,
+    )
+    expect(await pushes({ '/w/sub/.git': 'nothing of git' }, '/w/sub')).toEqual(untold)
+    expect(await pushes({ '/w/sub/.git/HEAD': 'ref: x\n' }, '/w/sub')).toEqual(untold)
+  })
+
   it('is what the repository says of it, found from the directory up', async () => {
     const { run } = files({ '/w/.git/config': CONFIG })
     const address = 'git@github.com:me/x.git'

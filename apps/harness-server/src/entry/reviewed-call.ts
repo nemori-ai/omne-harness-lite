@@ -49,3 +49,11 @@ export function reviewedCall(
     ...declaredOf(definition, command),
   }
 }
+
+/** A call that is asked about for where it connects: the destination is what is looked at, and the call only what runs. */
+export function connecting({ tool, command, arguments: given }: ReviewedCall, target: string) {
+  const { script } = JSON.parse(given) as { script?: unknown }
+  const running =
+    typeof script === 'string' ? script : [tool, command, given].filter(Boolean).join(' ')
+  return { tool, command, arguments: '{}', target, running }
+}

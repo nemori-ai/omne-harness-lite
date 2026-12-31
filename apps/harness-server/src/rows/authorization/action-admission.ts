@@ -7,7 +7,12 @@ import {
   type AdmissionInput,
 } from '@omne-harness/authorization'
 import { succeed } from '@omne-harness/operation-result'
-import type { ReleaseTarget, ToolActionGate, ToolGate } from '@omne-harness/tool-contract'
+import {
+  REACH_GATE,
+  type ReleaseTarget,
+  type ToolActionGate,
+  type ToolGate,
+} from '@omne-harness/tool-contract'
 import type {
   ActionResolution,
   ToolCallLabeling,
@@ -30,6 +35,7 @@ import {
 import type { SessionDenials } from './session-denials.ts'
 import type { TenantPicks } from './tenant-picks.ts'
 import { toolCapability } from '../../entry/permission-declarations.ts'
+import { connecting } from '../../entry/reviewed-call.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import {
   agentPermissionOperation,
@@ -306,7 +312,7 @@ const raisingOf = ({ execution, passage, action }: Request) =>
 async function lookedAt(
   judging: Judging,
   gate: Judged,
-  { title }: ToolGate,
+  { id, title }: ToolGate,
   asked: AskedGate | undefined,
 ): Promise<Reviewed> {
   const { input, reviewing, principal, session, releaseTarget } = judging
@@ -326,7 +332,7 @@ async function lookedAt(
     gate: target === null ? gateRef : { ...gateRef, target },
     title,
     ...called,
-    target,
+    ...(id === REACH_GATE && target !== null ? connecting(called, target) : { target }),
   })
 }
 
