@@ -248,7 +248,9 @@ describe('the official agents on the release tree', () => {
           expect(await createUnnamed(tree)).toMatchObject({ outcome: 'succeeded' })
           await made(tree, '--definition', 'coding')
           expect(await plugins(tree)).toEqual(
-            ['coding', 'deep-research', 'general-purpose', 'goal', 'im', 'long-run'].map(isOfficial),
+            ['coding', 'deep-research', 'general-purpose', 'goal', 'im', 'long-run'].map(
+              isOfficial,
+            ),
           )
         },
       ])

@@ -1,0 +1,23 @@
+/** The kind the tool gives the whole of a message under: what a release card shows of it. */
+export const IM_MESSAGE_KIND = 'im.message@1'
+export type MessageDetail = Readonly<{
+  to: string
+  outside: boolean
+  answers: string | null
+  text: string
+}>
+
+/** Null: it is not such a message, and the card draws its rows. */
+export function readMessageDetail(value: string): MessageDetail | null {
+  try {
+    const { to, outside, answers, text } = JSON.parse(value) as Partial<MessageDetail>
+    const isWhole =
+      typeof to === 'string' &&
+      typeof text === 'string' &&
+      typeof outside === 'boolean' &&
+      (answers === null || typeof answers === 'string')
+    return isWhole ? { to, outside, answers, text } : null
+  } catch {
+    return null
+  }
+}

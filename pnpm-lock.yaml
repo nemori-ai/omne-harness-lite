@@ -1822,6 +1822,12 @@ importers:
       '@omne-harness/goal-tools':
         specifier: workspace:*
         version: link:../../packages/goal/goal-tools
+      '@omne-harness/im-contract':
+        specifier: workspace:*
+        version: link:../../packages/im/im-contract
+      '@omne-harness/im-session':
+        specifier: workspace:*
+        version: link:../../packages/im/im-session
       '@omne-harness/live-protocol':
         specifier: workspace:*
         version: link:../../packages/live/live-protocol

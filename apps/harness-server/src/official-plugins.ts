@@ -12,7 +12,6 @@ export type ListedPlugin = Readonly<{
   declares?: OfficialDeclares
   /** What the deployment grants, purpose by purpose, to each system component the plugin acts as. */
   grants?: Readonly<Record<string, readonly SystemPurpose[]>>
-  /** The trusted services its row may read. */
   sees?: readonly ServiceName[]
   /** The rules its tools are judged by. A tool without one asks a person. */
   rules?: readonly Readonly<{ id: string; effect: 'allow' | 'deny'; tool: string }>[]

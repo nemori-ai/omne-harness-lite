@@ -359,6 +359,8 @@
     "fast-check": "catalog:",
     "js-tiktoken": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@omne-harness/im-session": "workspace:*",
+    "@omne-harness/im-contract": "workspace:*"
   }
 }

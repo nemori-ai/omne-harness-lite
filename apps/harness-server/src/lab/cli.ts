@@ -47,11 +47,12 @@ const LAB_PROGRAMS_ROW = { id: 'lab-programs', plugin: 'labPrograms', config: {}
 const USAGE =
   'usage: harness-server-lab setup [setup options]\n' +
   '       harness-server-lab serve [serve options] [--skip <duration>] [--speed <factor>] [--model-script <file>]\n' +
-  '           [--examiner-model <model>] [--compaction-trigger <percent>] [--request-bytes <bytes>]\n' +
+  '           [--examiner-model <model>] [--slack-api <url>] [--compaction-trigger <percent>] [--request-bytes <bytes>]\n' +
   '           [--warm-first-wait <milliseconds>]\n' +
   '--model-script: the model is a script read from the file at each request, not a provider;\n' +
   '    the requests its `provider` rules fit go to the provider as they came.\n' +
   '--examiner-model: every examination of a goal runs under this model, whatever the tenant set.\n' +
+  '--slack-api: the company IM reaches this address instead of Slack, such as a stand-in on this machine.\n' +
   '--compaction-trigger: a compaction is due at this share of the window of the model, 1 to 100.\n' +
   '--request-bytes: a model request may be this many bytes at most.\n' +
   '--warm-first-wait: a first request waits this long at most for another that writes the same beginning; 0: none waits.\n' +
@@ -70,6 +71,7 @@ const LAB_OPTIONS = {
   'model-script': { type: 'string' },
   'live-upstream': { type: 'string' },
   'examiner-model': { type: 'string' },
+  'slack-api': { type: 'string' },
   'compaction-trigger': { type: 'string' },
   'no-step-readings': { type: 'boolean' },
   'declare-placement': { type: 'string', multiple: true },
@@ -209,16 +211,28 @@ async function applyLabLimits(
 }
 
 /** The release distribution and, after its rows, the rows only the lab assembly has. The release lists only the pairs of examiner and model that were measured; naming one here is how a pair gets measured before it is listed. */
-function withLabRows(inputs: ServeInputs, examiner: string | undefined): ServeInputs {
+function withLabRows(
+  inputs: ServeInputs,
+  { examiner, slack }: Readonly<{ examiner: string | undefined; slack: string | undefined }>,
+): ServeInputs {
   const counted = withStatementReadings(inputs)
+  const said = [
+    ...(examiner === undefined ? [] : [['goal', { examinerModel: examiner }] as const]),
+    ...(slack === undefined ? [] : [['im', { slack: { apiUrl: slack } }] as const]),
+  ]
   const distribution = counted.distribution as { rows?: readonly unknown[] }
   const lab = [LAB_PROGRAMS_ROW, LAB_READINGS_ROW]
   return {
     ...counted,
     distribution: { ...distribution, rows: [...(distribution.rows ?? []), ...lab] },
-    ...(examiner === undefined
+    ...(said.length === 0
       ? {}
-      : { operator: withOfficialConfig(counted.operator, 'goal', { examinerModel: examiner }) }),
+      : {
+          operator: said.reduce<unknown>(
+            (layer, [name, config]) => withOfficialConfig(layer, name, config),
+            counted.operator,
+          ),
+        }),
   }
 }
 
@@ -284,6 +298,7 @@ async function serve(argv: readonly string[]): Promise<number> {
     'model-script': script,
     'live-upstream': liveUpstream,
     'examiner-model': examiner,
+    'slack-api': slack,
     'compaction-trigger': trigger,
     'request-bytes': bytes,
     'warm-first-wait': wait,
@@ -369,7 +384,7 @@ async function serve(argv: readonly string[]): Promise<number> {
       pluginsOf(counted),
     ])
     const stop = values['stop-on-stdin-close'] === true
-    return await serveUntilStopped(withLabRows(inputs, examiner), stop, {
+    return await serveUntilStopped(withLabRows(inputs, { examiner, slack }), stop, {
       time: { source: clock.source, protocol: PROTOCOL },
       instance: 'lab',
       visibility: labVisibility,

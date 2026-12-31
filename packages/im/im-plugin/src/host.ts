@@ -25,7 +25,6 @@ export type ImEvent = Readonly<{
 /** What the IM needs of the application it runs in and no public service gives. The application answers each where it lists this plugin; every answer is taken at each use. */
 export type ImHost = Readonly<{
   needs: readonly string[]
-  /** The system principal of the IM. */
   system(ctx: Context): unknown
   /** Where the register of each tenant is stored, under one combination of these participants. */
   storage(

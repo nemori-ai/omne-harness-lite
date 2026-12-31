@@ -439,6 +439,12 @@ const LONG_RUN = {
   asks: sessionAsksKey,
 }
 
+const IM = {
+  account: (name: string) => assetsPageTarget('im-account', name),
+  conversation: conversationTarget,
+  releaseDetail,
+}
+
 function pageModules(
   { store, looks, viewing }: PageOptions,
   floor: Assembly['floor'],
@@ -499,10 +505,7 @@ function pageModules(
     }),
     createGoalUiModule({ sessionSide, conversation: conversationTarget }),
     createLongRunUiModule(LONG_RUN),
-    createImUiModule({
-      account: name => assetsPageTarget('im-account', name),
-      conversation: conversationTarget,
-    }),
+    createImUiModule(IM),
     createBrowserUiModule(BESIDE),
     createComputerUiModule({ settingControl: assetsControl, ...BESIDE }),
     createLiveUiModule({ graceMs: CALL_GRACE_MS, speechEveryMs: SPEECH_EVERY_MS }),
@@ -544,10 +547,7 @@ function pageModules(
       assets: assetGovernanceKey,
       modelChoice: sessionModelChoiceKey,
     }),
-    createWorkspaceUiModule({
-      files: BESIDE_SESSION,
-      store,
-    }),
+    createWorkspaceUiModule({ files: BESIDE_SESSION, store }),
     createDrbUiModule({
       sessions: sessionPickerKey,
       objectPickers: notificationObjectPicker,

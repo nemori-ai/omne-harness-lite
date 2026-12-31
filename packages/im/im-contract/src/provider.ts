@@ -45,7 +45,6 @@ export type LinkInput = AccountAccess &
       readonly Readonly<{ place: string; topic: string | null; sent: readonly string[] }>[]
     >
     state(now: LinkState): void
-    /** It will not come back by itself: something of the account has to be mended. */
     lost(fault: AccountFault): void
   }>
 export type ImLink = Readonly<{

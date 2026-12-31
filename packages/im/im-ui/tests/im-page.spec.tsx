@@ -4,6 +4,7 @@ import { imProtocol } from '@omne-harness/im-protocol'
 import { serveProtocol } from '@omne-harness/shell-contract/testing'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { createImUiModule, imTarget } from '../src/cordis.ts'
+import { MessageDetail } from '../src/view/message-detail.tsx'
 import {
   accountOf,
   AT,
@@ -144,4 +145,17 @@ it('says so when nothing is there yet, and when it cannot be read', async () => 
     await turns()
   })
   expect(screen.getByText(/现在读不到最新的/u)).toBeDefined()
+})
+
+it('the card of a message shows every word of it, and says so where it cannot be read', () => {
+  const text = `${'长'.repeat(900)}\n（我是王宁的助理）`
+  const value = JSON.stringify({ to: '#华东', outside: true, answers: '明天行吗', text })
+  const { container, rerender } = render(<MessageDetail value={value} />)
+  expect(container.textContent).toContain(text)
+  expect(container.textContent).toContain('#华东（公司外的人）')
+  expect(container.textContent).toContain('明天行吗')
+  for (const broken of ['{', '{"to":1}', JSON.stringify({ to: '小李', text: '在吗' })]) {
+    rerender(<MessageDetail value={broken} />)
+    expect(screen.getByText(/读不出要发的是什么/u)).toBeDefined()
+  }
 })

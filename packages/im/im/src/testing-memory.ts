@@ -1,12 +1,6 @@
-import type {
-  AccountNote,
-  ImStore,
-  Owed,
-  Sending,
-  Word,
-  WriteCommand,
-  WriteResult,
-} from '../src/index.ts'
+import type { WriteCommand, WriteResult } from './command.ts'
+import type { AccountNote, Owed, Sending, Word } from './records.ts'
+import type { ImStore } from './store.ts'
 import type { Exchange } from '@omne-harness/im-contract'
 
 type Row = Readonly<{ exchange: Exchange; due: string | null }>
@@ -29,8 +23,50 @@ const NOTE: AccountNote = { cursor: null, marks: null, standing: null }
 const at = (account: string, id: string): string => JSON.stringify([account, id])
 const read = <T>(value: T) => Promise.resolve({ kind: 'read', value } as const)
 
+function writeTo(held: Tenant, command: WriteCommand): WriteResult {
+  const { exchanges, keys, marks, sendings, accounts, owes } = held
+  const { exchange, word, rewords, sending, forgets, account, expects } = command
+  if (
+    exchange !== undefined &&
+    (exchanges.get(exchange.id)?.exchange.version ?? 0) !== exchange.version
+  )
+    return 'stale'
+  if (expects !== undefined && (keys.get(expects.key) ?? null) !== expects.exchange) return 'stale'
+  if (sending !== undefined && (sendings.get(sending.id)?.revision ?? 0) !== sending.revision)
+    return 'stale'
+  if (word !== undefined && marks.has(at(word.account, word.id))) return 'repeated'
+  if (exchange !== undefined) {
+    exchanges.set(exchange.id, {
+      exchange: { ...exchange, version: exchange.version + 1 },
+      due: command.due ?? null,
+    })
+    for (const key of command.keys ?? []) keys.set(key, exchange.id)
+  }
+  if (word !== undefined)
+    marks.set(at(word.account, word.id), {
+      ...word,
+      word: word.no > 0 ? word : null,
+      isOurs: false,
+    })
+  if (rewords !== undefined)
+    marks.set(at(rewords.account, rewords.id), { ...rewords, word: rewords, isOurs: false })
+  for (const own of command.ours ?? [])
+    marks.set(at(own.account, own.id), { ...own, word: null, isOurs: true })
+  if (forgets !== undefined)
+    for (const [key, mark] of marks)
+      if (mark.exchange === forgets.exchange && mark.word !== null && mark.word.no <= forgets.upTo)
+        marks.set(key, { ...mark, word: null })
+  if (sending !== undefined)
+    sendings.set(sending.id, { ...sending, revision: sending.revision + 1 })
+  if (account !== undefined)
+    accounts.set(account.id, { ...NOTE, ...accounts.get(account.id), ...account.note })
+  for (const one of command.owes ?? []) if (!owes.has(one.id)) owes.set(one.id, one)
+  for (const id of command.settled ?? []) owes.delete(id)
+  return 'written'
+}
+
 /** The register in memory, one write at a time, as the storage keeps it. */
-export function createMemoryStore(): ImStore & Readonly<{ tenant(name: string): Tenant }> {
+export function createMemoryImStore(): ImStore & Readonly<{ tenant(name: string): Tenant }> {
   const tenants = new Map<string, Tenant>()
   function tenant(name: string): Tenant {
     const held = tenants.get(name)
@@ -45,52 +81,6 @@ export function createMemoryStore(): ImStore & Readonly<{ tenant(name: string): 
     }
     tenants.set(name, made)
     return made
-  }
-  function write(name: string, command: WriteCommand): WriteResult {
-    const { exchanges, keys, marks, sendings, accounts, owes } = tenant(name)
-    const { exchange, word, rewords, sending, forgets, account, expects } = command
-    if (
-      exchange !== undefined &&
-      (exchanges.get(exchange.id)?.exchange.version ?? 0) !== exchange.version
-    )
-      return 'stale'
-    if (expects !== undefined && (keys.get(expects.key) ?? null) !== expects.exchange)
-      return 'stale'
-    if (sending !== undefined && (sendings.get(sending.id)?.revision ?? 0) !== sending.revision)
-      return 'stale'
-    if (word !== undefined && marks.has(at(word.account, word.id))) return 'repeated'
-    if (exchange !== undefined) {
-      exchanges.set(exchange.id, {
-        exchange: { ...exchange, version: exchange.version + 1 },
-        due: command.due ?? null,
-      })
-      for (const key of command.keys ?? []) keys.set(key, exchange.id)
-    }
-    if (word !== undefined)
-      marks.set(at(word.account, word.id), {
-        ...word,
-        word: word.no > 0 ? word : null,
-        isOurs: false,
-      })
-    if (rewords !== undefined)
-      marks.set(at(rewords.account, rewords.id), { ...rewords, word: rewords, isOurs: false })
-    for (const own of command.ours ?? [])
-      marks.set(at(own.account, own.id), { ...own, word: null, isOurs: true })
-    if (forgets !== undefined)
-      for (const [key, mark] of marks)
-        if (
-          mark.exchange === forgets.exchange &&
-          mark.word !== null &&
-          mark.word.no <= forgets.upTo
-        )
-          marks.set(key, { ...mark, word: null })
-    if (sending !== undefined)
-      sendings.set(sending.id, { ...sending, revision: sending.revision + 1 })
-    if (account !== undefined)
-      accounts.set(account.id, { ...NOTE, ...accounts.get(account.id), ...account.note })
-    for (const one of command.owes ?? []) if (!owes.has(one.id)) owes.set(one.id, one)
-    for (const id of command.settled ?? []) owes.delete(id)
-    return 'written'
   }
   const all = (name: string) => [...tenant(name).exchanges.values()].map(({ exchange }) => exchange)
   const byKey = (name: string, key: string): Exchange | null =>
@@ -183,7 +173,10 @@ export function createMemoryStore(): ImStore & Readonly<{ tenant(name: string): 
       })
     },
     write: (name, command) =>
-      Promise.resolve({ kind: 'committed', value: write(name, structuredClone(command)) }),
+      Promise.resolve({
+        kind: 'committed',
+        value: writeTo(tenant(name), structuredClone(command)),
+      }),
     forgets(name, before) {
       const { marks } = tenant(name)
       const old = [...marks].filter(([, mark]) => mark.word === null && mark.at < before)

@@ -176,7 +176,6 @@ export class ImDriver {
     this.#set({ connecting: null })
     await this.read()
     if (answer.outcome === 'succeeded') return { kind: 'connected', account: answer.body.account }
-    // An answer that was lost is settled by what stands now.
     const made = this.#state.accounts.find(each => each.platform === platform)
     return made === undefined
       ? { kind: failedAs(answer.outcome) }

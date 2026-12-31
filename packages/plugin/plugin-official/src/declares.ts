@@ -25,7 +25,6 @@ export type OfficialActor = Readonly<{ component: string; purposes: readonly str
 
 export type OfficialTool = Readonly<{
   name: string
-  /** Where the plugin puts it, under its name. */
   point: string
   package: string
   export: string

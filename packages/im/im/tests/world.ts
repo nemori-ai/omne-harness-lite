@@ -1,6 +1,6 @@
 import type { Heard, ImProvider, SendAnswer } from '@omne-harness/im-contract'
 import { createIm, type Deps, type Im, type ImLimits, type Owed } from '../src/index.ts'
-import { createMemoryStore } from './memory.ts'
+import { createMemoryImStore } from '../src/testing-memory.ts'
 
 export const LIMITS: ImLimits = {
   gatherMs: 1_500,
@@ -36,7 +36,7 @@ const never = <T>(): Promise<T> => new Promise<T>(() => {})
 
 /** Everything outside a register, kept while the register falls and is made anew: the storage, the platform, the sessions and the clock. */
 export function createWorld(limits: Partial<ImLimits> = {}) {
-  const store = createMemoryStore()
+  const store = createMemoryImStore()
   const posted: Posted[] = []
   const faults: Fault[] = []
   const inbox = new Map<string, Readonly<{ session: string; text: string; about: string }>>()

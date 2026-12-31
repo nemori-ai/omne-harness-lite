@@ -38,7 +38,6 @@ export type Found = Extract<PeopleAnswer, { kind: 'read' }>
 /** By id alone: the name a person reads is asked of the platform, so a card cannot name one and send to another. */
 export type Target = Readonly<{ person: string }> | Readonly<{ group: string }>
 export type Said = Readonly<{ id: string; session: string; text: string }>
-/** What goes out, as a person reads it on the card before it does. */
 export type Preview = Readonly<{
   account: string
   exchange: Exchange | null

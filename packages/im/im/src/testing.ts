@@ -4,6 +4,8 @@ import type { Owed, Sending, Word } from './records.ts'
 import type { WriteCommand } from './command.ts'
 import type { ImStore } from './store.ts'
 
+export { createMemoryImStore } from './testing-memory.ts'
+
 const AT = '2027-01-01T00:00:00.000Z'
 const LATER = '2027-01-02T00:00:00.000Z'
 export const exchangeOf = (id: string, more: Partial<Exchange> = {}): Exchange => ({
