@@ -105,6 +105,11 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: 'openai/gpt-6-luna-decisions' }, source: 'default' },
         ],
         [
+          'guardian/review/model',
+          '替我审',
+          { value: { kind: 'set', value: 'typesafe/jev-1.16' }, source: 'default' },
+        ],
+        [
           'media/converters/by-kind',
           '转换件',
           { value: { kind: 'set', value: {} }, source: 'default' },
