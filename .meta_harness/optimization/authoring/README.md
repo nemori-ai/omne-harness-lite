@@ -62,7 +62,7 @@ node $B/judge.mjs --set dev --results <out>/results.jsonl --out <out>/judged.jso
 node $B/report.mjs --results <out>/results.jsonl --judged <out>/judged.jsonl [--base <另一次的 results.jsonl>]
 ```
 
-- 集的名字：`dev`、`heldout`、`stress`、`heldout-stress`、`late`。它们各是数据卡里的哪个子集与切片，见 `bench/data.mjs` 的 `SETS`。
+- 集的名字：`dev`、`heldout`、`stress`、`heldout-stress`、`late`、`ways`。它们各是数据卡里的哪个子集与切片，见 `bench/data.mjs` 的 `SETS`。
 - 运行脚本从数据仓库的本地检出读任务，先核检出的 HEAD 等于 `data-pin.json`、每个文件等于清单。
 - 留出集每跑一次，运行脚本先在 `rounds/heldout-uses.tsv` 记一行；记满三行就拒绝再跑。
 - 一个任务的环境失败（部署没起来、没有一条请求到了模型）时重跑一次；第二次仍失败，记成没做成并在报告里单列。
@@ -77,11 +77,14 @@ node $B/report.mjs --results <out>/results.jsonl --judged <out>/judged.jsonl [--
 
 - 核对两次。先在它做完时判一次，记在 `alone`。没过时，把它的话原样交给这个 omne 里的 agent，让它替人做掉留给人的步骤（填地址、启用、试用），再判一次。里面的 agent 改动了外面发布的东西时记 `handed.remade`，这一题不算外面做成。
 - `outside` 里有它调了哪些命令、哪些没成、答复说了什么，归因从这里读。
+- 从一棵不再动的树上跑。运行时要导入那棵树的构建产物，重新构建会让正在起的部署失败。
 - Linux 上能跑：围栏只管里面的 agent 的 shell，外部一组没有它。服务端起命令要用户的 systemd 会话，带界面的任务要一块屏，用 `xvfb-run` 起。要 `docker` 与 `codex`。
 
 ## 最近一次读数
 
 > 第 5 轮审读之后，这一节的开发集读数量的是剥除之前的产品，且带着对开发题的拟合，见 [r05](rounds/r05/README.md)。留出集读数（第 4 轮 67/72）同样量的是剥除之前的那一版。
+
+外部一组第 1 轮：`dev` 58/72，57 种写法都做成过，读到源码 0，见 [x01](rounds/x01/README.md)。它不和下面里面的读数相减，原因也写在那里。
 
 逐轮完整读数、配对检验与美元花费见 [ledger.md](ledger.md)，面向汇报的完整对比报告见 [report/README.md](report/README.md)：
 
@@ -91,7 +94,7 @@ node $B/report.mjs --results <out>/results.jsonl --judged <out>/judged.jsonl [--
 
 ## 数据
 
-在数据仓库 `nemori-ai/omne-harness-benchmarks` 的 `authoring/`，由 `data-pin.json` 钉住提交 `5df4768476de4caaf1c7c56f5f90a94f2ca9415b`。现有五套已钉数据集：`single/tuning`（`dev`）72 题、`single/heldout`（`heldout`）72 题、`stress/tuning`（`stress`）2 题、`stress/heldout`（`heldout-stress`）2 题、`late/fresh`（`late`）6 题。留出集各已用 1 / 3 次（`rounds/heldout-uses.tsv`），瑕疵见 [r05](rounds/r05/README.md)。
+在数据仓库 `nemori-ai/omne-harness-benchmarks` 的 `authoring/`，由 `data-pin.json` 钉住提交 `4526c6c2080111977a3564c3a4a5dbbc8f834882`。现有六套已钉数据集：`single/tuning`（`dev`）72 题、`single/heldout`（`heldout`）72 题、`stress/tuning`（`stress`）2 题、`stress/heldout`（`heldout-stress`）2 题、`late/fresh`（`late`）6 题。留出集各已用 1 / 3 次（`rounds/heldout-uses.tsv`），瑕疵见 [r05](rounds/r05/README.md)。
 
 ## 目录
 
