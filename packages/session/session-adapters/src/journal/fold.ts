@@ -407,9 +407,9 @@ function foldTargetBound(
     item.unbound !== undefined &&
     item.reference === fact.reference &&
     item.consumption === fact.consumption
-  const rebound = draft.bindings.find(again)?.unbound
+  const reboundAfter = draft.bindings.find(again)?.unbound
   draft.bindings = [
-    ...(rebound === undefined ? draft.bindings : draft.bindings.filter(item => !again(item))),
+    ...(reboundAfter === undefined ? draft.bindings : draft.bindings.filter(item => !again(item))),
     {
       definition,
       reference: fact.reference,
@@ -419,7 +419,7 @@ function foldTargetBound(
       taken: fact.taken,
       pub,
       ord,
-      ...(rebound === undefined ? {} : { rebound }),
+      ...(reboundAfter === undefined ? {} : { reboundAfter }),
     },
   ]
 }

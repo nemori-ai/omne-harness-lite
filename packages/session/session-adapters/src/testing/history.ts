@@ -314,7 +314,7 @@ function takenBackBefore(root: CommonRoot, execution: MemoryExecution, pending: 
     ?.bindings.findLast(
       item => item.consumption === pending.consumption && item.reference === reference,
     )
-  return binding?.unbound ?? binding?.rebound
+  return binding?.unbound ?? binding?.reboundAfter
 }
 
 // Every association of a call is its own item, by the consumption, the reference Tool took it under and what took the one before back.
