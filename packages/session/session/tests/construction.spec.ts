@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   createSessionInstance,
@@ -64,12 +66,10 @@ describe('configuration', () => {
     expect(defaultSchedulingPolicy).toEqual({
       command: { retriesOnChanged: 3 },
       advance: { retryDelaysMs: [1000, 5000, 30000] },
-      idle: { checkIntervalMs: 60000, clockToleranceMs: 5000 },
       recoveryScan: {
         periodMs: 30000,
         pageSize: 100,
         startupRetryDelaysMs: [1000, 5000, 30000],
-        sessionBackoff: { initialMs: 5000, multiplier: 2, maxMs: 300000 },
         unansweredChecks: 10,
       },
       pendingResolution: { retryIntervalMs: 5000, maxAttempts: 60 },
@@ -80,9 +80,22 @@ describe('configuration', () => {
         maxIntervalMs: 300000,
       },
       cascade: { intervalMs: 10000, steadyRepeats: 6, multiplier: 2, maxIntervalMs: 300000 },
-      preEvaluation: { concurrency: 2, prewarm: false },
-      cache: { entryBudgetBytes: 67108864, snapshotSessions: 1024 },
     })
+  })
+
+  it('every value of the policy is read by something that runs on it', () => {
+    const src = join(import.meta.dirname, '../src')
+    const code = readdirSync(src)
+      .filter(file => file !== 'policy.ts')
+      .map(file => readFileSync(join(src, file), 'utf8'))
+      .join('\n')
+    const named = (name: string) => new RegExp(`\\b${name}\\b`, 'u').test(code)
+    const unread = Object.entries(defaultSchedulingPolicy).flatMap(([group, values]) =>
+      Object.keys(values)
+        .filter(name => !code.includes(`policy.${group}`) || !named(name))
+        .map(name => `${group}.${name}`),
+    )
+    expect(unread).toEqual([])
   })
 
   function withField(path: string, value: unknown): SchedulingPolicy {
@@ -96,13 +109,8 @@ describe('configuration', () => {
 
   const numeric = [
     'command.retriesOnChanged',
-    'idle.checkIntervalMs',
-    'idle.clockToleranceMs',
     'recoveryScan.periodMs',
     'recoveryScan.pageSize',
-    'recoveryScan.sessionBackoff.initialMs',
-    'recoveryScan.sessionBackoff.multiplier',
-    'recoveryScan.sessionBackoff.maxMs',
     'recoveryScan.unansweredChecks',
     'pendingResolution.retryIntervalMs',
     'pendingResolution.maxAttempts',
@@ -114,9 +122,6 @@ describe('configuration', () => {
     'cascade.steadyRepeats',
     'cascade.multiplier',
     'cascade.maxIntervalMs',
-    'preEvaluation.concurrency',
-    'cache.entryBudgetBytes',
-    'cache.snapshotSessions',
   ]
   for (const path of numeric)
     it(`${path}: a negative or non-finite value is refused with the field path`, () => {
@@ -128,21 +133,13 @@ describe('configuration', () => {
       expect(calls()).toBe(0)
     })
 
-  const limits = numeric.filter(path => path !== 'idle.clockToleranceMs')
-  for (const path of limits)
+  for (const path of numeric)
     it(`${path}: zero is refused`, () => {
       const { dependencies } = countedDependencies()
       expect(() => createSessionInstance(dependencies, { policy: withField(path, 0) })).toThrow(
         `policy.${path}`,
       )
     })
-
-  it('a zero clock tolerance is a valid configuration', () => {
-    const { dependencies } = countedDependencies()
-    expect(() =>
-      createSessionInstance(dependencies, { policy: withField('idle.clockToleranceMs', 0) }),
-    ).not.toThrow()
-  })
 
   for (const path of ['advance.retryDelaysMs', 'recoveryScan.startupRetryDelaysMs'])
     it(`${path}: an empty or negative backoff sequence is refused`, () => {
@@ -167,13 +164,6 @@ describe('configuration', () => {
           createSessionInstance(dependencies, { policy: withField(path, delays) }),
         ).toThrow(`policy.${path}.${String(at)}: zero`)
     })
-
-  it('prewarm cannot be switched on before the Agent host instance-creation entry exists', () => {
-    const { dependencies } = countedDependencies()
-    expect(() =>
-      createSessionInstance(dependencies, { policy: withField('preEvaluation.prewarm', true) }),
-    ).toThrow('policy.preEvaluation.prewarm')
-  })
 
   it('a non-integer count is refused', () => {
     const { dependencies } = countedDependencies()
