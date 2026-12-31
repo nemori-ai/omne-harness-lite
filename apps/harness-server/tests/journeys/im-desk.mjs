@@ -33,23 +33,95 @@ async function ends(code) {
 
 /** What the person does by hand, once: links the IM, sends the agent to ask, lets the words go, answers as the colleague. */
 async function walk({ page, shot }) {
-  const nav = page.getByRole('navigation').getByRole('button', { name: 'IM', exact: true })
-  await nav.click()
-  await shot('im-empty')
-  await page.getByRole('button', { name: '接上 Slack' }).click()
-  await shot('fill-in')
+  const colleague = (what, args = {}) =>
+    fetch(`${slack.url}/play/act`, {
+      method: 'POST',
+      body: JSON.stringify({ as: 'xiaoli', what, ...args }),
+    }).then(answer => answer.json())
+  const inDirect = async () =>
+    (await colleague('rooms')).find(({ name }) => name === '跟助理的私聊')?.messages ?? []
+  const nav = page.getByRole('link', { name: 'IM', exact: true })
+  const main = page.getByRole('main')
+  const both = async label => {
+    await page.emulateMedia({ colorScheme: 'light' })
+    await shot(label)
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await shot(`${label}-dark`)
+    await page.emulateMedia({ colorScheme: 'light' })
+  }
   const fills = async (label, value) => {
-    const field = page.getByLabel(label, { exact: false }).first()
+    const field = page.getByRole('textbox', { name: label }).or(page.getByLabel(label)).first()
     await field.fill(value)
     await field.press('Enter')
     await sleep(1_500)
   }
-  await fills('同事怎么称呼你', '王宁')
-  await fills('App-Level Token', KEYS.appToken)
-  await fills('Bot User OAuth Token', 'xoxb-wrong')
   await nav.click()
-  await expect(page.getByText(/请核对后重填/u)).toBeVisible({ timeout: 30_000 })
-  await shot('wrong-key')
+  await expect(page.getByRole('button', { name: '接上 Slack' })).toBeVisible()
+  await both('im-empty')
+  await page.getByRole('button', { name: '接上 Slack' }).click()
+  await expect(page.getByLabel(/应用级密钥/u).first()).toBeVisible({ timeout: 30_000 })
+  await shot('fill-in')
+  await fills(/怎么称呼你/u, '王宁')
+  await fills(/应用级密钥/u, KEYS.appToken)
+  await fills(/机器人密钥/u, 'xoxb-wrong')
+  await nav.click()
+  await expect(page.getByText(/不认「机器人密钥」，请核对后重填/u)).toBeVisible({ timeout: 30_000 })
+  await both('wrong-key')
+  await page.getByRole('button', { name: '填 Slack 要的几样' }).click()
+  await fills(/机器人密钥/u, KEYS.botToken)
+  await nav.click()
+  await expect(page.getByText(/助理在那边叫/u)).toBeVisible({ timeout: 30_000 })
+  await shot('linked')
+
+  await page.getByRole('button', { name: '新建会话' }).click()
+  await page.getByRole('combobox', { name: '权限处理' }).click()
+  await page.getByRole('option', { name: /需要时问我/u }).click()
+  const says = page.getByRole('combobox', { name: '输入消息' })
+  await says.fill('帮我问下小李，华东区退货的数什么时候能给？')
+  await says.press('Enter')
+  const lets = page.getByRole('button', { name: '本次放行' })
+  await expect(lets).toBeVisible({ timeout: 300_000 })
+  await both('card-first')
+  d.record(`  - 头一张卡：${(await main.innerText()).slice(-1_500)}`)
+  if ((await inDirect()).length !== 0)
+    throw new Error('something was said before the person let it')
+  await lets.click()
+  await expect.poll(async () => (await inDirect()).length, { timeout: 60_000 }).toBe(1)
+  await shot('sent')
+
+  const [asked] = await inDirect()
+  d.record(`  - 小李看到的：${asked.text}`)
+  const { id: channel } = (await colleague('rooms')).find(({ name }) => name === '跟助理的私聊')
+  await colleague('say', {
+    channel,
+    text: '周四下班前。对了，要不要把仓里还没点完的也算进去？',
+  })
+  await expect(lets).toBeVisible({ timeout: 300_000 })
+  await both('card-next')
+  d.record(`  - 第二张卡：${(await main.innerText()).slice(-1_500)}`)
+  await lets.click()
+  await expect.poll(async () => (await inDirect()).length, { timeout: 60_000 }).toBe(3)
+  await sleep(15_000)
+  await shot('answered')
+
+  await nav.click()
+  await page.getByRole('button', { name: '说了什么' }).click()
+  await expect(page.getByText(/周四下班前/u).first()).toBeVisible({ timeout: 30_000 })
+  await both('exchange')
+  await page.getByRole('button', { name: /^接手/u }).click()
+  await expect(page.getByRole('button', { name: /^交还/u })).toBeVisible({ timeout: 30_000 })
+  await colleague('say', { channel, text: '那我先按不算的给你' })
+  await expect(page.getByText('有新话')).toBeVisible({ timeout: 30_000 })
+  await both('taken')
+  await page.getByRole('button', { name: /^交还/u }).click()
+  await expect(page.getByRole('button', { name: /^接手/u })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: /^去和 小李/u }).click()
+  await expect(page.getByText(/先按不算的给你/u).first()).toBeVisible({ timeout: 300_000 })
+  await sleep(20_000)
+  await shot('handed-back')
+  d.record(
+    `  - 私聊里一共：${JSON.stringify((await inDirect()).map(({ who, text }) => [who, text]))}`,
+  )
 }
 
 process.once('SIGINT', () => void ends(0))
@@ -72,5 +144,6 @@ try {
   console.log('都起来了。在应用里点「IM」接上，在「扮同事」那一页说话；按 Ctrl-C 一起停掉。')
 } catch (failure) {
   console.error(failure)
+  await desk?.shot('failed').catch(() => undefined)
   await ends(1)
 }

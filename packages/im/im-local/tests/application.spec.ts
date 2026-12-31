@@ -108,6 +108,27 @@ describe('an account', () => {
     expect(await standing(application)).toEqual(['slack: linked'])
   })
 
+  it('tells whoever looks at it how it stands: what is wrong stays told while it is tried again', async () => {
+    const world = createWorld()
+    const { application } = await world.holds()
+    const seen: string[] = []
+    let looking = Promise.resolve()
+    world.shown.add(() => {
+      looking = looking.then(async () => void seen.push(...(await standing(application))))
+    })
+    world.state.checked = { kind: 'fault', faults: [{ kind: 'key-refused', what: 'botToken' }] }
+    await world.changes([ACCOUNT])
+    await world.passes(3_600_000)
+    await looking
+    expect(seen.at(-1)).toBe('slack: fault')
+    const before = seen.length
+    await world.passes(3_600_000)
+    world.state.checked = { kind: 'ready', self: { id: 'bot', name: '助理', bot: 'b', team: null } }
+    await world.passes(3_600_000)
+    await looking
+    expect(seen.slice(before)).toEqual(['slack: linked'])
+  })
+
   it('is not used where two are of one platform, or where nobody brings the platform', async () => {
     const world = createWorld()
     const { application } = await world.holds([ACCOUNT, { ...ACCOUNT, account: 'other' }])

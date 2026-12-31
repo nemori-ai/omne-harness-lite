@@ -19,7 +19,11 @@ function cell(now: Exchange, event: ExchangeEvent): string {
   const step = stepOf(now, event)
   if (step.kind === 'barred') return `no: ${step.why}`
   const { void: isVoid, word, tells } = step.along
-  const along = [isVoid ? 'void' : '', word === 'drop' ? '' : word, tells ?? ''].filter(Boolean)
+  const along = [
+    isVoid ? 'void' : '',
+    word === 'drop' ? '' : word || 'no word',
+    tells ?? '',
+  ].filter(Boolean)
   return [step.kind === 'to' ? step.next.state : 'stays', ...along].join(' + ')
 }
 const row = (event: ExchangeEvent, more: Partial<Exchange> = {}) =>
@@ -48,7 +52,16 @@ describe('the table of an exchange', () => {
   it('goes back to the assistant only while something covers it and its cause to stop is gone', () => {
     const back = { kind: 'hand-back', brief: true, gone: true } as const
     expect(row(back)).toEqual(['stays', 'talking', 'talking', 'talking'])
-    expect(row({ ...back, gone: false })[2]).toBe('no: cause-stands')
+    expect(row({ ...back, gone: false })).toEqual([
+      'stays',
+      'talking',
+      'no: cause-stands',
+      'talking',
+    ])
+    expect(row({ ...back, brief: false }, { home: null })[1]).toBe('no: no-brief')
+    expect(stepOf(of('taken', { home: null }), back)).toMatchObject({
+      next: { home: { kind: 'reply', session: null } },
+    })
     expect(row({ ...back, brief: false })).toEqual([
       'stays',
       'no: no-brief',
@@ -109,6 +122,35 @@ describe('the table of an exchange', () => {
     expect(stepOf(of('over'), start)).toMatchObject({ next: { home: WORK } })
   })
 
+  it('has nothing noted once it moved on from the person, and is not for drafts alone when they ask', () => {
+    const noted = of('taken', { noted: true, onlyDrafts: true })
+    const next = (event: ExchangeEvent, now = noted) => {
+      const step = stepOf(now, event)
+      return step.kind === 'to' ? step.next : step.kind
+    }
+    expect(next({ kind: 'hand-back', brief: true, gone: true })).toMatchObject({ noted: false })
+    expect(next({ kind: 'stop', why: 'asked' })).toMatchObject({ noted: false, why: 'asked' })
+    expect(next({ kind: 'quiet' })).toMatchObject({ noted: false })
+    expect(next({ kind: 'brief-gone' }, of('talking'))).toMatchObject({ why: 'no-brief' })
+    const over = of('over', { onlyDrafts: true })
+    expect(next({ kind: 'start', session: 'w' }, over)).toMatchObject({ onlyDrafts: false })
+  })
+
+  it('has an answer where no session has it', () => {
+    const nobody = { home: null }
+    expect(row({ kind: 'brief-gone' }, nobody)).toEqual(['stays', 'stays', 'stays', 'stays'])
+    expect(row({ kind: 'finish', by: 'w' }, nobody)[0]).toBe('no: not-yours')
+    expect(row({ kind: 'start', session: 'w' }, nobody)[0]).toBe('no: elsewhere')
+  })
+
+  it('goes on with the session that answered before', () => {
+    const again = { kind: 'colleague', addressed: true, brief: true } as const
+    expect(stepOf(of('over'), again)).toMatchObject({ next: { home: REPLY } })
+    expect(stepOf(of('over', { home: null }), again)).toMatchObject({
+      next: { home: { kind: 'reply', session: null } },
+    })
+  })
+
   it('looks for the assistant, not for the conversation of the person, once their question is over', () => {
     const step = stepOf(of('over', { home: WORK }), {
       kind: 'colleague',
@@ -148,14 +190,26 @@ const goes = (more: Partial<Omit<DispatchInput, 'heard'>>, heard: Partial<Heard>
   const dispatch = dispatchOf({ ...INPUT, ...more, heard: { ...HEARD, ...heard } })
   if (dispatch.kind === 'exchange')
     return `exchange: ${dispatch.step.kind}, ${dispatch.step.along.word}`
-  return 'why' in dispatch
-    ? `ignore: ${dispatch.why}`
-    : 'what' in dispatch
-      ? `tell: ${dispatch.what}`
-      : dispatch.kind
+  if ('why' in dispatch) return `${dispatch.kind}: ${dispatch.why}`
+  return 'what' in dispatch ? `${dispatch.kind}: ${dispatch.what}` : dispatch.kind
 }
 
 describe('where a word goes', () => {
+  it('goes by where it is said, and by who said it', () => {
+    const over = of('over')
+    const unaddressed = { addressed: 'no' } as const
+    const inPrivate = { ...unaddressed, place: PRIVATE }
+    expect(goes({ exchange: over, brief: true }, inPrivate)).toBe('exchange: to, give')
+    expect(goes({ exchange: over, brief: true }, unaddressed)).toBe('exchange: stays, drop')
+    const self = { speaker: 'self', exchange: of('taken'), brief: true } as const
+    expect(goes(self)).toBe('exchange: to, drop')
+    expect(goes(self, { place: PRIVATE })).toBe('exchange: stays, drop')
+    expect(goes({ late: true, exchange: of('talking') }, unaddressed)).toBe('tell: late')
+    expect(goes({ late: true, exchange: of('over') }, unaddressed)).toBe('ignore: not-ours')
+    expect(goes({ late: true, exchange: of('over', { home: null }) })).toBe('tell: late')
+    expect(goes({ asPerson: true })).toBe('tell: no-brief')
+  })
+
   it('asks in the order of the product, and the first that holds decides', () => {
     const talking = of('talking')
     expect(goes({ known: 'seen', speaker: 'bot', exchange: talking })).toBe('ignore: seen')

@@ -86,6 +86,15 @@ describe('the table of a message', () => {
       'refused',
       'unsure',
     ])
+    const found = { kind: 'found', id: 'm', place: 'g', topic: null } as const
+    const rest = ['sent', 'refused', 'unsure']
+    expect(row({ kind: 'found', answer: found, looksLeft: 0 })).toEqual([
+      'null',
+      'sending',
+      'waiting',
+      'sent',
+      ...rest,
+    ])
     const looked = (kind: 'not-there' | 'cannot', looksLeft: number) =>
       sendStep('unknown', { kind: 'found', answer: { kind }, looksLeft })
     expect(looked('not-there', 1)).toEqual({ state: 'unknown', act: 'look' })
@@ -105,6 +114,7 @@ describe('what has to stand when a message is given', () => {
     ['it is stopped', { ...mine, state: 'stopped' }, {}, 'stopped'],
     ['it is over', { ...mine, state: 'over' }, {}, 'over'],
     ['another session has it', mine, { session: 'x' }, 'not-yours'],
+    ['no session has it', { ...mine, home: null }, {}, 'not-yours'],
     ['words the session has not read', mine, { unseen: true }, 'new-words'],
     ['words not handed over', { ...mine, heard: 1 }, {}, 'new-words'],
     ['words being handed over', { ...mine, handing: 1 }, {}, 'new-words'],

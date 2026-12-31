@@ -27,6 +27,7 @@ export function createWorld() {
   const told: Owed[] = []
   const said: { session: string; text: string }[] = []
   const errors: unknown[] = []
+  const shown = new Set<() => void>()
   const script = {
     accounts: [] as AccountInUse[],
     checked: { kind: 'ready', self: { id: 'bot', name: '助理', bot: 'b', team: null } } as Checked,
@@ -100,7 +101,7 @@ export function createWorld() {
           return Promise.resolve('settled')
         },
       },
-      changes: { changed: () => {} },
+      changes: { changed: () => shown.forEach(look => look()) },
       mayLeave: () => Promise.resolve(),
       accounts: {
         any: () => state.accounts.length > 0,
@@ -132,6 +133,7 @@ export function createWorld() {
     told,
     said,
     errors,
+    shown,
     timers,
     watchers,
     starts: () => createImLocalApplication(options),

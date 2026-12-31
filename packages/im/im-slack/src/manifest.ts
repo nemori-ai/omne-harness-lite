@@ -50,7 +50,7 @@ export const SLACK_FORM: AccountForm = {
     {
       item: KEYS.app,
       title: '应用级密钥',
-      hint: '以 xapp- 开头。在「Basic Information」页的 App-Level Tokens 里建，权限选 connections:write。',
+      hint: '以 xapp- 开头。「Basic Information」页里建，选 connections:write。',
     },
     {
       item: KEYS.bot,

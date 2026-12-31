@@ -9,8 +9,8 @@ import { readJsonText } from '@omne-harness/json-text'
 import { describe, expect, it } from 'vitest'
 
 const KEYS = [
-  { item: 'appToken', title: 'App-Level Token', hint: 'xapp-' },
-  { item: 'botToken', title: 'Bot User OAuth Token', hint: 'xoxb-' },
+  { item: 'appToken', title: 'App-Level Token', hint: '以 xapp- 开头。' },
+  { item: 'botToken', title: 'Bot User OAuth Token', hint: '以 xoxb- 开头。' },
 ]
 const slack = { platform: 'slack', form: { title: 'Slack', keys: KEYS, steps: [] } }
 const contract = imAccountBodyContract()
@@ -71,6 +71,8 @@ describe('an account of an IM', () => {
       ['appToken', 'secret', 'absent', undefined],
       ['botToken', 'secret', 'absent', undefined],
     ])
+    const shown = definitions?.items.map(({ presentation }) => presentation.description)
+    expect(shown).toContain('以 xapp- 开头。只存本机。')
   })
 
   it('binds its keys to its platform', () => {

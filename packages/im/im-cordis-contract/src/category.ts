@@ -159,7 +159,7 @@ function settingsOf(account: ImAccount, named: string, assetRef: string): Settin
       id: item,
       presentation: presentation(
         title,
-        hint === '' ? '只在本机保管，不进对话。' : `以 ${hint} 开头。只在本机保管，不进对话。`,
+        `${hint}只存本机。`,
         '清掉之后助理不再连着，要重新填。',
       ),
       valueSchema: { type: 'string' },
@@ -204,7 +204,7 @@ export function imAccountBodyContract(): SyncBodyContract {
       const { title, credentials } = typed(body)
       return {
         title: context!.capabilityName!,
-        description: `${title} 上的账号`,
+        description: `${title} 上的账号。密钥怎么来，「IM」一页里写着。`,
         facts: [{ name: '要填的密钥', text: credentials.map(each => each.title).join('、') }],
       }
     },

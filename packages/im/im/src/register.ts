@@ -24,7 +24,7 @@ export function createRegister({ store, clock, limits, wake, changes }: Deps) {
     tenant: string,
     command: WriteCommand,
   ): Promise<WriteResult | 'unavailable' | 'unknown'> {
-    const { exchange } = command
+    const { exchange, account } = command
     const due = exchange === undefined ? {} : { due: command.due ?? dueOf(exchange) }
     const answer = await store
       .write(tenant, { ...command, ...due })
@@ -32,7 +32,7 @@ export function createRegister({ store, clock, limits, wake, changes }: Deps) {
     if (answer.kind !== 'committed') return answer.kind === 'unknown' ? 'unknown' : 'unavailable'
     if (answer.value === 'written') {
       wake(tenant)
-      if (exchange !== undefined) changes.changed(tenant)
+      if (exchange !== undefined || account?.note.standing !== undefined) changes.changed(tenant)
     }
     return answer.value
   }

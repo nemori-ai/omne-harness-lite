@@ -22,7 +22,7 @@ export function faultText({ kind, what }: Fault, platform: ImPlatformView | unde
     case 'key-missing':
       return what === PERSON ? '还没填同事怎么称呼你' : `还没填「${key}」`
     case 'key-refused':
-      return `「${key}」${title} 不认，请核对后重填`
+      return `${title} 不认「${key}」，请核对后重填`
     case 'permission-missing':
       return `应用少一项权限 ${what ?? ''}，到 ${title} 的应用页补上，再安装一次`
     case 'unreachable':

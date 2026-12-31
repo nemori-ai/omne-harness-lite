@@ -84,7 +84,7 @@ it('says in words what an account still needs, and links only to addresses', asy
   })
   await shows()
   expect(screen.getByText('还没填同事怎么称呼你')).toBeDefined()
-  expect(screen.getByText('「Bot User OAuth Token」Slack 不认，请核对后重填')).toBeDefined()
+  expect(screen.getByText('Slack 不认「Bot User OAuth Token」，请核对后重填')).toBeDefined()
   expect(screen.getByText(/少一项权限 chat:write/u)).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: '密钥怎么来' }))
   expect(screen.getByRole('link', { name: '建一个应用' })).toBeDefined()

@@ -29,7 +29,7 @@ export function createAccountLink(
   let link: ImLink | null = null
   let failed = 0
   let name: string | null = null
-  let last: AccountStanding['state'] | null = null
+  let told = ''
   let again = (): void => {}
   let tells = (): void => {}
   let working: Promise<void> = Promise.resolve()
@@ -39,8 +39,9 @@ export function createAccountLink(
     faults: readonly AccountFault[] = [],
     owes: readonly Owed[] = [],
   ): Promise<void> {
-    if (stop.signal.aborted || (state === last && faults.length === 0)) return
-    last = state
+    const print = JSON.stringify([state, faults])
+    if (stop.signal.aborted || print === told) return
+    told = print
     const standing = { state, faults, name, since: clock.now() }
     await im.notes(tenant, account, { standing }, owes)
   }
@@ -72,7 +73,8 @@ export function createAccountLink(
   }
 
   async function links(): Promise<void> {
-    await stands('linking')
+    // What is wrong stays told while it is tried again.
+    if (told === '') await stands('linking')
     const checked = await provider.check(access)
     if (checked.kind === 'fault' || use.person === '') {
       const unnamed = use.person === '' ? [{ kind: 'key-missing', what: 'person' } as const] : []
