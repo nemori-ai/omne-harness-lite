@@ -16,10 +16,10 @@ import { createLocalInvocationSource, type LateOutcome } from '@omne-harness/too
 import { describe, expect, it } from 'vitest'
 import { forwardingConsumer, sourceDomain } from '../src/invocation-forwarding.ts'
 import { createLocalCallRecords } from '../src/call-records.ts'
-import type { ForwardedEnd } from '../src/forwarded-ends.ts'
+import { forwardedControl, type ForwardedEnd } from '../src/forwarded-ends.ts'
 import { leftKey } from '../src/late-outcomes.ts'
 import { createLocalTextResults } from '../src/text-results.ts'
-import { evidence } from './coordinator-values.ts'
+import { callId, evidence } from './coordinator-values.ts'
 import { forwardingFixture, ok } from './forwarding-values.ts'
 
 type Result = Extract<ToolDelivery<ContentBlock>, { kind: 'result' }>
@@ -123,6 +123,22 @@ async function lateFixture() {
       { kind: 'put', record: record as never },
     )
   }
+  /** The target as its own call stands, with one control asked of it. */
+  const targetAsked = (control: object) =>
+    write(
+      { kind: 'call', tenant, call: target.call },
+      {
+        kind: 'put',
+        record: {
+          kind: 'call',
+          call: {
+            ...f.call,
+            call: target.call,
+            state: { ...f.call.state, controls: [control] } as never,
+          },
+        },
+      },
+    )
   const leave = () => source.forwarding.leave!(f.parent)
   const marked = async () => {
     const consumer = forwardingConsumer(f.parent.call)
@@ -132,7 +148,8 @@ async function lateFixture() {
     )
     return read.kind === 'complete' && read.record !== null
   }
-  return { ...f, source, told, teller, target, payload, push, parentIs, answered, leave, marked }
+  const given = { ...f, source, told, teller, target, payload, push, parentIs }
+  return { ...given, answered, targetAsked, leave, marked }
 }
 const RUNNING = { phase: 'running' } as unknown as Partial<CallRecord['state']>
 
@@ -246,6 +263,32 @@ describe('what comes of a forwarded call goes one way: its parent brings it back
     ok(await f.push({ ...f.payload, terminal: control }))
     expect(f.told).toMatchObject([{ wake: false }])
   })
+
+  it.each([
+    ['withdrew it with everything', { kind: 'withdraw', reach: 'all' }, 'pending', false],
+    ['did not reach it', { kind: 'withdraw', reach: 'all' }, 'rejected', true],
+    ['stopped it alone', { kind: 'stop' }, 'accepted', true],
+    ['was its parent, sent on', { kind: 'withdraw', reach: 'all' }, 'pending', true],
+  ] as const)(
+    'whoever asked it to end %s: the outcome is saved, and told unless it was dismissed',
+    async (who, intent, progress, isTold) => {
+      const operation = who.startsWith('was')
+        ? forwardedControl(callId('parent'), ok(decodeToolOperationId('end-1')))
+        : ok(decodeToolOperationId('end-1'))
+      const f = await lateFixture()
+      await f.leave()
+      await f.targetAsked({ operation, intent, progress: { kind: progress } })
+      ok(await f.push())
+      expect(f.told).toHaveLength(isTold ? 1 : 0)
+
+      const g = await lateFixture()
+      await g.parentIs(RUNNING)
+      ok(await g.push())
+      await g.targetAsked({ operation, intent, progress: { kind: progress } })
+      expect(await g.source.releaseReceivedCopies({ ...g.parent, terminal: lost })).toBe('released')
+      expect(g.told).toHaveLength(isTold ? 1 : 0)
+    },
+  )
 
   it('a parent that ended with no mark brought its outcome back or promised nothing: nobody is told', async () => {
     const f = await lateFixture()

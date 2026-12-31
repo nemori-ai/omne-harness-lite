@@ -3,6 +3,7 @@ import { canonicalDigest, type ToolDependencies } from '@omne-harness/tool'
 import {
   decodeToolOperationId,
   type Access,
+  type ControlRecord,
   type ToolCallId,
   type ToolControl,
   type ToolFailure,
@@ -24,10 +25,22 @@ export type ForwardedEnd<P> = Access<P> &
 /** Answers false when whether the control was taken is not known: it is then sent again. */
 export type EndForwarded<P> = (end: ForwardedEnd<P>) => Promise<boolean>
 
+const SENT_ON = 'forwarded-control-'
+
+/** Withdrawn with everything by whoever ended the work it was made for, not by a control of its parent sent on: nobody wants what comes of it. */
+export const isDismissed = (controls: readonly ControlRecord[]): boolean =>
+  controls.some(
+    ({ operation, intent, progress }) =>
+      intent.kind === 'withdraw' &&
+      intent.reach === 'all' &&
+      progress.kind !== 'rejected' &&
+      !operation.startsWith(SENT_ON),
+  )
+
 /** The same control of the parent is one control of the target, however often it is sent on. */
 export function forwardedControl(parent: ToolCallId, control: ToolOperationId): ToolOperationId {
   const digest = canonicalDigest([parent, control]).slice('sha256:'.length)
-  const made = decodeToolOperationId(`forwarded-control-${digest}`)
+  const made = decodeToolOperationId(`${SENT_ON}${digest}`)
   if ('failure' in made) throw new TypeError('the control of a forwarded call cannot be named')
   return made.ok
 }

@@ -17,6 +17,7 @@ type Slip =
   | 'wakes-for-what-was-stopped'
   | 'denies-without-a-seal'
   | 'nobody-leaves-for-an-unsure-asker'
+  | 'tells-what-an-archive-took-in'
 
 /**
  * One call forwarded by Tools and the thread that asked. The target is registered, the mark and the outcome are saved,
@@ -48,6 +49,11 @@ export type World = Readonly<{
   wakeOwed: boolean
   running: boolean
   archived: boolean
+  /** The archive reached the target and withdrew it with everything. */
+  dismissed: boolean
+  toldOnceDismissed: boolean
+  /** It came while the thread was archived, or after the archive took it in: it is no input, also later. */
+  onlyKept: boolean
   segment: 1 | 2
   readByAgent: boolean
   wokenAfterRead: boolean
@@ -75,6 +81,9 @@ export const worldOf = (slip: Slip, restarts: number, lostAnswers: number): Worl
   wakeOwed: false,
   running: true,
   archived: false,
+  dismissed: false,
+  toldOnceDismissed: false,
+  onlyKept: false,
   segment: 1,
   readByAgent: false,
   wokenAfterRead: false,
@@ -96,7 +105,9 @@ const written = (w: World): World => ({
 function arrived(w: World, asker: AskerEnd): World {
   const result = w.slip === 'names-each-try' ? String(w.inputs.length) : 'result'
   const request = outcomeRequest('call', result)
-  if (w.archived || w.inputs.includes(request)) return w
+  if (w.dismissed && w.slip !== 'tells-what-an-archive-took-in') return { ...w, onlyKept: true }
+  if (w.archived) return { ...w, onlyKept: true }
+  if (w.inputs.includes(request)) return w
   const answered = w.target === 'answered'
   const targetStopped = w.target === 'stopped'
   const wakes =
@@ -106,6 +117,7 @@ function arrived(w: World, asker: AskerEnd): World {
   return {
     ...w,
     inputs: [...w.inputs, request],
+    toldOnceDismissed: w.toldOnceDismissed || w.dismissed,
     wakeOwed: w.wakeOwed || opens,
     wokenByStopped: w.wokenByStopped || (opens && byStopped),
   }
@@ -241,9 +253,17 @@ export const agentReads = (w: World): World =>
 
 export const changedSession = (w: World): World => (w.running ? w : { ...w, segment: 2 })
 export const archived = (w: World): World => (w.running ? w : { ...w, archived: true })
+/** The withdrawal of an archive reaches a target that still goes on, also after the archive was undone. */
+export const dismissed = (w: World): World =>
+  w.archived && w.place === 'taken' && w.target === 'open' ? { ...w, dismissed: true } : w
+export const unarchived = (w: World): World =>
+  w.archived && (w.dismissed || w.target !== 'open')
+    ? { ...w, archived: false, wakeOwed: false }
+    : w
 
-export const isThere = (w: World): boolean => w.broughtBack || w.inputs.length > 0 || w.archived
-export const isHeard = (w: World): boolean => isThere(w) && (!w.wakeOwed || w.archived)
+const isTakenIn = (w: World): boolean => w.archived || w.dismissed || w.onlyKept
+export const isThere = (w: World): boolean => w.broughtBack || w.inputs.length > 0 || isTakenIn(w)
+export const isHeard = (w: World): boolean => isThere(w) && (!w.wakeOwed || isTakenIn(w))
 /** Saved, and nobody has anything left to do about it. */
 export const isAtRest = (w: World): boolean => w.saved && w.asker !== 'runs' && isFarewellOver(w)
 /** What was denied never runs, and nothing begins once the last step was done. */

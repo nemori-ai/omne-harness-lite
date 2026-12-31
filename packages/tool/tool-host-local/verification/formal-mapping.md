@@ -272,18 +272,21 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 | `invNobodyMissedAtRest`        | 没有人还欠着一步时，结局已带回、已在会话里，或会话已归档                         |
 | `invDeniedNeverRuns`           | 答过「没有执行」的，登记不会再成立                                               |
 | `invNothingBeginsAfterwards`   | 替载体做完最后一步之后，转发位要么有目标，要么封着，不会再有新的登记             |
+| `invDismissedStaysSaved`       | 归档的撤回到了目标之后，结局只留存，撤销归档后也不送                             |
 | `isEnded` 引到 `_isHeardOf`    | 目标收场之后终会送到；该叫醒的，终会开一轮。前提是系统自己的步子只要走得动就会走 |
 
 | 文件                                     | 种类 | 预期                                                    |
 | ---------------------------------------- | ---- | ------------------------------------------------------- |
 | `late-outcomes.tla.ts`                   | 正控 | 全部不变式成立；重启、答复丢失各至多一次                |
 | `late-outcomes-heard.tla.ts`             | 正控 | 终会送到成立；上界相同，不含 agent 去读、人插话与换会话 |
+| `late-outcomes-archived.tla.ts`          | 正控 | 加上归档的撤回与撤销归档；不含重启、答复丢失与人插话    |
 | `bad-late-outcomes-mark-unseen.tla.ts`   | 负控 | 收下时不看「已离开」写在其间，结局没有人知道            |
 | `bad-late-outcomes-missed.tla.ts`        | 负控 | 断了的父调用不替自己离开，结局没有人知道                |
 | `bad-late-outcomes-told-twice.tla.ts`    | 负控 | 每次交出换一个请求号，会话里有两条                      |
 | `bad-late-outcomes-read-first.tla.ts`    | 负控 | 先收下再交出，读到之后又被叫醒                          |
 | `bad-late-outcomes-stopped-wakes.tla.ts` | 负控 | 不看停没停，被停下的叫醒了会话                          |
 | `bad-late-outcomes-denied.tla.ts`        | 负控 | 不封口就答「没有执行」，在途的登记随后成立              |
+| `bad-late-outcomes-dismissed.tla.ts`     | 负控 | 不看归档撤回过没有，撤销归档之后结局成了输入            |
 | `bad-late-outcomes-unsure.tla.ts`        | 负控 | 答不准的载体不补最后一步，结局没有人知道                |
 
 没有覆盖：账本读不到或写不进时的重试（只有载体离开时答不准这一种在内）；答不准之后、补上最后一步之前就来读的 agent；端口一时不在；会话怎样认回同一个请求号、怎样由一条输入开一轮（归会话的规格）；一个父调用转发多次（转发位只有一个）。前三样由 `tests/late-outcomes.spec.ts` 与发行树的用例守。

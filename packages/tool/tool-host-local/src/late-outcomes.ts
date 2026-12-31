@@ -1,5 +1,10 @@
 import type { ContentBlock } from '@omne-harness/content-block'
-import { hostKey, type LedgerRecord, type ToolLedgerStore } from '@omne-harness/tool'
+import {
+  CALL_RECORD_KEY,
+  hostKey,
+  type LedgerRecord,
+  type ToolLedgerStore,
+} from '@omne-harness/tool'
 import {
   decodeToolCallId,
   resolveToolInvocationRef,
@@ -9,6 +14,7 @@ import {
   type ToolDelivery,
   type ToolTerminal,
 } from '@omne-harness/tool-contract'
+import { isDismissed } from './forwarded-ends.ts'
 import type { StoredForward } from './invocation-forwarding.ts'
 import { isWaking, outcomeRequest, savingOf, type AskerEnd } from './late-outcome-judgments.ts'
 import { sourceDomain, sourceKey } from './source-identities.ts'
@@ -125,6 +131,7 @@ async function wasAnswered(
 export const isOriginal = (delivery: ToolDelivery<ContentBlock>): delivery is Original =>
   delivery.kind === 'result' && delivery.relation === 'original'
 
+/** Answers true once nothing is left to tell: it was told, or an archive took the call in and its outcome is only kept. */
 export async function tellOutcome<P>(
   store: ToolLedgerStore,
   tell: TellLateOutcome<P>,
@@ -136,6 +143,9 @@ export async function tellOutcome<P>(
   const target = resolveToolInvocationRef(delivery.key.reference, tenant)
   if ('failure' in parent || 'failure' in target) return false
   const { call } = target.ok
+  const record = await store.readRecord({ kind: 'call', tenant, call }, CALL_RECORD_KEY)
+  if (record.kind !== 'complete') return false
+  if (record.record?.kind === 'call' && isDismissed(record.record.call.state.controls)) return true
   const answered = asker === 'stopped' ? await wasAnswered(store, tenant, call) : true
   if (answered === null) return false
   const targetStopped = delivery.terminal.kind === 'interrupted'
