@@ -28,7 +28,7 @@ function agentScript(): GatewayScript {
         tool: 'Shell',
         command: 'execute',
         intent: 'test call',
-        params: { script: 'echo it-ran' },
+        params: { script: 'echo it-ran', outside: 'host' },
       })
     if (asked.mentions(BATON) || !asked.mentions(FILL)) return reply(asked, 'Done.')
     return reply(asked, `STEP ${id}: ${PADDING}`, {
@@ -86,11 +86,11 @@ it(
           expect(told.status, told.stderr).toBe(0)
           return JSON.stringify(told)
         }
-        expect(await denied()).toContain('Shell：执行')
-        const gate = ['--capability', 'tool.Shell', '--gate', 'tool.run']
+        expect(await denied()).toContain('Shell：在宿主机上执行')
+        const gate = ['--capability', 'tool.Shell', '--gate', 'tool.host']
         const lifted = await tree.cli(['lift-session-denial', '--session', session, ...gate])
         expect(lifted.status, lifted.stderr).toBe(0)
-        expect(await denied()).not.toContain('Shell：执行')
+        expect(await denied()).not.toContain('Shell：在宿主机上执行')
         await sendInput(tree, session, `${RUN} once more`)
         await pendingCard(tree, session, 'the run after it was taken back')
       },
