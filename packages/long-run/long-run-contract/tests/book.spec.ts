@@ -225,6 +225,10 @@ describe('words and changes', () => {
 
   it('may be only talk, but something has to be said of them', () => {
     const book = take(open, [word('5')])
+    const became = (given: Parameters<typeof record>[1]) =>
+      ok(record(book, given, '6')).items.find(({ at }) => at === '5')?.became
+    expect(became({ words: 'new', aside: '道谢' })).toBe('道谢')
+    expect(became({ words: 'new', asks: [{ says: '二' }] })).toBe('R2')
     expect(standsOf(ok(record(book, { words: 'new', aside: '道谢' }, '6')), NOW).items).toEqual([])
     expect(refused(record(book, { words: 'new' }, '6'))).toEqual({ kind: 'nothing-said' })
     expect(refused(record(book, { words: 'new', next: [{ ask: 'R1', says: 'x' }] }, '6'))).toEqual({

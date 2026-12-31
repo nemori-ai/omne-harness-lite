@@ -64,8 +64,10 @@ describe('what stays in front of the model', () => {
       },
     })
     const both = doOf(take(changed, [word('7')]))
-    expect(both).toContain('Say what these words became')
-    expect(both).toContain('What you made from 名录.csv')
+    expect(both).toMatch(/^Say what these words became.* What you made from 名录\.csv before/u)
+    expect(doOf(take(asking('录进台账'), [word('5')]))).not.toContain('What you made from')
+    const two = take(asking('录进台账'), [change('5', 'a.csv'), change('6', 'b.csv')])
+    expect(doOf(two)).toContain('What you made from a.csv, b.csv before')
   })
 
   it('tells of what the agent wrote itself only when it is about to stop', () => {
