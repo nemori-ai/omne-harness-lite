@@ -1,15 +1,16 @@
 import type { OfficePackage } from './package.ts'
 import { attributeOf, readXml } from './xml.ts'
 
-export type NumberKind = 'plain' | 'date' | 'time' | 'date-time' | 'percent'
+export type NumberKind = 'plain' | 'date' | 'time' | 'date-time' | 'elapsed' | 'percent'
 
 const BUILT_IN: ReadonlyMap<number, NumberKind> = new Map([
   ...[9, 10].map(id => [id, 'percent'] as const),
   ...[14, 15, 16, 17, 27, 28, 29, 30, 31, 36, 50, 51, 52, 53, 54, 57, 58].map(
     id => [id, 'date'] as const,
   ),
-  ...[18, 19, 20, 21, 32, 33, 34, 35, 45, 46, 47, 55, 56].map(id => [id, 'time'] as const),
+  ...[18, 19, 20, 21, 32, 33, 34, 35, 45, 47, 55, 56].map(id => [id, 'time'] as const),
   [22, 'date-time'],
+  [46, 'elapsed'],
 ])
 
 /** What kind of number a format code writes: colors, quoted words and escaped characters say nothing of it. */
@@ -19,6 +20,7 @@ export function kindOfFormat(code: string): NumberKind {
     .replace(/\[(?!h+\]|m+\]|s+\])[^\]]*\]/giu, '')
     .split(';')[0]!
     .toLowerCase()
+  if (/\[[hms]/u.test(bare)) return 'elapsed'
   const hasClock = /[hs]/u.test(bare)
   const hasDay = /[yde]/u.test(bare.replace(/e[+-]/gu, '')) || (/m/u.test(bare) && !hasClock)
   if (hasDay) return hasClock ? 'date-time' : 'date'
@@ -62,13 +64,14 @@ export function shownNumber(value: string, kind: NumberKind, calendar: 1900 | 19
   const number = Number(value)
   if (kind === 'plain' || value === '' || !Number.isFinite(number)) return value
   if (kind === 'percent') return `${String(Number((number * 100).toPrecision(12)))}%`
-  const days = calendar === 1900 && number < 60 && kind !== 'time' ? number + 1 : number
+  const days = calendar === 1900 && number < 60 ? number + 1 : number
   const at = new Date(START[calendar] + Math.round(days * DAY_MS))
   if (Number.isNaN(at.getTime()) || number < 0) return value
   const [date, clock] = at
     .toISOString()
     .replace(/\.\d+Z$/u, '')
     .split('T') as [string, string]
-  if (kind === 'time') return number < 1 ? clock : `${String(Number(number.toPrecision(12)))} days`
+  if (kind === 'elapsed') return `${String(Math.floor(number * 24 + 1e-9))}${clock.slice(2)}`
+  if (kind === 'time' && number < 1) return clock
   return kind === 'date' && clock === '00:00:00' ? date : `${date} ${clock}`
 }

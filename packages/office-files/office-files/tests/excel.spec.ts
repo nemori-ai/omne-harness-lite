@@ -87,3 +87,21 @@ it('takes a format written out as General for the plain number it is, as LibreOf
   const sheet = `<worksheet><sheetData><row r="1">${cells}</row></sheetData></worksheet>`
   expect(said(workbook([['表', sheet]], parts))[1]).toBe('表!A1:B1 | 1000 | 1000')
 })
+
+it('writes a clock that hides its date with the date, and hours that add up as hours', () => {
+  const styles =
+    '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="[h]:mm"/></numFmts><cellXfs><xf numFmtId="20"/><xf numFmtId="164"/><xf numFmtId="46"/></cellXfs></styleSheet>'
+  const parts = {
+    'xl/styles.xml': styles,
+    'xl/_rels/workbook.xml.rels': relations(
+      ['s0', 'worksheet', 'worksheets/sheet1.xml'],
+      ['s', 'styles', 'styles.xml'],
+    ),
+  }
+  const cells =
+    '<c r="A1" s="0"><v>42213.3125</v></c><c r="B1" s="1"><v>1.5</v></c><c r="C1" s="2"><v>0.0625</v></c>'
+  const sheet = `<worksheet><sheetData><row r="1">${cells}</row></sheetData></worksheet>`
+  expect(said(workbook([['表', sheet]], parts))[1]).toBe(
+    '表!A1:C1 | 2015-07-28 07:30:00 | 36:00:00 | 1:30:00',
+  )
+})
