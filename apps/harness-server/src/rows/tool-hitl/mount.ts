@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
 import { sessionDomainLookupKey, slotDomainLookupKey } from '@omne-harness/sql-contract/cordis'
-import { hitlDecisionWait } from '@omne-harness/human-intervention-tool'
+import { hitlBackgroundWait, hitlDecisionWait } from '@omne-harness/human-intervention-tool'
 import { fail } from '@omne-harness/operation-result'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { toolCommandsKey } from '@omne-harness/tool-cordis-contract/cordis'
@@ -71,10 +71,8 @@ export function mountToolHitl(
       return readWork({ principal: issued.ok, tenant, session })
     },
   })
-  mountDecisionRoute(ctx, {
-    contract: hitlDecisionWait.adoption,
-    bridge: () => hitl.bridge ?? undefined,
-  })
+  for (const { adoption } of [hitlDecisionWait, hitlBackgroundWait])
+    mountDecisionRoute(ctx, { contract: adoption, bridge: () => hitl.bridge ?? undefined })
   // A card another process registered or answered is a commit of the tenant there: its notice tells the observers here.
   ctx.inject([localityKey], function toolHitlFollowed(child) {
     const locality = child.get(localityKey) as Locality

@@ -83,6 +83,11 @@ const EXPECTED: Readonly<
     ['track', 'auto', ['track']],
     ['submit', 'auto', ['submit']],
   ],
+  LongRun: [
+    ['open', 'ask', ['open']],
+    ['write', 'auto', ['record', 'done', 'wait']],
+    ['read', 'auto', ['help', 'show']],
+  ],
   SwitchWorkspace: [['invoke', 'ask', []]],
   Workspace: [
     ['read', 'auto', ['help']],

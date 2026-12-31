@@ -70,6 +70,7 @@ const CONSTRUCTION: Readonly<Record<string, unknown>> = {
     imageMaxDecodedBytes: 67_108_864,
     imageConcurrency: 2,
   },
+  LongRun: { resultMaxBytes: 65_536 },
   Code: {
     resultMaxBytes: 4096,
     computeMs: 5000,

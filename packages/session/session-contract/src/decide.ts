@@ -8,7 +8,7 @@ import { validSelectionEffort } from './control-values.ts'
 import { originalContent } from './before-intake.ts'
 import type { Mention } from './mentions.ts'
 import { decidePermissionAssignment } from './permission-state.ts'
-import { incompleteAuthorization } from './authorizations.ts'
+import { incompleteAuthorization, isReleased } from './authorizations.ts'
 import { DEFAULT_SESSION_INTAKE_LIMITS, type SessionIntakeLimits } from './intake.ts'
 import { decideTodos } from './decide-todos.ts'
 import { decideAccept } from './decide-accept.ts'
@@ -581,6 +581,12 @@ function decideChange(
   )
     return invalid('declaration', 'incomplete environment adoption or setting')
   if (declaration.kind === 'workspace') return decideWorkspaceChange(snapshot, command, declaration)
+  if (declaration.kind === 'declaration' && declaration.allowedBy !== undefined) {
+    const { allowedBy, ...written } = declaration
+    return isReleased(snapshot.authorizations, allowedBy)
+      ? entries(declaredEntries(snapshot, command.input.operation, written))
+      : rejected({ kind: 'denied', action: 'change' })
+  }
   return entries(declaredEntries(snapshot, command.input.operation, declaration))
 }
 

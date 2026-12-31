@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeCall, exitOf } from '../src/observed.ts'
+import { describeCall, exitOf } from '../src/index.ts'
 
 const RAN = [
   'done output_mode=separate stop=not-requested',

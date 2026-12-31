@@ -379,6 +379,19 @@ describe('the card for an action a person must release', () => {
     },
   )
 
+  it('leaves out, at a gate that takes a no for the whole session, the refusal of this once and all it cannot offer', async () => {
+    const idsOf = async (sessionDeny: boolean) => {
+      const tenant = { allow: false, deny: true }
+      const lasting = { tenant, sessionDeny, wholeSession: true } as const
+      const decision = await askedDecision(labeled, { ...asking, lasting, alwaysAsks: true })
+      if (decision.kind !== 'need-decision') throw new Error(decision.kind)
+      const detail = JSON.parse(writeJsonText(decision.card.detail!))
+      return detail.options.map((option: { id: string }) => option.id)
+    }
+    expect(await idsOf(true)).toEqual(['allow-once', 'deny-session', 'deny-always'])
+    expect(await idsOf(false)).toContain('deny-once')
+  })
+
   it('offers no release for the session at a gate that always asks: each action is asked on its own', async () => {
     const decision = await askedDecision(labeled, { ...asking, alwaysAsks: true })
     if (decision.kind !== 'need-decision') throw new Error(decision.kind)

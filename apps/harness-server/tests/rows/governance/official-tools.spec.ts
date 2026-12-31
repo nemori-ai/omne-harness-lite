@@ -51,14 +51,16 @@ const until = async (ready: () => boolean) => {
 describe('a tool an official Plugin puts', () => {
   it('is of the release while it is put; once its plugin goes it is not, and the host of tools is asked nothing more', async () => {
     const { ctx, seen, plugin } = tree(['loaded'])
-    expect(awayTools(ctx)).toEqual([NAME])
+    expect(awayTools(ctx)).toContain(NAME)
     const fiber = await ctx.plugin(plugin)
     await until(() => seen.includes('load:loaded'))
-    expect([awayTools(ctx), officialBindOf(ctx, NAME)]).toEqual([[], bind])
+    expect(awayTools(ctx)).not.toContain(NAME)
+    expect(officialBindOf(ctx, NAME)).toBe(bind)
     // Its binding stands on the scope of the plugin that brings it.
     expect(officialScopeOf(ctx, NAME)?.fiber).toBe(fiber)
     await fiber.dispose()
-    expect([awayTools(ctx), officialBindOf(ctx, NAME)]).toEqual([[NAME], undefined])
+    expect(awayTools(ctx)).toContain(NAME)
+    expect(officialBindOf(ctx, NAME)).toBeUndefined()
     expect(officialScopeOf(ctx, NAME)).toBeUndefined()
     expect(seen).toEqual(['put', 'load:loaded'])
   })

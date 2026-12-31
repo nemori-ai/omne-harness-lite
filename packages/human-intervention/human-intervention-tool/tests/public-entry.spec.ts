@@ -7,6 +7,7 @@ it('exports the decision wait and its byte limits', () => {
   expect(Object.keys(root).sort()).toEqual([
     'DECISION_REQUEST_MAX_BYTES',
     'DECISION_RESPONSE_MAX_BYTES',
+    'hitlBackgroundWait',
     'hitlDecisionWait',
   ])
 })

@@ -30,6 +30,7 @@ const DOMAIN_HOSTS = [
   'human-intervention',
   'identity',
   'live',
+  'long-run',
   'loop-extension',
   'mcp',
   'media',

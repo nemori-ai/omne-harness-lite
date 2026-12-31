@@ -9,7 +9,8 @@ import {
   type Goals,
   type JobAwaited,
 } from '@omne-harness/goal-contract'
-import { decodePosition, GOAL_SOURCES } from '@omne-harness/goal-session'
+import { GOAL_SOURCES } from '@omne-harness/goal-session'
+import { decodePosition } from '@omne-harness/session-reading'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { AimAt, AimEnd, AimFound, ScheduleAims } from '@omne-harness/schedule-contract'
 import { sourceRequestIdentities, type SessionId } from '@omne-harness/session-contract'

@@ -32,6 +32,14 @@ function milliseconds(settings: SettledCall['settings'], item: string): number |
   return typeof value === 'number' ? value : null
 }
 
+function declaredAfter({
+  availability: { definition },
+  command,
+}: Pick<FixedToolRequest, 'availability' | 'command'>): number | null {
+  if (definition.kind === 'function') return null
+  return definition.commands.find(({ name }) => name === command)?.background?.afterMs ?? null
+}
+
 const sourceOf = (id: string, given: Values) => ({
   id,
   values: Object.entries(given).map(([itemId, value]) => ({
@@ -49,7 +57,10 @@ export async function toolLimitsOf(
   reads: ToolSettingReads,
 ): Promise<Outcome<SettledCall, string>> {
   const { definition } = request.availability
-  if (definition.declarations.settings === null) return succeed(NONE)
+  if (definition.declarations.settings === null) {
+    const backgroundAfterMs = backgroundAllowed(request) ? declaredAfter(request) : null
+    return succeed({ ...NONE, limits: { ...NONE.limits, backgroundAfterMs } })
+  }
   const given = reads.operatorSettings(definition.name)
   if (given === undefined) return fail('the operator settings of the release tools are absent')
   let held: ReturnType<typeof officialHolding>

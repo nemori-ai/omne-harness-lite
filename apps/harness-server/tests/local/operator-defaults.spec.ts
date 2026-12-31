@@ -604,6 +604,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Goal',
       'IsolatedCopies',
       'Jobs',
+      'LongRun',
       'Loops',
       'Models',
       'Notifications',

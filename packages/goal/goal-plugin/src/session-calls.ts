@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { OPENED, type ExaminerCalls, type SessionCalls } from '@omne-harness/goal-session'
-import { writeJsonText } from '@omne-harness/json-text'
-import type { EntryId, SessionWorkPrincipals } from '@omne-harness/session-contract'
+import type { ExaminerCalls, SessionCalls } from '@omne-harness/goal-session'
+import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
+import { OPENED, pagesOf, plainEntry } from '@omne-harness/session-reading'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import {
   askedIn,
@@ -27,7 +27,6 @@ const CALL_KINDS = ['message.assistant', 'message.tool', ...REMINDER_KINDS, OPEN
 const CANNOT_FIT = 'cannot-fit'
 const HANDOFFS_SPENT = 'session.handoff-limit-reached'
 const HEAD_PAGE_BYTES = 65_536
-const RESULT_PAGE_BYTES = 262_144
 /** How many pages back the beginning of the round in progress is looked for. */
 const ROUND_PAGES = 8
 
@@ -67,8 +66,7 @@ export function sessionCallsOf(
     let page = await history.history.begin({ ...reading, from: null, direction: 'backward' })
     for (let read = 0; read < ROUND_PAGES; read += 1) {
       if (!('ok' in page)) return UNAVAILABLE
-      for (const { id, kind, payload } of page.ok.entries)
-        entries.push({ id, kind, payload: JSON.parse(writeJsonText(payload)) as unknown })
+      entries.push(...page.ok.entries.map(plainEntry))
       const answer = found(entries)
       if (answer !== 'more') return { kind: 'read', value: answer }
       const { next, exhausted } = page.ok
@@ -77,31 +75,6 @@ export function sessionCallsOf(
     }
     return { kind: 'read', value: null }
   }
-  type After = Parameters<SessionCalls['resultsAfter']>[0]
-  /** One page of the entries of these kinds after an entry, oldest first. */
-  async function pageAfter(
-    kinds: readonly string[],
-    { after, cursor, ...at }: After,
-  ): ReturnType<SessionCalls['resultsAfter']> {
-    const found = await historyOf(at)
-    if (found === undefined) return UNAVAILABLE
-    const reading = { ...found.access, kinds, pageBytes: RESULT_PAGE_BYTES }
-    const first = () =>
-      after === null
-        ? found.history.begin({ ...reading, from: null, direction: 'forward' })
-        : found.history.since({ ...reading, after: after as EntryId })
-    const page = await (cursor === null ? first() : found.history.next({ ...found.access, cursor }))
-    if (!('ok' in page)) return UNAVAILABLE
-    const { next, exhausted } = page.ok
-    const entries = page.ok.entries.map(entry => ({
-      id: entry.id,
-      kind: entry.kind,
-      payload: JSON.parse(writeJsonText(entry.payload)) as unknown,
-    }))
-    const { segment = 1 } = page.ok
-    return { kind: 'read', value: { entries, next: exhausted ? null : next, segment } }
-  }
-
   return {
     work: host.work(ctx, ports.system),
     async head(at) {
@@ -138,7 +111,7 @@ export function sessionCallsOf(
     },
     reminderWith: ({ line, ...at }) => backward(at, REMINDER_KINDS, reminderIn(line)),
     asked: at => backward(at, PERSON_KINDS, askedIn),
-    resultsAfter: input => pageAfter(RESULT_KINDS, input),
-    callsAfter: input => pageAfter(CALL_KINDS, input),
+    resultsAfter: pagesOf(historyOf, RESULT_KINDS),
+    callsAfter: pagesOf(historyOf, CALL_KINDS),
   }
 }
