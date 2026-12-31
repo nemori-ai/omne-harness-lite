@@ -151,6 +151,7 @@ export const destinationSchema = z.strictObject({
   strongCursor: z.number().int().nonnegative(),
   strongUnits: z.number().int().nonnegative(),
   blockedSince: instantSchema.nullable(),
+  standingTold: z.string().optional(),
 }) satisfies z.ZodType<Destination>
 
 const unitEntrySchema = z.strictObject({

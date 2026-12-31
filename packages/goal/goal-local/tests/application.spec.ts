@@ -153,7 +153,8 @@ describe('the local provider', () => {
       await settled()
       return reads - before
     }
-    expect(reads).toBe(1)
+    // What is owed, and once as it starts, which goals are in progress.
+    expect(reads).toBe(2)
     expect([await round(), await round(), await round()]).toEqual([0, 0, 0])
     ports.sessions.sendNext('unknown')
     await application.goals.write(OWNER, SET)
@@ -161,6 +162,69 @@ describe('the local provider', () => {
     expect(await sql.store.owing(T1)).toEqual({ kind: 'read', value: [] })
     await round()
     expect(await round()).toBe(0)
+    await application.close()
+  })
+
+  it('looks as it starts at every session with a goal in progress: a round that broke off while nobody listened is gone on from', async () => {
+    const sql = await world()
+    const ports = fakePorts()
+    const before = await openApplication(sql, ports)
+    await before.application.goals.write(OWNER, SET)
+    await before.application.close()
+    ports.sessions.breaks(SESSION, { execution: 'exec-9' })
+
+    const { application } = await openApplication(sql, ports)
+    expect(await sql.store.latest(T1, KEY)).toMatchObject({
+      kind: 'read',
+      value: { wake: { kind: 'again', after: { execution: 'exec-9' } } },
+    })
+    await application.close()
+  })
+
+  it('goes on from a round that broke off before the reminder it began on was cleared, also when the process ended in between', async () => {
+    const sql = await world()
+    const ports = fakePorts()
+    const before = await openApplication(sql, ports)
+    ports.sessions.sendNext('unknown')
+    await before.application.goals.write(OWNER, SET)
+    await before.application.close()
+    ports.sessions.breaks(SESSION, { execution: 'exec-9' })
+
+    const { application } = await openApplication(sql, ports)
+    expect(await sql.store.latest(T1, KEY)).toMatchObject({ value: { wake: null } })
+    await application.scan()
+    expect(await sql.store.latest(T1, KEY)).toMatchObject({
+      kind: 'read',
+      value: { state: { interrupted: 1 }, wake: { after: { execution: 'exec-9' } } },
+    })
+    ports.sessions.looked.length = 0
+    await application.scan()
+    expect(ports.sessions.looked).toEqual([])
+    await application.close()
+  })
+
+  it('looks again at the next pass where the news of an end could not be read, and then reads nothing more', async () => {
+    const sql = await world()
+    const ports = fakePorts()
+    const { application, manual } = await openApplication(sql, ports)
+    await application.goals.write(OWNER, SET)
+    const pass = async () => {
+      ports.sessions.looked.length = 0
+      manual.fire()
+      await settled()
+      return ports.sessions.looked.length
+    }
+    ports.sessions.breaks(SESSION, { execution: 'exec-9' })
+    ports.sessions.readable(false)
+    await application.reconciling.look(T1, SESSION)
+    expect(await pass()).toBe(1)
+    ports.sessions.readable(true)
+    expect(await pass()).toBe(1)
+    expect(await sql.store.latest(T1, KEY)).toMatchObject({
+      kind: 'read',
+      value: { state: { interrupted: 1 } },
+    })
+    expect(await pass()).toBe(0)
     await application.close()
   })
 

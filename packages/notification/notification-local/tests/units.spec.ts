@@ -109,7 +109,7 @@ describe('changes', () => {
     const channel = inAppChannel(changes)
     expect(channel.address.accepts('')).toBe(true)
     expect(channel.address.accepts('x')).toBe(false)
-    expect(channel.leavesSystem).toBe(false)
+    expect([channel.leavesSystem, channel.drawsStanding]).toEqual([false, true])
     expect([channel.label, channel.address.hint]).toEqual(['应用内', '留空'])
     const recipient = { kind: 'person' } as const
     const delivery = { principal: null, tenant: t1, recipient, address: '', unit: {} as never }

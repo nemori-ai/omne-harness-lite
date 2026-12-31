@@ -313,11 +313,14 @@ describe('the ports the contributing rows mount', () => {
       running: async () => ({ kind: 'read', value: true }),
       begins: async () => ({ kind: 'read', value: true }),
       after: async () => ({ kind: 'read', value: { kind: 'ending' } }),
+      brokenRound: async () => ({ kind: 'read', value: { execution: 'exec-1' } }),
     } satisfies GoalSessions
     expect(await sessions.running('t', S)).toEqual({ kind: 'read', value: true })
     expect(await sessions.begins('t', S)).toEqual({ kind: 'read', value: true })
     const ending = { kind: 'read', value: { kind: 'ending' } }
     expect(await sessions.after('t', S, 'exec-1')).toEqual(ending)
+    const broken = { kind: 'read', value: { execution: 'exec-1' } }
+    expect(await sessions.brokenRound('t', S)).toEqual(broken)
     const examining = lateExamining(mounted)
     mounted.examining = {
       hand: async () => ({ kind: 'handed', examiner: 'x' }),

@@ -30,6 +30,7 @@ import type {
   PortRead,
   ReconcileHints,
 } from './ports.ts'
+import { createLooking } from './interruptions.ts'
 import { keepProposal } from './proposals.ts'
 import type { GoalSessions } from './sessions-port.ts'
 import type { GoalStore } from './store.ts'
@@ -55,6 +56,9 @@ export type GoalsDependencies = Readonly<{
   hands?: (tenant: string) => Promise<boolean>
 }>
 
+/** `false`: how the round ended cannot be settled yet, look again. */
+type Looking = Readonly<{ look(tenant: string, session?: string): Promise<boolean> }>
+
 /** A read of a port; one that fails has no basis. */
 const ask = <T>(read: () => Promise<PortRead<T>>): Promise<PortRead<T>> =>
   Promise.resolve()
@@ -65,7 +69,7 @@ const NOWHERE = { written: '', running: false } as const
 
 export function createGoals(
   deps: GoalsDependencies,
-): Goals & GoalChecking & GoalReconciling & GoalStanding {
+): Goals & GoalChecking & Pick<GoalReconciling, 'reconcile'> & Looking & GoalStanding {
   const { store, limits } = deps
   const writing = createWriting(deps)
   const {
@@ -196,8 +200,8 @@ export function createGoals(
 
     ...createSubmitting(deps, writing),
     ...createChoosing(deps, writing),
-
     ...createStanding(store),
+    look: createLooking(writing.commit, deps),
 
     async reconcile(tenant) {
       const owing = await store.owing(tenant)

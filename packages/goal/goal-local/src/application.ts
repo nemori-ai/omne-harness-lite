@@ -18,6 +18,7 @@ import type {
   GoalStanding,
   Goals,
 } from '@omne-harness/goal-contract'
+import { createLooks } from './looks.ts'
 import { parsePolicy } from './policy.ts'
 import { staysQuiet, type FoundQuiet } from './quiet.ts'
 import { createSqlGoalStore, type GoalSqlOptions } from './storage/store.ts'
@@ -137,14 +138,35 @@ export async function createGoalLocalApplication(
     hints: { wake },
     hands: owns,
   })
-  const { reconcile: settle, observe, compacted, begun, reran, of, standings, ...goals } = registry
+  const {
+    reconcile: settle,
+    look,
+    observe,
+    compacted,
+    begun,
+    reran,
+    of,
+    standings,
+    ...goals
+  } = registry
+  const looks = createLooks(look)
+  const started = new Set<string>()
   const reconcile = inTurn(async (tenant: string): Promise<void> => {
     if (!lifetime.stopping && (await owns(tenant))) await settle(tenant)
   })
 
   const quiet = new Map<string, FoundQuiet>()
 
+  async function start(tenant: string): Promise<void> {
+    if (started.has(tenant)) return
+    const mine = await owns(tenant)
+    started.add(tenant)
+    if (mine) await looks.now(tenant)
+  }
+
   async function pass(tenant: string): Promise<void> {
+    await start(tenant)
+    await looks.again(tenant)
     const { changes } = lifetime
     if (staysQuiet(quiet.get(tenant), changes)) return
     const owing = await store.owing(tenant)
@@ -181,6 +203,8 @@ export async function createGoalLocalApplication(
     reconciling: {
       reconcile: tenant =>
         lifetime.stopping ? Promise.resolve() : lifetime.track(reconcile(tenant)),
+      look: (tenant, session) =>
+        lifetime.stopping ? Promise.resolve() : lifetime.keep(looks.now(tenant, session)),
     },
     scan,
     close() {
