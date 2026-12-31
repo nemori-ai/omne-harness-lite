@@ -113,7 +113,6 @@ export function commandStandingOf(
   return there.length === 0 ? 'nowhere' : at(instead, there)
 }
 
-/** The gate alone, of a call that no layer is asked about. */
 export function commandGateOf(
   definition: ToolImplementationShape,
   command: string | null,
