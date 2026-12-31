@@ -22,13 +22,17 @@ async function executions(
   cursor: string | null = null,
   limit = 50,
 ) {
-  const page = await w.app.queries.executions(context, {
-    scheduleId: scheduleId as never,
-    from: null,
-    to: null,
-    cursor,
-    limit,
-  })
+  const read = () =>
+    w.app.queries.executions(context, {
+      scheduleId: scheduleId as never,
+      from: null,
+      to: null,
+      cursor,
+      limit,
+    })
+  let page = await read()
+  // A Job that gets under way while a first page is read makes the answer one to ask again.
+  while (cursor === null && page.kind === 'error' && page.error.retryable) page = await read()
   if (page.kind !== 'ok') throw new Error(JSON.stringify(page))
   return page.value
 }
@@ -91,7 +95,7 @@ describe('the history of a schedule and of a tenant', { tags: ['slow'], timeout:
         {
           kind: 'direct',
           job: { jobId: started.jobId },
-          run: { origin: 'system', startedAt: null, endedAt: null },
+          run: { origin: 'system', endedAt: null },
           rowRef: `direct:${started.jobId}`,
         },
       ])
