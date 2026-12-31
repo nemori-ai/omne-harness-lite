@@ -93,6 +93,13 @@ catalog:
   '@modelcontextprotocol/node': 2.1.2
   # SSE 事件解析，与 SDK 用同一个实现：mcp-host-local 读 text/event-stream 的应答。
   eventsource-parser: 3.1.1
+  # Slack 的官方收发：socket-mode 从本机连出去收，web-api 发；只由 im-slack 用。发送关掉库自带的重试。
+  '@slack/socket-mode': 3.2.1
+  '@slack/web-api': 8.10.0
+  # 本地的 Slack 替身，只作 im-slack 的测试依赖；长连接、消息事件与故障由那个成员自己补。
+  emulate: 0.15.0
+  ws: 8.23.0
+  '@types/ws': 8.18.2
   # 官方参考 MCP 服务端：只作 mcp-host-local 的测试依赖，做生态兼容与回归的真实对端。
   '@modelcontextprotocol/server-everything': 2.3.1
   '@standard-schema/spec': 1.1.0

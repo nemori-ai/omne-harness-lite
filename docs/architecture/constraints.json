@@ -112,6 +112,11 @@
       "source": "docs/domains/long-run/README.md"
     },
     {
+      "id": "im",
+      "label": "在公司 IM 里协作",
+      "source": "docs/domains/im/README.md"
+    },
+    {
       "id": "plugin",
       "label": "Plugin 的清单与送达",
       "source": "packages/plugin/SPEC.md"
@@ -1697,6 +1702,22 @@
       "source": "packages/long-run/SPEC.md"
     },
     {
+      "id": "packages/im/im-contract",
+      "paths": ["packages/im/im-contract/src/**"],
+      "layer": "contract",
+      "domains": ["im"],
+      "status": "adopted",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-slack",
+      "paths": ["packages/im/im-slack/src/**"],
+      "layer": "contract",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
       "id": "packages/goal/goal-contract",
       "paths": ["packages/goal/goal-contract/src/**"],
       "layer": "contract",
@@ -3120,6 +3141,102 @@
       "from": ["packages/long-run/long-run-cordis-contract"],
       "to": ["packages/long-run/long-run", "packages/long-run/long-run-local"],
       "source": "packages/long-run/SPEC.md"
+    },
+    {
+      "id": "DIR-CORE-IM",
+      "from": [
+        "packages/session/session",
+        "packages/session/session-access",
+        "packages/session/session-adapters",
+        "packages/session/session-contract",
+        "packages/session/session-cordis",
+        "packages/session/session-cordis-contract",
+        "packages/session/session-diagnostics-access",
+        "packages/session/session-diagnostics-protocol",
+        "packages/session/session-observation",
+        "packages/session/session-protocol",
+        "packages/session/session-search",
+        "packages/session/session-search-sqlite",
+        "packages/session/session-storage-sql",
+        "packages/session/session-ui",
+        "packages/agent/agent-contract",
+        "packages/agent/agent-cordis-contract",
+        "packages/agent/agent-host-local",
+        "packages/model/model-contract",
+        "packages/model/model-cordis-contract",
+        "packages/model/pi-ai-transport",
+        "packages/tool/tool-access",
+        "packages/tool/tool-contract",
+        "packages/tool/tool-cordis-contract",
+        "packages/tool/tool-protocol",
+        "packages/tool/tool-ui"
+      ],
+      "to": [
+        "packages/im/im-contract",
+        "packages/im/im-slack"
+      ],
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "DIR-IM-OUTWARD",
+      "from": [
+        "packages/im/im-contract"
+      ],
+      "to": [
+        "packages/session/session",
+        "packages/session/session-access",
+        "packages/session/session-adapters",
+        "packages/session/session-contract",
+        "packages/session/session-cordis",
+        "packages/session/session-cordis-contract",
+        "packages/session/session-diagnostics-access",
+        "packages/session/session-diagnostics-protocol",
+        "packages/session/session-observation",
+        "packages/session/session-protocol",
+        "packages/session/session-search",
+        "packages/session/session-search-sqlite",
+        "packages/session/session-storage-sql",
+        "packages/session/session-ui",
+        "packages/schedule/schedule",
+        "packages/schedule/schedule-access",
+        "packages/schedule/schedule-contract",
+        "packages/schedule/schedule-cordis-contract",
+        "packages/schedule/schedule-local",
+        "packages/schedule/schedule-protocol",
+        "packages/schedule/schedule-tools",
+        "packages/schedule/schedule-ui",
+        "packages/calendar/calendar",
+        "packages/calendar/calendar-access",
+        "packages/calendar/calendar-contract",
+        "packages/calendar/calendar-cordis-contract",
+        "packages/calendar/calendar-local",
+        "packages/calendar/calendar-protocol",
+        "packages/calendar/calendar-tools",
+        "packages/calendar/calendar-ui",
+        "packages/human-intervention/human-intervention-access",
+        "packages/human-intervention/human-intervention-protocol",
+        "packages/human-intervention/human-intervention-tool",
+        "packages/human-intervention/human-intervention-ui",
+        "packages/notification/notification-contract",
+        "packages/notification/notification-cordis-contract",
+        "packages/notification/notification-local",
+        "packages/notification/notification",
+        "packages/notification/notification-ui",
+        "packages/notification/notification-tools",
+        "packages/notification/notification-protocol",
+        "packages/notification/notification-access"
+      ],
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "DIR-IM-PURE",
+      "from": [
+        "packages/im/im-contract"
+      ],
+      "to": [
+        "packages/im/im-slack"
+      ],
+      "source": "packages/im/SPEC.md"
     },
     {
       "id": "DIR-CORE-CANVAS",

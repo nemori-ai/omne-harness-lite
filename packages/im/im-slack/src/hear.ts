@@ -1,0 +1,105 @@
+import type { Heard, Self } from '@omne-harness/im-contract'
+import type { Names } from './names.ts'
+import { mentionedIn, plainText } from './text.ts'
+
+/** A message as Slack writes it, in an event and in a history alike. */
+export type Message = Readonly<{
+  subtype?: string
+  user?: string
+  bot_id?: string
+  text?: string
+  ts?: string
+  thread_ts?: string
+  edited?: Readonly<{ ts?: string }>
+  files?: readonly Readonly<{ name?: string; mimetype?: string; filetype?: string }>[]
+}>
+export type MessageEvent = Message &
+  Readonly<{
+    type?: string
+    channel?: string
+    channel_type?: string
+    message?: Message
+    previous_message?: Message
+    deleted_ts?: string
+  }>
+
+export const idOf = (channel: string, ts: string): string => `${channel}:${ts}`
+export const tsOf = (id: string): string => id.slice(id.lastIndexOf(':') + 1)
+export const instantOf = (ts: string): string => new Date(Number(ts) * 1_000).toISOString()
+
+/** The kinds of message somebody says something with. The others tell of the room, and nobody answers them. */
+const SAID = new Set([undefined, 'file_share', 'thread_broadcast', 'me_message', 'bot_message'])
+
+type Told = Pick<Heard, 'id' | 'kind' | 'of'> & Readonly<{ message: Message }>
+function toldBy(channel: string, event: MessageEvent): Told | null {
+  const { subtype, ts = '' } = event
+  if (subtype === 'message_changed') {
+    const { message, previous_message: before } = event
+    // A preview of a link or the first answer to it changes a message too: nobody edited it.
+    if (message?.ts === undefined || message.edited === undefined) return null
+    if (message.text === before?.text) return null
+    const of = idOf(channel, message.ts)
+    return { id: `${of}/${message.edited.ts ?? ts}`, kind: 'edited', of, message }
+  }
+  if (subtype === 'message_deleted') {
+    if (event.deleted_ts === undefined) return null
+    const of = idOf(channel, event.deleted_ts)
+    const message = { ...event.previous_message, ts: event.deleted_ts, text: '' }
+    return { id: `${of}/gone`, kind: 'withdrawn', of, message }
+  }
+  if (!SAID.has(subtype) || ts === '') return null
+  return { id: idOf(channel, ts), kind: 'said', of: null, message: event }
+}
+
+/** One event in the shape every platform is turned into; null: nobody said anything by it. */
+export async function heardOf(
+  channel: string,
+  event: MessageEvent,
+  { names, self }: Readonly<{ names: Names; self: Self }>,
+): Promise<Heard | null> {
+  const told = toldBy(channel, event)
+  if (told === null) return null
+  const { id, kind, of, message } = told
+  const room = await names.room(channel)
+  const from = await speakerOf(message, { names, self, shared: room?.shared ?? false })
+  const { text = '', ts = '', thread_ts: topic } = message
+  const mentioned = mentionedIn(text)
+  const known = new Map<string, string>()
+  for (const user of new Set(mentioned)) {
+    const found = user === self.id ? self : await names.user(user)
+    if (found !== undefined) known.set(user, found.name)
+  }
+  const isPrivate =
+    (room?.place.kind ?? (channel.startsWith('D') ? 'private' : 'group')) === 'private'
+  return {
+    id,
+    kind,
+    of,
+    place: room?.place ?? { id: channel, name: channel, kind: isPrivate ? 'private' : 'group' },
+    topic: isPrivate ? null : (topic ?? null),
+    quotes: null,
+    from,
+    addressed: mentioned.includes(self.id) ? 'yes' : 'no',
+    text: plainText(text, user => known.get(user)),
+    files: (message.files ?? []).map(({ name, mimetype, filetype }) => ({
+      name: name ?? 'file',
+      type: mimetype ?? filetype ?? 'unknown',
+    })),
+    at: instantOf(kind === 'edited' ? (message.edited?.ts ?? ts) : ts),
+  }
+}
+
+async function speakerOf(
+  { user, bot_id: bot }: Message,
+  { names, self, shared }: Readonly<{ names: Names; self: Self; shared: boolean }>,
+): Promise<Heard['from']> {
+  if (user === self.id || (bot !== undefined && bot === self.bot))
+    return { id: self.id, name: self.name, kind: 'bot' }
+  if (bot !== undefined) return { id: user ?? bot, name: bot, kind: 'bot' }
+  if (user === undefined) return { id: '', name: '', kind: 'unknown' }
+  const known = await names.user(user)
+  if (known === undefined) return { id: user, name: user, kind: 'unknown' }
+  // In a channel shared with another company everybody of both reads along.
+  const kind = shared && known.kind === 'colleague' ? 'outsider' : known.kind
+  return { id: user, name: known.name, kind }
+}
