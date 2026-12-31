@@ -129,7 +129,7 @@
 - **形态**：过程
 - **出处**：[工具执行产品页 TL-J02](../../product/tool-execution/design.md#tl-j02) · [CAP-TL03](../../product/tool-execution/design.md#cap-tl03)（rev 20）
 - **别混**：**不是[放行判断](interaction-and-dispatch.md#ul-admission-decision--放行判断--admission-decision)**——放行判断判许不许，在动作发起时跑一次；调用受理只核这次调用能不能在这里执行。也不是[消息准入](agent-runtime-loop.md#ul-message-admission--消息准入--message-admission)
-- **注意**：**说 Tool 收下一次调用，用调用受理，不写「准入」**；说一个动作许不许，用放行判断。撤权发生在受理之后的，这次调用照常执行；要停它用取消
+- **注意**：**说 Tool 收下一次调用，用调用受理，不写「准入」**；说一个动作许不许，用放行判断。权限与会话授权在受理之后撤回的，这次调用照常执行；要停它用取消。主体资格与推进资格不同：真正启动之前还会再核一次，那时已经失效的不启动，启动之后才失效的不停（[Tool 规格：启动围栏](../../../../packages/tool/SPEC.md#启动围栏)）
 
 ### UL-background-execution · 后台执行 · Background Execution
 

@@ -1,5 +1,6 @@
 import type {
   FixedRequestHead,
+  JobAnswer,
   ModelClock,
   ModelCommands,
   SendDemand,
@@ -38,21 +39,32 @@ function spanOf(demand: Readonly<{ batch?: true }>, request: FixedRequestHead): 
 export type FollowIntervals = Readonly<{
   jobFollowIntervalMs: number
   batchFollowIntervalMs: number
+  unkeptDelaysMs: readonly number[]
 }>
 export const followIntervals = (given: Partial<FollowIntervals>): FollowIntervals => ({
   jobFollowIntervalMs: given.jobFollowIntervalMs ?? 1000,
   batchFollowIntervalMs: given.batchFollowIntervalMs ?? 15_000,
+  unkeptDelaysMs: given.unkeptDelaysMs ?? [1000, 5000, 30_000],
 })
 
-/** When a job is looked at next: after the interval of its kind, and no later than just past its deadline. */
+type Followed = { readonly demand: Readonly<{ batch?: true }>; due?: string; unkept?: number }
+
+function pauseOf(intervals: FollowIntervals, { demand, unkept = 0 }: Followed): number {
+  const { jobFollowIntervalMs, batchFollowIntervalMs, unkeptDelaysMs } = intervals
+  const longer = unkeptDelaysMs[Math.min(unkept, unkeptDelaysMs.length) - 1]
+  return longer ?? (demand.batch === true ? batchFollowIntervalMs : jobFollowIntervalMs)
+}
+
+/** When a job is looked at next: after the interval of its kind, or a longer one each time media keeps its products out, and no later than just past its deadline. */
 export function nextLook(
   now: string,
   intervals: FollowIntervals,
-  entry: Readonly<{ demand: Readonly<{ batch?: true }>; due?: string }>,
+  entry: Followed,
+  answer?: Pick<JobAnswer, 'kind'>,
 ): string {
-  const { jobFollowIntervalMs, batchFollowIntervalMs } = intervals
+  entry.unkept = answer?.kind === 'unkept' ? (entry.unkept ?? 0) + 1 : 0
   const at = Date.parse(now)
-  const next = at + (entry.demand.batch === true ? batchFollowIntervalMs : jobFollowIntervalMs)
+  const next = at + pauseOf(intervals, entry)
   const past = Date.parse(entry.due ?? '') + 1
   return new Date(past > at ? Math.min(next, past) : next).toISOString()
 }

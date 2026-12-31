@@ -22,13 +22,17 @@ async function executions(
   cursor: string | null = null,
   limit = 50,
 ) {
-  const page = await w.app.queries.executions(context, {
-    scheduleId: scheduleId as never,
-    from: null,
-    to: null,
-    cursor,
-    limit,
-  })
+  const read = () =>
+    w.app.queries.executions(context, {
+      scheduleId: scheduleId as never,
+      from: null,
+      to: null,
+      cursor,
+      limit,
+    })
+  let page = await read()
+  // A Job that gets under way while a first page is read makes the answer one to ask again.
+  while (cursor === null && page.kind === 'error' && page.error.retryable) page = await read()
   if (page.kind !== 'ok') throw new Error(JSON.stringify(page))
   return page.value
 }
@@ -91,7 +95,7 @@ describe('the history of a schedule and of a tenant', { tags: ['slow'], timeout:
         {
           kind: 'direct',
           job: { jobId: started.jobId },
-          run: { origin: 'system', startedAt: null, endedAt: null },
+          run: { origin: 'system', endedAt: null },
           rowRef: `direct:${started.jobId}`,
         },
       ])
@@ -103,6 +107,37 @@ describe('the history of a schedule and of a tenant', { tags: ['slow'], timeout:
 })
 
 describe('reading, cancelling and starting one Job', { tags: ['slow'], timeout: 300_000 }, () => {
+  it('a stop and a direct start the storage did not take are an unavailable store with its reason, and the same calls work once it takes them', async () => {
+    const w = await dispatchWorld({ programs: { probe: untilStopped } })
+    try {
+      const busy = { kind: 'unavailable', retryable: true, reason: 'domain queue_full' } as const
+      let refusing = false
+      const dispatcher = w.dispatcher(undefined, undefined, store => ({
+        ...store,
+        commit: async command => (refusing ? busy : store.commit(command)),
+      }))
+      const jobs = w.facet(dispatcher)
+      const kept = await dispatcher.startDirect(work, 'kept')
+      const start = { work, operationKey: 'start-1' }
+      const cancel = { jobId: kept.jobId, operationKey: 'cancel-1' }
+      const error = {
+        code: 'provider_failure',
+        retryable: true,
+        message: expect.stringContaining('domain queue_full'),
+      }
+      refusing = true
+      expect(await jobs.start(context, start)).toMatchObject({ kind: 'error', error })
+      expect(await jobs.cancel(context, cancel)).toMatchObject({ kind: 'error', error })
+      refusing = false
+      const done = { kind: 'ok', value: { outcome: 'committed' } }
+      expect(await jobs.start(context, start)).toMatchObject(done)
+      expect(await jobs.cancel(context, cancel)).toMatchObject(done)
+      await dispatcher.close()
+    } finally {
+      await w.close()
+    }
+  })
+
   it('a Job reads with its work, where it runs and each step; a cancel commits once, is recalled by its key, and changes nothing again', async () => {
     const w = await dispatchWorld({ programs: { probe: untilStopped } })
     try {

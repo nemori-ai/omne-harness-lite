@@ -1,4 +1,5 @@
 import {
+  commitRejectionNature,
   inputDigestV2,
   type SqlStorage,
   type CommitRequestV2,
@@ -19,7 +20,7 @@ export type SqlSubmission =
   | { kind: 'not-committed'; proof: NotCommittedV2 }
   | { kind: 'unknown'; identity: SqlIdentity }
   | { kind: 'conflict'; reason: 'operation' }
-  | { kind: 'unavailable'; owner: 'sql-coordination' }
+  | { kind: 'unavailable'; owner: 'sql-coordination'; said?: string; lasting?: boolean }
 export const unavailable = () => ({
   kind: 'unavailable' as const,
   owner: 'sql-coordination' as const,
@@ -69,7 +70,11 @@ export function recognizeSubmission(
     case 'settled':
       return { kind: 'unknown', identity: envelope.identity }
     case 'rejected_before_accept':
-      return unavailable()
+      return {
+        ...unavailable(),
+        said: result.diagnostic ?? result.reason,
+        lasting: commitRejectionNature(result.reason) === 'definite',
+      }
   }
 }
 export async function querySql(storage: SqlStorage, identity: SqlIdentity): Promise<QueryResultV2> {

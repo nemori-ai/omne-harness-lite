@@ -302,6 +302,13 @@ const SILENT =
   'broke inside: the dispatch services do not answer now. This is a fault of the tool, not of your call. Nothing was done.'
 
 describe('what the model reads when the domain does not answer', () => {
+  it('names what the store said, and says when asking again does not help', async () => {
+    const outcome = { kind: 'basis-unavailable', said: 'command_limit: 9 > 8', lasting: true }
+    expect(await saidOf('dispatch', outcome)).toContain(
+      'the dispatch was not written: command_limit: 9 > 8; asking again does not help',
+    )
+  })
+
   it.each(['dispatch', 'show', 'withdraw', 'report', 'message', 'started'] as const)(
     '%s: nothing was done',
     async asked => {

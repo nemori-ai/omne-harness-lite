@@ -85,7 +85,7 @@ describe('readCallRegistration', () => {
 
   it('registers a Model call for each purpose it has, and refuses another', () => {
     const binding = { ...BINDING, producer: { kind: 'model', call: 'm-3' } } as never
-    for (const purpose of ['main', 'compaction', 'extension', 'live'])
+    for (const purpose of ['main', 'compaction', 'extension', 'live', 'named'])
       expect(associated(binding, purpose)).toMatchObject({ kind: 'associated', purpose })
     expect(() => associated(binding, 'chat')).toThrow()
   })
@@ -110,6 +110,19 @@ describe('readCallRegistration', () => {
       kind: 'tool',
       reference: 't-2',
       purpose: 'action',
+    })
+  })
+
+  it('reads a call a node of a loop makes by the name of a model', () => {
+    const named = {
+      kind: 'associated',
+      binding: { ...BINDING, producer: { kind: 'model', call: 'm-4' } },
+      purpose: 'named',
+    }
+    expect(readCallRegistration(inRun(named))).toEqual({
+      kind: 'model',
+      reference: 'm-4',
+      purpose: 'named',
     })
   })
 

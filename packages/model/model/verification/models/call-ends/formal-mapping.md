@@ -25,6 +25,8 @@
 | `crashes` | 进程崩溃了几次 |
 | `live` | 在途那次发出的传输是否还在本进程里 |
 | `lostAt` | 传输丢了的那次发出，按 `dispatches` 编号；没有时为 0 |
+| `throws` | 这次发出的准备在本进程里抛了几次 |
+| `rows` | 这次调用存着的行：读得出、读不出、读不出而且消费者已被告知失联 |
 
 ## 2. 规则
 
@@ -40,13 +42,15 @@
 10. 进程可以在任何两步之间崩溃，次数有限。崩溃停掉 driver，丢掉宿主手里的唤醒与计时，在途那次发出的传输也没了；存储接受过的都还在。
 11. 下一次启动扫描存储，把每个没收场的调用叫醒一次。
 12. driver 发现这次发出已发出而传输不在：记一条成因为 `runtime-lost` 的失败终止。首内容排除不了，所以调用以这次失败收场，不再发。
+13. 存着的行读不出是确定的事实。碰到它的驱动或推送停下，不再唤醒；启动扫描不叫醒这样的调用。没有东西推进它，消费者来问时答失联。
+14. 准备一次发出时抛了异常，什么都没有离开进程：driver 停下，宿主再次运行它。同一个进程里抛满上限的那一次，这次发出以未发出的失败终止，调用到策略点。
 
 ## 3. 性质
 
 | 名称 | 种类 | 含义 |
 | --- | --- | --- |
-| `CallEnds` | 活性 | 每次调用最终收场 |
-| `ResultDelivered` | 活性 | 消费者最终拿到结果 |
+| `CallEnds` | 活性 | 行读得出的调用最终收场 |
+| `ResultDelivered` | 活性 | 消费者最终拿到结果，或者被告知这次调用失联 |
 | `TerminalOnlyWhenEnding` | 安全 | 有终局的调用只处在收场中或已收场 |
 | `DeliveredOnlySettled` | 安全 | 结果只在收场之后交付 |
 | `NothingAfterSettle` | 安全 | 已收场的调用有终局 |
@@ -55,6 +59,7 @@
 | `ResendCarriesNoUnaccepted` | 安全 | 被拒后再发起，同一调用的发出都不带上游不认的那块推理状态 |
 | `RetryOnlyFromPolicyPoint` | 安全 | 重试记录只在到了策略点之后存在 |
 | `NoDispatchAfterLost` | 安全 | 一次发出的传输丢了之后，同一调用不再发出 |
+| `ToldOnlyUndelivered` | 安全 | 结果已交付的调用不被答失联 |
 
 活性依赖四条公平假设：存储最终给出结论；被唤醒的 driver 最终运行；决定再发的时刻最终到来；崩溃之后的下一次启动最终扫描。崩溃不是公平的，它有上限 `MaxCrashes`。
 
@@ -62,7 +67,7 @@
 
 | 配置 | 去掉的规则 | 必须得到 |
 | --- | --- | --- |
-| `positive` | 无，崩溃至多两次 | 八条安全性质与两条活性都成立 |
+| `positive` | 无，崩溃至多两次，准备至多抛两次 | 八条安全性质与两条活性都成立 |
 | `drive-ends-on-refusal` | 规则 1：确定拒绝只结束这次 drive | 活性反例 |
 | `terminal-refusable` | 规则 2：收场也能被确定拒绝 | 活性反例 |
 | `no-rewake` | 规则 3：未确认之后没有人再运行 driver | 活性反例 |
@@ -74,8 +79,12 @@
 | `scan-skips-unsettled` | 规则 11：启动扫描不叫醒没收场的调用 | 活性反例 |
 | `resend-after-lost` | 规则 12：传输丢了的那次发出当作首内容之前的失败，进策略点 | `NoDispatchAfterLost` 的安全反例 |
 | `lost-reachable` | 无；多检一条 `NeverLost` | `NeverLost` 的安全反例。它证明失联收场的分支可达 |
+| `unreadable` | 无；行随时可以变得读不出，崩溃至多一次 | 九条安全性质与两条活性都成立 |
+| `unreadable-rewakes` | 规则 13：读不出当成存储此刻答不了，停下之后再唤醒 | 活性反例 |
+| `unreadable-untold` | 规则 13：消费者来问时得不到答复 | 活性反例 |
+| `throws-forever` | 规则 14：准备抛了异常总是再来，没有上限 | 活性反例 |
 
-除了 `positive`、三个新配置与 `lost-reachable`，其余配置的崩溃上限是 0：它们各自守的那条规则与重启无关。
+除了 `positive`、`scan-skips-unsettled`、`resend-after-lost`、`lost-reachable` 与三个 `unreadable` 配置，其余配置的崩溃上限是 0：它们各自守的那条规则与重启无关。
 
 ## 5. 模型到代码
 
@@ -93,11 +102,16 @@
 | 再发不带上游不认的推理状态（`ResendCarriesNoUnaccepted`） | 派发记录的 `unaccepted`（`src/commands/attempts.ts` 的 `unacceptedOf` 从上一次发出或链上依据算出）；发送边界 `src/send/attempt.ts` 把它交给传输略去 | `tests/runtime-retry.spec.ts` 核每次发出给传输的略去名单；`tests/unaccepted.spec.ts` |
 | 崩溃与启动扫描（`Crash`、`Scan`） | `model-host-local` 的 `src/plugins/runtime.ts`：启动时按租户扫描，没收场的经宿主的 `schedule` 叫醒驱动，已收场的重新交回；发行应用 `src/rows/model-host/index.ts` 的 `startScan` 给扫描来源，`src/rows/model-records/index.ts` 让本运行凭状态锁接手上一个进程的调用（`createModelInitialRun` 的 `adopt`） | `model-host-local` 的 `tests/runtime-push.spec.ts`（重启后驱动没收场的、只受理就死掉的）；`tests/initial-execution.spec.ts` 的接手；发行应用的 `tests/rows/model-host/restart.spec.ts` |
 | 失联收场（`RuntimeLost`） | `src/driver.ts` 的 `resumeStage`：本进程第一次驱动、最后一次发出物化过而没结束的，以 `runtime-lost` 收场，不再发；`src/commands/judge.ts` 的 `runtimeLost` 与 `src/commands/state.ts` 的 `loseLatest`：这一次收场同时给这次发出记终止、开着的窗口按未证明闭合 | `tests/runtime-restart.spec.ts`；发行应用的 `tests/rows/model-host/restart.spec.ts` |
+| 行读不出时停下（`Unreadable`） | `model-storage-sql` 的 `src/reads.ts` 答 `invalid`、字段 `STORED_ROW`；`verdictOf` 归为确定拒绝，宿主不再唤醒；`model-host-local` 的 `src/plugins/push-again.ts` 对读不出的调用不再安排唤醒 | `model-storage-sql` 的 `tests/unreadable-row.spec.ts`；`model-host-local` 的 `tests/runtime-contact.spec.ts` |
+| 准备抛异常（`Throw`） | `src/send/attempt.ts` 的 `threw`：放掉资源、计一次，答不可用；`stop` 让计数留到这次发出收场或被驱动放下；抛满 `prepareAttempts` 次走确定拒绝那条路，写未发出与失败终止 | `tests/send-prepare-throws.spec.ts`；`model-host-local` 的 `tests/runtime-push-again.spec.ts` |
+| 答失联（`Ask`） | `src/contact.ts`：记录读不出、活体里没有、判断来源给出证据时答 `lost` | `tests/runtime-contact.spec.ts` |
 
 ## 6. 模型不覆盖的
 
 - 执行被别的实例接管（`verdictOf` 答 `superseded`）。那时这个 driver 不写终局，收场归接手的实例。由用例守。
 - 扫描读不到某个租户。模型里扫描总能读到调用；读不到的租户整个留到下一轮，由宿主的间隔保证。
 - 一次启动之内的扫描次序与并发。模型里只有一个调用。
+- 准备时依赖自己答不可用。它不计数，也不改 `throws`，在模型里是不动的一步；夹在两次抛出之间不清计数由 `tests/send-prepare-throws.spec.ts` 守。
 - 策略答「未决」。模型里策略每次都给出停止、再发或答不了。
+- 读不出的那次调用占着的租户份额，与它在上游还在跑的那次发出。
 - 存储写入的大小。收场写入不被容量或单行大小拒绝，由存储布局保证，不在本模型里。

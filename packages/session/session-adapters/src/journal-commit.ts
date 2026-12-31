@@ -139,17 +139,15 @@ async function commitGeneration(
           : 'rolled back'
       return { kind: 'committed', receipt: result.existing, recalled: true }
     case 'rejected_before_accept':
-      return beforeAccept(result, attempt)
+      return beforeAccept(result)
   }
 }
 
-function beforeAccept(
-  { reason, diagnostic: words }: Pick<CommitRejectedV2, 'reason' | 'diagnostic'>,
-  attempt: number,
-): JournalCommitResult {
+function beforeAccept({
+  reason,
+  diagnostic: words,
+}: Pick<CommitRejectedV2, 'reason' | 'diagnostic'>): JournalCommitResult {
   const said = words ?? reason
-  if (reason === 'writer_not_current')
-    return { kind: 'unknown', diagnostic: 'the writer is not current', attempt }
   const diagnostic = `storage rejected the commit: ${said}`
   return commitRejectionNature(reason) === 'temporary'
     ? { kind: 'unavailable', diagnostic }

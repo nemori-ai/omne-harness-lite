@@ -77,11 +77,13 @@
 | `negative-no-closure-request` | 命中 `RequestReadsWholeHistory`                  |
 | `negative-late-accept`        | 命中 `OneAnswer`：终态之后仍收循环交来的工具消息 |
 | `negative-close-all`          | 命中 `OneAnswer`：终态提交给已答的调用也补写一条 |
+| `negative-second-answer`      | 命中 `OneAnswer`：已答的调用再收循环交来的一条   |
 
 | 模型                        | 代码                                                                                            |
 | --------------------------- | ----------------------------------------------------------------------------------------------- |
 | `Open(c)`                   | `WorkSnapshot.unansweredCalls`，由 `reduce` 的消息分支经 `run-closure.ts` 维护                  |
-| `Assistant(c)`、`Answer(c)` | `decideRecordMessage`；`reduce` 的消息分支。「c 还未答」的前提由 Agent 的循环守，Session 不核对 |
+| `Assistant(c)`、`Answer(c)` | `decideRecordMessage`；`reduce` 的消息分支                                                      |
+| 第二条不改状态              | `judgeCallAnswer`：同一条认回原收据，不同的拒绝；已答的那一条由 `callAnswerReads` 从日志读      |
 | `Answer(c)` 在终态后被拒    | `judgeAdvance` 的参加分支答终态                                                                 |
 | `Terminal`                  | `terminalEntries` 与有界收束都先放 `closingEntries`；归约拒绝还有未答调用的终态                 |
 | `StartNext`                 | `judgeRunStart`                                                                                 |

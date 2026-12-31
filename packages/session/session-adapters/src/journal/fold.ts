@@ -27,6 +27,7 @@ import {
   emptySessionView,
   handoffKey,
   listKey,
+  type BindingView,
   type CandidateView,
   type ControlView,
   type CustodyView,
@@ -402,8 +403,13 @@ function foldTargetBound(
   const definition = draft.cursor.definition ?? draft.opened?.definition
   if (definition === undefined)
     throw new TypeError('a call binding requires its original Agent definition')
+  const again = (item: BindingView): boolean =>
+    item.unbound !== undefined &&
+    item.reference === fact.reference &&
+    item.consumption === fact.consumption
+  const reboundAfter = draft.bindings.find(again)?.unbound
   draft.bindings = [
-    ...draft.bindings,
+    ...(reboundAfter === undefined ? draft.bindings : draft.bindings.filter(item => !again(item))),
     {
       definition,
       reference: fact.reference,
@@ -413,11 +419,12 @@ function foldTargetBound(
       taken: fact.taken,
       pub,
       ord,
+      ...(reboundAfter === undefined ? {} : { reboundAfter }),
     },
   ]
 }
 
-// Tool answered it never took the call: the binding by its reference closes and no result is taken by it.
+// Tool answered it never took the call: no result is taken by its reference, until Tool takes the call under it again.
 function foldTargetUnbound(draft: Draft, fact: FactOf<'target.unbound'>): void {
   draft.bindings = draft.bindings.map(item =>
     item.reference === fact.reference && item.consumption === fact.consumption

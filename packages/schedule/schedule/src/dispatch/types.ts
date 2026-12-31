@@ -153,10 +153,16 @@ export type DispatchCommand =
       at: ScheduleInstant
     }>
 
+export type DispatchStoreUnavailable = Readonly<{
+  kind: 'unavailable'
+  retryable: boolean
+  reason: string
+}>
 export type DispatchCommitResult =
   | Readonly<{ kind: 'committed'; replayed: boolean }>
   | Readonly<{ kind: 'stale' }>
   | Readonly<{ kind: 'unknown' }>
+  | DispatchStoreUnavailable
 
 export interface DispatchStore {
   pending(
@@ -166,7 +172,5 @@ export interface DispatchStore {
   commit(command: DispatchCommand): Promise<DispatchCommitResult>
   job(
     jobId: ScheduleJobId,
-  ): Promise<
-    Readonly<{ kind: 'ok'; value: DispatchJob | null }> | Readonly<{ kind: 'unavailable' }>
-  >
+  ): Promise<Readonly<{ kind: 'ok'; value: DispatchJob | null }> | DispatchStoreUnavailable>
 }

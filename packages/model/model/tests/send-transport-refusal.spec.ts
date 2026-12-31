@@ -82,6 +82,7 @@ async function refusal(phase: Phase, kind: Kind) {
       resources,
       coordinator: f.controls.send.coordinator,
       credentials: f.credentials,
+      prepareAttempts: 3,
     })
   return { ...f, resources, failure, sender, attempts: () => ({ prepares, materializes }) }
 }

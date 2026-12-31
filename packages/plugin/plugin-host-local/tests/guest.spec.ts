@@ -7,7 +7,7 @@ import {
   type GuestOutcome,
   type GuestValue,
 } from '@omne-harness/execution-environment-contract'
-import { bindPorts } from '@omne-harness/plugin-protocol'
+import { bindPorts, type PortAnswer } from '@omne-harness/plugin-protocol'
 import { entryName, guestEntry, hosted } from '@omne-harness/plugin-host-local'
 
 type Seen = Readonly<{ args: readonly GuestValue[]; options: GuestCallOptions }>
@@ -29,7 +29,8 @@ function guestAnswering(...outcomes: GuestOutcome[]) {
     handle: { tenant: 't1', unit: 'u' },
     callMs: 1_000,
     now: () => 5_000,
-    settled: (kind: string) => void settled.push(kind),
+    settled: (kind: string, hostFell: boolean) =>
+      void settled.push(hostFell ? `${kind}, the host fell` : kind),
   }
   return { seen, calls, settled }
 }
@@ -93,5 +94,60 @@ describe('the code of a plugin as the host calls it', () => {
     await expect(fn()).rejects.toThrow('the plugin is no longer loaded')
     await expect(fn()).rejects.toThrow('no thread')
     expect(settled).toEqual(['threw', 'timed-out', 'terminated', 'closed', 'unavailable'])
+  })
+
+  const threw: GuestOutcome = { kind: 'threw', name: 'Error', message: 'no answer' }
+  const NEVER = new Promise<PortAnswer>(() => undefined)
+  /** One call of a guest that asks its port once for each answer given, waits for them, and ends so. */
+  async function settledAs(outcome: GuestOutcome, ...answers: (PortAnswer | typeof NEVER)[]) {
+    const { calls, settled } = guestAnswering()
+    const modules: GuestModules = {
+      ...calls.modules,
+      async call(_handle, _fn, _args, { host }) {
+        const asked = answers.map(() => host('store', 'read', {}))
+        await (answers.includes(NEVER) ? Promise.resolve() : Promise.all(asked))
+        return outcome
+      },
+    }
+    const left = [...answers]
+    const store = () => ({ read: async () => left.shift() ?? NEVER })
+    const { ports } = bindPorts({ store: () => store }, {})
+    const fn = hosted({ ...calls, modules }, new GuestFunction('u', 1)) as (
+      ...args: unknown[]
+    ) => Promise<unknown>
+    await fn({ ports }).catch(() => undefined)
+    return settled
+  }
+  const done: PortAnswer = { outcome: 'done', value: 1 }
+  const refused: PortAnswer = { outcome: 'refused', reason: 'no' }
+  const unavailable: PortAnswer = { outcome: 'unavailable', reason: 'busy' }
+
+  it.each<[string, GuestOutcome, (PortAnswer | typeof NEVER)[], string]>([
+    ['threw after no port was asked', threw, [], 'threw'],
+    ['threw after its port gave what it asked', threw, [done], 'threw'],
+    ['threw after a port refused', threw, [refused], 'threw, the host fell'],
+    ['threw after a port was unavailable', threw, [unavailable], 'threw, the host fell'],
+    [
+      'threw after a port did not know',
+      threw,
+      [{ outcome: 'unknown' }, done],
+      'threw, the host fell',
+    ],
+    ['threw while a port had yet to answer', threw, [NEVER], 'threw'],
+    ['ran past its time by itself', { kind: 'timed-out' }, [done], 'timed-out'],
+    [
+      'ran past its time waiting for a port',
+      { kind: 'timed-out' },
+      [done, NEVER],
+      'timed-out, the host fell',
+    ],
+    [
+      'answered though a port did not',
+      { kind: 'answered', value: 1 },
+      [unavailable],
+      'answered, the host fell',
+    ],
+  ])('a call that %s is told so for the count', async (_name, outcome, answers, told) => {
+    expect(await settledAs(outcome, ...answers)).toEqual([told])
   })
 })

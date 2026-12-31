@@ -22,6 +22,7 @@ import {
   type ModelFailure,
   type Termination,
 } from '@omne-harness/model-contract'
+import { unreadableRow } from '@omne-harness/model-contract/provider'
 import { dispatchOutcome, type ModelCommandsAuthority } from '@omne-harness/model/commands'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
@@ -30,13 +31,8 @@ import type {
   SqlStorage,
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
-import {
-  unpackText,
-  type ReadHandlerModule,
-  type ReadPort,
-  type SqlCell,
-} from '@omne-harness/sql-contract/worker'
-import { domainOf, unavailable } from './reads.ts'
+import { type ReadHandlerModule, type ReadPort } from '@omne-harness/sql-contract/worker'
+import { domainOf, rows, unavailable } from './reads.ts'
 import { PROTOCOL } from './schema.ts'
 
 export const DIAGNOSTICS_HANDLER = 'model.diagnostics'
@@ -49,24 +45,6 @@ const EVIDENCE_OWNER = 'model-records'
 const CURSOR_PREFIX = 'mdcur_'
 const ID_PREFIX = 'mdiag_'
 const MAC_LENGTH = 43
-
-type Cell = string | number | null
-
-function jsonCell(cell: SqlCell | undefined): Cell {
-  if (cell === null || cell === undefined || typeof cell === 'string') return cell ?? null
-  if (cell instanceof Uint8Array) return unpackText(cell)
-  const value = typeof cell === 'bigint' ? Number(cell) : cell
-  if (typeof value !== 'number' || !Number.isSafeInteger(value))
-    throw new Error('a cell is not a safe integer or text')
-  return value
-}
-
-export function rows(port: ReadPort, sql: string, params: readonly (string | bigint)[]) {
-  const result = port.execute(sql, params)
-  return result.rows.map(cells =>
-    Object.fromEntries(result.columns.map((name, at) => [name, jsonCell(cells[at])])),
-  )
-}
 
 export function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -354,7 +332,7 @@ async function readAttempts(
   try {
     return succeed(parseAttempts(result.output, scope, after))
   } catch (error) {
-    if (error instanceof StoredError) return fail(unavailable(`stored row ${error.message}`))
+    if (error instanceof StoredError) return fail(unreadableRow(error.message))
     throw error
   }
 }

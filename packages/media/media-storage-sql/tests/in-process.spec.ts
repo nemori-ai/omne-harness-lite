@@ -8,6 +8,7 @@ import representations from '../src/migration-representations.ts'
 import participant from '../src/participant.ts'
 import reader from '../src/read.ts'
 import { TABLES } from '../src/schema.ts'
+import { UNWRITTEN_COMMITS, unavailableRead } from '@omne-harness/sql-contract/testing'
 import { createInProcessIndex } from './in-process.ts'
 
 describe('the SQL scripts and reads conform to the index contract, in the test process', () => {
@@ -90,7 +91,7 @@ describe('the index over its storage', () => {
     })
     await index.insertUploading(uploading('a'))
     expect(await index.attachWrite('tenant-one', key('a'), 'write-a')).toEqual({
-      failure: { kind: 'unknown', diagnostic: 'media.attachWrite has no known result' },
+      failure: { kind: 'unknown', diagnostic: 'media.attachWrite has no known result: unknown' },
     })
     mode = 'throw'
     expect(await index.attachWrite('tenant-one', key('a'), 'write-b')).toEqual({
@@ -99,17 +100,22 @@ describe('the index over its storage', () => {
     expect(await index.readUpload('tenant-one', 'up-a')).toMatchObject({ ok: { write: 'write-b' } })
   })
 
-  it('answers unavailable for a commit the storage did not take', async () => {
-    const index = createInProcessIndex({
-      wrap: storage => ({
-        ...storage,
-        commit: async () => ({ kind: 'rejected' }) as never,
-      }),
-    })
-    expect(await index.insertUploading(uploading('a'))).toEqual({
-      failure: { kind: 'unavailable', diagnostic: 'media.insertUploading rejected' },
-    })
-  })
+  it.each(UNWRITTEN_COMMITS)(
+    'a commit $name says whether that is known, why, and whether the next would be refused too',
+    async ({ answer, known, lasting, said }) => {
+      const index = createInProcessIndex({
+        wrap: storage => ({ ...storage, commit: async request => answer(request) }),
+      })
+      const { failure } = (await index.insertUploading(uploading('a'))) as {
+        failure: { kind: string; diagnostic: string }
+      }
+      expect(failure).toMatchObject({
+        kind: known ? 'unavailable' : 'unknown',
+        diagnostic: expect.stringContaining(said),
+      })
+      expect(failure.diagnostic.includes('would not be the next time')).toBe(lasting)
+    },
+  )
 
   it('answers unavailable when a read fails, throws or answers another request', async () => {
     let answer: 'unavailable' | 'throw' | 'other' = 'unavailable'
@@ -120,18 +126,24 @@ describe('the index over its storage', () => {
           if (answer === 'throw') throw new Error('no reader')
           if (answer === 'other')
             return { ...(await storage.read(request)), requestKey: 'another-request' } as never
-          return { kind: 'unavailable', requestKey: request.requestKey } as never
+          return unavailableRead(request, 'queue_timeout')
         },
       }),
     })
     await index.insertUploading(uploading('a'))
     const read = () => index.readUpload('tenant-one', 'up-a')
     expect(await read()).toEqual({
-      failure: { kind: 'unavailable', diagnostic: 'media.readUpload unavailable' },
+      failure: {
+        kind: 'unavailable',
+        diagnostic: 'media.readUpload was not read: queue_timeout: said by the storage',
+      },
     })
     answer = 'other'
     expect(await read()).toEqual({
-      failure: { kind: 'unavailable', diagnostic: 'media.readUpload read' },
+      failure: {
+        kind: 'unavailable',
+        diagnostic: 'media.readUpload was answered for another request',
+      },
     })
     answer = 'throw'
     expect(await read()).toEqual({

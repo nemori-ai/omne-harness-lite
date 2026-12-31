@@ -245,6 +245,48 @@ describe('C2 续入: the failure branches of submit', () => {
     expect(submitted.map(item => item.input)).toEqual(['input-2', 'input-3'])
   })
 
+  it.each([
+    [
+      'invalid',
+      memoryBackend,
+      { failure: 'invalid' as const, field: 'request', reason: 'not a request' },
+    ],
+    [
+      'invalid, sql',
+      sqlBackend,
+      { failure: 'invalid' as const, field: 'request', reason: 'not a request' },
+    ],
+    ['unsupported', memoryBackend, { failure: 'unsupported' as const, field: null, reason: null }],
+  ])(
+    'a submit the Agent refuses for good (%s) settles the input with why, sends it once, and the next one is handed in',
+    async (_name, backend, refusal) => {
+      const h = await service({ backend, policy: { advance: { retryDelaysMs: [1000] } } })
+      await running(h)
+      const submitted = recordSubmits(h, (input, original) =>
+        input.input === 'input-2'
+          ? Promise.resolve(fail({ kind: 'refused' as const, ...refusal }))
+          : original(input),
+      )
+      await acceptDirectly(h, 'input-2')
+      await acceptDirectly(h, 'input-3')
+      await notice(h)
+      await vi.waitFor(async () => {
+        expect((await read(h)).handed).toEqual(['input-1', 'input-3'])
+      })
+      h.clock.controls.advance(1000)
+      await turn()
+      expect(submitted.map(item => item.input)).toEqual(['input-2', 'input-3'])
+      const snapshot = await read(h)
+      expect(snapshot.pending).not.toContain('input-2')
+      expect(snapshot.run.kind).toBe('active')
+      const fate = succeeded(
+        await h.faces('intake').work.readInputFate({ ...h.access(), input: inputId('input-2') }),
+        'fate',
+      )
+      expect(fate).toMatchObject({ kind: 'refused', reason: 'drive-refused' })
+    },
+  )
+
   it('a submit answered terminal is not retried and records nothing; it and the later inputs stay pending', async () => {
     const h = await service({ policy: { advance: { retryDelaysMs: [1000] } } })
     await running(h)

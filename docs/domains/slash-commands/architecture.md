@@ -25,7 +25,7 @@ flowchart LR
     Session -->|解析一步| Resolver
     Resolver -->|输入：生效内容| Session
     Resolver -->|操作请求| Session
-    Session --> Ops[会话已有的操作]
+    Session -->|会话的接入，经入口的进程内调用| Ops[那个操作]
 ```
 
 识别与匹配是纯契约，可以由显式给出文字与清单的程序直接用，不必启动 Cordis。清单与解析器经 Cordis 接到会话与各来源上。

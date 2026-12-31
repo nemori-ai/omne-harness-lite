@@ -266,6 +266,7 @@ export function encodeResponses(
 ): Outcome<
   Readonly<{
     body: JsonValue
+    systemMessages: number
     representation: Materialized
     diagnostics: readonly ProviderDiagnostic[]
     replayPrefix: string
@@ -301,6 +302,7 @@ export function encodeResponses(
   return {
     ok: {
       ...encoded.ok,
+      systemMessages: projection.ok.systemMessages,
       diagnostics: projection.ok.diagnostics.map(item => ({
         kind: 'replay-omitted',
         message: item.message,

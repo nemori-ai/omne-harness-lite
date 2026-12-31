@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { BlockId, ContentBlock, MediaFacts } from '@omne-harness/content-block'
 import { mediaLimitMetric, type ModelFault } from '@omne-harness/model-contract'
 import type {
+  JobAnswer,
   JobFollow,
   ModelProductStore,
   ProductFact,
@@ -62,7 +63,39 @@ export async function* withoutProducts(
   }
 }
 
-/** Each product is kept in media for the call's consumer first, and goes on as a block that names it. */
+type Kept = TransportFact | Readonly<{ unkept: string }>
+
+/** Keeps one product for the call's consumer: the block that names it, the end of the call, or why not now. */
+async function keep<P>(
+  fact: ProductFact,
+  demand: JobFollow<P>,
+  current: CurrentProductStore<P> | undefined,
+  signal: AbortSignal,
+): Promise<Kept> {
+  const store = current?.() ?? null
+  if (store === null) return ended('product-store-absent')
+  const stored = await store
+    .store(
+      {
+        principal: demand.principal,
+        tenant: demand.tenant,
+        call: demand.call,
+        holder: demand.consumer,
+        mediaType: fact.mediaType ?? 'application/octet-stream',
+        bytes: fact.bytes,
+      },
+      signal,
+    )
+    .catch(() => ({ failure: { kind: 'unavailable', diagnostic: 'threw' } }) as const)
+  if ('failure' in stored) {
+    const { failure } = stored
+    return failure.kind === 'refused' ? ended(failure.reason) : { unkept: failure.diagnostic }
+  }
+  if (!ofOutput(fact, stored.ok.ref.mediaType)) return ended('not-the-output-of-the-model')
+  return { kind: 'block-seal', index: fact.index, block: blockOf(demand, fact, stored.ok) }
+}
+
+/** Each product of a synchronous answer is kept first, and goes on as a block that names it: there is no second answer. */
 export async function* storingProducts<P>(
   source: AsyncIterable<SentFact>,
   demand: JobFollow<P>,
@@ -74,33 +107,29 @@ export async function* storingProducts<P>(
       yield fact
       continue
     }
-    const store = current?.() ?? null
-    if (store === null) {
-      yield ended('product-store-absent')
-      return
-    }
-    const stored = await store
-      .store(
-        {
-          principal: demand.principal,
-          tenant: demand.tenant,
-          call: demand.call,
-          holder: demand.consumer,
-          mediaType: fact.mediaType ?? 'application/octet-stream',
-          bytes: fact.bytes,
-        },
-        signal,
-      )
-      .catch(() => ({ failure: { kind: 'unavailable', diagnostic: 'threw' } }) as const)
-    if ('failure' in stored) {
-      const { failure } = stored
-      yield ended(failure.kind === 'refused' ? failure.reason : `store-${failure.diagnostic}`)
-      return
-    }
-    if (!ofOutput(fact, stored.ok.ref.mediaType)) {
-      yield ended('not-the-output-of-the-model')
-      return
-    }
-    yield { kind: 'block-seal', index: fact.index, block: blockOf(demand, fact, stored.ok) }
+    const kept = await keep(fact, demand, current, signal)
+    yield 'unkept' in kept ? ended(`store-${kept.unkept}`) : kept
+    if ('unkept' in kept || kept.kind === 'ended') return
   }
+}
+
+/** A finished job is told once all its products are kept. The upstream still has them: one not kept now leaves the job as it is. */
+export async function keepingProducts<P>(
+  source: AsyncIterable<SentFact>,
+  demand: JobFollow<P>,
+  current: CurrentProductStore<P> | undefined,
+  signal: AbortSignal,
+): Promise<JobAnswer> {
+  const facts: TransportFact[] = []
+  for await (const fact of source) {
+    const kept = fact.kind === 'product' ? await keep(fact, demand, current, signal) : fact
+    if ('unkept' in kept) return { kind: 'unkept', diagnostic: kept.unkept }
+    facts.push(kept)
+    if (fact.kind === 'product' && kept.kind === 'ended') break
+  }
+  return { kind: 'finished', facts: toldOf(facts) }
+}
+
+async function* toldOf(facts: readonly TransportFact[]): AsyncGenerator<TransportFact> {
+  yield* facts
 }

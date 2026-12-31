@@ -47,7 +47,7 @@ import { bindTarget } from './binding-targets.ts'
 import { controlRecordOf } from './control-records.ts'
 import { journalEvidence, operationText, revisionOf, semanticKey } from './journal-values.ts'
 import { captureLoopHuman } from './human.ts'
-import { newAssociation } from './pending.ts'
+import { associatesAnew, takeBack } from './pending.ts'
 import { receivedRecord, stampReceipt } from './received-records.ts'
 import type { CommonRoot } from './root.ts'
 
@@ -558,13 +558,10 @@ function originOf(
     origins.set(key, { first: event.sequence, pending: value, association: null })
     return
   }
-  const held = prior.association?.pending
-  if (!newAssociation(prior.pending, value) || (held !== undefined && !newAssociation(held, value)))
-    return
-  origins.set(key, {
-    ...prior,
-    association: { sequence: event.sequence, pending: value, source: event.cause },
-  })
+  if (!associatesAnew(prior, value)) return
+  const { first, pending } = prior
+  const association = { sequence: event.sequence, pending: value, source: event.cause }
+  origins.set(key, { first, pending, association })
 }
 
 function admissionRecords(view: ExecutionView): (AdmissionRecord | undefined)[] {
@@ -596,6 +593,8 @@ export function projectFragments(
     const pending = pendingsOf(out.callOrigins, execution, event)
     out.pendingEvents.set(key, pending)
     for (const value of pending) originOf(out.callOrigins, execution, event, value)
+    if (event.body.kind === 'unassociated')
+      takeBack(out.callOrigins, execution.id, event.body.consumption)
     if (event.body.kind === 'waiting' && event.body.waits.some(wait => wait.kind === 'human')) {
       try {
         if (execution.loop !== null)

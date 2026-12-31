@@ -2,7 +2,12 @@ import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { standingPrincipalRef, type ActingForTenantPrincipal } from '@omne-harness/identity'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import type { SqlMaterialCatalog, DomainRef, SqlStorage } from '@omne-harness/sql-contract'
+import {
+  commitAnswer,
+  type SqlMaterialCatalog,
+  type DomainRef,
+  type SqlStorage,
+} from '@omne-harness/sql-contract'
 import type { SettingsPreparationOptions, PreparationRegistration } from './preparation-types.ts'
 import { COMMIT_CURRENT } from './commit-current.ts'
 import { PREPARATION_CURRENT } from './finalization-schema.ts'
@@ -18,6 +23,7 @@ import {
   type StandaloneCurrentRule,
 } from './organization-current-schema.ts'
 import { matchesStandaloneCurrentSource } from './organization-current-material.ts'
+import { notTaken, storeUnavailable } from './storage-answers.ts'
 import { digest, equal, json } from './encoding.ts'
 export function settingsOrganizationCurrentMaterials(
   configuration: OrganizationCurrentConfiguration,
@@ -141,8 +147,13 @@ function createStandaloneSettingsCurrent(
           command('capture', { identity, commandKind: intent.kind, actorTenantRef, attempt: null }),
         ],
       })
-      if (result.kind !== 'committed') return { kind: 'rejected', reason: 'unavailable' }
-      const response = result.responses.find(
+      // The capture writes nothing and has a key of its own each time: not known is as good as not done.
+      const answer = commitAnswer(result)
+      if (answer.kind === 'not-done') return notTaken(answer)
+      if (answer.kind === 'unknown') return storeUnavailable(answer.said)
+      if (answer.receipt.kind !== 'committed')
+        return storeUnavailable('the capture was rolled back')
+      const response = answer.receipt.responses.find(
         r => r.participant === standaloneCurrentParticipant(rule, 'capture'),
       )?.reply.response
       const failure = failureSchema.safeParse(response)

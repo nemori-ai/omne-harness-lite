@@ -74,7 +74,7 @@ function sqlOptions(ctx: Context): McpSqlOptions {
     report: (tenant, reason) => logger.warn('no mcp storage for tenant %s: %s', tenant, reason),
     participants: MCP_PARTICIPANTS,
   })
-  return { storage, bind }
+  return { storage, bind, warn: message => logger.warn(message) }
 }
 
 /** The catalogs of MCP over the SQL storage of the tree, one storage domain per tenant. */

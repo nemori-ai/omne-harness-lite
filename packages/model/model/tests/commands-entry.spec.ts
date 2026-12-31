@@ -24,6 +24,7 @@ it('the commands subpath exports the shared core and its method set, and the roo
       'judgeCache',
       'modelCommands',
       'modelRequestDigest',
+      'thrownWords',
     ].sort(),
   )
   const root = await import('@omne-harness/model')

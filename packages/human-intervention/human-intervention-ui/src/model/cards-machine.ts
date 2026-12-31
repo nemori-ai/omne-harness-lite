@@ -530,10 +530,9 @@ function outcomeOf(state: State, entry: Entry, flight: InFlight, answer: ReplyAn
     return into({ kind: 'unknown', sent, confirming: true, notice: CONFIRMING }, [
       { kind: 'query', key: entry.key, sent },
     ])
-  const said =
-    answer.outcome === 'invalid' && 'reason' in answer.body
-      ? FORM_INVALID[answer.body.reason]
-      : undefined
+  const reason =
+    answer.outcome === 'invalid' && 'reason' in answer.body ? answer.body.reason : undefined
+  const said = reason === undefined ? undefined : FORM_INVALID[reason]
   const notice = refusal(answer.outcome, SUBMIT_SENTENCES)
   const refused = into({ kind: 'refused', notice: { ...notice, text: said ?? notice.text } })
   return answer.outcome === 'conflict' ? readList(refused.state) : refused

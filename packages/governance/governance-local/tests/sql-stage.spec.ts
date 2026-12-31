@@ -147,6 +147,8 @@ it('keeps an old pending envelope when its material is missing and later sends o
   expect(await coordinator.send(request.binding, 'apply')).toEqual({
     kind: 'unavailable',
     owner: 'sql-coordination',
+    said: 'material_unavailable',
+    lasting: true,
   })
   expect(await coordinator.observe(request.binding)).toMatchObject({
     kind: 'found',

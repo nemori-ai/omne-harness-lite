@@ -24,15 +24,15 @@ const plainOf = (tree: JsonValue): unknown => {
   }
 }
 import { toolCall } from './fixtures/tool-call.ts'
-import type { LoopJournalCommit } from '@omne-harness/agent-contract'
+import { decodeActionId, type LoopJournalCommit } from '@omne-harness/agent-contract'
 
 const scenes: SqlScene[] = []
 afterEach(async () => {
   for (const s of scenes.splice(0)) await s.close()
 })
 
-async function opened(name: string) {
-  const s = await sqlScene(name, { storage: 'real' })
+async function opened(name: string, options: Parameters<typeof sqlScene>[1] = { storage: 'real' }) {
+  const s = await sqlScene(name, options)
   scenes.push(s)
   const receipt = ok(await s.view.loopJournal.openLoop(s.openInput))
   ok(await handed(s, String(s.initial.id), receipt.receipt.evidence))
@@ -101,6 +101,91 @@ describe('a loop execution on SQL storage', () => {
     await commit('unbound', { append: [], effects: [issued] })
     expect(await pendings({ ...s.view, loopJournal: s.fresh().loopJournal })).toEqual([intent])
   })
+
+  it.each([
+    ['the writer that took it back', false],
+    ['another writer generation', true],
+  ])(
+    'a call Tool never took is bound again under the reference it had, by %s, and taken back and bound once more',
+    async (_name, cold) => {
+      const { s, authority } = await opened(`loop-sql-rebound-${String(cold)}`, {})
+      const at = { ...s.access, execution: s.execution }
+      const { pending } = toolCall(s.access.tenant)
+      const { reference: _reference, acceptance: _acceptance, ...rest } = pending
+      const intent = { ...rest, association: 'intent' as const }
+      const issued = { pending: intent, action: pending.action, authority }
+      const target = { kind: 'tool' as const, tool: 'tool', action: pending.action }
+      const commit = async (
+        name: string,
+        change: Partial<Pick<LoopJournalCommit<string>, 'append' | 'effects' | 'events'>>,
+      ) => {
+        const { loopJournal } = cold ? s.fresh() : s.view
+        const { revision } = ok(await loopJournal.loadLoop(at))
+        const rest = { append: [], effects: [], events: [], ...change }
+        return ok(
+          await loopJournal.appendLoop({
+            ...at,
+            operation: operation(name),
+            authority,
+            expected: revision,
+            caller: { kind: 'none' },
+            ...rest,
+          }),
+        )
+      }
+      const { inputWatermark } = ok(await s.view.loopJournal.loadLoop(at))
+      const { batch } = ok(await s.view.journal.inputs({ ...at, watermark: inputWatermark }))
+      await commit('take', {
+        append: [
+          { kind: 'taken', call: 1, batch: batch.id },
+          { kind: 'fed', call: 1, answer: { kind: 'inline', value: null } },
+          { kind: 'asked', call: 2, target, request: { name: 'tool', arguments: {} } },
+          { kind: 'agent-pass', call: 2, point: 'before_action', action: null, chain: [] },
+          {
+            kind: 'agent-passed',
+            call: 2,
+            point: 'before_action',
+            action: null,
+            outcome: 'go',
+            effect: null,
+          },
+          { kind: 'issued', call: 2, target },
+        ],
+        effects: [issued],
+        events: [{ kind: 'input-taken', batch }],
+      })
+      const waiting = { kind: 'waiting' as const, waits: [{ kind: 'producer' as const, pending }] }
+      let calls = 2
+      for (const time of ['first', 'second', 'third']) {
+        if (time !== 'first') await commit(`unbound-${time}`, { effects: [issued] })
+        await commit(`accepted-${time}`, { effects: [{ ...issued, pending }], events: [waiting] })
+        const action = ok(decodeActionId(`action-meanwhile-${time}`))
+        const asked = { kind: 'tool' as const, tool: 'tool', action }
+        const request = { name: 'tool', arguments: {} }
+        await commit(`still-waiting-${time}`, {
+          append: [{ kind: 'asked', call: (calls += 1), target: asked, request }],
+          events: [waiting],
+        })
+      }
+      const read = ok(await s.fresh().loopJournal.loadLoop(at))
+      expect(read.effects.map(effect => effect.pending)).toEqual([pending])
+      const told = s.controls!.select(
+        `SELECT kinds FROM er_fact WHERE execution = '${s.execution}' AND eseq IS NOT NULL ORDER BY eseq`,
+      ).rows
+      const still = ['registered-waiting']
+      const bound = ['call-association', ...still]
+      expect(told.map(([kinds]) => JSON.parse(String(kinds)) as unknown).slice(-8)).toEqual([
+        ['call-registration', ...still],
+        still,
+        ['call-unassociated'],
+        bound,
+        still,
+        ['call-unassociated'],
+        bound,
+        still,
+      ])
+    },
+  )
 
   it('what stood before a step is on record with the step, for whoever reads the log later', async () => {
     const { s, authority } = await opened('loop-sql-before-step')

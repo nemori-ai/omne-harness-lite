@@ -1,0 +1,34 @@
+{
+  "measuredAt": "2026-12-10",
+  "what": "What the first request of a forked session read of the cache its source left, when it named another reasoning effort and when it named none. The first 69 blocks of the two requests, 99.4 % of the bytes, were the same byte for byte; the only other difference was output_config.effort at the top of the request.",
+  "request": "POST /api/v1/messages through OpenRouter to Anthropic, anthropic/claude-haiku-5.5, real journeys with compaction at 30 %",
+  "source": "The readings table of issue #2240, kept in the archive comment of #2877; the reports they were taken from (digests ee064d710a14b721, aef4d4687bea8359, 7712bfac321796d5) are not in this repository.",
+  "notMeasured": [
+    "other models",
+    "other parameters: temperature, the output cap",
+    "a request that goes back to an effort used before"
+  ],
+  "rows": [
+    {
+      "id": "named-1",
+      "effort": "low",
+      "left": 223839,
+      "read": 25378,
+      "cost": 0.2018
+    },
+    {
+      "id": "named-2",
+      "effort": "low",
+      "left": 223068,
+      "read": 25378,
+      "cost": 0.2009
+    },
+    {
+      "id": "unnamed",
+      "effort": null,
+      "left": 222730,
+      "read": 222730,
+      "cost": 0.0132
+    }
+  ]
+}

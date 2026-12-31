@@ -79,6 +79,7 @@ export function eventWorld(
   const pending: ((answer: Poll) => void)[] = []
   const waits: Wait[] = []
   const pauses: number[] = []
+  let resting: Promise<void> | undefined
   const transports = reshapedTransports(w.ports.transports, () => ({
     pollEvents(request) {
       polls.push(request)
@@ -110,7 +111,7 @@ export function eventWorld(
     undefined,
     async ms => {
       pauses.push(ms)
-      await new Promise(resolve => setTimeout(resolve, 1))
+      await (resting ?? new Promise(resolve => setTimeout(resolve, 1)))
     },
     (ms, signal) =>
       new Promise<void>(resolve => {
@@ -123,5 +124,14 @@ export function eventWorld(
     if (waiting === undefined) answers.push(poll)
     else waiting(poll)
   }
-  return { w, services, records, eventStore, streams, polls, answer, waits, pauses }
+  /** Holds every wait before a reopen from now on, until the answer is called. */
+  const holdPauses = (): (() => void) => {
+    const held = Promise.withResolvers<void>()
+    resting = held.promise
+    return () => {
+      resting = undefined
+      held.resolve()
+    }
+  }
+  return { w, services, records, eventStore, streams, polls, answer, waits, pauses, holdPauses }
 }

@@ -348,6 +348,29 @@ describe('the producer row: one bound producer, nothing else', () => {
     })
   })
 
+  const background = control({ kind: 'background-tool', producer: TOOL })
+  const toolCall = (over: Record<string, unknown>) => ({
+    consumptions: [{ id: ASSOCIATED_WAIT.consumption, ...binding(TOOL), results: [], ...over }],
+  })
+
+  it('moving a call to the background is refused when its final delivery is in the log while the Run goes on', () => {
+    expect(
+      resolveControlScope(snapshot(toolCall({ delivered: evidence('delivery') })), background),
+    ).toEqual({ kind: 'invalid', reason: 'the call has ended' })
+  })
+
+  it('moving a call to the background names nobody when it is already there, and the call while it is still out', () => {
+    const held = { backgroundPlaceholders: [ASSOCIATED_WAIT.consumption] }
+    expect(resolveControlScope(snapshot({ ...toolCall({}), ...held }), background)).toMatchObject({
+      kind: 'scope',
+      producers: [],
+    })
+    expect(resolveControlScope(snapshot(toolCall({})), background)).toMatchObject({
+      kind: 'scope',
+      producers: [TOOL],
+    })
+  })
+
   it('is refused for a producer the session has not bound', () => {
     expect(
       resolveControlScope(

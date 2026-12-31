@@ -1,8 +1,12 @@
 import type {
+  Access,
   AgentExecutionId,
+  AgentOperationId,
   AgentReceivedRecords,
   ModelReceptionTargets,
+  ReceivedCommitQuery,
   ReceivedCommitValue,
+  Reply,
 } from '@omne-harness/agent-contract'
 import type {
   ConsumerRef,
@@ -19,6 +23,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonical } from './canonical.ts'
 import { AGENT_OWNER, positionExecution } from './identities.ts'
 import { receptionOperation } from './receiving.ts'
+import { operationsOf } from './reception-operations.ts'
 import { SETTLED_RECORD, settledReceipt } from './settled-receipt.ts'
 
 export type AgentCustodyQuestion<P> = Readonly<{
@@ -126,6 +131,20 @@ async function goneProof<P>(
     : succeed(structuredClone(found.saved))
 }
 
+/** The record of a delivery under the operation that wrote it: that an earlier one was excluded may not be known any more. */
+async function writtenRecord<P>(
+  records: AgentReceivedRecords<P>,
+  at: Access<P> & Readonly<{ execution: AgentExecutionId }>,
+  first: AgentOperationId,
+): Reply<ReceivedCommitQuery> {
+  let read: Awaited<Reply<ReceivedCommitQuery>> = succeed({ kind: 'unknown' })
+  for (const operation of operationsOf(first)) {
+    read = await records.query({ ...at, operation })
+    if ('failure' in read || read.ok.kind === 'committed') return read
+  }
+  return read
+}
+
 export function createAgentCustodyEvidence<P>(
   records: AgentReceivedRecords<P>,
   settlements?: Settlements<P>,
@@ -137,13 +156,10 @@ export function createAgentCustodyEvidence<P>(
       if (found.saved.record.startsWith(SETTLED_RECORD))
         return settledProof(settlements, input, found)
       const access = { principal: input.principal, tenant: input.tenant }
+      const at = { ...access, execution: found.execution }
       let read
       try {
-        read = await records.query({
-          ...access,
-          execution: found.execution,
-          operation: receptionOperation(access, found.key),
-        })
+        read = await writtenRecord(records, at, receptionOperation(access, found.key))
       } catch (error) {
         return unavailable(`received-record-read-threw: ${String(error)}`)
       }

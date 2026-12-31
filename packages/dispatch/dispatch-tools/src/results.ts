@@ -14,6 +14,12 @@ export const completed = (command: CommandRef, value: unknown): Answer =>
 export const silent = (what: string): Failed => fail({ kind: 'fault', what, effect: 'none' })
 
 export const SERVICES_SILENT = 'the dispatch services do not answer now'
+export const noBasis = ({ said, lasting }: Readonly<{ said?: string; lasting?: boolean }>) =>
+  silent(
+    said === undefined
+      ? SERVICES_SILENT
+      : `the dispatch was not written: ${said}${lasting === true ? '; asking again does not help' : ''}`,
+  )
 
 /** The identity of a dispatch comes from its call, so a second call is a second agent; a message without an id is a second message. */
 const UNSETTLED: Partial<Record<CommandRef, (params: object) => CallFailure>> = {
@@ -50,7 +56,7 @@ export function answered<T, R extends Refusal>(
     case 'refused':
       return fail(refusalOf(called, outcome.reason, outcome.detail))
     case 'basis-unavailable':
-      return silent(SERVICES_SILENT)
+      return noBasis(outcome)
     case 'unknown':
       return unsettled(called)
   }

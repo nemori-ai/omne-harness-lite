@@ -12,13 +12,19 @@ import type {
   GovernanceWithdrawalCommand,
 } from './schema.ts'
 
-/** `member`: the place, in the command, of the one declaration the failure is about; absent when
- * it is about none in particular. */
+/** `member`: the place, in the command, of the one declaration the failure is about, if any.
+ * `said`: the words of the storage that did not take the write; `lasting`: it would refuse it again. */
 export type GovernanceFailure =
   | Readonly<{ kind: 'invalid-input'; field: string; reason: string; member?: number }>
   | Readonly<{ kind: 'limited'; resource: string; member?: number }>
   | Readonly<{ kind: 'denied' }>
-  | Readonly<{ kind: 'unavailable'; owner: string; member?: number }>
+  | Readonly<{
+      kind: 'unavailable'
+      owner: string
+      member?: number
+      said?: string
+      lasting?: boolean
+    }>
   | Readonly<{
       kind: 'conflict'
       reason: 'operation' | 'definition' | 'basis' | 'selection'

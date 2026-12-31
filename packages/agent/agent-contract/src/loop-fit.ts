@@ -150,6 +150,9 @@ export const withLoopFacts = (
     : standing.tools,
 })
 
+export const loopLackMayPass = (lack: LoopLack, { tools }: Pick<LoopStanding, 'tools'>): boolean =>
+  lack.what === 'tool' && tools.includes(FINDS_THE_OTHERS)
+
 const OPEN: LoopNames = { kind: 'any' }
 
 /** How a definition stands to loops by what it writes itself; what only the moment can say is left open. */

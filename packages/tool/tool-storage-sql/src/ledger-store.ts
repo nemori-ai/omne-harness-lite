@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type {
+  CommitResultV2,
   DomainRef,
   JsonValue,
   SqlStorage,
@@ -49,7 +50,6 @@ import {
   ledgerAnswer,
   notJson,
   sameTenant,
-  type CommitAnswer,
   type FixedMode,
   unavailable,
   writesOf,
@@ -198,7 +198,7 @@ const INITIAL_REVISION = '0'
 const DEFINITION_ATTEMPTS = 3
 
 type Sent =
-  | Readonly<{ kind: 'answered'; answer: CommitAnswer }>
+  | Readonly<{ kind: 'answered'; answer: CommitResultV2 }>
   | Readonly<{ kind: 'failed'; commit: LedgerCommit }>
 
 const keepers = new WeakMap<object, LedgerKeeper>()
@@ -247,8 +247,7 @@ function ledgerCommitOver(options: SqlToolStorageOptions, memory: DefinitionMemo
           prepared.arguments,
           attempt,
         )
-        if (texts.kind === 'failed')
-          return { kind: 'failed', commit: unavailable(texts.diagnostic) }
+        if (texts.kind === 'failed') return texts
         const staged = await stageDefinitions(
           options,
           resolved.at,
@@ -256,8 +255,7 @@ function ledgerCommitOver(options: SqlToolStorageOptions, memory: DefinitionMemo
           commandBytes(facts),
           memory,
         )
-        if (staged.kind === 'failed')
-          return { kind: 'failed', commit: unavailable(staged.diagnostic) }
+        if (staged.kind === 'failed') return staged
         const answer = await options.storage.commit(
           requestOf(options, resolved.at, {
             ...facts,

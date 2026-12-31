@@ -9,6 +9,7 @@ import {
 } from '@omne-harness/session-contract'
 import { evidence, succeeded } from '@omne-harness/session-contract/testing'
 import { handedRun } from '../src/known-handovers.ts'
+import { defaultSchedulingPolicy, type SchedulingPolicy } from '../src/policy.ts'
 import { handsBack } from '../src/recover.ts'
 import { sessionSlotReference } from '../src/slot-reference.ts'
 import { memoryBackend } from './fixtures/backends.ts'
@@ -32,8 +33,14 @@ async function activeRun(h: Harness): Promise<ActiveRun> {
 
 const ordinalOf = (run: ActiveRun): number => Number(run.ordinal)
 
-async function acceptedRun(): Promise<Readonly<{ h: Harness; run: ActiveRun }>> {
-  const h = await harness({ backend: memoryBackend, advance: true })
+async function acceptedRun(
+  policy?: Partial<SchedulingPolicy>,
+): Promise<Readonly<{ h: Harness; run: ActiveRun }>> {
+  const h = await harness({
+    backend: memoryBackend,
+    advance: true,
+    ...(policy === undefined ? {} : { policy }),
+  })
   open.push(h)
   await h.create()
   await h.accept('input-1')
@@ -256,7 +263,9 @@ describe('what a step of the recovery leaves when it fails', () => {
   const reported = (h: Harness) =>
     h
       .diagnostics()
-      .filter(d => d.owner === 'C2' && ['detach', 'claim', 'resume'].includes(d.step))
+      .filter(
+        d => d.owner === 'C2' && ['inspect', 'detach', 'claim', 'resume', 'close'].includes(d.step),
+      )
       .map(d => [d.step, d.reason])
   const settle = () => new Promise(resolve => setTimeout(resolve, 20))
 
@@ -396,6 +405,77 @@ describe('what a step of the recovery leaves when it fails', () => {
       expect(reported(h)).toEqual([])
     },
   )
+
+  describe('an execution that gives no answer check after check', () => {
+    const LIMIT = 3
+    const patience = {
+      recoveryScan: { ...defaultSchedulingPolicy.recoveryScan, unansweredChecks: LIMIT },
+    }
+    const passing = { failure: { kind: 'unavailable' as const, diagnostic: 'the store is away' } }
+
+    type Agent = ReturnType<typeof handedOver>
+    const refusing = {
+      inspect: (h: Harness) => {
+        const inspect = vi.fn<AgentDrivePort['inspect']>(async () => passing)
+        h.drive.inspect = inspect
+        return inspect
+      },
+      detach: (_: Harness, agent: Agent) => agent.detach.mockImplementation(async () => passing),
+      resume: (_: Harness, agent: Agent) => agent.resume.mockImplementation(async () => passing),
+    }
+
+    it.each(['inspect', 'detach', 'resume'] as const)(
+      '%s: it is said once at the limit, the Run stays open and every scan asks again',
+      async step => {
+        const { h, run } = await acceptedRun(patience)
+        const asked = refusing[step](h, handedOver(h))
+        for (let made = 1; made <= LIMIT + 2; made += 1) {
+          await scan(h)
+          await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(made))
+          await settle()
+          expect(reported(h)).toEqual(made < LIMIT ? [] : [[step, 'still-owed']])
+        }
+        expect(h.diagnostics().at(-1)?.detail).toContain('the store is away')
+        expect((await activeRun(h)).run).toBe(run.run)
+      },
+    )
+
+    it('an answer in between starts the count again', async () => {
+      const { h } = await acceptedRun(patience)
+      const agent = handedOver(h)
+      const answers = [passing, passing, { ok: status('open') }, passing, passing]
+      const inspect = vi.fn<AgentDrivePort['inspect']>(async () => answers.shift() ?? passing)
+      h.drive.inspect = inspect
+      for (let made = 1; made <= 5; made += 1) {
+        await scan(h)
+        await vi.waitFor(() => expect(inspect).toHaveBeenCalledTimes(made))
+        await settle()
+      }
+      expect(reported(h)).toEqual([])
+      await scan(h)
+      await vi.waitFor(() => expect(reported(h)).toEqual([['inspect', 'still-owed']]))
+
+      h.drive.inspect = async () => ({ ok: status('suspended') })
+      await scan(h)
+      await vi.waitFor(() => expect(agent.resume).toHaveBeenCalledTimes(1))
+    })
+
+    it('a definite refusal to tell is reported at once; a settled record is not a failure', async () => {
+      const { h } = await acceptedRun(patience)
+      handedOver(h)
+      const inspect = vi.fn<AgentDrivePort['inspect']>(async () => ({
+        failure: { kind: 'terminal' },
+      }))
+      h.drive.inspect = inspect
+      await scan(h)
+      await vi.waitFor(() => expect(inspect).toHaveBeenCalledTimes(1))
+      await settle()
+      expect(reported(h)).toEqual([])
+      inspect.mockImplementation(async () => ({ failure: { kind: 'denied' } }))
+      await scan(h)
+      await vi.waitFor(() => expect(reported(h)).toEqual([['inspect', 'denied']]))
+    })
+  })
 
   it('a detach that fails for good is reported and nothing is claimed; an unavailable one is not reported', async () => {
     const { h, run } = await acceptedRun()

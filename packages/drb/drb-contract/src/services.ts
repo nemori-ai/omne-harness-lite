@@ -38,7 +38,7 @@ import type {
 export type Outcome<T> =
   | Readonly<{ kind: 'done'; value: T }>
   | Readonly<{ kind: 'refused'; refusal: Refusal }>
-  | Readonly<{ kind: 'basis-unavailable'; reason: string }>
+  | Readonly<{ kind: 'basis-unavailable'; reason: string; lasting?: boolean }>
   | Readonly<{ kind: 'unknown' }>
 
 /** What a commit owes another domain; it is handed over after the commit, and again after a restart. */

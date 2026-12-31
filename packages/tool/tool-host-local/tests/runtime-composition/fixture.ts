@@ -146,6 +146,7 @@ export async function fixture(
   argumentBytes?: number,
   /** With one, the call works in an environment, and the rescan comes too late to stand in for what tells of a change. */
   keeper?: FileChangeKeeper,
+  bodies = createMemoryToolBodies(),
 ) {
   const root = new Context()
   const memory = createMemoryToolLedgerStore()
@@ -479,7 +480,7 @@ export async function fixture(
     ...(argumentBytes === undefined ? {} : { argumentBytes }),
     ...(keeper === undefined ? {} : { fileChanges: { keeper, atMost: 1_000 } }),
     store,
-    bodies: createMemoryToolBodies(),
+    bodies,
     content: null,
     ...(body === undefined ? {} : { bodySchemas: body.schemas }),
     sources,

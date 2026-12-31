@@ -17,6 +17,8 @@ export type SettingsFailure = Readonly<{
     | 'unsupported'
     | 'operation_conflict'
     | 'closing'
+  /** What the dependency said, for a diagnostic; the reason decides. */
+  diagnostic?: string | undefined
 }>
 export type SettingsGrant = Readonly<{
   sourceId: string

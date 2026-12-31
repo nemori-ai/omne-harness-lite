@@ -53,6 +53,7 @@ const ACCEPTED: Dispatch = {
   stop: null,
   delivery: null,
   notice: null,
+  isInnerStep: false,
   loop: null,
   model: null,
   interrupted: null,

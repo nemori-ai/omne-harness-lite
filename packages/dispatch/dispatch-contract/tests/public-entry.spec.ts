@@ -26,6 +26,7 @@ it('exports the values, the table of transitions, the pure decisions and the req
     'dispatchLoopSchema',
     'dispatchRequestSchema',
     'dispatchSchema',
+    'dispatchesInnerSteps',
     'effortSchema',
     'failureSchema',
     'gateRefSchema',

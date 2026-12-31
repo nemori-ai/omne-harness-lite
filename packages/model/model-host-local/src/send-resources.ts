@@ -1,4 +1,5 @@
 import {
+  keepingProducts,
   storingProducts,
   type CurrentProductStore,
   type SendResource,
@@ -294,10 +295,7 @@ function upstreamPorts<P>(
           : transport.follow(demand.request, supplier, job, signal),
       )
       if (answer.kind !== 'finished') return answer
-      return {
-        kind: 'finished' as const,
-        facts: storingProducts(answer.facts, demand, products, signal),
-      }
+      return keepingProducts(answer.facts, demand, products, signal)
     },
     async cancelJob({ supplier, job, secrets }, signal) {
       if (closed()) return 'unavailable' as const

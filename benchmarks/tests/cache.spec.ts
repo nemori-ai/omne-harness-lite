@@ -33,7 +33,7 @@ import {
 } from '../src/suites/cache.ts'
 
 const NO_LOSS = { declared: 0, expired: 0, upstream: 0, unexplained: 0 }
-// Every reason the product gives: the six a request states, the two Model makes itself, and the lifetime.
+// The reasons the product gives: those a request states, the two Model makes itself, another effort, and the lifetime.
 const REASONS = [
   'none',
   'system-prompt',
@@ -43,6 +43,7 @@ const REASONS = [
   'withdrawn',
   'media-omitted',
   'replay-dropped',
+  'effort-changed',
   'expired',
 ]
 
@@ -691,40 +692,6 @@ describe('the gates of the assembly whose upstream caches by itself', () => {
     )
   })
 
-  it('accept as a known failure the loss for no reason given after a compaction that changed the system layer on the wire, and fail once it no longer fails', () => {
-    // Where reminders go out in the role of the system prompt, the one at the head of the history is counted
-    // into the system layer: a compaction that replaces it changes that layer, and the loss has no reason.
-    const moved = (unexplained: number): Request => {
-      const made = kept(900, 190, {
-        cache: { read: 190, lost: { ...NO_LOSS, unexplained } },
-      })
-      return { ...made, sent: { ...made.sent, fixed: 190 } }
-    }
-    const name =
-      'cache lost for no reason given, compaction, request 4 (the first after a compaction)'
-    const failing_ = automatic({
-      compaction: [...COMPACTED.slice(0, 3), moved(4810), kept(1100, 900)],
-    })
-    expect(gateOf(failing_, name)?.known).toEqual({
-      card: '#2183',
-      reason:
-        'a reminder at the head of the history is counted into the system layer of the wire, so a compaction that replaces it leaves the system layer changed with no reason for it',
-    })
-    expect(failing(failing_)).toEqual([])
-    const mended = automatic({ compaction: [...COMPACTED.slice(0, 3), moved(0), kept(1100, 900)] })
-    expect(failing(mended)).toEqual([`${name}: fail`])
-    // A compaction that leaves the system layer as it was carries no acceptance, and neither does the other assembly.
-    expect(gateOf(automatic(), name)?.known).toBeUndefined()
-    const marked = run({
-      compaction: [
-        ...COMPACTION.slice(0, 3),
-        { ...COMPACTION[3]!, sent: { ...COMPACTION[3]!.sent, fixed: 190 } },
-        COMPACTION[4]!,
-      ],
-    })
-    expect(gateOf(marked, name)?.known).toBeUndefined()
-  })
-
   it('carry a sample that must pass and one that must fail for every gate of the beginning on the wire', () => {
     const controls = measuredOf(automatic()).controls.filter(control =>
       control.gate.startsWith('the beginning on the wire'),
@@ -792,7 +759,7 @@ describe('the gate of the reasons a request reads less for', () => {
     expect(gateOf({ ...run(), reasons: known }, REASONS_GATE)?.state).toBe('pass')
     // Each reason is walked by a scenario of its own or by the first that reaches it.
     expect(gateOf({ ...run(), reasons: known }, REASONS_GATE)?.detail).toBe(
-      'none: extension; system-prompt: instructions rewritten; tool-set: fork under another definition; compaction: compaction; extension: extension rewrites; withdrawn: guidance withdrawn; media-omitted: image left out; replay-dropped: reasoning refused; expired: expiry',
+      'none: extension; system-prompt: instructions rewritten; tool-set: fork under another definition; compaction: compaction; extension: extension rewrites; withdrawn: guidance withdrawn; media-omitted: image left out; replay-dropped: reasoning refused; effort-changed: fork under another effort; expired: expiry',
     )
     const more = gateOf({ ...run(), reasons: [...known, 'brand-new'] }, REASONS_GATE)
     expect([more?.state, more?.detail]).toEqual(['blocked', 'no scenario walks to: brand-new'])
@@ -1189,6 +1156,17 @@ describe('the cache suite', () => {
         ],
         reaches: ['the tools changed'],
         reasons: ['tool-set'],
+      },
+      {
+        name: 'fork under another effort',
+        acts: [
+          {
+            ...round([[SPAWN.replace('"mode":"spawn",', '"mode":"spawn","effort":"low",')]]),
+            children: [{ chain: 'child', event: 'effort-changed' }],
+          },
+        ],
+        reaches: ['the reasoning effort changed'],
+        reasons: ['effort-changed'],
       },
       {
         name: 'model switch',

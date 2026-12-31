@@ -97,6 +97,51 @@ describe('a drive refusal closes the Run as failed', () => {
   })
 })
 
+describe('a drive refusal of an input handed in later', () => {
+  it('settles that input alone: written as rejected on the evidence of Session, and the Run goes on', async () => {
+    const s = await open()
+    await s.accept('second')
+    const { run } = await s.active()
+    const handOver = (name: string) =>
+      s.commit({
+        kind: 'receive',
+        input: {
+          ...s.base,
+          operation: operationId(name),
+          fact: {
+            kind: 'input-handover',
+            execution: run.execution.execution,
+            input: 'second' as InputId,
+            result: {
+              kind: 'refused',
+              failure: 'invalid',
+              field: 'storage',
+              reason: 'command_limit',
+            },
+          },
+        },
+      })
+    succeeded(await handOver('refuse-second'), 'receive')
+    const after = await s.read()
+    expect(after.run.kind).toBe('active')
+    expect(after.pending).not.toContain('second')
+    expect(written(s, 'intake.handed-over')).toEqual([
+      expect.objectContaining({
+        input: 'second',
+        result: {
+          kind: 'rejected',
+          reason: 'drive-refused',
+          rejection: expect.objectContaining({
+            record: 'drive refused: invalid storage command_limit',
+          }),
+        },
+      }),
+    ])
+    succeeded(await handOver('refuse-second'), 'receive again')
+    expect(written(s, 'intake.handed-over')).toHaveLength(1)
+  })
+})
+
 describe('a drive refusal that does not hold leaves the Run active', () => {
   it('an input that is not an initial input of the Run is invalid', async () => {
     const s = await open()

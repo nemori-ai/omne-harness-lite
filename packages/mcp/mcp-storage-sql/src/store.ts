@@ -14,7 +14,7 @@ import type {
   TaskRowKey,
 } from '@omne-harness/mcp-contract/provider'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { JsonValue, SqlStorage } from '@omne-harness/sql-contract'
+import { soleReply, type JsonValue, type SqlStorage } from '@omne-harness/sql-contract'
 import {
   HANDLER,
   PARTICIPANT,
@@ -37,6 +37,7 @@ export type McpSqlOptions = Readonly<{
   storage: SqlStorage
   /** The binding of a tenant now, by its text. Null: the tenant has no storage domain. */
   bind(tenant: string): Promise<TenantBinding | null>
+  warn?(message: string): void
 }>
 
 export type Committed =
@@ -94,9 +95,15 @@ export function committer(options: McpSqlOptions) {
       manifestDigest,
       commands: [{ participant: PARTICIPANT, facts: { script, command: json(command) } }],
     })
-    if (result.kind === 'unknown') return { kind: 'unknown' }
-    if (result.kind !== 'committed') return null
-    return { kind: 'answer', response: result.responses[0].reply.response }
+    const answer = soleReply(result)
+    if (answer.kind === 'replied') return { kind: 'answer', response: answer.response }
+    if (answer.kind === 'unknown') {
+      options.warn?.(`mcp.${script} has no known result: ${answer.said}`)
+      return { kind: 'unknown' }
+    }
+    const again = answer.lasting ? ', and would not be the next time' : ''
+    options.warn?.(`mcp.${script} was not written${again}: ${answer.said}`)
+    return null
   }
 }
 

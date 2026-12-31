@@ -44,6 +44,7 @@ export function dispatchIn(state: DispatchState, mode: Dispatch['mode'] = 'deleg
     stop: null,
     delivery: null,
     notice: null,
+    isInnerStep: false,
     loop: null,
     model: null,
     interrupted: null,

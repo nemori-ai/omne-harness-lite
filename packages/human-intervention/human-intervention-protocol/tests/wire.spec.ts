@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { humanInterventionProtocol } from '@omne-harness/human-intervention-protocol'
-import { expectRoundTrip, readSample, session, tenant } from './fixtures/samples.ts'
+import { revisionOf } from '@omne-harness/public-contract'
+import { expectRoundTrip, readSample, session, tenant, writeSample } from './fixtures/samples.ts'
 
 const operations = humanInterventionProtocol.operations
 type Name = keyof typeof operations
@@ -399,11 +400,19 @@ describe('outcome bodies', () => {
     expect(readSample(codec, { reason: 'missing-required', field: 'password' }).ok).toBe(false)
   })
 
+  it('a reply that is refused as invalid says why from revision 2 on, and may leave it out', () => {
+    const codec = operations['submit-reply'].outcomes.invalid
+    expectRoundTrip(codec, { reason: 'unknown-option' })
+    expectRoundTrip(codec, {})
+    expect(revisionOf(humanInterventionProtocol)).toBe(2)
+    expect(writeSample(codec, { reason: 'unknown-option' }, 1)).toEqual({})
+  })
+
   it('every other outcome with a codec has an empty body', () => {
     for (const name of names)
       for (const [outcome, codec] of Object.entries(operations[name].outcomes)) {
         if (outcome === 'succeeded' || outcome === 'limited' || codec === true) continue
-        if (name === 'submit-form' && outcome === 'invalid') continue
+        if ((name === 'submit-form' || name === 'submit-reply') && outcome === 'invalid') continue
         expect(expectRoundTrip(codec, {})).toEqual({})
         expect(readSample(codec, { reason: 'x' }).ok).toBe(false)
       }

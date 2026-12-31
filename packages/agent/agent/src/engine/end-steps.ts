@@ -19,7 +19,6 @@ import { CLOSING, through } from './closing.ts'
 import { passKey, openChain, vetoReason } from './passes.ts'
 import { isRecord } from './loop-request.ts'
 import { loopAction } from './requests.ts'
-import type { Committed } from './writes.ts'
 
 type Ending = Extract<LoopRecordEntry, { kind: 'finished' }>['outcome']
 
@@ -228,9 +227,7 @@ export class EndSteps<P, B extends ContentBlock> {
     const observers = await this.observers(call)
     if ('failure' in observers) return this.host.unless(observers.failure)
     const at = { call, phase: candidate.kind === 'fault' ? 'stopped' : 'finish' }
-    const step = await this.written(read, view, at, observers.ok, ending)
-    if (step !== 'changed') return step
-    return candidate.kind === 'asked' ? this.refused(read) : 'progress'
+    return this.written(read, view, at, observers.ok, ending)
   }
 
   private leftUnanswered({ entries }: LoopRecordRead): boolean {
@@ -305,8 +302,7 @@ export class EndSteps<P, B extends ContentBlock> {
     const phase = `cancel-${view.length}`
     if (open)
       return entries.length > 0 ? this.host.commit(read, 0, phase, { append: entries }) : 'idle'
-    const step = await this.written(read, view, { call: 0, phase }, entries, { kind: 'cancelled' })
-    return step === 'changed' ? 'idle' : step
+    return this.written(read, view, { call: 0, phase }, entries, { kind: 'cancelled' })
   }
 
   private async liveOpen(view: LoopRecordView, how: 'end' | 'cancel'): Promise<Step | null> {
@@ -373,11 +369,11 @@ export class EndSteps<P, B extends ContentBlock> {
     at: Readonly<{ call: number; phase: string }>,
     before: readonly LoopRecordEntry[],
     outcome: Ending,
-  ): Promise<Committed> {
+  ): Promise<Step> {
     const standing = await this.host.answers.standingAtEnd(read, view)
     if ('failure' in standing) return this.host.unless(standing.failure)
     const finished: LoopRecordEntry = { kind: 'finished', outcome, standing: standing.ok }
-    return this.host.write(read, at.call, at.phase, { append: [...before, finished] })
+    return this.host.commit(read, at.call, at.phase, { append: [...before, finished] })
   }
 
   private async observers(call: number): Promise<Outcome<LoopRecordEntry[], Failure>> {
@@ -409,12 +405,6 @@ export class EndSteps<P, B extends ContentBlock> {
       effect,
     }
     return this.host.commit(read, call, 'after_terminal-unread', { append: [passed] })
-  }
-
-  // Session keeps an end while an input is on its way in: the end waits, and is vetoed once the input can be taken.
-  private async refused(read: LoopRecordRead): Promise<Step> {
-    const again = await this.host.deps.loops.journal.loadLoop(this.host.at())
-    return 'failure' in again || again.ok.revision !== read.revision ? 'progress' : 'idle'
   }
 
   private vetoed(read: LoopRecordRead, call: number, veto: string): Promise<Step> {

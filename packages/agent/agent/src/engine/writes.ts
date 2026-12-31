@@ -14,7 +14,6 @@ import type { AgentConfiguration } from '../construction.ts'
 import type { Commit, LoopDrive, Step } from './drive.ts'
 import { minted } from './requests.ts'
 
-export type Committed = Step | 'changed'
 type JointKind = AgentConfiguration['jointCommits'][number]
 const NONE = { kind: 'none' } as const
 const WITHDRAWN = Object.freeze({ kind: 'withdrawn' as const })
@@ -39,12 +38,7 @@ export class Writes<P, B extends ContentBlock> {
     return this.joint.has(kind)
   }
 
-  async write(
-    read: LoopRecordRead,
-    call: number,
-    phase: string,
-    change: Commit,
-  ): Promise<Committed> {
+  async write(read: LoopRecordRead, call: number, phase: string, change: Commit): Promise<Step> {
     const operation = minted(decodeAgentOperationId(`loop-${call}-${phase}`), phase)
     const { caller = NONE, append = [], events = [] } = change
     const records = await this.records(read, append)
@@ -106,7 +100,7 @@ export class Writes<P, B extends ContentBlock> {
     return step === 'changed' ? 'progress' : step
   }
 
-  private async submit(input: LoopJournalCommit<P>): Promise<Committed> {
+  private async submit(input: LoopJournalCommit<P>): Promise<Step> {
     let committed
     try {
       committed = await this.drive.deps.loops.journal.appendLoop(input)

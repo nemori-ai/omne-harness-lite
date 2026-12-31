@@ -59,9 +59,8 @@ function toldOf(result: CommitResultV2): Told {
       return 'applied'
     case 'rolled_back':
     case 'identity_conflict':
-      return 'not-applied'
     case 'rejected_before_accept':
-      return result.reason === 'writer_not_current' ? 'unknown' : 'not-applied'
+      return 'not-applied'
     case 'unknown':
       return 'unknown'
   }

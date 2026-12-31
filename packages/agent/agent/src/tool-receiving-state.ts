@@ -7,7 +7,8 @@ export type ToolReception<P> = {
   access: Access<P>
   target: ToolReceptionTarget
   delivery: ToolDelivery<ContentBlock>
-  operation: AgentOperationId
+  readonly operation: AgentOperationId
+  excluded: number
   bytes: number
   attachments: number
   commit: { kind: 'new' | 'unknown' | 'excluded' } | { kind: 'saved'; value: ReceivedCommitValue }

@@ -27,6 +27,7 @@ import {
   type ReleaseSettingsRebaseResult,
 } from './settings-rebase.ts'
 import type { governanceStorageCombinations } from './storage-combinations.ts'
+import { capturedBy } from './settings-capture.ts'
 import type { SettingsCommandKind } from './tenant-settings-current.ts'
 
 type Registration = Readonly<{ combinationVersion: string; manifestDigest: string }>
@@ -50,6 +51,7 @@ export function createHeldSettingsPreparation(options: {
   identity: IdentityQualifiedPreparationOptions['identity']
   combinations: ReturnType<typeof governanceStorageCombinations>
   writer: ActingForTenantPrincipal
+  warn?: ((message: string) => void) | undefined
 }) {
   const { storage, domain, combinations } = options
   const writerRef = standingPrincipalRef(options.writer)
@@ -70,19 +72,23 @@ export function createHeldSettingsPreparation(options: {
   }
 
   async function valuesOf(capture: SettingsProjectionBinding) {
-    const result = await storage.commit({
-      identity: {
-        ...domain,
-        operation: 'harness.held-settings-plan',
-        protocolVersion: '2',
-        operationKey: randomUUID(),
+    const receipt = await capturedBy(
+      storage,
+      {
+        identity: {
+          ...domain,
+          operation: 'harness.held-settings-plan',
+          protocolVersion: '2',
+          operationKey: randomUUID(),
+        },
+        ...reference(combinations.heldSettingsSnapshot),
+        commands: heldSettingsCommands(capture),
       },
-      ...reference(combinations.heldSettingsSnapshot),
-      commands: heldSettingsCommands(capture),
-    })
-    if (result.kind !== 'committed') return undefined
+      options.warn,
+    )
+    if (receipt === undefined) return undefined
     const values = SettingsValueProjectionSchema.safeParse(
-      result.responses.find(value => value.participant === 'settings.value-projection')?.reply
+      receipt.responses.find(value => value.participant === 'settings.value-projection')?.reply
         .response,
     )
     return values.success ? values.data : undefined

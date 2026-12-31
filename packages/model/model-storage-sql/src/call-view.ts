@@ -88,10 +88,7 @@ export function createCallView(bounds: CallViewBounds = {}): CallView {
 }
 
 export function toldOf(result: CommitResultV2): CallTold {
-  if (result.kind === 'unknown') return 'unknown'
-  return result.kind === 'rejected_before_accept' && result.reason === 'writer_not_current'
-    ? 'unknown'
-    : 'decided'
+  return result.kind === 'unknown' ? 'unknown' : 'decided'
 }
 
 const views = new WeakMap<object, CallView>()

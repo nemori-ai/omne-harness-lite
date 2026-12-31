@@ -147,7 +147,9 @@ export function createLedgerSweep<P>(ports: SweepPorts<P>): ToolLedgerSweep {
         const scheduled = scheduledBody(entry)
         if ('failure' in scheduled) return scheduled
         const deleted = await bodies.store.delete(scheduled.ok)
-        if (deleted.kind !== 'deleted') return unavailable('body-store', deleted.diagnostic)
+        if (deleted.kind === 'rejected')
+          return fail({ kind: 'invalid', field: 'storage', reason: deleted.reason })
+        if (deleted.kind === 'unavailable') return unavailable('body-store', deleted.diagnostic)
         const committed = await ports.transact(
           entry.domain,
           null,

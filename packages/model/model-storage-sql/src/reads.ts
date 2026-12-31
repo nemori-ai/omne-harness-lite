@@ -6,7 +6,7 @@ import {
   type ModelFailure,
   type ModelOperationId,
 } from '@omne-harness/model-contract'
-import { judgeStoredModelRequest } from '@omne-harness/model-contract/provider'
+import { judgeStoredModelRequest, unreadableRow } from '@omne-harness/model-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   commandTextBytes,
@@ -50,20 +50,28 @@ export const unavailable = (diagnostic: string): ModelFailure => ({
   diagnostic,
 })
 
-type Cell = string | number | null
+// A cell that does not read goes out as an object, which no column of a row takes: the reader of the row refuses it.
+const UNREADABLE_CELL = Object.freeze({ unreadable: true })
+type Cell = string | number | null | typeof UNREADABLE_CELL
 
 function jsonCell(cell: SqlCell | undefined): Cell {
   if (cell === null || cell === undefined || typeof cell === 'string') return cell ?? null
-  if (cell instanceof Uint8Array) return unpackText(cell)
+  if (cell instanceof Uint8Array) return unpackedCell(cell)
   const value = typeof cell === 'bigint' ? Number(cell) : cell
-  if (typeof value !== 'number' || !Number.isSafeInteger(value))
-    throw new Error('a cell is not a safe integer or text')
-  return value
+  return typeof value === 'number' && Number.isSafeInteger(value) ? value : UNREADABLE_CELL
+}
+
+function unpackedCell(cell: Uint8Array): Cell {
+  try {
+    return unpackText(cell)
+  } catch {
+    return UNREADABLE_CELL
+  }
 }
 
 const columnList = (table: Table): string => table.columns.map(item => item.name).join(', ')
 
-function rows(port: ReadPort, sql: string, params: readonly (string | bigint)[]) {
+export function rows(port: ReadPort, sql: string, params: readonly (string | bigint)[]) {
   const result = port.execute(sql, params)
   return result.rows.map(cells =>
     Object.fromEntries(result.columns.map((name, at) => [name, jsonCell(cells[at])])),
@@ -342,15 +350,14 @@ async function wholeCall(
   const first = await readHandler(storage, domain, CALL_HANDLER, { ...scope, after: null })
   if ('failure' in first) return first
   const page = firstPage(first.ok)
-  if (page === null) return fail(unavailable('stored row read: shape'))
+  if (page === null) return fail(unreadableRow('read: shape'))
   const parts = [...(page.view['parts'] as readonly JsonValue[])]
   for (let after = page.more; after !== null;) {
     const next = await readHandler(storage, domain, CALL_HANDLER, { ...scope, after })
     if ('failure' in next) return next
-    if (!isObject(next.ok)) return fail(unavailable('stored row read: shape'))
+    if (!isObject(next.ok)) return fail(unreadableRow('read: shape'))
     const { version, parts: more, more: cursor } = next.ok
-    if (cursor === undefined || !Array.isArray(more))
-      return fail(unavailable('stored row read: shape'))
+    if (cursor === undefined || !Array.isArray(more)) return fail(unreadableRow('read: shape'))
     if (version !== page.version) return succeed('changed')
     parts.push(...more)
     after = cursor
@@ -379,9 +386,16 @@ export async function readCall(
   if (domain.kind === 'unregistered') return succeed({ record: undefined, binding: null, held: 0 })
   const output = await readCallView(storage, domain.domain, input)
   if ('failure' in output) return output
-  const parsed = parseCallRead(output.ok, input)
+  return parsedCall(output.ok, input)
+}
+
+export function parsedCall(
+  output: JsonValue,
+  input: CallReadInput,
+): Outcome<CallRead, ModelFailure> {
+  const parsed = parseCallRead(output, input)
   return 'failure' in parsed
-    ? fail(unavailable(`stored row ${parsed.failure.field}: ${parsed.failure.reason}`))
+    ? fail(unreadableRow(`${parsed.failure.field}: ${parsed.failure.reason}`))
     : parsed
 }
 
@@ -402,14 +416,14 @@ export async function readPending(
   })
   if ('failure' in output) return output
   const value = output.ok
-  if (!isObject(value)) return fail(unavailable('stored row pending: shape'))
+  if (!isObject(value)) return fail(unreadableRow('pending: shape'))
   const { calls, more } = value
   if (!Array.isArray(calls) || typeof more !== 'boolean')
-    return fail(unavailable('stored row pending: shape'))
+    return fail(unreadableRow('pending: shape'))
   const ids: ModelCallId[] = []
   for (const text of calls) {
     const id = decodeModelCallId(text)
-    if ('failure' in id) return fail(unavailable('stored row pending: call'))
+    if ('failure' in id) return fail(unreadableRow('pending: call'))
     ids.push(id.ok)
   }
   return succeed({ calls: ids, next: more ? (ids[ids.length - 1] ?? null) : null })

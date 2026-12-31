@@ -41,7 +41,8 @@ export function associated(binding: CallBinding, purpose: string): SessionCallRe
       purpose !== 'main' &&
       purpose !== 'compaction' &&
       purpose !== 'extension' &&
-      purpose !== 'live'
+      purpose !== 'live' &&
+      purpose !== 'named'
     )
       invalidAt('registration.purpose', 'invalid Model purpose')
     return { kind: 'associated', binding: { ...binding, producer: binding.producer }, purpose }

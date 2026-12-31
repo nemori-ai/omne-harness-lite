@@ -107,7 +107,10 @@ it('keeps tenant mismatch outside storage and preserves an uncertain seal for re
     operationRef: { ...binding.operationRef, tenantRef: 'tenant-b' },
   })
   expect(await world.terminals.seal(otherTenant)).toEqual({ kind: 'conflict' })
-  expect(await world.terminals.seal(binding)).toEqual({ kind: 'unavailable' })
+  expect(await world.terminals.seal(binding)).toEqual({
+    kind: 'unavailable',
+    reason: 'storage: terminal-seal',
+  })
   expect(await world.terminals.inspect(binding)).toMatchObject({
     kind: 'terminal',
     terminal: { state: 'aborted' },

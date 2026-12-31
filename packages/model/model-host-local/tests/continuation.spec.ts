@@ -21,7 +21,6 @@ import type { RecordFixture } from './support/records.ts'
 type Case = Readonly<{
   record: LabRecord
   outputGroup: string
-  historyCarriesState: boolean
   /** Whether the usage rule of the record reports X's input; only then can the next request anchor on it. */
   inputKnown: boolean
 }>
@@ -30,13 +29,11 @@ const CASES: readonly Case[] = [
   {
     record: LAB_OPENAI,
     outputGroup: 'openai-complete-output-group-workload-estimated/1',
-    historyCarriesState: true,
     inputKnown: false,
   },
   {
     record: LAB_ANTHROPIC,
     outputGroup: 'anthropic-complete-signed-encrypted-output-zero-framing-estimated/1',
-    historyCarriesState: false,
     inputKnown: true,
   },
 ]
@@ -233,7 +230,6 @@ async function continueFrom(item: Case) {
     return {
       account: record.account,
       measured,
-      owner: profile.definition.suppliers[0].adoption.owner,
     }
   } finally {
     await local.close()
@@ -265,20 +261,23 @@ describe('the next request continues a settled and cleaned call X through the as
   )
 
   // Without an anchor nothing covers the state X's own history carries, and nothing cites a source
-  // for it: the meter answers unavailable rather than guess.
+  // for it: no source will ever tell its output, so the ceiling of each such message stands for it.
   it.each(caseRows(false))(
-    '%s: X leaves its input unknown, so the next request does not anchor on X and the state of its history stays uncounted',
+    '%s: X leaves its input unknown, so the next request does not anchor on X and the state of its history counts as a ceiling',
     async (_name, item) => {
-      const { account, measured, owner } = await continueFrom(item)
+      const { account, measured } = await continueFrom(item)
       expect(account?.usage.find(entry => entry.name === 'input')).toEqual({
         name: 'input',
         state: 'unknown',
         unit: 'token',
       })
-      for (const outcome of measured)
-        expect(outcome).toEqual({
-          failure: { kind: 'unavailable', dependency: owner, diagnostic: 'source-missing' },
-        })
+      for (const outcome of measured) {
+        const budget = decoded(outcome)
+        expect(budget.calibration).toEqual({ anchor: { kind: 'miss', reason: 'usage-unknown' } })
+        const estimate = inputEstimate(budget)
+        expect(estimate.method.name.endsWith(`+${item.outputGroup}`)).toBe(true)
+        expect(BigInt(estimate.margin)).toBe(ceilMargin(BigInt(estimate.amount)))
+      }
     },
   )
 
@@ -341,24 +340,14 @@ describe('the next request continues a settled and cleaned call X through the as
         )
         expect(JSON.stringify(outcomes[0])).toBe(JSON.stringify(outcomes[1]))
         const [carried, plain] = outcomes[0] ?? []
-        const unavailable = (diagnostic: string) => ({
-          failure: {
-            kind: 'unavailable',
-            dependency: profile.definition.suppliers[0].adoption.owner,
-            diagnostic,
-          },
+        const missed = { anchor: { kind: 'miss', reason: 'call-unreadable' } }
+        for (const outcome of [carried, plain])
+          expect(outcome).toMatchObject({ ok: { calibration: missed } })
+        const [withState, without] = [carried, plain].map(outcome => {
+          if (outcome === undefined) throw new Error('two measurements')
+          return BigInt(inputEstimate(decoded(outcome)).amount)
         })
-        if (item.historyCarriesState) {
-          expect(carried).toEqual(unavailable('source-missing'))
-          expect(plain).toEqual(unavailable('source-missing'))
-        } else {
-          expect(carried).toEqual({
-            failure: { kind: 'invalid', field: 'calibration.outputs', reason: 'source-unreadable' },
-          })
-          expect(plain).toMatchObject({
-            ok: { calibration: { anchor: { kind: 'miss', reason: 'call-unreadable' } } },
-          })
-        }
+        expect(withState).toBeGreaterThan(without ?? 0n)
       } finally {
         await local.close()
       }
