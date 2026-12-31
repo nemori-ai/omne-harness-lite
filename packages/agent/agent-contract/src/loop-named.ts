@@ -1,15 +1,15 @@
-import type { LoopData, LoopIssueTarget } from './loop-record.ts'
+import type { LoopData, LoopNamedCommand } from './loop-record.ts'
 
 const isRecord = (value: LoopData | undefined): value is Readonly<{ [key: string]: LoopData }> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** A call of a model by its name that a loop makes for itself: the command its target records (without one, the target is the model call of the conversation) and the fields its node gave. */
 export type LoopNamedCall = Readonly<{
-  command: NonNullable<Extract<LoopIssueTarget, { kind: 'model' }>['named']>
+  command: LoopNamedCommand
   fields: Readonly<Record<string, LoopData>>
 }>
 
-type Target = Readonly<{ kind: string; named?: LoopNamedCall['command'] }>
+type Target = Readonly<{ kind: string; named?: LoopNamedCommand }>
 
 /** The named call a recorded call is: its target says the command, its request holds the fields. Null: it is none. */
 export function loopNamedCallOf(

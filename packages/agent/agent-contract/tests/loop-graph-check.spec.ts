@@ -313,8 +313,8 @@ describe('what the check refuses in the shape of a graph', () => {
       )
     const wrong = (code: string, exit: string | null = null) => at(code, 'read', exit, ['each'])
 
-    it('chat and generate take what Model lets a caller set by name, every parameter and under its own name', () => {
-      for (const call of ['chat', 'generate'] as const) {
+    it('chat, generate, embed and rerank take what Model lets a caller set by name, every parameter and under its own name', () => {
+      for (const call of ['chat', 'generate', 'embed', 'rerank'] as const) {
         const { shape } = NAMED_CALL_PARAMETERS[call]
         expect(Object.keys(LOOP_DEFINITION_CATALOG[call].fields)).toEqual(Object.keys(shape))
       }
@@ -373,6 +373,21 @@ describe('what the check refuses in the shape of a graph', () => {
       expect(placed({ ...generate, exits: exits('made', 'failed', 'blocked', 'reply') })).toEqual([
         wrong('extra-exit', 'reply'),
       ])
+    })
+
+    it('embed leaves by placed and rerank by ranked, or by failed or blocked, and each needs what it reads', () => {
+      const embed = { kind: 'embed', model: "'e-1'", items: "['a', 'b']" }
+      const rerank = { kind: 'rerank', model: "'r-1'", query: "'q'", documents: "['a', 'b']" }
+      const ends = ['failed', 'blocked']
+      expect(placed({ ...embed, purpose: "'document'", exits: exits('placed', ...ends) })).toEqual(
+        [],
+      )
+      expect(placed({ ...rerank, top: '1', exits: exits('ranked', ...ends) })).toEqual([])
+      const { items: _items, ...bare } = embed
+      expect(placed({ ...bare, exits: exits('placed', ...ends) })).not.toEqual([])
+      const { query: _query, ...unasked } = rerank
+      expect(placed({ ...unasked, exits: exits('ranked', ...ends) })).not.toEqual([])
+      expect(placed({ ...rerank, exits: exits('placed', ...ends) })).not.toEqual([])
     })
 
     const decide = {
