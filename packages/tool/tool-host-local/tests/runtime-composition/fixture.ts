@@ -579,8 +579,15 @@ export async function fixture(
   await Promise.all([external, records, host, directory, environments, executor, runtime])
   /** Runs between a forward and its answer: the target is taken, and whoever forwarded it does not know yet. */
   const answering: { held?: () => Promise<void> } = {}
+  /** How many of the next looks of a forwarding parent at its target cannot be made. */
+  const looking = { away: 0 }
+  const lookup: typeof root.toolRuntime.queries.lookup = async input => {
+    if (looking.away-- > 0)
+      return fail({ kind: 'unavailable', dependency: 'ledger-store', diagnostic: 'offline' })
+    return root.toolRuntime.queries.lookup(input)
+  }
   const forwarding = createLocalToolForwarding<unknown>({
-    runtime: () => root.get('toolRuntime'),
+    runtime: () => root.get('toolRuntime') && { queries: { lookup } },
     forwarding: () => {
       const forwards = plugins.forwarding()
       return (
@@ -808,6 +815,7 @@ export async function fixture(
     makeSources,
     forwarding,
     answering,
+    looking,
     forwardInvocation(value: string) {
       if (toolsLoaded === null) throw new Error('Forwarding fixture is disabled')
       const base = invocation(value)

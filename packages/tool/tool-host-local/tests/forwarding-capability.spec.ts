@@ -422,6 +422,51 @@ it.each([
   },
 )
 
+// A look that cannot be made says nothing of the target; only a definite refusal does.
+it.each([
+  ['cannot be made at first', { kind: 'unavailable', dependency: 'd' }, 2, 'untold', 'completed'],
+  ['cannot be made at all', { kind: 'unavailable', dependency: 'd' }, 1_000, 'untold', 'pending'],
+  ['cannot be made at all, saved', { kind: 'unavailable' }, 1_000, 'received', 'pending'],
+  ['is refused', { kind: 'denied', action: 'lookup' }, 1_000, 'untold', 'rejected'],
+] as const)(
+  'a look at an accepted target that %s: the parent goes on waiting, and only a definite refusal is answered as one',
+  async (_, failure, times, left, kind) => {
+    const f = await forwardingFixture()
+    let looks = 0
+    let undecided = 0
+    const provider = createLocalToolForwarding({
+      attemptMs: 60,
+      runtime: () => ({
+        queries: {
+          lookup: async () =>
+            (looks += 1) > times
+              ? succeed({ kind: 'found', state: f.call.state })
+              : { failure: { diagnostic: 'offline', ...failure } },
+        },
+      }),
+      catalog: () => undefined,
+      reader: () => ({ present: async () => 'presented' }),
+      consumer: async () => fail({ kind: 'denied', action: 'unused' }),
+      prepareTarget: async () => succeed(f.target),
+      forwarding: () => ({
+        received: async () => true,
+        resume: async () => ({ kind: 'association-unknown' }),
+        invoke: async () => ({ kind: 'accepted', reference: f.reference, state: f.call.state }),
+        leave: async () => left,
+        undecided: () => {
+          undecided += 1
+        },
+      }),
+    } as never)
+    const attached = provider.bind(f.parent, scope())
+    const answer = await toolsCapabilityOf(attached.context)!.execute(f.intent)
+    expect(answer).toMatchObject(kind === 'pending' ? { kind, reason: 'waiting' } : { kind })
+    expect(undecided).toBe(kind === 'pending' ? 1 : 0)
+    await attached.finish('returned')
+    await provider.close()
+  },
+)
+
 it.each([
   ['has what it came to, and is not answered as done before that', 3, 'completed'],
   ['does not get it, and is answered as waited for', Number.POSITIVE_INFINITY, 'pending'],

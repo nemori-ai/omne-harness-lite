@@ -207,6 +207,10 @@ type Unfinished = Extract<ToolsExecuteAnswer, { kind: 'pending' | 'association-u
 const isUnfinished = (answer: ToolsExecuteAnswer): answer is Unfinished =>
   answer.kind === 'pending' || answer.kind === 'association-unknown'
 
+/** It says nothing of a target that was taken: a definite refusal does. */
+const isNotSeen = (answer: ToolsExecuteAnswer): boolean =>
+  answer.kind === 'rejected' && answer.failure.kind === 'unavailable'
+
 const isUnconfirmed = (answer: ToolsExecuteAnswer): boolean =>
   answer.kind === 'association-unknown' ||
   (answer.kind === 'pending' && answer.reason === 'commit-unknown')
@@ -237,7 +241,7 @@ async function leaving<P>(
   const left = await forwarding?.leave?.(parent)
   if (left === 'not-executed') return { kind: 'not-executed', parent: answer.parent }
   const held = answer.kind === 'pending' ? answer : await looks.held()
-  if (held.kind !== 'pending') return held
+  if (held.kind !== 'pending') return isNotSeen(held) ? answer : held
   if (left === 'told') return { ...held, told: true }
   return left === 'received' ? looks.present(held) : held
 }
@@ -339,12 +343,17 @@ export function createLocalToolForwarding<P>(
         const looked = await look(asked)
         return looked.kind === 'no-record' ? { ...asked, reason: 'commit-unknown' } : looked
       }
+      /** As its parent waits for it: a look that cannot be made leaves it as it was, to be looked at again. */
+      const awaited = async (asked: PendingAnswer): Promise<ToolsExecuteAnswer> => {
+        const looked = await present(asked)
+        return isNotSeen(looked) ? asked : looked
+      }
       const awaitSettled = (first: ToolsExecuteAnswer, attempt: AbortSignal) =>
         input.reader() === undefined
           ? Promise.resolve(first)
-          : settledWithin(first, attempt, live, looks.present)
+          : settledWithin(first, attempt, live, awaited)
       const looks: NonNullable<Asking<P>['looks']> = {
-        present: pending => present({ ...pending, reason: 'waiting' }),
+        present: pending => awaited({ ...pending, reason: 'waiting' }),
         held: async () => {
           const forward = input.forwarding()
           if (forward === undefined) return { kind: 'association-unknown', parent: reference }
@@ -353,7 +362,8 @@ export function createLocalToolForwarding<P>(
       }
       const answer = (
         outcome: ToolForwardOutcome,
-        recoveryParent = reference,
+        recoveryParent: ToolInvocationRef,
+        shown: typeof present,
       ): Promise<ToolsExecuteAnswer> => {
         if (outcome.kind === 'rejected') return Promise.resolve(outcome)
         if (outcome.kind !== 'accepted' && outcome.kind !== 'commit-unknown')
@@ -361,7 +371,7 @@ export function createLocalToolForwarding<P>(
         if (outcome.kind === 'commit-unknown') unresolved.add(recoveryParent)
         else unresolved.delete(recoveryParent)
         const reason = outcome.kind === 'commit-unknown' ? 'commit-unknown' : 'waiting'
-        return present({
+        return shown({
           kind: 'pending',
           reference: outcome.reference,
           parent: recoveryParent,
@@ -452,7 +462,7 @@ export function createLocalToolForwarding<P>(
                 return handOver(forward, target)
               })
               progress = heldAnswer(outcome, reference)
-              const first = await answer(outcome)
+              const first = await answer(outcome, reference, awaited)
               waiting = true
               return awaitSettled(first, attempt.signal)
             })(),
@@ -499,7 +509,7 @@ export function createLocalToolForwarding<P>(
           const resume = async (): Promise<LookedAt> => {
             const forward = input.forwarding()
             if (forward === undefined) return rejected()
-            return answer(await forward.resume({ ...access, reference: asked }), asked)
+            return answer(await forward.resume({ ...access, reference: asked }), asked, present)
           }
           const isTarget = kind === 'invocation'
           const work = track(isTarget ? look(waiting) : resume())

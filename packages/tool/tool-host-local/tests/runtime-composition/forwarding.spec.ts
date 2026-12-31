@@ -143,6 +143,32 @@ it('a target that was taken while its answer was late goes on: the parent says i
   }
 })
 
+it.each([
+  ['once', 1],
+  ['at all', Number.POSITIVE_INFINITY],
+] as const)(
+  'a target that was taken and cannot be looked at %s is not refused: the parent says it runs, and its outcome is told',
+  async (_, away) => {
+    const ends = Promise.withResolvers<string>()
+    const world = await fixture(() => ends.promise, undefined, 2, true)
+    world.looking.away = away
+    try {
+      const parent = accepted(await world.api.invoke(world.forwardInvocation('unseen')))
+      await world.settledState(parent)
+      const [answer] = world.forwarded
+      expect(answer).toMatchObject({ kind: 'pending', parent, reason: 'waiting', told: true })
+      if (answer?.kind !== 'pending') throw new Error(JSON.stringify(answer))
+      ends.resolve('came later')
+      await world.settledState(answer.reference)
+      await expect.poll(() => world.outcomes.length).toBe(1)
+      expect(world.launches()).toBe(1)
+    } finally {
+      ends.resolve('')
+      await world.close()
+    }
+  },
+)
+
 it('a target that was not taken within the attempt never runs: the parent says so, and so does every later read', async () => {
   const entered = Promise.withResolvers<void>()
   const gate = Promise.withResolvers<void>()
