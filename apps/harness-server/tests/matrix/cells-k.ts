@@ -1,15 +1,7 @@
 import { existsSync } from 'node:fs'
 import type { Observation } from '../support/matrix/protocol-driver.ts'
 import { runsSettled } from '../support/matrix/session-log.ts'
-import {
-  plain,
-  sameHistory,
-  settled,
-  signedIn,
-  waitArrivals,
-  type Cell,
-  type CellTools,
-} from './cell.ts'
+import { plain, sameHistory, settled, signedIn, waitArrivals, type Cell } from './cell.ts'
 import { chatAgain, historyMatches, lines, toolRunning } from './cells-g.ts'
 
 const DIGITS = Array.from({ length: 400 }, (_, index) => String(index % 10)).join('')
