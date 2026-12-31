@@ -118,6 +118,12 @@
     "packages/identity/identity-ui/src/view/login-card.tsx | {PENDING[form.mode]}/{TITLE[form.mode]}": {
       "commit": 1
     },
+    "packages/im/im-ui/src/view/account-list.tsx | 接上 ${…}": {
+      "primary": 1
+    },
+    "packages/im/im-ui/src/view/exchange-list.tsx | 更早的": {
+      "choice": 2
+    },
     "packages/live/live-ui/src/view/call-cells.tsx | 输入来源/{chosen.map(source => source.label).join('、')}": {
       "value": 1
     },

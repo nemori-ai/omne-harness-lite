@@ -103,6 +103,7 @@ export const imPlugin = (host: ImHost): OfficialPlugin =>
     root: new URL('../', import.meta.url),
     needs: host.needs,
     declares: imDeclares,
+    ui: { module: '@omne-harness/im-ui', protocol: PROTOCOL, point: PROTOCOLS_POINT },
     Config: imConfigSchema as never,
     inside: [imPointsPlugin, imCore(host, sharedOf)],
     members: [

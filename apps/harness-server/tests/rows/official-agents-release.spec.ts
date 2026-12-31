@@ -225,7 +225,7 @@ describe('the official agents on the release tree', () => {
           await made(tree, '--definition', 'coding')
           expect(await createUnnamed(tree)).toMatchObject({ outcome: 'invalid' })
           expect(await plugins(tree)).toEqual(
-            ['coding', 'deep-research', 'goal', 'long-run'].map(isOfficial),
+            ['coding', 'deep-research', 'goal', 'im', 'long-run'].map(isOfficial),
           )
           await publish(tree, 'mine', 'type: master')
           const [first] = await turn(tree, requests, await made(tree, '--definition', 'mine'))
@@ -248,7 +248,7 @@ describe('the official agents on the release tree', () => {
           expect(await createUnnamed(tree)).toMatchObject({ outcome: 'succeeded' })
           await made(tree, '--definition', 'coding')
           expect(await plugins(tree)).toEqual(
-            ['coding', 'deep-research', 'general-purpose', 'goal', 'long-run'].map(isOfficial),
+            ['coding', 'deep-research', 'general-purpose', 'goal', 'im', 'long-run'].map(isOfficial),
           )
         },
       ])

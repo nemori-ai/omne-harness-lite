@@ -1758,6 +1758,14 @@
       "source": "packages/im/SPEC.md"
     },
     {
+      "id": "packages/im/im-ui",
+      "paths": ["packages/im/im-ui/src/**"],
+      "layer": "unknown",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
       "id": "packages/im/im-slack",
       "paths": ["packages/im/im-slack/src/**"],
       "layer": "contract",
@@ -3235,6 +3243,7 @@
         "packages/im/im-session",
         "packages/im/im-protocol",
         "packages/im/im-access",
+        "packages/im/im-ui",
         "packages/im/im-slack",
         "packages/im/im-plugin"
       ],
@@ -3304,6 +3313,7 @@
         "packages/im/im-session",
         "packages/im/im-protocol",
         "packages/im/im-access",
+        "packages/im/im-ui",
         "packages/im/im-slack",
         "packages/im/im-plugin"
       ],
