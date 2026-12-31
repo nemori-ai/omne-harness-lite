@@ -7,7 +7,7 @@ const KEPT_BY_THE_SYSTEM = '/System/Library/Keychains/SystemRootCertificates.key
 const SHIPPED = '/etc/ssl/cert.pem'
 
 /** The certificates this system trusts, for programs that may not ask it: the file it ships lacks some that common sites use. */
-export async function givenRoots(into: string): Promise<string> {
+export async function givenCertificates(into: string): Promise<string> {
   try {
     const { stdout } = await run(
       '/usr/bin/security',

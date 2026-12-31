@@ -17,7 +17,7 @@ import {
 } from './profile.ts'
 import { launcherProgram } from './programs.ts'
 import { proveSeatbelt } from './prove.ts'
-import { givenRoots } from './roots.ts'
+import { givenCertificates } from './certificates.ts'
 
 const run = promisify(execFile)
 
@@ -51,7 +51,7 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
   const denials = createDenials(prefix)
   const runs = join(base, 'run')
   await mkdir(runs, { mode: 0o700 })
-  const roots = await givenRoots(join(base, 'roots.pem'))
+  const trustedCertificates = await givenCertificates(join(base, 'certificates.pem'))
   const temporaryOf = (slot: number) => join(base, slotName(slot))
   const profiles = new Map<string, Promise<Profile>>()
 
@@ -119,11 +119,13 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
     }
   }
 
-  const hidden: readonly HiddenPlace[] = [{ root: base, as: 'absent', shown: [roots] }]
+  const hidden: readonly HiddenPlace[] = [
+    { root: base, as: 'absent', shown: [trustedCertificates] },
+  ]
   return Object.freeze({
     hidden,
     own: [pnpmLocks()],
-    roots,
+    trustedCertificates,
     closable,
     temporaryOf,
     async clear(slot: number) {

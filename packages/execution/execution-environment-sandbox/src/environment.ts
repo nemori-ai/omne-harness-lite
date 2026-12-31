@@ -5,7 +5,7 @@ export type SandboxPlaces = Readonly<{
   /** Shared by the sandboxes of a tenant; null: nothing is kept between two of them. */
   cache: string | null
   /** The service that checks certificates fetches addresses they name, so nothing here may ask it: a file tells instead. */
-  roots: string
+  trustedCertificates: string
 }>
 
 /** Where programs put what they download: their own places in the home cannot be written. */
@@ -69,7 +69,7 @@ const PATIENCE: Variables = {
 
 /** What every program in here needs, whatever was asked for. */
 export const enforcedVariables = (
-  { temporary, cache }: Omit<SandboxPlaces, 'roots'>,
+  { temporary, cache }: Omit<SandboxPlaces, 'trustedCertificates'>,
   door: number | null,
 ): Variables => ({
   TMPDIR: `${temporary}/`,
@@ -86,7 +86,7 @@ export const sandboxVariables = (
   door: number | null,
 ): Variables => ({
   ...PATIENCE,
-  SSL_CERT_FILE: places.roots,
+  SSL_CERT_FILE: places.trustedCertificates,
   ...asked,
   ...enforcedVariables(places, door),
 })

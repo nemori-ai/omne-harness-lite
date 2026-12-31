@@ -106,7 +106,7 @@ export function createConfining({ backend, machine, doors }: Needs) {
         kind: 'cannot',
         why: `${rules.refused} is out of sight in the sandbox, so nothing runs with it as a root`,
       }
-    const places = { temporary, cache, roots: backend.roots }
+    const places = { temporary, cache, trustedCertificates: backend.trustedCertificates }
     const way = door?.port ?? null
     try {
       const { local, closed } = ports
