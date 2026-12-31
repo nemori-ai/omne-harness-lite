@@ -9,6 +9,7 @@ import {
 } from '@omne-harness/tool-contract'
 import { decodeToolRevision } from '@omne-harness/tool-contract/provider'
 import { forwardingConsumer, sourceDomain } from '../../src/invocation-forwarding.ts'
+import { createLocalTextResults } from '../../src/text-results.ts'
 import { accepted, fixture, unbox } from './fixture.ts'
 
 it('forwards through the real executor binding at resource concurrency one and retires both calls', async () => {
@@ -312,6 +313,28 @@ it('a registration whose place cannot be asked for stays a debt of the host', as
     expect(await world.forwarding.close()).toEqual({ pending: 0, unknown: 1 })
   } finally {
     world.store.commit = commit
+    await world.close()
+  }
+})
+
+it('what a parent brought back is still read by its reference once the parent is over: its answer may carry only a part of it', async () => {
+  const world = await fixture(async () => 'brought back', undefined, 2, true)
+  world.reading.reader = {
+    present: async () => unbox(createLocalTextResults().text('the first page')),
+    read: async () => unbox(createLocalTextResults().text('unused')),
+  }
+  try {
+    const parent = accepted(await world.api.invoke(world.forwardInvocation('brought')))
+    await world.settledState(parent)
+    await expect.poll(() => world.plugins.diagnostics().executor?.knownCalls).toBe(0)
+    const [answer] = world.forwarded
+    if (answer?.kind !== 'completed') throw new Error(JSON.stringify(answer))
+    const { reference, result } = answer
+    expect(
+      await world.plugins.forwardedResult({ ...world.query(reference), result, after: null }),
+    ).toMatchObject({ ok: { value: { content: [{ text: 'brought back' }] } } })
+    expect(world.outcomes).toEqual([])
+  } finally {
     await world.close()
   }
 })

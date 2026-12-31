@@ -59,7 +59,10 @@ import { createLocalInvocationSource } from '../../src/invocation-source.ts'
 import type { ToolEnvironmentValue } from '../../src/author-environment.ts'
 import type { LocalToolControlSubject } from '../../src/control-subject-adapter.ts'
 import { adoption, evidence, request, tenantA, tenantB } from '../coordinator-values.ts'
-import { createLocalToolForwarding } from '../../src/tool-forwarding.ts'
+import {
+  createLocalToolForwarding,
+  type LocalToolForwardingInput,
+} from '../../src/tool-forwarding.ts'
 import { authorityFor } from '../binding-values.ts'
 
 export function unbox<T>(answer: Outcome<T, unknown>): T {
@@ -586,6 +589,8 @@ export async function fixture(
       return fail({ kind: 'unavailable', dependency: 'ledger-store', diagnostic: 'offline' })
     return root.toolRuntime.queries.lookup(input)
   }
+  /** With one, a parent waits for its target and brings back what it came to. */
+  const reading: { reader?: ReturnType<LocalToolForwardingInput<unknown>['reader']> } = {}
   const forwarding = createLocalToolForwarding<unknown>({
     runtime: () => root.get('toolRuntime') && { queries: { lookup } },
     forwarding: () => {
@@ -621,7 +626,7 @@ export async function fixture(
         limits: parent.request.limits,
       })
     },
-    reader: () => undefined,
+    reader: () => reading.reader,
     attemptMs: 250,
   })
   const made = createLocalToolBindings({
@@ -816,6 +821,7 @@ export async function fixture(
     forwarding,
     answering,
     looking,
+    reading,
     forwardInvocation(value: string) {
       if (toolsLoaded === null) throw new Error('Forwarding fixture is disabled')
       const base = invocation(value)
