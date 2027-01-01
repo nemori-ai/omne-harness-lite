@@ -18,7 +18,9 @@ import {
   agentConditionsKey,
   agentCompactionKey,
   agentCompactionInputsKey,
+  agentDecisionCardsKey,
   agentExecutionControlKey,
+  agentExtensionsKey,
   agentNestedActionsKey,
   agentExecutionRecoveryKey,
   agentInstanceProvisionKey,
@@ -41,7 +43,9 @@ import { modelRuntimeKey } from '@omne-harness/model-cordis-contract/cordis'
 import { toolProgramAdmissionKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
 import { defineRow, type RowBody, type RowHandle } from '../../row.ts'
+import { withoutLastSecond } from '../../last-second.ts'
 import { monotonicClock } from '../../shutdown.ts'
+import type { RowAsks } from '../../types.ts'
 import { processInstance } from '../telemetry/instance.ts'
 import { agentHostEntries } from './entries.ts'
 import { programAdmissionPlugin } from './program-admission.ts'
@@ -67,6 +71,8 @@ export type AgentHostRowInput = Readonly<{
   inputArrivalsOf?: (ctx: Context) => NonNullable<AgentHostLocalPluginInput['inputArrivals']>
   measure?: AgentMeasure
   lostContact?: NonNullable<AgentHostLocalPluginInput['lostContact']>
+  /** What the sources above ask the tree for at each read, besides the ports of the stages. */
+  asks?: RowAsks
 }>
 
 function agentMeasureOf(ctx: Context): AgentMeasure {
@@ -115,7 +121,12 @@ function handleOf(plugin: AgentHostPlugin): RowHandle {
     // The host receives results from its start on: a generation that stands by does not hold the receivers.
     start: async () => plugin.startReceiving(),
     async stop(deadline) {
-      const answer = await plugin.quiesceAll({ signal: signalAt(deadline) })
+      const now = monotonicClock.now()
+      const until = now + withoutLastSecond(deadline - now)
+      const answer = await plugin.quiesceAll({
+        signal: signalAt(until),
+        left: () => until - monotonicClock.now(),
+      })
       return answer.kind === 'settled'
         ? { kind: 'settled' }
         : { kind: 'incomplete', detail: answer.detail }
@@ -141,7 +152,12 @@ const AGENT_HOST_PROVIDES = [
   toolProgramAdmissionKey,
 ]
 
-export function createAgentHostRowOver(pluginOf: (ctx: Context) => AgentHostPlugin) {
+const STAGE_PORTS = [agentExtensionsKey, agentDecisionCardsKey] as const
+
+export function createAgentHostRowOver(
+  pluginOf: (ctx: Context) => AgentHostPlugin,
+  { services, points }: RowAsks = { services: [], points: [] },
+) {
   return defineRow({
     row: 'agent-host',
     implementation: 'real',
@@ -173,6 +189,7 @@ export function createAgentHostRowOver(pluginOf: (ctx: Context) => AgentHostPlug
         tenantIndependentSettingsKey,
       ],
       sameProviderGroup: null,
+      asks: { services: [...STAGE_PORTS, ...services], points },
     },
     lifecycle: { kind: 'body', phase: 'business' },
     swap: 'implementation',
@@ -187,7 +204,7 @@ export function createAgentHostRowOver(pluginOf: (ctx: Context) => AgentHostPlug
 }
 
 export function createAgentHostRow(input: AgentHostRowInput = {}) {
-  return createAgentHostRowOver(ctx =>
+  const pluginOf = (ctx: Context) =>
     createAgentHostLocalPlugin({
       ...(input.toolRequestsOf === undefined ? {} : { toolRequests: input.toolRequestsOf(ctx) }),
       ...(input.namedCallsOf === undefined ? {} : { namedCalls: input.namedCallsOf(ctx) }),
@@ -210,8 +227,8 @@ export function createAgentHostRow(input: AgentHostRowInput = {}) {
       measure: input.measure ?? agentMeasureOf(ctx),
       deferReception: true,
       ...(input.lostContact === undefined ? {} : { lostContact: input.lostContact }),
-    }),
-  )
+    })
+  return createAgentHostRowOver(pluginOf, input.asks)
 }
 
 export const agentHostRow = createAgentHostRow()

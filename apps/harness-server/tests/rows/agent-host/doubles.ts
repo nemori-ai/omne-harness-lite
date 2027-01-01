@@ -3,6 +3,7 @@ import { createTestAgentDependencies, type TestAgentControls } from '@omne-harne
 import {
   decodeExecutionAttachmentId,
   type Access,
+  type AgentClock,
   type AgentLoopJournal,
 } from '@omne-harness/agent-contract'
 import { graphLoops, unchosenLoops } from '@omne-harness/agent-contract/testing'
@@ -194,7 +195,8 @@ export type HostDoubles = Readonly<{
   loads: unknown[]
 }>
 
-export function hostDoubles(omit: Inject | null): HostDoubles {
+/** `clock`: in place of the one that stands still until a test moves it. */
+export function hostDoubles(omit: Inject | null, clock?: AgentClock): HostDoubles {
   const { dependencies, controls } = createTestAgentDependencies<string>({
     journal: {
       coordination: 'coordinated',
@@ -225,7 +227,7 @@ export function hostDoubles(omit: Inject | null): HostDoubles {
     agentModelSelection: controls.selection.port,
     agentMessageHandoff: controls.handoff.port,
     modelRuntime: dependencies.models,
-    agentClock: controls.clock.port,
+    agentClock: clock ?? controls.clock.port,
     agentLoopJournal: {
       ...opening,
       loadLoop(input: Parameters<typeof opening.loadLoop>[0]) {
