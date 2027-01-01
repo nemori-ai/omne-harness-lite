@@ -13,32 +13,87 @@
   {
     "kind": "block-delta",
     "index": "0",
-    "delta": " user wants"
+    "delta": " user"
   },
   {
     "kind": "block-delta",
     "index": "0",
-    "delta": " me to"
+    "delta": " wants"
   },
   {
     "kind": "block-delta",
     "index": "0",
-    "delta": " read the"
+    "delta": " me"
   },
   {
     "kind": "block-delta",
     "index": "0",
-    "delta": " value on"
+    "delta": " to"
   },
   {
     "kind": "block-delta",
     "index": "0",
-    "delta": " ticket A"
+    "delta": " read"
   },
   {
     "kind": "block-delta",
     "index": "0",
-    "delta": "17."
+    "delta": " ticket"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " A"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "17"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " I"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "'ll"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " use"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " the"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " read"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "_ticket"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " tool"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "."
   },
   {
     "kind": "block-open",
@@ -50,7 +105,7 @@
   {
     "kind": "block-delta",
     "index": "1",
-    "delta": "{\"id\": \"A17\"}"
+    "delta": "{\"id\":\"A17\"}"
   },
   {
     "kind": "block-seal",
@@ -62,7 +117,7 @@
         "toHuman": true,
         "toModel": true
       },
-      "text": "The user wants me to read the value on ticket A17."
+      "text": "The user wants me to read ticket A17. I'll use the read_ticket tool."
     }
   },
   {
@@ -75,7 +130,7 @@
         "toHuman": true,
         "toModel": true
       },
-      "callId": "call_96c8a44bda6140b8808e9308",
+      "callId": "call_1c3922f1a0974a608408e0bb",
       "name": "read_ticket",
       "arguments": {
         "kind": "object",
@@ -141,7 +196,7 @@
                   "key": "end",
                   "value": {
                     "kind": "number",
-                    "lexeme": "50"
+                    "lexeme": "68"
                   }
                 }
               ]
@@ -175,7 +230,7 @@
         {
           "name": "output",
           "state": "known",
-          "lexeme": "25",
+          "lexeme": "31",
           "unit": "token"
         },
         {
@@ -193,14 +248,14 @@
         {
           "name": "reasoning",
           "state": "known",
-          "lexeme": "13",
+          "lexeme": "19",
           "unit": "token"
         }
       ],
       "cost": [
         {
           "state": "known",
-          "lexeme": "0.0003676",
+          "lexeme": "0.000394",
           "unit": "openrouter-credit",
           "source": "billable"
         }

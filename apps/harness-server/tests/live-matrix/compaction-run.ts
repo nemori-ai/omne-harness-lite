@@ -52,7 +52,7 @@ type Options = Readonly<{
 function optionsOf(args: readonly string[]): Options {
   let budgetUsd = Number.NaN
   let out: string | undefined
-  let model = 'moonshotai/kimi-k2.7-code'
+  let model = 'x-ai/grok-4.7'
   // Above what is left after a compaction, 13.8% of history and the static prefix: a lower line has every step compact.
   let triggerPercent = '30'
   let compactions = 10

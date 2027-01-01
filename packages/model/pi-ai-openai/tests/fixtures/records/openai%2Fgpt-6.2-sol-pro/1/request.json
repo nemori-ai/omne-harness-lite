@@ -2,7 +2,7 @@
   "request": {
     "kind": "llm",
     "profile": {
-      "owner": "pi-ai-google-tests",
+      "owner": "pi-ai-openai-tests",
       "name": "profile",
       "revision": "1",
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -10,13 +10,13 @@
     "suppliers": [
       {
         "adoption": {
-          "owner": "@omne-harness/pi-ai-google",
-          "name": "google/gemini-4-argon",
-          "revision": "4",
-          "digest": "685f7f28b00c54f00814956a6e4ca497c95a0f8f247f7d6619dcbe60ad86fc97"
+          "owner": "@omne-harness/pi-ai-openai",
+          "name": "openai/gpt-6.2-sol-pro",
+          "revision": "1",
+          "digest": "e4ad4631fa30ae598c34a2d30d9769d5a7e945de5352321009d4c70ea0f7635a"
         },
         "provider": "openrouter",
-        "model": "google/gemini-4-argon",
+        "model": "openai/gpt-6.2-sol-pro",
         "credential": {
           "layer": "official"
         }
@@ -24,7 +24,7 @@
     ],
     "fallback": false,
     "retryPolicy": {
-      "owner": "pi-ai-google-tests",
+      "owner": "pi-ai-openai-tests",
       "name": "retry",
       "revision": "1",
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -123,26 +123,26 @@
     "toolChoice": "auto",
     "declarations": [
       {
-        "produces": "openrouter/google/gemini-4-argon",
+        "produces": "openrouter/openai/gpt-6.2-sol-pro",
         "accepts": [
-          "openrouter/google/gemini-4-argon"
+          "openrouter/openai/gpt-6.2-sol-pro"
         ],
         "foreignThinking": "omit"
       }
     ],
     "representation": {
-      "owner": "@omne-harness/pi-ai-google",
-      "name": "google/gemini-4-argon#representation",
-      "revision": "4",
-      "digest": "685f7f28b00c54f00814956a6e4ca497c95a0f8f247f7d6619dcbe60ad86fc97"
+      "owner": "@omne-harness/pi-ai-openai",
+      "name": "openai/gpt-6.2-sol-pro#representation",
+      "revision": "1",
+      "digest": "e4ad4631fa30ae598c34a2d30d9769d5a7e945de5352321009d4c70ea0f7635a"
     },
     "parameterAdoptions": [
       {
         "supplier": {
-          "owner": "@omne-harness/pi-ai-google",
-          "name": "google/gemini-4-argon",
-          "revision": "4",
-          "digest": "685f7f28b00c54f00814956a6e4ca497c95a0f8f247f7d6619dcbe60ad86fc97"
+          "owner": "@omne-harness/pi-ai-openai",
+          "name": "openai/gpt-6.2-sol-pro",
+          "revision": "1",
+          "digest": "e4ad4631fa30ae598c34a2d30d9769d5a7e945de5352321009d4c70ea0f7635a"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -155,7 +155,7 @@
             "value": "1024"
           },
           "source": {
-            "owner": "pi-ai-google-tests",
+            "owner": "pi-ai-openai-tests",
             "name": "source",
             "revision": "1",
             "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -164,10 +164,10 @@
       },
       {
         "supplier": {
-          "owner": "@omne-harness/pi-ai-google",
-          "name": "google/gemini-4-argon",
-          "revision": "4",
-          "digest": "685f7f28b00c54f00814956a6e4ca497c95a0f8f247f7d6619dcbe60ad86fc97"
+          "owner": "@omne-harness/pi-ai-openai",
+          "name": "openai/gpt-6.2-sol-pro",
+          "revision": "1",
+          "digest": "e4ad4631fa30ae598c34a2d30d9769d5a7e945de5352321009d4c70ea0f7635a"
         },
         "applied": {
           "kind": "reasoning-effort",
@@ -180,7 +180,7 @@
             "value": "high"
           },
           "source": {
-            "owner": "pi-ai-google-tests",
+            "owner": "pi-ai-openai-tests",
             "name": "source",
             "revision": "1",
             "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -189,7 +189,7 @@
       }
     ],
     "source": {
-      "owner": "pi-ai-google-tests",
+      "owner": "pi-ai-openai-tests",
       "name": "source",
       "revision": "1",
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -207,17 +207,18 @@
         "role": "user"
       }
     ],
-    "model": "google/gemini-4-argon",
+    "model": "openai/gpt-6.2-sol-pro",
     "provider": {
       "allow_fallbacks": false,
       "order": [
-        "google-ai-studio"
+        "openai"
       ],
       "require_parameters": true
     },
     "reasoning": {
       "effort": "high"
     },
+    "store": false,
     "stream": true,
     "tool_choice": "auto",
     "tools": [

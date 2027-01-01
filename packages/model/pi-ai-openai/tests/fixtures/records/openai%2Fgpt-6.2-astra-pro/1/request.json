@@ -2,7 +2,7 @@
   "request": {
     "kind": "llm",
     "profile": {
-      "owner": "pi-ai-kimi-tests",
+      "owner": "pi-ai-openai-tests",
       "name": "profile",
       "revision": "1",
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -10,13 +10,13 @@
     "suppliers": [
       {
         "adoption": {
-          "owner": "@omne-harness/pi-ai-kimi",
-          "name": "moonshotai/kimi-k2.7-code",
-          "revision": "4",
-          "digest": "16b6e98205edc0537a9eb269af456b2dd6adbdc8401611eb43e2cefd41cf0ca9"
+          "owner": "@omne-harness/pi-ai-openai",
+          "name": "openai/gpt-6.2-astra-pro",
+          "revision": "1",
+          "digest": "032cbbac97b9177bed8c3adc958243d93e525f1da2d1094ac0680e3526d809b7"
         },
         "provider": "openrouter",
-        "model": "moonshotai/kimi-k2.7-code",
+        "model": "openai/gpt-6.2-astra-pro",
         "credential": {
           "layer": "official"
         }
@@ -24,7 +24,7 @@
     ],
     "fallback": false,
     "retryPolicy": {
-      "owner": "pi-ai-kimi-tests",
+      "owner": "pi-ai-openai-tests",
       "name": "retry",
       "revision": "1",
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -123,26 +123,26 @@
     "toolChoice": "auto",
     "declarations": [
       {
-        "produces": "openrouter/moonshotai/kimi-k2.7-code",
+        "produces": "openrouter/openai/gpt-6.2-astra-pro",
         "accepts": [
-          "openrouter/moonshotai/kimi-k2.7-code"
+          "openrouter/openai/gpt-6.2-astra-pro"
         ],
         "foreignThinking": "omit"
       }
     ],
     "representation": {
-      "owner": "@omne-harness/pi-ai-kimi",
-      "name": "moonshotai/kimi-k2.7-code#representation",
-      "revision": "4",
-      "digest": "16b6e98205edc0537a9eb269af456b2dd6adbdc8401611eb43e2cefd41cf0ca9"
+      "owner": "@omne-harness/pi-ai-openai",
+      "name": "openai/gpt-6.2-astra-pro#representation",
+      "revision": "1",
+      "digest": "032cbbac97b9177bed8c3adc958243d93e525f1da2d1094ac0680e3526d809b7"
     },
     "parameterAdoptions": [
       {
         "supplier": {
-          "owner": "@omne-harness/pi-ai-kimi",
-          "name": "moonshotai/kimi-k2.7-code",
-          "revision": "4",
-          "digest": "16b6e98205edc0537a9eb269af456b2dd6adbdc8401611eb43e2cefd41cf0ca9"
+          "owner": "@omne-harness/pi-ai-openai",
+          "name": "openai/gpt-6.2-astra-pro",
+          "revision": "1",
+          "digest": "032cbbac97b9177bed8c3adc958243d93e525f1da2d1094ac0680e3526d809b7"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -155,7 +155,7 @@
             "value": "1024"
           },
           "source": {
-            "owner": "pi-ai-kimi-tests",
+            "owner": "pi-ai-openai-tests",
             "name": "source",
             "revision": "1",
             "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -164,10 +164,10 @@
       },
       {
         "supplier": {
-          "owner": "@omne-harness/pi-ai-kimi",
-          "name": "moonshotai/kimi-k2.7-code",
-          "revision": "4",
-          "digest": "16b6e98205edc0537a9eb269af456b2dd6adbdc8401611eb43e2cefd41cf0ca9"
+          "owner": "@omne-harness/pi-ai-openai",
+          "name": "openai/gpt-6.2-astra-pro",
+          "revision": "1",
+          "digest": "032cbbac97b9177bed8c3adc958243d93e525f1da2d1094ac0680e3526d809b7"
         },
         "applied": {
           "kind": "reasoning-effort",
@@ -180,7 +180,7 @@
             "value": "high"
           },
           "source": {
-            "owner": "pi-ai-kimi-tests",
+            "owner": "pi-ai-openai-tests",
             "name": "source",
             "revision": "1",
             "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -189,7 +189,7 @@
       }
     ],
     "source": {
-      "owner": "pi-ai-kimi-tests",
+      "owner": "pi-ai-openai-tests",
       "name": "source",
       "revision": "1",
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -207,17 +207,18 @@
         "role": "user"
       }
     ],
-    "model": "moonshotai/kimi-k2.7-code",
+    "model": "openai/gpt-6.2-astra-pro",
     "provider": {
       "allow_fallbacks": false,
       "order": [
-        "moonshotai"
+        "openai"
       ],
       "require_parameters": true
     },
     "reasoning": {
       "effort": "high"
     },
+    "store": false,
     "stream": true,
     "tool_choice": "auto",
     "tools": [

@@ -1,5 +1,5 @@
 [
-  {"name":"google/gemini-4-argon","revision":"4","digest":"685f7f28b00c54f00814956a6e4ca497c95a0f8f247f7d6619dcbe60ad86fc97"},
+  {"name":"google/gemini-4-argon","revision":"5","digest":"b6f59e97a7091053f95c06993e5d270cc4c97eb06703ffaa2f8b98a3a07b682e"},
   {"name":"google/gemini-4-carbon","revision":"5","digest":"b4b92969cfc7b0cc8ee248bd4ec17c4bbd86202e9097bb75b70a10268fb6d081"},
   {"name":"google/gemini-4-hydrogen","revision":"5","digest":"0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"},
   {"name":"google/gemini-4-neon","revision":"5","digest":"55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"},

@@ -23,12 +23,12 @@
       {
         "adoption": {
           "owner": "@omne-harness/pi-ai-glm",
-          "name": "z-ai/glm-5.2",
-          "revision": "3",
-          "digest": "ea8410d850bfc5477d7cb65b7c1e6b036eadd004db84d14feb531a65eca29f13"
+          "name": "z-ai/glm-5.4",
+          "revision": "1",
+          "digest": "a15e6101869269522303951c533c11a19ffab5c823684651b313772691431187"
         },
         "provider": "openrouter",
-        "model": "z-ai/glm-5.2",
+        "model": "z-ai/glm-5.4",
         "credential": {
           "layer": "official"
         }
@@ -45,9 +45,9 @@
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-glm",
-          "name": "z-ai/glm-5.2",
-          "revision": "3",
-          "digest": "ea8410d850bfc5477d7cb65b7c1e6b036eadd004db84d14feb531a65eca29f13"
+          "name": "z-ai/glm-5.4",
+          "revision": "1",
+          "digest": "a15e6101869269522303951c533c11a19ffab5c823684651b313772691431187"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -70,15 +70,15 @@
     ],
     "representation": {
       "owner": "@omne-harness/pi-ai-glm",
-      "name": "z-ai/glm-5.2#representation",
-      "revision": "3",
-      "digest": "ea8410d850bfc5477d7cb65b7c1e6b036eadd004db84d14feb531a65eca29f13"
+      "name": "z-ai/glm-5.4#representation",
+      "revision": "1",
+      "digest": "a15e6101869269522303951c533c11a19ffab5c823684651b313772691431187"
     },
     "declarations": [
       {
-        "produces": "openrouter/z-ai/glm-5.2",
+        "produces": "openrouter/z-ai/glm-5.4",
         "accepts": [
-          "openrouter/z-ai/glm-5.2"
+          "openrouter/z-ai/glm-5.4"
         ],
         "foreignThinking": "omit"
       }
@@ -185,7 +185,7 @@
         "role": "user"
       }
     ],
-    "model": "z-ai/glm-5.2",
+    "model": "z-ai/glm-5.4",
     "provider": {
       "allow_fallbacks": false,
       "order": [

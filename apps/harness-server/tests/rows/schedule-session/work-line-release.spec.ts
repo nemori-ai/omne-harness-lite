@@ -46,7 +46,7 @@ const schedules = (id: string, command: string, params: object): ScriptedToolCal
 
 /** The model says this much text beside its calls. */
 function saying(asked: Asked, text: string, calls: readonly ScriptedToolCall[]) {
-  const serving = { model: asked.model, provider: 'Moonshot AI' }
+  const serving = { model: asked.model, provider: 'xAI' }
   const tool_calls = calls.map((call, index) => ({
     index,
     id: call.id,
@@ -110,8 +110,8 @@ it(
     const options = {
       script: answeringDecisions(agentScript(), () => ({ criterion: 'holds' })),
       permission: 'bypass-permissions',
-      model: 'moonshotai/kimi-k2.7-code',
-      compactionTriggerPercent: '20',
+      model: 'x-ai/grok-4.7',
+      compactionTriggerPercent: '12',
       unacknowledgedResults: 8,
     }
     await onReleaseTree(options, async tree => {

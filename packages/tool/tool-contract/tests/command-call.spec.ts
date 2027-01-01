@@ -724,7 +724,7 @@ describe('the intent in the call envelope (design table: intent decoding)', () =
     }
     const boundaryText = writeJsonText(commandCallSchema(boundaryHelp))
     expect(boundaryText).toContain(
-      '"req5":{"type":"object","properties":{"a":{"type":"object"},"b":{"type":"array"},',
+      '"req5":{"type":"object","properties":{"a":{"type":"object"},"b":{"type":"array","items":{"type":"string"}},',
     )
     expect(boundaryText).toContain('"req6":{"type":"object"}')
     expect(boundaryText).toContain(
@@ -737,7 +737,7 @@ describe('the intent in the call envelope (design table: intent decoding)', () =
     expect(boundaryText).toContain(
       '"edits":{"type":"array","items":{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}}}',
     )
-    expect(boundaryText).toContain('"bigArr":{"type":"array"}')
+    expect(boundaryText).toContain('"bigArr":{"type":"array","items":{"type":"object"}}')
 
     const extraCases: Commands = {
       ...plain,
@@ -761,7 +761,7 @@ describe('the intent in the call envelope (design table: intent decoding)', () =
       '"u4":{"anyOf":[{"const":"1"},{"const":"2"},{"const":"3"},{"const":"4"}]}',
     )
     expect(extraSchema).toContain('"arr4":{"type":"array","items":{"type":"object","properties":{')
-    expect(extraSchema).toContain('"optArr4":{"type":"array"}')
+    expect(extraSchema).toContain('"optArr4":{"type":"array","items":{"type":"object"}}')
     expect(extraSchema).toContain(
       '"scalarArr":{"type":"array","items":{"type":"integer","minimum":1,"maximum":1000000000}}',
     )
@@ -789,6 +789,47 @@ describe('the intent in the call envelope (design table: intent decoding)', () =
     )
     expect(deepText).not.toContain('"bad"')
     expect(deepText).toContain('"untyped":{"type":"object"}')
+  })
+
+  it('names the items of an array it folds, as their type or as anything, so that no bounded array stands without them', () => {
+    const plain = withEncoding('wrapped')
+    const base = plain.commands[0]!
+    if (base.parameters.kind !== 'declared') throw new Error('declared')
+    const held = { type: 'object', properties: { a: { type: 'object', properties: {} } } }
+    const list = (items: unknown) => ({ type: 'array', minItems: 1, maxItems: 9, items })
+    const deep = {
+      type: 'object',
+      required: ['rows'],
+      properties: {
+        rows: list({
+          type: 'object',
+          required: ['refs', 'either'],
+          properties: {
+            refs: list({ type: 'string' }),
+            either: list({ oneOf: [held, { type: 'string' }] }),
+          },
+        }),
+      },
+    }
+    const command = (name: string, schema: unknown) => ({
+      ...base,
+      name,
+      parameters: {
+        kind: 'declared' as const,
+        value: {
+          ...(base.parameters as Extract<typeof base.parameters, { kind: 'declared' }>).value,
+          schema: json(JSON.stringify(schema)),
+        },
+      },
+    })
+    const help = { type: 'object', properties: { name: { type: 'string' } } }
+    const written = writeJsonText(
+      commandCallSchema({ ...plain, commands: [command('help', help), command('keep', deep)] }),
+    )
+    expect(written).toContain(
+      '"refs":{"type":"array","minItems":1,"maxItems":9,"items":{"type":"string"}}',
+    )
+    expect(written).toContain('"either":{"type":"array","minItems":1,"maxItems":9,"items":{}}')
   })
 
   it('maintains wrapped menu-to-schema top-level field isomorphism across 320 generated command tables', () => {

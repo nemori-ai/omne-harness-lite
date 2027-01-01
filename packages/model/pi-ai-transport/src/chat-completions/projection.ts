@@ -4,7 +4,7 @@
 import { sentFile, sentImage, sentVoice, sentWords, wordsBlock, type MediaView } from '../media.ts'
 import { declaredReader, videoHandle, videoOfBlock } from '../video-handle.ts'
 import { createHash } from 'node:crypto'
-import type { ContentBlock } from '@omne-harness/content-block'
+import { judgeContentBlock, type ContentBlock } from '@omne-harness/content-block'
 import { sealJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import {
   type Adoption,
@@ -322,6 +322,19 @@ function contributionOf(
       return _exhaustive
     }
   }
+}
+
+const WORDS_OF_SYSTEM = 'words-of-system' as ChatMessageId
+
+/** Words of the system in no history: they go out, and are counted, with this request alone. */
+export function wordsOfSystem(words: string, wire: WireProfile): WireMessage {
+  const tag = wire.reminderTag
+  const said = tag === undefined ? words : `<${tag}>\n${words}\n</${tag}>`
+  const visibility = { toHuman: false, toModel: true }
+  const judged = judgeContentBlock({ kind: 'text', id: WORDS_OF_SYSTEM, visibility, text: said })
+  if (!('ok' in judged)) throw new TypeError('the words of the system are no text block')
+  const parts = [{ type: 'text', text: said }] as const
+  return plainMessage(wire.roles.reminder, WORDS_OF_SYSTEM, parts, [judged.ok])
 }
 
 function plainMessage(

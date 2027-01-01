@@ -50,13 +50,13 @@ function agentScript(dispatched: Promise<void>, answers: Promise<void>): Gateway
     else if (steps === 2) await dispatched
     const before = steps
     const { body, ...answer } = await calls(request)
-    const serving = { model: asked.model, provider: 'Moonshot AI' }
+    const serving = { model: asked.model, provider: 'xAI' }
     const said = {
       ...serving,
       choices: [{ delta: { content: `STEP ${String(steps)}: ${PADDING}` } }],
     }
     const text = steps > before ? `data: ${JSON.stringify(said)}\n\n` : ''
-    return { ...answer, body: text + String(body).replace('"OpenAI"', '"Moonshot AI"') }
+    return { ...answer, body: text + String(body).replace('"OpenAI"', '"xAI"') }
   }
 }
 
@@ -80,8 +80,8 @@ it(
     const options = {
       script: agentScript(dispatched.promise, answers.promise),
       permission: 'bypass-permissions',
-      model: 'moonshotai/kimi-k2.7-code',
-      compactionTriggerPercent: '20',
+      model: 'x-ai/grok-4.7',
+      compactionTriggerPercent: '12',
       unacknowledgedResults: 8,
       extraHistoryKinds: ['message.system_reminder', 'session.opened'],
     }

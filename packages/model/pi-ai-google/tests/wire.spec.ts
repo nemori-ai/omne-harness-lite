@@ -46,10 +46,7 @@ it.each(RECORDS)('writes every tool choice for $name', record =>
   }),
 )
 
-// Argon keeps the older form: its upstream is gone, so nothing newer can be measured of it.
-const REMINDED_AS_USER = RECORDS.filter(({ name }) => name !== 'google/gemini-4-argon')
-
-it.each(REMINDED_AS_USER)(
+it.each(RECORDS)(
   'ends a request to $name with a turn of the user when a reminder follows its reply',
   record =>
     withBinding(checked(recordedRequest(record)), async binding => {

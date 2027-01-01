@@ -30,6 +30,7 @@ export type OpenAiChatRecord = ChatCompletionsRecord &
     profile: ProfileData
     rules: RuleNames
     meter: MeterData
+    provenance?: RecordProvenance
   }>
 
 export type OpenAiResponsesRecord = ResponsesRecord &

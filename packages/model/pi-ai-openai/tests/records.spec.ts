@@ -30,7 +30,6 @@ const SEALED = {
   'openai/gpt-6-sol-pro': ['standard', 'sol-luna-auto-proxy', 'unknown'],
   'openai/gpt-6-luna': ['standard', 'sol-luna-auto-proxy', 'inherited'],
   'openai/gpt-6-luna-pro': ['standard', 'sol-luna-auto-proxy', 'unknown'],
-  'openai/gpt-5.6-sol-pro': ['standard', 'gpt56-patch', 'unknown'],
   'openai/gpt-5.6-terra': ['standard', 'gpt56-patch', 'inherited'],
   'openai/gpt-5.6-terra-pro': ['standard', 'gpt56-patch', 'unknown'],
   'openai/gpt-5.6-luna': ['standard', 'gpt56-patch', 'inherited'],
@@ -43,6 +42,9 @@ const ADDED = {
   'openai/gpt-6.2-astra': ['astra', 'sol-luna-auto-proxy', 'inherited'],
   'openai/gpt-6.2-sol': ['astra', 'sol-luna-auto-proxy', 'inherited'],
   'openai/gpt-6.3-astra': ['astra', 'sol-luna-auto-proxy', 'inherited'],
+  'openai/gpt-6.2-astra-pro': ['astra', 'sol-luna-auto-proxy', 'unknown'],
+  'openai/gpt-6.2-sol-pro': ['astra', 'sol-luna-auto-proxy', 'unknown'],
+  'openai/gpt-6.1-terra-pro': ['astra', 'sol-luna-auto-proxy', 'unknown'],
 } as const
 
 const MODELS = { ...SEALED, ...ADDED }
@@ -61,7 +63,9 @@ const REVISIONS = {
   'openai/gpt-6-astra-pro': '2',
   'openai/gpt-6-sol-pro': '2',
   'openai/gpt-6-luna-pro': '2',
-  'openai/gpt-5.6-sol-pro': '2',
+  'openai/gpt-6.2-astra-pro': '1',
+  'openai/gpt-6.2-sol-pro': '1',
+  'openai/gpt-6.1-terra-pro': '1',
   'openai/gpt-5.6-terra-pro': '2',
   'openai/gpt-5.6-luna-pro': '2',
 } as const
@@ -70,6 +74,13 @@ const REVISIONS = {
 const GPT63: Readonly<Record<string, { stream: string; schema: string }>> = {
   'openai/gpt-6.3-astra': { stream: '2026-12-12', schema: '2026-12-12' },
   'gpt-6.3-astra': { stream: '2026-12-12', schema: '2026-12-12' },
+}
+
+// The Pro models measured request by request, so the only chat records that name their sources.
+const PRO: Readonly<Record<string, string>> = {
+  'openai/gpt-6.2-astra-pro': '2027-01-01',
+  'openai/gpt-6.2-sol-pro': '2027-01-01',
+  'openai/gpt-6.1-terra-pro': '2027-01-01',
 }
 
 // The facts a record cites its own stream for; whether it holds a reply to an output schema was measured apart.
@@ -231,7 +242,9 @@ describe('the wire data', () => {
         'openai/gpt-6-astra-pro',
         'openai/gpt-6-sol-pro',
         'openai/gpt-6-luna-pro',
-        'openai/gpt-5.6-sol-pro',
+        'openai/gpt-6.2-astra-pro',
+        'openai/gpt-6.2-sol-pro',
+        'openai/gpt-6.1-terra-pro',
         'openai/gpt-5.6-terra-pro',
         'openai/gpt-5.6-luna-pro',
       ].toSorted(),
@@ -244,7 +257,9 @@ describe('the wire data', () => {
       expect(record.serving).toEqual({ order: ['openai'], reports: ['OpenAI', 'openai'] })
       expect(record.wire.roles).toEqual({ instruction: 'system', reminder: 'developer' })
       expect(record.wire.content).toBe('compact')
-      expect(record.wire.cache).toEqual({ kind: 'none' })
+      expect(record.wire.cache).toEqual(
+        record.name in PRO ? { kind: 'automatic', lifetime: null } : { kind: 'none' },
+      )
       expect(record.wire.fixed).toEqual([{ field: 'store', value: false }])
       expect(record.wire.image).toEqual({
         mediaTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
@@ -340,6 +355,26 @@ describe('the wire data', () => {
         expect(record.provenance[fact].note, fact).toMatch(/\S/u)
     },
   )
+
+  it('cites for every fact of a measured Pro model its own stream, and leaves the migrated ones without sources', () => {
+    for (const record of CHAT_RECORDS) {
+      const day = PRO[record.name]
+      if (day === undefined) {
+        expect(record, record.name).not.toHaveProperty('provenance')
+        continue
+      }
+      expect(Object.keys(record.provenance ?? {}).toSorted()).toEqual([...RECORD_FACTS].toSorted())
+      for (const fact of RECORD_FACTS)
+        expect(record.provenance?.[fact], `${record.name} ${fact}`).toMatchObject({
+          measuredAt: day,
+          evidence:
+            fact === 'output-schema'
+              ? 'packages/model/pi-ai-openai/tests/fixtures/observations/output-schema.json'
+              : `packages/model/pi-ai-openai/tests/fixtures/records/${encodeURIComponent(record.name)}/${record.revision}/stream.sse`,
+          note: expect.stringMatching(/\S/u),
+        })
+    }
+  })
 
   it('names the o200k proxy tokenizer of this package', () => {
     for (const record of RECORDS) {

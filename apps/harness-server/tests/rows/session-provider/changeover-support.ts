@@ -14,7 +14,7 @@ import {
 
 export const BATON = 'OMNE_CONTINUITY_BATON_V1'
 export const PADDING = 'memo '.repeat(8_000)
-export const MODEL = 'moonshotai/kimi-k2.7-code'
+export const MODEL = 'x-ai/grok-4.7'
 type Call = Readonly<{
   id: string
   tool: string
@@ -24,7 +24,7 @@ type Call = Readonly<{
 }>
 
 export function reply({ model }: Asked, text: string, call?: Call): GatewayAnswer {
-  const serving = { model, provider: 'Moonshot AI' }
+  const serving = { model, provider: 'xAI' }
   const called = call && {
     index: 0,
     id: call.id,
@@ -62,7 +62,7 @@ export const options = (script: GatewayScript) => ({
   script,
   permission: 'bypass-permissions',
   model: MODEL,
-  compactionTriggerPercent: '20',
+  compactionTriggerPercent: '12',
   unacknowledgedResults: 8,
   extraHistoryKinds: ['message.system_reminder', 'session.handed-off', 'session.opened'],
 })

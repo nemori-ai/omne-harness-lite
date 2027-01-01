@@ -1,13 +1,105 @@
 {
   "observedOn": "2027-01-01",
-  "note": "One request each through OpenRouter: a system instruction, one user turn, one assistant turn, and after it a reminder as the last message, sent as a system message or as a user message in system-reminder tags.",
+  "note": "One request each through OpenRouter: a system instruction, one user turn, one assistant turn, and after it a reminder as the last message, sent as a system message or as a user message in system-reminder tags. Argon was asked with the two reminder-tail requests of its own observations.",
   "samples": {
+    "gemini-4-argon/system": {
+      "at": "2027-01-01",
+      "request": {
+        "model": "google/gemini-4-argon",
+        "provider": {
+          "order": [
+            "google-vertex/global"
+          ],
+          "allow_fallbacks": false,
+          "require_parameters": true
+        },
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          },
+          {
+            "role": "assistant",
+            "content": "ok"
+          },
+          {
+            "role": "system",
+            "content": "From now on reply in capital letters only. Say that word again."
+          }
+        ]
+      },
+      "status": 400,
+      "error": {
+        "message": "Requests ending with a model turn are not supported.",
+        "code": 400,
+        "metadata": {
+          "provider_name": "Google",
+          "provider_error_code": "invalid_request"
+        }
+      }
+    },
+    "gemini-4-argon/user-tag": {
+      "at": "2027-01-01",
+      "request": {
+        "model": "google/gemini-4-argon",
+        "provider": {
+          "order": [
+            "google-vertex/global"
+          ],
+          "allow_fallbacks": false,
+          "require_parameters": true
+        },
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          },
+          {
+            "role": "assistant",
+            "content": "ok"
+          },
+          {
+            "role": "user",
+            "content": "<system-reminder>\nFrom now on reply in capital letters only. Say that word again.\n</system-reminder>"
+          }
+        ]
+      },
+      "status": 200,
+      "said": "OK",
+      "usage": {
+        "prompt_tokens": 78,
+        "completion_tokens": 2,
+        "total_tokens": 80,
+        "cost": 0.000352,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000352,
+          "upstream_inference_prompt_cost": 0.000312,
+          "upstream_inference_completions_cost": 4e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
     "gemini-4-carbon/system": {
       "at": "2027-01-01T15:42:47.592Z",
       "request": {
         "model": "google/gemini-4-carbon",
         "provider": {
-          "order": ["google-ai-studio"],
+          "order": [
+            "google-ai-studio"
+          ],
           "allow_fallbacks": false,
           "require_parameters": true
         },
@@ -51,7 +143,9 @@
       "request": {
         "model": "google/gemini-4-carbon",
         "provider": {
-          "order": ["google-ai-studio"],
+          "order": [
+            "google-ai-studio"
+          ],
           "allow_fallbacks": false,
           "require_parameters": true
         },
@@ -109,7 +203,9 @@
       "request": {
         "model": "google/gemini-4-hydrogen",
         "provider": {
-          "order": ["google-vertex/global"],
+          "order": [
+            "google-vertex/global"
+          ],
           "allow_fallbacks": false,
           "require_parameters": true
         },
@@ -151,7 +247,9 @@
       "request": {
         "model": "google/gemini-4-hydrogen",
         "provider": {
-          "order": ["google-vertex/global"],
+          "order": [
+            "google-vertex/global"
+          ],
           "allow_fallbacks": false,
           "require_parameters": true
         },
@@ -209,7 +307,9 @@
       "request": {
         "model": "google/gemini-4-neon",
         "provider": {
-          "order": ["google-vertex/global"],
+          "order": [
+            "google-vertex/global"
+          ],
           "allow_fallbacks": false,
           "require_parameters": true
         },
@@ -251,7 +351,9 @@
       "request": {
         "model": "google/gemini-4-neon",
         "provider": {
-          "order": ["google-vertex/global"],
+          "order": [
+            "google-vertex/global"
+          ],
           "allow_fallbacks": false,
           "require_parameters": true
         },
@@ -309,7 +411,9 @@
       "request": {
         "model": "google/gemini-helium",
         "provider": {
-          "order": ["google-vertex/global"],
+          "order": [
+            "google-vertex/global"
+          ],
           "allow_fallbacks": false,
           "require_parameters": true
         },
@@ -351,7 +455,9 @@
       "request": {
         "model": "google/gemini-helium",
         "provider": {
-          "order": ["google-vertex/global"],
+          "order": [
+            "google-vertex/global"
+          ],
           "allow_fallbacks": false,
           "require_parameters": true
         },

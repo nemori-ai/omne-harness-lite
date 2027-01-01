@@ -249,6 +249,48 @@ describe('encode: an output schema', () => {
     expect(parsed.tools).toBeUndefined()
   })
 
+  describe('beside tools, where holding a reply to it would leave no tool to call', () => {
+    const base = testRecord()
+    const record = testRecord({
+      wire: {
+        ...base.wire,
+        roles: { instruction: 'system', reminder: 'user' },
+        reminderTag: 'system-reminder',
+      },
+    })
+    const history = [message('u1', 'user', [textBlock('b1', 'check it')])]
+    const asked = { parameterAdoptions: [schema(record)], messages: history }
+    const before = messagesOf(encode(record, { messages: history })) as readonly unknown[]
+
+    it('tells the schema in a last message of the system, counted with the request, and holds the reply to nothing', () => {
+      const probe = engineProbe()
+      const parsed = body(encode(record, { ...asked, tools: [tool('lookup')] }, probe))
+      expect(parsed.response_format).toBeUndefined()
+      const messages = parsed.messages as readonly { role: string; content: string }[]
+      expect(messages.slice(0, -1)).toEqual(before)
+      const told = messages.at(-1)
+      expect(told?.role).toBe('user')
+      const schemaText = told?.content.split('\n').at(-2) ?? ''
+      expect(JSON.parse(schemaText)).toEqual(PLAIN_SCHEMA)
+      expect(JSON.stringify(probe.views[0]?.turns.at(-1)?.blocks)).toContain('one JSON value')
+    })
+
+    it.each([
+      ['without tools', {}],
+      ['when no tool may be called', { tools: [tool('lookup')], toolChoice: 'none' }],
+    ] as const)('holds the reply to it %s', (_when, more) => {
+      const parsed = body(encode(record, { ...asked, ...more }))
+      expect(parsed.response_format).toMatchObject({ type: 'json_schema' })
+      expect(parsed.messages).toEqual(before)
+    })
+
+    it('says nothing of it when none is asked for', () => {
+      const parsed = body(encode(record, { messages: history, tools: [tool('lookup')] }))
+      expect(parsed.response_format).toBeUndefined()
+      expect(parsed.messages).toEqual(before)
+    })
+  })
+
   it('is refused before anything is sent where the record does not support it', () => {
     const base = testRecord()
     const record = testRecord({
