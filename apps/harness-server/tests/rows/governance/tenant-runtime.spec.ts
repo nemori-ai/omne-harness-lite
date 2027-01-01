@@ -2398,7 +2398,9 @@ const gadgetContract: BodyContract = {
   deriveDeclarations: () => ({ entries: [] }),
   references: () => [],
   settings: (body, context) =>
-    gadgetDefinition(context?.definition ?? 'unpinned', JSON.stringify(body).includes('"as"')),
+    JSON.stringify(body).includes('"plain"')
+      ? null
+      : gadgetDefinition(context?.definition ?? 'unpinned', JSON.stringify(body).includes('"as"')),
 }
 const GADGET = { kind: 'asset', category: 'gadget', name: 'one' } as const
 /** More holdings with settings than one projection takes (128). */
@@ -2433,7 +2435,18 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
     display: { title: 'Gadget', summary: 'A category that exists only in this test.' },
     point: 'test.site5',
   })
-  const base = w.options.storage
+  const store = w.options.storage
+  let reads = 0
+  const base: SqlStorage = {
+    database: store.database,
+    registerCombination: input => store.registerCombination(input),
+    commit: (input, options) => store.commit(input, options),
+    query: identity => store.query(identity),
+    read(input, options) {
+      reads += 1
+      return store.read(input, options)
+    },
+  }
   let armed = beforeHeldCommit
   const storage: SqlStorage = {
     database: base.database,
@@ -2549,7 +2562,7 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
       targets: { readTarget: async () => ({ kind: 'not_found' }) },
     }),
     held: async () => {
-      const held = await assets.everyHeld()
+      const held = await assets.heldDeclaring()
       return held.kind === 'held'
         ? held.items.map(({ holdingRef }) => ({ kind: 'asset', holdingRef, scopeRef: tenantRef }))
         : 'unknown'
@@ -2558,6 +2571,11 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
     warn: message => warnings.push(message),
   })
   const settle = settling.pass
+  async function readsToSettle() {
+    const before = reads
+    expect(await settle()).toBe(true)
+    return reads - before
+  }
   const rows = async () => {
     const all = { ...item('enabled'), scope: { kind: 'asset' as const }, after: null, limit: 100 }
     const listed = await face.list(all)
@@ -2586,6 +2604,7 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
     clear,
     revision,
     settle,
+    readsToSettle,
     rows,
     warnings,
     layersOfOne,
@@ -2644,6 +2663,16 @@ describe('the ordinary settings of an asset that no release governs (#1390)', ()
       definition: { version: expect.any(String) },
       sources: [{ values: [{ itemId: 'enabled', value: { kind: 'value', value: true } }] }],
     })
+    expect(warnings).toEqual([])
+  })
+
+  it('holdings that declare no settings cost such a tenant no read, and leave nothing to try again', async () => {
+    const { publish, readsToSettle, warnings } = await heldGadget()
+    for (const name of TOO_MANY_AT_ONCE) await publish(`publish-${name}`, '{"v":1}', name)
+    const without = await readsToSettle()
+    for (const at of [1, 2, 3, 4])
+      await publish(`publish-plain-${String(at)}`, '{"plain":1}', `many-1${String(at)}-plain`)
+    expect(await readsToSettle()).toBe(without)
     expect(warnings).toEqual([])
   })
 

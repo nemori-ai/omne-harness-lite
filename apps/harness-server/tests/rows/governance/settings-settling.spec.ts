@@ -232,6 +232,13 @@ describe('more than one read holds', () => {
     expect(await readsOf(400)).toHaveLength(8)
   })
 
+  it('a store that cannot be read is not asked for batches', async () => {
+    const w = world({ unsettled: many(130) })
+    w.onRead = async () => 'unknown'
+    expect(await w.settling.pass()).toBe(false)
+    expect(w.reads).toEqual([0])
+  })
+
   it('a batch that is still too much is halved until it fits', async () => {
     const w = world({ unsettled: many(130) })
     w.capacity = 20
@@ -344,6 +351,15 @@ describe('when no version declares what the values were set under', () => {
     expect(w.versionReads).toBe(1)
     expect(w.warnings).toEqual([expect.stringContaining('a person can clear them')])
     w.unsettled[0] = { ...SHELL, declared: settingsDefinitionRef(definitionOf('3', ['run'])) }
+    await w.settling.pass()
+    expect(w.versionReads).toBe(2)
+  })
+
+  it('what is remembered is of the declaration the values were set under, and not of another', async () => {
+    const w = lost()
+    await w.settling.pass()
+    const definitionRef = settingsDefinitionRef(definitionOf('0', ['limit']))
+    w.unsettled[0] = { ...SHELL, stored: { ...SHELL.stored, definitionRef } }
     await w.settling.pass()
     expect(w.versionReads).toBe(2)
   })

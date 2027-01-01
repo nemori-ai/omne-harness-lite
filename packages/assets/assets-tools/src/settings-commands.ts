@@ -26,7 +26,7 @@ const SOURCE: Readonly<Record<NonNullable<Ordinary['source']>, string>> = {
   default: 'default',
 }
 const unsettledOf = ({ title }: HeldSetting): string =>
-  `what was set of ${JSON.stringify(title)} is of an earlier version of the asset and is not carried over yet`
+  `${JSON.stringify(title)} waits for what was set under an earlier version of the asset, which is not carried over yet`
 const CONFIGURED = { yes: 'set', no: 'not set', unknown: 'not known whether set' } as const
 const INDEPENDENT_CATEGORY = 'independent'
 

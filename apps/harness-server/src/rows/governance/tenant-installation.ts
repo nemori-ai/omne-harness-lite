@@ -137,7 +137,7 @@ async function heldTargets(
   capture: ReturnType<typeof governedCapture>,
 ): Promise<readonly AssetTarget[] | 'unknown'> {
   const { excluded } = capture()
-  const held = await (await options.tenantAssets())?.everyHeld()
+  const held = await (await options.tenantAssets())?.heldDeclaring()
   if (held?.kind !== 'held') return 'unknown'
   return held.items.flatMap(({ category, holdingRef }) =>
     excluded.includes(category)

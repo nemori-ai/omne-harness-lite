@@ -3,7 +3,14 @@ import type { DomainRef } from '@omne-harness/sql-contract'
 import { canonical, json, withinBudget } from './encoding.ts'
 import { originOf } from './origin.ts'
 import { z } from 'zod'
-import { boundHolding, foreign, readAsset, readDomain, readSummary } from './records.ts'
+import {
+  boundHolding,
+  foreign,
+  readAsset,
+  readDomain,
+  readSummary,
+  readVersion,
+} from './records.ts'
 import {
   heldRequestSchema,
   LIST_HANDLER,
@@ -55,13 +62,19 @@ function heldOf(port: Port, domain: DomainRef, lookup: HeldLookup): Result {
     )
     .rows.map(row => boundHolding(row[0], domain))
   const items = []
-  for (const holding of rows.slice(0, lookup.limit)) {
+  const page = rows.slice(0, lookup.limit)
+  for (const holding of page) {
     const version = listedVersion(port, holding)
     if (version === undefined) return { kind: 'failed', diagnostic: 'assets_missing_version' }
+    if (
+      lookup.declaring &&
+      readVersion(port, domain, holding.assetRef, version)?.declaration.kind === 'none'
+    )
+      continue
     const { category, name, holdingRef, assetRef, enabled } = holding
     items.push({ category, name, holdingRef, assetRef, version, enabled })
   }
-  const last = items.at(-1)
+  const last = page.at(-1)
   const next = rows.length > lookup.limit && last ? canonical([last.category, last.name]) : null
   return { kind: 'read', output: json({ kind: 'held', items, next }) }
 }

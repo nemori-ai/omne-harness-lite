@@ -954,7 +954,7 @@ describe('settings', () => {
     const item = { kind: 'unsettled', item: 'target', title: '地址', revision: '4' } as const
     w.settings.items.set('note/docs', [item])
     const why =
-      'what was set of "地址" is of an earlier version of the asset and is not carried over yet'
+      '"地址" waits for what was set under an earlier version of the asset, which is not carried over yet'
     expect(await s.text('settings', DOCS)).toContain(`target   not in force   ${why}`)
     for (const change of [{ value: 'x' }, { clear: true }])
       expect(

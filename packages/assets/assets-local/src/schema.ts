@@ -331,6 +331,7 @@ export const versionsLookupSchema = z.strictObject({
   limit: z.number().int().min(1).max(MAX_ASSET_PAGE),
 })
 export const heldLookupSchema = z.strictObject({
+  declaring: z.boolean(),
   after: z.string().min(1).max(1024).nullable(),
   limit: z.number().int().min(1).max(MAX_ASSET_PAGE),
 })
