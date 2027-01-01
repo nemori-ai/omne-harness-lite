@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest'
 import {
-  foldInputFate, isGoesOnInput, judgeRunStart, type InputFate, type InputId, type RunId } from '../src/index.ts'
+  foldInputFate,
+  isGoesOnInput,
+  judgeRunStart,
+  type InputFate,
+  type InputId,
+  type RunId,
+} from '../src/index.ts'
 import { OPERATIONS, type Node } from './changeover-operations.ts'
 import { origin } from './changeover-search.ts'
 import { REAL, committed } from './changeover-session.ts'
@@ -137,6 +143,8 @@ it.each([
       goesOn ? 'awaiting-person' : 'no-input',
     )
     const fate = foldInputFate('first' as InputId, log, attendance)
-    expect(fate).toMatchObject(goesOn ? { kind: 'taken' } : { kind: 'answered', terminal: 'failed' })
+    expect(fate).toMatchObject(
+      goesOn ? { kind: 'taken' } : { kind: 'answered', terminal: 'failed' },
+    )
   },
 )

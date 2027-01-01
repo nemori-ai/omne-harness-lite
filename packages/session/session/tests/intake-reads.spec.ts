@@ -81,13 +81,13 @@ describe('readPending: what a session accepted and no Run took yet (C8)', () => 
       await during.accept('input-2')
       const waits = succeeded(await pending(during), 'readPending').inputs
       const at = (await read(during)).pending
-      seen.push(at, waits.map(({ input }) => input), await fate(during, 'input-1'))
+      seen.push(
+        at,
+        waits.map(({ input }) => input),
+        await fate(during, 'input-1'),
+      )
     })
-    expect(seen).toMatchObject([
-      ['input-1', 'input-2'],
-      ['input-2'],
-      { ok: { kind: 'taken' } },
-    ])
+    expect(seen).toMatchObject([['input-1', 'input-2'], ['input-2'], { ok: { kind: 'taken' } }])
     const after = succeeded(await pending(h), 'readPending').inputs
     expect(after.map(({ input }) => input)).toEqual(['input-2'])
   })
