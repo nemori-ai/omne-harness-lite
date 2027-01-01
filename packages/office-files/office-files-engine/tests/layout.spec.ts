@@ -44,7 +44,8 @@ const programs = () =>
     .filter(line =>
       /^\s*\d+ \S*\/(?:node|sandbox-exec|dsoffice) .*(?:layout-host|--operation)/u.test(line),
     )
-const folders = () => readdirSync(realpathSync(tmpdir())).filter(name => /^omne-office/u.test(name))
+const folders = () =>
+  readdirSync(realpathSync(tmpdir())).filter(name => name.startsWith('omne-office'))
 
 describe('the layout program', () => {
   it('counts a workbook', async () => {

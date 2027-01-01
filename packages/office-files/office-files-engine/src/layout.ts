@@ -8,12 +8,10 @@ import { confined } from './layout-place.ts'
 
 export type LayoutLimits = Readonly<{
   fileBytes: number
-  /** Files laid out at a time. */
   concurrency: number
   timeMs: number
   /** What the program and all it starts may hold together. */
   memoryMegabytes: number
-  /** Pictures of one file. */
   images: number
   dpi: number
 }>
@@ -43,7 +41,6 @@ const STOPPED: Unlaid = { none: 'stopped', said: 'the call was stopped' }
 const SAID_MOST = 2_000
 const LOOK_MS = 500
 
-/** The whole group of a program: what it started goes with it. */
 function killed(child: ChildProcess): void {
   if (child.pid === undefined) return
   try {
@@ -54,7 +51,6 @@ function killed(child: ChildProcess): void {
   }
 }
 
-/** What a group of programs holds, in megabytes; nothing where the system does not tell. */
 const heldBy = (group: number): Promise<number> =>
   new Promise(resolve => {
     if (process.platform === 'win32') return resolve(0)

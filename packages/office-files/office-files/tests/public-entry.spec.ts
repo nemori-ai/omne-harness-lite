@@ -6,10 +6,12 @@ it('gives the reading, the changing, the comparing and the checking of a file an
   expect(Object.keys(rootEntry).sort()).toEqual([
     'checkOffice',
     'compareOffice',
+    'countable',
     'editOffice',
     'pageOf',
     'readOffice',
     'readingText',
+    'withCounted',
     'written',
   ])
 })

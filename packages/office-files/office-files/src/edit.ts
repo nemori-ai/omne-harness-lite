@@ -74,11 +74,11 @@ function chainWithout(source: string, gone: ReadonlySet<string>): string | undef
 }
 
 const utf8 = new TextEncoder()
-const partOf = (source: string): Uint8Array =>
+export const partOf = (source: string): Uint8Array =>
   utf8.encode(source.replace(/^(<\?xml[^>]*?encoding=["'])utf-16[^"']*/iu, '$1UTF-8'))
-type Changed = Map<string, Uint8Array | undefined>
+export type Changed = Map<string, Uint8Array | undefined>
 
-function dropPart(pack: OfficePackage, path: string, changed: Changed): void {
+export function dropPart(pack: OfficePackage, path: string, changed: Changed): void {
   const without = (part: string, tagName: string, names: (target: string) => boolean) => {
     const source = pack.text(part)!
     const splices: Splice[] = []
