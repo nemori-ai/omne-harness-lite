@@ -52,8 +52,14 @@ it(
       },
       { typist: true },
     )
-    const kept = expect.stringMatching(new RegExp(`^kept .*/${name}\\.txt$`, 'u'))
-    expect(came).toEqual({ own: 'named plum', system: kept, letters: kept })
+    const keptAs = (ending: string) =>
+      expect.stringMatching(new RegExp(`^kept .*/${name}${ending}$`, 'u'))
+    // Up to macOS 14 the panel keeps a name as it was written, and from 15 on it adds what was left out.
+    expect(came).toEqual({
+      own: 'named plum',
+      system: keptAs('\\.txt'),
+      letters: keptAs('(?:\\.txt)?'),
+    })
     expect(log.lines().filter(line => line.startsWith('kept'))).toHaveLength(2)
     expect(person).toMatchObject({ lost: 0 })
     expect(seen).toMatchObject(UNSEEN)
@@ -114,7 +120,7 @@ it(
           // An agent thinks for longer than a step is watched, and what they write goes on.
           await sleep(12_000)
           await own.press('Save')
-          return comesTo(() => log.lines().some(line => line.endsWith(`/${name}.txt`)))
+          return comesTo(() => log.lines().some(line => line.includes(`/${name}`)))
         })
       },
       { typist: true },

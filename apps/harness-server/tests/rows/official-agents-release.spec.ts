@@ -191,7 +191,7 @@ describe('the official agents on the release tree', () => {
     },
   )
 
-  it.each(['general-purpose', 'coding', 'deep-research', 'work'])(
+  it.each(['general-purpose', 'coding', 'deep-research', 'work', 'office-files'])(
     'what the registry holds with the Plugin %s and not without it is what its manifest lists (C15)',
     { tags: ['slow'], timeout: 300_000 },
     async name => {
@@ -225,9 +225,16 @@ describe('the official agents on the release tree', () => {
           await made(tree, '--definition', 'coding')
           expect(await createUnnamed(tree)).toMatchObject({ outcome: 'invalid' })
           expect(await plugins(tree)).toEqual(
-            ['coding', 'deep-research', 'goal', 'guardian', 'im', 'long-run', 'work'].map(
-              isOfficial,
-            ),
+            [
+              'coding',
+              'deep-research',
+              'goal',
+              'guardian',
+              'im',
+              'long-run',
+              'office-files',
+              'work',
+            ].map(isOfficial),
           )
           await publish(tree, 'mine', 'type: master')
           const [first] = await turn(tree, requests, await made(tree, '--definition', 'mine'))
@@ -260,6 +267,7 @@ describe('the official agents on the release tree', () => {
               'guardian',
               'im',
               'long-run',
+              'office-files',
               'work',
             ].map(isOfficial),
           )

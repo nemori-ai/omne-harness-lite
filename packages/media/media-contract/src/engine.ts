@@ -42,9 +42,18 @@ export type EngineOutput =
   | Readonly<{ kind: 'inconvertible'; reason?: InconvertibleReason }>
   | Readonly<{ kind: 'failed'; reason: 'unavailable' | 'error' | 'outcome-unknown' }>
 
+/** Bytes in hand that are not to be kept as a medium. The parameters are those of no definition: the engine takes its own defaults. */
+export type InPlaceInput<P = unknown> = Readonly<{
+  access: EngineAccess<P>
+  media: Readonly<{ mediaType: string; bytes: Uint8Array }>
+  parameters: EngineParameters
+  signal: AbortSignal
+}>
+
 export interface ConverterEngine<P = unknown> {
   readonly declaration: EngineDeclaration
   convert(input: EngineInput<P>): Promise<EngineOutput>
+  convertInPlace?(input: InPlaceInput<P>): Promise<EngineOutput>
 }
 
 const NAME = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/u

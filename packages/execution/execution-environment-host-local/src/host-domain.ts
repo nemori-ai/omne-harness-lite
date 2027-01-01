@@ -15,6 +15,7 @@ import type {
   ManagedResource,
   OriginalAcquisition,
   ProviderQuota,
+  TextOfFile,
 } from '@omne-harness/execution-environment-contract'
 import type { HostCommands } from './host-command.ts'
 import type { HostTerminals } from './host-terminal.ts'
@@ -51,6 +52,7 @@ export interface HostFilesDomain {
   unsettled(tenant: string | null): number
   /** What other processes hold, counted with this one's when a quota is checked; the answer takes it back. */
   beside(elsewhere: (tenant: string | null) => Promise<number>): () => void
+  readingWith(textOf: TextOfFile<unknown>): () => void
 }
 
 export type Elsewhere = Readonly<{ tenant: number; all: number }>
@@ -279,12 +281,14 @@ type SharedEngine = Readonly<{ engine: HostFilesEngine; sinks: Set<DiagnosticSin
 
 function engineOptions(
   settings: HostFilesSettings,
+  textOf: HostFilesEngineOptions['textOf'],
   diagnose: DiagnosticSink,
 ): HostFilesEngineOptions {
   return {
     ...(settings.scope === undefined ? {} : { scope: settings.scope }),
     ...(settings.stateDirectory === undefined ? {} : { stateDirectory: settings.stateDirectory }),
     diagnose,
+    textOf,
   }
 }
 
@@ -295,7 +299,9 @@ function deliver(sinks: ReadonlySet<DiagnosticSink>, diagnostic: HostFileDiagnos
     } catch {}
 }
 
-function createEngineRegistry(): DomainInternals['joinEngine'] {
+function createEngineRegistry(
+  textOf: HostFilesEngineOptions['textOf'],
+): DomainInternals['joinEngine'] {
   const engines = new Map<string, SharedEngine>()
   return (settings, diagnose, roots = []) => {
     const limits = hostFilesLimits(settings.limits)
@@ -309,7 +315,7 @@ function createEngineRegistry(): DomainInternals['joinEngine'] {
     if (shared === undefined) {
       const sinks = new Set<DiagnosticSink>()
       const engine = createHostFilesEngine(
-        engineOptions(settings, diagnostic => deliver(sinks, diagnostic)),
+        engineOptions(settings, textOf, diagnostic => deliver(sinks, diagnostic)),
         limits,
       )
       shared = { engine, sinks }
@@ -322,6 +328,19 @@ function createEngineRegistry(): DomainInternals['joinEngine'] {
   }
 }
 
+function placeFor<T>() {
+  let held: T | undefined
+  return {
+    now: () => held,
+    put(given: T): () => void {
+      held = given
+      return () => {
+        if (held === given) held = undefined
+      }
+    },
+  }
+}
+
 export function createHostFilesDomain(options: HostFilesDomainOptions = {}): HostFilesDomain {
   const quotaDomain = options.quotaDomain ?? 'host-files'
   if (quotaDomain === '') throw new RangeError('quotaDomain must not be empty')
@@ -329,7 +348,8 @@ export function createHostFilesDomain(options: HostFilesDomainOptions = {}): Hos
     options.quota ?? (() => ({ perTenant: defaultPerTenant, global: null }))
   const generations = new Set<string>()
   const records = new Map<string, DomainRecord>()
-  let beside: ((tenant: string | null) => Promise<number>) | undefined
+  const beside = placeFor<(tenant: string | null) => Promise<number>>()
+  const textOf = placeFor<TextOfFile<unknown>>()
   const retainedTerminals = createRetainedTerminalIndex()
   const retainedProcesses = new Map<string, RetainedProcessIndex>()
   let terminalCapacity: WindowsTerminalCapacity | undefined
@@ -393,12 +413,8 @@ export function createHostFilesDomain(options: HostFilesDomainOptions = {}): Hos
       return { pending }
     },
     unsettled: tenant => unsettled(tenant ?? undefined),
-    beside(elsewhere) {
-      beside = elsewhere
-      return () => {
-        if (beside === elsewhere) beside = undefined
-      }
-    },
+    beside: beside.put,
+    readingWith: textOf.put,
   }
 
   internals.set(domain, {
@@ -412,11 +428,11 @@ export function createHostFilesDomain(options: HostFilesDomainOptions = {}): Hos
       return index
     },
     terminalCapacity: () => (terminalCapacity ??= createWindowsTerminalCapacity()),
-    joinEngine: createEngineRegistry(),
+    joinEngine: createEngineRegistry(textOf.now),
     quota,
     async elsewhere(tenant) {
       const text = tenantText(tenant)
-      const look = beside
+      const look = beside.now()
       if (look === undefined || text === undefined) return { tenant: 0, all: 0 }
       const global = quota(tenant)?.global ?? null
       const [mine, all] = await Promise.all([look(text), global === null ? 0 : look(null)])

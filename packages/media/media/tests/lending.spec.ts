@@ -28,6 +28,7 @@ describe('one conversion within its bounds', () => {
     const { engine } = createScriptedEngine(() => answer.promise)
     const withdrawn = listened()
     const stop = listened()
+    const access = { tenant: T1, principal: null }
     const media = {
       reference: null as never,
       mediaType: 'audio/wav',
@@ -35,8 +36,7 @@ describe('one conversion within its bounds', () => {
       open: async function* () {},
     }
     const converting = convertWithin(
-      engine,
-      { access: { tenant: T1, principal: null }, media, parameters: {} },
+      signal => engine.convert({ access, media, parameters: {}, signal }),
       {
         timer: { after: () => () => {} },
         timeoutMs: 1,

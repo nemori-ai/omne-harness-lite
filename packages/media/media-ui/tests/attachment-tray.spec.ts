@@ -437,11 +437,11 @@ describe('附件的预处理', () => {
 
   it('转不出：附件条说读不出文字，服务端说了原因的带上原因', async () => {
     const media = fakeMedia(4)
-    for (const reason of ['encrypted', 'damaged', 'no-text'] as const)
+    for (const reason of ['encrypted', 'damaged', 'no-text', 'too-large'] as const)
       media.once('prepare-media', done({ outcome: 'inconvertible', definition, engine, reason }))
     media.once('prepare-media', done({ outcome: 'inconvertible', definition, engine }))
     const { tray, last } = trayOver(media)
-    for (const name of ['locked.pdf', 'broken.pdf', 'scan.pdf', 'old.pdf']) {
+    for (const name of ['locked.pdf', 'broken.pdf', 'scan.pdf', 'huge.pdf', 'old.pdf']) {
       tray.add([picked(name, [7], 'application/pdf')])
       await settled()
     }
@@ -449,6 +449,7 @@ describe('附件的预处理', () => {
       '读不出文字：文件加密了',
       '读不出文字：文件损坏了',
       '读不出文字：里面没有能提取的文字（例如扫描件）',
+      '读不出文字：文件展开后太大',
       '读不出文字',
     ])
     expect(last()).toMatchObject({ ready: true })

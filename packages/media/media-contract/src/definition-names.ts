@@ -1,3 +1,4 @@
+import { officeKindOf } from './office.ts'
 import { modalityOf } from './sniff.ts'
 
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u
@@ -12,7 +13,8 @@ export function isDefinitionName(name: string): boolean {
 /** The names to evaluate for a medium, the type's own before its modality's. */
 export function definitionNamesOf(mediaType: string): readonly string[] {
   const type = mediaType.toLowerCase()
-  const named = type.replace(/[/+.]/gu, '-')
+  const office = officeKindOf(type)
+  const named = office === undefined ? type.replace(/[/+.]/gu, '-') : `office-${office}`
   const modality = modalityOf(type)
   return isDefinitionName(named) && !MODALITIES.has(named) ? [named, modality] : [modality]
 }

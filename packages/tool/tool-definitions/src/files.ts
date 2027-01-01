@@ -236,7 +236,7 @@ async function readPage(
         kind: 'closed',
         why: `${namedPath(ask.path, ask.directory)} is not UTF-8 text`,
         instead:
-          'open shows a picture, a recording, a PDF or a video; with Shell among your tools, convert another file there first',
+          'open shows a picture, a recording, a PDF, an Office file or a video; with Shell among your tools, convert another file there first',
       },
     }
   if (content === '' && !eof)

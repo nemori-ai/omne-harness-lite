@@ -40,6 +40,7 @@ export function createMediaPlugin(
     readonly variants: MediaService['variants']
     readonly reads: MediaService['reads']
     readonly representations: MediaService['representations']
+    readonly inPlace: MediaService['inPlace']
 
     constructor(ctx: Context) {
       super(ctx)
@@ -65,6 +66,7 @@ export function createMediaPlugin(
       this.custody = media.custody
       this.variants = media.variants
       this.reads = media.reads
+      this.inPlace = media.inPlace
       this.representations =
         input.representations?.(media.representations, ctx) ?? media.representations
     }

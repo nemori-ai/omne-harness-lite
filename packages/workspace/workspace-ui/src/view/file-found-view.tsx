@@ -63,7 +63,9 @@ function RowContent({ row, query, several }: { row: FoundRow; query: string; sev
   if (row.kind === 'line')
     return (
       <>
-        <span className="workspace-found-number">{row.line.number}</span>
+        {row.line.readOut === true ? null : (
+          <span className="workspace-found-number">{row.line.number}</span>
+        )}
         <code className="workspace-found-excerpt">
           <Marked text={row.line.excerpt.trimStart()} query={query} />
         </code>
@@ -91,12 +93,14 @@ const WHY: Readonly<Record<string, string>> = {
   link: '是链接',
   longLine: '一行太长',
   nameNotUtf8: '名字读不出',
+  notReadThisTime: '这次没来得及读',
   otherVolume: '在另一个磁盘上',
   outsideScope: '在范围之外',
   rulesUnread: '忽略规则没读到',
   shared: '有别的硬链接',
   tooLarge: '太大',
   unreadable: '没有权限读',
+  unreadableInside: '里面读不出文字',
 }
 
 /** `.git` is left out for everyone alike: that is not worth a word. */
