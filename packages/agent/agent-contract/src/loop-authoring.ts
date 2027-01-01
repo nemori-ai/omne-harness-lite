@@ -127,8 +127,8 @@ const briefOutcomes = (entry: LoopNodeEntry): string =>
     .replace(/\.$/u, '')
     .replace(/\. With /gu, '; with ')
 
-/** The kinds few graphs need: the first look names them on one line, and help on the kind says the rest. */
-const RARER: ReadonlySet<string> = new Set<keyof typeof NODE_ROLES>([
+/** The kinds few loops need: the first look at the whole catalog has no room for a line of each, so it names them on one, and help on the kind says the rest. */
+export const RARER_LOOP_NODES: ReadonlySet<string> = new Set<keyof typeof NODE_ROLES>([
   'runtime_context',
   'media',
   'generate',
@@ -150,16 +150,20 @@ function rarerOf(kinds: readonly string[]): readonly string[] {
   return [`Rarer kinds: ${said.join(', ')}.`]
 }
 
-/** One-pass map of a graph catalog: rules + one compact line per kind (fields, role, outcomes), the rarer ones named together; per-kind semantics and answer fields live under category/<kind>. */
-export function loopGraphBrief(catalog: LoopNodeCatalog, category: string): readonly string[] {
+/** One-pass map of a graph catalog: rules + one compact line per kind (fields, role, outcomes), those in `rarer` named together; per-kind semantics and answer fields live under category/<kind>. */
+export function loopGraphBrief(
+  catalog: LoopNodeCatalog,
+  category: string,
+  rarer: ReadonlySet<string> = new Set(),
+): readonly string[] {
   const entries = Object.entries(catalog)
   const top = entries.filter(([, entry]) => entry.where === 'top').map(([kind]) => kind)
   const topNote = top.length === 0 ? '' : ` Top-level only: ${top.join(', ')}.`
   return [
     RULES,
-    `The kinds of node: kind (fields) — role -> outcomes (? optional, literal raw JSON).${topNote} Any kind in full, with its answer: help with category ${category}/<kind>.`,
+    `The kinds of node, their fields and their outcomes follow. Each line is kind (fields) — role -> outcomes (? optional, literal raw JSON).${topNote} Details & answer shape: help with category ${category}/<kind>.`,
     ...entries
-      .filter(([kind]) => !RARER.has(kind))
+      .filter(([kind]) => !rarer.has(kind))
       .map(
         ([kind, entry]) =>
           `- ${kind} (${fieldsOf(entry)}) — ${NODE_ROLES[kind as keyof typeof NODE_ROLES]} -> ${briefOutcomes(entry)}`,
@@ -167,7 +171,7 @@ export function loopGraphBrief(catalog: LoopNodeCatalog, category: string): read
     '- choice (no fields) — routes in order -> evaluated',
     '- map (over, join literal, limit?, body) — per-item body -> done; join "first": won, none',
     '- return (value), raise (reason) — end map body',
-    ...rarerOf(entries.flatMap(([kind]) => (RARER.has(kind) ? [kind] : []))),
+    ...rarerOf(entries.flatMap(([kind]) => (rarer.has(kind) ? [kind] : []))),
   ]
 }
 

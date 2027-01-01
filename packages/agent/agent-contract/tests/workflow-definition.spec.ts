@@ -301,7 +301,9 @@ describe('the workflow definition category', () => {
     expect(display.authoring).not.toContain('- model (')
     expect(display.title).toBe('工作流定义')
     expect(display.summary).toBe('一张编排好的图：按名字发起一次，或在别的图里当一步用。')
-    expect(display.authoring).toContain('The kinds of node: kind (fields) — role -> outcomes')
+    expect(display.authoring).toContain(
+      'The kinds of node, their fields and their outcomes follow.',
+    )
     expect(display.authoring).toContain('input and outcome are optional JSON Schemas of an object.')
     expect(display.authoring).toContain('DynamicWorkflow run starts it by name')
   })

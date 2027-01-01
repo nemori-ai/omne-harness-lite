@@ -6,7 +6,7 @@ import type { LoopPointPosition } from './extensions.ts'
 import { summaryProblem } from './judge-definition.ts'
 import { refusalText } from './judgment.ts'
 import { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
-import { loopGraphBrief, loopGraphPlaces } from './loop-authoring.ts'
+import { loopGraphBrief, loopGraphPlaces, RARER_LOOP_NODES } from './loop-authoring.ts'
 import { parseLoopGraph } from './loop-check.ts'
 import { loopCalls, type LoopGraph, type LoopGraphProblem, type LoopRegion } from './loop-graph.ts'
 import { LOOP_NAME, LOOP_NAME_TEXT, OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES } from './loop-name.ts'
@@ -319,7 +319,7 @@ export const loopDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     `${LOOP_FILE}, whole and minimal:`,
     '---',
     'name: careful',
-    'summary: Asks the model, and lets a review point stop a reply before it is given.',
+    'summary: Asks the model; a review point can stop its reply.',
     'points:',
     '  - { name: review, side: before, shape: { type: object, properties: { text: { type: string } } }, allows: [veto] }',
     '---',
@@ -339,7 +339,7 @@ export const loopDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     '"review":{"kind":"extend","point":"review","side":"before","object":"{\\"text\\": reply.text}",',
     ' "exits":{"passed":{"to":"end"},"vetoed":{"to":"model","back":"budget"}}},',
     '"end":{"kind":"finish","exits":{"vetoed":{"to":"model","back":"budget"}}}}}',
-    ...loopGraphBrief(LOOP_DEFINITION_CATALOG, 'LoopDefinition'),
+    ...loopGraphBrief(LOOP_DEFINITION_CATALOG, 'LoopDefinition', RARER_LOOP_NODES),
     'Point: {name, side, shape, allows?, rewritable?} (details: LoopDefinition/point). Publish checks all nodes/exits; adopt with /loop <name> or Loops use.',
   ].join('\n'),
   places: {
