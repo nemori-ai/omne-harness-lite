@@ -123,6 +123,10 @@ type Daemon = Readonly<{
 }>
 
 /** Starts `serve` on a daemon distribution and lets the test act on the records as they arrive. */
+/** What the daemon said of its stop: which child, and which row of it, had not ended. */
+const stopReport = (served: Daemon): string =>
+  JSON.stringify(served.all().filter(record => record['kind'] === 'shutdown-result'))
+
 function daemon(env: NodeJS.ProcessEnv, distribution: string): Daemon {
   const child = spawn(
     process.execPath,
@@ -264,7 +268,7 @@ describe('N workers under one daemon', () => {
     const answered = await probe(port)
     expect(answered.status).toBeLessThan(500)
     served.child.stdin?.end()
-    expect(await served.closed).toBe(0)
+    expect(await served.closed, stopReport(served)).toBe(0)
     const shutdown = served.all().find(r => r['kind'] === 'shutdown-result')
     expect(shutdown).toMatchObject({ overall: 'settled' })
     const reported = ((shutdown?.['children'] as Record_[]) ?? []).map(
@@ -293,7 +297,7 @@ describe('N workers under one daemon', () => {
     expect((await reader.read()).done).toBe(false)
     const asked = Date.now()
     served.child.stdin?.end()
-    expect(await served.closed).toBe(0)
+    expect(await served.closed, stopReport(served)).toBe(0)
     // The door does not wait for the stream to end by itself: the stop is bounded.
     expect(Date.now() - asked).toBeLessThan(30_000)
     const shutdown = served.all().find(r => r['kind'] === 'shutdown-result')
@@ -321,7 +325,7 @@ describe('N workers under one daemon', () => {
     expect(Number(again?.['pid'])).not.toBe(firstPid)
     expect((await probe(port)).status).toBeLessThan(500)
     served.child.stdin?.end()
-    expect(await served.closed).toBe(0)
+    expect(await served.closed, stopReport(served)).toBe(0)
   }, 240_000)
 
   it('stops restarting a worker that keeps falling and says why', async () => {
@@ -383,7 +387,7 @@ describe('N workers under one daemon', () => {
     const after = await register('after-the-fall')
     expect(JSON.parse(after.stdout || '{}'), after.stderr).toMatchObject({ outcome: 'succeeded' })
     served.child.stdin?.end()
-    expect(await served.closed).toBe(0)
+    expect(await served.closed, stopReport(served)).toBe(0)
   }, 240_000)
 
   it('answers on the unit port of each worker what crosses between workers: tool and model calls, and their results', async () => {
@@ -413,7 +417,7 @@ describe('N workers under one daemon', () => {
       ),
     )
     served.child.stdin?.end()
-    expect(await served.closed).toBe(0)
+    expect(await served.closed, stopReport(served)).toBe(0)
   }, 240_000)
 
   it.each([
@@ -476,7 +480,7 @@ describe('N workers under one daemon', () => {
         },
       })
       served.child.stdin?.end()
-      expect(await served.closed).toBe(0)
+      expect(await served.closed, stopReport(served)).toBe(0)
     },
     240_000,
   )
@@ -500,7 +504,7 @@ describe('N workers under one daemon', () => {
       'worker-1.unit',
     ])
     served.child.stdin?.end()
-    expect(await served.closed).toBe(0)
+    expect(await served.closed, stopReport(served)).toBe(0)
     expect(existsSync(sockets)).toBe(false)
   }, 240_000)
 
@@ -593,7 +597,7 @@ describe('N workers under one daemon', () => {
       second.close()
       served.child.stdin?.end()
     }
-    expect(await served.closed).toBe(0)
+    expect(await served.closed, stopReport(served)).toBe(0)
   }, 240_000)
 
   it('keeps each session with the worker that created it: the other worker says so, and the front door sends the request on', async () => {
@@ -666,7 +670,7 @@ describe('N workers under one daemon', () => {
       for (const door of doors) door.close()
       served.child.stdin?.end()
     }
-    expect(await served.closed).toBe(0)
+    expect(await served.closed, stopReport(served)).toBe(0)
   }, 240_000)
 
   it('lets the worker that takes the slot claim the session again, at the next epoch, after its holder fell', async () => {
@@ -730,7 +734,7 @@ describe('N workers under one daemon', () => {
     })
     probe.close()
     served.child.stdin?.end()
-    expect(await served.closed).toBe(0)
+    expect(await served.closed, stopReport(served)).toBe(0)
   }, 240_000)
 
   it('kills a holder that stopped answering, and gives its session to the next worker of the slot only after it exited', async () => {
@@ -794,7 +798,7 @@ describe('N workers under one daemon', () => {
     })
     probe.close()
     served.child.stdin?.end()
-    expect(await served.closed).toBe(0)
+    expect(await served.closed, stopReport(served)).toBe(0)
   }, 240_000)
 
   it('pauses no session when its holder falls while the session is not at work, however often', async () => {
@@ -852,7 +856,7 @@ describe('N workers under one daemon', () => {
     }
     expect(served.all().filter(r => r['kind'] === 'unit-paused')).toEqual([])
     served.child.stdin?.end()
-    expect(await served.closed).toBe(0)
+    expect(await served.closed, stopReport(served)).toBe(0)
   }, 300_000)
 
   it('counts a fall on the unit its last words name and on no other: three in a row pause it, one more isolates it', async () => {
@@ -956,7 +960,7 @@ describe('N workers under one daemon', () => {
     expect(await ask(named)).toBe(503)
     expect(await ask(session)).not.toBe(503)
     served.child.stdin?.end()
-    expect(await served.closed).toBe(0)
+    expect(await served.closed, stopReport(served)).toBe(0)
   }, 300_000)
 
   it('answers the calls of a tenant that name no session on the worker that holds the tenant unit: the other worker names it, the front door goes straight there, and when the holder falls the other worker takes the tenant and its work', async () => {
@@ -1078,7 +1082,7 @@ describe('N workers under one daemon', () => {
       for (const door of doors) door.close()
       served.child.stdin?.end()
     }
-    expect(await served.closed).toBe(0)
+    expect(await served.closed, stopReport(served)).toBe(0)
   }, 300_000)
 
   it('answers every call of a tenant on the worker that holds it, whatever the call asks, and tells there of a source of the tenant that went down', async () => {
@@ -1229,7 +1233,7 @@ describe('N workers under one daemon', () => {
       served.child.stdin?.end()
       await peer.close()
     }
-    expect(await served.closed).toBe(0)
+    expect(await served.closed, stopReport(served)).toBe(0)
   }, 300_000)
 
   it('refuses a body larger than the cap both profiles share, before any worker sees it', async () => {
@@ -1253,6 +1257,6 @@ describe('N workers under one daemon', () => {
     })
     expect(answer, `${out} :: port=${String(port)} :: ${served.stderr.join(' | ')}`).toBe(413)
     served.child.stdin?.end()
-    expect(await served.closed).toBe(0)
+    expect(await served.closed, stopReport(served)).toBe(0)
   }, 240_000)
 })

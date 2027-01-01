@@ -1,5 +1,5 @@
 // The declaration of a held capability lives and dies with its holding: four states, three events.
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GovernanceCollectionMember } from '@omne-harness/governance-local'
 import { inProcessPrincipalAuthority } from '@omne-harness/identity'
 import { tenantCodec } from '@omne-harness/legal-identity'
@@ -159,6 +159,7 @@ function world(
         failures.set(command.operationId, forced)
         return forced
       }
+      if (forced === 'lost') return { kind: 'unknown' }
       const known = operations.get(command.operationId)
       const made =
         known ??
@@ -600,6 +601,95 @@ describe('the stored values of a held capability are brought onto its current de
       'warn:the stored settings of probe:beta could not be brought onto its current definition',
     ])
     expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
+  })
+})
+
+describe('a reconciliation that did not come to its end', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+  afterEach(() => void vi.useRealTimers())
+  const adoptions = (w: ReturnType<typeof world>) =>
+    w.take().filter(call => call.startsWith('adopt')).length
+  /** An open tenant that comes to hold alpha while this goes wrong. */
+  async function failing(wrong: (w: ReturnType<typeof world>) => void) {
+    const w = world()
+    await w.opened()
+    w.hold([held('alpha')])
+    wrong(w)
+    await w.changed()
+    w.take()
+    return w
+  }
+  const passed = async (w: ReturnType<typeof world>, ms: number) => {
+    await vi.advanceTimersByTimeAsync(ms)
+    await w.capabilities.settled()
+  }
+
+  it.each([
+    [
+      'its adoption did not happen',
+      (w: ReturnType<typeof world>) => w.answers.adopt.push('unavailable'),
+    ],
+    [
+      'a registration is not known',
+      (w: ReturnType<typeof world>) => w.answers.contribute.push('unknown'),
+    ],
+    [
+      'a registration is not known, of which the catalog has no lease',
+      (w: ReturnType<typeof world>) => w.answers.contribute.push('lost'),
+    ],
+  ])('is tried again when %s, with nothing changed and nobody asking', async (_why, wrong) => {
+    const w = await failing(wrong)
+    expect(w.declaredNames()).toEqual([])
+    await passed(w, 1_000)
+    expect(w.declaredNames()).toEqual(['probe.alpha'])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('is tried again when what the tenant holds could not be read', async () => {
+    const w = await failing(each => each.hold('unreadable'))
+    w.hold([held('alpha')])
+    await passed(w, 1_000)
+    expect(w.declaredNames()).toEqual(['probe.alpha'])
+    const reader = world()
+    reader.hold('unreadable')
+    await reader.capabilities.follow()
+    reader.hold([held('alpha')])
+    await passed(reader, 1_000)
+    expect(reader.declaredNames()).toEqual(['probe.alpha'])
+  })
+
+  it('while it keeps failing the pauses grow to a bound, a change meanwhile is judged at once, and an end starts the pauses anew', async () => {
+    const w = await failing(each =>
+      each.answers.adopt.push(...Array.from({ length: 30 }, () => 'unavailable')),
+    )
+    await passed(w, 1_000)
+    expect(adoptions(w)).toBe(1)
+    await passed(w, 4_999)
+    expect(adoptions(w)).toBe(0)
+    await passed(w, 1)
+    expect(adoptions(w)).toBe(1)
+    for (let round = 0; round < 10; round += 1) await passed(w, 30_000)
+    expect(adoptions(w)).toBe(10)
+    await w.changed()
+    expect(adoptions(w)).toBe(1)
+    await passed(w, 29_999)
+    expect(adoptions(w)).toBe(0)
+    w.answers.adopt.length = 0
+    await passed(w, 1)
+    expect(w.declaredNames()).toEqual(['probe.alpha'])
+    w.hold([held('alpha'), held('beta')])
+    w.answers.adopt.push('unavailable')
+    await w.changed()
+    await passed(w, 1_000)
+    expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
+  })
+
+  it('is not tried again after closing', async () => {
+    const w = await failing(each => each.answers.adopt.push('unavailable'))
+    w.capabilities.close()
+    await passed(w, 600_000)
+    expect(w.take()).toEqual([])
+    expect(vi.getTimerCount()).toBe(0)
   })
 })
 

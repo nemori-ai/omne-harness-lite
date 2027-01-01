@@ -95,6 +95,8 @@ function processOf(name: string, world: ReturnType<typeof daemon>, holdsSession:
       lookup: () => Promise.resolve(succeed({ kind: 'found', state: 's' })),
     },
     commands: { control: () => Promise.resolve({ kind: 'committed', operation: 'op-1' }) },
+    forwarded: ({ scope }: { scope: string }) =>
+      Promise.resolve(succeed([{ reference: `${name}/${scope}` }])),
   }
   const receiver = {
     push: (input: { access: { principal: unknown }; delivery: typeof DELIVERY }) => {
@@ -165,6 +167,18 @@ describe('what the tool-runtime row puts between its runtime and the other proce
     })({ standing: () => ({ queued: 0, capacity: 1 }) } as unknown as CrossingLocal)
     expect(between).toEqual({})
     expect(standings.beat()).toEqual({})
+  })
+
+  it('asks every slot for the calls that were left under a scope; one that cannot answer leaves the whole unanswered', async () => {
+    const { world, one } = crossed()
+    const listed = () => one.between.tools!.forwarded!({ ...WORK, scope: 'scope-1' } as never)
+    expect(await listed()).toEqual(
+      succeed([{ reference: 'worker-1/scope-1' }, { reference: 'worker-2/scope-1' }]),
+    )
+    world.state.fault = 'reply-lost'
+    expect(await listed()).toMatchObject({ failure: { kind: 'unavailable' } })
+    one.standings.heard([ROOMY], { enabled: false, queueBound: 0 })
+    expect(await listed()).toEqual(succeed([{ reference: 'worker-1/scope-1' }]))
   })
 
   it('answers the two topics on the unit port of its process, and takes them away when the runtime goes', async () => {

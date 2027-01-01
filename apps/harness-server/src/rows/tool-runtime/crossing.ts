@@ -1,4 +1,5 @@
 import type { TenantId } from '@omne-harness/legal-identity'
+import { succeed } from '@omne-harness/operation-result'
 import type { UnitPeers } from '@omne-harness/sqlite-provider'
 import type { CrossingBetween, CrossingLocal } from '@omne-harness/tool-host-local/cordis'
 import {
@@ -65,8 +66,9 @@ function foundAmong(standings: SlotStandings, peers: UnitPeers, local: CrossingL
 const asIntended =
   (self: string, found: Where, handed: Handed): Where =>
   asked => {
-    if (asked.op !== 'invoke') return found(asked)
     const slot = asked.input['slot']
+    if (asked.op === 'forwarded') return Promise.resolve(slot as string)
+    if (asked.op !== 'invoke') return found(asked)
     if (typeof slot !== 'string' || slot === '') {
       handed.unnamed += 1
       return found(asked)
@@ -82,6 +84,20 @@ const placingBy =
     const said = standings.declared(input.request.availability?.name)
     const needs = said ?? (await local.placementOf(input).catch(() => undefined))
     return standings.place(needs) ?? self
+  }
+
+type Forwarded = NonNullable<CrossingLocal['tools']['forwarded']>
+
+/** Every slot is asked for the calls it keeps; one that does not answer leaves the whole unanswered. */
+const forwardedOnSlots =
+  (self: string, standings: SlotStandings, onSlot: Forwarded): Forwarded =>
+  async input => {
+    const others = standings.placing() ? standings.others().map(each => each.slot) : []
+    const answers = await Promise.all(
+      [self, ...others].map(slot => onSlot({ ...input, slot } as typeof input)),
+    )
+    const failed = answers.find(answer => 'failure' in answer)
+    return failed ?? succeed(answers.flatMap(answer => ('ok' in answer ? answer.ok : [])))
   }
 
 /** In a worker of a daemon: calls reach the slot their intent names, and results the process that holds their session. */
@@ -104,9 +120,11 @@ export function toolCrossing(deps: ToolCrossingDeps): (local: CrossingLocal) => 
       ),
     ]
     const where = asIntended(self, foundAmong(standings, peers, local), handed)
+    const crossed = crossingTools({ self, sessionOf, where, ask }, local.tools)
     return {
       tools: {
-        ...crossingTools({ self, sessionOf, where, ask }, local.tools),
+        ...crossed,
+        forwarded: forwardedOnSlots(self, standings, crossed.forwarded),
         placing: placingBy(self, standings, local),
       },
       receiver: (_consumer, registered) =>

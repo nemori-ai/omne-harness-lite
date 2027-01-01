@@ -28,6 +28,8 @@ export type RequestDrainInput = Readonly<{
   retryDelaysMs: readonly number[]
 }>
 
+const UNKNOWN: Settled = Object.freeze({ outcome: 'unknown' as const })
+
 function delayAfter(delaysMs: readonly number[], failures: number): number {
   return delaysMs[Math.min(failures, delaysMs.length) - 1] ?? 0
 }
@@ -36,7 +38,8 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
   const { journal, limit, retryDelaysMs } = input
   let queue = restore(journal.pending)
   let stopped = false
-  const landing = new Set<QueuedRequest>()
+  /** On their way into the journal, or into the session: how each of them ends is not known yet. */
+  const underway = new Set<QueuedRequest>()
   const waiters = new Map<QueuedRequest, ((answer: Settled) => void)[]>()
   const draining = new Set<string>()
   const timers = new Map<ReturnType<typeof setTimeout>, () => void>()
@@ -47,10 +50,14 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
     })
   }
 
-  function settle(request: QueuedRequest, answer: Settled): void {
-    queue = leave(queue, request.tenant, request.session, request.acceptId)
+  function answerWaiters(request: QueuedRequest, answer: Settled): void {
     for (const resolve of waiters.get(request) ?? []) resolve(answer)
     waiters.delete(request)
+  }
+
+  function settle(request: QueuedRequest, answer: Settled): void {
+    queue = leave(queue, request.tenant, request.session, request.acceptId)
+    answerWaiters(request, answer)
   }
 
   function pause(delayMs: number): Promise<void> {
@@ -69,13 +76,20 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
     let failures = 0
     for (;;) {
       const head = headOf(queue, tenant, session)
-      if (stopped || head === undefined || landing.has(head)) break
+      if (stopped || head === undefined || underway.has(head)) break
+      underway.add(head)
       const admitted = await commitCall(() => input.admit(head))
       if (admitted !== 'unknown' && admitted.kind === 'settled') {
         await journal.append({ kind: 'left', tenant, session, acceptId: head.acceptId })
+        underway.delete(head)
         settle(head, admitted.answer)
         failures = 0
         continue
+      }
+      underway.delete(head)
+      if (stopped) {
+        answerWaiters(head, UNKNOWN)
+        break
       }
       failures += 1
       await pause(delayAfter(retryDelaysMs, failures))
@@ -94,7 +108,10 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
 
   return {
     async enqueue(candidate) {
-      if (stopped) return UNAVAILABLE
+      if (stopped) {
+        const { tenant, session, acceptId } = candidate
+        return isQueued(queue, tenant, session, acceptId) ? UNKNOWN : UNAVAILABLE
+      }
       const decided = enqueue(queue, candidate, limit)
       if (decided.kind === 'limited')
         return { outcome: 'limited', body: { resource: 'pending-inputs', limit } }
@@ -103,14 +120,12 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
       const answer = settled(request)
       if (decided.kind === 'same') return answer
       queue = decided.queue
-      landing.add(request)
+      underway.add(request)
       const durable = await journal.append({ kind: 'enqueued', ...request })
-      landing.delete(request)
-      if (durable) push(request.tenant, request.session)
-      else {
-        settle(request, UNAVAILABLE)
-        push(request.tenant, request.session)
-      }
+      underway.delete(request)
+      if (!durable) settle(request, UNAVAILABLE)
+      else if (stopped) answerWaiters(request, UNKNOWN)
+      push(request.tenant, request.session)
       return answer
     },
     isQueued: (tenant, session, acceptId) => isQueued(queue, tenant, session, acceptId),
@@ -118,6 +133,8 @@ export function createRequestDrain(input: RequestDrainInput): RequestDrain {
       stopped = true
       for (const done of Array.from(timers.values())) done()
       timers.clear()
+      for (const request of Array.from(waiters.keys()))
+        if (!underway.has(request)) answerWaiters(request, UNKNOWN)
     },
   }
 }

@@ -46,6 +46,7 @@ export abstract class GoalReconcilingService extends Service implements GoalReco
     super(ctx, GoalReconcilingService.provide)
   }
   abstract readonly reconcile: GoalReconciling['reconcile']
+  abstract readonly look: GoalReconciling['look']
 }
 export const goalReconcilingKey = GoalReconcilingService.provide
 

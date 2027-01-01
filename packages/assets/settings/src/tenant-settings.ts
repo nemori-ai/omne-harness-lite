@@ -54,6 +54,7 @@ export type PermissionEffective =
   | Readonly<{ kind: 'value'; value: string; source: 'default' | 'organization' | 'tenant' }>
   | Readonly<{ kind: 'prohibited'; by: 'organization' | 'tenant' }>
   | Readonly<{ kind: 'empty-bound' }>
+  | Readonly<{ kind: 'undeclared' }>
 export type PermissionItemView = Readonly<{
   /** A permission row is presented by its permission, not by the stored setting item. */
   title: string
@@ -170,7 +171,7 @@ export type TenantSettingsCatalog = SettingsReadPort<TenantId> &
     heldTarget(tenant: TenantId, asset: TenantSettingsAssetRef): Promise<AssetTarget | undefined>
   }>
 export interface TenantSettingsPermissions {
-  kindOf(input: Readonly<{ view: SettingsTargetView; itemId: string }>): 'permission' | 'ordinary'
+  declared(input: Readonly<{ view: SettingsTargetView; itemId: string }>): boolean
   view(
     input: Readonly<{ tenant: TenantId; view: SettingsTargetView; itemId: string }>,
   ): Promise<PermissionItemView | 'unavailable'>
@@ -341,6 +342,8 @@ function ownValueOf(view: SettingsTargetView, itemId: string): SettingPresence |
     ?.values.find(value => value.itemId === itemId)?.value
 }
 
+const isPermission = (item: SettingItem): boolean => item.category === 'governance'
+
 /** The source a change of this item goes to: an item given up is cleared, never set. */
 const sourceFor = ({ view, item }: Entry, action: 'set' | 'clear') =>
   action === 'set' && item.presentation.retired !== undefined ? undefined : writable(view, action)
@@ -508,13 +511,13 @@ type Planned =
 function plan(
   permissions: TenantSettingsPermissions,
   entry: Entry,
-  isPermission: boolean,
   { value, target: aimed }: Parsed,
 ): Planned {
   const target = { view: entry.view, itemId: entry.item.id }
-  if (aimed !== undefined && !isPermission) return { kind: 'invalid' }
+  const permission = isPermission(entry.item)
+  if (aimed !== undefined && !permission) return { kind: 'invalid' }
   if (value === null) {
-    if (!isPermission) return { kind: 'planned', action: { kind: 'clear' }, pick: null }
+    if (!permission) return { kind: 'planned', action: { kind: 'clear' }, pick: null }
     const cleared = permissions.cleared({
       ...target,
       ...(aimed === undefined ? {} : { target: aimed }),
@@ -526,7 +529,7 @@ function plan(
       pick: null,
     }
   }
-  if (isPermission) {
+  if (permission) {
     if (value.kind !== 'permission') return { kind: 'invalid' }
     const { pick, target: aimedPick } = value
     const composed = permissions.compose({
@@ -645,8 +648,7 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
         official: 'unreadable',
         editable: { kind: 'no', reason: 'not-a-source' },
       }
-    if (permissions.kindOf({ view, itemId: item.id }) === 'permission')
-      return permissionViewOf(tenant, entry, head, declaration)
+    if (isPermission(item)) return permissionViewOf(tenant, entry, head, declaration)
     return ordinaryViewOf(entry, head, declaration)
   }
 
@@ -671,13 +673,13 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
     parsed: Parsed,
   ): Prepared {
     if (entry.item.sensitivity === 'secret') return { kind: 'not-writable', reason: 'not-a-source' }
-    const sourceId = sourceFor(entry, action)
+    const asked = { view: entry.view, itemId: entry.item.id }
+    const undeclared = isPermission(entry.item) && !permissions.declared(asked)
+    const sourceId = undeclared ? undefined : sourceFor(entry, action)
     if (sourceId === undefined) return { kind: 'not-writable', reason: 'not-a-source' }
     if (entry.resolution.lockedBy !== null && entry.resolution.lockedBy !== sourceId)
       return { kind: 'not-writable', reason: 'locked' }
-    const isPermission =
-      permissions.kindOf({ view: entry.view, itemId: entry.item.id }) === 'permission'
-    const planned = plan(permissions, entry, isPermission, parsed)
+    const planned = plan(permissions, entry, parsed)
     if (planned.kind === 'invalid') return planned
     const command: SettingsChange = {
       protocol: 'settings/1',

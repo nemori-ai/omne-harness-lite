@@ -79,16 +79,8 @@ export async function inWorkspace(
   body: Body,
   options: Partial<ReleaseTreeOptions> = {},
 ): Promise<void> {
-  expect(await workspaceExit(body, options)).toBe(0)
-}
-
-/** The same, giving the exit code of the server for a case whose subject is not how the server stops. */
-export async function workspaceExit(
-  body: Body,
-  options: Partial<ReleaseTreeOptions> = {},
-): Promise<number | undefined> {
   const project = realpathSync(mkdtempSync(join(tmpdir(), 'self-extension-')))
-  return onReleaseTree(
+  const exit = await onReleaseTree(
     { script: plannedModel, permission: 'bypass-permissions', ...options },
     async tree => {
       const { workspace, instance } = (await cliOk(tree, ['workspace', 'register', project])).body
@@ -106,6 +98,7 @@ export async function workspaceExit(
       await body((...steps) => send(session, ...steps), tree, project, session)
     },
   )
+  expect(exit).toBe(0)
 }
 
 /** A tool that counts words, as an agent would write it: tool.json and the script beside it. */

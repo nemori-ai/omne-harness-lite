@@ -104,7 +104,7 @@ export function createTenantPicks(ports: TenantPickPorts): TenantPicks {
     async write(input) {
       const found = await described(input)
       if (found === 'unavailable') return found
-      if (found === undefined) return 'not-writable'
+      if (found === undefined || found.view.effective.kind === 'undeclared') return 'not-writable'
       const { binding, picks } = found.located
       const { asked } = input
       if (

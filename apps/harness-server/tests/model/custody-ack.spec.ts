@@ -29,6 +29,28 @@ it('acknowledges the saved result through the durable record, gives the share ba
   expect(w.records.handoffs).toHaveLength(2)
 }, 30_000)
 
+it('gives the share back for a result a cancelled Run received, though its execution had settled before the ACK came through', async () => {
+  const w = await custodyWorld(['first'], false)
+  worlds.push(w)
+  await w.cancel()
+  expect(await w.admit('first')).toHaveProperty('ok')
+  await until(
+    () => pushRecord(w.records, w.access, 'first')?.result?.standing.status === 'saved',
+    'the reply that came after the cancel, saved',
+  )
+  await until(() => w.records.handoffs.length > 0, 'the ACK attempt')
+  await w.settle()
+  expect(await custodyOf(w.records, w.access, 'first')).toEqual({ kind: 'producer' })
+  expect(await w.admit('second')).toMatchObject(SHARE_FULL)
+
+  w.custody.open = true
+  await until(
+    async () => (await custodyOf(w.records, w.access, 'first')).kind === 'acknowledged',
+    'the ACK, of an execution that has settled',
+  )
+  expect(await w.admit('second')).toHaveProperty('ok')
+}, 30_000)
+
 it('acknowledges after the tree is reloaded on the same storage, from the record the Journal reads back', async () => {
   const w = await custodyWorld(['first', 'second'], false)
   worlds.push(w)

@@ -67,7 +67,7 @@ it('returns within the attempt budget, closes its attachment, and drains a late 
   await new Promise<void>(resolve => setImmediate(resolve))
   expect(drained).toBe(false)
   delayed.resolve({ kind: 'commit-unknown', reference: f.reference })
-  await expect(closing).resolves.toMatchObject({ pending: 0 })
+  await expect(closing).resolves.toEqual({ pending: 0, unknown: 1 })
   expect(invoked).toBe(1)
 })
 it('aborting during accepted target preparation ends only the author wait and drains the original work', async () => {
@@ -115,7 +115,7 @@ it('aborting during accepted target preparation ends only the author wait and dr
   await new Promise<void>(resolve => setImmediate(resolve))
   expect(drained).toBe(false)
   gate.resolve()
-  await closing
+  expect(await closing).toEqual({ pending: 0, unknown: 1 })
   expect(invoked).toBe(1)
 })
 it('reads the current catalog and returns a command-tool overview without asking for command usage', async () => {
@@ -293,7 +293,7 @@ it('keeps a timed-out invocation lookup pending at the same target reference wit
 })
 
 it.each(['execute', 'forwarding-read'] as const)(
-  'drains a late definite failure from %s while retaining its externally issued unknown parent reference',
+  'drains a late definite failure from %s and leaves nothing unknown: no target was handed over',
   async operation => {
     const f = await forwardingFixture()
     const gate = Promise.withResolvers<void>()
@@ -339,7 +339,11 @@ it.each(['execute', 'forwarding-read'] as const)(
           content: [
             {
               kind: 'text',
-              text: JSON.stringify({ kind: 'association-unknown', parent: f.reference }),
+              text: JSON.stringify({
+                kind: 'association-unknown',
+                parent: f.reference,
+                note: 'Whether the target was taken cannot be told now. Read this slot again before you call it again.',
+              }),
             },
           ],
         })
@@ -352,10 +356,10 @@ it.each(['execute', 'forwarding-read'] as const)(
       await new Promise<void>(resolve => setImmediate(resolve))
       expect(drained).toBe(false)
       gate.resolve()
-      expect(await closing).toEqual({ pending: 0, unknown: 1 })
+      expect(await closing).toEqual({ pending: 0, unknown: 0 })
       expect(invoked).toBe(0)
       expect(await f.source.forwarding.lookup({ ...f.parent, reference: f.reference })).toEqual({
-        ok: { kind: 'unresolved' },
+        ok: { kind: 'unresolved', ended: true },
       })
     } finally {
       gate.resolve()
@@ -413,6 +417,51 @@ it.each([
     expect(looks).toBeGreaterThan(kind === 'completed' ? 2 : 1)
     // Only a result brought back lets the parent release its copy; a pending one keeps it for read_result.
     expect(presented).toBe(kind === 'completed' ? 1 : 0)
+    await attached.finish('returned')
+    await provider.close()
+  },
+)
+
+// A look that cannot be made says nothing of the target; only a definite refusal does.
+it.each([
+  ['cannot be made at first', { kind: 'unavailable', dependency: 'd' }, 2, 'untold', 'completed'],
+  ['cannot be made at all', { kind: 'unavailable', dependency: 'd' }, 1_000, 'untold', 'pending'],
+  ['cannot be made at all, saved', { kind: 'unavailable' }, 1_000, 'received', 'pending'],
+  ['is refused', { kind: 'denied', action: 'lookup' }, 1_000, 'untold', 'rejected'],
+] as const)(
+  'a look at an accepted target that %s: the parent goes on waiting, and only a definite refusal is answered as one',
+  async (_, failure, times, left, kind) => {
+    const f = await forwardingFixture()
+    let looks = 0
+    let undecided = 0
+    const provider = createLocalToolForwarding({
+      attemptMs: 60,
+      runtime: () => ({
+        queries: {
+          lookup: async () =>
+            (looks += 1) > times
+              ? succeed({ kind: 'found', state: f.call.state })
+              : { failure: { diagnostic: 'offline', ...failure } },
+        },
+      }),
+      catalog: () => undefined,
+      reader: () => ({ present: async () => 'presented' }),
+      consumer: async () => fail({ kind: 'denied', action: 'unused' }),
+      prepareTarget: async () => succeed(f.target),
+      forwarding: () => ({
+        received: async () => true,
+        resume: async () => ({ kind: 'association-unknown' }),
+        invoke: async () => ({ kind: 'accepted', reference: f.reference, state: f.call.state }),
+        leave: async () => left,
+        undecided: () => {
+          undecided += 1
+        },
+      }),
+    } as never)
+    const attached = provider.bind(f.parent, scope())
+    const answer = await toolsCapabilityOf(attached.context)!.execute(f.intent)
+    expect(answer).toMatchObject(kind === 'pending' ? { kind, reason: 'waiting' } : { kind })
+    expect(undecided).toBe(kind === 'pending' ? 1 : 0)
     await attached.finish('returned')
     await provider.close()
   },

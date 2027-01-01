@@ -1,5 +1,6 @@
 import type {
   AfterExecution,
+  BrokenRound,
   Driven,
   GoalSessions,
   PortRead,
@@ -77,6 +78,16 @@ const onItsWay = (work: WorkSnapshot, input: InputId): boolean =>
   !work.handed.includes(input) &&
   !work.run.initial.includes(input)
 
+type Standing = Extract<Awaited<ReturnType<SessionCalls['work']['standing']>>, { kind: 'work' }>
+
+function lastOver({ stands, work }: Standing) {
+  const last = work.executions?.at(-1)
+  const outcome = last?.terminal?.outcome
+  if (last === undefined || stands !== 'quiet') return null
+  if (outcome !== 'failed' && outcome !== 'completed') return null
+  return { run: last.run, execution: last.execution.execution, outcome }
+}
+
 /** The session of a goal as Session gives it: whether somebody attends it, what its round is about, and the reminders a goal sends. */
 export function createGoalSessions(
   calls: SessionCalls,
@@ -94,6 +105,12 @@ export function createGoalSessions(
       if (waited >= ARRIVES_IN_MS) return false
       await wait(LOOK_EVERY_MS)
     }
+  }
+
+  async function mendedBy(at: At, run: string): Promise<PortRead<Mended | undefined>> {
+    const failure = await calls.failure({ ...at, run }).catch(() => UNAVAILABLE)
+    if (failure.kind !== 'read') return UNAVAILABLE
+    return read(MENDED_BY_A_PERSON.find(kind => kind === failure.value))
   }
 
   /** The input the round in progress is about. A round that goes on with others that handed off is about the input of the first of them. */
@@ -145,17 +162,29 @@ export function createGoalSessions(
       const now = await stand(at)
       if (now.kind === 'none') return read(PASSED)
       if (now.kind !== 'work') return UNAVAILABLE
-      const last = now.work.executions?.at(-1)
-      if (last?.execution.execution !== execution) return read(PASSED)
+      if (now.work.executions?.at(-1)?.execution.execution !== execution) return read(PASSED)
       if (now.stands === 'running') return read({ kind: 'ending' })
-      const outcome = last.terminal?.outcome
-      if (now.stands !== 'quiet' || (outcome !== 'failed' && outcome !== 'completed'))
-        return read(PASSED)
+      const last = lastOver(now)
+      if (last === null) return read(PASSED)
+      const { outcome } = last
       if (outcome === 'completed') return read({ kind: 'over', outcome })
-      const failure = await calls.failure({ ...at, run: last.run }).catch(() => UNAVAILABLE)
-      if (failure.kind !== 'read') return UNAVAILABLE
-      const broke = MENDED_BY_A_PERSON.find(kind => kind === failure.value)
-      return read({ kind: 'over', outcome, ...(broke === undefined ? {} : { broke }) })
+      const broke = await mendedBy(at, last.run)
+      if (broke.kind === 'unavailable') return broke
+      return read({ kind: 'over', outcome, ...(broke.value && { broke: broke.value }) })
+    },
+
+    async brokenRound(tenant, session): Promise<PortRead<BrokenRound | null>> {
+      const legal = legalTenantOf(tenant)
+      if (legal === undefined) return read(null)
+      const at = { tenant: legal, session: session as SessionId }
+      const now = await stand(at)
+      if (now.kind === 'none') return read(null)
+      if (now.kind !== 'work') return UNAVAILABLE
+      const last = lastOver(now)
+      if (last?.outcome !== 'failed') return read(null)
+      const broke = await mendedBy(at, last.run)
+      if (broke.kind === 'unavailable') return broke
+      return read({ execution: last.execution, ...(broke.value && { broke: broke.value }) })
     },
 
     async begins(tenant, session) {

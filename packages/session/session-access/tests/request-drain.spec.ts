@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Answer } from '../src/answers.ts'
 import type { JournalRecord, RequestJournal } from '../src/ports.ts'
-import { createRequestDrain, type RequestDrain } from '../src/request-drain.ts'
+import { createRequestDrain, type Admission, type RequestDrain } from '../src/request-drain.ts'
 import type { QueuedRequest, RequestCandidate } from '../src/request-queue.ts'
 import { createJournalDouble, type JournalDouble } from './fixtures/journal-double.ts'
 
@@ -10,6 +10,7 @@ type Step = Settled | 'retry' | 'throw' | Promise<Settled>
 
 const SUCCEEDED: Settled = { outcome: 'succeeded', body: { recovered: false } }
 const UNAVAILABLE: Settled = { outcome: 'basis-unavailable' }
+const UNKNOWN: Settled = { outcome: 'unknown' }
 const RETRY = 'retry' as const
 const DELAYS = [10, 30, 70]
 
@@ -40,7 +41,14 @@ type Rig = Readonly<{
   script(acceptId: string, ...steps: readonly Step[]): void
 }>
 
-function rig(options: { store?: JournalDouble; journal?: RequestJournal; limit?: number } = {}) {
+type RigOptions = {
+  store?: JournalDouble
+  journal?: RequestJournal
+  limit?: number
+  admit?: () => Promise<Admission>
+}
+
+function rig(options: RigOptions = {}) {
   const store = options.store ?? createJournalDouble()
   const admitted: string[] = []
   const scripts = new Map<string, Step[]>()
@@ -58,6 +66,7 @@ function rig(options: { store?: JournalDouble; journal?: RequestJournal; limit?:
       retryDelaysMs: DELAYS,
       admit: async (request: QueuedRequest) => {
         admitted.push(`${request.session}/${request.acceptId}`)
+        if (options.admit !== undefined) return options.admit()
         const step = scripts.get(request.acceptId)?.shift() ?? SUCCEEDED
         if (step === 'throw') throw new Error('admission fault')
         if (step === 'retry') return { kind: 'retry' }
@@ -348,5 +357,56 @@ describe('stopping', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(admitted).toEqual(['session-1/a', 'session-2/c'])
     expect(store.open().pending.map(request => request.acceptId)).toEqual(['b', 'c'])
+  })
+
+  it('answers unknown to every call that waits for a request it will not take again, and keeps the request', async () => {
+    const { drain, script, store } = rig()
+    script('a', ...Array.from({ length: 50 }, () => RETRY))
+    const waiting = [
+      drain.enqueue(candidate('a')),
+      drain.enqueue(candidate('a')),
+      drain.enqueue(candidate('b')),
+    ]
+    await turn()
+    drain.stop()
+    expect(await Promise.all(waiting)).toEqual([UNKNOWN, UNKNOWN, UNKNOWN])
+    expect(await drain.enqueue(candidate('a'))).toEqual(UNKNOWN)
+    expect(await drain.enqueue(candidate('c'))).toEqual(UNAVAILABLE)
+    expect(store.open().pending.map(request => request.acceptId)).toEqual(['a', 'b'])
+  })
+
+  it('answers unknown when the admission on its way ends without an outcome, and arms no timer', async () => {
+    const { drain, admitted, store } = rig({
+      admit: () => admission.answer.then(() => ({ kind: 'retry' })),
+    })
+    const admission = held()
+    const a = drain.enqueue(candidate('a'))
+    await turn()
+    drain.stop()
+    admission.release(SUCCEEDED)
+    expect(await a).toEqual(UNKNOWN)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(admitted).toEqual(['session-1/a'])
+    expect(store.open().pending.map(request => request.acceptId)).toEqual(['a'])
+  })
+
+  it('answers unknown to a request the journal took after the stop', async () => {
+    const store = createJournalDouble()
+    const inner = store.open()
+    const taken = held()
+    const journal: RequestJournal = {
+      ...inner,
+      append: async record => {
+        await taken.answer
+        return inner.append(record)
+      },
+    }
+    const { drain, admitted } = rig({ journal })
+    const a = drain.enqueue(candidate('a'))
+    drain.stop()
+    taken.release(SUCCEEDED)
+    expect(await a).toEqual(UNKNOWN)
+    expect(admitted).toEqual([])
+    expect(store.open().pending.map(request => request.acceptId)).toEqual(['a'])
   })
 })

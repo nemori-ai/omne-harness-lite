@@ -140,6 +140,17 @@ describe('list-settings', () => {
       body: { items: Object.values(VIEWS), next: '3', completeness: 'partial' },
     })
   })
+
+  it('a permission item no governance declaration interprets now is said to be so, with nothing let through', async () => {
+    const world = createWorld()
+    const effective = { kind: 'undeclared' } as const
+    const editable = { kind: 'no', reason: 'not-a-source' } as const
+    const view = { ...VIEWS.permission, effective, bound: null, editable }
+    world.answer({ list: { kind: 'listed', items: [view], next: null, completeness: 'complete' } })
+    expect(wire('list-settings', await call(world, 'list-settings', ALICE))).toMatchObject({
+      body: { items: [{ ...view, effective: { kind: 'empty-bound' }, undeclared: true }] },
+    })
+  })
 })
 
 describe('describe-setting', () => {

@@ -30,7 +30,7 @@ import type {
   ScopeReleaseDisposition,
   WorkSnapshot,
 } from './values.ts'
-import type { BackgroundCallState } from './background-calls.ts'
+import type { BackgroundCallState, ForwardedCall } from './background-calls.ts'
 import type { ControlOperationResolution, SessionModelSelection } from './control-values.ts'
 import type {
   SessionEntriesObservation,
@@ -163,6 +163,9 @@ export interface SessionCallStates {
       producer: Extract<ProducerRef, { kind: 'tool' }>
     }>,
   ): Reply<BackgroundCallState>
+  forwarded(
+    input: Readonly<{ tenant: TenantId; session: SessionId; scope: string }>,
+  ): Reply<readonly ForwardedCall[]>
 }
 export interface ScopeReleasePort {
   release(

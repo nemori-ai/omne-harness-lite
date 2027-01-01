@@ -7,7 +7,7 @@ describe('identity end to end over real processes', () => {
     const record = await runIdentityFlow()
     expect(record.aborted).toBeUndefined()
     expect(new Set(record.steps.map(entry => entry.step))).toEqual(
-      new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]),
+      new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]),
     )
     expect(record.runs).toHaveLength(2)
     expect(

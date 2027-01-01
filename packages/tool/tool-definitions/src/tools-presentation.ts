@@ -151,7 +151,7 @@ function pendingNote({ reason, told }: Extract<ToolsExecuteAnswer, { kind: 'pend
     : 'Ending observation does not stop the target.'
 }
 
-type Unfinished = Exclude<ToolsExecuteAnswer, { kind: 'completed' | 'rejected' }>
+type Unfinished = Extract<ToolsExecuteAnswer, { kind: 'pending' | 'association-unknown' }>
 export function presentUnfinished(answer: Unfinished): ToolResult<ToolMessageContentBlock> {
   switch (answer.kind) {
     case 'association-unknown':
@@ -163,7 +163,7 @@ export function presentUnfinished(answer: Unfinished): ToolResult<ToolMessageCon
             command: 'read_result',
             params: { kind: 'forwarding', reference: answer.parent, after: null },
           },
-          note: 'The original target association is not confirmed. Recover this slot; do not execute a replacement.',
+          note: 'Whether the target was taken cannot be told now. Recover this slot: the read says whether it goes on or did not run. Do not execute a replacement before that.',
         }),
       )
     case 'pending':

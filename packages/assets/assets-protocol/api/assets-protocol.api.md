@@ -1261,6 +1261,13 @@ declare const settingView: {
                         ];
                     };
                 };
+                readonly undeclared: {
+                    readonly rule: {
+                        readonly kind: 'boolean';
+                    };
+                    readonly optional: true;
+                    readonly since: 20;
+                };
                 readonly bound: {
                     rule: {
                         readonly kind: 'one-of';
@@ -3719,6 +3726,7 @@ export declare const assetsProtocol: {
                             readonly pick: string;
                             readonly target: string;
                         }[];
+                        readonly undeclared?: boolean;
                     } | {
                         readonly declaration: {
                             readonly appliesAt: string;
@@ -3901,6 +3909,7 @@ export declare const assetsProtocol: {
                             readonly pick: string;
                             readonly target: string;
                         }[];
+                        readonly undeclared?: boolean;
                     } | {
                         readonly declaration: {
                             readonly appliesAt: string;

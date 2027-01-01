@@ -14,6 +14,7 @@ import {
   decodeInputId,
   type AcceptedInput,
   type AgentExecutionId,
+  type AgentJournal,
   type AgentLoopJournal,
   type DurableEvidence,
   type LoopJournalOpen,
@@ -82,6 +83,7 @@ import {
   operationId,
   ordinaryInput,
 } from '@omne-harness/session-contract/testing'
+import { sessionExecutionStatusKey } from '@omne-harness/session-adapters/cordis'
 import { sessionTransactionsKey } from '@omne-harness/session-cordis-contract/cordis'
 import { openLoopWhenLocated } from '../support/open-loop.ts'
 import { agentCustodyOf, createModelEvidence } from '../../src/model/evidence.ts'
@@ -92,6 +94,7 @@ import {
 } from '../../src/rows/agent-journal/index.ts'
 import { sessionStorageRow } from '../../src/rows/session-storage/index.ts'
 import { storageRow } from '../../src/rows/storage/index.ts'
+import { endCancelled, requestCancel } from '../rows/agent-journal/cancel-scene.ts'
 import { declared, loadTree, makeBase, type LoadedTree } from '../rows/session-fixtures/tree.ts'
 import { accessPolicyRow, providerConfig } from '../rows/storage/fixtures/tree.ts'
 
@@ -162,6 +165,19 @@ const ENDING = { kind: 'completed', reason: 'limit', truncation: 'output-budget'
 const callOf = (name: string): ModelCallId => must(decodeModelCallId(`mcall_${name}`))
 const modelOp = (name: string) => must(decodeModelOperationId(`mop_${name}`))
 const agentOp = (text: string) => must(decodeAgentOperationId(text))
+
+function expectSettled(read: Outcome<unknown, Readonly<{ kind: string }>>) {
+  if ('ok' in read || read.failure.kind !== 'terminal')
+    throw new Error('fixture: the execution has not settled')
+}
+
+/** The Run ends without taking the result of a call; it stays received. */
+const resultLeft = (_name: string, index: number): LoopRecordEntry => ({
+  kind: 'custody',
+  call: index + 1,
+  action: null,
+  why: 'cancel',
+})
 
 const DEFINITION = { owner: 'test', name: 'definition', revision: '1', digest: 'test:definition' }
 const PROVIDER = { owner: 'test', name: 'message-handoff', revision: '1', digest: 'test:handoff' }
@@ -738,6 +754,12 @@ export async function custodyWorld(names: readonly string[], open = true) {
   const execution = await openRun(t, access)
   await waitOn(t, access, execution, names)
   let host = await modelHost(t.tree.root, t, records, access.tenant)
+  const run = async () => {
+    const loops = t.service<AgentLoopJournal<string>>(agentLoopJournalKey)
+    const { executionAttachment } = ok(await loops.loadLoop({ ...access, execution }))
+    if (executionAttachment === null) throw new Error('fixture: attached')
+    return { access, execution, authority: executionAttachment }
+  }
   return {
     access,
     execution,
@@ -794,6 +816,22 @@ export async function custodyWorld(names: readonly string[], open = true) {
       })
     },
     tree: (): LoadedTree => t.tree,
+    /** The person cancels the Run; the calls it has out go on. */
+    async cancel() {
+      ok(await requestCancel(t.service<AgentJournal<string>>(agentJournalKey), await run()))
+    },
+    /** The cancelled Run ends, and the Session takes all it told: the Journal then drops what the execution received. */
+    async settle() {
+      const journal = t.service<AgentJournal<string>>(agentJournalKey)
+      const loops = t.service<AgentLoopJournal<string>>(agentLoopJournalKey)
+      ok(await endCancelled(loops, await run(), access, undefined, names.map(resultLeft)))
+      const at = { ...access, execution }
+      const status = t.service<Context[typeof sessionExecutionStatusKey]>(sessionExecutionStatusKey)
+      const { emittedThrough: through } = ok(await status.read(at)).output
+      if (through === null) throw new Error('fixture: a Run that ended told so')
+      ok(await journal.acknowledge({ ...at, operation: agentOp('taken'), through, receipt: null }))
+      expectSettled(await loops.loadLoop(at))
+    },
     async reload(openAfter: boolean) {
       await host.stop()
       await t.tree.dispose()

@@ -1247,4 +1247,34 @@ describe('the backgrounded calls of a session and a background control', () => {
     expect(controlRoutes(await c.s.read(), answer.progress)).toEqual({ agent: false, direct: [] })
     expect(succeeded(await backgroundOf(c, 'bg'), 'recall').progress).toEqual(answer.progress)
   })
+
+  it.each(['before', 'after'] as const)(
+    'undoing an archive gives back none of what it took in: an outcome whose placeholder came %s it is only kept (SW-I14)',
+    async placeholder => {
+      const c = await bound()
+      const place = async () =>
+        succeeded(await commitEntries(c, observation(c, 'p', 0, [[backgrounded]])), 'placeholder')
+      const control = async (kind: 'archive' | 'unarchive') =>
+        succeeded(
+          await c.s.commit({
+            kind: 'control',
+            input: { ...c.s.base, operation: operationId(kind), intent: { kind } },
+          }),
+          kind,
+        )
+      if (placeholder === 'before') await place()
+      await control('archive')
+      if (placeholder === 'after') await place()
+      await control('unarchive')
+      expect(judgeBackgroundOutcome(await c.s.read(), c.consumption)).toEqual({
+        kind: 'kept',
+        reason: 'archived',
+      })
+      succeeded(await commitEntries(c, observation(c, 'r', 1, [[execution, outcome()]])), 'outcome')
+      const after = await c.s.read()
+      expect(after.lifecycle).toBe('dormant')
+      expect(after.pending).toEqual([])
+      expect(after.backgroundCalls).toMatchObject([{ settled: 'kept' }])
+    },
+  )
 })

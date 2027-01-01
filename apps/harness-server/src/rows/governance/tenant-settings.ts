@@ -85,7 +85,7 @@ export function prepareTenantGovernanceWithSettings(
   const governance = prepareTenantGovernance({
     ...options,
     settings: createSessionPermissionSettingsResolver({
-      read: readSettings,
+      declarations: () => options.permissionDeclarations?.() ?? [],
       async organizationSource(input) {
         return organizationSettingsSource(input)
       },

@@ -198,7 +198,7 @@ it.each([
   },
 )
 
-const RELEASE_READ_IDLE_MS = 32_000
+const RELEASE_READ_IDLE_MS = 37_000
 
 it('takes up the same read, still open, at the first wakeup after a page the store could not give', async () => {
   const { w, scripted } = await started({ answer: TWO_PAGES, readIdleMs: RELEASE_READ_IDLE_MS })

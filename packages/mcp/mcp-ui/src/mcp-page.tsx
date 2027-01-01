@@ -232,7 +232,7 @@ function Endpoint({
     endpoint.rows.map(row => row.view.revision).join(' '),
   )
   const ending = useEnding(reach.status, reach.tenant, endpoint.name, state, reread)
-  const permission = endpoint.rows.filter(isPermission)
+  const permission = endpoint.rows.filter(row => isPermission(row) && !row.view.undeclared)
   const editable = asset !== undefined && asset.row.origin !== 'official'
   return (
     <section className="mcp-endpoint" aria-label={endpoint.name} {...mcpEndpoint.props}>

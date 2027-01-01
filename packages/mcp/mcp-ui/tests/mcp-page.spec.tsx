@@ -127,6 +127,15 @@ it('M5 one block per endpoint: every item, the call permission first, is the def
   expect(screen.queryByText(EMPTY)).toBeNull()
 })
 
+it('M5b a call permission no governance declaration interprets now has no place on the page', () => {
+  const view = { ...permissionRow().view, undeclared: true }
+  const rows = [permissionRow({ view }), otherRow('target', 'ordinary')]
+  const fake = fakeGovernance(readOf(endpoint('context7', rows)))
+  render(<McpPage governance={fake.governance} tenant={TENANT} status={null} />)
+  expect(document.querySelector('[data-omne-part="mcp.endpoint.permission"]')).toBeNull()
+  expect(document.querySelectorAll('[data-default-row]')).toHaveLength(1)
+})
+
 const withAsset = (
   asset: Partial<{ enabled: boolean; origin: 'customized' | 'official' }>,
   action: McpAssetAction = { kind: 'none' },
