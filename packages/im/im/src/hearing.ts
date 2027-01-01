@@ -3,6 +3,8 @@ import {
   placeKey,
   threadKey,
   topicKey,
+  type Dispatch,
+  type Exchange,
   type Heard,
   type StopReason,
   stepOf,
@@ -24,6 +26,13 @@ export type HeardOn = Readonly<{
   boundAs: string | null
   says(person: string, text: string): void
 }>
+type Speaking = Readonly<{
+  who: Readonly<{ platform: string; account: string }> | null
+  word: OtherThanWords | null
+  isThem: boolean
+}>
+const NOBODY: Speaking = { who: null, word: null, isThem: false }
+const isOurs = ({ from }: Heard, self: string): boolean => from.id === self || from.kind === 'bot'
 type Judged = Readonly<{ command: WriteCommand; says?: string | null }>
 
 /** What the person themselves hears back where there is nothing for the assistant to do with their words. */
@@ -68,40 +77,77 @@ export function createHearing(deps: Deps, register: Register) {
     throw new NotTaken()
   }
 
+  /** Whose words they are, and what else than words they may be. */
+  async function speakerOf(
+    tenant: string,
+    { use, boundAs }: HeardOn,
+    heard: Heard,
+    isFound: boolean,
+  ): Promise<Speaking> {
+    if (boundAs === null) return NOBODY
+    const who = { platform: boundAs, account: heard.from.id }
+    const word = heldOf(await person.readsAs(tenant, use.account, heard))
+    // Who speaks is asked only where it decides something: a word of a group that nobody here heeds costs no look.
+    const isHeeded = isFound || heard.place.kind === 'private' || heard.addressed === 'yes'
+    const isThem = word !== 'spilt' && isHeeded && heldOf(await person.isThem(tenant, who))
+    return { who, word, isThem }
+  }
+
+  /** The talk it belongs to as it stands, and as it would begin where there is none. */
+  async function talkOf(
+    tenant: string,
+    use: AccountInUse,
+    heard: Heard,
+    { found, isThem, key }: Readonly<{ found: Exchange | null; isThem: boolean; key: string }>,
+  ): Promise<Readonly<{ exchange: Exchange | null; at: Exchange }>> {
+    const hasTopics = providers.of(tenant, use.platform)?.about.topics === true
+    if (!isThem && beginsThread(heard, hasTopics, found)) {
+      const own = { ...heard, topic: ownIn(heard) }
+      return { exchange: null, at: opened(threadKey(use.account, own, null), use.account, own) }
+    }
+    const exchange = found && (await renewed(talks, tenant, found))
+    return { exchange, at: exchange ?? opened(key, use.account, heard) }
+  }
+
+  async function does(
+    tenant: string,
+    dispatch: Exclude<Dispatch, { kind: 'ignore' | 'binding' | 'card' }>,
+    { at, heard, aside }: Readonly<{ at: Exchange; heard: Heard; aside: WriteCommand }>,
+    from: Readonly<{ use: AccountInUse; isThem: boolean; isLate: boolean }>,
+  ): Promise<Judged | null> {
+    if (dispatch.kind === 'change') {
+      const command = await changed(store, tenant, at, heard, from.isThem)
+      return command && { command }
+    }
+    if (from.isThem && dispatch.kind === 'tell' && dispatch.what !== 'late')
+      return { command: aside, says: SAYS[dispatch.what] }
+    const command = commandOf(dispatch, at, heard, from)
+    return command && { command }
+  }
+
   async function judged(
     tenant: string,
     { isKnown, exchange: found, quoted }: Heeded,
-    { use, self, asPerson, boundAs }: HeardOn,
+    on: HeardOn,
     heard: Heard,
     first: string,
   ): Promise<Judged | null> {
-    if (isKnown || heard.from.id === self || heard.from.kind === 'bot') return null
+    const { use } = on
     const age = Date.parse(clock.now()) - Date.parse(heard.at)
-    if (age > limits.keptMs) return null
+    if (isKnown || isOurs(heard, on.self) || age > limits.keptMs) return null
     const isLate = age > limits.lateMs
     if (found === null && (await mayAnswerUs(store, tenant, use.account, heard)))
       throw new NotTaken()
-    const who = boundAs === null ? null : { platform: boundAs, account: heard.from.id }
-    const isPrivate = heard.place.kind === 'private'
-    const aside = { word: closed(quoted ?? first, use.account, heard) }
-    const word = who === null ? null : heldOf(await person.readsAs(tenant, use.account, heard))
-    const takes = async (what: OtherThanWords) =>
-      who === null
-        ? null
-        : {
-            command: aside,
-            says: heldOf(await person.takes(tenant, what, { account: use.account, who, heard })),
-          }
+    const key = quoted ?? first
+    const aside = { word: closed(key, use.account, heard) }
+    const { who, word, isThem } = await speakerOf(tenant, on, heard, found !== null)
+    const takes = async (what: OtherThanWords): Promise<Judged | null> => {
+      if (who === null) return null
+      const where = { account: use.account, who, heard }
+      return { command: aside, says: heldOf(await person.takes(tenant, what, where)) }
+    }
     if (word === 'spilt') return takes(word)
-    // Who speaks is asked only where it decides something: a word of a group that nobody here heeds costs no look.
-    const isHeeded = found !== null || isPrivate || heard.addressed === 'yes'
-    const isThem = who !== null && isHeeded && heldOf(await person.isThem(tenant, who))
-    const hasTopics = providers.of(tenant, use.platform)?.about.topics === true
-    const isOwn = !isThem && beginsThread(heard, hasTopics, found)
-    const topic = isOwn ? ownIn(heard) : heard.topic
-    const key = isOwn ? threadKey(use.account, { ...heard, topic }, null) : (quoted ?? first)
-    const exchange = isOwn || found === null ? null : await renewed(talks, tenant, found)
-    const at = exchange ?? opened(key, use.account, { ...heard, topic })
+    const { exchange, at } = await talkOf(tenant, use, heard, { found, isThem, key })
     const brief = heldOf(await briefOf(tenant, at))
     const dispatch = dispatchOf({
       heard,
@@ -112,25 +158,11 @@ export function createHearing(deps: Deps, register: Register) {
       exchange,
       brief: brief !== null,
       gone: true,
-      asPerson,
+      asPerson: on.asPerson,
     })
-    switch (dispatch.kind) {
-      case 'ignore':
-        return null
-      case 'binding':
-      case 'card':
-        return takes(dispatch.kind)
-      case 'change': {
-        const command = await changed(store, tenant, at, heard, isThem)
-        return command && { command }
-      }
-      default: {
-        if (isThem && dispatch.kind === 'tell' && dispatch.what !== 'late')
-          return { command: aside, says: SAYS[dispatch.what] }
-        const command = commandOf(dispatch, at, heard, { use, isThem, isLate })
-        return command && { command }
-      }
-    }
+    if (dispatch.kind === 'ignore') return null
+    if (dispatch.kind === 'binding' || dispatch.kind === 'card') return takes(dispatch.kind)
+    return does(tenant, dispatch, { at, heard, aside }, { use, isThem, isLate })
   }
 
   async function removed(tenant: string, account: string, place: string): Promise<void> {

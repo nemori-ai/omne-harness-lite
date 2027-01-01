@@ -27,28 +27,30 @@ const NOTE: AccountNote = { cursor: null, marks: null, standing: null }
 const at = (account: string, id: string): string => JSON.stringify([account, id])
 const read = <T>(value: T) => Promise.resolve({ kind: 'read', value } as const)
 
-function writeTo(held: Tenant, command: WriteCommand): WriteResult {
-  const { exchanges, keys, marks, sendings, accounts, owes } = held
-  const { exchange, word, rewords, sending, forgets, account, expects } = command
-  const { brief, unbriefs, opened } = command
+/** Whether a command stands on what it was decided on. */
+function standing(
+  { exchanges, keys, marks, sendings, briefs }: Tenant,
+  { exchange, expects, sending, brief, unbriefs, word }: WriteCommand,
+): 'stale' | 'repeated' | null {
   const judged = brief ?? unbriefs
-  if (
-    exchange !== undefined &&
-    (exchanges.get(exchange.id)?.exchange.version ?? 0) !== exchange.version
-  )
-    return 'stale'
-  if (expects !== undefined && (keys.get(expects.key) ?? null) !== expects.exchange) return 'stale'
-  if (sending !== undefined && (sendings.get(sending.id)?.revision ?? 0) !== sending.revision)
-    return 'stale'
-  if (judged !== undefined && (held.briefs.get(judged.id)?.version ?? 0) !== judged.version)
-    return 'stale'
-  if (word !== undefined && marks.has(at(word.account, word.id))) return 'repeated'
+  const isMoved = [
+    exchange && (exchanges.get(exchange.id)?.exchange.version ?? 0) !== exchange.version,
+    expects && (keys.get(expects.key) ?? null) !== expects.exchange,
+    sending && (sendings.get(sending.id)?.revision ?? 0) !== sending.revision,
+    judged && (briefs.get(judged.id)?.version ?? 0) !== judged.version,
+  ].some(moved => moved === true)
+  if (isMoved) return 'stale'
+  return word !== undefined && marks.has(at(word.account, word.id)) ? 'repeated' : null
+}
+
+function putTalk(
+  { exchanges, keys, marks }: Tenant,
+  { exchange, keys: also = [], due = null, word, rewords, ours = [], forgets }: WriteCommand,
+): void {
   if (exchange !== undefined) {
-    exchanges.set(exchange.id, {
-      exchange: { ...exchange, version: exchange.version + 1 },
-      due: command.due ?? null,
-    })
-    for (const key of command.keys ?? []) keys.set(key, exchange.id)
+    const next = { ...exchange, version: exchange.version + 1 }
+    exchanges.set(exchange.id, { exchange: next, due })
+    for (const key of also) keys.set(key, exchange.id)
   }
   if (word !== undefined)
     marks.set(at(word.account, word.id), {
@@ -58,22 +60,34 @@ function writeTo(held: Tenant, command: WriteCommand): WriteResult {
     })
   if (rewords !== undefined)
     marks.set(at(rewords.account, rewords.id), { ...rewords, word: rewords, isOurs: false })
-  for (const own of command.ours ?? [])
-    marks.set(at(own.account, own.id), { ...own, word: null, isOurs: true })
-  if (forgets !== undefined)
-    for (const [key, mark] of marks)
-      if (mark.exchange === forgets.exchange && mark.word !== null && mark.word.no <= forgets.upTo)
-        marks.set(key, { ...mark, word: null })
+  for (const own of ours) marks.set(at(own.account, own.id), { ...own, word: null, isOurs: true })
+  if (forgets === undefined) return
+  for (const [key, mark] of marks)
+    if (mark.exchange === forgets.exchange && mark.word !== null && mark.word.no <= forgets.upTo)
+      marks.set(key, { ...mark, word: null })
+}
+
+function putRest(
+  { sendings, accounts, cards, briefs, opened: rooms, owes: owed }: Tenant,
+  { sending, account, card, brief, unbriefs, opened, owes = [], settled = [] }: WriteCommand,
+): void {
   if (sending !== undefined)
     sendings.set(sending.id, { ...sending, revision: sending.revision + 1 })
   if (account !== undefined)
     accounts.set(account.id, { ...NOTE, ...accounts.get(account.id), ...account.note })
-  if (command.card !== undefined) held.cards.set(command.card.mark, command.card)
-  if (brief !== undefined) held.briefs.set(brief.id, { ...brief, version: brief.version + 1 })
-  if (unbriefs !== undefined) held.briefs.delete(unbriefs.id)
-  if (opened !== undefined) held.opened.set(opened.session, opened)
-  for (const one of command.owes ?? []) if (!owes.has(one.id)) owes.set(one.id, one)
-  for (const id of command.settled ?? []) owes.delete(id)
+  if (card !== undefined) cards.set(card.mark, card)
+  if (brief !== undefined) briefs.set(brief.id, { ...brief, version: brief.version + 1 })
+  if (unbriefs !== undefined) briefs.delete(unbriefs.id)
+  if (opened !== undefined) rooms.set(opened.session, opened)
+  for (const one of owes) if (!owed.has(one.id)) owed.set(one.id, one)
+  for (const id of settled) owed.delete(id)
+}
+
+function writeTo(held: Tenant, command: WriteCommand): WriteResult {
+  const barred = standing(held, command)
+  if (barred !== null) return barred
+  putTalk(held, command)
+  putRest(held, command)
   return 'written'
 }
 
