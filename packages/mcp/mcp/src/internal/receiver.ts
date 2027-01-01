@@ -258,7 +258,7 @@ async function marked(
   }
 }
 
-/** Ends the subscription with its reason in one commit; the consumer hears of it after what came before. False when the storage did not take it. */
+/** Ends the subscription with its reason in one commit; the consumer hears of it after what came before. False when the storage did not take it: it stays owed. */
 async function ended(context: ReceiverContext, reason: TerminationReason): Promise<boolean> {
   const at = context.clock.now().toISOString()
   const done = await ask(
@@ -270,6 +270,16 @@ async function ended(context: ReceiverContext, reason: TerminationReason): Promi
     context.deliver()
   }
   return 'ok' in done
+}
+
+const restMs = (context: ReceiverContext, attempt: number): number =>
+  Math.min(250 * 2 ** attempt, context.bounds.backoffCapMs)
+
+async function ending(context: ReceiverContext, reason: TerminationReason): Promise<void> {
+  for (let attempt = 0; !(await ended(context, reason)); attempt += 1) {
+    await context.pause(restMs(context, attempt))
+    if (context.signal.aborted) return
+  }
 }
 
 type Opened = Extract<Ready, { kind: 'ready' }>
@@ -303,8 +313,7 @@ async function afterward(
 ): Promise<'stop' | 'again' | 'progressed'> {
   if (end.kind === 'stopped') return 'stop'
   if (end.kind === 'terminated') {
-    const written = await ended(context, end.reason)
-    if (!written && end.reason === 'unavailable') return 'again'
+    await ending(context, end.reason)
     if (end.reason === 'type-gone' || end.reason === 'schema-changed') await ready.refetch()
     return 'stop'
   }
@@ -334,7 +343,7 @@ export async function receive(context: ReceiverContext): Promise<void> {
     const endsAtOnce = step.kind === 'open' && context.withdrawn()
     if (endsAtOnce) continue
     attempt = next === 'progressed' ? 0 : attempt
-    await context.pause(Math.min(250 * 2 ** attempt, context.bounds.backoffCapMs))
+    await context.pause(restMs(context, attempt))
     attempt += 1
   }
 }

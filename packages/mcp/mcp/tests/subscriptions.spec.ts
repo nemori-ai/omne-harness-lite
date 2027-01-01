@@ -552,6 +552,91 @@ describe('missed events, ends and the last subscriber (C304, C305)', () => {
     },
   )
 
+  const ENDED = -32024
+  it.each([
+    [
+      'its stream says so',
+      'push',
+      'refused',
+      (made: World) => made.streams[0]?.send({ kind: 'terminated', code: ENDED, data: null }),
+    ],
+    [
+      'the type is gone',
+      'push',
+      'type-gone',
+      (made: World) => made.streams[0]?.send({ kind: 'terminated', code: -32023, data: null }),
+    ],
+    [
+      'the shape changed',
+      'push',
+      'schema-changed',
+      (made: World) => made.streams[0]?.send({ kind: 'terminated', code: -32026, data: null }),
+    ],
+    [
+      'a poll is refused',
+      'poll',
+      'refused',
+      (made: World) =>
+        made.answer({ failure: { kind: 'error-answer', code: ENDED, message: 'forbidden' } }),
+    ],
+  ] as const)(
+    'an end the peer gives is written when the storage can take it, and the peer is not asked again meanwhile: %s',
+    async (_name, delivery, reason, end) => {
+      const records = createMemoryEventRecords()
+      let refusals = 3
+      const made = eventWorld({
+        script: [
+          ...listed(typeOf('incident.created', [delivery])),
+          { listEventTypes: { events: [] } },
+        ],
+        records: {
+          ...records,
+          end: async (...given) =>
+            (refusals -= 1) >= 0 ? { failure: 'unavailable' as const } : records.end(...given),
+        },
+      })
+      opened.push(made)
+      await made.services.subscriptions.subscribe(alice, desk, created)
+      await settle()
+      const go = made.holdPauses()
+      end(made)
+      await settle()
+      // Not told yet and not received any more: what is owed is the record of the end.
+      expect(await rowOf(made)).toMatchObject({ state: 'receiving', reason: null })
+      go()
+      for (let turn = 0; turn < 4; turn += 1) await settle()
+      expect(await rowOf(made)).toMatchObject({ state: 'terminated', reason })
+      expect(refusals).toBe(-1)
+      expect(made.streams.length + made.polls.length).toBe(1)
+      expect(made.pauses.slice(-3)).toEqual([250, 500, 1000])
+    },
+  )
+
+  it('an end owed to the record goes with the last subscriber', async () => {
+    const records = createMemoryEventRecords()
+    let away = true
+    const made = eventWorld({
+      script: listed(typeOf('incident.created')),
+      records: {
+        ...records,
+        end: async (...given) =>
+          away ? { failure: 'unavailable' as const } : records.end(...given),
+      },
+    })
+    opened.push(made)
+    await made.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    const go = made.holdPauses()
+    made.streams[0]?.send({ kind: 'terminated', code: ENDED, data: null })
+    await settle()
+    expect('ok' in (await made.services.subscriptions.unsubscribe(alice, desk, created))).toBe(true)
+    away = false
+    go()
+    await settle()
+    expect(await made.records.read(KEY)).toEqual({ ok: 'absent' })
+    expect(made.streams).toHaveLength(1)
+  })
+
   it('an endpoint whose use nobody can tell for a while is received again, where it was', async () => {
     const made = arranged()
     await made.services.subscriptions.subscribe(alice, desk, created)
