@@ -78,6 +78,34 @@ describe('a workbook that was counted', () => {
     expect(made.apart).toEqual([{ at: '表!E1', kept: '9', counted: '8' }])
   })
 
+  it('takes a new value where the formula itself is another, and not where only the looks are', () => {
+    const sheet = (twice: string, style: string, values: readonly string[]) =>
+      packed('excel', {
+        'xl/workbook.xml': '<workbook><sheets><sheet name="表" r:id="s0"/></sheets></workbook>',
+        'xl/_rels/workbook.xml.rels': relations(
+          ['s0', 'worksheet', 'worksheets/sheet1.xml'],
+          ['st', 'styles', 'styles.xml'],
+        ),
+        'xl/styles.xml':
+          '<styleSheet><cellXfs><xf numFmtId="0"/><xf numFmtId="9"/></cellXfs></styleSheet>',
+        'xl/worksheets/sheet1.xml': `<worksheet><sheetData><row r="1"><c r="A1"><v>2</v></c><c r="B1"><f>${twice}</f><v>${values[0]!}</v></c><c r="C1" s="${style}"><f>A1+1</f><v>${values[1]!}</v></c><c r="D1"><f>NOW()</f><v>${values[2]!}</v></c><c r="E1"><f>1+1</f><v>${values[3]!}</v></c></row></sheetData></worksheet>`,
+      })
+    const made = counted({
+      bytes: sheet('A1*3', '1', ['4', '9', '5', '8']),
+      counted: sheet('A1*3', '1', ['6', '3', '7', '2']),
+      base: sheet('A1*2', '0', ['4', '9', '5', '7']),
+    })
+    // What a formula such as NOW() takes cannot be told, so any change may have reached it.
+    expect(made.written).toEqual([
+      { at: '表!B1', value: '6' },
+      { at: '表!D1', value: '7' },
+    ])
+    expect(made.apart).toEqual([
+      { at: '表!C1', kept: '9', counted: '3' },
+      { at: '表!E1', kept: '8', counted: '2' },
+    ])
+  })
+
   it('leaves what cannot be counted here, and says why', () => {
     const bytes = book([[{ f: 'NEWFUNCTION(1)' }, { f: '[1]Sheet1!A1', v: 5 }, { f: '1+1' }]])
     const wrong = '<c r="A1" t="e"><f>NEWFUNCTION(1)</f><v>#NAME?</v></c>'

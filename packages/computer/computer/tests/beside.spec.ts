@@ -88,7 +88,7 @@ describe('the other ways of a step that was refused', () => {
 
   it('are told where one way does not go, and nowhere else', () => {
     const [step] = STEPS[0]!
-    for (const why of ['no-quiet-way', 'unfit', 'disabled', 'opens-menu'] as const)
+    for (const why of ['no-quiet-way', 'unfit', 'disabled', 'opens-menu', 'only-by-hand'] as const)
       expect(asked(step, why, 'b', 'native', [])).toBeDefined()
     for (const why of ['secret', 'touches-person', 'for-the-person', 'stale', 'closed'] as const)
       expect(asked(step, why, 'b', 'native', [])).toBeUndefined()

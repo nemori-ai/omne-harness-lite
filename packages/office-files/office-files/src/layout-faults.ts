@@ -70,7 +70,6 @@ function linesOf(runs: readonly Run[]): readonly Run[] {
 
 const UNIT =
   /^(?:%|‰|°|[万亿千百]|[美欧日]?元|块|个|人|件|次|天|日|月|年|小时|分钟|秒|页|套|台|吨|家|份|米|公里|倍|[kKmMgG]?[gBm]\b)/u
-/** A number in two, or a number without what it counts, at the end of a line. */
 function parted(lines: readonly Run[], at: string, isRunning = false): readonly Finding[] {
   return lines.slice(1).flatMap((line, index) => {
     const before = lines[index]!

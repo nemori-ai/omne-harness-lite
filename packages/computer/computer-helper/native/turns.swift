@@ -50,6 +50,13 @@ final class Turn: @unchecked Sendable {
   static let drag = Turn { pid in isUp(.draggingWindow) { $0 != pid } || isPressed(within: 0) || isWriting() }
   /// What an application let go of is put down only a while after: until then the system has a window up for it.
   static func isCarrying(_ pid: pid_t) -> Bool { isUp(.draggingWindow) { $0 == pid } }
+  /// Whether it is known to carry for an agent at all: some systems ask for the button of the person's mouse, find it up, and
+  /// end it half a second after it began.
+  static var carriesForUs: Bool {
+    get { lateLock.withLock { lasts } }
+    set { lateLock.withLock { lasts = newValue } }
+  }
+  nonisolated(unsafe) private static var lasts = false
   /// The last thing let go of in each application before it was lifted.
   nonisolated(unsafe) private static var late: [pid_t: NSObject] = [:]
   private static let lateLock = NSLock()

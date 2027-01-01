@@ -14,7 +14,17 @@ const pressing = { onUnseen: false, unseenIsFine: false }
 const aiming = { ...pressing, aims: true } as const
 const moving = { ...typing, moves: true } as const
 const looking = { onUnseen: true, unseenIsFine: true, looks: true } as const
-let state: BatchState = batchOf([typing, aiming, moving, aiming, pressing, looking])
+const pointing = { ...typing, points: true, aims: true } as const
+let state: BatchState = batchOf([
+  typing,
+  aiming,
+  moving,
+  aiming,
+  pressing,
+  looking,
+  pointing,
+  pressing,
+])
 /** What the helper was asked, step by step, and what it had said of it by then. */
 let asked: number[] = []
 let said: Outcome[] = []
@@ -25,6 +35,14 @@ let touched = false
 let bad = false
 let steps = 0
 
+/** Pressed on the strength of what nobody saw. That the keyboard moved is no matter to what is aimed, and where the pointer was
+ * put says nothing of what came before. */
+function isBlind(step: number): boolean {
+  const unseen = (at: number) => said[at] === 'sent'
+  if (step === 7) return unseen(6) && unseen(5)
+  return (step === 1 || step === 4) && unseen(step - 1)
+}
+
 function apply(event: BatchEvent) {
   const next = stepBatch(state, event)
   state = next.state
@@ -32,14 +50,13 @@ function apply(event: BatchEvent) {
     if (effect.do === 'halt') halted += 1
     if (effect.do === 'end') ended = [...ended, { ends: effect.ends, why: effect.why }]
     if (effect.do !== 'ask') continue
-    if (cutAt !== null || ended.length > 0 || effect.step !== asked.length) bad = true
-    // Nobody saw that it was typed, or that the last was pressed; that the keyboard moved is no matter to what is aimed.
-    if (said[effect.step - 1] === 'sent' && (effect.step === 1 || effect.step === 4)) bad = true
+    bad ||=
+      cutAt !== null || ended.length > 0 || effect.step !== asked.length || isBlind(effect.step)
     asked = [...asked, effect.step]
   }
 }
 const take = () => {
-  if (steps >= 10) return false
+  if (steps >= 12) return false
   steps += 1
   return true
 }
@@ -47,7 +64,7 @@ const take = () => {
 export const doBegin = () => {
   if (take()) apply({ kind: 'begin' })
 }
-export const doAnswered = (step: 0 | 1 | 2 | 3 | 4 | 5, outcome: Outcome) => {
+export const doAnswered = (step: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7, outcome: Outcome) => {
   if (!asked.includes(step) || !take()) return
   if (step === said.length) said = [...said, outcome]
   apply({ kind: 'answered', step, outcome })
