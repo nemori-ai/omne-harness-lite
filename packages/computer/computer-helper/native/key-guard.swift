@@ -28,7 +28,9 @@ final class KeyGuard: @unchecked Sendable {
   /// What went astray comes later than what is pressed after it and goes straight to the person, for as soon as a menu is shut
   /// the keys do. Where the window server was busy for a moment and has several to give out, those would change places. So all
   /// of them go one way from before a menu is opened until the person pauses, in the order they were pressed.
-  private var line: (pid: pid_t, tap: CFMachPort)?
+  /// Where the helper alone is held up for a second, the system gives up waiting for its answer to one key, and throws away all
+  /// that were pressed since. The second of them hears what comes after that.
+  private var line: (pid: pid_t, taps: [CFMachPort])?
   private var (lined, isLeaving) = (0, false)
   /// The two ways are heard at beside each other, and what was held up comes all at once: none goes on until nothing has come
   /// for the first of these, and none waits longer than the second.
@@ -66,11 +68,13 @@ final class KeyGuard: @unchecked Sendable {
     lock.withLock { (taps[pid], drawing[pid]) = (both, app) }
   }
   /// Behind those that listen there already.
-  private func listens(at pid: pid_t) -> CFMachPort? {
+  /// `isLast`: what went on from here has come to the person once it was heard there.
+  private func listens(at pid: pid_t, isLast: Bool = false) -> CFMachPort? {
     let kinds: [CGEventType] = [.keyDown, .keyUp, .flagsChanged]
     let tap = CGEvent.tapCreateForPid(
       pid: pid, place: .tailAppendEventTap, options: .defaultTap, eventsOfInterest: kinds.reduce(0) { $0 | 1 << $1.rawValue },
-      callback: { _, kind, event, own in Unmanaged<KeyGuard>.fromOpaque(own!).takeUnretainedValue().hears(kind, event) },
+      callback: isLast ? { _, kind, event, own in Unmanaged<KeyGuard>.fromOpaque(own!).takeUnretainedValue().hears(kind, event, isLast: true) }
+        : { _, kind, event, own in Unmanaged<KeyGuard>.fromOpaque(own!).takeUnretainedValue().hears(kind, event, isLast: false) },
       userInfo: Unmanaged.passUnretained(self).toOpaque())
     if let tap { CFRunLoopAddSource(loop, CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes) }
     return tap
@@ -89,7 +93,7 @@ final class KeyGuard: @unchecked Sendable {
       for tap in isTaken ? gone : new { Self.ends(tap) }
       if !isTaken { for tap in gone { CGEvent.tapEnable(tap: tap, enable: true) } }
     }
-    if let tap = lock.withLock({ line?.tap }) { CGEvent.tapEnable(tap: tap, enable: true) }
+    for tap in lock.withLock({ line?.taps ?? [] }) { CGEvent.tapEnable(tap: tap, enable: true) }
   }
   var stood: Set<pid_t> { lock.withLock { Set(taps.keys).subtracting(brief) } }
   var stoodBriefly: Set<pid_t> { lock.withLock { brief } }
@@ -107,9 +111,9 @@ final class KeyGuard: @unchecked Sendable {
   func inLine<T>(_ work: () throws -> T) rethrows -> T {
     let (home, was) = (whereabouts(), lock.withLock { lined += 1; return line?.pid })
     if home != 0, home != was, lock.withLock({ taps[home] == nil }) {
-      let tap = listens(at: home)
-      let old = lock.withLock { defer { line = tap.map { (home, $0) } }; return line?.tap }
-      if let old { Self.ends(old) }
+      let both = [listens(at: home), listens(at: home, isLast: true)].compactMap { $0 }
+      let old = lock.withLock { defer { line = both.count < 2 ? nil : (home, both) }; return line?.taps ?? [] }
+      for tap in old + (both.count < 2 ? both : []) { Self.ends(tap) }
     }
     defer {
       lock.withLock { lined -= 1 }
@@ -118,7 +122,8 @@ final class KeyGuard: @unchecked Sendable {
     return try work()
   }
   /// Once they pause: a key that is still on its way through it would come after the next one. While the window server is held
-  /// up nothing seems to be pressed either, and it would hear of this only after some of what is pressed next.
+  /// up nothing seems to be pressed either, and it would hear of this only after some of what is pressed next: so it is long
+  /// after the last, when nobody is likely to begin again just then. After a quarter of a second as many change places as ever.
   private func leavesLine() {
     guard !isLeaving, lock.withLock({ line != nil }) else { return }
     isLeaving = true
@@ -129,12 +134,12 @@ final class KeyGuard: @unchecked Sendable {
       let isPrompt = ProcessInfo.processInfo.systemUptime - asked < 0.01
       let ago = [CGEventType.keyDown, .keyUp, .flagsChanged].map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min()!
       guard isPrompt, ago > 5, kept.isEmpty, under.map({ asked - $0 > 0.6 }) ?? true else { return leavesLine() }
-      let gone = lock.withLock { () -> CFMachPort? in
-        guard lined == 0 else { return nil }
+      let gone = lock.withLock { () -> [CFMachPort] in
+        guard lined == 0 else { return [] }
         defer { line = nil }
-        return line?.tap
+        return line?.taps ?? []
       }
-      if let gone { Self.ends(gone) }
+      for tap in gone { Self.ends(tap) }
     }
   }
   func leaves(_ pid: pid_t) {
@@ -157,25 +162,25 @@ final class KeyGuard: @unchecked Sendable {
       return last
     }
   }
-  private func hears(_ kind: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
+  private func hears(_ kind: CGEventType, _ event: CGEvent, isLast: Bool) -> Unmanaged<CGEvent>? {
     guard kind != .tapDisabledByTimeout, kind != .tapDisabledByUserInput else {
       standsAgain()
       return nil
     }
     guard event.getIntegerValueField(.eventSourceUserData) != Self.sent else {
-      passing.async { [self] in
-        under = nil
-        passes()
+      if isLast {
+        passing.async { [self] in
+          under = nil
+          passes()
+        }
       }
       return Unmanaged.passUnretained(event)
     }
     // What the helper sends comes from hands of its own; what comes from the keyboard itself is the person's.
     let isTheirs = event.getIntegerValueField(.eventSourceStateID) == Int64(CGEventSourceStateID.hidSystemState.rawValue)
     let target = pid_t(event.getIntegerValueField(.eventTargetUnixProcessID))
-    let (own, hasLine) = lock.withLock { (line?.pid == target ? line?.tap : nil, line != nil) }
-    let isInLine = own != nil
-    // The system waited for too long and brought it there itself.
-    if let own, !CGEvent.tapIsEnabled(tap: own) { return Unmanaged.passUnretained(event) }
+    // Also what it hears of only after the system had sent it away: nobody else brings that.
+    let (isInLine, hasLine) = lock.withLock { (line?.pid == target, line != nil) }
     let home = isInLine ? target : whereabouts()
     guard isTheirs, home != 0, isInLine || home != target && lock.withLock({ taps[home] == nil && drawing[target] != home }), let copy = event.copy()
     else { return Unmanaged.passUnretained(event) }
