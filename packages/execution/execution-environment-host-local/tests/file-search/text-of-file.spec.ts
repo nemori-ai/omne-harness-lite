@@ -1,6 +1,6 @@
 import type { TextOfFile, TextOfFileAnswer } from '@omne-harness/execution-environment-contract'
 import { describe, expect, it } from 'vitest'
-import { access, directory, join, put, reasons, searched, TREES } from './trees.ts'
+import { access, directory, join, pagedTree, put, reasons, searched, TREES } from './trees.ts'
 
 type Read = Parameters<TextOfFile<unknown>['read']>[0]
 
@@ -150,4 +150,21 @@ describe.each(Object.entries(TREES))('a search by content, %s', (_, tree) => {
     expect(asked.length).toBeLessThanOrEqual(2)
     expect(aborted).toHaveLength(asked.length)
   })
+})
+
+it('goes by the time it gave the reader, not by a clock that is a moment behind it', async () => {
+  const root = await directory()
+  await put(root, { 'a.txt': '违约金', 'b.docx': packed('b'), 'c.txt': '违约金' })
+  const { port } = reader(() => new Promise(() => {}))
+  const behind = pagedTree({ textOf: port, limits: { searchTimeMs: 30 }, now: () => 0 })
+  const first = await searched(behind, root, fine)
+  expect(first).toMatchObject({ skipped: [], end: { kind: 'more', stopped: 'time' } })
+  if (first.end.kind !== 'more') return
+  const rest = await searched(behind, root, { ...fine, after: first.end.after })
+  expect(rest.end).toEqual({ kind: 'complete' })
+  expect(reasons(rest.skipped, root)).toEqual({ tooLarge: ['b.docx'] })
+  expect([...first.hits, ...rest.hits].map(({ path }) => path)).toEqual([
+    join(root, 'a.txt'),
+    join(root, 'c.txt'),
+  ])
 })

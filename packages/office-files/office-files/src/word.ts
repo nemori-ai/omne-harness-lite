@@ -281,27 +281,29 @@ class Story {
     }
   }
 
+  private numbered(text: string, { style, list, level }: Paragraph): string {
+    const { numbered } = style
+    const of = list ?? numbered?.list
+    if (of === undefined) return text
+    const number = this.document.numberOf({ list: of, level: level ?? numbered?.level ?? 0 })
+    return oneLine(`${number} ${text}`)
+  }
+
+  /** A paragraph of the body keeps its place in the count when nothing stands in it. */
   private endParagraph(paragraph: Paragraph | undefined): void {
     if (paragraph === undefined) return
-    const { style, level = style.numbered?.level ?? 0 } = paragraph
-    const list = paragraph.list ?? style.numbered?.list
     const text = oneLine(paragraph.text)
-    const number =
-      text === '' || list === undefined ? '' : oneLine(this.document.numberOf({ list, level }))
-    const said = number === '' ? text : `${number} ${text}`
-    const isHeading = paragraph.isHeading ?? style.isHeading
-    const box = this.boxes.at(-1)
     const table = this.tables.at(-1)
-    if (this.open.length > 0) {
-      if (said !== '') this.add(box ?? this.places.numbered('文本框'), said)
-    } else if (table !== undefined) {
-      if (said !== '') table.said.push(said)
-    } else if (isHeading && this.isBody) {
-      if (said !== '') this.enter(text, said)
-    } else {
-      const at = this.places.paragraph()
-      if (said !== '') this.add(at, said)
-    }
+    const isOwn = this.open.length === 0 && table === undefined
+    const isHeading = this.isBody && (paragraph.isHeading ?? paragraph.style.isHeading)
+    const place = isOwn && !isHeading ? this.places.paragraph() : undefined
+    if (text === '') return
+    const said = this.numbered(text, paragraph)
+    if (place !== undefined) this.add(place, said)
+    else if (this.open.length > 0)
+      this.add(this.boxes.at(-1) ?? this.places.numbered('文本框'), said)
+    else if (table !== undefined) table.said.push(said)
+    else this.enter(text, said)
   }
 
   private enter(title: string, said: string): void {

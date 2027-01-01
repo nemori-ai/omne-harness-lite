@@ -201,6 +201,25 @@ describe('the threads', () => {
     await expect.poll(threads).toBe(0)
   })
 
+  it('stay after a file was read in time, and after a rest they were called from', async () => {
+    const quick = engineWith({ timeMs: 1_000 })
+    await quick.engine.convert(inputOf(contract))
+    await new Promise(resolve => setTimeout(resolve, 1_100))
+    expect(quick.threads()).toBe(1)
+    const { engine, threads } = engineWith({ idleMs: 30 })
+    await engine.convert(inputOf(contract))
+    expect(await engine.convertInPlace!(inPlace(long))).toMatchObject({ kind: 'converted' })
+    expect(threads()).toBe(1)
+  })
+
+  it('end when one breaks: its file has failed, which is not said to be too large', async () => {
+    const { engine, threads } = engineWith()
+    const broken = engine.convertInPlace!(inPlace(undefined as never))
+    expect(await broken).toEqual({ kind: 'failed', reason: 'error' })
+    await expect.poll(threads).toBe(0)
+    expect(await engine.convert(inputOf(contract))).toMatchObject({ kind: 'converted' })
+  })
+
   it('are waited for by a close, those too that a time limit has just ended', async () => {
     const { engine, threads, close } = engineWith({ timeMs: 1 })
     await engine.convert(inputOf(long))

@@ -83,6 +83,25 @@ const past = (source: string, mark: string, from: number): number => {
   return at + mark.length
 }
 
+/** Passes what is no tag, a comment or an instruction, and tells of a text that is written as it is. */
+function afterMark(source: string, start: number, reader: XmlReader): number {
+  if (source[start + 1] === '?') return past(source, '?>', start)
+  if (source.startsWith('<!--', start)) return past(source, '-->', start + 4)
+  if (!source.startsWith('<![CDATA[', start)) throw new BadXml('a DOCTYPE')
+  const at = past(source, ']]>', start)
+  reader.text?.(source.slice(start + 9, at - 3))
+  return at
+}
+
+function openedAt(source: string, start: number, end: number): Tag & { written: string } {
+  const inside = source.slice(start + 1, end)
+  const space = inside.search(/\s/u)
+  const written = space < 0 ? inside : inside.slice(0, space)
+  if (written === '') throw new BadXml('a tag without a name')
+  const attributes = space < 0 ? '' : inside.slice(space)
+  return { written, name: withoutPrefix(written), attributes, start, end }
+}
+
 /** Tells a reader of the tags and texts of a document, in order. No entity is fetched or expanded but the five and characters by number. */
 export function readXml(source: string, reader: XmlReader): void {
   const open: string[] = []
@@ -92,16 +111,8 @@ export function readXml(source: string, reader: XmlReader): void {
     if (start < 0) break
     if (start > at && open.length > 0) reader.text?.(unescaped(source.slice(at, start)))
     const mark = source[start + 1]
-    if (mark === '?') {
-      at = past(source, '?>', start)
-      continue
-    }
-    if (mark === '!') {
-      if (source.startsWith('<!--', start)) at = past(source, '-->', start + 4)
-      else if (source.startsWith('<![CDATA[', start)) {
-        at = past(source, ']]>', start)
-        reader.text?.(source.slice(start + 9, at - 3))
-      } else throw new BadXml('a DOCTYPE')
+    if (mark === '?' || mark === '!') {
+      at = afterMark(source, start, reader)
       continue
     }
     const end = endOfTag(source, start)
@@ -113,19 +124,10 @@ export function readXml(source: string, reader: XmlReader): void {
       continue
     }
     const isEmpty = source[end - 1] === '/'
-    const inside = source.slice(start + 1, isEmpty ? end - 1 : end)
-    const space = inside.search(/\s/u)
-    const name = space < 0 ? inside : inside.slice(0, space)
-    if (name === '') throw new BadXml('a tag without a name')
-    const tag = {
-      name: withoutPrefix(name),
-      attributes: space < 0 ? '' : inside.slice(space),
-      start,
-      end: at,
-    }
-    reader.open?.(tag, isEmpty)
+    const { written, ...tag } = openedAt(source, start, isEmpty ? end - 1 : end)
+    reader.open?.({ ...tag, end: at }, isEmpty)
     if (isEmpty) reader.close?.(tag.name, at)
-    else if (open.push(name) > DEPTH_MOST) throw new BadXml('too deep')
+    else if (open.push(written) > DEPTH_MOST) throw new BadXml('too deep')
   }
   if (open.length > 0) throw new BadXml(`<${open.at(-1)}> is not closed`)
 }

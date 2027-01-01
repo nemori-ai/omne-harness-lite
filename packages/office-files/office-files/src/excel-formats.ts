@@ -59,18 +59,23 @@ const DAY_MS = 86_400_000
 /** Day 0 of each of the two calendars a workbook may count in. The first holds a 29 February 1900 that never was. */
 const START = { 1900: Date.UTC(1899, 11, 30), 1904: Date.UTC(1904, 0, 1) }
 
+/** The day and the clock of a stored number, or undefined when it is no day of the calendar. */
+function dayOf(number: number, calendar: 1900 | 1904): readonly [string, string] | undefined {
+  const days = calendar === 1900 && number < 60 ? number + 1 : number
+  const at = new Date(START[calendar] + Math.round(days * DAY_MS))
+  if (number < 0 || Number.isNaN(at.getTime())) return undefined
+  const [date, clock] = at.toISOString().split('T') as [string, string]
+  return [date, clock.slice(0, 8)]
+}
+
 /** A stored number as a person sees it, where the number alone does not say it. */
 export function shownNumber(value: string, kind: NumberKind, calendar: 1900 | 1904): string {
   const number = Number(value)
   if (kind === 'plain' || value === '' || !Number.isFinite(number)) return value
   if (kind === 'percent') return `${String(Number((number * 100).toPrecision(12)))}%`
-  const days = calendar === 1900 && number < 60 ? number + 1 : number
-  const at = new Date(START[calendar] + Math.round(days * DAY_MS))
-  if (Number.isNaN(at.getTime()) || number < 0) return value
-  const [date, clock] = at
-    .toISOString()
-    .replace(/\.\d+Z$/u, '')
-    .split('T') as [string, string]
+  const day = dayOf(number, calendar)
+  if (day === undefined) return value
+  const [date, clock] = day
   if (kind === 'elapsed') return `${String(Math.floor(number * 24 + 1e-9))}${clock.slice(2)}`
   if (kind === 'time' && number < 1) return clock
   return kind === 'date' && clock === '00:00:00' ? date : `${date} ${clock}`

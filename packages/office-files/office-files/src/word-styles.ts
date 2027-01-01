@@ -42,25 +42,32 @@ export function paragraphStyles(source: string): (id: string) => ParagraphStyle 
     closed: { style: () => void (style = undefined) },
   })
   const known = new Map<string, ParagraphStyle>()
-  function settled(id: string): ParagraphStyle {
+  return id => {
     const held = known.get(id)
     if (held !== undefined) return held
-    let isHeading: boolean | undefined
-    let list: string | undefined
-    let level: number | undefined
-    const met = new Set<string>()
-    for (let at: string | undefined = id; at !== undefined && !met.has(at);) {
-      met.add(at)
-      const each = styles.get(at)
-      isHeading ??= each?.isHeading
-      list ??= each?.list
-      level ??= each?.level
-      at = each?.from
+    const chain = madeFrom(styles, id)
+    const list = firstSaid(chain, 'list')
+    const level = firstSaid(chain, 'level') ?? 0
+    const said = {
+      isHeading: firstSaid(chain, 'isHeading') === true,
+      numbered: list === undefined || list === '0' ? undefined : { list, level },
     }
-    const numbered = list === undefined || list === '0' ? undefined : { list, level: level ?? 0 }
-    const said = { isHeading: isHeading === true, numbered }
     known.set(id, said)
     return said
   }
-  return settled
 }
+
+/** A style and those it is made from, the nearest first. Each once: a file may make two from each other. */
+function madeFrom(styles: ReadonlyMap<string, Style>, id: string): readonly Style[] {
+  const chain = new Set<Style>()
+  for (let at: string | undefined = id; at !== undefined;) {
+    const style = styles.get(at)
+    if (style === undefined || chain.has(style)) break
+    chain.add(style)
+    at = style.from
+  }
+  return [...chain]
+}
+
+const firstSaid = <K extends keyof Style>(chain: readonly Style[], what: K): Style[K] | undefined =>
+  chain.find(style => style[what] !== undefined)?.[what]

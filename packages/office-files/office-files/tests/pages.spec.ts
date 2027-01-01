@@ -1,4 +1,10 @@
-import { pageOf, readingText, written, type Section } from '@omne-harness/office-files'
+import {
+  pageOf,
+  readingText,
+  written,
+  type Reading,
+  type Section,
+} from '@omne-harness/office-files'
 import fc from 'fast-check'
 import { expect, it } from 'vitest'
 import { document, paragraph, sheetXml, workbook } from '@omne-harness/office-files/testing'
@@ -81,4 +87,62 @@ it('says in the text how much of what is not shown', () => {
 it('takes a sheet of more lines than a call takes arguments', () => {
   const lines = Array.from({ length: 400_000 }, (_, row) => ({ at: String(row), text: 'x' }))
   expect(pageOf({ sections: [{ at: '长', lines }] }).lines).toHaveLength(400_000)
+})
+
+/** Lines of ten characters each, with the end of the line. */
+const part = (at: string, count: number, text = '九个字符九个字符九'): Section => ({
+  at,
+  lines: Array.from({ length: count }, () => ({ at: '', text })),
+})
+
+it('gives the short parts whole wherever they stand, and the long ones equal shares of what is left', () => {
+  const sections = [part('长一', 100), part('短', 2), part('长二', 100), part('中', 10)]
+  const { lines, left } = pageOf({ sections }, 520)
+  expect(lines).toHaveLength(2 + 10 + 20 + 20)
+  expect(left).toEqual([
+    { at: '长一', lines: 80 },
+    { at: '长二', lines: 80 },
+  ])
+  const all = pageOf({ sections: [part('一', 3), part('二', 2)] }, 50)
+  expect(all).toEqual({ lines: [...part('', 5).lines], left: [] })
+  expect(pageOf({ sections: [part('一', 3), part('二', 2)] }, 49).left).not.toEqual([])
+})
+
+it('leaves out the last parts when not each can have a beginning worth reading', () => {
+  const sections = Array.from({ length: 10 }, (_, at) => part(String(at), 100))
+  const { lines, left } = pageOf({ sections }, 1_000)
+  expect(lines).toHaveLength(100)
+  expect(left.map(each => each.lines)).toEqual([80, 80, 80, 80, 80, 100, 100, 100, 100, 100])
+  expect(pageOf({ sections }, 150).lines).toHaveLength(15)
+})
+
+it('cuts no character in two, and cuts nothing where there is no room for a word', () => {
+  const one = (text: string, room: number) =>
+    pageOf({ sections: [{ at: '', lines: [{ at: '甲', text }] }] }, room).lines
+  expect(one('😀😀😀😀😀', 7)).toEqual([{ at: '甲', text: '😀…' }])
+  expect(one('😀字字字字字', 8)).toEqual([{ at: '甲', text: '😀字字…' }])
+  expect(one('字字字字字字', 5)).toEqual([{ at: '甲', text: '字…' }])
+  expect(one('字字字字字字', 4)).toEqual([])
+})
+
+it('says first what file it is, and last what is not read of it', () => {
+  const reading: Reading = {
+    kind: 'excel',
+    hasMacros: true,
+    isSigned: false,
+    isSilent: false,
+    sections: [{ at: '表', lines: [{ at: '表!A1', text: '一' }] }],
+    unread: [
+      { what: 'pictures', count: 2 },
+      { what: 'macro projects', count: 1 },
+    ],
+  }
+  const how = 'Each line: the place, a tab, what stands there.'
+  expect(readingText(reading)).toBe(
+    `Excel workbook, with macros, which are not run. ${how}\n表!A1\t一\n[not read: pictures 2, macro projects 1]`,
+  )
+  const plain = { ...reading, hasMacros: false, unread: [] }
+  expect(readingText({ ...plain, kind: 'powerpoint' })).toBe(
+    `PowerPoint presentation. ${how}\n表!A1\t一`,
+  )
 })

@@ -83,6 +83,43 @@ describe('Word', () => {
     ])
   })
 
+  it('takes the list and the level a style names, and writes the formats its levels ask for', () => {
+    const formats = [
+      ['upperLetter', 'C'],
+      ['lowerRoman', 'iii'],
+      ['decimalEnclosedCircle', '③'],
+      ['decimalZero', '03'],
+      ['chineseLegalSimplified', '叁'],
+      ['none', ''],
+    ] as const
+    const level = ([format]: readonly [string, string], at: number) =>
+      `<w:lvl w:ilvl="${String(at)}"><w:start w:val="3"/><w:numFmt w:val="${format}"/><w:lvlText w:val="%${String(at + 1)})"/></w:lvl>`
+    const legal =
+      '<w:lvl w:ilvl="6"><w:start w:val="2"/><w:numFmt w:val="decimal"/><w:isLgl/><w:lvlText w:val="%1.%7"/></w:lvl>'
+    const style = (at: number) =>
+      `<w:style w:styleId="S${String(at)}"><w:basedOn w:val="List"/><w:pPr><w:numPr><w:ilvl w:val="${String(at)}"/></w:numPr></w:pPr></w:style>`
+    const parts = {
+      'word/styles.xml': `<w:styles><w:style w:styleId="List"><w:basedOn w:val="S0"/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style>${[0, 1, 2, 3, 4, 5, 6].map(style).join('')}</w:styles>`,
+      'word/numbering.xml': `<w:numbering><w:abstractNum w:abstractNumId="0">${formats.map(level).join('')}${legal}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`,
+    }
+    const body = [0, 1, 2, 3, 4, 5, 6].map(at => paragraph('项', `S${String(at)}`)).join('')
+    const file = document(body, parts, [['n', 'numbering', 'numbering.xml']])
+    expect(said(file).map(line => line.split(' | ')[1])).toEqual([
+      ...formats.map(([, number]) => (number === '' ? '项' : `${number}) 项`)),
+      '3.2 项',
+    ])
+  })
+
+  it('tells a chart that stands in the text', () => {
+    const chart = (id: string) => `<w:r><w:drawing><c:chart r:id="${id}"/></w:drawing></w:r>`
+    const parts = { 'word/charts/chart1.xml': '<c:chartSpace><c:pieChart/></c:chartSpace>' }
+    const more = [['c', 'chart', 'charts/chart1.xml']] as const
+    expect(said(document(run(text('见图') + chart('c') + chart('none')), parts, more))).toEqual([
+      '图表 1 | chart (pie) no title',
+      '第 1 段 | 见图',
+    ])
+  })
+
   it('knows a heading by the style its style is made from, and not by what it was before a change', () => {
     const styles =
       '<w:styles><w:style w:styleId="H1"><w:name w:val="heading 1"/></w:style><w:style w:styleId="Mine"><w:name w:val="条款"/><w:basedOn w:val="H1"/></w:style><w:style w:styleId="Plain"><w:name w:val="平"/><w:basedOn w:val="H1"/><w:pPr><w:outlineLvl w:val="9"/></w:pPr></w:style></w:styles>'

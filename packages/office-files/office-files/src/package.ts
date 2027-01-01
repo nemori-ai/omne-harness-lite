@@ -46,6 +46,22 @@ const relationsPath = (path: string) => {
   return `${path.slice(0, at)}_rels/${path.slice(at)}.rels`
 }
 
+/** What a package says one of its parts is: by its path, or else by the end of its name. */
+function typeOf(types: string, path: string): string {
+  const said: { own?: string; common?: string } = {}
+  readXml(types, {
+    open(tag) {
+      const type = attributeOf(tag, 'ContentType') ?? ''
+      if (tag.name === 'Override') {
+        if (isSamePart(resolved('', attributeOf(tag, 'PartName') ?? ''), path)) said.own = type
+      } else if (tag.name === 'Default') {
+        if (path.endsWith(`.${attributeOf(tag, 'Extension') ?? '\0'}`)) said.common = type
+      }
+    },
+  })
+  return said.own ?? said.common ?? ''
+}
+
 /** Opens a package: which of the three it is, its parts and how they hang together. */
 export function openPackage(bytes: Uint8Array, limits: PackageLimits): OfficePackage | Unreadable {
   const entries = readZip(bytes, limits)
@@ -83,22 +99,7 @@ export function openPackage(bytes: Uint8Array, limits: PackageLimits): OfficePac
   if (main === undefined) return 'damaged'
   const types = text('[Content_Types].xml')
   if (types === undefined) return 'damaged'
-  let mainType = ''
-  readXml(types, {
-    open(tag) {
-      if (
-        tag.name === 'Override' &&
-        isSamePart(resolved('', attributeOf(tag, 'PartName') ?? ''), main)
-      )
-        mainType = attributeOf(tag, 'ContentType') ?? ''
-      else if (
-        tag.name === 'Default' &&
-        mainType === '' &&
-        main.endsWith(`.${attributeOf(tag, 'Extension') ?? '\0'}`)
-      )
-        mainType = attributeOf(tag, 'ContentType') ?? ''
-    },
-  })
+  const mainType = typeOf(types, main)
   const kind = KINDS.find(([says]) => says.test(mainType))?.[1]
   if (kind === undefined || !byName.has(main.toLowerCase())) return 'damaged'
   const hasMacros =

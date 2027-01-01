@@ -61,6 +61,13 @@ function beginningOf(line: Line, room: number): Line | undefined {
   return { at: line.at, text: line.text.slice(0, most).replace(/[\uD800-\uDBFF]$/u, '') + CUT }
 }
 
+/** How many of these sizes, from the first, go into `room`. */
+function countWithin(sizes: readonly number[], room: number): number {
+  let used = 0
+  const beyond = sizes.findIndex(size => (used += size) > room)
+  return beyond < 0 ? sizes.length : beyond
+}
+
 /** As much of a reading as fits in `room` characters: the beginning of every section while there is room for them. A first line that is cut counts among those left. */
 export function pageOf({ sections }: Pick<Reading, 'sections'>, room = Infinity): Page {
   const sizes = sections.map(({ lines }) => lines.map(line => written(line).length + 1))
@@ -72,13 +79,7 @@ export function pageOf({ sections }: Pick<Reading, 'sections'>, room = Infinity)
   const left: { at: string; lines: number }[] = []
   sections.forEach((section, index) => {
     const most = given[index] ?? 0
-    let used = 0
-    let taken = 0
-    for (const size of sizes[index]!) {
-      if (used + size > most) break
-      used += size
-      taken += 1
-    }
+    const taken = countWithin(sizes[index]!, most)
     for (const line of section.lines.slice(0, taken)) lines.push(line)
     const [first] = section.lines
     const cut = taken === 0 && first !== undefined ? beginningOf(first, most) : undefined

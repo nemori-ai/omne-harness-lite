@@ -72,8 +72,11 @@ const SILENT = new Set(['bullet', 'none'])
 
 const numberOf = (tag: Tag, name = 'w:val') => Number(attributeOf(tag, name) ?? 0)
 
-/** The numbers Word writes before paragraphs and does not keep in their text. Asked for each paragraph in order. */
-export function paragraphNumbers(source: string): (numbered: Numbered) => string {
+type Numbering = Readonly<{
+  levels: ReadonlyMap<string, ReadonlyMap<number, Level>>
+  lists: ReadonlyMap<string, List>
+}>
+function numberingOf(source: string): Numbering {
   const levels = new Map<string, Map<number, Level>>()
   const lists = new Map<string, List>()
   let abstract = new Map<number, Level>()
@@ -118,7 +121,23 @@ export function paragraphNumbers(source: string): (numbered: Numbered) => string
       },
     },
   })
+  return { levels, lists }
+}
 
+/** What a level writes: its words, with the number of each level they name. */
+function numberAt(now: readonly number[], at: number, levels: ReadonlyMap<number, Level>): string {
+  const { format, says, isLegal } = levels.get(at)!
+  if (SILENT.has(format)) return ''
+  return says.replace(/%([1-9])/gu, (_, digit: string) => {
+    const level = levels.get(Number(digit) - 1)
+    const value = now[Number(digit) - 1] ?? level?.start ?? 1
+    return ((isLegal ? undefined : FORMATS[level?.format ?? '']) ?? String)(value)
+  })
+}
+
+/** The numbers Word writes before paragraphs and does not keep in their text. Asked for each paragraph in order. */
+export function paragraphNumbers(source: string): (numbered: Numbered) => string {
+  const { levels, lists } = numberingOf(source)
   const counts = new Map<string, number[]>()
   const begun = new Set<string>()
   return ({ list: id, level: at }) => {
@@ -133,12 +152,6 @@ export function paragraphNumbers(source: string): (numbered: Numbered) => string
     begun.add(id)
     now[at] = restarts || now[at] === undefined ? (found.starts.get(at) ?? here.start) : now[at] + 1
     now.length = at + 1
-    if (SILENT.has(here.format)) return ''
-    return here.says.replace(/%([1-9])/gu, (_, digit: string) => {
-      const of = Number(digit) - 1
-      const value = now[of] ?? own.get(of)?.start ?? 1
-      const format = here.isLegal ? undefined : FORMATS[own.get(of)?.format ?? '']
-      return (format ?? String)(value)
-    })
+    return numberAt(now, at, own)
   }
 }

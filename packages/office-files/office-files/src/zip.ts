@@ -37,12 +37,40 @@ function endOf(view: DataView): number {
   return -1
 }
 
-const isPlainName = (name: string) =>
-  name !== '' &&
-  !name.includes('\0') &&
-  !name
-    .split('/')
-    .some((step, index) => step === '..' || step === '.' || (step === '' && index === 0))
+/** No name that is empty, starts at a root, or has a step that is no folder of the package. */
+const isPlainName = (name: string) => !/^$|^\/|\0|(?:^|\/)\.{1,2}(?:\/|$)/u.test(name)
+
+/** Where the bytes of an entry begin, after what the package says of it a second time. */
+function packedFrom(view: DataView, local: number, end: number): number | undefined {
+  if (local + LOCAL_BYTES > end || view.getUint32(local, true) !== LOCAL) return undefined
+  return local + LOCAL_BYTES + view.getUint16(local + 26, true) + view.getUint16(local + 28, true)
+}
+
+const decoder = new TextDecoder('utf-8')
+/** The entry the directory tells of at `at`, and where it tells of the next. */
+function entryAt(
+  bytes: Uint8Array,
+  view: DataView,
+  at: number,
+  end: number,
+): Readonly<{ entry: ZipEntry; next: number }> | Unreadable {
+  if (at + DIRECTORY_BYTES > end || view.getUint32(at, true) !== DIRECTORY) return 'damaged'
+  const named = at + DIRECTORY_BYTES
+  const nameEnd = named + view.getUint16(at + 28, true)
+  const next = nameEnd + view.getUint16(at + 30, true) + view.getUint16(at + 32, true)
+  if (next > end) return 'damaged'
+  const isEncrypted = (view.getUint16(at + 8, true) & 1) === 1
+  if (isEncrypted) return 'encrypted'
+  // Some older programs part the steps of a name with backslashes, and Excel takes them.
+  const name = decoder.decode(bytes.subarray(named, nameEnd)).replaceAll('\\', '/')
+  const method = view.getUint16(at + 10, true)
+  const from = packedFrom(view, view.getUint32(at + 42, true), end)
+  const to = (from ?? Infinity) + view.getUint32(at + 20, true)
+  if ((method !== 0 && method !== 8) || !isPlainName(name) || to > end) return 'damaged'
+  const crc = view.getUint32(at + 16, true)
+  const expandedBytes = view.getUint32(at + 24, true)
+  return { entry: { name, method, crc, packed: bytes.subarray(from, to), expandedBytes }, next }
+}
 
 /** The entries of a ZIP package in the order of its directory, or why there are none to read. Nothing is unpacked. */
 export function readZip(
@@ -53,46 +81,22 @@ export function readZip(
     return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).includes(ENCRYPTED_NAME)
       ? 'encrypted'
       : 'damaged'
-  if (bytes.byteLength < END_BYTES) return 'damaged'
   const view = viewOf(bytes)
   const end = endOf(view)
   if (end < 0) return 'damaged'
   const count = view.getUint16(end + 10, true)
-  let at = view.getUint32(end + 16, true)
   if (count > limits.entries) return 'too-large'
   const entries = new Map<string, ZipEntry>()
-  const decoder = new TextDecoder('utf-8')
+  let at = view.getUint32(end + 16, true)
   let expanded = 0
   for (let index = 0; index < count; index += 1) {
-    if (at + DIRECTORY_BYTES > end || view.getUint32(at, true) !== DIRECTORY) return 'damaged'
-    const nameBytes = view.getUint16(at + 28, true)
-    const next =
-      at +
-      DIRECTORY_BYTES +
-      nameBytes +
-      view.getUint16(at + 30, true) +
-      view.getUint16(at + 32, true)
-    if (next > end) return 'damaged'
-    const written = decoder.decode(
-      bytes.subarray(at + DIRECTORY_BYTES, at + DIRECTORY_BYTES + nameBytes),
-    )
-    // Some older programs part the steps of a name with backslashes, and Excel takes them.
-    const name = written.replaceAll('\\', '/')
-    const isEncrypted = (view.getUint16(at + 8, true) & 1) === 1
-    if (isEncrypted) return 'encrypted'
-    const method = view.getUint16(at + 10, true)
-    const packedBytes = view.getUint32(at + 20, true)
-    const expandedBytes = view.getUint32(at + 24, true)
-    const local = view.getUint32(at + 42, true)
-    if ((method !== 0 && method !== 8) || !isPlainName(name) || entries.has(name)) return 'damaged'
-    if (local + LOCAL_BYTES > end || view.getUint32(local, true) !== LOCAL) return 'damaged'
-    const from =
-      local + LOCAL_BYTES + view.getUint16(local + 26, true) + view.getUint16(local + 28, true)
-    if (from + packedBytes > end) return 'damaged'
-    expanded += expandedBytes
+    const found = entryAt(bytes, view, at, end)
+    if (typeof found === 'string') return found
+    const { entry, next } = found
+    if (entries.has(entry.name)) return 'damaged'
+    expanded += entry.expandedBytes
     if (expanded > limits.expandedBytes) return 'too-large'
-    const packed = bytes.subarray(from, from + packedBytes)
-    entries.set(name, { name, method, crc: view.getUint32(at + 16, true), packed, expandedBytes })
+    entries.set(entry.name, entry)
     at = next
   }
   return entries
@@ -110,16 +114,16 @@ export function crcOf(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0
 }
 
-/** The bytes of one part, never more than its entry says; undefined when they are not what the entry says. */
-export function unpacked(entry: ZipEntry): Uint8Array | undefined {
-  if (entry.method === 0)
-    return entry.packed.byteLength === entry.expandedBytes ? entry.packed : undefined
+const inflated = ({ packed, expandedBytes }: ZipEntry): Uint8Array | undefined => {
   try {
-    const bytes = inflateSync(entry.packed, { out: new Uint8Array(entry.expandedBytes) })
-    return bytes.byteLength === entry.expandedBytes && crcOf(bytes) === entry.crc
-      ? bytes
-      : undefined
+    return inflateSync(packed, { out: new Uint8Array(expandedBytes) })
   } catch {
     return undefined
   }
+}
+
+/** The bytes of one part, never more than its entry says; undefined when they are not what the entry says. */
+export function unpacked(entry: ZipEntry): Uint8Array | undefined {
+  const bytes = entry.method === 0 ? entry.packed : inflated(entry)
+  return bytes?.byteLength === entry.expandedBytes && crcOf(bytes) === entry.crc ? bytes : undefined
 }

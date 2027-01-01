@@ -276,14 +276,16 @@ class SheetReading {
   private text(value: string, within: readonly string[]): void {
     const { cell } = this
     const name = within.at(-1)
-    if (cell === undefined) {
-      if (name === 'formula1' || (name === 'f' && within.at(-2) === 'formula1'))
-        this.choice.formula += value
-      else if (name === 'sqref') this.choice.at += value
-      else if (within.includes('headerFooter')) this.printing += value
-    } else if (name === 'f') cell.formula = (cell.formula ?? '') + value
+    if (cell === undefined) this.textBeside(value, within)
+    else if (name === 'f') cell.formula = (cell.formula ?? '') + value
     else if (name === 'v' || (name === 't' && !within.includes('rPh')))
       cell.value = (cell.value ?? '') + value
+  }
+
+  private textBeside(value: string, within: readonly string[]): void {
+    if (within.slice(-2).includes('formula1')) this.choice.formula += value
+    else if (within.at(-1) === 'sqref') this.choice.at += value
+    else if (within.includes('headerFooter')) this.printing += value
   }
 
   /** A cell filled from another holds no formula of its own: the line of that one says over which cells. */

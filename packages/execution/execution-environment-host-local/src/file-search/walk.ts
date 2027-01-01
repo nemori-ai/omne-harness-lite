@@ -81,18 +81,19 @@ const SKIPPED = {
 
 const turn = () => new Promise<void>(resolve => setImmediate(resolve))
 
+/** `late`: the signal ended the wait. The clock is not asked, a timer may end a moment before it says so. */
 function answeredWithin(
   reading: Promise<TextOfFileAnswer>,
   signal: AbortSignal,
-): Promise<TextOfFileAnswer> {
+): Promise<TextOfFileAnswer | 'late'> {
   return new Promise(resolve => {
-    const end = (answer: TextOfFileAnswer): void => {
+    const end = (answer: TextOfFileAnswer | 'late'): void => {
       signal.removeEventListener('abort', onOver)
       resolve(answer)
     }
-    const onOver = (): void => end({ kind: 'notNow' })
+    const onOver = (): void => end('late')
     signal.addEventListener('abort', onOver)
-    reading.then(end, onOver)
+    reading.then(end, () => end({ kind: 'notNow' }))
   })
 }
 
@@ -216,12 +217,8 @@ class Walk {
     const { pattern, recursive } = this.asked
     if (pattern.kind === 'name' && pattern.matches(path, entry.name)) this.hit(path, found)
     if (found.type === 'symlink' && (recursive || pattern.kind === 'line')) this.skip('link', path)
-    if (found.type === 'file' && pattern.kind === 'line') {
-      const stopped = await this.read(entry, found, pattern, 0)
-      if (stopped !== 'unread') return stopped
-      this.position = before
-      return 'time'
-    }
+    if (found.type === 'file' && pattern.kind === 'line')
+      return this.read(entry, found, pattern, { before, done: 0 })
     if (found.type !== 'directory' || !recursive) return undefined
     const below = await this.enter(entry)
     if (typeof below === 'string') {
@@ -242,9 +239,7 @@ class Walk {
       return undefined
     const { pattern, recursive } = this.asked
     if (found.type === 'file' && pattern.kind === 'line' && resumed.line !== undefined)
-      return this.read(entry, found, pattern, resumed.line).then(stopped =>
-        stopped === 'unread' ? 'time' : stopped,
-      )
+      return this.read(entry, found, pattern, { before: this.position, done: resumed.line })
     if (found.type !== 'directory' || !recursive) return undefined
     const below = await this.enter(entry)
     if (typeof below === 'string') return undefined
@@ -272,7 +267,10 @@ class Walk {
     this.hits.push({ path: childPath(this.asked.path, path), object, type, ...(line && { line }) })
   }
 
-  private async textOf({ directory, name }: Entry): Promise<Text | Unread | FileSkipReason> {
+  private async textOf({
+    directory,
+    name,
+  }: Entry): Promise<Text | Unread | FileSkipReason | 'late'> {
     const { textOf, limits } = this.asked
     const takes = textOf?.takes(name) ?? 0
     const bytes = await directory.read(name, Math.max(limits.fileBytes, takes))
@@ -281,6 +279,7 @@ class Walk {
       if (textOf === undefined || takes === 0) return 'binary'
       const reading = AbortSignal.timeout(Math.max(1, Math.ceil(this.deadline - this.asked.now())))
       const answer = await answeredWithin(textOf.read(name, bytes, reading), reading)
+      if (answer === 'late') return answer
       return answer.kind === 'text' ? { text: answer.text, readOut: true } : SKIPPED[answer.kind]
     }
     if (takes > 0 && bytes.byteLength > limits.fileBytes) return 'tooLarge'
@@ -291,18 +290,26 @@ class Walk {
     entry: Entry,
     found: Looked,
     pattern: LinePattern,
-    done: number,
-  ): Promise<Stopped | 'unread' | undefined> {
-    const { path } = entry
+    { before, done }: Readonly<{ before: FileSearchPosition | undefined; done: number }>,
+  ): Promise<Stopped | undefined> {
     const held = await this.textOf(entry)
-    if (typeof held === 'string') {
-      const isLate = held === 'notReadThisTime' && this.isLate()
-      if (isLate && this.looked > 1) return 'unread'
-      this.skip(isLate ? 'tooLarge' : held, path)
-      return undefined
+    if (held === 'late' && this.looked > 1) {
+      this.position = before
+      return 'time'
     }
-    const { text, readOut } = held
-    if (!pattern.mayHold(text)) return undefined
+    if (typeof held === 'string') this.skip(held === 'late' ? 'tooLarge' : held, entry.path)
+    else if (pattern.mayHold(held.text))
+      return this.lookThrough(entry.path, found, held, pattern, done)
+    return undefined
+  }
+
+  private async lookThrough(
+    path: string,
+    found: Looked,
+    { text, readOut }: Text,
+    pattern: LinePattern,
+    done: number,
+  ): Promise<Stopped | undefined> {
     let [number, lines, steps] = [0, 0, 0]
     for (const line of linesOf(text)) {
       const more = pattern.steps(line)

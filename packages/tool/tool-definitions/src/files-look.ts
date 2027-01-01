@@ -1,5 +1,6 @@
 import {
   nameGlob,
+  type FileSearchHit,
   type FileSearchPattern,
   type FileSearchPosition,
   type FileSkips,
@@ -142,6 +143,13 @@ function foundBrief({ hits, end }: Found, goesOn: boolean): string {
     : `${again}${hits.length} 处，在 ${files.length} 个文件里${rest}`
 }
 
+/** A line of a text read out of a file has no number a reader could open it at. */
+const hitData = ({ path, line }: FileSearchHit) => ({
+  path,
+  line: line === undefined || line.readOut ? null : line.number,
+  text: line?.excerpt ?? null,
+})
+
 export async function findEntries(ask: FileAsk, args: Arguments, header: string): Promise<Answer> {
   const cursor = args.optionalText('after')
   const after = cursor === undefined ? undefined : positionOf(cursor)
@@ -164,11 +172,7 @@ export async function findEntries(ask: FileAsk, args: Arguments, header: string)
     text: confirmation(found, value => foundText(header, args.text('match'), value)),
     brief: foundBrief(found.value, after !== undefined),
     data: {
-      hits: hits.map(({ path, line }) => ({
-        path,
-        line: line === undefined || line.readOut ? null : line.number,
-        text: line?.excerpt ?? null,
-      })),
+      hits: hits.map(hitData),
       next: end.kind === 'more' ? cursorOf(end.after) : null,
       skipped,
     },
