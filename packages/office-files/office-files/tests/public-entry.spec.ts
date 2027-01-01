@@ -7,9 +7,12 @@ it('gives the reading, the changing, the comparing and the checking of a file an
     'checkOffice',
     'compareOffice',
     'editOffice',
+    'layoutFaults',
     'pageOf',
     'readOffice',
     'readingText',
+    'withCounted',
+    'withoutMacros',
     'written',
   ])
 })
