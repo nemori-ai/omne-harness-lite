@@ -14,6 +14,7 @@ import { rowDeclarationOf } from '../../../src/row.ts'
 import {
   agentJournalRow,
   agentJournalCombination,
+  COMBINATION_VERSION,
   createAgentJournalRow,
 } from '../../../src/rows/agent-journal/index.ts'
 import {
@@ -99,7 +100,7 @@ describe('the agent-journal row: declaration', () => {
     const manifest = compositeManifestDigest(storageCatalog(), SESSION_DOMAIN_PARTICIPANTS)
     if (manifest.kind !== 'manifest') throw new Error(manifest.diagnostic)
     expect(agentJournalCombination()).toEqual({
-      combinationVersion: 'session-composite/59',
+      combinationVersion: COMBINATION_VERSION,
       manifestDigest: manifest.digest,
     })
   })
