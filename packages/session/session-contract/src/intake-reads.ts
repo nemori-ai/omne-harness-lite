@@ -66,6 +66,11 @@ function decodedRow(row: HistoryEntry): SessionEntry | null {
   return 'ok' in entry ? entry.ok : null
 }
 
+function fateEntryOf(row: HistoryEntry): FateEntry | null {
+  if (row.kind === 'message.assistant') return { kind: row.kind }
+  return row.kind === 'message.delivered' ? deliveryOf(row) : decodedRow(row)
+}
+
 function deliveryOf({ payload }: HistoryEntry): FateEntry | null {
   const named =
     payload.kind === 'object' ? payload.entries.find(({ key }) => key === 'input')?.value : null
@@ -127,7 +132,7 @@ export function pendingPageOf(
   return { inputs: page, next: rest.length > page.length && last ? last.position : null }
 }
 
-/** The fate of an input from stored rows of the fate kinds. `unreadable`: a row does not read. */
+/** The fate of an input from stored rows of the fate kinds. The rows may leave their messages out. `unreadable`: a row does not read. */
 export function inputFateOfRows(
   input: InputId,
   rows: Iterable<HistoryEntry>,
@@ -135,7 +140,7 @@ export function inputFateOfRows(
 ): Readonly<{ fate: InputFate | null }> | 'unreadable' {
   const entries: FateEntry[] = []
   for (const row of rows) {
-    const entry = row.kind === 'message.delivered' ? deliveryOf(row) : decodedRow(row)
+    const entry = fateEntryOf(row)
     if (entry === null) return 'unreadable'
     entries.push(entry)
   }

@@ -153,6 +153,32 @@ describe('readInputFate: where one input is, from the log alone (C7, SE-33)', ()
     expect(JSON.stringify(unknown)).toBe(JSON.stringify(foreign))
   })
 
+  it('asks the log which inputs were delivered and when, not for the messages', async () => {
+    const asked: unknown[] = []
+    const h = await service({
+      name: 'memory pair, history listened to',
+      open: async accessCheck => {
+        const backend = await memoryBackend.open(accessCheck)
+        return {
+          ...backend,
+          delegated: {
+            bind: checked => {
+              const view = backend.delegated.bind(checked)
+              const begin: typeof view.history.begin = input => {
+                asked.push([input.kinds.includes('message.delivered'), input.withoutMessages])
+                return view.history.begin(input)
+              }
+              return { ...view, history: { ...view.history, begin } }
+            },
+          },
+        }
+      },
+    })
+    await h.accept('input-1')
+    succeeded(await fate(h, 'input-1'), 'fate')
+    expect(asked).toEqual([[true, true]])
+  })
+
   it('answers unavailable when the log cannot be read', async () => {
     const h = await service(historyAs('unavailable'))
     await h.accept('input-1')
