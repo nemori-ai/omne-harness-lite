@@ -194,10 +194,10 @@ export function createRecovery<P>(
     return resumed === 'joined' ? null : resumed
   }
 
-  const check = async (ref: SessionRef): Promise<NoAnswer | null> => {
+  const check = async (ref: SessionRef): Promise<NoAnswer | 'no-port' | null> => {
     if (held.has(sessionKey(ref)) || scheduling.paused(ref)) return null
     const port = currentDrive(dependencies)
-    if (port === null) return null
+    if (port === null) return 'no-port'
     const principal = await scheduling.principal('coordinator', ref)
     if ('failure' in principal) return null
     const snapshot = await coordinator.work.readWork({ principal: principal.ok, ...ref })
@@ -227,9 +227,11 @@ export function createRecovery<P>(
   }
 
   return {
-    trigger: askedAgain(lifecycle, scheduling, input.policy, async ref =>
-      notTakenUp(ref, await check(ref)),
-    ),
+    trigger: askedAgain(lifecycle, scheduling, input.policy, async ref => {
+      const came = await check(ref)
+      if (came !== 'no-port') notTakenUp(ref, came)
+      return came === null
+    }),
     close: absorbing(
       lifecycle,
       scheduling,
@@ -264,17 +266,22 @@ function holdingOf(held: Map<string, number>): Recovery['holding'] {
   }
 }
 
-/** The Agent may come up after the first check: the first ones in a row with no answer are made again before the scan comes round. */
+/** The Agent may come up after the first check: until one is answered, the first ones are made again before the scan comes round. */
 function askedAgain<P>(
   lifecycle: Lifecycle,
   scheduling: Scheduling<P>,
   { recoveryScan: { periodMs, startupRetryDelaysMs } }: SchedulingPolicy,
-  unansweredInRow: (ref: SessionRef) => Promise<number>,
+  isAnswered: (ref: SessionRef) => Promise<boolean>,
 ): (ref: SessionRef) => void {
   const sooner = startupRetryDelaysMs.filter(delay => delay < periodMs)
+  const made = new Map<string, number>()
   const trigger = absorbing(lifecycle, scheduling, async ref => {
-    const delay = sooner[(await unansweredInRow(ref)) - 1]
+    const key = sessionKey(ref)
+    if (await isAnswered(ref)) return void made.delete(key)
+    const nth = made.get(key) ?? 0
+    const delay = sooner[nth]
     if (delay === undefined) return
+    made.set(key, nth + 1)
     lifecycle.spawn(async () => {
       if ((await scheduling.wait(delay)) === 'elapsed') trigger(ref)
     })

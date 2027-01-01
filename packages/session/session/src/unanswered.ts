@@ -11,23 +11,19 @@ export type NoAnswer = Readonly<{
   failure: DriveFailure | SessionFailure
 }>
 
-/** Counts the checks of a session in a row that got no answer, says it once when they reach the limit, and gives the count. */
+/** Counts the checks of a session in a row that got no answer, and says it once when they reach the limit. */
 export function createUnanswered(
   lifecycle: Lifecycle,
   limit: number,
-): (ref: SessionRef, came: NoAnswer | null) => number {
+): (ref: SessionRef, came: NoAnswer | null) => void {
   const inRow = new Map<string, number>()
   return (ref, came) => {
     const key = sessionKey(ref)
-    if (came === null) {
-      inRow.delete(key)
-      return 0
-    }
+    if (came === null) return void inRow.delete(key)
     const made = (inRow.get(key) ?? 0) + 1
     inRow.set(key, made)
     const { step, run, failure } = came
     if (made === limit)
       sayOwed(lifecycle, ref, { step, run, detail: JSON.stringify(failure), failure })
-    return made
   }
 }

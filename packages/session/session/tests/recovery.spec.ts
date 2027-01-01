@@ -615,6 +615,66 @@ describe('what a step of the recovery leaves when it fails', () => {
     expect(ordinalOf(await activeRun(h))).toBe(ordinalOf(run) + 1)
   })
 
+  it('an Agent drive port that comes up within a second of the first check has the Run back within that second', async () => {
+    const { h, run } = await acceptedRun()
+    const agent = handedOver(h)
+    h.setDrive(false)
+    await scan(h)
+    await settle()
+    h.setDrive(true)
+    h.clock.controls.advance(1000)
+    await vi.waitFor(() => expect(agent.resume).toHaveBeenCalledTimes(1))
+    await settle()
+    h.clock.controls.advance(60_000)
+    await settle()
+    expect(agent.resume).toHaveBeenCalledTimes(1)
+    expect(ordinalOf(await activeRun(h))).toBe(ordinalOf(run) + 1)
+  })
+
+  it('where no Agent drive port ever comes the Run is looked at twice more, and nothing is read or said', async () => {
+    const unansweredChecks = 3
+    const { h, run } = await acceptedRun({
+      recoveryScan: { ...defaultSchedulingPolicy.recoveryScan, unansweredChecks },
+    })
+    h.setDrive(false)
+    const looked = vi.spyOn(h.dependencies.agentDrive, 'current')
+    const read = vi.spyOn(h.dependencies.transactions, 'bind')
+    await scan(h)
+    await settle()
+    const [looks, reads] = [looked.mock.calls.length, read.mock.calls.length]
+    for (const delay of [1000, 5000, 60_000]) {
+      h.clock.controls.advance(delay)
+      await settle()
+    }
+    expect(looked.mock.calls.length - looks).toBe(2)
+    expect(read.mock.calls.length).toBe(reads)
+    for (let round = 0; round < unansweredChecks + 2; round += 1) {
+      const before = looked.mock.calls.length
+      await scan(h)
+      await settle()
+      h.clock.controls.advance(6000)
+      await settle()
+      expect(looked.mock.calls.length - before).toBe(1)
+    }
+    expect(h.diagnostics()).toEqual([])
+    expect((await activeRun(h)).advance).toEqual(run.advance)
+  })
+
+  it('a port that leaves between two checks that got no answer does not start their count again', async () => {
+    const unansweredChecks = 2
+    const { h } = await acceptedRun({
+      recoveryScan: { ...defaultSchedulingPolicy.recoveryScan, unansweredChecks },
+    })
+    handedOver(h)
+    h.drive.inspect = async () => ({ failure: { kind: 'unavailable', diagnostic: 'offline' } })
+    for (const isThere of [true, false, true]) {
+      h.setDrive(isThere)
+      await scan(h)
+      await settle()
+    }
+    expect(reported(h)).toEqual([['inspect', 'still-owed']])
+  })
+
   it('without the Agent drive port the recovery asks nothing', async () => {
     const { h, run } = await acceptedRun()
     const agent = handedOver(h)
