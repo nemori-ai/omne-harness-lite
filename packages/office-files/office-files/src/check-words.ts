@@ -4,7 +4,7 @@ export type Said = Readonly<{ at: string; text: string }>
 
 /** What a draft or a template leaves for somebody to fill in. */
 const LEFT_TO_FILL =
-  /(?<![A-Za-z0-9])(?:TBD|TBC|TODO|FIXME|X{3,}|x{4,})(?![A-Za-z0-9])|×{2,}|待(?:定|补充?|填写?)(?=$|[^\p{Script=Han}])|(?:请在?)?此处(?:填写|添加|插入|输入)[^\s，。]{0,8}|(?:单击|点击)(?:此处|以)[^\s，。]{0,12}|\bclick (?:here )?to (?:add|edit|enter)\b[\w ]{0,20}|\blorem ipsum\b|\{\{[^{}]{1,60}\}\}|\[(?:your|insert|company name|client name|date)\b[^\]]{0,40}\]/giu
+  /(?<![A-Za-z0-9])(?:TBD|TBC|TODO|FIXME|X{3,})(?![A-Za-z0-9])|×{2,}|待(?:定|补充?|填写?)(?=$|[^\p{Script=Han}])|(?:请在?)?此处(?:填写|添加|插入|输入)[^\s，。]{0,8}|(?:单击|点击)(?:此处|以)[^\s，。]{0,12}|\bclick (?:here )?to (?:add|edit|enter)\b[\w ]{0,20}|\blorem ipsum\b|\{\{[^{}]{1,60}\}\}|\[(?:your|insert|company name|client name|date)\b[^\]]{0,40}\]/giu
 
 export function placeholdersIn(said: readonly Said[]): readonly Finding[] {
   return said.flatMap(({ at, text }) =>

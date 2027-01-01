@@ -1,7 +1,6 @@
 import { succeed } from '@omne-harness/operation-result'
 import type { ToolResult } from '@omne-harness/tool-contract'
 import {
-  judgeFileComparison,
   type FileCompareInput,
   type FileComparers,
   type ToolMessageContentBlock,
@@ -13,9 +12,14 @@ import { runRaw, value } from './run-author.ts'
 
 const FOUND = { changed: [], followed: [], notices: [], unknown: [] }
 type Answer = (input: FileCompareInput) => unknown
+type Files = ReturnType<typeof filesFixture>['environment']['files']
 
 /** One file to hand over and one it was made from, and a comparer that answers as the test says. */
-function stand(answer: Answer | 'none' | 'absent', maxBytes = 100) {
+function stand(
+  answer: Answer | 'none' | 'absent',
+  maxBytes = 100,
+  filesOf: (files: Files) => Files = files => files,
+) {
   const fixture = filesFixture({
     '/a.xlsx': '现在',
     '/old.xlsx': '底本',
@@ -48,6 +52,7 @@ function stand(answer: Answer | 'none' | 'absent', maxBytes = 100) {
       { path: '/a.xlsx', ...args },
       {
         ...fixture.environment,
+        files: filesOf(fixture.environment.files),
         comparers,
       },
     )) as ToolResult<ToolMessageContentBlock>
@@ -92,6 +97,27 @@ it.each<[string, object, object, string[], string | undefined]>([
       'In meant, but in neither file: "表!Z". Places are written so: 表!B2 for a cell.',
     ],
     '改了 1 处，跟着变 2 处，别的没动',
+  ],
+  [
+    'nothing was found to look at',
+    { kind: 'within', ...FOUND, changed: ['表!B2'] },
+    BASE,
+    ['Compared with its base: changed 1 place as meant (表!B2); nothing else.'],
+    '改了 1 处，别的没动',
+  ],
+  [
+    'only what nobody reads changed',
+    { kind: 'within', ...FOUND },
+    { base: '/old.xlsx' },
+    ['Compared with its base: changed 0 places as meant; nothing else.'],
+    '改了 0 处，别的没动',
+  ],
+  [
+    'it could not be compared and no base was given',
+    { kind: 'not-compared', why: 'it asks for a password' },
+    {},
+    ['Not compared with any base: it asks for a password. Nobody checked what else changed.'],
+    '没有比成',
   ],
   [
     'nothing changed and nothing was to',
@@ -290,21 +316,75 @@ it('hands over what was compared, whatever becomes of the file meanwhile', async
   ])
 })
 
-it.each<[unknown, boolean]>([
-  [{ kind: 'same' }, true],
-  [{ kind: 'within', ...FOUND }, true],
-  [{ kind: 'within', ...FOUND, changed: [1] }, false],
-  [{ kind: 'beyond', ...FOUND, beyond: [] }, false],
-  [{ kind: 'beyond', ...FOUND, beyond: [{ at: 'x', says: 'y' }] }, false],
-  [{ kind: 'beyond', beyond: [{ at: 'x', says: 'y', mayBeMeant: true }] }, false],
-  [{ kind: 'broken' }, false],
-  [{ kind: 'new', created: 7 }, false],
-  [{ kind: 'new' }, true],
-  [{ kind: 'needs-base' }, false],
-  [{ kind: 'not-compared', why: 'x' }, true],
-  [{ kind: 'toString' }, false],
-  [null, false],
-  ['same', false],
-])('takes %j for an answer: %s', (answer, isOne) => {
-  expect(judgeFileComparison(answer) !== undefined).toBe(isOne)
+it('does not fetch a base that is larger than what is compared', async () => {
+  const on = stand(() => ({ kind: 'same' }))
+  const digest = `sha256:${'c'.repeat(64)}`
+  const ref = { storage: 'media', key: 'k', mediaType: 'x/y', bytes: '101', digest }
+  expect((await on.publish({ base_ref: ref })).said).toEqual([
+    'Not compared with its base: the base is larger than the 100 bytes that are compared. Nobody checked what else changed.',
+  ])
+  expect(on.asked).toEqual([])
+})
+
+type Read = Extract<Awaited<ReturnType<Files['read']>>, { kind: 'done' }>
+/** The same files, where what one read gives is another thing. */
+const reading =
+  (of: string, change: (read: Read, offset: number) => Partial<Read['value']>) =>
+  (files: Files): Files => ({
+    ...files,
+    async read(request) {
+      const read = await files.read(request)
+      if (read.kind !== 'done' || request.path !== of) return read
+      return { ...read, value: { ...read.value, ...change(read, request.offsetBytes ?? 0) } }
+    },
+  })
+
+it('reads a file to its end however little each read gives', async () => {
+  const one = reading('/a.xlsx', ({ value: { bytes } }) => ({ bytes: bytes.subarray(0, 1) }))
+  const on = stand(() => ({ kind: 'within', ...FOUND }), 100, one)
+  await on.publish(BASE)
+  expect(text(on.asked[0]!.now)).toBe('现在')
+  expect(on.puts.map(({ bytes }) => text(bytes))).toEqual(['现在'])
+})
+
+it.each<[string, (read: Read, offset: number) => Partial<Read['value']>]>([
+  ['is of another version', () => ({ version: 'another' })],
+  ['ends early', () => ({ bytes: new Uint8Array() })],
+  [
+    'is longer than it was',
+    ({ value: { bytes } }) => ({ bytes: new Uint8Array(bytes.length + 1) }),
+  ],
+])('hands nothing over when a file %s while it is read whole', async (_, change) => {
+  for (const of of ['/a.xlsx', '/old.xlsx']) {
+    const on = stand(() => ({ kind: 'within', ...FOUND }), 100, reading(of, change))
+    await expect(on.publish(BASE)).rejects.toThrow(`"${of}" changed while it was read`)
+    expect([on.asked, on.puts]).toEqual([[], []])
+  }
+})
+
+it('hands nothing over when a file is replaced or gone between the first look and the reading', async () => {
+  const looks = { count: 0 }
+  const replaced = stand(
+    () => ({ kind: 'within', ...FOUND }),
+    100,
+    files => ({
+      ...files,
+      async stat(request) {
+        if (request.path === '/a.xlsx' && (looks.count += 1) === 2)
+          replaced.set('/a.xlsx', '换掉', '2')
+        return files.stat(request)
+      },
+    }),
+  )
+  await expect(replaced.publish(BASE)).rejects.toThrow('"/a.xlsx" changed while it was read')
+  const gone = stand(
+    () => ({ kind: 'within', ...FOUND }),
+    100,
+    files => ({
+      ...files,
+      read: request => files.read({ ...request, path: '/gone' }),
+    }),
+  )
+  await expect(gone.publish(BASE)).rejects.toThrow('there is nothing at')
+  expect([...replaced.puts, ...gone.puts]).toEqual([])
 })

@@ -66,6 +66,29 @@ describe('a check of a file', () => {
     expect(answer('opens', bytes)).toEqual([': word/document.xml: word/header1.xml is missing'])
   })
 
+  it.each([
+    ['rows out of order', '<row r="2"/><row r="1"/>', 'rows out of order'],
+    ['a cell in no row', '<row r="1"/><c r="A2"/>', 'a cell outside a row'],
+    ['a row in a row', '<row r="1"><row r="2"/></row>', 'rows out of order'],
+  ])('finds a sheet that no program opens: %s', (_, inside, fault) => {
+    const sheetOf = `<worksheet><sheetData>${inside}</sheetData></worksheet>`
+    expect(answer('opens', workbook([['表', sheetOf]]))).toEqual([
+      `: xl/worksheets/sheet1.xml: ${fault}`,
+    ])
+  })
+
+  it('finds a part that is no document, and one the whole file points at', () => {
+    const torn = document(paragraph('字'), { 'word/theme.xml': '<a><b></a>' })
+    expect(answer('opens', torn)).toEqual([expect.stringMatching(/^: word\/theme\.xml: /u)])
+    const lost = document(paragraph('字'), {
+      '_rels/.rels': relations(
+        ['rId1', 'officeDocument', 'word/document.xml'],
+        ['rId2', 'core-properties', 'docProps/core.xml'],
+      ),
+    })
+    expect(answer('opens', lost)).toEqual([': the file: docProps/core.xml is missing'])
+  })
+
   it('takes the rows a control is placed by for no rows of the table', () => {
     const control =
       '<controls><control><anchor><from><xdr:row>7</xdr:row></from><to><xdr:row>3</xdr:row></to></anchor></control></controls>'
@@ -142,6 +165,19 @@ describe('a check of a workbook', () => {
     ])
   })
 
+  it('names what stands apart one by one, in the order of the rows', () => {
+    const wrong = (at: string) => `<c r="${at}" t="e"><v>#N/A</v></c>`
+    const rows = [1, 2, 3].map(
+      row => `<row r="${String(row)}">${row === 2 ? wrong('C2') : wrong(`B${String(row)}`)}</row>`,
+    )
+    const bytes = workbook([
+      ['表', `<worksheet><sheetData>${rows.join('')}</sheetData></worksheet>`],
+    ])
+    expect(answer('formula-errors', bytes)).toEqual(
+      ['B1', 'C2', 'B3'].map(at => `表!${at}: #N/A: it finds nothing`),
+    )
+  })
+
   it('finds functions and fonts that are not everywhere', () => {
     const styles =
       '<styleSheet><fonts><font><name val="ＭＳ Ｐゴシック"/></font><font><name val="方正小标宋"/></font></fonts></styleSheet>'
@@ -181,7 +217,11 @@ describe('a check of what a file says', () => {
     ['Click to add title', ['Click to add title']],
     ['你好，{{姓名}}', ['{{姓名}}']],
     ['To [Your Name], and [Your Name]', ['[Your Name]']],
-    ['待定岗的人员；TBDX 型；XXL 码；尺寸 XX', []],
+    ['编号 xxxx，数量 ××', ['xxxx', '××']],
+    ['单价待填写，备注待补', ['待填写', '待补']],
+    ['此处填写公司全称，勿删', ['此处填写公司全称']],
+    ['请在此处插入图片', ['请在此处插入图片']],
+    ['待定岗的人员；TBDX 型；XXL 码；尺寸 XX；3×4', []],
   ])('finds what was left to fill in: %s', (said, found) => {
     const all = found.map(each => `第 1 段: ${JSON.stringify(each)} is still there`)
     expect(answer('left-to-fill', text(said))).toEqual(all)
@@ -209,6 +249,14 @@ describe('a check of what a file says', () => {
       ['第 2 段: total cost 430 USD here, Total cost 450 USD at 第 1 段'],
     ],
     [['1 Month rate: 2%', '3 Month rate: 3%'], []],
+    [
+      ['净利 = -3.25 万', '净利 = 3.25 万'],
+      ['第 2 段: 净利 3.25 万 here, 净利 -3.25 万 at 第 1 段'],
+    ],
+    [
+      ['人数：12人', '人数：15人', '人数：12 人'],
+      ['第 2 段: 人数 15 人 here, 人数 12 人 at 第 1 段'],
+    ],
   ])('finds one thing with two numbers: %j', (said, found) => {
     expect(answer('numbers-disagree', text(...said))).toEqual(found)
   })
