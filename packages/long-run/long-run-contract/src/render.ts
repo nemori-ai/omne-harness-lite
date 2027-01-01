@@ -30,6 +30,30 @@ export function itemLine({ item }: Readonly<{ item: Item }>, quotes: Quotes): st
   return `${id} ${short(files, WORD_CHARS)} changed by others. What you wrote from it may no longer be right`
 }
 
+const WORDS_BYTES = 16_000
+const ONE_WORD_CHARS = 3_900
+
+/** Words as they were said, as many as fit; those that do not are named, and so is what is not in the list. */
+export function wordsText({ items }: Pick<Book, 'items'>, quotes: Quotes, ids: readonly ItemId[]) {
+  const open = new Set(items.filter(({ became }) => became === null).map(itemIdOf))
+  const known = ids.filter(id => open.has(id))
+  const whole = known.map(id => {
+    const said = [...(quotes[id] ?? '(cannot be read now)')]
+    const left = said.length - ONE_WORD_CHARS
+    const end = left > 0 ? `\n(${String(left)} more characters are left out)` : ''
+    return `${id}: ${said.slice(0, ONE_WORD_CHARS).join('')}${end}`
+  })
+  const [shown, more] = fitted(whole, WORDS_BYTES)
+  const gone = ids.filter(id => !open.has(id))
+  return [
+    ...shown,
+    ...(more === 0
+      ? []
+      : [`Not shown yet: ${known.slice(shown.length).join(', ')}. Ask for them next.`]),
+    ...(gone.length === 0 ? [] : [`Has an outcome, or is not in the book: ${gone.join(', ')}.`]),
+  ].join('\n\n')
+}
+
 export function askLine({ id, ask }: Pick<Row, 'id' | 'ask'>): string {
   const next = ask.next === null ? '' : ` | next: ${short(ask.next, ASK_CHARS)}`
   return `${id} ${short(ask.says, ASK_CHARS)}${next}`
@@ -63,12 +87,21 @@ const THEN =
 const agrees = (file: string): string =>
   `What you made from ${file} before may be wrong now. Before you go on with the work: LongRun {"command":"record","intent":"keep what was made from it right","params":{"words":"new","asks":["all that was made so far from ${file} agrees with it as it is now"]}}, or aside in place of asks when nothing was made from it.`
 
+const idsOf = (items: Stands['items']): readonly ItemId[] =>
+  items.flatMap(({ id, item }) => (item.older === true ? [id] : []))
+const older = (ids: readonly ItemId[]): string =>
+  ids.length === 0
+    ? ''
+    : `${ids[0] ?? ''}${ids.length > 1 ? ` to ${ids.at(-1) ?? ''}` : ''}, said before this book was opened, may be out of your sight, and some of it may still hold. Before you go on with the work, read it whole: LongRun {"command":"show","intent":"read what they said before","params":{"words":["${ids[0] ?? ''}","…"]}}. Then record with those numbers in words: rules for what still holds each time, asks for what is not done yet, aside for what is over.`
+
 export function hintOf({ asks }: Pick<Book, 'asks'>, { items }: Pick<Stands, 'items'>) {
   const changed = items
     .flatMap(({ item }) => (item.kind === 'change' ? item.paths : []))
     .map(path => path.split('/').at(-1) ?? path)
-  const isSpoken = items.some(({ item }) => item.kind === 'word')
+  const isSpoken = items.some(({ item }) => item.kind === 'word' && item.older !== true)
+  const before = older(idsOf(items))
   const told = [
+    ...(before === '' ? [] : [before]),
     ...(isSpoken ? [asks.length === 0 ? FIRST : THEN] : []),
     ...(changed.length === 0 ? [] : [agrees(short([...new Set(changed)].join(', '), 60))]),
   ]
@@ -90,12 +123,14 @@ export function askedBlock(book: Book, now: string): AskedBlock {
   return { ...(rules.length === 0 ? {} : { rules }), asks, more: more + unsaid, use: USE }
 }
 
+const inSight = ({ items }: Stands) => items.filter(({ item }) => item.older !== true)
+
 /** What the model does not know from its own calls: words and changes without an outcome, and asks that came back. */
 export function openBlock(book: Book, quotes: Quotes, now: string): OpenBlock {
   const stands = standsOf(book, now)
   const yours = withAgent(stands).filter(row => !isOwn(row))
   const lines = [
-    ...stands.items.map(({ item }) => [item.kind, itemLine({ item }, quotes)] as const),
+    ...inSight(stands).map(({ item }) => [item.kind, itemLine({ item }, quotes)] as const),
     ...yours.flatMap(row => {
       const back = backOf(row)
       return back === null
@@ -145,8 +180,10 @@ const ENDING_BYTES = 6_000
 
 /** The question before the work ends: each thing still in the hands of the agent, by name, and the ways to go. */
 export function endingText(stands: Stands, quotes: Quotes): string {
+  const before = older(idsOf(stands.items))
   const lines = [
-    ...stands.items.map(({ item }) => itemLine({ item }, quotes)),
+    ...(before === '' ? [] : [before]),
+    ...inSight(stands).map(({ item }) => itemLine({ item }, quotes)),
     ...withAgent(stands).map(row => {
       const back = backOf(row)
       return back === null ? askLine(row) : `${askLine(row)}\n      ${back.why}`
@@ -159,7 +196,7 @@ export function endingText(stands: Stands, quotes: Quotes): string {
     ...(more === 0 ? [] : [`  and ${String(more)} more: LongRun show lists them`]),
     ...(stands.rules.length === 0 ? [] : [throughout(stands)]),
     WAYS,
-    ...(stands.items.length === 0 ? [] : [WAY_OF_WORDS]),
+    ...(inSight(stands).length === 0 ? [] : [WAY_OF_WORDS]),
   ].join('\n')
 }
 

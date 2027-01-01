@@ -96,7 +96,7 @@ export async function run(reached: Reached, args: Plain): Promise<Answer> {
   switch (args.command) {
     case 'show': {
       const shown = await longRuns.view(caller, session).catch(unread)
-      return answered('show', shown, value => shownText(value, args.params.asks))
+      return answered('show', shown, value => shownText(value, args.params))
     }
     case 'open': {
       const asks = newOf(args.params)

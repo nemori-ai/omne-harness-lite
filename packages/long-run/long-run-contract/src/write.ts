@@ -93,9 +93,10 @@ function reworded(ask: Ask, says: string, at: string): Ask {
   }
 }
 
+/** "new" is what came while the book was open: what may be out of sight has to be named. */
 function meant(book: Book, words: Recording['words']): readonly Item[] | Refusal {
   const open = book.items.filter(item => item.became === null)
-  if (words === 'new') return open
+  if (words === 'new') return open.filter(item => item.older !== true)
   const byId = new Map(book.items.map(item => [itemIdOf(item), item]))
   const missing = words.find(id => !byId.has(id))
   return missing === undefined

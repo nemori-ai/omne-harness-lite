@@ -54,7 +54,11 @@ describe('opening', () => {
     world.says('一')
     world.says('二')
     const opened = await registry.longRuns.open(world.caller, { ...at(), call: null, asks: [] })
-    expect(value(opened).book.items.map(({ no }) => no)).toEqual([1, 2])
+    expect(value(opened).book.items.map(({ no, older }) => [no, older])).toEqual([
+      [1, true],
+      [2, undefined],
+    ])
+    expect(value(await record({ aside: '记过了' })).book.items.map(({ no }) => no)).toEqual([1])
     expect(world.lifts).toEqual([{ person: 'agent' }])
   })
 
