@@ -10,6 +10,7 @@ const LEADS_ON: ReadonlySet<StepRefusal> = new Set([
   'unfit',
   'disabled',
   'opens-menu',
+  'only-by-hand',
 ])
 const PRESSED: ReadonlySet<string> = new Set([
   'button',

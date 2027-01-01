@@ -1,13 +1,14 @@
 /** @module-tag slow */
 // Slow, and only by `pnpm run own-screen` in computer-testbed: what hangs on a window and takes its keys, one that its
 // application draws and the one to save in, which a program of the system draws.
+import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, readdirSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { BOXES } from '@omne-harness/computer-testbed/apps'
-import { MAY_ADD_A_SCREEN, trialLog } from '@omne-harness/computer-testbed/outside'
+import { MAY_ADD_A_SCREEN, TRIAL_APPS, trialLog } from '@omne-harness/computer-testbed/outside'
 import { expect, it } from 'vitest'
 import { A_MOMENT_MS, comesTo, longestInFront, trials, UNSEEN } from './own.ts'
 
@@ -90,5 +91,37 @@ it(
     expect(came).toEqual({ goes: 'done', keeps: true })
     expect(readdirSync(place)).toEqual(['draft.txt'])
     expect(seen).toMatchObject(UNSEEN)
+  },
+)
+
+it(
+  'writes in the panel to save in of an application that the person has open, and every key of theirs arrives',
+  { skip: !MAY_ADD_A_SCREEN, timeout: 120_000 },
+  async () => {
+    log.forget()
+    const name = randomUUID().slice(0, 8)
+    const { came, seen, person } = await trials(
+      [BOXES.name],
+      async ({ agent, noted }) => {
+        execFileSync('/usr/bin/open', ['-g', join(TRIAL_APPS, `${BOXES.name}.app`)])
+        await sleep(2_500)
+        const own = await agent('theirs', BOXES.name)
+        await own.press('Store')
+        await sleep(1_500)
+        await noted('kept', async () => {
+          await own.act({ do: 'press', key: 'a', held: ['cmd'] })
+          await own.act(...[...name].map(key => ({ do: 'press', key, held: [] }) as const))
+          // An agent thinks for longer than a step is watched, and what they write goes on.
+          await sleep(12_000)
+          await own.press('Save')
+          return comesTo(() => log.lines().some(line => line.endsWith(`/${name}.txt`)))
+        })
+      },
+      { typist: true },
+    )
+    expect(came).toEqual({ kept: true })
+    expect(person).toMatchObject({ lost: 0, wrong: '' })
+    expect(person!.typed).toBeGreaterThan(50)
+    expect(longestInFront(seen)).toBeLessThan(A_MOMENT_MS)
   },
 )
