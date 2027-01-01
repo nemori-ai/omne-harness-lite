@@ -51,7 +51,7 @@ function rowOf(
 }
 
 /** What the order is told of a tree: nothing here names a row that gives a check. */
-async function stopOrder(rows: readonly Row[]) {
+async function stopOrder(rows: readonly Row[], warned: string[] = []) {
   const root = new Context()
   await root.plugin(DynamisService)
   const loaded: { id: string; fiber: Fiber }[] = []
@@ -62,7 +62,9 @@ async function stopOrder(rows: readonly Row[]) {
   }
   const live = { root, loaded: loaded as unknown as readonly LoadedRow[] }
   const declared = rows.map(({ id, manifest }) => ({ row: { id: id as RowId }, manifest }))
-  const order = stopOrderOf(rowOrder(declared, live), givenTo(declared, live))
+  const order = stopOrderOf(rowOrder(declared, live), givenTo(declared, live), line =>
+    warned.push(line),
+  )
   await root.fiber.dispose()
   return (row: string) => order.get(row as RowId)
 }
@@ -97,7 +99,8 @@ describe('the order of a stop where a row still asks for something while it stop
     expect((await stopOrder([SESSION, HOST, nested]))('nested')).toEqual(['host'])
   })
 
-  test('a contributor that needs the row stops before it, as it did', async () => {
+  test('a contributor that needs the row stops before it, as it did, and that is said', async () => {
+    const warned: string[] = []
     const needy = rowOf('needy', { injects: ['host', dynamisKey] }, ctx => {
       ctx.dynamis.put([checkOf('needy')])
     })
@@ -106,7 +109,10 @@ describe('the order of a stop where a row still asks for something while it stop
       injects: ['session'],
       asks: { services: [], points: [POINT] },
     })
-    const order = await stopOrder([SESSION, host, needy, giving('goal')])
+    const order = await stopOrder([SESSION, host, needy, giving('goal')], warned)
+    expect(warned).toEqual([
+      'host still asks needy for something while it stops, but needy needs host and stops before it',
+    ])
     expect(order('host')).toEqual(['needy'])
     expect(order('needy')).toEqual([])
     expect(order('goal')).toEqual(['host', 'needy'])

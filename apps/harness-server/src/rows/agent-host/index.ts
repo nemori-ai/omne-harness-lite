@@ -43,6 +43,7 @@ import { modelRuntimeKey } from '@omne-harness/model-cordis-contract/cordis'
 import { toolProgramAdmissionKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
 import { defineRow, type RowBody, type RowHandle } from '../../row.ts'
+import { withoutLastSecond } from '../../last-second.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import type { RowAsks } from '../../types.ts'
 import { processInstance } from '../telemetry/instance.ts'
@@ -115,16 +116,13 @@ function signalAt(deadline: number): AbortSignal {
   return left > 0 ? AbortSignal.timeout(left) : AbortSignal.abort()
 }
 
-/** One run that gives no answer is then one row not settled, and not each row behind it as well. */
-const LEFT_FOR_LATER_ROWS_MS = 1000
-
 function handleOf(plugin: AgentHostPlugin): RowHandle {
   return {
     // The host receives results from its start on: a generation that stands by does not hold the receivers.
     start: async () => plugin.startReceiving(),
     async stop(deadline) {
-      const left = deadline - monotonicClock.now()
-      const until = deadline - Math.min(LEFT_FOR_LATER_ROWS_MS, left / 2)
+      const now = monotonicClock.now()
+      const until = now + withoutLastSecond(deadline - now)
       const answer = await plugin.quiesceAll({
         signal: signalAt(until),
         left: () => until - monotonicClock.now(),

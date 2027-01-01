@@ -45,15 +45,26 @@ function ordered(
   )
 }
 
+export type AskedEdges = Readonly<{
+  edges: RowEdges
+  /** `[row, giver]` for each one left out: the giver needs the row, so it cannot stop after it. */
+  leftOut: readonly (readonly [row: string, giver: string])[]
+}>
+
 /** The edges with those added that close no loop: what is asked for never undoes the order of what is needed. */
-export function withAsked(edges: RowEdges, asked: RowEdges): RowEdges {
+export function withAsked(edges: RowEdges, asked: RowEdges): AskedEdges {
   const joined = new Map(edges)
+  const leftOut: (readonly [string, string])[] = []
   for (const [row, givers] of asked) {
     const needs = needsOf(joined)
-    const free = givers.filter(giver => giver !== row && needs.get(giver)?.has(row) === false)
+    const others = givers.filter(giver => giver !== row && needs.has(giver))
+    const free = others.filter(giver => needs.get(giver)?.has(row) !== true)
+    leftOut.push(
+      ...others.filter(giver => !free.includes(giver)).map(giver => [row, giver] as const),
+    )
     joined.set(row, [...new Set([...(joined.get(row) ?? []), ...free])])
   }
-  return joined
+  return { edges: joined, leftOut }
 }
 
 const oneWay = (

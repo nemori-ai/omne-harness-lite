@@ -67,8 +67,15 @@ export function givenTo(rows: readonly Declared[], { root, loaded }: Live): RowE
 }
 
 /** A row stops after the rows that need it, and after those that still ask it for something while they stop. */
-export const stopOrderOf = (
+export function stopOrderOf(
   order: RowOrder,
   given: RowEdges = new Map(),
-): ReadonlyMap<RowId, readonly RowId[]> =>
-  stopsAfter(withAsked(order.edges, given)) as ReadonlyMap<RowId, readonly RowId[]>
+  warn: (line: string) => void = () => {},
+): ReadonlyMap<RowId, readonly RowId[]> {
+  const { edges, leftOut } = withAsked(order.edges, given)
+  for (const [row, giver] of leftOut)
+    warn(
+      `${row} still asks ${giver} for something while it stops, but ${giver} needs ${row} and stops before it`,
+    )
+  return stopsAfter(edges) as ReadonlyMap<RowId, readonly RowId[]>
+}

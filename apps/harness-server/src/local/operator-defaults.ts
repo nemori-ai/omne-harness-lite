@@ -15,6 +15,7 @@ import type {
 import { shellArguments, shellEnvironment } from './shell-defaults.ts'
 import { DEFAULT_COMPACTION_BINDING } from '../assembly/compaction-provider.ts'
 import { HANDOFF, MAX_LOOP_CALLS } from '../assembly/run-length.ts'
+import { withoutLastSecond } from '../last-second.ts'
 import { SEARCH_RANKING } from '../entry/search-ranking.ts'
 import { longestPageTurnMs } from '../model/page-turn.ts'
 import { VECTOR_BYTES_OF_A_CALL } from '../model/vector-bytes.ts'
@@ -462,7 +463,7 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
 }
 
 export function storageCloseDeadlineMs(shutdownDeadlineMs: number): number {
-  return shutdownDeadlineMs - Math.min(1000, Math.floor(shutdownDeadlineMs / 2))
+  return withoutLastSecond(shutdownDeadlineMs)
 }
 
 export const LOCAL_TOOL_RESULT_BYTES = 1_048_576

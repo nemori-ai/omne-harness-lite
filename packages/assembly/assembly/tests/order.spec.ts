@@ -116,16 +116,18 @@ describe('一行停的时候还要问的那些行', () => {
   ])
 
   it('给的一方排到问的一方之后停；没问到的照旧', () => {
-    const order = stopsAfter(withAsked(edges, new Map([['host', ['check', 'points']]])))
+    const order = stopsAfter(withAsked(edges, new Map([['host', ['check', 'points']]])).edges)
     expect(order.get('check')).toEqual(['host', 'caller'])
     expect(order.get('points')).toEqual(['host', 'check', 'caller'])
     expect(order.get('session')).toEqual(['host', 'check', 'caller'])
     expect(order.get('host')).toEqual(['caller'])
   })
 
-  it('会成环的不加：给的一方自己需要问的一方，或两行互相问，都不打乱原来的次序', () => {
+  it('会成环的不加，并说出是哪一条：给的一方自己需要问的一方，或两行互相问，都不打乱原来的次序', () => {
     const before = stopsAfter(edges)
-    expect(stopsAfter(withAsked(edges, new Map([['host', ['caller', 'host']]])))).toEqual(before)
+    const own = withAsked(edges, new Map([['host', ['caller', 'host', 'nobody']]]))
+    expect(stopsAfter(own.edges)).toEqual(before)
+    expect(own.leftOut).toEqual([['host', 'caller']])
     const both = withAsked(
       edges,
       new Map([
@@ -133,8 +135,9 @@ describe('一行停的时候还要问的那些行', () => {
         ['check', ['host']],
       ]),
     )
-    expect(stopsAfter(both).get('check')).toEqual(['host', 'caller'])
-    expect(stopsAfter(both).get('host')).toEqual(['caller'])
+    expect(both.leftOut).toEqual([['check', 'host']])
+    expect(stopsAfter(both.edges).get('check')).toEqual(['host', 'caller'])
+    expect(stopsAfter(both.edges).get('host')).toEqual(['caller'])
   })
 
   it('不改给它的那张图', () => {

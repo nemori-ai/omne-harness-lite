@@ -60,6 +60,7 @@ describe('a run that is ending when the release stops', () => {
       let asked = 0
       let askedBefore = 0
       let session = ''
+      let said: readonly string[] = []
       const exits = await onReleaseTreeRuns(
         {
           script: () => {
@@ -71,6 +72,7 @@ describe('a run that is ending when the release stops', () => {
         [
           async tree => {
             holdBeforeTheEnd(tree, held)
+            said = tree.serverOutput()
             session = await tree.startSession('do it')
             await pollUntil('the run to be held', () => held.before, Boolean)
             askedBefore = asked
@@ -87,6 +89,7 @@ describe('a run that is ending when the release stops', () => {
       expect(held.before).toBeGreaterThan(0)
       expect(held.after).toBe(held.before)
       expect(exits).toEqual([0, 0])
+      expect(said.filter(line => line.includes('still asks'))).toEqual([])
       expect(asked).toBe(askedBefore)
     },
     240_000,
