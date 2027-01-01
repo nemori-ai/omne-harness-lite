@@ -17,6 +17,7 @@ import {
   kimiBasicSearchConfigurationSchema,
   kimiProSearchConfigurationSchema,
 } from '@omne-harness/tool-host-local/web'
+import { SEARCH_KEYS } from './credentials.ts'
 import { officialItem, releasedHolding, releaseDocument } from '../../assets/official-holdings.ts'
 
 export const WEB_SEARCH_CATEGORY = 'web-search'
@@ -268,6 +269,7 @@ export function webSearchBodyContract(): SyncBodyContract {
   }
   return {
     category: WEB_SEARCH_CATEGORY,
+    keys: SEARCH_KEYS,
     shape: bodyShape,
     schema: releaseDocument({
       kind: 'web-search-configuration',

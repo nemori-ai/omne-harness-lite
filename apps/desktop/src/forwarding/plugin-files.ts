@@ -77,12 +77,12 @@ export async function openPluginFile(
   transport: Transport,
   tenant: TenantId,
   at: PluginFileAt,
-  readRetry: ReadRetry,
+  { readRetry, signal }: Readonly<{ readRetry: ReadRetry; signal: AbortSignal }>,
 ): Promise<PluginFileAnswer> {
   const client = createClient(pluginProtocol, transport, { readRetry })
   const { name, version, path } = at
   const ask = (offset: number) =>
-    client['read-file']({ tenant, name, version, path, offset, limit: PART_BYTES })
+    client['read-file']({ tenant, name, version, path, offset, limit: PART_BYTES }, { signal })
   const first = await ask(0)
   if (first.outcome === 'not-found' || first.outcome === 'denied') return { kind: first.outcome }
   if (first.outcome !== 'succeeded') return { kind: 'unavailable' }

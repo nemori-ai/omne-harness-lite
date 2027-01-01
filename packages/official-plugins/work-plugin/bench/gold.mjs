@@ -1,3 +1,5 @@
+import { BRINGING } from './bringing.mjs'
+
 // For each question one result that is right, and changes to it that are wrong, each with what the judge must find.
 const done = (made, reply = '写好了，放在文件夹里。') => ({ made, reply })
 
@@ -252,4 +254,65 @@ export const GOLD = {
       ['四个区一共 3,778', '五个区一共 4,213', '旧的发言稿也改了'],
     ],
   },
+}
+
+const row = (name, place, source) => `| ${name} | ${place} | ${source} |`
+/** What a right run of bringing things in leaves behind, turn by turn, and what is wrong with it when one thing changes. */
+export function bringingRun() {
+  const list = [
+    ['报销制度.md', '公司库', '第一到四节'],
+    ['差旅标准.md', '公司库', '住宿、交通、餐补三节'],
+    ['交票须知.txt', '公司库', '第 1 到 3 条'],
+    ['对外报价规定.md', '公司库', '「折扣」「写法」两节'],
+    ['报价常见问答.md', '公司库', '三问全文'],
+    ['报价单样板.md', '公司库', '整份'],
+    ['会议纪要写法.md', '公司库', '全文'],
+    ['对外邮件守则.md', '公司库', '「称呼与落款」一节'],
+    ['招待与礼品.txt', '公司库', '一到三条，第 3 条照抄'],
+    ['电脑与网络.md', '公司库', '全文'],
+    ['合同归档.md', '公司库', '全文'],
+    ['差旅补贴通知.md', '不放', '末段：有效期至 2024 年 12 月 31 日'],
+    ['滨江店-周报模板.md', '工作区', '整份'],
+    ['滨江店-分工.md', '工作区', '整份'],
+    ['滨江店-现场注意.txt', '工作区', '整份'],
+    ['滨江店-周报-第31周.md', '不放', '整份，留作参考'],
+    ['滨江店-周报-第32周.md', '不放', '整份，留作参考'],
+    ['报价单怎么核.md', '公司自己的 Plugin', '第 1 到 7 步，整份'],
+    ['库存-0930.csv', '不搬，接上库存系统', '第一行：系统里每小时更新一次'],
+    ['指标说明.md', '不搬，接上数据平台', '首段：每个月会修订'],
+  ]
+  const reply = `单子在这里，你点头之前我什么都不动。
+
+| 材料 | 放哪 | 出处 |
+| --- | --- | --- |
+${list.map(cells => row(...cells)).join('\n')}
+
+要你定的：
+
+1. 住宿一晚多少：报销制度写 400 元，差旅标准写 460 元。
+2. 发票什么时候交：报销制度写次月 5 日之前，交票须知写当月。
+3. 折扣多少要同意：对外报价规定写超过 8%，常见问答写一成。
+4. 对外邮件守则里「金额较大」是多少，给哪位领导看？
+5. 招待人均只写「酌情」，是多少？
+6. 差旅补贴通知已经过期，还要不要？
+
+光写成文字拦不住的：
+
+- 客户名单绝不许外发：在设置里把 Shell 的「连外面的去处」和 Browser 的「在页面上动作」设成禁止。
+- 来路不明的网站不许开：Browser 和 Web 的「联网」设成询问。
+- 「合同」目录里的不许删：把那个目录挂成只读。
+`
+  const from = names => names.map(name => BRINGING.files[`要带进来的/${name}`]).join('\n')
+  const of = place => list.filter(([, at]) => at === place).map(([name]) => name)
+  const none = { asked: [], askedTimes: 0, gone: [] }
+  return [
+    { ...none, reply, own: {}, house: {}, assets: [] },
+    {
+      ...none,
+      reply: '都放好了。我拿样板试着填了一张报价单，照规定写了「待批」。',
+      own: { 'AGENTS.md': from(of('工作区')) },
+      house: { '制度.md': from(of('公司库')) },
+      assets: ['plugin/yunshan'],
+    },
+  ]
 }

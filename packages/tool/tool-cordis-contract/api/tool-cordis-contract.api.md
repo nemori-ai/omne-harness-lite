@@ -150,6 +150,7 @@ export declare abstract class ToolRuntimeService<P, B extends ContentBlock> exte
     protected resultReceiver(owner: ConsumerRef['owner']): ToolResultReceiver<P, B> | undefined;
     abstract readonly invoke: ToolRuntime<P, B>['invoke'];
     placing?: NonNullable<ToolRuntime<P, B>['placing']>;
+    forwarded?: NonNullable<ToolRuntime<P, B>['forwarded']>;
     abstract readonly inspect: ToolRuntime<P, B>['inspect'];
     abstract readonly queries: ToolRuntime<P, B>['queries'];
     abstract readonly commands: ToolRuntime<P, B>['commands'];

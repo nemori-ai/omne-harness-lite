@@ -1,15 +1,14 @@
 import { z } from 'zod'
 import { canonicalText } from '@omne-harness/authorization'
-import { canonicalDigest } from '@omne-harness/tool'
 import { tenantCodec, organizationCodec } from '@omne-harness/legal-identity'
-import {
-  SettingsTargetSchema,
-  type SettingsBasis,
-  type SettingsReadPort,
-} from '@omne-harness/settings'
+import { SettingsTargetSchema } from '@omne-harness/settings'
 import { SettingsSourceReferenceSchema } from '@omne-harness/settings-local/preparation'
 import type { GovernanceDefinitionBundle, GovernanceScope } from '@omne-harness/governance-contract'
 import { projectPermissionSettings, type PermissionDefinition } from '@omne-harness/permissions'
+import {
+  declarationTarget,
+  type PermissionDeclaration,
+} from '../../entry/permission-declarations.ts'
 
 export const sessionPermissionMappedSourceSchema = z.strictObject({
   kind: z.literal('mapped'),
@@ -17,9 +16,6 @@ export const sessionPermissionMappedSourceSchema = z.strictObject({
   source: SettingsSourceReferenceSchema,
 })
 export type SessionPermissionMappedSource = z.infer<typeof sessionPermissionMappedSourceSchema>
-export type SessionPermissionSettingsReader = (
-  request: Parameters<SettingsReadPort<unknown>['read']>[1],
-) => ReturnType<SettingsReadPort<unknown>['read']>
 export type SessionPermissionSettingsInput = Readonly<{
   scope: GovernanceScope
   declaration: GovernanceDefinitionBundle
@@ -55,28 +51,29 @@ export function mappedDefinition(
   return complete ? definition : undefined
 }
 
-function uniqueMappedTarget(
-  basis: SettingsBasis,
-  definition: GovernanceDefinitionBundle['settings'][number],
+/** The settings of the holding that makes this declaration, by the rule the judging of a call reads them by. */
+function declaredTarget(
+  declarations: readonly PermissionDeclaration[],
+  declaration: GovernanceDefinitionBundle,
   tenantRef: string,
 ) {
-  const expected = {
-    providerId: definition.providerId,
-    definitionId: definition.definitionId,
-    version: definition.version,
-    digest: canonicalDigest(definition).slice(7),
-  }
-  const candidates = basis.views.filter(
-    view =>
-      view.target.scopeRef === tenantRef &&
-      canonicalText(view.definitionRef) === canonicalText(expected) &&
-      canonicalText(view.definition) === canonicalText(definition),
+  const text = canonicalText(declaration)
+  const targets = new Map(
+    declarations
+      .filter(
+        entry =>
+          (entry.tenantRef === null || entry.tenantRef === tenantRef) &&
+          canonicalText(entry.governance.declaration) === text,
+      )
+      .map(entry => declarationTarget(entry, tenantRef))
+      .map(target => [canonicalText(target), target] as const),
   )
-  return candidates.length === 1 ? candidates[0]?.target : undefined
+  const [target] = targets.values()
+  return targets.size === 1 ? target : undefined
 }
 
 export function createSessionPermissionSettingsResolver(options: {
-  read: SessionPermissionSettingsReader
+  declarations(): readonly PermissionDeclaration[]
   organizationSource(input: {
     organizationId: string
     definition: GovernanceDefinitionBundle['settings'][number]
@@ -85,22 +82,15 @@ export function createSessionPermissionSettingsResolver(options: {
 }): SessionPermissionSettingsResolver {
   return async raw => {
     const input = structuredClone(raw)
+    const { tenantRef } = input.scope
     const definition = mappedDefinition(input)
-    const tenant = tenantCodec.parse(input.scope.tenantRef)
+    const tenant = tenantCodec.parse(tenantRef)
     if (definition === undefined || !tenant.ok) return undefined
     const organization = organizationCodec.encode(tenant.value.organization)
     if (!organization.ok) return undefined
     try {
-      const basis = await options.read({
-        deploymentRef: input.scope.deploymentId,
-        mode: 'management',
-        targets: [],
-        selectionRef: null,
-      })
-      if ('kind' in basis || basis.completeness !== 'complete') return undefined
-      const selected = uniqueMappedTarget(basis, definition, input.scope.tenantRef)
-      if (selected === undefined) return undefined
-      const target = structuredClone(selected)
+      const target = declaredTarget(options.declarations(), input.declaration, tenantRef)
+      if (target === undefined) return undefined
       const source = await options.organizationSource({
         organizationId: organization.value,
         definition,

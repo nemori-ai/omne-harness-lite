@@ -77,7 +77,7 @@ function clearSavepoint(db: DatabaseSync, savepoint: string): 'cleared' | 'ended
 }
 
 type Lost = Readonly<{ diagnostic: string; fatal: boolean }>
-type Staged = Readonly<{ entry: Entry; receipt: ReceiptV2 }>
+type Staged = Readonly<{ entry: Entry; receipt: ReceiptV2; writers: readonly string[] }>
 type Ran = Readonly<{ staged: readonly Staged[]; stop: Stop | null }>
 
 class Answers {
@@ -99,10 +99,15 @@ class Answers {
     for (const job of [entry.job, ...entry.waiters]) this.send(job, make(job))
   }
 
-  receipt(entry: Entry, receipt: ReceiptV2): void {
+  receipt(entry: Entry, receipt: ReceiptV2, writers?: readonly string[]): void {
     this.settle(entry, job =>
       job.request.inputDigest === entry.job.request.inputDigest
-        ? { kind: 'receipt', receipt, recalled: job !== entry.job }
+        ? {
+            kind: 'receipt',
+            receipt,
+            recalled: job !== entry.job,
+            ...(writers !== undefined && job === entry.job ? { writers } : {}),
+          }
         : { kind: 'conflict', existing: receipt },
     )
   }
@@ -133,7 +138,7 @@ function commitStaged(
     answers.unknownAll(staged, diagnostic)
     return diagnostic
   }
-  for (const item of staged) answers.receipt(item.entry, item.receipt)
+  for (const item of staged) answers.receipt(item.entry, item.receipt, item.writers)
   return null
 }
 
@@ -393,14 +398,20 @@ export class GroupRunner {
     const settle = (entry: Entry, make: (job: CommitJob) => CommitReply): void => {
       for (const job of [entry.job, ...entry.waiters]) send(job, make(job))
     }
-    const settleReceipt = (entry: Entry, receipt: ReceiptV2, wrote?: readonly string[]): void =>
+    const settleReceipt = (
+      entry: Entry,
+      receipt: ReceiptV2,
+      done?: Pick<Extract<Outcome, { kind: 'participated' }>, 'wrote' | 'writers'>,
+    ): void =>
       settle(entry, job =>
         job.request.inputDigest === entry.job.request.inputDigest
           ? {
               kind: 'receipt',
               receipt,
               recalled: job !== entry.job,
-              ...(wrote !== undefined && job === entry.job ? { staged: true as const, wrote } : {}),
+              ...(done !== undefined && job === entry.job
+                ? { staged: true as const, wrote: done.wrote, writers: done.writers }
+                : {}),
             }
           : { kind: 'conflict', existing: receipt },
       )
@@ -465,7 +476,7 @@ export class GroupRunner {
           set.operations += 1
           set.writes += 1
           for (const command of request.commands) set.participants.add(command.participant)
-          settleReceipt(entry, receipt, outcome.wrote)
+          settleReceipt(entry, receipt, outcome)
           continue
         } catch (error) {
           trouble = error
@@ -565,7 +576,7 @@ export class GroupRunner {
     } catch (error) {
       return { kind: 'environment', entry, savepoint, error }
     }
-    staged.push({ entry, receipt })
+    staged.push({ entry, receipt, writers: outcome.writers })
     return null
   }
 

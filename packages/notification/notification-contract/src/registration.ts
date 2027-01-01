@@ -71,6 +71,7 @@ const channelShape = z.object({
   label: z.string(),
   address: z.object({ hint: z.string(), accepts: fn }),
   leavesSystem: z.boolean(),
+  drawsStanding: z.literal(true).optional(),
   defaultMinIntervalMs: z.number().nonnegative(),
   deliver: fn,
 })

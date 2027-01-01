@@ -119,7 +119,14 @@ Broke ==
           /\ dupLoad' = (dupLoad \/ nextVer \in live)
           /\ UNCHANGED <<live, selfUnload>>
 
-Next == (\E v \in Versions : Listed(v)) \/ Unlisted \/ Done \/ Broke
+(* Only the files of the load in flight are not here yet: the older          *)
+(* generation goes on as loaded. Without one it waits, which is as failed.  *)
+LackingFiles ==
+  /\ kind = "loading" /\ nextKind = Keep /\ over # None
+  /\ kind' = "loaded" /\ ver' = over /\ over' = None
+  /\ UNCHANGED <<nextKind, nextVer, live, dupLoad, selfUnload>>
+
+Next == (\E v \in Versions : Listed(v)) \/ Unlisted \/ Done \/ Broke \/ LackingFiles
 
 Spec == Init /\ [][Next]_vars
 

@@ -37,6 +37,7 @@ import { localityKey, type Locality } from '../../locality/index.ts'
 import { bringOfficialSkills } from '../skills/official-skills.ts'
 import { usesAtHolder } from './held.ts'
 import { createDrbMaintenance } from './maintenance.ts'
+import { HEEDED } from '../work-unit/heeded.ts'
 
 export const drbConfig = z.strictObject({
   /** How long one question to a resource kind may take before its member answers that the basis is unavailable. */
@@ -121,7 +122,7 @@ export const drbRow = defineRow({
           if (reason === 'gained') opened(tenant)
           else if (reason === 'resubscribed') written(tenant)
         })
-        const signal = locality.signal('drb.noticed')
+        const signal = locality.signal('drb.noticed', { participants: HEEDED.DRBS })
         const unnotice = signal.subscribe(written)
         const changes = child.get(drbChangesKey) as DrbChangesService
         const unsubscribe = changes.subscribe((tenant, write) => maintenance.written(tenant, write))

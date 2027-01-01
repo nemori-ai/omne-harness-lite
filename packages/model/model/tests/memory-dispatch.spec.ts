@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { decodeDispatchId } from '@omne-harness/model-contract'
 import {
   type CallAccountReport,
@@ -7,6 +7,7 @@ import {
   type WriteContext,
 } from '@omne-harness/model-contract/provider'
 import { judgeContentBlock } from '@omne-harness/content-block'
+import type { JsonValue } from '@omne-harness/json-text'
 import { createMemoryModelCommands } from '@omne-harness/model/testing'
 import { judgePart, parseMessageId } from '@omne-harness/message'
 import { digest } from '../src/testing/value.ts'
@@ -135,6 +136,40 @@ it('rejects an entire malformed batch without publishing its earlier content', a
       },
     }),
   ).toMatchObject({ failure: { kind: 'conflict' } })
+})
+describe('a tool call whose arguments never came', () => {
+  const sealing = (args: JsonValue): TransportFact[] => {
+    const block = judgePart({
+      kind: 'tool_call',
+      id: 'tool-one',
+      visibility: { toHuman: true, toModel: true },
+      callId: 'call-one',
+      name: 'demo',
+      arguments: args,
+    })
+    if ('rejected' in block || block.ok.kind !== 'tool_call') throw new Error('fixture block')
+    return [
+      { kind: 'block-open', index: '0', mode: 'append', content: 'tool-arguments', tool: 'demo' },
+      { kind: 'block-seal', index: '0', block: block.ok },
+      { kind: 'ended', termination: { kind: 'completed', reason: 'tool-suggestions' } },
+    ]
+  }
+  const received = async (facts: TransportFact[]) => {
+    const f = await running()
+    const at = { dispatch: f.dispatch, window: 'window' }
+    unbox(await f.commands.openReceiveWindow({ ...(await f.write()), ...at }))
+    return f.commands.preserve({ ...(await f.write()), ...at, facts })
+  }
+  it('is kept as a call without arguments', async () => {
+    const kept = await received(sealing({ kind: 'object', entries: [] }))
+    expect(kept).toHaveProperty('ok')
+  })
+  it('is refused with arguments nobody wrote', async () => {
+    const value = { kind: 'object', entries: [{ key: 'a', value: { kind: 'null' } }] } as const
+    expect(await received(sealing(value))).toMatchObject({
+      failure: { kind: 'invalid', reason: 'tool-arguments' },
+    })
+  })
 })
 it('does not turn an empty batch into proof of no first content; a registered complete window can do so', async () => {
   const f = await running()

@@ -8,6 +8,7 @@ import { defineRow } from '../../row.ts'
 import { heldTenants } from '../work-unit/held-tenants.ts'
 import { tenantJobsKey, textOf, type TenantJobsService } from '../work-unit/index.ts'
 import { heldSweeps, tenantKey, type MediaSweepPorts } from './sweep.ts'
+import { HEEDED } from '../work-unit/heeded.ts'
 
 export const mediaSweepConfig = z.strictObject({
   /** How long till a tenant that still has something to delete is swept again; a round that failed waits this long first, then twice as long each time. */
@@ -59,7 +60,7 @@ export const mediaSweepRow = defineRow({
       }, 'media-sweep.rounds')
       ctx.inject([localityKey], function mediaSweepNoticed(child) {
         const locality = child.get(localityKey) as Locality
-        const signal = locality.signal('media-sweep.noticed')
+        const signal = locality.signal('media-sweep.noticed', { participants: HEEDED.MEDIA })
         const unsub = signal.subscribe(sweeps.wake)
         child.effect(
           () => () => {

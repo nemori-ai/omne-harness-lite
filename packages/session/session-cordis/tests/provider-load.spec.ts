@@ -147,7 +147,7 @@ describe('configuration', () => {
 
   it.each([
     ['an unknown top-level field', { nope: 1 }, /unknown field nope/],
-    ['a negative bound', { policy: { cache: { entryBudgetBytes: -1 } } }, /entryBudgetBytes/],
+    ['a negative bound', { policy: { recoveryScan: { pageSize: -1 } } }, /pageSize/],
     ['a zero upper limit', { policy: { pendingResolution: { maxAttempts: 0 } } }, /maxAttempts/],
     ['an empty backoff sequence', { policy: { advance: { retryDelaysMs: [] } } }, /retryDelaysMs/],
     [
@@ -155,8 +155,7 @@ describe('configuration', () => {
       { policy: { recoveryScan: { periodMs: Number.POSITIVE_INFINITY } } },
       /periodMs/,
     ],
-    ['an unknown policy field', { policy: { cache: { entries: 1 } } }, /entries/],
-    ['a prewarm switch that is on', { policy: { preEvaluation: { prewarm: true } } }, /prewarm/],
+    ['an unknown policy field', { policy: { recoveryScan: { entries: 1 } } }, /entries/],
     ['a zero wait limit', { disposeWaitMs: 0 }, /disposeWaitMs/],
     ['an admission declaration other than none', { admission: 'all' }, /admission/],
   ])('%s fails the load: FAILED, no service, no instance', async (_name, config, message) => {

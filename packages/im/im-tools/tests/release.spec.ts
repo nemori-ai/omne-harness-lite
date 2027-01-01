@@ -1,0 +1,59 @@
+import {
+  DEFAULT_RELEASE_DETAIL_POLICY,
+  judgeReleaseDescription,
+  judgeReleaseTarget,
+} from '@omne-harness/tool-contract/provider'
+import { expect, it } from 'vitest'
+import { author, PREVIEW, world } from './world.ts'
+
+const LI = { to: { person: 'U1' }, text: '数什么时候能给？' }
+const detail = author().definition.commands.find(({ name }) => name === 'send')?.release?.detail
+
+it('the card says to whom, what it answers and every word that will go, those the program adds too', async () => {
+  const { card, script, asked } = world()
+  const preview = { ...PREVIEW, to: '#华东', outside: true, answers: '明天行吗' }
+  script['preview'] = { kind: 'done', value: preview }
+  const { described } = await card('follow', { exchange: 'e', text: '行' })
+  expect(described).toMatchObject({
+    rows: [
+      { label: '发给', value: '#华东（里面有公司外的人）' },
+      { label: '在回', value: '明天行吗' },
+      { label: '要说的', value: PREVIEW.text },
+      { label: '发出去之后', value: '收不回来' },
+    ],
+  })
+  expect(asked).toEqual([['preview', 't', { text: '行', exchange: 'e' }]])
+})
+
+it('the longest message is on the card whole, though a row shows its beginning', async () => {
+  const { card, script } = world()
+  const text = '长'.repeat(4_000)
+  script['preview'] = { kind: 'done', value: { ...PREVIEW, text, answers: '问'.repeat(900) } }
+  const { described } = await card('send', LI)
+  const judged = judgeReleaseDescription(described, detail, DEFAULT_RELEASE_DETAIL_POLICY)
+  if ('failure' in judged) throw new Error(judged.failure)
+  expect(judged.ok.typed?.value).toContain(text)
+  expect(judged.ok.rows.find(({ label }) => label === '要说的')?.value).toContain('共 4000 字')
+})
+
+it('always allowing is said of the id of one person or one group', async () => {
+  const { card } = world()
+  const { target } = await card('send', LI)
+  expect(target).toEqual({
+    kind: 'target',
+    key: 'slack/person/U1',
+    rows: [{ label: '发给', value: '小李' }],
+  })
+  expect(judgeReleaseTarget(target, DEFAULT_RELEASE_DETAIL_POLICY)).toHaveProperty('ok')
+  const group = await card('send', { ...LI, to: { group: 'C1' } })
+  expect(group.target).toMatchObject({ key: 'slack/group/C1' })
+})
+
+it('there is no card, and no target, where it cannot be told what would go to whom', async () => {
+  const { card, script } = world()
+  script['preview'] = { kind: 'unavailable' }
+  const away = await card('send', LI)
+  expect(away.described).toBeInstanceOf(Error)
+  expect(away.target).toMatchObject({ kind: 'unavailable' })
+  expect((await card('send', LI, false)).described).toBeInstanceOf(Error)
+})

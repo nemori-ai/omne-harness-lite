@@ -4,54 +4,26 @@ import type { AssetsProtocol, SettingView } from '@omne-harness/assets-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { readTenantText } from '@omne-harness/public-contract'
 import { createGovernance } from '../src/model/governance.ts'
-import { assetOwner, ordinaryView, permissionView } from './fixtures/views.ts'
+import { assetOwner, permissionView } from './fixtures/views.ts'
 
 const TENANT = readTenantText(
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}',
 )!
 const OWNER = assetOwner('plugin', 'av')
 const GATES = ['invoke', 'read', 'rights']
-const text = (value: string) => ({ kind: 'string', value }) as const
 
-/** The same gate while its plugin is disabled: an ordinary value that reads as a permission once adopted. */
-function unadopted(item: string, pick: string, takes: readonly string[]): SettingView {
-  const raw = {
-    kind: 'object',
-    entries: [
-      { key: 'allowedSet', value: { kind: 'null' } },
-      { key: 'pick', value: text(pick) },
-    ],
-  } as const
-  const form = {
-    kind: 'object',
-    entries: [{ key: 'enum', value: { kind: 'array', items: takes.map(text) } }],
-  } as const
-  const nullForm = { kind: 'object', entries: [{ key: 'type', value: text('null') }] } as const
-  const picks = {
-    kind: 'object',
-    entries: [{ key: 'anyOf', value: { kind: 'array', items: [form, nullForm] } }],
-  } as const
-  const properties = {
-    kind: 'object',
-    entries: [
-      { key: 'allowedSet', value: { kind: 'null' } },
-      { key: 'pick', value: picks },
-    ],
-  } as const
-  const base = ordinaryView()
-  if (base.kind !== 'ordinary') throw new Error('not ordinary')
-  return {
-    ...base,
-    owner: OWNER,
-    item,
-    declaration: { ...base.declaration, title: `关口 ${item}` },
-    valueSchema: { kind: 'object', entries: [{ key: 'properties', value: properties }] },
-    effective: { value: { kind: 'set', value: raw }, source: 'default' },
-    editable: { kind: 'yes' },
-  }
-}
+/** The same gate while no governance declaration interprets it: its plugin is disabled, or the enable not yet adopted. */
+const undeclared = (item: string, own: string | null, gate: Permission): SettingView => ({
+  ...gate,
+  item,
+  own,
+  undeclared: true,
+  effective: { kind: 'empty-bound' },
+  editable: { kind: 'no', reason: 'not-a-source' },
+})
 
 type Overrides = Parameters<typeof permissionView>[0]
+type Permission = ReturnType<typeof permissionView>
 
 /** A server that holds one plugin whose settings share one revision, as the real one does. */
 function served(options: {
@@ -71,35 +43,31 @@ function served(options: {
   const picks = new Map(GATES.map(item => [item, item === options.leave ? 'deny' : 'ask']))
   const writes: string[] = []
   const interfere: (() => void)[] = []
-  const viewOf = (item: string): SettingView =>
-    adopted
-      ? permissionView({
-          owner: OWNER,
-          item,
-          revision: String(revision),
-          declaration: { ...permissionView().declaration, title: `关口 ${item}` },
-          effective: { kind: 'value', value: picks.get(item)!, source: 'default' },
-          ...(item === options.fixed && {
-            choices: permissionView().choices.filter(choice => choice.value !== 'auto'),
-          }),
-          ...(item === options.leave && {
-            choices: permissionView().choices.filter(choice => choice.value !== 'ask'),
-            ...(options.takenBackBy !== undefined &&
-              picks.get(item) === 'deny' && {
-                effective: { kind: 'prohibited', by: options.takenBackBy },
-              }),
-          }),
-          ...options.gates?.[item],
-        })
-      : unadopted(
-          item,
-          picks.get(item)!,
-          item === options.fixed
-            ? ['deny', 'ask']
-            : item === options.leave
-              ? ['deny', 'auto']
-              : ['deny', 'ask', 'auto'],
-        )
+  const permits = (item: string): Permission => {
+    const base = permissionView()
+    const without = { [options.fixed ?? '']: 'auto', [options.leave ?? '']: 'ask' }[item]
+    return permissionView({
+      owner: OWNER,
+      item,
+      revision: String(revision),
+      declaration: { ...base.declaration, title: `关口 ${item}` },
+      choices: base.choices.filter(choice => choice.value !== without),
+      default: item === options.leave ? 'deny' : 'ask',
+    })
+  }
+  const viewOf = (item: string): SettingView => {
+    const pick = picks.get(item)!
+    const gate = permits(item)
+    if (!adopted) return undeclared(item, pick === gate.default ? null : pick, gate)
+    const takenBack = item === options.leave && options.takenBackBy !== undefined && pick === 'deny'
+    return {
+      ...gate,
+      effective: takenBack
+        ? { kind: 'prohibited', by: options.takenBackBy! }
+        : { kind: 'value', value: pick, source: 'default' },
+      ...options.gates?.[item],
+    }
+  }
   const answers: Readonly<Record<string, (body: never) => unknown>> = {
     'list-settings': () => ({
       outcome: 'succeeded',

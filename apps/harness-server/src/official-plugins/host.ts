@@ -86,14 +86,18 @@ export function pluginHost(name: string) {
         text => text,
       )
     },
-    tenantJob(ctx: Context, job: string, run: (tenant: string) => void) {
-      const held = localityOf(ctx).job(job, tenant => run(tenant))
+    tenantJob(ctx: Context, job: string, run: (tenant: string, gained: boolean) => void) {
+      const held = localityOf(ctx).job(job, (tenant, reason) => run(tenant, reason === 'gained'))
       ctx.effect(() => () => held.withdraw(), `${job}.tenant-job`)
       return held
     },
-    elsewhere(ctx: Context, signalName: string, told: (tenant: string) => void) {
+    elsewhere(
+      ctx: Context,
+      { name: signalName, participants }: { name: string; participants: readonly string[] },
+      told: (tenant: string) => void,
+    ) {
       ctx.effect(() => {
-        const signal = localityOf(ctx).signal(signalName)
+        const signal = localityOf(ctx).signal(signalName, { participants })
         const unsub = signal.subscribe(told)
         return () => {
           unsub()

@@ -3,14 +3,14 @@ import { NO_READINGS } from '../src/gap.ts'
 import { NO_EXAMINATION } from '../src/awaited.ts'
 import type { GoalLimits } from '../src/limits.ts'
 import { attested } from '../src/attested.ts'
-import { interrupted } from '../src/going-on.ts'
+import { brokeUnseen, interrupted } from '../src/going-on.ts'
 import { observe, settleArrived } from '../src/observe.ts'
 import type { GoalRecord } from '../src/record.ts'
 import { NO_PROGRESS } from '../src/progress.ts'
 import type { SetGoalState } from '../src/state.ts'
 import { transition } from '../src/transition.ts'
 
-/** A goal somebody attends, over the rounds that carry it, on the decisions of the source: rounds that end, fail or are stopped, a judge that keeps silent, a person who speaks, pauses and confirms, and the reminders that begin the next round. Something is always to move a goal in progress. */
+/** A goal somebody attends, over the rounds that carry it, on the decisions of the source: rounds that end, fail or are stopped, one Session ends itself and no check sees, the news of an end that is lost with its process, a reminder Session took while the goal still owes it, a judge that keeps silent, a person who speaks, pauses and confirms, and the reminders that begin the next round. Something is always to move a goal in progress. */
 const LIMITS: GoalLimits = { stall: 2, againAfterMs: [1], askAgain: 0 }
 const NOW = '2026-12-01T00:00:00.000Z'
 const LATER = '2026-12-02T00:00:00.000Z'
@@ -40,7 +40,10 @@ const BODY = {
 
 type Round = 'none' | 'going' | 'failed' | 'completed' | 'cancelled'
 /** What of a goal can change here. */
-type Kept = Pick<GoalRecord, 'state' | 'readings' | 'wake' | 'observed' | 'examination'>
+type Kept = Pick<
+  GoalRecord,
+  'state' | 'readings' | 'wake' | 'observed' | 'examination' | 'brokeOff'
+>
 const SAME = {
   session: 'work',
   version: 1,
@@ -57,6 +60,10 @@ const START = { kind: 'start', request: 'r' } as const
 let goal: Kept | null = null
 /** The last round of the session, and how it stands. */
 let round: Round = 'none'
+/** Session took the reminder the goal still owes: sent again, it begins no other round. */
+let taken = false
+/** How the last round ended could not be settled yet: the next pass looks again. */
+let owed = false
 let faults: string[] = []
 const fault = (what: string) => {
   if (!faults.includes(what)) faults = [...faults, what]
@@ -70,38 +77,57 @@ const theirRead = () => goal?.examination.attested['A2' as never] as Read | unde
 function ended(how: Round) {
   round = goal?.state.status === 'active' ? how : 'none'
 }
-/** What nothing here reads is the same everywhere. */
-function put({ state, readings, examination, observed, wake }: Kept) {
+/** Why a goal is paused matters only when its budget is used up, and how often it broke off counts from none once it goes on. */
+const pausedAs = ({
+  interrupted: _count,
+  ...state
+}: Extract<SetGoalState, { status: 'paused' }>) =>
+  state.pause.by === 'verdict' && state.pause.row === 3
+    ? state
+    : { ...state, pause: { by: 'person' as const } }
+/** What nothing here reads is the same everywhere. A reminder the source left as it was is the one Session may have taken. */
+function put({ state, readings, examination, observed, wake, brokeOff }: Kept) {
+  if (wake !== goal?.wake) taken = false
   if (state.status === 'settled') {
     // Nothing moves a goal that is over: how it got there is told by its outcome and what the person read.
     round = 'none'
+    owed = false
     goal = { state, readings: NO_READINGS, wake: null, observed: null, examination }
     return
   }
   // Coming no closer is the matter of the verdict table.
   const active = state.status === 'active'
-  const still = { ...state, stalled: 0, gap: null }
+  const still = state.status === 'paused' ? pausedAs(state) : state
   goal = {
-    state: still,
+    state: { ...still, stalled: 0, gap: null },
     readings,
     examination,
     wake: wake === null || wake.kind === 'again' ? wake && { ...wake, request: 'r' } : START,
     observed: active && observed?.answer === 'tell' ? { call: 'c', answer: 'tell' } : null,
+    // Which round it was matters while that is the last one and failed.
+    ...(active && round === 'failed' && brokeOff !== undefined ? { brokeOff } : {}),
   }
   if (round !== 'going') ended(round)
 }
 /** A reminder that waits for its moment is dropped once another round came; here it is at once, so nothing leans on it. */
 function begins() {
   round = 'going'
-  if (goal?.wake?.kind === 'again') goal = { ...goal, wake: null }
+  owed = false
+  if (goal === null) return
+  const { brokeOff: _before, ...rest } = goal
+  goal = goal.wake?.kind === 'again' ? { ...rest, wake: null } : rest
 }
 /** Nothing here moves a goal that is over. */
 const over = () => goal?.state.status === 'settled'
-/** Session begins a round on a reminder it takes, unless one is going. */
+/** Session begins a round on a reminder it takes, unless one is going. The goal owes it until it hears of that: the answer may be lost, and the process may end first. */
 function told() {
   if (goal === null || goal.wake === null || goal.wake.kind === 'again') return
   if (round !== 'going') begins()
-  put({ ...goal, wake: null })
+  taken = true
+}
+/** The goal hears that Session took the reminder, the first time or when it is sent again. */
+export const doClears = () => {
+  if (goal !== null && taken) put({ ...goal, wake: null })
 }
 
 export const doSet = () => {
@@ -155,6 +181,42 @@ export const doFails = () => {
   round = 'failed'
   const next = interrupted(whole(goal), { call: 'c', execution: LAST, now: NOW, limits: LIMITS })
   if (next !== null) put(next)
+}
+
+/** Somebody looks at how the last round ended. That it is looked at twice, or after its check, counts for nothing. */
+function looks() {
+  owed = false
+  if (goal === null || round !== 'failed') return
+  const next = brokeUnseen(whole(goal), { execution: LAST, now: NOW, limits: LIMITS })
+  if (next === 'later') owed = true
+  else if (next !== null) put(next)
+}
+export const doLooksAgain = () => {
+  if (owed) looks()
+}
+/** A process looks at every goal in progress as it starts. */
+const starts = () => looks()
+/** What a process was to look at again ends with it. */
+function restarts() {
+  owed = false
+  starts()
+}
+export const doRestarts = () => {
+  if (owed) restarts()
+}
+/** Session ends the round itself: its unit is paused, or the Agent does not take it. No check is made. The news of it is heard, or lost with the process, and the next one starts. */
+export const doSessionEnds = (news: 'heard' | 'lost') => {
+  if (goal === null || over() || round !== 'going') return
+  ended('failed')
+  if (news === 'heard') looks()
+  else restarts()
+}
+/** The same news again, or that of a round its check saw fail. */
+export const doHears = () => {
+  const before = goal
+  if (goal?.brokeOff === undefined) return
+  looks()
+  if (goal !== before) fault('one failure counted twice')
 }
 
 /** A failure that never reached the check, or that only a person can mend, is found when the reminder is due. */
@@ -213,10 +275,10 @@ const theirs = ({ readings, observed }: Kept) => {
   const unread = value === undefined || value.value === 'no-evidence' || value.value === 'stale'
   return round === 'completed' && observed?.answer === 'tell' && unread
 }
-/** A goal in progress has somebody to move it: a round, a reminder, a verdict owed, or the person, who stopped the work or is asked to read what is theirs. */
+/** A goal in progress has somebody to move it: a round, a reminder, a look or a verdict owed, or the person, who stopped the work or is asked to read what is theirs. */
 export const invSomethingMovesIt = () => {
   if (goal === null || goal.state.status !== 'active') return true
-  if (round === 'going' || goal.wake !== null || goal.examination.arrived) return true
+  if (round === 'going' || goal.wake !== null || goal.examination.arrived || owed) return true
   return round === 'cancelled' || theirs(goal)
 }
 export const invNothingWentWrong = () => faults.length === 0

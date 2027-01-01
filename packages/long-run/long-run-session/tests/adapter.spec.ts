@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   beginningOf,
+  CITED_PAGE_LIMIT,
   createLineCalls,
   createLineHistory,
   createLineSessions,
@@ -117,6 +118,44 @@ describe('the calls of a line', () => {
     })
     expect(await cited(['c1', 'c3'], place(since))).toMatchObject({ value: [{ given: 'c3' }] })
     expect(await cited([])).toEqual({ kind: 'read', value: [] })
+  })
+
+  it('are looked for from the newest back, as far as they are and no further, however long ago the place is', async () => {
+    const world = lineWorld()
+    world.state.pageSize = 2
+    const since = world.says('以后每处改动都写进日志')
+    for (let n = 0; n < 2 * CITED_PAGE_LIMIT; n += 1)
+      world.calls(`old-${String(n)}`, 'Files', { command: 'read', path: '台账.csv' })
+    world.calls('c-last', 'Files', { command: 'read', path: '日志.md' })
+    const cited = (refs: string[], from = place(since)) =>
+      calls(world).cited(TENANT, LINE, refs, from)
+    expect(await cited(['c-last'])).toEqual({
+      kind: 'read',
+      value: [{ given: 'c-last', ref: 's1:c-last', paths: ['日志.md'] }],
+    })
+    expect(world.state.read).toBe(1)
+    world.state.read = 0
+    expect(await cited(['c-last', 'made-up'])).toMatchObject({ value: [{ given: 'c-last' }] })
+    expect(world.state.read).toBe(CITED_PAGE_LIMIT)
+  })
+
+  it('count from a place on: what ran before it is not found, even on the page the place is on', async () => {
+    const world = lineWorld()
+    world.calls('before', 'Shell', { command: 'execute', script: 'npm test' })
+    const since = world.says('改成两种语言都要有')
+    world.calls('after', 'Shell', { command: 'execute', script: 'npm test' })
+    for (const pageSize of [1, 2, 3, 1000]) {
+      world.state.pageSize = pageSize
+      const found = await calls(world).cited(TENANT, LINE, ['before', 'after'], place(since))
+      expect(found).toMatchObject({ kind: 'read', value: [{ given: 'after' }] })
+    }
+    expect(await calls(world).cited(TENANT, LINE, ['after'], place('gone'))).toEqual({
+      kind: 'read',
+      value: [{ given: 'after', ref: 's1:after', paths: [] }],
+    })
+    expect(await calls(world).cited(TENANT, LINE, ['before', 'made-up'], place('gone'))).toEqual({
+      kind: 'unavailable',
+    })
   })
 
   it('cannot be told while the line or its history cannot be read', async () => {

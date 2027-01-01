@@ -54,6 +54,26 @@ const ask = (
   })
 
 describe('Session controls a call by its reference through Tool', () => {
+  it('a withdraw that did not reach the call holds no later one back', async () => {
+    const held = (progress: object) =>
+      tools({
+        phase: 'running',
+        controls: [
+          {
+            operation: 'top_0',
+            intent: { kind: 'withdraw', reach: 'foreground-and-unadmitted' },
+            progress,
+          },
+        ] as never,
+      })
+    const refused = held({ kind: 'rejected', reason: 'out-of-reach' })
+    await ask(controller(refused), 'withdraw')
+    expect(refused.commands.control).toHaveBeenCalledTimes(1)
+    const pending = held({ kind: 'pending', diagnostic: '' })
+    expect(await ask(controller(pending), 'withdraw')).toEqual(succeed('recorded'))
+    expect(pending.commands.control).not.toHaveBeenCalled()
+  })
+
   it('sends a stop and a withdraw of everything to a running call', async () => {
     const runtime = tools({ phase: 'running', controls: [] })
     expect(await ask(controller(runtime), 'stop')).toEqual(succeed('recorded'))
@@ -72,7 +92,10 @@ describe('Session controls a call by its reference through Tool', () => {
   })
 
   it('recalls a control of the same kind that Tool already holds and sends nothing', async () => {
-    const runtime = tools({ phase: 'running', controls: [{ intent: { kind: 'stop' } } as never] })
+    const runtime = tools({
+      phase: 'running',
+      controls: [{ intent: { kind: 'stop' }, progress: { kind: 'pending' } } as never],
+    })
     expect(await ask(controller(runtime), 'stop')).toEqual(succeed('recorded'))
     expect(runtime.commands.control).not.toHaveBeenCalled()
   })
@@ -148,7 +171,10 @@ describe('Session controls a call by its reference through Tool', () => {
   })
 
   it('a held control of another kind does not stand for the one asked', async () => {
-    const runtime = tools({ phase: 'running', controls: [{ intent: { kind: 'stop' } } as never] })
+    const runtime = tools({
+      phase: 'running',
+      controls: [{ intent: { kind: 'stop' }, progress: { kind: 'pending' } } as never],
+    })
     expect(await ask(controller(runtime), 'withdraw')).toEqual(succeed('recorded'))
     expect(runtime.commands.control.mock.calls.map(([input]) => input.intent)).toEqual([
       { kind: 'withdraw', reach: 'all' },

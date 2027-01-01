@@ -1,4 +1,9 @@
-import type { LocalToolCatalogViewSource } from '@omne-harness/tool-host-local'
+import {
+  createLocalArgumentsCheck,
+  type LocalToolBindingRegistry,
+  type LocalToolCatalogViewSource,
+} from '@omne-harness/tool-host-local'
+import { succeed } from '@omne-harness/operation-result'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import {
   decodeToolCallId,
@@ -12,6 +17,8 @@ import { governanceOf } from '../../src/entry/tool-release-manifest.ts'
 import { RELEASE_REQUEST_CONTEXT, runToolScope } from '../../src/rows/tool-runtime/scope.ts'
 import { releaseFixture, TEST_CONSTRUCTION, tree } from '../rows/tool-host/support.ts'
 import { fixtureTenant, okOf } from './support.ts'
+
+type ToolName = keyof typeof TEST_CONSTRUCTION | 'ToyEcho'
 
 export async function forwardWorld() {
   const fixture = await releaseFixture()
@@ -40,9 +47,7 @@ export async function forwardWorld() {
     position: '1',
     purpose: 'action',
   }
-  const request = (name: keyof typeof TEST_CONSTRUCTION | 'ToyEcho'): FixedToolRequest => {
-    const entry = release.manifest.entries.find(item => item.asset.name === name)
-    if (entry === undefined) throw new Error('no release entry')
+  const authorOf = (name: ToolName) => {
     const module =
       name === 'TodoItems'
         ? release.modules.todoItemsToolModule
@@ -59,10 +64,15 @@ export async function forwardWorld() {
                   : name === 'Shell' || name === 'ToyEcho'
                     ? release.modules.shellToolModule
                     : release.modules.filesToolModule
-    const author = okOf(
+    return okOf(
       module.createAuthor(tree(TEST_CONSTRUCTION[name === 'ToyEcho' ? 'Shell' : name])),
       'author',
     )
+  }
+  const request = (name: ToolName): FixedToolRequest => {
+    const entry = release.manifest.entries.find(item => item.asset.name === name)
+    if (entry === undefined) throw new Error('no release entry')
+    const author = authorOf(name)
     const definition = okOf(
       judgeToolDefinition(deriveDefinition(governanceOf(entry), author.facts)),
       'definition',
@@ -113,6 +123,14 @@ export async function forwardWorld() {
       failure: { kind: 'unavailable', dependency: 'fixture', diagnostic: 'unused' },
     }),
   }
+  /** By the parsers the calls themselves are read with. */
+  const registry = {
+    peek: (_access, { definition }) =>
+      succeed({ implementation: authorOf(definition.name as ToolName) } as never),
+  } as Pick<LocalToolBindingRegistry<unknown, unknown, never>, 'peek'>
+  const checkArguments = createLocalArgumentsCheck<unknown, unknown, never>(
+    () => registry as LocalToolBindingRegistry<unknown, unknown, never>,
+  )
   let webResident = true
   let toyResident = false
   const view: LocalToolCatalogViewSource<unknown> = {
@@ -147,6 +165,7 @@ export async function forwardWorld() {
     call,
     request,
     catalog,
+    checkArguments,
     parent: { principal, tenant, request: request('Tools') },
     close: () => fixture.root.fiber.dispose(),
   }

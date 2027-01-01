@@ -349,6 +349,7 @@ const settingView = {
           ],
         },
       },
+      undeclared: { rule: boolean, optional: true, since: 20 },
       bound: { rule: nullable({ kind: 'array', item: text }) },
       editable: { rule: editable },
     }),

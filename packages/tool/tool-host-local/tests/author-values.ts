@@ -6,6 +6,7 @@ import type { ToolStartRecord } from '@omne-harness/tool-contract'
 import {
   defineFunctionTool,
   defineToolOperation,
+  type ParameterCodec,
   type ToolAuthority,
   type ToolExecutionFact,
   type ToolImplementationModule,
@@ -42,10 +43,7 @@ export const authorAccess = accessOf(tenantA)
 export const authorAuthority = authorityFor({ kind: 'official' }, 'read_file')
 export function authorModule(
   execute: (signal: AbortSignal) => Promise<unknown>,
-  parsed: () => Outcome<
-    unknown,
-    Readonly<{ kind: 'incomplete' | 'invalid'; reason: string }>
-  > = () => succeed({}),
+  parsed: ParameterCodec<unknown>['parse'] = () => succeed({}),
 ): ToolImplementationModule<unknown, ContentBlock> {
   return {
     executor: { ...adoption('executor'), owner: 'conformance' },

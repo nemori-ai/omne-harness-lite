@@ -1070,7 +1070,7 @@ describe('a stored environment record that does not decode is not used', () => {
 
 describe('the host lets go of the records of a call only when its acquisitions carry no duty', () => {
   const remove = (f: Awaited<ReturnType<typeof fixture>>) =>
-    createLocalCallRecords(f.store)(tenantA, preparation.call)
+    createLocalCallRecords(f.store)(tenantA, preparation.call, fixed)
   const control = callHostDomain(tenantA, 'control', preparation.call)
   async function records(f: Awaited<ReturnType<typeof fixture>>, domain: LedgerDomain) {
     const read = await f.store.read(domain)
@@ -1175,7 +1175,7 @@ describe('the host lets go of the records of a call only when its acquisitions c
         },
       ],
     })
-    const removeChild = () => createLocalCallRecords(f.store)(tenantA, child)
+    const removeChild = () => createLocalCallRecords(f.store)(tenantA, child, fixed)
     expect(await removeChild()).toEqual({ ok: 'held' })
     expect(await records(f, source)).toEqual({ revision: '1', count: 1 })
     const parent = { kind: 'call' as const, tenant: tenantA, call: preparation.call }

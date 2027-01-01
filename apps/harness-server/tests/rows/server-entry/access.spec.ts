@@ -329,6 +329,7 @@ describe('the serve process with the release', () => {
         'goal/v1',
         'human-intervention/v3',
         'identity/v1',
+        'im/v1',
         'interface/v1',
         'live/v1',
         'long-run/v1',

@@ -1,16 +1,21 @@
 import { z } from 'zod'
-import type { DomainRef, SqlIdentity, SqlStorage } from '@omne-harness/sql-contract'
+import type {
+  CommitRejectReason,
+  DomainRef,
+  SqlIdentity,
+  SqlStorage,
+} from '@omne-harness/sql-contract'
 import {
   GovernanceScopeSchema,
   GovernanceIdSchema,
   type GovernanceScope,
 } from '@omne-harness/governance-contract'
-import { closeScopeSchema, SCOPE_HANDLER } from './scope.ts'
+import { closeScopeSchema, readFault, SCOPE_HANDLER, type ReadFault } from './scope.ts'
 import { METADATA_PLANNER, type ControlRequest } from './activation-schema.ts'
 import { GOVERNANCE_OWNER } from './migration.ts'
 import { bootstrapSchema, bindingSchema, type Bootstrap } from './operation-schema.ts'
 import { digest, equal, json } from './encoding.ts'
-import { submitSql } from './sql-submission.ts'
+import { submitSql, type SqlSubmission } from './sql-submission.ts'
 import { mutationCombinationSchema, type MutationCombination } from './registrar-execution.ts'
 import { RECOVERY_HANDLER, recoveryPageSchema, recoveryPageRequestSchema } from './recovery-read.ts'
 import { RELEASE_HANDLER, releasePageRequestSchema, releasePageSchema } from './release-read.ts'
@@ -28,7 +33,22 @@ export type ScopeLifecycleOptions = Readonly<{
   sql: SqlOperationCoordinator
   standing: GovernanceStandingCoordinator
 }>
-const unavailable = () => ({ kind: 'unavailable' as const, owner: 'governance-lifecycle' })
+/** Why a scope could not be read, opened or recovered: the closed reason of the store, or what was found instead. */
+export type ScopeFaultReason =
+  | ReadFault
+  | CommitRejectReason
+  | Exclude<SqlSubmission['kind'], 'applied' | 'unavailable'>
+  | 'malformed'
+  | 'not-open'
+  | 'operation-unread'
+const unavailable = (reason: ScopeFaultReason) => ({
+  kind: 'unavailable' as const,
+  owner: 'governance-lifecycle',
+  reason,
+})
+/** The reason a commit that was not applied gives; one the store did not refuse is named by how it ended. */
+const reasonOf = (result: Exclude<SqlSubmission, { kind: 'applied' }>): ScopeFaultReason =>
+  result.kind === 'unavailable' ? (result.reason ?? 'malformed') : result.kind
 
 export class GovernanceScopeLifecycle {
   private readonly options: ScopeLifecycleOptions
@@ -76,7 +96,7 @@ export class GovernanceScopeLifecycle {
     const result = await this.command('governance.scope-open', { kind: 'bootstrap', input })
     if (result.kind !== 'applied') {
       const now = await this.currentlyOpen()
-      return now.kind === 'opened' || result.kind !== 'unavailable' ? now : result
+      return now.kind === 'opened' ? now : unavailable(reasonOf(result))
     }
     const parsed = z
       .union([
@@ -92,10 +112,12 @@ export class GovernanceScopeLifecycle {
         }),
       ])
       .safeParse(result.response)
-    if (!parsed.success || parsed.data.epoch !== input.epoch) return unavailable()
+    if (!parsed.success) return unavailable('malformed')
+    if (parsed.data.epoch !== input.epoch) return unavailable('not-open')
     if (parsed.data.kind === 'opened' && !equal(parsed.data.scope, input.scope))
-      return unavailable()
-    if (parsed.data.kind === 'observed' && parsed.data.state !== 'open') return unavailable()
+      return unavailable('malformed')
+    if (parsed.data.kind === 'observed' && parsed.data.state !== 'open')
+      return unavailable('not-open')
     return this.currentlyOpen()
   }
   private async currentScope() {
@@ -105,7 +127,7 @@ export class GovernanceScopeLifecycle {
       requestKey: digest({ scope: this.options.scope, epoch: this.options.epoch }),
       input: json(this.options.scope),
     })
-    if (observed.kind !== 'read') return unavailable()
+    if (observed.kind !== 'read') return unavailable(readFault(observed))
     const state = z
       .object({
         scope: GovernanceScopeSchema,
@@ -116,7 +138,7 @@ export class GovernanceScopeLifecycle {
       .safeParse(observed.output)
     return state.success && equal(state.data.scope, this.options.scope)
       ? { kind: 'scope' as const, current: state.data.current }
-      : unavailable()
+      : unavailable('malformed')
   }
   async observeEpoch() {
     const found = await this.currentScope()
@@ -126,11 +148,10 @@ export class GovernanceScopeLifecycle {
   }
   private async currentlyOpen() {
     const found = await this.currentScope()
-    return found.kind === 'scope' &&
-      found.current?.state === 'open' &&
-      found.current.epoch === this.options.epoch
+    if (found.kind !== 'scope') return found
+    return found.current?.state === 'open' && found.current.epoch === this.options.epoch
       ? { kind: 'opened' as const }
-      : unavailable()
+      : unavailable('not-open')
   }
   private async isolation() {
     const found = await this.currentScope()
@@ -144,7 +165,7 @@ export class GovernanceScopeLifecycle {
     const before = await this.isolation()
     if (before.kind !== 'open') return before
     const pages = await this.releasable()
-    if (pages === undefined) return unavailable()
+    if (pages === undefined) return unavailable('operation-unread')
     const input = { scope: this.options.scope, epoch: this.options.epoch }
     for (let index = 0; index < pages.length; index += 1) {
       const listed = pages[index]!
@@ -161,18 +182,18 @@ export class GovernanceScopeLifecycle {
       )
       if (result.kind !== 'applied') {
         const after = await this.isolation()
-        if (after.kind !== 'isolated') return unavailable()
+        if (after.kind !== 'isolated') return unavailable(reasonOf(result))
         if (index === pages.length - 1) return after
         const remaining = await this.releasable()
         return remaining !== undefined && remaining.every(each => each.length === 0)
           ? after
-          : unavailable()
+          : unavailable('operation-unread')
       }
       const parsed = closeScopeSchema
         .extend({ kind: z.enum(['closed', 'obsolete']) })
         .safeParse(result.response)
       if (!parsed.success || !equal({ scope: parsed.data.scope, epoch: parsed.data.epoch }, input))
-        return unavailable()
+        return unavailable('malformed')
     }
     return { kind: 'isolated' as const }
   }
@@ -221,17 +242,17 @@ export class GovernanceScopeLifecycle {
       requestKey: digest(input),
       input: json(input),
     })
-    if (response.kind !== 'read') return unavailable()
+    if (response.kind !== 'read') return unavailable(readFault(response))
     const parsed = recoveryPageSchema.safeParse(response.output)
-    if (!parsed.success || !equal(parsed.data, response.output)) return unavailable()
+    if (!parsed.success || !equal(parsed.data, response.output)) return unavailable('malformed')
     if (mode === 'historical' && parsed.data.currentEpoch !== this.options.epoch)
-      return unavailable()
+      return unavailable('not-open')
     let unsettled = 0
     for (const item of parsed.data.items) {
       const own = item.acceptedEpoch === this.options.epoch
       if (own !== (mode === 'own')) continue
       const outcome = await this.recoverOperation(item)
-      if (outcome === 'unavailable') return unavailable()
+      if (outcome === 'unavailable') return unavailable('operation-unread')
       if (outcome === 'pending') unsettled++
     }
     return { kind: 'page' as const, next: parsed.data.next, unsettled }

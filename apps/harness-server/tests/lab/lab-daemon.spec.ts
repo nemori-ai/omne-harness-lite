@@ -586,12 +586,12 @@ describe('the lab assembly under the daemon profile', () => {
         'drb-outbox',
         'goal',
         'history-index',
+        'im',
         'long-run',
         'mcp-events',
         'media-sweep',
         'notification',
         'schedule',
-        'schedule-notification',
         'upload-sweep',
         'workspace.file-writes',
       ]

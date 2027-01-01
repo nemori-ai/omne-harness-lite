@@ -11,7 +11,7 @@ import {
 import { describe, expect, it, vi } from 'vitest'
 import { actText, REPORT_BYTES } from '../src/act-report.ts'
 import { answerBefore, describeUse, lendAppDirectory } from '../src/index.ts'
-import { notes, TENANT, world } from './support.ts'
+import { notes, readCall, TENANT, world } from './support.ts'
 
 const sheet = () => ({
   ...notes(),
@@ -75,7 +75,7 @@ describe('what the agent reads of an act', () => {
   it('says of steps that are none what is wrong with them, and does nothing', async () => {
     const { of, act } = await opened()
     expect((await act([{ do: 'click' }])).text).toBe(
-      'Computer act did not run: one thing to correct. steps: step 1: click needs on: the reference of an element, or the words on it, or [x, y] in the last picture of the window.',
+      'Computer act did not run: one thing to correct. steps: step 1: click needs on: the reference of an element, or the words on it, or [x, y] in the last picture of the window; you gave a list of 1.',
     )
     expect(of.hands.did).toEqual([])
   })
@@ -305,19 +305,10 @@ describe('the card of an act', () => {
     const { of, window: at } = await opened()
     const { signal } = new AbortController()
     lendAppDirectory(signal, names === undefined ? of.directory : { ...of.directory, names })
-    const { tree } = await import('@omne-harness/tool-definitions/authoring')
     const written = JSON.parse(JSON.stringify(steps).replaceAll('W:', `${at}:`)) as unknown
-    const named = (name: string) => (name === 'app' ? 'Notes' : (window ?? at))
-    const input = {
-      principal: null,
-      tenant: TENANT,
-      signal,
-      arguments: {
-        text: named,
-        optionalText: (name: string) => (name === 'window' ? named(name) : undefined),
-        fields: new Map([['steps', tree(written)]]),
-      } as never,
-    }
+    const { args } = readCall('act', { app: 'Notes', window: window ?? at, steps: written })
+    if ('failure' in args) throw new Error(JSON.stringify(args.failure))
+    const input = { principal: null, tenant: TENANT, signal, arguments: args.ok as never }
     return describeUse('act')(input)
   }
   const cardOf = async (...of: Parameters<typeof askedOf>) =>
@@ -326,7 +317,6 @@ describe('the card of an act', () => {
   it('asks for as many steps as there are', async () => {
     const save = { do: 'press', key: 'cmd+s' }
     expect((await askedOf([save, save])).title).toBe('要在「Notes」里动手，共 2 步')
-    expect((await askedOf([{ do: 'fly' }])).title).toBe('要在「Notes」里动手')
   })
 
   it('has every step on it, in the words the window has for what is touched', async () => {
@@ -436,13 +426,6 @@ describe('the card of an act', () => {
     expect(await cardOf([{ do: 'click', on: 'x:1' }], 'w-other')).toEqual([
       ['应用', 'Notes'],
       ['步骤', ['点 元素 x:1']],
-    ])
-  })
-
-  it('says of steps that are none what is wrong with them', async () => {
-    expect(await cardOf([{ do: 'wave' }])).toContainEqual([
-      '步骤',
-      expect.stringMatching(/^step 1: do is one of click, fill, press, pick/u),
     ])
   })
 })

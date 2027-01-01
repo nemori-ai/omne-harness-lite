@@ -338,6 +338,8 @@ export type Outcome =
       entries: (ParticipatedEntry | StoppingEntry)[]
       /** The tables the participants of the operation may have written. */
       wrote: readonly string[]
+      /** The participants that may have written, of those that took part. */
+      writers: readonly string[]
     }>
   | Readonly<{ kind: 'stopped'; entries: (ParticipatedEntry | StoppingEntry)[] }>
   | Readonly<{ kind: 'environment'; error: unknown }>
@@ -355,6 +357,7 @@ export function runParticipants(
   const factsOf = new Map(request.commands.map(command => [command.participant, command.facts]))
   const carrying: Carrying[] = []
   const wrote = new Set<string>()
+  const writers: string[] = []
   let responseBytes = 0
   for (const name of order) {
     const descriptor = descriptors.get(name) as ParticipantDescriptor
@@ -387,6 +390,7 @@ export function runParticipants(
     if (reply.kind === 'participated' && run.kind === 'participated') {
       for (const [id, value] of run.provided) cell.set(id, value)
       for (const table of run.written) wrote.add(table)
+      if (run.written.size > 0) writers.push(name)
       entries.push({ participant: name, protocol: descriptor.protocol, reply })
       continue
     }
@@ -397,6 +401,7 @@ export function runParticipants(
     kind: 'participated',
     entries: withinBudget(entries, carrying, responseBytes, env),
     wrote: [...wrote].sort(),
+    writers,
   }
 }
 

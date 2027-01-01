@@ -104,6 +104,7 @@ export async function createSqliteStorage(
         },
         readers: {
           count: () => core.readers.count(),
+          readsPending: domain => core.readers.readsPending(domain),
           retireIdle: () => core.readers.retireIdle(),
           slotFreed: () => core.readers.slotFreed(),
         },

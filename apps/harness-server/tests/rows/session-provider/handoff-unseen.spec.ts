@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dispatchDomain } from '../../support/unseen/dispatches.ts'
 import { goalDomain } from '../../support/unseen/goals.ts'
+import { imDomain } from '../../support/unseen/im.ts'
 import { jobDomain } from '../../support/unseen/jobs.ts'
 import { longRunDomain } from '../../support/unseen/long-runs.ts'
 import { noticeDomain } from '../../support/unseen/notices.ts'
@@ -71,6 +72,19 @@ const DOMAINS: readonly (readonly [string, MakesDomain, Shown])[] = [
       'keyed-by-segment': [step('reads', 'next')],
       // Pick 5 waits for the time of the next step.
       'drops-what-comes-between': [step('waits', 'none', 5), step('reads', 'between')],
+    },
+  ],
+  [
+    'talks with colleagues',
+    imDomain,
+    {
+      'keyed-by-segment': [step('asks', 'none'), step('goesOnTalking', 'next')],
+      // What was heard a moment ago goes to the session at the next look, when nobody spoke for a little while.
+      'drops-what-comes-between': [
+        step('asks', 'none'),
+        step('answers', 'none'),
+        step('looks', 'between'),
+      ],
     },
   ],
   [

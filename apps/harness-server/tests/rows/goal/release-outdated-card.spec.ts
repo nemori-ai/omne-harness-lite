@@ -7,6 +7,7 @@ import {
   onReleaseTree,
   pollUntil,
   toolCallsByRequest,
+  toolResults,
 } from '../../support/release-tree.ts'
 import { toolsCall } from '../../support/tools-flow.ts'
 import { ASKED, DRAFT, goalIn, proposed, reminders } from './journey.ts'
@@ -38,6 +39,12 @@ it(
       })
       const waiting = () => tree.cards({ sessionRef: session })
       expect(await waiting()).toHaveLength(1)
+      // Until the call is handed over, its outcome is the result itself and no reminder follows.
+      await pollUntil(
+        'the call to be handed over',
+        () => historyOf(tree, session),
+        entries => toolResults(entries).join().includes('suspended'),
+      )
       expect(await goalIn(tree, session).set('op-next')).toMatchObject({ outcome: 'succeeded' })
       await pollUntil('the outdated card to close', waiting, cards => cards.length === 0)
       const told = await pollUntil(

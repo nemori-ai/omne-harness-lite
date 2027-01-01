@@ -98,7 +98,7 @@ describe('what a row asks about the tenant unit without holding the storage', ()
       async () => ['lost'],
     )
     const told: string[] = []
-    const signal = w.service.signal('test.noticed')
+    const signal = w.service.signal('test.noticed', { participants: ['heeded'] })
     const stop = signal.subscribe(tenant => void told.push(tenant))
     const commit = (seq: number) =>
       w.tell({
@@ -149,7 +149,7 @@ describe('what a row asks about the tenant unit without holding the storage', ()
       async () => [A, B],
     )
     const told: string[] = []
-    const signal = w.service.signal('test.elsewhere')
+    const signal = w.service.signal('test.elsewhere', { participants: ['heeded'] })
     const stop = signal.subscribe(tenant => void told.push(tenant))
     w.tell({
       domain: { scope: { kind: 'tenant', tenant: A }, transactionDomain: 'd' },
@@ -166,6 +166,32 @@ describe('what a row asks about the tenant unit without holding the storage', ()
     expect(w.hears.size).toBe(0)
   })
 
+  it('tells a subscriber only of commits in which one it heeds wrote, and of one that does not say who wrote', () => {
+    const w = units(async () => false)
+    const told: string[] = []
+    w.service
+      .signal('test.heeded', { participants: ['heeded', 'too'] })
+      .subscribe(tenant => void told.push(tenant))
+    const heard = (writers?: readonly string[]) => {
+      told.length = 0
+      w.tell({
+        domain: { scope: { kind: 'tenant', tenant: A }, transactionDomain: 'd' },
+        generation: 1,
+        seq: 1,
+        ...(writers === undefined ? {} : { writers }),
+      })
+      w.waits.splice(0).forEach(wait => wait.run())
+      return told.length
+    }
+    expect([
+      heard(['other']),
+      heard([]),
+      heard(['other', 'too']),
+      heard(['heeded']),
+      heard(undefined),
+    ]).toEqual([0, 0, 1, 1, 1])
+  })
+
   it('tells a subscriber nothing in a process that is alone: every commit is its own', () => {
     const w = units(
       async () => false,
@@ -173,7 +199,9 @@ describe('what a row asks about the tenant unit without holding the storage', ()
       async () => [A],
     )
     const told: string[] = []
-    w.service.signal('test.alone').subscribe(tenant => void told.push(tenant))
+    w.service
+      .signal('test.alone', { participants: ['heeded'] })
+      .subscribe(tenant => void told.push(tenant))
     expect([told, w.hears.size]).toEqual([[], 0])
   })
 
@@ -411,7 +439,7 @@ describe('the entry of the service while no generation of the row serves', () =>
     const ran: string[] = []
     const held = none.job('k', () => ran.push('gained'))
     await held.wake(A)
-    const signal = none.signal('s')
+    const signal = none.signal('s', { participants: ['heeded'] })
     const unsub = signal.subscribe(() => ran.push('noticed'))
     expect([await none.ownsTenant(A), await none.ownsSystem(), await held.owns(A)]).toEqual([
       false,

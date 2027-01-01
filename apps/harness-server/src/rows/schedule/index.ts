@@ -81,6 +81,7 @@ import { scheduleSessionSide } from './session-side.ts'
 import { tenantDomainOf } from './tenant-domain.ts'
 import { liveCallOrigin } from '../tool-bindings/live-calls.ts'
 import { THREAD_IDLE_MS } from '../../local/operator-defaults.ts'
+import { HEEDED } from '../work-unit/heeded.ts'
 
 const OWNER = 'harness-server.schedule'
 
@@ -359,7 +360,7 @@ function createHost(ctx: Context, config: ScheduleRowConfig, carriers: Carriers)
   ctx.inject([localityKey], child => {
     const locality = child.get(localityKey) as Locality
     // The jobs of a tenant another process wrote: whoever watches them here reads again, and the holder looks again.
-    const signal = locality.signal('schedule.elsewhere')
+    const signal = locality.signal('schedule.elsewhere', { participants: HEEDED.JOBS })
     const unsub = signal.subscribe(tenant => watchers.changed(tenant))
     child.effect(() => {
       const mine = locality.job('schedule', (tenant, reason) => {
