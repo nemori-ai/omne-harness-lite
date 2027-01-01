@@ -28,7 +28,7 @@ const AWAY: Readonly<Record<UnusableExtension, string>> = {
 }
 
 /** The gates there are now, by the two names a definition writes. */
-function gatesOf(ctx: Context, tenant: TenantId) {
+export function gatesOf(ctx: Context, tenant: TenantId) {
   const declared = tenantPermissionDeclarations(ctx, tenant).flatMap(({ asset, governance }) =>
     governance.interpretations.map(({ definition }) => ({ asset, definition })),
   )
@@ -39,10 +39,7 @@ function gatesOf(ctx: Context, tenant: TenantId) {
     )
     return {
       definition: found?.definition,
-      said:
-        found === undefined
-          ? `${capabilityId} 的 ${enforcementKey}`
-          : `${found.asset.name}：${found.definition.title}`,
+      said: found?.definition.title ?? `${capabilityId} 的 ${enforcementKey}`,
     }
   }
 }

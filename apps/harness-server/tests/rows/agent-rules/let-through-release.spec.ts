@@ -55,6 +55,9 @@ it(
       const read = await faceOf(tree).describe({ ...tenant.access, owner: FILES, item: 'read' })
       expect(read).toMatchObject({ item: { kind: 'permission', unasked: [{ by: 'packer' }] } })
       expect(await rulesShown(tree, tenant.tenantRef, 'packer')).toContain('你打开了，不问')
+      const owner = { kind: 'asset', ...packer } as const
+      const mineOn = await faceOf(tree).describe({ ...tenant.access, owner, item: ITEM })
+      expect(mineOn).toMatchObject({ item: { declaration: { title: '不用问：Files：读' } } })
 
       await agent('packer', [MORE], 'Reads files, in new words.')
       await isNotAsked(mine)

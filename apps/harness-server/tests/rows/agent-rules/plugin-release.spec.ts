@@ -4,6 +4,7 @@ import { expect, it } from 'vitest'
 import { letThroughItemOf } from '@omne-harness/agent-contract'
 import { memberItemId } from '@omne-harness/plugin-host-local'
 import { answerCard, pendingCard, setGate } from '../authorization/release-flow-support.ts'
+import { faceOf } from '../../governance/tenant-settings-support.ts'
 import { pickGate } from '../../support/plugin-gates.ts'
 import { files } from '../../support/planned-model.ts'
 import { DEFINITION, FILES, READ, agentMd, askingTree, readsA } from './release-support.ts'
@@ -73,6 +74,18 @@ it(
       await answerCard(tree, card, ['--option', 'allow-once'], 'reply-1')
       await answered
       const item = memberItemId(DEFINITION, 'packer', letThroughItemOf(READ))
+      const asset = { kind: 'asset', asset: PLUGIN } as const
+      const listed = await faceOf(tree).list({
+        ...tenant.access,
+        scope: asset,
+        after: null,
+        limit: 50,
+      })
+      if (listed.kind !== 'listed') throw new Error(JSON.stringify(listed))
+      const switches = listed.items.filter(each => each.kind === 'ordinary')
+      expect(switches.map(each => [each.item, each.declaration.title])).toEqual([
+        [item, '不用问：Files：读'],
+      ])
       await tenant.turn(PLUGIN, item, true)
       await send(mine, readsA)
       expect(await tree.cards({ sessionRef: mine, states: ['pending'] })).toEqual([])
