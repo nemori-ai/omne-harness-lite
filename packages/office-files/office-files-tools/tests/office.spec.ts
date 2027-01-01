@@ -285,7 +285,7 @@ it.each<[string, Given, object, string]>([
   ['the program is away', { isAway: true }, { path: 'a.xlsx' }, 'the layout program is away now'],
   ...(
     [
-      ['unreadable', 'cannot be taken: why; do not hand it over'],
+      ['unreadable', 'Instead: do not hand it over'],
       ['too-large', 'ask for fewer pages'],
       ['too-many', 'ask for fewer pages'],
       ['too-long', 'took too long: why'],
