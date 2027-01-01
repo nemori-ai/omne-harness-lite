@@ -194,15 +194,16 @@ async function snapshotOf(
 
 type TargetView = SettingsValueProjection['views'][number]
 
-/** One target as it is stored, or every one that is held, by a read alone: a read of the settings catalog commits five times. */
+/** The named targets as they are stored, or every one when none is named, by a read alone: a read of the settings catalog
+ * commits five times. `unfit` where one read does not hold them, or one named is gone; `unknown` where the store refused. */
 async function viewsOf(
   shared: Shared,
-  target: SettingsTarget | undefined,
-): Promise<readonly TargetView[] | undefined> {
+  targets: readonly SettingsTarget[],
+): Promise<readonly TargetView[] | 'unfit' | 'unknown'> {
   const handler = shared.options.materials.readHandlers.find(
     item => item.handler === GOVERNANCE_PROJECTION_READ,
   )
-  if (handler === undefined) return undefined
+  if (handler === undefined) return 'unknown'
   const { scope, domain, writerRef } = shared
   const capture = SettingsProjectionBindingSchema.parse({
     domain,
@@ -211,32 +212,33 @@ async function viewsOf(
     request: {
       deploymentRef: scope.deploymentId,
       mode: 'management',
-      targets: target === undefined ? [] : [target],
+      targets,
       selectionRef: null,
     },
   })
-  const whole = target === undefined ? shared.options.capture() : NAMED_TARGETS
+  const whole = targets.length === 0 ? shared.options.capture() : NAMED_TARGETS
   const read = await readProjection(shared.options.storage, domain, handler, [
     assetsPublicationCommand(capture, whole),
     standaloneSettingsPublicationCommand(capture),
     settingsValueProjectionCommand(capture),
   ])
-  if (read.kind !== 'completed') return undefined
+  if (read.kind === 'unavailable' && read.reason !== null) return 'unknown'
+  if (read.kind !== 'completed') return 'unfit'
   const parsed = SettingsValueProjectionSchema.safeParse(read.response)
-  return parsed.success ? parsed.data.views : undefined
+  return parsed.success ? parsed.data.views : 'unfit'
 }
 
 async function viewOf(shared: Shared, target: SettingsTarget): Promise<TargetView | undefined> {
-  const views = await viewsOf(shared, target)
-  return views?.length === 1 ? views[0] : undefined
+  const views = await viewsOf(shared, [target])
+  return Array.isArray(views) && views.length === 1 ? views[0] : undefined
 }
 
 async function unsettledOf(
   shared: Shared,
-  target: SettingsTarget | undefined,
-): Promise<readonly UnsettledSettings[] | 'unknown'> {
-  const views = await viewsOf(shared, target)
-  if (views === undefined) return 'unknown'
+  targets: readonly SettingsTarget[],
+): Promise<readonly UnsettledSettings[] | 'unfit' | 'unknown'> {
+  const views = await viewsOf(shared, targets)
+  if (typeof views === 'string') return views
   return views.flatMap(each => {
     if (each.presence !== 'unavailable' || each.reason !== 'definition_changed') return []
     const { target, asset, definitionRef } = each.view
@@ -244,7 +246,7 @@ async function unsettledOf(
       asset === undefined
         ? `${definitionRef.providerId}/${definitionRef.definitionId}`
         : `${asset.category}:${asset.name}`
-    return [{ target, name, stored: each.stored }]
+    return [{ target, name, stored: each.stored, declared: definitionRef }]
   })
 }
 
@@ -417,7 +419,7 @@ export function createTenantSettingsWrite(options: TenantSettingsWriteOptions) {
     layersOf: (target: SettingsTarget) => layersOf(shared, target),
     changes,
     secretWritten,
-    unsettled: (target?: SettingsTarget) => unsettledOf(shared, target),
+    unsettled: (targets: readonly SettingsTarget[]) => unsettledOf(shared, targets),
     rebase: async (
       target: SettingsTarget,
       decide: ReleaseSettingsRebaseDecision,

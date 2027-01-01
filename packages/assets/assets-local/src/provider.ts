@@ -56,6 +56,7 @@ import {
 import { createLocalUploads } from './uploads.ts'
 import type {
   AssetsCheckResult,
+  AssetsEveryHeld,
   AssetsLocal,
   AssetsLocalOptions,
   AssetsMutationResult,
@@ -273,20 +274,28 @@ const heldItemOf = (asset: string, version: string, enabled: boolean) => ({
   replaceLocked: false,
 })
 
+async function everyHeld(read: Read): Promise<AssetsEveryHeld> {
+  const items: Extract<AssetsEveryHeld, { kind: 'held' }>['items'][number][] = []
+  let after: string | null = null
+  do {
+    const page = heldResultSchema.parse(await read('held', { after, limit: MAX_ASSET_PAGE }))
+    if (page.kind !== 'held') return page
+    items.push(...page.items)
+    after = page.next
+  } while (after !== null)
+  return { kind: 'held', items }
+}
+
 async function tellHeld(held: HeldPort, read: Read): Promise<'synced' | 'missed'> {
-  const holdings: HeldHolding[] = []
-  try {
-    let after: string | null = null
-    do {
-      const page = heldResultSchema.parse(await read('held', { after, limit: MAX_ASSET_PAGE }))
-      if (page.kind !== 'held') return missed(held, 'unread')
-      for (const { category, name, assetRef, version, enabled } of page.items)
-        holdings.push({ category, name, item: heldItemOf(assetRef, version, enabled) })
-      after = page.next
-    } while (after !== null)
-  } catch {
-    return missed(held, 'unread')
-  }
+  const every = await everyHeld(read).catch(() => undefined)
+  if (every?.kind !== 'held') return missed(held, 'unread')
+  const holdings = every.items.map(
+    ({ category, name, assetRef, version, enabled }): HeldHolding => ({
+      category,
+      name,
+      item: heldItemOf(assetRef, version, enabled),
+    }),
+  )
   try {
     held.sync(holdings)
     return 'synced'
@@ -503,6 +512,7 @@ export function createAssetsLocal(input: AssetsLocalOptions): AssetsLocal {
           : fail('invalid_input')
       }),
     listHeld: lookup('list', listLookupSchema, listResultSchema),
+    everyHeld: () => run(() => everyHeld(read)),
     listVersions: lookup('versions', versionsLookupSchema, versionsResultSchema),
     readSummary: lookup('summary', versionLookupSchema, summaryResultSchema),
     domainRevision: () => run(async () => domainResultSchema.parse(await read('domain', null))),

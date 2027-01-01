@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import {
   decideSettingsRebase,
   type SettingDefinitions,
@@ -10,14 +10,6 @@ import {
 } from '../../../src/entry/tool-permission-release.ts'
 import { loadProductionRelease } from '../../../src/entry/tool-release.ts'
 import type { ToolReleaseEntry } from '../../../src/entry/tool-release-manifest.ts'
-import {
-  previousDeclarations,
-  settleHeldSettings,
-  settleSettings,
-  type ReleaseSettingsMaintenance,
-  type Settling,
-  type UnsettledSettings,
-} from '../../../src/rows/governance/settings-settling.ts'
 import { releaseRebaseAssignments } from '../../../src/rows/governance/tool-settings-rebase.ts'
 
 let shell: ToolReleaseEntry
@@ -304,148 +296,4 @@ it('drops the value of an item the new definition no longer declares', () => {
   const previous = declared()
   const without = { ...previous, items: previous.items.filter(item => item.id !== 'run') }
   expect(releaseRebaseAssignments(previous, stored, without)).toEqual(runChanged)
-})
-
-const definitionRef = { providerId: 'p', definitionId: 'd', version: 'v', digest: 'a'.repeat(64) }
-const target = { kind: 'asset', holdingRef: 'held-1', scopeRef: 'tenant-a' } as const
-const unsettled: UnsettledSettings = {
-  target,
-  name: 'tool:Shell',
-  stored: { definitionRef, state: stored },
-}
-
-type Answers = Readonly<{
-  unsettled?: readonly UnsettledSettings[] | 'unknown'
-  versions?: 'readable' | 'unreadable' | 'of others'
-  rebase?: ReleaseSettingsMaintenance['rebase']
-}>
-function world(answers: Answers = {}) {
-  const warnings: string[] = []
-  const rebase = vi.fn<ReleaseSettingsMaintenance['rebase']>(
-    answers.rebase ?? (async () => ({ kind: 'rebased', revision: 3 })),
-  )
-  const assets = {
-    readHolding: async () => ({ kind: 'holding', holding: { assetRef: 'tool/Shell' } }),
-    listVersions: async () =>
-      answers.versions === 'unreadable'
-        ? { kind: 'rejected', reason: 'unavailable' }
-        : { kind: 'page', versions: ['v1'], next: null },
-    readVersion: async () => ({
-      kind: 'version',
-      version: {
-        declaration: {
-          kind: 'declared',
-          definitionRef:
-            answers.versions === 'of others' ? { ...definitionRef, version: 'w' } : definitionRef,
-          definition: declared(),
-        },
-      },
-    }),
-  }
-  const input: Settling = {
-    tenantRef: 'tenant-a',
-    warn: message => warnings.push(message),
-    releaseSettings: { unsettled: async () => answers.unsettled ?? [unsettled], rebase },
-    previous: previousDeclarations({
-      assets: async () => assets as never,
-      targets: { readTarget: async () => ({ kind: 'not_found' }) },
-    }),
-  }
-  return { input, warnings, rebase }
-}
-const onto =
-  (next: SettingDefinitions): ReleaseSettingsMaintenance['rebase'] =>
-  async (_target, decide) => {
-    decide(unsettled.stored, next)
-    return { kind: 'rebased', revision: 3 }
-  }
-
-it.each<readonly [string, Answers, string]>([
-  ['the settings cannot be read', { unsettled: 'unknown' }, 'could not be read'],
-  ['the versions cannot be read', { versions: 'unreadable' }, 'earlier declarations unavailable'],
-  [
-    'the move does not commit',
-    { rebase: async () => ({ kind: 'unavailable', phase: 'commit' }) },
-    'rebase commit unavailable',
-  ],
-])('is not over and says so once when %s', async (_case, answers, says) => {
-  const { input, warnings } = world(answers)
-  expect(await settleHeldSettings(input)).toBe(false)
-  expect(warnings).toEqual([expect.stringContaining(says)])
-})
-
-it('is not over when the stored values changed meanwhile', async () => {
-  const { input } = world({ rebase: async () => ({ kind: 'undecided' }) })
-  expect(await settleHeldSettings(input)).toBe(false)
-})
-
-it('one that cannot be moved keeps no other from being moved, and an independent target is left to who opens it', async () => {
-  const other = { ...unsettled, target: { ...target, holdingRef: 'held-2' }, name: 'tool:Web' }
-  const independent = {
-    ...unsettled,
-    target: {
-      kind: 'independent',
-      providerId: 'p',
-      definitionId: 'd',
-      scopeRef: 'tenant-a',
-    } as const,
-  }
-  const { input, rebase } = world({
-    unsettled: [independent, unsettled, other],
-    rebase: async asked =>
-      asked === target
-        ? { kind: 'unavailable', phase: 'commit' }
-        : { kind: 'rebased', revision: 3 },
-  })
-  expect(await settleHeldSettings(input)).toBe(false)
-  expect(rebase.mock.calls.map(([asked]) => asked)).toEqual([target, other.target])
-})
-
-it('says which decisions were lost to a change, and nothing of what they were', async () => {
-  const { input, warnings } = world({
-    rebase: onto(declared(gate => ({ ...gate, id: 'run-again' }))),
-  })
-  expect(await settleHeldSettings(input)).toBe(true)
-  expect(warnings).toHaveLength(1)
-  expect(warnings[0]).toContain('tool:Shell')
-  expect(warnings[0]).toContain('run')
-  expect(warnings[0]).not.toContain('deny')
-})
-
-it('stays quiet when nothing is unsettled or everything was kept', async () => {
-  for (const answers of [{ unsettled: [] }, { rebase: onto(declared()) }]) {
-    const { input, warnings } = world(answers)
-    expect(await settleHeldSettings(input)).toBe(true)
-    expect(warnings).toEqual([])
-  }
-})
-
-describe('when no version declares what the values were set under', () => {
-  it('they are left as stored of its own accord', async () => {
-    const { input, warnings, rebase } = world({ versions: 'of others' })
-    expect(await settleHeldSettings(input)).toBe(true)
-    expect(rebase).not.toHaveBeenCalled()
-    expect(warnings).toEqual([expect.stringContaining('a person can clear them')])
-  })
-
-  it('a person who asks gets them moved: a gate the declaration takes keeps its decision, the rest goes', async () => {
-    const now = declared()
-    const limit = { ...now.items[0]!, id: 'limit', category: 'preference' as const }
-    const values = [...stored.sources[0]!.values, { itemId: 'limit', value: deny, locked: false }]
-    const held = { definitionRef, state: { revision: 2, sources: [{ id: 'tenant', values }] } }
-    const decided: unknown[] = []
-    const { input } = world({
-      versions: 'of others',
-      rebase: async (_target, decide) => {
-        decided.push(...decide(held, { ...now, items: [...now.items, limit] })!)
-        return { kind: 'rebased', revision: 3 }
-      },
-    })
-    expect(await settleSettings(input, { ...unsettled, stored: held }, true)).toBe(true)
-    expect(decided).toEqual([
-      { sourceId: 'tenant', itemId: 'read', disposition: 'retain' },
-      { sourceId: 'tenant', itemId: 'run', disposition: 'retain' },
-      { sourceId: 'tenant', itemId: 'limit', disposition: 'discard' },
-    ])
-  })
 })

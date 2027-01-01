@@ -402,6 +402,23 @@ describe('listHeld: the count has no hard ceiling', () => {
   })
 })
 
+describe('everyHeld: what the domain holds, of every category', () => {
+  it('is all of it, over as many pages as it takes, disabled ones with it and removed ones not', async () => {
+    const world = await open()
+    const names = Array.from({ length: 101 }, (_, index) => `item-${String(index)}`)
+    await held(world, 'service', names)
+    await held(world, 'gadget', ['alpha', 'bravo'])
+    await change(world, 'holding-gadget-alpha', { kind: 'setEnabled', enabled: false })
+    await change(world, 'holding-gadget-bravo', { kind: 'remove' })
+    const every = await world.owner.everyHeld()
+    if (every.kind !== 'held') throw new Error(JSON.stringify(every))
+    expect(new Set(every.items.map(({ holdingRef }) => holdingRef))).toEqual(
+      new Set([...names.map(name => `holding-service-${name}`), 'holding-gadget-alpha']),
+    )
+    expect(every.items).toHaveLength(102)
+  })
+})
+
 describe('listVersions: the versions of one asset, page by page', () => {
   it('reads every version of the asset across pages, in version order, and none of another asset', async () => {
     const world = await open()

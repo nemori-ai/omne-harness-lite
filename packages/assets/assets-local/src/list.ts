@@ -58,8 +58,8 @@ function heldOf(port: Port, domain: DomainRef, lookup: HeldLookup): Result {
   for (const holding of rows.slice(0, lookup.limit)) {
     const version = listedVersion(port, holding)
     if (version === undefined) return { kind: 'failed', diagnostic: 'assets_missing_version' }
-    const { category, name, assetRef, enabled } = holding
-    items.push({ category, name, assetRef, version, enabled })
+    const { category, name, holdingRef, assetRef, enabled } = holding
+    items.push({ category, name, holdingRef, assetRef, version, enabled })
   }
   const last = items.at(-1)
   const next = rows.length > lookup.limit && last ? canonical([last.category, last.name]) : null

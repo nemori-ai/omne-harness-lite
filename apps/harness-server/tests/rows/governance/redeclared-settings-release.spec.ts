@@ -95,6 +95,10 @@ function settingsOf({ clients: { assets }, home }: ReleaseTree) {
       const target = await at(category, name, item)
       return assets['set-setting']({ ...target, value: { kind: 'ordinary', value } })
     },
+    async pick(category: string, name: string, item: string, pick: string) {
+      const target = await at(category, name, item)
+      return assets['set-setting']({ ...target, value: { kind: 'permission', pick } })
+    },
     async clear(category: string, name: string, item: string) {
       return assets['clear-setting'](await at(category, name, item))
     },
@@ -221,7 +225,10 @@ it(
         expect(stale.find(row => row.item === only!.item)).toMatchObject({
           own: OPEN,
           effective: { value: { kind: 'unset' }, source: null },
-          unsettled: { reason: expect.stringContaining(only!.item), now: expect.any(String) },
+          unsettled: {
+            reason: expect.stringContaining(`（${only!.declaration.title}）`),
+            now: expect.any(String),
+          },
         })
         expect(
           all.find(
@@ -246,5 +253,38 @@ it(
       },
       { plugins: storage.plugins },
     )
+  },
+)
+
+it(
+  'a tenant that holds more than one read of the settings takes keeps what a person allowed of a republished endpoint',
+  { tags: ['slow'], timeout: 300_000 },
+  async () => {
+    await inWorkspace(async (_ask, tree) => {
+      const settings = settingsOf(tree)
+      await settings.create('mcp', 'desk', endpointBody('看桌面'))
+      const gate = () => settings.described('mcp', 'desk', 'invoke')
+      type View = Awaited<ReturnType<typeof gate>>
+      const isInForce = (view: View) =>
+        view.kind === 'permission' && view.undeclared !== true && view.effective.kind === 'value'
+      await pollUntil('the gate of desk', gate, isInForce)
+      expect(await settings.pick('mcp', 'desk', 'invoke', 'auto')).toMatchObject({
+        outcome: 'succeeded',
+      })
+      const given = 'https://given.example/'
+      for (let at = 0; at < 80; at += 1)
+        await settings.create('web-search', `many-${String(at)}`, searchBody(given))
+      await settings.create('mcp', 'desk', endpointBody('动桌面'))
+      const after = await pollUntil(
+        'the reworded gate among many',
+        gate,
+        // Its one revision more is the move: the row is worded by the template whatever the body says.
+        view => isInForce(view) && view.revision === '2',
+      )
+      expect(after).toMatchObject({
+        own: 'auto',
+        effective: { kind: 'value', value: 'auto', source: 'tenant' },
+      })
+    })
   },
 )

@@ -131,6 +131,20 @@ async function heldTarget(
     : undefined
 }
 
+async function heldTargets(
+  options: InstalledTenantOptions,
+  capture: ReturnType<typeof governedCapture>,
+): Promise<readonly AssetTarget[] | 'unknown'> {
+  const { excluded } = capture()
+  const held = await (await options.tenantAssets())?.everyHeld()
+  if (held?.kind !== 'held') return 'unknown'
+  return held.items.flatMap(({ category, holdingRef }) =>
+    excluded.includes(category)
+      ? []
+      : [{ kind: 'asset' as const, holdingRef, scopeRef: options.scope.tenantRef }],
+  )
+}
+
 function bringingHoldings(options: InstalledTenantOptions) {
   return {
     async of(asset: Readonly<{ category: string; name: string }>) {
@@ -254,6 +268,7 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
   const held = settingsSettling({
     releaseSettings,
     previous: previousDeclarations({ assets: options.tenantAssets, targets: targetsOwner }),
+    held: () => heldTargets(options, capture),
     tenantRef: options.scope.tenantRef,
     warn: options.warn,
   })

@@ -346,6 +346,7 @@ export const heldResultSchema = z.union([
       z.strictObject({
         category: SettingsIdSchema,
         name: SettingsIdSchema,
+        holdingRef: SettingsReferenceSchema,
         assetRef: SettingsReferenceSchema,
         version: SettingsIdSchema,
         enabled: z.boolean(),
