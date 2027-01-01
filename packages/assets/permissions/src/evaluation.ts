@@ -182,19 +182,23 @@ function activeProhibition(input: PermissionEvaluation): boolean {
     .map(value => value.id)
   return layerRules(input).some(rule => rule.pick !== null && denied.includes(rule.pick))
 }
-function allowedValues(input: PermissionEvaluation): string[] | undefined {
-  const bounds = knownRules(input).flatMap(rule =>
-    rule.allowedSet === null ? [] : [rule.allowedSet],
-  )
-  for (const constraint of input.constraints)
-    if (constraint.kind === 'available' && constraint.effect.kind === 'bound')
-      bounds.push(constraint.effect.allowedSet)
+function within(input: PermissionEvaluation, bounds: readonly string[][]): string[] | undefined {
   if (bounds.some(bound => bound.length === 0)) return []
   const universe =
     input.declaration.kind === 'available'
       ? input.declaration.definition.values.map(value => value.id)
       : bounds[0]
   return universe?.filter(value => bounds.every(bound => bound.includes(value)))
+}
+const locksOf = (input: PermissionEvaluation): string[][] =>
+  knownRules(input).flatMap(rule => (rule.allowedSet === null ? [] : [rule.allowedSet]))
+function allowedValues(input: PermissionEvaluation): string[] | undefined {
+  const external = input.constraints.flatMap(constraint =>
+    constraint.kind === 'available' && constraint.effect.kind === 'bound'
+      ? [constraint.effect.allowedSet]
+      : [],
+  )
+  return within(input, [...locksOf(input), ...external])
 }
 function nearest(
   definition: PermissionDefinition,
@@ -215,28 +219,49 @@ function nearest(
   }
   return best?.value
 }
+type Chosen = Readonly<{ value: string; selection: 'pick' | 'nearest' }>
+
+/** What the layers come to within their own locks: an external bound has no part in choosing. */
+function chosen(input: PermissionEvaluation, definition: PermissionDefinition): Chosen | undefined {
+  const governed = within(input, locksOf(input)) ?? []
+  const picks = knownRules(input)
+    .flatMap(rule => (rule.pick === null ? [] : [rule.pick]))
+    .reverse()
+  const legal = picks.find(value => governed.includes(value))
+  if (legal !== undefined) return { value: legal, selection: 'pick' }
+  const value = picks[0] === undefined ? undefined : nearest(definition, governed, picks[0])
+  return value === undefined ? undefined : { value, selection: 'nearest' }
+}
+/** An external bound only takes away: a value it does not admit gives way to the next stricter one it does, null when there is none. */
+function heldDown(
+  definition: PermissionDefinition,
+  allowed: readonly string[],
+  own: Chosen,
+): Chosen | null | undefined {
+  if (allowed.includes(own.value)) return own
+  const order = definition.comparison?.strictOrder
+  if (order === undefined) return undefined
+  const value = order.slice(0, order.indexOf(own.value)).findLast(each => allowed.includes(each))
+  return value === undefined ? null : { value, selection: 'nearest' }
+}
 function select(
   input: PermissionEvaluation,
   definition: PermissionDefinition,
   allowedSet: string[],
   basis: PermissionEvidence,
 ): PermissionEvaluationResult {
-  const picks = knownRules(input)
-    .flatMap(rule => (rule.pick === null ? [] : [rule.pick]))
-    .reverse()
-  const legal = picks.find(value => allowedSet.includes(value))
-  const anchor = picks[0]
-  const value =
-    legal ?? (anchor === undefined ? undefined : nearest(definition, allowedSet, anchor))
-  if (value === undefined) return { kind: 'unavailable', missingBasis: ['comparison'], ...basis }
-  const option = definition.values.find(option => option.id === value)
-  if (!option) return { kind: 'unavailable', missingBasis: ['comparison'], ...basis }
+  const own = chosen(input, definition)
+  const held = own && heldDown(definition, allowedSet, own)
+  if (held === null) return { kind: 'denied', reason: 'empty-bound', allowedSet, ...basis }
+  const option = definition.values.find(each => each.id === held?.value)
+  if (held === undefined || option === undefined)
+    return { kind: 'unavailable', missingBasis: ['comparison'], ...basis }
   return {
     kind: 'effective',
-    value,
+    value: held.value,
     permitsOperation: option.permitsOperation,
     allowedSet,
-    selection: legal === undefined ? 'nearest' : 'pick',
+    selection: held.selection,
     ...basis,
   }
 }

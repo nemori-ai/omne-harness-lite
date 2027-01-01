@@ -10,11 +10,8 @@ import {
 } from '@omne-harness/legal-identity'
 import type { EndpointHolding, EndpointName } from '@omne-harness/mcp-contract'
 import type { GrantKey } from '@omne-harness/mcp-contract/provider'
-import { PLUGIN_CATEGORY, oauthClientItems } from '@omne-harness/plugin-host-local'
-import { GUEST_TOOL_GATES } from '@omne-harness/tool-host-local'
-import { holdingKey } from '../../../src/assets/official-holdings.ts'
-import { categoryCapabilityId } from '../../../src/entry/category-gates.ts'
-import { placedSecretKey } from '../../../src/rows/mcp/placed-governed.ts'
+import { oauthClientItems } from '@omne-harness/plugin-host-local'
+import { placedSecretKey, pluginItemKey } from '../../../src/rows/mcp/placed-governed.ts'
 import {
   configuredSecretOf,
   placedHeldOf,
@@ -53,7 +50,8 @@ function tenantOf(last: string): TenantId {
 
 const home = tenantOf('s')
 const other = tenantOf('t')
-const PLACED = 'plugin:google-workspace/gmail'
+const HELD = 'held-1'
+const PLACED = `plugin:google-workspace@${HELD}/gmail`
 const grant = (holding: string, at: TenantId = home): GrantKey => ({
   tenant: at,
   holding: holding as EndpointHolding,
@@ -61,16 +59,7 @@ const grant = (holding: string, at: TenantId = home): GrantKey => ({
 })
 const client = oauthClientItems(1)
 const pluginItem = (at: TenantId, item: string) =>
-  JSON.stringify(
-    holdingKey(
-      { layer: 'tenant', tenant: at },
-      {
-        providerId: GUEST_TOOL_GATES.ownerId,
-        definitionId: categoryCapabilityId(PLUGIN_CATEGORY, 'google-workspace'),
-      },
-      item,
-    ),
-  )
+  JSON.stringify(pluginItemKey(at, { plugin: 'google-workspace', held: HELD }, item))
 
 type Body = unknown | 'absent' | 'unreadable'
 
@@ -97,7 +86,7 @@ function worldOf(
             ? { kind: 'absent' }
             : body === 'unreadable'
               ? { kind: 'unavailable' }
-              : { kind: 'holding', selected: { body } },
+              : { kind: 'holding', holding: { holdingRef: HELD }, selected: { body } },
       }
     },
   }
@@ -142,6 +131,8 @@ describe('the OAuth clients a plugin brings for the endpoints it places', () => 
     expect(await sharedClientsOf(unplaced.ctx, grant('tenant/gmail'))).toEqual({ ok: [] })
     expect(unplaced.opened).toEqual([])
     expect(await sharedClientsOf(worldOf('absent').ctx, grant(PLACED))).toEqual({ ok: [] })
+    const removed = grant('plugin:google-workspace@held-0/gmail')
+    expect(await sharedClientsOf(unplaced.ctx, removed)).toEqual({ ok: [] })
   })
 
   it('are unavailable, not none, when the plugin or the custody cannot be read', async () => {
@@ -190,9 +181,14 @@ describe('whether a plugin still places an endpoint', () => {
   it('is yes while the held plugin has the member, no once it does not or is not held', async () => {
     expect(await placedHeldOf(worldOf(manifest).ctx)(home, PLACED)).toEqual({ ok: true })
     expect(
-      await placedHeldOf(worldOf(manifest).ctx)(home, 'plugin:google-workspace/no-such-member'),
+      await placedHeldOf(worldOf(manifest).ctx)(
+        home,
+        `plugin:google-workspace@${HELD}/no-such-member`,
+      ),
     ).toEqual({ ok: false })
     expect(await placedHeldOf(worldOf('absent').ctx)(home, PLACED)).toEqual({ ok: false })
+    const removed = 'plugin:google-workspace@held-0/gmail'
+    expect(await placedHeldOf(worldOf(manifest).ctx)(home, removed)).toEqual({ ok: false })
     expect(await placedHeldOf(worldOf(manifest).ctx)(home, 'tenant/gmail')).toEqual({ ok: false })
   })
 

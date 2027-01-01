@@ -159,6 +159,9 @@ export function adoptedModes(
   return isNamed && named.revision === adoption.revision ? modes : undefined
 }
 
+export const isMaster = (read: DefinitionLookup): boolean =>
+  read.kind === 'found' && read.side.definition.type === 'master'
+
 export type MappedDefinition = Readonly<{
   candidate: Adoption
   execution: Adoption

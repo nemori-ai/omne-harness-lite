@@ -30,7 +30,7 @@ export function grantSecretKey(slot: SecretSlot): SecretBindingKey {
       purpose: GRANT_PURPOSES.client,
     }
   return {
-    ...credentialKey(slot.key.tenant, slot.key.endpoint),
+    ...credentialKey(slot.key.tenant, { name: slot.key.endpoint, holding: slot.key.holding }),
     purpose: GRANT_PURPOSES[slot.kind],
   }
 }

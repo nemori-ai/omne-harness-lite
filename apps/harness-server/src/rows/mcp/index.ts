@@ -72,7 +72,7 @@ import {
   type EndpointSettingRead,
 } from './endpoints.ts'
 import { keptAdoption, keptSettings, type AdoptionStamp, type HeldRefs } from './kept-adoption.ts'
-import { placedEndpoints, placedSettingsKey } from './placed.ts'
+import { isSettingOfPlaced, placedEndpoints } from './placed.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { createOutputCheck } from './output-check.ts'
 import {
@@ -91,6 +91,7 @@ import { mountMcpOAuth } from './oauth.ts'
 import { lookPortEntry } from './look-port.ts'
 import { pluginGateLevel } from './plugin-gate-level.ts'
 import { placedHeldOf } from './plugin-clients.ts'
+import { heldPluginOf } from './held-plugin.ts'
 import { sweepingRemoved } from './removed-holdings.ts'
 import { mountMcpTasks } from './tasks.ts'
 
@@ -145,19 +146,23 @@ function factsOf(ctx: Context, stamp: AdoptionStamp): EndpointFacts {
     settings: keptSettings(async (tenant, endpoint) => {
       const service = ctx.get(tenantAssetSettingsKey, false)
       if (service === undefined) return 'unknown'
+      const placed = placedOf(endpoint)
       const views =
-        placedOf(endpoint) === undefined
+        placed === undefined
           ? await service.items({ tenant, asset: { category: MCP_CATEGORY, name: endpoint } })
           : await service.items({ tenant, independent: true })
       if (views === 'unknown') return 'unknown'
       const items = new Map<string, EndpointSettingRead>()
       for (const view of views) {
-        const key = view.owner.kind === 'asset' ? view.owner.name : placedSettingsKey(view.owner)
-        if (key === endpoint) for (const [item, read] of readOf(view)) items.set(item, read)
+        const mine =
+          placed === undefined
+            ? view.owner.kind === 'asset' && view.owner.name === endpoint
+            : isSettingOfPlaced(view.owner, placed)
+        if (mine) for (const [item, read] of readOf(view)) items.set(item, read)
       }
       return items
     }, stamp),
-    credential: (tenant, endpoint) => presenceOf(ctx, credentialKey(tenant, endpoint)),
+    credential: (tenant, ref) => presenceOf(ctx, credentialKey(tenant, ref)),
     async placedCredential(tenant, holding) {
       const key = placedSecretKey(tenant, holding, CREDENTIAL_ITEM)
       return key === undefined
@@ -388,6 +393,11 @@ const mcpPlugin: Plugin.Object = {
       lookPortEntry({
         adoption: () => ctx.get(mcpAdoptionViewKey, false),
         level: (tenant, plugin, gate) => pluginGateLevel(ctx, tenant, plugin, gate),
+        async held(tenant, plugin) {
+          const read = await heldPluginOf(ctx, tenant, plugin)
+          if ('failure' in read) return read
+          return succeed(read.ok === 'absent' ? read.ok : read.ok.held)
+        },
         discovery: discoveryOf(ctx),
         invoker: invokerOf(ctx),
         connectBound: config.bridge.connectBoundMs as Millis,
