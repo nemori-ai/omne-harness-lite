@@ -4,6 +4,7 @@ import type { AgentExecutionId } from '@omne-harness/agent-contract'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { SessionId } from '@omne-harness/session-contract'
+import { operationId } from '@omne-harness/session-contract/testing'
 import { consumptionReport } from '../src/cordis/entries-window.ts'
 import { lasting, subscribeRetried, type Answered } from '../src/cordis/interpretation-retry.ts'
 import { announcePublished, type PublishedTarget } from '../src/cordis/published-queue.ts'
@@ -20,6 +21,9 @@ const TARGET: PublishedTarget = {
 const DOWN = { kind: 'unavailable', owner: 'store', diagnostic: 'down' } as const
 const AWAY = fail(DOWN)
 const REFUSED = fail({ kind: 'denied', action: 'read' } as const)
+const LOST = fail({ kind: 'commit-unknown', operation: operationId('commit') } as const)
+const FOUND = succeed({ committed: false })
+const WROTE = succeed({ committed: true })
 const WAIT = 150
 
 const stops: AbortController[] = []
@@ -28,23 +32,30 @@ afterEach(() => {
 })
 
 /** Reads that answer what the script says, one after the other, and count how often they were asked. */
-function reading(...script: Answered<null>[]) {
+function reading(...script: Answered<{ committed: boolean }>[]) {
   const ctx = new Context()
   const stop = new AbortController()
   stops.push(stop)
   const lines: string[] = []
   let asked = 0
-  subscribeRetried<null>(ctx, {
+  let woken = 0
+  subscribeRetried<{ committed: boolean }>(ctx, {
     policy: { initialMs: WAIT, multiplier: 1, maxMs: WAIT },
     stopping: stop.signal,
     also: [],
     async work() {
       asked += 1
-      return script.shift() ?? succeed(null)
+      return script.shift() ?? FOUND
     },
+    wake: () => void (woken += 1),
     ...consumptionReport(line => lines.push(line)),
   })
-  return { asked: () => asked, lines, notice: () => announcePublished(ctx, () => {}, TARGET) }
+  return {
+    asked: () => asked,
+    woken: () => woken,
+    lines,
+    notice: () => announcePublished(ctx, () => {}, TARGET),
+  }
 }
 
 const past = () => new Promise(resolve => setTimeout(resolve, WAIT * 3))
@@ -52,7 +63,7 @@ const past = () => new Promise(resolve => setTimeout(resolve, WAIT * 3))
 describe('a notice that comes while a retry waits', () => {
   it.each([
     ['refused for good', REFUSED],
-    ['done', succeed(null)],
+    ['done', FOUND],
   ])('and is %s ends the retry: nothing is asked again', async (_, answer) => {
     const r = reading(AWAY, answer)
     r.notice()
@@ -69,6 +80,39 @@ describe('a notice that comes while a retry waits', () => {
     r.notice()
     await past()
     expect(r.asked()).toBe(3)
+  })
+})
+
+describe('a commit whose outcome was unknown', () => {
+  it.each([
+    ['is found to stand: the other side is woken once', [LOST, FOUND], 1],
+    ['and then the store is away for a while: woken once all the same', [LOST, AWAY, FOUND], 1],
+    ['is made again and stands: that round woke it by itself', [LOST, WROTE], 0],
+    ['is refused for good after all: nothing was written', [LOST, REFUSED], 0],
+  ])('%s', async (_, script, woken) => {
+    const r = reading(...script)
+    r.notice()
+    await vi.waitFor(() => expect(r.asked()).toBe(script.length), { interval: 5, timeout: 5000 })
+    await past()
+    expect(r.asked()).toBe(script.length)
+    expect(r.woken()).toBe(woken)
+  })
+
+  it('and a notice that fails otherwise meanwhile does not hide it', async () => {
+    const r = reading(AWAY, LOST, FOUND)
+    r.notice()
+    await vi.waitFor(() => expect(r.asked()).toBe(1), { interval: 5 })
+    r.notice()
+    await vi.waitFor(() => expect(r.asked()).toBe(3), { interval: 5, timeout: 5000 })
+    expect(r.woken()).toBe(1)
+  })
+
+  it('wakes nobody after a failure that was known to write nothing', async () => {
+    const r = reading(AWAY, FOUND)
+    r.notice()
+    await vi.waitFor(() => expect(r.asked()).toBe(2), { interval: 5, timeout: 5000 })
+    await past()
+    expect(r.woken()).toBe(0)
   })
 })
 

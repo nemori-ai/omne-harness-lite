@@ -417,7 +417,7 @@ export function createSessionModelLogConsumptionPlugin<P>(
           stopping: stopping.signal,
           also: ['interpreted'],
           work: guarded,
-          recovered: (target, { committed }) => committed || consumed(target),
+          wake: consumed,
           ...consumptionReport(warn),
         })
         ctx.effect(() => {

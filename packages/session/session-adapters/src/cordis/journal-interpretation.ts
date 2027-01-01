@@ -431,6 +431,8 @@ export function createSessionJournalInterpretationPlugin<P>(
         const entries = ctx[agentJournalEntriesKey] as unknown as AgentJournalEntries<P>
         const logger = ctx.logger(OWNER)
         const warn = (line: string) => logger.warn(line)
+        const interpreted = (target: JournalInterpretationTarget) =>
+          announce(ctx, warn, 'interpreted', target)
         const interpret = createJournalInterpretation<P>(input, {
           readWork: access => session.work.readWork(access),
           readCall: (access, producer) => session.work.readCall({ ...access, producer }),
@@ -441,7 +443,7 @@ export function createSessionJournalInterpretationPlugin<P>(
               ? Promise.resolve(unavailable('the Session transactions offer no commitLog'))
               : transactions.commitLog(value),
           finishRun: value => session.work.finishRun(value),
-          interpreted: target => announce(ctx, warn, 'interpreted', target),
+          interpreted,
           status: value => ctx[sessionExecutionStatusKey].read(value),
           acknowledge: value => journal.acknowledge(value),
           warn,
@@ -462,6 +464,7 @@ export function createSessionJournalInterpretationPlugin<P>(
           policy,
           stopping: stopping.signal,
           also: ['consumed'],
+          wake: interpreted,
           async work(target) {
             if (said.has(keyOf(target))) return null
             const answer = await guarded(target)
