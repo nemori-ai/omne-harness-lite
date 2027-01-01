@@ -52,9 +52,12 @@ export function createLocalStartGuard<P>(input: LocalStartGuardInput<P>): ToolSt
           call,
           request,
         })
-        return target.kind === 'denied' ? { kind: 'refused', reason: target.reason } : target
+        return target.kind === 'denied'
+          ? { kind: 'refused', reason: target.reason, of: 'target' }
+          : target
       }
-      if (verdict.kind === 'denied') return { kind: 'refused', reason: 'qualification-denied' }
+      if (verdict.kind === 'denied')
+        return { kind: 'refused', reason: 'qualification-denied', of: 'principal' }
       return { kind: 'unavailable', diagnostic: verdict.diagnostic }
     },
   }

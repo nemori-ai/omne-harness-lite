@@ -1,15 +1,21 @@
 import { awaitsOutcome, isLoopDetachAction } from '@omne-harness/agent-contract'
 import type { ToolLedgerStore, ToolSourceGuard } from '@omne-harness/tool'
-import { canonicalDigest } from '@omne-harness/tool'
-import type { FixedToolRequest } from '@omne-harness/tool-contract'
+import { canonicalDigest, type CallRecord } from '@omne-harness/tool'
+import type { Adoption, FixedToolRequest } from '@omne-harness/tool-contract'
 import { fixedRequestReference } from '@omne-harness/tool-contract/provider'
 import {
+  SOURCE_ENTRY_SETTINGS,
   TOOL_FORWARDING_OWNER,
   TOOL_PROGRAM_OWNER,
   type ToolTargetAvailability,
 } from '@omne-harness/tool-host-local'
 import type { SourcedEntries } from '../../entry/tool-entry-sources.ts'
-import { targetResidency, type TargetView } from '../../entry/tool-target-residency.ts'
+import type { ToolRelease } from '../../entry/tool-release.ts'
+import {
+  NOT_INCLUDED,
+  targetResidency,
+  type TargetView,
+} from '../../entry/tool-target-residency.ts'
 
 const requestDigest = (request: FixedToolRequest): string =>
   canonicalDigest(fixedRequestReference(request))
@@ -81,9 +87,50 @@ export function currentTargetResidency(
   }
 }
 
+type Target = Parameters<ToolTargetAvailability<unknown>['qualify']>[0]
+
+/** Whether a tool the view does not hold was replaced or taken away. An official Plugin may be down for now, and after a restart what a tenant brings comes in over time: until it is read, or its source lists it, nobody can tell. */
+export function targetGone(
+  view: () => TargetView | undefined,
+  sourced: () => SourcedEntries,
+  wholeRelease: () => ToolRelease,
+): (input: Target) => Promise<boolean> {
+  return async input => {
+    const { availability, settings } = input.request
+    if (availability.kind !== 'available') return true
+    const { name, adoption } = availability.definition
+    const isSame = (found: Adoption) => canonicalDigest(found) === canonicalDigest(adoption)
+    if (availability.layer.kind === 'official') {
+      const release = wholeRelease()
+      return (
+        release.kind === 'trusted' &&
+        !release.manifest.entries.some(({ asset }) => asset.name === name && isSame(asset.adoption))
+      )
+    }
+    // Its source may have listed it since it was missed: the very same one is no replacement.
+    const listed = sourced().entry(input, name)
+    if (listed !== undefined) return !isSame(listed.definition.adoption)
+    if (canonicalDigest(settings) === canonicalDigest(SOURCE_ENTRY_SETTINGS)) return false
+    const read = await view()?.read(input)
+    if (read === undefined || 'failure' in read) return false
+    const held = read.ok.entries.filter(({ key }) => key.asset.name === name)
+    if (held.length > 0) return !held.some(({ key }) => isSame(key.asset.adoption))
+    return availability.layer.kind === 'tenant' && read.ok.unread !== true
+  }
+}
+
+const UNREAD = {
+  kind: 'unavailable',
+  diagnostic: 'The tool of the call is not listed by what could be read so far.',
+} as const
+
+const hasWaited = ({ state, start }: CallRecord): boolean =>
+  state.phase === 'suspended' || start?.kind === 'resume'
+
 export function admittedTargetResidency(
   store: ToolLedgerStore,
   residency: ToolTargetAvailability<unknown>,
+  isGone: (input: Target) => Promise<boolean>,
 ): ToolTargetAvailability<unknown> {
   const unavailable = () => ({
     kind: 'unavailable' as const,
@@ -103,7 +150,9 @@ export function admittedTargetResidency(
           requestDigest(call.request) !== requestDigest(input.request)
         )
           return { kind: 'denied', reason: 'The target disagrees with the original Tool call.' }
-        return await residency.qualify(input)
+        const verdict = await residency.qualify(input)
+        const isMissing = verdict.kind === 'denied' && verdict.reason === NOT_INCLUDED
+        return isMissing && hasWaited(call) && !(await isGone(input)) ? UNREAD : verdict
       } catch {
         return unavailable()
       }

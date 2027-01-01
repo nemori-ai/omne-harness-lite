@@ -97,6 +97,7 @@ describe('current target availability at the local start boundary', () => {
     expect(await f.guard.qualifyStart({ ...f.call, request: f.fixed })).toEqual({
       kind: 'refused',
       reason: 'target-not-included',
+      of: 'target',
     })
     expect(f.memory.commits).toBe(0)
     expect(f.asked).toEqual([
@@ -199,7 +200,7 @@ describe('current target availability at the local start boundary', () => {
         ...f.call,
         request: { ...f.fixed, invocation: { ...f.fixed.invocation, kind: 'programmatic' } },
       }),
-    ).toEqual({ kind: 'refused', reason: 'target-not-included' })
+    ).toEqual({ kind: 'refused', reason: 'target-not-included', of: 'target' })
   })
 
   it('records the permit, the executor receipt and the requirement with an acceptance, and nothing else', async () => {

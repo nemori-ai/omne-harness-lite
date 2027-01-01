@@ -19,11 +19,12 @@ import {
 } from '@omne-harness/tool-host-local/cordis'
 import { admitMaintainer } from '../../entry/execution-authorities.ts'
 import { sourcedEntriesOf, sourceListsName } from '../../entry/tool-entry-sources.ts'
-import { releaseCurrentDefinitions, releaseOf } from '../../entry/tool-release.ts'
+import { releaseCurrentDefinitions, releaseOf, wholeReleaseOf } from '../../entry/tool-release.ts'
 import { isReleaseToolRequest, isReleaseToolsRequest } from '../../entry/tool-forward-requests.ts'
 import {
   admittedTargetResidency,
   currentTargetResidency,
+  targetGone,
   withTargetResidency,
 } from './target-policy.ts'
 import { createReleaseToolIdentity, releasePrincipalCodec } from './access.ts'
@@ -125,10 +126,8 @@ function inputFor(
 ) {
   const identity = createReleaseToolIdentity(holder)
   const store = lateStore(holder)
-  const residency = currentTargetResidency(
-    () => releaseCatalogViewOf(root),
-    () => sourcedEntriesOf(root),
-  )
+  const targets = [() => releaseCatalogViewOf(root), () => sourcedEntriesOf(root)] as const
+  const residency = currentTargetResidency(...targets)
   const sources = createLocalInvocationSource({
     store,
     authority: identity.sourceAuthority,
@@ -186,7 +185,14 @@ function inputFor(
     },
     content: null,
     sources: { ...sources, guard: withTargetResidency(sources.guard, store, residency) },
-    access: { ...identity.access, target: admittedTargetResidency(store, residency) },
+    access: {
+      ...identity.access,
+      target: admittedTargetResidency(
+        store,
+        residency,
+        targetGone(...targets, () => wholeReleaseOf(root)),
+      ),
+    },
     subjects: identity.subjects,
     grants: runScopeGrants(),
     guardsOf: () => [],

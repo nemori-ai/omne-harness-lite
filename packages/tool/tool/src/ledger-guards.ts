@@ -89,7 +89,8 @@ export interface ToolGrantVerifier<P> {
 
 export type StartVerdict =
   | Readonly<{ kind: 'allowed' }>
-  | Readonly<{ kind: 'refused'; reason: string }>
+  /** `of` says what stands in the way, the one who made the call or the tool it was made with, where the guard can tell. */
+  | Readonly<{ kind: 'refused'; reason: string; of?: 'principal' | 'target' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 export interface ToolStartGuard<P> {

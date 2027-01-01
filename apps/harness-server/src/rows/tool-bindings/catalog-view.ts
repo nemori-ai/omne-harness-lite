@@ -14,10 +14,7 @@ import {
   sessionRequestContentsKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { canonicalDigest } from '@omne-harness/tool'
-import type {
-  LocalToolCatalogView,
-  LocalToolCatalogViewSource,
-} from '@omne-harness/tool-host-local'
+import type { LocalToolCatalogView } from '@omne-harness/tool-host-local'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import type { TargetView } from '../../entry/tool-target-residency.ts'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
@@ -167,9 +164,7 @@ async function personView(
   })
 }
 
-export function createReleaseCatalogView(
-  ports: ReleaseCatalogViewPorts,
-): LocalToolCatalogViewSource<unknown> {
+export function createReleaseCatalogView(ports: ReleaseCatalogViewPorts): Pick<TargetView, 'read'> {
   return {
     async read(access) {
       try {
@@ -231,6 +226,7 @@ export function createReleaseCatalogView(
             })),
           }),
           entries,
+          ...(held === undefined ? { unread: true as const } : {}),
         })
       } catch {
         return unavailable('a catalog view source threw')
@@ -267,7 +263,7 @@ export function releaseCatalogViewOf(ctx: Context): TargetView {
   }
 }
 
-function releaseCatalogSourceOf(ctx: Context): LocalToolCatalogViewSource<unknown> {
+function releaseCatalogSourceOf(ctx: Context): Pick<TargetView, 'read'> {
   return createReleaseCatalogView({
     verifier: () => toolRuntimeHolder(ctx).verifier(),
     readWork: sessionWorkReaderOf(ctx),

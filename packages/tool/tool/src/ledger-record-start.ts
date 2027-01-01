@@ -18,6 +18,7 @@ import {
   type Mint,
   type Snapshot,
 } from './ledger-decider.ts'
+import { refusedResumeWrites } from './ledger-refused-resume.ts'
 import type { PreparedSynthetic, SyntheticDecision } from './ledger-result-preparation.ts'
 import {
   deleteTasks,
@@ -76,7 +77,8 @@ export function decideRecordStart(
       return started(snapshot, record, command, mint)
     case 'rejected': {
       const rejection = { reason: outcome.reason, exclusion: outcome.exclusion }
-      const decided = rejectionWrites(snapshot, record, command, rejection, prepared, mint)
+      const writes = record.start.kind === 'resume' ? refusedResumeWrites : rejectionWrites
+      const decided = writes(snapshot, record, command, rejection, prepared, mint)
       return withReceipt(decided, command, 'record-start', mint)
     }
     case 'not-started':

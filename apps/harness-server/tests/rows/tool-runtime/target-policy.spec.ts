@@ -1,15 +1,21 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { canonicalDigest, type CallRecord, type ToolLedgerStore } from '@omne-harness/tool'
 import { decodeToolOperationId, decodeToolCallId } from '@omne-harness/tool-contract'
 import { decodeToolRevision } from '@omne-harness/tool-contract/provider'
-import { TOOL_FORWARDING_OWNER } from '@omne-harness/tool-host-local'
+import { SOURCE_ENTRY_SETTINGS, TOOL_FORWARDING_OWNER } from '@omne-harness/tool-host-local'
 import {
   admittedTargetResidency,
   currentTargetResidency,
+  targetGone,
   withTargetResidency,
 } from '../../../src/rows/tool-runtime/target-policy.ts'
+import type { SourcedEntries } from '../../../src/entry/tool-entry-sources.ts'
+import { NOT_INCLUDED, type TargetView } from '../../../src/entry/tool-target-residency.ts'
+import type { ToolRelease } from '../../../src/entry/tool-release.ts'
 import { forwardWorld } from '../../entry/tool-forward-support.ts'
 import { okOf } from '../../entry/support.ts'
+
+const GONE = () => Promise.resolve(true)
 
 it('applies target residency to new admissions while retaining custody of an exactly admitted call', async () => {
   const w = await forwardWorld()
@@ -114,12 +120,16 @@ it('applies target residency to new admissions while retaining custody of an exa
     expect(await forged.verify(input)).toEqual({ kind: 'forged', reason: 'source' })
     expect(reads).toBe(before)
     const qualified = [] as unknown[]
-    const atStart = admittedTargetResidency(store, {
-      qualify: async target => {
-        qualified.push(target)
-        return { kind: 'allowed' }
+    const atStart = admittedTargetResidency(
+      store,
+      {
+        qualify: async target => {
+          qualified.push(target)
+          return { kind: 'allowed' }
+        },
       },
-    })
+      GONE,
+    )
     const startInput = {
       ...input,
       operation: okOf(decodeToolOperationId('later-start'), 'operation'),
@@ -153,6 +163,7 @@ it('applies target residency to new admissions while retaining custody of an exa
           throw new Error('must not qualify without original source')
         },
       },
+      GONE,
     )
     expect(await unavailable.qualify(input)).toMatchObject({ kind: 'unavailable' })
   } finally {
@@ -233,4 +244,124 @@ it('lets a call a loop makes for itself reach a tool the view lists, resident or
   } finally {
     await w.close()
   }
+})
+
+describe('a target that is missing when a call goes on', () => {
+  const missing = { qualify: async () => ({ kind: 'denied', reason: NOT_INCLUDED }) as const }
+  const storing = (call: unknown) =>
+    ({
+      read: async () => ({ kind: 'complete', revision: '1', records: [{ kind: 'call', call }] }),
+    }) as unknown as ToolLedgerStore
+  const suspended = { state: { phase: 'suspended' }, start: { kind: 'start' } }
+
+  it.each([
+    ['first runs', { state: { phase: 'queued' }, start: null }, false, 'denied'],
+    ['waited, and its tool is gone', suspended, true, 'denied'],
+    ['waited, and nobody can tell', suspended, false, 'unavailable'],
+    [
+      'is about to go on, and nobody can tell',
+      { state: { phase: 'starting' }, start: { kind: 'resume' } },
+      false,
+      'unavailable',
+    ],
+  ] as const)('is judged by the call: one that %s', async (_name, facts, gone, expected) => {
+    const w = await forwardWorld()
+    try {
+      const input = {
+        principal: w.principal,
+        tenant: w.tenant,
+        call: w.call,
+        request: w.request('Shell'),
+      }
+      const store = storing({ ...input, ...facts })
+      const policy = admittedTargetResidency(store, missing, async () => gone)
+      expect((await policy.qualify(input)).kind).toBe(expected)
+    } finally {
+      await w.close()
+    }
+  })
+
+  const NAME = 'weather__chart'
+  const [V1, V2] = [{ digest: 'v1' }, { digest: 'v2' }]
+  const releasing = (adoption: object | null) => () =>
+    (adoption === null
+      ? { kind: 'unavailable' }
+      : {
+          kind: 'trusted',
+          manifest: { entries: [{ asset: { name: NAME, adoption } }] },
+        }) as unknown as ToolRelease
+  const target = (layer: 'official' | 'tenant' | 'workspace', settings = 'own') =>
+    ({
+      request: {
+        settings: settings === 'source' ? SOURCE_ENTRY_SETTINGS : { name: 'own' },
+        availability: {
+          kind: 'available',
+          layer: { kind: layer },
+          definition: { name: NAME, adoption: V1 },
+        },
+      },
+    }) as unknown as Parameters<ReturnType<typeof targetGone>>[0]
+  const viewing = (read: object): (() => TargetView) => {
+    const view = { read: async () => read }
+    return () => view as unknown as TargetView
+  }
+  const holding = (adoptions: readonly object[], more: object = {}) =>
+    viewing({
+      ok: {
+        entries: adoptions.map(adoption => ({ key: { asset: { name: NAME, adoption } } })),
+        ...more,
+      },
+    })
+  const listing = (adoption: object | null) => () =>
+    ({
+      owns: () => true,
+      entry: () => (adoption === null ? undefined : { definition: { adoption } }),
+    }) as unknown as SourcedEntries
+
+  it.each([
+    ['its source now lists as another', target('tenant', 'source'), holding([]), listing(V2), true],
+    [
+      'its source has not listed yet',
+      target('tenant', 'source'),
+      holding([]),
+      listing(null),
+      false,
+    ],
+    ['the tenant holds in another version', target('tenant'), holding([V2]), listing(null), true],
+    [
+      'its source listed just now, unchanged',
+      target('tenant', 'source'),
+      holding([]),
+      listing(V1),
+      false,
+    ],
+    ['the tenant holds just now, unchanged', target('tenant'), holding([V1]), listing(null), false],
+    ['the tenant holds no more', target('tenant'), holding([]), listing(null), true],
+    [
+      'of a tenant whose tools could not be read',
+      target('tenant'),
+      holding([], { unread: true }),
+      listing(null),
+      false,
+    ],
+    [
+      'of a session that could not be read',
+      target('tenant'),
+      viewing({ failure: { kind: 'unavailable' } }),
+      listing(null),
+      false,
+    ],
+    ['of a workspace no turn is open in', target('workspace'), holding([]), listing(null), false],
+  ] as const)('a tool %s', async (_name, input, view, sourced, gone) => {
+    expect(await targetGone(view, sourced, releasing(null))(input)).toBe(gone)
+  })
+
+  it.each([
+    ['ships in another version', V2, true],
+    ['still ships, and its Plugin is not up now', V1, false],
+    ['cannot be read for now', null, false],
+  ] as const)('a tool of a release that %s', async (_name, shipped, gone) => {
+    const isGone = targetGone(holding([]), listing(null), releasing(shipped))
+    expect(await isGone(target('official'))).toBe(gone)
+  })
 })

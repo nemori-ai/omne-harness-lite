@@ -806,7 +806,7 @@ export function decideLedgerRejected(
 export function withReceipt(
   decided: SyntheticDecision<ToolState>,
   command: WriteCommand,
-  kind: 'reject-pending' | 'ledger-rejected' | 'record-start',
+  kind: 'reject-pending' | 'ledger-rejected' | 'record-start' | 'refused-resume',
   mint: Mint,
 ): SyntheticDecision<ToolState> {
   if (decided.kind !== 'commit') return decided

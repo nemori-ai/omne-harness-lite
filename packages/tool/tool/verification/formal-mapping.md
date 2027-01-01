@@ -64,17 +64,17 @@
 
 模型 [SuspendedSlots.tla](models/SuspendedSlots.tla)。它是 3 个调用、名额 1、容量 2 的有界实例，不建模 FIFO 次序，释放依据只分 `physical-end` 与 `suspended-exclusion`，受理时的容量检查当作一笔原子提交。
 
-| 性质                     | 守的规则                                                      | 代码位置                                                                                                                                  |
-| ------------------------ | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `CapacityBound`          | 持有名额的条目数不超过上限                                    | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueHold`                                                                            |
-| `RunningImpliesHeld`     | 正在运行的调用一定持有名额；停泊只停自己持有者的名额          | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueHold`（含 `keep` 分支）、`decideRecordStart` 与 `decideQueuePark`                |
-| `ParkedImpliesSuspended` | 停泊的条目对应的调用已提交暂停                                | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueuePark`                                                                            |
-| `OutstandingBound`       | 未终局条目（ready、held、parked）数不超过容量；停泊条目仍计入 | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueOrder`                                                                           |
-| `ReleaseRequiresBasis`   | 条目只凭调用域的释放依据删除                                  | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueRelease` 与 `releaseBasisOf`                                                     |
-| `NoResurrection`         | 删除的条目不再出现：迟到的停泊或重新排队不重建它              | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueuePark` 与 `decideQueueRequeue`                                                    |
-| `NoStrandedEntry`        | 收场的调用最终删除条目                                        | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueRelease`                                                                         |
-| `SuspendedReleasesSlot`  | 暂停且持有名额的调用最终释放名额                              | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueuePark`                                                                            |
-| `ReadyProgresses`        | 就绪的调用最终恢复运行或收场                                  | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueRequeue` 与 `decideQueueHold`；[ledger.ts](../src/ledger.ts) 的 `acceptDecision` |
+| 性质                     | 守的规则                                                      | 代码位置                                                                                                                                                                             |
+| ------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CapacityBound`          | 持有名额的条目数不超过上限                                    | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueHold`                                                                                                                       |
+| `RunningImpliesHeld`     | 正在运行的调用一定持有名额；停泊只停自己持有者的名额          | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueHold`（含 `keep` 分支）与 `decideQueuePark`；[ledger-record-start.ts](../src/ledger-record-start.ts) 的 `decideRecordStart` |
+| `ParkedImpliesSuspended` | 停泊的条目对应的调用已提交暂停                                | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueuePark`                                                                                                                       |
+| `OutstandingBound`       | 未终局条目（ready、held、parked）数不超过容量；停泊条目仍计入 | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueOrder`                                                                                                                      |
+| `ReleaseRequiresBasis`   | 条目只凭调用域的释放依据删除                                  | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueRelease` 与 `releaseBasisOf`                                                                                                |
+| `NoResurrection`         | 删除的条目不再出现：迟到的停泊或重新排队不重建它              | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueuePark` 与 `decideQueueRequeue`                                                                                               |
+| `NoStrandedEntry`        | 收场的调用最终删除条目                                        | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueRelease`                                                                                                                    |
+| `SuspendedReleasesSlot`  | 暂停且持有名额的调用最终释放名额                              | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueuePark`                                                                                                                       |
+| `ReadyProgresses`        | 就绪的调用最终恢复运行或收场                                  | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueRequeue` 与 `decideQueueHold`；[ledger.ts](../src/ledger.ts) 的 `acceptDecision`                                            |
 
 | 配置                                      | 种类 | 预期                                     |
 | ----------------------------------------- | ---- | ---------------------------------------- |
@@ -99,7 +99,7 @@
 | `RunCancelNeverEndsBackground`                  | 原 Run 取消（`withdraw` 的 `foreground-and-unadmitted`）够不到后台调用，暂停中的也一样 | [ledger-control.ts](../src/ledger-control.ts) 的 `decideControl` 与 `outOfReach`                                                                                                                                                                                                                                                                 |
 | `SuspendedHoldsNoSlot`                          | 暂停（不论前后台）不持有名额                                                           | 暂停的关系由 [ledger-state.ts](../src/ledger-state.ts) 的 `keptRelation` 保持，停泊照 `SuspendedSlots` 的路径走                                                                                                                                                                                                                                  |
 | `SlotsWithinLimit`                              | 持有名额的调用数不超过上限                                                             | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueHold`                                                                                                                                                                                                                                                                                   |
-| `StopOutlivesSuspension`、`StoppedNeverResumes` | 运行中受理的停止，这一段以暂停退出时由收场兑现，中途不恢复（TL-91）                    | [driver.ts](../src/driver.ts) 的第一条职责；[ledger-control.ts](../src/ledger-control.ts) 的 `standingEnd` 与 `decideStandingEnd`                                                                                                                                                                                                                |
+| `StopOutlivesSuspension`、`StoppedNeverResumes` | 运行中受理的停止，这一段以暂停退出时由收场兑现，中途不恢复（TL-91）                    | [driver.ts](../src/driver.ts) 的第一条职责；[ledger-control-ends.ts](../src/ledger-control-ends.ts) 的 `standingEnd`；[ledger-control.ts](../src/ledger-control.ts) 的 `decideStandingEnd`                                                                                                                                                       |
 | `MoveKeepsWait`                                 | 正等着的调用转后台时，等待原样留着，不重开、不收场                                     | [ledger-background.ts](../src/ledger-background.ts) 的 `backgroundCell`；[ledger-control.ts](../src/ledger-control.ts) 的 `moveToBackground`                                                                                                                                                                                                     |
 
 | 配置                                      | 种类 | 预期                                                 |
@@ -110,6 +110,29 @@
 | `BackgroundWaits-unsafe-runcancel.cfg`    | 负控 | 违反 `RunCancelNeverEndsBackground`                  |
 | `BackgroundWaits-unsafe-waitslot.cfg`     | 负控 | 违反 `SuspendedHoldsNoSlot`                          |
 | `BackgroundWaits-unsafe-stoplost.cfg`     | 负控 | 违反 `StopOutlivesSuspension`（时序性质）            |
+
+## RefusedRuns
+
+模型 [RefusedRuns.tla](models/RefusedRuns.tla)。它是一次调用、至多两段（首次启动与一次恢复）的有界实例。环境、启动守卫与启动的权威合成一个答复，因为它们的拒绝走同一条规则；名额一时不够算答不出；环境的准备与丢失不建模。
+
+| 性质                 | 守的规则                                       | 代码位置                                                                                                                                                                                                                                             |
+| -------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NothingRanIsTrue`   | 说「没有执行」的，真的一段也没被受理过         | [ledger-suspended-end.ts](../src/ledger-suspended-end.ts) 的 `endAtCheckpoint`（效果一律未知）；[ledger-record-start.ts](../src/ledger-record-start.ts) 的 `decideRecordStart` 按启动的种类分两路                                                    |
+| `OnlyRefusalEnds`    | 只有确定的拒绝才以拒绝收场，答不出的照旧等     | [refusal.ts](../src/refusal.ts) 的 `refusalIn`；[driver-environment.ts](../src/driver-environment.ts) 的 `createEnvironmentAsking`；[driver.ts](../src/driver.ts) 的 `refusedEnvironment`；[driver-binding.ts](../src/driver-binding.ts) 的 `invoke` |
+| `RefusedWasNotTaken` | 启动意图已记下的，由权威排除之后才收场         | [driver.ts](../src/driver.ts) 的 `refuseResumeStart`、`rejectUnstarted`                                                                                                                                                                              |
+| `UnusedAnswerIsTold` | 恢复被拒时，结局里说出答复没用上               | [ledger-refused-resume.ts](../src/ledger-refused-resume.ts) 的 `refusedResumeWrites`                                                                                                                                                                 |
+| `StopEndsByName`     | 已受理的停止算数：恢复被拒时仍以停止的名义收场 | 同上：`standingEnd` 先于拒绝                                                                                                                                                                                                                         |
+| `RefusalEnds`        | 确定的拒绝不无限等（时序性质，要求推进公平）   | [driver.ts](../src/driver.ts) 的 `refuseResume`；[driver-resumption.ts](../src/driver-resumption.ts) 的 `refuse`；[ledger-refused-resume.ts](../src/ledger-refused-resume.ts) 的 `decideRefusedResume`                                               |
+
+| 配置                                   | 种类 | 预期                                                |
+| -------------------------------------- | ---- | --------------------------------------------------- |
+| `RefusedRuns.cfg`                      | 正控 | 全部不变式与时序性质成立（关闭死锁检查，72 个状态） |
+| `RefusedRuns-unsafe-refusedwaits.cfg`  | 负控 | 违反 `RefusalEnds`（时序性质；旧行为）              |
+| `RefusedRuns-unsafe-asunstarted.cfg`   | 负控 | 违反 `NothingRanIsTrue`（旧行为）                   |
+| `RefusedRuns-unsafe-noneends.cfg`      | 负控 | 违反 `OnlyRefusalEnds`                              |
+| `RefusedRuns-unsafe-blindrefusal.cfg`  | 负控 | 违反 `RefusedWasNotTaken`                           |
+| `RefusedRuns-unsafe-answerdropped.cfg` | 负控 | 违反 `UnusedAnswerIsTold`                           |
+| `RefusedRuns-unsafe-stopforgotten.cfg` | 负控 | 违反 `StopEndsByName`                               |
 
 ## CallLifecycle
 

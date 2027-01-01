@@ -116,6 +116,7 @@ export type OperationReceipt =
       state: ToolState
       start: Extract<ToolStartRecord, { kind: 'resume' }>
     }>
+  | Readonly<{ kind: 'refused-resume'; state: ToolState }>
   | Readonly<{ kind: 'close-wait'; state: ToolState }>
 
 export type OperationRecord = Readonly<{

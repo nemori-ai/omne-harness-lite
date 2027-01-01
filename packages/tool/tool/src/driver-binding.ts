@@ -16,10 +16,11 @@ import type {
 import type { ToolDependencies } from './construction.ts'
 import { tenantKey } from './boundary.ts'
 import { digestOf as canonicalDigest } from './evidence.ts'
+import { refusalIn } from './refusal.ts'
 
 export type Invocation =
   | Readonly<{ kind: 'port-failed'; failure: ToolFailure }>
-  | Readonly<{ kind: 'start-refused' }>
+  | Readonly<{ kind: 'start-refused'; reason: string }>
   | Readonly<{ kind: 'binding-failed' }>
   | Readonly<{ kind: 'binding-unanswered'; failure: ToolFailure }>
   | Readonly<{ kind: 'binding-threw' }>
@@ -41,6 +42,7 @@ function resumeInput(
   return succeed({ state: kept.state, response: wait.response })
 }
 
+const REFUSED = 'the start was refused before it began'
 const UNANSWERED: ReadonlySet<ToolFailure['kind']> = new Set(['unavailable', 'commit-unknown'])
 
 function failedStart(failure: ToolFailure): Invocation {
@@ -74,10 +76,12 @@ export function createBindingInvoker<P, B extends ContentBlock, E>(
   ): Promise<Invocation> => {
     const access = { principal: step.principal, tenant: step.tenant, call: step.call }
     const permit = await authority.prepare({ ...access, start, request: recovery.request })
-    if ('failure' in permit)
-      return permit.failure.kind === 'denied' && start.kind === 'start'
-        ? { kind: 'start-refused' }
-        : { kind: 'port-failed', failure: permit.failure }
+    if ('failure' in permit) {
+      const refusal = refusalIn(permit.failure)
+      if (refusal === null) return { kind: 'port-failed', failure: permit.failure }
+      const reason = start.kind === 'start' ? REFUSED : `its start was refused (${refusal})`
+      return { kind: 'start-refused', reason }
+    }
     const binding = await bindings.resolve({ ...access, request: recovery.request })
     if ('failure' in binding) return { kind: 'port-failed', failure: binding.failure }
     const preparation = recovery.preparations.at(-1)

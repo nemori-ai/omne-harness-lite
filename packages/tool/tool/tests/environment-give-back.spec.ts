@@ -193,9 +193,16 @@ describe('the environment of a call that ends before it starts (TL-80)', () => {
   })
 })
 
-describe('a resume segment the quota refuses (TL-81)', () => {
-  it.each(['quotaExceeded', 'globalCapacityExceeded'] as const)(
-    'waits for capacity under a new preparation and resumes once there is room, not held for ever: %s',
+describe('a resume segment there is no environment for now (TL-81)', () => {
+  it.each([
+    'quotaExceeded',
+    'globalCapacityExceeded',
+    'unavailable',
+    'providerUnavailable',
+    'ownerStopped',
+    'recoveryUnready',
+  ] as const)(
+    'waits under a new preparation and resumes once there is an environment, not held for ever: %s',
     resumesAfter,
   )
 
@@ -233,7 +240,7 @@ describe('a resume segment the quota refuses (TL-81)', () => {
     expect([...built.environments.released].sort()).toEqual([...built.environments.prepared].sort())
   }
 
-  it('keeps a resume refused for another reason suspended under the same preparation, as before', async () => {
+  it('ends a resume refused for another reason, asked once, and keeps nothing it took', async () => {
     const asked = new Set<string>()
     const built = setup((operation, purpose) => {
       if (purpose !== 'resume') return null
@@ -246,8 +253,12 @@ describe('a resume segment the quota refuses (TL-81)', () => {
       await built.harness.drive('c1')
       await settle(built.harness)
     }
-    expect((await built.harness.state('c1')).phase).toBe('suspended')
+    expect(await built.harness.state('c1')).toMatchObject({
+      phase: 'settled',
+      terminal: { kind: 'interrupted', cause: { kind: 'resume-rejected' } },
+    })
     expect(asked.size).toBe(1)
+    expect([...built.environments.released]).toEqual([...built.environments.prepared])
   })
 })
 
