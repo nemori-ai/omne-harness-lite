@@ -32,7 +32,7 @@ import {
 } from './definition-catalog.ts'
 import { entriesOf } from './held-names.ts'
 import { namedChecksIn, refusalOf, standsOverOthers } from './named-checks.ts'
-import { superiorsOf } from '../tenant-assets/lineage.ts'
+import { superiorsOf } from './lineage.ts'
 import type { OfficialDefinitions } from './official-definitions.ts'
 
 export { DEFINITION_CATEGORY }

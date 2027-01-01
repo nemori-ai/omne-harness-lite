@@ -24,7 +24,6 @@ import { actingAdmit, createActingSettings, type ActingSettings } from './acting
 import { catalogReading, type CatalogReading } from './catalog-reading.ts'
 import type { TenantGovernanceHost } from './tenant-host.ts'
 import { setValuesIn, type SetValues } from './tenant-settings-write.ts'
-import { withUnasked } from '../agent-adoptions/unasked.ts'
 import { createTenantSettingsPermissions } from './tenant-settings-permissions.ts'
 import { createSettingsRevisions, type SettingsRevisions } from './settings-revisions.ts'
 
@@ -89,10 +88,10 @@ class TenantSettingsImpl extends TenantSettingsService {
     read: CatalogReading['read'],
     host: Pick<TenantGovernanceHost, 'settings'>,
     revisions: SettingsRevisions,
+    named: NamedItems = async (_, items) => items,
   ) {
     super(ctx)
     const face = faceOver()
-    const named = withUnasked(ctx)
     this.list = async (input, reading) => {
       const page = await faceOver(reading).list(input)
       return page.kind === 'listed'
@@ -146,6 +145,11 @@ class TenantActingSettingsImpl extends TenantActingSettingsService {
   }
 }
 
+type NamedItems = (
+  tenant: TenantId,
+  items: readonly SettingView[],
+) => Promise<readonly SettingView[]>
+
 export type TenantSettingsServiceOptions = Readonly<{
   host: Pick<TenantGovernanceHost, 'settings' | 'assets'>
   scope: Pick<GovernanceScope, 'deploymentId' | 'logicalServiceId'>
@@ -158,6 +162,7 @@ export type TenantSettingsServiceOptions = Readonly<{
   cards?: CardsReader
   validateWrite?: (tenant: TenantId, command: SettingsChange) => Promise<WriteOutcome | null>
   readRevision?(tenantRef: string): Promise<string | undefined>
+  named?: NamedItems
 }>
 
 const unavailable = { kind: 'rejected', reason: 'unavailable' } as const
@@ -293,6 +298,7 @@ export function provideTenantSettings(ctx: Context, given: TenantSettingsService
     catalogOf(options).read,
     options.host,
     revisions,
+    options.named,
   )
   new TenantAssetSettingsImpl(
     ctx,

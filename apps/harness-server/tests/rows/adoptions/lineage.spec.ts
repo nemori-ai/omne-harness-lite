@@ -8,7 +8,7 @@ import {
   noteMadeFrom,
   superiorsFrom,
   superiorsOf,
-} from '../../../src/rows/tenant-assets/lineage.ts'
+} from '../../../src/rows/agent-adoptions/lineage.ts'
 import { toolRuntimeHolder } from '../../../src/rows/tool-runtime/holder.ts'
 import { SESSION_WORK_COMPONENT } from '../../../src/rows/tool-runtime/session-work.ts'
 

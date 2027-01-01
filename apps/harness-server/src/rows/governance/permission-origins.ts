@@ -18,7 +18,7 @@ import { sessionDomainLookupKey } from '@omne-harness/sql-contract/cordis'
 import { releaseToolRequestsOf, sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
-import { superiorsOf } from '../tenant-assets/lineage.ts'
+import { superiorsOf } from '../agent-adoptions/lineage.ts'
 import type { PermissionOrigins } from './permission-basis-read.ts'
 
 const unavailable = () =>

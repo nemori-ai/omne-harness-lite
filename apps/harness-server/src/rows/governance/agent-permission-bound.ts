@@ -5,7 +5,7 @@ import type {
   PermissionScope,
 } from '@omne-harness/permissions'
 import { canonicalDigest } from '@omne-harness/tool'
-import type { Superior } from '../tenant-assets/lineage.ts'
+import type { Superior } from '../agent-adoptions/lineage.ts'
 
 type Gate = Readonly<{ scope: PermissionScope; definition: PermissionDefinition }>
 

@@ -30,7 +30,7 @@ import {
   type SessionPermissionCaptureReader,
 } from './permission-session-current.ts'
 import { readAgentPermissionConstraint, superiorConstraints } from './agent-permission-bound.ts'
-import type { Superior } from '../tenant-assets/lineage.ts'
+import type { Superior } from '../agent-adoptions/lineage.ts'
 
 /** The Agent definition an execution runs by, as the journal of the Agent holds it; without one, that the session has now. */
 export type RunningDefinitions = Readonly<{

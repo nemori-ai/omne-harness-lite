@@ -2,10 +2,10 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Adoption, AgentDefinition } from '@omne-harness/agent-contract'
 import type { Access, TenantId } from '@omne-harness/legal-identity'
 import type { Relation, SessionId } from '@omne-harness/session-contract'
-import { definitionMappingsKey } from '../agent-adoptions/definition-mappings.ts'
+import { definitionMappingsKey } from './definition-mappings.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
-import { inWorkspace } from './layers.ts'
-import { lastTurnIn, madeFrom, readAsMaintainer, readOwnWork } from './turn.ts'
+import { inWorkspace } from '../tenant-assets/layers.ts'
+import { lastTurnIn, madeFrom, readAsMaintainer, readOwnWork } from '../tenant-assets/turn.ts'
 
 const KEPT = 8192
 /** A session never comes from another one later than its creation; kept by the root of the tree, so a server forgets with it. */

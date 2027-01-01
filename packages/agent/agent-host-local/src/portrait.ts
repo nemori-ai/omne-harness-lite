@@ -31,7 +31,6 @@ export type AgentTexts = Readonly<{
   target: string
 }>
 
-/** What the definition lays down for the sessions that run by it, as it stands now; undefined for what cannot be read. */
 export type AgentRules = Readonly<{
   bounds: readonly Readonly<{ gate: string; allowed: readonly string[] }>[]
   checks: readonly Readonly<{ reference: HeldReference; away: string | null | undefined }>[]

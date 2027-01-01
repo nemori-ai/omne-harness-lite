@@ -6,7 +6,7 @@ import type { PermissionBasisRequest } from '@omne-harness/permissions'
 import type { SessionId } from '@omne-harness/session-contract'
 import { definitionSwitchIn, type SwitchStanding } from '../agent-adoptions/definition-switches.ts'
 import { inWorkspace } from '../tenant-assets/layers.ts'
-import { madeFromOf } from '../tenant-assets/lineage.ts'
+import { madeFromOf } from '../agent-adoptions/lineage.ts'
 import type { LetThroughRead, ToolPermissionAction } from './current-tool-permission.ts'
 import { grantAbove, type DispatcherSidePorts } from './dispatcher-side.ts'
 

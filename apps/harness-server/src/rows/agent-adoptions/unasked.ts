@@ -49,7 +49,7 @@ const gateOf = ({ owner, item, kind }: Item): string | undefined =>
 /** The items, each permission with the agents that are not asked for it. The agents are read once for all, and only where there is a permission. */
 export const withUnasked =
   (ctx: Context) =>
-  async <V extends Item>(tenant: TenantId, items: readonly V[]): Promise<readonly V[]> => {
+  async (tenant: TenantId, items: readonly SettingView[]): Promise<readonly SettingView[]> => {
     if (!items.some(item => gateOf(item) !== undefined)) return items
     const lets = await letThroughIn(ctx, tenant).catch(() => [])
     if (lets.length === 0) return items
