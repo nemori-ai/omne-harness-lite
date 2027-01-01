@@ -123,6 +123,47 @@ export function modesAdoptionOf(entry: Pick<DefinitionMappingEntry, 'name' | 'mo
   })
 }
 
+const PERMISSIONS: Readonly<Record<Modes['permission'], true>> = {
+  never: true,
+  auto_permission: true,
+  'bypass-permissions': true,
+}
+const COLLABORATIONS: Readonly<Record<Modes['collaboration'], true>> = {
+  'co-work': true,
+  'auto-drive': true,
+}
+const modesByDigest = new WeakMap<Modes, ReadonlyMap<string, Modes>>()
+
+/** Every set of modes the deployment could start sessions in, in this environment, by its digest. */
+function startingModes(now: Modes): ReadonlyMap<string, Modes> {
+  const known = modesByDigest.get(now)
+  if (known !== undefined) return known
+  const all = Object.keys(PERMISSIONS).flatMap(permission =>
+    Object.keys(COLLABORATIONS).map(collaboration => {
+      const modes = { ...now, permission, collaboration } as Modes
+      return [contentDigest(modes), modes] as const
+    }),
+  )
+  const found = new Map(all)
+  modesByDigest.set(now, found)
+  return found
+}
+
+/**
+ * The modes a session was created in, by the adoption its log names. The log keeps no values, only their digest, and
+ * the deployment may start sessions in other modes by now: those are not the modes of this session.
+ */
+export function adoptedModes(
+  entry: Pick<DefinitionMappingEntry, 'name' | 'modes'>,
+  adoption: Adoption,
+): Modes | undefined {
+  const modes = startingModes(entry.modes).get(adoption.digest)
+  if (modes === undefined) return undefined
+  const named = modesAdoptionOf({ name: entry.name, modes })
+  const isNamed = named.owner === adoption.owner && named.name === adoption.name
+  return isNamed && named.revision === adoption.revision ? modes : undefined
+}
+
 export type MappedDefinition = Readonly<{
   candidate: Adoption
   execution: Adoption

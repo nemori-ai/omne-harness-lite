@@ -186,7 +186,8 @@ describe('a state directory left by a single-process build goes on under the one
         expect(await single.ended, single.err().slice(-1000)).toBe(0)
       }
 
-      // Step 2: start the release daemon on the exact same state directory and continue the session.
+      // Step 2: start the release daemon on the exact same state directory and continue the session. This one starts
+      // new sessions in another mode, as an upgrade may: the old session goes on, in the mode it was created in.
       const bundled = releaseAskingNobody() as object
       const distribution = join(root, 'daemon.distribution.json')
       writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 2 }))
@@ -230,6 +231,8 @@ describe('a state directory left by a single-process build goes on under the one
       }, 'second run under the release daemon')
       expect(history).toContain('答第一句。')
       expect(history).toContain('答第二句。')
+      const mode = await omne(['read-permission-mode', '--session', session])
+      expect(mode.result?.['body']).toMatchObject({ mode: 'auto_permission' })
       child.stdin.end()
       expect(await ended, err.slice(-2000)).toBe(0)
     },
