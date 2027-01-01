@@ -1,12 +1,19 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { SHOWN } from '../../../../packages/im/im-plugin/bench/world.ts'
 import { expect } from './desk.mjs'
 import { binds, connects, handsOf } from './im-walks.mjs'
 import { sleep } from './lib.mjs'
 
 const SAYS = `问进度、口径、会议安排，照工作区里的材料答，说清是哪一天的数。
 材料里没写的，要我承诺日期的，先问我。`
+
+/** What a made-up project wrote down: all that may be told. */
+const SHOWN = {
+  '进度.md':
+    '# 进度（12 月 31 日更新）\n\n合同应录 60 份，已录 46 份，还剩 14 份，卡在 3 份扫描件不清楚，已请对方重扫。\n仓库对账：宁波、杭州、苏州对完了；南京、上海、南通还没对完。\n',
+  '会议纪要/12-28 周会.md':
+    '# 12 月 28 日周会\n\n- 周报每周四下班前发到群里。\n- 对账差异超过 200 元的逐单查，200 元以内的记一笔就行。\n- 退货系统培训定在 1 月 6 日 14:00，三楼小会议室。\n',
+}
 
 /** A workspace a colleague may be answered from, with a folder name to pick it by. */
 function laysOut(d) {

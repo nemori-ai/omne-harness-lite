@@ -46,7 +46,6 @@ export function createShelf(deps: ShelfDeps, tenant: string, on: DeskOn) {
   const find = (by: Parameters<ImStore['card']>[2]) => store.card(tenant, account, by)
   const all = (ofThese: readonly string[]) => store.cards(tenant, account, ofThese)
 
-  /** `pressed`: the message somebody just answered on, so it is there whatever is known of it. */
   async function ends(given: ShownCard, end: CardEnd | 'let-go', pressed?: string): Promise<void> {
     const shown = read(await find({ mark: given.mark })) ?? given
     const message = pressed ?? shown.message
