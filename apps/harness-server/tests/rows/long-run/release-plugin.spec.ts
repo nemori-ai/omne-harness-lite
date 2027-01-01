@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { onReleaseTree, onReleaseTreeRuns, toolResults } from '../../support/release-tree.ts'
 import { SYSTEM_EXTENSIONS_KEY } from '../../../src/rows/system-extensions/index.ts'
-import { heldForAll, listedBy } from '../../support/official-plugins.ts'
+import { listedBy, settledForAll } from '../../support/official-plugins.ts'
 import { endedRuns, sendInput } from '../authorization/release-flow-support.ts'
 import { reminders } from '../goal/journey.ts'
 import { agentThat, ASKED_FIRST, letsItOpen, looks, meets, OPENS, records } from './journey.ts'
@@ -15,10 +15,10 @@ describe('long runs as an official Plugin', () => {
       const { script } = agentThat([])
       let without: readonly string[] = []
       await onReleaseTree({ script, withoutRows: () => ['long-run'] }, async tree => {
-        without = heldForAll(tree)
+        without = await settledForAll(tree)
       })
       await onReleaseTree({ script }, async tree => {
-        const own = heldForAll(tree)
+        const own = await settledForAll(tree)
         const members = await listedBy(tree, 'long-run')
         const more = own.filter(each => !without.includes(each))
         const bindings = more.filter(each => each.startsWith('tool.bindings/'))
