@@ -3,7 +3,7 @@ import { expect } from './desk.mjs'
 import { sleep } from './lib.mjs'
 
 /** The hands of the person in the application and of whoever they play on Slack. */
-function handsOf({ page, shot, slack }) {
+export function handsOf({ page, shot, slack }) {
   const as =
     who =>
     (what, args = {}) =>
@@ -36,7 +36,7 @@ function handsOf({ page, shot, slack }) {
 }
 
 /** Links the IM, with one key wrong at first. */
-async function connects({ page, shot }, { nav, both, fills }) {
+export async function connects({ page, shot }, { nav, both, fills }) {
   await nav.click()
   await expect(page.getByRole('button', { name: '接上 Slack' })).toBeVisible()
   await both('im-empty')
@@ -54,6 +54,23 @@ async function connects({ page, shot }, { nav, both, fills }) {
   await nav.click()
   await expect(page.getByText(/助理在那边叫/u)).toBeVisible({ timeout: 30_000 })
   await shot('linked')
+}
+
+/** The person binds their own account with a code they send to the assistant; answers their private talk with it. */
+export async function binds({ page, shot }, { as, both }) {
+  const me = as('me')
+  await expect(page.getByRole('button', { name: '绑定', exact: true })).toBeVisible()
+  await both('not-bound')
+  await page.getByRole('button', { name: '绑定', exact: true }).click()
+  const code = await page.locator('.im-code code').innerText()
+  await shot('code')
+  const mine = await me('dm')
+  await me('say', { channel: mine, text: code })
+  await expect(page.getByRole('button', { name: '解绑', exact: true })).toBeVisible({
+    timeout: 30_000,
+  })
+  await both('bound')
+  return mine
 }
 
 /** Links the IM, sends the agent to ask, lets the words go, answers as the colleague. */
@@ -122,17 +139,7 @@ export async function nod(run) {
   const { as, roomOf, nav, both, says } = hands
   const [me, li] = [as('me'), as('xiaoli')]
   await connects(run, hands)
-  await expect(page.getByRole('button', { name: '绑定', exact: true })).toBeVisible()
-  await both('not-bound')
-  await page.getByRole('button', { name: '绑定', exact: true }).click()
-  const code = await page.locator('.im-code code').innerText()
-  await shot('code')
-  const mine = await me('dm')
-  await me('say', { channel: mine, text: code })
-  await expect(page.getByRole('button', { name: '解绑', exact: true })).toBeVisible({
-    timeout: 30_000,
-  })
-  await both('bound')
+  const mine = await binds(run, hands)
   d.step('绑上了：码私聊发给助理，页面随即认得')
 
   const openCard = async () =>

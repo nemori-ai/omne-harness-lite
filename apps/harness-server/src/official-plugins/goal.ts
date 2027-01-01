@@ -1,4 +1,4 @@
-import { goalPlugin, type AgentNow, type GoalHost } from '@omne-harness/goal-plugin/cordis'
+import { goalPlugin, type GoalHost } from '@omne-harness/goal-plugin/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { selectedResource } from '@omne-harness/session-contract'
 import {
@@ -7,16 +7,12 @@ import {
   tenantDomainLookupKey,
   tenantDomainsKey,
 } from '@omne-harness/sql-contract/cordis'
-import { contextInitialization } from '../assembly/session-context-initialization.ts'
 import { hitlEntryRef } from '../entry/hitl-entry-principals.ts'
 import { officialPrincipalsKey } from '../entry/official-principals.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../entry/tenant-domain-scanner.ts'
 import { localityKey } from '../locality/index.ts'
 import { outboundGateOf } from '../outbound-gate.ts'
-import {
-  definitionMappingsKey,
-  mappedDefinitionFor,
-} from '../rows/agent-adoptions/definition-mappings.ts'
+import { definitionMappingsKey } from '../rows/agent-adoptions/definition-mappings.ts'
 import { memberActingOfCall } from '../rows/server-entry/identity.ts'
 import { checkedPlace } from '../rows/session-access/place.ts'
 import { closedByLists } from '../rows/session-ad03/closed-commands.ts'
@@ -28,6 +24,7 @@ import { sessionCopiesKey } from '../rows/workspace-copies/service.ts'
 import { describeReminder } from '../rows/workspace-copies/written.ts'
 import { monotonicClock } from '../shutdown.ts'
 import { pluginHost } from './host.ts'
+import { opening } from './opening.ts'
 
 const NAME = 'goal'
 
@@ -36,6 +33,7 @@ const shared = pluginHost(NAME)
 /** What goals ask of the application, answered by what the rows of the release provide. */
 export const goalHost: GoalHost = {
   ...shared,
+  ...opening,
   needs: [
     localityKey,
     storageKey,
@@ -53,21 +51,12 @@ export const goalHost: GoalHost = {
   clock: ctx => ({ ...shared.clock(ctx), elapsed: () => monotonicClock.now() }),
   beforeOutbound: ctx => outboundGateOf(ctx),
 
-  async agentNow(ctx, tenant, name): Promise<AgentNow | undefined> {
-    const mappings = ctx.get(definitionMappingsKey, false)
-    if (mappings === undefined) return undefined
-    const mapped = await mappedDefinitionFor(mappings, { tenant }, name)
-    if (mapped === undefined || mapped === 'unavailable') return undefined
-    const { tenantDefaults: _defaults, ...rest } = mapped
-    return { mapped: rest, modes: mappings.modesFor(name)?.modes }
-  },
   async drivesByDefault(ctx, asked) {
     const mappings = ctx.get(definitionMappingsKey, false)
     if (mappings === undefined) return undefined
     const read = await defaultModesOf(mappings)(asked)
     return 'failure' in read ? undefined : read.ok.modes.collaboration === 'auto-drive'
   },
-  initialization: input => contextInitialization(input).initialization,
   checkedPlace: (ctx, asking, place, work) => checkedPlace(ctx, asking, place, work),
   async directoryOf(ctx, { principal, tenant }, work) {
     const directories = ctx.get(sessionWorkingDirectoryKey, false)

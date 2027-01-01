@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { createServer, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
@@ -10,7 +10,7 @@ import { sessionDomainOf } from '@omne-harness/sql-contract'
 import { connectStorage, leaseKeyOf } from '@omne-harness/sqlite-provider'
 import { socketOf } from '../../../src/daemon-supervision.ts'
 import { SYSTEM_UNIT_DOMAIN, TENANT_UNIT_DOMAIN } from '../../../src/unit-gate.ts'
-import { distributionPath, runOmne, savedLoginProof } from '../../r9/support.ts'
+import { releaseAskingNobody, runOmne, savedLoginProof } from '../../r9/support.ts'
 import {
   PLACES,
   stableOf,
@@ -141,7 +141,7 @@ export function calendarDistribution(calendarOrigin: string): Readonly<Record<st
       'https://www.federalregister.gov',
     ].map(source => [source, calendarOrigin]),
   )
-  const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as {
+  const bundled = releaseAskingNobody() as {
     rows: readonly { id: string; plugin: string; config?: Record<string, unknown> }[]
   }
   return {

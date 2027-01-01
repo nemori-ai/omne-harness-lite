@@ -1,6 +1,13 @@
-import type { ImAccountView, ImExchangeView, ImPlatformView } from '@omne-harness/im-protocol'
+import type {
+  ImAccountView,
+  ImBriefView,
+  ImExchangeView,
+  ImPlatformView,
+} from '@omne-harness/im-protocol'
 import type { StateLabel } from '@omne-harness/ui-kit'
-import type { Connected, Refused } from './im-driver.ts'
+import type { Briefs, Connected, ImState, NotWritten, Refused } from './im-driver.ts'
+import type { WorkspaceChoice } from './lent.ts'
+import type { Replying } from './replying.ts'
 
 type Fault = ImAccountView['faults'][number]
 
@@ -40,12 +47,16 @@ const STOPPED: Readonly<Record<NonNullable<ImExchangeView['why']>, string>> = {
   archived: '问话的那段对话归档了',
   asked: '叫停了',
 }
+const LATE = '你不在线时来找过，要不要答由你挑'
+const UNOPENED = '答话的对话没开成：看看代答说明里给它看的工作区还在不在'
 /** Who talks there now. While the assistant does, that is told and no state is: it is as it should be. */
 export function talkOf({
   state,
   why,
   answers,
   waiting,
+  unopened,
+  late,
 }: ImExchangeView): Readonly<{ state: StateLabel | null; says: string | null }> {
   switch (state) {
     case 'talking':
@@ -53,7 +64,10 @@ export function talkOf({
     case 'taken':
       return { state: 'withYou', says: waiting ? '有新话' : null }
     case 'stopped':
-      return { state: 'stopped', says: why === null ? null : STOPPED[why] }
+      return {
+        state: 'stopped',
+        says: late === true ? LATE : unopened === true ? UNOPENED : why && STOPPED[why],
+      }
     case 'over':
       return { state: 'ended', says: null }
   }
@@ -75,3 +89,54 @@ export const connectedText = ({ kind }: Connected): string | null =>
   kind === 'connected' ? null : REFUSED[kind]
 export const placeOf = ({ place, with: name }: Pick<ImExchangeView, 'place' | 'with'>): string =>
   place === 'group' ? `#${name.replace(/^#/u, '')}` : name
+
+const NOT_WRITTEN: Readonly<Record<NotWritten, string>> = {
+  changed: '这里的说明在别处改过了，没有动它。看看上面此刻写的，再来一次。',
+  empty: '还没写怎样答。',
+  'too-long': '写得太长了，没有存上。',
+  'no-account': '这一份用的账号已经不在了。',
+  'no-workspace': '这个工作区现在打不开，没有存上。换一个，或者什么都不给看。',
+  denied: REFUSED.denied,
+  'not-done': '没存上，过一会儿再试。',
+  unknown: '不知道存没存上，看看列表里此刻的样子。',
+}
+export const notWrittenText = (why: NotWritten): string => NOT_WRITTEN[why]
+
+export function briefPlaceOf(
+  { kind, name, workspace, instance }: ImBriefView,
+  choices: readonly WorkspaceChoice[],
+): Readonly<{ title: string; shows: string }> {
+  const shown = choices.find(each => each.workspace === workspace && each.instance === instance)
+  return {
+    title: placeOf({ place: kind, with: name }),
+    shows:
+      workspace === null
+        ? '不给它看文件'
+        : shown === undefined
+          ? '给它看的工作区现在读不到'
+          : `给它看「${shown.label}」`,
+  }
+}
+/** What the person has to know before they let anybody be answered in their name. */
+export function briefTerms(
+  { model }: Pick<Briefs, 'model'>,
+  { platforms }: Pick<ImState, 'platforms'>,
+): readonly string[] {
+  const deaf = platforms.filter(each => each.deaf === true).map(({ title }) => title)
+  return [
+    '同事在群里点名助理，或者私聊它，它照这里写的答。没写到的，只告诉你有人找。',
+    `同事的话，连同给它看的材料，都会发给${model === null ? '你选的那个模型' : `你选的模型 ${model}`}。`,
+    ...(deaf.length === 0
+      ? []
+      : [
+          `${deaf.join('、')} 的群里，没点名助理的话它收不到：同事追问要再点一次名；你自己插了话它也不知道，要它停，点下面的「接手」。`,
+        ]),
+  ]
+}
+export function replyingText(replying: Replying | null): string {
+  if (replying === null) return '现在读不到许不许它自己回。'
+  if (replying.isBarred) return '设置里不许它自己回，每一句都先给你看。'
+  return replying.isOn
+    ? '不先给你看。有公司外的人、认不出的人，或是你不在时来的旧话，还是先给你看。'
+    : '每一句先给你看，你放行才发。'
+}

@@ -8,7 +8,7 @@ export const TOOLS_POINT = 'tool.tools'
 export const imDeclares = {
   package: '@omne-harness/im-plugin',
   storage: async () => (await import('@omne-harness/im-local')).imSqlMaterials(),
-  actors: [{ component: IM_COMPONENT, purposes: ['session-input'] }],
+  actors: [{ component: IM_COMPONENT, purposes: ['session-create', 'session-input'] }],
   tools: [
     {
       name: 'IM',

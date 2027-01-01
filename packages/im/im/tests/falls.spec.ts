@@ -86,6 +86,46 @@ describe('a word of a colleague, wherever the process falls', () => {
     expect(steps).toBeGreaterThan(6)
   })
 
+  it('opens one conversation to answer from, reaches it once, and calls off the draft written before it', async () => {
+    const steps = await everywhere(async at => {
+      const world = createWorld()
+      const first = world.starts()
+      world.flags.brief = true
+      const asked = heardOf(world, '合同录到哪了', { id: 'C:q1', addressed: 'yes' })
+      const more = heardOf(world, '我问的是杭州', { topic: 'q1' })
+      const draftWaits = () => {
+        for (const session of world.rooms.keys()) world.rounds.set(session, 'waits')
+      }
+      world.fallsAt(at)
+      const ran = await world.runs(async () => {
+        await hears(first, asked)
+        await world.settles(first, 4_000)
+        world.reads()
+        draftWaits()
+        await hears(first, more)
+        await world.settles(first, 4_000)
+      })
+      const used = world.steps()
+      world.fallsAt(null)
+      const next = ran instanceof Fell ? world.starts() : first
+      // The platform tells again of what it was not told had arrived.
+      await hears(next, asked)
+      await hears(next, more)
+      await world.settles(next, 20_000)
+      expect(world.rooms.size, `fell at ${String(at)}`).toBe(1)
+      const [session = ''] = world.rooms.keys()
+      const texts = world.textsTo(session)
+      for (const text of ['合同录到哪了', '我问的是杭州'])
+        expect(
+          texts.filter(each => each.includes(text)),
+          `fell at ${String(at)}`,
+        ).toHaveLength(1)
+      expect(world.rounds.size, `a draft left over from ${String(at)}`).toBe(0)
+      return { ...world, steps: () => used }
+    })
+    expect(steps).toBeGreaterThan(12)
+  })
+
   it('is not called taken when it could not be written down', async () => {
     const world = createWorld()
     const im = world.starts()

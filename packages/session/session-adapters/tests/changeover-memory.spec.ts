@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { judgeMessage } from '@omne-harness/message'
-import { segmentOf, type ResidentKey } from '@omne-harness/session-contract'
+import { placeOf, segmentOf, type ResidentKey } from '@omne-harness/session-contract'
 import { BATON, saveHandoff } from './fixtures/changeover.ts'
 import { evidence, ok, operationId, scene } from './fixtures/common-journal.ts'
 import { compactionFixtureGeneration, retainedCompaction } from './fixtures/compaction.ts'
@@ -26,8 +26,8 @@ async function viewOf(s: Scene) {
 }
 
 /** The Run took what it began with, saved a handoff and ended complete, and Session read that end. */
-async function handedOn(name: string) {
-  const s = await scene(name)
+async function handedOn(name: string, made = {}) {
+  const s = await scene(name, undefined, { agent: true, session: true, made })
   await take(s)
   const before = await viewOf(s)
   await saveHandoff(portOf(s))
@@ -61,6 +61,13 @@ describe('a handoff in the memory journal', () => {
     expect(after.basis.epoch).toBe(
       before.basis.epoch.replace(/epoch:\d+$/u, `epoch:${work.segment?.from}`),
     )
+  })
+
+  it('takes along that the place is sealed', async () => {
+    const { s } = await handedOn('memory-sealed', { sealed: true })
+    const work = await workOf(s)
+    expect(segmentOf(work)).toBe(2)
+    expect(placeOf(work)).toMatchObject({ sealed: true })
   })
 
   it('leaves the input that goes on readable, and the next Run begins with it', async () => {

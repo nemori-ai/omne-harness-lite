@@ -34,6 +34,19 @@ describe('the assembly a run asks the lab for', () => {
     })
   })
 
+  it('asks nobody for leave whatever the release starts a session in, and keeps the rest of the row', () => {
+    const modes = { permission: 'auto_permission', collaboration: 'co-work' }
+    const release = {
+      rows: [{ id: 'agent-adoptions', config: { a: 1, runtime: { b: 2, modes } } }],
+    }
+    expect(labDistribution(release, {})['rows']).toEqual([
+      {
+        id: 'agent-adoptions',
+        config: { a: 1, runtime: { b: 2, modes: { ...modes, permission: 'bypass-permissions' } } },
+      },
+    ])
+  })
+
   it('enters the plan of every suite, so runs under different worker counts are never compared as the same assembly', () => {
     for (const suite of suitesUnder({})) {
       const tier = suite.tiers[0] ?? ''

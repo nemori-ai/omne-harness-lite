@@ -455,7 +455,9 @@ describe('request judgment', () => {
     const scoped = [{ write: '/srv/blog' }, {}, { read: '/srv/blog', write: '/srv/blog' }].map(
       files => ({ ...attached, files }),
     )
-    for (const directory of [plain, attached, several, ...scoped]) {
+    const none = { path: null, why: 'it is away', roots: [], files: { read: [], write: [] } }
+    const sealed = [plain, none].map(each => ({ ...each, sealed: true }))
+    for (const directory of [plain, attached, several, none, ...sealed, ...scoped]) {
       const fixed = judgeFixedToolRequest({ ...request(), directory })
       if ('failure' in fixed) throw new Error(JSON.stringify(fixed.failure))
       expect(fixed.ok.directory).toEqual(directory)
@@ -491,6 +493,11 @@ describe('request judgment', () => {
     const bad: [string, unknown, { field: string; reason: string }][] = [
       ['null', null, { field: 'directory', reason: 'type' }],
       ['a bare path', '/srv/blog', { field: 'directory', reason: 'type' }],
+      [
+        'a seal that says no',
+        { ...plain, sealed: false },
+        { field: 'directory.sealed', reason: 'type' },
+      ],
       ['an empty path', { ...plain, path: '' }, { field: 'directory.path', reason: 'empty' }],
       ['no roots', { path: '/srv/blog' }, { field: 'directory.roots', reason: 'missing' }],
       [

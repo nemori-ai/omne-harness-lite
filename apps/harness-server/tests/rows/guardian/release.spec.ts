@@ -93,3 +93,23 @@ it(
     expect(exit).toBe(0)
   },
 )
+
+it(
+  'a session nobody set the mode of has its actions looked at first, as the release ships',
+  { timeout: 300_000 },
+  async () => {
+    const review = reviewing(perMessageShell, () => ({ risk: 'medium', basis: 'explicit' }))
+    const exit = await onReleaseTree(
+      { script: review.script, permission: 'as released' },
+      async tree => {
+        const session = await tree.startSession('start: echo shipped')
+        const mode = await tree.cli(['read-permission-mode', '--session', session])
+        expect(JSON.parse(mode.stdout)).toMatchObject({ body: { mode: 'auto_permission' } })
+        expect(toolResults(await endedRuns(tree, session, 1)).join('\n')).toContain('shipped-done')
+        expect(review.asked).toHaveLength(1)
+        expect(await cardsOf(tree, session)).toEqual([])
+      },
+    )
+    expect(exit).toBe(0)
+  },
+)

@@ -6,12 +6,14 @@ import {
 import type { Exchange, ImOutcome } from '@omne-harness/im-contract'
 import { imProtocol } from '@omne-harness/im-protocol'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import { findsWhom, readsBriefs, removesBrief, writesBrief } from './briefs.ts'
 import {
   IM_CHANGES,
   type AccountMaking,
   type ImEntrance,
   type ImFace,
   type ImFeed,
+  type ShowingPlace,
 } from './ports.ts'
 import { accountOf, exchangeOf, messagesOf } from './view.ts'
 
@@ -19,6 +21,7 @@ export type ImContributionInput = Readonly<{
   im: () => ImFace | undefined
   entrance: ImEntrance
   making: AccountMaking
+  showing: ShowingPlace
   changes: () => ImFeed | undefined
 }>
 
@@ -88,7 +91,11 @@ export function createImContribution(input: ImContributionInput): AccessContribu
         if (read?.kind !== 'read') return UNAVAILABLE
         const platforms = accounts
           .platforms(admitted.tenant)
-          .map(({ platform, form }) => ({ platform, ...form }))
+          .map(({ platform, form, hearsUnaddressed }) => ({
+            platform,
+            ...form,
+            ...(hearsUnaddressed ? {} : { deaf: true }),
+          }))
         return { outcome: 'succeeded', body: { accounts: read.value.map(accountOf), platforms } }
       },
       async 'connect-platform'(
@@ -124,7 +131,7 @@ export function createImContribution(input: ImContributionInput): AccessContribu
         const admitted = await admit(call.principal, tenant)
         if ('outcome' in admitted) return admitted
         const back = await admitted.im.exchanges
-          .read(admitted.tenant, exchange, { before, limit: PAGE })
+          .read(admitted.tenant, exchange, { before, limit: PAGE, by: null })
           .catch(() => null)
         if (back?.kind === 'refused' && back.reason.kind === 'no-such-exchange') return NOT_FOUND
         if (back?.kind !== 'done' || back.value.history.kind !== 'read') return UNAVAILABLE
@@ -141,6 +148,25 @@ export function createImContribution(input: ImContributionInput): AccessContribu
         moved(call.principal, tenant, ({ im, tenant: text }) =>
           im.exchanges.handBack(text, exchange),
         ),
+      async 'read-briefs'(call, { tenant }): Promise<Answer<'read-briefs'>> {
+        const admitted = await admit(call.principal, tenant)
+        return 'outcome' in admitted
+          ? admitted
+          : readsBriefs(admitted, () => input.showing.goesTo(tenant))
+      },
+      async 'write-brief'(call, asked): Promise<Answer<'write-brief'>> {
+        const admitted = await admit(call.principal, asked.tenant)
+        if ('outcome' in admitted) return admitted
+        return writesBrief({ ...admitted, showing: input.showing }, asked).catch(() => UNKNOWN)
+      },
+      async 'remove-brief'(call, asked): Promise<Answer<'remove-brief'>> {
+        const admitted = await admit(call.principal, asked.tenant)
+        return 'outcome' in admitted ? admitted : removesBrief(admitted, asked).catch(() => UNKNOWN)
+      },
+      async 'find-whom'(call, { tenant, name }): Promise<Answer<'find-whom'>> {
+        const admitted = await admit(call.principal, tenant)
+        return 'outcome' in admitted ? admitted : findsWhom(admitted, name)
+      },
     },
     observations: {
       'observe-im': createChangeObservation<ImProtocol['observations']['observe-im']>({

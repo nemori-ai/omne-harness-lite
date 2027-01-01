@@ -12,7 +12,7 @@ import { LAB_SLOT_HEADER } from '../../src/route-request.ts'
 import { TENANT_UNIT_DOMAIN } from '../../src/unit-gate.ts'
 import {
   TEST_OPENAI_DEPLOYMENT_KEY,
-  distributionPath,
+  releaseAskingNobody,
   freePort,
   killTree,
   runOmne,
@@ -214,7 +214,7 @@ export async function startLabDaemon(options: LabDaemonOptions): Promise<LabDaem
   const script = join(root, 'script.json')
   writeFileSync(script, JSON.stringify(options.script))
   const distribution = join(root, 'placement.distribution.json')
-  const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+  const bundled = releaseAskingNobody() as object
   writeFileSync(distribution, JSON.stringify({ ...bundled, workers, ...options.distribution }))
   const port = await freePort()
   const key = ['sk', 'or', 'v1', 'sentinel', randomBytes(12).toString('hex')].join('-')

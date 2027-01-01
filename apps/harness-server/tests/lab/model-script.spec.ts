@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { askedIn } from '../../src/lab/model-gateway/asked.ts'
 import { interfacePath } from '../../src/lab/model-gateway/wire.ts'
@@ -18,7 +17,7 @@ import {
   withModelRoute,
   type ModelScript,
 } from '../../src/lab/model-gateway/script.ts'
-import { distributionPath } from '../r9/support.ts'
+import { releaseAskingNobody } from '../r9/support.ts'
 
 const CHAT = '/api/v1/chat/completions'
 const chat = (...texts: string[]) =>
@@ -603,7 +602,7 @@ describe('the operator layer with the model route of the lab gateway', () => {
   if (located.kind !== 'located') throw new Error('fixture')
   const local = localOperatorLayer({
     platform: 'linux',
-    distribution: JSON.parse(readFileSync(distributionPath, 'utf8')) as unknown,
+    distribution: releaseAskingNobody() as unknown,
     shutdownDeadlineMs: 5000,
     locations: located.locations,
     settings: {

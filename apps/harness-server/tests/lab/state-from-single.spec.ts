@@ -1,11 +1,18 @@
 // @module-tag slow
 import { randomBytes } from 'node:crypto'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { distributionPath, freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
+import {
+  distributionPath,
+  freePort,
+  killTree,
+  releaseAskingNobody,
+  runOmne,
+  serverBin,
+} from '../r9/support.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const distDir = dirname(serverBin)
@@ -179,8 +186,9 @@ describe('a state directory left by a single-process build goes on under the one
         expect(await single.ended, single.err().slice(-1000)).toBe(0)
       }
 
-      // Step 2: start the release daemon on the exact same state directory and continue the session.
-      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      // Step 2: start the release daemon on the exact same state directory and continue the session. This one starts
+      // new sessions in another mode, as an upgrade may: the old session goes on, in the mode it was created in.
+      const bundled = releaseAskingNobody() as object
       const distribution = join(root, 'daemon.distribution.json')
       writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 2 }))
       const child = spawn(
@@ -223,6 +231,8 @@ describe('a state directory left by a single-process build goes on under the one
       }, 'second run under the release daemon')
       expect(history).toContain('答第一句。')
       expect(history).toContain('答第二句。')
+      const mode = await omne(['read-permission-mode', '--session', session])
+      expect(mode.result?.['body']).toMatchObject({ mode: 'auto_permission' })
       child.stdin.end()
       expect(await ended, err.slice(-2000)).toBe(0)
     },

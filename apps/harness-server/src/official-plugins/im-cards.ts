@@ -15,7 +15,7 @@ import { createHitlEntryPrincipals } from '../entry/hitl-entry-principals.ts'
 import { hitlFacesOfCall } from '../rows/human-intervention-access/faces.ts'
 import { toolHitlHolder } from '../rows/tool-hitl/holder.ts'
 import { HITL_LOCATION } from '../rows/tool-hitl/host.ts'
-import { saidOf, waitingOf, type Waiting } from './im-card-words.ts'
+import { saidOf, waitingOf } from './im-card-words.ts'
 
 type Cards = ReturnType<ImHost['cards']>
 type Given = Parameters<Cards['answer']>[1]
@@ -58,21 +58,61 @@ function refusedOf(
   }
 }
 
+type Faces = ReturnType<typeof hitlFacesOfCall>
+/** Every card that waits, or undefined where they cannot all be read now. */
+async function pendingOf(
+  faces: Faces,
+  principal: ActingForTenantPrincipal,
+  tenant: string,
+  of: Readonly<{ sessionRef?: string }> = {},
+): Promise<readonly Card[] | undefined> {
+  const waiting: Card[] = []
+  let cursor: string | null = null
+  do {
+    const page = await faces.queries.listPool(principal, {
+      protocol: PROTOCOL,
+      tenantRef: tenant,
+      locationRef: HITL_LOCATION,
+      filter: { states: ['pending'], ...of },
+      limit: PAGE,
+      ...(cursor === null ? {} : { cursor }),
+    } as unknown as ListPool)
+    if (page.kind !== 'page') return undefined
+    waiting.push(...page.items.map(({ card }) => card))
+    cursor = page.next
+  } while (cursor !== null)
+  return waiting
+}
+
+const actingFor = async (
+  ctx: Context,
+  tenant: TenantId,
+): Promise<ActingForTenantPrincipal | undefined> => {
+  const issuer = ctx.get(principalIssuerKey)
+  if (issuer === undefined) return undefined
+  const entry = createHitlEntryPrincipals(issuer)
+  const issued = await entry.issue({ account: tenant.account, tenant })
+  return issued.kind === 'issued' ? issued.principal : undefined
+}
+
+/** A question that waits in the background holds no round up; only what asks to be let run does. */
+export const waitsForRelease: ImHost['waitsForRelease'] = async (ctx, { tenant, session }) => {
+  const text = tenantCodec.encode(tenant)
+  const principal = await actingFor(ctx, tenant)
+  if (!text.ok || principal === undefined) return undefined
+  const of = { sessionRef: session }
+  const waiting = await pendingOf(hitlFacesOfCall(ctx), principal, text.value, of)
+  return waiting?.some(({ question }) => question.kind === 'release')
+}
+
 /** The cards of the person for the IM. The one place where an answer is signed for somebody who is not logged in: whoever is bound at that moment, and with where it came from written in. */
 export function cardsOf(ctx: Context): Cards {
   const faces = hitlFacesOfCall(ctx)
   const watchers = new Map<string, Set<{ changed(): void; stop: (() => void) | null }>>()
 
-  const actingFor = async (tenant: TenantId): Promise<ActingForTenantPrincipal | undefined> => {
-    const issuer = ctx.get(principalIssuerKey)
-    if (issuer === undefined) return undefined
-    const entry = createHitlEntryPrincipals(issuer)
-    const issued = await entry.issue({ account: tenant.account, tenant })
-    return issued.kind === 'issued' ? issued.principal : undefined
-  }
   const readerOf = async (tenant: string): Promise<ActingForTenantPrincipal | undefined> => {
     const parsed = tenantCodec.parse(tenant)
-    return parsed.ok ? actingFor(parsed.value) : undefined
+    return parsed.ok ? actingFor(ctx, parsed.value) : undefined
   }
   /** The cards may be mounted after the IM, and again: whoever watches is joined at the next look. */
   function joins(tenant: string): void {
@@ -100,7 +140,7 @@ export function cardsOf(ctx: Context): Cards {
     if (known.kind === 'not-bound') return { kind: 'not-them' } as const
     const text = tenantCodec.encode(known.tenant)
     if (!text.ok || text.value !== tenant) return { kind: 'not-them' } as const
-    const principal = await actingFor(known.tenant)
+    const principal = await actingFor(ctx, known.tenant)
     return principal === undefined ? AWAY : ({ kind: 'signed', principal } as const)
   }
 
@@ -109,22 +149,8 @@ export function cardsOf(ctx: Context): Cards {
       joins(tenant)
       const principal = await readerOf(tenant)
       if (principal === undefined) return AWAY
-      const waiting: Waiting[] = []
-      let cursor: string | null = null
-      do {
-        const page = await faces.queries.listPool(principal, {
-          protocol: PROTOCOL,
-          tenantRef: tenant,
-          locationRef: HITL_LOCATION,
-          filter: { states: ['pending'] },
-          limit: PAGE,
-          ...(cursor === null ? {} : { cursor }),
-        } as unknown as ListPool)
-        if (page.kind !== 'page') return AWAY
-        waiting.push(...page.items.map(({ card }) => waitingOf(card)))
-        cursor = page.next
-      } while (cursor !== null)
-      return { kind: 'read', value: waiting }
+      const waiting = await pendingOf(faces, principal, tenant)
+      return waiting === undefined ? AWAY : { kind: 'read', value: waiting.map(waitingOf) }
     },
     async end(tenant, card) {
       const principal = await readerOf(tenant)

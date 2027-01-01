@@ -8,6 +8,7 @@ import {
 } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import type { Bindings } from './model/bindings.ts'
+import type { Permissions, Workspaces } from './model/lent.ts'
 import { ImDriver, type ImClient } from './model/im-driver.ts'
 import { IM_MESSAGE_KIND } from './model/message-detail.ts'
 import { imParts } from './parts.ts'
@@ -20,13 +21,16 @@ const IM_PAGE_ORDER = 17
 type Target = Readonly<{ page: string; subject?: string }>
 /** Where the assembly puts what is filled in elsewhere: this module knows no other module. */
 export type ImUiOptions = Readonly<{
-  /** The page of the asset an account is, where its keys are filled in. */
   account?: (name: string) => Target
   conversation?: (session: string) => Target
   /** Where the detail of a release card is drawn, by its kind. */
   releaseDetail?: RenderPointSink<string>
   /** Where the accounts the person bound are read, asked a code for, and taken off. */
   bindings?: ServiceKey<Bindings>
+  /** Where the workspaces the person can work in are listed, to pick the one colleagues may be answered from. */
+  workspaces?: ServiceKey<Workspaces>
+  /** Where the permissions of the tools are read and set: answering by itself is one of them. */
+  permissions?: ServiceKey<Permissions>
 }>
 
 export const imTarget = (exchange: string): Target =>
@@ -38,14 +42,18 @@ export function createImUiModule({
   conversation,
   releaseDetail,
   bindings,
+  workspaces,
+  permissions,
 }: ImUiOptions = {}): ReturnType<typeof defineUiModule> {
   return defineUiModule({
     name: 'im-ui',
     needs: {
       im: needProtocol<ImClient>(imProtocol),
       bindings: needPoint(bindings, { optional: true }),
+      workspaces: needPoint(workspaces, { optional: true }),
+      permissions: needPoint(permissions, { optional: true }),
     },
-    apply(shell, { im: client, bindings: own }) {
+    apply(shell, { im: client, bindings: own, workspaces: places, permissions: allowed }) {
       for (const part of imParts) part.declare(shell)
       releaseDetail?.put(shell, IM_MESSAGE_KIND, ({ subject }) => <MessageDetail value={subject} />)
       let held: Readonly<{ scope: string; driver: ImDriver }> | null = null
@@ -70,7 +78,7 @@ export function createImUiModule({
         icon: 'contact',
         render({ scope, subject }) {
           const driver = scope === undefined ? undefined : driverOf(scope)
-          return driver === undefined ? null : (
+          return driver === undefined || scope === undefined ? null : (
             <ImPage
               key={scope}
               driver={driver}
@@ -78,6 +86,7 @@ export function createImUiModule({
               onFill={goes(account)}
               onOpenSession={goes(conversation)}
               bindings={own}
+              lent={{ tenant: scope, workspaces: places, permissions: allowed }}
             />
           )
         },
