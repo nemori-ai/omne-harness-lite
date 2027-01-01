@@ -1,6 +1,6 @@
 import { takenBy } from './references.ts'
 import { columnNumber } from './table-rows.ts'
-import type { WorkbookFacts } from './excel-facts.ts'
+import type { WorkbookFacts } from './facts.ts'
 
 /** Ranges of more cells than this are looked through, not written out cell by cell. */
 const SMALL = 64
@@ -19,7 +19,7 @@ export function flowFrom(
 ): (sheet: string, place: string) => boolean {
   const named = new Map(
     facts.things.flatMap(({ at, what, said }): [string, string][] => {
-      if (what === 'name') return [[at.toLowerCase(), said.replace(/^namefor/u, '')]]
+      if (what === 'name') return [[at.toLowerCase(), said]]
       const ref = what === 'table' ? /displayName="([^"]*)".*? ref="([^"]*)"/u.exec(said) : null
       return ref === null
         ? []

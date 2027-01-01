@@ -1,98 +1,163 @@
-import { rangeOf, type Range } from './edit-excel.ts'
-import { flowFrom, placeParts } from './excel-flow.ts'
+import { verdicts, type Comparison, type Notice, type Verdicts } from './difference.ts'
+import { COLUMNS, ROWS } from './references.ts'
+import type { Range } from './edit-excel.ts'
+import { flowFrom } from './excel-flow.ts'
+import { workbookFacts } from './excel-facts.ts'
 import {
   isSameContent,
-  workbookFacts,
   type CellFact,
   type SheetFacts,
   type Thing,
   type WorkbookFacts,
-} from './excel-facts.ts'
+} from './facts.ts'
+import { afterMoves, movesOf, type Moved, type Moves } from './excel-moves.ts'
+import { EVERYTHING, isKnown, meantBy, type Meant } from './meant.ts'
 import type { OfficePackage } from './package.ts'
+import { columnLetters } from './table-rows.ts'
 
-/** `gone`, `new`: it was there, or is there now, and not in the other. `content`, `looks`: what of it is another. */
-export type Difference = Readonly<{
-  at: string
-  what: string
-  how: 'gone' | 'new' | 'content' | 'looks'
-}>
-export type Notice = Readonly<{
-  /** `not-calculated`: formulas without a value. `maybe-old`: what they take from changed, they did not. `by-itself`: a value changed and nothing it takes from did. */
-  what: 'not-calculated' | 'maybe-old' | 'by-itself' | 'signature-lost'
-  at: readonly string[]
-}>
-export type Comparison = Readonly<{
-  /** What was meant to change, and did. */
-  changed: readonly Difference[]
-  /** Values that changed because what they take from did. */
-  followed: readonly string[]
-  notices: readonly Notice[]
-  /** What nobody said would change. */
-  beyond: readonly Difference[]
-  /** What was written down and is in neither of the files. */
-  unknown: readonly string[]
-}>
-
-export const EVERYTHING = '全部内容'
-/** These are lost without a word when a program does not know them: each has to be named to be changed. */
-const IN_PLACE = new Set(['merged cells', 'link', 'allowed values', 'conditional format'])
-const OF_THE_SHEET = new Set(['hidden rows', 'hidden columns', 'frozen panes', 'filter', 'sheet'])
-
-type Meant = Readonly<{
-  cell(sheet: string, place: string): boolean
-  sheet(name: string): boolean
-  thing(thing: Thing, isNew: boolean): boolean
-}>
-
-function meantBy(written: readonly string[]): Meant {
-  const named = new Set(written)
-  const isAll = named.has(EVERYTHING)
-  const ranges = new Map<string, Range[]>()
-  for (const each of written) {
-    const mark = each.lastIndexOf('!')
-    const ref = each.slice(mark + 1)
-    if (mark < 0 || !/^\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?$/u.test(ref)) continue
-    const sheet = each.slice(0, mark)
-    ranges.set(sheet, [...(ranges.get(sheet) ?? []), rangeOf(ref)])
-  }
-  const sheet = (name: string) => isAll || named.has(name)
-  const covers = (name: string, [left, top, right, bottom]: Range) =>
-    sheet(name) ||
-    (ranges.get(name) ?? []).some(
-      range => left >= range[0] && top >= range[1] && right <= range[2] && bottom <= range[3],
-    )
-  return {
-    sheet,
-    cell(name, place) {
-      const [column, row] = placeParts(place)
-      return covers(name, [column, row, column, row])
-    },
-    thing({ at, what }, isNew) {
-      if (what === 'macros') return false
-      if (named.has(at) && at !== EVERYTHING) return true
-      const mark = at.search(/!(?=[^!]*$)| › /u)
-      const name = mark < 0 ? at : at.slice(0, mark)
-      if (OF_THE_SHEET.has(what)) return sheet(name)
-      const refs = at.slice(mark + 1).split(',')
-      const isPlace =
-        mark >= 0 && at[mark] === '!' && refs.every(ref => /^[A-Z]+\d+(?::[A-Z]+\d+)?$/u.test(ref))
-      if (isPlace && (IN_PLACE.has(what) || isNew))
-        return refs.every(ref => covers(name, rangeOf(ref)))
-      return isNew && (isAll || sheet(name))
-    },
-  }
-}
-
-function thingsOf({ things }: WorkbookFacts): ReadonlyMap<string, readonly Thing[]> {
-  const all = new Map<string, Thing[]>()
-  for (const thing of things) {
-    const key = `${thing.what}\n${thing.at}`
-    all.set(key, [...(all.get(key) ?? []), thing])
-  }
-  return all
-}
+type Cell = Readonly<{ sheet: string; place: string }>
+/** What became of the cells: those that hold something else, and how the values of the formulas among the others stand. */
+type Values = Readonly<{ moved: string[]; revalued: Cell[]; kept: Cell[]; uncounted: string[] }>
+type Judged = Readonly<{ meant: Meant; to: Verdicts; expected: Moved }>
 
 const EMPTY: CellFact = { content: '', hasFormula: false, stored: undefined, looks: '' }
+
+function compareCells(
+  one: SheetFacts,
+  other: SheetFacts,
+  { meant, to, expected }: Judged,
+  values: Values,
+): void {
+  const sheet = one.name
+  for (const place of new Set([...one.cells.keys(), ...other.cells.keys()])) {
+    const [was, is] = [one.cells.get(place) ?? EMPTY, other.cells.get(place) ?? EMPTY]
+    const at = `${sheet}!${place}`
+    const origin = expected.was.get(at)
+    const isMeant = () =>
+      meant.cell(sheet, place) || (origin !== undefined && meant.cell(sheet, origin.place))
+    if (was.looks !== is.looks) to.put(isMeant(), { at, what: 'cell', how: 'looks' })
+    if (!isSameContent(was.content, is.content)) {
+      const how = is.content === '' ? 'gone' : was.content === '' ? 'new' : 'content'
+      if (is.hasFormula && origin?.fact.content === is.content)
+        to.put(false, { at, what: 'cell', how: 'left-behind' })
+      else to.put(isMeant(), { at, what: 'cell', how })
+      values.moved.push(at)
+    } else if (is.hasFormula && was.stored !== undefined) {
+      if (is.stored === undefined) values.uncounted.push(at)
+      else
+        (isSameContent(was.stored, is.stored) ? values.kept : values.revalued).push({
+          sheet,
+          place,
+        })
+    }
+  }
+}
+
+function compareLines(moves: ReadonlyMap<string, Moves>, { meant, to, expected }: Judged): void {
+  for (const [name, { rows, columns }] of moves) {
+    const put = (
+      what: 'rows' | 'columns',
+      how: 'gone' | 'new',
+      [from, until]: readonly [number, number],
+    ) => {
+      const range: Range = what === 'rows' ? [1, from, COLUMNS, until] : [from, 1, until, ROWS]
+      const called = what === 'rows' ? String : columnLetters
+      to.put(meant.lines(name, range), {
+        at: `${name}!${called(from)}:${called(until)}`,
+        what,
+        how,
+      })
+    }
+    for (const run of rows.removed) put('rows', 'gone', run)
+    for (const run of rows.added) put('rows', 'new', run)
+    for (const run of columns.removed) put('columns', 'gone', run)
+    for (const run of columns.added) put('columns', 'new', run)
+  }
+  for (const thing of expected.gone) {
+    const mark = thing.at.lastIndexOf('!')
+    const isMeant =
+      thing.what === 'cell'
+        ? meant.cell(thing.at.slice(0, mark), thing.at.slice(mark + 1))
+        : meant.thing(thing, false)
+    to.put(isMeant, { at: thing.at, what: thing.what, how: 'gone' })
+  }
+}
+
+const keyOf = ({ what, at }: Thing) => `${what}\n${at}`
+const wholeOf = (thing: Thing) => `${keyOf(thing)}\n${thing.said}`
+const grouped = (things: readonly Thing[]) => Map.groupBy(things, keyOf)
+const saidBy = (things: readonly Thing[]) => things.map(wholeOf).sort().join('\n')
+
+/** What points at cells that moved and did not go along, as it still stands. */
+function leftBehind(after: readonly Thing[], { to, expected }: Judged): ReadonlySet<string> {
+  const standing = new Set(after.map(wholeOf))
+  const behind = new Set<string>()
+  for (const [thing, origin] of expected.before) {
+    if (standing.has(wholeOf(thing)) || !standing.has(wholeOf(origin))) continue
+    behind.add(wholeOf(thing)).add(wholeOf(origin))
+    to.put(false, { at: origin.at, what: origin.what, how: 'left-behind' })
+  }
+  return behind
+}
+
+function compareThings(after: readonly Thing[], apart: ReadonlySet<string>, judged: Judged): void {
+  const { meant, to, expected } = judged
+  const behind = leftBehind(after, judged)
+  const isOnSheetApart = ({ at }: Thing) =>
+    [...apart].some(name => at === name || at.startsWith(`${name}!`) || at.startsWith(`${name} › `))
+  const counted = (things: readonly Thing[]) =>
+    grouped(things.filter(thing => !behind.has(wholeOf(thing)) && !isOnSheetApart(thing)))
+  const [was, is] = [counted(expected.facts.things), counted(after)]
+  for (const key of new Set([...was.keys(), ...is.keys()])) {
+    const [ones, others] = [was.get(key) ?? [], is.get(key) ?? []]
+    if (ones.length === others.length && saidBy(ones) === saidBy(others)) continue
+    const thing = (ones[0] ?? others[0])!
+    const how = others.length === 0 ? 'gone' : ones.length === 0 ? 'new' : 'content'
+    const origin = ones.map(each => expected.before.get(each)).find(each => each !== undefined)
+    const isMeant =
+      meant.thing(thing, how === 'new') || (origin !== undefined && meant.thing(origin, false))
+    to.put(isMeant, { at: thing.at, what: thing.what, how })
+  }
+}
+
+function compareSheets(
+  held: WorkbookFacts,
+  after: WorkbookFacts,
+  { meant, to }: Judged,
+): ReadonlySet<string> {
+  const [was, is] = [held, after].map(({ sheets }) => sheets.map(({ name }) => name)) as [
+    string[],
+    string[],
+  ]
+  const gone = was.filter(name => !is.includes(name))
+  const added = is.filter(name => !was.includes(name))
+  for (const at of gone) to.put(meant.sheet(at), { at, what: 'sheet', how: 'gone' })
+  for (const at of added) to.put(meant.sheet(at), { at, what: 'sheet', how: 'new' })
+  const inOrder = (names: readonly string[], other: readonly string[]) =>
+    names.filter(name => other.includes(name)).join('\n')
+  if (inOrder(was, is) !== inOrder(is, was))
+    to.put(meant.sheet(EVERYTHING), { at: '', what: 'order of the sheets', how: 'content' })
+  return new Set([...gone, ...added])
+}
+
+function settledValues(held: WorkbookFacts, after: WorkbookFacts, expected: Moved, values: Values) {
+  const fromNow = flowFrom(after, values.moved)
+  const taken = expected.gone.flatMap(({ at, what }) => (what === 'cell' ? [at] : []))
+  const fromBefore = taken.length === 0 ? () => false : flowFrom(held, taken)
+  const isReached = ({ sheet, place }: Cell) =>
+    fromNow(sheet, place) ||
+    fromBefore(sheet, expected.was.get(`${sheet}!${place}`)?.place ?? place)
+  const called = (cells: readonly Cell[]) => cells.map(({ sheet, place }) => `${sheet}!${place}`)
+  const notices: Notice[] = [
+    { what: 'not-calculated', at: values.uncounted },
+    { what: 'maybe-old', at: called(values.kept.filter(isReached)) },
+    { what: 'by-itself', at: called(values.revalued.filter(cell => !isReached(cell))) },
+  ]
+  return {
+    followed: called(values.revalued.filter(isReached)),
+    notices: notices.filter(({ at }) => at.length > 0),
+  }
+}
 
 /** What is another in the second of two workbooks, and whether it was meant. */
 export function compareWorkbooks(
@@ -100,111 +165,29 @@ export function compareWorkbooks(
   now: OfficePackage,
   written: readonly string[],
 ): Comparison {
-  const [before, after] = [workbookFacts(base), workbookFacts(now)]
-  const meant = meantBy(written)
-  const changed: Difference[] = []
-  const beyond: Difference[] = []
-  const put = (isMeant: boolean, difference: Difference) =>
-    void (isMeant ? changed : beyond).push(difference)
-
+  const [held, after] = [workbookFacts(base), workbookFacts(now)]
   const sheets = new Map(after.sheets.map(sheet => [sheet.name, sheet]))
-  const moved: string[] = []
-  const revalued: { sheet: string; place: string; was: string; is: string | undefined }[] = []
-  const kept: { sheet: string; place: string }[] = []
-  const uncounted: string[] = []
-  const gone = new Set<string>()
-
-  function compareSheet(one: SheetFacts, other: SheetFacts): void {
-    const { name } = one
-    const places = new Set([...one.cells.keys(), ...other.cells.keys()])
-    for (const place of places) {
-      const [was, is] = [one.cells.get(place) ?? EMPTY, other.cells.get(place) ?? EMPTY]
-      const at = `${name}!${place}`
-      if (!isSameContent(was.content, is.content)) {
-        const how = is.content === '' ? 'gone' : was.content === '' ? 'new' : 'content'
-        put(meant.cell(name, place), { at, what: 'cell', how })
-        moved.push(at)
-      } else if (is.hasFormula && was.stored !== undefined) {
-        if (is.stored === undefined) uncounted.push(at)
-        else if (isSameContent(was.stored, is.stored)) kept.push({ sheet: name, place })
-        else revalued.push({ sheet: name, place, was: was.stored, is: is.stored })
-      }
-      if (
-        was.looks !== is.looks &&
-        (was.content !== '' || is.content !== '' || was !== EMPTY || is !== EMPTY)
-      )
-        put(meant.cell(name, place), { at, what: 'cell', how: 'looks' })
-    }
-  }
-
-  for (const sheet of before.sheets) {
+  const moves = new Map<string, Moves>()
+  for (const sheet of held.sheets) {
     const other = sheets.get(sheet.name)
-    if (other !== undefined) compareSheet(sheet, other)
-    else {
-      gone.add(sheet.name)
-      put(meant.sheet(sheet.name), { at: sheet.name, what: 'sheet', how: 'gone' })
-    }
+    const found = other === undefined ? undefined : movesOf(sheet, other)
+    if (found !== undefined) moves.set(sheet.name, found)
   }
-  const held = new Set(before.sheets.map(({ name }) => name))
-  for (const { name } of after.sheets)
-    if (!held.has(name)) {
-      gone.add(name)
-      put(meant.sheet(name), { at: name, what: 'sheet', how: 'new' })
-    }
-
-  const isOnGone = (at: string) =>
-    [...gone].some(name => at === name || at.startsWith(`${name}!`) || at.startsWith(`${name} › `))
-  const [was, is] = [thingsOf(before), thingsOf(after)]
-  const saidBy = (all: readonly Thing[]) =>
-    all
-      .map(({ said }) => said)
-      .sort()
-      .join('\n')
-  for (const key of new Set([...was.keys(), ...is.keys()])) {
-    const [ones, others] = [was.get(key) ?? [], is.get(key) ?? []]
-    const thing = (ones[0] ?? others[0])!
-    const { at, what } = thing
-    if (gone.size > 0 && isOnGone(at)) continue
-    if (what === 'order of the sheets') {
-      const order = (all: readonly Thing[]) =>
-        all[0]!.said
-          .split('\n')
-          .filter(name => !gone.has(name))
-          .join('\n')
-      if (order(ones) !== order(others)) put(meant.sheet(EVERYTHING), { at, what, how: 'content' })
-      continue
-    }
-    if (ones.length === others.length && saidBy(ones) === saidBy(others)) continue
-    const how = others.length === 0 ? 'gone' : ones.length === 0 ? 'new' : 'content'
-    put(meant.thing(thing, how === 'new'), { at, what, how })
+  const expected = afterMoves(held, moves)
+  const to = verdicts()
+  const judged = { meant: meantBy(written), to, expected }
+  const values: Values = { moved: [], revalued: [], kept: [], uncounted: [] }
+  const apart = compareSheets(held, after, judged)
+  for (const sheet of expected.facts.sheets) {
+    const other = sheets.get(sheet.name)
+    if (other !== undefined) compareCells(sheet, other, judged, values)
   }
-
-  const isReached = flowFrom(after, moved)
-  const followed: string[] = []
-  const byItself: string[] = []
-  for (const { sheet, place } of revalued)
-    (isReached(sheet, place) ? followed : byItself).push(`${sheet}!${place}`)
-  const old = kept.filter(({ sheet, place }) => isReached(sheet, place))
-  const notices: Notice[] = [
-    { what: 'not-calculated', at: uncounted },
-    { what: 'maybe-old', at: old.map(({ sheet, place }) => `${sheet}!${place}`) },
-    { what: 'by-itself', at: byItself },
-  ]
+  compareLines(moves, judged)
+  compareThings(after.things, apart, judged)
   return {
-    changed,
-    followed,
-    notices: notices.filter(({ at }) => at.length > 0),
-    beyond,
-    unknown: written.filter(each => !isKnown(each, before, after)),
+    changed: to.changed,
+    beyond: to.beyond,
+    ...settledValues(held, after, expected, values),
+    unknown: written.filter(each => !isKnown(each, held, after)),
   }
-}
-
-function isKnown(written: string, ...both: readonly WorkbookFacts[]): boolean {
-  if (written === EVERYTHING) return true
-  return both.some(({ sheets, things }) => {
-    if (things.some(({ at }) => at === written)) return true
-    const mark = written.lastIndexOf('!')
-    const isPlace = /^\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?$/u.test(written.slice(mark + 1))
-    return mark > 0 && isPlace && sheets.some(({ name }) => name === written.slice(0, mark))
-  })
 }

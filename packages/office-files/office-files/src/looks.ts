@@ -20,9 +20,12 @@ const nothingIn = (said: string) =>
     )
 
 /** How each style of a workbook looks, by the index a cell names it with. */
-export function looksOf(pack: OfficePackage, path: string | undefined): (style: string) => string {
+export function looksOf(
+  pack: OfficePackage,
+  path: string | undefined,
+): Readonly<{ cell(style: string): string; rule(id: string): string }> {
   const source = path === undefined ? undefined : pack.text(path)
-  if (source === undefined) return () => ''
+  if (source === undefined) return { cell: () => '', rule: () => '' }
   const under = (parent: string) =>
     canonicals(source, (_, within) => within.at(-1) === parent && within.length === 2, LOOKS).map(
       ({ said }) => nothingIn(said),
@@ -48,7 +51,10 @@ export function looksOf(pack: OfficePackage, path: string | undefined): (style: 
         aligned += ` ${
           tag.attributes
             .match(/[\w]+\s*=\s*"[^"]*"/gu)
-            ?.filter(said => !/="(?:0|false|general|bottom)"|locked="(?:1|true)"/u.test(said))
+            ?.filter(
+              said =>
+                !/^(?!locked).*="(?:0|false|general|bottom)"|^locked="(?:1|true)"/u.test(said),
+            )
             .sort()
             .join(' ') ?? ''
         }`
@@ -58,5 +64,9 @@ export function looksOf(pack: OfficePackage, path: string | undefined): (style: 
       if (name === 'xf' && isInCells) looks.push(aligned.trim().replace(/\s+/gu, ' '))
     },
   })
-  return style => looks[Number(style)] ?? ''
+  const rules = under('dxfs')
+  return {
+    cell: style => looks[Number(style)] ?? '',
+    rule: id => rules[Number(id)] ?? '',
+  }
 }
