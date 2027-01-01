@@ -10,7 +10,6 @@ import type { PackageLimits } from './zip.ts'
 
 export type CompareInput = Readonly<{
   now: Uint8Array
-  /** What it was made from, where that is known. */
   base?: Uint8Array
   isNew: boolean
   /** The places that were to change, as reading writes them. */

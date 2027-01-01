@@ -1,4 +1,5 @@
 export {
+  TOOL_FILE_COMPARERS_POINT,
   judgeFileComparison,
   type FileCompareInput,
   type FileComparer,

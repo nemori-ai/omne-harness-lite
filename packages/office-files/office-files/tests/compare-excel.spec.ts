@@ -181,7 +181,7 @@ it('tells of a sheet once when it is gone, new or stands elsewhere', () => {
   expect(compared(base, sheets('甲', '丙'), '乙')).toMatchObject({ beyond: [], unknown: [] })
   expect(said(compared(base, sheets('甲', '乙', '新', '丙')).beyond)).toEqual(['新 new'])
   expect(compared(base, sheets('乙', '甲', '丙'), '乙').beyond).toMatchObject([
-    { what: 'order of the sheets' },
+    { at: '全部内容', what: 'order of the sheets' },
   ])
 })
 

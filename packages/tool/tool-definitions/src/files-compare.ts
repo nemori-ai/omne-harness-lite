@@ -10,7 +10,6 @@ import { fileFailure, namedPath, type FileAsk } from './files-failures.ts'
 import { referenceFailure } from './media-failures.ts'
 import type { Failed } from './program-side.ts'
 
-/** What a call says of where a file comes from. */
 export type Origin = Readonly<{
   /** A path, or `none`: the file is new. */
   base: string | undefined
@@ -125,20 +124,25 @@ export async function comparedWithBase(
     })
     .then(judgeFileComparison, () => undefined)
   if (answer === undefined) return unread('the comparison broke', origin)
-  return toldOf(answer, said, origin)
+  return toldOf(answer, said, origin, lent.meant)
 }
 
 const ALSO_MEANT =
   'put them back as they were; or, where one was to change, add it to meant exactly as it is written here and send the call again'
 
-function toldOf(answer: FileComparison, said: string, origin: Origin): Told | Failed {
+function toldOf(
+  answer: FileComparison,
+  said: string,
+  origin: Origin,
+  written: string,
+): Told | Failed {
   const unused =
     origin.meant.length > 0 && !isGiven(origin)
       ? ['meant was of no use: no base was given to compare with.']
       : []
   switch (answer.kind) {
     case 'within':
-      return within(answer)
+      return within(answer, written)
     case 'beyond':
       return beyond(answer, said)
     case 'same':
@@ -156,7 +160,7 @@ function toldOf(answer: FileComparison, said: string, origin: Origin): Told | Fa
     case 'needs-base':
       return closed(
         `${said} was made from another file (${answer.because}), and the call does not say from which`,
-        'name that file in base and what was to change in meant; for a file that is new all the same, give base "none"',
+        `name that file in base and what was to change in meant (${written}); for a file that is new all the same, give base "none"`,
       )
     case 'new':
       return {
@@ -172,7 +176,7 @@ function toldOf(answer: FileComparison, said: string, origin: Origin): Told | Fa
 }
 
 type Found = Extract<FileComparison, { kind: 'within' }>
-function within({ changed, followed, notices, unknown }: Found): Told {
+function within({ changed, followed, notices, unknown }: Found, written: string): Told {
   const along = followed.length === 0 ? '' : `，跟着变 ${String(followed.length)} 处`
   return {
     text: [
@@ -181,7 +185,9 @@ function within({ changed, followed, notices, unknown }: Found): Told {
       ...(notices.length === 0 ? [] : [`To look at: ${listed(notices)}.`]),
       ...(unknown.length === 0
         ? []
-        : [`In meant, but in neither file: ${listed(unknown.map(each => JSON.stringify(each)))}.`]),
+        : [
+            `In meant, but in neither file: ${listed(unknown.map(each => JSON.stringify(each)))}. Places are written so: ${written}.`,
+          ]),
     ],
     brief: `改了 ${String(changed.length)} 处${along}，别的没动`,
   }

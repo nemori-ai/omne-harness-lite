@@ -1,3 +1,8 @@
+export {
+  ToolFileComparersService,
+  toolFileComparersKey,
+  toolFileComparersPlugin,
+} from './file-comparers.ts'
 import { heldPoint } from '@omne-harness/assets'
 import { type Context, type Fiber, Service } from '@deepseek-ai/cordis'
 import type { ContentBlock } from '@omne-harness/content-block'

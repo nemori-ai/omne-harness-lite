@@ -4,9 +4,9 @@ import type {
   EngineOutput,
   EngineParameters,
 } from '@omne-harness/media-contract'
-import type { ReadLimits } from '@omne-harness/office-files'
-import type { ReadJob } from './reading-thread.ts'
-import { createReadingThreads, type Read, type ThreadLimits } from './threads.ts'
+import type { Compared, CompareInput, ReadLimits } from '@omne-harness/office-files'
+import type { ReadAnswer, ReadJob } from './reading-thread.ts'
+import { createReadingThreads, type Ended, type ThreadLimits } from './threads.ts'
 
 export type OfficeTextLimits = ReadLimits &
   ThreadLimits &
@@ -47,7 +47,7 @@ function charactersOf({ characters }: EngineParameters): number {
   throw new TypeError(`${OFFICE_TEXT_ENGINE}: characters is a positive whole number`)
 }
 
-function outputOf(read: Read): EngineOutput {
+function outputOf(read: ReadAnswer | Ended): EngineOutput {
   if (typeof read === 'string')
     return { kind: 'failed', reason: read === 'stopped' ? 'unavailable' : 'error' }
   return 'text' in read
@@ -84,6 +84,26 @@ export function createOfficeTextEngine(
         return read(bytes, { kind: 'page', characters }, signal)
       },
       convertInPlace: ({ media, signal }) => read(media.bytes, { kind: 'lines' }, signal),
+    },
+    threads: threads.threads,
+    close: threads.close,
+  }
+}
+
+/** Tells what became of a file against the one it was made from, off the event loop. */
+export function createOfficeComparer(limits: ReadLimits & ThreadLimits): Readonly<{
+  compare(input: CompareInput, signal: AbortSignal): Promise<Compared | 'failed'>
+  threads(): number
+  close(): Promise<void>
+}> {
+  const { entries, expandedBytes, saidCharacters } = limits
+  const threads = createReadingThreads(limits)
+  return {
+    async compare(input, signal) {
+      const job = { input, limits: { entries, expandedBytes, saidCharacters } }
+      const answer = await threads.compare(job, signal)
+      if (typeof answer === 'string') return 'failed'
+      return 'compared' in answer ? answer.compared : { kind: 'not-compared', why: 'too-large' }
     },
     threads: threads.threads,
     close: threads.close,

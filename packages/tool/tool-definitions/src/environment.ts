@@ -53,7 +53,6 @@ export type FilesAuthorEnvironment = Readonly<{
   /** The files this call may read and write, pinned with its directory; names a refusal outside it. */
   scope?: FilesScope
   seen?: SeenFiles
-  /** Who compares a file with the one it was made from before it is handed over. Absent: nobody. */
   comparers?: FileComparers
   files: FileOperations & {
     move(

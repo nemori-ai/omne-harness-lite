@@ -1,4 +1,5 @@
-/** One thing that is another in a file than in the one it was made from. */
+export const TOOL_FILE_COMPARERS_POINT = 'tool.file-comparers'
+
 export type FileDifference = Readonly<{
   /** Where, as `meant` takes it. */
   at: string
@@ -8,13 +9,11 @@ export type FileDifference = Readonly<{
 }>
 type Found = Readonly<{
   changed: readonly string[]
-  /** What changed because something it hangs on did. */
   followed: readonly string[]
   notices: readonly string[]
   /** Places in `meant` that neither file has. */
   unknown: readonly string[]
 }>
-/** What became of a file, against the one it was made from. */
 export type FileComparison =
   | (Readonly<{ kind: 'within' }> & Found)
   | (Readonly<{ kind: 'beyond'; beyond: readonly FileDifference[] }> & Found)
@@ -29,29 +28,22 @@ export type FileCompareInput = Readonly<{
   base?: Uint8Array
   isNew: boolean
   meant: readonly string[]
-  /** The moment of the question, in milliseconds. */
   at: number
   signal: AbortSignal
 }>
 
 /** How files of one extension are compared, as it is put on the point `tool.file-comparers`. */
 export type FileComparer = Readonly<{
-  /** Lower case, without a dot. */
   extension: string
   maxBytes: number
-  /** One sentence for who calls: how places of such a file are written. */
+  /** For who calls, said in a clause: how places of such a file are written. */
   meant: string
   compare(input: FileCompareInput): Promise<FileComparison>
 }>
 
-/**
- * What a call asks before it hands a file over. `none`: nobody compares such files here.
- * `absent`: this deployment means them to be compared, and nothing does now.
- */
+/** `none`: nobody compares such files here. `absent`: they are meant to be compared, and nothing does now. */
 export interface FileComparers {
-  borrow(
-    extension: string,
-  ): 'none' | 'absent' | Readonly<{ maxBytes: number; compare: FileComparer['compare'] }>
+  borrow(extension: string): 'none' | 'absent' | Omit<FileComparer, 'extension'>
 }
 
 const isText = (value: unknown): value is string => typeof value === 'string'
@@ -63,7 +55,6 @@ const isDifference = (value: unknown): value is FileDifference => {
   return isText(at) && isText(says) && typeof mayBeMeant === 'boolean'
 }
 
-/** The answer of a comparer, or undefined when it is none of those it may give. */
 export function judgeFileComparison(value: unknown): FileComparison | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const said = value as Record<string, unknown>

@@ -136,7 +136,7 @@ function compareSheets(
   const inOrder = (names: readonly string[], other: readonly string[]) =>
     names.filter(name => other.includes(name)).join('\n')
   if (inOrder(was, is) !== inOrder(is, was))
-    to.put(meant.sheet(EVERYTHING), { at: '', what: 'order of the sheets', how: 'content' })
+    to.put(meant.sheet(EVERYTHING), { at: EVERYTHING, what: 'order of the sheets', how: 'content' })
   return new Set([...gone, ...added])
 }
 

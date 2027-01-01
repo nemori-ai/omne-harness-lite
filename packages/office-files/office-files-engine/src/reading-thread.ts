@@ -1,5 +1,13 @@
 import { parentPort } from 'node:worker_threads'
-import { readingText, readOffice, written, type ReadLimits } from '@omne-harness/office-files'
+import {
+  compareOffice,
+  readingText,
+  readOffice,
+  written,
+  type Compared,
+  type CompareInput,
+  type ReadLimits,
+} from '@omne-harness/office-files'
 
 export type ReadJob = Readonly<{
   bytes: Uint8Array
@@ -7,6 +15,7 @@ export type ReadJob = Readonly<{
   /** `page`: for a reader, no longer than `characters`. `lines`: every line and nothing else, to be looked through. */
   as: Readonly<{ kind: 'page'; characters: number }> | Readonly<{ kind: 'lines' }>
 }>
+export type CompareJob = Readonly<{ input: CompareInput; limits: ReadLimits }>
 export type ReadAnswer =
   | Readonly<{ text: string }>
   | Readonly<{ none: 'encrypted' | 'damaged' | 'too-large' | 'no-text' }>
@@ -19,4 +28,8 @@ function answered({ bytes, limits, as }: ReadJob): ReadAnswer {
   return { text: reading.sections.flatMap(({ lines }) => lines.map(written)).join('\n') }
 }
 
-parentPort?.on('message', (job: ReadJob) => parentPort?.postMessage(answered(job)))
+parentPort?.on('message', (job: ReadJob | CompareJob) => {
+  const answer: ReadAnswer | Readonly<{ compared: Compared }> =
+    'input' in job ? { compared: compareOffice(job.input, job.limits) } : answered(job)
+  parentPort?.postMessage(answer)
+})

@@ -10,9 +10,10 @@ import { canonicalDigest } from '@omne-harness/tool'
 import {
   toolBindingsKey,
   toolCatalogKey,
+  toolFileComparersKey,
   toolStartAuthorityKey,
 } from '@omne-harness/tool-cordis-contract/cordis'
-import { createLocalInvocationSource } from '@omne-harness/tool-host-local'
+import { createFileComparers, createLocalInvocationSource } from '@omne-harness/tool-host-local'
 import {
   createLocalToolRuntimePlugins,
   type LocalToolRuntimeInput,
@@ -197,7 +198,14 @@ function inputFor(
     catalog: () => root.get(toolCatalogKey),
     decisions: () => decisions,
     environment: withReader(
-      { ...environment.input, seenFiles: seenFilesOf(root, config.seenFiles) },
+      {
+        ...environment.input,
+        seenFiles: seenFilesOf(root, config.seenFiles),
+        comparers: createFileComparers({
+          ...config.comparedFiles,
+          lend: extension => root.get(toolFileComparersKey, false)?.lend(extension) ?? null,
+        }),
+      },
       releaseVideoReader(config.video),
     ),
     capacity: config.capacity,

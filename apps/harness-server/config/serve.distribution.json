@@ -717,7 +717,9 @@
     {
       "id": "tool-runtime",
       "plugin": "toolRuntimeRow",
-      "config": {}
+      "config": {
+        "comparedFiles": { "extensions": ["xlsx", "xlsm", "docx", "docm", "pptx", "pptm"] }
+      }
     },
     {
       "id": "tool-executor",

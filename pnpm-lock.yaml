@@ -10454,12 +10454,21 @@ importers:
       '@omne-harness/media-cordis-contract':
         specifier: workspace:*
         version: link:../../media/media-cordis-contract
+      '@omne-harness/office-files':
+        specifier: workspace:*
+        version: link:../office-files
       '@omne-harness/office-files-engine':
         specifier: workspace:*
         version: link:../office-files-engine
       '@omne-harness/plugin-official':
         specifier: workspace:*
         version: link:../../plugin/plugin-official
+      '@omne-harness/tool-contract':
+        specifier: workspace:*
+        version: link:../../tool/tool-contract
+      '@omne-harness/tool-cordis-contract':
+        specifier: workspace:*
+        version: link:../../tool/tool-cordis-contract
       zod:
         specifier: 'catalog:'
         version: 4.6.5
@@ -10470,9 +10479,6 @@ importers:
       '@omne-harness/dynamis-cordis':
         specifier: workspace:*
         version: link:../../dynamis/dynamis-cordis
-      '@omne-harness/office-files':
-        specifier: workspace:*
-        version: link:../office-files
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6

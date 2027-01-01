@@ -15,7 +15,6 @@ export type Line = Readonly<{
 }>
 export type Moves = Readonly<{ rows: Line; columns: Line }>
 
-/** What stands in each row, or column, from the first to the last that holds something. */
 function listed(
   sheet: SheetFacts,
   side: 0 | 1,

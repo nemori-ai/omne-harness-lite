@@ -5,8 +5,15 @@ import {
   mediaConvertersPoint,
   mediaEnginesKey,
 } from '@omne-harness/media-cordis-contract/cordis'
-import { createOfficeTextEngine, OFFICE_TEXT_ENGINE } from '@omne-harness/office-files-engine'
+import {
+  createOfficeComparer,
+  createOfficeTextEngine,
+  OFFICE_TEXT_ENGINE,
+} from '@omne-harness/office-files-engine'
 import { officialPlugin, type OfficialItem } from '@omne-harness/plugin-official/cordis'
+import { TOOL_FILE_COMPARERS_POINT } from '@omne-harness/tool-contract/provider'
+import { toolFileComparersKey } from '@omne-harness/tool-cordis-contract/cordis'
+import { OFFICE_EXTENSIONS, officeFileComparer } from './comparers.ts'
 import { officeFilesConfigSchema, type OfficeFilesConfig } from './config.ts'
 import { OFFICE_KINDS, officeConverter } from './converters.ts'
 
@@ -35,12 +42,25 @@ const converters = OFFICE_KINDS.map((kind): OfficialItem => ({
   },
 }))
 
+const comparers = OFFICE_EXTENSIONS.map((each): OfficialItem => ({
+  point: TOOL_FILE_COMPARERS_POINT,
+  key: each[0],
+  ...here,
+  needs: [toolFileComparersKey],
+  put(ctx: Context, config) {
+    const { comparing } = config as OfficeFilesConfig
+    const comparer = createOfficeComparer(comparing)
+    ctx.effect(() => () => comparer.close(), 'office-files.comparing-threads')
+    ctx.toolFileComparers.contribute(officeFileComparer(each, comparing.fileBytes, comparer))
+  },
+}))
+
 /** Word, Excel and PowerPoint files, for any agent. Without it they are kept and handed over as before, and nobody reads them. */
 export const officeFiles = officialPlugin({
   name: 'office-files',
   summary:
-    'Word, Excel and PowerPoint files: what they say and where, for the agent that is given one and for a search by content.',
+    'Word, Excel and PowerPoint files: what they say and where, for the agent that is given one and for a search by content; and what else changed in one that is handed over.',
   root: new URL('../', import.meta.url),
   Config: officeFilesConfigSchema as never,
-  members: [engine, ...converters],
+  members: [engine, ...converters, ...comparers],
 })

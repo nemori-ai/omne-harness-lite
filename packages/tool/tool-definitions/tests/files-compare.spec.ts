@@ -32,6 +32,7 @@ function stand(answer: Answer | 'none' | 'absent', maxBytes = 100) {
       if (extension !== 'xlsx') return 'none'
       return {
         maxBytes,
+        meant: '表!B2 for a cell',
         compare: async input => {
           asked.push(input)
           return answer(input) as never
@@ -88,7 +89,7 @@ it.each<[string, object, object, string[], string | undefined]>([
       'Compared with its base: changed 1 place as meant (表!B2); nothing else.',
       'Changed along with them: 表!B9; 总!A1.',
       'To look at: 表!C3 may be old.',
-      'In meant, but in neither file: "表!Z".',
+      'In meant, but in neither file: "表!Z". Places are written so: 表!B2 for a cell.',
     ],
     '改了 1 处，跟着变 2 处，别的没动',
   ],
@@ -268,6 +269,9 @@ it('takes the base by a content reference, and fails as reading does when there 
   await expect(
     on.publish({ base_ref: { ...ref, digest: `sha256:${'b'.repeat(64)}` } }),
   ).rejects.toThrow('nothing is kept under this reference')
+  await expect(on.publish({ base: '/a.xlsx', base_ref: ref })).rejects.toThrow(
+    'one of the two says what the file was made from',
+  )
   await expect(on.publish({ base: '/gone.xlsx' })).rejects.toThrow(
     'there is nothing at "/gone.xlsx"',
   )
