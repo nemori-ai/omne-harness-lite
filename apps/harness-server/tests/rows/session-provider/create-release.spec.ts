@@ -544,7 +544,7 @@ it(
       value: [
         {
           value: {
-            inquiry: { policy: { onAsk: 'skip-ask' } },
+            inquiry: { policy: { onAsk: 'review' } },
             basis: { session: input.session, permissionRevision: '0' },
           },
         },
@@ -567,7 +567,7 @@ it(
       return 'ok' in view ? view.ok : null
     }
     const expectedInquiry = {
-      inquiry: { policy: { onAsk: 'skip-ask' } },
+      inquiry: { policy: { onAsk: 'review' } },
       basis: { session: input.session, permissionRevision: '0' },
     }
     expect(await readForPermission(first)).toMatchObject(expectedInquiry)

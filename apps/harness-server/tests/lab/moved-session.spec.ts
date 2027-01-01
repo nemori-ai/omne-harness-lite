@@ -4,11 +4,11 @@
 // watches stays, though its writer rests, until a call has it moved.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import {
-  distributionPath,
+  releaseAskingNobody,
   freePort,
   killTree,
   runOmne,
@@ -113,7 +113,7 @@ async function serving(name: string) {
   const script = join(root, `script-${name}.json`)
   writeFileSync(script, JSON.stringify(SCRIPT))
   const distribution = join(root, `two-${name}.distribution.json`)
-  const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+  const bundled = releaseAskingNobody() as object
   writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 2 }))
   const port = await freePort()
   const key = ['sk', 'or', 'v1', 'sentinel', randomBytes(12).toString('hex')].join('-')

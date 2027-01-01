@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { DEFAULT_COMPACTION_CONFIGURATION } from '@omne-harness/context-compaction'
 import { withCompactionTrigger, withKeepAlive } from '../../src/lab/model-gateway/script.ts'
 import { localServeInputs } from '../../src/local/serve-local.ts'
+import { releaseAskingNobody } from '../r9/support.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -117,10 +118,7 @@ export async function startServer(
   const log = join(out, 'serve.log')
   // NODE_OPTIONS propagates the capture preload into the worker process the daemon spawns.
   const distribution = join(out, 'distribution.json')
-  const release = JSON.parse(
-    readFileSync(join(member, 'config', 'serve.distribution.json'), 'utf8'),
-  ) as object
-  writeFileSync(distribution, JSON.stringify({ ...release, workers: 1 }))
+  writeFileSync(distribution, JSON.stringify({ ...releaseAskingNobody(), workers: 1 }))
   const preload = `--import=${join(here, 'capture.mjs')}`
   const prev = process.env['NODE_OPTIONS']
   const inherited = prev !== undefined && prev !== '' ? `${prev} ${preload}` : preload
