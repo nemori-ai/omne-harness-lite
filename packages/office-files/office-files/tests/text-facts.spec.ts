@@ -1,5 +1,6 @@
 import {
   document,
+  packed,
   paragraph,
   relations,
   shape,
@@ -229,3 +230,35 @@ it('says of each thing that keeps a file from being opened what and where', () =
   ])
     expect(sheet(wrong)).toEqual(['xl/worksheets/a.xml: rows out of order'])
 })
+
+it.each([
+  ['word', '[Content_Types].xml', true],
+  ['word', '_rels/.rels', true],
+  ['word', 'word/_rels/document.xml.rels', true],
+  ['powerpoint', '[Content_Types].xml', true],
+  ['powerpoint', '_rels/.rels', true],
+  ['powerpoint', 'ppt/_rels/presentation.xml.rels', false],
+  ['excel', '[Content_Types].xml', false],
+  ['excel', '_rels/.rels', false],
+] as const)(
+  'a %s file whose %s has a prefix on its elements stays shut: %s',
+  (kind, name, isShut) => {
+    const [main, type] = {
+      word: ['word/document.xml', 'wordprocessingml.document'],
+      powerpoint: ['ppt/presentation.xml', 'presentationml.presentation'],
+      excel: ['xl/workbook.xml', 'spreadsheetml.sheet'],
+    }[kind] as [string, string]
+    const lists: Record<string, string> = {
+      '[Content_Types].xml': `<Types><Override PartName="/${main}" ContentType="application/vnd.openxmlformats-officedocument.${type}.main+xml"/></Types>`,
+      '_rels/.rels': relations(['r', 'officeDocument', main]),
+      'word/_rels/document.xml.rels': relations(),
+      'ppt/_rels/presentation.xml.rels': relations(),
+    }
+    const faults = (list: string) =>
+      faultsOf(open(packed(kind, { [main]: '<x/>', [name]: list }))).map(each => each.split(',')[0])
+    expect(faults(lists[name]!)).toEqual([])
+    expect(faults(lists[name]!.replaceAll(/<(\/?)(?=[A-Z])/gu, '<$1ns0:'))).toEqual(
+      isShut ? [`${name}: its elements have a prefix`] : [],
+    )
+  },
+)

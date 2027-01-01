@@ -84,7 +84,7 @@ export function unlaidFailure({ none, said }: Unlaid, name: string): CallFailure
     case 'unreadable':
       return closed(
         `${name} cannot be taken: ${said}`,
-        'make the file again, or ask the user for one that opens',
+        'do not hand it over: other programs may refuse it too. Make it again with a library, or start from a file that opens; if it is the user who gave it, ask for one that opens',
       )
     case 'too-large':
     case 'too-many':

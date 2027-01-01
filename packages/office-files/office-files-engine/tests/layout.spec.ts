@@ -11,7 +11,7 @@ import {
   wholeText as text,
 } from '@omne-harness/office-files/testing'
 import { systemTime } from '@omne-harness/time-source'
-import { unzipSync } from 'fflate'
+import { unzipSync, zipSync } from 'fflate'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { createOfficeLayout, type OfficeLayout } from '@omne-harness/office-files-engine'
 import { confined } from '../src/layout-place.ts'
@@ -114,6 +114,19 @@ describe.runIf(isConfined)('the layout program', () => {
     })
     expect(told).toMatchObject({
       found: [{ at: '第 1 张 › 标题 1', says: expect.stringContaining('at the bottom') }],
+    })
+  })
+
+  it('tells a file that it does not open from a fault of its own', async () => {
+    const parts = unzipSync(text(['一']))
+    const rels = new TextDecoder().decode(parts['_rels/.rels'])
+    const prefixed = rels
+      .replace('<Relationships', '<ns0:Relationships xmlns:ns0="urn:x"')
+      .replace('</Relationships', '</ns0:Relationships')
+    const shut = zipSync({ ...parts, '_rels/.rels': new TextEncoder().encode(prefixed) })
+    expect(await layoutWith().drawn(shut, 'docx', {}, live())).toEqual({
+      none: 'unreadable',
+      said: 'LibreOffice does not open it',
     })
   })
 
