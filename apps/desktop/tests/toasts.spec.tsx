@@ -25,6 +25,7 @@ const rect = ({ left, top, width, height }: Rect): DOMRect =>
 /** Where things are drawn: happy-dom lays nothing out, so seats and the fold control get boxes here. */
 const HOME_SEAT: Rect = { left: 12, top: 36, width: 32, height: 32 }
 const HEADER_SEAT: Rect = { left: 600, top: 20, width: 32, height: 32 }
+const PAPER_SEAT: Rect = { left: 400, top: 300, width: 32, height: 32 }
 const FOLD: Rect = { left: 228, top: 36, width: 32, height: 32 }
 /** The note's own box (ink.css at the middle size): its padding above and below, and one line of its words. */
 const NOTE_PADDING = { top: 8, bottom: 9 }
@@ -46,6 +47,8 @@ beforeEach(() => {
     const seat = this.dataset['figureSeat']
     if (seat === 'home') return rect(HOME_SEAT)
     if (seat === 'header') return rect(HEADER_SEAT)
+    if (seat === 'paper') return rect(PAPER_SEAT)
+    if (seat === 'back') return rect(HOME_SEAT)
     if (this.classList.contains('shell-fold')) return rect(FOLD)
     if (this.classList.contains('shell-nav-link'))
       return rect({ left: 8, top: firstRowTop, width: 240, height: 40 })
@@ -279,6 +282,111 @@ describe('外壳：瞬时提示画成告知笺', () => {
   })
 })
 
+/** The back with a seat in the middle of it, in a control, the way the canvas has one; or with none. */
+const back = (seated: boolean) =>
+  defineUiModule({
+    name: 'fake-back',
+    needs: {},
+    apply(shell) {
+      shell.contribute('back', {
+        id: 'canvas',
+        render: () =>
+          seated ? (
+            <button type="button" aria-label="纸心">
+              <FigureSeat name="paper" />
+            </button>
+          ) : null,
+      })
+    },
+  })
+
+describe('外壳：人在反面时告知笺写在反面的座位旁边（CAP-DA14，产品场景 38）', () => {
+  let reduced = true
+  beforeEach(() => {
+    reduced = true
+    const real = window.matchMedia.bind(window)
+    vi.stubGlobal('matchMedia', (query: string) =>
+      query.includes('prefers-reduced-motion')
+        ? { matches: reduced, addEventListener: () => {}, removeEventListener: () => {} }
+        : real(query),
+    )
+  })
+  afterEach(() => void vi.unstubAllGlobals())
+
+  async function onBack(seated = true) {
+    const modules = [pages([]), headed, back(seated)]
+    const t = await setup({ login: 'signed-in', modules })
+    const m = await t.module('m')
+    act(() => t.state.face.turn())
+    return { ...t, m }
+  }
+  const unread = { label: '去看看', page: 'inbox', subject: 'n-7' }
+  const spoken = () =>
+    [...document.querySelectorAll('[role="status"]')].filter(
+      each => each.closest('[inert]') === null && each.textContent === '提示 a',
+    )
+
+  it('写在座位右边，不在收起的正面里；读屏在露着的这一面听到一次；正面折没折侧栏、在哪一页都不影响', async () => {
+    const t = await onBack()
+    act(() => t.state.face.turn())
+    fireEvent.click(screen.getByRole('button', { name: '收起侧栏' }))
+    act(() => t.service.navigate('headed'))
+    act(() => t.state.face.turn())
+    act(() => t.m.shell.toast(toast('a')))
+    expect(words()).toBe('提示 a')
+    expect(note()!.closest('[inert]')).toBeNull()
+    expect(Number.parseFloat(note()!.style.left)).toBe(
+      PAPER_SEAT.left + PAPER_SEAT.width / 2 + 56 / 2 + 2,
+    )
+    expect(spoken()).toHaveLength(1)
+  })
+
+  it('点它：先翻回正面，再去它指的那条；指的页不在时只收起，不翻面', async () => {
+    const t = await onBack()
+    act(() => t.m.shell.toast(toast('a', { action: { label: '去看看', page: 'nowhere' } })))
+    fireEvent.click(screen.getByRole('button', { name: '提示 a' }))
+    expect(t.state.told.said()).toBeUndefined()
+    expect(t.state.face.get()).toBe('back')
+    act(() => t.m.shell.toast(toast('b', { action: unread })))
+    fireEvent.click(screen.getByRole('button', { name: '提示 b' }))
+    expect(t.state.face.get()).toBe('front')
+    expect(current()).toBe('收件箱')
+    expect(document.querySelector('[data-subject]')?.getAttribute('data-subject')).toBe('n-7')
+  })
+
+  it('按 Escape 点掉它，焦点回到座位所在的控件；座位是外壳自己的时回到反面', async () => {
+    for (const seated of [true, false]) {
+      const t = await onBack(seated)
+      act(() => t.m.shell.toast(toast('a')))
+      const told = screen.getByRole('button', { name: '提示 a' })
+      act(() => told.focus())
+      fireEvent.keyDown(told, { key: 'Escape' })
+      expect(t.state.told.said()).toBeUndefined()
+      expect(document.activeElement).toBe(
+        seated
+          ? screen.getByRole('button', { name: '纸心' })
+          : document.querySelector('[data-face="back"]'),
+      )
+      cleanup()
+    }
+  })
+
+  it('翻回正面：它收起，正面不补写；翻面在走的时候到的不写', async () => {
+    const t = await onBack()
+    act(() => t.m.shell.toast(toast('a')))
+    act(() => t.state.face.turn())
+    expect(t.state.told.said()).toBeUndefined()
+    expect(putAway()).toBe(true)
+    act(() => t.m.shell.toast(toast('b')))
+    expect(t.state.told.said()?.at).toBe('home')
+    reduced = false
+    act(() => t.state.face.turn())
+    expect(t.state.face.get()).toBe('back')
+    act(() => t.m.shell.toast(toast('c')))
+    expect(t.state.told.said()).toBeUndefined()
+  })
+})
+
 describe('告知笺的行数上限（OD-20）', () => {
   const lines = () => note()?.style.getPropertyValue('--omne-told-lines')
 
@@ -389,17 +497,20 @@ describe('告知笺有了地方', () => {
 
 describe('告知笺跟着形（UR-0084，产品场景 38）', () => {
   const owner = {}
-  it('写在哪只看形此刻在哪：落定在桌面上写在桌面上；在家且侧栏展开写在家；别的时候不写', () => {
+  it('写在哪只看形此刻在哪：落定在桌面上写在桌面上；在家且侧栏展开写在家；在反面写在反面的座位旁；别的时候不写', () => {
     const cells = (['here', 'desk', 'away'] as const).flatMap(figure =>
-      [true, false].map(open => [figure, open, toldPlace(figure, open)]),
+      (['home', 'back', undefined] as const).map(open => [figure, open, toldPlace(figure, open)]),
     )
     expect(cells).toEqual([
-      ['here', true, 'home'],
-      ['here', false, undefined],
-      ['desk', true, 'desk'],
-      ['desk', false, 'desk'],
-      ['away', true, undefined],
-      ['away', false, undefined],
+      ['here', 'home', 'home'],
+      ['here', 'back', 'back'],
+      ['here', undefined, undefined],
+      ['desk', 'home', 'desk'],
+      ['desk', 'back', 'desk'],
+      ['desk', undefined, 'desk'],
+      ['away', 'home', undefined],
+      ['away', 'back', undefined],
+      ['away', undefined, undefined],
     ])
   })
 
@@ -417,11 +528,12 @@ describe('告知笺跟着形（UR-0084，产品场景 38）', () => {
     expect(board.said()).toBeUndefined()
   })
 
-  it('桌面上有地方时不告诉等着在家写的人', () => {
+  it('桌面上、反面有地方时不告诉等着在家写的人', () => {
     const board = createToldBoard()
     const told: string[] = []
     board.roomed(() => void told.push('room'))
     board.room('desk')
+    board.room('back')
     expect(told).toEqual([])
     board.room('home')
     expect(told).toEqual(['room'])

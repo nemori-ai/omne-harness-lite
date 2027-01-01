@@ -18,11 +18,17 @@ export function activeSeat(root: ParentNode = document): HTMLElement | undefined
   return seats.findLast(seat => !SHELL_SEATS.has(seat.dataset['figureSeat'] ?? '')) ?? seats.at(-1)
 }
 
+const controlOf = (seat: HTMLElement | undefined): HTMLElement | null =>
+  seat?.closest<HTMLElement>('button, a[href], [role="button"]') ?? null
+
+/** The control the figure's seat stands in; none for the shell's own seat on the back. */
+export const seatControl = (): HTMLElement | null => controlOf(activeSeat())
+
 /** A press on the figure is a press on the control its seat stands in, or home from the shell's seat on the back. */
 export function pressSeat(home: () => void): void {
   const seat = activeSeat()
   if (seat?.dataset['figureSeat'] === BACK_SEAT) home()
-  else seat?.closest<HTMLElement>('button, a[href], [role="button"]')?.click()
+  else controlOf(seat)?.click()
 }
 
 const seatedHome = (): boolean => activeSeat()?.dataset['figureSeat'] === 'home'
