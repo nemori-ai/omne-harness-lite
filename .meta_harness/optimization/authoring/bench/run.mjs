@@ -15,6 +15,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -26,6 +27,7 @@ import { benchDistribution, openSession, runTls } from './distribution.mjs'
 import { fence } from './fence.mjs'
 import { outsideAuthor, outsideImage } from './outside.mjs'
 import { readGatewayKey, reading } from './judge.mjs'
+import { passed } from './standing.mjs'
 import { usageOf } from './usage.mjs'
 import * as lib from './checklib.mjs'
 
@@ -82,7 +84,7 @@ else await one(tasks.find(task => task.id === flags.one))
 /** The parent: one child per task, `parallel` at a time; a task whose environment failed runs once more. */
 async function all() {
   mkdirSync(OUT, { recursive: true })
-  const codex = flags.outside === undefined ? undefined : outsideImage()
+  if (flags.outside !== undefined) outsideImage()
   if (SETS[flags.set]?.[1] === 'holdout' && flags.reference === undefined) {
     // A held-out set is looked at a fixed number of times in the whole line: each look is a row, written before it.
     const ledger = join(TOPIC, 'rounds', 'heldout-uses.tsv')
@@ -118,7 +120,6 @@ async function all() {
     TMPDIR: process.env.TMPDIR ?? '/tmp',
     L_TREE: TREE,
     L_INSTALL: INSTALL,
-    ...(codex === undefined ? {} : { OUTSIDE_CODEX: codex }),
     // On Linux the server starts commands through the session of the user, and the desktop needs a display.
     ...Object.fromEntries(
       ['XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'DISPLAY', 'XAUTHORITY'].flatMap(name =>
@@ -171,13 +172,12 @@ async function all() {
         results.map(each => `${JSON.stringify(each)}\n`).join(''),
       )
       console.log(
-        `${result.id}\t${result.environment === undefined ? (result.check.pass ? 'pass' : 'fail') : 'environment'}\t${String(result.seconds ?? '')}s\tcalls ${String(result.calls ?? '')}\treads ${String(result.audit?.reads ?? '')}`,
+        `${result.id}\t${result.environment === undefined ? (passed(result) ? 'pass' : 'fail') : 'environment'}\t${String(result.seconds ?? '')}s\tcalls ${String(result.calls ?? '')}\treads ${String(result.audit?.reads ?? '')}`,
       )
     }
   }
   await Promise.all(Array.from({ length: Number(flags.parallel) }, worker))
-  const failed = results.filter(each => each.environment !== undefined || !each.check.pass).length
-  console.log(`${String(results.length - failed)}/${String(results.length)} passed`)
+  console.log(`${String(results.filter(passed).length)}/${String(results.length)} passed`)
   process.exit(0)
 }
 
@@ -202,14 +202,21 @@ async function placeFor(kind, sleep) {
           alive = false
         }
         if (alive) continue
-        rmSync(place, { recursive: true, force: true })
+        // Several may find the same place left at once: the one that moves it away clears it.
+        const left = `${place}.left-${String(process.pid)}`
+        try {
+          renameSync(place, left)
+        } catch {
+          continue
+        }
+        rmSync(left, { recursive: true, force: true })
       }
       try {
         mkdirSync(place)
+        writeFileSync(owner, String(process.pid))
       } catch {
         continue
       }
-      writeFileSync(owner, String(process.pid))
       return () => rmSync(place, { recursive: true, force: true })
     }
     await sleep(3000)
@@ -504,6 +511,7 @@ async function one(task) {
           model: flags.outside,
           key: readGatewayKey(),
           minutes: Number(flags.minutes),
+          services: peer === undefined ? [] : [peer.url],
         })
       for (const [at, words] of task.turns.entries()) {
         const stopped =
