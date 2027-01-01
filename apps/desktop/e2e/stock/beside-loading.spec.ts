@@ -158,7 +158,7 @@ test('两个窗口同一刻起稳，都关掉：没有哪一个算倒下过，�
   await expect(shelf(next)).toBeVisible({ timeout: 20_000 })
 })
 
-test('停掉的插件换了一版装上之后，同一页退出再登录：新的一版还在，不再写着停掉了', async ({}, info) => {
+test('停掉的插件换了一版装上之后，同一页退出再登录：新的一版还在，不再写着停掉了', async () => {
   const { page, context } = await stand.signedIn('mended')
   const { clients, tenant } = await stand.clientsOf(context)
   await context.route('**/bridge/plugins/**', route =>
@@ -178,7 +178,7 @@ test('停掉的插件换了一版装上之后，同一页退出再登录：新�
   await expect(stopped.first()).toBeVisible({ timeout: 30_000 })
 
   await context.unroute('**/bridge/plugins/**')
-  const mended = info.outputPath('reading-shelf')
+  const mended = test.info().outputPath('reading-shelf')
   cpSync(SHELF, mended, { recursive: true })
   appendFileSync(join(mended, 'page.js'), '\n// mended\n')
   const now = await stand.clientsOf(context)
