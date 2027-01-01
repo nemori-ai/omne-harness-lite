@@ -44,6 +44,22 @@ export const watchOf = (
 export const rootDeadlineOf = (options: Readonly<{ rootDisposalDeadlineMs?: number }>): number =>
   options.rootDisposalDeadlineMs ?? ROOT_DISPOSAL_DEADLINE_MS
 
+/** What a stop does about the calls in flight: says to the person that it waits, and goes by what they then ask. */
+export const drainingOf = (
+  { drainDeadlineMs, stopNow }: Readonly<{ drainDeadlineMs?: number; stopNow?: AbortSignal }>,
+  say: (line: string) => void,
+) => ({
+  ...(drainDeadlineMs === undefined ? {} : { drainMs: drainDeadlineMs }),
+  ...(stopNow === undefined ? {} : { stopNow }),
+  waitsFor: (calls: number, withinMs: number) => {
+    const again =
+      process.platform === 'win32' ? '' : '; stop again not to wait, and what they answer is lost'
+    say(
+      `waiting for ${String(calls)} model call(s) in flight to end, at most ${String(Math.ceil(withinMs / 1000))} s${again}`,
+    )
+  },
+})
+
 export function noopHostFiles(): HostFilesRuntime {
   return {
     domain: {} as HostFilesRuntime['domain'],

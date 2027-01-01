@@ -208,6 +208,7 @@ it(
 )
 
 const CTRL_C = '\x03'
+const WAITS = 'serve: waiting for 1 model call(s) in flight to end, at most 120 s; stop again'
 
 describe
   .skipIf(process.platform === 'win32')
@@ -222,6 +223,8 @@ describe
         serving.type(CTRL_C)
         expect((await leftInOrder(serving)).at(-1)).toBe('storage')
         expect(await serving.ended, serving.told().slice(-3000)).toBe(0)
+        expect(serving.told()).toContain(WAITS)
+        expect(serving.told()).not.toContain('stop requested again')
         const second = await serve()
         const history = await pollUntil(
           'the run to end',
@@ -234,5 +237,60 @@ describe
         expect(await second.ended, second.err().slice(-2000)).toBe(0)
       },
     )
+
+    it(
+      'pressed again, nobody waits: the order stays, the report is written, and the next start goes on',
+      { timeout: 300_000 },
+      async () => {
+        const { serving, serve, omne, session } = await asking(`twice-${String(how.length)}`, how)
+        serving.type(CTRL_C)
+        await pollUntil(
+          'the person to be told',
+          async () => serving.told(),
+          said => said.includes(WAITS),
+        )
+        const pressed = performance.now()
+        serving.type(CTRL_C)
+        serving.type(CTRL_C)
+        expect((await leftInOrder(serving)).at(-1)).toBe('storage')
+        expect(await serving.ended, serving.told().slice(-3000)).toBe(5)
+        expect(performance.now() - pressed).toBeLessThan(DEFAULT_SHUTDOWN_DEADLINE_MS)
+        const report = JSON.stringify(serving.lines('shutdown-result').at(-1))
+        expect(report).toContain(
+          '1 model call(s) or result push(es) still ran when the drain was called off',
+        )
+        const second = await serve()
+        const history = await pollUntil(
+          'the run to end',
+          async () => (await omne('read-history', '--session', session)).stdout,
+          text => ENDED_AFTER_RESTART.test(text),
+        )
+        expect(ENDED_AFTER_RESTART.exec(history)?.[1]).toBe('failed')
+        expect(second.lines('lab-step')).toEqual([])
+        second.child.stdin?.end()
+        expect(await second.ended, second.err().slice(-2000)).toBe(0)
+      },
+    )
+  },
+)
+
+it.skipIf(process.platform === 'win32')(
+  'no child outlives a daemon that was killed while a call was waited for',
+  { timeout: 300_000 },
+  async () => {
+    const { serving, serve } = await asking('orphans')
+    serving.child.stdin?.end()
+    await pollUntil(
+      'the call to be waited for',
+      async () => serving.told(),
+      said => said.includes(WAITS),
+    )
+    const killed = performance.now()
+    serving.child.kill('SIGKILL')
+    await leftInOrder(serving)
+    expect(performance.now() - killed).toBeLessThan(DEFAULT_SHUTDOWN_DEADLINE_MS)
+    const second = await serve()
+    second.child.stdin?.end()
+    expect(await second.ended, second.err().slice(-2000)).toBe(0)
   },
 )

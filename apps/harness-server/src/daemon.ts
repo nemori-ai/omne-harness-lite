@@ -649,9 +649,22 @@ async function wound(
   for (const { slot, exited } of started.flatMap(name => children.of(name) ?? []))
     if (slot !== undefined) void exited.then(() => cast.liveness.fell(slot))
   const drains = started.filter(({ slot }) => slot !== undefined && cast.liveness.serves(slot))
-  const stopped = await stopAll(children, started, name =>
-    childStopLimitOf(options, drains.includes(name)),
+  const stopNow = options.stopNow ?? new AbortController().signal
+  const tell = () => {
+    if (drains.length > 0)
+      options.stderr('serve: stop requested again: the calls in flight are not waited for')
+    for (const { process: to } of drains.flatMap(name => children.of(name) ?? []))
+      if (to.connected) to.send({ control: 'stop-now' })
+  }
+  if (stopNow.aborted) tell()
+  else stopNow.addEventListener('abort', tell, { once: true })
+  const stopped = await stopAll(
+    children,
+    started,
+    name => childStopLimitOf(options, drains.includes(name)),
+    { stopNow, limitMs: childStopLimitOf(options, false) },
   )
+  stopNow.removeEventListener('abort', tell)
   clearInterval(served.heartbeat)
   served.door.closeAllConnections()
   await doorClosed

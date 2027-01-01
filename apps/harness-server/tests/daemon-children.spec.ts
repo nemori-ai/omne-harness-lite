@@ -215,6 +215,36 @@ describe('one child of the daemon', () => {
     }
   })
 
+  it.each([
+    ['while it is waited for', false],
+    ['before it was told to stop', true],
+  ])('has only the shorter time once the stop is asked for again: %s', async (_, before) => {
+    const killed: string[] = []
+    const exited = Promise.withResolvers<void>()
+    const child = {
+      role: 'worker' as const,
+      slot: 1,
+      pid: 1,
+      process: {
+        exitCode: null,
+        signalCode: null,
+        kill: (signal: string) => {
+          killed.push(signal)
+          if (signal === 'SIGKILL') exited.resolve()
+          return true
+        },
+      },
+      exited: exited.promise,
+      shutdown: Promise.resolve(undefined),
+    }
+    const again = new AbortController()
+    if (before) again.abort()
+    const stopping = stopChild(child as never, 600_000, { stopNow: again.signal, limitMs: 20 })
+    again.abort()
+    expect(await stopping).toEqual({ overall: 'incomplete' })
+    expect(killed).toEqual(['SIGTERM', 'SIGKILL'])
+  })
+
   it('cannot start a child without an entry script', () => {
     process.argv.length = 1
     expect(() => startChild(worker, heard('serves').setting)).toThrow(

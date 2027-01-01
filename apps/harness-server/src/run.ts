@@ -88,6 +88,7 @@ import {
   watchOf,
   durabilityOf,
   type DurabilityProbe,
+  drainingOf,
 } from './serve-start.ts'
 
 export { recordLineWriter, lineWriter, type S0Record, type TextSink }
@@ -326,6 +327,7 @@ export type RunServeOptions = Readonly<{
   publisherKeys?: readonly string[]
   stateRoot: string
   stop: AbortSignal
+  stopNow?: AbortSignal
   controlStop?: (reason: string) => void
   write: (record: S0Record) => void
   stderr: (line: string) => void
@@ -782,7 +784,7 @@ async function runServeWithHostFiles(
       {
         log: write,
         stopsFirst: stopOrderOf(orderNow(), givenTo(rows, { root, loaded }), warnLine),
-        ...(options.drainDeadlineMs === undefined ? {} : { drainMs: options.drainDeadlineMs }),
+        ...drainingOf(options, warnLine),
         ...(finishHostFiles === undefined
           ? {}
           : { withRow: { row: HOST_ROW, run: finishHostFiles } }),

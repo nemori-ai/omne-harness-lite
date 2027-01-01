@@ -5,6 +5,7 @@ import {
   type Child,
   type ChildEnd,
   type ChildSetting,
+  type Sooner,
 } from './daemon-children.ts'
 import { Liveness } from './daemon-liveness.ts'
 import { STORAGE_RESTART_LIMIT, WORKER_RESTART_LIMIT } from './local/operator-defaults.ts'
@@ -164,13 +165,16 @@ export async function stopAll(
   children: Pick<Children, 'of'>,
   names: readonly ChildName[],
   limitOf: (name: ChildName) => number,
+  sooner?: Sooner,
 ): Promise<(ChildName & ChildEnd)[]> {
   const ended = new Map<string, ChildEnd>()
   const stop = async (name: ChildName): Promise<void> => {
     const child = children.of(name)
     ended.set(
       labelOf(name),
-      child === undefined ? { overall: 'incomplete' } : await stopChild(child, limitOf(name)),
+      child === undefined
+        ? { overall: 'incomplete' }
+        : await stopChild(child, limitOf(name), sooner),
     )
   }
   await Promise.all(names.filter(name => name.role === 'worker').map(stop))

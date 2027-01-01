@@ -1,3 +1,4 @@
+import { STOP_NOW_SIGNAL, StopRequests } from '../stop-requests.ts'
 import { parsePublisherKeys } from '@omne-harness/assembly-cordis'
 import { chmodSync, statSync } from 'node:fs'
 import { stat, readFile } from 'node:fs/promises'
@@ -256,33 +257,35 @@ export async function serveUntilStopped(
       })
   }
   outcome({ outcome: 'starting' })
-  const controller = new AbortController()
+  const requests = new StopRequests()
   const keepAlive = setInterval(() => {}, 1 << 30)
-  const requestStop = (reason: string) => controller.abort(reason)
   // A child of the daemon stops when the daemon says so, in its order; a terminal tells the whole group at once.
   const isLed = inputs.role !== undefined && process.connected
   const onSigint = () => {
-    if (!isLed) requestStop('SIGINT')
+    if (!isLed) requests.signalled('SIGINT')
   }
-  const onSigterm = () => requestStop('SIGTERM')
-  const onParentGone = () => requestStop('parent gone')
+  const onSigterm = () => (isLed ? requests.begin('SIGTERM') : requests.signalled('SIGTERM'))
+  const onStopNow = () => requests.now('asked again')
+  const onParentGone = () => requests.now('parent gone')
   // The daemon's heartbeat: a stopped process does not answer it, so its holder can be replaced.
   const onMessage = (said: unknown) => {
     if (typeof said !== 'object' || said === null) return
+    if (Reflect.get(said, 'control') === 'stop-now') return onStopNow()
     if (Reflect.get(said, 'control') !== 'ping') return
     slotStandings.heard(Reflect.get(said, 'slots'), Reflect.get(said, 'placement'))
     const budget = ownSlots.beat(Reflect.get(said, 'budget'))
     process.send?.({ control: 'pong', ...unitActivity.beat(), ...slotStandings.beat(), ...budget })
   }
   process.on('SIGINT', onSigint)
-  process.once('SIGTERM', onSigterm)
+  process.on('SIGTERM', onSigterm)
+  if (process.platform !== 'win32') process.on(STOP_NOW_SIGNAL, onStopNow)
   if (process.connected) {
     process.once('disconnect', onParentGone)
     process.on('message', onMessage)
   }
   if (stopOnStdinClose) {
-    process.stdin.once('end', () => requestStop('stdin closed'))
-    process.stdin.once('close', () => requestStop('stdin closed'))
+    process.stdin.once('end', () => requests.begin('stdin closed'))
+    process.stdin.once('close', () => requests.begin('stdin closed'))
     process.stdin.resume()
   }
   const announce = Object.assign(
@@ -306,8 +309,9 @@ export async function serveUntilStopped(
       ...rest,
       ...(port === undefined ? {} : { port }),
       ...extra,
-      stop: controller.signal,
-      controlStop: requestStop,
+      stop: requests.stop,
+      stopNow: requests.stopNow,
+      controlStop: (reason: string) => requests.begin(reason),
       write: announce,
       stderr: stderrWriter,
     }
@@ -336,6 +340,7 @@ export async function serveUntilStopped(
     clearInterval(keepAlive)
     process.off('SIGINT', onSigint)
     process.off('SIGTERM', onSigterm)
+    process.off(STOP_NOW_SIGNAL, onStopNow)
     process.off('disconnect', onParentGone)
     process.off('message', onMessage)
     if (stopOnStdinClose) process.stdin.destroy()

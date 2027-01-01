@@ -14,6 +14,7 @@ import { entryOfVersion } from './install-root.ts'
 import { readVersions, tellVersions, type Told } from '@omne-harness/assembly-cordis'
 import { rotatingLog } from './rotating-log.ts'
 import { UsageError } from './serve-command.ts'
+import { STOP_NOW_SIGNAL, StopRequests } from '../stop-requests.ts'
 import { childEnv } from '../compile-cache.ts'
 
 export const SUPERVISE_USAGE =
@@ -81,7 +82,7 @@ type Io = Readonly<{
   }>
   stdout: (chunk: string) => void
   stderr: (line: string) => void
-  onStop: (stop: (reason: string) => void) => () => void
+  onStop: (stop: (reason: string) => void, now: () => void) => () => void
 }>
 
 const leftAs = (code: number | null, signal: string | null): string =>
@@ -289,10 +290,17 @@ export function runSupervisor(plan: Plan, io: Io): Promise<number> {
         }
       }
     }
-    const offStop = io.onStop(reason => {
-      say(`stop requested: ${reason}`)
-      dispatch({ kind: 'stop' })
-    })
+    const offStop = io.onStop(
+      reason => {
+        say(`stop requested: ${reason}`)
+        dispatch({ kind: 'stop' })
+      },
+      () => {
+        if (child === undefined || process.platform === 'win32') return
+        say('stop requested again: serve does not wait for the calls in flight')
+        child.kill(STOP_NOW_SIGNAL)
+      },
+    )
     startChild()
   })
 }
@@ -333,12 +341,13 @@ export async function superviseCommand(argv: readonly string[], bin: string): Pr
       stdout: chunk => (log === undefined ? void process.stdout.write(chunk) : log.write(chunk)),
       stderr: line =>
         log === undefined ? void process.stderr.write(`${line}\n`) : log.write(`${line}\n`),
-      onStop(stop) {
-        const onSigint = () => stop('SIGINT')
-        const onSigterm = () => stop('SIGTERM')
-        const onStdin = () => stop('stdin closed')
-        process.once('SIGINT', onSigint)
-        process.once('SIGTERM', onSigterm)
+      onStop(stop, now) {
+        const requests = new StopRequests({ stop, stopNow: now })
+        const onSigint = () => requests.signalled('SIGINT')
+        const onSigterm = () => requests.signalled('SIGTERM')
+        const onStdin = () => requests.begin('stdin closed')
+        process.on('SIGINT', onSigint)
+        process.on('SIGTERM', onSigterm)
         if (plan.stopOnStdinClose)
           process.stdin.once('end', onStdin).once('close', onStdin).resume()
         return () => {

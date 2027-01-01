@@ -184,6 +184,40 @@ describe('监督者的超时强停', () => {
     expect(LIMIT_MS).toBeGreaterThan(5 + 60 + 7)
   })
 
+  it.skipIf(process.platform === 'win32')(
+    '又被要求停一次：用信号告诉 serve 不等了，只告诉一次停止，强停的期限照旧',
+    async () => {
+      const killed: string[] = []
+      let ended = 0
+      let again: () => void = () => {}
+      const child = Object.assign(new EventEmitter(), {
+        pid: 1,
+        stdout: Object.assign(new EventEmitter(), { setEncoding: () => child.stdout }),
+        stdin: { end: () => (ended += 1) },
+        kill: (signal: string) => {
+          killed.push(signal)
+          child.emit('exit', 5, null)
+        },
+      }) as unknown as ChildProcess & EventEmitter
+      const result = runSupervisor(supervisePlan(SHORT), {
+        start: () => child,
+        stdout: () => {},
+        stderr: () => {},
+        onStop(stop, now) {
+          queueMicrotask(() => stop('SIGTERM'))
+          again = now
+          return () => {}
+        },
+      })
+      await vi.advanceTimersByTimeAsync(1)
+      again()
+      expect(await result).toBe(5)
+      expect([ended, killed]).toEqual([1, ['SIGUSR2']])
+      again()
+      expect(killed).toEqual(['SIGUSR2'])
+    },
+  )
+
   it('没给的那几段按 serve 自己的缺省算', async () => {
     const { said } = await after(stopped([], false), superviseStopLimitOf({}))
     expect(said).toContain(
