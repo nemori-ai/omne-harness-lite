@@ -1,4 +1,4 @@
-import type { AccountInUse, Owed } from '@omne-harness/im'
+import type { AccountInUse, Owed, Somebody } from '@omne-harness/im'
 import type {
   AccountFault,
   Checked,
@@ -44,6 +44,8 @@ export function createWorld() {
     checking: Promise.resolve() as Promise<unknown>,
     readable: true,
     placed: true,
+    ofDeployment: true,
+    bound: [] as Somebody[],
     checks: 0,
     inUse: 0,
     cursors: [] as (string | null)[],
@@ -106,7 +108,19 @@ export function createWorld() {
         unread: () => Promise.resolve({ kind: 'read', value: false }),
         stands: () => Promise.resolve({ kind: 'read', value: 'open' }),
       },
-      providers: { of: () => (state.placed ? state.provider : undefined) },
+      providers: {
+        of: () => (state.placed ? state.provider : undefined),
+        isOfDeployment: () => state.ofDeployment,
+      },
+      person: {
+        isThem: () => Promise.resolve({ kind: 'read', value: false }),
+        readsAs: (_tenant, _account, { text }) =>
+          Promise.resolve({ kind: 'read', value: text === 'ACDE3467' ? 'binding' : null }),
+        takes(_tenant, _word, { who }) {
+          state.bound.push(who)
+          return Promise.resolve({ kind: 'read', value: '绑上了。' })
+        },
+      },
       platforms: () => [{ platform: 'slack', form: FORM }],
       briefs: { covers: () => Promise.resolve({ kind: 'read', value: false }) },
       notices: {

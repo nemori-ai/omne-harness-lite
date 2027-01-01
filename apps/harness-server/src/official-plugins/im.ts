@@ -16,6 +16,7 @@ import { memberActingOfCall } from '../rows/server-entry/identity.ts'
 import { tenantAssetsKey } from '../rows/tenant-assets/service.ts'
 import { pluginHost } from './host.ts'
 import { imAccountsOf } from './im-accounts.ts'
+import { bindingsOf } from './im-bindings.ts'
 
 const { clock, elsewhere, storage, system, tell, work, referenceOf, callerOf, holdCall } =
   pluginHost('im')
@@ -45,6 +46,7 @@ export const imHost: ImHost = {
   ],
   accounts: imAccountsOf,
   assets: managementOf,
+  bindings: bindingsOf,
   beforeOutbound: ctx => outboundGateOf(ctx),
   actForMember: ctx => memberActingOfCall(ctx),
 }

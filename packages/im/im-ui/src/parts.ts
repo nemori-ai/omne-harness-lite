@@ -17,6 +17,13 @@ export const imPage = at(
   'shell.workspace.page',
 )
 export const imAccount = at('im.account', '一个账号', '哪一家、连着没有、还缺什么', 'im.page')
+export const imOwnAccount = at(
+  'im.own-account',
+  '你自己的账号',
+  '绑没绑、绑定码、解绑',
+  'im.account',
+  '账号连着、那一家认得出本人时',
+)
 export const imExchanges = at('im.exchanges', '往来', '助理在 IM 里跟谁谈过', 'im.page')
 export const imExchange = at(
   'im.exchange',
@@ -26,4 +33,4 @@ export const imExchange = at(
   '有往来时',
 )
 
-export const imParts = [imPage, imAccount, imExchanges, imExchange] as const
+export const imParts = [imPage, imAccount, imOwnAccount, imExchanges, imExchange] as const

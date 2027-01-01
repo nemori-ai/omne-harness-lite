@@ -1,10 +1,11 @@
 {
   "digests": {
-    "1": "sha256:0ec3438eccee9690515f225a07a81b217653720e770deee07b85471b024d9035"
+    "1": "sha256:0ec3438eccee9690515f225a07a81b217653720e770deee07b85471b024d9035",
+    "2": "sha256:9b9b3ae80da1bb7f5b47ed671ad2afacbb41964820ec60999680fab0153cb8e6"
   },
   "major": 1,
   "name": "im",
-  "revision": 1,
+  "revision": 2,
   "rules": {
     "observations": {
       "observe-im": {
@@ -14,7 +15,9 @@
             "kind": {
               "rule": {
                 "kind": "literal",
-                "values": ["changed"]
+                "values": [
+                  "changed"
+                ]
               }
             }
           },
@@ -105,7 +108,10 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["no-brief", "cause-stands"]
+                  "values": [
+                    "no-brief",
+                    "cause-stands"
+                  ]
                 }
               }
             },
@@ -125,7 +131,10 @@
                     "answers": {
                       "rule": {
                         "kind": "literal",
-                        "values": ["conversation", "assistant"]
+                        "values": [
+                          "conversation",
+                          "assistant"
+                        ]
                       }
                     },
                     "id": {
@@ -141,7 +150,10 @@
                     "place": {
                       "rule": {
                         "kind": "literal",
-                        "values": ["group", "private"]
+                        "values": [
+                          "group",
+                          "private"
+                        ]
                       }
                     },
                     "session": {
@@ -160,7 +172,12 @@
                     "state": {
                       "rule": {
                         "kind": "literal",
-                        "values": ["talking", "taken", "stopped", "over"]
+                        "values": [
+                          "talking",
+                          "taken",
+                          "stopped",
+                          "over"
+                        ]
                       }
                     },
                     "waiting": {
@@ -174,7 +191,13 @@
                         "rules": [
                           {
                             "kind": "literal",
-                            "values": ["no-brief", "removed", "too-many", "archived", "asked"]
+                            "values": [
+                              "no-brief",
+                              "removed",
+                              "too-many",
+                              "archived",
+                              "asked"
+                            ]
                           },
                           {
                             "kind": "null"
@@ -250,7 +273,10 @@
                       "answers": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["conversation", "assistant"]
+                          "values": [
+                            "conversation",
+                            "assistant"
+                          ]
                         }
                       },
                       "id": {
@@ -266,7 +292,10 @@
                       "place": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["group", "private"]
+                          "values": [
+                            "group",
+                            "private"
+                          ]
                         }
                       },
                       "session": {
@@ -285,7 +314,12 @@
                       "state": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["talking", "taken", "stopped", "over"]
+                          "values": [
+                            "talking",
+                            "taken",
+                            "stopped",
+                            "over"
+                          ]
                         }
                       },
                       "waiting": {
@@ -299,7 +333,13 @@
                           "rules": [
                             {
                               "kind": "literal",
-                              "values": ["no-brief", "removed", "too-many", "archived", "asked"]
+                              "values": [
+                                "no-brief",
+                                "removed",
+                                "too-many",
+                                "archived",
+                                "asked"
+                              ]
                             },
                             {
                               "kind": "null"
@@ -351,6 +391,13 @@
                         "rule": {
                           "kind": "text"
                         }
+                      },
+                      "boundAs": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "text"
+                        },
+                        "since": 2
                       },
                       "faults": {
                         "rule": {
@@ -424,7 +471,13 @@
                           "rules": [
                             {
                               "kind": "literal",
-                              "values": ["linking", "linked", "away", "fault", "collides"]
+                              "values": [
+                                "linking",
+                                "linked",
+                                "away",
+                                "fault",
+                                "collides"
+                              ]
                             },
                             {
                               "kind": "null"
@@ -637,7 +690,10 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["no-brief", "cause-stands"]
+                  "values": [
+                    "no-brief",
+                    "cause-stands"
+                  ]
                 }
               }
             },
@@ -657,7 +713,10 @@
                     "answers": {
                       "rule": {
                         "kind": "literal",
-                        "values": ["conversation", "assistant"]
+                        "values": [
+                          "conversation",
+                          "assistant"
+                        ]
                       }
                     },
                     "id": {
@@ -673,7 +732,10 @@
                     "place": {
                       "rule": {
                         "kind": "literal",
-                        "values": ["group", "private"]
+                        "values": [
+                          "group",
+                          "private"
+                        ]
                       }
                     },
                     "session": {
@@ -692,7 +754,12 @@
                     "state": {
                       "rule": {
                         "kind": "literal",
-                        "values": ["talking", "taken", "stopped", "over"]
+                        "values": [
+                          "talking",
+                          "taken",
+                          "stopped",
+                          "over"
+                        ]
                       }
                     },
                     "waiting": {
@@ -706,7 +773,13 @@
                         "rules": [
                           {
                             "kind": "literal",
-                            "values": ["no-brief", "removed", "too-many", "archived", "asked"]
+                            "values": [
+                              "no-brief",
+                              "removed",
+                              "too-many",
+                              "archived",
+                              "asked"
+                            ]
                           },
                           {
                             "kind": "null"

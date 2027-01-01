@@ -11,7 +11,10 @@ export type ImLocalOptions = Readonly<{
   /** Parsed against the policy schema. A missing or invalid value refuses to load. */
   policy: unknown
   sql: ImSqlOptions
-  ports: Pick<Deps, 'talks' | 'providers' | 'briefs' | 'notices' | 'changes' | 'mayLeave'> &
+  ports: Pick<
+    Deps,
+    'talks' | 'providers' | 'briefs' | 'person' | 'notices' | 'changes' | 'mayLeave'
+  > &
     Readonly<{ accounts: HeldAccounts; platforms(tenant: string): readonly PlatformView[] }>
   clock: Deps['clock']
   timers: Timers
@@ -34,7 +37,7 @@ export function createImLocalApplication(options: ImLocalOptions): ImLocalApplic
   const policy = imPolicySchema.parse(options.policy)
   const report = options.report ?? (() => {})
   const { ports, clock, timers } = options
-  const { accounts, providers, platforms } = ports
+  const { accounts, providers, platforms, mayLeave } = ports
   const held = new Map<string, HeldTenant>()
   const lifetime = createLifetime()
   const elsewhere = (tenant: string): void => held.get(tenant)?.soon()
@@ -46,7 +49,7 @@ export function createImLocalApplication(options: ImLocalOptions): ImLocalApplic
     mark: () => randomUUID(),
     wake: elsewhere,
   })
-  const deps = { im, policy: policy.link, clock, timers, report, accounts, providers }
+  const deps = { im, policy: policy.link, clock, timers, mayLeave, report, accounts, providers }
 
   const faces: ImExchanges & ImAccounts = {
     ...im.exchanges,

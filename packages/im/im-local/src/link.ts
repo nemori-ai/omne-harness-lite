@@ -1,5 +1,11 @@
 import type { AccountInUse, Im, Owed } from '@omne-harness/im'
-import type { AccountFault, AccountStanding, ImLink, ImProvider } from '@omne-harness/im-contract'
+import type {
+  AccountFault,
+  AccountStanding,
+  Heard,
+  ImLink,
+  ImProvider,
+} from '@omne-harness/im-contract'
 import type { ImPolicy } from './policy.ts'
 
 export type Timers = Readonly<{ after(delayMs: number, fire: () => void): () => void }>
@@ -8,6 +14,7 @@ export type LinkDeps = Readonly<{
   policy: ImPolicy['link']
   clock: Readonly<{ now(): string }>
   timers: Timers
+  mayLeave(): Promise<void>
   report(error: unknown): void
 }>
 
@@ -16,12 +23,16 @@ const faultsOf = (error: unknown): readonly AccountFault[] => {
   return [fault ?? { kind: 'unreachable', what: null }]
 }
 
+/** A platform, with the workspace there that its ids are of. */
+const boundUnder = (platform: string, team: string | null): string =>
+  team === null ? platform : `${platform}/${team}`
+
 /** One account as it is used: linked while it can be, tried again while it cannot, and told of when nothing was heard for a while. */
 export function createAccountLink(
-  { im, policy, clock, timers, report }: LinkDeps,
+  { im, policy, clock, timers, mayLeave, report }: LinkDeps,
   tenant: string,
   use: AccountInUse,
-  provider: ImProvider,
+  { provider, isOfDeployment }: Readonly<{ provider: ImProvider; isOfDeployment: boolean }>,
 ) {
   const stop = new AbortController()
   const { account, options, keys } = use
@@ -29,6 +40,7 @@ export function createAccountLink(
   let link: ImLink | null = null
   let failed = 0
   let name: string | null = null
+  let boundAs: string | null = null
   let told = ''
   let again = (): void => {}
   let tells = (): void => {}
@@ -42,7 +54,7 @@ export function createAccountLink(
     const print = JSON.stringify([state, faults])
     if (stop.signal.aborted || print === told) return
     told = print
-    const standing = { state, faults, name, since: clock.now() }
+    const standing = { state, faults, name, since: clock.now(), boundAs }
     await im.notes(tenant, account, { standing }, owes)
   }
   const notHearing = (since: string): Owed => ({
@@ -61,6 +73,13 @@ export function createAccountLink(
     tells = timers.after(policy.awayMs, () => {
       im.notes(tenant, account, {}, [notHearing(since)]).catch(report)
     })
+  }
+  /** Said to them alone, once. Whether it arrived is not looked into: it is no word to a colleague, and nothing waits for it. */
+  const says = ({ id, place, from }: Heard, text: string): void => {
+    const to = { place: place.kind === 'private' ? place : null, person: from.id, topic: null }
+    mayLeave()
+      .then(() => provider.send({ ...access, id: `says/${id}`, to, text }))
+      .catch(report)
   }
   function triesLater(): void {
     if (stop.signal.aborted) return
@@ -86,7 +105,9 @@ export function createAccountLink(
     name = self.name
     const note = await im.noteOf(tenant, account)
     if (note.kind !== 'read') return triesLater()
-    const on = { use, self: self.id, asPerson: provider.about.speaksAs === 'person' }
+    const asPerson = provider.about.speaksAs === 'person'
+    boundAs = isOfDeployment && !asPerson ? boundUnder(use.platform, self.team) : null
+    const on = { use, self: self.id, asPerson, boundAs, says }
     const { cursor } = note.value
     const made = await provider.connect({
       ...access,

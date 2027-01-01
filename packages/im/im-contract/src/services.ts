@@ -53,6 +53,8 @@ export type AccountStanding = Readonly<{
   faults: readonly AccountFault[]
   name: string | null
   since: string
+  /** What an account of the person there is bound under. Null: nobody is taken for the person on it. */
+  boundAs?: string | null
 }>
 export type AccountView = Readonly<{
   account: string

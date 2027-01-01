@@ -205,6 +205,36 @@ describe('an account', () => {
     expect(await standing(application)).toEqual(['slack: linked'])
   })
 
+  it('answers a code in private, once, and knows who sent it by the platform and its workspace', async () => {
+    const world = createWorld()
+    const self = { id: 'bot', name: '助理', bot: 'b', team: 'T1' }
+    world.state.checked = { kind: 'ready', self }
+    const { application } = await world.holds([ACCOUNT])
+    await world.hears('ACDE3467', { id: 'm1' })
+    await world.hears('ACDE3467', { id: 'm1' })
+    await settled()
+    expect(world.state.bound).toEqual([{ platform: 'slack/T1', account: 'li' }])
+    expect(world.state.sends).toEqual(['绑上了。'])
+    const read = await application.accounts.list(TENANT)
+    expect(read).toMatchObject({ value: [{ standing: { boundAs: 'slack/T1' } }] })
+  })
+
+  it('takes nobody for the person on a platform a tenant brought, or on the account of the person', async () => {
+    for (const how of ['tenant', 'person'] as const) {
+      const world = createWorld()
+      const { provider } = world.state
+      if (how === 'tenant') world.state.ofDeployment = false
+      else world.state.provider = { ...provider, about: { ...provider.about, speaksAs: 'person' } }
+      const { application } = await world.holds([ACCOUNT])
+      await world.hears('ACDE3467')
+      await settled()
+      expect(world.state.bound).toEqual([])
+      expect(world.state.sends).toEqual([])
+      const read = await application.accounts.list(TENANT)
+      expect(read).toMatchObject({ value: [{ standing: { boundAs: null } }] })
+    }
+  })
+
   it('that is taken away still has what was heard on it handed over', async () => {
     const world = createWorld()
     const { application } = await world.holds([ACCOUNT])

@@ -1,6 +1,8 @@
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
 
-type Fields = Readonly<Record<string, { readonly rule: Rule; readonly optional?: true }>>
+type Fields = Readonly<
+  Record<string, { readonly rule: Rule; readonly optional?: true; readonly since?: number }>
+>
 
 const text = { kind: 'text' } as const
 const words = { kind: 'string' } as const
@@ -23,7 +25,7 @@ const fault = object({
   },
   what: { rule: nullable(text) },
 })
-/** One IM account of the tenant. `state` null: nobody has looked at it yet. */
+/** One IM account of the tenant. `state` null: nobody has looked at it yet. `boundAs`: what the person binds their own account there under; left out where nobody there can be taken for them. */
 const account = object({
   account: { rule: text },
   platform: { rule: text },
@@ -31,6 +33,7 @@ const account = object({
   faults: { rule: list(fault) },
   name: { rule: nullable(words) },
   since: { rule: nullable(text) },
+  boundAs: { rule: text, optional: true, since: 2 },
 })
 const platform = object({
   platform: { rule: text },

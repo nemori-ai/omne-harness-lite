@@ -2,6 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { AccessIdentity } from '@omne-harness/access-cordis-contract'
 import type { TenantManagement } from '@omne-harness/assets'
 import type { TenantId } from '@omne-harness/legal-identity'
+import type { Bindings } from '@omne-harness/im-cards'
 import type { HeldAccounts, ImLocalOptions, Timers } from '@omne-harness/im-local'
 import type { NotificationSending, SourceName } from '@omne-harness/notification-contract'
 import type { WorkPort } from '@omne-harness/session-contract'
@@ -46,6 +47,8 @@ export type ImHost = Readonly<{
   accounts(ctx: Context): HeldAccounts
   /** The assets of a tenant as somebody who acts for it sees them. One that nothing was ever written for holds nothing. */
   assets(ctx: Context): Pick<TenantManagement<unknown>, 'describe'> | undefined
+  /** Who is the person on a platform, asked of identity at each use. Only these answers come back. */
+  bindings(ctx: Context): Bindings
   /** Resolves when what was written may be relied on outside. */
   beforeOutbound(ctx: Context): () => Promise<void>
   actForMember(ctx: Context): AccessIdentity['actFor']

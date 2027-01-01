@@ -5,6 +5,7 @@ import { IM_CHANGES } from '@omne-harness/im-access'
 import { providersFor } from '@omne-harness/im-cordis-contract/cordis'
 import { imPersistenceParticipant, type ImLocalApplication } from '@omne-harness/im-local'
 import { createImLocalPlugin } from '@omne-harness/im-local/cordis'
+import { createPerson } from '@omne-harness/im-cards'
 import { createTalks } from '@omne-harness/im-session'
 import { notificationSendingKey } from '@omne-harness/notification-cordis-contract/cordis'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
@@ -65,7 +66,10 @@ export const imCore = (
         providers: {
           of: (tenant, platform) =>
             platforms(tenant).find(each => each.platform === platform)?.provider,
+          isOfDeployment: (tenant, platform) =>
+            platforms(tenant).some(each => each.platform === platform && each.ofDeployment),
         },
+        person: createPerson(host.bindings(ctx)),
         platforms: tenant =>
           platforms(tenant).map(({ platform, provider: { form } }) => ({ platform, form })),
         // Nobody is answered in the name of the person yet.
