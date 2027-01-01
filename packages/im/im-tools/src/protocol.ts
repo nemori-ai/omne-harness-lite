@@ -44,6 +44,7 @@ export const imCommandNames = [
   'follow',
   'reply',
   'propose',
+  'look',
   'ask',
   'read',
   'done',
@@ -64,6 +65,12 @@ const shapes = {
   follow: z.strictObject({ exchange: id, text }),
   reply: z.strictObject({ text }),
   propose: z.strictObject({ text }),
+  look: z.strictObject({
+    what: name,
+    with: z
+      .record(z.string().min(1).max(100), z.union([z.string().max(500), z.number(), z.boolean()]))
+      .optional(),
+  }),
   ask: z.strictObject({
     question: z.string().trim().min(1).max(250),
     options: z.array(z.string().trim().min(1).max(60)).min(1).max(4).optional(),

@@ -140,6 +140,12 @@ describe('what the register refuses', () => {
     { kind: 'drafts-only', why: 'late' },
     { kind: 'drafts-only', why: 'outsiders' },
     { kind: 'platform', reason: 'not_in_channel' },
+    { kind: 'not-opened', what: '看日程', opened: [] },
+    { kind: 'not-opened', what: '看日程', opened: ['看忙闲'] },
+    { kind: 'unfilled', problems: [{ field: 'day', got: null, takes: 'words' }] },
+    ...(['away', 'changed', 'denied', 'failed'] as const).map(
+      why => ({ kind: 'not-looked-up', why }) as const,
+    ),
     ...barred.map(why => ({ kind: 'barred', why, exchange }) as const),
     ...notClear.map(why => ({ kind: 'not-clear', why, exchange }) as const),
   ]

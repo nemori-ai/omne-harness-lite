@@ -147,10 +147,17 @@ export const cardOf = (
       ])
     : first(port, 'SELECT shown FROM im_card WHERE account = ? AND mark = ?', [account, by.mark])
 
-export const briefOf = (port: SqlPort, id: string): Brief | null =>
-  first(port, 'SELECT brief FROM im_brief WHERE id = ?', [id])
+/** One written before anything could be opened in it opens nothing. */
+const briefIn = (value: SqlValue | undefined): Brief => {
+  const brief = parsed<Omit<Brief, 'looks'> & Partial<Brief>>(value)
+  return { ...brief, looks: brief.looks ?? [] }
+}
+export const briefOf = (port: SqlPort, id: string): Brief | null => {
+  const [row] = all(port, 'SELECT brief FROM im_brief WHERE id = ?', [id])
+  return row === undefined ? null : briefIn(row[0])
+}
 export const briefsOf = (port: SqlPort): readonly Brief[] =>
-  all(port, 'SELECT brief FROM im_brief ORDER BY id', []).map(([brief]) => parsed<Brief>(brief))
+  all(port, 'SELECT brief FROM im_brief ORDER BY id', []).map(([brief]) => briefIn(brief))
 export const openedOf = (port: SqlPort, session: string): Opened | null =>
   first(port, 'SELECT opened FROM im_opened WHERE session = ?', [session])
 export const answering = (port: SqlPort): readonly string[] =>

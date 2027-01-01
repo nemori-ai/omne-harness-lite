@@ -23,12 +23,21 @@ export async function registers(tree: ReleaseTree, directory: string) {
   return { workspace: body.workspace, instance: body.instance }
 }
 
+type Look = Readonly<{
+  name: string
+  tool: string
+  action: string
+  seen: string
+  fixed: readonly Readonly<{ field: string; value: string }>[]
+  asks: readonly string[]
+}>
 type Given = Readonly<{
   kind?: 'group' | 'private'
   whom: string
   name: string
   says?: string
   shows?: Awaited<ReturnType<typeof registers>> | null
+  looks?: readonly Look[]
   version?: string | null
 }>
 /** The person writes down, on the page of the IM, how whoever looks for the assistant there is answered. */
@@ -39,6 +48,7 @@ export async function writesBrief({ client, tenant }: Person, given: Given) {
     name,
     says = '问进度照台账答',
     shows = null,
+    looks,
     version = null,
   } = given
   const written = await client['write-brief']({
@@ -51,6 +61,7 @@ export async function writesBrief({ client, tenant }: Person, given: Given) {
     workspace: shows?.workspace ?? null,
     instance: shows?.instance ?? null,
     version,
+    ...(looks === undefined ? {} : { looks }),
   })
   if (written.outcome !== 'succeeded') throw new Error(`the note: ${JSON.stringify(written)}`)
   return written.body.brief

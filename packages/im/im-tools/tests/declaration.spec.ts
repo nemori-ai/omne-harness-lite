@@ -15,6 +15,7 @@ describe('the IM declaration', () => {
       'follow',
       'reply',
       'propose',
+      'look',
       'ask',
       'read',
       'done',
@@ -27,6 +28,7 @@ describe('the IM declaration', () => {
       { id: 'follow', title: '接着回', default: 'ask', ceiling: 'ask', outside: true },
       { id: 'reply', title: '自己回', default: 'ask', targeted: true },
       { id: 'draft', title: '起草', default: 'ask', ceiling: 'ask', outside: true },
+      { id: 'check', title: '替同事查', default: 'ask', targeted: true },
       { id: 'look', title: '看 IM', default: 'auto' },
     ])
     const gateOf = Object.fromEntries(
@@ -43,11 +45,12 @@ describe('the IM declaration', () => {
       follow: 'follow',
       reply: 'reply',
       propose: 'draft',
+      look: 'check',
       ask: null,
       done: null,
     })
     const targeted = commands.flatMap(({ name, release }) => (release?.target ? [name] : []))
-    expect(targeted).toEqual(['send', 'reply'])
+    expect(targeted).toEqual(['send', 'reply', 'look'])
   })
 
   it('gives a conversation that answers colleagues its own command and none that reaches anybody else, and calls only looking read-only', () => {
@@ -59,6 +62,7 @@ describe('the IM declaration', () => {
       ['follow', ['im-asked']],
       ['reply', ['im-answering', 'im-may-reply']],
       ['propose', ['im-answering']],
+      ['look', ['im-answering']],
       ['ask', ['im-answering']],
     ])
     expect(commands.flatMap(({ name, readOnly }) => (readOnly === true ? [name] : []))).toEqual([
@@ -78,6 +82,9 @@ describe('the IM declaration', () => {
     ['reply', { text: '在吗', exchange: 'e' }],
     ['ask', { question: '能给吗', options: ['1', '2', '3', '4', '5'] }],
     ['ask', { question: ' ' }],
+    ['look', { with: { day: 'x' } }],
+    ['look', { what: '看忙闲', with: { day: ['x'] } }],
+    ['look', { what: '看忙闲', calendar: 'mine' }],
     ['done', { exchange: 'e', why: 'x' }],
   ])('%s does not take %o', async (command, params) => {
     expect(await world().run(command, params)).toMatchObject({ failure: { kind: 'invalid' } })

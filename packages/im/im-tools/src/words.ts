@@ -19,6 +19,7 @@ export const imSummaries: Readonly<Record<ImCommandName, string>> = {
     'Answer colleagues by yourself in the exchange this conversation answers. text: the whole message. The user lets it go by itself for places they chose. Where it is not let through, send the same words with propose. It is not sent when a colleague said something you had not read yet.',
   propose:
     'Answer colleagues in the exchange this conversation answers. text: the whole message. The user reads every such message before it goes, and may change their mind. It is not sent when a colleague said something you had not read yet.',
+  look: 'Look up one thing the user opened for the colleagues of this exchange. what: its name as it stands in <looks>; with: what is open in it, filled in ({"day": "2027-01-05"}). It gives what was opened and nothing more: anything beside it is for the user.',
   ask: 'Put one question to the user, who may answer tomorrow. question: whole by itself, with who wants to know and what for, since they read only this; options: up to 4 short answers to pick from, where there are such. It waits in the background: the exchange goes on, and the answer comes back to this conversation by itself. Never ask the same thing twice.',
   read: 'What was said in an exchange, the latest page or the one before; without exchange, the ones this conversation has.',
   done: 'Say that an exchange is over, when what you asked is settled.',

@@ -23,7 +23,7 @@ async function saidLast({ provider, access }: Used, exchange: Exchange): Promise
   return read.messages.findLast(({ from }) => from.kind !== 'bot')?.text ?? null
 }
 
-const shownAs = ({ kind }: Place, name: string): string =>
+export const shownAs = ({ kind }: Place, name: string): string =>
   kind === 'group' ? `#${name.replace(/^#/u, '')}` : name
 export const whole = (
   { use, provider: { about } }: Used,

@@ -127,6 +127,13 @@ type Found = Awaited<ReturnType<ChildReads['lookup']>>
 type Available = Extract<ToolAvailability, Readonly<{ kind: 'available' }>>
 type Usable = Extract<Awaited<ReturnType<PersonCallPorts['places']>>, Readonly<{ kind: 'usable' }>>
 type Trusted = Extract<ToolRelease, Readonly<{ kind: 'trusted' }>>
+type Target = Readonly<{ tool: string; command: string }>
+
+export type TenantCalls = Pick<ProgramCalls, 'call'> &
+  Readonly<{
+    /** One call in the tenant's own environment that works in no directory; `why` is said with it. */
+    callNowhere(tenant: TenantId, target: Target, args: Json, why: string): Promise<CallOutcome>
+  }>
 
 /** The call as it stands, read as the person: its end when it has one, else null. */
 export async function endOf(
@@ -200,8 +207,7 @@ export function createPersonCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
 }
 
 /** A call of its own in the tenant's environment, over the roots of the DRB; the caller has judged who it is for. */
-export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'call'> {
-  type Target = Readonly<{ tool: string; command: string }>
+export function createTenantCalls(ports: PersonCallPorts): TenantCalls {
   async function availableTarget(
     catalog: ToolCatalog<unknown>,
     at: Readonly<{ principal: unknown; tenant: TenantId; target: Target; release: Trusted }>,
@@ -229,23 +235,26 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       account: string
       target: Target
       args: Json
-      given: Usable
+      intent: string
+      given: Usable | null
       release: Trusted
       availability: Available
     }>,
   ): Promise<ToolInvokeRequest | CallOutcome> {
-    const { tenant, account, target, args, given, release, availability } = parts
+    const { tenant, account, target, args, intent, given, release, availability } = parts
     const { definition } = availability
     const effective = JSON.stringify(
-      definition.kind === 'function'
-        ? args
-        : { command: target.command, intent: INTENT, params: args },
+      definition.kind === 'function' ? args : { command: target.command, intent, params: args },
     )
     const called = callOf(definition, effective)
     if ('answer' in called) return refused(called.answer)
-    const main = given.places.find(place => place.main)
+    const main = given?.places.find(place => place.main)
     if (main === undefined && definition.declarations.environment !== null)
-      return refused('this DRB gives no directory for the target to work in')
+      return refused(
+        given === null
+          ? 'the target works in a directory, and there is none here'
+          : 'this DRB gives no directory for the target to work in',
+      )
     const at = main?.state === 'usable' ? { directory: main.directory } : {}
     const scope = decodeScopeRef({ ref: personScopeRefOf(tenant) })
     if ('failure' in scope) return unavailable('the person has no scope of its own')
@@ -270,7 +279,9 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       settings: entry?.settings ?? HELD_TOOL_SETTINGS,
       context: RELEASE_REQUEST_CONTEXT,
       workspace: null,
-      ...(main === undefined ? {} : { directory: directoryInDrb({ ...given, ...at }) }),
+      ...(main === undefined || given === null
+        ? {}
+        : { directory: directoryInDrb({ ...given, ...at }) }),
       requesterScope: scope.ok,
       resources: [],
       scope: runToolScope(tenant, consumer),
@@ -284,23 +295,46 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
 
   async function prepare(
     principal: unknown,
-    tenant: TenantId,
-    account: string,
-    target: Target,
-    args: Json,
-    drb: DrbId,
-    asker: unknown,
+    asked: Readonly<{
+      tenant: TenantId
+      account: string
+      target: Target
+      args: Json
+      intent: string
+      given: Usable | null
+    }>,
   ) {
-    const given = await ports.places({ principal: asker, tenant, drb, before: [] })
-    if (given.kind === 'refused') return refused(given.reason)
-    if (given.kind === 'unavailable') return unavailable(given.diagnostic)
+    const { tenant, target } = asked
     const release = ports.release()
     const catalog = ports.catalog()
     if (release.kind !== 'trusted' || catalog === undefined)
       return unavailable('the release or the tool catalog is not there')
     const availability = await availableTarget(catalog, { principal, tenant, target, release })
     if (availability.kind !== 'available') return availability
-    return requestOf({ tenant, account, target, args, given, release, availability })
+    return requestOf({ ...asked, release, availability })
+  }
+
+  async function made(
+    tenant: TenantId,
+    asked: Readonly<{ target: Target; args: Json; intent: string }>,
+    placed: () => Promise<Usable | CallOutcome | null>,
+    accepted?: Parameters<ProgramCalls['call']>[3]['accepted'],
+  ): Promise<CallOutcome> {
+    const principal = ports.issue(tenant)
+    const account = accountTextOf(tenant)
+    const runtime = ports.runtime()
+    if (principal === undefined || account === undefined || runtime === undefined)
+      return unavailable('the call of a person cannot be made now')
+    const given = await placed()
+    if (given !== null && given.kind !== 'usable') return given
+    const request = await prepare(principal, { ...asked, tenant, account, given })
+    if ('kind' in request) return request
+    const invoked = await runtime.invoke({ principal, tenant, request }).catch(() => undefined)
+    if (invoked === undefined) return { kind: 'unknown', call: null }
+    const answer = answerOf(invoked)
+    if (typeof answer !== 'string') return answer
+    await accepted?.(answer)
+    return untilEnd(runtime, { principal, tenant }, answer, ports.arrivals)
   }
 
   return {
@@ -313,27 +347,15 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       const parsed = tenantCodec.parse(asker.tenant)
       if (!parsed.ok) return unavailable(NO_ROUTE)
       const tenant = parsed.value
-      const principal = ports.issue(tenant)
-      const account = accountTextOf(tenant)
-      const runtime = ports.runtime()
-      if (principal === undefined || account === undefined || runtime === undefined)
-        return unavailable('the call of a person cannot be made now')
-      const request = await prepare(
-        principal,
-        tenant,
-        account,
-        target,
-        args,
-        on.drb,
-        asker.principal,
-      )
-      if ('kind' in request) return request
-      const invoked = await runtime.invoke({ principal, tenant, request }).catch(() => undefined)
-      if (invoked === undefined) return { kind: 'unknown', call: null }
-      const answer = answerOf(invoked)
-      if (typeof answer !== 'string') return answer
-      await on.accepted?.(answer)
-      return untilEnd(runtime, { principal, tenant }, answer, ports.arrivals)
+      const placed = async () => {
+        const at = { principal: asker.principal, tenant, drb: on.drb, before: [] }
+        const given = await ports.places(at)
+        if (given.kind === 'refused') return refused(given.reason)
+        return given.kind === 'unavailable' ? unavailable(given.diagnostic) : given
+      }
+      return made(tenant, { target, args, intent: INTENT }, placed, on.accepted)
     },
+    callNowhere: (tenant, target, args, intent) =>
+      made(tenant, { target, args, intent }, async () => null),
   }
 }

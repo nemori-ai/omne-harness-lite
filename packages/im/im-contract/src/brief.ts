@@ -1,4 +1,5 @@
 import { placeKey, type Exchange } from './exchange.ts'
+import type { Look } from './look.ts'
 import type { Target } from './services.ts'
 
 export const BRIEF_CHARS = 2_000
@@ -12,6 +13,7 @@ export type Brief = Readonly<{
   name: string
   says: string
   shows: BriefShows | null
+  looks: readonly Look[]
   at: string
   version: number
 }>
@@ -31,6 +33,10 @@ export const briefIdOf = ({
 /** What always allowing is kept under, for one person or one group: wherever it is shown or changed, it is named the same. */
 export const targetKey = (account: string, target: Target): string =>
   `${account}/${'person' in target ? `person/${target.person}` : `group/${target.group}`}`
+
+/** What always looking is kept under: one look, opened for one person or one group. */
+export const lookKey = ({ account, whom }: Pick<Brief, 'account' | 'whom'>, { id }: Look): string =>
+  `${targetKey(account, whom)}/look/${id}`
 
 export type DraftsOnly = 'outsiders' | 'late'
 /** Why nothing may be said there without the person having seen it, whatever they allowed; null: nothing bars it. */

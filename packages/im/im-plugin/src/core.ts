@@ -72,6 +72,7 @@ export const imCore = (
           isOfDeployment: (tenant, platform) =>
             platforms(tenant).some(each => each.platform === platform && each.ofDeployment),
         },
+        services: host.services(ctx),
         person: given =>
           createPerson({ ...given, bindings: host.bindings(ctx), cards: host.cards(ctx) }),
         platforms: tenant =>

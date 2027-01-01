@@ -31,7 +31,13 @@ export const uncoveredBy =
 
 /** What the person wrote down about who is answered in their name. */
 export function createBriefs(
-  { store, clock, changes, wake }: Pick<Deps, 'store' | 'clock' | 'changes' | 'wake'>,
+  {
+    store,
+    services,
+    clock,
+    changes,
+    wake,
+  }: Pick<Deps, 'store' | 'services' | 'clock' | 'changes' | 'wake'>,
   { stops }: Pick<Hearing, 'stops'>,
 ): ImBriefs {
   /** What falls in between is stopped where it is next looked at: nothing is said there without a brief. */
@@ -46,6 +52,7 @@ export function createBriefs(
   }
 
   return {
+    services: tenant => services.list(tenant).catch(() => ({ kind: 'unavailable' }) as const),
     list: tenant => store.briefs(tenant),
     async put(tenant, { version, ...given }) {
       const id = briefId(given.account, given.whom)

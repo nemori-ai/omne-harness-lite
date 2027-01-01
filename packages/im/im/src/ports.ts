@@ -1,4 +1,12 @@
-import type { AccountAccess, AccountFault, ImProvider } from '@omne-harness/im-contract'
+import type {
+  AccountAccess,
+  AccountFault,
+  ImProvider,
+  Look,
+  PlainJson,
+  Service,
+  ServiceAnswer,
+} from '@omne-harness/im-contract'
 import type { Opened, Owed } from './records.ts'
 import type { StoreRead } from './command.ts'
 
@@ -39,6 +47,16 @@ export interface Providers {
   of(tenant: string, platform: string): ImProvider | undefined
   /** Whether the deployment itself brought it. Only then may what it hears count as the person's own act. */
   isOfDeployment(tenant: string, platform: string): boolean
+}
+/** The services the person linked, as somebody who acts for them alone sees them. */
+export interface Services {
+  list(tenant: string): Promise<StoreRead<readonly Service[]>>
+  /** Asks one action once, with exactly these arguments. What goes wrong is told by its kind alone: the words of a service may say more than was opened. */
+  ask(
+    tenant: string,
+    look: Pick<Look, 'tool' | 'action' | 'seen'>,
+    args: Readonly<Record<string, PlainJson>>,
+  ): Promise<ServiceAnswer>
 }
 export interface Notices {
   tell(tenant: string, owed: Owed): Promise<'settled' | 'unknown'>

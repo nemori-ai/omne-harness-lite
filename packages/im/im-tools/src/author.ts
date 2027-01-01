@@ -19,6 +19,7 @@ import {
 import { z } from 'zod'
 import { askingExecutor } from './asking.ts'
 import type { Reached } from './port.ts'
+import { describeLook, lookedUpText, lookTarget } from './looking.ts'
 import { AWAY, reach } from './reaching.ts'
 import {
   imAdoption,
@@ -47,6 +48,7 @@ export const IM_GATES: readonly ToolGate[] = [
   { id: 'follow', title: '接着回', default: 'ask', ceiling: 'ask', outside: true },
   { id: 'reply', title: '自己回', default: 'ask', targeted: true },
   { id: 'draft', title: '起草', default: 'ask', ceiling: 'ask', outside: true },
+  { id: 'check', title: '替同事查', default: 'ask', targeted: true },
   { id: 'look', title: '看 IM', default: 'auto' },
 ]
 const detail = { kind: IM_MESSAGE_KIND, schema: imMessageSchema }
@@ -58,6 +60,7 @@ const RELEASE: Readonly<Record<ImCommandName, ToolCommandRelease>> = {
   follow: { gate: 'follow', detail },
   reply: { gate: 'reply', target: true, detail },
   propose: { gate: 'draft', detail },
+  look: { gate: 'check', target: true },
   ask: { gate: null },
   done: { gate: null },
 }
@@ -68,6 +71,7 @@ const CONDITIONS: Partial<Readonly<Record<ImCommandName, readonly string[]>>> = 
   follow: ['im-asked'],
   reply: ['im-answering', 'im-may-reply'],
   propose: ['im-answering'],
+  look: ['im-answering'],
   ask: ['im-answering'],
 }
 const PAGE = 30
@@ -149,6 +153,10 @@ async function run(
       const sent = await im.answer(tenant, { ...said, ...args.params, isShown }).catch(lost)
       return sent === null ? fail(NOT_KNOWN) : answered(sent, sentText)
     }
+    case 'look': {
+      const { what, with: given = {} } = args.params
+      return answered(await im.look(tenant, { session, what, given }), lookedUpText)
+    }
     case 'read': {
       const { exchange, before = null } = args.params
       return exchange === undefined
@@ -175,10 +183,18 @@ const executor = {
   },
 }
 
+/** What the person reads of a call before it runs, and what always allowing it is said of. */
+function releasedBy(name: ImCommandName) {
+  if (name === 'look') return { describeRelease: describeLook, releaseTarget: lookTarget }
+  return {
+    ...(name in TITLES ? { describeRelease: describeMessage } : {}),
+    ...(name === 'send' || name === 'reply' ? { releaseTarget: messageTarget } : {}),
+  }
+}
+
 const constructionSchema = z.strictObject({ resultMaxBytes: z.int().min(64) })
 
 function operationOf(name: ImCommandName, maximum: number) {
-  const speaks = name in TITLES
   return defineToolOperation<
     ImArguments,
     string,
@@ -188,8 +204,7 @@ function operationOf(name: ImCommandName, maximum: number) {
   >({
     parameters: { kind: 'declared', value: imContract(name) },
     returns,
-    ...(speaks ? { describeRelease: describeMessage } : {}),
-    ...(name === 'send' || name === 'reply' ? { releaseTarget: messageTarget } : {}),
+    ...releasedBy(name),
     author: {
       kind: 'ordinary',
       parameters: imParameterCodec(name),

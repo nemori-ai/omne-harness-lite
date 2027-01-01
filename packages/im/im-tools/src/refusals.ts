@@ -1,5 +1,6 @@
 import type { Exchange, ImRefusal } from '@omne-harness/im-contract'
 import type { CallFailure } from '@omne-harness/tool-contract/provider'
+import { notLookedUp, notOpened, unfilled } from './looking.ts'
 
 const closed = (why: string, instead: string | null): CallFailure => ({
   kind: 'closed',
@@ -87,6 +88,12 @@ export function refusalOf(reason: ImRefusal, session: string): CallFailure {
         next: null,
         effect: 'none',
       }
+    case 'not-opened':
+      return notOpened(reason)
+    case 'unfilled':
+      return unfilled(reason)
+    case 'not-looked-up':
+      return notLookedUp(reason)
     case 'barred':
       return barredBy(reason, session)
     case 'not-clear':

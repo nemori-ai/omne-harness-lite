@@ -100,7 +100,7 @@ export async function startAgenda() {
     return server
   })
   const serve = toNodeHandler(handler)
-  const server = createServer((request, response) => void serve(request, response))
+  const server = createServer((request, response) => void serve(request as never, response))
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   const { port } = server.address() as AddressInfo
   return {

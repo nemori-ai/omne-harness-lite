@@ -39,6 +39,7 @@ import { followReach } from './reach.ts'
 import { drbTargets, ownDirectories } from './targets.ts'
 import { workspaceTargets } from '../session-access/workspace-targets.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
+import { tenantCallsKey, TenantCallsService } from './tenant-calls-service.ts'
 import { toolSettingReadsOf } from '../tool-host/setting-reads.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { PERSON_CALL_CONSUMER } from '../tool-runtime/person-call.ts'
@@ -93,7 +94,7 @@ export const drbSessionRow = defineRow({
   implementation: 'real',
   swap: 'implementation',
   manifest: {
-    provides: [],
+    provides: [tenantCallsKey],
     injects: [DRB_PRINCIPAL_KEY, OUTBOUND_GATE_KEY],
     sameProviderGroup: null,
   },
@@ -119,11 +120,13 @@ export const drbSessionRow = defineRow({
       ...createPersonCalls(personPorts),
       ofTenant: tenant => holder.personCalls(tenant),
     })
+    const tenantCalls = createTenantCalls(personPorts)
+    new TenantCallsService(ctx, tenantCalls, tenant => holder.personCalls(tenant))
     const archive = drbArchiveCarrier({
       operate: () => (ctx.get(drbKey) as DrbServices | undefined)?.operate,
       authorOf: archiveAuthorOf({
         personCalls: tenant => holder.personCalls(tenant),
-        calls: createTenantCalls(personPorts),
+        calls: tenantCalls,
         scheduleOf: (owner, schedule) => scheduleViewOf(ctx, owner, schedule),
       }),
       contentOf: delivery => jobContentOf(ctx, delivery),

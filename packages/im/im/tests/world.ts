@@ -1,4 +1,12 @@
-import type { Brief, Heard, ImProvider, SendAnswer, HistoryAnswer } from '@omne-harness/im-contract'
+import type {
+  Brief,
+  Heard,
+  HistoryAnswer,
+  ImProvider,
+  Look,
+  SendAnswer,
+  ServiceAnswer,
+} from '@omne-harness/im-contract'
 import {
   createIm,
   type Deps,
@@ -42,8 +50,18 @@ export const BRIEF: Brief = {
   name: '华东',
   says: '问进度就照台账答。问报价，先问我',
   shows: { workspace: 'w', instance: 'i', place: 'there' },
+  looks: [],
   at: '2027-01-01T00:00:00.000Z',
   version: 1,
+}
+export const LOOK: Look = {
+  name: '看忙闲',
+  id: 'abc',
+  tool: 'mcp__agenda',
+  action: 'free-busy',
+  seen: 'd1',
+  fixed: { calendar: 'mine' },
+  asks: [{ field: 'day', says: 'as 2027-01-05', type: 'text', needed: true }],
 }
 export type Posted = Readonly<{
   id: string
@@ -77,6 +95,9 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
   const said: HistoryMessage[] = []
   const opens: ('open' | 'refused' | 'unknown')[] = []
   const told = new Map<string, Owed>()
+  /** What the services were asked, and what the next one answers. */
+  const lookedUp: Readonly<{ tool: string; action: string; seen: string; args: unknown }>[] = []
+  const answers: (ServiceAnswer | Error)[] = []
   const bound = new Set<string>()
   let now = Date.parse('2027-01-01T01:00:00.000Z')
   let marks = 0
@@ -267,6 +288,14 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
         of: () => ({ ...provider, send: step(provider.send) }),
         isOfDeployment: () => true,
       },
+      services: {
+        list: () => Promise.resolve({ kind: 'read', value: [] }),
+        ask(_tenant, { tool, action, seen }, args) {
+          lookedUp.push({ tool, action, seen, args })
+          const answer = answers.shift() ?? { kind: 'answered', text: '{"busy":[]}' }
+          return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer)
+        },
+      },
       person: {
         isThem: (_tenant, { platform, account: who }) =>
           Promise.resolve(
@@ -315,6 +344,8 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
     faults,
     flags,
     told,
+    lookedUp,
+    answers,
     bound,
     archived,
     rooms,

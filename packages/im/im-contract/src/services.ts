@@ -7,6 +7,7 @@ import type {
   PeopleAnswer,
   PeopleFind,
 } from './provider.ts'
+import type { FieldProblem, Plain, PlainJson, Service } from './look.ts'
 import type { NotClear } from './sending.ts'
 import type { Barred } from './step.ts'
 
@@ -22,6 +23,9 @@ export type ImRefusal =
   | Readonly<{ kind: 'answers-nobody' }>
   | Readonly<{ kind: 'drafts-only'; why: DraftsOnly | 'changed' }>
   | Readonly<{ kind: 'platform'; reason: string }>
+  | Readonly<{ kind: 'not-opened'; what: string; opened: readonly string[] }>
+  | Readonly<{ kind: 'unfilled'; problems: readonly FieldProblem[] }>
+  | Readonly<{ kind: 'not-looked-up'; why: 'away' | 'changed' | 'denied' | 'failed' }>
 
 export type ImOutcome<T> =
   | Readonly<{ kind: 'done'; value: T }>
@@ -70,6 +74,20 @@ export type PlatformView = Readonly<{
   hearsUnaddressed: boolean
 }>
 
+export type Asked = Readonly<{
+  session: string
+  what: string
+  given: Readonly<Record<string, Plain>>
+}>
+/** One look as the person is asked about it. */
+export type LookPreview = Readonly<{
+  key: string
+  name: string
+  to: string
+  args: Readonly<Record<string, PlainJson>>
+}>
+export type LookedUp = Readonly<{ name: string; text: string }>
+
 export interface ImExchanges {
   send(tenant: string, said: Said & Readonly<{ target: Target }>): Promise<ImOutcome<SentTo>>
   follow(tenant: string, said: Said & Readonly<{ exchange: string }>): Promise<ImOutcome<SentTo>>
@@ -84,6 +102,9 @@ export interface ImExchanges {
         | Readonly<{ answers: string }>
       ),
   ): Promise<ImOutcome<Preview>>
+  /** Looks up, once, what the brief of the one exchange this conversation answers has opened. */
+  look(tenant: string, asked: Asked): Promise<ImOutcome<LookedUp>>
+  previewLook(tenant: string, asked: Asked): Promise<ImOutcome<LookPreview>>
   takeOver(tenant: string, id: string): Promise<ImOutcome<Exchange>>
   handBack(tenant: string, id: string): Promise<ImOutcome<Exchange>>
   finish(tenant: string, id: string, by: string): Promise<ImOutcome<Exchange>>
@@ -101,8 +122,10 @@ export interface ImExchanges {
     tenant: string,
   ): Promise<ImRead<readonly Readonly<{ session: string; why: DraftsOnly }>[]>>
 }
-export type BriefGiven = Pick<Brief, 'account' | 'whom' | 'name' | 'says' | 'shows'>
+export type BriefGiven = Pick<Brief, 'account' | 'whom' | 'name' | 'says' | 'shows' | 'looks'>
 export interface ImBriefs {
+  /** What can be opened to be looked up: the services the person linked, with what each can do. */
+  services(tenant: string): Promise<ImRead<readonly Service[]>>
   list(tenant: string): Promise<ImRead<readonly Brief[]>>
   /** `changed`: somebody wrote it since it was read at `version`. */
   put(

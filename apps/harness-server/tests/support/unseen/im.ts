@@ -57,6 +57,7 @@ export const imDomain: MakesDomain = async (sessions): Promise<Domain> => {
     ),
     accounts: { inUse: async () => read([ACCOUNT]) },
     providers: { of: () => provider, isOfDeployment: () => true },
+    services: { list: async () => read([]), ask: async () => ({ kind: 'away' }) },
     person: {
       isThem: async () => read(false),
       readsAs: async () => read(null),

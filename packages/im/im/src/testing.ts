@@ -377,6 +377,7 @@ export const imStoreConformance: readonly Case[] = [
         name: 'g',
         says: 'one',
         shows: null,
+        looks: [],
         at: AT,
         version: 0,
       }

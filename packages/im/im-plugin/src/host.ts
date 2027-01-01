@@ -3,6 +3,7 @@ import type { AccessIdentity } from '@omne-harness/access-cordis-contract'
 import type { TenantManagement } from '@omne-harness/assets'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Bindings, Cards } from '@omne-harness/im-cards'
+import type { Services } from '@omne-harness/im'
 import type { HeldAccounts, ImLocalOptions, Timers } from '@omne-harness/im-local'
 import type { NotificationSending, SourceName } from '@omne-harness/notification-contract'
 import type {
@@ -76,6 +77,8 @@ export type ImHost = Readonly<{
   accounts(ctx: Context): HeldAccounts
   /** The assets of a tenant as somebody who acts for it sees them. One that nothing was ever written for holds nothing. */
   assets(ctx: Context): Pick<TenantManagement<unknown>, 'describe'> | undefined
+  /** What the person linked besides, and one call of it in their name. */
+  services(ctx: Context): Services
   bindings(ctx: Context): Bindings
   /** The cards that wait for the person. An answer from there is signed for by the application, and only for whoever is bound at that moment. */
   cards(ctx: Context): Cards

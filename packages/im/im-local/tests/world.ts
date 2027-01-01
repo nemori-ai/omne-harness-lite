@@ -119,6 +119,10 @@ export function createWorld() {
         of: () => (state.placed ? state.provider : undefined),
         isOfDeployment: () => state.ofDeployment,
       },
+      services: {
+        list: () => Promise.resolve({ kind: 'read', value: [] }),
+        ask: () => Promise.resolve({ kind: 'away' }),
+      },
       person: () => ({
         isThem: () => Promise.resolve({ kind: 'read', value: false }),
         readsAs: (_tenant, _account, { text }) =>

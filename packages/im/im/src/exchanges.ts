@@ -17,6 +17,7 @@ import { unseenBy } from './drafts.ts'
 import type { Hearing } from './hearing.ts'
 import type { Register } from './register.ts'
 import { exchangeIn } from './finding.ts'
+import { createLooking } from './looking.ts'
 import { createSpeaking } from './speaking.ts'
 import type { Owed } from './records.ts'
 import type { PageMark } from './store.ts'
@@ -104,6 +105,7 @@ export function createExchanges(
 
   return {
     ...createSpeaking(deps, accounts, sending, hearing),
+    ...createLooking(deps, briefOf),
     handBack,
     takeOver: (tenant: string, id: string) =>
       moves(tenant, id, async () => ({ kind: 'take-over' })),
