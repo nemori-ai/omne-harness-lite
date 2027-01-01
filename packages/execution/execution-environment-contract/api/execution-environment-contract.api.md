@@ -72,18 +72,18 @@
 - `FileKeptRef` · `facilities/files.d.ts`
 - `FileRequest` · `facilities/files.d.ts`
 - `FileRoots` · `files-scope.d.ts`
-- `FileSearchEnd` · `facilities/files.d.ts`
-- `FileSearchHit` · `facilities/files.d.ts`
-- `FileSearchPattern` · `facilities/files.d.ts`
-- `FileSearchPosition` · `facilities/files.d.ts`
-- `FileSearchRejection` · `facilities/files.d.ts`
-- `FileSearchRequest` · `facilities/files.d.ts`
+- `FileSearchEnd` · `facilities/file-search.d.ts`
+- `FileSearchHit` · `facilities/file-search.d.ts`
+- `FileSearchPattern` · `facilities/file-search.d.ts`
+- `FileSearchPosition` · `facilities/file-search.d.ts`
+- `FileSearchRejection` · `facilities/file-search.d.ts`
+- `FileSearchRequest` · `facilities/file-search.d.ts`
 - `FileSetAside` · `facilities/files.d.ts`
 - `FileSetAsideAt` · `facilities/files.d.ts`
 - `FileSetAsideFull` · `facilities/files.d.ts`
 - `FileSetAsideRoom` · `facilities/files.d.ts`
-- `FileSkipReason` · `facilities/files.d.ts`
-- `FileSkips` · `facilities/files.d.ts`
+- `FileSkipReason` · `facilities/file-search.d.ts`
+- `FileSkips` · `facilities/file-search.d.ts`
 - `FileSystemFacility` · `facilities/files.d.ts`
 - `FileTarget` · `facilities/files.d.ts`
 - `FileUnsettled` · `facilities/files.d.ts`
@@ -191,6 +191,8 @@
 - `TerminalRef` · `facilities/terminal.d.ts`
 - `TerminalRetention` · `facilities/terminal.d.ts`
 - `TerminalRetentionOperation` · `facilities/terminal.d.ts`
+- `TextOfFile` · `facilities/text-of-file.d.ts`
+- `TextOfFileAnswer` · `facilities/text-of-file.d.ts`
 - `UnknownAcquisition` · `lease.d.ts`
 - `UnsupportedRecovery` · `environment.d.ts`
 - `WindowsPathRefusal` · `files-scope.d.ts`
@@ -226,7 +228,7 @@
 - `judgeRequirement` · `judge.d.ts`
 - `managedResourceSchema` · `operation-schemas.d.ts`
 - `matchProviders` · `judge.d.ts`
-- `nameGlob` · `facilities/files.d.ts`
+- `nameGlob` · `facilities/file-search.d.ts`
 - `observeRetainedParamsSchema` · `operation-schemas.d.ts`
 - `observeRetainedResultSchema` · `operation-schemas.d.ts`
 - `operationSchemas` · `operation-schemas.d.ts`
@@ -912,10 +914,78 @@ declare module '../facility.ts' {
 export declare const commandFacility: FacilityDescriptor<'command'>;
 ```
 
+## 声明文件 `facilities/file-search.d.ts`
+
+```ts
+import type { FileInformation, FileRequest, ObjectToken } from './files.ts';
+export type FileSkipReason = 'binary' | 'excluded' | 'ignored' | 'link' | 'longLine' | 'nameNotUtf8' | 'notReadThisTime' | 'otherVolume' | 'outsideScope' | 'rulesUnread' | 'shared' | 'tooLarge' | 'unreadable' | 'unreadableInside';
+export type FileSkips = {
+    readonly why: FileSkipReason;
+    readonly count: number;
+    readonly first: readonly string[];
+};
+export type FileSearchPattern = {
+    readonly by: 'name';
+    readonly glob: string;
+} | {
+    readonly by: 'part';
+    readonly part: string;
+} | {
+    readonly by: 'text';
+    readonly text: string;
+} | {
+    readonly by: 'regex';
+    readonly regex: string;
+};
+export declare function nameGlob(partOrGlob: string): string;
+export type FileSearchPosition = {
+    readonly path: string;
+    readonly line?: number;
+};
+export type FileSearchRequest<P> = FileRequest<P> & {
+    readonly pattern: FileSearchPattern;
+    readonly ignoreCase?: boolean;
+    readonly recursive: boolean;
+    readonly excludeDirectories?: readonly string[];
+    readonly ignoreFiles?: readonly string[];
+    readonly ignoreAbove?: readonly {
+        readonly start: string;
+        readonly text: string;
+    }[];
+    readonly plainOnly?: true;
+    readonly after?: FileSearchPosition;
+    readonly limit?: number;
+};
+export type FileSearchHit = {
+    readonly path: string;
+    readonly object: ObjectToken;
+    readonly type: FileInformation['type'];
+    readonly line?: {
+        readonly number: number;
+        readonly excerpt: string;
+        readonly readOut?: true;
+    };
+};
+export type FileSearchEnd = {
+    readonly kind: 'complete';
+} | {
+    readonly kind: 'more';
+    readonly after: FileSearchPosition;
+    readonly stopped: 'hits' | 'entries' | 'time';
+};
+export type FileSearchRejection = {
+    readonly kind: 'rejected';
+    readonly requestId: string;
+    readonly reason: 'invalidInput';
+    readonly pattern: 'invalid' | 'tooLarge';
+};
+```
+
 ## 声明文件 `facilities/files.d.ts`
 
 ```ts
 import { type FacilityDescriptor, type FacilityRequest, type FacilityResult } from '../facility.ts';
+import type { FileSkips, FileSearchRequest, FileSearchHit, FileSearchEnd, FileSearchRejection } from './file-search.ts';
 export type ObjectToken = {
     readonly token: string;
 };
@@ -1031,65 +1101,6 @@ export type FileBatchRecognition = {
     readonly published: readonly string[];
     readonly matchingPrepared: readonly string[];
     readonly conflicting: readonly string[];
-};
-export type FileSkipReason = 'binary' | 'excluded' | 'ignored' | 'link' | 'longLine' | 'nameNotUtf8' | 'otherVolume' | 'outsideScope' | 'rulesUnread' | 'shared' | 'tooLarge' | 'unreadable';
-export type FileSkips = {
-    readonly why: FileSkipReason;
-    readonly count: number;
-    readonly first: readonly string[];
-};
-export type FileSearchPattern = {
-    readonly by: 'name';
-    readonly glob: string;
-} | {
-    readonly by: 'part';
-    readonly part: string;
-} | {
-    readonly by: 'text';
-    readonly text: string;
-} | {
-    readonly by: 'regex';
-    readonly regex: string;
-};
-export declare function nameGlob(partOrGlob: string): string;
-export type FileSearchPosition = {
-    readonly path: string;
-    readonly line?: number;
-};
-export type FileSearchRequest<P> = FileRequest<P> & {
-    readonly pattern: FileSearchPattern;
-    readonly ignoreCase?: boolean;
-    readonly recursive: boolean;
-    readonly excludeDirectories?: readonly string[];
-    readonly ignoreFiles?: readonly string[];
-    readonly ignoreAbove?: readonly {
-        readonly start: string;
-        readonly text: string;
-    }[];
-    readonly after?: FileSearchPosition;
-    readonly limit?: number;
-};
-export type FileSearchHit = {
-    readonly path: string;
-    readonly object: ObjectToken;
-    readonly type: FileInformation['type'];
-    readonly line?: {
-        readonly number: number;
-        readonly excerpt: string;
-    };
-};
-export type FileSearchEnd = {
-    readonly kind: 'complete';
-} | {
-    readonly kind: 'more';
-    readonly after: FileSearchPosition;
-    readonly stopped: 'hits' | 'entries' | 'time';
-};
-export type FileSearchRejection = {
-    readonly kind: 'rejected';
-    readonly requestId: string;
-    readonly reason: 'invalidInput';
-    readonly pattern: 'invalid' | 'tooLarge';
 };
 export interface FileSystemFacility<P> {
     read(request: FileRequest<P> & {
@@ -1485,6 +1496,31 @@ declare module '../facility.ts' {
 export declare const terminalFacility: FacilityDescriptor<'terminal'>;
 ```
 
+## 声明文件 `facilities/text-of-file.d.ts`
+
+```ts
+import type { Access } from '../identity.ts';
+export type TextOfFileAnswer = {
+    readonly kind: 'text';
+    readonly text: string;
+} | {
+    readonly kind: 'unknown';
+} | {
+    readonly kind: 'unreadable';
+} | {
+    readonly kind: 'notNow';
+};
+export type TextOfFile<P> = {
+    readonly takes: (name: string) => number | undefined;
+    readonly read: (input: {
+        readonly access: Access<P>;
+        readonly name: string;
+        readonly bytes: Uint8Array;
+        readonly signal: AbortSignal;
+    }) => Promise<TextOfFileAnswer>;
+};
+```
+
 ## 声明文件 `facility.d.ts`
 
 ```ts
@@ -1638,8 +1674,11 @@ export { fileEffects, segmentsBelow, takesWhole, windowsPathSegments } from './f
 export { excludedBelow, excludedRoots, filesScopeKey, scopeRootOf, scopeRoots, scopeStanding, withinScope, } from './scope-standing.ts';
 export type { ScopeStanding } from './scope-standing.ts';
 export type { ExcludedRoot, FileEffect, FileRoots, FilesScope, PathStyle, ScopedFileOperation, WindowsPathRefusal, } from './files-scope.ts';
-export { filesFacility, nameGlob } from './facilities/files.ts';
-export type { ContentCheckedChanges, ExpectedContent, FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileContent, FileBatchCondition, FileBatchEntry, FileContentConflict, FileDigest, FileEntry, FileIdentity, FileInformation, FileKeptRef, FileSetAside, FileSetAsideAt, FileSetAsideFull, FileSetAsideRoom, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRejection, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileUnsettled, FileVersion, FileWriteResult, HandleGeneration, KeptFile, ObjectToken, } from './facilities/files.ts';
+export { filesFacility } from './facilities/files.ts';
+export { nameGlob } from './facilities/file-search.ts';
+export type { ContentCheckedChanges, ExpectedContent, FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileContent, FileBatchCondition, FileBatchEntry, FileContentConflict, FileDigest, FileEntry, FileIdentity, FileInformation, FileKeptRef, FileSetAside, FileSetAsideAt, FileSetAsideFull, FileSetAsideRoom, FileRequest, FileSystemFacility, FileTarget, FileUnsettled, FileVersion, FileWriteResult, HandleGeneration, KeptFile, ObjectToken, } from './facilities/files.ts';
+export type { FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRejection, FileSearchRequest, FileSkipReason, FileSkips, } from './facilities/file-search.ts';
+export type { TextOfFile, TextOfFileAnswer } from './facilities/text-of-file.ts';
 export { commandFacility } from './facilities/command.ts';
 export type { BetweenSegments, CommandFacility, CommandOutcome, ConfinementReport, DeniedAct, CommandRetention, CommandRetentionOperation, Containment, OutputChunk, OutputCount, OutputPolicy, OutputSummary, ProcessHandle, ResidueReport, ResidueStopReason, RetainedOutput, RetainedOutputFrom, RetainedProcessInformation, RetainedProcessRef, RetainedStreamTail, } from './facilities/command.ts';
 export { terminalFacility } from './facilities/terminal.ts';
