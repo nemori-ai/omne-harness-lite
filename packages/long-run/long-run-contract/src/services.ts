@@ -40,7 +40,8 @@ export interface LongRuns extends LongRunPages {
   /** Opens the book of a line. An open one is recalled: it is never opened twice, and nothing closes it. */
   open(
     caller: LongRunCaller,
-    input: At & Readonly<{ call: string | null; asks: readonly Readonly<{ says: string }>[] }>,
+    input: At &
+      Readonly<{ call: string | null; asks: readonly Readonly<{ says: string; holds?: true }>[] }>,
   ): Promise<LongRunOutcome<Done>>
   record(
     caller: LongRunCaller,

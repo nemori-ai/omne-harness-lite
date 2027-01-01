@@ -89,7 +89,7 @@ function Said({
                 <span className="long-run-meta">{each.id.slice(1)}</span>
                 <div>
                   <p>{each.opening ? '开长程之前说的' : (each.says ?? CANNOT_READ)}</p>
-                  {becameOf(each, line.asks).map(landed => (
+                  {becameOf(each, line).map(landed => (
                     <p key={landed} className="long-run-meta">
                       {landed}
                     </p>
@@ -165,8 +165,9 @@ export function LongRunPanel({ driver, asks }: Readonly<{ driver: LineDriver; as
       </div>
     )
   const { open, met, unchecked } = sorted(line)
+  const rules = line.rules ?? []
   const shares = sharesOf(line)
-  const isEmpty = line.asks.length + line.items.length === 0
+  const isEmpty = line.asks.length + line.items.length + rules.length === 0
   return (
     <div className="long-run-panel" {...longRunPanel.props}>
       {read === 'unavailable' ? (
@@ -193,6 +194,21 @@ export function LongRunPanel({ driver, asks }: Readonly<{ driver: LineDriver; as
       {open.length === 0 ? null : (
         <Part title="还差的">
           <Rows asks={open} />
+        </Part>
+      )}
+      {rules.length === 0 ? null : (
+        <Part title="一直要守的">
+          <ul className="long-run-list">
+            {rules.map(({ id, says, was }) => (
+              <li key={id} className="long-run-row">
+                <span className="long-run-mark" />
+                <div>
+                  <p>{says}</p>
+                  {was === null ? null : <p className="long-run-meta">{`原来说的是：${was}`}</p>}
+                </div>
+              </li>
+            ))}
+          </ul>
         </Part>
       )}
       {unchecked.length === 0 ? null : (

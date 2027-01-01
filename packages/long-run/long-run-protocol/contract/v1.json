@@ -1,10 +1,11 @@
 {
   "digests": {
-    "1": "sha256:1cddb29dd549bf19576b1870b2d68f98a4a2192dd4b31d5a64a1017c9dc092cc"
+    "1": "sha256:1cddb29dd549bf19576b1870b2d68f98a4a2192dd4b31d5a64a1017c9dc092cc",
+    "2": "sha256:9574b0a844722211528702819238fddeb1434e2c6efe7b89012f894a084c06ac"
   },
   "major": 1,
   "name": "long-run",
-  "revision": 1,
+  "revision": 2,
   "rules": {
     "observations": {
       "observe-line": {
@@ -449,6 +450,41 @@
                               "agent"
                             ]
                           }
+                        },
+                        "rules": {
+                          "optional": true,
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "id": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "says": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "was": {
+                                  "rule": {
+                                    "kind": "one-of",
+                                    "rules": [
+                                      {
+                                        "kind": "string"
+                                      },
+                                      {
+                                        "kind": "null"
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array"
+                          },
+                          "since": 2
                         },
                         "told": {
                           "rule": {

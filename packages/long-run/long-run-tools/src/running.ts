@@ -84,6 +84,11 @@ const unknown = () => ({ kind: 'unknown' }) as const
 const unread = () => ({ kind: 'basis-unavailable' }) as const
 const at = ({ session, call }: Reached, part = '') => ({ session, operation: `${call}${part}` })
 
+type New = Readonly<{ asks?: readonly string[] | undefined; rules?: readonly string[] | undefined }>
+const newOf = ({ asks = [], rules = [] }: New) => [
+  ...asks.map(says => ({ says })),
+  ...rules.map(says => ({ says, holds: true as const })),
+]
 type Plain = Exclude<LongRunArguments, { command: 'help' | 'record' | 'wait' }>
 /** One call is one read or one write. The commands that may ask the person have their own two segments. */
 export async function run(reached: Reached, args: Plain): Promise<Answer> {
@@ -94,7 +99,7 @@ export async function run(reached: Reached, args: Plain): Promise<Answer> {
       return answered('show', shown, value => shownText(value, args.params.asks))
     }
     case 'open': {
-      const asks = args.params.asks.map(says => ({ says }))
+      const asks = newOf(args.params)
       const opened = await longRuns.open(caller, { ...at(reached), call, asks }).catch(unknown)
       return answered('open', opened, (value, recalled) =>
         openedText(value, recalled, reached.now()),
@@ -164,9 +169,10 @@ async function asking(
 
 async function recording(reached: Reached, { params }: ArgumentsOf<'record'>) {
   const { longRuns, caller, reference } = reached
+  const { rules: _rules, ...said } = params
   const recording = {
-    ...params,
-    asks: params.asks?.map(says => ({ says })),
+    ...said,
+    asks: newOf(params),
     changes: params.changes?.map(({ ask, says, looser }) =>
       looser === true ? { ask, says, looser } : { ask, says },
     ),

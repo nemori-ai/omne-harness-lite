@@ -3,15 +3,16 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { segmentOf, type SessionId } from '@omne-harness/session-contract'
 import {
   answersIn,
+  blocksOf,
   describeCall,
-  entriesSince,
+  entriesBackTo,
   type Made,
   type Placed,
 } from '@omne-harness/session-reading'
 import type { LineReads } from './ports.ts'
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
-/** How many pages of the history of one segment one check reads before it says it could not tell. */
+/** How many pages back from the newest entry a cited call is looked for. One further back is not found. */
 export const CITED_PAGE_LIMIT = 64
 const QUALIFIED = /^s([1-9][0-9]*):(.+)$/u
 
@@ -32,6 +33,18 @@ function madeIn(placed: readonly Placed[]): ReadonlyMap<string, Made> {
   return new Map(made)
 }
 
+/** Whether each of these calls was seen both asked for and answered, in the pages told of so far. */
+function seenWhole(names: readonly string[]): (page: readonly Placed[]) => boolean {
+  const seen = { tool_result: new Set<string>(), asked: new Set<string>() }
+  return page => {
+    for (const { segment, entry } of page)
+      for (const { kind, callId } of blocksOf(entry))
+        if (typeof callId === 'string')
+          seen[kind === 'tool_result' ? kind : 'asked'].add(nameOf(segment, callId))
+    return names.every(name => seen.tool_result.has(name) && seen.asked.has(name))
+  }
+}
+
 type Stops = Pick<LineCalls, 'stop'>
 
 /** The calls an agent cites, checked against the history of its line, and the calls that ask the person. */
@@ -44,10 +57,12 @@ export function createLineCalls(reads: LineReads, { stop }: Stops): LineCalls {
       const now = await reads.work.standing(at).catch(() => UNAVAILABLE)
       if (now.kind !== 'work') return UNAVAILABLE
       const from = { tenant: legal.value, session, since }
-      const placed = await entriesSince(reads.doneAfter, from, CITED_PAGE_LIMIT)
-      if (placed === null) return UNAVAILABLE
-      const made = madeIn(placed)
       const own = segmentOf(now.work)
+      const likeliest = refs.flatMap(given => meant(given, own).slice(0, 1))
+      const sawEnough = seenWhole(likeliest)
+      const back = await entriesBackTo(reads.doneBack, from, CITED_PAGE_LIMIT, sawEnough)
+      if (back === null) return UNAVAILABLE
+      const made = madeIn(back.entries)
       const value = refs.flatMap((given): CitedCall[] => {
         const ref = meant(given, own).find(name => made.has(name))
         const call = ref === undefined ? undefined : made.get(ref)

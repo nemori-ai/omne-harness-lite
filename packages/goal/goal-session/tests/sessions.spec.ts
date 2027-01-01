@@ -489,6 +489,38 @@ describe('the tool calls an agent cites', () => {
       value: [{ given: 'call-1', ref: 's1:call-1' }],
     })
   })
+  it('looks from the newest back first: a call that just ran is found however long ago the goal was set', async () => {
+    const { cited, state, asked, askedBack } = world()
+    state.back = [page([result('call-9')], 'b2')]
+    expect(await cited(TENANT, SESSION, ['call-9'], at('7'))).toEqual({
+      kind: 'read',
+      value: [{ given: 'call-9', ref: 's1:call-9' }],
+    })
+    expect([askedBack, asked]).toEqual([[null], []])
+  })
+  it('back from the newest it stops at the goal: a call before it is none, and nothing is read from the other end', async () => {
+    const { cited, state, asked } = world()
+    state.back = [page([result('call-1'), { id: '7' }, result('call-2')], 'b2')]
+    expect(await cited(TENANT, SESSION, ['call-1', 'call-2'], at('7'))).toEqual({
+      kind: 'read',
+      value: [{ given: 'call-2', ref: 's1:call-2' }],
+    })
+    expect(asked).toEqual([])
+  })
+  it('a call further back than it reads from the newest is still found from where the goal was set', async () => {
+    const { cited, state, asked, askedBack } = world()
+    const far = Array.from({ length: CITED_PAGE_LIMIT - 1 }, () => page([], 'more'))
+    state.back = [page([result('call-9')], 'more'), ...far]
+    state.pages = [page([result('call-1')], 'p2')]
+    expect(await cited(TENANT, SESSION, ['call-1', 'call-9'], at('7'))).toEqual({
+      kind: 'read',
+      value: [
+        { given: 'call-1', ref: 's1:call-1' },
+        { given: 'call-9', ref: 's1:call-9' },
+      ],
+    })
+    expect([askedBack.length, asked.length]).toEqual([CITED_PAGE_LIMIT, 1])
+  })
   it('an id alone means a call of the current segment; an earlier one is meant by its full name', async () => {
     const { cited, state, asked } = world()
     state.work = { kind: 'read', value: work({ segment: { ordinal: 2, from: '40' } } as never) }

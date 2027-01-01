@@ -71,9 +71,12 @@ export function world({ describe = describeRun, reminder, sinceTheLast }: Readin
     asked: { kind: 'read', value: null } as Awaited<ReturnType<SessionCalls['asked']>> | Error,
     where: { kind: 'read', value: null } as PortRead<string | null>,
     pages: [] as PortRead<HistoryPage>[],
+    /** The pages from the newest back; where there is none left, the history cannot be read from that end. */
+    back: [] as PortRead<HistoryPage>[],
   }
   const asked: { after: string | null; cursor: string | null }[] = []
   const read: { tenant: unknown; session: string }[] = []
+  const askedBack: (string | null)[] = []
   let broken = false
   /** The rounds whose opening was asked for. */
   const opens: string[] = []
@@ -137,6 +140,11 @@ export function world({ describe = describeRun, reminder, sinceTheLast }: Readin
         }
       )
     },
+    async resultsBack({ cursor }) {
+      askedBack.push(cursor)
+      if (broken) throw new Error('down')
+      return state.back[askedBack.length - 1] ?? { kind: 'unavailable' }
+    },
     async callsAfter({ after, cursor }) {
       asked.push({ after, cursor })
       if (broken) throw new Error('down')
@@ -159,6 +167,7 @@ export function world({ describe = describeRun, reminder, sinceTheLast }: Readin
     ),
     accepted,
     asked,
+    askedBack,
     read,
     breakHistory: () => void (broken = true),
     opens,

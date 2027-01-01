@@ -5,13 +5,13 @@ import {
   type GoalCalls,
   type PortRead,
 } from '@omne-harness/goal'
-import { tenantCodec } from '@omne-harness/legal-identity'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { segmentOf, type SessionId } from '@omne-harness/session-contract'
 import type { SessionCalls } from './ports.ts'
-import { entriesSince, type Placed } from '@omne-harness/session-reading'
+import { entriesBackTo, entriesSince, type Placed } from '@omne-harness/session-reading'
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
-/** How many pages of the history of one segment one check reads before it says it could not tell. */
+/** How many pages one check reads from either end of what came after the goal was set before it says it could not tell. */
 export const CITED_PAGE_LIMIT = 64
 
 type Block = Readonly<{ kind?: unknown; callId?: unknown }>
@@ -25,6 +25,30 @@ export function answeredCalls(entries: readonly unknown[]): readonly string[] {
       block.kind === 'tool_result' && typeof block.callId === 'string' ? [block.callId] : [],
     )
   })
+}
+
+const namesIn = (placed: readonly Placed[]): readonly string[] =>
+  placed.flatMap(({ segment, entry }) => answeredCalls([entry]).map(id => callRef(segment, id)))
+
+/** The calls answered after a place, as far as it takes to see these: from the newest back, and where that does not reach, from the place on. */
+async function answered(
+  calls: SessionCalls,
+  from: Readonly<{ tenant: TenantId; session: SessionId; since: string }>,
+  wanted: readonly string[],
+): Promise<ReadonlySet<string> | null> {
+  const all = (names: readonly string[]) => {
+    const seen = new Set<string>()
+    return (page: readonly Placed[]) => {
+      for (const name of namesIn(page)) seen.add(name)
+      return names.every(name => seen.has(name))
+    }
+  }
+  const back = await entriesBackTo(calls.resultsBack, from, CITED_PAGE_LIMIT, all(wanted))
+  const near = new Set(namesIn(back?.entries ?? []))
+  if (back?.whole === true) return near
+  const rest = wanted.filter(name => !near.has(name))
+  const on = await entriesSince(calls.resultsAfter, from, CITED_PAGE_LIMIT, all(rest))
+  return on === null ? null : new Set([...near, ...namesIn(on)])
 }
 
 /** The tool calls an agent cites, checked against the history of its session after the goal was set. */
@@ -41,16 +65,9 @@ export function createGoalCalls(calls: SessionCalls): GoalCalls {
         given,
         meant: callsMeant(given, own).map(({ segment, id }) => callRef(segment, id)),
       }))
-      const real = new Set<string>()
       const likeliest = asked.flatMap(({ meant }) => meant.slice(0, 1))
-      const sawEnough = (page: readonly Placed[]) => {
-        for (const { segment, entry } of page)
-          for (const id of answeredCalls([entry])) real.add(callRef(segment, id))
-        return likeliest.every(ref => real.has(ref))
-      }
-      const from = { ...at, since }
-      if ((await entriesSince(calls.resultsAfter, from, CITED_PAGE_LIMIT, sawEnough)) === null)
-        return UNAVAILABLE
+      const real = await answered(calls, { ...at, since }, likeliest)
+      if (real === null) return UNAVAILABLE
       const value = asked.flatMap(({ given, meant }) => {
         const ref = meant.find(name => real.has(name))
         return ref === undefined ? [] : [{ given, ref }]
