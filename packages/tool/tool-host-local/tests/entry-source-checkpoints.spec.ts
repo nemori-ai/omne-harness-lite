@@ -288,3 +288,48 @@ describe('a source that has not listed for the asker since the process started (
     })
   })
 })
+
+describe('TL-81 a source replaced under one name while a call of it waits', () => {
+  const ready = { checkpoint: true, resume: true } as const
+  const fixed = {
+    availability: {
+      kind: 'available',
+      definition: entry.definition,
+      executor: entry.executor,
+      layer: { kind: 'tenant', tenant: tenantA },
+    },
+    command: 'run',
+  } as FixedToolRequest
+
+  function point(first: Source) {
+    const at: { now: Source | null } = { now: first }
+    const registry = createLocalEntrySources<string, unknown, ContentBlock>({
+      sources: () => (at.now === null ? [] : [at.now]),
+      hold: () => () => undefined,
+      codec: createToolMessageResultCodec(4096) as never,
+    }).registry(fiberedRegistry(null).registry)
+    return { at, resuming: () => registry.selectAndPin(asA, fixed, call, true), registry }
+  }
+
+  async function resumed(found: ReturnType<ReturnType<typeof point>['resuming']>) {
+    const registration = readToolRegistration(unbox(found).loaded.implementation)
+    const slot = registration?.kind === 'commands' ? registration.operations[0]?.[1] : undefined
+    const context: ToolSegmentContext = {
+      signal: new AbortController().signal,
+      emit: async () => succeed({ sequence: '1', kind: 'local' }),
+    }
+    noteCallFacts(context, { ...asA, call, program: false })
+    const response: ToolDecision<unknown> = { kind: 'answer', value: 'Tuesday' }
+    await slot?.segments?.resume({ checkpoint: SUSPENDED.state, response }, undefined, context)
+  }
+
+  it('one whose tool is not as it was let through with gets nothing, though a first start would still find it', () => {
+    const { definition } = entry
+    if (definition.kind !== 'commands') throw new Error('commands')
+    const commands = definition.commands.map(each => ({ ...each, consequence: 'grave' as const }))
+    const graver = { ...entry, definition: { ...definition, commands } }
+    const { resuming, registry } = point({ ...source(ready), select: () => graver })
+    expect(resuming()).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(registry.selectAndPin(asA, fixed, call)).toHaveProperty('ok')
+  })
+})

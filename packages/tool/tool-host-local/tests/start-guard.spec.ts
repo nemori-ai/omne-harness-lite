@@ -3,8 +3,7 @@ import type { AccessVerdict } from '@omne-harness/tool'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import {
   createLocalStartGuard,
-  TARGET_CHANGED,
-  TARGET_GONE,
+  lostReason,
   type StartCoordinatorAccess,
 } from '@omne-harness/tool-host-local'
 import { callId, principalA, request, tenantA, type Principal } from './coordinator-values.ts'
@@ -63,8 +62,9 @@ describe('start guard', () => {
   })
 
   it.each([
-    [TARGET_CHANGED, { of: 'changed-tool' }],
-    [TARGET_GONE, { of: 'gone-tool' }],
+    [lostReason('reach'), { of: 'reach' }],
+    [lostReason('owner'), { of: 'owner' }],
+    ['target-toString', {}],
     ['target-not-included', {}],
   ])(
     'a target denied as %s is refused, and only what is known of the tool is said',

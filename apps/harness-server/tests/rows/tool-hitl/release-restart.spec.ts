@@ -341,7 +341,7 @@ describe('a waiting Ask whose tool is another version after the restart', () => 
           const told = (await historyOf(world, session)).filter(e => e.kind === 'message.tool')
           expect(told).toHaveLength(1)
           const text = JSON.stringify(told)
-          expect(text).toContain('its tool was replaced by another version')
+          expect(text).toContain('its tool was replaced by a version that has another effect')
           expect(text).toContain('Nobody turned it down or stopped it.')
           expect(text).toContain('The answer it waited for had arrived, but it was not used.')
           expect(text).toContain('Make the call again')

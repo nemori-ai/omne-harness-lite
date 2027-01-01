@@ -6,6 +6,7 @@ import {
   parseEndpointBody,
   type EndpointDefinition,
   type EndpointRef,
+  type SettingValue,
 } from '@omne-harness/mcp-contract'
 import type { AdoptionView } from '@omne-harness/mcp-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -33,6 +34,7 @@ export function placedOf(holding: string): Readonly<{ plugin: string; key: strin
 export function governanceOfEndpoint(
   ref: EndpointRef,
   definition: Pick<EndpointDefinition, 'gates'>,
+  target: SettingValue<string>,
 ): EndpointGovernance {
   const placed = placedOf(ref.holding)
   const idOf = (gate: string) =>
@@ -42,6 +44,7 @@ export function governanceOfEndpoint(
       placed === undefined
         ? { category: MCP_CATEGORY, name: ref.name }
         : { category: PLUGIN_CATEGORY, name: placed.plugin },
+    server: target.kind === 'value' ? target.value : null,
     gates: governedGatesOf(definition).map(({ id, title, default: asked, ceiling }) => ({
       id: idOf(id),
       title: placed === undefined ? title : `${placed.key}：${title}`,
@@ -64,7 +67,7 @@ export const endpointGovernance =
     const definition = parseEndpointBody(adopted.ok.body, ref.name)
     return 'failure' in definition
       ? fail('unknown')
-      : succeed(governanceOfEndpoint(ref, definition.ok))
+      : succeed(governanceOfEndpoint(ref, definition.ok, adopted.ok.settings.target))
   }
 
 /** Where a settings item of a plugin the tenant holds is kept: its settings are the plugin category's, under its name. */

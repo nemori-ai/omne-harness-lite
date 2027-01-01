@@ -1,7 +1,7 @@
 import type { AccessVerdict, StartVerdict, ToolStartGuard } from '@omne-harness/tool'
 import type { StartCoordinatorAccess } from './start-coordinator.ts'
 import { z } from 'zod'
-import { TARGET_CHANGED, TARGET_GONE } from './command-standing.ts'
+import { lostIn } from './command-standing.ts'
 import type { ToolTargetAvailability } from './ledger-guards.ts'
 
 type Refused = Extract<StartVerdict, { kind: 'refused' }>
@@ -33,9 +33,9 @@ export async function qualifyTargetAvailability<P>(
     : { kind: 'unavailable', diagnostic: 'target availability unavailable' }
 }
 
-const OF_THE_TARGET: Readonly<Record<string, Pick<Refused, 'of'>>> = {
-  [TARGET_CHANGED]: { of: 'changed-tool' },
-  [TARGET_GONE]: { of: 'gone-tool' },
+const refusedTarget = (reason: string): Refused => {
+  const of = lostIn(reason)
+  return { kind: 'refused', reason, ...(of === undefined ? {} : { of }) }
 }
 
 export function createLocalStartGuard<P>(input: LocalStartGuardInput<P>): ToolStartGuard<P> {
@@ -60,9 +60,7 @@ export function createLocalStartGuard<P>(input: LocalStartGuardInput<P>): ToolSt
           call,
           request,
         })
-        return target.kind === 'denied'
-          ? { kind: 'refused', reason: target.reason, ...OF_THE_TARGET[target.reason] }
-          : target
+        return target.kind === 'denied' ? refusedTarget(target.reason) : target
       }
       if (verdict.kind === 'denied')
         return { kind: 'refused', reason: 'qualification-denied', of: 'principal' }

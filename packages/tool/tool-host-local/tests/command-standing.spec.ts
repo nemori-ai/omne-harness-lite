@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
-import type { ToolCommandDeclaration, ToolDefinition } from '@omne-harness/tool-contract'
-import { commandStanding, type OfferedTool } from '@omne-harness/tool-host-local'
+import type { ToolCommandDeclaration, ToolDefinition, ToolGate } from '@omne-harness/tool-contract'
+import {
+  commandStanding,
+  type OfferedTool,
+  type StandingSince,
+} from '@omne-harness/tool-host-local'
 import { loadedFor, authorityFor, officialLayer } from './binding-values.ts'
 import { adoption } from './coordinator-values.ts'
 
@@ -75,45 +79,76 @@ describe('the command a call was accepted for, in the tool as it is offered now'
       ],
     ],
     ['programs may call it now', [book(FIELDS, { program: { kind: 'open', unless: [] } })]],
-    [
-      'its card shows more of it',
-      [book(FIELDS, { release: { gate: 'invoke', detail: { kind: 'desk@1', schema: json({}) } } })],
-    ],
     ['it says outright that it is not read-only', [book(FIELDS, { readOnly: false })]],
   ])('stands where %s', (_what, commands) => {
     expect(standing(offering('next', commands))).toBe('stands')
   })
 
-  it.each<[string, readonly ToolCommandDeclaration[]]>([
+  it.each<[string, StandingSince, readonly ToolCommandDeclaration[]]>([
     [
       'takes one parameter of another type',
+      'parameters',
       [book({ ...FIELDS, properties: { ...FIELDS.properties, title: { type: 'number' } } })],
     ],
     // A parameter called `title` is no words about the schema.
     [
       'lost a parameter',
+      'parameters',
       [book({ ...FIELDS, properties: { floor: FIELDS.properties.floor }, required: ['floor'] })],
     ],
-    ['requires less', [book({ ...FIELDS, required: ['title'] })]],
-    ['reads its parameters itself', [book(FIELDS, { parameters: { kind: 'executor-owned' } })]],
-    ['is under another gate', [book(FIELDS, { release: { gate: 'spend' } })]],
-    ['is under no gate of its own', [{ ...book(FIELDS), release: { gate: null } }]],
-    ['only reads now', [book(FIELDS, { readOnly: true })]],
-    ['has a lasting effect now', [book(FIELDS, { consequence: 'lasting' })]],
-  ])('changed where it %s', (_what, commands) => {
-    expect(standing(offering('next', commands))).toBe('changed')
+    ['requires less', 'parameters', [book({ ...FIELDS, required: ['title'] })]],
+    [
+      'reads its parameters itself',
+      'parameters',
+      [book(FIELDS, { parameters: { kind: 'executor-owned' } })],
+    ],
+    ['is under another gate', 'gate', [book(FIELDS, { release: { gate: 'spend' } })]],
+    ['is under no gate of its own', 'gate', [{ ...book(FIELDS), release: { gate: null } }]],
+    ['only reads now', 'effect', [book(FIELDS, { readOnly: true })]],
+    ['has a lasting effect now', 'effect', [book(FIELDS, { consequence: 'lasting' })]],
+    [
+      'shows more of itself on its card',
+      'gate',
+      [book(FIELDS, { release: { gate: 'invoke', detail: { kind: 'desk@1', schema: json({}) } } })],
+    ],
+  ])('does not where it %s', (_what, lost, commands) => {
+    expect(standing(offering('next', commands))).toBe(lost)
+  })
+
+  it.each([
+    ['is called otherwise', { title: 'Book and pay' }, 'gate'],
+    ['starts at another value', { default: 'auto' }, 'gate'],
+    ['may not be passed any more', { ceiling: 'ask' }, 'gate'],
+  ] as const)(
+    'does not where its gate %s, and the gate of another command counts for nothing',
+    (_what, now, lost) => {
+      const gate = { id: 'invoke', title: 'Book', default: 'ask' } as const
+      const under = (gates: readonly ToolGate[]): OfferedTool => {
+        const { definition, executor } = offering('gated', AS_IT_WAS)
+        return { executor, definition: { ...definition, gates } as ToolDefinition }
+      }
+      const other = { id: 'pay', title: 'Pay', default: 'ask' } as const
+      const since = (gates: readonly ToolGate[]) =>
+        commandStanding(under([gate, other]), under(gates), 'book')
+      expect(since([{ ...gate, ...now }, other])).toBe(lost)
+      expect(since([gate, { ...other, ...now }])).toBe('stands')
+    },
+  )
+
+  it('does not where its environment is another', () => {
+    const { definition, executor } = offering('next', AS_IT_WAS)
+    const environment = { adoption: adoption('needs'), value: json({ network: true }) }
+    const needing = { ...definition.declarations, environment } as never
+    const now = { executor, definition: { ...definition, declarations: needing } }
+    expect(standing(now)).toBe('reach')
   })
 
   it('is gone where the tool is offered without it', () => {
     expect(standing(offering('next', [{ ...base, name: 'wipe' }]))).toBe('gone')
   })
 
-  it('is changed under another executor, even where every word of the tool is the same', () => {
-    expect(standing(offering('first', AS_IT_WAS, adoption('another')))).toBe('changed')
-  })
-
-  it('is not looked into where the tool is the one it was accepted in', () => {
-    expect(standing(offering('first', []))).toBe('stands')
+  it('does not under another executor, even where every word of the tool is the same', () => {
+    expect(standing(offering('first', AS_IT_WAS, adoption('another')))).toBe('executor')
   })
 
   it('is the tool itself where it has no commands, and then only its own terms count', () => {
@@ -125,8 +160,9 @@ describe('the command a call was accepted for, in the tool as it is offered now'
     const against = (now: ToolDefinition) =>
       commandStanding(then, { executor, definition: now }, null)
     expect(against({ ...next, description: 'In other words.' })).toBe('stands')
-    expect(against({ ...next, consequence: 'grave' })).toBe('changed')
-    expect(against({ ...next, readOnly: true })).toBe('changed')
+    expect(against({ ...next, consequence: 'grave' })).toBe('effect')
+    expect(against({ ...next, readOnly: true })).toBe('effect')
+    expect(against({ ...next, connects: ['api.example'] })).toBe('reach')
     expect(against(offering('next', [book(FIELDS)]).definition)).toBe('gone')
   })
 })

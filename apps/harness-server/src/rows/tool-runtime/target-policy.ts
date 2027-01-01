@@ -3,16 +3,15 @@ import type { ToolLedgerStore, ToolSourceGuard } from '@omne-harness/tool'
 import { canonicalDigest, type AccessVerdict, type CallRecord } from '@omne-harness/tool'
 import { fail } from '@omne-harness/operation-result'
 import type { Adoption, FixedToolRequest } from '@omne-harness/tool-contract'
-import { fixedRequestReference, type ToolSourceEntry } from '@omne-harness/tool-contract/provider'
+import { fixedRequestReference } from '@omne-harness/tool-contract/provider'
 import {
   commandStanding,
+  lostReason,
   SOURCE_ENTRY_SETTINGS,
-  TARGET_CHANGED,
-  TARGET_GONE,
   TOOL_FORWARDING_OWNER,
   TOOL_PROGRAM_OWNER,
-  type CommandStanding,
   type LocalToolCatalogView,
+  type StandingSince,
   type ToolTargetAvailability,
 } from '@omne-harness/tool-host-local'
 import type { SourcedEntries } from '../../entry/tool-entry-sources.ts'
@@ -91,7 +90,7 @@ export function currentTargetResidency(
 
 type Target = Parameters<ToolTargetAvailability<unknown>['qualify']>[0]
 type Accepted = Extract<Target['request']['availability'], { kind: 'available' }>
-type Judged = CommandStanding | 'unread'
+type Judged = StandingSince | 'unread'
 type Waited = Readonly<{
   view(): TargetView | undefined
   sourced(): SourcedEntries
@@ -103,19 +102,18 @@ type Waited = Readonly<{
 const sameAdoption = (left: Adoption, right: Adoption): boolean =>
   canonicalDigest(left) === canonicalDigest(right)
 
-/** A source may not have listed since the service started, or have listed while something it reads was away: only what it says when asked now ends a call. */
+/** What a source listed before may be of another time, and the answer of a person is at stake: only what it says when asked now lets a call go on or ends it. */
 async function inSource(
-  { sourced: sourcedNow, mayStillCome }: Waited,
+  { sourced, mayStillCome }: Waited,
   { request, ...asker }: Target,
   accepted: Accepted,
 ): Promise<Judged> {
-  const sourced = sourcedNow()
   const { name } = accepted.definition
-  const standingIn = (entry: ToolSourceEntry) => commandStanding(accepted, entry, request.command)
-  const known = sourced.entry(asker, name)
-  if (known !== undefined && standingIn(known) === 'stands') return 'stands'
-  const seen = await sourced.look(asker, name)
-  if (seen.kind === 'listed') return standingIn(seen.entry)
+  const seen = await sourced().look(asker, name)
+  if (seen.kind === 'listed') {
+    const standing = commandStanding(accepted, seen.entry, request.command)
+    return standing === 'executor' ? 'owner' : standing
+  }
   if (seen.kind === 'unread') return 'unread'
   return (await mayStillCome(asker.tenant, name)) ? 'unread' : 'gone'
 }
@@ -132,7 +130,7 @@ function inRelease(
   const shipped = release.manifest.entries.find(({ asset }) => asset.name === name)
   if (shipped === undefined) return 'gone'
   const { executor } = shipped.module
-  if (!sameAdoption(executor, accepted.executor)) return 'changed'
+  if (!sameAdoption(executor, accepted.executor)) return 'executor'
   if (sameAdoption(shipped.asset.adoption, adoption)) return 'stands'
   const definition = entries.find(
     ({ key }) => key.layer.kind === 'official' && key.asset.name === name,
@@ -165,7 +163,7 @@ function standingTarget(waited: Waited): ToolTargetAvailability<unknown> {
         return read.failure.kind === 'denied'
           ? { kind: 'denied', reason: read.failure.action }
           : { kind: 'unavailable', diagnostic: 'What the session may call cannot be read.' }
-      return VERDICTS[await judged(input, read.ok.entries)]
+      return verdictOf(await judged(input, read.ok.entries))
     },
   }
 }
@@ -176,14 +174,11 @@ const NO_VIEW = fail({
   diagnostic: 'The current target view is absent.',
 } as const)
 
-const VERDICTS: Readonly<Record<Judged, AccessVerdict>> = {
-  stands: { kind: 'allowed' },
-  changed: { kind: 'denied', reason: TARGET_CHANGED },
-  gone: { kind: 'denied', reason: TARGET_GONE },
-  unread: {
-    kind: 'unavailable',
-    diagnostic: 'It cannot be told yet whether the command of the call is still offered.',
-  },
+function verdictOf(judged: Judged): AccessVerdict {
+  if (judged === 'stands') return { kind: 'allowed' }
+  if (judged !== 'unread') return { kind: 'denied', reason: lostReason(judged) }
+  const diagnostic = 'It cannot be told yet whether the command of the call is still offered.'
+  return { kind: 'unavailable', diagnostic }
 }
 
 const hasWaited = ({ state, start }: CallRecord): boolean =>

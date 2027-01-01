@@ -225,8 +225,13 @@ describe('a run after a wait, refused before its start is recorded', () => {
   })
 
   it.each([
-    ['changed-tool', 'its tool was replaced by another version, in which what it asked for is not'],
-    ['gone-tool', 'what it asked for stopped being offered here'],
+    ['gone', 'what it asked for stopped being offered here'],
+    ['owner', 'its tool came to belong to another plugin or service'],
+    ['executor', 'its tool was replaced by a version that runs other code'],
+    ['parameters', 'its tool was replaced by a version that takes other parameters'],
+    ['effect', 'its tool was replaced by a version that has another effect'],
+    ['gate', 'its tool was replaced by a version that is let through another way'],
+    ['reach', 'its tool was replaced by a version that declares another effect'],
     ['principal', 'the one who made it lost the right to do so'],
   ] as const)('says of a refusal by the %s what came while it waited', async (refusedOf, words) => {
     const refused = new Set<string>()
@@ -234,7 +239,11 @@ describe('a run after a wait, refused before its start is recorded', () => {
     refused.add('c1')
     await built.answered()
     await expectRefusedAfterWait(built, `after its wait: while it waited, ${words}`)
-    expect(await textOf(built)).not.toContain('no longer permitted')
+    const text = await textOf(built)
+    expect(text).not.toContain('no longer permitted')
+    expect(text.includes('A new call is judged by the tool as it is now')).toBe(
+      refusedOf !== 'principal',
+    )
   })
 
   it.each(REFUSED_FOR_GOOD)(

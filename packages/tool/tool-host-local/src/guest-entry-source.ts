@@ -2,6 +2,7 @@ import { GuestCallEnded } from '@omne-harness/execution-environment-contract'
 import { judgeContentBlock } from '@omne-harness/content-block'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'
+import { canonicalDigest } from '@omne-harness/tool'
 import type {
   Adoption,
   ToolCommandDeclaration,
@@ -86,16 +87,14 @@ const textBody = describedAdoption({
   revision: '1',
   encoding: 'UTF-8',
 })
-const declarations = describedAdoption({ owner: OWNER, name: 'guest-tool', revision: '1' })
+const DECLARATIONS = { owner: OWNER, name: 'guest-tool', revision: '2' } as const
 export const isGuestTool = (definition: Pick<ToolDefinition, 'declarations'>): boolean => {
   const { owner, name } = definition.declarations.adoption
-  return owner === declarations.owner && name === declarations.name
+  return owner === DECLARATIONS.owner && name === DECLARATIONS.name
 }
-export const guestToolExecutor: Adoption = describedAdoption({
-  owner: OWNER,
-  name: 'guest-tool-executor',
-  revision: '1',
-})
+/** The code of each plugin is an executor of its own: a call fixed with one never runs in another, whatever name it is under. */
+export const guestToolExecutorOf = (plugin: string): Adoption =>
+  describedAdoption({ owner: OWNER, name: 'guest-tool-executor', revision: '2', plugin })
 
 type GuestCall = Readonly<{ ports: Readonly<Record<string, unknown>> }> &
   Readonly<Record<string, unknown>>
@@ -122,6 +121,12 @@ export type GuestTool = Readonly<{
 
 export type GuestAsked = Readonly<{ tool: string; command: string; arguments: unknown }>
 
+/** What the version asks for on the server: ports by name, and where it reaches out. */
+type GuestAsks = Readonly<{
+  needs: readonly string[]
+  outbound?: Readonly<{ hosts: readonly string[] }>
+}>
+
 /** What the plugin loader hands a guest form, and the name of the plugin whose code it is. */
 export type GuestEntryContext = Readonly<{
   key: string
@@ -131,6 +136,7 @@ export type GuestEntryContext = Readonly<{
     call?: string,
     asked?: GuestAsked,
   ): Readonly<{ ports: Readonly<Record<string, unknown>>; close(): void }>
+  asks?: GuestAsks
   placed?: (point: string) => readonly Readonly<{ key: string; data: unknown }>[]
   within?: <T>(run: () => T) => T
 }>
@@ -141,6 +147,8 @@ export type GuestEntryShape = Readonly<{
   resultContract: Adoption
   asking?: GuestAsking
   gates?: (context: GuestEntryContext) => ReadonlyMap<string, GuestGate>
+  /** What a port lets the plugin do, as its lender says: with the ports it asks for, this sets what its gate starts at. */
+  portEffect?: (port: string) => string
   products?: () => GuestProducts | undefined
   facts?: (access: GuestCallAccess) => Promise<Readonly<Record<string, string>>>
   mayProgramsCall?: (tenant: TenantId, plugin: string) => Promise<boolean>
@@ -215,14 +223,30 @@ function schemaOf(name: string, params: GuestTool['params']): JsonValue {
   return read.value
 }
 
+/** What of a tool a person lets through and its definition does not spell out: its effect as its author says it, and what the code of its plugin may reach. */
+function declarationsOf(
+  { effect }: GuestTool,
+  { asks }: GuestEntryContext,
+  { portEffect }: GuestEntryShape,
+): Adoption {
+  const needs = [...(asks?.needs ?? [])].sort().map(port => [port, portEffect?.(port) ?? null])
+  const outbound =
+    asks?.outbound === undefined
+      ? null
+      : { ...asks.outbound, hosts: [...asks.outbound.hosts].sort() }
+  return describedAdoption({ ...DECLARATIONS, reach: canonicalDigest({ effect, needs, outbound }) })
+}
+
 function definitionOf(
   name: string,
   tool: GuestTool,
-  plugin: string,
+  context: GuestEntryContext,
   shape: GuestEntryShape,
   gate: ToolGate,
   isOpen: boolean,
 ): ToolDefinition {
+  const { plugin } = context
+  const declarations = declarationsOf(tool, context, shape)
   const switchedOff =
     tool.programmable && !isOpen
       ? ` A program can call it only after a person turns on ${GUEST_TOOL_PROGRAM_CALLS.title} in the settings of this plugin.`
@@ -257,6 +281,7 @@ function definitionOf(
       summary: tool.summary,
       plugin,
       effect: tool.effect,
+      declarations: declarations.digest,
       schema: writeJsonText(schemaOf(name, tool.params)),
       ...(gate.id !== GUEST_TOOL_GATE.id && { gate: gate.id, gateTitle: gate.title }),
       ...(gate.ceiling !== undefined && { gateCeiling: gate.ceiling }),
@@ -403,14 +428,15 @@ function knownOf(
 ): ReadonlyMap<string, Known> {
   const declared = shape.gates?.(context) ?? new Map<string, GuestGate>()
   const known = new Map<string, Known>()
+  const executor = guestToolExecutorOf(context.plugin)
   for (const [short, given] of Object.entries(tools)) {
     const tool = toolOf(short, given)
     const name = `${prefix}${short}`
     const gate = gateOf(name, tool, declared)
     const entryOf = (isOpen: boolean): ToolSourceEntry => ({
       capability: { category: GUEST_TOOL_CATEGORY, name: context.plugin },
-      definition: definitionOf(name, tool, context.plugin, shape, gate, isOpen),
-      executor: guestToolExecutor,
+      definition: definitionOf(name, tool, context, shape, gate, isOpen),
+      executor,
       availability: { kind: 'available' },
     })
     known.set(name, {

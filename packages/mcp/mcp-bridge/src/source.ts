@@ -28,7 +28,7 @@ import {
   commandShapeText,
   endpointTool,
   MCP_SOURCE_PREFIX,
-  mcpActionExecutor,
+  mcpActionExecutorOf,
   type BridgeShape,
   UNDIVIDED,
   type EndpointGates,
@@ -70,7 +70,11 @@ export type McpBridgeDependencies<P> = Readonly<{
 }>
 
 export type EndpointGovernance = EndpointGates &
-  Readonly<{ capability: Readonly<{ category: string; name: string }> }>
+  Readonly<{
+    capability: Readonly<{ category: string; name: string }>
+    /** The address the endpoint is set to; null where it has none that can be used. */
+    server: string | null
+  }>
 
 type Row =
   | Readonly<{ kind: 'none' }>
@@ -241,6 +245,7 @@ async function governanceOf<P>(
   if (deps.governedBy === undefined)
     return succeed({
       capability: { category: mcpEndpointGates.category, name: ref.name },
+      server: null,
       ...UNDIVIDED,
     })
   try {
@@ -254,12 +259,12 @@ function rowContent(
   ref: EndpointRef,
   actions: readonly KnownAction[],
   open: boolean,
-  { capability, gates, gateOf }: EndpointGovernance,
+  { capability, server, gates, gateOf }: EndpointGovernance,
 ): string {
   return [
     ref.name,
     String(open),
-    JSON.stringify([capability, gates]),
+    JSON.stringify([capability, ref.holding, server, gates]),
     ...actions.flatMap(action => [...contentOf(action), gateOf(action.name)]),
   ].join('\n')
 }
@@ -290,7 +295,7 @@ export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntr
     return {
       capability: governance.capability,
       definition: made.ok.definition,
-      executor: mcpActionExecutor,
+      executor: mcpActionExecutorOf({ ...governance, holding: ref.holding }),
       availability:
         down?.availability.kind === 'unavailable'
           ? { kind: 'known-unavailable', reason: unavailableText(down.availability.reason) }

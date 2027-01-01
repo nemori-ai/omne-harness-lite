@@ -5,18 +5,27 @@ import type { StartVerdict, ToolStartGuard } from './ledger-guards.ts'
 type Refused = Extract<StartVerdict, { kind: 'refused' }>
 type Asking<P> = Omit<Parameters<ToolStartGuard<P>['qualifyStart']>[0], 'request'>
 
+const AGAIN = '. A new call is judged by the tool as it is now'
+const REPLACED = 'its tool was replaced by a version'
 const IN_THE_WAY: Readonly<Record<NonNullable<Refused['of']>, string>> = {
-  'changed-tool':
-    'while it waited, its tool was replaced by another version, in which what it asked for is not the same',
-  'gone-tool': 'while it waited, what it asked for stopped being offered here',
-  principal: 'while it waited, the one who made it lost the right to do so',
+  principal: 'the one who made it lost the right to do so',
+  gone: 'what it asked for stopped being offered here',
+  owner:
+    'its tool came to belong to another plugin or service than the one that is owed the answer',
+  executor: `${REPLACED} that runs other code`,
+  parameters: `${REPLACED} that takes other parameters`,
+  effect: `${REPLACED} that has another effect`,
+  gate: `${REPLACED} that is let through another way`,
+  reach: `${REPLACED} that declares another effect, or other things it may reach`,
 }
 
 const WORDS: Readonly<Record<'start' | 'resume', (refused: Refused) => string>> = {
   start: ({ reason }) => `the start is not permitted now: ${reason}`,
   // The call was permitted to start once: what stands in its way came while it waited.
   resume: ({ reason, of }) =>
-    of === undefined ? `it is not permitted any more (${reason})` : IN_THE_WAY[of],
+    of === undefined
+      ? `it is not permitted any more (${reason})`
+      : `while it waited, ${IN_THE_WAY[of]}${of === 'principal' ? '' : AGAIN}`,
 }
 
 const unanswered = (diagnostic: string): Outcome<never, ToolFailure> =>

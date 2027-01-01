@@ -5,7 +5,7 @@ import { defineSchema, jsonSchemaDefinition } from '@omne-harness/schema-provide
 import { canonicalDigest, resultWithData } from '@omne-harness/tool'
 import type {
   Access,
-  Adoption,
+  FixedToolRequest,
   ParameterContract,
   ToolCallId,
   ToolCommandDeclaration,
@@ -44,6 +44,7 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import { argumentsReader } from '@omne-harness/tool-definitions/authoring'
 import type { LocalToolBindingRegistry, ToolBindingPin, ToolListing } from './bindings.ts'
+import { commandStanding, type OfferedTool } from './command-standing.ts'
 
 export type SourcedCatalogEntries = Readonly<{
   live: readonly ToolListing[]
@@ -442,8 +443,8 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
   // it names can still be sent is for the source to judge before it sends.
   function selected(
     access: Access<P>,
-    definition: ToolDefinition,
-    executor: Adoption,
+    { definition, executor }: OfferedTool,
+    resumed?: Pick<FixedToolRequest, 'command'>,
   ): Outcome<Readonly<{ source: Source; loaded: Loaded }>, string> {
     const source = sourceOf(input.sources(access), definition.name)
     if (source === undefined) return fail('the entry source is not in service')
@@ -461,6 +462,8 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
       return fail('the source entry is not available now')
     if (canonicalDigest(entry.executor) !== canonicalDigest(executor))
       return fail('the source entry has another executor than the one the call was fixed with')
+    if (resumed && commandStanding({ definition, executor }, entry, resumed.command) !== 'stands')
+      return fail('the source entry is not as the call that waited was let through with')
     const loaded = loadedOf(access, source, { ...entry, definition })
     return 'failure' in loaded ? loaded : succeed({ source, loaded: loaded.ok })
   }
@@ -501,7 +504,7 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
           const { definition } = availability
           if (sourceOf(input.sources(access), definition.name) === undefined)
             return base.peek(access, availability)
-          const found = selected(access, definition, availability.executor)
+          const found = selected(access, availability)
           return 'failure' in found ? unavailable(found.failure) : succeed(found.ok.loaded)
         },
         selectAndPin: (access, request, call, isResuming) => {
@@ -510,15 +513,15 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
           if (sourceOf(input.sources(access), definition.name) === undefined)
             return base.selectAndPin(access, request, call, isResuming)
           if (availability.kind !== 'available') return unavailable('the fixed tool is unavailable')
-          const { executor } = availability
-          const found = selected(access, definition, executor)
+          const resumed = isResuming === true ? request : undefined
+          const found = selected(access, availability, resumed)
           if ('failure' in found) return unavailable(found.failure)
           const { source, loaded } = found.ok
           return succeed({
             loaded,
             pin: pinOf(source.prefix),
             repin: again => {
-              const current = selected(again, definition, executor)
+              const current = selected(again, availability)
               return 'failure' in current || current.ok.source !== source
                 ? unavailable('original source entry is absent')
                 : succeed(pinOf(source.prefix))

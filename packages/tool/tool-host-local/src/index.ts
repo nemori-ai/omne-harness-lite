@@ -82,10 +82,10 @@ export {
 } from './entry-sources.ts'
 export {
   commandStanding,
-  TARGET_CHANGED,
-  TARGET_GONE,
-  type CommandStanding,
+  lostReason,
   type OfferedTool,
+  type StandingLost,
+  type StandingSince,
 } from './command-standing.ts'
 export { createAbsentToolPorts, type AbsentToolPorts } from './absent-ports.ts'
 export {
@@ -156,7 +156,7 @@ export {
   GUEST_TOOL_GATE,
   GUEST_TOOL_GATES,
   guestEntrySource,
-  guestToolExecutor,
+  guestToolExecutorOf,
   type GuestEntryContext,
   type GuestEntryShape,
   type GuestGate,

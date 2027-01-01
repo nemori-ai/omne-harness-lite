@@ -49,7 +49,9 @@ describe('what the actions of an endpoint are governed by', () => {
     ],
   } as const
   const told = (holding: string, definition: Parameters<typeof governanceOfEndpoint>[1]) => {
-    const { capability, gates, gateOf } = governanceOfEndpoint(refOf('docs', holding), definition)
+    const { capability, gates, gateOf } = governanceOfEndpoint(refOf('docs', holding), definition, {
+      kind: 'absent',
+    })
     return { capability, gates, menu: gateOf('menu'), later: gateOf('added-later') }
   }
 

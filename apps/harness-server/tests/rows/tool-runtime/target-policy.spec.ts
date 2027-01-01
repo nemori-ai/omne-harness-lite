@@ -11,6 +11,7 @@ import {
   SOURCE_ENTRY_SETTINGS,
   TOOL_FORWARDING_OWNER,
   TOOL_PROGRAM_OWNER,
+  type ToolTargetAvailability,
 } from '@omne-harness/tool-host-local'
 import {
   admittedTargetResidency,
@@ -292,6 +293,11 @@ describe('the target of a call that waited', () => {
       kind: 'commands',
       name: NAME,
       adoption: adopted(NAME, `sha256:${version}`),
+      declarations: { adoption: adopted('declarations', 'sha256:declared'), environment: null },
+      gates: [
+        { id: 'invoke', title: 'Draw', default: 'ask' },
+        { id: 'spend', title: 'Pay', default: 'ask' },
+      ],
       commands,
     },
   })
@@ -321,19 +327,17 @@ describe('the target of a call that waited', () => {
     mayStillCome: async () => false,
     release: () => ({ kind: 'unavailable' }) as never,
   }
+  /** A source that listed `last` at some time, and answers `now` when asked. */
   const inSource = (last: Tool | null, now: Tool | 'absent' | 'unread') => {
-    const asked = { looks: 0 }
     const sourced = {
       owns: () => true,
       entry: () => (last === null ? undefined : entryOf(last)),
-      look: async () => {
-        asked.looks += 1
-        return typeof now === 'string'
+      look: async () =>
+        typeof now === 'string'
           ? { kind: now, why: 'away' }
-          : { kind: 'listed', entry: entryOf(now) }
-      },
+          : { kind: 'listed', entry: entryOf(now) },
     }
-    return { asked, waited: { ...nobody, sourced: () => sourced as unknown as SourcedEntries } }
+    return { ...nobody, sourced: () => sourced as unknown as SourcedEntries }
   }
   const inRelease = (shipped: Tool | 'none' | 'unread', up = true): Waited => {
     const entries =
@@ -353,10 +357,15 @@ describe('the target of a call that waited', () => {
     }
   }
 
+  const AT_FIRST: ToolTargetAvailability<unknown> = {
+    qualify: async () => ({ kind: 'denied', reason: 'as at first' }),
+  }
+  type Given = Readonly<{ owner?: string; facts?: object; atFirst?: typeof AT_FIRST }>
+
   async function judged(
     waited: Waited,
     layer: 'official' | 'tenant' | 'held',
-    { owner = '@omne-harness/agent', facts = SUSPENDED }: { owner?: string; facts?: object } = {},
+    { owner = '@omne-harness/agent', facts = SUSPENDED, atFirst = AT_FIRST }: Given = {},
   ) {
     const w = await forwardWorld()
     try {
@@ -379,19 +388,18 @@ describe('the target of a call that waited', () => {
           records: [{ kind: 'call', call: { ...input, ...facts } }],
         }),
       } as unknown as ToolLedgerStore
-      const atFirst = { qualify: async () => ({ kind: 'denied', reason: 'as at first' }) as const }
       return await admittedTargetResidency(store, atFirst, waited).qualify(input)
     } finally {
       await w.close()
     }
   }
   const SUSPENDED = { state: { phase: 'suspended' }, start: { kind: 'start' } }
-  const CHANGED = { kind: 'denied', reason: 'target-changed' }
-  const GONE = { kind: 'denied', reason: 'target-gone' }
+  const lost = (what: string) => ({ kind: 'denied', reason: `target-${what}` })
+  const GONE = lost('gone')
   const WAITS = expect.objectContaining({ kind: 'unavailable' })
 
   it('is judged as before while the call has not waited, and by its command once it is about to go on', async () => {
-    const { waited } = inSource(V1, V1)
+    const waited = inSource(V1, V1)
     const queued = { state: { phase: 'queued' }, start: null }
     expect(await judged(waited, 'tenant', { facts: queued })).toMatchObject({
       reason: 'as at first',
@@ -403,34 +411,32 @@ describe('the target of a call that waited', () => {
   it.each(['@omne-harness/agent', TOOL_FORWARDING_OWNER, TOOL_PROGRAM_OWNER])(
     'goes on whichever way it was called, now that the tool is called another way: %s',
     async owner => {
-      expect(await judged(inSource(V1, V1).waited, 'tenant', { owner })).toEqual({
+      expect(await judged(inSource(V1, V1), 'tenant', { owner })).toEqual({
         kind: 'allowed',
       })
     },
   )
 
   it.each([
-    ['as it was', V1, V1, { kind: 'allowed' }, 0],
-    ['changed around its command', AROUND, V1, { kind: 'allowed' }, 0],
-    ['not listed yet, and then as it was', null, V1, { kind: 'allowed' }, 1],
-    ['not listed yet, and not to be read now', null, 'unread', WAITS, 1],
-    ['misread once, and as it was when asked again', PARAMETERS, V1, { kind: 'allowed' }, 1],
-    ['misread once, and not to be read now', PARAMETERS, 'unread', WAITS, 1],
-    ['with other parameters', PARAMETERS, PARAMETERS, CHANGED, 1],
-    ['with another effect', EFFECT, EFFECT, CHANGED, 1],
-    ['under another gate', GATE, GATE, CHANGED, 1],
-    ['without the command', WITHOUT, WITHOUT, GONE, 1],
-    ['not listed any more', null, 'absent', GONE, 1],
-  ] as const)('in a source, %s', async (_name, last, now, verdict, looks) => {
-    const { asked, waited } = inSource(last, now)
-    expect(await judged(waited, 'tenant')).toEqual(verdict)
-    expect(asked.looks).toBe(looks)
+    ['as it was', V1, V1, { kind: 'allowed' }],
+    ['changed around its command', V1, AROUND, { kind: 'allowed' }],
+    ['not listed yet, and then as it was', null, V1, { kind: 'allowed' }],
+    ['not listed yet, and not to be read now', null, 'unread', WAITS],
+    ['misread once, and as it was when asked again', PARAMETERS, V1, { kind: 'allowed' }],
+    ['as it was when it was listed, and not to be read now', V1, 'unread', WAITS],
+    ['as it was when it was listed, and of another owner now', V1, REBUILT, lost('owner')],
+    ['with other parameters', V1, PARAMETERS, lost('parameters')],
+    ['with another effect', V1, EFFECT, lost('effect')],
+    ['under another gate', V1, GATE, lost('gate')],
+    ['without the command', V1, WITHOUT, GONE],
+    ['not listed any more', V1, 'absent', GONE],
+  ] as const)('in a source, %s', async (_name, last, now, verdict) => {
+    expect(await judged(inSource(last, now), 'tenant')).toEqual(verdict)
   })
 
   it('in a source that another is still to put it into, waits for that one', async () => {
-    const { waited } = inSource(null, 'absent')
     const coming = {
-      ...waited,
+      ...inSource(null, 'absent'),
       mayStillCome: async (_tenant: unknown, name: string) => name === NAME,
     }
     expect(await judged(coming, 'tenant')).toEqual(WAITS)
@@ -441,13 +447,25 @@ describe('the target of a call that waited', () => {
     ['as it was, its Plugin down', inRelease(V1, false), { kind: 'allowed' }],
     ['built again, its command as it was', inRelease(AROUND), { kind: 'allowed' }],
     ['built again, its Plugin down', inRelease(AROUND, false), WAITS],
-    ['with other parameters', inRelease(PARAMETERS), CHANGED],
-    ['by another author', inRelease(REBUILT), CHANGED],
+    ['with other parameters', inRelease(PARAMETERS), lost('parameters')],
+    ['by another author', inRelease(REBUILT), lost('executor')],
+    ['by another author, its Plugin down', inRelease(REBUILT, false), lost('executor')],
     ['without the command', inRelease(WITHOUT), GONE],
     ['shipped no more', inRelease('none'), GONE],
     ['of a release that cannot be read', inRelease('unread'), WAITS],
   ] as const)('in the release, %s', async (_name, waited, verdict) => {
     expect(await judged(waited, 'official')).toEqual(verdict)
+  })
+
+  it.each([
+    ['of the one it was fixed with', V1, { kind: 'allowed' }],
+    ['of another owner', { ...REBUILT, definition: V1.definition }, lost('of-another-owner')],
+  ] as const)('of a source, at a first start, %s', async (_name, listed, verdict) => {
+    const { view, sourced } = inSource(listed, 'unread')
+    const atFirst = currentTargetResidency(view, sourced)
+    const queued = { state: { phase: 'queued' }, start: null }
+    const given = { owner: TOOL_FORWARDING_OWNER, facts: queued, atFirst }
+    expect(await judged(inSource(listed, 'unread'), 'tenant', given)).toEqual(verdict)
   })
 
   it('held by the tenant waits: no call of one is known to wait, and nothing tells it is gone', async () => {

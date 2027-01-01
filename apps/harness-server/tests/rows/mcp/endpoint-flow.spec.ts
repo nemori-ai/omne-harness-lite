@@ -1313,6 +1313,34 @@ it(
 )
 
 it(
+  'C110 TL-81 the endpoint is set to another address while a call waits for a person: the call ends, and the answer reaches neither peer',
+  { tags: ['slow'], timeout: 600_000 },
+  async () => {
+    const { script } = scripted()
+    const [asker, other] = [await modernPeer([ECHO]), await modernPeer([ECHO])]
+    peers.push(asker, other)
+    const exit = await onReleaseTree(parking(script), tree =>
+      journey(tree, LIMIT_MS, async at => {
+        await asking(tree, asker)
+        const session = await tree.startSession('start: call desk book a')
+        const card = await pendingCard(tree, session, DAY_CARD)
+        await endedRuns(tree, session, 1)
+
+        at(
+          'the same endpoint is at another address, and the person answers the question of the first',
+        )
+        await configured(world(tree), 'desk', 'target', other.target, 'desk-target-other')
+        await answerCard(tree, card, ['--text', 'Tuesday'], 'reply-day')
+        await outcomeCame(tree, session, 'came to belong to another plugin or service')
+        expect([asker.answers, other.answers]).toEqual([[], []])
+        expect(other.asked.get('tools/call')).toBeUndefined()
+      }),
+    )
+    expect(exit).toBe(0)
+  },
+)
+
+it(
   'C301 a peer that offers events has its kinds of events listed with their delivery, in mcp/v1 and the command line; one that offers none is said so',
   { tags: ['slow'], timeout: 600_000 },
   async () => {

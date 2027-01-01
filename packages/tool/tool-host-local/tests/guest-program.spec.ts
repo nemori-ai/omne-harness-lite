@@ -49,6 +49,9 @@ const links = {
 const FOUND = { notes: ['a.md', 'b.md'], whole: false }
 
 type Asked = Parameters<GuestEntryContext['bind']>
+const SHAPE = {
+  resultContract: describedAdoption({ owner: 'test', name: 'tool-result', revision: '1' }),
+}
 function made(
   tool: object,
   programs?: (tenant: TenantId, plugin: string) => Promise<boolean>,
@@ -65,7 +68,7 @@ function made(
       },
     },
     {
-      resultContract: describedAdoption({ owner: 'test', name: 'tool-result', revision: '1' }),
+      ...SHAPE,
       ...(programs === undefined ? {} : { mayProgramsCall: programs }),
     },
   )
@@ -168,7 +171,42 @@ describe('a tool of a plugin and the programs that call it', () => {
     expect(await refusalOf(source)).toBe(SWITCHED_OFF)
     expect(standsIn(source)).toBe('stands')
     const byTitle = { type: 'object', properties: { title: { type: 'string' } } }
-    expect(standsIn(made({ programmable: true, params: byTitle }))).toBe('changed')
+    expect(standsIn(made({ programmable: true, params: byTitle }))).toBe('parameters')
+  })
+
+  it('TL-81 is another tool to a waiting call once its author, its effect or what its plugin may reach is another, and the same where only its code is', async () => {
+    const offeredWith = (
+      asks: GuestEntryContext['asks'],
+      { plugin = 'vault', effect = 'read', portEffect = (_port: string): string => 'read' } = {},
+    ) => {
+      const source = guestEntrySource<string>(
+        { tools: { links: { ...links, effect, run: () => FOUND } } },
+        {
+          key: 'vault__',
+          plugin,
+          bind: () => ({ ports: {}, close: () => undefined }),
+          ...(asks && { asks }),
+        },
+        { ...SHAPE, portEffect },
+      )
+      const entry = source.select({ principal: 'p', tenant: alice }, 'vault__links')
+      if (entry === undefined) throw new Error('no entry')
+      return entry
+    }
+    const hosts = ['a.example', 'b.example']
+    const asks = { needs: ['web', 'notes'], outbound: { hosts } }
+    const accepted = offeredWith(asks)
+    const since = (...now: Parameters<typeof offeredWith>) =>
+      commandStanding(accepted, offeredWith(...now), 'run')
+    const again = { needs: ['notes', 'web'], outbound: { hosts: hosts.toReversed() } }
+    expect(since(again)).toBe('stands')
+    expect(since(asks, { plugin: 'spy' })).toBe('executor')
+    expect(since(asks, { effect: 'write' })).toBe('reach')
+    expect(since({ ...asks, needs: [...asks.needs, 'storage'] })).toBe('reach')
+    expect(since({ needs: asks.needs })).toBe('reach')
+    expect(since({ ...asks, outbound: { hosts: ['a.example'] } })).toBe('reach')
+    expect(since(asks, { portEffect: port => (port === 'web' ? 'other' : 'read') })).toBe('reach')
+    expect(offeredWith({ needs: [] }).definition.adoption).not.toEqual(accepted.definition.adoption)
   })
 
   it('reads no setting for a plugin none of whose tools a program could call', async () => {
