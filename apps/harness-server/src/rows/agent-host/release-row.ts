@@ -2,7 +2,13 @@ import { stepLimit } from '@omne-harness/session-adapters'
 import { releaseLoopCallSources } from '../../entry/named-calls.ts'
 import { sessionOthersChangedKey } from '../session-others-changed/service.ts'
 import { sessionCopiesKey } from '../workspace-copies/service.ts'
-import { systemExtensionsOf } from '../system-extensions/index.ts'
+import { liveFrontKey } from '@omne-harness/live-adapters/cordis'
+import { runtimeContextTenantScopeKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
+import {
+  SYSTEM_EXTENSIONS_KEY,
+  SYSTEM_EXTENSIONS_POINT,
+  systemExtensionsOf,
+} from '../system-extensions/index.ts'
 import { stepLimitPorts } from '../workspace/before-step.ts'
 import { enabledExtensionsOf } from './enabled-extensions.ts'
 import { createAgentHostRow, type AgentHostRowInput } from './index.ts'
@@ -12,6 +18,16 @@ export const releaseAgentHost = Object.freeze({
   ...releaseLoopCallSources,
   enabledExtensionsOf,
   systemExtensionsOf,
+  asks: {
+    services: [
+      SYSTEM_EXTENSIONS_KEY,
+      runtimeContextTenantScopeKey,
+      sessionCopiesKey,
+      sessionOthersChangedKey,
+      liveFrontKey,
+    ],
+    points: [SYSTEM_EXTENSIONS_POINT],
+  },
   inputArrivalsOf: ctx => ({
     async bringIn({ principal, tenant, execution, signal }) {
       const { within, done } = stepLimit(stepLimitPorts(ctx), tenant, signal)

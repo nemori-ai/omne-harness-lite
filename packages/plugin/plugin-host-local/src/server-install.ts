@@ -61,6 +61,7 @@ export type GuestContext = Readonly<{
   key: string
   plugin: string
   bind: BindPorts
+  asks?: Pick<Wanted, 'needs' | 'outbound'>
   placed?: (point: string) => readonly PlacedData[]
   within?: <T>(run: () => T) => T
   reporting?: Reporting
@@ -191,9 +192,8 @@ function guestContext(
   ports: ServerInstallPorts,
   member: Member,
   version: string,
-  plugin: string,
+  { name: plugin, members, needs, outbound }: Wanted,
   bind: GuestContext['bind'],
-  members: readonly Member[],
 ): GuestContext {
   const within = ports.within === undefined ? undefined : ports.within.bind(ports)
   const placed = (point: string) => placedAt(members, point)
@@ -210,6 +210,7 @@ function guestContext(
     key: member.key,
     plugin,
     bind,
+    asks: { needs, ...(outbound !== undefined && { outbound }) },
     placed,
     ...(within !== undefined && { within }),
     ...(reporting !== undefined && { reporting }),
@@ -388,7 +389,8 @@ function optionalRefusal(
 export function serverInstall(
   ports: ServerInstallPorts,
 ): (wanted: Wanted, present?: readonly string[]) => Promise<Outcome> {
-  return async ({ name, members, needs, files }, present) => {
+  return async (wanted, present) => {
+    const { name, members, needs, files } = wanted
     const there = present === undefined ? undefined : pointsThere(present)
     const optional = optionalRefusal(ports, name, members)
     if (optional !== undefined) return failed(optional)
@@ -432,7 +434,7 @@ export function serverInstall(
       const step = steps[index]
       if (!isReady(step)) continue
       const digest = memberDigest(member, files)
-      const context = guestContext(ports, member, digest, name, needed.bind, members)
+      const context = guestContext(ports, member, digest, wanted, needed.bind)
       const placed = await entriesOf(ports, step, member, context, digest)
       if (typeof placed === 'string') {
         if (!optionalAt(index)) return failed(`${label}: ${placed}`)

@@ -50,6 +50,8 @@ function reasonOf(cause: SessionRunCause): string | undefined {
       return `model-refused ${closedOrUnknown(cause.failure)}`
     case 'no-reply':
       return `no-reply ${cause.cause ?? 'unknown'} ${cause.upstreamStatus ?? 'unknown'}`
+    case 'request-rejected':
+      return [cause.kind, cause.field, cause.reason].filter(Boolean).join(' ')
     case 'cannot-fit':
       return cause.handoffs === 'spent'
         ? 'cannot-fit handoffs-spent'

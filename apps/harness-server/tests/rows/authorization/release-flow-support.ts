@@ -115,7 +115,7 @@ const perMessage = (through: 'Shell' | 'Tools') =>
         }),
       }))
     if (label === undefined) return []
-    // Tools forwards only the business arguments, so it carries a command that needs no intent.
+    // What Tools carries here stays in front, so it needs no line that says why.
     const params =
       through === 'Shell'
         ? // A label that starts with slow- keeps its call running for a while.

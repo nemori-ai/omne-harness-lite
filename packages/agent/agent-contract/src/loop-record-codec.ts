@@ -49,6 +49,7 @@ import {
   identity,
   isPlain,
   oneOf,
+  refusedRequest,
   text,
   whole,
   type Plain,
@@ -225,6 +226,7 @@ function failure(value: unknown): Read<LoopFailure> {
     const read = fields(value, ['kind', 'diagnostic', 'at', 'cause'], 'the failure')
     return 'ok' in read ? succeed({ kind: 'extension-stop', ...common }) : read
   }
+  if (value['kind'] === 'request-rejected') return refusedRequest(value, common)
   if (value['kind'] === 'guard') {
     const read = fields(value, ['kind', 'limit', 'diagnostic', 'at', 'cause'], 'the failure')
     if (!('ok' in read)) return read

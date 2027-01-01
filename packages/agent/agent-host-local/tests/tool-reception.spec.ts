@@ -158,7 +158,9 @@ describe('the Tool result receiver of the agent-host plugin', () => {
     const w = await world()
     const tool = await serveTool(w.root)
     expect(tool.runtime()?.registered(AGENT_CONSUMER_OWNER)).toBeDefined()
-    expect(await w.plugin.quiesceAll({ signal: new AbortController().signal })).toEqual({
+    expect(
+      await w.plugin.quiesceAll({ signal: new AbortController().signal, left: () => 60_000 }),
+    ).toEqual({
       kind: 'settled',
     })
     expect(tool.runtime()?.registered(AGENT_CONSUMER_OWNER)).toBeUndefined()

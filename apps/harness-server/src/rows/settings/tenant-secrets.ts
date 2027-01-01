@@ -1,4 +1,5 @@
 import type { TenantId } from '@omne-harness/legal-identity'
+import type { CatalogReading } from '../governance/catalog-reading.ts'
 import {
   createSettingsSecretItems,
   type SecretCustodyManagement,
@@ -9,11 +10,11 @@ import {
   type SettingsSecretItems,
 } from '@omne-harness/settings'
 
-/** An asset a tenant holds, with the settings definition governance installed for it. */
+/** An asset a tenant holds, by its holding, with the settings definition governance installed for it. */
 export type DeclaredAsset = Readonly<{
   ref: SettingsHoldingRef
-  definition: SettingDefinitions
   holdingRef: string
+  definition: SettingDefinitions
 }>
 
 type Release = Readonly<{
@@ -27,9 +28,13 @@ export type TenantSecretsInput = Readonly<{
   custodyOf?(
     tenant: TenantId,
     asset: SettingsAssetQuery | undefined,
+    reading?: CatalogReading,
   ): Promise<SecretCustodyManagement | undefined>
   /** What the tenant holds; `unknown` when it cannot be read whole. */
-  declared(tenant: TenantId): Promise<readonly DeclaredAsset[] | 'unknown'>
+  declared(
+    tenant: TenantId,
+    reading?: CatalogReading,
+  ): Promise<readonly DeclaredAsset[] | 'unknown'>
   /** The one asset the tenant holds under this category and name, read for it alone. */
   declaredAsset(
     tenant: TenantId,
@@ -51,17 +56,19 @@ export function tenantSecretItems(input: TenantSecretsInput) {
   const declaredFor = async (
     tenant: TenantId,
     asset: SettingsAssetQuery | undefined,
+    reading: CatalogReading | undefined,
   ): Promise<readonly DeclaredAsset[] | 'unknown'> => {
-    if (asset?.category === undefined) return input.declared(tenant)
+    if (asset?.category === undefined) return input.declared(tenant, reading)
     const one = await input.declaredAsset(tenant, { category: asset.category, name: asset.name })
     return one === 'unknown' ? one : one === undefined ? [] : [one]
   }
   return async (
     tenant: TenantId,
     asset: SettingsAssetQuery | undefined,
+    reading?: CatalogReading,
   ): Promise<SettingsSecretItems | 'unavailable'> => {
     const currentCustody =
-      input.custodyOf === undefined ? custody : await input.custodyOf(tenant, asset)
+      input.custodyOf === undefined ? custody : await input.custodyOf(tenant, asset, reading)
     if (currentCustody === undefined) return 'unavailable'
     const releaseOnly = createSettingsSecretItems({
       declarations: release,
@@ -69,7 +76,7 @@ export function tenantSecretItems(input: TenantSecretsInput) {
       resolve: query => release.holdings(query),
     })
     if (asset !== undefined && release.holdings(asset).length > 0) return releaseOnly
-    const declared = await declaredFor(tenant, asset).catch(() => 'unknown' as const)
+    const declared = await declaredFor(tenant, asset, reading).catch(() => 'unknown' as const)
     if (declared === 'unknown') return 'unavailable'
     const own = declared.filter(
       held =>

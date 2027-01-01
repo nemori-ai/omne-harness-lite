@@ -1,3 +1,4 @@
+import type { PersonText } from './person-text.ts'
 type Some<T> = readonly [T, ...(readonly T[])]
 
 export type CallProblem = Readonly<{ at: string; got: string | null; takes: string }>
@@ -17,7 +18,7 @@ export type CallFailure =
   | Readonly<{ kind: 'resend'; what: string }>
   | Readonly<{ kind: 'ungiven'; why: string; read: string | null }>
   /** A failure with a form of its own, such as the error of a program with its console: `text` answers for itself what happened, what stands and what to do. */
-  | Readonly<{ kind: 'reported'; text: string }>
+  | Readonly<{ kind: 'reported'; text: string; forPerson?: PersonText }>
   | Readonly<{ kind: 'fault'; what: string; effect: 'none' | 'done' | 'unknown' }>
 
 const sentence = (text: string): string => (/[.!?]$/u.test(text) ? text : `${text}.`)

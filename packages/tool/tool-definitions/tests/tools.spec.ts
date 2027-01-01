@@ -205,6 +205,11 @@ describe('Tools complete author', () => {
       { kind: 'forwarding', reference: 'nothing' },
       'reference: it is no reference of kind "forwarding"',
     ],
+    [
+      'execute',
+      { name: 'Shell', command: 'execute', intent: 'list the files', arguments: {} },
+      'intent: it goes beside command, outside params; move it there',
+    ],
   ])(
     'rejects invalid closed parameters for %s and says what is wrong',
     async (command, params, why) => {
@@ -580,6 +585,19 @@ describe('Tools complete author', () => {
       expect(JSON.parse(textOf(reply)).note).toMatch(note)
     },
   )
+
+  it('says of a target that goes on what its tool said of the way it goes', async () => {
+    const answered = async (more: object) => {
+      const answer = { kind: 'pending', reason: 'background', reference, parent, ...more } as const
+      const given = { name: 'Models', command: 'chat', arguments: {} }
+      const tools = capability({ execute: async () => answer })
+      return JSON.parse(textOf(value(await call('execute', given, tools)))) as object
+    }
+    expect(await answered({ note: 'It goes the cheap way.' })).toMatchObject({
+      says: 'It goes the cheap way.',
+    })
+    expect(await answered({})).not.toHaveProperty('says')
+  })
 
   it('keeps association unknown recoverable at the original parent slot', async () => {
     const reply = value(

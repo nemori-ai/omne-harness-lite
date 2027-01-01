@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { AccessVerdict } from '@omne-harness/tool'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
-import { createLocalStartGuard, type StartCoordinatorAccess } from '@omne-harness/tool-host-local'
+import {
+  createLocalStartGuard,
+  lostReason,
+  type StartCoordinatorAccess,
+} from '@omne-harness/tool-host-local'
 import { callId, principalA, request, tenantA, type Principal } from './coordinator-values.ts'
 
 type Ask = Parameters<StartCoordinatorAccess<Principal>['qualify']>[0]
@@ -56,6 +60,21 @@ describe('start guard', () => {
       kind: 'refused',
     })
   })
+
+  it.each([
+    [lostReason('reach'), { of: 'reach' }],
+    [lostReason('owner'), { of: 'owner' }],
+    ['target-toString', {}],
+    ['target-not-included', {}],
+  ])(
+    'a target denied as %s is refused, and only what is known of the tool is said',
+    async (reason, of) => {
+      const { access } = scripted(allowed)
+      const target = { qualify: () => Promise.resolve({ kind: 'denied', reason } as const) }
+      const verdict = await createLocalStartGuard({ access, target }).qualifyStart(startInput())
+      expect(verdict).toEqual({ kind: 'refused', reason, ...of })
+    },
+  )
 
   it('a qualification that cannot be read is unavailable, never allowed', async () => {
     const { access } = scripted(() =>

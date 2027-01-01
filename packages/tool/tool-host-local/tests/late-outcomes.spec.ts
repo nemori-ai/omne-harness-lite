@@ -259,6 +259,14 @@ describe('what comes of a forwarded call goes one way: its parent brings it back
     expect(f.told).toMatchObject([{ wake: true }])
   })
 
+  it('a target that could not go on after its wait was stopped by nobody: it is told and wakes', async () => {
+    const f = await lateFixture()
+    await f.leave()
+    const refused = { kind: 'resume-rejected', exclusion: evidence('excluded') } as const
+    ok(await f.push({ ...f.payload, terminal: { kind: 'interrupted', cause: refused } }))
+    expect(f.told).toMatchObject([{ wake: true }])
+  })
+
   it('a target that was stopped itself is told without waking', async () => {
     const f = await lateFixture()
     await f.leave()

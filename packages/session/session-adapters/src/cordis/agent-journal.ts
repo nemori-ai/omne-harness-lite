@@ -56,6 +56,7 @@ import {
   commitJournal,
   heardJournal,
   refusalFailure,
+  stoppedBy,
   type GenerationMemory,
   type JournalCombination,
 } from '../journal-commit.ts'
@@ -1171,15 +1172,12 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
       case 'committed':
         return settleCommitted(job, outcome)
       case 'rolled-back': {
-        const stop = outcome.receipt.responses.at(-1)
-        if (stop === undefined)
-          return {
-            kind: 'answer',
-            value: fail(unavailable('a rolled back receipt without a reply')),
-          }
-        return stop.participant === 'execution-record'
-          ? settleRecordStop(job, decodeExecutionRecordReply(stop.reply))
-          : settleSessionStop(job, stop.reply)
+        const stopped = stoppedBy(outcome.receipt)
+        if ('failure' in stopped) return { kind: 'answer', value: stopped }
+        const { participant, reply } = stopped.ok
+        return participant === 'execution-record'
+          ? settleRecordStop(job, decodeExecutionRecordReply(reply))
+          : settleSessionStop(job, reply)
       }
       case 'unknown': {
         if (agentOperation === null) return nameless('an unknown outcome')

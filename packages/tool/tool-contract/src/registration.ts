@@ -150,7 +150,7 @@ const author: Check<unknown> = variant('kind', {
         ),
       }),
     },
-    { ephemeralGroup: fn, brief: fn },
+    { ephemeralGroup: fn, brief: fn, forPerson: fn },
   ),
   structured: record({
     ...authorCommon,
@@ -382,6 +382,7 @@ const commandEntry = record(
     conditions: callConditions,
     readOnly: bool,
     consequence,
+    carries: bool,
   },
 )
 type CommandEntry = readonly [
@@ -397,6 +398,7 @@ type CommandEntry = readonly [
     conditions?: ToolCallConditions
     readOnly?: boolean
     consequence?: ToolConsequence
+    carries?: boolean
   }>,
 ]
 
@@ -439,6 +441,7 @@ export function defineCommandTool<E, B extends ContentBlock>(
           conditions?: ToolCallConditions
           readOnly?: boolean
           consequence?: ToolConsequence
+          carries?: boolean
         }>
       >
     >
@@ -499,6 +502,7 @@ export function defineCommandTool<E, B extends ContentBlock>(
         ...(declared.conditions === undefined ? {} : { conditions: declared.conditions }),
         ...(readOnly === undefined ? {} : { readOnly }),
         ...(declared.consequence === undefined ? {} : { consequence: declared.consequence }),
+        ...(declared.carries === undefined ? {} : { carries: declared.carries }),
       })),
     },
     {

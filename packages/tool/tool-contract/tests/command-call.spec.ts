@@ -337,6 +337,22 @@ describe('the exact texts of a call', () => {
     )
   })
 
+  it('offers the line that says why where a command may go to the background or makes another call', () => {
+    const offered = (more: object) => {
+      const commands = wrapped.commands.map(item =>
+        item.name === 'read' ? { ...item, ...more } : item,
+      )
+      const schema = JSON.parse(writeJsonText(commandCallSchema({ ...wrapped, commands }))) as {
+        properties: object
+      }
+      return Object.keys(schema.properties)
+    }
+    const all = ['command', 'intent', 'params']
+    expect(offered({ background: { unless: [] } })).toEqual(all)
+    expect(offered({ carries: true })).toEqual(all)
+    expect(offered({ carries: false })).toEqual(['command', 'params'])
+  })
+
   it('a flat schema names each field of each command once, and leaves a field two commands shape differently open', () => {
     const [read] = flat.commands
     if (read === undefined) throw new Error('fixture')

@@ -35,13 +35,14 @@ export function systemProxyIn(text: string): UpstreamSetting | undefined {
 export async function hostProxy(
   env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform,
+  signal?: AbortSignal,
 ): Promise<UpstreamSetting | undefined> {
   const either = (name: string) => env[name.toLowerCase()] || env[name] || undefined
   const named = either('HTTPS_PROXY') ?? either('HTTP_PROXY') ?? either('ALL_PROXY')
   const read = readUrl(named)
   if (read !== undefined) return { ...read, bypass: listed(either('NO_PROXY')) }
   if (named !== undefined || platform !== 'darwin') return undefined
-  return run('/usr/sbin/scutil', ['--proxy'], { env: {}, timeout: 5_000 }).then(
+  return run('/usr/sbin/scutil', ['--proxy'], { env: {}, timeout: 5_000, signal }).then(
     ({ stdout }) => systemProxyIn(stdout),
     () => undefined,
   )

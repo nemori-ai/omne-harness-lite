@@ -56,8 +56,8 @@ const held: DeclaredAsset = {
     asset: { category: 'plugin', name: 'courier' },
     holding: HOLDING,
   },
+  holdingRef: 'held-courier',
   definition,
-  holdingRef: 'held-1',
 }
 
 function custodyOf() {

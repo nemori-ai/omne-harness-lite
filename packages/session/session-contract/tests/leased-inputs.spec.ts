@@ -3,6 +3,9 @@ import type { Message } from '@omne-harness/message'
 import {
   decide,
   expectedRevision,
+  inputFateOfRows,
+  INPUT_FATE_KINDS,
+  inputsToDeliver,
   judgeRunStart,
   reduce,
   type HistoryEntry,
@@ -18,8 +21,9 @@ import {
   pendingReasonsOf,
   succeeded,
 } from '@omne-harness/session-contract/testing'
-import { decodeEntry } from '../src/entries.ts'
-import { open, scene } from './scene.ts'
+import { decodeEntry, type SessionEntry } from '../src/entries.ts'
+import { validateFrontierBatch } from '../src/frontier-state.ts'
+import { deliverTaken, open, scene } from './scene.ts'
 
 type Scene = ReturnType<typeof scene>
 const VISIBLE = { toHuman: true, toModel: true }
@@ -71,7 +75,7 @@ async function interpret(s: Scene, sequence: string, consequences: SessionLogCon
   )
 }
 
-const take = (s: Scene, sequence: string, inputs: readonly string[]) =>
+const told = (s: Scene, sequence: string, inputs: readonly string[]) =>
   interpret(s, sequence, [
     {
       kind: 'input-taken',
@@ -82,6 +86,11 @@ const take = (s: Scene, sequence: string, inputs: readonly string[]) =>
       },
     },
   ])
+
+async function take(s: Scene, sequence: string, inputs: readonly string[]) {
+  await deliverTaken(s, sequence, inputs, sequence)
+  await told(s, sequence, inputs)
+}
 
 async function reply(s: Scene, name: string, written: string) {
   const { run } = await s.active()
@@ -334,6 +343,34 @@ describe('a failed Run returns the inputs it took and did not answer', () => {
     expect(after.pending).toEqual([])
     expect(after.unanswered).toEqual(['first', 'second'])
   })
+
+  it('a returned input the Agent refuses in the next Run is gone, and a failure does not bring it back', async () => {
+    const { s } = await failedWithFirstTaken()
+    await s.accept('second')
+    await s.start('start-2')
+    const { run } = await s.active()
+    const refused = await s.commit({
+      kind: 'receive',
+      input: {
+        ...s.base,
+        operation: operationId('refuse-first'),
+        fact: {
+          kind: 'input-handover',
+          execution: run.execution.execution,
+          input: id('first'),
+          result: { kind: 'rejected', reason: 'not admitted', rejection: evidence('refused') },
+        },
+      },
+    })
+    expect('ok' in refused).toBe(true)
+    const rows = s.port.controls
+      .entriesOf(s.access.tenant, s.access.session)
+      .filter(row => (INPUT_FATE_KINDS as readonly string[]).includes(row.kind))
+    expect(inputFateOfRows(id('first'), rows, 'attended')).toMatchObject({
+      fate: { kind: 'refused' },
+    })
+    expect((await fail(s)).pending).toEqual(['second'])
+  })
 })
 
 async function openUnattended() {
@@ -407,5 +444,117 @@ describe('an unattended session has nobody to wait for: a failed Run closes what
     expect(failed.pending).toEqual(['held'])
     expect(failed.deferredInputs ?? []).toEqual([])
     expect(judgeRunStart(failed, 'interactive')).toEqual({ kind: 'eligible', initial: ['held'] })
+  })
+})
+
+type Told = 'D' | 'R' | 'T'
+
+/** One Run that carries `first`, in this order: delivered, replied, told as taken; then it fails. */
+async function failedAfter(order: readonly Told[], s?: Scene) {
+  const held = s ?? (await open())
+  const { run } = await held.active()
+  await handIn(held, 'first')
+  let sequence = 0
+  for (const step of order) {
+    if (step === 'D') await deliverTaken(held, 'first', ['first'])
+    if (step === 'R') await reply(held, `${run.run}-answer`, '2')
+    if (step === 'T') await told(held, String((sequence += 1)), ['first'])
+  }
+  return { s: held, failed: await fail(held) }
+}
+
+describe('the take is told after the delivery it came with, and a reply may come between (#2873 N4-9)', () => {
+  it.each([
+    ['told before the reply', ['D', 'T', 'R'], []],
+    ['told after the reply', ['D', 'R', 'T'], []],
+    ['no reply', ['D', 'T'], ['first']],
+  ] as const)('%s: a failed Run gives back only what it did not answer', async (_, order, back) => {
+    const { failed } = await failedAfter(order)
+    expect(failed.pending).toEqual(back)
+    expect(failed.awaitingPerson).toBe(true)
+  })
+
+  it.each([
+    ['told after the reply', ['R', 'T'], []],
+    ['told before the reply', ['T', 'R'], []],
+    ['no reply', ['T'], ['first']],
+  ] as const)(
+    'given back and taken again, which delivers nothing anew, %s: the same holds',
+    async (_, order, back) => {
+      const { s } = await failedAfter(['D', 'T'])
+      await s.accept('second')
+      await s.start('start-2')
+      expect(inputsToDeliver(await s.read(), [id('first')])).toEqual([])
+      const { failed } = await failedAfter(order, s)
+      expect(failed.pending).toEqual([...back, 'second'])
+    },
+  )
+
+  it('of two batches told after the reply to the first, only the second is given back', async () => {
+    const s = await open()
+    await s.accept('second')
+    await handIn(s, 'first')
+    await handIn(s, 'second')
+    await deliverTaken(s, 'one', ['first'])
+    await reply(s, 'answer', '2')
+    await deliverTaken(s, 'two', ['second'], '2')
+    await told(s, '1', ['first'])
+    await told(s, '2', ['second'])
+    expect((await s.read()).unanswered).toEqual(['second'])
+    expect((await fail(s)).pending).toEqual(['second'])
+  })
+
+  /** Frozen after the reply to `first`, which the log does not tell as taken yet; `second` waits. */
+  async function frozenAfterReply() {
+    const s = await open()
+    await s.accept('second')
+    await handIn(s, 'first')
+    await deliverTaken(s, 'one', ['first'])
+    await reply(s, 'answer', '2')
+    succeeded(
+      await s.commit({
+        kind: 'freeze',
+        input: {
+          ...s.base,
+          operation: operationId('freeze'),
+          verdict: { cause: 'tool-shape-lost', capability: 'probe', evidence: evidence('freeze') },
+        },
+      }),
+      'freeze',
+    )
+    return s
+  }
+
+  it('a frozen session releases no input the failed Run had answered', async () => {
+    const s = await frozenAfterReply()
+    await told(s, '1', ['first'])
+    await interpret(s, '2', [
+      { kind: 'ended', outcome: 'failed', cause: null, disposition: evidence('failed'), end: null },
+    ])
+    const released = s.port.controls
+      .entriesOf(s.access.tenant, s.access.session)
+      .find(entry => entry.kind === 'intake.released')
+    if (released === undefined) throw new Error('missing intake.released')
+    expect(decodeEntry(released)).toMatchObject({ ok: { inputs: ['second'] } })
+  })
+
+  it('a batch that tells of the take, ends the Run and releases is judged by the same rule', async () => {
+    const s = await frozenAfterReply()
+    const snapshot = await s.read()
+    if (snapshot.run.kind !== 'active') throw new Error('the Run is over')
+    const { run } = snapshot.run
+    const rows = s.port.controls.entriesOf(s.access.tenant, s.access.session)
+    const scope = { kind: 'pending', inputs: snapshot.pending } as const
+    const { index, reads } = s.history.read(snapshot, rows, scope)
+    const batch = (...inputs: InputId[]) =>
+      [
+        { kind: 'run.batch-taken', run, batch: { ordered: [id('first')] } },
+        { kind: 'run.terminal', terminal: { run, outcome: 'failed', evidence: evidence('end') } },
+        { kind: 'intake.released', inputs },
+      ] as unknown as SessionEntry[]
+    const judged = (...inputs: InputId[]) =>
+      validateFrontierBatch({ ...snapshot, historyIndex: index }, batch(...inputs), reads)
+    expect(() => judged(id('second'))).not.toThrow()
+    expect(() => judged(id('first'), id('second'))).toThrow(/final pending set/)
   })
 })

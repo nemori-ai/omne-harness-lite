@@ -1,7 +1,7 @@
 import {
   commandOf,
   failureText,
-  mcpActionExecutor,
+  mcpActionExecutorOf,
   PEER_MARK,
   unavailableText,
 } from '@omne-harness/mcp-bridge'
@@ -16,7 +16,8 @@ import type { AdoptedEndpoint } from '@omne-harness/mcp-contract/provider'
 
 export { unavailableText }
 
-const SHAPE = { resultContract: mcpActionExecutor } as const
+const NOBODY = { capability: { category: 'mcp', name: '' }, holding: '', server: null }
+const SHAPE = { resultContract: mcpActionExecutorOf(NOBODY) } as const
 const LISTING_FAILED = 'the actions of the endpoint could not be listed'
 
 /** The summary of an action as the command of the bridge says it, without the mark that is there for the model; an action the bridge does not offer has none. */

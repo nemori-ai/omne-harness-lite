@@ -5,7 +5,7 @@ import {
   hostIn,
   type Said,
 } from '@omne-harness/guardian-contract'
-import { blocksOf } from '@omne-harness/session-reading'
+import { blocksOf, modelTexts } from '@omne-harness/session-reading'
 import { fieldsOf } from './answers.ts'
 import { paramsOf, type LogRead } from './log.ts'
 import type { SessionReads } from './ports.ts'
@@ -83,10 +83,9 @@ export function createOrigins(reads: Pick<SessionReads, 'find' | 'entry'>) {
       if (kind === 'message.assistant') return NOWHERE
       const entry = await reads.entry(at, id)
       if (entry === null) return UNREAD
-      const [head, ...rest] = blocksOf(entry)
-      const texts = [...(head === undefined ? [] : [head]), ...rest].flatMap(({ text }) =>
-        typeof text === 'string' ? [text] : [],
-      )
+      const blocks = blocksOf(entry)
+      const [head] = blocks
+      const texts = modelTexts(blocks)
       if (!texts.some(text => holds(text, value))) continue
       if (kind !== 'message.tool') return { origin: 'read', in: '转来的一条消息' }
       const call = typeof head?.callId === 'string' ? calls.get(head.callId) : undefined

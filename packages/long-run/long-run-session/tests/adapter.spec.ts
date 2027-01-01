@@ -23,6 +23,7 @@ describe('what a line shows to its book', () => {
     world.calls('c2', 'Files', { command: 'write', path: '台账.csv', text: 'x' })
     world.reminds('changed: 名录.csv, 别名.csv')
     world.reminds('something else')
+    world.reminds('changed: 画面.csv', { visibility: { toHuman: true, toModel: false } })
     const read = await history.since(TENANT, LINE, null, true)
     expect(read).toEqual({
       kind: 'read',
@@ -32,7 +33,7 @@ describe('what a line shows to its book', () => {
           { kind: 'wrote', at: place('e5'), paths: ['台账.csv'] },
           { kind: 'change', at: place('e6'), paths: ['名录.csv', '别名.csv'] },
         ],
-        at: place('e7'),
+        at: place('e8'),
       },
     })
   })

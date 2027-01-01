@@ -449,13 +449,13 @@ describe('the members a plugin writes for the server, put by the loader', () => 
     const given: unknown[] = []
     const w = world({
       guestForm: () => (made, context) => {
-        given.push(made, context.key, context.plugin, context.bind('p-alice'))
+        given.push(made, context.key, context.plugin, context.bind('p-alice'), context.asks)
         return { greet: () => 'from data' }
       },
     })
     const member: Member = { point: 'notes.greeters', key: 'hi', data: { words: 'hello' } }
     expect((await w.install(wanted(member))).kind).toBe('installed')
-    expect(given).toEqual([{ words: 'hello' }, 'hi', 'tidy', BOUND])
+    expect(given).toEqual([{ words: 'hello' }, 'hi', 'tidy', BOUND, { needs: [] }])
     expect(w.loaded).toEqual([])
     expect(w.placed[0]?.[0]).toMatchObject({ point: 'notes.greeters', key: 'hi', scope: SCOPE })
     const placedItem = w.placed[0]?.[0]?.item as { greet(): string }
