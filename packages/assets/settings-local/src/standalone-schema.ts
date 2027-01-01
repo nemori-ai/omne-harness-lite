@@ -57,6 +57,8 @@ export const StandaloneRecordSchema = z.strictObject({
 export const StandaloneProvisionItemSchema = z.strictObject({
   record: StandaloneTargetSchema,
   allowUpdate: z.boolean().optional(),
+  /** Whoever declares it makes the version out of what the definition means: one version then has one meaning, and its wording may differ. */
+  versionOfMeaning: z.literal(true).optional(),
 })
 export const StandaloneProvisionManySchema = z
   .strictObject({

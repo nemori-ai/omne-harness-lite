@@ -139,6 +139,7 @@ async function sourced(
     organizationId: options.organizationId,
     definition,
     ownerRef: capability.template.ownerId,
+    versionOfMeaning: true,
     epoch,
   })
   return source.kind === 'ready'
