@@ -9,9 +9,9 @@ afterEach(async () => {
   await Promise.all(closers.splice(0).map(close => close()))
 })
 
-const until = async (check: () => boolean, ms = 10_000): Promise<boolean> => {
+const until = async (check: () => boolean | Promise<boolean>, ms = 10_000): Promise<boolean> => {
   const end = Date.now() + ms
-  while (!check() && Date.now() < end) await new Promise(resolve => setTimeout(resolve, 20))
+  while (!(await check()) && Date.now() < end) await new Promise(resolve => setTimeout(resolve, 20))
   return check()
 }
 
@@ -37,8 +37,11 @@ it('C107 after a refresh the core listens on the connection; a change the peer t
       : []
   }
   expect(await names()).toEqual(['read'])
+  const before = heard.length
   peer.offer(['read', 'write'])
-  expect(await until(() => heard.length === 2)).toBe(true)
+  // Connecting is told too, so the words heard say nothing of the list: the list itself is waited for.
+  expect(await until(async () => (await names()).includes('write'))).toBe(true)
+  expect(heard.length).toBeGreaterThan(before)
   expect(await names()).toEqual(['read', 'write'])
   expect(peer.asked.get('tools/list')).toBe(2)
   expect(peer.asked.get('subscriptions/listen')).toBe(1)
