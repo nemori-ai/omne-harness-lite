@@ -6,6 +6,8 @@ import { readWord } from './word.ts'
 import { BadXml } from './xml.ts'
 import type { PackageLimits, Unreadable } from './zip.ts'
 
+export { editOffice } from './edit.ts'
+export type { Edit, Edited, EditRefusal, Refused } from './edit.ts'
 export type { OfficeKind } from './package.ts'
 export { pageOf, readingText, written } from './reading.ts'
 export type { Line, Page, Reading, Section, Unread } from './reading.ts'

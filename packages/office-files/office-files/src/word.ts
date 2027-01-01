@@ -1,7 +1,8 @@
 import { chartText } from './charts.ts'
+import { GAP, type Piece, type Traced } from './edit-text.ts'
 import type { OfficePackage, Relation } from './package.ts'
 import { linesWithin, oneLine, unreadCounts, type Line, type Reading } from './reading.ts'
-import { rowLine } from './table-rows.ts'
+import { columnLetters, rowLine } from './table-rows.ts'
 import { paragraphNumbers, type Numbered } from './word-numbers.ts'
 import { isOutlined, paragraphStyles, type ParagraphStyle } from './word-styles.ts'
 import { symbolOf } from './word-symbols.ts'
@@ -68,6 +69,7 @@ type Table = {
 }
 type Paragraph = {
   text: string
+  pieces: Piece[]
   style: ParagraphStyle
   isHeading: boolean | undefined
   list: string | undefined
@@ -111,9 +113,11 @@ class Story {
   private readonly boxes: string[] = []
   private isHidden = false
   private raised = ''
+  private readonly traced: (at: string, pieces: readonly Piece[]) => void
 
-  constructor(document: Document, start: string) {
+  constructor(document: Document, start: string, traced: Story['traced']) {
     this.document = document
+    this.traced = traced
     this.isBody = start === ''
     this.places = placesOf(start)
     this.sections = [{ at: start, lines: [] }]
@@ -129,9 +133,10 @@ class Story {
         ...this.tableTags(),
         ...this.drawn(),
       },
-      text: (value, within) => {
+      text: (value, within, start, end) => {
         const name = within.at(-1)
         if (name !== 't' && name !== 'delText') return
+        this.open.at(-1)?.pieces.push(name === 't' ? { text: value, start, end } : GAP)
         this.say(this.raised + (this.isHidden ? `[hidden ${value}]` : value))
         this.raised = ''
       },
@@ -152,7 +157,8 @@ class Story {
     }
   }
 
-  private add(at: string, text: string): void {
+  private add(at: string, text: string, pieces: readonly Piece[] = []): void {
+    this.traced(at, pieces)
     this.sections.at(-1)!.lines.push(this.document.kept({ at, text }))
   }
 
@@ -182,6 +188,7 @@ class Story {
       p: () =>
         void this.open.push({
           text: '',
+          pieces: [],
           style: styleOf(''),
           isHeading: undefined,
           list: undefined,
@@ -199,7 +206,9 @@ class Story {
 
   private runTags(): TagReader['opened'] {
     const blank = (_: Tag, within: readonly string[]) => {
-      if (within.includes('r')) this.say(' ')
+      if (!within.includes('r')) return
+      this.say(' ')
+      this.open.at(-1)?.pieces.push(GAP)
     }
     const note = (kind: string) => (tag: Tag) =>
       this.say(`[${this.document.noteOf(kind, attributeOf(tag, 'w:id') ?? '')}]`)
@@ -298,18 +307,21 @@ class Story {
     const place = isOwn && !isHeading ? this.places.paragraph() : undefined
     if (text === '') return
     const said = this.numbered(text, paragraph)
-    if (place !== undefined) this.add(place, said)
+    const { pieces } = paragraph
+    if (place !== undefined) this.add(place, said, pieces)
     else if (this.open.length > 0)
-      this.add(this.boxes.at(-1) ?? this.places.numbered('文本框'), said)
-    else if (table !== undefined) table.said.push(said)
-    else this.enter(text, said)
+      this.add(this.boxes.at(-1) ?? this.places.numbered('文本框'), said, pieces)
+    else if (table !== undefined) {
+      table.said.push(said)
+      this.traced(`${table.at}!${columnLetters(table.column)}${String(table.row)}`, pieces)
+    } else this.enter(text, said, pieces)
   }
 
-  private enter(title: string, said: string): void {
+  private enter(title: string, said: string, pieces: readonly Piece[]): void {
     const isLong = title.length > HEADING_MOST
     const at = this.places.enter(isLong ? `${title.slice(0, HEADING_MOST)}…` : title)
     this.sections.push({ at, lines: [] })
-    this.add(at, `heading: ${said}`)
+    this.add(at, `heading: ${said}`, pieces)
   }
 
   private endCell(table: Table | undefined): void {
@@ -332,7 +344,7 @@ const BESIDE: readonly (readonly [type: string, name: string])[] = [
 ]
 const NOTHING = '<none/>'
 
-export function readWord(pack: OfficePackage, room: number): Reading {
+export function readWord(pack: OfficePackage, room: number, traced: Traced = () => {}): Reading {
   const unread = unreadCounts()
   const relations = pack.relationsOf(pack.main).filter(({ isOutside }) => !isOutside)
   const byId = new Map(relations.map(relation => [relation.id, relation.target]))
@@ -360,7 +372,7 @@ export function readWord(pack: OfficePackage, room: number): Reading {
     unread,
   }
   const told = (path: string, start: string): readonly Section[] => {
-    const story = new Story(document, start)
+    const story = new Story(document, start, (at, pieces) => traced(path, at, pieces))
     readTags(pack.text(path) ?? NOTHING, story.reader())
     return story.sections
   }

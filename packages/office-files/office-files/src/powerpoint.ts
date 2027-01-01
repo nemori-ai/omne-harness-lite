@@ -1,4 +1,5 @@
 import { chartText } from './charts.ts'
+import { GAP, type Piece, type Traced } from './edit-text.ts'
 import type { OfficePackage } from './package.ts'
 import {
   linesWithin,
@@ -8,16 +9,23 @@ import {
   type Reading,
   type Section,
 } from './reading.ts'
-import { rowLine } from './table-rows.ts'
+import { columnLetters, rowLine } from './table-rows.ts'
 import { attributeOf, readTags, type Tag, type TagReader } from './xml.ts'
 
-type Shape = { at: string; described: string; paragraphs: string[]; isPageNumber: boolean }
+type Shape = {
+  at: string
+  described: string
+  paragraphs: string[]
+  pieces: (readonly Piece[])[]
+  isPageNumber: boolean
+}
 type Table = { row: number; column: number; cells: { column: number; text: string }[] }
 /** What the drawings of one presentation share. */
 type Told = Readonly<{
   chartOf(id: string): string | undefined
   kept(line: Line): Line
   unread: ReturnType<typeof unreadCounts>
+  traced(at: string, pieces: readonly Piece[]): void
 }>
 
 const NOTHING = '<none/>'
@@ -32,6 +40,7 @@ class Drawing {
   private readonly names = new Map<string, number>()
   private readonly shapes: Shape[] = []
   private paragraph = ''
+  private pieces: Piece[] = []
   private isPageField = false
   private table: Table | undefined
 
@@ -44,14 +53,18 @@ class Drawing {
     const end = () => this.endShape(this.shapes.pop())
     return {
       opened: { ...this.shapeTags(), ...this.textTags(), ...this.uncounted() },
-      text: (value, within) => {
-        if (within.at(-1) === 't' && !this.isPageField) this.paragraph += value
+      text: (value, within, start, end) => {
+        if (within.at(-1) !== 't' || this.isPageField) return
+        this.paragraph += value
+        this.pieces.push({ text: value, start, end })
       },
       closed: {
         fld: () => void (this.isPageField = false),
         p: () => {
           const said = oneLine(this.paragraph)
-          if (said !== '') this.shapes.at(-1)?.paragraphs.push(said)
+          if (said === '') return
+          this.shapes.at(-1)?.paragraphs.push(said)
+          this.shapes.at(-1)?.pieces.push(this.pieces)
         },
         tc: () => this.endCell(),
         tr: () => this.endRow(),
@@ -81,7 +94,13 @@ class Drawing {
 
   private shapeTags(): TagReader['opened'] {
     const begin = () =>
-      void this.shapes.push({ at: '', described: '', paragraphs: [], isPageNumber: false })
+      void this.shapes.push({
+        at: '',
+        described: '',
+        paragraphs: [],
+        pieces: [],
+        isPageNumber: false,
+      })
     return {
       sld: tag => void (this.isHidden = ['0', 'false'].includes(attributeOf(tag, 'show') ?? '')),
       sp: begin,
@@ -106,8 +125,14 @@ class Drawing {
 
   private textTags(): TagReader['opened'] {
     return {
-      p: () => void (this.paragraph = ''),
-      br: () => void (this.paragraph += ' '),
+      p: () => {
+        this.paragraph = ''
+        this.pieces = []
+      },
+      br: () => {
+        this.paragraph += ' '
+        this.pieces.push(GAP)
+      },
       fld: tag => void (this.isPageField = attributeOf(tag, 'type') === 'slidenum'),
       tbl: () => void (this.table = { row: 0, column: 0, cells: [] }),
       tr: () => {
@@ -116,6 +141,7 @@ class Drawing {
       tc: () => {
         if (this.table !== undefined) this.table.column += 1
         this.shapes.at(-1)?.paragraphs.splice(0)
+        this.shapes.at(-1)?.pieces.splice(0)
       },
     }
   }
@@ -132,9 +158,12 @@ class Drawing {
   }
 
   private endCell(): void {
-    const said = this.shapes.at(-1)?.paragraphs.splice(0) ?? []
-    if (said.length > 0)
-      this.table?.cells.push({ column: this.table.column, text: said.join(' / ') })
+    const shape = this.shapes.at(-1)
+    const { table } = this
+    if (shape === undefined || table === undefined || shape.paragraphs.length === 0) return
+    table.cells.push({ column: table.column, text: shape.paragraphs.splice(0).join(' / ') })
+    const at = `${shape.at}!${columnLetters(table.column)}${String(table.row)}`
+    for (const pieces of shape.pieces.splice(0)) this.told.traced(at, pieces)
   }
 
   private endRow(): void {
@@ -146,6 +175,7 @@ class Drawing {
   private endShape(shape: Shape | undefined): void {
     if (shape === undefined || shape.isPageNumber) return
     for (const text of shape.paragraphs) this.add(shape.at, text)
+    for (const pieces of shape.pieces) this.told.traced(shape.at, pieces)
   }
 }
 
@@ -174,16 +204,25 @@ function slidePaths(pack: OfficePackage): readonly string[] {
   return paths
 }
 
-export function readPowerPoint(pack: OfficePackage, room: number): Reading {
+export function readPowerPoint(
+  pack: OfficePackage,
+  room: number,
+  traced: Traced = () => {},
+): Reading {
   const unread = unreadCounts()
   const kept = linesWithin(room)
-  function drawn(path: string, at: string): Drawing {
+  function drawn(path: string, at: string, isNotes = false): Drawing {
     const byId = new Map(pack.relationsOf(path).map(({ id, target }) => [id, target]))
     const chartOf = (id: string) => {
       const chart = byId.get(id)
       return chart === undefined ? undefined : chartText(pack, chart)
     }
-    const drawing = new Drawing(at, { chartOf, kept, unread })
+    const drawing = new Drawing(at, {
+      chartOf,
+      kept,
+      unread,
+      traced: (place, pieces) => traced(path, isNotes ? at : place, pieces),
+    })
     readTags(pack.text(path) ?? NOTHING, drawing.reader())
     return drawing
   }
@@ -199,7 +238,7 @@ export function readPowerPoint(pack: OfficePackage, room: number): Reading {
         )
       if (type !== 'notesSlide') return []
       const notes = `${at} › 备注`
-      return drawn(target, notes).lines.map(({ text }) => ({ at: notes, text }))
+      return drawn(target, notes, true).lines.map(({ text }) => ({ at: notes, text }))
     })
     return { at, lines: [{ at, text: isHidden ? 'slide, hidden' : 'slide' }, ...lines, ...beside] }
   })
