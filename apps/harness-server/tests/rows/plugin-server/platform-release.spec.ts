@@ -8,6 +8,7 @@ import type { ActionDiscovery, EndpointRef, Millis } from '@omne-harness/mcp-con
 import { mcpActionDiscoveryKey } from '@omne-harness/mcp-cordis-contract/cordis'
 import { loginAccess } from '../../model/public-stream-support.ts'
 import { savedTenant } from '../../r9/support.ts'
+import { gateInForce } from '../../support/gate-in-force.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
@@ -74,6 +75,8 @@ function settingsOf(tree: ReleaseTree) {
       const answer = await read(owner, item)
       return answer.outcome === 'succeeded' ? answer.body.item.kind : answer.outcome
     },
+    adopted: async (owner: Owner, item: string) =>
+      gateInForce(await read(owner, item)) !== undefined,
     set: async (owner: Owner, item: string, value: Value, operation: string) => {
       const current = await settled(
         tree,
@@ -260,13 +263,16 @@ describe('a platform with several products, each an MCP endpoint, on the release
             () => read(items),
             found => !found.includes('basis-unavailable'),
           )
-        /** Governance adopts the gates of a version a moment after it is published: until then they read as plain items. */
+        /** Governance adopts the gates of a version a moment after it is published: until then nothing is in force at them. */
         const adopted = (items: readonly string[]) =>
           settled(
             tree,
             `the gates ${items.join(', ')} to be adopted`,
-            () => read(items),
-            found => found.every(kind => kind === 'permission'),
+            async () => {
+              for (const item of items) if (!(await s.adopted(held, item))) return false
+              return true
+            },
+            all => all,
           )
         const gate = async (name: string, pick: 'deny' | 'ask' | 'auto') => {
           const item = `mcp-${name}-invoke`
@@ -392,8 +398,8 @@ describe('a platform with several products, each an MCP endpoint, on the release
         await settled(
           tree,
           'the gate of docs to be adopted',
-          () => s.kindOf(held, 'mcp-docs-invoke'),
-          kind => kind === 'permission',
+          () => s.adopted(held, 'mcp-docs-invoke'),
+          found => found,
         )
         await s.set(own, 'target', text(docs.target), 'docs-target')
         const discovery = tree.scope.get(mcpActionDiscoveryKey) as ActionDiscovery<unknown>

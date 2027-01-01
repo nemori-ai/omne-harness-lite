@@ -54,9 +54,6 @@ const NEEDY = JSON.stringify({
   },
 })
 
-// The advance tries the start again after 1, 5 and 30 seconds before it gives up and says so.
-const GIVES_UP_WITHIN_MS = 90_000
-
 const loopMd = (name: string, summary: string) => `---\nname: ${name}\nsummary: ${summary}\n---\n`
 
 const agentMd = (name: string, loops: string) => `---
@@ -211,24 +208,21 @@ describe('the loop a Run adopts on the release tree', () => {
         })
         expect(await selected(plainer)).toBeNull()
 
-        // A default loop that names a tool the definition does not reference: the Run is opened neither on it nor on the official loop.
-        // What is missing is said in the answer of the adoption (the cases of `agent-host-local`); the outlet names the step and the reason only.
+        // A default loop that names a tool the definition does not reference: the Run ends at once, says what is missing, and is opened on no other loop.
         const picky = await create('picky')
         await say(picky, 'hi')
-        const gaveUp = () =>
-          tree.records.filter(
-            record =>
-              record.kind === 'telemetry' &&
-              record['name'] === 'omne.session.diagnostic' &&
-              JSON.stringify(record['work']).includes(picky),
-          )
-        const until = Date.now() + GIVES_UP_WITHIN_MS
-        while (gaveUp().length === 0 && Date.now() < until)
-          await new Promise(resolve => setTimeout(resolve, 500))
-        expect(gaveUp().map(record => record['fields'])).toContainEqual({
-          owner: 'C2',
-          step: 'invoke',
-          reason: 'retries-exhausted',
+        const ended = await pollUntil(
+          'the Run on a loop that does not fit to end',
+          async () => (await historyOf(tree, picky)).find(entry => entry.kind === 'run.terminal'),
+          entry => entry !== undefined,
+        )
+        expect(ended?.payload).toMatchObject({
+          terminal: {
+            outcome: 'failed',
+            evidence: {
+              record: expect.stringContaining('the definition references no tool named Shell'),
+            },
+          },
         })
         const entries = await historyOf(tree, picky)
         expect(entries.filter(entry => entry.kind === 'message.assistant')).toEqual([])

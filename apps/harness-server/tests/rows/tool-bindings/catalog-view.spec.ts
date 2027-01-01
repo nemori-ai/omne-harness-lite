@@ -301,23 +301,24 @@ describe('release catalog lawful inclusion', () => {
     expect(await view.read(w)).toMatchObject({ failure: { kind: 'unavailable' } })
   })
 
-  it.each(['initializing', 'frozen', 'archived'] as const)(
-    'refuses %s Session disclosure',
-    async lifecycle => {
-      const w = await setup()
-      const view = createReleaseCatalogView({
-        ...w.ports,
-        readWork: async () =>
-          succeed({
-            tenant: w.tenant,
-            session: w.session,
-            lifecycle,
-            frozen: null,
-            residents: [],
-            definition: { name: 'coding', adopted: w.adopted },
-          }),
-      })
-      expect(await view.read(w)).toMatchObject({ failure: { kind: 'unavailable' } })
-    },
-  )
+  it.each([
+    ['initializing', 'unavailable'],
+    ['frozen', 'unavailable'],
+    ['archived', 'denied'],
+  ] as const)('refuses the disclosure of a session that is %s: %s', async (lifecycle, kind) => {
+    const w = await setup()
+    const view = createReleaseCatalogView({
+      ...w.ports,
+      readWork: async () =>
+        succeed({
+          tenant: w.tenant,
+          session: w.session,
+          lifecycle,
+          frozen: null,
+          residents: [],
+          definition: { name: 'coding', adopted: w.adopted },
+        }),
+    })
+    expect(await view.read(w)).toMatchObject({ failure: { kind } })
+  })
 })

@@ -101,7 +101,7 @@ export function createServerEntry(input: {
 
   let server: Server | undefined
   let listening: Listening | undefined
-  let stopping = false
+  let halting = new AbortController()
   let inFlight = 0
   let activeRequests = 0
   const drained: (() => void)[] = []
@@ -146,7 +146,7 @@ export function createServerEntry(input: {
   }
 
   const onRequest = (req: IncomingMessage, res: ServerResponse): void => {
-    if (stopping) {
+    if (halting.signal.aborted) {
       res.destroy()
       return
     }
@@ -155,7 +155,7 @@ export function createServerEntry(input: {
       res.once('close', resolve)
     })
     const route = pipeline === undefined ? notFound : pipeline.handle
-    route(req, res)
+    route(req, res, halting.signal)
       .catch(() => {
         if (!res.headersSent) writeBare(res, 500)
         else res.destroy()
@@ -183,7 +183,7 @@ export function createServerEntry(input: {
             `server-entry: listenAddress must be ${LOOPBACK_ADDRESS}; the entry does not rewrite another address`,
           ),
         )
-      stopping = false
+      halting = new AbortController()
       const access = input.access
       try {
         takeDownAccess = access?.registry.own(
@@ -217,13 +217,14 @@ export function createServerEntry(input: {
     async stop() {
       const current = server
       if (current === undefined) return
-      stopping = true
       server = undefined
       listening = undefined
       const closed = new Promise<void>(resolve => {
         current.close(() => resolve())
       })
-      await pipeline?.endObservations()
+      const observations = pipeline?.endObservations()
+      halting.abort()
+      await observations
       if (inFlight > 0) await new Promise<void>(resolve => drained.push(resolve))
       const takeDown = takeDownAccess
       takeDownAccess = undefined

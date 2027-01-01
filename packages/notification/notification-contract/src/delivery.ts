@@ -13,7 +13,11 @@ import type {
 import { recipientKey, type Instant } from './values.ts'
 
 export type DestinationFacts = Pick<Destination, 'enabled' | 'minLevel' | 'lastStrongAt'> &
-  Readonly<{ channelPresent: boolean; minIntervalMs: number }>
+  Readonly<{
+    channelPresent: boolean
+    minIntervalMs: number
+    standingNews?: boolean
+  }>
 
 export type StrongPlan =
   | Readonly<{ kind: 'form'; members: readonly BoxEntry[] }>
@@ -89,7 +93,8 @@ export function planBeat(
       remindable(entry, { now: slot.start, lastUnitAt: lastUnitAt(entry) }) &&
       arrivedAt(entry) <= slot.start,
   )
-  if (members.length === 0 && (standingOpen ?? 0) === 0) return { kind: 'nothing' }
+  const news = destination.standingNews !== false && (standingOpen ?? 0) > 0
+  if (members.length === 0 && !news) return { kind: 'nothing' }
   return { kind: 'form', members, standingOpen }
 }
 

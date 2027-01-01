@@ -1,4 +1,5 @@
 // @module-tag slow
+import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { rowDeclarationOf } from '../../../src/row.ts'
@@ -9,6 +10,7 @@ import { bodyOf, runOmne } from '../../r9/support.ts'
 import {
   historyOf,
   onReleaseTree,
+  onReleaseTreeRuns,
   pollUntil,
   toolCallsThenText,
   type ReleaseTree,
@@ -187,6 +189,42 @@ describe('the release tree without the intake row of media (C22)', () => {
         })
       })
       expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'an input that is still tried again does not hold up the stop: its call hears unknown, and the next start takes the input in once',
+    { tags: ['slow'], timeout: 360_000 },
+    async () => {
+      const options = {
+        script,
+        withoutRows: (run: number) => (run === 0 ? ['media-intake'] : []),
+      }
+      let session = ''
+      let blocks: unknown[] = []
+      let heard: ReturnType<typeof send> | undefined
+      const exitCodes = await onReleaseTreeRuns(options, [
+        async tree => {
+          const { client, tenant } = mediaClientOf(tree.port, tree.home)
+          const ref = await uploaded(client, tenant, 'intake-upload-3', PICTURE)
+          blocks = [words('blk_words', 'look at this'), picture('blk_picture', ref)]
+          session = await emptySession(tree)
+          heard = send(tree, session, 'waiting', blocks)
+          await pollUntil(
+            'the input to be queued',
+            () => readFile(join(tree.storageRoot, 'request-queue.jsonl'), 'utf8').catch(() => ''),
+            text => text.includes('accept-waiting'),
+          )
+        },
+        async tree => {
+          expect(await send(tree, session, 'waiting', blocks)).toMatchObject({
+            outcome: 'succeeded',
+          })
+          expect(await userMessages(tree, session)).toHaveLength(1)
+        },
+      ])
+      expect(await heard).toMatchObject({ outcome: 'unknown' })
+      expect(exitCodes).toEqual([0, 0])
     },
   )
 })

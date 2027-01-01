@@ -1,12 +1,10 @@
 import type { Context } from '@deepseek-ai/cordis'
 import {
-  toolBindingsKey,
   toolCatalogKey,
   toolProgramAdmissionKey,
   toolReleaseDetailsKey,
 } from '@omne-harness/tool-cordis-contract/cordis'
 import { createLocalProgramCalls, type LocalProgramCalls } from '@omne-harness/tool-host-local'
-import type { LocalToolBindingsService } from '@omne-harness/tool-host-local/cordis'
 import { sourcedEntriesOf } from '../../entry/tool-entry-sources.ts'
 import {
   createProgramFunctions,
@@ -20,12 +18,11 @@ import { modelsCoursesOf } from '../model-tools/course.ts'
 import { toolSettingReadsOf } from '../tool-host/setting-reads.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { toolPlacesOf } from '../tool-runtime/tool-places.ts'
+import { argumentsCheckOf } from './arguments-check.ts'
 import { releaseCatalogViewOf } from './catalog-view.ts'
 
 /** How long a position waits before it asks again an admission that could not answer. */
 const ADMISSION_RETRY_MS = 250
-
-type Bindings = LocalToolBindingsService<unknown, unknown, never>
 
 /** Every lookup is lazy: the bindings row is installed before the runtime and the admission exist. */
 export function createReleaseProgramCalls(ctx: Context): LocalProgramCalls<unknown> {
@@ -49,11 +46,7 @@ export function createReleaseProgramCalls(ctx: Context): LocalProgramCalls<unkno
     admission: () => ctx.get(toolProgramAdmissionKey, false),
     functions: createProgramFunctions(ports),
     prepareTarget: createProgramTargetRequests(ports),
-    checkArguments: (access, request) =>
-      (ctx.get(toolBindingsKey, false) as Bindings | undefined)?.programArguments(
-        access,
-        request,
-      ) ?? Promise.resolve({ kind: 'unavailable' }),
+    checkArguments: argumentsCheckOf(ctx),
     retryMs: ADMISSION_RETRY_MS,
   })
 }

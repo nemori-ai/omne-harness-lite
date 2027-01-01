@@ -26,6 +26,7 @@ import { callRef, callsMeant } from '../call-ref.ts'
 import type {
   AfterExecution,
   Asked,
+  BrokenRound,
   Driven,
   GoalSessions,
   SendAnswer,
@@ -64,6 +65,8 @@ export type FakeSessions = GoalSessions &
     woken: WakeToSend[]
     run(session: string, on: boolean): void
     came(after: AfterExecution): void
+    breaks(session: string, round: BrokenRound | null): void
+    looked: string[]
     at(session: string, where: string): void
     beginning(session: string): void
   }>
@@ -82,9 +85,19 @@ export function fakeSessions(): FakeSessions {
   const places = new Map<string, string>()
   const fresh = new Set<string>()
   let last: AfterExecution = { kind: 'ending' }
+  const broken = new Map<string, BrokenRound>()
+  const looked: string[] = []
   return {
     woken,
     came: after => void (last = after),
+    looked,
+    breaks: (session, round) =>
+      void (round === null ? broken.delete(session) : broken.set(session, round)),
+    async brokenRound(_tenant, session) {
+      looked.push(session)
+      const value = broken.get(session) ?? null
+      return canRead ? { kind: 'read', value } : { kind: 'unavailable' }
+    },
     async after() {
       return canRead ? { kind: 'read', value: last } : { kind: 'unavailable' }
     },

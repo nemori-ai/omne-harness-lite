@@ -1078,8 +1078,8 @@ it('opens a tenant whose organization source of one tool was retired: that tool 
   expect(await sources.targets.readTarget(target)).toMatchObject({ kind: 'found', retired: true })
 })
 
-// The projection read of the catalog answers as scripted; every other read goes to the store.
-async function scriptedCatalogReads() {
+// The reads of one handler, the projection read of the catalog if not named, answer as scripted; every other goes to the store.
+async function scriptedReads(handler = GOVERNANCE_PROJECTION_READ) {
   const { w, prepare } = await installedWorld()
   const base = w.options.storage
   type Read = Awaited<ReturnType<typeof base.read>>
@@ -1090,7 +1090,7 @@ async function scriptedCatalogReads() {
     commit: (input, options) => base.commit(input, options),
     query: identity => base.query(identity),
     read: (input, options) =>
-      script.next !== null && input.handler === GOVERNANCE_PROJECTION_READ
+      script.next !== null && input.handler === handler
         ? Promise.resolve(script.next(input.requestKey))
         : base.read(input, options),
   }
@@ -1105,7 +1105,7 @@ async function scriptedCatalogReads() {
 }
 
 it('names the closed reason of a storage read that kept the tenant governance from opening, not its diagnostic', async () => {
-  const { script, open } = await scriptedCatalogReads()
+  const { script, open } = await scriptedReads()
   script.next = requestKey => ({
     kind: 'unavailable',
     requestKey,
@@ -1121,8 +1121,49 @@ it('names the closed reason of a storage read that kept the tenant governance fr
   expect(JSON.stringify(opened)).not.toContain('SELECT')
 })
 
+it('names the step the startup ended at and the closed reason of the store there, not its diagnostic', async () => {
+  const { script, open } = await scriptedReads('governance.scope')
+  script.next = requestKey => ({
+    kind: 'unavailable',
+    requestKey,
+    reason: 'queue_timeout',
+    diagnostic: 'waited for SELECT secret FROM somewhere',
+  })
+  const opened = await open()
+  expect(opened).toMatchObject({
+    kind: 'unavailable',
+    phase: 'startup',
+    reason: 'governance-startup read-epoch (queue_timeout)',
+  })
+  expect(JSON.stringify(opened)).not.toContain('SELECT')
+})
+
+it('names what the registration of the release tools was answered when they were not registered, not the diagnostic of the store', async () => {
+  const { w, prepare } = await installedWorld()
+  const { storage } = w.options
+  const opened = await prepare(undefined, undefined, {
+    ...storage,
+    commit: (input, options) =>
+      input.identity.operation === 'governance.meta.accept'
+        ? Promise.resolve({
+            kind: 'rejected_before_accept',
+            identity: input.identity,
+            reason: 'queue_full',
+            diagnostic: 'waited behind INSERT INTO somewhere',
+          })
+        : storage.commit(input, options),
+  }).open()
+  if ('close' in opened) cleanup.push(opened.close)
+  expect(opened).toMatchObject({
+    kind: 'unavailable',
+    phase: 'installation',
+    reason: 'tool installation contribute (unknown)',
+  })
+  expect(JSON.stringify(opened)).not.toContain('INSERT')
+})
+
 it('does not name the reason of an earlier failure once a read came back', async () => {
-  const { script, open } = await scriptedCatalogReads()
+  const { script, open } = await scriptedReads()
   script.next = requestKey => ({
     kind: 'unavailable',
     requestKey,

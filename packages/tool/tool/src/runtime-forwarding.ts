@@ -1,10 +1,13 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
   encodeToolInvocationRef,
+  resolveToolInvocationRef,
   type Access,
+  type InvocationAccess,
   type ToolInvokeOutcome,
 } from '@omne-harness/tool-contract'
 import type {
+  ToolForwardOutcome,
   ToolForwardRuntime,
   ToolForwardSource,
   ToolForwardSourceOutcome,
@@ -58,37 +61,49 @@ export function createToolForwardRuntime<P, B extends ContentBlock, E>(
   dependencies: Admitting<P, B, E>,
   source: ToolForwardSource<P>,
 ): ToolForwardRuntime<P> {
-  const admit = (input: Access<P>, bound: ToolForwardSourceOutcome) =>
-    admitBound(dependencies, input, bound)
+  type Found = Awaited<ReturnType<typeof source.lookup>>
+  const resumed = async (input: InvocationAccess<P>, found: Found): Promise<ToolForwardOutcome> => {
+    if ('failure' in found)
+      return found.failure.kind === 'commit-unknown'
+        ? { kind: 'association-unknown' }
+        : { kind: 'rejected', failure: found.failure }
+    if (found.ok.kind === 'not-executed') return found.ok
+    if (found.ok.kind === 'unresolved') return { kind: 'association-unknown' }
+    return admitBound(dependencies, input, { kind: 'bound', ...found.ok.binding })
+  }
+  /** Whether the place was sealed: it was not when a target took it meanwhile, or when it cannot be written. */
+  const isSealed = async ({ reference, tenant }: InvocationAccess<P>): Promise<boolean> => {
+    const parent = resolveToolInvocationRef(reference, tenant)
+    if ('failure' in parent) return false
+    return (await source.leave?.({ tenant, call: parent.ok.call })) === 'not-executed'
+  }
   return {
     async invoke(input) {
-      let bound: ToolForwardSourceOutcome
       try {
-        bound = await source.resolve(input)
+        const bound = await source.resolve(input)
+        return bound.kind === 'not-executed' ? bound : await admitBound(dependencies, input, bound)
       } catch {
         return { kind: 'association-unknown' }
       }
-      return admit(input, bound)
     },
     async resume(input) {
-      let found: Awaited<ReturnType<typeof source.lookup>>
       try {
-        found = await source.lookup(input)
+        const found = await source.lookup(input)
+        if ('failure' in found || found.ok.kind !== 'unresolved' || !found.ok.ended)
+          return await resumed(input, found)
+        if (await isSealed(input)) return { kind: 'not-executed' }
+        return await resumed(input, await source.lookup(input))
       } catch {
         return { kind: 'association-unknown' }
       }
-      if ('failure' in found)
-        return found.failure.kind === 'commit-unknown'
-          ? { kind: 'association-unknown' }
-          : { kind: 'rejected', failure: found.failure }
-      return found.ok.kind === 'unresolved'
-        ? { kind: 'association-unknown' }
-        : admit(input, { kind: 'bound', ...found.ok.binding })
     },
     presented(parent) {
       source.presented?.(parent)
     },
     received: given => source.received(given),
     leave: async parent => (await source.leave?.(parent)) ?? 'untold',
+    undecided(parent) {
+      source.undecided?.(parent)
+    },
   }
 }

@@ -15,7 +15,7 @@ import {
   type ToolGate,
   type ToolReleaseDetails,
 } from '@omne-harness/tool-contract'
-import { forwardIntentOfCall } from '@omne-harness/tool-host-local'
+import { forwardIntentOfCall, type ArgumentsCheck } from '@omne-harness/tool-host-local'
 import {
   HELD_UNREAD,
   releaseToolConsumer,
@@ -198,7 +198,7 @@ async function judgedDefinition(ports: ForwardRequestPorts, input: Input) {
     entry !== undefined &&
     availability.layer.kind === 'official' &&
     canonicalDigest(availability.definition.adoption) === canonicalDigest(entry.asset.adoption)
-  return succeed({ definition: availability.definition, layer: availability.layer, released })
+  return succeed({ availability, released })
 }
 
 function namedCommand(definition: Definition, effectiveArguments: string): string | null {
@@ -208,6 +208,23 @@ function namedCommand(definition: Definition, effectiveArguments: string): strin
     effectiveArguments,
   )
   return 'ok' in selected ? selected.ok : null
+}
+
+type ResolutionPorts = ForwardRequestPorts & Readonly<{ checkArguments?: ArgumentsCheck<unknown> }>
+
+async function isMalformed(
+  { checkArguments }: ResolutionPorts,
+  { principal, tenant }: Input,
+  availability: Extract<ToolAvailability, { kind: 'available' }>,
+  command: string | null,
+  effective: string,
+): Promise<boolean> {
+  const call = { original: effective, effective, complete: true }
+  const read = await checkArguments?.(
+    { principal, tenant },
+    { availability, command, arguments: call },
+  )
+  return read?.kind === 'invalid'
 }
 
 type Standing = Exclude<CommandStanding, 'nowhere'>
@@ -228,14 +245,15 @@ const landsOf = (
 ): Pick<ToolActionTarget, 'target'> =>
   releasesToHost(standing) ? { target: THE_HOST } : landsOnTarget(definition, command)
 
-export function createToolActionResolution(ports: ForwardRequestPorts): ActionResolution {
+export function createToolActionResolution(ports: ResolutionPorts): ActionResolution {
   return {
     async resolve(input) {
       const judged = await judgedDefinition(ports, input)
       if ('failure' in judged) return judged
       const place = await ports.places(input.tenant, input.name, input.pass)
       if ('failure' in place) return place
-      const { definition, layer, released } = judged.ok
+      const { availability, released } = judged.ok
+      const { definition } = availability
       const { effectiveArguments } = input
       const called = callOf(definition, effectiveArguments)
       const command =
@@ -254,17 +272,22 @@ export function createToolActionResolution(ports: ForwardRequestPorts): ActionRe
           field: 'command',
           reason: 'unknown-command',
         })
-      if (input.name !== 'Tools' || command !== 'execute') {
-        const capability = released
-          ? undefined
-          : ports.sourced?.().entry(input, input.name)?.capability
-        return succeed({
-          kind: 'own',
-          ...partsOf(own, { layer }),
-          ...(capability === undefined ? {} : { capability }),
-          ...landsOf(asked, own),
-        })
+      const capability = released
+        ? undefined
+        : ports.sourced?.().entry(input, input.name)?.capability
+      const judgedBy = {
+        ...partsOf(own, availability),
+        ...(capability === undefined ? {} : { capability }),
       }
+      if (await isMalformed(ports, input, availability, command, effectiveArguments))
+        return succeed({
+          kind: 'argument-error',
+          ...judgedBy,
+          field: 'arguments',
+          reason: 'arguments-refused',
+        })
+      if (input.name !== 'Tools' || command !== 'execute')
+        return succeed({ kind: 'own', ...judgedBy, ...landsOf(asked, own) })
       if (!released) return unavailable('Tools is not available as released')
       return carriedAction(ports, input, definition, own.gate)
     },
@@ -272,7 +295,7 @@ export function createToolActionResolution(ports: ForwardRequestPorts): ActionRe
 }
 
 async function carriedAction(
-  ports: ForwardRequestPorts,
+  ports: ResolutionPorts,
   input: Input,
   definition: Definition,
   own: Standing['gate'],
@@ -310,17 +333,27 @@ async function carriedAction(
   }
   const standing = standingAt(asked, place.ok)
   if (standing === 'nowhere') return succeed({ kind: 'nowhere', why: whyNowhere(place.ok) })
+  const performed = {
+    name: intent.name,
+    ...(capability.category === TOOL_CATEGORY ? {} : { capability }),
+    definition: target.adoption,
+    command: intent.command,
+    effectiveArguments: resolved.ok.effective,
+    ...partsOf(standing, resolved.ok.availability),
+  }
+  if (
+    await isMalformed(ports, input, resolved.ok.availability, intent.command, resolved.ok.effective)
+  )
+    return succeed({
+      kind: 'argument-error',
+      gate: own,
+      field: 'arguments',
+      reason: 'target-arguments-refused',
+      target: performed,
+    })
   return succeed({
     kind: 'carried',
     carrier: { name: input.name, definition: definition.adoption, gate: own },
-    target: {
-      name: intent.name,
-      ...(capability.category === TOOL_CATEGORY ? {} : { capability }),
-      definition: target.adoption,
-      command: intent.command,
-      effectiveArguments: resolved.ok.effective,
-      ...partsOf(standing, resolved.ok.availability),
-      ...landsOf(asked, standing),
-    },
+    target: { ...performed, ...landsOf(asked, standing) },
   })
 }

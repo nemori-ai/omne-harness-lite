@@ -10,10 +10,12 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 
-/** Less than a create of the release and than the tools of its first request, and more than its settings: as if an Agent held many more tools. */
+/** Less than a create of the release and than the tools of its first request: as if an Agent held many more tools. */
 const LIMIT = 300_000
+/** What carries the tools of a session; the settings of a tenant grow with the release and are not what is asked here. */
+const CARRIES_TOOLS: ReadonlySet<string> = new Set(['session', 'execution-record'])
 
-/** Refuses each command over `LIMIT` as the storage refuses one over its own limit. */
+/** Refuses each such command over `LIMIT` as the storage refuses one over its own limit. */
 function limited(tree: ReleaseTree): string[] {
   const storage = tree.env.readTrusted(storageKey).get(storageKey) as SqlStorage | undefined
   if (storage === undefined) throw new Error('no storage service')
@@ -25,7 +27,9 @@ function limited(tree: ReleaseTree): string[] {
       options?: Parameters<SqlStorage['commit']>[1],
     ): Promise<CommitResultV2> => {
       const over = input.commands.find(
-        command => Buffer.byteLength(JSON.stringify(command), 'utf8') > LIMIT,
+        command =>
+          CARRIES_TOOLS.has(command.participant) &&
+          Buffer.byteLength(JSON.stringify(command), 'utf8') > LIMIT,
       )
       if (over === undefined) return commit(input, options)
       refused.push(over.participant)

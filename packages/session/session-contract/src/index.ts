@@ -149,6 +149,7 @@ export type {
   SessionCallTerminal,
   SessionControlAnswer,
   SessionControlReceipt,
+  SessionStopReceipt,
   SessionModelSelection,
   SessionRunLookup,
 } from './control-values.ts'
@@ -541,13 +542,14 @@ export type {
 } from './permission-values.ts'
 
 export { rebuildSessionPermissions, type SessionPermissionHistory } from './permission-history.ts'
-export { backgroundCallView, shortCallId } from './background-calls.ts'
+export { backgroundCallView, forwardedCallView, shortCallId } from './background-calls.ts'
 export type {
   BackgroundCallLabel,
   BackgroundCallResolution,
   BackgroundCallRecord,
   BackgroundCallSource,
   BackgroundCallState,
+  ForwardedCall,
   BackgroundCallStatus,
   BackgroundCallStop,
   BackgroundCallView,

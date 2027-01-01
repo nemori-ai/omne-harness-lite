@@ -34,7 +34,9 @@ import {
   type TenantId,
 } from '@omne-harness/legal-identity'
 import type { ScryptModule } from '@omne-harness/scrypt'
+import { requestIsRefused } from '@omne-harness/sql-contract'
 import type {
+  CommitRejectReason,
   CommitResultV2,
   DomainRef,
   JsonValue,
@@ -123,12 +125,23 @@ export type IdentitySql = Readonly<{
 export { IdentitySqlResultUnknown }
 
 type Comparison = 'match' | 'mismatch' | Readonly<{ unavailable: string }>
-type Recall = 'committed' | 'not-committed' | 'unknown'
+type Derived = Readonly<{ material: string }> | Readonly<{ unavailable: string }>
+type Recall = 'committed' | 'rolled-back' | 'not-committed' | 'unknown'
 
 const NOT_LOGINABLE: RegisterAndActivateOutcome = Object.freeze({ kind: 'not-loginable' })
 const UNIFORM_AUTH_FAILURE: IssueLoginOutcome = Object.freeze({ kind: 'uniform-auth-failure' })
 const INVALID: LoginRecognition = Object.freeze({ kind: 'invalid' })
 const ACCEPT_ANY_SECRET = (): { ok: true } => ({ ok: true })
+const refusedRegistration = (reason: CommitRejectReason): RegisterAndActivateOutcome =>
+  requestIsRefused(reason) ? NOT_LOGINABLE : unavailable(`registration-refused:${reason}`)
+
+async function derive(scrypt: ScryptModule, secret: string): Promise<Derived> {
+  const admitted = scrypt.derive(secret, ACCEPT_ANY_SECRET)
+  if (!('done' in admitted)) return { unavailable: admitted.code }
+  const done = await admitted.done
+  return done.code === 'material' ? { material: done.material } : { unavailable: done.code }
+}
+
 const DOMAIN: DomainRef = Object.freeze({
   scope: IDENTITY_SCOPE,
   transactionDomain: IDENTITY_DOMAIN,
@@ -415,13 +428,6 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     return Object.freeze({ kind: 'read', terms: reading.terms })
   }
 
-  const derive = async (secret: string): Promise<string | undefined> => {
-    const admitted = scrypt.derive(secret, ACCEPT_ANY_SECRET)
-    if (!('done' in admitted)) return undefined
-    const done = await admitted.done
-    return done.code === 'material' ? done.material : undefined
-  }
-
   const compare = async (material: string, secret: string): Promise<Comparison> => {
     const admitted = scrypt.verify(material, secret)
     if (!('done' in admitted))
@@ -438,7 +444,8 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       const result = await storage.query(identity)
       if (result.kind === 'committed') return 'committed'
-      if (result.kind === 'rolled_back' || result.kind === 'not_committed') return 'not-committed'
+      if (result.kind === 'rolled_back') return 'rolled-back'
+      if (result.kind === 'not_committed') return 'not-committed'
     }
     return 'unknown'
   }
@@ -447,9 +454,11 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
 
   const registerAndActivate: IdentityOperations['registerAndActivate'] = async input => {
     const parsed = parseCredentialInput(input)
-    if (parsed === undefined || stopped) return NOT_LOGINABLE
-    const material = await derive(parsed.credential)
-    if (material === undefined) return NOT_LOGINABLE
+    if (parsed === undefined) return NOT_LOGINABLE
+    if (stopped) return unavailable('provider-stopped')
+    const derived = await derive(scrypt, parsed.credential)
+    if ('unavailable' in derived)
+      return unavailable(`credential-derivation-unavailable:${derived.unavailable}`)
     const account = identifiers.account()
     const organization = identifiers.organization()
     const personal = tenant(organization, account)
@@ -459,7 +468,7 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
       account: account.text,
       organization: organization.text,
       tenantText: encodeTenant(personal),
-      material,
+      material: derived.material,
       roleModel: PERSONAL_ROLE.model.model,
       roleModelRevision: PERSONAL_ROLE.model.revision,
       role: PERSONAL_ROLE.role,
@@ -470,12 +479,14 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
       case 'committed':
         return succeeded()
       case 'rolled_back':
-      case 'rejected_before_accept':
         return NOT_LOGINABLE
+      case 'rejected_before_accept':
+        return refusedRegistration(result.reason)
       case 'unknown': {
         const recalled = await recall(result.identity, 3)
         if (recalled === 'committed') return succeeded()
-        if (recalled === 'not-committed') return NOT_LOGINABLE
+        if (recalled === 'rolled-back') return NOT_LOGINABLE
+        if (recalled === 'not-committed') return unavailable('registration-not-committed')
         throw new IdentitySqlResultUnknown('the registration commit result stays unknown')
       }
       case 'identity_conflict':

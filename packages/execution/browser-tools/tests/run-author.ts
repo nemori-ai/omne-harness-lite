@@ -88,7 +88,11 @@ export async function runRaw<E>(
     effective: text,
     complete: true,
   })
-  if ('failure' in parsed) throw new Error(JSON.stringify(parsed.failure))
+  if ('failure' in parsed) {
+    const { problems } = parsed.failure
+    if (problems !== undefined) throw new ToolCallError({ kind: 'invalid', problems })
+    throw new Error(JSON.stringify(parsed.failure))
+  }
   const scope = createIndependentToolScope({
     limits: {
       authorBufferBytes: 65536,

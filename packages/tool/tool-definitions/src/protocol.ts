@@ -16,6 +16,7 @@ import {
 } from './argument-check.ts'
 import {
   describedAdoption,
+  type ArgumentIssue,
   type ParameterCodec,
   type ToolMediaFragment,
 } from '@omne-harness/tool-contract/provider'
@@ -36,6 +37,7 @@ const limits = {
   maxNumberLength: 32,
 }
 export const MOST_STEPS = 20
+export type StepsReader<S> = (value: JsonValue | undefined) => readonly S[] | string
 export type Field = Readonly<{
   name: string
   required?: boolean
@@ -61,8 +63,8 @@ export type Field = Readonly<{
           | 'seconds'
           | 'frames'
       }
-    /** `step`: the schema of one step, which is the tool's own. */
-    | { kind: 'steps'; step: object }
+    /** `step`: the schema of one step, which is the tool's own; `read`: how the tool reads them, or what it takes instead. */
+    | { kind: 'steps'; step: object; read: StepsReader<unknown> }
   >
 export type Command = Readonly<{
   name: string
@@ -156,6 +158,12 @@ export class Arguments {
     const value = this.fields.get(name)
     return value?.kind === 'array' ? value.items.map(textValue) : []
   }
+  /** By the reader of the field, which these arguments were already held to. */
+  steps<S>(name: string, read: StepsReader<S>): readonly S[] {
+    const steps = read(this.fields.get(name))
+    if (typeof steps === 'string') throw new TypeError(`${name}: ${steps}`)
+    return steps
+  }
   env(name: string): Readonly<Record<string, string>> {
     const value = this.fields.get(name)
     return value?.kind === 'object'
@@ -228,16 +236,29 @@ const argumentsOf = (value: JsonValue, fields: readonly Field[]) =>
   new Arguments(fillDefaults(entries(value) ?? new Map<string, JsonValue>(), fields))
 
 export function parameterCodec(command: Command): ParameterCodec<Arguments> {
-  const read = argumentsReader(limits, fieldsSchema(command.fields), command.inParts)
+  const { fields, inParts } = command
+  const read = argumentsReader(limits, fieldsSchema(fields), inParts, json =>
+    stepsIssues(json, fields),
+  )
   return {
     adoption,
     parse(input) {
       const given = read(input)
-      return 'failure' in given ? given : succeed(argumentsOf(given.ok.json, command.fields))
+      return 'failure' in given ? given : succeed(argumentsOf(given.ok.json, fields))
     },
   }
 }
 /** The steps are read by the tool that takes them: it tells which step is wrong and how. */
+function stepsIssues(json: JsonValue, fields: readonly Field[]): readonly ArgumentIssue[] {
+  const issues: ArgumentIssue[] = []
+  for (const field of fields) {
+    const value = field.kind === 'steps' ? entries(json)?.get(field.name) : undefined
+    if (field.kind !== 'steps' || value === undefined) continue
+    const read = field.read(value)
+    if (typeof read === 'string') issues.push({ path: [field.name], message: read })
+  }
+  return issues
+}
 const checkedSchema = (field: Field) => (field.kind === 'steps' ? {} : fieldSchema(field))
 function fieldsSchema(fields: readonly Field[]) {
   return {

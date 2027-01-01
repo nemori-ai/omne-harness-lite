@@ -31,6 +31,8 @@ import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
 import type { SchemaProvider } from '@omne-harness/schema-provider'
 import type { LocalToolRuntimeInput } from '@omne-harness/tool-host-local/cordis'
 import type { UnitPeers } from '@omne-harness/sqlite-provider'
+import { sleep } from '@omne-harness/time-source'
+import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { createDueTenants, type DueTenants } from './body-sweep.ts'
 
 export type ToolRuntimeBundle = ReturnType<typeof createLocalToolRuntimePlugins> &
@@ -103,17 +105,17 @@ export function toolRuntimeHolder(ctx: Context): ToolRuntimeHolder {
   })
   const created: ToolRuntimeHolder = {
     toolsForwarding: null,
-    clock: createLocalToolClock(),
+    clock: createLocalToolClock({
+      wallMs: () => runTimeOf(root).now(),
+      monotonicMs: () => runTimeOf(root).elapsed(),
+      sleep: (ms, signal) => sleep(runTimeOf(root), ms, signal),
+    }),
     bodyPermitKey: { secret: randomBytes(32) },
     bodyClock: {
       now: () => {
-        const decoded = decodeToolInstant(
-          new Date(
-            /* wall-clock: clock-source -- Tool body permits, expiry and sweep */ Date.now(),
-          ).toISOString(),
-        )
+        const decoded = decodeToolInstant(instantTextOf(root, 'tool-runtime'))
         if ('failure' in decoded)
-          throw new Error('tool-runtime: the host clock gave a non-canonical instant')
+          throw new Error('tool-runtime: the clock of this run gave a non-canonical instant')
         return decoded.ok
       },
     },

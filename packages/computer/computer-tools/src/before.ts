@@ -100,8 +100,7 @@ function titleOf(command: string, name: string, args: Arguments): string {
   const at = `要在「${short(name.replaceAll(/\p{C}/gu, ' '))}」`
   if (command === 'open' && args.optionalText('file') !== undefined) return `${at}里打开一个文件`
   if (command !== 'act') return `${at}${TITLES[command]!}`
-  const steps = stepsOf(args.fields.get('steps'))
-  return typeof steps === 'string' ? `${at}里动手` : `${at}里动手，共 ${String(steps.length)} 步`
+  return `${at}里动手，共 ${String(args.steps('steps', stepsOf).length)} 步`
 }
 
 const HELD_AS: Readonly<Record<string, string>> = {
@@ -205,8 +204,7 @@ async function whatIsDone(command: string, input: Reading) {
       ),
     ]
   }
-  const steps = stepsOf(input.arguments.fields.get('steps'))
-  if (typeof steps === 'string') return [{ label: '步骤', value: steps }]
+  const steps = input.arguments.steps('steps', stepsOf)
   const refs = steps.flatMap(spotsOf).filter(spot => typeof spot === 'string')
   const known = await namesOf(input, refs)
   const called = calledBy(refs, known)

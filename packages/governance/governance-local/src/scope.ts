@@ -3,7 +3,7 @@ import {
   GovernanceScopeSchema,
   type GovernanceScope,
 } from '@omne-harness/governance-contract'
-import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
+import type { DomainRef, ReadUnavailableReason, SqlStorage } from '@omne-harness/sql-contract'
 import type {
   ParticipantPort,
   ReadPort,
@@ -152,11 +152,17 @@ const observedScopeSchema = z.object({
     .nullable(),
 })
 
+export type ReadFault = ReadUnavailableReason | 'cancelled'
+/** The closed reason of a read that gave nothing; what the store said of it stays with the store. */
+export const readFault = (
+  read: Exclude<Awaited<ReturnType<SqlStorage['read']>>, { kind: 'read' }>,
+): ReadFault => (read.kind === 'cancelled' ? 'cancelled' : read.reason)
+
 export type ObservedGovernanceScope =
   | Readonly<{ kind: 'open'; epoch: string }>
   | Readonly<{ kind: 'closed' }>
   | Readonly<{ kind: 'absent' }>
-  | Readonly<{ kind: 'unavailable' }>
+  | Readonly<{ kind: 'unavailable'; reason: ReadFault | 'malformed' }>
 
 /** The scope as another process left it: the epoch it is open under, read without opening anything. */
 export async function observeGovernanceScope(
@@ -169,9 +175,10 @@ export async function observeGovernanceScope(
     requestKey: digest({ scope, observe: 'epoch' }),
     input: json(scope),
   })
-  if (read.kind !== 'read') return { kind: 'unavailable' }
+  if (read.kind !== 'read') return { kind: 'unavailable', reason: readFault(read) }
   const parsed = observedScopeSchema.safeParse(read.output)
-  if (!parsed.success || !equal(parsed.data.scope, scope)) return { kind: 'unavailable' }
+  if (!parsed.success || !equal(parsed.data.scope, scope))
+    return { kind: 'unavailable', reason: 'malformed' }
   const { current } = parsed.data
   if (current === null) return { kind: 'absent' }
   return current.state === 'open' ? { kind: 'open', epoch: current.epoch } : { kind: 'closed' }

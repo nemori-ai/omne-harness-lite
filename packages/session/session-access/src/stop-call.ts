@@ -29,6 +29,7 @@ export async function stopCall(
   const saved = result.ok.answer
   switch (saved.kind) {
     case 'requested':
+    case 'handed-to-tool':
       return { outcome: 'succeeded', body: { kind: 'requested', controlId, producer } }
     case 'ended': {
       const { owner, record, revision, digest } = saved.terminal.source

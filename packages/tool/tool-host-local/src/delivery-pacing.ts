@@ -19,6 +19,13 @@ export function callKeyOf(call: PacedCall): string {
 
 /** What a drive inside the wait of a definite failure names as the dependency it waits for. */
 const FAILED_RECEIVER = 'delivery-receiver'
+const FORWARDED_CALL = 'forwarded-call'
+
+/** What a call that forwarded another still owes that one: owed on its own, beside the delivery it comes with. */
+export const forwardedOwed = ({ digest, payload }: Owed): Owed => ({
+  digest: `${digest}/forwarded`,
+  payload,
+})
 
 export type DeliveryPacing = ReturnType<typeof createDeliveryPacing>
 
@@ -40,7 +47,7 @@ export function createDeliveryPacing(
     if (entries.size === 0) paced.delete(key)
   }
 
-  // Every push that was not saved waits: the first wait, then double the last one, up to the cap.
+  // Every push that was not saved waits, and so does every try to settle what the call forwarded: the first wait, then double the last one, up to the cap.
   function pace(call: PacedCall, owed: Owed, dependency: string): number {
     const last = paceOf(call, owed)
     const { initialMs, maxMs } = input.pacing
@@ -76,6 +83,13 @@ export function createDeliveryPacing(
         `result delivery ${String(owed.payload.delivery)} of call ${String(call.call)} of tenant ` +
           `${String(tenantKey(call.tenant))} stays owed: the receiver of the consumer owner ` +
           `${owed.payload.consumer.owner} failed definitively (${reason}); the next push is in ${String(delay)} ms`,
+      )
+    },
+    unforwarded(call: PacedCall, owed: Owed): void {
+      const delay = pace(call, owed, FORWARDED_CALL)
+      input.say(
+        `result delivery ${String(owed.payload.delivery)} of call ${String(call.call)} stays owed: ` +
+          `what the call forwarded cannot be settled now; the next try is in ${String(delay)} ms`,
       )
     },
     retain(call: PacedCall, owed: ReadonlySet<string>): void {

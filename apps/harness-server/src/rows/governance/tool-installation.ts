@@ -71,6 +71,7 @@ export type ToolInstallationResult =
         | 'contribute'
         | 'adopt'
         | 'stopped'
+      reason?: string
     }>
 
 export function toolInstallationGrants(
@@ -222,11 +223,19 @@ function planSources(entries: readonly Entry[], organizationId: string): SourceP
   return { kind: 'ready', items }
 }
 
-/** Every declaration of the release in one contribution: each gets its lease, or none does. */
+type Contributed = Awaited<ReturnType<GovernanceService['contribute']>>
+type Refused = Exclude<Contributed, { kind: 'registered' }>
+
+function refusalOf(result: Refused, named: string | undefined): string {
+  const closed = 'reason' in result ? result.reason : 'resource' in result ? result.resource : null
+  return `${result.kind}${closed === null ? '' : `: ${String(closed)}`}${named === undefined ? '' : `, at ${named}`}`
+}
+
+/** Every declaration of the release in one contribution: each gets its lease, or none does and the answer is why. */
 async function registerPrepared(
   input: Options,
   prepared: readonly Prepared[],
-): Promise<GovernanceCollectionMember[] | undefined> {
+): Promise<GovernanceCollectionMember[] | string> {
   if (prepared.length === 0) return []
   const command = {
     scope: input.scope,
@@ -243,11 +252,13 @@ async function registerPrepared(
     const named = member === undefined ? undefined : prepared[member]?.entry.asset.name
     if (named !== undefined)
       input.warn(`the governance declaration of the tool ${named} was refused: ${result.kind}`)
-    return undefined
+    return refusalOf(result, named)
   }
   const leases = result.contributions
-  if (leases.length !== prepared.length || leases.some(lease => lease.state !== 'active'))
-    return undefined
+  if (leases.length !== prepared.length)
+    return `${String(leases.length)} leases for ${String(prepared.length)} declarations`
+  const idle = leases.findIndex(lease => lease.state !== 'active')
+  if (idle >= 0) return `the lease of ${prepared[idle]!.entry.asset.name} is ${leases[idle]!.state}`
   return prepared.map(({ entry, selectedTargets }, at) => ({
     contribution: leases[at]!.contribution,
     definition: entry.governance.declaration.reference,
@@ -410,7 +421,8 @@ export async function installToolGovernance(input: Options): Promise<ToolInstall
   }
   const members = await registerPrepared(input, prepared)
   if (halted()) return STOPPED
-  if (members === undefined) return { kind: 'unavailable', phase: 'contribute' }
+  if (typeof members === 'string')
+    return { kind: 'unavailable', phase: 'contribute', reason: members }
   const governed = prepared.flatMap(({ settings }) => (settings === undefined ? [] : [settings]))
   const reconciliation = { ...input, tenantRef }
   const settled = [...governed, ...(await heldSettingsOf(input))]

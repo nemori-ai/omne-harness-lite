@@ -7,6 +7,7 @@ import {
   sessionMentionSourcesKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { defineRow } from '../../row.ts'
+import { TOOL_OUTCOMES_SOURCE } from '../tool-outcomes-session/source.ts'
 import { deliveredPorts } from './delivered.ts'
 
 /** What media brings to the input of a session: the processor before its intake, and its delivered files as things to point at. Without this row an input that refers to media is not accepted. */
@@ -23,7 +24,8 @@ export const mediaIntakeRow = defineRow({
   plugin: {
     ...mediaIntakePlugin,
     apply(ctx: Context) {
-      mediaIntakePlugin.apply(ctx)
+      // What a tool gave comes as it is, the way it comes when its own call brings it.
+      mediaIntakePlugin.apply(ctx, source => source === TOOL_OUTCOMES_SOURCE)
       ctx.inject([sessionMentionSourcesKey], child =>
         child.sessionMentionSources.register(
           DELIVERED_MENTION_SOURCE,

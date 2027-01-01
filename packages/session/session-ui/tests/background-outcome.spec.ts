@@ -236,4 +236,33 @@ describe('the outcome of a call in the background, in the conversation (C6)', ()
     expect(brief(outcome)).not.toHaveProperty('result.brief')
     expect(brief(outcome, told('another'))).not.toHaveProperty('result.brief')
   })
+
+  const settled = (disposition: Plain, action = 'act_1') =>
+    plainEntry('5', '5', 'call.background-settled', {
+      kind: 'call.background-settled',
+      consumption: `con_${action}`,
+      result: 'rv1',
+      disposition,
+    })
+
+  it.each([
+    [{ kind: 'kept', reason: 'archived' }, 'withdrawn'],
+    [{ kind: 'kept', reason: 'frozen' }, 'kept'],
+    [{ kind: 'kept', reason: 'once' }, 'kept'],
+    [{ kind: 'kept', reason: 'awaited' }, 'kept'],
+    [{ kind: 'input', input: 'bg_1' }, 'background'],
+  ] as const)(
+    'settled as %o, the line of the call says %s and no line is added',
+    (disposition, outcome) => {
+      const items = itemsOf(settled(disposition))
+      expect(items).toHaveLength(itemsOf().length)
+      expect(callParts(items[1])).toMatchObject([{ callId: 'c1', result: { outcome } }])
+      expect(callParts(items[1])[0]).not.toHaveProperty('result.outcome', 'cancelled')
+    },
+  )
+
+  it('what was settled for another call changes no line', () => {
+    const items = itemsOf(settled({ kind: 'kept', reason: 'archived' }, 'act_2'))
+    expect(callParts(items[1])).toMatchObject([{ result: { outcome: 'background' } }])
+  })
 })

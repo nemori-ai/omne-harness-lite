@@ -23,6 +23,22 @@ import {
 import type { MembersReading, ScopeCoordinate, StopReading } from '../src/supervised-scope.ts'
 import { scopeDigest, scopeReference } from '../src/supervised-scope.ts'
 import { createRetainedTail } from '../src/retained-tail.ts'
+import { letGo } from './garbage.ts'
+
+/** While set, a marker that was put in place waits for it before its write is over. */
+const landing = vi.hoisted((): { before?: Promise<void>; after?: Promise<void> } => ({}))
+vi.mock('node:fs/promises', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return {
+    ...actual,
+    async rename(...args: Parameters<typeof actual.rename>) {
+      const { before, after } = landing
+      await before
+      await actual.rename(...args)
+      await after
+    },
+  }
+})
 
 function tenantOf(account: string): TenantId {
   const parsed = tenantCodec.parse(
@@ -46,6 +62,8 @@ function scopeOf(text: string): ScopeRef {
 const roots: string[] = []
 afterEach(async () => {
   vi.useRealTimers()
+  delete landing.before
+  delete landing.after
   // An index may still be writing a marker when its test is over.
   const gone = { recursive: true, force: true, maxRetries: 20, retryDelay: 50 }
   await Promise.all(roots.splice(0).map(root => rm(root, gone)))
@@ -1435,6 +1453,150 @@ it('closes the scope at once for a signal that has aborted, listens to nothing, 
   await vi.waitFor(() => expect(view.stopped.map(([key]) => key).sort()).toEqual(['k1', 'k2']))
   expect(listening).not.toHaveBeenCalled()
   expect(await f.index.list(scopeA, tenant)).toEqual([])
+})
+
+describe('what the index keeps of a scope and of a process that are over', () => {
+  /** Closes the scope it was told to watch with a ledger only the index holds from then on. */
+  function watched(f: Awaited<ReturnType<typeof indexWith>>, scope: ScopeRef) {
+    const controller = new AbortController()
+    const view = ledgerStub()
+    f.index.watchClosure(controller.signal, scope, view.ledger)
+    return { controller, stopped: view.stopped, ledger: new WeakRef(view.ledger) }
+  }
+
+  it('lets the ledger of a scope go once it closed and no process of it is left', async () => {
+    const f = await indexWith(await stateDirectory())
+    const over = watched(f, scopeA)
+    const open = watched(f, scopeOf('scope-b'))
+    expect(await letGo(over.ledger)).toBe(false)
+    over.controller.abort()
+    await vi.waitFor(async () => expect(await letGo(over.ledger)).toBe(true))
+    expect(await letGo(open.ledger)).toBe(false)
+  })
+
+  it('keeps the ledger of an open scope whose only process ended, for one of the scope handed over elsewhere', async () => {
+    const state = await stateDirectory()
+    const f = await indexWith(state)
+    const open = watched(f, scopeA)
+    const { key } = await handOver(f, scopeA)
+    expect(await f.index.stop(key)).toBe('confirmed')
+    expect(await f.index.list(scopeA, tenant)).toEqual([])
+    expect(await letGo(open.ledger)).toBe(false)
+    await writeMarkerFile(state, 'k1.json', markerOf('k1'))
+    f.stub.members(unitOf('k1'), [gatePid])
+    expect(await f.index.mayHold('k1')).toBe(true)
+    await f.index.maintain()
+    expect(open.stopped).toEqual([['k1', 'confirmed']])
+  })
+
+  it('keeps the ledger while a stop is not confirmed, records on it once it is, then lets it go', async () => {
+    const state = await stateDirectory()
+    await writeMarkerFile(state, 'k1.json', markerOf('k1'))
+    const stub = supervisor()
+    stub.members(unitOf('k1'), [gatePid, 1])
+    stub.answerStops({ status: 'unconfirmed' })
+    const f = await indexWith(state, stub)
+    const over = watched(f, scopeA)
+    over.controller.abort()
+    await vi.waitFor(() => expect(over.stopped).toEqual([['k1', 'unconfirmed']]))
+    expect(await letGo(over.ledger)).toBe(false)
+    stub.answerStops({ status: 'confirmed' })
+    await f.index.maintain()
+    expect(over.stopped.at(-1)).toEqual(['k1', 'confirmed'])
+    await vi.waitFor(async () => expect(await letGo(over.ledger)).toBe(true))
+  })
+
+  it('keeps the ledger for a process of the closed scope only its marker tells of, and records its end', async () => {
+    const state = await stateDirectory()
+    const f = await indexWith(state)
+    await writeMarkerFile(state, 'k1.json', markerOf('k1'))
+    f.stub.members(unitOf('k1'), [gatePid, 1])
+    const over = watched(f, scopeA)
+    over.controller.abort()
+    await vi.waitFor(async () => expect(await f.index.mayHold('k1')).toBe(true))
+    expect(await letGo(over.ledger)).toBe(false)
+    f.stub.gone(unitOf('k1'))
+    await f.index.maintain()
+    expect(over.stopped).toEqual([['k1', 'confirmed']])
+    await vi.waitFor(async () => expect(await letGo(over.ledger)).toBe(true))
+  })
+
+  it('keeps the ledger while the markers cannot be read', async () => {
+    const state = await stateDirectory()
+    const f = await indexWith(state)
+    await mkdir(join(state, 'retained-processes', 'k1.json'), { recursive: true })
+    const over = watched(f, scopeA)
+    over.controller.abort()
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(await letGo(over.ledger)).toBe(false)
+  })
+
+  it('forgets a process once its marker is gone: a marker written under its name again is read', async () => {
+    const state = await stateDirectory()
+    const f = await indexWith(state)
+    const { key } = await handOver(f, scopeA)
+    expect(await f.index.stop(key)).toBe('confirmed')
+    await writeMarkerFile(state, `${key}.json`, markerOf(key))
+    f.stub.members(unitOf(key), [gatePid, 1])
+    expect(await f.index.list(scopeA, tenant)).toMatchObject([{ process: { id: key } }])
+  })
+
+  it('does not take a marker still being written for a process handed over elsewhere, once its process ended', async () => {
+    const state = await stateDirectory()
+    const f = await indexWith(state)
+    const placed = Promise.withResolvers<void>()
+    const over = Promise.withResolvers<void>()
+    landing.before = placed.promise
+    landing.after = over.promise
+    const key = randomUUID()
+    const committing = f.index.commit(
+      reserveOrThrow(f, scopeA, key),
+      handoverOf(key, ledgerStub().ledger),
+    )
+    expect(await f.index.stop(key)).toBe('confirmed')
+    f.stub.members(unitOf(key), [gatePid, 1])
+    placed.resolve()
+    const directory = join(state, 'retained-processes')
+    await vi.waitFor(async () => expect(await readdir(directory)).toEqual([`${key}.json`]))
+    expect(await f.index.list(scopeA, tenant)).toEqual([])
+    over.resolve()
+    expect((await committing).marker).toBe('written')
+    expect(await readdir(directory)).toEqual([])
+  })
+
+  it('reads a marker removed while the directory was read as gone, not as one it cannot read', async () => {
+    const state = await stateDirectory()
+    const stub = supervisor()
+    const asked = Promise.withResolvers<void>()
+    const answer = Promise.withResolvers<void>()
+    const f = await indexWith(state, stub, {
+      supervision: async () => {
+        asked.resolve()
+        await answer.promise
+        return stub.supervision
+      },
+    })
+    const directory = await writeMarkerFile(state, 'k1.json', markerOf('k1'))
+    const listing = f.index.list(scopeA, tenant)
+    await asked.promise
+    await rm(join(directory, 'k1.json'))
+    answer.resolve()
+    expect(await listing).toEqual([])
+  })
+
+  it('does not take a marker it could not remove for a process handed over elsewhere', async () => {
+    const state = await stateDirectory()
+    const f = await indexWith(state)
+    const { key } = await handOver(f, scopeA)
+    const file = join(state, 'retained-processes', `${key}.json`)
+    await rm(file)
+    await mkdir(join(file, 'occupant'), { recursive: true })
+    expect(await f.index.stop(key)).toBe('confirmed')
+    await rm(file, { recursive: true })
+    await writeMarkerFile(state, `${key}.json`, markerOf(key))
+    f.stub.members(unitOf(key), [gatePid, 1])
+    expect(await f.index.list(scopeA, tenant)).toEqual([])
+  })
 })
 
 it('does not write again a marker it wrote, and leaves no temporary file behind', async () => {

@@ -62,6 +62,14 @@ describe('register-and-activate', () => {
     })
   })
 
+  it('answers basis-unavailable when there is no basis to open the account now, and not why', async () => {
+    const f = fixture()
+    const stopped = { kind: 'basis-unavailable', diagnostic: 'provider-stopped' } as const
+    const operations = { ...f.operations, registerAndActivate: async () => stopped }
+    const h = handlers({ ...f, operations })
+    expect(await h['register-and-activate'](call(undefined), credentials)).toEqual(ABSENT)
+  })
+
   it('answers basis-unavailable without the operations service', async () => {
     const f = fixture()
     const h = handlers(f, { operations: 'absent' })

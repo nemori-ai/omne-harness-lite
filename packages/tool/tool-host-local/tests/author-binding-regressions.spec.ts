@@ -30,7 +30,9 @@ import {
   scriptedVerifier,
   tenantB,
 } from './binding-values.ts'
+import { argumentsReader } from '@omne-harness/tool-definitions/authoring'
 import { createLocalToolBindings } from '../src/executor-binding.ts'
+import { createLocalArgumentsCheck } from '../src/program-calls.ts'
 import { rememberFileTouches, type FileTouches } from '../src/file-touches.ts'
 import { localAuthorEvidence } from '../src/live-author-execution.ts'
 import {
@@ -170,6 +172,61 @@ describe('the files a call touched', () => {
     }
     await expect.poll(() => fixture.settlements).toHaveLength(2)
     expect(fixture.settlements.map(settled => settled.fileTouches)).toEqual([touches, undefined])
+  })
+})
+
+describe('arguments checked before the call is made', () => {
+  const LIMITS = {
+    maxBytes: 4096,
+    maxDepth: 4,
+    maxItems: 16,
+    maxMembers: 16,
+    maxStringLength: 64,
+    maxNumberLength: 8,
+  }
+  const SCHEMA = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['at'],
+    properties: { at: { type: 'integer', minimum: 1 }, as: { type: 'string' } },
+  }
+  const VALUES = ['1', '0', '1.5', '"x"', 'null', '[1]', '{"at":1}']
+  const TEXTS = [
+    ...VALUES,
+    '{}',
+    '{"at":1',
+    '{"at":1,"at":1}',
+    ...VALUES.flatMap(at => [`{"at":${at}}`, ...VALUES.map(as => `{"at":${at},"as":${as}}`)]),
+    `{"at":1,"as":"${'x'.repeat(65)}"}`,
+  ]
+
+  it('are said to be wrong exactly when the call would be refused for them, with nothing done', async () => {
+    let launched = 0
+    const read = argumentsReader(LIMITS, SCHEMA)
+    const author = authorModule(async () => {
+      launched += 1
+      return 'done'
+    }, read)
+    const fixture = await harness(author)
+    const check = createLocalArgumentsCheck(() => fixture.registry)
+    const verdicts = new Set<string>()
+    for (const [at, effective] of TEXTS.entries()) {
+      const call = `call-${String(at)}`
+      const given = { original: effective, effective, complete: true } as const
+      const asked = { ...fixture.fixed, arguments: given }
+      const before = launched
+      const { kind } = await check(authorAccess, asked)
+      verdicts.add(kind)
+      const binding = await fixture.resolve(asked, call)
+      unbox(await binding.start(await fixture.input(asked, call), {}))
+      await expect.poll(() => fixture.settlements.length).toBe(at + 1)
+      const refused = fixture.settlements[at]?.outcome
+      const isRefused = refused?.kind === 'failed' && refused.failure.kind === 'invalid'
+      expect([kind, launched - before], effective).toEqual(
+        isRefused ? ['invalid', 0] : ['valid', 1],
+      )
+    }
+    expect(verdicts).toEqual(new Set(['valid', 'invalid']))
   })
 })
 
