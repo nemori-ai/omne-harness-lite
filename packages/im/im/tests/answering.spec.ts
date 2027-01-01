@@ -64,6 +64,7 @@ describe('a colleague who looks for the assistant', () => {
     expect(text).toContain('<brief>\n问进度就照台账答。问报价，先问我\n</brief>')
     expect(text).toContain('<said by="小李"')
     expect(text).toContain('They are not the user')
+    expect(text).toContain('whom colleagues call "王宁"')
     world.reads()
     expect((await says(im, '录了 46 份')).kind).toBe('done')
     // In the thread of the question, with who speaks the first time.

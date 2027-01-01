@@ -5,10 +5,13 @@ import type {
   ImFoundView,
   ImMessageView,
   ImPlatformView,
+  ImServiceView,
   imProtocol,
 } from '@omne-harness/im-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
+
+import type { LookWritten } from './looks.ts'
 
 export type ImClient = ClientOf<typeof imProtocol>
 export type Schedule = (delayMs: number, run: () => void) => () => void
@@ -30,14 +33,15 @@ export type Briefs = Readonly<{
   most: number
   model: string | null
 }>
-export type BriefWritten = Omit<ImBriefView, 'id' | 'target' | 'version'> &
-  Readonly<{ version: string | null }>
+export type BriefWritten = Omit<ImBriefView, 'id' | 'target' | 'version' | 'looks'> &
+  Readonly<{ version: string | null; looks?: readonly LookWritten[] }>
 export type NotWritten =
   | 'changed'
   | 'empty'
   | 'too-long'
   | 'no-account'
   | 'no-workspace'
+  | 'no-look'
   | 'denied'
   | 'not-done'
   | 'unknown'
@@ -228,13 +232,21 @@ export class ImDriver {
     return answer.outcome === 'succeeded' ? answer.body.found : null
   }
 
+  async readServices(): Promise<readonly ImServiceView[] | null> {
+    const { client, tenant } = this.#deps
+    const answer = await sent(() => client['read-services']({ tenant }))
+    return answer.outcome === 'succeeded' ? answer.body.services : null
+  }
+
   async #settled(
     answer: Readonly<{ outcome: string; body?: unknown }>,
   ): Promise<NotWritten | null> {
     await this.read()
     if (answer.outcome === 'succeeded') return null
-    if (answer.outcome === 'conflict')
-      return (answer.body as Readonly<{ reason: NotWritten }>).reason
+    if (answer.outcome === 'conflict') {
+      const { reason, look } = answer.body as Readonly<{ reason: NotWritten; look?: unknown }>
+      return look === undefined ? reason : 'no-look'
+    }
     const why = failedAs(answer.outcome)
     return why === 'gone' ? 'not-done' : why
   }

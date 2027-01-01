@@ -35,7 +35,6 @@ const account = object({
   since: { rule: nullable(text) },
   boundAs: { rule: text, optional: true, since: 2 },
 })
-/** `deaf`: in a group it hears only what names the assistant. */
 const platform = object({
   platform: { rule: text },
   title: { rule: words },
@@ -73,7 +72,6 @@ const field = object({
   type: { rule: literal('text', 'number', 'flag', 'other') },
   needed: { rule: flag },
 })
-/** One action of one service that whoever is answered may have looked up. `fixed`: what the person wrote into it, each value as JSON; `asks`: what is filled in for each question. `seen`: what the person read of the action, as the service wrote it. */
 const looking = {
   name: { rule: words },
   tool: { rule: text },
@@ -82,9 +80,8 @@ const looking = {
   fixed: { rule: list(object({ field: { rule: text }, value: { rule: words } })) },
   asks: { rule: list(text) },
 } as const
-/** `target`: what always looking is kept under, in the settings. */
 const look = object({ ...looking, target: { rule: text } })
-/** One service the person linked. `away`: what it can do cannot be told now. `gives`: what comes back of an action; null: the service does not say. */
+/** One service the person linked, and what of it can be opened to be looked up for colleagues. `away`: what it can do cannot be told now. `gives`: what comes back of an action; null: the service does not say. `seen`: what the person read of it, as the service wrote it. */
 const service = object({
   tool: { rule: text },
   name: { rule: words },
@@ -266,7 +263,6 @@ export const imProtocol = defineProtocol({
       outcomes: { succeeded: ruleCodec(object({ found: { rule: list(found) } })) },
       since: 3,
     },
-    /** What can be opened to be looked up for colleagues. */
     'read-services': {
       identity: 'login',
       effect: 'read',

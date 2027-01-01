@@ -9,6 +9,16 @@ import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 import { createInProcessStore, portOf } from './in-process.ts'
 
+it('a brief written before anything could be opened in it opens nothing', async () => {
+  const store = createInProcessStore()
+  const before = { id: 'b', account: 'a', whom: { group: 'g' }, name: 'g', says: 'x', shows: null }
+  await store.write('t', {
+    brief: { ...before, at: '2027-01-01T00:00:00.000Z', version: 0 } as never,
+  })
+  expect(await store.brief('t', 'b')).toMatchObject({ value: { says: 'x', looks: [] } })
+  expect(await store.briefs('t')).toMatchObject({ value: [{ looks: [] }] })
+})
+
 it.each(imStoreConformance)('the scripts of the storage worker: $name', async ({ run, is }) => {
   expect(await run(createInProcessStore())).toEqual(is)
 })
@@ -35,9 +45,10 @@ describe('what the storage worker is handed', () => {
   it('went through migrations that are never written again', () => {
     const { migrations } = imSqlMaterials()
     expect(migrations.map(({ id }) => id)).toEqual(['im-1', 'im-2-cards', 'im-3-briefs'])
-    expect(migrations.slice(0, 2).map(({ id, checksum }) => [id, checksum])).toEqual([
+    expect(migrations.map(({ id, checksum }) => [id, checksum])).toEqual([
       ['im-1', '2086da284a70c9096e0d01920064cc2f6d1c890b6b3e485cb2d0ba223c50dc43'],
       ['im-2-cards', '0960d30650308b4768b652bdeccc13c9bd9f82dc21fb28a36484d00865abf7a6'],
+      ['im-3-briefs', 'b6733a13eb23b0039e60d26a26bd26b0694d9bd894fc5ab75eda61a0ca5b55cc'],
     ])
   })
 })

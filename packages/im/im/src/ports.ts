@@ -23,7 +23,6 @@ export interface Talks {
   ): Promise<'sent' | 'gone' | 'unknown'>
   /** Whether the session has words of these requests it had not read when it made the call it is in. */
   unread(tenant: string, session: string, requests: readonly string[]): Promise<StoreRead<boolean>>
-  /** The conversation this request opens, whether it is there yet or not. */
   named(tenant: string, request: string): string
   /** Opens it: somebody attends it, it asks before it speaks, and it reaches nothing but what is shown to it. The same request opens one. */
   open(
@@ -48,7 +47,6 @@ export interface Providers {
   /** Whether the deployment itself brought it. Only then may what it hears count as the person's own act. */
   isOfDeployment(tenant: string, platform: string): boolean
 }
-/** The services the person linked, as somebody who acts for them alone sees them. */
 export interface Services {
   list(tenant: string): Promise<StoreRead<readonly Service[]>>
   /** Asks one action once, with exactly these arguments. What goes wrong is told by its kind alone: the words of a service may say more than was opened. */

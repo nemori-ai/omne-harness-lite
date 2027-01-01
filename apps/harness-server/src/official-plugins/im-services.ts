@@ -6,9 +6,11 @@ import { access, tenantCodec, type Access } from '@omne-harness/legal-identity'
 import { MCP_SOURCE_PREFIX, PEER_TEXT_BEGIN, PEER_TEXT_END } from '@omne-harness/mcp-bridge'
 import type { KnownAction } from '@omne-harness/mcp-contract'
 import { mcpActionDiscoveryKey, mcpAdoptionViewKey } from '@omne-harness/mcp-cordis-contract/cordis'
+import { sleep } from '@omne-harness/time-source'
 import { canonicalDigest } from '@omne-harness/tool'
 import type { ToolSourceEntry } from '@omne-harness/tool-contract/provider'
 import { toolEntrySourcesKey } from '@omne-harness/tool-cordis-contract/cordis'
+import { runTimeOf } from '../entry/time.ts'
 import { entrySourceScope, listedEntry } from '../entry/tool-entry-sources.ts'
 import { tenantCallsKey } from '../rows/drb-session/tenant-calls-service.ts'
 import { assetGateLevel } from '../rows/mcp/plugin-gate-level.ts'
@@ -152,8 +154,6 @@ function answerOf(outcome: CallOutcome): ServiceAnswer {
 
 const WHY = 'a colleague asked on the company IM, and the person opened this look for them'
 const WAIT_MS = 30_000
-const late = (ms: number) =>
-  new Promise<ServiceAnswer>(resolve => void setTimeout(resolve, ms, { kind: 'away' }).unref())
 
 /** The services the person linked, seen and asked as the person the tenant is. No session of theirs is in it, and no judgement of a session either: what they forbade of the service itself is read here. */
 export const servicesOf: ImHost['services'] = ctx => {
@@ -189,7 +189,11 @@ export const servicesOf: ImHost['services'] = ctx => {
       if (level === 'deny') return { kind: 'denied' }
       if (level === 'unknown') return { kind: 'away' }
       const asked = calls.callNowhere(asker.tenant, { tool, command: action }, args as Json, WHY)
-      return Promise.race([asked.then(answerOf), late(WAIT_MS)])
+      const over = new AbortController()
+      const late = sleep(runTimeOf(ctx), WAIT_MS, over.signal).then((): ServiceAnswer => ({
+        kind: 'away',
+      }))
+      return Promise.race([asked.then(answerOf), late]).finally(() => over.abort())
     },
   }
 }

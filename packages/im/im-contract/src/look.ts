@@ -1,4 +1,3 @@
-/** What one place of an action takes or gives, as the service says it: words from outside. */
 export type FieldType = 'text' | 'number' | 'flag' | 'other'
 export type ServiceField = Readonly<{
   field: string
@@ -15,7 +14,6 @@ export type ServiceAction = Readonly<{
   /** What all of this was written as: another one, and the person has not seen what it gives. */
   seen: string
 }>
-/** One service the person linked. `away`: what it can do cannot be told now. */
 export type Service = Readonly<{
   tool: string
   name: string
@@ -94,7 +92,6 @@ export function filled(
     : { kind: 'filled', args: Object.fromEntries(args) }
 }
 
-/** Whether an action can be opened so: everything it needs is written or left open, nothing is both, and only what is plain is left open. */
 export function canOpen(
   { takes }: Pick<ServiceAction, 'takes'>,
   { fixed, asks }: Readonly<{ fixed: Look['fixed']; asks: readonly string[] }>,

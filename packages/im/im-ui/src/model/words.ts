@@ -7,6 +7,7 @@ import type {
 import type { StateLabel } from '@omne-harness/ui-kit'
 import type { Briefs, Connected, ImState, NotWritten, Refused } from './im-driver.ts'
 import type { WorkspaceChoice } from './lent.ts'
+import type { LookWritten, Missing, Placed, Standing } from './looks.ts'
 import type { Replying } from './replying.ts'
 
 type Fault = ImAccountView['faults'][number]
@@ -96,6 +97,8 @@ const NOT_WRITTEN: Readonly<Record<NotWritten, string>> = {
   'too-long': '写得太长了，没有存上。',
   'no-account': '这一份用的账号已经不在了。',
   'no-workspace': '这个工作区现在打不开，没有存上。换一个，或者什么都不给看。',
+  'no-look':
+    '单独开的那几样里，有一样此刻开不成：那项服务不在了，或者它的动作改过了。撤掉它，或者重开一次，再保存。',
   denied: REFUSED.denied,
   'not-done': '没存上，过一会儿再试。',
   unknown: '不知道存没存上，看看列表里此刻的样子。',
@@ -139,4 +142,43 @@ export function replyingText(replying: Replying | null): string {
   return replying.isOn
     ? '不先给你看。有公司外的人、认不出的人，或是你不在时来的旧话，还是先给你看。'
     : '每一句先给你看，你放行才发。'
+}
+
+export const WAYS: Readonly<Record<Placed['how'], string>> = {
+  fixed: '写死',
+  asks: '让它填',
+  none: '不给',
+}
+export const LOOK_TERMS =
+  '挑只查、不改东西的动作。它自己说「只查不改」不算数，由你认。同事问得出来的，就是它交回的那几样：想让人只看忙闲，就挑只交回几点被占的；会带出标题、地点的，别开。'
+export const GIVES_UNSAID =
+  '它没写会交回什么。先在自己的对话里让助理用它查一次，看清楚交回来的每一样，再决定开不开。'
+const MISSING: Readonly<Record<Exclude<Missing['kind'], 'unfilled'>, string>> = {
+  unnamed: '给它起个名字，例如「看忙闲」。',
+  'long-name': '名字太长，四十个字以内。',
+  'same-name': '这一份里已经有叫这个名字的了。',
+}
+export const missingText = (missing: Missing): string =>
+  missing.kind === 'unfilled'
+    ? `「${missing.field.field}」要写死，就得写上合适的内容；想让它每次填，改成「让它填」。`
+    : MISSING[missing.kind]
+const STANDS: Readonly<Record<Standing, string | null>> = {
+  stands: null,
+  away: '这项服务现在读不到，同事问起来会说查不了。',
+  changed: '那边改过这个动作，现在不查了。看看它此刻交回什么，再重开一次。',
+  gone: '那边没有这个动作了，或者服务撤掉了，现在不查了。',
+}
+export const standingText = (standing: Standing): string | null => STANDS[standing]
+/** What one look asks, for the person who opened it to check at a glance. */
+export const lookText = ({ fixed, asks }: Pick<LookWritten, 'fixed' | 'asks'>): string =>
+  [
+    ...fixed.map(({ field, value }) => `${field} 写死为 ${value}`),
+    ...(asks.length === 0 ? [] : [`${asks.join('、')} 由它每次填`]),
+  ].join('；')
+export function lookingText(looking: Replying | null): string {
+  if (looking === null) return '现在读不到许不许它自己查。'
+  if (looking.isBarred) return '设置里不许替同事查。'
+  return looking.isOn
+    ? '同事问起就查，不先问你。'
+    : '要先问你。开着「替我审」时多半不会放，它会改来问你。'
 }

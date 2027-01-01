@@ -79,7 +79,6 @@ export type Asked = Readonly<{
   what: string
   given: Readonly<Record<string, Plain>>
 }>
-/** One look as the person is asked about it. */
 export type LookPreview = Readonly<{
   key: string
   name: string
@@ -102,7 +101,6 @@ export interface ImExchanges {
         | Readonly<{ answers: string }>
       ),
   ): Promise<ImOutcome<Preview>>
-  /** Looks up, once, what the brief of the one exchange this conversation answers has opened. */
   look(tenant: string, asked: Asked): Promise<ImOutcome<LookedUp>>
   previewLook(tenant: string, asked: Asked): Promise<ImOutcome<LookPreview>>
   takeOver(tenant: string, id: string): Promise<ImOutcome<Exchange>>
@@ -124,7 +122,6 @@ export interface ImExchanges {
 }
 export type BriefGiven = Pick<Brief, 'account' | 'whom' | 'name' | 'says' | 'shows' | 'looks'>
 export interface ImBriefs {
-  /** What can be opened to be looked up: the services the person linked, with what each can do. */
   services(tenant: string): Promise<ImRead<readonly Service[]>>
   list(tenant: string): Promise<ImRead<readonly Brief[]>>
   /** `changed`: somebody wrote it since it was read at `version`. */

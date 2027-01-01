@@ -20,7 +20,7 @@ export function createIm(deps: Deps) {
   const hearing = createHearing(deps, register)
   const opening = createOpening(deps, register, hearing, briefReader(deps.store))
   const drafts = createDrafts(deps, register)
-  const giving = createGiving(deps, register, hearing, opening, drafts)
+  const giving = createGiving(deps, register, hearing, opening, drafts, accounts)
   const fates = createFates(deps, register)
   const asking = createAsking(deps, register, accounts, hearing, fates)
   const sending = createSending(deps, register, accounts, hearing, fates, asking)

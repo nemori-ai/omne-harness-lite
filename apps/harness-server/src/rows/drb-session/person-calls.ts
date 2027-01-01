@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Asker, CallOutcome, DrbId, Json, ProgramCalls } from '@omne-harness/drb-contract'
+import type { Asker, CallOutcome, Json, ProgramCalls } from '@omne-harness/drb-contract'
 import type { PrincipalVerifier } from '@omne-harness/identity'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import { succeed } from '@omne-harness/operation-result'
@@ -131,7 +131,6 @@ type Target = Readonly<{ tool: string; command: string }>
 
 export type TenantCalls = Pick<ProgramCalls, 'call'> &
   Readonly<{
-    /** One call in the tenant's own environment that works in no directory; `why` is said with it. */
     callNowhere(tenant: TenantId, target: Target, args: Json, why: string): Promise<CallOutcome>
   }>
 
@@ -206,8 +205,7 @@ export function createPersonCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
   }
 }
 
-/** A call of its own in the tenant's environment, over the roots of the DRB; the caller has judged who it is for. */
-export function createTenantCalls(ports: PersonCallPorts): TenantCalls {
+function createPreparing(ports: PersonCallPorts) {
   async function availableTarget(
     catalog: ToolCatalog<unknown>,
     at: Readonly<{ principal: unknown; tenant: TenantId; target: Target; release: Trusted }>,
@@ -293,7 +291,7 @@ export function createTenantCalls(ports: PersonCallPorts): TenantCalls {
     return request
   }
 
-  async function prepare(
+  return async function prepare(
     principal: unknown,
     asked: Readonly<{
       tenant: TenantId
@@ -313,7 +311,11 @@ export function createTenantCalls(ports: PersonCallPorts): TenantCalls {
     if (availability.kind !== 'available') return availability
     return requestOf({ ...asked, release, availability })
   }
+}
 
+/** A call of its own in the tenant's environment; the caller has judged who it is for. */
+export function createTenantCalls(ports: PersonCallPorts): TenantCalls {
+  const prepare = createPreparing(ports)
   async function made(
     tenant: TenantId,
     asked: Readonly<{ target: Target; args: Json; intent: string }>,

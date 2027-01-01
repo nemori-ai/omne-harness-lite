@@ -77,7 +77,6 @@ export type ImHost = Readonly<{
   accounts(ctx: Context): HeldAccounts
   /** The assets of a tenant as somebody who acts for it sees them. One that nothing was ever written for holds nothing. */
   assets(ctx: Context): Pick<TenantManagement<unknown>, 'describe'> | undefined
-  /** What the person linked besides, and one call of it in their name. */
   services(ctx: Context): Services
   bindings(ctx: Context): Bindings
   /** The cards that wait for the person. An answer from there is signed for by the application, and only for whoever is bound at that moment. */
