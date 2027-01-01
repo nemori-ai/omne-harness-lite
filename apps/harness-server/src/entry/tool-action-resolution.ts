@@ -15,7 +15,11 @@ import {
   type ToolGate,
   type ToolReleaseDetails,
 } from '@omne-harness/tool-contract'
-import { forwardIntentOfCall, type ArgumentsCheck } from '@omne-harness/tool-host-local'
+import {
+  forwardIntentOfCall,
+  forwardReasonOfCall,
+  type ArgumentsCheck,
+} from '@omne-harness/tool-host-local'
 import {
   HELD_UNREAD,
   releaseToolConsumer,
@@ -303,13 +307,15 @@ async function carriedAction(
   const refused = (field: string, reason: string) =>
     succeed({ kind: 'argument-error' as const, gate: own, field, reason })
   const effective = input.effectiveArguments
-  const intent = forwardIntentOfCall({
+  const carrying = {
     definition,
     command: 'execute',
     arguments: { original: effective, effective, complete: true },
-  })
+  } as const
+  const intent = forwardIntentOfCall(carrying)
   if (intent === null) return refused('arguments', 'tools-execute-arguments')
-  const resolved = await resolveForwardTarget(ports, input, intent)
+  const said = forwardReasonOfCall(carrying)
+  const resolved = await resolveForwardTarget(ports, input, intent, 'nonresident', said)
   if ('failure' in resolved) {
     const { failure } = resolved
     // A target the forward refuses (resident, not included, not available) is no target either.
@@ -321,15 +327,13 @@ async function carriedAction(
   }
   const { capability } = resolved.ok
   const target = resolved.ok.availability.definition
-  // A call its target would answer with usage carries no action either.
   const targetCall = callOf(target, resolved.ok.effective)
-  if ('answer' in targetCall) return refused('arguments', 'target-call-refused')
   const place = await ports.places(input.tenant, target.name, input.pass)
   if ('failure' in place) return place
   const asked = {
     definition: target,
-    command: targetCall.command,
-    effectiveArguments: resolved.ok.effective,
+    command: intent.command,
+    effectiveArguments: 'answer' in targetCall ? undefined : resolved.ok.effective,
   }
   const standing = standingAt(asked, place.ok)
   if (standing === 'nowhere') return succeed({ kind: 'nowhere', why: whyNowhere(place.ok) })
@@ -341,16 +345,20 @@ async function carriedAction(
     effectiveArguments: resolved.ok.effective,
     ...partsOf(standing, resolved.ok.availability),
   }
+  const malformed = (reason: string) =>
+    succeed({
+      kind: 'argument-error' as const,
+      gate: own,
+      field: 'arguments',
+      reason,
+      target: performed,
+    })
+  // A call its target would answer with usage carries no action either.
+  if ('answer' in targetCall) return malformed('target-call-refused')
   if (
     await isMalformed(ports, input, resolved.ok.availability, intent.command, resolved.ok.effective)
   )
-    return succeed({
-      kind: 'argument-error',
-      gate: own,
-      field: 'arguments',
-      reason: 'target-arguments-refused',
-      target: performed,
-    })
+    return malformed('target-arguments-refused')
   return succeed({
     kind: 'carried',
     carrier: { name: input.name, definition: definition.adoption, gate: own },

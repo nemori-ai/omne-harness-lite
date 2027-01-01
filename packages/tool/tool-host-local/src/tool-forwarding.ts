@@ -35,6 +35,7 @@ import {
   FORWARDING_SOURCE,
   forwardIntentOf,
   forwardingIntentDigest,
+  OTHER_TARGET,
   TOOL_FORWARDING_OWNER,
 } from './invocation-forwarding.ts'
 import { createLocalTextResults } from './text-results.ts'
@@ -441,7 +442,7 @@ export function createLocalToolForwarding<P>(
             originalIntent === null ||
             forwardingIntentDigest(intent) !== forwardingIntentDigest(originalIntent)
           )
-            return { kind: 'rejected', failure: { kind: 'denied', action: 'admit' } }
+            return { kind: 'rejected', failure: OTHER_TARGET }
           let progress: ToolsExecuteAnswer = { kind: 'association-unknown', parent: reference }
           const attempt = new AbortController()
           let waiting = false

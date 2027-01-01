@@ -52,6 +52,7 @@ it('root entry exports the local start coordinator, the host clock, the registry
     'createLocalToolResultDelivery',
     'createRetainedTerminalLedger',
     'forwardIntentOfCall',
+    'forwardReasonOfCall',
     'guestEntrySource',
     'guestToolExecutor',
     'invocationSourceIdentities',

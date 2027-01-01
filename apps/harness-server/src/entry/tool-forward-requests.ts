@@ -3,6 +3,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import { canonicalDigest } from '@omne-harness/tool'
 import type { Access } from '@omne-harness/legal-identity'
 import {
+  INTENT_MAX_BYTES,
   callLabel,
   type Adoption,
   type ConsumerRef,
@@ -17,13 +18,14 @@ import {
 } from '@omne-harness/tool-contract'
 import {
   encodeCommandCall,
+  intentFault,
   needsIntent,
   toolAvailabilityReference,
   type ToolAuthority,
   type ToolCapabilityIdentity,
   type ToolForwardParent,
 } from '@omne-harness/tool-contract/provider'
-import { SOURCE_ENTRY_SETTINGS } from '@omne-harness/tool-host-local'
+import { forwardReasonOfCall, SOURCE_ENTRY_SETTINGS } from '@omne-harness/tool-host-local'
 import type { CurrentHeldTool } from '../rows/tool-host/held-current.ts'
 import { HELD_TOOL_SETTINGS } from '../rows/tool-host/held-tools.ts'
 import { toolCapability } from './permission-declarations.ts'
@@ -245,11 +247,9 @@ function commandCall(
     return invalid('command', 'unknown-target-command')
   if (intent.arguments.kind !== 'object')
     return invalid('arguments', 'command-parameters-must-be-object')
-  if (
-    definition.encoding === 'flat' &&
-    intent.arguments.entries.some(item => item.key === 'command' || item.key === 'intent')
-  )
-    return invalid('arguments', 'reserved-command-field')
+  const astray = intent.arguments.entries.find(({ key }) => key === 'command' || key === 'intent')
+  if (definition.encoding === 'flat' && astray !== undefined)
+    return invalid('arguments', `${astray.key} does not go in them: give it beside name in params`)
   return succeed(
     writeJsonText(
       encodeCommandCall(definition.encoding, {
@@ -268,6 +268,19 @@ function effectiveCall(
 ) {
   if (definition.kind === 'function') return functionCall(intent)
   return commandCall(definition, intent, said)
+}
+
+function lineFault(
+  { definition }: Available,
+  command: string | null,
+  said: string | null,
+): string | null {
+  if (definition.kind === 'function' || !needsIntent(definition, command)) return null
+  if (said === null)
+    return `${definition.name} ${String(command)} needs it: one line saying why you make this call, in params beside name and command`
+  return intentFault(said) === null
+    ? null
+    : `it must be one line of text of at most ${String(INTENT_MAX_BYTES)} bytes`
 }
 
 /** The target a `Tools` execute call names, resolved for this tenant; the same answer forwarding uses. */
@@ -297,10 +310,14 @@ export function createForwardTargetRequests(ports: ForwardRequestPorts) {
     const release = ports.release()
     if (release.kind !== 'trusted' || !isReleaseToolsRequest(release, parent.request))
       return unavailable('The exact parent Tools adoption is unavailable.')
-    const resolved = await resolveForwardTarget(ports, parent, intent)
+    const { request } = parent
+    const said = forwardReasonOfCall({ ...request, definition: request.availability.definition })
+    const resolved = await resolveForwardTarget(ports, parent, intent, 'nonresident', said)
     if ('failure' in resolved) return resolved
     const { settings, availability, effective, match } = resolved.ok
     const definition = availability.definition
+    const fault = lineFault(availability, intent.command, said)
+    if (fault !== null) return invalid('intent', fault)
     const place = await ports.places(parent.tenant, definition.name)
     if ('failure' in place) return place
     const call = { definition, command: intent.command, effectiveArguments: effective }
@@ -311,7 +328,8 @@ export function createForwardTargetRequests(ports: ForwardRequestPorts) {
       return invalid('name', 'target-changed-after-admission')
     const label = callLabel(definition, {
       command: intent.command,
-      intent: null,
+      intent:
+        definition.kind === 'commands' && needsIntent(definition, intent.command) ? said : null,
       params: intent.arguments.kind === 'object' ? intent.arguments : EMPTY_PARAMS,
     })
     const { context, workspace, resources, scope, requesterScope, limits, mode, consumer } =

@@ -62,12 +62,35 @@ export function toolsDefinition(): ToolDefinition {
     ],
   }
 }
-export function parentRequest(): ToolInvokeRequest {
+/** The same file read by a command that may go to the background, so a call of it says why it is made. */
+export function backgroundDefinition(): ToolDefinition {
+  const { definition } = request().availability
+  return {
+    name: 'read_file',
+    adoption: definition.adoption,
+    description: definition.description,
+    requiredCapabilities: [],
+    backgroundAllowed: true,
+    declarations: definition.declarations,
+    kind: 'commands',
+    encoding: 'wrapped',
+    commands: [
+      {
+        name: 'run',
+        summary: 'Read it, however long it takes',
+        parameters: { kind: 'executor-owned' },
+        returns: ordinaryReturnFixture(adoption('codec')),
+        background: { unless: [] },
+      },
+    ],
+  }
+}
+export const READ_A = { name: 'read_file', command: null, arguments: { path: 'a.txt' } }
+export function parentRequest(
+  call: Readonly<Record<string, unknown>> = { params: READ_A },
+): ToolInvokeRequest {
   const base = request()
-  const text = JSON.stringify({
-    command: 'execute',
-    params: { name: 'read_file', command: null, arguments: { path: 'a.txt' } },
-  })
+  const text = JSON.stringify({ command: 'execute', ...call })
   return toolInvokeRequestOf({
     ...base,
     command: 'execute',
@@ -81,6 +104,10 @@ export async function forwardingFixture(
     consumed?: boolean
     /** The parent also runs programs, and the target is open to them. */
     programs?: boolean
+    /** What the parent says beside its command; absent, it reads a.txt and says nothing more. */
+    call?: Readonly<Record<string, unknown>>
+    /** The target as it is made ready for the background command; absent, it is the function. */
+    background?: Readonly<{ effective: string }>
   } = {},
 ) {
   const memory = createMemoryToolLedgerStore()
@@ -126,10 +153,12 @@ export async function forwardingFixture(
     },
   }
   const plain = request().availability.definition
-  const targetDefinition: typeof plain =
+  const functionDefinition: typeof plain =
     options.programs === true && plain.kind === 'function'
       ? { ...plain, programmable: true, program: { kind: 'open', unless: [] } }
       : plain
+  const targetDefinition =
+    options.background === undefined ? functionDefinition : backgroundDefinition()
   const authority = createLocalStartCoordinator<string>({
     store,
     commitAttempts: 8,
@@ -177,7 +206,7 @@ export async function forwardingFixture(
       : {}),
   }
   const source = createLocalInvocationSource(input)
-  const cleaned = parentRequest()
+  const cleaned = parentRequest(options.call)
   const issued = await source.issuer.resolve({
     principal: 'alice',
     tenant: tenantA,
@@ -235,8 +264,20 @@ export async function forwardingFixture(
   const consume = () =>
     authority.consume({ ...parent, permit, executorReceipt: evidence('parent-executor') })
   if (options.consumed !== false) ok(await consume())
+  const { background } = options
   const target = toolInvokeRequestOf({
     ...request(),
+    ...(background === undefined
+      ? {}
+      : {
+          command: 'run',
+          label: { intent: 'test', tool: 'read_file', command: 'run', preview: '' },
+          arguments: {
+            original: background.effective,
+            effective: background.effective,
+            complete: true,
+          },
+        }),
     availability: { ...request().availability, definition: targetDefinition },
   })
   return {

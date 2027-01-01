@@ -1,5 +1,6 @@
 import { noSandbox } from '../support/tool-places.ts'
 import { describe, expect, it } from 'vitest'
+import { INTENT_MAX_BYTES } from '@omne-harness/tool-contract'
 import { commandArguments } from '@omne-harness/tool-contract/provider'
 import {
   createForwardTargetRequests,
@@ -316,5 +317,67 @@ describe('the reasons a target of a Tools execute call is refused', () => {
     } finally {
       await world.close()
     }
+  })
+})
+
+describe('the line that says why a target is called', () => {
+  type Asked = Readonly<{ name: string; command: string; arguments?: unknown; intent?: string }>
+  const prepared = async (params: Asked, said?: string) => {
+    const world = await forwardWorld()
+    try {
+      const text = JSON.stringify({ command: 'execute', intent: said, params })
+      const request = {
+        ...world.parent.request,
+        command: 'execute',
+        arguments: { original: text, effective: text, complete: true },
+      }
+      const { name, command, arguments: given = {} } = params
+      return await createForwardTargetRequests({
+        places: noSandbox,
+        release: () => world.release,
+        catalog: () => world.catalog,
+        view: () => world.view,
+      })({ ...world.parent, request }, { name, command, arguments: tree(given) })
+    } finally {
+      await world.close()
+    }
+  }
+  const execute = { name: 'ToyEcho', command: 'execute', arguments: { script: 'ls' } }
+
+  it('goes with a command that can run in the background and into its label, from beside the name or from the Tools call', async () => {
+    const beside = { ...execute, intent: 'list the files' }
+    for (const made of [
+      await prepared(beside),
+      await prepared(execute, 'list the files'),
+      await prepared(beside, 'use a tool'),
+    ]) {
+      if ('failure' in made) throw new Error(JSON.stringify(made.failure))
+      expect(made.ok.label.intent).toBe('list the files')
+      expect(JSON.parse(made.ok.arguments.effective)).toEqual({
+        command: 'execute',
+        intent: 'list the files',
+        params: { script: 'ls' },
+      })
+    }
+  })
+
+  it('is asked for by name when it is missing or is not one short line', async () => {
+    const refused = (reason: string) => ({ failure: { kind: 'invalid', field: 'intent', reason } })
+    expect(await prepared(execute)).toEqual(
+      refused(
+        'ToyEcho execute needs it: one line saying why you make this call, in params beside name and command',
+      ),
+    )
+    for (const intent of ['two\nlines', 'x'.repeat(INTENT_MAX_BYTES + 1)])
+      expect(await prepared({ ...execute, intent })).toEqual(
+        refused(`it must be one line of text of at most ${String(INTENT_MAX_BYTES)} bytes`),
+      )
+  })
+
+  it('does not go with a command that stays in front', async () => {
+    const made = await prepared({ name: 'ToyEcho', command: 'info', intent: 'look' }, 'use a tool')
+    if ('failure' in made) throw new Error(JSON.stringify(made.failure))
+    expect(made.ok.label.intent).toBeNull()
+    expect(JSON.parse(made.ok.arguments.effective)).toEqual({ command: 'info', params: {} })
   })
 })
