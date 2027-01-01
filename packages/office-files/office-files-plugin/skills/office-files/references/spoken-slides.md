@@ -14,6 +14,7 @@ What they should do or think afterwards fits in one sentence, and the lines of t
 | Which words would the speaker read out as they stand? | A script on the wall |
 | Does the eye land on the one place that matters, without "look at the lower left"? | A picture nobody can find the point of |
 | What could go and nobody would miss it? | Ornaments that take the eye |
+| What will somebody in the room doubt first, and which page answers it? | A point that falls at the first question |
 | Where did the detail go that was cut? | Figures that are lost: put them in the notes, or in a second file to send |
 
 ## Seen too often

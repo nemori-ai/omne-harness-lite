@@ -12,6 +12,7 @@ The titles alone, from first to last, are a short text that holds together, and 
 | Which title is only a name? | Titles that could stand over any page |
 | Which claim in a title has nothing on its page to prove it? | Claims taken on trust |
 | Which figure lacks its unit, its time or its source? Are forecasts told from facts? | A figure nobody can check |
+| What does each worked-out figure leave out, and does its page say so? | An estimate taken for a count |
 | Read by a stranger, could this page be taken for its opposite? | A page that is passed on by itself |
 | Are two of the reasons the same one, and is one plainly missing? | Lists made up to three |
 

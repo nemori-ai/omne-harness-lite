@@ -48,7 +48,7 @@ async function asked(model, question, [first, second]) {
       body: JSON.stringify({
         model,
         messages: [{ role: 'user', content }],
-        max_tokens: 6_000,
+        max_tokens: 20_000,
         usage: { include: true },
       }),
     })

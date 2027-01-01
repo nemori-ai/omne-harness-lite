@@ -11,7 +11,7 @@ The first paragraph says what is asked, how much it takes, and by when an answer
 | After the first paragraph, can they say what to agree to, for how much, by when? | A plan that is only a description |
 | What happens if nothing is done? | A yes without need |
 | Which other ways were weighed, and is the reason against each a real one? | Choices put there to lose |
-| What is most likely to break it, and who watches that? | Risks as a list of nouns |
+| What is most likely to break it, who watches that, and what happens if it is not settled in time? | Risks as a list of nouns |
 | Can each gain be counted back? Does it hold with a worse guess? | Figures made to fit |
 | When has it worked, and when is it stopped? | Plans that never end |
 | Put another project's name in: which parts still hold? | Pages that say nothing |

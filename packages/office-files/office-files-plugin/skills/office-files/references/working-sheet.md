@@ -8,7 +8,8 @@ It is one of three. A **list** has one row for each thing, so that one can filte
 
 | Ask | It guards against |
 | --- | --- |
-| Does somebody who opens it the first time see which cells are theirs? | Formulas typed over |
+| What do they open it for: who still has it, what it comes to? Is that on the first screen, without a filter or another sheet? | An answer one has to dig for |
+| Does somebody who opens it the first time see which cells are theirs, and how to go on? | Formulas typed over |
 | To change one assumption, is one cell enough? Which formula has a number in it? | Half a change |
 | Type something impossible: a minus, a wrong date, one digit more. Which cell lets it pass? | Mistakes found a month later |
 | Is the formula the same all along a row or column? Where not, does it say why? | The one cell that counts otherwise |

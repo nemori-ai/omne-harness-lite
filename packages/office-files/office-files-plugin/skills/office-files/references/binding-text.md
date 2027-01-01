@@ -25,6 +25,7 @@ The layout has a standard, GB/T 9704-2012, and the use of each kind a rule, 《�
 - A4, text area 156 × 225 mm, 22 lines of 28 characters. Text in 仿宋 size 3 (16 pt), the title in 小标宋 size 2 (22 pt), levels `一、` `（一）` `1.` `（1）`
 - The title is the body that issues it, the matter and the kind of document: 某某关于…的通知. It is no finding, and the finding goes into the first sentence
 - The number has the year in 〔 〕, no 第 and no leading zero: 青运〔2026〕12号
+- The page number is `— 1 —` in 宋体 size 4 (14 pt), below the text area: on odd pages at the right, on even pages at the left, one character in
 - There are fifteen kinds, each with its use. A 请示 asks for one thing; a 报告 never hides a request
 - These fonts are often missing where it is opened, and the lines then break elsewhere. Tell the user which you used
 
