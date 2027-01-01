@@ -14,7 +14,6 @@ export type Job = Readonly<{
   quoted: Quoted | null
   shows: BriefShows
   state: JobState
-  /** How often a result went from it to those who answer. */
   given: number
   /** Whether those who answer were told that nothing came of it so far. */
   told: boolean
@@ -27,9 +26,7 @@ export type Job = Readonly<{
 export type JobEvent = 'opened' | 'refused' | 'going' | 'rests' | 'gone' | 'gives'
 export type JobStep = Readonly<{
   next: Pick<Job, 'state' | 'given' | 'told'>
-  /** What those who answer are told. */
   word: 'made' | 'unmade' | null
-  /** Whether it is to be looked at again. */
   again: boolean
 }>
 

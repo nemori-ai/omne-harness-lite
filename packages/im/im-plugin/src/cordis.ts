@@ -17,7 +17,7 @@ import {
   imAccountDisplay,
   imAccountsPoint,
 } from '@omne-harness/im-cordis-contract'
-import { imExchangesKey, imPointsPlugin } from '@omne-harness/im-cordis-contract/cordis'
+import { imExchangesKey } from '@omne-harness/im-cordis-contract/cordis'
 import { imInputSources } from '@omne-harness/im-session'
 import { createSlackProvider } from '@omne-harness/im-slack'
 import { attachIm, bindIm, lendIm } from '@omne-harness/im-tools'
@@ -43,10 +43,13 @@ import {
   sessionInputSourcesKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { settingsKeyOf } from '@omne-harness/settings'
+import { skillBodyContract } from '@omne-harness/skill-contract'
+import { skillSkillsPoint } from '@omne-harness/skill-cordis-contract/cordis'
 import { mountImAccess } from './access.ts'
 import { imConfigSchema, type ImConfig } from './config.ts'
 import { imCore } from './core.ts'
 import { IM_COMPONENT, imDeclares, TOOLS_POINT } from './declares.ts'
+import { houseExemplar, providerForm } from './guests.ts'
 import { createHolding, type Holding } from './holding.ts'
 import type { ImHost } from './host.ts'
 import { REPLY_AGENT } from './opens.ts'
@@ -68,6 +71,7 @@ export type { Call, ImEvent, ImHost } from './host.ts'
 
 const JOB = 'im'
 const PROTOCOL = 'im/v1'
+const CONNECT_SKILL = 'connect-im'
 const PROTOCOLS_POINT = 'access.protocols'
 
 /** Where the code of a member is: every one of them is made by this module. */
@@ -187,7 +191,7 @@ export const imPlugin = (host: ImHost): OfficialPlugin =>
     declares: imDeclares,
     ui: { module: '@omne-harness/im-ui', protocol: PROTOCOL, point: PROTOCOLS_POINT },
     Config: imConfigSchema as never,
-    inside: [imPointsPlugin, imCore(host, sharedOf)],
+    inside: [imCore(host, sharedOf)],
     members: [
       {
         point: agentDefinitionsPoint.name,
@@ -213,7 +217,15 @@ export const imPlugin = (host: ImHost): OfficialPlugin =>
           ),
         { needs: [assetCategoriesKey] },
       ),
+      providerForm(ctx => host.system(ctx)),
       slackMember,
+      houseExemplar,
+      {
+        point: skillSkillsPoint.name,
+        key: CONNECT_SKILL,
+        directory: `skills/${CONNECT_SKILL}`,
+        contract: skillBodyContract(),
+      },
       member(PROTOCOLS_POINT, PROTOCOL, ctx => mountImAccess(ctx, host, sharedOf(ctx).changes), {
         needs: [accessRegistryKey],
       }),

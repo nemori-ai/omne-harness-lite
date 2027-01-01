@@ -52,12 +52,13 @@ function wordIn(now: Exchange, { id, kind, text, files }: Came, at: string): Wri
   return { exchange: { ...next, heard: no, lastAt: at }, word }
 }
 
-/** What is made for colleagues, each in a conversation of its own that the person attends. */
-export function createJobs(
-  { store, talks, clock, limits }: Pick<Deps, 'store' | 'talks' | 'clock' | 'limits'>,
-  register: Register,
-  briefOf: BriefOf,
-) {
+const shownOf = ({ job, exchange }: Readonly<{ job: Job; exchange: Exchange }>): GivePreview => ({
+  to: shownAs(exchange.place, exchange.with?.name ?? exchange.place.name),
+  outside: exchange.outsiders,
+  wanted: job.wanted,
+})
+
+function createJobReads({ store }: Pick<Deps, 'store'>, briefOf: BriefOf) {
   /** The talk that is answered here, and the note it is answered by. */
   async function covered(
     tenant: string,
@@ -73,6 +74,40 @@ export function createJobs(
       : done({ exchange, brief: brief.value })
   }
 
+  /** The job this conversation does, and the talk it is for. */
+  async function doneBy(
+    tenant: string,
+    session: string,
+  ): Promise<ImOutcome<Readonly<{ job: Job; exchange: Exchange }>>> {
+    const jobs = await store.jobs(tenant)
+    if (jobs.kind !== 'read') return UNAVAILABLE
+    const job = jobs.value.find(each => each.session === session)
+    if (job === undefined) return refused({ kind: 'does-no-job' })
+    const read = await store.exchange(tenant, job.exchange)
+    if (read.kind !== 'read') return UNAVAILABLE
+    const exchange = read.value
+    if (exchange === null) return refused({ kind: 'does-no-job' })
+    if (exchange.state === 'taken' || exchange.state === 'stopped') {
+      const why = exchange.state === 'taken' ? 'taken-over' : 'stopped'
+      return refused({ kind: 'not-clear', why, exchange })
+    }
+    const brief = await briefOf(tenant, exchange)
+    if (brief.kind !== 'read') return UNAVAILABLE
+    const stopped = { ...exchange, state: 'stopped', why: 'no-brief' } as const
+    return brief.value === null
+      ? refused({ kind: 'not-clear', why: 'stopped', exchange: stopped })
+      : done({ job, exchange })
+  }
+  return { covered, doneBy }
+}
+
+/** What is made for colleagues, each in a conversation of its own that the person attends. */
+export function createJobs(
+  { store, talks, clock, limits }: Pick<Deps, 'store' | 'talks' | 'clock' | 'limits'>,
+  register: Register,
+  briefOf: BriefOf,
+) {
+  const { covered, doneBy } = createJobReads({ store }, briefOf)
   /** Writes what a step makes of a job, with what those who answer are told of it. What can no more be told there is dropped with it: the person sees the conversation that made it. */
   async function steps(tenant: string, id: string, event: JobEvent): Promise<Job | null> {
     for (let attempt = 0; attempt < register.attempts; attempt += 1) {
@@ -120,36 +155,6 @@ export function createJobs(
       .catch(() => 'unknown' as const)
     return steps(tenant, job.id, said === 'sent' ? 'opened' : said === 'gone' ? 'gone' : 'going')
   }
-
-  /** The job this conversation does, and the talk it is for. */
-  async function doneBy(
-    tenant: string,
-    session: string,
-  ): Promise<ImOutcome<Readonly<{ job: Job; exchange: Exchange }>>> {
-    const jobs = await store.jobs(tenant)
-    if (jobs.kind !== 'read') return UNAVAILABLE
-    const job = jobs.value.find(each => each.session === session)
-    if (job === undefined) return refused({ kind: 'does-no-job' })
-    const read = await store.exchange(tenant, job.exchange)
-    if (read.kind !== 'read') return UNAVAILABLE
-    const exchange = read.value
-    if (exchange === null) return refused({ kind: 'does-no-job' })
-    if (exchange.state === 'taken' || exchange.state === 'stopped') {
-      const why = exchange.state === 'taken' ? 'taken-over' : 'stopped'
-      return refused({ kind: 'not-clear', why, exchange })
-    }
-    const brief = await briefOf(tenant, exchange)
-    if (brief.kind !== 'read') return UNAVAILABLE
-    const stopped = { ...exchange, state: 'stopped', why: 'no-brief' } as const
-    return brief.value === null
-      ? refused({ kind: 'not-clear', why: 'stopped', exchange: stopped })
-      : done({ job, exchange })
-  }
-  const shownOf = ({ job, exchange }: Readonly<{ job: Job; exchange: Exchange }>): GivePreview => ({
-    to: shownAs(exchange.place, exchange.with?.name ?? exchange.place.name),
-    outside: exchange.outsiders,
-    wanted: job.wanted,
-  })
 
   const face: Pick<ImExchanges, 'hasPlace' | 'start' | 'give' | 'previewGive' | 'working'> = {
     async hasPlace(tenant, session) {

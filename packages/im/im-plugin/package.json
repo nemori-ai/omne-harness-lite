@@ -21,7 +21,8 @@
   },
   "files": [
     "dist",
-    "agents"
+    "agents",
+    "skills"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
@@ -38,6 +39,7 @@
     "@omne-harness/assets": "workspace:*",
     "@omne-harness/assets-cordis-contract": "workspace:*",
     "@omne-harness/canonical-json": "workspace:*",
+    "@omne-harness/dynamis": "workspace:*",
     "@omne-harness/dynamis-cordis": "workspace:*",
     "@omne-harness/im": "workspace:*",
     "@omne-harness/im-access": "workspace:*",
@@ -51,12 +53,16 @@
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/notification-contract": "workspace:*",
     "@omne-harness/notification-cordis-contract": "workspace:*",
+    "@omne-harness/plugin-host-local": "workspace:*",
     "@omne-harness/plugin-official": "workspace:*",
+    "@omne-harness/plugin-protocol": "workspace:*",
     "@omne-harness/runtime-context-contract": "workspace:*",
     "@omne-harness/runtime-context-cordis-contract": "workspace:*",
     "@omne-harness/session-contract": "workspace:*",
     "@omne-harness/session-cordis-contract": "workspace:*",
     "@omne-harness/settings": "workspace:*",
+    "@omne-harness/skill-contract": "workspace:*",
+    "@omne-harness/skill-cordis-contract": "workspace:*",
     "@omne-harness/sql-contract": "workspace:*",
     "@omne-harness/tool-contract": "workspace:*",
     "zod": "catalog:"

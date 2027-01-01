@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 /** The chat of a made-up company, as such a company writes one: everything that happened has a number, and whoever wants to hear asks for what came after one. */
 export const HOUSE_TOKEN = 'house-stand-in'
 export const HOUSE_BOT = { id: 'u-bot', name: '小助理' } as const
-type Person = Readonly<{ id: string; name: string; title: string; guest: boolean }>
+export type HousePerson = Readonly<{ id: string; name: string; title: string; guest: boolean }>
 type Room = Readonly<{ id: string; name: string; direct: boolean; members: readonly string[] }>
 export type HouseMessage = Readonly<{
   id: string
@@ -15,7 +15,7 @@ export type HouseMessage = Readonly<{
   ref: string | null
   at: string
 }>
-type Update = Readonly<{
+export type HouseUpdate = Readonly<{
   seq: number
   type: 'message' | 'edit' | 'recall'
   /** The message it is about, as it is now. */
@@ -26,7 +26,7 @@ type Update = Readonly<{
 }>
 type Json = Record<string, unknown>
 
-const PEOPLE: readonly Person[] = [
+const PEOPLE: readonly HousePerson[] = [
   { id: 'u-li', name: '小李', title: '仓库', guest: false },
   { id: 'u-chen', name: '陈晨', title: '财务', guest: false },
   { id: 'u-wang', name: '王宁', title: '项目', guest: false },
@@ -47,7 +47,7 @@ const bodyOf = async (request: IncomingMessage): Promise<Json> => {
 }
 
 export async function startHouse() {
-  const updates: Update[] = []
+  const updates: HouseUpdate[] = []
   const messages: HouseMessage[] = []
   const rooms = [...ROOMS]
   const asks: string[] = []
@@ -70,7 +70,7 @@ export async function startHouse() {
     rooms.push(made)
     return made
   }
-  const tells = (type: Update['type'], message: HouseMessage) => {
+  const tells = (type: HouseUpdate['type'], message: HouseMessage) => {
     const room = roomOf(message.room)!
     const { name = HOUSE_BOT.name, guest = false } = personOf(message.from) ?? {}
     updates.push({

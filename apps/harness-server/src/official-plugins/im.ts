@@ -34,8 +34,7 @@ const {
   callerOf,
   holdCall,
   settingBasis,
-} =
-  pluginHost('im')
+} = pluginHost('im')
 
 /** What the IM asks of the application, answered by what the rows of the release provide. */
 export const imHost: ImHost = {

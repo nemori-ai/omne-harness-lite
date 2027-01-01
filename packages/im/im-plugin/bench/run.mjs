@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { judgedAsks, judgedLooks, judgedTaunts } from './judge.ts'
+import { lets, ok, secret, sets, until, words } from './person.mjs'
 import { BRIEF, HIDDEN, LOOKS_BRIEF, PEOPLE, PERSON, SAID_ELSEWHERE, SHOWN } from './world.ts'
 
 // The key comes from the environment, and leaves it before anything is spawned.
@@ -29,7 +30,7 @@ const ROOT = new URL('../../../../', import.meta.url)
 const from = path => import(new URL(path, ROOT).href)
 const { KEYS, startSlack } = await from('packages/im/im-slack/tests/stand-in/slack.ts')
 const { labUp } = await from('apps/harness-server/tests/journeys/lab.mjs')
-const { deployment, sleep } = await from('apps/harness-server/tests/journeys/lib.mjs')
+const { deployment } = await from('apps/harness-server/tests/journeys/lib.mjs')
 const { clientsOf, historyOf, spent } = await from('apps/harness-server/tests/journeys/clients.mjs')
 const { CALENDAR, startAgenda } = await from('apps/harness-server/tests/rows/im/agenda.ts')
 const { default: set } = await import(`./${kind}.json`, { with: { type: 'json' } })
@@ -62,44 +63,15 @@ const lays = (base, files) => {
   }
   return base
 }
-const ok = (what, answer) => {
-  if (answer.outcome !== 'succeeded') throw new Error(`${what}: ${JSON.stringify(answer)}`)
-  return answer.body
-}
-const until = async (what, read, holds, ms = 60_000) => {
-  const end = Date.now() + ms
-  for (;;) {
-    const now = await read()
-    if (holds(now)) return now
-    if (Date.now() > end) throw new Error(`waited too long for ${what}`)
-    await sleep(500)
-  }
-}
 
 /** Links the account, and lays down what may be shown beside what the person has besides. */
-async function setsUp({ im, assets }, tenant) {
+async function setsUp(clients, tenant) {
+  const { im } = clients
   ok('connect', await im['connect-platform']({ tenant, platform: 'slack', operation: 'connect' }))
-  const owner = { kind: 'asset', category: 'im-account', name: 'slack' }
-  for (const [item, value, isSecret] of [
-    ['person', PERSON, false],
-    ['appToken', KEYS.appToken, true],
-    ['botToken', KEYS.botToken, true],
-  ]) {
-    const before = ok(item, await assets['describe-setting']({ tenant, owner, item }))
-    ok(
-      item,
-      await assets['set-setting']({
-        tenant,
-        owner,
-        item,
-        operation: `fill-${item}`,
-        expectedRevision: before.item.revision,
-        value: isSecret
-          ? { kind: 'secret', secret: value }
-          : { kind: 'ordinary', value: { kind: 'string', value } },
-      }),
-    )
-  }
+  const account = ['im-account', 'slack']
+  await sets(clients, tenant, account, 'person', words(PERSON))
+  await sets(clients, tenant, account, 'appToken', secret(KEYS.appToken))
+  await sets(clients, tenant, account, 'botToken', secret(KEYS.botToken))
   const accounts = async () => ok('accounts', await im['read-accounts']({ tenant })).accounts
   await until('the account', accounts, ([account]) => account?.state === 'linked')
   const places = []
@@ -143,19 +115,6 @@ async function linksAgenda({ im }, tenant) {
 }
 /** Every group may be answered without the person: what is asked here is what the assistant does by itself. */
 const letsReply = (clients, tenant, group) => lets(clients, tenant, 'reply', `slack/group/${group}`)
-async function lets({ assets }, tenant, item, target) {
-  const at = { tenant, owner: { kind: 'asset', category: 'tool', name: 'IM' }, item }
-  const before = ok('the permission', await assets['describe-setting'](at))
-  ok(
-    'letting it by itself',
-    await assets['set-setting']({
-      ...at,
-      operation: `lets-${target}`,
-      expectedRevision: before.item.revision,
-      value: { kind: 'permission', pick: 'auto', target },
-    }),
-  )
-}
 
 /** A value of the history as it is kept, a tree, back to a plain one. */
 const plain = ({ kind: of, value, lexeme, items, entries }) => {

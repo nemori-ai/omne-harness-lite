@@ -8,13 +8,12 @@ export const IM_PROVIDER_EXAMPLE = [
   '  return {',
   '    about: {',
   '      hearsUnaddressed: true, topics: false, history: false, startsTalks: true,',
-  '      buttons: false, speaksAs: "assistant", maxChars: 2000, carriesId: false,',
+  '      speaksAs: "assistant", maxChars: 2000, carriesId: false,',
   '    },',
-  '    form: { title: "Notes chat", keys: [{ item: "token", title: "Token", hint: "from its settings" }], steps: [] },',
-  '    check: async () => ({ kind: "ready", self: { id: "bot", name: "assistant", bot: null, team: null } }),',
-  '    connect: async () => ({ cursor: () => null, close: async () => {} }),',
+  '    form: { title: "Notes chat", steps: [{ says: "Fill in the token on the page of this plugin" }] },',
+  '    check: async () => ({ kind: "ready", self: { id: "bot", name: "assistant" } }),',
+  '    pull: async ({ cursor }) => ({ heard: [], cursor }),',
   '    send: async () => ({ kind: "unknown", reason: "not written yet" }),',
-  '    find: async () => ({ kind: "cannot" }),',
   '    people: async () => ({ kind: "read", people: [], groups: [] }),',
   '  }',
   '}',
@@ -66,7 +65,7 @@ export const imProvidersContract: Contract = Object.freeze({
   keyFrom: null,
   key: 'the name of the platform',
   gives:
-    'the account it is used with: its options and its keys, which live in memory only while they are used',
+    'the account it is used with. The code of a tenant gets no keys: they go in server.outbound.credentials and the host puts them in each request',
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ about: 'object', send: 'function' }),
@@ -98,7 +97,13 @@ export const imProvidersContract: Contract = Object.freeze({
         }),
         connect: Object.freeze({
           shape: call,
-          says: 'stays linked and hands over each word; call one taken only after input.taken resolved',
+          optional: true,
+          says: 'stays linked and hands over each word; call one taken only after input.taken resolved. Only a platform of the deployment has it, in place of pull',
+        }),
+        pull: Object.freeze({
+          shape: call,
+          optional: true,
+          says: 'gives what was said since input.cursor, oldest first, and the next cursor; asked every ten seconds at most. What a tenant brings has this and no connect',
         }),
         send: Object.freeze({
           shape: call,
@@ -106,6 +111,7 @@ export const imProvidersContract: Contract = Object.freeze({
         }),
         find: Object.freeze({
           shape: call,
+          optional: true,
           says: 'looks for a message that may have gone: found, not-there, or cannot',
         }),
         history: Object.freeze({
@@ -127,10 +133,10 @@ export const imProvidersContract: Contract = Object.freeze({
   onError:
     'a platform with two providers has none; a send that throws or passes the time limit is not known and is looked for, never sent again; anything else that fails did not happen this time and is tried again later, and the person hears when nothing could be heard for a while',
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'public',
   conformance: null,
   summary:
-    'The platforms the assistant of a person can talk on. Read in the scope of the tenant whose account it is; one of the deployment is locked. Withdrawn, it hears nothing more, what it was sending gets its ending, and it closes; the exchanges stay.',
+    'The platforms the assistant of a person can talk on. Read in the scope of the tenant whose account it is; one of the deployment is locked, and only one of the deployment links, shows cards or is taken for the person. Withdrawn, it hears nothing more, what it was sending gets its ending, and it closes; the exchanges stay.',
   example: IM_PROVIDER_EXAMPLE,
 })

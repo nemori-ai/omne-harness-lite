@@ -32,6 +32,7 @@ type Look = Readonly<{
   asks: readonly string[]
 }>
 type Given = Readonly<{
+  account?: string
   kind?: 'group' | 'private'
   whom: string
   name: string
@@ -43,6 +44,7 @@ type Given = Readonly<{
 /** The person writes down, on the page of the IM, how whoever looks for the assistant there is answered. */
 export async function writesBrief({ client, tenant }: Person, given: Given) {
   const {
+    account = 'slack',
     kind = 'group',
     whom,
     name,
@@ -53,7 +55,7 @@ export async function writesBrief({ client, tenant }: Person, given: Given) {
   } = given
   const written = await client['write-brief']({
     tenant,
-    account: 'slack',
+    account,
     kind,
     whom,
     name,
