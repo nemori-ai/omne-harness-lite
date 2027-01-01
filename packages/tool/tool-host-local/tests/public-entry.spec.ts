@@ -27,6 +27,7 @@ it('root entry exports the local start coordinator, the host clock, the registry
     'createAbsentToolPorts',
     'createEnvironmentResourceLedger',
     'createEnvironmentStateStore',
+    'createFileComparers',
     'createLocalArgumentsCheck',
     'createLocalCallRecords',
     'createLocalEntrySources',

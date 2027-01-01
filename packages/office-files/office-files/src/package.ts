@@ -16,6 +16,8 @@ export type OfficePackage = Readonly<{
   /** The text of a part. A part that is missing has none; one that cannot be unpacked throws `BadPart`. */
   text(path: string): string | undefined
   relationsOf(path: string): readonly Relation[]
+  relationsPathOf(path: string): string
+  nameOf(path: string): string | undefined
 }>
 
 export class BadPart extends Error {}
@@ -66,8 +68,9 @@ export function openPackage(bytes: Uint8Array, limits: PackageLimits): OfficePac
   const entries = readZip(bytes, limits)
   if (typeof entries === 'string') return entries
   const byName = new Map([...entries.keys()].map(name => [name.toLowerCase(), name]))
+  const nameOf = (path: string) => (entries.has(path) ? path : byName.get(path.toLowerCase()))
   const text = (path: string): string | undefined => {
-    const entry = entries.get(path) ?? entries.get(byName.get(path.toLowerCase()) ?? '')
+    const entry = entries.get(nameOf(path) ?? '')
     if (entry === undefined) return undefined
     const part = unpacked(entry)
     if (part === undefined) throw new BadPart(path)
@@ -104,5 +107,15 @@ export function openPackage(bytes: Uint8Array, limits: PackageLimits): OfficePac
   const hasMacros =
     relationsOf(main).some(({ type }) => type === 'vbaProject') || /macroEnabled/iu.test(mainType)
   const isSigned = relationsOf('').some(({ type }) => type === 'origin')
-  return { kind, main, hasMacros, isSigned, entries, text, relationsOf }
+  return {
+    kind,
+    main,
+    hasMacros,
+    isSigned,
+    entries,
+    text,
+    relationsOf,
+    relationsPathOf: relationsPath,
+    nameOf,
+  }
 }

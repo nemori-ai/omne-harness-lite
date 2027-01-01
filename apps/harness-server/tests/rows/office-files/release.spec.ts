@@ -9,6 +9,9 @@ import {
   shape,
   sheetXml,
   slides,
+  wholeBook,
+  wholeDeck,
+  workbook,
 } from '@omne-harness/office-files/testing'
 import { describe, expect, it } from 'vitest'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
@@ -47,8 +50,14 @@ const BUDGET = packed(
   'application/vnd.ms-excel.sheet.macroEnabled.main+xml',
 )
 
-/** A model that makes the one Files call its last user message spells, then answers with words. */
-function calling() {
+const prices = (...rows: readonly (readonly [string, number])[]) =>
+  workbook([['报价', sheetXml([['名称', '单价'], ...rows])]])
+const SUM = wholeBook('<c r="A1"><v>2</v></c><c r="B1"><f>A1*21</f></c>')
+const DECK = wholeDeck(['很长的一句话。'.repeat(20)])
+const PRICES = prices(['甲', 10], ['乙', 20])
+
+/** A model that makes the one call its last user message spells, then answers with words. */
+function calling(tool = 'Files') {
   const received: Asked[] = []
   const script = toolCallsByRequest(asked => {
     received.push(asked)
@@ -56,7 +65,7 @@ function calling() {
     const at = lastSpelledAt(said, /CALL /u)
     const [, call] = /CALL (\{.*\})/u.exec(said[at]?.text ?? '') ?? []
     if (call === undefined || said.slice(at + 1).some(each => each.calls.length > 0)) return []
-    return [{ id: `call_${String(at)}`, tool: 'Files', arguments: call }]
+    return [{ id: `call_${String(at)}`, tool, arguments: call }]
   })
   return { received, script }
 }
@@ -142,6 +151,65 @@ describe('Office files on the release tree', () => {
   )
 
   it(
+    'a file made from another is handed over when only what was meant changed, and kept back with what else did',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const { script } = calling()
+      const exitCode = await onReleaseTree({ script, ...bypass }, async tree => {
+        placed(tree, {
+          '报价.xlsx': PRICES,
+          '改好.xlsx': prices(['甲', 11], ['乙', 20]),
+          '改坏.xlsx': prices(['甲', 11], ['乙', 21]),
+          '坏了.xlsx': PRICES.subarray(0, 200),
+        })
+        const from = { base: '报价.xlsx', meant: ['报价!B2'] }
+        const good = await called(tree, 'publish', { path: '改好.xlsx', ...from })
+        expect(good).toContain(
+          'Compared with its base: changed 1 place as meant (报价!B2); nothing else.',
+        )
+        const bad = await called(tree, 'publish', { path: '改坏.xlsx', ...from })
+        expect(bad).toContain('"报价!B3" (cell changed)')
+        expect(bad).not.toContain('done Files publish')
+        const wider = { base: '报价.xlsx', meant: ['报价'] }
+        expect(await called(tree, 'publish', { path: '改坏.xlsx', ...wider })).toContain(
+          'changed 2 places as meant',
+        )
+        expect(await called(tree, 'publish', { path: '坏了.xlsx' })).toContain('cannot be opened')
+        expect(await called(tree, 'publish', { path: '改好.xlsx', base: 'none' })).toContain(
+          'Not compared: it is new',
+        )
+        expect(executionFailures(tree.storageRoot)).toEqual([])
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  // Only there has the system a way to confine the layout program.
+  it.runIf(process.platform === 'darwin')(
+    'the formulas of a workbook are counted into it, and a file is shown as it is laid out',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const { received, script } = calling('Office')
+      const exitCode = await onReleaseTree({ script, ...bypass }, async tree => {
+        placed(tree, { '算.xlsx': SUM, '页.pptx': DECK })
+        const counted = await called(tree, 'recalc', { path: '算.xlsx' })
+        expect(counted).toContain('done Office recalc path="算.xlsx"')
+        expect(counted).toContain('Written: 表!B1 = 42.')
+        expect(await called(tree, 'recalc', { path: '算.xlsx' })).toContain(
+          'No value had to be written.',
+        )
+        const shown = await called(tree, 'render', { path: '页.pptx' })
+        expect(shown).toContain('done Office render path="页.pptx"')
+        expect(shown).toContain('第 1 张 › 标题 1: its words leave it:')
+        const media = received.at(-1)?.said.flatMap(({ media: sent }) => sent) ?? []
+        expect(media.map(({ kind }) => kind)).toEqual(['image'])
+        expect(executionFailures(tree.storageRoot)).toEqual([])
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
     'without the plugin the release starts and runs: such files are kept and opened as files nobody reads, a search passes them by, and the rest is as before',
     { tags: ['slow'], timeout: 480_000 },
     async () => {
@@ -155,6 +223,12 @@ describe('Office files on the release tree', () => {
         expect(found).toContain('note.txt":1: 违约金在合同里')
         expect(found).toContain('skipped binary=3')
         expect(await called(tree, 'read', { path: 'note.txt' })).toContain('违约金在合同里')
+        const handed = await called(tree, 'publish', { path: '合同.docx', base: '合同.docx' })
+        expect(handed).toContain('what compares such files is away now')
+        expect(handed).toContain('done Files publish')
+        const plain = await called(tree, 'publish', { path: 'note.txt' })
+        expect(plain).toContain('done Files publish')
+        expect(plain).not.toMatch(/compared/iu)
         const { client, tenant } = mediaClientOf(tree.port, tree.home)
         const ref = await uploaded(client, tenant, 'book-1', BUDGET, MACROS)
         expect(await client['prepare-media']({ tenant, ref: ref as never })).toMatchObject({

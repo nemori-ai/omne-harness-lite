@@ -232,6 +232,43 @@ describe('a present whose result is not known (Agent SPEC 303)', () => {
   })
 })
 
+describe('a card port that is not there when a round is presented', () => {
+  const DOWN = fail<Failure>({
+    kind: 'unavailable',
+    owner: 'agentDecisionCards',
+    diagnostic: 'stopping',
+  })
+
+  it('is handed the same round again once it is back: nothing was presented, so nothing is looked up', async () => {
+    const { w } = await openWorker(calling('call-read'), seated(answered('allow-once')))
+    askingAdmission(w, RELEASE)
+    let isDown = true
+    w.cards.present.always(async input => (isDown ? DOWN : succeed(cardsOf(input))))
+    await w.createSession('loop-card-port-down')
+    const round = w.runRound(1, QUESTION, 60_000)
+    await w.until(() => w.cards.present.calls.length >= 3)
+    isDown = false
+    await round
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(w.cards.lookup.calls).toHaveLength(0)
+    expect(new Set(w.cards.present.calls.map(input => String(input.round))).size).toBe(1)
+    expect(w.tools.invoke.calls).toHaveLength(1)
+  })
+
+  it('leaves nothing to withdraw when the run is cancelled meanwhile', async () => {
+    const { w, landed } = await openWorker(calling('call-read'), seated())
+    askingAdmission(w, RELEASE)
+    w.cards.present.always(async () => DOWN)
+    await w.createSession('loop-card-port-down-cancel')
+    await w.accept('in-1', QUESTION)
+    await w.until(() => w.cards.present.calls.length >= 1)
+    await cancelRun(w, 'cancel-1')
+    await w.until(() => kinds(landed, 'finished').length === 1)
+    expect(w.cards.invalidate.calls).toHaveLength(0)
+    expect(kinds(landed, 'card-closed')).toMatchObject([{ why: 'cancelled' }])
+  })
+})
+
 describe('a batch while one of its rounds has no certain result (Agent SPEC 239, 303)', () => {
   it('judges and sends nothing, and presents that round no second time; both go out once it is known', async () => {
     const { w, landed } = await openWorker(
