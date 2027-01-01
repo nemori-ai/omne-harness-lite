@@ -563,7 +563,11 @@ PF-007 §9.2 旧推导把父停止、报告到达均解释成子协程停止；P
 
 ### C-86：作业通知策略与通知订阅
 
-[UL-job-notification-policy](terms/execution-and-outcome.md#ul-job-notification-policy--作业通知策略--job-notification-policy) 说工作意图自己声明哪些执行事件要通知。[通知产品正文](../product/notifications/design.md#j-no03)（rev 3）说来源只交事件，要不要提醒归收件人的[通知订阅](terms/interaction-and-dispatch.md#ul-notification-subscription--通知订阅--notification-subscription)。两处定义打架。产品负责人 2026-11-18 认可了后一种。日程与作业的正文还没有改写，见通知正文的 Q-NO05。处置归日程与作业 topic 的维护者：改写 J-SJ08、J-SJ14 之后，这个词条退出，本项闭合。
+[UL-job-notification-policy](terms/execution-and-outcome.md#ul-job-notification-policy--作业通知策略--job-notification-policy) 说工作意图自己声明哪些执行事件要通知。[通知产品正文](../product/notifications/design.md#j-no03)（rev 3）说来源只交事件，要不要提醒归收件人的[通知订阅](terms/interaction-and-dispatch.md#ul-notification-subscription--通知订阅--notification-subscription)。两处定义打架。产品负责人 2026-11-18 认可了后一种。处置归日程与作业 topic 的维护者：改写 J-SJ08、J-SJ14 之后，本项闭合。
+
+2027-01-01 闭合：两篇正文已写成后一种。[日程与作业](../product/schedules-and-jobs/design.md#reminder)（rev 10）写每个实际事件交给通知一次，提醒谁、多急归订阅与注意力策略；回传是点名给原 master 会话的一条通知。[通知](../product/notifications/design.md#未决问题与待定事项)（rev 10）写明原 Q-NO05 闭合。作业通知策略的词条不删，留作已弃用的说法：读到旧文档的人要查得到它，和它现在由什么代替。
+
+- **状态**：已闭合。
 
 ### C-87：连接件的投递方式与投递去处
 
