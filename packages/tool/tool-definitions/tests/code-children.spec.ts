@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   PERSON_TEXT_MAX_BYTES,
   personBlocks,
+  previewedLine,
   type ProgramPosition,
   type ProgramTable,
 } from '@omne-harness/tool-contract/provider'
-import { keptChildren } from '../src/code-children.ts'
+import { keptChildren, WrittenPreviews } from '../src/code-children.ts'
+import { callsSummary, type AnsweredFailure } from '../src/code-summary.ts'
 
 const at = (ordinal: number, rest: object, target: object = {}): ProgramPosition =>
   ({
@@ -24,9 +26,15 @@ const ended = (kind: string, rest: object = {}) => ({
   ...rest,
 })
 const table = (...positions: ProgramPosition[]): ProgramTable => ({ phase: 'sealed', positions })
+const failed = (kind: string): AnsweredFailure =>
+  ({
+    entry: 'Files.read',
+    failure: { kind, effect: 'unknown', message: 'no' },
+  }) as unknown as AnsweredFailure
+const asWritten = { failures: new Map<number, AnsweredFailure>(), previews: { holds: () => true } }
 type Kept = Readonly<{ calls: readonly Record<string, unknown>[]; more: number }>
-const read = (given: ProgramTable) => {
-  const kept = keptChildren(given)
+const read = (given: ProgramTable, seen: Parameters<typeof keptChildren>[1] = asWritten) => {
+  const kept = keptChildren(given, seen)
   return kept === undefined ? undefined : (JSON.parse(kept.text) as Kept)
 }
 const medium = (at: number) => ({
@@ -43,7 +51,7 @@ const medium = (at: number) => ({
 
 describe('TL-103 the calls of a program a result keeps for a person', () => {
   it('is none for a program that made none', () => {
-    expect(keptChildren(table())).toBeUndefined()
+    expect(keptChildren(table(), asWritten)).toBeUndefined()
   })
 
   it('holds the tool, the command, the preview, how it ended and the media of each, and no argument, reference or reason', () => {
@@ -53,6 +61,7 @@ describe('TL-103 the calls of a program a result keeps for a person', () => {
         at(1, ended('completed', { media })),
         at(2, ended('failed'), { name: 'Lookup', command: null, preview: undefined }),
       ),
+      asWritten,
     )
     expect(kept?.id).toBe('omne.call-children')
     expect(kept?.text).toBe(
@@ -96,6 +105,58 @@ describe('TL-103 the calls of a program a result keeps for a person', () => {
   })
 
   it.each([
+    ['interrupted', 'stopped'],
+    ['unknown', 'unknown'],
+    ['no-response', 'unknown'],
+    ['denied', 'denied'],
+    ['unavailable', 'failed'],
+    ['failed', 'failed'],
+  ])(
+    'goes by what the program was told of a call, as the summary does: %s is %s, in front or behind',
+    (kind, state) => {
+      const given = table(
+        at(1, { state: 'handed', background: false }),
+        at(2, { state: 'handed', background: true }),
+      )
+      const failures = new Map([1, 2].map(ordinal => [ordinal, failed(kind)]))
+      expect(read(given, { ...asWritten, failures })?.calls.map(call => call['state'])).toEqual([
+        state,
+        state,
+      ])
+      expect(callsSummary(given, failures, 'stopped')).toContain(`0 completed, 2 ${kind}`)
+    },
+  )
+
+  it('goes by the table where a call ended and the program was over before it heard, and so does the summary', () => {
+    const given = table(at(1, ended('completed')), at(2, ended('interrupted')))
+    const failures = new Map([1, 2].map(ordinal => [ordinal, failed('interrupted')]))
+    const kept = read(given, { ...asWritten, failures })
+    expect(kept?.calls.map(call => call['state'])).toEqual(['completed', 'stopped'])
+    expect(callsSummary(given, failures, 'stopped')).toContain('1 completed, 1 interrupted')
+  })
+
+  it.each([
+    ['a text that stands in the program', "read({ path: 'notes/a.txt' })", 'notes/a.txt', true],
+    ['a text put together from two', "read({ path: 'notes/' + name })", 'notes/a.txt', false],
+    ['no text at all', 'read({})', '', true],
+    ['a long line that stands in it whole', `run('${'x'.repeat(300)}')`, 'x'.repeat(300), true],
+    [
+      'a long line that only begins as the program says',
+      `run('${'x'.repeat(200)}' + token)`,
+      `${'x'.repeat(200)} hunter2`,
+      false,
+    ],
+  ])('keeps the preview of %s only when the program spells it: %#', (_what, source, text, kept) => {
+    const previews = new WrittenPreviews(source)
+    previews.note(text)
+    const { preview } = previewedLine(text)
+    const given = table(at(1, ended('completed'), { preview }))
+    expect(read(given, { ...asWritten, previews })?.calls[0]?.['preview']).toBe(
+      kept ? preview : null,
+    )
+  })
+
+  it.each([
     ['plain previews', 'x'.repeat(120), undefined],
     ['previews of the widest characters', '😀'.repeat(120), undefined],
     ['previews whose every character is written as an escape', '\u0001'.repeat(120), undefined],
@@ -107,7 +168,7 @@ describe('TL-103 the calls of a program a result keeps for a person', () => {
       const positions = Array.from({ length: 200 }, (_, index) =>
         at(index + 1, ended('completed', media === undefined ? {} : { media }), { preview }),
       )
-      const kept = keptChildren(table(...positions))
+      const kept = keptChildren(table(...positions), asWritten)
       const [block] = personBlocks(kept)
       expect(Buffer.byteLength(JSON.stringify(block))).toBeLessThanOrEqual(PERSON_TEXT_MAX_BYTES)
       const { calls, more } = JSON.parse(kept?.text ?? '') as Kept

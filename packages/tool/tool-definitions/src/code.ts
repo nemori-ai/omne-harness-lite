@@ -25,7 +25,7 @@ import {
 import { createAuthor, type CommandGates } from './author.ts'
 import type { Answer, Failed } from './program-side.ts'
 import { callsSummary, type AnsweredFailure } from './code-summary.ts'
-import { keptChildren } from './code-children.ts'
+import { keptChildren, WrittenPreviews } from './code-children.ts'
 import { givenProgram, loadProgram, pickedSource } from './code-source.ts'
 import { codeCommands } from './commands.ts'
 import type { CodeAuthorEnvironment } from './environment.ts'
@@ -221,7 +221,11 @@ function failed(
   }
 }
 
-type Answered = { readonly failures: Map<number, AnsweredFailure>; external: boolean }
+type Answered = {
+  readonly failures: Map<number, AnsweredFailure>
+  readonly previews: WrittenPreviews
+  external: boolean
+}
 
 /** Hands each call of the program to the capability, no more than the limit at once, and answers it. */
 function caller(tools: ProgramTools, limit: number, run: Promise<ProgramRun>, seen: Answered) {
@@ -238,6 +242,9 @@ function caller(tools: ProgramTools, limit: number, run: Promise<ProgramRun>, se
       return answer({ kind: 'failure', failure: { kind: 'limit', effect: 'none', message } })
     }
     inFlight += 1
+    if (call.argument.kind === 'object')
+      for (const { value } of call.argument.entries)
+        if (value.kind === 'string') seen.previews.note(value.value)
     void tools.call({ ordinal, entry, arguments: call.argument }).then(given => {
       inFlight -= 1
       answer(given)
@@ -263,7 +270,7 @@ async function closed(tools: ProgramTools, seen: Answered, ending: Ending = 'ret
       : await (ending === 'stopped' ? tools.table() : tools.abandon())
   return 'failure' in table
     ? table
-    : { ok: callsSummary(table.ok, seen.failures, ending), made: keptChildren(table.ok) }
+    : { ok: callsSummary(table.ok, seen.failures, ending), made: keptChildren(table.ok, seen) }
 }
 
 /** The output of the program as the model reads it; marked whole when any call gave outside data. */
@@ -354,7 +361,10 @@ async function execute(
   if ('failure' in picked) return picked
   const tools = programToolsOf(execution)
   if (tools === undefined) return NOT_ATTACHED
-  const seen: Answered = { failures: new Map(), external: false }
+  const inHistory = 'code' in picked ? picked.code : picked.path
+  const previews = new WrittenPreviews(inHistory)
+  previews.note(inHistory)
+  const seen: Answered = { failures: new Map(), previews, external: false }
   const ready = await prepared(picked, tools, sourceBytes, seen.failures)
   if ('failure' in ready) return ready
   const { source, from } = ready

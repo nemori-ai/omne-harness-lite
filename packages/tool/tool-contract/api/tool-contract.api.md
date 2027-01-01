@@ -582,6 +582,7 @@
 - `personBlocks` · `person-text.d.ts`
 - `planAdoption` · `dynamics.d.ts`
 - `presentTool` · `catalog.d.ts`
+- `previewedLine` · `call-label.d.ts`
 - `programCallRefusal` · `program-signature.d.ts`
 - `programFunctions` · `program-signature.d.ts`
 - `programSignature` · `program-signature.d.ts`
@@ -1784,6 +1785,10 @@ export declare const PREVIEW_MAX_CHARS = 120;
 export declare const NOTE_MAX_CHARS = 600;
 type CallParts = Pick<CommandCall, 'intent' | 'params'> & Readonly<{
     command: string | null;
+}>;
+export declare function previewedLine(text: string): Readonly<{
+    line: string;
+    preview: string;
 }>;
 export declare function actionPreview(parameters: ParameterContract | null, params: CallParts['params']): string;
 export declare function callLabel(definition: ToolDefinition, call: CallParts): ToolCallLabel;
@@ -4141,7 +4146,7 @@ export type { NestedAdmission, NestedAdmissionInput, PositionEnd, PositionExclus
 export { projectToolBackgroundCalls } from './background-calls-projection.ts';
 export type { ToolBackgroundCallSource, ToolBackgroundCallsSource, } from './background-calls-projection.ts';
 export { COMMAND_CALL_ENCODINGS, commandArguments, commandExample, commandGuide, commandSignature, decodeCommandCall, argumentsRefusedText, describeCommandArgumentsRejection, encodeCommandCall, intentFault, needsIntent, } from './command-call.ts';
-export { NOTE_MAX_CHARS, PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from './call-label.ts';
+export { NOTE_MAX_CHARS, PREVIEW_MAX_CHARS, actionPreview, previewedLine, toolCallLabel, } from './call-label.ts';
 export { toolUsageOf, type ToolUsageRefusal } from './declaration.ts';
 export { attachToolsCapability } from './tools-capability.ts';
 export { isProgramCall, markProgramCall } from './program-call.ts';

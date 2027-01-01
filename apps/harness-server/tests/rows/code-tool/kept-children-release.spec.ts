@@ -1,8 +1,9 @@
 // @module-tag slow
 // Starts the release tree, runs programs that call tools, and reads what a person still finds of those calls in the
 // history once Tool keeps no record of them; and what the model was sent, which holds none of it (TL-103).
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import {
   coverablePrefix,
@@ -11,6 +12,7 @@ import {
   type CompactionRequest,
 } from '@omne-harness/agent-contract'
 import { succeed } from '@omne-harness/operation-result'
+import { unpackText } from '@omne-harness/sql-contract/worker'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedLoginProof, savedTenant } from '../../r9/support.ts'
@@ -30,9 +32,12 @@ import { IMAGE_MODEL, turnOn } from '../models/support.ts'
 
 const PICTURE = noisePng(6, 4)
 const BLOCK = 'omne.call-children'
-// A path no text of the program, of its result or of a file spells: only the preview of the call does.
+// A path no text of the program, of its result or of a file spells: only the call itself had it.
 const SPELLED_NOWHERE = 'computed-by-the-program.txt'
 const COMPUTED = JSON.stringify(SPELLED_NOWHERE.split('-'))
+const SPELLED = `${'./'.repeat(57)}a.txt`
+// What a program reads from a file and gives to a command: neither the model nor the person has seen it.
+const SECRET = 'sk-made-up-4f1c0e6b7a9d'
 
 const PROGRAMS: Readonly<Record<string, string>> = {
   three: [
@@ -43,9 +48,14 @@ const PROGRAMS: Readonly<Record<string, string>> = {
   ].join('\n'),
   one: `await Files.read({ path: ${COMPUTED}.join("-") })\nreturn "read it"`,
   many: [
-    'const path = "./".repeat(57) + "a.txt"',
+    `const path = ${JSON.stringify(SPELLED)}`,
     'for (let at = 0; at < 200; at += 1) await Files.read({ path })',
     'return "x".repeat(60000)',
+  ].join('\n'),
+  secret: [
+    'const key = (await Files.read({ path: "service.env" })).text.trim().split("=")[1]',
+    'await Shell.execute({ script: "test -n " + key + " && echo signed in" })',
+    'return "signed in"',
   ].join('\n'),
 }
 
@@ -113,6 +123,7 @@ function seed(tree: ReleaseTree): void {
   const directory = join(dirname(tree.storageRoot), 'workspace')
   mkdirSync(directory, { recursive: true })
   for (const name of ['a.txt', SPELLED_NOWHERE]) writeFileSync(join(directory, name), 'hello world')
+  writeFileSync(join(directory, 'service.env'), `SERVICE_KEY=${SECRET}\n`)
 }
 
 const ended = (tree: ReleaseTree, session: string, runs: number) =>
@@ -132,7 +143,7 @@ type Kept = Readonly<{
     ordinal: number
     tool: string
     command: string | null
-    preview: string
+    preview: string | null
     state: string
     media?: readonly Readonly<{ kind: string; ref: { digest: string } }>[]
   }>[]
@@ -159,6 +170,37 @@ async function askChildren(tree: ReleaseTree, reference: string): Promise<string
     body: JSON.stringify({ tenant: savedTenant(tree.home), reference, cursor: null }),
   })
   return ((await response.json()) as { outcome: string }).outcome
+}
+
+const textOfCell = (cell: unknown): string => {
+  if (!(cell instanceof Uint8Array)) return String(cell)
+  try {
+    return unpackText(cell)
+  } catch {
+    return Buffer.from(cell).toString('latin1')
+  }
+}
+/** Every table that holds a text in a row of it, whatever the row is kept as. */
+function tablesHolding(root: string, text: string): string[] {
+  const files = readdirSync(root, { withFileTypes: true, recursive: true })
+    .filter(entry => entry.isFile() && /\.(?:db|sqlite)$/u.test(entry.name))
+    .map(entry => join(entry.parentPath, entry.name))
+  expect(files.length).toBeGreaterThan(0)
+  return files.flatMap(file => {
+    const db = new DatabaseSync(file, { readOnly: true })
+    try {
+      const tables = db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all()
+      return tables
+        .map(({ name }) => String(name))
+        .filter(name => {
+          const rows = db.prepare(`SELECT * FROM "${name}"`)
+          rows.setReadBigInts(true)
+          return rows.all().some(row => Object.values(row).some(v => textOfCell(v).includes(text)))
+        })
+    } finally {
+      db.close()
+    }
+  })
 }
 
 const expectNoneSent = (seen: readonly Asked[]) => {
@@ -196,8 +238,14 @@ describe('TL-103 the calls of a program, once Tool keeps no record of them', () 
         expect(kept).toMatchObject({
           more: 0,
           calls: [
-            { ordinal: 1, tool: 'Files', command: 'read', preview: SPELLED_NOWHERE },
-            { ordinal: 2, tool: 'Files', command: 'read', state: 'failed' },
+            { ordinal: 1, tool: 'Files', command: 'read', preview: null },
+            {
+              ordinal: 2,
+              tool: 'Files',
+              command: 'read',
+              preview: 'missing.txt',
+              state: 'failed',
+            },
             { ordinal: 3, tool: 'Models', command: 'generate', state: 'completed' },
           ],
         })
@@ -248,7 +296,7 @@ describe('TL-103 the calls of a program, once Tool keeps no record of them', () 
           entries => keptIn(entries, 'message.system_reminder').length > 0,
         )
         const [outcome] = keptIn(told, 'message.system_reminder')
-        expect(outcome?.calls).toMatchObject([{ preview: SPELLED_NOWHERE, state: 'completed' }])
+        expect(outcome?.calls).toMatchObject([{ preview: null, state: 'completed' }])
         expect(keptIn(told)).toEqual([])
         await pollUntil(
           'the model to be told of the outcome',
@@ -261,14 +309,66 @@ describe('TL-103 the calls of a program, once Tool keeps no record of them', () 
     expect(exit).toBe(0)
   }, 300_000)
 
-  it('the result of a program that made every call it may, with long previews, stands beside what fits of them', async () => {
+  it('TL-105 what a program read from a file and gave to a command is nowhere once the records of its calls are swept', async () => {
+    const seen: Asked[] = []
     const exit = await onReleaseTree(
-      { script: modelOf([]), permission: 'bypass-permissions' },
+      { script: modelOf(seen), permission: 'bypass-permissions' },
       async tree => {
         seed(tree)
-        const entries = await ended(tree, await tree.startSession('start: many'), 1)
-        const [kept] = keptIn(entries)
-        expect(toolResults(entries).join('\n')).toContain('calls: 200 completed')
+        const session = await tree.startSession('start: secret')
+        expect(toolResults(await ended(tree, session, 1)).join('\n')).toContain('signed in')
+        expect(tablesHolding(tree.storageRoot, SECRET)).not.toEqual([])
+        const [reference = ''] = toolCallReferences(tree.storageRoot, 'Code')
+        await pollUntil(
+          'the record of the call to be swept',
+          () => askChildren(tree, reference),
+          outcome => outcome === 'denied',
+        )
+        const entries = await historyOf(tree, session)
+        expect(keptIn(entries)[0]?.calls).toMatchObject([
+          { tool: 'Files', command: 'read', preview: 'service.env', state: 'completed' },
+          { tool: 'Shell', command: 'execute', preview: null, state: 'completed' },
+        ])
+        expect(JSON.stringify(entries)).not.toContain(SECRET)
+        for (const args of [
+          ['read-history', '--session', session],
+          ['read-history', '--session', session, '--json'],
+          ['read-session-diagnostics', '--session', session, '--json'],
+          ['search', '--exact', SECRET, '--any-visibility', '--json'],
+        ]) {
+          const read = await tree.cli(args)
+          expect(read.status, read.stderr).toBe(0)
+          expect(read.stdout).not.toContain(SECRET)
+        }
+        await pollUntil(
+          'the records of the calls the program made to be swept',
+          async () => tablesHolding(tree.storageRoot, SECRET),
+          tables => tables.length === 0,
+        )
+        expect(seen.filter(asked => asked.carries(SECRET))).toEqual([])
+      },
+    )
+    expect(exit).toBe(0)
+  }, 300_000)
+
+  it('the result of a program that made every call it may, with long previews, stands beside what fits of them', async () => {
+    const exit = await onReleaseTree(
+      {
+        script: modelOf([]),
+        permission: 'bypass-permissions',
+        extraHistoryKinds: ['message.system_reminder'],
+      },
+      async tree => {
+        seed(tree)
+        // In the background, where no limit of the foreground cuts it short on a busy machine.
+        const session = await tree.startSession('start: many by background')
+        const told = await pollUntil(
+          'the outcome of the program',
+          () => historyOf(tree, session),
+          entries => keptIn(entries, 'message.system_reminder').length > 0,
+        )
+        const [kept] = keptIn(told, 'message.system_reminder')
+        expect(JSON.stringify(told)).toContain('calls: 200 completed')
         const { calls, more, block } = kept!
         expect(calls.length + more).toBe(200)
         expect(more).toBeGreaterThan(0)

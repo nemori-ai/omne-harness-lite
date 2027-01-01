@@ -171,6 +171,7 @@ it('exports the provider protocol on the provider entry, and no name on both ent
     'personBlocks',
     'planAdoption',
     'presentTool',
+    'previewedLine',
     'programCallRefusal',
     'programFunctions',
     'programSignature',

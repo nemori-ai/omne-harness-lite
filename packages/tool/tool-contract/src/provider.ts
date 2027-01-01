@@ -316,7 +316,13 @@ export {
   intentFault,
   needsIntent,
 } from './command-call.ts'
-export { NOTE_MAX_CHARS, PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from './call-label.ts'
+export {
+  NOTE_MAX_CHARS,
+  PREVIEW_MAX_CHARS,
+  actionPreview,
+  previewedLine,
+  toolCallLabel,
+} from './call-label.ts'
 export { toolUsageOf, type ToolUsageRefusal } from './declaration.ts'
 export { attachToolsCapability } from './tools-capability.ts'
 export { isProgramCall, markProgramCall } from './program-call.ts'
