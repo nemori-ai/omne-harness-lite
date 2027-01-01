@@ -7,16 +7,12 @@ import {
   pollUntil,
   toolCallsByRequest,
   toolLedger,
+  toolResults,
   type ReleaseTree,
   type ReleaseTreeOptions,
 } from '../../support/release-tree.ts'
 import { outcomeCame, lastResult, toolsCall } from '../../support/tools-flow.ts'
-import {
-  answerCard,
-  endedRuns,
-  pendingCard,
-  setShell,
-} from '../authorization/release-flow-support.ts'
+import { answerCard, pendingCard, setShell } from '../authorization/release-flow-support.ts'
 import { reaching } from './reaching.ts'
 
 const LIMIT = { timeout: 300_000 }
@@ -145,14 +141,38 @@ describe('what its commands need to be released', () => {
 })
 
 describe('once the Tools call that started it waits no more', () => {
-  const ENDED = 'the Tools call that started this program has answered already'
+  const ENDED =
+    'the Tools call that runs this program waits no more, and only while it waits can the calls of the program be allowed. Sending it again will not help. Instead: run a program through Tools again without run_in_background; where a part is done, one for the rest only.'
+  /** Does as it is told: a program that heard the words above is followed by one that runs in front. */
+  const following = (first: string, more: object, rest: string) => {
+    const next = { ...program(rest), id: 'call-the-rest' }
+    const begun = calling(first, {}, more)
+    const script = toolCallsByRequest(asked => {
+      if (!asked.mentions('begin')) return []
+      if (!asked.mentions('call-program-through')) return [program(first, more)]
+      return asked.mentions('Instead: run a program through Tools again') &&
+        !asked.mentions(next.id)
+        ? [next]
+        : []
+    })
+    return { ...begun, script }
+  }
+  const restRan = async (tree: ReleaseTree, session: string) => {
+    const history = await pollUntil(
+      'the rest to run through Tools',
+      () => historyOf(tree, session),
+      entries => toolResults(entries).some(text => text.includes('the-rest-ran')),
+    )
+    expect(JSON.stringify(history)).toContain(ENDED)
+  }
 
   it(
-    'a program a person moved away finishes what it began, and begins nothing more',
+    'a program a person moved away finishes what it began and begins nothing more; one for the rest runs',
     LIMIT,
     async () => {
       const code = `${TRY}return [await run('sleep 12; echo begun'), await run('echo never')]`
-      const exitCode = await onReleaseTree(calling(code), async tree => {
+      const options = following(code, {}, `${TRY}return await run('echo the-rest-ran')`)
+      const exitCode = await onReleaseTree(options, async tree => {
         const session = await begin(tree)
         await pollUntil(
           'the command to run',
@@ -161,23 +181,40 @@ describe('once the Tools call that started it waits no more', () => {
         )
         const cut = await tree.cli(['interrupt-input', '--session', session, '--text', 'one more'])
         expect(cut.status, cut.stderr).toBe(0)
-        await outcomeCame(tree, session, ENDED)
-        const told = JSON.stringify(await historyOf(tree, session))
-        expect(told).toContain('begun')
+        await outcomeCame(tree, session, 'begun')
+        await restRan(tree, session)
+        expect(shells(tree)).toHaveLength(2)
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'a program sent to the background from the start can only compute; the same in front runs',
+    LIMIT,
+    async () => {
+      const code = `${TRY}return [6 * 7, await run('echo the-rest-ran')]`
+      const options = following(code, { run_in_background: true }, code)
+      const exitCode = await onReleaseTree(options, async tree => {
+        const session = await begin(tree)
+        await restRan(tree, session)
         expect(shells(tree)).toHaveLength(1)
       })
       expect(exitCode).toBe(0)
     },
   )
 
-  it('a program sent to the background from the start can only compute', LIMIT, async () => {
-    const code = `${TRY}return [6 * 7, await run('echo never')]`
-    const options = calling(code, {}, { run_in_background: true })
-    const exitCode = await onReleaseTree(options, async tree => {
-      const session = await begin(tree)
-      await outcomeCame(tree, session, ENDED)
-      expect(shells(tree)).toEqual([])
-      await endedRuns(tree, session, 1).catch(() => undefined)
+  it('the help of Code tells an agent that reads it through Tools', LIMIT, async () => {
+    const help = { name: 'Code', command: 'help', arguments: {} }
+    const call = toolsCall('call-help', 'execute', help)
+    const script = toolCallsByRequest(asked =>
+      asked.mentions('begin') && !asked.mentions(call.id) ? [call] : [],
+    )
+    const exitCode = await onReleaseTree({ ...calling(''), script }, async tree => {
+      const said = await lastResult(tree, await begin(tree), 1)
+      expect(said).toContain(
+        'Called through Tools, a program that calls tools must run in the foreground: in the background all its calls are refused.',
+      )
     })
     expect(exitCode).toBe(0)
   })

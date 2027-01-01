@@ -48,7 +48,7 @@ import {
   toolAvailabilityReference,
 } from '@omne-harness/tool-contract/provider'
 import { toolCatalogKey } from '@omne-harness/tool-cordis-contract/cordis'
-import { forwardIntentOfCall, isGuestTool } from '@omne-harness/tool-host-local'
+import { askedModeOf, forwardIntentOfCall, isGuestTool } from '@omne-harness/tool-host-local'
 import { openedIn } from './opened-in.ts'
 import { sourcedEntriesOf, type SourcedEntries } from './tool-entry-sources.ts'
 import { rootsInDrb } from '../rows/drb-session/call-roots.ts'
@@ -63,7 +63,7 @@ import { sessionCommandReadsOf } from './session-interaction.ts'
 import { modelsCoursesOf } from '../rows/model-tools/course.ts'
 import { toolSettingReadsOf } from '../rows/tool-host/setting-reads.ts'
 import { domainAnswersOf } from '../rows/tool-companions.ts'
-import { callTermsOf, modeOf, type CallTermReads } from './tool-call-terms.ts'
+import { callTermsOf, type CallTermReads } from './tool-call-terms.ts'
 import { releaseOf, type ToolRelease } from './tool-release.ts'
 
 export type ReleaseToolRequests = NonNullable<AgentHostLocalPluginInput['toolRequests']>
@@ -251,7 +251,9 @@ async function availabilityOf(
   const { command } = selected
   const made = { definition: availability.definition, command }
   // Tools runs nothing itself: whether this session may make the call, and where it works, is asked of the one it names.
-  const performed = (await targetOf(ports, release, input, made)) ?? made
+  const target = await targetOf(ports, release, input, made)
+  if ('failure' in target) return target
+  const performed = target.ok ?? made
   const closed = await answeredInstead(ports, asked, session, command, performed)
   if ('failure' in closed) return closed
   return closed.ok === null
@@ -531,9 +533,9 @@ async function targetOf(
   release: Trusted,
   input: DescribeInput,
   call: Call,
-): Promise<Call | null> {
+): Promise<Outcome<Call | null, Failure>> {
   const { definition, command } = call
-  if (definition.name !== 'Tools' || command !== 'execute') return call
+  if (definition.name !== 'Tools' || command !== 'execute') return succeed(call)
   const effective = input.effectiveArguments
   const intent = forwardIntentOfCall({
     definition,
@@ -541,7 +543,8 @@ async function targetOf(
     arguments: { original: effective, effective, complete: true },
   })
   const catalog = ports.catalog()
-  if (intent === null || catalog === undefined) return null
+  if (intent === null) return succeed(null)
+  if (catalog === undefined) return unavailable('tool catalog absent')
   const target = await catalog
     .inspect({
       principal: input.principal,
@@ -551,8 +554,13 @@ async function targetOf(
       consumer: consumerOf(release),
     })
     .catch(() => undefined)
-  if (target === undefined || 'failure' in target || target.ok.kind !== 'available') return null
-  return { definition: target.ok.definition, command: intent.command }
+  if (target === undefined) return unavailable('tool catalog threw')
+  if ('ok' in target) return succeed({ definition: target.ok.definition, command: intent.command })
+  const { kind } = target.failure
+  if (kind === 'invalid') return succeed(null)
+  return kind === 'denied'
+    ? denied('tool-request')
+    : unavailable(`tool catalog answered ${kind} for the tool Tools would call`)
 }
 
 async function openedInOf(
@@ -565,7 +573,9 @@ async function openedInOf(
   const action = directory === undefined ? null : actionOf({ ...call, input }, call.command)
   if (action?.params.kind !== 'object') return undefined
   const target = await targetOf(ports, release, input, call)
-  return target === null ? undefined : openedIn(target.definition, action.params, directory)
+  return 'failure' in target || target.ok === null
+    ? undefined
+    : openedIn(target.ok.definition, action.params, directory)
 }
 
 export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolRequests {
@@ -586,7 +596,8 @@ export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolR
     if (availability.ok.kind === 'answered') return succeed(availability.ok)
     const { definition } = availability.ok
     const target = await targetOf(ports, release.ok, input, availability.ok)
-    const concurrent = target !== null && readsOnly(target)
+    if ('failure' in target) return target
+    const concurrent = target.ok !== null && readsOnly(target.ok)
     return succeed({ kind: 'tool', definition, concurrent })
   }
 
@@ -641,7 +652,7 @@ export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolR
       scope: runToolScope(input.tenant, input.consumer),
       consumer: input.consumer,
       batchDecision: null,
-      mode: input.mode ?? modeOf(availability.definition, input.effectiveArguments),
+      mode: input.mode ?? askedModeOf(availability.definition, input.effectiveArguments),
       limits: { concurrency: null, scopeBudget: null, ...limits },
     }
     return succeed(request)

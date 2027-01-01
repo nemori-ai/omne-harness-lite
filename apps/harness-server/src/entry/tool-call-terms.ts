@@ -1,12 +1,6 @@
 import type { Access } from '@omne-harness/legal-identity'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
-import {
-  decodeCommandCallText,
-  selectCommandText,
-  type FixedToolRequest,
-  type ToolAvailability,
-  type ToolInvokeRequest,
-} from '@omne-harness/tool-contract'
+import { type FixedToolRequest, type ToolAvailability } from '@omne-harness/tool-contract'
 import type { CallCourse, CallCourses } from '../rows/model-tools/course.ts'
 import { toolLimitsOf, type SettledCall, type ToolSettingReads } from './tool-limits.ts'
 
@@ -36,23 +30,4 @@ export async function callTermsOf(
       ? undefined
       : await reads.courseOf?.({ definition, effectiveArguments, settings }, access)
   return succeed({ limits, course })
-}
-
-// The wait mode: run_in_background, or a command that starts in the background; admission judges.
-export function modeOf(
-  definition: ToolAvailability['definition'],
-  effectiveArguments: string,
-): ToolInvokeRequest['mode'] {
-  if (definition.kind === 'function') return 'foreground'
-  const selected = selectCommandText(
-    definition.commands.map(command => command.name),
-    effectiveArguments,
-  )
-  const declared =
-    'ok' in selected ? definition.commands.find(command => command.name === selected.ok) : undefined
-  if (definition.backgroundAllowed && declared?.background?.start === 'launch') return 'background'
-  const call = decodeCommandCallText(definition, effectiveArguments)
-  if ('failure' in call) return 'foreground'
-  const flag = call.ok.params.entries.find(entry => entry.key === 'run_in_background')?.value
-  return flag?.kind === 'boolean' && flag.value ? 'background' : 'foreground'
 }

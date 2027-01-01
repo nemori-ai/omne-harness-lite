@@ -24,6 +24,7 @@ it('root entry exports the local start coordinator, the host clock, the registry
     'TOOL_FORWARDING_OWNER',
     'TOOL_PRODUCT_OWNER',
     'TOOL_PROGRAM_OWNER',
+    'askedModeOf',
     'callHostDomain',
     'createAbsentToolPorts',
     'createEnvironmentResourceLedger',

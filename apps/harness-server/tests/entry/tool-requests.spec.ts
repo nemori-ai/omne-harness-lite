@@ -956,6 +956,39 @@ const ASK = JSON.stringify({
     questions: [{ title: 'Which port?', options: [{ label: '8081' }, { label: '3000' }] }],
   },
 })
+describe('a call Tools makes while the tool it names cannot be looked up', () => {
+  it('is asked again later, never let by: whether the session may make it is not known', async () => {
+    const { ports, principalA } = await world()
+    const params = { name: 'Ask', command: 'ask', arguments: {} }
+    const call = JSON.stringify({ command: 'execute', params })
+    const described = (answer: () => Promise<unknown>) => {
+      const catalog = ports.catalog()
+      if (catalog === undefined) throw new Error('no catalog')
+      const inspect: typeof catalog.inspect = async input =>
+        input.name === 'Ask' ? ((await answer()) as never) : catalog.inspect(input)
+      const source = createReleaseToolRequests({
+        ...ports,
+        catalog: () => ({ ...catalog, inspect }),
+      })
+      return source.describe(actionInput(principalA, TENANT_A, 'Tools', call))
+    }
+    const away = { kind: 'unavailable', dependency: 'catalog', diagnostic: 'down' }
+    expect(await described(async () => ({ failure: away }))).toMatchObject({
+      failure: { kind: 'unavailable' },
+    })
+    const threw = described(() => Promise.reject(new Error('down')))
+    expect(await threw).toMatchObject({ failure: { kind: 'unavailable' } })
+    const refused = { kind: 'denied', action: 'inspect' }
+    expect(await described(async () => ({ failure: refused }))).toMatchObject({
+      failure: { kind: 'denied' },
+    })
+    const nowhere = { kind: 'invalid', field: 'name', reason: 'unknown-tool' }
+    expect(await described(async () => ({ failure: nowhere }))).toMatchObject({
+      ok: { kind: 'tool' },
+    })
+  })
+})
+
 describe('a call Tools makes of a tool that works in a directory', () => {
   it('is answered as a direct call is when the session has none to use', async () => {
     const { ports, principalA } = await world()

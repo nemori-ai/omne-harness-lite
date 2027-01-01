@@ -23,12 +23,12 @@ import {
   type ToolCapabilityIdentity,
   type ToolForwardParent,
 } from '@omne-harness/tool-contract/provider'
-import { statedIntentOf, SOURCE_ENTRY_SETTINGS } from '@omne-harness/tool-host-local'
+import { askedModeOf, statedIntentOf, SOURCE_ENTRY_SETTINGS } from '@omne-harness/tool-host-local'
 import type { CurrentHeldTool } from '../rows/tool-host/held-current.ts'
 import { HELD_TOOL_SETTINGS } from '../rows/tool-host/held-tools.ts'
 import { toolCapability } from './permission-declarations.ts'
 import { sourcedEntryFor, type SourcedEntries } from './tool-entry-sources.ts'
-import { callTermsOf, modeOf, type CallTermReads } from './tool-call-terms.ts'
+import { callTermsOf, type CallTermReads } from './tool-call-terms.ts'
 import { standingAt, whyNowhere, type ToolPlaces } from './tool-layers.ts'
 import { targetResidency, type TargetView } from './tool-target-residency.ts'
 
@@ -366,7 +366,7 @@ export function createForwardTargetRequests(ports: ForwardRequestPorts & CallTer
         backgroundAfterMs:
           ceiling.backgroundAfterMs ?? (isProgram ? null : limits.backgroundAfterMs),
       },
-      mode: modeOf(definition, effective),
+      mode: askedModeOf(definition, effective),
       consumer,
     })
   }

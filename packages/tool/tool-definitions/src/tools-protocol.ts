@@ -14,7 +14,13 @@ import {
   type ParameterCodec,
 } from '@omne-harness/tool-contract/provider'
 
-import { argumentsReader, oneProblem, refused, type ReadArguments } from './argument-check.ts'
+import {
+  argumentsReader,
+  oneProblem,
+  refused,
+  type ArgumentsRefusal,
+  type ReadArguments,
+} from './argument-check.ts'
 
 export const toolsProtocol = describedAdoption({
   owner: '@omne-harness/tool-definitions',
@@ -185,6 +191,16 @@ function typed(name: ToolsCommandName, { json, plain }: ReadArguments): Parsed {
   }
 }
 
+/** The one field of another place that a call is likely to give here: its own line is beside the command. */
+function misplaced({ kind, problems }: ArgumentsRefusal): ArgumentsRefusal {
+  const [first, ...rest] = problems.map(problem =>
+    problem.at === 'intent'
+      ? { ...problem, takes: 'it goes beside command, outside params; move it there' }
+      : problem,
+  )
+  return first === undefined ? { kind, reason: '', problems } : refused([first, ...rest], kind)
+}
+
 /** The kinds of read_result share their fields, so one flat schema tells each fault where it is. */
 const READ_SCHEMA = object(
   { kind: { enum: REFERENCE_KINDS }, reference: string, after: nullableString },
@@ -201,7 +217,7 @@ export function toolsParameterCodec(name: ToolsCommandName): ParameterCodec<Pars
     adoption: toolsProtocol,
     parse(input) {
       const answer = read(input)
-      return 'failure' in answer ? answer : typed(name, answer.ok)
+      return 'failure' in answer ? fail(misplaced(answer.failure)) : typed(name, answer.ok)
     },
   }
 }

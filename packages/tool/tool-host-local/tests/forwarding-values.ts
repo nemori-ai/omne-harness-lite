@@ -106,6 +106,8 @@ export async function forwardingFixture(
     programs?: boolean
     /** What the parent says beside its command; absent, it reads a.txt and says nothing more. */
     call?: Readonly<Record<string, unknown>>
+    /** The time limits of the parent; absent, it has none. */
+    parentLimits?: Partial<ToolInvokeRequest['limits']>
     /** The target as it is made ready for the background command; absent, it is the function. */
     background?: Readonly<{ effective: string }>
   } = {},
@@ -206,7 +208,8 @@ export async function forwardingFixture(
       : {}),
   }
   const source = createLocalInvocationSource(input)
-  const cleaned = parentRequest(options.call)
+  const made = parentRequest(options.call)
+  const cleaned = { ...made, limits: { ...made.limits, ...options.parentLimits } }
   const issued = await source.issuer.resolve({
     principal: 'alice',
     tenant: tenantA,

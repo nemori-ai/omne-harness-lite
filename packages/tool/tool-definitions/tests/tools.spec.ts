@@ -205,6 +205,11 @@ describe('Tools complete author', () => {
       { kind: 'forwarding', reference: 'nothing' },
       'reference: it is no reference of kind "forwarding"',
     ],
+    [
+      'execute',
+      { name: 'Shell', command: 'execute', intent: 'list the files', arguments: {} },
+      'intent: it goes beside command, outside params; move it there',
+    ],
   ])(
     'rejects invalid closed parameters for %s and says what is wrong',
     async (command, params, why) => {

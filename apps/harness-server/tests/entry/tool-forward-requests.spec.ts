@@ -1,3 +1,4 @@
+import type { ToolInvokeRequest } from '@omne-harness/tool-contract'
 import { noSandbox } from '../support/tool-places.ts'
 import { describe, expect, it } from 'vitest'
 import { succeed } from '@omne-harness/operation-result'
@@ -389,7 +390,7 @@ describe('how a target goes', () => {
     name: 'ToyEcho' | 'Code',
     args: Record<string, unknown>,
     ports: Partial<Parameters<typeof createForwardTargetRequests>[0]> = {},
-    label: object = {},
+    { limits, ...label }: Readonly<{ limits?: ToolInvokeRequest['limits'] }> & object = {},
   ) => {
     const world = await forwardWorld()
     try {
@@ -427,7 +428,7 @@ describe('how a target goes', () => {
             label: { ...request.label, ...label },
             command: 'execute',
             arguments: { original: text, effective: text, complete: true },
-            limits: nothing,
+            limits: limits ?? nothing,
           },
         },
         { name, command: 'execute', arguments: tree(args) },
@@ -457,6 +458,12 @@ describe('how a target goes', () => {
     expect((await prepared('Code', { code: '1' }, held)).limits).toMatchObject({
       backgroundAfterMs: null,
     })
+  })
+
+  it('waits no longer than its parent is given, where that is given', async () => {
+    const limits = { concurrency: null, scopeBudget: null, foregroundMs: 3, backgroundAfterMs: 2 }
+    for (const name of ['ToyEcho', 'Code'] as const)
+      expect((await prepared(name, {}, held, { limits })).limits).toEqual(limits)
   })
 
   it('takes the way its tool settles for it, and says so, and where the session opened it', async () => {

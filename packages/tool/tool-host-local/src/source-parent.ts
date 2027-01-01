@@ -34,7 +34,10 @@ export type OwnerOf<P> = (
 ) => Reply<CallOwner>
 /** What a program hears once the call that forwarded it waits no more: nobody is left who can allow what it does. */
 export const OWNER_ENDED =
-  'the Tools call that started this program has answered already, and what its program does can be allowed only while that call waits; a program that runs long or in the background must be called directly'
+  'the Tools call that runs this program waits no more, and only while it waits can the calls of the program be allowed'
+/** The way that is open to whoever reads it: an agent that came through Tools has no other way to run a program. */
+export const AFTER_OWNER_ENDED =
+  'run a program through Tools again without run_in_background; where a part is done, one for the rest only'
 
 const same = (a: unknown, b: unknown) => canonicalDigest(a) === canonicalDigest(b)
 const unavailable = () =>

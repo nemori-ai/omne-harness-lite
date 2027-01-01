@@ -345,11 +345,6 @@ describe('a target whose command may go to the background', () => {
       { mode: 'background' },
     ],
     [
-      'in front, as one kept from before its arguments were asked',
-      { ...A, run_in_background: true },
-      {},
-    ],
-    [
       'for as long as its own tool is set to',
       A,
       { limits: { foregroundMs: 5, backgroundAfterMs: 2 } },
@@ -394,10 +389,35 @@ describe('a target whose command may go to the background', () => {
     ['a line, where the parent gives none', [{}, SAID]],
     ['another line', [SAID, { line: 'something else' }]],
     ['a wait behind that nobody asked for', [SAID, { mode: 'background' }]],
+    [
+      'a wait in front where its arguments ask for one behind',
+      [
+        { ...SAID, arguments: { ...A, run_in_background: true } },
+        {},
+        { ...A, run_in_background: true },
+      ],
+    ],
   ])('is refused as another call when it was made ready for %s', async (_, call) => {
     expect(await (await forwarding(...call)).resolve()).toEqual(ANOTHER)
   })
 })
+
+it.each(['foregroundMs', 'backgroundAfterMs'] as const)(
+  'a target waits no other time than its parent is given: %s',
+  async limit => {
+    const resolved = async (own: number | null) => {
+      const f = await forwardingFixture({ parentLimits: { [limit]: 9 } })
+      const target = { ...f.target, limits: { ...f.target.limits, [limit]: own } }
+      return f.source.forwarding.resolve({ ...f.parent, intent: f.intent, target })
+    }
+    expect(await resolved(9)).toMatchObject({ kind: 'bound' })
+    for (const own of [null, 5, 99])
+      expect(await resolved(own)).toMatchObject({
+        kind: 'rejected',
+        failure: { kind: 'denied', action: 'forward-other-target' },
+      })
+  },
+)
 
 it('a target carries no line when its command stays in front, whatever the parent says', async () => {
   const f = await forwardingFixture({ call: { intent: 'use a tool', params: READ_A } })

@@ -1,7 +1,6 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
-  acceptedRelation,
   CALL_RECORD_KEY,
   canonicalDigest,
   hostKey,
@@ -47,6 +46,7 @@ import {
   type ToolForwardSource,
   type ToolForwardSourceOutcome,
 } from '@omne-harness/tool-contract/provider'
+import { askedModeOf } from './asked-mode.ts'
 import type { ResolveDefinition } from './definition-resolution.ts'
 import type {
   LocalInvocationSource,
@@ -231,21 +231,10 @@ const ceilingsOf = (request: ToolCallFields) => [
   request.limits.concurrency,
   request.limits.scopeBudget,
 ]
-function waitsWithin(
-  parent: ToolCallFields,
-  target: TargetCall,
-  given: ToolForwardIntent['arguments'],
-): boolean {
-  const flag = fieldOf(given, 'run_in_background')
-  const isAsked =
-    target.mode === parent.mode ||
-    (flag?.kind === 'boolean' && flag.value) ||
-    acceptedRelation({ ...target, mode: 'foreground' }) === target.mode
-  const isBounded = (['foregroundMs', 'backgroundAfterMs'] as const).every(
+const isWithin = (parent: ToolCallFields, target: ToolCallFields): boolean =>
+  (['foregroundMs', 'backgroundAfterMs'] as const).every(
     limit => parent.limits[limit] === null || target.limits[limit] === parent.limits[limit],
   )
-  return isAsked && isBounded
-}
 
 function targetFault(
   parent: FixedToolRequest,
@@ -266,7 +255,8 @@ function targetFault(
     statedIntentOf(called) === lineFor(parent, called) &&
     target.batchDecision === null &&
     same(ceilingsOf(parent), ceilingsOf(target)) &&
-    waitsWithin(parent, target, given.ok)
+    target.mode === askedModeOf(called.definition, called.arguments.effective) &&
+    isWithin(parent, target)
   return isAsAsked ? null : OTHER_TARGET
 }
 
