@@ -22,7 +22,7 @@ const layout = createOfficeLayout(
     timeMs: 120_000,
     memoryMegabytes: 2_048,
     images: 8,
-    dpi: 110,
+    dpi: 144,
     heapMegabytes: 1_024,
     idleMs: 1_000,
   },
@@ -99,7 +99,9 @@ export async function measured({ bytes, base, meant, isNew }) {
     each === undefined || 'none' in each
       ? []
       : each.found.map(({ at, says }) => `${at} ${says}`.trim())
-  const old = new Set(said(seenBefore))
+  // A page that moved on is the same page: what was wrong on it was there before.
+  const wherever = each => each.replace(/^第 \d+ [张页]/u, '')
+  const old = new Set(said(seenBefore).map(wherever))
   const compared =
     base === undefined || meant === undefined || isNew
       ? undefined
@@ -113,7 +115,7 @@ export async function measured({ bytes, base, meant, isNew }) {
       .map(([, part]) => new TextDecoder().decode(part))
       .join('\n'),
     troubles,
-    faults: said(seen).filter(each => !old.has(each)),
+    faults: said(seen).filter(each => !old.has(wherever(each))),
     unseen: seen !== undefined && 'none' in seen ? seen.said : undefined,
     pages: seen === undefined || 'none' in seen ? undefined : seen.pages,
     pictures: seen === undefined || 'none' in seen ? [] : seen.pictures.map(({ bytes }) => bytes),

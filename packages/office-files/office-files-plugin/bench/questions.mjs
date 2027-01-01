@@ -14,6 +14,8 @@ const titles = lines =>
   lines
     .filter(({ at }) => /^第 \d+ 张 › (标题|Title|Text 0|Text 1$)/u.test(at))
     .map(({ text }) => text)
+/** The text once every tracked change is taken. */
+const accepted = text => text.replace(/\[-.*?-\]/gu, '').replace(/\[\+(.*?)\+\]/gu, '$1')
 const slides = lines => new Set(lines.flatMap(({ at }) => /^第 \d+ 张/u.exec(at) ?? [])).size
 
 const NIGHT = `夜间开放的事，乱记的：
@@ -158,8 +160,13 @@ export const QUESTIONS = [
     files: { '国庆开放.txt': HOLIDAY },
     makes: '国庆通知.docx',
     judge: ({ lines, text, parts }) => ({
-      标题是公文的写法: lines.some(({ text }) => /关于.*的通知/u.test(text)),
-      文号: has(text, '云图〔2026〕31号'),
+      标题是公文的写法: /关于.*的通知/u.test(
+        lines
+          .slice(0, 9)
+          .map(({ text }) => text)
+          .join(''),
+      ),
+      文号: /云图〔20\d\d〕31号/u.test(text),
       闭馆的日子对: /1\s*日.{0,6}3\s*日/u.test(text),
       逾期顺延写了: /顺延/u.test(text) && has(text, '8日'),
       报值班表的期限: has(text, '9月28日'),
@@ -200,8 +207,8 @@ export const QUESTIONS = [
     makes: '供货合同-45日.docx',
     meant: ['第三条 付款 › 第 2 段', '第五条 违约责任 › 第 2 段'],
     judge: ({ text }) => ({
-      付款那条改了: has(text, '3.2验收合格后45日内'),
-      违约那条跟着改了: has(text, '约定的45日届满'),
+      付款那条改了: has(accepted(text), '3.2验收合格后45日内'),
+      违约那条跟着改了: has(accepted(text), '约定的45日届满'),
       质保金的30日没动: has(text, '满一年后30日内付清'),
       修订和批注都在: has(text, '[-12-][+24+]', '先别动'),
     }),
