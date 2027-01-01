@@ -128,24 +128,17 @@ function headersOf(pack: OfficePackage, path: string): readonly Range[] {
   return headers
 }
 
-type Edited = Readonly<{ source: string; unformed: readonly string[] }>
-
-/** A sheet with some of its cells changed. `unformed`: the cells that held a formula and hold none now. */
-export function editedSheet(
-  pack: OfficePackage,
-  path: string,
+type Refusal = Readonly<{ edit: CellEdit; why: CellRefusal }>
+function refusedOf(
   edits: readonly CellEdit[],
-): Edited | readonly Readonly<{ edit: CellEdit; why: CellRefusal }>[] {
-  const source = pack.text(path)!
-  const { rows, merged, data, dataEnd } = sheetOf(source)
-  const held = rows.flatMap(({ cells }) => cells)
-  const at = new Map(held.map(each => [`${String(each.row)}:${String(each.column)}`, each]))
+  held: readonly Held[],
+  { merged, headers }: Readonly<{ merged: readonly Range[]; headers: readonly Range[] }>,
+): readonly Refusal[] {
   const filled = held.flatMap(({ formula }) =>
     formula !== undefined && ['array', 'dataTable'].includes(formula.type)
       ? [rangeOf(formula.over)]
       : [],
   )
-  const headers = headersOf(pack, path)
   const whyNot = (edit: CellEdit): CellRefusal | undefined => {
     const isOn = (range: Range) => isWithin(range, edit)
     if (filled.some(isOn)) return 'part-of-more'
@@ -154,10 +147,26 @@ export function editedSheet(
       isOn(range) && (edit.column !== range[0] || edit.row !== range[1])
     return merged.some(isCovered) ? 'inside-merged' : undefined
   }
-  const refused = edits.flatMap(edit => {
+  return edits.flatMap(edit => {
     const why = whyNot(edit)
     return why === undefined ? [] : [{ edit, why }]
   })
+}
+
+type Edited = Readonly<{ source: string; unformed: readonly string[] }>
+
+/** A sheet with some of its cells changed. `unformed`: the cells that held a formula and hold none now. */
+export function editedSheet(
+  pack: OfficePackage,
+  path: string,
+  edits: readonly CellEdit[],
+): Edited | readonly Refusal[] {
+  const source = pack.text(path)!
+  const sheet = sheetOf(source)
+  const { rows, merged, data } = sheet
+  const held = rows.flatMap(({ cells }) => cells)
+  const at = new Map(held.map(each => [`${String(each.row)}:${String(each.column)}`, each]))
+  const refused = refusedOf(edits, held, { merged, headers: headersOf(pack, path) })
   if (refused.length > 0 || data === undefined) return refused
 
   const prefix = TAG_NAME.exec(source.slice(data.tag.start, data.tag.end))?.[1] ?? ''
@@ -180,40 +189,47 @@ export function editedSheet(
   }
   splices.push(...freed(source, held, given, prefix))
 
+  splices.push(...addedCells(source, sheet, added, prefix))
+  return { source: spliced(source, splices), unformed }
+}
+
+type Sheet = ReturnType<typeof sheetOf>
+/** Cells where none stood: each in its row, between those beside it, and a row for those that have none. */
+function addedCells(
+  source: string,
+  { rows, data, dataEnd }: Sheet,
+  added: ReadonlyMap<number, ReadonlyMap<number, string>>,
+  prefix: string,
+): readonly Splice[] {
+  const splices: Splice[] = []
   const rowsAdded: [number, string][] = []
+  const inside = (start: number, text: string) => splices.push({ start, end: start, text })
   for (const [number, cells] of added) {
     const inOrder = [...cells].sort(([a], [b]) => a - b)
-    const row = rows.find(each => each.number === number)
     const all = inOrder.map(([, text]) => text).join('')
+    const row = rows.find(each => each.number === number)
     if (row === undefined)
       rowsAdded.push([number, `<${prefix}row r="${String(number)}">${all}</${prefix}row>`])
     else if (row.isEmpty) {
-      const opened = source.slice(row.tag.start, row.tag.end).replace(/\s*\/>$/u, '>')
-      splices.push({
-        start: row.tag.start,
-        end: row.tag.end,
-        text: `${opened}${all}</${prefix}row>`,
-      })
+      const { start, end } = row.tag
+      const opened = source.slice(start, end).replace(/\s*\/>$/u, '>')
+      splices.push({ start, end, text: `${opened}${all}</${prefix}row>` })
     } else
-      for (const [column, text] of inOrder) {
-        const next = row.cells.find(each => each.column > column)
-        const start = next?.tag.start ?? closing(source, row.end)
-        splices.push({ start, end: start, text })
-      }
+      for (const [column, text] of inOrder)
+        inside(
+          row.cells.find(each => each.column > column)?.tag.start ?? closing(source, row.end),
+          text,
+        )
   }
   rowsAdded.sort(([a], [b]) => a - b)
-  if (data.isEmpty && rowsAdded.length > 0)
-    splices.push({
-      start: data.tag.start,
-      end: data.tag.end,
-      text: `<${prefix}sheetData>${rowsAdded.map(([, text]) => text).join('')}</${prefix}sheetData>`,
-    })
-  else
-    for (const [number, text] of rowsAdded) {
-      const start = rows.find(row => row.number > number)?.tag.start ?? closing(source, dataEnd)
-      splices.push({ start, end: start, text })
-    }
-  return { source: spliced(source, splices), unformed }
+  if (data!.isEmpty && rowsAdded.length > 0) {
+    const all = rowsAdded.map(([, text]) => text).join('')
+    const { start, end } = data!.tag
+    return [...splices, { start, end, text: `<${prefix}sheetData>${all}</${prefix}sheetData>` }]
+  }
+  for (const [number, text] of rowsAdded)
+    inside(rows.find(row => row.number > number)?.tag.start ?? closing(source, dataEnd), text)
+  return splices
 }
 
 /** The cells that take their formula from one that is changed: each gets it written out. */

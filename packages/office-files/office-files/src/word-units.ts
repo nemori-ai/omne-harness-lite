@@ -36,6 +36,9 @@ const ITS_OWN: Kept = {
   attribute: (_tag, name, value) =>
     /^w:rsid|^w14:|^w:hint$|^(?:\w+:)?id$/u.test(name) && name !== 'r:id' ? undefined : value,
 }
+/** What stands in a run and is no word, each as one of its kind. */
+const SIGNS = new Set('tab br cr noBreakHyphen softHyphen ptab sym oMath'.split(' '))
+const TRACKED = new Set(['ins', 'del', 'moveFrom', 'moveTo'])
 const BOXED = new Set(['txbxContent', 'Fallback'])
 const HUNG: Readonly<Record<string, string>> = { drawing: '图片', pict: '图片', object: '嵌入对象' }
 
@@ -57,14 +60,10 @@ function unitOf(paragraph: Branch, at: string, around: string, notes: Notes, lin
       if (each.name === 'r') {
         const own = child(each, 'rPr')
         walk(each, own === undefined ? '' : saidBy(own, ITS_OWN))
-      } else if (each.name === 't') say(wordsIn(each), looks)
-      else if (each.name === 'delText') say(wordsIn(each), looks)
+      } else if (each.name === 't' || each.name === 'delText') say(wordsIn(each), looks)
       else if (each.name === 'instrText') say(`{${wordsIn(each).trim()}}`, looks)
-      else if (['tab', 'br', 'cr', 'noBreakHyphen', 'softHyphen', 'ptab'].includes(each.name))
-        say(saidBy(each, ITS_OWN), looks)
-      else if (each.name === 'sym') say(saidBy(each, ITS_OWN), looks)
-      else if (each.name === 'oMath') say(saidBy(each, ITS_OWN), looks)
-      else if (['ins', 'del', 'moveFrom', 'moveTo'].includes(each.name)) {
+      else if (SIGNS.has(each.name)) say(saidBy(each, ITS_OWN), looks)
+      else if (TRACKED.has(each.name)) {
         say(`<${each.name}>`, looks)
         walk(each, looks)
         say('</>', looks)

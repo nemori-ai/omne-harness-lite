@@ -1,7 +1,7 @@
 import type { Traced } from './edit-text.ts'
 import { saidOf } from './excel-hanging.ts'
 import type { Thing } from './facts.ts'
-import type { OfficePackage } from './package.ts'
+import type { OfficePackage, Relation } from './package.ts'
 import { readPowerPoint, slidePaths } from './powerpoint.ts'
 import { columnLetters } from './table-rows.ts'
 import { below, branches, child, saidBy, treeOf, wordsIn, type Branch, type Kept } from './tree.ts'
@@ -124,13 +124,71 @@ function shapeUnits(shape: Branch, at: string, linked: Kept): readonly Unit[] {
 
 export type SlideFacts = Readonly<{ slides: readonly Strand[]; things: readonly Thing[] }>
 
+const isOf =
+  (wanted: string) =>
+  ({ type, isOutside }: Relation): boolean =>
+    type === wanted && !isOutside
+
+/** The slide itself: whether it is shown, what stands behind everything on it, and what was said of it. */
+function slideUnit(
+  pack: OfficePackage,
+  path: string,
+  at: string,
+  root: Branch,
+  linked: Kept,
+): Unit {
+  const relations = pack.relationsOf(path)
+  const layout = relations.find(({ type }) => type === 'slideLayout')?.target
+  const besides = branches(root)
+    .flatMap(each =>
+      each.name === 'cSld' ? branches(each).filter(({ name }) => name === 'bg') : [each],
+    )
+    .filter(({ name }) => name !== 'extLst' && !SHAPES.has(name))
+  const drawn = [
+    layout === undefined ? '' : saidOf(pack, layout, 3),
+    ...besides.map(each => saidBy(each, linked)),
+  ].join('\n')
+  return {
+    at,
+    words: ['0', 'false'].includes(attributeOf(root, 'show') ?? '') ? 'hidden' : '',
+    looks: drawn,
+    manner: drawn,
+    hung: relations
+      .filter(isOf('comments'))
+      .map(({ target }) => ({ what: '批注', said: saidOf(pack, target, 3) })),
+  }
+}
+
+/** What the speaker reads, without the number of the page. */
+function notesUnits(
+  pack: OfficePackage,
+  path: string,
+  placeOf: (path: string, shape: Branch) => string | undefined,
+): readonly Unit[] {
+  const notes = pack.relationsOf(path).find(isOf('notesSlide'))?.target
+  if (notes === undefined) return []
+  return [...below(treeOf(pack.text(notes) ?? NOTHING))].flatMap((shape): readonly Unit[] => {
+    const at = placeOf(notes, shape)
+    const isNumber = [...below(shape)].some(
+      each => each.name === 'ph' && attributeOf(each, 'type') === 'sldNum',
+    )
+    if (shape.name !== 'sp' || at === undefined || isNumber) return []
+    const said = wordsOf(branches(shape).filter(({ name }) => name === 'txBody'))
+    return said.words === '' ? [] : [{ at, ...said, hung: [] }]
+  })
+}
+
+const NO_SLIDE: Branch = { name: 'sld', attributes: '', start: 0, inside: [] }
+
 export function slideFacts(pack: OfficePackage): SlideFacts {
   const places = new Map<string, string>()
+  const keyOf = (path: string, start: number) => `${path}\n${String(start)}`
   const traced: Traced = (path, at, _pieces, start) => {
-    const key = `${path}\n${String(start)}`
+    const key = keyOf(path, start)
     if (!places.has(key)) places.set(key, at)
   }
   readPowerPoint(pack, Infinity, traced)
+  const placeOf = (path: string, { start }: Branch) => places.get(keyOf(path, start))
   const linkedIn = (path: string): Kept => {
     const byId = new Map(pack.relationsOf(path).map(each => [each.id, each]))
     return {
@@ -142,74 +200,29 @@ export function slideFacts(pack: OfficePackage): SlideFacts {
       },
     }
   }
-  const layouts = new Map<string, string>()
-  const layoutOf = (path: string) => {
-    const layout = pack.relationsOf(path).find(({ type }) => type === 'slideLayout')?.target
-    if (layout === undefined) return ''
-    const said = layouts.get(layout) ?? saidOf(pack, layout, 3)
-    layouts.set(layout, said)
-    return said
-  }
-
   const slides = slidePaths(pack).map((path, index): Strand => {
     const at = `第 ${String(index + 1)} 张`
-    const [root] = branches(treeOf(pack.text(path) ?? NOTHING))
+    const [root = NO_SLIDE] = branches(treeOf(pack.text(path) ?? NOTHING))
     const linked = linkedIn(path)
-    const besides =
-      root === undefined
-        ? []
-        : branches(root).flatMap(each =>
-            each.name === 'cSld' ? branches(each).filter(({ name }) => name === 'bg') : [each],
-          )
-    const drawn = [
-      layoutOf(path),
-      ...besides
-        .filter(({ name }) => name !== 'extLst' && !SHAPES.has(name))
-        .map(each => saidBy(each, linked)),
-    ].join('\n')
-    const slide: Unit = {
-      at,
-      words: ['0', 'false'].includes((root && attributeOf(root, 'show')) ?? '') ? 'hidden' : '',
-      looks: drawn,
-      manner: drawn,
-      hung: pack
-        .relationsOf(path)
-        .filter(({ type, isOutside }) => type === 'comments' && !isOutside)
-        .map(({ target }) => ({ what: '批注', said: saidOf(pack, target, 3) })),
-    }
     const counts = new Map<string, number>()
     const called = (shape: Branch): string => {
-      const place = places.get(`${path}\n${String(shape.start)}`)
+      const place = placeOf(path, shape)
       if (place !== undefined) return place
       const what = shape.name === 'grpSp' ? '组合' : '连接线'
       const count = (counts.get(what) ?? 0) + 1
       counts.set(what, count)
       return `${at} › ${what} ${String(count)}`
     }
-    const shapes =
-      root === undefined
-        ? []
-        : [...below(root, ({ name }) => name === 'Fallback')].filter(({ name }) => SHAPES.has(name))
-    const notes = pack
-      .relationsOf(path)
-      .find(({ type, isOutside }) => type === 'notesSlide' && !isOutside)?.target
-    const notesTree = treeOf((notes === undefined ? undefined : pack.text(notes)) ?? NOTHING)
-    const noted = [...below(notesTree)].flatMap((shape): readonly Unit[] => {
-      const place = places.get(`${notes ?? ''}\n${String(shape.start)}`)
-      const isNumber = [...below(shape)].some(
-        each => each.name === 'ph' && attributeOf(each, 'type') === 'sldNum',
-      )
-      if (shape.name !== 'sp' || place === undefined || isNumber) return []
-      const said = wordsOf(branches(shape).filter(({ name }) => name === 'txBody'))
-      return said.words === '' ? [] : [{ at: place, ...said, hung: [] }]
-    })
+    const shapes = [...below(root, ({ name }) => name === 'Fallback')].filter(({ name }) =>
+      SHAPES.has(name),
+    )
     return {
       name: path,
       isBeside: false,
       units: [
-        slide,
+        slideUnit(pack, path, at, root, linked),
         ...shapes.flatMap(shape => shapeUnits(shape, called(shape), linked)),
-        ...noted,
+        ...notesUnits(pack, path, placeOf),
       ],
     }
   })

@@ -12,25 +12,24 @@ export const placeParts = (place: string): readonly [column: number, row: number
   return [columnNumber(letters), Number(place.slice(letters.length))]
 }
 
+/** What each name and each table stands for, as a formula would say it. */
+const namesIn = ({ things }: WorkbookFacts): ReadonlyMap<string, string> =>
+  new Map(
+    things.flatMap(({ at, what, said }): [string, string][] => {
+      if (what === 'name') return [[at.toLowerCase(), said]]
+      const ref = what === 'table' ? /displayName="([^"]*)".*? ref="([^"]*)"/u.exec(said) : null
+      if (ref === null) return []
+      const sheet = at.slice(0, at.lastIndexOf(' › ')).replaceAll("'", "''")
+      return [[ref[1]!.toLowerCase(), `'${sheet}'!${ref[2]!}`]]
+    }),
+  )
+
 /** Tells of a cell whether its value can come from one of the cells that changed. */
 export function flowFrom(
   facts: WorkbookFacts,
   changed: readonly string[],
 ): (sheet: string, place: string) => boolean {
-  const named = new Map(
-    facts.things.flatMap(({ at, what, said }): [string, string][] => {
-      if (what === 'name') return [[at.toLowerCase(), said]]
-      const ref = what === 'table' ? /displayName="([^"]*)".*? ref="([^"]*)"/u.exec(said) : null
-      return ref === null
-        ? []
-        : [
-            [
-              ref[1]!.toLowerCase(),
-              `'${at.slice(0, at.lastIndexOf(' › ')).replaceAll("'", "''")}'!${ref[2]!}`,
-            ],
-          ]
-    }),
-  )
+  const named = namesIn(facts)
   const near = new Map<string, string[]>()
   const wide = new Map<
     string,

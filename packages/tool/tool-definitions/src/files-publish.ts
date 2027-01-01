@@ -50,17 +50,62 @@ export type Publishing = Readonly<{
   now(): number
 }>
 
-export async function publishFile({
-  ask,
-  header,
-  media,
-  maxBytes,
-  command,
-  origin,
-  comparers,
-  signal,
-  now,
-}: Publishing): Promise<ToolResult<ToolMessageContentBlock> | Failed> {
+type Found = Readonly<{ said: string; size: number; version: string; extension: string }>
+
+/** What is told of a file against its base, and the bytes that were compared: those are handed over. */
+async function comparedFirst(
+  { ask, media, origin, comparers, signal, now }: Publishing,
+  { said, size, version, extension }: Found,
+): Promise<Readonly<{ told: Told; held?: Uint8Array }> | Failed> {
+  const lent = comparers?.borrow(extension) ?? 'none'
+  if (lent === 'none') return { told: uncompared(origin, extension) }
+  if (lent === 'absent') return { told: NOT_NOW }
+  const held = size > lent.maxBytes ? 'too-large' : await wholeFile(ask, lent.maxBytes, version)
+  if (held === 'too-large') return { told: TOO_LARGE }
+  if (!(held instanceof Uint8Array)) return held
+  const told = await comparedWithBase(held, lent, { ask, said, origin, media, signal, now })
+  return 'failure' in told ? told : { told, held }
+}
+
+/** A file in pages, all of one state of it, and why they stopped when they did. */
+function pagesOf(
+  ask: FileAsk,
+  { size, version, said }: Omit<Found, 'extension'>,
+): Readonly<{ pages(): AsyncIterable<Uint8Array>; stopped(): CallFailure | null }> {
+  const { files, path } = ask
+  const pagesStopped: { why: CallFailure | null } = { why: null }
+  const changed: CallFailure = {
+    kind: 'busy',
+    why: `${said} changed while it was read`,
+    again: 'now',
+  }
+  const stop = (why: CallFailure): never => {
+    pagesStopped.why = why
+    throw new Error(why.kind)
+  }
+  async function* pages(): AsyncIterable<Uint8Array> {
+    for (let offset = 0; offset < size;) {
+      const limitBytes = Math.min(PUBLISH_PAGE_BYTES, size - offset)
+      const read = await files.read({ path, offsetBytes: offset, limitBytes })
+      if (read.kind !== 'done') stop(await fileFailure(read, ask))
+      else if (read.value.version !== version || read.value.bytes.byteLength === 0) stop(changed)
+      else {
+        offset += read.value.bytes.byteLength
+        if (offset > size) stop(changed)
+        yield read.value.bytes
+      }
+    }
+    const again = await files.stat({ path })
+    if (again.kind !== 'done') stop(await fileFailure(again, ask))
+    else if (again.value.version !== version || again.value.sizeBytes !== size) stop(changed)
+  }
+  return { pages, stopped: () => pagesStopped.why }
+}
+
+export async function publishFile(
+  publishing: Publishing,
+): Promise<ToolResult<ToolMessageContentBlock> | Failed> {
+  const { ask, header, media, maxBytes, command } = publishing
   const { files, path } = ask
   const said = namedPath(path, ask.directory)
   const content: ToolMessageContentBlock[] = []
@@ -90,54 +135,18 @@ export async function publishFile({
       `${said} is ${String(size)} bytes, and at most ${String(maxBytes)} can be handed over`,
       'publish something smaller; with Shell among your tools, compress or split it first',
     )
-  // What stopped the pages, when they stopped: a read that failed, or a file that changed meanwhile.
-  const pagesStopped: { why: CallFailure | null } = { why: null }
-  const changed: CallFailure = {
-    kind: 'busy',
-    why: `${said} changed while it was read`,
-    again: 'now',
-  }
-  const stop = (why: CallFailure): never => {
-    pagesStopped.why = why
-    throw new Error(why.kind)
-  }
-  async function* pages(): AsyncIterable<Uint8Array> {
-    for (let offset = 0; offset < size;) {
-      const limitBytes = Math.min(PUBLISH_PAGE_BYTES, size - offset)
-      const read = await files.read({ path, offsetBytes: offset, limitBytes })
-      if (read.kind !== 'done') stop(await fileFailure(read, ask))
-      else if (read.value.version !== version || read.value.bytes.byteLength === 0) stop(changed)
-      else {
-        offset += read.value.bytes.byteLength
-        if (offset > size) stop(changed)
-        yield read.value.bytes
-      }
-    }
-    const again = await files.stat({ path })
-    if (again.kind !== 'done') stop(await fileFailure(again, ask))
-    else if (again.value.version !== version || again.value.sizeBytes !== size) stop(changed)
-  }
+  const sent = pagesOf(ask, { size, version, said })
   const extension = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
-  const lent = comparers?.borrow(extension) ?? 'none'
-  let told: Told = lent === 'none' ? uncompared(origin, extension) : NOT_NOW
-  let held: Uint8Array | undefined
-  if (typeof lent === 'object') {
-    const whole = size > lent.maxBytes ? 'too-large' : await wholeFile(ask, lent.maxBytes, version)
-    if (whole === 'too-large') told = TOO_LARGE
-    else if (!(whole instanceof Uint8Array)) return whole
-    else {
-      const answer = await comparedWithBase(whole, lent, { ask, said, origin, media, signal, now })
-      if ('failure' in answer) return answer
-      told = answer
-      held = whole
-    }
-  }
+  const compared = await comparedFirst(publishing, { said, size, version, extension })
+  if ('failure' in compared) return compared
+  const { told, held } = compared
   const stored = await media.put({
     mediaType: storedTypeOf(extension) ?? 'application/octet-stream',
-    bytes: held ?? pages(),
+    bytes: held ?? sent.pages(),
     declaredBytes: held?.byteLength ?? size,
   })
-  if (pagesStopped.why !== null) return { failure: pagesStopped.why }
+  const why = sent.stopped()
+  if (why !== null) return { failure: why }
   if ('failure' in stored) return { failure: storeFailure(stored.failure, said) }
   const { ref, facts } = stored.ok
   content.push(

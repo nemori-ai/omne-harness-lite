@@ -1,6 +1,6 @@
 import type { Finding } from './check.ts'
 import { workbookFacts } from './excel-facts.ts'
-import type { CellFact, SheetFacts } from './facts.ts'
+import type { CellFact, SheetFacts, Thing } from './facts.ts'
 import type { OfficePackage } from './package.ts'
 import { shifted } from './references.ts'
 import { columnLetters, columnNumber } from './table-rows.ts'
@@ -75,50 +75,64 @@ const ERRORS: Readonly<Record<string, string>> = {
   '#NULL!': 'takes cells that do not meet',
 }
 const OUTSIDE = /\[\d+\]/u
+const NEWER = /_xlfn\.(?:_xlws\.)?([A-Z][A-Z0-9.]*)\(/gu
+
+/** What is found in the cells of one sheet, by what was looked for. */
+function checkedSheet(sheet: SheetFacts) {
+  const { name } = sheet
+  const said: Said[] = []
+  const errors = new Map<string, Spot[]>()
+  const uncounted: Spot[] = []
+  const outside: Spot[] = []
+  const functions: [called: string, at: string][] = []
+  for (const [place, { content, hasFormula, stored }] of sheet.cells) {
+    const at = `${name}!${place}`
+    if (content.startsWith('s:')) said.push({ at, text: content.slice(2) })
+    const value = hasFormula ? stored : content
+    if (value?.startsWith('e:')) {
+      const error = value.slice(2)
+      errors.set(error, [...(errors.get(error) ?? []), spotOf(place)])
+    }
+    if (!hasFormula) continue
+    if (stored === undefined) uncounted.push(spotOf(place))
+    if (OUTSIDE.test(content)) outside.push(spotOf(place))
+    for (const [, called] of content.matchAll(NEWER)) functions.push([called!, at])
+  }
+  const areas = (spots: readonly Spot[], says: string) =>
+    areasOf(name, spots).map((at): Finding => ({ at, says }))
+  return {
+    said,
+    functions,
+    errors: [...errors].flatMap(([error, spots]) =>
+      areas(spots, `${error}: it ${ERRORS[error] ?? 'went wrong'}`),
+    ),
+    uncounted: areas(uncounted, 'no value is stored'),
+    outside: areas(outside, 'takes from another workbook'),
+    among: areas(numbersAmong(sheet), 'a number written over, between cells of one formula'),
+  }
+}
+
+const hiddenOf = ({ at, what, said }: Thing): readonly Finding[] => {
+  if (what === 'hidden rows' || what === 'hidden columns') return [{ at, says: what }]
+  return what === 'sheet' && /hidden/iu.test(said) ? [{ at, says: 'hidden sheet' }] : []
+}
 
 export function checkedCells(pack: OfficePackage) {
   const { sheets, things } = workbookFacts(pack)
-  const said: Said[] = []
-  const errors: Finding[] = []
-  const uncounted: Finding[] = []
-  const among: Finding[] = []
-  const outside: Finding[] = []
-  const functions = new Map<string, string>()
-  for (const sheet of sheets) {
-    const { name } = sheet
-    const groups = new Map<string, Spot[]>()
-    const put = (group: string, place: string) =>
-      void groups.set(group, [...(groups.get(group) ?? []), spotOf(place)])
-    for (const [place, { content, hasFormula, stored }] of sheet.cells) {
-      if (content.startsWith('s:')) said.push({ at: `${name}!${place}`, text: content.slice(2) })
-      const value = hasFormula ? stored : content
-      if (value?.startsWith('e:')) put(value, place)
-      if (!hasFormula) continue
-      if (stored === undefined) put('uncounted', place)
-      if (OUTSIDE.test(content)) put('outside', place)
-      for (const [, called] of content.matchAll(/_xlfn\.(?:_xlws\.)?([A-Z][A-Z0-9.]*)\(/gu))
-        if (!functions.has(called!)) functions.set(called!, `${name}!${place}`)
-    }
-    const areas = (spots: readonly Spot[], says: string) =>
-      areasOf(name, spots).map((at): Finding => ({ at, says }))
-    for (const [group, spots] of groups) {
-      if (group === 'uncounted') uncounted.push(...areas(spots, 'no value is stored'))
-      else if (group === 'outside') outside.push(...areas(spots, 'takes from another workbook'))
-      else {
-        const error = group.slice(2)
-        errors.push(...areas(spots, `${error}: it ${ERRORS[error] ?? 'went wrong'}`))
-      }
-    }
-    among.push(...areas(numbersAmong(sheet), 'a number written over, between cells of one formula'))
-  }
-  const hidden = things.flatMap(({ at, what, said: state }): readonly Finding[] => {
-    if (what === 'hidden rows' || what === 'hidden columns') return [{ at, says: what }]
-    return what === 'sheet' && /hidden/iu.test(state) ? [{ at, says: 'hidden sheet' }] : []
-  })
+  const all = sheets.map(checkedSheet)
   const links = pack
     .relationsOf(pack.main)
     .filter(({ type, isOutside }) => type === 'externalLink' && !isOutside)
     .flatMap(({ target }) => pack.relationsOf(target))
     .map(({ target }): Finding => ({ at: '', says: `linked with ${target}` }))
-  return { said, errors, uncounted, among, hidden, outside: [...links, ...outside], functions }
+  return {
+    said: all.flatMap(({ said }) => said),
+    errors: all.flatMap(({ errors }) => errors),
+    uncounted: all.flatMap(({ uncounted }) => uncounted),
+    among: all.flatMap(({ among }) => among),
+    hidden: things.flatMap(hiddenOf),
+    outside: [...links, ...all.flatMap(({ outside }) => outside)],
+    /** Each newer function with the first place that uses it. */
+    functions: new Map(all.flatMap(({ functions }) => functions).reverse()),
+  }
 }
