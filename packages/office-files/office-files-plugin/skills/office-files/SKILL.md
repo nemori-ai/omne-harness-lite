@@ -15,7 +15,7 @@ Answer these three from what you have. Ask the user only what the material does 
 | Will a program go on counting with it? | Then one fact stands in one cell, nothing is merged or hidden, and a number is typed in one place only. A sheet that is printed and signed may be merged |
 | Is there a form that has to be kept? | An official document or a contract follows its rules, and an organization with a template gets its template |
 
-What the user says now takes priority over the organization's template, and the template over this page. In somebody else's file you follow the looks it has; do not redesign it.
+What the user says now takes priority over the organization's template, and the template over this page. In somebody else's file you follow the looks it has; do not redesign it. What you add has the same parts in the same places as its neighbours.
 
 ## Open the page of the occasion
 

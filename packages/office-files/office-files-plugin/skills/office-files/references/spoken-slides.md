@@ -2,12 +2,13 @@
 
 A room looks at them from near and far, or in a small window of a call. They listen while they look and cannot turn back. Then they decide whether to believe the speaker, and whether to go on with this.
 
-What they should do or think afterwards fits in one sentence, and the lines of the pages, read one after another, lead there.
+What they should do or think afterwards fits in one sentence. Say it on the first page, and let the others bear it out: a room that is to judge wants to know from the start what it judges.
 
 ## Check the finished file: answer each by pointing to a page
 
 | Ask | It guards against |
 | --- | --- |
+| Does the first page take a side, where they have to decide something? | Pages of figures before anybody knows what for |
 | Which page is still clear to the last row, and which is not? | Small print thrown on a wall |
 | Is the title what the page shows, as a sentence one could deny? | "Market analysis" over a page that says nothing |
 | Which page says two things? | A page nobody finishes reading |
@@ -16,6 +17,7 @@ What they should do or think afterwards fits in one sentence, and the lines of t
 | What could go and nobody would miss it? | Ornaments that take the eye |
 | What will somebody in the room doubt first, and which page answers it? | A point that falls at the first question |
 | Where did the detail go that was cut? | Figures that are lost: put them in the notes, or in a second file to send |
+| Which figure did you work out yourself? Is what it rests on beside it, large enough to read? | An estimate taken for a count. This stays on the page, and so does what nobody knows yet |
 
 ## Seen too often
 
