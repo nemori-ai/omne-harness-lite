@@ -92,7 +92,6 @@ export const isGuestTool = (definition: Pick<ToolDefinition, 'declarations'>): b
   const { owner, name } = definition.declarations.adoption
   return owner === DECLARATIONS.owner && name === DECLARATIONS.name
 }
-/** The code of each plugin is an executor of its own: a call fixed with one never runs in another, whatever name it is under. */
 export const guestToolExecutorOf = (plugin: string): Adoption =>
   describedAdoption({ owner: OWNER, name: 'guest-tool-executor', revision: '2', plugin })
 
@@ -221,8 +220,7 @@ function schemaOf(name: string, params: GuestTool['params']): JsonValue {
   return read.value
 }
 
-/** What of a tool a person lets through and its definition does not spell out: its effect as its author says it, and what the code of its plugin may reach. */
-function declarationsOf(
+function effectAndReachOf(
   { effect }: GuestTool,
   { asks }: GuestEntryContext,
   { portEffect }: GuestEntryShape,
@@ -244,7 +242,7 @@ function definitionOf(
   isOpen: boolean,
 ): ToolDefinition {
   const { plugin } = context
-  const declarations = declarationsOf(tool, context, shape)
+  const declarations = effectAndReachOf(tool, context, shape)
   const switchedOff =
     tool.programmable && !isOpen
       ? ` A program can call it only after a person turns on ${GUEST_TOOL_PROGRAM_CALLS.title} in the settings of this plugin.`
