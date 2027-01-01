@@ -43,7 +43,7 @@ function linked(pack: OfficePackage, path: string, depth: number): Canon {
   return {
     without: CACHED,
     attribute(_tag, name, value) {
-      if (/^(?:id|uid)$/u.test(name) || /:uid$/u.test(name)) return undefined
+      if (/^(?:id|uid)$/u.test(name) || name.endsWith(':uid')) return undefined
       if (!name.includes(':')) return value
       const to = byId.get(value)
       if (to === undefined) return value
@@ -383,9 +383,22 @@ function textsOf(source: string) {
 
 /** Parts of a workbook that say nothing to who reads it, or that are told of where they are used. */
 const KNOWN = new Set([
-  ...['worksheet', 'chartsheet', 'styles', 'sharedStrings', 'theme', 'calcChain', 'vbaProject'],
-  ...['person', 'sheetMetadata', 'customXml', 'usernames', 'revisionHeaders'],
-  ...['workbookmetadata', 'docMetadata', 'pivotCacheDefinition', 'externalLinkPath'],
+  'worksheet',
+  'chartsheet',
+  'styles',
+  'sharedStrings',
+  'theme',
+  'calcChain',
+  'vbaProject',
+  'person',
+  'sheetMetadata',
+  'customXml',
+  'usernames',
+  'revisionHeaders',
+  'workbookmetadata',
+  'docMetadata',
+  'pivotCacheDefinition',
+  'externalLinkPath',
 ])
 
 export function workbookFacts(pack: OfficePackage): WorkbookFacts {
