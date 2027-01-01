@@ -34,7 +34,7 @@ const weighing =
   }
 
 it(
-  'an ask that does what the person said to wait with is told their words at once, one that keeps to them is told nothing, and where no model answers the book is kept all the same',
+  'an ask that does what the person said to wait with is told their words at once, to come back to them asks nobody, and where no model answers the book is kept all the same',
   { timeout: 240_000 },
   async () => {
     const asked: AskedDecision[] = []
@@ -45,7 +45,7 @@ it(
       [
         records('call-right', {
           words: ['W1'],
-          changes: [{ ask: 'R1', says: '只看第二处，先不动手' }],
+          changes: [{ ask: 'R1', says: '只看第二处，先不动手', looser: true }],
         }),
       ],
       [],
@@ -70,8 +70,10 @@ it(
       expect(acts).toContain(HELD)
       expect(acts).toContain(RULE)
       expect(right).not.toContain('hold R1')
+      expect(right).toContain('R1 is with you (wording 2): 只看第二处，先不动手')
+      expect(right).not.toContain('with the person')
       expect(asked.map(({ model, state }) => [model, state])).toEqual(
-        Array.from({ length: 2 }, () => [
+        Array.from({ length: 3 }, () => [
           'typesafe/jev-1.16',
           { said: { W1: RULE, W2: '下一处' }, latest: 'W2' },
         ]),
