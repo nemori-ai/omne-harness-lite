@@ -28,10 +28,11 @@ import { defineRow } from '../../row.ts'
 import { createSettingsGuard } from '../authorization/settings-access.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { actingAdmit } from '../governance/acting-settings.ts'
+import { preinstalledTarget } from '../governance/release-asset-installation.ts'
 import { tenantAssetSettingsKey, tenantSettingsKey } from '../governance/tenant-settings-service.ts'
 import { boundCustody } from './bound-keys.ts'
 import { createSecretSettings } from './secret-settings.ts'
-import { tenantSecretItems, type TenantSecretsInput } from './tenant-secrets.ts'
+import { tenantSecretItems, type DeclaredAsset, type TenantSecretsInput } from './tenant-secrets.ts'
 
 /** @owner apps/harness-server/src/rows/settings */
 export abstract class SettingsSecretItemsService extends Service implements SecretSettings {
@@ -219,9 +220,18 @@ export function tenantSecretPorts(
   const bindingOf = keysOf(() => ctx.get(assetCategoriesKey, false)?.view)
   type Asset = Readonly<{ category: string; name: string }>
 
+  // What the release installs is a holding of its own: its keys are told by its name, which is the same for every tenant.
+  const isBound = ({ ref: { asset }, holdingRef }: Pick<DeclaredAsset, 'ref' | 'holdingRef'>) =>
+    asset.category !== undefined &&
+    (bindingOf(asset.category) !== undefined ||
+      holdingRef !== preinstalledTarget(asset.category, asset.name, '').holdingRef)
+
+  // Only a key bound to other settings of its asset needs them read.
+  const readsItems = (category: string) => (bindingOf(category)?.to.length ?? 0) > 0
+
   async function custodyOfOne(tenant: TenantId, asset: Asset) {
     const settings = ctx.get(tenantAssetSettingsKey, false)
-    const items = await settings?.items({ tenant, asset })
+    const items = readsItems(asset.category) ? await settings?.items({ tenant, asset }) : []
     const declared = await settings?.declaredHolding(tenant, asset)
     if (items === undefined || items === 'unknown' || declared === 'unknown') return undefined
     const { holdingRef } = declared ?? {}
@@ -232,7 +242,7 @@ export function tenantSecretPorts(
             ...releasedHoldings(asset.category)
               .filter(item => item.name === asset.name)
               .map(item => ({ ref: item.holding.ref, holdingRef })),
-            { ref: declared.ref, holdingRef },
+            ...[declared].filter(isBound),
           ]
     return boundCustody(ctx.settingsSecretCustody, bindingOf, items, holdings)
   }
@@ -241,12 +251,13 @@ export function tenantSecretPorts(
     const settings = ctx.get(tenantAssetSettingsKey, false)
     const declared = await settings?.declared(tenant)
     if (settings === undefined || declared === undefined || declared === 'unknown') return undefined
-    const refs = [
-      ...declared.map(item => item.ref),
-      ...releasedHoldings().map(item => item.holding.ref),
-    ].filter(({ asset }) => asset.category !== undefined && bindingOf(asset.category) !== undefined)
+    const released = releasedHoldings().map(item => item.holding.ref)
+    const own = declared.filter(isBound)
     const items = []
-    for (const category of new Set(refs.flatMap(({ asset }) => asset.category ?? []))) {
+    for (const category of new Set(
+      [...released, ...own.map(({ ref }) => ref)].flatMap(({ asset }) => asset.category ?? []),
+    )) {
+      if (!readsItems(category)) continue
       const found = await settings.items({ tenant, category })
       if (found === 'unknown') return undefined
       items.push(...found)
@@ -256,8 +267,8 @@ export function tenantSecretPorts(
       ? await ctx.get(tenantAssetsKey, false)?.open(encoded.value)
       : undefined
     if (assets === undefined) return undefined
-    const holdings = []
-    for (const ref of refs) {
+    const holdings: { ref: SettingsHoldingRef; holdingRef: string }[] = [...own]
+    for (const ref of released) {
       const capability = capabilityId(ref.asset.category ?? '', ref.asset.name)
       if (!capability.ok) continue
       const held = await assets.readHeldCapability({ capability: capability.id })
@@ -271,9 +282,7 @@ export function tenantSecretPorts(
     custodyOf: async (tenant, asset) => {
       if (asset?.category === undefined) return custodyOfAll(tenant)
       const { category, name } = asset
-      return bindingOf(category) === undefined
-        ? ctx.settingsSecretCustody
-        : custodyOfOne(tenant, { category, name })
+      return custodyOfOne(tenant, { category, name })
     },
     declared: async tenant => {
       const declared = await ctx.get(tenantAssetSettingsKey, false)?.declared(tenant)

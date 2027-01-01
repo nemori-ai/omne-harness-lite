@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { SqlMaterialCatalog } from '@omne-harness/sql-contract'
 import { settingsStandalonePublicationFact } from './standalone-publication.ts'
-import { STANDALONE_READ } from './standalone-read-schema.ts'
+import { STANDALONE_LIST, STANDALONE_PAGE, STANDALONE_READ } from './standalone-read-schema.ts'
 import { SOURCE_WRITE_FACT } from './source-write.ts'
 import { settingsStandaloneProjectionFact } from './projection.ts'
 import {
@@ -70,6 +70,15 @@ export function settingsStandaloneMaterials(): Pick<
         requiresMigrations: [STANDALONE_MIGRATION],
         maxRowsRead: 1,
         maxOutputBytes: 2 * 1024 * 1024,
+      },
+      {
+        ...STANDALONE_LIST,
+        ...file('standalone-list'),
+        ordering: 'snapshot',
+        readTables: ['st_targets'],
+        requiresMigrations: [STANDALONE_MIGRATION],
+        maxRowsRead: STANDALONE_PAGE,
+        maxOutputBytes: 256 * 1024,
       },
     ],
   }

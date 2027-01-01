@@ -19,6 +19,7 @@ import type {
 } from '@omne-harness/settings'
 import { holdingKey } from '../../assets/official-holdings.ts'
 import { categoryCapabilityId } from '../../entry/category-gates.ts'
+import { heldKey } from '../settings/bound-keys.ts'
 
 /** The settings item an endpoint's credential is kept under. */
 export const CREDENTIAL_ITEM = 'credential'
@@ -29,21 +30,24 @@ export type CredentialCustody = Pick<SecretCustodyUse, 'use'> &
 /** Where a secret item of one endpoint of one tenant is kept: the key its settings item is written under. */
 export function endpointItemKey(
   tenant: TenantId,
-  endpoint: string,
+  { name, holding }: Readonly<{ name: string; holding: string }>,
   item: string,
 ): SecretBindingKey {
-  return holdingKey(
+  const named = holdingKey(
     { layer: 'tenant', tenant },
     {
       providerId: mcpEndpointGates.ownerId,
-      definitionId: categoryCapabilityId(mcpEndpointGates.category, endpoint),
+      definitionId: categoryCapabilityId(mcpEndpointGates.category, name),
     },
     item,
   )
+  return heldKey(named, holding)
 }
 
-export const credentialKey = (tenant: TenantId, endpoint: string): SecretBindingKey =>
-  endpointItemKey(tenant, endpoint, CREDENTIAL_ITEM)
+export const credentialKey = (
+  tenant: TenantId,
+  endpoint: Readonly<{ name: string; holding: string }>,
+): SecretBindingKey => endpointItemKey(tenant, endpoint, CREDENTIAL_ITEM)
 
 /** The binding adoption hands MCP: the holding the credential belongs to, the endpoint's name, and whether it is an OAuth grant. */
 export function credentialBinding(
@@ -124,7 +128,7 @@ export function createCredentialUse(
       const elsewhere = place?.(access.tenant, holding)
       let used: ReturnType<SecretCustodyUse['use']>
       try {
-        used = store.use(elsewhere ?? credentialKey(access.tenant, endpoint))
+        used = store.use(elsewhere ?? credentialKey(access.tenant, { name: endpoint, holding }))
       } catch {
         return fail('unknown')
       }

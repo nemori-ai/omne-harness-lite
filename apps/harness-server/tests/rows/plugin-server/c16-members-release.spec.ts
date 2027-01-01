@@ -2,14 +2,14 @@
 // C16: an endpoint and a converter a plugin puts reach the readers of their categories, for its tenant alone.
 import { afterEach, expect, it } from 'vitest'
 import { accountCodec, organizationCodec, tenant as mint } from '@omne-harness/legal-identity'
-import type { ActionDiscovery, EndpointRef, Millis } from '@omne-harness/mcp-contract'
+import type { ActionDiscovery, Millis } from '@omne-harness/mcp-contract'
 import type { AdoptionView } from '@omne-harness/mcp-contract/provider'
 import { mcpActionDiscoveryKey, mcpAdoptionViewKey } from '@omne-harness/mcp-cordis-contract/cordis'
 import type { ConverterDefinitions } from '@omne-harness/media-contract'
 import { mediaConverterDefinitionsKey } from '@omne-harness/media-cordis-contract/cordis'
 import { loginAccess } from '../../model/public-stream-support.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { uploadPlugin } from '../../support/plugin-packages.ts'
+import { placedRef, uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsByRequest } from '../../support/release-tree.ts'
 import { settled } from '../../support/tools-flow.ts'
@@ -44,7 +44,6 @@ const manifest = JSON.stringify({
   summary: 'An endpoint and a converter.',
   server: { members: MEMBERS },
 })
-const ref = { name: 'notes', holding: 'plugin:tidy/notes' } as unknown as EndpointRef
 const owner = { kind: 'independent', providerId: 'plugin:tidy', definitionId: 'mcp:notes' } as const
 
 function otherTenant() {
@@ -65,6 +64,7 @@ it(
       const { assets } = tree.clients
       const made = await uploadPlugin(assets, tenant, 'tidy', { 'plugin.json': manifest })
       expect(made.outcome, JSON.stringify(made)).toBe('succeeded')
+      const ref = await placedRef(assets, tenant, 'tidy', 'notes')
 
       const target = await settled(
         tree,

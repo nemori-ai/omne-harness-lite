@@ -31,6 +31,16 @@ export function boundKey(
   return { ...key, target: { ...key.target, key: target } }
 }
 
+/** What a key is bound to when its category binds it to nothing more: the holding alone. A removed asset takes its keys with it, and the name made again opens none of them. */
+const HOLDING_KEYS: KeyBinding = Object.freeze({ tag: 'holding', to: Object.freeze([]) })
+
+/** The custody key of a secret of an asset the tenant holds, of a category that binds it to nothing more. */
+export function heldKey(key: SecretBindingKey, holdingRef: string): SecretBindingKey {
+  const held = boundKey(key, HOLDING_KEYS, () => undefined, holdingRef)
+  if (held === undefined) throw new TypeError('a key bound to its holding alone is always there')
+  return held
+}
+
 type Held = Readonly<{ ref: SettingsHoldingRef; holdingRef: string }>
 const sameHolding = (a: SettingsHoldingRef['holding'], provider: string, name: string): boolean =>
   a.providerId === provider && a.definitionId === name
@@ -66,8 +76,9 @@ export function boundCustody(
     const held = holdings.find(({ ref }) => sameHolding(ref.holding, provider, definition))
     if (held === undefined) return key
     const { category, name } = held.ref.asset
-    const binding = category === undefined ? undefined : bindingOf(category)
-    if (category === undefined || binding === undefined) return key
+    if (category === undefined) return key
+    const binding = bindingOf(category)
+    if (binding === undefined) return heldKey(key, held.holdingRef)
     return boundKey(key, binding, item => valueOf(category, name, item), held.holdingRef)
   }
   return {
