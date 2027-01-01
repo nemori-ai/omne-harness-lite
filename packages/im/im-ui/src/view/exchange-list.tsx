@@ -100,7 +100,9 @@ function Exchange({
           label={
             move === 'take-over'
               ? `接手：你自己跟 ${name} 谈，助理先不说话`
-              : `交还：让助理接着跟 ${name} 谈`
+              : exchange.late === true
+                ? `让助理起草给 ${name} 的回话`
+                : `交还：让助理接着跟 ${name} 谈`
           }
           size="icon-compact"
           disabled={state.moving !== null}

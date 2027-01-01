@@ -6,6 +6,7 @@ import type { ActStep, Allowed } from '@omne-harness/computer-contract'
 import { MODERN } from '@omne-harness/computer-testbed/apps'
 import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
 import { describe, expect, it } from 'vitest'
+import { pidInFront } from './in-front.ts'
 import { APP, realDesktop } from './real-desktop.ts'
 
 const OTHER: Allowed = { app: MODERN.name, class: 'ordinary', site: null }
@@ -160,11 +161,7 @@ describe('the desktop with others at it', { skip: !MAY_USE_THE_SCREEN }, () => {
         await expect
           .poll(() => Object.values(account.ways))
           .toEqual([expect.stringMatching(/front|keyboard/u)])
-        const told = (...words: string[]) =>
-          execFileSync('/usr/bin/lsappinfo', words, { encoding: 'utf8' }).trim()
-        const front = () =>
-          Number(/pid"?\s*=\s*(\d+)/u.exec(told('info', '-only', 'pid', told('front')))?.[1])
-        await expect.poll(front, { timeout: 3000 }).toBe(pid)
+        await expect.poll(pidInFront, { timeout: 3000 }).toBe(pid)
         await desktop.open('mine', 's', { allowed: APP, window })
         expect(await desktop.act('mine', 's', { ...input, steps: [long] })).toMatchObject({
           value: { steps: [{ end: 'refused', why: 'no-quiet-way' }] },

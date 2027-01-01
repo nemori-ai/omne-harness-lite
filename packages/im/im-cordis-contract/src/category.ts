@@ -55,7 +55,10 @@ export const readImAccount = (body: JsonValue | undefined): ImAccount | undefine
   parsed(body).data
 
 /** An account of a platform as it is made for a person to fill in: no key is ever written in it. */
-export const newImAccount = ({ platform, form }: PlatformView): JsonValue =>
+export const newImAccount = ({
+  platform,
+  form,
+}: Omit<PlatformView, 'hearsUnaddressed'>): JsonValue =>
   documentOf({
     platform,
     title: form.title,

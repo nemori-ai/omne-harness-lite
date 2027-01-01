@@ -17,6 +17,7 @@ import {
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { publishGeneral } from '../agent/general.mjs'
+import { askingNobody } from '../../../authoring/bench/distribution.mjs'
 
 const here = dirname(new URL(import.meta.url).pathname)
 export const TREE = process.env.L_TREE ?? resolve(here, '../../../../..')
@@ -285,8 +286,13 @@ export async function deploy(
       ],
     }
     writeFileSync(d.file('operator.json'), JSON.stringify(layer))
+    const asked = askingNobody(JSON.parse(readFileSync(distPath, 'utf8')))
+    writeFileSync(d.file('serve.distribution.json'), JSON.stringify(asked))
     const started = await d.serve({
-      args: ['--operator', d.file('operator.json'), '--model-script', scriptFile],
+      args: [
+        ...['--distribution', d.file('serve.distribution.json')],
+        ...['--operator', d.file('operator.json'), '--model-script', scriptFile],
+      ],
       alone: true,
     })
     if (!started.accepting) throw new Error(`serve did not accept: ${JSON.stringify(started)}`)

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { request, type IncomingMessage } from 'node:http'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { distributionPath, freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
+import { releaseAskingNobody, freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
@@ -220,7 +220,7 @@ async function journey(placement: Placement): Promise<Seen> {
   const script = join(base, 'script.json')
   writeFileSync(script, JSON.stringify(SCRIPT))
   const distribution = join(base, 'distribution.json')
-  const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+  const bundled = releaseAskingNobody() as object
   writeFileSync(
     distribution,
     JSON.stringify({ ...bundled, workers: placement === 'together' ? 1 : 3 }),

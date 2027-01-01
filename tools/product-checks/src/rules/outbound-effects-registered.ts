@@ -43,6 +43,8 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
     'gated: used by a tool call after its start authority answered started (row tool-bindings), or by the web port of plugins, which passes the gate itself',
   'execution/execution-environment-host-local/src/':
     'gated: processes start on a lease, taken by a tool call after its start authority answered started or by a loop extension after its run location was given; what the host starts for itself tells nothing of storage',
+  'office-files/office-files-engine/src/layout.ts':
+    'no effect: starts the layout program that is installed with it on a copy of one file, in a folder made for it that is taken away after; the program is given no network and no folder of the person where the system can keep it from them',
   'execution/execution-environment-sandbox/src/own-processes.ts':
     'no effect: reads which processes of this machine started which',
   'execution/execution-environment-sandbox/src/macos-seatbelt/':

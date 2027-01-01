@@ -639,7 +639,10 @@ const TABLE: Readonly<Record<string, Entry>> = {
     ],
     group: 'tool-start',
   },
-  'tool-entry-sources': { provides: ['toolEntrySources'], injects: ['dynamis'] },
+  'tool-entry-sources': {
+    provides: ['toolEntrySources', 'toolFileComparers'],
+    injects: ['dynamis'],
+  },
   'slash-command': {
     provides: ['commandEntrySources', 'commandCatalog'],
     injects: ['dynamis', 'sessionUtteranceResolver'],

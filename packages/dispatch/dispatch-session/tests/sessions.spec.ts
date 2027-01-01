@@ -445,6 +445,7 @@ describe('creating the session of a dispatch', () => {
     ],
     ['a DRB', { ...NOWHERE, drb: { drb: 'drb_1', basis: 'in-use@1' } }],
     ['nothing any more: all it had was taken away', { ...NOWHERE, emptied: true }],
+    ['a sealed place', { ...NOWHERE, sealed: true }],
     [
       'a DRB, with a mark taken along',
       {

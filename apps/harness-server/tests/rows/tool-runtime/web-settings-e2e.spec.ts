@@ -39,6 +39,7 @@ import {
   testVaultPath,
   TEST_DEPLOYMENT_KEY,
   type CliRun,
+  releaseAskingNobody,
 } from '../../r9/support.ts'
 import { entriesOf, readHistoryPage, savedClients } from '../../support/protocol-clients.ts'
 import { connectable, until } from '../../support/listening.ts'
@@ -46,9 +47,7 @@ import { EVERY_TOOL, withToolsAttempt } from '../../support/release-tree.ts'
 import { createToolsRecovery, UNHURRIED_MS } from '../../support/tools-flow.ts'
 import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
-const release: unknown = JSON.parse(
-  readFileSync(new URL('../../../config/serve.distribution.json', import.meta.url), 'utf8'),
-)
+const release: unknown = releaseAskingNobody()
 
 const FINAL = 'MARKER-web-settings-final'
 const WEB_ASSET = 'Exa'

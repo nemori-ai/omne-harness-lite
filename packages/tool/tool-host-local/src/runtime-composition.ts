@@ -73,6 +73,7 @@ export type LocalToolRuntimeInput = Readonly<{
     naming: LocalExecutionEnvironmentInput<unknown>['naming']
     reader?: LocalExecutionEnvironmentInput<unknown>['reader']
     seenFiles?: LocalExecutionEnvironmentInput<unknown>['seenFiles']
+    comparers?: LocalExecutionEnvironmentInput<unknown>['comparers']
   }>
   capacity: number
   argumentBytes?: number

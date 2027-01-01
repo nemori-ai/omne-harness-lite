@@ -25,6 +25,7 @@
 - `ToolDecisionBridgeService` · `cordis.d.ts`
 - `ToolEntrySourcesService` · `cordis.d.ts`
 - `ToolEnvironmentService` · `cordis.d.ts`
+- `ToolFileComparersService` · `file-comparers.d.ts`
 - `ToolGenerations` · `cordis.d.ts`
 - `ToolGenerationsFailure` · `cordis.d.ts`
 - `ToolGenerationsService` · `cordis.d.ts`
@@ -66,6 +67,8 @@
 - `toolEntrySourcesKey` · `cordis.d.ts`
 - `toolEntrySourcesPlugin` · `cordis.d.ts`
 - `toolEnvironmentsKey` · `cordis.d.ts`
+- `toolFileComparersKey` · `file-comparers.d.ts`
+- `toolFileComparersPlugin` · `file-comparers.d.ts`
 - `toolGenerationsKey` · `cordis.d.ts`
 - `toolInstanceHostKey` · `cordis.d.ts`
 - `toolInstancesKey` · `cordis.d.ts`
@@ -133,6 +136,7 @@
 ## 声明文件 `cordis.d.ts`
 
 ```ts
+export { ToolFileComparersService, toolFileComparersKey, toolFileComparersPlugin, } from './file-comparers.ts';
 import { type Context, Service } from '@deepseek-ai/cordis';
 import type { ContentBlock } from '@omne-harness/content-block';
 import { type Outcome } from '@omne-harness/operation-result';
@@ -591,6 +595,33 @@ export declare const toolToolsPoint: Readonly<{
     conformance: null;
     summary: string;
 }>;
+```
+
+## 声明文件 `file-comparers.d.ts`
+
+```ts
+import { type Context, type Plugin, Service } from '@deepseek-ai/cordis';
+import { type DynamisService } from '@omne-harness/dynamis-cordis/cordis';
+import { type FileComparer } from '@omne-harness/tool-contract/provider';
+type Lent = Readonly<{
+    comparer: FileComparer;
+    withdrawn: AbortSignal;
+    release(): void;
+}>;
+export declare class ToolFileComparersService extends Service {
+    static readonly provide = "toolFileComparers";
+    protected readonly tree: DynamisService;
+    constructor(ctx: Context);
+    contribute(comparer: FileComparer): void;
+    lend(extension: string): Lent | null;
+}
+export declare const toolFileComparersKey = "toolFileComparers";
+export declare const toolFileComparersPlugin: Plugin.Object;
+declare module '@deepseek-ai/cordis' {
+    interface Context {
+        toolFileComparers: ToolFileComparersService;
+    }
+}
 export {};
 ```
 

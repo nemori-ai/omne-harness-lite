@@ -15,6 +15,7 @@ import {
   AGENT_CARDS_OWNER,
   cardEvidence,
   cardRefOf,
+  handOverOf,
   replyOf,
   roundCards,
   roundKey,
@@ -56,13 +57,20 @@ describe('the keys of one round of cards', () => {
   })
 
   it('names the wait and each operation of the round from the key', () => {
-    expect(roundWait('k', 'harness.hitl')).toEqual({
+    expect(roundWait('k', 'harness.hitl', 1)).toEqual({
       owner: 'agent',
       waitId: 'round/k',
       incarnation: '1',
       destination: 'harness.hitl',
     })
     expect(roundOperation('k', 'register')).toBe('agent-cards/k/register')
+  })
+
+  it('gives each hand-over of the round a wait and operations of its own; the first keeps the names it always had', () => {
+    const names = [1, 2, 3].map(handOver => roundOperation('k', 'register', handOver))
+    expect(names[0]).toBe(roundOperation('k', 'register'))
+    expect(new Set(names).size).toBe(3)
+    expect(roundWait('k', 'd', 2)).toEqual({ ...roundWait('k', 'd', 1), incarnation: '2' })
   })
 })
 
@@ -75,7 +83,7 @@ describe('a round of card requests as HITL questions', () => {
       origin: {
         kind: cards.kind,
         originRef: 'origin',
-        wait: roundWait('k', 'harness.hitl'),
+        wait: roundWait('k', 'harness.hitl', 1),
         positionRef: 'position',
         adoptionRef: 'adoption',
         sessionRef: 's',
@@ -232,18 +240,24 @@ describe('the evidence of one card', () => {
   const ref = { request: { tenantRef: 'tenant-1', requestId: 'req/1' }, cardId: 'c2' } as const
 
   it('names the card without the revision of its request, and gives the card back', () => {
-    const evidence = cardEvidence(ref as never)
+    const evidence = cardEvidence(ref as never, 1)
     expect(evidence).toMatchObject({
       owner: AGENT_CARDS_OWNER,
       record: 'hitl-card/req/1/c2',
       revision: '1',
     })
-    expect(cardEvidence(ref as never)).toEqual(evidence)
+    expect(cardEvidence(ref as never, 1)).toEqual(evidence)
+    expect(cardRefOf(evidence, 'tenant-1')).toEqual(ref)
+  })
+
+  it('says which hand-over of the round made the card, and still gives the card back', () => {
+    const evidence = cardEvidence(ref as never, 2)
+    expect(handOverOf(evidence)).toBe(2)
     expect(cardRefOf(evidence, 'tenant-1')).toEqual(ref)
   })
 
   it('gives no card for the evidence of another owner, another tenant or a changed record', () => {
-    const evidence = cardEvidence(ref as never)
+    const evidence = cardEvidence(ref as never, 1)
     expect(cardRefOf({ ...evidence, owner: 'other' }, 'tenant-1')).toBeNull()
     expect(cardRefOf(evidence, 'tenant-2')).toBeNull()
     expect(cardRefOf({ ...evidence, record: 'hitl-card/req/1/c3' }, 'tenant-1')).toBeNull()

@@ -50,7 +50,11 @@ export const imDomain: MakesDomain = async (sessions): Promise<Domain> => {
   let marks = 0
   const im = createIm({
     store,
-    talks: createTalks(sessions.work),
+    talks: createTalks(
+      sessions.work,
+      async () => 'refused',
+      async () => false,
+    ),
     accounts: { inUse: async () => read([ACCOUNT]) },
     providers: { of: () => provider, isOfDeployment: () => true },
     person: {
@@ -58,7 +62,6 @@ export const imDomain: MakesDomain = async (sessions): Promise<Domain> => {
       readsAs: async () => read(null),
       takes: async () => read(null),
     },
-    briefs: { covers: async () => read(false) },
     notices: {
       async tell(_tenant, { kind, text }) {
         told.push(`${kind}: ${text}`)
