@@ -5,8 +5,17 @@ import { letThroughItemOf } from '@omne-harness/agent-contract'
 import { answerCard, pendingCard, setGate } from '../authorization/release-flow-support.ts'
 import { agents, extensions, files, plan } from '../../support/planned-model.ts'
 import { pollUntil } from '../../support/release-tree.ts'
+import { faceOf } from '../../governance/tenant-settings-support.ts'
 import { registryAs, settled } from '../dispatch/release-support.ts'
-import { DEFINITION, FILES, READ, agentMd, askingTree, readsA } from './release-support.ts'
+import {
+  DEFINITION,
+  FILES,
+  READ,
+  agentMd,
+  askingTree,
+  readsA,
+  rulesShown,
+} from './release-support.ts'
 
 const ASKS = `letThrough: [{ capabilityId: ${READ.capabilityId}, enforcementKey: ${READ.enforcementKey} }]`
 const MORE = `letThrough: [{ capabilityId: ${READ.capabilityId}, enforcementKey: ${READ.enforcementKey} }, { capabilityId: tool.Files, enforcementKey: tool.change }]`
@@ -43,6 +52,9 @@ it(
       await tenant.turn(packer, ITEM, true)
       await isNotAsked(mine)
       await isAsked(other)
+      const read = await faceOf(tree).describe({ ...tenant.access, owner: FILES, item: 'read' })
+      expect(read).toMatchObject({ item: { kind: 'permission', unasked: [{ by: 'packer' }] } })
+      expect(await rulesShown(tree, tenant.tenantRef, 'packer')).toContain('你打开了，不问')
 
       await agent('packer', [MORE], 'Reads files, in new words.')
       await isNotAsked(mine)

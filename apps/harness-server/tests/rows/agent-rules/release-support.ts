@@ -2,6 +2,8 @@ import { mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect } from 'vitest'
+import { capabilityId } from '@omne-harness/assets'
+import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import {
   cliOk,
   files,
@@ -33,6 +35,16 @@ references:
 You read files.
 `
 export const readsA: readonly PlannedCall[] = [files('read', { path: 'a.txt' })]
+
+/** What the page of an agent says it lays down, as one text. */
+export async function rulesShown(tree: ReleaseTree, tenantRef: string, name: string) {
+  const capability = capabilityId(DEFINITION, name)
+  const portrait = tree.scope.get(assetCategoriesKey)?.view.portraitOf(DEFINITION, tenantRef)
+  if (!capability.ok || portrait === undefined) throw new Error('no portrait of an agent')
+  const drawn = await portrait.of({ tenant: tenantRef, capability: capability.id })
+  if (drawn.kind !== 'drawn') throw new Error(drawn.reason)
+  return JSON.stringify(drawn.portrait.sections.find(({ id }) => id === 'rules'))
+}
 
 /** A directory for the sessions of this tree to work in, as the command line names it. */
 const places = new WeakMap<ReleaseTree, Promise<readonly string[]>>()

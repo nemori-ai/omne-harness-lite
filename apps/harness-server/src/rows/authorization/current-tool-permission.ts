@@ -25,6 +25,7 @@ import { organizationCodec, tenantCodec, type TenantId } from '@omne-harness/leg
 import {
   PermissionBasisReadingSchema,
   PermissionBasisRequestSchema,
+  evaluatePermission,
   permissionLayerRule,
   type PermissionBasisReading,
   type PermissionBasisRequest,
@@ -42,6 +43,7 @@ import type {
   DeclarationState,
   PermissionDeclaration,
 } from '../../entry/permission-declarations.ts'
+import { OWN_CONSTRAINT } from '../governance/agent-permission-bound.ts'
 import { interpretPermission } from '../governance/permission-interpreter.ts'
 import { sameAdoption } from '../../entry/tool-release-manifest.ts'
 import {
@@ -483,6 +485,30 @@ function openedBy(
   }
 }
 
+const OWN_RULE = '这个 agent 自己立了规矩：做这件事要先问你。'
+const ABOVE_RULE = '派它干活的 agent 立了规矩：做这件事要先问你。'
+
+function ruleThatAsks(
+  { reading }: CurrentPermissionRead,
+  { effects }: PermissionInterpretation,
+): string | undefined {
+  const parsed = PermissionBasisReadingSchema.safeParse(reading)
+  if (!parsed.success || parsed.data.kind !== 'current') return undefined
+  const { evaluation } = parsed.data
+  const isFree = (constraints: typeof evaluation.constraints): boolean => {
+    const requiredConstraintIds = constraints.map(({ id }) => id)
+    const held = evaluatePermission({ ...evaluation, constraints, requiredConstraintIds })
+    return (
+      held.kind === 'effective' &&
+      effects.some(({ value, effect }) => value === held.value && effect === 'allow')
+    )
+  }
+  if (!isFree([])) return undefined
+  return isFree(evaluation.constraints.filter(({ id }) => id === OWN_CONSTRAINT))
+    ? ABOVE_RULE
+    : OWN_RULE
+}
+
 const wantsAPerson = (decision: ToolPermissionDecision): boolean =>
   decision.kind === 'ask' ||
   decision.kind === 'review' ||
@@ -532,8 +558,9 @@ export function createCurrentToolPermission(ports: ToolPermissionPorts): ToolPer
           if (!wantsAPerson(decided)) return decided
         }
         const grant = await ports.dispatcherGrant(captured, request, permission.check)
+        const because = own.kind === 'ask' ? ruleThatAsks(read, interpretation) : undefined
         return grant === null
-          ? own
+          ? { ...(because === undefined ? {} : { because }), ...own }
           : interpretReading(captured, request, interpretation, read, inquiry, grant)
       } catch {
         return { ...undecidable('The current permission check failed.'), passing: true as const }

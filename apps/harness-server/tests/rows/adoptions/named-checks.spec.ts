@@ -45,7 +45,7 @@ function ports(
   const given: NamedChecksPorts = {
     async named(_access, extension) {
       asked.push(extension)
-      return standings[extension] ?? { kind: 'unusable', reason: 'this tenant does not hold it' }
+      return standings[extension] ?? { kind: 'unusable', why: 'not-held' }
     },
     async switchOf(_tenant, name, item) {
       asked.push(`${name}:${item}`)

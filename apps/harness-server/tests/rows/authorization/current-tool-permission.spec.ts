@@ -312,6 +312,40 @@ describe('what the dispatcher of the session is released by', () => {
   })
 })
 
+it('a card says whose rule asks, where what the person set alone would not', async () => {
+  const askedUnder = async (pick: 'auto' | 'ask', bounds: Readonly<Record<string, string[]>>) => {
+    const w = world()
+    w.current.evaluation.sources.tenant.rule.pick = pick
+    const { scope, capabilityId, enforcementKey } = w.current.evaluation
+    const constraints = Object.entries(bounds).map(([id, allowedSet]) => ({
+      id,
+      kind: 'available' as const,
+      sourceRef: id,
+      revision: '1',
+      scope,
+      capabilityId,
+      enforcementKey,
+      effect: { kind: 'bound' as const, allowedSet },
+    }))
+    w.set({
+      ...w.current,
+      evaluation: {
+        ...w.current.evaluation,
+        constraints,
+        requiredConstraintIds: constraints.map(({ id }) => id),
+      },
+    })
+    const decision = await createCurrentToolPermission(w.ports).check(w.input)
+    return decision.kind === 'ask' ? (decision.because ?? null) : decision.kind
+  }
+  const [own, above] = ['agent-definition', 'agent-definition/above/1']
+  const free = ['deny', 'ask', 'auto']
+  expect(await askedUnder('auto', { [own]: free, [above]: free })).toBe('allow')
+  expect(await askedUnder('auto', { [own]: ['ask'], [above]: free })).toMatch(/^这个 agent/u)
+  expect(await askedUnder('auto', { [own]: free, [above]: ['ask'] })).toMatch(/^派它干活/u)
+  expect(await askedUnder('ask', { [own]: ['ask'], [above]: free })).toBe(null)
+})
+
 describe('what a person let the agent that acts do unasked', () => {
   const through = { sourceRef: 'packer/let.1', revision: 'definition-1' }
   const asked = async (

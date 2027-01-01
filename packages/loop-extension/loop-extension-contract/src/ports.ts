@@ -41,9 +41,23 @@ export type EnabledExtensionsRead =
   | Readonly<{ kind: 'view'; view: EnabledExtensionsView }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
+export const UNUSABLE_EXTENSION = Object.freeze({
+  'not-held': 'this tenant does not hold it',
+  disabled: 'it is disabled',
+  'no-version': 'no version of it is in force',
+  'loop-point': 'it stands on a point of a loop and not of Agent',
+  'plugin-program': 'a plugin brings it, and it runs a program: only one you hold yourself may',
+  'no-builtin': 'its builtin implementation is not there',
+  'plugin-not-let':
+    'the plugin that brings it may not see what is in a session: allow that on the page of the plugin',
+  'program-closed':
+    'it runs a program on your machine, and nobody opened that on the page of this agent yet',
+} as const)
+export type UnusableExtension = keyof typeof UNUSABLE_EXTENSION
+
 export type NamedExtension =
   | Readonly<{ kind: 'usable'; member: EnabledMember; runs: 'builtin' | 'command' }>
-  | Readonly<{ kind: 'unusable'; reason: string }>
+  | Readonly<{ kind: 'unusable'; why: UnusableExtension }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 export interface EnabledExtensionsViews<P> {

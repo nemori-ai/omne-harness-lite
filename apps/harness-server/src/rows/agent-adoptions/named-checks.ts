@@ -8,7 +8,11 @@ import {
 } from '@omne-harness/agent-contract'
 import type { Access } from '@omne-harness/legal-identity'
 import { implementationOf } from '@omne-harness/loop-extension'
-import type { NamedExtension } from '@omne-harness/loop-extension-contract'
+import {
+  UNUSABLE_EXTENSION,
+  type NamedExtension,
+  type UnusableExtension,
+} from '@omne-harness/loop-extension-contract'
 import { loopExtensionViewsKey } from '@omne-harness/loop-extension-cordis-contract/cordis'
 import { definitionSwitchIn } from './definition-switches.ts'
 
@@ -19,15 +23,13 @@ export type Naming = Readonly<{
   carried: boolean
 }>
 
-type Left = Readonly<{ extension: string; reason: string }>
+type Left = Readonly<{ extension: string; why: UnusableExtension }>
 /** The extensions a definition names, at the version in force now; `refused` is the first one it needs and cannot have. */
 export type NamedChecks =
   | Readonly<{ kind: 'read'; members: readonly EnabledExtension[]; left: readonly Left[] }>
   | (Readonly<{ kind: 'refused' }> & Left)
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-const CLOSED =
-  'it runs a program on your machine, and nobody opened that on the page of this agent yet'
 const unavailable = (diagnostic: string) => ({ kind: 'unavailable', diagnostic }) as const
 
 export type NamedChecksPorts = Readonly<{
@@ -35,7 +37,7 @@ export type NamedChecksPorts = Readonly<{
   switchOf: ReturnType<typeof definitionSwitchIn>
 }>
 
-async function standingOf(
+export async function standingOf(
   ports: NamedChecksPorts,
   access: Access<unknown>,
   { name, carried }: Naming,
@@ -47,7 +49,7 @@ async function standingOf(
     ? 'closed'
     : await ports.switchOf(access.tenant, name, programItemOf(extension))
   if (opened === 'unavailable') return unavailable('the settings of the agent cannot be read')
-  return opened === 'open' ? named : { kind: 'unusable', reason: CLOSED }
+  return opened === 'open' ? named : { kind: 'unusable', why: 'program-closed' }
 }
 
 /** What a definition names, read in the order it writes it. What cannot be read is never taken as missing, nor what is missing as nothing. */
@@ -66,8 +68,8 @@ export async function readNamedChecks(
       const { member } = standing
       const declaration = member.declaration as LoopExtensionDeclaration
       members.push({ declaration, implementation: implementationOf(member) })
-    } else if (optional === true) left.push({ extension, reason: standing.reason })
-    else return { kind: 'refused', extension, reason: standing.reason }
+    } else if (optional === true) left.push({ extension, why: standing.why })
+    else return { kind: 'refused', extension, why: standing.why }
   }
   return { kind: 'read', members, left }
 }
@@ -76,19 +78,17 @@ export async function readNamedChecks(
 export const standsOverOthers = ({ declaration }: EnabledExtension): boolean =>
   declaration.position === 'before_action' && declaration.power === 'veto'
 
-export const refusalOf = ({ extension, reason }: Left): string =>
-  `it names the check ${extension}, and that cannot be used: ${reason}`
+export const refusalOf = ({ extension, why }: Left): string =>
+  `it names the check ${extension}, and that cannot be used: ${UNUSABLE_EXTENSION[why]}`
+
+export const namedChecksPortsOf = (ctx: Context): NamedChecksPorts => ({
+  named: async (who, extension) =>
+    (await ctx.get(loopExtensionViewsKey)?.named(who, extension)) ??
+    unavailable('the loop extension views are away'),
+  switchOf: definitionSwitchIn(ctx),
+})
 
 export const namedChecksIn =
   (ctx: Context) =>
   (access: Access<unknown>, naming: Naming): Promise<NamedChecks> =>
-    readNamedChecks(
-      {
-        named: async (who, extension) =>
-          (await ctx.get(loopExtensionViewsKey)?.named(who, extension)) ??
-          unavailable('the loop extension views are away'),
-        switchOf: definitionSwitchIn(ctx),
-      },
-      access,
-      naming,
-    )
+    readNamedChecks(namedChecksPortsOf(ctx), access, naming)

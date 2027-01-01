@@ -12,6 +12,7 @@ import type {
   EnabledExtensionsView,
   EnabledMember,
   NamedExtension,
+  UnusableExtension,
 } from '@omne-harness/loop-extension-contract'
 
 /** What the assets and the settings say of one extension the tenant holds. Unavailable is a fact of its own, never a default. */
@@ -66,21 +67,19 @@ export function enabledView(
   return { kind: 'view', view: { members, basis } }
 }
 
-const unusable = (reason: string): NamedExtension => ({ kind: 'unusable', reason })
+const unusable = (why: UnusableExtension): NamedExtension => ({ kind: 'unusable', why })
 
 export function namedExtension(facts: ExtensionFacts | undefined): NamedExtension {
-  if (facts === undefined) return unusable('this tenant does not hold it')
+  if (facts === undefined) return unusable('not-held')
   const { holding, winner, capability, assetRef, placed } = facts
-  if (holding === 'disabled') return unusable('it is disabled')
-  if (winner.kind === 'none') return unusable('no version of it is in force')
+  if (holding === 'disabled') return unusable('disabled')
+  if (winner.kind === 'none') return unusable('no-version')
   if (winner.kind === 'unavailable' || winner.declaration === null)
     return { kind: 'unavailable', diagnostic: `the extension ${capability} cannot be read` }
   const { version, declaration } = winner
-  if (isLoopPointPosition(declaration.position))
-    return unusable(`it stands on ${declaration.position}, a point of a loop and not of Agent`)
+  if (isLoopPointPosition(declaration.position)) return unusable('loop-point')
   const runs = declaration.implementation.kind
-  if (placed === true && runs === 'command')
-    return unusable('a plugin brings it, and it runs a program: only one you hold yourself may')
+  if (placed === true && runs === 'command') return unusable('plugin-program')
   return { kind: 'usable', member: { capability, assetRef, version, declaration }, runs }
 }
 

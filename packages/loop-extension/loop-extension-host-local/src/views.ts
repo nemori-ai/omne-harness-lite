@@ -73,8 +73,6 @@ function reading(entry: Entry): Promise<Computed> {
 }
 
 const AWAY = 'the sources of the tenant are away'
-const NOT_LET =
-  'the plugin that brings it may not see what is in a session: allow that on the page of the plugin'
 
 /** The code of a plugin stands at a point of Agent only with the leave of the person: without it, it would let everything by. */
 async function letIn(
@@ -87,11 +85,10 @@ async function letIn(
   const builtin = lookup(implementation.builtinName)
   if (builtin.kind === 'unavailable')
     return { kind: 'unavailable', diagnostic: 'the builtin implementations cannot be read' }
-  if (builtin.kind !== 'registered')
-    return { kind: 'unusable', reason: 'its builtin implementation is not there' }
+  if (builtin.kind !== 'registered') return { kind: 'unusable', why: 'no-builtin' }
   const { placedBy } = builtin
   const isLet = placedBy === undefined || (await sources.mayTakeContent?.(placedBy)) !== false
-  return isLet ? named : { kind: 'unusable', reason: NOT_LET }
+  return isLet ? named : { kind: 'unusable', why: 'plugin-not-let' }
 }
 
 /** The views of the tenants, each cached until a signal of its own sources arrives. Only a readable view is kept. */

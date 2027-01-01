@@ -128,23 +128,20 @@ describe('an extension a definition names', () => {
   })
 
   it.each([
-    ['the tenant does not hold it', undefined, /does not hold/u],
-    ['it is disabled', { holding: 'disabled' }, /disabled/u],
-    ['no version is in force', { winner: { kind: 'none' } }, /no version/u],
+    ['the tenant does not hold it', undefined, 'not-held'],
+    ['it is disabled', { holding: 'disabled' }, 'disabled'],
+    ['no version is in force', { winner: { kind: 'none' } }, 'no-version'],
     [
       'it stands on a point of a loop',
       declared({ position: 'default.batch_ready' as never }),
-      /point of a loop/u,
+      'loop-point',
     ],
-    ['a plugin brings a command', { ...command, placed: true }, /runs a program/u],
-  ] as [string, Partial<ExtensionFacts> | undefined, RegExp][])(
+    ['a plugin brings a command', { ...command, placed: true }, 'plugin-program'],
+  ] as [string, Partial<ExtensionFacts> | undefined, string][])(
     'is unusable and says why: %s',
-    (_, change, reason) => {
+    (_, change, why) => {
       const given = change === undefined ? undefined : facts('probe', change)
-      expect(namedExtension(given)).toEqual({
-        kind: 'unusable',
-        reason: expect.stringMatching(reason),
-      })
+      expect(namedExtension(given)).toEqual({ kind: 'unusable', why })
     },
   )
 

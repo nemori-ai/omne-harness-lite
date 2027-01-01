@@ -31,7 +31,19 @@ export type AgentTexts = Readonly<{
   target: string
 }>
 
+/** What the definition lays down for the sessions that run by it, as it stands now; undefined for what cannot be read. */
+export type AgentRules = Readonly<{
+  bounds: readonly Readonly<{ gate: string; allowed: readonly string[] }>[]
+  checks: readonly Readonly<{ reference: HeldReference; away: string | null | undefined }>[]
+  asks: readonly Readonly<{
+    gate: string
+    target?: string
+    standing: 'open' | 'closed' | undefined | Readonly<{ idle: string }>
+  }>[]
+}>
+
 export type AgentPortraitFacts = Readonly<{
+  rules?: AgentRules
   definition: AgentDefinition
   references: readonly HeldReference[]
   /** The title of each category a reference names, as that category shows itself. */
@@ -130,6 +142,57 @@ function recipe(facts: AgentPortraitFacts): Section {
   }
 }
 
+const UNREAD = text('现在读不出')
+const caution = (value: string): PortraitInline => ({ kind: 'caution', text: value })
+
+function standingIn(standing: AgentRules['asks'][number]['standing']): PortraitInline {
+  if (standing === undefined) return UNREAD
+  if (typeof standing === 'object') return caution(`不起作用：${standing.idle}`)
+  return text(standing === 'open' ? '你打开了，不问' : '关着，照旧问')
+}
+
+function checkIn(away: string | null | undefined, isSpare: boolean): PortraitInline {
+  if (away === undefined) return UNREAD
+  if (away === null) return text('动手前过它')
+  return caution(isSpare ? `用不上：${away}。它可缺，不挡开工` : `用不上：${away}。它不开工`)
+}
+
+function rules({ bounds, checks, asks }: AgentRules): readonly Section[] {
+  const row = (...cells: readonly (readonly PortraitInline[])[]) => ({ cells, detail: [] })
+  const rows = [
+    ...bounds.map(({ gate, allowed }) =>
+      row(
+        [text('最多做到')],
+        [text(gate)],
+        [text(allowed.length === 0 ? '不允许' : allowed.join('、'))],
+      ),
+    ),
+    ...checks.map(({ reference, away }) =>
+      row([text('检查')], [link(reference)], [checkIn(away, reference.optional === true)]),
+    ),
+    ...asks.map(({ gate, target, standing }) =>
+      row(
+        [text('想不用问')],
+        [text(gate), ...(target === undefined ? [] : [{ kind: 'code', text: target } as const])],
+        [standingIn(standing)],
+      ),
+    ),
+  ]
+  if (rows.length === 0) return []
+  const sentOut = '它派出去的活也带着「最多做到」和能拦下动作的检查。'
+  const isHeld = bounds.length + checks.length > 0
+  return [
+    {
+      id: 'rules',
+      title: '它带来的规矩',
+      blocks: [
+        { kind: 'rows', columns: ['规矩', '哪一样', '现在'], rows },
+        ...(isHeld ? [{ kind: 'note', text: sentOut } as const] : []),
+      ],
+    },
+  ]
+}
+
 const declared = (texts: AgentTexts) =>
   texts.tools.reduce((sum, tool) => sum + sizeOf(tool.declaration ?? []), 0)
 
@@ -196,6 +259,7 @@ export function drawAgentPortrait(facts: AgentPortraitFacts): PortraitDraft {
     sections: [
       round(definition, texts),
       recipe(facts),
+      ...(facts.rules === undefined ? [] : rules(facts.rules)),
       {
         id: 'seen',
         title: '别的智能体怎样看到它',

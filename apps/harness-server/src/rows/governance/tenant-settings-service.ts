@@ -23,6 +23,7 @@ import { createSettingsGuard, type CardsReader } from '../authorization/settings
 import { actingAdmit, createActingSettings, type ActingSettings } from './acting-settings.ts'
 import type { TenantGovernanceHost } from './tenant-host.ts'
 import { setValuesIn, type SetValues } from './tenant-settings-write.ts'
+import { withUnasked } from '../agent-adoptions/unasked.ts'
 import { createTenantSettingsPermissions } from './tenant-settings-permissions.ts'
 import { createSettingsRevisions, type SettingsRevisions } from './settings-revisions.ts'
 
@@ -82,8 +83,19 @@ class TenantSettingsImpl extends TenantSettingsService {
     revisions: SettingsRevisions,
   ) {
     super(ctx)
-    this.list = input => face.list(input)
-    this.describe = input => face.describe(input)
+    const named = withUnasked(ctx)
+    this.list = async input => {
+      const page = await face.list(input)
+      return page.kind === 'listed'
+        ? { ...page, items: await named(input.tenant, page.items) }
+        : page
+    }
+    this.describe = async input => {
+      const read = await face.describe(input)
+      if (read.kind !== 'described') return read
+      const [item = read.item] = await named(input.tenant, [read.item])
+      return { ...read, item }
+    }
     this.set = input => noted(revisions, input.tenant, face.set(input))
     this.clear = input => noted(revisions, input.tenant, face.clear(input))
     this.changes = (tenantRef, listener) => revisions.changes(tenantRef, listener)

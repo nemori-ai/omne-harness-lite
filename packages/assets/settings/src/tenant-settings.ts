@@ -100,7 +100,10 @@ export type SettingView = Readonly<{
         retired?: SettingRetired
       }>
     | (Readonly<{ kind: 'permission' }> &
-        Omit<PermissionItemView, 'title' | 'purpose' | 'appliesAt'>)
+        Omit<PermissionItemView, 'title' | 'purpose' | 'appliesAt'> &
+        Readonly<{
+          unasked?: readonly Readonly<{ by: string; target?: string }>[]
+        }>)
     | Readonly<{ kind: 'secret'; own: SecretState; official: SecretState; editable: Editable }>
   )
 

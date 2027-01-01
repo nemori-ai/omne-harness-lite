@@ -9,7 +9,7 @@ import type { Superior } from '../tenant-assets/lineage.ts'
 
 type Gate = Readonly<{ scope: PermissionScope; definition: PermissionDefinition }>
 
-const OWN = 'agent-definition'
+export const OWN_CONSTRAINT = 'agent-definition'
 
 /** What a definition bounds at this gate; one that names a value the gate has not cannot be held to. */
 function boundBy(
@@ -18,7 +18,7 @@ function boundBy(
   { permissionBounds }: Pick<AgentDefinition, 'permissionBounds'>,
   { scope, definition }: Gate,
 ): PermissionConstraint {
-  const sourceRef = canonicalDigest({ owner: OWN, adoption })
+  const sourceRef = canonicalDigest({ owner: OWN_CONSTRAINT, adoption })
   const bound = permissionBounds?.find(
     candidate =>
       candidate.capabilityId === definition.capabilityId &&
@@ -48,13 +48,13 @@ export async function readAgentPermissionConstraint<P>(
 ): Promise<PermissionConstraint> {
   const adoption = structuredClone(input.resolution.adoption)
   const gate = structuredClone({ scope: input.scope, definition: input.definition })
-  const sourceRef = canonicalDigest({ owner: OWN, adoption })
-  const unavailable = { id: OWN, kind: 'unavailable', sourceRef } as const
+  const sourceRef = canonicalDigest({ owner: OWN_CONSTRAINT, adoption })
+  const unavailable = { id: OWN_CONSTRAINT, kind: 'unavailable', sourceRef } as const
   try {
     const resolved = await input.adoptions.resolve({ ...input.resolution, adoption })
     return 'failure' in resolved
       ? unavailable
-      : boundBy(OWN, adoption, resolved.ok.definition, gate)
+      : boundBy(OWN_CONSTRAINT, adoption, resolved.ok.definition, gate)
   } catch {
     return unavailable
   }
@@ -66,8 +66,10 @@ export function superiorConstraints(
   gate: Gate,
 ): readonly PermissionConstraint[] {
   if (superiors === undefined)
-    return [{ id: `${OWN}/above`, kind: 'unavailable', sourceRef: `${OWN}/above` }]
+    return [
+      { id: `${OWN_CONSTRAINT}/above`, kind: 'unavailable', sourceRef: `${OWN_CONSTRAINT}/above` },
+    ]
   return superiors.map(({ adoption, definition }, level) =>
-    boundBy(`${OWN}/above/${level + 1}`, adoption, definition, gate),
+    boundBy(`${OWN_CONSTRAINT}/above/${level + 1}`, adoption, definition, gate),
   )
 }

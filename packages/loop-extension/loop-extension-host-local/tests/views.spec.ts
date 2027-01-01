@@ -125,7 +125,7 @@ describe('an extension by its name', () => {
     expect((await named(leave(true), registered('plugin:packer'))).kind).toBe('usable')
     expect(await named(leave(false), registered('plugin:packer'))).toEqual({
       kind: 'unusable',
-      reason: expect.stringMatching(/page of the plugin/u),
+      why: 'plugin-not-let',
     })
     expect((await named(leave(false))).kind, 'code of the system').toBe('usable')
   })

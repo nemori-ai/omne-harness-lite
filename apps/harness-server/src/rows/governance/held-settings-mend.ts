@@ -68,10 +68,7 @@ async function heldAt(
   return found
 }
 
-/**
- * Reads the settings of a tenant, and where a new version of an asset declares other items than the one its stored values
- * are of, first brings those values onto it. Without that one such asset makes every reading it is part of fail.
- */
+/** Brings the stored values of an asset onto the items its version in force declares before it reads: one left behind makes every reading it is part of fail. */
 export function mendingRead(
   input: HeldSettingsMendInput,
   read: (request: SettingsViewRequest) => Promise<SettingsBasis | SettingsFailure>,
