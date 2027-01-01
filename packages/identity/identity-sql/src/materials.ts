@@ -20,6 +20,7 @@ import {
   IDENTITY_PARTICIPANT,
   IDENTITY_TABLES,
   MIGRATION,
+  OUTSIDE_TABLES,
   PREFERENCE_TABLES,
   PROTOCOL,
 } from './worker/schema.ts'
@@ -67,6 +68,7 @@ const governanceRef = Object.freeze({
 
 const standingRef = Object.freeze({ owner: 'identity', id: '003-standing' })
 const preferenceRef = Object.freeze({ owner: 'identity', id: '004-preference' })
+const outsideRef = Object.freeze({ owner: 'identity', id: '005-outside-accounts' })
 const OWNED_TABLES: readonly string[] = Object.freeze([
   ...IDENTITY_TABLES,
   ...GOVERNANCE_TABLES,
@@ -122,6 +124,14 @@ const READ_HANDLERS: readonly Handler[] = [
     migrations: [migrationRef, governanceRef, preferenceRef],
     ...LIST,
   },
+  {
+    handler: HANDLERS.outside,
+    file: 'read-outside-accounts',
+    tables: ['id_bound_account', 'id_credential', 'id_login', 'id_login_revocation'],
+    migrations: [migrationRef, governanceRef, outsideRef],
+    maxRowsRead: 80,
+    maxOutputBytes: 1 << 16,
+  },
 ]
 
 export type IdentitySqlMaterials = Readonly<{
@@ -139,6 +149,7 @@ export function identitySqlMaterials(): IdentitySqlMaterials {
   const governanceMigration = module('migration-governance')
   const standingMigration = module('migration-standing')
   const preferenceMigration = module('migration-preference')
+  const outsideMigration = module('migration-outside-accounts')
   materials = {
     participants: [
       {
@@ -146,7 +157,7 @@ export function identitySqlMaterials(): IdentitySqlMaterials {
         protocol: PROTOCOL,
         moduleUrl: participant.moduleUrl,
         codeDigest: participant.digest,
-        ownedTables: OWNED_TABLES,
+        ownedTables: [...OWNED_TABLES, ...OUTSIDE_TABLES],
         readTables: [],
         requiresFacts: [],
         providesFacts: [],
@@ -173,6 +184,12 @@ export function identitySqlMaterials(): IdentitySqlMaterials {
         moduleUrl: preferenceMigration.moduleUrl,
         checksum: preferenceMigration.digest,
         requires: [standingRef],
+      },
+      {
+        ...outsideRef,
+        moduleUrl: outsideMigration.moduleUrl,
+        checksum: outsideMigration.digest,
+        requires: [preferenceRef],
       },
     ],
     readHandlers: READ_HANDLERS.map(item => {

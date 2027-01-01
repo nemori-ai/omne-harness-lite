@@ -2,13 +2,14 @@ import { defineAccessPlugin } from '@omne-harness/access-cordis-contract/cordis'
 import {
   identityGovernanceKey,
   identityOperationsKey,
+  outsideAccountsKey,
   PrincipalStandingService,
   principalVerifierKey,
   tenantStandingKey,
 } from '@omne-harness/identity/cordis'
 import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/identity'
 import { identityProtocol } from '@omne-harness/identity-protocol'
-import { createIdentityOperations } from './operations.ts'
+import { createIdentityOperations } from './handlers.ts'
 import { principalStandingOf } from './principal-standing.ts'
 
 export const identityAccessPlugin = defineAccessPlugin({
@@ -18,6 +19,7 @@ export const identityAccessPlugin = defineAccessPlugin({
     operations: createIdentityOperations({
       operations: () => provide(identityOperationsKey),
       governance: () => provide(identityGovernanceKey),
+      outside: () => provide(outsideAccountsKey),
     }),
     observations: {},
   }),

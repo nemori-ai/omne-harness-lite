@@ -72,10 +72,7 @@ it('refuses a configuration whose granularity is not shorter than the idle perio
     kind: 'invalid',
     problems: [{ field: 'accessRefreshGranularity', rule: 'must be shorter than idlePeriod' }],
   })
-  const { accessRefreshGranularity: _omitted, ...missing } = IDENTITY_SQL_DEFAULT_CONFIG as Record<
-    string,
-    string
-  >
+  const { accessRefreshGranularity: _omitted, ...missing } = IDENTITY_SQL_DEFAULT_CONFIG
   expect(parseIdentitySqlConfig(missing)).toEqual({
     kind: 'invalid',
     problems: [{ field: 'accessRefreshGranularity', rule: 'must be PT<seconds>S text' }],

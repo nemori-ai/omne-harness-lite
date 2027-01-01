@@ -28,6 +28,7 @@ export const accountOf = ({ account, platform, standing }: AccountView): ImAccou
   faults: standing?.faults ?? [],
   name: standing?.name ?? null,
   since: standing?.since ?? null,
+  ...(standing?.boundAs == null ? {} : { boundAs: standing.boundAs }),
 })
 
 export const messagesOf = ({ history }: ReadBack): readonly ImMessageView[] =>

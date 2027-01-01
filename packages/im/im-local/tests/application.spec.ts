@@ -1,3 +1,4 @@
+import type { Press } from '@omne-harness/im-contract'
 import { describe, expect, it } from 'vitest'
 import { ACCOUNT, createWorld, settled, TENANT } from './world.ts'
 
@@ -203,6 +204,57 @@ describe('an account', () => {
     world.state.readable = true
     await world.passes(60_000)
     expect(await standing(application)).toEqual(['slack: linked'])
+  })
+
+  it('answers a code in private, once, and knows who sent it by the platform and its workspace', async () => {
+    const world = createWorld()
+    const self = { id: 'bot', name: '助理', bot: 'b', team: 'T1' }
+    world.state.checked = { kind: 'ready', self }
+    const { application } = await world.holds([ACCOUNT])
+    await world.hears('ACDE3467', { id: 'm1' })
+    await world.hears('ACDE3467', { id: 'm1' })
+    await settled()
+    expect(world.state.bound).toEqual([{ platform: 'slack/T1', account: 'li' }])
+    expect(world.state.sends).toEqual(['绑上了。'])
+    const read = await application.accounts.list(TENANT)
+    expect(read).toMatchObject({ value: [{ standing: { boundAs: 'slack/T1' } }] })
+  })
+
+  it('opens the desk of the person where they can be known, hands it what is pressed, and closes it with the account', async () => {
+    const world = createWorld()
+    const self = { id: 'bot', name: '助理', bot: 'b', team: 'T1' }
+    world.state.checked = { kind: 'ready', self }
+    world.state.asked = ['D1:7']
+    await world.holds([ACCOUNT])
+    expect(world.state.desks).toMatchObject([{ boundAs: 'slack/T1', use: { account: 'slack' } }])
+    const [link] = world.links
+    const press = { from: 'li', place: { id: 'D1', kind: 'private' }, on: 'D1:7', value: 'k:1' }
+    await link?.pressed(press as Press)
+    expect(world.state.presses).toEqual([press])
+    expect(await link?.goingOn()).toEqual([{ place: null, topic: null, sent: ['D1:7'] }])
+    await world.changes([])
+    await settled()
+    expect(world.state.desks).toEqual([])
+  })
+
+  it('takes nobody for the person on a platform a tenant brought, or on the account of the person', async () => {
+    for (const how of ['tenant', 'person'] as const) {
+      const world = createWorld()
+      const { provider } = world.state
+      if (how === 'tenant') world.state.ofDeployment = false
+      else world.state.provider = { ...provider, about: { ...provider.about, speaksAs: 'person' } }
+      const { application } = await world.holds([ACCOUNT])
+      await world.hears('ACDE3467')
+      await settled()
+      expect(world.state.bound).toEqual([])
+      expect(world.state.sends).toEqual([])
+      expect(world.state.desks).toEqual([])
+      const [link] = world.links
+      await link?.pressed({} as Press)
+      expect(world.state.presses).toEqual([])
+      const read = await application.accounts.list(TENANT)
+      expect(read).toMatchObject({ value: [{ standing: { boundAs: null } }] })
+    }
   })
 
   it('that is taken away still has what was heard on it handed over', async () => {

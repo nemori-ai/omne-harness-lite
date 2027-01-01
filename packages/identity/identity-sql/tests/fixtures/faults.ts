@@ -4,6 +4,7 @@ import type { RecordStore, RecordStoreFaults } from '@omne-harness/identity/test
 const ISSUE_BASIS = 'identity.issue-basis'
 const LOGIN_BY_PROOF = 'identity.login-by-proof'
 const GOVERNANCE = 'identity.governance'
+const OUTSIDE = 'identity.outside-accounts'
 
 const COMMIT_STORES: Readonly<Record<string, readonly RecordStore[]>> = {
   'identity.register-and-activate': ['accounts'],
@@ -15,6 +16,7 @@ const COMMIT_STORES: Readonly<Record<string, readonly RecordStore[]>> = {
   'identity.switch-current-tenant': ['logins', 'organizations'],
   'identity.revoke-login': ['logins'],
   'identity.report-business-access': ['logins'],
+  'identity.complete-binding': ['accounts'],
 }
 
 const QUERY_STORES: Readonly<Record<string, readonly RecordStore[]>> = {
@@ -40,7 +42,7 @@ function readStores(handler: string, input: JsonValue): readonly RecordStore[] {
   if (handler === ISSUE_BASIS) return ['accounts', 'logins']
   if (handler === LOGIN_BY_PROOF) return ['logins']
   if (handler === GOVERNANCE) return QUERY_STORES[queryOf(input)] ?? []
-  return []
+  return handler === OUTSIDE ? ['accounts'] : []
 }
 
 function firstDown(faults: RecordStoreFaults, stores: readonly RecordStore[]): string | undefined {

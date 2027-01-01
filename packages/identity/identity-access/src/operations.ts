@@ -4,6 +4,7 @@ import type {
   IdentityOperations,
   InvitationTerminal,
   MemberInvitation,
+  OutsideAccounts,
 } from '@omne-harness/identity'
 import type { IdentityProtocol } from '@omne-harness/identity-protocol'
 import { parseDuration } from '@omne-harness/utc-instant'
@@ -14,6 +15,7 @@ import { withPreferences } from './preferences.ts'
 export type IdentityServices = Readonly<{
   operations: () => IdentityOperations | undefined
   governance: () => IdentityGovernance | undefined
+  outside: () => OutsideAccounts | undefined
 }>
 
 export type IdentityOperationHandlers = AccessContribution<IdentityProtocol>['operations']
@@ -65,7 +67,7 @@ type DispositionMethod =
   | 'withdrawMemberInvitation'
 
 function disposition<S extends InvitationTerminal>(
-  services: IdentityServices,
+  services: GovernedServices,
   method: DispositionMethod,
   state: S,
 ) {
@@ -96,7 +98,13 @@ function disposition<S extends InvitationTerminal>(
   }
 }
 
-export function createIdentityOperations(services: IdentityServices): IdentityOperationHandlers {
+type GovernedServices = Omit<IdentityServices, 'outside'>
+export type OutsideOperation =
+  | 'begin-account-binding'
+  | 'list-bound-accounts'
+  | 'remove-account-binding'
+type GovernedHandlers = Omit<IdentityOperationHandlers, OutsideOperation>
+export function governedOperations(services: GovernedServices): GovernedHandlers {
   const governed = async <A>(
     work: (governance: IdentityGovernance) => Promise<A>,
   ): Promise<A | typeof UNAVAILABLE> => {

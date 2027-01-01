@@ -128,6 +128,7 @@ describe('materials (acceptance 4)', () => {
       ['002-governance', ['001-identity']],
       ['003-standing', ['002-governance']],
       ['004-preference', ['003-standing']],
+      ['005-outside-accounts', ['004-preference']],
     ])
     const governance = catalog.readHandlers.find(item => item.handler === 'identity.governance')
     expect(governance?.maxOutputBytes).toBe(1048576)

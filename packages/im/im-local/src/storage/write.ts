@@ -1,5 +1,5 @@
 import type { Exchange } from '@omne-harness/im-contract'
-import type { Sending, Word, WriteCommand, WriteResult } from '@omne-harness/im'
+import type { Sending, ShownCard, Word, WriteCommand, WriteResult } from '@omne-harness/im'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 
 /** One statement at a time, inside one transaction. */
@@ -83,6 +83,12 @@ function putAccount(port: SqlPort, { id, note }: NonNullable<WriteCommand['accou
     ])
 }
 
+const putCard = (port: SqlPort, card: ShownCard): void =>
+  void port.execute(
+    'INSERT OR REPLACE INTO im_card (mark, account, card, message, state, at, shown) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [card.mark, card.account, card.card, card.message, card.state, card.at, JSON.stringify(card)],
+  )
+
 /** The one write. All of a command is put, or nothing is and it says why. */
 export function applied(port: SqlPort, command: WriteCommand): WriteResult {
   const barred = standing(port, command)
@@ -104,6 +110,7 @@ export function applied(port: SqlPort, command: WriteCommand): WriteResult {
     )
   if (sending !== undefined) putSending(port, sending)
   if (account !== undefined) putAccount(port, account)
+  if (command.card !== undefined) putCard(port, command.card)
   for (const owed of command.owes ?? [])
     port.execute('INSERT OR IGNORE INTO im_owed (id, owed) VALUES (?, ?)', [
       owed.id,
@@ -121,5 +128,6 @@ export function forgotten(port: SqlPort, before: string): number {
   port.execute("DELETE FROM im_sending WHERE due IS NULL AND json_extract(sending, '$.at') < ?", [
     before,
   ])
+  port.execute("DELETE FROM im_card WHERE state = 'ended' AND at < ?", [before])
   return count
 }
