@@ -7,6 +7,7 @@ import { converterCategoryPlugin } from '@omne-harness/media-adapters/cordis'
 import { mediaEnginesPlugin } from '@omne-harness/media-cordis-contract/cordis'
 import { document, paragraph } from '@omne-harness/office-files/testing'
 import { officeFiles } from '@omne-harness/office-files-plugin/cordis'
+import { systemTime } from '@omne-harness/time-source'
 import { toolFileComparersPlugin } from '@omne-harness/tool-cordis-contract/cordis'
 import { expect, it } from 'vitest'
 
@@ -19,7 +20,7 @@ async function standing(config: unknown = {}) {
   await ctx.plugin(converterCategoryPlugin)
   await ctx.plugin(mediaEnginesPlugin, { scopeOf: () => deployment })
   await ctx.plugin(toolFileComparersPlugin)
-  const fiber = ctx.plugin(officeFiles.plugin, config)
+  const fiber = ctx.plugin(officeFiles({ time: systemTime }).plugin, config)
   await fiber
   const placed = () =>
     (ctx.get('dynamis') as DynamisService)

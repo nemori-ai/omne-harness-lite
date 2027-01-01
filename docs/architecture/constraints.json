@@ -608,6 +608,94 @@
       "source": "packages/tool/SPEC.md"
     },
     {
+      "id": "packages/context/agent-context",
+      "paths": ["packages/context/agent-context/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/context-compaction",
+      "paths": ["packages/context/context-compaction/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/request-context",
+      "paths": ["packages/context/request-context/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/request-context-contract",
+      "paths": ["packages/context/request-context-contract/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/request-context-cordis",
+      "paths": ["packages/context/request-context-cordis/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/request-context-cordis-contract",
+      "paths": ["packages/context/request-context-cordis-contract/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/runtime-context",
+      "paths": ["packages/context/runtime-context/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/runtime-context-contract",
+      "paths": ["packages/context/runtime-context-contract/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/runtime-context-cordis",
+      "paths": ["packages/context/runtime-context-cordis/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/runtime-context-cordis-contract",
+      "paths": ["packages/context/runtime-context-cordis-contract/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/static-scope-holder",
+      "paths": ["packages/context/static-scope-holder/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
       "id": "packages/assets/permissions",
       "paths": ["packages/assets/permissions/src/**"],
       "layer": "unknown",
@@ -2343,7 +2431,18 @@
         "packages/tool/tool-contract",
         "packages/tool/tool-cordis-contract",
         "packages/tool/tool-protocol",
-        "packages/tool/tool-ui"
+        "packages/tool/tool-ui",
+        "packages/context/agent-context",
+        "packages/context/context-compaction",
+        "packages/context/request-context",
+        "packages/context/request-context-contract",
+        "packages/context/request-context-cordis",
+        "packages/context/request-context-cordis-contract",
+        "packages/context/runtime-context",
+        "packages/context/runtime-context-contract",
+        "packages/context/runtime-context-cordis",
+        "packages/context/runtime-context-cordis-contract",
+        "packages/context/static-scope-holder"
       ],
       "to": [
         "packages/notification/notification",

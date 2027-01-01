@@ -1,3 +1,4 @@
+import type { TimeSource } from '@omne-harness/time-source'
 import type {
   FileComparer,
   FileComparers,
@@ -15,6 +16,7 @@ export type FileComparersSource = Readonly<{
   concurrent: number
   waitMs: number
   timeMs: number
+  time: Pick<TimeSource, 'after'>
 }>
 
 const STOPPED = 'the call was stopped'
@@ -22,7 +24,7 @@ const TAKEN_AWAY = 'what compares such files was taken away'
 const unmade = (why: string): FileComparison => ({ kind: 'not-compared', why })
 
 /** A turn for each comparison, or undefined when none is free in time or the call is stopped. */
-function turnsOf({ concurrent, waitMs }: FileComparersSource) {
+function turnsOf({ concurrent, waitMs, time }: FileComparersSource) {
   const waiting: (() => void)[] = []
   let running = 0
   const leave = (): void => {
@@ -38,7 +40,7 @@ function turnsOf({ concurrent, waitMs }: FileComparersSource) {
     }
     return new Promise(resolve => {
       const settle = (taken: (() => void) | undefined): void => {
-        clearTimeout(timer)
+        cancel()
         signal.removeEventListener('abort', onGivenUp)
         resolve(taken)
       }
@@ -47,7 +49,7 @@ function turnsOf({ concurrent, waitMs }: FileComparersSource) {
         waiting.splice(waiting.indexOf(turn), 1)
         settle(undefined)
       }
-      const timer = setTimeout(onGivenUp, waitMs)
+      const cancel = time.after(waitMs, onGivenUp)
       signal.addEventListener('abort', onGivenUp)
       waiting.push(turn)
     })
@@ -83,10 +85,11 @@ export function createFileComparers(source: FileComparersSource): FileComparers 
               input.signal.aborted ? STOPPED : 'too many files are compared at this moment',
             )
           const lent = source.lend(extension)
+          const late = new AbortController()
+          const cancel = source.time.after(source.timeMs, () => late.abort())
           try {
             if (lent === null) return unmade(TAKEN_AWAY)
-            const late = AbortSignal.timeout(source.timeMs)
-            const signal = AbortSignal.any([input.signal, lent.withdrawn, late])
+            const signal = AbortSignal.any([input.signal, lent.withdrawn, late.signal])
             return await until(lent.comparer.compare({ ...input, signal }), signal, () =>
               unmade(
                 input.signal.aborted
@@ -97,6 +100,7 @@ export function createFileComparers(source: FileComparersSource): FileComparers 
               ),
             )
           } finally {
+            cancel()
             lent?.release()
             leave()
           }

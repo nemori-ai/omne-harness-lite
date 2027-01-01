@@ -5,6 +5,7 @@ import type {
   EngineParameters,
 } from '@omne-harness/media-contract'
 import type { Compared, CompareInput, ReadLimits } from '@omne-harness/office-files'
+import type { TimeSource } from '@omne-harness/time-source'
 import type { ReadAnswer, ReadJob } from './reading-thread.ts'
 import { createReadingThreads, type Ended, type ThreadLimits } from './threads.ts'
 
@@ -68,8 +69,9 @@ async function wholeOf(parts: AsyncIterable<Uint8Array>, size: number): Promise<
 /** What a Word, Excel or PowerPoint file says, each line with its place, and what of it is not told. */
 export function createOfficeTextEngine(
   limits: OfficeTextLimits,
+  time: Pick<TimeSource, 'after'>,
 ): Readonly<{ engine: ConverterEngine; threads(): number; close(): Promise<void> }> {
-  const threads = createReadingThreads(limits)
+  const threads = createReadingThreads(limits, time)
   const { entries, expandedBytes, saidCharacters } = limits
   const read = async (bytes: Uint8Array, as: ReadJob['as'], signal: AbortSignal) =>
     outputOf(
@@ -91,13 +93,16 @@ export function createOfficeTextEngine(
 }
 
 /** Tells what became of a file against the one it was made from, off the event loop. */
-export function createOfficeComparer(limits: ReadLimits & ThreadLimits): Readonly<{
+export function createOfficeComparer(
+  limits: ReadLimits & ThreadLimits,
+  time: Pick<TimeSource, 'after'>,
+): Readonly<{
   compare(input: CompareInput, signal: AbortSignal): Promise<Compared | 'failed'>
   threads(): number
   close(): Promise<void>
 }> {
   const { entries, expandedBytes, saidCharacters } = limits
-  const threads = createReadingThreads(limits)
+  const threads = createReadingThreads(limits, time)
   return {
     async compare(input, signal) {
       const job = { input, limits: { entries, expandedBytes, saidCharacters } }

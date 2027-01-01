@@ -1,9 +1,11 @@
 import type { Ask, Book, Head, Item } from '@omne-harness/long-run-contract'
 
-/** `rolled-back`: nothing was written. `unknown`: written or not, nobody can tell. */
+export type NotWritten = Readonly<{ kind: 'rolled-back'; said?: string; lasting?: boolean }>
+/** `unknown`: written or not, nobody can tell. `lasting`: the store would refuse the same write again. */
 export type StoreAnswer<T> =
   | Readonly<{ kind: 'committed'; value: T }>
-  | Readonly<{ kind: 'rolled-back' | 'unknown' }>
+  | NotWritten
+  | Readonly<{ kind: 'unknown' }>
 export type StoreRead<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind: 'unavailable' }>
 
 export type Answered = Readonly<Record<string, unknown>>

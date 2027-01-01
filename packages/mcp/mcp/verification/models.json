@@ -288,6 +288,30 @@
       "model": "models/Events.tla",
       "config": "models/events-bad-reopen-withdrawn.cfg",
       "expected": "P_WithdrawnTakesNoMore"
+    },
+    {
+      "name": "events-bad-reopen-ended",
+      "model": "models/Events.tla",
+      "config": "models/events-bad-reopen-ended.cfg",
+      "expected": "P_EndedTakesNoMore"
+    },
+    {
+      "name": "events-bad-drop-ended",
+      "model": "models/Events.tla",
+      "config": "models/events-bad-drop-ended.cfg",
+      "expected": "temporal"
+    },
+    {
+      "name": "events-bad-end-any",
+      "model": "models/Events.tla",
+      "config": "models/events-bad-end-any.cfg",
+      "expected": "P_OnlyRuledIsTerminated"
+    },
+    {
+      "name": "events-bad-stop-on-gone",
+      "model": "models/Events.tla",
+      "config": "models/events-bad-stop-on-gone.cfg",
+      "expected": "P_AttendedIsReceived"
     }
   ]
 }

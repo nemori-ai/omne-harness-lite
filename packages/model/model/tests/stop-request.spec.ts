@@ -56,3 +56,20 @@ it('leaves a call that asked to end alone until its deadline passes', async () =
   expect(ask.cancelJob).not.toHaveBeenCalled()
   expect(ask.recordPropagation).not.toHaveBeenCalled()
 })
+
+it('asks the upstream once for one job, and still records what came of it when the record did not stand', async () => {
+  const ask = asker()
+  ask.recordPropagation.mockResolvedValueOnce({ failure: { kind: 'unavailable' } } as never)
+  const job = entry()
+  const state = { control: requested('cancel'), revision }
+  expect(await ask.askStop(job, state, input, signal, false)).toEqual({
+    failure: { kind: 'unavailable' },
+  })
+  expect(await ask.askStop(job, state, input, signal, false)).toEqual({ ok: undefined })
+  expect(ask.cancelJob).toHaveBeenCalledTimes(1)
+  expect(ask.recordPropagation).toHaveBeenCalledTimes(2)
+  expect(ask.recordPropagation).toHaveBeenLastCalledWith(
+    expect.objectContaining({ expected: revision, propagation: 'sent' }),
+  )
+  expect(ask.refresh).toHaveBeenCalledTimes(1)
+})

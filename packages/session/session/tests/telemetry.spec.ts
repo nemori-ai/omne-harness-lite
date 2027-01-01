@@ -318,6 +318,67 @@ describe('the diagnostic event', () => {
     expect(known.binding.attempt).toBeUndefined()
   })
 
+  const factsOf = (failure: SessionDiagnostic['failure']) => {
+    const { capture, telemetry } = facade()
+    telemetry.diagnose({
+      ...diagnostic,
+      reason: 'retries-exhausted',
+      detail: JSON.stringify(failure),
+      ...(failure !== undefined && { failure }),
+    })
+    const [record] = capture.records()
+    if (record?.kind !== 'event') throw new Error('shape')
+    const { owner: _owner, step: _step, reason: _reason, ...facts } = record.fields
+    return facts
+  }
+
+  it('a failed advance names the kind of the failure, who could not answer and the path of the field', () => {
+    expect(
+      factsOf({
+        kind: 'unavailable',
+        owner: 'session-history',
+        diagnostic: 'history.executions.exec_1: required original material is missing',
+      }),
+    ).toEqual({
+      failure: 'unavailable',
+      failureOwner: 'session-history',
+      failureField: 'history.executions.*',
+    })
+    expect(
+      factsOf({
+        kind: 'unavailable',
+        diagnostic: 'agent-host: history.batches: required original material is missing',
+      }),
+    ).toEqual({ failure: 'unavailable', failureField: 'history.batches' })
+    expect(
+      factsOf({ kind: 'invalid', field: 'value.message.blocks[3]', reason: 'not text' }),
+    ).toEqual({ failure: 'invalid', failureField: 'value.message.blocks' })
+    expect(factsOf({ kind: 'busy' })).toEqual({ failure: 'busy' })
+  })
+
+  it.each([
+    ['a word of the user', 'the launch codename is Bluebird'],
+    ['a file path', '/Users/someone/secret-plan/input.txt'],
+    ['a credential', 'sk-live-4242424242424242'],
+    ['a one-word name', 'Bluebird'],
+  ])('%s in a failure never goes out', (_what, secret) => {
+    const failures: readonly NonNullable<SessionDiagnostic['failure']>[] = [
+      { kind: 'unavailable', owner: secret, diagnostic: secret },
+      { kind: 'unavailable', owner: 'session', diagnostic: `history.${secret}: ${secret}` },
+      { kind: 'quarantined', diagnostic: `${secret}: history: ${secret}` },
+      { kind: 'invalid', field: secret, reason: secret },
+      { kind: 'invalid', field: `loop.${secret}[${secret}]`, reason: secret },
+      { kind: 'refused', failure: 'invalid', field: `input.${secret}`, reason: secret },
+      { kind: 'denied', action: secret },
+      { kind: secret as 'denied', action: secret },
+    ]
+    for (const failure of failures) {
+      const said = JSON.stringify(factsOf(failure))
+      for (const part of [secret, ...secret.split(/[ /.]/u).filter(word => word.length > 5)])
+        expect(said, failure.kind).not.toContain(part)
+    }
+  })
+
   it('a tenant that legal-identity did not mint is discarded through the port as invalid; the detail text never reaches the port', () => {
     const { capture, discards, telemetry } = facade()
     const unminted = { organization: 'org_x', account: 'acc_y' } as unknown as TenantId

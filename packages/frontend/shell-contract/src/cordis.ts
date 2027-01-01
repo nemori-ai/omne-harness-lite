@@ -110,7 +110,7 @@ import {
   entryOf,
   sameView,
   shellContracts,
-  viewOf,
+  viewsAskedSafely,
   type SlotView,
 } from './placement.ts'
 import {
@@ -253,11 +253,12 @@ export abstract class ShellService extends Service implements ShellSlots {
     | Readonly<{ registry: Registry; of: Map<string, StandingDrawing | undefined> }>
     | undefined
   private readonly asItStood = keptDrawings()
+  private readonly viewOf = viewsAskedSafely(({ id }, thrown) => this.actionThrew(id, thrown))
 
   constructor(ctx: Context) {
     super(ctx, ShellService.provide)
     const { dynamis } = ctx
-    for (const slot of SLOT_NAMES) this.views.set(slot, viewOf(dynamis.registry(), slot))
+    for (const slot of SLOT_NAMES) this.views.set(slot, this.viewOf(dynamis.registry(), slot))
     dynamis.put([...CONTRACTS.map(contract => declare(contract)), ...shippedPhrases()])
     dynamis.put(
       Object.entries(shellGuestForms).map(([point, item]) =>
@@ -768,6 +769,10 @@ export abstract class ShellService extends Service implements ShellSlots {
     return (this.views.get(slot) as SlotView<K>).items
   }
 
+  protected actionThrew(id: string, thrown: unknown): void {
+    this.ctx.logger.warn(`shell: the action ${id} threw when asked: ${reasonOf(thrown)}`)
+  }
+
   conflicts(slot: SlotName): readonly SlotConflict[] {
     return (this.views.get(slot) as SlotView).conflicts
   }
@@ -864,7 +869,7 @@ export abstract class ShellService extends Service implements ShellSlots {
     const order = this.changes().layouts['shell.pages']
     const asker = lookScope(this.scope.get(), this.worn)
     const changed = SLOT_NAMES.filter(slot => {
-      const read = viewOf(registry, slot, asker)
+      const read = this.viewOf(registry, slot, asker)
       const fresh = slot === 'pages' ? { ...read, items: laidOut(read.items, order) } : read
       if (sameView(this.views.get(slot) as SlotView, fresh)) return false
       this.views.set(slot, fresh)

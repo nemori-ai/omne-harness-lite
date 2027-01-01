@@ -13,11 +13,11 @@ import { PageAskChoice } from './page-ask.tsx'
 import { choosePage, PAGE_ASK_NOTE } from './page-version.ts'
 import { shellFigureTold } from './parts.ts'
 import type { DeskTold } from './desk/stay.ts'
-import type { ShellState, ToldBoard, ToldPlace } from './state.ts'
+import { seatControl } from './seats.ts'
+import type { Said, ShellState, ToldBoard, ToldPlace } from './state.ts'
 
-/** How far the note stands past the figure's edge: the kit's bubble gap (`BESIDE.gap`, ink-bubble.tsx). */
+/** The kit's bubble at the figure (`BESIDE`, ink-bubble.tsx): how far past its edge the note stands, and how far above its middle the note's top is. */
 const NOTE_GAP = 2
-/** How far the note's top stands above the figure's middle: the kit's bubble level (`BESIDE.level`, ink-bubble.tsx). */
 const NOTE_LEVEL = 20
 const FEWEST_LINES = 2
 
@@ -75,26 +75,34 @@ function useRoom(sidebar: RefObject<HTMLElement | null>, telling: boolean): Room
 
 export type FigureAt = 'here' | 'desk' | 'away'
 
-export const toldPlace = (figure: FigureAt, homeOpen: boolean): ToldPlace | undefined =>
-  figure === 'desk' ? 'desk' : figure === 'here' && homeOpen ? 'home' : undefined
+export type Open = 'home' | 'back' | undefined
 
-type Choose = (page: string, subject?: string) => void
+export const toldPlace = (figure: FigureAt, open: Open): ToldPlace | undefined =>
+  figure === 'desk' ? 'desk' : figure === 'here' ? open : undefined
 
-function openTold(told: ToldBoard, choose: Choose): void {
+type Go = (page: string, subject?: string) => void
+
+function openTold(told: ToldBoard, go: Go): void {
   const toast = told.said()?.toast
   told.dismiss()
-  if (toast?.action !== undefined) choose(toast.action.page, toast.action.subject)
+  if (toast?.action !== undefined) go(toast.action.page, toast.action.subject)
 }
 
-export function deskTold(told: ToldBoard, choose: Choose): DeskTold {
+const tellingAt = (place: ToldPlace, said: Said | undefined): Told | null =>
+  said?.at === place ? { id: said.key, text: toldText(said.toast) } : null
+
+const ToldStatus = (props: { said: Said | undefined }) => (
+  <span className="sr-only" role="status">
+    {props.said === undefined ? '' : toldText(props.said.toast)}
+  </span>
+)
+
+export function deskTold(told: ToldBoard, go: Go): DeskTold {
   return {
-    said: () => {
-      const said = told.said()
-      return said?.at === 'desk' ? { id: said.key, text: toldText(said.toast) } : null
-    },
+    said: () => tellingAt('desk', told.said()),
     subscribe: listener => told.subscribe(listener),
     open: () => {
-      if (told.said()?.at === 'desk') openTold(told, choose)
+      if (told.said()?.at === 'desk') openTold(told, go)
     },
   }
 }
@@ -111,13 +119,11 @@ export function ToldAtHome(props: { state: ShellState; sidebar: RefObject<HTMLEl
       current: { getBoundingClientRect: () => at()?.getBoundingClientRect() ?? new DOMRect() },
     }
   }, [props.sidebar])
-  const home = said?.at === 'home' ? said : undefined
-  const room = useRoom(props.sidebar, home !== undefined)
-  const telling: Told | null =
-    home === undefined ? null : { id: home.key, text: toldText(home.toast) }
+  const telling = tellingAt('home', said)
+  const room = useRoom(props.sidebar, telling !== null)
   const open = (): void => {
     if (told.said()?.toast.id === PAGE_ASK_NOTE && ask !== undefined) return setAsking(true)
-    openTold(told, (page, subject) => props.state.page.choose(page, subject))
+    openTold(told, props.state.outside.navigate)
   }
   const dismiss = (): void => {
     told.dismiss()
@@ -147,9 +153,7 @@ export function ToldAtHome(props: { state: ShellState; sidebar: RefObject<HTMLEl
           {...shellFigureTold.props}
         />
       </div>
-      <span className="sr-only" role="status">
-        {said === undefined ? '' : toldText(said.toast)}
-      </span>
+      <ToldStatus said={said?.at === 'back' ? undefined : said} />
       {ask === undefined ? null : (
         <PopoverContent side="right" align="start" onCloseAutoFocus={giveBack}>
           <PageAskChoice
@@ -160,5 +164,26 @@ export function ToldAtHome(props: { state: ShellState; sidebar: RefObject<HTMLEl
         </PopoverContent>
       )}
     </Popover>
+  )
+}
+
+/** The told note beside the figure on the back, wherever its seat is there. It stands over the floating items, so it is not inside the back; putting it away gives the focus to what the figure sits on. */
+export function ToldOnBack(props: { state: ShellState; back: RefObject<HTMLElement | null> }) {
+  const { told, outside } = props.state
+  const said = useSyncExternalStore(told.subscribe, told.said)
+  const dismiss = (): void => {
+    told.dismiss()
+    ;(seatControl() ?? props.back.current)?.focus({ preventScroll: true })
+  }
+  return (
+    <>
+      <ToldNote
+        said={tellingAt('back', said)}
+        onOpen={() => openTold(told, outside.navigate)}
+        onDismiss={dismiss}
+        {...shellFigureTold.props}
+      />
+      <ToldStatus said={said?.at === 'back' ? said : undefined} />
+    </>
   )
 }

@@ -21,7 +21,7 @@ import type { AdmittedEndpoint } from './gate.ts'
 import { admitForUse, type UseGate } from './guard.ts'
 import { ask } from './port.ts'
 import { createDeliveries } from './delivery.ts'
-import { receive, type Ready } from './receiver.ts'
+import { receive, type Ready, type ReceiverNotes } from './receiver.ts'
 import { readAccountOf } from './settings.ts'
 import { ensureOptionsOf, type ConnectionTable, type Ensured } from './table.ts'
 import { tenantTextOf } from './text.ts'
@@ -32,8 +32,10 @@ type Receiver<P> = {
   connectBound: Millis | undefined
   readonly key: SubscriptionKey
   readonly stop: AbortController
-  /** The gate judged the endpoint withdrawn since this receiver began. */
+  /** The gate judged the endpoint withdrawn since this receiver began on its registration. */
   withdrawn: boolean
+  registration: Readonly<{ name: string | undefined }> | null
+  touched: boolean
 }
 
 export type Prepared<P> = Readonly<{
@@ -157,6 +159,20 @@ function markWithdrawn<P>(receivers: Iterable<Receiver<P>>, ...[tenant, holding]
       receiver.withdrawn = true
 }
 
+const notesOf = <P>(receiver: Receiver<P>): ReceiverNotes => ({
+  withdrawn: () => receiver.withdrawn,
+  standing({ registration: name }) {
+    const before = receiver.registration
+    if (before !== null && before.name !== name) receiver.withdrawn = false
+    receiver.registration = { name }
+  },
+  takeTouch() {
+    const { touched } = receiver
+    receiver.touched = false
+    return touched
+  },
+})
+
 /** Whether the tenant's events are this process's to receive: a consumer that cannot say is taken as saying no. */
 const receivesFor = (consumer: EventConsumer | undefined, tenant: SubscriptionKey['tenant']) =>
   consumer?.receives === undefined
@@ -244,6 +260,7 @@ export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P,
       running.access = prepared.access
       running.ref = ref
       running.connectBound = prepared.connectBound ?? running.connectBound
+      running.touched = true
       return Promise.resolve()
     }
     let started = (): void => undefined
@@ -257,6 +274,8 @@ export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P,
       key,
       stop: new AbortController(),
       withdrawn: false,
+      registration: null,
+      touched: false,
     }
     receivers.set(text, receiver)
     const deliver = () => nudge(prepared, key)
@@ -271,7 +290,7 @@ export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P,
       signal: receiver.stop.signal,
       fresh,
       ready: () => ready(receiver),
-      withdrawn: () => receiver.withdrawn,
+      notes: notesOf(receiver),
       changed: () => changes.changed(key.tenant, 'events'),
       deliver,
       started: () => started(),

@@ -1,5 +1,6 @@
 import type { FileComparer, FileComparison } from '@omne-harness/tool-contract/provider'
 import { createFileComparers, type FileComparersSource } from '@omne-harness/tool-host-local'
+import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it } from 'vitest'
 
 const SAME: FileComparison = { kind: 'same' }
@@ -9,6 +10,7 @@ function stand(over: Partial<FileComparersSource> = {}) {
   const withdrawal = new AbortController()
   const asked: { signal: AbortSignal; answer(given: FileComparison): void; fail(): void }[] = []
   const lent = { now: 0, gone: false }
+  const time = simulatedTime()
   const comparer: FileComparer = {
     extension: 'xlsx',
     maxBytes: 10,
@@ -27,7 +29,8 @@ function stand(over: Partial<FileComparersSource> = {}) {
     },
     concurrent: 1,
     waitMs: 10_000,
-    timeMs: 10_000,
+    timeMs: 20_000,
+    time: time.source,
     ...over,
   })
   const ask = (signal = new AbortController().signal) => {
@@ -36,7 +39,7 @@ function stand(over: Partial<FileComparersSource> = {}) {
     return borrowed.compare({ now: new Uint8Array(), isNew: false, meant: [], at: 0, signal })
   }
   const begun = (count: number) => expect.poll(() => asked.length).toBe(count)
-  return { comparers, asked, lent, withdrawal, ask, begun }
+  return { comparers, asked, lent, time, withdrawal, ask, begun }
 }
 
 describe('who compares a file about to be handed over', () => {
@@ -69,10 +72,12 @@ describe('who compares a file about to be handed over', () => {
   })
 
   it('does not compare one that gets no turn in time, and its turn goes to another', async () => {
-    const { ask, asked, begun } = stand({ waitMs: 20 })
+    const { ask, asked, begun, time } = stand()
     const first = ask()
     await begun(1)
-    expect(await ask()).toEqual({
+    const second = ask()
+    time.advance(10_000)
+    expect(await second).toEqual({
       kind: 'not-compared',
       why: 'too many files are compared at this moment',
     })
@@ -85,10 +90,13 @@ describe('who compares a file about to be handed over', () => {
   })
 
   it('does not wait for an answer longer than it may, and tells the comparer to stop', async () => {
-    const { ask, asked, lent } = stand({ timeMs: 20 })
-    expect(await ask()).toEqual({ kind: 'not-compared', why: 'it took too long' })
+    const { ask, asked, begun, lent, time } = stand()
+    const answer = ask()
+    await begun(1)
+    time.advance(20_000)
+    expect(await answer).toEqual({ kind: 'not-compared', why: 'it took too long' })
     expect(asked[0]!.signal.aborted).toBe(true)
-    expect(lent.now).toBe(0)
+    expect([lent.now, time.pending()]).toEqual([0, 0])
   })
 
   it('answers at once when the comparer is taken away, before its turn and in it', async () => {

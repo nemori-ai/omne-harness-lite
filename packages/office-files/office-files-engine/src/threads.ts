@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads'
+import type { Cancel, TimeSource } from '@omne-harness/time-source'
 import type { Compared } from '@omne-harness/office-files'
 import type { CompareJob, ReadAnswer, ReadJob } from './reading-thread.ts'
 
@@ -22,13 +23,16 @@ type TooLarge = Readonly<{ none: 'too-large' }>
 const isOutOfMemory = (error: NodeJS.ErrnoException) => error.code === 'ERR_WORKER_OUT_OF_MEMORY'
 
 /** Threads that read one file each. One that is late, no longer wanted or broken is ended, not waited for. */
-export function createReadingThreads({ timeMs, heapMegabytes, idleMs }: ThreadLimits) {
+export function createReadingThreads(
+  { timeMs, heapMegabytes, idleMs }: ThreadLimits,
+  time: Pick<TimeSource, 'after'>,
+) {
   const all = new Set<Worker>()
-  const resting = new Map<Worker, NodeJS.Timeout>()
+  const resting = new Map<Worker, Cancel>()
   let isClosed = false
 
   function end(worker: Worker): Promise<unknown> {
-    clearTimeout(resting.get(worker))
+    resting.get(worker)?.()
     resting.delete(worker)
     return worker.terminate().finally(() => all.delete(worker))
   }
@@ -44,15 +48,17 @@ export function createReadingThreads({ timeMs, heapMegabytes, idleMs }: ThreadLi
   function taken(): Worker {
     const [rested] = resting.keys()
     if (rested === undefined) return started()
-    clearTimeout(resting.get(rested))
+    resting.get(rested)?.()
     resting.delete(rested)
     return rested
   }
 
   function rest(worker: Worker): void {
     if (isClosed) return
-    const timer = setTimeout(() => void end(worker), idleMs)
-    resting.set(worker, timer.unref())
+    resting.set(
+      worker,
+      time.after(idleMs, () => void end(worker), { background: true }),
+    )
   }
 
   return {
@@ -77,7 +83,7 @@ export function createReadingThreads({ timeMs, heapMegabytes, idleMs }: ThreadLi
     const worker = taken()
     return new Promise(resolve => {
       const settle = (answer: A | TooLarge | Ended, isAlive = false): void => {
-        clearTimeout(timer)
+        cancel()
         signal.removeEventListener('abort', onAbort)
         worker.off('message', onAnswer)
         worker.off('error', onError)
@@ -91,7 +97,7 @@ export function createReadingThreads({ timeMs, heapMegabytes, idleMs }: ThreadLi
       const onExit = (): void => settle(isClosed ? 'stopped' : 'failed')
       const onError = (error: Error): void =>
         settle(isOutOfMemory(error) ? { none: 'too-large' } : 'failed')
-      const timer = setTimeout(() => settle('failed'), timeMs)
+      const cancel = time.after(timeMs, () => settle('failed'))
       signal.addEventListener('abort', onAbort)
       worker.on('message', onAnswer)
       worker.on('error', onError)

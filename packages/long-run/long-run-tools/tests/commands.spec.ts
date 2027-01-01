@@ -1,5 +1,5 @@
 import { LINE } from '@omne-harness/long-run/testing'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { askedOf, picks, skips, textOf, world, writes } from './world.ts'
 
 const ASKS = ['把合同录进台账', '总价写进合计.txt']
@@ -290,6 +290,24 @@ describe('a call that cannot be served', () => {
       await run('done', { asks: [{ ask: 'one', saw: 'x', again: null, calls: [] }] }),
     ).toMatchObject({
       failure: { kind: 'invalid', reason: 'arguments' },
+    })
+  })
+
+  it('whose write the store refused says why, and when asking again does not help', async () => {
+    const { run, store } = await opened()
+    const write = vi.spyOn(store, 'write')
+    const event = { ask: 'R1', for: { event: 'x' } }
+    for (const [lasting, what] of [
+      [true, 'the book was not written: command_limit: 9 > 8; asking again does not help'],
+      [false, 'the book was not written: command_limit: 9 > 8'],
+    ] as const) {
+      const said = 'command_limit: 9 > 8'
+      write.mockResolvedValueOnce({ kind: 'rolled-back', said, lasting })
+      expect(await run('wait', event)).toEqual({ failure: { kind: 'fault', what, effect: 'none' } })
+    }
+    store.readable(false)
+    expect(await run('wait', event)).toMatchObject({
+      failure: { kind: 'fault', what: 'the book cannot be read or written now' },
     })
   })
 

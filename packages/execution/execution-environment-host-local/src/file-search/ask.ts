@@ -68,7 +68,7 @@ function readingOut(
   return {
     textOf: {
       takes: name => port.takes(name),
-      read: (name, bytes, signal) => port.read({ access, name, bytes, signal }),
+      read: (name, bytes, withinMs) => port.read({ access, name, bytes, withinMs }),
     },
   }
 }
