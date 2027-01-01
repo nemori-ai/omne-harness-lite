@@ -10,10 +10,17 @@ const CONTRACT = '供货合同.docx'
 const REPORT = '三季度运营简报.docx'
 const BUDGET = '活动预算.xlsx'
 const has = (text, ...all) => all.every(each => text.replace(/[\s,，]/gu, '').includes(each))
-const titles = lines =>
-  lines
-    .filter(({ at }) => /^第 \d+ 张 › (标题|Title|Text 0|Text 1$)/u.test(at))
-    .map(({ text }) => text)
+/** Slides whose first lines hold a whole sentence, and not only a name. */
+const telling = lines => {
+  const pages = Map.groupBy(
+    lines.filter(
+      ({ at, text }) => at.includes(' › ') && !/备注|页脚|页码/u.test(at) && text.length > 3,
+    ),
+    ({ at }) => at.split(' › ')[0],
+  )
+  const isSaid = ({ text }) => text.length >= 10 && !text.includes(' | ')
+  return [...pages.values()].filter(own => own.slice(0, 2).some(isSaid)).length / pages.size
+}
 /** The text once every tracked change is taken. */
 const accepted = text => text.replace(/\[-.*?-\]/gu, '').replace(/\[\+(.*?)\+\]/gu, '$1')
 const slides = lines => new Set(lines.flatMap(({ at }) => /^第 \d+ 张/u.exec(at) ?? [])).size
@@ -111,7 +118,7 @@ export const QUESTIONS = [
       写了要谁在哪天前定: has(text, '12月20日'),
       三个办法都在: has(text, '38万', '5万') && /什么都不做|不做|维持|不动|不加/u.test(text),
       写了搬走旧报刊的代价: /预约|城西/u.test(text),
-      标题不只是名字: titles(lines).filter(each => each.length >= 10).length >= 1,
+      多数页开头是一句话: telling(lines) > 0.5,
     }),
   },
   {
