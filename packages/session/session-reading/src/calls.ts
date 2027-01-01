@@ -52,13 +52,16 @@ export function askedIn(blocks: readonly Block[]): readonly Asked[] {
   )
 }
 
+/** The texts of these blocks the model was given. What a result holds for a person alone is a copy made for an app to draw, and tells nothing of its own. */
+export const modelTexts = (blocks: readonly Block[]): readonly string[] =>
+  blocks.flatMap(({ text, visibility }) =>
+    typeof text === 'string' && visibility?.toModel !== false ? [text] : [],
+  )
+
 function answeredIn(blocks: readonly Block[]): Readonly<{ ref: string; result: string }> | null {
   const [head, ...rest] = blocks
   if (head?.kind !== 'tool_result' || typeof head.callId !== 'string') return null
-  const texts = rest.flatMap(({ text, visibility }) =>
-    typeof text === 'string' && visibility?.toModel !== false ? [text] : [],
-  )
-  return { ref: head.callId, result: texts.join('\n') }
+  return { ref: head.callId, result: modelTexts(rest).join('\n') }
 }
 
 export type Made = MadeCall & Readonly<{ ref: string }>

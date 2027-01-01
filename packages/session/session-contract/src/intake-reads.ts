@@ -51,7 +51,8 @@ export function waitingCalls(snapshot: WorkSnapshot): readonly WaitingCall[] {
 }
 
 export function previewOf(message: Message): string {
-  const text = message.blocks
+  const words = message.blocks.filter(block => block.kind === 'text' && block.visibility.toModel)
+  const text = (words.length > 0 ? words : message.blocks)
     .map(block => ('text' in block && typeof block.text === 'string' ? block.text : ''))
     .filter(part => part !== '')
     .join(' ')
