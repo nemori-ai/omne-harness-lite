@@ -1,12 +1,6 @@
 import type { SessionCommand } from './ports.ts'
-import type {
-  ContextScopeBinding,
-  ControlIntent,
-  ControlProgress,
-  ProducerRef,
-  WorkSnapshot,
-} from './values.ts'
-import type { Decision, DecideReads, EncodedEntry } from './judgments.ts'
+import type { ContextScopeBinding, ControlIntent, ControlProgress, WorkSnapshot } from './values.ts'
+import type { ControlScope, Decision, DecideReads, EncodedEntry } from './judgments.ts'
 import { judgeIdle, resolveControlScope, resolveCascade } from './judgments.ts'
 import { encodeEntry } from './entries.ts'
 import { contextScopeOf } from './context-scopes.ts'
@@ -40,15 +34,24 @@ export function scopeBinding(
   }
 }
 
-// Unarchive and retry settle in their own commit. A background-tool control of a call already in
-// the background names nothing to send and nobody to wait on.
-function settlesAtOnce(intent: ControlIntent, pending: readonly ProducerRef[]): boolean {
+type Asked = Pick<
+  Extract<ControlScope, { kind: 'scope' }>,
+  'cancelsRun' | 'producers' | 'unassociatedWaiting'
+>
+
+const asksNobody = ({ cancelsRun, producers, unassociatedWaiting = [] }: Asked): boolean =>
+  cancelsRun === null && producers.length === 0 && unassociatedWaiting.length === 0
+
+// Unarchive and retry settle in their own commit. So do an archive of a session at rest and a
+// background-tool control of a call already in the background: nobody is left to answer them.
+function settlesAtOnce(intent: ControlIntent, scope: Asked): boolean {
+  if (intent.kind === 'auto-archive') return asksNobody(scope)
   if (intent.kind !== 'control') return false
   const { kind } = intent.value
   return (
     kind === 'unarchive' ||
     kind === 'retry-run' ||
-    (kind === 'background-tool' && pending.length === 0)
+    ((kind === 'background-tool' || kind === 'archive') && asksNobody(scope))
   )
 }
 
@@ -98,10 +101,7 @@ export function decideControl(
     operation,
     target,
     intent,
-    state:
-      scope.drops !== undefined || settlesAtOnce(intent, scope.producers)
-        ? 'reconciled'
-        : 'propagating',
+    state: scope.drops !== undefined || settlesAtOnce(intent, scope) ? 'reconciled' : 'propagating',
     pending: scope.producers,
     pendingUnassociatedWaiting: scope.unassociatedWaiting ?? [],
   }

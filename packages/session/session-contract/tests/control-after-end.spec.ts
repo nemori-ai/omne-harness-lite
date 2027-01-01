@@ -6,8 +6,14 @@ import {
   type ProducerRef,
   type RunId,
 } from '@omne-harness/session-contract'
-import { evidence, operationId, refused, succeeded } from '@omne-harness/session-contract/testing'
-import { open } from './scene.ts'
+import {
+  evidence,
+  operationId,
+  pendingReasonsOf,
+  refused,
+  succeeded,
+} from '@omne-harness/session-contract/testing'
+import { open, scene } from './scene.ts'
 
 const MODEL: ProducerRef = { kind: 'model', call: 'model-call-1' }
 const TOOL: Extract<ProducerRef, { kind: 'tool' }> = { kind: 'tool', call: 'tool-call-1' }
@@ -169,5 +175,36 @@ describe('a control after the execution that would answer it has ended (SE-10)',
     })
     expect(await w.controls()).toEqual([])
     expect((await w.s.read()).revision).toBe(before)
+  })
+
+  it('an archive of a session at rest is reconciled where it is asked and leaves nothing to look after', async () => {
+    const s = scene()
+    await s.create()
+    succeeded(
+      await s.commit({
+        kind: 'control',
+        input: { ...s.base, operation: operationId('archive'), intent: { kind: 'archive' } },
+      }),
+      'archive',
+    )
+    const snapshot = await s.read()
+    expect(snapshot.lifecycle).toBe('archived')
+    expect(snapshot.controls).toMatchObject([{ state: 'reconciled', pending: [] }])
+    expect(pendingReasonsOf(snapshot)).not.toContain('controls')
+  })
+
+  it('an archive that ends a Run or names a call stays on its way until they answer', async () => {
+    const w = await withCall()
+    succeeded(
+      await w.s.commit({
+        kind: 'control',
+        input: { ...w.s.base, operation: operationId('archive'), intent: { kind: 'archive' } },
+      }),
+      'archive',
+    )
+    expect(await w.controls()).toEqual([{ state: 'propagating', pending: [MODEL] }])
+    expect(pendingReasonsOf(await w.s.read())).toContain('controls')
+    succeeded(await w.end('cancelled'), 'ended')
+    expect(await w.controls()).toEqual([{ state: 'reconciled', pending: [] }])
   })
 })
