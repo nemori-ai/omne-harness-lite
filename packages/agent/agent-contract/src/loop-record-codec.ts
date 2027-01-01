@@ -39,7 +39,7 @@ import type {
   LoopStopCount,
 } from './loop-record-shape.ts'
 import { LOOP_NAMED_COMMANDS } from './loop-record-shape.ts'
-import type { LoopAdmissionAnswer, LoopSlot, LoopVerdict } from './loop-act.ts'
+import type { LoopAdmissionAnswer, LoopVerdict } from './loop-act.ts'
 import type { LoopDenial } from './loop-act.ts'
 import { COMPACTION_FAILURES } from './compaction.ts'
 import { judgeNeededCompaction } from './compaction-codec.ts'
@@ -55,6 +55,7 @@ import {
   type Plain,
   type Read,
 } from './loop-record-reading.ts'
+import { slot } from './loop-record-slot.ts'
 
 const CATEGORIES = ['exception', 'invariant', 'rejected'] as const
 const CAUSES = [
@@ -786,34 +787,6 @@ function admissionAnswer(value: unknown): Read<LoopAdmissionAnswer> {
     notice,
     ...(releaseTarget === undefined ? {} : { releaseTarget }),
   })
-}
-
-function slot(value: unknown): Read<LoopSlot> {
-  if (!isPlain(value)) return fail('the slot is not an object')
-  const kind = oneOf(
-    value['kind'],
-    ['received', 'background', 'denied', 'refused'] as const,
-    'the slot',
-  )
-  if (!('ok' in kind)) return kind
-  if (kind.ok === 'received') {
-    const read = fields(value, ['kind', 'consumption'], 'the slot')
-    if (!('ok' in read)) return read
-    const consumption = identity(decodeConsumptionId, value['consumption'], 'the consumption')
-    return 'ok' in consumption
-      ? succeed({ kind: 'received', consumption: consumption.ok })
-      : consumption
-  }
-  if (kind.ok === 'refused') {
-    const read = fields(value, ['kind', 'reason'], 'the slot')
-    if (!('ok' in read)) return read
-    const reason = read.ok['reason']
-    return typeof reason === 'string'
-      ? succeed({ kind: 'refused', reason })
-      : fail('the reason is not text')
-  }
-  const read = fields(value, ['kind'], 'the slot')
-  return 'ok' in read ? succeed({ kind: kind.ok }) : read
 }
 
 const CARD_OPENED: readonly [readonly string[], Decode] = [
