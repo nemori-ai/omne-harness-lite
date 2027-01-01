@@ -1,0 +1,64 @@
+{
+  "name": "@omne-harness/im-plugin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Talks on the IM of a company as one official Plugin: the assistant asks colleagues for the person, and their answers come back to the conversation that asked",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    "./cordis": {
+      "source": "./src/cordis.ts",
+      "types": "./dist/cordis.d.ts",
+      "import": "./dist/cordis.js"
+    },
+    "./declares": {
+      "source": "./src/declares.ts",
+      "types": "./dist/declares.d.ts",
+      "import": "./dist/declares.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@omne-harness/access-cordis-contract": "workspace:*",
+    "@omne-harness/assets": "workspace:*",
+    "@omne-harness/assets-cordis-contract": "workspace:*",
+    "@omne-harness/canonical-json": "workspace:*",
+    "@omne-harness/dynamis-cordis": "workspace:*",
+    "@omne-harness/im": "workspace:*",
+    "@omne-harness/im-access": "workspace:*",
+    "@omne-harness/im-contract": "workspace:*",
+    "@omne-harness/im-cordis-contract": "workspace:*",
+    "@omne-harness/im-local": "workspace:*",
+    "@omne-harness/im-session": "workspace:*",
+    "@omne-harness/im-slack": "workspace:*",
+    "@omne-harness/im-tools": "workspace:*",
+    "@omne-harness/legal-identity": "workspace:*",
+    "@omne-harness/notification-contract": "workspace:*",
+    "@omne-harness/notification-cordis-contract": "workspace:*",
+    "@omne-harness/plugin-official": "workspace:*",
+    "@omne-harness/runtime-context-contract": "workspace:*",
+    "@omne-harness/runtime-context-cordis-contract": "workspace:*",
+    "@omne-harness/session-contract": "workspace:*",
+    "@omne-harness/session-cordis-contract": "workspace:*",
+    "@omne-harness/sql-contract": "workspace:*",
+    "@omne-harness/tool-contract": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

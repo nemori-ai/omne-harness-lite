@@ -18,6 +18,8 @@ describe('outbound-effects-registered', () => {
       file('notes/notes-local/src/port.ts', 'const send = options.fetch ?? fetch'),
       file('notes/notes-local/src/live.ts', 'const socket = new WebSocket(url)'),
       file('harness-server/src/rows/notes/web.ts', "import { fetch as get } from 'undici'"),
+      file('notes/notes-chat/src/send.ts', "import { WebClient } from '@slack/web-api'"),
+      file('notes/notes-chat/src/names.ts', "import type { WebClient } from '@slack/web-api'"),
     ]
     expect(found(cases)).toEqual([
       'notes/notes-local/src/push.ts:2',
@@ -26,6 +28,7 @@ describe('outbound-effects-registered', () => {
       'notes/notes-local/src/port.ts:1',
       'notes/notes-local/src/live.ts:1',
       'harness-server/src/rows/notes/web.ts:1',
+      'notes/notes-chat/src/send.ts:1',
     ])
   })
 

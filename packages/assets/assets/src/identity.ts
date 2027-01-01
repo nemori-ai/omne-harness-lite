@@ -25,6 +25,13 @@ export type Declarations = {
   readonly entries: readonly string[]
 }
 
+/** What the keys a person fills in on an asset are bound to besides its holding: the values of these settings of it. Under another value the same key is another one, and the old one opens nothing. */
+export type KeyBinding = Readonly<{
+  /** Names the kind of binding inside the custody of keys. */
+  tag: string
+  to: readonly Readonly<{ item: string; as?: 'address'; optional?: true }>[]
+}>
+
 /** A body contract written by the host: each function answers at once. */
 export type SyncBodyContract = {
   readonly category: string
@@ -37,6 +44,8 @@ export type SyncBodyContract = {
   readonly references: (body: JsonValue, context?: JudgeContext) => readonly CapabilityId[]
   readonly summarize?: (body: JsonValue, context?: JudgeContext) => AssetSummary
   readonly layout?: PackageLayout
+  /** Said by a category whose assets keep keys: they are set on its page, and nowhere else. */
+  readonly keys?: KeyBinding
 }
 
 export type BodyContract = {
@@ -61,6 +70,7 @@ export type BodyContract = {
     context?: JudgeContext,
   ) => AssetSummary | Promise<AssetSummary>
   readonly layout?: PackageLayout
+  readonly keys?: KeyBinding
 }
 
 export function capabilityId(

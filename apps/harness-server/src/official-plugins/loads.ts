@@ -9,5 +9,6 @@ export const OFFICIAL_LOADS: Readonly<Record<string, () => Promise<OfficialPlugi
   work: async () => (await import('@omne-harness/work-plugin/cordis')).work,
   goal: async () => (await import('./goal.ts')).goal,
   guardian: async () => (await import('./guardian.ts')).guardian,
+  im: async () => (await import('./im.ts')).im,
   'long-run': async () => (await import('./long-run.ts')).longRun,
 }

@@ -1,0 +1,60 @@
+{
+  "name": "@omne-harness/im-ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "UI module of the company IM: a page where a person links it, sees whom the assistant talks with, takes a talk over and hands it back",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./cordis": {
+      "source": "./src/cordis.ts",
+      "types": "./dist/cordis.d.ts",
+      "import": "./dist/cordis.js"
+    },
+    "./protocol": {
+      "source": "./src/protocol.ts",
+      "types": "./dist/protocol.d.ts",
+      "import": "./dist/protocol.js"
+    },
+    "./im-ui.css": "./src/view/im-ui.css"
+  },
+  "files": [
+    "dist",
+    "src/view/im-ui.css"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@omne-harness/im-protocol": "workspace:*",
+    "@omne-harness/public-contract": "workspace:*",
+    "@omne-harness/sdk": "workspace:*",
+    "@omne-harness/shell-contract": "workspace:*",
+    "@omne-harness/ui-kit": "workspace:*",
+    "@omne-harness/utc-instant": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "happy-dom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
