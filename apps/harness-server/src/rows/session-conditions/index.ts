@@ -6,8 +6,8 @@ import {
   type SessionConditionsInput,
 } from '@omne-harness/session-adapters/cordis'
 import {
+  adoptedModes,
   definitionMappingsKey,
-  modesAdoptionOf,
   type DefinitionReading,
 } from '../agent-adoptions/definition-mappings.ts'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
@@ -24,27 +24,24 @@ export function defaultModesOf(
 ): SessionConditionsInput['defaultModes'] {
   return input => {
     const entry = mappings.modesFor(input.definition.name)
-    const current = modesAdoptionOf(entry)
-    const same = (Object.keys(current) as (keyof typeof current)[]).every(
-      key => current[key] === input.source[key],
-    )
-    if (!same)
-      return Promise.resolve(
-        fail({
-          kind: 'unavailable',
-          diagnostic: `the modes of "${entry.name}" no longer stand for the source the creation named`,
-        }),
-      )
+    const { source } = input
+    // The log of a session keeps only the digest of the modes it was created in; the deployment may start others by now.
+    const modes = adoptedModes(entry, source)
     return Promise.resolve(
-      succeed({
-        modes: entry.modes,
-        basis: {
-          owner: current.owner,
-          record: current.name,
-          revision: current.revision,
-          digest: current.digest,
-        },
-      }),
+      modes === undefined
+        ? fail({
+            kind: 'unavailable',
+            diagnostic: `no modes of "${entry.name}" stand for the source the creation named`,
+          })
+        : succeed({
+            modes,
+            basis: {
+              owner: source.owner,
+              record: source.name,
+              revision: source.revision,
+              digest: source.digest,
+            },
+          }),
     )
   }
 }

@@ -18,7 +18,6 @@ import { entryObjects } from '../../src/entry/index.ts'
 import { sessionWorkIssuerOf, toolDecisionsIssuerOf } from '../../src/entry/principals.ts'
 import { createToolReleaseEntries, loadProductionRelease } from '../../src/entry/tool-release.ts'
 import { officialPluginRows } from '../../src/official-rows.ts'
-import { agentAdoptionsConfig } from '../../src/rows/agent-adoptions/config.ts'
 import {
   createContextCompactionRow,
   type ContextCompactionRowInput,
@@ -39,6 +38,7 @@ import {
 import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import type { LiveScript } from '../../src/lab/model-gateway/live-socket.ts'
 import {
+  ASKING_NOBODY,
   bodyOf,
   freePort,
   newScratch,
@@ -46,6 +46,7 @@ import {
   runOmne,
   savedLoginProof,
   savedTenant,
+  startingIn,
 } from '../r9/support.ts'
 import {
   readHistoryFrom,
@@ -57,26 +58,16 @@ import {
 import { pollUntil } from './poll.ts'
 import { READINESS_TIMEOUT_MS } from './readiness.ts'
 
-export function releaseDistribution(modes: ReleaseModes = {}): unknown {
-  const distribution = JSON.parse(
+/** The release with the modes its sessions start in: as it ships only where a test says so, asking nobody otherwise. */
+export function releaseDistribution({ permission, collaboration }: ReleaseModes = {}): unknown {
+  const shipped = JSON.parse(
     readFileSync(new URL('../../config/serve.distribution.json', import.meta.url), 'utf8'),
-  ) as { rows: Array<{ id: string; config: unknown }> }
-  const adoptionRow = distribution.rows.find(row => row.id === 'agent-adoptions')
-  if (adoptionRow === undefined) throw new Error('No Agent adoptions')
-  const config = agentAdoptionsConfig.parse(adoptionRow.config)
-  const { permission, collaboration } = modes
-  adoptionRow.config = {
-    ...config,
-    runtime: {
-      ...config.runtime,
-      modes: {
-        ...config.runtime.modes,
-        ...(permission !== undefined && { permission }),
-        ...(collaboration !== undefined && { collaboration }),
-      },
-    },
-  }
-  return distribution
+  ) as Parameters<typeof startingIn>[0]
+  return startingIn(shipped, {
+    ...(permission !== 'as released' &&
+      (permission === undefined ? ASKING_NOBODY : { permission })),
+    ...(collaboration !== undefined && { collaboration }),
+  })
 }
 
 type ReleaseModes = Readonly<{
