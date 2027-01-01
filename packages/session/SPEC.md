@@ -11,7 +11,7 @@
 | `session-storage-sql`                                        | 一次提交怎样在一个事务里落盘，快照与索引怎样读                                                               |
 | `session-cordis-contract`、`session-cordis`                  | 在这套系统里它以什么服务出现，怎样绑到存储上，怎样撤除                                                       |
 | `session-adapters`                                           | 邻域的端口由谁来适配。Session 是最外层，经这里认识 Agent、Model、Tool、Runtime Context、执行环境与身份       |
-| `session-reading`                                            | 给要读一条工作线历史的别的领域共用：位置怎样写成文字并跨换会话接着读，一页页读到哪，一次调用动了哪个文件。只读，不依赖邻域契约 |
+| `session-reading`                                            | 给要读一条工作线历史的别的领域共用：位置怎样写成文字并跨换会话接着读，从一个位置往后或从最新往回一页页读到哪，一次调用动了哪个文件。只读，不依赖邻域契约 |
 | `session-observation`                                        | 一个登录的人看一条工作线时看到哪些帧，换会话时不断开                                                                           |
 | `session-search`、`session-search-sqlite`                    | 搜历史的一次查询怎样变成候选与核对；历史索引这份投影放在哪、怎样追日志、怎样重建                             |
 | `session-protocol`、`session-access`、`session-ui`           | 对客户端开放的三样：协议契约、接入插件、界面模块                                                             |
