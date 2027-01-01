@@ -22,7 +22,6 @@ const isTimerImport = (binding: ts.Node): boolean => {
   return from !== undefined && ts.isStringLiteral(from) && TIMER_MODULES.has(from.text)
 }
 
-/** The host's own `setTimeout` or `setInterval`, by its global name or as it was imported. */
 function isStart(name: ts.Identifier): boolean {
   const binding = localBinding(name)
   if (binding === undefined) return STARTS.has(name.text)
@@ -63,7 +62,6 @@ function isMember(node: ts.PropertyAccessExpression | ts.ElementAccessExpression
   return member === 'timeout' && ts.isIdentifier(owner) && owner.text === 'AbortSignal'
 }
 
-/** A name that is not a value here: a member, a key, an import, a type. */
 function isOnlyNamed(node: ts.Identifier): boolean {
   const { parent } = node
   if (ts.isImportSpecifier(parent) || ts.isExportSpecifier(parent)) return true
