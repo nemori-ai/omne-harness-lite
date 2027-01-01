@@ -430,6 +430,7 @@ describe('the startup snapshot', () => {
       '@omne-harness/computer-tools',
       '@omne-harness/model-tools',
       '@omne-harness/usage-tools',
+      '@omne-harness/office-files-tools',
       '@omne-harness/goal-tools',
       '@omne-harness/im-tools',
       '@omne-harness/long-run-tools',

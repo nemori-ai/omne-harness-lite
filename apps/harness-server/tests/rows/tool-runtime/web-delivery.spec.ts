@@ -1,7 +1,6 @@
 // @module-tag slow
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { describe, expect, it } from 'vitest'
@@ -17,14 +16,13 @@ import {
   operatorLayer,
   runOmne,
   savedTenant,
+  releaseAskingNobody,
 } from '../../r9/support.ts'
 import { entriesOf, readHistoryPage, savedClients } from '../../support/protocol-clients.ts'
 import { connectable, until } from '../../support/listening.ts'
 import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
-const release: unknown = JSON.parse(
-  readFileSync(new URL('../../../config/serve.distribution.json', import.meta.url), 'utf8'),
-)
+const release: unknown = releaseAskingNobody()
 
 const FINAL = 'MARKER-web-delivery-final'
 const HIT_URL = 'https://results.example.test/MARKER-web-delivery-hit'

@@ -1,53 +1,47 @@
 import { createHash } from 'node:crypto'
 import {
-  decodeAgentOperationId,
   type Access,
   type AgentExecutionId,
-  type AgentOperationId,
   type CardRequest,
-  type CardRoundId,
   type DecisionCards,
   type DurableEvidence,
   type Failure,
-  type PassageId,
 } from '@omne-harness/agent-contract'
 import {
   InvalidateWaitSchema,
   OperationRefSchema,
-  OriginSchema,
   ReceiverGenerationSchema,
-  RegisterRequestSchema,
   type Card,
   type CardRef,
-  type RegisterRequest,
   type RequestSnapshot,
 } from '@omne-harness/human-intervention'
-import {
-  hitlCommandBinding,
-  IndependentCommandSchema,
-  type IndependentCommand,
-} from '@omne-harness/human-intervention-local'
 import { standingPrincipalRef, type ActingForTenantPrincipal } from '@omne-harness/identity'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { SessionId, WorkSnapshot } from '@omne-harness/session-contract'
 import { runOf } from '../tool-hitl/bridge.ts'
-import { HITL_DESTINATION, type TenantHitl, type ToolHitlHost } from '../tool-hitl/host.ts'
+import { HITL_DESTINATION, type ToolHitlHost } from '../tool-hitl/host.ts'
 import type { HitlAudience } from '../tool-hitl/holder.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import {
-  AGENT_CARDS_OWNER,
-  cardEvidence,
   cardRefOf,
+  handOverOf,
   replyOf,
   roundCards,
   roundKey,
   roundOperation,
   roundWait,
 } from './cards.ts'
+import {
+  ADOPTION,
+  invalid,
+  lookUpRound,
+  presentRound,
+  unavailable,
+  type At,
+  type RoundCards,
+} from './hand-over.ts'
 
-const ADOPTION = `${AGENT_CARDS_OWNER}/1`
-const DISPLAY_CONTEXT = 'Agent'
 const RECEIVER_INSTANCE = 'harness-server'
 const UNBOUND_GENERATION = '0'
 
@@ -60,29 +54,22 @@ export type AgentCardsInput = Readonly<{
   ) => Promise<Outcome<WorkSnapshot, Readonly<{ kind: string }>> | undefined>
 }>
 
-type At = Extract<TenantHitl, { kind: 'ready' }>['tenant']
-type Round = Readonly<{ passage: PassageId; round: CardRoundId }>
-
-const unavailable = (diagnostic: string): Outcome<never, Failure> =>
-  fail({ kind: 'unavailable', owner: AGENT_CARDS_OWNER, diagnostic })
-const invalid = (field: string, reason: string): Outcome<never, Failure> =>
-  fail({ kind: 'invalid', field, reason })
-
 const digestOf = (parts: readonly string[]): string =>
   createHash('sha256').update(JSON.stringify(parts)).digest('hex')
-
-const evidenceOf = (record: string, basis: string): DurableEvidence => ({
-  owner: AGENT_CARDS_OWNER,
-  record,
-  revision: '1',
-  digest: `sha256:${digestOf([basis])}`,
-})
 
 export function createAgentDecisionCards(input: AgentCardsInput): DecisionCards<unknown> {
   const seat = async (
     tenant: TenantId,
   ): Promise<
-    Outcome<Readonly<{ at: At; principal: ActingForTenantPrincipal; tenantText: string }>, Failure>
+    Outcome<
+      Readonly<{
+        host: ToolHitlHost
+        at: At
+        principal: ActingForTenantPrincipal
+        tenantText: string
+      }>,
+      Failure
+    >
   > => {
     const host = input.host()
     if (host === null) return unavailable('the HITL host is not installed')
@@ -93,7 +80,7 @@ export function createAgentDecisionCards(input: AgentCardsInput): DecisionCards<
     const at = await host.tenant(tenantText.value)
     if (at.kind === 'unregistered') return unavailable('the tenant has no domain')
     if (at.kind !== 'ready') return unavailable(at.diagnostic)
-    return succeed({ at: at.tenant, principal, tenantText: tenantText.value })
+    return succeed({ host, at: at.tenant, principal, tenantText: tenantText.value })
   }
 
   const sessionRun = async (
@@ -113,24 +100,12 @@ export function createAgentDecisionCards(input: AgentCardsInput): DecisionCards<
     return succeed({ session, run })
   }
 
-  const registration = async (
+  const roundOf = async (
     access: Access<unknown>,
     execution: AgentExecutionId,
-    at: Round,
+    at: RoundCards['round'],
     requests: readonly CardRequest[],
-  ): Promise<
-    Outcome<
-      Readonly<{
-        at: At
-        principal: ActingForTenantPrincipal
-        key: string
-        operation: AgentOperationId
-        prepare: Extract<IndependentCommand, { kind: 'prepare' }>
-        register: RegisterRequest
-      }>,
-      Failure
-    >
-  > => {
+  ): Promise<Outcome<RoundCards, Failure>> => {
     const cards = roundCards(at.passage, requests)
     if ('failure' in cards) return invalid('requests', cards.failure)
     const located = await sessionRun(access, execution)
@@ -139,63 +114,17 @@ export function createAgentDecisionCards(input: AgentCardsInput): DecisionCards<
     if ('failure' in seated) return seated
     const audience = input.audience()
     if (audience === undefined) return unavailable('no audience of HITL cards is installed')
-    const key = roundKey(execution, at.passage, at.round)
-    const operation = decodeAgentOperationId(roundOperation(key, 'register'))
-    if ('failure' in operation) return invalid('round', 'the round names no operation')
-    const actorRef = standingPrincipalRef(seated.ok.principal)
-    const operationOf = (step: 'prepare' | 'register') =>
-      OperationRefSchema.safeParse({
-        tenantRef: seated.ok.tenantText,
-        actorRef,
-        operationId: roundOperation(key, step),
-      })
-    const origin = OriginSchema.safeParse({
-      kind: cards.ok.kind,
-      originRef: at.passage,
-      wait: roundWait(key, HITL_DESTINATION),
-      positionRef: at.round,
-      adoptionRef: ADOPTION,
-      sessionRef: located.ok.session,
-      runRef: located.ok.run,
-    })
-    if (!origin.success) return invalid('round', 'the round does not form a HITL origin')
-    let given: ReturnType<HitlAudience>
-    try {
-      given = audience({ tenant: access.tenant, origin: origin.data })
-    } catch {
-      return unavailable('the audience of HITL cards threw')
-    }
-    const registerOperation = operationOf('register')
-    const prepareOperation = operationOf('prepare')
-    const register = RegisterRequestSchema.safeParse({
-      protocol: 'hitl/1',
-      operation: registerOperation.data,
-      preparationRef: roundOperation(key, 'prepare'),
-      origin: origin.data,
-      questions: cards.ok.questions,
-      displayContext: DISPLAY_CONTEXT,
-    })
-    if (!registerOperation.success || !prepareOperation.success || !register.success)
-      return invalid('requests', 'the round does not fit a HITL registration')
-    const prepare = IndependentCommandSchema.safeParse({
-      kind: 'prepare',
-      operation: prepareOperation.data,
-      preparation: {
-        registration: register.data,
-        readers: [...new Set([actorRef, ...given.readers])],
-        responders: given.responders,
-        compatibleImplementations: [ADOPTION],
-      },
-    })
-    if (!prepare.success || prepare.data.kind !== 'prepare')
-      return invalid('audience', 'the audience does not form a HITL preparation')
     return succeed({
+      host: seated.ok.host,
       at: seated.ok.at,
       principal: seated.ok.principal,
-      key,
-      operation: operation.ok,
-      prepare: prepare.data,
-      register: register.data,
+      tenant: access.tenant,
+      tenantText: seated.ok.tenantText,
+      key: roundKey(execution, at.passage, at.round),
+      round: at,
+      cards: cards.ok,
+      work: located.ok,
+      audience,
     })
   }
 
@@ -259,67 +188,13 @@ export function createAgentDecisionCards(input: AgentCardsInput): DecisionCards<
   }
 
   const present: DecisionCards<unknown>['present'] = async request => {
-    const built = await registration(request, request.advance.execution, request, request.requests)
-    if ('failure' in built) return built
-    const { at, principal, operation, prepare, register } = built.ok
-    const host = input.host()
-    if (host === null) return unavailable('the HITL host is not installed')
-    const prepared = await host.prepare(at, prepare)
-    switch (prepared.kind) {
-      case 'committed':
-        break
-      case 'unknown':
-        return fail({ kind: 'commit-unknown', operation })
-      case 'rolled_back':
-        return fail({ kind: 'conflict', operation })
-      default:
-        return unavailable(`the HITL preparation answered ${prepared.kind}`)
-    }
-    const registered = await at.application.registerRequest(principal, register)
-    switch (registered.kind) {
-      case 'registered':
-        return succeed(registered.cards.map(cardEvidence))
-      case 'unknown':
-        return fail({ kind: 'commit-unknown', operation })
-      case 'unavailable':
-        return unavailable(`the HITL registration is unavailable: ${registered.reason}`)
-      case 'conflict':
-        return fail({ kind: 'conflict', operation })
-      default:
-        return invalid('requests', `the HITL registration answered ${registered.kind}`)
-    }
+    const round = await roundOf(request, request.advance.execution, request, request.requests)
+    return 'failure' in round ? round : presentRound(round.ok)
   }
 
   const lookup: DecisionCards<unknown>['lookup'] = async request => {
-    const built = await registration(request, request.execution, request, request.requests)
-    if ('failure' in built) return built
-    const { at, principal, key, register } = built.ok
-    const binding = hitlCommandBinding('registerRequest', register)
-    const found = await at.application.getOperation(principal, {
-      protocol: 'hitl/1',
-      operationRef: binding.operationRef,
-      inputDigest: binding.inputDigest,
-    })
-    switch (found.kind) {
-      case 'committed':
-        if (found.method !== 'registerRequest') return succeed({ kind: 'unknown' })
-        return found.result.kind === 'registered'
-          ? succeed({ kind: 'presented', cards: found.result.cards.map(cardEvidence) })
-          : succeed({
-              kind: 'not-presented',
-              exclusion: evidenceOf(`hitl-refused/${key}`, found.commitReceipt),
-            })
-      case 'not-committed':
-        return succeed({
-          kind: 'not-presented',
-          exclusion: evidenceOf(`hitl-sealed/${key}`, found.sealReceipt),
-        })
-      case 'unknown':
-      case 'conflict':
-        return succeed({ kind: 'unknown' })
-      default:
-        return unavailable(`the HITL operation read answered ${found.kind}`)
-    }
+    const round = await roundOf(request, request.execution, request, request.requests)
+    return 'failure' in round ? round : lookUpRound(round.ok)
   }
 
   const read: DecisionCards<unknown>['read'] = async request => {
@@ -350,8 +225,10 @@ export function createAgentDecisionCards(input: AgentCardsInput): DecisionCards<
       if (ref === null) return invalid('cards', 'not a card of this provider')
       refs.push(ref)
     }
-    const first = refs[0]
-    if (first === undefined) return invalid('cards', 'the round names no card')
+    const [first] = refs
+    const [shown] = request.cards
+    if (first === undefined || shown === undefined)
+      return invalid('cards', 'the round names no card')
     const seated = await seat(request.tenant)
     if ('failure' in seated) return seated
     const { at, principal } = seated.ok
@@ -363,7 +240,7 @@ export function createAgentDecisionCards(input: AgentCardsInput): DecisionCards<
         actorRef: standingPrincipalRef(principal),
         operationId: roundOperation(key, `invalidate/${digestOf([request.operation])}`),
       },
-      waitRef: roundWait(key, HITL_DESTINATION),
+      waitRef: roundWait(key, HITL_DESTINATION, handOverOf(shown)),
       terminalEvidenceRef: `agent-terminal/${digestOf([JSON.stringify(request.reason)])}`,
       reason: 'origin-terminal',
     })

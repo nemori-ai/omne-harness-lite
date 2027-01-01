@@ -61,11 +61,31 @@ describe('the tenant-default modes of a session', () => {
     })
   })
 
-  test('a default that changed since the creation is unavailable, not the current default', async () => {
-    const changed: Modes = { ...modes, collaboration: 'co-work' }
-    expect(await ask(changed)).toMatchObject({
-      failure: { kind: 'unavailable' },
-    })
+  test('a default that changed since the creation leaves the session in the modes it was created in', async () => {
+    const all = (['never', 'auto_permission', 'bypass-permissions'] as const).flatMap(permission =>
+      (['co-work', 'auto-drive'] as const).map(collaboration => ({
+        ...modes,
+        permission,
+        collaboration,
+      })),
+    )
+    for (const then of all)
+      for (const now of all) {
+        const source = modesAdoptionOf({ name: 'coding', modes: then })
+        expect(await ask(now, source)).toMatchObject({
+          ok: { modes: then, basis: { digest: source.digest, record: source.name } },
+        })
+      }
+  })
+
+  test('a source of another environment, or one this deployment could not have made, is unavailable', async () => {
+    const elsewhere = { ...modes, environment: adoption('elsewhere') }
+    expect(await ask(elsewhere)).toMatchObject({ failure: { kind: 'unavailable' } })
+    const source = modesAdoptionOf(coding)
+    for (const odd of [{ revision: '2' }, { owner: 'other' }, { digest: 'sha256:0' }])
+      expect(await ask(modes, { ...source, ...odd })).toMatchObject({
+        failure: { kind: 'unavailable' },
+      })
   })
 })
 

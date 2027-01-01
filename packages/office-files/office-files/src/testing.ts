@@ -1,5 +1,7 @@
 import { strToU8, zipSync } from 'fflate'
 
+export { wholeBook, wholeDeck, wholeText } from './testing-whole.ts'
+
 export type Parts = Readonly<Record<string, string>>
 
 const TYPES = {

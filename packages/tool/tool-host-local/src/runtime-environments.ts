@@ -52,6 +52,9 @@ export function publishRuntimeEnvironment(
     ...(input.environment.seenFiles === undefined
       ? {}
       : { seenFiles: input.environment.seenFiles }),
+    ...(input.environment.comparers === undefined
+      ? {}
+      : { comparers: input.environment.comparers }),
     cleanup: createOriginalCleanup({ settings: input, maintenance }),
     storage: {
       mode: 'production',

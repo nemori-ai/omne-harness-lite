@@ -154,6 +154,7 @@ describe('Skills in a real coding session', () => {
         'Loops',
         'Models',
         'Notifications',
+        'Office',
         'OmneExtensionPoints',
         'OmneExtensions',
         'Schedules',
