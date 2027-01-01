@@ -7,6 +7,7 @@ import type { RecoveryTask, WorkSnapshot } from './values.ts'
 import type { DurableEvidence, EntryId } from './identity.ts'
 import type { SessionEntriesProgress } from './interpretation-values.ts'
 import { applyResult, applyProducerFact } from './reduce-results.ts'
+import { bracketAfter } from './input-leases.ts'
 import { requestControl, validateControlProgress } from './control-state.ts'
 import {
   annotationTargets,
@@ -32,19 +33,33 @@ import {
 
 type Draft = { -readonly [K in keyof WorkSnapshot]: WorkSnapshot[K] }
 
+/** Moves the inputs of the Run that an entry takes or answers. */
+export function trackBracket(draft: Draft, entry: SessionEntry): void {
+  const { run, pending, taken = [], unanswered = [], deliveredTail = [] } = draft
+  const active = run.kind === 'active' ? run.run : null
+  const at = { pending, taken, unanswered, tail: deliveredTail }
+  const now = bracketAfter(at, entry, active)
+  if (now === at) return
+  draft.pending = now.pending
+  if (now.taken.length > 0 || taken.length > 0) draft.taken = now.taken
+  if (now.unanswered.length === 0) delete draft.unanswered
+  else draft.unanswered = now.unanswered
+  if (now.tail.length === 0) delete draft.deliveredTail
+  else draft.deliveredTail = now.tail
+}
+
 function takeBatch(
   draft: Draft,
   entry: Extract<SessionEntry, { kind: 'run.batch-taken' }>,
 ): string | null {
-  const ordered = entry.batch.ordered
+  const { ordered } = entry.batch
   if (new Set(ordered).size !== ordered.length) return 'a taken batch repeats an input'
-  draft.pending = draft.pending.filter(input => !ordered.includes(input))
   if (draft.run.kind !== 'active' || draft.run.run !== entry.run) return null
-  if (ordered.some(input => (draft.taken ?? []).includes(input)))
+  const before = draft.taken ?? []
+  if (ordered.some(input => before.includes(input) && !draft.pending.includes(input)))
     return 'an input taken twice in the same Run'
+  trackBracket(draft, entry)
   draft.handed = draft.handed.filter(input => !ordered.includes(input))
-  draft.taken = [...(draft.taken ?? []), ...ordered]
-  draft.unanswered = [...(draft.unanswered ?? []), ...ordered]
   return null
 }
 
@@ -334,10 +349,13 @@ export function applyOpened(
   for (const [key, value] of Object.entries(next))
     if (value === undefined) Reflect.deleteProperty(draft, key)
     else Object.assign(draft, { [key]: value })
-  const runs = [...(draft.goingOn?.runs ?? []), after]
+  const { goingOn } = draft
+  const runs = [...(goingOn?.runs ?? []), after]
   delete draft.goingOn
-  if (goesOn === null) releaseWaiting(draft)
-  else draft.goingOn = { ...goesOn, runs }
+  if (goesOn === null) {
+    draft.pending = draft.pending.filter(input => input !== goingOn?.input)
+    releaseWaiting(draft)
+  } else draft.goingOn = { ...goesOn, runs }
   if (entry.waits === true) draft.awaitingPerson = true
   if (draft.changes !== undefined) draft.changes = keptChanges(draft.changes)
   if (draft.contextRecords !== undefined) draft.contextRecords = keptRecords(draft.contextRecords)

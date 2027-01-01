@@ -102,6 +102,7 @@ export async function compileProfile(
   launcher: string,
   { areas, sharedTemporary, slots, open }: ProfileInput,
   directory: string,
+  signal?: AbortSignal,
 ): Promise<Profile> {
   const places = placeParameters(areas)
   const isWorkedBelow = areas.some(({ path }) => path.startsWith(`${sharedTemporary}/`))
@@ -124,7 +125,7 @@ export async function compileProfile(
         ...closed.map((port, index) => `NOPORT_${index}=${port}`),
       ]
       const args = ['-o', made, '-f', text, ...given.flatMap(each => ['-D', each])]
-      await run(launcher, args, { env: {}, timeout: 30_000 }).catch((error: unknown) => {
+      await run(launcher, args, { env: {}, timeout: 30_000, signal }).catch((error: unknown) => {
         throw new Error(saidBy(error))
       })
       const bytes = await readFile(made)

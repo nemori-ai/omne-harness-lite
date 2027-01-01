@@ -152,6 +152,54 @@ describe('G7 registry rules beyond the suite', () => {
     ).toMatchObject({ failure: { kind: 'unavailable' } })
   })
 
+  describe('TL-81 for a call that waited, whose author was built again', () => {
+    const next = authorityFor(officialLayer, 'read_file', 'holding-next', '2')
+    const accepted = loadedFor(official, 'digest-1', { commands: ['read', 'list'] })
+    const request = (command = 'read') =>
+      ({
+        command,
+        availability: {
+          kind: 'available',
+          layer: official.layer,
+          definition: accepted.definition,
+          executor: accepted.executor,
+        },
+      }) as never
+    const offering = (commands: readonly string[], authority = next) => {
+      const { registry } = fiberedRegistry(scriptedVerifier([official, next, authority]))
+      const registered = register(registry, access, authority, 'digest-1', { commands })
+      if (!('ok' in registered)) throw new Error('register')
+      return { registry, key: registered.ok.key }
+    }
+
+    it('the one offered now does where what the call asked for is as it was, and a first start still takes only its own shape', () => {
+      const { registry, key } = offering(['read', 'wipe'])
+      const first = registry.selectAndPin(access, request(), call('call-1'))
+      expect(first).toMatchObject({ failure: { kind: 'unavailable' } })
+      const resuming = registry.selectAndPin(access, request(), call('call-1'), true)
+      if (!('ok' in resuming)) throw new Error(JSON.stringify(resuming))
+      expect(resuming.ok.loaded.key).toEqual(key)
+      expect(registry.drain(key)).toEqual({ ok: { pins: '1', inflight: ['call-1'] } })
+    })
+
+    it('none does where the command is gone, the name is held in another layer, or the one offered is closing', () => {
+      const unavailable = { failure: { kind: 'unavailable' } }
+      const without = offering(['read', 'wipe'])
+      expect(without.registry.selectAndPin(access, request('list'), call('c'), true)).toMatchObject(
+        unavailable,
+      )
+      const held = offering(['read'], authorityFor(tenantLayer(tenantA), 'read_file', 'mine'))
+      expect(held.registry.selectAndPin(access, request(), call('c'), true)).toMatchObject(
+        unavailable,
+      )
+      const closing = offering(['read'])
+      closing.registry.close(closing.key)
+      expect(closing.registry.selectAndPin(access, request(), call('c'), true)).toMatchObject(
+        unavailable,
+      )
+    })
+  })
+
   it('G7 a fiber that ended registers no more, and its contributions are gone', () => {
     const { registry, asFiber } = fiberedRegistry(scriptedVerifier([official]))
     asFiber('fiber-1', () => register(registry, access, official))

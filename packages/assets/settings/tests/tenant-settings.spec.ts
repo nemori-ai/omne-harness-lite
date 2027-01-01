@@ -21,7 +21,6 @@ import {
   type TenantSettingsWriteResult,
   type WriteOutcome,
 } from '../src/index.ts'
-import { HOLDING_READS_AT_ONCE } from '../src/tenant-settings.ts'
 
 function tenantOf(account: string): TenantId {
   const parsed = tenantCodec.parse(
@@ -235,7 +234,7 @@ function world(
   const calls: string[] = []
   const admitted: string[] = []
   const assetTenants = new Set<string>()
-  const holdingReads = { now: 0, most: 0, total: 0 }
+  const holdingReads = { total: 0 }
   const named: (readonly SettingsTarget[])[] = []
   const flags = {
     sources: null as readonly SettingsSourceDescriptor[] | null,
@@ -252,6 +251,9 @@ function world(
     tenantActions: ['set', 'clear'] as SettingsGrant['actions'],
     reject: null as SettingsFailure['reason'] | null,
     copyAsset: { category: 'tool', name: 'Shell' } as
+      | { category: string; name: string }
+      | undefined,
+    shellAsset: { category: 'tool', name: 'Shell' } as
       | { category: string; name: string }
       | undefined,
     copies: 0,
@@ -295,7 +297,8 @@ function world(
       ),
     }
   }
-  const held = (): SettingsTargetView[] =>
+  const held = (): SettingsTargetView[] => captured().map(withAsset)
+  const captured = (): SettingsTargetView[] =>
     flags.catalog === 'not-held'
       ? []
       : flags.catalog === 'duplicate'
@@ -311,12 +314,16 @@ function world(
               ? [{ ...view(), target: { ...INDEPENDENT_TARGET, providerId: 'aaa' } }]
               : []),
           ]
+  const withAsset = (each: SettingsTargetView): SettingsTargetView => {
+    const asset = each.target.kind === 'asset' ? assetOf(each.target.holdingRef) : undefined
+    return asset === undefined ? each : { ...each, asset }
+  }
   const assetOf = (holdingRef: string) =>
     /^tool\.Shell\.copy\d+$/.test(holdingRef)
       ? { category: 'tool', name: holdingRef }
       : holdingRef === 'tool.Shell.copy'
         ? flags.copyAsset
-        : { category: 'tool', name: 'Shell' }
+        : flags.shellAsset
   const permissions: TenantSettingsPermissions = {
     declared: () => flags.declared,
     async view({ itemId }): Promise<PermissionItemView | 'unavailable'> {
@@ -405,16 +412,6 @@ function world(
           completeness: flags.catalog === 'partial' ? 'partial' : 'complete',
           unavailableProviders: [],
         }
-      },
-      holdingOf: async (tenant, candidate) => {
-        assetTenants.add(String(tenant))
-        holdingReads.now += 1
-        holdingReads.most = Math.max(holdingReads.most, holdingReads.now)
-        holdingReads.total += 1
-        await Promise.resolve()
-        holdingReads.now -= 1
-        if (flags.assetThrows) throw new Error('the holding cannot be read')
-        return assetOf(candidate.holdingRef)
       },
       heldTarget: async (tenant, asset) => {
         assetTenants.add(String(tenant))
@@ -1014,7 +1011,6 @@ describe('list and describe', () => {
         read: async () => {
           throw new Error('must not read')
         },
-        holdingOf: async () => undefined,
         heldTarget: async () => undefined,
       },
       permissions: {} as TenantSettingsPermissions,
@@ -1373,20 +1369,14 @@ describe('which asset a query names', () => {
     ])
   })
 
-  it('a holding the catalog cannot name an asset for is not listed and does not make a name ambiguous', async () => {
-    const w = world()
-    w.flags.catalog = 'duplicate'
-    w.flags.copyAsset = undefined
-    const listed = await w.face.list({
-      principal: LOGIN_A,
-      tenant: tenantA,
-      scope: ASSETS,
-      after: null,
-      limit: 10,
-    })
-    if (listed.kind !== 'listed') throw new Error(JSON.stringify(listed))
-    expect(listed.items.map(value => value.item)).toEqual(['apiKey', 'invoke', 'verbose'])
-    expect(await w.face.describe(item())).toMatchObject({ kind: 'described' })
+  it('a view that came without the name of its asset makes the list unavailable, not shorter', async () => {
+    const w = world({ mixed: true })
+    const list = (scope: Parameters<typeof w.face.list>[0]['scope']) =>
+      w.face.list({ principal: LOGIN_A, tenant: tenantA, scope, after: null, limit: 10 })
+    expect(await list(ASSETS)).toMatchObject({ kind: 'listed' })
+    w.flags.shellAsset = undefined
+    expect(await list(ASSETS)).toEqual({ kind: 'unavailable' })
+    expect(await list({ kind: 'independent' })).toMatchObject({ kind: 'listed' })
   })
 })
 
@@ -1712,35 +1702,38 @@ describe('what the face passes on to its ports', () => {
     expect(w.calls).not.toContain('writer.write')
   })
 
-  it('reads the asset of each view for the tenant of the request', async () => {
-    const w = world()
-    expect(
-      await w.face.list({
-        principal: LOGIN_A,
-        tenant: tenantA,
-        scope: ASSETS,
-        after: null,
-        limit: 10,
-      }),
-    ).toMatchObject({ kind: 'listed' })
-    expect([...w.assetTenants]).toEqual([String(tenantA)])
-  })
-
-  it('the holdings of the views are read a few at a time, never all at once, however many the tenant holds', async () => {
-    const w = world()
-    w.flags.copies = 40
-    expect(
-      await w.face.list({
-        principal: LOGIN_A,
-        tenant: tenantA,
-        scope: ASSETS,
-        after: null,
-        limit: 100,
-      }),
-    ).toMatchObject({ kind: 'listed' })
-    expect(await w.face.describe(item())).toMatchObject({ kind: 'described' })
-    expect(w.holdingReads.most).toBe(HOLDING_READS_AT_ONCE)
-  })
+  it.each([1, 7, 100])(
+    'every page of %i reads the catalog once and no holding, however many the tenant holds',
+    async limit => {
+      const w = world({ retired: { reason: 'r', now: 'n' } })
+      w.flags.copies = 40
+      const items: string[] = []
+      let pages = 0
+      let after: string | null = null
+      do {
+        const listed = await w.face.list({
+          principal: LOGIN_A,
+          tenant: tenantA,
+          scope: ASSETS,
+          after,
+          limit,
+        })
+        if (listed.kind !== 'listed') throw new Error(JSON.stringify(listed))
+        pages += 1
+        expect({ captures: w.named.length, holdings: w.holdingReads.total }).toEqual({
+          captures: pages,
+          holdings: 0,
+        })
+        items.push(...listed.items.map(each => `${ownerText(each)}/${each.item}`))
+        after = listed.next
+      } while (after !== null)
+      const held = [
+        'tool/Shell',
+        ...Array.from({ length: 40 }, (_, at) => `tool/tool.Shell.copy${at}`),
+      ]
+      expect(items).toEqual(held.sort().flatMap(each => [`${each}/apiKey`, `${each}/invoke`]))
+    },
+  )
 
   it('one item, or the settings of one asset, reads that holding alone, however many the tenant holds', async () => {
     const w = world()
@@ -1776,14 +1769,14 @@ describe('what the face passes on to its ports', () => {
     expect(w.named).toEqual([])
   })
 
-  it('an asset of a view that cannot be read makes the list unavailable, not shorter', async () => {
+  it('an asset whose holding cannot be read is unavailable, not missing', async () => {
     const w = world()
     w.flags.assetThrows = true
     expect(
       await w.face.list({
         principal: LOGIN_A,
         tenant: tenantA,
-        scope: ASSETS,
+        scope: { kind: 'asset', asset: { category: 'tool', name: 'Shell' } },
         after: null,
         limit: 10,
       }),

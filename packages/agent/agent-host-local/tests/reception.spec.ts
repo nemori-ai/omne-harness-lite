@@ -185,7 +185,7 @@ describe('the Model result receiver of the host plugin', () => {
 
   it('the ordered stop removes the registration; a reply pushed afterwards finds no receiver', async () => {
     const { host, waiting } = await waitingOnModel()
-    await host.plugin.quiesceAll({ signal: AbortSignal.timeout(2000) })
+    await host.plugin.quiesceAll({ signal: AbortSignal.timeout(2000), left: () => 2000 })
     expect(host.receivers.resolve(AGENT_CONSUMER_OWNER)).toBeNull()
     const { record } = await settleReply(host, waiting)
     expect(record).toMatchObject({ status: 'failed', failure: { kind: 'no-receiver' } })

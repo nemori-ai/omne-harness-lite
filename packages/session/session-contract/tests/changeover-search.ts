@@ -11,6 +11,7 @@ import {
   type WorkSnapshot,
 } from '../src/index.ts'
 import type { SessionEntry } from '../src/entries.ts'
+import { untaken } from '../src/input-leases.ts'
 import { evidence, inputId } from '../src/testing.ts'
 import {
   OPERATIONS,
@@ -18,6 +19,7 @@ import {
   accept,
   keepsTheCall,
   takeBackFor,
+  untold,
   type Node,
   type Operation,
 } from './changeover-operations.ts'
@@ -38,6 +40,7 @@ export const RULES = {
   HandedOffEndsSo: 'a Run that saved a handoff ends as handed off or cancelled',
   KnowsTheWork: 'a session that follows begins with the handoff',
   place: 'an input is in one place, and its fate tells it',
+  toldLate: 'a take the log tells after the end of its Run changes the place of no input',
   AStopIsAStop: 'after a stop nothing goes on by itself',
   goesOn:
     'work that goes on waits as one input that opens the next Run, unless its unit was paused',
@@ -59,32 +62,66 @@ const text = (value: unknown): string => JSON.stringify(value)
 const ofKind = <K extends SessionEntry['kind']>(entries: readonly SessionEntry[], kind: K) =>
   entries.filter((entry): entry is Extract<SessionEntry, { kind: K }> => entry.kind === kind)
 
-/** Where every input is, from the log alone and by the words of the specification: what a Run that handed off took is where the input is that goes on for it. */
-function placesOf({ log, snapshot }: Session): ReadonlyMap<InputId, Place> {
+type Whereabouts = Readonly<{
+  /** Where each input is by itself: what the snapshot calls pending. */
+  own: ReadonlyMap<InputId, Place>
+  /** The same, where what a Run that handed off took is where the input is that goes on for it. */
+  places: ReadonlyMap<InputId, Place>
+}>
+
+/** Where every input is, from the log alone and by the words of the specification. A Run takes an input with the commit that delivers it; what the log tells of the take later says nothing new, and nothing at all once the Run ended. */
+function whereabouts({ log, snapshot }: Session): Whereabouts {
   const own = new Map<InputId, Place>()
   const goesWith = new Map<InputId, InputId>()
+  const ever = new Set<InputId>()
+  let running: RunId | null = null
+  let goesOn: InputId | null = null
   let took: InputId[] = []
+  let initial: readonly InputId[] = []
+  let handed: InputId[] = []
+  let replies = 0
+  const shown = new Map<InputId, number>()
+  let replied = new Set<InputId>()
   const move = (inputs: Iterable<InputId>, to: Place, from: Place = 'pending'): void => {
     for (const input of inputs) if (own.get(input) === from) own.set(input, to)
   }
-  let initial: readonly InputId[] = []
-  let handed: InputId[] = []
+  const take = (input: InputId): void => {
+    if (own.get(input) !== 'pending') return
+    own.set(input, 'taken')
+    took.push(input)
+    ever.add(input)
+  }
   for (const entry of log)
     switch (entry.kind) {
       case 'intake.routed':
         if ('input' in entry) own.set(entry.input, 'pending')
         break
       case 'run.started':
+        running = entry.run
         took = []
         handed = []
+        replied = new Set()
         initial = entry.initial
+        // Delivered by an earlier Run and not answered: this one goes on with it, and delivers it not again.
+        for (const input of initial) if (shown.get(input) === replies) take(input)
         break
       case 'intake.handed-over':
         handed.push(entry.input)
         break
       case 'run.batch-taken':
-        move(entry.batch.ordered, 'taken')
-        took.push(...entry.batch.ordered)
+        if (entry.run !== running) break
+        for (const input of entry.batch.ordered) {
+          if (own.get(input) === 'pending' && shown.get(input) !== replies) replied.add(input)
+          take(input)
+        }
+        break
+      case 'message.delivered':
+        shown.set(entry.input, replies)
+        if (running !== null) take(entry.input)
+        break
+      case 'message.assistant':
+        replies += 1
+        for (const input of took) replied.add(input)
         break
       case 'intake.taken-back':
       case 'intake.dropped':
@@ -107,27 +144,31 @@ function placesOf({ log, snapshot }: Session): ReadonlyMap<InputId, Place> {
           failed: lapses ? 'answered' : 'pending',
           'handed-off': 'taken',
         }
+        if (outcome !== 'handed-off') move(replied, 'answered', 'taken')
         move(took, to[outcome], 'taken')
+        running = null
         break
       }
       case 'session.opened':
+        // What an earlier session showed the model is not before it in this one.
+        replies += 1
+        // Nobody is there to go on with the work: the input that goes on for it ends with what it carried.
+        if (entry.goesOn === null && goesOn !== null) move([goesOn], 'answered')
         for (const input of took)
           if (own.get(input) !== 'taken') continue
           else if (entry.goesOn === null) own.set(input, 'answered')
-          else goesWith.set(input, entry.goesOn.input)
+          else if (input !== entry.goesOn.input) goesWith.set(input, entry.goesOn.input)
+        goesOn = entry.goesOn?.input ?? null
         break
     }
   const at = (input: InputId): Place => {
     const next = goesWith.get(input)
     if (next === undefined) return own.get(input)!
     const place = at(next)
-    return place === 'pending' && !wasTaken(log, next) ? 'taken' : place
+    return place === 'pending' && !ever.has(next) ? 'taken' : place
   }
-  return new Map([...own.keys()].map(input => [input, at(input)]))
+  return { own, places: new Map([...own.keys()].map(input => [input, at(input)])) }
 }
-
-const wasTaken = (log: readonly SessionEntry[], input: InputId): boolean =>
-  log.some(entry => entry.kind === 'run.batch-taken' && entry.batch.ordered.includes(input))
 
 const placeTold = (fate: InputFate): Place => {
   if (fate.kind === 'settled' || fate.kind === 'refused') return 'gone'
@@ -136,30 +177,31 @@ const placeTold = (fate: InputFate): Place => {
 
 function judgePlaces({ session }: Node, violate: Violate): void {
   const { log, snapshot } = session
-  const places = placesOf(session)
+  const { own, places } = whereabouts(session)
   for (const [input, place] of places) {
     const fate = foldInputFate(input, log, snapshot.attendance ?? 'attended')
     if (fate === null || placeTold(fate) !== place)
       violate('place', `${input} is ${place}, its fate says ${text(fate)}`)
   }
-  const pending = [...ownPending(log, places)].sort()
-  if (text(pending) !== text([...snapshot.pending].sort()))
-    violate('place', `pending ${text(snapshot.pending)}, by the log ${text(pending)}`)
+  const pending = [...own].flatMap(([input, place]) => (place === 'pending' ? [input] : [])).sort()
+  const waits = untaken(snapshot)
+  if (text(pending) !== text([...waits].sort()))
+    violate('place', `pending ${text(waits)}, by the log ${text(pending)}`)
 }
 
-// An input that goes with another is not pending itself, wherever that other one is.
-function ownPending(log: readonly SessionEntry[], places: ReadonlyMap<InputId, Place>) {
-  const carried = new Set<InputId>()
-  let took: InputId[] = []
-  for (const entry of log) {
-    if (entry.kind === 'run.started') took = []
-    if (entry.kind === 'run.batch-taken') took.push(...entry.batch.ordered)
-    if (entry.kind === 'session.opened' && entry.goesOn !== null)
-      for (const input of took) if (input !== entry.goesOn.input) carried.add(input)
+/** What the log tells late of a take changes nothing that stands: no input moves, and its fate says the same. */
+function judgeToldLate(before: Node, after: Node, written: readonly SessionEntry[], v: Violate) {
+  const { run, attendance = 'attended' } = before.session.snapshot
+  const [told] = ofKind(written, 'run.batch-taken')
+  if (told === undefined || (run.kind === 'active' && run.run === told.run)) return
+  const was = before.session
+  const now = after.session
+  if (text(was.snapshot.pending) !== text(now.snapshot.pending))
+    v('toldLate', `pending ${text(was.snapshot.pending)} became ${text(now.snapshot.pending)}`)
+  for (const input of whereabouts(was).own.keys()) {
+    const [old, told] = [was.log, now.log].map(log => text(foldInputFate(input, log, attendance)))
+    if (old !== told) v('toldLate', `${input} was ${old} and became ${told}`)
   }
-  return [...places].flatMap(([input, place]) =>
-    place === 'pending' && !carried.has(input) ? [input] : [],
-  )
 }
 
 function judgeOpened(
@@ -269,6 +311,7 @@ export function judge(before: Node, after: Node, name: string, violate: Violate)
   judgeStop(before, after, name, violate)
   judgeLoop(before, written, now, violate)
   judgePlaces(after, violate)
+  judgeToldLate(before, after, written, violate)
   judgeCall(before, after, written, violate)
   if (now.lifecycle === 'archived' && now.pending.length > 0) violate('archived', text(now.pending))
 }
@@ -286,6 +329,7 @@ function digest({ session, used, first }: Node): string {
     run.kind === 'terminal' ? [names(run.terminal.run), run.terminal.outcome] : null,
     (snapshot.changes ?? []).map(change => (change.kind === 'loop' ? change.name : null)),
     [snapshot.pending, snapshot.handed, snapshot.taken, snapshot.unanswered],
+    snapshot.deliveredTail,
     snapshot.awaitingPerson,
     snapshot.deferredInputs?.map(({ input, run: of }) => [input, of === null, names(of)]),
     [handedOff !== undefined, snapshot.compactionRequest, segment?.ordinal],
@@ -298,7 +342,7 @@ function digest({ session, used, first }: Node): string {
       item.settled,
     ]),
   ]
-  const all = text([standing, [...used].sort(), [...placesOf(session)]])
+  const all = text([standing, [...used].sort(), [...whereabouts(session).places], untold(session)])
   return createHash('sha1').update(all).digest('base64')
 }
 
@@ -346,7 +390,7 @@ function* nextOf(node: Node, operations: readonly Operation[], takesBack: boolea
     yield { operation, name: times === 0 ? operation.name : `${operation.name}#${times + 1}` }
   }
   if (!takesBack) return
-  for (const input of placesOf(node.session).keys()) {
+  for (const input of whereabouts(node.session).own.keys()) {
     const name = `take-back:${input}`
     if (!node.used.includes(name)) yield { operation: takeBackFor(input), name }
   }
@@ -360,9 +404,10 @@ export type Search = Readonly<{
   reached: ReadonlySet<string>
 }>
 
-// The first words are still being worked on, whichever Run does it.
-const worksOnFirst = ({ session }: Node): boolean =>
-  placesOf(session).get(inputId('first')) === 'taken'
+// The first words are still being worked on by the work of the first Run, whichever Run does it. A Run that failed gave them back: what takes them after that is other work.
+const worksOnFirst = ({ session, first }: Node): boolean =>
+  whereabouts(session).places.get(inputId('first')) === 'taken' &&
+  session.snapshot.executions?.find(item => item.run === first)?.terminal?.outcome !== 'failed'
 
 const phaseOf = ({ session: { snapshot } }: Node): string => {
   if (snapshot.handedOff !== undefined) return 'closing'

@@ -1,4 +1,3 @@
-import { checkedPreparationProgress, matchEnvironmentAdoption } from './environment-adoption.ts'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
@@ -18,7 +17,6 @@ import {
   type ToolChildren,
 } from '@omne-harness/tool-contract/provider'
 import {
-  type PreparationProgress,
   type PreparationRecord,
   type StartProgress,
   type ToolDriver,
@@ -31,7 +29,7 @@ import type { ToolDependencies } from './construction.ts'
 import { createFactDriver } from './driver-facts.ts'
 import { createBindingInvoker, type Invocation } from './driver-binding.ts'
 import { createControlDriver } from './driver-control.ts'
-import { createPreparedEnvironments } from './driver-environment.ts'
+import { createEnvironmentAsking, createPreparedEnvironments } from './driver-environment.ts'
 import { preserveSavedFinal } from './driver-settlement.ts'
 import { createResumptionDriver } from './driver-resumption.ts'
 import { createStartStep } from './driver-start.ts'
@@ -55,8 +53,15 @@ export type DriverPolicy = Readonly<{ stepsPerRun: number; retryDelayMs: number 
 
 const MAX_RETRY_DELAY_MS = 60_000
 
-// A full quota is no answer about this call: the resume segment asks again under a new preparation once the drive runs it later.
-const CAPACITY: ReadonlySet<string> = new Set(['quotaExceeded', 'globalCapacityExceeded'])
+// These refuse the moment, not the call: the resume segment asks again under a new preparation once the drive runs it later.
+const NOT_NOW: ReadonlySet<string> = new Set([
+  'quotaExceeded',
+  'globalCapacityExceeded',
+  'unavailable',
+  'providerUnavailable',
+  'ownerStopped',
+  'recoveryUnready',
+])
 
 export function laterRunDelayMs(retryDelayMs: number, level: number): number {
   const cap = Math.max(retryDelayMs, MAX_RETRY_DELAY_MS)
@@ -121,17 +126,6 @@ function blocked(diagnostic: string): DriverStop {
   return { kind: 'blocked', diagnostic }
 }
 
-async function resumeRejected(
-  { reason }: Readonly<{ reason: string }>,
-  replan: () => Promise<StepResult>,
-): Promise<StepResult> {
-  if (!CAPACITY.has(reason))
-    return blocked(`the environment of the resume segment was rejected: ${reason}`)
-  const planned = await replan()
-  if (planned.kind === 'failed') return planned
-  return blocked(`the resume segment waits for execution capacity: ${reason}`)
-}
-
 function transient(failure: ToolFailure): boolean {
   return failure.kind === 'unavailable'
 }
@@ -162,7 +156,7 @@ const lettingGo =
     return IDLE
   }
 
-const REFUSED = 'the start was refused before it began'
+const LIVE_EXCLUDED = 'the authority excludes a start with a known live execution'
 const owesQueue = (recovery: ToolRecovery) => recovery.tasks.some(task => task.kind === 'queue')
 
 export function createToolDriver<P, B extends ContentBlock, E>(
@@ -173,7 +167,9 @@ export function createToolDriver<P, B extends ContentBlock, E>(
   const preparedEnvironments = createPreparedEnvironments(dependencies.environments, access =>
     callKey(access.tenant, access.call),
   )
-  const environmentsAsked = new Set<string>()
+  const askEnvironment = createEnvironmentAsking(environments, access =>
+    callKey(access.tenant, access.call),
+  )
   const unconfirmedBindingFailures = new Set<string>()
   const waiting = new Map<string, Map<string, Readonly<{ tenant: TenantId; call: ToolCallId }>>>()
   const runs = new Map<string, Promise<unknown>>()
@@ -380,6 +376,12 @@ export function createToolDriver<P, B extends ContentBlock, E>(
     return rejectPending(step, recovery, reason, exclusion.ok)
   }
 
+  /** Ends the segment after a wait for good. One whose start was recorded ends only once the authority proves it was not taken. */
+  const refuseResume = (step: Step<P>, recovery: ToolRecovery, reason: string) =>
+    recovery.state.phase === 'starting' && recovery.start !== null
+      ? refuseResumeStart(step, recovery, recovery.start, reason)
+      : resumptions.refuse(step, recovery, reason)
+
   const plan = async (step: Step<P>, recovery: ToolRecovery): Promise<StepResult> => {
     if (recovery.request.availability.kind !== 'available')
       return blocked('an accepted call of an unavailable tool has nothing to prepare')
@@ -393,50 +395,6 @@ export function createToolDriver<P, B extends ContentBlock, E>(
         purpose: 'initial',
       }),
     )
-  }
-
-  const continueAllocation = async (
-    step: Step<P>,
-    request: CallAccess<P> &
-      Readonly<{ preparation: PreparationRecord; request: FixedToolRequest }>,
-    read: Outcome<PreparationProgress<E>, ToolFailure>,
-  ): Promise<Outcome<PreparationProgress<E>, ToolFailure>> => {
-    if ('failure' in read) return read
-    const checked = checkedPreparationProgress(read.ok, request.preparation)
-    if ('failure' in checked || checked.ok.kind !== 'allocated' || step.signal.aborted)
-      return checked
-    const current = matchEnvironmentAdoption(environments, request.preparation.adoption)
-    if ('failure' in current) return current
-    const adopted = await environments.prepare(request)
-    return 'failure' in adopted
-      ? adopted
-      : checkedPreparationProgress(adopted.ok, request.preparation)
-  }
-
-  const askEnvironment = async (
-    step: Step<P>,
-    recovery: ToolRecovery,
-    task: Extract<ToolTask, { kind: 'prepare' }>,
-  ): Promise<Outcome<PreparationProgress<E>, ToolFailure>> => {
-    const matching = matchEnvironmentAdoption(environments, task.preparation.adoption)
-    if ('failure' in matching) return matching
-    const key = `${callKey(step.tenant, step.call)}\u0000${task.preparation.operation}`
-    const request = {
-      principal: step.principal,
-      tenant: step.tenant,
-      call: step.call,
-      preparation: task.preparation,
-      request: recovery.request,
-    }
-    const inspect = environmentsAsked.has(key)
-    const read = await (inspect
-      ? environments.inspectPreparation(request)
-      : environments.prepare(request))
-    if ('ok' in read) environmentsAsked.add(key)
-    const progress = await continueAllocation(step, request, read)
-    if ('ok' in progress && ['prepared', 'excluded', 'rejected', 'lost'].includes(progress.ok.kind))
-      environmentsAsked.delete(key)
-    return progress
   }
 
   const replanResume = async (
@@ -464,6 +422,21 @@ export function createToolDriver<P, B extends ContentBlock, E>(
         environmentAdoption: lost.adoption,
       }),
     )
+  }
+
+  const refusedEnvironment = async (
+    step: Step<P>,
+    recovery: ToolRecovery,
+    preparation: PreparationRecord,
+    reason: string,
+  ): Promise<StepResult> => {
+    if (preparation.purpose !== 'resume')
+      return excludeAndReject(step, recovery, `environment: ${reason}`)
+    if (!NOT_NOW.has(reason))
+      return refuseResume(step, recovery, `its environment was refused (${reason})`)
+    const planned = await replanResume(step, recovery, preparation)
+    if (planned.kind === 'failed') return planned
+    return blocked(`the resume segment waits for an environment: ${reason}`)
   }
 
   const lostEnvironment = async (
@@ -505,10 +478,9 @@ export function createToolDriver<P, B extends ContentBlock, E>(
           }),
         )
       }
+      case 'refused':
       case 'rejected':
-        if (task.preparation.purpose === 'resume')
-          return resumeRejected(prepared, () => replanResume(step, recovery, task.preparation))
-        return excludeAndReject(step, recovery, `environment: ${prepared.reason}`)
+        return refusedEnvironment(step, recovery, task.preparation, prepared.reason)
       case 'excluded':
         return blocked(
           'the preparation was excluded; the driver does not request it again (P03 reading pending)',
@@ -579,7 +551,7 @@ export function createToolDriver<P, B extends ContentBlock, E>(
   const binding = createBindingInvoker(dependencies, preparedEnvironments.of)
   const controls = createControlDriver(dependencies)
   const suspensions = createSuspensionDriver(dependencies, executionOf, wake)
-  const resumptions = createResumptionDriver(dependencies, executionOf)
+  const resumptions = createResumptionDriver(dependencies, executionOf, wake)
   const facts = createFactDriver(dependencies, binding, (step, delayed) => {
     if (step.signal.aborted) return
     if (delayed) scheduleLater(step.tenant, step.call, [step.signal])
@@ -601,12 +573,30 @@ export function createToolDriver<P, B extends ContentBlock, E>(
       : blocked(`the start is unknown: ${diagnostic}; binding: ${found.ok.kind}`)
   }
 
+  const refuseResumeStart = async (
+    step: Step<P>,
+    recovery: ToolRecovery,
+    start: ToolStartRecord,
+    reason: string,
+  ): Promise<StepResult> => {
+    const { principal, tenant, call } = step
+    const standing = await authority.inspect({ principal, tenant, call, start })
+    if ('failure' in standing) return { kind: 'failed', failure: standing.failure }
+    const progress = standing.ok
+    if (progress.kind === 'unknown') return unknownStart(step, recovery, start, progress.diagnostic)
+    if (progress.kind !== 'not-started') return recordStart(step, recovery, start, progress)
+    if (binding.hasLive(step, start)) return blocked(LIVE_EXCLUDED)
+    const { exclusion } = progress
+    return recordStart(step, recovery, start, { kind: 'rejected', reason, exclusion })
+  }
+
   const rejectUnstarted = async (
     step: Step<P>,
     recovery: ToolRecovery,
     start: ToolStartRecord,
     reason: string,
   ): Promise<StepResult> => {
+    if (start.kind === 'resume') return refuseResumeStart(step, recovery, start, reason)
     const found = await binding.inspect(step, recovery, start)
     if ('failure' in found) return { kind: 'failed', failure: found.failure }
     if (found.ok.kind !== 'not-started' || binding.hasLive(step, start))
@@ -656,7 +646,7 @@ export function createToolDriver<P, B extends ContentBlock, E>(
           diagnostic: `the start was not accepted: the binding answered ${invoked.failure.kind}`,
         },
       }
-    return blocked('the authority excludes a start with a known live execution')
+    return blocked(LIVE_EXCLUDED)
   }
 
   const fence = async (
@@ -696,8 +686,7 @@ export function createToolDriver<P, B extends ContentBlock, E>(
       )
     if (unconfirmedBindingFailures.has(callKey(step.tenant, step.call)))
       return recordBindingFailureMarker()
-    if (binding.hasLive(step, start))
-      return blocked('the authority excludes a start with a known live execution')
+    if (binding.hasLive(step, start)) return blocked(LIVE_EXCLUDED)
     const gone = await lostEnvironment(step, recovery, (preparation, diagnostic) =>
       start.kind === 'start'
         ? rejectUnstarted(step, recovery, start, `environment: ${diagnostic}`)
@@ -706,7 +695,8 @@ export function createToolDriver<P, B extends ContentBlock, E>(
     if (gone !== null) return gone
     const invoked = await binding.invoke(step, recovery, start)
     if (invoked.kind === 'port-failed') return { kind: 'failed', failure: invoked.failure }
-    if (invoked.kind === 'start-refused') return rejectUnstarted(step, recovery, start, REFUSED)
+    if (invoked.kind === 'start-refused')
+      return rejectUnstarted(step, recovery, start, invoked.reason)
     if (invoked.kind === 'binding-failed' || invoked.kind === 'binding-threw')
       unconfirmedBindingFailures.add(callKey(step.tenant, step.call))
     return reconcileInvocation(step, recovery, start, invoked, recordBindingFailureMarker)
@@ -778,7 +768,8 @@ export function createToolDriver<P, B extends ContentBlock, E>(
 
   const resumeStep: Action = async (step, recovery) => {
     const resumed = await resumptions.resume(step, recovery)
-    return resumed === 'waiting' ? awaitPlace(step, recovery) : resumed
+    if (resumed.kind === 'queued') return awaitPlace(step, recovery)
+    return resumed.kind === 'refused' ? refuseResume(step, recovery, resumed.reason) : resumed
   }
 
   const preparingFirst =

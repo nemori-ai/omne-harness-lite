@@ -35,6 +35,7 @@ import {
   FORWARDING_SOURCE,
   forwardIntentOf,
   forwardingIntentDigest,
+  OTHER_TARGET,
   TOOL_FORWARDING_OWNER,
 } from './invocation-forwarding.ts'
 import { createLocalTextResults } from './text-results.ts'
@@ -55,6 +56,7 @@ export type LocalToolForwardingInput<P> = Readonly<{
   consumer(parent: ToolForwardParent<P>): Reply<ToolConsumerProfile>
   prepareTarget(parent: ToolForwardParent<P>, intent: ToolForwardIntent): Reply<ToolInvokeRequest>
   reader(): ResultReader<P> | undefined
+  isProgram?(intent: ToolForwardIntent): boolean
   attemptMs: number
 }>
 export type LocalToolForwarding<P> = Readonly<{
@@ -175,15 +177,30 @@ async function settledWithin(
   attempt: AbortSignal,
   live: () => boolean,
   look: (pending: PendingAnswer) => Promise<ToolsExecuteAnswer>,
+  longestPauseMs: () => number,
 ): Promise<ToolsExecuteAnswer> {
   let current = first
-  for (let pause = 5; isLookedAgain(current); pause *= 2) {
-    await pauseFor(Math.min(pause, 80), attempt)
+  for (let pause = 5; isLookedAgain(current); pause = Math.min(pause * 2, longestPauseMs())) {
+    await pauseFor(pause, attempt)
     if (!live()) return current
     current = await look(current)
     if (attempt.aborted) return current
   }
   return current
+}
+
+function patienceOf(attempt: AbortController, isProgram: boolean) {
+  let isBegun = false
+  let longest = 80
+  return {
+    longestPauseMs: () => longest,
+    begin: () => void (isBegun = true),
+    expire(): boolean {
+      longest = 1000
+      if (isBegun && !isProgram) attempt.abort()
+      return isBegun
+    },
+  }
 }
 
 const isForwardedAgain = (outcome: ToolForwardOutcome): boolean =>
@@ -294,7 +311,11 @@ const lookingAt =
         : { kind: 'rejected', failure: current.failure }
     if (current.ok.kind !== 'found') return { kind: 'no-record', reference }
     const { state } = current.ok
-    if (state.phase !== 'settled') return { ...asked, reason: pendingReasonOf(state, asked.reason) }
+    if (state.phase !== 'settled') {
+      const { note } = state.label
+      const seen = { ...asked, reason: pendingReasonOf(state, asked.reason) }
+      return note === undefined ? seen : { ...seen, note }
+    }
     const reader = input.reader()
     // The target ran: without a reader its result is read later, never answered as refused.
     if (reader === undefined) return asked
@@ -441,10 +462,10 @@ export function createLocalToolForwarding<P>(
             originalIntent === null ||
             forwardingIntentDigest(intent) !== forwardingIntentDigest(originalIntent)
           )
-            return { kind: 'rejected', failure: { kind: 'denied', action: 'admit' } }
+            return { kind: 'rejected', failure: OTHER_TARGET }
           let progress: ToolsExecuteAnswer = { kind: 'association-unknown', parent: reference }
           const attempt = new AbortController()
-          let waiting = false
+          const patience = patienceOf(attempt, input.isProgram?.(originalIntent) === true)
           const handOver = async (
             forward: ToolForwardRuntime<P>,
             target: ToolInvokeRequest,
@@ -476,19 +497,15 @@ export function createLocalToolForwarding<P>(
               })
               progress = heldAnswer(outcome, reference)
               const first = await answer(outcome, reference, awaited)
-              waiting = true
+              patience.begin()
               if (input.reader() === undefined) return first
-              return settledWithin(first, attempt.signal, live, awaited)
+              return settledWithin(first, attempt.signal, live, awaited, patience.longestPauseMs)
             })(),
           )
           const result = await bounded(
             work,
             () => progress,
-            () => {
-              if (!waiting) return undefined
-              attempt.abort()
-              return work
-            },
+            () => (patience.expire() ? work : undefined),
           )
           attempt.abort()
           const said = await answering(result, {

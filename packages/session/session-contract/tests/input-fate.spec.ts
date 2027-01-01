@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { InputId, RunId, RunTerminal } from '@omne-harness/session-contract'
-import type { SessionEntry } from '../src/entries.ts'
+import type { HistoryEntry, InputId, RunId, RunTerminal } from '@omne-harness/session-contract'
+import { toJsonValue, type SessionEntry } from '../src/entries.ts'
 import { INPUT_FATE_KINDS, foldInputFate } from '../src/input-fate.ts'
+import { inputFateOfRows } from '../src/intake-reads.ts'
 
 const I = 'input-1' as InputId
 const OTHER = 'input-2' as InputId
@@ -12,8 +13,14 @@ const entry = (value: Record<string, unknown>) => value as unknown as SessionEnt
 const routed = (input: InputId = I) =>
   entry({ kind: 'intake.routed', input, destination: 'next-run', run: null, source: {} })
 const started = (run: RunId, ...initial: InputId[]) => entry({ kind: 'run.started', run, initial })
-const taken = (run: RunId, ...ordered: InputId[]) =>
+const told = (run: RunId, ...ordered: InputId[]) =>
   entry({ kind: 'run.batch-taken', run, batch: { ordered } })
+const delivered = (input: InputId) => entry({ kind: 'message.delivered', input })
+/** The step that takes a batch delivers it; here the take is told at once. */
+const taken = (run: RunId, ...ordered: InputId[]) => [
+  ...ordered.map(delivered),
+  told(run, ...ordered),
+]
 const reply = () => entry({ kind: 'message.assistant', message: {} })
 const terminal = (run: RunId, outcome: RunTerminal['outcome']) =>
   entry({ kind: 'run.terminal', terminal: { run, outcome } })
@@ -23,8 +30,9 @@ const released = (...inputs: InputId[]) => entry({ kind: 'intake.released', inpu
 const archived = () => entry({ kind: 'session.archived', tasks: [], scope: {} })
 const frozen = () => entry({ kind: 'session.frozen', capability: 'probe', evidence: {} })
 
-const fate = (...entries: SessionEntry[]) => foldInputFate(I, entries, 'attended')
-const alone = (...entries: SessionEntry[]) => foldInputFate(I, entries, 'unattended')
+type Written = SessionEntry | readonly SessionEntry[]
+const fate = (...entries: Written[]) => foldInputFate(I, entries.flat(), 'attended')
+const alone = (...entries: Written[]) => foldInputFate(I, entries.flat(), 'unattended')
 
 describe('where one input is now, folded from the log alone (SE-33)', () => {
   it('answers null for an input the log never accepted', () => {
@@ -236,6 +244,7 @@ describe('where one input is now, folded from the log alone (SE-33)', () => {
         'intake.routed',
         'intake.taken-back',
         'message.assistant',
+        'message.delivered',
         'run.batch-taken',
         'run.started',
         'run.terminal',
@@ -253,7 +262,7 @@ describe('where one input is now, folded from the log alone (SE-33)', () => {
       taken(R2, I),
       reply(),
     ]
-    const cells = log.map((_, at) => foldInputFate(I, log.slice(0, at + 1), 'attended')?.kind)
+    const cells = log.map((_, at) => fate(...log.slice(0, at + 1))?.kind)
     expect(cells).toEqual([
       'pending',
       'pending',
@@ -264,6 +273,69 @@ describe('where one input is now, folded from the log alone (SE-33)', () => {
       'answered',
     ])
   })
+})
+
+describe('a take that is told after the delivery it came with (#2873 N4-9)', () => {
+  const begun = [routed(), started(R1, I)]
+  const failed = terminal(R1, 'failed')
+  const back = { kind: 'pending', returnedFrom: R1 }
+  const answered = (run: RunId, outcome = 'failed') => ({
+    kind: 'answered',
+    run,
+    terminal: outcome,
+  })
+  const D = delivered(I)
+  const T = told(R1, I)
+  const R = reply()
+
+  it.each([
+    ['D T R F', [D, T, R, failed], answered(R1)],
+    ['D R T F', [D, R, T, failed], answered(R1)],
+    ['D T F', [D, T, failed], back],
+    ['D R T, and the Run goes on', [D, R, T], answered(R1, 'active')],
+    ['D R T, completed', [D, R, T, terminal(R1, 'completed')], answered(R1, 'completed')],
+    ['D R T, cancelled', [D, R, T, terminal(R1, 'cancelled')], answered(R1, 'cancelled')],
+    ['D R, and Session ends the Run itself', [D, R, failed], answered(R1)],
+    ['D R F T, where Session ended the Run', [D, R, failed, T], answered(R1)],
+    ['D F T, where Session ended the Run', [D, failed, T], back],
+    ['D F T, and the next Run goes on', [D, failed, started(R2, I), T], { kind: 'taken', run: R2 }],
+  ])('%s', (_, steps, expected) => {
+    expect(fate(...begun, ...steps)).toEqual(expected)
+  })
+
+  it.each([
+    ['T R F', [told(R2, I), R], answered(R2)],
+    ['R T F', [R, told(R2, I)], answered(R2)],
+    ['T F', [told(R2, I)], { ...back, returnedFrom: R2 }],
+    ['R F, and Session ended the Run', [R], answered(R2)],
+    [
+      'F, and Session ended the Run before the log told of a take',
+      [],
+      { ...back, returnedFrom: R2 },
+    ],
+  ])('given back and taken again, which delivers nothing anew: %s', (_, steps, expected) => {
+    const again = [...begun, D, T, failed, started(R2, I), ...steps, terminal(R2, 'failed')]
+    expect(fate(...again)).toEqual(expected)
+  })
+
+  it('of two batches told after the reply to the first, only the second is open', () => {
+    const log = [routed(OTHER), ...begun, delivered(OTHER), R, D, told(R1, OTHER), T, failed]
+    expect(fate(...log)).toEqual(back)
+    expect(foldInputFate(OTHER, log, 'attended')).toEqual(answered(R1))
+  })
+})
+
+it('a stored delivery whose message is kept elsewhere still reads: only its input is asked', () => {
+  const row = (input: unknown) =>
+    ({
+      id: '1',
+      revision: '1',
+      kind: 'message.delivered',
+      origin: {},
+      payload: toJsonValue({ input }),
+    }) as unknown as HistoryEntry
+  expect(inputFateOfRows(I, [row(I)], 'attended')).toEqual({ fate: null })
+  expect(inputFateOfRows(I, [row(1)], 'attended')).toBe('unreadable')
 })
 
 describe('a cancelled Run', () => {
@@ -279,6 +351,11 @@ describe('a cancelled Run', () => {
 
 describe('an unattended session: a failed Run answers what it carried with its failure', () => {
   const failedWith = { kind: 'answered', run: R1, terminal: 'failed' }
+
+  it('also when it was taken before its hand-over was written', () => {
+    const took = [started(R1, OTHER), routed(), delivered(I)]
+    expect(alone(...took, terminal(R1, 'failed'), told(R1, I))).toEqual(failedWith)
+  })
 
   it('closes an input of the starting batch, taken or not', () => {
     expect(alone(routed(), started(R1, I), terminal(R1, 'failed'))).toEqual(failedWith)

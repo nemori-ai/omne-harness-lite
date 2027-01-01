@@ -60,7 +60,14 @@ describe('the workspace row on the release tree', () => {
           if (made === undefined) throw new Error('nothing was registered in the first run')
           expect(await catalog.list(caller)).toEqual({
             kind: 'read',
-            value: [{ workspace: made.workspace, type: 'directory', standing: 'owner' }],
+            value: [
+              {
+                workspace: made.workspace,
+                type: 'directory',
+                standing: 'owner',
+                rules: 'own-files',
+              },
+            ],
           })
           expect(await catalog.describe(caller, made.workspace)).toMatchObject({
             kind: 'read',

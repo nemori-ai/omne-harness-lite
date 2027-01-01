@@ -4,6 +4,7 @@ import type { TextResultFactory, ToolAuthor } from './authoring.ts'
 import { isToolBrief } from './brief.ts'
 import type { ResultPolicy } from './execution.ts'
 import { jsonTextBytes, jsonValue } from './json-tree.ts'
+import { personBlocks } from './person-text.ts'
 import type { ToolRenderedResult, ToolResultData } from './results.ts'
 import { describeRejection, isPlainObject, reject, slot, text, type Check } from './shape.ts'
 import { sameAdoption, sameSchemaIdentity } from './value-shapes.ts'
@@ -145,13 +146,15 @@ function renderOrdinary<B extends ContentBlock>(
   if ('failure' in data) return data
   const group = ephemeralGroupOf(value, author)
   if ('failure' in group) return group
-  const result = {
-    ...produced.ok,
+  const shown = produced.ok as ToolRenderedResult<ContentBlock>
+  const result: ToolRenderedResult<ContentBlock> = {
+    ...shown,
+    content: [...shown.content, ...forPersonOf(value, author)],
     ...(group.ok === undefined ? {} : { ephemeralGroup: group.ok }),
     ...briefOf(value, author),
     data: data.ok,
   }
-  return judged(policy, result as ToolRenderedResult<ContentBlock>)
+  return judged(policy, result)
 }
 
 function briefOf<B extends ContentBlock>(value: unknown, author: Ordinary<B>) {
@@ -160,6 +163,14 @@ function briefOf<B extends ContentBlock>(value: unknown, author: Ordinary<B>) {
     return isToolBrief(brief) ? { brief } : {}
   } catch {
     return {}
+  }
+}
+
+function forPersonOf<B extends ContentBlock>(value: unknown, author: Ordinary<B>) {
+  try {
+    return personBlocks(author.forPerson?.(value))
+  } catch {
+    return []
   }
 }
 

@@ -11,8 +11,8 @@ const NAMES = ['git', 'python3', 'make', 'cc', 'c++', 'clang']
 
 /** `/usr/bin/git` and its like look for themselves at every start, for seconds, where no earlier find is kept.
  *  Found once outside, they are found in every sandbox. Without developer tools nothing is asked, or the system offers to install them. */
-export async function findTools(): Promise<void> {
-  const options = { env: { HOME: homedir() }, timeout: 60_000 }
+export async function findTools(signal?: AbortSignal): Promise<void> {
+  const options = { env: { HOME: homedir() }, timeout: 60_000, signal }
   try {
     await run('/usr/bin/xcode-select', ['-p'], options)
     for (const name of NAMES) await run('/usr/bin/xcrun', ['--find', name], options)

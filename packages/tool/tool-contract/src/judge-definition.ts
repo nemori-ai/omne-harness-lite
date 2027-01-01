@@ -362,6 +362,7 @@ const command = record(commandFields, {
   conditions: callConditions,
   readOnly: bool,
   consequence,
+  carries: bool,
 })
 
 const chosenOf = (release: Extract<ToolCommandRelease, { gates: readonly string[] }>) => [

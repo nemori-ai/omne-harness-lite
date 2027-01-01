@@ -87,9 +87,20 @@ export interface ToolGrantVerifier<P> {
   ): Promise<GrantVerdict>
 }
 
+/** What stands in the way of a start, where the guard can tell: who made the call, or what of the command it was let through with is not as it was. */
+export type RefusedOf =
+  | 'principal'
+  | 'gone'
+  | 'owner'
+  | 'executor'
+  | 'parameters'
+  | 'effect'
+  | 'gate'
+  | 'reach'
+
 export type StartVerdict =
   | Readonly<{ kind: 'allowed' }>
-  | Readonly<{ kind: 'refused'; reason: string }>
+  | Readonly<{ kind: 'refused'; reason: string; of?: RefusedOf }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 export interface ToolStartGuard<P> {

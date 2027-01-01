@@ -9,7 +9,7 @@ import {
   ordinaryInput,
 } from '@omne-harness/session-contract/testing'
 import type { SessionEntriesObservation, WorkSnapshot } from '@omne-harness/session-contract'
-import type { CommitRejectReason, SqlStorage } from '@omne-harness/sql-contract'
+import type { CommitRejectReason, RolledBackV2, SqlStorage } from '@omne-harness/sql-contract'
 import {
   createSessionLogJournal,
   type JournalPublicationReport,
@@ -356,6 +356,47 @@ describe('unknown, tenancy and registration', () => {
     expect(count(s, 'er_operation')).toBe(before.published)
     const receipt = ok(await s.view.loopJournal.appendLoop(request))
     expect(Number(receipt.revision)).toBe(Number(before.agent) + 1)
+  })
+
+  const stoppedBy = (reply: RolledBackV2['responses'][number]['reply']) => (s: SqlScene) =>
+    over(s, {
+      commit: () =>
+        Promise.resolve({
+          kind: 'rolled_back',
+          recalled: false,
+          responses: [{ participant: 'execution-record', protocol: 'p', reply }],
+        } as never),
+    })
+
+  it.each([
+    'port_violation',
+    'fact_violation',
+    'participant_threw',
+    'invalid_reply',
+    'response_limit',
+    'sql_error',
+  ] as const)(
+    'the records participant stopped by %s refuses the same write again: a definite failure that says so',
+    async category => {
+      const { s, open } = await opened(`stopped-${category}`)
+      const request = await messageRequest(s, open.authority)
+      const stopped = stoppedBy({ kind: 'failed', category, diagnostic: 'private' })(s)
+      const said = `execution-record stopped the commit: ${category}`
+      expect(await stopped.loopJournal.appendLoop(request)).toEqual({
+        failure: { kind: 'invalid', field: 'storage', reason: said, disclosed: said },
+      })
+    },
+  )
+
+  it('the records participant that does not know the write refuses it for good; one that cannot now is unavailable', async () => {
+    const { s, open } = await opened('stopped-otherwise')
+    const request = await messageRequest(s, open.authority)
+    const unknown = stoppedBy({ kind: 'unsupported', basis: { reason: 'malformed' } })(s)
+    expect(await unknown.loopJournal.appendLoop(request)).toHaveProperty('failure.kind', 'invalid')
+    const reply = { kind: 'failed', category: 'participant_reported', diagnostic: 'later' } as const
+    expect(await stoppedBy(reply)(s).loopJournal.appendLoop(request)).toMatchObject({
+      failure: { kind: 'unavailable', diagnostic: expect.stringContaining('later') },
+    })
   })
 
   it.each([

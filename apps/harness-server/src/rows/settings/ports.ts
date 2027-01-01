@@ -1,4 +1,5 @@
 import type { TenantSettingsPort } from '@omne-harness/assets-access'
+import type { CatalogReading } from '../governance/catalog-reading.ts'
 
 type Port = TenantSettingsPort
 
@@ -15,7 +16,11 @@ export type SecretItemInput = Pick<
 > &
   Readonly<{ asset: AssetQuery }>
 export type SecretListInput = Pick<Parameters<Port['list']>[0], 'principal' | 'tenant'> &
-  Readonly<{ asset?: AssetQuery }>
+  Readonly<{
+    asset?: AssetQuery
+    /** How the request this list belongs to reads the catalog; absent, the list reads it for itself. */
+    reading?: CatalogReading | undefined
+  }>
 
 type Refusal<K extends string> = Readonly<{ kind: K }>
 type Written = Readonly<{ kind: 'written'; revision: '0' }>
