@@ -96,6 +96,32 @@ describe('the positions under a call as the view keeps them', () => {
     }
   })
 
+  it('knows what it showed of the latest 32 calls, and of each tenant apart', async () => {
+    const other = TENANT.replaceAll('01"', '02"')
+    const list = vi.fn(async ({ tenant }: { tenant: { account: { text: string } } }) =>
+      page([item(1, 'completed', { preview: `by ${tenant.account.text.slice(-2)}` })]),
+    )
+    const store = new CallChildrenStore({ 'list-call-children': list } as never, 60_000)
+    const shown = async (reference: string, tenant = TENANT) => {
+      const stop = store.subscribe(tenant, reference, () => {})
+      await settle()
+      stop()
+    }
+    await shown('call-0')
+    await shown('call-0', other)
+    expect([TENANT, other].map(tenant => store.shownOf(tenant, 'call-0', 1))).toEqual([
+      'by 01',
+      'by 02',
+    ])
+    expect(store.shownOf(TENANT, 'call-0', 2)).toBeNull()
+    for (let nth = 1; nth <= 30; nth += 1) await shown(`call-${String(nth)}`)
+    expect(store.shownOf(TENANT, 'call-0', 1)).toBe('by 01')
+    await shown('call-31')
+    expect(store.shownOf(TENANT, 'call-0', 1)).toBeNull()
+    expect(store.shownOf(other, 'call-0', 1)).toBe('by 02')
+    expect(store.shownOf(TENANT, 'call-31', 1)).toBe('by 01')
+  })
+
   it('a read that throws is a read that failed', async () => {
     const store = new CallChildrenStore(
       { 'list-call-children': () => Promise.reject(new Error('down')) } as never,
