@@ -390,6 +390,7 @@ export type WorkspaceTargetCheck =
       directory: string
       rootIdentity?: string
       copiedFrom?: readonly string[]
+      rules?: 'everywhere'
       attachment: WorkspaceAttachment
       attached: AttachedWorkspace
       basis: DurableEvidence

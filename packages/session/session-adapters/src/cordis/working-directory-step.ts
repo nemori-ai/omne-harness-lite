@@ -32,7 +32,13 @@ export type WorkingDirectoryTargets<P> = Readonly<{
   check(
     input: Readonly<{ principal: P; tenant: TenantId; workspace: WorkspaceId; instance: string }>,
   ): Promise<
-    | Readonly<{ kind: 'attachable'; directory: string; files: FilesReach; rootIdentity?: string }>
+    | Readonly<{
+        kind: 'attachable'
+        directory: string
+        files: FilesReach
+        rootIdentity?: string
+        rules?: 'everywhere'
+      }>
     | Readonly<{ kind: 'refused'; reason: string }>
     | Readonly<{ kind: 'unavailable'; diagnostic: string }>
   >
@@ -130,10 +136,13 @@ export type StepDirectory<P> = Readonly<{
   ): Promise<Outcome<void, { kind: 'denied' } | { kind: 'unavailable'; diagnostic: string }>>
 }>
 
-export type InstanceStanding = (
-  at: Readonly<{ workspace: string; instance: string }>,
-) => Promise<
-  | Readonly<{ kind: 'stands'; root: string; rootIdentity?: string | undefined }>
+export type InstanceStanding = (at: Readonly<{ workspace: string; instance: string }>) => Promise<
+  | Readonly<{
+      kind: 'stands'
+      root: string
+      rootIdentity?: string | undefined
+      rules?: 'everywhere' | undefined
+    }>
   | Readonly<{ kind: 'refused'; reason: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 >
@@ -353,7 +362,8 @@ function standingIn<P>(
       return { kind: 'unavailable', diagnostic: 'the workspace owner is not installed' }
     const checked = await targets.check({ principal, tenant, workspace: id.value, instance })
     if (checked.kind !== 'attachable') return checked
-    return { kind: 'stands', root: checked.directory, rootIdentity: checked.rootIdentity }
+    const { directory: root, rootIdentity: identity, rules } = checked
+    return { kind: 'stands', root, rootIdentity: identity, rules }
   }
 }
 

@@ -7,6 +7,7 @@ import { mcpProtocol } from '@omne-harness/mcp-protocol'
 import { notificationProtocol } from '@omne-harness/notification-protocol'
 import { scheduleProtocol } from '@omne-harness/schedule-protocol'
 import { createClient } from '@omne-harness/sdk/core'
+import { sessionProtocol } from '@omne-harness/session-protocol'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { testPeer, type TestPeer } from '../rows/mcp/peer.ts'
 import {
@@ -191,6 +192,55 @@ it(
       expect(pages.since(after)).toEqual(NOTHING)
     } finally {
       pages.stop()
+    }
+  },
+)
+
+/** What the list of the tenant says a session is at, read only when the server says the list changed. */
+function listedLifecycle(world: Placed, session: string) {
+  const stop = new AbortController()
+  const tenant = tenantOf(world.tenant)
+  const page = createClient(sessionProtocol, clientOver(world))
+  const frames = page.observe['observe-sessions']({ tenant }, { signal: stop.signal })
+  const seen: Array<Readonly<{ lifecycle: string; at: number }>> = []
+  const count = { told: 0 }
+  void (async () => {
+    while ((await frames.next()).done !== true) {
+      count.told += 1
+      const answer = await page['list-sessions']({ tenant, cursor: null, conversations: true })
+      if (answer.outcome !== 'succeeded') continue
+      const lifecycle = answer.body.sessions.find(item => item.session === session)?.lifecycle
+      if (lifecycle !== undefined && lifecycle !== seen.at(-1)?.lifecycle)
+        seen.push({ lifecycle, at: performance.now() })
+    }
+  })().catch(() => undefined)
+  return { seen, count, stop: () => stop.abort() }
+}
+
+it(
+  'the list of the sessions follows one that another worker runs: it is told when the work begins and when it stops, and not at each step',
+  { tags: ['slow'], timeout: 120_000 },
+  async () => {
+    const world = await place(lab!, 'apart', 'listed')
+    const list = listedLifecycle(world, world.first)
+    try {
+      await pollUntil(
+        'the list to be read at rest',
+        () => list.seen.map(each => each.lifecycle),
+        seen => seen.at(-1) === 'dormant',
+      )
+      await settled()
+      const before = list.count.told
+      await roundOf(world, world.first, '连走多步')
+      await settled()
+      expect(list.seen.map(each => each.lifecycle).slice(-3)).toEqual([
+        'dormant',
+        'active',
+        'dormant',
+      ])
+      expect(list.count.told - before).toBeLessThan(STEPS)
+    } finally {
+      list.stop()
     }
   },
 )

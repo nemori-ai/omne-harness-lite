@@ -105,6 +105,7 @@ export function reachingTargets(
         kind: 'attachable',
         directory: checked.directory,
         ...(checked.rootIdentity === undefined ? {} : { rootIdentity: checked.rootIdentity }),
+        ...(checked.rules === undefined ? {} : { rules: checked.rules }),
         files: {
           ...filesScopeOf(outside.ok, checked.directory),
           ...sourcesKept(checked.directory, checked.copiedFrom),

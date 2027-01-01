@@ -4,6 +4,8 @@ import { z } from 'zod'
 import type { CategoryAsker } from '@omne-harness/assets'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
+import { sessionContextBlocksKey } from '@omne-harness/session-cordis-contract/cordis'
+import { BROUGHT_TOLD } from '@omne-harness/skill'
 import { OFFICIAL_SKILLS as SKILL_SKILLS } from '@omne-harness/skill-host-local'
 import type { SkillAccess, SkillCatalog } from '@omne-harness/skill-contract'
 import { skillCategory } from '@omne-harness/skill-host-local/cordis'
@@ -21,7 +23,14 @@ import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { bringOfficialSkills, officialSkillPorts } from './official-skills.ts'
 import { skillPortraitOf } from './portrait.ts'
 import { provideSessionSkills, sessionSkillsKey } from './session-skills.ts'
-import { routedSkills, sessionSkillsOf, tenantSkills, TenantSkillsHost } from './tenant-skills.ts'
+import { broughtSkillsBlockOf, WORKSPACE_SKILLS_BLOCK } from './brought-block.ts'
+import {
+  broughtSkillsOf,
+  routedSkills,
+  sessionSkillsOf,
+  tenantSkills,
+  TenantSkillsHost,
+} from './tenant-skills.ts'
 
 export const skillsRowConfig = z.strictObject({
   ranking: z.strictObject({ k1: z.number().positive(), b: z.number().min(0).max(1) }),
@@ -106,6 +115,12 @@ export const skillsRow = defineRow({
     new TenantSkillCatalog(ctx, routed.catalog)
     new TenantSkillAccess(ctx, routed.access)
     provideSessionSkills(ctx, sessionSkillsOf(host))
+    ctx.inject([sessionContextBlocksKey], child => {
+      child[sessionContextBlocksKey].register(
+        WORKSPACE_SKILLS_BLOCK,
+        broughtSkillsBlockOf(child, broughtSkillsOf(host, BROUGHT_TOLD.skills)),
+      )
+    })
     ctx.on('dynamis-cordis/changed', () => void host.warm())
     ctx.effect(() => () => host.close(), 'skills.close')
     return {

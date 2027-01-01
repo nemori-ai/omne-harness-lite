@@ -165,7 +165,7 @@ function personStepsAdvice(
 ): string | null {
   if (change !== 'publish' && change !== 'enable') return null
   const parts = [
-    labeledStep('secrets to set on the settings page', declaredSecretIds(manifest)),
+    labeledStep('secrets to set on its page', declaredSecretIds(manifest)),
     labeledStep('permission gates to allow', declaredGateIds(manifest)),
     labeledStep('to allow on its page before it has them, the rest works without', consents),
     labeledStep(

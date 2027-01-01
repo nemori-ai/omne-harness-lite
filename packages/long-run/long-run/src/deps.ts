@@ -1,4 +1,5 @@
 import type {
+  LongRunHolding,
   HandoffLift,
   LineCalls,
   LineHistory,
@@ -23,6 +24,8 @@ export type Deps = Readonly<{
   handoffs: HandoffLift
   notices: LongRunNotices
   changes?: LongRunChanges | undefined
+  /** Absent: what is written down is not held against what was said. */
+  holding?: LongRunHolding | undefined
   hints: LongRunHints
   clock: Readonly<{ now(): string }>
   /** The place before everything a line has in its history. */

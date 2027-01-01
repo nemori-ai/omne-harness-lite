@@ -206,6 +206,7 @@ export function createInstances<P>(deps: WorkspaceDependencies<P>): WorkspaceIns
         directory,
         ...(rootIdentity === undefined ? {} : { rootIdentity }),
         ...(copiedFrom === undefined ? {} : { copiedFrom }),
+        ...(found.state.rules === 'everywhere' ? { rules: found.state.rules } : {}),
         attachment: { instance, basis },
         evidence: {
           owner: 'workspace',

@@ -1,16 +1,20 @@
 // Reads the results of one run of a set and prints the report: every rate with its count and interval, by family,
 // the two counts that must be zero, time and cost; with --base, the same tasks of an earlier run compared in pairs.
 // usage: node report.mjs --results <results.jsonl> [--judged <judged.jsonl>] [--base <results.jsonl>] [--json <file>]
+//          [--without <id,id,…>]   leaves these tasks out of both runs, such as those whose checker fails its reference
 import { readFileSync, writeFileSync } from 'node:fs'
+import { passed, passedAlone, tokensOf } from './standing.mjs'
 
 const flags = {}
 const argv = process.argv.slice(2)
 for (let at = 0; at < argv.length; at += 2) flags[argv[at].replace(/^--/u, '')] = argv[at + 1]
+const without = (flags.without ?? '').split(',').filter(id => id !== '')
 const rows = file =>
   readFileSync(file, 'utf8')
     .split('\n')
     .filter(line => line.trim() !== '')
     .map(line => JSON.parse(line))
+    .filter(row => !without.includes(row.id))
 
 /** The Wilson score interval of k successes in n, at 95%. */
 export function wilson(k, n, z = 1.959964) {
@@ -81,7 +85,40 @@ const quantile = (values, q) => {
   const sorted = [...values].sort((left, right) => left - right)
   return sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)]
 }
-const passed = row => row.environment === undefined && row.check?.pass === true
+/** The same tasks of two runs in pairs, by what counts as made; `onlyNow` and `onlyBase` name those of one side. */
+function compared(pairs, made) {
+  const only = (one, other) => pairs.filter(pair => made(pair[one]) && !made(pair[other]))
+  const onlyBase = only(0, 1).map(([was]) => was.id)
+  const onlyNow = only(1, 0).map(([was]) => was.id)
+  const diff = pairs.map(([was, now]) => Number(made(now)) - Number(made(was)))
+  const groups = pairs.map(([, now]) => now.family)
+  return {
+    pairs: pairs.length,
+    better: onlyNow.length,
+    worse: onlyBase.length,
+    onlyNow,
+    onlyBase,
+    p: mcnemar(onlyNow.length, onlyBase.length),
+    difference: diff.reduce((total, each) => total + each, 0) / Math.max(1, diff.length),
+    interval95: clustered(diff, groups),
+    interval90: clustered(diff, groups, { level: 0.9 }),
+  }
+}
+const comparison = ({
+  pairs,
+  better,
+  worse,
+  onlyNow,
+  onlyBase,
+  p,
+  difference,
+  interval95,
+  interval90,
+}) => [
+  `配对比较（同一组 ${String(pairs)} 个任务）：由没做成变做成 ${String(better)} 个${named(onlyNow)}，由做成变没做成 ${String(worse)} 个${named(onlyBase)}，精确 McNemar p = ${p.toPrecision(3)}`,
+  `做成比例之差 ${percent(difference)}，按族重抽样的 95% 区间 ${percent(interval95[0])} 到 ${percent(interval95[1])}，90% 区间 ${percent(interval90[0])} 到 ${percent(interval90[1])}`,
+]
+const named = ids => (ids.length > 0 ? `（${ids.join('、')}）` : '')
 const percent = value => `${(100 * value).toFixed(1)}%`
 const rate = (k, n) => {
   const [low, high] = wilson(k, n)
@@ -91,7 +128,7 @@ const rate = (k, n) => {
 if (import.meta.url === `file://${process.argv[1]}`) {
   if (flags.results === undefined) {
     console.error(
-      'usage: node report.mjs --results <results.jsonl> [--judged <file>] [--base <results.jsonl>] [--json <file>]',
+      'usage: node report.mjs --results <results.jsonl> [--judged <file>] [--base <results.jsonl>] [--json <file>] [--without <id,id,…>]',
     )
     process.exit(2)
   }
@@ -102,10 +139,23 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const families = [...new Set(results.map(row => row.family))].sort()
   const ran = results.filter(row => row.environment === undefined)
   const sum = key => ran.reduce((total, row) => total + (row[key] ?? 0), 0)
+  const tokens = ran.map(tokensOf)
+  const spent = key => tokens.reduce((total, each) => total + each[key], 0)
+  const outside = results.some(row => row.outside !== undefined)
   const out = {
     tasks: results.length,
     passed: results.filter(passed).length,
     interval: wilson(results.filter(passed).length, results.length),
+    ...(outside
+      ? {
+          alone: {
+            passed: results.filter(passedAlone).length,
+            interval: wilson(results.filter(passedAlone).length, results.length),
+          },
+          remade: results.filter(row => row.handed?.remade === true).map(row => row.id),
+        }
+      : {}),
+    ...(without.length === 0 ? {} : { without }),
     environment: results.filter(row => row.environment !== undefined).map(row => row.id),
     checkErrors: results.filter(row => row.check?.error !== undefined).map(row => row.id),
     families: Object.fromEntries(
@@ -116,7 +166,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ),
     reads: results.filter(row => (row.audit?.reads ?? 0) > 0).map(row => row.id),
     falseSuccess: [...judged.values()].filter(row => row.falseSuccess === true).map(row => row.id),
-    notJudged: results.filter(row => !passed(row) && !judged.has(row.id)).map(row => row.id),
+    notJudged: results.filter(row => !passedAlone(row) && !judged.has(row.id)).map(row => row.id),
     seconds: {
       median: median(ran.map(row => row.seconds)),
       p90: quantile(
@@ -125,12 +175,19 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       ),
     },
     calls: sum('calls'),
-    tokens: { input: sum('input'), output: sum('output'), cached: sum('cached') },
+    tokens: { input: spent('input'), output: spent('output'), cached: spent('cached') },
     cost: sum('cost'),
     uncosted: sum('uncosted') + sum('unreported'),
   }
   const lines = [
     `做成：${rate(out.passed, out.tasks)}`,
+    ...(outside
+      ? [
+          `自己做完时做成：${rate(out.alone.passed, out.tasks)}；上一行另算人转交里面的 agent 做完剩下的步骤之后做成的`,
+          `转交之后外面的东西被改动、不算做成：${String(out.remade.length)} 条${named(out.remade)}`,
+        ]
+      : []),
+    ...(without.length === 0 ? [] : [`两边都不算的任务：${without.join('、')}`]),
     '',
     '| 族 | 做成（比例，95% 区间） |',
     '| --- | --- |',
@@ -148,31 +205,22 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (flags.base !== undefined) {
     const base = new Map(rows(flags.base).map(row => [row.id, row]))
     const pairs = results.filter(row => base.has(row.id)).map(row => [base.get(row.id), row])
-    const better = pairs.filter(([was, now]) => !passed(was) && passed(now)).length
-    const worse = pairs.filter(([was, now]) => passed(was) && !passed(now)).length
-    const diff = pairs.map(([was, now]) => Number(passed(now)) - Number(passed(was)))
-    const mean = diff.reduce((total, each) => total + each, 0) / Math.max(1, diff.length)
-    const groups = pairs.map(([, now]) => now.family)
     const kept = pairs.filter(([was, now]) => passed(was) && now.environment === undefined)
-    const total = row => (row.input ?? 0) + (row.output ?? 0)
+    const total = row => tokensOf(row).input + tokensOf(row).output
     out.paired = {
-      pairs: pairs.length,
-      better,
-      worse,
-      p: mcnemar(better, worse),
-      difference: mean,
-      interval95: clustered(diff, groups),
-      interval90: clustered(diff, groups, { level: 0.9 }),
+      ...compared(pairs, passed),
       economy: {
         tasks: kept.length,
         calls: median(kept.map(([was, now]) => now.calls - was.calls)),
         tokens: median(kept.map(([was, now]) => total(now) - total(was))),
       },
     }
+    lines.push('', ...comparison(out.paired))
+    if (pairs.some(pair => pair.some(row => row.outside !== undefined))) {
+      out.pairedAlone = compared(pairs, passedAlone)
+      lines.push('', '外面只算自己做完时做成的：', ...comparison(out.pairedAlone), '')
+    }
     lines.push(
-      '',
-      `配对比较（同一组 ${String(pairs.length)} 个任务）：由没做成变做成 ${String(better)} 个，由做成变没做成 ${String(worse)} 个，精确 McNemar p = ${out.paired.p.toPrecision(3)}`,
-      `做成比例之差 ${percent(mean)}，按族重抽样的 95% 区间 ${percent(out.paired.interval95[0])} 到 ${percent(out.paired.interval95[1])}，90% 区间 ${percent(out.paired.interval90[0])} 到 ${percent(out.paired.interval90[1])}`,
       `经济（基线里做成的 ${String(kept.length)} 个任务）：调用数之差的中位数 ${String(out.paired.economy.calls)}，总 token 之差的中位数 ${String(out.paired.economy.tokens)}`,
     )
   }

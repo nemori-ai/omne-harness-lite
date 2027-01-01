@@ -23,10 +23,13 @@ export function benchDistribution(install, workers, model) {
   const bundled = JSON.parse(
     readFileSync(join(install, 'server/config/serve.distribution.json'), 'utf8'),
   )
+  // The fence of a run is a sandbox of this system already, and one is not made inside another: with the sandbox of the
+  // release there as well, no command of the agent starts. Without its row commands run on the host, in the fence.
+  const kept = bundled.rows.filter(row => row.id !== 'execution-sandbox')
   const rows =
     model === undefined
-      ? bundled.rows
-      : bundled.rows.map(row =>
+      ? kept
+      : kept.map(row =>
           row.id === 'agent-adoptions'
             ? { ...row, config: { ...row.config, initialModelSelection: { name: model } } }
             : row,

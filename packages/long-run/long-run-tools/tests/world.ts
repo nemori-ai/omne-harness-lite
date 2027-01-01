@@ -1,5 +1,5 @@
 import { readJsonText, writeJsonText } from '@omne-harness/json-text'
-import { createLongRuns } from '@omne-harness/long-run'
+import { createLongRuns, type Deps } from '@omne-harness/long-run'
 import { createWorld, LINE, TENANT } from '@omne-harness/long-run/testing'
 import type { ToolDecision } from '@omne-harness/tool-contract'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
@@ -57,9 +57,9 @@ export type Ended =
 type Plain = Readonly<{ execute(args: unknown, env: null, context: unknown): Promise<string> }>
 
 /** The tool as a call reaches it, over the real books in memory. */
-export function world() {
+export function world(more: Partial<Deps> = {}) {
   const outside = createWorld()
-  const { longRuns, telling } = createLongRuns(outside.deps)
+  const { longRuns, telling } = createLongRuns({ ...outside.deps, ...more })
   const { registration, definition } = author()
   let made = 0
 

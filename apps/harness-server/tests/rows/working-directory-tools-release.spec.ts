@@ -427,7 +427,9 @@ describe('a tenant removed from a workspace', () => {
         expect(read(join(blog, 'by-frank.txt'))).toBe('one')
         expect(read(join(blog, 'README.md'))).toBe('# blog')
         const owned = (await ok(tree, ['workspace', 'list'])).body['workspaces']
-        expect(owned).toEqual([{ workspace, type: 'directory', standing: 'owner' }])
+        expect(owned).toEqual([
+          { workspace, type: 'directory', standing: 'owner', rules: 'own-files' },
+        ])
         const own = await sessionIn(tree, at)
         await ran(tree, own, 1, plan([write('by-owner.txt', 'mine')]))
         expect(read(join(blog, 'by-owner.txt'))).toBe('mine')

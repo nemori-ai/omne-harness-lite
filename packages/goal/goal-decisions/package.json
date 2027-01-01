@@ -27,7 +27,8 @@
   "dependencies": {
     "@omne-harness/goal": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",
-    "@omne-harness/model-contract": "workspace:*"
+    "@omne-harness/model-contract": "workspace:*",
+    "@omne-harness/model-decisions": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

@@ -34,6 +34,7 @@ it('the public entry exports the service factories, the type registry and the sc
     'recordChange',
     'registerWorkspace',
     'rootOf',
+    'setRulesReach',
     'typeLookup',
     'withCopyNews',
   ])
