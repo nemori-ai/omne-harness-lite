@@ -219,6 +219,22 @@ describe.runIf(isConfined)('a file between the sums over it and the layout progr
     })
   })
 
+  it('passes over a number that has its unit in the cell', async () => {
+    const typed = ['31万', '１２'].map(
+      (text, at) => `<c r="${'AB'[at]!}1" t="inlineStr"><is><t>${text}</t></is></c>`,
+    )
+    const bytes = book(`${typed.join('')}<c r="C1"><v>5</v></c><c r="D1"><f>SUM(A1:C1)</f></c>`)
+    expect(await officeLayout().recounted({ bytes }, live())).toMatchObject({
+      written: [{ at: '表!D1', value: '5' }],
+    })
+  })
+
+  it('is looked into without being laid out', async () => {
+    expect(await officeLayout().checked(SUM, live())).toEqual({
+      said: 'Wrong in the file:\n- no value is stored: 表!B1',
+    })
+  })
+
   it('says why it cannot be', async () => {
     const layout = officeLayout()
     expect(await layout.recounted({ bytes: text(['字']) }, live())).toMatchObject({

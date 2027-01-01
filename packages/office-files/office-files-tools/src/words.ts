@@ -10,8 +10,19 @@ function listed(all: readonly string[], between = '; '): string {
 const placed = ({ at, says }: Readonly<{ at: string; says: string }>) =>
   at === '' ? says : `${at}: ${says}`
 
-/** What is said of a file beside its pictures. */
-export function seenText({ found, unmeasured, fonts, pages, pictures }: Seen): string {
+/** What is said of a file: of its layout, where there is one here, and of what stands in it. */
+export function renderText(
+  seen: Seen | Unlaid,
+  inside: Readonly<{ said: string }> | Unlaid,
+): string {
+  const layout =
+    'none' in seen
+      ? `Not shown: the layout program does not run on this computer: ${seen.said}. Tell the user that nobody looked at the layout.`
+      : seenText(seen)
+  return `${layout}\n${'none' in inside ? `Not looked into: ${inside.said}.` : inside.said}`
+}
+
+function seenText({ found, unmeasured, fonts, pages, pictures }: Seen): string {
   const shown = pictures.flatMap(({ page }) => (page === undefined ? [] : [page]))
   return [
     ...(shown.length === 0 || shown.length === pages
@@ -59,7 +70,7 @@ export function recountText({ written, apart, uncounted }: Recounted, hasBase: b
 }
 
 const closed = (why: string, instead: string): CallFailure => ({ kind: 'closed', why, instead })
-const UNSEEN = 'go on without it, and tell the user that nobody looked at the layout'
+const UNCOUNTED_HERE = 'go on without it, and tell the user that the formulas were not counted'
 
 export function unlaidFailure({ none, said }: Unlaid, name: string): CallFailure {
   switch (none) {
@@ -69,7 +80,7 @@ export function unlaidFailure({ none, said }: Unlaid, name: string): CallFailure
         text: 'Stopped: the call was asked to stop before it did its work.',
       }
     case 'unavailable':
-      return closed(`the layout program does not run on this computer: ${said}`, UNSEEN)
+      return closed(`the layout program does not run on this computer: ${said}`, UNCOUNTED_HERE)
     case 'unreadable':
       return closed(
         `${name} cannot be taken: ${said}`,
