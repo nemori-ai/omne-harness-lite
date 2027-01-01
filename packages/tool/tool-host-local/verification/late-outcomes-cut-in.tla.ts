@@ -2,6 +2,7 @@ import {
   agentReads,
   archived,
   askerGivesWay,
+  askerIsAtItsLimit,
   bringsBack,
   changedSession,
   entryReads,
@@ -48,6 +49,9 @@ export const doLeaverWrites = () => {
 }
 export const doAskerGivesWay = () => {
   world = askerGivesWay(world)
+}
+export const doAskerIsAtItsLimit = (isStopped: boolean) => {
+  world = askerIsAtItsLimit(world, isStopped)
 }
 export const doFarewellReads = () => {
   world = farewellReads(world)

@@ -262,7 +262,7 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 
 ## 迟到的结局
 
-守 [TL-98](../../SPEC.md#不变式)：经 `Tools` 转发的调用，结局恰好回来一次。这一节不用 TLC：[late-outcomes-world.ts](late-outcomes-world.ts) 是一台状态机，五处判定（父调用怎样收场、离开前做什么、收下结局的一方做什么、目标算不算被停下、叫不叫醒）与请求号直接导入 [late-outcome-judgments.ts](../src/late-outcome-judgments.ts)，由 `pnpm run check:model` 穷举。转发位也在这台机器里：登记从载体启动起就在路上，不随载体停下；登记、封口、「已离开」与收下都先读再写，读过之后别处写过就写不成。
+守 [TL-98](../../SPEC.md#不变式)：经 `Tools` 转发的调用，结局恰好回来一次。这一节不用 TLC：[late-outcomes-world.ts](late-outcomes-world.ts) 是一台状态机，五处判定（父调用怎样收场、离开前做什么、收下结局的一方做什么、是哪一次控制收掉的、叫不叫醒）与请求号直接导入 [late-outcome-judgments.ts](../src/late-outcome-judgments.ts)，由 `pnpm run check:model` 穷举。转发位也在这台机器里：登记从载体启动起就在路上，不随载体停下；登记、封口、「已离开」与收下都先读再写，读过之后别处写过就写不成。
 
 | 性质                           | 说什么                                                                           |
 | ------------------------------ | -------------------------------------------------------------------------------- |
@@ -281,7 +281,7 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 | `late-outcomes.tla.ts`                   | 正控 | 全部不变式成立；重启、答复丢失各至多一次                |
 | `late-outcomes-heard.tla.ts`             | 正控 | 终会送到成立；上界相同，不含 agent 去读、人插话与换会话 |
 | `late-outcomes-archived.tla.ts`          | 正控 | 加上归档的撤回与撤销归档；不含重启、答复丢失与人插话    |
-| `late-outcomes-cut-in.tla.ts`            | 正控 | 载体给人插话让路，目标到自己的前台上限；不含叫停载体、重启与答复丢失 |
+| `late-outcomes-cut-in.tla.ts`            | 正控 | 载体给人插话让路，两边都可能到自己的前台上限，之前停过或没停过；不含单独叫停载体、重启与答复丢失 |
 | `bad-late-outcomes-mark-unseen.tla.ts`   | 负控 | 收下时不看「已离开」写在其间，结局没有人知道            |
 | `bad-late-outcomes-missed.tla.ts`        | 负控 | 断了的父调用不替自己离开，结局没有人知道                |
 | `bad-late-outcomes-told-twice.tla.ts`    | 负控 | 每次交出换一个请求号，会话里有两条                      |
@@ -289,6 +289,7 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 | `bad-late-outcomes-stopped-wakes.tla.ts` | 负控 | 不看停没停，被停下的叫醒了会话                          |
 | `bad-late-outcomes-quiet-cut-in.tla.ts`  | 负控 | 把人插话当成叫停，转走的结局不叫醒                      |
 | `bad-late-outcomes-quiet-limit.tla.ts`   | 负控 | 把目标到自己的上限当成被停下，结局不叫醒                |
+| `bad-late-outcomes-stop-forgotten.tla.ts` | 负控 | 先被停、后到上限时只看上限，被停下的叫醒了会话 |
 | `bad-late-outcomes-denied.tla.ts`        | 负控 | 不封口就答「没有执行」，在途的登记随后成立              |
 | `bad-late-outcomes-dismissed.tla.ts`     | 负控 | 不看归档撤回过没有，撤销归档之后结局成了输入            |
 | `bad-late-outcomes-unsure.tla.ts`        | 负控 | 答不准的载体不补最后一步，结局没有人知道                |

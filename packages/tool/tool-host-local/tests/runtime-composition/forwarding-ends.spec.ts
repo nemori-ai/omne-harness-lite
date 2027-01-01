@@ -14,7 +14,7 @@ const STOPPED = { kind: 'stop' } as const
 const NEW_INPUT = { kind: 'background', otherwise: 'withdraw', by: 'new-input' } as const
 
 /** A parent that is still in its execute while its target runs. */
-async function forwarding(options: { canGoOn?: boolean } = {}) {
+async function forwarding(options: { canGoOn?: boolean; limitMs?: number } = {}) {
   const ends = Promise.withResolvers<string>()
   const held = Promise.withResolvers<void>()
   const world = await fixture(
@@ -30,7 +30,11 @@ async function forwarding(options: { canGoOn?: boolean } = {}) {
     options.canGoOn === true,
   )
   world.answering.held = () => held.promise
-  const parent = accepted(await world.api.invoke(world.forwardInvocation('controlled')))
+  const asked = world.forwardInvocation('controlled')
+  const { limits } = asked.request
+  const foregroundMs = options.limitMs ?? limits.foregroundMs
+  const request = { ...asked.request, limits: { ...limits, foregroundMs } }
+  const parent = accepted(await world.api.invoke({ ...asked, request }))
   const { tenantA: tenant } = world
   const { call } = unbox(resolveToolInvocationRef(parent, tenant))
   const ids = invocationSourceIdentities(tenant, forwardingConsumer(call))
@@ -117,6 +121,24 @@ it('new input while the parent waits: a target that cannot go on is withdrawn, a
   try {
     await f.control(f.parent, NEW_INPUT)
     expect((await f.world.settledState(f.target)).terminal.kind).toBe('interrupted')
+    await expect.poll(() => f.world.outcomes.length).toBe(1)
+    await f.over()
+    expect(f.world.outcomes).toMatchObject([{ wake: false }])
+  } finally {
+    await f.close()
+  }
+})
+
+it('a target that was stopped, and came to its longest time before it ended, wakes nobody', async () => {
+  const f = await forwarding({ limitMs: 1_500 })
+  try {
+    f.release()
+    await f.world.settledState(f.parent)
+    await f.control(f.target, STOPPED)
+    const { terminal, controls } = await f.world.settledState(f.target)
+    expect(terminal).toEqual({ kind: 'interrupted', cause: { kind: 'foreground-limit' } })
+    expect(controls.map(({ intent }) => intent.kind)).toEqual(['stop', 'background'])
+    f.ends.resolve('ended')
     await expect.poll(() => f.world.outcomes.length).toBe(1)
     await f.over()
     expect(f.world.outcomes).toMatchObject([{ wake: false }])

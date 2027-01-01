@@ -1,6 +1,6 @@
 import {
+  endingControl,
   endOf,
-  isStopped,
   isWaking,
   leavingOf,
   outcomeRequest,
@@ -9,8 +9,9 @@ import {
   type Place,
 } from '../src/late-outcome-judgments.ts'
 
-/** `at-its-limit`: it came to the longest time it may run in front, and nobody had stopped it. */
-export type TargetEnd = 'answered' | 'on-its-own' | 'at-its-limit' | 'stopped'
+/** `at-its-limit`: it came to the longest time it may run in front; `stopped-at-its-limit`: and a stop was under way by then. */
+type ByControl = 'stopped' | 'at-its-limit' | 'stopped-at-its-limit'
+export type TargetEnd = 'answered' | 'on-its-own' | ByControl
 
 /** One rule left out, for the models that must fail. */
 type Slip =
@@ -22,6 +23,7 @@ type Slip =
   | 'wakes-for-what-was-stopped'
   | 'takes-a-cut-in-for-a-stop'
   | 'takes-a-limit-for-a-stop'
+  | 'forgets-the-stop-before-the-limit'
   | 'denies-without-a-seal'
   | 'nobody-leaves-for-an-unsure-asker'
   | 'tells-what-an-archive-took-in'
@@ -122,11 +124,31 @@ const written = (w: World): World => ({
   saverOvertaken: w.saver !== 'idle',
 })
 
-function isTargetStopped({ target, slip }: World): boolean {
-  if (target === 'at-its-limit')
-    return isStopped(slip === 'takes-a-limit-for-a-stop' ? 'control' : 'foreground-limit')
-  return isStopped(target === 'stopped' ? 'control' : undefined)
+type Controls = Parameters<typeof endingControl>[1]
+const control = (operation: string, intent: object) =>
+  ({ operation, intent, progress: { kind: 'accepted' } }) as unknown as Controls[number]
+const STOP = control('stop', { kind: 'stop' })
+const LIMIT = control('limit', { kind: 'background', otherwise: 'stop', by: 'limit' })
+const WAY = control('way', { kind: 'background', otherwise: 'withdraw', by: 'new-input' })
+
+/** What ended a call by a control of its record, as the source judges it. */
+function endedBy(slip: Slip, how: ByControl | 'gave-way'): Controls[number] | undefined {
+  const settling = how === 'stopped' ? STOP : how === 'gave-way' ? WAY : LIMIT
+  const isLimit = settling === LIMIT && slip !== 'takes-a-limit-for-a-stop'
+  const cause = isLimit
+    ? ({ kind: 'foreground-limit' } as const)
+    : ({ kind: 'control', operation: settling.operation, withdrawn: false } as const)
+  const isStoppedBefore =
+    how === 'stopped-at-its-limit' && slip !== 'forgets-the-stop-before-the-limit'
+  return endingControl(cause, isStoppedBefore ? [STOP, settling] : [settling])
 }
+const isTargetStopped = ({ target, slip }: World): boolean =>
+  target !== 'open' &&
+  target !== 'answered' &&
+  target !== 'on-its-own' &&
+  endedBy(slip, target) !== undefined
+const wasStopAsked = ({ target }: World): boolean =>
+  target === 'stopped' || target === 'stopped-at-its-limit'
 
 /** The thread takes one input per request, whichever of its sessions is the present one; archived, it takes none and says so. */
 function arrived(w: World, asker: AskerEnd): World {
@@ -140,7 +162,7 @@ function arrived(w: World, asker: AskerEnd): World {
   const wakes =
     w.slip === 'wakes-for-what-was-stopped' || isWaking({ asker, answered, targetStopped })
   const opens = wakes && !w.running
-  const byStopped = w.target === 'stopped' || (asker === 'stopped' && !answered)
+  const byStopped = wasStopAsked(w) || (w.askedToStop && !answered)
   return {
     ...w,
     inputs: [...w.inputs, request],
@@ -148,7 +170,7 @@ function arrived(w: World, asker: AskerEnd): World {
     wakeOwed: w.wakeOwed || opens,
     wokenByStopped: w.wokenByStopped || (opens && byStopped),
     quietThoughNotStopped:
-      w.quietThoughNotStopped || (!wakes && !w.askedToStop && w.target !== 'stopped'),
+      w.quietThoughNotStopped || (!wakes && !w.askedToStop && !wasStopAsked(w)),
   }
 }
 
@@ -200,14 +222,17 @@ export function leaverIsUnsure(w: World): World {
   return { ...ended({ ...w, lostAnswers: w.lostAnswers - 1 }, 'answered'), farewell }
 }
 
-export const askerIsStopped = (w: World): World =>
-  w.asker === 'runs' ? ended({ ...w, askedToStop: true }, endOf('interrupted', 'stop')) : w
-
+const askerEnds = (w: World, how: ByControl | 'gave-way', askedToStop: boolean): World => {
+  if (w.asker !== 'runs') return w
+  const taken = w.slip === 'takes-a-cut-in-for-a-stop' ? 'stopped' : how
+  return ended({ ...w, askedToStop }, endOf('interrupted', endedBy(w.slip, taken)?.intent.kind))
+}
+export const askerIsStopped = (w: World): World => askerEnds(w, 'stopped', true)
 /** A person cuts in: what the asker waits for goes on in the background, or is withdrawn as `targetEnds` has it. */
-export const askerGivesWay = (w: World): World =>
-  w.asker === 'runs'
-    ? ended(w, endOf('interrupted', w.slip === 'takes-a-cut-in-for-a-stop' ? 'stop' : 'background'))
-    : w
+export const askerGivesWay = (w: World): World => askerEnds(w, 'gave-way', false)
+/** The asker comes to its longest time, with a stop of it under way or not. */
+export const askerIsAtItsLimit = (w: World, isStopped: boolean): World =>
+  askerEnds(w, isStopped ? 'stopped-at-its-limit' : 'at-its-limit', isStopped)
 
 /** An answer nobody here heard may have been the outcome itself: it is not told again. */
 function leftBehind(w: World): World {

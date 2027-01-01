@@ -1,4 +1,9 @@
-import type { InterruptionCause, ToolControl, ToolTerminal } from '@omne-harness/tool-contract'
+import type {
+  ControlRecord,
+  InterruptionCause,
+  ToolControl,
+  ToolTerminal,
+} from '@omne-harness/tool-contract'
 
 /** Where the call that asked for an outcome stands: it still runs, it answered, it was stopped or withdrawn, or it broke off: on its own, for a new message, at its limit, or with its records gone. */
 export type AskerEnd = 'runs' | 'answered' | 'stopped' | 'broke-off'
@@ -30,10 +35,30 @@ export function savingOf(at: Readonly<{ marked: boolean; asker: AskerEnd; teller
   return at.marked ? ('later' as const) : ('save' as const)
 }
 
-export const isStopped = (cause: InterruptionCause['kind'] | undefined): boolean =>
-  cause === 'control'
+type Asked = Pick<ControlRecord, 'operation' | 'intent' | 'progress'>
+const isStop = ({ intent, progress }: Asked): boolean =>
+  intent.kind !== 'background' && progress.kind !== 'rejected'
+const settledIt =
+  (cause: InterruptionCause) =>
+  ({ operation, intent }: Asked): boolean =>
+    cause.kind === 'control'
+      ? operation === cause.operation
+      : cause.kind === 'foreground-limit' &&
+        intent.kind === 'background' &&
+        intent.otherwise === 'stop'
 
-/** What was stopped wakes nobody, unless someone answered the call since. */
+/** The control a call ended by. Controls are kept in the order they were taken: a stop from before what settled the call stands over it. */
+export function endingControl<C extends Asked>(
+  cause: InterruptionCause | undefined,
+  controls: readonly C[],
+): C | undefined {
+  if (cause === undefined) return undefined
+  const at = controls.findIndex(settledIt(cause))
+  const settling = controls[at]
+  if (settling?.intent.kind !== 'background') return settling
+  return controls.slice(0, at).find(isStop) ?? (cause.kind === 'control' ? settling : undefined)
+}
+
 export const isWaking = (
   at: Readonly<{ asker: AskerEnd; answered: boolean; targetStopped: boolean }>,
 ): boolean => !at.targetStopped && (at.asker !== 'stopped' || at.answered)

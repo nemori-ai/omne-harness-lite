@@ -19,8 +19,8 @@ import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provid
 import { isDismissed } from './forwarded-ends.ts'
 import type { StoredForward } from './invocation-forwarding.ts'
 import {
+  endingControl,
   endOf,
-  isStopped,
   isWaking,
   outcomeRequest,
   savingOf,
@@ -95,19 +95,17 @@ const causeOf = (terminal: ToolTerminal) =>
 
 export type EndingControl = Pick<ControlRecord, 'operation' | 'intent'>
 
-export function endingControl(
+export function controlThatEnded(
   terminal: ToolTerminal,
   controls: readonly ControlRecord[],
 ): EndingControl | null {
   const cause = causeOf(terminal)
-  if (cause?.kind !== 'control') return null
-  const { operation, withdrawn } = cause
-  const asked = controls.find(control => control.operation === operation)
-  if (asked !== undefined) return asked
-  const unread = withdrawn
+  const ended = endingControl(cause, controls)
+  if (ended !== undefined || cause?.kind !== 'control') return ended ?? null
+  const unread = cause.withdrawn
     ? ({ kind: 'withdraw', reach: 'foreground-and-unadmitted' } as const)
     : ({ kind: 'stop' } as const)
-  return { operation, intent: unread }
+  return { operation: cause.operation, intent: unread }
 }
 
 /** Read after the place the outcome is saved in: a mark written since moves that place on. */
@@ -131,7 +129,7 @@ async function standingOf(
   const { state } = row.call
   if (state.phase !== 'settled') return { marked, asker: 'runs' }
   const { terminal, controls } = state
-  return { marked, asker: endOf(terminal.kind, endingControl(terminal, controls)?.intent.kind) }
+  return { marked, asker: endOf(terminal.kind, controlThatEnded(terminal, controls)?.intent.kind) }
 }
 
 async function wasAnswered(
@@ -165,10 +163,11 @@ export async function tellOutcome<P>(
   const { call } = target.ok
   const record = await store.readRecord({ kind: 'call', tenant, call }, CALL_RECORD_KEY)
   if (record.kind !== 'complete') return false
-  if (record.record?.kind === 'call' && isDismissed(record.record.call.state.controls)) return true
+  const controls = record.record?.kind === 'call' ? record.record.call.state.controls : []
+  if (isDismissed(controls)) return true
   const answered = asker === 'stopped' ? await wasAnswered(store, tenant, call) : true
   if (answered === null) return false
-  const targetStopped = isStopped(causeOf(delivery.terminal)?.kind)
+  const targetStopped = controlThatEnded(delivery.terminal, controls) !== null
   return tell({
     principal,
     tenant,

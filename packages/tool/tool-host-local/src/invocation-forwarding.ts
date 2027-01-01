@@ -55,7 +55,7 @@ import { forwardedControl, type EndForwarded } from './forwarded-ends.ts'
 import { argumentLimitsOf } from './ledger-guards.ts'
 import { endOf, leavingOf, type AskerEnd, type Place } from './late-outcome-judgments.ts'
 import {
-  endingControl,
+  controlThatEnded,
   isOriginal,
   leftRecord,
   sealRecord,
@@ -398,7 +398,7 @@ async function controlOf(
   const read = await store.readRecord({ kind: 'call', tenant, call }, CALL_RECORD_KEY)
   if (read.kind !== 'complete') return undefined
   const controls = read.record?.kind === 'call' ? read.record.call.state.controls : []
-  return endingControl(terminal, controls)
+  return controlThatEnded(terminal, controls)
 }
 
 async function endedWithParent<P>(
