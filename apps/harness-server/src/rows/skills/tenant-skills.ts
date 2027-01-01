@@ -36,8 +36,10 @@ import {
   turnScopeIn,
   turnLayers,
   workspaceLayer,
+  type AssetLayers,
   type WorkspaceLayerPorts,
 } from '../tenant-assets/layers.ts'
+import type { TurnScope } from '../tenant-assets/turn.ts'
 import { tenantText } from '../../entry/tenant-scope.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import type { Brought, BroughtAsset, BroughtRead } from '../tenant-assets/brought-block.ts'
@@ -98,6 +100,12 @@ export function tenantSkills(
 ): TenantSkills {
   const contract = () => workspace.contractOf(SKILL, tenantText(tenant))
   const tenantLayer = tenantLayers(assets, sources, contract, official.assets)
+  const selectedIn = new WeakMap<object, AssetLayers>()
+  const selectedOf = (access: Access<unknown>, turn: TurnScope): AssetLayers => {
+    const made = selectedIn.get(turn) ?? workspaceLayer(workspace, access, turn, tenantLayer)
+    selectedIn.set(turn, made)
+    return made
+  }
   const layers = (access: Access<unknown>, scope: unknown) =>
     turnLayers(tenantLayer, workspace, access, turnScopeIn(scope))
   const kept = indexedInputs<unknown, unknown>(skillInputsFromAssets(tenantLayer), () =>
@@ -107,10 +115,7 @@ export function tenantSkills(
     const turn = turnScopeIn(scope)
     return turn === null
       ? kept
-      : stackedInputs(
-          kept,
-          skillInputsFromAssets(workspaceLayer(workspace, access, turn, tenantLayer)),
-        )
+      : stackedInputs(kept, skillInputsFromAssets(selectedOf(access, turn)))
   }
   const decisionsFor = (asWork: (principal: unknown) => boolean) =>
     createSkillDecisions<unknown, unknown>({
@@ -178,9 +183,7 @@ export function tenantSkills(
     async brought(access, scope, most) {
       const turn = turnScopeIn(scope)
       if (turn === null) return succeed({ things: [], beyond: 0 })
-      const layer = skillInputsFromAssets<unknown, unknown>(
-        workspaceLayer(workspace, access, turn, tenantLayer),
-      )
+      const layer = skillInputsFromAssets<unknown, unknown>(selectedOf(access, turn))
       const named = await layer.identities(access, scope)
       if (!('ok' in named)) return named
       const first = named.ok.slice(0, most)

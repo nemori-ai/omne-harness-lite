@@ -536,6 +536,29 @@ describe('a selection that changes in the middle of a run', () => {
     expect(await t.won(inDrb('run-1', first, '3'))).toContain('from a')
   })
 
+  it('reads a file once for one layer, however often it is asked, and again for the next one', async () => {
+    const t = await library()
+    const both = inDrb('run-1', await t.drb(t.a.member, t.b.member))
+    const opened: string[] = []
+    const { sources } = t.w
+    const counting = {
+      ...sources,
+      open: (...given: Parameters<typeof sources.open>) => {
+        opened.push(given[1].at.path)
+        return sources.open(...given)
+      },
+    }
+    const ports = { ...t.w.ports, sources: () => counting }
+    for (const after of [2, 4]) {
+      const layer = workspaceLayer(ports, ALICE, both, t.below)
+      const source = layer.sources[0]!
+      await source.list({ category: 'gadget', after: null, limit: 5 })
+      const read = await source.candidates(lamp)
+      for (const each of read.state === 'read' ? read.candidates : []) await layer.body(each)
+      expect(opened).toHaveLength(after)
+    }
+  })
+
   it('gives nothing once nothing is selected, and still reads the exact version a call was made with', async () => {
     const t = await library()
     const scope = alone('run-1', t.a.member)

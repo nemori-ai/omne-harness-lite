@@ -25,10 +25,12 @@ const inDrb = (key: string, revision = '1'): TurnScope => ({
   key,
   selected: { kind: 'drb', drb: 'drb_1', revision },
 })
-const workOf = (tools: readonly string[], hasWorkspace = true) =>
+const workOf = (tools: readonly string[], run: string | null = 'run_1', revision = '1') =>
   ({
-    creation: { workspace: hasWorkspace ? 'wsp_1' : null },
+    creation: { workspace: null, drb: { drb: 'drb_1', basis: 'b' } },
     changes: [],
+    revisions: { workspace: revision },
+    run: run === null ? { kind: 'none' } : { kind: 'active', run },
     residents: tools.map(capability => ({ capability })),
   }) as never
 
@@ -36,7 +38,6 @@ function blockOf(over: Partial<BroughtBlockPorts> = {}) {
   const turns: unknown[] = []
   const block = broughtBlock(KIND, {
     attached: async () => ({ principal: 'session-work', instances: [], directory: undefined }),
-    turn: async () => inDrb('run_1'),
     inTime: async (_tenant, work) => work,
     async brought(access, turn) {
       turns.push([access.principal, turn])
@@ -60,17 +61,14 @@ it('tells what the turn of the session brings, asked as the session, to an agent
 })
 
 it('works it out once for a turn of a session, again for the next one or when its selection changed, and again when it could not be read', async () => {
-  let at = inDrb('run_1')
-  const w = blockOf({ turn: async () => at })
+  const w = blockOf()
   const work = workOf(['Skills'])
   const first = await w.read(work)
   expect(await w.read(work)).toEqual(first)
   expect(w.turns).toHaveLength(1)
-  at = inDrb('run_2')
-  await w.read(work)
+  await w.read(workOf(['Skills'], 'run_2'))
   expect(w.turns).toHaveLength(2)
-  at = inDrb('run_2', '2')
-  await w.read(work)
+  await w.read(workOf(['Skills'], 'run_2', '2'))
   expect(w.turns).toHaveLength(3)
   let isDown = true
   const failing = blockOf({
@@ -96,16 +94,15 @@ it('keeps what it worked out for a bounded number of sessions, the latest ones',
 it('asks for nothing when the agent cannot read Skills, never had a workspace, or is in no turn', async () => {
   const w = blockOf()
   expect(await w.read(workOf(['Files']))).toBeNull()
-  expect(await w.read(workOf(['Skills'], false))).toBeNull()
-  const idle = blockOf({ turn: async () => null })
-  expect(await idle.read(workOf(['Skills']))).toBeNull()
-  expect([...w.turns, ...idle.turns]).toEqual([])
+  const never = { ...(workOf(['Skills']) as object), creation: { workspace: null } } as never
+  expect(await w.read(never)).toBeNull()
+  expect(await w.read(workOf(['Skills'], null))).toBeNull()
+  expect(w.turns).toEqual([])
 })
 
 it('what cannot be read now is not told as nothing', async () => {
   for (const over of [
     { attached: async () => null },
-    { turn: async () => undefined },
     { brought: async () => fail('unknown' as const) },
   ])
     expect(await blockOf(over).read(workOf(['Skills']))).toBeUndefined()

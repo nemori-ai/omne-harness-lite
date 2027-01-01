@@ -239,6 +239,33 @@ async function chosenOf(reading: Reading, selected: SelectedNow): Promise<Chosen
   }
 }
 
+type Read = Pick<WorkspaceSources<unknown>, 'adopted' | 'open'>
+
+/** A layer is made for one reading, and goes with it: what it reads of a workspace it reads once, however often it is asked. */
+function readOnce(sources: Read): Read {
+  const asked: Record<string, Promise<unknown>> = {}
+  const once = <T extends Readonly<{ kind: string }>>(
+    what: unknown,
+    lasts: string,
+    read: () => Promise<T>,
+  ): Promise<T> => {
+    const name = JSON.stringify(what)
+    const known = asked[name] as Promise<T> | undefined
+    if (known !== undefined) return known
+    const forget = () => void delete asked[name]
+    const answer = read()
+    asked[name] = answer
+    answer.then(({ kind }) => kind === lasts || forget(), forget)
+    return answer
+  }
+  return {
+    adopted: (access, input) =>
+      once(['adopted', input.key], 'adopted', () => sources.adopted(access, input)),
+    open: (access, input) =>
+      once(['open', input.key, input.at], 'bytes', () => sources.open(access, input)),
+  }
+}
+
 /** The selected-resource layer of a turn, as what the session has selected now gives it; `held` is the layers under it. */
 export function workspaceLayer(
   workspace: WorkspaceLayerPorts,
@@ -246,7 +273,7 @@ export function workspaceLayer(
   { key, selected }: TurnScope,
   held: AssetLayers,
 ): AssetLayers {
-  const sources = workspace.sources() ?? ABSENT_SOURCES
+  const sources = readOnce(workspace.sources() ?? ABSENT_SOURCES)
   const asker = tenantText(access.tenant)
   const contractOf = (category: string) => workspace.contractOf(category, asker)
   let asked: Promise<Chosen> | undefined

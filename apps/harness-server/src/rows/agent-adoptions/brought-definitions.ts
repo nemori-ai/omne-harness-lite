@@ -43,14 +43,16 @@ const broughtDefinitionsOf =
     const names = [...new Set(listed.map(({ capability }) => capability.name))].filter(
       name => !known.definitions.has(name),
     )
-    const things: BroughtAsset[] = []
-    for (const name of names.slice(0, most)) {
-      const found = await reading.named(asker, name)
-      if (found.kind === 'unavailable') return fail('unknown')
-      if (found.kind !== 'found') continue
-      const asset = found.entry.candidate.revision
-      if (inWorkspace(asset)) things.push({ name, for: found.side.definition.summary, asset })
-    }
+    const judged = await Promise.all(
+      names.slice(0, most).map(async (name): Promise<BroughtAsset | 'unread' | undefined> => {
+        const found = await reading.named(asker, name)
+        if (found.kind !== 'found') return found.kind === 'unavailable' ? 'unread' : undefined
+        const asset = found.entry.candidate.revision
+        return inWorkspace(asset) ? { name, for: found.side.definition.summary, asset } : undefined
+      }),
+    )
+    if (judged.includes('unread')) return fail('unknown')
+    const things = judged.filter(each => each !== undefined && each !== 'unread')
     return succeed({ things, beyond: Math.max(0, names.length - most) })
   }
 

@@ -42,20 +42,19 @@ const broughtToolsOf =
     const names = [...new Set(listed.map(({ capability }) => capability.name))].filter(
       name => !isOfficial(name),
     )
-    const things: BroughtAsset[] = []
-    for (const name of names.slice(0, most)) {
-      const standing = await toolStandingIn(ctx, tenant, name, layers)
-      if (standing.kind === 'unavailable') return fail('unknown')
-      if (standing.kind !== 'held' || !inWorkspace(standing.candidate.asset)) continue
-      const { asset } = standing.candidate
-      const body = await layers.body(standing.candidate)
-      const read = body === undefined ? undefined : scriptConstructionOf(body)
-      things.push({
-        name,
-        asset,
-        ...(read !== undefined && 'ok' in read ? { for: read.ok.summary } : {}),
-      })
-    }
+    const judged = await Promise.all(
+      names.slice(0, most).map(async (name): Promise<BroughtAsset | 'unread' | undefined> => {
+        const standing = await toolStandingIn(ctx, tenant, name, layers)
+        if (standing.kind === 'unavailable') return 'unread'
+        if (standing.kind !== 'held' || !inWorkspace(standing.candidate.asset)) return undefined
+        const body = await layers.body(standing.candidate)
+        const read = body === undefined ? undefined : scriptConstructionOf(body)
+        const told = read !== undefined && 'ok' in read ? { for: read.ok.summary } : {}
+        return { name, asset: standing.candidate.asset, ...told }
+      }),
+    )
+    if (judged.includes('unread')) return fail('unknown')
+    const things = judged.filter(each => each !== undefined && each !== 'unread')
     return succeed({ things, beyond: Math.max(0, names.length - most) })
   }
 

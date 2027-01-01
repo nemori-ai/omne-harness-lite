@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { access, type Access } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
-import type { SessionAccess, WorkSnapshot } from '@omne-harness/session-contract'
+import type { WorkSnapshot } from '@omne-harness/session-contract'
 import type { SessionContextBlock } from '@omne-harness/session-cordis-contract/cordis'
 import { workspaceMemberOf } from '@omne-harness/workspace-asset-source'
 import { runTimeOf } from '../../entry/time.ts'
@@ -17,7 +17,7 @@ import {
   type BroughtWords,
 } from './brought.ts'
 import { memberFor } from './selected-turns.ts'
-import { hasSelected, turnOfSession, type TurnScope } from './turn.ts'
+import { turnScopeOf, type TurnScope } from './turn.ts'
 
 export type BroughtAsset = Readonly<{ name: string; for?: string; asset: string }>
 /** The first ones in the order of the layer, and how many there are beyond them. */
@@ -38,8 +38,6 @@ export type BroughtBlockPorts = Pick<ConventionsBlockPorts, 'inTime'> &
   Readonly<{
     brought: BroughtRead
     attached: ReturnType<typeof stepInstancesOf>
-    /** Null: it is in none; undefined: it cannot be told now. */
-    turn(access: SessionAccess<unknown>): Promise<TurnScope | null | undefined>
   }>
 
 const reaches = (
@@ -89,18 +87,16 @@ export function broughtBlock<K extends string>(
   }
   return {
     async read(asked, work) {
-      if (!hasSelected(work) || !reaches(kind.readers, work)) return null
+      const turn = reaches(kind.readers, work) ? turnScopeOf(work) : null
+      if (turn === null) return null
       const { tenant, session } = asked
+      const [whose, at] = [JSON.stringify([tenant, session]), stateOf(turn)]
+      const known = kept.get(whose)
+      if (known?.turn === at) return known.told
       const toldNow = async () => {
-        const turn = await ports.turn(asked)
-        if (turn === null || turn === undefined) return turn
-        const { key, selected } = turn
-        const [whose, at] = [JSON.stringify([tenant, session]), stateOf(turn)]
-        const known = kept.get(whose)
-        if (known?.turn === at) return known.told
         const here = await ports.attached(tenant, session)
         if (here === null) return undefined
-        const read = await ports.brought(access(here.principal, tenant), { key, selected })
+        const read = await ports.brought(access(here.principal, tenant), turn)
         if (!('ok' in read)) return undefined
         const things = thingsOf(read.ok.things, here.instances)
         const told = broughtTold(kind, things, read.ok.beyond, kind.bounds)
@@ -121,7 +117,6 @@ export function broughtBlockOf<K extends string>(
   return broughtBlock(kind, {
     brought,
     attached: stepInstancesOf(ctx),
-    turn: asker => turnOfSession(ctx, asker),
     inTime: inTimeOf(runTimeOf(ctx), beforeStepLimitReader(settings)),
   })
 }
