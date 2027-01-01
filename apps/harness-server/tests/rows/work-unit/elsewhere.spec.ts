@@ -8,14 +8,15 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import type { FileNewsListener, InstanceId } from '@omne-harness/workspace-contract'
 import { workspaceContentsKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import { workspaceStorageDomain } from '@omne-harness/workspace-local'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { localityKey } from '../../../src/locality/index.ts'
 import { canvasChangesOf } from '../../../src/rows/canvas-access/index.ts'
 import { mcpStatusOf } from '../../../src/rows/mcp-access/index.ts'
-import { drbChangesOf } from '../../../src/rows/drb-access/index.ts'
+import { drbChangesOf, drbMovesElsewhere } from '../../../src/rows/drb-access/index.ts'
 import { notificationChangesOf } from '../../../src/rows/notification-access/index.ts'
 import { workspaceFileChangesOf } from '../../../src/rows/workspace-access/index.ts'
 import { fixtureTenant } from '../../entry/support.ts'
+import { slotPeers } from '../../support/slot-peers.ts'
 
 const encoded = tenantCodec.encode(fixtureTenant('a'))
 if (!encoded.ok) throw new Error('fixture tenant')
@@ -35,7 +36,7 @@ function tree(key: string, feed: object, alone = false) {
   if (!alone) {
     ctx.provide(localityKey)
     ctx.set(localityKey, {
-      signal: (_name: string, source?: unknown) => (
+      signal: (_name: string, source: unknown) => (
         sources.push(source),
         {
           emit: (tenant: string) => elsewhere.forEach(told => told(tenant)),
@@ -83,7 +84,7 @@ describe('the change feeds of the access rows', () => {
     t.committedElsewhere(TENANT_TEXT)
     own.state.listener?.closed()
     expect(heard).toEqual([change, 'reads on', 'closed'])
-    expect(t.sources).toEqual([workspaceStorageDomain])
+    expect(t.sources).toEqual([{ domain: workspaceStorageDomain }])
     stop?.()
     const changes = workspaceFileChangesOf(t.ctx)
     const both = [changes.subscribe(at, listener), changes.subscribe(at, listener)]
@@ -138,6 +139,31 @@ describe('the change feeds of the access rows', () => {
     stop?.()
     await told('moved')
     expect(heard).toEqual([A])
+  })
+
+  it('tell an observer of DRBs that a session another worker runs turned to something else', async () => {
+    vi.useFakeTimers()
+    try {
+      const names = ['worker-1', 'worker-2']
+      const peers = slotPeers(names)
+      const [one, two] = names.map(name => {
+        const t = tree(drbChangesKey, { subscribe: ownFeed().subscribe }, true)
+        peers.seat(t.ctx, name)
+        const listen = drbMovesElsewhere(t.ctx)
+        const heard: string[] = []
+        listen(tenant => heard.push(tenant))
+        return { ctx: t.ctx, heard }
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      await one!.ctx.parallel('drb-cordis-contract/users-changed', A as never, 'busy')
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(two!.heard).toEqual([])
+      await one!.ctx.parallel('drb-cordis-contract/users-changed', A as never, 'moved')
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect([one!.heard, two!.heard]).toEqual([[], [A]])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('tell an observer of notifications that the inbox of the tenant another process delivered to may have changed', () => {

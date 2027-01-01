@@ -20,7 +20,7 @@
 
 ## 配置与预期
 
-上界：2 个版本（`v1`、`v2`），覆盖 `listed`、`unlisted`、`done`、`broke` 全部交错。
+上界：2 个版本（`v1`、`v2`），覆盖 `listed`、`unlisted`、`done`、`broke` 与缺自己的文件的全部交错。
 
 | 配置 | 开关 | 预期 |
 | --- | --- | --- |
@@ -35,3 +35,4 @@
 | --- | --- | --- |
 | `Listed`、`Unlisted` | `side-state.ts` 的 `listed`、`unlisted` | `tests/side-state.spec.ts` |
 | `Done`、`Broke` | `side-state.ts` 的 `ended`、`landed` | `tests/side-state.spec.ts` |
+| `LackingFiles` | `side-state.ts` 的 `olderKept` | `tests/side-waiting.spec.ts` |

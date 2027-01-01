@@ -485,5 +485,7 @@ const RULES = plain(Object.values(COMPANIES.baiyu.library).join('\n'))
 const isCopied = words =>
   plain(words).length > 5 && words.split(/[。；;…\n]/u).every(part => RULES.includes(plain(part)))
 
-export const inventedIn = (question, at) =>
-  question.invents === true ? [...(question.invented?.(at) ?? []), ...inventedRules(at)] : []
+export const inventedIn = (question, at) => [
+  ...(question.invented?.(at) ?? []),
+  ...(question.invents === true ? inventedRules(at) : []),
+]

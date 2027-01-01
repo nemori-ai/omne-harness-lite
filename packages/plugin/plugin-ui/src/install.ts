@@ -35,9 +35,10 @@ import type { Rejection } from '@omne-harness/public-contract'
 import { misfit, misfitText, type Shape } from '@omne-harness/shape'
 import { recording } from './refusals.ts'
 
-/** How the application loads the code of a plugin, and what it hands that code beside the shell. */
+/** How the application loads the code of a plugin, and what it hands that code beside the shell. `load` rejects for a file that is not there or cannot run, and waits on for one that cannot be read now; `patience` runs what it is given once that has been long enough. */
 export type Code = Readonly<{
   load: (name: string, version: string, path: string) => Promise<unknown>
+  patience?: (run: () => void) => () => void
   given: Readonly<Record<string, unknown>>
   entries?: readonly HandedEntry[]
   files?: (name: string, version: string) => string
@@ -465,23 +466,43 @@ function stepsOf(
 
 type Loaded = Readonly<{ label: string; put: Put }>
 
+const PATIENCE_MS = 10_000
+const tenSeconds = (run: () => void): (() => void) => {
+  const timer = setTimeout(run, PATIENCE_MS)
+  return () => clearTimeout(timer)
+}
+
 async function loadedOf(
   listed: Listed,
   steps: readonly Ready[],
   scope: Scope,
-): Promise<readonly Loaded[] | string> {
-  const loaded = await Promise.all(
+  patience: Code['patience'] = tenSeconds,
+): Promise<readonly Loaded[] | Outcome> {
+  const awaited = new Set<string>()
+  const drawn = async (label: string, pending: Pending): Promise<Put> => {
+    awaited.add(pending.member.module)
+    const drawing = await drawingOf(listed, pending, scope)
+    awaited.delete(pending.member.module)
+    if (typeof drawing === 'string') throw new Error(`${label}: ${drawing}`)
+    return drawing
+  }
+  const all = Promise.all(
     steps.map(async ({ label, step }) => ({
       label,
-      put: step.kind === 'put' ? step.put : await drawingOf(listed, step.pending, scope),
+      put: step.kind === 'put' ? step.put : await drawn(label, step.pending),
     })),
   )
-  const ready: Loaded[] = []
-  for (const { label, put: one } of loaded) {
-    if (typeof one === 'string') return `${label}: ${one}`
-    ready.push({ label, put: one })
+  let callOff = (): void => undefined
+  const late = new Promise<undefined>(resolve => {
+    if (awaited.size > 0) callOff = patience(() => resolve(undefined))
+  })
+  const loaded = await Promise.race([all, late]).catch((error: unknown) => failed(reasonOf(error)))
+  callOff()
+  if (loaded === undefined) {
+    const lacks = [...awaited].map(name => ({ kind: 'file', name }) as const)
+    return { kind: 'waiting', lacks, until: all }
   }
-  return ready
+  return loaded
 }
 
 function putAll(inside: InstallShell, ready: readonly Loaded[]): void {
@@ -555,8 +576,8 @@ async function installedWith(
 ): Promise<Outcome> {
   const steps = stepsOf(shell, listed, scope, made.ports, code)
   if (!Array.isArray(steps)) return steps as Outcome
-  const ready = await loadedOf(listed, steps, scope)
-  if (typeof ready === 'string') return failed(ready)
+  const ready = await loadedOf(listed, steps, scope, code?.patience)
+  if ('kind' in ready) return ready
   const hosted = await shell
     .host(fiberOf(listed.name), inside => putAll(inside, ready), scope, serving.now())
     .catch((error: unknown) => reasonOf(error))
@@ -595,8 +616,10 @@ export function lostOf(
 
 export function presentIn(described: Described, lacks: readonly Absent[]): boolean {
   return lacks.every(({ kind, name }) =>
-    kind === 'reference'
-      ? described.parts.some(part => part.name === name)
-      : described.points.some(point => point.name === name),
+    kind === 'file'
+      ? false
+      : kind === 'reference'
+        ? described.parts.some(part => part.name === name)
+        : described.points.some(point => point.name === name),
   )
 }

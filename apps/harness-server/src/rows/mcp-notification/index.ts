@@ -41,6 +41,7 @@ import {
   type McpNotificationAdapter,
 } from './adapter.ts'
 import { MCP_EVENT_TROUBLES_KEY } from './sources.ts'
+import { HEEDED } from '../work-unit/heeded.ts'
 
 const OWNER = 'mcp-notification'
 
@@ -233,7 +234,9 @@ export const mcpNotificationRow = defineRow({
         )
         adapter = made
         owning = owns
-        const signal = locality.signal('mcp-notification.noticed')
+        const signal = locality.signal('mcp-notification.noticed', {
+          participants: HEEDED.ENDPOINT_EVENTS,
+        })
         const unnotice = signal.subscribe(tenant => void made.look(tenant, 'elsewhere'))
         new McpEventTroublesService(child, tenant => made.troubles(tenant))
         const troubles = {

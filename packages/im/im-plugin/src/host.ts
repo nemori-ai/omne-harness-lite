@@ -31,7 +31,11 @@ export type ImHost = Readonly<{
     ctx: Context,
     given: Readonly<{ participants: readonly string[]; report(tenant: string, why: string): void }>,
   ): Omit<ImLocalOptions['sql'], 'storage'>
-  elsewhere(ctx: Context, name: string, told: (tenant: string) => void): void
+  elsewhere(
+    ctx: Context,
+    heard: Readonly<{ name: string; participants: readonly string[] }>,
+    told: (tenant: string) => void,
+  ): void
   clock(ctx: Context): Readonly<{
     now(): string
     timers: Timers

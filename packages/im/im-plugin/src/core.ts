@@ -42,14 +42,15 @@ export const imCore = (
     const platforms = (tenant: string) => platformsOf(ctx, tenant)
     const accounts = host.accounts(ctx)
     let application: Pick<ImLocalApplication, 'elsewhere'> | undefined
-    host.elsewhere(ctx, 'im.elsewhere', tenant => {
+    const participants = [imPersistenceParticipant]
+    host.elsewhere(ctx, { name: 'im.elsewhere', participants }, tenant => {
       application?.elsewhere(tenant)
       changes.changedTenant(tenant)
     })
     const provider = ctx.plugin(createImLocalPlugin(), {
       policy,
       sql: host.storage(ctx, {
-        participants: [imPersistenceParticipant],
+        participants,
         report: (tenant, why) => logger.warn('no storage of the IM for tenant %s: %s', tenant, why),
       }),
       ports: {

@@ -36,14 +36,15 @@ export const longRunCore = (
     const reads = lineReadsOf(ctx, host)
     const { jobs, changes } = sharedOf(ctx)
     let application: Pick<LongRunLocalApplication, 'elsewhere'> | undefined
-    host.elsewhere(ctx, 'long-run.elsewhere', tenant => {
+    const participants = [longRunPersistenceParticipant]
+    host.elsewhere(ctx, { name: 'long-run.elsewhere', participants }, tenant => {
       application?.elsewhere(tenant)
       changes.changedTenant(tenant)
     })
     const provider = ctx.plugin(createLongRunLocalPlugin(), {
       policy,
       sql: host.storage(ctx, {
-        participants: [longRunPersistenceParticipant],
+        participants,
         report: (tenant, why) => logger.warn('no storage of books for tenant %s: %s', tenant, why),
       }),
       ports: {

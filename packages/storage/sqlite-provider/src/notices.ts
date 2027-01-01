@@ -46,7 +46,7 @@ export class Notices implements StorageNotices {
     }
   }
 
-  publish(domain: DomainRef, origin?: string): void {
+  publish(domain: DomainRef, origin?: string, writers?: readonly string[]): void {
     const key = domainKey(domain)
     const seq = (this.seqs.get(key) ?? 0) + 1
     this.seqs.set(key, seq)
@@ -56,6 +56,7 @@ export class Notices implements StorageNotices {
       generation: this.generation,
       seq,
       ...(scopeSeq === undefined ? {} : { scopeSeq }),
+      ...(writers === undefined ? {} : { writers }),
       ...(origin === undefined ? {} : { origin }),
     }
     this.emit(notice)

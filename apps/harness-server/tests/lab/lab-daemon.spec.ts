@@ -592,7 +592,6 @@ describe('the lab assembly under the daemon profile', () => {
         'media-sweep',
         'notification',
         'schedule',
-        'schedule-notification',
         'upload-sweep',
         'workspace.file-writes',
       ]

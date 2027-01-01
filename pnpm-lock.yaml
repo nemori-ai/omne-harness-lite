@@ -10497,6 +10497,12 @@ importers:
       '@omne-harness/prompt-command-source':
         specifier: workspace:*
         version: link:../../slash-command/prompt-command-source
+      '@omne-harness/skill-contract':
+        specifier: workspace:*
+        version: link:../../skills/skill-contract
+      '@omne-harness/skill-cordis-contract':
+        specifier: workspace:*
+        version: link:../../skills/skill-cordis-contract
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

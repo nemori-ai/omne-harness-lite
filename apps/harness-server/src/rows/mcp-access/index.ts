@@ -4,7 +4,7 @@ import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import type { McpFaces, McpPrincipals } from '@omne-harness/mcp-access'
 import { createMcpAccessPlugin } from '@omne-harness/mcp-access/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import { isMillis } from '@omne-harness/mcp-contract'
+import { isMillis, type ChangeAbout } from '@omne-harness/mcp-contract'
 import {
   mcpActionDiscoveryKey,
   mcpAdoptionViewKey,
@@ -16,9 +16,9 @@ import { z } from 'zod'
 import { defineRow } from '../../row.ts'
 import { subscriberOf } from '../mcp/principal-key.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
-import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
-import type { SlotReads } from '../../locality/index.ts'
-import { inspectOnSlots, statusOnSlots } from './slots.ts'
+import { elsewhereOf } from '../work-unit/elsewhere.ts'
+import { HEEDED } from '../work-unit/heeded.ts'
+import { changesOnSlots, inspectOnSlots, statusOnSlots } from './slots.ts'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 
@@ -37,28 +37,40 @@ function mcpPrincipals(ctx: Context): McpPrincipals {
   }
 }
 
-/** The endpoints and the events of a tenant may have changed: by this process, or by a commit another process made in
- *  the tenant. */
+/** The endpoints and the events of a tenant may have changed: by this process, by what another one says of its own
+ *  connections, or by a commit another process made to what an endpoint is read from. */
 export function mcpStatusOf(status: McpFaces['status'], ctx: Context): McpFaces['status'] {
-  const elsewhere = elsewhereOf(ctx)
-  const reads = slotReads.get(ctx.root)
+  const elsewhere = elsewhereOf(ctx, { participants: HEEDED.ENDPOINTS })
+  const others = onSlots.get(ctx.root)
   return {
     inspect: async (access, ref) =>
-      inspectOnSlots(reads?.(), await status.inspect(access, ref), { ...access, ref } as never),
-    subscribe: listener =>
-      bothEnded(
+      inspectOnSlots(others?.reads(), await status.inspect(access, ref), {
+        ...access,
+        ref,
+      } as never),
+    subscribe(listener) {
+      const changed = (other: string, about: ChangeAbout): void => {
+        const tenant = tenantCodec.parse(other)
+        if (tenant.ok) listener.changed(tenant.value, about)
+      }
+      const ends = [
         status.subscribe(listener),
+        others?.changes(({ tenant, about }) => changed(tenant, about)),
         elsewhere(other => {
-          const tenant = tenantCodec.parse(other)
-          if (!tenant.ok) return
-          listener.changed(tenant.value, 'endpoints')
-          listener.changed(tenant.value, 'events')
+          changed(other, 'endpoints')
+          changed(other, 'events')
         }),
-      ),
+      ]
+      return () => ends.forEach(end => end?.())
+    },
   }
 }
 
-const slotReads = new WeakMap<Context, () => SlotReads<'inspect'> | undefined>()
+type OnSlots = Readonly<{
+  reads: ReturnType<typeof statusOnSlots>
+  changes: ReturnType<typeof changesOnSlots>
+}>
+const onSlots = new WeakMap<Context, OnSlots>()
 
 // The services of MCP are read at each call; while one is away the answer is basis-unavailable.
 function facesOf(ctx: Context): McpFaces | undefined {
@@ -97,7 +109,7 @@ export const mcpAccessRow = defineRow({
     // Each worker keeps its own connections: they are told to each other once the row is up.
     apply(ctx: Context, config: unknown) {
       const local = () => ctx.get(mcpEndpointStatusKey, false) as McpFaces['status'] | undefined
-      slotReads.set(ctx.root, statusOnSlots(ctx, local))
+      onSlots.set(ctx.root, { reads: statusOnSlots(ctx, local), changes: changesOnSlots(ctx) })
       return plugin.apply(ctx, config)
     },
   },

@@ -50,6 +50,7 @@ const LACK_KIND: Readonly<Record<Absent['kind'], string>> = {
   reference: '部位',
   point: '拓展点',
   port: '口',
+  file: '文件',
 }
 
 const NOT_A_TOKEN = /(--[a-z0-9-]+) is not a token of the interface/u
@@ -65,7 +66,9 @@ function failedWords(reason: string | undefined): string {
 const waitingWords = (lacks: readonly Absent[] | undefined): string =>
   lacks === undefined || lacks.length === 0
     ? '在等它要的东西出现，出现了自己装上。'
-    : `在等${lacks.map(lack => `${LACK_KIND[lack.kind]} ${lack.name}`).join('、')} 出现（由别的插件带来），出现了自己装上。`
+    : lacks.every(lack => lack.kind === 'file')
+      ? '它的文件还没读到，读到了自己装上。'
+      : `在等${lacks.map(lack => `${LACK_KIND[lack.kind]} ${lack.name}`).join('、')} 出现（由别的插件带来），出现了自己装上。`
 
 const placeOf = ({ point, key }: DrawnAt): string => (key === 'figure' ? '形' : `${point} ${key}`)
 
