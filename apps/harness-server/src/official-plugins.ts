@@ -68,8 +68,9 @@ export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
   im: {
     config: {},
     declares: imDeclares,
-    grants: { im: ['session-input'] },
+    grants: { im: ['session-create', 'session-input'] },
     sees: [
+      'definitionMappings',
       'officialPrincipals',
       'principalIssuer',
       'principalVerifier',

@@ -1,7 +1,7 @@
 import type { Heard, Place } from './heard.ts'
 
 export type ExchangeState = 'talking' | 'taken' | 'stopped' | 'over'
-export type StopReason = 'no-brief' | 'removed' | 'too-many' | 'archived' | 'asked'
+export type StopReason = 'no-brief' | 'unopened' | 'removed' | 'too-many' | 'archived' | 'asked'
 export type HomeKind = 'reply' | 'work'
 export type Home = Readonly<{ kind: HomeKind; session: string | null }>
 

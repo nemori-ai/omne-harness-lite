@@ -16,6 +16,7 @@ export const withWhom = ({ with: other, place }: Pick<Exchange, 'with' | 'place'
 
 const STOPPED: Readonly<Record<NonNullable<Exchange['why']>, string>> = {
   'no-brief': 'the note that lets the assistant answer there is gone',
+  unopened: 'no conversation could be opened to answer there',
   removed: 'the assistant was taken out of there',
   'too-many': 'it said too much there in one hour',
   archived: 'the conversation that asked there is archived',
@@ -58,6 +59,13 @@ export function refusalOf(reason: ImRefusal, session: string): CallFailure {
         'this IM lets the assistant answer only, not speak first',
         'tell the user to ask them, and to have them write to the assistant',
       )
+    case 'answers-only':
+      return closed(
+        'this conversation answers one exchange of colleagues, and reaches nobody else',
+        'answer there with IM propose',
+      )
+    case 'answers-nobody':
+      return closed('this conversation answers no colleague now', null)
     case 'platform':
       return {
         kind: 'refused',
@@ -119,7 +127,9 @@ function notClear({ why, exchange }: Extract<ImRefusal, { kind: 'not-clear' }>):
     case 'over':
       return closed(
         `the talk with ${withWhom(exchange)} is over`,
-        'start again with IM send if there is something new to ask',
+        exchange.home?.kind === 'reply'
+          ? 'say nothing more: it goes on here when they come back'
+          : 'start again with IM send if there is something new to ask',
       )
     case 'not-yours':
       return elsewhere(exchange)

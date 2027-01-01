@@ -1,3 +1,4 @@
+import type { Brief } from './brief.ts'
 import type { Exchange, HomeKind } from './exchange.ts'
 import type {
   AccountFault,
@@ -17,6 +18,9 @@ export type ImRefusal =
   | Readonly<{ kind: 'not-clear'; why: NotClear; exchange: Exchange }>
   | Readonly<{ kind: 'too-long'; max: number }>
   | Readonly<{ kind: 'starts-no-talks' }>
+  /** The conversation is the one that answers in the name of the person: it speaks nowhere else. */
+  | Readonly<{ kind: 'answers-only' }>
+  | Readonly<{ kind: 'answers-nobody' }>
   | Readonly<{ kind: 'platform'; reason: string }>
 
 export type ImOutcome<T> =
@@ -66,10 +70,16 @@ export type PlatformView = Readonly<{ platform: string; form: AccountForm }>
 export interface ImExchanges {
   send(tenant: string, said: Said & Readonly<{ target: Target }>): Promise<ImOutcome<SentTo>>
   follow(tenant: string, said: Said & Readonly<{ exchange: string }>): Promise<ImOutcome<SentTo>>
+  /** Says something in the one exchange this conversation answers. */
+  answer(tenant: string, said: Said): Promise<ImOutcome<SentTo>>
   preview(
     tenant: string,
     said: Readonly<{ text: string }> &
-      (Readonly<{ target: Target }> | Readonly<{ exchange: string }>),
+      (
+        | Readonly<{ target: Target }>
+        | Readonly<{ exchange: string }>
+        | Readonly<{ answers: string }>
+      ),
   ): Promise<ImOutcome<Preview>>
   takeOver(tenant: string, id: string): Promise<ImOutcome<Exchange>>
   handBack(tenant: string, id: string): Promise<ImOutcome<Exchange>>
@@ -77,13 +87,32 @@ export interface ImExchanges {
   read(
     tenant: string,
     id: string,
-    page: Readonly<{ before: string | null; limit: number }>,
+    page: Readonly<{ before: string | null; limit: number; by: string | null }>,
   ): Promise<ImOutcome<ReadBack>>
-  people(tenant: string, find: PeopleFind): Promise<ImOutcome<Found>>
+  people(tenant: string, find: PeopleFind, by: string | null): Promise<ImOutcome<Found>>
   mine(tenant: string, session: string): Promise<ImOutcome<readonly Exchange[]>>
   page(tenant: string, before: string | null, limit: number): Promise<ImOutcome<ExchangePage>>
   /** The sessions with something going on; nothing is read for a tenant without an account. */
   sessions(tenant: string, home: HomeKind): Promise<ImRead<readonly string[]>>
+  /** The conversations that were opened to answer in the name of the person. */
+  answering(tenant: string): Promise<ImRead<readonly string[]>>
+}
+export type BriefGiven = Pick<Brief, 'account' | 'whom' | 'name' | 'says' | 'shows'>
+export interface ImBriefs {
+  list(tenant: string): Promise<ImRead<readonly Brief[]>>
+  /** `changed`: somebody wrote it since it was read at `version`. */
+  put(
+    tenant: string,
+    given: BriefGiven & Readonly<{ version: number }>,
+  ): Promise<
+    Readonly<{ kind: 'put'; brief: Brief }> | Readonly<{ kind: 'changed' | 'unavailable' }>
+  >
+  /** From now on nobody is answered there; what goes on is stopped. */
+  remove(
+    tenant: string,
+    id: string,
+    version: number,
+  ): Promise<Readonly<{ kind: 'removed' | 'changed' | 'unavailable' }>>
 }
 export interface ImAccounts {
   list(tenant: string): Promise<ImRead<readonly AccountView[]>>

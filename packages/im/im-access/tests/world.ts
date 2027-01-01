@@ -10,7 +10,14 @@ import {
   type ImEntry,
   type ImFace,
 } from '@omne-harness/im-access'
-import type { Exchange, ImOutcome, ReadBack } from '@omne-harness/im-contract'
+import type {
+  Brief,
+  Exchange,
+  Found,
+  ImBriefs,
+  ImOutcome,
+  ReadBack,
+} from '@omne-harness/im-contract'
 import { imProtocol } from '@omne-harness/im-protocol'
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
 
@@ -55,6 +62,16 @@ export const LI: Exchange = {
   version: 4,
 }
 
+export const BRIEF: Brief = {
+  id: 'slack-1/group/C1',
+  account: 'slack-1',
+  whom: { group: 'C1' },
+  name: 'huadong',
+  says: '问进度照台账答',
+  shows: { workspace: 'wsp_1', instance: 'wsi_1' },
+  at: AT,
+  version: 2,
+}
 /** A body as it arrives, and an answer as it leaves: both go through the protocol. */
 export function bodyOf<K extends Name>(name: K, sample: unknown): BodyOf<Operations[K]> {
   const tree = readJsonText(JSON.stringify(sample), limits)
@@ -89,6 +106,14 @@ export function world() {
       value: { exchange: LI, history: { kind: 'read', messages: [], more: null } },
     } as ImOutcome<ReadBack>,
     accounts: { kind: 'read', value: [] } as Awaited<ReturnType<ImFace['accounts']['list']>>,
+    briefs: { kind: 'read', value: [BRIEF] } as Awaited<ReturnType<ImBriefs['list']>>,
+    put: { kind: 'put', brief: BRIEF } as Awaited<ReturnType<ImBriefs['put']>>,
+    removed: { kind: 'removed' } as Awaited<ReturnType<ImBriefs['remove']>>,
+    mayShow: 'yes' as 'yes' | 'no' | 'unavailable',
+    found: {
+      kind: 'done',
+      value: { kind: 'read', people: [], groups: [] },
+    } as ImOutcome<Found>,
     made: { kind: 'made', account: 'slack-1' } as Awaited<ReturnType<AccountMaking['make']>>,
   }
   const answers = <T>(what: string, given: readonly unknown[], answer: T): Promise<T> => {
@@ -103,6 +128,12 @@ export function world() {
       read: (...given) => answers('read', given, script.back),
       takeOver: (...given) => answers('take over', given, script.moved),
       handBack: (...given) => answers('hand back', given, script.moved),
+      people: (...given) => answers('people', given, script.found),
+    },
+    briefs: {
+      list: (...given) => answers('briefs', given, script.briefs),
+      put: (...given) => answers('put', given, script.put),
+      remove: (...given) => answers('remove', given, script.removed),
     },
     accounts: {
       list: (...given) => answers('accounts', given, script.accounts),
@@ -128,6 +159,12 @@ export function world() {
       },
     },
     making: { make: given => answers('make', [given], script.made) },
+    showing: {
+      async mayShow(given) {
+        asked.push(['may show', given.subject, given.shows])
+        return script.mayShow
+      },
+    },
     changes: () =>
       script.fed
         ? {

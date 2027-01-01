@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import type { ImStore, StoreAnswer, StoreRead } from '@omne-harness/im'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
+import briefs from '../../src/storage/migration-briefs.ts'
 import migration from '../../src/storage/migration.ts'
 import cards from '../../src/storage/migration-cards.ts'
 import participant from '../../src/storage/participant.ts'
@@ -28,7 +29,7 @@ export function portOf(db: DatabaseSync) {
 }
 
 export function migrated(db: DatabaseSync): void {
-  for (const each of [migration, cards]) each.up(portOf(db))
+  for (const each of [migration, cards, briefs]) each.up(portOf(db))
 }
 
 /**
@@ -92,6 +93,10 @@ export function createInProcessStore(databases = new Map<string, DatabaseSync>()
     cards: (tenant, account, ofThese) => read(tenant, 'cards', account, ofThese),
     card: (tenant, account, by) => read(tenant, 'card', account, by),
     page: (tenant, before, limit) => read(tenant, 'page', before, limit),
+    brief: (tenant, id) => read(tenant, 'brief', id),
+    briefs: tenant => read(tenant, 'briefs'),
+    opened: (tenant, session) => read(tenant, 'opened', session),
+    answering: tenant => read(tenant, 'answering'),
     owing: (tenant, now) => read(tenant, 'owing', now),
   }
 }

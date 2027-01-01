@@ -29,13 +29,20 @@ import {
   type ImCommandName,
 } from './protocol.ts'
 import { refusalOf } from './refusals.ts'
-import { describeMessage, IM_MESSAGE_KIND, imMessageSchema, messageTarget } from './release.ts'
+import {
+  describeMessage,
+  IM_MESSAGE_KIND,
+  imMessageSchema,
+  messageTarget,
+  TITLES,
+} from './release.ts'
 import { foundText, imDescription, imSummaries, mineText, readText, sentText } from './words.ts'
 
 /** Speaking first may be let through for one person or one group. Going on never is: a colleague could otherwise draw out one sentence after another. */
 export const IM_GATES: readonly ToolGate[] = [
   { id: 'start', title: '替你开口', default: 'ask', targeted: true, outside: true },
   { id: 'follow', title: '接着回', default: 'ask', ceiling: 'ask', outside: true },
+  { id: 'draft', title: '起草', default: 'ask', ceiling: 'ask', outside: true },
   { id: 'look', title: '看 IM', default: 'auto' },
 ]
 const detail = { kind: IM_MESSAGE_KIND, schema: imMessageSchema }
@@ -45,10 +52,16 @@ const RELEASE: Readonly<Record<ImCommandName, ToolCommandRelease>> = {
   read: { gate: 'look' },
   send: { gate: 'start', target: true, detail },
   follow: { gate: 'follow', detail },
+  propose: { gate: 'draft', detail },
   done: { gate: null },
 }
-/** Going on is there only where this conversation has something going on. */
-export const FOLLOW_CONDITIONS = ['im-asked'] as const
+/** A conversation that answers colleagues in the name of the person has commands of its own, and none of those that reach anybody else. */
+const CONDITIONS: Partial<Readonly<Record<ImCommandName, readonly string[]>>> = {
+  people: ['im-not-answering'],
+  send: ['im-not-answering'],
+  follow: ['im-asked'],
+  propose: ['im-answering'],
+}
 const PAGE = 30
 const ENCODING = 'wrapped' as const
 const encoder = new TextEncoder()
@@ -121,7 +134,7 @@ async function run(
   const lost = () => null
   switch (args.command) {
     case 'people':
-      return answered(await im.people(tenant, args.params), foundText)
+      return answered(await im.people(tenant, args.params, session), foundText)
     case 'send': {
       const { to: target, text } = args.params
       const sent = await im.send(tenant, { ...said, text, target }).catch(lost)
@@ -131,11 +144,15 @@ async function run(
       const sent = await im.follow(tenant, { ...said, ...args.params }).catch(lost)
       return sent === null ? fail(NOT_KNOWN) : answered(sent, sentText)
     }
+    case 'propose': {
+      const sent = await im.answer(tenant, { ...said, ...args.params }).catch(lost)
+      return sent === null ? fail(NOT_KNOWN) : answered(sent, sentText)
+    }
     case 'read': {
       const { exchange, before = null } = args.params
       return exchange === undefined
         ? answered(await im.mine(tenant, session), mineText)
-        : answered(await im.read(tenant, exchange, { before, limit: PAGE }), readText)
+        : answered(await im.read(tenant, exchange, { before, limit: PAGE, by: session }), readText)
     }
     case 'done':
       return answered(
@@ -162,7 +179,7 @@ const executor = {
 const constructionSchema = z.strictObject({ resultMaxBytes: z.int().min(64) })
 
 function operationOf(name: ImCommandName, maximum: number) {
-  const speaks = name === 'send' || name === 'follow'
+  const speaks = name in TITLES
   return defineToolOperation<
     ImArguments,
     string,
@@ -223,7 +240,7 @@ export function createImAuthor(
       operation: operation.ok as ToolOperation<null, ToolMessageContentBlock>,
       release: RELEASE[name],
       readOnly: 'gate' in RELEASE[name] && RELEASE[name].gate === 'look',
-      ...(name === 'follow' ? { conditions: FOLLOW_CONDITIONS } : {}),
+      ...(CONDITIONS[name] === undefined ? {} : { conditions: CONDITIONS[name] }),
     }
   }
   const author = defineCommandTool({

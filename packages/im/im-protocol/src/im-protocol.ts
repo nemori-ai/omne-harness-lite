@@ -8,6 +8,7 @@ const text = { kind: 'text' } as const
 const words = { kind: 'string' } as const
 const nothing = { kind: 'null' } as const
 const flag = { kind: 'boolean' } as const
+const count = { kind: 'count' } as const
 
 const object = <const F extends Fields>(fields: F) => ({ kind: 'object', fields }) as const
 const literal = <const V extends readonly string[]>(...values: V) =>
@@ -43,7 +44,7 @@ const platform = object({
   },
   steps: { rule: list(object({ says: { rule: words }, link: { rule: nullable(text) } })) },
 })
-/** One thing talked about with colleagues. `answers`: a conversation of the person, or the assistant by itself. `waiting`: somebody said something that nobody has read. */
+/** One thing talked about with colleagues. `answers`: a conversation of the person, or the assistant by itself. `waiting`: somebody said something that nobody has read. `unopened`: it was stopped because no conversation could be opened to answer there; `why` then says what comes closest. */
 const exchange = object({
   id: { rule: text },
   with: { rule: words },
@@ -52,6 +53,7 @@ const exchange = object({
   why: { rule: nullable(literal('no-brief', 'removed', 'too-many', 'archived', 'asked')) },
   answers: { rule: literal('conversation', 'assistant') },
   session: { rule: nullable(text) },
+  unopened: { rule: flag, optional: true, since: 3 },
   waiting: { rule: flag },
   lastAt: { rule: text },
 })
@@ -61,6 +63,25 @@ const message = object({
   ours: { rule: flag },
   text: { rule: words },
   at: { rule: text },
+})
+
+/** How whoever looks for the assistant in one group, or one colleague in private, is answered. `workspace`, `instance`: the one place the assistant may look things up for them; null: none. Whether it may answer by itself is a permission, and stands in the settings. */
+const briefing = {
+  account: { rule: text },
+  kind: { rule: literal('group', 'private') },
+  whom: { rule: text },
+  name: { rule: words },
+  says: { rule: words },
+  workspace: { rule: nullable(text) },
+  instance: { rule: nullable(text) },
+} as const
+const brief = object({ id: { rule: text }, ...briefing, version: { rule: text } })
+const found = object({
+  kind: { rule: literal('group', 'private') },
+  id: { rule: text },
+  name: { rule: words },
+  title: { rule: nullable(words) },
+  outside: { rule: flag },
 })
 
 const where = { tenant: { rule: { kind: 'tenant' } } } as const
@@ -131,6 +152,57 @@ export const imProtocol = defineProtocol({
     },
     'take-over': moves,
     'hand-back': moves,
+    /** `most`: how many characters one may have. */
+    'read-briefs': {
+      identity: 'login',
+      effect: 'read',
+      limit: 'small',
+      body: ruleCodec(object(where)),
+      outcomes: {
+        succeeded: ruleCodec(object({ briefs: { rule: list(brief) }, most: { rule: count } })),
+      },
+      since: 3,
+    },
+    /** `version` null: there is none yet. Who is answered in their name, and what is shown to them, only the person says. */
+    'write-brief': {
+      identity: 'login',
+      effect: 'commit',
+      limit: 'small',
+      body: ruleCodec(object({ ...where, ...briefing, version: { rule: nullable(text) } })),
+      outcomes: {
+        succeeded: ruleCodec(object({ brief: { rule: brief } })),
+        conflict: ruleCodec(
+          object({
+            reason: {
+              rule: literal('changed', 'empty', 'too-long', 'no-account', 'no-workspace'),
+            },
+          }),
+        ),
+      },
+      byPerson: true,
+      since: 3,
+    },
+    'remove-brief': {
+      identity: 'login',
+      effect: 'commit',
+      limit: 'small',
+      body: ruleCodec(object({ ...where, id: { rule: text }, version: { rule: text } })),
+      outcomes: {
+        succeeded: empty,
+        conflict: ruleCodec(object({ reason: { rule: literal('changed') } })),
+      },
+      byPerson: true,
+      since: 3,
+    },
+    /** The groups and colleagues of this name, asked of the platform now. */
+    'find-whom': {
+      identity: 'login',
+      effect: 'read',
+      limit: 'small',
+      body: ruleCodec(object({ ...where, name: { rule: text } })),
+      outcomes: { succeeded: ruleCodec(object({ found: { rule: list(found) } })) },
+      since: 3,
+    },
   },
   observations: {
     'observe-im': {
@@ -146,3 +218,5 @@ export type ImAccountView = RuleValue<typeof account>
 export type ImPlatformView = RuleValue<typeof platform>
 export type ImExchangeView = RuleValue<typeof exchange>
 export type ImMessageView = RuleValue<typeof message>
+export type ImBriefView = RuleValue<typeof brief>
+export type ImFoundView = RuleValue<typeof found>

@@ -1,5 +1,5 @@
 import type { ChangeFeed, LoginIdentity } from '@omne-harness/access-cordis-contract'
-import type { ImAccounts, ImExchanges } from '@omne-harness/im-contract'
+import type { BriefShows, ImAccounts, ImBriefs, ImExchanges } from '@omne-harness/im-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 
 /** The person who asks, as the assets of a tenant are to see them. */
@@ -10,8 +10,9 @@ export interface ImEntrance {
   admit(login: LoginIdentity, tenant: TenantId): Promise<ImEntry>
 }
 export type ImFace = Readonly<{
-  exchanges: Pick<ImExchanges, 'page' | 'read' | 'takeOver' | 'handBack'>
+  exchanges: Pick<ImExchanges, 'page' | 'read' | 'takeOver' | 'handBack' | 'people'>
   accounts: ImAccounts
+  briefs: ImBriefs
 }>
 /** Makes the account of a platform, held by the tenant and switched on, for the person to fill in. */
 export interface AccountMaking {
@@ -21,6 +22,12 @@ export interface AccountMaking {
     | Readonly<{ kind: 'made'; account: string }>
     | Readonly<{ kind: 'denied' | 'unavailable' | 'unknown' }>
   >
+}
+/** Whether this person may work in a workspace now: what they may not open they cannot have shown to others. */
+export interface ShowingPlace {
+  mayShow(
+    asked: Readonly<{ tenant: TenantId; subject: unknown; shows: BriefShows }>,
+  ): Promise<'yes' | 'no' | 'unavailable'>
 }
 export type ImFeed = Pick<ChangeFeed, 'subscribe'>
 /** The one thing of a tenant whoever watches the IM hears of. */

@@ -1,6 +1,7 @@
 import type {
   AccountStanding,
   AttachedFile,
+  BriefShows,
   Exchange,
   Landed,
   SendState,
@@ -42,6 +43,17 @@ export type Sending = Readonly<{
   due: string | null
   landed: Landed | null
   why: string | null
+}>
+
+/** A conversation that answers in the name of the person. `opening`: it may not be there yet. `gone`: it was put away. */
+export type Opened = Readonly<{
+  session: string
+  exchange: string
+  request: string
+  title: string
+  shows: BriefShows | null
+  state: 'opening' | 'open' | 'gone'
+  at: string
 }>
 
 /** Something the person has to be told, kept until somebody took it. */

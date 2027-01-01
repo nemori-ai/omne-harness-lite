@@ -1,10 +1,12 @@
 import { createAccounts } from './accounts.ts'
 import { createAsking } from './asking.ts'
+import { briefReader, createBriefs } from './briefs.ts'
 import type { Deps } from './deps.ts'
 import { createExchanges } from './exchanges.ts'
 import { createFates } from './fates.ts'
 import { createGiving } from './giving.ts'
 import { createHearing } from './hearing.ts'
+import { createOpening } from './opening.ts'
 import { createRegister, later } from './register.ts'
 import type { AccountNote, Owed } from './records.ts'
 import { createSending } from './sending.ts'
@@ -14,11 +16,12 @@ export function createIm(deps: Deps) {
   const register = createRegister(deps)
   const accounts = createAccounts(deps)
   const hearing = createHearing(deps, register)
-  const giving = createGiving(deps, register, hearing)
+  const opening = createOpening(deps, register, hearing, briefReader(deps.store))
+  const giving = createGiving(deps, register, hearing, opening)
   const fates = createFates(deps, register)
   const asking = createAsking(deps, register, accounts, hearing, fates)
   const sending = createSending(deps, register, accounts, hearing, fates, asking)
-  const exchanges = createExchanges(deps, register, accounts, sending)
+  const exchanges = createExchanges(deps, register, accounts, sending, hearing)
   const { store, clock, limits, notices } = deps
 
   /** Does what a tenant is due for, and nothing else is looked at. Answers when to look again: null, not until something is written. */
@@ -38,6 +41,7 @@ export function createIm(deps: Deps) {
 
   return {
     exchanges,
+    briefs: createBriefs(deps, hearing),
     hearing,
     accounts,
     reconcile,
@@ -45,7 +49,15 @@ export function createIm(deps: Deps) {
     noteOf: (tenant: string, account: string) => store.account(tenant, account),
     notes: (tenant: string, id: string, note: Partial<AccountNote>, owes: readonly Owed[] = []) =>
       register.write(tenant, { account: { id, note }, owes }),
-    tidies: (tenant: string) => store.forgets(tenant, later(clock.now(), -limits.keptMs)),
+    async tidies(tenant: string): Promise<void> {
+      await store.forgets(tenant, later(clock.now(), -limits.keptMs))
+      const answering = await store.answering(tenant)
+      for (const session of answering.kind === 'read' ? answering.value : []) {
+        const stands = await deps.talks.stands(tenant, session).catch(() => null)
+        if (stands?.kind === 'read' && stands.value === 'archived')
+          await opening.isGone(tenant, session)
+      }
+    },
   }
 }
 export type Im = ReturnType<typeof createIm>

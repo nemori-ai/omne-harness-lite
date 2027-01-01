@@ -70,7 +70,9 @@ function handBack(
   { brief, gone }: Extract<ExchangeEvent, { kind: 'hand-back' }>,
 ): Step {
   if (now.state === 'talking') return stays()
-  const home = now.home ?? { kind: 'reply' as const, session: null }
+  // Whose conversation was put away is answered from a new one.
+  const isPutAway = now.why === 'archived' && now.home?.kind === 'reply'
+  const home = now.home === null || isPutAway ? { kind: 'reply' as const, session: null } : now.home
   if (home.kind === 'reply' && !brief) return barred('no-brief')
   if (now.state === 'stopped' && !gone) return barred('cause-stands')
   const next = { ...now, state: 'talking' as const, why: null, home, noted: false }

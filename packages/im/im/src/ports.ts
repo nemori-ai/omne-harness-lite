@@ -1,5 +1,5 @@
-import type { AccountAccess, AccountFault, Exchange, ImProvider } from '@omne-harness/im-contract'
-import type { Owed } from './records.ts'
+import type { AccountAccess, AccountFault, ImProvider } from '@omne-harness/im-contract'
+import type { Opened, Owed } from './records.ts'
 import type { StoreRead } from './command.ts'
 
 export interface Talks {
@@ -15,6 +15,13 @@ export interface Talks {
   ): Promise<'sent' | 'gone' | 'unknown'>
   /** Whether the session has words of these requests it had not read when it made the call it is in. */
   unread(tenant: string, session: string, requests: readonly string[]): Promise<StoreRead<boolean>>
+  /** The conversation this request opens, whether it is there yet or not. */
+  named(tenant: string, request: string): string
+  /** Opens it: somebody attends it, it asks before it speaks, and it reaches nothing but what is shown to it. The same request opens one. */
+  open(
+    tenant: string,
+    input: Pick<Opened, 'request' | 'title' | 'shows'>,
+  ): Promise<'open' | 'refused' | 'unknown'>
   stands(tenant: string, session: string): Promise<StoreRead<'open' | 'archived' | 'none'>>
 }
 
@@ -27,13 +34,6 @@ export interface Providers {
   of(tenant: string, platform: string): ImProvider | undefined
   /** Whether the deployment itself brought it. Only then may what it hears count as the person's own act. */
   isOfDeployment(tenant: string, platform: string): boolean
-}
-/** What the person wrote down about who is answered in their name. */
-export interface Briefs {
-  covers(
-    tenant: string,
-    exchange: Pick<Exchange, 'account' | 'place' | 'with'>,
-  ): Promise<StoreRead<boolean>>
 }
 export interface Notices {
   tell(tenant: string, owed: Owed): Promise<'settled' | 'unknown'>

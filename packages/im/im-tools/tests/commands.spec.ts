@@ -17,6 +17,24 @@ describe('a message', () => {
     ])
   })
 
+  it('answers in the one exchange of this conversation, which the model cannot name', async () => {
+    const { run, asked } = world()
+    expect(textOf(await run('propose', { text: '录了 46 份' }))).toContain('Sent.')
+    expect(asked).toEqual([
+      ['answer', TENANT, { id: 'call-1', session: SESSION, text: '录了 46 份' }],
+    ])
+  })
+
+  it('looks as this conversation: what it may see is told by who it is', async () => {
+    const { run, asked } = world()
+    await run('people', { name: '陈晨' })
+    await run('read', { exchange: 'e' })
+    expect(asked).toEqual([
+      ['people', TENANT, { name: '陈晨' }, SESSION],
+      ['read', TENANT, 'e', { before: null, limit: 30, by: SESSION }],
+    ])
+  })
+
   it.each(['waiting', 'unknown', 'unsure'] as const)(
     'that is %s is not to be sent again',
     async fate => {
@@ -114,6 +132,8 @@ describe('what the register refuses', () => {
     { kind: 'no-such-target', id: 'U9' },
     { kind: 'too-long', max: 10 },
     { kind: 'starts-no-talks' },
+    { kind: 'answers-only' },
+    { kind: 'answers-nobody' },
     { kind: 'platform', reason: 'not_in_channel' },
     ...barred.map(why => ({ kind: 'barred', why, exchange }) as const),
     ...notClear.map(why => ({ kind: 'not-clear', why, exchange }) as const),
@@ -122,6 +142,12 @@ describe('what the register refuses', () => {
     const failure = refusalOf(reason, SESSION)
     expect(['needs', 'closed', 'invalid', 'refused', 'stale']).toContain(failure.kind)
     if (failure.kind === 'closed') expect(failure.why.length).toBeGreaterThan(0)
+  })
+
+  it('tells a conversation that answers colleagues to speak nowhere first', () => {
+    const exchange = exchangeOf({ state: 'over', home: { kind: 'reply', session: SESSION } })
+    const over = JSON.stringify(refusalOf({ kind: 'not-clear', why: 'over', exchange }, SESSION))
+    expect(over).not.toContain('IM send')
   })
 
   it('sends one who asks the same person again to the talk that goes on, by its id', () => {

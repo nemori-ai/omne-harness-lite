@@ -4,7 +4,7 @@ import {
   judgeReleaseTarget,
 } from '@omne-harness/tool-contract/provider'
 import { expect, it } from 'vitest'
-import { author, PREVIEW, world } from './world.ts'
+import { author, PREVIEW, SESSION, world } from './world.ts'
 
 const LI = { to: { person: 'U1' }, text: '数什么时候能给？' }
 const detail = author().definition.commands.find(({ name }) => name === 'send')?.release?.detail
@@ -23,6 +23,16 @@ it('the card says to whom, what it answers and every word that will go, those th
     ],
   })
   expect(asked).toEqual([['preview', 't', { text: '行', exchange: 'e' }]])
+})
+
+it('the card of an answer is of the exchange this conversation answers; where that cannot be told there is none', async () => {
+  const { card, asked, caller } = world()
+  const { described, target } = await card('propose', { text: '录了 46 份' })
+  expect(described).toMatchObject({ title: '替你回同事一句', rows: [{ value: '小李' }, {}, {}] })
+  expect(target).toBeUndefined()
+  expect(asked).toEqual([['preview', 't', { text: '录了 46 份', answers: SESSION }]])
+  caller.isUp = false
+  expect((await card('propose', { text: 'x' })).described).toBeInstanceOf(Error)
 })
 
 it('the longest message is on the card whole, though a row shows its beginning', async () => {

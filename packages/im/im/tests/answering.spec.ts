@@ -1,0 +1,277 @@
+import { describe, expect, it } from 'vitest'
+import type { Exchange, ImOutcome } from '@omne-harness/im-contract'
+import type { Im } from '../src/index.ts'
+import {
+  BRIEF,
+  createWorld,
+  GROUP,
+  heardOf,
+  hears,
+  inPrivate,
+  TENANT,
+  type World,
+} from './world.ts'
+
+let calls = 0
+const given = ({ version: _version, id: _id, at: _at, ...brief }: typeof BRIEF) => brief
+const why = (outcome: ImOutcome<unknown>): string => {
+  if (outcome.kind !== 'refused') return outcome.kind
+  const { reason } = outcome
+  return 'why' in reason ? `${reason.kind}: ${reason.why}` : reason.kind
+}
+const asks = (world: World, text: string, more = {}) =>
+  heardOf(world, text, { addressed: 'yes', ...more })
+/** The person wrote a note for the group, and a colleague names the assistant there. */
+async function asked(world: World = createWorld(), brief: Partial<typeof BRIEF> = {}) {
+  const im = world.starts()
+  const put = await im.briefs.put(TENANT, { ...given({ ...BRIEF, ...brief }), version: 0 })
+  expect(put.kind).toBe('put')
+  const heard = asks(world, '华东的合同录到哪了？', { id: 'C:q1' })
+  await hears(im, heard)
+  return { world, im }
+}
+const goesOn = async (world: World, im: Im) => {
+  world.passes(2_000)
+  await im.reconcile(TENANT)
+}
+const all = async (im: Im): Promise<readonly Exchange[]> => {
+  const page = await im.exchanges.page(TENANT, null, 50)
+  return page.kind === 'done' ? page.value.exchanges : []
+}
+const one = async (im: Im): Promise<Exchange> => {
+  const [exchange, ...more] = await all(im)
+  if (exchange === undefined || more.length > 0) throw new Error('one exchange')
+  return exchange
+}
+const sessionOf = async (im: Im): Promise<string> => (await one(im)).home?.session ?? ''
+const says = async (im: Im, text: string, session?: string) =>
+  im.exchanges.answer(TENANT, {
+    id: `a-${String((calls += 1))}`,
+    session: session ?? (await sessionOf(im)),
+    text,
+  })
+
+describe('a colleague who looks for the assistant', () => {
+  it('is answered from a conversation opened for it, that was told the note and what was said', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    expect([...world.rooms.values()]).toEqual([
+      { title: '#华东 小李：华东的合同录到哪了？', shows: BRIEF.shows },
+    ])
+    const [text = ''] = world.textsTo(await sessionOf(im))
+    expect(text).toContain('<brief>\n问进度就照台账答。问报价，先问我\n</brief>')
+    expect(text).toContain('<said by="小李"')
+    expect(text).toContain('They are not the user')
+    world.reads()
+    expect((await says(im, '录了 46 份')).kind).toBe('done')
+    // In the thread of the question, with who speaks the first time.
+    expect(world.posted).toMatchObject([
+      {
+        place: 'g',
+        topic: 'q1',
+        text: '录了 46 份\n（我是王宁的助理，王宁的电脑开着时我才在线。）',
+      },
+    ])
+    await hears(im, heardOf(world, '谢谢', { topic: 'q1' }))
+    await goesOn(world, im)
+    expect(world.rooms.size).toBe(1)
+    expect(world.textsTo(await sessionOf(im))).toHaveLength(2)
+  })
+
+  it('is told to the person where they wrote no note, and nothing is opened', async () => {
+    const world = createWorld()
+    const im = world.starts()
+    await hears(im, asks(world, '在吗'))
+    await goesOn(world, im)
+    expect([...world.told.values()].map(({ kind }) => kind)).toEqual(['somebody-looks-for-you'])
+    expect(world.rooms.size).toBe(0)
+  })
+
+  it('is answered in private by the note for that person alone', async () => {
+    const world = createWorld()
+    const im = world.starts()
+    await im.briefs.put(TENANT, {
+      ...given({ ...BRIEF, whom: { person: 'li' }, name: '小李', shows: null }),
+      version: 0,
+    })
+    await hears(im, heardOf(world, '在吗', inPrivate('li', '小李')))
+    await hears(im, heardOf(world, '在吗', inPrivate('p1', '陈晨')))
+    await goesOn(world, im)
+    expect([...world.rooms.values()]).toEqual([{ title: '小李：在吗', shows: null }])
+    expect([...world.told.values()].map(({ who }) => who)).toEqual(['陈晨'])
+    expect(world.textsTo(await sessionOf(im))[0]).toContain('No files are shown to you here.')
+  })
+
+  it('is heard in one conversation though nobody could say whether it was opened, or the process fell', async () => {
+    const { world, im } = await asked()
+    world.opens.push('unknown')
+    await goesOn(world, im)
+    expect(world.textsTo(await sessionOf(im))).toHaveLength(0)
+    await goesOn(world, world.starts())
+    expect(world.rooms.size).toBe(1)
+    expect(world.textsTo(await sessionOf(im))).toHaveLength(1)
+  })
+
+  it('is told to the person with what they said where no conversation can be opened', async () => {
+    const { world, im } = await asked()
+    world.opens.push('refused')
+    await goesOn(world, im)
+    await goesOn(world, im)
+    expect(await one(im)).toMatchObject({ state: 'stopped', why: 'unopened' })
+    expect([...world.told.values()]).toMatchObject([
+      { kind: 'left-unanswered', who: '小李', text: '小李：华东的合同录到哪了？' },
+    ])
+  })
+})
+
+describe('the conversation that answers', () => {
+  it('speaks nowhere but where it answers, and reads nothing else', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    const session = await sessionOf(im)
+    const sent = await im.exchanges.send(TENANT, {
+      id: 'c',
+      session,
+      text: 'x',
+      target: { person: 'li' },
+    })
+    expect(why(sent)).toBe('answers-only')
+    const sentBy = { id: 'd', session: 's', text: 'x', target: { person: 'p1' } } as const
+    const other = await im.exchanges.send(TENANT, sentBy)
+    const id = other.kind === 'done' ? other.value.exchange.id : ''
+    const page = { before: null, limit: 10 }
+    const reads = (exchange: string, by: string | null) =>
+      im.exchanges.read(TENANT, exchange, { ...page, by }).then(why)
+    const mine = (await all(im)).find(({ home }) => home?.kind === 'reply')?.id ?? ''
+    expect(await reads(mine, session)).toBe('done')
+    expect(await reads(id, session)).toBe('answers-only')
+    expect(await reads(id, 's')).toBe('done')
+    expect(await reads(id, null)).toBe('done')
+    expect(why(await im.exchanges.people(TENANT, { name: '陈' }, session))).toBe('answers-only')
+    expect((await im.exchanges.people(TENANT, { id: 'li' }, 's')).kind).toBe('done')
+  })
+
+  it('is one that answers for good, whoever has the exchange now', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    const session = await sessionOf(im)
+    world.reads()
+    expect((await im.exchanges.finish(TENANT, (await one(im)).id, session)).kind).toBe('done')
+    world.archived.add(session)
+    await im.tidies(TENANT)
+    expect(await im.exchanges.answering(TENANT)).toEqual({ kind: 'read', value: [] })
+    expect(why(await im.exchanges.people(TENANT, { name: '陈' }, session))).toBe('answers-only')
+  })
+
+  it('answers nobody where it has nothing, and a conversation of the person answers nobody', async () => {
+    const world = createWorld()
+    expect(why(await says(world.starts(), 'x', 's'))).toBe('answers-nobody')
+  })
+
+  it('shows on the card whom it goes to, and every word', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    const preview = await im.exchanges.preview(TENANT, {
+      text: '录了 46 份',
+      answers: await sessionOf(im),
+    })
+    expect(preview).toMatchObject({ value: { to: '#华东', text: /录了 46 份\n（我是王宁的助理/u } })
+  })
+
+  it('is another one once something else is shown there, and the one before says nothing more', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    const before = await sessionOf(im)
+    const list = await im.briefs.list(TENANT)
+    const held = list.kind === 'read' ? list.value[0] : undefined
+    expect(held).toMatchObject({ version: 1 })
+    const put = (version: number) =>
+      im.briefs.put(TENANT, { ...given(BRIEF), says: '都先问我', shows: null, version })
+    expect((await put(0)).kind).toBe('changed')
+    expect((await put(1)).kind).toBe('put')
+    await hears(im, heardOf(world, '还有呢', { topic: 'q1' }))
+    await goesOn(world, im)
+    const after = await sessionOf(im)
+    expect(after).not.toBe(before)
+    expect(world.rooms.get(after)).toMatchObject({ shows: null })
+    expect(world.textsTo(after)[0]).toContain('都先问我')
+    expect(why(await says(im, '旧的那段说的', before))).toBe('answers-nobody')
+  })
+
+  it('stays the same when only the words of the note changed, and is told the new ones', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    const before = await sessionOf(im)
+    await im.briefs.put(TENANT, { ...given(BRIEF), says: '都先问我', version: 1 })
+    await hears(im, heardOf(world, '还有呢', { topic: 'q1' }))
+    await goesOn(world, im)
+    expect(await sessionOf(im)).toBe(before)
+    expect(world.textsTo(before)[1]).toContain('都先问我')
+  })
+})
+
+describe('without a note any more', () => {
+  it('what goes on is stopped, and nothing written before goes', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    world.reads()
+    const session = await sessionOf(im)
+    expect(await im.briefs.remove(TENANT, BRIEF.id, 7)).toEqual({ kind: 'changed' })
+    expect(await im.briefs.remove(TENANT, BRIEF.id, 1)).toEqual({ kind: 'removed' })
+    expect(await im.briefs.remove(TENANT, BRIEF.id, 1)).toEqual({ kind: 'removed' })
+    expect(await one(im)).toMatchObject({ state: 'stopped', why: 'no-brief' })
+    expect(why(await says(im, '录了 46 份', session))).toBe('not-clear: stopped')
+    expect(world.posted).toHaveLength(0)
+  })
+
+  it('nothing goes even where the process fell before it could stop what goes on', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    world.reads()
+    await world.store.write(TENANT, { unbriefs: { id: BRIEF.id, version: 1 } })
+    expect(why(await says(im, '录了 46 份'))).toBe('not-clear: stopped')
+    expect(await one(im)).toMatchObject({ state: 'stopped', why: 'no-brief' })
+    expect(world.posted).toHaveLength(0)
+  })
+
+  it('a question of the person in the same group goes on', async () => {
+    const { world, im } = await asked()
+    const target = { group: GROUP.id }
+    await im.exchanges.send(TENANT, { id: 'w', session: 's', text: '谁有数？', target })
+    await im.briefs.remove(TENANT, BRIEF.id, 1)
+    const states = (await all(im)).map(({ home, state }) => `${home?.kind ?? ''}: ${state}`)
+    expect(states.toSorted()).toEqual(['reply: stopped', 'work: talking'])
+    expect(world.posted).toHaveLength(1)
+  })
+})
+
+describe('a conversation that was put away', () => {
+  it('stops what goes on there, and it goes on in a new one when it is handed back', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    const before = await sessionOf(im)
+    world.archived.add(before)
+    await hears(im, heardOf(world, '还有呢', { topic: 'q1' }))
+    await goesOn(world, im)
+    const stopped = await one(im)
+    expect(stopped).toMatchObject({ state: 'stopped', why: 'archived' })
+    expect((await im.exchanges.handBack(TENANT, stopped.id)).kind).toBe('done')
+    await hears(im, heardOf(world, '还在吗', { topic: 'q1' }))
+    await goesOn(world, im)
+    const after = await sessionOf(im)
+    expect(after).not.toBe(before)
+    expect(world.textsTo(after)[0]).toContain('还在吗')
+  })
+
+  it('after it was over is no reason not to answer again', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    const before = await sessionOf(im)
+    await im.exchanges.finish(TENANT, (await one(im)).id, before)
+    world.archived.add(before)
+    await hears(im, asks(world, '又来问一句', { topic: 'q1' }))
+    await goesOn(world, im)
+    expect(await one(im)).toMatchObject({ state: 'talking' })
+    expect(world.textsTo(await sessionOf(im))[0]).toContain('又来问一句')
+  })
+})

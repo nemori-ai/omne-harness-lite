@@ -13,6 +13,8 @@ import {
 import type { Used, UsedAccounts } from './accounts.ts'
 import { done, refused, UNAVAILABLE } from './answers.ts'
 import type { Deps } from './deps.ts'
+import { briefReader } from './briefs.ts'
+import type { Hearing } from './hearing.ts'
 import { requestOf } from './giving.ts'
 import { createFinding, exchangeIn, type Named } from './finding.ts'
 import type { Draft, ImSending, Placing } from './sending.ts'
@@ -44,8 +46,29 @@ export function createSpeaking(
   { store, clock, talks }: Pick<Deps, 'store' | 'clock' | 'talks'>,
   accounts: UsedAccounts,
   sending: ImSending,
-): Pick<ImExchanges, 'send' | 'follow' | 'preview'> {
+  { stops }: Pick<Hearing, 'stops'>,
+): Pick<ImExchanges, 'send' | 'follow' | 'answer' | 'preview'> {
   const { starting, going } = createFinding(store, accounts)
+  const briefOf = briefReader(store)
+
+  /** The one exchange a conversation answers in the name of the person. */
+  async function answeredBy(tenant: string, session: string): Promise<ImOutcome<string>> {
+    const read = await store.answeredBy(tenant, session)
+    if (read.kind !== 'read') return UNAVAILABLE
+    const mine = read.value.find(({ home }) => home?.kind === 'reply')
+    return mine === undefined ? refused({ kind: 'answers-nobody' }) : done(mine.id)
+  }
+
+  /** Nothing is said in the name of the person where no brief of theirs covers it at that moment. */
+  async function covered(tenant: string, exchange: Exchange): Promise<ImOutcome<null>> {
+    if (exchange.home?.kind !== 'reply' || exchange.state !== 'talking') return done(null)
+    const brief = await briefOf(tenant, exchange)
+    if (brief.kind !== 'read') return UNAVAILABLE
+    if (brief.value !== null) return done(null)
+    await stops(tenant, exchange.id, 'no-brief')
+    const stopped = { ...exchange, state: 'stopped', why: 'no-brief' } as const
+    return refused({ kind: 'not-clear', why: 'stopped', exchange: stopped })
+  }
   /** Where a first word goes: a talk nobody has, or has had to its end. */
   async function begun(
     tenant: string,
@@ -114,6 +137,8 @@ export function createSpeaking(
     return sending.sends(tenant, draft, used, async () => {
       const now = await exchangeIn(store, tenant, said.exchange)
       if (now.kind !== 'done') return now
+      const may = await covered(tenant, now.value)
+      if (may.kind !== 'done') return may
       const unseen = await unseenIn(tenant, said.session, now.value)
       if (unseen === null) return UNAVAILABLE
       const { with: other, topic, place } = now.value
@@ -122,10 +147,18 @@ export function createSpeaking(
     })
   }
 
+  async function answer(tenant: string, said: Said): Promise<ImOutcome<SentTo>> {
+    const found = await answeredBy(tenant, said.session)
+    return found.kind === 'done' ? follow(tenant, { ...said, exchange: found.value }) : found
+  }
+
   async function send(
     tenant: string,
     said: Said & Readonly<{ target: Target }>,
   ): Promise<ImOutcome<SentTo>> {
+    const opened = await store.opened(tenant, said.session)
+    if (opened.kind !== 'read') return UNAVAILABLE
+    if (opened.value !== null) return refused({ kind: 'answers-only' })
     const start = await starting(tenant, said.target)
     if (start.kind !== 'done') return start
     const { used, named, introduced } = start.value
@@ -172,7 +205,13 @@ export function createSpeaking(
   return {
     send,
     follow,
-    preview: (tenant, said) =>
-      'target' in said ? previewOfStart(tenant, said) : previewOfNext(tenant, said),
+    answer,
+    async preview(tenant, said) {
+      if ('target' in said) return previewOfStart(tenant, said)
+      if ('exchange' in said) return previewOfNext(tenant, said)
+      const found = await answeredBy(tenant, said.answers)
+      if (found.kind !== 'done') return found
+      return previewOfNext(tenant, { text: said.text, exchange: found.value })
+    },
   }
 }

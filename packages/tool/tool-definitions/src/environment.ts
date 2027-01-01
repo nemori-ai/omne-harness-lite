@@ -48,6 +48,8 @@ export type FilesAuthorEnvironment = Readonly<{
   reader?: ToolMediaReader
   /** The files this call may read and write, pinned with its directory; names a refusal outside it. */
   scope?: FilesScope
+  /** Nothing is opened or saved by a reference alone. */
+  sealed?: true
   seen?: SeenFiles
   files: FileOperations & {
     move(

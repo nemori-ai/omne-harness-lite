@@ -110,6 +110,8 @@ export function createWorld() {
           return Promise.resolve('sent')
         },
         unread: () => Promise.resolve({ kind: 'read', value: false }),
+        named: (_tenant, request) => `room/${request}`,
+        open: () => Promise.resolve('open'),
         stands: () => Promise.resolve({ kind: 'read', value: 'open' }),
       },
       providers: {
@@ -134,7 +136,6 @@ export function createWorld() {
         },
       }),
       platforms: () => [{ platform: 'slack', form: FORM }],
-      briefs: { covers: () => Promise.resolve({ kind: 'read', value: false }) },
       notices: {
         tell(_tenant, owed) {
           told.push(owed)

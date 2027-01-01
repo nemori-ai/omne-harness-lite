@@ -1,12 +1,12 @@
-import type { Preview } from '@omne-harness/im-contract'
+import type { ImExchanges, Preview } from '@omne-harness/im-contract'
 import {
   type ReleaseDescription,
   type ToolReleaseDescriber,
   type ToolReleaseTargeter,
 } from '@omne-harness/tool-contract'
 import { z } from 'zod'
-import { imReleaseSourceOf } from './port.ts'
-import { tree, type ImArguments } from './protocol.ts'
+import { imReleaseSourceOf, type ImReleaseSource } from './port.ts'
+import { tree, type ImArguments, type ImCommandName } from './protocol.ts'
 
 /** What a card shows of a message whole: what every word of it is, and to whom it goes. */
 export const IM_MESSAGE_KIND = 'im.message@1'
@@ -19,19 +19,39 @@ const typedSchema = z.strictObject({
 const { $schema: _dialect, ...schema } = z.toJSONSchema(typedSchema) as Record<string, unknown>
 export const imMessageSchema = tree(schema)
 
+/** The messages a person is asked about, by what the card is called. */
+export const TITLES = {
+  send: '替你跟同事说一句',
+  follow: '接着回同事一句',
+  propose: '替你回同事一句',
+} as const satisfies Partial<Record<ImCommandName, string>>
+type Spoken = keyof typeof TITLES
+const isSpoken = (command: string): command is Spoken => command in TITLES
+
 type Asked = Parameters<ToolReleaseDescriber<ImArguments>>[0]
+async function saidIn(
+  args: Asked['arguments'],
+  { session }: ImReleaseSource,
+): Promise<Parameters<ImExchanges['preview']>[1]> {
+  switch (args.command) {
+    case 'send':
+      return { text: args.params.text, target: args.params.to }
+    case 'follow':
+      return args.params
+    case 'propose': {
+      const answers = await session()
+      if (answers === undefined) throw new Error('which conversation asks cannot be told')
+      return { ...args.params, answers }
+    }
+    default:
+      throw new Error(`no release of ${args.command} is described`)
+  }
+}
 async function previewOf({ arguments: args, signal }: Asked): Promise<Preview> {
   const source = imReleaseSourceOf(signal)
   const im = source?.im()
   if (source === undefined || im === undefined) throw new Error('the IM is away')
-  if (args.command !== 'send' && args.command !== 'follow')
-    throw new Error(`no release of ${args.command} is described`)
-  const { text } = args.params
-  const said =
-    args.command === 'send'
-      ? { text, target: args.params.to }
-      : { text, exchange: args.params.exchange }
-  const read = await im.preview(source.tenant, said)
+  const read = await im.preview(source.tenant, await saidIn(args, source))
   if (read.kind !== 'done') throw new Error(`what would be sent cannot be told: ${read.kind}`)
   return read.value
 }
@@ -70,8 +90,9 @@ export function messageWords(typed: string | undefined): string | null {
 export const describeMessage: ToolReleaseDescriber<ImArguments> = async asked => {
   const preview = await previewOf(asked)
   const { to, outside, answers, text } = preview
+  const { command } = asked.arguments
   return {
-    title: asked.arguments.command === 'send' ? '替你跟同事说一句' : '接着回同事一句',
+    ...(isSpoken(command) ? { title: TITLES[command] } : {}),
     rows: rowsOf(preview, cut),
     typed: tree({ to, outside, answers, text }),
   } satisfies ReleaseDescription

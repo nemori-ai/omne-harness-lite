@@ -1,8 +1,8 @@
 import type { WriteCommand, WriteResult } from './command.ts'
-import type { AccountNote, Owed, Sending, Word } from './records.ts'
+import type { AccountNote, Opened, Owed, Sending, Word } from './records.ts'
 import type { ShownCard } from './shown-card.ts'
 import type { ImStore } from './store.ts'
-import type { Exchange } from '@omne-harness/im-contract'
+import type { Brief, Exchange } from '@omne-harness/im-contract'
 
 type Row = Readonly<{ exchange: Exchange; due: string | null }>
 type Mark = Readonly<{
@@ -20,6 +20,8 @@ type Tenant = {
   accounts: Map<string, AccountNote>
   owes: Map<string, Owed>
   cards: Map<string, ShownCard>
+  briefs: Map<string, Brief>
+  opened: Map<string, Opened>
 }
 const NOTE: AccountNote = { cursor: null, marks: null, standing: null }
 const at = (account: string, id: string): string => JSON.stringify([account, id])
@@ -28,6 +30,8 @@ const read = <T>(value: T) => Promise.resolve({ kind: 'read', value } as const)
 function writeTo(held: Tenant, command: WriteCommand): WriteResult {
   const { exchanges, keys, marks, sendings, accounts, owes } = held
   const { exchange, word, rewords, sending, forgets, account, expects } = command
+  const { brief, unbriefs, opened } = command
+  const judged = brief ?? unbriefs
   if (
     exchange !== undefined &&
     (exchanges.get(exchange.id)?.exchange.version ?? 0) !== exchange.version
@@ -35,6 +39,8 @@ function writeTo(held: Tenant, command: WriteCommand): WriteResult {
     return 'stale'
   if (expects !== undefined && (keys.get(expects.key) ?? null) !== expects.exchange) return 'stale'
   if (sending !== undefined && (sendings.get(sending.id)?.revision ?? 0) !== sending.revision)
+    return 'stale'
+  if (judged !== undefined && (held.briefs.get(judged.id)?.version ?? 0) !== judged.version)
     return 'stale'
   if (word !== undefined && marks.has(at(word.account, word.id))) return 'repeated'
   if (exchange !== undefined) {
@@ -63,6 +69,9 @@ function writeTo(held: Tenant, command: WriteCommand): WriteResult {
   if (account !== undefined)
     accounts.set(account.id, { ...NOTE, ...accounts.get(account.id), ...account.note })
   if (command.card !== undefined) held.cards.set(command.card.mark, command.card)
+  if (brief !== undefined) held.briefs.set(brief.id, { ...brief, version: brief.version + 1 })
+  if (unbriefs !== undefined) held.briefs.delete(unbriefs.id)
+  if (opened !== undefined) held.opened.set(opened.session, opened)
   for (const one of command.owes ?? []) if (!owes.has(one.id)) owes.set(one.id, one)
   for (const id of command.settled ?? []) owes.delete(id)
   return 'written'
@@ -82,6 +91,8 @@ export function createMemoryImStore(): ImStore & Readonly<{ tenant(name: string)
       accounts: new Map(),
       owes: new Map(),
       cards: new Map(),
+      briefs: new Map(),
+      opened: new Map(),
     }
     tenants.set(name, made)
     return made
@@ -177,6 +188,17 @@ export function createMemoryImStore(): ImStore & Readonly<{ tenant(name: string)
             each.account === account &&
             ('mark' in by ? each.mark === by.mark : each.message === by.message),
         ) ?? null,
+      ),
+    brief: (name, id) => read(tenant(name).briefs.get(id) ?? null),
+    briefs: name =>
+      read([...tenant(name).briefs.values()].toSorted((a, b) => a.id.localeCompare(b.id))),
+    opened: (name, session) => read(tenant(name).opened.get(session) ?? null),
+    answering: name =>
+      read(
+        [...tenant(name).opened.values()]
+          .filter(({ state }) => state !== 'gone')
+          .map(({ session }) => session)
+          .toSorted(),
       ),
     owing(name, now) {
       const { exchanges, sendings, owes } = tenant(name)

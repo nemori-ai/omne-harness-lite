@@ -377,6 +377,8 @@ export type SessionCreation = Readonly<{
   emptied?: true
   attached?: readonly AttachedWorkspace[]
   carried?: readonly JsonValue[]
+  /** It speaks for its tenant to people who are not: it reads what is attached and nothing else, and writes nowhere. */
+  sealed?: true
   modes:
     | Readonly<{ kind: 'explicit'; value: Modes }>
     | Readonly<{ kind: 'tenant-default'; source: Adoption }>

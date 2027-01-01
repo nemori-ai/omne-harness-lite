@@ -94,6 +94,10 @@ export function createSqlImStore(options: ImSqlOptions): ImStore {
     page: (tenant, before, limit) => read(tenant, 'page', before, limit),
     cards: (tenant, account, ofThese) => read(tenant, 'cards', account, ofThese),
     card: (tenant, account, by) => read(tenant, 'card', account, by),
+    brief: (tenant, id) => read(tenant, 'brief', id),
+    briefs: tenant => read(tenant, 'briefs'),
+    opened: (tenant, session) => read(tenant, 'opened', session),
+    answering: tenant => read(tenant, 'answering'),
     owing: (tenant, now) => read(tenant, 'owing', now),
   }
 }

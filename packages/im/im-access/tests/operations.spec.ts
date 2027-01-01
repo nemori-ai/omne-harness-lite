@@ -1,8 +1,19 @@
 import type { Barred, ImRefusal } from '@omne-harness/im-contract'
 import { describe, expect, it } from 'vitest'
-import { AT, LI, SUBJECT, TENANT, WHERE, world } from './world.ts'
+import { AT, BRIEF, LI, SUBJECT, TENANT, WHERE, world } from './world.ts'
 
 const ONE = { ...WHERE, exchange: 'e1' }
+const WRITTEN = {
+  ...WHERE,
+  account: 'slack-1',
+  kind: 'group',
+  whom: 'C1',
+  name: 'huadong',
+  says: ' 问进度照台账答 ',
+  workspace: 'wsp_1',
+  instance: 'wsi_1',
+  version: null,
+} as const
 const CALLS = [
   ['read-accounts', WHERE],
   ['connect-platform', { ...WHERE, platform: 'slack', operation: 'op-1' }],
@@ -10,8 +21,12 @@ const CALLS = [
   ['read-exchange', { ...ONE, before: null }],
   ['take-over', ONE],
   ['hand-back', ONE],
+  ['read-briefs', WHERE],
+  ['write-brief', WRITTEN],
+  ['remove-brief', { ...WHERE, id: BRIEF.id, version: '2' }],
+  ['find-whom', { ...WHERE, name: '华东' }],
 ] as const
-const COMMITS = ['connect-platform', 'take-over', 'hand-back']
+const COMMITS = ['connect-platform', 'take-over', 'hand-back', 'write-brief', 'remove-brief']
 const DENIED = { outcome: 'denied' }
 const UNAVAILABLE = { outcome: 'basis-unavailable' }
 const LI_SHOWN = {
@@ -254,4 +269,146 @@ it('tells at once, and at each change of the tenant, that there is something to 
   of.script.entry = { kind: 'admitted', subject: SUBJECT }
   of.script.fed = false
   expect(await of.observe()).toEqual(UNAVAILABLE)
+})
+
+describe('who is answered in the name of the person', () => {
+  const linked = { account: 'slack-1', platform: 'slack', standing: null }
+  const own = () => {
+    const made = world()
+    made.script.accounts = { kind: 'read', value: [linked] }
+    return made
+  }
+  const SHOWN = {
+    id: BRIEF.id,
+    account: 'slack-1',
+    kind: 'group',
+    whom: 'C1',
+    name: 'huadong',
+    says: BRIEF.says,
+    workspace: 'wsp_1',
+    instance: 'wsi_1',
+    version: '2',
+  }
+
+  it('is read as it was written, a group and a colleague in private alike', async () => {
+    const { script, run } = own()
+    const li = { ...BRIEF, id: 'p', whom: { person: 'U1' }, name: '小李', shows: null }
+    script.briefs = { kind: 'read', value: [BRIEF, li] }
+    expect(await run('read-briefs')).toEqual({
+      outcome: 'succeeded',
+      body: {
+        briefs: [
+          SHOWN,
+          {
+            ...SHOWN,
+            id: 'p',
+            kind: 'private',
+            whom: 'U1',
+            name: '小李',
+            workspace: null,
+            instance: null,
+          },
+        ],
+        most: 2_000,
+      },
+    })
+    script.briefs = { kind: 'unavailable' }
+    expect(await run('read-briefs')).toEqual(UNAVAILABLE)
+  })
+
+  it('is written for the person who asks, who may open what they show', async () => {
+    const { asked, run } = own()
+    expect(await run('write-brief', WRITTEN)).toEqual({
+      outcome: 'succeeded',
+      body: { brief: SHOWN },
+    })
+    expect(asked.slice(1)).toEqual([
+      ['may show', SUBJECT, BRIEF.shows],
+      [
+        'put',
+        TENANT,
+        {
+          account: 'slack-1',
+          whom: { group: 'C1' },
+          name: 'huadong',
+          says: '问进度照台账答',
+          shows: BRIEF.shows,
+          version: 0,
+        },
+      ],
+    ])
+    asked.length = 0
+    await run('write-brief', {
+      ...WRITTEN,
+      kind: 'private',
+      whom: 'U1',
+      workspace: null,
+      instance: null,
+      version: '2',
+    })
+    expect(asked.slice(1)).toMatchObject([
+      ['put', TENANT, { whom: { person: 'U1' }, shows: null, version: 2 }],
+    ])
+  })
+
+  it.each([
+    ['empty', { says: '  ' }, {}],
+    ['too-long', { says: '长'.repeat(2_001) }, {}],
+    ['no-account', { account: 'other' }, {}],
+    ['no-workspace', {}, { mayShow: 'no' }],
+    ['changed', {}, { put: { kind: 'changed' } }],
+  ])('is not written where it is %s', async (reason, more, scripted) => {
+    const { script, asked, run } = own()
+    Object.assign(script, scripted)
+    expect(await run('write-brief', { ...WRITTEN, ...more })).toEqual({
+      outcome: 'conflict',
+      body: { reason },
+    })
+    expect(asked.filter(([what]: any) => what === 'put')).toHaveLength(reason === 'changed' ? 1 : 0)
+  })
+
+  it('is not written while what it rests on cannot be read', async () => {
+    for (const scripted of [
+      { accounts: { kind: 'unavailable' } },
+      { mayShow: 'unavailable' },
+      { put: { kind: 'unavailable' } },
+    ]) {
+      const { script, run } = own()
+      Object.assign(script, scripted)
+      expect(await run('write-brief', WRITTEN)).toEqual(UNAVAILABLE)
+    }
+  })
+
+  it('is taken back at the version the person saw', async () => {
+    const { script, asked, run } = own()
+    const one = { ...WHERE, id: BRIEF.id, version: '2' }
+    expect(await run('remove-brief', one)).toEqual({ outcome: 'succeeded', body: {} })
+    expect(asked).toEqual([['remove', TENANT, BRIEF.id, 2]])
+    script.removed = { kind: 'changed' }
+    expect(await run('remove-brief', one)).toEqual({
+      outcome: 'conflict',
+      body: { reason: 'changed' },
+    })
+    script.removed = { kind: 'unavailable' }
+    expect(await run('remove-brief', one)).toEqual(UNAVAILABLE)
+  })
+
+  it('may be a group or a colleague the platform knows by that name', async () => {
+    const { script, asked, run } = own()
+    const people = [{ id: 'U1', name: '小李', title: '仓库', outside: false }]
+    const groups = [{ id: 'C1', name: 'huadong', kind: 'group', outside: true }] as const
+    script.found = { kind: 'done', value: { kind: 'read', people, groups } }
+    expect(await run('find-whom', { ...WHERE, name: '华东' })).toEqual({
+      outcome: 'succeeded',
+      body: {
+        found: [
+          { kind: 'group', id: 'C1', name: 'huadong', title: null, outside: true },
+          { kind: 'private', id: 'U1', name: '小李', title: '仓库', outside: false },
+        ],
+      },
+    })
+    expect(asked).toEqual([['people', TENANT, { name: '华东' }, null]])
+    script.found = { kind: 'refused', reason: { kind: 'no-account' } }
+    expect(await run('find-whom', { ...WHERE, name: '华东' })).toEqual(UNAVAILABLE)
+  })
 })

@@ -8,6 +8,7 @@ import {
   type StopReason,
   stepOf,
 } from '@omne-harness/im-contract'
+import { briefReader } from './briefs.ts'
 import type { Deps } from './deps.ts'
 import type { AccountInUse } from './ports.ts'
 import type { OtherThanWords } from './person.ts'
@@ -33,6 +34,8 @@ export type HeardOn = Readonly<{
   boundAs: string | null
   says(person: string, text: string): void
 }>
+/** A message as its own platform numbers it in its place. */
+const ownIn = ({ id }: Heard): string => id.slice(id.lastIndexOf(':') + 1)
 type Judged = Readonly<{ command: WriteCommand; says?: string | null }>
 
 /** What the person themselves hears back where there is nothing for the assistant to do with their words. */
@@ -56,7 +59,18 @@ async function mayAnswerUs(
 
 /** Takes down what is heard. It stands before the platform is told that it arrived, so what falls after that is found again. */
 export function createHearing(deps: Deps, register: Register) {
-  const { store, clock, limits, briefs, person } = deps
+  const { store, clock, limits, person, talks, providers } = deps
+  const briefOf = briefReader(store)
+
+  /** What is over and had its conversation put away since is answered from a new one. */
+  async function kept(tenant: string, exchange: Exchange): Promise<Exchange> {
+    const { state, home } = exchange
+    if (state !== 'over' || home?.kind !== 'reply' || home.session === null) return exchange
+    const stands = await talks.stands(tenant, home.session).catch(() => null)
+    return stands?.kind !== 'read' || stands.value === 'open'
+      ? exchange
+      : { ...exchange, home: { ...home, session: null } }
+  }
 
   async function changed(
     tenant: string,
@@ -96,7 +110,7 @@ export function createHearing(deps: Deps, register: Register) {
     const first = threadKey(account, heard, null)
     // Named in the open of a room, somebody opens a thread there; their next word may hang on it or not.
     const group = placeKey(account, heard.place, heard.from.id)
-    const own = heard.kind === 'said' ? heard.id.slice(heard.id.lastIndexOf(':') + 1) : null
+    const own = heard.kind === 'said' ? ownIn(heard) : null
     const keys = [first, ...(heard.topic === null && own !== null ? [topicKey(group, own)] : [])]
     for (let attempt = 0; attempt < register.attempts; attempt += 1) {
       const read = await store.heeds(tenant, { account, id: heard.id, keys, quotes: heard.quotes })
@@ -105,9 +119,10 @@ export function createHearing(deps: Deps, register: Register) {
       if (judgement === null) return
       const { command, says } = judgement
       const isNew = command.exchange?.version === 0
+      const also = command.keys ?? []
       const answer = await register.write(tenant, {
         ...command,
-        ...(isNew ? { keys } : {}),
+        keys: isNew ? [...new Set([...keys, ...also])] : also,
         account: { id: account, note: { cursor } },
       })
       if (answer === 'written' && typeof says === 'string') on.says(heard.from.id, says)
@@ -119,7 +134,7 @@ export function createHearing(deps: Deps, register: Register) {
 
   async function judged(
     tenant: string,
-    { isKnown, exchange, quoted }: Heeded,
+    { isKnown, exchange: found, quoted }: Heeded,
     { use, self, asPerson, boundAs }: HeardOn,
     heard: Heard,
     first: string,
@@ -127,11 +142,12 @@ export function createHearing(deps: Deps, register: Register) {
     if (isKnown || heard.from.id === self || heard.from.kind === 'bot') return null
     const age = Date.parse(clock.now()) - Date.parse(heard.at)
     if (age > limits.keptMs) return null
-    if (exchange === null && (await mayAnswerUs(store, tenant, use.account, heard)))
+    if (found === null && (await mayAnswerUs(store, tenant, use.account, heard)))
       throw new NotTaken()
+    const exchange = found && (await kept(tenant, found))
     const key = quoted ?? first
     const at = exchange ?? opened(key, use.account, heard)
-    const brief = await briefs.covers(tenant, at)
+    const brief = await briefOf(tenant, at)
     if (brief.kind !== 'read') throw new NotTaken()
     const who = boundAs === null ? null : { platform: boundAs, account: heard.from.id }
     const isPrivate = heard.place.kind === 'private'
@@ -155,7 +171,7 @@ export function createHearing(deps: Deps, register: Register) {
       known: null,
       word,
       exchange,
-      brief: brief.value,
+      brief: brief.value !== null,
       gone: true,
       asPerson,
     })
@@ -173,9 +189,25 @@ export function createHearing(deps: Deps, register: Register) {
         if (isThem && dispatch.kind === 'tell' && dispatch.what !== 'late')
           return { command: aside, says: SAYS[dispatch.what] }
         const command = commandOf(dispatch, at, heard, { use, isThem })
-        return command && { command }
+        return command && { command: isThem ? command : hangs(tenant, use, command, heard) }
       }
     }
+  }
+
+  /** Asked in the open of a group that has threads, the assistant answers in the thread of that very message. */
+  function hangs(
+    tenant: string,
+    { account, platform }: AccountInUse,
+    command: WriteCommand,
+    heard: Heard,
+  ): WriteCommand {
+    const { exchange } = command
+    const isOpen = heard.place.kind === 'group' && heard.topic === null && heard.addressed === 'yes'
+    if (exchange?.home?.kind !== 'reply' || exchange.state !== 'talking' || !isOpen) return command
+    if (providers.of(tenant, platform)?.about.topics !== true) return command
+    const topic = ownIn(heard)
+    const group = placeKey(account, heard.place, '')
+    return { ...command, exchange: { ...exchange, topic }, keys: [topicKey(group, topic)] }
   }
 
   async function removed(tenant: string, account: string, place: string): Promise<void> {

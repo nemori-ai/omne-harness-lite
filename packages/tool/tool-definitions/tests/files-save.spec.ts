@@ -60,6 +60,16 @@ describe('Files save', () => {
     expect(fixture.mkdirs).toEqual([])
   })
 
+  it('saves nothing by a reference in a sealed place, and asks no media for it', async () => {
+    const fixture = filesFixture()
+    const bytes = new Uint8Array([1])
+    fixture.originals.set(ref.digest, succeed({ mediaType: 'video/mp4', bytes }))
+    const sealed = { ...fixture, environment: { ...fixture.environment, sealed: true as const } }
+    const text = await save(sealed, { path: 'a.mp4', ref, mode: 'create', parents: true })
+    expect(text).toContain('save did not run: this conversation answers other people')
+    expect([fixture.writes, fixture.mkdirs]).toEqual([[], []])
+  })
+
   it('gives a program the version it wrote, the effect, the media type and the byte count', async () => {
     const fixture = filesFixture()
     fixture.originals.set(

@@ -37,7 +37,15 @@ export function tree(value: unknown): JsonValue {
   return read.value
 }
 
-export const imCommandNames = ['help', 'people', 'send', 'follow', 'read', 'done'] as const
+export const imCommandNames = [
+  'help',
+  'people',
+  'send',
+  'follow',
+  'propose',
+  'read',
+  'done',
+] as const
 export type ImCommandName = (typeof imCommandNames)[number]
 
 const id = z.string().trim().min(1).max(500)
@@ -52,6 +60,7 @@ const shapes = {
     text,
   }),
   follow: z.strictObject({ exchange: id, text }),
+  propose: z.strictObject({ text }),
   read: z.strictObject({ exchange: id.optional(), before: id.optional() }),
   done: z.strictObject({ exchange: id }),
 } as const satisfies Record<ImCommandName, z.ZodType>

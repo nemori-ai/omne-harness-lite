@@ -9,12 +9,17 @@ import type {
 
 export type SessionPlace = Pick<
   SessionCreation,
-  'workspace' | 'workspaceAttachment' | 'drb' | 'emptied' | 'attached' | 'carried'
+  'workspace' | 'workspaceAttachment' | 'drb' | 'emptied' | 'attached' | 'carried' | 'sealed'
 >
 
 const NOWHERE = Object.freeze({ workspace: null, workspaceAttachment: null })
 
 export function placeOf(origin: Pick<WorkSnapshot, 'creation' | 'changes'>): SessionPlace {
+  const place = selectedPlace(origin)
+  return origin.creation.sealed === true ? { ...place, sealed: true } : place
+}
+
+function selectedPlace(origin: Pick<WorkSnapshot, 'creation' | 'changes'>): SessionPlace {
   const selected = selectedResource(origin)
   const now = writtenAttached(origin)
   const attached = now === null ? {} : { attached: now }
@@ -36,6 +41,7 @@ export function samePlace(one: SessionPlace, other: SessionPlace): boolean {
   return (
     one.drb?.drb === other.drb?.drb &&
     one.emptied === other.emptied &&
+    one.sealed === other.sealed &&
     one.workspace?.text === other.workspace?.text &&
     one.workspaceAttachment?.instance === other.workspaceAttachment?.instance
   )

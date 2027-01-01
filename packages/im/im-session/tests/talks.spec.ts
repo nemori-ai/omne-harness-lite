@@ -1,7 +1,7 @@
 import { accountCodec, organizationCodec, tenant, tenantCodec } from '@omne-harness/legal-identity'
 import type { WorkPort, WorkSnapshot } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
-import { createTalks, IM_SOURCES, imInputSources } from '../src/index.ts'
+import { createTalks, IM_SOURCES, imInputSources, type OpensTalk } from '../src/index.ts'
 
 const organization = organizationCodec.parse('org_c0nf0rmance000000000000000')
 const account = accountCodec.parse('acc_c0nf0rmance000000000000000')
@@ -18,6 +18,7 @@ function session() {
     answer: 'arrived' as 'arrived' | 'refused' | 'later',
     work: { pending: [] as string[], handed: [] as string[], deliveredTail: [] as string[] },
   }
+  const opened: Parameters<OpensTalk>[0][] = []
   const sent: { request: Sent; made: ReturnType<Sent['input']> }[] = []
   const work: Pick<WorkPort, 'standing' | 'send'> = {
     standing: () =>
@@ -33,7 +34,11 @@ function session() {
       return Promise.resolve({ kind: 'arrived', input: made.input })
     },
   }
-  return { state, sent, talks: createTalks(work) }
+  const opens: OpensTalk = asked => {
+    opened.push(asked)
+    return Promise.resolve('open')
+  }
+  return { state, sent, opened, talks: createTalks(work, opens) }
 }
 const word = {
   session: 's',
@@ -101,5 +106,39 @@ describe('whether the session had read them when it made its call', () => {
     expect(await read()).toBe(true)
     state.kind = 'unavailable'
     expect(await read()).toBe('unavailable')
+  })
+})
+
+describe('the conversation that answers in the name of the person', () => {
+  it('is the one its request names, whoever computes it and however often it is opened', async () => {
+    const { talks, opened } = session()
+    const asked = { request: 'im/reply/e/0/w/i', title: ' 小李：\n在吗 ', shows: null }
+    expect(await talks.open(TENANT, asked)).toBe('open')
+    await talks.open(TENANT, asked)
+    await talks.open(TENANT, { ...asked, request: 'im/reply/e/3/w/i' })
+    const [first, again, other] = opened
+    expect(first).toMatchObject({
+      session: talks.named(TENANT, asked.request),
+      title: '小李： 在吗',
+    })
+    expect(again).toEqual(first)
+    expect([other?.session === first?.session, other?.operation === first?.operation]).toEqual([
+      false,
+      false,
+    ])
+  })
+
+  it('has a title that fits, and is opened for nobody but a tenant', async () => {
+    const { talks, opened } = session()
+    const asked = {
+      request: 'r',
+      title: '长'.repeat(300),
+      shows: { workspace: 'w', instance: 'i' },
+    }
+    await talks.open(TENANT, asked)
+    expect([...(opened[0]?.title ?? '')]).toHaveLength(80)
+    expect(opened[0]?.shows).toEqual(asked.shows)
+    expect(await talks.open('nobody', asked)).toBe('refused')
+    expect(() => talks.named('nobody', 'r')).toThrow('for a tenant')
   })
 })

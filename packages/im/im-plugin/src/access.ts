@@ -27,6 +27,12 @@ export function mountImAccess(ctx: Context, host: ImHost, changes: ChangeFeed): 
     im: at => at.get(imExchangesKey, false),
     entrance: at => imEntrance(host.actForMember(at)),
     making: at => accountMaking(at, host),
+    showing: at => ({
+      async mayShow({ tenant, subject, shows }) {
+        const { kind } = await host.placeShown(at, { principal: subject, tenant, shows })
+        return kind === 'read' ? 'yes' : kind === 'refused' ? 'no' : 'unavailable'
+      },
+    }),
     changes: () => changes,
   })
   apply?.(ctx, undefined)

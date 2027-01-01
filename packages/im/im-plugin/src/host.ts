@@ -5,7 +5,14 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { Bindings, Cards } from '@omne-harness/im-cards'
 import type { HeldAccounts, ImLocalOptions, Timers } from '@omne-harness/im-local'
 import type { NotificationSending, SourceName } from '@omne-harness/notification-contract'
-import type { WorkPort } from '@omne-harness/session-contract'
+import type { BriefShows } from '@omne-harness/im-contract'
+import type {
+  Modes,
+  SessionCreation,
+  SessionManagement,
+  SessionPlace,
+  WorkPort,
+} from '@omne-harness/session-contract'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 
@@ -22,6 +29,13 @@ export type ImEvent = Readonly<{
   body: string
   locator: Readonly<{ kind: string; ref: string }>
   named: readonly []
+}>
+type Create = Parameters<SessionManagement<unknown>['create']>[0]
+/** An Agent definition as a session of it would be made now. */
+export type AgentNow = Readonly<{
+  mapped: Pick<SessionCreation, 'execution' | 'entryContract' | 'initialModelSelection'> &
+    Readonly<{ candidate: SessionCreation['definition']['candidate'] }>
+  modes: Modes | undefined
 }>
 /** What the IM needs of the application it runs in and no public service gives. The application answers each where it lists this plugin; every answer is taken at each use. */
 export type ImHost = Readonly<{
@@ -43,6 +57,18 @@ export type ImHost = Readonly<{
     wait(ms: number): Promise<void>
   }>
   work(ctx: Context, principal: unknown): WorkPort
+  agentNow(ctx: Context, tenant: TenantId, name: string): Promise<AgentNow | undefined>
+  /** What a creation carries so that the scope of its session is registered with every block it is born with. */
+  initialization(input: Create): NonNullable<SessionCreation['initialization']>
+  /** The IM acting for this tenant, to ask about what its person let be shown; undefined: not now. */
+  actingFor(ctx: Context, tenant: TenantId): unknown
+  /** Where a session of this tenant that is shown this workspace would be, as its owner says now. */
+  placeShown(
+    ctx: Context,
+    asked: Readonly<{ principal: unknown; tenant: TenantId; shows: BriefShows }>,
+  ): Promise<
+    Readonly<{ kind: 'read'; value: SessionPlace }> | Readonly<{ kind: 'refused' | 'unavailable' }>
+  >
   accounts(ctx: Context): HeldAccounts
   /** The assets of a tenant as somebody who acts for it sees them. One that nothing was ever written for holds nothing. */
   assets(ctx: Context): Pick<TenantManagement<unknown>, 'describe'> | undefined

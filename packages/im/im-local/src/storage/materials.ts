@@ -7,6 +7,7 @@ import type {
 } from '@omne-harness/sql-contract'
 import {
   ALL_TABLES,
+  BRIEF_MIGRATION,
   CARD_MIGRATION,
   HANDLER,
   MIGRATION,
@@ -33,6 +34,7 @@ export function imSqlMaterials(): ImSqlMaterials {
   const participant = file('participant')
   const migration = file('migration')
   const cards = file('migration-cards')
+  const briefs = file('migration-briefs')
   const reader = file('read')
   return {
     participants: [
@@ -56,6 +58,12 @@ export function imSqlMaterials(): ImSqlMaterials {
         moduleUrl: cards.moduleUrl,
         checksum: cards.digest,
         requires: [MIGRATION],
+      },
+      {
+        ...BRIEF_MIGRATION,
+        moduleUrl: briefs.moduleUrl,
+        checksum: briefs.digest,
+        requires: [CARD_MIGRATION],
       },
     ],
     readHandlers: [

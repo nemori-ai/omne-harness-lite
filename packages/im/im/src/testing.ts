@@ -1,6 +1,6 @@
-import type { Exchange } from '@omne-harness/im-contract'
+import type { Brief, Exchange } from '@omne-harness/im-contract'
 import { opened } from './taking-down.ts'
-import type { Owed, Sending, Word } from './records.ts'
+import type { Opened, Owed, Sending, Word } from './records.ts'
 import type { ShownCard } from './shown-card.ts'
 import type { WriteCommand } from './command.ts'
 import type { GoingOn, ImStore } from './store.ts'
@@ -366,6 +366,69 @@ export const imStoreConformance: readonly Case[] = [
       found: ['shown', 'shown', null, null],
       kept: ['k1', 'k3'],
     },
+  },
+  {
+    name: 'a brief is written on the version it was read at, and is gone once it is taken back',
+    async run(store) {
+      const brief: Brief = {
+        id: 'b',
+        account: 'a',
+        whom: { group: 'g' },
+        name: 'g',
+        says: 'one',
+        shows: null,
+        at: AT,
+        version: 0,
+      }
+      const held = async () =>
+        ((await value(store.briefs(T))) as readonly Brief[]).map(
+          ({ id, says, version }) => `${id}: ${says} ${String(version)}`,
+        )
+      const results = await result(
+        store,
+        { brief },
+        { brief },
+        { brief: { ...brief, says: 'two', version: 1 } },
+      )
+      const before = await held()
+      const other = await value(store.brief('other', 'b'))
+      const taken = await result(
+        store,
+        { unbriefs: { id: 'b', version: 1 } },
+        { unbriefs: { id: 'b', version: 2 } },
+      )
+      return [results, before, other, taken, await held(), await value(store.brief(T, 'b'))]
+    },
+    is: [['written', 'stale', 'written'], ['b: two 2'], null, ['stale', 'written'], [], null],
+  },
+  {
+    name: 'a conversation that answers is known as one for good, and is among those that answer until it is put away',
+    async run(store) {
+      const opened = (session: string, state: Opened['state']): Opened => ({
+        session,
+        exchange: 'e',
+        request: `q-${session}`,
+        title: 'g',
+        shows: { workspace: 'w', instance: 'i' },
+        state,
+        at: AT,
+      })
+      await result(
+        store,
+        { opened: opened('r2', 'opening') },
+        { opened: opened('r1', 'open') },
+        { opened: opened('r3', 'open') },
+        { opened: opened('r3', 'gone') },
+      )
+      const state = async (session: string) =>
+        ((await value(store.opened(T, session))) as Opened | null)?.state ?? null
+      const states = [await state('r1'), await state('r2'), await state('r3'), await state('r4')]
+      return [await value(store.answering(T)), states]
+    },
+    is: [
+      ['r1', 'r2'],
+      ['open', 'opening', 'gone', null],
+    ],
   },
   {
     name: 'the ids of old messages are let go, and words that are still kept are not',

@@ -15,6 +15,8 @@ export const imSummaries: Readonly<Record<ImCommandName, string>> = {
   send: 'Speak first to a colleague ({"person": "<id>"}) or in a group ({"group": "<id>"}), with an id that people gave. text: the whole message. The user may have to allow it, and nothing that was sent can be taken back.',
   follow:
     'Say something more where you spoke first. exchange: its id. The user sees every such message before it goes. It is not sent when the colleague said something you had not read yet.',
+  propose:
+    'Answer colleagues in the exchange this conversation answers. text: the whole message. The user reads every such message before it goes, and may change their mind. It is not sent when a colleague said something you had not read yet.',
   read: 'What was said in an exchange, the latest page or the one before; without exchange, the ones this conversation has.',
   done: 'Say that an exchange is over, when what you asked is settled.',
 }
