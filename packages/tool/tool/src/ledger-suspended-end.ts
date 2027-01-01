@@ -3,10 +3,12 @@ import {
   decodeToolOperationId,
   type ControlRecord,
   type DurableEvidence,
+  type ResponseRecord,
   type ToolFailure,
   type ToolOperationId,
   type ToolState,
   type ToolTerminal,
+  type WaitRecord,
 } from '@omne-harness/tool-contract'
 import { invalid, type MutationInput } from './boundary.ts'
 import { sameFactValue } from './evidence.ts'
@@ -73,6 +75,17 @@ export function committedAt(
 /** Segments of this call ran before it waited, so its effect is unknown and never said to be none. */
 const EFFECT = { kind: 'unknown', diagnostic: 'suspended-segments-effect-unreported' } as const
 
+export const UNUSED_ANSWER = 'The answer it waited for had arrived, but it was not used. '
+export const hasAnswer = ({ response }: ResponseRecord): boolean =>
+  response.kind !== 'decision' || response.value.kind !== 'no-answer'
+
+/** What a stop says of the wait: the words kept for a wait nobody answered do not fit one that was. */
+function wordsOfStop(closedResult: string, wait: WaitRecord): string {
+  return wait.phase === 'responding' && hasAnswer(wait.response)
+    ? `This call was stopped while it waited. ${UNUSED_ANSWER}What ran before the wait may have had effects; nothing ran after it.`
+    : closedResult
+}
+
 /** Settles a call at the checkpoint it waits at, or was about to resume from: its wait is closed and no segment follows. */
 export function endAtCheckpoint(
   snapshot: Snapshot,
@@ -88,7 +101,11 @@ export function endAtCheckpoint(
   const invalidation = invalidationOperation(wait.record.intent.wait)
   if (invalidation === null) return reply<never>(invalid('wait', 'no-invalidation-operation'))
   const { consumer } = call.request
-  const made = syntheticChannels(command, { terminal, consumer, closedResult }, prepared)
+  const words =
+    terminal.cause.kind === 'resume-rejected'
+      ? closedResult
+      : wordsOfStop(closedResult, wait.record)
+  const made = syntheticChannels(command, { terminal, consumer, closedResult: words }, prepared)
   if ('kind' in made) return made
   if ('failure' in made) return reply<never>(made)
   const settled = settlementWrites(snapshot, command, consumer, terminal, made.ok, mint, EFFECT)

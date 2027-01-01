@@ -567,7 +567,11 @@ describe('a run after a wait, refused once its start is recorded', () => {
       effect: { kind: 'unknown' },
       controls: [{ operation: 'stop-c1', progress: { kind: 'already-ended' } }],
     })
-    expect(await textOf(built)).toContain(CLOSED_RESULT)
+    const text = await textOf(built)
+    expect(text).toContain(
+      'This call was stopped while it waited. The answer it waited for had arrived',
+    )
+    expect(text).not.toContain(CLOSED_RESULT)
     expect(built.author.resumed).toEqual([])
   })
 })

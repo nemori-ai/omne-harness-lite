@@ -7,16 +7,13 @@ import { recall, reply, type Mint, type Snapshot } from './ledger-decider.ts'
 import type { PreparedSynthetic, SyntheticDecision } from './ledger-result-preparation.ts'
 import { gate, stateOf, withReceipt, wrongPhase, type WriteCommand } from './ledger-start.ts'
 import type { CallRecord } from './ledger-store.ts'
-import { committedAt, endAtCheckpoint } from './ledger-suspended-end.ts'
+import { committedAt, endAtCheckpoint, hasAnswer, UNUSED_ANSWER } from './ledger-suspended-end.ts'
 
 /** `exclusion` proves the recorded start of the segment was not and will not be taken; none was recorded when it is null. */
 export type ResumeRefusal = Readonly<{ reason: string; exclusion: DurableEvidence | null }>
 
-const UNUSED = 'The answer it waited for had arrived, but it was not used. '
-
-function wordsOf(reason: string, { response }: ResponseRecord): string {
-  const isAnswered = response.kind !== 'decision' || response.value.kind !== 'no-answer'
-  return `This call did not go on after its wait: ${reason}. Nobody turned it down or stopped it. ${isAnswered ? UNUSED : ''}What ran before the wait may have had effects; nothing ran after it. Make the call again if it is still needed.`
+function wordsOf(reason: string, response: ResponseRecord): string {
+  return `This call did not go on after its wait: ${reason}. Nobody turned it down or stopped it. ${hasAnswer(response) ? UNUSED_ANSWER : ''}What ran before the wait may have had effects; nothing ran after it. Make the call again if it is still needed.`
 }
 
 /** A segment refused for good after its decision was accepted: the call ends here, and a stop it had already taken ends it by name. */
