@@ -11,13 +11,13 @@ const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.repeat(2)
 
 it(
   'leaves the person every key and what they have not finished writing, whoever comes to the front',
-  { skip: !MAY_ADD_A_SCREEN, timeout: 120_000 },
+  { skip: !MAY_ADD_A_SCREEN, timeout: 240_000 },
   async () => {
     const program = trialProgram('fronted.swift')
     // It only comes forward, for which it needs no permission.
     const grabs = spawn(program.executable, ['grabs'], { stdio: 'ignore' })
     const said = (...how: string[]) => {
-      const told = program.said([String(grabs.pid), ...how], { front: true, withinMs: 20_000 })
+      const told = program.said([String(grabs.pid), ...how], { front: true, withinMs: 40_000 })
       process.stdout.write(`${how.join(' ')}: ${told}\n`)
       expect(told, 'the person came back: to be run again').not.toContain('somebody came')
       return JSON.parse(told) as {
@@ -39,6 +39,11 @@ it(
       expect(pinyin.taken, 'it takes the front all the same').toBeGreaterThan(0)
       expect(pinyin.unfinished, 'what is not chosen yet is still open').toBeGreaterThan(0)
       expect(pinyin.chosen).toBe('你好')
+      const hurried = said('guarded', 'hurried')
+      expect(hurried.taken, 'it takes the front all the same').toBeGreaterThan(0)
+      // What is brought comes later than what goes straight there, and these are closer together than a hand presses them:
+      // only that none is gone is asked for.
+      expect([...hurried.written].sort().join('')).toBe([...LETTERS.repeat(15)].sort().join(''))
     } finally {
       grabs.kill('SIGKILL')
       program.ends()

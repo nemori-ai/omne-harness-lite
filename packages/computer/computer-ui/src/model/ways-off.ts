@@ -21,7 +21,10 @@ const DOES: Readonly<Record<string, string>> = {
   hover: '指针停留',
   drag: '拖动',
   file: '把文件交给开着的应用',
+  wake: '动手之前先叫醒应用',
 }
+/** They are of the application as a whole, whatever its windows are made of. */
+const OF_ALL: ReadonlySet<string> = new Set(['file', 'wake'])
 
 /** A way as the person would say it; one this page does not know by the name it has. */
 export function wordsOf({ way }: Pick<ComputerWayOff, 'way'>): string {
@@ -29,7 +32,7 @@ export function wordsOf({ way }: Pick<ComputerWayOff, 'way'>): string {
   const [where = '', does = ''] = cell.split(' ')
   const words = DOES[does]
   if (words === undefined) return way
-  if (does === 'file') return words
+  if (OF_ALL.has(does)) return words
   const all = `${WHERE[where] ?? '在界面里'}${words}`
   return control.length === 0 ? all : `${all}：${control.join(' › ')}`
 }

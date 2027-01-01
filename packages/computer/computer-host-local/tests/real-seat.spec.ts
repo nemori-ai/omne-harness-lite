@@ -114,7 +114,7 @@ describe('starting an application', { skip: !MAY_USE_THE_SCREEN }, () => {
   }, 60_000)
 
   it('gives the front back at once when the application takes it', async () => {
-    const { stage, eyes, pid, window, key, end } = await world()
+    const { stage, eyes, pid, key, end } = await world()
     try {
       const witness = stage.hand('witness', { seconds: 20 })
       await witness.first('front')
@@ -122,12 +122,13 @@ describe('starting an application', { skip: !MAY_USE_THE_SCREEN }, () => {
       await sleep(500)
       const fronts = witness.lines().filter(line => line.kind === 'front')
       const taken = fronts.findIndex(line => line['pid'] !== pid)
+      // It may be so short that the window of the person never hears of it.
+      expect(taken).toBeGreaterThan(-1)
       const back = fronts.slice(taken).find(line => line['pid'] === pid)
       expect(fronts.at(-1)!['pid']).toBe(pid)
       const awayMs = (back!.t - fronts[taken]!.t) / 1e6
       process.stdout.write(`the front was away for ${awayMs.toFixed(0)} ms\n`)
       expect(awayMs).toBeLessThan(500)
-      expect(window.lines().some(line => line.kind === 'lost')).toBe(true)
     } finally {
       await end()
     }

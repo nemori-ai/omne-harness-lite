@@ -7,7 +7,18 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { MAY_ADD_A_SCREEN, trialLog } from '@omne-harness/computer-testbed/outside'
 import { expect, it } from 'vitest'
-import { A_MOMENT_MS, longestInFront, pointing, trials, UNSEEN } from './own.ts'
+import {
+  A_MOMENT_MS,
+  CARRIES_FOR_AGENTS,
+  comesTo,
+  HAS_HIGH_TITLES,
+  longestInFront,
+  ONLY_BY_HAND,
+  pointing,
+  trials,
+  UNSEEN,
+} from './own.ts'
+import { helpers } from './real-desktop.ts'
 import { trialProgram } from './trial-program.ts'
 
 const APPS = ['Trial Boxes', 'TrialShell', 'TextEdit']
@@ -18,8 +29,10 @@ const paperOf = () => {
   return paper
 }
 const ROUNDS = 4
+/** Longer than what is carried stays where it was brought to without being told of there. */
+const STANDS_STILL_MS = 600
 /** Where the first line of a paper is, from the top of its window. */
-const LINE = 109
+const LINE = HAS_HIGH_TITLES ? 107 : 95
 const forget = () => {
   const logs = { boxes: trialLog('boxes'), shell: trialLog('shell') }
   for (const log of Object.values(logs)) log.forget()
@@ -45,23 +58,26 @@ it(
           shelf: string,
         ) => {
           const at = await pointing(desktop, await agent(scope, app), scope, logs[scope])
+          let byHand = 0
           for (let round = 0; round < ROUNDS; round += 1) {
             // The slide stands at its left end first, and goes to and fro from there.
             const [from, to] = scope === 'shell' ? [0, 60] : round % 2 === 0 ? [-80, 20] : [20, -80]
             await at.drag(at.part(own, from), at.part(own, to))
-            await at.drag(at.part(round % 2 === 0 ? slow : card), at.part(shelf))
+            const end = await at.drag(at.part(round % 2 === 0 ? slow : card), at.part(shelf))
+            if (end === ONLY_BY_HAND) byHand += 1
             await sleep(400)
           }
           const lines = logs[scope].lines()
-          return [/^(?:slide|knob) /u, /^dropped/u].map(
+          const said = [/^(?:slide|knob) /u, /^dropped/u].map(
             what => lines.filter(line => what.test(line)).length,
           )
+          return [...said, byHand]
         }
         const text = async (others: readonly Promise<void>[]) => {
           const own = await agent('text', 'TextEdit', paper)
           const { drag } = await pointing(desktop, own, 'text')
           const { width } = own.opened.window
-          // From before the first letter, under the title and the bar of the fonts, to the end of the line.
+          // From before the first letter, under the title and the bar of the fonts, to the end of the line: nothing is carried.
           await drag([8, LINE], [width - 12, LINE])
           await own.act({ do: 'press', key: 'b', held: ['cmd'] })
           // What others carried meanwhile did not come down here.
@@ -85,10 +101,54 @@ it(
       `${JSON.stringify({ pressed, boxes: logs.boxes.lines(), shell: logs.shell.lines() })}\n`,
     )
     // One was lifted too late: it was given up, and those after it are dragged as before.
-    expect(came).toEqual({ boxes: [ROUNDS, ROUNDS], shell: [ROUNDS, ROUNDS - 1], text: true })
+    expect(came).toEqual(
+      CARRIES_FOR_AGENTS
+        ? { boxes: [ROUNDS, ROUNDS, 0], shell: [ROUNDS, ROUNDS - 1, 0], text: true }
+        : { boxes: [ROUNDS, 0, ROUNDS], shell: [ROUNDS, 0, expect.any(Number)], text: true },
+    )
     const told = JSON.parse(pressed) as Record<'pressed' | 'heard' | 'up', number>
     expect(told.pressed).toBeGreaterThan(100)
     expect(told).toEqual({ pressed: told.pressed, heard: told.pressed, up: told.pressed })
+    expect(seen).toMatchObject(UNSEEN)
+  },
+)
+
+it(
+  'puts down what it carries also where the machine stands still for a while just before',
+  { skip: !MAY_ADD_A_SCREEN || !CARRIES_FOR_AGENTS, timeout: 200_000 },
+  async () => {
+    const log = forget().shell
+    const { came, seen } = await trials(['TrialShell'], async ({ desktop, agent, noted }) => {
+      await noted('shell', async () => {
+        const { drag, part } = await pointing(
+          desktop,
+          await agent('shell', 'Trial Shell'),
+          'shell',
+          log,
+        )
+        const [helper] = helpers()
+        const since = (before: number, line: string) => log.lines().slice(before).includes(line)
+        const ends: boolean[] = []
+        for (let round = 0; round < ROUNDS; round += 1) {
+          const before = log.lines().length
+          const carried = drag(
+            () => part('card'),
+            () => part('shelf'),
+          )
+          await expect
+            .poll(() => since(before, 'over shelf'), { interval: 5, timeout: 8_000 })
+            .toBe(true)
+          process.kill(helper!, 'SIGSTOP')
+          await sleep(STANDS_STILL_MS)
+          process.kill(helper!, 'SIGCONT')
+          await carried
+          ends.push(await comesTo(() => since(before, 'dropped card')))
+          await sleep(400)
+        }
+        return ends
+      })
+    })
+    expect(came).toEqual({ shell: Array.from({ length: ROUNDS }, () => true) })
     expect(seen).toMatchObject(UNSEEN)
   },
 )

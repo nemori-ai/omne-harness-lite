@@ -74,6 +74,7 @@ const REFUSED: Readonly<Record<string, Link>> = {
   unfit: 'routed',
   disabled: 'routed',
   'opens-menu': 'routed',
+  'only-by-hand': 'routed',
   secret: 'routed',
   'touches-person': 'routed',
   'for-the-person': 'routed',
