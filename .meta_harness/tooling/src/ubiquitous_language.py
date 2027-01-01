@@ -438,7 +438,7 @@ class Reconciler:
         self._undecided()
 
     def root_object(self, uid: str) -> str | None:
-        """变体可以是变体的变体（插队 → 控制指令 → 入站到达）；顺着「父」走到第一个对象为止。"""
+        """变体可以是变体的变体（Git 工作区 → 文件系统型工作区 → 工作区）；顺着「父」走到第一个对象为止。"""
         seen: set[str] = set()
         while uid not in seen:
             seen.add(uid)

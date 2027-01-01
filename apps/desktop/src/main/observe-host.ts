@@ -58,6 +58,7 @@ type Host = {
   layers: Layer[]
   pick: PickState
   readonly asked: Map<string, Asked>
+  readonly unmarked: Set<string>
   readonly marks: Map<string, Drawn>
   at: Readonly<{ x: number; y: number }> | null
   hover: Hover | null
@@ -155,9 +156,9 @@ function dropLayers(host: Host): void {
   host.layers = []
 }
 
-/** The layers live while there is anything to draw, and take the pointer only while the person picks. */
+/** The layers live while there is anything to draw or a mark is yet to come, and take the pointer only while the person picks. */
 function arrange(host: Host): void {
-  const wanted = picking(host) || host.marks.size > 0
+  const wanted = picking(host) || host.unmarked.size > 0 || host.marks.size > 0
   if (!wanted) dropLayers(host)
   else if (host.layers.length === 0)
     host.layers = screen.getAllDisplays().map(display => layerOver(display.bounds))
@@ -180,6 +181,7 @@ function run(host: Host, effect: PickEffect): void {
   if (effect.kind === 'not-chosen') asked?.chosen(undefined, false)
   else {
     const { id, app: name, title } = effect.window
+    host.unmarked.add(effect.lend)
     asked?.chosen({ id, app: name, title }, effect.more)
   }
 }
@@ -300,6 +302,7 @@ export function observeHost(
     layers: [],
     pick: SHUT,
     asked: new Map(),
+    unmarked: new Set(),
     marks: new Map(),
     at: null,
     hover: null,
@@ -319,8 +322,8 @@ export function observeHost(
         host.asked.set(lend, { why, chosen })
         step(host, { kind: 'asked', lend })
         return () => {
-          if (!host.asked.delete(lend)) return
-          step(host, { kind: 'lend-ended', lend })
+          if (host.unmarked.delete(lend)) arrange(host)
+          if (host.asked.delete(lend)) step(host, { kind: 'lend-ended', lend })
         }
       },
       mark: (_target, bounds, covering) =>
@@ -329,6 +332,7 @@ export function observeHost(
     route: request => routed(host, request),
     close() {
       step(host, { kind: 'escaped' })
+      host.unmarked.clear()
       host.marks.clear()
       arrange(host)
     },

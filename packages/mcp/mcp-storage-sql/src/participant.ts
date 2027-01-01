@@ -20,6 +20,7 @@ import {
   receiveBatch,
   saveSubscription,
   type Batch,
+  type RegistrationCells,
   type SubscriptionCells,
 } from './rows-subscriptions.ts'
 import {
@@ -122,7 +123,7 @@ const RUN: Record<ScriptName, (port: SqlPort, command: never) => unknown> = {
   receiveEvents(port, input: Readonly<{ cells: SubscriptionCells; batch: Batch }>) {
     return { ok: receiveBatch(port, input.cells, input.batch) }
   },
-  endSubscription(port, input: Readonly<{ cells: SubscriptionCells; reason: string; at: string }>) {
+  endSubscription(port, input: Readonly<{ cells: RegistrationCells; reason: string; at: string }>) {
     return { ok: endSubscription(port, input.cells, input.reason, input.at) }
   },
   acknowledgeEvents(port, input: Readonly<{ cells: SubscriptionCells; seq: number }>) {

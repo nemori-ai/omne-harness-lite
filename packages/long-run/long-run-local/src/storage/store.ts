@@ -26,7 +26,7 @@ export function createSqlLongRunStore(options: LongRunSqlOptions): LongRunStore 
   async function write<T>(tenant: string, command: unknown): Promise<StoreAnswer<T>> {
     try {
       const binding = await options.bind(tenant)
-      if (binding === null) return { kind: 'rolled-back' }
+      if (binding === null) return { kind: 'rolled-back', said: 'the tenant has no storage domain' }
       const { transactionDomain, combinationVersion, manifestDigest } = binding
       const answer = soleReply(
         await options.storage.commit({
@@ -46,7 +46,8 @@ export function createSqlLongRunStore(options: LongRunSqlOptions): LongRunStore 
         }),
       )
       if (answer.kind === 'unknown') return { kind: 'unknown' }
-      if (answer.kind === 'not-done') return { kind: 'rolled-back' }
+      if (answer.kind === 'not-done')
+        return { kind: 'rolled-back', said: answer.said, lasting: answer.lasting }
       return { kind: 'committed', value: answer.response as T }
     } catch {
       return { kind: 'unknown' }

@@ -23,6 +23,7 @@ export function createUnanswered(
     const made = (inRow.get(key) ?? 0) + 1
     inRow.set(key, made)
     const { step, run, failure } = came
-    if (made === limit) sayOwed(lifecycle, ref, { step, run, detail: JSON.stringify(failure) })
+    if (made === limit)
+      sayOwed(lifecycle, ref, { step, run, detail: JSON.stringify(failure), failure })
   }
 }

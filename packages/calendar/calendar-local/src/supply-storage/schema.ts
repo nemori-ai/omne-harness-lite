@@ -99,6 +99,7 @@ export const healthSchema = z.strictObject({
   sources: z.array(calendarSourceStandingSchema),
   consecutiveFailures: z.int().nonnegative(),
   failingSince: instantSchema.nullable(),
+  lastFailed: z.strictObject({ came: z.array(text), reasons: z.array(z.string()) }).optional(),
   lastSuccess: instantSchema.nullable(),
   pendingRuns: z.array(runSchema),
 })

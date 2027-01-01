@@ -32,6 +32,7 @@ export type Mark = Readonly<{
 export type ObserveDeps = Readonly<{
   permission: () => 'granted' | 'denied'
   windows: () => Promise<WindowBackend | undefined>
+  /** What it gives back ends the pick: the lend is over, or the mark of what was chosen is up. */
   pick: (why: string, chosen: (target: Target | undefined, more: boolean) => void) => () => void
   mark: (target: Target, bounds: Rect, covering: readonly Rect[]) => Mark
   cursor: () => Point
@@ -71,7 +72,7 @@ type Lend = {
   bounds: Rect | undefined
   covering: readonly Rect[]
   mark: Mark | undefined
-  cancelPick: (() => void) | undefined
+  endPick: (() => void) | undefined
   samples: Sample[]
   ready: Taken | undefined
   waiting: ((answer: Response) => void) | undefined
@@ -207,9 +208,13 @@ function tellSettled(hub: Hub, lend: Lend): void {
   for (const each of lend.settling.splice(0)) each(answer.clone())
 }
 
+function pickOver(lend: Lend): void {
+  lend.endPick?.()
+  lend.endPick = undefined
+}
+
 function drop(hub: Hub, lend: Lend, why: string): void {
-  lend.cancelPick?.()
-  lend.cancelPick = undefined
+  pickOver(lend)
   lend.mark?.down()
   lend.mark = undefined
   lend.waiting?.(json(200, { kind: 'ended', why }))
@@ -352,6 +357,7 @@ async function markUp(hub: Hub, lend: Lend): Promise<void> {
   lend.covering = now.covering
   const mark = hub.deps.mark(lend.target, now.window.bounds, now.covering)
   lend.mark = mark
+  pickOver(lend)
   await mark.up()
   if (hub.lends.get(lend.id) !== lend) {
     mark.down()
@@ -391,7 +397,7 @@ const lendOf = (id: string): Lend => ({
   bounds: undefined,
   covering: [],
   mark: undefined,
-  cancelPick: undefined,
+  endPick: undefined,
   samples: [],
   ready: undefined,
   waiting: undefined,
@@ -420,8 +426,7 @@ async function watch(hub: Hub, as: string, request: Request): Promise<Response> 
   hub.owners.set(id, as)
   const lend = lendOf(id)
   hub.lends.set(id, lend)
-  lend.cancelPick = hub.deps.pick(why, (target, more) => {
-    lend.cancelPick = undefined
+  lend.endPick = hub.deps.pick(why, (target, more) => {
     if (target === undefined) {
       take(hub, { kind: 'person-cancels', lend: id })
       return

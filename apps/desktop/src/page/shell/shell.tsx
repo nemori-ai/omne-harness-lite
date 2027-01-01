@@ -76,7 +76,7 @@ import {
 } from './sidebar.tsx'
 import type { SidebarWidth } from './sidebar-motion.ts'
 import type { Face, PageFocus, PageLeft, ShellState } from './state.ts'
-import { deskTold, ToldAtHome, toldPlace, type FigureAt } from './told.tsx'
+import { deskTold, ToldAtHome, ToldOnBack, toldPlace, type FigureAt } from './told.tsx'
 import { atGate, GateScene, type Layout } from './stage/gate-scene.tsx'
 
 export type { SizeSwitch, ThemeSwitch } from './sidebar.tsx'
@@ -579,7 +579,11 @@ function Workspace(
   const home = useSeatedHome()
   const homeItem = pages.find(page => page.id === props.homePage)
   const toHome = useCallback(() => goHome(state), [state])
-  const room = toldPlace(props.figure, wide && width === 'expanded' && home)
+  const onFront = wide && width === 'expanded' && home ? 'home' : undefined
+  const room = toldPlace(
+    props.figure,
+    onBack ? (leaving === undefined ? 'back' : undefined) : onFront,
+  )
   const lacksOf = useLacks(state)
   useEffect(() => state.told.room(room), [state.told, room])
   useEffect(() => () => state.told.room(undefined), [state.told])
@@ -661,6 +665,7 @@ function Workspace(
             leaving={leaving === 'back'}
             element={backFace}
           />
+          <ToldOnBack state={state} back={backFace} />
           <Float
             state={state}
             scope={scope}
@@ -701,10 +706,7 @@ export function Shell(props: ShellProps) {
   const figureControl = useRef<FigureControl>(null)
   const device = props.figureDevice ?? NO_FIGURE_DEVICE
   const note = useShellNote(state)
-  const told = useMemo(
-    () => deskTold(state.told, (page, subject) => state.page.choose(page, subject)),
-    [state],
-  )
+  const told = useMemo(() => deskTold(state.told, state.outside.navigate), [state])
   const stay = useStay(
     device,
     figureControl,

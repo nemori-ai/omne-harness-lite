@@ -79,7 +79,7 @@ function reportsOf(lifecycle: Lifecycle) {
   ): void => {
     if (lifecycle.closed) return
     const [reason, detail] = [failure.kind, JSON.stringify(failure)]
-    lifecycle.diagnose({ owner: 'C2', step, tenant, session, run, reason, detail })
+    lifecycle.diagnose({ owner: 'C2', step, tenant, session, run, reason, detail, failure })
   }
   /** What a failed step leaves: a passing failure goes to the next check, a definite one is reported here. */
   const left = (

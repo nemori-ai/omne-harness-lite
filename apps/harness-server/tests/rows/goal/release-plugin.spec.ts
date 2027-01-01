@@ -16,7 +16,7 @@ import { rowGrantInstalled } from '../../../src/rows/authorization/row-grants.ts
 import { settledSession } from '../../governance/tenant-settings-support.ts'
 import { bodyOf, savedTenant } from '../../r9/support.ts'
 import { answeringDecisions } from '../../support/decisions-script.ts'
-import { heldForAll, listedBy } from '../../support/official-plugins.ts'
+import { heldForAll, listedBy, settledForAll } from '../../support/official-plugins.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
@@ -130,10 +130,10 @@ describe('goals as an official Plugin', () => {
     async () => {
       let without: readonly string[] = []
       await onReleaseTree({ script: silent(), withoutRows: () => ['goal'] }, async tree => {
-        without = heldForAll(tree)
+        without = await settledForAll(tree)
       })
       const exit = await onReleaseTree({ script: silent() }, async tree => {
-        const own = heldForAll(tree)
+        const own = await settledForAll(tree)
         const members = await listedBy(tree, 'goal')
         const more = own.filter(each => !without.includes(each))
         const bindings = more.filter(each => each.startsWith('tool.bindings/'))

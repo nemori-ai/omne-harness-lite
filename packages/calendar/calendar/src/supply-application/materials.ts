@@ -105,6 +105,10 @@ export async function preserveSource(
     throw new Error('Preserved source cannot be read back')
   return saved.value
 }
+/** Names the source whose material came and could not be read; what was found wrong in it is said beside it and decides. */
+export const unreadSource = (sourceId: string): SupplyFinding =>
+  finding('source.unread', 'failed', sourceId, [], [], 'warning')
+
 export function parseMaterials(materials: readonly CalendarStoredMaterial[]): {
   contributions: SourceContribution[]
   findings: SupplyFinding[]
@@ -114,12 +118,15 @@ export function parseMaterials(materials: readonly CalendarStoredMaterial[]): {
   for (const material of materials) {
     try {
       const parsed = parseStoredMaterial(material)
-      if (parsed.kind === 'success')
+      if (parsed.kind === 'success') {
         contributions.push({ ...parsed.contribution, lineageRef: material.material.lineageRef })
-      else findings.push(...parsed.findings)
+        continue
+      }
+      findings.push(...parsed.findings)
     } catch (error) {
       findings.push(finding('source.invalid', 'failed', String(error), [], [material.reference]))
     }
+    findings.push(unreadSource(material.material.sourceId))
   }
   return { contributions, findings }
 }
