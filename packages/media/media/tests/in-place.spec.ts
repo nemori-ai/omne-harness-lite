@@ -179,9 +179,12 @@ describe('the text in bytes that are no medium', () => {
     expect(ok(await second)).toMatchObject({ kind: 'done' })
   })
 
-  it('takes no turn when it was stopped while the converter was looked up', async () => {
+  it('takes no turn when it was stopped while the converter was looked up, and does not wait for one', async () => {
     const w = world()
-    const { calls } = inPlace(w)
+    const { calls } = inPlace(w, () => new Promise(() => {}), { concurrency: 1 })
+    const first = new AbortController()
+    const running = textOf(w, { signal: first.signal })
+    await tick()
     const stop = new AbortController()
     const { resolve } = w.conversion.definitions!
     w.conversion.definitions = {
@@ -190,11 +193,11 @@ describe('the text in bytes that are no medium', () => {
         return resolve(input)
       },
     }
-    expect(await textOf(w, { signal: stop.signal })).toEqual({
-      kind: 'failed',
-      reason: 'cancelled',
-    })
-    expect(calls).toEqual([])
+    const cancelled = { kind: 'failed', reason: 'cancelled' }
+    expect(await textOf(w, { signal: stop.signal })).toEqual(cancelled)
+    expect(calls).toHaveLength(1)
+    first.abort()
+    expect(await running).toEqual(cancelled)
   })
 
   it('is no answer when the engine breaks or answers nonsense', async () => {
