@@ -6,6 +6,7 @@ import {
   meet,
   record,
   take,
+  takeOlder,
   type AskId,
   type Book,
   type Done,
@@ -105,7 +106,7 @@ export function createOperations(
       const { at, seen } = read.value
       const first = bookOf({ line: session, by, at: deps.clock.now(), through: at })
       if (asks.length === 0)
-        return decidedOf({ ok: { book: take(first, seen), touched: [] } }, { lifted })
+        return decidedOf({ ok: { book: takeOlder(first, seen), touched: [] } }, { lifted })
       const words = take(first, [{ kind: 'word', at }])
       return decidedOf(record(words, { words: 'new', asks }, at), { lifted })
     })

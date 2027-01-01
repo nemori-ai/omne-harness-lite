@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { systemTime } from '@omne-harness/time-source'
 import { readInstantText } from '../../../src/entry/time.ts'
@@ -108,6 +109,7 @@ function world(
     audience?: boolean
     consume?: unknown
     invalidated?: unknown
+    sealed?: unknown
   }> = {},
 ) {
   const calls: Calls = []
@@ -119,7 +121,13 @@ function world(
   const waitRef = { owner: 'agent', waitId: `round/${key}`, incarnation: '1', destination: 'd' }
   const application = {
     registerRequest: on('registerRequest', () => options.register ?? registered),
-    getOperation: on('getOperation', () => options.operation ?? { kind: 'unknown', operationRef }),
+    // The answer is of the first hand-over; HITL never heard of another.
+    getOperation: on('getOperation', (input: { operationRef: { operationId: string } }) =>
+      options.operation !== undefined &&
+      input.operationRef.operationId === roundOperation(key, 'register')
+        ? options.operation
+        : { kind: 'unknown', operationRef },
+    ),
     getRequest: on('getRequest', () => ({
       kind: 'found',
       request: { ref: requestRef, revision: '2', origin: { wait: waitRef }, cards: options.cards },
@@ -146,8 +154,12 @@ function world(
         options.invalidated ?? { kind: 'invalidated', affected: 2, revision: '3', operationRef },
     ),
   }
+  const seal = async (input: unknown) => {
+    calls.push({ name: 'seal', input })
+    return options.sealed ?? { kind: 'unavailable', reason: 'storage: closing' }
+  }
   const host = {
-    tenant: async () => ({ kind: 'ready', tenant: { domain: {}, application, destination: {} } }),
+    tenant: async () => ({ kind: 'ready', tenant: { domain: {}, application, seal } }),
     prepare: async (_at: unknown, command: unknown) => {
       calls.push({ name: 'prepare', input: command })
       return { kind: options.prepared ?? 'committed' }
@@ -203,7 +215,7 @@ describe('present: one round becomes one HITL request', () => {
   it('prepares and registers the round under identities of the passage and the round, and gives one evidence a card', async () => {
     const w = world()
     expect(await w.cards.present(present)).toEqual({
-      ok: cardRefs.map(ref => cardEvidence(ref as never)),
+      ok: cardRefs.map(ref => cardEvidence(ref as never, 1)),
     })
     expect(w.names()).toEqual(['prepare', 'registerRequest'])
     const register = w.calls[1]?.input as Record<string, unknown>
@@ -253,7 +265,7 @@ describe('present: one round becomes one HITL request', () => {
     const rolledBack = world({ prepared: 'rolled_back' })
     expect(await rolledBack.cards.present(present)).toMatchObject({ failure: { kind: 'conflict' } })
     expect(unknown.names()).toEqual(['prepare'])
-    expect(rolledBack.names()).toEqual(['prepare'])
+    expect(rolledBack.names()).toEqual(['prepare', 'getOperation'])
   })
 
   it('answers invalid for a round that holds no card draft, before any HITL call', async () => {
@@ -281,6 +293,138 @@ describe('present: one round becomes one HITL request', () => {
   })
 })
 
+describe('a round whose card went astray on its way to HITL', () => {
+  const FAULTS = ['none', 'down', 'never-sent', 'late', 'reply-lost'] as const
+  type Fault = (typeof FAULTS)[number]
+  type Sent = { operation: { operationId: string }; origin: { wait: { incarnation: string } } }
+
+  /** HITL as it keeps registrations: each operation has one end, and a sealed one never holds. */
+  function astray(faults: readonly Fault[]) {
+    const ends = new Map<string, 'registered' | 'sealed'>()
+    const waits = new Map<string, string>()
+    const inFlight: Sent[] = []
+    const left = [...faults]
+    const answers = (id: string) => ({
+      ...registered,
+      cards: [{ request: { ...requestRef, requestId: id }, cardId: 'c1' }],
+    })
+    const land = (sent: Sent) => {
+      const id = sent.operation.operationId
+      if (!ends.has(id)) ends.set(id, 'registered')
+      waits.set(id, sent.origin.wait.incarnation)
+    }
+    const read = (id: string) => {
+      const end = ends.get(id)
+      if (end === undefined) return { kind: 'unknown', operationRef }
+      return end === 'sealed'
+        ? { kind: 'not-committed', operationRef, sealReceipt: id }
+        : { kind: 'committed', method: 'registerRequest', result: answers(id), operationRef }
+    }
+    const application = {
+      async registerRequest(_access: unknown, sent: Sent) {
+        const fault = left.shift() ?? 'none'
+        if (fault === 'down') return { kind: 'unavailable', reason: 'storage: closing' }
+        if (fault === 'late') inFlight.push(sent)
+        if (fault === 'none' || fault === 'reply-lost') land(sent)
+        if (fault !== 'none') return { kind: 'unknown', operationRef }
+        return ends.get(sent.operation.operationId) === 'sealed'
+          ? { kind: 'conflict', reason: 'operation-sealed', operationRef }
+          : answers(sent.operation.operationId)
+      },
+      getOperation: async (_access: unknown, asked: { operationRef: { operationId: string } }) =>
+        read(asked.operationRef.operationId),
+      async invalidateWait(_access: unknown, asked: { waitRef: { incarnation: string } }) {
+        invalidated.push(asked.waitRef.incarnation)
+        return { kind: 'unknown', operationRef }
+      },
+    }
+    const invalidated: string[] = []
+    const seal = async (asked: { operationRef: { operationId: string } }) => {
+      const id = asked.operationRef.operationId
+      if (!ends.has(id)) ends.set(id, 'sealed')
+      return read(id)
+    }
+    const host = {
+      tenant: async () => ({ kind: 'ready', tenant: { domain: {}, application, seal } }),
+      prepare: async () => ({ kind: 'committed' }),
+    } as unknown as ToolHitlHost
+    const cards = createAgentDecisionCards({
+      host: () => host,
+      audience: () => () => ({ readers: [reader], responders: [reader] }),
+      registrar: () => registrar,
+      readWork: async () =>
+        ({ ok: { run: { kind: 'active', run: 'run-1', execution: { execution } } } }) as never,
+    })
+    return {
+      cards,
+      waits,
+      invalidated,
+      landLate: () => inFlight.splice(0).forEach(land),
+      registrations: () => [...ends].filter(([, end]) => end === 'registered').map(([id]) => id),
+    }
+  }
+
+  const faults = fc.array(fc.constantFrom(...FAULTS), { maxLength: 6 })
+
+  it('is handed over until it holds: one set of cards, whatever was lost, came late or was restarted', async () => {
+    await fc.assert(
+      fc.asyncProperty(faults, fc.infiniteStream(fc.boolean()), async (lost, chance) => {
+        const w = astray(lost)
+        let isUnsent = true
+        let shown: readonly unknown[] | undefined
+        for (let turn = 0; shown === undefined; turn += 1) {
+          expect(turn).toBeLessThanOrEqual(2 * lost.length + 1)
+          if (chance.next().value) w.landLate()
+          if (!isUnsent) {
+            const found = unwrap(await w.cards.lookup(lookup))
+            if (found.kind === 'presented') shown = found.cards
+            isUnsent = found.kind === 'not-presented'
+            continue
+          }
+          const given = await w.cards.present(present)
+          if ('ok' in given) shown = given.ok
+          else isUnsent = given.failure.kind === 'unavailable' && chance.next().value
+        }
+        w.landLate()
+        expect(w.registrations()).toHaveLength(1)
+        const [id] = w.registrations()
+        await w.cards.invalidate({
+          ...access,
+          operation: unwrap(decodeAgentOperationId('finish-1/invalidate')),
+          execution,
+          passage,
+          round,
+          cards: shown as never,
+          reason: evidence('terminal'),
+        })
+        expect(w.invalidated).toEqual([w.waits.get(id as string)])
+      }),
+      { numRuns: 500 },
+    )
+  })
+
+  it('holds no card after it was found not presented and dropped, not even one that comes late', async () => {
+    await fc.assert(
+      fc.asyncProperty(faults, async lost => {
+        const w = astray([...lost, 'late'])
+        for (let sent = 0; sent <= lost.length; sent += 1) await w.cards.present(present)
+        const found = unwrap(await w.cards.lookup(lookup))
+        w.landLate()
+        expect(w.registrations()).toHaveLength(found.kind === 'presented' ? 1 : 0)
+      }),
+      { numRuns: 300 },
+    )
+  })
+
+  it('goes past a hand-over ruled out before an upgrade that words the round another way', async () => {
+    const sealed = { kind: 'not-committed', operationRef, sealReceipt: 'seal-1' }
+    const w = world({ prepared: 'identity_conflict', operation: sealed })
+    // The second hand-over is refused the same way here and is not ruled out, so the round ends refused.
+    expect(await w.cards.present(present)).toMatchObject({ failure: { kind: 'conflict' } })
+    expect(w.names()).toEqual(['prepare', 'getOperation', 'prepare', 'getOperation'])
+  })
+})
+
 describe('lookup: the original registration, by its identity and its input', () => {
   it('asks HITL for the operation of the same registration command that present sends', async () => {
     const presented = world()
@@ -290,7 +434,7 @@ describe('lookup: the original registration, by its identity and its input', () 
       operation: { kind: 'committed', method: 'registerRequest', result: registered, operationRef },
     })
     expect(await w.cards.lookup(lookup)).toEqual({
-      ok: { kind: 'presented', cards: cardRefs.map(ref => cardEvidence(ref as never)) },
+      ok: { kind: 'presented', cards: cardRefs.map(ref => cardEvidence(ref as never, 1)) },
     })
     expect(w.calls).toEqual([
       {
@@ -304,10 +448,32 @@ describe('lookup: the original registration, by its identity and its input', () 
     ])
   })
 
-  it('answers not-presented with the seal of an operation HITL excluded', async () => {
-    const w = world({ operation: { kind: 'not-committed', operationRef, sealReceipt: 'seal-1' } })
+  it('rules a registration HITL never heard of out for good, and only then answers not-presented', async () => {
+    const w = world({ sealed: { kind: 'not-committed', operationRef, sealReceipt: 'seal-1' } })
     expect(await w.cards.lookup(lookup)).toMatchObject({
       ok: { kind: 'not-presented', exclusion: { record: `hitl-sealed/${key}` } },
+    })
+    const [asked, sealed] = w.calls
+    expect(w.names()).toEqual(['getOperation', 'seal'])
+    expect(asked?.input).toEqual({ protocol: 'hitl/1', ...(sealed?.input as object) })
+  })
+
+  it('gives the cards of a registration that landed before it could be ruled out', async () => {
+    const w = world({
+      sealed: { kind: 'committed', method: 'registerRequest', result: registered, operationRef },
+    })
+    expect(await w.cards.lookup(lookup)).toMatchObject({ ok: { kind: 'presented' } })
+  })
+
+  it('goes on to the next hand-over when this one was ruled out before', async () => {
+    const w = world({
+      operation: { kind: 'not-committed', operationRef, sealReceipt: 'seal-1' },
+      sealed: { kind: 'not-committed', operationRef, sealReceipt: 'seal-2' },
+    })
+    expect(await w.cards.lookup(lookup)).toMatchObject({ ok: { kind: 'not-presented' } })
+    expect(w.names()).toEqual(['getOperation', 'getOperation', 'seal'])
+    expect(w.calls[2]?.input).toMatchObject({
+      operationRef: { operationId: roundOperation(key, 'register', 2) },
     })
   })
 
@@ -326,15 +492,19 @@ describe('lookup: the original registration, by its identity and its input', () 
     })
   })
 
-  it('answers unknown while HITL does not know, and unavailable when it cannot be read', async () => {
-    expect(await world().cards.lookup(lookup)).toEqual({ ok: { kind: 'unknown' } })
-    const w = world({ operation: { kind: 'unavailable', reason: 'application-unavailable' } })
+  it('claims nothing while HITL can neither say nor rule out, and when it cannot be read', async () => {
+    const w = world()
     expect(await w.cards.lookup(lookup)).toMatchObject({ failure: { kind: 'unavailable' } })
+    const unsure = world({ sealed: { kind: 'unknown', operationRef } })
+    expect(await unsure.cards.lookup(lookup)).toEqual({ ok: { kind: 'unknown' } })
+    const unread = world({ operation: { kind: 'unavailable', reason: 'application-unavailable' } })
+    expect(await unread.cards.lookup(lookup)).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(unread.names()).toEqual(['getOperation'])
   })
 })
 
 describe('read: the decision of one card', () => {
-  const card = cardEvidence(cardRefs[0] as never)
+  const card = cardEvidence(cardRefs[0] as never, 1)
 
   it('answers pending without taking anything over', async () => {
     const w = world({ cards: [pendingCard('c1'), pendingCard('c2')] })
@@ -395,7 +565,7 @@ describe('read: the decision of one card', () => {
 })
 
 describe('invalidate: the cards of a round end together', () => {
-  const cards = cardRefs.map(ref => cardEvidence(ref as never))
+  const cards = cardRefs.map(ref => cardEvidence(ref as never, 1))
   const operation = unwrap(decodeAgentOperationId('finish-1/invalidate'))
   const input = {
     ...access,

@@ -6,6 +6,18 @@ it.each([
   ['audio/wav', ['audio-wav', 'voice']],
   ['image/svg+xml', ['image-svg-xml', 'image']],
   ['application/vnd.ms-excel', ['application-vnd-ms-excel', 'file']],
+  [
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ['office-word', 'file'],
+  ],
+  ['application/vnd.ms-word.document.macroenabled.12', ['office-word', 'file']],
+  ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ['office-excel', 'file']],
+  ['application/vnd.ms-excel.sheet.macroEnabled.12', ['office-excel', 'file']],
+  [
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    ['office-powerpoint', 'file'],
+  ],
+  ['application/vnd.ms-powerpoint.presentation.macroenabled.12', ['office-powerpoint', 'file']],
   ['Audio/X-WAV', ['audio-x-wav', 'voice']],
 ])('asks the name of the type before the name of its modality: %s', (mediaType, names) => {
   expect(definitionNamesOf(mediaType)).toEqual(names)

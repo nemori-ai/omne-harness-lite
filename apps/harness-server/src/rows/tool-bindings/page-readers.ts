@@ -14,6 +14,7 @@ const NO_TEXT: Readonly<Record<InconvertibleReason, string>> = {
   encrypted: 'it asks for a password',
   damaged: 'it is damaged',
   'no-text': 'its pages are pictures and hold no text',
+  'too-large': 'it is too large to be taken apart',
 }
 
 const readAs = (output: EngineOutput) => {

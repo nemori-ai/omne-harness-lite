@@ -7,6 +7,8 @@ import type { ToolMediaStore } from '@omne-harness/tool-contract/provider'
 import {
   toolEntrySourcesKey,
   toolEntrySourcesPlugin,
+  toolFileComparersKey,
+  toolFileComparersPlugin,
   toolMediaStoreKey,
 } from '@omne-harness/tool-cordis-contract/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
@@ -136,7 +138,7 @@ export const toolEntrySourcesRow = defineRow({
   implementation: 'real',
   swap: 'rerun',
   manifest: {
-    provides: [toolEntrySourcesKey],
+    provides: [toolEntrySourcesKey, toolFileComparersKey],
     injects: [dynamisKey],
     sameProviderGroup: null,
   },
@@ -146,6 +148,7 @@ export const toolEntrySourcesRow = defineRow({
     inject: [dynamisKey],
     apply(ctx: Context) {
       ctx.plugin(toolEntrySourcesPlugin)
+      ctx.plugin(toolFileComparersPlugin)
       ;(ctx.get(dynamisKey) as DynamisService).put([
         {
           point: GUEST_FORMS_POINT,

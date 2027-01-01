@@ -70,6 +70,9 @@ describe('the LongRun declaration', () => {
       { words: 'new', asks: ['首页有搜索框'], changes: [{ ask: 'R1', says: '更快' }] },
     ],
     ['show', { asks: ['R1 首页快'] }, { asks: ['R1'] }],
+    ['show', { words: ['W1 首页快'] }, { words: ['W1'] }],
+    ['show', { asks: ['W1', 'R1'] }, { asks: ['R1'], words: ['W1'] }],
+    ['show', { asks: ['C1'] }, {}],
     [
       'wait',
       { ask: 'R12：域名', for: { event: '稿子来了' } },

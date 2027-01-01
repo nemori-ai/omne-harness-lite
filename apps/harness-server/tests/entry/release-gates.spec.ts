@@ -96,6 +96,10 @@ const EXPECTED: Readonly<
     ['write', 'auto', ['record', 'done', 'wait']],
     ['read', 'auto', ['help', 'show']],
   ],
+  Office: [
+    ['look', 'auto', ['help', 'render']],
+    ['recalc', 'ask', ['recalc']],
+  ],
   SwitchWorkspace: [['invoke', 'ask', []]],
   Workspace: [
     ['read', 'auto', ['help']],
