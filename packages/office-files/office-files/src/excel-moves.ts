@@ -67,7 +67,6 @@ function shareOf(was: string, is: string): number {
   const [cells, now] = [was.split('\n'), new Set(is.split('\n'))]
   return cells.filter(each => now.has(each)).length / cells.length
 }
-/** How much is another when each becomes what it is paired with: a line counts as far as its cells differ. */
 function costOf(one: Said, other: Said, to: readonly (number | undefined)[]): number {
   const taken = new Set(to)
   const apart = one.map((was, at) => {
@@ -77,22 +76,29 @@ function costOf(one: Said, other: Said, to: readonly (number | undefined)[]): nu
   return apart.reduce((sum, each) => sum + each, 0) + other.filter((_, at) => !taken.has(at)).length
 }
 
-/** `bare` says of each line what can be told from it when its number is another. */
-function lineOf(one: Said, other: Said, bare?: () => readonly [Said, Said]): Line {
-  const length = Math.max(one.length, other.length)
-  let apart = 0
-  for (let at = 0; at < length; at += 1) if ((one[at] ?? '') !== (other[at] ?? '')) apart += 1
-  if (apart < 2) return SAME
-  const stays = one.map((_, at) => (at < other.length ? at : undefined))
-  let [to, cost] = [stays as readonly (number | undefined)[], costOf(one, other, stays)]
+type To = readonly (number | undefined)[]
+const unlikeOf = (one: Said, other: Said, to: To) =>
+  to.filter((each, at) => each !== undefined && one[at] !== other[each]).length
+
+/** The pairing that leaves the least another; `bare` is what tells a line when its number is another. */
+function pairedBest(one: Said, other: Said, bare?: () => readonly [Said, Said]): To {
+  let to: To = one.map((_, at) => (at < other.length ? at : undefined))
+  let cost = costOf(one, other, to)
   const tried = ([was, is]: readonly [Said, Said]) => {
     const found = pairedUp(was, is)
     const least = found === undefined ? cost : costOf(one, other, found)
     if (found !== undefined && least < cost) [to, cost] = [found, least]
   }
   tried([one, other])
-  const unlike = to.filter((each, at) => each !== undefined && one[at] !== other[each]).length
-  if (bare !== undefined && unlike > 1) tried(bare())
+  if (bare !== undefined && unlikeOf(one, other, to) > 1) tried(bare())
+  return to
+}
+
+function lineOf(one: Said, other: Said, bare?: () => readonly [Said, Said]): Line {
+  const isApart = (_: unknown, at: number) => (one[at] ?? '') !== (other[at] ?? '')
+  const longer = one.length > other.length ? one : other
+  if (longer.filter(isApart).length < 2) return SAME
+  const to = pairedBest(one, other, bare)
   if (!to.some((each, at) => each !== undefined && each !== at)) return SAME
   const taken = new Set(to)
   const removed = runs(to.flatMap((each, at) => (each === undefined ? [at + 1] : [])))
@@ -121,7 +127,6 @@ function lineOf(one: Said, other: Said, bare?: () => readonly [Said, Said]): Lin
   }
 }
 
-/** In how many cells two states of a sheet differ, counted no further than it matters. */
 function areApart(one: SheetFacts, other: SheetFacts): number {
   let apart = Math.abs(one.cells.size - other.cells.size)
   for (const [place, { content, looks }] of one.cells) {
@@ -132,7 +137,6 @@ function areApart(one: SheetFacts, other: SheetFacts): number {
   return apart
 }
 
-/** The rows and columns put in or taken out between two states of a sheet; undefined when there are none. */
 export function movesOf(before: SheetFacts, after: SheetFacts): Moves | undefined {
   if (areApart(before, after) < 2) return undefined
   return found(before, after, false) ?? found(before, after, true)

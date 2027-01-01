@@ -38,7 +38,6 @@ const WHY: Readonly<Record<string, Unlaid['none']>> = {
   'unsupported-format': 'unreadable',
   timeout: 'too-long',
 }
-/** What LibreOffice says of a file it cannot make out: the program is whole, the file is not. */
 const NOT_OPENED = /loadComponentFromURL/u
 const UNCONFINED: Unlaid = {
   none: 'unavailable',

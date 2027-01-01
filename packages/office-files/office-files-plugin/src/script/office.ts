@@ -1,5 +1,4 @@
-// Changes single places of a Word, Excel or PowerPoint file, or says what is wrong in one. Every part that is not named keeps its bytes.
-// node office.mjs edit <file> <new file> <changes.json>
+// node office.mjs edit <file> <new file> <changes.json>: every part that is not named keeps its bytes.
 // node office.mjs check <file> [what has to stand in it …]
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
