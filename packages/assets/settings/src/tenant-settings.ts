@@ -442,8 +442,12 @@ function entriesOf(owned: readonly Owned[]): Entry[] | undefined {
   })
 }
 
-function itemsSetIn({ state }: SettingsTargetView): string {
-  const set = new Set(state.sources.flatMap(({ values }) => values.map(({ itemId }) => itemId)))
+function itemsSetIn({ state, definition }: SettingsTargetView): string {
+  const calledOf = (id: string) =>
+    definition.items.find(item => item.id === id)?.presentation.title ?? id
+  const set = new Set(
+    state.sources.flatMap(({ values }) => values.map(({ itemId }) => calledOf(itemId))),
+  )
   return set.size === 0 ? '' : `（${[...set].join('、')}）`
 }
 

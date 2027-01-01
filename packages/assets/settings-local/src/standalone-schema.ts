@@ -57,7 +57,7 @@ export const StandaloneRecordSchema = z.strictObject({
 export const StandaloneProvisionItemSchema = z.strictObject({
   record: StandaloneTargetSchema,
   allowUpdate: z.boolean().optional(),
-  /** Whoever declares it makes the version out of what the definition means: one version then has one meaning, and its wording may differ. */
+  /** Whoever declares it makes the version out of what its settings mean, so the same version may be worded otherwise. What a gate covers is no part of that: it is in the body of the asset. */
   versionOfMeaning: z.literal(true).optional(),
 })
 export const StandaloneProvisionManySchema = z

@@ -311,11 +311,24 @@ function world(
     }
   }
   const held = (): SettingsTargetView[] => captured().map(withAsset)
+  const withGivenUp = (stored: SettingsState): SettingsState => ({
+    ...stored,
+    sources: stored.sources.map(source => ({
+      ...source,
+      values:
+        source.id === 'tenant'
+          ? [
+              ...source.values,
+              { itemId: 'given-up', value: { kind: 'value', value: 1 }, locked: false },
+            ]
+          : source.values,
+    })),
+  })
   const handedOut = (each: SettingsTargetView): SettingsBasis['views'][number] => {
     const { state: stored, ...rest } = each
     return flags.unsettled === null || !sameTarget(each.target, target)
       ? each
-      : { ...rest, unsettled: { reason: flags.unsettled, stored } }
+      : { ...rest, unsettled: { reason: flags.unsettled, stored: withGivenUp(stored) } }
   }
   const captured = (): SettingsTargetView[] =>
     flags.catalog === 'not-held'
@@ -2083,7 +2096,8 @@ describe('a target whose stored values do not stand under its declaration of now
       const said = {
         kind: 'unsettled',
         revision: '2',
-        reason: expect.stringContaining('verbose、invoke'),
+        // By the names people know them by; of one that is declared no more, its id is all there is.
+        reason: expect.stringContaining(`（${presentation.title}、given-up）`),
         now: expect.any(String),
       }
       const none = { kind: 'no', reason: 'not-a-source' }

@@ -72,7 +72,8 @@ import {
   type EndpointSettingRead,
 } from './endpoints.ts'
 import { keptAdoption, keptSettings, type AdoptionStamp, type HeldRefs } from './kept-adoption.ts'
-import { isSettingOfPlaced, placedEndpoints } from './placed.ts'
+import { placedEndpoints } from './placed.ts'
+import { settingsOfEndpoint } from './endpoint-settings.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { createOutputCheck } from './output-check.ts'
 import {
@@ -145,23 +146,7 @@ function factsOf(ctx: Context, stamp: AdoptionStamp): EndpointFacts {
     placed: (tenant, one) => placedEndpoints(ctx, layersOf, tenant, one),
     settings: keptSettings(async (tenant, endpoint) => {
       const service = ctx.get(tenantAssetSettingsKey, false)
-      if (service === undefined) return 'unknown'
-      const placed = placedOf(endpoint)
-      const views =
-        placed === undefined
-          ? await service.items({ tenant, asset: { category: MCP_CATEGORY, name: endpoint } })
-          : await service.rows({ tenant, independent: true })
-      if (views === 'unknown') return 'unknown'
-      const items = new Map<string, EndpointSettingRead>()
-      for (const view of views) {
-        const mine =
-          placed === undefined
-            ? view.owner.kind === 'asset' && view.owner.name === endpoint
-            : isSettingOfPlaced(view.owner, placed)
-        if (mine && view.kind === 'unsettled') return 'unknown'
-        if (mine) for (const [item, read] of readOf(view)) items.set(item, read)
-      }
-      return items
+      return service === undefined ? 'unknown' : settingsOfEndpoint(service, tenant, endpoint)
     }, stamp),
     credential: (tenant, ref) => presenceOf(ctx, credentialKey(tenant, ref)),
     async placedCredential(tenant, holding) {
@@ -171,24 +156,6 @@ function factsOf(ctx: Context, stamp: AdoptionStamp): EndpointFacts {
         : presenceOf(ctx, key)
     },
   }
-}
-
-type View = Exclude<Awaited<ReturnType<TenantAssetSettingsService['rows']>>, 'unknown'>[number]
-
-function readOf(view: View): readonly (readonly [string, EndpointSettingRead])[] {
-  const { revision } = view
-  if (view.kind === 'ordinary') {
-    const { value } = view.effective
-    return [
-      [
-        view.item,
-        value.kind === 'set'
-          ? { kind: 'set', value: value.value, revision }
-          : { kind: 'unset', revision },
-      ],
-    ]
-  }
-  return view.kind === 'secret' ? [[view.item, { kind: 'secret', revision }]] : []
 }
 
 async function presenceOf(ctx: Context, key: SecretBindingKey) {

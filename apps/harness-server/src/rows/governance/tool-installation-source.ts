@@ -17,7 +17,7 @@ type Installation = Readonly<{
   organizationId: string
   definition: SettingDefinitions
   ownerRef: string
-  /** Whether its version is made out of what it means, so that the same one may come back worded otherwise. */
+  /** The version is made out of what the settings mean, not of their words, nor of which actions a gate covers. */
   versionOfMeaning?: true
   /** The opening of the governance that asks: a request is never the one a release with another store made. */
   epoch: string
