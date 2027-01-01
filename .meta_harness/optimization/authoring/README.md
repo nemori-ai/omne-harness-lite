@@ -1,7 +1,7 @@
 ---
 topic: authoring
 piece: 工具、Skill、Agent 定义（给 agent 写拓展用的那一部分）
-status: 卡 #2351 机制已交付。第 5 轮（2026-12-19）逐行审读后，调优轮里对着具体开发题的约 20 处文字已剥除，下面各轮的开发集读数带着这部分拟合、不当作泛化的证据；剥除之后的版本还没有新的读数，见 rounds/r05/README.md
+status: 卡 #2351 机制已交付。第 5 轮（2026-12-19）逐行审读后，调优轮里对着具体开发题的约 20 处文字已剥除，下面各轮的开发集读数带着这部分拟合、不当作泛化的证据；剥除之后的版本见 rounds/r05/README.md；它的第一份读数与里外差距见 rounds/x02/README.md
 anchor: 轨道 7d1e3a25c7（2026-12-15），卡 #2351 的起点
 ---
 
@@ -39,7 +39,7 @@ anchor: 轨道 7d1e3a25c7（2026-12-15），卡 #2351 的起点
 
 1. 运行目录在任何源码树之外。运行脚本拒绝源码树里的 `--out`。
 2. 每个任务一个自己的部署，从空的开始。任务之间不共用状态。
-3. 命令行工具跑在围栏里：`bench/fence.mjs` 写出一个包着 `/bin/bash` 的 shell，部署用 `setup --shell` 指到它。围栏里读不到家目录、安装目录与服务端的状态目录，读得到这次运行的工作区。只支持 macOS。`setup` 在干净的环境变量里跑，宿主机上的目录名不经 `PATH` 漏给 agent。
+3. 命令行工具跑在围栏里：`bench/fence.mjs` 写出一个包着 `/bin/bash` 的 shell，部署用 `setup --shell` 指到它。围栏里读不到家目录、安装目录与服务端的状态目录，读得到这次运行的工作区。只支持 macOS。发行自带的命令沙箱在量具的部署里不列：两层 macOS 沙箱套不起来，命令会一条都起不来（2026-12-31 起的版本，见 [x02](rounds/x02/README.md)）。`setup` 在干净的环境变量里跑，宿主机上的目录名不经 `PATH` 漏给 agent。
 4. 部署用一个工作进程。缺省的多工作进程下，agent 看界面那棵树的工具读不到别的进程收下的回报，会答没有客户端（[#2289](https://github.com/nemori-ai/omne-harness-lite/issues/2289)）。那个问题修掉之后改回缺省再核一次。
 5. 每个会话建在登记过的工作区里。没选工作区的会话，它的文件工具不受工作区的限制，围栏之外的那条路就开着。
 6. 跑完用 `bench/audit.mjs` 审计整份历史。它把发现分成读到了、去读被拒、产品自己说出了外面的路径三种。只有第一种算越界读。
@@ -52,22 +52,27 @@ anchor: 轨道 7d1e3a25c7（2026-12-15），卡 #2351 的起点
 
 ## 怎样跑
 
-先备两样：一份部署的安装目录（`pnpm --filter @omne-harness/harness-server deploy --prod <目录>/server`，`cli` 同理），带界面的任务另要一份钉住的桌面构建（在 `apps/desktop` 下 `pnpm run build:test`，再把 `dist/test` 拷成 `dist/r1-<前缀>`）。
+先备两样：
+
+- 一份部署的安装目录（`pnpm --filter @omne-harness/harness-server deploy --prod <目录>/server`，`cli` 同理；目录空着时运行脚本自己部署）。部署之前先跑 `pnpm run prepare:native`：少了它，终端助手没有执行位，agent 开不了终端。
+- 带界面的任务要一份钉住的桌面构建：在 `apps/desktop` 下 `pnpm run build:test`，再用 `node $B/quiet-desk.mjs dist/test dist/<名字>` 拷一份。拷出来的这份照常绘制、照常截图，但窗口全透明、不接点击与焦点、不进程序坞，坐在这台机器前的人不会被打扰。
 
 ```sh
 B=.meta_harness/optimization/authoring/bench
 node $B/coverage.mjs --check                      # 每个覆盖格有没有任务
-node $B/run.mjs --set dev --out <源码树之外> --install <安装目录> --desktop <桌面构建> --parallel 6
+node $B/run.mjs --set dev --model <型号> --out <源码树之外> --install <安装目录> --desktop <桌面构建> --parallel 6
 node $B/judge.mjs --set dev --results <out>/results.jsonl --out <out>/judged.jsonl
-node $B/report.mjs --results <out>/results.jsonl --judged <out>/judged.jsonl [--base <另一次的 results.jsonl>]
+node $B/report.mjs --results <out>/results.jsonl --judged <out>/judged.jsonl [--base <另一次的 results.jsonl>] [--without <编号,编号>]
+node --test $B/report.test.mjs                    # 报告与判读的用例
 ```
 
+- `--model` 要写明。不写时用通用 agent 定义自己的缺省型号，它随发行改过（2026-12-30 起是 `openai/gpt-6-luna`），和以前的读数就不是同一个型号。
 - 集的名字：`dev`、`heldout`、`stress`、`heldout-stress`、`late`、`ways`。它们各是数据卡里的哪个子集与切片，见 `bench/data.mjs` 的 `SETS`。
 - 运行脚本从数据仓库的本地检出读任务，先核检出的 HEAD 等于 `data-pin.json`、每个文件等于清单。
 - 留出集每跑一次，运行脚本先在 `rounds/heldout-uses.tsv` 记一行；记满三行就拒绝再跑。
 - 一个任务的环境失败（部署没起来、没有一条请求到了模型）时重跑一次；第二次仍失败，记成没做成并在报告里单列。
 - 同一时刻这台机器上至多 8 个部署、2 个桌面（`AUTHORING_DEPLOYMENTS`、`AUTHORING_DESKS`），多出来的排队。一个部署占 2 GB 内存上下。
-- `--reference yes` 不跑 agent，只验任务自己：核对脚本在空状态上判不过、在参考解上判过。
+- `--reference yes` 不跑 agent，只验任务自己：核对脚本在空状态上判不过、在参考解上判过。产品改过之后先跑它，连参考解都判不过的任务修好，或用报告的 `--without` 从各次运行里一起排除。
 - 核对脚本收到的除了系统与桌面，还有每句话之后的一份快照（`after`）与开跑前那一份（`began`），「做了再撤」这种终态等于起点的任务靠它判；要每句话之后看一眼的，任务另导出一个 `each`。
 - 核对脚本对系统说话时可以带附件，也可以先把那个会话调成要询问的模式：会话缺省不询问，声明成「询问」的关口不会出卡。
 
@@ -75,16 +80,19 @@ node $B/report.mjs --results <out>/results.jsonl --judged <out>/judged.jsonl [--
 
 `--outside <型号>` 把动手的人换成 omne 之外的 agent：容器里的 Codex，只有一个 shell、[启动件](../../../tools/extension-kit/SPEC.md)那份技能和 `omne` 这个命令。容器里没有 omne 的任何文件；`omne` 把每次调用带到宿主上跑，用的是人给它的一份受限登录。能读到源码的几个网址在容器里解析不到。题面与核对脚本和里面那一组相同。
 
-- 核对两次。先在它做完时判一次，记在 `alone`。没过时，把它的话原样交给这个 omne 里的 agent，让它替人做掉留给人的步骤（填地址、启用、试用），再判一次。里面的 agent 改动了外面发布的东西时记 `handed.remade`，这一题不算外面做成。
+- 核对两次。先在它做完时判一次，记在 `alone`。没过时，把它的话原样交给这个 omne 里的 agent，让它替人做掉留给人的步骤（填地址、启用、试用），再判一次。里面的 agent 改动了外面发布的东西时记 `handed.remade`，这一题不算外面做成。报告把这两个数分开写；和里面那一组比时（外面的作 `--base`），两个数各配对一次。
 - `outside` 里有它调了哪些命令、哪些没成、答复说了什么，归因从这里读。
 - 从一棵不再动的树上跑。运行时要导入那棵树的构建产物，重新构建会让正在起的部署失败。
-- Linux 上能跑：围栏只管里面的 agent 的 shell，外部一组没有它。服务端起命令要用户的 systemd 会话，带界面的任务要一块屏，用 `xvfb-run` 起。要 `docker` 与 `codex`。
+- Linux 与 macOS 上都能跑，只要 `docker`。Codex 按钉住的版本装在镜像里，宿主上不用有。`omne` 经宿主的一个只听本机的端口出来，每次运行一个口令。macOS 上容器在 Docker 的虚拟机里，它的 `127.0.0.1` 不是宿主的，所以容器里把部署与任务的对端这两个端口转到宿主去，作者照任务写的地址就访问得到。
+- Linux 上，围栏只管里面的 agent 的 shell，外部一组没有它。服务端起命令要用户的 systemd 会话，带界面的任务要一块屏，用 `xvfb-run` 起。
 
 ## 最近一次读数
 
 > 第 5 轮审读之后，这一节的开发集读数量的是剥除之前的产品，且带着对开发题的拟合，见 [r05](rounds/r05/README.md)。留出集读数（第 4 轮 67/72）同样量的是剥除之前的那一版。
 
-外部一组第 1 轮：`dev` 58/72，57 种写法都做成过，读到源码 0，见 [x01](rounds/x01/README.md)。它不和下面里面的读数相减，原因也写在那里。
+**里外差距（[x02](rounds/x02/README.md)，2027-01-01）**：同一个提交、同一个型号、`dev` 去掉 3 题后的 69 题，里面做成 62。外面自己做完时 55，差 10.1 个百分点（95% 区间 0.0 到 20.3）。剩下的步骤转交里面的 agent 做完之后 59，差 4.3（−2.9 到 11.9），分不出好坏。里面这 62/69 也是剥除拟合之后的第一份读数。
+
+外部一组第 1 轮：`dev` 58/72，57 种写法都做成过，读到源码 0，见 [x01](rounds/x01/README.md)。它不和里面的读数相减，原因也写在那里。
 
 逐轮完整读数、配对检验与美元花费见 [ledger.md](ledger.md)，面向汇报的完整对比报告见 [report/README.md](report/README.md)：
 
@@ -94,7 +102,7 @@ node $B/report.mjs --results <out>/results.jsonl --judged <out>/judged.jsonl [--
 
 ## 数据
 
-在数据仓库 `nemori-ai/omne-harness-benchmarks` 的 `authoring/`，由 `data-pin.json` 钉住提交 `4526c6c2080111977a3564c3a4a5dbbc8f834882`。现有六套已钉数据集：`single/tuning`（`dev`）72 题、`single/heldout`（`heldout`）72 题、`stress/tuning`（`stress`）2 题、`stress/heldout`（`heldout-stress`）2 题、`late/fresh`（`late`）6 题。留出集各已用 1 / 3 次（`rounds/heldout-uses.tsv`），瑕疵见 [r05](rounds/r05/README.md)。
+在数据仓库 `nemori-ai/omne-harness-benchmarks` 的 `authoring/`，由 `data-pin.json` 钉住提交 `9951153ea56f082a7a13c1b0368b327687b9a659`。现有六套已钉数据集：`single/tuning`（`dev`）72 题、`single/heldout`（`heldout`）72 题、`stress/tuning`（`stress`）2 题、`stress/heldout`（`heldout-stress`）2 题、`late/fresh`（`late`）6 题。留出集各已用 1 / 3 次（`rounds/heldout-uses.tsv`），瑕疵见 [r05](rounds/r05/README.md)。
 
 ## 目录
 
@@ -106,6 +114,8 @@ node $B/report.mjs --results <out>/results.jsonl --judged <out>/judged.jsonl [--
 | `sources.md` | 来源登记 |
 | `bench/run.mjs` | 跑一个集：每个任务一个围栏里的部署，说话、答卡、审计、核对，写 `results.jsonl` |
 | `bench/outside.mjs`、`bench/outside/` | 外部一组：容器、转发 `omne` 的桥、它调过什么 |
+| `bench/standing.mjs` | 一条结果算不算做成：自己做完时、转交之后；外部一组的 token 在哪 |
+| `bench/quiet-desk.mjs` | 把测试构建拷成一份不打扰人的桌面应用 |
 | `bench/fence.mjs` | 围栏：一次运行的 shell 与规则 |
 | `bench/audit.mjs` | 越界读的审计 |
 | `bench/checklib.mjs` | 核对脚本用的库：以人的身份读系统的状态，以人的身份在桌面上看 |

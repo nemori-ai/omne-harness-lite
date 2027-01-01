@@ -28,6 +28,8 @@ const FOR_A_PERSON = [
   'identity/v1/begin-account-binding',
   'identity/v1/delegate-login',
   'identity/v1/remove-account-binding',
+  'im/v1/remove-brief',
+  'im/v1/write-brief',
   'session/v2/select-resource',
 ]
 const LIMITS = {

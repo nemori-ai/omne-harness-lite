@@ -52,6 +52,8 @@ export type FilesAuthorEnvironment = Readonly<{
   reader?: ToolMediaReader
   /** The files this call may read and write, pinned with its directory; names a refusal outside it. */
   scope?: FilesScope
+  /** Nothing is opened or saved by a reference alone. */
+  sealed?: true
   seen?: SeenFiles
   comparers?: FileComparers
   files: FileOperations & {
@@ -68,7 +70,6 @@ export type FilesAuthorEnvironment = Readonly<{
 }>
 
 export type ShellAuthorEnvironment = Readonly<{
-  /** The working directory of this call: where a command or a new terminal starts by default. */
   directory?: string
   noDirectory?: string
   /** The files this call may read and write, pinned with its directory; checked before a start. */

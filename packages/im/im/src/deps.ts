@@ -1,4 +1,4 @@
-import type { Accounts, Briefs, Changes, Notices, Providers, Talks } from './ports.ts'
+import type { Accounts, Changes, Notices, Providers, Talks } from './ports.ts'
 import type { Person } from './person.ts'
 import type { ImStore } from './store.ts'
 
@@ -23,7 +23,6 @@ export type Deps = Readonly<{
   talks: Talks
   accounts: Accounts
   providers: Providers
-  briefs: Briefs
   person: Person
   notices: Notices
   changes: Changes

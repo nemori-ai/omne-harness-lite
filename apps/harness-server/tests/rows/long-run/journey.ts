@@ -1,4 +1,5 @@
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
+import { undecided } from '../../support/decisions-script.ts'
 import {
   toolCallsByRequest,
   type ReleaseTree,
@@ -41,14 +42,14 @@ export const shows = (id: string, params: object = {}) => call(id, 'show', param
 /** The question before the work ends. */
 export const ASKED_FIRST = 'Before you stop, each of these needs an outcome.'
 
-/** An agent that makes these calls, request by request, and says it is done where there are none. */
+/** An agent that makes these calls, request by request, and says it is done where there are none. No decision is answered, and none is counted. */
 export function agentThat(steps: readonly (readonly ScriptedToolCall[])[]) {
   const requests: Asked[] = []
   const script = toolCallsByRequest(asked => {
     requests.push(asked)
     return steps[requests.length - 1] ?? []
   })
-  return { requests, script }
+  return { requests, script: undecided(script) }
 }
 
 /** The person lets the conversation have its book. */

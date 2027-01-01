@@ -1,13 +1,16 @@
 import { createHash } from 'node:crypto'
-import type { Talks } from '@omne-harness/im'
+import type { Opened, Talks } from '@omne-harness/im'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
+  foldTitle,
   inputSourceName,
   sourceRequestIdentities,
   type InputId,
   type InputSourceDeclaration,
   type RoutedInput,
+  TITLE_CHARACTERS,
   type SessionId,
+  type SessionOperationId,
   type WorkPort,
 } from '@omne-harness/session-contract'
 
@@ -59,18 +62,47 @@ function reminder(about: Source, input: InputId, text: string): Ordinary {
   }
 }
 
-/** The part of a request that says which source it goes by. */
 const sourceOf = (request: string): Source =>
   request.startsWith('im/message/') ? 'message' : 'notice'
 const UNAVAILABLE = { kind: 'unavailable' } as const
 
-export function createTalks(work: Pick<WorkPort, 'standing' | 'send'>): Talks {
+/** Opens the conversation that answers in the name of the person, as whoever assembles this makes one. `refused`: another try opens none either. */
+export type OpensTalk = (
+  asked: Readonly<{
+    tenant: TenantId
+    session: SessionId
+    operation: SessionOperationId
+    title: string
+    shows: Opened['shows']
+  }>,
+) => Promise<'open' | 'refused' | 'unknown'>
+
+type At = Readonly<{ tenant: TenantId; session: SessionId }>
+/** Whether a call of this session waits for the person to let it run; undefined: that cannot be told now. */
+export type WaitsForPerson = (at: At) => Promise<boolean | undefined>
+
+const titled = (title: string): string =>
+  Array.from(foldTitle(title) ?? '')
+    .slice(0, TITLE_CHARACTERS)
+    .join('')
+    .trimEnd()
+
+export function createTalks(
+  work: Pick<WorkPort, 'standing' | 'send' | 'stop'>,
+  opens: OpensTalk,
+  waitsForPerson: WaitsForPerson,
+): Talks {
   const at = (tenant: string, session: string) => {
     const legal = tenantCodec.parse(tenant)
     return legal.ok ? { tenant: legal.value, session: session as SessionId } : null
   }
   const stand = (where: Readonly<{ tenant: TenantId; session: SessionId }>) =>
     work.standing(where).catch(() => UNAVAILABLE)
+  const inputsOf = (where: At, requests: readonly string[]): readonly InputId[] =>
+    requests.map(
+      request =>
+        sourceRequestIdentities({ ...where, source: IM_SOURCES[sourceOf(request)], request }).input,
+    )
 
   return {
     async say(tenant, { session, request, text, about }) {
@@ -93,12 +125,42 @@ export function createTalks(work: Pick<WorkPort, 'standing' | 'send'>): Talks {
       const { pending, handed, deliveredTail = [] } = now.work
       // What came in after the message this call is in waits outside the view of the model, or at the end of it.
       const unread = new Set<InputId>([...pending, ...handed, ...deliveredTail])
-      const inputs = requests.map(
-        request =>
-          sourceRequestIdentities({ ...where, source: IM_SOURCES[sourceOf(request)], request })
-            .input,
-      )
-      return { kind: 'read', value: inputs.some(input => unread.has(input)) }
+      return { kind: 'read', value: inputsOf(where, requests).some(input => unread.has(input)) }
+    },
+
+    async callsOff(tenant, { session, unread }) {
+      const where = at(tenant, session)
+      if (where === null) return 'settled'
+      const now = await stand(where)
+      if (now.kind === 'unavailable') return 'unknown'
+      if (now.kind === 'none' || now.work.run.kind !== 'active') return 'settled'
+      const { run, pending } = now.work
+      // A round that began with these words, or was handed them, has them in front of it.
+      const isBehind =
+        unread === null || inputsOf(where, unread).some(input => pending.includes(input))
+      if (!isBehind) return 'settled'
+      const waits = await waitsForPerson(where).catch(() => undefined)
+      if (waits === undefined) return 'unknown'
+      if (!waits) return 'going'
+      const request = `im/off/${unread?.join(' ') ?? 'void'}`
+      const ending = { ...where, request, run: run.run, urgency: 'graceful' } as const
+      const stopped = await work.stop(ending).catch(() => 'later' as const)
+      return stopped === 'later' ? 'unknown' : 'going'
+    },
+
+    named(tenant, request) {
+      const legal = tenantCodec.parse(tenant)
+      if (!legal.ok) throw new TypeError('a conversation is opened for a tenant')
+      return sourceRequestIdentities({ tenant: legal.value, source: IM_SOURCES.message, request })
+        .session
+    },
+
+    async open(tenant, { request, title, shows }) {
+      const legal = tenantCodec.parse(tenant)
+      if (!legal.ok) return 'refused'
+      const asked = { tenant: legal.value, source: IM_SOURCES.message, request }
+      const { session, create: operation } = sourceRequestIdentities(asked)
+      return opens({ tenant: legal.value, session, operation, title: titled(title), shows })
     },
 
     async stands(tenant, session) {

@@ -74,8 +74,11 @@ type NewSession = Omit<CreateChoice, keyof CreatePlace> &
   Readonly<{ place?: CreatePlace | null; first?: Words | null }>
 
 const HISTORY_PAGE_BYTES = '65536'
-/** How long a return to the window settles before the list is read again: focus and visibility arrive together. */
 export const BACK_SETTLE_MS = 250
+/** A Run that begins is told of in a few changes some tens of milliseconds apart: one read takes them together. */
+export const GATHER_MS = 60
+
+type ListNews = 'list-back' | 'list-changed'
 
 // The client throws only before anything is sent, so such a call provably did not leave: local unavailable.
 export function notSent<T>(
@@ -352,7 +355,8 @@ export class SessionDriver {
   readonly #timers = new Set<() => void>()
   readonly #deps: Required<SessionDriverDeps>
   readonly #saying = new Set<() => void>()
-  readonly #soon = new Set<'list-back' | 'list-changed'>()
+  readonly #told = new Set<ListNews>()
+  readonly #resting = new Set<ListNews>()
   #disposed = false
 
   constructor(deps: SessionDriverDeps) {
@@ -382,7 +386,7 @@ export class SessionDriver {
     this.dispatch({ kind: 'list-load' })
   }
 
-  /** The person came back to the window: the first page is read once the burst of focus and visibility settles. */
+  /** The person came back to the window: the first page is read, once for the burst of focus and visibility. */
   cameBack(): void {
     this.#readSoon('list-back')
   }
@@ -391,14 +395,27 @@ export class SessionDriver {
     this.#readSoon('list-changed')
   }
 
-  #readSoon(kind: 'list-back' | 'list-changed'): void {
-    if (this.#disposed || this.#soon.has(kind)) return
-    this.#soon.add(kind)
+  #readSoon(kind: ListNews): void {
+    if (this.#disposed || this.#told.has(kind)) return
+    this.#told.add(kind)
+    if (!this.#resting.has(kind)) this.#later(() => this.#readNow(kind), GATHER_MS)
+  }
+
+  #readNow(kind: ListNews): void {
+    this.#told.delete(kind)
+    this.#resting.add(kind)
+    this.#later(() => {
+      this.#resting.delete(kind)
+      if (this.#told.has(kind)) this.#readNow(kind)
+    }, BACK_SETTLE_MS)
+    this.dispatch({ kind })
+  }
+
+  #later(run: () => void, delayMs: number): void {
     const cancel = this.#deps.schedule(() => {
       this.#timers.delete(cancel)
-      this.#soon.delete(kind)
-      this.dispatch({ kind })
-    }, BACK_SETTLE_MS)
+      run()
+    }, delayMs)
     this.#timers.add(cancel)
   }
 

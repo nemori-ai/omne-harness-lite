@@ -41,11 +41,37 @@ export const distributionPath = join(memberDir, 'config', 'serve.distribution.js
 /** How many workers a test starts under the daemon the release ships: the fewest that go past one. */
 export const TEST_WORKERS = 2
 
+type ReleasedRow = Readonly<{ id: string; config?: unknown }>
+type ReleasedAdoptions = Readonly<{ runtime: Readonly<{ modes: object }> }>
+
+/** The release with sessions that start in the given modes. */
+export function startingIn<R extends Readonly<{ rows: readonly ReleasedRow[] }>>(
+  release: R,
+  modes: Readonly<Record<string, string>>,
+): R {
+  const rows = release.rows.map(row => {
+    if (row.id !== 'agent-adoptions') return row
+    const config = row.config as ReleasedAdoptions
+    const runtime = { ...config.runtime, modes: { ...config.runtime.modes, ...modes } }
+    return { ...row, config: { ...config, runtime } }
+  })
+  return { ...release, rows }
+}
+
+/** A scripted model reviews no action and nobody is there to answer a card, so the sessions of a test ask for no leave. */
+export const ASKING_NOBODY = { permission: 'bypass-permissions' } as const
+
+/** What the release ships, for a server that a test starts with changes of its own. */
+export const releaseAskingNobody = (): Readonly<{ rows: readonly ReleasedRow[] }> =>
+  startingIn(
+    JSON.parse(readFileSync(distributionPath, 'utf8')) as Parameters<typeof startingIn>[0],
+    ASKING_NOBODY,
+  )
+
 /** The release beside the given path, with its worker count pinned for tests. */
 export function testDistribution(beside: string, workers = TEST_WORKERS): string {
   const file = `${beside}.distribution.json`
-  const release = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
-  writeFileSync(file, JSON.stringify({ ...release, workers }))
+  writeFileSync(file, JSON.stringify({ ...releaseAskingNobody(), workers }))
   return file
 }
 
@@ -205,6 +231,11 @@ export function modelRowsOperatorConfig(options: {
       {
         consumerOwner: '@omne-harness/guardian-decisions',
         evidence: { ...MODEL_TEST_ADOPTION, name: 'guardian-decisions-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
+      {
+        consumerOwner: '@omne-harness/long-run-plugin',
+        evidence: { ...MODEL_TEST_ADOPTION, name: 'long-run-holding-consumer-evidence' },
         work: { kind: 'exempt' },
       },
       {

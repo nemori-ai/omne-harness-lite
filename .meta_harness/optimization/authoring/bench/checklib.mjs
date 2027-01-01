@@ -25,7 +25,7 @@ export async function eventually(
 
 const body = got => (got.json?.outcome === 'succeeded' ? got.json.body : undefined)
 
-/** Every asset of one category the tenant holds that did not come with the release. */
+/** Every asset of one category the tenant holds that did not come with the release. What a held plugin brings along, such as its tools, is listed too but not held by itself: it is left out. */
 export async function held(d, category) {
   const items = []
   for (let after = null, pages = 0; pages < 50; pages += 1) {
@@ -35,7 +35,7 @@ export async function held(d, category) {
     if (page.next === null) break
     after = page.next
   }
-  return items.filter(item => item.origin !== 'official')
+  return items.filter(item => item.origin !== 'official' && !item.holding?.startsWith('brought:'))
 }
 
 /** The categories as the person lists them, each with how one is created. The tenant's own are named from the revision that takes a tenant. */
@@ -149,7 +149,8 @@ const plain = value => {
 }
 
 /**
- * The tool calls of a history in order: the tool, what it was given as plain data, and the text that came back.
+ * The tool calls of a history in order: the tool, what it was given as plain data, the text that came back and, for a
+ * call that did not go through, the `outcome` the system gave it, such as `denied`.
  * A tool that is not resident is run through another tool, which is given its name: `tool` is then the tool run,
  * `via` the tool that ran it, and `given` what the tool run was given.
  */
@@ -172,8 +173,10 @@ export function callsOf(entries) {
     if (entry.kind !== 'message.tool') continue
     let from
     for (const block of blocks) {
-      if (block.kind === 'tool_result') from = calls.get(block.callId)
-      else if (from !== undefined && typeof block.text === 'string')
+      if (block.kind === 'tool_result') {
+        from = calls.get(block.callId)
+        if (from !== undefined && block.outcome !== undefined) from.outcome = block.outcome
+      } else if (from !== undefined && typeof block.text === 'string')
         from.back += (from.back === '' ? '' : '\n') + block.text
     }
   }

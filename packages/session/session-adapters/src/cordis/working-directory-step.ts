@@ -24,6 +24,7 @@ import {
 } from '../workspace-guidance.ts'
 import { carrying, sinceLastStep, type SinceLastStep } from './carried-marks.ts'
 import { heldBlock } from './context-records.ts'
+import { sealedDirectory } from './sealed-place.ts'
 import { workingDirectoryDescriptor } from './working-directory-block.ts'
 
 /** Whether the selected instance can be worked in now, and how far file requests reach from it. */
@@ -245,6 +246,18 @@ async function verifiedDirectory<P>(
   ports: Verifying<P>,
   input: Reading<P>,
   held?: unknown,
+): Promise<Verified> {
+  const verified = await markedDirectory(ports, input, held)
+  const { value } = verified
+  return input.snapshot.creation.sealed !== true || 'unavailable' in value
+    ? verified
+    : { ...verified, value: sealedDirectory(value) }
+}
+
+async function markedDirectory<P>(
+  ports: Verifying<P>,
+  input: Reading<P>,
+  held: unknown,
 ): Promise<Verified> {
   const stood = await standingDirectory(ports, input, held)
   if ('unavailable' in stood.value) return stood
