@@ -1,4 +1,10 @@
-import { takeBackOf, type InputId, type RunId, type SessionCommand } from '../src/index.ts'
+import {
+  inputsToDeliver,
+  takeBackOf,
+  type InputId,
+  type RunId,
+  type SessionCommand,
+} from '../src/index.ts'
 import { creation, evidence } from '../src/testing.ts'
 import { compactionReads } from '../src/model-view.ts'
 import {
@@ -6,6 +12,7 @@ import {
   base,
   bindCall,
   commit,
+  committed,
   hearOfCall,
   handIn,
   nextToHand,
@@ -93,6 +100,31 @@ const CALL_OPERATIONS: readonly Operation[] = [
           }),
   },
 ]
+/** The step that takes inputs delivers, in its own commit, those the model was not shown; the take is told after it. */
+function delivered(session: Session, taken: readonly InputId[]): Session {
+  const { run } = session.snapshot
+  const inputs = inputsToDeliver(session.snapshot, taken)
+  if (run.kind !== 'active' || inputs.length === 0) return session
+  const step = `step-${run.run}-${inputs.join('-')}`
+  return committed(
+    commit(session, {
+      kind: 'recordMessage',
+      input: {
+        ...base,
+        operation: operationOf(step),
+        participation: {
+          execution: run.execution.execution,
+          operation: `agent-${step}`,
+          joint: 'delivered',
+          written: run.execution.revision ?? '1',
+          handover: evidence(step),
+        },
+        value: { inputs, source: evidence(step), admission: evidence(step) },
+      },
+    }),
+  )
+}
+
 export const OPERATIONS: readonly Operation[] = [
   ...CALL_OPERATIONS,
   says('person', 'person'),
@@ -143,7 +175,7 @@ export const OPERATIONS: readonly Operation[] = [
     act: ({ session }) => {
       const { run, handed } = session.snapshot
       if (run.kind !== 'active' || handed.length === 0) return null
-      return observe(session, of => ({
+      return observe(delivered(session, handed), of => ({
         kind: 'input-taken',
         batch: {
           id: `batch-${of.run}-${of.sequence}` as never,

@@ -7,6 +7,7 @@ import type { RecoveryTask, WorkSnapshot } from './values.ts'
 import type { DurableEvidence, EntryId } from './identity.ts'
 import type { SessionEntriesProgress } from './interpretation-values.ts'
 import { applyResult, applyProducerFact } from './reduce-results.ts'
+import { stillUnanswered } from './intake.ts'
 import { requestControl, validateControlProgress } from './control-state.ts'
 import {
   annotationTargets,
@@ -44,7 +45,7 @@ function takeBatch(
     return 'an input taken twice in the same Run'
   draft.handed = draft.handed.filter(input => !ordered.includes(input))
   draft.taken = [...(draft.taken ?? []), ...ordered]
-  draft.unanswered = [...(draft.unanswered ?? []), ...ordered]
+  draft.unanswered = [...(draft.unanswered ?? []), ...stillUnanswered(draft, ordered)]
   return null
 }
 

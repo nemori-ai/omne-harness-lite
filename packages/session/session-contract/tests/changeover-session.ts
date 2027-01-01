@@ -195,6 +195,17 @@ function runsOf(snapshot: WorkSnapshot, command: SessionCommand) {
   return { runs: [{ kind: 'bound' as const, run, bound, terminal: held.terminal }] }
 }
 
+/** The message of an accepted input is the entry before its route. */
+const admittedIn = (log: readonly SessionEntry[]): ReadonlyMap<InputId, Ordinary> =>
+  new Map(
+    log.flatMap((entry, at) => {
+      const said = log[at - 1]
+      return entry.kind === 'intake.routed' && 'input' in entry && said && 'message' in said
+        ? [[entry.input, { message: said.message } as Ordinary] as const]
+        : []
+    }),
+  )
+
 export function commit(
   session: Session,
   command: SessionCommand,
@@ -206,7 +217,12 @@ export function commit(
   const read = material === undefined ? snapshot : { ...snapshot, historyIndex: material.index }
   const decision = core.decide(read, command, guardsOf(command, read, sender), null, {
     compaction: null,
-    ...keptReads(command, { snapshot, entries: rows, operations: new Map(), inputs: new Map() }),
+    ...keptReads(command, {
+      snapshot,
+      entries: rows,
+      operations: new Map(),
+      inputs: command.kind === 'recordMessage' ? admittedIn(session.log) : new Map(),
+    }),
     ...runsOf(snapshot, command),
     ...callsOf(command),
     ...(material === undefined ? {} : { history: material.reads }),

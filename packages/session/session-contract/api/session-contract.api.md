@@ -3864,6 +3864,7 @@ export declare function judgeRiding({ pending, ridingInputs, }: Pick<WorkSnapsho
     kind: 'limited';
 }> | null;
 export declare function inputsToDeliver(snapshot: Pick<WorkSnapshot, 'deliveredTail'>, ordered: readonly InputId[]): readonly InputId[];
+export declare function stillUnanswered({ deliveredTail }: Pick<WorkSnapshot, 'deliveredTail'>, ordered: readonly InputId[]): readonly InputId[];
 export declare function runStartInputs(snapshot: Pick<WorkSnapshot, 'pending' | 'quietInputs' | 'deferredInputs'> | null | undefined): readonly InputId[];
 export declare function wakingInputs(snapshot: Pick<WorkSnapshot, 'pending' | 'quietInputs' | 'deferredInputs'>): readonly InputId[];
 export declare function heldBack(snapshot: Pick<WorkSnapshot, 'deferredInputs'>): ReadonlySet<InputId>;
@@ -5511,8 +5512,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:669f0496e37908b0d17b0246155953277aa7621f8f8337a2449af1c932b5cf48";
-export declare const SESSION_RELEASE_DIGEST = "sha256:669f0496e37908b0d17b0246155953277aa7621f8f8337a2449af1c932b5cf48";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:e921241ad89fd2280ef4d519839533125a43248e3e20c6e4a1a56f36fe82c568";
+export declare const SESSION_RELEASE_DIGEST = "sha256:e921241ad89fd2280ef4d519839533125a43248e3e20c6e4a1a56f36fe82c568";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

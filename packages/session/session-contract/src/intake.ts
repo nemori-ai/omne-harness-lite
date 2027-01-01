@@ -73,6 +73,13 @@ export function inputsToDeliver(
   return ordered.filter(input => !shown.has(input))
 }
 
+export function stillUnanswered(
+  { deliveredTail = [] }: Pick<WorkSnapshot, 'deliveredTail'>,
+  ordered: readonly InputId[],
+): readonly InputId[] {
+  return ordered.filter(input => deliveredTail.includes(input))
+}
+
 /** The batch a Run starts from: every pending input not held back, when one of them wakes. */
 export function runStartInputs(
   snapshot: Pick<WorkSnapshot, 'pending' | 'quietInputs' | 'deferredInputs'> | null | undefined,

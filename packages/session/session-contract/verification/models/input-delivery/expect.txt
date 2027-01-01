@@ -1,8 +1,10 @@
 design.cfg pass
 guard-alone.cfg pass
+late-take.cfg pass
 before-news.cfg AskHasNews
 before-passive.cfg NoPassiveStart
 before-quiet.cfg QuietStable
+before-reopened.cfg OpenInTail
 before-shown.cfg ShownTaken
 before-stuck.cfg StartEnabled
 late-rows.cfg TakenShown
