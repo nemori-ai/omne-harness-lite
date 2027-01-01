@@ -3,6 +3,7 @@ import type { ImStore, StoreAnswer, StoreRead } from '@omne-harness/im'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import migration from '../../src/storage/migration.ts'
+import cards from '../../src/storage/migration-cards.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 
@@ -26,6 +27,10 @@ export function portOf(db: DatabaseSync) {
   }
 }
 
+export function migrated(db: DatabaseSync): void {
+  for (const each of [migration, cards]) each.up(portOf(db))
+}
+
 /**
  * The participant, the read handler and the migration of this member on node:sqlite in the
  * test process: one database per tenant, one transaction per commit. It is what the storage
@@ -36,7 +41,7 @@ export function createInProcessStore(databases = new Map<string, DatabaseSync>()
     let db = databases.get(tenant)
     if (db === undefined) {
       db = new DatabaseSync(':memory:')
-      migration.up(portOf(db))
+      migrated(db)
       databases.set(tenant, db)
     }
     return db
@@ -84,6 +89,8 @@ export function createInProcessStore(databases = new Map<string, DatabaseSync>()
     answeredBy: (tenant, session) => read(tenant, 'answeredBy', session),
     sessions: (tenant, home) => read(tenant, 'sessions', home),
     goingOn: (tenant, account, place) => read(tenant, 'goingOn', account, place),
+    cards: (tenant, account, ofThese) => read(tenant, 'cards', account, ofThese),
+    card: (tenant, account, by) => read(tenant, 'card', account, by),
     page: (tenant, before, limit) => read(tenant, 'page', before, limit),
     owing: (tenant, now) => read(tenant, 'owing', now),
   }

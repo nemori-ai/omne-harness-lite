@@ -13,6 +13,7 @@ const ALLOWED = [
   '@omne-harness/sdk',
   '@omne-harness/shell-contract',
   '@omne-harness/ui-kit',
+  '@omne-harness/utc-instant',
   'react',
 ]
 

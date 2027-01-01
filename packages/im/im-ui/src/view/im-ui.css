@@ -30,6 +30,21 @@
     list-style: decimal;
   }
 
+  .im-code {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-ui);
+  }
+
+  .im-code > code {
+    color: var(--omne-ink);
+    font-family: var(--omne-font-mono);
+    user-select: all;
+  }
+
   .im-exchange {
     padding-block: var(--omne-space-block);
   }

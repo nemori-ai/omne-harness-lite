@@ -78,6 +78,7 @@ const questionDocument = {
     title: textOf(256),
     description: textOf(4096),
     detail: detailDocument,
+    answerableOutside: { const: true },
     options: { type: 'array', minItems: 1, maxItems: 64, items: optionDocument },
     declineConsequence: textOf(4096),
   },

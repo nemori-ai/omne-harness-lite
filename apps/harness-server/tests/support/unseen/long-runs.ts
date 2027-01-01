@@ -35,12 +35,24 @@ function readsOver(sessions: SessionWorld): LineReads {
       const segment = sessions.segmentAt(entries, page[0]?.id ?? 'Infinity')
       return read({ entries: page, next, segment })
     }
+  const pagesBack =
+    (kinds: readonly string[]): LineReads['doneBack'] =>
+    async ({ session, cursor }) => {
+      const entries = sessions.entriesOf(session)
+      const wanted = entries.filter(({ kind }) => kinds.includes(kind))
+      const upto = cursor === null ? wanted.length : Number(cursor)
+      const from = Math.max(0, upto - PAGE)
+      const page = wanted.slice(from, upto)
+      const segment = sessions.segmentAt(entries, page[0]?.id ?? 'Infinity')
+      return read({ entries: page, next: from === 0 ? null : String(from), segment })
+    }
   return {
     work: sessions.work,
     head: async ({ session }) =>
       read(sessions.entriesOf(session).findLast(({ kind }) => DONE.includes(kind))?.id ?? null),
     saidAfter: pages(SAID),
     doneAfter: pages(DONE),
+    doneBack: pagesBack(DONE),
     entry: async ({ session, entry }) =>
       sessions.entriesOf(session).find(({ id }) => id === entry) ?? null,
   }

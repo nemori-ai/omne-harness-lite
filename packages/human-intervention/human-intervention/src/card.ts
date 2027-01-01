@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { SubmitReply } from './commands.ts'
+import { AnsweredFromSchema, mayAnswerOutside } from './outside.ts'
 import { checkFormReply, type FormRejection } from './form.ts'
 import {
   CardRefSchema,
@@ -18,6 +19,7 @@ export const DecisionSchema = z
   .strictObject({
     ref: DecisionRefSchema,
     reply: ReplySchema,
+    from: AnsweredFromSchema.optional(),
     basisRef: HitlIdentifierSchema,
     commitReceipt: HitlIdentifierSchema,
   })
@@ -65,7 +67,7 @@ export type ReplyPlan =
   | Readonly<{ kind: 'already-decided'; decision: Decision }>
   | Readonly<{ kind: 'invalidated'; reason: InvalidationReason }>
   | Readonly<{ kind: 'conflict'; reason: 'card-mismatch' | 'revision-changed' }>
-  | Readonly<{ kind: 'denied'; reason: 'tenant-mismatch' }>
+  | Readonly<{ kind: 'denied'; reason: 'tenant-mismatch' | 'not-answerable-outside' }>
   | Readonly<{ kind: 'invalid-input'; reason: 'unknown-option' | FormRejection }>
   | Readonly<{ kind: 'unavailable'; reason: 'wait-unavailable' }>
 
@@ -102,6 +104,8 @@ export function decideReply({
   if (wait === 'terminal') return { kind: 'invalidated', reason: 'origin-terminal' }
   if (card.revision !== command.expectedRevision)
     return { kind: 'conflict', reason: 'revision-changed' }
+  if (command.from !== undefined && !mayAnswerOutside(card.question, command.reply))
+    return { kind: 'denied', reason: 'not-answerable-outside' }
   const rejection = replyRejection(card.question, command.reply)
   if (rejection !== undefined) return { kind: 'invalid-input', reason: rejection }
   return {

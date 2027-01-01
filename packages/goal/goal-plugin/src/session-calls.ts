@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ExaminerCalls, SessionCalls } from '@omne-harness/goal-session'
 import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
-import { OPENED, pagesOf, plainEntry } from '@omne-harness/session-reading'
+import { OPENED, pagesBack, pagesOf, plainEntry } from '@omne-harness/session-reading'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import {
   askedIn,
@@ -112,6 +112,7 @@ export function sessionCallsOf(
     reminderWith: ({ line, ...at }) => backward(at, REMINDER_KINDS, reminderIn(line)),
     asked: at => backward(at, PERSON_KINDS, askedIn),
     resultsAfter: pagesOf(historyOf, RESULT_KINDS),
+    resultsBack: pagesBack(historyOf, [...HEAD_KINDS, OPENED]),
     callsAfter: pagesOf(historyOf, CALL_KINDS),
   }
 }

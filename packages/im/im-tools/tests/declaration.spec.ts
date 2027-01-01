@@ -20,8 +20,8 @@ describe('the IM declaration', () => {
 
   it('may be let speak first to one person or group; going on is asked every time, whatever is set', () => {
     expect(gates).toEqual([
-      { id: 'start', title: '替你开口', default: 'ask', targeted: true },
-      { id: 'follow', title: '接着回', default: 'ask', ceiling: 'ask' },
+      { id: 'start', title: '替你开口', default: 'ask', targeted: true, outside: true },
+      { id: 'follow', title: '接着回', default: 'ask', ceiling: 'ask', outside: true },
       { id: 'look', title: '看 IM', default: 'auto' },
     ])
     const gateOf = Object.fromEntries(

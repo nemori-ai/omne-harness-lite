@@ -33,7 +33,7 @@ function backOf({ standing }: Ask): LongRunAskView['back'] {
   return why === CLOSED_UNANSWERED ? { by: 'closed', why } : { by, why }
 }
 
-function askOf(row: Row): LongRunAskView {
+function askOf(row: Exclude<Row, { with: 'always' }>): LongRunAskView {
   const { says, was, next } = row.ask
   const met = row.with === 'nobody' ? row.evidence : null
   return {
@@ -49,12 +49,15 @@ function askOf(row: Row): LongRunAskView {
 }
 
 export function lineOf({ book, quotes, now, told }: Page): LongRunLineView {
-  const { open, met, unchecked, items } = standsOf(book, now)
+  const { open, rules, met, unchecked, items } = standsOf(book, now)
   const { asked, open: moved } = told
   return {
     openedBy: book.head.openedBy,
     openedAt: book.head.openedAt,
     asks: [...open, ...met, ...unchecked].map(askOf),
+    ...(rules.length === 0
+      ? {}
+      : { rules: rules.map(({ id, ask: { says, was } }) => ({ id, says, was })) }),
     items: items.map(({ item }) => {
       const id = itemIdOf(item)
       const says = item.kind === 'word' ? (quotes[id] ?? null) : item.paths.join('、')
@@ -62,7 +65,7 @@ export function lineOf({ book, quotes, now, told }: Page): LongRunLineView {
     }),
     words: book.head.words,
     told: {
-      asks: asked.asks,
+      asks: [...(asked.rules ?? []), ...asked.asks],
       open: [...moved.words, ...moved.changes, ...moved.again],
       more: asked.more + moved.more,
     },

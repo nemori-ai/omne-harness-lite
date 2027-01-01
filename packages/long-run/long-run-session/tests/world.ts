@@ -46,6 +46,9 @@ export function lineWorld() {
     send: { kind: 'arrived' } as { kind: string },
     /** How many looks a sent input stays on its way for. */
     travels: 0,
+    /** How many entries one page read from the newest back holds, and how many such pages were read. */
+    pageSize: 1000,
+    read: 0,
   }
   const sent: { source: string; request: string; text: string }[] = []
   let entryReads = 0
@@ -63,6 +66,7 @@ export function lineWorld() {
       return { kind: 'read', value }
     }
   const SAID = ['message.user', 'message.system_reminder', 'session.opened']
+  const DONE = [...SAID, 'message.assistant', 'message.tool']
   const reads: LineReads = {
     work: {
       async standing() {
@@ -84,7 +88,21 @@ export function lineWorld() {
     head: async () =>
       state.pages ? { kind: 'read', value: entries.at(-1)?.id ?? null } : { kind: 'unavailable' },
     saidAfter: pageOf(SAID),
-    doneAfter: pageOf([...SAID, 'message.assistant', 'message.tool']),
+    doneAfter: pageOf(DONE),
+    async doneBack({ cursor }) {
+      if (!state.pages) return { kind: 'unavailable' }
+      state.read += 1
+      const done = entries.filter(({ kind }) => DONE.includes(kind))
+      const upto = cursor === null ? done.length : Number(cursor)
+      const from = Math.max(0, upto - state.pageSize)
+      const page = done.slice(from, upto)
+      const before = entries.slice(0, entries.indexOf(page[0] as Kept) + 1)
+      const segment = 1 + before.filter(({ kind }) => kind === 'session.opened').length
+      return {
+        kind: 'read',
+        value: { entries: page, next: from === 0 ? null : String(from), segment },
+      }
+    },
     async entry({ entry }) {
       entryReads += 1
       return entries.find(({ id }) => id === entry) ?? null

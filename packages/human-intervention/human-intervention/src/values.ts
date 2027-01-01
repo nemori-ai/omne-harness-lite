@@ -111,8 +111,7 @@ const option = z.strictObject({
   label: text(256),
   description: text(4096),
 })
-// A card keeps the role its issuer gives an option as given and never reads it. A tool asking a
-// person through the decision contract gives none.
+// A card keeps the role its issuer gives an option as given and never reads it. A tool asking a person through the decision contract gives none.
 const cardOption = option.extend({ role: z.enum(['approve', 'reject']).optional() })
 // A release card shows every option of the issuer; one it does not offer now cannot be answered.
 // The issuer marks which options last beyond this call, so the card body groups them apart.
@@ -150,6 +149,8 @@ export const ReleaseDetailSchema = z
   .discriminatedUnion('state', [givenDetail, z.strictObject({ state: z.literal('unavailable') })])
   .refine(withinDetailBytes)
   .readonly()
+/** What whoever makes a card writes on it where it may be answered outside the application; left out, it may not. */
+const outsideToo = { answerableOutside: z.literal(true).optional() }
 const questionFields = {
   cardId: CardIdSchema,
   title: text(256),
@@ -203,6 +204,7 @@ export const QuestionSchema = z
   .discriminatedUnion('kind', [
     z.strictObject({
       ...questionFields,
+      ...outsideToo,
       kind: z.literal('question'),
       detail: CardDetailSchema.optional(),
       options: z.array(cardOption.readonly()).min(1).max(64).readonly(),
@@ -214,6 +216,7 @@ export const QuestionSchema = z
     }),
     z.strictObject({
       ...questionFields,
+      ...outsideToo,
       kind: z.literal('release'),
       target: z
         .strictObject({
@@ -256,6 +259,7 @@ export const DecisionQuestionSchema = z
   .discriminatedUnion('kind', [
     z.strictObject({
       ...decisionFields,
+      ...outsideToo,
       kind: z.literal('question'),
       detail: CardDetailSchema.optional(),
       options: z.array(option.readonly()).min(1).max(64).readonly(),

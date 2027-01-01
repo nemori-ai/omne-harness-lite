@@ -320,6 +320,31 @@ export const formInboxDdl = [
   `CREATE INDEX hi_wait_inbox_order_v2 ON hi_wait_inbox_v2(tenant_ref,wait_key,sequence);`,
 ] as const
 
+/** The platform a decision was given on, where it was not given in the application. */
+export const fromPlatformDdl = (table: 'hi_decisions_v2' | 'hi_wait_inbox_v2'): string =>
+  `ALTER TABLE ${table} ADD COLUMN from_platform TEXT CHECK(${stringCheck('from_platform', 1538)})`
+
+export function addColumn(
+  ddl: string,
+  table: string,
+  column: string,
+): Pick<MigrationModule, 'up' | 'verify'> {
+  return {
+    up(port) {
+      port.execute(ddl, [])
+    },
+    verify(port) {
+      const found = port.execute(
+        "SELECT 1 FROM sqlite_schema WHERE type='table' AND name=? AND instr(sql,?)>0 LIMIT 1",
+        [table, `${column} TEXT`],
+      )
+      return found.rows.length
+        ? { kind: 'verified' }
+        : { kind: 'failed', diagnostic: `column_missing: ${table}.${column}` }
+    },
+  }
+}
+
 export function createTables(
   ddl: readonly string[],
   tables: readonly string[],

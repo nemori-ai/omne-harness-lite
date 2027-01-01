@@ -25,15 +25,24 @@ it('the card of opening says why, each ask that would stand at once, and what co
   ])
 })
 
+it('names what would hold throughout apart from what is to be done', async () => {
+  const { title, rows } = await describes({ why: '久', asks: ['修单子'], rules: ['每单留一句'] })
+  expect(title).toBe('给这段对话开「长程」，先记下 2 条')
+  expect(rows).toContainEqual({ label: '一直要守', value: ['每单留一句'] })
+})
+
 it('the longest call still fits the card, and no ask is left out of it', async () => {
   const described = await describes({
     why: '长'.repeat(500),
     asks: Array.from({ length: 50 }, (_, no) => `${String(no)}${'长'.repeat(1_990)}`),
+    rules: Array.from({ length: 20 }, (_, no) => `${String(no)}${'长'.repeat(1_990)}`),
   })
   const judged = judgeReleaseDescription(described, undefined, DEFAULT_RELEASE_DETAIL_POLICY)
   if ('failure' in judged) throw new Error(judged.failure)
   const shown = judged.ok.rows.filter(({ label }) => label.startsWith('先记下'))
   expect(shown.flatMap(({ value }) => value)).toHaveLength(50)
+  const held = judged.ok.rows.filter(({ label }) => label.startsWith('一直要守'))
+  expect(held.flatMap(({ value }) => value)).toHaveLength(20)
 })
 
 it('only opening is described: the rest asks nobody', () => {

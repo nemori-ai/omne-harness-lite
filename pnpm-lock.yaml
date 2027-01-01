@@ -7083,6 +7083,9 @@ importers:
       '@omne-harness/ui-kit':
         specifier: workspace:*
         version: link:../../frontend/ui-kit
+      '@omne-harness/utc-instant':
+        specifier: workspace:*
+        version: link:../../common/utc-instant
       react:
         specifier: 'catalog:'
         version: 19.3.0
@@ -7167,6 +7170,28 @@ importers:
       '@omne-harness/json-text':
         specifier: workspace:*
         version: link:../../common/json-text
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/im/im-cards:
+    dependencies:
+      '@omne-harness/identity':
+        specifier: workspace:*
+        version: link:../../identity/identity
+      '@omne-harness/im':
+        specifier: workspace:*
+        version: link:../im
+      '@omne-harness/im-contract':
+        specifier: workspace:*
+        version: link:../im-contract
+    devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -7292,6 +7317,9 @@ importers:
       '@omne-harness/im-access':
         specifier: workspace:*
         version: link:../im-access
+      '@omne-harness/im-cards':
+        specifier: workspace:*
+        version: link:../im-cards
       '@omne-harness/im-contract':
         specifier: workspace:*
         version: link:../im-contract

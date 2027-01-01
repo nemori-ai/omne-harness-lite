@@ -7,7 +7,9 @@ import {
   PageHeader,
   Section,
 } from '@omne-harness/ui-kit'
+import type { Reader } from '@omne-harness/shell-contract'
 import { useState, useSyncExternalStore, type JSX } from 'react'
+import type { Bindings } from '../model/bindings.ts'
 import type { ImDriver } from '../model/im-driver.ts'
 import { connectedText } from '../model/words.ts'
 import { imExchanges, imPage } from '../parts.ts'
@@ -20,10 +22,20 @@ export type ImPageProps = Readonly<{
   exchange?: string | undefined
   onFill?: ((account: string) => void) | undefined
   onOpenSession?: ((session: string) => void) | undefined
+  bindings?: Reader<Bindings> | undefined
 }>
 
+const nowhere: Reader<Bindings> = { get: () => undefined, subscribe: () => () => {} }
+
 /** The company IM for the person: what it is reached by, whom the assistant talks with there, and who talks now. */
-export function ImPage({ driver, exchange, onFill, onOpenSession }: ImPageProps): JSX.Element {
+export function ImPage({
+  driver,
+  exchange,
+  onFill,
+  onOpenSession,
+  bindings = nowhere,
+}: ImPageProps): JSX.Element {
+  const own = useSyncExternalStore(bindings.subscribe, bindings.get)
   const state = useSyncExternalStore(driver.subscribe, driver.getState)
   const [told, setTold] = useState<string | null>(null)
   const connect = async (platform: string): Promise<void> => {
@@ -49,6 +61,7 @@ export function ImPage({ driver, exchange, onFill, onOpenSession }: ImPageProps)
               state={state}
               onConnect={platform => void connect(platform)}
               onFill={onFill}
+              bindings={own}
             />
           </Section>
           <Section id="im-exchanges" title="往来" {...imExchanges.props}>

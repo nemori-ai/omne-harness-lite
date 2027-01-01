@@ -1832,6 +1832,14 @@
       "source": "packages/im/SPEC.md"
     },
     {
+      "id": "packages/im/im-cards",
+      "paths": ["packages/im/im-cards/src/**"],
+      "layer": "contract",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
       "id": "packages/im/im-tools",
       "paths": ["packages/im/im-tools/src/**"],
       "layer": "contract",

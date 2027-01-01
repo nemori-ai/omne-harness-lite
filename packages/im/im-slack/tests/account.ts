@@ -4,6 +4,7 @@ import type {
   Heard,
   ImLink,
   LinkState,
+  Press,
 } from '@omne-harness/im-contract'
 import { createSlackProvider } from '../src/index.ts'
 import { KEYS, startSlack, type SlackOptions, type StandIn } from './stand-in/slack.ts'
@@ -41,9 +42,10 @@ export function ledger() {
     states: [] as LinkState[],
     faults: [] as AccountFault[],
     moves: [] as string[],
+    presses: [] as Press[],
     cursor: null as string | null,
     fails: 0,
-    goingOn: [] as { place: string; topic: string | null; sent: string[] }[],
+    goingOn: [] as { place: string | null; topic: string | null; sent: string[] }[],
     on: {
       async taken(one: Heard, cursor: string | null) {
         book.arrivals += 1
@@ -55,6 +57,9 @@ export function ledger() {
         if (book.ids.has(one.id)) return
         book.ids.add(one.id)
         heard.push(one)
+      },
+      async pressed(press: Press): Promise<void> {
+        book.presses.push(press)
       },
       async moved(place: string, now: 'out' | 'in') {
         book.moves.push(`${place} ${now}`)

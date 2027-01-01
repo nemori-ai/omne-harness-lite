@@ -21,10 +21,15 @@ export function sorted({ asks }: Pick<LongRunLineView, 'asks'>): Sorted {
   }
 }
 
-export function leadOf({ asks, items }: Pick<LongRunLineView, 'asks' | 'items'>): string {
+export function leadOf({
+  asks,
+  items,
+  rules = [],
+}: Pick<LongRunLineView, 'asks' | 'items' | 'rules'>): string {
   const { open } = sorted({ asks })
   if (open.length > 0) return `还差 ${String(open.length)} 件`
   if (asks.length > 0) return '要办的都办到了'
+  if (rules.length > 0) return '眼下没有要办的'
   return items.length === 0 ? '还没有要办的事' : '刚开，等它来安排'
 }
 
@@ -86,11 +91,13 @@ export function underOf(ask: LongRunAskView): readonly string[] {
 
 export function becameOf(
   said: LongRunSaidView,
-  asks: readonly LongRunAskView[],
+  { asks, rules = [] }: Pick<LongRunLineView, 'asks' | 'rules'>,
 ): readonly string[] {
   if (said.became === null) return ['刚收到，还没安排']
   const byId = new Map(asks.map(ask => [ask.id, ask]))
   const lines = said.became.asks.map(id => {
+    const rule = rules.find(each => each.id === id)
+    if (rule !== undefined) return `一直守着：${rule.says}`
     const ask = byId.get(id)
     return ask === undefined ? `${id} 后来不要了` : `${whereOf(ask)}：${ask.says}`
   })

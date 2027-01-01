@@ -110,6 +110,13 @@ declare const account: {
                 ];
             };
         };
+        readonly boundAs: {
+            readonly rule: {
+                readonly kind: 'text';
+            };
+            readonly optional: true;
+            readonly since: 2;
+        };
     };
 };
 declare const platform: {
@@ -304,6 +311,7 @@ export declare const imProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly accounts: readonly {
                         readonly account: string;
+                        readonly boundAs?: string;
                         readonly faults: readonly {
                             readonly kind: "key-missing" | "key-refused" | "permission-missing" | "taken-away" | "unreachable";
                             readonly what: string | null;

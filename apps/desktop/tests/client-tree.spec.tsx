@@ -91,6 +91,7 @@ it('每个点由一个宿主声明，点的名字以宿主开头', async () => {
     'human-intervention.session-asks',
     'human-intervention.sessions-waiting',
     'identity.account-preferences',
+    'identity.bound-accounts',
     'live.call-face',
     'long-run.standing',
     'media.file-sources',
