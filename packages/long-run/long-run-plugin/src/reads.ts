@@ -2,7 +2,13 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { LineReads } from '@omne-harness/long-run-session'
 import type { EntryId } from '@omne-harness/session-contract'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
-import { OPENED, pagesOf, plainEntry, type HistoryOf } from '@omne-harness/session-reading'
+import {
+  OPENED,
+  pagesBack,
+  pagesOf,
+  plainEntry,
+  type HistoryOf,
+} from '@omne-harness/session-reading'
 import type { LongRunHost } from './host.ts'
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
@@ -30,6 +36,7 @@ export function lineReadsOf(ctx: Context, host: LongRunHost): LineReads {
     },
     saidAfter: pagesOf(historyOf, SAID),
     doneAfter: pagesOf(historyOf, DONE),
+    doneBack: pagesBack(historyOf, DONE),
     async entry({ entry, ...at }) {
       const found = await historyOf(at)
       if (found === undefined) return null

@@ -36,6 +36,9 @@ export const said = (book: Book, given: Omit<Recording, 'words'>, at = '1'): Boo
 /** A book with these asks, all from one word. */
 export const asking = (...says: string[]): Book =>
   said(EMPTY, { asks: says.map(each => ({ says: each })) })
+/** The same with one rule after them. */
+export const holding = (rule: string, ...says: string[]): Book =>
+  said(EMPTY, { asks: [...says.map(each => ({ says: each })), { says: rule, holds: true }] })
 export const standingOf = (book: Book, no = 1) => book.asks[no - 1]?.standing
 export const hand = (book: Book, ask: AskId, wait: Wait | null) => hands(book, [{ ask, wait }])
 export const reply = (book: Book, call: string, said: Reply, at: string) =>

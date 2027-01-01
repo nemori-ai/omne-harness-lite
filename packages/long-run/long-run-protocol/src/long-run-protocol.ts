@@ -1,6 +1,8 @@
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
 
-type Fields = Readonly<Record<string, { readonly rule: Rule; readonly optional?: true }>>
+type Fields = Readonly<
+  Record<string, { readonly rule: Rule; readonly optional?: true; readonly since?: number }>
+>
 
 const text = { kind: 'text' } as const
 const words = { kind: 'string' } as const
@@ -37,6 +39,7 @@ const ask = object({
   },
   met: { rule: nullable(object({ saw: { rule: words }, again: { rule: nullable(words) } })) },
 })
+const kept = object({ id: { rule: text }, says: { rule: words }, was: { rule: nullable(words) } })
 /** A word of the person or a change others made that has no outcome yet. `says` null: it cannot be read now. */
 const item = object({
   id: { rule: text },
@@ -56,6 +59,7 @@ const line = object({
   items: { rule: list(item) },
   words: { rule: count },
   told: { rule: told },
+  rules: { rule: list(kept), optional: true, since: 2 },
 })
 /** One word of the person. `opening`: it stands for everything said before the agent opened the book. `became`: the asks it went into and what was said of it besides; null, it has no outcome yet. */
 const said = object({
