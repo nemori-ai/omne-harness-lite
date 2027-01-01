@@ -1,3 +1,5 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { CALENDAR } from '../rows/im/agenda.ts'
 import { HOUSE_INTERFACE } from '../../../../packages/im/im-contract/tests/stand-in/house.ts'
 import { expect } from './desk.mjs'
@@ -130,16 +132,15 @@ export async function help(run) {
   d.record(`  - 群里一共：${JSON.stringify((await inGroup()).map(({ who, text }) => [who, text]))}`)
 }
 
-/** The person has the agent link a chat the company wrote itself, fills in the token, and hears from a colleague there. */
+/** The person has the agent write what links a chat the company wrote itself, and then links it. */
 export async function house(run) {
-  const { page, shot, d, chat } = run
-  const { nav, both, fills, says } = handsOf(run)
+  const { page, d, chat } = run
+  const { both, says } = handsOf(run)
   const lets = page.getByRole('button', { name: '本次放行' })
   await page.getByRole('button', { name: '新建会话' }).click()
   await says(
     `我们公司的聊天是自己写的，帮我把你接上去。地址 http://${chat.host}，就在这台电脑上。要发布、要装什么你就办，我同意。令牌在我手里，要填在哪你告诉我。接口说明：${HOUSE_INTERFACE.replaceAll('\n', ' ')}`,
   )
-  const isThere = page.getByRole('button', { name: /^接上 (?!Slack)/u })
   const end = Date.now() + 900_000
   for (let turn = 0; ; turn += 1) {
     if (Date.now() > end) throw new Error('no new platform on the page')
@@ -155,6 +156,32 @@ export async function house(run) {
   }
   await sleep(30_000)
   await both('house-written')
+  await links(run)
+}
+
+/** The same with the example of the Skill as it is, put there by the person: no model is asked. */
+export async function example(run) {
+  const { d, chat } = run
+  const from = new URL(
+    '../../../../packages/im/im-plugin/skills/connect-im/example/',
+    import.meta.url,
+  )
+  const to = join(d.dir, 'house-chat')
+  mkdirSync(to, { recursive: true })
+  for (const name of ['plugin.json', 'house.js']) {
+    const text = readFileSync(new URL(name, from), 'utf8')
+    writeFileSync(join(to, name), text.replaceAll('chat.example.com', chat.host))
+  }
+  const made = d.omne(['asset', 'create', 'plugin:house-chat', '--dir', to])
+  if (made.status !== 0) throw new Error(made.stderr)
+  await links(run)
+}
+
+/** What only the person does: presses 接上, says what colleagues call them, fills in the token; a colleague then looks for them. */
+async function links(run) {
+  const { page, shot, d, chat } = run
+  const { nav, both, fills } = handsOf(run)
+  const isThere = page.getByRole('button', { name: /^接上 (?!Slack)/u })
   await nav.click()
   await expect(isThere).toBeVisible({ timeout: 120_000 })
   await both('house-offered')
@@ -170,7 +197,14 @@ export async function house(run) {
   await shot('house-plugins')
   const made = JSON.parse(d.omne(['asset', 'list', 'plugin', '--json']).stdout).body.items
   const { name } = made.find(({ origin }) => origin === 'customized')
-  await page.getByText(name, { exact: true }).first().click()
+  const isOpen = page.getByText('设置与权限', { exact: true }).first()
+  if (!(await isOpen.isVisible()))
+    await page
+      .getByText(name, { exact: true })
+      .first()
+      .click({ timeout: 10_000 })
+      .catch(() => undefined)
+  await expect(isOpen).toBeVisible({ timeout: 30_000 })
   await shot('house-plugin')
   await fills(/令牌|密钥/u, chat.token)
   await shot('house-token')

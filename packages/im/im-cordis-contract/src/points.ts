@@ -127,7 +127,7 @@ export const imProvidersContract: Contract = Object.freeze({
     } as const),
   }),
   trial:
-    'Publish it, press 接上 on the IM page to make an account of it, fill in its keys, and see the account say 连着.',
+    'Publish it, press 接上 on the IM page to make an account of it, fill in its keys, and see the account say 可用.',
   resolve: 'conflict',
   binding: 'run',
   onError:

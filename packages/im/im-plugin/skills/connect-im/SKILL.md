@@ -49,7 +49,7 @@ Tell them in one message, and end your turn:
 
 1. On the 资产 page, tab 插件, at the plugin, section 设置与权限: fill in the token.
 2. On the IM page: press 接上 at the new platform, and fill in what colleagues call them.
-3. It then says 连着. What is missing stands there otherwise.
+3. It then says 可用. What is missing stands there otherwise.
 4. To have colleagues answered, they write a note on that page for a group or a person. Without one the assistant only tells them that somebody looked for them.
 
 New words are fetched every ten seconds, so an answer takes a little longer there than on Slack.

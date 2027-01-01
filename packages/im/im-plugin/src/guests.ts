@@ -45,7 +45,7 @@ export const providerForm = (principal: (ctx: Context) => unknown): OfficialItem
       gives: GIVES,
       example: IM_PROVIDER_EXAMPLE,
       trial:
-        'Publish it, press 接上 on the IM page, fill in the token on the page of the plugin and what colleagues call the person on the page of the account; the account then says 连着.',
+        'Publish it, press 接上 on the IM page, fill in the token on the page of the plugin and what colleagues call the person on the page of the account; the account then says 可用.',
     }
     ;(ctx.get(dynamisKey) as DynamisService).put([
       declare(imProvidersContract),
