@@ -21,6 +21,7 @@ import type { StoredForward } from './invocation-forwarding.ts'
 import {
   endingControl,
   endOf,
+  isStopAsked,
   isWaking,
   outcomeRequest,
   savingOf,
@@ -167,7 +168,8 @@ export async function tellOutcome<P>(
   if (isDismissed(controls)) return true
   const answered = asker === 'stopped' ? await wasAnswered(store, tenant, call) : true
   if (answered === null) return false
-  const targetStopped = controlThatEnded(delivery.terminal, controls) !== null
+  const targetStopped =
+    isStopAsked(controls) || controlThatEnded(delivery.terminal, controls) !== null
   return tell({
     principal,
     tenant,

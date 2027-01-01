@@ -38,6 +38,8 @@ export function savingOf(at: Readonly<{ marked: boolean; asker: AskerEnd; teller
 type Asked = Pick<ControlRecord, 'operation' | 'intent' | 'progress'>
 const isStop = ({ intent, progress }: Asked): boolean =>
   intent.kind !== 'background' && progress.kind !== 'rejected'
+export const isStopAsked = (controls: readonly Asked[]): boolean =>
+  controls.some(asked => asked.intent.kind === 'stop' && isStop(asked))
 const settledIt =
   (cause: InterruptionCause) =>
   ({ operation, intent }: Asked): boolean =>

@@ -1,6 +1,7 @@
 import {
   endingControl,
   endOf,
+  isStopAsked,
   isWaking,
   leavingOf,
   outcomeRequest,
@@ -11,7 +12,8 @@ import {
 
 /** `at-its-limit`: it came to the longest time it may run in front; `stopped-at-its-limit`: and a stop was under way by then. */
 type ByControl = 'stopped' | 'at-its-limit' | 'stopped-at-its-limit'
-export type TargetEnd = 'answered' | 'on-its-own' | ByControl
+/** `done-though-stopped`: a stop was taken, and it did its work to the end all the same. */
+export type TargetEnd = 'answered' | 'on-its-own' | 'done-though-stopped' | ByControl
 
 /** One rule left out, for the models that must fail. */
 type Slip =
@@ -24,6 +26,7 @@ type Slip =
   | 'takes-a-cut-in-for-a-stop'
   | 'takes-a-limit-for-a-stop'
   | 'forgets-the-stop-before-the-limit'
+  | 'asks-only-how-the-target-ended'
   | 'denies-without-a-seal'
   | 'nobody-leaves-for-an-unsure-asker'
   | 'tells-what-an-archive-took-in'
@@ -142,13 +145,14 @@ function endedBy(slip: Slip, how: ByControl | 'gave-way'): Controls[number] | un
     how === 'stopped-at-its-limit' && slip !== 'forgets-the-stop-before-the-limit'
   return endingControl(cause, isStoppedBefore ? [STOP, settling] : [settling])
 }
-const isTargetStopped = ({ target, slip }: World): boolean =>
-  target !== 'open' &&
-  target !== 'answered' &&
-  target !== 'on-its-own' &&
-  endedBy(slip, target) !== undefined
+function isTargetStopped({ target, slip }: World): boolean {
+  if (target === 'open' || target === 'answered' || target === 'on-its-own') return false
+  if (target === 'done-though-stopped')
+    return slip !== 'asks-only-how-the-target-ended' && isStopAsked([STOP])
+  return endedBy(slip, target) !== undefined
+}
 const wasStopAsked = ({ target }: World): boolean =>
-  target === 'stopped' || target === 'stopped-at-its-limit'
+  target === 'stopped' || target === 'stopped-at-its-limit' || target === 'done-though-stopped'
 
 /** The thread takes one input per request, whichever of its sessions is the present one; archived, it takes none and says so. */
 function arrived(w: World, asker: AskerEnd): World {

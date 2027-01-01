@@ -337,9 +337,45 @@ describe('what comes of a forwarded call goes one way: its parent brings it back
     },
   )
 
-  it.each(LIMIT_ROWS)(
-    'a target that came to its longest time, and %s: it is told, and only one nobody stopped before wakes',
+  const WITH_ITS_RUN = { kind: 'withdraw', reach: 'foreground-and-unadmitted' } as const
+  it.each([
+    ['a stop was taken before', taken([STOP, 'accepted']), false],
+    ['a stop was taken before, and found it ended', taken([STOP, 'already-ended']), false],
+    ['a stop was refused', taken([STOP, 'rejected']), true],
+    [
+      'a turn that was cancelled did not reach it',
+      taken([CUT_IN, 'relation-changed'], [WITH_ITS_RUN, 'rejected']),
+      true,
+    ],
+    ['it was moved to the background for a message', taken([CUT_IN, 'relation-changed']), true],
+  ] as const)(
+    'a target that did its work to the end, or failed, and %s: it is told whole, once, and wakes as a direct call would',
     async (_, controls, wake) => {
+      for (const terminal of [{ kind: 'completed' }, { ...lost, cause: 'executor' }] as const) {
+        const f = await lateFixture()
+        await f.leave()
+        await f.targetAsked(...controls)
+        ok(await f.push({ ...f.payload, terminal }))
+        ok(await f.push({ ...f.payload, terminal }))
+        expect(f.told).toMatchObject([{ wake, content: f.payload.value.content }])
+      }
+    },
+  )
+
+  it('a parent that did its work to the end answered, whatever was asked of it', async () => {
+    const f = await lateFixture()
+    await f.parentIs({
+      terminal: { kind: 'completed' },
+      controls: taken([STOP, 'accepted']),
+    } as never)
+    ok(await f.push())
+    expect(f.told).toMatchObject([{ wake: true }])
+  })
+
+  it.each(LIMIT_ROWS)(
+    'a target that came to its longest time, and %s: it is told, and wakes unless a stop was asked of it',
+    async (_, controls, isUnstopped) => {
+      const wake = isUnstopped && !controls.some(({ intent }) => intent === STOP)
       const f = await lateFixture()
       await f.leave()
       await f.targetAsked(...controls)
