@@ -222,6 +222,22 @@ describe('a place in a picture', () => {
     expect(hands.did).toMatchObject([{ at: { point: [400, 200], size: [800, 600] } }])
   })
 
+  it('is where a key goes once the pointer was put there, and nothing is pressed on the strength of that', async () => {
+    const { desktop, hands, window, act } = await opened()
+    await desktop.shot('mine', 's', { allowed: NOTES, window, scope: null, longSide: 1000 })
+    const over = (on: string | readonly [number, number]): ActStep => ({ do: 'hover', on })
+    const key: ActStep = { do: 'press', key: 'f4', held: [] }
+    const ends = async (...steps: ActStep[]) => (await act(...steps)).steps.map(({ end }) => end)
+    expect(await ends(over([500, 250]), key)).toEqual(['sent', 'sent'])
+    expect(await ends(over([500, 250]), { ...click(), on: [500, 250] })).toEqual([
+      'sent',
+      'not-done',
+    ])
+    // What shows under it may well be told of there.
+    expect(await ends(over(`${window}:b`), key)).toEqual(['sent', 'not-done'])
+    expect(hands.did.map(step => step.do)).toEqual(['hover', 'key', 'hover', 'hover'])
+  })
+
   it('counts from the corner of the part that was looked at more closely, as deep as one likes', async () => {
     const { desktop, hands, window, act } = await opened()
     const shot = (region: ScreenPart | null) =>
@@ -388,6 +404,52 @@ describe('a way that touched what the person has', () => {
     expect(await act(there)).toMatchObject({ stopped: 'seat' })
     await settled()
     expect(account.ways).toEqual({})
+  })
+
+  it('goes on where only waking the application did, and leaves it to rest from then on', async () => {
+    const { hands, account, window, act } = await opened()
+    hands.next = () => {
+      hands.touch('woken')
+      return { kind: 'sent', kept: true }
+    }
+    expect(await act(go(window), pick(window))).toMatchObject({
+      steps: [{ end: 'done' }, { end: 'done' }],
+      stopped: null,
+    })
+    expect(hands.did.map(step => 'asleep' in step && step.asleep)).toEqual([false, true])
+    await settled()
+    const row = (app: string) => JSON.stringify(['native wake', 'paper', app, '1'])
+    expect(account.ways).toEqual({ [row('key.notes')]: 'woken' })
+    // Nearly all the others need it.
+    const other = { key: 'other', version: '1', system: 'paper' }
+    expect(isOff([row('a'), row('b'), row('c')], other, 'native wake')).toBe(false)
+    expect(isOff([row('other')], other, 'native wake')).toBe(true)
+  })
+
+  it('ends the batch where that was seen only after something was sent, and turns off no way for it', async () => {
+    const { hands, account, window, act } = await opened()
+    hands.next = () => {
+      hands.touch('woken late')
+      return { kind: 'sent', kept: true }
+    }
+    expect(await act(go(window), pick(window))).toMatchObject({
+      steps: [{ end: 'done' }, { end: 'not-done' }],
+      stopped: 'seat',
+    })
+    hands.next = () => ({ kind: 'sent', kept: true })
+    expect((await act(go(window))).steps).toMatchObject([{ end: 'done' }])
+    expect(hands.did.map(step => 'asleep' in step && step.asleep)).toEqual([false, true])
+    await settled()
+    expect(Object.keys(account.ways)).toEqual([
+      JSON.stringify(['native wake', 'paper', 'key.notes', '1']),
+    ])
+  })
+
+  it('has the window hear a key first also in a page, and a press there as it is', () => {
+    const page = [at(seen('web', 'web area', ''), 0), at(seen('go', 'button', 'Go'), 1)]
+    const press: ActStep = { do: 'press', key: 'p', held: ['cmd'] }
+    expect(wayOf(press, [], page)).toMatchObject({ step: { do: 'key', turn: true } })
+    expect(wayOf(click(), [on('go')], page)).toMatchObject({ step: { do: 'click', turn: false } })
   })
 
   it('stays off with the next holder, for this version of the application on this system', () => {

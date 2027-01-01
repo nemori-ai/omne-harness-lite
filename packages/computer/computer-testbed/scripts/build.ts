@@ -17,6 +17,7 @@ import {
   MODERN,
   PERSON,
   SUBJECT,
+  SURFACE,
   type App,
 } from '../src/apps.ts'
 import { DISPLAYS, EDGES, LOAD, OUTSIDE } from '../src/outside.ts'
@@ -41,6 +42,7 @@ const COMMON: Readonly<Record<string, (name: string) => boolean>> = {
   boxes: name => name.endsWith('card.swift'),
   desk: () => false,
   canvas: () => false,
+  surface: () => false,
 }
 const swiftIn = (directory: string) =>
   readdirSync(join(root, 'native', directory))
@@ -114,8 +116,8 @@ if (import.meta.main) {
   if (process.platform === 'darwin') {
     // Building the driver anew asks for nothing: it is signed as before. It is left alone where it is not needed.
     for (const app of own
-      ? [BOXES, CANVAS]
-      : [HAND, PERSON, SUBJECT, FORWARD, MODERN, BOXES, CANVAS])
+      ? [BOXES, CANVAS, SURFACE]
+      : [HAND, PERSON, SUBJECT, FORWARD, MODERN, BOXES, CANVAS, SURFACE])
       buildApp(app)
     buildDesks()
     buildEngine()
