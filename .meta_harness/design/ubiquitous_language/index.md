@@ -478,7 +478,7 @@
 | [UL-schedule-date-policy](terms/execution-and-outcome.md#ul-schedule-date-policy--日程日期处理策略--schedule-date-policy) | 日程日期处理策略 | Schedule Date Policy | 基础候选遇非工作日时保持、跳过或向前／向后移到工作日。 |
 | [UL-schedule-catch-up-policy](terms/execution-and-outcome.md#ul-schedule-catch-up-policy--日程补跑策略--schedule-catch-up-policy) | 日程补跑策略 | Schedule Catch-up Policy | 日程声明是否补跑及当前时刻前最近最多补多少次；不重跑已有 Job。 |
 | [UL-schedule-overlap-policy](terms/execution-and-outcome.md#ul-schedule-overlap-policy--日程重叠策略--schedule-overlap-policy) | 日程重叠策略 | Schedule Overlap Policy | 同一日程的新工作遇到先前未结束动作时，选择跳过、停止先前后执行、独立并行或等待执行。 |
-| [UL-job-notification-policy](terms/execution-and-outcome.md#ul-job-notification-policy--作业通知策略--job-notification-policy) | 作业通知策略 | Job Notification Policy | 工作意图声明执行事件与通知内容要求，各 Job 持有自身采用的声明。 |
+| [UL-job-notification-policy](terms/execution-and-outcome.md#ul-job-notification-policy--作业通知策略--job-notification-policy) | 作业通知策略 | Job Notification Policy | **已弃用**：作业的每个实际事件都交给通知，提醒谁、多急归通知订阅与注意力策略 |
 | [UL-output-generation](terms/execution-and-outcome.md#ul-output-generation--输出代--output-generation) | 输出代 | Output Generation | 工程遥测提供者里整体准备、启用、排空、关闭的一组输出实现；**不是 Cordis 插件换代**；形态未定 |
 | [UL-drb-release](terms/execution-and-outcome.md#ul-drb-release--drb-的释放--drb-release) | DRB 的释放 | DRB Release | 结束一份 DRB 的在用：之后不能经它做事、收东西，订了的会话各收一次释放通知；保留为已释放；**不删除，不连带成员，不是放行** |
 
@@ -514,7 +514,7 @@
 | [UL-action-reviewer](terms/interaction-and-dispatch.md#ul-action-reviewer--动作审查者--action-reviewer) | 动作审查者 | Action Reviewer | 替放行判断看一件本该问人的事的那一方，至多一个；**不授权** |
 | [UL-review-conclusion](terms/interaction-and-dispatch.md#ul-review-conclusion--审查结论--review-conclusion) | 审查结论 | Review Conclusion | 放、不放、交给人、没审成，恰四种；**没审成不当成放** |
 | [UL-persons-own-words](terms/interaction-and-dispatch.md#ul-persons-own-words--人的原话--persons-own-words) | 人的原话 | Person's Own Words | 人亲手输入的话与人写的作业目的；agent 写的、程序替人送的不算 |
-| [UL-inbound-arrival](terms/interaction-and-dispatch.md#ul-inbound-arrival--入站到达--inbound-arrival) | 入站到达 | Inbound Arrival | 外面送进一条工作线、**被受理之后**的那条事实；**不是消息**，**裸写「到达」不作数** |
+| [UL-inbound-arrival](terms/interaction-and-dispatch.md#ul-inbound-arrival--入站到达--inbound-arrival) | 入站到达 | Inbound Arrival | 外面送进一条工作线、会成为会话消息、**被受理之后**的那条事实；**不含卡片答复与控制指令**，**不是消息本身**，**裸写「到达」不作数** |
 | [UL-background-result-eligibility](terms/interaction-and-dispatch.md#ul-background-result-eligibility--后台结果投递资格--background-result-eligibility) | 后台结果投递资格 | Background Result Eligibility | 转了后台的执行，真实结局还能不能作为入站到达进入它的工作线；只有归档撤销，关上发起它的会话、单独停止与取消 Run 都不撤销 |
 | [UL-non-waking-input](terms/interaction-and-dispatch.md#ul-non-waking-input--不叫醒的输入--non-waking-input) | 不叫醒的输入 | Non-waking Input | 已受理、但**不能单独使会话开始一轮**的入站到达；停止提醒与被停调用的结局 |
 | [UL-input-source](terms/interaction-and-dispatch.md#ul-input-source--输入来源--input-source) | 输入来源 | Input Source | 一个业务向会话登记的声明：这类输入是谁、凭什么送来；不写作者角色；登记不等于许可 |
@@ -524,7 +524,7 @@
 | [UL-background-call-number](terms/interaction-and-dispatch.md#ul-background-call-number--后台调用短号--background-call-number) | 后台调用短号 | Background Call Number | 工作线给一项后台执行的编号，接续交接之后不变，**不是调用的身份** |
 | [UL-inbound-target](terms/interaction-and-dispatch.md#ul-inbound-target--投递目标--inbound-target) | 投递目标 | Inbound Target | 连接件两种投递方式里 ①「已有会话开口接收」那一路的配置：进哪个会话，**本版只指一个已有的会话**；落点与身份类，**不是交付面** |
 | [UL-business-flow-extension-point](terms/interaction-and-dispatch.md#ul-business-flow-extension-point--业务流程拓展点--business-flow-extension-point) | 业务流程拓展点 | Business Flow Extension Point | 拦得住请求，**碰不到已经落定的事实**；**与 Loop 拓展点并列的另一类** |
-| [UL-control-command](terms/interaction-and-dispatch.md#ul-control-command--控制指令--control-command) | 控制指令 | Control Command | 对正在发生的事或队列本身的直接处置，**不是内容、不排队** |
+| [UL-control-command](terms/interaction-and-dispatch.md#ul-control-command--控制指令--control-command) | 控制指令 | Control Command | 对正在发生的事或队列本身的直接处置，**不是内容、不排队**，**不是入站到达** |
 | [UL-queue-jump](terms/interaction-and-dispatch.md#ul-queue-jump--插队--queue-jump) | 插队 | Queue Jump | 「这句话我要现在就被看到」，**插的是时间不是位置**；**不终止运行** |
 | [UL-delivery-surface](terms/interaction-and-dispatch.md#ul-delivery-surface--交付面--delivery-surface) | 交付面 | Delivery Surface | 把日志投影给人看、把人做的事送进受理的那一面，**不持有领域事实、没有自己的领域语义**；有命令行应用与桌面应用两种 |
 | [UL-presentation-form](terms/interaction-and-dispatch.md#ul-presentation-form--呈现形式--presentation-form) | 呈现形式 | Presentation Form | 同一份事实交给读者的形式，**恰两种**：人读 / 机读；**别混会话运行模式** |

@@ -12,11 +12,12 @@ const KINDS = [
   'select_loop',
   'chat',
   'decide',
-  'live_open',
-  'live_say',
-  'live_end',
   'finish',
+  'fail',
+  'map',
 ]
+/** Named together at the first look; each is told in full at its own place. */
+const RARER = ['embed', 'rerank', 'generate', 'workflow', 'live_open', 'live_say', 'live_end']
 
 describe('how a loop definition is written, on the release tree (C211)', () => {
   it(
@@ -33,6 +34,14 @@ describe('how a loop definition is written, on the release tree (C211)', () => {
             lines.some(line => line.startsWith(`- ${kind} (`)),
             kind,
           ).toBe(true)
+        expect(helped).not.toContain('more lines')
+        const rarer = lines.find(line => line.startsWith('Rarer kinds')) ?? ''
+        for (const kind of RARER) expect(rarer, kind).toMatch(new RegExp(`\\b${kind}\\b`, 'u'))
+        const live = await ask([
+          extensions('help', { name: 'publish', category: 'LoopDefinition/live_open' }),
+        ])
+        expect(live).toContain('- live_open (model?, instructions,')
+        expect(live).toContain('Outcomes: opened, failed, blocked.')
         const open = lines.indexOf('---')
         const close = lines.indexOf('---', open + 1)
         const declared = `${lines.slice(open, close + 1).join('\n')}\n`

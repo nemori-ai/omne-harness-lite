@@ -15,7 +15,7 @@ import {
   toolCallsByRequest,
   type ReleaseTree,
 } from '../support/release-tree.ts'
-import { heldForAll, listedBy } from '../support/official-plugins.ts'
+import { listedBy, settledForAll } from '../support/official-plugins.ts'
 import { testAgents } from '../support/test-agents.ts'
 
 const SONNET = 'anthropic/claude-sonnet-5.6'
@@ -198,10 +198,10 @@ describe('the official agents on the release tree', () => {
       let without: readonly string[] = []
       await onReleaseTree(
         { script: listening().script, withoutRows: () => [name] },
-        async tree => void (without = heldForAll(tree)),
+        async tree => void (without = await settledForAll(tree)),
       )
       const exit = await onReleaseTree({ script: listening().script }, async tree => {
-        const own = heldForAll(tree)
+        const own = await settledForAll(tree)
         const members = await listedBy(tree, name)
         const more = own.filter(each => !without.includes(each))
         const bindings = more.filter(each => each.startsWith('tool.bindings/'))

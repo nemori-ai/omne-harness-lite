@@ -39,6 +39,11 @@ const SILENT: CallFailure = {
   what: 'the book cannot be read or written now',
   effect: 'none',
 }
+const unwritten = (said: string, lasting = false): CallFailure => ({
+  kind: 'fault',
+  what: `the book was not written: ${said}${lasting ? '; asking again does not help' : ''}`,
+  effect: 'none',
+})
 const NOT_SET_UP: CallFailure = {
   kind: 'closed',
   why: 'books are not set up here',
@@ -66,7 +71,7 @@ function answered<T>(
     case 'unknown':
       return fail(RESEND)
     case 'basis-unavailable':
-      return fail(SILENT)
+      return fail(outcome.said === undefined ? SILENT : unwritten(outcome.said, outcome.lasting))
   }
 }
 

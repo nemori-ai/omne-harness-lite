@@ -11,6 +11,7 @@ import {
   type TelemetryPort,
 } from '@omne-harness/telemetry-contract'
 import type { SessionDiagnose, SessionDiagnostic } from './diagnostics.ts'
+import { failureFacts, FAILURE_KINDS, FAILURE_OWNERS } from './failure-facts.ts'
 import type { SessionMeasure, SessionRoundCompleteEvent, SessionSegmentEvent } from './measure.ts'
 
 const OWNER = 'session'
@@ -94,6 +95,9 @@ export const sessionDiagnosticEvent = defineEvent({
       ],
     },
     reason: { kind: 'enum', values: DIAGNOSTIC_REASONS },
+    failure: { kind: 'enum', values: FAILURE_KINDS, optional: true },
+    failureOwner: { kind: 'enum', values: FAILURE_OWNERS, optional: true },
+    failureField: { kind: 'ref', owner: REF_OWNER, maxBytes: 256, optional: true },
   },
 })
 
@@ -213,6 +217,7 @@ export function createSessionTelemetry(
       owner: diagnostic.owner,
       step: diagnostic.step,
       reason: diagnosticReason(diagnostic.reason),
+      ...failureFacts(diagnostic.failure),
     })
   }
 

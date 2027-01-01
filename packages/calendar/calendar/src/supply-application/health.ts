@@ -14,6 +14,8 @@ import type { CalendarJournalHealth, CalendarSupplyDependencies } from './ports.
 import type { CalendarReadResult } from '../persistence.ts'
 import type { CalendarSupplyPolicy } from '../supply/types.ts'
 import { authorize, authorityFailed, supplyError } from './access.ts'
+import { describeFinding } from './candidate.ts'
+import { unreadSource } from './materials.ts'
 import { CALENDAR_SUPPLY_POLICY_VERSION, fixedPolicy } from './probes.ts'
 
 /** The start, in the zone of the calendar, of the day `days` after the one of an instant. */
@@ -66,6 +68,28 @@ function failingSinceOf(state: CalendarJournalHealth): Instant | null {
   return starts.filter(start => start !== null).toSorted()[0] ?? null
 }
 
+/** What a failing supply lacks when it is not the official schedule: that one came and was read, or can be had. */
+function lackOf(
+  state: CalendarJournalHealth,
+  policy: CalendarSupplyPolicy,
+): Pick<CalendarHealth, 'lacks'> {
+  const official = policy.sources
+    .filter(source => source.provenanceClass === 'firstPartyAuthority')
+    .map(source => source.sourceId)
+  const reached = (id: string) =>
+    state.sources.some(source => source.sourceId === id && source.failingSince === null)
+  const failing = state.sources.some(source => source.failingSince !== null)
+  if (state.failingSince === null)
+    return failing && official.every(reached) ? { lacks: 'other-source' } : {}
+  const { came = [], reasons = [] } = state.lastFailed ?? {}
+  const read = (id: string) =>
+    came.includes(id) && !reasons.includes(describeFinding(unreadSource(id)))
+  const blocked = state.sources.some(
+    source => source.failingSince !== null && official.includes(source.sourceId),
+  )
+  return official.every(read) && !blocked ? { lacks: 'adoption' } : {}
+}
+
 function supplyStanding(
   state: CalendarJournalHealth | null,
   knownSources: boolean,
@@ -116,6 +140,7 @@ function journalHealth(
     supply: supplyStanding(state, knownSources),
     consecutiveFailures: state?.consecutiveFailures ?? 0,
     failingSince: state && failingSinceOf(state),
+    ...(state && policy && lackOf(state, policy)),
     lastSuccess: state?.lastSuccess ?? null,
     pendingRuns: state?.pendingRuns.length ?? 0,
     sources: state?.sources ?? [],

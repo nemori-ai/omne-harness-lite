@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import type { WireRecord } from '@omne-harness/model-contract'
 import { createWarmFirstGate } from '@omne-harness/model'
+import { identity, unbox } from './memory-fixture.ts'
 import { collect, sendFixture, signal } from './send-fixture.ts'
 
 const LAYERS = { blocks: 2, digest: 'a'.repeat(64) }
@@ -57,6 +59,69 @@ it('holds a second first request of the same beginning until the response of the
   expect(f.counts().starts).toBe(2)
   await facts.return?.()
   if (started.kind === 'started') await collect(started.facts)
+})
+
+it('holds no request of one tenant for the same beginning of another tenant', async () => {
+  const { made } = gate()
+  const one = await sendFixture({ wire: FIRST })
+  const other = await sendFixture({ wire: FIRST, scope: identity('6') })
+  expect(other.demand.tenant).not.toEqual(one.demand.tenant)
+  const first = await one.makeSender({ warmFirst: made }).send(one.demand, signal())
+  const sender = other.makeSender({ warmFirst: made })
+  const pending = sender.send(other.demand, signal())
+  expect(await settled(pending)).toBe(true)
+  // The gate is the one that holds: a second request of the other tenant waits for its own first.
+  const behind = sender.send(await other.additionalDemand(), signal())
+  expect(await settled(behind)).toBe(false)
+  for (const sent of [first, await pending]) if (sent.kind === 'started') await collect(sent.facts)
+  const last = await behind
+  if (last.kind === 'started') await collect(last.facts)
+})
+
+it('changes neither the request it held nor the identity and the record of its call', async () => {
+  /** Sends two requests of one beginning, the second while the first is out; what the second was sent as, and its record. */
+  const second = async (held: boolean) => {
+    const f = await sendFixture({ wire: FIRST })
+    const given: unknown[] = []
+    const resources: typeof f.resources = {
+      async acquire(demand) {
+        const got = await f.resources.acquire(demand)
+        if ('failure' in got) return got
+        const { transport } = got.ok
+        return {
+          ok: {
+            ...got.ok,
+            transport: {
+              prepare(...input: Parameters<typeof transport.prepare>) {
+                given.push(structuredClone(input))
+                return transport.prepare(...input)
+              },
+            },
+          },
+        } as typeof got
+      },
+    }
+    const sender = f.makeSender({ resources, ...(held && { warmFirst: gate().made }) })
+    const first = await sender.send(f.demand, signal())
+    const demand = await f.additionalDemand()
+    const pending = sender.send(demand, signal())
+    expect(await settled(pending)).toBe(!held)
+    if (first.kind === 'started') await collect(first.facts)
+    const sent = await pending
+    if (sent.kind === 'started') await collect(sent.facts)
+    const records = unbox(await f.dependencies.commands.dispatches(demand))
+    expect(records.map(record => record.dispatch)).toEqual([demand.dispatch])
+    expect(given.length).toBe(2)
+    return JSON.parse(
+      // Both are made anew in every run: the id of the dispatch and the operation that wrote its intent.
+      JSON.stringify({ given: given[1], records })
+        .replaceAll(demand.dispatch, 'the-dispatch')
+        .replaceAll(/mop_[0-9a-f-]{36}/gu, 'the-intent'),
+    ) as unknown
+  }
+  const held = await second(true)
+  expect(held).toEqual(await second(false))
+  expect(held).toMatchObject({ records: [{ send: 'started' }] })
 })
 
 const at = (blocks: number, mark: string) => ({ blocks, digest: mark.repeat(64) })
@@ -239,7 +304,9 @@ it('tells the gate that a first request ended with no response when it is closed
   const [key, member] = told.enter.mock.calls[0] as unknown as [string, string]
   expect(told.ended).toHaveBeenCalledWith(key, member)
   expect(key).toContain(LAYERS.digest)
-  expect(key).toContain(f.demand.tenant)
+  const tenant = tenantCodec.encode(f.demand.tenant)
+  if (!tenant.ok) throw new Error('fixture tenant')
+  expect(key).toContain(tenant.value)
   expect(member).toBe(f.demand.dispatch)
 })
 

@@ -99,6 +99,13 @@ describe('hygiene-spec-content', () => {
     expect(content('本节是候选设计。')).toHaveLength(1)
   })
 
+  it('accepts 偏离 as a word and rejects it only where a line is one', () => {
+    expect(
+      content('- 已知偏离禁止采用。\n- 这是对协议的有意偏离：写类请求可能已产生效果。'),
+    ).toEqual([])
+    expect(content('| 偏离：不可用 |')).toEqual([])
+  })
+
   it.each([
     ['日期', '生效于 2026-11-12。'],
     ['提交号', '见 `0c1f2f4cc`。'],
@@ -111,6 +118,9 @@ describe('hygiene-spec-content', () => {
     ['状态词', '候选方案。'],
     ['状态词', '阶段 2 提供。'],
     ['状态词', '这是 draft。'],
+    ['偏离', '- 偏离：组织层没有来源。'],
+    ['偏离', '  - **偏离**：组织层没有来源。'],
+    ['偏离', '偏离：组织层没有来源。'],
   ])('rejects %s: %s', (_, text) => {
     expect(content(text)).toHaveLength(1)
   })

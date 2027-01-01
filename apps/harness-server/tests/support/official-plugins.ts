@@ -1,5 +1,8 @@
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { commandPlacesSettings } from '../../src/rows/execution-sandbox/command-places.ts'
+import { sandboxStandingOf } from '../../src/rows/execution-sandbox/standing.ts'
 import type { ReleaseTree } from './release-tree.ts'
+import { pollUntil } from './poll.ts'
 
 /** The members the manifest of an official Plugin lists, as the official layer holds that manifest. */
 export async function listedBy(tree: ReleaseTree, name: string) {
@@ -21,9 +24,24 @@ export async function listedBy(tree: ReleaseTree, name: string) {
   return server.members
 }
 
-/** What is put for the whole deployment, as point, key and id. A provider of an execution environment is named anew at each start. */
-export const heldForAll = (tree: ReleaseTree): readonly string[] =>
+const placedForAll = (tree: ReleaseTree) =>
   (tree.scope.get(dynamisKey) as DynamisService)
     .registry()
     .placed.filter(({ scope }) => scope.length === 0)
-    .map(({ point, key, id }) => [point, key.replace(/@[0-9a-f-]{36}$/u, ''), id].join('/'))
+
+/** What is put for the whole deployment, as point, key and id. A provider of an execution environment is named anew at each start. */
+export const heldForAll = (tree: ReleaseTree): readonly string[] =>
+  placedForAll(tree).map(({ point, key, id }) =>
+    [point, key.replace(/@[0-9a-f-]{36}$/u, ''), id].join('/'),
+  )
+
+/** The same once the start is over with the sandbox, which it tries while it already serves: the provider is put where the sandbox holds, and the settings of where commands run are put anew to say so. */
+export async function settledForAll(tree: ReleaseTree): Promise<readonly string[]> {
+  const said = JSON.stringify(commandPlacesSettings(await sandboxStandingOf(tree.scope)))
+  await pollUntil(
+    'the settings to say whether there is a sandbox',
+    () => placedForAll(tree).some(({ item }) => JSON.stringify(item) === said),
+    isSaid => isSaid,
+  )
+  return heldForAll(tree)
+}

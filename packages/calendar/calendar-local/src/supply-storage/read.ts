@@ -8,11 +8,28 @@ import {
   PAGE_LIMIT,
   readSchema,
   runSchema,
+  storedRunSchema,
   storedSchema,
   storedStandingSchema,
   type Read,
 } from './schema.ts'
 import { count, record, records } from './records.ts'
+
+type LastFailed = Readonly<{ lastFailed?: { came: string[]; reasons: string[] } }>
+
+/** What a failed refresh had in hand, and what was said of it. */
+function lastFailedOf(port: ReadPort, sequence: unknown): LastFailed {
+  if (sequence === null) return {}
+  const run = record(
+    port,
+    'SELECT record FROM ca_supply_runs WHERE sequence = ?',
+    [Number(sequence)],
+    storedRunSchema,
+  )
+  if (run?.command.address.operation !== 'refresh') return {}
+  const { sources, reasons } = run.command.candidate
+  return { lastFailed: { came: sources.map(source => source.sourceId), reasons: [...reasons] } }
+}
 
 function health(input: Extract<Read, { kind: 'health' }>, port: ReadPort): JsonValue {
   const params = [input.systemScopeRef, input.calendarId]
@@ -35,7 +52,7 @@ function health(input: Extract<Read, { kind: 'health' }>, port: ReadPort): JsonV
     params,
   ).rows[0]
   const failures = port.execute(
-    "SELECT count(*), min(completed_at) FROM ca_supply_runs WHERE scope = ? AND calendar = ? AND sequence > ? AND outcome IN ('withheld','rejected','refused') LIMIT 1",
+    "SELECT count(*), min(completed_at), max(sequence) FROM ca_supply_runs WHERE scope = ? AND calendar = ? AND sequence > ? AND outcome IN ('withheld','rejected','refused') LIMIT 1",
     [...params, success?.[0] ?? 0],
   ).rows[0]
   return {
@@ -46,6 +63,7 @@ function health(input: Extract<Read, { kind: 'health' }>, port: ReadPort): JsonV
       .string()
       .nullable()
       .parse(failures?.[1] ?? null),
+    ...lastFailedOf(port, failures?.[2] ?? null),
     lastSuccess: success === undefined ? null : z.string().parse(success[1]),
   }
 }
