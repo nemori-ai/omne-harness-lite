@@ -102,10 +102,10 @@ const NODE_ROLES = {
   generate: 'make media',
   embed: 'find items alike',
   rerank: 'order documents',
-  live_open: 'open live call',
-  live_say: 'send to call',
-  live_end: 'end live call',
-  live_relay: 'give from call',
+  live_open: 'a live call',
+  live_say: 'a live call',
+  live_end: 'a live call',
+  live_relay: 'a live call',
   agent: 'call agent',
   select_loop: 'pick next loop',
   workflow: 'run workflow',
@@ -127,22 +127,47 @@ const briefOutcomes = (entry: LoopNodeEntry): string =>
     .replace(/\.$/u, '')
     .replace(/\. With /gu, '; with ')
 
-/** One-pass map of a graph catalog: rules + one compact line per kind (fields, role, outcomes); per-kind semantics and answer fields live under category/<kind>. */
+/** The kinds few graphs need: the first look names them on one line, and help on the kind says the rest. */
+const RARER: ReadonlySet<string> = new Set<keyof typeof NODE_ROLES>([
+  'runtime_context',
+  'media',
+  'generate',
+  'embed',
+  'rerank',
+  'live_open',
+  'live_say',
+  'live_end',
+  'live_relay',
+  'workflow',
+])
+
+function rarerOf(kinds: readonly string[]): readonly string[] {
+  if (kinds.length === 0) return []
+  const roleOf = (kind: string | undefined) => NODE_ROLES[kind as keyof typeof NODE_ROLES]
+  const said = kinds.map((kind, at) =>
+    roleOf(kind) === roleOf(kinds[at + 1]) ? kind : `${kind} (${roleOf(kind)})`,
+  )
+  return [`Rarer kinds: ${said.join(', ')}.`]
+}
+
+/** One-pass map of a graph catalog: rules + one compact line per kind (fields, role, outcomes), the rarer ones named together; per-kind semantics and answer fields live under category/<kind>. */
 export function loopGraphBrief(catalog: LoopNodeCatalog, category: string): readonly string[] {
-  const top = Object.entries(catalog)
-    .filter(([, entry]) => entry.where === 'top')
-    .map(([kind]) => kind)
+  const entries = Object.entries(catalog)
+  const top = entries.filter(([, entry]) => entry.where === 'top').map(([kind]) => kind)
   const topNote = top.length === 0 ? '' : ` Top-level only: ${top.join(', ')}.`
   return [
     RULES,
-    `The kinds of node, their fields and their outcomes follow. Each line is kind (fields) — role -> outcomes (? optional, literal raw JSON).${topNote} Details & answer shape: help with category ${category}/<kind>.`,
-    ...Object.entries(catalog).map(
-      ([kind, entry]) =>
-        `- ${kind} (${fieldsOf(entry)}) — ${NODE_ROLES[kind as keyof typeof NODE_ROLES]} -> ${briefOutcomes(entry)}`,
-    ),
+    `The kinds of node: kind (fields) — role -> outcomes (? optional, literal raw JSON).${topNote} Any kind in full, with its answer: help with category ${category}/<kind>.`,
+    ...entries
+      .filter(([kind]) => !RARER.has(kind))
+      .map(
+        ([kind, entry]) =>
+          `- ${kind} (${fieldsOf(entry)}) — ${NODE_ROLES[kind as keyof typeof NODE_ROLES]} -> ${briefOutcomes(entry)}`,
+      ),
     '- choice (no fields) — routes in order -> evaluated',
     '- map (over, join literal, limit?, body) — per-item body -> done; join "first": won, none',
     '- return (value), raise (reason) — end map body',
+    ...rarerOf(entries.flatMap(([kind]) => (RARER.has(kind) ? [kind] : []))),
   ]
 }
 
