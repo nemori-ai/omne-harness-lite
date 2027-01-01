@@ -30,10 +30,7 @@ export function roundKey(
   return digestOf([execution, passage, round])
 }
 
-/**
- * Which time a round is handed to HITL, from 1. A hand-over ruled out for good leaves its wait and its
- * operations behind; the next one has its own, so a round has the cards of one hand-over at most.
- */
+/** Which time a round is handed to HITL, from 1: each has a wait and operations of its own. */
 export type HandOver = number
 
 export function roundWait(key: string, destination: string, handOver: HandOver) {
@@ -127,7 +124,6 @@ function releaseOf(
 
 const CARD_RECORD = 'hitl-card/'
 
-/** Its revision is the hand-over that made the card, so the wait of a card is known without a read. */
 export function cardEvidence(card: CardRef, handOver: HandOver): DurableEvidence {
   const { tenantRef, requestId } = card.request
   return {

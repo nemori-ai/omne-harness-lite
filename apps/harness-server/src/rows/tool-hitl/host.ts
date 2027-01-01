@@ -144,7 +144,6 @@ type HitlOperations = ReturnType<typeof createHitlSqlOperations>
 type Tenant = Readonly<{
   domain: DomainRef
   application: HitlApplication
-  /** Rules an operation out for good unless it already holds. It checks no one: ask `getOperation` as the operation's own actor first. */
   seal: HitlOperations['seal']
   forms: HitlForms
   destination: StandingDestinationResolver
