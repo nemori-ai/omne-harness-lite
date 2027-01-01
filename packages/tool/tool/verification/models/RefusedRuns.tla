@@ -7,7 +7,8 @@
 (*           -> settled；ready 与答复已到的 suspended 都还没写启动意图，      *)
 (*           starting 是意图写了、受理没有。                                 *)
 (* holds     这一段要跑所靠的东西还在：环境给得出，资格在，它要的那条命令    *)
-(*           还像受理时那样供着。没了就不再回来                              *)
+(*           还像受理时那样供着：主人、参数、效果、关口与够得着的都没变。    *)
+(*           没了就不再回来                                                  *)
 (* clear     被问的一方（环境、启动守卫、启动的权威）现在说得准              *)
 (* differs   说不准时，手边那份看上去和受理时的不一样：来源重启后还没列过，   *)
 (*           或者它要读的一样东西一时读不出                                  *)
@@ -16,6 +17,8 @@
 (*           differs（看上去不一样，说不准是不是真换了）                     *)
 (* taken     启动的权威受理了这一段，账本还不知道                           *)
 (* ran       已经受理过几段                                                 *)
+(* given     等到的答复交给了谁：none（没交）；same（当初问的那一方，放行所读 *)
+(*           的事实都没变）；other（换了主人，或放行所读的事实变了）          *)
 (*                                                                         *)
 (* 环境、守卫与权威合成一个 Says：它们拒绝时走同一条规则。名额一时不够算     *)
 (* none。等待没被答复时什么也不问。首次启动按受理时的入口判，看上去不一样    *)
@@ -26,6 +29,8 @@
 (*   "asUnstarted"   恢复段被拒时按从未启动收场（旧行为）                    *)
 (*   "noneEnds"      答不出也当成拒绝                                       *)
 (*   "differsEnds"   等过的看上去不一样就当成换了（旧行为）                  *)
+(*   "partialTerms"  只比放行所读事实的一部分，变了也当成没变（旧行为）      *)
+(*   "staleListing"  手边那份看上去一样就接着做，不当场再问                  *)
 (*   "blindRefusal"  恢复段被拒时不问权威受理了没有就收场                   *)
 (*   "answerDropped" 结局里不说答复没用上                                   *)
 (*   "stopForgotten" 已受理的停止不算数，以拒绝收场                          *)
@@ -34,8 +39,8 @@ EXTENDS Naturals
 
 CONSTANT Bad
 
-VARIABLES phase, segment, holds, clear, differs, taken, ran, answered, stopping, terminal, effect, told
-vars == <<phase, segment, holds, clear, differs, taken, ran, answered, stopping, terminal, effect, told>>
+VARIABLES phase, segment, holds, clear, differs, taken, ran, given, answered, stopping, terminal, effect, told
+vars == <<phase, segment, holds, clear, differs, taken, ran, given, answered, stopping, terminal, effect, told>>
 
 asked == <<holds, clear, differs>>
 
@@ -49,6 +54,7 @@ TypeOK ==
   /\ asked \in BOOLEAN \X BOOLEAN \X BOOLEAN
   /\ taken \in BOOLEAN
   /\ ran \in 0..2
+  /\ given \in {"none", "same", "other"}
   /\ answered \in BOOLEAN
   /\ stopping \in BOOLEAN
   /\ terminal \in {"none", "completed", "unstarted", "refused", "stopped"}
@@ -63,6 +69,7 @@ Init ==
   /\ differs \in BOOLEAN
   /\ taken = FALSE
   /\ ran = 0
+  /\ given = "none"
   /\ answered = FALSE
   /\ stopping = FALSE
   /\ terminal = "none"
@@ -74,7 +81,7 @@ Settle(how, what, says_unused) ==
   /\ terminal' = how
   /\ effect' = what
   /\ told' = says_unused
-  /\ UNCHANGED <<segment, asked, taken, ran, answered, stopping>>
+  /\ UNCHANGED <<given, segment, asked, taken, ran, answered, stopping>>
 
 \* 被问的一方换了答法。重启、换版、撤资格、来源掉线又回来都落在这里。
 Change ==
@@ -82,7 +89,13 @@ Change ==
   /\ holds' \in {h \in BOOLEAN : h => holds}
   /\ clear' \in BOOLEAN
   /\ differs' \in BOOLEAN
-  /\ UNCHANGED <<phase, segment, taken, ran, answered, stopping, terminal, effect, told>>
+  /\ UNCHANGED <<given, phase, segment, taken, ran, answered, stopping, terminal, effect, told>>
+
+\* 当成可以接着做的答复。
+Agreed ==
+  \/ Says = "yes"
+  \/ Says = "no" /\ segment = "resume" /\ Bad = "partialTerms"
+  \/ Says = "none" /\ segment = "resume" /\ Bad = "staleListing"
 
 WantsToRun == phase = "ready" \/ (phase = "suspended" /\ answered)
 
@@ -90,17 +103,18 @@ WantsToRun == phase = "ready" \/ (phase = "suspended" /\ answered)
 Intend ==
   /\ WantsToRun
   /\ ~(phase = "suspended" /\ stopping)
-  /\ Says = "yes"
+  /\ Agreed
   /\ phase' = "starting"
-  /\ UNCHANGED <<segment, asked, taken, ran, answered, stopping, terminal, effect, told>>
+  /\ UNCHANGED <<given, segment, asked, taken, ran, answered, stopping, terminal, effect, told>>
 
 \* 权威受理：启动的线性化点。收场之后的受理只在 blindRefusal 下才可能跑出来。
 Accept ==
   /\ phase = "starting"
   /\ ~taken
-  /\ Says = "yes"
+  /\ Agreed
   /\ taken' = TRUE
   /\ ran' = ran + 1
+  /\ given' = IF segment = "first" THEN given ELSE IF holds THEN "same" ELSE "other"
   /\ UNCHANGED <<phase, segment, asked, answered, stopping, terminal, effect, told>>
 
 LearnStarted ==
@@ -108,7 +122,7 @@ LearnStarted ==
   /\ taken
   /\ phase' = "running"
   /\ taken' = FALSE
-  /\ UNCHANGED <<segment, asked, ran, answered, stopping, terminal, effect, told>>
+  /\ UNCHANGED <<given, segment, asked, ran, answered, stopping, terminal, effect, told>>
 
 Refused ==
   \/ Says = "no"
@@ -142,20 +156,20 @@ Suspend ==
   /\ segment = "first"
   /\ phase' = "suspended"
   /\ segment' = "resume"
-  /\ UNCHANGED <<asked, taken, ran, answered, stopping, terminal, effect, told>>
+  /\ UNCHANGED <<given, asked, taken, ran, answered, stopping, terminal, effect, told>>
 
 Reply ==
   /\ phase = "suspended"
   /\ ~answered
   /\ answered' = TRUE
-  /\ UNCHANGED <<phase, segment, asked, taken, ran, stopping, terminal, effect, told>>
+  /\ UNCHANGED <<given, phase, segment, asked, taken, ran, stopping, terminal, effect, told>>
 
 Finish == phase = "running" /\ Settle("completed", "reported", FALSE)
 
 Stop ==
   /\ phase \in {"starting", "running", "suspended"}
   /\ stopping' = TRUE
-  /\ UNCHANGED <<phase, segment, asked, taken, ran, answered, terminal, effect, told>>
+  /\ UNCHANGED <<given, phase, segment, asked, taken, ran, answered, terminal, effect, told>>
 
 HonourStop ==
   /\ phase = "suspended"
@@ -185,6 +199,9 @@ NothingRanIsTrue == (terminal = "unstarted" \/ effect = "nothing") => ran = 0
 
 (* 等过的只在它要的东西真没了时以拒绝收场：说不准的照旧等 *)
 OnlyTrueRefusalEnds == terminal = "refused" => ~holds
+
+(* 人的答复与存下的状态只交给当初问的那一方，而且放行所读的事实都没变 *)
+AnswerGoesToWhoAsked == given # "other"
 
 (* 首次启动答不出时也不收场 *)
 NoAnswerEndsNothing == terminal \in {"unstarted", "refused"} => Says # "none"
