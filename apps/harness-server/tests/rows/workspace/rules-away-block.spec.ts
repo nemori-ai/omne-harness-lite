@@ -70,7 +70,18 @@ it('names, as the session may see it, only what the person said holds everywhere
   const w = blockOf(all, ['c'])
   expect(await w.read()).toMatchObject({
     workspaces: [
-      { workspace: idOf('b'), instance: 'wsi_house', name: 'house', directory: '/work/house' },
+      {
+        name: 'house',
+        directory: '/work/house',
+        member: {
+          ref: {
+            kind: 'workspace',
+            identity: idOf('b'),
+            scope: { instance: 'wsi_house', readonly: true },
+          },
+          role: { name: 'house', purpose: 'rules that hold for all work' },
+        },
+      },
     ],
   })
   expect(w.described).toEqual(['session-work'])

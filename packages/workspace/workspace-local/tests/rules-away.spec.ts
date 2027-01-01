@@ -12,9 +12,22 @@ it('tells nothing when none is away', () => {
 
 it('names each with where it is, and one whose directory is not there as not to be had', () => {
   const told = rulesAwayTold([at('house'), { workspace: 'wsp_gone', at: null }])
-  expect(told?.says).toMatch(/hold for all your work.*not attached.*say in your answer/su)
+  expect(told?.says).toMatch(
+    /hold for all your work.*not attached.*Do not switch to it.*say in your answer/su,
+  )
   expect(told?.workspaces).toEqual([
-    { workspace: 'wsp_house', instance: 'wsi_house', name: 'house', directory: '/work/house' },
+    {
+      name: 'house',
+      directory: '/work/house',
+      member: {
+        ref: {
+          kind: 'workspace',
+          identity: 'wsp_house',
+          scope: { instance: 'wsi_house', readonly: true },
+        },
+        role: { name: 'house', purpose: 'rules that hold for all work' },
+      },
+    },
     { workspace: 'wsp_gone', unavailable: true },
   ])
 })

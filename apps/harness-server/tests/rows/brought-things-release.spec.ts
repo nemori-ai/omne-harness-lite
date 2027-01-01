@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, it, onTestFinished } from 'vitest'
 import type { Asked } from '../../src/lab/model-gateway/asked.ts'
-import { cliOk, files, plan, plannedStep } from '../support/planned-model.ts'
+import { cliOk, drbCall, files, plan, plannedStep } from '../support/planned-model.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -89,6 +89,23 @@ it(
       expect(told(away)).toContain(RULES_AWAY)
       expect(told(away)).toContain(house.directory)
       expect(told(away)).not.toContain('HOUSE RULE.')
+
+      // The member it is given is one the DRB tool takes: added as it is written, the rules are there at the next step.
+      const ref = {
+        kind: 'workspace',
+        identity: house.workspace,
+        scope: { instance: house.instance, readonly: true },
+      }
+      const member = { ref, role: { name: 'house', purpose: 'rules that hold for all work' } }
+      expect(told(away).replaceAll('\\', '')).toContain(`"identity":"${house.workspace}"`)
+      const before = requests.length
+      const text = plan([drbCall('adjust', { add: [member] })])
+      await cliOk(tree, ['send-input', '--session', alone, '--text', text])
+      await pollUntil(
+        'the rules to be there',
+        async () => requests.slice(before),
+        seen => seen.some(asked => told(asked).includes('HOUSE RULE.')),
+      )
 
       // Attached beside the other, its rules hold everywhere and nothing is away; of its 40 Skills the told ones stay few.
       const drb = await drbOfWorkspaces(tree, [own, { ...house, readonly: true }])
