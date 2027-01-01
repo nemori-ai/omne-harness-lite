@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type {
@@ -69,6 +70,7 @@ const fresh = (
   subscribers: [request.subscriber],
   revision: 1,
   delivered: 0,
+  registration: randomUUID(),
 })
 
 const deliveryOf = (type: EventType): 'push' | 'poll' | undefined =>

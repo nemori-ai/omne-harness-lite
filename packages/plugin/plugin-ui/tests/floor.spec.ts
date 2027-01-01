@@ -50,7 +50,11 @@ const colored = (color: string, key = 'notes.send') => ({
   data: { base: { color } },
 })
 
-async function world(risen: Readonly<{ want: readonly string[]; held: boolean }>, code?: Code) {
+async function world(
+  risen: Readonly<{ want: readonly string[]; held: boolean }>,
+  code?: Code,
+  ready?: () => Promise<void>,
+) {
   const started = await startShellOf(Signed)
   started.shell.scope.set(ALICE)
   await started.root.plugin({
@@ -62,6 +66,7 @@ async function world(risen: Readonly<{ want: readonly string[]; held: boolean }>
   await serveProtocol(started.root, pluginProtocol, source.client)
   const calls: string[] = []
   const floor: FloorPort = {
+    ...(ready && { ready }),
     rise(tenant) {
       calls.push(`rise ${tenant === ALICE ? 'alice' : tenant}`)
       return risen
@@ -84,6 +89,32 @@ async function world(risen: Readonly<{ want: readonly string[]; held: boolean }>
 }
 
 const UP = { want: [], held: false }
+
+describe('a floor that has to get ready first', () => {
+  const readying = async () => {
+    const ready: (() => void)[] = []
+    const t = await world(UP, undefined, () => new Promise(done => void ready.push(done)))
+    t.source.set(ALICE, [])
+    await vi.waitFor(() => expect(ready).toHaveLength(1))
+    return { ...t, letIn: () => ready[0]?.() }
+  }
+
+  it('is asked only once it is ready', async () => {
+    const t = await readying()
+    expect(t.calls).toEqual([])
+    t.letIn()
+    await t.settled()
+    expect(t.calls).toEqual(['rise alice', 'settle'])
+  })
+
+  it('is not asked for a tenant who left meanwhile', async () => {
+    const t = await readying()
+    t.shell.scope.set(undefined)
+    t.letIn()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(t.calls).toEqual([])
+  })
+})
 
 describe('the loader on the floor', () => {
   it('tells the floor what it is about to load before it loads it, and that all is settled once everything has an outcome', async () => {

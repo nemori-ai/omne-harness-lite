@@ -11,10 +11,14 @@ import { readLoopConfig } from '@omne-harness/repo-toolchain/loop/config'
 import { toolchainConfigPath } from '@omne-harness/repo-toolchain/core/toolchain-config'
 import { collectRepositorySources, REPOSITORY_RULES } from './repository.ts'
 import { collectTrackedText, noConflictMarkers } from './rules/no-conflict-markers.ts'
+import { noTempFiles } from './rules/no-temp-files.ts'
 import { extensionSurfaceNoConcreteNames } from './rules/extension-surface-no-concrete-names.ts'
 import { applyAttributionBaseline, readAttributionBaseline } from './attribution-baseline.ts'
 import { parseArguments } from './hygiene/arguments.ts'
 import { HYGIENE_CHECK_COUNT, runHygiene } from './hygiene/run.ts'
+
+/** What is asked of every tracked text file, not of the modules alone. */
+const TRACKED_RULES = [noConflictMarkers, noTempFiles, extensionSurfaceNoConcreteNames]
 
 const USAGE = `用法：cli.ts [--hygiene] [<包根>...]
 在给出的包根（缺省 packages）上跑包规则，再在被检查的仓库上跑仓库路径规则、验收覆盖声明与提交署名。根 pnpm run lint:rules 给的是 --hygiene ../../packages ../../apps。
@@ -38,13 +42,7 @@ const roots = args.paths.map(p => resolve(process.env['OMNE_SUBJECT_ROOT'] ?? pr
 const violations = roots.flatMap(root => runRules(collectSources(root), rulesForRoot(root)))
 violations.push(...runRules(collectRepositorySources(repositoryRoot), REPOSITORY_RULES))
 const tracked = existsSync(join(repositoryRoot, '.git'))
-if (tracked)
-  violations.push(
-    ...runRules(collectTrackedText(repositoryRoot), [
-      noConflictMarkers,
-      extensionSurfaceNoConcreteNames,
-    ]),
-  )
+if (tracked) violations.push(...runRules(collectTrackedText(repositoryRoot), TRACKED_RULES))
 let hygieneText = ''
 let hygieneNote: string | undefined
 if (args.hygiene) {
@@ -75,7 +73,7 @@ if (existsSync(join(repositoryRoot, '.git'))) {
 }
 if (violations.length === 0) {
   console.log(
-    `PASS: product-checks ${RULES.length} 包规则 + ${REPOSITORY_RULES.length + (tracked ? 2 : 0)} 仓库路径规则，扫描 ${roots.join('、')} 及仓库执行模块，` +
+    `PASS: product-checks ${RULES.length} 包规则 + ${REPOSITORY_RULES.length + (tracked ? TRACKED_RULES.length : 0)} 仓库路径规则，扫描 ${roots.join('、')} 及仓库执行模块，` +
       `${hygieneText}${coverage.declarations.length} 份验收的覆盖声明，${commitsNote}，无违反。`,
   )
   if (hygieneNote !== undefined) console.log(hygieneNote)

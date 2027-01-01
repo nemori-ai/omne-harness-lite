@@ -58,6 +58,10 @@ export class DesktopShell extends ShellService {
     return this.toldSpot({ point: base, key, id: spotId }, moment)
   }
 
+  protected override actionThrew(id: string, thrown: unknown): void {
+    this.told('shell.actions', id, 'event')(thrown)
+  }
+
   private toldSpot(
     spot: Readonly<{ point: string; key: string; id: string }>,
     moment: TroubleMoment,

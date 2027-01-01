@@ -1,4 +1,5 @@
 import type { RunId, SessionId, WorkSnapshot } from '@omne-harness/session-contract'
+import type { DrivenFailure } from './failure-facts.ts'
 
 export type SessionDiagnostic = Readonly<{
   owner: 'S1' | 'C2'
@@ -25,6 +26,8 @@ export type SessionDiagnostic = Readonly<{
   run: RunId | null
   reason: string
   detail: string
+  /** The failure behind it, when there is one: what may leave the process is taken from here, never from `detail`. */
+  failure?: DrivenFailure
 }>
 
 // Called synchronously; a throw changes nothing. It must not call back into the instance.
