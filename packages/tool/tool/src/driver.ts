@@ -1,4 +1,3 @@
-import { checkedPreparationProgress, matchEnvironmentAdoption } from './environment-adoption.ts'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
@@ -18,7 +17,6 @@ import {
   type ToolChildren,
 } from '@omne-harness/tool-contract/provider'
 import {
-  type PreparationProgress,
   type PreparationRecord,
   type StartProgress,
   type ToolDriver,
@@ -31,7 +29,7 @@ import type { ToolDependencies } from './construction.ts'
 import { createFactDriver } from './driver-facts.ts'
 import { createBindingInvoker, type Invocation } from './driver-binding.ts'
 import { createControlDriver } from './driver-control.ts'
-import { createPreparedEnvironments } from './driver-environment.ts'
+import { createEnvironmentAsking, createPreparedEnvironments } from './driver-environment.ts'
 import { preserveSavedFinal } from './driver-settlement.ts'
 import { createResumptionDriver } from './driver-resumption.ts'
 import { createStartStep } from './driver-start.ts'
@@ -173,7 +171,9 @@ export function createToolDriver<P, B extends ContentBlock, E>(
   const preparedEnvironments = createPreparedEnvironments(dependencies.environments, access =>
     callKey(access.tenant, access.call),
   )
-  const environmentsAsked = new Set<string>()
+  const askEnvironment = createEnvironmentAsking(environments, access =>
+    callKey(access.tenant, access.call),
+  )
   const unconfirmedBindingFailures = new Set<string>()
   const waiting = new Map<string, Map<string, Readonly<{ tenant: TenantId; call: ToolCallId }>>>()
   const runs = new Map<string, Promise<unknown>>()
@@ -395,50 +395,6 @@ export function createToolDriver<P, B extends ContentBlock, E>(
     )
   }
 
-  const continueAllocation = async (
-    step: Step<P>,
-    request: CallAccess<P> &
-      Readonly<{ preparation: PreparationRecord; request: FixedToolRequest }>,
-    read: Outcome<PreparationProgress<E>, ToolFailure>,
-  ): Promise<Outcome<PreparationProgress<E>, ToolFailure>> => {
-    if ('failure' in read) return read
-    const checked = checkedPreparationProgress(read.ok, request.preparation)
-    if ('failure' in checked || checked.ok.kind !== 'allocated' || step.signal.aborted)
-      return checked
-    const current = matchEnvironmentAdoption(environments, request.preparation.adoption)
-    if ('failure' in current) return current
-    const adopted = await environments.prepare(request)
-    return 'failure' in adopted
-      ? adopted
-      : checkedPreparationProgress(adopted.ok, request.preparation)
-  }
-
-  const askEnvironment = async (
-    step: Step<P>,
-    recovery: ToolRecovery,
-    task: Extract<ToolTask, { kind: 'prepare' }>,
-  ): Promise<Outcome<PreparationProgress<E>, ToolFailure>> => {
-    const matching = matchEnvironmentAdoption(environments, task.preparation.adoption)
-    if ('failure' in matching) return matching
-    const key = `${callKey(step.tenant, step.call)}\u0000${task.preparation.operation}`
-    const request = {
-      principal: step.principal,
-      tenant: step.tenant,
-      call: step.call,
-      preparation: task.preparation,
-      request: recovery.request,
-    }
-    const inspect = environmentsAsked.has(key)
-    const read = await (inspect
-      ? environments.inspectPreparation(request)
-      : environments.prepare(request))
-    if ('ok' in read) environmentsAsked.add(key)
-    const progress = await continueAllocation(step, request, read)
-    if ('ok' in progress && ['prepared', 'excluded', 'rejected', 'lost'].includes(progress.ok.kind))
-      environmentsAsked.delete(key)
-    return progress
-  }
-
   const replanResume = async (
     step: Step<P>,
     recovery: ToolRecovery,
@@ -505,6 +461,7 @@ export function createToolDriver<P, B extends ContentBlock, E>(
           }),
         )
       }
+      case 'refused':
       case 'rejected':
         if (task.preparation.purpose === 'resume')
           return resumeRejected(prepared, () => replanResume(step, recovery, task.preparation))
