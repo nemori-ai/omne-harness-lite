@@ -121,7 +121,8 @@ export type Provenance = Readonly<{
 export declare const INCONVERTIBLE_REASONS: readonly [
     'encrypted',
     'damaged',
-    'no-text'
+    'no-text',
+    'too-large'
 ];
 export type InconvertibleReason = (typeof INCONVERTIBLE_REASONS)[number];
 export declare const isInconvertibleReason: (value: unknown) => value is InconvertibleReason;

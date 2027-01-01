@@ -340,7 +340,7 @@ export declare const mediaProtocol: {
                                 readonly revision: string;
                             };
                             readonly outcome: "inconvertible";
-                            readonly reason?: "damaged" | "encrypted" | "no-text";
+                            readonly reason?: "damaged" | "encrypted" | "no-text" | "too-large";
                         };
                     } | {
                         readonly kind: "failed";
@@ -409,7 +409,7 @@ export declare const mediaProtocol: {
                                 readonly revision: string;
                             };
                             readonly outcome: "inconvertible";
-                            readonly reason?: "damaged" | "encrypted" | "no-text";
+                            readonly reason?: "damaged" | "encrypted" | "no-text" | "too-large";
                         };
                     } | {
                         readonly kind: "failed";

@@ -145,6 +145,7 @@ export async function oldNamesOf(
     recursive: true,
     excludeDirectories: NOT_ENTERED,
     ignoreFiles: ['.gitignore'],
+    plainOnly: true,
   })
   if (searched === null) return { kind: 'not-looked' }
   const place = { root, old, isSameName: flavor.basename(old) === flavor.basename(next), flavor }

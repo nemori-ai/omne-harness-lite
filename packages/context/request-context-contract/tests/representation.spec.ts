@@ -209,6 +209,7 @@ describe('the decision table of one block (T5)', () => {
     ['encrypted', 'This file could not be read: it is encrypted.'],
     ['damaged', 'This file could not be read: it is damaged.'],
     ['no-text', 'This file has no text that could be taken out of it, as with a scan.'],
+    ['too-large', 'This file could not be read: it is too large to be taken apart here.'],
   ])(
     'a medium that cannot be converted because it is %s stands in as words that say so',
     (reason, said) => {

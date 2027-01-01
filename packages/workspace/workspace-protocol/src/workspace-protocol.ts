@@ -36,7 +36,7 @@ const summaryFields = {
   workspace: { rule: text },
   type: { rule: text },
   standing: { rule: standing },
-  rules: { rule: rulesReach, optional: true, since: 7 },
+  rules: { rule: rulesReach, optional: true, since: 8 },
 } as const
 const summary = object(summaryFields)
 const availability = oneOf(
@@ -118,7 +118,15 @@ const pattern = oneOf(
 const hit = object({
   path: { rule: string },
   kind: { rule: literal('file', 'directory', 'link') },
-  line: { rule: nullable(object({ number: { rule: count }, excerpt: { rule: string } })) },
+  line: {
+    rule: nullable(
+      object({
+        number: { rule: count },
+        excerpt: { rule: string },
+        readOut: { rule: { kind: 'boolean' }, optional: true, since: 7 },
+      }),
+    ),
+  },
 })
 const noFile = ruleCodec(
   oneOf(
@@ -431,8 +439,8 @@ export const workspaceProtocol = defineProtocol({
     'query-remove': onTarget.query,
     leave: onSelf.change,
     'query-leave': onSelf.query,
-    'set-rules-reach': { ...onReach.change, since: 7 },
-    'query-set-rules-reach': { ...onReach.query, since: 7 },
+    'set-rules-reach': { ...onReach.change, since: 8 },
+    'query-set-rules-reach': { ...onReach.query, since: 8 },
     destroy: {
       ...onSelf.change,
       outcomes: { ...onSelf.change.outcomes, invalid: notDestroyed },

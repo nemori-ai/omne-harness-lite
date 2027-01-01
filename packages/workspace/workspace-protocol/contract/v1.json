@@ -6,11 +6,12 @@
     "4": "sha256:140822a405cc9f526e2c13f16a2167d036ab0ceaffd90641ce28e0a0a3e75da0",
     "5": "sha256:6e49a2233f933ea95e59c71295d32dc1e9bc203cd462a609fc6e40ba38f0f1c0",
     "6": "sha256:c89580861b909e6d2d161bcb68f64e116234ceeb4e49def26291dc8707c4efc3",
-    "7": "sha256:77bfa9457e0d4da13fbcc28fea91fc89eed3140d1ae9b82ce98376c91329ffcb"
+    "7": "sha256:5b07d04f1480a2363001283a1f70e0b747268f539016dfb913c11f0d4922ea92",
+    "8": "sha256:2c1bb2535b7353e0d3cf01e374a3fafb6353f14239a14150afe2390cf870d215"
   },
   "major": 1,
   "name": "workspace",
-  "revision": 7,
+  "revision": 8,
   "rules": {
     "observations": {
       "observe-copies": {
@@ -1146,7 +1147,7 @@
                     "everywhere"
                   ]
                 },
-                "since": 7
+                "since": 8
               },
               "standing": {
                 "rule": {
@@ -1719,6 +1720,13 @@
                                   "rule": {
                                     "kind": "count"
                                   }
+                                },
+                                "readOut": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "boolean"
+                                  },
+                                  "since": 7
                                 }
                               },
                               "kind": "object"
@@ -1980,7 +1988,7 @@
                             "everywhere"
                           ]
                         },
-                        "since": 7
+                        "since": 8
                       },
                       "standing": {
                         "rule": {
@@ -10669,7 +10677,7 @@
             "kind": "object"
           }
         },
-        "since": 7
+        "since": 8
       },
       "query-sort-out-landing": {
         "body": {
@@ -16019,7 +16027,7 @@
           },
           "unknown": true
         },
-        "since": 7
+        "since": 8
       },
       "sort-out-landing": {
         "body": {

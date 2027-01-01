@@ -5,6 +5,7 @@ import type {
   HandleGeneration,
   ObjectToken,
   ProviderFacts,
+  TextOfFile,
 } from '@omne-harness/execution-environment-contract'
 import type { ExcludedBounds } from './excluded-paths.ts'
 import type { SwapStep } from './content-swap/file-swap.ts'
@@ -16,6 +17,7 @@ import type { CloseHandle } from './host-paths.ts'
 export type FilesInput = ExcludedBounds &
   Readonly<{
     /** The identity a root was verified with before; a root without one is recorded at its first use. */
+    textOf?: (() => TextOfFile<unknown> | undefined) | undefined
     expectedRoot(root: string): string | undefined
     stateDirectory: string | undefined
     limits: HostFilesLimits
