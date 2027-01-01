@@ -11,6 +11,7 @@ import {
   SessionContextBlocksService,
   sessionContextBlocksKey,
 } from '@omne-harness/session-cordis-contract/cordis'
+import { loopExtensionBuiltinsPlugin } from '@omne-harness/loop-extension-cordis-contract/cordis'
 import { createSettingsRegistry, defineSettings } from '@omne-harness/settings'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
@@ -19,6 +20,7 @@ async function standing(settingOf: () => Promise<unknown> = async () => null) {
   const ctx = new Context()
   await ctx.plugin(DynamisService)
   await ctx.plugin(assetCategoriesPlugin)
+  await ctx.plugin(loopExtensionBuiltinsPlugin, { scopeOf: () => ({ kind: 'deployment' }) })
   await ctx.plugin({
     name: 'points',
     inject: ['dynamis'],
@@ -29,6 +31,8 @@ async function standing(settingOf: () => Promise<unknown> = async () => null) {
   })
   const asked: unknown[] = []
   const { plugin } = deepResearch({
+    needs: [],
+    workOf: async () => undefined,
     settingOf: (_ctx, setting) => {
       asked.push(setting)
       return settingOf()
@@ -50,6 +54,9 @@ it('every member passes the check of its category and stands on its point', asyn
     'agent.definitions/deep-research',
     'agent.definitions/research-designer',
     'agent.definitions/research-reader',
+    'loop-extension.builtins/research-second-reader',
+    'loop-extension.builtins/research-second-reader-say',
+    'loop-extension.builtins/research-write-first',
     'plugin.plugins/deep-research',
     'session.context-blocks/deep-research.web-page',
     'settings.independent/["deep-research","report"]',

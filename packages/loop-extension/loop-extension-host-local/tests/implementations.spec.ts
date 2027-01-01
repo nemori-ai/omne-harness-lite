@@ -83,7 +83,7 @@ function arranged(given: Given = {}) {
   })
   const resolve = (asked = member) =>
     implementations.resolve({ ...reader(tenantA), passage: passageOf(asked) })
-  return { builtins, resolve }
+  return { builtins, implementations, resolve }
 }
 
 const unavailable = (diagnostic: string) => ({
@@ -195,9 +195,32 @@ describe('the implementation of a recorded member', () => {
     expect([got.length, asked.length]).toEqual([3, 3])
   })
 
-  it('is refused for an identity that is not of this group', async () => {
+  it('is the builtin a definition names, for an extension the definition wrote itself: no holding is asked for', async () => {
+    const { builtins, implementations } = arranged({ layers: [layerOf('tenant', 'unavailable')] })
     const passage = passageOf(member)
-    const foreign = { ...passage, implementation: { ...passage.implementation, owner: 'tool' } }
+    const adopted = { owner: 'definitions', name: 'researcher', revision: '1', digest: 'd' }
+    const written = { ...passage, implementation: adopted }
+    const resolve = () => implementations.resolve({ ...reader(tenantA), passage: written })
+    expect(await resolve()).toMatchObject({
+      failure: { diagnostic: 'the builtin implementation is not registered' },
+    })
+    builtins.register('probe', async () => ({ kind: 'notStartedUnavailable' }))
+    expect(await resolve()).toMatchObject({ ok: { implementation: adopted } })
+  })
+
+  it('is refused for an identity that is not of this group and names no builtin', async () => {
+    const passage = passageOf(member)
+    const command = {
+      kind: 'command',
+      interpreter: 'node',
+      entry: 'a.js',
+      timeout: 'PT1S',
+    } as const
+    const foreign = {
+      ...passage,
+      implementation: { ...passage.implementation, owner: 'tool' },
+      declaration: { ...passage.declaration, implementation: command },
+    }
     const implementations = createExtensionImplementations<string>({
       sources: { of: async () => undefined },
       builtins: createBuiltinExtensions(),

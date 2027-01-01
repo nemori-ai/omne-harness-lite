@@ -5,8 +5,10 @@ description: When the result is a report, a brief, or a page to pass on, or when
 
 # The report
 
+- It is there from your first look and changes until you hand it over; it is never written up at the end.
 - It opens with the conclusion, in a few sentences that answer the question and name the main figures. Then the body. Then the open questions, a few lines, when something is disputed, not found, or not confirmed. Then the sources, one list: title, who published it, date, link.
-- Write one section at a time from its notes: a long text that is written in one go drops findings. Headings are the ones by which this reader would look for the answer. One language throughout.
+- Change one section at a time, where the finding belongs: writing the whole anew drops findings. Headings are the ones by which this reader would look for the answer. One language throughout.
+- **Set its length before the first whole draft, in minutes of this reader.** Someone who has to decide gives it ten; someone who asked for a survey or a full review gives it an hour; what the user said about length or coverage goes before both. Ten minutes are 2,000 words, or 3,000 characters of Chinese, tables included. Count after each whole draft. What does not fit is what would change least in what this reader does: it goes, or, if it proves what stands there, into a second file beside the report, `<name>-evidence.md`, which the report links. Once the length is reached, a finding comes in and something weaker goes out. A text within its length stays one file.
 - Give the background that this reader lacks, no more, then what your sources add: the figure, the date, the name, the case. Explain why it is so and what follows.
 - Put the source right after the fact, as a link with a short name: `([BWP, 2024](https://…))`; for code the file and line, for documents the file and page. No codes such as `[C1]`. What everybody in the field knows needs no source.
 - A figure is a picture, `![what it shows](figures/01-sales.svg)`, also when there is no page: never bars or boxes made of characters. How to draw one: `research-design`.

@@ -71,6 +71,29 @@ const rows: readonly Row[] = [
     definitionReason: 'malformed',
   },
   {
+    label: 'a loop extension it goes through',
+    content: {
+      ...legal,
+      extensions: [
+        {
+          name: 'keeps',
+          position: 'before_action',
+          power: 'veto',
+          implementation: { kind: 'builtin', builtinName: 'keeps' },
+        },
+      ],
+    },
+  },
+  {
+    label: 'a loop extension that names no implementation',
+    content: {
+      ...legal,
+      extensions: [{ name: 'keeps', position: 'before_action', power: 'veto' }],
+    },
+    rejected: 'invalid-extensions',
+    definitionReason: 'malformed',
+  },
+  {
     label: 'an inheritance from a layer none can be taken from',
     content: { ...legal, inherit: { from: 'workspace', categories: ['tool'] } },
     rejected: 'invalid-inherit',
@@ -486,6 +509,7 @@ describe('judge agrees with judgeAgentDefinition', () => {
         'incomplete-reference',
         'invalid-loops',
         'invalid-default-model',
+        'invalid-extensions',
         'invalid-inherit',
         'invalid-instructions',
         'invalid-permission-bounds',

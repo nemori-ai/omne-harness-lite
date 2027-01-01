@@ -8,6 +8,7 @@ import {
   openCheckDomain,
   textRefusal,
 } from './check.ts'
+import { MAX_DEFINITION_EXTENSIONS } from './definition.ts'
 import {
   POWERS,
   type Dimension,
@@ -222,6 +223,42 @@ function shape<Where extends ExtensionPosition>(
   if (reason !== undefined) return refused(reason)
   return { kind: 'accepted', value: acceptedValue(value) }
 }
+
+const builtinOnly = (value: ParsedAt<AgentPoint>): boolean =>
+  value.implementation.kind === 'builtin' && value.source === undefined
+
+/** What is wrong with the extensions a definition writes, read as plain values. A definition carries no files, so it names built-in ones. */
+export function definitionExtensionsProblem(value: unknown): string | undefined {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value)) return 'extensions is not a list'
+  if (value.length > MAX_DEFINITION_EXTENSIONS)
+    return `extensions has more than ${String(MAX_DEFINITION_EXTENSIONS)} entries`
+  const names = new Set<string>()
+  for (const [index, item] of value.entries()) {
+    const at = `extensions[${String(index)}]`
+    const read = declaration.safeParse(item)
+    if (!read.success) {
+      const path = (read.error.issues[0]?.path ?? []).map(part =>
+        typeof part === 'number' ? part : String(part),
+      )
+      return `${at}: ${issueReason(path, item)}`
+    }
+    if (!builtinOnly(read.data)) return `${at}: a definition names built-in extensions only`
+    const reason = combinationRefusal(read.data)
+    if (reason !== undefined) return `${at}: ${reason}`
+    if (names.has(read.data.name)) return `${at}: "${read.data.name}" repeats an earlier name`
+    names.add(read.data.name)
+  }
+  return undefined
+}
+
+/** The declarations of a definition whose extensions have been judged. */
+export const definitionExtensionsOf = (
+  value: unknown,
+): readonly LoopExtensionDeclaration[] | undefined =>
+  value === undefined
+    ? undefined
+    : Object.freeze(z.array(declaration).parse(value).map(acceptedValue))
 
 type Schema<Where extends ExtensionPosition> = Readonly<{
   id: string

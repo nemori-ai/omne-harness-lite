@@ -969,6 +969,7 @@ export type PreparedCompactionCommit = Readonly<{
 
 ```ts
 import type { PermissionUpperBound } from '@omne-harness/permissions';
+import type { LoopExtensionDeclaration } from './extensions.ts';
 import type { DefaultModel, Inheritance } from './inheritance.ts';
 export declare const ATTRIBUTE_ITEMS: readonly [
     'first_token_wait_limit',
@@ -1003,9 +1004,11 @@ export declare const AGENT_TYPES: readonly [
     'non-master'
 ];
 export type AgentType = (typeof AGENT_TYPES)[number];
+export declare const MAX_DEFINITION_EXTENSIONS = 16;
 export declare const SUMMARY_LIMITS: Readonly<{
     maxBytes: 1000;
 }>;
+export declare function summaryProblem(summary: string): string | undefined;
 export type AgentDefinition = {
     readonly category: 'AgentDefinition';
     readonly name: string;
@@ -1019,6 +1022,7 @@ export type AgentDefinition = {
     readonly allowedLoops?: readonly string[];
     readonly defaultModel?: DefaultModel;
     readonly inherit?: Inheritance;
+    readonly extensions?: readonly LoopExtensionDeclaration[];
 };
 export type AgentDefinitionListing = Readonly<{
     name: string;
@@ -2643,7 +2647,6 @@ export declare function instructionsProblem(sections: readonly Readonly<{
     text: string;
     notInCalls?: unknown;
 }>[]): string | undefined;
-export declare function summaryProblem(summary: string): string | undefined;
 export declare function judgeAgentDefinition(value: unknown): Promise<Judgment<AgentDefinition>>;
 ```
 
@@ -2652,6 +2655,8 @@ export declare function judgeAgentDefinition(value: unknown): Promise<Judgment<A
 ```ts
 import { type ExtensionPosition, type LoopExtensionDeclaration } from './extensions.ts';
 import { type BatchJudgment, type Judgment } from './judgment.ts';
+export declare function definitionExtensionsProblem(value: unknown): string | undefined;
+export declare const definitionExtensionsOf: (value: unknown) => readonly LoopExtensionDeclaration[] | undefined;
 export declare function judgeLoopExtensions(value: unknown): Promise<BatchJudgment<LoopExtensionDeclaration>>;
 export declare function judgeExtensionDeclaration(value: unknown): Promise<Judgment<LoopExtensionDeclaration<ExtensionPosition>>>;
 ```

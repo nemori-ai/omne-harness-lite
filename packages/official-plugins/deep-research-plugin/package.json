@@ -32,6 +32,7 @@
     "@omne-harness/agent-contract": "workspace:*",
     "@omne-harness/agent-cordis-contract": "workspace:*",
     "@omne-harness/assets-cordis-contract": "workspace:*",
+    "@omne-harness/loop-extension-cordis-contract": "workspace:*",
     "@omne-harness/plugin-official": "workspace:*",
     "@omne-harness/prompt-command-source": "workspace:*",
     "@omne-harness/session-contract": "workspace:*",

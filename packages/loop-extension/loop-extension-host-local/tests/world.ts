@@ -99,9 +99,10 @@ export const probe = (
   ...extra,
 })
 
-/** The passage the Agent recorded for one member: only its exact version matters to the provider. */
+/** The passage the Agent recorded for one member: the provider takes its exact version, not what it declares. */
 export function passageOf(member: { capability: string; assetRef: string; version: string }) {
-  return { implementation: implementationOf(member) } as Passage
+  const declaration = probe(member.capability)
+  return { implementation: implementationOf(member), declaration } as Passage
 }
 
 function storageConfig(storageRoot: string): SqliteStorageConfig {

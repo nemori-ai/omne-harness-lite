@@ -211,9 +211,7 @@ export class AgentAdoptionsImpl extends AgentAdoptionsService<unknown> {
       return fail({ kind: 'unavailable', owner: OWNER, diagnostic: read.diagnostic })
     if (read.kind === 'absent')
       return fail({ kind: 'invalid', field: 'adoption', reason: read.reason })
-    return succeed({
-      definition: standsFor(read.side),
-      extensions: [],
-    })
+    const definition = standsFor(read.side)
+    return succeed({ definition, extensions: definition.extensions ?? [] })
   }
 }

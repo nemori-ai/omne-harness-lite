@@ -13,8 +13,15 @@ import {
 } from '@omne-harness/assets'
 import { REASONING_EFFORTS } from '@omne-harness/model-contract'
 import type { Shape } from '@omne-harness/shape'
-import { AGENT_TYPES, INSTRUCTION_LIMITS, attributeItem, type AttributeItem } from './definition.ts'
-import { instructionsProblem, summaryProblem } from './judge-definition.ts'
+import {
+  AGENT_TYPES,
+  INSTRUCTION_LIMITS,
+  attributeItem,
+  summaryProblem,
+  type AttributeItem,
+} from './definition.ts'
+import { instructionsProblem } from './judge-definition.ts'
+import { definitionExtensionsProblem } from './judge-extensions.ts'
 import { AGENT_FILE, agentDefinitionLayout } from './layout.ts'
 import {
   INHERITED_CATEGORIES,
@@ -44,18 +51,18 @@ export const agentDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     'You review code. Read the file you are given and report the problems you find, the worst first.',
     'name is also the name of its directory. summary is read by the agent that chooses whom to hand work to.',
     'references lists the capabilities it uses, each {category, name, resident?, optional?}. A reference with resident: true is in every request a session made with it sends: a tool (of the release, or published here under category tool) and an mcp endpoint are declared as tools, and the name and description of a skill go into the system prompt. A session goes without a resident skill or mcp endpoint that is not there; a resident tool that is not there keeps it from starting, unless the reference says optional: true.',
-    'Other fields: attributes (a list of names: model, first_token_wait_limit, post_first_token_stall_limit) and permissionBounds.',
+    'Other fields: attributes (a list of names: model, first_token_wait_limit, post_first_token_stall_limit), permissionBounds and extensions.',
     'type: master, a person picks it for a new session, and it can be handed work too; non-master, or left out, it is only handed work.',
     'defaultModel takes { name, reasoningEffort? }. inherit: { from: official, categories: [tool, skill], resident: true } takes in every official tool and skill there is, unlisted; from: tenant takes in what this tenant and its organization hold in force, with category mcp for their MCP endpoints. What comes or goes later follows by itself; one that cannot be used is left out.',
     'notInCalls: [heading, ...] names first-level headings of the instructions whose parts a voice call leaves out: how the work is done, which the session it hands work to still follows. Without it, a call takes them whole.',
     'defaultLoop names the loop a session of this definition runs when it selects none; without it, the official loop. allowedLoops lists the loops such a session may select; without it, any that fits. A loop fits when the definition gives what its nodes use: the tools, the definitions they hand work to, and a model of each kind they ask.',
-    'Its last reply is what the one who handed it work with Agents receives. Published again, it is used from the next run.',
+    'Its last reply goes to the one who handed it work. Published again, it is used from the next run.',
     'Unpublished, under .omne/agents/<name>/ in a workspace, it can be handed work from the next turn of a session there; a person can start a session with it only once it is published, and only when its type is master.',
   ].join('\n'),
 })
 
 const schemaRead = readBodyText(
-  '{"kind":"agent-definition-body","properties":{"name":"string","type":"master|non-master","summary":"string","references":"[{capability:{category,name},resident?,optional?}]","attributes":"[{item}]","instructions?":"[{id,text,notInCalls?}]","permissionBounds?":"[{capabilityId,enforcementKey,allowedSet}]","defaultLoop?":"string","allowedLoops?":"[string]","defaultModel?":"{name,reasoningEffort?}","inherit?":"{from,categories,resident?}"}}',
+  '{"kind":"agent-definition-body","properties":{"name":"string","type":"master|non-master","summary":"string","references":"[{capability:{category,name},resident?,optional?}]","attributes":"[{item}]","instructions?":"[{id,text,notInCalls?}]","permissionBounds?":"[{capabilityId,enforcementKey,allowedSet}]","defaultLoop?":"string","allowedLoops?":"[string]","defaultModel?":"{name,reasoningEffort?}","inherit?":"{from,categories,resident?}","extensions?":"[{name,position,power,implementation,dimension?,onError?,unavailability?}]"}}',
   {
     maxBytes: 1000,
     maxDepth: 8,
@@ -83,6 +90,7 @@ type BodyRefusal =
   | 'invalid-loops'
   | 'invalid-default-model'
   | 'invalid-inherit'
+  | 'invalid-extensions'
   | 'unknown-field'
 
 type Refused = { readonly ok: false; readonly rejected: BodyRefusal }
@@ -154,6 +162,8 @@ function decode(body: unknown, context?: JudgeContext): Decoded {
     return reject('invalid-default-model')
   if (inheritProblem(plainOf(valueAt(members, 'inherit'))) !== undefined)
     return reject('invalid-inherit')
+  if (definitionExtensionsProblem(plainOf(valueAt(members, 'extensions'))) !== undefined)
+    return reject('invalid-extensions')
   if (!onlyKeys(members, BODY_KEYS)) return reject('unknown-field')
   return { ok: true, references: references.ids, items: items.items }
 }
@@ -249,6 +259,13 @@ const bodyShape: Shape = {
         },
       },
     },
+    extensions: {
+      optional: true,
+      shape: named(
+        'loop extensions',
+        'for each of its runs, written as in category loop-extension; built-in only',
+      ),
+    },
     manifest: {
       optional: true,
       shape: named('file list', 'the files of the directory it was read from'),
@@ -268,6 +285,7 @@ const BODY_KEYS = [
   'allowedLoops',
   'defaultModel',
   'inherit',
+  'extensions',
   'manifest',
 ]
 

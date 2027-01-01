@@ -6,13 +6,14 @@ import {
   AGENT_TYPES,
   ATTRIBUTE_ITEMS,
   INSTRUCTION_LIMITS,
-  SUMMARY_LIMITS,
   attributeItem,
+  summaryProblem,
   type AgentDefinition,
   type AssetReference,
   type AttributeItem,
   type InstructionSection,
 } from './definition.ts'
+import { definitionExtensionsOf, definitionExtensionsProblem } from './judge-extensions.ts'
 import { refused, type Judgment, type RefusalReason } from './judgment.ts'
 import { definitionLoopsProblem } from './loop-name.ts'
 import {
@@ -52,9 +53,10 @@ const definition = z.strictObject({
   permissionBounds: PermissionUpperBoundsSchema.optional(),
   defaultLoop: z.string().optional(),
   allowedLoops: z.array(z.string()).optional(),
-  // The two are judged by their own rules below, which say what is wrong in words.
+  // These are judged by their own rules below, which say what is wrong in words.
   defaultModel: z.unknown().optional(),
   inherit: z.unknown().optional(),
+  extensions: z.unknown().optional(),
 })
 
 type Parsed = z.output<typeof definition>
@@ -125,14 +127,6 @@ export function instructionsProblem(
   return undefined
 }
 
-export function summaryProblem(summary: string): string | undefined {
-  if (summary.trim() === '') return 'summary: says nothing'
-  const bytes = utf8Length(summary)
-  return bytes > SUMMARY_LIMITS.maxBytes
-    ? `summary: ${bytes} UTF-8 bytes exceed ${SUMMARY_LIMITS.maxBytes}`
-    : undefined
-}
-
 function copyInstructions(
   sections: Parsed['instructions'],
 ): Readonly<{ instructions?: readonly InstructionSection[] }> {
@@ -150,11 +144,15 @@ function copyInstructions(
   }
 }
 
-/** The two fields judged by their own rules, once those have found nothing wrong. */
-function writtenDefaults(parsed: Parsed): Pick<AgentDefinition, 'defaultModel' | 'inherit'> {
+/** The fields judged by their own rules, once those have found nothing wrong. */
+function writtenDefaults(
+  parsed: Parsed,
+): Pick<AgentDefinition, 'defaultModel' | 'inherit' | 'extensions'> {
+  const extensions = definitionExtensionsOf(parsed.extensions)
   const defaultModel = parsed.defaultModel as DefaultModel | undefined
   const inherit = parsed.inherit as Inheritance | undefined
   return {
+    ...(extensions === undefined ? {} : { extensions }),
     ...(defaultModel === undefined ? {} : { defaultModel: Object.freeze({ ...defaultModel }) }),
     ...(inherit === undefined
       ? {}
@@ -180,7 +178,8 @@ const writtenProblem = (parsed: Parsed): string | undefined =>
   (parsed.instructions === undefined ? undefined : instructionsProblem(parsed.instructions)) ??
   definitionLoopsProblem(parsed.defaultLoop, parsed.allowedLoops) ??
   defaultModelProblem(parsed.defaultModel) ??
-  inheritProblem(parsed.inherit)
+  inheritProblem(parsed.inherit) ??
+  definitionExtensionsProblem(parsed.extensions)
 
 function acceptDefinition(parsed: Parsed): Judgment<AgentDefinition> {
   const seen = new Set<string>()

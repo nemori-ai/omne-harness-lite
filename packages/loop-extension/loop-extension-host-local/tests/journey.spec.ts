@@ -246,7 +246,17 @@ describe('resolving an implementation', () => {
       builtins: createBuiltinExtensions(),
     })
     const passage = passageOf({ capability: 'probe', assetRef: 'a', version: 'v' })
-    const foreign = { ...passage, implementation: { ...passage.implementation, owner: 'other' } }
+    const command = {
+      kind: 'command',
+      interpreter: 'node',
+      entry: 'a.js',
+      timeout: 'PT1S',
+    } as const
+    const foreign = {
+      ...passage,
+      implementation: { ...passage.implementation, owner: 'other' },
+      declaration: { ...passage.declaration, implementation: command },
+    }
     expect(await implementations.resolve({ ...reader(tenantA), passage: foreign })).toMatchObject({
       failure: { kind: 'invalid', field: 'implementation' },
     })

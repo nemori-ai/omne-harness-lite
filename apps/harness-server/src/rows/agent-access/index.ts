@@ -73,7 +73,7 @@ function readOf(lookup: DefinitionLookup): AgentDefinitionRead {
         execution: runtime.execution,
         entryContract: runtime.entryContract,
         modes: jsonOf(runtime.modes),
-        extensions: [],
+        extensions: (side.definition.extensions ?? []).map(each => jsonOf(each)),
         ...(runtime.initialModelSelection === undefined
           ? {}
           : { initialModelSelection: jsonOf(runtime.initialModelSelection) }),

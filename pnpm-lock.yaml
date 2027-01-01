@@ -10451,6 +10451,9 @@ importers:
       '@omne-harness/assets-cordis-contract':
         specifier: workspace:*
         version: link:../../assets/assets-cordis-contract
+      '@omne-harness/loop-extension-cordis-contract':
+        specifier: workspace:*
+        version: link:../../loop-extension/loop-extension-cordis-contract
       '@omne-harness/plugin-official':
         specifier: workspace:*
         version: link:../../plugin/plugin-official

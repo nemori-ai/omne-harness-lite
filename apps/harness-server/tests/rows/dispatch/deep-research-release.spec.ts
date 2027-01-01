@@ -3,11 +3,12 @@
 import { existsSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, it } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import {
   cliOk,
   direct,
+  files,
   plan,
   plannedStep,
   planner,
@@ -135,6 +136,62 @@ it(
         ])
         const directory = /^directory=(.+)$/mu.exec(report)?.[1] ?? ''
         expect(existsSync(join(directory, 'scripts/report.mjs')), directory).toBe(true)
+      },
+    )
+    expect(exitCode).toBe(0)
+  },
+)
+
+it(
+  'the researcher is watched from its first action to its end: what took it long has to be opened against its sources by someone else, a short piece of work has not; no other agent is asked (DR-8)',
+  { tags: ['slow'], timeout: 240_000 },
+  async () => {
+    const now = Date.now.bind(Date)
+    let later = 0
+    // Only this plugin's clock goes on: the rest of the server would run into its deadlines.
+    const clock = vi
+      .spyOn(Date, 'now')
+      .mockImplementation(() =>
+        later > 0 && new Error('who asks').stack?.includes('deep-research-plugin')
+          ? now() + later
+          : now(),
+      )
+    onTestFinished(() => clock.mockRestore())
+    const exitCode = await onReleaseTree(
+      {
+        script: toolCallsByRequest(asked => {
+          const looked = asked.last?.from === 'tool'
+          if (looked && asked.transcript.includes('slow.md')) later = 11 * 60_000
+          return plannedStep(asked)
+        }),
+        permission: 'bypass-permissions',
+        extraHistoryKinds: ['message.system_reminder'],
+      },
+      async tree => {
+        const run = planner(tree)
+        const sessionOf = async (definition: string) =>
+          String(
+            (await cliOk(tree, ['create-session', '--definition', definition, '--model', MODEL]))
+              .body['session'],
+          )
+        const text = 'What we know now. '.repeat(120)
+        const found = (path: string) =>
+          [
+            [files('list', { path: '.' })],
+            [files('write', { path, text, mode: 'create' })],
+          ] as const
+        const [researcher, other] = [await sessionOf('deep-research'), await sessionOf('coding')]
+
+        const reminders = async (session: string) =>
+          JSON.stringify(await historyOf(tree, session)).split('nobody but you has opened').length -
+          1
+        await run(researcher, ...found('quick.md'))
+        expect(await reminders(researcher)).toBe(0)
+        // The file and the time are known only from the actions before, so a reminder at the end shows both are asked.
+        await run(researcher, ...found('slow.md'))
+        expect(await reminders(researcher)).toBe(1)
+        await run(other, ...found('other-slow.md'))
+        expect(await reminders(other)).toBe(0)
       },
     )
     expect(exitCode).toBe(0)
