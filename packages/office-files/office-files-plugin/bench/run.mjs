@@ -122,6 +122,14 @@ function isSettled(text) {
   const isLast = text.lastIndexOf('"run.terminal"') > text.lastIndexOf('The background call call-')
   return runsEnded(text) > 0 && back.size >= left && isLast
 }
+/** The last request was turned away for want of credit, access or service, and none went through after it. */
+function isCutOff(text) {
+  const last = [...text.matchAll(/"conclusion":"\w+"(?:,"failure":(\{[^{}]*\}))?/gu)].at(-1)
+  return /http-(?:40[123]|429|5\d\d)|"upstreamStatus":"(?:40[123]|429|5\d\d)"/u.test(
+    last?.[1] ?? '',
+  )
+}
+
 function lastSaid(text) {
   const entries = JSON.parse(text).body?.entries ?? JSON.parse(text).entries ?? []
   return (
@@ -256,9 +264,11 @@ async function sitting() {
       left: readdirSync(root, { recursive: true }),
       reply: lastSaid(text),
     }
-    writeFileSync(join(into, 'run.json'), JSON.stringify(run, null, 1))
+    // Paid for, but no paper: the seat is free again for the next run.
+    const isCut = isCutOff(text)
+    writeFileSync(join(into, isCut ? 'cut-off.json' : 'run.json'), JSON.stringify(run, null, 1))
     console.log(
-      `${new Date().toISOString().slice(11, 19)} ${name} ${ended} ${String(run.seconds)} 秒 ${run.usd.toFixed(2)} 美元${run.left.includes(question.makes) ? '' : ' 没交出文件'}`,
+      `${new Date().toISOString().slice(11, 19)} ${name} ${ended} ${String(run.seconds)} 秒 ${run.usd.toFixed(2)} 美元${isCut ? ' 断供，不算' : run.left.includes(question.makes) ? '' : ' 没交出文件'}`,
     )
   }
 
