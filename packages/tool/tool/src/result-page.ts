@@ -1,4 +1,8 @@
-import type { CallAccess } from '@omne-harness/tool-contract/provider'
+import {
+  isPersonText,
+  PERSON_TEXT_MAX_BYTES,
+  type CallAccess,
+} from '@omne-harness/tool-contract/provider'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { Adoption, ResultPage, ToolFailure } from '@omne-harness/tool-contract'
@@ -52,6 +56,12 @@ export function blockBytes(block: ContentBlock): number {
   return Buffer.byteLength(JSON.stringify(block))
 }
 
+/** What a block takes of a page; a text for a person alone takes none, up to the most of it one result holds: no reader is told of a further page for it. */
+function roomOf(block: ContentBlock, beside: number): number {
+  const bytes = blockBytes(block)
+  return isPersonText(block) && beside + bytes <= PERSON_TEXT_MAX_BYTES ? 0 : bytes
+}
+
 function pageBlocks<B extends ContentBlock>(
   content: readonly B[],
   start: number,
@@ -60,15 +70,17 @@ function pageBlocks<B extends ContentBlock>(
 ): Outcome<Readonly<{ blocks: readonly B[]; end: number }>, ToolFailure> {
   let end = start
   let used = 0
+  let beside = 0
   while (end < content.length) {
     const block = content[end]
     if (block === undefined) break
-    const bytes = blockBytes(block)
+    const bytes = roomOf(block, beside)
     if (used + bytes > pageBytes) {
       if (end === start) return unsupportedPage(adoption, end, bytes, pageBytes)
       break
     }
     used += bytes
+    if (bytes === 0) beside += blockBytes(block)
     end += 1
   }
   return succeed({ blocks: content.slice(start, end), end })

@@ -10,6 +10,7 @@ it('the cordis entry exports the entry of a row, the step that swaps its generat
     'SupervisionRefused',
     'defineEntry',
     'liveEdges',
+    'rowOwner',
     'swapRow',
   ])
 })

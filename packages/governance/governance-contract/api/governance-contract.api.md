@@ -688,6 +688,7 @@ export declare const GovernanceSelectionSchema: z.ZodObject<{
             providerId: z.ZodString;
             definitionId: z.ZodString;
             scopeRef: z.ZodString;
+            holdingRef: z.ZodExactOptional<z.ZodString>;
         }, z.core.$strict>
     ], "kind">>;
 }, z.core.$strict>;
@@ -796,6 +797,7 @@ export declare const GovernanceAdoptionCommandSchema: z.ZodObject<{
                 providerId: z.ZodString;
                 definitionId: z.ZodString;
                 scopeRef: z.ZodString;
+                holdingRef: z.ZodExactOptional<z.ZodString>;
             }, z.core.$strict>
         ], "kind">>;
     }, z.core.$strict>>;
@@ -921,6 +923,7 @@ export declare const GovernanceCatalogRequestSchema: z.ZodObject<{
             providerId: z.ZodString;
             definitionId: z.ZodString;
             scopeRef: z.ZodString;
+            holdingRef: z.ZodExactOptional<z.ZodString>;
         }, z.core.$strict>
     ], "kind">>;
     limit: z.ZodNumber;

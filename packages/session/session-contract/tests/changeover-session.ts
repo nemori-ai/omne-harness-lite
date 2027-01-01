@@ -10,6 +10,7 @@ import {
   type InputId,
   type IntakeSubject,
   type RoutedInput,
+  type RunExecution,
   type RunId,
   type SessionCommand,
   type SessionEntriesInterpretation,
@@ -109,7 +110,11 @@ function historyOf({ snapshot, rows, admissions, observations }: Session) {
   return (scope: SessionInputScope) => source.read(snapshot, rows, scope)
 }
 
-const ENDS_A_RUN: ReadonlySet<SessionCommand['kind']> = new Set(['cancelRun', 'control'])
+const ENDS_A_RUN: ReadonlySet<SessionCommand['kind']> = new Set([
+  'cancelRun',
+  'control',
+  'finishRun',
+])
 
 // Reading the history is most of the cost of a step, so only a command that is judged by it reads it.
 function scopeOf(snapshot: WorkSnapshot, command: SessionCommand): SessionInputScope | null {
@@ -195,6 +200,17 @@ function runsOf(snapshot: WorkSnapshot, command: SessionCommand) {
   return { runs: [{ kind: 'bound' as const, run, bound, terminal: held.terminal }] }
 }
 
+/** The message of an accepted input is the entry before its route. */
+const admittedIn = (log: readonly SessionEntry[]): ReadonlyMap<InputId, Ordinary> =>
+  new Map(
+    log.flatMap((entry, at) => {
+      const said = log[at - 1]
+      return entry.kind === 'intake.routed' && 'input' in entry && said && 'message' in said
+        ? [[entry.input, { message: said.message } as Ordinary] as const]
+        : []
+    }),
+  )
+
 export function commit(
   session: Session,
   command: SessionCommand,
@@ -206,7 +222,12 @@ export function commit(
   const read = material === undefined ? snapshot : { ...snapshot, historyIndex: material.index }
   const decision = core.decide(read, command, guardsOf(command, read, sender), null, {
     compaction: null,
-    ...keptReads(command, { snapshot, entries: rows, operations: new Map(), inputs: new Map() }),
+    ...keptReads(command, {
+      snapshot,
+      entries: rows,
+      operations: new Map(),
+      inputs: command.kind === 'recordMessage' ? admittedIn(session.log) : new Map(),
+    }),
     ...runsOf(snapshot, command),
     ...callsOf(command),
     ...(material === undefined ? {} : { history: material.reads }),
@@ -232,15 +253,22 @@ export function committed(answer: Answer): Session {
   return answer.session
 }
 
-/** What the execution of the Run going on wrote to its log, read into the session. */
+type Observing = Readonly<{
+  derived?: SessionDerivedInputs | null
+  /** The Run whose execution wrote it, when that is not the one going on. */
+  by?: Pick<RunExecution, 'run' | 'execution'>
+}>
+
+/** What the execution of a Run wrote to its log, read into the session. */
 export function observe(
   session: Session,
   consequence: (of: Readonly<{ run: string; sequence: string }>) => SessionLogConsequence,
-  derived: SessionDerivedInputs | null = DERIVED,
+  { derived = DERIVED, by }: Observing = {},
 ): Answer {
   const { snapshot } = session
-  if (snapshot.run.kind !== 'active') throw new Error('no Run is going on')
-  const { run, execution } = snapshot.run
+  const of = by ?? (snapshot.run.kind === 'active' ? snapshot.run : null)
+  if (of === null) throw new Error('no Run is going on')
+  const { run, execution } = of
   const earlier = session.observations.filter(
     item => item.run === run && item.sequence !== null,
   ).length

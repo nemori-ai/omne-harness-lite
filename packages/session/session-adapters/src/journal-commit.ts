@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Failure } from '@omne-harness/agent-contract'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   sessionLookupAnswer,
   sessionLookupCommands,
@@ -39,6 +40,28 @@ export const refusalFailure = ({ reason, said }: Pick<Refused, 'reason' | 'said'
   UNSUPPORTED.has(reason)
     ? { kind: 'unsupported' }
     : { kind: 'invalid', field: 'storage', reason: said, disclosed: said }
+
+type Stop = RolledBackV2['responses'][number]
+
+/** The reply that stopped a commit to read on; a failure when the same write is stopped again whatever comes. */
+export function stoppedBy({ responses }: Pick<RolledBackV2, 'responses'>): Outcome<Stop, Failure> {
+  const stop: Stop | undefined = responses.at(-1)
+  if (stop === undefined)
+    return fail({
+      kind: 'unavailable',
+      owner: 'session-log-journal',
+      diagnostic: 'a rolled back receipt without a reply',
+    })
+  const { participant, reply } = stop
+  const mayPass =
+    reply.kind === 'failed'
+      ? reply.category === 'participant_reported'
+      : reply.kind !== 'unsupported'
+  if (mayPass) return succeed(stop)
+  const why = reply.kind === 'failed' ? reply.category : reply.kind
+  const said = `${participant} stopped the commit: ${why}`
+  return fail({ kind: 'invalid', field: 'storage', reason: said, disclosed: said })
+}
 
 export function heardJournal(
   outcome: JournalCommitResult,

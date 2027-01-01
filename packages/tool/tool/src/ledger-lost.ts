@@ -3,7 +3,7 @@ import type { DurableEvidence, Reply, ToolFailure, ToolState } from '@omne-harne
 import type { ToolTask } from '@omne-harness/tool-contract/provider'
 import { invalid, judgeEvidenceField, judgeMutationInput, type MutationInput } from './boundary.ts'
 import { digestOf } from './evidence.ts'
-import { controlFinished, invalidationOperation } from './ledger-control.ts'
+import { endedControls } from './ledger-control-ends.ts'
 import {
   operationRecord,
   put,
@@ -26,6 +26,7 @@ import { owedFileChanges } from './ledger-file-changes.ts'
 import { closingWrites } from './ledger-positions.ts'
 import { dropSuspensionContent, nextState } from './ledger-start.ts'
 import { commonOf, type StateBody } from './ledger-state.ts'
+import { invalidationOperation } from './ledger-suspended-end.ts'
 import { taskKey, type CallRecord, type LedgerWrite } from './ledger-store.ts'
 
 type LostCommand = MutationInput<unknown> &
@@ -64,17 +65,6 @@ function lostTiming(timing: ToolState['timing']): ToolState['timing'] {
     return { ...timing, kind: 'unknown', diagnostic: 'execution-end-clock-marker-unavailable' }
   if (timing.kind === 'unknown') return timing
   return { kind: 'closed', accumulatedMs: timing.accumulatedMs }
-}
-
-function endedControls(
-  controls: ToolState['controls'],
-  evidence: DurableEvidence,
-): ToolState['controls'] {
-  return controls.map(control =>
-    controlFinished(control.progress)
-      ? control
-      : { ...control, progress: { kind: 'already-ended', evidence } },
-  )
 }
 
 function supersededWrites(snapshot: Snapshot): LedgerWrite[] {

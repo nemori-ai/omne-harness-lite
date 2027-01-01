@@ -40,6 +40,7 @@ import type { LocalInvocationSource } from './invocation-source.ts'
 import { programFailureOf } from './program-failure.ts'
 import type { ProgramArrival } from './program-receiver.ts'
 import type { PreparedPosition } from './program-source.ts'
+import { AFTER_OWNER_ENDED, OWNER_ENDED } from './source-parent.ts'
 
 export type ArgumentsVerdict =
   | Readonly<{ kind: 'valid' }>
@@ -85,6 +86,9 @@ const absent = (entry: string, what: string) =>
     effect: 'none',
   })
 
+const ownerEnded = (entry: string) =>
+  neverReachedItsTool(entry, { kind: 'closed', why: OWNER_ENDED, instead: AFTER_OWNER_ENDED })
+
 function refusal(entry: string, failure: ToolFailure): ProgramCallAnswer {
   switch (failure.kind) {
     case 'denied':
@@ -99,6 +103,7 @@ function refusal(entry: string, failure: ToolFailure): ProgramCallAnswer {
         problems: [{ at: failure.field, got: null, takes: failure.reason }],
       })
     case 'unsupported':
+      if (failure.reason === OWNER_ENDED) return ownerEnded(entry)
       return neverReachedItsTool(entry, { kind: 'closed', why: failure.reason, instead: null })
     case 'unavailable':
       return neverReachedItsTool(entry, { kind: 'fault', what: failure.diagnostic, effect: 'none' })
@@ -122,11 +127,15 @@ const DENIALS: Readonly<Record<string, string>> = {
     'the person answered its approval card with words instead of a decision; end the program and read them',
 }
 const denied = (entry: string, reason: string): ProgramCallAnswer =>
-  neverReachedItsTool(entry, {
-    kind: 'denied',
-    why: DENIALS[reason] ?? (reason.startsWith('rule/') ? `the rule ${reason} forbids it` : reason),
-    change: null,
-  })
+  reason === OWNER_ENDED
+    ? ownerEnded(entry)
+    : neverReachedItsTool(entry, {
+        kind: 'denied',
+        why:
+          DENIALS[reason] ??
+          (reason.startsWith('rule/') ? `the rule ${reason} forbids it` : reason),
+        change: null,
+      })
 const MOVED = {
   kind: 'busy',
   why: 'where this call goes changed while it was being allowed',

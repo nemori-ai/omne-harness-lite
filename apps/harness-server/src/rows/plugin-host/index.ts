@@ -6,12 +6,10 @@ import {
   memberItemId,
   memberSettingItems,
   placedData,
-  PORTS_POINT,
   serverAsks,
   pluginManifestOf,
   stockContract,
   type PortEffect,
-  type PortItem,
 } from '@omne-harness/plugin-host-local'
 import { pluginCategory } from '@omne-harness/plugin-host-local/cordis'
 import { GUEST_TOOL_GATES } from '@omne-harness/tool-host-local'
@@ -26,7 +24,7 @@ import {
   consentsOf,
   type ConsentOfPort,
 } from '../../entry/plugin-consents.ts'
-import { ask, declare, deployment } from '@omne-harness/dynamis'
+import { declare } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
@@ -34,6 +32,7 @@ import { defineRow } from '../../row.ts'
 import { officialHosts } from '../plugin-storage/points.ts'
 import { bringOfficialSkills } from '../skills/official-skills.ts'
 import { pluginEffectPorts } from './effect-ports.ts'
+import { portEffect } from './port-effect.ts'
 import { withProgramCalls } from './program-calls.ts'
 import { SHIPPED_STOCK, stockIn } from './stock-files.ts'
 
@@ -80,13 +79,6 @@ export async function memberGates(
         ...ceiling,
       })),
   ]
-}
-
-/** A port nobody lends now may be of any kind: it counts as one that can do more than read. */
-function portEffect(ctx: Context, port: string): PortEffect {
-  const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
-  const lent = registry && ask<PortItem>(registry, PORTS_POINT, port, deployment)
-  return lent?.kind === 'one' ? (lent.entry.item.effect ?? 'other') : 'other'
 }
 
 const basePluginOf = (ofPort: ConsentOfPort) =>

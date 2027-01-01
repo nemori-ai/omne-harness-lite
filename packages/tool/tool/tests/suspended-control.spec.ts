@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { ControlRecord, DurableEvidence, ToolWaitId } from '@omne-harness/tool-contract'
 import type { DecisionValue } from '@omne-harness/tool-contract'
 import { mintEvidence } from '../src/evidence.ts'
-import { invalidationOperation, standingEnd } from '../src/ledger-control.ts'
+import { standingEnd } from '../src/ledger-control-ends.ts'
+import { invalidationOperation } from '../src/ledger-suspended-end.ts'
 import { CHECKPOINT_STATE_KEY, taskKey, WAIT_REQUEST_KEY } from '../src/ledger-store.ts'
 import {
   asking,

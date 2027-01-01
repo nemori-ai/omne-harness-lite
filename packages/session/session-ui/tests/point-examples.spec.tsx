@@ -23,6 +23,7 @@ describe('the examples of the points the session draws by key', () => {
       state: 'completed' as const,
       why: null,
       brief: null,
+      forDrawing: null,
       startedAtMs: null,
       callId: null,
       gathered: null,

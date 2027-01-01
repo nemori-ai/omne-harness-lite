@@ -347,6 +347,21 @@ const negatives = [
     message: 'another tenant sees nothing',
   },
   {
+    name: 'usage.of-a-call-outlives-the-drop',
+    fixture: () =>
+      wrappedFixture(store => {
+        let first: Parameters<typeof store.due>[0] | undefined
+        return {
+          ...store,
+          usage: query => {
+            first ??= query.tenant
+            return store.usage({ ...query, tenant: first })
+          },
+        }
+      }),
+    message: 'the same call of another tenant has no row',
+  },
+  {
     name: 'due.lost-answer-leaves-index-committed',
     fixture: () =>
       control(f => ({

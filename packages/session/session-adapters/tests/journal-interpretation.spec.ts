@@ -25,10 +25,8 @@ import {
 import type { JsonValue, SessionDomainLookup } from '@omne-harness/sql-contract'
 import { SessionDomainLookupService } from '@omne-harness/sql-contract/cordis'
 import { EXECUTION_RECORD_HANDLERS } from '@omne-harness/session-storage-sql/participants'
-import {
-  createSessionJournalInterpretationPlugin,
-  DEFAULT_JOURNAL_INTERPRETATION_RETRY,
-} from '../src/cordis/journal-interpretation.ts'
+import { DEFAULT_INTERPRETATION_RETRY } from '../src/cordis/interpretation-retry.ts'
+import { createSessionJournalInterpretationPlugin } from '../src/cordis/journal-interpretation.ts'
 import { ok, operation, scene, submitInput } from './fixtures/common-journal.ts'
 import { cordisScene, handed, nextRun, sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
 import {
@@ -726,7 +724,7 @@ describe('the backoff of the event queue and its one retry per execution (#1216 
     expect(() =>
       createSessionJournalInterpretationPlugin<string>({ coordinator: async () => succeed('c') }),
     ).not.toThrow()
-    expect(DEFAULT_JOURNAL_INTERPRETATION_RETRY).toEqual({
+    expect(DEFAULT_INTERPRETATION_RETRY).toEqual({
       initialMs: 50,
       multiplier: 2,
       maxMs: 5000,
@@ -766,7 +764,25 @@ describe('the backoff of the event queue and its one retry per execution (#1216 
     expect(logOperations(f.s)).toHaveLength(1)
   })
 
-  it('an execution has one retry waiting: a failure while it waits leaves the retry to it, even after a commit in between', async () => {
+  it('a commit that stood, though each of its sends answered unknown, still wakes the entries consumption, and once', async () => {
+    const f = await interpreted('ad02-unknown-stood')
+    for (let n = 0; n < 3; n += 1)
+      f.script.push(async (inner, input) => {
+        await inner(input)
+        throw new Error('the reply was lost')
+      })
+    let woken = 0
+    f.c.ctx.on('session-adapters/journal-interpreted', () => void (woken += 1))
+    await started(f.s, f.c.ports())
+    await vi.waitFor(() => expect(woken).toBe(1), { timeout: 5000 })
+    await settle()
+    expect(f.sent).toHaveLength(3)
+    expect(await readThrough(f.s)).toBe('1')
+    expect(logOperations(f.s)).toHaveLength(1)
+    expect(woken).toBe(1)
+  })
+
+  it('an execution has one retry waiting: a failure while it waits leaves the retry to it; a commit in between ends it, and a failure after that gets one of its own', async () => {
     const f = await interpreted('ad02-one-retry', {
       retry: { initialMs: 60_000, multiplier: 2, maxMs: 60_000 },
     })
@@ -783,13 +799,15 @@ describe('the backoff of the event queue and its one retry per execution (#1216 
     f.script.push(rollback)
     await publish()
     await vi.waitFor(() => expect(f.sent).toHaveLength(2), { timeout: 5000 })
+    await settle()
+    expect(retries(f.logged)).toHaveLength(1)
     await publish()
     await reaches(f.s, '1')
     f.script.push(rollback)
     await round(f.s, f.c.ports(), 1)
     await vi.waitFor(() => expect(f.sent).toHaveLength(4), { timeout: 5000 })
     await settle()
-    expect(retries(f.logged)).toHaveLength(1)
+    expect(retries(f.logged).map(([calls]) => calls)).toEqual([1, 1])
     expect(await readThrough(f.s)).toBe('1')
   })
 

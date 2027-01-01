@@ -72,6 +72,7 @@ import {
   type ModelOperationId,
   decodeResultVersion,
   type ModelProfile,
+  type TransportFailure,
   type ModelRuntime,
 } from '@omne-harness/model-contract'
 import {
@@ -486,8 +487,8 @@ export type LineWorldOptions = Readonly<{
   deployedTenants?: readonly TenantId[]
   /** The compaction service; without it a scripted provider answers unavailable. */
   compaction?: object
-  /** How many input tokens a request measures; without it every request measures one. */
-  measure?: (input: unknown) => number
+  /** How many input tokens a request measures, or why Model makes none of it; without it every request measures one. */
+  measure?: (input: unknown) => number | TransportFailure
   /** Sources this world takes inputs of besides the testing ones, as a domain would declare them. */
   sources?: readonly InputSourceDeclaration[]
 }>
@@ -851,7 +852,9 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
           preparation: {
             // The checks name the supplier this world puts on the profile, as a real meter does.
             meter: createScriptedInputMeter(countingBasis, input => {
-              const budget = fixtureBudget(String(measure(input)))
+              const measured = measure(input)
+              if (typeof measured !== 'number') return { failure: measured }
+              const budget = fixtureBudget(String(measured))
               const supplier = testAdoption('cp3-supplier')
               return {
                 ok: { ...budget, checks: budget.checks.map(check => ({ ...check, supplier })) },

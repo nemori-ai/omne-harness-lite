@@ -498,6 +498,48 @@ describe('a loop execution whose handover the Journal does not take', () => {
     expect(await w.stopHost()).toEqual({ kind: 'settled' })
   })
 
+  const DOWN = { failure: { kind: 'unavailable', owner: 'journal', diagnostic: 'not now' } }
+  it.each([
+    ['the handover is answered unavailable', 'agentJournal', 'detach', () => DOWN],
+    [
+      'the answer of a handover that was saved is lost',
+      'agentJournal',
+      'detach',
+      async (input: { operation: string }, real: (input: never) => Promise<unknown>) => {
+        await real(input as never)
+        return { failure: { kind: 'commit-unknown', operation: input.operation } }
+      },
+    ],
+    ['the record cannot be read', 'agentLoopJournal', 'loadLoop', () => DOWN],
+  ] as const)(
+    'is handed over by the ordered stop, which asks again, where once %s',
+    async (_name, key, method, once) => {
+      const w = await openLoop(worlds, reader, {
+        model: silent,
+        tool: () => ({ content: [replyText('read', 'read')], hold: never() }),
+      })
+      await w.createSession('loop-handover-again')
+      await w.accept('in-1', 'read it')
+      await w.until(() => w.tools.invoke.calls.length === 1)
+      const execution = await w.execution()
+      const journal = w.ctx.get(key) as unknown as Record<string, (input: never) => unknown>
+      const real = journal[method]!.bind(journal) as (input: never) => Promise<unknown>
+      let failed = 0
+      let stopping = false
+      journal[method] = input => {
+        if (!stopping || failed > 0) return real(input)
+        failed += 1
+        return Promise.resolve((once as (...given: unknown[]) => unknown)(input, real))
+      }
+      stopping = true
+      const stopped = await w.stopHost()
+      expect(failed).toBe(1)
+      expect(stopped).toEqual({ kind: 'settled' })
+      expect(await attachmentOf(w, execution)).toBeNull()
+      expect(w.tools.invoke.calls).toHaveLength(1)
+    },
+  )
+
   it('answers the reload the failure and keeps waiting: the attachment stays and the run goes on (Agent SPEC 173)', async () => {
     const gate = Promise.withResolvers<void>()
     const w = await openLoop(worlds, reader, {

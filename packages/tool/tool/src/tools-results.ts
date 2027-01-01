@@ -5,7 +5,9 @@ import { type Attachment, type ToolFailure, type ToolResult } from '@omne-harnes
 import {
   callFailureText,
   defaultResultPolicy,
+  isPersonText,
   isToolBrief,
+  PERSON_TEXT_MAX_BYTES,
   TOOL_BRIEF_MAX,
   type CallFailure,
   type OutputCodec,
@@ -18,12 +20,18 @@ export type MessageResult = ToolResult<ToolMessageContentBlock>
 export function jsonBytes(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value))
 }
-/** Without what is for a person alone: whether an answer fits does not depend on it. */
-export function shownBytes<T extends Readonly<{ brief?: string; resultView?: 'auto' }>>(
-  value: T,
-): number {
+type Shown = Readonly<{
+  content: readonly ToolMessageContentBlock[]
+  brief?: string
+  resultView?: 'auto'
+}>
+/** Without what is for a person alone, up to the most of it one result holds: whether an answer fits does not depend on it. */
+export function shownBytes(value: Shown): number {
   const { brief: _brief, resultView: _view, ...shown } = value
-  return jsonBytes(shown)
+  const beside = value.content
+    .filter(isPersonText)
+    .reduce((bytes, block) => bytes + jsonBytes(block) + 1, 0)
+  return jsonBytes(shown) - Math.min(beside, PERSON_TEXT_MAX_BYTES)
 }
 export function message(
   text: string,
@@ -131,8 +139,8 @@ function attachment(value: unknown): Outcome<Attachment, Readonly<{ reason: stri
 }
 const RESULT_KEYS: readonly string[] = ['content', 'data', 'original', 'attachments']
 const BESIDE_KEYS: readonly string[] = ['ephemeralGroup', 'brief', 'resultView']
-/** Of the bytes of an answer, `,"brief":"…","resultView":"auto"` at the most. */
-const BESIDE_BYTES = 6 * TOOL_BRIEF_MAX + 11 + 20
+/** Of the bytes of an answer, `,"brief":"…","resultView":"auto"` and the text for a person at the most. */
+const BESIDE_BYTES = 6 * TOOL_BRIEF_MAX + 11 + 20 + PERSON_TEXT_MAX_BYTES
 function validGroup(value: unknown): value is string {
   if (typeof value !== 'string') return false
   const points = Array.from(value)
@@ -205,7 +213,7 @@ export function outputCodec(maxBytes: number): OutputCodec<MessageResult> {
         maxDepth: 64,
         maxItems: maxBytes,
         maxMembers: maxBytes,
-        maxStringLength: maxBytes,
+        maxStringLength: maxBytes + BESIDE_BYTES,
         maxNumberLength: 64,
       })
       if (parsed.kind !== 'ok' || !Buffer.from(text).equals(bytes))

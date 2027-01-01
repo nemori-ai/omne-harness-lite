@@ -1,7 +1,7 @@
 {
   "member": "session-contract",
   "model": "models/background-calls/BackgroundCalls.tla",
-  "scope": "finite model BackgroundCalls: one session, one or two backgrounded tool calls, at most two user stops and two outcome deliveries for each call, one human input, one archive and one undoing of it; a placeholder may come after the archive. Each action is one session commit; the order of pending inputs, freezing, the Tool side of a stop and the physical end of the execution are not modelled. Safety only. No refinement proof to the implementation. Finite model InputDelivery: one session, three inputs of which one is a quiet stop reminder, at most three Runs and three model replies. It follows which inputs a model request shows and whether the brackets agree with it; a taking and its delivery are one action, the order of submits is free, cancellation, archive and compaction are not modelled. Safety only. No refinement proof to the implementation. Finite model SearchCoverage: two sessions with at most three log positions each, at most two index generations, one query at a time read in three steps, one process kill. Every log position stands for a matching message. The tailer, a rebuild with a swap at any time and the query steps interleave freely. Safety only; that the tailer catches up, a damaged index file and the verification of a candidate against the log are not modelled. No refinement proof to the implementation. Finite model SessionFork: two, three or four sessions, of which all but the first are forked from another, at most five entries on the position axis of a session, at most two compactions of a session. The moment of a fork is fixed in one step and the session is created in a later one; the source writes and compacts in between and afterwards. It follows which rows a view shows through its segments and which entry a position names. The content of a message, the validity of a prefix as a model request, work state, tenants, access and the archive are not modelled. Safety only. No refinement proof to the implementation. Finite model InputWithdrawal: one session, one original input that the parser reads either as a message or as a command, at most two sends of it, two withdrawals and one process restart; archive and unarchive at any time. Each action is one session commit or one step of the request queue; other inputs, Runs and the model view are not modelled. Safety only. No refinement proof to the implementation. Finite model AwaitedOutcome: one Run and one tool call a node of its loop waits for; Tool moves the call to the background and delivers one result; one cancel. Each action is one commit of its owner. It follows who consumes the result: the node, or the conversation as an input. A failed Run, an archive, a stop of the call, redeliveries and a node that does not wait are not modelled. Safety only. No refinement proof to the implementation.",
+  "scope": "finite model BackgroundCalls: one session, one or two backgrounded tool calls, at most two user stops and two outcome deliveries for each call, one human input, one archive and one undoing of it; a placeholder may come after the archive. Each action is one session commit; the order of pending inputs, freezing, the Tool side of a stop and the physical end of the execution are not modelled. Safety only. No refinement proof to the implementation. Finite model InputDelivery: one session, three inputs of which one is a quiet stop reminder, at most three Runs and three model replies. It follows which inputs a model request shows and whether the brackets agree with it; a taking and its delivery are one action, the bracket opens with them or in a later commit as the interpretation of the Agent records writes it, the order of submits is free, a Run that Session ends before that commit is not modelled, cancellation, archive and compaction are not modelled. Safety only. No refinement proof to the implementation. Finite model SearchCoverage: two sessions with at most three log positions each, at most two index generations, one query at a time read in three steps, one process kill. Every log position stands for a matching message. The tailer, a rebuild with a swap at any time and the query steps interleave freely. Safety only; that the tailer catches up, a damaged index file and the verification of a candidate against the log are not modelled. No refinement proof to the implementation. Finite model SessionFork: two, three or four sessions, of which all but the first are forked from another, at most five entries on the position axis of a session, at most two compactions of a session. The moment of a fork is fixed in one step and the session is created in a later one; the source writes and compacts in between and afterwards. It follows which rows a view shows through its segments and which entry a position names. The content of a message, the validity of a prefix as a model request, work state, tenants, access and the archive are not modelled. Safety only. No refinement proof to the implementation. Finite model InputWithdrawal: one session, one original input that the parser reads either as a message or as a command, at most two sends of it, two withdrawals and one process restart; archive and unarchive at any time. Each action is one session commit or one step of the request queue; other inputs, Runs and the model view are not modelled. Safety only. No refinement proof to the implementation. Finite model AwaitedOutcome: one Run and one tool call a node of its loop waits for; Tool moves the call to the background and delivers one result; one cancel. Each action is one commit of its owner. It follows who consumes the result: the node, or the conversation as an input. A failed Run, an archive, a stop of the call, redeliveries and a node that does not wait are not modelled. Safety only. No refinement proof to the implementation.",
   "workers": 2,
   "timeoutSeconds": 600,
   "cases": [
@@ -25,6 +25,12 @@
       "name": "delivery-guard-alone",
       "model": "models/input-delivery/InputDelivery.tla",
       "config": "models/input-delivery/guard-alone.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "delivery-late-take",
+      "model": "models/input-delivery/InputDelivery.tla",
+      "config": "models/input-delivery/late-take.cfg",
       "expected": "complete"
     },
     {
@@ -247,10 +253,22 @@
       "expected": "AskHasNews"
     },
     {
+      "name": "delivery-before-moved",
+      "model": "models/input-delivery/InputDelivery.tla",
+      "config": "models/input-delivery/before-moved.cfg",
+      "expected": "Accounted"
+    },
+    {
       "name": "delivery-before-quiet",
       "model": "models/input-delivery/InputDelivery.tla",
       "config": "models/input-delivery/before-quiet.cfg",
       "expected": "QuietStable"
+    },
+    {
+      "name": "delivery-before-reopened",
+      "model": "models/input-delivery/InputDelivery.tla",
+      "config": "models/input-delivery/before-reopened.cfg",
+      "expected": "OpenInTail"
     },
     {
       "name": "delivery-before-stuck",

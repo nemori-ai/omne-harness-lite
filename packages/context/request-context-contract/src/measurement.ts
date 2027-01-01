@@ -12,6 +12,17 @@ export type MeasureContext<P> = Readonly<{
 export type MeasurementFailure = AssemblyFailure | AssemblyUnknown
 type Failure = MeasurementFailure
 
+type ModelRefusal = Extract<AssemblyFailure, { reason: 'refused-by-model' }>
+const refusedByModel = (
+  model: ModelRefusal['model'],
+  owner: 'preparation' | 'meter',
+): ModelRefusal => ({
+  kind: 'invalid',
+  field: `${owner}.${model.field}`,
+  reason: 'refused-by-model',
+  model,
+})
+
 export function leaseFailure(failure: M.ModelFailure): Failure {
   switch (failure.kind) {
     case 'denied':
@@ -21,11 +32,7 @@ export function leaseFailure(failure: M.ModelFailure): Failure {
         diagnostic: `Model preparation refused ${failure.action}`,
       }
     case 'invalid':
-      return {
-        kind: 'invalid',
-        field: `preparation.${failure.field}`,
-        reason: 'unsupported-format',
-      }
+      return refusedByModel(failure, 'preparation')
     case 'commit-unknown':
       return { kind: 'unknown', source: 'read', diagnostic: 'Model preparation outcome unknown' }
     default:
@@ -42,7 +49,7 @@ function supplierFailure(failure: M.TransportFailure, owner: 'preparation' | 'me
       }
     case 'invalid':
     case 'unsupported':
-      return { kind: 'invalid', field: `${owner}.${failure.field}`, reason: 'unsupported-format' }
+      return refusedByModel(failure, owner)
     case 'unavailable':
       return { kind: 'unavailable', owner, diagnostic: canonical(failure) }
   }

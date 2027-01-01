@@ -2,6 +2,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import type { Access, Reply, ToolAvailability } from '@omne-harness/tool-contract'
 import { sameBindingKey } from '@omne-harness/tool-contract/provider'
 import type { LocalToolCatalogViewSource } from '@omne-harness/tool-host-local'
+import { sameAdoption } from './tool-release-manifest.ts'
 import { sourcedEntryFor, type SourcedEntries } from './tool-entry-sources.ts'
 
 /** The view of a session, with the tools the request it adopted last declares to the model; undefined where that cannot be read. */
@@ -16,6 +17,9 @@ export async function targetResidency(
   sourced?: SourcedEntries,
 ): Reply<void> {
   if (target.kind !== 'available') return fail({ kind: 'denied', action: 'target-unavailable' })
+  const listed = sourced?.entry(access, target.definition.name)
+  if (listed !== undefined && !sameAdoption(listed.executor, target.executor))
+    return fail({ kind: 'denied', action: 'target-of-another-owner' })
   const fromSource = sourced !== undefined && sourcedEntryFor(sourced, access, target) !== undefined
   if (source === undefined && !fromSource)
     return fail({

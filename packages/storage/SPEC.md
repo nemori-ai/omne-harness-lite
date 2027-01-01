@@ -232,7 +232,7 @@
 ### 关闭
 
 - 关闭有两个发起者，调同一个 `StorageControl.close`：装配关闭适配器在排空阶段调用；绑定插件的受管 effect 在撤除时调用。关闭期限只有一个来源 `closeDeadlineMs`，第一次调用时用单调时钟算出绝对期限，之后不延长。`close` 幂等，每次都在「全部资源已结束」与「期限已到」中较早的时刻答当时的结果。
-- 先停止准入：之后新到的操作答 `closing`（`query` 答 `unknown`），不写回执，不进队列。未开始的工作撤下，每份预留归还一次；被撤下的 `commit` 与 `registerCombination` 答 `unknown`（`withdrawn_before_start`）。正在执行的写跑完，Worker 在操作之间确认关闭后不再开始后缀。读事务结束后关连接。全部连接关闭、全部 Worker 退出都已观察到，答 `closed`；期限到时仍有 Worker 未退出，答 `incomplete` 与 `residuals`（域、角色、Worker 代际、租约名、在途原身份，不含 SQL 或业务正文）。
+- 先停止准入：之后新到的操作答 `closing`（`query` 答 `unknown`），不写回执，不进队列。未开始的工作撤下，每份预留归还一次；被撤下的 `commit` 与 `registerCombination` 答 `unknown`（`withdrawn_before_start`）。正在执行的写跑完，Worker 在操作之间确认关闭后不再开始后缀。读事务结束后关连接。全部连接关闭、全部 Worker 退出都已观察到，答 `closed`；期限到时仍有 Worker 未退出，答 `incomplete` 与 `residuals`（域、角色、Worker 代际、租约名、在途原身份，不含 SQL 或业务正文）。到了期限，先收下已经排在事件循环里的退出再判，圈数与时间都有上限（`close.ts` 里的两个常量，先到哪个算哪个，至多多出正在转的那一圈）。`lateMs` 是判定那一刻比这个绝对期限晚了多少毫秒，含收事件的时间，每次调用都对同一个期限算；第一次调用答的数远大于收事件的上限，说明进程自己停摆过。`waitsFor` 写明在等什么：`workers` 是还有线程没退，包括 `residuals` 点不出名的（共用的写线程、还在打开域的 Worker）；`last-sync` 是线程都退了、最后一次落盘还没确认。两种都不算收好。
 - 全部连接关闭之后、答 `closed` 之前，提供者对全部租户域过一次闸。有域同步不成时 `close` 抛出，错误里写明诊断。
 - 期限到时还没收场的 `commit` 答 `unknown`（`close_deadline`），预留由残留 Worker 保留到退出。已给出的结果不被迟到消息改写；迟到完成的写照样持久，由原身份认回。关闭不把在途操作报成回滚，结束 Worker 不是回滚。
 - 每个 Worker 启动前取一份关闭租约，租约抛错即停止准入且不启动这个 Worker。向装配发起的关闭答 `incomplete` 时设报告闩锁：残留 Worker 的租约只在它的退出已观察到、且装配已调用 `assemblyReportSettled()` 两者都满足时才释放。只有 `disposal` 发起的得到 `incomplete` 时不设闩锁，退出即释放。`assemblyReportSettled()` 幂等，只解除闩锁。这些是提供者与应用之间的协议，不是 Cordis 的 API。

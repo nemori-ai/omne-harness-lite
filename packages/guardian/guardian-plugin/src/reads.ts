@@ -36,7 +36,7 @@ const queryOf = (session: SessionId, value: string): SearchQuery => ({
   to: null,
   kinds: KINDS,
   parts: ['words', 'call'],
-  modelReadable: 'any',
+  modelReadable: 'only',
   content: { kind: 'literals', all: [value], caseSensitive: true },
 })
 

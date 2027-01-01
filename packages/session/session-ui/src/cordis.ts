@@ -151,4 +151,4 @@ export type {
 } from './model/preview-files.ts'
 export type { WebPreviewProps } from './view/preview.tsx'
 export { sessionPointingKey } from './pointing-module.tsx'
-export { RESULT_VIEW_BLOCK } from './model/conversation.ts'
+export { RESULT_VIEW_BLOCK } from './model/drawing-texts.ts'

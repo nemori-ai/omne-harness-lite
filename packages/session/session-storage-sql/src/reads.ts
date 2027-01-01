@@ -209,6 +209,7 @@ type HistoryState = Readonly<{
   pageBytes: number
   /** Set while the read gives the prefix of a forked session: the seq of the last row given. */
   inherited?: string
+  withoutMessages?: true
 }>
 
 type HistoryAction = 'history.begin' | 'history.next' | 'history.since'
@@ -283,12 +284,20 @@ async function historyRead<P>(
             reason: 'not an entry of this session',
           },
     )
-  const nextState = out['next'] as Omit<HistoryState, 'kinds' | 'pageBytes' | 'inherited'> | null
+  const nextState = out['next'] as Omit<
+    HistoryState,
+    'kinds' | 'pageBytes' | 'inherited' | 'withoutMessages'
+  > | null
   if (nextState === null) return page(out, null)
   const token = await seal(
     context.cursor,
     { kind: 'history', tenant: read.ok.tenant, session: access.session },
-    { ...nextState, kinds, pageBytes } satisfies HistoryState,
+    {
+      ...nextState,
+      kinds,
+      pageBytes,
+      ...(input['withoutMessages'] === true ? { withoutMessages: true as const } : {}),
+    } satisfies HistoryState,
   )
   if ('failure' in token) return token
   return page(out, token.ok)
@@ -299,11 +308,16 @@ async function beginHistory<P>(
   context: Context<P>,
   input: Parameters<SessionHistory<P>['begin']>[0],
 ): Reply<HistoryPage> {
-  const { kinds, direction, pageBytes, from, segment } = input
+  const { kinds, direction, pageBytes, from, segment, withoutMessages } = input
   const wrong = segmentRefusal(input)
   if (wrong !== null) return failure(wrong)
   if (input.inherited !== true) {
-    const begin = { mode: 'begin', from, ...(segment === undefined ? {} : { segment }) }
+    const begin = {
+      mode: 'begin',
+      from,
+      ...(segment === undefined ? {} : { segment }),
+      ...(withoutMessages === true ? { withoutMessages } : {}),
+    }
     return historyRead(context, input, 'history.begin', begin, kinds, direction, pageBytes)
   }
   if (from !== null || direction !== 'forward')
@@ -457,6 +471,7 @@ export function historyFace<P>(context: Context<P>): SessionHistory<P> {
           edge: state.ok.edge,
           upper: state.ok.upper,
           ...(state.ok.above === undefined ? {} : { above: state.ok.above }),
+          ...(state.ok.withoutMessages === true ? { withoutMessages: true } : {}),
         },
         state.ok.kinds,
         state.ok.direction,

@@ -17,6 +17,7 @@ export type Cursor = Readonly<{
   scanned: number
   pageBytes: number
   inherited?: number
+  withoutMessages?: true
 }>
 
 export function encodeCursor(cursor: Cursor): string {
@@ -67,6 +68,7 @@ export function beginCursor(
     lower: range.lower,
     upper: forward ? range.upper : (at ?? range.upper),
     scanned: forward ? (at === null ? range.lower : at + 1) : 0,
+    ...(input.withoutMessages === true ? { withoutMessages: true as const } : {}),
   })
 }
 
@@ -95,6 +97,17 @@ export function sinceCursor(
     pageBytes: input.pageBytes,
   })
 }
+
+export const withoutMessage = (entry: HistoryEntry): HistoryEntry =>
+  entry.payload.kind !== 'object'
+    ? entry
+    : {
+        ...entry,
+        payload: {
+          kind: 'object',
+          entries: entry.payload.entries.filter(({ key }) => key !== 'message'),
+        },
+      }
 
 export function entryIn(
   entries: readonly HistoryEntry[],
