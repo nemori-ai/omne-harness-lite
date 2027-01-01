@@ -48,7 +48,7 @@ const TOOLS = `export function tools() {
         effect: 'read',
         modalities: ['image'],
         run: async input => {
-          await new Promise(resolve => setTimeout(resolve, 5_000))
+          await new Promise(resolve => setTimeout(resolve, 20_000))
           return { content: [{ kind: 'text', text: 'The picture, late.' }, { kind: 'image', ref: input.picture }] }
         },
       },
@@ -58,7 +58,7 @@ const TOOLS = `export function tools() {
         effect: 'read',
         modalities: ['voice'],
         run: async input => {
-          await new Promise(resolve => setTimeout(resolve, 5_000))
+          await new Promise(resolve => setTimeout(resolve, 20_000))
           return { content: [{ kind: 'text', text: 'The sound, late.' }, { kind: 'voice', ref: input.picture }] }
         },
       },
