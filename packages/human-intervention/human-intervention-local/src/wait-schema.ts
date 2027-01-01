@@ -20,7 +20,15 @@ export const WAIT_FORM_REPLY_MIGRATION = {
   owner: WAIT_WRITER,
   id: 'independent-state-form-reply-1',
 }
-export const WAIT_MIGRATIONS = [WAIT_MIGRATION, WAIT_FORM_REPLY_MIGRATION]
+export const WAIT_FROM_PLATFORM_MIGRATION = {
+  owner: WAIT_WRITER,
+  id: 'independent-state-from-platform-1',
+}
+export const WAIT_MIGRATIONS = [
+  WAIT_MIGRATION,
+  WAIT_FORM_REPLY_MIGRATION,
+  WAIT_FROM_PLATFORM_MIGRATION,
+]
 export const PreparationRecordSchema = z
   .strictObject({
     tenantRef: TenantRefSchema,

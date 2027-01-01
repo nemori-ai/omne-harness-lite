@@ -52,6 +52,7 @@ function stubbed(w: World, method: Method, outcome: unknown) {
   const handlers = createIdentityOperations({
     operations: () => w.f.operations,
     governance: () => governance,
+    outside: () => w.f.outside,
   })
   return { handlers, seen }
 }
@@ -379,6 +380,7 @@ describe.each(CASES)('$operation', c => {
     const handlers = createIdentityOperations({
       operations: () => w.f.operations,
       governance: () => undefined,
+      outside: () => undefined,
     })
     const handler = handlers[c.operation as keyof typeof handlers] as unknown as Loose
     const principal = c.principal === 'login' ? w.login : w.principal
@@ -425,6 +427,9 @@ describe('the operations this deployment does not provide', () => {
       governance: () => {
         throw new Error('not to be taken')
       },
+      outside: () => {
+        throw new Error('not to be taken')
+      },
     })
     for (const operation of NOT_PROVIDED) {
       const handler = handlers[operation] as unknown as Loose
@@ -434,11 +439,11 @@ describe('the operations this deployment does not provide', () => {
     }
   })
 
-  it('cover the contract with the twenty-three provided ones', () => {
+  it('cover the contract with the twenty-six provided ones', () => {
     const provided = Object.keys(identityProtocol.operations).filter(
       name => !(NOT_PROVIDED as readonly string[]).includes(name),
     )
-    expect(Object.keys(identityProtocol.operations)).toHaveLength(36)
-    expect(provided).toHaveLength(23)
+    expect(Object.keys(identityProtocol.operations)).toHaveLength(39)
+    expect(provided).toHaveLength(26)
   })
 })

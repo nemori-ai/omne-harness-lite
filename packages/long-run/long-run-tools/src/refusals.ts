@@ -28,11 +28,16 @@ export function refusalOf(reason: LongRunRefusal): CallFailure {
       )
     case 'not-waiting':
       return closed(`${reason.ask} waits for nothing: it is with you`, null)
+    case 'holds':
+      return closed(
+        `${reason.ask} holds for all the work: it is never done, and waits for nothing`,
+        'keep to it; what has to be put right is an ask of its own, and only the person ends it: record with drops',
+      )
     case 'nothing-said':
       return invalid(
         'the arguments',
         null,
-        'say what the words became: asks, changes, drops, reopens, answers or aside',
+        'say what the words became: asks, rules, changes, drops, reopens, answers or aside',
       )
     case 'nobody-said':
       return closed(

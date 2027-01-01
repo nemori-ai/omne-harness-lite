@@ -33,6 +33,7 @@ describe('the identity row', () => {
           'identityGovernance',
           'standingReservations',
           'principalStanding',
+          'outsideAccounts',
         ],
         injects: ['storage', 'identityClock'],
         phase: null,

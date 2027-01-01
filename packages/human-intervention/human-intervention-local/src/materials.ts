@@ -4,6 +4,7 @@ import type { SqlMaterialCatalog } from '@omne-harness/sql-contract'
 import {
   ASKED_AT_MIGRATION,
   FORM_REPLY_MIGRATION,
+  FROM_PLATFORM_MIGRATION,
   REQUEST_HANDLER,
   REQUEST_MIGRATION,
   REQUEST_MIGRATIONS,
@@ -42,7 +43,8 @@ export function hitlSqlMaterials(): Pick<
   const terminalMigration = material('terminal-tables'),
     requestMigration = material('request-tables'),
     askedAtMigration = material('request-asked-at'),
-    formReplyMigration = material('request-form-reply')
+    formReplyMigration = material('request-form-reply'),
+    fromPlatformMigration = material('request-from-platform')
   const reader = material('terminal-read'),
     requestReader = material('request-read'),
     poolReader = material('pool-read')
@@ -109,6 +111,12 @@ export function hitlSqlMaterials(): Pick<
         moduleUrl: formReplyMigration.moduleUrl,
         checksum: formReplyMigration.digest,
         requires: [REQUEST_MIGRATION],
+      },
+      {
+        ...FROM_PLATFORM_MIGRATION,
+        moduleUrl: fromPlatformMigration.moduleUrl,
+        checksum: fromPlatformMigration.digest,
+        requires: [FORM_REPLY_MIGRATION],
       },
       {
         ...TERMINAL_MIGRATION,

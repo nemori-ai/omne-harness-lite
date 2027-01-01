@@ -1,5 +1,5 @@
 import type { RoutedInput, WorkPort } from '@omne-harness/session-contract'
-import type { At, PageOf, Read } from '@omne-harness/session-reading'
+import type { At, PageBack, PageOf, Read } from '@omne-harness/session-reading'
 
 export type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 
@@ -12,6 +12,7 @@ export type LineReads = Readonly<{
   saidAfter: PageOf
   /** The same, with the calls that were made. */
   doneAfter: PageOf
+  doneBack: PageBack
   /** One entry as plain data; null when it is not there or cannot be read. */
   entry(at: At & Readonly<{ entry: string }>): Promise<unknown>
 }>

@@ -70,7 +70,11 @@ import {
   sessionsWaitingKey,
   type SessionTitles,
 } from '@omne-harness/human-intervention-ui/cordis'
-import { accountPreferencesKey, identityUiModule } from '@omne-harness/identity-ui/cordis'
+import {
+  accountPreferencesKey,
+  boundAccountsKey,
+  identityUiModule,
+} from '@omne-harness/identity-ui/cordis'
 import '@omne-harness/identity-ui/identity-ui.css'
 import {
   CALL_GRACE_MS,
@@ -443,6 +447,7 @@ const IM = {
   account: (name: string) => assetsPageTarget('im-account', name),
   conversation: conversationTarget,
   releaseDetail,
+  bindings: boundAccountsKey,
 }
 
 function pageModules(

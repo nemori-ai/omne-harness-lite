@@ -2,6 +2,7 @@ import { accountEquals, tenantEquals, type LoginStateId } from '@omne-harness/le
 import type { IdentityGovernance } from '../governance.ts'
 import type { IdentityOperations } from '../operations.ts'
 import { withPreferenceCases, type Tools } from './governance-preferences.ts'
+import { outsideAccountCases } from './outside-accounts-contract.ts'
 
 type Login = Readonly<{ login: LoginStateId; loginProof: string }>
 type Person = Readonly<{ login: Login }>
@@ -75,7 +76,11 @@ function delegationCases(tools: Tools): readonly DelegationCase[] {
   ]
 }
 
-/** The cases of what an account does with its own preferences and logins, after the given ones. */
+/** The cases of what an account does with its own preferences, logins and accounts elsewhere, after the given ones. */
 export function withOwnAccountCases<C>(tools: Tools, cases: readonly C[]): readonly C[] {
-  return withPreferenceCases(tools, [...cases, ...(delegationCases(tools) as readonly C[])])
+  return withPreferenceCases(tools, [
+    ...cases,
+    ...(delegationCases(tools) as readonly C[]),
+    ...(outsideAccountCases(tools) as readonly C[]),
+  ])
 }

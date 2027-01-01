@@ -1,7 +1,7 @@
 import type { LinkInput } from '@omne-harness/im-contract'
 import type { WebClient } from '@slack/web-api'
 import { troubleOf } from './client.ts'
-import { tsOf, type MessageEvent } from './hear.ts'
+import { channelOfId, tsOf, type MessageEvent } from './hear.ts'
 
 const PAGE = 200
 type From = Readonly<{ reader: WebClient; goingOn: LinkInput['goingOn'] }>
@@ -40,8 +40,8 @@ export async function* saidSince(
   for (const channel of rooms) yield* saidIn(reader, channel, null, oldest)
   // What hangs on a message is not in the history of its room, so each thread that goes on is asked for.
   for (const { place, topic, sent } of await goingOn())
-    for (const thread of topic === null ? sent.map(tsOf) : [topic])
-      yield* saidIn(reader, place, thread, oldest)
+    if (topic !== null && place !== null) yield* saidIn(reader, place, topic, oldest)
+    else for (const id of sent) yield* saidIn(reader, channelOfId(id), tsOf(id), oldest)
 }
 
 async function* saidIn(

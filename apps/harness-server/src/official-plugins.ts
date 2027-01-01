@@ -81,6 +81,7 @@ export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
       'tenantDomainScannerPrincipal',
       'sessionWorkPrincipals',
       'settingsSecretCustody',
+      'outsideAccounts',
     ],
     rules: [{ id: 'im', effect: 'allow', tool: 'IM' }],
     ungated: { IM: ['done'] },

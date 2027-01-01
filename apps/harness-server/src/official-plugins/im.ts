@@ -1,4 +1,4 @@
-import { principalIssuerKey } from '@omne-harness/identity/cordis'
+import { outsideAccountsKey, principalIssuerKey } from '@omne-harness/identity/cordis'
 import { imPlugin, type ImHost } from '@omne-harness/im-plugin/cordis'
 import {
   storageKey,
@@ -16,6 +16,8 @@ import { memberActingOfCall } from '../rows/server-entry/identity.ts'
 import { tenantAssetsKey } from '../rows/tenant-assets/service.ts'
 import { pluginHost } from './host.ts'
 import { imAccountsOf } from './im-accounts.ts'
+import { bindingsOf } from './im-bindings.ts'
+import { cardsOf } from './im-cards.ts'
 
 const { clock, elsewhere, storage, system, tell, work, referenceOf, callerOf, holdCall } =
   pluginHost('im')
@@ -39,12 +41,15 @@ export const imHost: ImHost = {
     tenantDomainsKey,
     TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
     principalIssuerKey,
+    outsideAccountsKey,
     officialPrincipalsKey,
     tenantAssetsKey,
     settingsSecretCustodyKey,
   ],
   accounts: imAccountsOf,
   assets: managementOf,
+  bindings: bindingsOf,
+  cards: cardsOf,
   beforeOutbound: ctx => outboundGateOf(ctx),
   actForMember: ctx => memberActingOfCall(ctx),
 }

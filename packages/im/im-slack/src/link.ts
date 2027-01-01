@@ -2,7 +2,7 @@ import { SocketModeClient } from '@slack/socket-mode'
 import type { AccountFault, ImLink, LinkInput, Self } from '@omne-harness/im-contract'
 import type { WebClient } from '@slack/web-api'
 import { faultOf, KEYS, SILENT, troubleOf, type SlackEnvironment } from './client.ts'
-import { heardOf, type MessageEvent } from './hear.ts'
+import { heardOf, pressedOf, type MessageEvent, type Pressed } from './hear.ts'
 import { createBehind } from './behind.ts'
 import { saidSince } from './fetched.ts'
 import { createNames } from './names.ts'
@@ -24,7 +24,7 @@ export class LinkFault extends Error {
 type Envelope = Readonly<{
   ack(): Promise<void>
   type: string
-  body: Readonly<{ event?: MessageEvent & Readonly<{ user?: string }> }>
+  body: Pressed & Readonly<{ event?: MessageEvent & Readonly<{ user?: string }> }>
 }>
 type On = LinkInput & Readonly<{ self: Self; reader: WebClient; environment: SlackEnvironment }>
 
@@ -88,6 +88,8 @@ export async function linkTo(on: On): Promise<ImLink> {
       if (event.type === 'member_joined_channel' && event.user === self.id)
         await on.moved(channel, 'in')
     }
+    const press = type === 'interactive' ? pressedOf(body) : null
+    if (press !== null) await on.pressed(press)
     if (!isClosing) await ack()
   }
 

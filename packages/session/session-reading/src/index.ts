@@ -1,5 +1,5 @@
 export { decodePosition, encodePosition, type Position } from './positions.ts'
-export { entriesSince, OPENED, type Placed } from './thread.ts'
+export { entriesBackTo, entriesSince, OPENED, type Placed } from './thread.ts'
 export {
   answersIn,
   askedIn,
@@ -13,11 +13,13 @@ export {
 } from './calls.ts'
 export { describeCall, exitOf, type CallReading } from './observed.ts'
 export {
+  pagesBack,
   pagesOf,
   plainEntry,
   type At,
   type HistoryOf,
   type HistoryPage,
+  type PageBack,
   type PageOf,
   type Read,
 } from './pages.ts'

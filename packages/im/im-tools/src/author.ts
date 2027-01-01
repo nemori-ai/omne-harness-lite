@@ -34,8 +34,8 @@ import { foundText, imDescription, imSummaries, mineText, readText, sentText } f
 
 /** Speaking first may be let through for one person or one group. Going on never is: a colleague could otherwise draw out one sentence after another. */
 export const IM_GATES: readonly ToolGate[] = [
-  { id: 'start', title: '替你开口', default: 'ask', targeted: true },
-  { id: 'follow', title: '接着回', default: 'ask', ceiling: 'ask' },
+  { id: 'start', title: '替你开口', default: 'ask', targeted: true, outside: true },
+  { id: 'follow', title: '接着回', default: 'ask', ceiling: 'ask', outside: true },
   { id: 'look', title: '看 IM', default: 'auto' },
 ]
 const detail = { kind: IM_MESSAGE_KIND, schema: imMessageSchema }

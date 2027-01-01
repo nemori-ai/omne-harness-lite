@@ -1,4 +1,5 @@
 import { deepStrictEqual, ok } from 'node:assert/strict'
+import type { CardFace, Press } from './card.ts'
 import type { Heard, Place } from './heard.ts'
 import type { AccountAccess, ImProvider, LinkInput } from './provider.ts'
 
@@ -15,6 +16,12 @@ export type PlatformWorld = Readonly<{
   meets(what: 'answer-lost' | 'too-soon' | 'refused'): void
   sent(): Promise<readonly string[]>
   links(): number
+  /** Where cards have buttons: one person, what their talk shows, and that person pressing a button there. */
+  cards?: Readonly<{
+    person: string
+    shows(message: string): Promise<Readonly<{ text: string; buttons: readonly string[] }>>
+    press(message: string, value: string): Promise<void>
+  }>
   close(): Promise<void>
 }>
 export type ProviderCase = Readonly<{ name: string; run(world: PlatformWorld): Promise<void> }>
@@ -37,6 +44,7 @@ const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 /** The other side of a provider: writes down once by id, and remembers how far it came. */
 function book() {
   const heard = new Map<string, Heard>()
+  const presses: Press[] = []
   const kept = { cursor: null as string | null, fails: 0, linked: 0 }
   const on: Omit<LinkInput, keyof AccountAccess | 'cursor'> = {
     async taken(one, cursor) {
@@ -47,12 +55,13 @@ function book() {
       if (!heard.has(one.id) && one.from.kind !== 'bot') heard.set(one.id, one)
       kept.cursor = cursor
     },
+    pressed: async press => void presses.push(press),
     moved: async () => {},
     goingOn: async () => [],
     state: now => void (kept.linked += now === 'linked' ? 1 : 0),
     lost: () => {},
   }
-  return { kept, on, texts: () => [...heard.values()].map(({ text }) => text) }
+  return { kept, on, presses, texts: () => [...heard.values()].map(({ text }) => text) }
 }
 const saysIn = (texts: readonly string[], word: string): number =>
   texts.filter(text => text.includes(word)).length
@@ -63,6 +72,14 @@ const sending = ({ access, group }: PlatformWorld, id: string, text: string) => 
   text,
   to: { place: group, person: null, topic: null },
 })
+
+const FACE: CardFace = {
+  text: `发给 <@U1> & *大家*：\n${'这是很长的一段话。'.repeat(400)}`,
+  buttons: [
+    { value: 'm1:yes', label: '好', isMain: true },
+    { value: 'm1:no', label: '不好', isMain: false },
+  ],
+}
 
 /** What every platform has to keep, whoever wrote its provider. */
 export const PROVIDER_CASES: readonly ProviderCase[] = [
@@ -173,6 +190,36 @@ export const PROVIDER_CASES: readonly ProviderCase[] = [
       deepStrictEqual([known.people, known.groups.map(({ id }) => id)], [[], [group.id]])
       const nobody = await provider.people({ ...access, find: { id: 'nobody' } })
       deepStrictEqual(nobody, { kind: 'read', people: [], groups: [] })
+    },
+  },
+  {
+    name: 'a card shows all of its words, a button says who pressed what and where, and a card can be closed',
+    async run({ provider, access, cards }) {
+      if (cards === undefined) return deepStrictEqual(provider.about.buttons, false)
+      const { on, presses } = book()
+      const link = await provider.connect({ ...access, ...on, cursor: null })
+      const answer = await provider.card?.({
+        ...access,
+        id: 'c1',
+        person: cards.person,
+        face: FACE,
+      })
+      ok(answer?.kind === 'sent')
+      deepStrictEqual(await cards.shows(answer.id), { text: FACE.text, buttons: ['好', '不好'] })
+      await cards.press(answer.id, 'm1:no')
+      await until(() => presses.length === 1, 'the press is told of')
+      deepStrictEqual(presses, [
+        {
+          from: cards.person,
+          place: { id: answer.place, kind: 'private' },
+          on: answer.id,
+          value: 'm1:no',
+        },
+      ])
+      const closed = { text: `${FACE.text}\n定了`, buttons: [] }
+      await provider.recard?.({ ...access, message: answer.id, face: closed })
+      deepStrictEqual(await cards.shows(answer.id), closed)
+      await link.close()
     },
   },
   {

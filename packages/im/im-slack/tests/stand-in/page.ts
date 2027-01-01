@@ -19,7 +19,7 @@ let last=''
 async function show(force){if(!force&&document.activeElement?.tagName==='INPUT'&&document.activeElement.value)return;const rooms=await act('rooms'),now=JSON.stringify([rooms,threads]);if(now===last&&!force)return;last=now
 const kept=document.activeElement?.dataset?.room;$('rooms').replaceChildren(...rooms.map(room=>{const s=el('section');s.append(el('h2','',room.name))
 for(const m of room.messages){const p=el('div','m'+(m.who==='助理'?' bot':'')+(m.thread_ts&&m.thread_ts!==m.ts?' in':''));p.append(el('b','',m.who),el('span','',m.text.replaceAll('<@U_IM>','@助理').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&')+' '),el('time','',new Date(m.ts*1000).toLocaleTimeString('zh-CN')))
-if(room.name.startsWith('#')){const b=el('button','','回在话题里');b.style.marginLeft='8px';b.onclick=()=>{threads[room.id]=m.thread_ts||m.ts;show(true)};p.append(b)}
+if(room.name.startsWith('#')||m.blocks){const b=el('button','','回在话题里');b.style.marginLeft='8px';b.onclick=()=>{threads[room.id]=m.thread_ts||m.ts;show(true)};p.append(b)}
 for(const b of m.blocks??[])for(const e of b.elements??[])if(e.type==='button'){const k=el('button','',e.text.text);k.onclick=()=>act('press',{channel:room.id,ts:m.ts,action:e.action_id}).then(()=>show(true));p.append(document.createElement('br'),k)}
 s.append(p)}
 const i=el('input');i.dataset.room=room.id;i.placeholder=threads[room.id]?'在话题里说一句，回车发出':'说一句，回车发出'
