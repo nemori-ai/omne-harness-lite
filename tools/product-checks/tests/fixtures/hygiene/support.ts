@@ -10,6 +10,7 @@ export const emptyBaseline = (overrides: Partial<HygieneBaseline> = {}): Hygiene
   documents: [],
   comments: {},
   sizes: { files: {}, functions: {} },
+  specs: { chars: {}, longLines: {} },
   ...overrides,
 })
 
@@ -17,6 +18,7 @@ export const measured = (
   options: {
     documents?: readonly string[]
     sources?: readonly TextFile[]
+    specs?: readonly TextFile[]
     limits?: HygieneLimits
     privateMembers?: readonly string[]
   } = {},
@@ -25,10 +27,13 @@ export const measured = (
     options.documents ?? [],
     directory => options.privateMembers?.includes(directory) ?? false,
     options.sources ?? [],
+    options.specs ?? [],
     options.limits ?? DEFAULT_LIMITS,
   )
 
 export const SOURCE = 'packages/group/member/src/index.ts'
+
+export const SPEC = 'packages/group/SPEC.md'
 
 export const repeat = (line: string, times: number): string =>
   Array.from({ length: times }, () => line).join('\n')

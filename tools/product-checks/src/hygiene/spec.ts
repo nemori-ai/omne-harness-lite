@@ -63,6 +63,37 @@ function lines(text: string): Line[] {
   })
 }
 
+const TABLE_RULE = /^\s*\|?[\s:|-]+\|?\s*$/u
+
+/** How many characters a row says, without what only lays it out: the padding of a table, and the rule under its head. */
+const charsOf = (row: string): number =>
+  TABLE_RULE.test(row) ? 0 : row.trim().replace(/\s+/gu, ' ').length
+
+export interface SpecMeasure {
+  readonly chars: number
+  readonly longLines: {
+    readonly count: number
+    readonly longest: number
+    readonly longestLine: number
+  }
+}
+
+export function measureSpec(text: string, lineChars: number): SpecMeasure {
+  let chars = 0
+  const longLines = { count: 0, longest: 0, longestLine: 0 }
+  for (const [index, row] of text.split('\n').entries()) {
+    const length = charsOf(row)
+    chars += length
+    if (length <= lineChars) continue
+    longLines.count += 1
+    if (length > longLines.longest) {
+      longLines.longest = length
+      longLines.longestLine = index + 1
+    }
+  }
+  return { chars, longLines }
+}
+
 function heading(row: Line): { level: number; title: string } | undefined {
   if (row.inFence) return undefined
   const match = /^(#{1,6})\s+(.*?)\s*#*\s*$/u.exec(row.text)

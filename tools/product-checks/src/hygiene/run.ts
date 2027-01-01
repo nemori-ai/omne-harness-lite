@@ -65,12 +65,14 @@ export function snapshotOf(root: string, baseline: HygieneBaseline): Snapshot {
   const documents = trackedPaths(root, ['*.md'])
   const isPrivateMember = privateMemberReader(root)
   const sourcePaths = trackedPaths(root, ['packages', 'apps', 'tools']).filter(isCheckedSource)
+  const sources = readTracked(root, sourcePaths)
+  const specs = readTracked(
+    root,
+    documents.filter(path => SPEC_PATH.test(path) || SPEC_PART_PATH.test(path)),
+  )
   return {
-    current: measure(documents, isPrivateMember, readTracked(root, sourcePaths), baseline.limits),
-    specs: readTracked(
-      root,
-      documents.filter(path => SPEC_PATH.test(path) || SPEC_PART_PATH.test(path)),
-    ),
+    current: measure(documents, isPrivateMember, sources, specs, baseline.limits),
+    specs,
     isPrivateMember,
   }
 }

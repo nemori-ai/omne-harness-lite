@@ -273,7 +273,7 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 
 `--hygiene` 跑整洁检查，报出的规则是 `hygiene-document-allowlist`、`hygiene-spec-shape`、`hygiene-spec-content`、`hygiene-comment-forms`、`hygiene-size-bands` 与核基线的 `hygiene-baseline-ratchet`。
 
-- `hygiene-baseline.json` 记线（文件行数、函数行数、规格行数、注释）与存量例外：文档、注释、超线文件、超线函数。它只由 `hygiene:baseline` 写，命令从当前树重算并覆盖整份文件。
+- `hygiene-baseline.json` 记线（文件行数、函数行数、规格的行数、字数与单行字数、注释）与存量例外：文档、注释、超线文件、超线函数、超字数的规格、规格里的超长行。它只由 `hygiene:baseline` 写，命令从当前树重算并覆盖整份文件。
 - 基线只能收窄。基线里多出不再需要的条目也报出，所以删掉一处例外之后要重新生成基线。
 - 一个成员随包发布的技能包是运行时交给 agent 读的内容，不是约束后来者的文档。白名单放行包根的 `<成员>/skills/<名字>/SKILL.md` 与它 `references/` 下一层的 Markdown，不放行那个目录里别的 Markdown，不记进基线。
 - 一个成员随包发布的 Agent 定义、工作流定义与提示词命令同样是运行时交给 agent 读的内容。白名单放行 `<成员>/agents/<名字>/AGENT.md`、`<成员>/workflows/<名字>/WORKFLOW.md` 与 `<成员>/prompts/<名字>/PROMPT.md`，不放行那些目录里别的 Markdown，不记进基线。
@@ -281,6 +281,7 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - 一个成员 `examples/loops/` 下的环定义示例是资产正文的数据，不被源码导入，也不约束后来者。白名单放行 `<成员>/examples/loops/<名字>/LOOP.md` 与它下一层子目录里的 `LOOP.md`（一份示例带几个环时），不放行那里别的 Markdown，不记进基线。
 - 一份 Skill 的 `examples/` 随 Skill 发给用户照着改，也是资产正文的数据，里面可以有说明文件、样板与别的 Skill。白名单放行 `packages/<组>/<成员>/skills/<名字>/examples/` 下的 Markdown，不记进基线。Skill 目录里别处的 Markdown 照旧只放行 `SKILL.md` 与 `references/` 下的一层。
 - 规格的形状：`packages/<组>/SPEC.md`、`apps/<名>/SPEC.md` 与 `tools/<名>/SPEC.md` 各有一个一级标题，二级标题恰为总体架构、领域边界、心智模型、应然设计、原则与约束、不变式六个，次序不变，行数不过线。一份规格放不下时，按范畴把应然设计里的一块拆进同目录 `docs/specs/<名字>.md`（名字只用小写字母、数字与连字符）：拆出的一份有一个一级标题，二级标题不限，行数同样不过线，必须被它所属的那份 `SPEC.md` 链接；没有被链接的报 `hygiene-spec-shape`。规格正文里不许有的写法（日期、提交号、卡号、决定编号、状态词、以「偏离：」开头的行）与标题由 `hygiene-spec-content` 报，名单在 `src/hygiene/spec.ts`；拆出的一份照样核它，也在文档白名单里；`docs/` 下别的 Markdown 不放行。
+- 规格的字数：整份超过 `specChars`，或一行超过 `specLineChars`，由 `hygiene-size-bands` 报。行数管不住往同一行里加字，这两条线管它。字数按字符数，连着的空白算一个，表格的分隔行不算，所以对齐表格不改变字数。拆出的一份照同样的线。超线的按现值记在基线里，再加一段就报，写短了要重新生成基线。放不下时删掉源码说清了的，或按范畴拆。
 - 顶层 `benchmarks/` 是一个成员，它的规格 `benchmarks/SPEC.md` 在白名单里；那个目录下别的 Markdown 不放行。
 - `.meta_harness/design/architecture/` 与 `.meta_harness/design/basis/` 是给统筹用的留存设计，不约束实现。文档白名单放行这两个目录，不记进基线。别的目录不照这个例子加：要留一份不约束实现的设计，放进这两个目录之一。
 

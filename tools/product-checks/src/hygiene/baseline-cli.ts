@@ -15,10 +15,17 @@ const root = resolve(
 const file = fileURLToPath(new URL('../../hygiene-baseline.json', import.meta.url))
 const existing: HygieneBaseline = existsSync(file)
   ? readHygieneBaseline(file)
-  : { limits: DEFAULT_LIMITS, documents: [], comments: {}, sizes: { files: {}, functions: {} } }
+  : {
+      limits: DEFAULT_LIMITS,
+      documents: [],
+      comments: {},
+      sizes: { files: {}, functions: {} },
+      specs: { chars: {}, longLines: {} },
+    }
 const written = currentBaseline(root, existing)
 writeFileSync(file, renderHygieneBaseline(written))
 console.log(
   `hygiene-baseline.json：文档 ${written.documents.length}，注释 ${Object.keys(written.comments).length} 个文件，` +
-    `超线文件 ${Object.keys(written.sizes.files).length}，超线函数 ${Object.keys(written.sizes.functions).length} 个文件`,
+    `超线文件 ${Object.keys(written.sizes.files).length}，超线函数 ${Object.keys(written.sizes.functions).length} 个文件，` +
+    `超字数的规格 ${Object.keys(written.specs.chars).length} 份，有超长行的 ${Object.keys(written.specs.longLines).length} 份`,
 )
