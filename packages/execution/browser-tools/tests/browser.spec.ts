@@ -120,6 +120,14 @@ function world(
   const call = (command: string, args: object) => run(author, command, args, environment)
   return { author, environment, call, stored, mediaTypes }
 }
+/** The arguments of a command as every reader of a call has them, before anything is run or asked. */
+function parsed(command: string, text: string) {
+  const registration = readToolRegistration(world().author)
+  if (registration?.kind !== 'commands') throw new Error('commands')
+  const operation = registration.operations.find(([name]) => name === command)?.[1]
+  if (operation === undefined) throw new Error('Missing command')
+  return operation.author.parameters.parse({ original: text, effective: text, complete: true })
+}
 const site = (path: string) => `${SCRIPTED_SITE_ORIGIN}${path}`
 const tabOf = (text: string) => /tab=(\S+)/.exec(text)?.[1] ?? ''
 const refOf = (text: string, name: string) =>
@@ -234,10 +242,10 @@ describe('the commands over a scripted facility', () => {
     const openedText = await call('open', { url: site('/form') })
     const tab = tabOf(openedText)
     expect(await call('act', { tab, steps: [{ do: 'click' }] })).toBe(
-      'Browser act did not run: one thing to correct. steps: step 1: click needs on: {ref}, {role,name} or {x,y}; you gave [{"do":"click"}].',
+      'Browser act did not run: one thing to correct. steps: step 1: click needs on: {ref}, {role,name} or {x,y}; you gave a list of 1.',
     )
     expect(await call('act', { tab, steps: [] })).toBe(
-      'Browser act did not run: one thing to correct. steps: a list of one to twenty steps; you gave [].',
+      'Browser act did not run: one thing to correct. steps: a list of one to twenty steps; you gave a list of 0.',
     )
     expect(await call('open', { go: 'back' })).toBe(
       'Browser open did not run: one thing to correct. tab: go moves a tab in its history, so it needs one.',
@@ -383,15 +391,8 @@ describe('the release detail', () => {
     if (describe === null || describe === undefined)
       throw new Error(`${command} has no release detail`)
     return async (args: object, signal = new AbortController().signal) => {
-      const operation = registration.operations.find(([name]) => name === command)?.[1]
-      const text = JSON.stringify(args)
-      const parsed = operation?.author.parameters.parse({
-        original: text,
-        effective: text,
-        complete: true,
-      })
-      if (parsed === undefined || 'failure' in parsed) throw new Error('arguments')
-      return describe({ principal: 'p', tenant: 't' as never, arguments: parsed.ok, signal })
+      const given = value(parsed(command, JSON.stringify(args)))
+      return describe({ principal: 'p', tenant: 't' as never, arguments: given, signal })
     }
   }
 
@@ -467,7 +468,7 @@ describe('the release detail', () => {
     expect(asked).toEqual([['1.1~1~5', '1.1~1~9']])
   })
 
-  it('writes every kind of step, and why the steps cannot be read when they cannot', async () => {
+  it('writes every kind of step', async () => {
     const steps = [
       { do: 'fill', on: { role: 'textbox', name: 'Name' }, text: 'Ada' },
       { do: 'click', on: { ref: '1.1~1~5' } },
@@ -486,10 +487,6 @@ describe('the release detail', () => {
         '等 "Saved" 出现',
         '点截图上 (12, 30) 的位置',
       ],
-    })
-    expect((await describeOf('act')({ tab: '1.1', steps: 'x' })).rows[1]).toEqual({
-      label: '步骤',
-      value: 'a list of one to twenty steps',
     })
   })
 
@@ -1110,7 +1107,7 @@ describe('the arguments a command hands the facility', () => {
     await call('act', { tab: '1.1', steps: press(20) })
     expect(asked).toHaveLength(1)
     expect(await call('act', { tab: '1.1', steps: press(21) })).toEqual(
-      expect.stringContaining('steps: a list of one to twenty steps; you gave [{"do":"press"'),
+      expect.stringContaining('steps: a list of one to twenty steps; you gave a list of 21'),
     )
   })
 
@@ -1157,10 +1154,32 @@ describe('the arguments a command hands the facility', () => {
     [[{ do: 'press', key: 'Enter' }, { do: 'wait' }], 'step 2: wait needs text'],
   ])('refuses steps it cannot read: %j', async (steps, why) => {
     const { facility, asked } = recording()
+    const listed = Array.isArray(steps)
+      ? `a list of ${String(steps.length)}`
+      : 'an object with item'
+    const given = typeof steps === 'string' ? '"x"' : listed
     expect(await world(facility).call('act', { tab: '1.1', steps })).toBe(
-      `Browser act did not run: one thing to correct. steps: ${why}; you gave ${JSON.stringify(steps)}.`,
+      `Browser act did not run: one thing to correct. steps: ${why}; you gave ${given}.`,
     )
     expect(asked).toEqual([])
+  })
+})
+
+describe('steps that cannot be read', () => {
+  it.each([
+    ['[{"do":"wave"}]', 'step 1: do is one of click, hover, fill, select, press, wait, scroll'],
+    ['[{"do":"press","key":"Enter"},{"do":"wait"}]', 'step 2: wait needs text'],
+    ['[{"do":"click","on":{"x":1.0,"y":2}}]', 'step 1: click needs on: '],
+  ])('are no arguments of the command, whoever reads them: %s', (steps, why) => {
+    expect(parsed('act', `{"tab":"1.1","steps":${steps}}`)).toMatchObject({
+      failure: { kind: 'invalid', reason: expect.stringContaining(`steps: ${why}`) },
+    })
+  })
+
+  it('are told along with every other fault of the call', () => {
+    expect(parsed('act', '{"steps":[{"do":"wave"}],"tabs":1}')).toMatchObject({
+      failure: { problems: [{ at: 'tabs' }, { at: 'tab' }, { at: 'steps' }] },
+    })
   })
 })
 

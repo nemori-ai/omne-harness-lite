@@ -7,7 +7,7 @@ import type {
 } from '@omne-harness/session-contract'
 import type { Current } from './dependencies.ts'
 import type { SessionRef } from './scheduling.ts'
-import { LATER, type TaskKind, type TaskStep } from './task-drive.ts'
+import { DONE, LATER, type TaskKind, type TaskStep } from './task-drive.ts'
 
 type Task = Extract<RecoveryTask, { kind: 'scope-release' }>
 
@@ -24,10 +24,25 @@ const sameDispositions = (
   b: readonly ScopeReleaseDisposition[],
 ): boolean => [...a].sort().join() === [...b].sort().join()
 
+type Withdrawn = (session: SessionRef, task: Task) => Promise<boolean>
+
+const releasesOf = (snapshot: WorkSnapshot): readonly Task[] =>
+  snapshot.tasks.filter((task): task is Task => task.kind === 'scope-release')
+
+/** The calls that were left under the scope of an archive are asked to end at once, whatever its other producers answer. */
+export const forwardedCallTasks =
+  (withdrawn: Withdrawn): TaskKind =>
+  (session, snapshot) =>
+    releasesOf(snapshot).map(task => ({
+      key: 'forwarded-calls',
+      step: async () => ((await withdrawn(session, task)) ? DONE : LATER),
+    }))
+
 /** The release tasks of an archive: a readback is recorded only when it differs from the last one. */
 export function scopeReleaseTasks(
   input: Readonly<{
     release: Current<ScopeReleasePort>
+    withdrawn: Withdrawn
     notAuthorized(session: SessionRef, task: Task): void
   }>,
 ): TaskKind {
@@ -43,6 +58,7 @@ export function scopeReleaseTasks(
   }
 
   const step = async (session: SessionRef, task: Task): Promise<TaskStep> => {
+    if (!(await input.withdrawn(session, task))) return LATER
     const readback = await read(session, task)
     if (readback === undefined) return LATER
     const { dispositions, source } = readback
@@ -63,9 +79,7 @@ export function scopeReleaseTasks(
   }
 
   return (session, snapshot) =>
-    snapshot.tasks
-      .filter(
-        (task): task is Task => task.kind === 'scope-release' && archiveAnswered(snapshot, task),
-      )
+    releasesOf(snapshot)
+      .filter(task => archiveAnswered(snapshot, task))
       .map(task => ({ key: 'scope-release', step: () => step(session, task) }))
 }

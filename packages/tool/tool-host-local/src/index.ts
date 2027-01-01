@@ -137,6 +137,7 @@ export { TOOL_FORWARDING_OWNER, forwardIntentOfCall } from './invocation-forward
 export {
   createLocalArgumentsCheck,
   createLocalProgramCalls,
+  type ArgumentsCheck,
   type LocalProgramCalls,
   type LocalProgramCallsInput,
 } from './program-calls.ts'

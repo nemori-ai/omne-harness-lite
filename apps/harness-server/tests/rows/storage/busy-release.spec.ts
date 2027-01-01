@@ -135,8 +135,25 @@ describe('the release while its storage is busy for a while, and after it withou
     },
   )
 
-  it.todo(
-    '#2881: a registration refused while the storage is busy says to try again, and goes through after it',
+  it(
+    'a registration the storage does not take now is not told that its name cannot be registered: it says to try again, also when the domain is quarantined, and goes through after it',
+    { timeout: 300_000 },
+    async () => {
+      const storage = busyStorage()
+      const options = { script: asksOnce, permission: PERMISSION, plugins: storage.plugins }
+      await onReleaseTree(options, async world => {
+        const bob = { loginIdentifier: 'bob', credential: 'credential-bob' }
+        const registers = async () =>
+          (await world.clients.identity['register-and-activate'](bob)).outcome
+        for (const reason of ['queue_full', 'domain_unavailable', 'domain_quarantined'] as const) {
+          storage.starts({ commit: request => refusedCommit(request, reason) })
+          expect([reason, await registers()]).toEqual([reason, 'basis-unavailable'])
+        }
+        storage.ends()
+        expect(await registers()).toBe('succeeded')
+        expect(await registers()).toBe('not-loginable')
+      })
+    },
   )
 
   it.each(BUSY)(

@@ -2,6 +2,7 @@
 // The tools of one plugin under gates of their own, on the release tree (C1970a, C1970b).
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
+import { inForce } from '../../support/gate-in-force.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
@@ -78,7 +79,7 @@ async function permissionsOf(tree: ReleaseTree) {
   if (listed.outcome === 'basis-unavailable') return []
   if (listed.outcome !== 'succeeded') throw new Error(JSON.stringify(listed))
   return listed.body.items.flatMap(item =>
-    item.kind === 'permission'
+    inForce(item)
       ? [{ item: item.item, title: item.declaration.title, default: item.default }]
       : [],
   )

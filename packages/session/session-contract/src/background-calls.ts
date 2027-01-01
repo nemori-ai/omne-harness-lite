@@ -1,3 +1,4 @@
+import { digestOf } from './operations.ts'
 import type { ConsumptionId, InputId, SessionOperationId } from './identity.ts'
 import type { ProducerRef } from './values.ts'
 
@@ -51,6 +52,12 @@ export type BackgroundCallState = Readonly<{
   openedIn?: OpenedIn
 }>
 
+export type ForwardedCall = Readonly<{
+  producer: ToolProducer
+  label: BackgroundCallLabel
+  state: BackgroundCallState
+}>
+
 export type BackgroundCallStatus = 'queued' | 'running' | 'ended-pending' | 'stopping' | 'unknown'
 
 /** How far a stop got: asked, taken by Tool, or proven by Tool. Never one merged "stopped". */
@@ -74,6 +81,25 @@ export type BackgroundCallView = Readonly<{
 
 export function shortCallId(ordinal: number): string {
   return `b${ordinal}`
+}
+
+export function forwardedCallId({ call }: ToolProducer): string {
+  return `t${digestOf({ kind: 'forwarded-call', call }).slice(0, 8)}`
+}
+
+export function forwardedCallView({ producer, label, state }: ForwardedCall): BackgroundCallView {
+  const { lastLine, note, openedIn } = state
+  return {
+    id: forwardedCallId(producer),
+    producer,
+    label,
+    source: 'threshold',
+    status: statusOf(state),
+    stop: null,
+    lastLine,
+    ...(note === undefined ? {} : { note }),
+    ...(openedIn === undefined ? {} : { openedIn }),
+  }
 }
 
 function stopOf(record: BackgroundCallRecord, state: BackgroundCallState | null): StopView | null {

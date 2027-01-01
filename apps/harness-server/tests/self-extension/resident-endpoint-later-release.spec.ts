@@ -5,6 +5,7 @@ import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { JsonValue } from '@omne-harness/json-text'
 import { savedTenant } from '../r9/support.ts'
+import { gateInForce } from '../support/gate-in-force.ts'
 import { cliOk, extensions, plan } from '../support/planned-model.ts'
 import { tenantOf } from '../support/protocol-clients.ts'
 import { historyOf, pollUntil, type ReleaseTree } from '../support/release-tree.ts'
@@ -57,10 +58,11 @@ async function endpoint(tree: ReleaseTree, name: string, target: string): Promis
   ] as const) {
     const read = await settled(
       tree,
-      `the setting ${item} of ${name} to be read as ${value.kind}`,
+      `the setting ${item} of ${name} to be there`,
       () => assets['describe-setting']({ tenant, owner, item }),
-      // The gate turns into a permission item only once the category's capabilities are adopted.
-      answer => answer.outcome === 'succeeded' && answer.body.item.kind === value.kind,
+      // The gate is in force only once the category's capabilities are adopted.
+      answer =>
+        item === 'invoke' ? gateInForce(answer) !== undefined : answer.outcome === 'succeeded',
     )
     if (read.outcome !== 'succeeded') throw new Error('unreachable')
     const written = await assets['set-setting']({

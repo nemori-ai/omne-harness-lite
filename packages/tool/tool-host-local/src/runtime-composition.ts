@@ -91,7 +91,7 @@ type Runtime = ToolRuntime<unknown, ToolMessageContentBlock>
 type Receiver = ToolResultReceiver<unknown, ToolMessageContentBlock>
 
 export type CrossingLocal = Readonly<{
-  tools: Runtime
+  tools: Runtime & Required<Pick<Runtime, 'forwarded'>>
   receiverOf(owner: ConsumerRef['owner']): Receiver | undefined
   referenceOf(tenant: TenantId, consumer: ConsumerRef): string | undefined
   standing(): InstanceHostStanding | undefined
@@ -102,6 +102,7 @@ export type CrossingBetween = Readonly<{
   tools?: Readonly<{
     invoke: Runtime['invoke']
     placing?: NonNullable<Runtime['placing']>
+    forwarded?: NonNullable<Runtime['forwarded']>
     queries: Runtime['queries']
     commands: Runtime['commands']
     content: Runtime['content']
@@ -290,6 +291,7 @@ export function createRuntimeDependencies(
       },
       received: given => input.sources.forwarding.received(given),
       leave: async parent => (await input.sources.forwarding.leave?.(parent)) ?? 'untold',
+      undecided: parent => input.sources.forwarding.undecided?.(parent),
     },
     programSource: {
       async resolve(request) {

@@ -26,7 +26,7 @@ import {
   type LocalEntrySourcesInput,
   type LocalToolSourcedEntries,
 } from './entry-sources.ts'
-import { createLocalArgumentsCheck, type LocalProgramCallsInput } from './program-calls.ts'
+import { createLocalArgumentsCheck, type ArgumentsCheck } from './program-calls.ts'
 import { createLocalReleaseDetails, type ReleaseDetailAttach } from './release-details.ts'
 
 const RELEASE_DETAIL_SCHEMA_BUDGET: SchemaBudget = Object.freeze({
@@ -53,10 +53,10 @@ export type LocalToolBindingsPluginInput<P, E, B extends ContentBlock> = Omit<
     }>
   }>
 
-/** The bindings service of this host: it also reads the arguments of a program call before it is placed. */
+/** The bindings service of this host: it also reads the arguments of a call before anybody is asked about it. */
 export type LocalToolBindingsService<P, E, B extends ContentBlock> = ToolBindingsService<P, B, E> &
   Readonly<{
-    programArguments: LocalProgramCallsInput<P>['checkArguments']
+    programArguments: ArgumentsCheck<P>
     sourcedEntry: LocalToolSourcedEntries<P>['entry']
   }>
 
@@ -140,7 +140,7 @@ export function createLocalToolBindingsPlugin<P, E, B extends ContentBlock>(
     readonly resolve: ToolBindingsService<P, B, E>['resolve']
     readonly recover: ToolBindingsService<P, B, E>['recover']
     readonly forget: ToolBindingsService<P, B, E>['forget']
-    readonly programArguments: LocalProgramCallsInput<P>['checkArguments']
+    readonly programArguments: ArgumentsCheck<P>
     readonly sourcedEntry: LocalToolSourcedEntries<P>['entry']
     private readonly changed: (key: ToolBindingKey, change: Change) => void
 

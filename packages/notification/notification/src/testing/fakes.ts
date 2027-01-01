@@ -115,7 +115,9 @@ export type FakeChannel = ChannelContribution &
 /** A channel that records what it is asked to deliver. */
 export function fakeChannel(
   name: string,
-  options: Partial<Pick<ChannelContribution, 'leavesSystem' | 'defaultMinIntervalMs'>> = {},
+  options: Partial<
+    Pick<ChannelContribution, 'leavesSystem' | 'drawsStanding' | 'defaultMinIntervalMs'>
+  > = {},
 ): FakeChannel {
   const queue: (DeliveryResult | 'throw' | 'hang')[] = []
   const deliveries: ChannelDelivery[] = []
@@ -124,6 +126,7 @@ export function fakeChannel(
     label: name,
     address: { hint: 'anything but "bad"', accepts: address => address !== 'bad' },
     leavesSystem: options.leavesSystem ?? false,
+    ...(options.drawsStanding ? { drawsStanding: true } : {}),
     defaultMinIntervalMs: options.defaultMinIntervalMs ?? 0,
     deliveries,
     answer(...results) {

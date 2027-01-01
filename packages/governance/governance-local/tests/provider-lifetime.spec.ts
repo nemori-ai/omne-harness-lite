@@ -14,7 +14,8 @@ it('retries unavailable isolation but never repeats an isolation still in flight
     lifecycle: {
       async isolate() {
         calls++
-        if (calls === 1) return { kind: 'unavailable', owner: 'governance-lifecycle' }
+        if (calls === 1)
+          return { kind: 'unavailable', owner: 'governance-lifecycle', reason: 'queue_full' }
         return isolation.promise
       },
       async recoverPage() {

@@ -102,6 +102,7 @@ export type SettingView = Readonly<{
           | Readonly<{ kind: 'value'; value: string; source: Layer }>
           | Readonly<{ kind: 'prohibited'; by: 'organization' | 'tenant' }>
           | Readonly<{ kind: 'empty-bound' }>
+          | Readonly<{ kind: 'undeclared' }>
         bound: readonly string[] | null
         editable: Editable
       }>

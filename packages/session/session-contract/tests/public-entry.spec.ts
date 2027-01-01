@@ -103,6 +103,7 @@ it('exports exactly the declared root runtime surface', () => {
     'forkPointBefore',
     'forkPointText',
     'forkRowOf',
+    'forwardedCallView',
     'handedGraphProblem',
     'handoffsSoFar',
     'handsOff',

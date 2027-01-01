@@ -14,6 +14,7 @@ export const COMPACTION_SQL_DOMAIN = {
 const participant = 'context.compaction.tasks'
 const migration = { owner: participant, id: '001-tasks' }
 const dropCopies = { owner: participant, id: '002-drop-copies' }
+const contentOfTask = { owner: participant, id: '003-content-of-task' }
 
 function module(file: string) {
   const extension = import.meta.url.endsWith('.ts') ? '.ts' : '.js'
@@ -28,6 +29,7 @@ export function compactionSqlCatalog(): SqlMaterialCatalog {
   const write = module('tasks')
   const up = module('migration')
   const drop = module('migration-drop-copies')
+  const ofTask = module('migration-content-of-task')
   const read = module('read-tasks')
   return {
     catalogProtocol: 'sql-catalog/1',
@@ -37,7 +39,7 @@ export function compactionSqlCatalog(): SqlMaterialCatalog {
         protocol: '1',
         moduleUrl: write.moduleUrl,
         codeDigest: write.digest,
-        ownedTables: ['cc_task', 'cc_content'],
+        ownedTables: ['cc_task', 'cc_content', 'cc_task_content'],
         readTables: [],
         requiresFacts: [],
         providesFacts: [],
@@ -48,6 +50,12 @@ export function compactionSqlCatalog(): SqlMaterialCatalog {
     migrations: [
       { ...migration, moduleUrl: up.moduleUrl, checksum: up.digest, requires: [] },
       { ...dropCopies, moduleUrl: drop.moduleUrl, checksum: drop.digest, requires: [migration] },
+      {
+        ...contentOfTask,
+        moduleUrl: ofTask.moduleUrl,
+        checksum: ofTask.digest,
+        requires: [dropCopies],
+      },
     ],
     readHandlers: [
       {
@@ -56,8 +64,8 @@ export function compactionSqlCatalog(): SqlMaterialCatalog {
         moduleUrl: read.moduleUrl,
         codeDigest: read.digest,
         ordering: 'domain-serial',
-        readTables: ['cc_task', 'cc_content'],
-        requiresMigrations: [migration, dropCopies],
+        readTables: ['cc_task', 'cc_task_content'],
+        requiresMigrations: [migration, dropCopies, contentOfTask],
         maxOutputBytes: 4 * 1024 * 1024,
         maxRowsRead: 101,
       },

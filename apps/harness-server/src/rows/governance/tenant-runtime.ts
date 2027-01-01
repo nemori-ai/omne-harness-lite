@@ -122,6 +122,8 @@ async function openReader(
     domain: options.domain,
     scope: options.scope,
   })
+  if (seen.kind === 'unavailable')
+    return unavailable('startup', `the governance scope is unavailable (${seen.reason})`)
   if (seen.kind !== 'open') return unavailable('startup', `the governance scope is ${seen.kind}`)
   let closed = false
   let refused = false
@@ -275,7 +277,8 @@ async function open(
         catalog: governanceCatalogProjection(options.capture),
       },
     })
-    if (runtime.kind !== 'created') return unavailable(phase, `${runtime.owner} ${runtime.kind}`)
+    if (runtime.kind !== 'created')
+      return unavailable(phase, `${runtime.owner} ${runtime.step} (${runtime.reason})`)
     const { service } = runtime
     let closed = false
     const permissionBasis = permissionBasisOf(options, handler, runtime.epoch, () => !closed)

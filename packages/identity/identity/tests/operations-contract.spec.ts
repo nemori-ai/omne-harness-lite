@@ -161,7 +161,7 @@ const BREAKAGES: readonly (readonly [string, string, Breakage])[] = [
         async registerAndActivate(input) {
           if (reserved.has(input.loginIdentifier)) return { kind: 'not-loginable' }
           const outcome = await real.registerAndActivate(input)
-          if (outcome.kind === 'not-loginable' && typeof input?.loginIdentifier === 'string')
+          if (outcome.kind === 'basis-unavailable' && typeof input?.loginIdentifier === 'string')
             reserved.add(input.loginIdentifier)
           return outcome
         },

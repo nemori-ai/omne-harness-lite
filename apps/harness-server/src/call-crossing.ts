@@ -26,11 +26,13 @@ export type CrossedTools = Readonly<{
   queries: Tools['queries']
   commands: Tools['commands']
   content: Tools['content']
+  /** The calls of one slot; asked of each slot, for no reference says where they are. */
+  forwarded: NonNullable<Tools['forwarded']>
 }>
 
 type QueryOp = keyof Tools['queries']
 type CommandOp = keyof Tools['commands']
-export type CallOp = 'invoke' | QueryOp | CommandOp | 'readContent'
+export type CallOp = 'invoke' | QueryOp | CommandOp | 'readContent' | 'forwarded'
 
 const QUERY_OPS: readonly QueryOp[] = [
   'lookup',
@@ -68,6 +70,7 @@ function opsOf(local: CrossedTools): Readonly<Record<CallOp, Local>> {
   const ops: Partial<Record<CallOp, Local>> = {
     invoke: input => local.invoke(input),
     readContent: input => local.content.read(input),
+    forwarded: input => local.forwarded(input),
   }
   for (const op of QUERY_OPS) ops[op] = input => (local.queries[op] as Local)(input)
   for (const op of COMMAND_OPS) ops[op] = input => (local.commands[op] as Local)(input)
@@ -90,6 +93,7 @@ export function crossingTools(ports: CallerPorts, local: CrossedTools): CrossedT
     queries: sent(QUERY_OPS) as unknown as Tools['queries'],
     commands: sent(COMMAND_OPS) as unknown as Tools['commands'],
     content: { read: input => cross('readContent', input) as never },
+    forwarded: input => cross('forwarded', input) as never,
   }
 }
 

@@ -4,6 +4,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { describe, expect, it } from 'vitest'
 import { pluginDataKey, type PluginDataService } from '../../../src/rows/plugin-storage/service.ts'
 import { savedTenant } from '../../r9/support.ts'
+import { gateInForce } from '../../support/gate-in-force.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
@@ -106,9 +107,9 @@ async function desk(tree: ReleaseTree, pick: 'ask' | 'auto') {
   expect(made.outcome, JSON.stringify(made)).toBe('succeeded')
   const gate = await settled(
     tree,
-    'the gate of the tools of desk to be a permission',
+    'the gate of the tools of desk to be in force',
     () => assets['describe-setting']({ tenant, owner: HELD, item: 'invoke' }),
-    answer => answer.outcome === 'succeeded' && answer.body.item.kind === 'permission',
+    answer => gateInForce(answer) !== undefined,
   )
   if (gate.outcome !== 'succeeded') throw new Error(JSON.stringify(gate))
   const written = await assets['set-setting']({

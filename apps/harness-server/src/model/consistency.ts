@@ -53,7 +53,7 @@ function outlastsPageTurn(records: unknown, storage: unknown): void {
   if (idle < longest)
     throw new ConfigError(
       'invalid-config',
-      `model-records.limits.readIdleMs (${String(idle)}) must be at least ${String(longest)} ms: the storage row allows one commit (4 x lockWaitMs) and one read (readQueueTimeoutMs + readObservationMs) that long`,
+      `model-records.limits.readIdleMs (${String(idle)}) must be at least ${String(longest)} ms: the storage row allows one commit (5 x lockWaitMs) and one read (readQueueTimeoutMs + readObservationMs) that long`,
     )
 }
 
