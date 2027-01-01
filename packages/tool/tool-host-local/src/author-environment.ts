@@ -95,6 +95,7 @@ export type ToolEnvironmentValue = Readonly<{
   noDirectory?: string
   /** The files scope pinned with the directory; absent when none was: a session with no workspace. */
   scope?: FilesScope
+  sealed?: true
 }>
 export interface FileObjectNaming<P> {
   name(
@@ -160,6 +161,7 @@ export function createAuthorEnvironment<P>(input: AuthorEnvironmentInput<P>): To
           ...value,
           ...(pinned.path === null ? { noDirectory: pinned.why } : { directory: pinned.path }),
           ...(pinned.files === undefined ? {} : { scope: pinned.files }),
+          ...(pinned.sealed === undefined ? {} : { sealed: pinned.sealed }),
         })
   rememberDirectoryObserver(environment, observer)
   rememberFileTouches(environment, touches)

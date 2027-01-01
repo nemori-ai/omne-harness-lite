@@ -79,6 +79,7 @@ export function world() {
     people: { kind: 'done', value: { kind: 'read', people: [], groups: [] } },
     send: { kind: 'done', value: { exchange: exchangeOf(), fate: 'sent' } },
     follow: { kind: 'done', value: { exchange: exchangeOf(), fate: 'sent' } },
+    answer: { kind: 'done', value: { exchange: exchangeOf(), fate: 'sent' } },
     mine: { kind: 'done', value: [] },
     finish: { kind: 'done', value: exchangeOf({ state: 'over' }) },
     preview: { kind: 'done', value: PREVIEW },
@@ -134,7 +135,13 @@ export function world() {
       const parsed = read(command, params)
       if ('failure' in parsed) throw new Error('arguments')
       const { signal } = new AbortController()
-      const takesBack = isLent ? lendIm(signal, { tenant: TENANT, im: () => im }) : () => {}
+      const takesBack = isLent
+        ? lendIm(signal, {
+            tenant: TENANT,
+            im: () => im,
+            session: async () => (caller.isUp ? SESSION : undefined),
+          })
+        : () => {}
       const { describeRelease, releaseTarget } = operationOf(command)
       const input = { principal: null, tenant: {} as never, arguments: parsed.ok, signal }
       const target = await releaseTarget?.(input)

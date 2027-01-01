@@ -30,6 +30,26 @@
     list-style: decimal;
   }
 
+  .im-terms {
+    display: grid;
+    gap: var(--omne-space-inline);
+    max-width: var(--omne-measure-reading);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-ui);
+  }
+
+  .im-brief-form {
+    display: grid;
+    gap: var(--omne-space-block);
+    padding-block: var(--omne-space-block);
+  }
+
+  .im-brief-find,
+  .im-brief-ends {
+    display: flex;
+    gap: var(--omne-space-inline);
+  }
+
   .im-code {
     display: flex;
     flex-wrap: wrap;
@@ -45,10 +65,12 @@
     user-select: all;
   }
 
+  .im-brief,
   .im-exchange {
     padding-block: var(--omne-space-block);
   }
 
+  .im-brief + .im-brief,
   .im-exchange + .im-exchange,
   .im-account + .im-account {
     border-top: 1px solid var(--omne-line-subtle);

@@ -7,6 +7,7 @@ import {
   type SentTo,
 } from '@omne-harness/im-contract'
 import type { Used, UsedAccounts } from './accounts.ts'
+import { briefReader, uncoveredBy } from './briefs.ts'
 import { refused, UNAVAILABLE } from './answers.ts'
 import type { Deps } from './deps.ts'
 import type { Asking } from './asking.ts'
@@ -40,6 +41,7 @@ export function createSending(
   { gives, looks, triesMarks, lookAt }: Asking,
 ) {
   const { store, clock, limits } = deps
+  const uncovered = uncoveredBy(briefReader(store))
   const { outcomeOf, tells } = createEndings(deps)
   const going = new Map<string, Promise<ImOutcome<SentTo>>>()
 
@@ -63,7 +65,8 @@ export function createSending(
       if (read.kind !== 'read' || read.value === null) return null
       const unseen = read.value.heard > sending.seen
       const by = { session: sending.session, unseen, now: clock.now(), hourly: Infinity }
-      const why = clearToSend(read.value, by)
+      const why = clearToSend(read.value, by) ?? (await uncovered(tenant, read.value))
+      if (why === 'unread') return null
       const { id } = sending
       if (why !== null)
         return (await moved(tenant, id, { kind: 'give', clear: why }, { why }))?.sending ?? null

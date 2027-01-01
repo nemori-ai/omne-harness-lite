@@ -241,7 +241,8 @@ describe('putting a card', () => {
     await world.waits(cardOf())
     await world.passes(600_000)
     expect(world.state.puts).toBe(1)
-    expect(world.cardsKept()).toMatchObject([{ state: 'ended' }])
+    // The words are kept no longer than the card can still be answered.
+    expect(world.cardsKept()).toMatchObject([{ state: 'ended', text: '' }])
   })
 
   it.each([
@@ -296,7 +297,7 @@ describe('putting a card', () => {
       world.changed(),
     ])
     await world.settled()
-    expect(world.cardsKept()).toMatchObject([{ state: 'ended', message: 'D1:7' }])
+    expect(world.cardsKept()).toMatchObject([{ state: 'ended', message: 'D1:7', text: '' }])
   })
 
   it('goes on once what waits can be read again', async () => {

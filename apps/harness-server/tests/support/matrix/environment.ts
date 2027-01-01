@@ -17,12 +17,12 @@ import { DEFAULT_SHUTDOWN_DEADLINE_MS } from '../../../dist/local/operator-defau
 import { localServeInputs } from '../../../dist/local/serve-local.js'
 import { freePort } from '../listening.ts'
 import { cpuSecondsOf } from './cpu-time.ts'
+import { releaseAskingNobody } from '../../r9/support.ts'
 import { prepareKeychain } from '../temp-keychain.ts'
 
 const STORAGE_TOUCH = new URL('./storage-touch.mjs', import.meta.url).href
 const memberDir = fileURLToPath(new URL('../../..', import.meta.url))
 const serverBin = join(memberDir, 'dist', 'bin.js')
-const distributionPath = join(memberDir, 'config', 'serve.distribution.json')
 const FAKE_CREDENTIAL = 'sk-or-v1-matrix-stub-not-a-real-key'
 const STARTUP_TIMEOUT_MS = 90_000
 
@@ -189,7 +189,7 @@ export async function createEnvironment(options: {
     },
   )
   if (setup.status !== 0) throw new Error(`setup failed: ${setup.stderr}`)
-  const distribution: unknown = JSON.parse(readFileSync(distributionPath, 'utf8'))
+  const distribution: unknown = releaseAskingNobody()
   const previousHome = process.env['HOME']
   process.env['HOME'] = base
   let local: ReturnType<typeof localServeInputs>

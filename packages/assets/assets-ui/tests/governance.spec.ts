@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readTenantText, type TenantId } from '@omne-harness/public-contract'
 import { createGovernance } from '../src/model/governance.ts'
+import { shownPick } from '../src/model/setting-display.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { ordinaryView, permissionView, secretView, SHELL_ASSET } from './fixtures/views.ts'
 import type { AssetEntry, CategorySnapshot } from '../src/model/governance.ts'
@@ -196,6 +197,22 @@ describe('the governance port: one write, by the table of one submission', () =>
     mcp.clear(permissionKey)
     const clear = await fake.next('clear-setting')
     expect(clear.body).toMatchObject({ tenant: TENANT, item: MCP_VIEW.item, operation: 'op-1' })
+  })
+
+  it('a pick for one target goes out with it, and leaves the pick for all others as it reads', async () => {
+    const { fake, mcp, permissionKey } = await opened()
+    const picks = () => {
+      const held = mcp.getSnapshot()
+      return held.kind === 'read' ? held.holdings.flatMap(({ rows }) => rows.map(shownPick)) : []
+    }
+    const before = picks()
+    mcp.set(permissionKey, 'auto', 'http://a.test')
+    const set = await fake.next('set-setting')
+    expect(set.body).toMatchObject({
+      item: MCP_VIEW.item,
+      value: { kind: 'permission', pick: 'auto', target: 'http://a.test' },
+    })
+    expect(picks()).toEqual(before)
   })
 
   it('withdrawing one target goes out as a clear of that target only', async () => {

@@ -97,6 +97,7 @@ const told = {
   readonlyMarks: z.array(carriedMarkSchema).readonly().exactOptional(),
   selections: text.exactOptional(),
   unwritable: text.exactOptional(),
+  sealed: z.literal(true).exactOptional(),
 }
 const unansweredSchema = z.strictObject({ member: text, name: text, reason: text }).readonly()
 
@@ -171,7 +172,7 @@ export type Unanswered = z.infer<typeof unansweredSchema>
 export const SESSION_WORKING_DIRECTORY: Adoption = Object.freeze({
   owner: '@omne-harness/session-adapters',
   name: 'session.working-directory',
-  revision: '5',
+  revision: '6',
   digest: `sha256:${createHash('sha256')
     .update(JSON.stringify(z.toJSONSchema(valueSchema)))
     .digest('hex')}`,
@@ -185,9 +186,10 @@ const earlier = (revision: string, digest: string): Adoption =>
     digest,
   })
 
-/** The block as earlier sessions registered it: before a DRB could be selected, before a root could be excluded, and before a DRB told of every place in it. */
+/** The block as earlier sessions registered it: before a DRB could be selected, before a root could be excluded, before a DRB told of every place in it, and before a place could be sealed. */
 export const EARLIER_SESSION_WORKING_DIRECTORIES: readonly Adoption[] = Object.freeze([
   earlier('2', 'sha256:7aa57b0505ab9fca91098b66228a74b461fcc5188e376278a37c9d1657db9af2'),
   earlier('3', 'sha256:59463b98aacdc88c5472526f6e705127eaf280fa7a7e93b5ce2e28c495df17ff'),
   earlier('4', 'sha256:4f1b4716e84ec7caeb09a4ad65f96e1a2d765f8d3ae57ebe0a409fb4045ec50e'),
+  earlier('5', 'sha256:b5cc67ec9735f120a8c6c52dc28befae5898e56c7df36515f8ae2cfcd7b2c8d8'),
 ])

@@ -1,0 +1,94 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a sealed place > left unsaid, with emptied attached and none outside changes nothing 1`] = `
+{
+  "read": [],
+  "write": [],
+}
+`;
+
+exports[`a sealed place > left unsaid, with emptied attached and read outside changes nothing 1`] = `
+{
+  "read": [],
+  "write": [],
+}
+`;
+
+exports[`a sealed place > left unsaid, with emptied attached and write outside changes nothing 1`] = `
+{
+  "read": [],
+  "write": [],
+}
+`;
+
+exports[`a sealed place > left unsaid, with never attached and none outside changes nothing 1`] = `{}`;
+
+exports[`a sealed place > left unsaid, with never attached and read outside changes nothing 1`] = `{}`;
+
+exports[`a sealed place > left unsaid, with never attached and write outside changes nothing 1`] = `{}`;
+
+exports[`a sealed place > left unsaid, with one attached and none outside changes nothing 1`] = `
+{
+  "except": {
+    "read": [
+      {
+        "below": "all",
+        "root": "/srv/blog/.keys",
+      },
+    ],
+  },
+  "read": "/srv/blog",
+  "write": "/srv/blog",
+}
+`;
+
+exports[`a sealed place > left unsaid, with one attached and read outside changes nothing 1`] = `
+{
+  "except": {
+    "read": [
+      {
+        "below": "all",
+        "root": "/srv/blog/.keys",
+      },
+    ],
+  },
+  "write": "/srv/blog",
+}
+`;
+
+exports[`a sealed place > left unsaid, with one attached and write outside changes nothing 1`] = `
+{
+  "except": {
+    "read": [
+      {
+        "below": "all",
+        "root": "/srv/blog/.keys",
+      },
+    ],
+  },
+}
+`;
+
+exports[`a sealed place > left unsaid, with several attached and none outside changes nothing 1`] = `
+{
+  "read": [
+    "/srv/shop",
+    "/srv/docs",
+  ],
+  "write": [
+    "/srv/shop",
+    "/srv/docs",
+  ],
+}
+`;
+
+exports[`a sealed place > left unsaid, with several attached and read outside changes nothing 1`] = `
+{
+  "write": [
+    "/srv/shop",
+    "/srv/docs",
+  ],
+}
+`;
+
+exports[`a sealed place > left unsaid, with several attached and write outside changes nothing 1`] = `{}`;
