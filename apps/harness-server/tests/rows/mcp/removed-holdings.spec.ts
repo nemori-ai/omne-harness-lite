@@ -90,11 +90,11 @@ it('reads that hold the same holdings do not sweep again; a removal does', async
   expect(world.ended).toEqual([{ tenant: home, holding: 'h-1', endpoint: 'docs' }])
 })
 
-it('when another holding now holds the endpoint name, the old rows go and the secrets stay for it', async () => {
+it('when another holding now holds the endpoint name, the old rows and the old grant go: its own are of its holding', async () => {
   const { world, read } = worldOf([kept('h-old', ['desk'])], [ref('desk', 'h-new')])
   await read(home)
   await settled()
-  expect(world.ended).toEqual([])
+  expect(world.ended).toEqual([{ tenant: home, holding: 'h-old', endpoint: 'desk' }])
   expect(world.forgot).toEqual(['h-old'])
 })
 

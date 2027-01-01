@@ -23,16 +23,13 @@ async function sweep(
   const now = await held(tenant)
   if ('failure' in now) return false
   const holdings = new Set<string>(now.ok.map(ref => ref.holding))
-  const names = new Set<string>(now.ok.map(ref => ref.name))
   let whole = true
   for (const gone of kept.ok.filter(item => !holdings.has(item.holding))) {
     const placed = await placedHeld(tenant, gone.holding)
     if ('failure' in placed) whole = false
     if ('failure' in placed || placed.ok) continue
     const ended = await Promise.all(
-      gone.grants
-        .filter(name => !names.has(name))
-        .map(endpoint => disconnect({ tenant, holding: gone.holding, endpoint })),
+      gone.grants.map(endpoint => disconnect({ tenant, holding: gone.holding, endpoint })),
     )
     if (
       ended.some(end => 'failure' in end) ||
@@ -43,7 +40,7 @@ async function sweep(
   return whole
 }
 
-/** A removed holding loses its rows and its OAuth grant: swept on the first read of a tenant in this process and whenever what it holds changes; the secrets stay when another holding now holds the endpoint name. */
+/** A removed holding loses its rows and its OAuth grant: swept on the first read of a tenant in this process and whenever what it holds changes. The secrets are of the holding, so another one of the same name keeps its own. */
 export function sweepingRemoved(
   held: Held,
   rows: () => HoldingRows | undefined,

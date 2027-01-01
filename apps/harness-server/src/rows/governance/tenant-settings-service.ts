@@ -323,7 +323,7 @@ function holdingViewOf(options: HoldingReadOptions) {
 export type DeclaredHolding = (
   tenant: TenantId,
   asset: TenantSettingsAssetRef,
-) => Promise<(DeclaredAsset & Readonly<{ holdingRef: string }>) | undefined | 'unknown'>
+) => Promise<DeclaredAsset | undefined | 'unknown'>
 
 export function declaredHoldingOf(
   options: HoldingReadOptions & Readonly<{ host: Pick<TenantGovernanceHost, 'assets'> }>,
@@ -389,6 +389,7 @@ function declaredOf(options: TenantSettingsServiceOptions): TenantAssetSettingsS
           found.push({
             ref: { asset, holding: { providerId, definitionId } },
             definition: view.definition,
+            holdingRef: view.target.holdingRef,
           })
       }
       return found
