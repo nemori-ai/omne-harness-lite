@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fail } from '@omne-harness/operation-result'
-import type { SessionTransactionPort, WorkSnapshot } from '@omne-harness/session-contract'
+import type {
+  AgentDrivePort,
+  SessionId,
+  SessionTransactionPort,
+  WorkSnapshot,
+} from '@omne-harness/session-contract'
 import { operationId, ordinaryInput, succeeded } from '@omne-harness/session-contract/testing'
 import type { MaintenanceHandle } from '../src/index.ts'
 import { defaultSchedulingPolicy } from '../src/policy.ts'
@@ -254,6 +259,7 @@ describe('a session whose execution record is not settled after its Run ended (S
   function unsettled(
     h: Harness,
     under: readonly (string | undefined)[] = [undefined, 'execution'],
+    session = () => h.access().session,
   ) {
     const directory = h.dependencies.directory as {
       current: () => SessionTransactionPort<string> | null
@@ -266,7 +272,7 @@ describe('a session whose execution record is not settled after its Run ended (S
         ...port,
         pending: async input =>
           under.includes(input.reason)
-            ? { ok: { sessions: [h.access().session], next: null } }
+            ? { ok: { sessions: [session()], next: null } }
             : { ok: { sessions: [], next: null } },
       }
     }
@@ -368,6 +374,72 @@ describe('a session whose execution record is not settled after its Run ended (S
     ])
     await handle.release()
   })
+
+  it('a record that is listed no longer takes its count along: one left open later is counted from the start', async () => {
+    const unansweredChecks = 2
+    const h = await service({
+      advance: true,
+      policy: { recoveryScan: { ...defaultSchedulingPolicy.recoveryScan, unansweredChecks } },
+    })
+    await h.create()
+    const asked = vi.fn<AgentDrivePort['close']>(async () => ({
+      failure: { kind: 'unavailable', diagnostic: 'the host is away' },
+    }))
+    h.drive.close = asked
+    const reasons: (string | undefined)[] = [undefined]
+    unsettled(h, reasons)
+    const handle = succeeded(await h.instance.maintain(TENANT_A), 'maintain')
+    await settle()
+    expect(asked).toHaveBeenCalledTimes(1)
+    for (const reason of ['controls', 'controls', 'execution']) {
+      reasons[0] = reason
+      await elapse(h, PERIOD)
+    }
+    expect(asked).toHaveBeenCalledTimes(2)
+    expect(h.diagnostics()).toEqual([])
+    await elapse(h, PERIOD)
+    expect(h.diagnostics()).toMatchObject([{ step: 'close', reason: 'still-owed' }])
+    await handle.release()
+  })
+
+  it.each([
+    ['lists the session no longer, twice in a row', ['controls', 'controls'], 'run'],
+    ['lists nothing any more', ['nothing'], undefined],
+  ])(
+    'a Run that left without a notice takes its count along once the scan %s',
+    async (_, rounds, again) => {
+      const h = await service({ advance: true })
+      await h.create()
+      await h.accept('input-1')
+      await vi.waitFor(async () => expect((await read(h)).handed).toEqual(['input-1']))
+      const asked = vi.fn<AgentDrivePort['inspect']>(async () => ({
+        failure: { kind: 'unavailable', diagnostic: 'the store is away' },
+      }))
+      h.drive.inspect = asked
+      const reasons: (string | undefined)[] = [undefined]
+      const other = 'session-other' as SessionId
+      unsettled(h, reasons, () => (reasons[0] === 'controls' ? other : h.access().session))
+      const scan = async () => succeeded(await h.instance.maintain(TENANT_A), 'maintain')
+      await scan()
+      await settle()
+      const sooner = async () => {
+        await elapse(h, 1000)
+        await elapse(h, 5000)
+      }
+      await sooner()
+      expect(asked).toHaveBeenCalledTimes(3)
+      for (const reason of rounds) {
+        reasons[0] = reason
+        await elapse(h, PERIOD)
+      }
+      expect(asked).toHaveBeenCalledTimes(3)
+      reasons[0] = again
+      await scan()
+      await elapse(h, again === undefined ? 0 : PERIOD)
+      await sooner()
+      expect(asked).toHaveBeenCalledTimes(6)
+    },
+  )
 
   it('diagnoses a refusal that is not transient as close and stays quiet on a transient one', async () => {
     const h = await service({ advance: true })

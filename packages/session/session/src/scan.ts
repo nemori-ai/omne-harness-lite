@@ -70,6 +70,23 @@ function drivesOf(
   ]
 }
 
+type Pages<P> = Readonly<{
+  policy: SchedulingPolicy
+  principals: SessionInternalPrincipals<P>
+  maintainer: SessionFaces<P>
+}>
+
+const pagesOf =
+  <P>({ policy, principals, maintainer }: Pages<P>) =>
+  (tenant: TenantId, after: string | null, reason?: PendingReason) =>
+    maintainer.reconciliation.pending({
+      principal: principals.maintainer,
+      tenant,
+      after,
+      limit: policy.recoveryScan.pageSize,
+      ...(reason === undefined ? {} : { reason }),
+    })
+
 export function createScan<P>(
   input: Readonly<{
     lifecycle: Lifecycle
@@ -84,19 +101,10 @@ export function createScan<P>(
     tasks: TaskDrive
   }>,
 ): Scan {
-  const { lifecycle, policy, scheduling, principals, maintainer } = input
-  const { advance, resolution, controls, recovery, tasks } = input
+  const { lifecycle, policy, scheduling, maintainer, advance, resolution, recovery } = input
   const scanners = new Map<string, Scanner>()
-  const drives = drivesOf({ controls, advance, tasks })
-
-  const page = (tenant: TenantId, after: string | null, reason?: PendingReason) =>
-    maintainer.reconciliation.pending({
-      principal: principals.maintainer,
-      tenant,
-      after,
-      limit: policy.recoveryScan.pageSize,
-      ...(reason === undefined ? {} : { reason }),
-    })
+  const drives = drivesOf(input)
+  const page = pagesOf(input)
 
   const dispatch = async (ref: SessionRef, reason?: PendingReason): Promise<void> => {
     const principal = await scheduling.principal('maintainer', ref)
@@ -105,7 +113,10 @@ export function createScan<P>(
     if ('failure' in snapshot) return
     for (const [owes, drive] of drives) if (owes(snapshot.ok)) drive.trigger(ref)
     if (snapshot.ok.run.kind === 'active') recovery.trigger(ref)
-    else if (reason === undefined || reason === 'execution') recovery.close(ref)
+    else {
+      recovery.counts.over(ref)
+      if (reason === undefined || reason === 'execution') recovery.close(ref)
+    }
     for (const operation of snapshot.ok.unresolved)
       resolution.watch(ref, operation, () => {
         advance.trigger(ref)
@@ -142,9 +153,13 @@ export function createScan<P>(
     const outcomes: Outcome[] = []
     for (const reason of PERIODIC_REASONS) {
       if (stop.aborted) return 'incomplete'
-      outcomes.push(await read(tenant, seen, stop, reason))
+      const outcome = await read(tenant, seen, stop, reason)
+      outcomes.push(outcome)
+      if (reason === 'execution' && outcome !== 'incomplete')
+        recovery.counts.listed('record', tenant, seen)
     }
     if (outcomes.includes('incomplete')) return 'incomplete'
+    recovery.counts.listed('run', tenant, seen)
     return outcomes.includes('found') ? 'found' : 'empty'
   }
 
@@ -158,7 +173,11 @@ export function createScan<P>(
   const run = async (key: string, tenant: TenantId, scanner: Scanner): Promise<void> => {
     const { signal } = scanner.stop
     const { periodMs, startupRetryDelaysMs: delays } = policy.recoveryScan
-    const idle = (outcome: Outcome): boolean => outcome === 'empty' && !scanner.demand
+    const idle = (outcome: Outcome): boolean => {
+      const isIdle = outcome === 'empty' && !scanner.demand
+      if (isIdle) recovery.counts.idle(tenant)
+      return isIdle
+    }
     try {
       for (let attempt = 0; ; attempt += 1) {
         scanner.demand = false
