@@ -111,7 +111,13 @@ describe('what the release brings is on the points of the categories', () => {
         const named = (category: string, names: readonly string[]) =>
           [...names].sort().map(name => [name, [], `official/${category}/${name}`, false])
         expect(official('converter').sort()).toEqual(
-          named('converter', ['voice', 'application-pdf']),
+          named('converter', [
+            'voice',
+            'application-pdf',
+            'office-excel',
+            'office-powerpoint',
+            'office-word',
+          ]),
         )
         expect(official('model-provider')).toEqual(
           named('model-provider', ['fal', 'jina', 'openai', 'openrouter']),

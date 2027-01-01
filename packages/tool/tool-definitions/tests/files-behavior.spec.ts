@@ -608,6 +608,29 @@ it('finds by part of a name or by a glob, by text or by expression, and says wha
   expect(await asked({ pattern: 'a', after: '0:d' })).toMatchObject({ after: { path: 'd' } })
 })
 
+it('gives a match in the text read out of a file with its place, not a number that nobody can open', async () => {
+  const fixture = filesFixture()
+  const files: typeof fixture.environment.files = {
+    ...fixture.environment.files,
+    search: async request => {
+      const found = await fixture.environment.files.search(request)
+      if (found.kind !== 'done') return found
+      const line = { number: 12, excerpt: '付款方式 › 第 2 段\t违约金 5%', readOut: true } as const
+      const hits = [{ ...found.value.hits[0]!, path: '/合同.docx', line }]
+      return { ...found, value: { ...found.value, hits } }
+    },
+  }
+  const author = value(createFilesAuthor(fixture.config))
+  const asked = { path: '/', pattern: '违约金', match: 'content' }
+  const environment = { ...fixture.environment, files }
+  expect(await run(author, 'find', asked, environment)).toContain(
+    '"/合同.docx": 付款方式 › 第 2 段\t违约金 5%\n',
+  )
+  expect(await runForProgram(author, 'find', asked, environment)).toMatchObject({
+    data: { hits: [{ path: '/合同.docx', line: null, text: '付款方式 › 第 2 段\t违约金 5%' }] },
+  })
+})
+
 it('gives the line of a match, what was skipped with the paths worth a look, and how to go on', async () => {
   const fixture = filesFixture()
   const author = value(createFilesAuthor(fixture.config))
@@ -813,6 +836,6 @@ it('reports text-decoding refusal and bounded binary evidence without a successf
     },
   }
   expect(await run(author, 'read', { path: '/binary' }, environment)).toBe(
-    'read did not run: "/binary" is not UTF-8 text. Sending it again will not help. Instead: open shows a picture, a recording, a PDF or a video; with Shell among your tools, convert another file there first.',
+    'read did not run: "/binary" is not UTF-8 text. Sending it again will not help. Instead: open shows a picture, a recording, a PDF, an Office file or a video; with Shell among your tools, convert another file there first.',
   )
 })

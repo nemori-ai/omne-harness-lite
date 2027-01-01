@@ -6,7 +6,9 @@ import {
 import { screenDevice, tenantScreenDevice } from '@omne-harness/execution-environment-host-local'
 import type { HostDevice } from '@omne-harness/execution-environment-contract'
 import { executionEnvironmentKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
+import { mediaKey, type MediaService } from '@omne-harness/media-cordis-contract/cordis'
 import { ConfigError } from '../../config-schema.ts'
+import { runTimeOf } from '../../entry/time.ts'
 import type { HostFilesRuntime } from '../../host-files.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
@@ -14,6 +16,7 @@ import { hostDeviceSources } from '../host-devices.ts'
 import { parseExecutionHostRowConfig } from './config.ts'
 import type { HostDeviceSource, OfferedDevice } from './device-source.ts'
 import { recordHostOffers, recordSetAside } from './offers.ts'
+import { textOfFile } from './text-of-file.ts'
 
 export const hostFactoryBindings: Readonly<Record<string, string>> = {
   executionHost: 'execution-host',
@@ -43,6 +46,17 @@ function countedAcrossWorkers(ctx: Context, runtime: HostFilesRuntime): void {
         limit.withdraw()
       }
     }, 'execution-host.quota')
+  })
+}
+
+/** Files that are no text are read for a search by the converter engines of media, while media is there. */
+function searchedByMedia(ctx: Context, runtime: HostFilesRuntime): void {
+  ctx.inject([mediaKey], child => {
+    child.effect(
+      () =>
+        runtime.domain.readingWith(textOfFile(child.get(mediaKey) as MediaService, runTimeOf(ctx))),
+      'execution-host.text-of-file',
+    )
   })
 }
 
@@ -118,6 +132,7 @@ export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: H
           ...config.member.overwritten,
         })
         countedAcrossWorkers(ctx, runtime)
+        searchedByMedia(ctx, runtime)
         runtime.start(config.maintainIntervalMs)
       },
     },

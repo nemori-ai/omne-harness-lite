@@ -1,9 +1,4 @@
-import type {
-  ConverterEngine,
-  EngineInput,
-  EngineOutput,
-  MediaTimer,
-} from '@omne-harness/media-contract'
+import type { ConverterEngine, EngineOutput, MediaTimer } from '@omne-harness/media-contract'
 
 type Gate = { running: number; readonly waiting: (() => void)[] }
 
@@ -16,6 +11,7 @@ export function createTurns(queueLimit: number) {
     engine: ConverterEngine,
     signal: AbortSignal,
   ): Promise<(() => void) | 'full' | 'cancelled'> {
+    if (signal.aborted) return Promise.resolve('cancelled')
     const gate = gates.get(engine) ?? { running: 0, waiting: [] }
     gates.set(engine, gate)
     const leave = (): void => {
@@ -45,6 +41,7 @@ export function createTurns(queueLimit: number) {
   }
 }
 
+export type Turns = ReturnType<typeof createTurns>
 export type Converted = EngineOutput | 'timeout' | 'withdrawn' | 'cancelled' | 'threw'
 export type Bounds = Readonly<{
   timer: MediaTimer
@@ -55,8 +52,7 @@ export type Bounds = Readonly<{
 
 /** One conversion that ends when its time is over, its engine leaves or nobody waits: the engine is not waited for. It is told through `stop`. */
 export function convertWithin(
-  engine: ConverterEngine,
-  input: Omit<EngineInput, 'signal'>,
+  convert: (signal: AbortSignal) => Promise<EngineOutput>,
   bounds: Bounds,
 ): Promise<Converted> {
   const { withdrawn, stop } = bounds
@@ -80,7 +76,7 @@ export function convertWithin(
     stop.addEventListener('abort', onStop)
     const signal = AbortSignal.any([withdrawn, stop, timedOut.signal])
     void Promise.resolve()
-      .then(() => engine.convert({ ...input, signal }))
+      .then(() => convert(signal))
       .then(end, () => end('threw'))
   })
 }
