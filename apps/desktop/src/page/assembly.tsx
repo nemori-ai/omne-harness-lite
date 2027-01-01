@@ -449,6 +449,8 @@ const IM = {
   conversation: conversationTarget,
   releaseDetail,
   bindings: boundAccountsKey,
+  workspaces: workspaceChoicesKey,
+  permissions: assetGovernanceKey,
 }
 
 function pageModules(

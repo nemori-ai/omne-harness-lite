@@ -7305,6 +7305,12 @@ importers:
       '@omne-harness/access-cordis-contract':
         specifier: workspace:*
         version: link:../../access/access-cordis-contract
+      '@omne-harness/agent-contract':
+        specifier: workspace:*
+        version: link:../../agent/agent-contract
+      '@omne-harness/agent-cordis-contract':
+        specifier: workspace:*
+        version: link:../../agent/agent-cordis-contract
       '@omne-harness/assets':
         specifier: workspace:*
         version: link:../../assets/assets
@@ -7462,6 +7468,9 @@ importers:
 
   packages/im/im-tools:
     dependencies:
+      '@omne-harness/human-intervention-tool':
+        specifier: workspace:*
+        version: link:../../human-intervention/human-intervention-tool
       '@omne-harness/im-contract':
         specifier: workspace:*
         version: link:../im-contract

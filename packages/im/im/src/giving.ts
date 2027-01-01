@@ -1,6 +1,8 @@
-import { stepOf, type Exchange } from '@omne-harness/im-contract'
+import { stepOf, type Brief, type Exchange } from '@omne-harness/im-contract'
 import type { Deps } from './deps.ts'
+import type { Drafts } from './drafts.ts'
 import type { Hearing } from './hearing.ts'
+import type { Opening } from './opening.ts'
 import type { Register } from './register.ts'
 import type { Word } from './records.ts'
 import { endedWith } from './taking-down.ts'
@@ -10,10 +12,21 @@ export const requestOf = (exchange: string, from: number, to: number, about: str
   `im/${about}/${exchange}/${String(from)}-${String(to)}`
 
 /** Hands what was heard to the session that answers, a batch at a time. Which words are in the batch is written down before it goes, so a fall brings the same request again. */
-export function createGiving(deps: Deps, register: Register, { stops }: Pick<Hearing, 'stops'>) {
+export function createGiving(
+  deps: Deps,
+  register: Register,
+  { stops }: Pick<Hearing, 'stops'>,
+  opening: Opening,
+  drafts: Drafts,
+) {
   const { store, talks, clock, limits } = deps
 
-  async function handed(tenant: string, exchange: Exchange, upTo: number): Promise<void> {
+  async function handed(
+    tenant: string,
+    exchange: Exchange,
+    upTo: number,
+    brief: Brief | null,
+  ): Promise<void> {
     const session = exchange.home?.session
     if (session == null) return
     const read = await store.words(tenant, exchange.id)
@@ -32,12 +45,16 @@ export function createGiving(deps: Deps, register: Register, { stops }: Pick<Hea
       // What was taken back before anybody read it was never said.
       const kept = some.filter(({ kind, of }) => kind !== 'withdrawn' || of !== null)
       if (kept.length === 0) continue
-      const text = about === 'message' ? messageText(exchange, kept) : noticeText(exchange, kept)
+      const text =
+        about === 'message' ? messageText(exchange, kept, brief) : noticeText(exchange, kept, brief)
       const request = requestOf(exchange.id, from, upTo, about)
       const sent = await talks
         .say(tenant, { session, request, text, about })
         .catch(() => 'unknown' as const)
-      if (sent === 'gone') return stops(tenant, exchange.id, 'archived')
+      if (sent === 'gone') {
+        if (brief !== null) await opening.isGone(tenant, session)
+        return stops(tenant, exchange.id, 'archived')
+      }
       if (sent === 'unknown') return
       isGiven = true
     }
@@ -50,6 +67,9 @@ export function createGiving(deps: Deps, register: Register, { stops }: Pick<Hea
                 given: upTo,
                 batch: isGiven ? { from, to: upTo } : now.batch,
                 handing: null,
+                ...(isGiven && brief !== null
+                  ? { draft: 'stale' as const, briefed: brief.at }
+                  : {}),
               },
               forgets: { exchange: now.id, upTo },
             },
@@ -59,19 +79,27 @@ export function createGiving(deps: Deps, register: Register, { stops }: Pick<Hea
     )
   }
 
-  async function gives(tenant: string, exchange: Exchange): Promise<void> {
-    if (exchange.home?.session == null) return
-    if (exchange.handing !== null) return handed(tenant, exchange, exchange.handing)
-    if (exchange.given >= exchange.heard) return
-    const quietFor = Date.parse(clock.now()) - Date.parse(exchange.lastAt)
-    if (quietFor < limits.gatherMs && exchange.heard - exchange.given < limits.gather) return
+  function isDue({ handing, given, heard, lastAt }: Exchange): boolean {
+    if (handing !== null) return true
+    if (given >= heard) return false
+    const quietFor = Date.parse(clock.now()) - Date.parse(lastAt)
+    return quietFor >= limits.gatherMs || heard - given >= limits.gather
+  }
+
+  async function gives(tenant: string, due: Exchange): Promise<void> {
+    if (due.home === null || !isDue(due)) return
+    const isReply = due.home.kind === 'reply'
+    const ready = isReply ? await opening.ready(tenant, due) : { exchange: due, brief: null }
+    if (ready === null) return
+    const { exchange, brief } = ready
+    if (exchange.handing !== null) return handed(tenant, exchange, exchange.handing, brief)
     const frozen = await register.change(tenant, exchange.id, async now =>
       now.state === 'talking' && now.handing === null && now.given < now.heard
         ? { command: { exchange: { ...now, handing: now.heard } }, answer: now }
         : { answer: null },
     )
     if (frozen.kind === 'read' && frozen.value !== null)
-      await handed(tenant, frozen.value, frozen.value.heard)
+      await handed(tenant, frozen.value, frozen.value.heard, brief)
   }
 
   /** Nobody spoke for days: it is over. */
@@ -92,6 +120,9 @@ export function createGiving(deps: Deps, register: Register, { stops }: Pick<Hea
       const read = await store.exchange(tenant, id)
       if (read.kind !== 'read' || read.value === null) return
       const exchange = read.value
+      const isSettled = await drafts.settles(tenant, exchange)
+      // What was void when the person had it is over before anything new is given.
+      if (!isSettled && exchange.draft === 'void') return
       if (exchange.state === 'talking') await gives(tenant, exchange)
       if (Date.parse(clock.now()) - Date.parse(exchange.lastAt) >= limits.quietMs)
         await quiets(tenant, exchange)

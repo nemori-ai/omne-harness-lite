@@ -459,18 +459,24 @@ const pinned = (directory: ToolCallDirectory | undefined): Pinned =>
 type Placed = Readonly<{ kind: 'pinned' }> & Pinned
 const pinnedTo = (directory: ToolCallDirectory): Placed => ({ kind: 'pinned', directory })
 
+const sealing = (sealed: true | undefined) => (sealed === undefined ? {} : { sealed })
+
 export function directoryInDrb({
   places,
   directory,
   files,
   selections,
+  sealed,
 }: Pick<
   Extract<WorkingDirectory, { state: 'drb' }>,
-  'places' | 'directory' | 'files' | 'selections'
+  'places' | 'directory' | 'files' | 'selections' | 'sealed'
 >): ToolCallDirectory {
   const roots = rootsInDrb(places)
-  const generation = selections === undefined ? {} : { generation: selections }
-  if (directory !== undefined) return { path: directory, roots, ...generation, files }
+  const held = {
+    ...(selections === undefined ? {} : { generation: selections }),
+    ...sealing(sealed),
+  }
+  if (directory !== undefined) return { path: directory, roots, ...held, files }
   const main = places.find(place => place.main)
   const why = main !== undefined && 'reason' in main ? main.reason : 'it gives no directory'
   const which = main === undefined ? '' : ` ${main.name}`
@@ -478,7 +484,7 @@ export function directoryInDrb({
     path: null,
     why: `the main workspace${which} cannot be used now (${why}), and no other one takes its place`,
     roots,
-    ...generation,
+    ...held,
     files,
   }
 }
@@ -493,7 +499,9 @@ export function pinnedDirectory(
   }
   if (value.state === 'drb') return succeed(pinnedTo(directoryInDrb(value)))
   if (value.state === 'default')
-    return succeed(pinnedTo({ path: value.directory, roots: [], files: value.files }))
+    return succeed(
+      pinnedTo({ path: value.directory, roots: [], files: value.files, ...sealing(value.sealed) }),
+    )
   const id = workspaceCodec.parse(value.workspace)
   if (!id.ok) return unavailable('the working directory names a workspace that is not one')
   const { directory, instance } = value
@@ -503,6 +511,7 @@ export function pinnedDirectory(
       roots: [{ path: directory, workspace: { id: id.value, instance, root: directory } }],
       ...(value.selections === undefined ? {} : { generation: value.selections }),
       files: value.files,
+      ...sealing(value.sealed),
     }),
   )
 }

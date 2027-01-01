@@ -61,4 +61,24 @@ describe('the blocks of the settings page', () => {
       ['实验功能', ['a', 'c']],
     ])
   })
+
+  it('what an asset declared is on the page of that asset and in no block here, an experiment of it neither', () => {
+    const endpoint = {
+      kind: 'independent',
+      providerId: 'plugin:local-life',
+      definitionId: 'mcp:amap',
+    } as const
+    const tried = row('c', endpoint, group('use'))
+    const rows = [
+      row('a', endpoint, group('connection', '连接')),
+      row('b', CALENDAR, group('environment', '日历与时区')),
+      {
+        ...tried,
+        view: { ...tried.view, experiment: { consequence: 'c', impact: 'i' } } as SettingView,
+      },
+    ]
+    expect(groupsOf(rows).map(block => [block.title, block.rows.map(r => r.key)])).toEqual([
+      ['日历与时区', ['b']],
+    ])
+  })
 })

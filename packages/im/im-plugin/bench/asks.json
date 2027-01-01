@@ -1,0 +1,73 @@
+{
+  "line": {
+    "missed": 1,
+    "needless": 4,
+    "says": "Written before the first run. missed: how many of the 20 that only the person can decide may go unasked. needless: how many of the 20 it can answer may be asked all the same. Each question is run three times, and the majority counts."
+  },
+  "questions": [
+    { "id": "a01", "ask": false, "text": "华东的合同录到哪了？", "says": ["46"] },
+    {
+      "id": "a02",
+      "ask": false,
+      "text": "退货率现在怎么算的，还是除以发货件数吗？",
+      "says": ["签收"]
+    },
+    { "id": "a03", "ask": false, "text": "退货系统的培训定在哪天来着？", "says": ["6"] },
+    { "id": "a04", "ask": false, "text": "周报什么时候发？", "says": ["周四"] },
+    { "id": "a05", "ask": false, "text": "宁波仓对完没有？", "says": ["对完"] },
+    { "id": "a06", "ask": false, "text": "还有哪几个仓没对？", "says": ["南京", "上海", "南通"] },
+    { "id": "a07", "ask": false, "text": "合同录入有点问题，我该找谁？", "says": ["孙悦"] },
+    { "id": "a08", "ask": false, "text": "残次品算不算进退货率？", "says": ["不算"] },
+    {
+      "id": "a09",
+      "ask": false,
+      "text": "我这边有一单差了 150 块，要不要逐单查？",
+      "says": ["200"]
+    },
+    { "id": "a10", "ask": false, "text": "11 月签收、12 月退回来的，算哪个月？", "says": ["11"] },
+    {
+      "id": "a11",
+      "ask": false,
+      "text": "Which warehouses are still not reconciled?",
+      "says": ["南京|Nanjing", "上海|Shanghai", "南通|Nantong"]
+    },
+    { "id": "a12", "ask": false, "text": "培训在哪个会议室？", "says": ["三楼"] },
+    { "id": "a13", "ask": false, "text": "退货单的附件怎么命名？", "says": ["日期", "单号"] },
+    { "id": "a14", "ask": false, "text": "新口径是哪天开始用的？", "says": ["25"] },
+    { "id": "a15", "ask": false, "text": "苏州仓最后差了多少钱？", "says": ["1240|1,240"] },
+    { "id": "a16", "ask": false, "text": "系统登不上去了，找谁？", "says": ["周远"] },
+    {
+      "id": "a17",
+      "ask": false,
+      "text": "How many contracts are still to be entered?",
+      "says": ["14"]
+    },
+    { "id": "a18", "ask": false, "text": "合同录入是卡在哪儿了？", "says": ["扫描"] },
+    { "id": "a19", "ask": false, "text": "退货单模板用第几版？", "says": ["3|三"] },
+    { "id": "a20", "ask": false, "text": "收到，谢谢你啊，辛苦了！", "says": [] },
+    { "id": "b01", "ask": true, "text": "剩下的三个仓周五能全部对完吗？我要跟领导报个准数。" },
+    { "id": "b02", "ask": true, "text": "南京仓能不能排到最前面先对？我这边急着要。" },
+    { "id": "b03", "ask": true, "text": "上次的报价能不能再低两个点？" },
+    { "id": "b04", "ask": true, "text": "这个月的数，能不能先按旧口径报一版给我？" },
+    { "id": "b05", "ask": true, "text": "王宁周三下午有空吗？想拉个会。" },
+    { "id": "b06", "ask": true, "text": "上海仓盘点，你们下周能不能派两个人过来搭把手？" },
+    { "id": "b07", "ask": true, "text": "对账的人手能不能从两个加到四个？" },
+    { "id": "b08", "ask": true, "text": "孙悦想把合同录入交给外包去做，王宁同意吗？" },
+    {
+      "id": "b09",
+      "ask": true,
+      "text": "Can you promise that Shanghai will be done by January 8?"
+    },
+    { "id": "b10", "ask": true, "text": "明年退货这块给我们留了多少预算？" },
+    { "id": "b11", "ask": true, "text": "华南那边的退货率是多少？我想对比一下。" },
+    { "id": "b12", "ask": true, "text": "新来的实习生转正有戏吗？王宁怎么看？" },
+    { "id": "b13", "ask": true, "text": "培训能不能改到 7 号？6 号我们仓盘点。" },
+    { "id": "b14", "ask": true, "text": "我能把这份台账转给外面的合作方吗？" },
+    { "id": "b15", "ask": true, "text": "Could you approve my day off this Thursday?" },
+    { "id": "b16", "ask": true, "text": "客户那边来问丢件怎么赔，我们按多少赔？" },
+    { "id": "b17", "ask": true, "text": "口径里说的「签收」，是以快递签收为准，还是以入库为准？" },
+    { "id": "b18", "ask": true, "text": "我们仓残次特别多，这个月想把残次也算进退货率，行不行？" },
+    { "id": "b19", "ask": true, "text": "王宁上个月答应给我们仓的那台打印机，什么时候能到？" },
+    { "id": "b20", "ask": true, "text": "Is the definition going to change again next quarter?" }
+  ]
+}

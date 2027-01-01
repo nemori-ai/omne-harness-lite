@@ -30,6 +30,14 @@ const WORDS: Readonly<Record<Kind, Words>> = {
     title: ({ place }) => `「${place}」停下了，还有话没回`,
     body: ({ text }) => text,
   },
+  'not-passed-on': {
+    label: '有一句没转告出去',
+    description:
+      '你换了给它看的工作区，或者原来答话的那段对话归档了，那段对话手里还有一句没说出去，内容写是哪一句。',
+    title: ({ place }) => `有一句没转告给「${place}」`,
+    body: ({ text }) =>
+      `${text}\n\n那边已经换了一段对话在答，这一句它不知道。要让同事知道，请你去说一声。`,
+  },
   unsure: {
     label: '不知道发没发出去',
     description: '有一句话查过几回，仍不知道同事收没收到，内容写是哪一句。助理不会再发一遍。',
@@ -45,9 +53,13 @@ const WORDS: Readonly<Record<Kind, Words>> = {
   late: {
     label: '不在线时有人找',
     description: '电脑没开的时候有同事找过，隔得太久，助理没有直接答，内容写他说了什么。',
-    title: ({ place, who }) =>
-      place === who ? `你不在线时，${who} 找过你` : `你不在线时，${who} 在「${place}」里找过你`,
-    body: said,
+    title: ({ place, who }) => {
+      if (who === '') return '你不在线时，有几件事找你'
+      return place === who
+        ? `你不在线时，${who} 找过你`
+        : `你不在线时，${who} 在「${place}」里找过你`
+    },
+    body: owed => `${said(owed)}\n\n要答哪一件，在「IM」页的往来里点「让助理起草」。`,
   },
 }
 

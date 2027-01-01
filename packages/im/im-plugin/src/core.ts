@@ -13,6 +13,7 @@ import type { ImConfig } from './config.ts'
 import type { Holding } from './holding.ts'
 import type { ImHost } from './host.ts'
 import { createNotices } from './notices.ts'
+import { createOpens } from './opens.ts'
 
 const platformsOf = (ctx: Context, tenant: string) =>
   providersFor((ctx.get(dynamisKey) as DynamisService).registry(), tenant)
@@ -55,7 +56,9 @@ export const imCore = (
         report: (tenant, why) => logger.warn('no storage of the IM for tenant %s: %s', tenant, why),
       }),
       ports: {
-        talks: createTalks(host.work(ctx, host.system(ctx))),
+        talks: createTalks(host.work(ctx, host.system(ctx)), createOpens(ctx, host), at =>
+          host.waitsForRelease(ctx, at),
+        ),
         accounts: {
           ...accounts,
           watch(tenant, changed) {
@@ -72,9 +75,11 @@ export const imCore = (
         person: given =>
           createPerson({ ...given, bindings: host.bindings(ctx), cards: host.cards(ctx) }),
         platforms: tenant =>
-          platforms(tenant).map(({ platform, provider: { form } }) => ({ platform, form })),
-        // Nobody is answered in the name of the person yet.
-        briefs: { covers: async () => ({ kind: 'read', value: false }) },
+          platforms(tenant).map(({ platform, provider: { form, about } }) => ({
+            platform,
+            form,
+            hearsUnaddressed: about.hearsUnaddressed,
+          })),
         notices: createNotices(host.tell, () => ctx.get(notificationSendingKey, false)),
         changes: { changed: tenant => changes.changed(tenant, IM_CHANGES) },
         mayLeave: host.beforeOutbound(ctx),

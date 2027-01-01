@@ -1,4 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { agentBodyContract } from '@omne-harness/agent-contract'
+import { agentDefinitionsPoint } from '@omne-harness/agent-cordis-contract/cordis'
 import { createChangeFeed, type ChangeFeed } from '@omne-harness/access-cordis-contract'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
 import { ASSET_CATEGORIES_POINT, assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
@@ -41,8 +43,17 @@ import { imCore } from './core.ts'
 import { IM_COMPONENT, imDeclares, TOOLS_POINT } from './declares.ts'
 import { createHolding, type Holding } from './holding.ts'
 import type { ImHost } from './host.ts'
+import { REPLY_AGENT } from './opens.ts'
 import { IM_NOTICES } from './notices.ts'
-import { ASKED_NEED, askedSessions, imConditions } from './standing.ts'
+import {
+  ANSWERING_NEED,
+  answeringSessions,
+  ASKED_NEED,
+  askedSessions,
+  DRAFTS_NEED,
+  draftsOnlySessions,
+  imConditions,
+} from './standing.ts'
 
 export type { Call, ImEvent, ImHost } from './host.ts'
 
@@ -74,27 +85,37 @@ const bindCall =
     })
     return host.holdCall(ctx, call, attachIm(scope, bound))
   }
-const lendCard: LendOfficialTool = (ctx, { tenant, signal }) => {
-  const text = tenantCodec.encode(tenant)
-  return text.ok ? lendIm(signal, { tenant: text.value, im: imIn(ctx) }) : () => undefined
-}
+const lendCard =
+  (host: ImHost): LendOfficialTool =>
+  (ctx, { principal, tenant, signal }) => {
+    const text = tenantCodec.encode(tenant)
+    if (!text.ok) return () => undefined
+    const session = async () => (await host.callerOf(ctx, { principal, tenant }))?.session
+    return lendIm(signal, { tenant: text.value, im: imIn(ctx), session })
+  }
 
 const lineNeeds = [runtimeContextTenantBlocksKey]
 /** A list of works is two entries on its point: the block, and the binding that says which need it answers. */
-const listMembers = [
+const listMembers = (
+  [
+    [ASKED_NEED, askedSessions],
+    [ANSWERING_NEED, answeringSessions],
+    [DRAFTS_NEED, draftsOnlySessions],
+  ] as const
+).flatMap(([need, list]) => [
   member(
     TENANT_BLOCKS_POINT,
-    ASKED_NEED,
-    ctx => ctx.runtimeContextTenantBlocks.register({ blocks: askedSessions(ctx).blocks ?? [] }),
-    { needs: lineNeeds, supplies: [ASKED_NEED] },
+    need,
+    ctx => ctx.runtimeContextTenantBlocks.register({ blocks: list(ctx).blocks ?? [] }),
+    { needs: lineNeeds, supplies: [need] },
   ),
   member(
     TENANT_BLOCKS_POINT,
-    ASKED_NEED,
-    ctx => ctx.runtimeContextTenantBlocks.register({ needs: askedSessions(ctx).needs ?? [] }),
-    { id: `need:${ASKED_NEED}`, needs: lineNeeds },
+    need,
+    ctx => ctx.runtimeContextTenantBlocks.register({ needs: list(ctx).needs ?? [] }),
+    { id: `need:${need}`, needs: lineNeeds },
   ),
-]
+])
 const conditionMembers = Object.entries(imConditions).map(([key, item]): OfficialItem => ({
   point: 'harness.command-conditions',
   key,
@@ -158,9 +179,20 @@ export const imPlugin = (host: ImHost): OfficialPlugin =>
     Config: imConfigSchema as never,
     inside: [imPointsPlugin, imCore(host, sharedOf)],
     members: [
-      member(TOOLS_POINT, 'IM', ctx => ctx.officialTools.bring('IM', bindCall(host), lendCard), {
-        needs: [officialToolsKey, imExchangesKey],
-      }),
+      {
+        point: agentDefinitionsPoint.name,
+        key: REPLY_AGENT,
+        directory: `agents/${REPLY_AGENT}`,
+        contract: agentBodyContract(),
+      },
+      member(
+        TOOLS_POINT,
+        'IM',
+        ctx => ctx.officialTools.bring('IM', bindCall(host), lendCard(host)),
+        {
+          needs: [officialToolsKey, imExchangesKey],
+        },
+      ),
       member(
         ASSET_CATEGORIES_POINT,
         IM_ACCOUNT_CATEGORY,

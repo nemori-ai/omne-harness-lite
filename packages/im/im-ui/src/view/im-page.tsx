@@ -12,8 +12,9 @@ import { useState, useSyncExternalStore, type JSX } from 'react'
 import type { Bindings } from '../model/bindings.ts'
 import type { ImDriver } from '../model/im-driver.ts'
 import { connectedText } from '../model/words.ts'
-import { imExchanges, imPage } from '../parts.ts'
+import { imBriefs, imExchanges, imPage } from '../parts.ts'
 import { AccountList } from './account-list.tsx'
+import { BriefList, type Lent } from './brief-list.tsx'
 import { ExchangeList } from './exchange-list.tsx'
 
 export type ImPageProps = Readonly<{
@@ -23,6 +24,7 @@ export type ImPageProps = Readonly<{
   onFill?: ((account: string) => void) | undefined
   onOpenSession?: ((session: string) => void) | undefined
   bindings?: Reader<Bindings> | undefined
+  lent: Lent
 }>
 
 const nowhere: Reader<Bindings> = { get: () => undefined, subscribe: () => () => {} }
@@ -34,6 +36,7 @@ export function ImPage({
   onFill,
   onOpenSession,
   bindings = nowhere,
+  lent,
 }: ImPageProps): JSX.Element {
   const own = useSyncExternalStore(bindings.subscribe, bindings.get)
   const state = useSyncExternalStore(driver.subscribe, driver.getState)
@@ -47,7 +50,10 @@ export function ImPage({
   const isFirst = state.read === 'loading'
   return (
     <PageColumn className="im-page" {...imPage.props}>
-      <PageHeader title="IM" description="助理在公司 IM 里替你问同事。你随时可以接过来自己谈。" />
+      <PageHeader
+        title="IM"
+        description="助理在公司 IM 里替你问同事，也替你答同事。你随时可以接过来自己谈。"
+      />
       {state.read === 'unavailable' ? (
         <InlineNotice tone="caution">现在读不到最新的，连上之后会自己再读。</InlineNotice>
       ) : null}
@@ -64,6 +70,11 @@ export function ImPage({
               bindings={own}
             />
           </Section>
+          {state.briefs === null ? null : (
+            <Section id="im-briefs" title="代答说明" {...imBriefs.props}>
+              <BriefList driver={driver} state={state} briefs={state.briefs} lent={lent} />
+            </Section>
+          )}
           <Section id="im-exchanges" title="往来" {...imExchanges.props}>
             {state.exchanges.length === 0 ? (
               <EmptyState
