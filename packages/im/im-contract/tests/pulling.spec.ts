@@ -16,7 +16,7 @@ const heard = (id: string): Heard => ({
   files: [],
   at: '2027-01-01T00:00:00.000Z',
 })
-const page = (cursor: string | null, ...ids: string[]): Pulled => ({
+const page = (cursor: string, ...ids: string[]): Pulled => ({
   heard: ids.map(heard),
   cursor,
 })
@@ -42,7 +42,7 @@ function world(cursor: string | null = null) {
   } as unknown as LinkInput
   const pull = async ({ cursor: from }: { cursor: string | null }) => {
     asked.push(from)
-    const next = pages.shift() ?? page(from)
+    const next = pages.shift() ?? page(from ?? 'now')
     if (next instanceof Error) throw next
     return next
   }
@@ -140,7 +140,7 @@ describe('hearing by asking', () => {
     const made = { cursor: () => 'x', close: async () => {} }
     expect(await listensTo({ connect: async () => made }, at.on, at.times)).toBe(made)
     const link = await listensTo({ pull: at.pull }, at.on, at.times)
-    expect(link.cursor()).toBeNull()
+    expect(link.cursor()).toBe('now')
     await expect(listensTo({}, at.on, at.times)).rejects.toThrow('no way')
   })
 })

@@ -31,8 +31,9 @@ The directory `example/` next to this file is a whole plugin for a made-up chat:
 
 What has to hold, whatever the chat is like:
 
-- **A message keeps one id**: the one its chat names it by, in a thread or when it is read back. What happened often has a number of its own too, and that is not it. By this id, what is told twice is known and not answered twice, and the answer goes into the thread of the message: with the wrong one it lands outside.
-- **The cursor is where the app goes on after it was off.** With `cursor` null, give nothing and the cursor of now: what was said before is not for the assistant. When you cannot tell what is new, throw. Never give an empty list for it: what was said then is lost.
+- **A message keeps one id**: the one its chat names it by, in a thread or when it is read back. What happened often has a number of its own too, and that is not it. By this id, what is told twice is known and not answered twice, and the answer goes into the thread of the message: with the wrong one it lands outside. No two messages of the whole chat share one: where each group counts for itself, put the id of the group in front.
+- **The cursor is where the app goes on after it was off.** With `cursor` null, give nothing and the cursor of now: what was said before is not for the assistant. When you cannot tell what is new, throw. Never give an empty list for it: what was said then is lost. The cursor is a string every time; where nothing was said, it is the one you were given.
+- **Times are told with their zone.** A local time with a `Z` behind it is hours off, and what was said hours ago is not answered by itself.
 - **`send` sends once.** It never tries again. When the connection breaks or the time runs out, the message may be there: answer `unknown`, not `refused`. `ports.outbound` answers `refused` with a reason that begins with `network` for a broken connection, and that is `unknown` too. Only what the chat itself turned down, or what never left, is `refused`.
 - **Who is not surely of the company** is `outsider` or `unknown`. The person then reads everything before it goes.
 - **Say no truly in `about`.** What it says the chat can do is relied on.

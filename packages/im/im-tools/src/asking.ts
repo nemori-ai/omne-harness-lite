@@ -45,7 +45,8 @@ type Option = Readonly<{ id: string; label: string; description: string }>
 const START_IT: Option = {
   id: START,
   label: '开工',
-  description: '助理另起一段对话去做，做完先给你看，你放行了才交给他。',
+  description:
+    '助理另起一段对话去做，做完先给你看，你放行了才交给他。这之前，看得到这个工作区的答话都先给你看，不自己回。',
 }
 const jobOptions = (hasPlace: boolean): readonly Option[] => [
   ...(hasPlace ? [START_IT] : []),
@@ -153,6 +154,11 @@ const AWAY_NOW: CallFailure = {
   what: 'the IM cannot be reached now',
   effect: 'none',
 }
+const NOT_KNOWN_STARTED: CallFailure = {
+  kind: 'unknown',
+  what: 'it was started; asked again, it may be made twice',
+  look: null,
+}
 /** What a colleague wants made, with their words and whether there is where to make it. */
 async function jobOf(
   { im, tenant, session }: Reached,
@@ -176,7 +182,8 @@ async function starts(
   const reached = await reach(context)
   if ('failure' in reached) return reached
   const { im, tenant, session, call } = reached.ok
-  const started = await im.start(tenant, { id: call, session, wanted, quoted })
+  const started = await im.start(tenant, { id: call, session, wanted, quoted }).catch(() => null)
+  if (started === null) return fail(NOT_KNOWN_STARTED)
   if (started.kind === 'done') return succeed(null)
   return fail(started.kind === 'refused' ? refusalOf(started.reason, session) : AWAY_NOW)
 }

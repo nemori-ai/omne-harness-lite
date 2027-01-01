@@ -12,7 +12,7 @@ export const IM_PROVIDER_EXAMPLE = [
   '    },',
   '    form: { title: "Notes chat", steps: [{ says: "Fill in the token on the page of this plugin" }] },',
   '    check: async () => ({ kind: "ready", self: { id: "bot", name: "assistant" } }),',
-  '    pull: async ({ cursor }) => ({ heard: [], cursor }),',
+  '    pull: async ({ cursor }) => ({ heard: [], cursor: cursor ?? "0" }),',
   '    send: async () => ({ kind: "unknown", reason: "not written yet" }),',
   '    people: async () => ({ kind: "read", people: [], groups: [] }),',
   '  }',

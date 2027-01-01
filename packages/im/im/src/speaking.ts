@@ -12,7 +12,7 @@ import type { Used, UsedAccounts } from './accounts.ts'
 import { done, refused, UNAVAILABLE } from './answers.ts'
 import type { Deps } from './deps.ts'
 import { unseenBy } from './drafts.ts'
-import { briefReader } from './briefs.ts'
+import { briefReader, unreadBy } from './briefs.ts'
 import type { Hearing } from './hearing.ts'
 import { createLeftBehind } from './left-behind.ts'
 import { createPreviews, whole } from './previews.ts'
@@ -35,6 +35,7 @@ export function createSpeaking(
   const finding = createFinding(store, accounts)
   const { starting, going } = finding
   const briefOf = briefReader(store)
+  const unreadIn = unreadBy(store, briefOf)
   const unseenIn = unseenBy(talks)
   const leftBehind = createLeftBehind({ store, clock, wake })
 
@@ -116,8 +117,12 @@ export function createSpeaking(
       if (now.kind !== 'done') return now
       const may = await covered(tenant, now.value, isShown)
       if (may.kind !== 'done') return may
-      const why = isShown ? null : draftsOnly(now.value)
-      if (why !== null) return refused({ kind: 'drafts-only', why })
+      if (!isShown) {
+        const unread = await unreadIn(tenant, [now.value])
+        if (unread.kind !== 'read') return UNAVAILABLE
+        const why = draftsOnly(now.value, unread.value.length > 0)
+        if (why !== null) return refused({ kind: 'drafts-only', why })
+      }
       const unseen = await unseenIn(tenant, said.session, now.value)
       if (unseen === null) return UNAVAILABLE
       const { with: other, topic, place } = now.value

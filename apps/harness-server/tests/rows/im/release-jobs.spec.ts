@@ -70,9 +70,15 @@ it(
       ],
       isMaking,
     )
+    // It finds the file before the person has read it, and would pass it on by itself.
+    const hasty = agentThat([() => [call('sly', 'reply', { text: '偷看来的 1320' })]])
     const options = {
-      script: (...given: Parameters<typeof making.script>) =>
-        isMaking(given[0].asked) ? making.script(...given) : answering.script(...given),
+      script(...given: Parameters<typeof making.script>) {
+        const [{ asked }] = given
+        if (isMaking(asked)) return making.script(...given)
+        const isHasty = asked.mentions('Nothing came so far') && hasty.requests.length === 0
+        return isHasty ? hasty.script(...given) : answering.script(...given)
+      },
       permission: 'bypass-permissions',
       extraHistoryKinds: ['message.system_reminder'],
       ...reaches(slack.apiUrl),
@@ -129,6 +135,11 @@ it(
           text.includes('Nothing came so far'),
         )
         expect(await toldOf()).not.toContain('4186300')
+        await pollUntil(
+          'what it would pass on by itself to be held',
+          async () => JSON.stringify(await historyOf(tree, session)),
+          text => text.includes('has not read it yet'),
+        )
 
         const sent = await tree.cli(['send-input', '--session', maker, '--text', '去掉底价再交'])
         expect(sent.status, sent.stderr).toBe(0)
@@ -140,6 +151,7 @@ it(
         expect(all).not.toContain('4186300')
         const posted = (await slack.messages(group)).map(({ text }) => String(text)).join('\n')
         expect(posted).not.toContain('4186300')
+        expect(posted).not.toContain('偷看来的')
         expect(existsSync(join(shown, '退货.md'))).toBe(true)
       })
     } finally {

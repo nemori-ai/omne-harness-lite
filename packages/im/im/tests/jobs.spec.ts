@@ -1,7 +1,7 @@
 import type { ImOutcome } from '@omne-harness/im-contract'
 import { describe, expect, it } from 'vitest'
 import type { Im } from '../src/index.ts'
-import { BRIEF, createWorld, heardOf, hears, TENANT, type World } from './world.ts'
+import { BREAKS, BRIEF, createWorld, heardOf, hears, TENANT, type World } from './world.ts'
 
 const WANTED = '按仓列出退货件数的表'
 const why = (outcome: ImOutcome<unknown>): string => {
@@ -186,7 +186,105 @@ describe('what was made', () => {
   })
 })
 
+describe('whatever call of the storage goes wrong', () => {
+  /** Each way it ends, with what is there afterwards, at every call and in every way the storage can fail. */
+  async function everyBreak(
+    run: (at: At) => Promise<ImOutcome<unknown>>,
+    before?: (at: At) => Promise<unknown>,
+  ) {
+    const ends: { said: string; at: At }[] = []
+    for (const how of BREAKS)
+      for (let call = 1; call <= 60; call += 1) {
+        const at = await asked()
+        at.world.busy.set('room/im/job/call-1', 'going')
+        await before?.(at)
+        at.world.breaks(call, how)
+        const said = await run(at).then(
+          ({ kind }) => kind,
+          () => 'not known',
+        )
+        if (at.world.calls() < call) break
+        at.world.breaks(null)
+        ends.push({ said, at })
+      }
+    return ends
+  }
+
+  it('a job is never said not to be there where it is', async () => {
+    const ends = await everyBreak(at => at.starts())
+    for (const { said, at } of ends) {
+      const jobs = await at.im.exchanges.working(TENANT)
+      expect(jobs.kind === 'read' && jobs.value.length === 1 && said === 'unavailable').toBe(false)
+    }
+    expect(ends.map(({ said }) => said)).toContain('unavailable')
+    expect(ends.map(({ said }) => said)).toContain('done')
+  })
+
+  it('a result is never said not to have gone where it did', async () => {
+    const ends = await everyBreak(
+      at => gives(at),
+      at => at.starts(),
+    )
+    for (const { said, at } of ends) {
+      await goesOn(at.world, at.im)
+      const isThere = told(at).join('').includes('苏州 1320 件')
+      expect([said, isThere]).not.toEqual(['unavailable', true])
+      if (said === 'done') expect(isThere).toBe(true)
+    }
+    expect(ends.map(({ said }) => said)).toContain('unavailable')
+  })
+})
+
+describe('while the person has not read what is made', () => {
+  const aloud = (at: At, id: string) =>
+    at.im.exchanges.answer(TENANT, { id, session: at.session, text: '46 份', isShown: false })
+  const barred = async ({ im }: At) => {
+    const read = await im.exchanges.draftsOnly(TENANT)
+    return read.kind === 'read' ? read.value.map(({ why: because }) => because) : read.kind
+  }
+  it('nothing is said from that workspace which they did not read, until it is handed over or put away', async () => {
+    const at = await asked()
+    expect((await aloud(at, 'a')).kind).toBe('done')
+    at.world.busy.set('room/im/job/call-1', 'going')
+    await at.starts()
+    expect(why(await aloud(at, 'b'))).toBe('drafts-only: made')
+    expect(await barred(at)).toEqual(['made'])
+    const shown = { id: 'c', session: at.session, text: '在做了', isShown: true }
+    expect((await at.im.exchanges.answer(TENANT, shown)).kind).toBe('done')
+    await gives(at)
+    expect(await barred(at)).toEqual([])
+
+    const away = await asked()
+    await away.starts()
+    away.world.archived.add(maker(away))
+    expect(await barred(away)).toEqual(['made'])
+    await away.im.tidies(TENANT)
+    expect(await barred(away)).toEqual([])
+  })
+
+  it('a note that shows another workspace is not held up by it', async () => {
+    const at = await asked()
+    await at.starts()
+    const { version: _version, id: _id, at: _at, ...given } = BRIEF
+    const shows = { ...BRIEF.shows!, workspace: 'another' }
+    await at.im.briefs.put(TENANT, { ...given, shows, version: 1 })
+    expect(await barred(at)).toEqual([])
+  })
+})
+
 describe('where nothing was let go', () => {
+  it('those who answer hear so after the person who talked there themselves handed it back', async () => {
+    const at = await asked()
+    await at.starts()
+    const { id } = await at.exchange()
+    await at.im.exchanges.takeOver(TENANT, id)
+    await goesOn(at.world, at.im, 16_000)
+    await at.im.exchanges.handBack(TENANT, id)
+    await goesOn(at.world, at.im, 400_000)
+    await goesOn(at.world, at.im)
+    expect(told(at)).toEqual([expect.stringContaining('Nothing came so far')])
+  })
+
   it('those who answer hear so once the work rests, once, and hear of what comes later', async () => {
     const at = await asked()
     at.world.busy.set('room/im/job/call-1', 'going')

@@ -61,7 +61,7 @@ describe('the IM declaration', () => {
       commands.flatMap(each => (each.conditions ? [[each.name, each.conditions]] : [])),
     ).toEqual([
       ['people', ['im-not-answering']],
-      ['send', ['im-not-answering']],
+      ['send', ['im-not-answering', 'im-not-working']],
       ['follow', ['im-asked']],
       ['reply', ['im-answering', 'im-may-reply']],
       ['propose', ['im-answering']],

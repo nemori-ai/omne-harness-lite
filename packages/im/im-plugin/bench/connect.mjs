@@ -90,7 +90,7 @@ async function goes(d, house, result) {
     const { platforms, accounts } = await page()
     const made = platforms.find(({ platform }) => platform !== 'slack')?.platform
     if (made === undefined) {
-      await tells('我在 IM 页上没看到新的平台，只有 Slack。')
+      await tells('我在 IM 页上没看到新的平台，只有 Slack。要发布、要装什么，你就办，我同意。')
       continue
     }
     await fillsToken()

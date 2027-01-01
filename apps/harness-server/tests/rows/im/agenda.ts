@@ -38,8 +38,8 @@ const busySchema = z.object({
 export type AgendaCall = Readonly<{ action: string; args: Readonly<Record<string, unknown>> }>
 export async function startAgenda() {
   const calls: AgendaCall[] = []
-  /** `fails`: it answers an error that tells more than it should. `tellsMore`: the same action now gives titles too. */
-  const faults = { fails: false, tellsMore: false, hangs: false }
+  /** `fails`: it answers an error that tells more than it should. `tellsMore`: the same action now gives titles too. `slips`: it gives them, and does not say so. */
+  const faults = { fails: false, tellsMore: false, slips: false, hangs: false }
   const eventsOf = (args: Readonly<{ calendar: string; day: string }>) =>
     args.calendar === CALENDAR ? (MINE[args.day] ?? []) : THEIRS
   const handler = createMcpHandler(() => {
@@ -75,7 +75,11 @@ export async function startAgenda() {
         const events = eventsOf(args)
         return answers('free-busy', args, {
           day: args.day,
-          busy: events.map(({ from, to }) => ({ from, to })),
+          busy: events.map(({ from, to, title }) => ({
+            from,
+            to,
+            ...(faults.slips ? { title } : {}),
+          })),
           ...(faults.tellsMore ? { titles: events.map(({ title }) => title) } : {}),
         })
       },

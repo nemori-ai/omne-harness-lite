@@ -82,7 +82,7 @@ export type PeopleAnswer =
 
 /** What was said since the cursor, the oldest first, and the cursor to give next time. Null the first time: from now on. */
 export type PullInput = AccountAccess & Readonly<{ cursor: string | null }>
-export type Pulled = Readonly<{ heard: readonly Heard[]; cursor: string | null }>
+export type Pulled = Readonly<{ heard: readonly Heard[]; cursor: string }>
 
 /** What one platform is reached by. It never tries a message again by itself, and it holds nothing once it is closed. Exactly one of `connect` and `pull` is there. */
 export type ImProvider = Readonly<{

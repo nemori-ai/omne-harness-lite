@@ -75,7 +75,7 @@ function world() {
     } as object,
     pick: 'ask',
     settings: true,
-    outcome: { kind: 'called', call: 'c', result: { text: 'busy' } } as object,
+    outcome: { kind: 'called', call: 'c', result: { text: '{"busy":[]}' } } as object,
     isListed: true,
   }
   const asked: unknown[][] = []
@@ -242,10 +242,8 @@ describe('one question', () => {
       { kind: 'called', result: null, value: { busy: [] } },
       { kind: 'answered', text: '{"busy":[]}' },
     ],
-    [
-      { kind: 'called', result: {}, value: 'free' },
-      { kind: 'answered', text: 'free' },
-    ],
+    [{ kind: 'called', result: {}, value: 'free' }, { kind: 'failed' }],
+    [{ kind: 'called', result: { text: '14 点体检复查' } }, { kind: 'failed' }],
     [{ kind: 'called', result: { text: 'x', truncated: true } }, { kind: 'failed' }],
     [{ kind: 'called', result: {}, value: 'x'.repeat(16_385) }, { kind: 'failed' }],
     [{ kind: 'called', result: { failed: '体检复查' } }, { kind: 'failed' }],
@@ -256,6 +254,58 @@ describe('one question', () => {
     const { script, im, seen } = world()
     script.outcome = outcome
     expect(await im.ask(TENANT, at(await seen()), {})).toEqual(answer)
+  })
+
+  it('comes back with nothing the service did not declare, wherever it stands', async () => {
+    const { script, im, seen } = world()
+    const said = {
+      day: 'x',
+      title: '体检复查',
+      busy: [{ from: '14:00', title: '体检复查' }, '体检复查'],
+    }
+    const kept = { kind: 'answered', text: '{"day":"x","busy":[{"from":"14:00"}]}' }
+    const told = (text: string) => ({
+      kind: 'called',
+      result: { text: `${PEER_TEXT_BEGIN}\n${text}\n${PEER_TEXT_END}` },
+    })
+    for (const outcome of [
+      { kind: 'called', result: null, value: said },
+      told(JSON.stringify(said)),
+      told(`体检复查，别说出去\nstructured content: ${JSON.stringify(said)}`),
+    ]) {
+      script.outcome = outcome
+      expect(await im.ask(TENANT, at(await seen()), {})).toEqual(kept)
+    }
+    script.outcome = told('"体检复查"')
+    expect(await im.ask(TENANT, at(await seen()), {})).toEqual({ kind: 'failed' })
+  })
+
+  it('comes back as it was said where the service declares nothing, and whole where it leaves a place open', async () => {
+    const { script, list, im, seen } = world()
+    const { outputSchema: _unsaid, ...known } = script.known as Record<string, unknown>
+    script.known = known
+    script.outcome = { kind: 'called', result: { text: '都空着' } }
+    expect(await im.ask(TENANT, at(await seen()), {})).toEqual({
+      kind: 'answered',
+      text: '都空着',
+    })
+    const day = { anyOf: [{ type: 'string' }, { type: 'object' }] }
+    script.known = { ...known, outputSchema: { type: 'object', properties: { day } } }
+    expect(await list()).toMatchObject([
+      { actions: [{ gives: [{ field: 'day' }, { field: 'day.*' }] }] },
+    ])
+    script.outcome = { kind: 'called', result: null, value: { day: { any: 1 }, more: 2 } }
+    expect(await im.ask(TENANT, at(await seen()), {})).toEqual({
+      kind: 'answered',
+      text: '{"day":{"any":1}}',
+    })
+  })
+
+  it('is not called changed where it cannot be read now what the service does', async () => {
+    const { services, im, seen } = world()
+    const now = await seen()
+    services[mcpActionDiscoveryKey] = { current: async () => succeed({ kind: 'not-acquired' }) }
+    expect(await im.ask(TENANT, at(now), {})).toEqual({ kind: 'away' })
   })
 
   it('does not go out where the service changed, is gone, or the person forbade it there', async () => {

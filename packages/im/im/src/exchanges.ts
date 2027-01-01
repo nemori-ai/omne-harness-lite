@@ -10,7 +10,7 @@ import {
   type ReadBack,
 } from '@omne-harness/im-contract'
 import type { UsedAccounts } from './accounts.ts'
-import { briefReader } from './briefs.ts'
+import { briefReader, unreadBy } from './briefs.ts'
 import { done, refused, UNAVAILABLE } from './answers.ts'
 import type { Deps } from './deps.ts'
 import { unseenBy } from './drafts.ts'
@@ -41,6 +41,7 @@ export function createExchanges(
 ): ImExchanges {
   const { store, clock, talks } = deps
   const briefOf = briefReader(store)
+  const unreadIn = unreadBy(store, briefOf)
   const unseenIn = unseenBy(talks)
 
   /** What a person or the agent does to an exchange, by the one table. */
@@ -168,8 +169,10 @@ export function createExchanges(
     async draftsOnly(tenant: string) {
       const read = await store.answered(tenant)
       if (read.kind !== 'read') return read
+      const unread = await unreadIn(tenant, read.value)
+      if (unread.kind !== 'read') return unread
       const barred = read.value.flatMap(each => {
-        const why = draftsOnly(each)
+        const why = draftsOnly(each, unread.value.includes(each))
         const session = each.home?.session ?? null
         return why === null || session === null ? [] : [{ session, why }]
       })

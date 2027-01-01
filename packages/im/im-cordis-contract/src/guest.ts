@@ -11,8 +11,19 @@ import type {
 import { z } from 'zod'
 
 const id = z.string().min(1).max(500)
-const named = z.string().max(200)
-const text = z.string().max(20_000)
+const NAME = 200
+const TEXT = 20_000
+const CUT = '…[cut here]'
+/** What people wrote there is as long as they made it: it is cut, never a reason to hear nothing. */
+const cutAt = (max: number, mark = '') =>
+  z
+    .string()
+    .nullish()
+    .transform(said =>
+      said == null ? '' : said.length > max ? `${said.slice(0, max)}${mark}` : said,
+    )
+const named = cutAt(NAME)
+const text = cutAt(TEXT, CUT)
 const reason = z.string().min(1).max(200)
 const at = z.iso.datetime({ offset: true }).transform(said => new Date(said).toISOString())
 const place = z.object({ id, name: named, kind: z.enum(['group', 'private']) })
@@ -37,10 +48,10 @@ const heardSchema = z.object({
     .default([]),
   at,
 })
-const cursor = z.string().min(1).max(4_000).nullable()
+const cursor = z.string().min(1).max(4_000)
 const PAGE = 200
 const answers = {
-  pull: z.object({ heard: z.array(heardSchema).max(PAGE), cursor }),
+  pull: z.object({ heard: z.array(z.unknown()), cursor }),
   check: z.discriminatedUnion('kind', [
     z.object({
       kind: z.literal('ready'),
@@ -52,7 +63,7 @@ const answers = {
         .array(
           z.object({
             kind: z.enum(['key-missing', 'key-refused', 'permission-missing', 'unreachable']),
-            what: named.nullable().default(null),
+            what: z.string().max(NAME).nullable().default(null),
           }),
         )
         .min(1)
@@ -85,15 +96,16 @@ const answers = {
           z.object({
             id,
             name: named,
-            title: named.nullable().default(null),
+            title: z.string().nullable().default(null),
             outside: z.boolean(),
           }),
         )
-        .max(PAGE),
+        .transform(people => people.slice(0, PAGE)),
       groups: z
         .array(z.object({ id, name: named, outside: z.boolean() }))
-        .max(PAGE)
-        .transform(groups => groups.map(group => ({ ...group, kind: 'group' as const }))),
+        .transform(groups =>
+          groups.slice(0, PAGE).map(group => ({ ...group, kind: 'group' as const })),
+        ),
     }),
     z.object({ kind: z.literal('unavailable'), reason }),
   ]),
@@ -147,8 +159,12 @@ const UNREACHABLE: Checked = { kind: 'fault', faults: [{ kind: 'unreachable', wh
 const UNKNOWN: SendAnswer = { kind: 'unknown', reason: 'no answer that could be read' }
 const UNAVAILABLE = { kind: 'unavailable', reason: 'no answer that could be read' } as const
 
-/** What the code of a tenant gave, as a platform: every answer of it is read before it is believed. `as`: whom the ports it is lent act for. */
-export function guestProvider(made: unknown, as: unknown): ImProvider {
+/** What the code of a tenant gave, as a platform: every answer of it is read before it is believed. `as`: whom the ports it is lent act for. `tells`: where its author reads what was wrong. */
+export function guestProvider(
+  made: unknown,
+  as: unknown,
+  tells: (wrong: string) => void = () => {},
+): ImProvider {
   if (typeof made !== 'object' || made === null || Array.isArray(made))
     throw new TypeError(
       'the code gives one platform: { about, form, check, pull, send, people, … }',
@@ -168,7 +184,11 @@ export function guestProvider(made: unknown, as: unknown): ImProvider {
 
   async function asks<T>(what: Asked, schema: z.ZodType<T>, input: object): Promise<T> {
     const answer = await (given[what] as (input: unknown) => unknown)({ ...input, principal: as })
-    return declared(`what ${what} answered`, schema, answer)
+    const read = schema.safeParse(answer)
+    if (read.success) return read.data
+    const wrong = problemIn(`what ${what} answered`, read.error)
+    tells(wrong)
+    throw new TypeError(wrong)
   }
   // Keys are never handed to it: they go in server.outbound.credentials, and the host puts them in.
   const open = <T extends AccountAccess>({ keys: _keys, signal: _signal, ...rest }: T) => rest
@@ -178,7 +198,17 @@ export function guestProvider(made: unknown, as: unknown): ImProvider {
     form: { ...form, keys: [] },
     check: (on): Promise<Checked> =>
       asks('check', answers.check, open(on)).catch(() => UNREACHABLE),
-    pull: (from): Promise<Pulled> => asks('pull', answers.pull, open(from)),
+    pull: async (from): Promise<Pulled> => {
+      const page = await asks('pull', answers.pull, open(from))
+      // One that cannot be read is left out and told of: kept, it would hold up all that is said after it, for good.
+      const heard = page.heard.flatMap((each, at) => {
+        const read = heardSchema.safeParse(each)
+        if (read.success) return [read.data]
+        tells(problemIn(`what pull answered, heard.${String(at)} is left out`, read.error))
+        return []
+      })
+      return { heard, cursor: page.cursor }
+    },
     send: (input): Promise<SendAnswer> =>
       asks('send', answers.send, open(input)).catch(() => UNKNOWN),
     // One that fails has not said whether the message is there, and is not taken to have: it throws, and is asked again.

@@ -10,7 +10,6 @@ export type Job = Readonly<{
   session: string
   request: string
   wanted: string
-  /** What the colleague wrote last when it was asked for; null: it could not be read. */
   quoted: Quoted | null
   shows: BriefShows
   state: JobState
@@ -55,3 +54,11 @@ export function jobStep({ state, given, told }: JobStep['next'], event: JobEvent
       return { next: { state: 'working', given: given + 1, told }, word: 'made', again: false }
   }
 }
+
+/** Whether something is made there that the person has not read: whoever answers from it could pass it on. Handed over once, or put away, it is theirs to have left there. */
+export const isUnreadIn = (jobs: readonly Job[], shows: BriefShows | null): boolean =>
+  shows !== null &&
+  jobs.some(
+    ({ state, given, shows: { workspace } }) =>
+      state !== 'over' && given === 0 && workspace === shows.workspace,
+  )

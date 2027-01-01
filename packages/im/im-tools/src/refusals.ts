@@ -44,6 +44,7 @@ const elsewhere = (exchange: Exchange): CallFailure =>
 const DRAFTS_ONLY: Readonly<Record<Extract<ImRefusal, { kind: 'drafts-only' }>['why'], string>> = {
   late: 'this was said while nobody was here to answer, so the user reads the answer first',
   outsiders: 'somebody from outside the company, or whom nobody knows, reads along',
+  made: 'something is being made for colleagues in the workspace you answer from, and the user has not read it yet',
   changed:
     'the user changed what they wrote down for this place after you were given it, so they read this first',
 }
@@ -107,6 +108,15 @@ export function refusalOf(reason: ImRefusal, session: string): CallFailure {
       return notClear(reason)
   }
 }
+
+/** What was made waits for nobody: it is handed over anew by whoever made it. */
+export const notGiven = (reason: ImRefusal, session: string): CallFailure =>
+  reason.kind === 'not-clear' && reason.why === 'taken-over'
+    ? closed(
+        `the user talks with ${withWhom(reason.exchange)} themselves now, so nobody takes it`,
+        'tell the user it is done and where it stands: they pass it on themselves, or hand the talk back and have you give it again',
+      )
+    : refusalOf(reason, session)
 
 function barredBy(
   { why, exchange }: Extract<ImRefusal, { kind: 'barred' }>,

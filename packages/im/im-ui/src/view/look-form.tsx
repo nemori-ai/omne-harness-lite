@@ -28,6 +28,7 @@ import {
   type Placed,
 } from '../model/looks.ts'
 import {
+  givenText,
   GIVES_UNSAID,
   LOOK_TERMS,
   lookText,
@@ -136,7 +137,7 @@ function LookDraft({
               <p>它会交回：</p>
               <ul className="im-gives">
                 {draft.action.gives.map(({ field, says }) => (
-                  <li key={field}>{says === '' ? field : `${field}：${says}`}</li>
+                  <li key={field}>{givenText(field, says)}</li>
                 ))}
               </ul>
             </div>

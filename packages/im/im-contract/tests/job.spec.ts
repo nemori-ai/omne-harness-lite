@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { jobStep, type JobEvent, type JobStep } from '../src/job.ts'
+import { isUnreadIn, jobStep, type Job, type JobEvent, type JobStep } from '../src/job.ts'
 
 const at = (state: JobStep['next']['state'], given = 0, told = false) => ({ state, given, told })
 const EVENTS: readonly JobEvent[] = ['opened', 'refused', 'going', 'rests', 'gone', 'gives']
@@ -65,4 +65,22 @@ it('whatever happens in whatever order, that nothing came is said at most once, 
     }
   }
   walks(at('opening'), 5, 0, 0)
+})
+
+it('what is made in a workspace is unread there until it was handed over or put away', () => {
+  const shows = { workspace: 'w', instance: 'i', place: '{}' }
+  const made = (next: JobStep['next'], workspace = 'w') =>
+    isUnreadIn([{ ...next, shows: { ...shows, workspace } } as Job], shows)
+  expect([made(at('opening')), made(at('working')), made(at('working', 0, true))]).toEqual([
+    true,
+    true,
+    true,
+  ])
+  expect([made(at('working', 1)), made(at('over')), made(at('working'), 'other')]).toEqual([
+    false,
+    false,
+    false,
+  ])
+  expect(isUnreadIn([], shows)).toBe(false)
+  expect(isUnreadIn([{ ...at('working'), shows } as Job], null)).toBe(false)
 })

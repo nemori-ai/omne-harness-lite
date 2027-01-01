@@ -153,6 +153,14 @@ export const LOOK_TERMS =
   '挑只查、不改东西的动作。它自己说「只查不改」不算数，由你认。同事问得出来的，就是它交回的那几样：想让人只看忙闲，就挑只交回几点被占的；会带出标题、地点的，别开。'
 export const GIVES_UNSAID =
   '它没写会交回什么。先在自己的对话里让助理用它查一次，看清楚交回来的每一样，再决定开不开。'
+const ANYTHING = '.*'
+/** One thing it may give back; where the service does not say what stands in it, that is said. */
+export const givenText = (field: string, says: string): string =>
+  field.endsWith(ANYTHING)
+    ? `${field.slice(0, -ANYTHING.length) || '整个结果'} 里别的什么都可能有，它没写`
+    : says === ''
+      ? field
+      : `${field}：${says}`
 const MISSING: Readonly<Record<Exclude<Missing['kind'], 'unfilled'>, string>> = {
   unnamed: '给它起个名字，例如「看忙闲」。',
   'long-name': '名字太长，四十个字以内。',

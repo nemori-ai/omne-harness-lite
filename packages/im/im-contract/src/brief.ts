@@ -18,7 +18,6 @@ export type Brief = Readonly<{
   version: number
 }>
 
-/** One for each group, and one for each colleague in private: the same key their exchanges are found by. */
 export const briefId = (account: string, whom: Target): string =>
   'group' in whom
     ? placeKey(account, { kind: 'group', id: whom.group }, '')
@@ -38,10 +37,10 @@ export const targetKey = (account: string, target: Target): string =>
 export const lookKey = ({ account, whom }: Pick<Brief, 'account' | 'whom'>, { id }: Look): string =>
   `${targetKey(account, whom)}/look/${id}`
 
-export type DraftsOnly = 'outsiders' | 'late'
+/** `made`: something is being made in the workspace that is shown, and the person has not read it. */
+export type DraftsOnly = 'outsiders' | 'late' | 'made'
 /** Why nothing may be said there without the person having seen it, whatever they allowed; null: nothing bars it. */
-export const draftsOnly = ({
-  outsiders,
-  onlyDrafts,
-}: Pick<Exchange, 'outsiders' | 'onlyDrafts'>): DraftsOnly | null =>
-  outsiders ? 'outsiders' : onlyDrafts ? 'late' : null
+export const draftsOnly = (
+  { outsiders, onlyDrafts }: Pick<Exchange, 'outsiders' | 'onlyDrafts'>,
+  isUnread: boolean,
+): DraftsOnly | null => (outsiders ? 'outsiders' : onlyDrafts ? 'late' : isUnread ? 'made' : null)

@@ -115,6 +115,8 @@ it(
         await letsReply(tree, me, group)
 
         // Opened, and not yet let: the person is asked with everything in it, and nothing is asked of the calendar.
+        // It gives more than it says it does, from the first time on.
+        agenda.faults.slips = true
         const thread = await slack.say('xiaoli', group, '<@U_IM> 王宁 1 月 5 号下午有空吗')
         const session = await answeringSession(me)
         const card = await pendingCard(tree, session, 'the look')

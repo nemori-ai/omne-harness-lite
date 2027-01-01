@@ -27,6 +27,15 @@ type Came = Readonly<{
   text: string
   files: readonly string[]
 }>
+const LOOKS_LEFT_OUT = 20
+const NEW = {
+  state: 'opening',
+  given: 0,
+  told: false,
+  due: null,
+  at: '',
+  revision: 0,
+} as const
 const COMING = { kind: 'colleague', addressed: true, brief: true } as const
 
 /** What came of a job goes in as a word of the talk: whoever answers has to have read it before they say more, and it arrives once. */
@@ -59,7 +68,6 @@ const shownOf = ({ job, exchange }: Readonly<{ job: Job; exchange: Exchange }>):
 })
 
 function createJobReads({ store }: Pick<Deps, 'store'>, briefOf: BriefOf) {
-  /** The talk that is answered here, and the note it is answered by. */
   async function covered(
     tenant: string,
     session: string,
@@ -74,7 +82,6 @@ function createJobReads({ store }: Pick<Deps, 'store'>, briefOf: BriefOf) {
       : done({ exchange, brief: brief.value })
   }
 
-  /** The job this conversation does, and the talk it is for. */
   async function doneBy(
     tenant: string,
     session: string,
@@ -120,6 +127,13 @@ export function createJobs(
       const exchange = word === null ? null : await store.exchange(tenant, job.exchange)
       if (exchange !== null && exchange.kind !== 'read') return job
       const now = exchange?.value ?? null
+      // While the person has the talk nobody can be told: it is looked at again once they may have handed it back.
+      if (now?.state === 'taken') {
+        await register.write(tenant, {
+          job: { ...job, due: later(clock.now(), LOOKS_LEFT_OUT * limits.jobMs) },
+        })
+        return job
+      }
       const unmade = {
         id: `job/${id}/unmade`,
         kind: 'unmade',
@@ -171,22 +185,13 @@ export function createJobs(
         const { exchange, brief } = found.value
         if (brief.shows === null) return refused({ kind: 'no-place' })
         const request = `im/job/${id}`
-        job = {
-          id,
-          exchange: exchange.id,
-          session: talks.named(tenant, request),
-          request,
-          wanted,
-          quoted,
-          shows: brief.shows,
-          state: 'opening',
-          given: 0,
-          told: false,
-          due: clock.now(),
-          at: clock.now(),
-          revision: 0,
-        }
-        const written = await register.write(tenant, { job })
+        const maker = { session: talks.named(tenant, request), request }
+        job = { ...NEW, id, ...maker, exchange: exchange.id, shows: brief.shows, wanted, quoted }
+        job = { ...job, due: clock.now(), at: clock.now() }
+        let written = await register.write(tenant, { job })
+        // Written again it is the same job: the first may have arrived.
+        if (written === 'unknown') written = await register.write(tenant, { job })
+        if (written === 'unknown') throw new Error('whether it is started is not known')
         if (written !== 'written' && written !== 'stale') return UNAVAILABLE
       }
       const now = job.state === 'opening' ? await opens(tenant, job) : job
@@ -197,9 +202,13 @@ export function createJobs(
       return found.kind === 'done' ? done(shownOf(found.value)) : found
     },
     async give(tenant, { id, session, text, files }: Given) {
+      let isLost = false
+      const lost = (): never => {
+        throw new Error('whether it was handed over is not known')
+      }
       for (let attempt = 0; attempt < register.attempts; attempt += 1) {
         const found = await doneBy(tenant, session)
-        if (found.kind !== 'done') return found
+        if (found.kind !== 'done') return isLost ? lost() : found
         const { job, exchange } = found.value
         const word = wordIn(
           exchange,
@@ -213,9 +222,11 @@ export function createJobs(
           job: { ...job, ...next, due: null },
         })
         if (answer === 'written' || answer === 'repeated') return done(shownOf(found.value))
-        if (answer !== 'stale') return UNAVAILABLE
+        // Once it may have arrived, only the same one written again tells: a new call would bring it twice.
+        isLost ||= answer === 'unknown'
+        if (answer === 'unavailable' && !isLost) return UNAVAILABLE
       }
-      return UNAVAILABLE
+      return isLost ? lost() : UNAVAILABLE
     },
     async working(tenant) {
       const read = await store.jobs(tenant)
@@ -235,7 +246,6 @@ export function createJobs(
       const is = await talks.rests(tenant, job.session).catch(() => 'unknown' as const)
       await steps(tenant, id, is === 'unknown' ? 'going' : is)
     },
-    /** Those whose conversation was put away are over. */
     async tidies(tenant: string): Promise<void> {
       const read = await store.jobs(tenant)
       for (const { id, session, state } of read.kind === 'read' ? read.value : []) {

@@ -32,7 +32,7 @@ import {
   type ImArguments,
   type ImCommandName,
 } from './protocol.ts'
-import { refusalOf } from './refusals.ts'
+import { notGiven, refusalOf } from './refusals.ts'
 import {
   describeGive,
   describeMessage,
@@ -78,7 +78,7 @@ const RELEASE: Readonly<Record<ImCommandName, ToolCommandRelease>> = {
 /** A conversation that answers colleagues in the name of the person has commands of its own, and none of those that reach anybody else. */
 const CONDITIONS: Partial<Readonly<Record<ImCommandName, readonly string[]>>> = {
   people: ['im-not-answering'],
-  send: ['im-not-answering'],
+  send: ['im-not-answering', 'im-not-working'],
   follow: ['im-asked'],
   reply: ['im-answering', 'im-may-reply'],
   propose: ['im-answering'],
@@ -147,9 +147,13 @@ async function run(
   { im, tenant, session, call }: Reached,
   args: Exclude<ImArguments, ArgumentsOf<'help' | 'ask'>>,
 ): Promise<Answer> {
-  const answered = <T>(outcome: ImOutcome<T>, text: (value: T) => string): Answer => {
+  const answered = <T>(
+    outcome: ImOutcome<T>,
+    text: (value: T) => string,
+    refusal = refusalOf,
+  ): Answer => {
     if (outcome.kind === 'done') return succeed(`done IM ${args.command}\n${text(outcome.value)}`)
-    return fail(outcome.kind === 'refused' ? refusalOf(outcome.reason, session) : AWAY)
+    return fail(outcome.kind === 'refused' ? refusal(outcome.reason, session) : AWAY)
   }
   const said = { id: call, session }
   const lost = () => null
@@ -178,7 +182,7 @@ async function run(
     case 'give': {
       const { text, files = [] } = args.params
       const given = await im.give(tenant, { ...said, text, files }).catch(lost)
-      return given === null ? fail(NOT_KNOWN_GIVEN) : answered(given, givenText)
+      return given === null ? fail(NOT_KNOWN_GIVEN) : answered(given, givenText, notGiven)
     }
     case 'read': {
       const { exchange, before = null } = args.params

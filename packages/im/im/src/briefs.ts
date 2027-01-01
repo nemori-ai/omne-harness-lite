@@ -1,6 +1,7 @@
 import {
   briefId,
   briefIdOf,
+  isUnreadIn,
   stepOf,
   type Brief,
   type Exchange,
@@ -27,6 +28,26 @@ export const uncoveredBy =
     const brief = await briefOf(tenant, exchange)
     if (brief.kind !== 'read') return 'unread'
     return brief.value === null ? 'stopped' : null
+  }
+
+/** Whether what is shown to those who answer there has something made for a colleague in it that the person has not read. */
+export const unreadBy =
+  ({ jobs }: Pick<Deps['store'], 'jobs'>, briefOf: BriefOf) =>
+  async (
+    tenant: string,
+    exchanges: readonly Exchange[],
+  ): Promise<StoreRead<readonly Exchange[]>> => {
+    const made = await jobs(tenant)
+    if (made.kind !== 'read') return made
+    if (!made.value.some(({ state, given }) => state !== 'over' && given === 0))
+      return { kind: 'read', value: [] }
+    const found: Exchange[] = []
+    for (const exchange of exchanges) {
+      const brief = await briefOf(tenant, exchange)
+      if (brief.kind !== 'read') return brief
+      if (isUnreadIn(made.value, brief.value?.shows ?? null)) found.push(exchange)
+    }
+    return { kind: 'read', value: found }
   }
 
 /** What the person wrote down about who is answered in their name. */

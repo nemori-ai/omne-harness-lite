@@ -45,11 +45,11 @@ describe('what the storage worker is handed', () => {
   // A database keeps the digest of each migration it went through, and does not open where one is another: what changed is a new migration.
   it('went through migrations that are never written again', () => {
     const { migrations } = imSqlMaterials()
-    expect(migrations.at(-1)?.id).toBe('im-4-jobs')
-    expect(migrations.slice(0, -1).map(({ id, checksum }) => [id, checksum])).toEqual([
+    expect(migrations.map(({ id, checksum }) => [id, checksum])).toEqual([
       ['im-1', '2086da284a70c9096e0d01920064cc2f6d1c890b6b3e485cb2d0ba223c50dc43'],
       ['im-2-cards', '0960d30650308b4768b652bdeccc13c9bd9f82dc21fb28a36484d00865abf7a6'],
       ['im-3-briefs', 'b6733a13eb23b0039e60d26a26bd26b0694d9bd894fc5ab75eda61a0ca5b55cc'],
+      ['im-4-jobs', 'aa81ffe5ce1e30423ea564df000c9f67fbf29c0b0896a820a1753da4a259fcbd'],
     ])
   })
 })

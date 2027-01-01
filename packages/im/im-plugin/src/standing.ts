@@ -57,6 +57,7 @@ export const workingSessions = (ctx: Context) =>
 const DRAFTS_ONLY: Readonly<Record<DraftsOnly, string>> = {
   outsiders:
     'somebody from outside the company, or whom nobody knows, reads along: the user reads every message first, so use IM propose',
+  made: 'something is being made for colleagues in the workspace you answer from, and the user has not read it yet: they read the answer first, so use IM propose',
   late: 'this was said while nobody was here to answer: the user reads the answer first, so use IM propose',
 }
 export const DRAFTS_NEED = 'im.drafts-only'
@@ -101,5 +102,9 @@ export const imConditions = {
   'im-not-answering': {
     when: [{ notListed: ANSWERING_NEED }],
     says: 'this conversation answers colleagues for the user, and reaches nobody else: answer with IM propose',
+  },
+  'im-not-working': {
+    when: [{ notListed: WORKING_NEED }],
+    says: 'this conversation makes something for a colleague, and reaches them with IM give alone: the user reads it first',
   },
 } as const

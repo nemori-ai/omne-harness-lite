@@ -136,6 +136,42 @@ describe('what it answers', () => {
     })
   })
 
+  it('leaves out of a page what cannot be read, tells of it, and cuts what people wrote too long', async () => {
+    const { made: given, answers } = code()
+    const wrong: string[] = []
+    const provider = guestProvider(given, 'the IM', says => void wrong.push(says))
+    const long = { ...WORD, id: 'm2', text: '长'.repeat(20_001) }
+    const bare = { ...WORD, id: 'm4', text: null, from: { ...WORD.from, name: null } }
+    answers.pull = { heard: [WORD, long, { ...WORD, id: 'm3', from: null }, bare], cursor: 'c2' }
+    const page = await provider.pull?.({ ...ACCESS, cursor: 'c1' })
+    expect(page?.cursor).toBe('c2')
+    expect(page?.heard.map(({ id }) => id)).toEqual(['m1', 'm2', 'm4'])
+    expect(page?.heard[1]?.text).toBe(`${'长'.repeat(20_000)}…[cut here]`)
+    expect(page?.heard[2]).toMatchObject({ text: '', from: { name: '' } })
+    expect(wrong).toEqual([expect.stringContaining('heard.2 is left out.from')])
+  })
+
+  it('is not taken where it gives no cursor: the next time it would begin anew, and lose what was said between', async () => {
+    const { made: given, answers } = code()
+    const wrong: string[] = []
+    const provider = guestProvider(given, 'the IM', says => void wrong.push(says))
+    answers.pull = { heard: [], cursor: null }
+    await expect(provider.pull?.({ ...ACCESS, cursor: 'c1' })).rejects.toThrow('cursor')
+    expect(wrong).toEqual([expect.stringContaining('what pull answered.cursor')])
+  })
+
+  it('finds the first of many, and no more than can be shown', async () => {
+    const { made: given, answers } = code()
+    const people = Array.from({ length: 300 }, (_, at) => ({
+      id: `u${String(at)}`,
+      name: 'x',
+      outside: false,
+    }))
+    answers.people = { kind: 'read', people, groups: [] }
+    const found = await made(given).people({ ...ACCESS, find: { group: 'g' } })
+    expect(found.kind === 'read' && found.people).toHaveLength(200)
+  })
+
   it.each([
     ['throws', new Error('boom')],
     ['says something else', { kind: 'sent' }],
