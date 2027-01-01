@@ -23,15 +23,9 @@ import { canonicalDigest } from '@omne-harness/tool'
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import { TOOL_GOVERNANCE_OWNER } from '../../entry/tool-permission-release.ts'
 import { recognised } from './release-asset-installation.ts'
-import { toolAssetPublication } from './tool-assets.ts'
 import { toolAssetItem, toolAssetTarget } from './tool-installation-assets.ts'
 import { toolOrganizationSourceItem } from './tool-installation-source.ts'
 import { withdrawDroppedTools } from './tool-withdrawal.ts'
-import {
-  reconcileToolSettings,
-  type GovernedToolSettings,
-  type ReleaseSettingsMaintenance,
-} from './tool-settings-rebase.ts'
 
 type TrustedRelease = Extract<ToolRelease, { kind: 'trusted' }>
 export type GovernanceService = GovernanceContributions<
@@ -47,7 +41,7 @@ type Options = Readonly<{
   service: GovernanceService
   assets: AssetsLocal
   organizationTargets: ReturnType<typeof createStandaloneSettingsOwner>
-  releaseSettings: ReleaseSettingsMaintenance
+  settleSettings(): Promise<unknown>
   warn(message: string): void
   /** True once the installation is to stop: no step after the current one is taken up. */
   halted?: (() => boolean) | undefined
@@ -193,7 +187,6 @@ type Prepared = Readonly<{
   kind: 'prepared'
   entry: Entry
   selectedTargets: GovernanceCollectionMember['selectedTargets']
-  settings: GovernedToolSettings | undefined
 }>
 
 type SourcePlan =
@@ -335,25 +328,6 @@ async function provisionSourceBatch(
   )
 }
 
-async function heldSettingsOf(input: Options): Promise<GovernedToolSettings[]> {
-  const items = [...(input.extraAssetItems ?? []), ...(input.optionalAssetItems ?? [])]
-  const found = await Promise.all(
-    items.map(async ({ assetRef, pinned, holding: { holdingRef, scopeRef } }) => {
-      const read = await input.assets.readHolding({ holdingRef, scopeRef })
-      return read.kind === 'holding' && read.holding.state === 'held'
-        ? [
-            {
-              name: pinned.identity.name,
-              assetRef,
-              target: { kind: 'asset' as const, holdingRef, scopeRef },
-            },
-          ]
-        : []
-    }),
-  )
-  return found.flat()
-}
-
 export async function installToolGovernance(input: Options): Promise<ToolInstallationResult> {
   const organization = organizationCodec.encode(input.principal.tenant.organization)
   if (!organization.ok) return { kind: 'unavailable', phase: 'identity' }
@@ -409,23 +383,12 @@ export async function installToolGovernance(input: Options): Promise<ToolInstall
       kind: 'prepared',
       entry,
       selectedTargets: asset.status === 'ready' && sourceReady ? [target] : [],
-      settings:
-        definition === undefined || asset.status === 'inactive'
-          ? undefined
-          : {
-              name: entry.asset.name,
-              assetRef: toolAssetPublication(entry).assetRef,
-              target,
-            },
     })
   }
   const members = await registerPrepared(input, prepared)
   if (halted()) return STOPPED
   if (typeof members === 'string')
     return { kind: 'unavailable', phase: 'contribute', reason: members }
-  const governed = prepared.flatMap(({ settings }) => (settings === undefined ? [] : [settings]))
-  const reconciliation = { ...input, tenantRef }
-  const settled = [...governed, ...(await heldSettingsOf(input))]
-  await Promise.all(settled.map(asset => reconcileToolSettings(reconciliation, asset)))
+  await input.settleSettings()
   return (input.adoptCollection ?? (tools => adoptMembers(input, tools)))(members)
 }

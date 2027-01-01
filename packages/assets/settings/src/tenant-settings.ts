@@ -3,22 +3,27 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { AssetTarget, SettingsChange, SettingsTarget } from './commands.ts'
 import { valueValidator } from './definition.ts'
 import { evaluateSettings, type SettingResolution } from './evaluation.ts'
-import type { SettingsFailure, SettingsReadPort, SettingsTargetView } from './ports.ts'
+import type {
+  SettingsFailure,
+  SettingsReadPort,
+  SettingsTargetView,
+  SettingsUnsettledReason,
+  SettingsUnsettledView,
+} from './ports.ts'
 import type { SettingsPreparedCommitResult } from './preparation.ts'
-import {
-  SettingsIdSchema,
-  type SettingExperiment,
-  type SettingItem,
-  type SettingPresence,
-  type SettingRetired,
-} from './schema.ts'
+import { SettingsIdSchema, type SettingItem, type SettingPresence } from './schema.ts'
+import type {
+  Editable,
+  OrdinaryFacts,
+  PermissionItemView,
+  Presence,
+  SettingJson,
+  SettingOwner,
+  SettingView,
+} from './setting-view.ts'
 
-export type SettingJson = z.infer<ReturnType<typeof z.json>>
 export type TenantSettingsAssetQuery = Readonly<{ category?: string; name: string }>
 export type TenantSettingsAssetRef = Readonly<{ category: string; name: string }>
-export type SettingOwner =
-  | Readonly<{ kind: 'asset'; category: string; name: string }>
-  | Readonly<{ kind: 'independent'; providerId: string; definitionId: string }>
 export type SettingOwnerQuery =
   | Readonly<{ kind: 'asset'; category?: string; name: string }>
   | Readonly<{ kind: 'independent'; providerId: string; definitionId: string }>
@@ -38,71 +43,6 @@ export const SettingInputSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('secret'), secret: z.string() }),
 ])
 export type SettingInput = z.infer<typeof SettingInputSchema>
-
-export type Presence = Readonly<{ kind: 'unset' }> | Readonly<{ kind: 'set'; value: SettingJson }>
-export type Editable =
-  | Readonly<{ kind: 'yes' }>
-  | Readonly<{ kind: 'no'; reason: 'locked' | 'not-a-source' | 'prohibited-above' }>
-export type SecretState = 'unset' | 'available' | 'revoked' | 'unreadable'
-export type PermissionChoice = Readonly<{
-  value: string
-  label: string
-  description: string
-  permitsOperation: boolean
-}>
-export type PermissionEffective =
-  | Readonly<{ kind: 'value'; value: string; source: 'default' | 'organization' | 'tenant' }>
-  | Readonly<{ kind: 'prohibited'; by: 'organization' | 'tenant' }>
-  | Readonly<{ kind: 'empty-bound' }>
-  | Readonly<{ kind: 'undeclared' }>
-export type PermissionItemView = Readonly<{
-  /** A permission row is presented by its permission, not by the stored setting item. */
-  title: string
-  purpose: string
-  appliesAt: string
-  choices: readonly PermissionChoice[]
-  default: string
-  own: string | null
-  /** The tenant's own picks for single targets of a targeted item. */
-  targets: readonly Readonly<{ target: string; pick: string }>[]
-  effective: PermissionEffective
-  bound: readonly string[] | null
-  editable: Editable
-}>
-export type SettingView = Readonly<{
-  owner: SettingOwner
-  item: string
-  revision: string
-  declaration: Readonly<{
-    title: string
-    purpose: string
-    appliesAt: string
-    clearEffect: string
-    group: Readonly<{ id: string; title: string; description: string }>
-  }>
-}> &
-  (
-    | Readonly<{
-        kind: 'ordinary'
-        valueSchema: SettingJson
-        default: Presence
-        own: Presence
-        effective: Readonly<{
-          value: Presence
-          source: 'default' | 'organization' | 'tenant' | null
-        }>
-        lockedBy: 'organization' | null
-        editable: Editable
-        enumLabels?: readonly Readonly<{ value: SettingJson; title: string; description: string }>[]
-        unit?: string
-        byPerson?: true
-        experiment?: SettingExperiment & Readonly<{ impact: string }>
-        retired?: SettingRetired
-      }>
-    | (Readonly<{ kind: 'permission' }> &
-        Omit<PermissionItemView, 'title' | 'purpose' | 'appliesAt'>)
-    | Readonly<{ kind: 'secret'; own: SecretState; official: SecretState; editable: Editable }>
-  )
 
 export type ReadRefusal =
   | Readonly<{ kind: 'denied' }>
@@ -174,6 +114,9 @@ export interface TenantSettingsPermissions {
   view(
     input: Readonly<{ tenant: TenantId; view: SettingsTargetView; itemId: string }>,
   ): Promise<PermissionItemView | 'unavailable'>
+  unsettled(
+    input: Readonly<{ view: SettingsTargetView; itemId: string }>,
+  ): PermissionItemView | undefined
   compose(
     input: Readonly<{ view: SettingsTargetView; itemId: string; pick: string; target?: string }>,
   ): Readonly<{ kind: 'value'; value: SettingJson }> | Readonly<{ kind: 'invalid' }>
@@ -205,6 +148,8 @@ export type TenantSettingsPorts<P> = Readonly<{
   catalog: TenantSettingsCatalog
   permissions: TenantSettingsPermissions
   writer: TenantSettingsWriter
+  /** Brings what is stored for an unsettled target onto its declaration of now, because a person asked. What no earlier declaration vouches for is given up, but for the gates: a gate means the same under each. */
+  settle(input: Readonly<{ tenant: TenantId; target: SettingsTarget }>): Promise<void>
 }>
 
 const LIST_LIMIT = 100
@@ -216,6 +161,7 @@ type Entry = Readonly<{
   view: SettingsTargetView
   item: SettingItem
   resolution: SettingResolution
+  unsettled?: SettingsUnsettledReason
 }>
 type Located = Readonly<{ kind: 'found'; entry: Entry }> | ReadRefusal
 
@@ -354,13 +300,11 @@ function editableOf(view: SettingsTargetView, resolution: SettingResolution): Ed
   return lockedOutside ? { kind: 'no', reason: 'locked' } : { kind: 'yes' }
 }
 
-function ordinaryViewOf(entry: Entry, head: ViewHead, declaration: ViewDeclaration): SettingView {
+function ordinaryFactsOf(entry: Entry): OrdinaryFacts {
   const { view, item, resolution } = entry
   const own = ownValueOf(view, item.id)
   const lockedBy = layerOf(view, resolution.lockedBy)
   return {
-    ...head,
-    declaration,
     kind: 'ordinary',
     valueSchema: item.valueSchema,
     default: presence(item.default),
@@ -418,7 +362,8 @@ function parseWrite(
   }
 }
 
-function ownerOf({ target, asset }: SettingsTargetView): SettingOwner | undefined {
+type CapturedView = SettingsTargetView | SettingsUnsettledView
+function ownerOf({ target, asset }: CapturedView): SettingOwner | undefined {
   switch (target.kind) {
     case 'asset':
       return asset === undefined
@@ -433,10 +378,10 @@ function ownerOf({ target, asset }: SettingsTargetView): SettingOwner | undefine
   }
 }
 
-type Owned = Readonly<{ owner: SettingOwner; view: SettingsTargetView }>
+type Owned = Readonly<{ owner: SettingOwner; view: CapturedView }>
 
 /** Every view with its owner; undefined when an asset target came without the name of its asset: a list that left it out would pass for whole. */
-function ownedViews(views: readonly SettingsTargetView[]): readonly Owned[] | undefined {
+function ownedViews(views: readonly CapturedView[]): readonly Owned[] | undefined {
   const owned: Owned[] = []
   for (const view of views) {
     const owner = ownerOf(view)
@@ -450,22 +395,73 @@ function ownedViews(views: readonly SettingsTargetView[]): readonly Owned[] | un
 const isTold = (view: SettingsTargetView, item: SettingItem): boolean =>
   item.presentation.retired === undefined || ownValueOf(view, item.id)?.kind === 'value'
 
+function unsettledEntries(owner: SettingOwner, captured: SettingsUnsettledView): Entry[] {
+  const { unsettled, state: _none, ...rest } = captured
+  const view: SettingsTargetView = { ...rest, state: unsettled.stored }
+  return view.definition.items
+    .filter(item => isTold(view, item))
+    .map(item => ({
+      owner,
+      view,
+      item,
+      resolution: {
+        itemId: item.id,
+        value: { kind: 'absent' },
+        source: null,
+        lockedBy: null,
+        suppressed: [],
+      },
+      unsettled: unsettled.reason,
+    }))
+}
+
+function settledEntries(owner: SettingOwner, view: SettingsTargetView): Entry[] | undefined {
+  const evaluated = evaluateSettings({ definition: view.definition, sources: view.state.sources })
+  if (evaluated.kind !== 'complete') return undefined
+  const found: Entry[] = []
+  for (const item of view.definition.items) {
+    const resolution = evaluated.entries.find(value => value.itemId === item.id)
+    if (resolution === undefined) return undefined
+    if (isTold(view, item)) found.push({ owner, view, item, resolution })
+  }
+  return found
+}
+
 function entriesOf(owned: readonly Owned[]): Entry[] | undefined {
   const found: Entry[] = []
   for (const { owner, view } of owned) {
-    const evaluated = evaluateSettings({ definition: view.definition, sources: view.state.sources })
-    if (evaluated.kind !== 'complete') return undefined
-    for (const item of view.definition.items) {
-      const resolution = evaluated.entries.find(value => value.itemId === item.id)
-      if (resolution === undefined) return undefined
-      if (isTold(view, item)) found.push({ owner, view, item, resolution })
-    }
+    const entries =
+      view.state === undefined ? unsettledEntries(owner, view) : settledEntries(owner, view)
+    if (entries === undefined) return undefined
+    found.push(...entries)
   }
   return found.sort((a, b) => {
     const left = JSON.stringify([...ownerKey(a.owner), a.item.id])
     const right = JSON.stringify([...ownerKey(b.owner), b.item.id])
     return left < right ? -1 : left > right ? 1 : 0
   })
+}
+
+function itemsSetIn({ state }: SettingsTargetView): string {
+  const set = new Set(state.sources.flatMap(({ values }) => values.map(({ itemId }) => itemId)))
+  return set.size === 0 ? '' : `（${[...set].join('、')}）`
+}
+
+function saidOf(reason: SettingsUnsettledReason, view: SettingsTargetView) {
+  const isOfAsset = view.target.kind === 'asset'
+  if (reason === 'definition_changed') {
+    const changed = isOfAsset ? '这份资产换过内容' : '这组设置更新过'
+    return {
+      reason: `${changed}，按以前那一版设过的值${itemsSetIn(view)}还没有接到现在这一版上，所以它的设置现在都不生效。`,
+      now: '系统会把还对得上的接过来，通常几秒就好。一直这样，就清除这一项：对得上的别的项留下，对不上的回到缺省，再重新设。',
+    }
+  }
+  return {
+    reason: `设过的值${itemsSetIn(view)}和现在这一版要求的样子对不上，所以这里的设置现在都不生效。`,
+    now: isOfAsset
+      ? '把这份资产换一版再发布，系统会重新接一次；还不行，就移除它再重新添加。'
+      : '请管理这台服务的人看服务日志。',
+  }
 }
 
 /** A permission row is presented by its permission: the title and purpose are the permission's. */
@@ -574,8 +570,60 @@ function ownerEntries(ports: CatalogPorts, tenant: TenantId, owner: SettingOwner
     : kindEntries(ports, tenant, owner.kind)
 }
 
+type Prepared =
+  | Readonly<{ kind: 'ready'; command: SettingsChange; pick: string | null }>
+  | Extract<WriteOutcome, { kind: 'invalid' | 'not-writable' }>
+function prepare(
+  permissions: TenantSettingsPermissions,
+  input: TenantSettingsWriteInput<unknown>,
+  action: 'set' | 'clear',
+  entry: Entry,
+  parsed: Parsed,
+): Prepared {
+  if (entry.item.sensitivity === 'secret') return { kind: 'not-writable', reason: 'not-a-source' }
+  const asked = { view: entry.view, itemId: entry.item.id }
+  const undeclared = isPermission(entry.item) && !permissions.declared(asked)
+  const sourceId = undeclared ? undefined : sourceFor(entry, action)
+  if (sourceId === undefined) return { kind: 'not-writable', reason: 'not-a-source' }
+  if (entry.resolution.lockedBy !== null && entry.resolution.lockedBy !== sourceId)
+    return { kind: 'not-writable', reason: 'locked' }
+  const planned = plan(permissions, entry, parsed)
+  if (planned.kind === 'invalid') return planned
+  const command: SettingsChange = {
+    protocol: 'settings/1',
+    requestId: parsed.operation,
+    operationId: parsed.operation,
+    target: structuredClone(entry.view.target) as SettingsTarget,
+    definitionRef: structuredClone(entry.view.definitionRef),
+    expectedRevision: Number(input.expectedRevision),
+    sourceId,
+    itemId: entry.item.id,
+    action: planned.action,
+  }
+  return { kind: 'ready', command, pick: planned.pick }
+}
+
+function unsettledRow(
+  permissions: TenantSettingsPermissions,
+  entry: Entry,
+  why: SettingsUnsettledReason,
+  head: ViewHead & Readonly<{ declaration: ViewDeclaration }>,
+): SettingView | undefined {
+  const { view, item } = entry
+  const said = { kind: 'unsettled' as const, ...saidOf(why, view) }
+  if (!isPermission(item)) {
+    const editable = { kind: 'no', reason: 'not-a-source' } as const
+    return { ...head, ...said, shown: { ...ordinaryFactsOf(entry), editable } }
+  }
+  const permission = permissions.unsettled({ view, itemId: item.id })
+  if (permission === undefined) return undefined
+  const { title, purpose, appliesAt, ...shown } = permission
+  const declaration = { ...head.declaration, title, purpose, appliesAt }
+  return { ...head, declaration, ...said, shown: { kind: 'permission', ...shown } }
+}
+
 export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSettings<P> {
-  const { principals, permissions, writer } = ports
+  const { principals, permissions, writer, settle } = ports
 
   async function admit(principal: P, tenant: TenantId, action: TenantSettingsAction) {
     try {
@@ -622,8 +670,10 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
         official: 'unreadable',
         editable: { kind: 'no', reason: 'not-a-source' },
       }
+    if (entry.unsettled !== undefined)
+      return unsettledRow(permissions, entry, entry.unsettled, { ...head, declaration })
     if (isPermission(item)) return permissionViewOf(tenant, entry, head, declaration)
-    return ordinaryViewOf(entry, head, declaration)
+    return { ...head, declaration, ...ordinaryFactsOf(entry) }
   }
 
   async function permissionViewOf(
@@ -635,38 +685,6 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
     const { view, item } = entry
     const permission = await permissions.view({ tenant, view, itemId: item.id })
     return permission === 'unavailable' ? undefined : permissionRow(head, declaration, permission)
-  }
-
-  type Prepared =
-    | Readonly<{ kind: 'ready'; command: SettingsChange; pick: string | null }>
-    | Extract<WriteOutcome, { kind: 'invalid' | 'not-writable' }>
-  function prepare(
-    input: TenantSettingsWriteInput<P>,
-    action: 'set' | 'clear',
-    entry: Entry,
-    parsed: Parsed,
-  ): Prepared {
-    if (entry.item.sensitivity === 'secret') return { kind: 'not-writable', reason: 'not-a-source' }
-    const asked = { view: entry.view, itemId: entry.item.id }
-    const undeclared = isPermission(entry.item) && !permissions.declared(asked)
-    const sourceId = undeclared ? undefined : sourceFor(entry, action)
-    if (sourceId === undefined) return { kind: 'not-writable', reason: 'not-a-source' }
-    if (entry.resolution.lockedBy !== null && entry.resolution.lockedBy !== sourceId)
-      return { kind: 'not-writable', reason: 'locked' }
-    const planned = plan(permissions, entry, parsed)
-    if (planned.kind === 'invalid') return planned
-    const command: SettingsChange = {
-      protocol: 'settings/1',
-      requestId: parsed.operation,
-      operationId: parsed.operation,
-      target: structuredClone(entry.view.target) as SettingsTarget,
-      definitionRef: structuredClone(entry.view.definitionRef),
-      expectedRevision: Number(input.expectedRevision),
-      sourceId,
-      itemId: entry.item.id,
-      action: planned.action,
-    }
-    return { kind: 'ready', command, pick: planned.pick }
   }
 
   function precheck(
@@ -703,7 +721,36 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
     const located = await locate(input.tenant, input.owner, parsed.item)
     if (located.kind !== 'found') return located
     const { entry } = located
-    const prepared = prepare(input, action, entry, parsed)
+    if (entry.unsettled === undefined) return writeTo(input, action, parsed, entry)
+    if (action === 'set' || revisionOf(entry.view) !== input.expectedRevision)
+      return { kind: 'conflict' }
+    return clearUnsettled(input, parsed, entry.view.target)
+  }
+
+  /** What was set can always be cleared: its target is settled first, and that may have given it up already. */
+  async function clearUnsettled(
+    input: TenantSettingsWriteInput<P>,
+    parsed: Parsed,
+    target: SettingsTarget,
+  ): Promise<WriteOutcome> {
+    await settle({ tenant: input.tenant, target }).catch(() => undefined)
+    const again = await locate(input.tenant, input.owner, parsed.item)
+    if (again.kind !== 'found') return again
+    const { entry } = again
+    if (entry.unsettled !== undefined) return { kind: 'unavailable' }
+    const expectedRevision = revisionOf(entry.view)
+    return ownValueOf(entry.view, entry.item.id) === undefined
+      ? { kind: 'written', revision: expectedRevision }
+      : writeTo({ ...input, expectedRevision }, 'clear', parsed, entry)
+  }
+
+  async function writeTo(
+    input: TenantSettingsWriteInput<P>,
+    action: 'set' | 'clear',
+    parsed: Parsed,
+    entry: Entry,
+  ): Promise<WriteOutcome> {
+    const prepared = prepare(permissions, input, action, entry, parsed)
     if (prepared.kind !== 'ready') return prepared
     const beforeWrite = precheck(input, entry, prepared.pick)
     try {

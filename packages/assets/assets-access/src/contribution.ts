@@ -85,7 +85,7 @@ function treeOf(value: SettingJson): JsonValue {
   }
 }
 
-function presenceOf(presence: Extract<SettingView, { kind: 'ordinary' }>['own']) {
+function presenceOf(presence: Of<'ordinary'>['own']) {
   return presence.kind === 'unset'
     ? ({ kind: 'unset' } as const)
     : ({ kind: 'set', value: treeOf(presence.value) } as const)
@@ -104,6 +104,60 @@ function ownerOf(owner: SettingView['owner']): WireView['owner'] {
   }
 }
 
+type Of<K extends SettingView['kind']> = Extract<SettingView, { kind: K }>
+type Facts<K extends 'ordinary' | 'permission'> = Extract<Of<'unsettled'>['shown'], { kind: K }>
+
+function ordinaryOf(view: Facts<'ordinary'>) {
+  return {
+    kind: 'ordinary' as const,
+    valueSchema: treeOf(view.valueSchema),
+    default: presenceOf(view.default),
+    own: presenceOf(view.own),
+    effective: { value: presenceOf(view.effective.value), source: view.effective.source },
+    lockedBy: view.lockedBy,
+    editable: view.editable,
+    ...(view.enumLabels === undefined
+      ? {}
+      : {
+          enumLabels: view.enumLabels.map(label => ({
+            value: treeOf(label.value),
+            title: label.title,
+            description: label.description,
+          })),
+        }),
+    ...(view.unit === undefined ? {} : { unit: view.unit }),
+    ...(view.experiment === undefined
+      ? {}
+      : {
+          experiment: {
+            consequence: view.experiment.consequence,
+            impact: view.experiment.impact,
+          },
+        }),
+    ...(view.retired === undefined ? {} : { retired: { ...view.retired } }),
+  }
+}
+
+function permissionOf(view: Facts<'permission'>) {
+  const facts = {
+    kind: 'permission' as const,
+    choices: view.choices.map(choice => ({
+      value: choice.value,
+      label: choice.label,
+      description: choice.description,
+      permitsOperation: choice.permitsOperation,
+    })),
+    default: view.default,
+    own: view.own,
+    targets: view.targets.map(({ target, pick }) => ({ target, pick })),
+    bound: view.bound,
+    editable: view.editable,
+  }
+  return view.effective.kind === 'undeclared'
+    ? { ...facts, effective: { kind: 'empty-bound' } as const, undeclared: true }
+    : { ...facts, effective: view.effective }
+}
+
 function viewOf(view: SettingView): WireView {
   const { group } = view.declaration
   const head = {
@@ -120,54 +174,9 @@ function viewOf(view: SettingView): WireView {
   }
   switch (view.kind) {
     case 'ordinary':
-      return {
-        ...head,
-        kind: 'ordinary',
-        valueSchema: treeOf(view.valueSchema),
-        default: presenceOf(view.default),
-        own: presenceOf(view.own),
-        effective: { value: presenceOf(view.effective.value), source: view.effective.source },
-        lockedBy: view.lockedBy,
-        editable: view.editable,
-        ...(view.enumLabels === undefined
-          ? {}
-          : {
-              enumLabels: view.enumLabels.map(label => ({
-                value: treeOf(label.value),
-                title: label.title,
-                description: label.description,
-              })),
-            }),
-        ...(view.unit === undefined ? {} : { unit: view.unit }),
-        ...(view.experiment === undefined
-          ? {}
-          : {
-              experiment: {
-                consequence: view.experiment.consequence,
-                impact: view.experiment.impact,
-              },
-            }),
-        ...(view.retired === undefined ? {} : { retired: { ...view.retired } }),
-      }
+      return { ...head, ...ordinaryOf(view) }
     case 'permission':
-      return {
-        ...head,
-        kind: 'permission',
-        choices: view.choices.map(choice => ({
-          value: choice.value,
-          label: choice.label,
-          description: choice.description,
-          permitsOperation: choice.permitsOperation,
-        })),
-        default: view.default,
-        own: view.own,
-        targets: view.targets.map(({ target, pick }) => ({ target, pick })),
-        ...(view.effective.kind === 'undeclared'
-          ? { effective: { kind: 'empty-bound' }, undeclared: true }
-          : { effective: view.effective }),
-        bound: view.bound,
-        editable: view.editable,
-      }
+      return { ...head, ...permissionOf(view) }
     case 'secret':
       return {
         ...head,
@@ -176,6 +185,13 @@ function viewOf(view: SettingView): WireView {
         official: view.official,
         editable: view.editable,
       }
+    case 'unsettled': {
+      const { shown, reason, now } = view
+      const unsettled = { reason, now }
+      return shown.kind === 'ordinary'
+        ? { ...head, ...ordinaryOf(shown), unsettled }
+        : { ...head, ...permissionOf(shown), unsettled }
+    }
   }
 }
 

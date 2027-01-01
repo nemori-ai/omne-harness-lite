@@ -150,7 +150,7 @@ function factsOf(ctx: Context, stamp: AdoptionStamp): EndpointFacts {
       const views =
         placed === undefined
           ? await service.items({ tenant, asset: { category: MCP_CATEGORY, name: endpoint } })
-          : await service.items({ tenant, independent: true })
+          : await service.rows({ tenant, independent: true })
       if (views === 'unknown') return 'unknown'
       const items = new Map<string, EndpointSettingRead>()
       for (const view of views) {
@@ -158,6 +158,7 @@ function factsOf(ctx: Context, stamp: AdoptionStamp): EndpointFacts {
           placed === undefined
             ? view.owner.kind === 'asset' && view.owner.name === endpoint
             : isSettingOfPlaced(view.owner, placed)
+        if (mine && view.kind === 'unsettled') return 'unknown'
         if (mine) for (const [item, read] of readOf(view)) items.set(item, read)
       }
       return items
@@ -172,7 +173,7 @@ function factsOf(ctx: Context, stamp: AdoptionStamp): EndpointFacts {
   }
 }
 
-type View = Exclude<Awaited<ReturnType<TenantAssetSettingsService['items']>>, 'unknown'>[number]
+type View = Exclude<Awaited<ReturnType<TenantAssetSettingsService['rows']>>, 'unknown'>[number]
 
 function readOf(view: View): readonly (readonly [string, EndpointSettingRead])[] {
   const { revision } = view

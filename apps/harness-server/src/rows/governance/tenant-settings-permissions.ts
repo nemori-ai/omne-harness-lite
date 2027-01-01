@@ -89,7 +89,7 @@ function presented(
 const permits = (value: string): boolean =>
   [...GATE_VALUES, ...STANDING_VALUES].some(each => each.id === value && each.permitsOperation)
 
-/** A permission row no declaration interprets now: worded by the definition the held version declares, with what the
+/** A permission row no declaration interprets now, or whose target is not settled: worded by the definition the held version declares, with what the
  * tenant picked and nothing in force. No layer outside is read for it. */
 function undeclaredView(view: SettingsTargetView, itemId: string): PermissionItemView | undefined {
   const item = view.definition.items.find(found => found.id === itemId)
@@ -306,6 +306,8 @@ export function createTenantSettingsPermissions(
         editable: prohibitedAbove ? { kind: 'no', reason: 'prohibited-above' } : { kind: 'yes' },
       }
     },
+
+    unsettled: ({ view, itemId }) => undeclaredView(view, itemId),
 
     compose({ view, itemId, pick, target }) {
       const found = mapped(view, itemId)

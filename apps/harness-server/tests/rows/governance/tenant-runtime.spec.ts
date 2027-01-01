@@ -59,7 +59,10 @@ import {
 import type { TargetSnapshot } from '../../../src/rows/governance/target-snapshot.ts'
 import { createTenantSettingsWrite } from '../../../src/rows/governance/tenant-settings-write.ts'
 import type { ReleaseSettingsRebaseDecision } from '../../../src/rows/governance/settings-rebase.ts'
-import { reconcileToolSettings } from '../../../src/rows/governance/tool-settings-rebase.ts'
+import {
+  previousDeclarations,
+  settleHeldSettings,
+} from '../../../src/rows/governance/settings-settling.ts'
 import {
   capabilityId,
   contractsFor,
@@ -411,6 +414,7 @@ it('settles an original Settings catalog hold after SQL restart before opening t
       const assembly = prepareTenantGovernanceWithSettings({ ...options, storage })
       return {
         ...assembly,
+        settings: { ...assembly.settings, settle: async () => {} },
         open() {
           openBusiness()
           return assembly.open()
@@ -1636,9 +1640,9 @@ describe('an upgrade that changed one gate of an official tool, over values stor
     const runtime = await assembly.open()
     if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
     cleanup.push(runtime.close)
-    expect(await assembly.readSettings(request([target]))).toEqual({
-      kind: 'rejected',
-      reason: 'definition_changed',
+    expect(await assembly.readSettings(request([target]))).toMatchObject({
+      completeness: 'complete',
+      views: [{ target, unsettled: { reason: 'definition_changed', stored: { revision: 2 } } }],
     })
     const write = createTenantSettingsWrite({
       scope: w.options.scope,
@@ -1647,6 +1651,7 @@ describe('an upgrade that changed one gate of an official tool, over values stor
       materials: w.options.materials,
       identity: w.options.identity,
       writer: w.principal,
+      capture: () => ({ excluded: [] }),
       release: () => w.release,
       epoch: async () => runtime.epoch,
     })
@@ -1761,7 +1766,7 @@ describe('an upgrade that changed one gate of an official tool, over values stor
     if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
     cleanup.push(runtime.close)
     expect(warnings).toEqual([
-      `tool installation left the settings of harness.tool.Shell in tenant ${w.options.scope.tenantRef} as stored: no version of harness.tool.Shell declares ${canonicalText(stored.definitionRef)}`,
+      `the stored settings of tool:Shell in tenant ${w.options.scope.tenantRef} are left as stored: nothing declares ${canonicalText(stored.definitionRef)}, which they were set under; a person can clear them`,
     ])
     expect(
       await assembly.assets.readHolding({
@@ -1769,10 +1774,11 @@ describe('an upgrade that changed one gate of an official tool, over values stor
         scopeRef: target.scopeRef,
       }),
     ).toMatchObject({ selected: { version: after.governance.declaration.reference.version } })
-    expect(await assembly.readSettings(request([target]))).toEqual({
-      kind: 'rejected',
-      reason: 'definition_changed',
+    expect(await assembly.readSettings(request([target]))).toMatchObject({
+      completeness: 'complete',
+      views: [{ target, unsettled: { reason: 'definition_changed', stored: { revision: 2 } } }],
     })
+    expect(await assembly.settings.layersOf(target)).toBe('unknown')
     expect(await changes()).toMatchObject({ changes: [{ revision: 1 }, { revision: 2 }] })
     const files = toolAssetTarget(
       w.release.manifest.entries.find(entry => entry.asset.name === 'Files')!,
@@ -1790,6 +1796,20 @@ describe('an upgrade that changed one gate of an official tool, over values stor
       limit: 100,
     })
     expect(catalog).toMatchObject({ kind: 'page', completeness: 'complete' })
+
+    // A person who asks gets it moved all the same, and what they decided of the gates is not loosened by it.
+    await assembly.settings.settle(target)
+    expect(await assembly.settings.layersOf(target)).toMatchObject({
+      sources: [
+        {
+          id: 'tenant',
+          values: [
+            { itemId: 'read', value: DENY },
+            { itemId: 'run', value: DENY },
+          ],
+        },
+      ],
+    })
   })
 })
 
@@ -1994,8 +2014,8 @@ it('preserves a nonempty Settings assignment across default tenant installation 
   const before = await assembly.readSettings(request)
   expect(before).not.toEqual(initial)
   if ('kind' in before) throw new Error(JSON.stringify(before))
-  expect(before.views[0]?.state.revision).toBe(1)
-  expect(before.views[0]?.state.sources).toContainEqual({
+  expect(before.views[0]?.state?.revision).toBe(1)
+  expect(before.views[0]?.state?.sources).toContainEqual({
     id: 'tenant',
     values: [
       {
@@ -2258,7 +2278,7 @@ const presentation = (title: string) => ({
   adoption: 'next-read' as const,
 })
 /** The settings a gadget version declares: the version is part of the definition, as for model providers. */
-function gadgetDefinition(version: string) {
+function gadgetDefinition(version: string, asText = false) {
   return SettingDefinitionsSchema.parse({
     providerId: 'test.gadget',
     definitionId: 'preferences',
@@ -2270,8 +2290,8 @@ function gadgetDefinition(version: string) {
         groupId: 'general',
         category: 'preference',
         presentation: presentation('Enabled'),
-        valueSchema: { type: 'boolean' },
-        default: { kind: 'value', value: false },
+        valueSchema: { type: asText ? 'string' : 'boolean' },
+        default: { kind: 'value', value: asText ? 'no' : false },
         merge: 'override',
         sensitivity: 'ordinary',
       },
@@ -2304,7 +2324,8 @@ const gadgetContract: BodyContract = {
   judge: () => ({ ok: true }),
   deriveDeclarations: () => ({ entries: [] }),
   references: () => [],
-  settings: (_body, context) => gadgetDefinition(context?.definition ?? 'unpinned'),
+  settings: (body, context) =>
+    gadgetDefinition(context?.definition ?? 'unpinned', JSON.stringify(body).includes('"as"')),
 }
 const GADGET = { kind: 'asset', category: 'gadget', name: 'one' } as const
 
@@ -2436,43 +2457,116 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
     materials: w.options.materials,
     identity: w.options.identity,
     writer: w.principal,
+    capture: () => ({ excluded: [] }),
     release: () => w.release,
     epoch: async () => runtime.epoch,
   })
   cleanup.push(write.close)
-  const settle = (assetRef: string, target: AssetTarget) =>
-    reconcileToolSettings(
-      {
-        releaseSettings: write,
-        assets,
-        tenantRef,
-        warn: message => {
-          throw new Error(message)
-        },
-      },
-      { name: 'one', assetRef, target },
-    )
-  const world = { face, item, publish, change, holding, set, clear, revision, settle }
+  const warnings: string[] = []
+  const settle = () =>
+    settleHeldSettings({
+      releaseSettings: write,
+      previous: previousDeclarations({
+        assets: async () => assets,
+        targets: { readTarget: async () => ({ kind: 'not_found' }) },
+      }),
+      tenantRef,
+      warn: message => warnings.push(message),
+    })
+  const rows = async () => {
+    const all = { ...item('enabled'), scope: { kind: 'asset' as const }, after: null, limit: 100 }
+    const listed = await face.list(all)
+    if (listed.kind !== 'listed') throw new Error(JSON.stringify(listed))
+    expect(listed.completeness).toBe('complete')
+    return listed.items
+  }
+  const world = {
+    face,
+    item,
+    publish,
+    change,
+    holding,
+    set,
+    clear,
+    revision,
+    settle,
+    rows,
+    warnings,
+  }
   await publish('gadget-publish-1', '{"v":1}')
   return world
 }
 type HeldGadget = Awaited<ReturnType<typeof heldGadget>>
 
 describe('the ordinary settings of an asset that no release governs (#1390)', () => {
-  it('a version that declares its settings anew takes over what the tenant stored, and until then no setting of the tenant is read', async () => {
-    const { face, item, publish, holding, set, settle } = await heldGadget()
+  it('a version that declares its settings anew takes over what the tenant stored; until then its own rows say so, and the others are listed', async () => {
+    const { face, item, publish, set, settle, rows, warnings } = await heldGadget()
+    const others = (await rows()).filter(
+      row => row.owner.kind === 'asset' && row.owner.name !== 'one',
+    )
+    expect(others.length).toBeGreaterThan(0)
     expect(await set('enabled', 'before', true)).toMatchObject({ kind: 'written' })
     await publish('gadget-publish-2', '{"v":2}')
-    const all = { ...item('enabled'), scope: { kind: 'asset' as const }, after: null, limit: 100 }
-    expect(await face.list(all)).toEqual({ kind: 'unavailable' })
-    const { assetRef, holdingRef, scopeRef } = await holding()
-    const target = { kind: 'asset' as const, holdingRef, scopeRef }
-    await settle(assetRef, target)
-    expect(await face.list(all)).toMatchObject({ kind: 'listed', completeness: 'complete' })
+    const listed = await rows()
+    expect(listed.filter(row => row.owner.kind === 'asset' && row.owner.name !== 'one')).toEqual(
+      others,
+    )
+    expect(listed.filter(({ kind }) => kind === 'unsettled').map(row => row.item)).toEqual([
+      'enabled',
+      'mode',
+    ])
+    expect(await face.describe(item('enabled'))).toMatchObject({
+      item: {
+        kind: 'unsettled',
+        reason: expect.stringContaining('enabled'),
+        shown: { kind: 'ordinary', own: { kind: 'set', value: true }, effective: { source: null } },
+      },
+    })
+    expect(await face.describe(item('mode'))).toMatchObject({
+      item: { kind: 'unsettled', shown: { kind: 'permission', effective: { kind: 'undeclared' } } },
+    })
+    expect(await set('enabled', 'while-unsettled', false)).toEqual({ kind: 'conflict' })
+    expect(await settle()).toBe(true)
+    expect((await rows()).filter(({ kind }) => kind === 'unsettled')).toEqual([])
     expect(await face.describe(item('enabled'))).toMatchObject({
       item: { effective: { value: { kind: 'set', value: true } } },
     })
-    await settle(assetRef, target)
+    expect(await settle()).toBe(true)
+    expect(warnings).toEqual([])
+  })
+
+  it('a disabled holding is settled as one that is enabled; what the new declaration does not take goes, and the warning names it without its value', async () => {
+    const { face, item, publish, set, change, settle, warnings } = await heldGadget()
+    await set('enabled', 'before', true)
+    await change('disable', { kind: 'setEnabled', enabled: false })
+    await publish('gadget-publish-2', '{"v":2}')
+    expect(await settle()).toBe(true)
+    expect(await face.describe(item('enabled'))).toMatchObject({
+      item: { own: { kind: 'set', value: true } },
+    })
+    await publish('gadget-publish-3', '{"as":"text"}')
+    expect(await settle()).toBe(true)
+    expect(await face.describe(item('enabled'))).toMatchObject({
+      item: { kind: 'ordinary', own: { kind: 'unset' } },
+    })
+    expect(warnings).toEqual([
+      expect.stringMatching(/gadget:one in tenant .* without what was set of enabled: /),
+    ])
+  })
+
+  it('what was set can be cleared while it is unsettled, and not on a revision that moved on', async () => {
+    const { face, item, publish, set, clear, revision } = await heldGadget()
+    await set('enabled', 'before', true)
+    await publish('gadget-publish-2', '{"v":2}')
+    const at = await revision('enabled')
+    expect(
+      await face.clear({ ...item('enabled'), operation: 'stale', expectedRevision: '0' }),
+    ).toEqual({ kind: 'conflict' })
+    expect(await revision('enabled')).toBe(at)
+    expect(await clear('enabled', 'clear-unsettled')).toMatchObject({ kind: 'written' })
+    expect(await face.describe(item('enabled'))).toMatchObject({
+      item: { kind: 'ordinary', own: { kind: 'unset' }, effective: { source: 'default' } },
+    })
   })
 
   it('lists them with the definition the held version stored, the list complete, the official tools beside them', async () => {

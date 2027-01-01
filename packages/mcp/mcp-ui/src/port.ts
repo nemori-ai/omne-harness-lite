@@ -24,6 +24,7 @@ export type McpRow = Readonly<{
     item: string
     revision: string
     undeclared?: boolean
+    unsettled?: object
   }>
   read: Readonly<{ kind: 'read' | 'reading' | 'failed' }>
   write: McpWrite

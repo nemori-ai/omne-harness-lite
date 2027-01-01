@@ -22,7 +22,7 @@ import {
   type ToolInstallationResult,
 } from './tool-installation.ts'
 import { RELEASED_CATEGORIES } from '../../assets/released-assets.ts'
-import { reconcileToolSettings } from './tool-settings-rebase.ts'
+import { previousDeclarations, settingsSettling } from './settings-settling.ts'
 import { releaseProviderItems, withdrawDroppedProviders } from './release-provider-installation.ts'
 import type { ReleaseProvider } from '../../assets/model-providers.ts'
 import type {
@@ -165,6 +165,35 @@ function holdingsOf(options: InstalledTenantOptions): TenantAssetsAccess {
   }
 }
 
+type Assembly = ReturnType<typeof prepareTenantGovernanceWithSettings>
+
+function settingsThrough(
+  options: Pick<InstalledTenantOptions, 'independentSettings'>,
+  {
+    assembly,
+    independentTargets,
+    held,
+  }: Readonly<{
+    assembly: Pick<Assembly, 'readSettings' | 'settings'>
+    independentTargets: ReturnType<typeof independentTargetsOf>
+    held: ReturnType<typeof settingsSettling>
+  }>,
+): Pick<TenantSettingsAccess, 'read' | 'layersOf' | 'settle'> {
+  return {
+    async read(request) {
+      await independentTargets.ensure(options.independentSettings())
+      const targets = await Promise.all(request.targets.map(independentTargets.current))
+      return assembly.readSettings({ ...request, targets })
+    },
+    async layersOf(target) {
+      if (target.kind === 'independent')
+        await independentTargets.ensure(options.independentSettings())
+      return assembly.settings.layersOf(await independentTargets.current(target))
+    },
+    settle: async target => held.settle(await independentTargets.current(target)),
+  }
+}
+
 export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) {
   const options = {
     ...input,
@@ -188,15 +217,6 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
     organizationId: organization.value,
     organizationTargets: options.organizationTargets,
     declare: options.declarePermission ?? (() => () => {}),
-    async settle(settings) {
-      const assets = await options.tenantAssets()
-      if (assets === undefined) throw new Error('the local assets of the tenant are unavailable')
-      const { tenantRef } = options.scope
-      await reconcileToolSettings(
-        { releaseSettings, assets, tenantRef, warn: options.warn },
-        settings,
-      )
-    },
     heldAt: named => heldTarget(options, named),
     warn: options.warn,
   })
@@ -231,7 +251,12 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
     holdings: bringingHoldings(options),
     warn: options.warn,
   })
-  const moved = () => void (capabilities.changed(), independentTargets.changed())
+  const held = settingsSettling({
+    releaseSettings,
+    previous: previousDeclarations({ assets: options.tenantAssets, targets: targetsOwner }),
+    tenantRef: options.scope.tenantRef,
+    warn: options.warn,
+  })
   const modeOf = claimedMode(options.unit, options.scope.tenantRef)
   async function installRelease(runtime: Created): Promise<string | undefined> {
     try {
@@ -248,7 +273,7 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
         service: runtime.service,
         assets,
         organizationTargets: options.organizationTargets,
-        releaseSettings,
+        settleSettings: held.pass,
         warn: options.warn,
         adoptCollection: tools =>
           capabilities.open({ epoch: runtime.epoch, service: runtime.service, tools }),
@@ -270,13 +295,18 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
       await targetsOwner.close()
       return runtime
     }
+    const moved = () => {
+      capabilities.changed()
+      independentTargets.changed()
+      if (mode === 'provider') held.changed()
+    }
     const unsubscribe = options.assetsChanged?.(moved) ?? (() => {})
     independentTargets.changed()
     const closeRuntime = runtime.close
     async function close() {
       unsubscribe()
       capabilities.close()
-      await capabilities.settled()
+      await Promise.all([capabilities.settled(), held.close()])
       const result = await closeRuntime()
       if (result.kind === 'closed') await targetsOwner.close()
       return result
@@ -296,20 +326,11 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
         }
   }
   let opening: ReturnType<typeof open> | undefined
-  const readSettings: TenantSettingsAccess['read'] = async request => {
-    await independentTargets.ensure(options.independentSettings())
-    const targets = await Promise.all(request.targets.map(independentTargets.current))
-    return assembly.readSettings({ ...request, targets })
-  }
-  const layersOf: TenantSettingsAccess['layersOf'] = async target => {
-    if (target.kind === 'independent')
-      await independentTargets.ensure(options.independentSettings())
-    return assembly.settings.layersOf(await independentTargets.current(target))
-  }
+  const through = settingsThrough(options, { assembly, independentTargets, held })
   return {
     ...assembly,
-    readSettings,
-    settings: { ...assembly.settings, read: readSettings, layersOf },
+    readSettings: through.read,
+    settings: { ...assembly.settings, ...through },
     assets: holdingsOf(options),
     open: () => (opening ??= open()),
   }

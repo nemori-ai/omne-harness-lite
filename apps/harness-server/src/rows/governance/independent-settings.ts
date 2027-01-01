@@ -7,10 +7,8 @@ import {
 } from '@omne-harness/settings'
 import type { createStandaloneSettingsOwner } from '@omne-harness/settings-local'
 import { canonicalDigest } from '@omne-harness/tool'
-import {
-  releaseRebaseAssignments,
-  type ReleaseSettingsMaintenance,
-} from './tool-settings-rebase.ts'
+import type { ReleaseSettingsMaintenance } from './settings-settling.ts'
+import { releaseRebaseAssignments, settingsDefinitionRef } from './tool-settings-rebase.ts'
 
 export const INDEPENDENT_SETTINGS_CONFIGURATION = {
   destination: 'harness.governance.independent-settings',
@@ -27,7 +25,7 @@ type Found = Extract<Awaited<ReturnType<Owner['readTarget']>>, { kind: 'found' }
 export type IndependentTargetsInput = Readonly<{
   owner: Owner
   tenantRef: string
-  releaseSettings: Pick<ReleaseSettingsMaintenance<SettingsTarget>, 'rebase'>
+  releaseSettings: Pick<ReleaseSettingsMaintenance, 'rebase'>
   holdings: Readonly<{
     of(asset: Readonly<{ category: string; name: string }>): Promise<string | undefined>
     isRemoved(holdingRef: string): Promise<boolean>
@@ -52,15 +50,6 @@ function assetOf(providerId: string): Readonly<{ category: string; name: string 
   return at <= 0 ? undefined : { category: providerId.slice(0, at), name: providerId.slice(at + 1) }
 }
 
-export function independentDefinitionRef(definition: SettingDefinitions) {
-  return {
-    providerId: definition.providerId,
-    definitionId: definition.definitionId,
-    version: definition.version,
-    digest: canonicalDigest(definition).slice('sha256:'.length),
-  }
-}
-
 function sourceLayout(tenantRef: string) {
   return [
     {
@@ -81,7 +70,7 @@ async function carryOver(
   before: SettingDefinitions,
 ): Promise<IndependentGroupState> {
   let lost: readonly string[] = []
-  const digest = independentDefinitionRef(before).digest
+  const digest = settingsDefinitionRef(before).digest
   const rebased = await releaseSettings.rebase(target, (stored, next) => {
     if (stored.definitionRef.digest !== digest) return undefined
     const assignments = releaseRebaseAssignments(before, stored.state, next)

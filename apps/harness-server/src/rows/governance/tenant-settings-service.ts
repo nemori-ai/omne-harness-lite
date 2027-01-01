@@ -238,6 +238,9 @@ export function createTenantSettingsFace(
         })
       },
     },
+    async settle({ tenant, target }) {
+      await (await settingsOf(options, tenant))?.settle(target)
+    },
   })
 }
 
@@ -304,6 +307,9 @@ export type AssetSettingsQuery =
   | Readonly<{ tenant: TenantId; asset: TenantSettingsAssetRef }>
   | Readonly<{ tenant: TenantId; independent: true }>
 
+export type SettledView = Exclude<SettingView, { kind: 'unsettled' }>
+const isSettled = (view: SettingView): view is SettledView => view.kind !== 'unsettled'
+
 /** @owner apps/harness-server/src/rows/governance */
 export abstract class TenantAssetSettingsService extends Service {
   static readonly provide = 'tenantAssetSettings'
@@ -311,6 +317,10 @@ export abstract class TenantAssetSettingsService extends Service {
     super(ctx, TenantAssetSettingsService.provide)
   }
   abstract readonly items: (
+    query: AssetSettingsQuery,
+    reading?: CatalogReading,
+  ) => Promise<readonly SettledView[] | 'unknown'>
+  abstract readonly rows: (
     query: AssetSettingsQuery,
     reading?: CatalogReading,
   ) => Promise<readonly SettingView[] | 'unknown'>
@@ -435,6 +445,7 @@ const ITEMS_PAGE = 100
 
 class TenantAssetSettingsImpl extends TenantAssetSettingsService {
   readonly items: TenantAssetSettingsService['items']
+  readonly rows: TenantAssetSettingsService['rows']
   readonly revision: TenantAssetSettingsService['revision']
   readonly declared: TenantAssetSettingsService['declared']
   readonly valuesOf: HoldingValues
@@ -448,7 +459,7 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
     declaredHolding: DeclaredHolding,
   ) {
     super(ctx)
-    this.items = async (query, reading) => {
+    this.rows = async (query, reading) => {
       const { tenant } = query
       const face = faceOver(reading)
       const scope =
@@ -472,6 +483,10 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
         after = page.next
       } while (after !== null)
       return found
+    }
+    this.items = async (query, reading) => {
+      const rows = await this.rows(query, reading)
+      return rows !== 'unknown' && rows.every(isSettled) ? rows : 'unknown'
     }
     this.revision = tenant => {
       const tenantRef = tenantRefOf(tenant)

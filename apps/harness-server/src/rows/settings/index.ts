@@ -238,7 +238,7 @@ export function tenantSecretPorts(
 
   async function custodyOfOne(tenant: TenantId, asset: Asset) {
     const settings = ctx.get(tenantAssetSettingsKey, false)
-    const items = readsItems(asset.category) ? await settings?.items({ tenant, asset }) : []
+    const items = readsItems(asset.category) ? await settings?.rows({ tenant, asset }) : []
     const declared = await settings?.declaredHolding(tenant, asset)
     if (items === undefined || items === 'unknown' || declared === 'unknown') return undefined
     const holdings = declared === undefined ? [] : boundThrough(declared)
@@ -253,7 +253,7 @@ export function tenantSecretPorts(
     const items = []
     for (const category of new Set(holdings.flatMap(({ ref }) => ref.asset.category ?? []))) {
       if (!readsItems(category)) continue
-      const found = await settings.items({ tenant, category }, reading)
+      const found = await settings.rows({ tenant, category }, reading)
       if (found === 'unknown') return undefined
       items.push(...found)
     }

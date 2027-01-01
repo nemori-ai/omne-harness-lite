@@ -949,6 +949,19 @@ describe('settings', () => {
     )
   })
 
+  it('one that is of an earlier version of the asset is listed as not in force, and is neither written nor cleared', async () => {
+    const { w, s } = configuring()
+    const item = { kind: 'unsettled', item: 'target', title: '地址', revision: '4' } as const
+    w.settings.items.set('note/docs', [item])
+    const why = 'what was set is of an earlier version of the asset and is not carried over yet'
+    expect(await s.text('settings', DOCS)).toContain(`target   not in force   ${why}`)
+    for (const change of [{ value: 'x' }, { clear: true }])
+      expect(
+        await s.failure('configure', { id: 'c9', ...DOCS, item: 'target', ...change }),
+      ).toContain(`target is not in force: ${why}`)
+    expect(w.settings.written).toEqual([])
+  })
+
   it('says of a secret only whether it is set, or that this is not known', async () => {
     const { w, s } = configuring()
     const row = (configured: 'yes' | 'no' | 'unknown') =>

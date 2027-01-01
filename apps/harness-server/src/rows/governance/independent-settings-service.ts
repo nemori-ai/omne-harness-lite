@@ -7,8 +7,9 @@ import type {
   SettingsTarget,
   SettingsViewRequest,
 } from '@omne-harness/settings'
-import { independentDefinitionRef, independentTarget } from './independent-settings.ts'
+import { independentTarget } from './independent-settings.ts'
 import type { TenantGovernanceHost } from './tenant-host.ts'
+import { settingsDefinitionRef } from './tool-settings-rebase.ts'
 import { setValuesIn, type SetLayers, type SetValues } from './tenant-settings-write.ts'
 
 export type IndependentBinding = Readonly<{
@@ -69,7 +70,7 @@ class TenantIndependentSettingsImpl extends TenantIndependentSettingsService {
       const target = independentTarget(definition, tenantRef)
       return {
         target,
-        definitionRef: independentDefinitionRef(definition),
+        definitionRef: settingsDefinitionRef(definition),
         request: {
           deploymentRef: options.deploymentRef,
           mode: 'management',

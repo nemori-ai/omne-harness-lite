@@ -101,6 +101,9 @@ describe('which lasting picks the tenant setting of a gate can take', () => {
     expect(await w.picks.writable(other)).toEqual({ allow: false, deny: false })
     expect(w.asked).toEqual([])
     expect(await world({ kind: 'unavailable' }).picks.writable(gate)).toBe('unavailable')
+    const unsettled = { kind: 'described', item: { kind: 'unsettled' } } as unknown as Described
+    expect(await world(unsettled).picks.writable(gate)).toBe('unavailable')
+    expect(await world(unsettled).picks.write(answer('allow'))).toBe('unavailable')
     const absent = createTenantPicks({
       declarations: () => declarations,
       settings: () => undefined,
@@ -335,6 +338,11 @@ describe('whether a target of a gate is prohibited by itself', () => {
     ['one of them is prohibited', picks('auto', 'deny'), true],
     ['the gate is not described', { kind: 'absent' } as never, false],
     ['the settings cannot be read', { kind: 'unavailable' } as never, 'unavailable'],
+    [
+      'what was set is of another declaration',
+      { kind: 'described', item: { kind: 'unsettled' } } as never,
+      'unavailable',
+    ],
   ] as const)('is answered where %s', async (_, described, expected) => {
     expect(await world(described).picks.deniesTarget(gate)).toBe(expected)
   })
