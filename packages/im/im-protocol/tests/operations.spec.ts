@@ -37,7 +37,7 @@ const exchange = {
 }
 
 describe('im/v1', () => {
-  it('has six operations of a login and one observation; making, taking over and handing back commit', () => {
+  it('has ten operations of a login and one observation; who is answered in their name only the person says', () => {
     expect([imProtocol.name, imProtocol.major]).toEqual(['im', 1])
     expect(
       Object.entries(operations).map(([name, { identity, effect }]) => [name, identity, effect]),
@@ -48,7 +48,13 @@ describe('im/v1', () => {
       ['read-exchange', 'login', 'read'],
       ['take-over', 'login', 'commit'],
       ['hand-back', 'login', 'commit'],
+      ['read-briefs', 'login', 'read'],
+      ['write-brief', 'login', 'commit'],
+      ['remove-brief', 'login', 'commit'],
+      ['find-whom', 'login', 'read'],
     ])
+    const byPerson = Object.entries(operations).filter(([, each]) => 'byPerson' in each)
+    expect(byPerson.map(([name]) => name)).toEqual(['write-brief', 'remove-brief'])
     expect(Object.keys(observations)).toEqual(['observe-im'])
   })
 

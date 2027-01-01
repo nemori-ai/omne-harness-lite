@@ -101,6 +101,7 @@ describe('a question of the person', () => {
     await answers(world, im, '我有', { place: GROUP, topic: 'own-1' })
     await answers(world, im, '不相干的一句', { place: GROUP, topic: 'other' })
     expect(world.textsTo('s').map(text => text.includes('我有'))).toEqual([true])
+    world.reads()
     await im.exchanges.finish(TENANT, id, 's')
     const second = await send(im, 's', '这周的呢？', group)
     expect(second.kind === 'done' && second.value.exchange.id).not.toBe(id)

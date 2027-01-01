@@ -13,15 +13,20 @@ describe('the IM declaration', () => {
       'people',
       'send',
       'follow',
+      'reply',
+      'propose',
+      'ask',
       'read',
       'done',
     ])
   })
 
-  it('may be let speak first to one person or group; going on is asked every time, whatever is set', () => {
+  it('may be let speak first to one person or group; going on and answering with a draft are asked every time, whatever is set', () => {
     expect(gates).toEqual([
       { id: 'start', title: '替你开口', default: 'ask', targeted: true, outside: true },
       { id: 'follow', title: '接着回', default: 'ask', ceiling: 'ask', outside: true },
+      { id: 'reply', title: '自己回', default: 'ask', targeted: true },
+      { id: 'draft', title: '起草', default: 'ask', ceiling: 'ask', outside: true },
       { id: 'look', title: '看 IM', default: 'auto' },
     ])
     const gateOf = Object.fromEntries(
@@ -36,16 +41,26 @@ describe('the IM declaration', () => {
       read: 'look',
       send: 'start',
       follow: 'follow',
+      reply: 'reply',
+      propose: 'draft',
+      ask: null,
       done: null,
     })
     const targeted = commands.flatMap(({ name, release }) => (release?.target ? [name] : []))
-    expect(targeted).toEqual(['send'])
+    expect(targeted).toEqual(['send', 'reply'])
   })
 
-  it('offers going on only where something goes on, and calls only looking read-only', () => {
+  it('gives a conversation that answers colleagues its own command and none that reaches anybody else, and calls only looking read-only', () => {
     expect(
       commands.flatMap(each => (each.conditions ? [[each.name, each.conditions]] : [])),
-    ).toEqual([['follow', ['im-asked']]])
+    ).toEqual([
+      ['people', ['im-not-answering']],
+      ['send', ['im-not-answering']],
+      ['follow', ['im-asked']],
+      ['reply', ['im-answering', 'im-may-reply']],
+      ['propose', ['im-answering']],
+      ['ask', ['im-answering']],
+    ])
     expect(commands.flatMap(({ name, readOnly }) => (readOnly === true ? [name] : []))).toEqual([
       'help',
       'people',
@@ -59,6 +74,10 @@ describe('the IM declaration', () => {
     ['send', { to: { person: 'U1', name: '小李' }, text: '在吗' }],
     ['send', { to: { person: 'U1' }, text: ' ' }],
     ['follow', { text: '在吗' }],
+    ['propose', { text: '在吗', exchange: 'e' }],
+    ['reply', { text: '在吗', exchange: 'e' }],
+    ['ask', { question: '能给吗', options: ['1', '2', '3', '4', '5'] }],
+    ['ask', { question: ' ' }],
     ['done', { exchange: 'e', why: 'x' }],
   ])('%s does not take %o', async (command, params) => {
     expect(await world().run(command, params)).toMatchObject({ failure: { kind: 'invalid' } })

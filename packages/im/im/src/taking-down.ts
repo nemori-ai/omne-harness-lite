@@ -61,16 +61,23 @@ const wordOf = (exchange: Exchange, account: string, heard: Heard, own = false):
   files: heard.files,
   at: heard.at,
 })
+/** Whose words they are, and whether they were said too long ago. */
+type From = Readonly<{ isThem: boolean; isLate: boolean }>
+const COLLEAGUE: From = { isThem: false, isLate: false }
+/** Words from long ago that nobody was given yet go with the new one: the person reads the answer to both. */
+const staysDraft = ({ onlyDrafts, given, heard: no }: Exchange, { kind }: Heard, own: boolean) =>
+  onlyDrafts && (own || kind !== 'said' || given < no)
 export const heardIn = (
   exchange: Exchange,
   account: string,
   heard: Heard,
-  own = false,
+  { isThem: own, isLate }: From = COLLEAGUE,
 ): WriteCommand => ({
   exchange: {
     ...exchange,
     heard: exchange.heard + 1,
     outsiders: exchange.outsiders || (!own && isOutside(heard.from.kind)),
+    onlyDrafts: staysDraft(exchange, heard, own) || (!own && isLate),
     lastAt: heard.at > exchange.lastAt ? heard.at : exchange.lastAt,
   },
   word: wordOf(exchange, account, heard, own),
@@ -94,25 +101,43 @@ function told(
   }
 }
 
+/** Kept with its words until the person picks it, and told to them. */
+function keptFor(
+  exchange: Exchange,
+  on: Readonly<{ use: AccountInUse; heard: Heard }>,
+): WriteCommand {
+  const { home } = exchange
+  const next: Exchange = {
+    ...exchange,
+    state: 'stopped',
+    why: 'late',
+    home: home?.kind === 'reply' ? home : { kind: 'reply', session: null },
+    noted: false,
+  }
+  const from = { isThem: false, isLate: true }
+  return { ...told('late', exchange, on), ...heardIn(next, on.use.account, on.heard, from) }
+}
+
 export function commandOf(
   dispatch: Exclude<Dispatch, { kind: 'ignore' | 'binding' | 'card' | 'change' }>,
   exchange: Exchange,
   heard: Heard,
-  { use, isThem }: Readonly<{ use: AccountInUse; isThem: boolean }>,
+  { use, ...from }: Readonly<{ use: AccountInUse }> & From,
 ): WriteCommand | null {
   if (dispatch.kind === 'tell')
     return told(dispatch.what === 'late' ? 'late' : 'somebody-looks-for-you', exchange, {
       use,
       heard,
     })
-  if (dispatch.kind === 'open') return heardIn(exchange, use.account, heard)
+  if (dispatch.kind === 'kept') return keptFor(exchange, { use, heard })
+  if (dispatch.kind === 'open') return heardIn(exchange, use.account, heard, from)
   const { step } = dispatch
   const next = step.kind === 'to' ? step.next : exchange
   // Who hands it back by naming the assistant says in the same breath what it is to do.
-  if (isThem && next.state === 'talking') return heardIn(next, use.account, heard, true)
+  if (from.isThem && next.state === 'talking') return heardIn(next, use.account, heard, from)
   if (step.along.tells !== null) return told(step.along.tells, exchange, { use, heard })
   if (step.along.word === 'drop' && step.kind === 'stays') return null
-  return step.along.word === 'drop' ? { exchange: next } : heardIn(next, use.account, heard, isThem)
+  return step.along.word === 'drop' ? { exchange: next } : heardIn(next, use.account, heard, from)
 }
 
 /** An exchange that ends or stops lets go of the words it kept; what nobody answered goes to the person first. */

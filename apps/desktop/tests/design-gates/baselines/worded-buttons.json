@@ -121,6 +121,15 @@
     "packages/im/im-ui/src/view/account-list.tsx | 接上 ${…}": {
       "primary": 1
     },
+    "packages/im/im-ui/src/view/brief-form.tsx | 知道了，照我的/保存": {
+      "commit": 1
+    },
+    "packages/im/im-ui/src/view/brief-form.tsx | 取消": {
+      "commit": 1
+    },
+    "packages/im/im-ui/src/view/brief-list.tsx | 写一份代答说明": {
+      "primary": 1
+    },
     "packages/im/im-ui/src/view/exchange-list.tsx | 更早的": {
       "choice": 2
     },

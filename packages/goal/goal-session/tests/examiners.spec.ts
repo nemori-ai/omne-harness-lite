@@ -276,6 +276,19 @@ describe('a batch handed to a session that examines', () => {
     expect(w.checked).toEqual([inDrb('drb_1'), inDrb('drb_1'), inDrb('drb_2')])
   })
 
+  it('is sealed where the session of the goal is, and one that is not is not used again for it', async () => {
+    const w = examiners()
+    const first = idsOf().session
+    const sealed = { ...inDrb('drb_1'), sealed: true } as const
+    w.state.work = workingIn(sealed)
+    await w.examining.hand(TENANT, batchOf())
+    w.state.works.set(first, workingIn(inDrb('drb_1')))
+    const NEXT = 'examine/1/1/call-3'
+    const next = await w.examining.hand(TENANT, batchOf({ request: NEXT, examiner: first }))
+    expect(next).toEqual({ kind: 'handed', examiner: idsOf(NEXT).session })
+    expect(w.made.map(([, input]) => input['place'])).toEqual([sealed, sealed])
+  })
+
   it('a kept examining session that was made without a mark the session of the goal carries now is not used again: the batch goes into a new one', async () => {
     const w = examiners()
     const first = idsOf().session

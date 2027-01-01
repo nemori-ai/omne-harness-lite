@@ -1,12 +1,16 @@
 import { createAccounts } from './accounts.ts'
 import { createAsking } from './asking.ts'
+import { briefReader, createBriefs } from './briefs.ts'
 import type { Deps } from './deps.ts'
+import { createDrafts } from './drafts.ts'
 import { createExchanges } from './exchanges.ts'
 import { createFates } from './fates.ts'
 import { createGiving } from './giving.ts'
 import { createHearing } from './hearing.ts'
+import { createOpening } from './opening.ts'
 import { createRegister, later } from './register.ts'
 import type { AccountNote, Owed } from './records.ts'
+import { createTelling } from './telling.ts'
 import { createSending } from './sending.ts'
 
 /** The register of one deployment, for every tenant. */
@@ -14,12 +18,15 @@ export function createIm(deps: Deps) {
   const register = createRegister(deps)
   const accounts = createAccounts(deps)
   const hearing = createHearing(deps, register)
-  const giving = createGiving(deps, register, hearing)
+  const opening = createOpening(deps, register, hearing, briefReader(deps.store))
+  const drafts = createDrafts(deps, register)
+  const giving = createGiving(deps, register, hearing, opening, drafts)
   const fates = createFates(deps, register)
   const asking = createAsking(deps, register, accounts, hearing, fates)
   const sending = createSending(deps, register, accounts, hearing, fates, asking)
-  const exchanges = createExchanges(deps, register, accounts, sending)
-  const { store, clock, limits, notices } = deps
+  const exchanges = createExchanges(deps, register, accounts, sending, hearing)
+  const { store, clock, limits } = deps
+  const tells = createTelling(deps, accounts)
 
   /** Does what a tenant is due for, and nothing else is looked at. Answers when to look again: null, not until something is written. */
   async function reconcile(tenant: string): Promise<string | null> {
@@ -28,16 +35,14 @@ export function createIm(deps: Deps) {
     const { exchanges: due, sendings, notices: owed, next } = owing.value
     for (const id of due) await giving.looksAfter(tenant, id)
     for (const id of sendings) await sending.looksAfter(tenant, id)
-    const settled: string[] = []
-    for (const one of owed)
-      if ((await notices.tell(tenant, one).catch(() => 'unknown' as const)) === 'settled')
-        settled.push(one.id)
+    const settled = await tells(tenant, owed)
     if (settled.length > 0) await register.write(tenant, { settled })
     return due.length + sendings.length > 0 || settled.length < owed.length ? clock.now() : next
   }
 
   return {
     exchanges,
+    briefs: createBriefs(deps, hearing),
     hearing,
     accounts,
     reconcile,
@@ -45,13 +50,22 @@ export function createIm(deps: Deps) {
     noteOf: (tenant: string, account: string) => store.account(tenant, account),
     notes: (tenant: string, id: string, note: Partial<AccountNote>, owes: readonly Owed[] = []) =>
       register.write(tenant, { account: { id, note }, owes }),
-    tidies: (tenant: string) => store.forgets(tenant, later(clock.now(), -limits.keptMs)),
+    async tidies(tenant: string): Promise<void> {
+      await store.forgets(tenant, later(clock.now(), -limits.keptMs))
+      const answering = await store.answering(tenant)
+      for (const session of answering.kind === 'read' ? answering.value : []) {
+        const stands = await deps.talks.stands(tenant, session).catch(() => null)
+        if (stands?.kind === 'read' && stands.value === 'archived')
+          await opening.isGone(tenant, session)
+      }
+    },
   }
 }
 export type Im = ReturnType<typeof createIm>
 export type { Used, UsedAccounts } from './accounts.ts'
 export type { Deps, ImLimits } from './deps.ts'
-export { NotTaken, type HeardOn, type Hearing } from './hearing.ts'
+export type { HeardOn, Hearing } from './hearing.ts'
+export { NotTaken } from './heeding.ts'
 export type * from './ports.ts'
 export type * from './person.ts'
 export type * from './command.ts'
