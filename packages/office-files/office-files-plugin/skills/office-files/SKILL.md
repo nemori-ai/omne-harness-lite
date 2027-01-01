@@ -15,7 +15,7 @@ Answer these three from what you have. Ask the user only what the material does 
 | Will a program go on counting with it? | Then one fact stands in one cell, nothing is merged or hidden, and a number is typed in one place only. A sheet that is printed and signed may be merged |
 | Is there a form that has to be kept? | An official document or a contract follows its rules, and an organization with a template gets its template |
 
-Then write down every point of the material that the file has to hold, each with its condition, its dates and who said it: "Fang thinks the weather did it" is not "the weather did it". Work from this list.
+Then write a list of what the material holds that the reader acts on: each date, amount, limit, duty and name, with its condition and who said it. "Fang thinks the weather did it" is not "the weather did it". Few words on a page is a matter of wording; it is never a reason to lose one of these. What does not fit goes into the notes, a table or a second file.
 
 What the user says now takes priority over the organization's template, and the template over this page. In somebody else's file you follow the looks it has; do not redesign it. What you add has the same parts in the same places as its neighbours.
 
@@ -66,7 +66,11 @@ Ask the user first in two cases: the file is signed, and any change makes the si
 
 1. In a workbook whose formulas or numbers changed, `Office recalc` with `base`.
 2. `Office render`, and look. It says what it measured and what it found in the file; the picture shows the rest. Put right what is wrong and look once more. Two rounds are enough; when a round made it worse, go back to the version before. Nothing wrong: stop.
-3. Read the finished file with `Files open` and go down your list. A point is missing or has changed: put it right.
+3. Hold the file against your list. This names each of the words that stands nowhere in it:
+
+       node <directory of this skill>/scripts/office.mjs check <file> "3月5日" "1,200元" "两人签字"
+
+   Put in what is missing. What you leave out on purpose, say in your reply.
 4. `Files publish` with `base`, the original, and `meant`, the places you were to change; `全部内容` stands for all cells and words, as when you fill in a template. What else changed comes back as a list: put it back, or name it if it was meant too. A formula or chart that still points at the old place has to be corrected, and a macro put back: naming those does not help. For a file made from nothing, `base` is `none`.
 5. In your reply say what you did not read, count or look at, and what the user should know: a total now over its limit, a figure that was wrong before you came.
 
