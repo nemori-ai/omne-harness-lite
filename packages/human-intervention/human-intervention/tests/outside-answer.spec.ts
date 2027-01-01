@@ -4,6 +4,7 @@ import {
   QuestionSchema,
   SubmitReplySchema,
   decideReply,
+  mayAnswerOutside,
   type Card,
   type Reply,
 } from '../src/index.ts'
@@ -166,4 +167,11 @@ it('takes the mark as true or not at all, and where an answer came from with a p
     expect(QuestionSchema.safeParse({ ...KINDS[kind], ...SAYS }).success).toBe(false)
   for (const from of [{ kind: 'outside' }, { kind: 'outside', platform: '' }, { kind: 'app' }])
     expect(() => plan(cardOf('question', true), REPLIES[0]!, { from })).toThrow()
+})
+
+it('takes no form from outside, whatever the card is', () => {
+  const { question } = cardOf('question', true)
+  const form = { kind: 'form', fields: [], secretFields: [], remember: false } as const
+  expect(mayAnswerOutside(question, form)).toBe(false)
+  expect(mayAnswerOutside(question, { kind: 'decline' })).toBe(true)
 })

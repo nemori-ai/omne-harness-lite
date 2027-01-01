@@ -29,6 +29,13 @@ describe('a card that waits', () => {
     expect(world.state.said).toEqual([])
   })
 
+  it('that comes later is put too, beside one that waits already', async () => {
+    const world = await asked()
+    await world.waits(cardOf({ card: 'c2', words: '第二件' }))
+    await world.changed()
+    expect([...world.messages.values()].map(({ text }) => text)).toEqual([cardOf().words, '第二件'])
+  })
+
   it('is answered with the words of whoever hangs a reply on it', async () => {
     const world = await asked()
     const reply = heard('改到周五', { quotes: 'D1:1' })
