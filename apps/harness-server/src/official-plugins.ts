@@ -1,6 +1,7 @@
 import { goalDeclares } from '@omne-harness/goal-plugin/declares'
 import { guardianDeclares } from '@omne-harness/guardian-plugin/declares'
 import { imDeclares } from '@omne-harness/im-plugin/declares'
+import { officeDeclares } from '@omne-harness/office-files-plugin/declares'
 import { longRunDeclares } from '@omne-harness/long-run-plugin/declares'
 import type { OfficialDeclares } from '@omne-harness/plugin-official/cordis'
 import type { SettingName } from '@omne-harness/session-contract'
@@ -27,6 +28,11 @@ export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
   'general-purpose': { config: {} },
   coding: { config: {} },
   'deep-research': { config: {} },
+  'office-files': {
+    config: {},
+    declares: officeDeclares,
+    rules: [{ id: 'office-files', effect: 'allow', tool: 'Office' }],
+  },
   work: { config: {} },
   goal: {
     config: {

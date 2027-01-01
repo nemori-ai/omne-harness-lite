@@ -1,5 +1,11 @@
 import type { ObjectOf } from './excluded-paths.ts'
-import { isListPosition, outsideReads, pageLimit, searchAsked } from './file-search/ask.ts'
+import {
+  isListPosition,
+  outsideReads,
+  pageLimit,
+  searchAsked,
+  type SearchBounds,
+} from './file-search/ask.ts'
 import { descriptorDirectory, entryNames, unreadOf } from './file-search/descriptor-directory.ts'
 import { byBytes, childPath } from './file-search/names.ts'
 import { createSkips } from './file-search/skips.ts'
@@ -107,6 +113,7 @@ export type FileTreeEnvironment = Readonly<{
   scope: FilesScope
   pathStyle: PathStyle
   objectOf: ObjectOf
+  textOf?: SearchBounds['textOf']
   limits: HostFilesLimits
   guard: NameGuard
   changes: FileChanges

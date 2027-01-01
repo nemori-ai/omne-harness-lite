@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { GoalDraft } from '@omne-harness/goal-contract'
+import { askingNobody } from '../asking-nobody.ts'
 import { writeFiles } from '../examine/checks.ts'
 import { prepareKeychain } from '../examine/keychain.ts'
 import { PANEL_MODELS, type Version } from '../version.ts'
@@ -350,6 +351,8 @@ async function openWorldStage(input: {
     labBin,
     'serve',
     '--stop-on-stdin-close',
+    '--distribution',
+    askingNobody(directory),
     '--readiness-timeout-ms',
     '120000',
     '--examiner-model',

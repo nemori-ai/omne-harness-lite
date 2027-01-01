@@ -7,6 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { ActStep } from '@omne-harness/computer-contract'
 import { lookOn, type Exposure } from '@omne-harness/computer-testbed/outside'
 import { expect } from 'vitest'
+import { nameInFront } from './in-front.ts'
 import { endStarted, keyOf, mayTry } from './real-apps.ts'
 import { realDesktop } from './real-desktop.ts'
 import { trialProgram } from './trial-program.ts'
@@ -75,6 +76,13 @@ export async function agentIn(desktop: Real, scope: string, app: string, file?: 
   return { ...inWindow(opened.window.window), opened, inWindow }
 }
 
+/** What its keys are called, one way up to macOS 14 and another from 15 on, in the languages these were tried in. */
+export const CALCULATOR = {
+  clear: 'All Clear|Clear|clear|all clear|全部清除|清除',
+  add: 'Add|加|\\+',
+  times: 'Multiply|乘|×',
+  equals: 'Equals|等于|=',
+} as const
 /** macOS 15 and 26 end whatever they carry for anybody but the person, and bring no window up for what opens beside it; macOS
  * 27 does both. */
 const isNewer = Number.parseInt(release(), 10) >= 27
@@ -170,19 +178,16 @@ export type Typed = Readonly<{
   /** Of what else on this machine took the front meanwhile, how often: what was being written then is not counted. */
   others: Readonly<Record<string, number>>
 }>
-const asks = (...args: string[]) =>
-  execFileSync('/usr/bin/lsappinfo', args, { encoding: 'utf8' }).trim()
-const inFront = () => asks('info', '-only', 'name', asks('front'))
 /** Opened by the person, it comes to the front as it starts, however long that takes, and they go elsewhere then. */
 export async function openedAndLeft(name: string, app: string) {
   execFileSync('/usr/bin/open', ['-g', app])
-  await expect.poll(inFront, { timeout: 20_000 }).toContain(name)
+  await expect.poll(nameInFront, { timeout: 20_000 }).toContain(name)
   execFileSync('/usr/bin/open', ['-a', 'Finder'])
-  await expect.poll(inFront, { timeout: 5_000 }).toContain('Finder')
+  await expect.poll(nameInFront, { timeout: 5_000 }).toContain('Finder')
 }
 /** A person is always at something. Where all was closed nobody is in front, and whatever is opened comes there. */
 async function isAtSomething() {
-  if (!inFront().includes('loginwindow')) return
+  if (!nameInFront().includes('loginwindow')) return
   execFileSync('/usr/bin/open', ['-a', 'Finder'])
   await sleep(1_000)
 }

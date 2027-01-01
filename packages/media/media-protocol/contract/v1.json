@@ -3,11 +3,12 @@
     "1": "sha256:1f42c623564cf38a98a2fd49b951191f8adcd2c0fb0411a4a3e15b578ec4612a",
     "2": "sha256:bc4bc9d2f5a6dcb6ad35e014a026622a985e8c7aca361562f119fdb4388924a7",
     "3": "sha256:403cc767024ac4e39daf1158f45f2cbb0fb491ebbe829f96f34a36433c41508a",
-    "4": "sha256:19d88ac931206aeaf4657e1821078e416790e2164968dd6fd5436d700d68a4e0"
+    "4": "sha256:19d88ac931206aeaf4657e1821078e416790e2164968dd6fd5436d700d68a4e0",
+    "5": "sha256:84986a47f9d25e4ddea019de3a44f5f5f373eb871c5dd502764c337fbb3afdaf"
   },
   "major": 1,
   "name": "media",
-  "revision": 4,
+  "revision": 5,
   "rules": {
     "observations": {
       "observe-media": {
@@ -925,10 +926,14 @@
                                     "optional": true,
                                     "rule": {
                                       "kind": "literal",
+                                      "later": {
+                                        "too-large": 5
+                                      },
                                       "values": [
                                         "encrypted",
                                         "damaged",
-                                        "no-text"
+                                        "no-text",
+                                        "too-large"
                                       ]
                                     },
                                     "since": 2
@@ -1403,10 +1408,14 @@
                                     "optional": true,
                                     "rule": {
                                       "kind": "literal",
+                                      "later": {
+                                        "too-large": 5
+                                      },
                                       "values": [
                                         "encrypted",
                                         "damaged",
-                                        "no-text"
+                                        "no-text",
+                                        "too-large"
                                       ]
                                     },
                                     "since": 2

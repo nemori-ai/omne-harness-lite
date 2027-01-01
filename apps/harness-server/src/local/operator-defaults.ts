@@ -491,6 +491,9 @@ export const LOCAL_PROGRAM_LIMITS = Object.freeze({
   sourceBytes: 65_536,
 })
 
+/** The files that are compared with what they were made from before they are handed over. */
+export const COMPARED_FILES = { extensions: ['xlsx', 'xlsm', 'docx', 'docm', 'pptx', 'pptm'] }
+
 function toolRecords(combinationVersion: string, decoder: VideoDecoder | null) {
   return {
     combinationVersion,
@@ -541,6 +544,7 @@ function toolRecords(combinationVersion: string, decoder: VideoDecoder | null) {
     observersPerCall: 4,
     observerQueueFrames: 16,
     observerResidenceMs: 5000,
+    comparedFiles: COMPARED_FILES,
   }
 }
 

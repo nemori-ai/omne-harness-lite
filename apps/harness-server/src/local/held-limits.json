@@ -452,6 +452,15 @@
       "guard": "`apps/harness-server/tests/rows/workspace/tool-changes.spec.ts#names the call itself, and says that something is missing, once it was asked long enough whose the scope is`"
     },
     {
+      "file": "apps/harness-server/src/rows/tool-runtime/config.ts",
+      "field": "toolRuntimeConfigSchema.comparedFiles.concurrent",
+      "holds": "正拿一份要交付的文件和它的底本比的名额，一个名额占着两份字节与一条线程",
+      "taken": "比之前 `packages/tool/tool-host-local/src/file-comparers.ts#running += 1`",
+      "returned": "比出来、抛出、到时、撤下或调用取消都在 finally 里还 `packages/tool/tool-host-local/src/file-comparers.ts#leave()`；有人在等就直接交给下一个",
+      "whenFull": "等 `waitMs`，仍没有名额就照常交付，回执写明没有比成（`packages/tool/tool-host-local/src/file-comparers.ts#too many files are compared at this moment`）",
+      "guard": "`packages/tool/tool-host-local/tests/file-comparers.spec.ts#gives the turn and the comparer back when it throws`"
+    },
+    {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "toolRecords.observersPerCall",
       "holds": "一个工具调用的观察订阅",

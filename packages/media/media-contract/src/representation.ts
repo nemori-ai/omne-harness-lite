@@ -1,6 +1,7 @@
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { EngineAccess } from './engine.ts'
+import type { InPlace } from './in-place.ts'
 import type {
   ContentReference,
   Custody,
@@ -74,4 +75,5 @@ export interface Media {
   readonly variants: Variants
   readonly reads: Reads
   readonly representations: Representations
+  readonly inPlace: InPlace
 }

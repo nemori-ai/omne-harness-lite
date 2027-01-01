@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { canvasProtocol } from '@omne-harness/canvas-protocol'
 import { drbProtocol } from '@omne-harness/drb-protocol'
@@ -8,7 +7,7 @@ import { mediaProtocol } from '@omne-harness/media-protocol'
 import { notificationProtocol } from '@omne-harness/notification-protocol'
 import { createClient, type ClientOf } from '@omne-harness/sdk/core'
 import { userMessageId } from '@omne-harness/session-protocol'
-import { distributionPath } from '../../r9/support.ts'
+import { releaseAskingNobody } from '../../r9/support.ts'
 import { until, type Placed } from '../../support/lab-placement.ts'
 import { uploadAsset } from '../../support/plugin-packages.ts'
 import {
@@ -161,7 +160,7 @@ export async function startTranscribeDouble(): Promise<TranscribeDouble> {
 }
 
 export function labDistribution(drbRetryMs: number): Record<string, unknown> {
-  const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as {
+  const bundled = releaseAskingNobody() as {
     rows: readonly Readonly<{ id: string; config?: Record<string, unknown> }>[]
   }
   const rows = bundled.rows.map(row => {

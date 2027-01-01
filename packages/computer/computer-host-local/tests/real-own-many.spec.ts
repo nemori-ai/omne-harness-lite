@@ -279,8 +279,9 @@ describe('agents at once', { skip: !MAY_ADD_A_SCREEN }, () => {
       first: { ends: string }
       rest: unknown
     }
-    // The system may take seconds to bring it, long after it was asked to: until then the person is elsewhere.
-    const came = got.seen.went.find(line => line.startsWith(`${desk!.name} `))
+    // The system may take seconds to bring it, long after it was asked to: until then the person is elsewhere. Before that it
+    // may have come forward by itself, and was sent back at once.
+    const came = got.seen.went.findLast(line => line.startsWith(`${desk!.name} `))
     expect(came, 'it came before the person').toBeDefined()
     const cameAt = got.seen.began + Number(came!.split(' ').at(-1)) / 1_000
     const keys = got.heard.filter(({ kind, window }) => kind === 'key' && window === 'part-a')

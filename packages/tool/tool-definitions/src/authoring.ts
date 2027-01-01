@@ -12,12 +12,23 @@ export {
   type CardWaits,
 } from './hand-over-card.ts'
 export { contextPort, type ContextPort } from './context-port.ts'
-export type { BoundFacility, DeviceAuthorEnvironment } from './environment.ts'
+export type {
+  BoundFacility,
+  DeviceAuthorEnvironment,
+  FilesAuthorEnvironment,
+} from './environment.ts'
+export { wholeFile } from './files-compare.ts'
+export { fileFailure, namedPath, type FileAsk } from './files-failures.ts'
+export { pathSaid, placedFiles, workingDirectoryOf } from './files-paths.ts'
+export { storeFailure } from './media-failures.ts'
 export {
+  blocksResult,
   imageBudgetFields,
   imageBudgetOf,
   limitField,
   pictureResult,
+  productBlock,
+  textBlock,
   type PictureAnswer,
 } from './pictures.ts'
 export {
