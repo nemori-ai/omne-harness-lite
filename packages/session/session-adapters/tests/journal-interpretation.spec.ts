@@ -25,10 +25,8 @@ import {
 import type { JsonValue, SessionDomainLookup } from '@omne-harness/sql-contract'
 import { SessionDomainLookupService } from '@omne-harness/sql-contract/cordis'
 import { EXECUTION_RECORD_HANDLERS } from '@omne-harness/session-storage-sql/participants'
-import {
-  createSessionJournalInterpretationPlugin,
-  DEFAULT_JOURNAL_INTERPRETATION_RETRY,
-} from '../src/cordis/journal-interpretation.ts'
+import { DEFAULT_INTERPRETATION_RETRY } from '../src/cordis/interpretation-retry.ts'
+import { createSessionJournalInterpretationPlugin } from '../src/cordis/journal-interpretation.ts'
 import { ok, operation, scene, submitInput } from './fixtures/common-journal.ts'
 import { cordisScene, handed, nextRun, sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
 import {
@@ -726,7 +724,7 @@ describe('the backoff of the event queue and its one retry per execution (#1216 
     expect(() =>
       createSessionJournalInterpretationPlugin<string>({ coordinator: async () => succeed('c') }),
     ).not.toThrow()
-    expect(DEFAULT_JOURNAL_INTERPRETATION_RETRY).toEqual({
+    expect(DEFAULT_INTERPRETATION_RETRY).toEqual({
       initialMs: 50,
       multiplier: 2,
       maxMs: 5000,

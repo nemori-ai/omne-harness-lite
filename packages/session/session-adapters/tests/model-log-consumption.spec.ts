@@ -3,7 +3,7 @@ import {
   type ReadExecutionStatus,
 } from '../src/cordis/execution-status.ts'
 import { Context, Service } from '@deepseek-ai/cordis'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   decodeActionId,
   decodeInputId,
@@ -27,7 +27,11 @@ import {
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { WorkSnapshot } from '@omne-harness/session-contract'
-import type { SessionFaces, SessionTransactionPort } from '@omne-harness/session-contract'
+import type {
+  SessionFaces,
+  SessionFailure,
+  SessionTransactionPort,
+} from '@omne-harness/session-contract'
 import { memoryOtherAccess } from '@omne-harness/session-contract/testing'
 import {
   SessionService,
@@ -562,6 +566,8 @@ describe('a call that left the work snapshot', () => {
 
 describe('trigger: the event of the Journal plugin wakes the consumption', () => {
   const settle = () => new Promise<void>(resolve => setTimeout(resolve, 50))
+  /** Past the first waits of a retry. */
+  const quiet = () => new Promise<void>(resolve => setTimeout(resolve, 400))
   const published = (f: Awaited<ReturnType<typeof assembled>>, s: ModelScene) =>
     f.ctx.parallel(
       'session-adapters/agent-published',
@@ -639,6 +645,53 @@ describe('trigger: the event of the Journal plugin wakes the consumption', () =>
     expect(f.commits).toHaveLength(1)
     expect(await progressOf(s)).toMatchObject({ through: '1', execution: s.execution })
     expect(warned()).toEqual([])
+  })
+
+  const refusedOnce = (s: ModelScene, failure: SessionFailure) => {
+    let refuse = true
+    return async (input: Parameters<SessionTransactionPort<string>['commitEntries']>[0]) => {
+      if (!refuse) return s.backend.transactions.commitEntries(input)
+      refuse = false
+      return fail(failure)
+    }
+  }
+
+  it('a commit that answers unavailable is made again after a backoff, with no later event, and once', async () => {
+    const s = await modelScene('trigger-retried')
+    const commitEntries = refusedOnce(s, {
+      kind: 'unavailable',
+      owner: 'session-storage',
+      diagnostic: 'rolled back',
+    })
+    const f = await assembled(s, { commitEntries })
+    await receive(s, s.result, 'trigger-retried')
+    await published(f, s)
+    await vi.waitFor(async () => expect(await progressOf(s)).toMatchObject({ through: '1' }), {
+      timeout: 5000,
+    })
+    await quiet()
+    expect(f.commits).toHaveLength(2)
+    expect(f.commits[1]?.observation).toEqual(f.commits[0]?.observation)
+  })
+
+  it('a commit that is refused for good is sent once', async () => {
+    const s = await modelScene('trigger-refused-for-good')
+    const commitEntries = refusedOnce(s, { kind: 'denied', action: 'commitEntries' })
+    const f = await assembled(s, { commitEntries })
+    await receive(s, s.result, 'trigger-refused-for-good')
+    await published(f, s)
+    await quiet()
+    expect(f.commits).toHaveLength(1)
+    expect(await progressOf(s)).toBeUndefined()
+  })
+
+  it('an execution whose records are settled is asked about once: there is nothing to wait for', async () => {
+    const s = await modelScene('trigger-settled')
+    const load = async () => fail({ kind: 'terminal' as const })
+    const f = await assembled(s, { load })
+    await published(f, s)
+    await quiet()
+    expect(f.reads.load).toBe(1)
   })
 
   it('a stopped plugin does not consume after the event', async () => {
