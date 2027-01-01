@@ -221,9 +221,9 @@ function failure(value: unknown): Read<LoopFailure> {
   const named = judgeEvidence(value['cause'])
   if (!('ok' in named)) return fail('the cause of the failure is not evidence')
   const common = { diagnostic, at: at.ok, cause: named.ok }
-  if (value['kind'] === 'extension-stop') {
+  if (value['kind'] === 'extension-stop' || value['kind'] === 'request-rejected') {
     const read = fields(value, ['kind', 'diagnostic', 'at', 'cause'], 'the failure')
-    return 'ok' in read ? succeed({ kind: 'extension-stop', ...common }) : read
+    return 'ok' in read ? succeed({ kind: value['kind'], ...common }) : read
   }
   if (value['kind'] === 'guard') {
     const read = fields(value, ['kind', 'limit', 'diagnostic', 'at', 'cause'], 'the failure')

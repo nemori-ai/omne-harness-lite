@@ -929,6 +929,11 @@ export class LoopDrive<P, B extends ContentBlock> {
     }
   }
 
+  unprepared(failure: Failure): Step | Promise<Step> {
+    if (failure.kind !== 'invalid' || this.stopped !== null) return this.unless(failure)
+    return this.stop({ kind: 'request-rejected', diagnostic: diagnosticOf(failure) })
+  }
+
   halt(
     category: NodeCategory,
     diagnostic: string,
@@ -965,4 +970,6 @@ export class LoopDrive<P, B extends ContentBlock> {
 type NodeFailure = Extract<LoopFailure, { kind: 'node-failed' }>
 type NodeCategory = NodeFailure['category']
 type Guard = Extract<LoopFailure, { kind: 'guard' }>
-type Unstamped = Aside | Omit<NodeFailure, 'at' | 'cause'> | Omit<Guard, 'at' | 'cause'>
+type Rejected = Extract<LoopFailure, { kind: 'request-rejected' }>
+type Own<F> = F extends LoopFailure ? Omit<F, 'at' | 'cause'> : never
+type Unstamped = Aside | Own<NodeFailure | Guard | Rejected>

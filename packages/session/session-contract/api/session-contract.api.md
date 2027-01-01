@@ -5511,8 +5511,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:38e483842328644376205100769f4da36af182dbbbc5ff32891926984ccc7612";
-export declare const SESSION_RELEASE_DIGEST = "sha256:38e483842328644376205100769f4da36af182dbbbc5ff32891926984ccc7612";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:669f0496e37908b0d17b0246155953277aa7621f8f8337a2449af1c932b5cf48";
+export declare const SESSION_RELEASE_DIGEST = "sha256:669f0496e37908b0d17b0246155953277aa7621f8f8337a2449af1c932b5cf48";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -7080,6 +7080,9 @@ export type RunFailure = Readonly<{
     failureKind: string;
     diagnostic?: string;
 }> | Readonly<{
+    kind: 'request-rejected';
+    diagnostic?: string;
+}> | Readonly<{
     kind: 'model-refused';
     failure: string;
 }> | Readonly<{
@@ -7096,7 +7099,7 @@ export type RunFailure = Readonly<{
     interruptions: number;
     traced: string | null;
 }> | Readonly<{
-    kind: 'request-rejected' | 'compaction-invalid' | 'compaction-failed' | 'message-rejected' | 'extension-stop' | 'guard';
+    kind: 'compaction-invalid' | 'compaction-failed' | 'message-rejected' | 'extension-stop' | 'guard';
 }>;
 export type RunStanding = Readonly<Record<string, unknown>>;
 export type RunCallRecord = Readonly<{

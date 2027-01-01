@@ -108,6 +108,58 @@ describe('the reason a node fault leaves (Agent SPEC 215, #2399)', () => {
   })
 })
 
+describe('a request Model can make nothing of (#2873 N4-14)', () => {
+  const ORPHAN = {
+    kind: 'invalid',
+    field: '/messages/1/blocks/0',
+    reason: 'orphan-tool-call',
+  } as const
+
+  it('ends the Run as a rejected request, and the end holds what Model said', async () => {
+    const w = await openLoop(worlds, talker, {
+      model: () => ({ parts: [replyText('said', 'said')], reason: 'stop' }),
+      tool: () => ({ content: [] }),
+      measure: () => ORPHAN,
+    })
+    const landed = appendedTo(w)
+    await w.createSession('loop-request-rejected')
+    await w.accept('in-1', 'say something')
+    await w.until(async () => (await w.lastOutcome()) === 'failed')
+    const diagnostic = 'field meter./messages/1/blocks/0: orphan-tool-call'
+    expect(landed.filter(entry => entry.kind === 'finished')).toMatchObject([
+      { outcome: { kind: 'fail', failure: { kind: 'request-rejected', diagnostic } } },
+    ])
+    expect(w.modelCalls).toHaveLength(0)
+    await w.until(() => w.endedRuns().length > 0)
+    const [run] = w.endedRuns()
+    if (run === undefined) throw new Error('the Run did not end')
+    expect((await w.runEnd(run.run))?.failure).toEqual({ kind: 'request-rejected', diagnostic })
+    const ended = w.warnings.filter(line => line.startsWith('agent run ended with a failure'))
+    expect(ended).toHaveLength(1)
+    expect(ended[0]).toContain(`failure=request-rejected diagnostic=${diagnostic}`)
+  })
+
+  it('waits for a Model that cannot measure now, and sends the request once it can', async () => {
+    let away = 2
+    const w = await openLoop(worlds, talker, {
+      model: () => ({ parts: [replyText('said', 'said')], reason: 'stop' }),
+      tool: () => ({ content: [] }),
+      measure: () =>
+        away-- > 0 ? { kind: 'unavailable', dependency: 'meter', diagnostic: 'loading' } : 1,
+    })
+    await w.createSession('loop-request-later')
+    await w.accept('in-1', 'say something')
+    await w.until(async () => {
+      if (w.clock.pending().length > 0)
+        w.clock.advanceTo(new Date(Date.parse(w.clock.now()) + 1_000).toISOString())
+      return (await w.lastOutcome()) !== null
+    })
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(away).toBeLessThan(0)
+    expect(w.modelCalls).toHaveLength(1)
+  })
+})
+
 describe('a cancel that takes effect after a node fault (Agent SPEC 169, 178)', () => {
   it('ends the execution cancelled, not failed: an effective cancel comes before the fault', async () => {
     let faulted = false

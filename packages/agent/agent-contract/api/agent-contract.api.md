@@ -3790,6 +3790,8 @@ export type LoopFailure = Readonly<{
     failureKind: Failure['kind'];
     node?: string;
 }> | Readonly<{
+    kind: 'request-rejected';
+}> | Readonly<{
     kind: 'extension-stop';
 }> | Readonly<{
     kind: 'guard';

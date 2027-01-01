@@ -669,6 +669,11 @@ export function loopRunFailureOf(loop: LoopExecution['loop']): RunFailure | null
         ...(fault?.throttled === true ? { throttled: true as const } : {}),
       }
     }
+    case 'request-rejected':
+      return {
+        kind: failure.kind,
+        ...(failure.diagnostic === '' ? {} : { diagnostic: failure.diagnostic }),
+      }
     case 'cannot-fit':
       return { kind: failure.kind, reason: failure.reason }
     case 'model-refused':

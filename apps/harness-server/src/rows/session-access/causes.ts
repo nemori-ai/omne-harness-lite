@@ -24,7 +24,7 @@ function textAt(value: JsonValue | undefined, ...path: readonly string[]): strin
   return found?.kind === 'string' ? found.value : undefined
 }
 
-const DIAGNOSED: ReadonlySet<string> = new Set(['no-reply', 'node-failed'])
+const DIAGNOSED: ReadonlySet<string> = new Set(['no-reply', 'node-failed', 'request-rejected'])
 
 function faultOf(failure: JsonValue): RunFailureFault | null {
   const cause = textAt(failure, 'cause')

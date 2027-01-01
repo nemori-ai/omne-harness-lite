@@ -592,9 +592,15 @@ describe('a failure of the rules or the meter of a supplier keeps its kind', () 
     invalid: {
       kind: 'invalid',
       field: `${step}./messages/1/blocks/0`,
-      reason: 'unsupported-format',
+      reason: 'refused-by-model',
+      model: failures.invalid,
     },
-    unsupported: { kind: 'invalid', field: `${step}.image`, reason: 'unsupported-format' },
+    unsupported: {
+      kind: 'invalid',
+      field: `${step}.image`,
+      reason: 'refused-by-model',
+      model: failures.unsupported,
+    },
     denied: { kind: 'denied', action: 'assemble' },
     unavailable: { kind: 'unavailable', owner: step },
   })
