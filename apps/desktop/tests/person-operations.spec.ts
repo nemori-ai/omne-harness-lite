@@ -25,7 +25,9 @@ const FOR_A_PERSON = [
   'drbs/v2/use',
   'human-intervention/v3/submit-form',
   'human-intervention/v3/submit-reply',
+  'identity/v1/begin-account-binding',
   'identity/v1/delegate-login',
+  'identity/v1/remove-account-binding',
   'session/v2/select-resource',
 ]
 const LIMITS = {

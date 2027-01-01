@@ -410,6 +410,41 @@ declare const line: {
                 };
             };
         };
+        readonly rules: {
+            readonly rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly id: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly says: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly was: {
+                            rule: {
+                                readonly kind: 'one-of';
+                                readonly rules: readonly [
+                                    {
+                                        readonly kind: 'string';
+                                    },
+                                    {
+                                        readonly kind: 'null';
+                                    }
+                                ];
+                            };
+                        };
+                    };
+                };
+            };
+            readonly optional: true;
+            readonly since: 2;
+        };
     };
 };
 declare const said: {
@@ -505,6 +540,11 @@ export declare const longRunProtocol: {
                         }[];
                         readonly openedAt: string;
                         readonly openedBy: "agent" | "person";
+                        readonly rules?: readonly {
+                            readonly id: string;
+                            readonly says: string;
+                            readonly was: string | null;
+                        }[];
                         readonly told: {
                             readonly asks: readonly string[];
                             readonly more: number;

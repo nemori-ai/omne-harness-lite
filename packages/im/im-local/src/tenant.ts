@@ -66,7 +66,10 @@ export function holdTenant(deps: TenantDeps, tenant: string) {
       const provider = providers.of(tenant, use.platform)
       const link =
         provider !== undefined && isAlone(use)
-          ? createAccountLink(deps, tenant, use, provider)
+          ? createAccountLink(deps, tenant, use, {
+              provider,
+              isOfDeployment: providers.isOfDeployment(tenant, use.platform),
+            })
           : null
       links.set(account, { print: marked(use), provider, link })
       mayOwe = true

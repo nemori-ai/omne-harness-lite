@@ -2,6 +2,9 @@ import { PROVIDER_CASES, type PlatformWorld } from '@omne-harness/im-contract/te
 import { describe, it } from 'vitest'
 import { connected } from './account.ts'
 
+type Text = Readonly<{ text: string }>
+type Block = Readonly<{ type: string; text: Text; elements?: readonly Readonly<{ text: Text }>[] }>
+
 async function world(): Promise<PlatformWorld> {
   const { slack, provider, access } = await connected()
   const id = slack.room('huadong')
@@ -29,6 +32,22 @@ async function world(): Promise<PlatformWorld> {
       return all.filter(({ bot_id: bot }) => bot !== undefined).map(({ text }) => String(text))
     },
     links: slack.links,
+    cards: {
+      person: slack.user('xiaoli'),
+      async shows(message) {
+        const [channel = '', ts = ''] = message.split(':')
+        const all = await slack.reads('xiaoli', channel)
+        const blocks = (all.find(each => each.ts === ts)?.blocks ?? []) as Block[]
+        return {
+          text: blocks.flatMap(({ type, text }) => (type === 'section' ? text.text : [])).join(''),
+          buttons: blocks.flatMap(({ elements = [] }) => elements.map(({ text }) => text.text)),
+        }
+      },
+      async press(message, value) {
+        const [channel = '', ts = ''] = message.split(':')
+        await slack.press('xiaoli', channel, ts, value)
+      },
+    },
     close: slack.close,
   }
 }

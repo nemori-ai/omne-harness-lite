@@ -1,5 +1,5 @@
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { HistoryPage, PageOf, Read } from './pages.ts'
+import type { HistoryPage, PageBack, PageOf, Read } from './pages.ts'
 import { decodePosition } from './positions.ts'
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
@@ -52,4 +52,37 @@ export async function entriesSince(
     segment = reached
   }
   return null
+}
+
+const isAt = (place: string | null, entry: unknown): boolean =>
+  place !== null && (entry as Readonly<{ id?: unknown }> | null)?.id === place
+
+/** The same from the newest entry back to the place. `whole` false: `limit` pages did not reach it, nor what `sawEnough` waits for. */
+export async function entriesBackTo(
+  pageBack: PageBack,
+  at: Readonly<{ tenant: TenantId; session: string; since: string }>,
+  limit: number,
+  sawEnough: (page: readonly Placed[]) => boolean,
+): Promise<Readonly<{ entries: readonly Placed[]; whole: boolean }> | null> {
+  const place = decodePosition(at.since)
+  if (place?.session !== at.session) return null
+  const { tenant } = at
+  const { session, entry: after } = place
+  const pages: (readonly Placed[])[] = []
+  const answer = (whole: boolean) => ({ entries: pages.toReversed().flat(), whole })
+  let cursor: string | null = null
+  for (let left = limit; left > 0; left -= 1) {
+    const read: Read<HistoryPage> = await pageBack({ tenant, session, cursor }).catch(
+      () => UNAVAILABLE,
+    )
+    if (read.kind !== 'read') return null
+    const page = placed(read.value)
+    const from = page.findIndex(({ entry }) => isAt(after, entry))
+    const later = page.slice(from + 1)
+    pages.push(later)
+    if (from >= 0 || sawEnough(later)) return answer(true)
+    cursor = read.value.next
+    if (cursor === null) return after === null ? answer(true) : null
+  }
+  return answer(false)
 }

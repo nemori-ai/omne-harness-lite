@@ -103,6 +103,28 @@ describe('record', () => {
   })
 })
 
+describe('what holds from now on', () => {
+  it('is written as such, stands on its own, and is not taken as done', async () => {
+    const { run, says } = await opened()
+    says('每录完一份跟我说一声')
+    const wrote = textOf(await run('record', { words: 'new', rules: ['每录完一份说一声'] }))
+    expect(wrote).toContain('R3 holds from now on: 每录完一份说一声')
+    expect(wrote).toContain('Open: 2 with you (R1, R2).')
+    const shown = textOf(await run('show', {}))
+    expect(shown).toContain('Holds for all the work:\n  R3 每录完一份说一声')
+    const refused = JSON.stringify(
+      await run('done', { asks: [{ ask: 'R3', saw: '说了', again: null, calls: [] }] }),
+    )
+    expect(refused).toContain('R3 holds for all the work: it is never done')
+  })
+
+  it('can stand from the first word on', async () => {
+    const { run } = world()
+    await run('open', { why: '要干很久', asks: ['录进台账'], rules: ['R2: 每份说一声'] })
+    expect(textOf(await run('show', { asks: ['R2'] }))).toContain('R2 (wording 1): 每份说一声')
+  })
+})
+
 describe('done', () => {
   it('is not taken on a call made before the ask said what it says, and names the way', async () => {
     const { run, says, calls } = await opened()

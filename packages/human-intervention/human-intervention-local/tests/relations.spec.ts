@@ -134,7 +134,7 @@ const constraintFailures = [
   },
   {
     name: 'second inbox for a card',
-    sql: 'INSERT INTO hi_wait_inbox_v2 SELECT NULL,tenant_ref,wait_key,card_ordinal,decision_id,submission_actor,submission_operation_id,reply_kind,option_id,reply_text,reply_form,basis_ref,commit_receipt FROM hi_wait_inbox_v2 LIMIT 1',
+    sql: 'INSERT INTO hi_wait_inbox_v2 SELECT NULL,tenant_ref,wait_key,card_ordinal,decision_id,submission_actor,submission_operation_id,reply_kind,option_id,reply_text,reply_form,basis_ref,commit_receipt,from_platform FROM hi_wait_inbox_v2 LIMIT 1',
   },
   {
     name: 'second receipt for a card',

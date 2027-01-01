@@ -9,7 +9,7 @@ import { faultOf, KEYS, readerOf, SLACK, writerOf, type SlackEnvironment } from 
 import { LinkFault, linkTo } from './link.ts'
 import { BOT_SCOPES, SLACK_FORM } from './manifest.ts'
 import { historyOf, peopleOf } from './read.ts'
-import { findSent, sendOnce } from './send.ts'
+import { cardOnce, findSent, recard, sendOnce } from './send.ts'
 
 export { KEYS as SLACK_KEYS, SLACK, type SlackEnvironment } from './client.ts'
 export { LinkFault } from './link.ts'
@@ -75,6 +75,8 @@ export function createSlackProvider(environment: SlackEnvironment = SLACK): ImPr
       return linkTo({ ...on, self, reader: reader(on), environment })
     },
     send: input => sendOnce(writerOf(bot(input), environment), input),
+    card: input => cardOnce(writerOf(bot(input), environment), input),
+    recard: input => recard(reader(input), input),
     async find(input) {
       const self = await withSelf(input).catch(() => null)
       return self === null ? { kind: 'not-there' } : findSent(reader(input), self.bot, input)

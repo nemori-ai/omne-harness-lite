@@ -7,6 +7,7 @@ import type {
   Owing,
   PageMark,
   Sending,
+  ShownCard,
   Word,
 } from '@omne-harness/im'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
@@ -122,6 +123,28 @@ export function page(port: SqlPort, before: PageMark | null, limit: number): rea
         )
   return rows.map(([row]) => parsed<Exchange>(row))
 }
+
+export const cardsOf = (
+  port: SqlPort,
+  account: string,
+  ofThese: readonly string[],
+): readonly ShownCard[] =>
+  all(
+    port,
+    `SELECT shown FROM im_card WHERE account = ? AND (state <> 'ended' OR card IN (${ofThese.map(() => '?').join(', ')})) ORDER BY at, mark`,
+    [account, ...ofThese],
+  ).map(([shown]) => parsed<ShownCard>(shown))
+export const cardOf = (
+  port: SqlPort,
+  account: string,
+  by: Readonly<{ mark?: string; message?: string }>,
+): ShownCard | null =>
+  by.mark === undefined
+    ? first(port, 'SELECT shown FROM im_card WHERE account = ? AND message = ?', [
+        account,
+        by.message ?? '',
+      ])
+    : first(port, 'SELECT shown FROM im_card WHERE account = ? AND mark = ?', [account, by.mark])
 
 /** Only what is owed is read, by indexes that hold nothing else. */
 export function owingAt(port: SqlPort, now: string): Owing {

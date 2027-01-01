@@ -1,7 +1,13 @@
 import { imProtocol } from '@omne-harness/im-protocol'
 import { readTenantText } from '@omne-harness/public-contract'
-import { needProtocol, type RenderPointSink } from '@omne-harness/shell-contract'
+import {
+  needPoint,
+  needProtocol,
+  type RenderPointSink,
+  type ServiceKey,
+} from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
+import type { Bindings } from './model/bindings.ts'
 import { ImDriver, type ImClient } from './model/im-driver.ts'
 import { IM_MESSAGE_KIND } from './model/message-detail.ts'
 import { imParts } from './parts.ts'
@@ -19,6 +25,8 @@ export type ImUiOptions = Readonly<{
   conversation?: (session: string) => Target
   /** Where the detail of a release card is drawn, by its kind. */
   releaseDetail?: RenderPointSink<string>
+  /** Where the accounts the person bound are read, asked a code for, and taken off. */
+  bindings?: ServiceKey<Bindings>
 }>
 
 export const imTarget = (exchange: string): Target =>
@@ -29,11 +37,15 @@ export function createImUiModule({
   account,
   conversation,
   releaseDetail,
+  bindings,
 }: ImUiOptions = {}): ReturnType<typeof defineUiModule> {
   return defineUiModule({
     name: 'im-ui',
-    needs: { im: needProtocol<ImClient>(imProtocol) },
-    apply(shell, { im: client }) {
+    needs: {
+      im: needProtocol<ImClient>(imProtocol),
+      bindings: needPoint(bindings, { optional: true }),
+    },
+    apply(shell, { im: client, bindings: own }) {
       for (const part of imParts) part.declare(shell)
       releaseDetail?.put(shell, IM_MESSAGE_KIND, ({ subject }) => <MessageDetail value={subject} />)
       let held: Readonly<{ scope: string; driver: ImDriver }> | null = null
@@ -65,6 +77,7 @@ export function createImUiModule({
               exchange={subject}
               onFill={goes(account)}
               onOpenSession={goes(conversation)}
+              bindings={own}
             />
           )
         },

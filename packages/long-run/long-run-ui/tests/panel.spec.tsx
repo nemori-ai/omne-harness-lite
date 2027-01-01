@@ -32,6 +32,17 @@ it('says how much is left and in whose hands, and lists each with where it stand
   expect(part('刚收到，还没安排').getByText('图标再大一点')).toBeDefined()
 })
 
+it('lists apart what is to be kept to throughout, and counts none of it as left', async () => {
+  const rules = [{ id: 'R9', says: '每单留一句话', was: null }]
+  await shown({ ...EMPTY, rules })
+  expect(screen.getByText('眼下没有要办的')).toBeDefined()
+  expect(part('一直要守的').getByText('每单留一句话')).toBeDefined()
+  expect(screen.queryByRole('region', { name: '还差的' })).toBeNull()
+  const word = { id: 'W1', says: '每单都留一句', opening: false }
+  const became = { asks: ['R9'], note: null }
+  expect(becameOf({ ...word, became }, { asks: [], rules })).toEqual(['一直守着：每单留一句话'])
+})
+
 it('shows what the agent reads to the letter, and says how much had no room', async () => {
   await shown()
   fireEvent.click(screen.getByRole('button', { name: 'agent 换一段接手时，读到的原文' }))
@@ -103,7 +114,7 @@ it('tells each standing in the words of a person', () => {
     expect(back(by)).not.toMatch(/[a-z]/u)
   expect(sharesOf(EMPTY)).toBe('')
   const noted = { id: 'W1', says: '谢谢', opening: false, became: { asks: [], note: '不用做什么' } }
-  expect(becameOf(noted, [])).toEqual(['不用做什么'])
+  expect(becameOf(noted, { asks: [] })).toEqual(['不用做什么'])
   expect(leadOf({ asks: [], items: LINE.items })).toBe('刚开，等它来安排')
   expect(leadOf({ asks: [LINE.asks[2]!], items: [] })).toBe('要办的都办到了')
 })

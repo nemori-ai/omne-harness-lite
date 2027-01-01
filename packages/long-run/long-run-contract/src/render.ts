@@ -39,7 +39,12 @@ const backOf = ({ ask: { standing } }: Row) => (standing.kind === 'open' ? stand
 /** What the agent did itself is told when it is about to stop, not at each write. */
 const isOwn = (row: Row): boolean => backOf(row)?.by === 'self'
 
-export type AskedBlock = Readonly<{ asks: readonly string[]; more: number; use: string }>
+export type AskedBlock = Readonly<{
+  rules?: readonly string[]
+  asks: readonly string[]
+  more: number
+  use: string
+}>
 export type OpenBlock = Readonly<{
   yours: number
   person: number
@@ -52,9 +57,9 @@ export type OpenBlock = Readonly<{
 }>
 
 const FIRST =
-  'What they want is not written down yet. Do that now, before you go on with the work: LongRun {"command":"record","intent":"write down what they asked","params":{"words":"new","asks":["…","…"]}}, each thing they want as an ask of its own.'
+  'What they want is not written down yet. Do that now, before you go on with the work: LongRun {"command":"record","intent":"write down what they asked","params":{"words":"new","asks":["…","…"]}}, each thing they want as an ask of its own, and what holds for all the work from now on in rules: ["…"].'
 const THEN =
-  'Say what these words became before you go on with the work: LongRun record, words: "new", with asks (new ones only), changes, drops, reopens or answers, or aside when there is nothing to do.'
+  'Say what these words became before you go on with the work: LongRun record, words: "new", with asks (new ones only), rules (what holds from now on, each time), changes, drops, reopens or answers, or aside when there is nothing to do.'
 const agrees = (file: string): string =>
   `What you made from ${file} before may be wrong now. Before you go on with the work: LongRun {"command":"record","intent":"keep what was made from it right","params":{"words":"new","asks":["all that was made so far from ${file} agrees with it as it is now"]}}, or aside in place of asks when nothing was made from it.`
 
@@ -72,13 +77,17 @@ export function hintOf({ asks }: Pick<Book, 'asks'>, { items }: Pick<Stands, 'it
 
 export const ASKED_BYTES = 4_096
 export const OPEN_BYTES = 1_536
+const RULE_BYTES = 1_536
 const USE = 'LongRun, or through Tools if it is not among your tools'
 
 /** What stands to be done, kept in front of the model: it changes when an ask does, not when the work moves. */
 export function askedBlock(book: Book, now: string): AskedBlock {
-  const rows = standsOf(book, now).open.filter(row => !isOwn(row))
-  const [asks, more] = fitted(rows.map(askLine), ASKED_BYTES - bytes(USE) - 64)
-  return { asks, more, use: USE }
+  const stands = standsOf(book, now)
+  const [rules, unsaid] = fitted(stands.rules.map(askLine), RULE_BYTES)
+  const taken = rules.length === 0 ? 0 : bytes(rules) + 10
+  const rows = stands.open.filter(row => !isOwn(row))
+  const [asks, more] = fitted(rows.map(askLine), ASKED_BYTES - bytes(USE) - 64 - taken)
+  return { ...(rules.length === 0 ? {} : { rules }), asks, more: more + unsaid, use: USE }
 }
 
 /** What the model does not know from its own calls: words and changes without an outcome, and asks that came back. */
@@ -127,7 +136,10 @@ const WAYS = [
   '  Only the person can settle it, or it has to wait for a time or for something outside -> LongRun `wait`.',
 ].join('\n')
 const WAY_OF_WORDS =
-  '  A word or a change (W, C) -> LongRun `record`, words: "new", with what they became: `asks` for each thing they want and for what has to agree with a file others changed, `changes` to an ask that stands, or `aside` when there is nothing to do. Do this first: what they want is met only as an ask (R).'
+  '  A word or a change (W, C) -> LongRun `record`, words: "new", with what they became: `asks` for each thing they want and for what has to agree with a file others changed, `rules` for what holds from now on, `changes` to an ask that stands, or `aside` when there is nothing to do. Do this first: what they want is met only as an ask (R).'
+
+const throughout = ({ rules }: Stands): string =>
+  `Throughout, ${rules.map(({ id }) => id).join(', ')} hold: look whether what you did since the last word keeps to them.`
 
 const ENDING_BYTES = 6_000
 
@@ -145,6 +157,7 @@ export function endingText(stands: Stands, quotes: Quotes): string {
     'Before you stop, each of these needs an outcome.',
     ...shown,
     ...(more === 0 ? [] : [`  and ${String(more)} more: LongRun show lists them`]),
+    ...(stands.rules.length === 0 ? [] : [throughout(stands)]),
     WAYS,
     ...(stands.items.length === 0 ? [] : [WAY_OF_WORDS]),
   ].join('\n')

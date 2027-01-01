@@ -52,7 +52,12 @@ export const imDomain: MakesDomain = async (sessions): Promise<Domain> => {
     store,
     talks: createTalks(sessions.work),
     accounts: { inUse: async () => read([ACCOUNT]) },
-    providers: { of: () => provider },
+    providers: { of: () => provider, isOfDeployment: () => true },
+    person: {
+      isThem: async () => read(false),
+      readsAs: async () => read(null),
+      takes: async () => read(null),
+    },
     briefs: { covers: async () => read(false) },
     notices: {
       async tell(_tenant, { kind, text }) {
@@ -81,7 +86,7 @@ export const imDomain: MakesDomain = async (sessions): Promise<Domain> => {
   const { exchanges, hearing } = im
   const whom = (pick: number) => PEOPLE[pick % PEOPLE.length]!
   const talkOf = (pick: number) => `a/private/${whom(pick).id}`
-  const on = { use: ACCOUNT, self: 'bot', asPerson: false }
+  const on = { use: ACCOUNT, self: 'bot', asPerson: false, boundAs: null, says: () => {} }
   await sessions.says(work, '问下他们')
   await sessions.takesUp(work)
   return {

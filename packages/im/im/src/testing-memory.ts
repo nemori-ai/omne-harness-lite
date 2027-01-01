@@ -1,5 +1,6 @@
 import type { WriteCommand, WriteResult } from './command.ts'
 import type { AccountNote, Owed, Sending, Word } from './records.ts'
+import type { ShownCard } from './shown-card.ts'
 import type { ImStore } from './store.ts'
 import type { Exchange } from '@omne-harness/im-contract'
 
@@ -18,6 +19,7 @@ type Tenant = {
   sendings: Map<string, Sending>
   accounts: Map<string, AccountNote>
   owes: Map<string, Owed>
+  cards: Map<string, ShownCard>
 }
 const NOTE: AccountNote = { cursor: null, marks: null, standing: null }
 const at = (account: string, id: string): string => JSON.stringify([account, id])
@@ -60,6 +62,7 @@ function writeTo(held: Tenant, command: WriteCommand): WriteResult {
     sendings.set(sending.id, { ...sending, revision: sending.revision + 1 })
   if (account !== undefined)
     accounts.set(account.id, { ...NOTE, ...accounts.get(account.id), ...account.note })
+  if (command.card !== undefined) held.cards.set(command.card.mark, command.card)
   for (const one of command.owes ?? []) if (!owes.has(one.id)) owes.set(one.id, one)
   for (const id of command.settled ?? []) owes.delete(id)
   return 'written'
@@ -78,6 +81,7 @@ export function createMemoryImStore(): ImStore & Readonly<{ tenant(name: string)
       sendings: new Map(),
       accounts: new Map(),
       owes: new Map(),
+      cards: new Map(),
     }
     tenants.set(name, made)
     return made
@@ -157,6 +161,23 @@ export function createMemoryImStore(): ImStore & Readonly<{ tenant(name: string)
           .toSorted((a, b) => b.lastAt.localeCompare(a.lastAt) || a.id.localeCompare(b.id))
           .slice(0, limit),
       ),
+    cards: (name, account, ofThese) =>
+      read(
+        [...tenant(name).cards.values()]
+          .filter(
+            each =>
+              each.account === account && (each.state !== 'ended' || ofThese.includes(each.card)),
+          )
+          .toSorted((a, b) => a.at.localeCompare(b.at) || a.mark.localeCompare(b.mark)),
+      ),
+    card: (name, account, by) =>
+      read(
+        [...tenant(name).cards.values()].find(
+          each =>
+            each.account === account &&
+            ('mark' in by ? each.mark === by.mark : each.message === by.message),
+        ) ?? null,
+      ),
     owing(name, now) {
       const { exchanges, sendings, owes } = tenant(name)
       const rows = [
@@ -191,6 +212,9 @@ export function createMemoryImStore(): ImStore & Readonly<{ tenant(name: string)
       const { sendings } = tenant(name)
       for (const { id, due, at: since } of sendings.values())
         if (due === null && since < before) sendings.delete(id)
+      const { cards } = tenant(name)
+      for (const { mark, state, at: since } of cards.values())
+        if (state === 'ended' && since < before) cards.delete(mark)
       return Promise.resolve({ kind: 'committed', value: old.length })
     },
   }

@@ -133,11 +133,16 @@ const questionFields = {
   description: { rule: text },
   declineConsequence: { rule: text },
 } as const
+/** What whoever made a card wrote on it where it may be answered outside the application. */
+const outsideToo = {
+  answerableOutside: { rule: { kind: 'literal', values: [true] }, optional: true, since: 4 },
+} as const
 const question = {
   kind: 'one-of',
   rules: [
     object({
       ...questionFields,
+      ...outsideToo,
       kind: { rule: literal('question') },
       detail: { rule: cardDetail, optional: true },
       options: { rule: { kind: 'array', item: object(option) } },
@@ -149,6 +154,7 @@ const question = {
     }),
     object({
       ...questionFields,
+      ...outsideToo,
       kind: { rule: literal('release') },
       target: {
         rule: object({
@@ -241,6 +247,12 @@ const decision = object({
   reply: { rule: kept },
   basisRef: { rule: text },
   commitReceipt: { rule: text },
+  /** Left out for a decision made in the application. */
+  from: {
+    rule: object({ kind: { rule: literal('outside') }, platform: { rule: text } }),
+    optional: true,
+    since: 4,
+  },
 })
 const delivery = {
   kind: 'one-of',

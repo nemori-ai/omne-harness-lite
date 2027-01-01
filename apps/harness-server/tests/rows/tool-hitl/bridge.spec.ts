@@ -75,6 +75,7 @@ function world(
   options: Readonly<{
     kept?: string | null
     contract?: unknown
+    layer?: 'official' | 'tenant'
     digest?: string
     audience?: HitlAudience | undefined
     register?: CommandResult<'registerRequest'>
@@ -174,7 +175,11 @@ function world(
             position: 'a1',
             purpose: 'action',
           },
-          availability: { kind: 'available', definition: { name: options.tool ?? 'Ask' } },
+          availability: {
+            kind: 'available',
+            definition: { name: options.tool ?? 'Ask' },
+            layer: { kind: options.layer ?? 'official' },
+          },
         },
         waitRequest: options.kept === null ? null : { wait, request: options.kept ?? original },
         waits: [
@@ -298,6 +303,29 @@ describe('the Tool decision owner over HITL', () => {
     unwrap(await w.ensure())
     expect(w.calls.registered[1]).toEqual(registered)
     expect(w.calls.prepared[1]).toEqual(w.calls.prepared[0])
+  })
+
+  it('keeps that a card may be answered outside where the tool came with the deployment, and drops it where a tenant brought it', async () => {
+    const original = JSON.stringify({ questions: [{ ...card, answerableOutside: true }] })
+    const ofDeployment = world({ original })
+    unwrap(await ofDeployment.ensure())
+    expect(ofDeployment.calls.registered[0]?.questions).toEqual([
+      { ...card, answerableOutside: true },
+    ])
+    const ofTenant = world({ original, layer: 'tenant', tool: 'TheirAsk' })
+    unwrap(await ofTenant.ensure())
+    expect(ofTenant.calls.registered[0]?.questions).toEqual([card])
+  })
+
+  it('takes a wait registered under the revision of its contract before this one', async () => {
+    const before = {
+      ...hitlDecisionWait.adoption,
+      revision: '4',
+      digest: 'sha256:e2f694783f6cd20f5c6811b15ffe77d83cb821ae5167998e728d5bda2e98ade5',
+    }
+    const w = world({ contract: before })
+    unwrap(await w.ensure())
+    expect(w.calls.registered[0]?.questions).toEqual([card])
   })
 
   it('registers one that waits in the background under its session alone, so it outlives the Run', async () => {

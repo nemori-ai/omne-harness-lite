@@ -1,5 +1,8 @@
 import { defineProtocol, ruleCodec } from '@omne-harness/public-contract'
 import {
+  bindingAsked,
+  bindingCode,
+  boundAccounts,
   delegatedLogin,
   empty,
   loginDelegation,
@@ -53,6 +56,33 @@ export const identityProtocol = defineProtocol({
       issuesLogin: true,
       byPerson: true,
       since: 3,
+    },
+    'begin-account-binding': {
+      identity: 'acting-tenant',
+      effect: 'commit',
+      limit: 'small',
+      body: ruleCodec(bindingAsked),
+      outcomes: { succeeded: ruleCodec(bindingCode), 'stage-not-provided': true },
+      carriesCredential: true,
+      byPerson: true,
+      since: 4,
+    },
+    'list-bound-accounts': {
+      identity: 'acting-tenant',
+      effect: 'read',
+      limit: 'small',
+      body: emptyBody,
+      outcomes: { succeeded: ruleCodec(boundAccounts), 'stage-not-provided': true },
+      since: 4,
+    },
+    'remove-account-binding': {
+      identity: 'acting-tenant',
+      effect: 'commit',
+      limit: 'small',
+      body: ruleCodec(bindingAsked),
+      outcomes: { succeeded: emptyBody, 'no-change': emptyBody, 'stage-not-provided': true },
+      byPerson: true,
+      since: 4,
     },
     'revoke-login': {
       identity: 'login',

@@ -1,8 +1,7 @@
-import type { AttachedFile, Heard, Place, Self } from '@omne-harness/im-contract'
+import type { AttachedFile, Heard, Place, Press, Self } from '@omne-harness/im-contract'
 import type { Names } from './names.ts'
 import { mentionedIn, plainText } from './text.ts'
 
-/** A message as Slack writes it, in an event and in a history alike. */
 export type Message = Readonly<{
   subtype?: string
   user?: string
@@ -24,6 +23,7 @@ export type MessageEvent = Message &
   }>
 
 export const idOf = (channel: string, ts: string): string => `${channel}:${ts}`
+export const channelOfId = (id: string): string => id.slice(0, id.lastIndexOf(':'))
 export const tsOf = (id: string): string => id.slice(id.lastIndexOf(':') + 1)
 export const instantOf = (ts: string): string => new Date(Number(ts) * 1_000).toISOString()
 
@@ -71,13 +71,31 @@ export async function heardOf(
     of,
     place,
     topic: place.kind === 'private' ? null : topic,
-    quotes: null,
+    // A thread of a private talk is no talk of its own: it hangs on one message, and answers it.
+    quotes:
+      place.kind === 'private' && topic !== null && topic !== ts ? idOf(channel, topic) : null,
     from: await speakerOf(message, { names, self, shared: room?.shared ?? false }),
     addressed: mentioned.includes(self.id) ? 'yes' : 'no',
     text: plainText(text, user => known.get(user)),
     files: (message.files ?? []).map(fileOf),
     at: instantOf(kind === 'edited' ? (message.edited?.ts ?? ts) : ts),
   }
+}
+
+export type Pressed = Readonly<{
+  type?: string
+  user?: Readonly<{ id?: string }>
+  container?: Readonly<{ type?: string; channel_id?: string; message_ts?: string }>
+  actions?: readonly Readonly<{ type?: string; value?: string }>[]
+}>
+export function pressedOf({ type, user, container, actions }: Pressed): Press | null {
+  const { channel_id: channel = '', message_ts: ts = '' } = container ?? {}
+  const action = actions?.[0]
+  if (type !== 'block_actions' || action?.type !== 'button' || action.value === undefined)
+    return null
+  if (user?.id === undefined || channel === '' || ts === '') return null
+  const { id, kind } = placeBy(channel)
+  return { from: user.id, place: { id, kind }, on: idOf(channel, ts), value: action.value }
 }
 
 /** Slack begins the ids of private talks with a letter of their own. */

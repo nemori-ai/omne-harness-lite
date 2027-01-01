@@ -87,6 +87,7 @@ describe('ask', () => {
             { id: 'o2', label: 'Postgres', description: 'A server.\n\napp -> pg' },
           ],
           declineConsequence: '跳过此题，不作答',
+          answerableOutside: true,
         },
         {
           cardId: 'q2',
@@ -98,6 +99,7 @@ describe('ask', () => {
             { id: 'o2', label: '9090', description: 'A spare one.' },
           ],
           declineConsequence: '跳过此题，不作答',
+          answerableOutside: true,
         },
       ],
     })
