@@ -57,6 +57,7 @@ import {
 import { pollUntil } from './poll.ts'
 import { READINESS_TIMEOUT_MS } from './readiness.ts'
 
+/** The release with the modes its sessions start in. One not told asks for no leave: the scripted model reviews no action. */
 export function releaseDistribution(modes: ReleaseModes = {}): unknown {
   const distribution = JSON.parse(
     readFileSync(new URL('../../config/serve.distribution.json', import.meta.url), 'utf8'),
@@ -64,14 +65,14 @@ export function releaseDistribution(modes: ReleaseModes = {}): unknown {
   const adoptionRow = distribution.rows.find(row => row.id === 'agent-adoptions')
   if (adoptionRow === undefined) throw new Error('No Agent adoptions')
   const config = agentAdoptionsConfig.parse(adoptionRow.config)
-  const { permission, collaboration } = modes
+  const { permission = 'bypass-permissions', collaboration } = modes
   adoptionRow.config = {
     ...config,
     runtime: {
       ...config.runtime,
       modes: {
         ...config.runtime.modes,
-        ...(permission !== undefined && { permission }),
+        ...(permission !== 'as released' && { permission }),
         ...(collaboration !== undefined && { collaboration }),
       },
     },
