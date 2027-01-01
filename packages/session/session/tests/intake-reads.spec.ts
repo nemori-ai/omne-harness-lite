@@ -3,7 +3,7 @@ import { fail } from '@omne-harness/operation-result'
 import type { EntryId, InputId, SessionFailure } from '@omne-harness/session-contract'
 import { TESTING_SOURCES, succeeded } from '@omne-harness/session-contract/testing'
 import { memoryBackend, type BackendFactory } from './fixtures/backends.ts'
-import { failedAfterTaking, read } from './fixtures/failed-run.ts'
+import { failedAfterTaking, read, takenRun } from './fixtures/failed-run.ts'
 import { harness, type Harness } from './fixtures/harness.ts'
 
 const open: Harness[] = []
@@ -73,6 +73,23 @@ describe('readPending: what a session accepted and no Run took yet (C8)', () => 
       { input: 'input-2', preview: 'input input-2' },
     ])
     expect(BigInt(page.inputs[0]!.position)).toBeLessThan(BigInt(page.inputs[1]!.position))
+  })
+
+  it('leaves out what a step read, also before the log tells of the take: it is not there to be taken back', async () => {
+    const seen: unknown[] = []
+    const { h } = await takenRun(open, undefined, async during => {
+      await during.accept('input-2')
+      const waits = succeeded(await pending(during), 'readPending').inputs
+      const at = (await read(during)).pending
+      seen.push(at, waits.map(({ input }) => input), await fate(during, 'input-1'))
+    })
+    expect(seen).toMatchObject([
+      ['input-1', 'input-2'],
+      ['input-2'],
+      { ok: { kind: 'taken' } },
+    ])
+    const after = succeeded(await pending(h), 'readPending').inputs
+    expect(after.map(({ input }) => input)).toEqual(['input-2'])
   })
 
   it('pages by the position of the acceptance and asks the access check for every page', async () => {

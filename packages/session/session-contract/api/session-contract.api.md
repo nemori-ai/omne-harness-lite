@@ -623,6 +623,7 @@
 - `threadSetting` · `session-settings.d.ts`
 - `touchedSince` · `touched-files.d.ts`
 - `uninterpretedCalls` · `uninterpreted-calls.d.ts`
+- `untaken` · `input-leases.d.ts`
 - `waitingCalls` · `intake-reads.d.ts`
 - `wakingInputs` · `intake.d.ts`
 - `wasDelivered` · `model-provenance.d.ts`
@@ -3409,6 +3410,7 @@ export { handoffsSoFar } from './handoff-count.ts';
 export { segmentOf, inSegment, handsOff, NO_SUCH_SEGMENT, segmentRefusal } from './segment.ts';
 export type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts';
 export { isGoesOnInput } from './changeover.ts';
+export { untaken } from './input-leases.ts';
 export { createWorkPort, standsOf } from './work-port.ts';
 export type { WorkAt, WorkFate, WorkPort, WorkPorts, WorkRead, WorkRequest, WorkSent, WorkStanding, WorkStands, WorkStop, } from './work-port.ts';
 export { deliveryOf, type Delivery, type SendRefusal } from './delivery.ts';
@@ -5536,8 +5538,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:5a467f5a672cf456be053412991072261f40223a8962a92f168442bca4ac36c9";
-export declare const SESSION_RELEASE_DIGEST = "sha256:5a467f5a672cf456be053412991072261f40223a8962a92f168442bca4ac36c9";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:0d5a64b566d2cb00f4b83583ce781fd8b1f72987a7e876f13d6e81aae6131e6a";
+export declare const SESSION_RELEASE_DIGEST = "sha256:0d5a64b566d2cb00f4b83583ce781fd8b1f72987a7e876f13d6e81aae6131e6a";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5637,20 +5639,21 @@ export type GoingOn = Readonly<{
 }>;
 export declare const segmentOf: (snapshot: Pick<WorkSnapshot, 'segment'>) => number;
 export declare const inSegment: (snapshot: Pick<WorkSnapshot, 'segment'>, entry: string) => boolean;
-declare const wrongSegment: (reason: string) => {
+declare const wrong: (field: 'segment' | 'withoutMessages', reason: string) => {
     readonly kind: 'invalid';
-    readonly field: 'segment';
+    readonly field: "segment" | "withoutMessages";
     readonly reason: string;
 };
 export declare const NO_SUCH_SEGMENT: {
     readonly kind: 'invalid';
-    readonly field: 'segment';
+    readonly field: "segment" | "withoutMessages";
     readonly reason: string;
 };
 export declare function segmentRefusal(asked: Readonly<{
     segment?: number;
     inherited?: true;
-}>): ReturnType<typeof wrongSegment> | null;
+    withoutMessages?: true;
+}>): ReturnType<typeof wrong> | null;
 export declare const handsOff: (snapshot: Pick<WorkSnapshot, 'run' | 'handedOff'>) => boolean;
 export declare function workOf(snapshot: Pick<WorkSnapshot, 'run' | 'goingOn'>, run: RunId): RunId | 'not-started';
 type SessionField = 'segment' | 'adoptsAnew' | 'handedOff' | 'limitTold' | 'outOfHandoffs' | 'frozen' | 'definition' | 'residents' | 'residentKeys' | 'segments' | 'run' | 'executions' | 'handed' | 'taken' | 'unanswered' | 'deliveredTail' | 'takenBack' | 'waiting' | 'callWaits' | 'unansweredCalls' | 'compactionRequest' | 'consumptions' | 'callRegistrations' | 'workEntryIndex' | 'controls' | 'unresolved' | 'backgroundPlaceholders' | 'takenInCalls' | 'entriesProgress' | 'historyIndex' | 'touchedFiles' | 'heardPlaces' | 'workspaceVisits' | 'workspaceVisit';
@@ -6098,6 +6101,7 @@ export type Cursor = Readonly<{
     scanned: number;
     pageBytes: number;
     inherited?: number;
+    withoutMessages?: true;
 }>;
 export declare function encodeCursor(cursor: Cursor): string;
 export declare function decodeCursor(text: string): Cursor | null;
@@ -6114,6 +6118,7 @@ export declare function sinceCursor(store: Readonly<{
     kinds: readonly string[];
     pageBytes: number;
 }>): Outcome<Cursor, SessionFailure>;
+export declare const withoutMessage: (entry: HistoryEntry) => HistoryEntry;
 export declare function entryIn(entries: readonly HistoryEntry[], input: Readonly<{
     entry: EntryId;
     kinds: readonly string[];
