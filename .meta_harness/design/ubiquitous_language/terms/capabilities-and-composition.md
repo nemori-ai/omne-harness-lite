@@ -57,7 +57,7 @@
 > **EN**: A configurable aspect of how a capability works, declared by its owner. A setting can be used independently or composed into an asset definition. Its declaration defines meaning and valid values. Assignments follow the management authority, sources and lifetime of their target; evaluation does not authorize an action.
 
 - **形态**：属性
-- **出处**：[资产与规则：设置独立使用与资产组合](../../product/assets-and-rules/design.md#settings-composition)（rev 19）
+- **出处**：[资产与规则：设置独立使用与资产组合](../../product/assets-and-rules/design.md#settings-composition)（rev 20）
 - **注意 ①**：资产设置的配值依附合法持有；独立设置不要求创建资产或持有。两者复用设置契约，不复用未经采用的资格或来源链。
 - **注意 ②**：资产声明哪些部分可配置。未声明部分仍按资产编辑与发布规则维护；配值不改写已发布定义。
 - **注意 ③**：属性锁、持有替换锁和定义的不可替换声明分别处理；不得因同名而合并。
@@ -71,7 +71,7 @@
 > **EN**: A setting that is declared as not yet settled. Its default equals the behavior without the capability. Its declaration states the risk, the owner and the release at which it is reviewed. At that release it graduates, is withdrawn, or is extended with a stated reason.
 
 - **形态**：属性
-- **出处**：[资产与规则：能力还没定型时，先当实验项给用户选](../../product/assets-and-rules/design.md#experimental-settings)（rev 19）
+- **出处**：[资产与规则：能力还没定型时，先当实验项给用户选](../../product/assets-and-rules/design.md#experimental-settings)（rev 20）
 - **别混 ①**：不是项目的研发阶段政策。那说的是整个项目处在什么阶段，这说的是一项能力让不让用户选
 - **别混 ②**：不是权限。打开一项实验不授予任何动作的许可
 
@@ -117,7 +117,7 @@
 > holds, what happens at the moment a person should be asked) **— if so, governance**.
 
 - **形态**：属性
-- **出处**：[资产与规则：设置组合](../../product/assets-and-rules/design.md#settings-composition)（rev 19）；[PF-002 §5.2 设置项分四类](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#设置项分四类资产声明每一项时必须标类别)（rev 32）
+- **出处**：[资产与规则：设置组合](../../product/assets-and-rules/design.md#settings-composition)（rev 20）；[PF-002 §5.2 设置项分四类](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#设置项分四类资产声明每一项时必须标类别)（rev 32）
 - **别混**：与[能力标识](scope-and-resolution.md#ul-capability-identifier--能力标识--capability-identifier)里的「类别」不是一回事——
   那是**资产**的类别（工具、技能、模型供应商……），这是**设置项**的四类之一；正文里裸写「类别」指前者
 - **注意**：工作区**自己带来的**资产，其落点类声明随资产一起来——这条限定挡的是**改别人资产的落点**。独立设置按其目标策略确定来源，不自动继承资产层序。
@@ -349,7 +349,7 @@
 > selects it, each agent execution that starts afterwards pins the version current at its start.
 
 - **形态**：变体（父：[资产](#ul-asset--资产--asset)）
-- **出处**：[产品页 可替换的环](../../product/agent-progression/design.md#可替换的环)（rev 21）；负责人 2026-11-26、2026-11-28、2026-12-02
+- **出处**：[产品页 可替换的环](../../product/agent-progression/design.md#可替换的环)（rev 22）；负责人 2026-11-26、2026-11-28、2026-12-02
 - **⚠️ 别混 ①**：**它不是 [Agent 定义](#ul-agent-definition--agent-定义--agent-definition)**——
   Agent 定义说这个 agent 是谁、能用什么；环定义说一次执行怎样往前推。同一个 Agent 定义可以跑在不同的环上，
   同一个环可以被几份 Agent 定义用；Agent 定义写缺省的环与许用的范围
@@ -602,7 +602,7 @@
 > single member out of a plugin.
 
 - **形态**：变体（父：[资产](#ul-asset--资产--asset)）
-- **出处**：[资产与规则：把资产加入使用范围，并看清为什么采用这份实现](../../product/assets-and-rules/design.md#把资产加入使用范围并看清为什么采用这份实现)（rev 19）
+- **出处**：[资产与规则：把资产加入使用范围，并看清为什么采用这份实现](../../product/assets-and-rules/design.md#把资产加入使用范围并看清为什么采用这份实现)（rev 20）
 - **别混 ①**：Plugin 是定义，是数据；它装上之后由一个 Cordis fiber 承载，那是它的活体。指运行时的代码装载单元本身时仍**写全 `Cordis plugin`**
 - **别混 ②**：Plugin 组合出来的**还是资产**，可以继续被组合；[Agent Definition](#ul-agent-definition--agent-定义--agent-definition) 组合出来的是**一个能跑的 agent**
 - **别混 ③**：把 Skill、Agent、Hook 打包在一起的那种 plugin 是它的一种：成员都落在这几类资产的拓展点上
@@ -691,7 +691,7 @@
 - **出处**：[PF-004 §4 能力自动继承](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#能力自动继承)（rev 20）
 - **别混**：不是执行权限，也不是父子会话间的历史继承；声明没有独立身份。
 - **注意 ①**：同名不同类别仍是不同能力；MCP 按接入点资产选择，其动作不因此成为独立资产。
-- **注意 ②**：可以继承官方层，或租户层连同它的组织；别的层与排除项的规则保留为目标，见 [Agent 定义与工作推进：额外能力的选择](../../product/agent-progression/design.md#额外能力的选择)（rev 21）
+- **注意 ②**：可以继承官方层，或租户层连同它的组织；别的层与排除项的规则保留为目标，见 [Agent 定义与工作推进：额外能力的选择](../../product/agent-progression/design.md#额外能力的选择)（rev 22）
 
 ### UL-agent-type · agent 类型 · Agent Type
 
@@ -706,7 +706,7 @@
 > definition that it carries is only ever `non-master`.
 
 - **形态**：属性
-- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 21）
+- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 22）
 - **⚠️ 别混**：**`non-master` 不是[子 agent](interaction-and-dispatch.md#ul-subagent--子-agent--subagent)。**后者说的是它在派发关系里的角色。一份 master 也可以被派发，这时它是子 agent（[C-14](../conflicts.md)）
 - **派发准入**：spawn 与 delegate 可选 master 或 non-master，仍产生子会话；handoff 选 master 并产生独立主会话
 - **注意**：它不决定这个 agent 能做什么，[动作空间](#ul-action-space--动作空间--action-space)只由构成与授权决定
@@ -720,7 +720,7 @@
 > in five kinds that only the product could add. The summary of a definition now says what it is fit for.
 
 - **形态**：属性
-- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 21）
+- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 22）
 - **弃用**：~~master 类目~~。现在看 [agent 类型](#ul-agent-type--agent-类型--agent-type)与定义的说明
 
 ## 一份资产的版本
@@ -759,7 +759,7 @@
 > uses it to know what the package holds and to check the bytes of each file it reads.
 
 - **形态**：属性
-- **出处**：[资产与规则：已发布的内容由资产存放，类别经读口读取](../../product/assets-and-rules/design.md#content-storage)（rev 19）
+- **出处**：[资产与规则：已发布的内容由资产存放，类别经读口读取](../../product/assets-and-rules/design.md#content-storage)（rev 20）
 - **别混**：**不是[装配清单](agent-runtime-loop.md#ul-assembly-manifest--装配清单--assembly-manifest)**——那是「当时那个 agent 是什么样」；这一条只列一个版本里的文件。也不是 MCP 对端的动作清单
 - **注意**：清单在记录里，字节在内容存放处；两边靠摘要对上，对不上答材料不可用
 - **注意**：Skill 这一侧对应的值是 [Skill 包快照](#ul-package-snapshot--skill-包快照--skill-package-snapshot)。读已发布版本时，快照由包的清单封出，两者列的是同一批文件
@@ -777,7 +777,7 @@
 > the manifest, and never hands over bytes that do not match the digest.
 
 - **形态**：视图
-- **出处**：[资产与规则：已发布的内容由资产存放，类别经读口读取](../../product/assets-and-rules/design.md#content-storage)（rev 19）
+- **出处**：[资产与规则：已发布的内容由资产存放，类别经读口读取](../../product/assets-and-rules/design.md#content-storage)（rev 20）
 - **别混**：**不是[绑定读者](scope-and-resolution.md#ul-bound-reader--绑定读者--bound-reader)**——那是 Runtime Context 里按读取资格建立、带游标的读取入口；这一条读的是一份不变的已发布内容，没有游标，丢了按同一组（层、能力标识、版本）再取一个即可
 - **注意**：「许不许读」不由它回答。主体能不能读一份 Skill，仍由使用资格与授权每次判断
 - **注意**：它不给路径，这一条不变。「这份目录加载到本机之后在哪」是另一件事：单机装配下它是一个事实，`Skills` 把它告诉 agent，供 Shell 使用
@@ -888,7 +888,7 @@
 > content, so a reference to a snapshot needs only its content digest.
 
 - **形态**：属性
-- **出处**：缺产品原文。[Skill 产品页 J-SK03](../../product/skills/design.md#j-sk03-按需读取正文或指定资源)（rev 13）只要求一次读取对应一个可成立的版本和范围，不把旧正文与新资源拼成成功。条目清单与内容摘要的做法来自 Skill 与 MCP 领域的候选技术设计，那不是本词表的合法出处。出处缺口由产品负责人闭合：在 Skill 产品页写出 Skill 包快照，或裁定它只是技术概念并在[现行词义](../index.md#现行词义)记下裁决。已发布版本一侧的文件清单见[资产与规则：已发布的内容由资产存放，类别经读口读取](../../product/assets-and-rules/design.md#content-storage)（rev 19），那是[包的清单](#ul-package-manifest--包的清单--package-manifest)的出处
+- **出处**：缺产品原文。[Skill 产品页 J-SK03](../../product/skills/design.md#j-sk03-按需读取正文或指定资源)（rev 13）只要求一次读取对应一个可成立的版本和范围，不把旧正文与新资源拼成成功。条目清单与内容摘要的做法来自 Skill 与 MCP 领域的候选技术设计，那不是本词表的合法出处。出处缺口由产品负责人闭合：在 Skill 产品页写出 Skill 包快照，或裁定它只是技术概念并在[现行词义](../index.md#现行词义)记下裁决。已发布版本一侧的文件清单见[资产与规则：已发布的内容由资产存放，类别经读口读取](../../product/assets-and-rules/design.md#content-storage)（rev 20），那是[包的清单](#ul-package-manifest--包的清单--package-manifest)的出处
 - **别混 ①**：**不是[资产版本](#ul-asset-version--资产版本--asset-version)**。资产版本按发布计数，内容摘要按内容计算。工作区目录中的技能没有发布，也有 Skill 包快照
 - **别混 ②**：**不是[上下文快照提醒](record-and-context.md#ul-context-snapshot-reminder--上下文快照提醒--context-snapshot-reminder)**，与 runtime context 的快照无关
 - **注意 ①**：**这里的「内容摘要」指按内容算出的散列值（digest），不是文字摘要**。不要裸写「摘要」指它，见 [C-82](../conflicts.md#c-82摘要的两种意思)
@@ -988,7 +988,7 @@
 > resident: the agent definition decides which tools an agent carries, and may carry none.
 
 - **形态**：变体（父：[工具](#ul-tool--工具--tool)）
-- **出处**：[官方工具：常驻与命令可用性](../../product/official-tools/design.md#常驻与命令可用性)（rev 39） · [官方提供的资产](../../product/assets-and-rules/design.md#官方提供的资产)（rev 19）
+- **出处**：[官方工具：常驻与命令可用性](../../product/official-tools/design.md#常驻与命令可用性)（rev 39） · [官方提供的资产](../../product/assets-and-rules/design.md#官方提供的资产)（rev 20）
 - **弃用**：~~meta 能力~~（~~Meta Capability~~）、~~meta tool~~、~~元工具~~、~~元能力~~——它们把「谁提供的」「多命令」「必定常驻」「不可禁用」四件事捆成一个概念，而「多命令」「常驻」「禁用」各有自己的规则
 - **别混**：具体的工具（`Tools()`、`Shell()` 等）是它的实例，词表不为每一个各立一条
 - **注意 ①**：权限作用在命令这一级，不改变工具常驻与否。命令可以声明[调用条件](reach-and-availability.md#ul-invocation-condition--调用条件--invocation-condition)，条件不成立时命令照样在表里，调到时不运行并说明原因
@@ -1224,7 +1224,7 @@
 
 - **形态**：变体（父：[资产](#ul-asset--资产--asset)）
 - **出处**：[模型调用：凭据的范围](../../product/model-invocation/design.md#凭据的范围)（rev 17） ·
-  [资产与规则：让共同能力可治理，也让具体资产独立发展](../../product/assets-and-rules/design.md#让共同能力可治理也让具体资产独立发展)（rev 19）
+  [资产与规则：让共同能力可治理，也让具体资产独立发展](../../product/assets-and-rules/design.md#让共同能力可治理也让具体资产独立发展)（rev 20）
 - **别混 ①**：**不是[允许的供应商](#ul-allowed-providers--允许的供应商--allowed-providers)里的一项**——那一项是档案对它的引用；档案不是资产，模型供应商是
 - **别混 ②**：**不是 [Cordis 服务提供者](architecture-core-and-extension.md#ul-cordis-service-provider--cordis-服务提供者--cordis-service-provider)、
   [环境提供者](grounding-and-isolation.md#ul-environment-provider--环境提供者--environment-provider)这类「提供者」**——那些是系统里兑现一项能力的角色；
@@ -1252,7 +1252,7 @@
 
 - **形态**：属性
 - **出处**：[模型调用：凭据的范围](../../product/model-invocation/design.md#凭据的范围)（rev 17） ·
-  [资产与规则：设置组合](../../product/assets-and-rules/design.md#settings-composition)（rev 19）
+  [资产与规则：设置组合](../../product/assets-and-rules/design.md#settings-composition)（rev 20）
 - **⚠️ 别混 ①**：**不在档案上**——[档案](#ul-model-profile--模型档案--model-profile)不是资产，自身不存凭据；
   凭据是模型供应商这份资产的设置值，依附对它的持有
 - **别混 ②**：**裸写「凭据」不作数**——账号的登录凭据、[连接件](#ul-connector--连接件--connector)的接入凭据、
