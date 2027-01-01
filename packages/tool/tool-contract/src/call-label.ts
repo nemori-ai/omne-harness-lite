@@ -48,8 +48,8 @@ export function previewedLine(text: string): Readonly<{ line: string; preview: s
 
 /** The first line of the first required text parameter the call gives, cut to the bound. */
 export function actionPreview(
-  parameters: ParameterContract | null,
-  params: CallParts['params'],
+  parameters: Pick<ParameterContract, 'schema'> | null,
+  params: JsonValue,
 ): string {
   const schema = parameters?.schema
   const required = member(schema, 'required')

@@ -15,6 +15,7 @@ import {
 } from '@omne-harness/tool-contract'
 import {
   PROGRAM_FAILURE,
+  actionPreview,
   describedAdoption,
   type CallFailure,
   type PersonText,
@@ -228,23 +229,34 @@ type Answered = {
 }
 
 /** Hands each call of the program to the capability, no more than the limit at once, and answers it. */
-function caller(tools: ProgramTools, limit: number, run: Promise<ProgramRun>, seen: Answered) {
+function caller(
+  tools: ProgramTools,
+  limit: number,
+  run: Promise<ProgramRun>,
+  seen: Answered,
+  functions: readonly ProgramFunction[],
+) {
   let inFlight = 0
+  const schemas = new Map(functions.map(one => [one.entry, one.parameters]))
   return (call: ProgramCall): void => {
     const { ordinal, entry } = call
     const answer = (given: ProgramCallAnswer) => {
-      if (given.kind === 'failure') seen.failures.set(ordinal, { entry, failure: given.failure })
-      else if (given.external) seen.external = true
+      if (given.kind === 'failure') {
+        const schema = schemas.get(entry) ?? null
+        const preview = actionPreview(schema === null ? null : { schema }, call.argument)
+        seen.failures.set(ordinal, { entry, failure: given.failure, preview })
+      }
+      if (given.kind === 'value' && given.external) seen.external = true
       void run.then(started => started.answer(ordinal, answerOf(entry, given)))
     }
+    if (call.argument.kind === 'object')
+      for (const { value } of call.argument.entries)
+        if (value.kind === 'string') seen.previews.note(value.value)
     if (inFlight >= limit) {
       const message = `more than ${limit} calls at once; this one was not made. Await some before making more.`
       return answer({ kind: 'failure', failure: { kind: 'limit', effect: 'none', message } })
     }
     inFlight += 1
-    if (call.argument.kind === 'object')
-      for (const { value } of call.argument.entries)
-        if (value.kind === 'string') seen.previews.note(value.value)
     void tools.call({ ordinal, entry, arguments: call.argument }).then(given => {
       inFlight -= 1
       answer(given)
@@ -308,6 +320,7 @@ type Prepared = Readonly<{
   source: string
   from: string
   entries: Entries
+  functions: readonly ProgramFunction[]
 }>
 
 const NO_FUNCTIONS = broken('the tools a program can call could not be read')
@@ -336,7 +349,7 @@ async function prepared(
   const { source, from } = program
   const named = await tools.functions(namesIn(source))
   if ('failure' in named) return NO_FUNCTIONS
-  return { source, from, entries: named.ok.map(one => one.entry) }
+  return { source, from, entries: named.ok.map(one => one.entry), functions: named.ok }
 }
 
 function notStarted(refused: Undone): CallFailure {
@@ -383,7 +396,7 @@ async function execute(
     entries: ready.entries,
     failures: [PROGRAM_FAILURE],
     limits,
-    onCall: caller(tools, inFlight, handle.promise, seen),
+    onCall: caller(tools, inFlight, handle.promise, seen, ready.functions),
     onIdle: () => {},
     onLine: line => stage.observe(`${line}\n`),
   })

@@ -1767,6 +1767,7 @@ export {};
 ## 声明文件 `call-label.d.ts`
 
 ```ts
+import type { JsonValue } from '@omne-harness/json-text';
 import { type CommandCall } from './command-call.ts';
 import type { ParameterContract, ToolDefinition } from './definitions.ts';
 import { type Check } from './shape.ts';
@@ -1790,7 +1791,7 @@ export declare function previewedLine(text: string): Readonly<{
     line: string;
     preview: string;
 }>;
-export declare function actionPreview(parameters: ParameterContract | null, params: CallParts['params']): string;
+export declare function actionPreview(parameters: Pick<ParameterContract, 'schema'> | null, params: JsonValue): string;
 export declare function callLabel(definition: ToolDefinition, call: CallParts): ToolCallLabel;
 export declare const toolCallLabel: Check<ToolCallLabel>;
 export {};

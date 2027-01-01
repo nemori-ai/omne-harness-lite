@@ -135,6 +135,33 @@ describe('TL-103 the calls of a program a result keeps for a person', () => {
     expect(callsSummary(given, failures, 'stopped')).toContain('1 completed, 1 interrupted')
   })
 
+  it('lists the calls refused before they had a position, in their order, and counts them', () => {
+    const refused = (kind: string, more: object = {}) => ({ ...failed(kind), ...more })
+    const failures = new Map([
+      [1, refused('invalid', { preview: 'a.txt' })],
+      [3, refused('unsupported', { entry: 'Lookup' })],
+      [4, refused('limit', { preview: 'sk-1' })],
+    ])
+    const previews = { holds: (preview: string) => preview !== 'sk-1' }
+    const given = table(at(2, ended('completed')))
+    expect(read(given, { failures, previews })).toEqual({
+      calls: [
+        { ordinal: 1, tool: 'Files', command: 'read', preview: 'a.txt', state: 'failed' },
+        { ordinal: 2, tool: 'Files', command: 'read', preview: 'a.txt', state: 'completed' },
+        { ordinal: 3, tool: 'Lookup', command: null, preview: '', state: 'failed' },
+        { ordinal: 4, tool: 'Files', command: 'read', preview: null, state: 'failed' },
+      ],
+      more: 0,
+    })
+    const many = Array.from({ length: 400 }, (_, one): [number, AnsweredFailure] => [
+      one + 1,
+      refused('invalid', { preview: 'x'.repeat(120) }),
+    ])
+    const kept = read(table(), { ...asWritten, failures: new Map(many) })
+    expect(kept?.calls.length).toBeGreaterThan(0)
+    expect(kept?.more).toBe(400 - (kept?.calls.length ?? 0))
+  })
+
   it.each([
     ['a text that stands in the program', "read({ path: 'notes/a.txt' })", 'notes/a.txt', true],
     ['a text put together from two', "read({ path: 'notes/' + name })", 'notes/a.txt', false],

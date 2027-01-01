@@ -1,8 +1,12 @@
 import type { ProgramCallFailure } from '@omne-harness/tool-contract'
 import type { ProgramPosition, ProgramTable } from '@omne-harness/tool-contract/provider'
 
-/** A failure the host answered a call of the program with, and where that call was. */
-export type AnsweredFailure = Readonly<{ entry: string; failure: ProgramCallFailure }>
+/** A failure the host answered a call of the program with, and where that call was. `preview`: what the call was to be known by. */
+export type AnsweredFailure = Readonly<{
+  entry: string
+  failure: ProgramCallFailure
+  preview?: string
+}>
 
 type Line = Readonly<{ ordinal: number; entry: string; outcome: string; detail: string }>
 

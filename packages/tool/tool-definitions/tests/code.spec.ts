@@ -88,6 +88,13 @@ const schema = (properties: Readonly<Record<string, string>>): JsonValue => ({
   entries: [
     { key: 'type', value: { kind: 'string', value: 'object' } },
     {
+      key: 'required',
+      value: {
+        kind: 'array',
+        items: Object.keys(properties).map(value => ({ kind: 'string', value })),
+      },
+    },
+    {
       key: 'properties',
       value: {
         kind: 'object',
@@ -688,6 +695,25 @@ return all.map(one => one.status === "fulfilled" ? one.value.text : [one.reason.
       [1, null],
       [2, null],
     ])
+  })
+
+  it('TL-103 hands over a call that was refused before it was placed, known by what it was given', async () => {
+    const world = scripted({ 'Files.read': async () => refusal('invalid', 'path: a text') })
+    const answer: unknown = await run(
+      'execute',
+      { code: 'try { await Files.read({ path: "notes.md" }) } catch {}\nreturn 1' },
+      world.tools,
+    )
+    const { text, forPerson } = answer as { text: string; forPerson: { text: string } }
+    expect(text).toContain('0 completed, 1 invalid')
+    const call = {
+      ordinal: 1,
+      tool: 'Files',
+      command: 'read',
+      preview: 'notes.md',
+      state: 'failed',
+    }
+    expect(JSON.parse(forPerson.text)).toEqual({ calls: [call], more: 0 })
   })
 
   it('stops the program when the call is stopped', async () => {

@@ -88,23 +88,38 @@ function keptOf(position: ProgramPosition, { failures, previews }: Seen): KeptCh
   }
 }
 
+/** A call that was refused before it had a position is one of the program's calls all the same. */
+function unplacedIn({ positions }: ProgramTable, { failures, previews }: Seen): KeptChild[] {
+  const placed = new Set(positions.map(({ ordinal }) => ordinal))
+  return [...failures].flatMap(([ordinal, { entry, failure, preview = '' }]) => {
+    const [tool = entry, command = null] = entry.split('.')
+    const kept = previews.holds(preview) ? preview : null
+    return placed.has(ordinal)
+      ? []
+      : [{ ordinal, tool, command, preview: kept, state: ENDS[failure.kind] }]
+  })
+}
+
 const AROUND_BYTES = 256
 /** Of one call in the block: its JSON stands in a JSON string, and a comma follows it. */
 const bytesOf = (call: KeptChild) => Buffer.byteLength(JSON.stringify(JSON.stringify(call))) - 1
 
 /** TL-103: the calls of a program for a person, the first ones that fit, and how many more there were. */
-export function keptChildren({ positions }: ProgramTable, seen: Seen): PersonText | undefined {
-  if (positions.length === 0) return undefined
+export function keptChildren(table: ProgramTable, seen: Seen): PersonText | undefined {
+  const made = [
+    ...table.positions.map(position => keptOf(position, seen)),
+    ...unplacedIn(table, seen),
+  ].sort((left, right) => left.ordinal - right.ordinal)
+  if (made.length === 0) return undefined
   const calls: KeptChild[] = []
   let left = PERSON_TEXT_MAX_BYTES - AROUND_BYTES
-  for (const position of positions) {
-    const call = keptOf(position, seen)
+  for (const call of made) {
     left -= bytesOf(call)
     if (left < 0) break
     calls.push(call)
   }
   return {
     id: CALL_CHILDREN_BLOCK,
-    text: JSON.stringify({ calls, more: positions.length - calls.length }),
+    text: JSON.stringify({ calls, more: made.length - calls.length }),
   }
 }
