@@ -790,6 +790,7 @@ async function installedWorld(extraParticipants: SqlMaterialCatalog['participant
       organizationTargets,
       categories,
       tenantAssets,
+      isOfficial: () => false,
       independentSettings,
       warn: message => warnings.push(message),
       registry,

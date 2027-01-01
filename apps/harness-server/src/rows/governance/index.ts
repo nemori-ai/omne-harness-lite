@@ -350,6 +350,13 @@ export const governanceRow = defineRow({
           halted: () => host.halted,
           categories,
           tenantAssets: () => ctx.tenantAssets.open(tenantRef),
+          isOfficial({ category, name }) {
+            const all = ctx.tenantAssets.official()
+            if (all === 'unavailable') throw new Error('the official assets cannot be read now')
+            return all.some(
+              ({ capability }) => capability.category === category && capability.name === name,
+            )
+          },
           independentSettings: () => independent.view.list(tenantRef),
           warn: message => ctx.logger('governance').warn(message),
           permissionOrigins: () => permissionOriginsOf(ctx),

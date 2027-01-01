@@ -503,6 +503,16 @@
 - **别混**：不是[单次授权](#ul-authorization-expression--授权表达--authorization-expression)，那绑定一个动作、只用一次；也不是[授权引用](#ul-grant-reference--授权引用--grant-reference)，那是放行之后记下凭的是哪一份
 
 
+### UL-let-through-request · 免问请求 · Let-through Request
+
+> **中**：一份 [Agent 定义](capabilities-and-composition.md#ul-agent-definition--agent-定义--agent-definition)里写的一条请求：用这份定义时，某一项权限（带目标的另写一个[放行目标](#ul-release-target--放行目标--release-target)）想不再问人。它只是请求；人在这份定义的设置里把它打开，才成为人在租户这一层限定到这份定义的[权限挑选](scope-and-resolution.md#ul-permission-pick--权限挑选--permission-pick)。
+>
+> **EN**: One request written in an agent definition: while this definition is used, one permission, and for a targeted permission one release target, should no longer ask the person. It is only a request. When the person opens it in the settings of the definition, it becomes a permission pick of the person at the tenant layer, limited to this definition.
+
+- **形态**：属性
+- **出处**：[Agent 定义与工作推进：Agent 带来的规则](../../product/agent-progression/design.md#agent-带来的规则)（rev 22）
+- **别混**：不是[沿用许可](#ul-carried-permission--沿用许可--carried-permission)，那是派发者把自己放得行的带给子会话；也不是授权，没打开时它什么都不改变
+
 ### UL-grant-reference · 授权引用 · Grant Reference
 
 > **中**：一次放行用来点名它凭的那一份授权的值。它写明三样：授权在哪一层（全局，或本会话）；

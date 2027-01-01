@@ -59,6 +59,7 @@ type Given = Readonly<{
   /** The endpoint was lost, and its actions marked so; `back` when it can be reached again. */
   lost?: 'back' | 'away' | 'silent' | 'kept' | 'signed-out'
   levels?: Readonly<Record<string, GateLevel>>
+  held?: Awaited<ReturnType<LookDeps['held']>>
   onRefresh?: () => void
 }>
 
@@ -84,12 +85,13 @@ function shop(given: Given = {}) {
     adoption: () => ({
       endpoint: async (_access, ref) => {
         if (given.adopted === 'unknown') return fail('unknown')
-        const mine = String(ref.holding) === 'plugin:life/shop'
+        const mine = String(ref.holding) === 'plugin:life@held-1/shop'
         return given.adopted === 'not-adopted' || !mine
           ? succeed('not-adopted')
           : succeed({ ref, body: body(given.gates ?? GATES) } as never)
       },
     }),
+    held: async () => (given.held === undefined ? succeed('held-1') : given.held),
     async level(_tenant, plugin, gate) {
       asked.push(`${plugin}:${gate}`)
       return given.levels?.[gate] ?? given.level ?? 'auto'
@@ -164,7 +166,7 @@ describe('the port mcp: a plugin asks an endpoint it brings itself', () => {
     })
     expect(plain.sent).toHaveLength(1)
     expect(plain.sent[0]).toMatchObject({
-      ref: { name: 'shop', holding: 'plugin:life/shop' },
+      ref: { name: 'shop', holding: 'plugin:life@held-1/shop' },
       action: 'order-state',
       args: json({ order: '7' }),
       expectedDefinition: 'd-order-state',
@@ -182,6 +184,11 @@ describe('the port mcp: a plugin asks an endpoint it brings itself', () => {
     expect(await look({ ...ORDER, endpoint: 'mail' })).toEqual(refused('not-yours'))
     expect(await look(ORDER, { ...CALLER, plugin: 'other' })).toEqual(refused('not-yours'))
     expect(await look({ ...ORDER, endpoint: '../shop' })).toEqual(refused('not-yours'))
+    expect(await shop({ held: succeed('held-2') }).look(ORDER)).toEqual(refused('not-yours'))
+    expect(await shop({ held: succeed('absent') }).look(ORDER)).toEqual(refused('not-yours'))
+    expect(await shop({ held: fail('unavailable') }).look(ORDER)).toMatchObject({
+      outcome: 'unavailable',
+    })
     expect(await look(ORDER, { ...CALLER, tenant: 'nobody' })).toMatchObject({
       outcome: 'unavailable',
     })

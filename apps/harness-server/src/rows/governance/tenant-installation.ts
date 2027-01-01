@@ -1,4 +1,4 @@
-import { capabilityId, type CategoryView } from '@omne-harness/assets'
+import { capabilityId, officialAssetRef, type CategoryView } from '@omne-harness/assets'
 import type { AssetsLocal } from '@omne-harness/assets-local'
 import type { GovernanceDefinitionSource } from '@omne-harness/governance-contract'
 import type { GovernanceAdmissionGrant } from '@omne-harness/governance-local'
@@ -47,6 +47,7 @@ export type InstalledTenantOptions = Omit<
   organizationTargets: ReturnType<typeof createStandaloneSettingsOwner>
   categories: Pick<CategoryView, 'list' | 'lookup'>
   tenantAssets(): Promise<AssetsLocal | undefined>
+  isOfficial(asset: Readonly<{ category: string; name: string }>): boolean
   independentSettings(): readonly SettingDefinitions[]
   /** The model providers the release brings; each is installed into the tenant when it opens. */
   releaseProviders?(): readonly ReleaseProvider[]
@@ -130,6 +131,23 @@ async function heldTarget(
     : undefined
 }
 
+function bringingHoldings(options: InstalledTenantOptions) {
+  return {
+    async of(asset: Readonly<{ category: string; name: string }>) {
+      const held = await heldTarget(options, asset)
+      if (held !== undefined) return held.holdingRef
+      return options.isOfficial(asset) ? officialAssetRef(asset.category, asset.name) : undefined
+    },
+    async isRemoved(holdingRef: string) {
+      const assets = await options.tenantAssets()
+      if (assets === undefined) throw new Error('the local assets of the tenant are unavailable')
+      const read = await assets.readHolding({ holdingRef, scopeRef: options.scope.tenantRef })
+      if (read.kind === 'rejected') throw new Error(`the holding cannot be read: ${read.reason}`)
+      return read.kind === 'holding' && read.holding.state === 'removed'
+    },
+  }
+}
+
 function holdingsOf(options: InstalledTenantOptions): TenantAssetsAccess {
   return {
     async readHolding(input) {
@@ -210,8 +228,10 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
     owner: targetsOwner,
     tenantRef: options.scope.tenantRef,
     releaseSettings,
+    holdings: bringingHoldings(options),
     warn: options.warn,
   })
+  const moved = () => void (capabilities.changed(), independentTargets.changed())
   const modeOf = claimedMode(options.unit, options.scope.tenantRef)
   async function installRelease(runtime: Created): Promise<string | undefined> {
     try {
@@ -250,7 +270,8 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
       await targetsOwner.close()
       return runtime
     }
-    const unsubscribe = options.assetsChanged?.(() => capabilities.changed()) ?? (() => {})
+    const unsubscribe = options.assetsChanged?.(moved) ?? (() => {})
+    independentTargets.changed()
     const closeRuntime = runtime.close
     async function close() {
       unsubscribe()
@@ -277,12 +298,13 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
   let opening: ReturnType<typeof open> | undefined
   const readSettings: TenantSettingsAccess['read'] = async request => {
     await independentTargets.ensure(options.independentSettings())
-    return assembly.readSettings(request)
+    const targets = await Promise.all(request.targets.map(independentTargets.current))
+    return assembly.readSettings({ ...request, targets })
   }
   const layersOf: TenantSettingsAccess['layersOf'] = async target => {
     if (target.kind === 'independent')
       await independentTargets.ensure(options.independentSettings())
-    return assembly.settings.layersOf(target)
+    return assembly.settings.layersOf(await independentTargets.current(target))
   }
   return {
     ...assembly,

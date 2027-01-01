@@ -1,6 +1,12 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { createSettingsRegistry, type SecretCustodyManagement } from '@omne-harness/settings'
+import {
+  createSettingsRegistry,
+  type SecretBindingKey,
+  type SecretCustodyManagement,
+} from '@omne-harness/settings'
 import { describe, expect, it } from 'vitest'
+import { holdingKey } from '../../../src/assets/official-holdings.ts'
+import { heldKey } from '../../../src/rows/settings/bound-keys.ts'
 import { tenantSecretPorts } from '../../../src/rows/settings/index.ts'
 import { tenantSecretItems, type DeclaredAsset } from '../../../src/rows/settings/tenant-secrets.ts'
 import type { CatalogReading } from '../../../src/rows/governance/catalog-reading.ts'
@@ -11,6 +17,8 @@ const TENANT = fixtureTenant('a')
 const ENDPOINT = { category: 'mcp', name: 'docs' }
 const SEARCH = { category: 'web-search', name: 'Mine' }
 const CUSTODY = { custody: 'plain' } as unknown as SecretCustodyManagement
+const HOLDING = { providerId: 'mcp.endpoint-gates', definitionId: 'mcp.docs' }
+const KEY = holdingKey({ layer: 'tenant', tenant: TENANT }, HOLDING, 'credential')
 
 const declaredAs = (asset: { category: string; name: string }): DeclaredAsset => ({
   ref: { asset, holding: { providerId: asset.name, definitionId: asset.category } },
@@ -24,9 +32,10 @@ const declaredAs = (asset: { category: string; name: string }): DeclaredAsset =>
   },
 })
 
-function settingsWorld(held: readonly DeclaredAsset[] = []) {
+function settingsWorld(held: readonly DeclaredAsset[] = [], holdingRef?: string) {
   const asked: string[] = []
   const readings: unknown[] = []
+  const described: SecretBindingKey[] = []
   const settings = {
     items: async (query: object, reading?: unknown) => {
       asked.push(`items ${JSON.stringify(Object.keys(query).filter(key => key !== 'tenant'))}`)
@@ -40,14 +49,18 @@ function settingsWorld(held: readonly DeclaredAsset[] = []) {
     },
     declaredHolding: async () => {
       asked.push('declaredHolding')
-      return undefined
+      if (holdingRef === undefined) return undefined
+      return { ref: { asset: ENDPOINT, holding: HOLDING }, definition: {}, holdingRef }
     },
   }
   const ctx = {
-    settingsSecretCustody: CUSTODY,
+    settingsSecretCustody: {
+      ...CUSTODY,
+      describe: (key: SecretBindingKey) => (described.push(key), { kind: 'unbound' }),
+    },
     get: (key: string) => (key === tenantAssetSettingsKey ? settings : undefined),
   } as unknown as Context
-  return { ports: tenantSecretPorts(ctx), asked, readings }
+  return { ports: tenantSecretPorts(ctx), asked, readings, described }
 }
 
 describe('the secrets of one asset read that asset alone', () => {
@@ -79,10 +92,23 @@ describe('the secrets of one asset read that asset alone', () => {
     ])
   })
 
-  it('a secret of an asset outside Web search takes the plain custody without a read', async () => {
+  it('a secret bound to its holding alone reads that holding and none of its settings', async () => {
     const w = settingsWorld()
-    expect(await w.ports.custodyOf!(TENANT, ENDPOINT)).toBe(CUSTODY)
-    expect(w.asked).toEqual([])
+    expect(await w.ports.custodyOf!(TENANT, ENDPOINT)).toBeDefined()
+    expect(w.asked).toEqual(['declaredHolding'])
+  })
+
+  it('is kept under the holding, so the same name held again has another key; what the release installs keeps the plain one', async () => {
+    const keyUnder = async (holdingRef: string) => {
+      const w = settingsWorld([], holdingRef)
+      const custody = await w.ports.custodyOf!(TENANT, ENDPOINT)
+      custody?.describe(KEY)
+      return w.described.at(-1)
+    }
+    const first = await keyUnder('held-1')
+    expect(first).toEqual(heldKey(KEY, 'held-1'))
+    expect(await keyUnder('held-2')).not.toEqual(first)
+    expect(await keyUnder('harness.preinstalled.mcp.docs')).toEqual(KEY)
   })
 
   it('a secret of one search configuration reads that configuration, not every one the tenant holds', async () => {

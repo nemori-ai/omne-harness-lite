@@ -118,7 +118,7 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Workspace/read:auto',
       ])
       // A gate its owner bounds at ask has only deny and ask; no layer bounds any gate.
-      const boundedAtAsk = ['DRB/release', 'DRB/delete', 'LongRun/open', 'IM/follow']
+      const boundedAtAsk = ['DRB/release', 'DRB/delete', 'LongRun/open', 'IM/draft', 'IM/follow']
       const choicesOf = (value: (typeof permissions)[number]) =>
         boundedAtAsk.includes(`${nameOf(value.owner)}/${value.item}`)
           ? ['deny', 'ask']

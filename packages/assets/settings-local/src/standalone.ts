@@ -35,8 +35,11 @@ import type {
 import { SettingsTargetSchema, createChangeSignal } from '@omne-harness/settings'
 import { isIndependentTargetInDomain } from './standalone-records.ts'
 import {
+  STANDALONE_LIST,
   STANDALONE_READ,
+  StandaloneOpenTargetsSchema,
   StandaloneTargetReadResultSchema,
+  type StandaloneOpenTargets,
   type StandaloneTargetReadResult,
 } from './standalone-read-schema.ts'
 export type StandaloneProvisionItem = Readonly<{
@@ -198,6 +201,32 @@ function readStandaloneTarget(
   return pending
 }
 
+function readOpenTargets(
+  options: OwnerStore,
+  active: Set<Promise<unknown>>,
+  { scopeRef, after }: Readonly<{ scopeRef: string; after: string | null }>,
+): Promise<StandaloneOpenTargets> {
+  const pending = Promise.resolve()
+    .then(() =>
+      options.storage.read({
+        domain: options.domain,
+        ...STANDALONE_LIST,
+        requestKey: randomUUID(),
+        input: json({ domain: options.domain, scopeRef, after }),
+      }),
+    )
+    .then((result): StandaloneOpenTargets => {
+      const answer = readAnswer(result)
+      return answer.kind === 'read'
+        ? StandaloneOpenTargetsSchema.parse(answer.output)
+        : storeUnavailable(answer.said)
+    })
+    .catch((): StandaloneOpenTargets => ({ kind: 'rejected', reason: 'unavailable' }))
+  active.add(pending)
+  void pending.then(() => active.delete(pending))
+  return pending
+}
+
 export function createStandaloneSettingsOwner(input: SettingsSqlTerminalOptions) {
   const options = { ...input, domain: domainSchema.parse(input.domain) }
   const identity = (operationId: string) => ownerIdentity(options, operationId)
@@ -266,6 +295,13 @@ export function createStandaloneSettingsOwner(input: SettingsSqlTerminalOptions)
     changes: { subscribe: changes.subscribe },
     readTarget(raw: SettingsTarget): Promise<StandaloneTargetReadResult> {
       return readStandaloneTarget(options, closing !== undefined, active, raw)
+    },
+    /** One page of the targets of a tenant that are neither retired nor withdrawn. */
+    openTargets(
+      page: Readonly<{ scopeRef: string; after: string | null }>,
+    ): Promise<StandaloneOpenTargets> {
+      if (closing) return Promise.resolve({ kind: 'rejected', reason: 'closing' })
+      return readOpenTargets(options, active, page)
     },
     mutate(raw: StandaloneMutation): Promise<SettingsCommitResult> {
       const reject = (reason: SettingsFailure['reason']) =>

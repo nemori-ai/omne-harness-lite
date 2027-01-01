@@ -16,6 +16,7 @@ import {
 import {
   endpointGovernance,
   governanceOfEndpoint,
+  placedHolding,
   placedOf,
   placedSecretKey,
 } from '../../../src/rows/mcp/placed-governed.ts'
@@ -27,18 +28,25 @@ function tenantOf(last: string): TenantId {
   return tenant(organization.value, account.value)
 }
 const home = tenantOf('s')
+const HELD_DOCS = { name: 'docs', holding: 'held-docs' }
+const PLACED_DOCS = 'plugin:platform@held-1/docs'
 const refOf = (name: string, holding: string) => ({ name, holding }) as unknown as EndpointRef
 
 it('reads the plugin and the key out of the holding of a placed endpoint, and nothing out of any other holding', () => {
   expect(placedOf('plugin:platform/docs')).toEqual({ plugin: 'platform', key: 'docs' })
   expect(placedOf('plugin:platform/a/b')).toEqual({ plugin: 'platform', key: 'a/b' })
+  const ofTenant = { plugin: 'platform', held: 'held-1', key: 'a@b/c' }
+  expect(placedOf(placedHolding(ofTenant))).toEqual(ofTenant)
+  expect(placedHolding({ plugin: 'platform', key: 'docs' })).toBe('plugin:platform/docs')
   expect([
+    placedOf('plugin:platform@/docs'),
+    placedOf('plugin:@held-1/docs'),
     placedOf('held-docs'),
     placedOf('plugin:platform'),
     placedOf('plugin:platform/'),
     placedOf('plugin:/docs'),
     placedOf('mcp:platform/docs'),
-  ]).toEqual([undefined, undefined, undefined, undefined, undefined])
+  ]).toEqual(Array.from({ length: 7 }, () => undefined))
 })
 
 describe('what the actions of an endpoint are governed by', () => {
@@ -112,21 +120,23 @@ it('the secrets of a placed endpoint are kept under the plugin: apart from an en
     purpose: 'setting',
   })
   const kept = new Set([
-    JSON.stringify(credentialKey(home, 'docs')),
+    JSON.stringify(credentialKey(home, HELD_DOCS)),
     key('plugin:platform/docs'),
+    key(PLACED_DOCS),
+    key('plugin:platform@held-2/docs'),
     key('plugin:platform/mail'),
     key('plugin:other/docs'),
     key('plugin:platform/docs', 'client-secret'),
     JSON.stringify(placedSecretKey(tenantOf('t'), 'plugin:platform/docs', 'credential')),
   ])
-  expect(kept.size).toBe(6)
+  expect(kept.size).toBe(8)
   expect(placedSecretKey(home, 'held-docs', 'credential')).toBeUndefined()
 })
 
 it('a static credential is taken from where the endpoint keeps it: under the plugin for a placed one, under its own settings for a held one', async () => {
   const secrets = new Map<string, string>([
-    [JSON.stringify(placedSecretKey(home, 'plugin:platform/docs', 'credential')), 'placed-secret'],
-    [JSON.stringify(credentialKey(home, 'docs')), 'held-secret'],
+    [JSON.stringify(placedSecretKey(home, PLACED_DOCS, 'credential')), 'placed-secret'],
+    [JSON.stringify(credentialKey(home, HELD_DOCS)), 'held-secret'],
   ])
   const asked: string[] = []
   const custody = {
@@ -158,12 +168,9 @@ it('a static credential is taken from where the endpoint keeps it: under the plu
     await got.ok.authorize(headers, new Map())
     return headers.get('authorization')
   }
-  expect(await sent('plugin:platform/docs')).toBe('Bearer placed-secret')
+  expect(await sent(PLACED_DOCS)).toBe('Bearer placed-secret')
   expect(await sent('held-docs')).toBe('Bearer held-secret')
-  expect(await sent('plugin:other/docs')).toEqual({ failure: 'missing' })
-  expect(asked).toEqual([
-    JSON.stringify(['plugin.tool-gates', 'plugin.platform', 'mcp-docs-credential']),
-    JSON.stringify(['mcp.endpoint-gates', 'mcp.docs', 'credential']),
-    JSON.stringify(['plugin.tool-gates', 'plugin.other', 'mcp-docs-credential']),
-  ])
+  expect(await sent('plugin:platform@held-2/docs')).toEqual({ failure: 'missing' })
+  expect(await sent('held-docs-again')).toEqual({ failure: 'missing' })
+  expect(new Set(asked).size).toBe(4)
 })

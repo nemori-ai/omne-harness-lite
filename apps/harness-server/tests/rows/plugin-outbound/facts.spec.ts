@@ -14,6 +14,8 @@ import { categoryCapabilityId } from '../../../src/entry/category-gates.ts'
 import { releaseOutboundFacts } from '../../../src/rows/plugin-outbound/facts.ts'
 import { tenantAssetSettingsKey } from '../../../src/rows/governance/tenant-settings-service.ts'
 import { settingsSecretCustodyKey } from '../../../src/rows/secret-custody/index.ts'
+import { tenantAssetsKey } from '../../../src/rows/tenant-assets/service.ts'
+import { tenantSecretPorts } from '../../../src/rows/settings/index.ts'
 import { tenantSecretItems, type DeclaredAsset } from '../../../src/rows/settings/tenant-secrets.ts'
 
 const TENANT_TEXT =
@@ -72,28 +74,40 @@ function custodyOf() {
 }
 
 describe('the secret of a credential, as the port reads it', () => {
-  it('is the one the settings entry wrote for plugin:<name> and the credential', async () => {
+  it('is the one the settings entry wrote for the holding of the plugin; the plugin removed and held again has none', async () => {
     const custody = custodyOf()
+    let now = held
+    const services: Record<string, unknown> = {
+      [tenantAssetSettingsKey]: {
+        declared: async () => {
+          throw new Error('one credential does not read every setting of the tenant')
+        },
+        declaredHolding: async () => now,
+      },
+      [settingsSecretCustodyKey]: custody,
+      [tenantAssetsKey]: {
+        open: async () => ({
+          readHeldCapability: async ({ capability }: { capability: { name: string } }) =>
+            capability.name === 'courier'
+              ? { kind: 'holding', holding: { holdingRef: now.holdingRef }, selected: { body: {} } }
+              : { kind: 'absent' },
+        }),
+      },
+    }
+    const ctx = {
+      settingsSecretCustody: custody,
+      get: (key: string) => services[key],
+    } as unknown as Context
     const items = await tenantSecretItems({
       release: { snapshot: () => ({ revision: 0, definitions: [] }), holdings: () => [] },
       custody,
-      declared: async () => [held],
-      declaredAsset: async () => held,
+      ...tenantSecretPorts(ctx),
     })(TENANT, { category: 'plugin', name: 'courier' })
     const secret = parseSecretText('s3cret')
     if (items === 'unavailable' || !secret.ok) throw new Error('the fixture is wrong')
     const scope = { layer: 'tenant', tenant: TENANT } as const
     const item = { asset: { category: 'plugin', name: 'courier' }, itemId: 'token' }
     expect(items.set({ scope, item, secret: secret.value, at: null })).toBe('written')
-    const services: Record<string, unknown> = {
-      [tenantAssetSettingsKey]: {
-        declared: async () => {
-          throw new Error('one credential does not read every setting of the tenant')
-        },
-      },
-      [settingsSecretCustodyKey]: custody,
-    }
-    const ctx = { get: (key: string) => services[key] } as unknown as Context
     const facts = releaseOutboundFacts(ctx)
     expect(await facts.secret(TENANT_TEXT, 'courier', 'token')).toEqual({
       kind: 'value',
@@ -101,6 +115,8 @@ describe('the secret of a credential, as the port reads it', () => {
     })
     expect(await facts.secret(TENANT_TEXT, 'courier', 'other')).toEqual({ kind: 'missing' })
     expect(await facts.secret(TENANT_TEXT, 'parcel', 'token')).toEqual({ kind: 'missing' })
+    now = { ...held, holdingRef: 'held-2' }
+    expect(await facts.secret(TENANT_TEXT, 'courier', 'token')).toEqual({ kind: 'missing' })
   })
 
   it('is unavailable while the secret custody is not there', async () => {
