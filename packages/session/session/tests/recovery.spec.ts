@@ -293,6 +293,7 @@ describe('what a step of the recovery leaves when it fails', () => {
 
     await scan(h)
     await vi.waitFor(() => expect(reported(h)).toEqual([['resume', 'denied']]))
+    expect(h.diagnostics()[0]?.failure).toMatchObject({ kind: 'denied' })
     expect(ordinalOf(await activeRun(h))).toBe(ordinalOf(run) + 1)
   })
 
@@ -570,6 +571,7 @@ describe('what a step of the recovery leaves when it fails', () => {
 
     await scan(h)
     await vi.waitFor(() => expect(reported(h)).toEqual([['claim', 'denied']]))
+    expect(h.diagnostics()[0]?.failure).toMatchObject({ kind: 'denied' })
     expect(agent.resume).not.toHaveBeenCalled()
     expect((await activeRun(h)).advance).toEqual(run.advance)
   })
