@@ -64,8 +64,9 @@ Ask the user first in two cases: the file is signed, and any change makes the si
 
 1. In a workbook whose formulas or numbers changed, `Office recalc` with `base`.
 2. `Office render`, and look. It says what it measured and what it found in the file; the picture shows the rest. Put right what is wrong and look once more. Two rounds are enough; when a round made it worse, go back to the version before. Nothing wrong: stop.
-3. `Files publish` with `base`, the original, and `meant`, the places you were to change; `全部内容` stands for all cells and words, as when you fill in a template. What else changed comes back as a list: put it back, or name it if it was meant too. A formula or chart that still points at the old place has to be corrected, and a macro put back: naming those does not help. For a file made from nothing, `base` is `none`.
-4. In your reply say what you did not read, count or look at, and what the user should know: a total now over its limit, a figure that was wrong before you came.
+3. Hold the text against what you were given, sentence by sentence. Nothing that matters is missing, and each statement keeps its condition, its dates and who said it: "Fang thinks the weather did it" must not become "the weather did it".
+4. `Files publish` with `base`, the original, and `meant`, the places you were to change; `全部内容` stands for all cells and words, as when you fill in a template. What else changed comes back as a list: put it back, or name it if it was meant too. A formula or chart that still points at the old place has to be corrected, and a macro put back: naming those does not help. For a file made from nothing, `base` is `none`.
+5. In your reply say what you did not read, count or look at, and what the user should know: a total now over its limit, a figure that was wrong before you came.
 
 Charts, tables and slides stay things one can click and change. Never hand over a page as one picture.
 
