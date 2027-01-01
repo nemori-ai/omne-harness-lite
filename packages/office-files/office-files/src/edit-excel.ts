@@ -22,13 +22,13 @@ type Held = {
   formula: Formula | undefined
 }
 type Row = { number: number; tag: Tag; end: number; isEmpty: boolean; cells: Held[] }
-type Range = readonly [left: number, top: number, right: number, bottom: number]
+export type Range = readonly [left: number, top: number, right: number, bottom: number]
 
 const placeOf = (place: string): readonly [column: number, row: number] => {
   const [, letters, digits] = /^\$?([A-Z]{1,3})\$?(\d+)$/u.exec(place) ?? []
   return [columnNumber(letters ?? ''), Number(digits ?? 0)]
 }
-function rangeOf(ref: string): Range {
+export function rangeOf(ref: string): Range {
   const [from, to] = ref.split(':')
   return [...placeOf(from ?? ''), ...placeOf(to ?? from ?? '')] as unknown as Range
 }

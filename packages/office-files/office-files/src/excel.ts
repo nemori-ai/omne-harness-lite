@@ -20,7 +20,7 @@ type Workbook = Readonly<{
 }>
 
 const isTrue = (value: string | undefined) => value === '1' || value === 'true'
-const partOf = (relations: readonly Relation[], type: string) =>
+export const partOf = (relations: readonly Relation[], type: string) =>
   relations.find(relation => relation.type === type && !relation.isOutside)?.target
 
 export function workbookOf(pack: OfficePackage): Workbook {
