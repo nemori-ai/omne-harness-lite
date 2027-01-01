@@ -762,6 +762,17 @@ describe('one name looked up for an adoption', () => {
     })
   })
 
+  it('tells what its source offers, that it does not, and that it cannot be told', async () => {
+    const look = (source: Source | null, asker = asA) =>
+      entriesOf(source === null ? [] : [source]).look(asker, 'probe__alpha')
+    const withheld = { entries: [], withheld: [{ name: 'probe__alpha', reason: 'not set up' }] }
+    const offering = probe(toA({ entries: [alpha], withheld: [] }))
+    expect(await look(offering)).toEqual({ kind: 'listed', entry: alpha })
+    expect(await look(offering, asB)).toEqual({ kind: 'absent' })
+    for (const source of [null, probe(() => withheld), probe(later(300, withheld))])
+      expect(await look(source)).toMatchObject({ kind: 'unread' })
+  })
+
   it.each([
     ['no source claims it', [] as Source[], 'no source of tool entries claims it now'],
     [

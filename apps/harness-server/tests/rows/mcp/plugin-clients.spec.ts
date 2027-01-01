@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Context } from '@deepseek-ai/cordis'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
 import {
   accountCodec,
@@ -10,28 +10,41 @@ import {
 } from '@omne-harness/legal-identity'
 import type { EndpointHolding, EndpointName } from '@omne-harness/mcp-contract'
 import type { GrantKey } from '@omne-harness/mcp-contract/provider'
-import { PLUGIN_CATEGORY, oauthClientItems } from '@omne-harness/plugin-host-local'
+import {
+  PLUGIN_CATEGORY,
+  oauthClientItems,
+  type HeldPlugins,
+} from '@omne-harness/plugin-host-local'
+import { readManifest } from '@omne-harness/plugin-protocol'
 import { GUEST_TOOL_GATES } from '@omne-harness/tool-host-local'
 import { holdingKey } from '../../../src/assets/official-holdings.ts'
 import { categoryCapabilityId } from '../../../src/entry/category-gates.ts'
 import { placedSecretKey } from '../../../src/rows/mcp/placed-governed.ts'
 import {
   configuredSecretOf,
+  endpointMayCome,
   placedHeldOf,
   sharedClientsOf,
 } from '../../../src/rows/mcp/plugin-clients.ts'
 import { settingsSecretCustodyKey } from '../../../src/rows/secret-custody/index.ts'
 import { tenantAssetsKey } from '../../../src/rows/tenant-assets/service.ts'
 
+const listed = vi.hoisted((): { now: () => Promise<HeldPlugins> } => ({
+  now: () => Promise.reject(new Error('the plugins of the tenant were listed')),
+}))
+vi.mock('@omne-harness/plugin-host-local', async importOriginal => ({
+  ...(await importOriginal<typeof import('@omne-harness/plugin-host-local')>()),
+  heldPlugins: () => listed.now(),
+}))
+
+const MANIFEST = new URL(
+  '../../../../../packages/plugin/plugin-host-local/skills/connect-service/plugins/google-workspace/plugin.json',
+  import.meta.url,
+)
+
 /** The held body of the first-party plugin, read the way the assets store keeps it: a JSON tree. */
 const manifest = (() => {
-  const text = readFileSync(
-    new URL(
-      '../../../../../packages/plugin/plugin-host-local/skills/connect-service/plugins/google-workspace/plugin.json',
-      import.meta.url,
-    ),
-    'utf8',
-  )
+  const text = readFileSync(MANIFEST, 'utf8')
   const read = readJsonText(text, {
     maxBytes: 1 << 20,
     maxDepth: 16,
@@ -200,5 +213,28 @@ describe('whether a plugin still places an endpoint', () => {
     expect(await placedHeldOf(worldOf('unreadable').ctx)(home, PLACED)).toEqual({
       failure: 'unknown',
     })
+  })
+})
+
+describe('whether the endpoint of a tool that is missing may still come', () => {
+  const read = readManifest(readFileSync(MANIFEST, 'utf8'))
+  if (read.kind !== 'read') throw new Error('fixture: no manifest')
+  const plugin = { name: 'google-workspace', manifest: read.manifest } as never
+  const { ctx } = worldOf(manifest)
+
+  it('is yes while a plugin in effect brings one of this name, whether or not it is up, and no once none does', async () => {
+    listed.now = async () => ({ kind: 'read', plugins: [plugin] })
+    expect(await endpointMayCome(ctx, home, 'mcp__gmail')).toBe(true)
+    expect(await endpointMayCome(ctx, home, 'mcp__desk')).toBe(false)
+    listed.now = async () => ({ kind: 'read', plugins: [] })
+    expect(await endpointMayCome(ctx, home, 'mcp__gmail')).toBe(false)
+  })
+
+  it('is yes where what the tenant holds cannot be read, and no for a tool of no endpoint', async () => {
+    listed.now = async () => ({ kind: 'unavailable' })
+    expect(await endpointMayCome(ctx, home, 'mcp__gmail')).toBe(true)
+    const nothing = { get: () => undefined } as unknown as Context
+    expect(await endpointMayCome(nothing, home, 'mcp__gmail')).toBe(true)
+    expect(await endpointMayCome(nothing, home, 'weather__chart')).toBe(false)
   })
 })

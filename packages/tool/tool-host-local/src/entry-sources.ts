@@ -5,7 +5,7 @@ import { defineSchema, jsonSchemaDefinition } from '@omne-harness/schema-provide
 import { canonicalDigest, resultWithData } from '@omne-harness/tool'
 import type {
   Access,
-  Adoption,
+  FixedToolRequest,
   ParameterContract,
   ToolCallId,
   ToolCommandDeclaration,
@@ -44,6 +44,7 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import { argumentsReader } from '@omne-harness/tool-definitions/authoring'
 import type { LocalToolBindingRegistry, ToolBindingPin, ToolListing } from './bindings.ts'
+import { commandStanding, type OfferedTool } from './command-standing.ts'
 
 export type SourcedCatalogEntries = Readonly<{
   live: readonly ToolListing[]
@@ -56,7 +57,13 @@ export interface LocalToolSourcedEntries<P> {
   /** Never fails as a whole; given `names`, asks only the sources they are under, so no release tool waits on one. */
   read(access: Access<P>, names?: readonly string[]): Promise<SourcedCatalogEntries>
   entry(access: Access<P>, name: string): Promise<ToolSourceEntry | string>
+  look(access: Access<P>, name: string): Promise<SourcedLook>
 }
+
+export type SourcedLook =
+  | Readonly<{ kind: 'listed'; entry: ToolSourceEntry }>
+  | Readonly<{ kind: 'absent' }>
+  | Readonly<{ kind: 'unread'; why: string }>
 
 export type LocalEntrySourcePolicy = Readonly<{
   listTimeoutMs: number
@@ -395,14 +402,15 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
     limits: policy.arguments,
     codec: input.codec,
   }
-  const loadedByDefinition = new WeakMap<ToolDefinition, Outcome<Loaded, string>>()
+  const loadedBy = new WeakMap<Source, WeakMap<ToolDefinition, Outcome<Loaded, string>>>()
 
   function loadedOf(
     access: Access<P>,
     source: Source,
     entry: ToolSourceEntry,
   ): Outcome<Loaded, string> {
-    const known = loadedByDefinition.get(entry.definition)
+    const ofSource = loadedBy.get(source) ?? new WeakMap<ToolDefinition, Outcome<Loaded, string>>()
+    const known = ofSource.get(entry.definition)
     if (known !== undefined) return known
     const implementation = implementationOf<P, E, B>(authoring, source, entry.definition)
     const answer: Outcome<Loaded, string> =
@@ -418,7 +426,7 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
               settings: SOURCE_ENTRY_SETTINGS,
             }) as Loaded,
           )
-    loadedByDefinition.set(entry.definition, answer)
+    loadedBy.set(source, ofSource.set(entry.definition, answer))
     return answer
   }
 
@@ -436,8 +444,8 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
   // it names can still be sent is for the source to judge before it sends.
   function selected(
     access: Access<P>,
-    definition: ToolDefinition,
-    executor: Adoption,
+    { definition, executor }: OfferedTool,
+    resumed?: Pick<FixedToolRequest, 'command'>,
   ): Outcome<Readonly<{ source: Source; loaded: Loaded }>, string> {
     const source = sourceOf(input.sources(access), definition.name)
     if (source === undefined) return fail('the entry source is not in service')
@@ -455,24 +463,35 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
       return fail('the source entry is not available now')
     if (canonicalDigest(entry.executor) !== canonicalDigest(executor))
       return fail('the source entry has another executor than the one the call was fixed with')
+    if (resumed && commandStanding({ definition, executor }, entry, resumed.command) !== 'stands')
+      return fail('the source entry is not as the call that waited was let through with')
     const loaded = loadedOf(access, source, { ...entry, definition })
     return 'failure' in loaded ? loaded : succeed({ source, loaded: loaded.ok })
+  }
+
+  async function look(access: Access<P>, name: string): Promise<SourcedLook> {
+    const source = sourceOf(input.sources(access), name)
+    if (source === undefined)
+      return { kind: 'unread', why: 'no source of tool entries claims it now' }
+    const listed = await listedBy(source, access, policy.listTimeoutMs)
+    if ('failure' in listed)
+      return { kind: 'unread', why: `its source cannot be read now (${listed.failure})` }
+    const entry = listed.ok.entries.find(item => item.definition.name === name)
+    if (entry !== undefined) return { kind: 'listed', entry }
+    const withheld = listed.ok.withheld.find(item => item.name === name)
+    return withheld === undefined
+      ? { kind: 'absent' }
+      : { kind: 'unread', why: `it is withheld (${withheld.reason})` }
   }
 
   const entries: LocalToolSourcedEntries<P> = {
     read: (access, names) =>
       readEntries(input.sources(access), access, policy.listTimeoutMs, names),
+    look,
     async entry(access, name) {
-      const source = sourceOf(input.sources(access), name)
-      if (source === undefined) return 'no source of tool entries claims it now'
-      const listed = await listedBy(source, access, policy.listTimeoutMs)
-      if ('failure' in listed) return `its source cannot be read now (${listed.failure})`
-      const found = listed.ok.entries.find(item => item.definition.name === name)
-      if (found !== undefined) return found
-      const withheld = listed.ok.withheld.find(item => item.name === name)
-      return withheld === undefined
-        ? 'its source does not list it to this session'
-        : `it is withheld (${withheld.reason})`
+      const seen = await look(access, name)
+      if (seen.kind === 'listed') return seen.entry
+      return seen.kind === 'absent' ? 'its source does not list it to this session' : seen.why
     },
   }
 
@@ -486,24 +505,24 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
           const { definition } = availability
           if (sourceOf(input.sources(access), definition.name) === undefined)
             return base.peek(access, availability)
-          const found = selected(access, definition, availability.executor)
+          const found = selected(access, availability)
           return 'failure' in found ? unavailable(found.failure) : succeed(found.ok.loaded)
         },
-        selectAndPin: (access, request, call) => {
+        selectAndPin: (access, request, call, isResuming) => {
           const { availability } = request
           const { definition } = availability
           if (sourceOf(input.sources(access), definition.name) === undefined)
-            return base.selectAndPin(access, request, call)
+            return base.selectAndPin(access, request, call, isResuming)
           if (availability.kind !== 'available') return unavailable('the fixed tool is unavailable')
-          const { executor } = availability
-          const found = selected(access, definition, executor)
+          const resumed = isResuming === true ? request : undefined
+          const found = selected(access, availability, resumed)
           if ('failure' in found) return unavailable(found.failure)
           const { source, loaded } = found.ok
           return succeed({
             loaded,
             pin: pinOf(source.prefix),
             repin: again => {
-              const current = selected(again, definition, executor)
+              const current = selected(again, availability)
               return 'failure' in current || current.ok.source !== source
                 ? unavailable('original source entry is absent')
                 : succeed(pinOf(source.prefix))

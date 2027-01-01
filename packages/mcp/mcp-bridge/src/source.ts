@@ -28,13 +28,13 @@ import {
   commandShapeText,
   endpointTool,
   MCP_SOURCE_PREFIX,
-  mcpActionExecutor,
+  mcpActionExecutorOf,
   type BridgeShape,
   UNDIVIDED,
   type EndpointGates,
 } from './convert.ts'
 import { askToConnect, needsConnection } from './connect-ask.ts'
-import { answered, resumed, type Answer, type McpAsking } from './asking.ts'
+import { answered, resumed, type Answer, type AskingDeps, type McpAsking } from './asking.ts'
 import { CONTINUATION_CHECKPOINT } from './continuation.ts'
 import { mcpTaskWait } from './task-wait.ts'
 import {
@@ -70,7 +70,10 @@ export type McpBridgeDependencies<P> = Readonly<{
 }>
 
 export type EndpointGovernance = EndpointGates &
-  Readonly<{ capability: Readonly<{ category: string; name: string }> }>
+  Readonly<{
+    capability: Readonly<{ category: string; name: string }>
+    server: string | null
+  }>
 
 type Row =
   | Readonly<{ kind: 'none' }>
@@ -174,6 +177,19 @@ async function calling<P>(
     : fail({ kind: 'definition-changed' })
 }
 
+const definitionNowIn =
+  <P>(deps: McpBridgeDependencies<P>): NonNullable<AskingDeps<P>['definitionNow']> =>
+  async (call, ref) => {
+    const known = call.declared === null ? null : await calling(deps, call, ref, call.declared)
+    return known !== null && 'ok' in known ? known.ok.definitionDigest : undefined
+  }
+
+const askingIn = <P>(deps: McpBridgeDependencies<P>, asking: McpAsking): AskingDeps<P> => ({
+  ...deps,
+  asking,
+  definitionNow: definitionNowIn(deps),
+})
+
 async function send<P>(
   deps: McpBridgeDependencies<P>,
   call: ToolSourceCall<P>,
@@ -241,6 +257,7 @@ async function governanceOf<P>(
   if (deps.governedBy === undefined)
     return succeed({
       capability: { category: mcpEndpointGates.category, name: ref.name },
+      server: null,
       ...UNDIVIDED,
     })
   try {
@@ -254,12 +271,12 @@ function rowContent(
   ref: EndpointRef,
   actions: readonly KnownAction[],
   open: boolean,
-  { capability, gates, gateOf }: EndpointGovernance,
+  { capability, server, gates, gateOf }: EndpointGovernance,
 ): string {
   return [
     ref.name,
     String(open),
-    JSON.stringify([capability, gates]),
+    JSON.stringify([capability, ref.holding, server, gates]),
     ...actions.flatMap(action => [...contentOf(action), gateOf(action.name)]),
   ].join('\n')
 }
@@ -290,7 +307,7 @@ export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntr
     return {
       capability: governance.capability,
       definition: made.ok.definition,
-      executor: mcpActionExecutor,
+      executor: mcpActionExecutorOf({ ...governance, holding: ref.holding }),
       availability:
         down?.availability.kind === 'unavailable'
           ? { kind: 'known-unavailable', reason: unavailableText(down.availability.reason) }
@@ -405,7 +422,7 @@ export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntr
               : [deps.asking.person.contract],
           },
           resume: async (call: ToolSourceResume<P>) =>
-            answerOf(await resumed({ ...deps, asking: deps.asking as McpAsking }, call)),
+            answerOf(await resumed(askingIn(deps, deps.asking as McpAsking), call)),
         }),
   }
 }

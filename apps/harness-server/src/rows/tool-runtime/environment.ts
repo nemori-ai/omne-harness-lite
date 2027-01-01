@@ -284,7 +284,7 @@ const offered = (layer: string, request: Planned): EnvironmentBinding[] => {
 }
 
 const CHANGED_SINCE =
-  'where this call may run is not what it was released for: a setting changed since, or it was made another way. It did not run; make the call again'
+  'where this call may run is not what it was released for: a setting changed since, or it was made another way. A new call is released for what holds now'
 
 /** The layers the gate of this call releases to, worked out again from the request that was fixed: a setting changed since is not run on under the gate that released another. Null: no layer tells its calls apart. */
 async function placedLayers(

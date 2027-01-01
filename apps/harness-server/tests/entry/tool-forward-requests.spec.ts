@@ -115,6 +115,7 @@ describe('trusted forwarding target preparation', () => {
                 executor: 'executor' in found ? found.executor : null,
                 availability: { kind: 'available' },
               }) as never,
+            look: () => Promise.reject(new Error('only a call that waited asks its source')),
           }),
           admitted: (consumer, target, match) => {
             asked.push([consumer, target.definition.name, target.gate, match])
