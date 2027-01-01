@@ -256,6 +256,20 @@ function laterCases(): readonly ConformanceCase<EventRecordsFixture>[] {
       },
     ),
     conformanceCase<F>(
+      'ER11',
+      'ending what is ended already answers the same and writes nothing: one whose answer was lost may be asked again',
+      async f => {
+        const key = await subscribed(f)
+        const at = '2026-11-27T23:00:00.000Z'
+        assert.deepEqual(await f.records.end(key, undefined, 'refused', at), succeed('ended'))
+        const row = await f.records.read(key)
+        const items = await f.records.occurrences(key, 0, 10)
+        assert.deepEqual(await f.records.end(key, undefined, 'type-gone', at), succeed('ended'))
+        assert.deepEqual(await f.records.read(key), row)
+        assert.deepEqual(await f.records.occurrences(key, 0, 10), items)
+      },
+    ),
+    conformanceCase<F>(
       'ER10',
       'an end names its registration: one made under the same key since is left as it is, and another revision of the same one is ended',
       async f => {
@@ -367,6 +381,7 @@ export function createMemoryEventRecords(): MemoryEventRecords {
       if (down) return away()
       const entry = rows.get(keyText(key))
       if (entry === undefined || entry.row.registration !== registration) return succeed('absent')
+      if (entry.row.state === 'terminated') return succeed('ended')
       const items = stored.get(keyText(key)) ?? []
       items.push({ seq: (seq += 1), kind: 'ended', receivedAt: at, reason })
       stored.set(keyText(key), items)

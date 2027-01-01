@@ -375,10 +375,16 @@ it('says which sources the last failed refresh had, whatever kept it from being 
       calendarId: command.address.calendarId,
     })
     if (health.kind !== 'ok') throw new Error(health.kind)
-    return health.value.lastFailedHad
+    return health.value.lastFailed?.came
+  }
+  const lastReasons = async () => {
+    const { calendarId } = run('v1').command.address
+    const health = await world.journal.health({ systemScopeRef: scope, calendarId })
+    return health.kind === 'ok' ? health.value.lastFailed?.reasons : health
   }
   try {
     expect(await finish(1, 'rejected')).toEqual(['source-1'])
+    expect(await lastReasons()).toEqual(['fixture reason'])
     expect(await finish(2, 'withheld')).toEqual(['source-2'])
     expect(await finish(3, 'refused')).toEqual(['source-3'])
     expect(await finish(4, 'withheld', 'importSeed')).toBeUndefined()

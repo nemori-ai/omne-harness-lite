@@ -15,8 +15,10 @@ import {
 } from './schema.ts'
 import { count, record, records } from './records.ts'
 
-/** The sources a failed refresh had: it was not for want of these that its schedule was not adopted. */
-function hadBy(port: ReadPort, sequence: unknown): Readonly<{ lastFailedHad?: string[] }> {
+type LastFailed = Readonly<{ lastFailed?: { came: string[]; reasons: string[] } }>
+
+/** What a failed refresh had in hand, and what was said of it. */
+function lastFailedOf(port: ReadPort, sequence: unknown): LastFailed {
   if (sequence === null) return {}
   const run = record(
     port,
@@ -24,9 +26,9 @@ function hadBy(port: ReadPort, sequence: unknown): Readonly<{ lastFailedHad?: st
     [Number(sequence)],
     storedRunSchema,
   )
-  return run?.command.address.operation === 'refresh'
-    ? { lastFailedHad: run.command.candidate.sources.map(source => source.sourceId) }
-    : {}
+  if (run?.command.address.operation !== 'refresh') return {}
+  const { sources, reasons } = run.command.candidate
+  return { lastFailed: { came: sources.map(source => source.sourceId), reasons: [...reasons] } }
 }
 
 function health(input: Extract<Read, { kind: 'health' }>, port: ReadPort): JsonValue {
@@ -61,7 +63,7 @@ function health(input: Extract<Read, { kind: 'health' }>, port: ReadPort): JsonV
       .string()
       .nullable()
       .parse(failures?.[1] ?? null),
-    ...hadBy(port, failures?.[2] ?? null),
+    ...lastFailedOf(port, failures?.[2] ?? null),
     lastSuccess: success === undefined ? null : z.string().parse(success[1]),
   }
 }
