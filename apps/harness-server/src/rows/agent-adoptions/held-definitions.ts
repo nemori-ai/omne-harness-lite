@@ -5,7 +5,7 @@ import {
   type Inheritance,
   type InheritedCategory,
 } from '@omne-harness/agent-contract'
-import { capabilityId, collectCandidates, evaluate, type Candidate } from '@omne-harness/assets'
+import { capabilityId, collectCandidates, type Candidate } from '@omne-harness/assets'
 import type { Adoption } from '@omne-harness/session-contract'
 import {
   candidateOfRevision,
@@ -15,6 +15,7 @@ import {
 } from '../tenant-assets/layers.ts'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { AgentAdoptionsConfig } from './config.ts'
+import { absent, chosenDefinition, unavailable, unusable } from './chosen-definition.ts'
 import type { DefinitionAsker, DefinitionLookup, DefinitionReading } from './definition-mappings.ts'
 import { DEFINITION_CATEGORY, definitionEntry, writtenDefinitionOf } from './entry.ts'
 import { entriesOf } from './held-names.ts'
@@ -40,11 +41,6 @@ export type DefinitionReadingInput = Readonly<{
 
 type Official = OfficialDefinitions &
   Readonly<{ standing: Readonly<Record<InheritedCategory, CategoryStanding>> }>
-
-const absent = (reason: string): DefinitionLookup => ({ kind: 'absent', reason })
-/** The name is held in force, and the version held under it cannot be used. */
-const unusable = (reason: string): DefinitionLookup => ({ kind: 'absent', reason, held: true })
-const unavailable = (diagnostic: string): DefinitionLookup => ({ kind: 'unavailable', diagnostic })
 
 function candidateOf(name: string, held: Candidate): Adoption {
   return Object.freeze({
@@ -163,14 +159,10 @@ export function createDefinitionReading(input: DefinitionReadingInput): Definiti
       if (!capability.ok) return absent('a definition has a name')
       const layers = await input.layers(asker)
       if (layers === undefined) return unavailable('the assets of the tenant cannot be read')
-      const answer = evaluate({
-        layers: await collectCandidates(layers.sources, capability.id),
-        eligible: () => 'yes',
-      })
-      if (answer.kind === 'unavailable')
-        return unavailable(`the ${answer.layer} layer cannot be read`)
-      if (answer.kind === 'none') return absent(`no definition is named ${name}`)
-      return heldFound(official, asker.tenant, layers, name, answer.candidate)
+      const candidates = await collectCandidates(layers.sources, capability.id)
+      return chosenDefinition(candidates, name, held =>
+        heldFound(official, asker.tenant, layers, name, held),
+      )
     },
     async adopted(asker, candidate) {
       const official = await officialNow()

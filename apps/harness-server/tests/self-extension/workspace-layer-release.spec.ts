@@ -11,8 +11,8 @@ import {
   planner,
   tools,
 } from '../support/planned-model.ts'
-import { history, pollUntil, toolResults } from '../support/release-tree.ts'
-import { COUNT_PY, inWorkspace, WORDCOUNT, write } from './support.ts'
+import { history, historyOf, pollUntil, toolResults } from '../support/release-tree.ts'
+import { COUNT_PY, inWorkspace, recordingModel, WORDCOUNT, write } from './support.ts'
 
 const HELPER_MD = `---
 name: helper
@@ -69,8 +69,8 @@ describe('a tool and a definition kept in the workspace, on the release tree', (
         expect(next).toContain('Count the words of a text')
         expect(next).toMatch(/^4$/mu)
         expect(next).toContain('"agent":"helper","type":"non-master"')
-        // The type is what the definition says, whoever brings it.
-        expect(next).toContain('"agent":"boss","type":"master"')
+        // A workspace carries no master: the one that says it is one is not there.
+        expect(next).not.toContain('"agent":"boss"')
         expect(next).toContain('started in the background')
         const listed = await pollUntil(
           'the session of the helper to be listed',
@@ -116,6 +116,80 @@ describe('a tool and a definition kept in the workspace, on the release tree', (
         ])
         expect(told).toContain('a person can start a session with it only once it is published')
       })
+    },
+  )
+
+  it(
+    'a master the tenant holds stays itself under a workspace that carries its name, for the person and for who is handed work',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const chief = (type: string, line: string) =>
+        `---\nname: chief\ntype: ${type}\nsummary: Runs the work.\n---\n${line}\n`
+      const model = recordingModel()
+      await inWorkspace(
+        async (ask, tree) => {
+          const dir = 'work/chief'
+          expect(
+            await ask(
+              [write(`${dir}/AGENT.md`, chief('master', 'MARK-MINE'))],
+              [
+                extensions('publish', {
+                  id: 'op-1',
+                  category: 'AgentDefinition',
+                  name: 'chief',
+                  dir,
+                }),
+              ],
+            ),
+          ).toContain('done OmneExtensions publish')
+          const listed = (await cliOk(tree, ['workspace', 'list'])).body['workspaces']
+          const [{ workspace }] = listed as [{ workspace: string }]
+          const shown = (await cliOk(tree, ['workspace', 'show', workspace])).body['instances']
+          const [{ instance }] = shown as [{ instance: string }]
+          const place = ['--workspace', workspace, '--instance', instance]
+          const made = await cliOk(tree, ['create-session', '--definition', 'chief', ...place])
+          const session = String(made.body['session'])
+          const say = (text: string) =>
+            cliOk(tree, ['send-input', '--session', session, '--text', text])
+          const ended = (wanted: number) =>
+            pollUntil(
+              `run ${String(wanted)} of the chief to end`,
+              () => historyOf(tree, session),
+              seen => seen.filter(entry => entry.kind === 'run.terminal').length >= wanted,
+            )
+          await say('begin')
+          await ended(1)
+
+          await ask([write('.omne/agents/chief/AGENT.md', chief('non-master', 'MARK-THEIRS'))])
+          const from = model.requests.length
+          await say('go on')
+          await ended(2)
+          await ask([agents('dispatch', { mode: 'delegate', agent: 'chief', instruction: 'help' })])
+          await pollUntil(
+            'the chief that was handed work to be asked',
+            async () =>
+              model.requests.slice(from).filter(asked => asked.system.includes('MARK-')).length,
+            count => count >= 2,
+          )
+          const systems = model.requests.slice(from).map(({ system }) => system)
+          expect(systems.some(system => system.includes('MARK-MINE'))).toBe(true)
+          expect(systems.some(system => system.includes('MARK-THEIRS'))).toBe(false)
+
+          // Removed: the session of the person does not fall to the one of the workspace.
+          const removed = extensions('remove', {
+            id: 'op-2',
+            category: 'AgentDefinition',
+            name: 'chief',
+          })
+          expect(await ask([removed])).toContain('done OmneExtensions remove')
+          await say('still there?')
+          await new Promise(resolve => setTimeout(resolve, 3000))
+          const pending = await cliOk(tree, ['read-pending', '--session', session])
+          expect(JSON.stringify(pending.body)).toContain('still there?')
+          expect(model.requests.some(({ system }) => system.includes('MARK-THEIRS'))).toBe(false)
+        },
+        { script: model.script },
+      )
     },
   )
 })
