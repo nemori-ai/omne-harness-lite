@@ -12,6 +12,7 @@ import {
   type ToolActionResolution,
   type ToolAvailability,
   type ToolCallLabel,
+  type ToolGate,
   type ToolReleaseDetails,
 } from '@omne-harness/tool-contract'
 import { forwardIntentOfCall } from '@omne-harness/tool-host-local'
@@ -163,7 +164,8 @@ export function createToolCallLabeling(
   }
 }
 
-type Definition = Extract<ToolAvailability, { kind: 'available' }>['definition']
+type Available = Extract<ToolAvailability, { kind: 'available' }>
+type Definition = Available['definition']
 
 export function landsOnTarget(definition: Definition, command: string | null): { target?: true } {
   const declared =
@@ -197,7 +199,7 @@ async function judgedDefinition(ports: ForwardRequestPorts, input: Input) {
     entry !== undefined &&
     availability.layer.kind === 'official' &&
     canonicalDigest(availability.definition.adoption) === canonicalDigest(entry.asset.adoption)
-  return succeed({ definition: availability.definition, released })
+  return succeed({ definition: availability.definition, layer: availability.layer, released })
 }
 
 function namedCommand(definition: Definition, effectiveArguments: string): string | null {
@@ -211,7 +213,15 @@ function namedCommand(definition: Definition, effectiveArguments: string): strin
 
 type Standing = Exclude<CommandStanding, 'nowhere'>
 
-const partsOf = ({ gate, under }: Standing) => ({ gate, ...(under === undefined ? {} : { under }) })
+/** That a card may be answered outside counts only where the tool came with the deployment. */
+function saidBy({ layer }: Pick<Available, 'layer'>, gate: ToolGate): ToolGate {
+  const { outside, ...rest } = gate
+  return outside === undefined || layer.kind === 'official' ? gate : rest
+}
+const partsOf = ({ gate, under }: Standing, tool: Pick<Available, 'layer'>) => ({
+  gate: gate.kind === 'gate' ? { ...gate, gate: saidBy(tool, gate.gate) } : gate,
+  ...(under === undefined ? {} : { under: saidBy(tool, under) }),
+})
 
 const landsOf = (
   { definition, command }: StandingCall,
@@ -226,7 +236,7 @@ export function createToolActionResolution(ports: ForwardRequestPorts): ActionRe
       if ('failure' in judged) return judged
       const place = await ports.places(input.tenant, input.name, input.pass)
       if ('failure' in place) return place
-      const { definition, released } = judged.ok
+      const { definition, layer, released } = judged.ok
       const { effectiveArguments } = input
       const called = callOf(definition, effectiveArguments)
       const command =
@@ -251,7 +261,7 @@ export function createToolActionResolution(ports: ForwardRequestPorts): ActionRe
           : ports.sourced?.().entry(input, input.name)?.capability
         return succeed({
           kind: 'own',
-          ...partsOf(own),
+          ...partsOf(own, { layer }),
           ...(capability === undefined ? {} : { capability }),
           ...landsOf(asked, own),
         })
@@ -310,7 +320,7 @@ async function carriedAction(
       definition: target.adoption,
       command: intent.command,
       effectiveArguments: resolved.ok.effective,
-      ...partsOf(standing),
+      ...partsOf(standing, resolved.ok.availability),
       ...landsOf(asked, standing),
     },
   })

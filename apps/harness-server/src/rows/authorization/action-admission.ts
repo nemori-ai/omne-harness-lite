@@ -373,6 +373,7 @@ async function judgeGate(judging: Judging, asked: Judged): Promise<AdmissionDeci
     gate: current.gate,
     lasting,
     alwaysAsks: of.ceiling === 'ask',
+    outside: of.outside === true,
     ...(current.because === undefined ? {} : { because: current.because }),
   })
 }

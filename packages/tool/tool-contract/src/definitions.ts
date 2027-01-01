@@ -91,6 +91,8 @@ export type ToolGate = Readonly<{
   known?: readonly string[]
   on?: Readonly<{ layers: readonly string[]; without?: string }>
   refusedFor?: 'session'
+  /** Its card may be answered outside the application, such as in a chat. It counts only on a tool the deployment brought. */
+  outside?: true
 }>
 /** The kind of a typed release detail, with its major version, and the JSON Schema of its value. */
 export type ToolCommandReleaseDetail = Readonly<{ kind: string; schema: JsonValue }>

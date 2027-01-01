@@ -48,6 +48,7 @@ export function decisionColumns(decision: Decision) {
     ...replyColumns(decision.reply),
     stringCell(decision.basisRef),
     stringCell(decision.commitReceipt),
+    decision.from === undefined ? null : stringCell(decision.from.platform),
   ] as const
 }
 /** Every filled cell goes in; the reply schema is strict, so a cell another kind owns is refused. */
@@ -74,5 +75,6 @@ export function decodeDecision(request: RequestRef, cardId: string, cells: reado
     reply: decodeReply(cells.slice(3, 7)),
     basisRef: readStringCell(cells[7]),
     commitReceipt: readStringCell(cells[8]),
+    ...(cells[9] === null ? {} : { from: { kind: 'outside', platform: readStringCell(cells[9]) } }),
   })
 }

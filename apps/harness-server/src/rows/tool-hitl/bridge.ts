@@ -19,7 +19,11 @@ import {
   IndependentCommandSchema,
   type IndependentCommand,
 } from '@omne-harness/human-intervention-local'
-import { hitlBackgroundWait, hitlDecisionWait } from '@omne-harness/human-intervention-tool'
+import {
+  decisionWaitOf,
+  hitlBackgroundWait,
+  hitlDecisionWait,
+} from '@omne-harness/human-intervention-tool'
 import { standingPrincipalRef } from '@omne-harness/identity'
 import { readJsonText } from '@omne-harness/json-text'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
@@ -34,6 +38,7 @@ import {
   type DecisionValue,
   type DurableEvidence,
   type Reply,
+  type ToolAvailability,
   type ToolCallId,
   type ToolFailure,
   type ToolOperationId,
@@ -178,8 +183,7 @@ type FindWait = (recovery: Pick<ToolRecovery, 'waits' | 'tasks'>) => ToolWaitId 
 type Questions = DecisionRequest['questions']
 type AskIntent = Extract<Recovery['waits'][number]['intent'], { kind: 'ask' }>
 
-const isContract = ({ schemas }: AskIntent, { adoption }: typeof hitlDecisionWait): boolean =>
-  canonicalDigest(schemas.contract) === canonicalDigest(adoption)
+const contractOf = ({ schemas }: AskIntent) => decisionWaitOf(schemas.contract)
 
 function keptQuestions(
   fixed: Recovery,
@@ -187,7 +191,7 @@ function keptQuestions(
   intent: AskIntent,
   request: DurableEvidence | null,
 ): Outcome<Questions, ToolFailure> {
-  if (!isContract(intent, hitlDecisionWait) && !isContract(intent, hitlBackgroundWait))
+  if (contractOf(intent) === undefined)
     return invalid('wait', 'the wait is not a decision wait of human intervention')
   if (request !== null && canonicalDigest(intent.request) !== canonicalDigest(request))
     return invalid('request', 'the request is not the request of the wait')
@@ -200,6 +204,16 @@ function keptQuestions(
     ? invalid('request', 'the kept request is not a decision request')
     : succeed(questions)
 }
+
+/** That a card may be answered outside counts only where the tool came with the deployment. */
+const saidOutside = (questions: Questions, tool: ToolAvailability): Questions =>
+  tool.kind === 'available' && tool.layer.kind === 'official'
+    ? questions
+    : questions.map(question => {
+        if (question.kind !== 'question') return question
+        const { answerableOutside: _said, ...rest } = question
+        return rest
+      })
 
 async function keptCards(
   input: ToolHitlBridgeInput,
@@ -224,9 +238,14 @@ async function keptCards(
     return invalid('wait', 'no wait of the call asks a person')
   const questions = keptQuestions(fixed.ok, wait, intent, request)
   if ('failure' in questions) return questions
-  const tool = fixed.ok.request.availability.definition.name
-  const outlivesRun = isContract(intent, hitlBackgroundWait)
-  return succeed({ fixed: fixed.ok, outlivesRun, cards: { wait, questions: questions.ok, tool } })
+  const { availability } = fixed.ok.request
+  const tool = availability.definition.name
+  const outlivesRun = contractOf(intent) === 'background'
+  return succeed({
+    fixed: fixed.ok,
+    outlivesRun,
+    cards: { wait, questions: saidOutside(questions.ok, availability), tool },
+  })
 }
 
 // A call that Tools forwarded, or one that waits in the background, outlives the turn that started it: its card is the session's, answerable after that Run ends.
