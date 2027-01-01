@@ -2,7 +2,7 @@ import { CodeSurface, Disclosure } from '@omne-harness/ui-kit'
 import type { ReactNode } from 'react'
 import { toolCodeCard } from '../parts.ts'
 import type { CallChildrenStore } from '../model/call-children.ts'
-import { keptChildrenIn } from '../model/kept-children.ts'
+import { keptChildrenIn, type KeptChildren } from '../model/kept-children.ts'
 import { CallChildren, ChildrenList, type ChildMediaDraw } from './call-children.tsx'
 
 /** One call of a tool as the conversation hands it to a drawing; `call` is null before it has a reference. */
@@ -25,6 +25,19 @@ export function programOf(given: unknown): string | null {
   return typeof code === 'string' && code !== '' ? code : null
 }
 
+/** The calls a result keeps. What the page showed of one while it ran it goes on showing, kept or not. */
+function keptOf(
+  texts: ToolCallSubject['forDrawing'],
+  shown: (ordinal: number) => string | null,
+): KeptChildren | null {
+  if (texts === null || texts === undefined) return null
+  const { items, more } = keptChildrenIn(texts)
+  return {
+    items: items.map(item => ({ ...item, preview: item.preview ?? shown(item.ordinal) })),
+    more,
+  }
+}
+
 const REFERENCE = /^\["tool-invocation",/u
 
 /** The conversation's own row of the call, then the program as code, then the calls it made: asked of Tool while
@@ -45,7 +58,10 @@ export function CodeCard({
   const program = programOf(subject.arguments)
   const reference = subject.call !== null && REFERENCE.test(subject.call) ? subject.call : null
   const draws = media === undefined ? {} : { media }
-  const over = subject.forDrawing ?? null
+  const kept = keptOf(
+    subject.forDrawing,
+    reference === null ? () => null : at => store.shownOf(tenant, reference, at),
+  )
   return (
     <div className="omne-process-stack" {...toolCodeCard.props}>
       {generic()}
@@ -54,9 +70,15 @@ export function CodeCard({
           <CodeSurface name="TypeScript" text={program} />
         </Disclosure>
       )}
-      {over !== null ? <ChildrenList {...keptChildrenIn(over)} {...draws} /> : null}
-      {over === null && reference !== null ? (
-        <CallChildren store={store} tenant={tenant} reference={reference} {...draws} />
+      {kept !== null ? <ChildrenList {...kept} {...draws} /> : null}
+      {kept === null && reference !== null ? (
+        <CallChildren
+          store={store}
+          tenant={tenant}
+          reference={reference}
+          over={subject.state === 'no-result'}
+          {...draws}
+        />
       ) : null}
     </div>
   )

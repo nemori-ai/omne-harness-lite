@@ -1,6 +1,6 @@
 import { LoadingIndicator, MediaPile, StateWord, type StateLabel } from '@omne-harness/ui-kit'
 import type { ToolCallChild } from '@omne-harness/tool-protocol'
-import { useCallback, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { toolCallChildren } from '../parts.ts'
 import type { CallChildrenStore } from '../model/call-children.ts'
 import type { ShownChild } from '../model/kept-children.ts'
@@ -26,6 +26,8 @@ function ChildState({ state }: { readonly state: ToolCallChild['state'] }) {
   if (word !== null) return <StateWord state={word} />
   return state === 'running' ? <LoadingIndicator size="sm" /> : null
 }
+
+const NOT_KEPT = '参数由程序给出，没有留下'
 
 /** The calls a program made, one row each by ordinal; none draws nothing. The media their results keep for a person
  * stand under the rows, piled when there are several. */
@@ -58,7 +60,7 @@ export function ChildrenList({
             <span className="omne-process-term">
               {item.command === null ? item.tool : `${item.tool} ${item.command}`}
             </span>
-            <span className="omne-process-intent">{item.preview}</span>
+            <span className="omne-process-intent">{item.preview ?? NOT_KEPT}</span>
             <ChildState state={item.state} />
           </li>
         ))}
@@ -75,11 +77,13 @@ export function CallChildren({
   store,
   tenant,
   reference,
+  over = false,
   media,
 }: {
   readonly store: CallChildrenStore
   readonly tenant: string
   readonly reference: string
+  readonly over?: boolean
   readonly media?: ChildMediaDraw
 }) {
   const subscribe = useCallback(
@@ -87,6 +91,9 @@ export function CallChildren({
     [store, tenant, reference],
   )
   const view = useSyncExternalStore(subscribe, () => store.read(tenant, reference))
+  useEffect(() => {
+    if (over) store.over(tenant, reference)
+  }, [store, tenant, reference, over])
   return view.kind === 'listed' ? (
     <ChildrenList items={view.items} {...(media === undefined ? {} : { media })} />
   ) : null

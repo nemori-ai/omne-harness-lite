@@ -1,8 +1,12 @@
 import type { ToolCallChild } from '@omne-harness/tool-protocol'
 
 /** One call a program made, as a row shows it: read from the table while it is kept, and from the result of the call after. */
-export type ShownChild = Pick<ToolCallChild, 'ordinal' | 'tool' | 'command' | 'preview' | 'state'> &
-  Readonly<{ media?: readonly ShownMedium[] }>
+export type ShownChild = Pick<ToolCallChild, 'ordinal' | 'tool' | 'command' | 'state'> &
+  Readonly<{
+    /** Null: the words of the call came out of the program, and the history does not keep them. */
+    preview: string | null
+    media?: readonly ShownMedium[]
+  }>
 type ShownMedium = Readonly<{ kind: string; ref: Readonly<{ digest: string }> }>
 
 /** The calls a result keeps, and how many more there were. */
@@ -38,7 +42,7 @@ function shownOf(call: unknown): ShownChild[] {
       ordinal,
       tool,
       command: typeof command === 'string' ? command : null,
-      preview: typeof preview === 'string' ? preview : '',
+      preview: typeof preview === 'string' ? preview : null,
       state: STATES.has(state) ? (state as ToolCallChild['state']) : 'unknown',
       ...(Array.isArray(media) ? { media: media.filter(isMedium) } : {}),
     },

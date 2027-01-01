@@ -291,7 +291,7 @@ describe('the call of Code in the conversation', () => {
     render(
       <CodeCard store={store} tenant={TENANT} subject={over} generic={generic} media={media} />,
     )
-    expect(rows()).toEqual([['1', 'Files', '', '结果不明']])
+    expect(rows()).toEqual([['1', 'Files', '参数由程序给出，没有留下', '结果不明']])
     expect(media).not.toHaveBeenCalled()
   })
 
@@ -314,6 +314,100 @@ describe('the call of Code in the conversation', () => {
     await settle()
     expect(list).toHaveBeenCalledTimes(1)
     expect(store.read(TENANT, REFERENCE)).toEqual({ kind: 'unread' })
+  })
+
+  it('says so where the history does not keep the words of a call, and goes on showing those the page has shown', async () => {
+    const call = (ordinal: number, preview: string | null) => ({
+      ordinal,
+      tool: 'Shell',
+      command: 'execute',
+      preview,
+      state: 'completed',
+    })
+    const live = (ordinal: number) =>
+      item(ordinal, 'running', {
+        tool: 'Shell',
+        command: 'execute',
+        preview: `run ${String(ordinal)}`,
+      })
+    const { store } = storeOf([page([live(1)])])
+    const kept = keeping([call(1, null), call(2, null), call(3, 'echo hi')])
+    const card = (forDrawing: ToolCallSubject['forDrawing'], at = store) => (
+      <CodeCard
+        store={at}
+        tenant={TENANT}
+        subject={subject({ call: REFERENCE, forDrawing: forDrawing ?? null })}
+        generic={generic}
+      />
+    )
+    const shown = render(card(null))
+    await screen.findByRole('list', { name: '子调用' })
+    shown.rerender(card(kept))
+    const words = () => rows().map(([, , preview]) => preview)
+    expect(words()).toEqual(['run 1', '参数由程序给出，没有留下', 'echo hi'])
+    shown.unmount()
+    const again = render(card(kept))
+    expect(words()[0]).toBe('run 1')
+    again.unmount()
+    render(card(kept, storeOf([]).store))
+    expect(words().slice(0, 2)).toEqual(['参数由程序给出，没有留下', '参数由程序给出，没有留下'])
+  })
+
+  it.each([
+    ['Tool has it no longer', { outcome: 'denied' }],
+    ['each position has an end', page([item(1, 'stopped')])],
+  ])(
+    'a call cancelled with its turn keeps the list on the screen, and is asked no more once %s',
+    async (_what, last) => {
+      vi.useFakeTimers()
+      try {
+        const fake = client([
+          page([item(1, 'running')]),
+          page([item(1, 'background')]),
+          { outcome: 'basis-unavailable' },
+          last,
+        ])
+        const store = new CallChildrenStore(fake.client as never, 2000)
+        const at = (state: string) => (
+          <CodeCard
+            store={store}
+            tenant={TENANT}
+            subject={subject({ call: REFERENCE, state, forDrawing: null })}
+            generic={generic}
+          />
+        )
+        const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+        const shown = render(at('working'))
+        await pass(10)
+        expect(rows()).toHaveLength(1)
+        shown.rerender(at('no-result'))
+        expect(rows()).toHaveLength(1)
+        await pass(2000)
+        expect(rows()).toEqual([['1', 'Files read', 'a1.txt', '在后台']])
+        await pass(20_000)
+        expect(rows()).toHaveLength(1)
+        expect(fake.list).toHaveBeenCalledTimes(4)
+      } finally {
+        vi.useRealTimers()
+      }
+    },
+  )
+
+  it('goes on asking of a call that goes on, whatever one read answers', async () => {
+    vi.useFakeTimers()
+    try {
+      const fake = client([{ outcome: 'denied' }])
+      const store = new CallChildrenStore(fake.client as never, 2000)
+      const stop = store.subscribe(TENANT, REFERENCE, () => {})
+      await vi.advanceTimersByTimeAsync(4100)
+      expect(fake.list).toHaveBeenCalledTimes(3)
+      store.over(TENANT, REFERENCE)
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(fake.list).toHaveBeenCalledTimes(4)
+      stop()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it.each([

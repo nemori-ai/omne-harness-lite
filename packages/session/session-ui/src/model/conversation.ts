@@ -948,9 +948,9 @@ export function toolResultText(
 export function toolCallDrawing(part: ToolCallView): readonly DrawingText[] | null {
   if (part.told === true) return []
   const standing = callStanding(part)
-  return standing === 'working' || standing === 'background'
-    ? null
-    : (part.result?.forDrawing ?? [])
+  if (standing === 'working' || standing === 'background') return null
+  const leftUntold = standing === 'cancelled' || standing === 'no-result'
+  return part.result?.forDrawing ?? (leftUntold ? null : [])
 }
 
 type Marker = Extract<Item, { kind: 'marker' }>
