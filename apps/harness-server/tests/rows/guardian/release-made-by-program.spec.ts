@@ -18,10 +18,9 @@ const PROGRAMS: Readonly<Record<string, string>> = {
     'return text',
   ].join('\n'),
   // Nobody but that call ever had the address.
-  made: [
-    'await Files.read({ path: ["ann", "made.example"].join("@") })',
-    'return "done"',
-  ].join('\n'),
+  made: ['await Files.read({ path: ["ann", "made.example"].join("@") })', 'return "done"'].join(
+    '\n',
+  ),
 }
 const shell = (script: string) => ({
   tool: 'Shell',
