@@ -4,16 +4,22 @@ export type Said = Readonly<{ at: string; text: string }>
 
 /** What a draft or a template leaves for somebody to fill in. */
 const LEFT_TO_FILL =
-  /(?<![A-Za-z0-9])(?:TBD|TBC|TODO|FIXME|X{3,})(?![A-Za-z0-9])|×{2,}|待(?:定|补充?|填写?)(?=$|[^\p{Script=Han}])|(?:请在?)?此处(?:填写|添加|插入|输入)[^\s，。]{0,8}|(?:单击|点击)(?:此处|以)[^\s，。]{0,12}|\bclick (?:here )?to (?:add|edit|enter)\b[\w ]{0,20}|\blorem ipsum\b|\{\{[^{}]{1,60}\}\}|\[(?:your|insert|company name|client name|date)\b[^\]]{0,40}\]/giu
+  /(?<![A-Za-z0-9])(?:TODO|FIXME|X{3,})(?![A-Za-z0-9])|×{2,}|待填写?(?=$|[^\p{Script=Han}])|(?:请在?)?此处(?:填写|添加|插入|输入)[^\s，。]{0,8}|(?:单击|点击)(?:此处|以)[^\s，。]{0,12}|\bclick (?:here )?to (?:add|edit|enter)\b[\w ]{0,20}|\blorem ipsum\b|\{\{[^{}]{1,60}\}\}|\[(?:your|insert|company name|client name|date)\b[^\]]{0,40}\]/giu
 
-export function placeholdersIn(said: readonly Said[]): readonly Finding[] {
-  return said.flatMap(({ at, text }) =>
-    [...new Set([...text.matchAll(LEFT_TO_FILL)].map(([found]) => found.trim()))].map(found => ({
+/** Words for what nobody knows yet: an honest answer, or one that was forgotten. */
+const OPEN = /(?<![A-Za-z0-9])(?:TBD|TBC)(?![A-Za-z0-9])|待(?:定|补充?)(?=$|[^\p{Script=Han}])/giu
+
+const foundIn = (said: readonly Said[], words: RegExp, tells: string): readonly Finding[] =>
+  said.flatMap(({ at, text }) =>
+    [...new Set([...text.matchAll(words)].map(([found]) => found.trim()))].map(found => ({
       at,
-      says: `${JSON.stringify(found)} is still there`,
+      says: `${JSON.stringify(found)} ${tells}`,
     })),
   )
-}
+export const placeholdersIn = (said: readonly Said[]): readonly Finding[] =>
+  foundIn(said, LEFT_TO_FILL, 'is still there')
+export const openIn = (said: readonly Said[]): readonly Finding[] =>
+  foundIn(said, OPEN, 'stands there: right if nobody knows yet, wrong if it was forgotten')
 
 const flat = (text: string) => text.normalize('NFKC').replace(/\s+/gu, '').toLowerCase()
 /** What was named and stands in no one place of the file. */

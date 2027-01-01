@@ -208,7 +208,7 @@ it('finds the rows put in and taken out where every row after them has another n
     {
       examples: [
         [[], [3, 7], at => at],
-        [[2], [5, 8], at => at],
+        [[7, 9], [], at => at],
       ],
     },
   )

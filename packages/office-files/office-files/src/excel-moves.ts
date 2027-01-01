@@ -77,9 +77,6 @@ function costOf(one: Said, other: Said, to: readonly (number | undefined)[]): nu
 }
 
 type To = readonly (number | undefined)[]
-const unlikeOf = (one: Said, other: Said, to: To) =>
-  to.filter((each, at) => each !== undefined && one[at] !== other[each]).length
-
 /** The pairing that leaves the least another; `bare` is what tells a line when its number is another. */
 function pairedBest(one: Said, other: Said, bare?: () => readonly [Said, Said]): To {
   let to: To = one.map((_, at) => (at < other.length ? at : undefined))
@@ -90,7 +87,8 @@ function pairedBest(one: Said, other: Said, bare?: () => readonly [Said, Said]):
     if (found !== undefined && least < cost) [to, cost] = [found, least]
   }
   tried([one, other])
-  if (bare !== undefined && unlikeOf(one, other, to) > 1) tried(bare())
+  if (bare !== undefined && to.some((each, at) => each !== undefined && one[at] !== other[each]))
+    tried(bare())
   return to
 }
 

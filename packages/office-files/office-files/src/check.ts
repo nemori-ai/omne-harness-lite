@@ -1,6 +1,6 @@
 import { checkedCells } from './check-excel.ts'
 import { bareCharts, otherwiseShown } from './check-looks.ts'
-import { disagreeing, missingFrom, placeholdersIn, type Said } from './check-words.ts'
+import { disagreeing, missingFrom, openIn, placeholdersIn, type Said } from './check-words.ts'
 import { readExcel } from './excel.ts'
 import { faultsOf } from './faults.ts'
 import { BadPart, openPackage, type OfficePackage } from './package.ts'
@@ -20,6 +20,7 @@ export type CheckName =
   | 'hidden'
   | 'outside-links'
   | 'left-to-fill'
+  | 'left-open'
   | 'missing'
   | 'numbers-disagree'
   | 'bare-charts'
@@ -47,6 +48,7 @@ const WEIGHTS: Readonly<Record<CheckName, Check['weight']>> = {
   hidden: 'notice',
   'outside-links': 'trouble',
   'left-to-fill': 'trouble',
+  'left-open': 'notice',
   missing: 'trouble',
   'numbers-disagree': 'notice',
   'bare-charts': 'notice',
@@ -87,6 +89,7 @@ function checksOf(pack: OfficePackage, required: readonly string[], room: number
       'outside-links': cells.outside,
     }),
     'left-to-fill': placeholdersIn(said),
+    'left-open': openIn(said),
     missing:
       required.length === 0 ? 'nobody said what has to be there' : missingFrom(said, required),
     'numbers-disagree': disagreeing(said),
