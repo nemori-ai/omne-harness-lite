@@ -92,6 +92,35 @@ describe('the table of an exchange', () => {
     expect(cell(kept, { kind: 'take-over' })).toBe('taken + void + keep')
   })
 
+  it('calls off what the conversation of the assistant is at, and never one of the person', () => {
+    const draftAfter = (home: Exchange['home'], event: ExchangeEvent) => {
+      const step = stepOf(of('talking', { home }), event)
+      return step.kind === 'to' ? step.next.draft : 'did not move'
+    }
+    for (const event of [{ kind: 'take-over' }, { kind: 'stop', why: 'removed' }] as const) {
+      expect(draftAfter(REPLY, event)).toBe('void')
+      expect(draftAfter({ kind: 'reply', session: null }, event)).toBeUndefined()
+      expect(draftAfter(WORK, event)).toBeUndefined()
+    }
+  })
+
+  it('handed back goes on where it was, and in a new conversation only where that of the assistant was put away', () => {
+    const back = { kind: 'hand-back', brief: true, gone: true } as const
+    const after = (why: Exchange['why'], home: Exchange['home']) => {
+      const step = stepOf(of('stopped', { why, home }), back)
+      return step.kind === 'to' ? [step.next.home, step.next.onlyDrafts] : step.kind
+    }
+    expect(after('archived', REPLY)).toEqual([{ kind: 'reply', session: null }, false])
+    expect(after('archived', WORK)).toEqual([WORK, false])
+    expect(after('removed', REPLY)).toEqual([REPLY, false])
+    expect(after('late', REPLY)).toEqual([REPLY, true])
+  })
+
+  it('asked about anew is free to be answered, unless what came too late still waits', () => {
+    const anew = { kind: 'colleague', addressed: true, brief: true } as const
+    expect(stepOf(of('over'), anew)).toMatchObject({ next: { home: REPLY, onlyDrafts: false } })
+  })
+
   it('tells of what was left unanswered when it stops', () => {
     const stop = { kind: 'stop', why: 'removed' } as const
     expect(row(stop)).toEqual(['stopped + void', 'stopped + void', 'stays', 'stopped + void'])

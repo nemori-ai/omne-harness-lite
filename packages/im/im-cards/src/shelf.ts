@@ -36,7 +36,9 @@ export function createShelf(deps: ShelfDeps, tenant: string, on: DeskOn) {
   const { account, options, keys } = on.use
   const access = { account, options, keys, signal }
 
-  async function keeps(card: ShownCard): Promise<ShownCard> {
+  /** The words are kept no longer than the card can still be answered there. */
+  async function keeps(given: ShownCard): Promise<ShownCard> {
+    const card = given.state === 'ended' ? { ...given, text: '' } : given
     const answer = await store.write(tenant, { card })
     if (answer.kind !== 'committed') throw new Unread()
     return card
