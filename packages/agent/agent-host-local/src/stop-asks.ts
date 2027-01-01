@@ -22,8 +22,7 @@ export type StopAsks = Readonly<{
   ask(): Promise<StopAnswer>
   signal: AbortSignal
   reached: Promise<'deadline'>
-  /** Milliseconds until the signal, when the caller knows. */
-  left: (() => number) | undefined
+  left(): number
 }>
 
 const told = (why: string, asked: number): string => `${why}; asked ${String(asked)} time(s)`
@@ -42,13 +41,13 @@ async function passed(clock: AgentClock, ms: number, signal: AbortSignal): Promi
 
 /** Answers why the instance did not drain. */
 export async function askedToStop(input: StopAsks): Promise<string | undefined> {
-  const { clock, signal, reached, left } = input
+  const { clock, signal, reached } = input
   const first = await Promise.race([input.ask(), reached])
   if (first === 'deadline') return told('quiesce gave no answer before the deadline', 1)
   if (first === undefined || first.final) return first && told(first.why, 1)
   const done = new AbortController()
   const until = AbortSignal.any([signal, done.signal])
-  const span = Math.min(ASK_AGAIN_MS, left === undefined ? ASK_AGAIN_MS : left() / 2)
+  const span = Math.min(ASK_AGAIN_MS, input.left() / 2)
   const over = Promise.race([reached, passed(clock, span, until).then(() => 'over' as const)])
   let { why } = first
   let asked = 1

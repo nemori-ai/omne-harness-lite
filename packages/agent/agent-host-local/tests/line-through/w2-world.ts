@@ -1118,7 +1118,8 @@ export async function openW2World(options: W2Options) {
     warnings,
     consumers,
     /** The ordered stop of the host, as the release tree stops it. */
-    stopHost: () => hostPlugin.quiesceAll({ signal: new AbortController().signal }),
+    stopHost: () =>
+      hostPlugin.quiesceAll({ signal: new AbortController().signal, left: () => 60_000 }),
     releases: () => releases,
     roundCompletes: () => roundsComplete,
     lastTerminal,

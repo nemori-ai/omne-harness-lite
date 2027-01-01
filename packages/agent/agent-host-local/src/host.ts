@@ -109,7 +109,7 @@ export type Host = Readonly<{
 export type AgentHostStopInput = Readonly<{
   signal: AbortSignal
   /** Milliseconds until the signal: an instance that does not drain is asked again for at most half of them. */
-  left?: () => number
+  left: () => number
 }>
 
 export type AgentHostUnsettled = Readonly<{
@@ -228,6 +228,16 @@ function notDrained(result: Quiesced, failedRuns: ReadonlyMap<string, string>): 
   return failure.kind === 'unavailable'
     ? `quiesce failed with unavailable (${failure.owner}: ${failure.diagnostic})`
     : `quiesce failed with ${failure.kind}`
+}
+
+function stopAnswerOf(
+  result: Quiesced | undefined,
+  failedRuns: ReadonlyMap<string, string>,
+): StopAnswer {
+  if (result === undefined) return { why: 'no quiesce operation could be made', final: true }
+  const why = notDrained(result, failedRuns)
+  if (why === undefined) return undefined
+  return { why, final: 'failure' in result && isFinal(result.failure) }
 }
 
 function factoryConfiguration(config: AgentHostConfig): AgentConfiguration {
@@ -860,15 +870,11 @@ export function createHost(input: HostInput): Host {
   })
 
   /** One asking of the ordered stop: joins the quiesce under way, which an idle time may have begun. */
-  async function askOnce(entry: InstanceRecord, provider: RoutedRuntime): Promise<StopAnswer> {
-    if (entry.status === 'retired') return undefined
-    const answer = await (entry.quiescing ??
-      quiesceNow(entry, provider, stopReason(entry.instance), false))
-    if (answer === undefined) return { why: 'no quiesce operation could be made', final: true }
-    const why = notDrained(answer, entry.failedRuns)
-    return why === undefined
-      ? undefined
-      : { why, final: 'failure' in answer && isFinal(answer.failure) }
+  async function askOnce(entry: InstanceRecord): Promise<StopAnswer> {
+    const { provider } = entry
+    const reason = stopReason(entry.instance)
+    const pending = entry.quiescing ?? (provider && quiesceNow(entry, provider, reason, false))
+    return pending === null ? undefined : stopAnswerOf(await pending, entry.failedRuns)
   }
 
   async function quiesceAll({ signal, left }: AgentHostStopInput): Promise<AgentHostStopResult> {
@@ -891,14 +897,15 @@ export function createHost(input: HostInput): Host {
         const note = (reason: string | undefined) => {
           if (reason !== undefined) unsettled.push({ instance: entry.instance, reason })
         }
-        if (entry.quiescing === null && entry.status !== 'published') continue
-        const { provider } = entry
-        if (provider === null) {
-          if (entry.current?.state === 'published')
-            note('published by another caller; the host holds no runtime to quiesce')
-          continue
+        if (entry.quiescing === null) {
+          if (entry.status !== 'published') continue
+          if (entry.provider === null) {
+            if (entry.current?.state === 'published')
+              note('published by another caller; the host holds no runtime to quiesce')
+            continue
+          }
         }
-        const ask = () => askOnce(entry, provider)
+        const ask = () => askOnce(entry)
         waits.push(askedToStop({ clock: statics.clock, ask, signal, reached, left }).then(note))
       }
       await Promise.all(waits)

@@ -128,7 +128,7 @@
       },
       "packages/agent/agent-host-local/src/host.ts": {
         "count": 1,
-        "longest": 689
+        "longest": 686
       },
       "packages/agent/agent/src/receiving.ts": {
         "count": 1,

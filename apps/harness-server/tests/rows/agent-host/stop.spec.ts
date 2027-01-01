@@ -273,6 +273,32 @@ describe('the agent-host row: ordered stop over a runtime that drains', () => {
   )
 
   it(
+    'tells the host how long is left until the deadline it was given',
+    { timeout: 60_000 },
+    async () => {
+      const told: number[] = []
+      const started = await start(
+        createAgentHostRowOver(() => {
+          const plugin = createAgentHostPluginOver(dutiesFactory(newDuties()))
+          const { quiesceAll } = plugin
+          return Object.assign(plugin, {
+            quiesceAll(input: Parameters<typeof quiesceAll>[0]) {
+              told.push(input.left())
+              return quiesceAll(input)
+            },
+          })
+        }),
+      )
+      const handle = started.tree.registry.freeze().live.get('agent-host' as never)?.handle
+      const before = monotonicClock.now()
+      await handle!.stop(before + 300_000)
+      expect(told).toHaveLength(1)
+      expect(told[0]).toBeLessThanOrEqual(300_000)
+      expect(told[0]).toBeGreaterThanOrEqual(300_000 - (monotonicClock.now() - before))
+    },
+  )
+
+  it(
     'answers incomplete at its deadline when a quiesce gives no answer',
     { timeout: 60_000 },
     async () => {
