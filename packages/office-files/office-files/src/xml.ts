@@ -8,7 +8,7 @@ export type Tag = Readonly<{
 export type XmlReader = Readonly<{
   open?(tag: Tag, isEmpty: boolean): void
   close?(name: string, end: number): void
-  text?(value: string): void
+  text?(value: string, start: number, end: number): void
 }>
 
 /** The text is not XML this reads: a tag that never ends, tags that do not match, or a DOCTYPE. */
@@ -33,6 +33,8 @@ export const unescaped = (text: string): string =>
   text.includes('&')
     ? text.replace(/&([^;&]{1,12});/gu, (_, entity: string) => characterOf(entity))
     : text
+
+const oneBreak = (text: string) => (text.includes('\r') ? text.replace(/\r\n?/gu, '\n') : text)
 
 const withoutPrefix = (name: string) => name.slice(name.indexOf(':') + 1)
 
@@ -88,7 +90,7 @@ function afterMark(source: string, start: number, reader: XmlReader): number {
   if (source.startsWith('<!--', start)) return past(source, '-->', start + 4)
   if (!source.startsWith('<![CDATA[', start)) throw new BadXml('a DOCTYPE')
   const at = past(source, ']]>', start)
-  reader.text?.(source.slice(start + 9, at - 3))
+  reader.text?.(oneBreak(source.slice(start + 9, at - 3)), start, at)
   return at
 }
 
@@ -108,7 +110,8 @@ export function readXml(source: string, reader: XmlReader): void {
   for (;;) {
     const start = source.indexOf('<', at)
     if (start < 0) break
-    if (start > at && open.length > 0) reader.text?.(unescaped(source.slice(at, start)))
+    if (start > at && open.length > 0)
+      reader.text?.(unescaped(oneBreak(source.slice(at, start))), at, start)
     const mark = source[start + 1]
     if (mark === '?' || mark === '!') {
       at = afterMark(source, start, reader)
@@ -143,7 +146,7 @@ type OnTag = (tag: Tag, within: readonly string[]) => void
 export type TagReader = Readonly<{
   opened?: Readonly<Record<string, OnTag>>
   closed?: Readonly<Record<string, (within: readonly string[]) => void>>
-  text?(value: string, within: readonly string[]): void
+  text?(value: string, within: readonly string[], start: number, end: number): void
   passed?: ReadonlySet<string>
 }>
 
@@ -160,8 +163,8 @@ export function readTags(
       if (skipped > 0 || tag.name === 'Fallback' || passed?.has(tag.name)) skipped += 1
       else if (Object.hasOwn(opened, tag.name)) opened[tag.name]!(tag, within)
     },
-    text(value) {
-      if (skipped === 0) text?.(value, within)
+    text(value, start, end) {
+      if (skipped === 0) text?.(value, within, start, end)
     },
     close(name) {
       within.pop()

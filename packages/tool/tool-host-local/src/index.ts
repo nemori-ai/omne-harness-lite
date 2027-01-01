@@ -4,6 +4,7 @@ export type {
 } from './start-permit-requirements.ts'
 export { createLocalToolLoader, type LocalToolLoaderInput } from './author-loader.ts'
 export { TOOL_PRODUCT_OWNER, toolProductHolder } from './author-environment.ts'
+export { createFileComparers, type FileComparersSource } from './file-comparers.ts'
 export type { SeenFilesSource } from './seen-files.ts'
 export {
   createLocalReleaseDetails,

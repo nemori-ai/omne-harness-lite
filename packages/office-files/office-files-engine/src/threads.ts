@@ -1,6 +1,7 @@
 import { Worker } from 'node:worker_threads'
 import type { Cancel, TimeSource } from '@omne-harness/time-source'
-import type { ReadAnswer, ReadJob } from './reading-thread.ts'
+import type { Compared } from '@omne-harness/office-files'
+import type { CompareJob, ReadAnswer, ReadJob } from './reading-thread.ts'
 
 const FILE = new URL(
   `./reading-thread.${import.meta.url.endsWith('.ts') ? 'ts' : 'js'}`,
@@ -15,7 +16,9 @@ export type ThreadLimits = Readonly<{
   idleMs: number
 }>
 /** `failed`: it took too long, or the thread broke. */
-export type Read = ReadAnswer | 'stopped' | 'failed'
+export type Ended = 'stopped' | 'failed'
+type Answers = Readonly<{ read: ReadAnswer; compare: Readonly<{ compared: Compared }> }>
+type TooLarge = Readonly<{ none: 'too-large' }>
 
 const isOutOfMemory = (error: NodeJS.ErrnoException) => error.code === 'ERR_WORKER_OUT_OF_MEMORY'
 
@@ -59,37 +62,47 @@ export function createReadingThreads(
   }
 
   return {
-    read(job: ReadJob, signal: AbortSignal): Promise<Read> {
-      if (signal.aborted || isClosed) return Promise.resolve('stopped')
-      const worker = taken()
-      return new Promise(resolve => {
-        const settle = (read: Read, isAlive = false): void => {
-          cancel()
-          signal.removeEventListener('abort', onAbort)
-          worker.off('message', onAnswer)
-          worker.off('error', onError)
-          worker.off('exit', onExit)
-          if (isAlive) rest(worker)
-          else void end(worker)
-          resolve(read)
-        }
-        const onAnswer = (answer: ReadAnswer): void => settle(answer, true)
-        const onAbort = (): void => settle('stopped')
-        const onExit = (): void => settle(isClosed ? 'stopped' : 'failed')
-        const onError = (error: Error): void =>
-          settle(isOutOfMemory(error) ? { none: 'too-large' } : 'failed')
-        const cancel = time.after(timeMs, () => settle('failed'))
-        signal.addEventListener('abort', onAbort)
-        worker.on('message', onAnswer)
-        worker.on('error', onError)
-        worker.on('exit', onExit)
-        worker.postMessage(job)
-      })
-    },
+    read: (job: ReadJob, signal: AbortSignal): Promise<Answers['read'] | Ended> =>
+      given<Answers['read']>(job, signal),
+    compare: (
+      job: CompareJob,
+      signal: AbortSignal,
+    ): Promise<Answers['compare'] | TooLarge | Ended> => given<Answers['compare']>(job, signal),
     threads: (): number => all.size,
     async close(): Promise<void> {
       isClosed = true
       await Promise.all([...all].map(end))
     },
+  }
+
+  function given<A extends object>(
+    job: ReadJob | CompareJob,
+    signal: AbortSignal,
+  ): Promise<A | TooLarge | Ended> {
+    if (signal.aborted || isClosed) return Promise.resolve('stopped')
+    const worker = taken()
+    return new Promise(resolve => {
+      const settle = (answer: A | TooLarge | Ended, isAlive = false): void => {
+        cancel()
+        signal.removeEventListener('abort', onAbort)
+        worker.off('message', onAnswer)
+        worker.off('error', onError)
+        worker.off('exit', onExit)
+        if (isAlive) rest(worker)
+        else void end(worker)
+        resolve(answer)
+      }
+      const onAnswer = (answer: A): void => settle(answer, true)
+      const onAbort = (): void => settle('stopped')
+      const onExit = (): void => settle(isClosed ? 'stopped' : 'failed')
+      const onError = (error: Error): void =>
+        settle(isOutOfMemory(error) ? { none: 'too-large' } : 'failed')
+      const cancel = time.after(timeMs, () => settle('failed'))
+      signal.addEventListener('abort', onAbort)
+      worker.on('message', onAnswer)
+      worker.on('error', onError)
+      worker.on('exit', onExit)
+      worker.postMessage(job)
+    })
   }
 }

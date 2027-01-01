@@ -20,5 +20,17 @@ export const officeFilesConfigSchema = z.strictObject({
       pageCharacters: positive.default(40_000),
     })
     .prefault({}),
+  /** Two files at once in one thread: what was made and what it was made from. */
+  comparing: z
+    .strictObject({
+      fileBytes: positive.default(50 * MEGABYTE),
+      entries: positive.default(10_000),
+      expandedBytes: positive.default(256 * MEGABYTE),
+      saidCharacters: positive.default(20_000_000),
+      timeMs: positive.default(30_000),
+      heapMegabytes: positive.default(1_536),
+      idleMs: positive.default(30_000),
+    })
+    .prefault({}),
 })
 export type OfficeFilesConfig = z.output<typeof officeFilesConfigSchema>

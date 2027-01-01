@@ -6,11 +6,11 @@ import { converterBodyContract, parseConverterBody } from '@omne-harness/media-a
 import { converterCategoryPlugin } from '@omne-harness/media-adapters/cordis'
 import { mediaEnginesPlugin } from '@omne-harness/media-cordis-contract/cordis'
 import { document, paragraph } from '@omne-harness/office-files/testing'
-import { officeFiles as plugin } from '@omne-harness/office-files-plugin/cordis'
+import { officeFiles } from '@omne-harness/office-files-plugin/cordis'
 import { systemTime } from '@omne-harness/time-source'
+import { toolFileComparersPlugin } from '@omne-harness/tool-cordis-contract/cordis'
 import { expect, it } from 'vitest'
 
-const officeFiles = plugin({ time: systemTime })
 const TENANT = 'tenant' as never
 
 async function standing(config: unknown = {}) {
@@ -19,7 +19,8 @@ async function standing(config: unknown = {}) {
   await ctx.plugin(assetCategoriesPlugin)
   await ctx.plugin(converterCategoryPlugin)
   await ctx.plugin(mediaEnginesPlugin, { scopeOf: () => deployment })
-  const fiber = ctx.plugin(officeFiles.plugin, config)
+  await ctx.plugin(toolFileComparersPlugin)
+  const fiber = ctx.plugin(officeFiles({ time: systemTime }).plugin, config)
   await fiber
   const placed = () =>
     (ctx.get('dynamis') as DynamisService)
@@ -28,7 +29,7 @@ async function standing(config: unknown = {}) {
   return { ctx, fiber, placed }
 }
 
-it('puts one engine and a converter for each kind, and nothing else', async () => {
+it('puts one engine, a converter for each kind and a comparer for each extension, and nothing else', async () => {
   const { placed } = await standing()
   expect(
     placed()
@@ -40,6 +41,7 @@ it('puts one engine and a converter for each kind, and nothing else', async () =
     'media.converters/office-word',
     'media.engines/office.read-text',
     'plugin.plugins/office-files',
+    ...['docm', 'docx', 'pptm', 'pptx', 'xlsm', 'xlsx'].map(each => `tool.file-comparers/${each}`),
   ])
 })
 
@@ -83,4 +85,5 @@ it('lends the engine while it stands, and takes everything back when it goes', a
 it('refuses a configuration it does not know', async () => {
   await expect(standing({ reading: { pageCharacters: 0 } })).rejects.toThrow()
   await expect(standing({ readng: {} })).rejects.toThrow()
+  await expect(standing({ comparing: { timeMs: 0 } })).rejects.toThrow()
 })
