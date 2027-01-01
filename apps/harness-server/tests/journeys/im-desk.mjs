@@ -30,6 +30,31 @@ async function ends(code) {
   process.exit(code)
 }
 
+/** What the model calls of this run cost, as the usage page would tell. */
+async function spent() {
+  const { createClient, createHttpProtocolTransport } =
+    await import('../../../../packages/access/sdk/dist/core/index.js')
+  const { usageProtocol } = await import('../../../../packages/usage/usage-protocol/dist/index.js')
+  const { tenantCodec } = await import('../../../../packages/common/legal-identity/dist/index.js')
+  const login = JSON.parse(d.read('omne-home/login.json'))
+  const transport = createHttpProtocolTransport({
+    origin: d.origin(),
+    credentials: () => ({ proof: login.loginProof, tenant: login.tenantId }),
+  })
+  const { parseInstant } = await import('../../../../packages/common/utc-instant/dist/index.js')
+  const now = Date.now()
+  const at = ms => parseInstant(new Date(ms).toISOString()).value
+  const asked = await createClient(usageProtocol, transport)['query-usage']({
+    tenant: tenantCodec.parse(login.tenantId).value,
+    scope: { kind: 'tenant' },
+    range: { from: at(now - 86_400_000), to: at(now + 60_000) },
+    zone: 'UTC',
+    bucket: 'none',
+    groupBy: [],
+  })
+  return JSON.stringify(asked).match(/"cost":\{"sums":\[[^\]]*\]/u)?.[0] ?? asked.outcome
+}
+
 /** What the person does by hand, once: links the IM, sends the agent to ask, lets the words go, answers as the colleague. */
 async function walk({ page, shot }) {
   const colleague = (what, args = {}) =>
@@ -140,6 +165,7 @@ try {
   console.log(JSON.stringify(told, null, 2))
   if (mode === 'walk') {
     await walk(desk)
+    d.step(`花费：${JSON.stringify(await spent())}`)
     await ends(0)
   }
   console.log('都起来了。在应用里点「IM」接上，在「扮同事」那一页说话；按 Ctrl-C 一起停掉。')
