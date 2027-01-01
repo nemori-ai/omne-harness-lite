@@ -1293,13 +1293,19 @@ it(
           names => names?.includes('write') === true,
         )
 
+        at('each session calls the new action, so the tools it may call are listed again')
+        for (const session of [booking, reporting]) {
+          await sendInput(tree, session, 'start: call desk write news')
+          await outcomeCame(tree, session, 'news')
+        }
+
         at('the person answers and the task finishes: nothing was lost')
         await answerCard(tree, card, ['--text', 'Tuesday'], 'reply-day')
         await outcomeCame(tree, booking, 'booked room a on Tuesday')
         peer.tasks.finish()
         await outcomeCame(tree, reporting, 'report on b')
         expect(peer.answers).toHaveLength(1)
-        expect(peer.asked.get('tools/call')).toBe(3)
+        expect(peer.asked.get('tools/call')).toBe(5)
       }),
     )
     expect(exit).toBe(0)
