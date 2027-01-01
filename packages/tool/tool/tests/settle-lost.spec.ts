@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { DurableEvidence, ToolFailure, ToolState } from '@omne-harness/tool-contract'
-import { invalidationOperation } from '../src/ledger-control.ts'
+import { invalidationOperation } from '../src/ledger-suspended-end.ts'
 import { decideSettleLost, settleLostWith } from '../src/ledger-lost.ts'
 import { settleLostExecution } from '../src/lost-execution.ts'
 import {

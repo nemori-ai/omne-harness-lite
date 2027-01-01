@@ -24,6 +24,7 @@ import { controlProgress } from './control-progress.ts'
 import { decideControl, decideRecordControl } from './ledger-control.ts'
 import { createReleaseCommands } from './ledger-release.ts'
 import { settleLostWith } from './ledger-lost.ts'
+import { decideRecordStart } from './ledger-record-start.ts'
 import { closing, controlSubject, createLedgerControls } from './ledger-control-subjects.ts'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -166,7 +167,6 @@ import {
   decideQueueReady,
   decideQueueRelease,
   decideQueueRequeue,
-  decideRecordStart,
   decideLedgerRejected,
   decideRejectPending,
   missingEntry,

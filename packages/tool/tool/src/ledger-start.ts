@@ -5,7 +5,6 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   Adoption,
-  ClockSegment,
   DurableEvidence,
   FixedToolRequest,
   QueuePosition,
@@ -19,13 +18,7 @@ import type {
   ToolState,
   ToolTerminal,
 } from '@omne-harness/tool-contract'
-import type {
-  PreparationRecord,
-  StartProgress,
-  ToolInstant,
-  ToolTask,
-} from '@omne-harness/tool-contract/provider'
-import { timerSchedules } from './ledger-timers.ts'
+import type { PreparationRecord, ToolTask } from '@omne-harness/tool-contract/provider'
 import { executionResultOf, unstartedReleaseBasis } from './ledger-ending.ts'
 import { effectOf, needOf, stoppedBy, unstartedOf, type Unstarted } from './ledger-unstarted.ts'
 import { invalid } from './boundary.ts'
@@ -373,7 +366,7 @@ export function nextState(record: CallRecord, body: StateBody, revision: ToolRev
 
 type PendingPhase = 'accepted' | 'preparing' | 'queued' | 'starting'
 
-function pendingState(
+export function pendingState(
   record: CallRecord,
   phase: PendingPhase,
   changes: Partial<CommonState>,
@@ -528,7 +521,7 @@ function decideResumePrepared(
   }
 }
 
-function stateOf(receipt: OperationReceipt): ToolState {
+export function stateOf(receipt: OperationReceipt): ToolState {
   if (!('state' in receipt)) throw new Error('recall checked the receipt kind')
   return receipt.state
 }
@@ -689,7 +682,7 @@ function rejectedState(
   return nextState(record, body, revision)
 }
 
-function rejectionWrites(
+export function rejectionWrites(
   snapshot: Snapshot,
   record: CallRecord,
   command: WriteCommand,
@@ -810,7 +803,7 @@ export function decideLedgerRejected(
   )
 }
 
-function withReceipt(
+export function withReceipt(
   decided: SyntheticDecision<ToolState>,
   command: WriteCommand,
   kind: 'reject-pending' | 'ledger-rejected' | 'record-start',
@@ -819,150 +812,6 @@ function withReceipt(
   if (decided.kind !== 'commit') return decided
   const receipt = operationRecord(command, { kind, state: decided.value }, mint)
   return { ...decided, writes: [...decided.writes, put(receipt)] }
-}
-
-export type RecordStartCommand = WriteCommand &
-  Readonly<{
-    invocation: ToolStartRecord
-    outcome: StartProgress
-    segment: ClockSegment | null
-    execution: ToolExecutionRef
-    startedAt?: ToolInstant | null
-  }>
-
-function startingCall(
-  snapshot: Snapshot,
-  command: RecordStartCommand,
-  recordDigest: (record: ToolStartRecord) => string,
-): Outcome<CallRecord & Readonly<{ start: NonNullable<CallRecord['start']> }>, ToolFailure> {
-  const gated = gate(snapshot, command)
-  if ('failure' in gated) return gated
-  const { start } = gated.ok
-  if (start === null || recordDigest(start) !== recordDigest(command.invocation))
-    return invalid('invocation', 'not-the-start-record')
-  if (gated.ok.state.phase !== 'starting') return wrongPhase(gated.ok.state.phase)
-  return succeed({ ...gated.ok, start })
-}
-
-export function decideRecordStart(
-  snapshot: Snapshot,
-  command: RecordStartCommand,
-  prepared: PreparedSynthetic | null,
-  recordDigest: (record: ToolStartRecord) => string,
-  mint: Mint,
-): SyntheticDecision<ToolState> {
-  const known = recall(snapshot, command.operation, command.inputDigest, 'record-start')
-  if ('failure' in known) return reply(known)
-  if (known.ok !== undefined) return reply(succeed(stateOf(known.ok.receipt)))
-  const gated = startingCall(snapshot, command, recordDigest)
-  if ('failure' in gated) return reply(gated)
-  const record = gated.ok
-  const { outcome } = command
-  switch (outcome.kind) {
-    case 'started':
-      return started(snapshot, record, command, mint)
-    case 'rejected': {
-      const rejection = { reason: outcome.reason, exclusion: outcome.exclusion }
-      const decided = rejectionWrites(snapshot, record, command, rejection, prepared, mint)
-      return withReceipt(decided, command, 'record-start', mint)
-    }
-    case 'not-started':
-      return kept(
-        record,
-        command,
-        { execution: { kind: 'starting', start: record.start.operation } },
-        mint,
-      )
-    case 'unknown':
-      return kept(
-        record,
-        command,
-        { execution: { kind: 'unknown', start: record.start.operation } },
-        mint,
-      )
-    default: {
-      const exhaustive: never = outcome
-      return exhaustive
-    }
-  }
-}
-
-function started(
-  snapshot: Snapshot,
-  record: CallRecord,
-  command: RecordStartCommand,
-  mint: Mint,
-): Decision<ToolState> {
-  const current = commonOf(record.state)
-  const { relation } = record.state
-  if (relation === 'foreground' && command.segment === null)
-    return reply(invalid('segment', 'missing-for-foreground'))
-  const clockKept = relation === 'foreground' && current.timing.kind === 'running'
-  const timing: ToolState['timing'] = clockKept
-    ? current.timing
-    : relation === 'foreground' && command.segment !== null
-      ? { kind: 'running', accumulatedMs: current.timing.accumulatedMs, segment: command.segment }
-      : { kind: 'paused', accumulatedMs: current.timing.accumulatedMs }
-  const body: StateBody = {
-    ...current,
-    phase: 'running',
-    instance: command.execution.instance,
-    execution: { kind: 'live', start: command.invocation.operation },
-    timing,
-    relation,
-    wait: { kind: 'none' },
-  }
-  const state = nextState(record, body, mint.revision)
-  return {
-    kind: 'commit',
-    writes: [
-      put({
-        kind: 'call',
-        call: {
-          ...record,
-          state,
-          execution: command.execution,
-          startedAt: command.startedAt ?? null,
-        },
-      }),
-      put(operationRecord(command, { kind: 'record-start', state }, mint)),
-      ...deleteTasks(snapshot, ['start']),
-      ...(clockKept ? [] : timerSchedules(record.request, timing, command.startedAt ?? null)),
-      put({
-        kind: 'task',
-        task: {
-          kind: 'facts',
-          operation: command.invocation.operation,
-          state: 'pending',
-          diagnostic: null,
-          basis: mintEvidence(
-            'fact-reader',
-            { tenant: record.tenant, call: record.call, start: command.invocation.operation },
-            mint.revision,
-            command.invocation,
-          ),
-        },
-      }),
-    ],
-    value: state,
-  }
-}
-
-function kept(
-  record: CallRecord,
-  command: RecordStartCommand,
-  changes: Partial<CommonState>,
-  mint: Mint,
-): Decision<ToolState> {
-  const state = pendingState(record, 'starting', changes, mint.revision)
-  return {
-    kind: 'commit',
-    writes: [
-      put({ kind: 'call', call: { ...record, state } }),
-      put(operationRecord(command, { kind: 'record-start', state }, mint)),
-    ],
-    value: state,
-  }
 }
 
 export function decideCloseQueueTask(

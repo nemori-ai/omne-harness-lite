@@ -15,7 +15,7 @@ import type { ToolDependencies } from './construction.ts'
 import { digestOf, sameFactValue } from './evidence.ts'
 
 import { matchEnvironmentAdoption } from './environment-adoption.ts'
-import { controlFinished, standingEnd } from './ledger-control.ts'
+import { controlFinished, standingEnd } from './ledger-control-ends.ts'
 
 function progressOperation(kind: 'control' | 'release', identity: unknown) {
   const operation = decodeToolOperationId(`${kind}-progress:${digestOf(identity)}`)
