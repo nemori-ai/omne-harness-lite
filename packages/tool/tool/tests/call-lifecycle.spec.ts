@@ -220,7 +220,25 @@ it('Postpone: while the host holds records of the call the domain stays and is d
   expect(await f.records()).toEqual([])
 })
 
-it('Sweep: a blocked clock task is a note about the timing, not a duty, and does not keep the domain', async () => {
+const noted = { state: 'blocked', diagnostic: 'whatever it says' } as const
+const source = (reason: string) => ({
+  kind: 'facts',
+  state: 'blocked',
+  diagnostic: `settled-facts-source-${reason}`,
+})
+it.each([
+  ['a blocked clock, a note about the timing,', { kind: 'clock', ...noted }, 'removed'],
+  ['a blocked facts task whose source has ended', source('ended'), 'removed'],
+  ['a withdrawal the decision owner refused', { kind: 'wait-registration', ...noted }, 'removed'],
+  ['a blocked facts task whose source was not reached', source('unavailable'), 'kept'],
+  [
+    'a settle task that waits for what lives in an environment',
+    { kind: 'settle', ...noted },
+    'kept',
+  ],
+  ['a release the environment refused', { kind: 'release', ...noted }, 'kept'],
+  ['a facts task that goes on', { kind: 'facts', state: 'pending', diagnostic: null }, 'kept'],
+])('Sweep: %s leaves the domain %#: %j is %s', async (_what, task, left) => {
   const f = await settlementFixture()
   ok(await f.preserve())
   const now = msOf(f.bodies.clock.now())
@@ -231,28 +249,17 @@ it('Sweep: a blocked clock task is a note about the timing, not a duty, and does
   if (read.kind !== 'complete') throw new Error('fixture store unreadable')
   const call = read.records.find(record => record.kind === 'call')
   if (call?.kind !== 'call') throw new Error('fixture call missing')
+  const { admission: operation, state } = call.call
+  const record = { kind: 'task', task: { ...task, operation, basis: state.source } }
   await f.harness.memory.commit({
     domain,
     expected: read.revision,
     revision: `${String(Number(read.revision) + 1)}` as never,
-    writes: [
-      {
-        kind: 'put',
-        record: {
-          kind: 'task',
-          task: {
-            kind: 'clock',
-            operation: call.call.admission,
-            state: 'blocked',
-            diagnostic: 'execution-end-clock-marker-unavailable',
-            basis: call.call.state.source,
-          },
-        },
-      },
-    ],
+    writes: [{ kind: 'put', record: record as never }],
   })
-  expect(await sweeper(f).run(now + G)).toEqual({ reclaimed: 0, removed: 1 })
-  expect(await f.records()).toEqual([])
+  const removed = left === 'removed' ? 1 : 0
+  expect(await sweeper(f).run(now + G)).toEqual({ reclaimed: 0, removed })
+  expect((await f.records()).length > 0).toBe(left === 'kept')
 })
 
 it('Postpone: a domain with a pending task is not dropped, and the host is not asked', async () => {

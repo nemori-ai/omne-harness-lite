@@ -8,6 +8,7 @@ import {
 import type { FixedToolRequest, ToolCallId } from '@omne-harness/tool-contract'
 import type { ToolLedgerPorts } from './construction.ts'
 import { INITIAL_REVISION } from './evidence.ts'
+import { isOwed } from './ledger-ending.ts'
 import { instantAfter } from './instant.ts'
 import { put, type Decision, type Snapshot } from './ledger-decider.ts'
 import { timerOriginOf } from './ledger-timers.ts'
@@ -74,7 +75,7 @@ function quiet(snapshot: Snapshot): boolean {
   return (
     state.phase === 'settled' &&
     state.execution.kind !== 'live' &&
-    snapshot.tasks.every(task => task.kind === 'clock' && task.state === 'blocked') &&
+    !snapshot.tasks.some(isOwed) &&
     [state.delivery, ...state.supplements.map(item => item.delivery)].every(
       delivery => delivery?.kind === 'released',
     )

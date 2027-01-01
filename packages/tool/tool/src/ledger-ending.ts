@@ -32,6 +32,33 @@ const FROM_THE_LEDGER: ReadonlySet<ToolTask['kind']> = new Set([
   'clock',
 ])
 
+type Left = 'note' | 'duty'
+const SOURCE_ENDED = 'settled-facts-source-ended'
+/** What a task that is blocked leaves once its call is settled. A duty: an environment the call still holds goes by it. A note: nobody takes it up again. The kinds that are never blocked would be a duty. */
+const LEFT_BLOCKED: Readonly<Record<ToolTask['kind'], (diagnostic: string | null) => Left>> = {
+  clock: () => 'note',
+  'wait-registration': () => 'note',
+  facts: diagnostic => (diagnostic === SOURCE_ENDED ? 'note' : 'duty'),
+  settle: () => 'duty',
+  release: () => 'duty',
+  prepare: () => 'duty',
+  start: () => 'duty',
+  answer: () => 'duty',
+  stop: () => 'duty',
+  suspend: () => 'duty',
+  deliver: () => 'duty',
+  placeholder: () => 'duty',
+  queue: () => 'duty',
+  account: () => 'duty',
+  'file-changes': () => 'duty',
+  'resource-wait': () => 'duty',
+  'fact-ack': () => 'duty',
+}
+
+/** Whether a settled call is still held by this task: what is pending is driven on, what is blocked goes by what it leaves. */
+export const isOwed = ({ kind, state, diagnostic }: ToolTask): boolean =>
+  state === 'pending' || LEFT_BLOCKED[kind](diagnostic) === 'duty'
+
 /** Nothing of the call still runs, and what it owes is done from the ledger alone: no process needs to hold it. */
 export function needsNoExecution(state: ToolState, tasks: readonly ToolTask[]): boolean {
   return (
