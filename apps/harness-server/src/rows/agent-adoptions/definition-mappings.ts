@@ -134,7 +134,6 @@ const COLLABORATIONS: Readonly<Record<Modes['collaboration'], true>> = {
 }
 const modesByDigest = new WeakMap<Modes, ReadonlyMap<string, Modes>>()
 
-/** Every set of modes the deployment could start sessions in, in this environment, by its digest. */
 function startingModes(now: Modes): ReadonlyMap<string, Modes> {
   const known = modesByDigest.get(now)
   if (known !== undefined) return known
@@ -149,10 +148,7 @@ function startingModes(now: Modes): ReadonlyMap<string, Modes> {
   return found
 }
 
-/**
- * The modes a session was created in, by the adoption its log names. The log keeps no values, only their digest, and
- * the deployment may start sessions in other modes by now: those are not the modes of this session.
- */
+/** The modes a session was created in: its log keeps only their digest, and the deployment may start sessions in others by now. */
 export function adoptedModes(
   entry: Pick<DefinitionMappingEntry, 'name' | 'modes'>,
   adoption: Adoption,
