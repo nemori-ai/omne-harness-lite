@@ -130,6 +130,16 @@ const saysNothing = ({ words: _words, next: _next, ...said }: Recording): boolea
   Object.values(said).every(part => part === undefined || part.length === 0)
 
 /** A tightening stands at once, and so does what the person said already; what else loosens or drops an ask stays as it was until they let it. */
+function atOnce({ changes = [], drops = [] }: Recording, at: string, said: readonly AskId[]) {
+  const changed = changes
+    .filter(({ ask, looser }) => looser !== true || said.includes(ask))
+    .map(({ ask, says }) => [ask, (before: Ask) => reworded(before, says, at)] as const)
+  const dropped = drops.filter(id => said.includes(id)).map(id => [id, droppedAsk] as const)
+  return [...changed, ...dropped]
+}
+
+const droppedAsk = (ask: Ask): Ask => ({ ...ask, standing: { kind: 'dropped' } })
+
 function apply(
   draft: Draft,
   given: Recording,
@@ -148,8 +158,7 @@ function apply(
     if (ask !== null && askedIn(ask).length === 0) draft.refuse({ kind: 'not-asked', ask: id })
     if (ask !== null) edit(id, answeredInWords)
   }
-  for (const { ask, says, looser } of given.changes ?? [])
-    if (looser !== true || said.includes(ask)) edit(ask, before => reworded(before, says, at))
+  for (const [id, next] of atOnce(given, at, said)) edit(id, next)
   for (const { ask, why } of given.reopens ?? []) {
     if (draft.asks.get(ask)?.holds === true) draft.refuse({ kind: 'holds', ask })
     edit(ask, before => ({
@@ -158,8 +167,6 @@ function apply(
       standing: { kind: 'open', back: { by: 'person', why } },
     }))
   }
-  for (const id of given.drops ?? [])
-    if (said.includes(id)) edit(id, before => ({ ...before, standing: { kind: 'dropped' } }))
   return stops
 }
 
