@@ -37,18 +37,16 @@ function blockOf(
   const described: string[] = []
   const located: string[] = []
   const block = rulesAwayBlock({
-    attached: async (_tenant, session) =>
-      located.push(session) && here === null
-        ? null
-        : {
-            principal: 'session-work',
-            instances: here.map(letter => ({
-              workspace: idOf(letter),
-              instance: 'i',
-              name: letter,
-            })),
-            directory: undefined,
-          },
+    async attached(_tenant, session) {
+      located.push(session)
+      if (here === null) return null
+      const instances = here.map(letter => ({
+        workspace: idOf(letter),
+        instance: 'i',
+        name: letter,
+      }))
+      return { principal: 'session-work', instances, directory: undefined }
+    },
     inTime: async (_tenant, work) => work,
     catalog: () => ({
       list: async () => listed,
