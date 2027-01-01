@@ -12,10 +12,18 @@ import {
   createLineHistory,
   createLineSessions,
 } from '@omne-harness/long-run-session'
+import type { ModelRuntime } from '@omne-harness/model-contract'
+import type { ModelDecisionPreparation } from '@omne-harness/model-contract/provider'
+import {
+  modelDecisionPreparationKey,
+  modelRuntimeKey,
+} from '@omne-harness/model-cordis-contract/cordis'
 import { notificationSendingKey } from '@omne-harness/notification-cordis-contract/cordis'
+import type { SessionId } from '@omne-harness/session-contract'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { createLongRunAuthority } from './authority.ts'
 import type { LongRunConfig } from './config.ts'
+import { createHoldingDecisions } from './deciding.ts'
 import type { LongRunHost } from './host.ts'
 import { createNotices } from './notices.ts'
 import { lineReadsOf } from './reads.ts'
@@ -30,7 +38,7 @@ export const longRunCore = (
 ): Plugin.Object => ({
   name: 'long-run-core',
   inject: [storageKey],
-  async apply(ctx: Context, { policy }: LongRunConfig) {
+  async apply(ctx: Context, { policy, holding }: LongRunConfig) {
     const logger = ctx.logger('long-run')
     const { now, timers, wait } = host.clock(ctx)
     const reads = lineReadsOf(ctx, host)
@@ -40,6 +48,21 @@ export const longRunCore = (
     host.elsewhere(ctx, { name: 'long-run.elsewhere', participants }, tenant => {
       application?.elsewhere(tenant)
       changes.changedTenant(tenant)
+    })
+    const decisions = createHoldingDecisions<unknown>(holding.model, {
+      model: () => ctx.get(modelRuntimeKey, false) as ModelRuntime<unknown> | undefined,
+      preparation: () =>
+        ctx.get(modelDecisionPreparationKey, false) as
+          | ModelDecisionPreparation<unknown>
+          | undefined,
+      async principalOf(tenant, session) {
+        const work = { actor: 'coordinator', tenant, session: session as SessionId } as const
+        const issued = await host.workPrincipals(ctx)?.forSession(work)
+        return issued === undefined || 'failure' in issued ? undefined : issued.ok
+      },
+      policy: holding,
+      now: () => Date.parse(now()),
+      wait,
     })
     const provider = ctx.plugin(createLongRunLocalPlugin(), {
       policy,
@@ -73,6 +96,21 @@ export const longRunCore = (
           (tenant, session) => host.conversationOf(ctx, tenant, session),
         ),
         beginning: beginningOf,
+        holding: {
+          line: holding.line,
+          async ask(caller, input) {
+            const answers = await decisions.ask(caller, input).catch((error: unknown) => {
+              logger.warn('holding an ask against what was said failed: %s', String(error))
+              return null
+            })
+            logger.info(
+              'held %d asks: %s',
+              Object.keys(input.request.questions).length,
+              answers === null ? 'no answer' : 'answered',
+            )
+            return answers
+          },
+        },
         changes,
       },
       clock: { now },

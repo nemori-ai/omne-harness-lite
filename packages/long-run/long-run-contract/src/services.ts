@@ -1,3 +1,4 @@
+import type { Against } from './against.ts'
 import type { LongRunPages } from './pages.ts'
 import type { Quotes, Told } from './render.ts'
 import type { AskId, Book, Let } from './values.ts'
@@ -22,12 +23,13 @@ export type LongRunRead<T> =
   | Readonly<{ kind: 'unavailable' }>
 
 export type Lifted = 'lifted' | 'locked' | 'refused' | 'unknown'
-/** What one operation did. The book is as it stands after it; the rest is what a repeat of the same operation is told again. */
+/** What one operation did. The book is as it stands after it; the rest is what a repeat of the same operation is told again, all but `against`. */
 export type Done = Readonly<{
   book: Book
   touched: readonly AskId[]
   lets: readonly Readonly<{ ask: AskId; lets: Let }>[]
   lifted: Lifted | null
+  against?: readonly Against[]
 }>
 export type At = Readonly<{ session: string; operation: string }>
 export type Shown = Readonly<{ book: Book; quotes: Quotes; now: string }>
