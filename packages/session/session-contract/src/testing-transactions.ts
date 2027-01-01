@@ -826,8 +826,7 @@ export function createMemorySessionTransactionPair<P>(
         scanned += 1
       }
       const exhausted = scanned >= end
-      const next: Cursor = { ...cursor, upper, scanned }
-      const token = encodeCursor(next)
+      const token = encodeCursor({ ...cursor, upper, scanned })
       if (!exhausted) issuedCursors.add(token)
       return {
         source: TESTING_OWNER,
