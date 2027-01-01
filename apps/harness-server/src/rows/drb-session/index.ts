@@ -39,7 +39,7 @@ import { followReach } from './reach.ts'
 import { drbTargets, ownDirectories } from './targets.ts'
 import { workspaceTargets } from '../session-access/workspace-targets.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
-import { tenantCallsKey, TenantCallsService } from './tenant-calls-service.ts'
+import { tenantCallsEntry, tenantCallsKey, TenantCallsService } from './tenant-calls-service.ts'
 import { toolSettingReadsOf } from '../tool-host/setting-reads.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { PERSON_CALL_CONSUMER } from '../tool-runtime/person-call.ts'
@@ -98,6 +98,8 @@ export const drbSessionRow = defineRow({
     injects: [DRB_PRINCIPAL_KEY, OUTBOUND_GATE_KEY],
     sameProviderGroup: null,
   },
+  contracts: { [tenantCallsKey]: `${tenantCallsKey}/1` },
+  entries: [tenantCallsEntry],
   lifecycle: { kind: 'body', phase: 'composition' },
   Config: drbSessionConfig,
   async body(ctx, raw) {

@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import {
+  HOUSE_INTERFACE,
   HOUSE_TOKEN,
   startHouse,
   type HouseMessage,
@@ -8,25 +9,7 @@ import {
   type HouseUpdate,
 } from '../../im-contract/tests/stand-in/house.ts'
 
-/** What a company would hand over with its chat. The first is the chat of the example; the second is the same place behind an interface of another kind. */
-const HOUSE_INTERFACE = `# 内部聊天 接口说明
-
-每个请求带上请求头 Authorization: Bearer <机器人令牌>。都用 JSON。
-
-GET /api/me → { "id", "name" }，这个机器人自己。
-
-GET /api/updates?after=<序号> → { "items": [...], "last": <序号> }
-在这个序号之后发生的事，从旧到新，一次最多 50 条；不带 after 就不给条目，只给现在的 last。一条是：
-{ "seq": 12, "type": "message" | "edit" | "recall", "message": { "id", "room", "thread", "from", "text", "ref", "at" }, "room": { "id", "name", "direct" }, "from": { "id", "name", "guest", "bot" }, "mentions": ["被点名的人的 id"] }
-thread 是这条话所在话题的头一条的 id，没有就是 null。direct 为真是私聊。guest 为真是公司外的人。
-
-POST /api/messages，正文 { "room": "...", "thread": null, "text": "...", "ref": "..." }，给一个人发就不写 room，写 "person": "<人的 id>"。
-成了回 200 和整条消息；太快回 429，带 Retry-After（秒）；不许发回 403；没有这个群回 404。ref 随便填，读消息时原样带回。
-
-GET /api/messages?room=&thread=&before=&ref= → { "items": [{ "id", "room", "thread", "from", "name", "text", "ref", "at" }], "more": true | false }，从旧到新，一次 30 条；before 是一条消息的 id。
-
-GET /api/directory?words=<名字的一部分> 或 ?id=<人或群的 id> 或 ?room=<群的 id> → { "people": [{ "id", "name", "title", "guest" }], "rooms": [{ "id", "name" }] }
-`
+/** The place of the example behind an interface of another kind, as such a company would hand it over. */
 const OTHER_INTERFACE = `# 飞鸽（公司自研聊天）开放接口 v2
 
 鉴权：请求头 X-Pigeon-Key: <应用密钥>。

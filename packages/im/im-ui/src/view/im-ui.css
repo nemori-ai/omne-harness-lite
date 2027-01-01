@@ -81,7 +81,7 @@
   }
 
   .im-code > code {
-    color: var(--omne-ink);
+    color: var(--omne-ink-primary);
     font-family: var(--omne-font-mono);
     user-select: all;
   }

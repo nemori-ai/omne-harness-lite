@@ -170,7 +170,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     phase: 'composition',
   },
   'drb-session': {
-    provides: [],
+    provides: ['harnessTenantCalls'],
     injects: ['drbPrincipal', 'storageSync'],
     phase: 'composition',
   },
