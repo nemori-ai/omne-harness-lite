@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { TenantGovernanceHost } from '../../../src/rows/governance/tenant-host.ts'
 import { monotonicClock } from '../../../src/shutdown.ts'
 
@@ -342,6 +342,25 @@ it.each([
   },
 )
 
+it('registers a tenant its holder is to work for and the directory does not list yet, and opens it at once', async () => {
+  let registered = false
+  const ensure = vi.fn(async () => {
+    registered = true
+    return { kind: 'ready' as const }
+  })
+  const { host, opens } = hostOver([created()], {
+    domains: {
+      lookup: async () =>
+        registered ? { kind: 'ready', domain: DOMAIN } : { kind: 'unregistered' },
+    } as unknown as HostOptions['domains'],
+    registration: () => ({ ensure }),
+  })
+  expect(await host.runtimeAtOnce(TENANT)).toBeUndefined()
+  expect(await host.runtimeOfHeld(TENANT)).toMatchObject({ kind: 'created' })
+  expect(await host.runtimeOfHeld(TENANT)).toMatchObject({ kind: 'created' })
+  expect([ensure.mock.calls.length, opens.mock.calls.length]).toEqual([1, 1])
+})
+
 it('opens a registered tenant as before when no registration is mounted', async () => {
   const { settings, prepare } = withSettings(created())
   const { host } = hostOver([], { registration: () => undefined, prepare })
@@ -459,4 +478,129 @@ it('opens a tenant whose unit came to this process while it was being opened as 
   host.claimed(TENANT)
   expect(await opening).toMatchObject({ mode: 'provider' })
   expect(prepared()).toBe(2)
+})
+
+describe('a tenant that another process holds and has not opened yet', () => {
+  const notYet = () =>
+    ({
+      kind: 'unavailable',
+      owner: 'harness.tenant-governance',
+      phase: 'startup',
+      reason: 'the governance scope is absent: worker-1 holds the tenant and has not opened it',
+      holderOpens: true,
+    }) as unknown as Opened
+  const reader = () =>
+    ({
+      kind: 'created',
+      mode: 'reader',
+      close: async () => ({ kind: 'closed' as const }),
+      permissionBasis: undefined,
+    }) as unknown as Opened
+  const provider = () => ({ ...reader(), mode: 'provider' }) as unknown as Opened
+  const turns = async (): Promise<void> => {
+    for (let turn = 0; turn < 20; turn += 1) await new Promise(setImmediate)
+  }
+  const reported = () => {
+    const reports: string[] = []
+    return {
+      reports,
+      report: ({ phase, reason }: { phase: string; reason: string }) =>
+        void reports.push(`${phase}: ${reason}`),
+    }
+  }
+
+  it('is waited for, by whoever asks, until a commit of its holder tells that it is open: that is no failure', async () => {
+    const { reports, report } = reported()
+    const { host, opens } = hostOver([notYet(), notYet(), reader()], {
+      report,
+      holderWaitMs: 60_000,
+      retryPauseMs: () => 60_000,
+    })
+    const first = host.runtime(TENANT)
+    await turns()
+    const second = host.runtime(TENANT)
+    await turns()
+    expect(opens).toHaveBeenCalledTimes(1)
+    await host.refresh(TENANT)
+    expect(opens).toHaveBeenCalledTimes(2)
+    await host.refresh(TENANT)
+    expect([await first, await second]).toMatchObject([{ mode: 'reader' }, { mode: 'reader' }])
+    expect(opens).toHaveBeenCalledTimes(3)
+    expect(reports).toEqual([])
+  })
+
+  it('is looked at again when the commit is told of while it is being looked at', async () => {
+    const looked = Promise.withResolvers<Opened>()
+    const results = [looked.promise, Promise.resolve(reader())]
+    const { host } = hostOver([], {
+      holderWaitMs: 60_000,
+      prepare: () =>
+        ({
+          destination: { seal: async () => ({ kind: 'unavailable' }) },
+          open: () => results.shift(),
+        }) as unknown as Assembly,
+    })
+    const asked = host.runtime(TENANT)
+    await turns()
+    const told = host.refresh(TENANT)
+    await turns()
+    looked.resolve(notYet())
+    await told
+    expect(await asked).toMatchObject({ mode: 'reader' })
+  })
+
+  it('is looked at once more at a limit and given up on, which is one failure: nobody waits again until it was open', async () => {
+    const { reports, report } = reported()
+    let now = 0
+    const { host, opens } = hostOver([notYet(), notYet(), notYet(), reader()], {
+      report,
+      holderWaitMs: 20,
+      retryPauseMs: () => 1000,
+      now: () => now,
+    })
+    expect(await Promise.all([host.runtime(TENANT), host.runtime(TENANT)])).toEqual([
+      undefined,
+      undefined,
+    ])
+    expect(reports).toEqual([
+      'startup: the governance scope is absent: worker-1 holds the tenant and has not opened it',
+    ])
+    expect(await host.runtime(TENANT)).toBeUndefined()
+    expect(opens).toHaveBeenCalledTimes(2)
+    now = 1000
+    expect(await host.runtime(TENANT)).toBeUndefined()
+    expect([opens.mock.calls.length, reports.length]).toEqual([3, 2])
+    await host.refresh(TENANT)
+    expect(await host.runtime(TENANT)).toMatchObject({ mode: 'reader' })
+  })
+
+  it('is opened by the last look at the limit when nothing told of it', async () => {
+    const { reports, report } = reported()
+    const { host } = hostOver([notYet(), reader()], { report, holderWaitMs: 20 })
+    expect(await host.runtime(TENANT)).toMatchObject({ mode: 'reader' })
+    expect(reports).toEqual([])
+  })
+
+  it('is opened here, as its provider, once its unit came to this process', async () => {
+    const { host } = hostOver([notYet(), provider()], { holderWaitMs: 60_000 })
+    const asked = host.runtime(TENANT)
+    await turns()
+    host.claimed(TENANT)
+    expect(await asked).toMatchObject({ mode: 'provider' })
+  })
+
+  it('is waited for no longer once this process closes', async () => {
+    const { host } = hostOver([notYet()], { holderWaitMs: 60_000 })
+    const asked = host.runtime(TENANT)
+    await turns()
+    expect(await host.close(monotonicClock.now() + 1000)).toEqual({ kind: 'settled' })
+    expect(await asked).toBeUndefined()
+  })
+
+  it('holds up nobody who only looks: the beat over the tenants and the queue that opens them go on to the next', async () => {
+    const { host } = hostOver([notYet(), reader()], { holderWaitMs: 60_000 })
+    expect(await host.runtimeAtOnce(TENANT)).toBeUndefined()
+    await host.refresh(TENANT)
+    expect(await host.runtimeAtOnce(TENANT)).toMatchObject({ mode: 'reader' })
+  })
 })

@@ -5,6 +5,7 @@ import {
   type SqlStorage,
   type StandAnswer,
 } from '@omne-harness/sql-contract'
+import type { UnitPeers } from '@omne-harness/sqlite-provider'
 import { unitsOf } from '@omne-harness/sqlite-provider/cordis'
 import type { UnitPause } from './unit-interruptions.ts'
 
@@ -87,20 +88,23 @@ export function unitGateOf(ctx: Context): UnitGate | undefined {
 /** The domain the tenant unit is held by: the work of one tenant that runs on one process only. */
 export const TENANT_UNIT_DOMAIN = 'unit/tenant'
 
-export type TenantUnitGate = Readonly<{ hold(tenant: string): Promise<UnitHold> }>
+export type TenantUnitGate = Readonly<{
+  hold(tenant: string): Promise<UnitHold>
+  holder(tenant: string): ReturnType<UnitPeers['holderOf']>
+}>
 
 /** The tenant unit of a worker: whether this process is the one that runs the tenant-wide work. */
 export function tenantUnitOf(
   storage: SqlStorage,
   saw: (tenant: string, answer: HoldAnswer) => void = () => undefined,
 ): TenantUnitGate {
-  const { hold } = unitsOf(storage)
+  const { hold, peers } = unitsOf(storage)
+  const unitOf = (tenant: string) =>
+    ({ scope: { kind: 'tenant', tenant }, transactionDomain: TENANT_UNIT_DOMAIN }) as const
   return {
+    holder: tenant => peers.holderOf(unitOf(tenant)),
     async hold(tenant) {
-      const answer = await hold({
-        scope: { kind: 'tenant', tenant },
-        transactionDomain: TENANT_UNIT_DOMAIN,
-      })
+      const answer = await hold(unitOf(tenant))
       saw(tenant, answer)
       if (answer.kind === 'opened') return { kind: 'held' }
       if (answer.kind === 'held') return { kind: 'elsewhere', owner: answer.owner }

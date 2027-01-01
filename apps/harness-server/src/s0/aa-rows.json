@@ -1539,6 +1539,12 @@
           "scenario": "—"
         },
         {
+          "name": "overdue",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "owning",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1612,6 +1618,12 @@
         },
         {
           "name": "validItemCounts",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "waits",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

@@ -203,6 +203,7 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
   const { releaseSettings, ...assembly } = prepareTenantGovernanceWithSettings({
     ...options,
     capture,
+    holder: async () => options.unit?.holder(options.scope.tenantRef),
     openMode: () => modeOf(),
     permissionRelease: () => options.release,
     definitions: eitherSource(options.definitions, capabilities.definitions),

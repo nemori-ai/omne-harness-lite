@@ -98,6 +98,8 @@ const configSchema = z.strictObject({
   logicalServiceId: GovernanceIdSchema,
   recoveryPagesPerPass: z.number().int().min(1),
   closeTimeoutMs: z.number().int().min(0).max(60_000),
+  /** How long a call waits for the process that holds its tenant to open it. */
+  holderWaitMs: z.number().int().min(0).max(60_000).default(10_000),
   categoryGates: categoryGateTemplatesSchema.default([]),
 })
 
@@ -203,7 +205,7 @@ class GovernanceUnits extends Service {
 
   /** Opens the tenant's governance here when it is not open yet: provider where the tenant unit was claimed, unknown when it cannot be opened now. */
   async provider(tenantRef: string): Promise<'provider' | 'reader' | 'unknown'> {
-    const runtime = await this.host.runtime(tenantRef).catch(() => undefined)
+    const runtime = await this.host.runtimeOfHeld(tenantRef).catch(() => undefined)
     if (runtime === undefined) return 'unknown'
     return runtime.mode === 'provider' ? 'provider' : 'reader'
   }
@@ -319,6 +321,7 @@ export const governanceRow = defineRow({
     ctx.effect(() => () => sources.close(), 'governance.settings-sources.close')
     const host = new TenantGovernanceHost({
       domains: ctx.tenantDomainLookup,
+      holderWaitMs: config.holderWaitMs,
       registration: () => ctx.get(tenantDomainRegistrationKey),
       report: failure =>
         ctx
