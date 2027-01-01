@@ -1,0 +1,88 @@
+// The floor of the page with several windows of one login open: only a window that is gone went down (DT-44).
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { publish } from '../tenant-publish.ts'
+import { pageStand, saying } from './in-page.ts'
+
+let stand: Awaited<ReturnType<typeof pageStand>>
+test.beforeAll(async () => {
+  stand = await pageStand(({ model }) => saying(model, '好。'))
+})
+test.afterAll(async () => {
+  await stand?.stop()
+})
+
+/** Every window of the context keeps loading the plugin until the files are let go. */
+async function holdingFiles(context: BrowserContext): Promise<() => void> {
+  let letGo = (): void => undefined
+  const held = new Promise<void>(done => (letGo = done))
+  await context.route('**/bridge/plugins/**', async route => {
+    await held
+    await route.continue().catch(() => undefined)
+  })
+  return () => letGo()
+}
+
+const loading = (page: Page) =>
+  page.waitForRequest(request => request.url().includes('/bridge/plugins/'), { timeout: 60_000 })
+const shelf = (page: Page) => page.getByRole('link', { name: '书架' })
+
+async function signedInWithShelf(name: string) {
+  const { page, context } = await stand.signedIn(name)
+  const { origin } = new URL(page.url())
+  const { clients, tenant } = await stand.clientsOf(context)
+  const letGo = await holdingFiles(context)
+  const first = loading(page)
+  await publish(clients.assets, tenant, 'plugin', 'reading-shelf')
+  await first
+  return { page, context, origin, letGo }
+}
+
+test('第一个窗口正在装时开第二个，第二个装着装着刷新一次：只倒下过一次，插件页两边都在', async () => {
+  const { page, context, origin, letGo } = await signedInWithShelf('beside-loading')
+  const second = await context.newPage()
+  const opened = loading(second)
+  await second.goto(origin)
+  await opened
+  const again = loading(second)
+  await second.reload()
+  await again
+  letGo()
+  await expect(shelf(second)).toBeVisible({ timeout: 60_000 })
+  await expect(shelf(page)).toBeVisible({ timeout: 60_000 })
+})
+
+test('装着装着渲染进程没了、再装又刷新：连着两次，旁边开着窗口也照样停掉，并写明停掉了哪一份', async () => {
+  const { page, context, origin, letGo } = await signedInWithShelf('beside-crashing')
+  const doomed = await context.newPage()
+  const opened = loading(doomed)
+  await doomed.goto(origin)
+  await opened
+  const crashed = doomed.waitForEvent('crash')
+  const session = await context.newCDPSession(doomed)
+  void session.send('Page.crash').catch(() => undefined)
+  await crashed
+  const second = await context.newPage()
+  const opening = loading(second)
+  await second.goto(origin)
+  await opening
+  await second.reload()
+  await expect(second.getByText('插件「reading-shelf」').first()).toBeVisible({ timeout: 60_000 })
+  letGo()
+  await expect(shelf(page)).toBeVisible({ timeout: 60_000 })
+  await expect(shelf(second)).toHaveCount(0)
+})
+
+test('一装就让页面重新加载的插件：装过两次就停掉，页面照常画自带的', async () => {
+  const { page, context } = await stand.signedIn('reloads-itself')
+  const { clients, tenant } = await stand.clientsOf(context)
+  let loaded = 0
+  await context.route('**/bridge/plugins/**', route => {
+    if (route.request().url().endsWith('/page.js')) loaded += 1
+    const body = 'location.reload()\nawait new Promise(() => undefined)\n'
+    return route.fulfill({ contentType: 'text/javascript', body })
+  })
+  await publish(clients.assets, tenant, 'plugin', 'reading-shelf')
+  await expect(page.getByText('插件「reading-shelf」').first()).toBeVisible({ timeout: 60_000 })
+  expect(loaded).toBe(2)
+  await expect(page.getByRole('button', { name: '新建会话' })).toBeVisible()
+})

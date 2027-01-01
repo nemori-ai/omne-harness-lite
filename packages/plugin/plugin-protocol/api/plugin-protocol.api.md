@@ -177,6 +177,7 @@ export declare function reportingTo(member: Failure['member'], version: string, 
 ```ts
 import type { Kept } from './loader.ts';
 export type FloorPort = Readonly<{
+    ready?(tenant: string): Promise<void>;
     rise(tenant: string): Readonly<{
         want: readonly string[];
         held: boolean;

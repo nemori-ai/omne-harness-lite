@@ -17,10 +17,10 @@ async function has(page: Page): Promise<void> {
   const floors = () =>
     page.evaluate(() =>
       Object.entries(localStorage).flatMap(([key, kept]) =>
-        key.startsWith('omne.floor:') ? [(JSON.parse(kept) as { up: boolean }).up] : [],
+        key.startsWith('omne.floor:') ? (JSON.parse(kept) as { loading: string[] }).loading : [],
       ),
     )
-  await expect.poll(floors, { timeout: 60_000 }).toEqual([false])
+  await expect.poll(floors, { timeout: 60_000 }).toEqual([])
 }
 
 test('同一个登录再开一个窗口，侧栏里也有租户的插件页，刷新之后还在；第一个窗口的不掉', async () => {

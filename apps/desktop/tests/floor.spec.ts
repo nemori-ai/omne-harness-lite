@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { FLOOR_KEY, SETTLE_AFTER_MS, storedFloor, whenDrawn } from '../src/page/shell/floor.ts'
+import { lockedLife, type PageLife } from '../src/page/shell/page-life.ts'
 
 const ALICE = '{"organization":"org_1","account":"acc_alice"}'
 const BOB = '{"organization":"org_1","account":"acc_bob"}'
@@ -164,9 +165,10 @@ describe('the floor of the page', () => {
 
   it.each([
     ['is not JSON', '{'],
-    ['is not a floor', '{"up":"yes","want":[],"strikes":0}'],
-    ['names something that is not a name', '{"up":true,"want":[1],"live":[],"strikes":5}'],
-    ['counts in something that is not a number', '{"up":true,"want":[],"live":[],"strikes":"2"}'],
+    ['is not a floor', '{"want":[],"strikes":0}'],
+    ['names something that is not a name', '{"want":[1],"strikes":5,"loading":["p"]}'],
+    ['marks a page by something that is not a name', '{"want":[],"strikes":5,"loading":[1]}'],
+    ['counts in something that is not a number', '{"want":[],"strikes":"2","loading":["p"]}'],
   ])('starts from the ground when what was kept %s', (_name, text) => {
     const m = machine()
     m.kept.set(`${FLOOR_KEY}:${ALICE}`, text)
@@ -206,6 +208,170 @@ describe('the floor of the page', () => {
     run.floor.settle(ALICE)
     expect(run.waiting.size).toBe(0)
     expect(m.kept.size).toBe(0)
+  })
+})
+
+/** Windows side by side on one storage; a window that went away is told apart by its life, as its lock would. */
+function windows() {
+  const m = machine()
+  const open = new Set<string>()
+  let opened = 0
+  const start = async () => {
+    const page = `w${String((opened += 1))}`
+    const waiting = new Set<() => void>()
+    const life: PageLife = {
+      page,
+      gone: async pages => {
+        open.add(page)
+        return pages.filter(each => !open.has(each))
+      },
+    }
+    const floor = storedFloor(
+      () => m.store,
+      run => {
+        waiting.add(run)
+        return () => void waiting.delete(run)
+      },
+      life,
+    )
+    await floor.ready(ALICE)
+    const risen = floor.rise(ALICE)
+    return {
+      risen,
+      want: (...fibers: string[]) => fibers.forEach(fiber => floor.want(ALICE, fiber)),
+      unwant: (fiber: string) => floor.unwant(ALICE, fiber),
+      /** Everything wanted has an outcome, and the page stays up after it. */
+      comesUp() {
+        floor.settle(ALICE)
+        for (const run of waiting) run()
+        waiting.clear()
+      },
+      goes: () => void open.delete(page),
+    }
+  }
+  const kept = () =>
+    JSON.parse(m.kept.get(`${FLOOR_KEY}:${ALICE}`) ?? 'null') as {
+      want: string[]
+      strikes: number
+      loading: string[]
+    }
+  return { start, kept }
+}
+
+describe('windows side by side', () => {
+  it('does not count a window that is still loading: the second opened beside it, and reloaded, went down once', async () => {
+    const w = windows()
+    const first = await w.start()
+    first.want(X1)
+    const second = await w.start()
+    expect(w.kept().strikes).toBe(0)
+    second.want(X1)
+    second.goes()
+    const again = await w.start()
+    expect(again.risen).toEqual({ want: [X1], held: false })
+    expect(w.kept()).toEqual({ want: [X1], strikes: 1, loading: ['w1'] })
+  })
+
+  it('counts what went down twice in a row beside a window that is still loading, and holds it back', async () => {
+    const w = windows()
+    const first = await w.start()
+    first.want(X1)
+    for (let round = 0; round < 2; round += 1) {
+      const doomed = await w.start()
+      expect(doomed.risen.held).toBe(false)
+      doomed.want(X1)
+      doomed.goes()
+    }
+    expect((await w.start()).risen).toEqual({ want: [X1], held: true })
+  })
+
+  it('counts two windows that went away together as one time down', async () => {
+    const w = windows()
+    const both = [await w.start(), await w.start()]
+    for (const each of both) each.want(X1)
+    for (const each of both) each.goes()
+    expect((await w.start()).risen.held).toBe(false)
+    expect((await w.start()).risen.held).toBe(false)
+    expect(w.kept()).toEqual({ want: [X1], strikes: 1, loading: [] })
+  })
+
+  it('leaves the mark of a window that is loading when another comes up, so that one going down still counts', async () => {
+    const w = windows()
+    const first = await w.start()
+    const second = await w.start()
+    first.want(X1)
+    second.want(X1)
+    first.comesUp()
+    expect(w.kept().loading).toEqual(['w2'])
+    second.goes()
+    await w.start()
+    expect(w.kept().strikes).toBe(1)
+  })
+
+  it('does not count a window that had come up when it went away', async () => {
+    const w = windows()
+    const first = await w.start()
+    first.want(X1)
+    first.comesUp()
+    first.goes()
+    await w.start()
+    expect(w.kept()).toEqual({ want: [X1], strikes: 0, loading: [] })
+  })
+
+  it('a window that came up without what another is loading does not speak for it: the times down stay', async () => {
+    const w = windows()
+    const first = await w.start()
+    first.want(X1)
+    const doomed = await w.start()
+    doomed.want(X1, X2)
+    doomed.goes()
+    const again = await w.start()
+    again.want(X2)
+    first.comesUp()
+    expect(w.kept()).toEqual({ want: [X1, X2], strikes: 1, loading: ['w3'] })
+    again.comesUp()
+    expect(w.kept()).toEqual({ want: [X1, X2], strikes: 0, loading: [] })
+  })
+
+  it('keeps what every window wants: one letting go of its own leaves that of the others', async () => {
+    const w = windows()
+    const first = await w.start()
+    const second = await w.start()
+    first.want(X1)
+    second.want(X2)
+    first.unwant(X1)
+    expect(w.kept().want).toEqual([X2])
+  })
+})
+
+describe('how a page is told from one that is gone', () => {
+  /** Locks as the browser keeps them: held until the page that holds them ends. */
+  const browser = () => {
+    const held = new Map<string, () => void>()
+    const request = (name: string, hold: () => Promise<never>) => {
+      held.set(name, () => undefined)
+      return hold()
+    }
+    const query = async () => ({ held: [...held.keys()].map(name => ({ name })) })
+    return { held, locks: { request, query } as unknown as Pick<LockManager, 'request' | 'query'> }
+  }
+
+  it('is by the lock it holds: from the first question on, for as long as it is there', async () => {
+    const { held, locks } = browser()
+    const [one, other] = [lockedLife(locks), lockedLife(locks)]
+    expect(held.size).toBe(0)
+    await other.gone([])
+    expect(await one.gone([other.page, 'long-gone'])).toEqual(['long-gone'])
+    held.delete(`omne.page:${other.page}`)
+    expect(await one.gone([other.page])).toEqual([other.page])
+  })
+
+  it('takes every other page for gone where it cannot tell: no locks, none given, or no answer', async () => {
+    const refuses = () => Promise.reject(new Error('no locks here'))
+    const silent = { request: refuses, query: refuses } as unknown as LockManager
+    expect(await lockedLife(undefined).gone(['a'])).toEqual(['a'])
+    expect(await lockedLife(null).gone(['a'])).toEqual(['a'])
+    expect(await lockedLife(silent).gone(['a'])).toEqual(['a'])
   })
 })
 
