@@ -14,7 +14,11 @@ import type {
   TerminalRef,
   TerminalRetention,
 } from '@omne-harness/execution-environment-contract'
-import type { ToolMediaReader, ToolMediaSink } from '@omne-harness/tool-contract/provider'
+import type {
+  FileComparers,
+  ToolMediaReader,
+  ToolMediaSink,
+} from '@omne-harness/tool-contract/provider'
 import type { SeenFiles } from './seen-files.ts'
 
 type BoundRequest<T> = Omit<T, keyof FacilityRequest<unknown> | 'named'>
@@ -49,6 +53,8 @@ export type FilesAuthorEnvironment = Readonly<{
   /** The files this call may read and write, pinned with its directory; names a refusal outside it. */
   scope?: FilesScope
   seen?: SeenFiles
+  /** Who compares a file with the one it was made from before it is handed over. Absent: nobody. */
+  comparers?: FileComparers
   files: FileOperations & {
     move(
       request: Omit<Transfer, 'target'> & { readonly target: { readonly path: string } },

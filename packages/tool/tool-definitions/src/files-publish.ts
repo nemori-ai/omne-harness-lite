@@ -4,6 +4,7 @@ import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provid
 import type { ToolResult } from '@omne-harness/tool-contract'
 import type { CallFailure } from '@omne-harness/tool-contract/provider'
 import type { FilesAuthorEnvironment } from './environment.ts'
+import { comparedWithBase, uncompared, wholeFile, type Origin, type Told } from './files-compare.ts'
 import { fileFailure, namedPath, type FileAsk } from './files-failures.ts'
 import { storeFailure } from './media-failures.ts'
 import type { Failed } from './program-side.ts'
@@ -30,12 +31,23 @@ function block(value: unknown): ToolMessageContentBlock {
   return judged.ok
 }
 
+const unchecked = (why: string): Told => ({
+  text: [`Not compared with any base: ${why}. Nobody checked what else changed.`],
+  brief: '没有比成',
+})
+const NOT_NOW = unchecked('what compares such files is away now')
+const TOO_LARGE = unchecked('it is larger than what is compared')
+
 export type Publishing = Readonly<{
   ask: FileAsk
   header: string
   media: FilesAuthorEnvironment['media']
   maxBytes: number
   command: 'publish' | 'preview'
+  origin: Origin
+  comparers: FilesAuthorEnvironment['comparers']
+  signal: AbortSignal
+  now(): number
 }>
 
 export async function publishFile({
@@ -44,11 +56,15 @@ export async function publishFile({
   media,
   maxBytes,
   command,
+  origin,
+  comparers,
+  signal,
+  now,
 }: Publishing): Promise<ToolResult<ToolMessageContentBlock> | Failed> {
   const { files, path } = ask
   const said = namedPath(path, ask.directory)
   const content: ToolMessageContentBlock[] = []
-  const result = (text: string) => ({
+  const result = (text: string, brief: string | undefined) => ({
     content: [
       block({ kind: 'text', id: `Files.${command}.text`, visibility: VISIBLE, text }),
       ...content,
@@ -56,6 +72,7 @@ export async function publishFile({
     data: { kind: 'none' } as const,
     original: { kind: 'none' } as const,
     attachments: [],
+    ...(brief === undefined ? {} : { brief }),
   })
   const name = path.split(/[/\\]/u).at(-1) ?? ''
   if (!name || Array.from(name).some(character => character.charCodeAt(0) < 32))
@@ -101,10 +118,24 @@ export async function publishFile({
     else if (again.value.version !== version || again.value.sizeBytes !== size) stop(changed)
   }
   const extension = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
+  const lent = comparers?.borrow(extension) ?? 'none'
+  let told: Told = lent === 'none' ? uncompared(origin, extension) : NOT_NOW
+  let held: Uint8Array | undefined
+  if (typeof lent === 'object') {
+    const whole = size > lent.maxBytes ? 'too-large' : await wholeFile(ask, lent.maxBytes, version)
+    if (whole === 'too-large') told = TOO_LARGE
+    else if (!(whole instanceof Uint8Array)) return whole
+    else {
+      const answer = await comparedWithBase(whole, lent, { ask, said, origin, media, signal, now })
+      if ('failure' in answer) return answer
+      told = answer
+      held = whole
+    }
+  }
   const stored = await media.put({
     mediaType: storedTypeOf(extension) ?? 'application/octet-stream',
-    bytes: pages(),
-    declaredBytes: size,
+    bytes: held ?? pages(),
+    declaredBytes: held?.byteLength ?? size,
   })
   if (pagesStopped.why !== null) return { failure: pagesStopped.why }
   if ('failure' in stored) return { failure: storeFailure(stored.failure, said) }
@@ -125,6 +156,7 @@ export async function publishFile({
   const label = name.replace(/[\\[\]]/gu, '\\$&')
   const requested = command === 'preview' ? '\nRequested preview in the current session.' : ''
   return result(
-    `done Files ${command} ${header} version=${JSON.stringify(version)} bytes=${ref.bytes}${requested}\n[${label}](${href})`,
+    `done Files ${command} ${header} version=${JSON.stringify(version)} bytes=${ref.bytes}${requested}${told.text.map(line => `\n${line}`).join('')}\n[${label}](${href})`,
+    told.brief,
   )
 }

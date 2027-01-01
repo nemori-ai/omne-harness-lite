@@ -76,11 +76,13 @@ export function createFilesAuthor(
         structured: {
           preview: {
             modalities: [],
-            execute: (args, environment) => publish(args, environment, publishMaxBytes, 'preview'),
+            execute: (args, environment, { signal }) =>
+              publish(args, environment, { maxBytes: publishMaxBytes, signal, command: 'preview' }),
           },
           publish: {
             modalities: [],
-            execute: (args, environment) => publish(args, environment, publishMaxBytes),
+            execute: (args, environment, { signal }) =>
+              publish(args, environment, { maxBytes: publishMaxBytes, signal, command: 'publish' }),
           },
           open: {
             modalities: ['image', 'voice'],
@@ -165,8 +167,7 @@ async function openFile(
 async function publish(
   args: Arguments,
   environment: FilesAuthorEnvironment,
-  maxBytes: number,
-  command: 'publish' | 'preview' = 'publish',
+  by: Readonly<{ maxBytes: number; signal: AbortSignal; command: 'publish' | 'preview' }>,
 ) {
   const path = args.text('path')
   const reach = reachOf(environment)
@@ -174,8 +175,14 @@ async function publish(
     ask: { ...reach, act: 'read', path },
     header: pathSaid('path', path, reach.directory),
     media: environment.media,
-    maxBytes,
-    command,
+    comparers: environment.comparers,
+    origin: {
+      base: args.optionalText('base'),
+      reference: args.fields.has('base_ref') ? args.reference('base_ref') : undefined,
+      meant: args.strings('meant'),
+    },
+    now: Date.now,
+    ...by,
   })
   if ('failure' in result) throw new ToolCallError(result.failure)
   return result
