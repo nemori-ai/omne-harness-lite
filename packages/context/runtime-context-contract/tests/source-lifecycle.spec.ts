@@ -165,3 +165,67 @@ for (const required of [true, false]) {
     })
   })
 }
+it('reads a per-read block from its producer in a scope whose registrations came from replay', async () => {
+  const ports = createTestAuthorityPorts<string>()
+  const memory = createMemoryRuntimeContext<string>(ports)
+  const target = scope('replayed-per-read')
+  ports.bind(target, tenant)
+  const registered = await memory.registerProducer('source', {
+    key: 'suite.value',
+    tenant,
+    producer: { producer: 'source' },
+    declaration: declaration({ volatility: 'per-read', consumers: ['tool'] }),
+    scoped: false,
+    supply: async () => ({ kind: 'value', value: 7 }),
+  })
+  expect(registered.kind).toBe('registered')
+  const begun = await memory.beginReplay('source', {
+    scope: target,
+    tenant,
+    through: { commit: 'r1' },
+    supersedes: null,
+  })
+  if (begun.kind !== 'replaying') throw new Error(begun.kind)
+  const ready = await memory.finishReplay('source', {
+    replay: begun.replay,
+    material: {
+      registrations: [
+        {
+          commit: { commit: 'r1' },
+          change: {
+            kind: 'add',
+            scope: target,
+            tenant,
+            key: 'suite.value',
+            basedOn: 0,
+            creating: true,
+            required: true,
+            parameters: undefined,
+            bindings: [],
+          },
+        },
+      ],
+      checkpoints: [],
+      end: null,
+    },
+  })
+  expect(ready).toMatchObject({ kind: 'ready', registrationRevision: 1 })
+  const issued = await memory.issueEligibility('source', {
+    scope: target,
+    tenant,
+    principal: 'source',
+    consumer: 'tool',
+    keys: ['suite.value'],
+    bindings: [],
+    registrationRevision: 1,
+    supersedes: null,
+  })
+  if (issued.kind !== 'issued') throw new Error('Eligibility refused')
+  const bound = await memory.bind(issued.eligibility.id)
+  if (bound.kind !== 'bound') throw new Error('Reader refused')
+  for (const round of [1, 2])
+    expect(await bound.reader.snapshot(), String(round)).toMatchObject({
+      kind: 'success',
+      value: { perRead: [{ key: 'suite.value', kind: 'value', value: 7 }] },
+    })
+})

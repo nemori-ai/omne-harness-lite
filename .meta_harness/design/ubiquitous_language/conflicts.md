@@ -563,7 +563,11 @@ PF-007 §9.2 旧推导把父停止、报告到达均解释成子协程停止；P
 
 ### C-86：作业通知策略与通知订阅
 
-[UL-job-notification-policy](terms/execution-and-outcome.md#ul-job-notification-policy--作业通知策略--job-notification-policy) 说工作意图自己声明哪些执行事件要通知。[通知产品正文](../product/notifications/design.md#j-no03)（rev 3）说来源只交事件，要不要提醒归收件人的[通知订阅](terms/interaction-and-dispatch.md#ul-notification-subscription--通知订阅--notification-subscription)。两处定义打架。产品负责人 2026-11-18 认可了后一种。日程与作业的正文还没有改写，见通知正文的 Q-NO05。处置归日程与作业 topic 的维护者：改写 J-SJ08、J-SJ14 之后，这个词条退出，本项闭合。
+[UL-job-notification-policy](terms/execution-and-outcome.md#ul-job-notification-policy--作业通知策略--job-notification-policy) 说工作意图自己声明哪些执行事件要通知。[通知产品正文](../product/notifications/design.md#j-no03)（rev 3）说来源只交事件，要不要提醒归收件人的[通知订阅](terms/interaction-and-dispatch.md#ul-notification-subscription--通知订阅--notification-subscription)。两处定义打架。产品负责人 2026-11-18 认可了后一种。处置归日程与作业 topic 的维护者：改写 J-SJ08、J-SJ14 之后，本项闭合。
+
+2027-01-01 闭合：两篇正文已写成后一种。裁定只点名 J-SJ08 与 J-SJ14；由「来源只交事件」推出，日程正文里的其余各处也照它改。[日程与作业](../product/schedules-and-jobs/design.md#reminder)（rev 10）的 J-SJ08 写每个实际事件交给通知一次，提醒谁、多急归订阅与注意力策略；J-SJ09 的取消也照这一条，不再看原声明选没选；J-SJ14 的回传是点名给原 master 会话的一条通知。[通知](../product/notifications/design.md#未决问题与待定事项)（rev 10）写明原 Q-NO05 闭合。作业通知策略的词条不删，留作已弃用的说法：读到旧文档的人要查得到它，和它现在由什么代替。
+
+- **状态**：已闭合。
 
 ### C-87：连接件的投递方式与投递去处
 
@@ -583,8 +587,11 @@ PF-007 §9.2 旧推导把父停止、报告到达均解释成子协程停止；P
 
 ### C-89：入站到达与输入受理的范围
 
-定义打架，本系统自己的两处。[UL-inbound-arrival](terms/interaction-and-dispatch.md#ul-inbound-arrival--入站到达--inbound-arrival) 的定义出自封存的 PF-014，把卡片答复与控制指令也算作被受理的到达。会话的[产品正文](../product/sessions-and-work/design.md#提交输入后知道系统是否已经接下工作)与[包组规格](../../../packages/session/SPEC.md#受理与输入)把输入受理只留给会成为会话消息的到达：卡片答复回等待的拥有者，控制指令是对一个操作的请求，都不取得待处理资格。产品负责人 2026-11-17 裁定取后一种，并定输入受理的英文名为 Intake。词条上已加注意；它的定义与出处、[UL-control-command](terms/interaction-and-dispatch.md#ul-control-command--控制指令--control-command) 与 [UL-queue-jump](terms/interaction-and-dispatch.md#ul-queue-jump--插队--queue-jump) 的父词条还没有照此改写。闭合条件：这三条词条的定义改写并把出处指到现行的会话产品正文。
+定义打架，本系统自己的两处。[UL-inbound-arrival](terms/interaction-and-dispatch.md#ul-inbound-arrival--入站到达--inbound-arrival) 的定义出自封存的 PF-014，把卡片答复与控制指令也算作被受理的到达。会话的[产品正文](../product/sessions-and-work/design.md#提交输入后知道系统是否已经接下工作)与[包组规格](../../../packages/session/SPEC.md#受理与输入)把输入受理只留给会成为会话消息的到达：卡片答复回等待的拥有者，控制指令是对一个操作的请求，都不取得待处理资格。产品负责人 2026-11-17 裁定取后一种，并定输入受理的英文名为 Intake。闭合条件：入站到达、[UL-control-command](terms/interaction-and-dispatch.md#ul-control-command--控制指令--control-command) 与 [UL-queue-jump](terms/interaction-and-dispatch.md#ul-queue-jump--插队--queue-jump) 三条词条的定义改写，并把出处指到现行的会话产品正文。
 
+2027-01-01 闭合：三条词条已照裁定改写，出处都指到[会话与工作](../product/sessions-and-work/design.md#提交输入后知道系统是否已经接下工作)（rev 30）。入站到达只含会成为会话消息的到达。控制指令不再是它的变体，形态改为对象：每条控制的意图记进会话日志，重试认回原来的那一条。插队仍是控制指令的变体，它带的那句话是一条普通的入站到达。
+
+- **状态**：已闭合。
 
 ### C-90：内容块是八类还是五种
 

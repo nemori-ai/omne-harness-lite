@@ -121,6 +121,15 @@ describe('stored material source routing', () => {
     ).toBe(true)
   })
 
+  const unread = (detail: string) => ({
+    code: 'source.unread',
+    status: 'failed',
+    severity: 'warning',
+    detail,
+    dates: [],
+    references: [],
+  })
+
   it('retains an unsupported source failure at its stored reference without inventing a contribution', () => {
     const input = stored('unregistered-source', bytes('index.json'))
     expect(parseMaterials([input])).toEqual({
@@ -134,6 +143,7 @@ describe('stored material source routing', () => {
           dates: [],
           references: [input.reference],
         },
+        unread('unregistered-source'),
       ],
     })
   })
@@ -153,6 +163,7 @@ describe('stored material source routing', () => {
         severity: 'blocker',
         references: [input.material.authorityRef],
       }),
+      unread('cao-syukujitsu-csv'),
     ])
   })
 })

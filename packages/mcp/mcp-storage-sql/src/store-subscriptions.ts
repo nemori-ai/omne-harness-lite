@@ -10,7 +10,7 @@ import type {
   TerminationReason,
 } from '@omne-harness/mcp-contract/provider'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { SubscriptionCells } from './rows-subscriptions.ts'
+import type { RegistrationCells, SubscriptionCells } from './rows-subscriptions.ts'
 import { committer, reader, tenantText, type McpSqlOptions } from './store.ts'
 
 const accountText = (key: SubscriptionKey) =>
@@ -160,9 +160,9 @@ export function createSqlEventRecords(options: McpSqlOptions): EventRecords {
         return fail('unavailable')
       }
     },
-    async end(key, reason, at) {
+    async end(key, registration, reason, at) {
       try {
-        const cells = cellsOf(key)
+        const cells: RegistrationCells = { ...cellsOf(key), registration: registration ?? null }
         const done = await commit(cells.tenant, 'endSubscription', { cells, reason, at })
         if (done === null) return fail('unavailable')
         if (done.kind === 'unknown') return fail('unknown')

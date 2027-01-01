@@ -26,6 +26,7 @@ import { toolTextStandsAlone } from './rules/tool-text-stands-alone.ts'
 import { tierKeepsItsFile } from './rules/tier-keeps-its-file.ts'
 import { waitNoShortLimit } from './rules/wait-no-short-limit.ts'
 import { modelRequestReadOnce } from './rules/model-request-read-once.ts'
+import { noHostTimer } from './rules/no-host-timer.ts'
 
 export const REPOSITORY_RULES = [
   sessionSeedBoundary,
@@ -50,6 +51,7 @@ export const REPOSITORY_RULES = [
   toolTextStandsAlone,
   officialPluginNamedOnce,
   tierKeepsItsFile,
+  noHostTimer,
 ] as const
 export function collectRepositorySources(root: string): SourceFile[] {
   root = resolve(root)

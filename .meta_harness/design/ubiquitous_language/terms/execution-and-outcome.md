@@ -1142,13 +1142,14 @@
 
 ### UL-job-notification-policy · 作业通知策略 · Job Notification Policy
 
-> **中**：已不用的说法。曾经指工作意图里声明「执行并通知的工作在哪些执行事件发生时通知目标租户、各事件的内容是什么」的属性。日程 rev 8 起没有这项属性：作业的每个实际事件都交给通知，提醒谁、多急归通知订阅与注意力策略；纯通知作业的内容仍是工作意图的一部分。
+> **中**：**已弃用：现行规则里没有这项属性。**它曾经指工作意图里声明「执行并通知的工作在哪些执行事件发生时通知目标租户、各事件的内容是什么」的属性。现行规则是：作业的每个实际事件都交给通知，提醒谁、多急归通知订阅与注意力策略；纯通知作业的内容仍是工作意图的一部分。
 >
-> **EN**: A retired term. It used to mean the property of the work intent that declared which execution events of an execute-and-notify job notify the target tenant, and what each notification contains. From schedules revision 8 there is no such property: every actual event of a job is handed to the notification domain, and notification subscriptions and attention strategies decide who is reminded and how urgently. The content of a notify-only job is still part of the work intent.
+> **EN**: **Deprecated: the current rules have no such property.** It used to mean the property of the work intent that declared which execution events of an execute-and-notify job notify the target tenant, and what each notification contains. Under the current rules, every actual event of a job is handed to the notification domain, and notification subscriptions and attention strategies decide who is reminded and how urgently. The content of a notify-only job is still part of the work intent.
 
 - **形态**：属性
 - **出处**：[日程与作业：提醒与事件通知](../../product/schedules-and-jobs/design.md#reminder)（rev 10）
-- **别混**：纯通知在到期时发送已定义内容；通知事件、发送尝试、送达与已读是不同事实。此属性不另立可管理对象。
+- **别混**：纯通知在到期时发送已定义内容；通知事件、发送尝试、送达与已读是不同事实。
+- **弃用**：~~作业通知策略~~ ~~Job Notification Policy~~。提醒谁归[通知订阅](interaction-and-dispatch.md#ul-notification-subscription--通知订阅--notification-subscription)，不另起替代词。见 [C-86](../conflicts.md#c-86作业通知策略与通知订阅)
 
 
 ### UL-schedule-subscription · 日程订阅 · Schedule Subscription
