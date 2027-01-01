@@ -5,6 +5,7 @@ import type {
   EngineParameters,
 } from '@omne-harness/media-contract'
 import type { ReadLimits } from '@omne-harness/office-files'
+import type { TimeSource } from '@omne-harness/time-source'
 import type { ReadJob } from './reading-thread.ts'
 import { createReadingThreads, type Read, type ThreadLimits } from './threads.ts'
 
@@ -68,8 +69,9 @@ async function wholeOf(parts: AsyncIterable<Uint8Array>, size: number): Promise<
 /** What a Word, Excel or PowerPoint file says, each line with its place, and what of it is not told. */
 export function createOfficeTextEngine(
   limits: OfficeTextLimits,
+  time: Pick<TimeSource, 'after'>,
 ): Readonly<{ engine: ConverterEngine; threads(): number; close(): Promise<void> }> {
-  const threads = createReadingThreads(limits)
+  const threads = createReadingThreads(limits, time)
   const { entries, expandedBytes, saidCharacters } = limits
   const read = async (bytes: Uint8Array, as: ReadJob['as'], signal: AbortSignal) =>
     outputOf(

@@ -6,9 +6,11 @@ import { converterBodyContract, parseConverterBody } from '@omne-harness/media-a
 import { converterCategoryPlugin } from '@omne-harness/media-adapters/cordis'
 import { mediaEnginesPlugin } from '@omne-harness/media-cordis-contract/cordis'
 import { document, paragraph } from '@omne-harness/office-files/testing'
-import { officeFiles } from '@omne-harness/office-files-plugin/cordis'
+import { officeFiles as plugin } from '@omne-harness/office-files-plugin/cordis'
+import { systemTime } from '@omne-harness/time-source'
 import { expect, it } from 'vitest'
 
+const officeFiles = plugin({ time: systemTime })
 const TENANT = 'tenant' as never
 
 async function standing(config: unknown = {}) {

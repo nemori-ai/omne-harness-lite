@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { declarationProblem, engineAccepts, type EngineInput } from '@omne-harness/media-contract'
 import { engineConformanceCases, type EngineSample } from '@omne-harness/media-contract/testing'
 import { createOfficeTextEngine, type OfficeTextLimits } from '@omne-harness/office-files-engine'
+import { systemTime } from '@omne-harness/time-source'
 import {
   document,
   packed,
@@ -32,7 +33,7 @@ const LIMITS: OfficeTextLimits = {
 
 const open: ReturnType<typeof createOfficeTextEngine>[] = []
 function engineWith(limits: Partial<OfficeTextLimits> = {}) {
-  const made = createOfficeTextEngine({ ...LIMITS, ...limits })
+  const made = createOfficeTextEngine({ ...LIMITS, ...limits }, systemTime())
   open.push(made)
   return made
 }

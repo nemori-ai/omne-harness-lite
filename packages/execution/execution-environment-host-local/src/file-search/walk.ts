@@ -49,7 +49,7 @@ export type SearchAsked = Readonly<{
   now(): number
   textOf?: Readonly<{
     takes(name: string): number | undefined
-    read(name: string, bytes: Uint8Array, signal: AbortSignal): Promise<TextOfFileAnswer>
+    read(name: string, bytes: Uint8Array, withinMs: number): Promise<TextOfFileAnswer>
   }>
 }>
 
@@ -80,22 +80,6 @@ const SKIPPED = {
 } as const satisfies Readonly<Record<string, FileSkipReason>>
 
 const turn = () => new Promise<void>(resolve => setImmediate(resolve))
-
-/** `late`: the signal ended the wait. The clock is not asked, a timer may end a moment before it says so. */
-function answeredWithin(
-  reading: Promise<TextOfFileAnswer>,
-  signal: AbortSignal,
-): Promise<TextOfFileAnswer | 'late'> {
-  return new Promise(resolve => {
-    const end = (answer: TextOfFileAnswer | 'late'): void => {
-      signal.removeEventListener('abort', onOver)
-      resolve(answer)
-    }
-    const onOver = (): void => end('late')
-    signal.addEventListener('abort', onOver)
-    reading.then(end, () => end({ kind: 'notNow' }))
-  })
-}
 
 /** It stops only before an entry or a line, never before the first it could look at, so every call gets further. */
 class Walk {
@@ -277,9 +261,11 @@ class Walk {
     if (typeof bytes === 'string') return bytes
     if (isBinary(bytes)) {
       if (textOf === undefined || takes === 0) return 'binary'
-      const reading = AbortSignal.timeout(Math.max(1, Math.ceil(this.deadline - this.asked.now())))
-      const answer = await answeredWithin(textOf.read(name, bytes, reading), reading)
-      if (answer === 'late') return answer
+      const withinMs = Math.max(1, Math.ceil(this.deadline - this.asked.now()))
+      const answer = await textOf
+        .read(name, bytes, withinMs)
+        .catch((): TextOfFileAnswer => ({ kind: 'notNow' }))
+      if (answer.kind === 'late') return 'late'
       return answer.kind === 'text' ? { text: answer.text, readOut: true } : SKIPPED[answer.kind]
     }
     if (takes > 0 && bytes.byteLength > limits.fileBytes) return 'tooLarge'

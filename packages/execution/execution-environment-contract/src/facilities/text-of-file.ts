@@ -6,6 +6,8 @@ export type TextOfFileAnswer =
   /** The file itself has none to give: it is encrypted, damaged, empty of text or too large. */
   | { readonly kind: 'unreadable' }
   | { readonly kind: 'notNow' }
+  /** It took longer than it was given. */
+  | { readonly kind: 'late' }
 
 /** What a search by content reads a file with that is no text. The assembly supplies it; no format is known here. */
 export type TextOfFile<P> = {
@@ -15,6 +17,7 @@ export type TextOfFile<P> = {
     readonly access: Access<P>
     readonly name: string
     readonly bytes: Uint8Array
-    readonly signal: AbortSignal
+    /** It answers by then, done or not: a search has no more time for this file. */
+    readonly withinMs: number
   }) => Promise<TextOfFileAnswer>
 }

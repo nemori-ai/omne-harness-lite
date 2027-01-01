@@ -32,6 +32,7 @@
     "@omne-harness/media-cordis-contract": "workspace:*",
     "@omne-harness/office-files-engine": "workspace:*",
     "@omne-harness/plugin-official": "workspace:*",
+    "@omne-harness/time-source": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

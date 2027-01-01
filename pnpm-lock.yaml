@@ -10451,6 +10451,9 @@ importers:
       '@omne-harness/office-files':
         specifier: workspace:*
         version: link:../office-files
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -10488,6 +10491,9 @@ importers:
       '@omne-harness/plugin-official':
         specifier: workspace:*
         version: link:../../plugin/plugin-official
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
       zod:
         specifier: 'catalog:'
         version: 4.6.5

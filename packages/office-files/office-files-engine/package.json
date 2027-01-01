@@ -26,7 +26,8 @@
   },
   "dependencies": {
     "@omne-harness/media-contract": "workspace:*",
-    "@omne-harness/office-files": "workspace:*"
+    "@omne-harness/office-files": "workspace:*",
+    "@omne-harness/time-source": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",
