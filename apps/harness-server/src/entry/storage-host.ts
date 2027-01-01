@@ -78,7 +78,8 @@ type CloseSummary = Readonly<{
   failed: number
   writer: number
   reader: number
-  unconfirmed: number
+  unnamed: number
+  unsynced: number
   lateMs: number
 }>
 
@@ -86,7 +87,8 @@ function summarize(results: readonly PromiseSettledResult<StorageCloseResult>[])
   let failed = 0
   let writer = 0
   let reader = 0
-  let unconfirmed = 0
+  let unnamed = 0
+  let unsynced = 0
   let lateMs = 0
   for (const result of results) {
     if (result.status === 'rejected') {
@@ -95,58 +97,47 @@ function summarize(results: readonly PromiseSettledResult<StorageCloseResult>[])
     }
     if (result.value.kind !== 'incomplete') continue
     lateMs = Math.max(lateMs, result.value.lateMs)
-    if (result.value.residuals.length === 0) unconfirmed += 1
+    if (result.value.waitsFor === 'last-sync') unsynced += 1
+    else if (result.value.residuals.length === 0) unnamed += 1
     for (const residual of result.value.residuals) {
       if (residual.workerRole === 'writer') writer += 1
       else reader += 1
     }
   }
-  return { failed, writer, reader, unconfirmed, lateMs }
+  return { failed, writer, reader, unnamed, unsynced, lateMs }
 }
-
-const TURNS_A_CONTROL_JUDGES_IN = 256
-const TURNS_BEFORE_JUDGED = 2 * TURNS_A_CONTROL_JUDGES_IN
-
-async function turnsTaken(): Promise<'deadline'> {
-  for (let turn = 0; turn < TURNS_BEFORE_JUDGED; turn += 1)
-    await new Promise<void>(resolve => void setImmediate(resolve))
-  return 'deadline'
-}
-
-const judgedLate = (lateMs: number): string => `judged ${String(lateMs)} ms after the deadline`
 
 async function closeAll(state: AdapterState, deadlineMonotonicMs: number): Promise<StopResult> {
   void state.leases.close()
   const pending = state.controls.map(control => control.close({ initiator: 'assembly' }))
-  const closed = Promise.allSettled(pending)
   const timer = monotonicClock.after(deadlineMonotonicMs - monotonicClock.now())
-  const first = await Promise.race([closed, timer.promise])
+  const raced = await Promise.race([
+    Promise.allSettled(pending).then(results => ({ kind: 'done' as const, results })),
+    timer.promise.then(() => ({ kind: 'deadline' as const })),
+  ])
   timer.cancel()
-  const lateMs = Math.max(0, Math.round(monotonicClock.now() - deadlineMonotonicMs))
-  const results = first ?? (await Promise.race([closed, turnsTaken()]))
-  if (results === 'deadline')
+  if (raced.kind === 'deadline')
     return {
       kind: 'incomplete',
-      detail: `deadline reached before ${String(pending.length)} storage control(s) closed; ${judgedLate(lateMs)}`,
+      detail: `deadline reached before ${String(pending.length)} storage control(s) closed`,
     }
-  const { failed, writer, reader, unconfirmed, lateMs: judgedLateMs } = summarize(results)
+  const { failed, writer, reader, unnamed, unsynced, lateMs } = summarize(raced.results)
   if (failed > 0)
     return { kind: 'failed', detail: `${String(failed)} storage control(s) threw on close` }
   const residuals = writer + reader
   const left = [
-    ...(residuals === 0
-      ? []
-      : [
-          `${String(residuals)} residual storage worker(s): writer ${String(writer)}, reader ${String(reader)}`,
-        ]),
-    ...(unconfirmed === 0
-      ? []
-      : [
-          `${String(unconfirmed)} storage control(s) with no residual worker did not confirm the last writes on disk`,
-        ]),
-  ]
+    residuals > 0 &&
+      `${String(residuals)} residual storage worker(s): writer ${String(writer)}, reader ${String(reader)}`,
+    unnamed > 0 &&
+      `${String(unnamed)} storage control(s) with a worker thread that has not ended and cannot be named`,
+    unsynced > 0 &&
+      `${String(unsynced)} storage control(s) with every worker ended and the last writes not confirmed on disk`,
+  ].filter(part => part !== false)
   if (left.length === 0) return { kind: 'settled' }
-  return { kind: 'incomplete', detail: [...left, judgedLate(judgedLateMs)].join('; ') }
+  return {
+    kind: 'incomplete',
+    detail: [...left, `judged ${String(lateMs)} ms after the deadline`].join('; '),
+  }
 }
 
 type Counted = Readonly<Record<string, unknown>>

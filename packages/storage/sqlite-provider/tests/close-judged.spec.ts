@@ -14,8 +14,9 @@ function after(turns: number, event: () => void): void {
 }
 
 /** A control over four readers that end when told to, and a last sync that answers when told to. */
-function standing() {
-  const live = new Set(['r1', 'r2', 'r3', 'r4'])
+function standing(...names: string[]) {
+  const live = new Set(names.length === 0 ? ['r1', 'r2', 'r3', 'r4'] : names)
+  let hidden = false
   const ended = Promise.withResolvers<void>()
   const synced = Promise.withResolvers<StorageSyncResult>()
   const control = createControl({
@@ -28,7 +29,7 @@ function standing() {
     readers: {
       closeAll: () => ended.promise,
       liveReaders: () =>
-        [...live].map(leaseName => ({
+        (hidden ? [] : [...live]).map(leaseName => ({
           domain: 'domain-a',
           scope: TENANT,
           workerGeneration: 1,
@@ -45,6 +46,7 @@ function standing() {
       for (const name of names) live.delete(name)
       if (live.size === 0) ended.resolve()
     },
+    hide: () => void (hidden = true),
     sync: (answer: StorageSyncResult): void => synced.resolve(answer),
   }
 }
@@ -68,6 +70,7 @@ describe('what a close answers when its deadline runs before events that had com
     advance(DEADLINE_MS)
     expect(await closing).toMatchObject({
       kind: 'incomplete',
+      waitsFor: 'workers',
       residuals: [{ workerRole: 'reader', leaseName: 'r4' }],
     })
   })
@@ -77,22 +80,57 @@ describe('what a close answers when its deadline runs before events that had com
     const closing = provider.close()
     after(1, () => provider.exit('r1', 'r2', 'r3', 'r4'))
     advance(DEADLINE_MS)
-    expect(await closing).toMatchObject({ kind: 'incomplete', residuals: [] })
+    expect(await closing).toMatchObject({
+      kind: 'incomplete',
+      residuals: [],
+      waitsFor: 'last-sync',
+    })
     const again = provider.close()
     after(1, () => provider.sync({ kind: 'unknown', diagnostic: 'sync_failed' }))
     advance(0)
     await expect(again).rejects.toThrow('sync_failed')
   })
 
-  it('says how long after the deadline it was judged, and counts a later call from that call', async () => {
+  it('says which one it waits for where no residual can be named: a thread that has not ended, not the last sync', async () => {
+    const provider = standing('a thread that serves no domain')
+    provider.hide()
+    const closing = provider.close()
+    advance(DEADLINE_MS)
+    expect(await closing).toMatchObject({
+      kind: 'incomplete',
+      residuals: [],
+      waitsFor: 'workers',
+    })
+  })
+
+  it('takes turns for 50 ms and the turn under way, however long the turns are', async () => {
     const provider = standing()
     const closing = provider.close()
-    const onTime = performance.now() + DEADLINE_MS
-    vi.spyOn(performance, 'now').mockReturnValue(onTime + 612.4)
+    let answered = false
+    void closing.then(() => (answered = true))
     advance(DEADLINE_MS)
-    expect(await closing).toMatchObject({ kind: 'incomplete', lateMs: 612 })
+    const due = performance.now()
+    const work = () => {
+      if (answered) return
+      advance(20)
+      setImmediate(work)
+    }
+    setImmediate(work)
+    expect(await closing).toMatchObject({ kind: 'incomplete' })
+    expect(performance.now() - due).toBeLessThanOrEqual(50 + 20)
+  })
+
+  it('says how long after the one deadline each call was judged, the turns included', async () => {
+    const provider = standing()
+    const closing = provider.close()
+    const deadline = performance.now() + DEADLINE_MS
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(deadline + 612.4)
+    advance(DEADLINE_MS)
+    setImmediate(() => clock.mockReturnValue(deadline + 630))
+    expect(await closing).toMatchObject({ kind: 'incomplete', lateMs: 630 })
+    clock.mockReturnValue(deadline + 1000)
     const again = provider.close()
     advance(0)
-    expect(await again).toMatchObject({ kind: 'incomplete', lateMs: 0 })
+    expect(await again).toMatchObject({ kind: 'incomplete', lateMs: 1000 })
   })
 })
