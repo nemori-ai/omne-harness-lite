@@ -6,7 +6,6 @@ import { pairedUp } from './pairs.ts'
 import { columnLetters } from './table-rows.ts'
 
 export type Line = Readonly<{
-  /** Undefined: it was taken out. */
   to(at: number): number | undefined
   /** The nearest that is still there, from `at` on and back from it. */
   from(at: number): number
@@ -176,11 +175,8 @@ function movedThing(thing: Thing, all: ReadonlyMap<string, Moves>): Thing | unde
 
 export type Moved = Readonly<{
   facts: WorkbookFacts
-  /** Cells and things in what was taken out, where they were. */
   gone: readonly Thing[]
-  /** Of each thing that reads another way now, how it read before. */
   before: ReadonlyMap<Thing, Thing>
-  /** Of each cell that is elsewhere or reads another way, where and how it was. */
   was: ReadonlyMap<string, Readonly<{ place: string; fact: CellFact }>>
 }>
 
