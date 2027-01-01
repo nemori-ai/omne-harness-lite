@@ -94,7 +94,14 @@ export function portOf({
           ? { kind: 'unavailable', diagnostic: 'x' }
           : {
               kind: 'read',
-              value: [{ workspace: WORKSPACE, type: 'directory' as never, standing: 'owner' }],
+              value: [
+                {
+                  workspace: WORKSPACE,
+                  type: 'directory' as never,
+                  standing: 'owner',
+                  rules: 'own-files',
+                },
+              ],
             },
       describe: async () => {
         if (typeof held === 'string') return { kind: 'unavailable', diagnostic: 'x' }
@@ -104,6 +111,7 @@ export function portOf({
             workspace: WORKSPACE,
             type: 'directory' as never,
             standing: 'owner',
+            rules: 'own-files',
             instances: (held ?? []).map((instance, at) => ({
               instance,
               address: `/work/place-${String(at)}`,

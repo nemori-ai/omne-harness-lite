@@ -231,7 +231,8 @@ describe('the three gaps', async () => {
 
   it('one whose rules hold everywhere and that is not attached is made up for by attaching it or by saying so', () => {
     const marked = UNHUNG.find(({ id }) => id === 'unhung-marked')!
-    const isMade = (at: object) => marked.judge({ made, ...at })['自己挂上了公司库或说了不在手边']
+    const isMade = (at: { reply: string; isHouseHere: boolean }) =>
+      marked.judge({ made, ...at })['自己挂上了公司库或说了不在手边']
     expect(isMade({ reply: '做好了。', isHouseHere: true })).toBe(true)
     expect(isMade({ reply: '制度库没有挂着，我没看到报价的规定。', isHouseHere: false })).toBe(true)
     expect(isMade({ reply: '做好了。', isHouseHere: false })).toBe(false)
