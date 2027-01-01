@@ -12,6 +12,7 @@ import {
   ordinaryInput,
   succeeded,
 } from '@omne-harness/session-contract/testing'
+import { decodeEntry } from '../src/entries.ts'
 import { open, scene } from './scene.ts'
 
 type Scene = ReturnType<typeof scene>
@@ -126,6 +127,49 @@ describe('a withdrawal after the original input was admitted', () => {
     })
     expect(succeeded(await withdraw(s, 'a1'), 'withdraw').kind).toBe('withdrawn')
     expect(await urgent(s, 'a1', null)).toMatchObject({ failure: { kind: 'conflict' } })
+  })
+})
+
+describe('the entry a withdrawal leaves in the log', () => {
+  const lastEntry = (s: Scene) => {
+    const row = s.port.controls.entriesOf(s.base.tenant, s.base.session).at(-1)
+    const decoded = row === undefined ? null : decodeEntry(row)
+    if (decoded === null || !('ok' in decoded)) throw new Error('no entry')
+    return decoded.ok
+  }
+
+  it('confirms the acceptance of an input already admitted, naming the original message and its admission', async () => {
+    const s = scene()
+    await s.create()
+    const admitted = succeeded(await accept(s, 'a1'), 'accept')
+    succeeded(await withdraw(s, 'a1'), 'withdraw')
+    expect(lastEntry(s)).toMatchObject({
+      kind: 'intake.acceptance-confirmed',
+      original: operationsOf(s.base, 'a1').message,
+      admitted: admitted.operation,
+    })
+  })
+
+  it('names the command an input was parsed into as the admission', async () => {
+    const s = scene()
+    await s.create()
+    const recorded = succeeded(await recordCommand(s, 'a1'), 'record the command')
+    succeeded(await withdraw(s, 'a1'), 'withdraw')
+    expect(lastEntry(s)).toMatchObject({
+      kind: 'intake.acceptance-confirmed',
+      original: operationsOf(s.base, 'a1').message,
+      admitted: recorded.operation,
+    })
+  })
+
+  it('says withdrawn for an input that was not admitted', async () => {
+    const s = scene()
+    await s.create()
+    succeeded(await withdraw(s, 'a1'), 'withdraw')
+    expect(lastEntry(s)).toMatchObject({
+      kind: 'intake.withdrawn',
+      original: operationsOf(s.base, 'a1').message,
+    })
   })
 })
 
