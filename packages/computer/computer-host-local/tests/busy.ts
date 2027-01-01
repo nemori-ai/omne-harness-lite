@@ -1,15 +1,31 @@
 // Agents that go on working while something happens to the person, each at something that can be read back.
-import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { trialLog } from '@omne-harness/computer-testbed/outside'
 import { expect } from 'vitest'
-import { comesTo, comesToHold, pointing, trials } from './own.ts'
+import { CARRIES_FOR_AGENTS, comesTo, comesToHold, ONLY_BY_HAND, pointing, trials } from './own.ts'
 
 const APPS = ['TextEdit', 'Calculator', 'Trial Boxes', 'TrialShell']
 /** Once for the number, and once for what came before it. */
 const CLEAR = 'All Clear|Clear|全部清除|清除'
+
+/** What became of a paper that was not kept in time: when it was after all, what is in it, and what its window says. */
+async function laterOn(
+  file: string,
+  text: string,
+  from: number,
+  read: (what: 'structure') => Promise<string>,
+) {
+  const says = async () =>
+    (await read('structure')).split('\n').slice(0, 3).join(' | ').slice(0, 300)
+  const window = await says().catch(String)
+  let isKept = false
+  for (let tries = 0; tries < 6 && !isKept; tries += 1) isKept = await comesToHold(file, text)
+  const keptAfterMs = isKept ? Math.round(performance.now() - from) : null
+  return { keptAfterMs, holds: readFileSync(file, 'utf8').slice(0, 40), window }
+}
 
 /** Four agents write, count, choose from menus and point and drag in a page until `during` is over. `wrong`: what did not come
  * to what was meant. */
@@ -32,23 +48,32 @@ export async function works(
       const writes = async () => {
         const file = join(place, 'paper.txt')
         writeFileSync(file, 'old\n')
-        const { ref, act } = await agent('text', 'TextEdit', file)
+        const { ref, act, read } = await agent('text', 'TextEdit', file)
         for (let nth = 0; !over(); nth += 1) {
           const [text, on] = [`第 ${String(nth)} 遍\n`, await ref(/text area .*?ref=(\S+)/u)]
           const { steps } = await act(
             { do: 'fill', on, text, where: 'all', finish: 'stay' },
             { do: 'press', key: 's', held: ['cmd'] },
           )
-          right(await comesToHold(file, text), { nth, steps })
+          const from = performance.now()
+          if (await comesToHold(file, text)) done += 1
+          else wrong.push({ nth, steps, ...(await laterOn(file, text, from, read)) })
         }
       }
       const counts = async () => {
         const { press, read } = await agent('sum', 'Calculator')
         for (let nth = 0; !over(); nth += 1) {
-          for (const name of [CLEAR, CLEAR, '7', 'Multiply|乘', '6', 'Equals|等于'])
-            await press(name)
+          const ends: string[] = []
+          for (const name of [CLEAR, CLEAR, '7', 'Multiply|乘', '6', 'Equals|等于']) {
+            // Not known any more, or not found in a look that was cut short: nothing was pressed, and it is looked for again.
+            for (let left = 10; ; left -= 1) {
+              const [step] = (await press(name)).steps
+              ends.push(step!.end === 'refused' ? step!.why : step!.end)
+              if (ends.at(-1) !== 'stale' || left === 0) break
+            }
+          }
           const shows = await read('text')
-          right(shows.includes('42'), { nth, shows: shows.slice(0, 200) })
+          right(shows.includes('42'), { nth, ends, shows: shows.slice(0, 200) })
         }
       }
       const picks = async () => {
@@ -91,11 +116,12 @@ export async function works(
           // Beside somebody who writes on and on nothing is dragged, and the step says so.
           const isPutOff = ends.at(-1) === 'refused: one-at-a-time'
           if (isPutOff) putOff += 1
-          const wanted = ['keep', ...(drags && !isPutOff ? ['dropped card'] : [])]
+          const isCarried = drags && !isPutOff && ends.at(-1) !== ONLY_BY_HAND
+          const wanted = ['keep', ...(isCarried ? ['dropped card'] : [])]
           const came = () => log.lines().slice(before)
           const isDone = await comesTo(() => wanted.every(line => came().includes(line)))
           await sleep(500)
-          right(isDone, {
+          right(isDone && (CARRIES_FOR_AGENTS || !isCarried), {
             nth,
             ends,
             came: came().slice(-4),

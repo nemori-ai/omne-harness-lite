@@ -46,6 +46,7 @@ by('heavy').ondragstart = event => {
 }
 for (const id of ['card', 'heavy']) by(id).ondragend = event => says('drag ends ' + event.dataTransfer.dropEffect)
 by('shelf').ondragover = event => event.preventDefault()
+by('shelf').ondragenter = () => says('over shelf')
 by('shelf').ondrop = event => { event.preventDefault(); says('dropped ' + event.dataTransfer.getData('text/plain')) }
 by('few').onchange = () => says('few ' + by('few').value)
 by('few').onkeydown = event => { if (event.key === ' ') says('space') }
@@ -64,6 +65,23 @@ onscroll = () => { if (scrollY > 50) says('scrolled'); clearTimeout(moved); move
 onresize = () => { if (innerHeight > 300) scrollTo(0, 0); onscroll() }
 by('line').onchange = () => says('line ' + by('line').value)
 by('area').oninput = () => says('area ' + by('area').value)
+// What is looked for by name comes up over the page, and goes as soon as the window has the keyboard no more.
+const shuts = why => { const box = by('finds'); if (box) { box.remove(); says('finds ' + why) } }
+onkeydown = event => {
+  if (event.key !== 'p' || !event.metaKey) return
+  event.preventDefault()
+  shuts('again')
+  const box = document.createElement('input')
+  Object.assign(box, { id: 'finds', ariaLabel: 'Finds', style: 'position:fixed;top:40px;left:200px' })
+  box.onkeydown = ({ key }) => { if (key === 'Enter') shuts('found ' + box.value) }
+  // Busy as it is pressed: letters are taken in then before what it was asked meanwhile.
+  box.onmousedown = () => { for (const from = performance.now(); performance.now() - from < 150;); }
+  document.body.append(box)
+  box.focus()
+  if (!document.hasFocus()) return shuts('left')
+  says('finds up')
+}
+onblur = () => { shuts('left'); says('rests') }
 document.addEventListener('visibilitychange', () => says((document.hidden ? 'covered ' : 'seen ') + name))
 </script>`
 const open = () =>

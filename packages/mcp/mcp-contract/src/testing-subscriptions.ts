@@ -229,7 +229,7 @@ function laterCases(): readonly ConformanceCase<EventRecordsFixture>[] {
         const key = await subscribed(f)
         await f.records.receive(key, batchOf([occurrenceOf('a')], 'c1'), WIDE)
         const at = '2026-11-27T23:00:00.000Z'
-        assert.deepEqual(await f.records.end(key, 'refused', at), succeed('ended'))
+        assert.deepEqual(await f.records.end(key, undefined, 'refused', at), succeed('ended'))
         assert.deepEqual(
           await f.records.read(key),
           succeed({
@@ -252,7 +252,40 @@ function laterCases(): readonly ConformanceCase<EventRecordsFixture>[] {
           reason: 'refused',
         })
         const none = subscriptionKeyOf(f.tenant, 'other.kind')
-        assert.deepEqual(await f.records.end(none, 'refused', at), succeed('absent'))
+        assert.deepEqual(await f.records.end(none, undefined, 'refused', at), succeed('absent'))
+      },
+    ),
+    conformanceCase<F>(
+      'ER11',
+      'ending what is ended already answers the same and writes nothing: one whose answer was lost may be asked again',
+      async f => {
+        const key = await subscribed(f)
+        const at = '2026-11-27T23:00:00.000Z'
+        assert.deepEqual(await f.records.end(key, undefined, 'refused', at), succeed('ended'))
+        const row = await f.records.read(key)
+        const items = await f.records.occurrences(key, 0, 10)
+        assert.deepEqual(await f.records.end(key, undefined, 'type-gone', at), succeed('ended'))
+        assert.deepEqual(await f.records.read(key), row)
+        assert.deepEqual(await f.records.occurrences(key, 0, 10), items)
+      },
+    ),
+    conformanceCase<F>(
+      'ER10',
+      'an end names its registration: one made under the same key since is left as it is, and another revision of the same one is ended',
+      async f => {
+        const key = await subscribed(f)
+        const made = (registration: string) => ({ ...sampleSubscription(), registration })
+        const at = '2026-11-27T23:00:00.000Z'
+        assert.deepEqual(await f.records.end(key, 'one', 'refused', at), succeed('absent'))
+        await f.records.remove(key)
+        assert.deepEqual(await f.records.write(key, made('two'), 'absent'), succeed('written'))
+        for (const gone of ['one', undefined])
+          assert.deepEqual(await f.records.end(key, gone, 'refused', at), succeed('absent'))
+        assert.deepEqual(await f.records.read(key), succeed(made('two')))
+        assert.deepEqual(await f.records.occurrences(key, 0, 10), succeed([]))
+        const joined = { ...made('two'), revision: 2, subscribers: ['person', 'notice'] }
+        assert.deepEqual(await f.records.write(key, joined, 1), succeed('written'))
+        assert.deepEqual(await f.records.end(key, 'two', 'refused', at), succeed('ended'))
       },
     ),
     conformanceCase<F>(
@@ -344,10 +377,11 @@ export function createMemoryEventRecords(): MemoryEventRecords {
         rows.set(keyText(key), { key, row: { ...entry.row, cursor: batch.cursor } })
       return succeed({ stored: count })
     },
-    async end(key, reason, at) {
+    async end(key, registration, reason, at) {
       if (down) return away()
       const entry = rows.get(keyText(key))
-      if (entry === undefined) return succeed('absent')
+      if (entry === undefined || entry.row.registration !== registration) return succeed('absent')
+      if (entry.row.state === 'terminated') return succeed('ended')
       const items = stored.get(keyText(key)) ?? []
       items.push({ seq: (seq += 1), kind: 'ended', receivedAt: at, reason })
       stored.set(keyText(key), items)

@@ -107,6 +107,7 @@ it('takes no other program for the one by which the system opens and saves', DAR
     'one of that name: false',
     'this one: false',
     'nobody: false',
+    'for this one: [0, 0]',
   ]
   expect(said('panels.swift').split('\n')).toEqual(told)
 })

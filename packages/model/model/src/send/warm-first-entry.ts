@@ -1,3 +1,4 @@
+import { tenantCodec } from '@omne-harness/legal-identity'
 import type { LayerMark, MaterializationReceipt } from '@omne-harness/model-contract'
 import type { SendAttempt } from './attempt.ts'
 import type { WarmFirstGate } from './warm-first.ts'
@@ -25,9 +26,12 @@ export async function passWarmFirst<P>(
   const shared = sharedOf(wire)
   if (attempt.lifetime.gate !== undefined || shared.blocks === 0) return
   if (attempt.input.batch === true) return
-  const { tenant, supplier, dispatch } = attempt.input
+  const { supplier, dispatch } = attempt.input
+  // A tenant is an object: joined as it is, every tenant would read the same and share one gate.
+  const tenant = tenantCodec.encode(attempt.input.tenant)
+  if (!tenant.ok) return
   const key = [
-    tenant,
+    tenant.value,
     supplier.provider,
     supplier.model,
     supplier.credential.layer,

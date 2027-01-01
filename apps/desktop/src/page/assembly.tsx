@@ -181,6 +181,7 @@ import { answeredAllKept, type LeavingAnswer } from './all-kept.ts'
 import { storedCanvasPreferences } from './canvas-preferences.ts'
 import { playedParts } from './played-parts.ts'
 import { storedFloor, whenDrawn, type PageFloor } from './shell/floor.ts'
+import { lockedLife } from './shell/page-life.ts'
 import { isolatedAt } from './isolated/frame.ts'
 import type { ViewReading } from './shell/view.ts'
 import { domainProtocols } from '../shared/protocols.ts'
@@ -368,7 +369,7 @@ function loadEveryFrame(): void {
 }
 
 export function pageAssembly(options: PageOptions): Assembly {
-  const floor = storedFloor(options.store, whenDrawn(pageDrawn))
+  const floor = storedFloor(options.store, whenDrawn(pageDrawn), lockedLife(navigator.locks))
   const view = hostView()
   return {
     protocols: domainProtocols,
