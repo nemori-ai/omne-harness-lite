@@ -57,6 +57,13 @@ it(
         const thread = await slack.say('xiaoli', group, '<@U_IM> 华东的合同录到哪了？')
         const session = await answeringSession(me)
         const first = await cardSaying(tree, session, '录了 46 份')
+        // What is said before a round is over goes into that round, and the script would be one reply behind.
+        const roundIsOver = (asked: number) =>
+          pollUntil(
+            'the round to be over',
+            () => tree.work(session),
+            work => requests.length === asked && 'ok' in work && work.ok.run.kind !== 'active',
+          )
         const ours = () =>
           slack.posted.filter(({ channel }) => channel === group).map(({ text }) => String(text))
 
@@ -75,6 +82,7 @@ it(
           all => all.length === 1,
         )
         expect(ours()[0]).toContain('杭州的对完了')
+        await roundIsOver(3)
 
         await slack.say('xiaoli', group, '南京呢', { thread })
         await cardSaying(tree, session, '南京还没对完')
@@ -86,6 +94,7 @@ it(
           cards => cards.length === 0,
         )
         await slack.say('xiaoli', group, '好的，那上海呢', { thread })
+        await exchangeThat(me, 'waiting', ({ waiting }) => waiting)
         expect(requests).toHaveLength(4)
         expect(ours()).toHaveLength(1)
 
@@ -100,6 +109,7 @@ it(
           async () => ours(),
           all => all.length === 2,
         )
+        await roundIsOver(6)
 
         await slack.say('xiaoli', group, '还有无锡', { thread })
         await cardSaying(tree, session, '还在等的一稿')

@@ -60,7 +60,14 @@ export async function writesBrief({ client, tenant }: Person, given: Given) {
 export const exchangeThat = (
   { client, tenant }: Person,
   what: string,
-  holds: (exchange: { state: string; session: string | null; answers: string }) => boolean,
+  holds: (
+    exchange: Readonly<{
+      state: string
+      session: string | null
+      answers: string
+      waiting: boolean
+    }>,
+  ) => boolean,
 ) =>
   pollUntil(
     `the exchange to be ${what}`,
