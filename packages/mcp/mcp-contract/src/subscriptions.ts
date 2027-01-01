@@ -4,7 +4,7 @@ import type { Ack, Outcome } from '@omne-harness/operation-result'
 import type { EndpointHolding, EndpointName } from './brands.ts'
 import type { PeerAccount } from './values.ts'
 
-/** One subscription of omne to one kind of events of an endpoint, for one peer account and one set of arguments. */
+/** One subscription of omne to one kind of events of an endpoint, for one peer account and one set of arguments. The `registration` of a row tells apart those made under one key in turn: given when it is made, kept by every write, absent on older rows. */
 export type SubscriptionKey = Readonly<{
   tenant: TenantId
   holding: EndpointHolding
@@ -27,7 +27,6 @@ export type SubscriptionRow = Readonly<{
   subscribers: readonly string[]
   revision: number
   delivered: number
-  /** Which registration under this key it is: given when it is made, kept by every write; absent on a row made before there was one. */
   registration?: string
 }>
 
@@ -55,7 +54,7 @@ export type ReceivedBatch = Readonly<{
 
 export type RetentionBounds = Readonly<{ maxEvents: number; maxAgeMs: number }>
 
-/** The position moves only with a batch taken in and the delivered mark only forward with an acknowledgement; writing the row keeps both; ending is one commit with its last item. */
+/** The position moves only with a batch taken in and the delivered mark only forward with an acknowledgement; writing the row keeps both; ending is one commit with its last item, and ends only the registration it names: `absent` when that one is gone. */
 export interface EventRecords {
   list(
     tenant: TenantId,
@@ -79,7 +78,6 @@ export interface EventRecords {
     after: number,
     limit: number,
   ): Promise<Outcome<readonly StoredOccurrence[], 'unavailable'>>
-  /** Ends this registration only: `absent` when it is gone, also when another was made under its key since. */
   end(
     key: SubscriptionKey,
     registration: string | undefined,
