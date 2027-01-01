@@ -81,7 +81,7 @@ it(
       script: agentScript(dispatched.promise, answers.promise),
       permission: 'bypass-permissions',
       model: 'x-ai/grok-4.7',
-      compactionTriggerPercent: '12',
+      compactionTriggerPercent: '10',
       unacknowledgedResults: 8,
       extraHistoryKinds: ['message.system_reminder', 'session.opened'],
     }
