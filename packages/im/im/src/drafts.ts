@@ -1,4 +1,5 @@
 import type { Exchange } from '@omne-harness/im-contract'
+import { UNAVAILABLE } from './answers.ts'
 import type { Deps } from './deps.ts'
 import { requestOf } from './giving.ts'
 import { later, type Register } from './register.ts'
@@ -8,6 +9,16 @@ export const batchRequests = ({ id, batch }: Exchange): readonly string[] =>
   batch === null
     ? []
     : (['message', 'notice'] as const).map(about => requestOf(id, batch.from, batch.to, about))
+
+/** Whether this session has words of the exchange in front of it that it had not read when it made its call. */
+export const unseenBy =
+  (talks: Pick<Deps['talks'], 'unread'>) =>
+  async (tenant: string, session: string, exchange: Exchange): Promise<boolean | null> => {
+    const requests = batchRequests(exchange)
+    if (requests.length === 0) return false
+    const read = await talks.unread(tenant, session, requests).catch(() => UNAVAILABLE)
+    return read.kind === 'read' ? read.value : null
+  }
 
 /** Calls off what a conversation that answers wrote before it had read the last words, or before the person took over. It is looked after until no such round goes on: one that still thinks would ask the person in a moment. */
 export function createDrafts(

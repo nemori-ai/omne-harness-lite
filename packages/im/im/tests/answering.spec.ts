@@ -373,6 +373,7 @@ describe('a conversation that was put away', () => {
     const { world, im } = await asked()
     await goesOn(world, im)
     const before = await sessionOf(im)
+    world.reads()
     await im.exchanges.finish(TENANT, (await one(im)).id, before)
     world.archived.add(before)
     await hears(im, asks(world, '又来问一句', { topic: 'q1' }))
@@ -485,6 +486,24 @@ describe('one colleague who asks twice in the open', () => {
       ['q1', '答头一问'],
       ['q2', '答第二问'],
     ])
+  })
+})
+
+describe('a conversation that says it is over', () => {
+  it('is not taken at its word while something was said that it had not read', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    world.reads()
+    await says(im, '录了 46 份')
+    await hears(im, heardOf(world, '培训哪天？', { topic: 'q1' }))
+    await goesOn(world, im)
+    const { id } = await one(im)
+    const session = await sessionOf(im)
+    const ends = () => im.exchanges.finish(TENANT, id, session)
+    expect(why(await ends())).toBe('barred: words-waiting')
+    expect((await one(im)).state).toBe('talking')
+    world.reads()
+    expect((await ends()).kind).toBe('done')
   })
 })
 

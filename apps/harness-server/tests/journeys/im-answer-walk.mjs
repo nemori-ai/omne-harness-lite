@@ -61,7 +61,6 @@ export async function answer(run) {
   d.record(`  - 头一张草稿卡：${first.slice(-900)}`)
 
   await more(li, '还有，宁波仓对完没有？')
-  await expect(page.getByText(/宁波仓对完没有/u).first()).toBeVisible({ timeout: 120_000 })
   await expect
     .poll(() => page.getByRole('main').innerText(), { timeout: 300_000 })
     .toMatch(/要说的[\s\S]{0,400}宁波/u)

@@ -11,7 +11,7 @@ import {
 import type { Used, UsedAccounts } from './accounts.ts'
 import { done, refused, UNAVAILABLE } from './answers.ts'
 import type { Deps } from './deps.ts'
-import { batchRequests } from './drafts.ts'
+import { unseenBy } from './drafts.ts'
 import { briefReader } from './briefs.ts'
 import type { Hearing } from './hearing.ts'
 import { createLeftBehind } from './left-behind.ts'
@@ -35,6 +35,7 @@ export function createSpeaking(
   const finding = createFinding(store, accounts)
   const { starting, going } = finding
   const briefOf = briefReader(store)
+  const unseenIn = unseenBy(talks)
   const leftBehind = createLeftBehind({ store, clock, wake })
 
   /** The one exchange a conversation answers in the name of the person. */
@@ -100,18 +101,6 @@ export function createSpeaking(
       more: { keys: [named, lookup], expects: { key: lookup, exchange: before?.id ?? null } },
       unseen: false,
     }
-  }
-
-  /** Whether this session has words of the exchange in front of it that it had not read when it made its call. */
-  async function unseenIn(
-    tenant: string,
-    session: string,
-    exchange: Exchange,
-  ): Promise<boolean | null> {
-    const requests = batchRequests(exchange)
-    if (requests.length === 0) return false
-    const read = await talks.unread(tenant, session, requests).catch(() => UNAVAILABLE)
-    return read.kind === 'read' ? read.value : null
   }
 
   async function goesOn(

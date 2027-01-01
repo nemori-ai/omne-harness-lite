@@ -13,6 +13,7 @@ import type { UsedAccounts } from './accounts.ts'
 import { briefReader } from './briefs.ts'
 import { done, refused, UNAVAILABLE } from './answers.ts'
 import type { Deps } from './deps.ts'
+import { unseenBy } from './drafts.ts'
 import type { Hearing } from './hearing.ts'
 import type { Register } from './register.ts'
 import { exchangeIn } from './finding.ts'
@@ -37,6 +38,7 @@ export function createExchanges(
 ): ImExchanges {
   const { store, clock, talks } = deps
   const briefOf = briefReader(store)
+  const unseenIn = unseenBy(talks)
 
   /** What a person or the agent does to an exchange, by the one table. */
   async function moves(
@@ -106,7 +108,11 @@ export function createExchanges(
     takeOver: (tenant: string, id: string) =>
       moves(tenant, id, async () => ({ kind: 'take-over' })),
     finish: (tenant: string, id: string, by: string) =>
-      moves(tenant, id, async () => ({ kind: 'finish', by })),
+      moves(tenant, id, async now => {
+        // What came in while it made this call is not settled by it.
+        const unread = now.home?.session === by ? await unseenIn(tenant, by, now) : false
+        return unread === null ? null : { kind: 'finish', by, unread }
+      }),
     async read(
       tenant: string,
       id: string,

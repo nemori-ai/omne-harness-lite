@@ -13,7 +13,7 @@ import {
   SettingRow,
   Switch,
 } from '@omne-harness/ui-kit'
-import { useEffect, useState, useSyncExternalStore, type JSX } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore, type JSX } from 'react'
 import type { Briefs, ImDriver, ImState, NotWritten } from '../model/im-driver.ts'
 import type {
   HeldTools,
@@ -25,7 +25,7 @@ import type {
 import { letsReply, replyingAt } from '../model/replying.ts'
 import { briefPlaceOf, briefTerms, notWrittenText, replyingText } from '../model/words.ts'
 import { imBrief } from '../parts.ts'
-import { BriefForm } from './brief-form.tsx'
+import { BriefForm, type PickedFrom } from './brief-form.tsx'
 
 export type Lent = Readonly<{
   tenant: string
@@ -33,24 +33,20 @@ export type Lent = Readonly<{
   permissions: Reader<Permissions>
 }>
 
-function useWorkspaces({ tenant, workspaces: lent }: Lent): readonly WorkspaceChoice[] {
+const NONE: readonly WorkspaceChoice[] = []
+/** What could not be read is read again whenever somebody looks: nothing else would tell that it can be by now. */
+function useWorkspaces({ tenant, workspaces: lent }: Lent): PickedFrom {
   const workspaces = useSyncExternalStore(lent.subscribe, lent.get)
-  const [choices, setChoices] = useState<readonly WorkspaceChoice[]>([])
-  useEffect(() => {
-    if (workspaces === undefined) return
-    let isOver = false
-    const read = async (): Promise<void> => {
-      const listing = await workspaces.list(tenant).catch(() => null)
-      if (!isOver && listing?.kind === 'listed') setChoices(listing.choices)
-    }
-    void read()
-    const stop = workspaces.changed(() => void read())
-    return () => {
-      isOver = true
-      stop()
-    }
+  const [choices, setChoices] = useState<readonly WorkspaceChoice[] | null>(null)
+  const look = useCallback(async (): Promise<void> => {
+    const listing = await workspaces?.list(tenant).catch(() => null)
+    if (listing?.kind === 'listed') setChoices(listing.choices)
   }, [tenant, workspaces])
-  return choices
+  useEffect(() => {
+    void look()
+    return workspaces?.changed(() => void look())
+  }, [look, workspaces])
+  return { choices: choices ?? NONE, isUnread: choices === null, look: () => void look() }
 }
 
 const UNREAD: HeldTools = { kind: 'reading' }
@@ -117,7 +113,7 @@ function ByItself({
 type Reached = Readonly<{
   driver: ImDriver
   briefs: Briefs
-  workspaces: readonly WorkspaceChoice[]
+  workspaces: PickedFrom
   tools: ToolsOpened | null
   held: HeldTools
 }>
@@ -133,7 +129,7 @@ function Brief({
   const [isEditing, setEditing] = useState(false)
   const [isRemoving, setRemoving] = useState(false)
   const [refused, setRefused] = useState<NotWritten | null>(null)
-  const { title, shows } = briefPlaceOf(brief, workspaces)
+  const { title, shows } = briefPlaceOf(brief, workspaces.choices)
   const remove = async (): Promise<void> => {
     setRemoving(true)
     setRefused(await driver.removeBrief(brief))

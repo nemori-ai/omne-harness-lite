@@ -7,7 +7,7 @@ export type ExchangeEvent =
   | Readonly<{ kind: 'hand-back'; brief: boolean; gone: boolean }>
   | Readonly<{ kind: 'stop'; why: StopReason }>
   | Readonly<{ kind: 'brief-gone' }>
-  | Readonly<{ kind: 'finish'; by: string }>
+  | Readonly<{ kind: 'finish'; by: string; unread?: boolean }>
   | Readonly<{ kind: 'quiet' }>
   | Readonly<{ kind: 'start'; session: string }>
 
@@ -127,7 +127,7 @@ export function stepOf(now: Exchange, event: ExchangeEvent): Step {
       return now.state === 'talking' && now.home?.kind === 'reply' ? stop(now, 'no-brief') : stays()
     case 'finish':
       if (now.state !== 'talking' || now.home?.session !== event.by) return barred('not-yours')
-      if (hasWaiting(now)) return barred('words-waiting')
+      if (hasWaiting(now) || event.unread === true) return barred('words-waiting')
       return { kind: 'to', next: { ...now, state: 'over' }, along: NOTHING }
     case 'quiet': {
       if (now.state === 'over' || (now.state === 'talking' && hasWaiting(now))) return stays()

@@ -148,6 +148,29 @@ it('is written for a group that was looked for by name, with the one workspace i
   expect(screen.getByText('给它看「华东项目」')).toBeDefined()
 })
 
+it('looks for the workspaces again each time the list is opened, and says so while they cannot be read', async () => {
+  let isAway = true
+  const workspaces: Workspaces = {
+    ...WORKSPACES,
+    list: async tenant => (isAway ? { kind: 'unavailable' } : WORKSPACES.list(tenant)),
+  }
+  const { shows } = await started(undefined, { workspaces })
+  await shows()
+  await press('写一份代答说明')
+  const opens = () =>
+    act(async () => {
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' })
+      await turns()
+    })
+  await opens()
+  expect(screen.getByRole('option', { name: /工作区现在读不到/u })).toBeDefined()
+  await act(async () => void fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' }))
+  isAway = false
+  await opens()
+  expect(screen.getByRole('option', { name: '华东项目' })).toBeDefined()
+  expect(screen.queryByRole('option', { name: /工作区现在读不到/u })).toBeNull()
+})
+
 it('says so when nobody of that name is found, and when it cannot be asked', async () => {
   const { shows, script } = await started()
   await shows()

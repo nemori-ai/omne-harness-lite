@@ -23,6 +23,12 @@ import type { WorkspaceChoice } from '../model/lent.ts'
 import { notWrittenText, placeOf } from '../model/words.ts'
 import { imBriefForm } from '../parts.ts'
 
+/** The workspaces to pick from, as they were read last. */
+export type PickedFrom = Readonly<{
+  choices: readonly WorkspaceChoice[]
+  isUnread: boolean
+  look: () => void
+}>
 type Whom = Pick<ImBriefView, 'kind' | 'whom' | 'name'>
 export type BriefFormProps = Readonly<{
   driver: ImDriver
@@ -30,7 +36,7 @@ export type BriefFormProps = Readonly<{
   brief: ImBriefView | null
   account: string
   most: number
-  workspaces: readonly WorkspaceChoice[]
+  workspaces: PickedFrom
   onDone: () => void
 }>
 
@@ -135,7 +141,7 @@ export function BriefForm({
     if (whom === null || !isReady) return
     if (isBehind) return setVersion(brief.version)
     setSending(true)
-    const shown = workspaces.find(each => placeKey(each) === shows)
+    const shown = workspaces.choices.find(each => placeKey(each) === shows)
     const place =
       shows === NOTHING
         ? { workspace: null, instance: null }
@@ -149,7 +155,7 @@ export function BriefForm({
     if (why === null) return onDone()
     setRefused(why)
   }
-  const isGone = shows !== NOTHING && !workspaces.some(each => placeKey(each) === shows)
+  const isGone = shows !== NOTHING && !workspaces.choices.some(each => placeKey(each) === shows)
   return (
     <form
       className="im-brief-form"
@@ -180,14 +186,25 @@ export function BriefForm({
         label="给它看哪个工作区"
         hint="只给看，改不了。放进去的，来问的同事都可能问得出来：不想漏的，别放在里面。"
       >
-        <Select value={shows} onValueChange={setShows}>
+        <Select
+          value={shows}
+          onValueChange={setShows}
+          onOpenChange={isOpen => {
+            if (isOpen) workspaces.look()
+          }}
+        >
           <SelectTrigger id="im-brief-shows" aria-label="给它看哪个工作区">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={NOTHING}>什么文件都不给看</SelectItem>
             {isGone ? <SelectItem value={shows}>原来选的那个，现在找不到</SelectItem> : null}
-            {workspaces.map(each => (
+            {workspaces.isUnread ? (
+              <SelectItem value="unread" disabled>
+                工作区现在读不到，过一会儿再打开看看
+              </SelectItem>
+            ) : null}
+            {workspaces.choices.map(each => (
               <SelectItem key={placeKey(each)} value={placeKey(each)} disabled={!each.selectable}>
                 {each.label}
               </SelectItem>

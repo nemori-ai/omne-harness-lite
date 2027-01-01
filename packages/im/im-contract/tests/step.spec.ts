@@ -120,6 +120,7 @@ describe('the table of an exchange', () => {
     ])
     expect(cell(of('talking'), { kind: 'finish', by: 'w' })).toBe('no: not-yours')
     expect(cell(of('talking', { heard: 1 }), { kind: 'finish', by: 'r' })).toBe('no: words-waiting')
+    expect(cell(of('talking'), { kind: 'finish', by: 'r', unread: true })).toBe('no: words-waiting')
   })
 
   it('is over after days without a word, and says so of what nobody read', () => {

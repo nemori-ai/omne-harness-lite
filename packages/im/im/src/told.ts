@@ -52,7 +52,7 @@ const briefLines = ({ says, shows }: Brief): readonly string[] => [
     : 'The attached workspace is what they let you look things up in.',
 ]
 const ANSWERING =
-  'They do not see what you write in this conversation. What they are to read goes by IM reply, or by IM propose where the user reads it first. What only the user can tell or decide, ask them with IM ask.'
+  'They do not see what you write in this conversation. What they are to read goes by IM reply: try it for this message, whatever became of an earlier one. Where it is not let through, IM propose has the user read it first. What only the user can tell or decide, ask them with IM ask.'
 
 /** What was said there, as the agent reads it. */
 export const messageText = (
