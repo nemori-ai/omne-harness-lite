@@ -10500,6 +10500,9 @@ importers:
       '@omne-harness/office-files-engine':
         specifier: workspace:*
         version: link:../office-files-engine
+      '@omne-harness/office-files-tools':
+        specifier: workspace:*
+        version: link:../office-files-tools
       '@omne-harness/plugin-official':
         specifier: workspace:*
         version: link:../../plugin/plugin-official
@@ -10519,6 +10522,37 @@ importers:
       '@omne-harness/dynamis-cordis':
         specifier: workspace:*
         version: link:../../dynamis/dynamis-cordis
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/office-files/office-files-tools:
+    dependencies:
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../common/json-text
+      '@omne-harness/office-files-engine':
+        specifier: workspace:*
+        version: link:../office-files-engine
+      '@omne-harness/operation-result':
+        specifier: workspace:*
+        version: link:../../common/operation-result
+      '@omne-harness/tool-contract':
+        specifier: workspace:*
+        version: link:../../tool/tool-contract
+      '@omne-harness/tool-definitions':
+        specifier: workspace:*
+        version: link:../../tool/tool-definitions
+    devDependencies:
+      '@omne-harness/tool':
+        specifier: workspace:*
+        version: link:../../tool/tool
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6

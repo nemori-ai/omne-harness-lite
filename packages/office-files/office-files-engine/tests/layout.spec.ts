@@ -5,12 +5,16 @@ import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { layoutFaults } from '@omne-harness/office-files'
+import {
+  wholeBook as book,
+  wholeDeck as deck,
+  wholeText as text,
+} from '@omne-harness/office-files/testing'
 import { unzipSync } from 'fflate'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { createOfficeLayout, type OfficeLayout } from '@omne-harness/office-files-engine'
 import { confined } from '../src/layout-place.ts'
 import { createLayout, type Layout, type LayoutLimits } from '../src/layout.ts'
-import { book, deck, text } from './whole-files.ts'
 
 const LIMITS: LayoutLimits = {
   fileBytes: 50 * 1024 * 1024,

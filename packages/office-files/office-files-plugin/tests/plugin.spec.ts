@@ -7,8 +7,10 @@ import { converterCategoryPlugin } from '@omne-harness/media-adapters/cordis'
 import { mediaEnginesPlugin } from '@omne-harness/media-cordis-contract/cordis'
 import { document, paragraph } from '@omne-harness/office-files/testing'
 import { officeFiles } from '@omne-harness/office-files-plugin/cordis'
+import { officeDeclares } from '@omne-harness/office-files-plugin/declares'
 import { toolFileComparersPlugin } from '@omne-harness/tool-cordis-contract/cordis'
 import { expect, it } from 'vitest'
+import { ToolsDouble } from './tools-double.ts'
 
 const TENANT = 'tenant' as never
 
@@ -19,6 +21,7 @@ async function standing(config: unknown = {}) {
   await ctx.plugin(converterCategoryPlugin)
   await ctx.plugin(mediaEnginesPlugin, { scopeOf: () => deployment })
   await ctx.plugin(toolFileComparersPlugin)
+  await ctx.plugin(ToolsDouble)
   const fiber = ctx.plugin(officeFiles.plugin, config)
   await fiber
   const placed = () =>
@@ -79,6 +82,15 @@ it('lends the engine while it stands, and takes everything back when it goes', a
   await fiber.dispose()
   expect(ctx.mediaEngines.borrow('office.read-text', TENANT)).toBeNull()
   expect(placed()).toEqual([])
+})
+
+it('brings the tool it declares', async () => {
+  const { ctx } = await standing()
+  expect(officeDeclares.tools.map(({ name }) => name)).toEqual(['Office'])
+  expect((ctx.get('officialTools') as ToolsDouble).brought).toEqual(['Office'])
+  expect(officeFiles.manifest.server?.members).toContainEqual(
+    expect.objectContaining({ point: 'tool.tools', key: 'Office' }),
+  )
 })
 
 it('refuses a configuration it does not know', async () => {

@@ -31,7 +31,7 @@ function whole(
 }
 
 /** One sheet with these cells, as they are written in a row. */
-export const book = (cells: string): Uint8Array =>
+export const wholeBook = (cells: string): Uint8Array =>
   whole(
     ['xl/workbook.xml', 'spreadsheetml.sheet.main'],
     {
@@ -43,7 +43,7 @@ export const book = (cells: string): Uint8Array =>
   )
 
 /** A text of these paragraphs, and a picture from this address when there is one. */
-export const text = (paragraphs: readonly string[], picture?: string): Uint8Array =>
+export const wholeText = (paragraphs: readonly string[], picture?: string): Uint8Array =>
   whole(['word/document.xml', 'wordprocessingml.document.main'], {
     'word/document.xml': `<w:document xmlns:w="${SCHEMAS}/wordprocessingml/2006/main" xmlns:r="${OFFICE}"><w:body>${paragraphs.map(said => `<w:p><w:r><w:t>${said}</w:t></w:r></w:p>`).join('')}${
       picture === undefined
@@ -60,7 +60,7 @@ const TREE =
 const SPACES = `xmlns:p="${SCHEMAS}/presentationml/2006/main" xmlns:a="${SCHEMAS}/drawingml/2006/main" xmlns:r="${OFFICE}"`
 
 /** Slides of one box each, with these words. */
-export function deck(words: readonly string[]): Uint8Array {
+export function wholeDeck(words: readonly string[]): Uint8Array {
   const at = words.map((_, index) => `ppt/slides/slide${String(index + 1)}.xml`)
   const shown = (said: string) =>
     `<p:sld ${SPACES}><p:cSld><p:spTree>${TREE}<p:sp><p:nvSpPr><p:cNvPr id="2" name="标题 1"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="500000" y="500000"/><a:ext cx="6000000" cy="1000000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:rPr lang="zh-CN" sz="3200"/><a:t>${said}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`

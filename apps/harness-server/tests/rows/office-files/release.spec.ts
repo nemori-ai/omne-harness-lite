@@ -9,6 +9,8 @@ import {
   shape,
   sheetXml,
   slides,
+  wholeBook,
+  wholeDeck,
   workbook,
 } from '@omne-harness/office-files/testing'
 import { describe, expect, it } from 'vitest'
@@ -50,10 +52,12 @@ const BUDGET = packed(
 
 const prices = (...rows: readonly (readonly [string, number])[]) =>
   workbook([['报价', sheetXml([['名称', '单价'], ...rows])]])
+const SUM = wholeBook('<c r="A1"><v>2</v></c><c r="B1"><f>A1*21</f></c>')
+const DECK = wholeDeck(['很长的一句话。'.repeat(20)])
 const PRICES = prices(['甲', 10], ['乙', 20])
 
-/** A model that makes the one Files call its last user message spells, then answers with words. */
-function calling() {
+/** A model that makes the one call its last user message spells, then answers with words. */
+function calling(tool = 'Files') {
   const received: Asked[] = []
   const script = toolCallsByRequest(asked => {
     received.push(asked)
@@ -61,7 +65,7 @@ function calling() {
     const at = lastSpelledAt(said, /CALL /u)
     const [, call] = /CALL (\{.*\})/u.exec(said[at]?.text ?? '') ?? []
     if (call === undefined || said.slice(at + 1).some(each => each.calls.length > 0)) return []
-    return [{ id: `call_${String(at)}`, tool: 'Files', arguments: call }]
+    return [{ id: `call_${String(at)}`, tool, arguments: call }]
   })
   return { received, script }
 }
@@ -174,6 +178,30 @@ describe('Office files on the release tree', () => {
         expect(await called(tree, 'publish', { path: '改好.xlsx', base: 'none' })).toContain(
           'Not compared: it is new',
         )
+        expect(executionFailures(tree.storageRoot)).toEqual([])
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'the formulas of a workbook are counted into it, and a file is shown as it is laid out',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const { received, script } = calling('Office')
+      const exitCode = await onReleaseTree({ script, ...bypass }, async tree => {
+        placed(tree, { '算.xlsx': SUM, '页.pptx': DECK })
+        const counted = await called(tree, 'recalc', { path: '算.xlsx' })
+        expect(counted).toContain('done Office recalc path="算.xlsx"')
+        expect(counted).toContain('Written: 表!B1 = 42.')
+        expect(await called(tree, 'recalc', { path: '算.xlsx' })).toContain(
+          'No value had to be written.',
+        )
+        const shown = await called(tree, 'render', { path: '页.pptx' })
+        expect(shown).toContain('done Office render path="页.pptx"')
+        expect(shown).toContain('第 1 张 › 标题 1: its words leave it:')
+        const media = received.at(-1)?.said.flatMap(({ media: sent }) => sent) ?? []
+        expect(media.map(({ kind }) => kind)).toEqual(['image'])
         expect(executionFailures(tree.storageRoot)).toEqual([])
       })
       expect(exitCode).toBe(0)

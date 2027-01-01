@@ -9,6 +9,7 @@ import { officeFiles } from '@omne-harness/office-files-plugin/cordis'
 import { judgeFileComparison } from '@omne-harness/tool-contract/provider'
 import { toolFileComparersPlugin } from '@omne-harness/tool-cordis-contract/cordis'
 import { afterEach, expect, it } from 'vitest'
+import { ToolsDouble } from './tools-double.ts'
 
 const open: (() => Promise<unknown>)[] = []
 afterEach(async () => {
@@ -22,6 +23,7 @@ async function standing(config: unknown = {}) {
   await ctx.plugin(converterCategoryPlugin)
   await ctx.plugin(mediaEnginesPlugin, { scopeOf: () => deployment })
   await ctx.plugin(toolFileComparersPlugin)
+  await ctx.plugin(ToolsDouble)
   const fiber = ctx.plugin(officeFiles.plugin, config)
   await fiber
   open.push(() => fiber.dispose())

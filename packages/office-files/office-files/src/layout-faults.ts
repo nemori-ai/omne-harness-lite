@@ -4,7 +4,6 @@ import { BadPart, openPackage } from './package.ts'
 import { BadXml } from './xml.ts'
 import type { PackageLimits, Unreadable } from './zip.ts'
 
-/** A run of words as it stands on a page once it is laid out. */
 export type Run = Readonly<{
   text: string
   box: Box
@@ -20,13 +19,11 @@ export type LaidPage = Readonly<{
 }>
 export type LayoutFaults = Readonly<{
   found: readonly Finding[]
-  /** Boxes whose words were not found again on the page: nothing is said of them. */
   unmeasured: readonly string[]
 }>
 
 const flat = (text: string) => text.normalize('NFKC').replace(/\s+/gu, '')
 const rounded = (value: number) => String(Math.round(value))
-/** Points a line may reach over before anybody sees it, and the part of its height. */
 const slack = ({ height }: Box) => Math.max(3, height * 0.25)
 
 /** The runs of each box: a page is written box by box, the lowest first, and each says its own words in order. */
@@ -50,7 +47,6 @@ function runsOf(frames: readonly Frame[], runs: readonly Run[]) {
   return own
 }
 
-/** Runs beside each other, as the lines they make. */
 function linesOf(runs: readonly Run[]): readonly Run[] {
   const lines: Run[] = []
   for (const run of runs) {
@@ -119,7 +115,6 @@ function beyond(line: Run, { x, y, width, height }: Box): readonly string[] {
   )
 }
 
-/** The part of the smaller that both cover. */
 function shared(one: Box, other: Box): number {
   const across = Math.min(one.x + one.width, other.x + other.width) - Math.max(one.x, other.x)
   const down = Math.min(one.y + one.height, other.y + other.height) - Math.max(one.y, other.y)

@@ -25,10 +25,15 @@ async function answered(job: LayoutJob): Promise<LayoutAnswer> {
       })
       return { done: { fonts: missingFonts, pictures: [], pages: 0, laid: [] } }
     }
-    const { pages, sheet, range } = job
+    const { sheet, range } = job
     const isText = job.input.endsWith('.docx')
     const pdf = `${job.input}.pdf`
     const printed = await converter.convert({ inputPath: job.input, outputPath: pdf })
+    const count = printed.pageCount ?? 0
+    // Of a longer file the first pages are shown, and how many there are is told.
+    const isLonger = !job.input.endsWith('.xlsx') && count > job.images
+    const first = isLonger ? Array.from({ length: job.images }, (_, at) => at + 1) : undefined
+    const pages = job.pages ?? first
     const request: RenderImagesRequest = {
       // Drawn from the document itself a text shows the lines that help who writes it: its pages are drawn from the PDF.
       inputPath: isText ? pdf : job.input,
