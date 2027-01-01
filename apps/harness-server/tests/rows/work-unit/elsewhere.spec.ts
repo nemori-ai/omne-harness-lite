@@ -14,7 +14,10 @@ import { canvasChangesOf } from '../../../src/rows/canvas-access/index.ts'
 import { mcpStatusOf } from '../../../src/rows/mcp-access/index.ts'
 import { drbChangesOf, drbMovesElsewhere } from '../../../src/rows/drb-access/index.ts'
 import { notificationChangesOf } from '../../../src/rows/notification-access/index.ts'
+import { sessionListChangesOf } from '../../../src/rows/session-access/index.ts'
+import { sessionListChangesKey } from '../../../src/rows/session-list-changes.ts'
 import { workspaceFileChangesOf } from '../../../src/rows/workspace-access/index.ts'
+import { HEEDED } from '../../../src/rows/work-unit/heeded.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 import { slotPeers } from '../../support/slot-peers.ts'
 
@@ -112,6 +115,24 @@ describe('the change feeds of the access rows', () => {
     expect(heard).toEqual(['changed', 'changed'])
     stop?.()
     expect([own.state.ended, t.elsewhere.size]).toEqual([true, 0])
+  })
+
+  it('tell an observer of the sessions of a tenant what a session did here and what one did in another worker, of no other tenant', () => {
+    const own = ownFeed<{ changed(): void }>()
+    const t = tree(sessionListChangesKey, { subscribe: own.subscribe })
+    const heard: string[] = []
+    const stop = sessionListChangesOf(t.ctx)?.subscribe(A, {
+      changed: () => heard.push('changed'),
+      closed: () => heard.push('closed'),
+    })
+    own.state.listener?.changed()
+    t.committedElsewhere(B)
+    t.committedElsewhere(A)
+    expect(heard).toEqual(['changed', 'changed'])
+    expect(t.sources).toEqual([{ participants: HEEDED.SESSIONS }])
+    stop?.()
+    expect([own.state.ended, t.elsewhere.size]).toEqual([true, 0])
+    expect(sessionListChangesOf(new Context())).toBeUndefined()
   })
 
   it('tell an observer of DRBs the tenant another process committed in', () => {

@@ -158,7 +158,7 @@ function gather(list: Reading, answer: ListAnswer): ListStep | null {
       gathered,
       ...(again === true ? { again } : {}),
     })
-  const whole: SessionList = { kind: 'read', issued, page: gathered }
+  const whole: SessionList = { kind: 'read', issued, page: keepingUnchanged(shown, gathered) }
   return again === true ? readAgain(whole) : { list: whole, effects: [] }
 }
 
@@ -202,6 +202,20 @@ function over(shown: ListPage, page: ListPage): ListPage {
     : { ...page, sessions: [...page.sessions, ...below], next: shown.next }
 }
 
+function writtenOut({ createdAt, lastActivityAt, ...rest }: ListedSession): string {
+  const times = [createdAt, lastActivityAt].map(at => (at === null ? at : encodeInstant(at)))
+  return JSON.stringify([rest, times])
+}
+
+function keepingUnchanged(shown: ListPage | null, page: ListPage): ListPage {
+  const held = new Map(shown?.sessions.map(item => [item.session, item]))
+  const sessions = page.sessions.map(item => {
+    const was = held.get(item.session)
+    return was !== undefined && writtenOut(was) === writtenOut(item) ? was : item
+  })
+  return { ...page, sessions }
+}
+
 function pageOf(list: Reading, page: ListPage): ListPage {
   if (list.cursor !== null) return append(list.shown, page)
   return 'unasked' in list && list.shown !== null ? over(list.shown, page) : page
@@ -218,7 +232,7 @@ function answered(list: Reading, answer: ListAnswer): SessionList {
       return {
         kind: 'read',
         issued: list.issued,
-        page: pageOf(list, answer.body),
+        page: keepingUnchanged(list.shown, pageOf(list, answer.body)),
       }
     case 'denied':
       return {
