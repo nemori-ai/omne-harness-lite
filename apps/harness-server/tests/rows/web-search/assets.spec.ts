@@ -12,7 +12,7 @@ import {
   parseWebSearchConfiguration,
   webSearchSettings,
 } from '../../../src/rows/web-search/category.ts'
-import { boundCustody } from '../../../src/rows/settings/bound-keys.ts'
+import { boundCustody, heldKey } from '../../../src/rows/settings/bound-keys.ts'
 import { SEARCH_KEYS, searchCredentialKey } from '../../../src/rows/web-search/credentials.ts'
 import { holdingKey } from '../../../src/assets/official-holdings.ts'
 
@@ -232,7 +232,8 @@ describe('search configuration assets', () => {
         asset: { ...holding.asset, category: 'model' },
       })
       expect(otherCategory.bind(key, text.value, null)).toBe('written')
-      expect(opened.vault.use(key)).toMatchObject({ kind: 'secret' })
+      expect(opened.vault.use(heldKey(key, 'holding-a'))).toMatchObject({ kind: 'secret' })
+      expect(opened.vault.use(key)).toBe('missing')
       expect(opened.vault.use(b)).toBe('missing')
       expect(otherCategory.unbind(key)).toBe('removed')
       expect(managerA.describe(key)).toEqual(opened.vault.describe(a))

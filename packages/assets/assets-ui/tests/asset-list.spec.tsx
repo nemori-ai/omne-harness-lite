@@ -92,6 +92,19 @@ it('L1 一行一份：简介的标题与一句说明，没有简介时只有名�
   expect(notes.queryByText('官方')).toBeNull()
 })
 
+it('L1a 每一行都只有名字的一类，排法和有说明的一类一样：一行一份', async () => {
+  const look = async (description: string) => {
+    await shown(
+      ['甲', '乙'].map(name => skill(name, { summary: { title: name, description, facts: [] } })),
+    )
+    const list = screen.getByRole('list', { name: /的资产$/ })
+    const drawn = Object.fromEntries([...list.attributes].map(({ name, value }) => [name, value]))
+    cleanup()
+    return drawn
+  }
+  expect(await look('')).toEqual(await look('一句说明'))
+})
+
 it('L1b 一行有哪一层都没有的密钥时写「还没填密钥」；部署层有或这一层填了就不写', async () => {
   const fake = createFakeClient()
   const keyOf = (name: string, own: string, official: string) => ({

@@ -22,7 +22,9 @@ describe('registering a directory', () => {
     if (answer.kind !== 'done') return
     expect(await w.catalog.list(ALICE)).toEqual({
       kind: 'read',
-      value: [{ workspace: answer.value.workspace, type: 'plain', standing: 'owner' }],
+      value: [
+        { workspace: answer.value.workspace, type: 'plain', standing: 'owner', rules: 'own-files' },
+      ],
     })
     expect(w.authority.asked()[0]).toEqual({ action: 'workspace.register', target: 'node-1' })
   })
@@ -240,6 +242,7 @@ describe('the catalog', () => {
         workspace: made.value.workspace,
         type: 'plain',
         standing: 'owner',
+        rules: 'own-files',
         instances: [
           {
             instance: made.value.instance,

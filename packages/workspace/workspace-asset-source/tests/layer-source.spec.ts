@@ -213,6 +213,18 @@ describe('a category made up for the test goes through without a line of the wor
     })
   })
 
+  it('carries nothing of a category that is only held, whatever lies in its directory', async () => {
+    const held: BodyContract = { ...gadget, layout: { ...gadgetLayout, heldOnly: true } }
+    expect(layoutsOf([held, widget]).map(({ category }) => category)).toEqual(['widget'])
+    const s = await setup([held, widget])
+    s.p.write('.omne/gadgets/lamp/GADGET.md', 'name: lamp\nA lamp.')
+    await s.adopt('turn-1')
+    expect(await s.layer('turn-1').source.candidates(lamp.id)).toEqual({
+      layer: 'workspace',
+      state: 'not-applicable',
+    })
+  })
+
   it('reads nothing once the relation ends: the layer is unavailable, not empty', async () => {
     const s = await setup()
     s.p.write('.omne/gadgets/lamp/GADGET.md', 'name: lamp\nA lamp.')

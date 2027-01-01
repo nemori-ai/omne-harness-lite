@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { REGISTER_HINT, WorkspacesPage } from '../src/index.ts'
+import { REGISTER_HINT, RULES_HINT, WorkspacesPage } from '../src/index.ts'
 import { copiesKit } from '../src/copies-kit.ts'
 import { crewWorld } from './fixtures/crew-beside.tsx'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
@@ -266,6 +266,45 @@ describe('the workspaces page', () => {
     expect(told.textContent).toBe('没有授予：拥有者不需要授予')
     expect(told.getAttribute('data-tone')).toBe('danger')
     expect(screen.queryByText('这不是一个租户标识')).toBeNull()
+  })
+
+  it('the rules hold everywhere at a press, shown at once, sent once, and go back with the reason when it was not done', async () => {
+    const mine = { ...BLOG, rules: 'own-files' }
+    const fake = await shown([mine])
+    await opened(fake)
+    const reach = screen.getByRole('switch', { name: '这里的规矩处处算数' })
+    expect(reach.getAttribute('aria-checked')).toBe('false')
+    expect(reach.getAttribute('aria-describedby')).toBe(screen.getByText(RULES_HINT).id)
+    expect(RULES_HINT).toMatch(/拦不住/u)
+    fireEvent.click(reach)
+    fireEvent.click(reach)
+    await settle()
+    expect(reach.getAttribute('aria-checked')).toBe('true')
+    expect(reach.getAttribute('aria-busy')).toBe('true')
+    expect(count(fake, 'set-rules-reach')).toBe(1)
+    const sent = await fake.next('set-rules-reach')
+    expect(sent.body).toEqual({
+      tenant: expect.anything(),
+      operation: 'op-1',
+      workspace: BLOG.workspace,
+      rules: 'everywhere',
+    })
+    sent.answer({ outcome: 'basis-unavailable', body: {} })
+    await settle()
+    expect(reach.getAttribute('aria-checked')).toBe('false')
+    expect(within(section('规矩')).getByRole('status').textContent).toContain('没有改')
+
+    fireEvent.click(reach)
+    ;(await fake.next('set-rules-reach')).answer({ outcome: 'succeeded', body: {} })
+    await listed(fake, [{ ...BLOG, rules: 'everywhere' } as typeof BLOG])
+    expect(reach.getAttribute('aria-checked')).toBe('true')
+    expect(within(section('规矩')).queryByRole('status')).toBeNull()
+  })
+
+  it('a server that does not tell how far the rules reach has no such switch', async () => {
+    const fake = await shown()
+    await opened(fake)
+    expect(screen.queryByRole('switch')).toBeNull()
   })
 
   it('移除 asks first, says what follows, and is said under the block it was sent from', async () => {

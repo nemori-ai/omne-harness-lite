@@ -186,6 +186,7 @@ async function governedTenant(unit?: TenantUnitGate) {
       organizationTargets: sources.targets,
       categories,
       tenantAssets,
+      isOfficial: () => false,
       independentSettings: () => independent.list(TENANT_TEXT),
       warn: message => warnings.push(message),
       registry,

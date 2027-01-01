@@ -15,7 +15,7 @@ export function WorkMark({ kind }: { readonly kind: WorkKind }): React.JSX.Eleme
     <span className="omne-work" data-work={kind}>
       <span ref={element} aria-hidden="true" className="omne-work-ink">
         <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
-          <InkDrop drop={STROKES[kind]} turn={0} mask={`omne-work-${id}`} />
+          <InkDrop key={kind} drop={STROKES[kind]} turn={0} mask={`omne-work-${id}`} />
         </svg>
       </span>
       {STATE_LABELS[kind]}

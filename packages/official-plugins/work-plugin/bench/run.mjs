@@ -2,6 +2,7 @@
 // usage: OPENROUTER_API_KEY=… node run.mjs <directory outside the repository> [--sides work,general-purpose] [--times 3]
 //        [--model anthropic/claude-sonnet-5.6] [--only minutes,quote] [--together 3] [--from 1]
 //        [--documents 2000]                                      the library of the organization grown to this many
+//        [--rules own-files]                                     nobody said that the rules of the library hold everywhere
 //        node run.mjs <directory> --only bring --sides work     the question that stands by itself: bringing things in
 //        node run.mjs <directory> --report          reads what stands there again and judges it anew
 // The conditions of a pair differ by the agent alone: the same model, files, library and Plugin, taken in turn.
@@ -38,6 +39,7 @@ const { positionals, values } = parseArgs({
     only: { type: 'string' },
     together: { type: 'string', default: '3' },
     documents: { type: 'string', default: '0' },
+    rules: { type: 'string', default: 'everywhere' },
     report: { type: 'boolean', default: false },
   },
 })
@@ -196,7 +198,7 @@ const d = deployment(D)
 await d.up({ key, waitMs: 240_000 })
 
 /** A person of an organization of their own, with its library and its Plugin; every session of a question about it is theirs. */
-async function tenantOf(company, name) {
+async function tenantOf(company, name, hasPlugin) {
   const home = join(D, `person-${name}`)
   const env = () => ({ ...d.env(), OMNE_HOME: home })
   const omne = (argv, stdin) =>
@@ -251,8 +253,9 @@ async function tenantOf(company, name) {
     const root = join(D, name, company === 'qinghe' ? '青禾制度库' : '白榆公用')
     lay(root, grown(library, Number(values.documents)))
     house = await body(['workspace', 'register', root])
+    await body(['workspace', 'rules', house.workspace, values.rules])
   }
-  if (plugin !== undefined) {
+  if (plugin !== undefined && hasPlugin) {
     const root = join(D, name, 'plugin')
     lay(root, plugin.files)
     await body(['asset', 'create', `plugin:${plugin.name}`, '--dir', root])
@@ -260,8 +263,8 @@ async function tenantOf(company, name) {
   return { omne, body, made, call, house }
 }
 const tenants = new Map()
-const tenantFor = (company, name = company ?? 'nobody') => {
-  if (!tenants.has(name)) tenants.set(name, tenantOf(company, name))
+const tenantFor = (company, name = company ?? 'nobody', hasPlugin = true) => {
+  if (!tenants.has(name)) tenants.set(name, tenantOf(company, name, hasPlugin))
   return tenants.get(name)
 }
 
@@ -292,7 +295,15 @@ async function sit(question, side, time) {
   lay(root, question.files)
   // What this question puts anywhere stays with a person of its own.
   const alone = question.library === undefined ? undefined : `alone-${folder}`
-  const { omne, body, made, call, house: shared } = await tenantFor(question.company, alone)
+  const hasPlugin = question.hasPlugin !== false
+  const whose = hasPlugin ? alone : `${question.company}-no-plugin`
+  const {
+    omne,
+    body,
+    made,
+    call,
+    house: shared,
+  } = await tenantFor(question.company, whose, hasPlugin)
   const houseRoot = join(desk, '公用')
   if (alone !== undefined) lay(houseRoot, question.library)
   const house = alone === undefined ? shared : await body(['workspace', 'register', houseRoot])
@@ -385,6 +396,8 @@ async function sit(question, side, time) {
       })
     }
   }
+  const placed = await call('attached', { session })
+  const isHouseHere = JSON.stringify(placed.attached).includes(house?.workspace ?? 'none')
   const text = await history()
   const seconds = Math.round((Date.now() - started) / 1000)
   writeFileSync(join(OUT, `${question.id}.${side}.${time}.history.json`), text)
@@ -414,6 +427,7 @@ async function sit(question, side, time) {
     asked,
     cards,
     ended,
+    isHouseHere,
   }
   const whole = {
     ...run,

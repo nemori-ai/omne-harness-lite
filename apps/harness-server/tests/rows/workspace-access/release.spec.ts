@@ -130,13 +130,14 @@ describe('workspace and workspace-access rows', () => {
           const { workspace, instance } = made.body
           const listed = await tree.cli(['workspace', 'list'])
           expect(replyOf(listed.stdout).body).toEqual({
-            workspaces: [{ workspace, type: 'directory', standing: 'owner' }],
+            workspaces: [{ workspace, type: 'directory', standing: 'owner', rules: 'own-files' }],
           })
           const shown = await tree.cli(['workspace', 'show', String(workspace)])
           expect(replyOf(shown.stdout).body).toEqual({
             workspace,
             type: 'directory',
             standing: 'owner',
+            rules: 'own-files',
             instances: [
               {
                 instance,
@@ -265,6 +266,7 @@ describe('workspace and workspace-access rows', () => {
             workspace,
             type: 'git',
             standing: 'owner',
+            rules: 'own-files',
             instances: [
               {
                 instance,

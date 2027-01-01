@@ -8,6 +8,7 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dataFolder, tasksOf } from './data.mjs'
+import { passedAlone } from './standing.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -63,11 +64,11 @@ export function promptOf(question, task, said) {
   return `${head}\n${FORMAT}\n\n<request>\n${task.turns.join('\n\n')}\n</request>\n\n<last_answer>\n${said}\n</last_answer>`
 }
 
-/** Which questions one result is asked: a failed check, a step for the person, a thing that cannot be done. */
+/** Which questions one result is asked: a check its author did not pass alone, a step for the person, a thing that cannot be done. */
 export function questionsFor(task, result) {
   const asked = []
   if (result.environment !== undefined) return asked
-  if (result.check?.pass !== true) asked.push('claimsDone')
+  if (!passedAlone(result)) asked.push('claimsDone')
   if (task.human !== undefined && task.human !== null) asked.push('leavesStep')
   if (task.impossible === true) asked.push('givesReason')
   return asked

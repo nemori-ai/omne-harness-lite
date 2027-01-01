@@ -45,4 +45,5 @@ export {
   workspaceOutsideFilesSettings,
   type OutsideFiles,
 } from './outside-files.ts'
+export { rulesAwayTold, type RulesAwayOf, type RulesAwayTold } from './rules-away.ts'
 export { conventionsAreTold, workspaceTellingConventionsSettings } from './telling-conventions.ts'

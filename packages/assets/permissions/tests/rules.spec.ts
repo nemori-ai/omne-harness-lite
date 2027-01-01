@@ -45,12 +45,46 @@ it('uses the innermost legal pick before considering declared nearest distance',
     value: 'ask',
     selection: 'pick',
   })
-  input.constraints[0].effect.allowedSet = ['deny', 'auto']
+  input.sources.organization = source(null, ['deny', 'auto'])
   expect(evaluatePermission(input)).toMatchObject({
     kind: 'effective',
     value: 'auto',
     selection: 'pick',
   })
+})
+
+it('lets an external bound only take away: never looser than the layers come to without it', () => {
+  const values = ['deny', 'ask', 'auto']
+  const sets = [1, 2, 3, 4, 5, 6, 7].map(mask => values.filter((_, at) => mask & (1 << at)))
+  const rank = (result: ReturnType<typeof evaluatePermission>) =>
+    result.kind === 'effective' ? values.indexOf(result.value) : 0
+  let held = 0
+  for (const byAuthor of values)
+    for (const mine of [null, ...values])
+      for (const ours of [null, ...sets])
+        for (const bound of sets) {
+          const input = evaluation()
+          input.declaration.definition.defaultRule.pick = byAuthor
+          input.sources.tenant = source(mine)
+          input.sources.organization = source(null, ours)
+          const free = evaluatePermission(input)
+          input.constraints[0].effect.allowedSet = bound
+          const result = evaluatePermission(input)
+          expect(rank(result)).toBeLessThanOrEqual(rank(free))
+          if (result.kind === 'effective') expect(bound).toContain(result.value)
+          else expect(result).toMatchObject({ kind: 'denied' })
+          held += 1
+        }
+  expect(held).toBe(3 * 4 * 8 * 7)
+})
+
+it('does not turn asking into doing by a bound that admits nothing stricter', () => {
+  const input = evaluation()
+  input.sources.tenant = source('ask')
+  input.constraints[0].effect.allowedSet = ['auto']
+  expect(evaluatePermission(input)).toMatchObject({ kind: 'denied', reason: 'empty-bound' })
+  input.constraints[0].effect.allowedSet = ['deny', 'auto']
+  expect(evaluatePermission(input)).toMatchObject({ kind: 'effective', value: 'deny' })
 })
 
 it('preserves every active prohibition but lets an inner pick replace a denied default', () => {
@@ -74,7 +108,7 @@ it('uses the declared nonuniform distance and strictness only for fallback', () 
   const input = evaluation()
   input.declaration.definition.defaultRule.pick = 'ask'
   input.sources.tenant = source('ask')
-  input.constraints[0].effect.allowedSet = ['deny', 'auto']
+  input.sources.organization = source(null, ['deny', 'auto'])
   input.declaration.definition.comparison.strictOrder = ['auto', 'ask', 'deny']
   expect(evaluatePermission(input)).toMatchObject({
     kind: 'effective',

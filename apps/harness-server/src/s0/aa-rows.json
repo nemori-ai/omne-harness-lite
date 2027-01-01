@@ -1443,6 +1443,12 @@
           "scenario": "—"
         },
         {
+          "name": "asked",
+          "kind": "视图",
+          "scope": "租户",
+          "scenario": "c-gaps"
+        },
+        {
           "name": "base",
           "kind": "进程自己的",
           "scope": "进程",

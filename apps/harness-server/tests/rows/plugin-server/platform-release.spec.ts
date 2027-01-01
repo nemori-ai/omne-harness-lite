@@ -4,12 +4,12 @@
 // leaves the others, and a third is one more endpoint. A product a plugin puts hangs both on the plugin the tenant
 // holds: the permission is one more gate of that plugin and the credential one more of its secrets.
 import { afterEach, describe, expect, it } from 'vitest'
-import type { ActionDiscovery, EndpointRef, Millis } from '@omne-harness/mcp-contract'
+import type { ActionDiscovery, Millis } from '@omne-harness/mcp-contract'
 import { mcpActionDiscoveryKey } from '@omne-harness/mcp-cordis-contract/cordis'
 import { loginAccess } from '../../model/public-stream-support.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { gateInForce } from '../../support/gate-in-force.ts'
-import { uploadPlugin } from '../../support/plugin-packages.ts'
+import { placedRef, uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
 import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
@@ -234,9 +234,9 @@ describe('a platform with several products, each an MCP endpoint, on the release
             providerId: 'plugin:platform',
             definitionId: `mcp:${name}`,
           }) as const
-        const refreshed = (name: string) => {
+        const refreshed = async (name: string) => {
           const discovery = tree.scope.get(mcpActionDiscoveryKey) as ActionDiscovery<unknown>
-          const ref = { name, holding: `plugin:platform/${name}` } as unknown as EndpointRef
+          const ref = await placedRef(s.assets, s.tenant, 'platform', name)
           return settled(
             tree,
             `the product ${name} to connect`,
@@ -296,7 +296,7 @@ describe('a platform with several products, each an MCP endpoint, on the release
         // Without its credential the keyed product is not connected and its service is not asked.
         await s.set(own('mail'), 'target', text(mail.target), 'mail-target')
         const discovery = tree.scope.get(mcpActionDiscoveryKey) as ActionDiscovery<unknown>
-        const mailRef = { name: 'mail', holding: 'plugin:platform/mail' } as unknown as EndpointRef
+        const mailRef = await placedRef(s.assets, s.tenant, 'platform', 'mail')
         const before = await discovery.refresh(await loginAccess(tree), {
           ref: mailRef,
           connectBound: 2000 as Millis,
@@ -403,7 +403,7 @@ describe('a platform with several products, each an MCP endpoint, on the release
         )
         await s.set(own, 'target', text(docs.target), 'docs-target')
         const discovery = tree.scope.get(mcpActionDiscoveryKey) as ActionDiscovery<unknown>
-        const ref = { name: 'docs', holding: 'plugin:platform/docs' } as unknown as EndpointRef
+        const ref = await placedRef(s.assets, s.tenant, 'platform', 'docs')
         await settled(
           tree,
           'the product docs to connect',

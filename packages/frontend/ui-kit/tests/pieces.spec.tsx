@@ -9,6 +9,7 @@ import {
   RedrawProvider,
   type Redraw,
   ConversationIcon,
+  WorkMark,
 } from '../src/index.ts'
 
 afterEach(cleanup)
@@ -115,5 +116,17 @@ describe('the pieces of the kit that a redraw may stand in for', () => {
       },
     ])
     expect(document.querySelector('[data-inline-notice]')).toBeNull()
+  })
+})
+
+describe('the mark of what an agent is at', () => {
+  it('starts anew when the agent turns to something else: the drop that comes is not part way dry', () => {
+    const { container, rerender } = render(<WorkMark kind="working" />)
+    const wet = () => container.querySelector('.omne-loading-wet')
+    const working = wet()
+    rerender(<WorkMark kind="working" />)
+    expect(wet()).toBe(working)
+    rerender(<WorkMark kind="awaitingBackground" />)
+    expect(wet()).not.toBe(working)
   })
 })
