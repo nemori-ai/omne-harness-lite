@@ -5,7 +5,10 @@ export const shareOf = (party: string): string => sha256Hex(party)
 
 export function partyOfFacts(facts: IdentityFacts): string {
   if (facts.kind === 'register') return facts.loginIdentifier
-  return facts.kind === 'issue-login' ? facts.tenantText : facts.login
+  if (facts.kind === 'issue-login') return facts.tenantText
+  return facts.kind === 'complete-binding'
+    ? JSON.stringify([facts.platform, facts.outside])
+    : facts.login
 }
 
 export const partyOfGovernanceRead = (request: GovernanceReadInput): string =>

@@ -6,13 +6,16 @@ import type {
   IdentityGovernanceRecovery,
 } from '@omne-harness/identity'
 import {
+  DEFAULT_BINDING_TERMS,
   DEFAULT_TEAM_MODEL,
   DEFAULT_TEAM_ROLES,
   DEFAULT_TEAM_ROLE_MAPPING,
   qualificationsOf,
   type IdentityClock,
   type IdentityGovernance,
+  type BindingTerms,
   type IdentityOperations,
+  type OutsideAccounts,
   type InvitationTermsSource,
   type IssueLoginOutcome,
   type LoginRecognition,
@@ -100,6 +103,7 @@ export type IdentitySqlInput = Readonly<{
   scrypt: ScryptModule
   decoyMaterial: string
   identifiers?: IdentifierSource
+  bindingTerms?: BindingTerms
   principalVerifier?: PrincipalVerifier
   destinationResolver?: StandingDestinationResolver
   /** Where other processes commit to the identity domain too: how far it has committed now. */
@@ -110,6 +114,7 @@ export type IdentitySql = Readonly<{
   operations: IdentityOperations
   standing: TenantStandingSource
   governance: IdentityGovernance
+  outside: OutsideAccounts
   reservations: StandingReservations
   governanceRecovery: IdentityGovernanceRecovery
   stop(): void
@@ -590,7 +595,7 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     ...(input.principalVerifier === undefined ? {} : { verifier: input.principalVerifier }),
     ...(input.destinationResolver === undefined ? {} : { resolver: input.destinationResolver }),
   })
-  const governance = governanceOver(
+  const { governance, outside } = governanceOver(
     {
       stopped: () => stopped,
       readTime: () => readTime(),
@@ -600,13 +605,19 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
       query: identity => storage.query(identity),
       read,
     },
-    { invitationTerms, identifiers, accessRefreshGranularity: input.accessRefreshGranularity },
+    {
+      invitationTerms,
+      identifiers,
+      accessRefreshGranularity: input.accessRefreshGranularity,
+      bindingTerms: input.bindingTerms ?? DEFAULT_BINDING_TERMS,
+    },
   )
 
   return Object.freeze({
     operations: Object.freeze({ registerAndActivate, issueLogin, recognizeLogin }),
     standing: Object.freeze({ read: readStanding }),
     governance,
+    outside,
     reservations: coordination.reservations,
     governanceRecovery: coordination.governanceRecovery,
     stop() {

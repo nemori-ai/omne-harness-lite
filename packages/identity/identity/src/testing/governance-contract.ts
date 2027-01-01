@@ -18,6 +18,7 @@ import type {
   MemberInvitation,
 } from '../governance.ts'
 import type { IdentityOperations, IssuedLogin } from '../operations.ts'
+import type { BindingTerms, OutsideAccounts } from '../outside-accounts.ts'
 import { DEFAULT_TEAM_ROLES, governanceModelEquals, DEFAULT_TEAM_MODEL } from '../qualification.ts'
 import type { IdentityContractOptions, IdentityContractProviderOptions } from './contract.ts'
 import {
@@ -39,14 +40,16 @@ import {
   timesDuration,
 } from './time.ts'
 import { withOwnAccountCases } from './governance-own-account.ts'
+import { SUITE_TRIES } from './outside-accounts-contract.ts'
 
 export type IdentityProviders = Readonly<{
   operations: IdentityOperations
   governance: IdentityGovernance
+  outside: OutsideAccounts
 }>
 
 export type IdentityGovernanceContractProviderOptions = IdentityContractProviderOptions &
-  Readonly<{ invitationTerms: InvitationTermsSource }>
+  Readonly<{ invitationTerms: InvitationTermsSource; bindingTerms: BindingTerms }>
 
 export interface IdentityGovernanceContractFixture {
   create(
@@ -2118,6 +2121,7 @@ export async function checkIdentityGovernanceContract(
         terms: terms.source,
         faults: faults.faults,
         invitationTerms: invitationTerms.source,
+        bindingTerms: { codeLife: options.short, tries: SUITE_TRIES, rest: options.long },
       })
       let serial = 0
       const context: Context = {

@@ -58,6 +58,9 @@ export const OPERATIONS = Object.freeze({
   delegateLogin: 'identity.delegate-login',
   revokeLogin: 'identity.revoke-login',
   reportAccess: 'identity.report-business-access',
+  beginBinding: 'identity.begin-binding',
+  completeBinding: 'identity.complete-binding',
+  removeBinding: 'identity.remove-binding',
 })
 
 export const HANDLERS = Object.freeze({
@@ -65,6 +68,7 @@ export const HANDLERS = Object.freeze({
   loginByProof: 'identity.login-by-proof',
   standing: 'identity.standing',
   governance: 'identity.governance',
+  outside: 'identity.outside-accounts',
 })
 
 export const PERSONAL_ORGANIZATION = 'personal'
@@ -178,6 +182,40 @@ export type SwitchTenantFacts = ActingFacts &
 
 export const PREFERENCE_TABLES: readonly string[] = Object.freeze(['id_account_preference'])
 
+export const OUTSIDE_TABLES: readonly string[] = Object.freeze([
+  'id_bound_account',
+  'id_binding_code',
+  'id_binding_try',
+])
+
+/** `outside` is the account on the other platform. */
+export type OutsideFacts =
+  | (ActingFacts &
+      Readonly<{ kind: 'begin-binding'; platform: string; codeDigest: string; expiresAt: string }>)
+  | Readonly<{
+      kind: 'complete-binding'
+      platform: string
+      outside: string
+      codeDigest: string
+      nowKey: string
+      boundAt: string
+      tries: string
+      restUntil: string
+      /** Tries before this are forgotten. */
+      forgetKey: string
+    }>
+  | (ActingFacts & Readonly<{ kind: 'remove-binding'; platform: string }>)
+
+export type OutsideQuery =
+  | Readonly<{ query: 'holder-of'; platform: string; outside: string }>
+  | Readonly<{ query: 'account-of-tenant'; tenantText: string; platform: string }>
+  | (ActingFacts & Readonly<{ query: 'bound' }>)
+export type OutsideOutput = Readonly<{
+  outcome: string
+  found?: string | null
+  accounts?: readonly Readonly<{ platform: string; account: string; boundAt: string }>[]
+}>
+
 export type WritePreferenceFacts = CallerFacts &
   Readonly<{ kind: 'write-preference'; name: string; value: string | null; expected: string }>
 
@@ -210,6 +248,7 @@ export type GovernanceFacts =
   | DelegateLoginFacts
   | RevokeLoginFacts
   | ReportAccessFacts
+  | OutsideFacts
 
 export type IdentityFacts = RegisterFacts | IssueLoginFacts | GovernanceFacts
 

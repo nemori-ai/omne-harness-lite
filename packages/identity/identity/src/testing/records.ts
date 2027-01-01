@@ -59,6 +59,19 @@ export type CreateReceipt = Readonly<{
   outcome: CreateOrganizationOutcome
 }>
 
+export type BindingRecord = Readonly<{
+  tenant: TenantId
+  platform: string
+  account: string
+  boundAt: Instant
+}>
+export type CodeRecord = Readonly<{
+  tenant: TenantId
+  platform: string
+  code: string
+  expiresAt: Instant
+}>
+
 export type IdentityRecords = Readonly<{
   accountsByIdentifier: Map<string, AccountRecord>
   accountsById: Map<string, AccountRecord>
@@ -69,6 +82,11 @@ export type IdentityRecords = Readonly<{
   invitations: Map<string, InvitationRecord>
   receipts: Map<string, CreateReceipt>
   preferences: Map<string, { value: string | null; revision: number }>
+  /** By tenant identity and platform. */
+  bindings: Map<string, BindingRecord>
+  /** By tenant identity: at most one is open. */
+  codes: Map<string, CodeRecord>
+  tries: Map<string, { wrong: number; restUntil: Instant | undefined }>
 }>
 
 export function newRecords(): IdentityRecords {
@@ -82,6 +100,9 @@ export function newRecords(): IdentityRecords {
     invitations: new Map(),
     receipts: new Map(),
     preferences: new Map(),
+    bindings: new Map(),
+    codes: new Map(),
+    tries: new Map(),
   })
 }
 
@@ -92,6 +113,9 @@ export function memberKey(organization: OrganizationId, account: AccountId): str
 export type DoubleCheck =
   | 'acting-tenant'
   | 'atomic-commit'
+  | 'binding-ends-with-membership'
+  | 'code-once'
+  | 'code-short'
   | 'create-binding'
   | 'duration-range'
   | 'expected-role'

@@ -31,6 +31,7 @@ import {
   type SwitchTenantFacts,
   type WritePreferenceFacts,
 } from './schema.ts'
+import { outsideAccount, unbindAll } from './outside-accounts.ts'
 import {
   actingCaller,
   holdsActiveRole,
@@ -142,6 +143,20 @@ const GOVERNANCE_SHAPES: Readonly<Record<GovernanceFacts['kind'], Shape>> = {
   },
   'revoke-login': { text: [...CALLER, 'revokedAt'], nullable: ['target'] },
   'report-access': { text: [...CALLER, 'idleDeadline', 'idleKey'] },
+  'begin-binding': { text: [...ACTING, 'platform', 'codeDigest', 'expiresAt'] },
+  'complete-binding': {
+    text: [
+      'platform',
+      'outside',
+      'codeDigest',
+      'nowKey',
+      'boundAt',
+      'tries',
+      'restUntil',
+      'forgetKey',
+    ],
+  },
+  'remove-binding': { text: [...ACTING, 'platform'] },
 }
 
 function isGovernanceKind(kind: unknown): kind is GovernanceFacts['kind'] {
@@ -508,6 +523,7 @@ function leaveOrganization(
       WHERE organization = ? AND account = ?`,
     [MEMBERSHIP_REMOVED, organization, who.account],
   )
+  unbindAll(port, organization, who.account)
   return reply('succeeded')
 }
 
@@ -540,13 +556,14 @@ function applyMemberChange(
     return DENIED()
   const blocked = membershipGate(port, organization, account, mode)
   if (blocked !== undefined) return blocked
-  if (nextRole === null)
+  if (nextRole === null) {
     port.execute(
       `UPDATE id_membership SET state = ?, revision = revision + 1
         WHERE organization = ? AND account = ?`,
       [MEMBERSHIP_REMOVED, organization, account],
     )
-  else if (nextRole !== target.role)
+    unbindAll(port, organization, account)
+  } else if (nextRole !== target.role)
     port.execute(
       `UPDATE id_membership SET role = ?, revision = revision + 1
         WHERE organization = ? AND account = ?`,
@@ -675,6 +692,10 @@ function governance(
       return revokeLogin(facts, port)
     case 'report-access':
       return reportAccess(facts, port)
+    case 'begin-binding':
+    case 'complete-binding':
+    case 'remove-binding':
+      return reply(outsideAccount(facts, port).outcome)
     default: {
       const _exhaustive: never = facts
       return { kind: 'unsupported', basis: { reason: `facts ${String(_exhaustive)}` } }

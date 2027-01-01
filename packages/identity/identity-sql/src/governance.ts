@@ -2,8 +2,10 @@ import {
   DEFAULT_TEAM_MODEL,
   DEFAULT_TEAM_ROLE_MAPPING,
   DEFAULT_TEAM_ROLES,
+  type BindingTerms,
   type CreateOrganizationOutcome,
   type IdentityGovernance,
+  type OutsideAccounts,
   type InvitationDispositionOutcome,
   type IssueMemberInvitationOutcome,
   type InvitationTerminal,
@@ -67,6 +69,7 @@ import {
   type GovernanceReply,
   type ModelFacts,
 } from './worker/schema.ts'
+import { outsideAccountsOver } from './outside-accounts.ts'
 import { ownLogins } from './own-logins.ts'
 import { withPreferences } from './preference.ts'
 import { partyOfGovernanceRead } from './share.ts'
@@ -85,6 +88,7 @@ export type GovernanceInput = Readonly<{
   invitationTerms: InvitationTermsSource
   identifiers: IdentifierSource
   accessRefreshGranularity: Duration
+  bindingTerms: BindingTerms
 }>
 
 const DENIED = Object.freeze({ kind: 'denied' as const })
@@ -379,7 +383,10 @@ function createdOf(reply: GovernanceReply): CreateOrganizationOutcome {
   }
 }
 
-export function governanceOver(core: GovernanceCore, input: GovernanceInput): IdentityGovernance {
+export function governanceOver(
+  core: GovernanceCore,
+  input: GovernanceInput,
+): Readonly<{ governance: IdentityGovernance; outside: OutsideAccounts }> {
   const { invitationTerms, identifiers } = input
 
   const begin = async (request: unknown): Promise<Begun | Unavailable | typeof DENIED> => {
@@ -844,7 +851,21 @@ export function governanceOver(core: GovernanceCore, input: GovernanceInput): Id
     return Object.freeze({ kind: 'refreshed', idleDeadline: refreshed })
   }
 
-  return withPreferences({ begin, query, write, malformed: malformedReply })({
+  const outside = outsideAccountsOver({
+    terms: input.bindingTerms,
+    stopped: core.stopped,
+    readTime: core.readTime,
+    async ownerOf(request) {
+      const begun = await beginActing(request)
+      return begun.kind === 'begun'
+        ? { kind: 'owner', now: begun.now, facts: acting(begun) }
+        : begun
+    },
+    write,
+    read: core.read,
+    malformed: malformedReply,
+  })
+  const governance = withPreferences({ begin, query, write, malformed: malformedReply })({
     createOrganization,
     queryCreateOrganization,
     issueMemberInvitation,
@@ -871,4 +892,5 @@ export function governanceOver(core: GovernanceCore, input: GovernanceInput): Id
     queryOwnValidLogins,
     reportBusinessAccess,
   })
+  return Object.freeze({ governance, outside })
 }
