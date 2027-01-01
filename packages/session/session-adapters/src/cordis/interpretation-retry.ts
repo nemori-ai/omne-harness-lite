@@ -23,20 +23,11 @@ export function nextRetry(policy: InterpretationRetry, retry: Retry | null): Ret
   return { wait: Math.min(retry.wait * policy.multiplier, policy.maxMs), calls: retry.calls + 1 }
 }
 
-/**
- * What one reading of an execution came to. `lasting`: the side that produced the failure says that
- * no wait changes it, though Session names it `unavailable`.
- */
-export type Answered<T> =
-  | Outcome<T, SessionFailure>
-  | Readonly<{ failure: SessionFailure; lasting: true }>
+/** `lasting`: the side that failed says no wait changes it, though Session has only `unavailable` to name it by. */
+export type Unanswered = Readonly<{ failure: SessionFailure; lasting?: true }>
+export type Answered<T> = Outcome<T, SessionFailure> | Unanswered
 
-export const lasting = (
-  failure: SessionFailure,
-): Readonly<{ failure: SessionFailure; lasting: true }> => ({
-  failure,
-  lasting: true,
-})
+export const lasting = (failure: SessionFailure): Unanswered => ({ failure, lasting: true })
 
 export function transient(failure: SessionFailure): boolean {
   return (
@@ -51,20 +42,15 @@ const comesAgain = (answer: Answered<unknown>): answer is Readonly<{ failure: Se
 
 type Rounds<T> = Readonly<{
   policy: InterpretationRetry
-  /** Aborts when the plugin stops: no wait outlives it, and nothing is read after it. */
   stopping: AbortSignal
   also: readonly Wake[]
-  /** Answers its own failures and must not reject; `null` when there is nothing to read or say. */
+  /** Must not reject; `null` when there is nothing to read or say. */
   work(target: PublishedTarget): Promise<Answered<T> | null>
   ended(target: PublishedTarget, answer: Answered<T>): void
   waits(target: PublishedTarget, failure: SessionFailure, next: Retry): void
 }>
 
-/**
- * Reads an execution on each notice, and again after a transient failure until it is answered: the
- * waits grow, have no last one, and leave the queue of the session free. One execution has one
- * retry waiting; a notice that fails while it waits leaves the retry to it.
- */
+// A wait leaves the queue of the session free; an execution has one at a time, and a notice that fails meanwhile leaves the retry to it.
 export function subscribeRetried<T>(ctx: Context, rounds: Rounds<T>): void {
   const { policy, stopping } = rounds
   const retrying = new Set<string>()

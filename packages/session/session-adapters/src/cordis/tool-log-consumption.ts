@@ -28,7 +28,6 @@ import type {
   SessionEntriesItem,
   SessionEntriesObservation,
   SessionEntriesStart,
-  SessionFailure,
   SessionId,
   SessionTransactionPort,
   WorkSnapshot,
@@ -548,12 +547,12 @@ export function createSessionToolLogConsumptionPlugin(input: SessionToolLogConsu
         const materials = ctx[agentMaterialsKey]
         const transactions = ctx[sessionTransactionsKey]
         const logger = ctx.logger(OWNER)
+        const warn = (line: string) => logger.warn(line)
         const ports: Ports & ReceivedAllPorts<unknown> = {
           readWork: access => session.work.readWork(access),
           readCall: (access, producer) => session.work.readCall({ ...access, producer }),
           status: value => ctx[sessionExecutionStatusKey].read(value),
           acknowledge: value => journal.acknowledge(value),
-          warn: line => logger.warn(line),
           entries: value => entries.read(value),
           receivedOf: value => entries.receivedOf(value),
           read: value => materials.read(value),
@@ -566,7 +565,7 @@ export function createSessionToolLogConsumptionPlugin(input: SessionToolLogConsu
             retryBackoffMs: config?.retryBackoffMs ?? RETRY_BACKOFF_MS,
           }),
           ports,
-          target => announce(ctx, ports.warn, 'consumed', target),
+          target => announce(ctx, warn, 'consumed', target),
         )
         const guarded = async (target: ToolLogTarget): Reply<ToolLogConsumed> => {
           try {
@@ -597,7 +596,7 @@ export function createSessionToolLogConsumptionPlugin(input: SessionToolLogConsu
               if ('failure' in principal) return principal
               return guarded({ principal: principal.ok, tenant, session: sessionId, execution })
             },
-            ...consumptionReport(ports.warn),
+            ...consumptionReport(warn),
           })
         ctx.effect(() => {
           current = guarded

@@ -47,6 +47,7 @@ import {
   subscribeRetried,
   transient,
   type InterpretationRetry,
+  type Unanswered,
 } from './interpretation-retry.ts'
 import {
   readExecutionInterpretation,
@@ -92,6 +93,8 @@ export type JournalInterpreted = Readonly<{
   readThrough: string
   committed: number
   waiting: number
+  /** Why an execution received in full is not acknowledged yet; its record stays open until it is. */
+  unacknowledged?: Unanswered
 }>
 
 export type SessionJournalInterpretationInput<P> = Readonly<{
@@ -111,6 +114,7 @@ type Ports<P> = ReceivedAllPorts<P> &
     commitLog: NonNullable<SessionTransactionPort<P>['commitLog']>
     finishRun: SessionFaces<P>['work']['finishRun']
     interpreted(target: JournalInterpretationTarget): void
+    warn(line: string): void
     stopped(): boolean
   }>
 
@@ -352,12 +356,14 @@ function createJournalInterpretation<P>(
       const sent = { count: 0 }
       const answer = await round(access, tenantText.value, target, sent)
       if (sent.count > 0) ports.interpreted(target)
-      if ('ok' in answer)
-        await acknowledgeReceived(ports, access, {
-          tenantText: tenantText.value,
-          execution: target.execution,
-        })
-      if ('ok' in answer || answer.failure.kind !== 'changed' || left <= 1)
+      if ('ok' in answer) {
+        const received = { tenantText: tenantText.value, execution: target.execution }
+        const acknowledged = await acknowledgeReceived(ports, access, received)
+        return 'failure' in acknowledged
+          ? succeed({ ...answer.ok, unacknowledged: acknowledged })
+          : answer
+      }
+      if (answer.failure.kind !== 'changed' || left <= 1)
         return settled(ports, access, target, answer)
     }
   }
@@ -456,7 +462,11 @@ export function createSessionJournalInterpretationPlugin<P>(
           policy,
           stopping: stopping.signal,
           also: ['consumed'],
-          work: async target => (said.has(keyOf(target)) ? null : guarded(target)),
+          async work(target) {
+            if (said.has(keyOf(target))) return null
+            const answer = await guarded(target)
+            return 'ok' in answer ? (answer.ok.unacknowledged ?? answer) : answer
+          },
           ended(target, answer) {
             reportEnd(logger, target.execution, answer)
             if ('failure' in answer && uninterpretable(answer.failure))

@@ -396,7 +396,6 @@ export function createSessionModelLogConsumptionPlugin<P>(
           readCall: (access, producer) => session.work.readCall({ ...access, producer }),
           status: value => ctx[sessionExecutionStatusKey].read(value),
           acknowledge: value => journal.acknowledge(value),
-          warn,
           entries: value => entries.read(value),
           read: value => materials.read(value),
           commitEntries: value => transactions.commitEntries(value),
