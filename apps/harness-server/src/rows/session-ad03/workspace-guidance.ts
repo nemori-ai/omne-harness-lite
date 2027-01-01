@@ -83,7 +83,18 @@ export async function readWorkspaceGuidance(
         : unverified(standing.diagnostic)
     const given = workspaces.flatMap(filesOf)
     const sources = read.sources.filter(source => !given.includes(join(root, source.path)))
-    workspaces.push({ state: 'attached', workspace, instance, root, name, ...read, sources })
+    const reach =
+      standing.kind === 'stands' && standing.rules !== undefined ? { rules: standing.rules } : {}
+    workspaces.push({
+      state: 'attached',
+      workspace,
+      instance,
+      root,
+      name,
+      ...reach,
+      ...read,
+      sources,
+    })
   }
   return { workspaces }
 }

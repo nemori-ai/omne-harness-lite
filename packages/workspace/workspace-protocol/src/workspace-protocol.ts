@@ -31,10 +31,12 @@ const registered = ruleCodec(
 )
 
 const standing = literal('participant', 'admin', 'owner')
+const rulesReach = literal('own-files', 'everywhere')
 const summaryFields = {
   workspace: { rule: text },
   type: { rule: text },
   standing: { rule: standing },
+  rules: { rule: rulesReach, optional: true, since: 8 },
 } as const
 const summary = object(summaryFields)
 const availability = oneOf(
@@ -65,6 +67,7 @@ const changes = <const F extends Fields>(fields: F) => ({
 })
 const onTarget = changes({ ...changeFields, target: { rule: tenant } })
 const onSelf = changes(changeFields)
+const onReach = changes({ ...changeFields, rules: { rule: rulesReach } })
 const notDestroyed = ruleCodec(
   object({
     reason: { rule: text },
@@ -436,6 +439,8 @@ export const workspaceProtocol = defineProtocol({
     'query-remove': onTarget.query,
     leave: onSelf.change,
     'query-leave': onSelf.query,
+    'set-rules-reach': { ...onReach.change, since: 8 },
+    'query-set-rules-reach': { ...onReach.query, since: 8 },
     destroy: {
       ...onSelf.change,
       outcomes: { ...onSelf.change.outcomes, invalid: notDestroyed },

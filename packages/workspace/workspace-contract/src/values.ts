@@ -50,6 +50,8 @@ export function standingOf(relation: Relation | null): Standing {
   return relation.superAdmin ? 'admin' : 'participant'
 }
 
+export type RulesReach = 'own-files' | 'everywhere'
+
 /** The instance a piece of work chose and its version then. Only a verification makes one. */
 export type Attachment = Readonly<{ instance: InstanceId; basis: LoadBasis }>
 
@@ -74,6 +76,7 @@ export type WorkspaceSummary = Readonly<{
   workspace: WorkspaceId
   type: TypeName
   standing: Exclude<Standing, 'none'>
+  rules: RulesReach
 }>
 
 export type InstanceAvailability =
@@ -103,6 +106,7 @@ export type Verification =
       directory: string
       rootIdentity?: string
       copiedFrom?: readonly string[]
+      rules?: 'everywhere'
       attachment: Attachment
       evidence: DurableEvidence
     }>
@@ -132,6 +136,7 @@ export type OperationKind =
   | 'associate'
   | 'dissociate'
   | RelationOperation
+  | 'set-rules-reach'
   | 'destroy'
   | 'copy'
   | 'land'

@@ -22,7 +22,12 @@ function summaryOf(membership: Membership): WorkspaceSummary | null {
   const workspace = workspaceCodec.parse(membership.workspace.workspace)
   const standing: Standing = standingOf(membership.relation)
   if (!workspace.ok || standing === 'none') return null
-  return { workspace: workspace.value, type: membership.workspace.type, standing }
+  return {
+    workspace: workspace.value,
+    type: membership.workspace.type,
+    standing,
+    rules: membership.rules,
+  }
 }
 
 /** A look at one instance now. A type that is not contributed cannot look. */

@@ -10,6 +10,7 @@ export type WorkspaceAction =
   | 'workspace.attach'
   | 'workspace.associate'
   | 'workspace.dissociate'
+  | 'workspace.set-rules-reach'
   | 'workspace.destroy'
   | `workspace.${RelationOperation}`
 

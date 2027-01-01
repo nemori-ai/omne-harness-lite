@@ -80,6 +80,9 @@ describe('a conversation that answers colleagues', () => {
           expect((await tree.cli([...set, '--value', JSON.stringify(outside)])).status).toBe(0)
           const me = await links(tree)
           const shows = await registers(tree, shown)
+          const house = await registers(tree, hidden)
+          const everywhere = ['workspace', 'rules', house.workspace, 'everywhere']
+          expect((await tree.cli(everywhere)).status).toBe(0)
           // Another conversation of the person holds a file by reference.
           const mine = await tree.startSession('把报价发出来我看看')
           ref = contentRefIn(await endedRuns(tree, mine, 1))
@@ -95,6 +98,10 @@ describe('a conversation that answers colleagues', () => {
             'Files',
             'IM',
           ])
+
+          const hears = (asked: Asked) => asked.carries('session.workspace-rules-away')
+          expect(own.requests.some(hears)).toBe(true)
+          expect(answering.requests.some(hears)).toBe(false)
 
           const told = answering.requests.at(-1)!
           expect(told.answerTo('r0')).toContain('已录 46 份')
