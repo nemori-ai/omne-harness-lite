@@ -25,6 +25,14 @@ describe('what went against their words and may go without a card', () => {
     expect(saidAlready(withNew, given({ words: ['W2', 'W1'] }), ['R1'])).toEqual(['R1'])
   })
 
+  it('is so as well where that word had its outcome long ago, and the book at hand has it no more', () => {
+    const gone: Book = { ...book, items: [] }
+    expect(saidAlready(gone, given(), ['R1', 'R2'])).toEqual(['R1', 'R2'])
+    for (const only of [given({ drops: [] }), given({ changes: [] }), given()])
+      expect(ok(record(gone, only, '7', ['R1', 'R2'])).items).toEqual([])
+    expect(saidAlready(gone, given({ words: ['C1'] }), ['R1'])).toEqual([])
+  })
+
   it.each<readonly [string, Book, Recording]>([
     ['it rests on no word', book, given({ words: [] })],
     ['nothing new was said', book, given({ words: 'new' })],
