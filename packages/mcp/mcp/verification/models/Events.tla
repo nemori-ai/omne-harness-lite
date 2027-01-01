@@ -12,6 +12,8 @@
 (* learns of it only where the gate judges the endpoint: that closes the   *)
 (* connection, so the stream breaks before the end is written. An end the  *)
 (* peer gives is written the same way: the storage may refuse it at first. *)
+(* Several processes share the storage and one of them receives: while it   *)
+(* owes an end, another may remove the subscription and make a new one.     *)
 (*                                                                         *)
 (* The properties are I12, I13, I14 and I16 of the MCP SPEC. How an event  *)
 (* reaches a model is not here: the consumer is a port.                    *)
@@ -25,7 +27,7 @@ CONSTANTS
   Bugs         \* deliberate faults of a negative control; {} is the design
 
 BugNames == {"cursor-first", "no-dedup", "silent-gap", "keep-stream", "reopen-withdrawn",
-             "reopen-ended", "drop-ended"}
+             "reopen-ended", "drop-ended", "end-any"}
 ASSUME Bugs \subseteq BugNames
 
 VARIABLES
@@ -45,10 +47,12 @@ VARIABLES
   crashes,
   usable,      \* the tenant holds the endpoint and it is enabled
   withdrawn,   \* volatile: the gate judged it withdrawn while this subscription was received
-  owed         \* volatile: the peer ended it and the storage has not taken the end yet
+  owed,        \* volatile: an end the storage has not taken yet: "none", "this" registration's,
+               \* or a "gone" one's, removed by another process meanwhile
+  ruled        \* ghost: the peer or the gate ended the registration that stands now
 
 vars == <<upstream, base, sub, subscribers, start, cursor, copies, pending, gaps, consumer,
-          stream, half, reported, crashes, usable, withdrawn, owed>>
+          stream, half, reported, crashes, usable, withdrawn, owed, ruled>>
 
 Ids == 1..MaxEvents
 
@@ -56,25 +60,26 @@ Init ==
   /\ upstream = 0 /\ base = 0 /\ sub = "none" /\ subscribers = 0 /\ start = 0 /\ cursor = 0
   /\ copies = [i \in Ids |-> 0] /\ pending = {} /\ gaps = {} /\ consumer = {}
   /\ stream = "closed" /\ half = 0 /\ reported = {} /\ crashes = 0
-  /\ usable = TRUE /\ withdrawn = FALSE /\ owed = FALSE
+  /\ usable = TRUE /\ withdrawn = FALSE /\ owed = "none"
+  /\ ruled = FALSE
 
 Produce ==
   /\ upstream < MaxEvents /\ upstream' = upstream + 1
   /\ UNCHANGED <<base, sub, subscribers, start, cursor, copies, pending, gaps, consumer,
-                 stream, half, reported, crashes, usable, withdrawn, owed>>
+                 stream, half, reported, crashes, usable, withdrawn, owed, ruled>>
 
 \* The peer forgets its oldest events.
 Forget ==
   /\ base < upstream /\ base' \in (base + 1)..upstream
   /\ UNCHANGED <<upstream, sub, subscribers, start, cursor, copies, pending, gaps, consumer,
-                 stream, half, reported, crashes, usable, withdrawn, owed>>
+                 stream, half, reported, crashes, usable, withdrawn, owed, ruled>>
 
 \* A subscriber comes. The first one makes the subscription; it starts from now.
 Subscribe ==
   /\ subscribers < MaxSubs /\ subscribers' = subscribers + 1
   /\ IF sub = "none"
-     THEN sub' = "receiving" /\ start' = upstream /\ cursor' = upstream
-     ELSE UNCHANGED <<sub, start, cursor>>
+     THEN sub' = "receiving" /\ start' = upstream /\ cursor' = upstream /\ ruled' = FALSE
+     ELSE UNCHANGED <<sub, start, cursor, ruled>>
   /\ UNCHANGED <<upstream, base, copies, pending, gaps, consumer, stream, half, reported,
                  crashes, usable, withdrawn, owed>>
 
@@ -83,18 +88,26 @@ Unsubscribe ==
   /\ subscribers > 0 /\ subscribers' = subscribers - 1
   /\ IF subscribers = 1
      THEN /\ sub' = "none" /\ pending' = {} /\ half' = 0 /\ withdrawn' = FALSE
-          /\ owed' = FALSE
+          /\ owed' = "none" /\ UNCHANGED ruled
           /\ stream' = IF "keep-stream" \in Bugs THEN stream ELSE "closed"
-     ELSE UNCHANGED <<sub, pending, half, stream, withdrawn, owed>>
+     ELSE UNCHANGED <<sub, pending, half, stream, withdrawn, owed, ruled>>
   /\ UNCHANGED <<upstream, base, start, cursor, copies, gaps, consumer, reported, crashes,
                  usable>>
+
+\* The last subscriber goes in another process: the receiving one is not told, and goes on
+\* owing the end of a registration that is gone.
+UnsubscribeElsewhere ==
+  /\ subscribers = 1 /\ owed = "this" /\ ~withdrawn
+  /\ subscribers' = 0 /\ sub' = "none" /\ pending' = {} /\ owed' = "gone"
+  /\ UNCHANGED <<upstream, base, start, cursor, copies, gaps, consumer, stream, half, reported,
+                 crashes, usable, withdrawn, ruled>>
 
 \* The stream opens with the stored position. A position the peer cannot serve is a gap:
 \* the skipped events are recorded and reported in the commit that moves the position.
 Open ==
   /\ sub = "receiving" /\ stream = "closed" /\ half = 0 /\ usable
   /\ "reopen-withdrawn" \in Bugs \/ ~withdrawn
-  /\ "reopen-ended" \in Bugs \/ ~owed
+  /\ "reopen-ended" \in Bugs \/ owed = "none"
   /\ stream' = "open"
   /\ IF cursor < base
      THEN /\ cursor' = base
@@ -104,7 +117,7 @@ Open ==
                   /\ reported' = reported \cup {"gap"}
      ELSE UNCHANGED <<cursor, gaps, reported>>
   /\ UNCHANGED <<upstream, base, sub, subscribers, start, copies, pending, consumer, half,
-                 crashes, usable, withdrawn, owed>>
+                 crashes, usable, withdrawn, owed, ruled>>
 
 \* The next event arrives. Storing it and moving the position are one commit.
 Receive ==
@@ -116,7 +129,7 @@ Receive ==
      ELSE /\ cursor' = id /\ copies' = [copies EXCEPT ![id] = @ + 1]
           /\ pending' = pending \cup {id} /\ UNCHANGED half
   /\ UNCHANGED <<upstream, base, sub, subscribers, start, gaps, consumer, stream, reported,
-                 crashes, usable, withdrawn, owed>>
+                 crashes, usable, withdrawn, owed, ruled>>
 
 \* The second half of the faulty write.
 StoreLate ==
@@ -124,7 +137,7 @@ StoreLate ==
   /\ copies' = [copies EXCEPT ![half] = @ + 1] /\ pending' = pending \cup {half}
   /\ half' = 0
   /\ UNCHANGED <<upstream, base, sub, subscribers, start, cursor, gaps, consumer, stream,
-                 reported, crashes, usable, withdrawn, owed>>
+                 reported, crashes, usable, withdrawn, owed, ruled>>
 
 \* The peer hands over an event it already handed over. It is stored once.
 Again ==
@@ -135,7 +148,7 @@ Again ==
           THEN copies' = [copies EXCEPT ![id] = @ + 1] /\ pending' = pending \cup {id}
           ELSE UNCHANGED <<copies, pending>>
   /\ UNCHANGED <<upstream, base, sub, subscribers, start, cursor, gaps, consumer, stream,
-                 half, reported, crashes, usable, withdrawn, owed>>
+                 half, reported, crashes, usable, withdrawn, owed, ruled>>
 
 \* The consumer takes a stored event; it tells events apart by their id.
 Deliver ==
@@ -143,49 +156,53 @@ Deliver ==
        /\ consumer' = consumer \cup {id}
        /\ pending' \in {pending, pending \ {id}}   \* the mark may be lost with the process
   /\ UNCHANGED <<upstream, base, sub, subscribers, start, cursor, copies, gaps, stream, half,
-                 reported, crashes, usable, withdrawn, owed>>
+                 reported, crashes, usable, withdrawn, owed, ruled>>
 
 Break ==
   /\ stream = "open" /\ stream' = "closed"
   /\ UNCHANGED <<upstream, base, sub, subscribers, start, cursor, copies, pending, gaps,
-                 consumer, half, reported, crashes, usable, withdrawn, owed>>
+                 consumer, half, reported, crashes, usable, withdrawn, owed, ruled>>
 
 ConnectionLost ==
   /\ sub = "receiving" /\ sub' = "waiting" /\ stream' = "closed"
   /\ UNCHANGED <<upstream, base, subscribers, start, cursor, copies, pending, gaps, consumer,
-                 half, reported, crashes, usable, withdrawn, owed>>
+                 half, reported, crashes, usable, withdrawn, owed, ruled>>
 
 ConnectionBack ==
   /\ sub = "waiting" /\ sub' = "receiving"
   /\ UNCHANGED <<upstream, base, subscribers, start, cursor, copies, pending, gaps, consumer,
-                 stream, half, reported, crashes, usable, withdrawn, owed>>
+                 stream, half, reported, crashes, usable, withdrawn, owed, ruled>>
 
 \* The peer ends the subscription. It is a ruling: omne does not subscribe again by itself.
 Terminate ==
-  /\ sub = "receiving" /\ ~owed /\ stream' = "closed" /\ owed' = TRUE
+  /\ sub = "receiving" /\ owed = "none" /\ stream' = "closed" /\ owed' = "this" /\ ruled' = TRUE
   /\ UNCHANGED <<upstream, base, sub, subscribers, start, cursor, copies, pending, gaps,
                  consumer, half, reported, crashes, usable, withdrawn>>
 
-\* The storage takes the end the peer gave, now or after it refused it some times. The faulty
-\* receiver does not write it again.
+\* The storage takes the end the peer gave, now or after it refused it some times. It judges in
+\* the same commit whether the registration the end names still stands; of one that is gone
+\* nothing is written. Two faults: not to write it again, and to end whatever stands.
 EndOwed ==
   /\ "drop-ended" \notin Bugs
-  /\ owed /\ owed' = FALSE
-  /\ sub' = "terminated" /\ stream' = "closed" /\ withdrawn' = FALSE
-  /\ reported' = reported \cup {"terminated"}
+  /\ owed # "none" /\ owed' = "none"
+  /\ IF owed = "this" \/ ("end-any" \in Bugs /\ sub # "none")
+     THEN /\ sub' = "terminated" /\ stream' = "closed" /\ withdrawn' = FALSE
+          /\ reported' = reported \cup {"terminated"}
+     ELSE UNCHANGED <<sub, stream, withdrawn, reported>>
   /\ UNCHANGED <<upstream, base, subscribers, start, cursor, copies, pending, gaps, consumer,
-                 half, crashes, usable>>
+                 half, crashes, usable, ruled>>
 
 \* The tenant withdraws the endpoint, or gives it back. Nobody is told by that alone.
 Toggle ==
   /\ usable' = ~usable
   /\ UNCHANGED <<upstream, base, sub, subscribers, start, cursor, copies, pending, gaps,
-                 consumer, stream, half, reported, crashes, withdrawn, owed>>
+                 consumer, stream, half, reported, crashes, withdrawn, owed, ruled>>
 
 \* The gate judges a withdrawn endpoint: before an event is kept, before the stream opens
 \* again, or for anyone who asks. The connection closes and the receiver is told why.
 Judge ==
   /\ ~usable /\ sub \in {"receiving", "waiting"} /\ stream' = "closed" /\ withdrawn' = TRUE
+  /\ ruled' = TRUE
   /\ UNCHANGED <<upstream, base, sub, subscribers, start, cursor, copies, pending, gaps,
                  consumer, half, reported, crashes, usable, owed>>
 
@@ -193,28 +210,29 @@ Judge ==
 \* instead, and ends only when it is still withdrawn.
 EndWithdrawn ==
   /\ withdrawn /\ ("reopen-withdrawn" \in Bugs => ~usable)
-  /\ sub' = "terminated" /\ stream' = "closed" /\ withdrawn' = FALSE /\ owed' = FALSE
+  /\ sub' = "terminated" /\ stream' = "closed" /\ withdrawn' = FALSE /\ owed' = "none"
   /\ reported' = reported \cup {"terminated"}
   /\ UNCHANGED <<upstream, base, subscribers, start, cursor, copies, pending, gaps, consumer,
-                 half, crashes, usable>>
+                 half, crashes, usable, ruled>>
 
 Crash ==
   /\ crashes < Crashes /\ crashes' = crashes + 1
   /\ stream' = IF "keep-stream" \in Bugs THEN stream ELSE "closed"
-  /\ half' = 0 /\ withdrawn' = FALSE /\ owed' = FALSE
+  /\ half' = 0 /\ withdrawn' = FALSE /\ owed' = "none"
   /\ UNCHANGED <<upstream, base, sub, subscribers, start, cursor, copies, pending, gaps,
-                 consumer, reported, usable>>
+                 consumer, reported, usable, ruled>>
 
 Next == Produce \/ Forget \/ Subscribe \/ Unsubscribe \/ Open \/ Receive \/ StoreLate \/ Again
         \/ Deliver \/ Break \/ ConnectionLost \/ ConnectionBack \/ Terminate \/ Crash
-        \/ Toggle \/ Judge \/ EndWithdrawn \/ EndOwed
+        \/ Toggle \/ Judge \/ EndWithdrawn \/ EndOwed \/ UnsubscribeElsewhere
 
 Spec == Init /\ [][Next]_vars
 FairSpec == Spec /\ WF_vars(EndWithdrawn) /\ WF_vars(EndOwed)
 
 TypeOK ==
   /\ sub \in {"none", "receiving", "waiting", "terminated"}
-  /\ usable \in BOOLEAN /\ withdrawn \in BOOLEAN /\ owed \in BOOLEAN
+  /\ usable \in BOOLEAN /\ withdrawn \in BOOLEAN 
+  /\ owed \in {"none", "this", "gone"} /\ ruled \in BOOLEAN
   /\ stream \in {"closed", "open"} /\ cursor \in 0..MaxEvents /\ subscribers \in 0..MaxSubs
 
 \* I12 and I14: an event the position has passed is stored or recorded as a gap. A write
@@ -235,10 +253,12 @@ P_WithdrawnIsTerminated ==
 \* Under weak fairness of the write, it does go.
 P_WithdrawnEnds == withdrawn ~> ~withdrawn
 \* The same for an end the peer gave: nothing more is asked of the peer, and it is recorded.
-P_EndedTakesNoMore == owed => stream = "closed"
+P_EndedTakesNoMore == owed # "none" => stream = "closed"
 P_EndedIsTerminated ==
-  [][owed /\ ~owed' => sub' \in {"terminated", "none"} \/ crashes' # crashes]_vars
-P_EndedIsRecorded == owed ~> ~owed
+  [][owed = "this" /\ owed' = "none" => sub' \in {"terminated", "none"} \/ crashes' # crashes]_vars
+P_EndedIsRecorded == owed # "none" ~> owed = "none"
+\* What is terminated was ended itself: an end that came late does not fall on another.
+P_OnlyRuledIsTerminated == sub = "terminated" => ruled
 P_ConsumerTookStored == \A id \in consumer : copies[id] > 0
 P_TerminatedIsReported == sub = "terminated" => "terminated" \in reported
 \* The position only moves forward while the subscription lives.

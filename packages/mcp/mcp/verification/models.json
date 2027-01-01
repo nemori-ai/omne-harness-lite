@@ -300,6 +300,12 @@
       "model": "models/Events.tla",
       "config": "models/events-bad-drop-ended.cfg",
       "expected": "temporal"
+    },
+    {
+      "name": "events-bad-end-any",
+      "model": "models/Events.tla",
+      "config": "models/events-bad-end-any.cfg",
+      "expected": "P_OnlyRuledIsTerminated"
     }
   ]
 }

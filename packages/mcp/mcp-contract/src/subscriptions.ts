@@ -27,6 +27,8 @@ export type SubscriptionRow = Readonly<{
   subscribers: readonly string[]
   revision: number
   delivered: number
+  /** Which registration under this key it is: given when it is made, kept by every write; absent on a row made before there was one. */
+  registration?: string
 }>
 
 export type Occurrence = Readonly<{
@@ -77,8 +79,10 @@ export interface EventRecords {
     after: number,
     limit: number,
   ): Promise<Outcome<readonly StoredOccurrence[], 'unavailable'>>
+  /** Ends this registration only: `absent` when it is gone, also when another was made under its key since. */
   end(
     key: SubscriptionKey,
+    registration: string | undefined,
     reason: TerminationReason,
     at: string,
   ): Promise<Outcome<'ended' | 'absent', 'unavailable' | 'unknown'>>

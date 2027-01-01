@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import type { EventConsumer, SubscriptionKey } from '@omne-harness/mcp-contract/provider'
-import { createMemoryEventRecords, jsonOf, millisOf } from '@omne-harness/mcp-contract/testing'
+import type { EventCatalogRecord } from '@omne-harness/mcp-contract'
+import type {
+  EventConsumer,
+  SubscriptionKey,
+  SubscriptionRow,
+} from '@omne-harness/mcp-contract/provider'
+import {
+  createMemoryCatalogStore,
+  createMemoryEventRecords,
+  jsonOf,
+  millisOf,
+} from '@omne-harness/mcp-contract/testing'
 import { alice, home } from './doubles/identities.ts'
 import { desk, eventOf, eventWorld, offering, settle, typeOf } from './doubles/events.ts'
 import type { Step } from './doubles/scripted-transport.ts'
@@ -612,6 +622,117 @@ describe('missed events, ends and the last subscriber (C304, C305)', () => {
     },
   )
 
+  const PEER_ENDS = { kind: 'terminated', code: ENDED, data: null } as const
+  /** One storage that refuses every end until it is back. */
+  function refusingEnds() {
+    const records = createMemoryEventRecords()
+    let away = true
+    let asked = 0
+    return {
+      records: {
+        ...records,
+        end: async (...given: Parameters<typeof records.end>) => {
+          asked += 1
+          return away ? { failure: 'unavailable' as const } : records.end(...given)
+        },
+      },
+      back: () => void (away = false),
+      asked: () => asked,
+    }
+  }
+
+  it('an end owed to a registration that is gone is not put on the one made since by another process', async () => {
+    const shared = refusingEnds()
+    const eventStore = createMemoryCatalogStore<EventCatalogRecord>()
+    const told: unknown[] = []
+    const process = (receives: boolean) => {
+      const made = eventWorld({
+        script: [...listed(typeOf('incident.created')), ...listed(typeOf('incident.created'))],
+        records: shared.records,
+        eventStore,
+        consumer: {
+          deliver: async () => 'accepted',
+          report: async (_ref, notice) => {
+            told.push(notice)
+            return 'accepted'
+          },
+          receives: async () => receives,
+        },
+      })
+      opened.push(made)
+      return made
+    }
+    const receiver = process(true)
+    const other = process(false)
+    await receiver.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    const go = receiver.holdPauses()
+    receiver.streams[0]?.send(PEER_ENDS)
+    await settle()
+    await other.services.subscriptions.unsubscribe(alice, desk, created)
+    await other.services.subscriptions.subscribe(alice, desk, created)
+    shared.back()
+    go()
+    for (let turn = 0; turn < 4; turn += 1) await settle()
+    expect(shared.asked()).toBe(2)
+    expect(await rowOf(receiver)).toMatchObject({ state: 'receiving', reason: null })
+    expect(told).toEqual([])
+    // Nothing is left of the old one in the receiving process: its next look takes the new one up.
+    await readAgain(receiver)
+    await settle()
+    expect(receiver.streams).toHaveLength(2)
+  })
+
+  it('an end still goes to its registration when another subscriber joined meanwhile', async () => {
+    const shared = refusingEnds()
+    const made = eventWorld({ script: listed(typeOf('incident.created')), records: shared.records })
+    opened.push(made)
+    await made.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    const go = made.holdPauses()
+    made.streams[0]?.send(PEER_ENDS)
+    await settle()
+    await made.services.subscriptions.subscribe(alice, desk, { ...created, subscriber: 'notice' })
+    shared.back()
+    go()
+    for (let turn = 0; turn < 4; turn += 1) await settle()
+    expect(await rowOf(made)).toMatchObject({ state: 'terminated', reason: 'refused' })
+  })
+
+  it('an end is not asked for again once the subscription is left here, and the one made since is received', async () => {
+    const shared = refusingEnds()
+    const made = eventWorld({ script: listed(typeOf('incident.created')), records: shared.records })
+    opened.push(made)
+    await made.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    const go = made.holdPauses()
+    made.streams[0]?.send(PEER_ENDS)
+    await settle()
+    await made.services.subscriptions.unsubscribe(alice, desk, created)
+    await made.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    shared.back()
+    go()
+    for (let turn = 0; turn < 4; turn += 1) await settle()
+    expect(shared.asked()).toBe(1)
+    expect(await rowOf(made)).toMatchObject({ state: 'receiving', reason: null })
+    expect(made.streams).toHaveLength(2)
+  })
+
+  it('rests no longer than the bound between the tries of an end', async () => {
+    const shared = refusingEnds()
+    const made = eventWorld({ script: listed(typeOf('incident.created')), records: shared.records })
+    opened.push(made)
+    await made.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    made.streams[0]?.send(PEER_ENDS)
+    for (let turn = 0; turn < 12; turn += 1) await settle()
+    expect(made.pauses.length).toBeGreaterThan(6)
+    expect(made.pauses.slice(0, 6)).toEqual([250, 500, 1000, 2000, 4000, 4000])
+    expect(Math.max(...made.pauses)).toBe(4000)
+    shared.back()
+  })
+
   it('an end owed to the record goes with the last subscriber', async () => {
     const records = createMemoryEventRecords()
     let away = true
@@ -944,7 +1065,8 @@ describe('two processes over one storage: a tenant’s events are received by th
     here.streams[0]?.send({ kind: 'event', event: eventOf('a'), cursor: 'c1' })
     await settle()
     expect(heard.here).toEqual(['a'])
-    await here.records.end(KEY, 'refused', '2026-01-01T00:00:00.000Z')
+    const { registration } = (await rowOf(here)) as SubscriptionRow
+    await here.records.end(KEY, registration, 'refused', '2026-01-01T00:00:00.000Z')
     await elsewhere.services.subscriptions.list(alice, desk)
     await settle()
     expect(heard.elsewhere).toEqual([])

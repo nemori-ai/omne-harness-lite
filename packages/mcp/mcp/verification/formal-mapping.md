@@ -116,7 +116,7 @@
 | MC-28 | `Continuation`：`P_RowBeforePark`、`P_RowMatchesWait` | `mcp` 的任务看守：交出与任务行的转移同一次提交 |
 | MC-29 | `Continuation`：`I6_CompleteIsTrue` | 任务结局到调用结局的映射 |
 | MC-36 | `Events`：`I12_NothingLostSilently`、`I13_StoredOnce`、`P_PositionForward` | `mcp` 的事件接收：落盘与位置前进同一次提交 |
-| MC-37 | `Events`：`I14_GapIsReported`、`P_TerminatedIsReported`、`P_EndedTakesNoMore`、`P_EndedIsTerminated`、`P_EndedIsRecorded` | 缺口与终止的记录与报告；对端给的终止没记成就留着再记，其间不向对端再要 |
+| MC-37 | `Events`：`I14_GapIsReported`、`P_TerminatedIsReported`、`P_EndedTakesNoMore`、`P_EndedIsTerminated`、`P_EndedIsRecorded`、`P_OnlyRuledIsTerminated` | 缺口与终止的记录与报告；对端给的终止没记成就留着再记，其间不向对端再要；记的时候在同一次提交里核它是不是被终止的那一次登记 |
 | MC-38 | `Events`：`I16_NoSubscriberNoStream`、`P_StreamOnlyWhenReceiving` | 订阅者的增减与流的开关 |
 | MC-44 | `Events`：`P_WithdrawnTakesNoMore`、`P_WithdrawnIsTerminated`、`P_WithdrawnEnds` | 准入判出撤下时告诉收着的订阅，断流之后不歇就终止 |
 
@@ -134,7 +134,8 @@
 | `Open` | 带着位置开流；对端服务不了这个位置时记缺口并跳过 |
 | `Receive`、`Again` | 收到下一条事件；对端重复交来的不再落盘 |
 | `Deliver` | 消费者收下一条已落盘的事件 |
-| `Terminate`、`EndOwed` | 对端终止：流收掉，欠一条记录；存储接下这条记录 |
+| `Terminate`、`EndOwed` | 对端终止：流收掉，欠一条记录；存储接下这条记录，登记已经换过就什么都不写 |
+| `UnsubscribeElsewhere` | 收着的进程还欠着这条终止时，最后一个订阅者在别的进程里走了；之后的 `Subscribe` 是新的一次登记 |
 | `ConnectionLost`、`ConnectionBack`、`Break` | 连接丢了与回来；流断了 |
 | `Toggle` | 租户停用接入点，或重新启用；这一步本身没有谁知道 |
 | `Judge`、`EndWithdrawn` | 准入判出接入点被撤：关连接，告诉收着的订阅；订阅写下终止 |
@@ -154,6 +155,7 @@
 | `reopen-withdrawn` | 流因撤下而断，歇过之后重新问接入点，这时又能用了就接着收 | `P_WithdrawnTakesNoMore` |
 | `reopen-ended` | 对端终止而存储没接下，就向对端重新要 | `P_EndedTakesNoMore` |
 | `drop-ended` | 对端终止而存储没接下，就停下不再记 | `P_EndedIsRecorded`（活性） |
+| `end-any` | 记终止时不认是哪一次登记 | `P_OnlyRuledIsTerminated` |
 
 ### 配置的预期
 
