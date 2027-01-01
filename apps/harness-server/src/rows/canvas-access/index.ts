@@ -8,6 +8,7 @@ import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
+import { HEEDED } from '../work-unit/heeded.ts'
 
 /** A login that acts for a tenant is the person the tenant is: the context carries no tool call. */
 function principalsOf(ctx: Context): CanvasPrincipals {
@@ -28,7 +29,7 @@ function principalsOf(ctx: Context): CanvasPrincipals {
 export function canvasChangesOf(ctx: Context): CanvasChanges | undefined {
   const feed = ctx.get(canvasChangesKey)
   if (feed === undefined) return undefined
-  const elsewhere = elsewhereOf(ctx)
+  const elsewhere = elsewhereOf(ctx, { participants: HEEDED.CANVASES })
   return {
     subscribe: (tenant, listener) =>
       bothEnded(

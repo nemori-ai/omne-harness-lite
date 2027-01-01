@@ -29,10 +29,11 @@ import {
 import {
   agentDefinitionCatalogKey,
   type AgentDefinitionCatalog,
+  type DefinitionReferences,
 } from '../agent-adoptions/definition-catalog.ts'
 import { residentToolsProblem } from '../adoption-sources/residents.ts'
 import { HELD_DEFINITION_OWNER } from '../agent-adoptions/held-definitions.ts'
-import { TOOL_CATEGORY } from '../agent-adoptions/entry.ts'
+import { residentReferencesOf, TOOL_CATEGORY } from '../agent-adoptions/entry.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { attendanceOf, listedWorkOf } from '../../entry/listed-work.ts'
 import { jsonOf, standingKept } from './loop-shapes.ts'
@@ -113,19 +114,29 @@ export function agentDefinitionsOf(
   }
 }
 
-/** The definitions the tenant sees that no session can be made with now, each with why: a resident tool nothing claims. */
-async function unstartableOf(ctx: Context, tenant: TenantId): Promise<ReadonlyMap<string, string>> {
-  const named = await ctx.get(agentDefinitionCatalogKey)?.definitionReferences(tenant)
+/** Those of these definitions that no session can be made with now, each with why: a resident tool nothing claims. */
+export async function unstartableAmong(
+  ctx: Context,
+  tenant: TenantId,
+  definitions: readonly DefinitionReferences[],
+): Promise<ReadonlyMap<string, string>> {
   const why = new Map<string, string>()
-  for (const { name, references } of named ?? []) {
-    const tools = references
-      .filter(each => each.resident === true && each.capability.category === TOOL_CATEGORY)
-      .map(each => each.capability.name)
+  for (const { name, references } of definitions) {
+    const tools = residentReferencesOf(references)
+      .filter(({ category, spare }) => category === TOOL_CATEGORY && spare !== true)
+      .map(({ name }) => name)
     const problem = await residentToolsProblem(ctx, tenant, tools)
     if (problem !== undefined) why.set(name, problem)
   }
   return why
 }
+
+const unstartableOf = async (ctx: Context, tenant: TenantId) =>
+  unstartableAmong(
+    ctx,
+    tenant,
+    (await ctx.get(agentDefinitionCatalogKey)?.definitionReferences(tenant)) ?? [],
+  )
 
 const STANDING_KINDS = ['run.terminal', 'history.annotated']
 const STANDING_PAGE_BYTES = 262_144

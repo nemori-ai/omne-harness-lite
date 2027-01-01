@@ -124,6 +124,8 @@ describe('what the release brings is on the points of the categories', () => {
             'general-purpose',
             'research-designer',
             'research-reader',
+            'work',
+            'work-hand',
           ]),
         )
         expect(official('skill').sort()).toEqual(
@@ -147,6 +149,7 @@ describe('what the release brings is on the points of the categories', () => {
             'skin-authoring',
             'watch-and-report',
             'widget-authoring',
+            'work-setup',
           ]),
         )
         const tools = official('tool')

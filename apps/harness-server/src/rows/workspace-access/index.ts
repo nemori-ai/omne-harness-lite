@@ -27,6 +27,7 @@ import { memberActingOfCall } from '../server-entry/identity.ts'
 import { sessionListChangesKey } from '../session-list-changes.ts'
 import { sessionCopiesKey } from '../workspace-copies/service.ts'
 import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
+import { HEEDED } from '../work-unit/heeded.ts'
 
 function principalsOf(ctx: Context): WorkspacePrincipals {
   const actForMember = memberActingOfCall(ctx)
@@ -46,8 +47,10 @@ function copiesOf(ctx: Context): WorkspaceCopyFaces | null {
 
 /** Another process names no workspace of its commits, so whoever listens reads again after each. A copy is told of with the session that works in it, so what is told of a session as it is listed tells of its copy as well. */
 export function workspaceCopyChangesOf(ctx: Context): WorkspaceCopyChanges {
-  const elsewhere = heardOnce(told => elsewhereOf(ctx, workspaceStorageDomain)(told))
-  const sessionsElsewhere = heardOnce(told => elsewhereOf(ctx)(told))
+  const elsewhere = heardOnce(told => elsewhereOf(ctx, { domain: workspaceStorageDomain })(told))
+  const sessionsElsewhere = heardOnce(told =>
+    elsewhereOf(ctx, { participants: HEEDED.SESSIONS })(told),
+  )
   return (tenant, workspace, listener) => {
     const news = ctx.get(workspaceCopiesKey, false)?.news
     const text = tenantCodec.encode(tenant)
@@ -120,7 +123,7 @@ function heardOnce(open: Telling): Telling {
 /** What this process is told of an instance. A commit of another process to the facts of workspaces names neither
  *  tenant nor instance, so the record is read on from where this process has told of. */
 export function workspaceFileChangesOf(ctx: Context): WorkspaceFileChanges {
-  const elsewhere = heardOnce(told => elsewhereOf(ctx, workspaceStorageDomain)(told))
+  const elsewhere = heardOnce(told => elsewhereOf(ctx, { domain: workspaceStorageDomain })(told))
   return {
     subscribe({ tenant, instance }, listener) {
       const contents = ctx.get(workspaceContentsKey)

@@ -60,7 +60,6 @@ export type AdapterPorts = Readonly<{
   tenantText(ref: SubscriptionRef): string | null
   troubled(tenant: string): void
   now(): string
-  /** Calls back once at the moment or later; the answer cancels. */
   at(moment: string, run: () => void): () => void
   warn(line: string): void
 }>
@@ -72,6 +71,7 @@ type Unit = {
   state: SubscriptionState | null
   reason: string | null
   triedAt: number
+  misses: number
 }
 type Kind = {
   name: string
@@ -119,6 +119,7 @@ const newUnit = (args: JsonValue): Unit => ({
   state: null,
   reason: null,
   triedAt: 0,
+  misses: 0,
 })
 
 function argumentsOf(filter: Filter): readonly JsonValue[] {
@@ -258,9 +259,10 @@ async function settle(
   }
   if (step === 'unsubscribe') return
   unit.triedAt = Date.parse(w.ports.now())
+  unit.misses += 1
   const view = await w.ports.subscribe(tenant, ref, name, unit.arguments)
   if (view === 'failed') return void Object.assign(unit, { mine: false, state: null })
-  Object.assign(unit, { mine: true, state: view.state, reason: view.reason })
+  Object.assign(unit, { mine: true, state: view.state, reason: view.reason, misses: 0 })
   if (step === 'subscribe' && view.state === 'terminated' && cause !== 'quiet')
     await settle(w, tenant, [ref, name], unit, cause)
 }
@@ -287,6 +289,7 @@ async function settleKind(
     const cool = now - unit.triedAt < RETRY_MS
     Object.assign(unit, { wanted, state: view?.state ?? null, reason: view?.reason ?? null })
     const own: Cause = flipped ? 'demand' : cause !== 'quiet' && cool ? 'quiet' : cause
+    if (!flipped && now < (againAt(unit) ?? now)) continue
     await settle(w, tenant, [ref, kind.name], unit, own).catch(() => {
       w.ports.warn(
         `tenant ${tenant}: ${source} ${kind.name} ${key}: MCP threw; looked at again later`,
@@ -296,6 +299,16 @@ async function settleKind(
     else kind.units.delete(key)
   }
 }
+
+/** When what somebody wants and could not be subscribed is asked for again: not sooner, for a try that fails is itself told as a change of the endpoint. */
+const againAt = ({ wanted, misses, triedAt }: Unit): number | null =>
+  wanted && misses > 0 ? triedAt + Math.min(AGAIN_MS * 2 ** (misses - 1), RETRY_MS) : null
+
+const retryOf = (kind: Kind): string | null =>
+  [...kind.units.values()]
+    .flatMap(unit => againAt(unit) ?? [])
+    .map(at => new Date(at).toISOString())
+    .reduce<string | null>(sooner, null)
 
 function letGo(state: Tenant): void {
   for (const source of state.sources.values())
@@ -332,12 +345,14 @@ async function settleSource(
   const demand = await w.ports.demand(tenant, name, [...source.kinds.keys()])
   const views = await w.ports.subscriptions(tenant, source.ref)
   if (demand === 'unavailable' || views === 'unknown') return 'unread'
+  let changesAt: string | null = demand.changesAt
   for (const [type, kind] of source.kinds) {
     const wanted = argumentsWanted(type, demand)
     await settleKind(w, tenant, [name, source.ref, kind, views], wanted, cause)
     mark(w, tenant, [name, type, kind])
+    changesAt = sooner(changesAt, retryOf(kind))
   }
-  return { changesAt: demand.changesAt }
+  return { changesAt }
 }
 
 const sooner = (a: string | null, b: string | null): string | null =>

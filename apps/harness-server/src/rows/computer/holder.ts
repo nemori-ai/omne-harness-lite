@@ -24,6 +24,7 @@ import { packedBytes, unpackedBytes } from '../../bytes-across.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import {
   ABSENT,
+  createSlotWords,
   localityKey,
   matchAsked,
   type BodyHandle,
@@ -141,7 +142,6 @@ function holdHere(
 }
 
 const CHANGED_TOPIC = 'computer.changed'
-type Told = Readonly<{ slot: string; tenant: string }>
 /** Said to every process, for any of them may serve whoever looks on; a burst of changes is one. */
 function changesOf(tenants: () => Promise<string | undefined>) {
   const listening = new Map<string, Set<() => void>>()
@@ -172,23 +172,16 @@ function changesOf(tenants: () => Promise<string | undefined>) {
       })
     },
     over(locality: Locality) {
-      const body = locality.body<Told, true>(
-        CHANGED_TOPIC,
-        ({ slot }) => ({ kind: 'slot', slot }),
-        {
-          answer: async ({ tenant }) => (hear(tenant), true),
-          read: () => true,
-          drop: () => undefined,
-        },
-      )
-      const says = (tenant: string) => {
-        for (const slot of locality.slots())
-          if (slot !== locality.selfSlot()) void body.ask({ slot, tenant }).catch(() => undefined)
-      }
-      others = says
+      const words = createSlotWords<string>({
+        locality,
+        topic: CHANGED_TOPIC,
+        read: raw => (typeof raw === 'string' ? raw : undefined),
+        hear,
+      })
+      others = words.tell
       return () => {
-        if (others === says) others = undefined
-        body.withdraw()
+        if (others === words.tell) others = undefined
+        words.withdraw()
       }
     },
   }

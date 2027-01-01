@@ -5,18 +5,9 @@ import {
   type WorkspaceFileNews,
 } from '@omne-harness/workspace-contract'
 import { workspaceContentsKey } from '@omne-harness/workspace-cordis-contract/cordis'
-import { localityKey, type Locality } from '../../locality/index.ts'
+import { createSlotWords, localityKey, type Locality } from '../../locality/index.ts'
 
 export const FILE_NEWS_TOPIC = 'workspace.file-news'
-
-type Told = Readonly<{ slot: string; instance: InstanceId }>
-
-function toldOf(raw: unknown): Told | undefined {
-  if (typeof raw !== 'object' || raw === null) return undefined
-  const slot: unknown = Reflect.get(raw, 'slot')
-  const instance = instanceId(Reflect.get(raw, 'instance'))
-  return typeof slot === 'string' && instance !== null ? { slot, instance } : undefined
-}
 
 export type FileNewsCarrier = Readonly<{
   here(instance: InstanceId): void
@@ -30,24 +21,13 @@ export function carryFileNews(
   news: () => Pick<WorkspaceFileNews, 'tell'> | undefined,
 ): FileNewsCarrier & Readonly<{ withdraw(): void }> {
   const here = (instance: InstanceId): void => news()?.tell({ instance, change: null })
-  const body = locality.body<Told, true>(FILE_NEWS_TOPIC, ({ slot }) => ({ kind: 'slot', slot }), {
-    async answer({ instance }) {
-      here(instance)
-      return true
-    },
-    read: raw => (raw === true ? true : undefined),
-    unpackAsking: toldOf,
-    drop: () => undefined,
+  const words = createSlotWords<InstanceId>({
+    locality,
+    topic: FILE_NEWS_TOPIC,
+    read: raw => instanceId(raw) ?? undefined,
+    hear: here,
   })
-  return {
-    here,
-    elsewhere(instance) {
-      const own = locality.selfSlot()
-      for (const slot of locality.slots())
-        if (slot !== own) void body.ask({ slot, instance }).catch(() => undefined)
-    },
-    withdraw: () => body.withdraw(),
-  }
+  return { here, elsewhere: words.tell, withdraw: words.withdraw }
 }
 
 const carriers = new WeakMap<Context, FileNewsCarrier>()

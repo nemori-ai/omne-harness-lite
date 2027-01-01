@@ -148,6 +148,20 @@ function stateAmong(found: readonly Entry[]): ConnectionState {
   return state.kind === 'closed' ? { kind: 'none' } : state
 }
 
+type Building = Promise<Outcome<Ensured, EnsureFailure>>
+
+/** Tells once an attempt ended, however it did: whoever read the endpoint meanwhile read it as preparing. */
+function attempted(entry: Entry, build: () => Building, tell: () => void): Started {
+  const pending = build()
+  const done = () => {
+    if (entry.pending === pending) entry.pending = undefined
+    tell()
+  }
+  entry.pending = pending
+  void pending.then(done, done)
+  return { outcome: pending, joined: false }
+}
+
 export function createConnectionTable<P, S>(
   ports: McpPorts<P, S>,
   config: McpConfig<P>,
@@ -264,11 +278,10 @@ export function createConnectionTable<P, S>(
     if (shut || bound.aborted) return refused(CONNECTION_UNAVAILABLE)
     const read = await readAgain(admitted, access, bound)
     if (read !== 'current') return refused(read)
-    const { holding } = admitted.ref
     const ofOtherRevision = (entry: Entry) => entry.adoptionRevision !== admitted.revision
     for (;;) {
       if (shut || bound.aborted) return refused(CONNECTION_UNAVAILABLE)
-      const blocking = blockingOf(tenantText, holding, keyText, ofOtherRevision)
+      const blocking = blockingOf(tenantText, admitted.ref.holding, keyText, ofOtherRevision)
       if (blocking !== undefined) {
         const waited = blocking.owned
           ? await within(blocking.work, bound, scope)
@@ -282,13 +295,8 @@ export function createConnectionTable<P, S>(
       const entry = entryOf(existing, admitted, access, prepared, key, keyText)
       entries.set(keyText, entry)
       byView.set(entry.view, entry)
-      const pending = builder.build(entry, access, prepared)
-      const done = () => {
-        if (entry.pending === pending) entry.pending = undefined
-      }
-      entry.pending = pending
-      void pending.then(done, done)
-      return { outcome: pending, joined: false }
+      const build = () => builder.build(entry, access, prepared)
+      return attempted(entry, build, () => runtime.changed?.(access.tenant))
     }
   }
 

@@ -64,6 +64,7 @@ import { zoneOf } from './zone.ts'
 import {
   createStandingItemsReader,
   pullTroublesContribution,
+  standingElsewhere,
   standingContribution,
 } from './standing.ts'
 
@@ -207,6 +208,7 @@ export const notificationRow = defineRow({
       },
       outboundNotifierExemplar,
     ])
+    standingElsewhere(ctx)
     ctx.inject([runtimeContextTenantBlocksKey, notificationStandingKey], child => {
       const { blocked, pullTroubles } = child[notificationStandingKey]
       child[runtimeContextTenantBlocksKey].register(standingContribution(blocked))

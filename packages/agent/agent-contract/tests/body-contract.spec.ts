@@ -295,6 +295,22 @@ const rows: readonly Row[] = [
     rejected: 'invalid-resident',
   },
   {
+    label: 'optional is written, true and false',
+    content: {
+      name: 'a',
+      references: [
+        { ...ref('tool', 't', true), optional: true },
+        { ...ref('skill', 's'), optional: false },
+      ],
+      attributes: [],
+    },
+  },
+  {
+    label: 'optional is a string',
+    content: { name: 'a', references: [{ ...ref('tool', 't'), optional: 'yes' }], attributes: [] },
+    rejected: 'invalid-optional',
+  },
+  {
     label: 'attributes missing',
     content: { name: 'a', references: [] },
     rejected: 'unknown-attribute',
@@ -473,6 +489,7 @@ describe('judge agrees with judgeAgentDefinition', () => {
         'invalid-inherit',
         'invalid-instructions',
         'invalid-permission-bounds',
+        'invalid-optional',
         'invalid-resident',
         'invalid-summary',
         'invalid-type',

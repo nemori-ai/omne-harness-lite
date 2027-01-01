@@ -1,11 +1,12 @@
 import type { AssetStanding, ImpactLine, PlacedLine } from '@omne-harness/assets'
 import type { AgentDefinition } from './definition.ts'
 
-/** One capability a definition keeps resident, and whether it is there for this tenant now; null: that cannot be asked. Without a category it is a tool; without a point it is told on the tool point. */
+/** One capability a definition keeps resident, and whether it is there for this tenant now; null: that cannot be asked. Without a category it is a tool; without a point it is told on the tool point. A session is made without an `optional` one. */
 export type ResidentTool = Readonly<{
   name: string
   there: boolean | null
   category?: string
+  optional?: true
   /** Why it is not there, when that is known. */
   why?: string
   point?: string
@@ -40,10 +41,12 @@ const nounOf = (category: string) => NOUNS[category] ?? category
 const article = (noun: string) => (/^[aeiou]/u.test(noun) || noun.startsWith('mcp') ? 'an' : 'a')
 
 const categoryOf = (resident: ResidentTool) => resident.category ?? TOOL
+const isNeeded = (resident: ResidentTool) =>
+  categoryOf(resident) === TOOL && resident.optional !== true
 
 function missing(resident: ResidentTool): string {
   const what = `its resident ${nounOf(categoryOf(resident))} ${resident.name} is not there now`
-  return categoryOf(resident) === TOOL
+  return isNeeded(resident)
     ? `${what}: a session with it cannot start until it is`
     : `${what}${resident.why === undefined ? '' : ` (${resident.why})`}: a session with it starts without it`
 }
@@ -131,9 +134,7 @@ export function definitionPlaces(
           : `${article(noun)} ${noun} this definition keeps resident`,
     }
   })
-  const stopped = facts.residents.some(
-    resident => categoryOf(resident) === TOOL && resident.there === false,
-  )
+  const stopped = facts.residents.some(resident => isNeeded(resident) && resident.there === false)
   return {
     places: [
       stopped

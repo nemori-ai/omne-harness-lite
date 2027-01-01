@@ -40,6 +40,8 @@ export type AdoptionPlannerOptions<P> = Readonly<{
   definitionFor(capability: string): AdoptionDefinition | undefined
   /** The authority a recorded version would load under, when one can be named for it. */
   authorityOf(key: ToolBindingKey): ToolAuthority | undefined
+  /** Whether the plan goes on without a capability that cannot be planned for the first time now. */
+  goesWithout?(capability: string): boolean
 }>
 type ToolMaterial = Pick<ResidentAdoption, 'residents' | 'keys'>
 type Answer = Outcome<
@@ -211,21 +213,20 @@ export function createAdoptionPlanner<P>(options: AdoptionPlannerOptions<P>) {
     for (const capability of wanted) {
       const previous = recorded.find(item => item.capability === capability)
       const definition = options.definitionFor(capability)
-      let entries = table.filter(entry => entry.key.asset.name === capability)
+      const entries = table.filter(entry => entry.key.asset.name === capability)
       let live = entries.filter(entry => entry.state === 'live')
-      if (previous === undefined && live.length > 1) return unavailable()
       if (previous === undefined && live.length === 0) {
-        const loaded = await loadInitial(access, capability, definition)
-        if (loaded === undefined) return unavailable()
-        table = loaded
-        entries = table.filter(entry => entry.key.asset.name === capability)
-        live = entries.filter(entry => entry.state === 'live')
+        table = (await loadInitial(access, capability, definition)) ?? table
+        live = table.filter(entry => entry.key.asset.name === capability && entry.state === 'live')
       }
       const planned =
         previous === undefined
           ? planInitial(capability, live, definition)
           : await planRecorded(access, previous, entries, live, winnerOf(live, definition), reload)
-      if (planned === undefined) return unavailable()
+      if (planned === undefined) {
+        if (previous === undefined && options.goesWithout?.(capability) === true) continue
+        return unavailable()
+      }
       if ('verdict' in planned)
         return succeed({ material: { residents, keys }, verdict: planned.verdict })
       residents.push(...planned.material.residents)

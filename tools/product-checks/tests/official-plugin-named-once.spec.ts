@@ -82,6 +82,25 @@ describe('official-plugin-named-once (PL-I62)', () => {
   })
 })
 
+it('takes a name of two or three letters as a word of its own: words that begin with it are other words', () => {
+  const plugin = file('packages/im/im-plugin/src/cordis.ts', "officialPlugin({ name: 'im' })")
+  const found = (line: string) =>
+    officialPluginNamedOnce.check([plugin, file(`${APP}/a.ts`, line)]).length
+  const others = [
+    'const image = importMeta.immutable',
+    "const says = 'imported'",
+    'const claim = 1',
+  ]
+  expect(others.map(found)).toEqual([0, 0, 0])
+  const names = [
+    'const im = 1',
+    'const imHolder = 1',
+    "const row = 'im-access'",
+    'const allIms = 1',
+  ]
+  expect(names.map(found)).toEqual([1, 1, 1, 1])
+})
+
 describe('what brings an official Plugin, and what is its own', () => {
   const messages = (plugin: SourceFile, path: string, text: string) =>
     officialPluginNamedOnce.check([plugin, file(path, text)]).map(({ message }) => message)
@@ -148,6 +167,23 @@ describe('what brings an official Plugin, and what is its own', () => {
     const plugin = file('packages/agents/coding-plugin/src/cordis.ts', definition('coding'))
     expect(messages(plugin, `${APP}/a.ts`, line)).toHaveLength(found)
   })
+})
+
+describe('a Plugin called by a word that the source uses for something else', () => {
+  const plugin = file(
+    'packages/official-plugins/work-plugin/src/cordis.ts',
+    "officialPlugin({ name: 'work' })",
+  )
+  const found = (text: string) =>
+    officialPluginNamedOnce.check([plugin, ...goals, file(`${APP}/a.ts`, text)]).length
+
+  it('is told by an import of its packages, and not by the word', () => {
+    expect(found("const kind = 'work'\nconst workHolder = workspaces")).toBe(0)
+    expect(found("import '@omne-harness/work-plugin/cordis'")).toBe(1)
+  })
+
+  it('takes nothing from the check of the others', () =>
+    expect(found("const row = 'goal'")).toBe(1))
 })
 
 describe('the dependency rule one-place-lists-official-plugins', () => {

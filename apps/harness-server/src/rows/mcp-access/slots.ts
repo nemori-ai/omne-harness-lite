@@ -1,7 +1,9 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity/cordis'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import type { McpFaces } from '@omne-harness/mcp-access'
-import type { ConnectionState, EndpointRef } from '@omne-harness/mcp-contract'
+import type { ChangeAbout, ConnectionState, EndpointRef } from '@omne-harness/mcp-contract'
+import { mcpEndpointStatusKey } from '@omne-harness/mcp-cordis-contract/cordis'
 import {
   createSlotReads,
   localityKey,
@@ -9,6 +11,7 @@ import {
   type SlotAccess,
   type SlotReads,
 } from '../../locality/index.ts'
+import { saidElsewhere, type SaidElsewhere } from '../work-unit/elsewhere.ts'
 
 export const MCP_STATUS_TOPIC = 'mcp.endpoint-status'
 
@@ -83,3 +86,32 @@ export function statusOnSlots(
   })
   return () => held.reads
 }
+
+export const MCP_CHANGED_TOPIC = 'mcp.endpoints-changed'
+
+type Word = Readonly<{ tenant: string; about: ChangeAbout }>
+
+function wordOf(raw: unknown): Word | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined
+  const tenant: unknown = Reflect.get(raw, 'tenant')
+  const about: unknown = Reflect.get(raw, 'about')
+  return typeof tenant === 'string' && (about === 'endpoints' || about === 'events')
+    ? { tenant, about }
+    : undefined
+}
+
+/** Each worker keeps its own connections, and no commit tells that one of them came or went. */
+export const changesOnSlots = (ctx: Context): SaidElsewhere<Word> =>
+  saidElsewhere(ctx, {
+    topic: MCP_CHANGED_TOPIC,
+    needs: [mcpEndpointStatusKey],
+    read: wordOf,
+    own: (child, say) =>
+      (child.get(mcpEndpointStatusKey) as Status).subscribe({
+        changed(of, about) {
+          const tenant = tenantCodec.encode(of)
+          if (tenant.ok) say({ tenant: tenant.value, about })
+        },
+        closed: () => undefined,
+      }),
+  })

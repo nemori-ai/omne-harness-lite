@@ -58,6 +58,8 @@ import {
 } from '@omne-harness/file-view-ui/cordis'
 import { createGoalUiModule } from '@omne-harness/goal-ui/cordis'
 import '@omne-harness/goal-ui/goal-ui.css'
+import { createImUiModule, imTarget } from '@omne-harness/im-ui/cordis'
+import '@omne-harness/im-ui/im-ui.css'
 import { createLongRunUiModule, longRunStandingKey } from '@omne-harness/long-run-ui/cordis'
 import '@omne-harness/long-run-ui/long-run-ui.css'
 import '@omne-harness/human-intervention-ui/human-intervention-ui.css'
@@ -315,6 +317,7 @@ export const STANDING_TARGETS = {
   calendar: () => ({ page: CALENDAR_PAGE_ID, name: '去日历' }),
   drb: (ref: string) => ({ ...drbTarget(ref), name: '去那份 DRB' }),
   extension: (ref: string) => ({ page: ASSETS_PAGE, subject: ref, name: '去资产' }),
+  im: (ref: string) => ({ ...imTarget(ref), name: '去看那段往来' }),
   job: (ref: string) => ({ ...scheduleJobTarget(ref), name: '去那次执行' }),
   schedule: (ref: string) => ({ ...scheduleTarget(ref), name: '去那份日程' }),
   session: (ref: string) => ({ ...conversationTarget(ref), name: '去那个会话' }),
@@ -436,6 +439,12 @@ const LONG_RUN = {
   asks: sessionAsksKey,
 }
 
+const IM = {
+  account: (name: string) => assetsPageTarget('im-account', name),
+  conversation: conversationTarget,
+  releaseDetail,
+}
+
 function pageModules(
   { store, looks, viewing }: PageOptions,
   floor: Assembly['floor'],
@@ -496,6 +505,7 @@ function pageModules(
     }),
     createGoalUiModule({ sessionSide, conversation: conversationTarget }),
     createLongRunUiModule(LONG_RUN),
+    createImUiModule(IM),
     createBrowserUiModule(BESIDE),
     createComputerUiModule({ settingControl: assetsControl, ...BESIDE }),
     createLiveUiModule({ graceMs: CALL_GRACE_MS, speechEveryMs: SPEECH_EVERY_MS }),
@@ -537,10 +547,7 @@ function pageModules(
       assets: assetGovernanceKey,
       modelChoice: sessionModelChoiceKey,
     }),
-    createWorkspaceUiModule({
-      files: BESIDE_SESSION,
-      store,
-    }),
+    createWorkspaceUiModule({ files: BESIDE_SESSION, store }),
     createDrbUiModule({
       sessions: sessionPickerKey,
       objectPickers: notificationObjectPicker,

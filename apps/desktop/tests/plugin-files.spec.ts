@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { identityProtocol } from '@omne-harness/identity-protocol'
 import { pluginProtocol } from '@omne-harness/plugin-protocol'
 import { accessProtocol } from '@omne-harness/public-contract'
@@ -45,7 +45,7 @@ const promptly: ReadRetry = {
   wait: async () => {},
 }
 
-async function start(readRetry: ReadRetry | undefined = promptly) {
+async function start(readRetry: ReadRetry | 'its-own' = promptly) {
   const server: FakeServer = fakeServer()
   const lines: string[] = []
   const seen: Seen[] = []
@@ -53,7 +53,7 @@ async function start(readRetry: ReadRetry | undefined = promptly) {
     rules: createForwardingRules({
       connect: server.connect,
       contracts: [accessProtocol, identityProtocol, pluginProtocol],
-      ...(readRetry === undefined ? {} : { readRetry }),
+      ...(readRetry === 'its-own' ? {} : { readRetry }),
     }),
     readPageFile: async segments =>
       segments.join('/') === 'index.html' ? bytes('<p>page</p>') : undefined,
@@ -72,10 +72,11 @@ async function start(readRetry: ReadRetry | undefined = promptly) {
     .getSetCookie()[0]!
     .split(';')[0]!
     .slice(LOGIN_COOKIE.length + 1)
-  const get = (path: string, signedIn = true): Promise<Response> =>
+  const get = (path: string, signedIn = true, signal?: AbortSignal): Promise<Response> =>
     forwarding.fetch(
       new Request(`${ORIGIN}${path}`, {
         headers: signedIn ? { cookie: `${LOGIN_COOKIE}=${cookie}` } : {},
+        ...(signal === undefined ? {} : { signal }),
       }),
     )
   const reads = (answer: (seen: Seen) => CallReport): void =>
@@ -123,8 +124,36 @@ describe('a read of a plugin file the server cannot take now is asked again', ()
     expect(t.seen.length).toBe(5)
   })
 
+  it('on their own policy the rules wait for the file as long as the page does, and stop with it', async () => {
+    vi.useFakeTimers()
+    try {
+      const t = await start('its-own')
+      let busy = true
+      t.reads(() => (busy ? refusedUnread : part('x', null, 1)))
+      const came = t.get('/bridge/plugins/p/v1/a.js')
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      const asked = t.seen.length
+      expect(asked).toBeGreaterThan(100)
+      busy = false
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect((await came).status).toBe(200)
+
+      busy = true
+      const page = new AbortController()
+      const left = t.get('/bridge/plugins/p/v1/b.js', true, page.signal)
+      await vi.advanceTimersByTimeAsync(60_000)
+      page.abort()
+      expect((await left).status).toBe(503)
+      const seen = t.seen.length
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(t.seen.length).toBe(seen)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('the rules ask again on their own policy when none is given', async () => {
-    const t = await start(undefined)
+    const t = await start('its-own')
     let asked = 0
     t.reads(() => ((asked += 1) === 1 ? answered('basis-unavailable') : part('x', null, 1)))
     const answer = await t.get('/bridge/plugins/p/v1/a.js')

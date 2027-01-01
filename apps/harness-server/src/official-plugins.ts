@@ -1,5 +1,6 @@
 import { goalDeclares } from '@omne-harness/goal-plugin/declares'
 import { guardianDeclares } from '@omne-harness/guardian-plugin/declares'
+import { imDeclares } from '@omne-harness/im-plugin/declares'
 import { longRunDeclares } from '@omne-harness/long-run-plugin/declares'
 import type { OfficialDeclares } from '@omne-harness/plugin-official/cordis'
 import type { SettingName } from '@omne-harness/session-contract'
@@ -12,10 +13,11 @@ export type ListedPlugin = Readonly<{
   declares?: OfficialDeclares
   /** What the deployment grants, purpose by purpose, to each system component the plugin acts as. */
   grants?: Readonly<Record<string, readonly SystemPurpose[]>>
-  /** The trusted services its row may read. */
   sees?: readonly ServiceName[]
   /** The rules its tools are judged by. A tool without one asks a person. */
   rules?: readonly Readonly<{ id: string; effect: 'allow' | 'deny'; tool: string }>[]
+  /** The commands of its tools that come to no gate, by tool: what they do needs nobody's leave. */
+  ungated?: Readonly<Record<string, readonly string[]>>
   /** The settings of a session that a call of its tool, once a person released it, may write there. */
   released?: readonly Readonly<{ tool: string; setting: SettingName; value: unknown }>[]
 }>
@@ -25,6 +27,7 @@ export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
   'general-purpose': { config: {} },
   coding: { config: {} },
   'deep-research': { config: {} },
+  work: { config: {} },
   goal: {
     config: {
       policy: { reconcileIntervalMs: 5_000 },
@@ -61,6 +64,25 @@ export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
       'sessionWorkPrincipals',
       'sessionWorkingDirectory',
     ],
+  },
+  im: {
+    config: {},
+    declares: imDeclares,
+    grants: { im: ['session-input'] },
+    sees: [
+      'officialPrincipals',
+      'principalIssuer',
+      'principalVerifier',
+      'tenantStanding',
+      'storage',
+      'tenantDomainLookup',
+      'tenantDomainRegistration',
+      'tenantDomainScannerPrincipal',
+      'sessionWorkPrincipals',
+      'settingsSecretCustody',
+    ],
+    rules: [{ id: 'im', effect: 'allow', tool: 'IM' }],
+    ungated: { IM: ['done'] },
   },
   'long-run': {
     config: { policy: { reconcileIntervalMs: 5_000 } },

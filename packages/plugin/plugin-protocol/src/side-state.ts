@@ -1,5 +1,5 @@
-/** What a waiting plugin lacks on one side: a port, a point, or a reference a point needs, by its name. */
-export type Absent = Readonly<{ kind: 'port' | 'point' | 'reference'; name: string }>
+/** What a waiting plugin lacks on one side: a port, a point, or a reference a point needs, by its name, or a file of its own that has not come yet, by its path. */
+export type Absent = Readonly<{ kind: 'port' | 'point' | 'reference' | 'file'; name: string }>
 
 /** What a waiting plugin lacks, in words: each one by its kind and its name. */
 export const lacksText = (lacks: readonly Absent[]): string =>
@@ -197,6 +197,18 @@ function stopped(state: SideState, version: string, reason: string): SideStep {
   }
 }
 
+function olderKept(state: SideState, lacks: readonly Absent[]): SideState | undefined {
+  if (state.kind !== 'loading' || state.next !== 'keep') return undefined
+  const over = overIn(state)
+  if (over === undefined || !lacks.every(({ kind }) => kind === 'file')) return undefined
+  return {
+    kind: 'loaded',
+    version: over.version,
+    ...withPresent(over.present),
+    ...withAside(over.aside),
+  }
+}
+
 /** A load came to an outcome: only a plugin in loading has one to end; `up` when it brought its generation up. */
 function landed(state: SideState, left: (loading: Loading) => SideState, up: boolean): SideStep {
   if (state.kind !== 'loading') return stay(state)
@@ -236,7 +248,9 @@ export function stepSide(state: SideState, event: SideEvent): SideStep {
         }),
         false,
       )
-    case 'lacking':
+    case 'lacking': {
+      const older = olderKept(state, event.lacks)
+      if (older !== undefined) return stay(older)
       return landed(
         state,
         ({ version, present }) => ({
@@ -247,6 +261,7 @@ export function stepSide(state: SideState, event: SideEvent): SideStep {
         }),
         false,
       )
+    }
     case 'appeared':
       return state.kind === 'waiting' ? begin(state.version, state.present) : stay(state)
     case 'lost':

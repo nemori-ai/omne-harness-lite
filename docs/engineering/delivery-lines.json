@@ -79,6 +79,7 @@
         "packages/schedule/schedule-protocol",
         "packages/goal/goal-protocol",
         "packages/long-run/long-run-protocol",
+        "packages/im/im-protocol",
         "packages/slash-command/slash-command-protocol",
         "packages/drb/drb-contract",
         "packages/drb/drb-cordis-contract",

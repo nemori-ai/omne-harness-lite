@@ -35,8 +35,10 @@ export const RESIDENT_CATEGORIES: readonly string[] = Object.freeze([
 export const residentReferencesOf = (
   references: readonly AssetReference[],
 ): readonly ResidentReference[] =>
-  references.flatMap(({ capability: { category, name }, resident }) =>
-    resident === true && RESIDENT_CATEGORIES.includes(category) ? [{ category, name }] : [],
+  references.flatMap(({ capability: { category, name }, resident, optional }) =>
+    resident === true && RESIDENT_CATEGORIES.includes(category)
+      ? [{ category, name, ...(optional === true ? { spare: true } : {}) }]
+      : [],
   )
 
 function residentsOf(

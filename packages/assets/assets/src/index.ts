@@ -2,6 +2,7 @@ export {
   capabilityId,
   refusal,
   type BodyContract,
+  type KeyBinding,
   type SyncBodyContract,
   type CapabilityId,
   type Declarations,

@@ -126,6 +126,18 @@ describe('the storage service', () => {
     stop?.()
   })
 
+  it('says which participants wrote in a commit, and leaves out the one that only read', async () => {
+    const storage = await served()
+    const seen: CommitNotice[] = []
+    const stop = noticesOf(storage)?.subscribe(notice => seen.push(notice))
+    const changes = () => seen.filter(notice => !('kind' in notice))
+    await storage.registerCombination(registration(built))
+    await storage.commit(commitRequest(built))
+    await waitFor(() => changes().length === 1)
+    expect(changes()).toMatchObject([{ writers: ['ledger'] }])
+    stop?.()
+  })
+
   it('tells a subscriber of one connection what another connection committed, in seq order', async () => {
     const first = await served()
     const second = await connectStorage(sockets[0] ?? '')

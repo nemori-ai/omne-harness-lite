@@ -7,7 +7,7 @@ import { canonicalDigest } from '@omne-harness/tool'
 import type { SettingDefinitions } from '@omne-harness/settings'
 import { officialHolding, toolAsset } from '../assets/official-holdings.ts'
 import { bundledRelease, installed } from '../installed.ts'
-import { officialTools } from '../official-declared.ts'
+import { officialTools, officialUngated } from '../official-declared.ts'
 import type { Adoption, DurableEvidence } from '@omne-harness/tool-contract'
 import {
   deriveDefinition,
@@ -368,6 +368,7 @@ export const RELEASE_UNGATED: Readonly<Partial<Record<string, readonly string[]>
     'derive',
     'help',
   ],
+  ...officialUngated(),
 })
 /** The tools of the release a program may call. The commands they open are in their own definitions. */
 export const RELEASE_PROGRAMMABLE: readonly string[] = Object.freeze([

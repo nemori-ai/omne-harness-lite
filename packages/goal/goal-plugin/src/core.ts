@@ -25,11 +25,14 @@ export const goalCore = (host: GoalHost): Plugin.Object => ({
     const logger = ctx.logger('goal')
     const { mounted, changes } = ctx.goalParts
     const { now, timers } = host.clock(ctx)
-    host.elsewhere(ctx, 'goal.elsewhere', tenant => changes.changedTenant(tenant))
+    const participants = [goalPersistenceParticipant]
+    host.elsewhere(ctx, { name: 'goal.elsewhere', participants }, tenant =>
+      changes.changedTenant(tenant),
+    )
     const provider = ctx.plugin(createGoalLocalPlugin(), {
       policy,
       sql: host.storage(ctx, {
-        participants: [goalPersistenceParticipant],
+        participants,
         report: (tenant, why) => logger.warn('no goal storage for tenant %s: %s', tenant, why),
       }),
       ports: {

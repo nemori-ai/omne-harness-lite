@@ -95,6 +95,17 @@ const DATA_CASES: readonly DataCase[] = [
       credentials: 'apiKey',
     },
   },
+  {
+    category: 'im-account',
+    name: 'im-check',
+    example: {
+      platform: 'slack',
+      title: 'Slack',
+      options: {},
+      credentials: [{ item: 'botToken', title: 'Bot token', hint: '' }],
+    },
+    wrong: { platform: 1, title: [], options: 'none', credentials: 'botToken' },
+  },
 ]
 
 type DirectoryCase = Readonly<{
@@ -583,7 +594,7 @@ it(
         if (problem !== null) wrong.push(`${category}: shape malformed: ${problem}`)
       }
 
-      expect(checkedCreatable).toBe(12)
+      expect(checkedCreatable).toBe(13)
       expect(checkedClosed).toBe(1)
 
       // C203 Part 1: Data categories — intact example publishes, every missing or mistyped required field is refused naming the field.
