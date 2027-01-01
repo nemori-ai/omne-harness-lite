@@ -97,6 +97,7 @@ export function createInProcessStore(databases = new Map<string, DatabaseSync>()
     briefs: tenant => read(tenant, 'briefs'),
     opened: (tenant, session) => read(tenant, 'opened', session),
     answering: tenant => read(tenant, 'answering'),
+    answered: tenant => read(tenant, 'answered'),
     owing: (tenant, now) => read(tenant, 'owing', now),
   }
 }

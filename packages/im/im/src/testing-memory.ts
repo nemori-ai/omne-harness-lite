@@ -200,6 +200,7 @@ export function createMemoryImStore(): ImStore & Readonly<{ tenant(name: string)
           .map(({ session }) => session)
           .toSorted(),
       ),
+    answered: name => read(all(name).filter(each => going(each) && each.home?.kind === 'reply')),
     owing(name, now) {
       const { exchanges, sendings, owes } = tenant(name)
       const rows = [

@@ -4,7 +4,7 @@ import {
   judgeReleaseTarget,
 } from '@omne-harness/tool-contract/provider'
 import { expect, it } from 'vitest'
-import { author, PREVIEW, SESSION, world } from './world.ts'
+import { author, exchangeOf, PREVIEW, SESSION, world } from './world.ts'
 
 const LI = { to: { person: 'U1' }, text: '数什么时候能给？' }
 const detail = author().definition.commands.find(({ name }) => name === 'send')?.release?.detail
@@ -57,6 +57,18 @@ it('always allowing is said of the id of one person or one group', async () => {
   expect(judgeReleaseTarget(target, DEFAULT_RELEASE_DETAIL_POLICY)).toHaveProperty('ok')
   const group = await card('send', { ...LI, to: { group: 'C1' } })
   expect(group.target).toMatchObject({ key: 'slack/group/C1' })
+})
+
+it('always letting it answer by itself is said of the same person or group, not of one thread in it', async () => {
+  const { card, script } = world()
+  const place = { id: 'C1', name: 'huadong', kind: 'group' } as const
+  const exchange = exchangeOf({ place, with: null, topic: '17.1' })
+  script['preview'] = { kind: 'done', value: { ...PREVIEW, exchange } }
+  expect((await card('reply', { text: '行' })).target).toMatchObject({ key: 'slack/group/C1' })
+  script['preview'] = { kind: 'done', value: { ...PREVIEW, exchange: exchangeOf() } }
+  expect((await card('reply', { text: '行' })).target).toMatchObject({ key: 'slack/person/U1' })
+  script['preview'] = { kind: 'done', value: PREVIEW }
+  expect((await card('reply', { text: '行' })).target).toMatchObject({ kind: 'unavailable' })
 })
 
 it('there is no card, and no target, where it cannot be told what would go to whom', async () => {

@@ -156,6 +156,13 @@ export const openedOf = (port: SqlPort, session: string): Opened | null =>
 export const answering = (port: SqlPort): readonly string[] =>
   texts(all(port, "SELECT session FROM im_opened WHERE state <> 'gone' ORDER BY session", []))
 
+export const answered = (port: SqlPort): readonly Exchange[] =>
+  all(
+    port,
+    "SELECT exchange FROM im_exchange WHERE home = 'reply' AND state <> 'over' ORDER BY id",
+    [],
+  ).map(([row]) => parsed<Exchange>(row))
+
 /** Only what is owed is read, by indexes that hold nothing else. */
 export function owingAt(port: SqlPort, now: string): Owing {
   const due = (table: string) =>

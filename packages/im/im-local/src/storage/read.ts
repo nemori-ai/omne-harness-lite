@@ -3,6 +3,7 @@ import type { ReadHandlerModule } from '@omne-harness/sql-contract/worker'
 import { z } from 'zod'
 import {
   accountOf,
+  answered,
   answeredBy,
   answering,
   briefOf,
@@ -42,6 +43,7 @@ const READS = {
   briefs: briefsOf,
   opened: openedOf,
   answering,
+  answered,
   owing: owingAt,
 } as const
 export type ReadName = keyof typeof READS

@@ -1,4 +1,4 @@
-import type { Brief } from './brief.ts'
+import type { Brief, DraftsOnly } from './brief.ts'
 import type { Exchange, HomeKind } from './exchange.ts'
 import type {
   AccountFault,
@@ -21,6 +21,7 @@ export type ImRefusal =
   /** The conversation is the one that answers in the name of the person: it speaks nowhere else. */
   | Readonly<{ kind: 'answers-only' }>
   | Readonly<{ kind: 'answers-nobody' }>
+  | Readonly<{ kind: 'drafts-only'; why: DraftsOnly }>
   | Readonly<{ kind: 'platform'; reason: string }>
 
 export type ImOutcome<T> =
@@ -70,8 +71,8 @@ export type PlatformView = Readonly<{ platform: string; form: AccountForm }>
 export interface ImExchanges {
   send(tenant: string, said: Said & Readonly<{ target: Target }>): Promise<ImOutcome<SentTo>>
   follow(tenant: string, said: Said & Readonly<{ exchange: string }>): Promise<ImOutcome<SentTo>>
-  /** Says something in the one exchange this conversation answers. */
-  answer(tenant: string, said: Said): Promise<ImOutcome<SentTo>>
+  /** Says something in the one exchange this conversation answers. `isShown`: the person read it before it goes. */
+  answer(tenant: string, said: Said & Readonly<{ isShown: boolean }>): Promise<ImOutcome<SentTo>>
   preview(
     tenant: string,
     said: Readonly<{ text: string }> &
@@ -96,6 +97,10 @@ export interface ImExchanges {
   sessions(tenant: string, home: HomeKind): Promise<ImRead<readonly string[]>>
   /** The conversations that were opened to answer in the name of the person. */
   answering(tenant: string): Promise<ImRead<readonly string[]>>
+  /** Those that may say nothing now the person did not read, and why. */
+  draftsOnly(
+    tenant: string,
+  ): Promise<ImRead<readonly Readonly<{ session: string; why: DraftsOnly }>[]>>
 }
 export type BriefGiven = Pick<Brief, 'account' | 'whom' | 'name' | 'says' | 'shows'>
 export interface ImBriefs {

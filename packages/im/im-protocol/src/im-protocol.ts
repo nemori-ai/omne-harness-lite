@@ -44,7 +44,7 @@ const platform = object({
   },
   steps: { rule: list(object({ says: { rule: words }, link: { rule: nullable(text) } })) },
 })
-/** One thing talked about with colleagues. `answers`: a conversation of the person, or the assistant by itself. `waiting`: somebody said something that nobody has read. `unopened`: it was stopped because no conversation could be opened to answer there; `why` then says what comes closest. */
+/** One thing talked about with colleagues. `answers`: a conversation of the person, or the assistant by itself. `waiting`: somebody said something that nobody has read. `unopened`: it was stopped because no conversation could be opened to answer there; `why` then says what comes closest. `late`: it was said while nobody was here, and waits for the person to pick it. */
 const exchange = object({
   id: { rule: text },
   with: { rule: words },
@@ -54,6 +54,7 @@ const exchange = object({
   answers: { rule: literal('conversation', 'assistant') },
   session: { rule: nullable(text) },
   unopened: { rule: flag, optional: true, since: 3 },
+  late: { rule: flag, optional: true, since: 3 },
   waiting: { rule: flag },
   lastAt: { rule: text },
 })

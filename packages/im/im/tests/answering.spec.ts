@@ -44,11 +44,12 @@ const one = async (im: Im): Promise<Exchange> => {
   return exchange
 }
 const sessionOf = async (im: Im): Promise<string> => (await one(im)).home?.session ?? ''
-const says = async (im: Im, text: string, session?: string) =>
+const says = async (im: Im, text: string, session?: string, isShown = true) =>
   im.exchanges.answer(TENANT, {
     id: `a-${String((calls += 1))}`,
     session: session ?? (await sessionOf(im)),
     text,
+    isShown,
   })
 
 describe('a colleague who looks for the assistant', () => {
@@ -207,6 +208,85 @@ describe('the conversation that answers', () => {
     await goesOn(world, im)
     expect(await sessionOf(im)).toBe(before)
     expect(world.textsTo(before)[1]).toContain('都先问我')
+  })
+})
+
+describe('what goes without the person having read it', () => {
+  const unread = (im: Im) => says(im, '录了 46 份', undefined, false).then(why)
+  const listed = async (im: Im) => {
+    const read = await im.exchanges.draftsOnly(TENANT)
+    return read.kind === 'read' ? read.value.map(each => each.why) : read.kind
+  }
+
+  it('is nothing where somebody from outside reads along, or whom nobody can place', async () => {
+    for (const kind of ['outsider', 'unknown'] as const) {
+      const { world, im } = await asked()
+      expect(await listed(im)).toEqual([])
+      const from = { id: 'guest', name: '外面的人', kind }
+      await hears(im, heardOf(world, '我也想知道', { topic: 'q1', from }))
+      await goesOn(world, im)
+      world.reads()
+      expect(await listed(im)).toEqual(['outsiders'])
+      expect(await unread(im)).toBe('drafts-only: outsiders')
+      expect(world.posted).toHaveLength(0)
+      expect((await says(im, '录了 46 份')).kind).toBe('done')
+    }
+  })
+
+  it('goes where only colleagues do', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    world.reads()
+    expect(await unread(im)).toBe('done')
+    expect(world.posted).toHaveLength(1)
+  })
+})
+
+describe('what was said while the computer was off', () => {
+  async function kept() {
+    const world = createWorld()
+    const im = world.starts()
+    await im.briefs.put(TENANT, { ...given(BRIEF), version: 0 })
+    const at = world.now()
+    world.passes(3 * 3_600_000)
+    await hears(im, asks(world, '合同录到哪了', { id: 'C:q1', at }))
+    await hears(im, heardOf(world, '急', { topic: 'q1', addressed: 'yes', at }))
+    const other = { topic: 'z9', from: { id: 'p1', name: '陈晨', kind: 'colleague' } } as const
+    await hears(im, asks(world, '口径换了没', { ...other, at }))
+    await world.settles(im, 5_000)
+    return { world, im }
+  }
+
+  it('is told of as one, and answered by nobody until the person picks it', async () => {
+    const { world, im } = await kept()
+    expect([...world.told.values()]).toMatchObject([
+      {
+        kind: 'late',
+        text: '小李 在「华东」：合同录到哪了\n小李 在「华东」：急\n陈晨 在「华东」：口径换了没',
+      },
+    ])
+    expect(world.rooms.size).toBe(0)
+    const states = (await all(im)).map(({ state, why: reason }) => [state, reason])
+    expect(states).toEqual([
+      ['stopped', 'late'],
+      ['stopped', 'late'],
+    ])
+  })
+
+  it('goes, once picked, with every word of it, and only past the eyes of the person until something new is said', async () => {
+    const { world, im } = await kept()
+    const first = (await all(im)).find(({ topic }) => topic === 'q1')?.id ?? ''
+    expect((await im.exchanges.handBack(TENANT, first)).kind).toBe('done')
+    await world.settles(im, 5_000)
+    const [session = ''] = world.rooms.keys()
+    expect(world.textsTo(session).join('\n')).toMatch(/合同录到哪了[^]*急/u)
+    world.reads()
+    expect(why(await says(im, '46 份', session, false))).toBe('drafts-only: late')
+    await hears(im, heardOf(world, '还在吗', { topic: 'q1' }))
+    await world.settles(im, 5_000)
+    world.reads()
+    expect((await says(im, '46 份', session, false)).kind).toBe('done')
+    expect(world.posted).toMatchObject([{ topic: 'q1' }])
   })
 })
 

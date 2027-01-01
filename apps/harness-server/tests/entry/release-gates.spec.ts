@@ -89,6 +89,7 @@ const EXPECTED: Readonly<
   IM: [
     ['start', 'ask', ['send']],
     ['follow', 'ask', ['follow']],
+    ['reply', 'ask', ['reply']],
     ['draft', 'ask', ['propose']],
     ['look', 'auto', ['help', 'people', 'read']],
   ],
@@ -184,7 +185,7 @@ describe('the gates of the release tools', () => {
         'derive',
         'help',
       ],
-      IM: ['done'],
+      IM: ['ask', 'done'],
     })
     const catalog = releaseCatalog(release)
     for (const entry of release.manifest.entries) {

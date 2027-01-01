@@ -1,4 +1,5 @@
 import {
+  draftsOnly,
   stepOf,
   wholeText,
   type Exchange,
@@ -121,9 +122,10 @@ export function createSpeaking(
     return read.kind === 'read' ? read.value : null
   }
 
-  async function follow(
+  async function goesOn(
     tenant: string,
     said: Said & Readonly<{ exchange: string }>,
+    isShown: boolean,
   ): Promise<ImOutcome<SentTo>> {
     const found = await going(tenant, said.exchange)
     if (found.kind !== 'done') return found
@@ -136,6 +138,8 @@ export function createSpeaking(
       if (now.kind !== 'done') return now
       const may = await covered(tenant, now.value)
       if (may.kind !== 'done') return may
+      const why = isShown ? null : draftsOnly(now.value)
+      if (why !== null) return refused({ kind: 'drafts-only', why })
       const unseen = await unseenIn(tenant, said.session, now.value)
       if (unseen === null) return UNAVAILABLE
       const { with: other, topic, place } = now.value
@@ -144,9 +148,11 @@ export function createSpeaking(
     })
   }
 
-  async function answer(tenant: string, said: Said): Promise<ImOutcome<SentTo>> {
+  const answer: ImExchanges['answer'] = async (tenant, { isShown, ...said }) => {
     const found = await answeredBy(tenant, said.session)
-    return found.kind === 'done' ? follow(tenant, { ...said, exchange: found.value }) : found
+    return found.kind === 'done'
+      ? goesOn(tenant, { ...said, exchange: found.value }, isShown)
+      : found
   }
 
   async function send(
@@ -201,7 +207,7 @@ export function createSpeaking(
 
   return {
     send,
-    follow,
+    follow: (tenant, said) => goesOn(tenant, said, true),
     answer,
     async preview(tenant, said) {
       if ('target' in said) return previewOfStart(tenant, said)

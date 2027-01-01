@@ -20,8 +20,11 @@ describe('a message', () => {
   it('answers in the one exchange of this conversation, which the model cannot name', async () => {
     const { run, asked } = world()
     expect(textOf(await run('propose', { text: '录了 46 份' }))).toContain('Sent.')
+    await run('reply', { text: '录了 46 份' })
+    const said = { id: 'call-1', session: SESSION, text: '录了 46 份' }
     expect(asked).toEqual([
-      ['answer', TENANT, { id: 'call-1', session: SESSION, text: '录了 46 份' }],
+      ['answer', TENANT, { ...said, isShown: true }],
+      ['answer', TENANT, { ...said, isShown: false }],
     ])
   })
 
@@ -134,6 +137,8 @@ describe('what the register refuses', () => {
     { kind: 'starts-no-talks' },
     { kind: 'answers-only' },
     { kind: 'answers-nobody' },
+    { kind: 'drafts-only', why: 'late' },
+    { kind: 'drafts-only', why: 'outsiders' },
     { kind: 'platform', reason: 'not_in_channel' },
     ...barred.map(why => ({ kind: 'barred', why, exchange }) as const),
     ...notClear.map(why => ({ kind: 'not-clear', why, exchange }) as const),

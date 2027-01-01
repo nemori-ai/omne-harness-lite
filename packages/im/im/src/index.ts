@@ -35,10 +35,7 @@ export function createIm(deps: Deps) {
     const { exchanges: due, sendings, notices: owed, next } = owing.value
     for (const id of due) await giving.looksAfter(tenant, id)
     for (const id of sendings) await sending.looksAfter(tenant, id)
-    const settled: string[] = []
-    for (const one of owed)
-      if ((await tells(tenant, one).catch(() => 'unknown' as const)) === 'settled')
-        settled.push(one.id)
+    const settled = await tells(tenant, owed)
     if (settled.length > 0) await register.write(tenant, { settled })
     return due.length + sendings.length > 0 || settled.length < owed.length ? clock.now() : next
   }

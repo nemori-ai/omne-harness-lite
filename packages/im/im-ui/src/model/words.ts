@@ -40,6 +40,7 @@ const STOPPED: Readonly<Record<NonNullable<ImExchangeView['why']>, string>> = {
   archived: '问话的那段对话归档了',
   asked: '叫停了',
 }
+const LATE = '你不在线时来找过，要不要答由你挑'
 const UNOPENED = '答话的对话没开成：看看代答说明里给它看的工作区还在不在'
 /** Who talks there now. While the assistant does, that is told and no state is: it is as it should be. */
 export function talkOf({
@@ -48,6 +49,7 @@ export function talkOf({
   answers,
   waiting,
   unopened,
+  late,
 }: ImExchangeView): Readonly<{ state: StateLabel | null; says: string | null }> {
   switch (state) {
     case 'talking':
@@ -55,7 +57,10 @@ export function talkOf({
     case 'taken':
       return { state: 'withYou', says: waiting ? '有新话' : null }
     case 'stopped':
-      return { state: 'stopped', says: unopened === true ? UNOPENED : why && STOPPED[why] }
+      return {
+        state: 'stopped',
+        says: late === true ? LATE : unopened === true ? UNOPENED : why && STOPPED[why],
+      }
     case 'over':
       return { state: 'ended', says: null }
   }

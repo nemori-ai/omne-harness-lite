@@ -78,6 +78,20 @@ describe('the table of an exchange', () => {
     expect(cell(of('taken', { noted: true }), back)).toBe('talking + give')
   })
 
+  it('is picked by the person from what came too late, for a draft alone, or asked about anew', () => {
+    const kept = of('stopped', { why: 'late', heard: 1 })
+    const picked = stepOf(kept, { kind: 'hand-back', brief: true, gone: true })
+    expect(picked).toMatchObject({ next: { state: 'talking', why: null, onlyDrafts: true } })
+    expect(picked.kind !== 'barred' && picked.along.word).toBe('give')
+    const anew = { kind: 'colleague', addressed: true, brief: true } as const
+    expect(stepOf(kept, anew)).toMatchObject({
+      next: { state: 'talking', onlyDrafts: false },
+      along: { word: 'give' },
+    })
+    expect(cell(kept, { ...anew, brief: false })).toBe('stays + somebody-looks-for-you')
+    expect(cell(kept, { kind: 'take-over' })).toBe('taken + void + keep')
+  })
+
   it('tells of what was left unanswered when it stops', () => {
     const stop = { kind: 'stop', why: 'removed' } as const
     expect(row(stop)).toEqual(['stopped + void', 'stopped + void', 'stays', 'stopped + void'])
@@ -240,10 +254,16 @@ describe('where a word goes', () => {
     const late = { late: true } as const
     expect(goes({ ...late, exchange: of('talking', { home: WORK }) })).toBe('exchange: stays, give')
     expect(goes({ ...late, exchange: of('talking') })).toBe('tell: late')
-    expect(goes({ ...late, exchange: of('over', { home: WORK }), brief: true })).toBe('tell: late')
+    expect(goes({ ...late, exchange: of('over', { home: WORK }), brief: true })).toBe('kept')
+    expect(goes({ ...late, exchange: of('talking'), brief: true })).toBe('kept')
+    expect(goes({ ...late, exchange: of('stopped', { why: 'removed' }), brief: true })).toBe(
+      'tell: late',
+    )
+    expect(goes({ ...late, exchange: of('stopped', { why: 'late' }), brief: true })).toBe('kept')
     expect(goes({ ...late, exchange: of('over') }, { addressed: 'no' })).toBe('ignore: not-ours')
     expect(goes({ ...late, exchange: of('taken') })).toBe('exchange: to, keep')
-    expect(goes({ ...late, brief: true })).toBe('tell: late')
+    expect(goes({ ...late, brief: true })).toBe('kept')
+    expect(goes(late)).toBe('tell: late')
   })
 
   it('takes over when the person speaks, and goes back when they name the assistant', () => {

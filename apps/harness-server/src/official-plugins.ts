@@ -84,7 +84,7 @@ export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
       'outsideAccounts',
     ],
     rules: [{ id: 'im', effect: 'allow', tool: 'IM' }],
-    ungated: { IM: ['done'] },
+    ungated: { IM: ['ask', 'done'] },
   },
   'long-run': {
     config: { policy: { reconcileIntervalMs: 5_000 } },

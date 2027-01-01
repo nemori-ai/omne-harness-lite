@@ -82,6 +82,10 @@ export function createImLocalApplication(options: ImLocalOptions): ImLocalApplic
     sessions: (tenant, home) =>
       accounts.any(tenant) ? im.exchanges.sessions(tenant, home) : NOBODY,
     answering: tenant => (accounts.any(tenant) ? im.exchanges.answering(tenant) : NOBODY),
+    draftsOnly: tenant =>
+      accounts.any(tenant)
+        ? im.exchanges.draftsOnly(tenant)
+        : Promise.resolve({ kind: 'read', value: [] }),
     async list(tenant) {
       if (!accounts.any(tenant)) return { kind: 'read', value: [] }
       const read = await accounts.inUse(tenant)

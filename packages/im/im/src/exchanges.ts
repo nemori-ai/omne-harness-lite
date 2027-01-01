@@ -1,4 +1,5 @@
 import {
+  draftsOnly,
   stepOf,
   type Exchange,
   type ExchangeEvent,
@@ -153,5 +154,15 @@ export function createExchanges(
     },
     sessions: (tenant: string, home: 'reply' | 'work') => store.sessions(tenant, home),
     answering: (tenant: string) => store.answering(tenant),
+    async draftsOnly(tenant: string) {
+      const read = await store.answered(tenant)
+      if (read.kind !== 'read') return read
+      const barred = read.value.flatMap(each => {
+        const why = draftsOnly(each)
+        const session = each.home?.session ?? null
+        return why === null || session === null ? [] : [{ session, why }]
+      })
+      return { kind: 'read', value: barred }
+    },
   }
 }

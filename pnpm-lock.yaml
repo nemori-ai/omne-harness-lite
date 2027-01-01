@@ -7453,6 +7453,9 @@ importers:
 
   packages/im/im-tools:
     dependencies:
+      '@omne-harness/human-intervention-tool':
+        specifier: workspace:*
+        version: link:../../human-intervention/human-intervention-tool
       '@omne-harness/im-contract':
         specifier: workspace:*
         version: link:../im-contract

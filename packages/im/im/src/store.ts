@@ -71,6 +71,8 @@ export interface ImStore {
   opened(tenant: string, session: string): Promise<StoreRead<Opened | null>>
   /** Those of them that were not put away. */
   answering(tenant: string): Promise<StoreRead<readonly string[]>>
+  /** What goes on and is answered in the name of the person. */
+  answered(tenant: string): Promise<StoreRead<readonly Exchange[]>>
   owing(tenant: string, now: string): Promise<StoreRead<Owing>>
   write(tenant: string, command: WriteCommand): Promise<StoreAnswer<WriteResult>>
   /** Lets go of the ids of messages nobody can send again, and of what became of ours. */

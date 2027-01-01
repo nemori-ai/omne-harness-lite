@@ -71,6 +71,7 @@ export const heardIn = (
     ...exchange,
     heard: exchange.heard + 1,
     outsiders: exchange.outsiders || (!own && isOutside(heard.from.kind)),
+    onlyDrafts: own && exchange.onlyDrafts,
     lastAt: heard.at > exchange.lastAt ? heard.at : exchange.lastAt,
   },
   word: wordOf(exchange, account, heard, own),
@@ -94,6 +95,22 @@ function told(
   }
 }
 
+/** Kept with its words until the person picks it, and told to them. */
+function keptFor(
+  exchange: Exchange,
+  on: Readonly<{ use: AccountInUse; heard: Heard }>,
+): WriteCommand {
+  const { home } = exchange
+  const next: Exchange = {
+    ...exchange,
+    state: 'stopped',
+    why: 'late',
+    home: home?.kind === 'reply' ? home : { kind: 'reply', session: null },
+    noted: false,
+  }
+  return { ...told('late', exchange, on), ...heardIn(next, on.use.account, on.heard) }
+}
+
 export function commandOf(
   dispatch: Exclude<Dispatch, { kind: 'ignore' | 'binding' | 'card' | 'change' }>,
   exchange: Exchange,
@@ -105,6 +122,7 @@ export function commandOf(
       use,
       heard,
     })
+  if (dispatch.kind === 'kept') return keptFor(exchange, { use, heard })
   if (dispatch.kind === 'open') return heardIn(exchange, use.account, heard)
   const { step } = dispatch
   const next = step.kind === 'to' ? step.next : exchange

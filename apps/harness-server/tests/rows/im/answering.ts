@@ -91,3 +91,27 @@ export function contentRefIn(value: unknown): unknown {
   }
   return null
 }
+
+/** The person lets the assistant answer there by itself, or has it ask again: a permission kept with the settings. */
+export async function letsReply(
+  tree: ReleaseTree,
+  { tenant }: Person,
+  group: string,
+  pick: 'auto' | 'ask' = 'auto',
+) {
+  const { assets } = tree.clients
+  const at = {
+    tenant,
+    owner: { kind: 'asset', category: 'tool', name: 'IM' },
+    item: 'reply',
+  } as const
+  const before = await assets['describe-setting'](at)
+  if (before.outcome !== 'succeeded') throw new Error(`the permission: ${before.outcome}`)
+  const written = await assets['set-setting']({
+    ...at,
+    operation: `lets-${pick}-${group}`,
+    expectedRevision: before.body.item.revision,
+    value: { kind: 'permission', pick, target: `slack/group/${group}` },
+  })
+  if (written.outcome !== 'succeeded') throw new Error(`lets: ${JSON.stringify(written)}`)
+}

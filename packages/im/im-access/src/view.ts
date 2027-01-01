@@ -13,10 +13,11 @@ export function exchangeOf(exchange: Exchange): ImExchangeView {
     with: other?.name ?? place.name,
     place: place.kind,
     state,
-    why: why === 'unopened' ? 'no-brief' : why,
+    why: why === 'unopened' ? 'no-brief' : why === 'late' ? 'asked' : why,
     answers: home?.kind === 'reply' ? 'assistant' : 'conversation',
     session: home?.session ?? null,
     ...(why === 'unopened' ? { unopened: true } : {}),
+    ...(why === 'late' ? { late: true } : {}),
     waiting: hasWaiting(exchange),
     lastAt,
   }

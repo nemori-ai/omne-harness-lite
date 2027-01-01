@@ -21,6 +21,7 @@ const STOPPED: Readonly<Record<NonNullable<Exchange['why']>, string>> = {
   'too-many': 'it said too much there in one hour',
   archived: 'the conversation that asked there is archived',
   asked: 'it was told to stop there',
+  late: 'it was said while nobody was here, and the user picks what is answered',
 }
 const stopped = (exchange: Exchange): CallFailure =>
   closed(
@@ -63,6 +64,13 @@ export function refusalOf(reason: ImRefusal, session: string): CallFailure {
       return closed(
         'this conversation answers one exchange of colleagues, and reaches nobody else',
         'answer there with IM propose',
+      )
+    case 'drafts-only':
+      return closed(
+        reason.why === 'late'
+          ? 'this was said while nobody was here to answer, so the user reads the answer first'
+          : 'somebody from outside the company, or whom nobody knows, reads along',
+        'send the same words with IM propose',
       )
     case 'answers-nobody':
       return closed('this conversation answers no colleague now', null)

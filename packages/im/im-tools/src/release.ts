@@ -1,4 +1,4 @@
-import type { ImExchanges, Preview } from '@omne-harness/im-contract'
+import type { ImExchanges, Preview, Target } from '@omne-harness/im-contract'
 import {
   type ReleaseDescription,
   type ToolReleaseDescriber,
@@ -23,6 +23,7 @@ export const imMessageSchema = tree(schema)
 export const TITLES = {
   send: '替你跟同事说一句',
   follow: '接着回同事一句',
+  reply: '自己回同事一句',
   propose: '替你回同事一句',
 } as const satisfies Partial<Record<ImCommandName, string>>
 type Spoken = keyof typeof TITLES
@@ -38,6 +39,7 @@ async function saidIn(
       return { text: args.params.text, target: args.params.to }
     case 'follow':
       return args.params
+    case 'reply':
     case 'propose': {
       const answers = await session()
       if (answers === undefined) throw new Error('which conversation asks cannot be told')
@@ -98,17 +100,27 @@ export const describeMessage: ToolReleaseDescriber<ImArguments> = async asked =>
   } satisfies ReleaseDescription
 }
 
+/** What always allowing is kept under, for one person or one group: whoever shows it in another place names it the same. */
+export const targetKey = (account: string, target: Target): string =>
+  `${account}/${'person' in target ? `person/${target.person}` : `group/${target.group}`}`
+function targetIn(args: Asked['arguments'], { exchange }: Preview): Target | null {
+  if (args.command === 'send') return args.params.to
+  if (exchange === null) return null
+  if (exchange.place.kind === 'group') return { group: exchange.place.id }
+  return exchange.with === null ? null : { person: exchange.with.id }
+}
+
 /** Always allowed is said of one person or one group, by its id: a name may be somebody else's too. */
 export const messageTarget: ToolReleaseTargeter<ImArguments> = async asked => {
-  const { arguments: args } = asked
-  if (args.command !== 'send') return { kind: 'none' }
-  const { to } = args.params
+  const { command } = asked.arguments
+  if (command !== 'send' && command !== 'reply') return { kind: 'none' }
   const preview = await previewOf(asked).catch(() => null)
-  return preview === null
+  const target = preview && targetIn(asked.arguments, preview)
+  return target === null
     ? { kind: 'unavailable', reason: 'whom this goes to cannot be told now' }
     : {
         kind: 'target',
-        key: `${preview.account}/${'person' in to ? `person/${to.person}` : `group/${to.group}`}`,
-        rows: [{ label: '发给', value: whom(preview) }],
+        key: targetKey(preview!.account, target),
+        rows: [{ label: '发给', value: whom(preview!) }],
       }
 }

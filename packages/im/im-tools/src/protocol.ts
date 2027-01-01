@@ -42,7 +42,9 @@ export const imCommandNames = [
   'people',
   'send',
   'follow',
+  'reply',
   'propose',
+  'ask',
   'read',
   'done',
 ] as const
@@ -60,7 +62,12 @@ const shapes = {
     text,
   }),
   follow: z.strictObject({ exchange: id, text }),
+  reply: z.strictObject({ text }),
   propose: z.strictObject({ text }),
+  ask: z.strictObject({
+    question: z.string().trim().min(1).max(250),
+    options: z.array(z.string().trim().min(1).max(60)).min(1).max(4).optional(),
+  }),
   read: z.strictObject({ exchange: id.optional(), before: id.optional() }),
   done: z.strictObject({ exchange: id }),
 } as const satisfies Record<ImCommandName, z.ZodType>

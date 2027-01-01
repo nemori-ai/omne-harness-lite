@@ -82,12 +82,13 @@ describe('whether a word leaves without the person', () => {
     ])
   })
 
-  it('only saying that a talk is over comes to no gate, and nothing that speaks does', () => {
-    expect(namedUngated('IM')).toEqual(['done'])
+  it('only asking the person and saying that a talk is over come to no gate, and nothing that speaks does', () => {
+    expect(namedUngated('IM')).toEqual(['ask', 'done'])
     const comeTo = Object.fromEntries(gates.map(({ id, commands }) => [id, commands]))
     expect(comeTo).toEqual({
       start: ['send'],
       follow: ['follow'],
+      reply: ['reply'],
       draft: ['propose'],
       look: ['help', 'people', 'read'],
     })

@@ -203,7 +203,8 @@ export function createHearing(deps: Deps, register: Register) {
   ): WriteCommand {
     const { exchange } = command
     const isOpen = heard.place.kind === 'group' && heard.topic === null && heard.addressed === 'yes'
-    if (exchange?.home?.kind !== 'reply' || exchange.state !== 'talking' || !isOpen) return command
+    const isAsked = exchange?.state === 'talking' || exchange?.why === 'late'
+    if (exchange?.home?.kind !== 'reply' || !isAsked || !isOpen) return command
     if (providers.of(tenant, platform)?.about.topics !== true) return command
     const topic = ownIn(heard)
     const group = placeKey(account, heard.place, '')

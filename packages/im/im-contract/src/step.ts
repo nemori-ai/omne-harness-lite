@@ -43,25 +43,27 @@ const barred = (why: Barred): Step => ({ kind: 'barred', why })
 export const hasWaiting = ({ heard, given, noted }: Exchange): boolean => noted || given < heard
 const isOwed = (now: Exchange): boolean => hasWaiting(now) || now.answered < now.heard
 
-function colleague(
-  now: Exchange,
-  { addressed, brief }: Extract<ExchangeEvent, { kind: 'colleague' }>,
-): Step {
+type Colleague = Extract<ExchangeEvent, { kind: 'colleague' }>
+/** Who comes back where nothing goes on any more, or where their words were only kept for the person to pick. */
+function anew(now: Exchange, { addressed, brief }: Colleague): Step {
+  if (!addressed) return stays()
+  if (!brief) return stays({ tells: 'somebody-looks-for-you' })
+  // What the person had asked is over: a colleague who comes again looks for the assistant, not for that conversation.
+  const home = now.home?.kind === 'reply' ? now.home : { kind: 'reply' as const, session: null }
+  const next = { ...now, state: 'talking' as const, why: null, home }
+  return { kind: 'to', next, along: { ...NOTHING, word: 'give' } }
+}
+
+function colleague(now: Exchange, event: Colleague): Step {
   switch (now.state) {
     case 'talking':
       return stays({ word: 'give' })
     case 'taken':
       return { kind: 'to', next: { ...now, noted: true }, along: { ...NOTHING, word: 'keep' } }
     case 'stopped':
-      return stays({ tells: 'somebody-looks-for-you' })
-    case 'over': {
-      if (!addressed) return stays()
-      if (!brief) return stays({ tells: 'somebody-looks-for-you' })
-      // What the person had asked is over: a colleague who comes again looks for the assistant, not for that conversation.
-      const home = now.home?.kind === 'reply' ? now.home : { kind: 'reply' as const, session: null }
-      const next = { ...now, state: 'talking' as const, why: null, home }
-      return { kind: 'to', next, along: { ...NOTHING, word: 'give' } }
-    }
+      return now.why === 'late' ? anew(now, event) : stays({ tells: 'somebody-looks-for-you' })
+    case 'over':
+      return anew(now, event)
   }
 }
 
@@ -75,7 +77,9 @@ function handBack(
   const home = now.home === null || isPutAway ? { kind: 'reply' as const, session: null } : now.home
   if (home.kind === 'reply' && !brief) return barred('no-brief')
   if (now.state === 'stopped' && !gone) return barred('cause-stands')
-  const next = { ...now, state: 'talking' as const, why: null, home, noted: false }
+  // Picked by the person from what was said too long ago: they read the answer first, until something new is said.
+  const onlyDrafts = now.why === 'late' || now.onlyDrafts
+  const next = { ...now, state: 'talking' as const, why: null, home, noted: false, onlyDrafts }
   return { kind: 'to', next, along: { ...NOTHING, word: hasWaiting(now) ? 'give' : 'drop' } }
 }
 

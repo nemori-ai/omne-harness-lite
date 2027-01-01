@@ -50,6 +50,8 @@ import {
   answeringSessions,
   ASKED_NEED,
   askedSessions,
+  DRAFTS_NEED,
+  draftsOnlySessions,
   imConditions,
 } from './standing.ts'
 
@@ -98,6 +100,7 @@ const listMembers = (
   [
     [ASKED_NEED, askedSessions],
     [ANSWERING_NEED, answeringSessions],
+    [DRAFTS_NEED, draftsOnlySessions],
   ] as const
 ).flatMap(([need, list]) => [
   member(
