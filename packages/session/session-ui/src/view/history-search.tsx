@@ -48,6 +48,7 @@ import type { WorkspaceSelectionStore } from '../model/workspace-selection.ts'
 import { ReadOnEnd } from './read-on-end.tsx'
 import { ListWorkspace } from './session-list-workspace.tsx'
 import { AGENT_NAME } from './side-frame.tsx'
+import { useDriver } from './use-driver.ts'
 import { useSearchForm } from './use-search-form.ts'
 import { useSession } from './use-session.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
@@ -392,7 +393,7 @@ function Hosted({
   tenant,
   onShow,
 }: HostProps & { driver: SessionDriver; tenant: string }) {
-  const { inUse } = useSyncExternalStore(driver.subscribe, driver.getState)
+  const inUse = useDriver(driver, state => state.inUse)
   const onScreen = useSyncExternalStore(
     useCallback((listener: () => void) => shown.subscribe(listener), [shown]),
     () => shown.get(),

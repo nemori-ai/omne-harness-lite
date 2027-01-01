@@ -1,6 +1,7 @@
 import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionDiagnosticsProtocol } from '@omne-harness/session-diagnostics-protocol'
+import { sameReading } from './same-reading.ts'
 
 export type BlockRead =
   | 'original'
@@ -67,6 +68,9 @@ function merged(
   return { revision, reads, replies: repliesOf(runs), runs }
 }
 
+const saysTheSame = (was: Known, now: Known): boolean =>
+  sameReading([...was.runs], [...now.runs]) && sameReading([...was.reads], [...now.reads])
+
 /** The newest known run while it was open, and the run the page names when new or open: an ended run stays as read. */
 function changedRuns(known: Known, point: ReadsPoint): string[] {
   const runs = new Set<string>()
@@ -124,8 +128,10 @@ export class BlockReads implements BlockReadsHolder {
     void Promise.all(runs.map(run => source.runsOf(tenant, session, run))).then(answers => {
       if (this.#reading.get(at) !== flight) return
       if (answers.every(answer => answer !== null)) {
-        this.#known.set(at, merged(this.#known.get(at), answers.flat(), point.revision))
-        this.#bump()
+        const was = this.#known.get(at)
+        const now = merged(was, answers.flat(), point.revision)
+        this.#known.set(at, now)
+        if (was === undefined || !saysTheSame(was, now)) this.#bump()
       }
       this.#reading.delete(at)
       const latest = this.#latest.get(at) ?? point

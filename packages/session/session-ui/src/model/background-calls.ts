@@ -3,6 +3,7 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
 import { refused, TENANT_UNREAD } from './notices.ts'
 import { notSent } from './session-driver.ts'
+import { sameReading } from './same-reading.ts'
 
 type Client = Pick<ClientOf<SessionProtocol>, 'list-background-calls' | 'stop-call'>
 type Listed = Extract<
@@ -73,10 +74,12 @@ export class BackgroundCallsStore {
         : await notSent(() => this.client['list-background-calls']({ tenant: owner, session }))
     const entry = this.entries.get(`${tenant}\u0000${session}`)
     if (entry === undefined) return
-    entry.view =
+    const view: BackgroundCallsView =
       answer.outcome === 'succeeded'
         ? { kind: 'listed', calls: answer.body.calls }
         : { kind: 'unreadable', reason: answer.outcome }
+    if (sameReading(entry.view, view)) return
+    entry.view = view
     for (const listener of entry.listeners) listener()
   }
 

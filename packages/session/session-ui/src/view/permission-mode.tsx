@@ -6,7 +6,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@omne-harness/ui-kit'
-import { useCallback, useState, useSyncExternalStore } from 'react'
+import { memo, useCallback, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
   MODE_LABELS,
   type PermissionMode,
@@ -43,8 +43,16 @@ const OPTIONS = MODES.map(mode => ({
 }))
 
 /** How the session handles permissions: a quiet dropdown in the heading whose face is the mode in force. */
-export function PermissionModeAction({ store, tenant, session }: Props) {
-  useHeadingRead(store, tenant, session)
+export function PermissionModeAction(props: Props) {
+  useHeadingRead(props.store, props.tenant, props.session)
+  return <PermissionModeChoice {...props} />
+}
+
+const PermissionModeChoice = memo(function PermissionModeChoice({
+  store,
+  tenant,
+  session,
+}: Props): ReactNode {
   const subscribe = useCallback(
     (listener: () => void) => store.subscribe(tenant, session, listener),
     [store, tenant, session],
@@ -116,4 +124,4 @@ export function PermissionModeAction({ store, tenant, session }: Props) {
       )}
     />
   )
-}
+})

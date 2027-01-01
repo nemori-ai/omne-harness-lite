@@ -25,6 +25,7 @@ import { sessionName, type ListedSession } from '../model/session-list.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import { sessionPaperItem, sessionPaperPick } from '../parts.ts'
 import { LIFECYCLE } from './session-list-panel.tsx'
+import { useDriver } from './use-driver.ts'
 import { useSession } from './use-session.ts'
 
 const PICKS = 6
@@ -98,7 +99,7 @@ type Directory = Readonly<{
 
 /** The row of the directory a session stands on, and the reads the directory still owes it. */
 function usePaperRow({ driver, tenant, archived }: Directory, session: string): PaperRow {
-  const { list } = useSyncExternalStore(driver.subscribe, driver.getState)
+  const list = useDriver(driver, state => state.list)
   const scan = useSyncExternalStore(
     useCallback((listener: () => void) => archived.subscribe(tenant, listener), [archived, tenant]),
     () => archived.read(tenant),
@@ -213,7 +214,7 @@ function Picks({
   readonly driver: SessionDriver
   readonly subject: PaperPickerSubject
 }) {
-  const { list } = useSyncExternalStore(driver.subscribe, driver.getState)
+  const list = useDriver(driver, state => state.list)
   const rows = pickable(list, subject.query, PICKS)
   const more = list.kind === 'read' && list.page.next !== null && rows.length < PICKS
   useEffect(() => {

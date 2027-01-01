@@ -10,11 +10,7 @@ const CLOSED: OpenHistory = { entries: [], loaded: false }
 export const OpenHistoryContext = createContext<OpenHistory>(CLOSED)
 
 export function useOpenHistory(state: State): OpenHistory {
-  return useMemo(
-    () =>
-      state.kind === 'open'
-        ? { entries: state.content.entries, loaded: state.content.readThrough !== null }
-        : CLOSED,
-    [state],
-  )
+  const entries = state.kind === 'open' ? state.content.entries : null
+  const loaded = state.kind === 'open' && state.content.readThrough !== null
+  return useMemo(() => (entries === null ? CLOSED : { entries, loaded }), [entries, loaded])
 }

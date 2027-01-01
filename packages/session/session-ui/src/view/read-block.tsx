@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
 import type { BlockRead, BlockReads, ReadsPoint } from '../model/block-reads.ts'
 import { lastStartedRun } from '../model/content.ts'
 import type { State } from '../model/session-machine.ts'
@@ -15,18 +22,21 @@ export function useReadsPoint(state: State): ReadsPoint {
   return useMemo(() => ({ revision, run }), [revision, run])
 }
 
+/** It moves with every commit of the session: only what reads again by it listens, so that the transcript around it is not drawn again. */
+export const ReadsPointContext = createContext<ReadsPoint>({ revision: null, run: null })
+
 type ReadBlockProps = Readonly<{
   reads: BlockReads
   tenant: string | undefined
   session: string
-  point: ReadsPoint
   message: string
   block: string
   draw: (read: BlockRead | undefined) => ReactNode
 }>
 
 /** A block drawn with what the model read of it, read again when the log of the session moves. */
-export function ReadBlock({ reads, tenant, session, point, message, block, draw }: ReadBlockProps) {
+export function ReadBlock({ reads, tenant, session, message, block, draw }: ReadBlockProps) {
+  const point = useContext(ReadsPointContext)
   const version = useSyncExternalStore(reads.subscribe, reads.version)
   useEffect(() => {
     if (tenant !== undefined) reads.want(tenant, session, point)
@@ -38,12 +48,12 @@ type ReplyReceiptProps = Readonly<{
   reads: BlockReads
   tenant: string | undefined
   session: string
-  point: ReadsPoint
   run: string
 }>
 
 /** The line under the reply of a run: the model and reasoning effort of its last dispatch; none when not known. */
-export function ReplyReceipt({ reads, tenant, session, point, run }: ReplyReceiptProps) {
+export function ReplyReceipt({ reads, tenant, session, run }: ReplyReceiptProps) {
+  const point = useContext(ReadsPointContext)
   const version = useSyncExternalStore(reads.subscribe, reads.version)
   useEffect(() => {
     if (tenant !== undefined) reads.want(tenant, session, point)

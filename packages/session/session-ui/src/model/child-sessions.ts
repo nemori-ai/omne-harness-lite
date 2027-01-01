@@ -3,6 +3,7 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
 import { notSent } from './session-driver.ts'
 import type { ListedSession } from './session-list.ts'
+import { sameReading } from './same-reading.ts'
 
 type Client = Pick<ClientOf<SessionProtocol>, 'list-sessions'>
 
@@ -64,10 +65,12 @@ export class ChildSessionsStore {
             }),
           )
     if (token !== entry.issued) return
-    entry.view =
+    const view: ChildrenView =
       answer.outcome === 'succeeded'
         ? { kind: 'listed', children: answer.body.sessions }
         : { kind: 'unreadable', reason: answer.outcome }
+    if (sameReading(entry.view, view)) return
+    entry.view = view
     for (const listener of entry.listeners) listener()
   }
 }

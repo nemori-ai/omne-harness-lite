@@ -4,6 +4,7 @@ import type { SessionProtocol } from '@omne-harness/session-protocol'
 import { refused } from './notices.ts'
 import { notSent } from './session-driver.ts'
 import type { Words } from './waiting-words.ts'
+import { sameReading } from './same-reading.ts'
 
 type Client = Pick<
   ClientOf<SessionProtocol>,
@@ -142,11 +143,13 @@ export class SessionWorkStore {
     const read = readOf(pending, ({ body }) => ({ items: body.inputs, more: body.next !== null }))
     // Words sent since are what the person is at now: what became of the ones before is old news.
     const newer = known !== null && (idsOf(read) ?? []).some(input => !known.includes(input))
-    entry.work = {
+    const work: SessionWork = {
       note: newer ? null : entry.work.note,
       pending: read,
       calls: readOf(calls, ({ body }) => ({ items: body.calls, more: false })),
     }
+    if (sameReading(entry.work, work)) return
+    entry.work = work
     for (const listener of entry.listeners) listener()
   }
 }

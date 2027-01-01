@@ -3,6 +3,7 @@ import { act, cleanup, render } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FIGURE_SIZE, InkBubble, inkLookChanged } from '../src/index.ts'
+import { eyeStroke } from '../src/ink/ink.ts'
 import { InkCanvas, type InkFrame } from '../src/ink/ink-canvas.ts'
 import { bubbleStrokes, unitOf } from '../src/ink/note-ink.ts'
 import { type Box } from '../src/ink/travel.ts'
@@ -76,9 +77,26 @@ describe('the ink on a canvas follows the look when told it changed (FE-I69)', (
     ink.draw(WASHED)
     paper.style.color = AFTER
     const read = vi.spyOn(globalThis, 'getComputedStyle')
-    ink.draw(WASHED)
+    ink.draw({ ...WASHED, wash: 0.9 })
     expect(fills).toEqual([BEFORE, BEFORE])
     expect(read).not.toHaveBeenCalled()
+    ink.dispose()
+  })
+
+  it('a frame that shows the same as the one before is not put together again; a stronger shade or another mark is', () => {
+    const { ink, fills } = drawn()
+    const mark = { key: 1, stroke: eyeStroke(1), written: 0, opacity: 0, tone: 'ink' } as const
+    const together = (frame: InkFrame): number => {
+      ink.draw(frame)
+      return fills.filter(fill => fill === BEFORE).length
+    }
+    expect(together({ marks: [], wash: 0.5 })).toBe(1)
+    expect(together({ marks: [], wash: 0.5 })).toBe(1)
+    expect(together({ marks: [], wash: 0.5 + 1 / 2000 })).toBe(1)
+    expect(together({ marks: [], wash: 0.6 })).toBe(2)
+    expect(together({ marks: [mark], wash: 0.6 })).toBe(3)
+    expect(together({ marks: [mark], wash: 0.6 })).toBe(3)
+    expect(together({ marks: [], wash: 0.6 })).toBe(4)
     ink.dispose()
   })
 

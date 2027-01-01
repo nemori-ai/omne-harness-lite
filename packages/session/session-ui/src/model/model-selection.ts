@@ -47,7 +47,7 @@ export interface ModelChoiceHolder {
 
 export type SelectionView =
   | Readonly<{ kind: 'unread' }>
-  | Readonly<{ kind: 'read'; model: string; revision: string; reasoningEffort?: ReasoningEffort }>
+  | Readonly<{ kind: 'read'; model: string; reasoningEffort?: ReasoningEffort }>
   | Readonly<{ kind: 'unreadable'; reason: string }>
 
 const UNREAD = { kind: 'unread' } as const
@@ -96,6 +96,14 @@ export function selectText(
   }
 }
 
+function viewOf(
+  answer: Answer<'read-model-selection'> | Readonly<{ outcome: 'invalid' }>,
+): SelectionView {
+  if (answer.outcome !== 'succeeded') return { kind: 'unreadable', reason: answer.outcome }
+  const { revision: _, ...selected } = answer.body
+  return { kind: 'read', ...selected }
+}
+
 // Session is the authority on a session's model, the attached source on what can be picked.
 export class ModelSelectionStore implements ModelChoiceHolder {
   private readonly selections = new Cells<SelectionView>(UNREAD)
@@ -122,12 +130,7 @@ export class ModelSelectionStore implements ModelChoiceHolder {
       owner === undefined
         ? ({ outcome: 'invalid' } as const)
         : await notSent(() => this.client['read-model-selection']({ tenant: owner, session }))
-    this.selections.show(
-      keyOf(tenant, session),
-      answer.outcome === 'succeeded'
-        ? { kind: 'read', ...answer.body }
-        : { kind: 'unreadable', reason: answer.outcome },
-    )
+    this.selections.show(keyOf(tenant, session), viewOf(answer))
   }
 
   async select(

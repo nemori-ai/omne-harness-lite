@@ -11,14 +11,20 @@ import {
 } from '@omne-harness/ui-kit'
 import {
   Fragment,
+  memo,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
 } from 'react'
 import { useOffered } from './use-offered.ts'
+import type { HistoryEntry } from '../model/content.ts'
 import {
   EFFORT_WORD,
   type ModelChoice,
@@ -198,8 +204,23 @@ function useAskedOpen({ store, tenant, session }: Props, inBar: boolean) {
   return state
 }
 
-export function ModelAction({ store, tenant, session }: Props) {
-  const inBar = useHeadingRead(store, tenant, session)
+export function ModelAction(props: Props) {
+  const inBar = useHeadingRead(props.store, props.tenant, props.session)
+  const { entries } = useContext(OpenHistoryContext)
+  const history = useRef(entries)
+  useLayoutEffect(() => {
+    history.current = entries
+  })
+  return <ModelChoices {...props} inBar={inBar} history={history} />
+}
+
+const ModelChoices = memo(function ModelChoices({
+  store,
+  tenant,
+  session,
+  inBar,
+  history,
+}: Props & Readonly<{ inBar: boolean; history: RefObject<readonly HistoryEntry[]> }>): ReactNode {
   const subscribe = useCallback(
     (listener: () => void) => store.subscribe(tenant, session, listener),
     [store, tenant, session],
@@ -207,7 +228,6 @@ export function ModelAction({ store, tenant, session }: Props) {
   const view = useSyncExternalStore(subscribe, () => store.read(tenant, session))
   const where = useMemo(() => ({ tenant, session }), [tenant, session])
   const listing = useOffered(store, where, inBar)
-  const { entries } = useContext(OpenHistoryContext)
   const [said, say] = useState<string | null>(null)
   useSaidOnce(said, say)
   const [open, setOpen] = useAskedOpen({ store, tenant, session }, inBar)
@@ -243,7 +263,7 @@ export function ModelAction({ store, tenant, session }: Props) {
     onPick(model) {
       const selected = routes?.find(option => option.value === model)
       if (selected !== undefined && !selected.disabled)
-        void store.select(tenant, session, model, selected.effort, entries).then(text => {
+        void store.select(tenant, session, model, selected.effort, history.current).then(text => {
           if (text !== null) tell(text)
         })
     },
@@ -298,4 +318,4 @@ export function ModelAction({ store, tenant, session }: Props) {
       )}
     />
   )
-}
+})

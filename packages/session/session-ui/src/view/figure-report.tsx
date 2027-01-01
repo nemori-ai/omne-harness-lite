@@ -3,6 +3,7 @@ import { hasCalls, type BackgroundCallsStore } from '../model/background-calls.t
 import type { SessionFigure } from '../model/figure.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
+import { useDriver } from './use-driver.ts'
 import { useSession } from './use-session.ts'
 
 type FigureReportProps = Readonly<{
@@ -51,7 +52,7 @@ function Follow({
   readonly background: BackgroundCallsStore
   readonly figure: SessionFigure
 }) {
-  const { session: state } = useSyncExternalStore(driver.subscribe, driver.getState)
+  const state = useDriver(driver, ({ session }) => session)
   const running = useInBackground(background, tenant, state.kind === 'open' ? state.session : null)
   useEffect(() => figure.follow(state, running), [figure, state, running])
   useEffect(() => () => figure.leave(), [figure])

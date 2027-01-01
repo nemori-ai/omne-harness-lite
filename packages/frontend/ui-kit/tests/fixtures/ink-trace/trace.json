@@ -1819,19 +1819,19 @@
     }
   ],
   "calls": {
-    "addColorStop": 3510,
+    "addColorStop": 2319,
     "beginPath": 120384,
-    "clearRect": 42351,
+    "clearRect": 30952,
     "closePath": 94503,
-    "createRadialGradient": 1170,
-    "drawImage": 146234,
+    "createRadialGradient": 773,
+    "drawImage": 105577,
     "fill": 94503,
-    "fillRect": 23219,
+    "fillRect": 16893,
     "lineTo": 4310938,
     "moveTo": 120384,
     "restore": 25881,
     "save": 25881,
-    "setTransform": 20383,
+    "setTransform": 14913,
     "stroke": 25881
   }
 }

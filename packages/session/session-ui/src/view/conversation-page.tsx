@@ -40,7 +40,6 @@ import {
 } from './preview.tsx'
 import type { InLine } from '../model/waiting-words.ts'
 import type { ArchivedStanding } from '../model/archive.ts'
-import type { ReadsPoint } from '../model/block-reads.ts'
 import type { ComposerAssistant } from '../model/composer-assistant.ts'
 import {
   EMPTY_CONTENT,
@@ -67,6 +66,7 @@ import type { FileSources, FileViewer, PreviewDoor } from '../model/preview-file
 import type { SessionDriver } from '../model/session-driver.ts'
 import type { SessionNames } from '../model/session-names.ts'
 import type { SessionPlaces } from '../model/session-place.ts'
+import { useDriver } from './use-driver.ts'
 import { EarlierSessionContext, usePlace } from './use-place.ts'
 import { isListedFrozen, wasFrozen } from '../model/frozen.ts'
 import { shownBy } from '../model/session-list.ts'
@@ -97,12 +97,12 @@ import { CallFolds, CallFoldsContext } from './call-transcript.tsx'
 import type { SessionCallFace } from '../model/call-face.ts'
 import { handedBy, lastSaid, openCall } from '../model/live-call.ts'
 import { PartDrawContext } from './part-draw.ts'
-import { ItemView, speakerOf } from './parts.tsx'
-import { useReadsPoint } from './read-block.tsx'
+import { ReadsPointContext, useReadsPoint } from './read-block.tsx'
 import { useFollowBottom, useOlderAbove } from './scroll.ts'
 import { FigureControl, SideFrameContext, useSideFrame } from './side-frame.tsx'
 import { SideToggle } from './side-toggle.tsx'
-import { TranscriptRow, usePublication } from './transcript-arrivals.tsx'
+import { usePublication } from './transcript-arrivals.tsx'
+import { Row, type MarkerWeight } from './transcript-row.tsx'
 import { OpenHistoryContext, useOpenHistory } from './open-history.ts'
 import { useSession } from './use-session.ts'
 import { WaitingNotice, waitingAnchor } from './waiting-notice.tsx'
@@ -249,13 +249,12 @@ type Parts = Readonly<{
     kind: string,
     source: BlockSource,
     fallback: ReactNode,
-    point: ReadsPoint,
     preview?: Pick<SessionBlockSubject, 'openPreview'>,
   ) => ReactNode
   preview: PreviewSupply
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
   gathering: Gathering | undefined
-  reply: (session: string, run: string, point: ReadsPoint) => ReactNode
+  reply: (session: string, run: string) => ReactNode
   work: (session: string, revision: string | null, reads: QueueReads) => ReactNode
   queue: (session: string, revision: string | null, inLine: InLine) => ReactNode
   waitingCalls: WaitingCalls | undefined
@@ -292,13 +291,16 @@ function Page({
   readonly heading: (session: string) => ReactNode
   readonly more: (session: string, at: SessionVerbsAt) => ReactNode
 }) {
-  const { session: state, list } = useSyncExternalStore(driver.subscribe, driver.getState)
+  const state = useDriver(driver, ({ session }) => session)
+  const asked = useDriver(driver, ({ list }) => list.issued)
   const made = useMade(state)
   const [page, setPage] = useState<HTMLDivElement | null>(null)
   const known = state.kind === 'open' || state.kind === 'unavailable' ? state.session : null
   const open = state.kind === 'open' ? state.session : null
-  const listed = shownBy(list)?.sessions.find(item => item.session === known)
-  const place = usePlace(parts.belonging, parts.scope, known, list.issued)
+  const listed = useDriver(driver, ({ list }) =>
+    shownBy(list)?.sessions.find(item => item.session === known),
+  )
+  const place = usePlace(parts.belonging, parts.scope, known, asked)
   const frame = useSideFrame(page, JSON.stringify([parts.scope, open]))
   useShownSide(open, frame.present, frame.reveal)
   const title = useTitle(state, listed, place?.title)
@@ -566,92 +568,90 @@ function OpenSession({
         kind,
         source,
         fallback,
-        point,
         kind === 'file' ? previewOf(preview, source) : undefined,
       ),
-    [block, session, point, preview],
+    [block, session, preview],
   )
   const called = useMemo(
     () => (part: ToolCallPart, generic: () => ReactNode) => toolCall(session, part, generic),
     [toolCall, session],
   )
   const together = useGatheredSlot(session, gathering)
-  const replied = useMemo(
-    () => (run: string) => reply(session, run, point),
-    [reply, session, point],
-  )
+  const replied = useMemo(() => (run: string) => reply(session, run), [reply, session])
   return (
     <BlockSlotContext.Provider value={drawn}>
       <ToolCallSlotContext.Provider value={called}>
         <GatheredSlotContext.Provider value={together}>
           <ReplySlotContext.Provider value={replied}>
-            <NativeCall
-              face={face}
-              place={scope === undefined || shut ? null : { tenant: scope, session }}
-              said={said}
-              handed={handed}
-              decisions={decisions(session)}
-            >
-              {({ bar, entry }) => (
-                <>
-                  <OpenNotices state={state} />
-                  <Conversation
-                    epoch={state.session}
-                    gathering={gathering}
-                    content={state.content}
-                    older={state.older}
-                    runActive={underWay(state.run)}
-                    inputs={state.inputs}
-                    waiting={state.waiting}
-                    driver={driver}
-                    dock={dock(state.session)}
-                    queue={queue(state.session, state.revision, reads.inLine)}
-                    failure={cause =>
-                      failure({
-                        session: state.session,
-                        cause: cause.kind,
-                        detail: cause.detail,
-                        fault: cause.fault,
-                      })
-                    }
-                  />
-                  {state.waiting.fact.kind === 'waiting'
-                    ? null
-                    : work(state.session, state.revision, reads)}
-                  {shut ? null : opening(state.session, !isUnbegun(state))}
-                  <div className="omne-call-deck">
-                    {bar}
-                    {shut && archived !== undefined && scope !== undefined ? (
-                      <>
-                        <ArchivedLine
-                          restore={async () => {
-                            setRestored(true)
-                            const said = await archived.restore(scope, state.session)
-                            driver.loadList()
-                            return said
-                          }}
+            <ReadsPointContext.Provider value={point}>
+              <NativeCall
+                face={face}
+                place={scope === undefined || shut ? null : { tenant: scope, session }}
+                said={said}
+                handed={handed}
+                decisions={decisions(session)}
+              >
+                {({ bar, entry }) => (
+                  <>
+                    <OpenNotices state={state} />
+                    <Conversation
+                      epoch={state.session}
+                      gathering={gathering}
+                      content={state.content}
+                      older={state.older}
+                      runActive={underWay(state.run)}
+                      inputs={state.inputs}
+                      waiting={state.waiting}
+                      driver={driver}
+                      dock={dock(state.session)}
+                      queue={queue(state.session, state.revision, reads.inLine)}
+                      failure={cause =>
+                        failure({
+                          session: state.session,
+                          cause: cause.kind,
+                          detail: cause.detail,
+                          fault: cause.fault,
+                        })
+                      }
+                    />
+                    {state.waiting.fact.kind === 'waiting'
+                      ? null
+                      : work(state.session, state.revision, reads)}
+                    {shut ? null : opening(state.session, !isUnbegun(state))}
+                    <div className="omne-call-deck">
+                      {bar}
+                      {shut && archived !== undefined && scope !== undefined ? (
+                        <>
+                          <ArchivedLine
+                            restore={async () => {
+                              setRestored(true)
+                              const said = await archived.restore(scope, state.session)
+                              driver.loadList()
+                              return said
+                            }}
+                          />
+                          {workspaces}
+                        </>
+                      ) : (
+                        <Composer
+                          state={state}
+                          claim={claim || restored}
+                          driver={driver}
+                          scope={scope}
+                          status={status(state.session)}
+                          waiting={waiting}
+                          call={entry}
+                          drafts={drafts}
+                          attachments={attachments}
+                          workspaces={workspaces}
+                          {...(assistant === undefined ? {} : { assistant })}
                         />
-                        {workspaces}
-                      </>
-                    ) : (
-                      <Composer
-                        state={state}
-                        claim={claim || restored}
-                        driver={driver}
-                        scope={scope}
-                        status={status(state.session)}
-                        waiting={waiting}
-                        call={entry}
-                        drafts={drafts}
-                        attachments={attachments}
-                        workspaces={workspaces}
-                        {...(assistant === undefined ? {} : { assistant })}
-                      />
-                    )}
-                  </div>
-                </>
-              )}
-            </NativeCall>
+                      )}
+                    </div>
+                  </>
+                )}
+              </NativeCall>
+            </ReadsPointContext.Provider>
           </ReplySlotContext.Provider>
         </GatheredSlotContext.Provider>
       </ToolCallSlotContext.Provider>
@@ -728,8 +728,6 @@ function useShownOnce(now: boolean): boolean {
   }, [now, shown])
   return shown
 }
-
-type MarkerWeight = 'unspoken' | 'receipt' | 'failed'
 
 /** Only a failed run's line is drawn, in the failure colour; completion is the reply's receipt, the rest say nothing. */
 const TERMINAL_WEIGHT: Readonly<Record<RunOutcome, MarkerWeight>> = {
@@ -834,7 +832,10 @@ function Conversation({
   )
   const loaded = content.readThrough !== null && !holding
   const openSession = useCallback((session: string) => driver.openSession(session), [driver])
-  const shownInputs = runActive ? inputs.filter(input => !waitsInLine(input)) : inputs
+  const shownInputs = useMemo(
+    () => (runActive ? inputs.filter(input => !waitsInLine(input)) : inputs),
+    [inputs, runActive],
+  )
   const follow = useFollowBottom(sentLast(inputs), committed, live, shownInputs, waiting, holding)
   const { scroller, onScroll: followScroll, onClickCapture, leaveEnd } = follow
   const session = loaded ? epoch : null
@@ -876,37 +877,24 @@ function Conversation({
     const day = days.get(item.key)
     if (day !== undefined) rows.push(<DayRow key={`day:${item.key}`} at={day} />)
     rows.push(
-      <TranscriptRow
+      <Row
         key={key}
-        arriving={arriving(key)}
-        speaker={speakerOf(item)}
+        item={item}
         entry={item.key}
+        arriving={arriving(key)}
         found={item.key === found}
-      >
-        <ItemView
-          item={item}
-          failed={weights.get(item.key) === 'failed'}
-          receipt={weights.get(item.key) === 'receipt'}
-        />
-      </TranscriptRow>,
+        weight={weights.get(item.key)}
+      />,
     )
     if (item.key === anchor) rows.push(<Fragment key="waiting-notice">{notice}</Fragment>)
   }
   if (anchor === null) rows.push(<Fragment key="waiting-notice">{notice}</Fragment>)
   for (const input of shownInputs) {
     const key = sentKey(input.messageId)
-    rows.push(
-      <TranscriptRow key={key} arriving={arriving(key)} speaker="user">
-        {pendingInputView(input, driver)}
-      </TranscriptRow>,
-    )
+    rows.push(<Row key={key} arriving={arriving(key)} sent={pendingInputView(input, driver)} />)
   }
   for (const item of live)
-    rows.push(
-      <TranscriptRow key={rowKey(item)} arriving={arriving(rowKey(item))} speaker={speakerOf(item)}>
-        <ItemView item={item} />
-      </TranscriptRow>,
-    )
+    rows.push(<Row key={rowKey(item)} item={item} arriving={arriving(rowKey(item))} />)
   const transcript = (
     <div
       className="omne-conversation"
