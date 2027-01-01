@@ -22,13 +22,17 @@ if (act === 'telemetry') process.stdout.write('{"kind":"telemetry","level":"info
 process.stdout.write('not a record\\n')
 process.stderr.write('a word on stderr\\n')
 process.send({ announce: 'routes', routes: [] })
-process.on('message', said => { if (said.control === 'ping') process.send({ control: 'pong', working: ['t/ses_1'] }) })
+process.on('message', said => {
+  if (said.control === 'ping') process.send({ control: 'pong', working: ['t/ses_1'] })
+  if (said.control === 'stop') ends()
+})
 process.once('disconnect', () => process.exit(0))
-process.on('SIGTERM', () => {
+const ends = () => {
   if (act === 'stays' || act === 'late-stays') return
   say({ kind: 'shutdown-result', overall: act === 'unfinished' ? 'incomplete' : 'settled' })
   process.exit(0)
-})
+}
+process.on('SIGTERM', () => { if (!args.includes('storage')) ends() })
 setTimeout(() => say({ kind: 'startup-result', accepting: act !== 'refuses' }), act.startsWith('late') ? 3000 : 0)
 if (act === 'late-heard') setInterval(() => process.send({ control: 'starting' }), 100)
 setInterval(() => undefined, 1000)

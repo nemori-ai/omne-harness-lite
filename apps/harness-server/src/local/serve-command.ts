@@ -1,4 +1,4 @@
-import { STOP_NOW_SIGNAL, StopRequests } from '../stop-requests.ts'
+import { hearStops, StopRequests } from '../stop-requests.ts'
 import { parsePublisherKeys } from '@omne-harness/assembly-cordis'
 import { chmodSync, statSync } from 'node:fs'
 import { stat, readFile } from 'node:fs/promises'
@@ -259,30 +259,16 @@ export async function serveUntilStopped(
   outcome({ outcome: 'starting' })
   const requests = new StopRequests()
   const keepAlive = setInterval(() => {}, 1 << 30)
-  // A child of the daemon stops when the daemon says so, in its order; a terminal tells the whole group at once.
-  const isLed = inputs.role !== undefined && process.connected
-  const onSigint = () => {
-    if (!isLed) requests.signalled('SIGINT')
-  }
-  const onSigterm = () => (isLed ? requests.begin('SIGTERM') : requests.signalled('SIGTERM'))
-  const onStopNow = () => requests.now('asked again')
-  const onParentGone = () => requests.now('parent gone')
+  const deafToStops = hearStops(process, requests, inputs.role)
   // The daemon's heartbeat: a stopped process does not answer it, so its holder can be replaced.
   const onMessage = (said: unknown) => {
     if (typeof said !== 'object' || said === null) return
-    if (Reflect.get(said, 'control') === 'stop-now') return onStopNow()
     if (Reflect.get(said, 'control') !== 'ping') return
     slotStandings.heard(Reflect.get(said, 'slots'), Reflect.get(said, 'placement'))
     const budget = ownSlots.beat(Reflect.get(said, 'budget'))
     process.send?.({ control: 'pong', ...unitActivity.beat(), ...slotStandings.beat(), ...budget })
   }
-  process.on('SIGINT', onSigint)
-  process.on('SIGTERM', onSigterm)
-  if (process.platform !== 'win32') process.on(STOP_NOW_SIGNAL, onStopNow)
-  if (process.connected) {
-    process.once('disconnect', onParentGone)
-    process.on('message', onMessage)
-  }
+  if (process.connected) process.on('message', onMessage)
   if (stopOnStdinClose) {
     process.stdin.once('end', () => requests.begin('stdin closed'))
     process.stdin.once('close', () => requests.begin('stdin closed'))
@@ -338,10 +324,7 @@ export async function serveUntilStopped(
     unwatch()
     if (inputs.role === undefined) releaseSocketDirectory(inputs.stateRoot)
     clearInterval(keepAlive)
-    process.off('SIGINT', onSigint)
-    process.off('SIGTERM', onSigterm)
-    process.off(STOP_NOW_SIGNAL, onStopNow)
-    process.off('disconnect', onParentGone)
+    deafToStops()
     process.off('message', onMessage)
     if (stopOnStdinClose) process.stdin.destroy()
   }

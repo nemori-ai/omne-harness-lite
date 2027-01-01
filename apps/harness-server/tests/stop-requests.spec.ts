@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { StopRequests } from '../src/stop-requests.ts'
+import { EventEmitter } from 'node:events'
+import { hearStops, StopRequests } from '../src/stop-requests.ts'
 import {
   childStopLimitOf,
   serveStopLimitOf,
@@ -46,6 +47,51 @@ describe('which request of a stop is the second one', () => {
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGINT', 'SIGINT'] as const)
       requests.signalled(signal)
     expect([told, requests.stop.reason]).toEqual([1, 'SIGINT'])
+  })
+})
+
+describe('what a process of the server heeds', () => {
+  type Said = readonly [event: string, ...given: unknown[]]
+  const heard = (role: 'storage' | 'worker' | undefined, connected: boolean, ...said: Said[]) => {
+    const requests = new StopRequests()
+    const process = Object.assign(new EventEmitter(), { connected, platform: 'darwin' })
+    const deaf = hearStops(process as never, requests, role)
+    for (const [event, ...given] of said) process.emit(event, ...given)
+    deaf()
+    expect(process.eventNames()).toEqual([])
+    return [requests.stop.aborted, requests.stopNow.aborted]
+  }
+  const INT: Said = ['SIGINT']
+  const TERM: Said = ['SIGTERM']
+  const STOP: Said = ['message', { control: 'stop' }]
+  const NOW: Said = ['message', { control: 'stop-now' }]
+  const BEAT: Said = ['message', { control: 'ping' }]
+  const GONE: Said = ['disconnect']
+
+  it.each<readonly [string, readonly Said[], readonly boolean[], readonly boolean[]]>([
+    ['a signal of the terminal', [INT, INT], [false, false], [false, false]],
+    [
+      'a signal to the group, which the worker may have been meant by',
+      [TERM, TERM],
+      [false, false],
+      [true, false],
+    ],
+    ['a heartbeat', [BEAT], [false, false], [false, false]],
+    ['the daemon that says stop', [STOP], [true, false], [true, false]],
+    ['the daemon that says not to wait', [NOW], [true, true], [true, true]],
+    // Nothing a call answers could be kept any more: the storage service leaves as well.
+    ['the daemon that is gone', [GONE], [true, true], [true, true]],
+  ])('a child of the daemon, %s', (_, said, storage, worker) => {
+    expect(heard('storage', true, ...said)).toEqual(storage)
+    expect(heard('worker', true, ...said)).toEqual(worker)
+  })
+
+  it('the daemon, and a process of one role that nobody leads, count what comes', () => {
+    for (const role of [undefined, 'worker', 'storage'] as const) {
+      expect(heard(role, false, INT)).toEqual([true, false])
+      expect(heard(role, false, INT, TERM)).toEqual([true, true])
+      expect(heard(role, false, ['SIGUSR2'])).toEqual([true, true])
+    }
   })
 })
 

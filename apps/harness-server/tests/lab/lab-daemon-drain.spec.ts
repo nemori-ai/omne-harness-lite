@@ -1,7 +1,7 @@
 // @module-tag slow
 // A stop that comes while a model call is in flight: the daemon gives its worker the time the call may take.
 import { randomBytes } from 'node:crypto'
-import { spawn, type ChildProcess } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -38,7 +38,7 @@ writeFileSync(
 process.exitCode = await superviseCommand(process.argv.slice(2), ${JSON.stringify(labBin)})
 `,
 )
-type How = 'plain' | 'terminal' | 'supervised in a terminal'
+type How = 'plain' | 'terminal' | 'supervised' | 'supervised in a terminal'
 
 function lab(home: string, args: readonly string[], input?: string, how: How = 'plain') {
   const env = {
@@ -49,19 +49,12 @@ function lab(home: string, args: readonly string[], input?: string, how: How = '
     NO_COLOR: '1',
   }
   const own = { cwd: root, env }
-  const terminal =
-    how === 'plain'
-      ? undefined
-      : inOwnTerminal(
-          [
-            process.execPath,
-            ...(how === 'terminal' ? [labBin, ...args] : [supervisor, ...args.slice(1)]),
-          ],
-          own,
-        )
+  const command = how.startsWith('supervised') ? [supervisor, ...args.slice(1)] : [labBin, ...args]
+  const terminal = how.endsWith('terminal')
+    ? inOwnTerminal([process.execPath, ...command], own)
+    : undefined
   const child =
-    terminal?.child ??
-    spawn(process.execPath, [labBin, ...args], { ...own, stdio: ['pipe', 'pipe', 'pipe'] })
+    terminal?.child ?? spawn(process.execPath, command, { ...own, stdio: ['pipe', 'pipe', 'pipe'] })
   started.push(child)
   let out = ''
   let err = ''
@@ -294,3 +287,55 @@ it.skipIf(process.platform === 'win32')(
     expect(await second.ended, second.err().slice(-2000)).toBe(0)
   },
 )
+
+/** The group a process leads or is led in, asked of the system. */
+const groupOf = (pid: number): number =>
+  Number(spawnSync('ps', ['-o', 'pgid=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim())
+
+describe.skipIf(process.platform === 'win32')('SIGTERM, as a service manager sends it', () => {
+  it(
+    'to every process at once: the call is waited for, and the storage service leaves last',
+    { timeout: 300_000 },
+    async () => {
+      const { serving, serve, omne, session } = await asking('group', 'terminal')
+      const group = groupOf(storageOf(serving))
+      expect(group).toBeGreaterThan(1)
+      expect(group).not.toBe(groupOf(process.pid))
+      process.kill(-group, 'SIGTERM')
+      expect((await leftInOrder(serving)).at(-1)).toBe('storage')
+      expect(await serving.ended, serving.told().slice(-3000)).toBe(0)
+      const second = await serve()
+      const history = await pollUntil(
+        'the run to end',
+        async () => (await omne('read-history', '--session', session)).stdout,
+        text => ENDED_AFTER_RESTART.test(text),
+      )
+      expect(history).toContain(ANSWER)
+      second.child.stdin?.end()
+      expect(await second.ended, second.err().slice(-2000)).toBe(0)
+    },
+  )
+
+  it(
+    'twice to the supervisor alone: the second is passed on, and serve does not wait',
+    { timeout: 300_000 },
+    async () => {
+      const { serving } = await asking('told-twice', 'supervised')
+      serving.child.kill('SIGTERM')
+      await pollUntil(
+        'the person to be told',
+        async () => serving.told(),
+        said => said.includes(WAITS),
+      )
+      const again = performance.now()
+      serving.child.kill('SIGTERM')
+      expect((await leftInOrder(serving)).at(-1)).toBe('storage')
+      expect(await serving.ended, serving.told().slice(-3000)).toBe(5)
+      expect(performance.now() - again).toBeLessThan(DEFAULT_SHUTDOWN_DEADLINE_MS)
+      expect(serving.told()).toContain('the calls in flight are not waited for')
+      expect(JSON.stringify(serving.lines('shutdown-result').at(-1))).toContain(
+        'the drain was called off',
+      )
+    },
+  )
+})

@@ -13,6 +13,7 @@ import {
   type ChildSetting,
 } from './daemon-children.ts'
 import { childStopLimitOf } from './stop-limits.ts'
+import { STOP_NOW_WORD } from './stop-requests.ts'
 import { Children, socketOf, stopAll, stopAsked, supervise } from './daemon-supervision.ts'
 import { Front } from './daemon-front.ts'
 import { layerWith, type Layer } from './daemon-external.ts'
@@ -654,7 +655,7 @@ async function wound(
     if (drains.length > 0)
       options.stderr('serve: stop requested again: the calls in flight are not waited for')
     for (const { process: to } of drains.flatMap(name => children.of(name) ?? []))
-      if (to.connected) to.send({ control: 'stop-now' })
+      if (to.connected) to.send({ control: STOP_NOW_WORD })
   }
   if (stopNow.aborted) tell()
   else stopNow.addEventListener('abort', tell, { once: true })

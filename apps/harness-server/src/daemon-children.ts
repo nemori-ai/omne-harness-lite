@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import type { S0Record } from './run.ts'
 import { labelOf, type ChildName } from './workers.ts'
 import { envOfChild } from './child-env.ts'
+import { STOP_WORD } from './stop-requests.ts'
 
 export type ChildRole = ChildName['role']
 
@@ -229,7 +230,9 @@ export async function stopChild(
   const gone =
     typeof child.process.exitCode === 'number' || typeof child.process.signalCode === 'string'
   if (!gone) {
-    child.process.kill('SIGTERM')
+    if (child.role === 'storage' && child.process.connected)
+      child.process.send({ control: STOP_WORD })
+    else child.process.kill('SIGTERM')
     if (!(await leaves(child, deadlineMs, sooner))) {
       child.process.kill('SIGKILL')
       await child.exited
