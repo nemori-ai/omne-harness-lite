@@ -6,6 +6,7 @@ import { converterCategoryPlugin } from '@omne-harness/media-adapters/cordis'
 import { mediaEnginesPlugin } from '@omne-harness/media-cordis-contract/cordis'
 import { document, paragraph, sheetXml, workbook } from '@omne-harness/office-files/testing'
 import { officeFiles } from '@omne-harness/office-files-plugin/cordis'
+import { systemTime } from '@omne-harness/time-source'
 import { judgeFileComparison } from '@omne-harness/tool-contract/provider'
 import { toolFileComparersPlugin } from '@omne-harness/tool-cordis-contract/cordis'
 import { afterEach, expect, it } from 'vitest'
@@ -24,7 +25,7 @@ async function standing(config: unknown = {}) {
   await ctx.plugin(mediaEnginesPlugin, { scopeOf: () => deployment })
   await ctx.plugin(toolFileComparersPlugin)
   await ctx.plugin(ToolsDouble)
-  const fiber = ctx.plugin(officeFiles.plugin, config)
+  const fiber = ctx.plugin(officeFiles({ time: systemTime }).plugin, config)
   await fiber
   open.push(() => fiber.dispose())
   return { ctx, fiber }

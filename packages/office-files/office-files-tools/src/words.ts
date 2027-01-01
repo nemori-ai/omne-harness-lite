@@ -71,7 +71,10 @@ export function unlaidFailure({ none, said }: Unlaid, name: string): CallFailure
     case 'unavailable':
       return closed(`the layout program does not run on this computer: ${said}`, UNSEEN)
     case 'unreadable':
-      return closed(`${name} cannot be taken: ${said}`, 'make the file again, or ask the user for one that opens')
+      return closed(
+        `${name} cannot be taken: ${said}`,
+        'make the file again, or ask the user for one that opens',
+      )
     case 'too-large':
     case 'too-many':
       return closed(

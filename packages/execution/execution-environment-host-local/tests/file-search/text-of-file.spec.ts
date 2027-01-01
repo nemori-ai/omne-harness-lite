@@ -37,7 +37,7 @@ describe.each(Object.entries(TREES))('a search by content, %s', (_, tree) => {
       { path: join(root, 'b.txt'), line: { number: 1, excerpt: '违约金' } },
     ])
     expect(asked).toEqual([
-      { access, name: 'a.docx', bytes: packed('a'), signal: expect.any(AbortSignal) },
+      { access, name: 'a.docx', bytes: packed('a'), withinMs: expect.any(Number) },
     ])
     expect(reasons(found.skipped, root)).toEqual({ binary: ['c.bin'] })
   })
@@ -142,10 +142,9 @@ describe.each(Object.entries(TREES))('a search by content, %s', (_, tree) => {
   it('stops before a file its time does not reach, and reads it first the next time; one that is never done is left out', async () => {
     const root = await directory()
     await put(root, { 'a.txt': '违约金', 'b.docx': packed('b'), 'c.txt': '违约金' })
-    const aborted: boolean[] = []
-    const { port, asked } = reader(({ signal }) => {
-      signal.addEventListener('abort', () => aborted.push(true))
-      return new Promise(() => {})
+    const { port, asked } = reader(async ({ withinMs }) => {
+      await new Promise(resolve => setTimeout(resolve, withinMs))
+      return { kind: 'late' }
     })
     const slow = tree({ textOf: port, limits: { searchTimeMs: 30 } })
     const paths: string[] = []
@@ -161,7 +160,6 @@ describe.each(Object.entries(TREES))('a search by content, %s', (_, tree) => {
     expect(paths).toEqual(['a.txt', 'c.txt'])
     expect(skipped).toEqual({ tooLarge: ['b.docx'] })
     expect(asked.length).toBeLessThanOrEqual(2)
-    expect(aborted).toHaveLength(asked.length)
   })
 })
 
@@ -177,10 +175,10 @@ it.each([0, 1])('cuts no character of an excerpt in two, %i before', async shift
   expect(excerpt.isWellFormed()).toBe(true)
 })
 
-it('goes by the time it gave the reader, not by a clock that is a moment behind it', async () => {
+it('goes by what the reader says of its time, not by a clock that is a moment behind it', async () => {
   const root = await directory()
   await put(root, { 'a.txt': '违约金', 'b.docx': packed('b'), 'c.txt': '违约金' })
-  const { port } = reader(() => new Promise(() => {}))
+  const { port } = reader(() => ({ kind: 'late' }))
   const behind = pagedTree({ textOf: port, limits: { searchTimeMs: 30 }, now: () => 0 })
   const first = await searched(behind, root, fine)
   expect(first).toMatchObject({ skipped: [], end: { kind: 'more', stopped: 'time' } })

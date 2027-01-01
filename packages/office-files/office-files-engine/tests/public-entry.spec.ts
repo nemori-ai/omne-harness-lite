@@ -7,6 +7,7 @@ import {
   createOfficeTextEngine,
   type OfficeTextLimits,
 } from '@omne-harness/office-files-engine'
+import { systemTime } from '@omne-harness/time-source'
 import {
   document,
   packed,
@@ -36,7 +37,7 @@ const LIMITS: OfficeTextLimits = {
 
 const open: ReturnType<typeof createOfficeTextEngine>[] = []
 function engineWith(limits: Partial<OfficeTextLimits> = {}) {
-  const made = createOfficeTextEngine({ ...LIMITS, ...limits })
+  const made = createOfficeTextEngine({ ...LIMITS, ...limits }, systemTime())
   open.push(made)
   return made
 }
@@ -287,7 +288,7 @@ describe('the comparer of office files', () => {
   })
   const other = document(paragraph('付款方式', 'H1') + paragraph('违约金 8%'))
   function comparerWith(limits: Partial<OfficeTextLimits> = {}) {
-    const made = createOfficeComparer({ ...LIMITS, ...limits })
+    const made = createOfficeComparer({ ...LIMITS, ...limits }, systemTime())
     open.push(made as never)
     return made
   }

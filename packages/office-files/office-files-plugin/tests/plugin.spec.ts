@@ -7,6 +7,7 @@ import { converterCategoryPlugin } from '@omne-harness/media-adapters/cordis'
 import { mediaEnginesPlugin } from '@omne-harness/media-cordis-contract/cordis'
 import { document, paragraph } from '@omne-harness/office-files/testing'
 import { officeFiles } from '@omne-harness/office-files-plugin/cordis'
+import { systemTime } from '@omne-harness/time-source'
 import { officeDeclares } from '@omne-harness/office-files-plugin/declares'
 import { toolFileComparersPlugin } from '@omne-harness/tool-cordis-contract/cordis'
 import { expect, it } from 'vitest'
@@ -22,7 +23,7 @@ async function standing(config: unknown = {}) {
   await ctx.plugin(mediaEnginesPlugin, { scopeOf: () => deployment })
   await ctx.plugin(toolFileComparersPlugin)
   await ctx.plugin(ToolsDouble)
-  const fiber = ctx.plugin(officeFiles.plugin, config)
+  const fiber = ctx.plugin(officeFiles({ time: systemTime }).plugin, config)
   await fiber
   const placed = () =>
     (ctx.get('dynamis') as DynamisService)
@@ -88,7 +89,7 @@ it('brings the tool it declares', async () => {
   const { ctx } = await standing()
   expect(officeDeclares.tools.map(({ name }) => name)).toEqual(['Office'])
   expect((ctx.get('officialTools') as ToolsDouble).brought).toEqual(['Office'])
-  expect(officeFiles.manifest.server?.members).toContainEqual(
+  expect(officeFiles({ time: systemTime }).manifest.server?.members).toContainEqual(
     expect.objectContaining({ point: 'tool.tools', key: 'Office' }),
   )
 })

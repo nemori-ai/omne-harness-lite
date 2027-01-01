@@ -11,9 +11,14 @@ import { describe, expect, it } from 'vitest'
 import { readZip, unpacked } from '../src/zip.ts'
 import { LIMITS } from './said.ts'
 
+function partsOf(bytes: Uint8Array) {
+  const parts = readZip(bytes, LIMITS)
+  if (typeof parts === 'string') throw new Error(parts)
+  return parts
+}
 const book = (rows: readonly (readonly MadeCell[])[]) => workbook([['表', sheetXml(rows)]])
 const sheetOf = (bytes: Uint8Array) =>
-  new TextDecoder().decode(unpacked(readZip(bytes, LIMITS).get('xl/worksheets/sheet1.xml')!))
+  new TextDecoder().decode(unpacked(partsOf(bytes).get('xl/worksheets/sheet1.xml')!))
 function counted(input: CountInput) {
   const made = withCounted(input, LIMITS)
   if (typeof made === 'string') throw new Error(made)
@@ -123,7 +128,7 @@ describe('a workbook that was counted', () => {
             .replaceAll(/(<f>[^<]*<\/f>)<v>[^<]*<\/v>/gu, '$1')
             .replaceAll(/ t="str"(?=><f>)/gu, '')
         expect(bare(made.bytes)).toBe(bare(bytes))
-        const [before, after] = [readZip(bytes, LIMITS), readZip(made.bytes, LIMITS)]
+        const [before, after] = [partsOf(bytes), partsOf(made.bytes)]
         for (const [name, entry] of before)
           if (name !== 'xl/worksheets/sheet1.xml')
             expect(after.get(name)!.packed).toEqual(entry.packed)
@@ -160,15 +165,15 @@ describe('a file as it is given to another program', () => {
     const copy = withoutMacros(withMacros, LIMITS)
     if (typeof copy === 'string') throw new Error(copy)
     expect(copy.kind).toBe('excel')
-    const parts = readZip(copy.bytes, LIMITS)
+    const parts = partsOf(copy.bytes)
     expect([...parts.keys()]).not.toContain('xl/vbaProject.bin')
     const types = new TextDecoder().decode(unpacked(parts.get('[Content_Types].xml')!))
     expect(types).toContain('spreadsheetml.sheet.main+xml')
     expect(types).not.toContain('macroEnabled')
     const made = counted({ bytes: withMacros, counted: book([[1, { f: 'A1*2', v: 2 }]]) })
     expect(made.written).toEqual([{ at: '表!B1', value: '2' }])
-    expect(readZip(made.bytes, LIMITS).get('xl/vbaProject.bin')!.packed).toEqual(
-      readZip(withMacros, LIMITS).get('xl/vbaProject.bin')!.packed,
+    expect(partsOf(made.bytes).get('xl/vbaProject.bin')!.packed).toEqual(
+      partsOf(withMacros).get('xl/vbaProject.bin')!.packed,
     )
   })
 
@@ -185,7 +190,7 @@ describe('a file as it is given to another program', () => {
     const copy = withoutMacros(bytes, LIMITS)
     if (typeof copy === 'string') throw new Error(copy)
     expect(copy.kind).toBe(kind)
-    const types = unpacked(readZip(copy.bytes, LIMITS).get('[Content_Types].xml')!)
+    const types = unpacked(partsOf(copy.bytes).get('[Content_Types].xml')!)
     expect(new TextDecoder().decode(types)).toContain(`officedocument.${plain}.main+xml`)
   })
 

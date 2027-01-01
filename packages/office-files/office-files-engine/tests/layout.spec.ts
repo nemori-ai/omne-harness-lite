@@ -10,6 +10,7 @@ import {
   wholeDeck as deck,
   wholeText as text,
 } from '@omne-harness/office-files/testing'
+import { systemTime } from '@omne-harness/time-source'
 import { unzipSync } from 'fflate'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { createOfficeLayout, type OfficeLayout } from '@omne-harness/office-files-engine'
@@ -26,7 +27,7 @@ const LIMITS: LayoutLimits = {
 }
 const open: Layout[] = []
 function layoutWith(limits: Partial<LayoutLimits> = {}) {
-  const made = createLayout({ ...LIMITS, ...limits })
+  const made = createLayout({ ...LIMITS, ...limits }, systemTime())
   open.push(made)
   return made
 }
@@ -174,7 +175,7 @@ describe.runIf(isConfined)('the layout program', () => {
 describe('a computer with no way to confine it', () => {
   it('has no layout program, and starts nothing', async () => {
     expect(confined(['node'], [], 'linux')).toBeUndefined()
-    const layout = createLayout(LIMITS, () => undefined)
+    const layout = createLayout(LIMITS, systemTime(), () => undefined)
     open.push(layout)
     const answer = layout.recalculated(SUM, live())
     await expect(answer).resolves.toMatchObject({
@@ -192,7 +193,9 @@ describe.runIf(isConfined)('a file between the sums over it and the layout progr
   })
   function officeLayout() {
     const sums = { entries: 1_000, expandedBytes: 1e8, saidCharacters: 1e6 }
-    made.push(createOfficeLayout({ ...LIMITS, ...sums, heapMegabytes: 512, idleMs: 1_000 }))
+    made.push(
+      createOfficeLayout({ ...LIMITS, ...sums, heapMegabytes: 512, idleMs: 1_000 }, systemTime()),
+    )
     return made.at(-1)!
   }
 
@@ -255,7 +258,7 @@ describe.runIf(isConfined)('the place the layout program runs in', () => {
 
   it('is left by all in it when who started it is gone', async () => {
     const host = JSON.stringify(new URL('../dist/layout.js', import.meta.url).href)
-    const code = `import(${host}).then(({createLayout})=>{createLayout(${JSON.stringify(LIMITS)}).recalculated(Buffer.from(process.argv[1],'base64'),new AbortController().signal)})`
+    const code = `Promise.all([import(${host}),import('@omne-harness/time-source')]).then(([{createLayout},{systemTime}])=>{createLayout(${JSON.stringify(LIMITS)},systemTime()).recalculated(Buffer.from(process.argv[1],'base64'),new AbortController().signal)})`
     const parent = spawn(process.execPath, ['-e', code, Buffer.from(SUM).toString('base64')])
     await expect.poll(() => programs().length, { timeout: 10_000 }).toBeGreaterThan(0)
     parent.kill('SIGKILL')

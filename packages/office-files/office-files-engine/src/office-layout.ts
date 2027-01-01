@@ -1,4 +1,5 @@
 import type { Counted, LayoutFaults, OfficeKind, ReadLimits } from '@omne-harness/office-files'
+import type { TimeSource } from '@omne-harness/time-source'
 import {
   createLayout,
   type LayoutKind,
@@ -45,10 +46,10 @@ const WHY = {
 } as const satisfies Readonly<Record<string, Unlaid>>
 
 /** The layout program between the sums over the file that come before and after it. */
-export function createOfficeLayout(limits: OfficeLayoutLimits): OfficeLayout {
+export function createOfficeLayout(limits: OfficeLayoutLimits, time: TimeSource): OfficeLayout {
   const { entries, expandedBytes, saidCharacters } = limits
-  const layout = createLayout(limits)
-  const threads = createReadingThreads(limits)
+  const layout = createLayout(limits, time)
+  const threads = createReadingThreads(limits, time)
   async function summed<A extends Act>(
     act: A,
     given: Parameters<Acts[A]>[0],

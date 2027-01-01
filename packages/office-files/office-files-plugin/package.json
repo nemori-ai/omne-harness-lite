@@ -39,6 +39,7 @@
     "@omne-harness/office-files-engine": "workspace:*",
     "@omne-harness/office-files-tools": "workspace:*",
     "@omne-harness/plugin-official": "workspace:*",
+    "@omne-harness/time-source": "workspace:*",
     "@omne-harness/tool-contract": "workspace:*",
     "@omne-harness/tool-cordis-contract": "workspace:*",
     "zod": "catalog:"

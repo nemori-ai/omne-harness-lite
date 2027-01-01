@@ -10457,6 +10457,9 @@ importers:
       '@omne-harness/office-files':
         specifier: workspace:*
         version: link:../office-files
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
       sharp:
         specifier: 'catalog:'
         version: 0.35.3(@types/node@24.13.6)
@@ -10506,6 +10509,9 @@ importers:
       '@omne-harness/plugin-official':
         specifier: workspace:*
         version: link:../../plugin/plugin-official
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
       '@omne-harness/tool-contract':
         specifier: workspace:*
         version: link:../../tool/tool-contract

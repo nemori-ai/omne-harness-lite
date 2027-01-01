@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { every, type TimeSource } from '@omne-harness/time-source'
 import type { Drawn, LayoutAnswer, LayoutJob } from './layout-job.ts'
 import { confined } from './layout-place.ts'
 
@@ -68,10 +69,11 @@ type Run = Readonly<{
   signal: AbortSignal
   running: Set<ChildProcess>
   confine: typeof confined
+  time: TimeSource
 }>
 function asked(
   job: LayoutJob,
-  { limits, signal, running, confine }: Run,
+  { limits, signal, running, confine, time }: Run,
 ): Promise<LayoutAnswer | Unlaid> {
   const program = confine([process.execPath, HOST, JSON.stringify(job)], [job.temporary, job.fonts])
   if (program === undefined) return Promise.resolve(UNCONFINED)
@@ -98,16 +100,15 @@ function asked(
       killed(child)
     }
     const onAbort = (): void => end(STOPPED)
-    const timer = setTimeout(
-      () => end({ none: 'too-long', said: `it took longer than ${String(limits.timeMs)} ms` }),
-      limits.timeMs + 2_000,
+    const late = time.after(limits.timeMs + 2_000, () =>
+      end({ none: 'too-long', said: `it took longer than ${String(limits.timeMs)} ms` }),
     )
-    const looking = setInterval(() => {
+    const looking = every(time, LOOK_MS, () => {
       void heldBy(child.pid ?? 0).then(held => {
         if (held > limits.memoryMegabytes)
           end({ none: 'too-large', said: `it held more than ${String(limits.memoryMegabytes)} MB` })
       })
-    }, LOOK_MS)
+    })
     child.stderr!.setEncoding('utf8').on('data', (text: string) => {
       said = (said + text).slice(-SAID_MOST)
     })
@@ -115,8 +116,8 @@ function asked(
       answer ??= given as LayoutAnswer
     })
     const settle = (): void => {
-      clearTimeout(timer)
-      clearInterval(looking)
+      late()
+      looking()
       signal.removeEventListener('abort', onAbort)
       running.delete(child)
       resolve(answer ?? { none: 'failed', said: said.trim() || 'the program ended without a word' })
@@ -132,7 +133,11 @@ function asked(
 }
 
 /** The layout program, one file in one process of its own: it lends its sums and its pictures, and no file it writes goes to anybody. */
-export function createLayout(limits: LayoutLimits, confine: typeof confined = confined) {
+export function createLayout(
+  limits: LayoutLimits,
+  time: TimeSource,
+  confine: typeof confined = confined,
+) {
   const running = new Set<ChildProcess>()
   const waiting: (() => void)[] = []
   let taken = 0
@@ -197,7 +202,7 @@ export function createLayout(limits: LayoutLimits, confine: typeof confined = co
         ...(wanted.act === 'draw' && { dpi: limits.dpi, images: limits.images }),
       } as LayoutJob
       await writeFile(job.input, bytes)
-      const answer = await asked(job, { limits, signal, running, confine })
+      const answer = await asked(job, { limits, signal, running, confine, time })
       if ('none' in answer) return answer
       if ('code' in answer) return { none: WHY[answer.code] ?? 'failed', said: answer.said }
       return await taking(job, answer.done)

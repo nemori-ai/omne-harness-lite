@@ -1509,6 +1509,8 @@ export type TextOfFileAnswer = {
     readonly kind: 'unreadable';
 } | {
     readonly kind: 'notNow';
+} | {
+    readonly kind: 'late';
 };
 export type TextOfFile<P> = {
     readonly takes: (name: string) => number | undefined;
@@ -1516,7 +1518,7 @@ export type TextOfFile<P> = {
         readonly access: Access<P>;
         readonly name: string;
         readonly bytes: Uint8Array;
-        readonly signal: AbortSignal;
+        readonly withinMs: number;
     }) => Promise<TextOfFileAnswer>;
 };
 ```

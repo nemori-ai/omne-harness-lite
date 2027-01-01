@@ -177,7 +177,6 @@ const unfit = (page: LaidPage): readonly Finding[] =>
       return { at: '', says: `a number${beside} does not fit its column and is shown as ###` }
     })
 
-/** What is wrong with how a file looks, as far as it can be measured. */
 export function layoutFaults(
   bytes: Uint8Array,
   pages: readonly LaidPage[],

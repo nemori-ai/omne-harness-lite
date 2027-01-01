@@ -28,6 +28,7 @@
     "@deepseek-ai/libreoffice-kit": "catalog:",
     "@omne-harness/media-contract": "workspace:*",
     "@omne-harness/office-files": "workspace:*",
+    "@omne-harness/time-source": "workspace:*",
     "sharp": "catalog:",
     "unpdf": "catalog:"
   },
