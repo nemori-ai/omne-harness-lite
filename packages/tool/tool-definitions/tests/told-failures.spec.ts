@@ -117,6 +117,26 @@ it.each<[ToolsAsked, ToolFailure, string]>([
     'Tools execute did not run: Lookup cannot be used in this session. Sending it again will not help. Instead: Tools search lists the tools there are.',
   ],
   [
+    EXECUTE,
+    { kind: 'denied', action: 'admit' } as unknown as ToolFailure,
+    'Tools execute did not run: this session may not do that. Nothing in this call changes that: take another way, or tell the person.',
+  ],
+  [
+    EXECUTE,
+    { kind: 'denied', action: 'forward-other-target' } as unknown as ToolFailure,
+    'Tools execute broke inside: the call made ready for Lookup is not the one that was asked for. This is a fault of the tool, not of your call. Nothing was done.',
+  ],
+  [
+    EXECUTE,
+    { kind: 'denied', action: 'forward-other-binding' } as unknown as ToolFailure,
+    'Tools execute broke inside: the call of Lookup that is kept for this one is not the one that was asked for. This is a fault of the tool, not of your call. Whether part of it was done is not known: check before you send it again.',
+  ],
+  [
+    EXECUTE,
+    { kind: 'invalid', field: 'intent', reason: 'Lookup find needs it' } as unknown as ToolFailure,
+    'Tools execute did not run: one thing to correct. intent: Lookup find needs it.',
+  ],
+  [
     READ,
     { kind: 'denied', action: 'read' } as unknown as ToolFailure,
     'Tools read_result did not run: this session may not do that. Nothing in this call changes that: take another way, or tell the person.',

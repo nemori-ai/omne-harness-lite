@@ -15,7 +15,6 @@ import { equalValue, evidenceFields, invalidAt, missingAt, nonempty } from './se
 
 const CONCLUSIONS: ReadonlySet<string> = new Set(['complete', 'fail', 'cancelled'])
 const KINDS_WITHOUT_DETAIL: ReadonlySet<string> = new Set([
-  'request-rejected',
   'compaction-invalid',
   'compaction-failed',
   'message-rejected',
@@ -57,6 +56,10 @@ function validateRunEnd(end: RunEnd): void {
   switch (failure.kind) {
     case 'node-failed':
       validateNodeFailure(failure)
+      return
+    case 'request-rejected':
+      for (const key of ['field', 'reason', 'diagnostic'] as const)
+        nonempty(failure[key], `ended.end.failure.${key}`)
       return
     case 'model-refused':
       nonempty(failure.failure, 'ended.end.failure.failure')

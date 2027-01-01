@@ -16,7 +16,8 @@ import {
 import { toolAvailabilityReference } from '@omne-harness/tool-contract/provider'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import type { DrbDirectoryTargets } from '@omne-harness/session-adapters/cordis'
-import { callOf, consumerOf, directoryInDrb, modeOf } from '../../entry/tool-requests.ts'
+import { askedModeOf } from '@omne-harness/tool-host-local'
+import { callOf, consumerOf, directoryInDrb } from '../../entry/tool-requests.ts'
 import { toolLimitsOf, type ToolSettingReads } from '../../entry/tool-limits.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import { classify } from '../authorization/principals.ts'
@@ -276,7 +277,7 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       scope: runToolScope(tenant, consumer),
       consumer,
       batchDecision: null,
-      mode: modeOf(definition, effective),
+      mode: askedModeOf(definition, effective),
       limits: { concurrency: null, scopeBudget: null, ...settled.ok.limits },
     }
     return request

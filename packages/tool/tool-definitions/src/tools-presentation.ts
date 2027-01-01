@@ -181,6 +181,7 @@ export function presentUnfinished(answer: Unfinished): ToolResult<ToolMessageCon
               after: null,
             },
           },
+          ...(answer.note === undefined ? {} : { says: answer.note }),
           note: `This is not target completion. ${pendingNote(answer)}`,
         }),
       )

@@ -23,6 +23,7 @@ import type { CheckpointedToolExecutor } from './checkpointed-author.ts'
 import type { ToolSourceWithheld } from './entry-source.ts'
 import type { TextRenderer, ToolExecutor } from './execution.ts'
 import type { Access, Adoption, DurableEvidence, ToolCallId } from './identity.ts'
+import type { PersonText } from './person-text.ts'
 import type { ToolReleaseDescriber, ToolReleaseTargeter } from './release-detail.ts'
 import type { Reply, ToolFailure, ToolRenderedResult } from './results.ts'
 
@@ -148,6 +149,7 @@ export type ToolAuthor<A, R, E, B extends ContentBlock> = Readonly<{
         renderer: TextRenderer<R>
         ephemeralGroup?: (value: R) => string | undefined
         brief?: (value: R) => string | undefined
+        forPerson?: (value: R) => PersonText | undefined
         program: ToolProgramOutput<R>
       }>
     | Readonly<{

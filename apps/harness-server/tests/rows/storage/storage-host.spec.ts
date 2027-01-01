@@ -402,6 +402,8 @@ describe('the close adapter (acceptance 5)', () => {
     const residual = fakeControl(() =>
       Promise.resolve({
         kind: 'incomplete',
+        waitsFor: 'workers',
+        lateMs: 612,
         residuals: [
           {
             domain: { scope: { kind: 'tenant', tenant: 'secret-tenant' }, transactionDomain: 'd' },
@@ -420,8 +422,9 @@ describe('the close adapter (acceptance 5)', () => {
     const result = await handle.stop(monotonicClock.now() + 2000)
     expect(result).toMatchObject({ kind: 'incomplete' })
     if (result.kind !== 'incomplete') return
-    expect(result.detail).toContain('1')
-    expect(result.detail).toContain('writer')
+    expect(result.detail).toBe(
+      '1 residual storage worker(s): writer 1, reader 0; judged 612 ms after the deadline',
+    )
     expect(result.detail).not.toContain('secret-tenant')
 
     const { registry: other, host: hanging } = await hostOn(expectedStorage)
@@ -433,6 +436,28 @@ describe('the close adapter (acceptance 5)', () => {
     expect(monotonicClock.now() - started).toBeLessThan(1500)
     expect(late).toMatchObject({ kind: 'incomplete' })
   })
+
+  test.each([
+    [
+      'last-sync',
+      '1 storage control(s) with every worker ended and the last writes not confirmed on disk',
+    ],
+    ['workers', '1 storage control(s) with a worker thread that has not ended and cannot be named'],
+  ] as const)(
+    'a close with no residual to name that waits for %s is not settled, and says which',
+    async (waitsFor, said) => {
+      const { registry, host } = await hostOn(expectedStorage)
+      const answer = { kind: 'incomplete', residuals: [], waitsFor, lateMs: 3 } as const
+      host.attachControl(fakeControl(() => Promise.resolve(answer)))
+      const report = await runShutdown(registry, expectedStorage, 2000, monotonicClock)
+      expect(report).toMatchObject({
+        overall: 'incomplete',
+        outcomes: [
+          { result: { kind: 'incomplete', detail: `${said}; judged 3 ms after the deadline` } },
+        ],
+      })
+    },
+  )
 
   test('the lease port admits before stop and refuses after it', async () => {
     const { registry, host } = await hostOn(expectedStorage)

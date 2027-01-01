@@ -109,6 +109,7 @@ describe('assets/v1 asset operations on the release tree', () => {
           ['LoopDefinition', 'directory'],
           ['WorkflowDefinition', 'directory'],
           ['converter', 'data'],
+          ['im-account', 'data'],
           ['loop-extension', 'directory'],
           ['mcp', 'data'],
           ['model-provider', 'none'],

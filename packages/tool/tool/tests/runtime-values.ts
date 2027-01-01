@@ -61,6 +61,7 @@ import {
   type ToolLedgerGuards,
   type ToolInvokeAuthority,
   type ToolLedgerStore,
+  type StartVerdict,
 } from '@omne-harness/tool'
 import { createMemoryToolLedgerStore, type MemoryToolLedgerStore } from '@omne-harness/tool/testing'
 
@@ -286,6 +287,8 @@ export type GuardOptions = Readonly<{
   grantThrows?: string
   results?: TextResultFactory<Block>
   startRefused?: Set<string>
+  /** What the guard says stands in the way of the calls in `startRefused`. */
+  refusedOf?: Extract<StartVerdict, { kind: 'refused' }>['of']
   startUnavailable?: string
 }>
 
@@ -386,7 +389,11 @@ export function guards(options: GuardOptions = {}): ToolLedgerGuards<Principal, 
           if (options.startUnavailable !== undefined)
             resolve({ kind: 'unavailable', diagnostic: options.startUnavailable })
           else if (options.startRefused?.has(input.call) === true)
-            resolve({ kind: 'refused', reason: 'programmatic invocation is no longer permitted' })
+            resolve({
+              kind: 'refused',
+              reason: 'programmatic invocation is no longer permitted',
+              ...(options.refusedOf === undefined ? {} : { of: options.refusedOf }),
+            })
           else resolve({ kind: 'allowed' })
         }),
     },

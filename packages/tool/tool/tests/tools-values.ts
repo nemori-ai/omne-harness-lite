@@ -188,6 +188,7 @@ export async function sourceFixture(
   return {
     f,
     runtime,
+    reads,
     access,
     content,
     bytes,

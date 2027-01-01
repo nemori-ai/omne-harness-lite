@@ -59,7 +59,6 @@ const FIT_REASONS = ['fixed', 'protected-floor', 'after-compaction'] as const
 const NODE_CATEGORIES = ['exception', 'invariant', 'unsupported-path', 'rejected'] as const
 const CONCLUSIONS = ['complete', 'fail', 'cancelled'] as const
 const PLAIN_FAILURES = [
-  'request-rejected',
   'compaction-invalid',
   'compaction-failed',
   'message-rejected',
@@ -336,6 +335,11 @@ function failureOf(failure: JsonValue): SessionRunCause {
   switch (kind) {
     case 'node-failed':
       return nodeFailureOf(failure)
+    case 'request-rejected': {
+      const field = textAt(failure, 'field')
+      const reason = textAt(failure, 'reason')
+      return field === undefined || reason === undefined ? { kind } : { kind, field, reason }
+    }
     case 'model-refused':
       return {
         kind,

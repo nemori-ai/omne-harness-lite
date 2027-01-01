@@ -116,6 +116,7 @@ export type OperationReceipt =
       state: ToolState
       start: Extract<ToolStartRecord, { kind: 'resume' }>
     }>
+  | Readonly<{ kind: 'refused-resume'; state: ToolState }>
   | Readonly<{ kind: 'close-wait'; state: ToolState }>
 
 export type OperationRecord = Readonly<{
@@ -492,6 +493,9 @@ export type LedgerUsageQuery = Readonly<{
   limit: number
 }>
 
+/** The one row a call has, whether or not its records are still kept: a page of at most one. */
+export type LedgerUsageOfCall = Readonly<{ tenant: TenantId; call: ToolCallId }>
+
 export type LedgerUsageRead =
   | Readonly<{ kind: 'page'; facts: readonly ToolUsageFact[]; undated: number; more: boolean }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
@@ -504,5 +508,5 @@ export interface ToolLedgerStore {
   commit(input: LedgerCommitInput): Promise<LedgerCommit>
   due(tenant: TenantId, now: ToolInstant, limit: number): Promise<LedgerDueRead>
   scanPending(input: LedgerPendingScanInput): Promise<LedgerPendingScan>
-  usage(query: LedgerUsageQuery): Promise<LedgerUsageRead>
+  usage(query: LedgerUsageQuery | LedgerUsageOfCall): Promise<LedgerUsageRead>
 }

@@ -82,7 +82,11 @@ const runCause = {
       upstreamStatus: { rule: nullable(text) },
       throttled: { rule: literal('yes'), optional: true, since: 3 },
     }),
-    object({ kind: { rule: literal('request-rejected') } }),
+    object({
+      kind: { rule: literal('request-rejected') },
+      field: { rule: text, optional: true, since: 6 },
+      reason: { rule: text, optional: true, since: 6 },
+    }),
     object({
       kind: { rule: literal('cannot-fit') },
       reason: { rule: withUnknown(literal('fixed', 'protected-floor', 'after-compaction')) },

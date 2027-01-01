@@ -83,6 +83,7 @@ function segmentedModule(
   initial: (context: ToolSegmentContext) => Promise<Segment>,
   resume: (input: Resumed) => Promise<Segment>,
   waits: readonly unknown[] = [ask],
+  description = 'A checkpointed test author',
 ): ToolImplementationModule<unknown, ContentBlock> {
   return {
     executor: { ...adoption('executor'), owner: 'conformance' },
@@ -119,7 +120,7 @@ function segmentedModule(
       return defineFunctionTool({
         operation: operation.ok,
         implementation: {
-          description: 'A checkpointed test author',
+          description,
           backgroundAllowed: false,
           declarations: definition.declarations,
         },
@@ -276,7 +277,12 @@ async function harness(
     }
     const value = { ...authorAccess, call: callId(call), start: record, request: fixed }
     const binding = unbox(
-      await bindings.resolve({ ...authorAccess, call: callId(call), request: fixed }),
+      await bindings.resolve({
+        ...authorAccess,
+        call: callId(call),
+        request: fixed,
+        isResuming: true,
+      }),
     )
     if (binding.kind !== 'checkpointed') throw new Error('expected a checkpointed binding')
     const permit = unbox(await authority.prepare(value))
@@ -362,6 +368,51 @@ describe('the local binding of a checkpointed author', () => {
         },
       },
     ])
+  })
+
+  it('TL-81 looks for its author again only where the one it was bound to left while it waited, and keeps what it knows of the call', async () => {
+    const { bindings, start, resume, registry, resumed, fixed } = await harness(() =>
+      Promise.resolve(suspended()),
+    )
+    const { binding, live, start: first } = await start()
+    await drain(live)
+    const asking = { ...authorAccess, call: callId('c1'), request: fixed }
+    expect(unbox(await bindings.resolve({ ...asking, isResuming: true }))).toBe(binding)
+    registry.retire('author')
+    const resumedByNext: Resumed[] = []
+    const next = segmentedModule(
+      () => Promise.reject(new Error('it starts nothing')),
+      input => {
+        resumedByNext.push(input)
+        return Promise.resolve(succeed({ kind: 'completed', value: { resumed: true } }))
+      },
+      [ask],
+      'The same author, built again',
+    )
+    unbox(
+      registry.register({
+        ...authorAccess,
+        authority: authorAuthority,
+        loaded: unbox(await loadAuthor(next)),
+      }),
+    )
+    expect(unbox(await bindings.resolve(asking))).toBe(binding)
+    const state = new Uint8Array([1, 2, 3])
+    const answered = { state, response: responseOf('start-c1', { kind: 'declined' }) }
+    const going = await resume('start-c1/wait/resume', 'state/start-c1', answered)
+    await drain(unbox(going.answer))
+    expect(resumedByNext).toEqual([{ checkpoint: state, response: { kind: 'declined' } }])
+    expect(resumed).toEqual([])
+    expect(going.binding).not.toBe(binding)
+    const known = await going.binding.inspectStart({
+      ...authorAccess,
+      call: callId('c1'),
+      start: first,
+    })
+    expect(known).toEqual(
+      await binding.inspectStart({ ...authorAccess, call: callId('c1'), start: first }),
+    )
+    expect(unbox(known)).not.toMatchObject({ kind: 'absent' })
   })
 
   it('proves the checkpoint of a suspended segment, and not of another start or schema', async () => {

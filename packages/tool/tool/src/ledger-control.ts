@@ -1,7 +1,6 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   type BackgroundSource,
-  decodeToolOperationId,
   type ControlProgress,
   type ControlReceipt,
   type ConsumerRef,
@@ -39,12 +38,18 @@ import {
   backgroundCell,
   backgroundPlaceholder,
   backgroundTiming,
-  currentWait,
   type TimingClose,
 } from './ledger-background.ts'
-import { releasedQueue } from './ledger-ending.ts'
-import { ENDED_BEFORE_START, withdrawnBy } from './ledger-unstarted.ts'
-import { deleteTasks, dropSuspensionContent, nextState } from './ledger-start.ts'
+import { controlFinished, endedBy, standingEnd } from './ledger-control-ends.ts'
+import {
+  closedTiming,
+  committedAt,
+  endAtCheckpoint,
+  type Interrupted,
+} from './ledger-suspended-end.ts'
+import { STILL_RUNNING } from './ledger-ending.ts'
+import { ENDED_BEFORE_START } from './ledger-unstarted.ts'
+import { deleteTasks, nextState } from './ledger-start.ts'
 import { giveBack } from './ledger-release-plan.ts'
 import { commonOf, type StateBody } from './ledger-state.ts'
 import { taskKey, type CallRecord, type LedgerWrite } from './ledger-store.ts'
@@ -136,17 +141,10 @@ const WITHDRAWN_RUNNING =
 const LIMIT_PASSED =
   'The call passed the longest time its tool may run in the foreground, and it was asked to stop. Whether it has stopped, and what it already did, is not known: check before you make it again.'
 
-function interruptedBy(command: ControlCommand) {
-  if (command.origin === 'foreground-limit')
-    return { kind: 'interrupted', cause: { kind: 'foreground-limit' } } as const
-  return {
-    kind: 'interrupted',
-    cause: {
-      kind: 'control',
-      operation: command.operation,
-      withdrawn: withdrawnBy(command.intent),
-    },
-  } as const
+function interruptedBy(command: ControlCommand): Interrupted {
+  return command.origin === 'foreground-limit'
+    ? { kind: 'interrupted', cause: { kind: 'foreground-limit' } }
+    : endedBy(command)
 }
 
 function outOfReach(
@@ -270,8 +268,7 @@ function decideUnstarted(
   }
 }
 
-// The foreground gets its final now; the running execution is asked to stop and keeps its queue
-// position until its real final comes in as a late version.
+// The foreground gets its final now; the execution keeps its queue position until its real final comes in late.
 function decideForegroundWithdraw(
   snapshot: Snapshot,
   call: CallRecord,
@@ -293,7 +290,7 @@ function decideForegroundWithdraw(
   )
   if ('kind' in made) return made
   if ('failure' in made) return reply(made)
-  const effect = { kind: 'unknown', diagnostic: 'withdrawn-execution-still-running' } as const
+  const effect = { kind: 'unknown', diagnostic: STILL_RUNNING } as const
   const settled = settlementWrites(snapshot, command, consumer, terminal, made.ok, mint, effect)
   if ('failure' in settled) return reply(settled)
   const { version, delivery } = settled.ok.version
@@ -543,24 +540,6 @@ function decideLiveStop(
   }
 }
 
-export function invalidationOperation(wait: string): ToolOperationId | null {
-  const decoded = decodeToolOperationId(`${wait}/invalidate`)
-  return 'ok' in decoded ? decoded.ok : null
-}
-
-function closedTiming(timing: ToolState['timing']): ToolState['timing'] {
-  return timing.kind === 'paused' || timing.kind === 'closed'
-    ? { kind: 'closed', accumulatedMs: timing.accumulatedMs }
-    : timing
-}
-
-export function standingEnd(controls: readonly ControlRecord[]): ControlRecord | undefined {
-  return controls.find(
-    ({ intent, progress }) =>
-      (intent.kind === 'stop' || intent.kind === 'withdraw') && progress.kind !== 'rejected',
-  )
-}
-
 export type StandingEndCommand = Command &
   Readonly<{ control: ToolOperationId; timing?: TimingClose }>
 
@@ -604,126 +583,36 @@ function decideSuspendedControl(
   const named = standing?.operation ?? command.operation
   if (call.state.phase !== 'suspended' || call.state.execution.kind !== 'suspended')
     return reply(invalid('call', 'not-suspended'))
-  const { checkpoint } = call.state.execution
-  const committed = [...snapshot.suspensions.values()].find(
-    entry => entry.checkpoint !== null && sameFactValue(entry.checkpoint.payload, checkpoint),
-  )?.checkpoint
-  if (committed === undefined || committed === null || call.start === null)
-    return reply(invalid('checkpoint', 'not-committed-by-suspend'))
-  const wait = currentWait(snapshot)
-  if (wait === undefined) return reply(invalid('wait', 'no-current-wait'))
-  const invalidation = invalidationOperation(wait.record.intent.wait)
-  if (invalidation === null) return reply(invalid('wait', 'no-invalidation-operation'))
-  const terminal = interruptedBy({ ...command, operation: named })
-  const made = syntheticChannels(
-    command,
-    { terminal, consumer: call.request.consumer, closedResult: committed.closedResult },
-    prepared,
-  )
-  if ('kind' in made) return made
-  if ('failure' in made) return reply(made)
-  const effect = { kind: 'unknown', diagnostic: 'suspended-segments-effect-unreported' } as const
-  const settled = settlementWrites(
-    snapshot,
-    command,
-    call.request.consumer,
-    terminal,
-    made.ok,
-    mint,
-    effect,
-  )
-  if ('failure' in settled) return reply(settled)
-  const first = settled.ok
-  const { version, delivery } = first.version
+  const committed = committedAt(snapshot, call.state.execution.checkpoint)
+  if ('failure' in committed) return reply(committed)
+  const { closedResult, exclusion } = committed.ok
   const source = controlSource(call, command, mint)
-  const ended = { kind: 'already-ended', evidence: committed.exclusion } as const
+  const ended = { kind: 'already-ended', evidence: exclusion } as const
   const control: ControlRecord =
     standing === null
       ? { operation: named, intent, source, progress: ended }
       : { ...standing, progress: controlFinished(standing.progress) ? standing.progress : ended }
-  const current = commonOf(call.state)
-  const relation =
-    call.state.relation === 'background'
-      ? ({ relation: 'background' } as const)
-      : ({ relation: 'foreground', foreground: { kind: 'final', result: version } } as const)
-  const body: StateBody = {
-    ...current,
-    phase: 'settled',
-    wait: { kind: 'none' },
-    result: version,
-    ...relation,
-    terminal,
-    effect,
-    timing: closedTiming(backgroundTiming(current.timing, command.timing, 'withdrawn')),
-    queue: releasedQueue(current.queue, committed.exclusion),
-    controls: [...current.controls.filter(each => each.operation !== named), control],
-    delivery,
-  }
-  const state = nextState(call, body, mint.revision)
-  const receipt: ControlReceipt = {
-    operation: named,
-    state,
-    progress: control.progress,
-  }
-  const given = giveBack(snapshot, call, mint)
-  if ('failure' in given) return reply(given)
-  const replaced = snapshot.tasks.filter(
-    task =>
-      task.kind === 'queue' ||
-      task.kind === 'stop' ||
-      task.kind === 'suspend' ||
-      task.kind === 'prepare' ||
-      (task.kind === 'wait-registration' && task.action === 'ensure'),
+  const ending = endAtCheckpoint(
+    snapshot,
+    call,
+    command,
+    committed.ok,
+    {
+      terminal: interruptedBy({ ...command, operation: named }),
+      closedResult,
+      controls: [...call.state.controls.filter(each => each.operation !== named), control],
+      timing: backgroundTiming(call.state.timing, command.timing, 'withdrawn'),
+      closedBy: source,
+    },
+    prepared,
+    mint,
   )
-  const writes: LedgerWrite[] = [
-    put({ kind: 'call', call: { ...call, state } }),
-    ...first.writes,
-    ...dropSuspensionContent(snapshot),
-    put({
-      kind: 'wait',
-      wait: {
-        ...wait,
-        record: {
-          intent: wait.record.intent,
-          phase: 'closed',
-          cause: 'cancelled',
-          evidence: source,
-        },
-      },
-    }),
-    put(
-      operationRecord(
-        command,
-        { kind: 'control', control: receipt, subject: command.subject },
-        mint,
-      ),
-    ),
-    ...replaced.map(task => ({ kind: 'delete', key: taskKey(task) }) as const),
-    put({
-      kind: 'task',
-      task: {
-        kind: 'wait-registration',
-        operation: invalidation,
-        state: 'pending',
-        diagnostic: null,
-        wait: wait.record.intent.wait,
-        action: 'invalidate',
-        evidence: state.source,
-      },
-    }),
-    put({ kind: 'task', task: queueTask(command.operation, state.source) }),
-    ...given.ok,
-  ]
-  return { kind: 'commit', value: receipt, writes }
-}
-
-export function controlFinished(progress: ControlProgress): boolean {
-  return (
-    progress.kind === 'stopped' ||
-    progress.kind === 'already-ended' ||
-    progress.kind === 'rejected' ||
-    progress.kind === 'relation-changed'
-  )
+  if (ending.kind !== 'commit') return ending
+  const state = ending.value
+  const receipt: ControlReceipt = { operation: named, state, progress: control.progress }
+  const { subject } = command
+  const record = operationRecord(command, { kind: 'control', control: receipt, subject }, mint)
+  return { kind: 'commit', value: receipt, writes: [...ending.writes, put(record)] }
 }
 
 export function decideRecordControl(

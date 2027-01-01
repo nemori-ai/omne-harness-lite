@@ -70,6 +70,8 @@ export type Said = Readonly<{
   hold?: string
   fail?: boolean
   mute?: boolean
+  /** `true`: it goes on when it is asked to stop, until it is let go. */
+  deaf?: boolean
   /** `true`: as if it had read the file of that name once it is let go. */
   reads?: boolean
 }>
@@ -87,6 +89,8 @@ export type ProgramWorldOptions = Readonly<{
   telling?: Promise<void>
   /** `true`: Relay waits for its target and brings back a result that says nothing of it. */
   bringsBack?: boolean
+  /** How long a call of the program may take in front. */
+  childForegroundMs?: number
 }>
 
 const OPEN: ToolProgramAccess = { kind: 'open', unless: [] }
@@ -133,6 +137,7 @@ export async function programWorld(options: ProgramWorldOptions) {
   const root = new Context()
   const memory = createMemoryToolLedgerStore()
   const store: ToolLedgerStore = { ...memory, durability: 'durable' }
+  const bodies = createMemoryToolBodies()
   const clock = createLocalToolClock()
   const principal = 'alice'
   const subject: LocalToolControlSubject = {
@@ -273,9 +278,10 @@ export async function programWorld(options: ProgramWorldOptions) {
     if (given.hold !== undefined)
       await Promise.race([
         gate(given.hold).promise,
-        new Promise<void>(resolve =>
-          context.signal.addEventListener('abort', () => resolve(), { once: true }),
-        ),
+        new Promise<void>(resolve => {
+          if (given.deaf !== true)
+            context.signal.addEventListener('abort', () => resolve(), { once: true })
+        }),
       ])
     if (given.reads === true) {
       const file = { path: given.text, atMs: 1, version: null, stamp: null }
@@ -505,7 +511,7 @@ export async function programWorld(options: ProgramWorldOptions) {
   let bindings: ToolBindings<unknown, ToolEnvironmentValue> | undefined
   const input: LocalToolRuntimeInput = {
     store,
-    bodies: createMemoryToolBodies(),
+    bodies,
     content: null,
     sources,
     access,
@@ -621,9 +627,13 @@ export async function programWorld(options: ProgramWorldOptions) {
       ),
     prepareTarget: async (_parent, intent) => {
       const made = invokeRequest(intent.name, intent.command, plain(intent.arguments), 'program')
-      return made === null
+      const limits = made?.limits
+      const { childForegroundMs: foregroundMs } = options
+      return made === null || limits === undefined
         ? fail({ kind: 'invalid', field: 'name', reason: 'unknown-tool' })
-        : succeed(made)
+        : succeed(
+            foregroundMs === undefined ? made : { ...made, limits: { ...limits, foregroundMs } },
+          )
     },
     checkArguments: createLocalArgumentsCheck(() => registry),
     retryMs: 5,
@@ -721,6 +731,8 @@ export async function programWorld(options: ProgramWorldOptions) {
     api,
     plugins,
     store,
+    bodies,
+    clock,
     sources,
     said,
     told,

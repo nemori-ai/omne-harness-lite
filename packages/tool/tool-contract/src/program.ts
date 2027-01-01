@@ -56,6 +56,30 @@ export type ProgramPosition = Readonly<{
       }>
   )
 
+export type PositionEnd = 'completed' | 'failed' | 'denied' | 'stopped' | 'unknown'
+
+const TERMINALS: Readonly<Record<ToolTerminal['kind'], PositionEnd>> = {
+  completed: 'completed',
+  failed: 'failed',
+  unavailable: 'failed',
+  interrupted: 'stopped',
+  'no-response': 'unknown',
+}
+const EXCLUSIONS: Readonly<Record<PositionExclusion['kind'], PositionEnd>> = {
+  denied: 'denied',
+  'not-accepted': 'failed',
+  unavailable: 'failed',
+  closed: 'stopped',
+}
+
+type EndedPosition = Extract<ProgramPosition, { state: 'excluded' | 'retained' }>
+
+export const endOfTerminal = ({ kind }: ToolTerminal): PositionEnd => TERMINALS[kind]
+export const endOfPosition = (position: EndedPosition): PositionEnd =>
+  position.state === 'excluded'
+    ? EXCLUSIONS[position.exclusion.kind]
+    : endOfTerminal(position.terminal)
+
 /** TL-69: the closing barrier. `reach` only widens, `cause` is never rewritten, `cut` is of that moment. */
 export type ProgramFence = Readonly<{
   reach: 'foreground' | 'all'

@@ -1,10 +1,20 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { instantAt } from '@omne-harness/tool-contract/testing'
 import { createToolSweep } from '@omne-harness/tool'
+import { readAccount } from '../src/ledger-reads.ts'
 import { recordKey } from '../src/ledger-store.ts'
 import { sealedText, settlementFixture } from './settlement-values.ts'
 import { auditQueues } from './start-values.ts'
-import { configuration, evidence, ok, operationId, text } from './runtime-values.ts'
+import {
+  callId,
+  configuration,
+  evidence,
+  ok,
+  operationId,
+  principalB,
+  tenantB,
+  text,
+} from './runtime-values.ts'
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
 afterEach(async () => {
@@ -133,6 +143,49 @@ it('Sweep: nothing before the instant; at the instant the domain is dropped with
   })
 })
 
+it('Sweep: the account of a call reads the same by the call after its records are gone, and nobody else reads it', async () => {
+  const f = await settlementFixture()
+  ok(await f.preserve())
+  const now = msOf(f.bodies.clock.now())
+  ok(await acknowledge(f))
+  await quiesce(f)
+  const before = ok(await f.ledger.reads.account(f.access))
+  const reads = f.harness.memory.reads
+  ok(await f.ledger.reads.account(f.access))
+  expect(f.harness.memory.reads - reads).toBe(1)
+  expect(await sweeper(f).run(now + G)).toEqual({ reclaimed: 0, removed: 1 })
+  expect(await f.records()).toEqual([])
+  expect(ok(await f.ledger.reads.account(f.access))).toEqual(before)
+  const unknown = { failure: { kind: 'invalid', field: 'call', reason: 'unknown-call' } }
+  expect(await f.ledger.reads.account({ ...f.access, call: callId('never-made') })).toEqual(unknown)
+  const denied = { failure: { kind: 'denied', action: 'account' } }
+  expect(await f.ledger.reads.account({ ...f.access, tenant: tenantB })).toEqual(denied)
+  const theirs = { ...f.access, principal: principalB, tenant: tenantB }
+  expect(await f.ledger.reads.account(theirs)).toEqual(unknown)
+})
+
+it('a call whose record is there is not looked up among the usage rows, whether or not it has an account', async () => {
+  const usage = vi.fn()
+  const at = { tenant: tenantB, call: callId('c') }
+  const call = {} as never
+  const account = { value: 'its account' } as never
+  expect(await readAccount({ call, accounts: [account] }, { usage }, at)).toEqual({
+    ok: 'its account',
+  })
+  expect(await readAccount({ call, accounts: [] }, { usage }, at)).toEqual({
+    failure: { kind: 'invalid', field: 'call', reason: 'no-account' },
+  })
+  expect(usage).not.toHaveBeenCalled()
+})
+
+it('a swept call whose usage row cannot be read has an account nobody can tell, not none', async () => {
+  const usage = () => Promise.resolve({ kind: 'unavailable', diagnostic: 'down' } as const)
+  const at = { tenant: tenantB, call: callId('c') }
+  expect(await readAccount({ call: null, accounts: [] }, { usage }, at)).toEqual({
+    failure: { kind: 'unavailable', dependency: 'ledger-store', diagnostic: 'down' },
+  })
+})
+
 it('Sweep: the bytes of an offloaded body leave the body store before the domain is dropped', async () => {
   const f = await offloaded()
   ok(await f.preserve())
@@ -167,7 +220,25 @@ it('Postpone: while the host holds records of the call the domain stays and is d
   expect(await f.records()).toEqual([])
 })
 
-it('Sweep: a blocked clock task is a note about the timing, not a duty, and does not keep the domain', async () => {
+const noted = { state: 'blocked', diagnostic: 'whatever it says' } as const
+const source = (reason: string) => ({
+  kind: 'facts',
+  state: 'blocked',
+  diagnostic: `settled-facts-source-${reason}`,
+})
+it.each([
+  ['a blocked clock, a note about the timing,', { kind: 'clock', ...noted }, 'removed'],
+  ['a blocked facts task whose source has ended', source('ended'), 'removed'],
+  ['a withdrawal the decision owner refused', { kind: 'wait-registration', ...noted }, 'removed'],
+  ['a blocked facts task whose source was not reached', source('unavailable'), 'kept'],
+  [
+    'a settle task that waits for what lives in an environment',
+    { kind: 'settle', ...noted },
+    'kept',
+  ],
+  ['a release the environment refused', { kind: 'release', ...noted }, 'kept'],
+  ['a facts task that goes on', { kind: 'facts', state: 'pending', diagnostic: null }, 'kept'],
+])('Sweep: %s leaves the domain %#: %j is %s', async (_what, task, left) => {
   const f = await settlementFixture()
   ok(await f.preserve())
   const now = msOf(f.bodies.clock.now())
@@ -178,28 +249,17 @@ it('Sweep: a blocked clock task is a note about the timing, not a duty, and does
   if (read.kind !== 'complete') throw new Error('fixture store unreadable')
   const call = read.records.find(record => record.kind === 'call')
   if (call?.kind !== 'call') throw new Error('fixture call missing')
+  const { admission: operation, state } = call.call
+  const record = { kind: 'task', task: { ...task, operation, basis: state.source } }
   await f.harness.memory.commit({
     domain,
     expected: read.revision,
     revision: `${String(Number(read.revision) + 1)}` as never,
-    writes: [
-      {
-        kind: 'put',
-        record: {
-          kind: 'task',
-          task: {
-            kind: 'clock',
-            operation: call.call.admission,
-            state: 'blocked',
-            diagnostic: 'execution-end-clock-marker-unavailable',
-            basis: call.call.state.source,
-          },
-        },
-      },
-    ],
+    writes: [{ kind: 'put', record: record as never }],
   })
-  expect(await sweeper(f).run(now + G)).toEqual({ reclaimed: 0, removed: 1 })
-  expect(await f.records()).toEqual([])
+  const removed = left === 'removed' ? 1 : 0
+  expect(await sweeper(f).run(now + G)).toEqual({ reclaimed: 0, removed })
+  expect((await f.records()).length > 0).toBe(left === 'kept')
 })
 
 it('Postpone: a domain with a pending task is not dropped, and the host is not asked', async () => {
@@ -311,16 +371,22 @@ it('Postpone: a blocked task that is not the clock note is a duty and keeps the 
   expect(s.asked).toEqual([])
 })
 
-it('Sweep: a host that cannot answer stops the sweep, and the domain and its entry stay', async () => {
+it('Postpone: a host that cannot tell of its records of a call is asked again later, and that is said', async () => {
   const { f, at } = await dueCall()
   const failure = { kind: 'unavailable' as const, dependency: 'host', diagnostic: 'down' }
+  const untold = vi.fn()
   const sweep = createToolSweep(f.harness.memory, f.bodies, 4, {
     graceMs: G,
     hostRecords: () => Promise.resolve({ failure }),
+    untold,
   })
-  expect(await sweep.sweep(f.access.tenant, instantAt(at), 10)).toEqual({ failure })
+  expect(ok(await sweep.sweep(f.access.tenant, instantAt(at), 10))).toEqual({
+    reclaimed: 0,
+    removed: 0,
+  })
+  expect(untold.mock.calls).toEqual([[f.access.call, failure]])
   expect((await f.records()).length).toBeGreaterThan(0)
-  expect(await due(f)).toEqual([`${CALL_DUE}@${String(at)}`])
+  expect(await due(f)).toEqual([`${CALL_DUE}@${String(at + G)}`])
 })
 
 it('Sweep: a domain the store cannot read stops the sweep', async () => {

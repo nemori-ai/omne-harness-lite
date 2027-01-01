@@ -169,7 +169,6 @@ export interface TenantSettingsPrincipals<P> {
 }
 export type TenantSettingsCatalog = SettingsReadPort<TenantId> &
   Readonly<{
-    holdingOf(tenant: TenantId, target: AssetTarget): Promise<TenantSettingsAssetRef | undefined>
     /** The target of the one holding the tenant holds for this asset, when its version declares settings; throws when it cannot be read. */
     heldTarget(tenant: TenantId, asset: TenantSettingsAssetRef): Promise<AssetTarget | undefined>
   }>
@@ -422,16 +421,12 @@ function parseWrite(
   }
 }
 
-async function ownerOf(
-  catalog: Pick<TenantSettingsCatalog, 'holdingOf'>,
-  tenant: TenantId,
-  target: SettingsTarget,
-): Promise<SettingOwner | undefined> {
+function ownerOf({ target, asset }: SettingsTargetView): SettingOwner | undefined {
   switch (target.kind) {
-    case 'asset': {
-      const held = await catalog.holdingOf(tenant, target)
-      return held === undefined ? undefined : { kind: 'asset', ...held }
-    }
+    case 'asset':
+      return asset === undefined
+        ? undefined
+        : { kind: 'asset', category: asset.category, name: asset.name }
     case 'independent':
       return {
         kind: 'independent',
@@ -441,41 +436,24 @@ async function ownerOf(
   }
 }
 
-/** Holding reads one listing keeps in flight: well under a tenant domain's read queue, so a listing never fills it alone. */
-export const HOLDING_READS_AT_ONCE = 4
+type Owned = Readonly<{ owner: SettingOwner; view: SettingsTargetView }>
 
-async function ownedViews(
-  catalog: Pick<TenantSettingsCatalog, 'holdingOf'>,
-  tenant: TenantId,
-  views: readonly SettingsTargetView[],
-) {
-  const owners: (SettingOwner | undefined)[] = Array.from({ length: views.length })
-  let next = 0
-  const reader = async () => {
-    while (next < views.length) {
-      const at = next
-      next += 1
-      owners[at] = await ownerOf(catalog, tenant, views[at]!.target)
-    }
+/** Every view with its owner; undefined when an asset target came without the name of its asset: a list that left it out would pass for whole. */
+function ownedViews(views: readonly SettingsTargetView[]): readonly Owned[] | undefined {
+  const owned: Owned[] = []
+  for (const view of views) {
+    const owner = ownerOf(view)
+    if (owner === undefined) return undefined
+    owned.push({ owner, view })
   }
-  try {
-    await Promise.all(Array.from({ length: Math.min(HOLDING_READS_AT_ONCE, views.length) }, reader))
-  } catch {
-    return undefined
-  }
-  return views.flatMap((view, at) => {
-    const owner = owners[at]
-    return owner === undefined ? [] : [{ owner, view }]
-  })
+  return owned
 }
 
 /** An item given up is told of only to whom it matters: a tenant that had set it. */
 const isTold = (view: SettingsTargetView, item: SettingItem): boolean =>
   item.presentation.retired === undefined || ownValueOf(view, item.id)?.kind === 'value'
 
-function entriesOf(
-  owned: readonly Readonly<{ owner: SettingOwner; view: SettingsTargetView }>[],
-): Entry[] | undefined {
+function entriesOf(owned: readonly Owned[]): Entry[] | undefined {
   const found: Entry[] = []
   for (const { owner, view } of owned) {
     const evaluated = evaluateSettings({ definition: view.definition, sources: view.state.sources })
@@ -569,11 +547,7 @@ async function basisOf(ports: CatalogPorts, tenant: TenantId, targets: readonly 
 async function kindEntries(ports: CatalogPorts, tenant: TenantId, kind: SettingsTarget['kind']) {
   const basis = await basisOf(ports, tenant, [])
   if (basis === undefined) return undefined
-  const owned = await ownedViews(
-    ports.catalog,
-    tenant,
-    basis.views.filter(view => view.target.kind === kind),
-  )
+  const owned = ownedViews(basis.views.filter(view => view.target.kind === kind))
   const found = owned === undefined ? undefined : entriesOf(owned)
   return found === undefined ? undefined : { entries: found, completeness: basis.completeness }
 }

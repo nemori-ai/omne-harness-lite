@@ -21,6 +21,7 @@ import {
   type CallFailure,
   type CheckpointedToolExecutor,
   type ParameterCodec,
+  type PersonText,
   type ToolExecutionContext,
   type ToolMessageContentBlock,
   type ToolOperation,
@@ -45,6 +46,7 @@ export type Given = Readonly<{
   data?: unknown
   ephemeralGroup?: string
   brief?: string
+  forPerson?: PersonText
 }>
 export type Failed = Readonly<{ failure: CallFailure }>
 export type Answer = Given | Failed
@@ -209,6 +211,7 @@ function answerParts(name: string, side: Kept, maximum: number) {
     renderer: { render: (value: Given) => succeed(value.text) },
     ephemeralGroup: (value: Given) => value.ephemeralGroup,
     brief: (value: Given) => value.brief,
+    forPerson: (value: Given) => value.forPerson,
     program,
   }
 }
@@ -276,11 +279,12 @@ export function commandOperation<A, E>(
   const bound = async (args: A, environment: E, execution: ToolExecutionContext) => {
     const answer = await run(args, environment, execution)
     if ('failure' in answer) throw new ToolCallError(answer.failure)
-    const { text, data, ephemeralGroup, brief } = answer
+    const { text, data, ephemeralGroup, brief, forPerson } = answer
     const shown = bounded(text, maximum)
     const beside = {
       ...(ephemeralGroup === undefined ? {} : { ephemeralGroup }),
       ...(brief === undefined ? {} : { brief }),
+      ...(forPerson === undefined ? {} : { forPerson }),
     }
     const given = side?.kind === 'value' || isProgramCall(execution) ? data : undefined
     return { text: shown, ...(given === undefined ? {} : { data: given }), ...beside }

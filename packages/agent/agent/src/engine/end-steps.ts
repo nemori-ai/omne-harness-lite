@@ -85,11 +85,21 @@ function namedBy(failure: Failure): string {
   }
 }
 
-export const diagnosticOf = (failure: Failure): string =>
-  [...namedBy(failure)]
+const lined = (said: string): string =>
+  [...said]
     .map(char => (char < ' ' || char === '\u007f' ? ' ' : char))
     .join('')
     .slice(0, DIAGNOSTIC)
+
+export const diagnosticOf = (failure: Failure): string => lined(namedBy(failure))
+
+export const rejectedRequest = (failure: Extract<Failure, { kind: 'invalid' }>) =>
+  ({
+    kind: 'request-rejected',
+    field: lined(failure.field) || '-',
+    reason: lined(failure.disclosed || failure.reason) || '-',
+    diagnostic: diagnosticOf(failure),
+  }) as const
 
 function reasonOf(failure: FixedFailure): string | null {
   switch (failure.kind) {

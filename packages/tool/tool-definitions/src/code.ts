@@ -15,8 +15,10 @@ import {
 } from '@omne-harness/tool-contract'
 import {
   PROGRAM_FAILURE,
+  actionPreview,
   describedAdoption,
   type CallFailure,
+  type PersonText,
   type ToolExecutionContext,
   type ToolImplementationModule,
   type ToolMessageContentBlock,
@@ -24,6 +26,7 @@ import {
 import { createAuthor, type CommandGates } from './author.ts'
 import type { Answer, Failed } from './program-side.ts'
 import { callsSummary, type AnsweredFailure } from './code-summary.ts'
+import { keptChildren, WrittenPreviews } from './code-children.ts'
 import { givenProgram, loadProgram, pickedSource } from './code-source.ts'
 import { codeCommands } from './commands.ts'
 import type { CodeAuthorEnvironment } from './environment.ts'
@@ -78,6 +81,7 @@ const FINDING = `Finding functions
 const BACKGROUND = `In the background
 - run_in_background set to true starts the program in the background. A program in the foreground goes there by itself when it runs past the foreground time, or when the person moves it or sends something meanwhile. It is not restarted, and its outcome comes back later as a system reminder: do not run it again to get the outcome.
 - In the background nobody can be asked. A call that needs approval is refused there: it throws ${PROGRAM_FAILURE} with kind denied, which the program can catch.
+- Called through Tools, a program that calls tools must run in the foreground: in the background all its calls are refused.
 - A program in the background runs at the same time as what you do next, and nothing orders the two. Do not change the same file or the same outside state from both.
 - console.log lines go to the output of the call while the program runs. With BkgToolCalls among your tools, its output command reads them to see how far the program is; the outcome carries all of them either way.`
 
@@ -103,7 +107,9 @@ const limitsLine = (limits: Limits) =>
 const DECLARED = `declare class ${PROGRAM_FAILURE} extends Error { kind: string; tool: string; command: string | null; effect: "none" | "occurred" | "unknown" }\ndeclare const input: unknown`
 
 const broken = (what: string): Failed => ({ failure: { kind: 'fault', what, effect: 'none' } })
-const reported = (text: string): Failed => ({ failure: { kind: 'reported', text } })
+const reported = (text: string, forPerson?: PersonText): Failed => ({
+  failure: { kind: 'reported', text, ...(forPerson === undefined ? {} : { forPerson }) },
+})
 const NOT_ATTACHED = broken('programs cannot run in this call')
 const FIND =
   'with Tools among your tools, search with programmable set to true lists the tools a program can call.'
@@ -217,18 +223,36 @@ function failed(
   }
 }
 
-type Answered = { readonly failures: Map<number, AnsweredFailure>; external: boolean }
+type Answered = {
+  readonly failures: Map<number, AnsweredFailure>
+  readonly previews: WrittenPreviews
+  external: boolean
+}
 
 /** Hands each call of the program to the capability, no more than the limit at once, and answers it. */
-function caller(tools: ProgramTools, limit: number, run: Promise<ProgramRun>, seen: Answered) {
+function caller(
+  tools: ProgramTools,
+  limit: number,
+  run: Promise<ProgramRun>,
+  seen: Answered,
+  functions: readonly ProgramFunction[],
+) {
   let inFlight = 0
+  const schemas = new Map(functions.map(one => [one.entry, one.parameters]))
   return (call: ProgramCall): void => {
     const { ordinal, entry } = call
     const answer = (given: ProgramCallAnswer) => {
-      if (given.kind === 'failure') seen.failures.set(ordinal, { entry, failure: given.failure })
-      else if (given.external) seen.external = true
+      if (given.kind === 'failure') {
+        const schema = schemas.get(entry) ?? null
+        const preview = actionPreview(schema === null ? null : { schema }, call.argument)
+        seen.failures.set(ordinal, { entry, failure: given.failure, preview })
+      }
+      if (given.kind === 'value' && given.external) seen.external = true
       void run.then(started => started.answer(ordinal, answerOf(entry, given)))
     }
+    if (call.argument.kind === 'object')
+      for (const { value } of call.argument.entries)
+        if (value.kind === 'string') seen.previews.note(value.value)
     if (inFlight >= limit) {
       const message = `more than ${limit} calls at once; this one was not made. Await some before making more.`
       return answer({ kind: 'failure', failure: { kind: 'limit', effect: 'none', message } })
@@ -257,7 +281,9 @@ async function closed(tools: ProgramTools, seen: Answered, ending: Ending = 'ret
     ending === 'returned'
       ? await tools.settle()
       : await (ending === 'stopped' ? tools.table() : tools.abandon())
-  return 'failure' in table ? table : { ok: callsSummary(table.ok, seen.failures, ending) }
+  return 'failure' in table
+    ? table
+    : { ok: callsSummary(table.ok, seen.failures, ending), made: keptChildren(table.ok, seen) }
 }
 
 /** The output of the program as the model reads it; marked whole when any call gave outside data. */
@@ -295,6 +321,7 @@ type Prepared = Readonly<{
   source: string
   from: string
   entries: Entries
+  functions: readonly ProgramFunction[]
 }>
 
 const NO_FUNCTIONS = broken('the tools a program can call could not be read')
@@ -323,7 +350,7 @@ async function prepared(
   const { source, from } = program
   const named = await tools.functions(namesIn(source))
   if ('failure' in named) return NO_FUNCTIONS
-  return { source, from, entries: named.ok.map(one => one.entry) }
+  return { source, from, entries: named.ok.map(one => one.entry), functions: named.ok }
 }
 
 function notStarted(refused: Undone): CallFailure {
@@ -348,7 +375,10 @@ async function execute(
   if ('failure' in picked) return picked
   const tools = programToolsOf(execution)
   if (tools === undefined) return NOT_ATTACHED
-  const seen: Answered = { failures: new Map(), external: false }
+  const inHistory = 'code' in picked ? picked.code : picked.path
+  const previews = new WrittenPreviews(inHistory)
+  previews.note(inHistory)
+  const seen: Answered = { failures: new Map(), previews, external: false }
   const ready = await prepared(picked, tools, sourceBytes, seen.failures)
   if ('failure' in ready) return ready
   const { source, from } = ready
@@ -367,7 +397,7 @@ async function execute(
     entries: ready.entries,
     failures: [PROGRAM_FAILURE],
     limits,
-    onCall: caller(tools, inFlight, handle.promise, seen),
+    onCall: caller(tools, inFlight, handle.promise, seen, ready.functions),
     onIdle: () => {},
     onLine: line => stage.observe(`${line}\n`),
   })
@@ -385,6 +415,7 @@ async function execute(
     const tail = 'ok' in calls ? calls.ok : CALLS_UNREAD
     return reported(
       `${failed(outcome, ready, limits)}${emptyInputNote(input, source)}\n${from}${tail}`,
+      'ok' in calls ? calls.made : undefined,
     )
   }
   if ('failure' in calls)
@@ -392,12 +423,15 @@ async function execute(
       `Code execute: the program ended, but its result is not given, because ${CALLS_UNREAD}. ${NOTE} Check what they did before you run it again.`,
     )
   const text = `done Code execute\n${inputNote(input)}${from}${shown(outcome, seen.external)}\n${calls.ok}`
-  return valued(text, outcome.value)
+  return valued(text, outcome.value, calls.made)
 }
 
 // The value goes beside the text: a caller that is no reader takes it without parsing the text.
-const valued = (text: string, value: JsonValue | undefined): Answer =>
-  value === undefined ? { text } : { text, data: JSON.parse(writeJsonText(value)) as unknown }
+const valued = (text: string, value: JsonValue | undefined, forPerson?: PersonText): Answer => ({
+  text,
+  ...(value === undefined ? {} : { data: JSON.parse(writeJsonText(value)) as unknown }),
+  ...(forPerson === undefined ? {} : { forPerson }),
+})
 
 export function createCodeAuthor(
   construction: JsonValue,

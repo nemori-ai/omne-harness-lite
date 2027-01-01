@@ -6,6 +6,7 @@ import {
   askedIn,
   blocksOf,
   entriesSince,
+  modelTexts,
   type Entry,
   type MadeCall,
   type Placed,
@@ -47,10 +48,7 @@ type Reading = Omit<ObservedCall, 'order'>
 function toldIn(entry: unknown, segment: number, reminder: DescribeReminder): readonly Reading[] {
   const { id, payload } = (entry as (Entry & { id?: unknown }) | null) ?? {}
   if (payload?.message?.role !== 'system_reminder') return []
-  const text = blocksOf(entry).flatMap(block =>
-    typeof block.text === 'string' ? [block.text] : [],
-  )
-  return reminder(text.join('\n')).map((reading, index) => ({
+  return reminder(modelTexts(blocksOf(entry)).join('\n')).map((reading, index) => ({
     ref: callRef(segment, `${String(id)}/${String(index)}`),
     ...reading,
   }))

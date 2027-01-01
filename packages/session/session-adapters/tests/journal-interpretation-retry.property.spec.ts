@@ -1,13 +1,13 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_JOURNAL_INTERPRETATION_RETRY,
+  DEFAULT_INTERPRETATION_RETRY,
   nextRetry,
-  remember,
-  type JournalInterpretationRetry,
-} from '../src/cordis/journal-interpretation.ts'
+  type InterpretationRetry,
+} from '../src/cordis/interpretation-retry.ts'
+import { remember } from '../src/cordis/journal-interpretation.ts'
 
-const policies: fc.Arbitrary<JournalInterpretationRetry> = fc
+const policies: fc.Arbitrary<InterpretationRetry> = fc
   .record({
     initialMs: fc.double({ min: 0.5, max: 2000, noNaN: true }),
     multiplier: fc.double({ min: 1, max: 8, noNaN: true }),
@@ -15,7 +15,7 @@ const policies: fc.Arbitrary<JournalInterpretationRetry> = fc
   })
   .map(({ initialMs, multiplier, room }) => ({ initialMs, multiplier, maxMs: initialMs + room }))
 
-function waitsOf(policy: JournalInterpretationRetry, failures: number): number[] {
+function waitsOf(policy: InterpretationRetry, failures: number): number[] {
   const waits: number[] = []
   let retry: ReturnType<typeof nextRetry> | null = null
   for (let n = 1; n <= failures; n += 1) {
@@ -43,7 +43,7 @@ describe('the waits between the calls of one interpretation that keeps failing',
   })
 
   it('with the policy of the release: 50 ms, doubling, 5 seconds at most', () => {
-    expect(waitsOf(DEFAULT_JOURNAL_INTERPRETATION_RETRY, 9)).toEqual([
+    expect(waitsOf(DEFAULT_INTERPRETATION_RETRY, 9)).toEqual([
       50, 100, 200, 400, 800, 1600, 3200, 5000, 5000,
     ])
   })

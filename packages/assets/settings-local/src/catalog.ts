@@ -82,6 +82,7 @@ const BasisSchema = z.strictObject({
     .array(
       z.strictObject({
         target: SettingsTargetSchema,
+        asset: SettingsTargetProjectionSchema.shape.asset,
         enabled: z.boolean(),
         definition: SettingDefinitionsSchema,
         definitionRef: SettingsDefinitionRefSchema,

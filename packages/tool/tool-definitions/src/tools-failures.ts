@@ -26,6 +26,16 @@ const DENIALS: Readonly<Record<string, (name: string) => CallFailure>> = {
     ),
   'target-not-included': name => closed(`${name} is not given to this session`, SEARCH),
   'target-unavailable': name => closed(`${name} cannot be used in this session`, SEARCH),
+  'forward-other-target': name => ({
+    kind: 'fault',
+    what: `the call made ready for ${name} is not the one that was asked for`,
+    effect: 'none',
+  }),
+  'forward-other-binding': name => ({
+    kind: 'fault',
+    what: `the call of ${name} that is kept for this one is not the one that was asked for`,
+    effect: 'unknown',
+  }),
 }
 
 function notTaken(

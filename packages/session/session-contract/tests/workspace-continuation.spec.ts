@@ -221,6 +221,25 @@ it('keeps an unanswered background visit across a new foreground batch, then ret
   const current = s.read().run
   assert.ok(current.kind === 'active')
   s.replay({
+    kind: 'message.delivered',
+    input: inputId('background-input'),
+    message: {
+      id: 'msg_abcdefghijklmnopqrstuv',
+      role: 'system_reminder',
+      blocks: [],
+    } as unknown as import('@omne-harness/message').Message,
+    source: evidence('step'),
+    admission: evidence('step'),
+    consumption: null,
+    participation: {
+      execution: current.execution.execution,
+      operation: 'agent-step',
+      joint: 'delivered',
+      written: '1',
+      handover: evidence('step'),
+    },
+  })
+  s.replay({
     kind: 'run.batch-taken',
     run: current.run,
     batch: {

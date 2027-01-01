@@ -66,7 +66,8 @@
   display: flex;
   min-width: 0;
 }
-.omne-process-fact > .omne-process-term {
+.omne-process-fact > .omne-process-term,
+.omne-process-row > .omne-process-term {
   flex: none;
   max-width: 50%;
 }

@@ -1,6 +1,11 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import type { Access } from '@omne-harness/legal-identity'
-import type { ActionInvoker, Millis } from '@omne-harness/mcp-contract'
+import type {
+  ActionInvoker,
+  DefinitionDigest,
+  EndpointRef,
+  Millis,
+} from '@omne-harness/mcp-contract'
 import type { ContinuationRecords } from '@omne-harness/mcp-contract/provider'
 import type {
   ToolSourceCall,
@@ -31,6 +36,8 @@ export type AskingDeps<P> = Readonly<{
   >
   resultMaxBytes: number
   connectBound: Millis
+  /** The digest of the action as it is offered now, where it still takes and gives what the call was accepted on. */
+  definitionNow?(call: Facts<P>, ref: EndpointRef): Promise<DefinitionDigest | undefined>
 }>
 
 export type Answer =

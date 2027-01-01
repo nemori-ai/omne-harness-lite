@@ -89,6 +89,7 @@ import {
   encodeCursor,
   entryIn,
   sinceCursor,
+  withoutMessage,
   type Cursor,
 } from './testing-history-cursor.ts'
 import { SESSION_INTERPRETER, decodeEntry } from './entries.ts'
@@ -825,14 +826,13 @@ export function createMemorySessionTransactionPair<P>(
         scanned += 1
       }
       const exhausted = scanned >= end
-      const next: Cursor = { ...cursor, upper, scanned }
-      const token = encodeCursor(next)
+      const token = encodeCursor({ ...cursor, upper, scanned })
       if (!exhausted) issuedCursors.add(token)
       return {
         source: TESTING_OWNER,
         interpreter: SESSION_INTERPRETER,
         upper: store.entries[upper - 1]?.revision ?? store.snapshot.revision,
-        entries: taken,
+        entries: cursor.withoutMessages === true ? taken.map(withoutMessage) : taken,
         scannedThrough: String(scanned),
         next: exhausted ? null : token,
         exhausted,

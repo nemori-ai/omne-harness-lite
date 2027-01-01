@@ -38,10 +38,18 @@ function parametersOf(
   return declared?.kind === 'declared' ? declared.value : null
 }
 
+export function previewedLine(text: string): Readonly<{ line: string; preview: string }> {
+  const line = text.split(/\r\n|[\r\n\u2028\u2029]/u)[0] ?? ''
+  const points = [...line]
+  const preview =
+    points.length > PREVIEW_MAX_CHARS ? `${points.slice(0, PREVIEW_MAX_CHARS - 1).join('')}…` : line
+  return { line, preview }
+}
+
 /** The first line of the first required text parameter the call gives, cut to the bound. */
 export function actionPreview(
-  parameters: ParameterContract | null,
-  params: CallParts['params'],
+  parameters: Pick<ParameterContract, 'schema'> | null,
+  params: JsonValue,
 ): string {
   const schema = parameters?.schema
   const required = member(schema, 'required')
@@ -51,12 +59,7 @@ export function actionPreview(
     if (name.kind !== 'string') continue
     if (member(member(properties, name.value), 'type')?.kind !== 'string') continue
     const given = member(params, name.value)
-    if (given?.kind !== 'string') continue
-    const line = given.value.split(/\r\n|[\r\n\u2028\u2029]/u)[0] ?? ''
-    const points = [...line]
-    return points.length > PREVIEW_MAX_CHARS
-      ? `${points.slice(0, PREVIEW_MAX_CHARS - 1).join('')}…`
-      : line
+    if (given?.kind === 'string') return previewedLine(given.value).preview
   }
   return ''
 }
