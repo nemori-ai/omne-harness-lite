@@ -265,7 +265,7 @@ private struct Running {
         seat.begins(batch, number, on: window.run.pid)
         defer { seat.ends(on: window.run.pid) }
         var hand = Hand(window, batch: batch, stops: stops, seat: seat, downs: downs, over: over, pointers: pointers, awake: awake, staysAwake: stage.has(window.run))
-        hand.guarding = stage.guarding
+        (hand.guarding, hand.inLine) = (stage.guarding, stage.inLine)
         let before = marks ? hand.landed(told.told[0]) : nil
         func at() -> [String: Any] {
           guard marks, let place = hand.landed(told.told[0]) ?? before else { return [:] }

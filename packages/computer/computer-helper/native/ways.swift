@@ -281,7 +281,8 @@ extension Hand {
     try go()
     try reveal(spot, in: aim)
     let (number, pid) = (window.number, window.run.pid)
-    try Turn.menu.take(pid, go) { isFree in try turned(["turn": true], aim) { aim in
+    let inLine = inLine
+    try Turn.menu.take(pid, go) { isFree in try inLine { try turned(["turn": true], aim) { aim in
       var isButton = false
       if spot["element"] != nil { isButton = try opensMenu(element(spot)) }
       let place = try spot["element"] != nil ? chosen(in: element(spot), aim) ?? middle(of: element(spot), in: aim) : place(spot, in: aim, opening: true)
@@ -329,7 +330,7 @@ extension Hand {
         }
         if !shows(800, { !over.all(of: number, pid).contains { isNew($0, before) } }) { closes(menu, aim, before) }
       }
-    } }
+    } } }
   }
   /// The middle of the words chosen in a text, as a person goes there: pressed elsewhere, others are chosen instead.
   private func chosen(in one: AXUIElement, _ aim: Aim) throws -> CGPoint? {
@@ -494,7 +495,8 @@ extension Hand {
   }
   private mutating func carries(_ step: [String: Any], _ aim: Aim) throws {
     let pid = window.run.pid
-    try Turn.drag.take(pid, go) { _ in try Turn.menu.take(pid, go) { _ in
+    let inLine = inLine
+    try Turn.drag.take(pid, go) { _ in try Turn.menu.take(pid, go) { _ in try inLine {
       // Until it is put down no window may come over the place.
       func isDown() {
         usleep(20_000)
@@ -517,7 +519,7 @@ extension Hand {
           usleep(200_000)
         }
       }
-    } }
+    } } }
   }
   /// `via`: one stroke through all of them, that stays where it was broken off.
   private mutating func drags(from: CGPoint, _ via: [CGPoint], to: CGPoint, _ aim: Aim) throws {

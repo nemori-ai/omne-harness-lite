@@ -67,6 +67,8 @@ struct Hand {
   let staysAwake: Bool
   /// Keeps the keys of the person from an application while something is done there; false where that cannot be.
   var guarding: (pid_t, () throws -> Void) throws -> Bool = { _, _ in false }
+  /// Has the keys of the person come in the order they were pressed while something has the keyboard, and right after.
+  var inLine: (() throws -> Void) throws -> Void = { try $0() }
   let app: AXUIElement
   /// Whether this step already saw to it that the application takes itself for the one in use.
   var isInUse = false

@@ -143,6 +143,8 @@ final class Stage: @unchecked Sendable {
     }
     return done != nil
   }
+  /// Does what has the keyboard for a while, and has the person write in the right order all the same.
+  func inLine(_ work: () throws -> Void) rethrows { try keys.inLine(work) }
   func children(of run: Run) -> [Run] { lock.withLock { guests.values.filter { $0.parent == run.name }.map(\.run) } }
   /// What one of them began is for this screen too, from before its first window comes. So is what an agent had one begin that
   /// is where the person opened it: what that began before the step is theirs.
