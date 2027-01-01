@@ -35,7 +35,7 @@ const FROM_THE_LEDGER: ReadonlySet<ToolTask['kind']> = new Set([
 
 type Left = 'note' | 'duty'
 const SOURCE_ENDED = 'settled-facts-source-ended'
-/** What a blocked task leaves once its call is settled: a note nobody takes up again, or a duty. No kind but these five is ever blocked. */
+/** A note: nobody takes it up again. No kind but the first five is ever blocked. */
 const LEFT_BLOCKED: Readonly<Record<ToolTask['kind'], (diagnostic: string | null) => Left>> = {
   clock: () => 'note',
   'wait-registration': () => 'note',
@@ -56,7 +56,6 @@ const LEFT_BLOCKED: Readonly<Record<ToolTask['kind'], (diagnostic: string | null
   'fact-ack': () => 'duty',
 }
 
-/** What the effect of a call says that was ended for its caller while its execution went on. */
 export const STILL_RUNNING = 'withdrawn-execution-still-running'
 type Placed = 'goes on' | 'over' | 'ask the call'
 const PLACED: Readonly<Record<ProgramPosition['state'], (effect: Effect | undefined) => Placed>> = {
@@ -67,7 +66,6 @@ const PLACED: Readonly<Record<ProgramPosition['state'], (effect: Effect | undefi
     effect?.kind === 'unknown' && effect.diagnostic === STILL_RUNNING ? 'ask the call' : 'over',
 }
 
-/** A call of a program works under the record of that program, and brings its end there: while it goes on, the record stays. */
 export const placedOf = (position: ProgramPosition): Placed =>
   PLACED[position.state](position.state === 'retained' ? position.effect : undefined)
 
