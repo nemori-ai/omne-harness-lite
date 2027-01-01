@@ -1,4 +1,4 @@
-import type { Dispatch, Exchange, Heard } from '@omne-harness/im-contract'
+import { isOutside, type Dispatch, type Exchange, type Heard } from '@omne-harness/im-contract'
 import type { WriteCommand } from './command.ts'
 import type { AccountInUse } from './ports.ts'
 import type { Owed, Word } from './records.ts'
@@ -47,7 +47,7 @@ export const opened = (
   version: 0,
 })
 
-const wordOf = (exchange: Exchange, account: string, heard: Heard): Word => ({
+const wordOf = (exchange: Exchange, account: string, heard: Heard, own = false): Word => ({
   id: heard.id,
   account,
   exchange: exchange.id,
@@ -55,21 +55,25 @@ const wordOf = (exchange: Exchange, account: string, heard: Heard): Word => ({
   kind: heard.kind,
   of: heard.of,
   from: heard.from,
-  own: false,
+  own,
   meanwhile: exchange.state === 'taken',
   text: heard.text,
   files: heard.files,
   at: heard.at,
 })
-export const heardIn = (exchange: Exchange, account: string, heard: Heard): WriteCommand => ({
+export const heardIn = (
+  exchange: Exchange,
+  account: string,
+  heard: Heard,
+  own = false,
+): WriteCommand => ({
   exchange: {
     ...exchange,
     heard: exchange.heard + 1,
-    outsiders:
-      exchange.outsiders || heard.from.kind === 'outsider' || heard.from.kind === 'unknown',
+    outsiders: exchange.outsiders || (!own && isOutside(heard.from.kind)),
     lastAt: heard.at > exchange.lastAt ? heard.at : exchange.lastAt,
   },
-  word: wordOf(exchange, account, heard),
+  word: wordOf(exchange, account, heard, own),
 })
 export const closed = (exchange: string, account: string, heard: Heard): Word => ({
   ...wordOf(opened(exchange, account, heard), account, heard),
@@ -94,7 +98,7 @@ export function commandOf(
   dispatch: Exclude<Dispatch, { kind: 'ignore' | 'binding' | 'card' | 'change' }>,
   exchange: Exchange,
   heard: Heard,
-  use: AccountInUse,
+  { use, isThem }: Readonly<{ use: AccountInUse; isThem: boolean }>,
 ): WriteCommand | null {
   if (dispatch.kind === 'tell')
     return told(dispatch.what === 'late' ? 'late' : 'somebody-looks-for-you', exchange, {
@@ -104,9 +108,11 @@ export function commandOf(
   if (dispatch.kind === 'open') return heardIn(exchange, use.account, heard)
   const { step } = dispatch
   const next = step.kind === 'to' ? step.next : exchange
+  // Who hands it back by naming the assistant says in the same breath what it is to do.
+  if (isThem && next.state === 'talking') return heardIn(next, use.account, heard, true)
   if (step.along.tells !== null) return told(step.along.tells, exchange, { use, heard })
   if (step.along.word === 'drop' && step.kind === 'stays') return null
-  return step.along.word === 'drop' ? { exchange: next } : heardIn(next, use.account, heard)
+  return step.along.word === 'drop' ? { exchange: next } : heardIn(next, use.account, heard, isThem)
 }
 
 /** An exchange that ends or stops lets go of the words it kept; what nobody answered goes to the person first. */
@@ -117,7 +123,8 @@ export function endedWith(
   kept: readonly Word[],
   at: string,
 ): WriteCommand {
-  const words = kept.filter(({ kind }) => kind !== 'withdrawn')
+  const words = kept.filter(({ kind, own }) => kind !== 'withdrawn' && !own)
+  const isOnlyTheirs = words.length === 0 && kept.some(({ own }) => own)
   const who = [...new Set(words.map(({ from }) => from.name))].join('、')
   const text = words.map(word => `${word.from.name}：${saidIn(word)}`).join('\n')
   const heard = { ...next, given: next.heard, answered: next.heard, handing: null }
@@ -125,7 +132,7 @@ export function endedWith(
     exchange: heard,
     forgets: { exchange: before.id, upTo: before.heard },
     owes:
-      tells === null
+      tells === null || isOnlyTheirs
         ? []
         : [owedOf(tells, `${before.id}/${String(before.version)}`, before, { who, text, at })],
   }

@@ -4,16 +4,19 @@ import type {
   IdentityOperations,
   InvitationTerminal,
   MemberInvitation,
+  OutsideAccounts,
 } from '@omne-harness/identity'
 import type { IdentityProtocol } from '@omne-harness/identity-protocol'
 import { parseDuration } from '@omne-harness/utc-instant'
 import { actingOf, callerOf, type Acting } from './caller.ts'
+import { outsideAccounts } from './outside-accounts.ts'
 import { ownLogins } from './own-logins.ts'
 import { withPreferences } from './preferences.ts'
 
 export type IdentityServices = Readonly<{
   operations: () => IdentityOperations | undefined
   governance: () => IdentityGovernance | undefined
+  outside: () => OutsideAccounts | undefined
 }>
 
 export type IdentityOperationHandlers = AccessContribution<IdentityProtocol>['operations']
@@ -111,6 +114,7 @@ export function createIdentityOperations(services: IdentityServices): IdentityOp
 
   return withPreferences(governed, {
     ...ownLogins(governed),
+    ...outsideAccounts(services.outside),
 
     async 'register-and-activate'(_call, body) {
       const operations = services.operations()
