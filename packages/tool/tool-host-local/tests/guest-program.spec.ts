@@ -14,6 +14,7 @@ import {
   type ToolSourceCall,
 } from '@omne-harness/tool-contract/provider'
 import { describe, expect, it } from 'vitest'
+import { commandStanding } from '../src/command-standing.ts'
 import { guestEntrySource, type GuestEntryContext } from '../src/guest-entry-source.ts'
 import { programFailureOf } from '../src/program-failure.ts'
 
@@ -147,6 +148,27 @@ describe('a tool of a plugin and the programs that call it', () => {
     allowing.add(alice)
     expect(await refusalOf(source)).toBeNull()
     expect(asked).toEqual(['vault', 'vault', 'vault', 'vault'])
+  })
+
+  it('TL-81 is the tool a waiting call was accepted in, whatever can be told of the setting: before the first listing after a start, and while it cannot be read', async () => {
+    let reads = async (tenant: TenantId) => tenant === alice
+    const source = made({ programmable: true }, tenant => reads(tenant))
+    const offeredBy = (from: Source) => {
+      const entry = from.select({ principal: 'p', tenant: alice }, 'vault__links')
+      if (entry === undefined) throw new Error('no entry')
+      return entry
+    }
+    await definitionOf(source)
+    const accepted = offeredBy(source)
+    const standsIn = (from: Source) => commandStanding(accepted, offeredBy(from), 'run')
+    const restarted = made({ programmable: true }, tenant => reads(tenant))
+    expect(offeredBy(restarted).definition.adoption).not.toEqual(accepted.definition.adoption)
+    expect(standsIn(restarted)).toBe('stands')
+    reads = () => Promise.reject(new Error('away'))
+    expect(await refusalOf(source)).toBe(SWITCHED_OFF)
+    expect(standsIn(source)).toBe('stands')
+    const byTitle = { type: 'object', properties: { title: { type: 'string' } } }
+    expect(standsIn(made({ programmable: true, params: byTitle }))).toBe('changed')
   })
 
   it('reads no setting for a plugin none of whose tools a program could call', async () => {

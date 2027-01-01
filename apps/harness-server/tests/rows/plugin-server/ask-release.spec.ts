@@ -69,6 +69,9 @@ export function tools() {
 }
 `
 
+/** The same tool, which a person can open to programs: listed in two ways, and called alike in both. */
+const OPENABLE = TOOLS.replace("effect: 'write',", "effect: 'write',\n        programmable: true,")
+
 // Each user message asks for one call of Tools; a pending answer is read once, and what comes of it later is not asked for.
 const script = toolCallsByRequest(asked => {
   const last = asked.last
@@ -97,12 +100,12 @@ const OPTIONS = {
 const HELD = { kind: 'asset', category: 'plugin', name: 'desk' } as const
 
 /** The plugin held by the tenant, with the gate of its tools set as the case needs it. */
-async function desk(tree: ReleaseTree, pick: 'ask' | 'auto') {
+async function desk(tree: ReleaseTree, pick: 'ask' | 'auto', tools = TOOLS) {
   const { assets } = tree.clients
   const tenant = tenantOf(savedTenant(tree.home))
   const made = await uploadPlugin(assets, tenant, 'desk', {
     'plugin.json': MANIFEST,
-    'tools.js': TOOLS,
+    'tools.js': tools,
   })
   expect(made.outcome, JSON.stringify(made)).toBe('succeeded')
   const gate = await settled(
@@ -234,6 +237,33 @@ describe('a tool of a plugin that asks the person, on the release tree', () => {
           const asked = await questionOf(tree, parked, 'the question of desk after the restart')
           expect(asked.text).toContain('Plugin desk 问：Which day for the room?')
           expect(await once(tree, 'probe')).toBe('already')
+          await answerCard(tree, asked.card, ['--text', 'Tuesday'], 'reply-day')
+          const told = await toldOutcomes(tree, parked, 2)
+          expect(told).toHaveLength(1)
+          expect(told[0]).toContain('{"booked":"a on Tuesday","same":true,"runs":1,"resumes":1}')
+        },
+      ])
+      expect(exits).toEqual([0, 0])
+    },
+  )
+
+  it(
+    'a call parked on its question by a tool that programs may call goes on after a restart, before anybody listed the tools of the plugin again',
+    { tags: ['slow'], timeout: 900_000 },
+    async () => {
+      let parked = ''
+      const exits = await onReleaseTreeRuns(OPTIONS, [
+        async tree => {
+          await desk(tree, 'auto', OPENABLE)
+          const open = ['setting', 'set', 'plugin:desk', 'tools.program-calls', '--value', 'true']
+          const set = await tree.cli(open)
+          expect(set.status, set.stdout + set.stderr).toBe(0)
+          parked = await tree.startSession('book room a')
+          await pendingCard(tree, parked, 'the question of desk')
+          await endedRuns(tree, parked, 1)
+        },
+        async tree => {
+          const asked = await questionOf(tree, parked, 'the question of desk after the restart')
           await answerCard(tree, asked.card, ['--text', 'Tuesday'], 'reply-day')
           const told = await toldOutcomes(tree, parked, 2)
           expect(told).toHaveLength(1)

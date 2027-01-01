@@ -24,7 +24,6 @@ import { isReleaseToolRequest, isReleaseToolsRequest } from '../../entry/tool-fo
 import {
   admittedTargetResidency,
   currentTargetResidency,
-  targetGone,
   withTargetResidency,
 } from './target-policy.ts'
 import { createReleaseToolIdentity, releasePrincipalCodec } from './access.ts'
@@ -38,6 +37,7 @@ import { sessionWorkOf } from './session-work.ts'
 import type { ToolRuntimeConfig } from './config.ts'
 import { callSettledIn } from '../workspace/file-news.ts'
 import { toolChangesKept } from '../workspace/tool-changes.ts'
+import { endpointMayCome } from '../mcp/plugin-clients.ts'
 import { sessionActionStandingKey } from '../authorization/action-standing.ts'
 import { standingSourcesOf } from './call-standing.ts'
 import { createReleaseEnvironment } from './environment.ts'
@@ -126,8 +126,9 @@ function inputFor(
 ) {
   const identity = createReleaseToolIdentity(holder)
   const store = lateStore(holder)
-  const targets = [() => releaseCatalogViewOf(root), () => sourcedEntriesOf(root)] as const
-  const residency = currentTargetResidency(...targets)
+  const view = () => releaseCatalogViewOf(root)
+  const sourced = () => sourcedEntriesOf(root)
+  const residency = currentTargetResidency(view, sourced)
   const sources = createLocalInvocationSource({
     store,
     authority: identity.sourceAuthority,
@@ -187,11 +188,12 @@ function inputFor(
     sources: { ...sources, guard: withTargetResidency(sources.guard, store, residency) },
     access: {
       ...identity.access,
-      target: admittedTargetResidency(
-        store,
-        residency,
-        targetGone(...targets, () => wholeReleaseOf(root)),
-      ),
+      target: admittedTargetResidency(store, residency, {
+        view,
+        sourced,
+        mayStillCome: (tenant, name) => endpointMayCome(root, tenant, name),
+        release: () => wholeReleaseOf(root),
+      }),
     },
     subjects: identity.subjects,
     grants: runScopeGrants(),

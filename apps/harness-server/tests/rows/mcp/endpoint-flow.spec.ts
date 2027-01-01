@@ -1254,6 +1254,59 @@ it(
 )
 
 it(
+  'C110 C111 TL-81 another action comes to the endpoint while one call waits for a person and one for its task: both go on, and each ends with what the peer answers',
+  { tags: ['slow'], timeout: 600_000 },
+  async () => {
+    const { script } = scripted()
+    const peer = await modernPeer([ECHO])
+    peers.push(peer)
+    const exit = await onReleaseTree(parking(script), tree =>
+      journey(tree, LIMIT_MS, async at => {
+        await asking(tree, peer)
+        const tenant = world(tree).tenant
+        const mcp = createClient(
+          mcpProtocol,
+          protocolTransport(originOf(tree.port), savedCredentials(tree.home)),
+        )
+        at('one call asks which day, the other waits for the report the peer makes')
+        const booking = await tree.startSession('start: call desk book a')
+        const card = await pendingCard(tree, booking, DAY_CARD)
+        const reporting = await tree.startSession('start: call desk report b')
+        await settled(
+          tree,
+          'the task to be made',
+          async () => peer.tasks.list().length,
+          n => n === 1,
+        )
+        expect(await lastResult(tree, reporting, 1)).toContain('"reason":"suspended"')
+
+        at('the endpoint offers one action more')
+        peer.offer([ECHO, { name: 'write', description: 'Writes the text.', answer: 'echo' }])
+        await settled(
+          tree,
+          'the endpoint to be listed with it',
+          async () => {
+            await mcp['refresh-endpoint']({ tenant, name: 'desk' })
+            const read = await mcp['read-endpoint']({ tenant, name: 'desk' })
+            return read.outcome === 'succeeded' ? read.body.actions?.map(a => a.name) : undefined
+          },
+          names => names?.includes('write') === true,
+        )
+
+        at('the person answers and the task finishes: nothing was lost')
+        await answerCard(tree, card, ['--text', 'Tuesday'], 'reply-day')
+        await outcomeCame(tree, booking, 'booked room a on Tuesday')
+        peer.tasks.finish()
+        await outcomeCame(tree, reporting, 'report on b')
+        expect(peer.answers).toHaveLength(1)
+        expect(peer.asked.get('tools/call')).toBe(3)
+      }),
+    )
+    expect(exit).toBe(0)
+  },
+)
+
+it(
   'C301 a peer that offers events has its kinds of events listed with their delivery, in mcp/v1 and the command line; one that offers none is said so',
   { tags: ['slow'], timeout: 600_000 },
   async () => {

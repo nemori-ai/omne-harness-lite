@@ -5,17 +5,18 @@ import type { StartVerdict, ToolStartGuard } from './ledger-guards.ts'
 type Refused = Extract<StartVerdict, { kind: 'refused' }>
 type Asking<P> = Omit<Parameters<ToolStartGuard<P>['qualifyStart']>[0], 'request'>
 
-const IN_THE_WAY: Readonly<Record<NonNullable<Refused['of']> | 'unsaid', string>> = {
-  target:
-    'while it waited, its tool changed to another version or stopped being offered here as it was',
+const IN_THE_WAY: Readonly<Record<NonNullable<Refused['of']>, string>> = {
+  'changed-tool':
+    'while it waited, its tool was replaced by another version, in which what it asked for is not the same',
+  'gone-tool': 'while it waited, what it asked for stopped being offered here',
   principal: 'while it waited, the one who made it lost the right to do so',
-  unsaid: 'it is not permitted any more',
 }
 
 const WORDS: Readonly<Record<'start' | 'resume', (refused: Refused) => string>> = {
   start: ({ reason }) => `the start is not permitted now: ${reason}`,
   // The call was permitted to start once: what stands in its way came while it waited.
-  resume: ({ reason, of }) => `${IN_THE_WAY[of ?? 'unsaid']} (${reason})`,
+  resume: ({ reason, of }) =>
+    of === undefined ? `it is not permitted any more (${reason})` : IN_THE_WAY[of],
 }
 
 const unanswered = (diagnostic: string): Outcome<never, ToolFailure> =>

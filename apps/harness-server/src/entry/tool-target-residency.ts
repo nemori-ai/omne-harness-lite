@@ -1,19 +1,12 @@
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { Access, Reply, ToolAvailability } from '@omne-harness/tool-contract'
 import { sameBindingKey } from '@omne-harness/tool-contract/provider'
-import type { LocalToolCatalogView } from '@omne-harness/tool-host-local'
+import type { LocalToolCatalogViewSource } from '@omne-harness/tool-host-local'
 import { sourcedEntryFor, type SourcedEntries } from './tool-entry-sources.ts'
 
-/** `unread`: what the tenant holds could not be read, so a tool of its own that is missing here may still be there. */
-export type ReadTargetView = LocalToolCatalogView & Readonly<{ unread?: true }>
-
 /** The view of a session, with the tools the request it adopted last declares to the model; undefined where that cannot be read. */
-export type TargetView = Readonly<{
-  read(access: Access<unknown>): Reply<ReadTargetView>
-  declared?(access: Access<unknown>): Promise<ReadonlySet<string> | undefined>
-}>
-
-export const NOT_INCLUDED = 'target-not-included'
+export type TargetView = LocalToolCatalogViewSource<unknown> &
+  Readonly<{ declared?(access: Access<unknown>): Promise<ReadonlySet<string> | undefined> }>
 
 export async function targetResidency(
   source: TargetView | undefined,
@@ -41,7 +34,8 @@ export async function targetResidency(
         }),
   )
   // A tool of the registry must be in the view; a source entry the session does not keep is simply not resident.
-  if (entry === undefined && !fromSource) return fail({ kind: 'denied', action: NOT_INCLUDED })
+  if (entry === undefined && !fromSource)
+    return fail({ kind: 'denied', action: 'target-not-included' })
   const resident = entry?.resident === true
   if (required === 'listed' || resident === (required === 'resident')) return succeed(undefined)
   if (!resident) return fail({ kind: 'denied', action: 'nonresident-tools-require-forwarding' })

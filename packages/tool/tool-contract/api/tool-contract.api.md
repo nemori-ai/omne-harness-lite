@@ -3747,6 +3747,7 @@ export interface ToolBindings<P, E> {
     inspect(input: ToolInspection<P>): Reply<ToolAvailability>;
     resolve(input: CallAccess<P> & Readonly<{
         request: FixedToolRequest;
+        isResuming?: true;
     }>): Reply<ToolExecutorBinding<P, E>>;
     recover(input: CallAccess<P> & Readonly<{
         start: ToolStartRecord;

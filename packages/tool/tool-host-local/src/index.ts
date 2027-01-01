@@ -76,8 +76,16 @@ export {
   type LocalEntrySourcePolicy,
   type LocalEntrySourcesInput,
   type LocalToolSourcedEntries,
+  type SourcedLook,
   type SourcedCatalogEntries,
 } from './entry-sources.ts'
+export {
+  commandStanding,
+  TARGET_CHANGED,
+  TARGET_GONE,
+  type CommandStanding,
+  type OfferedTool,
+} from './command-standing.ts'
 export { createAbsentToolPorts, type AbsentToolPorts } from './absent-ports.ts'
 export {
   createLocalToolLedgerGuards,

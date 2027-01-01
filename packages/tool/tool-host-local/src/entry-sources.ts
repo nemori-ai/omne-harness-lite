@@ -56,7 +56,13 @@ export interface LocalToolSourcedEntries<P> {
   /** Never fails as a whole; given `names`, asks only the sources they are under, so no release tool waits on one. */
   read(access: Access<P>, names?: readonly string[]): Promise<SourcedCatalogEntries>
   entry(access: Access<P>, name: string): Promise<ToolSourceEntry | string>
+  look(access: Access<P>, name: string): Promise<SourcedLook>
 }
+
+export type SourcedLook =
+  | Readonly<{ kind: 'listed'; entry: ToolSourceEntry }>
+  | Readonly<{ kind: 'absent' }>
+  | Readonly<{ kind: 'unread'; why: string }>
 
 export type LocalEntrySourcePolicy = Readonly<{
   listTimeoutMs: number
@@ -459,20 +465,29 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
     return 'failure' in loaded ? loaded : succeed({ source, loaded: loaded.ok })
   }
 
+  async function look(access: Access<P>, name: string): Promise<SourcedLook> {
+    const source = sourceOf(input.sources(access), name)
+    if (source === undefined)
+      return { kind: 'unread', why: 'no source of tool entries claims it now' }
+    const listed = await listedBy(source, access, policy.listTimeoutMs)
+    if ('failure' in listed)
+      return { kind: 'unread', why: `its source cannot be read now (${listed.failure})` }
+    const entry = listed.ok.entries.find(item => item.definition.name === name)
+    if (entry !== undefined) return { kind: 'listed', entry }
+    const withheld = listed.ok.withheld.find(item => item.name === name)
+    return withheld === undefined
+      ? { kind: 'absent' }
+      : { kind: 'unread', why: `it is withheld (${withheld.reason})` }
+  }
+
   const entries: LocalToolSourcedEntries<P> = {
     read: (access, names) =>
       readEntries(input.sources(access), access, policy.listTimeoutMs, names),
+    look,
     async entry(access, name) {
-      const source = sourceOf(input.sources(access), name)
-      if (source === undefined) return 'no source of tool entries claims it now'
-      const listed = await listedBy(source, access, policy.listTimeoutMs)
-      if ('failure' in listed) return `its source cannot be read now (${listed.failure})`
-      const found = listed.ok.entries.find(item => item.definition.name === name)
-      if (found !== undefined) return found
-      const withheld = listed.ok.withheld.find(item => item.name === name)
-      return withheld === undefined
-        ? 'its source does not list it to this session'
-        : `it is withheld (${withheld.reason})`
+      const seen = await look(access, name)
+      if (seen.kind === 'listed') return seen.entry
+      return seen.kind === 'absent' ? 'its source does not list it to this session' : seen.why
     },
   }
 
@@ -489,11 +504,11 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
           const found = selected(access, definition, availability.executor)
           return 'failure' in found ? unavailable(found.failure) : succeed(found.ok.loaded)
         },
-        selectAndPin: (access, request, call) => {
+        selectAndPin: (access, request, call, isResuming) => {
           const { availability } = request
           const { definition } = availability
           if (sourceOf(input.sources(access), definition.name) === undefined)
-            return base.selectAndPin(access, request, call)
+            return base.selectAndPin(access, request, call, isResuming)
           if (availability.kind !== 'available') return unavailable('the fixed tool is unavailable')
           const { executor } = availability
           const found = selected(access, definition, executor)

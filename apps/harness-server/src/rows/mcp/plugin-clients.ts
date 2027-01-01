@@ -2,15 +2,18 @@ import type { Context } from '@deepseek-ai/cordis'
 import { capabilityId } from '@omne-harness/assets'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SharedClient } from '@omne-harness/mcp-authorization'
+import { MCP_SOURCE_PREFIX } from '@omne-harness/mcp-bridge'
 import type { GrantKey } from '@omne-harness/mcp-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { mcpEndpointsPoint } from '@omne-harness/mcp-cordis-contract/cordis'
 import {
   PLUGIN_CATEGORY,
+  heldPlugins,
   oauthClientsOf,
   placesServerMember,
 } from '@omne-harness/plugin-host-local'
 import type { SecretBindingKey } from '@omne-harness/settings'
+import { heldPluginPorts } from '../plugin-host/held-ports.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { endpointItemKey } from './credential.ts'
@@ -95,4 +98,27 @@ export function placedHeldOf(ctx: Context) {
       body.ok !== 'absent' && placesServerMember(body.ok, mcpEndpointsPoint.name, placed.key),
     )
   }
+}
+
+/** Whether a plugin of the tenant may still place the endpoint of this tool. After a start the plugins come up one by one: until its own is up, an endpoint is missing and not gone. What cannot be read may hold one. */
+export async function endpointMayCome(
+  ctx: Context,
+  tenant: TenantId,
+  tool: string,
+): Promise<boolean> {
+  if (!tool.startsWith(MCP_SOURCE_PREFIX)) return false
+  const ref = tenantCodec.encode(tenant)
+  const assets = ctx.get(tenantAssetsKey, false)
+  if (!ref.ok || assets === undefined) return true
+  if ((await assets.open(ref.value)) === undefined) return true
+  const held = await heldPlugins(heldPluginPorts(assets), ref.value)
+  const key = tool.slice(MCP_SOURCE_PREFIX.length)
+  return (
+    held.kind !== 'read' ||
+    held.plugins.some(({ manifest }) =>
+      manifest.server?.members?.some(
+        member => member.point === mcpEndpointsPoint.name && member.key === key,
+      ),
+    )
+  )
 }
