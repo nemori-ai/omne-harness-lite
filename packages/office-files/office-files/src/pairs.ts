@@ -45,6 +45,12 @@ function walkedBack(
   return pairs.reverse()
 }
 
+/** How much of what was said is said still, line by line. */
+function shareOf(was: string, is: string): number {
+  const lines = was.split('\n').filter(each => each !== '')
+  return lines.filter(each => is.includes(each)).length / Math.max(1, lines.length)
+}
+
 /** Between two that are known, what was there before stands at the beginning, the end, or some of each. */
 function settled(
   one: readonly string[],
@@ -62,9 +68,7 @@ function settled(
         const isHead = at < head
         const was = one[isHead ? lastX + 1 + at : x - both + at]!
         const is = other[isHead ? lastY + 1 + at : y - both + at]!
-        if (was === is) score += 2
-        else if (was !== '' && is !== '')
-          score += was.split('\n').some(each => is.includes(each)) ? 1 : 0
+        score += was === is ? 2 : shareOf(was, is)
       }
       return score
     }
