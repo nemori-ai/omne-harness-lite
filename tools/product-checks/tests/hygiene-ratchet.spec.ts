@@ -149,14 +149,12 @@ describe('hygiene-baseline-ratchet: growth against the base', () => {
         fileLines: 1001,
         functionLines: 151,
         specLines: 601,
-        specChars: 50_001,
-        specLineChars: 501,
         commentRunLines: base.limits.commentRunLines + 1,
         commentFloorLines: base.limits.commentFloorLines + 1,
         commentPercent: base.limits.commentPercent + 1,
       },
     }
-    expect(growthViolations(raised, base)).toHaveLength(8)
+    expect(growthViolations(raised, base)).toHaveLength(6)
     const lowered = {
       ...base,
       limits: { ...base.limits, fileLines: 900, functionLines: 100, specLines: 500 },
@@ -213,7 +211,6 @@ describe('hygiene baseline file', () => {
     documents: ['a.md', 'b.md'],
     comments: { 'a.ts': 1, 'b.ts': 2 },
     sizes: { files: { 'a.ts': 1100 }, functions: { 'a.ts': { count: 1, longest: 160 } } },
-    specs: { chars: { 'a.md': 50_100 }, longLines: { 'a.md': { count: 1, longest: 501 } } },
   })
 
   it('round-trips and writes keys in path order', () => {
@@ -238,7 +235,7 @@ describe('hygiene baseline file', () => {
     [
       'a missing key',
       JSON.stringify({ limits: DEFAULT_LIMITS, documents: [] }),
-      '基线 的键须恰为 comments、documents、limits、sizes、specs',
+      '基线 的键须恰为 comments、documents、limits、sizes',
     ],
     [
       'a misspelt key',
@@ -247,15 +244,14 @@ describe('hygiene baseline file', () => {
         documents: valid.documents,
         comments: valid.comments,
         size: valid.sizes,
-        specs: valid.specs,
       }),
-      '基线 的键须恰为 comments、documents、limits、sizes、specs',
+      '基线 的键须恰为 comments、documents、limits、sizes',
     ],
     ['limits that are not an object', withLimits(3), 'limits 须为对象'],
     [
       'limits with another key',
       withLimits({ ...DEFAULT_LIMITS, extra: 1 }),
-      'limits 的键须恰为 commentFloorLines、commentPercent、commentRunLines、fileLines、functionLines、specChars、specLineChars、specLines',
+      'limits 的键须恰为 commentFloorLines、commentPercent、commentRunLines、fileLines、functionLines、specLines',
     ],
     [
       'a bad limit',
@@ -316,11 +312,6 @@ describe('hygiene baseline file', () => {
       'a file size that is not a count',
       JSON.stringify({ ...valid, sizes: { files: { 'a.ts': '1100' }, functions: {} } }),
       'sizes.files[a.ts] 须为正整数',
-    ],
-    [
-      'specs without the long lines',
-      JSON.stringify({ ...valid, specs: { chars: {} } }),
-      'specs 的键须恰为 chars、longLines',
     ],
     ['a function entry that is not an object', withFunctions(3), 'sizes.functions[a.ts] 须为对象'],
     [
