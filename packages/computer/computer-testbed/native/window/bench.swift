@@ -110,7 +110,8 @@ final class Composing: NSTextView {
     one.action = #selector(acted)
     add(id, one, box)
   }
-  @objc private func acted(_ sender: NSControl) { informed[sender.accessibilityIdentifier(), default: 0] += 1 }
+  /// By what it is: macOS 14 does not say of every sort of control what it was named here.
+  @objc private func acted(_ sender: NSControl) { informed[shown.first { $0.value === sender }?.key ?? "?", default: 0] += 1 }
 
   private func marks() {
     add("ticks", ticks, (20, 2, 120, 10))
