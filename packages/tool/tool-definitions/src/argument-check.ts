@@ -216,8 +216,12 @@ export function schemaGap(schema: unknown, at = 'params'): string | null {
 }
 
 /** Every place the value does not fit the schema, or null. */
-export function schemaProblems(schema: object, value: unknown): Problems | null {
-  const issues = [...issuesOf(schema as Shape, value)]
+export function schemaProblems(
+  schema: object,
+  value: unknown,
+  others: readonly ArgumentIssue[] = [],
+): Problems | null {
+  const issues = [...issuesOf(schema as Shape, value), ...others]
   return issues.length === 0 ? null : argumentProblems(issues, value)
 }
 
@@ -268,18 +272,19 @@ function unread(
 export type ReadArguments = Readonly<{ json: JsonValue; plain: unknown }>
 type Input = Parameters<ReturnType<typeof codecOf>['parse']>[0]
 
-/** Reads the arguments of a call and holds them to a schema; a failure lists every fault at once. */
+/** Reads the arguments of a call and holds them to a schema, and to what `others` finds that a schema cannot say; a failure lists every fault at once. */
 export function argumentsReader(
   limits: JsonLimits,
   schema: object,
   inParts: string = IN_PARTS,
+  others: (json: JsonValue) => readonly ArgumentIssue[] = () => [],
 ): (input: Input) => Checked<ReadArguments> {
   const codec = codecOf(limits)
   return input => {
     const parsed = codec.parse(input)
     if ('failure' in parsed) return fail(unread(parsed.failure, input.effective, limits, inParts))
     const plain: unknown = JSON.parse(writeJsonText(parsed.ok))
-    const problems = schemaProblems(schema, plain)
+    const problems = schemaProblems(schema, plain, others(parsed.ok))
     return problems === null ? succeed({ json: parsed.ok, plain }) : fail(refused(problems))
   }
 }

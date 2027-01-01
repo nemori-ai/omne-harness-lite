@@ -189,7 +189,7 @@ export function listText(calls: readonly ListedCall[]): string {
     .join('')
 }
 
-const SHORT_ID = /^b[1-9][0-9]*$/u
+const SHORT_ID = /^(?:b[1-9][0-9]*|t[0-9a-f]{8})$/u
 
 async function referenceOf(
   invocation: Invocation,

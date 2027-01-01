@@ -27,6 +27,7 @@ import {
   applyBackgroundSettled,
   applyBackgroundStop,
   applyBackgrounded,
+  takeInCalls,
 } from './background-outcome.ts'
 
 type Draft = { -readonly [K in keyof WorkSnapshot]: WorkSnapshot[K] }
@@ -416,6 +417,7 @@ function applyArchived(
   entry: Extract<SessionEntry, { kind: 'session.archived' }>,
 ): string | null {
   draft.lifecycle = 'archived'
+  takeInCalls(draft)
   draft.pending = []
   draft.handed = []
   draft.waiting = []

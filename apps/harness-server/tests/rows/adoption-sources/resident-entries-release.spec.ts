@@ -1,6 +1,7 @@
 // @module-tag slow
 // A row lists a tool entry only to the work principal of a session, and a definition keeps it resident (#2418).
 // Slow: it starts the release tree, creates sessions through the CLI and runs one.
+import { inForce } from '../../support/gate-in-force.ts'
 import { testAgents } from '../../support/test-agents.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { succeed } from '@omne-harness/operation-result'
@@ -157,7 +158,7 @@ it(
               limit: 50,
             })
             return listed.outcome === 'succeeded'
-              ? listed.body.items.flatMap(item => (item.kind === 'permission' ? [item.item] : []))
+              ? listed.body.items.flatMap(item => (inForce(item) ? [item.item] : []))
               : []
           },
           items => items.includes('invoke'),

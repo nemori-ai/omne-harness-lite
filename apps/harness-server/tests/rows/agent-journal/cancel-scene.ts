@@ -14,6 +14,7 @@ import type {
   Authority,
   DurableEvidence,
   LoopJournalOpen,
+  LoopRecordEntry,
   LoopRecordRead,
 } from '@omne-harness/agent-contract'
 import { agentJournalKey, agentLoopJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
@@ -288,6 +289,7 @@ export async function endCancelled(
   run: Run,
   as: SessionAccess<string> = run.access,
   control: AgentOperationId = cancelId,
+  left: readonly LoopRecordEntry[] = [],
 ) {
   const current = await read(loops, run)
   return loops.appendLoop({
@@ -298,6 +300,7 @@ export async function endCancelled(
     expected: current.revision,
     append: [
       { kind: 'cancelled', control },
+      ...left,
       { kind: 'finished', standing: NO_STANDING, outcome: { kind: 'cancelled' } },
     ],
     events: [],

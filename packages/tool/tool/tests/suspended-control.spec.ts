@@ -561,7 +561,6 @@ describe('decideControl: a stop of a call that is not suspended', () => {
   })
 
   it.each([
-    ['a first start that is recorded and not yet live', 'start', 'starting'],
     ['a resume segment whose execution is unknown', 'resume', 'unknown'],
     ['a resume segment whose execution is lost', 'resume', 'lost'],
     ['a first start whose execution is unknown', 'start', 'unknown'],

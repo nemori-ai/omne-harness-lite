@@ -351,8 +351,27 @@ it('registers nothing when the settings source batch rejects', async () => {
 })
 
 it.each([
-  ['not known', () => ({ kind: 'unknown', operation: {} })],
-  ['refused for one declaration', () => ({ kind: 'conflict', reason: 'definition', member: 3 })],
+  ['not known', () => ({ kind: 'unknown', operation: {} }), 'unknown'],
+  [
+    'refused for one declaration',
+    () => ({ kind: 'conflict', reason: 'definition', member: 3 }),
+    `conflict: definition, at ${entries[3]!.asset.name}`,
+  ],
+  [
+    'refused with no declaration named',
+    () => ({ kind: 'limited', resource: 'contributions' }),
+    'limited: contributions',
+  ],
+  [
+    'the store refused',
+    () => ({
+      kind: 'unavailable',
+      owner: 'sql-coordination',
+      reason: 'queue_full',
+      said: 'SELECT secret',
+    }),
+    'unavailable: queue_full',
+  ],
   [
     'registered with one lease not active',
     (command: Command) => {
@@ -360,6 +379,7 @@ it.each([
       answer.contributions[5]!.state = 'released'
       return answer
     },
+    `the lease of ${entries[5]!.asset.name} is released`,
   ],
   [
     'registered with a lease missing',
@@ -367,12 +387,14 @@ it.each([
       const answer = registered(command)
       return { ...answer, contributions: answer.contributions.slice(1) }
     },
+    `${String(entries.length - 1)} leases for ${String(entries.length)} declarations`,
   ],
-])('a contribution %s installs no tool and adopts nothing', async (_, answer) => {
+])('a contribution %s installs no tool, adopts nothing and says why', async (_, answer, reason) => {
   const contributions = service(async command => answer(command))
   expect(await installToolGovernance(input(contributions))).toEqual({
     kind: 'unavailable',
     phase: 'contribute',
+    reason,
   })
   expect(contributions.contribute).toHaveBeenCalledTimes(1)
   expect(contributions.adopt).not.toHaveBeenCalled()
@@ -389,7 +411,10 @@ it('names the tool whose declaration the refusal points at', async () => {
 
 it('writes no line when the refusal names no declaration', async () => {
   const given = input(service(async () => ({ kind: 'limited', resource: 'contributions' })))
-  expect(await installToolGovernance(given)).toEqual({ kind: 'unavailable', phase: 'contribute' })
+  expect(await installToolGovernance(given)).toMatchObject({
+    kind: 'unavailable',
+    phase: 'contribute',
+  })
   expect(given.warn).not.toHaveBeenCalled()
 })
 

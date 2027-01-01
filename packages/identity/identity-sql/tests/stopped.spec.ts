@@ -7,7 +7,7 @@ afterEach(async () => {
   for (const entry of open.splice(0)) await entry.close()
 })
 
-it('answers not-loginable, basis-unavailable and unavailable after stop', async () => {
+it('answers basis-unavailable and unavailable after stop', async () => {
   const opened = await openProvider()
   open.push(opened)
   const ada = await opened.provider.operations.registerAndActivate({
@@ -28,6 +28,9 @@ it('answers not-loginable, basis-unavailable and unavailable after stop', async 
       loginIdentifier: 'bob',
       credential: 'credential-bob',
     }),
+  ).toEqual({ kind: 'basis-unavailable', diagnostic: 'provider-stopped' })
+  expect(
+    await opened.provider.operations.registerAndActivate({ loginIdentifier: '', credential: 'c' }),
   ).toEqual({ kind: 'not-loginable' })
   const issue = await opened.provider.operations.issueLogin({
     loginIdentifier: 'ada',

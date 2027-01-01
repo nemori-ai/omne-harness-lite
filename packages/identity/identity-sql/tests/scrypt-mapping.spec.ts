@@ -41,7 +41,10 @@ it('answers basis-unavailable to a known and to an unknown account while the scr
     loginIdentifier: 'bob',
     credential: 'credential-bob',
   })
-  expect(register).toEqual({ kind: 'not-loginable' })
+  expect(register).toEqual({
+    kind: 'basis-unavailable',
+    diagnostic: 'credential-derivation-unavailable:queue_full',
+  })
   gate.release()
   await Promise.all(occupants)
   expect(
@@ -96,5 +99,27 @@ it('answers basis-unavailable, not a verdict, when the scrypt module is closed',
       loginIdentifier: 'bob',
       credential: 'credential-bob',
     }),
-  ).toEqual({ kind: 'not-loginable' })
+  ).toEqual({
+    kind: 'basis-unavailable',
+    diagnostic: 'credential-derivation-unavailable:stopped',
+  })
+})
+
+it('answers basis-unavailable to a registration whose credential could not be derived, and opens no account', async () => {
+  let fails = false
+  const { compute } = gatedCompute()
+  const opened = await openProvider({
+    compute: (secret, salt, keylen, cost, done) =>
+      fails ? done(new Error('no memory')) : compute(secret, salt, keylen, cost, done),
+  })
+  open.push(opened)
+  const ada = { loginIdentifier: 'ada', credential: 'credential-ada' }
+  fails = true
+  expect(await opened.provider.operations.registerAndActivate(ada)).toEqual({
+    kind: 'basis-unavailable',
+    diagnostic: 'credential-derivation-unavailable:unavailable',
+  })
+  fails = false
+  expect(await opened.provider.operations.issueLogin(ada)).toEqual({ kind: 'uniform-auth-failure' })
+  expect((await opened.provider.operations.registerAndActivate(ada)).kind).toBe('succeeded')
 })

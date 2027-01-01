@@ -12,6 +12,7 @@ import { guestEntrySource } from '@omne-harness/tool-host-local'
 import { expect, it } from 'vitest'
 import { defineRow } from '../../../src/row.ts'
 import { savedTenant } from '../../r9/support.ts'
+import { inForce } from '../../support/gate-in-force.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, type AddedRow, type ReleaseTree } from '../../support/release-tree.ts'
@@ -84,7 +85,7 @@ async function itemsOf(tree: ReleaseTree): Promise<readonly string[]> {
     limit: 50,
   })
   if (listed.outcome !== 'succeeded') return []
-  return listed.body.items.flatMap(item => (item.kind === 'permission' ? [item.item] : []))
+  return listed.body.items.flatMap(item => (inForce(item) ? [item.item] : []))
 }
 
 const REASON = `The permission declaration of capability plugin/${PLUGIN} has no single invoke binding for gate read.`

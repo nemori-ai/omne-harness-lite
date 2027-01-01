@@ -1,21 +1,34 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import type { ContentBlock } from '@omne-harness/content-block'
+import type { TenantId } from '@omne-harness/legal-identity'
+import { fail, failureWords, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   BackgroundCallState,
+  ForwardedCall,
   SessionCallStates,
   SessionFailure,
+  SessionId,
 } from '@omne-harness/session-contract'
 import { SessionCallStatesService } from '@omne-harness/session-cordis-contract/cordis'
 import {
   resolveToolInvocationRef,
   type ToolInvocationRef,
+  type ToolRuntime,
   type ToolState,
 } from '@omne-harness/tool-contract'
-import type { ToolCallControlInput } from './tool-call-control.ts'
+import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
 
 const OWNER = 'session-adapters/tool-call-states'
 const LAST_PART_BYTES = 1024
 const LAST_LINE_CHARS = 160
+
+export type ToolCallControlInput<P> = Readonly<{
+  /** The Tool runtime of this moment, or null while it is away. */
+  tools(): Pick<ToolRuntime<P, ContentBlock>, 'queries' | 'commands' | 'forwarded'> | null
+  principal(
+    scope: Readonly<{ tenant: TenantId; session: SessionId }>,
+  ): Promise<Outcome<P, SessionCoordinatorPrincipalFailure>>
+}>
 
 const unavailable = (diagnostic: string): Outcome<never, SessionFailure> =>
   fail({ kind: 'unavailable', owner: OWNER, diagnostic })
@@ -25,10 +38,15 @@ function phaseOf(state: ToolState): BackgroundCallState['phase'] {
   return state.phase === 'running' || state.phase === 'suspended' ? 'running' : 'queued'
 }
 
-function stopOf(state: ToolState): BackgroundCallState['stop'] {
-  const control = state.controls.findLast(
-    item => item.intent.kind === 'stop' || item.intent.kind === 'withdraw',
+/** The controls that were to end the call and reached it: one out of its reach asked it nothing. */
+export const endsAsked = (state: ToolState): ToolState['controls'] =>
+  state.controls.filter(
+    ({ intent, progress }) =>
+      (intent.kind === 'stop' || intent.kind === 'withdraw') && progress.kind !== 'rejected',
   )
+
+function stopOf(state: ToolState): BackgroundCallState['stop'] {
+  const control = endsAsked(state).at(-1)
   if (control === undefined) return null
   if (control.progress.kind === 'stopped') return 'stopped'
   return control.progress.kind === 'accepted' ? 'accepted' : 'pending'
@@ -47,9 +65,41 @@ export function lastLineOf(text: string): string | null {
     : line
 }
 
-// Reads the state of one call from Tool each time it is asked; Session keeps none of it.
+function stateOf(state: ToolState, lastLine: string | null): BackgroundCallState {
+  const { note, openedIn } = state.label
+  return {
+    phase: phaseOf(state),
+    stop: stopOf(state),
+    lastLine,
+    ...(note === undefined ? {} : { note }),
+    ...(openedIn === undefined ? {} : { openedIn }),
+  }
+}
+
+function labelOf({ label }: ToolState): ForwardedCall['label'] {
+  const { intent, tool, command, preview } = label
+  return { intent, tool, command, preview }
+}
+
+// Reads the state of a call from Tool each time it is asked; Session keeps none of it.
 export function createToolCallStates<P>(input: ToolCallControlInput<P>): SessionCallStates {
   return {
+    async forwarded({ tenant, session, scope }) {
+      const runtime = input.tools()
+      if (runtime === null) return unavailable('the Tool runtime is away')
+      const principal = await input.principal({ tenant, session })
+      if ('failure' in principal) return principal
+      const left = await runtime.forwarded?.({ principal: principal.ok, tenant, scope })
+      if (left === undefined) return succeed([])
+      if ('failure' in left) return unavailable(`Tool answered ${failureWords(left.failure)}`)
+      return succeed(
+        left.ok.map(({ reference, state }) => ({
+          producer: { kind: 'tool', call: reference },
+          label: labelOf(state),
+          state: stateOf(state, null),
+        })),
+      )
+    },
     async read({ tenant, session, producer }) {
       const resolved = resolveToolInvocationRef(producer.call, tenant)
       if ('failure' in resolved)
@@ -73,24 +123,18 @@ export function createToolCallStates<P>(input: ToolCallControlInput<P>): Session
       })
       const lastLine =
         'ok' in output && output.ok.kind !== 'none' ? lastLineOf(output.ok.text) : null
-      const { state } = looked.ok
-      const { note, openedIn } = state.label
-      return succeed({
-        phase: phaseOf(state),
-        stop: stopOf(state),
-        lastLine,
-        ...(note === undefined ? {} : { note }),
-        ...(openedIn === undefined ? {} : { openedIn }),
-      })
+      return succeed(stateOf(looked.ok.state, lastLine))
     },
   }
 }
 
 class SessionCallStatesProvider extends SessionCallStatesService {
   readonly read: SessionCallStates['read']
+  readonly forwarded: SessionCallStates['forwarded']
   constructor(ctx: Context, states: SessionCallStates) {
     super(ctx)
     this.read = states.read
+    this.forwarded = states.forwarded
   }
 }
 

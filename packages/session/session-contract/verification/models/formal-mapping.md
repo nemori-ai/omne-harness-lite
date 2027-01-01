@@ -199,8 +199,9 @@
 | 一次停止至多一条停止提醒（`AtMostOneStopReminder`）                                | SW-I17 | 同一次停止提醒两遍               |
 | 一个结果至多一条结局提醒（`AtMostOneOutcomeReminder`）                             | SW-I13 | 同一结果处理两遍                 |
 | 停止提醒与被停调用的结局不开 Run（`NoPassiveStart`）                               | SW-I16 | 人刚停掉一项，agent 自己又动起来 |
-| 已结算的调用要么成了提醒，要么会话已归档（`SettledHasDestination`）                | SW-I14 | 模型等一个不会来的结果           |
+| 已结算的调用要么成了提醒，要么归档收走过它（`SettledHasDestination`）              | SW-I14 | 模型等一个不会来的结果           |
 | 归档之后不受理提醒，待处理为空（`NoReminderAfterArchive`、`ArchivedHasNoPending`） | SW-I18 | 已收起的会话又多出待办           |
+| 归档收走的调用，撤销归档之后结局也不成为输入（`TakenInStaysKept`）                 | SW-I14 | 人收起过的活又叫醒 agent         |
 | agent 提的停止不留提醒（`AgentStopSilent`）                                        | SW-I17 | agent 被自己的动作提醒           |
 | 停一项不改变另一项的结局怎样回来（`UnstoppedOutcomeWakes`）                        | SW-I14 | 该叫醒的没叫醒                   |
 | 会话没归档时，受理的提醒在待处理或已交入里（`NoLostReminder`）                     | SW-I16 | 停止提醒永远到不了模型           |
@@ -216,6 +217,7 @@
 | -------------------------- | --------------------------- | -------------------------- |
 | `stop-twice`               | 同一项的第二次停止不认回    | `AtMostOneStopReminder`    |
 | `outcome-twice`            | 同一结果的重投不认回        | `AtMostOneOutcomeReminder` |
+| `unarchive-gives-back`     | 撤销归档把资格还回去        | `TakenInStaysKept`         |
 | `stop-reminder-wakes`      | 停止提醒能叫醒              | `NoPassiveStart`           |
 | `stopped-outcome-wakes`    | 被停调用的结局能叫醒        | `NoPassiveStart`           |
 | `start-on-any-input`       | 开 Run 不看输入叫不叫醒     | `NoPassiveStart`           |
@@ -227,7 +229,7 @@
 | `stop-leaks-to-other-call` | 一项被停，别的项也算被停    | `UnstoppedOutcomeWakes`    |
 | `passive-input-dropped`    | 开 Run 时不交入不叫醒的输入 | `NoLostReminder`           |
 
-范围：一个会话；一项或两项后台调用；每项至多两次用户停止、两次结局投递；一条人的输入；一次归档。agent 的停止只在有未终结的 Run 时发生。待处理输入的先后、取消 Run、自动归档与未结工作的计算、冻结、撤销归档、Tool 一侧的停止与执行的物理收场不在模型里。只查安全性质。
+范围：一个会话；一项或两项后台调用；每项至多两次用户停止、两次结局投递；一条人的输入；一次归档与一次撤销归档；占位可以在归档之后才到。agent 的停止只在有未终结的 Run 时发生。待处理输入的先后、取消 Run、自动归档与未结工作的计算、冻结、Tool 一侧的停止与执行的物理收场不在模型里。只查安全性质。
 
 | 模型                                | 代码                                                                 |
 | ----------------------------------- | -------------------------------------------------------------------- |
@@ -236,7 +238,8 @@
 | `Outcome`、`OutcomeKept`、`Stopped` | `background-outcome.ts` 的 `decideOutcome`、`judgeBackgroundOutcome` |
 | `Admit`                             | 系统来源输入的受理：有未终结的 Run 就交入，否则进待处理              |
 | `StartRun`、`MayStart`              | `judgments.ts` 的 `judgeRunStart`                                    |
-| `Archive`                           | 归档的控制意图：同批取消 Run 与待处理资格                            |
+| `Archive`、`takenIn`                | 归档的控制意图：同批取消 Run 与待处理资格，记下收走的调用            |
+| `Unarchive`                         | `reduce-extended.ts` 的 `applyUnarchived`                            |
 
 ## search-coverage
 

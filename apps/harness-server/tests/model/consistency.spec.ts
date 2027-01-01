@@ -113,10 +113,10 @@ describe('the cross-row equalities of the model rows', () => {
         ...rows({ 'model-records': records, 'model-host': host }),
       ]
     }
-    violating(idle(649), 'model-records.limits.readIdleMs (649)')
-    violating(idle(649), '650 ms')
-    violating(idle(649), 'storage')
-    expect(() => checkModelRowConsistency(idle(650))).not.toThrow()
+    violating(idle(749), 'model-records.limits.readIdleMs (749)')
+    violating(idle(749), '750 ms')
+    violating(idle(749), 'storage')
+    expect(() => checkModelRowConsistency(idle(750))).not.toThrow()
     expect(() => checkModelRowConsistency(idle(1, {}, 'stubPlugin'))).not.toThrow()
   })
 

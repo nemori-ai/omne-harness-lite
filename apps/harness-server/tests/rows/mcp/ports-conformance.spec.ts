@@ -14,6 +14,7 @@ import {
 import { mcpAdoptionViewKey, mcpUseEligibilityKey } from '@omne-harness/mcp-cordis-contract/cordis'
 import { anotherPerson, loginAccess } from '../../model/public-stream-support.ts'
 import { runOmne, savedTenant } from '../../r9/support.ts'
+import { gateInForce } from '../../support/gate-in-force.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsThenText, type ReleaseTree } from '../../support/release-tree.ts'
 import { endedRuns } from '../authorization/release-flow-support.ts'
@@ -44,7 +45,7 @@ async function held(tree: ReleaseTree, name: string): Promise<EndpointRef> {
     tree,
     `the settings of ${name} to be adopted`,
     () => tree.clients.assets['describe-setting']({ tenant, owner: ownerOf(name), item: 'invoke' }),
-    value => value.outcome === 'succeeded' && value.body.item.kind === 'permission',
+    value => gateInForce(value) !== undefined,
   )
   return refOf(name, created.body.holding)
 }

@@ -4,6 +4,7 @@ import { decisionEvidence, type AdmissionCheck } from '@omne-harness/authorizati
 import { IMPLICIT_TOOL_GATE, type ToolActionResolution } from '@omne-harness/tool-contract'
 import { createToolActionResolution } from '../../../src/entry/tool-action-resolution.ts'
 import { createActionAdmission } from '../../../src/rows/authorization/action-admission.ts'
+import type { CarriedTarget } from '../../../src/rows/authorization/admitted-targets.ts'
 import { inquiryOncePerPass } from '../../../src/rows/authorization/current-permission.ts'
 import {
   permissionDecisionOf,
@@ -64,32 +65,41 @@ async function both(
   world: Awaited<ReturnType<typeof forwardWorld>>,
   tiers: Readonly<Record<string, Tier>>,
   mode: Mode,
+  args: Readonly<Record<string, unknown>> = {},
+  besides: Readonly<Record<string, unknown>> = {},
 ) {
   const resolution = createToolActionResolution({
     places: noSandbox,
     release: () => world.release,
     catalog: () => world.catalog,
     view: () => world.view,
+    checkArguments: world.checkArguments,
   })
   const current = permission(tiers, mode)
+  const remembered = new Map<string, CarriedTarget | null>()
   const admission = createActionAdmission({
     actionRules: rules,
     readAdmission: () => allowing,
     readPermission: () => current.check,
     readResolution: () => resolution,
+    carried: ({ position }, target) => remembered.set(position, target),
   })
   const base = {
     principal: world.principal,
     tenant: world.tenant,
     execution: 'e',
     passage: 'p',
-    action: 'a',
     advance: {},
     permissions: [],
     decision: null,
   }
-  const direct = echoCall(world, {})
-  const carried = toolsCall(world, { name: 'ToyEcho', command: 'info', arguments: {} })
+  const direct = echoCall(world, args)
+  const carried = toolsCall(world, {
+    name: 'ToyEcho',
+    command: 'info',
+    arguments: args,
+    ...besides,
+  })
   const adoption = (name: 'Tools' | 'ToyEcho') => {
     const availability = world.request(name).availability
     if (availability.kind !== 'available') throw new Error(`${name} unavailable`)
@@ -101,17 +111,24 @@ async function both(
       : { kind: answer.ok.kind, reason: 'reason' in answer.ok ? answer.ok.reason : undefined }
   const directly = await admission.admit({
     ...base,
+    action: 'direct',
     original: { name: 'ToyEcho', arguments: direct },
     effectiveArguments: direct,
     definition: adoption('ToyEcho'),
   } as never)
   const viaTools = await admission.admit({
     ...base,
+    action: 'via-tools',
     original: { name: 'Tools', arguments: carried },
     effectiveArguments: carried,
     definition: adoption('Tools'),
   } as never)
-  return { direct: shape(directly), viaTools: shape(viaTools), seen: current.seen }
+  return {
+    direct: shape(directly),
+    viaTools: shape(viaTools),
+    seen: current.seen,
+    remembered: remembered.get('via-tools'),
+  }
 }
 
 describe('one action judged the same whether called directly or through Tools', () => {
@@ -123,6 +140,51 @@ describe('one action judged the same whether called directly or through Tools', 
           const answer = await both(world, { ToyEcho: tier, Tools: 'decision-required' }, mode)
           expect(answer.viaTools, `${tier} × ${mode}`).toEqual(answer.direct)
         }
+    } finally {
+      await world.close()
+    }
+  })
+
+  it('asks nobody about arguments the command does not take, and still refuses what is prohibited', async () => {
+    const world = await forwardWorld()
+    try {
+      for (const tier of TIERS)
+        for (const mode of MODES) {
+          const tiers = { ToyEcho: tier, Tools: 'decision-required' } as const
+          const answer = await both(world, tiers, mode, { nope: 1 })
+          const expected =
+            tier === 'prohibited'
+              ? { kind: 'deny', reason: 'permission-policy' }
+              : { kind: 'allow', reason: undefined }
+          expect(answer.direct, `${tier} × ${mode}`).toEqual(expected)
+          expect(answer.viaTools, `${tier} × ${mode} through Tools`).toEqual(expected)
+        }
+      const closed = { ToyEcho: 'allowed', Tools: 'prohibited' } as const
+      const refused = await both(world, closed, 'bypass-permissions', { nope: 1 })
+      expect(refused.viaTools).toEqual({ kind: 'deny', reason: 'permission-policy' })
+    } finally {
+      await world.close()
+    }
+  })
+
+  it('remembers what Tools was admitted to carry, and that nobody was asked when its arguments are malformed', async () => {
+    const world = await forwardWorld()
+    try {
+      const tiers = { ToyEcho: 'allowed', Tools: 'allowed' } as const
+      const taken = await both(world, tiers, 'never')
+      expect(taken.remembered).toMatchObject({
+        definition: { name: 'ToyEcho' },
+        gate: { kind: 'gate', gate: { id: 'read' } },
+      })
+      expect(taken.remembered).not.toHaveProperty('malformed')
+      const malformed = await both(world, tiers, 'never', { nope: 1 })
+      expect(malformed.remembered).toEqual({
+        ...taken.remembered,
+        effectiveArguments: echoCall(world, { nope: 1 }),
+        malformed: true,
+      })
+      const ofTools = await both(world, tiers, 'never', {}, { nope: 1 })
+      expect(ofTools.remembered).toBeNull()
     } finally {
       await world.close()
     }

@@ -30,6 +30,8 @@ export type AfterExecution =
   | Readonly<{ kind: 'over'; outcome: 'failed' | 'completed'; broke?: Broke }>
   | Readonly<{ kind: 'passed' }>
 
+export type BrokenRound = Readonly<{ execution: string; broke?: Broke }>
+
 /** What a goal reads of its session, and what it sends there. `running`: a round is going, or is to go on with one that handed off. `begins`: the round in progress is the first one after the work was handed on. */
 export interface GoalSessions {
   facts(tenant: string, session: string): Promise<PortRead<SessionFacts | null>>
@@ -38,4 +40,5 @@ export interface GoalSessions {
   running(tenant: string, session: string): Promise<PortRead<boolean>>
   after(tenant: string, session: string, execution: string): Promise<PortRead<AfterExecution>>
   begins(tenant: string, session: string): Promise<PortRead<boolean>>
+  brokenRound(tenant: string, session: string): Promise<PortRead<BrokenRound | null>>
 }

@@ -59,7 +59,10 @@ import { createLocalInvocationSource } from '../../src/invocation-source.ts'
 import type { ToolEnvironmentValue } from '../../src/author-environment.ts'
 import type { LocalToolControlSubject } from '../../src/control-subject-adapter.ts'
 import { adoption, evidence, request, tenantA, tenantB } from '../coordinator-values.ts'
-import { createLocalToolForwarding } from '../../src/tool-forwarding.ts'
+import {
+  createLocalToolForwarding,
+  type LocalToolForwardingInput,
+} from '../../src/tool-forwarding.ts'
 import { authorityFor } from '../binding-values.ts'
 
 export function unbox<T>(answer: Outcome<T, unknown>): T {
@@ -172,6 +175,8 @@ export async function fixture(
   let launches = 0
   const forwarded: ToolsExecuteAnswer[] = []
   const outcomes: LateOutcome<unknown>[] = []
+  /** Whether what came of a forwarded call can be told now. */
+  const telling = { heard: true }
   const forwardIntent: ToolForwardIntent = {
     name: 'read_file',
     command: null,
@@ -209,69 +214,71 @@ export async function fixture(
     start: { qualify },
     ...(target === undefined ? {} : { target }),
   }
-  const sources = createLocalInvocationSource({
-    store,
-    ...(enableForwarding
-      ? {
-          outcomes: () => async (outcome: LateOutcome<unknown>) => {
-            outcomes.push(outcome)
-            return true
-          },
-          forwarding: {
-            results: { access: access.guard, policy: defaultResultPolicy, pageBytes: 4096 },
-            authority: () => root.get('toolStartAuthority'),
-            isParent: (request: import('@omne-harness/tool-contract').FixedToolRequest) =>
-              request.availability.definition.adoption.name === 'Tools',
-          },
-        }
-      : {}),
-    commitAttempts: 8,
-    definitions: {
-      current: async ({ name }) =>
-        succeed(
-          [loaded.definition, toolsLoaded?.definition].find(
-            definition => definition?.name === name,
-          ) ?? null,
-        ),
-    },
-    authority: {
-      qualify,
-      samePrincipal: async input =>
-        input.current === input.original
-          ? { kind: 'allowed' }
-          : { kind: 'denied', reason: 'different-subject' },
-    },
-    principalCodec: {
-      encode(value: unknown) {
-        const identity = subject(value)
-        return {
-          kind: identity.kind,
-          actor: { component: identity.actor.component },
-          work: { owner: identity.work.owner, work: identity.work.work },
-          tenant: {
-            name: 'TenantId',
-            organization: { name: 'OrganizationId', text: identity.tenant.organization.text },
-            account: { name: 'AccountId', text: identity.tenant.account.text },
-          },
-        }
+  const makeSources = () =>
+    createLocalInvocationSource({
+      store,
+      ...(enableForwarding
+        ? {
+            outcomes: () => async (outcome: LateOutcome<unknown>) => {
+              outcomes.push(outcome)
+              return telling.heard
+            },
+            forwarding: {
+              results: { access: access.guard, policy: defaultResultPolicy, pageBytes: 4096 },
+              authority: () => root.get('toolStartAuthority'),
+              isParent: (request: import('@omne-harness/tool-contract').FixedToolRequest) =>
+                request.availability.definition.adoption.name === 'Tools',
+            },
+          }
+        : {}),
+      commitAttempts: 8,
+      definitions: {
+        current: async ({ name }) =>
+          succeed(
+            [loaded.definition, toolsLoaded?.definition].find(
+              definition => definition?.name === name,
+            ) ?? null,
+          ),
       },
-      decode(value) {
-        const stored: unknown = value
-        if (
-          typeof stored === 'object' &&
-          stored !== null &&
-          'work' in stored &&
-          typeof stored.work === 'object' &&
-          stored.work !== null &&
-          'work' in stored.work
-        ) {
-          if (stored.work.work === 'session-alice') return succeed('alice')
-          if (stored.work.work === 'session-bob') return succeed('bob')
-        }
-        return fail({ reason: 'not a fixture principal' })
+      authority: {
+        qualify,
+        samePrincipal: async input =>
+          input.current === input.original
+            ? { kind: 'allowed' }
+            : { kind: 'denied', reason: 'different-subject' },
       },
-    },
-  })
+      principalCodec: {
+        encode(value: unknown) {
+          const identity = subject(value)
+          return {
+            kind: identity.kind,
+            actor: { component: identity.actor.component },
+            work: { owner: identity.work.owner, work: identity.work.work },
+            tenant: {
+              name: 'TenantId',
+              organization: { name: 'OrganizationId', text: identity.tenant.organization.text },
+              account: { name: 'AccountId', text: identity.tenant.account.text },
+            },
+          }
+        },
+        decode(value) {
+          const stored: unknown = value
+          if (
+            typeof stored === 'object' &&
+            stored !== null &&
+            'work' in stored &&
+            typeof stored.work === 'object' &&
+            stored.work !== null &&
+            'work' in stored.work
+          ) {
+            if (stored.work.work === 'session-alice') return succeed('alice')
+            if (stored.work.work === 'session-bob') return succeed('bob')
+          }
+          return fail({ reason: 'not a fixture principal' })
+        },
+      },
+    })
+  const sources = makeSources()
   let bindings: ToolBindings<unknown, ToolEnvironmentValue> | undefined
   let authorsStay = false
   const authority = authorityFor({ kind: 'official' }, 'read_file')
@@ -573,9 +580,32 @@ export async function fixture(
   const executor = root.plugin(plugins.executor)
   const runtime = root.plugin(plugins.runtime)
   await Promise.all([external, records, host, directory, environments, executor, runtime])
+  /** Runs between a forward and its answer: the target is taken, and whoever forwarded it does not know yet. */
+  const answering: { held?: () => Promise<void> } = {}
+  /** How many of the next looks of a forwarding parent at its target cannot be made. */
+  const looking = { away: 0 }
+  const lookup: typeof root.toolRuntime.queries.lookup = async input => {
+    if (looking.away-- > 0)
+      return fail({ kind: 'unavailable', dependency: 'ledger-store', diagnostic: 'offline' })
+    return root.toolRuntime.queries.lookup(input)
+  }
+  /** With one, a parent waits for its target and brings back what it came to. */
+  const reading: { reader?: ReturnType<LocalToolForwardingInput<unknown>['reader']> } = {}
   const forwarding = createLocalToolForwarding<unknown>({
-    runtime: () => root.get('toolRuntime'),
-    forwarding: plugins.forwarding,
+    runtime: () => root.get('toolRuntime') && { queries: { lookup } },
+    forwarding: () => {
+      const forwards = plugins.forwarding()
+      return (
+        forwards && {
+          ...forwards,
+          invoke: async input => {
+            const outcome = await forwards.invoke(input)
+            await answering.held?.()
+            return outcome
+          },
+        }
+      )
+    },
     catalog: () => catalog,
     consumer: async () =>
       succeed({
@@ -596,7 +626,7 @@ export async function fixture(
         limits: parent.request.limits,
       })
     },
-    reader: () => undefined,
+    reader: () => reading.reader,
     attemptMs: 250,
   })
   const made = createLocalToolBindings({
@@ -785,7 +815,13 @@ export async function fixture(
     launches: () => launches,
     forwarded,
     outcomes,
+    telling,
+    /** The sources of another process: what one keeps in memory the other does not have. */
+    makeSources,
     forwarding,
+    answering,
+    looking,
+    reading,
     forwardInvocation(value: string) {
       if (toolsLoaded === null) throw new Error('Forwarding fixture is disabled')
       const base = invocation(value)

@@ -49,8 +49,11 @@ describe('the scope as another process left it', () => {
   })
 
   it('says unavailable when the read failed, was about another scope, or is not what the handler writes', async () => {
-    const unavailable = { kind: 'unavailable' }
-    expect(await answering(null, 'unavailable').observed()).toEqual(unavailable)
+    const unavailable = { kind: 'unavailable', reason: 'malformed' }
+    expect(await answering(null, 'cancelled').observed()).toEqual({
+      kind: 'unavailable',
+      reason: 'cancelled',
+    })
     const other = { ...scope, logicalServiceId: 'another-service' }
     expect(await answering({ scope: other, current: null }).observed()).toEqual(unavailable)
     expect(

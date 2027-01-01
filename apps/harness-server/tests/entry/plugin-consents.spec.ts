@@ -29,6 +29,11 @@ it.each([
     [{ ...gate('deny'), effective: { kind: 'prohibited', by: 'tenant' } }],
     'not-allowed',
   ],
+  [
+    'a leave given while no governance declaration interprets it',
+    [{ ...gate('auto'), own: 'auto', effective: { kind: 'undeclared' } }],
+    'unreadable',
+  ],
   ['no such item', [], 'not-allowed'],
   [
     'a gate of that name the plugin declares for its tools',

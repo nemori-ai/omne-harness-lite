@@ -46,6 +46,11 @@ export type ArgumentsVerdict =
   | Readonly<{ kind: 'invalid'; reason: string }>
   | Readonly<{ kind: 'unavailable' }>
 
+export type ArgumentsCheck<P> = (
+  access: Access<P>,
+  request: Pick<FixedToolRequest, 'availability' | 'command' | 'arguments'>,
+) => Promise<ArgumentsVerdict>
+
 export type LocalProgramCallsInput<P> = Readonly<{
   source(): Pick<LocalInvocationSource<P>['programs'], 'prepare' | 'arrivals'> | undefined
   runtime(): ToolProgramRuntime<P> | undefined
@@ -53,7 +58,7 @@ export type LocalProgramCallsInput<P> = Readonly<{
   admission(): ProgramActionAdmission<P> | undefined
   functions(parent: ProgramParent<P>, names: readonly string[]): Reply<readonly ProgramFunction[]>
   prepareTarget(parent: ProgramParent<P>, intent: ToolForwardIntent): Reply<ToolInvokeRequest>
-  checkArguments(access: Access<P>, request: FixedToolRequest): Promise<ArgumentsVerdict>
+  checkArguments: ArgumentsCheck<P>
   retryMs: number
 }>
 export type LocalProgramCalls<P> = Readonly<{
@@ -190,7 +195,7 @@ export function programAnswerOf(
 
 export function createLocalArgumentsCheck<P, E, B extends ContentBlock>(
   registry: () => LocalToolBindingRegistry<P, E, B> | undefined,
-): LocalProgramCallsInput<P>['checkArguments'] {
+): ArgumentsCheck<P> {
   return async (access, request) => {
     const { availability } = request
     const loaded =

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { browserCommands } from '../src/commands.ts'
+import { stepsOf } from '../src/steps.ts'
 
 const text = { type: 'string' }
 const integer = { type: 'integer' }
@@ -158,6 +159,7 @@ describe('browserCommands declaration', () => {
           {
             name: 'steps',
             kind: 'steps',
+            read: stepsOf,
             // Its whole shape is compared where the declaration is.
             step: expect.objectContaining({ required: ['do'] }),
             required: true,

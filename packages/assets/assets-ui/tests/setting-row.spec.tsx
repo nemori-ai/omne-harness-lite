@@ -470,35 +470,13 @@ it('R14 while a write is out only 设置 waits: nothing in the row greys out, an
   expect(writes(fake)).toEqual([sent])
 })
 
-it('R-gate a gate read before it reads as a permission is not drawn: no raw value; once it is a permission it is the choice row', async () => {
-  const gateSchema = {
-    kind: 'object',
-    entries: [
-      { key: 'type', value: text('object') },
-      {
-        key: 'properties',
-        value: {
-          kind: 'object',
-          entries: [
-            { key: 'pick', value: typeSchema('string') },
-            { key: 'allowedSet', value: typeSchema('array') },
-          ],
-        },
-      },
-    ],
-  }
-  const raw = {
-    kind: 'object',
-    entries: [
-      { key: 'allowedSet', value: { kind: 'null' } },
-      { key: 'pick', value: text('ask') },
-    ],
-  }
+it('R-gate a gate no governance declaration interprets now is not drawn: no value; once one does it is the choice row', async () => {
   await opened([
-    ordinary('gate', '调用权限', 'object', {
-      valueSchema: gateSchema,
-      default: { kind: 'set', value: raw },
-      effective: { value: { kind: 'set', value: raw }, source: 'default' },
+    permission({
+      own: 'auto',
+      undeclared: true,
+      effective: { kind: 'empty-bound' },
+      editable: { kind: 'no', reason: 'not-a-source' },
     }),
     ordinary('timezone', '时区', 'string'),
   ])

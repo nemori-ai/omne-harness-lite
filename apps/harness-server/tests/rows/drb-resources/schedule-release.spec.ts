@@ -152,9 +152,25 @@ async function jobsOf(tree: ReleaseTree, schedule: string): Promise<readonly Job
   if (read.result?.['outcome'] !== 'succeeded') return []
   const items = ((read.result as Reply).body?.['items'] ?? []) as Readonly<{
     kind: string
+    at: string
     job: Job | null
   }>[]
-  return items.filter(row => row.kind === 'slot' && row.job !== null).map(row => row.job ?? {})
+  return items
+    .filter(row => row.kind === 'slot' && row.job !== null)
+    .map(row => ({ ...row.job, at: row.at }))
+}
+
+/** A minute is two seconds here, so more than one Job may have ended by the time they are read: each of them the same way. */
+function concludedFirst(jobs: readonly Job[]): Job {
+  const ended = jobs
+    .filter(job => job['state'] === 'concluded')
+    .sort((a, b) => String(a['at']).localeCompare(String(b['at'])))
+  expect(ended.map(job => [job['outcome'], job['reason']])).toEqual(
+    ended.map(() => ['failed', 'judge-unavailable']),
+  )
+  const [first] = ended
+  if (first === undefined) throw new Error('no Job concluded')
+  return first
 }
 
 function sessionOfJob(tree: ReleaseTree, jobId: string): string {
@@ -335,17 +351,12 @@ describe('S-DRB16 a schedule whose Jobs work in a DRB, on the release tree', () 
           expect(made.result?.['outcome'], made.stdout + made.stderr).toBe('succeeded')
           const schedule = String((made.result as Reply).body?.['schedule'])
 
-          const first = await pollUntil(
+          const jobs = await pollUntil(
             'the first Job to conclude',
             () => jobsOf(tree, schedule),
-            jobs => jobs.some(job => job['state'] === 'concluded'),
+            seen => seen.some(job => job['state'] === 'concluded'),
           )
-          // Under load the fast simulated clock may have accepted the next Job already; the first that concluded is the one read.
-          const ended = first.filter(job => job['state'] === 'concluded')
-          expect(ended.map(job => [job['state'], job['outcome'], job['reason']])).toEqual([
-            ['concluded', 'failed', 'judge-unavailable'],
-          ])
-          const session = sessionOfJob(tree, String(ended[0]?.['job']))
+          const session = sessionOfJob(tree, String(concludedFirst(jobs)['job']))
           const told = (await historyOf(tree, session))
             .filter(entry => entry.kind === 'message.system_reminder')
             .map(entry => JSON.stringify(entry.payload))
@@ -451,11 +462,7 @@ describe('S-DRB16 a schedule whose Jobs work in a DRB, on the release tree', () 
             () => jobsOf(tree, schedule),
             seen => seen.some(job => job['state'] === 'concluded'),
           )
-          expect(
-            jobs
-              .filter(job => job['state'] === 'concluded')
-              .map(job => [job['outcome'], job['reason']]),
-          ).toEqual([['failed', 'judge-unavailable']])
+          concludedFirst(jobs)
         },
       ])
     },

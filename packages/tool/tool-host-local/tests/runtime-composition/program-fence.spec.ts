@@ -267,11 +267,11 @@ it('TL-66 a call whose start was being permitted when the barrier was set ends a
     })
     if ('failure' in child) throw new Error('reference')
     // The call does not stay in its start for ever: it ends, it never ran, and its position has the end.
-    expect((await world.settled(child.ok)).effect).toEqual({ kind: 'not-started' })
+    expect((await world.settled(child.ok)).effect).toMatchObject({ kind: 'not-occurred' })
     expect(world.said).toEqual([])
     await expect
       .poll(async () => (await rows(world, reference))[0])
-      .toEqual([1, 'retained', 'unavailable'])
+      .toEqual([1, 'retained', 'interrupted'])
   } finally {
     await world.close()
   }

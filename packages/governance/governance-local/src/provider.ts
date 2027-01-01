@@ -20,7 +20,7 @@ import {
   GovernanceStandingCoordinator,
   GovernanceStandingDestination,
 } from './standing-coordinator.ts'
-import { GovernanceScopeLifecycle } from './scope-lifecycle.ts'
+import { GovernanceScopeLifecycle, type ScopeFaultReason } from './scope-lifecycle.ts'
 import { GovernanceProviderLifetime } from './provider-lifetime.ts'
 import { GovernanceContributionLifetime } from './contribution-lifetime.ts'
 import { GovernanceContributionCleanup } from './contribution-cleanup.ts'
@@ -73,17 +73,29 @@ export function createGovernanceLocalDestination(options: GovernanceLocalCoordin
   })
 }
 
-async function recoverHistory(lifecycle: GovernanceScopeLifecycle, budget: number) {
+/** Where the startup of a provider ended, and the closed reason there; no text the store wrote is among them. */
+export type GovernanceStartupStep =
+  | 'read-epoch'
+  | 'open-scope'
+  | 'recover-history'
+  | 'confirm-scope'
+export type GovernanceStartupReason = ScopeFaultReason | 'unsettled' | 'page-budget' | 'threw'
+
+/** Settles what earlier epochs left; the answer is why it could not, if it could not. */
+async function recoverHistory(
+  lifecycle: GovernanceScopeLifecycle,
+  budget: number,
+): Promise<GovernanceStartupReason | undefined> {
   let cursor: Parameters<GovernanceScopeLifecycle['recoverHistoricalPage']>[0] = null
   let unsettled = 0
   for (let page = 0; page < budget; page++) {
     const result = await lifecycle.recoverHistoricalPage(cursor)
-    if (result.kind !== 'page') return false
+    if (result.kind !== 'page') return result.reason
     unsettled += result.unsettled
-    if (result.next === null) return unsettled === 0
+    if (result.next === null) return unsettled === 0 ? undefined : 'unsettled'
     cursor = result.next
   }
-  return false
+  return 'page-budget'
 }
 
 function services(
@@ -160,17 +172,29 @@ export async function createGovernanceRuntime(input: GovernanceLocalOptions) {
     projection: options.projection,
     accepting: () => lifetime.accepting,
   })
+  let step: GovernanceStartupStep = 'read-epoch'
+  const ended = (reason: GovernanceStartupReason) => ({
+    kind: 'unavailable' as const,
+    owner: 'governance-startup',
+    step,
+    reason,
+  })
+  const endedOpen = async (reason: GovernanceStartupReason) => {
+    await lifetime.close(options.closeTimeoutMs)
+    return ended(reason)
+  }
   try {
     const previous = await lifecycle.observeEpoch()
-    if (previous.kind !== 'epoch' || (await lifecycle.open(previous.epoch)).kind !== 'opened')
-      return { kind: 'unavailable' as const, owner: 'governance-startup' }
-    if (
-      !(await recoverHistory(lifecycle, options.recoveryPagesPerPass)) ||
-      (await lifecycle.open(previous.epoch)).kind !== 'opened'
-    ) {
-      await lifetime.close(options.closeTimeoutMs)
-      return { kind: 'unavailable' as const, owner: 'governance-startup' }
-    }
+    if (previous.kind !== 'epoch') return ended(previous.reason)
+    step = 'open-scope'
+    const opened = await lifecycle.open(previous.epoch)
+    if (opened.kind !== 'opened') return ended(opened.reason)
+    step = 'recover-history'
+    const left = await recoverHistory(lifecycle, options.recoveryPagesPerPass)
+    if (left !== undefined) return await endedOpen(left)
+    step = 'confirm-scope'
+    const still = await lifecycle.open(previous.epoch)
+    if (still.kind !== 'opened') return await endedOpen(still.reason)
     return {
       kind: 'created' as const,
       epoch,
@@ -192,8 +216,7 @@ export async function createGovernanceRuntime(input: GovernanceLocalOptions) {
       },
     }
   } catch {
-    await lifetime.close(options.closeTimeoutMs)
-    return { kind: 'unavailable' as const, owner: 'governance-startup' }
+    return endedOpen('threw')
   }
 }
 
