@@ -33,7 +33,7 @@ import {
   toolsText,
 } from './tools-presentation.ts'
 import { oneProblem } from './argument-check.ts'
-import { toolsFailure, uncarried, UNSHOWN } from './tools-failures.ts'
+import { notTakenInTime, toolsFailure, uncarried, UNSHOWN } from './tools-failures.ts'
 import {
   toolsCommands,
   toolsParameterCodec,
@@ -247,6 +247,8 @@ async function execute(
     case 'execute': {
       const answer = await capability.execute(args.arguments)
       if (answer.kind === 'rejected') return refuse(answer.failure)
+      if (answer.kind === 'not-executed')
+        throw new ToolCallError(notTakenInTime(args.arguments.name))
       if (answer.kind !== 'completed') return { value: presentUnfinished(answer), carried: true }
       return {
         value: answer.value,

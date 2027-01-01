@@ -74,6 +74,7 @@ export const GoalRecordSchema = z.strictObject({
   since: z.string().min(1),
   wake: WakeSchema.nullable(),
   observed: ObservedSchema.nullable(),
+  brokeOff: z.string().min(1).optional(),
   examination: ExaminationSchema.default(NO_EXAMINATION),
   closure: ClosureSchema.nullable().default(null),
   proposals: z.array(ProposedCardSchema).default([]),

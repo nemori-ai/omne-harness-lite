@@ -18,6 +18,8 @@ afterEach(async () => {
 })
 
 const INTERVAL = 10_000
+const collapsed = new WeakMap<Harness, unknown>()
+const archives = (h: Harness) => collapsed.get(h)
 
 async function settle(): Promise<void> {
   for (let round = 0; round < 20; round += 1) await turn()
@@ -38,7 +40,7 @@ async function archived(
   setup(h)
   await h.create('session-1')
   h.bindings.controls.bind(TENANT_A, sessionId('session-1'))
-  succeeded(
+  const answer = succeeded(
     await h.faces('intake').work.control({
       ...h.access('session-1'),
       operation: operationId('archive-session-1'),
@@ -46,6 +48,7 @@ async function archived(
     }),
     'archive',
   )
+  collapsed.set(h, answer.collapsed)
   await settle()
   return { h, facts }
 }
@@ -71,6 +74,63 @@ describe('the release of the scope of an archived session', () => {
       { task: operationId('archive-session-1'), scope: asked[0]?.scope },
     ])
     expect(facts.map(fact => fact.kind)).toEqual(['scope-release'])
+  })
+
+  it('counts the calls that were left as the archive found them, also when they end at once', async () => {
+    const producer = { kind: 'tool', call: 'forwarded-1' } as const
+    const left = { producer, label: null as never, state: null as never }
+    let isArchived = false
+    const { h } = await archived(made => {
+      made.view.onCommit(async (input, next) => {
+        const answer = await next()
+        if (input.command.kind === 'control') isArchived = true
+        return answer
+      })
+      made.callStates.port = {
+        read: async () => ({ failure: { kind: 'not-found' } }),
+        forwarded: async () => ({ ok: isArchived ? [] : [left] }),
+      }
+    })
+    expect(archives(h)).toEqual({ runs: 0, backgroundCalls: 1 })
+  })
+
+  it('withdraws the calls that were left under the scope, counts them, and sweeps it once none is left', async () => {
+    const producer = { kind: 'tool', call: 'forwarded-1' } as const
+    const left = { producer, label: null as never, state: null as never }
+    const ways: ('away' | 'left' | 'none')[] = ['left', 'left', 'away', 'left']
+    const asked: string[] = []
+    const sent: unknown[] = []
+    const { h } = await archived(made => {
+      made.callControl.port = {
+        control: async input => {
+          sent.push([input.producer, input.intent, input.control])
+          return { ok: 'recorded' }
+        },
+      }
+      made.callStates.port = {
+        read: async () => ({ failure: { kind: 'not-found' } }),
+        forwarded: async ({ scope }) => {
+          asked.push(scope)
+          const now = ways.shift() ?? 'none'
+          if (now === 'away')
+            return { failure: { kind: 'unavailable', owner: 'tool', diagnostic: 'away' } }
+          return { ok: now === 'left' ? [left] : [] }
+        },
+      }
+    })
+    expect(archives(h)).toEqual({ runs: 0, backgroundCalls: 1 })
+    expect(new Set(asked).size).toBe(1)
+    expect(h.scopeRelease.controls.requests()).toEqual([])
+    for (let round = 0; round < 8; round += 1) {
+      h.clock.controls.advance(INTERVAL)
+      await settle()
+    }
+    expect(sent.length).toBeGreaterThan(0)
+    expect(new Set(sent.map(each => JSON.stringify(each)))).toEqual(
+      new Set([JSON.stringify([producer, 'withdraw', operationId('archive-session-1')])]),
+    )
+    expect(h.scopeRelease.controls.requests()).toHaveLength(1)
+    expect(releases(await read(h))).toEqual([])
   })
 
   it('does not sweep the scope while a call the archive stops has not answered', async () => {

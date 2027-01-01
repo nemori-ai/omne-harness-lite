@@ -7,20 +7,21 @@ EXTENDS Naturals, FiniteSets
 
 CONSTANTS Calls, MaxTries, Humans
 
-VARIABLES lifecycle, run, call, stopBy, kept, stopReminders, outcomeReminders,
+VARIABLES lifecycle, takenIn, run, call, stopBy, kept, stopReminders, outcomeReminders,
           pending, delivered, starters, lateReminder, stopTries, outcomeTries, humanLeft
 
-vars == <<lifecycle, run, call, stopBy, kept, stopReminders, outcomeReminders,
+vars == <<lifecycle, takenIn, run, call, stopBy, kept, stopReminders, outcomeReminders,
           pending, delivered, starters, lateReminder, stopTries, outcomeTries, humanLeft>>
 
 Inputs == [kind : {"stop", "outcome", "human"}, call : Calls \cup {"none"},
            wakes : BOOLEAN, stopped : BOOLEAN]
 
 (* The rules of the design. Each mutation of models.json changes exactly one of them. *)
-StopAllowed == lifecycle = "open"
+IsOpen == lifecycle # "archived"
+StopAllowed == IsOpen
 FirstStop(c) == stopBy[c] = "none"
 FirstOutcome(c) == call[c] = "bg"
-OutcomeKept(c) == lifecycle = "archived"
+OutcomeKept(c) == lifecycle = "archived" \/ takenIn[c]
 Stopped(c) == stopBy[c] # "none"
 StopReminderWakes == FALSE
 StoppedOutcomeWakes == FALSE
@@ -30,6 +31,7 @@ MayStart(i) == i.wakes
 
 Init ==
   /\ lifecycle = "open"
+  /\ takenIn = [c \in Calls |-> FALSE]
   /\ run = "none"
   /\ call = [c \in Calls |-> "front"]
   /\ stopBy = [c \in Calls |-> "none"]
@@ -51,11 +53,11 @@ Admit(i) ==
        ELSE pending' = pending \cup {i} /\ delivered' = delivered
   /\ lateReminder' = (lateReminder \/ lifecycle = "archived")
 
+(* The placeholder of a call may come after the archive that took the call in. *)
 Backgrounded(c) ==
-  /\ lifecycle = "open"
   /\ call[c] = "front"
   /\ call' = [call EXCEPT ![c] = "bg"]
-  /\ UNCHANGED <<lifecycle, run, stopBy, kept, stopReminders, outcomeReminders, pending,
+  /\ UNCHANGED <<lifecycle, takenIn, run, stopBy, kept, stopReminders, outcomeReminders, pending,
                  delivered, starters, lateReminder, stopTries, outcomeTries, humanLeft>>
 
 StopUser(c) ==
@@ -67,12 +69,12 @@ StopUser(c) ==
             /\ Admit([kind |-> "stop", call |-> c, wakes |-> StopReminderWakes,
                       stopped |-> TRUE])
        ELSE UNCHANGED <<stopBy, stopReminders, pending, delivered, lateReminder>>
-  /\ UNCHANGED <<lifecycle, run, call, kept, outcomeReminders, starters, outcomeTries,
+  /\ UNCHANGED <<lifecycle, takenIn, run, call, kept, outcomeReminders, starters, outcomeTries,
                  humanLeft>>
 
 (* The agent stops a call only inside a Run. The answer of the command tells it. *)
 StopAgent(c) ==
-  /\ lifecycle = "open"
+  /\ IsOpen
   /\ run = "active"
   /\ call[c] = "bg"
   /\ stopBy[c] = "none"
@@ -81,7 +83,7 @@ StopAgent(c) ==
        THEN /\ stopReminders' = [stopReminders EXCEPT ![c] = @ + 1]
             /\ Admit([kind |-> "stop", call |-> c, wakes |-> FALSE, stopped |-> TRUE])
        ELSE UNCHANGED <<stopReminders, pending, delivered, lateReminder>>
-  /\ UNCHANGED <<lifecycle, run, call, kept, outcomeReminders, starters, stopTries,
+  /\ UNCHANGED <<lifecycle, takenIn, run, call, kept, outcomeReminders, starters, stopTries,
                  outcomeTries, humanLeft>>
 
 (* Tool delivers the outcome of a call; a redelivery is the same result version. *)
@@ -100,50 +102,59 @@ Outcome(c) ==
                                 stopped |-> Stopped(c)])
                       /\ UNCHANGED kept
        ELSE UNCHANGED <<call, kept, outcomeReminders, pending, delivered, lateReminder>>
-  /\ UNCHANGED <<lifecycle, run, stopBy, stopReminders, starters, stopTries, humanLeft>>
+  /\ UNCHANGED <<lifecycle, takenIn, run, stopBy, stopReminders, starters, stopTries, humanLeft>>
 
 Human ==
-  /\ lifecycle = "open"
+  /\ IsOpen
   /\ humanLeft > 0
   /\ humanLeft' = humanLeft - 1
   /\ Admit([kind |-> "human", call |-> "none", wakes |-> TRUE, stopped |-> FALSE])
-  /\ UNCHANGED <<lifecycle, run, call, stopBy, kept, stopReminders, outcomeReminders,
+  /\ UNCHANGED <<lifecycle, takenIn, run, call, stopBy, kept, stopReminders, outcomeReminders,
                  starters, stopTries, outcomeTries>>
 
 StartRun ==
-  /\ lifecycle = "open"
+  /\ IsOpen
   /\ run = "none"
   /\ \E i \in pending : MayStart(i) /\ starters' = starters \cup {i}
   /\ run' = "active"
   /\ delivered' = delivered \cup pending
   /\ pending' = {}
-  /\ UNCHANGED <<lifecycle, call, stopBy, kept, stopReminders, outcomeReminders,
+  /\ UNCHANGED <<lifecycle, takenIn, call, stopBy, kept, stopReminders, outcomeReminders,
                  lateReminder, stopTries, outcomeTries, humanLeft>>
 
 FinishRun ==
   /\ run = "active"
   /\ run' = "none"
-  /\ UNCHANGED <<lifecycle, call, stopBy, kept, stopReminders, outcomeReminders, pending,
+  /\ UNCHANGED <<lifecycle, takenIn, call, stopBy, kept, stopReminders, outcomeReminders, pending,
                  delivered, starters, lateReminder, stopTries, outcomeTries, humanLeft>>
 
 Archive ==
   /\ lifecycle = "open"
   /\ lifecycle' = "archived"
+  /\ takenIn' = [c \in Calls |-> call[c] # "settled"]
   /\ run' = "none"
   /\ pending' = IF ArchiveClearsPending THEN {} ELSE pending
   /\ UNCHANGED <<call, stopBy, kept, stopReminders, outcomeReminders, delivered, starters,
                  lateReminder, stopTries, outcomeTries, humanLeft>>
 
+(* Undoing the archive gives back none of what it took in. *)
+Unarchive ==
+  /\ lifecycle = "archived"
+  /\ lifecycle' = "reopened"
+  /\ UNCHANGED <<takenIn, run, call, stopBy, kept, stopReminders, outcomeReminders, pending,
+                 delivered, starters, lateReminder, stopTries, outcomeTries, humanLeft>>
+
 Next ==
   \/ \E c \in Calls : Backgrounded(c) \/ StopUser(c) \/ StopAgent(c) \/ Outcome(c)
-  \/ Human \/ StartRun \/ FinishRun \/ Archive
+  \/ Human \/ StartRun \/ FinishRun \/ Archive \/ Unarchive
 
 Spec == Init /\ [][Next]_vars
 
 AllInputs == pending \cup delivered \cup starters
 
 TypeOK ==
-  /\ lifecycle \in {"open", "archived"}
+  /\ lifecycle \in {"open", "archived", "reopened"}
+  /\ takenIn \in [Calls -> BOOLEAN]
   /\ run \in {"none", "active"}
   /\ call \in [Calls -> {"front", "bg", "settled"}]
   /\ stopBy \in [Calls -> {"none", "user", "agent"}]
@@ -158,15 +169,18 @@ AtMostOneOutcomeReminder == \A c \in Calls : outcomeReminders[c] <= 1
 NoPassiveStart ==
   \A s \in starters : s.kind # "stop" /\ ~(s.kind = "outcome" /\ s.stopped)
 
-(* The causal chain: a settled call either became a reminder, or the session was archived. *)
+(* The causal chain: a settled call either became a reminder, or an archive had taken it in. *)
 SettledHasDestination ==
   \A c \in Calls : call[c] = "settled" =>
-    \/ kept[c] /\ outcomeReminders[c] = 0 /\ lifecycle = "archived"
+    \/ kept[c] /\ outcomeReminders[c] = 0 /\ takenIn[c]
     \/ ~kept[c] /\ outcomeReminders[c] = 1
 
 (* I-17: nothing is admitted after the archive, and the archive leaves nothing pending. *)
 NoReminderAfterArchive == ~lateReminder
 ArchivedHasNoPending == lifecycle = "archived" => pending = {}
+
+(* What the archive took in never becomes an input, also after the archive was undone. *)
+TakenInStaysKept == \A c \in Calls : takenIn[c] => outcomeReminders[c] = 0
 
 (* The agent learns of its own stop from the answer, not from a reminder. *)
 AgentStopSilent == \A c \in Calls : stopBy[c] = "agent" => stopReminders[c] = 0
@@ -175,7 +189,7 @@ AgentStopSilent == \A c \in Calls : stopBy[c] = "agent" => stopReminders[c] = 0
 UnstoppedOutcomeWakes ==
   \A i \in AllInputs : (i.kind = "outcome" /\ stopBy[i.call] = "none") => i.wakes
 
-(* An admitted reminder has a place while the session is open. *)
+(* An admitted reminder has a place until an archive clears what is pending. *)
 NoLostReminder ==
   lifecycle = "open" =>
     \A c \in Calls :

@@ -63,6 +63,7 @@ import {
 import { sourcedEntriesOf } from '../../entry/tool-entry-sources.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
 import { officialReleasedSettings, officialRules } from '../../official-declared.ts'
+import { argumentsCheckOf } from '../tool-bindings/arguments-check.ts'
 import { releaseCatalogViewOf } from '../tool-bindings/catalog-view.ts'
 
 class SessionAccessCheckImpl extends SessionAccessCheckService<unknown> {
@@ -156,7 +157,8 @@ const plugin: Plugin.Object = {
       sourced: () => sourcedEntriesOf(ctx),
       places: toolPlacesOf(ctx),
     }
-    const resolution = createToolActionResolution(forwarding)
+    const checkArguments = argumentsCheckOf(ctx)
+    const resolution = createToolActionResolution({ ...forwarding, checkArguments })
     const labeling = createToolCallLabeling({
       ...forwarding,
       details: () => ctx.get(toolReleaseDetailsKey, false),
@@ -182,7 +184,8 @@ const plugin: Plugin.Object = {
       rules: actionRules,
       admission: ports.admission,
       permission,
-      resolution,
+      // Its askers name a kind of doing, and need not know how a call of it is written out.
+      resolution: createToolActionResolution(forwarding),
       targets: labeling,
       declarations: (tenant: TenantId) => tenantPermissionDeclarations(ctx, tenant),
     }

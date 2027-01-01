@@ -12,7 +12,7 @@ import {
 } from '@omne-harness/model-cordis-contract/cordis'
 import { stubPlugin } from '../../../src/cordis.ts'
 import { defineRow } from '../../../src/row.ts'
-import type { EntryObjectModule, RowId } from '../../../src/types.ts'
+import type { EntryObjectModule, EntryTime, RowId } from '../../../src/types.ts'
 import { serveOnce, type ServeRun } from '../../fixtures/serve/harness.ts'
 
 type RowEntry = Readonly<{ id: string; plugin: string; config?: unknown }>
@@ -40,6 +40,7 @@ export type LiveInput = Readonly<{
   plugins: Readonly<Record<string, unknown>>
   entryObjects?: readonly EntryObjectModule[]
   probe: readonly string[]
+  time?: EntryTime
 }>
 
 export async function withLiveRows<T>(
@@ -60,6 +61,7 @@ export async function withLiveRows<T>(
     },
     plugins: { stubPlugin, ...input.plugins, probe: probeRow(input.probe, ready) },
     ...(input.entryObjects === undefined ? {} : { entryObjects: input.entryObjects }),
+    ...(input.time === undefined ? {} : { time: input.time }),
     stopAfterStartup: false,
     stop: stop.signal,
     readinessTimeoutMs: 30_000,

@@ -2,10 +2,10 @@ import { expectTypeOf, it } from 'vitest'
 import type {
   Decision,
   RunTerminal,
-  SessionCallTerminal,
   SessionControlReceipt,
   SessionEntriesReceipt,
   SessionFailure,
+  SessionStopReceipt,
   SessionTransactionPort,
   SessionWork,
 } from '@omne-harness/session-contract'
@@ -21,7 +21,7 @@ it('exposes the shapes of the contract face', () => {
     { ok: SessionControlReceipt<RunTerminal> } | { failure: SessionFailure }
   >()
   expectTypeOf<ReturnType<SessionWork<string>['stopCall']>>().resolves.toMatchTypeOf<
-    { ok: SessionControlReceipt<SessionCallTerminal> } | { failure: SessionFailure }
+    { ok: SessionStopReceipt } | { failure: SessionFailure }
   >()
   expectTypeOf<
     ReturnType<SessionTransactionPort<string>['commitEntries']>

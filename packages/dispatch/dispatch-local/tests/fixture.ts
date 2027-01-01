@@ -18,6 +18,7 @@ import {
 import type { SqlWorld } from './storage/world.ts'
 
 export const T1 = 't1' as TenantId
+export const T2 = 't2' as TenantId
 export const PARENT = 'parent' as SessionRef
 export const ASK = {
   mode: 'delegate',
@@ -116,3 +117,38 @@ export const ctx = (session: SessionRef = PARENT): CallContext => ({
 
 /** Lets the promises a fired timer started run to their end. */
 export const settled = () => new Promise<void>(resolve => setTimeout(resolve, 50))
+
+/** Lets what needs no answer of the storage run as far as it can. */
+export const turns = () => new Promise<void>(resolve => setImmediate(resolve))
+
+/** The storage of the world, whose reads of the tenants a test holds stay unanswered until it lets them go. */
+export function heldReads(world: SqlWorld) {
+  const held: (() => void)[] = []
+  let holding: readonly string[] = []
+  const seen = { started: 0, most: 0 }
+  const storage = new Proxy(world.storage, {
+    get(target, key, receiver) {
+      if (key !== 'read') return Reflect.get(target, key, receiver) as unknown
+      return async (...args: Parameters<typeof target.read>) => {
+        seen.started += 1
+        const { scope } = args[0].domain
+        if (scope.kind === 'tenant' && holding.includes(scope.tenant)) {
+          await new Promise<void>(resolve => {
+            held.push(resolve)
+            seen.most = Math.max(seen.most, held.length)
+          })
+        }
+        return target.read(...args)
+      }
+    },
+  })
+  return {
+    storage,
+    seen,
+    hold: (...tenants: readonly string[]) => void (holding = tenants),
+    letGo() {
+      holding = []
+      for (const resolve of held.splice(0)) resolve()
+    },
+  }
+}

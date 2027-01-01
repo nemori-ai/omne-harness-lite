@@ -47,7 +47,7 @@ await journey('j29', '一份 Plugin 两个工具两道关口：看日程直接�
       limit: 100,
     })
     return (listed?.body?.items ?? [])
-      .filter(item => item.kind === 'permission')
+      .filter(item => item.kind === 'permission' && item.undeclared !== true)
       .map(item => ({
         item: item.item,
         title: item.declaration?.title ?? '',

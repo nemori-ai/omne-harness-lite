@@ -73,4 +73,13 @@ describe('what a Tools call was admitted to carry', () => {
     expect(same(target('a', { kind: 'ungated' }))).toBe(false)
     expect(same({ ...target('a'), definition: { ...adopted('a'), name: 'other' } })).toBe(false)
   })
+
+  it('a target that does not take its arguments is passed on to in that very definition only, for another may take them', () => {
+    const ctx = new Context()
+    rememberAdmittedTarget(ctx, call('1'), { ...target('a'), malformed: true })
+    for (const match of ['same-definition', 'same-gate'] as const) {
+      expect(wasAdmittedTarget(ctx, call('1'), target('a'), match)).toBe(true)
+      expect(wasAdmittedTarget(ctx, call('1'), target('b'), match)).toBe(false)
+    }
+  })
 })

@@ -200,7 +200,12 @@ it('does not expose a service while historical custody is unresolved, and a late
       ...options,
       identity: { ...options.identity, reservations: unavailable },
     }),
-  ).toEqual({ kind: 'unavailable', owner: 'governance-startup' })
+  ).toEqual({
+    kind: 'unavailable',
+    owner: 'governance-startup',
+    step: 'recover-history',
+    reason: 'unsettled',
+  })
   expect(await sql.observe(w.binding('unsettled'))).toMatchObject({
     record: { state: 'aborted' },
     standing: { kind: 'held' },
@@ -212,6 +217,67 @@ it('does not expose a service while historical custody is unresolved, and a late
     standing: { kind: 'settled' },
   })
   expect(await made.close()).toEqual({ kind: 'closed' })
+})
+
+it.each([
+  ['read-epoch', 'governance.scope', 'queue_timeout'],
+  ['recover-history', 'governance.recovery', 'read_timeout'],
+] as const)(
+  'a startup that ends at %s names that step and the closed reason of the store, not its diagnostic',
+  async (step, handler, reason) => {
+    const { options } = await setup()
+    const storage: SqlStorage = {
+      ...options.storage,
+      read: async (input, control) =>
+        input.handler === handler
+          ? {
+              kind: 'unavailable',
+              requestKey: input.requestKey,
+              reason,
+              diagnostic: 'the reader ran 5000 ms on SELECT secret',
+            }
+          : options.storage.read(input, control),
+    }
+    expect(await createGovernanceLocal({ ...options, storage })).toEqual({
+      kind: 'unavailable',
+      owner: 'governance-startup',
+      step,
+      reason,
+    })
+  },
+)
+
+it('a startup that could not open its scope names the closed reason of the refused commit, not its diagnostic', async () => {
+  const { options } = await setup()
+  const refusing: SqlStorage = {
+    ...options.storage,
+    commit: async (request, control) =>
+      request.identity.operation === 'governance.scope-open'
+        ? {
+            kind: 'rejected_before_accept',
+            identity: request.identity,
+            reason: 'domain_unavailable',
+            diagnostic: 'no_worker_slot at /a/path',
+          }
+        : options.storage.commit(request, control),
+  }
+  const unavailable = { kind: 'unavailable', owner: 'governance-startup' }
+  expect(await createGovernanceLocal({ ...options, storage: refusing })).toEqual({
+    ...unavailable,
+    step: 'open-scope',
+    reason: 'domain_unavailable',
+  })
+  const broken: SqlStorage = {
+    ...options.storage,
+    read: async () => {
+      throw new Error('SELECT secret')
+    },
+  }
+  expect(await createGovernanceLocal({ ...options, storage: broken })).toEqual({
+    ...unavailable,
+    step: 'read-epoch',
+    reason: 'threw',
+  })
 })
 
 it('requires a confirmed original terminal even when an old operation has no Standing request', async () => {
@@ -239,6 +305,8 @@ it('requires a confirmed original terminal even when an old operation has no Sta
   expect(await createGovernanceLocal({ ...options, storage })).toEqual({
     kind: 'unavailable',
     owner: 'governance-startup',
+    step: 'recover-history',
+    reason: 'unsettled',
   })
   expect(await sql.observe(w.binding('unsealed'))).toMatchObject({
     record: { state: 'accepted' },

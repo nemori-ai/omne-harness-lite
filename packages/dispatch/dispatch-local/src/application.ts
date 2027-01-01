@@ -14,6 +14,7 @@ import {
 } from '@omne-harness/dispatch'
 import { parsePolicy } from './policy.ts'
 import { createSqlDispatchStore, type DispatchSqlOptions } from './storage/store.ts'
+import { alone, inTurn } from './turn.ts'
 
 export type Timers = Readonly<{ after(delayMs: number, fire: () => void): () => void }>
 
@@ -126,7 +127,10 @@ export async function createDispatchLocalApplication(
     hints: { wake },
   })
   const { advance, reconcile: settle, dispatcherArchived, callClosed, ...dispatching } = registry
-  const reconcile: typeof settle = async tenant => ((await owns(tenant)) ? settle(tenant) : 'done')
+  const reconcile: typeof settle = inTurn(async tenant => {
+    if (lifetime.stopping) return 'unavailable'
+    return (await owns(tenant)) ? settle(tenant) : 'done'
+  })
 
   const quiet = new Set<string>()
   let still = lifetime.changes
@@ -142,17 +146,21 @@ export async function createDispatchLocalApplication(
     if (lifetime.changes === startChanges) quiet.add(key)
   }
 
-  async function scan(): Promise<void> {
-    const tenants = await options.sql.tenants()
-    if (tenants === null) return
-    await Promise.all(tenants.map(tenant => lifetime.keep(pass(tenant))))
-  }
+  type Tenants = readonly TenantId[] | null
+  const looking =
+    (list: () => Promise<Tenants>, one: (tenant: TenantId) => Promise<unknown>) => async () => {
+      const tenants = (await list()) ?? []
+      await Promise.all(tenants.map(tenant => lifetime.keep(one(tenant))))
+    }
+  const list = (): Promise<Tenants> => options.sql.tenants()
+  const scan = looking(list, pass)
+  const scanTheRest = looking(alone<void, Tenants>(list), alone(pass))
 
   let cancelPeriodic = (): void => {}
   const schedule = () => {
     cancelPeriodic = timers.after(policy.reconcileIntervalMs, () => {
       if (lifetime.stopping) return
-      lifetime.keep(scan()).catch(report)
+      lifetime.keep(scanTheRest()).catch(report)
       schedule()
     })
   }

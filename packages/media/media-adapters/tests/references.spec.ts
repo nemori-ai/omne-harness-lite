@@ -275,6 +275,48 @@ describe('the processor media.references', () => {
       expect(await w.holders(T1, ref)).toBe(0)
     })
 
+    it('from a source whose media come unprepared a medium goes in held whatever its preprocessing came to, with what it made', async () => {
+      const w = world(undefined, async () => ({ kind: 'failed', reason: 'error' }))
+      const ref = await w.staged(T1, 'up-v', wav(), 'audio/wav')
+      const { custody, representations } = w.media
+      const processor = createReferencesProcessor<string>(
+        () => ({ custody, representations }),
+        source => source === 'tool.outcomes',
+      )
+      const run = (source: string) =>
+        processor.run({
+          ...screening('in-1', T1, text('b1'), voice('b2', ref)),
+          source: source as never,
+        })
+      const ensure = () =>
+        representations.ensure({
+          access: { tenant: T1, principal: 'someone' },
+          ref,
+          signal: new AbortController().signal,
+        })
+      for (const prepare of [async () => undefined, ensure]) {
+        await prepare()
+        const [, block] = blocksOf(await run('tool.outcomes')) as [unknown, Record<string, unknown>]
+        expect(block.facts).toMatchObject({ kind: 'voice' })
+        expect(block).not.toHaveProperty('snapshot')
+        expect(await run('session.member')).toMatchObject({ kind: 'block', block: 'b2' })
+      }
+      expect(await w.holders(T1, ref)).toBe(1)
+      const done = await prepared(async () => words('what was said'))
+      const over = createReferencesProcessor<string>(
+        () => done.w.media,
+        () => true,
+      )
+      const verdict = await over.run(screening('in-1', T1, voice('b2', done.ref)))
+      expect(blocksOf(verdict)).toMatchObject([{ snapshot: { outcome: 'converted' } }])
+      const foreign = await w.staged(T2, 'up-foreign', B)
+      const none = await processor.run({
+        ...screening('in-2', T1, image('b1', foreign)),
+        source: 'tool.outcomes' as never,
+      })
+      expect(none).toMatchObject({ kind: 'block', block: 'b1' })
+    })
+
     it('a medium being converted now is blocked too', async () => {
       const gate = Promise.withResolvers<EngineOutput>()
       const w = world(undefined, () => gate.promise)

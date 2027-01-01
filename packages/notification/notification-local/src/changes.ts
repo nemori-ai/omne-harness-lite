@@ -48,6 +48,7 @@ export function inAppChannel(changes: NotificationChanges): ChannelContribution 
     label: '应用内',
     address: { hint: '留空', accepts: address => address === '' },
     leavesSystem: false,
+    drawsStanding: true,
     defaultMinIntervalMs: 0,
     async deliver({ tenant, recipient }) {
       changes.emit({ kind: 'inbox', tenant, recipient })

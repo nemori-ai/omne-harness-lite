@@ -1,29 +1,22 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { ContentBlock } from '@omne-harness/content-block'
-import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { SessionCallControl, SessionFailure, SessionId } from '@omne-harness/session-contract'
+import type { SessionCallControl, SessionFailure } from '@omne-harness/session-contract'
 import { SessionCallControlService } from '@omne-harness/session-cordis-contract/cordis'
 import {
   resolveToolInvocationRef,
   type ToolControl,
   type ToolFailure,
   type ToolInvocationRef,
-  type ToolRuntime,
 } from '@omne-harness/tool-contract'
-import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
 import { provideBackgroundSources } from './background-sources.ts'
-import { createToolCallStates, provideSessionCallStates } from './tool-call-states.ts'
+import {
+  createToolCallStates,
+  endsAsked,
+  provideSessionCallStates,
+  type ToolCallControlInput,
+} from './tool-call-states.ts'
 
 const OWNER = 'session-adapters/tool-call-control'
-
-export type ToolCallControlInput<P> = Readonly<{
-  /** The Tool runtime of this moment, or null while it is away. */
-  tools(): Pick<ToolRuntime<P, ContentBlock>, 'queries' | 'commands'> | null
-  principal(
-    scope: Readonly<{ tenant: TenantId; session: SessionId }>,
-  ): Promise<Outcome<P, SessionCoordinatorPrincipalFailure>>
-}>
 
 const unavailable = (diagnostic: string): Outcome<never, SessionFailure> =>
   fail({ kind: 'unavailable', owner: OWNER, diagnostic })
@@ -69,7 +62,7 @@ export function createToolCallControl<P>(input: ToolCallControlInput<P>): Sessio
       const { state } = looked.ok
       if (state.phase === 'settled') return succeed('ended')
       const wanted = INTENTS[intent]
-      if (state.controls.some(control => control.intent.kind === wanted.kind))
+      if (endsAsked(state).some(control => control.intent.kind === wanted.kind))
         return succeed('recorded')
       const sent = await runtime.commands.control({ ...access, intent: wanted })
       switch (sent.kind) {

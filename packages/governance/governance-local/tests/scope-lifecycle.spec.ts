@@ -43,7 +43,11 @@ it('isolates the scope before draining real Identity reservations and never reop
     record: { state: 'aborted' },
     standing: { kind: 'held' },
   })
-  expect(await lifecycle.open(null)).toEqual({ kind: 'unavailable', owner: 'governance-lifecycle' })
+  expect(await lifecycle.open(null)).toEqual({
+    kind: 'unavailable',
+    owner: 'governance-lifecycle',
+    reason: 'not-open',
+  })
   expect(await lifecycle.recoverPage()).toEqual({ kind: 'page', next: null, unsettled: 0 })
   expect(await sql.observe(w.binding('pending'))).toMatchObject({
     record: { state: 'aborted' },
@@ -185,6 +189,7 @@ it('recovers historical epochs without sealing current calls, then stops if repl
   expect(await lifecycle.recoverHistoricalPage()).toEqual({
     kind: 'unavailable',
     owner: 'governance-lifecycle',
+    reason: 'not-open',
   })
   expect(await lifecycle.recoverPage()).toEqual({ kind: 'page', next: null, unsettled: 0 })
   expect(await sql.observe(w.binding('current'))).toMatchObject({

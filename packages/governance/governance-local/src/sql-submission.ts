@@ -2,6 +2,7 @@ import {
   commitRejectionNature,
   inputDigestV2,
   type SqlStorage,
+  type CommitRejectReason,
   type CommitRequestV2,
   type CommittedV2,
   type RolledBackV2,
@@ -20,7 +21,14 @@ export type SqlSubmission =
   | { kind: 'not-committed'; proof: NotCommittedV2 }
   | { kind: 'unknown'; identity: SqlIdentity }
   | { kind: 'conflict'; reason: 'operation' }
-  | { kind: 'unavailable'; owner: 'sql-coordination'; said?: string; lasting?: boolean }
+  | {
+      kind: 'unavailable'
+      owner: 'sql-coordination'
+      /** What a refusal before the accept gave: its closed reason, and what the store said of it. */
+      reason?: CommitRejectReason
+      said?: string
+      lasting?: boolean
+    }
 export const unavailable = () => ({
   kind: 'unavailable' as const,
   owner: 'sql-coordination' as const,
@@ -72,6 +80,7 @@ export function recognizeSubmission(
     case 'rejected_before_accept':
       return {
         ...unavailable(),
+        reason: result.reason,
         said: result.diagnostic ?? result.reason,
         lasting: commitRejectionNature(result.reason) === 'definite',
       }
