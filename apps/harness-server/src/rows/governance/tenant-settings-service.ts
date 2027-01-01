@@ -207,7 +207,6 @@ export function createTenantSettingsFace(
         const settings = await settingsOf(tenant)
         return settings === undefined ? unavailable : settings.read(request)
       },
-      holdingOf: settingsHoldingOf(options.host),
       heldTarget: settingsHeldTarget(options.host),
     },
     permissions: createTenantSettingsPermissions(options),
@@ -367,7 +366,6 @@ export function holdingValuesOf({
 }
 
 function declaredOf(options: TenantSettingsServiceOptions): TenantAssetSettingsService['declared'] {
-  const holdingOf = settingsHoldingOf(options.host)
   return async tenant => {
     const tenantRef = tenantCodec.encode(tenant)
     const settings = tenantRef.ok ? await options.host.settings(tenantRef.value) : undefined
@@ -381,15 +379,11 @@ function declaredOf(options: TenantSettingsServiceOptions): TenantAssetSettingsS
       })
       if ('kind' in basis || basis.completeness !== 'complete') return 'unknown'
       const found: DeclaredAsset[] = []
-      for (const view of basis.views) {
-        if (view.target.kind !== 'asset') continue
-        const asset = await holdingOf(tenant, view.target)
-        const { providerId, definitionId } = view.definition
-        if (asset !== undefined)
-          found.push({
-            ref: { asset, holding: { providerId, definitionId } },
-            definition: view.definition,
-          })
+      for (const { target, asset, definition } of basis.views) {
+        if (target.kind !== 'asset') continue
+        if (asset === undefined) return 'unknown'
+        const { providerId, definitionId } = definition
+        found.push({ ref: { asset, holding: { providerId, definitionId } }, definition })
       }
       return found
     } catch {

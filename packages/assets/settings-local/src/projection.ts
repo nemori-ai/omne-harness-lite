@@ -30,6 +30,8 @@ export const SettingsProjectionBindingSchema = z.strictObject({
 })
 export const SettingsTargetProjectionSchema = z.strictObject({
   target: SettingsTargetSchema,
+  /** The asset the holding of an asset target names; a projection recorded before the name was captured has none. */
+  asset: z.strictObject({ category: SettingsIdSchema, name: SettingsIdSchema }).exactOptional(),
   enabled: z.boolean(),
   definitionRef: SettingsDefinitionRefSchema,
   definition: SettingDefinitionsSchema,
