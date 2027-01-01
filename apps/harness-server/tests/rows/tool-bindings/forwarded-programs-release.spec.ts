@@ -12,7 +12,12 @@ import {
   type ReleaseTreeOptions,
 } from '../../support/release-tree.ts'
 import { outcomeCame, lastResult, toolsCall } from '../../support/tools-flow.ts'
-import { answerCard, pendingCard, setShell } from '../authorization/release-flow-support.ts'
+import {
+  answerCard,
+  pendingCard,
+  sendInput,
+  setShell,
+} from '../authorization/release-flow-support.ts'
 import { reaching } from './reaching.ts'
 
 const LIMIT = { timeout: 300_000 }
@@ -182,6 +187,8 @@ describe('once the Tools call that started it waits no more', () => {
         const cut = await tree.cli(['interrupt-input', '--session', session, '--text', 'one more'])
         expect(cut.status, cut.stderr).toBe(0)
         await outcomeCame(tree, session, 'begun')
+        // A call that was ended by what a person said wakes nobody: the agent reads of it when it is spoken to.
+        await sendInput(tree, session, 'go on')
         await restRan(tree, session)
         expect(shells(tree)).toHaveLength(2)
       })

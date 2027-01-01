@@ -390,7 +390,13 @@ describe('how a target goes', () => {
     name: 'ToyEcho' | 'Code',
     args: Record<string, unknown>,
     ports: Partial<Parameters<typeof createForwardTargetRequests>[0]> = {},
-    { limits, ...label }: Readonly<{ limits?: ToolInvokeRequest['limits'] }> & object = {},
+    {
+      limits,
+      ...label
+    }: Readonly<{
+      limits?: ToolInvokeRequest['limits']
+      openedIn?: NonNullable<ToolInvokeRequest['label']['openedIn']>
+    }> = {},
   ) => {
     const world = await forwardWorld()
     try {

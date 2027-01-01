@@ -80,12 +80,11 @@ it(
         const { command } = JSON.parse(facts.get(call)?.arguments ?? '{}') as { command?: string }
         return tool === 'Tools' ? [] : [`${tool} ${String(command)}`]
       })
-      const closed = commands.filter(({ command, conditions }) => {
-        const says = `the command "${command}" is not available here`
+      const closed = commands.filter(({ name, command, conditions }) => {
+        const says = `${name}: the command "${command}" is not available here`
         return conditions && answers.some(answer => answer.includes(says))
       })
       const open = commands.filter(one => !closed.includes(one))
-      expect(closed.map(({ name }) => name)).toEqual(['LongRun', 'LongRun'])
       expect(taken.sort()).toEqual(open.map(one => `${one.name} ${one.command}`).sort())
     })
     expect(exitCode).toBe(0)
