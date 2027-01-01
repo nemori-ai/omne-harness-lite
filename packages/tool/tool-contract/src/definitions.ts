@@ -91,6 +91,7 @@ export type ToolGate = Readonly<{
   known?: readonly string[]
   on?: Readonly<{ layers: readonly string[]; without?: string }>
   refusedFor?: 'session'
+  outside?: true
 }>
 /** The kind of a typed release detail, with its major version, and the JSON Schema of its value. */
 export type ToolCommandReleaseDetail = Readonly<{ kind: string; schema: JsonValue }>

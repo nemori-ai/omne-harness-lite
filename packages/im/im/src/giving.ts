@@ -21,10 +21,12 @@ export function createGiving(deps: Deps, register: Register, { stops }: Pick<Hea
     const words = read.value.filter(({ no }) => no > exchange.given && no <= upTo)
     const isMessage = ({ kind }: Word): boolean => kind === 'said'
     const from = exchange.given + 1
-    const parts = [
+    const both = [
       { about: 'message', words: words.filter(word => isMessage(word) && !word.meanwhile) },
       { about: 'notice', words: words.filter(word => !isMessage(word) || word.meanwhile) },
     ] as const
+    // What was said while the person had it comes before what was said since.
+    const parts = both[1].words.some(({ meanwhile }) => meanwhile) ? both.toReversed() : both
     let isGiven = false
     for (const { about, words: some } of parts) {
       // What was taken back before anybody read it was never said.

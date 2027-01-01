@@ -75,6 +75,28 @@ module.exports = {
       },
     },
     {
+      name: 'a-login-knows-no-outside-account',
+      comment:
+        'An account a person bound elsewhere is no login: what issues or recognizes one imports nothing of it. Only the governance port and the writer of the records do. packages/identity/SPEC.md ID-65',
+      severity: 'error',
+      from: {
+        path: '^packages/identity/(identity|identity-sql|identity-access)/src/',
+        pathNot:
+          '^packages/identity/identity/src/(index|cordis)\\.ts$|^packages/identity/identity/src/testing/|^packages/identity/identity-access/src/handlers\\.ts$|^packages/identity/identity-sql/src/(governance\\.ts|worker/(participant|read-outside-accounts)\\.ts)$',
+      },
+      to: {
+        path: '^packages/identity/(identity|identity-sql|identity-access)/src/(worker/)?(read-)?outside-accounts\\.ts$',
+      },
+    },
+    {
+      name: 'one-way-in-from-outside',
+      comment:
+        'An answer to a card from outside the application is signed for in one place, which only the IM of this release is given: without the IM nothing leads there. apps/harness-server/docs/specs/im.md HS-93',
+      severity: 'error',
+      from: { pathNot: '^apps/harness-server/src/official-plugins/im\\.ts$' },
+      to: { path: '^apps/harness-server/src/official-plugins/im-cards\\.ts$' },
+    },
+    {
       name: 'nobody-knows-computer',
       comment:
         'The computer group is to leave for a repository of its own: outside it, only its row and the lists of what is assembled and released import it. packages/computer/SPEC.md「领域边界」',

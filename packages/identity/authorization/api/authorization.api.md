@@ -437,6 +437,7 @@ export type ReleaseCardAction = Readonly<{
     because?: string;
     detail?: ReleaseCardDetail;
     landing?: ReleaseCardLanding;
+    outside?: true;
 }>;
 export type ReleaseOffer = Readonly<Record<ReleaseOption, boolean | 'absent'>>;
 export type ReleaseCardOption = Readonly<{
@@ -467,6 +468,7 @@ export type ReleaseCard = Readonly<{
     }>;
     because?: string;
     detail?: ReleaseCardDetail;
+    answerableOutside?: true;
     options: readonly [
         ReleaseCardOption,
         ...ReleaseCardOption[]

@@ -51,6 +51,11 @@ const CONTROLS: readonly (readonly [string, readonly DoubleCheck[], readonly str
   ],
   ['removed-requires-admin', ['removed-requires-admin'], ['members-read-and-removed']],
   ['list-completeness', ['list-completeness'], ['list-completeness-unavailable']],
+  ['code-once', ['code-once'], ['code-once']],
+  ['code-short', ['code-short'], ['code-late']],
+  ['code-spoiled', ['code-spoiled'], ['code-seen-by-others']],
+  ['code-of-a-live-login', ['code-of-a-live-login'], ['code-dies-with-who-asked']],
+  ['binding-ends-with-membership', ['binding-ends-with-membership'], ['unbind-with-membership']],
   ['refresh-live-only', ['refresh-live-only'], ['idle-expired-not-revived']],
 ]
 

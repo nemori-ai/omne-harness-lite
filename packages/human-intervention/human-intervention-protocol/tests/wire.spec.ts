@@ -127,6 +127,7 @@ const formSubmission = {
   remember: true,
 }
 const formRecall = { ...formSubmission, fields: [...everyValue, secretMark] }
+const OUTSIDE = { kind: 'outside', platform: 'slack/T1' }
 const submissionRef = { tenantRef: tenant, actorRef: 'actor-1', operationId: 'operation-1' }
 const decisionRef = { card: cardRef, decisionId: 'decision-1', submission: submissionRef }
 const decision = { ref: decisionRef, reply: pick, basisRef: 'basis-1', commitReceipt: 'receipt-1' }
@@ -208,6 +209,8 @@ const invalidBodies: Readonly<Record<Name, readonly object[]>> = {
     { ...submission, reply: { kind: 'selection' } },
     { ...submission, reply: { kind: 'shrug' } },
     { ...submission, operationId: 'forged' },
+    // Where an answer came from is the assembly's to write, and nobody's to say here.
+    { ...submission, from: OUTSIDE },
     { tenant, card: cardRef, expectedRevision: '0', reply: pick },
     { ...submission, reply: formReply },
     { ...submission, reply: { kind: 'form', fields: [], secretFields: [], remember: false } },
@@ -251,6 +254,7 @@ const successBodies: Readonly<Record<Name, readonly object[]>> = {
     { item: item(pending) },
     { item: item({ ...pending, question: asking }) },
     { item: item({ ...pending, question: release }) },
+    { item: item({ ...pending, question: { ...release, answerableOutside: true } }) },
     { item: item({ ...pending, question: { ...release, detail: given } }) },
     {
       item: item({
@@ -404,8 +408,24 @@ describe('outcome bodies', () => {
     const codec = operations['submit-reply'].outcomes.invalid
     expectRoundTrip(codec, { reason: 'unknown-option' })
     expectRoundTrip(codec, {})
-    expect(revisionOf(humanInterventionProtocol)).toBe(3)
+    expect(revisionOf(humanInterventionProtocol)).toBe(4)
     expect(writeSample(codec, { reason: 'unknown-option' }, 1)).toEqual({})
+  })
+
+  it('that a card may be answered outside, and where a decision came from, are told from revision 4 on', () => {
+    const codec = operations['read-card'].outcomes.succeeded
+    const question = { ...release, answerableOutside: true }
+    const now = {
+      item: item({ ...decided, question, decision: { ...decided.decision, from: OUTSIDE } }),
+    }
+    expectRoundTrip(codec, now)
+    expect(writeSample(codec, now, 3)).toEqual({ item: item({ ...decided, question: release }) })
+    for (const answerableOutside of [false, 'yes'])
+      expect(
+        readSample(codec, {
+          item: item({ ...pending, question: { ...release, answerableOutside } }),
+        }).ok,
+      ).toBe(false)
   })
 
   it('every other outcome with a codec has an empty body', () => {

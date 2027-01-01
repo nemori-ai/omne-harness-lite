@@ -119,6 +119,21 @@ describe('the governance contract suite on the reference double', () => {
     expect(new Set(ids).size).toBe(ids.length)
     expect(ids.filter(id => !SPEC_CASES.includes(id)).sort()).toEqual(
       [
+        'bind-by-live-login',
+        'bind-recognize-reverse',
+        'bound-after-restart',
+        'bound-is-no-login',
+        'bound-is-not-taken-over',
+        'bound-unreadable',
+        'code-asked-anew',
+        'code-dies-with-who-asked',
+        'code-late',
+        'code-of-its-platform',
+        'code-once',
+        'code-seen-by-others',
+        'unbind-at-once',
+        'unbind-with-membership',
+        'wrong-codes-rest',
         'delegate-by-live-login-only',
         'delegate-named-and-ends-alone',
         'invitation-read-visibility',
@@ -145,7 +160,11 @@ describe('the governance contract suite on the reference double', () => {
     expect(report.passed).toBe(true)
     expect(
       report.cases.filter(result => result.status === 'not-applicable').map(result => result.id),
-    ).toEqual(['revoked-stays-invalid-after-restart', 'preference-after-restart'])
+    ).toEqual([
+      'revoked-stays-invalid-after-restart',
+      'bound-after-restart',
+      'preference-after-restart',
+    ])
   })
 
   it('refuses options whose short lifetime is not shorter than the long one', async () => {
@@ -172,7 +191,7 @@ describe('the governance contract suite on the reference double', () => {
         create: injected => {
           const real = inProcessIdentity(injected)
           return {
-            operations: real.operations,
+            ...real,
             governance: {
               ...real.governance,
               revokeLogin: () => Promise.reject(new Error('lost reply')),

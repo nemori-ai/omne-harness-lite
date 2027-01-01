@@ -1,6 +1,7 @@
 import type { Exchange } from '@omne-harness/im-contract'
 import { opened } from './taking-down.ts'
 import type { Owed, Sending, Word } from './records.ts'
+import type { ShownCard } from './shown-card.ts'
 import type { WriteCommand } from './command.ts'
 import type { GoingOn, ImStore } from './store.ts'
 
@@ -54,6 +55,20 @@ export const sendingOf = (id: string, exchange: string, more: Partial<Sending> =
   due: AT,
   landed: null,
   why: null,
+  ...more,
+})
+const cardOf = (mark: string, more: Partial<ShownCard> = {}): ShownCard => ({
+  mark,
+  account: 'a',
+  card: `c-${mark}`,
+  revision: '0',
+  person: 'u',
+  buttons: true,
+  state: 'putting',
+  isLetGo: false,
+  message: null,
+  text: mark,
+  at: AT,
   ...more,
 })
 const owedOf = (id: string): Owed => ({
@@ -317,6 +332,40 @@ export const imStoreConformance: readonly Case[] = [
       { cursor: '5', marks: true, standing: null },
       { cursor: null, marks: null, standing: null },
     ],
+  },
+  {
+    name: 'a card is found by its mark and by its message, and one that is ended only where it is asked for, until it is old',
+    async run(store) {
+      const ended = { state: 'ended', message: 'm2' } as const
+      await result(
+        store,
+        { card: cardOf('k1') },
+        { card: cardOf('k1', { state: 'shown', message: 'm1' }) },
+        { card: cardOf('k2', ended) },
+        { card: cardOf('k3', { ...ended, message: 'm3', at: LATER }) },
+        { card: cardOf('k4', { account: 'b' }) },
+      )
+      const marks = async (...ofThese: string[]) =>
+        ((await value(store.cards(T, 'a', ofThese))) as readonly ShownCard[]).map(
+          ({ mark }) => mark,
+        )
+      const open = await marks()
+      const all = await marks('c-k2', 'c-k3', 'c-k4')
+      const found = [
+        await value(store.card(T, 'a', { mark: 'k1' })),
+        await value(store.card(T, 'a', { message: 'm1' })),
+        await value(store.card(T, 'a', { mark: 'k4' })),
+        await value(store.card(T, 'a', { message: 'm9' })),
+      ].map(each => (each as ShownCard | null)?.state ?? null)
+      await store.forgets(T, LATER)
+      return { open, all, found, kept: await marks('c-k2', 'c-k3') }
+    },
+    is: {
+      open: ['k1'],
+      all: ['k1', 'k2', 'k3'],
+      found: ['shown', 'shown', null, null],
+      kept: ['k1', 'k3'],
+    },
   },
   {
     name: 'the ids of old messages are let go, and words that are still kept are not',

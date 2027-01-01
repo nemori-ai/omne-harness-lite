@@ -43,9 +43,27 @@ const cut = (text: string): string => {
     ? text
     : `${letters.slice(0, SHOWN).join('')}…（共 ${String(letters.length)} 字）`
 }
-const whom = ({ to, outside }: Preview): string => {
+const whom = ({ to, outside }: Pick<Preview, 'to' | 'outside'>): string => {
   if (!outside) return to
   return to.startsWith('#') ? `${to}（里面有公司外的人）` : `${to}（公司外的人）`
+}
+
+const rowsOf = (preview: z.infer<typeof typedSchema>, shows: (text: string) => string) => [
+  { label: '发给', value: whom(preview) },
+  ...(preview.answers === null ? [] : [{ label: '在回', value: shows(preview.answers) }]),
+  { label: '要说的', value: shows(preview.text) },
+  { label: '发出去之后', value: '收不回来' },
+]
+/** The same card where there is nothing to open: every word of what would go; null where it is not known whole. */
+export function messageWords(typed: string | undefined): string | null {
+  try {
+    const preview = typedSchema.parse(JSON.parse(typed ?? ''))
+    return rowsOf(preview, text => text)
+      .map(({ label, value }) => `${label}：${value}`)
+      .join('\n')
+  } catch {
+    return null
+  }
 }
 
 /** The person reads whom it goes to, what it answers, and every word that will go. Where that cannot be told, there is no card to allow. */
@@ -54,12 +72,7 @@ export const describeMessage: ToolReleaseDescriber<ImArguments> = async asked =>
   const { to, outside, answers, text } = preview
   return {
     title: asked.arguments.command === 'send' ? '替你跟同事说一句' : '接着回同事一句',
-    rows: [
-      { label: '发给', value: whom(preview) },
-      ...(answers === null ? [] : [{ label: '在回', value: cut(answers) }]),
-      { label: '要说的', value: cut(text) },
-      { label: '发出去之后', value: '收不回来' },
-    ],
+    rows: rowsOf(preview, cut),
     typed: tree({ to, outside, answers, text }),
   } satisfies ReleaseDescription
 }

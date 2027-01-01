@@ -287,6 +287,7 @@ const gate = refine(
       ceiling: literal('ask', 'deny'),
       targeted: yes,
       refusedFor: literal('session'),
+      outside: yes,
       known: nonEmpty(names(filled)),
       on: record({ layers: nonEmpty(names(filled)) }, { without: gateId }),
     },

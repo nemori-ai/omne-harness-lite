@@ -79,9 +79,12 @@ function port(db: DatabaseSync): MigrationPort {
 }
 
 type Row = Record<string, SQLInputValue>
-/** A row as the earlier shape of its table holds it: without the form cell. */
+/** What later migrations added to the same tables, and the cells they added. */
+const LATER = ['hitl-requests-from-platform-1', 'independent-state-from-platform-1']
+const ADDED = new Set(['reply_form', 'from_platform'])
+/** A row as the earlier shape of its table holds it: without the cells that came later. */
 const asBefore = (row: Row): Row =>
-  Object.fromEntries(Object.entries(row).filter(([column]) => column !== 'reply_form'))
+  Object.fromEntries(Object.entries(row).filter(([column]) => !ADDED.has(column)))
 const rowsOf = (db: DatabaseSync, table: string) =>
   db.prepare(`SELECT * FROM ${table} ORDER BY 1,2,3`).all() as Row[]
 const counterOf = (db: DatabaseSync) =>
@@ -106,6 +109,7 @@ function leaveAsBefore(db: DatabaseSync) {
       }
     db.prepare('DELETE FROM _sql_migration WHERE id=?').run(id)
   }
+  for (const id of LATER) db.prepare('DELETE FROM _sql_migration WHERE id=?').run(id)
   db.exec('COMMIT')
 }
 async function recordsOf(root: string, refs: readonly unknown[]) {
@@ -212,7 +216,9 @@ it('upgrades, through the real Worker, a domain an earlier build left with decid
     expect(counterOf(db)).toBe(counter)
     expect(inspectRelations(db)).toEqual([])
     for (const { table } of REBUILT)
-      expect(rowsOf(db, table).filter(row => row.reply_form !== null)).toEqual([])
+      expect(
+        rowsOf(db, table).filter(row => row.reply_form !== null || row.from_platform !== null),
+      ).toEqual([])
     expect(
       db
         .prepare('SELECT id FROM _sql_migration WHERE id IN (?,?) ORDER BY id')

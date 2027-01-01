@@ -2,6 +2,7 @@ import type { Heard, ImProvider, SendAnswer } from '@omne-harness/im-contract'
 import {
   createIm,
   type Deps,
+  type HeardOn,
   type Im,
   type ImLimits,
   type ImStore,
@@ -22,6 +23,8 @@ export const LIMITS: ImLimits = {
   keptMs: 14 * 86_400_000,
 }
 export const TENANT = 't'
+/** What the world takes for a code. */
+export const CODE = 'ACDE3467'
 export const GROUP = { id: 'g', name: '华东', kind: 'group' } as const
 /** People of another company read along in it. */
 export const SHARED = { id: 'x', name: '两家', kind: 'group' } as const
@@ -55,6 +58,7 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
   const unread = new Set<string>()
   const archived = new Set<string>()
   const told = new Map<string, Owed>()
+  const bound = new Set<string>()
   let now = Date.parse('2027-01-01T01:00:00.000Z')
   let marks = 0
   let fallsAt: number | null = null
@@ -87,6 +91,7 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
     talksAway: false,
     /** The assistant is no more in any group. */
     isOut: false,
+    identityAway: false,
   }
   const hooks = {
     waits: (): Promise<unknown> => Promise.resolve(),
@@ -210,7 +215,29 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
                 : [account],
           }),
       },
-      providers: { of: () => ({ ...provider, send: step(provider.send) }) },
+      providers: {
+        of: () => ({ ...provider, send: step(provider.send) }),
+        isOfDeployment: () => true,
+      },
+      person: {
+        isThem: (_tenant, { platform, account: who }) =>
+          Promise.resolve(
+            flags.identityAway
+              ? { kind: 'unavailable' }
+              : { kind: 'read', value: bound.has(`${platform}/${who}`) },
+          ),
+        readsAs: (_tenant, _account, { text }) =>
+          Promise.resolve({
+            kind: 'read',
+            value: text === CODE ? 'binding' : text.includes(CODE) ? 'spilt' : null,
+          }),
+        takes: step(async (_tenant, word, { who }) => {
+          if (word === 'spilt') return { kind: 'read' as const, value: 'void now' }
+          if (flags.identityAway) return { kind: 'unavailable' as const }
+          bound.add(`${who.platform}/${who.account}`)
+          return { kind: 'read' as const, value: 'bound' }
+        }),
+      },
       briefs: { covers: () => Promise.resolve({ kind: 'read', value: flags.brief }) },
       notices: {
         tell: step((_tenant: string, owed: Owed) => {
@@ -241,6 +268,7 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
     faults,
     flags,
     told,
+    bound,
     archived,
     inbox,
     hooks,
@@ -310,12 +338,15 @@ export const heardOf = (world: World, text: string, more: Partial<Heard> = {}): 
   at: world.now(),
   ...more,
 })
-const ON = {
+const ON: HeardOn = {
   use: { account: 'a', platform: 'p', options: {}, keys: {}, person: '王宁' },
   self: 'bot',
   asPerson: false,
+  boundAs: null,
+  says: () => {},
 }
-export const hears = (im: Im, heard: Heard) => im.hearing.taken(TENANT, ON, heard, null)
+export const hears = (im: Im, heard: Heard, more: Partial<HeardOn> = {}) =>
+  im.hearing.taken(TENANT, { ...ON, ...more }, heard, null)
 /** The colleague a private talk is with, and what they say in it. */
 export const inPrivate = (id: string, name = id): Partial<Heard> => ({
   place: { id: `dm-${id}`, name, kind: 'private' },

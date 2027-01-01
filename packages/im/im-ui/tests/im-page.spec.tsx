@@ -1,9 +1,12 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { imProtocol } from '@omne-harness/im-protocol'
+import { serviceKey } from '@omne-harness/shell-contract'
+import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { serveProtocol } from '@omne-harness/shell-contract/testing'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { createImUiModule, imTarget } from '../src/cordis.ts'
+import type { Bindings } from '../src/model/bindings.ts'
 import { MessageDetail } from '../src/view/message-detail.tsx'
 import {
   accountOf,
@@ -21,8 +24,42 @@ import { startShell } from './fixtures/reference-shell.ts'
 beforeAll(stubAnimation)
 afterEach(cleanup)
 
-async function started(prepare: (fake: ReturnType<typeof fakeClient>) => void = () => {}) {
+const OWN = serviceKey<Bindings>('test.bound-accounts')
+/** What the assembly lends of the accounts the person bound, in the hands of the test. */
+function fakeBindings(accounts: { platform: string; account: string }[] = []) {
+  let state: ReturnType<Bindings['getState']> = { read: 'read', accounts, code: null, failed: null }
+  const listeners = new Set<() => void>()
+  const enters = (change: Partial<typeof state>) => {
+    state = { ...state, ...change }
+    for (const listener of listeners) listener()
+  }
+  const until = '2027-01-01T00:05:00.000Z'
+  const bindings: Bindings = {
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    asks: async platform => enters({ code: { platform, code: 'ACDE3467', until } }),
+    takesOff: async platform =>
+      enters({ accounts: state.accounts.filter(each => each.platform !== platform) }),
+  }
+  return { bindings, enters }
+}
+
+async function started(
+  prepare: (fake: ReturnType<typeof fakeClient>) => void = () => {},
+  own?: Bindings,
+) {
   const { root, shell } = await startShell()
+  if (own !== undefined)
+    await root.plugin(
+      defineUiModule({
+        name: 'lends',
+        needs: {},
+        apply: (_shell, _bound, provide) => void provide(OWN, own),
+      }),
+    )
   const fake = fakeClient()
   prepare(fake)
   const served = await serveProtocol(root, imProtocol, fake.client)
@@ -30,6 +67,7 @@ async function started(prepare: (fake: ReturnType<typeof fakeClient>) => void = 
     createImUiModule({
       account: name => ({ page: `assets/${name}` }),
       conversation: session => ({ page: `conversation/${session}` }),
+      bindings: OWN,
     }),
   )
   await turns()
@@ -70,6 +108,35 @@ it('links a platform with one press, and goes where its keys are filled in', asy
   })
   expect(asked('connect-platform')).toMatchObject([{ platform: 'slack' }])
   expect(shell.navigated).toEqual(['assets/slack'])
+})
+
+it('gives a code to send to the assistant, tells when it was taken, and takes the account off', async () => {
+  const own = fakeBindings()
+  const { shows } = await started(({ script }) => {
+    const accounts = [accountOf({ boundAs: 'slack/T1' })]
+    script['read-accounts'] = succeeded({ accounts, platforms: [SLACK] })
+  }, own.bindings)
+  await shows()
+  const press = (name: string) =>
+    act(async () => {
+      fireEvent.click(screen.getByRole('button', { name }))
+      await turns()
+    })
+  await press('绑定')
+  const told = screen.getByRole('status')
+  expect(told.textContent).toContain('私聊发给「wang-assistant」')
+  expect(told.textContent).toContain('ACDE3467')
+  act(() => own.enters({ code: null, accounts: [{ platform: 'slack/T1', account: 'U1' }] }))
+  expect(screen.queryByText('ACDE3467')).toBeNull()
+  expect(screen.getByText(/认得账号 U1 是你/u)).toBeTruthy()
+  await press('解绑')
+  expect(screen.getByRole('button', { name: '绑定' })).toBeTruthy()
+})
+
+it('offers no binding where nobody there can be taken for the person', async () => {
+  const { shows } = await started(undefined, fakeBindings().bindings)
+  await shows()
+  expect(screen.queryByRole('button', { name: '绑定' })).toBeNull()
 })
 
 it('says in words what an account still needs, and links only to addresses', async () => {

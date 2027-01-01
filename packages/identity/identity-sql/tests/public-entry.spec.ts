@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { expect, it } from 'vitest'
+import { encodeDuration } from '@omne-harness/utc-instant'
 import { combinationManifest, manifestDigest } from '@omne-harness/sql-contract'
 import * as root from '@omne-harness/identity-sql'
 import * as cordis from '@omne-harness/identity-sql/cordis'
@@ -46,7 +47,7 @@ it('exports only the plugin from ./cordis', () => {
   expect(cordis.IdentitySqlPlugin.name).toBe('identity-sql')
 })
 
-it('describes one participant, four migrations and five snapshot read handlers', () => {
+it('describes one participant, five migrations and six snapshot read handlers', () => {
   const materials = root.identitySqlMaterials()
   expect(materials.participants.map(item => item.participant)).toEqual(['identity'])
   expect(materials.participants[0]?.grouping).toBe('singleton')
@@ -64,6 +65,9 @@ it('describes one participant, four migrations and five snapshot read handlers',
     'id_standing_reservation',
     'id_membership_intent',
     'id_account_preference',
+    'id_bound_account',
+    'id_binding_code',
+    'id_binding_try',
   ])
   expect(
     materials.migrations.map(item => ({
@@ -75,6 +79,7 @@ it('describes one participant, four migrations and five snapshot read handlers',
     { migration: 'identity/002-governance', requires: ['identity/001-identity'] },
     { migration: 'identity/003-standing', requires: ['identity/002-governance'] },
     { migration: 'identity/004-preference', requires: ['identity/003-standing'] },
+    { migration: 'identity/005-outside-accounts', requires: ['identity/004-preference'] },
   ])
   const handlers = Object.fromEntries(materials.readHandlers.map(item => [item.handler, item]))
   expect(Object.keys(handlers).sort()).toEqual([
@@ -82,6 +87,7 @@ it('describes one participant, four migrations and five snapshot read handlers',
     'identity.governance',
     'identity.issue-basis',
     'identity.login-by-proof',
+    'identity.outside-accounts',
     'identity.standing',
   ])
   const migrationsOf = (name: string) =>
@@ -97,8 +103,35 @@ it('describes one participant, four migrations and five snapshot read handlers',
   expect(handlers['identity.governance']?.maxRowsRead).toBe(1016)
   expect(handlers['identity.governance']?.maxOutputBytes).toBe(1 << 20)
   for (const handler of materials.readHandlers) expect(handler.ordering).toBe('snapshot')
+  // ID-65: what was bound elsewhere is read by one handler, and no path to a login names it.
+  const readsBound = materials.readHandlers.filter(handler =>
+    handler.readTables.some(
+      table => table.startsWith('id_bound') || table.startsWith('id_binding'),
+    ),
+  )
+  expect(readsBound.map(handler => handler.handler)).toEqual(['identity.outside-accounts'])
   for (const item of [...materials.participants, ...materials.readHandlers])
     expect(item.moduleUrl.startsWith('file:')).toBe(true)
+})
+
+it('takes the terms of a binding code from its configuration, and refuses terms that bound nothing', () => {
+  const given = { ...root.IDENTITY_SQL_DEFAULT_CONFIG, bindingCodeLife: 'PT60S', bindingTries: 3 }
+  const judged = root.parseIdentitySqlConfig(given)
+  if (judged.kind !== 'valid') throw new Error('refused')
+  expect(judged.config).toEqual(given)
+  expect(encodeDuration(judged.bindingTerms.codeLife)).toBe('PT60S')
+  expect(judged.bindingTerms.tries).toBe(3)
+  expect(encodeDuration(judged.bindingTerms.rest)).toBe('PT600S')
+  for (const [field, value] of [
+    ['bindingCodeLife', 'PT0S'],
+    ['bindingRest', 600],
+    ['bindingTries', 0],
+    ['bindingTries', 2.5],
+    ['bindingTries', '5'],
+  ] as const) {
+    const refused = root.parseIdentitySqlConfig({ ...given, [field]: value })
+    expect(refused.kind === 'invalid' && refused.problems.map(each => each.field)).toEqual([field])
+  }
 })
 
 it('keeps the published migration 001 byte for byte', () => {

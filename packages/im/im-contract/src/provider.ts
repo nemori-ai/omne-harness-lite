@@ -1,3 +1,4 @@
+import type { CardFace, Press } from './card.ts'
 import type { Heard, Place, Speaker } from './heard.ts'
 import type { FindAnswer, SendAnswer } from './sending.ts'
 
@@ -39,16 +40,16 @@ export type LinkInput = AccountAccess &
     cursor: string | null
     /** Resolves once it is written down, and only then is the platform told that it arrived; rejects when it could not be. */
     taken(heard: Heard, cursor: string | null): Promise<void>
+    pressed(press: Press): Promise<void>
     moved(place: string, now: 'out' | 'in'): Promise<void>
-    /** Where something goes on, with what the assistant sent there of late: what was said while nobody listened is asked for by name. */
+    /** Where something goes on, with what the assistant sent there of late: what was said while nobody listened is asked for by name. No place: only the messages are known. */
     goingOn(): Promise<
-      readonly Readonly<{ place: string; topic: string | null; sent: readonly string[] }>[]
+      readonly Readonly<{ place: string | null; topic: string | null; sent: readonly string[] }>[]
     >
     state(now: LinkState): void
     lost(fault: AccountFault): void
   }>
 export type ImLink = Readonly<{
-  /** How far it has heard, whether or not anything was said to the assistant. */
   cursor(): string | null
   close(): Promise<void>
 }>
@@ -59,6 +60,8 @@ export type SendInput = AccountAccess &
     to: Readonly<{ place: Place | null; person: string | null; topic: string | null }>
     text: string
   }>
+export type CardInput = AccountAccess & Readonly<{ id: string; person: string; face: CardFace }>
+export type RecardInput = AccountAccess & Readonly<{ message: string; face: CardFace }>
 export type FindInput = SendInput & Readonly<{ since: string; byText: boolean }>
 export type Shown = Readonly<{ id: string; from: Speaker; text: string; at: string }>
 export type HistoryInput = AccountAccess &
@@ -86,6 +89,9 @@ export type ImProvider = Readonly<{
   connect(on: LinkInput): Promise<ImLink>
   send(input: SendInput): Promise<SendAnswer>
   find(input: FindInput): Promise<FindAnswer>
+  /** Both are there where `about.buttons` is true. A card that is changed while it is pressed stays changed. */
+  card?(input: CardInput): Promise<SendAnswer>
+  recard?(input: RecardInput): Promise<void>
   history?(input: HistoryInput): Promise<HistoryAnswer>
   people(input: PeopleInput): Promise<PeopleAnswer>
 }>

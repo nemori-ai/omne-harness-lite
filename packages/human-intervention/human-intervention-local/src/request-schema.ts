@@ -31,7 +31,16 @@ export const REQUEST_HANDLER = 'hitl.request-read'
 export const REQUEST_MIGRATION = { owner: REQUEST_WRITER, id: 'hitl-requests-1' }
 export const ASKED_AT_MIGRATION = { owner: REQUEST_WRITER, id: 'hitl-requests-asked-at-1' }
 export const FORM_REPLY_MIGRATION = { owner: REQUEST_WRITER, id: 'hitl-requests-form-reply-1' }
-export const REQUEST_MIGRATIONS = [REQUEST_MIGRATION, ASKED_AT_MIGRATION, FORM_REPLY_MIGRATION]
+export const FROM_PLATFORM_MIGRATION = {
+  owner: REQUEST_WRITER,
+  id: 'hitl-requests-from-platform-1',
+}
+export const REQUEST_MIGRATIONS = [
+  REQUEST_MIGRATION,
+  ASKED_AT_MIGRATION,
+  FORM_REPLY_MIGRATION,
+  FROM_PLATFORM_MIGRATION,
+]
 export const LOCAL_PROTOCOL = 'hitl-local-commit/2'
 export const WAIT_BASIS_FACT = { key: 'hitl.wait-plan', protocol: 'independent-wait/2' }
 export const PLAN_FACT = { key: 'hitl.local-plan', protocol: LOCAL_PROTOCOL }

@@ -73,6 +73,7 @@ class TestShell extends ShellService {
 }
 
 async function setup() {
+  const bound: { platform: string; account: string }[] = []
   const calls: Calls = { logins: [], logouts: 0, scopes: [] }
   const state = loginSource('signed-in')
   const login: ShellLogin = {
@@ -97,8 +98,14 @@ async function setup() {
   const client = {
     'query-current-tenant': async () => ({ outcome: 'succeeded', body: { tenantId: tenantId() } }),
     'register-and-activate': async () => ({ outcome: 'succeeded', body: {} }),
+    'list-bound-accounts': async () => ({ outcome: 'succeeded', body: { accounts: bound } }),
+    'remove-account-binding': async (body: { platform: string }) => {
+      const at = bound.findIndex(({ platform }) => platform === body.platform)
+      bound.splice(at, 1)
+      return { outcome: 'succeeded', body: {} }
+    },
   }
-  return { root, shell, calls, client, state }
+  return { bound, root, shell, calls, client, state }
 }
 
 describe('身份的界面模块', () => {
@@ -178,6 +185,30 @@ describe('身份的界面模块', () => {
     t.state.set('signed-in')
     await settle()
     expect(t.calls.scopes).toEqual([TENANT_TEXT, TENANT_TEXT])
+  })
+
+  it('绑着的外部账号列在菜单里，点一下就解绑，再打开就没有了', async () => {
+    const t = await setup()
+    t.bound.push({ platform: 'slack/T1', account: 'U1' })
+    await serveProtocol(t.root, identityProtocol, t.client)
+    await settle()
+    const item = t.shell.items('sidebar')[0]
+    render(<>{item?.render({ scope: TENANT_TEXT })}</>)
+    await act(settle)
+    const opens = () => openMenu(screen.getByRole('button', { name: HINT }))
+    const names = (menu: HTMLElement) =>
+      within(menu)
+        .getAllByRole('menuitem')
+        .map(each => each.textContent)
+    const menu = await opens()
+    await act(settle)
+    expect(names(menu)).toEqual(['解绑 slack/T1 上的账号 U1', '退出登录'])
+    await act(async () => {
+      fireEvent.click(within(menu).getByRole('menuitem', { name: /解绑/u }))
+      await settle()
+    })
+    expect(t.bound).toEqual([])
+    expect(names(await opens())).toEqual(['退出登录'])
   })
 
   it('账号块按下是平样式的菜单：只有「退出登录」，经外壳退出，不写租户的标识；按控件本身不退出', async () => {
