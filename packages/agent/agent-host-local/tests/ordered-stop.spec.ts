@@ -1,6 +1,7 @@
 import type { AgentInstanceId } from '@omne-harness/agent-contract'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentHostStopResult } from '../src/host-plugin.ts'
+import { ASK_AGAIN_MS } from '../src/stop-asks.ts'
 import {
   IDLE_MS,
   caller,
@@ -9,6 +10,7 @@ import {
   openWorld,
   slotOf,
   turns,
+  type QuiesceScript,
   type World,
   type WorldOptions,
 } from './host-support.ts'
@@ -33,6 +35,25 @@ async function retiredOf(host: World, instance: AgentInstanceId): Promise<string
     await turns(1)
   }
   return undefined
+}
+
+const always = (script: QuiesceScript) => Array<QuiesceScript>(100).fill(script)
+
+/** Lets time pass on the clock of the host until the stop answers, and says how much of it did. */
+async function stoppedIn(host: World, stopping: Promise<AgentHostStopResult>) {
+  let answer: AgentHostStopResult | undefined
+  void stopping.then(given => (answer = given))
+  await turns(2)
+  const { clock } = host.controls
+  const from = Date.parse(clock.now())
+  const passed = () => Date.parse(clock.now()) - from
+  while (answer === undefined && passed() < 10_000) {
+    const due = clock.pending().map(instant => Date.parse(instant) - from - passed())
+    host.advance(due.length === 0 ? 1000 : Math.min(...due))
+    await turns(2)
+  }
+  if (answer === undefined) throw new Error('the stop gave no answer')
+  return { answer, waited: passed() }
 }
 
 function unsettledOf(answer: AgentHostStopResult) {
@@ -80,19 +101,20 @@ describe('the ordered stop of the agent-host plugin', () => {
     ])
   })
 
-  it('answers incomplete and names the instance whose quiesce is unresolved', async () => {
+  it('answers incomplete and names the instance whose quiesce stays unresolved; the other drains without waiting for it', async () => {
     const host = await world()
     const left = ok(await host.provision.acquire(slotOf('a'))).instance
     const drained = ok(await host.provision.acquire(slotOf('b'))).instance
-    host.quiesceAnswers.push('unresolved', 'drained')
-    const answer = await host.plugin.quiesceAll({ signal: open() })
+    host.quiesceAnswers.push('unresolved', 'drained', ...always('unresolved'))
+    const stopping = host.plugin.quiesceAll({ signal: open() })
+    expect(await retiredOf(host, drained)).toBe('withdrawn')
+    const { answer } = await stoppedIn(host, stopping)
     expect(answer.kind).toBe('incomplete')
     expect(unsettledOf(answer)).toEqual([
       { instance: left, reason: expect.stringContaining('unresolved') },
     ])
     expect(answer.kind === 'incomplete' && answer.detail).toContain(left)
     ok(await host.directory.resolve({ ...caller('a'), instance: left }))
-    expect(await retiredOf(host, drained)).toBe('withdrawn')
     expect(host.retired.some(entry => entry.instance === left)).toBe(false)
   })
 
@@ -104,11 +126,11 @@ describe('the ordered stop of the agent-host plugin', () => {
     expect(await host.directory.resolve({ ...caller('a'), instance })).toHaveProperty('failure')
   })
 
-  it('answers incomplete for a quiesce that throws', async () => {
+  it('answers incomplete for a quiesce that throws each time', async () => {
     const host = await world()
     const { instance } = ok(await host.provision.acquire(slotOf('a')))
-    host.quiesceAnswers.push('throw')
-    const answer = await host.plugin.quiesceAll({ signal: open() })
+    host.quiesceAnswers.push(...always('throw'))
+    const { answer } = await stoppedIn(host, host.plugin.quiesceAll({ signal: open() }))
     expect(unsettledOf(answer)).toEqual([
       { instance, reason: expect.stringContaining('the runtime broke during quiesce') },
     ])
@@ -148,14 +170,127 @@ describe('the ordered stop of the agent-host plugin', () => {
   it('keeps admission closed after the stop: no acquire of a published instance, no reclaim', async () => {
     const host = await world()
     const { instance } = ok(await host.provision.acquire(slotOf('a')))
-    host.quiesceAnswers.push('unresolved')
-    expect((await host.plugin.quiesceAll({ signal: open() })).kind).toBe('incomplete')
+    host.quiesceAnswers.push(...always('unresolved'))
+    const { answer } = await stoppedIn(host, host.plugin.quiesceAll({ signal: open() }))
+    expect(answer.kind).toBe('incomplete')
+    const asked = host.quiesced.length
     ok(await host.directory.resolve({ ...caller('a'), instance }))
     expect(await host.provision.acquire(slotOf('a'))).toMatchObject({
       failure: { kind: 'unavailable', owner: 'agent-host' },
     })
     host.advance(IDLE_MS + 1)
     await turns()
+    expect(host.quiesced).toHaveLength(asked)
+  })
+})
+
+describe('the ordered stop asks an instance again', () => {
+  async function one(...scripts: QuiesceScript[]) {
+    const host = await world()
+    const { instance } = ok(await host.provision.acquire(slotOf('a')))
+    host.quiesceAnswers.push(...scripts)
+    return { host, instance }
+  }
+
+  it.each(['unresolved', 'throw'] as const)(
+    'settles when the first answer is %s and the second drained',
+    async first => {
+      const { host, instance } = await one(first, 'drained')
+      const { answer, waited } = await stoppedIn(host, host.plugin.quiesceAll({ signal: open() }))
+      expect(answer).toEqual({ kind: 'settled' })
+      expect(host.quiesced).toEqual([instance, instance])
+      expect(waited).toBeLessThanOrEqual(50)
+      expect(await retiredOf(host, instance)).toBe('withdrawn')
+    },
+  )
+
+  it.each([
+    ['its own bound, where the time left is not told', undefined, ASK_AGAIN_MS],
+    ['its own bound, where much time is left', 60_000, ASK_AGAIN_MS],
+    ['half of the time left, where little is', 400, 200],
+    ['none at all, where none is left', 0, 0],
+  ])('for at most %s', async (_name, left, bound) => {
+    const { host, instance } = await one(...always('unresolved'))
+    const input = { signal: open(), ...(left === undefined ? {} : { left: () => left }) }
+    const { answer, waited } = await stoppedIn(host, host.plugin.quiesceAll(input))
+    expect(unsettledOf(answer)).toEqual([
+      {
+        instance,
+        reason: `quiesce left 0 execution(s) unresolved; asked ${String(host.quiesced.length)} time(s)`,
+      },
+    ])
+    expect(waited).toBe(bound)
+    expect(host.quiesced.length).toBeLessThanOrEqual(10)
+  })
+
+  it('does not ask again after a refusal that stays', async () => {
+    const { host, instance } = await one()
+    host.refuseNext('quiesce')
+    const answer = await host.plugin.quiesceAll({ signal: open() })
+    expect(unsettledOf(answer)).toEqual([
+      { instance, reason: 'quiesce failed with denied; asked 1 time(s)' },
+    ])
+  })
+
+  it('answers within the bound when a later quiesce gives no answer, with the last reason it heard', async () => {
+    const { host, instance } = await one('unresolved', 'hang')
+    const { answer, waited } = await stoppedIn(host, host.plugin.quiesceAll({ signal: open() }))
+    expect(unsettledOf(answer)).toEqual([
+      {
+        instance,
+        reason:
+          'quiesce left 0 execution(s) unresolved; asked 2 time(s), the last without an answer',
+      },
+    ])
+    expect(waited).toBeLessThanOrEqual(ASK_AGAIN_MS)
+  })
+
+  it('stops asking at the signal', async () => {
+    const { host, instance } = await one(...always('unresolved'))
+    const deadline = new AbortController()
+    const stopping = host.plugin.quiesceAll({ signal: deadline.signal })
+    await turns()
+    deadline.abort()
+    expect(unsettledOf(await stopping)).toEqual([
+      { instance, reason: expect.stringContaining('asked 1 time(s)') },
+    ])
+    expect(host.controls.clock.pending()).toEqual([])
+    host.advance(ASK_AGAIN_MS)
+    await turns()
     expect(host.quiesced).toEqual([instance])
+  })
+
+  it('answers at once when the clock gives no reading', async () => {
+    let broken = false
+    const host = await world({
+      factory: 'duties',
+      clock: port => ({
+        ...port,
+        now: () =>
+          broken
+            ? Promise.resolve({
+                failure: { kind: 'unavailable', owner: 'clock', diagnostic: 'no reading' },
+              })
+            : port.now(),
+      }),
+    })
+    const { instance } = ok(await host.provision.acquire(slotOf('a')))
+    host.quiesceAnswers.push('unresolved')
+    await turns()
+    broken = true
+    expect(unsettledOf(await host.plugin.quiesceAll({ signal: open() }))).toEqual([
+      { instance, reason: expect.stringContaining('asked 1 time(s)') },
+    ])
+  })
+
+  it('joins the quiesce an idle time began, and asks again when that one does not drain', async () => {
+    const { host, instance } = await one('unresolved', 'drained')
+    await turns()
+    host.advance(IDLE_MS + 1)
+    while (host.quiesced.length === 0) await Promise.resolve()
+    const stopping = host.plugin.quiesceAll({ signal: open() })
+    expect(host.quiesced).toEqual([instance])
+    expect((await stoppedIn(host, stopping)).answer).toEqual({ kind: 'settled' })
+    expect(host.quiesced).toEqual([instance, instance])
   })
 })

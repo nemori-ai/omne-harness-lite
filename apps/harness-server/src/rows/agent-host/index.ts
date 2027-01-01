@@ -115,7 +115,10 @@ function handleOf(plugin: AgentHostPlugin): RowHandle {
     // The host receives results from its start on: a generation that stands by does not hold the receivers.
     start: async () => plugin.startReceiving(),
     async stop(deadline) {
-      const answer = await plugin.quiesceAll({ signal: signalAt(deadline) })
+      const answer = await plugin.quiesceAll({
+        signal: signalAt(deadline),
+        left: () => deadline - monotonicClock.now(),
+      })
       return answer.kind === 'settled'
         ? { kind: 'settled' }
         : { kind: 'incomplete', detail: answer.detail }

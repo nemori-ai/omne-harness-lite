@@ -24,6 +24,8 @@ import {
   type AgentHostRuntimeFactory,
 } from '@omne-harness/agent-host-local/testing'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { createAgentClock } from '../../../src/entry/agent-clock.ts'
+import { hostTime } from '../../../src/entry/time.ts'
 import { rowDeclarationOf } from '../../../src/row.ts'
 import { agentHostRow, createAgentHostRowOver } from '../../../src/rows/agent-host/index.ts'
 import { agentInstancesRow } from '../../../src/rows/agent-instances/index.ts'
@@ -112,7 +114,8 @@ type Started = Readonly<{
 async function start(row: Plugin): Promise<Started> {
   const base = makeBase()
   release.push(() => base.release())
-  const doubles = hostDoubles(null)
+  // A stop that is not answered asks again over time, so time passes here.
+  const doubles = hostDoubles(null, createAgentClock(hostTime()))
   const tree = await loadTree({
     base,
     rows: [
@@ -260,7 +263,7 @@ describe('the agent-host row: ordered stop over a runtime that drains', () => {
         createAgentHostRowOver(() => createAgentHostPluginOver(dutiesFactory(duties))),
       )
       const instance = await acquire(started)
-      duties.scripts.push('unresolved')
+      duties.scripts.push(...Array<Script>(100).fill('unresolved'))
       const result = await shutdownOutcome(started.tree)
       expect(result).toEqual({
         kind: 'incomplete',
