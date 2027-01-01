@@ -35,6 +35,8 @@ final class Pointers: @unchecked Sendable {
   private var resting: [CGWindowID: Rest] = [:]
   private let queue = DispatchQueue(label: "pointer", qos: .userInteractive)
   private var beat: DispatchSourceTimer?
+  /// Where it was put last in a window that is only drawn, for each application.
+  private var drawn: [pid_t: (window: CGWindowID, at: CGPoint)] = [:]
 
   init() {
     marks()
@@ -62,6 +64,16 @@ final class Pointers: @unchecked Sendable {
       beat = timer
       timer.resume()
     }
+  }
+  /// What only draws goes by where it was told that the pointer is, also for a key. Whatever is pressed there takes that away,
+  /// and so does what wakes it: it is told again before each key.
+  func puts(_ aim: Aim, _ at: CGPoint) {
+    lock.withLock { drawn = drawn.filter { isRunning($0.key) }.merging([aim.pid: (aim.window, at)]) { $1 } }
+    aim.mouse(.mouseMoved, at: at, count: 0, flags: [])
+  }
+  func putsAgain(_ aim: Aim) {
+    guard let last = lock.withLock({ drawn[aim.pid] }), last.window == aim.window else { return }
+    aim.mouse(.mouseMoved, at: last.at, count: 0, flags: [])
   }
   /// It is wanted elsewhere in the window.
   func moves(_ window: CGWindowID) { lock.withLock { resting[window] = nil } }

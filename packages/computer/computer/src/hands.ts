@@ -5,8 +5,8 @@ export type HandSpot =
   | Readonly<{ element: string }>
   | Readonly<{ point: readonly [number, number]; size: readonly [number, number] }>
 type On<K extends string> = Readonly<{ do: K; element: string }>
-type Turning = Readonly<{ turn: boolean }>
-/** One step as it is carried out: which way it goes was chosen before. `turn`: the window gets the keyboard first. */
+type Turning = Readonly<{ turn: boolean; asleep?: true }>
+/** One step as it is carried out: which way it goes was chosen before. `turn`: the window gets the keyboard first, if not `asleep`. */
 export type HandStep =
   | (Readonly<{
       do: 'click'
@@ -32,7 +32,7 @@ export type HandStep =
   | (On<'action'> & Readonly<{ name: string }>)
   | Readonly<{ do: 'menu'; path: readonly string[] }>
   | Readonly<{ do: 'hover'; at: HandSpot }>
-  | Readonly<{ do: 'menu-of'; at: HandSpot; path: readonly string[]; turn: boolean }>
+  | (Readonly<{ do: 'menu-of'; at: HandSpot; path: readonly string[] }> & Turning)
   | Readonly<{
       do: 'scroll'
       element: string | null
@@ -62,6 +62,7 @@ export type HandRefusal =
   | 'out-of-view'
   | 'opens-menu'
   | 'one-at-a-time'
+  | 'only-by-hand'
   | 'no-such-choice'
 export type StepPlace = readonly [number, number]
 export type HandAnswer =

@@ -11,8 +11,6 @@ import { cell, paceOf, type Cell, type Part } from './many.ts'
 import { A_MOMENT_MS, longestInFront, UNSEEN } from './own.ts'
 
 const ROUNDS = 4
-/** Seconds of the clock that the programs of the trials tell by. */
-const uptime = () => Number(process.hrtime.bigint()) / 1e9
 const all = (agents: number, value: unknown) =>
   Object.fromEntries(Array.from({ length: agents }, (_, at) => [`part-${'abcdefgh'[at]!}`, value]))
 type Copied = Readonly<Record<string, readonly [boolean, string, boolean]>>
@@ -255,29 +253,43 @@ describe('agents at once', { skip: !MAY_ADD_A_SCREEN }, () => {
           { length: 60 },
           () => ({ do: 'press', key: letter, held: [] }) as const,
         )
-        const under = own.act(...keys).then(({ steps }) => steps.at(-1)?.end, String)
-        await hears('key', 5)
+        // On a busy machine a key may show too late, or the application not answer: whoever works looks, and goes on.
+        const goesOn = async (
+          left: number,
+        ): Promise<Awaited<ReturnType<typeof own.act>>['steps']> => {
+          const { steps } = await own.act(...keys)
+          const stop = steps.find(({ end }) => end !== 'done')
+          const isSlow =
+            stop?.end === 'sent' || (stop?.end === 'refused' && stop.why === 'not-answering')
+          return isSlow && left > 0 ? goesOn(left - 1) : steps
+        }
+        const under = goesOn(10).catch(String)
+        await hears('key', 5).catch(async (why: unknown) => {
+          throw new Error(`${String(why)}: ${JSON.stringify((await under).slice(0, 6))}`)
+        })
         await personPresses()
         execFileSync('/usr/bin/open', ['-a', join(TRIAL_APPS, `${desk!.name}.app`)])
-        const cameAt = uptime()
-        const ends = await under
+        const told = await under
         await sleep(1_000)
-        return { cameAt, ends }
+        return { ends: typeof told === 'string' ? told : told.at(-1)?.end }
       },
       { typist: false },
     )
     const { first, rest } = restOf(got) as {
-      first: { cameAt: number; ends: string }
+      first: { ends: string }
       rest: unknown
     }
-    const late = got.heard.filter(
-      ({ kind, window, at }) => kind === 'key' && window === 'part-a' && at > first.cameAt + 1,
-    )
+    // The system may take seconds to bring it, long after it was asked to: until then the person is elsewhere.
+    const came = got.seen.went.find(line => line.startsWith(`${desk!.name} `))
+    expect(came, 'it came before the person').toBeDefined()
+    const cameAt = got.seen.began + Number(came!.split(' ').at(-1)) / 1_000
+    const keys = got.heard.filter(({ kind, window }) => kind === 'key' && window === 'part-a')
+    const after = keys.filter(({ at }) => at > cameAt).map(({ at }) => at - cameAt)
     const shown = got.seen.shown.filter(({ name }) => name !== desk!.name)
     process.stdout.write(
-      `CELL ${JSON.stringify({ which: 'person-comes', agents, came: got.came, astray: got.astray.length, ...paceOf(got.took), putOff: got.putOff, lost: 0, shown })}\n`,
+      `CELL ${JSON.stringify({ which: 'person-comes', agents, came: got.came, astray: got.astray.length, ...paceOf(got.took), putOff: got.putOff, lost: 0, shown, heard: keys.length, after })}\n`,
     )
-    expect(late, 'no key comes where the person is').toEqual([])
+    expect(Math.max(0, ...after), 'no key comes where the person is').toBeLessThan(0.5)
     expect(got.astray).toEqual([])
     expect(shown).toEqual([])
     expect(first.ends, 'it was at work, and gave way').toMatch(/^(?:refused|unknown|not-done)$/u)

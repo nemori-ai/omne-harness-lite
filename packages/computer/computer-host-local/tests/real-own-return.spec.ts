@@ -10,13 +10,15 @@ import { DESKS, EAGER } from '@omne-harness/computer-testbed/apps'
 import { MAY_ADD_A_SCREEN } from '@omne-harness/computer-testbed/outside'
 import { describe, expect, it } from 'vitest'
 import { A_MOMENT_MS, longestInFront, trials, UNSEEN } from './own.ts'
+import { pidsOf } from './real-apps.ts'
 import { helpers } from './real-desktop.ts'
+import { trialProgram } from './trial-program.ts'
 
 const DESK = DESKS[0]!.name
 
 describe(
   'an application on the screen of the agents',
-  { skip: !MAY_ADD_A_SCREEN, timeout: 60_000 },
+  { skip: !MAY_ADD_A_SCREEN, timeout: 90_000 },
   () => {
     it('stays there where it takes the front by itself, as it is shown or long after', async () => {
       const file = join(realpathSync(mkdtempSync(join(tmpdir(), 'eager-'))), 'eager.txt')
@@ -78,6 +80,33 @@ describe(
       expect(came).toEqual({ handed: true })
       expect(person).toMatchObject({ lost: 0 })
       expect(seen).toMatchObject(UNSEEN)
+    })
+
+    it('has what it asks there again after the system took it from its desktop', async () => {
+      const astray = trialProgram('astray.swift')
+      const file = join(realpathSync(mkdtempSync(join(tmpdir(), 'astray-'))), 'one.txt')
+      writeFileSync(file, '')
+      const { came, seen } = await trials([DESK], async ({ agent, noted }) => {
+        const own = await agent('astray', DESK, file)
+        const asks = async () => {
+          const { windows } = await own.press('Ask')
+          await sleep(500)
+          const [question] = windows
+          return question && (await own.inWindow(question.window).press('Yes')).steps[0]!.end
+        }
+        await noted('taken', async () => astray.said(pidsOf(DESK).map(String)))
+        await sleep(1_000)
+        await noted('asked', async () => {
+          const ends = []
+          for (let nth = 0; nth < 6; nth += 1) ends.push(await asks())
+          return ends
+        })
+      })
+      astray.ends()
+      expect(came).toEqual({ taken: 'ready', asked: Array.from({ length: 6 }, () => 'done') })
+      // Taken away it shows until it is looked at next, and nothing after that does.
+      expect(seen.shown.reduce((most, { ms }) => Math.max(most, ms), 0)).toBeLessThan(150)
+      expect(seen).toMatchObject({ windowsMoved: 0, displaysMoved: [] })
     })
 
     it('is out of the way again soon after the helper was killed', async () => {

@@ -66,7 +66,10 @@ const waitsFor = z.union([
 
 const shapes = {
   help: z.strictObject({ name: z.enum(longRunCommandNames).optional() }),
-  show: z.strictObject({ asks: askIds.optional() }),
+  show: z.strictObject({
+    asks: askIds.optional(),
+    words: z.array(itemIdSchema).min(1).max(200).optional(),
+  }),
   open: z.strictObject({
     why: z.string().trim().min(1).max(500),
     asks,
@@ -157,11 +160,18 @@ function tidied(name: LongRunCommandName, given: unknown): unknown {
   return name === 'show' ? shownOnly(read) : read
 }
 
-/** Words and changes are listed whole where nothing is named: asking for one of them is asking for that list. */
-function shownOnly({ asks: named, ...read }: Record<string, unknown>): unknown {
-  if (!Array.isArray(named)) return named === undefined ? read : { ...read, asks: named }
-  const kept = named.filter(id => typeof id !== 'string' || !/^[WC][1-9]/u.test(id))
-  return kept.length === 0 && named.length > 0 ? read : { ...read, asks: kept }
+/** A word named among the asks is a word to be shown. A change has nothing more to show than its line in the list. */
+function shownOnly({ asks: named, words = [], ...read }: Record<string, unknown>): unknown {
+  const isOf = (kind: RegExp) => (id: unknown) => typeof id === 'string' && kind.test(id)
+  const given = Array.isArray(named) ? named : []
+  const kept = Array.isArray(named) ? given.filter(id => !isOf(/^[WC][1-9]/u)(id)) : named
+  const said = Array.isArray(words) ? [...words, ...given.filter(isOf(/^W[1-9]/u))] : words
+  const isNone = (list: unknown) => Array.isArray(list) && list.length === 0
+  return {
+    ...read,
+    ...(kept === undefined || (isNone(kept) && given.length > 0) ? {} : { asks: kept }),
+    ...(isNone(said) ? {} : { words: said }),
+  }
 }
 
 const strictJson = createDefaultParameterCodec(limits)

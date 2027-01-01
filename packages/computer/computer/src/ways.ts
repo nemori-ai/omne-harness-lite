@@ -68,14 +68,14 @@ const WAYS: Ways = {
     const step = { do: 'type', at: spots[0]!, text, where, finish, turn } as const
     return { step, at: element?.id ?? null, proves: 'elsewhere' }
   },
-  press(step, { elements, turn }) {
+  press(step, { elements }) {
     if (touchesThePerson(step)) return 'touches-person'
     const inPassword = elements.some(
       ({ role, states }) => role === 'password field' && states.includes('focused'),
     )
     if (inPassword && writes(step)) return 'secret'
     const { key, held, seconds } = step
-    const way = { do: 'key', key, held, turn, ...lasting(seconds) } as const
+    const way = { do: 'key', key, held, turn: true, ...lasting(seconds) } as const
     return { step: way, at: null, proves: 'itself' }
   },
   pick: ({ option }, { element, turn }) =>

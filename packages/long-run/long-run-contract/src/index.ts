@@ -1,5 +1,5 @@
 export * from './values.ts'
-export { take } from './seen.ts'
+export { take, takeOlder } from './seen.ts'
 export * from './write.ts'
 export * from './landing.ts'
 export * from './standing.ts'

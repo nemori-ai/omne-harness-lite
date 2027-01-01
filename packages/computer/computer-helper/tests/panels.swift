@@ -14,5 +14,8 @@ import Foundation
     print("one of that name:", drawsPanels(run.processIdentifier))
     print("this one:", drawsPanels(getpid()))
     print("nobody:", drawsPanels(0))
+    var drawers = PanelDrawers()
+    // Asked twice, for what was looked at once is not looked at again.
+    print("for this one:", [1, 2].map { _ in drawers.all(for: [getpid()]).count })
   }
 }

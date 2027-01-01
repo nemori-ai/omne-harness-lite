@@ -2,7 +2,7 @@
 // Slow, and only by `pnpm run own-screen` in computer-testbed: an agent works in a window that the person has open, while they
 // write in one of theirs. Theirs lies over a part of it, and stays there.
 import { execFileSync, spawn } from 'node:child_process'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { BOXES } from '@omne-harness/computer-testbed/apps'
 import {
@@ -12,7 +12,18 @@ import {
   trialLog,
 } from '@omne-harness/computer-testbed/outside'
 import { expect, it } from 'vitest'
-import { A_MOMENT_MS, comesTo, longestInFront, pointing, trials } from './own.ts'
+import {
+  A_MOMENT_MS,
+  CARRIES_FOR_AGENTS,
+  comesTo,
+  longestInFront,
+  ONLY_BY_HAND,
+  openedAndLeft,
+  overEdges,
+  pointing,
+  RAISES_WHAT_OPENS,
+  trials,
+} from './own.ts'
 
 const log = trialLog('boxes')
 const heard = (what: RegExp) => comesTo(() => log.lines().some(line => what.test(line)))
@@ -47,13 +58,11 @@ it(
       { typist: true, isSlow: true },
     )
     const GOES = expect.stringMatching(/^(?:done|sent)$/u)
-    expect(came).toMatchObject({ presses: [GOES, GOES], slides: GOES, drags: [GOES, true] })
+    const drags = CARRIES_FOR_AGENTS ? [GOES, true] : [ONLY_BY_HAND, false]
+    expect(came).toMatchObject({ presses: [GOES, GOES], slides: GOES, drags })
     expect(person).toMatchObject({ lost: 0, copied: 0, why: 'told' })
     expect(person!.typed).toBeGreaterThan(50)
-    const [ours, edges] = [BOXES.name, basename(EDGES)]
-    expect(
-      seen.raised.filter(line => line.startsWith(`${ours} `) && line.includes(`over ${edges}`)),
-    ).toEqual([])
+    expect(seen.raised.filter(overEdges(BOXES.name))).toEqual([])
     expect(waysOff).toEqual([])
     expect(seen.windowsMoved).toBe(0)
     expect(longestInFront(seen)).toBeLessThan(A_MOMENT_MS)
@@ -69,11 +78,7 @@ it(
     const { came, seen, waysOff } = await trials(
       ['TrialShell'],
       async ({ agent, desktop, noted }) => {
-        execFileSync('/usr/bin/open', ['-g', join(TRIAL_APPS, 'Trial Shell.app')])
-        await sleep(3_500)
-        // It comes to the front as it starts, and they go elsewhere.
-        execFileSync('/usr/bin/open', ['-a', 'Finder'])
-        await sleep(1_500)
+        await openedAndLeft('Trial Shell', join(TRIAL_APPS, 'Trial Shell.app'))
         const over = spawn(EDGES, ['over', 'Trial Shell'])
         await sleep(1_500)
         const own = await agent('page', 'Trial Shell')
@@ -101,7 +106,7 @@ it(
   { skip: !MAY_ADD_A_SCREEN, timeout: 90_000 },
   async () => {
     log.forget()
-    const { came } = await trials([BOXES.name], async ({ agent, desktop, noted }) => {
+    const { came, seen } = await trials([BOXES.name], async ({ agent, desktop, noted }) => {
       execFileSync('/usr/bin/open', ['-g', join(TRIAL_APPS, `${BOXES.name}.app`)])
       await sleep(2_500)
       const over = spawn(EDGES, ['over', BOXES.name])
@@ -120,6 +125,11 @@ it(
       await desktop.done('mine', 'before', null)
     })
     const GOES = expect.stringMatching(/^(?:done|sent)$/u)
-    expect(came).toEqual({ within: [GOES, GOES], beyond: [GOES, 'touches-person'], after: GOES })
+    // Where it brings no window up, what opens may still lie over another of the person's, as many as they have open.
+    const again = RAISES_WHAT_OPENS
+      ? 'touches-person'
+      : expect.stringMatching(/^(?:done|sent|touches-person)$/u)
+    expect(came).toEqual({ within: [GOES, GOES], beyond: [GOES, again], after: GOES })
+    if (!RAISES_WHAT_OPENS) expect(seen.raised.filter(overEdges(BOXES.name))).toEqual([])
   },
 )
