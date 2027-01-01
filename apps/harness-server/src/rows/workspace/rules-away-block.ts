@@ -37,18 +37,21 @@ async function awayOf(
 
 export function rulesAwayBlock(ports: RulesAwayPorts): SessionContextBlock {
   return {
-    async read({ tenant, session }) {
+    async read({ principal, tenant, session }) {
       const toldNow = async () => {
         const catalog = ports.catalog()
-        const at = await ports.attached(tenant, session)
-        if (catalog === undefined || at === null) return undefined
-        const asker = access(at.principal, tenant)
-        const listed = await catalog.list(asker)
+        if (catalog === undefined) return undefined
+        const listed = await catalog.list(access(principal, tenant))
         if (listed.kind !== 'read') return undefined
+        const everywhere = listed.value.filter(({ rules }) => rules === 'everywhere')
+        if (everywhere.length === 0) return null
+        const at = await ports.attached(tenant, session)
+        if (at === null) return undefined
+        const asker = access(at.principal, tenant)
         const isHere = (text: string) => at.instances.some(({ workspace }) => workspace === text)
-        const away = listed.value.filter(({ workspace, rules }) => {
+        const away = everywhere.filter(({ workspace }) => {
           const text = workspaceCodec.encode(workspace)
-          return rules === 'everywhere' && text.ok && !isHere(text.value)
+          return text.ok && !isHere(text.value)
         })
         return rulesAwayTold(await Promise.all(away.map(each => awayOf(catalog, asker, each))))
       }

@@ -4,7 +4,7 @@ import type { ContextBlockKey } from '@omne-harness/runtime-context-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { SessionAccess, WorkSnapshot } from '@omne-harness/session-contract'
 import type { SessionContextBlock } from '@omne-harness/session-cordis-contract/cordis'
-import { broughtSkillsTold } from '@omne-harness/skill'
+import { broughtSkillsTold, type BroughtSkillsTold } from '@omne-harness/skill'
 import { runTimeOf } from '../../entry/time.ts'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 import { hasSelected, turnOfSession } from '../tenant-assets/turn.ts'
@@ -34,19 +34,37 @@ const READERS: readonly string[] = ['Skills', 'Tools']
 const readsSkills = ({ residents }: Pick<WorkSnapshot, 'residents'>): boolean =>
   (residents ?? []).some(({ capability }) => READERS.includes(capability))
 
-/** The Skills the selected resource of this turn brings, as the turn adopted them: one attached during a run comes with the next. */
+/** More sessions than work at one time. */
+const SESSIONS_KEPT = 512
+
+/** The Skills the selected resource of this turn brings, as the turn adopted them: one attached during a run comes with the next. Worked out once for a turn, for a step asks several times. */
 export function broughtSkillsBlock(ports: BroughtBlockPorts): SessionContextBlock {
+  const kept = new Map<string, Readonly<{ turn: string; told: BroughtSkillsTold | null }>>()
+  const keep = (whose: string, turn: string, told: BroughtSkillsTold | null) => {
+    kept.delete(whose)
+    kept.set(whose, { turn, told })
+    for (const oldest of kept.keys()) {
+      if (kept.size <= SESSIONS_KEPT) break
+      kept.delete(oldest)
+    }
+  }
   return {
-    async read({ tenant, session }, work) {
+    async read(asked, work) {
       if (!hasSelected(work) || !readsSkills(work)) return null
+      const { tenant, session } = asked
       const toldNow = async () => {
-        const at = await ports.attached(tenant, session)
-        if (at === null) return undefined
-        const asker = access(at.principal, tenant)
-        const turn = await ports.turn({ ...asker, session })
+        const turn = await ports.turn(asked)
         if (turn === null || turn === undefined) return turn
-        const read = await ports.brought(asker, turn)
-        return 'ok' in read ? broughtSkillsTold(read.ok.entries, read.ok.beyond) : undefined
+        const [whose, at] = [JSON.stringify([tenant, session]), JSON.stringify(turn)]
+        const known = kept.get(whose)
+        if (known?.turn === at) return known.told
+        const here = await ports.attached(tenant, session)
+        if (here === null) return undefined
+        const read = await ports.brought(access(here.principal, tenant), turn)
+        if (!('ok' in read)) return undefined
+        const told = broughtSkillsTold(read.ok.entries, read.ok.beyond)
+        keep(whose, at, told)
+        return told
       }
       return ports.inTime(tenant, toldNow())
     },

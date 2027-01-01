@@ -153,10 +153,9 @@ export function tenantSkills(
   const accessFor = (access: Access<unknown>, scope: unknown) =>
     turnKeyOf(scope) === null ? tenantAccess : accessOver(layers(access, scope).readerOf)
   const asSession = decisionsFor(() => true)
-  const sessionCatalog = createSkillCatalog(asSession, { ranking })
   return {
     catalog: createSkillCatalog({ resolution, readCheck }, { ranking }),
-    sessionCatalog,
+    sessionCatalog: createSkillCatalog(asSession, { ranking }),
     async sessionPackageOf(capability) {
       const work = accessOf(SESSION_WORK, tenant)
       const resolved = await asSession.resolution.resolve(work, null, capability)
@@ -191,19 +190,17 @@ export function tenantSkills(
       const named = await layer.identities(access, scope)
       if (!('ok' in named)) return named
       const first = named.ok.slice(0, most)
-      const entries = await sessionCatalog.summaries(access, scope, first)
-      if (!('ok' in entries)) return entries
-      const inOrder = first.flatMap(({ name }) =>
-        entries.ok.filter(({ capability }) => capability.name === name),
+      const judged = await Promise.all(
+        first.map(capability => asSession.resolution.resolve(access, scope, capability)),
       )
-      // One that the tenant holds, or the release has, under the same name may be in force instead.
-      const whose = await Promise.all(
-        inOrder.map(async entry => {
-          const resolved = await asSession.resolution.resolve(access, scope, entry.capability)
-          return resolved.kind === 'adopted' && resolved.ref.layer === 'workspace' ? [entry] : []
-        }),
-      )
-      return succeed({ entries: whose.flat(), beyond: Math.max(0, named.ok.length - most) })
+      const entries = judged.flatMap((answer, at): CatalogEntry[] => {
+        if (answer.kind !== 'adopted' || answer.ref.layer !== 'workspace') return []
+        const { name, description, tools } = answer.declared
+        const told = description === undefined ? {} : { description }
+        return [{ kind: 'adopted', capability: first[at]!, name, ...told, dependencies: tools }]
+      })
+      const unread = judged.filter(({ kind }) => kind === 'unknown').length
+      return succeed({ entries, beyond: unread + Math.max(0, named.ok.length - most) })
     },
     async warm() {
       await asSession.resolution.adopted(accessOf(SESSION_WORK, tenant), null)

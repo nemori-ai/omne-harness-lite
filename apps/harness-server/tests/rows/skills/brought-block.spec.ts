@@ -52,6 +52,26 @@ it('tells what the turn of the session brings, asked as the session, to an agent
   }
 })
 
+it('works it out once for a turn of a session, again for the next one, and again when it could not be read', async () => {
+  let at: { key: string } = { key: 'run_1' }
+  const w = blockOf({ turn: async () => at })
+  const work = workOf(['Skills'])
+  const first = await w.read(work)
+  expect(await w.read(work)).toEqual(first)
+  expect(w.turns).toHaveLength(1)
+  at = { key: 'run_2' }
+  await w.read(work)
+  expect(w.turns).toHaveLength(2)
+  let isDown = true
+  const failing = blockOf({
+    brought: async () =>
+      isDown ? fail('unknown' as const) : succeed({ entries: [weekly()], beyond: 0 }),
+  })
+  expect(await failing.read(work)).toBeUndefined()
+  isDown = false
+  expect(await failing.read(work)).toMatchObject({ skills: [{ name: 'weekly' }] })
+})
+
 it('asks for nothing when the agent cannot read Skills, never had a workspace, or is in no turn', async () => {
   const w = blockOf()
   expect(await w.read(workOf(['Files']))).toBeNull()
