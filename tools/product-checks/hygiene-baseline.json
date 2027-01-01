@@ -73,7 +73,7 @@
       "packages/identity/identity/src/testing/governance-contract.ts": 2223,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
       "packages/model/model/src/commands/commands.ts": 1005,
-      "packages/session/session-adapters/src/cordis/agent-journal.ts": 1381,
+      "packages/session/session-adapters/src/cordis/agent-journal.ts": 1379,
       "packages/session/session-adapters/src/cordis/context-input.ts": 1109,
       "packages/session/session-adapters/src/testing/factory.ts": 1107,
       "packages/session/session-adapters/src/testing/journal.ts": 1990,
@@ -424,7 +424,7 @@
       },
       "packages/session/session-adapters/src/cordis/agent-journal.ts": {
         "count": 1,
-        "longest": 897
+        "longest": 894
       },
       "packages/session/session-adapters/src/cordis/message-handoff.ts": {
         "count": 1,
@@ -432,7 +432,7 @@
       },
       "packages/session/session-adapters/src/cordis/tool-log-consumption.ts": {
         "count": 1,
-        "longest": 170
+        "longest": 169
       },
       "packages/session/session-adapters/src/testing/factory.ts": {
         "count": 2,

@@ -6,7 +6,7 @@ import type {
   JournalEntryItem,
 } from '@omne-harness/agent-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
-import { succeed, type Outcome } from '@omne-harness/operation-result'
+import { fail, failureWords, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   DurableEvidence,
   RunId,
@@ -15,11 +15,14 @@ import type {
   SessionEntriesObservation,
   SessionEntriesProgress,
   SessionEntriesStart,
+  SessionFailure,
   SessionId,
   SessionOperationId,
   WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { canonical } from '../testing/canonical.ts'
+import { lasting, type Answered, type Retry } from './interpretation-retry.ts'
+import type { PublishedTarget } from './published-queue.ts'
 
 const ENTRY_PAGE = 256
 
@@ -114,5 +117,66 @@ export function entriesBatch<E>(
       operation: `${batch.tag}_${operation}` as SessionOperationId,
     },
     start: saved === undefined ? { kind: 'initial' } : { kind: 'saved', progress: saved },
+  }
+}
+
+// Agent alone knows which of its failures a wait can change; Session has one kind for them all, so the others are marked.
+export function agentFailure(read: string, failure: Failure): Answered<never> {
+  switch (failure.kind) {
+    case 'denied':
+      return fail({ kind: 'denied', action: failure.action })
+    case 'unavailable':
+      return fail({ kind: 'unavailable', owner: failure.owner, diagnostic: failure.diagnostic })
+    case 'not-ready':
+    case 'busy':
+    case 'changed':
+    case 'stale-advance':
+    case 'commit-unknown':
+      return fail(answered(read, failure))
+    case 'invalid':
+    case 'unsupported':
+    case 'conflict':
+    case 'terminal':
+    case 'reclaimed':
+      return lasting(answered(read, failure))
+  }
+}
+
+/** A record that is settled holds nothing the Session has not received. */
+export const loadFailure = (failure: Failure, saved: SessionEntriesProgress | undefined) =>
+  failure.kind === 'terminal'
+    ? succeed({ progress: progressOf(saved), committed: false, waiting: 0 })
+    : agentFailure('load', failure)
+
+const answered = (read: string, failure: Failure): SessionFailure => ({
+  kind: 'unavailable',
+  owner: 'agent-journal',
+  diagnostic: `${read} answered ${failureWords(failure)}`,
+})
+
+function failureText(failure: SessionFailure): string {
+  const detail =
+    'diagnostic' in failure
+      ? failure.diagnostic
+      : 'field' in failure
+        ? `${failure.field}: ${failure.reason}`
+        : null
+  return detail === null ? failure.kind : `${failure.kind}: ${detail}`
+}
+
+export function consumptionReport(warn: (line: string) => void) {
+  const failing = new Map<string, string>()
+  const say = (execution: string, said: string): void =>
+    warn(`the consumption of ${execution} answered ${said}`)
+  return {
+    ended({ execution }: PublishedTarget, answer: Answered<unknown>): void {
+      failing.delete(execution)
+      if ('failure' in answer) say(execution, failureText(answer.failure))
+    },
+    waits({ execution }: PublishedTarget, failure: SessionFailure, _next: Retry): void {
+      const said = failureText(failure)
+      if (failing.get(execution) !== said) say(execution, said)
+      failing.set(execution, said)
+    },
   }
 }

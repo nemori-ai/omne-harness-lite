@@ -143,6 +143,7 @@ export type RunFailure =
       failureKind: string
       diagnostic?: string
     }>
+  | Readonly<{ kind: 'request-rejected'; field: string; reason: string; diagnostic: string }>
   | Readonly<{ kind: 'model-refused'; failure: string }>
   | Readonly<{
       kind: 'no-reply'
@@ -155,7 +156,6 @@ export type RunFailure =
   | Readonly<{ kind: 'unit-paused'; interruptions: number; traced: string | null }>
   | Readonly<{
       kind:
-        | 'request-rejected'
         | 'compaction-invalid'
         | 'compaction-failed'
         | 'message-rejected'

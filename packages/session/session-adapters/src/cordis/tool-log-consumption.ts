@@ -28,7 +28,6 @@ import type {
   SessionEntriesItem,
   SessionEntriesObservation,
   SessionEntriesStart,
-  SessionFailure,
   SessionId,
   SessionTransactionPort,
   WorkSnapshot,
@@ -47,8 +46,22 @@ import { backgroundReminder } from './background-reminder.ts'
 import { sessionFileTouches } from '../files-touched.ts'
 import { canonical } from '../testing/canonical.ts'
 import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
-import { entriesAfter, entriesBatch, progressOf, savedProgress } from './entries-window.ts'
-import { announce, subscribePublished } from './published-queue.ts'
+import {
+  agentFailure,
+  consumptionReport,
+  entriesAfter,
+  entriesBatch,
+  loadFailure,
+  progressOf,
+  savedProgress,
+} from './entries-window.ts'
+import {
+  DEFAULT_INTERPRETATION_RETRY,
+  lasting,
+  subscribeRetried,
+  type Answered,
+} from './interpretation-retry.ts'
+import { announce } from './published-queue.ts'
 import { acknowledgeReceived, type ReceivedAllPorts } from './received-all.ts'
 
 const OWNER = 'session-adapters/tool-log'
@@ -89,7 +102,7 @@ export type ToolLogConsumed = Readonly<{
   waiting: number
 }>
 
-type Answer<T> = Outcome<T, SessionFailure>
+type Answer<T> = Answered<T>
 type ToolEntry = ReceivedEntry &
   Readonly<{ delivery: Extract<ReceivedEntry['delivery'], { producer: 'tool' }> }>
 type ToolItem = Readonly<{ sequence: string; entry: ToolEntry }>
@@ -110,6 +123,9 @@ type Settings = Readonly<{ timeoutMs: number; retryBackoffMs: number }>
 
 const unavailable = (diagnostic: string, owner = OWNER): Answer<never> =>
   fail({ kind: 'unavailable', owner, diagnostic })
+// What no wait changes: this process reads no such material, or the entry was written without it.
+const unread = (diagnostic: string): Answer<never> =>
+  lasting({ kind: 'unavailable', owner: 'agent-contract', diagnostic })
 const invalid = (field: string, reason: string): Answer<never> =>
   fail({ kind: 'invalid', field, reason })
 const denied = (): Answer<never> => fail({ kind: 'denied', action: 'consume-tool-log' })
@@ -119,17 +135,6 @@ function describe(cause: unknown): string {
     return cause instanceof Error ? cause.message : String(cause)
   } catch {
     return 'a thrown value that has no text'
-  }
-}
-
-function agentFailure(read: string, failure: Failure): Answer<never> {
-  switch (failure.kind) {
-    case 'denied':
-      return fail({ kind: 'denied', action: failure.action })
-    case 'unavailable':
-      return unavailable(failure.diagnostic, failure.owner)
-    default:
-      return unavailable(`${read} answered ${failure.kind}`, 'agent-journal')
   }
 }
 
@@ -189,8 +194,7 @@ function materialDelivery(
   } catch {
     envelope = null
   }
-  if (envelope === null)
-    return unavailable(`${field} is not a Tool delivery of an adopted schema`, 'agent-contract')
+  if (envelope === null) return unread(`${field} is not a Tool delivery of an adopted schema`)
   if (envelope.tenant !== tenantText) return denied()
   const delivery: unknown = envelope.delivery
   if (!object(delivery)) return invalid(field, 'the material holds no Tool delivery')
@@ -204,7 +208,7 @@ function materialDelivery(
   if (canonical(delivery.account) !== canonical(account))
     return invalid(field, 'the material holds another account than the entry')
   if (delivery.kind === 'result' && !settled(delivery))
-    return unavailable(`${field} holds no complete Tool settlement`, 'agent-contract')
+    return unread(`${field} holds no complete Tool settlement`)
   let judged
   try {
     judged = judgeToolDelivery({ tenant, delivery: envelope.delivery })
@@ -339,9 +343,8 @@ function createToolLogConsumption(
       return invalid(`${field}.consumer`, 'not the consumer Session bound to the call')
     const reader = given.toolDeliveries
     if (reader === null)
-      return unavailable(
+      return unread(
         'TOOL-SETTLEMENT-SCHEMA: no adopted schema of the complete Tool delivery material; the entry is kept',
-        'agent-contract',
       )
     const read = await bounded('materials.read', () =>
       ports.read({ principal: access.principal, tenant: access.tenant, source: entry.material }),
@@ -393,19 +396,19 @@ function createToolLogConsumption(
       tenant: access.tenant,
       execution: target.execution,
     }
+    const saved = savedProgress(snapshot, run, target.execution, CHANNEL)
     const loaded = await bounded('sessionExecutionStatus.read', () => ports.status(reading))
     if ('failure' in loaded) return loaded
-    if ('failure' in loaded.ok) return agentFailure('load', loaded.ok.failure)
+    if ('failure' in loaded.ok) return loadFailure(loaded.ok.failure, saved)
     const { revision } = loaded.ok.ok
-    const saved = savedProgress(snapshot, run, target.execution, CHANNEL)
     const read = await bounded('agentJournalEntries.read', () =>
       entriesAfter(ports.entries, reading, saved?.position ?? null),
     )
     if ('failure' in read) return read
-    if ('failure' in read.ok) return agentFailure('load', read.ok.failure)
+    if ('failure' in read.ok) return loadFailure(read.ok.failure, saved)
     const again = await bounded('sessionExecutionStatus.read', () => ports.status(reading))
     if ('failure' in again) return again
-    if ('failure' in again.ok) return agentFailure('load', again.ok.failure)
+    if ('failure' in again.ok) return loadFailure(again.ok.failure, saved)
     const window = read.ok.ok.filter(isToolItem)
     if (again.ok.ok.revision !== revision)
       return succeed({ progress: progressOf(saved), committed: false, waiting: window.length })
@@ -538,32 +541,34 @@ export function createSessionToolLogConsumptionPlugin(input: SessionToolLogConsu
       },
       Config: configSchema,
       apply(ctx: Context, config: SessionToolLogConsumptionConfig | undefined) {
-        let stopped = false
+        const stopping = new AbortController()
         const session = ctx.intercept(sessionKey, { caller: 'coordinator' })[sessionKey]
         const journal = ctx[agentJournalKey]
         const entries = ctx[agentJournalEntriesKey]
         const materials = ctx[agentMaterialsKey]
         const transactions = ctx[sessionTransactionsKey]
         const logger = ctx.logger(OWNER)
+        const warn = (line: string) => logger.warn(line)
         const ports: Ports & ReceivedAllPorts<unknown> = {
           readWork: access => session.work.readWork(access),
           readCall: (access, producer) => session.work.readCall({ ...access, producer }),
           status: value => ctx[sessionExecutionStatusKey].read(value),
           acknowledge: value => journal.acknowledge(value),
-          warn: line => logger.warn(line),
           entries: value => entries.read(value),
           receivedOf: value => entries.receivedOf(value),
           read: value => materials.read(value),
           commitEntries: value => transactions.commitEntries(value),
-          stopped: () => stopped,
+          stopped: () => stopping.signal.aborted,
         }
+        const consumed = (target: Omit<ToolLogTarget, 'principal'>) =>
+          announce(ctx, warn, 'consumed', target)
         const consume = acknowledgingCommitted(
           createToolLogConsumption(input, ports, {
             timeoutMs: config?.timeoutMs ?? TIMEOUT_MS,
             retryBackoffMs: config?.retryBackoffMs ?? RETRY_BACKOFF_MS,
           }),
           ports,
-          target => announce(ctx, ports.warn, 'consumed', target),
+          consumed,
         )
         const guarded = async (target: ToolLogTarget): Reply<ToolLogConsumed> => {
           try {
@@ -579,36 +584,28 @@ export function createSessionToolLogConsumptionPlugin(input: SessionToolLogConsu
             'AD-06 consumes nothing by itself: no coordinator principal is given, so the plugin does not subscribe and only `consume` reads (SPEC AD-06 trigger, known limit)',
           )
         else
-          subscribePublished(
-            ctx,
-            () => stopped,
-            async ({ tenant, session: sessionId, execution }) => {
+          subscribeRetried(ctx, {
+            policy: DEFAULT_INTERPRETATION_RETRY,
+            stopping: stopping.signal,
+            also: ['interpreted'],
+            recovered: (target, { committed }) => committed || consumed(target),
+            async work({ tenant, session: sessionId, execution }) {
+              let principal: Outcome<unknown, SessionCoordinatorPrincipalFailure>
               try {
-                const principal = await coordinator({ tenant, session: sessionId })
-                if ('failure' in principal) {
-                  logger.warn(
-                    `no coordinator principal for ${execution}: ${principal.failure.kind}`,
-                  )
-                  return
-                }
-                const answer = await guarded({
-                  principal: principal.ok,
-                  tenant,
-                  session: sessionId,
-                  execution,
-                })
-                if ('failure' in answer)
-                  logger.warn(`the consumption of ${execution} answered ${answer.failure.kind}`)
+                principal = await coordinator({ tenant, session: sessionId })
               } catch (cause) {
                 logger.error(`trigger: the coordinator threw: ${describe(cause)}`)
+                return unavailable(`the coordinator threw: ${describe(cause)}`)
               }
+              if ('failure' in principal) return principal
+              return guarded({ principal: principal.ok, tenant, session: sessionId, execution })
             },
-            ['interpreted'],
-          )
+            ...consumptionReport(warn),
+          })
         ctx.effect(() => {
           current = guarded
           return () => {
-            stopped = true
+            stopping.abort()
             if (current === guarded) current = null
           }
         })

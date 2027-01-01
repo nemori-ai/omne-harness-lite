@@ -50,3 +50,18 @@ export function identity<T>(
   const decoded = read(value)
   return 'ok' in decoded ? succeed(decoded.ok) : fail(`${what} is not an identity`)
 }
+
+/** A request refused before it was sent, with what every failure holds beside it. */
+export function refusedRequest<C extends object>(
+  value: unknown,
+  common: C,
+): Read<Readonly<{ kind: 'request-rejected'; field: string; reason: string }> & C> {
+  const read = fields(value, ['kind', 'field', 'reason', ...Object.keys(common)], 'the failure')
+  if (!('ok' in read)) return read
+  const field = text(read.ok['field'], 'the field of the request')
+  if (!('ok' in field)) return field
+  const reason = text(read.ok['reason'], 'the reason of the refusal')
+  return 'ok' in reason
+    ? succeed({ kind: 'request-rejected', field: field.ok, reason: reason.ok, ...common })
+    : reason
+}

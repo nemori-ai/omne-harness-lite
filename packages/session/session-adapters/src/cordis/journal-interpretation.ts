@@ -1,6 +1,5 @@
 import { sessionExecutionStatusKey } from './execution-status.ts'
 import { createHash } from 'node:crypto'
-import { setTimeout as delay } from 'node:timers/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type {
   AgentExecutionId,
@@ -44,37 +43,24 @@ import { canonical } from '../testing/canonical.ts'
 import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
 import { entriesAfter, savedProgress } from './entries-window.ts'
 import {
+  DEFAULT_INTERPRETATION_RETRY,
+  subscribeRetried,
+  transient,
+  type InterpretationRetry,
+  type Unanswered,
+} from './interpretation-retry.ts'
+import {
   readExecutionInterpretation,
   type InterpretableEvent,
   type InterpretationRead,
 } from './journal-state.ts'
-import { announce, subscribePublished } from './published-queue.ts'
+import { announce } from './published-queue.ts'
 import { acknowledgeReceived, type ReceivedAllPorts } from './received-all.ts'
 
 const OWNER = 'session-adapters/journal-interpretation'
 const ROUNDS = 2
 const RECEIVED = { tool: 'tool-received', model: 'model-received' } as const
 const SENDS = 3
-
-export type JournalInterpretationRetry = Readonly<{
-  initialMs: number
-  multiplier: number
-  maxMs: number
-}>
-
-export const DEFAULT_JOURNAL_INTERPRETATION_RETRY: JournalInterpretationRetry = Object.freeze({
-  initialMs: 50,
-  multiplier: 2,
-  maxMs: 5000,
-})
-
-function transient(failure: SessionFailure): boolean {
-  return (
-    failure.kind === 'unavailable' ||
-    failure.kind === 'changed' ||
-    failure.kind === 'commit-unknown'
-  )
-}
 
 type Uninterpretable = Extract<SessionFailure, { kind: 'quarantined' | 'invalid' }>
 
@@ -85,8 +71,6 @@ const causeOf = (failure: Uninterpretable): string =>
   failure.kind === 'invalid'
     ? `invalid ${failure.field} ${failure.reason}`
     : `quarantined ${failure.diagnostic}`
-
-type Retry = Readonly<{ wait: number; calls: number }>
 
 const SAID_EXECUTIONS = 4096
 
@@ -99,11 +83,6 @@ export function remember(said: Set<string>, key: string, limit = SAID_EXECUTIONS
   }
 }
 
-export function nextRetry(policy: JournalInterpretationRetry, retry: Retry | null): Retry {
-  if (retry === null) return { wait: policy.initialMs, calls: 1 }
-  return { wait: Math.min(retry.wait * policy.multiplier, policy.maxMs), calls: retry.calls + 1 }
-}
-
 export type JournalInterpretationTarget = Readonly<{
   tenant: TenantId
   session: SessionId
@@ -114,13 +93,15 @@ export type JournalInterpreted = Readonly<{
   readThrough: string
   committed: number
   waiting: number
+  /** Why an execution received in full is not acknowledged yet; its record stays open until it is. */
+  unacknowledged?: Unanswered
 }>
 
 export type SessionJournalInterpretationInput<P> = Readonly<{
   coordinator(
     input: Readonly<{ tenant: TenantId; session: SessionId }>,
   ): Promise<Outcome<P, SessionCoordinatorPrincipalFailure>>
-  retry?: JournalInterpretationRetry
+  retry?: InterpretationRetry
 }>
 
 type Ports<P> = ReceivedAllPorts<P> &
@@ -133,6 +114,7 @@ type Ports<P> = ReceivedAllPorts<P> &
     commitLog: NonNullable<SessionTransactionPort<P>['commitLog']>
     finishRun: SessionFaces<P>['work']['finishRun']
     interpreted(target: JournalInterpretationTarget): void
+    warn(line: string): void
     stopped(): boolean
   }>
 
@@ -374,12 +356,14 @@ function createJournalInterpretation<P>(
       const sent = { count: 0 }
       const answer = await round(access, tenantText.value, target, sent)
       if (sent.count > 0) ports.interpreted(target)
-      if ('ok' in answer)
-        await acknowledgeReceived(ports, access, {
-          tenantText: tenantText.value,
-          execution: target.execution,
-        })
-      if ('ok' in answer || answer.failure.kind !== 'changed' || left <= 1)
+      if ('ok' in answer) {
+        const received = { tenantText: tenantText.value, execution: target.execution }
+        const acknowledged = await acknowledgeReceived(ports, access, received)
+        return 'failure' in acknowledged
+          ? succeed({ ...answer.ok, unacknowledged: acknowledged })
+          : answer
+      }
+      if (answer.failure.kind !== 'changed' || left <= 1)
         return settled(ports, access, target, answer)
     }
   }
@@ -407,7 +391,7 @@ function reportEnd(
 export function createSessionJournalInterpretationPlugin<P>(
   input: SessionJournalInterpretationInput<P>,
 ) {
-  const policy = input.retry ?? DEFAULT_JOURNAL_INTERPRETATION_RETRY
+  const policy = input.retry ?? DEFAULT_INTERPRETATION_RETRY
   if (
     !(policy.initialMs > 0) ||
     !(policy.multiplier >= 1) ||
@@ -431,7 +415,6 @@ export function createSessionJournalInterpretationPlugin<P>(
         [sessionKey]: { caller: 'coordinator' as const },
       },
       apply(ctx: Context) {
-        let stopped = false
         const stopping = new AbortController()
         const session = ctx[sessionKey]
         const transactions = ctx[sessionTransactionsKey]
@@ -462,7 +445,7 @@ export function createSessionJournalInterpretationPlugin<P>(
           status: value => ctx[sessionExecutionStatusKey].read(value),
           acknowledge: value => journal.acknowledge(value),
           warn,
-          stopped: () => stopped,
+          stopped: () => stopping.signal.aborted,
         })
         const guarded = async (target: JournalInterpretationTarget): Reply<JournalInterpreted> => {
           try {
@@ -472,39 +455,31 @@ export function createSessionJournalInterpretationPlugin<P>(
             return unavailable(`a dependency threw: ${describe(cause)}`)
           }
         }
-        const retrying = new Set<string>()
         const said = new Set<string>()
-        const attempt = async (target: JournalInterpretationTarget, retry: Retry | null) => {
-          const key = JSON.stringify([target.session, target.execution])
-          if (said.has(key)) return
-          const answer = await guarded(target)
-          if ('ok' in answer || stopped || !transient(answer.failure)) {
-            if (retry !== null) retrying.delete(key)
+        const keyOf = (target: JournalInterpretationTarget) =>
+          JSON.stringify([target.session, target.execution])
+        subscribeRetried(ctx, {
+          policy,
+          stopping: stopping.signal,
+          also: ['consumed'],
+          async work(target) {
+            if (said.has(keyOf(target))) return null
+            const answer = await guarded(target)
+            return 'ok' in answer ? (answer.ok.unacknowledged ?? answer) : answer
+          },
+          ended(target, answer) {
             reportEnd(logger, target.execution, answer)
-            if ('failure' in answer && uninterpretable(answer.failure)) remember(said, key)
-            return
-          }
-          if (retry === null && retrying.has(key)) return
-          retrying.add(key)
-          const next = nextRetry(policy, retry)
-          logger.warn(
-            `call ${next.calls} of the interpretation of ${target.execution} answered ${told(answer.failure)}; again in ${next.wait} ms`,
-          )
-          void delay(next.wait, undefined, { signal: stopping.signal }).then(
-            () => enqueue(target, () => attempt(target, next)),
-            () => undefined,
-          )
-        }
-        const enqueue = subscribePublished(
-          ctx,
-          () => stopped,
-          target => attempt(target, null),
-          ['consumed'],
-        )
+            if ('failure' in answer && uninterpretable(answer.failure))
+              remember(said, keyOf(target))
+          },
+          waits: (target, failure, next) =>
+            logger.warn(
+              `call ${next.calls} of the interpretation of ${target.execution} answered ${told(failure)}; again in ${next.wait} ms`,
+            ),
+        })
         ctx.effect(() => {
           current = guarded
           return () => {
-            stopped = true
             stopping.abort()
             if (current === guarded) current = null
           }

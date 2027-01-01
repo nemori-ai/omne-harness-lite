@@ -6,7 +6,6 @@ import type {
   AgentJournalEntry,
   AgentMaterials,
   JournalEntryItem,
-  Failure,
   Material,
   ReceivedEntry,
 } from '@omne-harness/agent-contract'
@@ -34,7 +33,6 @@ import type {
   SessionEntriesInterpretation,
   SessionEntriesObservation,
   SessionEntriesStart,
-  SessionFailure,
   SessionId,
   SessionTransactionPort,
   WorkSnapshot,
@@ -44,8 +42,21 @@ import type {
 import { sessionKey, sessionTransactionsKey } from '@omne-harness/session-cordis-contract/cordis'
 import { canonical } from '../testing/canonical.ts'
 import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
-import { entriesAfter, entriesBatch, progressOf, savedProgress } from './entries-window.ts'
-import { announce, subscribePublished } from './published-queue.ts'
+import {
+  agentFailure,
+  consumptionReport,
+  entriesAfter,
+  entriesBatch,
+  loadFailure,
+  progressOf,
+  savedProgress,
+} from './entries-window.ts'
+import {
+  DEFAULT_INTERPRETATION_RETRY,
+  subscribeRetried,
+  type Answered,
+} from './interpretation-retry.ts'
+import { announce } from './published-queue.ts'
 import { liveEndHeard, liveFramesHeard } from './live-reminder.ts'
 import { acknowledgeReceived, type ReceivedAllPorts } from './received-all.ts'
 
@@ -88,7 +99,7 @@ type Ports<P> = ReceivedAllPorts<P> &
     stopped(): boolean
   }>
 
-type Answer<T> = Outcome<T, SessionFailure>
+type Answer<T> = Answered<T>
 type ModelEntry = ReceivedEntry &
   Readonly<{ delivery: Extract<ReceivedEntry['delivery'], { producer: 'model' }> }>
 type ModelItem = Readonly<{ sequence: string; entry: ModelEntry }>
@@ -105,17 +116,6 @@ function describe(cause: unknown): string {
     return cause instanceof Error ? cause.message : String(cause)
   } catch {
     return 'a thrown value that has no text'
-  }
-}
-
-function agentFailure(read: string, failure: Failure): Answer<never> {
-  switch (failure.kind) {
-    case 'denied':
-      return fail({ kind: 'denied', action: failure.action })
-    case 'unavailable':
-      return unavailable(failure.diagnostic, failure.owner)
-    default:
-      return unavailable(`${read} answered ${failure.kind}`, 'agent-journal')
   }
 }
 
@@ -292,14 +292,14 @@ function createModelLogConsumption<P>(
       tenant: access.tenant,
       execution: target.execution,
     }
-    const loaded = await ports.status(reading)
-    if ('failure' in loaded) return agentFailure('load', loaded.failure)
-    const { revision } = loaded.ok
     const saved = savedProgress(work.ok, run, target.execution, CHANNEL)
+    const loaded = await ports.status(reading)
+    if ('failure' in loaded) return loadFailure(loaded.failure, saved)
+    const { revision } = loaded.ok
     const read = await entriesAfter(ports.entries, reading, saved?.position ?? null)
-    if ('failure' in read) return agentFailure('load', read.failure)
+    if ('failure' in read) return loadFailure(read.failure, saved)
     const again = await ports.status(reading)
-    if ('failure' in again) return agentFailure('load', again.failure)
+    if ('failure' in again) return loadFailure(again.failure, saved)
     const window = read.ok.filter(isModelItem)
     if (again.ok.revision !== revision)
       return succeed({ progress: progressOf(saved), committed: false, waiting: window.length })
@@ -368,16 +368,6 @@ function createModelLogConsumption<P>(
   }
 }
 
-function failureText(failure: Failure | SessionFailure): string {
-  const detail =
-    'diagnostic' in failure
-      ? failure.diagnostic
-      : 'field' in failure
-        ? `${failure.field}: ${failure.reason}`
-        : null
-  return detail === null ? failure.kind : `${failure.kind}: ${detail}`
-}
-
 export function createSessionModelLogConsumptionPlugin<P>(
   input: SessionModelLogConsumptionInput<P>,
 ) {
@@ -394,7 +384,7 @@ export function createSessionModelLogConsumptionPlugin<P>(
         [sessionKey]: { caller: 'coordinator' as const },
       },
       apply(ctx: Context) {
-        let stopped = false
+        const stopping = new AbortController()
         const session = ctx[sessionKey]
         const journal = ctx[agentJournalKey]
         const entries = ctx[agentJournalEntriesKey]
@@ -402,17 +392,17 @@ export function createSessionModelLogConsumptionPlugin<P>(
         const transactions = ctx[sessionTransactionsKey]
         const logger = ctx.logger(OWNER)
         const warn = (line: string) => logger.warn(line)
+        const consumed = (target: ModelLogTarget) => announce(ctx, warn, 'consumed', target)
         const consume = createModelLogConsumption<P>(input, {
           readWork: access => session.work.readWork(access),
           readCall: (access, producer) => session.work.readCall({ ...access, producer }),
           status: value => ctx[sessionExecutionStatusKey].read(value),
           acknowledge: value => journal.acknowledge(value),
-          warn,
           entries: value => entries.read(value),
           read: value => materials.read(value),
           commitEntries: value => transactions.commitEntries(value),
-          consumed: target => announce(ctx, warn, 'consumed', target),
-          stopped: () => stopped,
+          consumed,
+          stopped: () => stopping.signal.aborted,
         })
         const guarded = async (target: ModelLogTarget): Reply<ModelLogConsumed> => {
           try {
@@ -422,25 +412,18 @@ export function createSessionModelLogConsumptionPlugin<P>(
             return unavailable(`a dependency threw: ${describe(cause)}`)
           }
         }
-        const failing = new Map<string, string>()
-        subscribePublished(
-          ctx,
-          () => stopped,
-          async target => {
-            const answer = await guarded(target)
-            if ('failure' in answer) {
-              const said = failureText(answer.failure)
-              if (failing.get(target.execution) === said) return
-              failing.set(target.execution, said)
-              logger.warn(`the consumption of ${target.execution} answered ${said}`)
-            } else failing.delete(target.execution)
-          },
-          ['interpreted'],
-        )
+        subscribeRetried(ctx, {
+          policy: DEFAULT_INTERPRETATION_RETRY,
+          stopping: stopping.signal,
+          also: ['interpreted'],
+          work: guarded,
+          recovered: (target, { committed }) => committed || consumed(target),
+          ...consumptionReport(warn),
+        })
         ctx.effect(() => {
           current = guarded
           return () => {
-            stopped = true
+            stopping.abort()
             if (current === guarded) current = null
           }
         })

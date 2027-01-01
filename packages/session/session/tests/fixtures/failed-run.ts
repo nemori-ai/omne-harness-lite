@@ -113,6 +113,30 @@ async function take(h: Harness, pair: () => Pair, history: MemorySessionHistoryS
   const snapshot = await read(h)
   if (snapshot.run.kind !== 'active') throw new Error('no active Run')
   const run = snapshot.run
+  // The step delivers what it takes in its own commit; the take is told after it.
+  const step = evidence('step')
+  succeeded(
+    await h.backend.transactions.commit({
+      access: h.access(),
+      command: {
+        kind: 'recordMessage',
+        input: {
+          ...h.access(),
+          operation: operationId('deliver'),
+          participation: {
+            execution: run.execution.execution,
+            operation: 'agent-step',
+            joint: 'delivered',
+            written: '1',
+            handover: step,
+          },
+          value: { inputs: ['input-1' as InputId], source: step, admission: step },
+        },
+      },
+      guards: [],
+    }),
+    'deliver',
+  )
   const observation = {
     tenant: snapshot.tenant,
     session: snapshot.session,

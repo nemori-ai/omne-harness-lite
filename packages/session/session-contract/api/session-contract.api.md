@@ -2989,6 +2989,7 @@ export interface SessionHistory<P> {
         pageBytes: number;
         inherited?: true;
         segment?: number;
+        withoutMessages?: true;
     }>): Reply<HistoryPage>;
     next(input: SessionAccess<P> & Readonly<{
         cursor: string;
@@ -3625,16 +3626,39 @@ export type InputFate = Readonly<{
 }>;
 type Concluded = Exclude<RunTerminal['outcome'], 'handed-off'>;
 export declare const INPUT_FATE_KINDS: readonly SessionEntryKind[];
-export declare function foldInputFate(asked: InputId, entries: Iterable<SessionEntry>, attendance: Attendance): InputFate | null;
+export type FateEntry = Exclude<SessionEntry, {
+    kind: 'message.delivered' | 'message.assistant';
+}> | Readonly<{
+    kind: 'message.assistant';
+}> | Readonly<{
+    kind: 'message.delivered';
+    input: InputId;
+}>;
+export declare function foldInputFate(asked: InputId, entries: Iterable<FateEntry>, attendance: Attendance): InputFate | null;
 export {};
 ```
 
 ## 声明文件 `input-leases.d.ts`
 
 ```ts
-import type { InputId } from './identity.ts';
+import type { SessionEntry, SessionEntryKind } from './entries.ts';
+import type { InputId, RunId } from './identity.ts';
 import type { RunTerminal, WorkSnapshot } from './values.ts';
-export declare function pendingAfterTerminal({ pending, unanswered, ridingInputs: riding, }: Pick<WorkSnapshot, 'pending' | 'unanswered' | 'ridingInputs'>, initial: readonly InputId[], outcome: RunTerminal['outcome']): readonly InputId[];
+type Inputs = readonly InputId[];
+export type Bracket = Readonly<Record<'pending' | 'taken' | 'unanswered' | 'tail', Inputs>>;
+type Told = 'message.delivered' | 'run.batch-taken' | 'run.started' | 'intake.handed-over';
+type BracketEntry = Readonly<{
+    kind: 'message.delivered';
+    input: InputId;
+}> | Extract<SessionEntry, {
+    kind: Exclude<Told, 'message.delivered'>;
+}> | Readonly<{
+    kind: Exclude<SessionEntryKind, Told>;
+}>;
+export declare function bracketAfter(at: Bracket, entry: BracketEntry, active: RunId | null): Bracket;
+export declare const untaken: ({ pending, taken }: Pick<WorkSnapshot, 'pending' | 'taken'>) => Inputs;
+export declare function pendingAfterTerminal(snapshot: Pick<WorkSnapshot, 'pending' | 'taken' | 'unanswered' | 'ridingInputs'>, initial: Inputs, outcome: RunTerminal['outcome']): Inputs;
+export {};
 ```
 
 ## 声明文件 `input-sources.d.ts`
@@ -5443,6 +5467,7 @@ import type { SessionEntriesProgress } from './interpretation-values.ts';
 type Draft = {
     -readonly [K in keyof WorkSnapshot]: WorkSnapshot[K];
 };
+export declare function trackBracket(draft: Draft, entry: SessionEntry): void;
 export declare function applyOpened(draft: Draft, entry: Extract<SessionEntry, {
     kind: 'session.opened';
 }>, from: EntryId): string | null;
@@ -5511,8 +5536,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:acb6662f0e895f1e8e0643243b376ca612caa8721b60432799c09fa017405419";
-export declare const SESSION_RELEASE_DIGEST = "sha256:acb6662f0e895f1e8e0643243b376ca612caa8721b60432799c09fa017405419";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:5a467f5a672cf456be053412991072261f40223a8962a92f168442bca4ac36c9";
+export declare const SESSION_RELEASE_DIGEST = "sha256:5a467f5a672cf456be053412991072261f40223a8962a92f168442bca4ac36c9";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -7080,6 +7105,11 @@ export type RunFailure = Readonly<{
     failureKind: string;
     diagnostic?: string;
 }> | Readonly<{
+    kind: 'request-rejected';
+    field: string;
+    reason: string;
+    diagnostic: string;
+}> | Readonly<{
     kind: 'model-refused';
     failure: string;
 }> | Readonly<{
@@ -7096,7 +7126,7 @@ export type RunFailure = Readonly<{
     interruptions: number;
     traced: string | null;
 }> | Readonly<{
-    kind: 'request-rejected' | 'compaction-invalid' | 'compaction-failed' | 'message-rejected' | 'extension-stop' | 'guard';
+    kind: 'compaction-invalid' | 'compaction-failed' | 'message-rejected' | 'extension-stop' | 'guard';
 }>;
 export type RunStanding = Readonly<Record<string, unknown>>;
 export type RunCallRecord = Readonly<{

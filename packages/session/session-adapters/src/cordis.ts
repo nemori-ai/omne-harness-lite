@@ -79,9 +79,9 @@ export {
 export { createSessionRunCancelsPlugin } from './cordis/run-cancels.ts'
 export { readStepNotes, type StepNote, type StepNotesRead } from './cordis/step-notes.ts'
 export { createSessionContextHolder } from './cordis/context-holder.ts'
+export type { InterpretationRetry } from './cordis/interpretation-retry.ts'
 export {
   createSessionJournalInterpretationPlugin,
-  type JournalInterpretationRetry,
   type JournalInterpretationTarget,
   type JournalInterpreted,
   type SessionJournalInterpretationInput,

@@ -1322,6 +1322,19 @@ describe('the values the owners give', () => {
       { kind: 'request-rejected' },
     ],
     [
+      {
+        kind: 'request-rejected',
+        field: 'meter./messages/1/blocks/0',
+        reason: 'orphan-tool-call',
+        diagnostic: 'private-failure-text',
+      },
+      {
+        kind: 'request-rejected',
+        field: 'meter./messages/1/blocks/0',
+        reason: 'orphan-tool-call',
+      },
+    ],
+    [
       { kind: 'compaction-invalid', diagnostic: 'private-failure-text' },
       { kind: 'compaction-invalid' },
     ],
