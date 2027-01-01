@@ -42,7 +42,7 @@ import {
   currentWait,
   type TimingClose,
 } from './ledger-background.ts'
-import { releasedQueue } from './ledger-ending.ts'
+import { releasedQueue, STILL_RUNNING } from './ledger-ending.ts'
 import { ENDED_BEFORE_START, withdrawnBy } from './ledger-unstarted.ts'
 import { deleteTasks, dropSuspensionContent, nextState } from './ledger-start.ts'
 import { giveBack } from './ledger-release-plan.ts'
@@ -293,7 +293,7 @@ function decideForegroundWithdraw(
   )
   if ('kind' in made) return made
   if ('failure' in made) return reply(made)
-  const effect = { kind: 'unknown', diagnostic: 'withdrawn-execution-still-running' } as const
+  const effect = { kind: 'unknown', diagnostic: STILL_RUNNING } as const
   const settled = settlementWrites(snapshot, command, consumer, terminal, made.ok, mint, effect)
   if ('failure' in settled) return reply(settled)
   const { version, delivery } = settled.ok.version

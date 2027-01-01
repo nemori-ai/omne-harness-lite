@@ -945,12 +945,12 @@ export function toolResultText(
     .join('\n')
 }
 
+const TOLD_BY_THE_TOOL: ReadonlySet<CallStanding> = new Set(['returned', 'failed', 'denied'])
+
 export function toolCallDrawing(part: ToolCallView): readonly DrawingText[] | null {
   if (part.told === true) return []
-  const standing = callStanding(part)
-  if (standing === 'working' || standing === 'background') return null
-  const leftUntold = standing === 'cancelled' || standing === 'no-result'
-  return part.result?.forDrawing ?? (leftUntold ? null : [])
+  if (toolCallState(part) === 'working') return null
+  return part.result?.forDrawing ?? (TOLD_BY_THE_TOOL.has(callStanding(part)) ? [] : null)
 }
 
 type Marker = Extract<Item, { kind: 'marker' }>

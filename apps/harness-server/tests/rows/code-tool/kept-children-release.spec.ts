@@ -27,6 +27,7 @@ import {
   type Entry,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { childrenOf } from './background-support.ts'
 import { digestOf, noisePng } from '../media-access/support.ts'
 import { IMAGE_MODEL, turnOn } from '../models/support.ts'
 
@@ -39,6 +40,10 @@ const SPELLED = `${'./'.repeat(57)}a.txt`
 // What a program reads from a file and gives to a command: neither the model nor the person has seen it.
 const SECRET = 'sk-made-up-4f1c0e6b7a9d'
 
+const SIGN_IN = [
+  'const key = (await Files.read({ path: "service.env" })).text.trim().split("=")[1]',
+  'await Shell.execute({ script: "test -n " + key + " && echo signed in" })',
+].join('\n')
 const PROGRAMS: Readonly<Record<string, string>> = {
   three: [
     `await Files.read({ path: ${COMPUTED}.join("-") })`,
@@ -52,11 +57,9 @@ const PROGRAMS: Readonly<Record<string, string>> = {
     'for (let at = 0; at < 200; at += 1) await Files.read({ path })',
     'return "x".repeat(60000)',
   ].join('\n'),
-  secret: [
-    'const key = (await Files.read({ path: "service.env" })).text.trim().split("=")[1]',
-    'await Shell.execute({ script: "test -n " + key + " && echo signed in" })',
-    'return "signed in"',
-  ].join('\n'),
+  returns: `${SIGN_IN}\nreturn "signed in"`,
+  throws: `${SIGN_IN}\nthrow new Error("gave up")`,
+  hangs: `${SIGN_IN}\nawait Shell.execute({ script: "sleep 120" })`,
 }
 
 /** Runs a program by its label, in the background when told to; keeps every request it was sent. */
@@ -135,6 +138,13 @@ const ended = (tree: ReleaseTree, session: string, runs: number) =>
 async function send(tree: ReleaseTree, session: string, text: string): Promise<void> {
   const sent = await tree.cli(['send-input', '--session', session, '--text', text])
   expect(sent.status, sent.stderr).toBe(0)
+}
+
+async function cancelRun(tree: ReleaseTree, session: string): Promise<void> {
+  const started = (await historyOf(tree, session)).find(({ kind }) => kind === 'run.started')
+  const run = (started?.payload as { run?: string } | undefined)?.run ?? ''
+  const cancelled = await tree.cli(['cancel-run', '--session', session, '--run', run])
+  expect(cancelled.status, cancelled.stderr).toBe(0)
 }
 
 type Block = Readonly<{ id: string; text: string; visibility: unknown }>
@@ -309,47 +319,58 @@ describe('TL-103 the calls of a program, once Tool keeps no record of them', () 
     expect(exit).toBe(0)
   }, 300_000)
 
-  it('TL-105 what a program read from a file and gave to a command is nowhere once the records of its calls are swept', async () => {
-    const seen: Asked[] = []
-    const exit = await onReleaseTree(
-      { script: modelOf(seen), permission: 'bypass-permissions' },
-      async tree => {
-        seed(tree)
-        const session = await tree.startSession('start: secret')
-        expect(toolResults(await ended(tree, session, 1)).join('\n')).toContain('signed in')
-        expect(tablesHolding(tree.storageRoot, SECRET)).not.toEqual([])
-        const [reference = ''] = toolCallReferences(tree.storageRoot, 'Code')
-        await pollUntil(
-          'the record of the call to be swept',
-          () => askChildren(tree, reference),
-          outcome => outcome === 'denied',
-        )
-        const entries = await historyOf(tree, session)
-        expect(keptIn(entries)[0]?.calls).toMatchObject([
-          { tool: 'Files', command: 'read', preview: 'service.env', state: 'completed' },
-          { tool: 'Shell', command: 'execute', preview: null, state: 'completed' },
-        ])
-        expect(JSON.stringify(entries)).not.toContain(SECRET)
-        for (const args of [
-          ['read-history', '--session', session],
-          ['read-history', '--session', session, '--json'],
-          ['read-session-diagnostics', '--session', session, '--json'],
-          ['search', '--exact', SECRET, '--any-visibility', '--json'],
-        ]) {
-          const read = await tree.cli(args)
-          expect(read.status, read.stderr).toBe(0)
-          expect(read.stdout).not.toContain(SECRET)
-        }
-        await pollUntil(
-          'the records of the calls the program made to be swept',
-          async () => tablesHolding(tree.storageRoot, SECRET),
-          tables => tables.length === 0,
-        )
-        expect(seen.filter(asked => asked.carries(SECRET))).toEqual([])
-      },
-    )
-    expect(exit).toBe(0)
-  }, 300_000)
+  it.each(['returns', 'throws', 'hangs'])(
+    'TL-105 what a program that %s read from a file and gave to a command is nowhere once the records are swept',
+    async how => {
+      const seen: Asked[] = []
+      const exit = await onReleaseTree(
+        { script: modelOf(seen), permission: 'bypass-permissions' },
+        async tree => {
+          seed(tree)
+          const session = await tree.startSession(`start: ${how}`)
+          const [reference = ''] = await pollUntil(
+            'the call of Code',
+            async () => toolCallReferences(tree.storageRoot, 'Code'),
+            found => found.length === 1,
+          )
+          if (how === 'hangs') {
+            await pollUntil(
+              'the last command to run',
+              () => childrenOf(tree, reference),
+              children => children[2]?.state === 'running',
+            )
+            await cancelRun(tree, session)
+          }
+          const said = toolResults(await ended(tree, session, 1)).join('\n')
+          expect(said).toContain(how === 'hangs' ? 'cancelled' : 'calls: 2 completed')
+          expect(tablesHolding(tree.storageRoot, SECRET)).not.toEqual([])
+          await pollUntil(
+            'the records of the program and of its calls to be swept',
+            async () => tablesHolding(tree.storageRoot, SECRET),
+            tables => tables.length === 0,
+          )
+          expect(await askChildren(tree, reference)).toBe('denied')
+          const entries = await historyOf(tree, session)
+          expect(keptIn(entries).map(({ calls }) => calls.map(({ preview }) => preview))).toEqual(
+            how === 'hangs' ? [] : [['service.env', null]],
+          )
+          for (const args of [
+            ['read-history', '--session', session],
+            ['read-history', '--session', session, '--json'],
+            ['read-session-diagnostics', '--session', session, '--json'],
+            ['search', '--exact', SECRET, '--any-visibility', '--json'],
+          ]) {
+            const read = await tree.cli(args)
+            expect(read.status, read.stderr).toBe(0)
+            expect(read.stdout).not.toContain(SECRET)
+          }
+          expect(seen.filter(asked => asked.carries(SECRET))).toEqual([])
+        },
+      )
+      expect(exit).toBe(0)
+    },
+    300_000,
+  )
 
   it('the result of a program that made every call it may, with long previews, stands beside what fits of them', async () => {
     const exit = await onReleaseTree(
