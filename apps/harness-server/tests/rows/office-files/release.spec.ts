@@ -184,7 +184,8 @@ describe('Office files on the release tree', () => {
     },
   )
 
-  it(
+  // Only there has the system a way to confine the layout program.
+  it.runIf(process.platform === 'darwin')(
     'the formulas of a workbook are counted into it, and a file is shown as it is laid out',
     { tags: ['slow'], timeout: 480_000 },
     async () => {

@@ -53,7 +53,9 @@ const programs = () =>
 const folders = () =>
   readdirSync(realpathSync(tmpdir())).filter(name => name.startsWith('omne-office'))
 
-describe('the layout program', () => {
+const isConfined = process.platform === 'darwin'
+
+describe.runIf(isConfined)('the layout program', () => {
   it('counts a workbook', async () => {
     const counted = await layoutWith().recalculated(SUM, live())
     if ('none' in counted) throw new Error(counted.said)
@@ -169,7 +171,21 @@ describe('the layout program', () => {
   })
 })
 
-describe('a file between the sums over it and the layout program', () => {
+describe('a computer with no way to confine it', () => {
+  it('has no layout program, and starts nothing', async () => {
+    expect(confined(['node'], [], 'linux')).toBeUndefined()
+    const layout = createLayout(LIMITS, () => undefined)
+    open.push(layout)
+    const answer = layout.recalculated(SUM, live())
+    await expect(answer).resolves.toMatchObject({
+      none: 'unavailable',
+      said: expect.stringContaining('network'),
+    })
+    expect(programs()).toEqual([])
+  })
+})
+
+describe.runIf(isConfined)('a file between the sums over it and the layout program', () => {
   const made: OfficeLayout[] = []
   afterEach(async () => {
     await Promise.all(made.splice(0).map(each => each.close()))
@@ -213,14 +229,14 @@ describe('a file between the sums over it and the layout program', () => {
   })
 })
 
-describe.runIf(process.platform === 'darwin')('the place the layout program runs in', () => {
+describe.runIf(isConfined)('the place the layout program runs in', () => {
   const own = realpathSync(mkdtempSync(join(tmpdir(), 'own-')))
   afterAll(() => rmSync(own, { recursive: true }))
   const tried = (code: string) => {
     const [command, ...args] = confined(
       [process.execPath, '-e', `try{${code};console.log('done')}catch(e){console.log(e.code)}`],
       [own],
-    )
+    )!
     return execFileSync(command, args, { encoding: 'utf8', cwd: own }).trim()
   }
   const fs = "const fs=require('node:fs')"

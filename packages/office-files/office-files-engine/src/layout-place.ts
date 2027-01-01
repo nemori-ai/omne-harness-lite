@@ -35,12 +35,15 @@ export function rulesFor(own: readonly string[]): string {
   ].join('\n')
 }
 
-/** How a program is started so that it reaches neither the network nor the person's files, where the system has a way. */
+type Command = readonly [string, ...string[]]
+
+/** How a program is started so that it reaches neither the network nor the person's files; nothing where the system has no way. */
 export function confined(
-  command: readonly [string, ...string[]],
+  command: Command,
   own: readonly string[],
-): readonly [string, ...string[]] {
-  return process.platform === 'darwin' && existsSync(SANDBOX)
+  system: NodeJS.Platform = process.platform,
+): Command | undefined {
+  return system === 'darwin' && existsSync(SANDBOX)
     ? [SANDBOX, '-p', rulesFor(own), ...command]
-    : command
+    : undefined
 }

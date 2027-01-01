@@ -37,6 +37,10 @@ const WHY: Readonly<Record<string, Unlaid['none']>> = {
   'unsupported-format': 'unreadable',
   timeout: 'too-long',
 }
+const UNCONFINED: Unlaid = {
+  none: 'unavailable',
+  said: 'this system has no way to keep it from the network and from the files of the user',
+}
 const STOPPED: Unlaid = { none: 'stopped', said: 'the call was stopped' }
 const SAID_MOST = 2_000
 const LOOK_MS = 500
@@ -44,8 +48,7 @@ const LOOK_MS = 500
 function killed(child: ChildProcess): void {
   if (child.pid === undefined) return
   try {
-    if (process.platform === 'win32') child.kill('SIGKILL')
-    else process.kill(-child.pid, 'SIGKILL')
+    process.kill(-child.pid, 'SIGKILL')
   } catch {
     child.kill('SIGKILL')
   }
@@ -53,7 +56,6 @@ function killed(child: ChildProcess): void {
 
 const heldBy = (group: number): Promise<number> =>
   new Promise(resolve => {
-    if (process.platform === 'win32') return resolve(0)
     execFile('ps', ['-Ao', 'pgid=,rss='], (error, said) => {
       const held = error === null ? said.split('\n').map(line => line.trim().split(/\s+/u)) : []
       const own = held.filter(([of]) => Number(of) === group)
@@ -61,25 +63,31 @@ const heldBy = (group: number): Promise<number> =>
     })
   })
 
-type Run = Readonly<{ limits: LayoutLimits; signal: AbortSignal; running: Set<ChildProcess> }>
-function asked(job: LayoutJob, { limits, signal, running }: Run): Promise<LayoutAnswer | Unlaid> {
-  const [command, ...args] = confined(
-    [process.execPath, HOST, JSON.stringify(job)],
-    [job.temporary, job.fonts],
-  )
+type Run = Readonly<{
+  limits: LayoutLimits
+  signal: AbortSignal
+  running: Set<ChildProcess>
+  confine: typeof confined
+}>
+function asked(
+  job: LayoutJob,
+  { limits, signal, running, confine }: Run,
+): Promise<LayoutAnswer | Unlaid> {
+  const program = confine([process.execPath, HOST, JSON.stringify(job)], [job.temporary, job.fonts])
+  if (program === undefined) return Promise.resolve(UNCONFINED)
+  const [command, ...args] = program
   const child = spawn(command, args, {
     cwd: job.temporary,
     env: {
       PATH: process.env['PATH'],
       HOME: process.env['HOME'],
-      SystemRoot: process.env['SystemRoot'],
       ELECTRON_RUN_AS_NODE: '1',
       TMPDIR: job.temporary,
       TEMP: job.temporary,
       TMP: job.temporary,
     },
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
-    detached: process.platform !== 'win32',
+    detached: true,
   })
   running.add(child)
   return new Promise(resolve => {
@@ -124,7 +132,7 @@ function asked(job: LayoutJob, { limits, signal, running }: Run): Promise<Layout
 }
 
 /** The layout program, one file in one process of its own: it lends its sums and its pictures, and no file it writes goes to anybody. */
-export function createLayout(limits: LayoutLimits) {
+export function createLayout(limits: LayoutLimits, confine: typeof confined = confined) {
   const running = new Set<ChildProcess>()
   const waiting: (() => void)[] = []
   let taken = 0
@@ -189,7 +197,7 @@ export function createLayout(limits: LayoutLimits) {
         ...(wanted.act === 'draw' && { dpi: limits.dpi, images: limits.images }),
       } as LayoutJob
       await writeFile(job.input, bytes)
-      const answer = await asked(job, { limits, signal, running })
+      const answer = await asked(job, { limits, signal, running, confine })
       if ('none' in answer) return answer
       if ('code' in answer) return { none: WHY[answer.code] ?? 'failed', said: answer.said }
       return await taking(job, answer.done)
