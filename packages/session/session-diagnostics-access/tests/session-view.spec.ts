@@ -1006,6 +1006,18 @@ describe('gaps', () => {
     })
   })
 
+  it.each([
+    ['unknown-call', 'not-recorded'],
+    ['no-account', 'not-recorded'],
+    ['another-reason', 'unavailable'],
+  ])('Tool account of a call it holds no account of, %s -> %s', async (why, reason) => {
+    const entries = [started('e1', 'r1'), bound('e2', 'tool', 't1', 'action')]
+    const none = fail({ kind: 'invalid', field: 'call', reason: why })
+    const page = await project({ entries, ports: { ...toolDouble({}, { t1: none }) } })
+    const [call] = page.runs[0]!.toolCalls
+    expect(call!.account).toEqual({ kind: 'unknown', reason })
+  })
+
   it('turns a throwing source into an unavailable gap without failing the page', async () => {
     const entries = [
       started('e1', 'r1'),
