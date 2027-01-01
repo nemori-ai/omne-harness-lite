@@ -44,9 +44,10 @@ describe('the table of an exchange', () => {
   })
 
   it('makes room for the person whoever has it', () => {
-    const expected = ['taken + void + keep', 'stays', 'taken + void + keep', 'taken + void + keep']
-    expect(row({ kind: 'person-speaks' })).toEqual(expected)
-    expect(row({ kind: 'take-over' })).toEqual(expected)
+    const over = 'taken + void + keep'
+    expect(row({ kind: 'take-over' })).toEqual([over, 'stays', over, over])
+    // What they go on saying is kept for whoever gets it back.
+    expect(row({ kind: 'person-speaks' })).toEqual([over, 'stays + keep', over, over])
   })
 
   it('goes back to the assistant only while something covers it and its cause to stop is gone', () => {
@@ -203,7 +204,7 @@ describe('where a word goes', () => {
     expect(goes({ exchange: over, brief: true }, unaddressed)).toBe('exchange: stays, drop')
     const self = { speaker: 'self', exchange: of('taken'), brief: true } as const
     expect(goes(self)).toBe('exchange: to, drop')
-    expect(goes(self, { place: PRIVATE })).toBe('exchange: stays, drop')
+    expect(goes(self, { place: PRIVATE })).toBe('exchange: stays, keep')
     expect(goes({ late: true, exchange: of('talking') }, unaddressed)).toBe('tell: late')
     expect(goes({ late: true, exchange: of('over') }, unaddressed)).toBe('ignore: not-ours')
     expect(goes({ late: true, exchange: of('over', { home: null }) })).toBe('tell: late')

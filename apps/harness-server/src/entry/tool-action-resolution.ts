@@ -12,6 +12,7 @@ import {
   type ToolActionResolution,
   type ToolAvailability,
   type ToolCallLabel,
+  type ToolGate,
   type ToolReleaseDetails,
 } from '@omne-harness/tool-contract'
 import { forwardIntentOfCall, type ArgumentsCheck } from '@omne-harness/tool-host-local'
@@ -41,8 +42,7 @@ export type ActionResolution = Readonly<{
   resolve(input: Input): ReturnType<ToolActionResolution<unknown>['resolve']>
 }>
 
-// A release card's label, from the very definition admission judged; never the model's intent.
-// The detail is what the implementer says this call would do, asked once with the same arguments.
+// A release card's label, from the very definition admission judged, never the model's intent; the detail is what the implementer says this call would do, asked once with the same arguments.
 export type ToolCallLabeling = Readonly<{
   label(
     input: Omit<Input, 'name'> & Readonly<{ definition: Adoption }>,
@@ -163,7 +163,8 @@ export function createToolCallLabeling(
   }
 }
 
-type Definition = Extract<ToolAvailability, { kind: 'available' }>['definition']
+type Available = Extract<ToolAvailability, { kind: 'available' }>
+type Definition = Available['definition']
 
 export function landsOnTarget(definition: Definition, command: string | null): { target?: true } {
   const declared =
@@ -228,7 +229,15 @@ async function isMalformed(
 
 type Standing = Exclude<CommandStanding, 'nowhere'>
 
-const partsOf = ({ gate, under }: Standing) => ({ gate, ...(under === undefined ? {} : { under }) })
+/** That a card may be answered outside counts only where the tool came with the deployment. */
+function saidBy({ layer }: Pick<Available, 'layer'>, gate: ToolGate): ToolGate {
+  const { outside, ...rest } = gate
+  return outside === undefined || layer.kind === 'official' ? gate : rest
+}
+const partsOf = ({ gate, under }: Standing, tool: Pick<Available, 'layer'>) => ({
+  gate: gate.kind === 'gate' ? { ...gate, gate: saidBy(tool, gate.gate) } : gate,
+  ...(under === undefined ? {} : { under: saidBy(tool, under) }),
+})
 
 const landsOf = (
   { definition, command }: StandingCall,
@@ -266,7 +275,10 @@ export function createToolActionResolution(ports: ResolutionPorts): ActionResolu
       const capability = released
         ? undefined
         : ports.sourced?.().entry(input, input.name)?.capability
-      const judgedBy = { ...partsOf(own), ...(capability === undefined ? {} : { capability }) }
+      const judgedBy = {
+        ...partsOf(own, availability),
+        ...(capability === undefined ? {} : { capability }),
+      }
       if (await isMalformed(ports, input, availability, command, effectiveArguments))
         return succeed({
           kind: 'argument-error',
@@ -327,7 +339,7 @@ async function carriedAction(
     definition: target.adoption,
     command: intent.command,
     effectiveArguments: resolved.ok.effective,
-    ...partsOf(standing),
+    ...partsOf(standing, resolved.ok.availability),
   }
   if (
     await isMalformed(ports, input, resolved.ok.availability, intent.command, resolved.ok.effective)

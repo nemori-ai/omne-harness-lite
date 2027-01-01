@@ -13,6 +13,7 @@ import {
   RevisionSchema,
   WaitRefSchema,
 } from './values.ts'
+import { AnsweredFromSchema } from './outside.ts'
 import { decodeCommand, type CommandDecodeFailure } from './decode-command.ts'
 export type { CommandDecodeFailure } from './decode-command.ts'
 
@@ -38,6 +39,7 @@ export const SubmitReplySchema = z
     cardRef: CardRefSchema,
     expectedRevision: RevisionSchema,
     reply: ReplySchema,
+    from: AnsweredFromSchema.optional(),
   })
   .readonly()
 export const InvalidateWaitSchema = z

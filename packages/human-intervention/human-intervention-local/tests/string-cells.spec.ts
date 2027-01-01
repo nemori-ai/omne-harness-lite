@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { MigrationPort } from '@omne-harness/sql-contract/worker'
 import askedAt from '../src/request-asked-at.ts'
 import formReply from '../src/request-form-reply.ts'
+import fromPlatform from '../src/request-from-platform.ts'
 import requestTables from '../src/request-tables.ts'
 import { RequestRecordSchema } from '../src/request-schema.ts'
 import { insertRequest } from '../src/request-store.ts'
@@ -42,7 +43,7 @@ it.each(['unanswered', 'pending', 'accepted', 'superseded', 'invalidated'])(
       },
     }
     try {
-      for (const migration of [requestTables, askedAt, formReply]) migration.up(port)
+      for (const migration of [requestTables, askedAt, formReply, fromPlatform]) migration.up(port)
       const tenantRef = 'tenant\0scope',
         actor = 'actor\0reader'
       db.prepare('INSERT INTO hi_request_versions_v2(tenant_ref,revision) VALUES (?,?)').run(

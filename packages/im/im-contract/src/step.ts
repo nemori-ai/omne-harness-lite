@@ -40,7 +40,6 @@ const stays = (along: Partial<Along> = {}): Step => ({
 })
 const barred = (why: Barred): Step => ({ kind: 'barred', why })
 
-/** Words that did not reach the session that answers. */
 export const hasWaiting = ({ heard, given, noted }: Exchange): boolean => noted || given < heard
 const isOwed = (now: Exchange): boolean => hasWaiting(now) || now.answered < now.heard
 
@@ -108,6 +107,8 @@ export function stepOf(now: Exchange, event: ExchangeEvent): Step {
     case 'colleague':
       return colleague(now, event)
     case 'person-speaks':
+      // What they say there themselves is kept too: whoever gets it back has to know it.
+      return now.state === 'taken' ? stays({ word: 'keep' }) : takeOver(now)
     case 'take-over':
       return takeOver(now)
     case 'hand-back':

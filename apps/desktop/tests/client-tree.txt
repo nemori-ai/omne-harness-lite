@@ -52,6 +52,8 @@ system
           human-intervention-ui#1  [effective]
         identity.account-preferences
           identity-ui#1  [effective]
+        identity.bound-accounts
+          identity-ui#1  [effective]
         live.call-face
           live-ui#1  [effective]
         long-run.standing
@@ -968,6 +970,8 @@ system
     identity
       identity.account-preferences  [one, closed: grants-itself]
         identity-ui#1  [effective]
+      identity.bound-accounts  [one, closed: grants-itself]
+        identity-ui#1  [effective]
     live
       live.call-face  [one, closed: grants-itself]
         live-ui#1  [effective]
@@ -1350,6 +1354,8 @@ system
         im.exchange
           im-ui#1  [effective]
         im.exchanges
+          im-ui#1  [effective]
+        im.own-account
           im-ui#1  [effective]
         im.page
           im-ui#1  [effective]

@@ -101,6 +101,7 @@ const CLOSED = {
   'assets.governance': 'grants-itself',
   'human-intervention.sessions-waiting': 'grants-itself',
   'identity.account-preferences': 'grants-itself',
+  'identity.bound-accounts': 'grants-itself',
   'file-view.viewer': 'grants-itself',
   'live.call-face': 'grants-itself',
   'media.file-sources': 'grants-itself',

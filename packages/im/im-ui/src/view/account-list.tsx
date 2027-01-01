@@ -8,15 +8,18 @@ import {
   StateWord,
 } from '@omne-harness/ui-kit'
 import type { JSX } from 'react'
+import type { Bindings } from '../model/bindings.ts'
 import type { ImState } from '../model/im-driver.ts'
 import { COLLIDES, faultText, standingOf } from '../model/words.ts'
 import { imAccount } from '../parts.ts'
+import { OwnAccount } from './own-account.tsx'
 
 export type AccountListProps = Readonly<{
   state: ImState
   onConnect: (platform: string) => void
   /** Opens the page where the person fills in what an account needs. */
   onFill: ((account: string) => void) | undefined
+  bindings: Bindings | undefined
 }>
 
 function Steps({
@@ -46,8 +49,9 @@ function Account({
   account,
   platform,
   onFill,
+  bindings,
 }: Readonly<{ account: ImAccountView; platform: ImPlatformView | undefined }> &
-  Pick<AccountListProps, 'onFill'>): JSX.Element {
+  Pick<AccountListProps, 'onFill' | 'bindings'>): JSX.Element {
   const lines =
     account.state === 'collides'
       ? [COLLIDES]
@@ -74,12 +78,15 @@ function Account({
         </ul>
       )}
       {account.state === 'fault' ? <Steps platform={platform} /> : null}
+      {bindings === undefined || account.boundAs === undefined ? null : (
+        <OwnAccount bindings={bindings} boundAs={account.boundAs} assistant={account.name} />
+      )}
     </div>
   )
 }
 
 /** Every account there is, then every platform that has none yet. */
-export function AccountList({ state, onConnect, onFill }: AccountListProps): JSX.Element {
+export function AccountList({ state, onConnect, onFill, bindings }: AccountListProps): JSX.Element {
   const { accounts, platforms, connecting } = state
   const free = platforms.filter(
     ({ platform }) => !accounts.some(account => account.platform === platform),
@@ -92,6 +99,7 @@ export function AccountList({ state, onConnect, onFill }: AccountListProps): JSX
           account={account}
           platform={platforms.find(({ platform }) => platform === account.platform)}
           onFill={onFill}
+          bindings={bindings}
         />
       ))}
       {free.map(({ platform, title }) => (

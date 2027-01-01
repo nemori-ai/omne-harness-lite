@@ -397,7 +397,9 @@ describe('the application', () => {
     expect(link.searchParams.get('new_app')).toBe('1')
     const manifest = JSON.parse(link.searchParams.get('manifest_json') ?? '') as unknown
     expect(manifest).toEqual(JSON.parse(JSON.stringify(slackManifest('王宁的助理'))))
-    expect(manifest).toMatchObject({ settings: { socket_mode_enabled: true } })
+    expect(manifest).toMatchObject({
+      settings: { socket_mode_enabled: true, interactivity: { is_enabled: true } },
+    })
     expect(JSON.stringify(manifest)).not.toContain('request_url')
   })
 })

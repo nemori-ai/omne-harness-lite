@@ -3,6 +3,7 @@ import type { Exchange } from './exchange.ts'
 /** `waiting`: the platform said it was too soon, so it was never given. `unsure`: nobody could tell to the end, and the person was told. */
 export type SendState = 'sending' | 'waiting' | 'sent' | 'refused' | 'unknown' | 'unsure'
 
+export const UNREACHABLE = 'unreachable'
 export type Landed = Readonly<{ id: string; place: string; topic: string | null }>
 /** What a platform answers of one message. `too-soon` says that this one did not go. */
 export type SendAnswer =
