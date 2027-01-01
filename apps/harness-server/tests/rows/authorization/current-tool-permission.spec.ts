@@ -200,7 +200,7 @@ function world(target?: string) {
     source: () => ({
       readCurrent: async () => {
         reads++
-        return { request, reading, authorizations, consumer }
+        return { request, reading, authorizations, consumer, acting }
       },
     }),
   }
@@ -222,6 +222,10 @@ function world(target?: string) {
 }
 
 type World = ReturnType<typeof world>
+const acting = {
+  adoption: { owner: 'assets', name: 'packer', revision: '1', digest: 'sha256:1' },
+  definition: { name: 'packer' },
+}
 const consumer = { owner: '@omne-harness/agent', work: 'execution', position: 'action' }
 function onceFor(w: World, overrides: Partial<NonNullable<SessionAuthorizations['once']>> = {}) {
   return {

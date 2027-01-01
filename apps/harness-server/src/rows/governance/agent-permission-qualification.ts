@@ -133,7 +133,7 @@ async function qualifiedBy(
   if (bound === undefined) return unavailable()
   const access = { principal: action.principal, tenant: action.tenant }
   const gate = { scope: permission.scope, definition: released.interpretation.definition }
-  const constraint = await readAgentPermissionConstraint({
+  const { constraint, acting } = await readAgentPermissionConstraint({
     adoptions: input.adoptions,
     resolution: { ...access, adoption: agentDefinition },
     ...gate,
@@ -149,6 +149,7 @@ async function qualifiedBy(
       consumer: bound.consumer,
       authorizations: bound.authorizations,
       constraints: [constraint, ...above],
+      ...(acting === undefined ? {} : { acting }),
     },
   }
 }

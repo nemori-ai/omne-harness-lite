@@ -39,22 +39,33 @@ function boundBy(
   }
 }
 
+/** The definition an action runs by, as far as the judging of it goes. */
+export type ActingDefinition = Readonly<{
+  adoption: Adoption
+  definition: Pick<AgentDefinition, 'name' | 'letThrough'>
+}>
+
 export async function readAgentPermissionConstraint<P>(
   input: Gate &
     Readonly<{
       adoptions: Pick<AgentAdoptions<P>, 'resolve'>
       resolution: Parameters<AgentAdoptions<P>['resolve']>[0]
     }>,
-): Promise<PermissionConstraint> {
+): Promise<Readonly<{ constraint: PermissionConstraint; acting?: ActingDefinition }>> {
   const adoption = structuredClone(input.resolution.adoption)
   const gate = structuredClone({ scope: input.scope, definition: input.definition })
   const sourceRef = canonicalDigest({ owner: OWN_CONSTRAINT, adoption })
-  const unavailable = { id: OWN_CONSTRAINT, kind: 'unavailable', sourceRef } as const
+  const unavailable = {
+    constraint: { id: OWN_CONSTRAINT, kind: 'unavailable', sourceRef },
+  } as const
   try {
     const resolved = await input.adoptions.resolve({ ...input.resolution, adoption })
-    return 'failure' in resolved
-      ? unavailable
-      : boundBy(OWN_CONSTRAINT, adoption, resolved.ok.definition, gate)
+    if ('failure' in resolved) return unavailable
+    const { definition } = resolved.ok
+    return {
+      constraint: boundBy(OWN_CONSTRAINT, adoption, definition, gate),
+      acting: { adoption, definition },
+    }
   } catch {
     return unavailable
   }

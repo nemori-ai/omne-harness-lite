@@ -41,8 +41,11 @@ describe('exact adopted Agent definition permission constraint', () => {
         definition: fixture.released.definition,
       }),
     )
-    expect(value).toMatchObject({ kind: 'available', effect: { kind: 'bound', allowedSet: [] } })
-    expect(evaluate(value)).toMatchObject({ kind: 'denied', reason: 'empty-bound' })
+    expect(value.constraint).toMatchObject({
+      kind: 'available',
+      effect: { kind: 'bound', allowedSet: [] },
+    })
+    expect(evaluate(value.constraint)).toMatchObject({ kind: 'denied', reason: 'empty-bound' })
   })
   it.each([
     { label: 'no author restriction', bounds: undefined },
@@ -60,13 +63,13 @@ describe('exact adopted Agent definition permission constraint', () => {
         definition: fixture.released.definition,
       }),
     )
-    expect(value).toMatchObject({
+    expect(value.constraint).toMatchObject({
       kind: 'available',
       effect: { allowedSet: ['blocked', 'review', 'trusted'] },
     })
-    expect(evaluate(value)).toMatchObject({ kind: 'effective', value: 'trusted' })
+    expect(evaluate(value.constraint)).toMatchObject({ kind: 'effective', value: 'trusted' })
     fixture.current.evaluation.requiredConstraintIds = ['agent-definition']
-    fixture.current.evaluation.constraints = [value]
+    fixture.current.evaluation.constraints = [value.constraint]
     fixture.pick('blocked')
     expect(evaluatePermission(fixture.current.evaluation)).toMatchObject({ kind: 'denied' })
   })
@@ -81,8 +84,8 @@ describe('exact adopted Agent definition permission constraint', () => {
         definition: fixture.released.definition,
       }),
     )
-    expect(value.kind).toBe('unavailable')
-    expect(evaluate(value)).toMatchObject({ kind: 'unavailable' })
+    expect(value.constraint.kind).toBe('unavailable')
+    expect(evaluate(value.constraint)).toMatchObject({ kind: 'unavailable' })
   })
 
   it('does not discard an unsupported author value to turn the bound into no restriction', async () => {
@@ -97,8 +100,8 @@ describe('exact adopted Agent definition permission constraint', () => {
           definition: fixture.released.definition,
         }),
     )
-    expect(value.kind).toBe('unavailable')
-    expect(evaluate(value)).toMatchObject({ kind: 'unavailable' })
+    expect(value.constraint.kind).toBe('unavailable')
+    expect(evaluate(value.constraint)).toMatchObject({ kind: 'unavailable' })
   })
 
   it('converts a failed owner read to unavailable without publishing its exception', async () => {
@@ -113,7 +116,7 @@ describe('exact adopted Agent definition permission constraint', () => {
       scope: fixture.action.request.scope,
       definition: fixture.released.definition,
     })
-    expect(value.kind).toBe('unavailable')
+    expect(value.constraint.kind).toBe('unavailable')
     expect(JSON.stringify(value)).not.toContain('private-source-detail')
   })
 })

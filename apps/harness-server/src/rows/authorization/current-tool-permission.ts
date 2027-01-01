@@ -43,7 +43,7 @@ import type {
   DeclarationState,
   PermissionDeclaration,
 } from '../../entry/permission-declarations.ts'
-import { OWN_CONSTRAINT } from '../governance/agent-permission-bound.ts'
+import { OWN_CONSTRAINT, type ActingDefinition } from '../governance/agent-permission-bound.ts'
 import { interpretPermission } from '../governance/permission-interpreter.ts'
 import { sameAdoption } from '../../entry/tool-release-manifest.ts'
 import {
@@ -119,6 +119,7 @@ export type CurrentPermissionRead = Readonly<{
   reading: unknown
   authorizations?: SessionAuthorizations | null
   consumer?: AuthorizationConsumer | null
+  acting?: ActingDefinition
 }>
 export type CurrentPermissionSource = Readonly<{
   readCurrent(context: ToolPermissionContext): Promise<CurrentPermissionRead>
@@ -131,6 +132,7 @@ export type DispatcherGrant = (
   check: ToolPermissionCheck['check'],
 ) => Promise<GrantRef | null>
 export type LetThroughRead = (
+  acting: ActingDefinition,
   input: ToolPermissionAction,
   request: PermissionBasisRequest,
   check: ToolPermissionCheck['check'],
@@ -549,7 +551,11 @@ export function createCurrentToolPermission(ports: ToolPermissionPorts): ToolPer
         const request = parsed.data
         const own = interpretReading(captured, request, interpretation, read, inquiry)
         if (!wantsAPerson(own) || captured.gate.ceiling === 'ask') return own
-        const through = await ports.letThrough(captured, request, permission.check)
+        const { acting } = read
+        const through =
+          acting === undefined
+            ? null
+            : await ports.letThrough(acting, captured, request, permission.check)
         if (through === 'unavailable')
           return unavailable('What the person let this agent do unasked could not be read now.')
         const opened = openedBy(read, through)

@@ -41,10 +41,6 @@ function world({
 }: Given) {
   const asked: string[] = []
   const ports = {
-    running: async () => ({
-      adoption: { owner: 'assets', name: 'packer', revision, digest: 'sha256:1' },
-      definition: { name: 'packer', letThrough },
-    }),
     async switchOf(_tenant: unknown, name: string, item: string) {
       asked.push(`${name}:${item}`)
       return switched
@@ -59,7 +55,9 @@ function world({
     asked.push(`${String(input.principal)} asks as ${input.origin.kind}`)
     return above ?? { kind: 'ask', evidence: {} as never }
   }
-  return { asked, read: () => createLetThrough(ports)(action, request, check) }
+  const adoption = { owner: 'assets', name: 'packer', revision, digest: 'sha256:1' }
+  const acting = { adoption, definition: { name: 'packer', letThrough } }
+  return { asked, read: () => createLetThrough(ports)(acting, action, request, check) }
 }
 const allowed = (by: string) =>
   ({ kind: 'allow', evidence: {}, release: { by, grant: { via: 'verdict' } } }) as never

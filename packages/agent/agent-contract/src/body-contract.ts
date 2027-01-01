@@ -178,6 +178,10 @@ const list = <T>(item: T) => ({ kind: 'array', item }) as const
 const named = (name: string, says: string) => ({ kind: 'opaque', name, says }) as const
 
 /** What one definition looks like, as the person who writes it sees it: the author reads this, and a misfit names the field. */
+const GATED = '<category>.<name> of what it uses, such as tool.Files'
+const GATE =
+  '<category>.<gate>, such as tool.write; OmneExtensions settings of that one lists its gates'
+
 const bodyShape: Shape = {
   kind: 'object',
   says: 'one agent definition',
@@ -230,9 +234,9 @@ const bodyShape: Shape = {
       shape: list({
         kind: 'object',
         fields: {
-          capabilityId: { shape: text },
-          enforcementKey: { shape: text },
-          allowedSet: { shape: list(text) },
+          capabilityId: { shape: text, says: GATED },
+          enforcementKey: { shape: text, says: GATE },
+          allowedSet: { shape: list(text), says: 'of deny, ask and auto, the ones it may reach' },
         },
       }),
     },
@@ -242,9 +246,13 @@ const bodyShape: Shape = {
       shape: list({
         kind: 'object',
         fields: {
-          capabilityId: { shape: text },
-          enforcementKey: { shape: text },
-          target: { shape: text, optional: true },
+          capabilityId: { shape: text, says: GATED },
+          enforcementKey: { shape: text, says: GATE },
+          target: {
+            shape: text,
+            optional: true,
+            says: 'for a gate that goes by target, the one meant, as the card of that action names it',
+          },
         },
       }),
     },

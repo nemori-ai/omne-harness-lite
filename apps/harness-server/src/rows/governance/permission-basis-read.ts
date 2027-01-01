@@ -35,6 +35,7 @@ import {
 } from './permission-basis.ts'
 import { capturedInquirySchema } from './permission-inquiry.ts'
 import { declaredPermissionBasis } from './declared-permission-basis.ts'
+import type { ActingDefinition } from './agent-permission-bound.ts'
 import type { QualifiedOrigin } from './permission-qualification.ts'
 import {
   createPermissionReadMapping,
@@ -74,6 +75,7 @@ export type CurrentPermissionRead = Readonly<{
   reading: PermissionBasisReading
   authorizations: SessionAuthorizations | null
   consumer: AuthorizationConsumer | null
+  acting?: ActingDefinition
 }>
 
 const unavailable = (sourceRef = 'harness.permission-basis'): PermissionBasisReading => ({
@@ -299,6 +301,7 @@ export function createPermissionBasisRead(options: PermissionBasisReadOptions) {
       reading: current,
       authorizations: origin.authorizations,
       consumer: origin.consumer,
+      ...(origin.acting === undefined ? {} : { acting: origin.acting }),
     }
   }
 
