@@ -6,7 +6,7 @@ export type Difference = Readonly<{
 }>
 export type Notice = Readonly<{
   /** `not-calculated`: formulas without a value. `maybe-old`: what they take from changed, they did not. `by-itself`: a value changed and nothing it takes from did. */
-  what: 'not-calculated' | 'maybe-old' | 'by-itself' | 'signature-lost'
+  what: 'not-calculated' | 'maybe-old' | 'by-itself' | 'signature-lost' | 'broken-before'
   at: readonly string[]
 }>
 export type Comparison = Readonly<{

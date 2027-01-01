@@ -1,0 +1,117 @@
+const STEPS_MOST = 1_500
+type Pair = readonly [before: number, after: number]
+
+/** The longest run of pairs that are the same in two lists, found by the fewest steps; undefined when that is too many. */
+function pairsOf(one: readonly string[], other: readonly string[]): readonly Pair[] | undefined {
+  const [n, m] = [one.length, other.length]
+  const best = new Map<number, number>([[1, 0]])
+  const trail: Map<number, number>[] = []
+  for (let steps = 0; steps <= Math.min(n + m, STEPS_MOST); steps += 1) {
+    trail.push(new Map(best))
+    for (let k = -steps; k <= steps; k += 2) {
+      const isDown =
+        k === -steps || (k !== steps && (best.get(k - 1) ?? -1) < (best.get(k + 1) ?? -1))
+      let x = isDown ? (best.get(k + 1) ?? 0) : (best.get(k - 1) ?? 0) + 1
+      while (x < n && x - k < m && one[x] === other[x - k]) x += 1
+      best.set(k, x)
+      if (x >= n && x - k >= m) return walkedBack(trail, n, m)
+    }
+  }
+  return undefined
+}
+
+function walkedBack(
+  trail: readonly ReadonlyMap<number, number>[],
+  n: number,
+  m: number,
+): readonly Pair[] {
+  const pairs: Pair[] = []
+  let [x, y] = [n, m]
+  for (let steps = trail.length - 1; steps >= 0; steps -= 1) {
+    const best = trail[steps]!
+    const k = x - y
+    const isDown =
+      k === -steps || (k !== steps && (best.get(k - 1) ?? -1) < (best.get(k + 1) ?? -1))
+    const before = isDown ? k + 1 : k - 1
+    const fromX = best.get(before) ?? 0
+    const fromY = fromX - before
+    while (x > fromX && y > fromY && x > 0 && y > 0) {
+      x -= 1
+      y -= 1
+      pairs.push([x, y])
+    }
+    ;[x, y] = [fromX, fromY]
+  }
+  return pairs.reverse()
+}
+
+/** Between two that are known, what was there before stands at the beginning, the end, or some of each. */
+function settled(
+  one: readonly string[],
+  other: readonly string[],
+  known: readonly Pair[],
+): readonly (number | undefined)[] {
+  const to: (number | undefined)[] = Array.from({ length: one.length })
+  let [lastX, lastY] = [-1, -1]
+  for (const [x, y] of [...known, [one.length, other.length] as const]) {
+    const [before, after] = [x - lastX - 1, y - lastY - 1]
+    const both = Math.min(before, after)
+    const scoreOf = (head: number) => {
+      let score = 0
+      for (let at = 0; at < both; at += 1) {
+        const isHead = at < head
+        const was = one[isHead ? lastX + 1 + at : x - both + at]!
+        const is = other[isHead ? lastY + 1 + at : y - both + at]!
+        if (was === is) score += 2
+        else if (was !== '' && is !== '')
+          score += was.split('\n').some(each => is.includes(each)) ? 1 : 0
+      }
+      return score
+    }
+    let head = both
+    for (let at = both; at >= 0 && before !== after; at -= 1)
+      if (scoreOf(at) > scoreOf(head)) head = at
+    for (let at = 0; at < both; at += 1) {
+      const isHead = at < head
+      to[isHead ? lastX + 1 + at : x - both + at] = isHead ? lastY + 1 + at : y - both + at
+    }
+    if (x < one.length) to[x] = y
+    ;[lastX, lastY] = [x, y]
+  }
+  return to
+}
+
+/** For each of a list which it became in the other, or undefined when it is gone; undefined altogether when too much is another. */
+export function pairedUp(
+  one: readonly string[],
+  other: readonly string[],
+): readonly (number | undefined)[] | undefined {
+  const known = pairsOf(one, other)
+  return known === undefined ? undefined : settled(one, other, known)
+}
+
+/** The same told apart twice: first by all that is said of each, and where that finds none, by what matters most. */
+export function pairedClosely(
+  one: readonly Readonly<{ all: string; main: string }>[],
+  other: readonly Readonly<{ all: string; main: string }>[],
+): readonly (number | undefined)[] {
+  const known =
+    pairsOf(
+      one.map(({ all }) => all),
+      other.map(({ all }) => all),
+    ) ?? []
+  const to: (number | undefined)[] = Array.from({ length: one.length })
+  let [lastX, lastY] = [0, 0]
+  for (const [x, y] of [...known, [one.length, other.length] as const]) {
+    const [was, is] = [one.slice(lastX, x), other.slice(lastY, y)].map(all =>
+      all.map(({ main }) => main),
+    ) as [string[], string[]]
+    const near = pairedUp(was, is) ?? was.map((_, at) => (at < is.length ? at : undefined))
+    near.forEach(
+      (each, at) => void (to[lastX + at] = each === undefined ? undefined : lastY + each),
+    )
+    if (x < one.length) to[x] = y
+    ;[lastX, lastY] = [x + 1, y + 1]
+  }
+  return to
+}

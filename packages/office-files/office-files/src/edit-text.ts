@@ -3,8 +3,8 @@ import { isXmlText, xmlWritten, type Splice } from './splice.ts'
 /** A piece of a text as one tag holds it. `GAP` stands for what is no text: a tab, a break, a note. */
 export type Piece = Readonly<{ text: string; start: number; end: number }>
 export const GAP: Piece = { text: '\uFFFC', start: -1, end: -1 }
-/** Told of every paragraph: in which part it stands, at which place, and of which pieces it is made. */
-export type Traced = (path: string, at: string, pieces: readonly Piece[]) => void
+/** Told of every paragraph: in which part it stands and where it begins there, at which place, and of which pieces it is made. */
+export type Traced = (path: string, at: string, pieces: readonly Piece[], start: number) => void
 
 export type TextEdit = Readonly<{ at: string; from: string; to: string }>
 export type TextRefusal = 'not-found' | 'more-than-once' | 'twice' | 'not-writable'
@@ -33,7 +33,7 @@ export function textEdits() {
   }
 
   return {
-    traced: ((path, at, pieces) => {
+    traced: ((path, at, pieces, _start) => {
       if (pieces.length > 0) paragraphs.set(at, [...(paragraphs.get(at) ?? []), { path, pieces }])
     }) satisfies Traced,
     /** The new text stands in the piece where the old one began, and looks as that piece does. */

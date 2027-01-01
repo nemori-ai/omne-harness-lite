@@ -46,6 +46,7 @@ function placesOf(start: string) {
   const under = (what: string) => (heading === '' ? what : `${heading} › ${what}`)
   return {
     under,
+    here: () => heading,
     enter(title: string): string {
       const times = (met.get(title) ?? 0) + 1
       met.set(title, times)
@@ -70,6 +71,7 @@ type Table = {
 type Paragraph = {
   text: string
   pieces: Piece[]
+  start: number
   style: ParagraphStyle
   isHeading: boolean | undefined
   list: string | undefined
@@ -113,7 +115,7 @@ class Story {
   private readonly boxes: string[] = []
   private isHidden = false
   private raised = ''
-  private readonly traced: (at: string, pieces: readonly Piece[]) => void
+  private readonly traced: (at: string, pieces: readonly Piece[], start: number) => void
 
   constructor(document: Document, start: string, traced: Story['traced']) {
     this.document = document
@@ -157,8 +159,7 @@ class Story {
     }
   }
 
-  private add(at: string, text: string, pieces: readonly Piece[] = []): void {
-    this.traced(at, pieces)
+  private add(at: string, text: string): void {
     this.sections.at(-1)!.lines.push(this.document.kept({ at, text }))
   }
 
@@ -185,8 +186,9 @@ class Story {
     return {
       footnote: note('脚注'),
       endnote: note('尾注'),
-      p: () =>
+      p: tag =>
         void this.open.push({
+          start: tag.start,
           text: '',
           pieces: [],
           style: styleOf(''),
@@ -305,23 +307,28 @@ class Story {
     const isOwn = this.open.length === 0 && table === undefined
     const isHeading = this.isBody && (paragraph.isHeading ?? paragraph.style.isHeading)
     const place = isOwn && !isHeading ? this.places.paragraph() : undefined
+    const at = this.placeOf(text, place, isHeading)
+    if (at !== undefined) this.traced(at, paragraph.pieces, paragraph.start)
     if (text === '') return
     const said = this.numbered(text, paragraph)
-    const { pieces } = paragraph
-    if (place !== undefined) this.add(place, said, pieces)
-    else if (this.open.length > 0)
-      this.add(this.boxes.at(-1) ?? this.places.numbered('文本框'), said, pieces)
-    else if (table !== undefined) {
-      table.said.push(said)
-      this.traced(`${table.at}!${columnLetters(table.column)}${String(table.row)}`, pieces)
-    } else this.enter(text, said, pieces)
+    if (table !== undefined && this.open.length === 0) table.said.push(said)
+    else if (isOwn && isHeading) {
+      this.sections.push({ at: at!, lines: [] })
+      this.add(at!, `heading: ${said}`)
+    } else this.add(at!, said)
   }
 
-  private enter(title: string, said: string, pieces: readonly Piece[]): void {
-    const isLong = title.length > HEADING_MOST
-    const at = this.places.enter(isLong ? `${title.slice(0, HEADING_MOST)}…` : title)
-    this.sections.push({ at, lines: [] })
-    this.add(at, `heading: ${said}`, pieces)
+  private placeOf(text: string, place: string | undefined, isHeading: boolean): string | undefined {
+    if (place !== undefined) return place
+    const table = this.tables.at(-1)
+    if (this.open.length > 0) {
+      const box = this.boxes.at(-1)
+      return box ?? (text === '' ? undefined : this.places.numbered('文本框'))
+    }
+    if (table !== undefined) return `${table.at}!${columnLetters(table.column)}${String(table.row)}`
+    if (!isHeading || text === '') return this.places.here()
+    const isLong = text.length > HEADING_MOST
+    return this.places.enter(isLong ? `${text.slice(0, HEADING_MOST)}…` : text)
   }
 
   private endCell(table: Table | undefined): void {
@@ -372,7 +379,7 @@ export function readWord(pack: OfficePackage, room: number, traced: Traced = () 
     unread,
   }
   const told = (path: string, start: string): readonly Section[] => {
-    const story = new Story(document, start, (at, pieces) => traced(path, at, pieces))
+    const story = new Story(document, start, (at, pieces, from) => traced(path, at, pieces, from))
     readTags(pack.text(path) ?? NOTHING, story.reader())
     return story.sections
   }

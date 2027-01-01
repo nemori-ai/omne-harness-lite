@@ -17,6 +17,7 @@ type Shape = {
   described: string
   paragraphs: string[]
   pieces: (readonly Piece[])[]
+  start: number
   isPageNumber: boolean
 }
 type Table = { row: number; column: number; cells: { column: number; text: string }[] }
@@ -25,7 +26,7 @@ type Told = Readonly<{
   chartOf(id: string): string | undefined
   kept(line: Line): Line
   unread: ReturnType<typeof unreadCounts>
-  traced(at: string, pieces: readonly Piece[]): void
+  traced(at: string, pieces: readonly Piece[], start: number): void
 }>
 
 const NOTHING = '<none/>'
@@ -93,12 +94,13 @@ class Drawing {
   }
 
   private shapeTags(): TagReader['opened'] {
-    const begin = () =>
+    const begin = (tag: Tag) =>
       void this.shapes.push({
         at: '',
         described: '',
         paragraphs: [],
         pieces: [],
+        start: tag.start,
         isPageNumber: false,
       })
     return {
@@ -110,6 +112,7 @@ class Drawing {
         const shape = this.shapes.at(-1)
         if (shape === undefined || shape.at !== '') return
         shape.at = this.placeOf(oneLine(attributeOf(tag, 'name') ?? ''))
+        this.told.traced(shape.at, [], shape.start)
         shape.described = oneLine(attributeOf(tag, 'descr') ?? '')
       },
       ph: tag => {
@@ -163,7 +166,7 @@ class Drawing {
     if (shape === undefined || table === undefined || shape.paragraphs.length === 0) return
     table.cells.push({ column: table.column, text: shape.paragraphs.splice(0).join(' / ') })
     const at = `${shape.at}!${columnLetters(table.column)}${String(table.row)}`
-    for (const pieces of shape.pieces.splice(0)) this.told.traced(at, pieces)
+    for (const pieces of shape.pieces.splice(0)) this.told.traced(at, pieces, shape.start)
   }
 
   private endRow(): void {
@@ -175,7 +178,7 @@ class Drawing {
   private endShape(shape: Shape | undefined): void {
     if (shape === undefined || shape.isPageNumber) return
     for (const text of shape.paragraphs) this.add(shape.at, text)
-    for (const pieces of shape.pieces) this.told.traced(shape.at, pieces)
+    for (const pieces of shape.pieces) this.told.traced(shape.at, pieces, shape.start)
   }
 }
 
@@ -192,7 +195,7 @@ function commentTexts(source: string): readonly string[] {
   return texts
 }
 
-function slidePaths(pack: OfficePackage): readonly string[] {
+export function slidePaths(pack: OfficePackage): readonly string[] {
   const byId = new Map(pack.relationsOf(pack.main).map(({ id, target }) => [id, target]))
   const paths: string[] = []
   readTags(pack.text(pack.main) ?? NOTHING, {
@@ -221,7 +224,7 @@ export function readPowerPoint(
       chartOf,
       kept,
       unread,
-      traced: (place, pieces) => traced(path, isNotes ? at : place, pieces),
+      traced: (place, pieces, start) => traced(path, isNotes ? at : place, pieces, start),
     })
     readTags(pack.text(path) ?? NOTHING, drawing.reader())
     return drawing
