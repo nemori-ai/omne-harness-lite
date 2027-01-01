@@ -27,6 +27,7 @@ const click = (on: string, held: readonly ('cmd' | 'shift')[] = []): ActStep => 
 const DONE = { end: 'done' }
 const ALREADY = { end: 'done', proof: 'already' }
 
+const CARRIED = 'drag what the system carries'
 const CASES: readonly Case[] = [
   [
     'press a box',
@@ -218,8 +219,8 @@ const CASES: readonly Case[] = [
     true,
   ],
   [
-    // The system takes the keyboard from the person as soon as it carries something.
-    'drag what the system carries',
+    // It would be put down on what lies over the way.
+    CARRIED,
     (_, place) => [{ do: 'drag', from: place('card'), to: place('area') }],
     [{ end: 'refused', why: 'no-quiet-way' }],
     one => one['carried'],
@@ -269,7 +270,13 @@ describe('every sort of step', { skip: !MAY_USE_THE_SCREEN }, () => {
         })
         const witness = stage.hand('witness', { seconds: 150 })
         const from = (await witness.first('keyboard-answers')).t
-        const wrong = await wrongOf(desktop, subject.window)
+        // Nothing lies over the way here, and the keyboard goes to the application while the system carries: that no key of
+        // the person is lost then is for `real-own-before` to say, where somebody writes on.
+        const wrong = await wrongOf(
+          desktop,
+          subject.window,
+          CASES.filter(([what]) => what !== CARRIED),
+        )
         const verdict = judgeSeat({
           lines: witness.lines(),
           window: person.lines(),
@@ -301,7 +308,7 @@ describe('every sort of step', { skip: !MAY_USE_THE_SCREEN }, () => {
       const { helper, desktop, account } = realDesktop()
       try {
         const { window } = await stage.subject({ trial: 'subject', seconds: 100, quiet: 'yes' })
-        expect(await wrongOf(desktop, window)).toEqual([])
+        expect(await wrongOf(desktop, window, CASES)).toEqual([])
         expect(account.ways).toEqual({})
       } finally {
         await helper.close()
@@ -333,6 +340,7 @@ async function itemsOf(desktop: ReturnType<typeof realDesktop>['desktop'], windo
 async function wrongOf(
   desktop: ReturnType<typeof realDesktop>['desktop'],
   subject: Awaited<ReturnType<Stage['subject']>>['window'],
+  cases: readonly Case[],
 ): Promise<readonly unknown[]> {
   const opened = await desktop.open('mine', 's', { allowed: APP, window: null })
   if (opened.kind === 'refused') throw new Error(JSON.stringify(opened.refusal))
@@ -341,7 +349,7 @@ async function wrongOf(
   const places = (await subject.first('places'))['places'] as Readonly<
     Record<string, readonly [number, number, number, number]>
   >
-  for (const [what, steps, ends, holds, wanted] of CASES) {
+  for (const [what, steps, ends, holds, wanted] of cases) {
     const items = await itemsOf(desktop, window)
     const shot = await desktop.shot('mine', 's', {
       allowed: APP,

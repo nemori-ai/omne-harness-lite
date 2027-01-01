@@ -6,11 +6,12 @@ import type { Timers } from './timers.ts'
 import { within, type Way } from './ways.ts'
 
 const AGAIN_MS = 1000
+export const WAKING = 'native wake'
 const CONTROL_CHARS = 120
 /** An element of a page or of SwiftUI takes input another way than the rest, and what only a picture shows a third. */
 type Surface = 'page' | 'swiftui' | 'picture' | 'native'
 /** A way of acting on one sort of surface: what is known of it in one window is taken to hold in the next. */
-export type Cell = `${Surface} ${HandStep['do']}` | 'native file'
+export type Cell = `${Surface} ${HandStep['do']}` | 'native file' | typeof WAKING
 type Control = `${Cell} · ${string}`
 
 export function cellOf({ step, at }: Way, elements: readonly SeenElement[]): Cell {
@@ -57,6 +58,7 @@ export function isOff(rows: Iterable<string>, app: Tried, cell: Cell | Control):
     if (key !== app.key) others.add(key!)
     else if (version === app.version) return true
   }
+  if (cell === WAKING) return false
   return !cell.includes(' · ') && others.size >= APPS_TO_BE_OFF_EVERYWHERE
 }
 

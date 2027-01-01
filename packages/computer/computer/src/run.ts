@@ -28,7 +28,7 @@ import {
   type HandSpot,
   type StepPlace,
 } from './hands.ts'
-import { byOf, type By, type Tried, type WaysOff } from './seat.ts'
+import { byOf, WAKING, type By, type Tried, type WaysOff } from './seat.ts'
 import type { Timers } from './timers.ts'
 import { says, Stillness, type Glance, type WaitStep } from './waiting.ts'
 import { WRITABLE, wayOf, type Way } from './ways.ts'
@@ -102,6 +102,7 @@ const onlyMoves = (step: ActStep): boolean =>
 const needOf = (step: ActStep): StepNeed => ({
   ...(onlyMoves(step) ? { ...HARMLESS, moves: true } : NEEDS[step.do]),
   ...(spotsOf(step).length > 0 && { aims: true }),
+  ...(step.do === 'hover' && Array.isArray(step.on) && { points: true }),
 })
 const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted' | 'locked'>, StepRefusal>> = {
   gone: 'closed',
@@ -119,6 +120,7 @@ const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted' | 'locked'>, StepRe
   'out-of-view': 'out-of-view',
   'opens-menu': 'opens-menu',
   'one-at-a-time': 'one-at-a-time',
+  'only-by-hand': 'only-by-hand',
   'no-such-choice': 'no-such-choice',
 }
 const refusedBy = ({ why, has, more }: Extract<HandAnswer, { kind: 'refused' }>): StepReport => ({
@@ -194,8 +196,10 @@ export class Run {
     return this.lost || kept ? 'unread' : this.order.look()
   }
   touched(number: number, what: string): void {
-    const by = this.by[number]
-    if (by !== undefined) this.tools.off.touched(this.order.app, by, what)
+    const { off } = this.tools
+    if (what === 'woken') return off.touched(this.order.app, { cell: WAKING }, what)
+    const by: By | undefined = what === 'woken late' ? { cell: WAKING } : this.by[number]
+    if (by !== undefined) off.touched(this.order.app, by, what)
     this.cut('seat')
   }
   private apply(event: BatchEvent) {
@@ -375,12 +379,13 @@ export class Run {
   private async sent(number: number, way: Way): Promise<HandAnswer> {
     const { id: window } = this.order
     const marks = this.tools.marks.wanted(this.order.window) && { marks: true as const }
+    const isAsleep = 'turn' in way.step && this.tools.off.off(this.order.app, WAKING)
     try {
       return await this.tools.hands.act({
         window,
         batch: this.name,
         number,
-        step: way.step,
+        step: isAsleep ? { ...way.step, asleep: true } : way.step,
         ...marks,
       })
     } catch (error) {

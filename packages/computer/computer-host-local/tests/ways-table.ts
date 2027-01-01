@@ -22,6 +22,8 @@ export const WAYS: Readonly<Record<Cell, Known>> = {
   'native window': 'quiet',
   'native drag': 'quiet',
   'native file': 'quiet',
+  // What comes up for it is put back, and it is not done there again: `real-own-asleep.spec.ts`.
+  'native wake': 'unproven',
   'swiftui click': 'quiet',
   'swiftui type': 'quiet',
   'swiftui key': 'quiet',
