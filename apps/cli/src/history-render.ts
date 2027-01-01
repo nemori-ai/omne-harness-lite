@@ -62,14 +62,16 @@ function renderMedia(
   return read === undefined ? said : `${said} · model read: ${read}`
 }
 
-/** The block that says how an app may show a tool result: nothing to read as words. */
-const RESULT_VIEW = 'omne.result-view'
+/** The blocks an app reads and draws: nothing to read as words. */
+const DRAWN: Readonly<Record<string, string>> = {
+  'omne.result-view': '[a view of the result]',
+  'omne.call-children': '[the calls its program made]',
+}
 
 type Fields = Readonly<Record<string, unknown>>
 type Render = (kind: string, fields: Fields, read?: string) => string
 const BLOCKS: Readonly<Record<string, Render>> = {
-  text: (_kind, fields) =>
-    fields['id'] === RESULT_VIEW ? '[a view of the result]' : word(fields['text']),
+  text: (_kind, fields) => DRAWN[word(fields['id'])] ?? word(fields['text']),
   tool_call: renderToolCall,
   tool_call_incomplete: renderToolCall,
   tool_call_unparsed: renderToolCall,

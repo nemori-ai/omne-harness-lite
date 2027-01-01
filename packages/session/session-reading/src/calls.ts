@@ -1,4 +1,4 @@
-/** A tool call as the history shows it once it was answered. */
+/** A tool call as the history shows it once it was answered: `result` is what the agent was given to read. */
 export type MadeCall = Readonly<{ tool: string; arguments: unknown; result: string }>
 type Tagged = Readonly<{
   kind?: unknown
@@ -14,6 +14,7 @@ export type Block = Readonly<{
   arguments?: unknown
   raw?: unknown
   text?: unknown
+  visibility?: Readonly<{ toModel?: unknown }>
 }>
 export type Entry = Readonly<{
   payload?: Readonly<{ message?: Readonly<{ role?: unknown; blocks?: readonly Block[] }> }>
@@ -54,7 +55,9 @@ export function askedIn(blocks: readonly Block[]): readonly Asked[] {
 function answeredIn(blocks: readonly Block[]): Readonly<{ ref: string; result: string }> | null {
   const [head, ...rest] = blocks
   if (head?.kind !== 'tool_result' || typeof head.callId !== 'string') return null
-  const texts = rest.flatMap(block => (typeof block.text === 'string' ? [block.text] : []))
+  const texts = rest.flatMap(({ text, visibility }) =>
+    typeof text === 'string' && visibility?.toModel !== false ? [text] : [],
+  )
   return { ref: head.callId, result: texts.join('\n') }
 }
 

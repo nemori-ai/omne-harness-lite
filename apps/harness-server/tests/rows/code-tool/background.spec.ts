@@ -20,6 +20,7 @@ import {
   unsettledExecutions,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { modelTextsOf } from '../../support/texts.ts'
 import {
   AFTER_THE_RUN,
   REMINDER,
@@ -399,8 +400,9 @@ it(
         )
         const told = (await historyOf(tree, session))
           .filter(entry => entry.kind === REMINDER)
-          .map(entry => JSON.stringify(entry.payload))
+          .flatMap(entry => modelTextsOf(entry.payload))
           .join('\n')
+        expect(told).toContain('1 completed, 2 interrupted')
         expect(told).not.toContain('a-done')
         expect(told).not.toContain('hello world')
       },

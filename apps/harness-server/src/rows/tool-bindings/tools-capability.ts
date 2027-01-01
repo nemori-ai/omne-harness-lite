@@ -2,7 +2,7 @@ import { TOOL_READ_ARGUMENTS } from '../../entry/tool-read-budget.ts'
 import { releaseCatalogViewOf } from './catalog-view.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { fail, succeed } from '@omne-harness/operation-result'
-import { createToolResultReader, type ToolsReadRuntime } from '@omne-harness/tool'
+import { createToolResultReader, shownResultBytes, type ToolsReadRuntime } from '@omne-harness/tool'
 import type { ToolCatalog } from '@omne-harness/tool-contract'
 import { defaultResultPolicy, judgeCommittedToolResult } from '@omne-harness/tool-contract/provider'
 import { toolCatalogKey, toolRuntimeKey } from '@omne-harness/tool-cordis-contract/cordis'
@@ -81,8 +81,7 @@ export function createReleaseToolsCapability(ctx: Context, config: ToolsCapabili
         // The Cordis key erases the provider's content generic. Check its real page before narrowing.
         const checked = judgeCommittedToolResult(defaultResultPolicy, answer.ok.value)
         if ('failure' in checked) return unavailable()
-        if (Buffer.byteLength(JSON.stringify(checked.ok)) > config.resultPageBytes)
-          return unavailable()
+        if (shownResultBytes(checked.ok) > config.resultPageBytes) return unavailable()
         return succeed({ ...answer.ok, value: checked.ok })
       },
     },

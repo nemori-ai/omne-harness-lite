@@ -27,6 +27,7 @@ import {
   type AuthorSegment,
   type CallAccess,
   type CallFailure,
+  type PersonText,
   type SuspensionProgress,
   type SuspensionRecord,
   type ToolBindings,
@@ -111,6 +112,7 @@ type FailedOutcome = Readonly<{
   kind: 'failed'
   at?: 'result'
   failure: ProgramCallFailure
+  forPerson?: PersonText
 }>
 
 type SuspendedSegment = Readonly<{
@@ -186,7 +188,11 @@ function failureTold(
   const failure = error instanceof ToolCallError ? error.failure : thrown
   const text = callFailureText(subject, failure)
   const at = error instanceof ToolCallError && error.failed === 'result' ? { at: error.failed } : {}
-  return { kind: 'failed', ...at, failure: programFailureOf(failure, text) }
+  const beside =
+    failure.kind === 'reported' && failure.forPerson !== undefined
+      ? { forPerson: failure.forPerson }
+      : {}
+  return { kind: 'failed', ...at, failure: programFailureOf(failure, text), ...beside }
 }
 
 function waitSchemasOf(contract: AuthorWait['contract']) {

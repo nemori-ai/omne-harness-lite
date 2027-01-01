@@ -17,6 +17,7 @@ import {
   PROGRAM_FAILURE,
   describedAdoption,
   type CallFailure,
+  type PersonText,
   type ToolExecutionContext,
   type ToolImplementationModule,
   type ToolMessageContentBlock,
@@ -24,6 +25,7 @@ import {
 import { createAuthor, type CommandGates } from './author.ts'
 import type { Answer, Failed } from './program-side.ts'
 import { callsSummary, type AnsweredFailure } from './code-summary.ts'
+import { keptChildren } from './code-children.ts'
 import { givenProgram, loadProgram, pickedSource } from './code-source.ts'
 import { codeCommands } from './commands.ts'
 import type { CodeAuthorEnvironment } from './environment.ts'
@@ -103,7 +105,9 @@ const limitsLine = (limits: Limits) =>
 const DECLARED = `declare class ${PROGRAM_FAILURE} extends Error { kind: string; tool: string; command: string | null; effect: "none" | "occurred" | "unknown" }\ndeclare const input: unknown`
 
 const broken = (what: string): Failed => ({ failure: { kind: 'fault', what, effect: 'none' } })
-const reported = (text: string): Failed => ({ failure: { kind: 'reported', text } })
+const reported = (text: string, forPerson?: PersonText): Failed => ({
+  failure: { kind: 'reported', text, ...(forPerson === undefined ? {} : { forPerson }) },
+})
 const NOT_ATTACHED = broken('programs cannot run in this call')
 const FIND =
   'with Tools among your tools, search with programmable set to true lists the tools a program can call.'
@@ -257,7 +261,9 @@ async function closed(tools: ProgramTools, seen: Answered, ending: Ending = 'ret
     ending === 'returned'
       ? await tools.settle()
       : await (ending === 'stopped' ? tools.table() : tools.abandon())
-  return 'failure' in table ? table : { ok: callsSummary(table.ok, seen.failures, ending) }
+  return 'failure' in table
+    ? table
+    : { ok: callsSummary(table.ok, seen.failures, ending), made: keptChildren(table.ok) }
 }
 
 /** The output of the program as the model reads it; marked whole when any call gave outside data. */
@@ -385,6 +391,7 @@ async function execute(
     const tail = 'ok' in calls ? calls.ok : CALLS_UNREAD
     return reported(
       `${failed(outcome, ready, limits)}${emptyInputNote(input, source)}\n${from}${tail}`,
+      'ok' in calls ? calls.made : undefined,
     )
   }
   if ('failure' in calls)
@@ -392,12 +399,15 @@ async function execute(
       `Code execute: the program ended, but its result is not given, because ${CALLS_UNREAD}. ${NOTE} Check what they did before you run it again.`,
     )
   const text = `done Code execute\n${inputNote(input)}${from}${shown(outcome, seen.external)}\n${calls.ok}`
-  return valued(text, outcome.value)
+  return valued(text, outcome.value, calls.made)
 }
 
 // The value goes beside the text: a caller that is no reader takes it without parsing the text.
-const valued = (text: string, value: JsonValue | undefined): Answer =>
-  value === undefined ? { text } : { text, data: JSON.parse(writeJsonText(value)) as unknown }
+const valued = (text: string, value: JsonValue | undefined, forPerson?: PersonText): Answer => ({
+  text,
+  ...(value === undefined ? {} : { data: JSON.parse(writeJsonText(value)) as unknown }),
+  ...(forPerson === undefined ? {} : { forPerson }),
+})
 
 export function createCodeAuthor(
   construction: JsonValue,
