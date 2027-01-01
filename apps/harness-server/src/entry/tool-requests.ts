@@ -60,10 +60,10 @@ import { verifySessionWork } from '../rows/tool-runtime/session-work.ts'
 import { publishedViewPortsOf, readHeldNeed } from '../rows/session-ad03/published-view.ts'
 import { judgeCallConditions, type SessionCommandReads } from './command-conditions.ts'
 import { sessionCommandReadsOf } from './session-interaction.ts'
-import { modelsCoursesOf, type CallCourses } from '../rows/model-tools/course.ts'
+import { modelsCoursesOf } from '../rows/model-tools/course.ts'
 import { toolSettingReadsOf } from '../rows/tool-host/setting-reads.ts'
 import { domainAnswersOf } from '../rows/tool-companions.ts'
-import { toolLimitsOf, type ToolSettingReads } from './tool-limits.ts'
+import { callTermsOf, modeOf, type CallTermReads } from './tool-call-terms.ts'
 import { releaseOf, type ToolRelease } from './tool-release.ts'
 
 export type ReleaseToolRequests = NonNullable<AgentHostLocalPluginInput['toolRequests']>
@@ -72,7 +72,7 @@ type PrepareInput = Parameters<ReleaseToolRequests['prepare']>[0]
 
 export const TOOL_REQUESTS_OWNER = 'agentToolRequests'
 
-export type ToolRequestPorts = ToolSettingReads &
+export type ToolRequestPorts = CallTermReads &
   Readonly<{
     verifier(): PrincipalVerifier | undefined
     catalog(): ToolCatalog<unknown> | undefined
@@ -81,8 +81,6 @@ export type ToolRequestPorts = ToolSettingReads &
     ): Promise<Outcome<WorkSnapshot, SessionFailure>> | undefined
     scopeBinding(): ScopeBindingSource | undefined
     release(): ToolRelease
-    /** What the tool of a release call settles of the way it will go; undefined when it settles nothing. */
-    courseOf?: CallCourses
     commands: SessionCommandReads
     workingDirectory(
       access: SessionAccess<unknown>,
@@ -145,25 +143,6 @@ export function callOf(
   const given = objectOf(effectiveArguments)?.entries.find(entry => entry.key === 'intent')?.value
   const intent = given?.kind === 'string' ? given.value : null
   return { command, label: callLabel(definition, { command, intent, params: EMPTY_PARAMS }) }
-}
-
-// The wait mode: run_in_background, or a command that starts in the background; admission judges.
-export function modeOf(
-  definition: ToolAvailability['definition'],
-  effectiveArguments: string,
-): ToolInvokeRequest['mode'] {
-  if (definition.kind === 'function') return 'foreground'
-  const selected = selectCommandText(
-    definition.commands.map(command => command.name),
-    effectiveArguments,
-  )
-  const declared =
-    'ok' in selected ? definition.commands.find(command => command.name === selected.ok) : undefined
-  if (definition.backgroundAllowed && declared?.background?.start === 'launch') return 'background'
-  const call = decodeCommandCallText(definition, effectiveArguments)
-  if ('failure' in call) return 'foreground'
-  const flag = call.ok.params.entries.find(entry => entry.key === 'run_in_background')?.value
-  return flag?.kind === 'boolean' && flag.value ? 'background' : 'foreground'
 }
 
 async function sessionOf(
@@ -269,10 +248,14 @@ async function availabilityOf(
   const selected = callOf(availability.definition, input.effectiveArguments)
   if ('answer' in selected) return succeed({ kind: 'answered', text: selected.answer })
   const asked = { catalog, release, input, definition: availability.definition }
-  const closed = await answeredInstead(ports, asked, session, selected.command)
+  const { command } = selected
+  const made = { definition: availability.definition, command }
+  // Tools runs nothing itself: whether this session may make the call, and where it works, is asked of the one it names.
+  const performed = (await targetOf(ports, release, input, made)) ?? made
+  const closed = await answeredInstead(ports, asked, session, command, performed)
   if ('failure' in closed) return closed
   return closed.ok === null
-    ? placedCall(ports, access, { ...availability, ...selected })
+    ? placedCall(ports, access, { ...availability, ...selected }, performed.definition)
     : succeed(closed.ok)
 }
 
@@ -293,11 +276,11 @@ async function answeredInstead(
   asked: CommandQuestion,
   session: SessionId,
   command: string | null,
+  performed: Call,
 ): Promise<Outcome<ToolCallAnswer | null, Failure>> {
   const products = await unavailableByProducts(asked, command)
   if ('failure' in products || products.ok !== null) return products
-  const { definition } = asked
-  const closed = await closedBySession(ports, asked.input, session, { definition, command })
+  const closed = await closedBySession(ports, asked.input, session, performed)
   if ('failure' in closed || closed.ok !== null) return closed
   return answeredByDomain(ports, asked, command)
 }
@@ -364,8 +347,9 @@ async function placedCall<C extends Pick<ToolAvailability, 'definition'>>(
   ports: ToolRequestPorts,
   access: SessionAccess<unknown>,
   call: C,
+  performed: ToolDefinition,
 ): Promise<Outcome<(C & Pinned) | ToolCallAnswer, Failure>> {
-  const placed = await directoryOf(ports, access, call.definition)
+  const placed = await directoryOf(ports, access, call.definition, performed)
   if ('failure' in placed) return placed
   return succeed(
     placed.ok.kind === 'answered' ? placed.ok : { ...call, ...pinned(placed.ok.directory) },
@@ -516,13 +500,17 @@ const CARRIES_DIRECTORY: ReadonlySet<string> = new Set([
   'DRB',
 ])
 
+const mayCarry = (definition: ToolDefinition): boolean =>
+  CARRIES_DIRECTORY.has(definition.name) || isGuestTool(definition)
+
 async function directoryOf(
   ports: ToolRequestPorts,
   access: SessionAccess<unknown>,
-  definition: ToolAvailability['definition'],
+  definition: ToolDefinition,
+  performed: ToolDefinition,
 ): Promise<Outcome<Placed | ToolCallAnswer, Failure>> {
-  const carries = CARRIES_DIRECTORY.has(definition.name) || isGuestTool(definition)
-  const needed = definition.declarations.environment !== null && !carries
+  const carries = mayCarry(definition)
+  const needed = performed.declarations.environment !== null && !mayCarry(performed)
   if (!needed && !carries) return succeed({ kind: 'pinned' })
   const read = await ports.workingDirectory(access)
   const placed: Outcome<Placed | ToolCallAnswer, Failure> =
@@ -628,19 +616,10 @@ export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolR
     }
     const args = { original, effective: input.effectiveArguments, complete: true } as const
     const access = { principal: input.principal, tenant: input.tenant }
-    const settled = await toolLimitsOf(
-      { availability, command, arguments: args },
-      input.tenant,
-      ports,
-    )
+    const settled = await callTermsOf({ availability, command, arguments: args }, access, ports)
     if ('failure' in settled) return unavailable(settled.failure)
-    const { limits, settings } = settled.ok
+    const { limits, course } = settled.ok
     const { definition } = availability
-    const { effectiveArguments } = input
-    const course =
-      entry === undefined
-        ? undefined
-        : await ports.courseOf?.({ definition, effectiveArguments, settings }, access)
     const started = await openedInOf(ports, release.ok, input, { definition, command }, directory)
     const request: ToolInvokeRequest = {
       ...(input.releaseTarget === undefined ? {} : { releaseTarget: input.releaseTarget }),

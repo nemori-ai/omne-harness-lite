@@ -956,6 +956,26 @@ const ASK = JSON.stringify({
     questions: [{ title: 'Which port?', options: [{ label: '8081' }, { label: '3000' }] }],
   },
 })
+describe('a call Tools makes of a tool that works in a directory', () => {
+  it('is answered as a direct call is when the session has none to use', async () => {
+    const { ports, principalA } = await world()
+    const source = createReleaseToolRequests({
+      ...ports,
+      workingDirectory: async () => succeed(null),
+    })
+    const described = (name: string, args: string) =>
+      source.describe(actionInput(principalA, TENANT_A, name, args))
+    const carried = (name: string, command: string, given: object) =>
+      JSON.stringify({ command: 'execute', params: { name, command, arguments: given } })
+    const direct = await described('Shell', EXECUTE)
+    expect(direct).toMatchObject({ ok: { kind: 'answered' } })
+    expect(await described('Tools', carried('Shell', 'execute', { script: 'ls' }))).toEqual(direct)
+    expect(await described('Tools', carried('TodoItems', 'list', {}))).toMatchObject({
+      ok: { kind: 'tool' },
+    })
+  })
+})
+
 describe('the conditions of a command: Ask runs only while the session lets the model ask a person', () => {
   type Interaction = Readonly<{ humanInteraction: boolean }> | null
   const facts = (value: NonNullable<Interaction>) =>
@@ -999,6 +1019,23 @@ describe('the conditions of a command: Ask runs only while the session lets the 
         kind: 'answered',
         text: 'Ask: the command "ask" is not available here: no person can be asked for an answer in this session now. Continue without it, or stop and report what you need.',
       },
+    })
+  })
+
+  it('asks the same of the call Tools would make, and nothing of a tool it does not find', async () => {
+    const carrying = (name: string) => {
+      const { command, params } = JSON.parse(ASK) as { command: string; params: object }
+      return JSON.stringify({ command: 'execute', params: { name, command, arguments: params } })
+    }
+    const closed = await hosted(() => ({ humanInteraction: false }))
+    const direct = await closed.source.describe(closed.call('Ask', ASK))
+    expect(await closed.source.describe(closed.call('Tools', carrying('Ask')))).toEqual(direct)
+    expect(await closed.source.describe(closed.call('Tools', carrying('Nowhere')))).toMatchObject({
+      ok: { kind: 'tool' },
+    })
+    const open = await hosted(() => ({ humanInteraction: true }))
+    expect(await open.source.describe(open.call('Tools', carrying('Ask')))).toMatchObject({
+      ok: { kind: 'tool' },
     })
   })
 

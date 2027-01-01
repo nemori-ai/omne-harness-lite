@@ -16,6 +16,7 @@ import {
   type ProgramParent,
 } from '@omne-harness/tool-contract/provider'
 import {
+  PROGRAM_PARENTS,
   isReleaseToolRequest,
   releaseToolConsumer,
   resolveForwardTarget,
@@ -23,17 +24,14 @@ import {
 } from './tool-forward-requests.ts'
 import type { SourcedEntries } from './tool-entry-sources.ts'
 import { hostLanding, landsOnTarget } from './tool-action-resolution.ts'
-import { toolLimitsOf, type ToolSettingReads } from './tool-limits.ts'
-import type { CallCourses } from '../rows/model-tools/course.ts'
+import { callTermsOf, type CallTermReads } from './tool-call-terms.ts'
 import type { DomainAnswers } from '../rows/tool-companions.ts'
 
 export type ProgramRequestPorts = ForwardRequestPorts &
-  ToolSettingReads &
+  CallTermReads &
   Readonly<{
     details: () => ToolReleaseDetails<unknown> | undefined
     answeredByDomain?: DomainAnswers
-    /** What the tool of a release call settles of the way it will go; undefined when it settles nothing. */
-    courseOf?: CallCourses
   }>
 
 const EMPTY_PARAMS = { kind: 'object', entries: [] } as const
@@ -46,8 +44,6 @@ const PROGRAM_INTENT = 'called by a program that Code runs'
 
 type Parent = Pick<ProgramParent<unknown>, 'principal' | 'tenant' | 'request'>
 
-/** The tools whose calls make calls of other tools: Code runs a program, DRB does an operation of a member. */
-export const PROGRAM_PARENTS = ['Code', 'DRB'] as const
 const isCode = (ports: ProgramRequestPorts, parent: Parent): boolean =>
   PROGRAM_PARENTS.some(name => isReleaseToolRequest(ports.release(), parent.request, name))
 
@@ -81,20 +77,11 @@ export function createProgramTargetRequests(ports: ProgramRequestPorts) {
     const { settings, availability, effective } = resolved.ok
     const args = { original: effective, effective, complete: true } as const
     const { command } = intent
-    const settled = await toolLimitsOf(
-      { availability, command, arguments: args },
-      parent.tenant,
-      ports,
-    )
-    if ('failure' in settled) return unavailable(settled.failure)
-    const asked = {
-      definition: availability.definition,
-      effectiveArguments: effective,
-      settings: settled.ok.settings,
-    }
     const { principal, tenant } = parent
-    const own = availability.layer.kind !== 'tenant'
-    const course = own ? (await ports.courseOf?.(asked, { principal, tenant }))?.course : undefined
+    const called = { availability, command, arguments: args }
+    const settled = await callTermsOf(called, { principal, tenant }, ports)
+    if ('failure' in settled) return unavailable(settled.failure)
+    const course = settled.ok.course?.course
     const said =
       availability.definition.kind === 'commands' && needsIntent(availability.definition, command)
     const label = callLabel(availability.definition, {

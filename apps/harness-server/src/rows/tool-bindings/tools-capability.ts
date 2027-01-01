@@ -9,6 +9,7 @@ import { toolCatalogKey, toolRuntimeKey } from '@omne-harness/tool-cordis-contra
 import { createLocalToolForwarding } from '@omne-harness/tool-host-local'
 import { z } from 'zod'
 import {
+  PROGRAM_PARENTS,
   createForwardTargetRequests,
   isReleaseToolsRequest,
   releaseToolConsumer,
@@ -19,6 +20,8 @@ import { wasAdmittedTarget } from '../authorization/admitted-targets.ts'
 import { currentHeldTool, heldReadable } from '../tool-host/held-current.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { toolPlacesOf } from '../tool-runtime/tool-places.ts'
+import { toolSettingReadsOf } from '../tool-host/setting-reads.ts'
+import { modelsCoursesOf } from '../model-tools/course.ts'
 
 const positive = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 export const toolsCapabilityConfig = z.strictObject({
@@ -108,7 +111,10 @@ export function createReleaseToolsCapability(ctx: Context, config: ToolsCapabili
       admitted: (consumer, target, match) => wasAdmittedTarget(ctx, consumer, target, match),
       sourced: () => sourcedEntriesOf(ctx),
       places: toolPlacesOf(ctx),
+      ...toolSettingReadsOf(ctx),
+      courseOf: modelsCoursesOf(ctx),
     }),
+    isProgram: intent => PROGRAM_PARENTS.some(name => name === intent.name),
     reader: () => reader,
     attemptMs: config.attemptMs,
   })

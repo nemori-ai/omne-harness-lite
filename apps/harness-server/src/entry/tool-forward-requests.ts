@@ -3,7 +3,6 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import { canonicalDigest } from '@omne-harness/tool'
 import type { Access } from '@omne-harness/legal-identity'
 import {
-  INTENT_MAX_BYTES,
   callLabel,
   type Adoption,
   type ConsumerRef,
@@ -18,21 +17,22 @@ import {
 } from '@omne-harness/tool-contract'
 import {
   encodeCommandCall,
-  intentFault,
   needsIntent,
   toolAvailabilityReference,
   type ToolAuthority,
   type ToolCapabilityIdentity,
   type ToolForwardParent,
 } from '@omne-harness/tool-contract/provider'
-import { forwardReasonOfCall, SOURCE_ENTRY_SETTINGS } from '@omne-harness/tool-host-local'
+import { statedIntentOf, SOURCE_ENTRY_SETTINGS } from '@omne-harness/tool-host-local'
 import type { CurrentHeldTool } from '../rows/tool-host/held-current.ts'
 import { HELD_TOOL_SETTINGS } from '../rows/tool-host/held-tools.ts'
 import { toolCapability } from './permission-declarations.ts'
 import { sourcedEntryFor, type SourcedEntries } from './tool-entry-sources.ts'
+import { callTermsOf, modeOf, type CallTermReads } from './tool-call-terms.ts'
 import { standingAt, whyNowhere, type ToolPlaces } from './tool-layers.ts'
 import { targetResidency, type TargetView } from './tool-target-residency.ts'
 
+export const PROGRAM_PARENTS = ['Code', 'DRB'] as const
 const EMPTY_PARAMS = { kind: 'object', entries: [] } as const
 import type { ToolRelease } from './tool-release.ts'
 
@@ -249,7 +249,12 @@ function commandCall(
     return invalid('arguments', 'command-parameters-must-be-object')
   const astray = intent.arguments.entries.find(({ key }) => key === 'command' || key === 'intent')
   if (definition.encoding === 'flat' && astray !== undefined)
-    return invalid('arguments', `${astray.key} does not go in them: give it beside name in params`)
+    return invalid(
+      'arguments',
+      astray.key === 'command'
+        ? 'command does not go in them: give it beside name in params'
+        : 'intent does not go in them: give it beside command, outside params',
+    )
   return succeed(
     writeJsonText(
       encodeCommandCall(definition.encoding, {
@@ -268,19 +273,6 @@ function effectiveCall(
 ) {
   if (definition.kind === 'function') return functionCall(intent)
   return commandCall(definition, intent, said)
-}
-
-function lineFault(
-  { definition }: Available,
-  command: string | null,
-  said: string | null,
-): string | null {
-  if (definition.kind === 'function' || !needsIntent(definition, command)) return null
-  if (said === null)
-    return `${definition.name} ${String(command)} needs it: one line saying why you make this call, in params beside name and command`
-  return intentFault(said) === null
-    ? null
-    : `it must be one line of text of at most ${String(INTENT_MAX_BYTES)} bytes`
 }
 
 /** The target a `Tools` execute call names, resolved for this tenant; the same answer forwarding uses. */
@@ -302,7 +294,7 @@ export async function resolveForwardTarget(
   return succeed({ ...target.ok, effective: effective.ok })
 }
 
-export function createForwardTargetRequests(ports: ForwardRequestPorts) {
+export function createForwardTargetRequests(ports: ForwardRequestPorts & CallTermReads) {
   return async (
     parent: Pick<ToolForwardParent<unknown>, 'principal' | 'tenant' | 'request'>,
     intent: ToolForwardIntent,
@@ -311,13 +303,17 @@ export function createForwardTargetRequests(ports: ForwardRequestPorts) {
     if (release.kind !== 'trusted' || !isReleaseToolsRequest(release, parent.request))
       return unavailable('The exact parent Tools adoption is unavailable.')
     const { request } = parent
-    const said = forwardReasonOfCall({ ...request, definition: request.availability.definition })
+    const said = statedIntentOf({ ...request, definition: request.availability.definition })
     const resolved = await resolveForwardTarget(ports, parent, intent, 'nonresident', said)
     if ('failure' in resolved) return resolved
     const { settings, availability, effective, match } = resolved.ok
     const definition = availability.definition
-    const fault = lineFault(availability, intent.command, said)
-    if (fault !== null) return invalid('intent', fault)
+    const hasLine = definition.kind === 'commands' && needsIntent(definition, intent.command)
+    if (hasLine && said === null)
+      return invalid(
+        'intent',
+        `${definition.name} ${String(intent.command)} needs it: one line saying why you make this call, beside command and outside params`,
+      )
     const place = await ports.places(parent.tenant, definition.name)
     if ('failure' in place) return place
     const call = { definition, command: intent.command, effectiveArguments: effective }
@@ -328,20 +324,32 @@ export function createForwardTargetRequests(ports: ForwardRequestPorts) {
       return invalid('name', 'target-changed-after-admission')
     const label = callLabel(definition, {
       command: intent.command,
-      intent:
-        definition.kind === 'commands' && needsIntent(definition, intent.command) ? said : null,
+      intent: hasLine ? said : null,
       params: intent.arguments.kind === 'object' ? intent.arguments : EMPTY_PARAMS,
     })
-    const { context, workspace, resources, scope, requesterScope, limits, mode, consumer } =
-      parent.request
+    const { context, workspace, resources, scope, requesterScope, consumer } = parent.request
+    const args = { original: effective, effective, complete: true } as const
+    const { principal, tenant } = parent
+    const called = { availability, command: intent.command, arguments: args }
+    const settled = await callTermsOf(called, { principal, tenant }, ports)
+    if ('failure' in settled) return unavailable(settled.failure)
+    const { limits, course } = settled.ok
+    const { limits: ceiling, label: carrier } = parent.request
+    const { openedIn } = carrier
+    const isProgram = PROGRAM_PARENTS.some(name => name === intent.name)
     // The target works in the directory its parent was pinned to when the parent was accepted.
     const { directory } = parent.request
     return succeed({
       ...(directory === undefined ? {} : { directory }),
       availability: toolAvailabilityReference(availability),
       command: intent.command,
-      arguments: { original: effective, effective, complete: true },
-      label,
+      arguments: args,
+      label: {
+        ...label,
+        ...(course === undefined ? {} : { note: course.note }),
+        ...(openedIn === undefined ? {} : { openedIn }),
+      },
+      ...(course?.course === undefined ? {} : { course: course.course }),
       settings,
       ...(parent.request.releaseTarget === undefined
         ? {}
@@ -352,8 +360,13 @@ export function createForwardTargetRequests(ports: ForwardRequestPorts) {
       resources,
       scope,
       requesterScope,
-      limits,
-      mode,
+      limits: {
+        ...ceiling,
+        foregroundMs: ceiling.foregroundMs ?? limits.foregroundMs,
+        backgroundAfterMs:
+          ceiling.backgroundAfterMs ?? (isProgram ? null : limits.backgroundAfterMs),
+      },
+      mode: modeOf(definition, effective),
       consumer,
     })
   }
