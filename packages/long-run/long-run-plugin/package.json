@@ -45,6 +45,7 @@
     "@omne-harness/long-run-tools": "workspace:*",
     "@omne-harness/model-contract": "workspace:*",
     "@omne-harness/model-cordis-contract": "workspace:*",
+    "@omne-harness/model-decisions": "workspace:*",
     "@omne-harness/notification-contract": "workspace:*",
     "@omne-harness/notification-cordis-contract": "workspace:*",
     "@omne-harness/plugin-official": "workspace:*",

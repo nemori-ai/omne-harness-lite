@@ -4,7 +4,7 @@ import { z } from 'zod'
 /** What a deployment sets of long runs where it lists this plugin. */
 export const longRunConfigSchema = z.strictObject({
   policy: longRunPolicySchema,
-  /** What an agent writes down as asked is held against what the person said. The line goes with the model: both come from the measurements of #2961. */
+  /** The line was measured with this model: another one needs its own. */
   holding: z
     .strictObject({
       model: z.string().default('typesafe/jev-1.16'),

@@ -49,7 +49,7 @@ export const longRunCore = (
       application?.elsewhere(tenant)
       changes.changedTenant(tenant)
     })
-    const decisions = createHoldingDecisions<unknown>({
+    const decisions = createHoldingDecisions<unknown>(holding.model, {
       model: () => ctx.get(modelRuntimeKey, false) as ModelRuntime<unknown> | undefined,
       preparation: () =>
         ctx.get(modelDecisionPreparationKey, false) as
@@ -99,12 +99,10 @@ export const longRunCore = (
         holding: {
           line: holding.line,
           async ask(caller, input) {
-            const answers = await decisions
-              .ask({ caller, model: holding.model, ...input })
-              .catch((error: unknown) => {
-                logger.warn('holding an ask against what was said failed: %s', String(error))
-                return null
-              })
+            const answers = await decisions.ask(caller, input).catch((error: unknown) => {
+              logger.warn('holding an ask against what was said failed: %s', String(error))
+              return null
+            })
             logger.info(
               'held %d asks: %s',
               Object.keys(input.request.questions).length,

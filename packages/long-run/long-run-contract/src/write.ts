@@ -93,11 +93,9 @@ function reworded(ask: Ask, says: string, at: string): Ask {
   }
 }
 
-/** Whether the person said this word, and it has its outcome already. */
 const wasSaid = ({ head }: Book, id: ItemId): boolean =>
   id.startsWith('W') && Number(id.slice(1)) <= head.words
 
-/** The items a record is about. An ask may be changed or dropped on the ground of any word of the person: one that has its outcome keeps it, and is no item here. */
 function meant(
   book: Book,
   { words, changes = [], drops = [] }: Recording,
@@ -116,7 +114,7 @@ const restsOnWords = (book: Book, { words }: Recording, items: readonly Item[]):
   items.some(({ kind }) => kind === 'word') ||
   (words !== 'new' && words.some(id => wasSaid(book, id)))
 
-/** What needs no card: an ask that went against their words (`over`), loosened or dropped on the ground of their words. The person said it already; to ask them again would only hold the work up. A rule is always theirs to let go. */
+/** Of what went against their words (`over`), what may be loosened or dropped without a card: they said it already. Never a rule. */
 export function saidAlready(
   book: Book,
   given: Recording,
@@ -217,7 +215,6 @@ function becameOf(given: Recording, added: readonly Ask[], lets: readonly (Ask |
   return [[...new Set(ids)].join(' '), given.aside ?? ''].filter(part => part !== '').join('; ')
 }
 
-/** What a record has to ask the person for, without what they said already. */
 export const letsOf = (
   given: Pick<Recording, 'changes' | 'drops'>,
   said: readonly AskId[] = [],

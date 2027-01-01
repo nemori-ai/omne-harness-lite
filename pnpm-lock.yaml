@@ -6004,6 +6004,9 @@ importers:
       '@omne-harness/model-contract':
         specifier: workspace:*
         version: link:../../model/model-contract
+      '@omne-harness/model-decisions':
+        specifier: workspace:*
+        version: link:../../model/model-decisions
     devDependencies:
       '@omne-harness/goal-contract':
         specifier: workspace:*
@@ -8065,6 +8068,9 @@ importers:
       '@omne-harness/model-cordis-contract':
         specifier: workspace:*
         version: link:../../model/model-cordis-contract
+      '@omne-harness/model-decisions':
+        specifier: workspace:*
+        version: link:../../model/model-decisions
       '@omne-harness/notification-contract':
         specifier: workspace:*
         version: link:../../notification/notification-contract
@@ -9368,6 +9374,28 @@ importers:
       '@typescript/typescript6':
         specifier: 'catalog:'
         version: 6.0.2
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/model/model-decisions:
+    dependencies:
+      '@omne-harness/legal-identity':
+        specifier: workspace:*
+        version: link:../../common/legal-identity
+      '@omne-harness/model-contract':
+        specifier: workspace:*
+        version: link:../model-contract
+    devDependencies:
+      '@omne-harness/goal-contract':
+        specifier: workspace:*
+        version: link:../../goal/goal-contract
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

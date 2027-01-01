@@ -9,7 +9,6 @@ import type {
   Seen,
 } from '@omne-harness/long-run-contract'
 
-/** Asks a decision model which word of the person each ask goes against. Null: it was not answered in time. */
 export interface LongRunHolding {
   readonly line: number
   ask(

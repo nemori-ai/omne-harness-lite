@@ -23,13 +23,12 @@ export type LongRunRead<T> =
   | Readonly<{ kind: 'unavailable' }>
 
 export type Lifted = 'lifted' | 'locked' | 'refused' | 'unknown'
-/** What one operation did. The book is as it stands after it; the rest is what a repeat of the same operation is told again. */
+/** What one operation did. The book is as it stands after it; the rest is what a repeat of the same operation is told again, all but `against`. */
 export type Done = Readonly<{
   book: Book
   touched: readonly AskId[]
   lets: readonly Readonly<{ ask: AskId; lets: Let }>[]
   lifted: Lifted | null
-  /** What was just written down and goes against a word of the person. Told once: a repeat is not told it again. */
   against?: readonly Against[]
 }>
 export type At = Readonly<{ session: string; operation: string }>
