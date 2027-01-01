@@ -37,6 +37,7 @@ export const UNREADABLE: Readonly<Record<Unreadable, string>> = {
   encrypted: '读不出文字：文件加密了',
   damaged: '读不出文字：文件损坏了',
   'no-text': '读不出文字：里面没有能提取的文字（例如扫描件）',
+  'too-large': '读不出文字：文件展开后太大',
 }
 export const NO_WORDS = '读不出文字'
 

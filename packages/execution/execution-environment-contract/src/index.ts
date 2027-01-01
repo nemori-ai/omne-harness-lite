@@ -43,7 +43,8 @@ export type {
   WindowsPathRefusal,
 } from './files-scope.ts'
 
-export { filesFacility, nameGlob } from './facilities/files.ts'
+export { filesFacility } from './facilities/files.ts'
+export { nameGlob } from './facilities/file-search.ts'
 export type {
   ContentCheckedChanges,
   ExpectedContent,
@@ -64,14 +65,6 @@ export type {
   FileSetAsideFull,
   FileSetAsideRoom,
   FileRequest,
-  FileSearchEnd,
-  FileSearchHit,
-  FileSearchPattern,
-  FileSearchPosition,
-  FileSearchRejection,
-  FileSearchRequest,
-  FileSkipReason,
-  FileSkips,
   FileSystemFacility,
   FileTarget,
   FileUnsettled,
@@ -81,6 +74,17 @@ export type {
   KeptFile,
   ObjectToken,
 } from './facilities/files.ts'
+export type {
+  FileSearchEnd,
+  FileSearchHit,
+  FileSearchPattern,
+  FileSearchPosition,
+  FileSearchRejection,
+  FileSearchRequest,
+  FileSkipReason,
+  FileSkips,
+} from './facilities/file-search.ts'
+export type { TextOfFile, TextOfFileAnswer } from './facilities/text-of-file.ts'
 
 export { commandFacility } from './facilities/command.ts'
 export type {

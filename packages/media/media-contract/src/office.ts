@@ -1,10 +1,34 @@
-const OFFICE_PARTS: Readonly<Record<string, string>> = {
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'word/document.xml',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xl/workbook.xml',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation':
-    'ppt/presentation.xml',
+type OfficeType = Readonly<{ kind: 'word' | 'excel' | 'powerpoint'; hasMacros: boolean }>
+
+const OFFICE_TYPES: Readonly<Record<string, OfficeType>> = {
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': {
+    kind: 'word',
+    hasMacros: false,
+  },
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': {
+    kind: 'excel',
+    hasMacros: false,
+  },
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': {
+    kind: 'powerpoint',
+    hasMacros: false,
+  },
+  'application/vnd.ms-word.document.macroenabled.12': { kind: 'word', hasMacros: true },
+  'application/vnd.ms-excel.sheet.macroenabled.12': { kind: 'excel', hasMacros: true },
+  'application/vnd.ms-powerpoint.presentation.macroenabled.12': {
+    kind: 'powerpoint',
+    hasMacros: true,
+  },
 }
-export const OFFICE_MEDIA_TYPES = Object.keys(OFFICE_PARTS)
+const MAIN_PART: Readonly<Record<OfficeType['kind'], string>> = {
+  word: 'word/document.xml',
+  excel: 'xl/workbook.xml',
+  powerpoint: 'ppt/presentation.xml',
+}
+export const OFFICE_MEDIA_TYPES = Object.keys(OFFICE_TYPES)
+
+export const officeKindOf = (mediaType: string): OfficeType['kind'] | undefined =>
+  OFFICE_TYPES[mediaType]?.kind
 
 type OfficeZipPart = Readonly<{ name: string; compressedBytes: number; bytes: number }>
 /** A range of the package the check asks for; it is handed the bytes of that range. */
@@ -102,15 +126,15 @@ function* officeDirectory(size: number): Reading<readonly OfficeZipPart[] | unde
 }
 
 function* officeMatches(mediaType: string, size: number): Reading<boolean> {
-  const main = OFFICE_PARTS[mediaType]
-  const parts = main === undefined ? undefined : yield* officeDirectory(size)
-  if (parts === undefined) return false
+  const type = OFFICE_TYPES[mediaType]
+  const parts = type === undefined ? undefined : yield* officeDirectory(size)
+  if (type === undefined || parts === undefined) return false
   const names = new Set(parts.map(part => part.name))
   return (
     names.has('[Content_Types].xml') &&
     names.has('_rels/.rels') &&
-    names.has(main!) &&
-    !parts.some(part => part.name.toLowerCase().endsWith('vbaproject.bin'))
+    names.has(MAIN_PART[type.kind]) &&
+    (type.hasMacros || !parts.some(part => part.name.toLowerCase().endsWith('vbaproject.bin')))
   )
 }
 

@@ -16,6 +16,9 @@ it.each([
   ['report.docx', `${OFFICE}.wordprocessingml.document`],
   ['book.xlsx', `${OFFICE}.spreadsheetml.sheet`],
   ['slides.pptx', `${OFFICE}.presentationml.presentation`],
+  ['memo.docm', 'application/vnd.ms-word.document.macroenabled.12'],
+  ['book.XLSM', 'application/vnd.ms-excel.sheet.macroenabled.12'],
+  ['slides.pptm', 'application/vnd.ms-powerpoint.presentation.macroenabled.12'],
   // A name that is an extension and no more counts as one here.
   ['.json', 'application/json'],
   ['csv', 'text/csv'],
@@ -40,7 +43,7 @@ it.each([
 
 it('keeps the type the picker gave, whatever the name says', () => {
   expect(typed('notes.md', 'text/plain')).toBe('text/plain')
-  expect(DOCUMENT_TYPES).toHaveLength(9)
+  expect(DOCUMENT_TYPES).toHaveLength(12)
 })
 
 it('plays a file as its own video type, or as its name says when it is kept with no type', () => {
