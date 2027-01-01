@@ -548,11 +548,11 @@ extension Hand {
     }
     // When it was last asked and not lifted yet, and whether it is by now.
     var (notYet, isUp) = (now(), false)
-    /// Moves told there for long enough without a break, to see whether the system goes on with it.
-    func holds() throws {
+    /// Moves told there for so long without a break.
+    func holds(for seconds: Double = 0.7) throws {
       let end = now() + 3
       var (since, told) = (now(), now())
-      while told - since < 0.7, told < end {
+      while told - since < seconds, told < end {
         try go()
         if now() - told > 0.08 { since = now() }
         told = now()
@@ -575,10 +575,10 @@ extension Hand {
       if isCarrying { isUp = true } else { notYet = asked }
       guard isMoved || isCarrying && !isBare(way, of: aim) else {
         // Where it carries nothing for an agent it lets go of it wherever that is by then, and what lies there may take it. So
-        // it stays where it was lifted until that is known.
+        // it stays where it was lifted until that is known: half a second, and as long again until what it shows of it is gone.
         if isFirst, !Turn.carriesForUs {
           last = from
-          try holds()
+          try holds(for: 1.5)
           Turn.carriesForUs = true
         }
         return
