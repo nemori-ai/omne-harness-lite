@@ -82,7 +82,6 @@ type Tellers<P> = Readonly<{
 }>
 type At = Readonly<{ marked: boolean; asker: AskerEnd }>
 
-/** A call that could not go on after its wait was stopped by nobody: whoever asked for it is to hear of it. */
 const wasStopped = (terminal: ToolTerminal): boolean =>
   terminal.kind === 'interrupted' && terminal.cause.kind !== 'resume-rejected'
 

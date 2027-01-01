@@ -340,10 +340,10 @@ function hasLeft<P>(
     attempts: ReadonlyMap<string, Readonly<{ segment: object | null }>>
     repin: ToolBindingSelection<P, unknown, never>['repin']
   }>,
-  input: CallAccess<P>,
+  input: CallAccess<P> & Readonly<{ isResuming?: true }>,
 ): boolean {
   const last = [...bound.attempts.values()].at(-1)?.segment
-  if (last == null || 'kind' in last) return false
+  if (input.isResuming !== true || last == null || 'kind' in last) return false
   const still = bound.repin(input, input.call)
   if ('ok' in still) still.ok.release()
   return 'failure' in still
@@ -730,9 +730,8 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
       const previous = bindings.get(key)
       if (previous !== undefined && canonicalDigest(input.request) !== previous.requestDigest)
         return ANOTHER_REQUEST
-      const { request, call, isResuming = false } = input
-      if (previous !== undefined && !(isResuming && hasLeft(previous, input)))
-        return succeed(previous.binding)
+      const { request, call, isResuming } = input
+      if (previous !== undefined && !hasLeft(previous, input)) return succeed(previous.binding)
       const selected = dependencies.registry.selectAndPin(input, request, call, isResuming)
       if ('failure' in selected) return unavailable(selected.failure.diagnostic)
       const operation = operationOf(
