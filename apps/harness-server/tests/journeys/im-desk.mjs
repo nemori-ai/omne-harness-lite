@@ -53,7 +53,14 @@ async function spent() {
     bucket: 'none',
     groupBy: [],
   })
-  return JSON.stringify(asked).match(/"cost":\{"sums":\[[^\]]*\]/u)?.[0] ?? asked.outcome
+  const sumsIn = value => {
+    if (typeof value !== 'object' || value === null) return undefined
+    if (value.cost?.sums !== undefined) return value.cost.sums
+    return Object.values(value)
+      .map(sumsIn)
+      .find(found => found !== undefined)
+  }
+  return sumsIn(asked) ?? asked.outcome
 }
 
 process.once('SIGINT', () => void ends(0))
