@@ -1,0 +1,37 @@
+{
+  "name": "@omne-harness/im-cards",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lets the person bind their account on a company IM with a code, and answer there the cards that may be answered outside the application",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@omne-harness/identity": "workspace:*",
+    "@omne-harness/im": "workspace:*",
+    "@omne-harness/im-contract": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

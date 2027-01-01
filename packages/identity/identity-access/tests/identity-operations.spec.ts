@@ -14,7 +14,11 @@ function handlers(f: Fixture, overrides: Overrides = {}) {
     overrides.operations === 'absent' ? undefined : { ...f.operations, ...overrides.operations }
   const governance =
     overrides.governance === 'absent' ? undefined : { ...f.governance, ...overrides.governance }
-  return createIdentityOperations({ operations: () => operations, governance: () => governance })
+  return createIdentityOperations({
+    operations: () => operations,
+    governance: () => governance,
+    outside: () => f.outside,
+  })
 }
 
 function port(f: Fixture) {

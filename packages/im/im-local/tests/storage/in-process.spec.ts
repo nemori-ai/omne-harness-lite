@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite'
 import { imStoreConformance } from '@omne-harness/im/testing'
 import { describe, expect, it } from 'vitest'
+import { imSqlMaterials } from '../../src/index.ts'
+import cards from '../../src/storage/migration-cards.ts'
 import migration from '../../src/storage/migration.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
@@ -22,7 +24,18 @@ describe('what the storage worker is handed', () => {
 
   it('makes tables that are there to be read', () => {
     const port = portOf(new DatabaseSync(':memory:'))
-    migration.up(port)
-    expect(migration.verify(port)).toEqual({ kind: 'verified' })
+    for (const each of [migration, cards]) {
+      each.up(port)
+      expect(each.verify(port)).toEqual({ kind: 'verified' })
+    }
+  })
+
+  // A database keeps the digest of each migration it went through, and does not open where one is another: what changed is a new migration.
+  it('went through migrations that are never written again', () => {
+    const { migrations } = imSqlMaterials()
+    expect(migrations.map(({ id, checksum }) => [id, checksum])).toEqual([
+      ['im-1', '2086da284a70c9096e0d01920064cc2f6d1c890b6b3e485cb2d0ba223c50dc43'],
+      ['im-2-cards', '0960d30650308b4768b652bdeccc13c9bd9f82dc21fb28a36484d00865abf7a6'],
+    ])
   })
 })

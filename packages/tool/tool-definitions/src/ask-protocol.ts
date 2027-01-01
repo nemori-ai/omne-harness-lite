@@ -129,6 +129,8 @@ const questionCard = (question: AskQuestionInput, index: number): QuestionCard =
     description: optionText(option),
   })),
   declineConsequence: QUESTION_DECLINE,
+  // An answer goes no further than this one question, so the person may give it from a chat too.
+  answerableOutside: true,
 })
 
 function questionBatch({ questions: asked }: QuestionArguments): Outcome<AskBatch, Problems> {

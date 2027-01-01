@@ -21,11 +21,12 @@ export interface Talks {
 export type AccountInUse = Pick<AccountAccess, 'account' | 'options' | 'keys'> &
   Readonly<{ platform: string; person: string }>
 export interface Accounts {
-  /** Every account of a tenant that is held and switched on. */
   inUse(tenant: string): Promise<StoreRead<readonly AccountInUse[]>>
 }
 export interface Providers {
   of(tenant: string, platform: string): ImProvider | undefined
+  /** Whether the deployment itself brought it. Only then may what it hears count as the person's own act. */
+  isOfDeployment(tenant: string, platform: string): boolean
 }
 /** What the person wrote down about who is answered in their name. */
 export interface Briefs {

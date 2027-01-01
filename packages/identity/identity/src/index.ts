@@ -128,3 +128,25 @@ export type {
   IdentityGovernanceRecovery,
 } from './governance.ts'
 export { ACCOUNT_PREFERENCE_LIMITS, isDelegateName } from './governance.ts'
+export {
+  DEFAULT_BINDING_TERMS,
+  OUTSIDE_TEXT_LIMIT,
+  bindingCodeIn,
+  bindingCodesWithin,
+  codeBinds,
+  mintBindingCode,
+} from './outside-accounts.ts'
+export type {
+  BeginBindingOutcome,
+  BindingTerms,
+  BoundAccount,
+  BoundAccountsOutcome,
+  CompleteBindingOutcome,
+  OutsideAccount,
+  OutsideAccountReading,
+  OutsideAccounts,
+  OutsideRecognition,
+  RemoveBindingOutcome,
+  SpoilCodeOutcome,
+  StoredCode,
+} from './outside-accounts.ts'

@@ -1,14 +1,13 @@
 import { DatabaseSync } from 'node:sqlite'
 import type { ImSqlOptions } from '../../src/index.ts'
-import migration from '../../src/storage/migration.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
-import { portOf } from './in-process.ts'
+import { migrated, portOf } from './in-process.ts'
 
 /** The storage as the member is given it, on one database in this process, with every use of it counted. */
 export function countedStorage() {
   const db = new DatabaseSync(':memory:')
-  migration.up(portOf(db))
+  migrated(db)
   const counts = { commits: 0, reads: 0 }
   const state = { away: false }
   const storage = {

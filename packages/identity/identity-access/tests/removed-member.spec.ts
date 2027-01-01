@@ -16,6 +16,7 @@ function world(f: Fixture) {
   const handlers = createIdentityOperations({
     operations: () => f.operations,
     governance: () => f.governance,
+    outside: () => f.outside,
   })
   const loginOf = async (signed: SignedIn) => {
     const identified = await identity.identifyLogin(signed.proof)

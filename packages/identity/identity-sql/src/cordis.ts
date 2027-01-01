@@ -5,6 +5,7 @@ import type {
   IdentityGovernanceRecovery,
   StandingReservations,
   IdentityOperations,
+  OutsideAccounts,
   TenantStandingSource,
 } from '@omne-harness/identity'
 import {
@@ -14,6 +15,7 @@ import {
   standingDestinationResolverKey,
   principalVerifierKey,
   IdentityOperationsService,
+  OutsideAccountsService,
   TenantStandingSourceService,
   identityClockKey,
 } from '@omne-harness/identity/cordis'
@@ -103,6 +105,26 @@ class IdentitySqlGovernanceService extends IdentityGovernanceService {
   }
 }
 
+class SqlOutsideAccountsService extends OutsideAccountsService {
+  readonly begin: OutsideAccounts['begin']
+  readonly complete: OutsideAccounts['complete']
+  readonly spoil: OutsideAccounts['spoil']
+  readonly recognize: OutsideAccounts['recognize']
+  readonly accountOf: OutsideAccounts['accountOf']
+  readonly list: OutsideAccounts['list']
+  readonly remove: OutsideAccounts['remove']
+  constructor(ctx: Context, outside: OutsideAccounts) {
+    super(ctx)
+    this.begin = input => outside.begin(input)
+    this.complete = input => outside.complete(input)
+    this.spoil = input => outside.spoil(input)
+    this.recognize = input => outside.recognize(input)
+    this.accountOf = input => outside.accountOf(input)
+    this.list = input => outside.list(input)
+    this.remove = input => outside.remove(input)
+  }
+}
+
 class SqlReservationsService extends StandingReservationsService {
   readonly observe: StandingReservations['observe']
   readonly reserve: StandingReservations['reserve']
@@ -173,6 +195,7 @@ export const IdentitySqlPlugin = definePlugin({
       terms: constantLoginTerms(judged.terms),
       accessRefreshGranularity: judged.accessRefreshGranularity,
       invitationTerms: constantInvitationTerms(judged.invitationTerms),
+      bindingTerms: judged.bindingTerms,
       scrypt,
       decoyMaterial: derived.material,
       principalVerifier: {
@@ -195,6 +218,7 @@ export const IdentitySqlPlugin = definePlugin({
     new IdentitySqlOperationsService(ctx, provider.operations)
     new IdentitySqlStandingService(ctx, provider.standing)
     new IdentitySqlGovernanceService(ctx, provider.governance)
+    new SqlOutsideAccountsService(ctx, provider.outside)
     new SqlReservationsService(ctx, provider.reservations)
     new SqlGovernanceRecoveryService(ctx, provider.governanceRecovery)
     // One effect, so the order holds: stop new calls first, then wait for scrypt to finish.

@@ -4,6 +4,7 @@ import {
   inProcessPrincipalAuthority,
   type IdentityGovernance,
   type IdentityOperations,
+  type OutsideAccounts,
   type PrincipalAuthority,
   type TenantStandingReading,
   type TenantStandingSource,
@@ -58,6 +59,7 @@ export function standingDouble(): StandingDouble {
 export type Fixture = Readonly<{
   operations: IdentityOperations
   governance: IdentityGovernance
+  outside: OutsideAccounts
   authority: PrincipalAuthority
   standing: StandingDouble
 }>
@@ -80,6 +82,7 @@ export function fixture(): Fixture {
   return {
     operations: identity.operations,
     governance: identity.governance,
+    outside: identity.outside,
     authority: inProcessPrincipalAuthority(),
     standing: standingDouble(),
   }

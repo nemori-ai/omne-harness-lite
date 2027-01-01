@@ -42,6 +42,8 @@ it('exports the service definitions and their keys from ./cordis', () => {
       'standingDestinationResolverKey',
       'IdentityGovernanceService',
       'IdentityOperationsService',
+      'OutsideAccountsService',
+      'outsideAccountsKey',
       'PrincipalIssuerService',
       'PrincipalStandingService',
       'PrincipalVerifierService',
@@ -180,7 +182,8 @@ it('runs every governance contract case through the registered service and remov
           await installed.dispose()
           expect(installed.ctx.get(identityGovernanceKey)).toBeUndefined()
         })
-        return { operations: installed.operations, governance: installed.governance }
+        const { operations, governance, outside } = installed
+        return { operations, governance, outside }
       },
     },
     { start: start.value, short: short.value, long: long.value },
@@ -191,5 +194,9 @@ it('runs every governance contract case through the registered service and remov
   )
   expect(
     report.cases.filter(result => result.status === 'not-applicable').map(result => result.id),
-  ).toEqual(['revoked-stays-invalid-after-restart', 'preference-after-restart'])
+  ).toEqual([
+    'revoked-stays-invalid-after-restart',
+    'bound-after-restart',
+    'preference-after-restart',
+  ])
 })

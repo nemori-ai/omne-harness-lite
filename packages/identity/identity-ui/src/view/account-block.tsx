@@ -10,6 +10,7 @@ import {
   LoadingIndicator,
 } from '@omne-harness/ui-kit'
 import type { AccountModel, AccountState } from '../model/account.ts'
+import type { BoundAccounts } from '../model/bound-accounts.ts'
 import { identityAccount, identityAccountControl, identityAccountRail } from '../parts.ts'
 
 const SURFACE_TEXT = '账号'
@@ -28,7 +29,18 @@ function hintOf(state: AccountState): string {
   return state.kind === 'failed' ? state.text : SURFACE_TEXT
 }
 
+/** What the person bound elsewhere, each to be taken off here; read while the menu is open. */
+function BoundItems({ bound }: { bound: BoundAccounts }) {
+  const { accounts } = useSyncExternalStore(bound.subscribe, bound.getState)
+  return accounts.map(({ platform, account }) => (
+    <DropdownMenuItem key={platform} onSelect={() => void bound.takesOff(platform)}>
+      {`解绑 ${platform} 上的账号 ${account}`}
+    </DropdownMenuItem>
+  ))
+}
+
 function AccountMenu(props: {
+  bound: BoundAccounts
   side: 'top' | 'right'
   state: AccountState
   logout: () => void
@@ -39,13 +51,16 @@ function AccountMenu(props: {
       {props.state.kind === 'failed' && props.retry !== undefined ? (
         <DropdownMenuItem onSelect={props.retry}>重试</DropdownMenuItem>
       ) : null}
+      <BoundItems bound={props.bound} />
       <DropdownMenuItem onSelect={props.logout}>退出登录</DropdownMenuItem>
     </DropdownMenuContent>
   )
 }
 
+type AccountProps = Readonly<{ model: AccountModel; bound: BoundAccounts; logout: () => void }>
+
 /** The sidebar foot's last row, left: the glyph and a neutral word until the protocol names the tenant (Q-DA02). */
-export function AccountBlock(props: { model: AccountModel; logout: () => void }) {
+export function AccountBlock(props: AccountProps) {
   const { model } = props
   const state = useAccountState(model)
   return (
@@ -77,14 +92,14 @@ export function AccountBlock(props: { model: AccountModel; logout: () => void })
             )}
           </IconButton>
         </DropdownMenuTrigger>
-        <AccountMenu side="top" state={state} logout={props.logout} />
+        <AccountMenu side="top" bound={props.bound} state={state} logout={props.logout} />
       </DropdownMenu>
     </div>
   )
 }
 
 /** The account block on the rail: one circle with the glyph and the same menu. */
-export function AccountRail(props: { model: AccountModel; logout: () => void }) {
+export function AccountRail(props: AccountProps) {
   const { model } = props
   const state = useAccountState(model)
   return (
@@ -100,7 +115,13 @@ export function AccountRail(props: { model: AccountModel; logout: () => void }) 
           {glyph}
         </IconButton>
       </DropdownMenuTrigger>
-      <AccountMenu side="right" state={state} logout={props.logout} retry={() => model.retry()} />
+      <AccountMenu
+        side="right"
+        bound={props.bound}
+        state={state}
+        logout={props.logout}
+        retry={() => model.retry()}
+      />
     </DropdownMenu>
   )
 }
