@@ -40,6 +40,7 @@ describe('the line before a model call that would follow the reply of the agent 
   it('is owed when nothing came after the reply, for the call that is about to ask', () => {
     expect(owed(...took(1, 'in-1'), ...replied(2))).toMatchObject({
       call: 9,
+      passage: 'again',
       slot: 'remind-again',
       message: { role: 'system_reminder' },
       written: { kind: 'again-reminded', call: 9 },
@@ -62,6 +63,15 @@ describe('the line before a model call that would follow the reply of the agent 
       [...replied(2), { kind: 'said', call: 3, action: 'a' as ActionId }],
     ],
     ['after the line for a cut reply', [...replied(2), { kind: 'truncation-reminded', call: 2 }]],
+    ['after a reminder', [...replied(2), { kind: 'reminded', call: 2 } as never]],
+    ['after a request that got no reply', [issued(2), fed(2, { failed: true })]],
+    [
+      'after an act that is no request to a model',
+      [
+        { kind: 'issued', call: 2, target: { kind: 'tool' } } as never,
+        { kind: 'fed', call: 2, answer: { kind: 'received', consumption: 'c-2' } } as never,
+      ],
+    ],
     ['once it was written', [...replied(2), { kind: 'again-reminded', call: 9 }]],
     [
       'after a single question to a model, which is in no history',
@@ -69,6 +79,12 @@ describe('the line before a model call that would follow the reply of the agent 
     ],
   ])('is not owed %s', (_when, entries) => {
     expect(owed(...entries)).toBeNull()
+  })
+
+  it('is still owed after a step whose answer names no input', () => {
+    const answerless = { kind: 'fed', call: 3, answer: { kind: 'received', consumption: 'c-3' } }
+    const taken = { kind: 'taken', call: 3, batch: 'batch-3' }
+    expect(owed(...replied(2), taken as never, answerless as never)).not.toBeNull()
   })
 
   it('is still owed after a step that took nothing and after a question to another model', () => {

@@ -284,6 +284,20 @@ describe('encode: an output schema', () => {
       expect(parsed.messages).toEqual(before)
     })
 
+    it('sends every other parameter as it would without it', () => {
+      const bound = {
+        supplier: adapterOf(record),
+        applied: { kind: 'max-output-tokens', value: '1000' },
+        origin: { kind: 'default', source: adapterOf(record) },
+      }
+      const tools = [tool('lookup')]
+      const plain = body(encode(record, { parameterAdoptions: [bound], tools }))
+      const both = [bound, ...asked.parameterAdoptions]
+      const told = body(encode(record, { ...asked, parameterAdoptions: both, tools }))
+      expect({ ...told, messages: null }).toEqual({ ...plain, messages: null })
+      expect(JSON.stringify(plain)).toContain('1000')
+    })
+
     it('says nothing of it when none is asked for', () => {
       const parsed = body(encode(record, { messages: history, tools: [tool('lookup')] }))
       expect(parsed.response_format).toBeUndefined()

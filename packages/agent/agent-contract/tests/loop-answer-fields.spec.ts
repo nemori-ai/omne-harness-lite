@@ -67,7 +67,14 @@ describe('a field an answer is known not to have', () => {
     ])
   })
 
+  it('is refused below a text, which has none', () => {
+    expect(problemsOf(agent('answer.data.report.pass'))).toEqual([
+      expect.stringContaining('answer.data.report has no field pass; it is no object'),
+    ])
+  })
+
   it.each([
+    ['whose name every object inherits', agent('answer.data.value.constructor')],
     ['in the value read by the shape', agent('answer.data.value.passed')],
     ['below the report, which is text', agent('answer.data.report.pass')],
     ['written as a key', agent("answer.data['pass']")],
@@ -83,6 +90,10 @@ describe('a field an answer is known not to have', () => {
     ['the shaped value', agent('answer.data.value.pass && answer.data.value.notes[0].line > 1')],
     ['the text of the report', agent("answer.data.report.matches('ok')")],
     ['a comparison with null', agent('answer.data != null && answer.data.value.pass != null')],
+    [
+      'a name read of a list, which the shape does not speak of',
+      agent('answer.data.value.notes.row.x'),
+    ],
     ['the output of a chat', chat('has(answer.value) && answer.value.pass')],
     ['a value of no written shape', agent('answer.data.value.anything', {})],
     ['a chat without an output', chat('has(answer.value)', {})],
