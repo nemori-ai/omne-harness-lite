@@ -116,7 +116,7 @@ it('tells of what hangs on a sheet by what it is, and not of what only programs 
   expect(thingsOf('', parts)).toEqual([
     SHEET,
     ['表 › 图片 1', '图片', `<oneCellAnchor><pic><blip embed="${image}"></></></>`],
-    ['表 › 形状 1', '形状', '<twoCellAnchor><sp><t>框</></></>'],
+    ['表 › 文本框 1', '文本框', '<twoCellAnchor><sp><t>框</></></>'],
     ['表 › 图片 2', '图片', '<twoCellAnchor><pic><blip link="http://a.invalid/b.png"></></></>'],
     ['表!B2', 'comment', '含 税'],
     ['表 › 控件 1', 'control', 'ObjectType="Button"'],
@@ -132,6 +132,27 @@ it('tells of what hangs on a sheet by what it is, and not of what only programs 
     ],
     ['表 › oleObject', 'oleObject', image],
   ])
+})
+
+it('counts the boxes of a drawing as reading does, where a group holds two and a line holds none', () => {
+  const anchor = (inside: string) => `<twoCellAnchor>${inside}</twoCellAnchor>`
+  const box = (said: string) => `<sp><txBody><p><r><t>${said}</t></r></p></txBody></sp>`
+  const drawn = [
+    box('甲'),
+    `<grpSp>${box('乙')}${box('丙')}</grpSp>`,
+    box(' '),
+    '<cxnSp/>',
+    box('丁'),
+  ]
+  const bytes = {
+    'xl/worksheets/_rels/sheet1.xml.rels': relations(['d', 'drawing', '../d.xml']),
+    'xl/d.xml': `<wsDr>${drawn.map(anchor).join('')}</wsDr>`,
+  }
+  expect(
+    thingsOf('', bytes)
+      .slice(1)
+      .map(([at]) => at),
+  ).toEqual(['表 › 文本框 1', '表 › 文本框 2', '表 › 形状 1', '表 › 形状 2', '表 › 文本框 4'])
 })
 
 it('tells of a cell its content, the value kept beside a formula and how it looks', () => {

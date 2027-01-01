@@ -82,6 +82,13 @@ const DRAWN: readonly (readonly [RegExp, string])[] = [
   [/<(?:sp|cxnSp|grpSp)[ >]/u, '形状'],
 ]
 
+/** How many shapes with words in them one drawing holds: reading counts them one by one. */
+const wordedShapes = (said: string): number =>
+  said
+    .split(/<sp[ >]/u)
+    .slice(1)
+    .filter(each => /<t[^>]*>\s*[^<\s]/u.test(each)).length
+
 /** What a relation of a sheet brings: drawings, comments, tables and the like. */
 export function hanging(pack: OfficePackage, name: string, relation: Relation): readonly Thing[] {
   const things: Thing[] = []
@@ -91,9 +98,10 @@ export function hanging(pack: OfficePackage, name: string, relation: Relation): 
   if (type === 'drawing') {
     const counts = new Map<string, number>()
     for (const { said } of canonicals(source(), tag => ANCHORS.has(tag), linked(pack, target, 0))) {
-      const what = DRAWN.find(([says]) => says.test(said))?.[1] ?? '形状'
+      const boxes = wordedShapes(said)
+      const what = boxes > 0 ? '文本框' : (DRAWN.find(([says]) => says.test(said))?.[1] ?? '形状')
       const count = (counts.get(what) ?? 0) + 1
-      counts.set(what, count)
+      counts.set(what, count + Math.max(0, boxes - 1))
       things.push({
         at: `${name} › ${what} ${String(count)}`,
         what,
