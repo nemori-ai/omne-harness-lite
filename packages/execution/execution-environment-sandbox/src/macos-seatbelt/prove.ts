@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { randomInt } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer, type AddressInfo, type Server } from 'node:net'
 import { join } from 'node:path'
 import type { Confinement, Proof, SandboxBackend } from '../backend.ts'
@@ -19,26 +19,6 @@ const listening = (at: string | undefined): Promise<Server> =>
     if (at === undefined) server.listen(0, '127.0.0.1', () => resolve(server))
     else server.listen(at, () => resolve(server))
   })
-const CHECKS = '/private/tmp'
-const CHECK_OF = /^omne-check-(\d+)-/u
-
-function isGone(pid: number): boolean {
-  try {
-    process.kill(pid, 0)
-    return false
-  } catch (error) {
-    return (error as { code?: unknown }).code === 'ESRCH'
-  }
-}
-
-/** What a check left whose process was killed: removed only where no process has the number in its name any more. */
-async function clearLeftChecks(): Promise<void> {
-  const names = await readdir(CHECKS).catch((): string[] => [])
-  const left = names.filter(name => isGone(Number(CHECK_OF.exec(name)?.[1] ?? process.pid)))
-  const remove = (name: string) => rm(join(CHECKS, name), { recursive: true, force: true })
-  await Promise.all(left.map(name => remove(name).catch(() => undefined)))
-}
-
 const portOf = (server: Server) => (server.address() as AddressInfo).port
 
 const probed = (
@@ -91,7 +71,6 @@ export async function proveSeatbelt(
   { confine, temporaryOf, hidden }: Proving,
   signal?: AbortSignal,
 ): Promise<Proof> {
-  await clearLeftChecks()
   signal?.throwIfAborted()
   const probe = await probeProgram()
   if (probe.kind !== 'ready')
@@ -101,7 +80,7 @@ export async function proveSeatbelt(
     }
   const slot = 9_999_999
   const temporary = temporaryOf(slot)
-  const root = await realpath(await mkdtemp(join(CHECKS, `omne-check-${String(process.pid)}-`)))
+  const root = await realpath(await mkdtemp(`/private/tmp/omne-check-${String(process.pid)}-`))
   const servers: Server[] = []
   try {
     const state = join(root, 'state')
