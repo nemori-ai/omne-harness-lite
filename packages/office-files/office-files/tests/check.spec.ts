@@ -126,7 +126,10 @@ describe('a check of a workbook', () => {
   ])('finds a number written over a formula: %s', (_, column, found) => {
     const bytes = sheet(...column.map((cell, row): MadeCell[] => [row + 1, cell]))
     expect(answer('numbers-among-formulas', bytes)).toEqual(
-      found.map(at => `表!${at}: a number written over, between cells of one formula`),
+      found.map(
+        at =>
+          `表!${at}: a number between cells of one formula: right if it was given, wrong if it was written over`,
+      ),
     )
   })
 
@@ -235,10 +238,18 @@ describe('a check of what a file says', () => {
         `第 1 段: ${JSON.stringify(each)} stands there: right if nobody knows yet, wrong if it was forgotten`,
     )
     expect(answer('left-open', text(said))).toEqual(all)
-    expect(
-      checkOffice({ bytes: text(said) }, LIMITS).checks.find(({ name }) => name === 'left-open')
-        ?.weight,
-    ).toBe('notice')
+  })
+
+  it('does not call wrong what may well be meant', () => {
+    const { checks } = checkOffice({ bytes: text('待定') }, LIMITS)
+    expect(checks.filter(({ weight }) => weight === 'notice').map(({ name }) => name)).toEqual([
+      'numbers-among-formulas',
+      'hidden',
+      'left-open',
+      'numbers-disagree',
+      'bare-charts',
+      'shown-otherwise',
+    ])
   })
 
   it('tells what has to be there and is nowhere, whatever blanks stand between', () => {

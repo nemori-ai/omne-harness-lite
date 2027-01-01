@@ -44,7 +44,7 @@ const WEIGHTS: Readonly<Record<CheckName, Check['weight']>> = {
   opens: 'trouble',
   'formula-errors': 'trouble',
   'not-calculated': 'trouble',
-  'numbers-among-formulas': 'trouble',
+  'numbers-among-formulas': 'notice',
   hidden: 'notice',
   'outside-links': 'trouble',
   'left-to-fill': 'trouble',
