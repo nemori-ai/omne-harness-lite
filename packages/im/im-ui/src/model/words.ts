@@ -75,6 +75,3 @@ export const connectedText = ({ kind }: Connected): string | null =>
   kind === 'connected' ? null : REFUSED[kind]
 export const placeOf = ({ place, with: name }: Pick<ImExchangeView, 'place' | 'with'>): string =>
   place === 'group' ? `#${name.replace(/^#/u, '')}` : name
-
-export const clockText = (at: string): string =>
-  new Date(at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })

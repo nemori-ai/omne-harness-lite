@@ -1,7 +1,6 @@
-import { Button, CopyButton, SettingRow } from '@omne-harness/ui-kit'
+import { Button, CopyButton, SettingRow, formatClock } from '@omne-harness/ui-kit'
 import { useSyncExternalStore, type JSX } from 'react'
 import type { Bindings } from '../model/bindings.ts'
-import { clockText } from '../model/words.ts'
 import { imOwnAccount } from '../parts.ts'
 
 export type OwnAccountProps = Readonly<{
@@ -40,7 +39,7 @@ export function OwnAccount({ bindings, boundAs, assistant }: OwnAccountProps): J
       </SettingRow>
       {open === null ? null : (
         <p className="im-code" role="status">
-          {`${clockText(open.until)} 之前，把这个码私聊发给${assistant === null ? '助理' : `「${assistant}」`}：`}
+          {`${formatClock(open.until)} 之前，把这个码私聊发给${assistant === null ? '助理' : `「${assistant}」`}：`}
           <code>{open.code}</code>
           <CopyButton
             value={open.code}
