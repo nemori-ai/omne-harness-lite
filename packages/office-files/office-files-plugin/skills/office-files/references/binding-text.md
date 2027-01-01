@@ -23,6 +23,7 @@ You do not make up a clause that decides money, blame or law, and you do not dra
 The layout has a standard, GB/T 9704-2012, and the use of each kind a rule, 《党政机关公文处理工作条例》. They bind party and state bodies; others may follow them, and an organization with its own template keeps that. What is not in them is taken for a letter, or sent back.
 
 - A4, text area 156 × 225 mm, 22 lines of 28 characters. Text in 仿宋 size 3 (16 pt), the title in 小标宋 size 2 (22 pt), levels `一、` `（一）` `1.` `（1）`
+- The head, when it has a number: the name of the issuing body, with or without 文件, in red 小标宋, its top 35 mm below the top of the text area; two empty lines, then the number in the middle; 4 mm below it a red line as wide as the text; two empty lines, then the title. The number never stands at the top alone
 - The title is the body that issues it, the matter and the kind of document: 某某关于…的通知. It is no finding, and the finding goes into the first sentence
 - The number has the year in 〔 〕, no 第 and no leading zero: 青运〔2026〕12号
 - The page number is `— 1 —` in 宋体 size 4 (14 pt), below the text area: on odd pages at the right, on even pages at the left, one character in
@@ -39,6 +40,6 @@ The layout has a standard, GB/T 9704-2012, and the use of each kind a rule, 《�
 
 | File | Look at |
 | --- | --- |
-| `gov-good.docx` | A notice after the standard, its title in a font most computers have: who, until when, how cold, and what if not |
+| `gov-good.docx` | A notice after the standard, with its red head, in fonts most computers have: who, until when, how cold, and what if not |
 | `gov-good-2.docx` | A short contract: what was agreed stands on the first page, the terms behind it stay as they are |
 | `gov-bad.docx` | The same notice as a friendly letter |
