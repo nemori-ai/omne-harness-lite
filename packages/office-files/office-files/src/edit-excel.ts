@@ -87,7 +87,7 @@ function sheetOf(source: string) {
 }
 
 const TAG_NAME = /^<([\w.-]+:)?/u
-const closing = (source: string, end: number) => source.lastIndexOf('</', end)
+const closing = (source: string, end: number) => source.lastIndexOf('</', end - 1)
 
 function cellWritten(
   prefix: string,

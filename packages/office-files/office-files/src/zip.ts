@@ -37,7 +37,6 @@ function endOf(view: DataView): number {
   return -1
 }
 
-/** No name that is empty, starts at a root, or has a step that is no folder of the package. */
 const isPlainName = (name: string) => !/^$|^\/|\0|(?:^|\/)\.{1,2}(?:\/|$)/u.test(name)
 
 function packedFrom(view: DataView, local: number, end: number): number | undefined {

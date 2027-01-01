@@ -34,6 +34,10 @@ const otherParts = (before: Uint8Array, after: Uint8Array) => {
 }
 const KEPT = { 'xl/charts/chart1.xml': '<c:chartSpace/>', 'xl/vbaProject.bin': '宏的字节' }
 
+/** Cells stand in rows, rows in the one place for them, and nothing stands beside. */
+const WHOLE =
+  /^<worksheet><sheetData>(?:<row [^>]*>(?:<c [^>]*(?:\/>|>(?:(?!<\/?c[ >]|<\/?row).)*<\/c>))*<\/row>)*<\/sheetData><\/worksheet>$/su
+
 describe('a cell', () => {
   const cell: fc.Arbitrary<MadeCell> = fc.oneof(
     fc.integer({ min: -999, max: 999 }),
@@ -68,6 +72,7 @@ describe('a cell', () => {
         was.delete(place)
         expect(is.delete(place)).toBe(true)
         expect(is).toEqual(was)
+        expect(partsOf(after)['xl/worksheets/sheet1.xml']).toMatch(WHOLE)
         const order = [...cellsOf(after).keys()].map(at => [
           Number(at.replace(/\D/gu, '')),
           at.charCodeAt(0),
@@ -179,6 +184,66 @@ describe('a cell', () => {
     expect(refusal(workbook([['表', sheetXml([['甲']])]]), edit)).toEqual([{ at: edit.at, why }])
   })
 
+  it('is written as the kind it is given: a text, a truth, a number, nothing', () => {
+    const file = workbook([['表', sheetXml([['一', 2, 3, 4, 5]])]])
+    const sheet = partsOf(
+      edited(
+        file,
+        { at: '表!A1', value: 'A&\r' },
+        { at: '表!B1', value: true },
+        { at: '表!C1', value: false },
+        { at: '表!D1', value: null },
+        { at: '表!AA1', value: -0.5 },
+      ),
+    )['xl/worksheets/sheet1.xml']
+    expect(sheet).toBe(
+      '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t xml:space="preserve">A&amp;&#13;</t></is></c><c r="B1" t="b"><v>1</v></c><c r="C1" t="b"><v>0</v></c><c r="D1"/><c r="E1"><v>5</v></c><c r="AA1"><v>-0.5</v></c></row></sheetData></worksheet>',
+    )
+  })
+
+  it('is found in a sheet that does not say where its rows and cells are', () => {
+    const sheet =
+      '<worksheet><sheetData><row><c><v>1</v></c><c><v>2</v></c></row><row><c><v>3</v></c></row></sheetData></worksheet>'
+    const after = edited(
+      workbook([['表', sheet]]),
+      { at: '表!B1', value: 8 },
+      { at: '表!A2', value: 9 },
+    )
+    expect(said(after).slice(1)).toEqual(['表!A1:B1 | 1 | 8', '表!A2 | 9'])
+  })
+
+  it('is no header where a table has none, and below the header of one that has', () => {
+    const withTable = (table: string) =>
+      workbook(
+        [
+          [
+            '表',
+            sheetXml([
+              ['名', '价'],
+              ['甲', 2],
+            ]),
+          ],
+        ],
+        {
+          'xl/worksheets/_rels/sheet1.xml.rels': relations(
+            ['t', 'table', '../tables/table1.xml'],
+            ['o', 'comments', '../c.xml'],
+          ),
+          'xl/tables/table1.xml': table,
+          'xl/c.xml': '<comments/>',
+        },
+      )
+    const [header, row] = [
+      { at: '表!B1', value: 1 },
+      { at: '表!B2', value: 1 },
+    ]
+    const has = withTable('<table ref="A1:B2"><autoFilter ref="A2:B2"/></table>')
+    expect(refusal(has, header)).toEqual([{ at: '表!B1', why: 'table-header' }])
+    expect(said(edited(has, row))).toContain('表!A2:B2 | 甲 | 1')
+    const none = withTable('<table ref="A1:B2" headerRowCount="0"/>')
+    expect(said(edited(none, header))).toContain('表!A1:B1 | 名 | 1')
+  })
+
   it('is not changed twice at once', () => {
     const twice = { at: '表!A1', value: 1 }
     expect(refusal(workbook([['表', sheetXml([['甲']])]]), twice, twice)).toEqual([
@@ -274,6 +339,32 @@ describe('a wording', () => {
       ),
     ).toEqual([{ at: '第 1 段', why: 'twice' }])
   })
+})
+
+it('writes a package any program can walk through: each part where the directory says, as long as it says', () => {
+  const after = edited(workbook([['表', sheetXml([['甲']])]], KEPT), { at: '表!A1', value: '乙' })
+  const view = new DataView(after.buffer, after.byteOffset, after.byteLength)
+  const end = after.length - 22
+  expect(view.getUint32(end, true)).toBe(0x06054b50)
+  const [count, size, start] = [
+    view.getUint16(end + 10, true),
+    view.getUint32(end + 12, true),
+    view.getUint32(end + 16, true),
+  ]
+  expect(view.getUint16(end + 8, true)).toBe(count)
+  expect(start + size).toBe(end)
+  let [at, next] = [start, 0]
+  for (let part = 0; part < count; part += 1) {
+    const local = view.getUint32(at + 42, true)
+    expect(local).toBe(next)
+    expect(view.getUint32(local, true)).toBe(0x04034b50)
+    const name = view.getUint16(at + 28, true)
+    expect(after.slice(local + 4, local + 28)).toEqual(after.slice(at + 6, at + 30))
+    expect(after.slice(local + 30, local + 30 + name)).toEqual(after.slice(at + 46, at + 46 + name))
+    next = local + 30 + name + view.getUint32(at + 20, true)
+    at += 46 + name + view.getUint16(at + 30, true) + view.getUint16(at + 32, true)
+  }
+  expect([at, next]).toEqual([end, start])
 })
 
 it('changes no file that cannot be read', () => {
