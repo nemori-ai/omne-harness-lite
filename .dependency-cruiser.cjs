@@ -89,6 +89,14 @@ module.exports = {
       },
     },
     {
+      name: 'one-way-in-from-outside',
+      comment:
+        'An answer to a card from outside the application is signed for in one place, which only the IM of this release is given: without the IM nothing leads there. apps/harness-server/docs/specs/im.md HS-93',
+      severity: 'error',
+      from: { pathNot: '^apps/harness-server/src/official-plugins/im\\.ts$' },
+      to: { path: '^apps/harness-server/src/official-plugins/im-cards\\.ts$' },
+    },
+    {
       name: 'nobody-knows-computer',
       comment:
         'The computer group is to leave for a repository of its own: outside it, only its row and the lists of what is assembled and released import it. packages/computer/SPEC.md「领域边界」',
