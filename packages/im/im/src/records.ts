@@ -1,6 +1,7 @@
 import type {
   AccountStanding,
   AttachedFile,
+  BriefShows,
   Exchange,
   Landed,
   SendState,
@@ -16,7 +17,6 @@ export type Word = Readonly<{
   kind: 'said' | 'edited' | 'withdrawn'
   of: string | null
   from: Speaker
-  /** The person themselves said it. */
   own: boolean
   meanwhile: boolean
   text: string
@@ -44,10 +44,26 @@ export type Sending = Readonly<{
   why: string | null
 }>
 
+/** A conversation that answers in the name of the person. `opening`: it may not be there yet. `gone`: it was put away. */
+export type Opened = Readonly<{
+  session: string
+  exchange: string
+  request: string
+  shows: BriefShows | null
+  state: 'opening' | 'open' | 'gone'
+  at: string
+}>
+
 /** Something the person has to be told, kept until somebody took it. */
 export type Owed = Readonly<{
   id: string
-  kind: 'somebody-looks-for-you' | 'left-unanswered' | 'unsure' | 'not-hearing' | 'late'
+  kind:
+    | 'somebody-looks-for-you'
+    | 'left-unanswered'
+    | 'not-passed-on'
+    | 'unsure'
+    | 'not-hearing'
+    | 'late'
   exchange: string | null
   place: string
   who: string

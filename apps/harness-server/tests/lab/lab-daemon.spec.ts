@@ -22,7 +22,7 @@ import { socketOf } from '../../src/daemon-supervision.ts'
 import { TENANT_UNIT_DOMAIN } from '../../src/unit-gate.ts'
 import {
   bodyOf,
-  distributionPath,
+  releaseAskingNobody,
   freePort,
   killTree,
   runOmne,
@@ -176,7 +176,7 @@ describe('the lab assembly under the daemon profile', () => {
       const script = join(root, 'script.json')
       writeFileSync(script, JSON.stringify(SCRIPT))
       const distribution = join(root, 'daemon.distribution.json')
-      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      const bundled = releaseAskingNobody() as object
       writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 1 }))
       const port = await freePort()
       const setup = lab(
@@ -296,7 +296,7 @@ describe('the lab assembly under the daemon profile', () => {
       const script = join(root, 'script-two.json')
       writeFileSync(script, JSON.stringify(TWO_ROUNDS))
       const distribution = join(root, 'two-workers.distribution.json')
-      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      const bundled = releaseAskingNobody() as object
       writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 2 }))
       const port = await freePort()
       const setup = lab(
@@ -435,7 +435,7 @@ describe('the lab assembly under the daemon profile', () => {
       const script = join(root, 'script-unread.json')
       writeFileSync(script, JSON.stringify(SCRIPT))
       const distribution = join(root, 'unread.distribution.json')
-      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      const bundled = releaseAskingNobody() as object
       writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 2 }))
       const port = await freePort()
       const setup = lab(
@@ -513,7 +513,7 @@ describe('the lab assembly under the daemon profile', () => {
       const script = join(root, 'script-jobs.json')
       writeFileSync(script, JSON.stringify({ steps: [] }))
       const distribution = join(root, 'jobs.distribution.json')
-      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as {
+      const bundled = releaseAskingNobody() as {
         rows: readonly { id: string; config: object }[]
       }
       // A round of the schedules every second: a worker that should not dispatch would be seen judging at once.
@@ -672,7 +672,7 @@ describe('the lab assembly under the daemon profile', () => {
       const script = join(root, 'script-paused.json')
       writeFileSync(script, JSON.stringify(KEEPS_OPEN))
       const distribution = join(root, 'paused.distribution.json')
-      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      const bundled = releaseAskingNobody() as object
       writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 2 }))
       const port = await freePort()
       const setup = lab(
@@ -831,7 +831,7 @@ describe('the lab assembly under the daemon profile', () => {
       const script = join(root, `script-placed-${tag}.json`)
       writeFileSync(script, JSON.stringify(PLACED))
       const distribution = join(root, `placed-${tag}.distribution.json`)
-      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      const bundled = releaseAskingNobody() as object
       const placing = tag === 'off' ? {} : { callPlacement: { enabled: true, queueBound: 0 } }
       writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 2, ...placing }))
       const port = await freePort()
@@ -952,7 +952,7 @@ describe('the lab assembly under the daemon profile', () => {
       const script = join(root, 'script-look.json')
       writeFileSync(script, JSON.stringify(LOOKS))
       const distribution = join(root, 'look.distribution.json')
-      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      const bundled = releaseAskingNobody() as object
       writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 2 }))
       const port = await freePort()
       const setup = lab(
@@ -1085,7 +1085,7 @@ describe('one tenant on two workers, with every session started at once', () => 
       const script = join(root, 'script-burst.json')
       writeFileSync(script, JSON.stringify(LISTS))
       const distribution = join(root, 'burst.distribution.json')
-      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      const bundled = releaseAskingNobody() as object
       writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 2 }))
       const port = await freePort()
       const setup = lab(
@@ -1165,7 +1165,7 @@ describe('the Worker slots of the machine, under the daemon profile', () => {
   }
   const budgeted = (tag: string, total: number): string => {
     const distribution = join(root, `slots-${tag}.distribution.json`)
-    const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+    const bundled = releaseAskingNobody() as object
     const stated = { ...bundled, workers: 2, workerSlots: { total } }
     writeFileSync(distribution, JSON.stringify(stated))
     return distribution

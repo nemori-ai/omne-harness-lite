@@ -49,7 +49,12 @@ export function attachIm(scope: ToolExecutionScope, bound: BoundIm): ToolExecuti
   }
 }
 
-export type ImReleaseSource = Readonly<{ tenant: string; im(): ImExchanges | undefined }>
+export type ImReleaseSource = Readonly<{
+  tenant: string
+  im(): ImExchanges | undefined
+  /** The conversation that asks; undefined: that cannot be told. */
+  session(): Promise<string | undefined>
+}>
 const lent = new WeakMap<AbortSignal, ImReleaseSource>()
 export const imReleaseSourceOf = (signal: AbortSignal): ImReleaseSource | undefined =>
   lent.get(signal)

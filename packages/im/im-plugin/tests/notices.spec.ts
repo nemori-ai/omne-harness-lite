@@ -16,6 +16,7 @@ const owed = (kind: Owed['kind'], more: Partial<Owed> = {}): Owed => ({
 const KINDS = [
   'somebody-looks-for-you',
   'left-unanswered',
+  'not-passed-on',
   'unsure',
   'not-hearing',
   'late',
@@ -41,12 +42,13 @@ it('says who, where and what; and of what nobody knows, that it is not sent agai
   expect(told.map(({ title }) => title)).toEqual([
     '小李 在 IM 里找你',
     '「小李」停下了，还有话没回',
+    '有一句没转告给「小李」',
     '发给「小李」的一句，不知道发没发出去',
     '小李 连不上，收不到同事的消息了',
     '你不在线时，小李 找过你',
     '小李 在「华东运营」里找你',
   ])
-  expect(told[2]?.body).toContain('不会再发一遍')
+  expect(told[3]?.body).toContain('不会再发一遍')
   expect(told[0]).toMatchObject({
     eventId: 'somebody-looks-for-you/1',
     subject: 'slack/private/U1',

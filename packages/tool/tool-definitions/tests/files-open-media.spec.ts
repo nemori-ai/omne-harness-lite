@@ -28,7 +28,8 @@ const REF = (mediaType: string, key = 'k-kept') => ({
 })
 const INTERVAL = { start_seconds: 1, end_seconds: 3 }
 
-function setup(options: Readonly<{ reader?: boolean; limits?: Record<string, number> }> = {}) {
+type Setup = Readonly<{ reader?: boolean; sealed?: true; limits?: Record<string, number> }>
+function setup(options: Setup = {}) {
   const fixture = filesFixture({
     '/w/talk.wav': WAV,
     '/w/talk.mp3': WAV,
@@ -43,10 +44,11 @@ function setup(options: Readonly<{ reader?: boolean; limits?: Record<string, num
     '/w/notes.txt': 'n',
   })
   const double = readerDouble()
-  const environment: FilesAuthorEnvironment =
-    options.reader === false
-      ? fixture.environment
-      : { ...fixture.environment, reader: double.reader }
+  const environment: FilesAuthorEnvironment = {
+    ...fixture.environment,
+    ...(options.reader === false ? {} : { reader: double.reader }),
+    ...(options.sealed === undefined ? {} : { sealed: options.sealed }),
+  }
   const author = value(createFilesAuthor(filesConstruction(options.limits)))
   const open = (args: Record<string, unknown>) => runBlocks(author, 'open', args, environment)
   return { fixture, double, open }
@@ -130,6 +132,20 @@ describe('Files open by path, as T3 has it', () => {
 })
 
 describe('Files open by content reference, as T3 has it', () => {
+  it.each(['image/png', 'audio/wav', 'video/mp4', 'application/pdf'])(
+    'a %s in a sealed place: refused, and no store or reader is asked for it',
+    async type => {
+      const { fixture, double, open } = setup({ sealed: true })
+      const ref = REF(type)
+      fixture.held.set(ref.key, succeed(productOf({ mediaType: type, bytes: new Uint8Array(10) })))
+      expect(shape(await open({ ref }))).toEqual([
+        'open did not run: this conversation answers other people, so nothing is opened or saved by a reference in it. Sending it again will not help. Instead: open a file of an attached workspace by its path.',
+      ])
+      expect(double.asked).toEqual([])
+      expect(shape(await open({ path: '/w/talk.wav' }))[1]).toBe('<voice>')
+    },
+  )
+
   it.each(['image/png', 'audio/wav'])(
     'a %s the tenant keeps: held for this call, answered as the same reference, no bytes copied',
     async type => {

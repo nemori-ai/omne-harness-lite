@@ -26,16 +26,26 @@ const SOURCE: Readonly<Record<NonNullable<Ordinary['source']>, string>> = {
   default: 'default',
 }
 const CONFIGURED = { yes: 'set', no: 'not set', unknown: 'not known whether set' } as const
-const NOT_WRITABLE = {
-  'by-person': 'it is for a person to set, on the settings page',
-  experiment: 'it is an experiment, which a person sets on the settings page',
-  locked: 'locked by the organization',
-  'prohibited-above': 'prohibited by the organization',
-  'not-a-source': 'this layer does not set it',
-  'out-of-bound': 'the value is outside what the organization allows',
-} as const
-const BY_A_PERSON =
-  'configure writes or clears an ordinary setting. A secret or a permission is set by a person, on the settings page or on a card.'
+const INDEPENDENT_CATEGORY = 'independent'
+
+type Named = Readonly<{ category: string; name: string }>
+/** The page a person changes them on: what an asset declared (its provider is `<category>:<name>`) is on the page of that asset. */
+function pageOf({ category, name }: Named): string {
+  if (category !== INDEPENDENT_CATEGORY) return `on the page of ${category} ${name}`
+  const [, bringer, brought] = /^([^:/]+):([^/]+)\//u.exec(name) ?? []
+  return bringer === undefined ? 'on the settings page' : `on the page of ${bringer} ${brought}`
+}
+
+const notWritableFor = (asset: Named) =>
+  ({
+    'by-person': `it is for a person to set, ${pageOf(asset)}`,
+    experiment: `it is an experiment, which a person sets ${pageOf(asset)}`,
+    locked: 'locked by the organization',
+    'prohibited-above': 'prohibited by the organization',
+    'not-a-source': 'this layer does not set it',
+  }) as const
+const byAPerson = (asset: Named): string =>
+  `configure writes or clears an ordinary setting. A secret or a permission is set by a person, ${pageOf(asset)} or on a card.`
 const GIVE_ONE = 'give value to write the setting, or clear: true to clear what this layer set'
 
 const json = (value: unknown) => JSON.stringify(value) ?? 'null'
@@ -58,15 +68,16 @@ function typeOf(schema: unknown): string {
 
 const notWritable = (
   setting: Ordinary,
-  why: Exclude<keyof typeof NOT_WRITABLE, 'out-of-bound'>,
+  why: keyof ReturnType<typeof notWritableFor>,
+  asset: Named,
 ): Answer =>
   fail({
     kind: 'denied',
-    why: `${setting.item} cannot be written here: ${NOT_WRITABLE[why]}`,
+    why: `${setting.item} cannot be written here: ${notWritableFor(asset)[why]}`,
     change: null,
   })
 
-function rowOf(setting: HeldSetting): readonly string[] {
+function rowOf(setting: HeldSetting, asset: Named): readonly string[] {
   if (setting.kind === 'secret') return [setting.item, 'secret', CONFIGURED[setting.configured]]
   if (setting.kind === 'permission') return [setting.item, 'permission', 'not read here']
   const { effective, source, writable } = setting
@@ -75,12 +86,9 @@ function rowOf(setting: HeldSetting): readonly string[] {
     effective.kind === 'set' ? shown(effective.value) : 'unset',
     source === null ? '' : SOURCE[source],
     typeOf(setting.schema),
-    writable === 'yes' ? '' : `cannot be written here: ${NOT_WRITABLE[writable]}`,
+    writable === 'yes' ? '' : `cannot be written here: ${notWritableFor(asset)[writable]}`,
   ]
 }
-
-/** The settings of one held asset or independent declaration as the tenant layer has them now, or why they cannot be read. */
-const INDEPENDENT_CATEGORY = 'independent'
 
 function unknownCategory(faces: Ready['faces'], category: string): Answer | null {
   if (category === INDEPENDENT_CATEGORY) return null
@@ -89,7 +97,7 @@ function unknownCategory(faces: Ready['faces'], category: string): Answer | null
     : null
 }
 
-const notThere = ({ category, name }: Readonly<{ category: string; name: string }>): Answer =>
+const notThere = ({ category, name }: Named): Answer =>
   category === INDEPENDENT_CATEGORY
     ? wrong(
         'name',
@@ -98,9 +106,10 @@ const notThere = ({ category, name }: Readonly<{ category: string; name: string 
       )
     : notHeld(category, name)
 
+/** The settings of one held asset or independent declaration as the tenant layer has them now, or why they cannot be read. */
 async function held(
   { source, faces }: Ready,
-  asset: Readonly<{ category: string; name: string }>,
+  asset: Named,
 ): Promise<Readonly<{ face: HeldSettings; items: readonly HeldSetting[] }> | Answer> {
   const missingCategory = unknownCategory(faces, asset.category)
   if (missingCategory !== null) return missingCategory
@@ -119,21 +128,18 @@ async function held(
 }
 
 export const settings: Handler<'settings'> = async (ready, { category, name }) => {
-  const read = await held(ready, { category, name })
+  const asset = { category, name }
+  const read = await held(ready, asset)
   if (!('items' in read)) return read
   const body =
     read.items.length === 0
       ? ['It has no setting.']
-      : [...columns(read.items.map(rowOf)), BY_A_PERSON]
+      : [...columns(read.items.map(item => rowOf(item, asset))), byAPerson(asset)]
   return done(`settings ${category} ${name}`, body, ready.source.revision())
 }
 
 // AS-28: only an ordinary item is written; a secret or a permission is refused before any write.
-function writableOf(
-  asset: Readonly<{ category: string; name: string }>,
-  items: readonly HeldSetting[],
-  item: string,
-): Ordinary | Answer {
+function writableOf(asset: Named, items: readonly HeldSetting[], item: string): Ordinary | Answer {
   const found = items.find(one => one.item === item)
   if (found === undefined) {
     const ordinary = items.filter(one => one.kind === 'ordinary').map(one => one.item)
@@ -143,14 +149,14 @@ function writableOf(
   if (found.kind === 'secret')
     return closed(
       `${item} is a secret, and its value is not written through this tool`,
-      'ask the person to set it on the settings page',
+      `ask the person to set it ${pageOf(asset)}`,
     )
   if (found.kind === 'permission')
     return closed(
       `${item} is a permission, and it is not read or written through this tool`,
-      'the person decides it on a card or on the settings page',
+      `the person decides it on a card or ${pageOf(asset)}`,
     )
-  return found.writable === 'yes' ? found : notWritable(found, found.writable)
+  return found.writable === 'yes' ? found : notWritable(found, found.writable, asset)
 }
 
 const already = (setting: Ordinary, change: Change): boolean =>
@@ -159,7 +165,7 @@ const already = (setting: Ordinary, change: Change): boolean =>
     : setting.own.kind === 'set' && json(setting.own.value) === json(change.value)
 
 function refused(
-  asset: Readonly<{ category: string; name: string }>,
+  asset: Named,
   setting: Ordinary,
   value: unknown,
   outcome: Exclude<SettingWritten, 'written' | 'no-change'>,
@@ -187,7 +193,7 @@ function refused(
     case 'out-of-bound':
       return wrong('value', value, `it is outside what the organization allows for ${setting.item}`)
     default:
-      return notWritable(setting, outcome)
+      return notWritable(setting, outcome, asset)
   }
 }
 

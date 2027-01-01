@@ -2,6 +2,7 @@
 import { parseInstant } from '@omne-harness/utc-instant'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { BACK_SETTLE_MS, GATHER_MS, SessionDriver } from '../src/model/session-driver.ts'
 import { stepList, type ListedSession, type SessionList } from '../src/model/session-list.ts'
 import { SessionListView } from '../src/view/session-list-panel.tsx'
 import { createFakeClient } from './fixtures/fake-client.ts'
@@ -89,6 +90,77 @@ describe('a list the server says has changed', () => {
     await vi.waitFor(() =>
       expect(document.querySelector<HTMLElement>('[data-work]')?.dataset['work']).toBe('working'),
     )
+  })
+
+  it('is read soon after the first of a burst and once more for the rest of it: a row does not go on moving after its agent stopped', async () => {
+    const fake = createFakeClient()
+    const due: Array<Readonly<{ run: () => void; at: number }>> = []
+    let now = 0
+    const schedule = (run: () => void, delayMs: number) => {
+      const held = { run, at: now + delayMs }
+      due.push(held)
+      return () => void due.splice(due.indexOf(held) >>> 0, 1)
+    }
+    const until = (at: number) => {
+      for (let next = due[0]; next !== undefined && next.at <= at; next = due[0]) {
+        now = next.at
+        due.shift()
+        next.run()
+      }
+      now = at
+    }
+    const driver = new SessionDriver({ client: fake.client, tenant: TENANT as never, schedule })
+    const answerWith = async (lifecycle: ListedSession['lifecycle']) => {
+      ;(await fake.next('list-sessions')).answer(listPage([row('甲', { lifecycle }) as never]))
+      await vi.waitFor(() => expect(driver.getState().list.kind).toBe('read'))
+    }
+    const reads = () => fake.calls.filter(call => call.operation === 'list-sessions').length
+    driver.loadList()
+    await answerWith('active')
+    driver.listChanged()
+    until(30)
+    driver.listChanged()
+    until(GATHER_MS)
+    await answerWith('dormant')
+    expect(reads()).toBe(2)
+    for (let told = 0; told < 5; told += 1) driver.listChanged()
+    until(GATHER_MS + BACK_SETTLE_MS - 1)
+    await Promise.resolve()
+    expect(reads()).toBe(2)
+    until(GATHER_MS + BACK_SETTLE_MS)
+    await answerWith('dormant')
+    expect(reads()).toBe(3)
+    until(10_000)
+    await Promise.resolve()
+    expect(reads()).toBe(3)
+    driver.listChanged()
+    driver.dispose()
+    expect(due).toEqual([])
+  })
+
+  it('draws again only the rows that changed', () => {
+    const at = (text: string) => {
+      const parsed = parseInstant(text)
+      if (!parsed.ok) throw new Error('fixture instant')
+      return { lastActivityAt: parsed.value }
+    }
+    const [then, later] = ['2026-12-23T00:00:10.000Z', '2026-12-23T00:00:20.000Z']
+    const before = pageOf([
+      row('a', { lifecycle: 'active' }),
+      row('b', at(then)),
+      row('c', at(then)),
+    ])
+    const reading = stepList({ kind: 'read', issued: 1, page: before }, { kind: 'list-changed' })
+    const { list } = stepList(reading.list, {
+      kind: 'list-read',
+      token: 2,
+      answer: answer([row('a', { lifecycle: 'dormant' }), row('b', at(then)), row('c', at(later))]),
+    })
+    const after = 'page' in list ? list.page.sessions : []
+    expect(
+      after.map(item => item === before.sessions.find(was => was.session === item.session)),
+    ).toEqual([false, true, false])
+    expect(after[0]?.lifecycle).toBe('dormant')
   })
 
   it('that changes while it is read is read once more after, however often it changed', () => {

@@ -208,13 +208,14 @@ export type ToolCallRoot = Readonly<{
   files?: FilesScope
   source?: string
 }>
-/** Where a call works by default, the directories attached to its session, and the files it may touch (see `pinnedFiles`). The root of an instance, not what is attached of it, tells whose a file is. The `files` of a root are what a call may touch because of it, left out all of them; `source` is what the kind of a root of no workspace is asked by. Without a path nothing is where it would work by default, and `why` says so: only what names an absolute path is done. */
+/** Where a call works by default, the directories attached to its session, and the files it may touch (see `pinnedFiles`). The root of an instance, not what is attached of it, tells whose a file is. The `files` of a root are what a call may touch because of it, left out all of them; `source` is what the kind of a root of no workspace is asked by. Without a path nothing is where it would work by default, and `why` says so: only what names an absolute path is done. `sealed`: it works for people who are not its tenant, so nothing is opened or saved by a reference alone, which only tells whose a medium is. */
 export type ToolCallDirectory =
   | Readonly<{
       path: string
       roots: readonly ToolCallRoot[]
       generation?: string
       files?: FilesScope
+      sealed?: true
     }>
   | Readonly<{
       path: null
@@ -222,6 +223,7 @@ export type ToolCallDirectory =
       roots: readonly ToolCallRoot[]
       generation?: string
       files: FilesScope
+      sealed?: true
     }>
 export type ToolCallFields = Readonly<{
   command: string | null

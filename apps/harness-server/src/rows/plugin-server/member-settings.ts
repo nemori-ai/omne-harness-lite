@@ -1,4 +1,4 @@
-import type { BodyContract } from '@omne-harness/assets'
+import { digestBytes, type BodyContract } from '@omne-harness/assets'
 import { INDEPENDENT_SETTINGS_POINT } from '@omne-harness/assets-cordis-contract/cordis'
 import { dataBody, type Alongside } from '@omne-harness/plugin-host-local'
 import { defineSettings, settingsKeyOf } from '@omne-harness/settings'
@@ -15,14 +15,19 @@ export async function memberSettings(
   if (contract?.settings === undefined || read.kind !== 'ok') return []
   const provided = await contract.settings(read.value, { capabilityName: key })
   if (provided === null || provided === undefined) return []
-  const definition = defineSettings({
+  const content = {
     ...provided,
     providerId: from,
     definitionId: `${contract.category}:${key}`,
-    items: provided.items.filter(
-      item => item.sensitivity !== 'secret' && item.category !== 'governance',
-    ),
-  })
+    items: provided.items
+      .filter(item => item.sensitivity !== 'secret' && item.category !== 'governance')
+      .map(item => ({
+        ...item,
+        presentation: { ...item.presentation, title: `${key}：${item.presentation.title}` },
+      })),
+  }
+  const version = digestBytes(new TextEncoder().encode(JSON.stringify(content)))
+  const definition = defineSettings({ ...content, version })
   if (definition.kind !== 'defined')
     throw new Error(
       `the settings of the category ${contract.category} cannot be declared for it (${definition.kind})`,

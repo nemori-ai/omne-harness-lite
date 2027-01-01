@@ -70,7 +70,8 @@ async function readAsMaintainer(
 
 export function reachOf(work: Pick<WorkSnapshot, 'creation' | 'changes'>): ScheduleSessionReach {
   const selected = selectedResource(work)
-  return selected.kind === 'none' && selected.why !== 'emptied' ? 'every-file' : 'attached'
+  const isOpen = selected.kind === 'none' && selected.why !== 'emptied'
+  return isOpen && work.creation.sealed !== true ? 'every-file' : 'attached'
 }
 
 /** The files the work of a session reaches: what a schedule leaves to a session runs there. */

@@ -11,7 +11,6 @@ export type DispatchInput = Readonly<{
   word: 'binding' | 'card' | null
   exchange: Exchange | null
   brief: boolean
-  /** What the exchange was stopped for is no more. */
   gone: boolean
   /** The account the assistant hears with is the person's own. */
   asPerson: boolean
@@ -25,6 +24,8 @@ export type Dispatch =
   | Readonly<{ kind: 'change' }>
   | Readonly<{ kind: 'exchange'; step: Exclude<Step, { kind: 'barred' }> }>
   | Readonly<{ kind: 'open' }>
+  /** It was said too long ago to be answered as if just said: it is kept for the person to pick. */
+  | Readonly<{ kind: 'kept' }>
   | Readonly<{ kind: 'tell'; what: Tell }>
 
 const ignore = (why: Extract<Dispatch, { kind: 'ignore' }>['why']): Dispatch => ({
@@ -45,10 +46,11 @@ function inExchange(input: DispatchInput, exchange: Exchange): Dispatch {
   }
   // What the person asked is answered however late; anything else that late is the person's to pick from.
   const isTheirQuestion = exchange.home?.kind === 'work' && exchange.state !== 'over'
-  if (input.late && !isTheirQuestion && exchange.state !== 'taken')
-    return isAsked || exchange.state === 'talking'
-      ? { kind: 'tell', what: 'late' }
-      : ignore('not-ours')
+  if (input.late && !isTheirQuestion && exchange.state !== 'taken') {
+    if (!isAsked && exchange.state !== 'talking') return ignore('not-ours')
+    const isFree = exchange.state !== 'stopped' || exchange.why === 'late'
+    return brief && isFree ? { kind: 'kept' } : { kind: 'tell', what: 'late' }
+  }
   const step = stepOf(exchange, { kind: 'colleague', addressed: isAsked, brief })
   return step.kind === 'barred' ? ignore('not-ours') : { kind: 'exchange', step }
 }
@@ -65,6 +67,6 @@ export function dispatchOf(input: DispatchInput): Dispatch {
   if (isPrivate && input.asPerson && !brief) return ignore('not-ours')
   if (heard.addressed !== 'yes' && !isPrivate) return ignore('not-ours')
   if (speaker === 'self') return { kind: 'tell', what: 'self-spoke' }
-  if (input.late) return { kind: 'tell', what: 'late' }
+  if (input.late) return brief ? { kind: 'kept' } : { kind: 'tell', what: 'late' }
   return brief ? { kind: 'open' } : { kind: 'tell', what: 'no-brief' }
 }

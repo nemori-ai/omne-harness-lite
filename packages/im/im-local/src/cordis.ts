@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { ImAccounts, ImExchanges } from '@omne-harness/im-contract'
+import type { ImAccounts, ImBriefs, ImExchanges } from '@omne-harness/im-contract'
 import { ImExchangesService } from '@omne-harness/im-cordis-contract/cordis'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
 import {
@@ -19,10 +19,12 @@ export type ImLocalConfiguration = Omit<ImLocalOptions, 'sql'> &
 class LocalIm extends ImExchangesService {
   readonly exchanges: ImExchanges
   readonly accounts: ImAccounts
-  constructor(ctx: Context, { exchanges, accounts }: ImLocalApplication) {
+  readonly briefs: ImBriefs
+  constructor(ctx: Context, { exchanges, accounts, briefs }: ImLocalApplication) {
     super(ctx)
     this.exchanges = exchanges
     this.accounts = accounts
+    this.briefs = briefs
   }
 }
 

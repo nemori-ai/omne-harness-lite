@@ -46,6 +46,7 @@ export type SceneQualification = {
   agent: boolean | ((action: string) => boolean)
   session: boolean | 'unavailable'
   hold?: (request: SessionAccessRequest<string>) => Promise<void> | undefined
+  made?: Parameters<typeof creation>[0]
 }
 export async function scene(
   session = 'journal-session',
@@ -91,7 +92,7 @@ export async function scene(
     },
     ...(budget ? { budget } : {}),
   })
-  const value = creation({ initial: ordinaryInput('input-1') })
+  const value = creation({ initial: ordinaryInput('input-1'), ...qualification.made })
   const command: Extract<SessionCommand, { kind: 'create' }> = {
     kind: 'create',
     input: {

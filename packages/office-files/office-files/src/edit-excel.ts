@@ -12,8 +12,8 @@ export type CellEdit = Readonly<{ row: number; column: number; content: CellCont
 /** Why a cell cannot be changed by itself. `part-of-more`: one formula fills it together with others. */
 export type CellRefusal = 'part-of-more' | 'inside-merged' | 'table-header'
 
-type Formula = { type: string; shared: string; over: string; text: string }
-type Held = {
+export type Formula = { type: string; shared: string; over: string; text: string }
+export type Held = {
   row: number
   column: number
   tag: Tag
@@ -32,10 +32,10 @@ export function rangeOf(ref: string): Range {
   const [from, to] = ref.split(':')
   return [...placeOf(from ?? ''), ...placeOf(to ?? from ?? '')] as unknown as Range
 }
-const isWithin = ([left, top, right, bottom]: Range, { column, row }: CellEdit | Held) =>
+export const isWithin = ([left, top, right, bottom]: Range, { column, row }: CellEdit | Held) =>
   column >= left && column <= right && row >= top && row <= bottom
 
-function sheetOf(source: string) {
+export function sheetOf(source: string) {
   const rows: Row[] = []
   const merged: Range[] = []
   let data: Readonly<{ tag: Tag; isEmpty: boolean }> | undefined
@@ -86,7 +86,7 @@ function sheetOf(source: string) {
   return { rows, merged, data, dataEnd }
 }
 
-const TAG_NAME = /^<([\w.-]+:)?/u
+export const TAG_NAME = /^<([\w.-]+:)?/u
 const closing = (source: string, end: number) => source.lastIndexOf('</', end - 1)
 
 function cellWritten(

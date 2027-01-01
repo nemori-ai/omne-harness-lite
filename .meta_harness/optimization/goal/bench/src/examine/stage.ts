@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { askingNobody } from '../asking-nobody.ts'
 import { writeFiles } from './checks.ts'
 import { prepareKeychain } from './keychain.ts'
 import type { Files } from './product.ts'
@@ -125,8 +126,7 @@ export async function openStage(
     if (done.status !== 0) throw new Error(`${what} failed: ${done.stderr.slice(0, 400)}`)
     return done.stdout
   }
-  const distArgs =
-    options.distribution === undefined ? [] : ['--distribution', options.distribution]
+  const distArgs = ['--distribution', options.distribution ?? askingNobody(directory)]
   const setup = ['setup', '--port', String(port), '--workspace', workspace]
   must('setup', run(options.lab, setup, options.keyFile))
   const out = join(directory, 'serve.out')

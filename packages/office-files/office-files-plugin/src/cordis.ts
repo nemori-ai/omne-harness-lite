@@ -7,11 +7,14 @@ import {
 } from '@omne-harness/media-cordis-contract/cordis'
 import {
   createOfficeComparer,
+  createOfficeLayout,
   createOfficeTextEngine,
   OFFICE_TEXT_ENGINE,
 } from '@omne-harness/office-files-engine'
+import { attachOfficeLayout } from '@omne-harness/office-files-tools'
 import {
   officialPlugin,
+  officialToolsKey,
   type OfficialItem,
   type OfficialPlugin,
 } from '@omne-harness/plugin-official/cordis'
@@ -21,11 +24,12 @@ import { toolFileComparersKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { OFFICE_EXTENSIONS, officeFileComparer } from './comparers.ts'
 import { officeFilesConfigSchema, type OfficeFilesConfig } from './config.ts'
 import { OFFICE_KINDS, officeConverter } from './converters.ts'
+import { officeDeclares, TOOLS_POINT } from './declares.ts'
 
 const here = { module: 'dist/cordis.js', export: 'officeFiles' } as const
 
 /** What this Plugin asks of the application. */
-export type OfficeHost = Readonly<{ time(ctx: Context): Pick<TimeSource, 'after'> }>
+export type OfficeHost = Readonly<{ time(ctx: Context): TimeSource }>
 
 const engine = (host: OfficeHost): OfficialItem => ({
   point: MEDIA_ENGINES_POINT,
@@ -64,13 +68,26 @@ const comparers = (host: OfficeHost) =>
     },
   }))
 
+const office = (host: OfficeHost): OfficialItem => ({
+  point: TOOLS_POINT,
+  key: 'Office',
+  ...here,
+  needs: [officialToolsKey],
+  put(ctx: Context, config) {
+    const layout = createOfficeLayout((config as OfficeFilesConfig).layout, host.time(ctx))
+    ctx.effect(() => () => layout.close(), 'office-files.layout')
+    ctx.officialTools.bring('Office', (_ctx, _call, scope) => attachOfficeLayout(scope, layout))
+  },
+})
+
 /** Word, Excel and PowerPoint files, for any agent. Without it they are kept and handed over as before, and nobody reads them. */
 export const officeFiles = (host: OfficeHost): OfficialPlugin =>
   officialPlugin({
     name: 'office-files',
     summary:
-      'Word, Excel and PowerPoint files: what they say and where, for the agent that is given one and for a search by content; and what else changed in one that is handed over.',
+      'Word, Excel and PowerPoint files: what they say and where, for the agent that is given one and for a search by content; what else changed in one that is handed over; and how it looks once it is laid out.',
     root: new URL('../', import.meta.url),
     Config: officeFilesConfigSchema as never,
-    members: [engine(host), ...converters, ...comparers(host)],
+    declares: officeDeclares,
+    members: [engine(host), ...converters, ...comparers(host), office(host)],
   })

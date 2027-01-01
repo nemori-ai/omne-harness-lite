@@ -18,7 +18,7 @@ import { READ_PAGE_MAX_BYTES, seenBy } from './files-now.ts'
 import { receiptOf, replaceWhole } from './files-replace.ts'
 import { fileFailure, namedPath, type FileAsk } from './files-failures.ts'
 import { oneProblem } from './argument-check.ts'
-import { referenceFailure } from './media-failures.ts'
+import { REFERENCE_SEALED, referenceFailure } from './media-failures.ts'
 import {
   openedResult,
   openLimitFields,
@@ -154,7 +154,9 @@ async function openFile(
   const { media, reader } = environment
   if ('ref' in request)
     return openedResult(
-      await openReference(request.ref, { media, reader }, request.fragment, signal),
+      environment.sealed === true
+        ? { failure: REFERENCE_SEALED }
+        : await openReference(request.ref, { media, reader }, request.fragment, signal),
     )
   const { path, fragment } = request
   const reach = reachOf(environment)
@@ -319,6 +321,7 @@ async function executeFiles(
   const operations: Record<string, () => Promise<Answer>> = {
     read: () => readPage(ask('read'), args, header, maximum),
     save: async () => {
+      if (environment.sealed === true) return { failure: REFERENCE_SEALED }
       const original = await environment.media.read({ ref: args.reference('ref') })
       if ('failure' in original) return { failure: referenceFailure(original.failure) }
       const { mediaType, bytes } = original.ok

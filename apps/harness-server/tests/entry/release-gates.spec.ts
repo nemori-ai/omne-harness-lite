@@ -89,12 +89,18 @@ const EXPECTED: Readonly<
   IM: [
     ['start', 'ask', ['send']],
     ['follow', 'ask', ['follow']],
+    ['reply', 'ask', ['reply']],
+    ['draft', 'ask', ['propose']],
     ['look', 'auto', ['help', 'people', 'read']],
   ],
   LongRun: [
     ['open', 'ask', ['open']],
     ['write', 'auto', ['record', 'done', 'wait']],
     ['read', 'auto', ['help', 'show']],
+  ],
+  Office: [
+    ['look', 'auto', ['help', 'render']],
+    ['recalc', 'ask', ['recalc']],
   ],
   SwitchWorkspace: [['invoke', 'ask', []]],
   Workspace: [
@@ -183,7 +189,7 @@ describe('the gates of the release tools', () => {
         'derive',
         'help',
       ],
-      IM: ['done'],
+      IM: ['ask', 'done'],
     })
     const catalog = releaseCatalog(release)
     for (const entry of release.manifest.entries) {
