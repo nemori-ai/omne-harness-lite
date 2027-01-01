@@ -67,8 +67,9 @@ export const askSchema = z.strictObject({
   since: z.string(),
   next: z.string().nullable(),
   standing: standingSchema,
+  holds: z.literal(true).optional(),
 })
-/** One thing the person wants now. `since`: the place in the history its present wording began at; evidence is taken from after it. */
+/** One thing the person wants now. `holds`: it is a rule for all the work from then on, so it is never met. `since`: the place in the history its present wording began at; evidence is taken from after it. */
 export type Ask = Readonly<z.infer<typeof askSchema>>
 
 export const itemSchema = z.strictObject({

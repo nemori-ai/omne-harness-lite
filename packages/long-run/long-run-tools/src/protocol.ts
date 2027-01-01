@@ -46,6 +46,8 @@ export type LongRunCommandName = (typeof longRunCommandNames)[number]
 /** What one card, one line of a block and one receipt still show whole. */
 const says = z.string().trim().min(1).max(2_000)
 const asks = z.array(says).min(1).max(50)
+/** What holds throughout is read at every step: more than these nobody keeps to. */
+const rules = z.array(says).min(1).max(20)
 const askIds = z.array(askIdSchema).min(1).max(50)
 const instant = z.iso.datetime({ offset: true })
 
@@ -65,10 +67,15 @@ const waitsFor = z.union([
 const shapes = {
   help: z.strictObject({ name: z.enum(longRunCommandNames).optional() }),
   show: z.strictObject({ asks: askIds.optional() }),
-  open: z.strictObject({ why: z.string().trim().min(1).max(500), asks }),
+  open: z.strictObject({
+    why: z.string().trim().min(1).max(500),
+    asks,
+    rules: rules.optional(),
+  }),
   record: z.strictObject({
     words: z.union([z.literal('new'), z.array(itemIdSchema).max(200)]),
     asks: asks.optional(),
+    rules: rules.optional(),
     changes: z
       .array(z.strictObject({ ask: askIdSchema, says, looser: z.boolean().optional() }))
       .min(1)
@@ -136,6 +143,7 @@ function tidied(name: LongRunCommandName, given: unknown): unknown {
   const byField: Readonly<Record<string, (value: unknown) => unknown>> = {
     ask: numberOf,
     words: value => each(value, numberOf),
+    rules: value => each(value, wording),
     drops: value => each(value, numberOf),
     answers: value => each(value, numberOf),
     changes: value => each(value, aboutAsk),
