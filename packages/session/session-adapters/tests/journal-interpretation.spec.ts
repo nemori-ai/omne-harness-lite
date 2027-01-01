@@ -764,7 +764,7 @@ describe('the backoff of the event queue and its one retry per execution (#1216 
     expect(logOperations(f.s)).toHaveLength(1)
   })
 
-  it('an execution has one retry waiting: a failure while it waits leaves the retry to it, even after a commit in between', async () => {
+  it('an execution has one retry waiting: a failure while it waits leaves the retry to it; a commit in between ends it, and a failure after that gets one of its own', async () => {
     const f = await interpreted('ad02-one-retry', {
       retry: { initialMs: 60_000, multiplier: 2, maxMs: 60_000 },
     })
@@ -781,13 +781,15 @@ describe('the backoff of the event queue and its one retry per execution (#1216 
     f.script.push(rollback)
     await publish()
     await vi.waitFor(() => expect(f.sent).toHaveLength(2), { timeout: 5000 })
+    await settle()
+    expect(retries(f.logged)).toHaveLength(1)
     await publish()
     await reaches(f.s, '1')
     f.script.push(rollback)
     await round(f.s, f.c.ports(), 1)
     await vi.waitFor(() => expect(f.sent).toHaveLength(4), { timeout: 5000 })
     await settle()
-    expect(retries(f.logged)).toHaveLength(1)
+    expect(retries(f.logged).map(([calls]) => calls)).toEqual([1, 1])
     expect(await readThrough(f.s)).toBe('1')
   })
 

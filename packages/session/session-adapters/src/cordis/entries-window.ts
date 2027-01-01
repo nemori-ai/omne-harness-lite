@@ -142,6 +142,12 @@ export function agentFailure(read: string, failure: Failure): Answered<never> {
   }
 }
 
+/** A record that is settled holds nothing the Session has not received. */
+export const loadFailure = (failure: Failure, saved: SessionEntriesProgress | undefined) =>
+  failure.kind === 'terminal'
+    ? succeed({ progress: progressOf(saved), committed: false, waiting: 0 })
+    : agentFailure('load', failure)
+
 const answered = (read: string, failure: Failure): SessionFailure => ({
   kind: 'unavailable',
   owner: 'agent-journal',
@@ -160,18 +166,17 @@ function failureText(failure: SessionFailure): string {
 
 export function consumptionReport(warn: (line: string) => void) {
   const failing = new Map<string, string>()
-  const failed = ({ execution }: PublishedTarget, failure: SessionFailure): void => {
-    const said = failureText(failure)
-    if (failing.get(execution) === said) return
-    failing.set(execution, said)
+  const say = (execution: string, said: string): void =>
     warn(`the consumption of ${execution} answered ${said}`)
-  }
   return {
-    ended(target: PublishedTarget, answer: Answered<unknown>): void {
-      if ('failure' in answer) failed(target, answer.failure)
-      else failing.delete(target.execution)
+    ended({ execution }: PublishedTarget, answer: Answered<unknown>): void {
+      failing.delete(execution)
+      if ('failure' in answer) say(execution, failureText(answer.failure))
     },
-    waits: (target: PublishedTarget, failure: SessionFailure, _next: Retry): void =>
-      failed(target, failure),
+    waits({ execution }: PublishedTarget, failure: SessionFailure, _next: Retry): void {
+      const said = failureText(failure)
+      if (failing.get(execution) !== said) say(execution, said)
+      failing.set(execution, said)
+    },
   }
 }

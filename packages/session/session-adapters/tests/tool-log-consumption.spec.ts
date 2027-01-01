@@ -1081,6 +1081,7 @@ describe('AD-06 trigger: the event of the Journal plugin wakes the consumption',
     await published(f, s)
     await quiet()
     expect(f.reads.load).toBe(1)
+    expect(f.logged.filter(line => line.type === 'warn')).toEqual([])
   })
 
   it('a coordinator that cannot be asked now is asked again after a backoff, with no later event', async () => {

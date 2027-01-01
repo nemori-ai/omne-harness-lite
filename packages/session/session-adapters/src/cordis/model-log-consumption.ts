@@ -47,6 +47,7 @@ import {
   consumptionReport,
   entriesAfter,
   entriesBatch,
+  loadFailure,
   progressOf,
   savedProgress,
 } from './entries-window.ts'
@@ -291,14 +292,14 @@ function createModelLogConsumption<P>(
       tenant: access.tenant,
       execution: target.execution,
     }
-    const loaded = await ports.status(reading)
-    if ('failure' in loaded) return agentFailure('load', loaded.failure)
-    const { revision } = loaded.ok
     const saved = savedProgress(work.ok, run, target.execution, CHANNEL)
+    const loaded = await ports.status(reading)
+    if ('failure' in loaded) return loadFailure(loaded.failure, saved)
+    const { revision } = loaded.ok
     const read = await entriesAfter(ports.entries, reading, saved?.position ?? null)
-    if ('failure' in read) return agentFailure('load', read.failure)
+    if ('failure' in read) return loadFailure(read.failure, saved)
     const again = await ports.status(reading)
-    if ('failure' in again) return agentFailure('load', again.failure)
+    if ('failure' in again) return loadFailure(again.failure, saved)
     const window = read.ok.filter(isModelItem)
     if (again.ok.revision !== revision)
       return succeed({ progress: progressOf(saved), committed: false, waiting: window.length })

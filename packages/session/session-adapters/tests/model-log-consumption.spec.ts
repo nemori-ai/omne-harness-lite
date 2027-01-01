@@ -692,6 +692,7 @@ describe('trigger: the event of the Journal plugin wakes the consumption', () =>
     await published(f, s)
     await quiet()
     expect(f.reads.load).toBe(1)
+    expect(f.logged.filter(line => line.type === 'warn')).toEqual([])
   })
 
   it('a stopped plugin does not consume after the event', async () => {

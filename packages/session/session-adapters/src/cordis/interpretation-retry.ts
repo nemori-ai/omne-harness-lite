@@ -50,24 +50,29 @@ type Rounds<T> = Readonly<{
   waits(target: PublishedTarget, failure: SessionFailure, next: Retry): void
 }>
 
-// A wait leaves the queue of the session free; an execution has one at a time, and a notice that fails meanwhile leaves the retry to it.
+// A wait leaves the queue of the session free; an execution has one at a time, a notice that fails meanwhile leaves the retry to it, and one that is answered ends it.
 export function subscribeRetried<T>(ctx: Context, rounds: Rounds<T>): void {
   const { policy, stopping } = rounds
-  const retrying = new Set<string>()
+  const retrying = new Map<string, AbortController>()
   const attempt = async (target: PublishedTarget, retry: Retry | null): Promise<void> => {
     const answer = await rounds.work(target)
     const key = JSON.stringify([target.session, target.execution])
     if (answer === null || stopping.aborted || !comesAgain(answer)) {
-      if (retry !== null) retrying.delete(key)
+      retrying.get(key)?.abort()
+      retrying.delete(key)
       if (answer !== null) rounds.ended(target, answer)
       return
     }
     if (retry === null && retrying.has(key)) return
-    retrying.add(key)
+    const wait = new AbortController()
+    retrying.set(key, wait)
     const next = nextRetry(policy, retry)
     rounds.waits(target, answer.failure, next)
-    void delay(next.wait, undefined, { signal: stopping }).then(
-      () => enqueue(target, () => attempt(target, next)),
+    const again = async () => {
+      if (!wait.signal.aborted) await attempt(target, next)
+    }
+    void delay(next.wait, undefined, { signal: AbortSignal.any([stopping, wait.signal]) }).then(
+      () => enqueue(target, again),
       () => undefined,
     )
   }

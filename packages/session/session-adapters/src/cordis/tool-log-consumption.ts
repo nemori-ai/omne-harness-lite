@@ -51,6 +51,7 @@ import {
   consumptionReport,
   entriesAfter,
   entriesBatch,
+  loadFailure,
   progressOf,
   savedProgress,
 } from './entries-window.ts'
@@ -395,19 +396,19 @@ function createToolLogConsumption(
       tenant: access.tenant,
       execution: target.execution,
     }
+    const saved = savedProgress(snapshot, run, target.execution, CHANNEL)
     const loaded = await bounded('sessionExecutionStatus.read', () => ports.status(reading))
     if ('failure' in loaded) return loaded
-    if ('failure' in loaded.ok) return agentFailure('load', loaded.ok.failure)
+    if ('failure' in loaded.ok) return loadFailure(loaded.ok.failure, saved)
     const { revision } = loaded.ok.ok
-    const saved = savedProgress(snapshot, run, target.execution, CHANNEL)
     const read = await bounded('agentJournalEntries.read', () =>
       entriesAfter(ports.entries, reading, saved?.position ?? null),
     )
     if ('failure' in read) return read
-    if ('failure' in read.ok) return agentFailure('load', read.ok.failure)
+    if ('failure' in read.ok) return loadFailure(read.ok.failure, saved)
     const again = await bounded('sessionExecutionStatus.read', () => ports.status(reading))
     if ('failure' in again) return again
-    if ('failure' in again.ok) return agentFailure('load', again.ok.failure)
+    if ('failure' in again.ok) return loadFailure(again.ok.failure, saved)
     const window = read.ok.ok.filter(isToolItem)
     if (again.ok.ok.revision !== revision)
       return succeed({ progress: progressOf(saved), committed: false, waiting: window.length })
