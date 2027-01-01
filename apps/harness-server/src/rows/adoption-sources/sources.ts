@@ -49,6 +49,7 @@ import { noticed } from './notice.ts'
 import { recallInitialContext } from './recall-context.ts'
 import {
   lastTurnIn,
+  selectedNow,
   madeFrom,
   readAsMaintainer,
   type ReadSession,
@@ -351,9 +352,9 @@ async function definitionEvidence<P>(
   const tenant = tenantCodec.encode(command.input.tenant)
   if (tenant.ok) await runSources.caughtUp(tenant.value)
   const given = access as SessionAccess<unknown> | undefined
-  const key =
+  const scope =
     command.kind === 'startRun' ? await adoptForStartedRun(runSources, command, given) : null
-  const turn = given === undefined || key === null ? {} : { turn: { access: given, key } }
+  const turn = given === undefined || scope === null ? {} : { turn: { access: given, ...scope } }
   const read = await mappings.adopted(
     { tenant: command.input.tenant, ...turn },
     command.input.candidate,
@@ -454,7 +455,7 @@ async function namedEntry<P>(
   if (key !== null) {
     const failed = await adoptWorkspace(runSources, given, work, key)
     if (failed !== null) runSources.report(failed)
-    turn = { access: given, key }
+    turn = { access: given, key, selected: selectedNow(work) }
   }
   const asker = askerOf(access.tenant, turn)
   const read = await mappings.named(asker, name)

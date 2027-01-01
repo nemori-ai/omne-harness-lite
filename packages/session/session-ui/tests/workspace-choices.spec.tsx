@@ -478,7 +478,7 @@ describe('changing where the session works', () => {
     const { fake, shell } = await mounted()
     await opened(fake, IN_BLOG)
     await modO(shell)
-    expect(foot()).toBe('回车：换成它目录、文件范围和 AGENTS.md 从下一步起Skill 等能力从下一轮起')
+    expect(foot()).toBe('回车：换成它从下一步起生效，连同它带来的 AGENTS.md、Skill、工具和 agent')
     await press('Escape')
     const [observation] = fake.observations
     act(() =>

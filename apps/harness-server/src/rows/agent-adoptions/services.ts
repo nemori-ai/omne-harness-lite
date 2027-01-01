@@ -30,7 +30,7 @@ import {
   type UnusableDefinition,
 } from './definition-catalog.ts'
 import { entriesOf } from './held-names.ts'
-import type { OfficialDefinitions } from './official-definitions.ts'
+import type { OfficialNow } from './official-definitions.ts'
 
 export { DEFINITION_CATEGORY }
 
@@ -70,8 +70,6 @@ export async function sortedHeld(
   }
   return { usable, unusable }
 }
-
-type OfficialNow = () => Promise<OfficialDefinitions | undefined>
 
 /** What a tenant can hand work to now: the definitions the deployment brings, and the ones it holds or its turn's workspace carries under other names. */
 export class AgentDefinitionCatalogImpl extends AgentDefinitionCatalogService {

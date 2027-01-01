@@ -53,7 +53,7 @@ import { releaseToolConsumer } from '../../entry/tool-forward-requests.ts'
 import { entrySourceScope } from '../../entry/tool-entry-sources.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
-import { drbMark, turnKeyOf } from '../tenant-assets/turn.ts'
+import { turnScopeOf, type TurnScope } from '../tenant-assets/turn.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { verifySessionWork } from '../tool-runtime/session-work.ts'
 
@@ -206,14 +206,6 @@ function sourcedText(read: SkillSourceText): SkillsText {
   const { text, start, total, label } = read
   const end = start + Buffer.byteLength(text, 'utf8')
   return { text, start, end, total, source: { external: label } }
-}
-
-type TurnScope = Readonly<{ key: string; drb?: string }>
-
-/** A call's scope: the key of the turn it is made in, once its session has had a selected resource. */
-export function turnScopeOf(snapshot: WorkSnapshot): TurnScope | null {
-  const key = turnKeyOf(snapshot)
-  return key === null ? null : { key, ...drbMark(snapshot) }
 }
 
 type Caller = Readonly<{ access: Access<unknown>; scope: TurnScope | null }>

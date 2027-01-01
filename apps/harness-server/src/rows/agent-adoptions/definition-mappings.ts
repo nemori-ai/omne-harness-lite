@@ -2,12 +2,13 @@ import { createHash } from 'node:crypto'
 import { Service, type Context } from '@deepseek-ai/cordis'
 import { canonicalRecordText } from '@omne-harness/canonical-json/record'
 import type { AgentDefinition, AssetReference } from '@omne-harness/agent-contract'
-import type { Access, TenantId } from '@omne-harness/legal-identity'
+import type { TenantId } from '@omne-harness/legal-identity'
 import type { Adoption, Modes, SavedModelSelection } from '@omne-harness/session-contract'
+import type { Turn } from '../tenant-assets/turn.ts'
 
 export type DefinitionAsker = Readonly<{
   tenant: TenantId
-  turn?: Readonly<{ access: Access<unknown>; key: string }>
+  turn?: Turn
 }>
 
 export type DefinitionLookup =

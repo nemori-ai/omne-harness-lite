@@ -127,7 +127,11 @@ const TENANT_HELD: Held = {
   version: 'sha256:v1',
   body: REVIEWER,
 }
-const turn = { access: access('principal' as never, alpha), key: 'run-1' }
+const turn = {
+  access: access('principal' as never, alpha),
+  key: 'run-1',
+  selected: { kind: 'none' } as const,
+}
 
 const entryOf = (lookup: DefinitionLookup) => {
   if (lookup.kind !== 'found') throw new Error(JSON.stringify(lookup))
