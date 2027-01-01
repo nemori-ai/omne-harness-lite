@@ -32,6 +32,24 @@ it('an ask against what they said comes back with their words, and the command i
   expect(textOf(await run(command, params))).toContain('R1 is with you (wording 2)')
 })
 
+it.each([{ changes: [{ ask: 'R1', says: '只看下一单', looser: true }] }, { drops: ['R1'] }])(
+  'to come back to their words puts up no card: %j',
+  async given => {
+    const { run } = await opened('W1')
+    await run('record', { words: ['W1', 'W2'], asks: ['修下一单'] })
+    const ended = await run('record', { words: ['W1'], ...given })
+    expect('cards' in ended).toBe(false)
+    expect(textOf(ended)).toMatch(/R1 is (with you \(wording 2\)|dropped)/u)
+  },
+)
+
+it('what only asks for less, with no word of theirs against what it was, is theirs to let', async () => {
+  const { run } = await opened('fits')
+  await run('record', { words: ['W1', 'W2'], asks: ['修下一单'] })
+  const changes = [{ ask: 'R1', says: '只修一半', looser: true }]
+  expect('cards' in (await run('record', { words: ['W1'], changes }))).toBe(true)
+})
+
 it('an ask that fits is answered as ever', async () => {
   const { run } = await opened('fits')
   expect(textOf(await run('record', { words: 'new', asks: ['只看下一单'] }))).toBe(

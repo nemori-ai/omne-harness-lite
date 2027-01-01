@@ -78,3 +78,70 @@ describe('what an agent writes down as asked', () => {
     expect(broken.value.book.asks.map(({ says }) => says)).toEqual(['修', '再修'])
   })
 })
+
+describe('a change marked as looser', () => {
+  const ONLY_LOOKS = { ask: 'R1', says: '只看第二单', looser: true } as const
+  async function overdone() {
+    const { longRuns, record } = await opened()
+    world.says('下一单')
+    await record('1', { words: 'new', asks: [{ says: '修第二单' }] })
+    return { longRuns, record }
+  }
+  const saysOf = (wrote: Awaited<ReturnType<Awaited<ReturnType<typeof opened>>['record']>>) => [
+    wrote.value.book.asks[0]?.says,
+    wrote.value.lets.length,
+  ]
+
+  it('stands at once where what it changes went against their words: it comes back to them', async () => {
+    const { record } = await overdone()
+    expect(saysOf(await record('2', { words: ['W1'], changes: [ONLY_LOOKS] }))).toEqual([
+      '只看第二单',
+      0,
+    ])
+    world.says('先别动手')
+    const again = { ...ONLY_LOOKS, says: '连看也先别看' }
+    expect(saysOf(await record('3', { words: 'new', changes: [again] }))).toEqual([
+      '连看也先别看',
+      0,
+    ])
+  })
+
+  it('stands at once where nobody attends, too', async () => {
+    const { record } = await overdone()
+    world.set.kind = 'unattended'
+    expect(saysOf(await record('2', { words: ['W1'], changes: [ONLY_LOOKS] }))).toEqual([
+      '只看第二单',
+      0,
+    ])
+  })
+
+  it('asks the person where it rests on no word of theirs, or what it changes kept to them, or there is no answer', async () => {
+    const { record } = await overdone()
+    const kept = ['修第二单', 1]
+    expect(saysOf(await record('2', { words: [], changes: [ONLY_LOOKS] }))).toEqual(kept)
+    answer = async ({ questions }) =>
+      Object.fromEntries(Object.keys(questions).map(id => [id, { type: 'choice', choice: 'fits' }]))
+    expect(saysOf(await record('3', { words: ['W1'], changes: [ONLY_LOOKS] }))).toEqual(kept)
+    answer = async () => null
+    expect(saysOf(await record('4', { words: ['W1'], changes: [ONLY_LOOKS] }))).toEqual(kept)
+    answer = async () => Promise.reject(new Error('away'))
+    expect(saysOf(await record('5', { words: ['W1'], changes: [ONLY_LOOKS] }))).toEqual(kept)
+    const drop = await record('6', { words: ['W1'], drops: ['R1'] })
+    expect([drop.value.book.asks[0]?.standing.kind, drop.value.lets.length]).toEqual(['open', 1])
+  })
+
+  it('may be a drop as well: what they said not to do is off the book at once', async () => {
+    const { record } = await overdone()
+    const wrote = await record('2', { words: ['W1'], drops: ['R1'] })
+    expect([wrote.value.book.asks[0]?.standing.kind, wrote.value.lets]).toEqual(['dropped', []])
+  })
+
+  it('asks the person where it changes a rule', async () => {
+    const { record } = await opened()
+    await record('1', { words: 'new', asks: [{ says: '每单都要修', holds: true }] })
+    expect(saysOf(await record('2', { words: ['W1'], changes: [ONLY_LOOKS] }))).toEqual([
+      '每单都要修',
+      1,
+    ])
+  })
+})

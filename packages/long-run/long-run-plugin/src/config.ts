@@ -8,7 +8,7 @@ export const longRunConfigSchema = z.strictObject({
   holding: z
     .strictObject({
       model: z.string().default('typesafe/jev-1.16'),
-      line: z.number().positive().max(1).default(0.2),
+      line: z.number().positive().max(1).default(0.17),
       deadlineMs: z.number().int().positive().default(6000),
       pollMs: z.number().int().positive().default(50),
     })

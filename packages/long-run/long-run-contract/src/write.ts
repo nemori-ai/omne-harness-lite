@@ -97,22 +97,47 @@ function reworded(ask: Ask, says: string, at: string): Ask {
 const wasSaid = ({ head }: Book, id: ItemId): boolean =>
   id.startsWith('W') && Number(id.slice(1)) <= head.words
 
-/** The items a record is about. An ask may be changed on the ground of any word of the person: one that has its outcome keeps it, and is no item here. */
-function meant(book: Book, { words, changes = [] }: Recording): readonly Item[] | Refusal {
+/** The items a record is about. An ask may be changed or dropped on the ground of any word of the person: one that has its outcome keeps it, and is no item here. */
+function meant(
+  book: Book,
+  { words, changes = [], drops = [] }: Recording,
+): readonly Item[] | Refusal {
   const open = book.items.filter(item => item.became === null)
   if (words === 'new') return open.filter(item => item.older !== true)
   const byId = new Map(book.items.map(item => [itemIdOf(item), item]))
-  const missing = words.find(id => !byId.has(id) && !(changes.length > 0 && wasSaid(book, id)))
+  const mayRest = changes.length + drops.length > 0
+  const missing = words.find(id => !byId.has(id) && !(mayRest && wasSaid(book, id)))
   return missing === undefined
     ? words.flatMap(id => byId.get(id) ?? [])
     : { kind: 'no-such-item', item: missing, have: open.map(itemIdOf) }
 }
 
+const restsOnWords = (book: Book, { words }: Recording, items: readonly Item[]): boolean =>
+  items.some(({ kind }) => kind === 'word') ||
+  (words !== 'new' && words.some(id => wasSaid(book, id)))
+
+/** What needs no card: an ask that went against their words (`over`), loosened or dropped on the ground of their words. The person said it already; to ask them again would only hold the work up. A rule is always theirs to let go. */
+export function saidAlready(
+  book: Book,
+  given: Recording,
+  over: readonly AskId[],
+): readonly AskId[] {
+  const items = meant(book, given)
+  if ('kind' in items || !restsOnWords(book, given, items)) return []
+  const rules = book.asks.filter(ask => ask.holds === true).map(ask => askIdOf(ask.no))
+  return over.filter(id => !rules.includes(id))
+}
+
 const saysNothing = ({ words: _words, next: _next, ...said }: Recording): boolean =>
   Object.values(said).every(part => part === undefined || part.length === 0)
 
-/** A tightening stands at once; what loosens or drops an ask stays as it was until the person lets it. */
-function apply(draft: Draft, given: Recording, at: string): readonly string[] {
+/** A tightening stands at once, and so does what the person said already; what else loosens or drops an ask stays as it was until they let it. */
+function apply(
+  draft: Draft,
+  given: Recording,
+  at: string,
+  said: readonly AskId[],
+): readonly string[] {
   const stops: string[] = []
   const edit = (id: AskId, next: (ask: Ask) => Ask) => {
     const ask = draft.standing(id)
@@ -126,7 +151,7 @@ function apply(draft: Draft, given: Recording, at: string): readonly string[] {
     if (ask !== null) edit(id, answeredInWords)
   }
   for (const { ask, says, looser } of given.changes ?? [])
-    if (looser !== true) edit(ask, before => reworded(before, says, at))
+    if (looser !== true || said.includes(ask)) edit(ask, before => reworded(before, says, at))
   for (const { ask, why } of given.reopens ?? []) {
     if (draft.asks.get(ask)?.holds === true) draft.refuse({ kind: 'holds', ask })
     edit(ask, before => ({
@@ -135,6 +160,8 @@ function apply(draft: Draft, given: Recording, at: string): readonly string[] {
       standing: { kind: 'open', back: { by: 'person', why } },
     }))
   }
+  for (const id of given.drops ?? [])
+    if (said.includes(id)) edit(id, before => ({ ...before, standing: { kind: 'dropped' } }))
   return stops
 }
 
@@ -143,27 +170,29 @@ function answeredInWords(ask: Ask): Ask {
   return { ...ask, standing: { kind: 'open', back } }
 }
 
-/** Says what words and changes became. Everything of one record stands together or not at all. `at`: the place in the history it is made from. */
-export function record(book: Book, given: Recording, at: string): Wrote {
+/** Says what words and changes became. Everything of one record stands together or not at all. `at`: the place in the history it is made from. `said`: what `saidAlready` gave for it. */
+export function record(
+  book: Book,
+  given: Recording,
+  at: string,
+  said: readonly AskId[] = [],
+): Wrote {
   const items = meant(book, given)
   if ('kind' in items) return { refused: items as Refusal }
   if (saysNothing(given) && (given.next === undefined || items.length > 0))
     return { refused: { kind: 'nothing-said' } }
   const unasked = (given.changes ?? []).filter(({ looser }) => looser !== true)
-  const isSaid =
-    items.some(({ kind }) => kind === 'word') ||
-    (given.words !== 'new' && given.words.some(id => wasSaid(book, id)))
-  if (unasked.length > 0 && !isSaid)
+  if (unasked.length > 0 && !restsOnWords(book, given, items))
     return { refused: { kind: 'nobody-said', asks: unasked.map(({ ask }) => ask) } }
   const draft = draftOf(book)
-  const stops = apply(draft, given, at)
+  const stops = apply(draft, given, at, said)
   const added = (given.asks ?? []).map(({ says, holds }, index): Ask => {
     const no = book.head.asks + index + 1
     const ask: Ask = { no, says, was: null, revision: 1, since: at, next: null, standing: OPEN }
     return holds === true ? { ...ask, holds } : ask
   })
   for (const ask of added) draft.put(ask)
-  const lets = letsOf(given).map(({ ask }) => draft.standing(ask))
+  const lets = letsOf(given, said).map(({ ask }) => draft.standing(ask))
   for (const { ask, says } of given.next ?? []) {
     const before = draft.standing(ask)
     if (before !== null) draft.put({ ...before, next: says })
@@ -181,20 +210,24 @@ function becameOf(given: Recording, added: readonly Ask[], lets: readonly (Ask |
     ...added.map(ask => askIdOf(ask.no)),
     ...(given.changes ?? []).map(change => change.ask),
     ...lets.flatMap(ask => (ask === null ? [] : [askIdOf(ask.no)])),
+    ...(given.drops ?? []),
     ...(given.reopens ?? []).map(({ ask }) => ask),
     ...(given.answers ?? []),
   ]
   return [[...new Set(ids)].join(' '), given.aside ?? ''].filter(part => part !== '').join('; ')
 }
 
+/** What a record has to ask the person for, without what they said already. */
 export const letsOf = (
   given: Pick<Recording, 'changes' | 'drops'>,
-): readonly Readonly<{ ask: AskId; lets: Let }>[] => [
-  ...(given.changes ?? []).flatMap(({ ask, says, looser }) =>
-    looser === true ? [{ ask, lets: { kind: 'looser', says } as const }] : [],
-  ),
-  ...(given.drops ?? []).map(ask => ({ ask, lets: { kind: 'drop' } as const })),
-]
+  said: readonly AskId[] = [],
+): readonly Readonly<{ ask: AskId; lets: Let }>[] =>
+  [
+    ...(given.changes ?? []).flatMap(({ ask, says, looser }) =>
+      looser === true ? [{ ask, lets: { kind: 'looser', says } as const }] : [],
+    ),
+    ...(given.drops ?? []).map(ask => ({ ask, lets: { kind: 'drop' } as const })),
+  ].filter(({ ask }) => !said.includes(ask))
 
 export function meet(book: Book, proofs: readonly Proof[]): Wrote {
   const draft = draftOf(book)

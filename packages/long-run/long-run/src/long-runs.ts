@@ -31,7 +31,7 @@ export function createOperations(
   books: Books,
   { lines, opened: opens }: Pick<Telling, 'lines' | 'opened'>,
 ): LongRuns {
-  const held = createHolding(deps, books)
+  const holding = createHolding(deps, books)
   const decidedOf = (wrote: Wrote, more: Partial<Done> = {}): Decided =>
     'refused' in wrote
       ? refused(wrote.refused)
@@ -124,13 +124,14 @@ export function createOperations(
     async record(caller, { session, operation, recording }) {
       const stop = await books.barred(caller, session, 'write')
       if (stop !== null) return stop
-      const lets = letsOf(recording)
+      const said = await holding.free(caller, { session, operation, recording })
+      const lets = letsOf(recording, said)
       const bar = lets.length === 0 ? null : await unasked(caller.tenant, session)
       if (bar !== null) return bar
       const wrote = await books.change(caller.tenant, session, operation, async (book, at) =>
-        decidedOf(record(book, recording, at), { lets }),
+        decidedOf(record(book, recording, at, said), { lets }),
       )
-      return held(caller, operation, wrote)
+      return holding.told(caller, operation, wrote)
     },
     async meet(caller, { session, operation, proofs: offered }) {
       const stop = await books.barred(caller, session, 'write')

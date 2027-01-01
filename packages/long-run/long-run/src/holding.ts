@@ -1,20 +1,27 @@
 import {
   againstOf,
   againstRequest,
+  askIdOf,
+  letsOf,
+  saidAlready,
   wordsToHold,
   type Against,
+  type Ask,
+  type AskId,
   type Book,
   type Done,
   type LongRunCaller,
   type LongRunOutcome,
   type Quotes,
+  type Recording,
 } from '@omne-harness/long-run-contract'
 import type { Books } from './books.ts'
 import type { Deps } from './deps.ts'
 
 const NONE: readonly Against[] = []
+type Written = Readonly<{ session: string; operation: string; recording: Recording }>
 
-/** Holds what was just written down against all the person said. It only adds to what the agent is told: whatever goes wrong here, the write stands as it is. */
+/** Holds asks against all the person said. Whatever goes wrong here, a write is as it would be without it. */
 export function createHolding({ store, holding }: Deps, books: Books) {
   async function said(tenant: string, { head }: Book): Promise<Quotes> {
     const numbers = wordsToHold(head.words)
@@ -33,35 +40,60 @@ export function createHolding({ store, holding }: Deps, books: Books) {
 
   async function against(
     caller: LongRunCaller,
-    operation: string,
-    { book, touched }: Done,
+    identity: string,
+    book: Book,
+    asks: readonly Ask[],
   ): Promise<readonly Against[]> {
-    if (holding === undefined) return NONE
+    if (holding === undefined || asks.length === 0) return NONE
+    const quotes = await said(caller.tenant, book)
+    const request = againstRequest(asks, quotes)
+    if (request === null) return NONE
+    const answers = await holding.ask(caller, { session: book.head.line, identity, request })
+    return answers === null ? NONE : againstOf(answers, quotes, holding.line)
+  }
+
+  /** What a record would loosen or drop and the person said already, so that nobody has to be asked. */
+  async function free(
+    caller: LongRunCaller,
+    { session, operation, recording }: Written,
+  ): Promise<readonly AskId[]> {
+    const lets = letsOf(recording).map(({ ask }) => ask)
+    if (holding === undefined || lets.length === 0) return []
+    const read = await books.current(caller.tenant, session)
+    if (read.kind !== 'read' || read.value === null) return []
+    const book = read.value
+    const mine = saidAlready(book, recording, lets)
+    const asks = book.asks.filter(
+      ask => mine.includes(askIdOf(ask.no)) && ask.standing.kind !== 'dropped',
+    )
+    const found = await against(caller, `${operation}/before`, book, asks)
+    return found.map(({ ask }) => ask)
+  }
+
+  /** What was just written down and goes against a word of theirs. */
+  async function told(
+    caller: LongRunCaller,
+    operation: string,
+    outcome: LongRunOutcome<Done>,
+  ): Promise<LongRunOutcome<Done>> {
+    if (outcome.kind !== 'done' || outcome.recalled) return outcome
+    const { book, touched } = outcome.value
     const fresh = book.asks.filter(
       ask =>
-        touched.includes(`R${ask.no}`) &&
+        touched.includes(askIdOf(ask.no)) &&
         ask.holds !== true &&
         ask.standing.kind === 'open' &&
         ask.since === book.head.through,
     )
-    if (fresh.length === 0) return NONE
-    const quotes = await said(caller.tenant, book)
-    const request = againstRequest(fresh, quotes)
-    if (request === null) return NONE
-    const session = book.head.line
-    const answers = await holding.ask(caller, { session, identity: operation, request })
-    return answers === null ? NONE : againstOf(answers, quotes, holding.line)
-  }
-
-  return async (
-    caller: LongRunCaller,
-    operation: string,
-    outcome: LongRunOutcome<Done>,
-  ): Promise<LongRunOutcome<Done>> => {
-    if (outcome.kind !== 'done' || outcome.recalled) return outcome
-    const found = await against(caller, operation, outcome.value).catch(() => NONE)
+    const found = await against(caller, operation, book, fresh).catch(() => NONE)
     return found.length === 0
       ? outcome
       : { ...outcome, value: { ...outcome.value, against: found } }
+  }
+
+  return {
+    told,
+    free: (caller: LongRunCaller, written: Written) =>
+      free(caller, written).catch((): readonly AskId[] => []),
   }
 }
