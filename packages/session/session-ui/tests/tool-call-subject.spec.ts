@@ -62,11 +62,12 @@ describe('what a drawing of a tool call is told of the call', () => {
     for (const outcome of ['returned', 'failed', 'cancelled', 'ended', 'withdrawn'] as const)
       expect(toolCallDrawing(over(outcome))).toEqual(forDrawing)
     expect(toolCallDrawing(call({ result: { parts: [], outcome: 'returned' } }))).toEqual([])
-    const without = (outcome: 'denied' | 'cancelled' | 'ended') =>
-      toolCallDrawing(call({ result: { parts: [], outcome } }))
-    expect([without('denied'), without('ended')]).toEqual([[], []])
-    // Cancelled with its turn, or not answered when the turn was over: the history keeps nothing of it, its tool may.
-    expect(without('cancelled')).toBeNull()
+    type Ending = 'denied' | 'failed' | 'cancelled' | 'ended' | 'withdrawn' | 'kept'
+    const without = (outcome: Ending) => toolCallDrawing(call({ result: { parts: [], outcome } }))
+    expect([without('denied'), without('failed')]).toEqual([[], []])
+    // The turn was over before the tool answered, however it ended: the history keeps nothing of it, its tool may.
+    for (const outcome of ['cancelled', 'ended', 'withdrawn', 'kept'] as const)
+      expect(without(outcome)).toBeNull()
     expect(toolCallDrawing(call({ ended: true }))).toBeNull()
     expect(toolCallDrawing(call())).toBeNull()
     const behind = call({ result: { parts: [], outcome: 'background' } })
