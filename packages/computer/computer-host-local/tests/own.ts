@@ -75,6 +75,13 @@ export async function agentIn(desktop: Real, scope: string, app: string, file?: 
   return { ...inWindow(opened.window.window), opened, inWindow }
 }
 
+/** What its keys are called, one way up to macOS 14 and another from 15 on, in the languages these were tried in. */
+export const CALCULATOR = {
+  clear: 'All Clear|Clear|clear|all clear|全部清除|清除',
+  add: 'Add|加|\\+',
+  times: 'Multiply|乘|×',
+  equals: 'Equals|等于|=',
+} as const
 /** macOS 15 and 26 end whatever they carry for anybody but the person, and bring no window up for what opens beside it; macOS
  * 27 does both. */
 const isNewer = Number.parseInt(release(), 10) >= 27
@@ -172,7 +179,8 @@ export type Typed = Readonly<{
 }>
 const asks = (...args: string[]) =>
   execFileSync('/usr/bin/lsappinfo', args, { encoding: 'utf8' }).trim()
-const inFront = () => asks('info', '-only', 'name', asks('front'))
+/** macOS 14 leaves out a part of the name that it then asks for itself. */
+const inFront = () => asks('info', '-only', 'name', asks('front').replace(/-(?!0x)/u, '-0x'))
 /** Opened by the person, it comes to the front as it starts, however long that takes, and they go elsewhere then. */
 export async function openedAndLeft(name: string, app: string) {
   execFileSync('/usr/bin/open', ['-g', app])
