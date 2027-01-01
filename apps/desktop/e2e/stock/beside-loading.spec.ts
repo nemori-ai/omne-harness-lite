@@ -1,5 +1,9 @@
 // The floor of the page with several windows of one login open: only a window that is gone went down (DT-44).
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { appendFileSync, cpSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
+import { signIn } from '../desk.ts'
 import { publish } from '../tenant-publish.ts'
 import { pageStand, saying } from './in-page.ts'
 
@@ -25,24 +29,42 @@ async function holdingFiles(context: BrowserContext): Promise<() => void> {
 const loading = (page: Page) =>
   page.waitForRequest(request => request.url().includes('/bridge/plugins/'), { timeout: 60_000 })
 
-/** Both windows touch what is kept of the floor at the same moment: each waits for the next whole second before it does, as two that come up together may by chance. */
-const TOGETHER = () => {
+/** Two windows that come up at the same moment. Once a window is told to, its next use of what is kept of the floor, which is the one of coming up, waits for the other window and then for the same instant of the clock: neither sees what the other writes there. */
+const MEETING = `
   const kept = Storage.prototype
-  const { getItem, removeItem } = kept
-  const wait = (key: string): void => {
-    const until = key.startsWith('omne.floor:') ? Math.ceil(Date.now() / 1000) * 1000 : 0
-    while (Date.now() < until);
+  let told = false
+  globalThis.meetAtTheFloor = () => { told = true }
+  for (const name of ['getItem', 'removeItem']) {
+    const real = kept[name]
+    kept[name] = function (key) {
+      if (told && key.startsWith('omne.floor:')) {
+        told = false
+        const other = new XMLHttpRequest()
+        other.open('GET', '/meet-at-the-floor', false)
+        other.send()
+        while (Date.now() < Number(other.responseText));
+      }
+      return real.call(this, key)
+    }
   }
-  kept.getItem = function (key) {
-    wait(key)
-    return getItem.call(this, key)
-  }
-  kept.removeItem = function (key) {
-    wait(key)
-    removeItem.call(this, key)
-  }
+`
+
+/** Answers once both windows wait: with an instant a little later, the same for both. */
+async function meeting(context: BrowserContext): Promise<Readonly<{ met: Promise<void> }>> {
+  const waiting: Route[] = []
+  let done = (): void => undefined
+  const met = new Promise<void>(resolve => (done = resolve))
+  await context.route('**/meet-at-the-floor', async route => {
+    if (waiting.push(route) < 2) return
+    const body = String(Date.now() + 500)
+    await Promise.all(waiting.map(each => each.fulfill({ contentType: 'text/plain', body })))
+    done()
+  })
+  return { met }
 }
 
+const RELOADS = 'location.reload()\nawait new Promise(() => undefined)\n'
+const SHELF = fileURLToPath(new URL('../fixtures/tenant-plugins/reading-shelf', import.meta.url))
 const shelf = (page: Page) => page.getByRole('link', { name: '书架' })
 
 async function signedInWithShelf(name: string) {
@@ -97,8 +119,7 @@ test('一装就让页面重新加载的插件：装过两次就停掉，页面�
   let loaded = 0
   await context.route('**/bridge/plugins/**', route => {
     if (route.request().url().endsWith('/page.js')) loaded += 1
-    const body = 'location.reload()\nawait new Promise(() => undefined)\n'
-    return route.fulfill({ contentType: 'text/javascript', body })
+    return route.fulfill({ contentType: 'text/javascript', body: RELOADS })
   })
   await publish(clients.assets, tenant, 'plugin', 'reading-shelf')
   await expect(page.getByText('插件「reading-shelf」').first()).toBeVisible({ timeout: 60_000 })
@@ -106,33 +127,65 @@ test('一装就让页面重新加载的插件：装过两次就停掉，页面�
   await expect(page.getByRole('button', { name: '新建会话' })).toBeVisible()
 })
 
-test('两个窗口同一刻起稳，都关掉：没有哪一个算倒下过，往后真倒一次还不到停的时候', async () => {
-  const { page, context, origin, letGo } = await signedInWithShelf('up-together')
+test('两个窗口同一刻起稳，都关掉：没有哪一个算倒下过，往后真倒一次，好好的插件还在', async () => {
+  const { page, context } = await stand.signedIn('up-together')
+  const { origin } = new URL(page.url())
+  const { clients, tenant } = await stand.clientsOf(context)
   await page.close()
-  await context.addInitScript(TOGETHER)
+  await publish(clients.assets, tenant, 'plugin', 'reading-shelf')
+  const letGo = await holdingFiles(context)
+  await context.addInitScript({ content: MEETING })
   const both = [await context.newPage(), await context.newPage()]
-  await Promise.all(
-    both.map(async each => {
-      const opened = loading(each)
-      await each.goto(origin)
-      await opened
-    }),
-  )
+  for (const each of both) {
+    const opened = loading(each)
+    await each.goto(origin)
+    await opened
+  }
+  const { met } = await meeting(context)
+  for (const each of both) await each.evaluate('meetAtTheFloor()')
   letGo()
   for (const each of both) await expect(shelf(each)).toBeVisible({ timeout: 60_000 })
-  const marks = (on: Page) =>
-    on.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('omne.floor:')))
-  await both[0]!.waitForTimeout(6000)
-  const left = await marks(both[0]!)
+  await met
+  await both[0]!.waitForTimeout(2000)
   for (const each of both) await each.close()
   const again = await holdingFiles(context)
   const next = await context.newPage()
-  for (const goes of [() => next.goto(origin), () => next.reload()]) {
-    const opened = loading(next)
-    await goes()
-    await opened
-  }
+  const opened = loading(next)
+  await next.goto(origin)
+  await opened
+  await next.reload()
   again()
-  await expect(shelf(next)).toBeVisible({ timeout: 60_000 })
-  expect(left).toEqual([])
+  await expect(shelf(next)).toBeVisible({ timeout: 20_000 })
+})
+
+test('停掉的插件换了一版装上之后，同一页退出再登录：新的一版还在，不再写着停掉了', async ({}, info) => {
+  const { page, context } = await stand.signedIn('mended')
+  const { clients, tenant } = await stand.clientsOf(context)
+  await context.route('**/bridge/plugins/**', route =>
+    route.fulfill({ contentType: 'text/javascript', body: RELOADS }),
+  )
+  await publish(clients.assets, tenant, 'plugin', 'reading-shelf')
+  const stopped = page.getByText('插件「reading-shelf」')
+  await expect(stopped.first()).toBeVisible({ timeout: 60_000 })
+  const signsInAgain = async () => {
+    await page.locator('.identity-account-control').click()
+    await page.getByRole('menuitem', { name: '退出登录' }).click()
+    await expect(page.locator('input[name=loginIdentifier]')).toBeVisible({ timeout: 30_000 })
+    await signIn(page, 'mended')
+    await page.getByRole('button', { name: '新建会话' }).waitFor()
+  }
+  await signsInAgain()
+  await expect(stopped.first()).toBeVisible({ timeout: 30_000 })
+
+  await context.unroute('**/bridge/plugins/**')
+  const mended = info.outputPath('reading-shelf')
+  cpSync(SHELF, mended, { recursive: true })
+  appendFileSync(join(mended, 'page.js'), '\n// mended\n')
+  const now = await stand.clientsOf(context)
+  await publish(now.clients.assets, tenant, 'plugin', 'reading-shelf', mended, 'mended')
+  await expect(shelf(page)).toBeVisible({ timeout: 60_000 })
+  await expect(stopped).toHaveCount(0)
+  await signsInAgain()
+  await expect(shelf(page)).toBeVisible({ timeout: 30_000 })
+  await expect(stopped).toHaveCount(0)
 })

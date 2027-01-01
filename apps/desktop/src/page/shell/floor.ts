@@ -31,7 +31,6 @@ export function whenDrawn(drawn: () => boolean): Later {
 
 type Risen = {
   floor: Floor
-  readonly held: boolean
   seen: readonly string[]
   loading: boolean
   settling: (() => void) | undefined
@@ -53,10 +52,8 @@ export function storedFloor(
       [...marks.read(tenant)].filter(([page]) => known === undefined || known.includes(page)),
     )
     const before = { up: false, live: [], ...timesDown(down) }
-    const swept = sweep(boot(before).floor, FLOOR_LIMIT)
     return {
-      floor: swept.floor,
-      held: swept.kind === 'stayed' && swept.why === 'held',
+      floor: sweep(boot(before).floor, FLOOR_LIMIT).floor,
       seen: [...down.keys()],
       loading: false,
       settling: undefined,
@@ -87,7 +84,10 @@ export function storedFloor(
     rise(tenant) {
       const now = risen.get(tenant) ?? rise(tenant)
       risen.set(tenant, now)
-      return { want: now.floor.want, held: now.held }
+      const { want: wanted, live } = now.floor
+      const swept = sweep(now.floor, FLOOR_LIMIT)
+      const held = swept.kind === 'stayed' && swept.why === 'held'
+      return { want: held ? wanted.filter(each => !live.includes(each)) : wanted, held }
     },
     want: (tenant, fiber) => move(tenant, true, floor => want(floor, fiber).floor),
     unwant: (tenant, fiber) => move(tenant, false, floor => unwant(floor, fiber).floor),

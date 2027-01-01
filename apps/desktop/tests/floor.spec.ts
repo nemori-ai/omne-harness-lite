@@ -162,6 +162,44 @@ describe('the floor of the page', () => {
     expect(m.strikes()).toBe(1)
   })
 
+  it('does not hold back the new version of what it held for a tenant who signs in again on the same page', () => {
+    const m = machine()
+    m.dying(X1)
+    m.dying(X1)
+    const run = m.start()
+    expect(run.floor.rise(ALICE)).toEqual({ want: [X1], held: true })
+    run.floor.want(ALICE, X2)
+    run.floor.unwant(ALICE, X1)
+    run.floor.settle(ALICE)
+    run.pass()
+    expect(run.floor.rise(ALICE)).toEqual({ want: [X2], held: false })
+  })
+
+  it('still holds what it held for a tenant who signs in again on the same page, and only that', () => {
+    const m = machine()
+    m.dying(X1)
+    m.dying(X1)
+    const run = m.start()
+    run.floor.rise(ALICE)
+    run.floor.settle(ALICE)
+    run.pass()
+    expect(run.floor.rise(ALICE)).toEqual({ want: [X1], held: true })
+    run.floor.want(ALICE, 'plugin:y@v1')
+    run.floor.settle(ALICE)
+    run.pass()
+    expect(run.floor.rise(ALICE)).toEqual({ want: [X1], held: true })
+  })
+
+  it('holds back only what was wanted the last time it went down, not what an earlier one wanted besides', () => {
+    const m = machine()
+    m.dying(X1, 'plugin:y@v1')
+    const run = m.start()
+    run.floor.rise(ALICE)
+    run.floor.want(ALICE, X1)
+    run.floor.unwant(ALICE, 'plugin:y@v1')
+    expect(m.start().floor.rise(ALICE)).toEqual({ want: [X1], held: true })
+  })
+
   it('keeps one floor for each tenant', () => {
     const m = machine()
     m.dying(X1)
