@@ -5,6 +5,7 @@ import {
   sourceRequestIdentities,
   type InputFate,
   type RoutedInput,
+  type RunId,
   type SessionFailure,
   type WorkPorts,
   type WorkRead,
@@ -192,6 +193,17 @@ describe('stopping some work', () => {
     expect((await stop(going, { cancelRun: throws })).told).toBe('later')
     const cancelRun = refuses({ kind: 'not-ready' })
     expect((await stop(going, { cancelRun })).told).toBe('later')
+  })
+
+  it('stops the Run that was named and none that came after it', async () => {
+    const going = record({ run: { kind: 'active', run: 'run-2' } })
+    const named = async (run: string) => {
+      const { port, stopped } = portOver(going)
+      const asked = { ...AT, request: 'r', urgency: 'graceful', run: run as RunId } as const
+      return [await port.stop(asked), stopped.length]
+    }
+    expect(await named('run-1')).toEqual(['stopped', 0])
+    expect(await named('run-2')).toEqual(['asked', 1])
   })
 
   it('reads the work it stops, and is one operation for one request about one Run', async () => {

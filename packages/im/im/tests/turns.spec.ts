@@ -193,7 +193,7 @@ describe('who is heard', () => {
     await hears(im, word)
     await hears(im, heardOf(world, '接着说', { place: GROUP, topic: '17.5' }))
     await hears(im, heardOf(world, '别的话题', { place: GROUP, topic: '18.5' }))
-    expect((await now(world, 'a/group/g/by/li')).heard).toBe(2)
+    expect((await now(world, 'a/group/g/topic/17.5')).heard).toBe(2)
   })
 })
 

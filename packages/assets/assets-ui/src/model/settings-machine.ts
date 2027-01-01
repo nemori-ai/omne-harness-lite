@@ -12,7 +12,7 @@ export type WriteAnswer = Answer<'set-setting'> | Answer<'clear-setting'>
 export type { Notice } from './notices.ts'
 
 export type WriteRequest =
-  | Readonly<{ kind: 'set'; pick: string }>
+  | Readonly<{ kind: 'set'; pick: string; target?: string }>
   | Readonly<{ kind: 'set-value'; value: JsonValue }>
   | Readonly<{ kind: 'set-secret' }>
   | Readonly<{ kind: 'clear'; target?: string }>
@@ -66,7 +66,7 @@ export type Event =
   | Readonly<{ kind: 'read-list' }>
   | Readonly<{ kind: 'changed' }>
   | Readonly<{ kind: 'list-answered'; token: number; answer: ListAnswer }>
-  | Readonly<{ kind: 'set'; key: string; pick: string; operation: string }>
+  | Readonly<{ kind: 'set'; key: string; pick: string; operation: string; target?: string }>
   | Readonly<{ kind: 'set-value'; key: string; value: JsonValue; operation: string }>
   | Readonly<{ kind: 'set-secret'; key: string; secret: string; operation: string }>
   | Readonly<{ kind: 'clear'; key: string; operation: string; target?: string }>
@@ -413,7 +413,11 @@ export function step(state: State, event: Event): Step {
     case 'list-answered':
       return listAnswered(state, event.token, event.answer)
     case 'set':
-      return startWrite(state, event.key, event.operation, { kind: 'set', pick: event.pick })
+      return startWrite(state, event.key, event.operation, {
+        kind: 'set',
+        pick: event.pick,
+        ...(event.target === undefined ? {} : { target: event.target }),
+      })
     case 'set-value':
       return startWrite(state, event.key, event.operation, {
         kind: 'set-value',

@@ -5511,8 +5511,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:38e483842328644376205100769f4da36af182dbbbc5ff32891926984ccc7612";
-export declare const SESSION_RELEASE_DIGEST = "sha256:38e483842328644376205100769f4da36af182dbbbc5ff32891926984ccc7612";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:bd77c75e18d65d19e6f5f92f64848d4200d91bd4367f35f556c2b33522fb613c";
+export declare const SESSION_RELEASE_DIGEST = "sha256:bd77c75e18d65d19e6f5f92f64848d4200d91bd4367f35f556c2b33522fb613c";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5655,7 +5655,7 @@ export {};
 
 ```ts
 import type { DeclarationChange, SessionCreation, WorkSnapshot } from './values.ts';
-export type SessionPlace = Pick<SessionCreation, 'workspace' | 'workspaceAttachment' | 'drb' | 'emptied' | 'attached' | 'carried'>;
+export type SessionPlace = Pick<SessionCreation, 'workspace' | 'workspaceAttachment' | 'drb' | 'emptied' | 'attached' | 'carried' | 'sealed'>;
 export declare function placeOf(origin: Pick<WorkSnapshot, 'creation' | 'changes'>): SessionPlace;
 export declare function samePlace(one: SessionPlace, other: SessionPlace): boolean;
 export declare function standsAlready(snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>, change: Extract<DeclarationChange, {
@@ -6520,6 +6520,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         emptied?: true;
         attached?: readonly import("./values.ts").AttachedWorkspace[];
         carried?: readonly import("@omne-harness/json-text").JsonValue[];
+        sealed?: true;
         modes: Readonly<{
             kind: 'explicit';
             value: import("./values.ts").Modes;
@@ -7366,6 +7367,7 @@ export type SessionCreation = Readonly<{
     emptied?: true;
     attached?: readonly AttachedWorkspace[];
     carried?: readonly JsonValue[];
+    sealed?: true;
     modes: Readonly<{
         kind: 'explicit';
         value: Modes;
@@ -7931,6 +7933,7 @@ export interface WorkPort {
     stop(at: WorkAt & Readonly<{
         request: string;
         urgency: 'graceful' | 'force';
+        run?: RunId;
     }>): Promise<WorkStop>;
 }
 export type WorkRead = WorkSnapshot | 'none' | 'unavailable';

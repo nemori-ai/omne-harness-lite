@@ -129,7 +129,7 @@ export function heldSent(row: Row): Sent | null {
 
 function pickOf(sent: Sent): string | null {
   const request = sent.request
-  if (request.kind === 'set') return request.pick
+  if (request.kind === 'set') return request.target === undefined ? request.pick : null
   return request.kind === 'set-value' && request.value.kind === 'string'
     ? request.value.value
     : null
