@@ -82,9 +82,13 @@ type Tellers<P> = Readonly<{
 }>
 type At = Readonly<{ marked: boolean; asker: AskerEnd }>
 
+/** A call that could not go on after its wait was stopped by nobody: whoever asked for it is to hear of it. */
+const wasStopped = (terminal: ToolTerminal): boolean =>
+  terminal.kind === 'interrupted' && terminal.cause.kind !== 'resume-rejected'
+
 export function endOf(terminal: ToolTerminal): AskerEnd {
   if (terminal.kind === 'completed') return 'answered'
-  return terminal.kind === 'interrupted' ? 'stopped' : 'broke-off'
+  return wasStopped(terminal) ? 'stopped' : 'broke-off'
 }
 
 /** Read after the place the outcome is saved in: a mark written since moves that place on. */
@@ -143,7 +147,7 @@ export async function tellOutcome<P>(
   if (record.record?.kind === 'call' && isDismissed(record.record.call.state.controls)) return true
   const answered = asker === 'stopped' ? await wasAnswered(store, tenant, call) : true
   if (answered === null) return false
-  const targetStopped = delivery.terminal.kind === 'interrupted'
+  const targetStopped = wasStopped(delivery.terminal)
   return tell({
     principal,
     tenant,
