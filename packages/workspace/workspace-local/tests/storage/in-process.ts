@@ -75,6 +75,7 @@ export function createInProcessStore(): InProcessStore {
     associate: command => commit('associate', command),
     dissociate: command => commit('dissociate', command),
     govern: command => commit('govern', command),
+    setRulesReach: command => commit('set-rules-reach', command),
     destroy: command => commit('destroy', command),
     adopt: command => commit('adopt', command),
     recordChange: command => commit('record-change', command),

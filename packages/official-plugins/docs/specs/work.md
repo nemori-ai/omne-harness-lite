@@ -17,9 +17,10 @@
 ## 常驻哪些
 
 - **租户层的工具、Skill 与 MCP 接入点全部继承，常驻。** 公司带来的列在眼前才会被用上；官方的不继承。
-- 官方工具照 [coding 的两条](coding.md#常驻哪些工具)挑：`Files`、`Shell`、`Code`、`Web`、`Browser`、`Ask`、`Agents`、`BkgToolCalls`、`Tools`、`Skills`、`Sessions`、`LongRun`、`IM`。
+- 官方工具照 [coding 的两条](coding.md#常驻哪些工具)挑：`Files`、`Shell`、`Code`、`Web`、`Browser`、`Computer`、`Ask`、`Agents`、`BkgToolCalls`、`Tools`、`Skills`、`Sessions`、`LongRun`、`IM`。
+- `Computer` 常驻：办公用的系统有许多只有桌面应用，没有接入也没有网页；不在眼前，它会说做不了。
 - **`LongRun` 与 `IM` 的引用标可缺。** 它们各由一份别的官方 Plugin 带来，部署可以去掉那一份；去掉了，`work` 照样开得了对话。
-- `connect-service`、`connect-source`、`watch-and-report`、`browser-use`、`drb` 与 `work-setup` 写进引用，不常驻。
+- `connect-service`、`connect-source`、`watch-and-report`、`browser-use`、`computer-use`、`drb` 与 `work-setup` 写进引用，不常驻。
 
 ## 提示词
 

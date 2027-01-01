@@ -134,7 +134,6 @@ function onTenant(ready: Ready, call: Commit): Promise<ExitCode> | ExitCode {
   return commit(ready, call, { workspace: ready.words[0], target })
 }
 
-/** Any other word is a usage error: nothing is sent. */
 function rulesReach(ready: Ready): Promise<ExitCode> | ExitCode {
   const [workspace, rules] = ready.words
   if (rules !== 'everywhere' && rules !== 'own-files')

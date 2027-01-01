@@ -51,7 +51,6 @@ export type TenantSkills = Readonly<{
   catalog: SkillCatalog<unknown, unknown>
   access: SkillAccess<unknown, unknown>
   sessionCatalog: SkillCatalog<unknown, unknown>
-  /** What the selected resource of a turn brings that is in force: of the first `most`, with how many there are beyond. */
   brought(
     access: Access<unknown>,
     scope: unknown,
@@ -194,10 +193,8 @@ export function tenantSkills(
       const first = named.ok.slice(0, most)
       const entries = await sessionCatalog.summaries(access, scope, first)
       if (!('ok' in entries)) return entries
-      // In the order of the layer, the main workspace first: a large library beside it pushes nothing of it out.
-      const place = new Map(first.map(({ name }, at) => [name, at]))
-      const inOrder = entries.ok.toSorted(
-        (a, b) => (place.get(a.capability.name) ?? 0) - (place.get(b.capability.name) ?? 0),
+      const inOrder = first.flatMap(({ name }) =>
+        entries.ok.filter(({ capability }) => capability.name === name),
       )
       // One that the tenant holds, or the release has, under the same name may be in force instead.
       const whose = await Promise.all(

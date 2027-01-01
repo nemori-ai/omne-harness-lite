@@ -5,11 +5,12 @@
     "3": "sha256:aceba7ebe2ce757b980435bd4d07af1a6ee89f0a4d27ee4999b3b174a70720bc",
     "4": "sha256:140822a405cc9f526e2c13f16a2167d036ab0ceaffd90641ce28e0a0a3e75da0",
     "5": "sha256:6e49a2233f933ea95e59c71295d32dc1e9bc203cd462a609fc6e40ba38f0f1c0",
-    "6": "sha256:c89580861b909e6d2d161bcb68f64e116234ceeb4e49def26291dc8707c4efc3"
+    "6": "sha256:c89580861b909e6d2d161bcb68f64e116234ceeb4e49def26291dc8707c4efc3",
+    "7": "sha256:77bfa9457e0d4da13fbcc28fea91fc89eed3140d1ae9b82ce98376c91329ffcb"
   },
   "major": 1,
   "name": "workspace",
-  "revision": 6,
+  "revision": 7,
   "rules": {
     "observations": {
       "observe-copies": {
@@ -1136,6 +1137,17 @@
                   "kind": "array"
                 }
               },
+              "rules": {
+                "optional": true,
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "own-files",
+                    "everywhere"
+                  ]
+                },
+                "since": 7
+              },
               "standing": {
                 "rule": {
                   "kind": "literal",
@@ -1959,6 +1971,17 @@
                 "rule": {
                   "item": {
                     "fields": {
+                      "rules": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "own-files",
+                            "everywhere"
+                          ]
+                        },
+                        "since": 7
+                      },
                       "standing": {
                         "rule": {
                           "kind": "literal",
@@ -10599,6 +10622,55 @@
           }
         }
       },
+      "query-set-rules-reach": {
+        "body": {
+          "fields": {
+            "operation": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "rules": {
+              "rule": {
+                "kind": "literal",
+                "values": [
+                  "own-files",
+                  "everywhere"
+                ]
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            },
+            "workspace": {
+              "rule": {
+                "kind": "text"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "not-committed": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {},
+            "kind": "object"
+          }
+        },
+        "since": 7
+      },
       "query-sort-out-landing": {
         "body": {
           "fields": {
@@ -15884,6 +15956,70 @@
           "unknown": true
         },
         "since": 3
+      },
+      "set-rules-reach": {
+        "body": {
+          "fields": {
+            "operation": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "rules": {
+              "rule": {
+                "kind": "literal",
+                "values": [
+                  "own-files",
+                  "everywhere"
+                ]
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            },
+            "workspace": {
+              "rule": {
+                "kind": "text"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "conflict": {
+            "fields": {},
+            "kind": "object"
+          },
+          "denied": true,
+          "invalid": {
+            "fields": {
+              "reason": {
+                "rule": {
+                  "kind": "text"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "no-change": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {},
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 7
       },
       "sort-out-landing": {
         "body": {

@@ -431,7 +431,6 @@ export const workspaceProtocol = defineProtocol({
     'query-remove': onTarget.query,
     leave: onSelf.change,
     'query-leave': onSelf.query,
-    /** How far the rules of the workspace reach for the asking tenant alone. */
     'set-rules-reach': { ...onReach.change, since: 7 },
     'query-set-rules-reach': { ...onReach.query, since: 7 },
     destroy: {

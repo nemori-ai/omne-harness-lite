@@ -45,10 +45,10 @@ export function rulesAwayBlock(ports: RulesAwayPorts): SessionContextBlock {
         const asker = access(at.principal, tenant)
         const listed = await catalog.list(asker)
         if (listed.kind !== 'read') return undefined
-        const here = new Set(at.instances.map(({ workspace }) => workspace))
+        const isHere = (text: string) => at.instances.some(({ workspace }) => workspace === text)
         const away = listed.value.filter(({ workspace, rules }) => {
           const text = workspaceCodec.encode(workspace)
-          return rules === 'everywhere' && text.ok && !here.has(text.value)
+          return rules === 'everywhere' && text.ok && !isHere(text.value)
         })
         return rulesAwayTold(await Promise.all(away.map(each => awayOf(catalog, asker, each))))
       }

@@ -13,6 +13,7 @@
     {"category": "tool", "name": "Code", "resident": true},
     {"category": "tool", "name": "Web", "resident": true},
     {"category": "tool", "name": "Browser", "resident": true},
+    {"category": "tool", "name": "Computer", "resident": true},
     {"category": "tool", "name": "Ask", "resident": true},
     {"category": "tool", "name": "Agents", "resident": true},
     {"category": "tool", "name": "BkgToolCalls", "resident": true},
@@ -25,6 +26,7 @@
     {"category": "skill", "name": "connect-source"},
     {"category": "skill", "name": "watch-and-report"},
     {"category": "skill", "name": "browser-use"},
+    {"category": "skill", "name": "computer-use"},
     {"category": "skill", "name": "drb"},
     {"category": "skill", "name": "work-setup"}
   ]

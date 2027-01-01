@@ -390,7 +390,6 @@ export type WorkspaceTargetCheck =
       directory: string
       rootIdentity?: string
       copiedFrom?: readonly string[]
-      /** The person had its rules hold for all the work, wherever it is done. */
       rules?: 'everywhere'
       attachment: WorkspaceAttachment
       attached: AttachedWorkspace

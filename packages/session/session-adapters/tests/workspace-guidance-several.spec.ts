@@ -167,7 +167,7 @@ describe('what the model is told of several workspaces', () => {
   })
 
   it('says of one whose rules hold everywhere that they do and that the stricter of two holds, and of no other a word more than before', () => {
-    const listOf = (...workspaces: readonly GuidedWorkspace[]) =>
+    const listOf = (...workspaces: GuidedWorkspace[]) =>
       JSON.parse(guidanceBlocks({ workspaces }, [], 'p')[0]?.text ?? '') as Told
     expect(listOf(SHOP, DOCS)['rule']).toBe(
       'Each AGENTS.md holds for the files below its own directory. The first workspace is the main one: what its AGENTS.md says about no file in particular holds, whatever another one says of that.',

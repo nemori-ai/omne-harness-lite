@@ -30,9 +30,9 @@ export type BroughtBlockPorts = Pick<ConventionsBlockPorts, 'inTime'> &
   }>
 
 /** Skills are read with one of these: an agent that has neither is not told of what it cannot read. */
-const READERS: ReadonlySet<string> = new Set(['Skills', 'Tools'])
+const READERS: readonly string[] = ['Skills', 'Tools']
 const readsSkills = ({ residents }: Pick<WorkSnapshot, 'residents'>): boolean =>
-  (residents ?? []).some(({ capability }) => READERS.has(capability))
+  (residents ?? []).some(({ capability }) => READERS.includes(capability))
 
 /** The Skills the selected resource of this turn brings, as the turn adopted them: one attached during a run comes with the next. */
 export function broughtSkillsBlock(ports: BroughtBlockPorts): SessionContextBlock {

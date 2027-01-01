@@ -166,6 +166,44 @@ function changeHandlers(input: WorkspaceContributionInput) {
   return { changed, queried }
 }
 
+/** What changes how tenants are related to a workspace, and the question after each. */
+function createRelationHandlers(input: WorkspaceContributionInput) {
+  const { changed, queried } = changeHandlers(input)
+  const nothing = () => ({})
+  const onTarget = (method: 'grantParticipation' | 'grantAdmin' | 'revokeAdmin' | 'remove') =>
+    changed(
+      (faces, caller, named, body: ChangeBody & { target: TenantId }) =>
+        faces.governance[method](caller, { ...named, target: body.target }),
+      nothing,
+    )
+  const leave = changed((faces, caller, named) => faces.governance.leave(caller, named), nothing)
+  const setRulesReach = changed(
+    (faces, caller, named, body: ChangeBody & { rules: RulesReach }) =>
+      faces.governance.setRulesReach(caller, { ...named, rules: body.rules }),
+    nothing,
+  )
+  const destroy = changed(
+    (faces, caller, named) => faces.governance.destroy(caller, named),
+    nothing,
+  )
+  return {
+    'grant-participation': onTarget('grantParticipation'),
+    'query-grant-participation': queried('grant-participation', nothing),
+    'grant-admin': onTarget('grantAdmin'),
+    'query-grant-admin': queried('grant-admin', nothing),
+    'revoke-admin': onTarget('revokeAdmin'),
+    'query-revoke-admin': queried('revoke-admin', nothing),
+    remove: onTarget('remove'),
+    'query-remove': queried('remove', nothing),
+    leave,
+    'query-leave': queried('leave', nothing),
+    'set-rules-reach': setRulesReach,
+    'query-set-rules-reach': queried('set-rules-reach', nothing),
+    destroy,
+    'query-destroy': queried('destroy', nothing),
+  } satisfies Partial<Handlers>
+}
+
 export function createWorkspaceContribution(
   input: WorkspaceContributionInput,
 ): Omit<AccessContribution<WorkspaceProtocol>, 'protocol'> {
@@ -237,22 +275,6 @@ export function createWorkspaceContribution(
   const nothing = () => ({})
   const instanceOfValue = (value: Json) => ({ instance: (value as { instance: string }).instance })
 
-  const onTarget = (method: 'grantParticipation' | 'grantAdmin' | 'revokeAdmin' | 'remove') =>
-    changed(
-      (faces, caller, named, body: ChangeBody & { target: TenantId }) =>
-        faces.governance[method](caller, { ...named, target: body.target }),
-      nothing,
-    )
-  const leave = changed((faces, caller, named) => faces.governance.leave(caller, named), nothing)
-  const setRulesReach = changed(
-    (faces, caller, named, body: ChangeBody & { rules: RulesReach }) =>
-      faces.governance.setRulesReach(caller, { ...named, rules: body.rules }),
-    nothing,
-  )
-  const destroy = changed(
-    (faces, caller, named) => faces.governance.destroy(caller, named),
-    nothing,
-  )
   const associate = changed(
     (faces, caller, named, body: ChangeBody & { address: string }) =>
       faces.instances.associate(caller, { ...named, address: body.address }),
@@ -293,20 +315,7 @@ export function createWorkspaceContribution(
       'query-associate': queried('associate', instanceOfValue),
       dissociate,
       'query-dissociate': queried('dissociate', nothing),
-      'grant-participation': onTarget('grantParticipation'),
-      'query-grant-participation': queried('grant-participation', nothing),
-      'grant-admin': onTarget('grantAdmin'),
-      'query-grant-admin': queried('grant-admin', nothing),
-      'revoke-admin': onTarget('revokeAdmin'),
-      'query-revoke-admin': queried('revoke-admin', nothing),
-      remove: onTarget('remove'),
-      'query-remove': queried('remove', nothing),
-      leave,
-      'query-leave': queried('leave', nothing),
-      'set-rules-reach': setRulesReach,
-      'query-set-rules-reach': queried('set-rules-reach', nothing),
-      destroy,
-      'query-destroy': queried('destroy', nothing),
+      ...createRelationHandlers(input),
       ...createFileHandlers(input),
       ...createWriteHandlers(input),
       ...createChangeHandlers(input),

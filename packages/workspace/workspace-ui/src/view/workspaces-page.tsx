@@ -62,7 +62,6 @@ export const REGISTER_HINT =
   '登记一个目录，只是让它成为工作区：管谁能在这里工作、能不能读它的来源。' +
   '它不拦原本就能做的文件读写；命令在这个目录之外读写，也不归它管。'
 
-/** What the switch does, and where it stops, written beside it. */
 export const RULES_HINT =
   '打开后，你的对话不管在哪儿干活，都照这里的 AGENTS.md 办；许不许、要谁点头，和别处说法不一样时取更严的。' +
   '没挂着它时，agent 会知道少了它。这只是说给 agent 听，拦不住；绝不许做的，到权限里设成禁止。'
@@ -489,7 +488,6 @@ function Participation({
   )
 }
 
-/** How far its rules hold is the person's to say, for their own conversations alone. A server that does not tell has no such switch. */
 function RulesReach({
   client,
   tenant,

@@ -50,7 +50,6 @@ export function standingOf(relation: Relation | null): Standing {
   return relation.superAdmin ? 'admin' : 'participant'
 }
 
-/** How far the AGENTS.md files of a workspace hold for one tenant: for the files below their own directory, or for all it has done anywhere. */
 export type RulesReach = 'own-files' | 'everywhere'
 
 /** The instance a piece of work chose and its version then. Only a verification makes one. */
@@ -107,7 +106,6 @@ export type Verification =
       directory: string
       rootIdentity?: string
       copiedFrom?: readonly string[]
-      /** As the tenant said it of this workspace; only when it is more than its own files. */
       rules?: 'everywhere'
       attachment: Attachment
       evidence: DurableEvidence
