@@ -46,7 +46,7 @@ function packedFrom(view: DataView, local: number, end: number): number | undefi
   return local + LOCAL_BYTES + view.getUint16(local + 26, true) + view.getUint16(local + 28, true)
 }
 
-const decoder = new TextDecoder('utf-8')
+const decoder = new TextDecoder()
 /** The entry the directory tells of at `at`, and where it tells of the next. */
 function entryAt(
   bytes: Uint8Array,

@@ -72,9 +72,7 @@ function countWithin(sizes: readonly number[], room: number): number {
 export function pageOf({ sections }: Pick<Reading, 'sections'>, room = Infinity): Page {
   const sizes = sections.map(({ lines }) => lines.map(line => written(line).length + 1))
   const needs = sizes.map(all => all.reduce((sum, size) => sum + size, 0))
-  const total = needs.reduce((sum, need) => sum + need, 0)
-  const told = total <= room ? sections.length : sectionsWithin(needs, room)
-  const given = total <= room ? needs : shares(needs.slice(0, told), room)
+  const given = shares(needs.slice(0, sectionsWithin(needs, room)), room)
   const lines: Line[] = []
   const left: { at: string; lines: number }[] = []
   sections.forEach((section, index) => {

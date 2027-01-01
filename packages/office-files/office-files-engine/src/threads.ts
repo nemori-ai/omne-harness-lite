@@ -13,26 +13,21 @@ export type ThreadLimits = Readonly<{
   /** How long a thread with nothing to read stays. */
   idleMs: number
 }>
-export type Read = ReadAnswer | 'late' | 'stopped' | 'broken'
+/** `failed`: it took too long, or the thread broke. */
+export type Read = ReadAnswer | 'stopped' | 'failed'
 
-const isOutOfMemory = (error: unknown) =>
-  error instanceof Error && 'code' in error && error.code === 'ERR_WORKER_OUT_OF_MEMORY'
+const isOutOfMemory = (error: NodeJS.ErrnoException) => error.code === 'ERR_WORKER_OUT_OF_MEMORY'
 
 /** Threads that read one file each. One that is late, no longer wanted or broken is ended, not waited for. */
 export function createReadingThreads({ timeMs, heapMegabytes, idleMs }: ThreadLimits) {
   const all = new Set<Worker>()
-  const ending = new Set<Worker>()
   const resting = new Map<Worker, NodeJS.Timeout>()
   let isClosed = false
 
   function end(worker: Worker): Promise<unknown> {
     clearTimeout(resting.get(worker))
     resting.delete(worker)
-    ending.add(worker)
-    return worker.terminate().finally(() => {
-      ending.delete(worker)
-      all.delete(worker)
-    })
+    return worker.terminate().finally(() => all.delete(worker))
   }
 
   function started(): Worker {
@@ -52,7 +47,7 @@ export function createReadingThreads({ timeMs, heapMegabytes, idleMs }: ThreadLi
   }
 
   function rest(worker: Worker): void {
-    if (ending.has(worker) || !all.has(worker)) return
+    if (isClosed) return
     const timer = setTimeout(() => void end(worker), idleMs)
     resting.set(worker, timer.unref())
   }
@@ -73,10 +68,10 @@ export function createReadingThreads({ timeMs, heapMegabytes, idleMs }: ThreadLi
           resolve(read)
         }
         const onAbort = (): void => settle('stopped')
-        const onExit = (): void => settle(isClosed ? 'stopped' : 'broken')
-        const onError = (error: unknown): void =>
-          settle(isOutOfMemory(error) ? { none: 'too-large' } : 'broken')
-        const timer = setTimeout(() => settle('late'), timeMs)
+        const onExit = (): void => settle(isClosed ? 'stopped' : 'failed')
+        const onError = (error: Error): void =>
+          settle(isOutOfMemory(error) ? { none: 'too-large' } : 'failed')
+        const timer = setTimeout(() => settle('failed'), timeMs)
         signal.addEventListener('abort', onAbort)
         worker.on('message', settle)
         worker.on('error', onError)

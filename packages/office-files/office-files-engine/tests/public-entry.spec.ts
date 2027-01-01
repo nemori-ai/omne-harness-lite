@@ -1,3 +1,4 @@
+import { getEventListeners } from 'node:events'
 import { afterEach, describe, expect, it } from 'vitest'
 import { declarationProblem, engineAccepts, type EngineInput } from '@omne-harness/media-contract'
 import { engineConformanceCases, type EngineSample } from '@omne-harness/media-contract/testing'
@@ -209,6 +210,20 @@ describe('the threads', () => {
     const { engine, threads } = engineWith({ idleMs: 30 })
     await engine.convert(inputOf(contract))
     expect(await engine.convertInPlace!(inPlace(long))).toMatchObject({ kind: 'converted' })
+    expect(threads()).toBe(1)
+  })
+
+  it('leave nobody listening behind, however many files one reads', async () => {
+    const { engine, threads } = engineWith()
+    const { signal } = new AbortController()
+    const warned: string[] = []
+    const onWarning = ({ name }: Error) => void warned.push(name)
+    process.on('warning', onWarning)
+    for (let file = 0; file < 12; file += 1) await engine.convertInPlace!(inPlace(contract, signal))
+    await new Promise(resolve => setImmediate(resolve))
+    process.off('warning', onWarning)
+    expect(warned).toEqual([])
+    expect(getEventListeners(signal, 'abort')).toEqual([])
     expect(threads()).toBe(1)
   })
 

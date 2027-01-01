@@ -62,6 +62,17 @@ describe.each([
   })
 })
 
+it('reads no package whose directory lies past its end, or whose last entry runs out of it', () => {
+  const bytes = zipSync(parts)
+  const end = bytes.length - 22
+  const past = Uint8Array.from(bytes)
+  new DataView(past.buffer).setUint32(end + 16, 1_000_000, true)
+  expect(answer(past)).toBe('damaged')
+  const last = Buffer.from(bytes).lastIndexOf('PK\x01\x02')
+  new DataView(bytes.buffer).setUint16(last + 32, 1, true)
+  expect(answer(bytes)).toBe('damaged')
+})
+
 it('reads a package with a comment as long as there can be, and with more beside its names', () => {
   const plain = zipSync(
     Object.fromEntries(
