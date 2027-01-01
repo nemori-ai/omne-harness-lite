@@ -1,6 +1,10 @@
 import type { Plugin } from '@deepseek-ai/cordis'
 import type { DurableProbe } from '@omne-harness/sql-contract'
 import { probeDurableFiles } from '@omne-harness/sqlite-provider'
+import {
+  DEFAULT_DEPENDENCY_DEADLINE_MS,
+  DEFAULT_ROOT_DISPOSAL_DEADLINE_MS,
+} from './local/operator-defaults.ts'
 import type { HostFilesRuntime } from './host-files.ts'
 import { parseExecutionHostRowConfig } from './rows/execution-host/config.ts'
 import type { ScreenChoice } from './rows/execution-host/index.ts'
@@ -8,9 +12,6 @@ import type { Role } from './types.ts'
 import type { S0Record } from './record-writer.ts'
 
 export type DurabilityProbe = DurableProbe | Readonly<{ unreadable: string }>
-
-export const ROOT_DISPOSAL_DEADLINE_MS = 10_000
-export const DEPENDENCY_DEADLINE_MS = 30_000
 
 export function sealedAfterShutdownResult(
   write: (record: S0Record) => void,
@@ -37,12 +38,12 @@ export const watchOf = (
 ) => ({
   stop: options.stop,
   stderr: options.stderr,
-  dependencyDeadlineMs: options.dependencyDeadlineMs ?? DEPENDENCY_DEADLINE_MS,
+  dependencyDeadlineMs: options.dependencyDeadlineMs ?? DEFAULT_DEPENDENCY_DEADLINE_MS,
   startDeadlineMs: options.readinessTimeoutMs,
 })
 
 export const rootDeadlineOf = (options: Readonly<{ rootDisposalDeadlineMs?: number }>): number =>
-  options.rootDisposalDeadlineMs ?? ROOT_DISPOSAL_DEADLINE_MS
+  options.rootDisposalDeadlineMs ?? DEFAULT_ROOT_DISPOSAL_DEADLINE_MS
 
 /** What a stop does about the calls in flight: says to the person that it waits, and goes by what they then ask. */
 export const drainingOf = (
