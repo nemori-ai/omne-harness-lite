@@ -202,6 +202,13 @@ describe('the threads', () => {
     await expect.poll(threads).toBe(0)
   })
 
+  it('leave the next file to another one when one ran out of memory', async () => {
+    const { engine } = engineWith({ heapMegabytes: 12 })
+    const read = engine.convertInPlace!(inPlace(long))
+    expect(await read).toMatchObject({ reason: 'too-large' })
+    expect(await engine.convertInPlace!(inPlace(contract))).toMatchObject({ kind: 'converted' })
+  })
+
   it('stay after a file was read in time, and after a rest they were called from', async () => {
     const quick = engineWith({ timeMs: 1_000 })
     await quick.engine.convert(inputOf(contract))

@@ -57,23 +57,24 @@ export function createReadingThreads({ timeMs, heapMegabytes, idleMs }: ThreadLi
       if (signal.aborted || isClosed) return Promise.resolve('stopped')
       const worker = taken()
       return new Promise(resolve => {
-        const settle = (read: Read): void => {
+        const settle = (read: Read, isAlive = false): void => {
           clearTimeout(timer)
           signal.removeEventListener('abort', onAbort)
-          worker.off('message', settle)
+          worker.off('message', onAnswer)
           worker.off('error', onError)
           worker.off('exit', onExit)
-          if (typeof read === 'string') void end(worker)
-          else rest(worker)
+          if (isAlive) rest(worker)
+          else void end(worker)
           resolve(read)
         }
+        const onAnswer = (answer: ReadAnswer): void => settle(answer, true)
         const onAbort = (): void => settle('stopped')
         const onExit = (): void => settle(isClosed ? 'stopped' : 'failed')
         const onError = (error: Error): void =>
           settle(isOutOfMemory(error) ? { none: 'too-large' } : 'failed')
         const timer = setTimeout(() => settle('failed'), timeMs)
         signal.addEventListener('abort', onAbort)
-        worker.on('message', settle)
+        worker.on('message', onAnswer)
         worker.on('error', onError)
         worker.on('exit', onExit)
         worker.postMessage(job)
