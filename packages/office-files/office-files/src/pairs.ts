@@ -90,23 +90,27 @@ export function pairedUp(
   return known === undefined ? undefined : settled(one, other, known)
 }
 
-/** The same told apart twice: first by all that is said of each, and where that finds none, by what matters most. */
+/** What one of a list is known by: all that is said of it, what matters most of that, and its name where it has one. */
+export type Marks = Readonly<{ all: string; main: string; name?: string }>
+
+/** The same told apart more than once: first by all that is said of each, and between those it finds by less. */
 export function pairedClosely(
-  one: readonly Readonly<{ all: string; main: string }>[],
-  other: readonly Readonly<{ all: string; main: string }>[],
+  one: readonly Marks[],
+  other: readonly Marks[],
+  by: readonly (keyof Marks)[] = ['all', 'main', 'name'],
 ): readonly (number | undefined)[] {
-  const known =
-    pairsOf(
-      one.map(({ all }) => all),
-      other.map(({ all }) => all),
-    ) ?? []
+  const [first, ...others] = by
+  const [was, is] = [one, other].map(list => list.map(each => each[first ?? 'main'] ?? '')) as [
+    string[],
+    string[],
+  ]
+  if (first === undefined) return settled(was, is, [])
+  const isMarked = first !== 'name' || one.some(({ name }) => name !== undefined)
+  const known = (isMarked ? pairsOf(was, is) : undefined) ?? []
   const to: (number | undefined)[] = Array.from({ length: one.length })
   let [lastX, lastY] = [0, 0]
   for (const [x, y] of [...known, [one.length, other.length] as const]) {
-    const [was, is] = [one.slice(lastX, x), other.slice(lastY, y)].map(all =>
-      all.map(({ main }) => main),
-    ) as [string[], string[]]
-    const near = pairedUp(was, is) ?? was.map((_, at) => (at < is.length ? at : undefined))
+    const near = pairedClosely(one.slice(lastX, x), other.slice(lastY, y), others)
     near.forEach(
       (each, at) => void (to[lastX + at] = each === undefined ? undefined : lastY + each),
     )

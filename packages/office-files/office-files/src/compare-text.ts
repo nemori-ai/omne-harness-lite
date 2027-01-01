@@ -3,7 +3,7 @@ import { placeParts } from './excel-flow.ts'
 import { verdicts, type Comparison, type Verdicts } from './difference.ts'
 import type { Thing } from './facts.ts'
 import { EVERYTHING } from './meant.ts'
-import { pairedClosely } from './pairs.ts'
+import { pairedClosely, type Marks } from './pairs.ts'
 import type { SlideFacts } from './slide-units.ts'
 import type { Strand, Unit } from './units.ts'
 
@@ -73,10 +73,20 @@ function compareHung(
 
 const isBlank = ({ words, hung }: Unit) => words === '' && hung.length === 0
 
-export function compareStrands(one: Strand, other: Strand, judge: Judge): void {
-  const keysOf = ({ words, looks, hung }: Unit) => {
+export function compareStrands(
+  one: Strand,
+  other: Strand,
+  judge: Judge,
+  nameOf?: (unit: Unit) => string,
+): void {
+  const keysOf = (unit: Unit): Marks => {
+    const { words, looks, hung } = unit
     const main = `${words}\n${hung.map(({ said }) => said).join('\n')}`
-    return { main, all: `${main}\n${looks}` }
+    return {
+      main,
+      all: `${main}\n${looks}`,
+      ...(nameOf !== undefined && { name: nameOf(unit) }),
+    }
   }
   const [was, is] = [one.units, other.units]
   const to = pairedClosely(was.map(keysOf), is.map(keysOf))
@@ -198,7 +208,8 @@ export function compareSlides(
   was.forEach((slide, at) => {
     const there = pairs[at]
     if (there === undefined) wholly(slide, 'gone')
-    else compareStrands(slide, is[there]!, judge)
+    else
+      compareStrands(slide, is[there]!, judge, ({ at: place }) => place.replace(/^第 \d+ 张/u, ''))
   })
   const found = new Set(pairs)
   is.forEach((slide, at) => {
