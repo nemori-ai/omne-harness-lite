@@ -219,6 +219,17 @@ describe('Excel', () => {
     ])
   })
 
+  it('takes a value that is there and empty, as openpyxl leaves it, for one that was never stored', () => {
+    const cells =
+      '<row r="1"><c r="A1"><f>1+1</f><v/></c><c r="B1"><f>A1</f><v></v></c><c r="C1" t="str"><f>""</f><v></v></c></row>'
+    const sheet = `<worksheet><sheetData>${cells}</sheetData></worksheet>`
+    expect(said(workbook([['表', sheet]])).filter(line => line.includes('='))).toEqual([
+      '表!A1 | =1+1 → no value is stored',
+      '表!B1 | =A1 → no value is stored',
+      '表!C1 | ="" → ""',
+    ])
+  })
+
   it('names every hidden row and merged range, in one line while they are few', () => {
     const hidden = Array.from({ length: 40 }, (_, at) => at + 1).filter(row => row !== 20)
     const rows = hidden.map(row => `<row r="${String(row)}" hidden="1"/>`).join('')

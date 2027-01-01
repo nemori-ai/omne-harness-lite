@@ -291,6 +291,7 @@ class SheetReading {
   /** A cell filled from another holds no formula of its own: the line of that one says over which cells. */
   private endCell(): void {
     if (this.cell?.formula === '') this.cell.formula = undefined
+    if (this.cell?.value === '' && this.cell.type !== 'str') this.cell.value = undefined
     this.cell = undefined
   }
 }
