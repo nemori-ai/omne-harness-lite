@@ -390,6 +390,8 @@ system
           text  [effective, file-view-ui#1]
         .dockerignore
           text  [effective, file-view-ui#1]
+        .docm
+          word  [effective, file-view-ui#1]
         .docx
           word  [effective, file-view-ui#1]
         .dtd
@@ -697,6 +699,8 @@ system
           text  [effective, file-view-ui#1]
         .pp
           text  [effective, file-view-ui#1]
+        .pptm
+          powerpoint  [effective, file-view-ui#1]
         .pptx
           powerpoint  [effective, file-view-ui#1]
         .prettierrc
@@ -860,6 +864,8 @@ system
           text  [effective, file-view-ui#1]
         .wls
           text  [effective, file-view-ui#1]
+        .xlsm
+          excel  [effective, file-view-ui#1]
         .xlsx
           excel  [effective, file-view-ui#1]
         .xml
@@ -919,6 +925,12 @@ system
           text  [effective, file-view-ui#1]
         type:application/pdf
           pdf  [effective, file-view-ui#1]
+        type:application/vnd.ms-excel.sheet.macroenabled.12
+          excel  [effective, file-view-ui#1]
+        type:application/vnd.ms-powerpoint.presentation.macroenabled.12
+          powerpoint  [effective, file-view-ui#1]
+        type:application/vnd.ms-word.document.macroenabled.12
+          word  [effective, file-view-ui#1]
         type:application/vnd.openxmlformats-officedocument.presentationml.presentation
           powerpoint  [effective, file-view-ui#1]
         type:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
