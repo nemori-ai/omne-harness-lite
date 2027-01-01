@@ -109,8 +109,8 @@ export type CalendarJournalHealth = Readonly<{
   consecutiveFailures: number
   /** When the first of the consecutive failed runs was completed; null with none. */
   failingSince: Instant | null
-  /** The sources the last of the consecutive failed runs had, when that run was a refresh. */
-  lastFailedHad?: readonly string[] | undefined
+  /** The last of the consecutive failed runs, when it was a refresh: the sources whose material came, and its reasons. */
+  lastFailed?: Readonly<{ came: readonly string[]; reasons: readonly string[] }> | undefined
   lastSuccess: Instant | null
   pendingRuns: readonly CalendarPreparedRun[]
 }>

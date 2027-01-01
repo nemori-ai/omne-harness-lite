@@ -87,11 +87,16 @@ describe('the title a person reads', () => {
     ])
   })
   it('says the official schedule was had and cannot be used yet, not that it cannot be had, when it was not adopted', () => {
-    const unadopted = { supply: 'failed', unadopted: true } as const
+    const unadopted = { supply: 'failed', lacks: 'adoption' } as const
     for (const consecutiveFailures of [1, 3])
       expect(titles([health({ ...unadopted, consecutiveFailures })])).toEqual([
         '日本法定节假日：这次取到了官方的安排，但还不能采用；已有的日期照常能算',
       ])
+  })
+  it('says another source cannot be had, not the official one, when only that one fails', () => {
+    expect(titles([health({ supply: 'failed', lacks: 'other-source' })])).toEqual([
+      '日本法定节假日：官方的来源连得上，另有来源取不到；已有的日期照常能算',
+    ])
   })
   it('says the coverage left in days, and what goes wrong once it runs out', () => {
     expect(

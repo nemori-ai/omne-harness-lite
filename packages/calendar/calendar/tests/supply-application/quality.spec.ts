@@ -167,12 +167,13 @@ describe('a refresh that had the official schedule and did not adopt it', () => 
   type Given = Readonly<{
     away?: readonly string[]
     unreadable?: string
+    answers?: string
     notStored?: boolean
     probing?: string
   }>
 
   /** One refresh where these sources are away, this one cannot be read, or the store refuses what was made of them. */
-  async function after({ away = [], unreadable, notStored = false, probing }: Given) {
+  async function after({ away = [], unreadable, answers = '{', notStored, probing }: Given) {
     const w = world()
     const app = createCalendarSupplyApplication({
       ...w.deps,
@@ -184,7 +185,7 @@ describe('a refresh that had the official schedule and did not adopt it', () => 
           return acquired.kind === 'acquired' && adapter.sourceId === unreadable
             ? {
                 ...acquired,
-                material: { ...acquired.material, content: new TextEncoder().encode('{') },
+                material: { ...acquired.material, content: new TextEncoder().encode(answers) },
               }
             : acquired
         },
@@ -220,18 +221,49 @@ describe('a refresh that had the official schedule and did not adopt it', () => 
   ] as const)('is told so, not as one that cannot be had: %s', async (_why, given, outcome) => {
     const { came, health } = await after(given)
     expect(came).toBe(outcome)
-    expect(health).toMatchObject({ supply: 'failed', unadopted: true })
+    expect(health).toMatchObject({ supply: 'failed', lacks: 'adoption' })
   })
 
   it.each([
     ['the official source was away', { away: [OFFICIAL] }, 'withheld'],
+    ['the official source answered what cannot be read', { unreadable: OFFICIAL }, 'rejected'],
+    [
+      'the official source answered a page that blocks',
+      { unreadable: OFFICIAL, answers: '<html><body>Access denied</body></html>' },
+      'rejected',
+    ],
     ['every source was away', { away: [OFFICIAL, FEED, RULES] }, 'rejected'],
     ['the official source cannot be reached now', { away: [FEED], probing: OFFICIAL }, 'withheld'],
   ] as const)('reads as one that cannot be had: %s', async (_why, given, outcome) => {
     const { came, health } = await after(given)
     expect(came).toBe(outcome)
     expect(health.supply).toBe('failed')
-    expect('unadopted' in health).toBe(false)
+    expect('lacks' in health).toBe(false)
+  })
+})
+
+describe('a source that cannot be reached, with no update that failed', () => {
+  const probed = async (sources: Readonly<Record<string, boolean>>) => {
+    const w = world()
+    await w.app().refresh(context, intent)
+    for (const [sourceId, fails] of Object.entries(sources)) {
+      w.flags.adapterFails = fails
+      await w.app().probe(context, { ...intent, sourceId, operationKey: `probe-${sourceId}` })
+    }
+    const health = await w.app().health(context, healthInput)
+    if (health.kind !== 'ok') throw new Error(health.error.code)
+    expect(health.value).toMatchObject({ supply: 'failed', consecutiveFailures: 0 })
+    return health.value.lacks
+  }
+  const OFFICIAL = 'opm-federal-holidays-ics'
+  const FEED = 'federal-register-eo-feed'
+
+  it('is told as another source while the official one was reached', async () => {
+    expect(await probed({ [OFFICIAL]: false, [FEED]: true })).toBe('other-source')
+  })
+  it('reads as the official schedule lacking while that one fails, or was not looked at', async () => {
+    expect(await probed({ [OFFICIAL]: true, [FEED]: false })).toBeUndefined()
+    expect(await probed({ [FEED]: true })).toBeUndefined()
   })
 })
 

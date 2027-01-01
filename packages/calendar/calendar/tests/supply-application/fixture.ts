@@ -71,7 +71,7 @@ export function world() {
   let failures = 0
   let failingSince: typeof at | null = null
   let lastSuccess: typeof at | null = null
-  let lastFailedHad: readonly string[] | undefined
+  let lastFailed: CalendarJournalHealth['lastFailed']
   const key = (query: CalendarOperationQuery) => supplyDigest(query.address)
   const operationRef = (query: CalendarOperationQuery) => `calendar-operation:${key(query)}`
   const journalRun = (run: CalendarPreparedRun): CalendarJournalRun => {
@@ -230,12 +230,14 @@ export function world() {
             failures = 0
             failingSince = null
             lastSuccess = input.completedAt
-            lastFailedHad = undefined
+            lastFailed = undefined
           } else {
             failures++
-            lastFailedHad = runs
-              .get(key(input))
-              ?.command.candidate.sources.map(source => source.sourceId)
+            const candidate = runs.get(key(input))?.command.candidate
+            lastFailed = candidate && {
+              came: candidate.sources.map(source => source.sourceId),
+              reasons: candidate.reasons,
+            }
             failingSince ??= input.completedAt
           }
         }
@@ -278,7 +280,7 @@ export function world() {
           sources: [...sourceStates.values()],
           consecutiveFailures: failures,
           failingSince,
-          lastFailedHad,
+          lastFailed,
           lastSuccess,
           pendingRuns: [...runs.entries()]
             .filter(([id]) => !completed.has(id))
