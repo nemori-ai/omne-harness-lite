@@ -586,7 +586,7 @@ Engram 仅保留知识结构的定位：对象是知识能有哪些类型、如�
 
 Code() 是已选定名称的独立官方工具，负责执行 Agent 编写的工具编排程序。Agent 可以按顺序、条件或并行组合工具调用，对结果筛选、计算，再把所需输出交回模型。一次程序执行及每次子调用均沿 Tool Execution 承接，不新增第四类领域运行时。
 
-Code 拥有程序推进与组合输出，Tool 拥有每次调用的准入、执行和结果，执行环境拥有代码限制与资源控制。Tools 继续承担发现、用法、单次调用及结果取回。Shell 执行环境命令，技能目录里的脚本也由 Shell 运行；Shell 不会仅因可以运行代码而取得 Code 的编排通路。
+Code 拥有程序推进与组合输出，Tool 拥有每次调用的受理、执行和结果，执行环境拥有代码限制与资源控制。Tools 继续承担发现、用法、单次调用及结果取回。Shell 执行环境命令，技能目录里的脚本也由 Shell 运行；Shell 不会仅因可以运行代码而取得 Code 的编排通路。
 
 #### 程序用在哪几类工作上
 
@@ -821,7 +821,7 @@ run 发起即在后台，调用方这一轮当场接着走。工作流有了结�
 | 拥有者 | 本页如何消费其规则 |
 | --- | --- |
 | [身份与授权](../identity-and-authorization/design.md)、[资产与规则](../assets-and-rules/design.md) | 租户隔离、有效权限、设置分类、合法候选、资产引用及派发资格 |
-| [工具执行](../tool-execution/design.md) | 工具定义、逻辑调用、准入、固定发起、结果、流、后台、等待、控制、耐久和账目 |
+| [工具执行](../tool-execution/design.md) | 工具定义、逻辑调用、受理、固定发起、结果、流、后台、等待、控制、耐久和账目 |
 | [执行环境](../execution-environments/design.md)、[工作区](../workspaces/design.md) | 环境准入、设施、资源寿命、工作区来源及实际隔离 |
 | [Agent](../agent-progression/design.md)、[Session](../sessions-and-work/design.md) | 装配、Run 推进、输入、子会话关系、归档、运行与协作模式、授权上下文承载 |
 | [人在回路](../human-intervention/design.md) | 卡片、有效答复、失效及原等待交接 |
