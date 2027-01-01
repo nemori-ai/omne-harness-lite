@@ -227,3 +227,31 @@ export function keyClashes(keymap: readonly KeymapRow[]): readonly string[] {
   }
   return clashes
 }
+
+export const THREW_TEXT = '它出了错，此刻不能用'
+
+export function askedSafely(
+  tell: (action: ActionItem, thrown: unknown) => void,
+): (action: ActionItem) => ActionItem {
+  const known = new WeakMap<ActionItem, ActionItem>()
+  const guarded = (action: ActionItem): ActionItem => {
+    let threw = false
+    const available = (): true | string => {
+      try {
+        const can = action.available()
+        threw = false
+        return can
+      } catch (error) {
+        if (!threw) tell(action, error)
+        threw = true
+        return THREW_TEXT
+      }
+    }
+    return { ...action, available }
+  }
+  return action => {
+    const made = known.get(action) ?? guarded(action)
+    known.set(action, made)
+    return made
+  }
+}

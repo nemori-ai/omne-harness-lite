@@ -321,3 +321,63 @@ describe('the actions slot', () => {
     expect(shell.items('actions')).toEqual([])
   })
 })
+
+describe('an action that throws when asked whether it may run now', () => {
+  it('may not run, whoever asks; what it threw is told once, and again only after it answered in between', async () => {
+    const { root, shell } = await startShell()
+    const warned: unknown[] = []
+    Object.assign(shell, {
+      actionThrew: (id: string, thrown: unknown) => warned.push([id, thrown]),
+    })
+    const broken = new Error('nothing to ask')
+    let throws = true
+    await root.plugin({
+      name: 'broken',
+      inject: ['shell'],
+      apply: ctx =>
+        void ctx.shell.contribute('actions', {
+          id: 'demo.broken',
+          title: 'broken',
+          group: 'demo',
+          kind: 'control',
+          order: 0,
+          available: () => {
+            if (throws) throw broken
+            return true
+          },
+          run: () => undefined,
+        }),
+    })
+    const ask = () => shell.items('actions').map(action => action.available())
+    expect([ask(), ask()]).toEqual([['它出了错，此刻不能用'], ['它出了错，此刻不能用']])
+    expect(warned).toEqual([['demo.broken', broken]])
+    throws = false
+    expect(ask()).toEqual([true])
+    throws = true
+    ask()
+    expect(warned).toHaveLength(2)
+  })
+
+  it('is the same action each time it is read: a reader sees no change where there is none', async () => {
+    const { root, shell } = await startShell()
+    const put = (id: string) =>
+      root.plugin({
+        name: id,
+        inject: ['shell'],
+        apply: ctx =>
+          void ctx.shell.contribute('actions', {
+            id,
+            title: id,
+            group: 'demo',
+            kind: 'control',
+            order: 0,
+            available: () => true,
+            run: () => undefined,
+          }),
+      })
+    await put('demo.a')
+    const [first] = shell.items('actions')
+    await put('demo.b')
+    expect(shell.items('actions')[0]).toBe(first)
+  })
+})
