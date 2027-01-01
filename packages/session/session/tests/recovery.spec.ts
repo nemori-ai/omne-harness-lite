@@ -435,6 +435,7 @@ describe('what a step of the recovery leaves when it fails', () => {
           await settle()
           expect(reported(h)).toEqual(made < LIMIT ? [] : [[step, 'still-owed']])
         }
+        expect(h.diagnostics().at(-1)).toMatchObject(passing)
         expect(h.diagnostics().at(-1)?.detail).toContain('the store is away')
         expect((await activeRun(h)).run).toBe(run.run)
       },
