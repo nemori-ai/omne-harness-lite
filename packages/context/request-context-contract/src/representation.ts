@@ -66,6 +66,7 @@ const UNREADABLE: Readonly<Record<InconvertibleReason, string>> = {
   encrypted: 'This file could not be read: it is encrypted.',
   damaged: 'This file could not be read: it is damaged.',
   'no-text': 'This file has no text that could be taken out of it, as with a scan.',
+  'too-large': 'This file could not be read: it is too large to be taken apart here.',
 }
 
 function wordsOf({ transcript, snapshot }: Referring): string | null {

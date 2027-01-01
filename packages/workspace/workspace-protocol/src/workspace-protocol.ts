@@ -115,7 +115,15 @@ const pattern = oneOf(
 const hit = object({
   path: { rule: string },
   kind: { rule: literal('file', 'directory', 'link') },
-  line: { rule: nullable(object({ number: { rule: count }, excerpt: { rule: string } })) },
+  line: {
+    rule: nullable(
+      object({
+        number: { rule: count },
+        excerpt: { rule: string },
+        readOut: { rule: { kind: 'boolean' }, optional: true, since: 7 },
+      }),
+    ),
+  },
 })
 const noFile = ruleCodec(
   oneOf(
