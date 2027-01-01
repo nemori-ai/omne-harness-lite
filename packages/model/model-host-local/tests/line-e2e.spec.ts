@@ -56,6 +56,31 @@ const TAIL =
     usage: { prompt_tokens: 12, completion_tokens: 3, cost: 0.000042 },
   }) + 'data: [DONE]\n\n'
 
+const UNWRITTEN =
+  sse({
+    model: ROUTE,
+    provider: 'OpenAI',
+    choices: [
+      {
+        delta: {
+          tool_calls: [
+            {
+              index: 0,
+              id: 'call_unwritten',
+              type: 'function',
+              function: { name: 'lookup', arguments: '' },
+            },
+          ],
+        },
+      },
+    ],
+  }) +
+  sse({
+    choices: [{ delta: {}, finish_reason: 'tool_calls' }],
+    usage: { prompt_tokens: 12, completion_tokens: 3, cost: 0.000042 },
+  }) +
+  'data: [DONE]\n\n'
+
 type Held = Readonly<{
   closed: Promise<void>
   finish(): void
@@ -65,7 +90,7 @@ const certificate = createCertificate()
 let server: HttpsFixture
 let directory: string
 let storage: FileStorage
-let gateway: 'replay' | 'hold' = 'replay'
+let gateway: 'replay' | 'hold' | 'unwritten' = 'replay'
 const held: Held[] = []
 
 beforeAll(async () => {
@@ -79,6 +104,10 @@ beforeAll(async () => {
     res.writeHead(200, { 'content-type': 'text/event-stream' })
     if (gateway === 'replay') {
       res.end(RECORDING.stream)
+      return
+    }
+    if (gateway === 'unwritten') {
+      res.end(UNWRITTEN)
       return
     }
     const closed = new Promise<void>(resolve => res.once('close', () => resolve()))
@@ -179,6 +208,36 @@ function writeEvidence(evidence: Evidence): void {
 }
 
 describe('the Model line in one process', () => {
+  it('settles a reply whose tool call came without a word of arguments, and keeps the call', async () => {
+    const line = await assembleLine({
+      directory,
+      storage,
+      gateway: { url: server.url, ca: certificate.cert },
+    })
+    try {
+      const recorded = firstRoundRequest(RECORD_CASES[CASE])
+      const assembled = assembledOf(recorded)
+      const given = { ...ACCESS, profile: line.profile, required: REQUIRED, assembled }
+      const request = decoded(await line.preparation.prepare(given))
+      gateway = 'unwritten'
+      const { call } = await admit(line, 'unwritten', request)
+      await eventually(
+        async () => (await line.stateOf(call)).phase === 'settled',
+        'the settlement of the call',
+      )
+      const { state, parts } = await readResult(durableCommands(storage.storage).commands, call)
+      expect(state.settlement.termination).toEqual({
+        kind: 'completed',
+        reason: 'tool-suggestions',
+      })
+      expect(parts.flatMap(part => (part.kind === 'sealed' ? [part.block] : []))).toMatchObject([
+        { kind: 'tool_call', arguments: { kind: 'object', entries: [] } },
+      ])
+    } finally {
+      gateway = 'replay'
+      await line.close()
+    }
+  })
   it('prepares, sends a replay, persists, pushes to the receiver and cancels another call', async () => {
     const line = await assembleLine({
       directory,

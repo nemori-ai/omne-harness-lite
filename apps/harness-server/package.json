@@ -320,7 +320,12 @@
     "zod": "catalog:",
     "@omne-harness/long-run-plugin": "workspace:*",
     "@omne-harness/long-run-protocol": "workspace:*",
-    "@omne-harness/long-run-tools": "workspace:*"
+    "@omne-harness/long-run-tools": "workspace:*",
+    "@omne-harness/im": "workspace:*",
+    "@omne-harness/im-cordis-contract": "workspace:*",
+    "@omne-harness/im-plugin": "workspace:*",
+    "@omne-harness/im-protocol": "workspace:*",
+    "@omne-harness/im-tools": "workspace:*"
   },
   "devDependencies": {
     "@modelcontextprotocol/node": "catalog:",
@@ -358,6 +363,8 @@
     "fast-check": "catalog:",
     "js-tiktoken": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@omne-harness/im-session": "workspace:*",
+    "@omne-harness/im-contract": "workspace:*"
   }
 }

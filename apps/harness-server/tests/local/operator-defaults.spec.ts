@@ -621,6 +621,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'DynamicWorkflow',
       'Files',
       'Goal',
+      'IM',
       'IsolatedCopies',
       'Jobs',
       'LongRun',

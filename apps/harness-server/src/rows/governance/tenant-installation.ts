@@ -21,8 +21,7 @@ import {
   toolInstallationGrants,
   type ToolInstallationResult,
 } from './tool-installation.ts'
-import { WEB_SEARCH_CATEGORY } from '../web-search/category.ts'
-import { searchConfigurationItems } from '../web-search/installation.ts'
+import { RELEASED_CATEGORIES } from '../../assets/released-assets.ts'
 import { reconcileToolSettings } from './tool-settings-rebase.ts'
 import { releaseProviderItems, withdrawDroppedProviders } from './release-provider-installation.ts'
 import type { ReleaseProvider } from '../../assets/model-providers.ts'
@@ -68,9 +67,9 @@ async function releaseAssetItems(
     await withdrawDroppedProviders({ owner: assets, tenantRef, providers, warn: options.warn })
   return {
     optionalAssetItems: releaseProviderItems(providers ?? [], tenantRef).map(({ item }) => item),
-    extraAssetItems: options.categories.lookup(WEB_SEARCH_CATEGORY, tenantRef)
-      ? searchConfigurationItems(tenantRef)
-      : [],
+    extraAssetItems: RELEASED_CATEGORIES.flatMap(({ category, items }) =>
+      options.categories.lookup(category, tenantRef) === undefined ? [] : items(tenantRef),
+    ),
   }
 }
 

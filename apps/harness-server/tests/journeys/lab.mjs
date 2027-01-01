@@ -9,8 +9,8 @@ import { freePort, sleep } from './lib.mjs'
 
 const KEY = join(homedir(), '.omne-e2e-key')
 
-/** Sets the lab up on a free port with the real model key, starts it, registers and logs the person in; answers the clock. */
-export async function labUp(d, { skip, args = [], setupArgs = [] } = {}) {
+/** Sets the lab up on a free port with the real model key (`key`, or else the one of the key file), starts it, registers and logs the person in; answers the clock. */
+export async function labUp(d, { skip, args = [], setupArgs = [], key } = {}) {
   const head = d.install()
   const bin = join(d.serverBin(), '..', 'lab', 'bin.js')
   if (d.read('port') === '') writeFileSync(d.file('port'), String(await freePort()))
@@ -18,7 +18,14 @@ export async function labUp(d, { skip, args = [], setupArgs = [] } = {}) {
   const setup = spawnSync(
     process.execPath,
     [bin, 'setup', '--port', port, '--workspace', join(d.dir, 'workspace'), ...setupArgs],
-    { env: d.env(), cwd: d.dir, stdio: [openSync(KEY, 'r'), 'pipe', 'pipe'], encoding: 'utf8' },
+    {
+      env: d.env(),
+      cwd: d.dir,
+      encoding: 'utf8',
+      ...(key === undefined
+        ? { stdio: [openSync(KEY, 'r'), 'pipe', 'pipe'] }
+        : { input: `${key}\n` }),
+    },
   )
   writeFileSync(d.file('setup.log'), `${setup.stdout}${setup.stderr}`)
   if (setup.status !== 0) throw new Error('lab setup failed: see setup.log')

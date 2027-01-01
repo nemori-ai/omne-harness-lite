@@ -1,0 +1,105 @@
+import { accountCodec, organizationCodec, tenant, tenantCodec } from '@omne-harness/legal-identity'
+import type { WorkPort, WorkSnapshot } from '@omne-harness/session-contract'
+import { describe, expect, it } from 'vitest'
+import { createTalks, IM_SOURCES, imInputSources } from '../src/index.ts'
+
+const organization = organizationCodec.parse('org_c0nf0rmance000000000000000')
+const account = accountCodec.parse('acc_c0nf0rmance000000000000000')
+if (!organization.ok || !account.ok) throw new Error('illegal test tenant')
+const text = tenantCodec.encode(tenant(organization.value, account.value))
+if (!text.ok) throw new Error('illegal test tenant')
+const TENANT = text.value
+
+type Sent = Parameters<WorkPort['send']>[0]
+function session() {
+  const state = {
+    stands: 'running' as 'running' | 'archived',
+    kind: 'work' as 'work' | 'none' | 'unavailable',
+    answer: 'arrived' as 'arrived' | 'refused' | 'later',
+    work: { pending: [] as string[], handed: [] as string[], deliveredTail: [] as string[] },
+  }
+  const sent: { request: Sent; made: ReturnType<Sent['input']> }[] = []
+  const work: Pick<WorkPort, 'standing' | 'send'> = {
+    standing: () =>
+      Promise.resolve(
+        state.kind === 'work'
+          ? { kind: 'work', stands: state.stands, work: state.work as unknown as WorkSnapshot }
+          : { kind: state.kind },
+      ),
+    send(request) {
+      if (state.answer !== 'arrived') return Promise.resolve({ kind: state.answer } as never)
+      const made = request.input('in-1' as never, null)
+      sent.push({ request, made })
+      return Promise.resolve({ kind: 'arrived', input: made.input })
+    },
+  }
+  return { state, sent, talks: createTalks(work) }
+}
+const word = {
+  session: 's',
+  request: 'im/message/e/1-2',
+  text: '周四能给',
+  about: 'message',
+} as const
+
+describe('what colleagues say in a session', () => {
+  it('is a word of the system, never of the person', async () => {
+    const { talks, sent } = session()
+    expect(await talks.say(TENANT, word)).toBe('sent')
+    const [{ request, made } = { request: null, made: null }] = sent
+    expect(request?.source).toBe(IM_SOURCES.message)
+    expect(made).toMatchObject({
+      source: 'im.message',
+      message: { role: 'system_reminder', blocks: [{ text: '周四能给' }] },
+    })
+    for (const { accepts } of imInputSources('im'))
+      expect(accepts).toEqual({ subject: 'system', component: 'im', screened: false })
+  })
+
+  it.each([
+    ['none', 'gone'],
+    ['unavailable', 'unknown'],
+  ] as const)('of work that is %s: %s', async (kind, answer) => {
+    const { talks, state, sent } = session()
+    state.kind = kind
+    expect(await talks.say(TENANT, word)).toBe(answer)
+    expect(sent).toHaveLength(0)
+  })
+
+  it('does not go where nobody can work any more, or to a tenant that is none', async () => {
+    const { talks, state } = session()
+    expect(await talks.say('nobody', word)).toBe('gone')
+    state.answer = 'later'
+    expect(await talks.say(TENANT, word)).toBe('unknown')
+    state.answer = 'refused'
+    expect(await talks.say(TENANT, word)).toBe('gone')
+    state.stands = 'archived'
+    expect(await talks.say(TENANT, word)).toBe('gone')
+    expect(await talks.stands(TENANT, 's')).toEqual({ kind: 'read', value: 'archived' })
+  })
+})
+
+describe('whether the session had read them when it made its call', () => {
+  it.each(['pending', 'handed', 'deliveredTail'] as const)('not while they are %s', async where => {
+    const { talks, state } = session()
+    await talks.say(TENANT, word)
+    const read = async () => {
+      const answer = await talks.unread(TENANT, 's', [word.request, 'im/notice/e/1-2'])
+      return answer.kind === 'read' ? answer.value : answer.kind
+    }
+    expect(await read()).toBe(false)
+    const { sourceRequestIdentities } = await import('@omne-harness/session-contract')
+    const legal = tenantCodec.parse(TENANT)
+    if (!legal.ok) throw new Error('illegal test tenant')
+    const { input } = sourceRequestIdentities({
+      tenant: legal.value,
+      session: 's' as never,
+      source: IM_SOURCES.message,
+      request: word.request,
+    })
+    state.work[where] = [input]
+    expect(await read()).toBe(true)
+    state.kind = 'unavailable'
+    expect(await read()).toBe('unavailable')
+  })
+})

@@ -2,7 +2,7 @@ import { requestRepresentation, type FixedRequestHead } from '@omne-harness/mode
 import { randomUUID } from 'node:crypto'
 import { judgePart, parseMessageId } from '@omne-harness/message'
 import { assembleStream } from '@omne-harness/stream-arrival'
-import { readJsonText, writeJsonText } from '@omne-harness/json-text'
+import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { isReplayTag, REPLAY_PREFIX_MAX_LENGTH } from '@omne-harness/message'
 import { parseInstant } from '@omne-harness/utc-instant'
 import type { Outcome } from '@omne-harness/operation-result'
@@ -488,10 +488,14 @@ function head(block: ModelBlock) {
   }
   return { kind: block.kind, id: block.id, visibility: block.visibility }
 }
+const isEmptyObject = (value: JsonValue): boolean =>
+  value.kind === 'object' && value.entries.length === 0
 function toolArgumentsFailure(block: ModelBlock, value: string): ModelFailure | null {
   if (block.kind === 'tool_call_unparsed')
     return block.raw === value ? null : invalid('block', 'tool-arguments')
   if (block.kind !== 'tool_call') return null
+  if (value === '')
+    return isEmptyObject(block.arguments) ? null : invalid('block', 'tool-arguments')
   const parsed = readJsonText(value, {
     maxBytes: Math.max(Buffer.byteLength(value), 1),
     maxDepth: 256,

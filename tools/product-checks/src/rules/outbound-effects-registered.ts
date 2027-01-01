@@ -7,7 +7,7 @@ import {
 } from '@omne-harness/repo-toolchain/core/source-text'
 
 const OUTBOUND_MODULES =
-  /^(?:node:)?(?:child_process|http|https|http2|net|tls|dgram)$|^undici$|^ws$/
+  /^(?:node:)?(?:child_process|http|https|http2|net|tls|dgram)$|^undici$|^ws$|^@slack\/(?:web-api|socket-mode)$/
 const GLOBAL_FETCH = /(?:\bawait|\breturn|=|\?\?|\()\s*fetch\b(?!\s*\??:)/
 const NEW_SOCKET = /\bnew\s+WebSocket\s*\(/
 const SERVER_SOURCE = /^(?:[^/]+\/[^/]+|harness-server)\/src\//
@@ -75,6 +75,8 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
     'not gated: it reads fixed public addresses and tells nothing of storage',
   'harness-server/src/rows/mcp/callback-receiver.ts':
     'gated: the page says connected only after the gate (rows/mcp/oauth.ts)',
+  'im/im-slack/src/':
+    'gated: a message is given after the gate and after it was written down (im-local); hearing, looking for a message and reading tell nothing of storage',
   'goal/goal-plugin/src/rerun.ts': 'gated: the runner is wrapped by afterGate',
   'harness-server/src/rows/plugin-outbound/client.ts':
     'gated: the outbound port of plugins passes the gate before each send (rows/plugin-outbound/port.ts)',

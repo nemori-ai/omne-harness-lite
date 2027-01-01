@@ -93,7 +93,7 @@ it(
           const whole = await ranWork(tree)
           expect(whole.filter(name => name !== 'LongRun')).toEqual(short)
           expect(whole).toContain('LongRun')
-          expect(whole).not.toContain('IM')
+          expect(whole).toContain('IM')
         },
       ],
     )
