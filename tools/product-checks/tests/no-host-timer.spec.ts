@@ -25,6 +25,21 @@ describe('a timer of the host', () => {
     ],
     ['imported as a module', "import * as timers from 'node:timers'\ntimers.setTimeout(look, 20)"],
     ['of a signal', 'await ask(AbortSignal.timeout(20))'],
+    ['taken out of the global object', 'const { setTimeout } = globalThis'],
+    ['taken out under another name', 'const { setInterval: again } = window as unknown as Timers'],
+    ['of another name of the global object', 'const host = globalThis\nhost.setTimeout(look, 20)'],
+    [
+      'of the global object seen as something else',
+      '(globalThis as unknown as Timers).setTimeout(look, 20)',
+    ],
+    [
+      'called outside the function that has the name for itself',
+      'const start = (setTimeout: Start) => setTimeout(look, 20)\nsetTimeout(look, 20)',
+    ],
+    [
+      'called where a name of an inner block is gone',
+      'if (isQuick) { const setTimeout = quick; setTimeout(look, 1) }\nsetTimeout(look, 20)',
+    ],
   ])('is reported where it is %s', (_how, text) => {
     const line = text.split('\n').length
     expect(reported(text)).toEqual([expect.objectContaining({ rule: 'no-host-timer', path, line })])
@@ -41,18 +56,39 @@ describe('a timer of the host', () => {
     ],
     ['words in a text or a comment', "const example = 'setTimeout(look, 20)' // setInterval(look)"],
     ['taking one down', 'clearTimeout(timer)'],
+    [
+      'a name the function around it gives',
+      'const start = (setTimeout: Start) => () => setTimeout(look, 20)',
+    ],
+    ['names given to each other', 'var a = b\nvar b = a\na.setTimeout(look, 20)'],
+    ['what a clock gives', 'const { setTimeout } = clock\nsetTimeout(look, 20)'],
+    ['what a caller gives', 'const make = ({ setTimeout }: Clock) => setTimeout(look, 20)'],
+    [
+      'a function of the file',
+      'setTimeout(look, 20)\nfunction setTimeout(run: Run, ms: number) {}',
+    ],
   ])('is not seen in %s', (_what, text) => expect(reported(text)).toEqual([]))
 
-  it('is free to the system time source, to tests and to what tests are given', () => {
+  it('is free to the system time source, to tests and what they are given, and to what runs where no time source is', () => {
     for (const at of [
       SYSTEM_SOURCE.path,
       'packages/goal/goal-local/tests/look.spec.ts',
       'packages/goal/goal-local/src/testing/look.ts',
       'packages/goal/goal-local/src/testing.ts',
       'tools/perf-harness/src/run.ts',
+      'packages/goal/goal-ui/src/view/goal.tsx',
+      'packages/frontend/ui-kit/src/live/again.ts',
+      'apps/desktop/src/main/window.ts',
+      'apps/cli/src/mcp-command.ts',
     ])
       expect(reported('setTimeout(look, 20)', {}, at), at).toEqual([])
   })
+})
+
+it('says what to use instead, where the list is, and who may be added to it', () => {
+  const [found] = reported('setTimeout(look, 20)', {}, 'apps/harness-server/src/rows/a/index.ts')
+  for (const said of ['TimeSource', 'after', 'waitUntil', BASELINE, '子进程'])
+    expect(found?.message).toContain(said)
 })
 
 describe('the list of those there are', () => {
