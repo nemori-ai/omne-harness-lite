@@ -107,6 +107,10 @@ it('says that it is what was let through, and where the person said so; a result
     axis: 'let-through',
     ...LET,
   })
+  const off = resultOf(asked, false)
+  expect(off.kind === 'effective' && off.revisionVector.map(({ axis }) => axis)).not.toContain(
+    'let-through',
+  )
   expect(resultOf({ ...asked, tenant: 'auto' }, true)).toMatchObject({ selection: 'pick' })
 })
 

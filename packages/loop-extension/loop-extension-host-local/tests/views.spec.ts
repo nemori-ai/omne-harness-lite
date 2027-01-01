@@ -112,11 +112,24 @@ describe('an extension by its name', () => {
   })
 
   it.each([
-    ['it is not registered', { kind: 'absent' }, 'unusable'],
-    ['two claim the name', { kind: 'conflict' }, 'unusable'],
-    ['the registrations cannot be read', { kind: 'unavailable' }, 'unavailable'],
-  ] as const)('with a builtin of which %s is not usable', async (_, found, kind) => {
-    expect((await named(oneExtension({}), { lookup: () => found })).kind).toBe(kind)
+    ['it is not registered', { kind: 'absent' }, { kind: 'unusable', why: 'no-builtin' }],
+    ['two claim the name', { kind: 'conflict' }, { kind: 'unusable', why: 'no-builtin' }],
+    ['the registrations cannot be read', { kind: 'unavailable' }, { kind: 'unavailable' }],
+  ] as const)('with a builtin of which %s is not usable', async (_, found, standing) => {
+    expect(await named(oneExtension({}), { lookup: () => found })).toMatchObject(standing)
+  })
+
+  it('that runs a command asks for no builtin; one of another name is not held', async () => {
+    const command = { kind: 'command', interpreter: 'node', entry: 'x.mjs', timeout: 'PT5S' }
+    const given = oneExtension({ implementation: command })
+    expect(await named(given, { lookup: () => ({ kind: 'absent' }) })).toMatchObject({
+      kind: 'usable',
+      runs: 'command',
+    })
+    expect(await viewsOf(given, registered()).named(reader(tenantA), 'other')).toEqual({
+      kind: 'unusable',
+      why: 'not-held',
+    })
   })
 
   it('of the code of a plugin is usable only with the leave of the person to see a session', async () => {
