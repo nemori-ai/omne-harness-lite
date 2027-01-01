@@ -50,6 +50,7 @@ describe('an answer', () => {
       { ask: 'R3', word: 'W1', says: '没叫动手别动手' },
     ])
     expect(againstOf({ R3: choice(0.85, 0.15) }, QUOTES, 0.2)).toEqual([])
+    expect(againstOf({ R3: choice(0.6, 0.1, 0.3) }, QUOTES, 0.2)).toMatchObject([{ word: 'W2' }])
   })
 
   it('without likelihoods is its choice', () => {

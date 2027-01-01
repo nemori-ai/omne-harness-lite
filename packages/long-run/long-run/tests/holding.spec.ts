@@ -6,10 +6,12 @@ import { createWorld, LINE, type World } from '@omne-harness/long-run/testing'
 const AGAINST = { type: 'choice', choice: 'W1' }
 let world: World
 let asked: AgainstRequest[]
+let identities: string[]
 let answer: (request: AgainstRequest) => Promise<AgainstAnswers | null>
 beforeEach(() => {
   world = createWorld()
   asked = []
+  identities = []
   answer = async ({ questions }) =>
     Object.fromEntries(Object.keys(questions).map(id => [id, AGAINST]))
 })
@@ -19,8 +21,9 @@ async function opened() {
     ...world.deps,
     holding: {
       line: 0.2,
-      async ask(_caller, { request }) {
+      async ask(_caller, { identity, request }) {
         asked.push(request)
+        identities.push(identity)
         return answer(request)
       },
     },
@@ -104,6 +107,15 @@ describe('a change marked as looser', () => {
       '连看也先别看',
       0,
     ])
+  })
+
+  it('is held before and after as two things to decide, so that neither gets the answer of the other', async () => {
+    const { record } = await overdone()
+    await record('2', { words: ['W1'], changes: [ONLY_LOOKS] })
+    expect(identities).toEqual(['1', '2/before', '2'])
+    expect(asked.slice(1).map(({ questions }) => questions['R1']?.instructions['written'])).toEqual(
+      ['修第二单', '只看第二单'],
+    )
   })
 
   it('stands at once where nobody attends, too', async () => {
