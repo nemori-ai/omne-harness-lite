@@ -6,13 +6,13 @@ import type {
   ReadHandlerDescriptor,
 } from '@omne-harness/sql-contract'
 import {
+  ALL_TABLES,
   CARD_MIGRATION,
   HANDLER,
   MIGRATION,
   PARTICIPANT,
   PROTOCOL,
   ROW_LIMIT,
-  TABLES,
 } from './schema.ts'
 
 export type ImSqlMaterials = Readonly<{
@@ -41,7 +41,7 @@ export function imSqlMaterials(): ImSqlMaterials {
         protocol: PROTOCOL,
         moduleUrl: participant.moduleUrl,
         codeDigest: participant.digest,
-        ownedTables: TABLES,
+        ownedTables: ALL_TABLES,
         readTables: [],
         requiresFacts: [],
         providesFacts: [],
@@ -65,7 +65,7 @@ export function imSqlMaterials(): ImSqlMaterials {
         moduleUrl: reader.moduleUrl,
         codeDigest: reader.digest,
         ordering: 'snapshot',
-        readTables: TABLES,
+        readTables: ALL_TABLES,
         requiresMigrations: [MIGRATION, CARD_MIGRATION],
         maxRowsRead: 3 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,
