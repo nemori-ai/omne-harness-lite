@@ -253,6 +253,12 @@
       "expected": "AskHasNews"
     },
     {
+      "name": "delivery-before-moved",
+      "model": "models/input-delivery/InputDelivery.tla",
+      "config": "models/input-delivery/before-moved.cfg",
+      "expected": "Accounted"
+    },
+    {
       "name": "delivery-before-quiet",
       "model": "models/input-delivery/InputDelivery.tla",
       "config": "models/input-delivery/before-quiet.cfg",

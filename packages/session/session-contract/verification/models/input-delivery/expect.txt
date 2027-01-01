@@ -1,6 +1,7 @@
 design.cfg pass
 guard-alone.cfg pass
 late-take.cfg pass
+before-moved.cfg Accounted
 before-news.cfg AskHasNews
 before-passive.cfg NoPassiveStart
 before-quiet.cfg QuietStable

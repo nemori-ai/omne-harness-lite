@@ -12,14 +12,18 @@
      LateRows      the taking and the delivery to the model view are two commits
    With all of them FALSE the model is the design.
 
-   Two more follow the code as it is (packages/session/SPEC.md, "取走的那次提交就开括号" is not yet
-   met): the step delivers its batch, and the interpretation tells the Session of the taking later.
-     LateTake      the bracket of a batch opens in a commit after its delivery
-     TailRule      such a commit opens the bracket only of what no reply has followed *)
+   Four more follow how the Session hears of a take: the step delivers its batch, and the
+   interpretation tells the Session of the whole batch in a later commit.
+     LateTake      the Session is told of a batch in a commit after its delivery
+     TailRule      a delivery takes, and a Run takes with its start what an earlier one delivered
+                   and nothing answered. FALSE: only what is told takes
+     SelfEnd       the Session ends a Run by itself (a cancel, a pause), with takes still untold
+     EndRule       a take told after the end of its Run changes nothing *)
 EXTENDS Naturals, Sequences, FiniteSets
 
 CONSTANTS Inputs, Quiet, Stops, MaxRuns, MaxReplies,
-          RowsAtAccept, PruneOnTake, OriginGuard, LateRows, LateTake, TailRule
+          RowsAtAccept, PruneOnTake, OriginGuard, LateRows, LateTake, TailRule,
+          SelfEnd, EndRule
 
 ASSUME Stops \subseteq Quiet /\ Quiet \subseteq Inputs
 
@@ -36,7 +40,7 @@ VARIABLES acc,        \* inputs the Session accepted
           tail,       \* inputs whose row lies after the last row that is not an input
           takenEver,  \* inputs some Run took
           owed,       \* LateRows only: taken inputs whose row is not written yet
-          untold,     \* LateTake only: taken batches the Session has not been told of, in order
+          untold,     \* LateTake only: <<Run, batch>> the Session has not been told of, in order
           view,       \* the model view: <<"in", i>>, <<"final">> or <<"tool">>
           phase,      \* "idle", "need" (a request is due) or "asking" (a request is out)
           upper,      \* the length of the view the request out shows
@@ -79,8 +83,11 @@ StartRun ==
   /\ run' = "active" /\ runs' = runs + 1
   /\ submitted' = SetOf(pending) /\ startedBy' = startedBy \cup {Head(Waking)}
   /\ taken' = {} /\ phase' = "idle"
-  /\ UNCHANGED <<acc, pending, mark, awaiting, open, answered, delivered, tail, takenEver, owed,
-                 untold, view, upper, replies>>
+  /\ LET again == IF LateTake /\ TailRule THEN SelectSeq(pending, LAMBDA i : i \in tail) ELSE <<>>
+     IN /\ open' = open \o again
+        /\ pending' = SelectSeq(pending, LAMBDA i : i \notin SetOf(again))
+  /\ UNCHANGED <<acc, mark, awaiting, answered, delivered, tail, takenEver, owed, untold, view,
+                 upper, replies>>
 
 Submit(i) ==
   /\ run = "active" /\ i \in SetOf(pending) /\ i \notin submitted
@@ -94,7 +101,10 @@ Take ==
          fresh == SelectSeq(ordered, LAMBDA i : i \notin tail)
          rows == [k \in 1..Len(fresh) |-> Row(fresh[k])]
      IN /\ IF LateTake
-             THEN pending' = pending /\ open' = open /\ untold' = Append(untold, ordered)
+             THEN /\ LET now == IF TailRule THEN fresh ELSE <<>>
+                     IN /\ pending' = SelectSeq(pending, LAMBDA i : i \notin SetOf(now))
+                        /\ open' = open \o now
+                  /\ untold' = Append(untold, <<runs, ordered>>)
              ELSE /\ pending' = SelectSeq(pending, LAMBDA i : i \notin Batch)
                   /\ open' = open \o ordered /\ untold' = untold
         /\ taken' = taken \cup Batch
@@ -112,11 +122,15 @@ Take ==
 
 Tell ==
   /\ untold # <<>>
-  /\ LET batch == Head(untold)
+  /\ LET live == run = "active" /\ Head(untold)[1] = runs
+         batch == IF TailRule THEN SelectSeq(Head(untold)[2], LAMBDA i : i \in SetOf(pending))
+                              ELSE Head(untold)[2]
          kept == IF TailRule THEN SelectSeq(batch, LAMBDA i : i \in tail) ELSE batch
-     IN /\ pending' = SelectSeq(pending, LAMBDA i : i \notin SetOf(batch))
-        /\ open' = open \o kept
-        /\ answered' = answered \cup (SetOf(batch) \ SetOf(kept))
+     IN IF EndRule /\ ~live
+          THEN UNCHANGED <<pending, open, answered>>
+          ELSE /\ pending' = SelectSeq(pending, LAMBDA i : i \notin SetOf(batch))
+               /\ open' = IF live THEN open \o kept ELSE open
+               /\ answered' = answered \cup (SetOf(batch) \ SetOf(kept))
   /\ untold' = Tail(untold)
   /\ UNCHANGED <<acc, mark, run, awaiting, submitted, taken, delivered, tail, takenEver, owed,
                  view, phase, upper, runs, replies, startedBy>>
@@ -149,9 +163,9 @@ Finish ==
   /\ UNCHANGED <<acc, pending, mark, awaiting, open, answered, delivered, tail, takenEver, owed,
                  untold, view, phase, upper, runs, replies, startedBy>>
 
-\* The end of an execution is told after every batch it took.
+\* The end of an execution is told after every batch it took; an end by the Session waits for none.
 Fail ==
-  /\ run = "active" /\ untold = <<>>
+  /\ run = "active" /\ (SelfEnd \/ \A k \in 1..Len(untold) : untold[k][1] # runs)
   /\ run' = "none" /\ awaiting' = TRUE
   /\ pending' = open \o pending /\ open' = <<>>
   /\ submitted' = {} /\ taken' = {} /\ phase' = "idle"
@@ -195,8 +209,8 @@ Accounted ==
 AnsweredAfterShown ==
   \A i \in answered :
     \E k \in 1..Len(view) : view[k] = Row(i) /\ \E j \in (k + 1)..Len(view) : view[j][1] # "in"
-\* A Run that is between steps holds no open bracket.
-ClosedAtIdle == (run = "active" /\ phase = "idle") => open = <<>>
+\* Between steps nothing a step of the Run took is left open.
+ClosedAtIdle == (run = "active" /\ phase = "idle") => SetOf(open) \cap taken = {}
 \* An open bracket holds only what no reply followed: a failed Run gives back nothing it answered.
 OpenInTail == SetOf(open) \subseteq tail
 ====

@@ -2989,6 +2989,7 @@ export interface SessionHistory<P> {
         pageBytes: number;
         inherited?: true;
         segment?: number;
+        withoutMessages?: true;
     }>): Reply<HistoryPage>;
     next(input: SessionAccess<P> & Readonly<{
         cursor: string;
@@ -3626,7 +3627,9 @@ export type InputFate = Readonly<{
 type Concluded = Exclude<RunTerminal['outcome'], 'handed-off'>;
 export declare const INPUT_FATE_KINDS: readonly SessionEntryKind[];
 export type FateEntry = Exclude<SessionEntry, {
-    kind: 'message.delivered';
+    kind: 'message.delivered' | 'message.assistant';
+}> | Readonly<{
+    kind: 'message.assistant';
 }> | Readonly<{
     kind: 'message.delivered';
     input: InputId;
@@ -3638,9 +3641,24 @@ export {};
 ## 声明文件 `input-leases.d.ts`
 
 ```ts
-import type { InputId } from './identity.ts';
+import type { SessionEntry, SessionEntryKind } from './entries.ts';
+import type { InputId, RunId } from './identity.ts';
 import type { RunTerminal, WorkSnapshot } from './values.ts';
-export declare function pendingAfterTerminal({ pending, unanswered, ridingInputs: riding, }: Pick<WorkSnapshot, 'pending' | 'unanswered' | 'ridingInputs'>, initial: readonly InputId[], outcome: RunTerminal['outcome']): readonly InputId[];
+type Inputs = readonly InputId[];
+export type Bracket = Readonly<Record<'pending' | 'taken' | 'unanswered' | 'tail', Inputs>>;
+type Told = 'message.delivered' | 'run.batch-taken' | 'run.started' | 'intake.handed-over';
+type BracketEntry = Readonly<{
+    kind: 'message.delivered';
+    input: InputId;
+}> | Extract<SessionEntry, {
+    kind: Exclude<Told, 'message.delivered'>;
+}> | Readonly<{
+    kind: Exclude<SessionEntryKind, Told>;
+}>;
+export declare function bracketAfter(at: Bracket, entry: BracketEntry, active: RunId | null): Bracket;
+export declare const untaken: ({ pending, taken }: Pick<WorkSnapshot, 'pending' | 'taken'>) => Inputs;
+export declare function pendingAfterTerminal(snapshot: Pick<WorkSnapshot, 'pending' | 'taken' | 'unanswered' | 'ridingInputs'>, initial: Inputs, outcome: RunTerminal['outcome']): Inputs;
+export {};
 ```
 
 ## 声明文件 `input-sources.d.ts`
@@ -3847,7 +3865,6 @@ export {};
 ## 声明文件 `intake.d.ts`
 
 ```ts
-import type { SessionEntryKind } from './entries.ts';
 import type { SessionFailure } from './faces.ts';
 import type { InputId } from './identity.ts';
 import type { RoutedInput, WorkSnapshot } from './values.ts';
@@ -3871,18 +3888,9 @@ export declare function judgeRiding({ pending, ridingInputs, }: Pick<WorkSnapsho
     kind: 'limited';
 }> | null;
 export declare function inputsToDeliver(snapshot: Pick<WorkSnapshot, 'deliveredTail'>, ordered: readonly InputId[]): readonly InputId[];
-type TailEntry = Readonly<{
-    kind: 'message.delivered';
-    input: InputId;
-}> | Readonly<{
-    kind: Exclude<SessionEntryKind, 'message.delivered'>;
-}>;
-export declare function tailAfter(tail: readonly InputId[], entry: TailEntry): readonly InputId[];
-export declare function stillUnanswered(tail: readonly InputId[], ordered: readonly InputId[]): readonly InputId[];
 export declare function runStartInputs(snapshot: Pick<WorkSnapshot, 'pending' | 'quietInputs' | 'deferredInputs'> | null | undefined): readonly InputId[];
 export declare function wakingInputs(snapshot: Pick<WorkSnapshot, 'pending' | 'quietInputs' | 'deferredInputs'>): readonly InputId[];
 export declare function heldBack(snapshot: Pick<WorkSnapshot, 'deferredInputs'>): ReadonlySet<InputId>;
-export {};
 ```
 
 ## 声明文件 `interpretation-values.d.ts`
@@ -5459,6 +5467,7 @@ import type { SessionEntriesProgress } from './interpretation-values.ts';
 type Draft = {
     -readonly [K in keyof WorkSnapshot]: WorkSnapshot[K];
 };
+export declare function trackBracket(draft: Draft, entry: SessionEntry): void;
 export declare function applyOpened(draft: Draft, entry: Extract<SessionEntry, {
     kind: 'session.opened';
 }>, from: EntryId): string | null;
@@ -5527,8 +5536,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:0edc35b9e992ace6ce240bca7220488c9337d343f4a6d5cc6cf3d404f67b79ab";
-export declare const SESSION_RELEASE_DIGEST = "sha256:0edc35b9e992ace6ce240bca7220488c9337d343f4a6d5cc6cf3d404f67b79ab";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:5a467f5a672cf456be053412991072261f40223a8962a92f168442bca4ac36c9";
+export declare const SESSION_RELEASE_DIGEST = "sha256:5a467f5a672cf456be053412991072261f40223a8962a92f168442bca4ac36c9";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

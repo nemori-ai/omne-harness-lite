@@ -5,8 +5,7 @@ import { boundConsumptions, committedBindings, withoutCommitted } from './commit
 import type { HistoryEntry } from './faces.ts'
 import { isDeferredFact, type SessionHistoryReads } from './history-values.ts'
 import type { WorkSnapshot } from './values.ts'
-import { pendingAfterTerminal } from './input-leases.ts'
-import { stillUnanswered, tailAfter } from './intake.ts'
+import { bracketAfter, pendingAfterTerminal, type Bracket } from './input-leases.ts'
 import {
   executionBoundary,
   historyContext,
@@ -49,40 +48,31 @@ export function validateFrontierBatch(
   const mustRelease = frozen && (terminal || (freeze && snapshot.run.kind !== 'active'))
   if (releases.length > 0 || mustRelease)
     requirePrepared(historyContext(snapshot, reads), { kind: 'pending', inputs: snapshot.pending })
-  let pending = [...snapshot.pending]
-  let unanswered = [...(snapshot.unanswered ?? [])]
-  let tail = snapshot.deliveredTail ?? []
-  const active = snapshot.run.kind === 'active' ? snapshot.run.run : null
+  let at: Bracket = {
+    pending: snapshot.pending,
+    taken: snapshot.taken ?? [],
+    unanswered: snapshot.unanswered ?? [],
+    tail: snapshot.deliveredTail ?? [],
+  }
+  let active = snapshot.run.kind === 'active' ? snapshot.run.run : null
   const initial = snapshot.run.kind === 'active' ? snapshot.run.initial : []
   for (const entry of entries) {
-    if (entry.kind === 'intake.handed-over' && entry.result.kind === 'rejected')
-      pending = pending.filter(input => input !== entry.input)
-    if (entry.kind === 'run.batch-taken') {
-      pending = pending.filter(input => !entry.batch.ordered.includes(input))
-      if (entry.run === active)
-        unanswered = [...unanswered, ...stillUnanswered(tail, entry.batch.ordered)]
-    }
-    tail = tailAfter(tail, entry)
-    if (entry.kind === 'message.assistant') unanswered = []
-    if (entry.kind === 'intake.dropped') pending = pending.filter(input => input !== entry.input)
+    at = bracketAfter(at, entry, active)
+    if (entry.kind === 'intake.dropped')
+      at = { ...at, pending: at.pending.filter(input => input !== entry.input) }
     if (entry.kind === 'run.terminal') {
-      pending = [
-        ...pendingAfterTerminal(
-          { ...snapshot, pending, unanswered },
-          initial,
-          entry.terminal.outcome,
-        ),
-      ]
-      unanswered = []
+      const pending = pendingAfterTerminal({ ...snapshot, ...at }, initial, entry.terminal.outcome)
+      at = { ...at, pending, taken: [], unanswered: [] }
+      active = null
     }
     if (entry.kind === 'intake.released') {
       unique(entry.inputs, item => item, 'intake.released.inputs')
-      if (!mustRelease || !equalValue(entry.inputs, pending))
+      if (!mustRelease || !equalValue(entry.inputs, at.pending))
         inconsistent('SE38 is not the complete final pending set with its freeze or terminal')
-      pending = []
+      at = { ...at, pending: [] }
     }
   }
-  if (releases.length > 1 || (mustRelease && pending.length > 0))
+  if (releases.length > 1 || (mustRelease && at.pending.length > 0))
     inconsistent('missing complete SE38 in frozen terminal batch')
 }
 

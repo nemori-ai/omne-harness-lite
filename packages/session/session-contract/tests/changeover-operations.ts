@@ -65,23 +65,47 @@ const control = (kind: 'archive' | 'unarchive'): Operation => ({
       input: { ...base, operation: operationOf(name), intent: { kind } },
     }),
 })
-/** What a step of the Run going on took, and the log has delivered, and was not told as taken yet. Its end is told after that. */
-function untoldOf({ log }: Session): readonly InputId[] {
-  let untold: InputId[] = []
+type Untold = Readonly<{ run: RunId; ordered: readonly InputId[]; delivered: boolean }>
+
+/** The takes the log does not tell of yet, by the Run that took: what it delivered, and, when it delivered nothing, what it was handed that an earlier Run had delivered. */
+export function untold({ log }: Session): readonly Untold[] {
+  const open = new Map<RunId, { delivered: InputId[]; seen: InputId[] }>()
+  let of: RunId | null = null
+  let tail: readonly InputId[] = []
   for (const entry of log) {
-    if (entry.kind === 'run.started') untold = []
-    if (entry.kind === 'message.delivered') untold.push(entry.input)
-    if (entry.kind === 'run.batch-taken')
-      untold = untold.filter(input => !entry.batch.ordered.includes(input))
+    if (entry.kind === 'message.delivered') tail = [...tail, entry.input]
+    if (entry.kind === 'message.assistant' || entry.kind === 'session.opened') tail = []
+    if (entry.kind === 'run.started') {
+      of = entry.run
+      open.set(of, { delivered: [], seen: [] })
+    }
+    const now = of === null ? undefined : open.get(of)
+    if (entry.kind === 'message.delivered') now?.delivered.push(entry.input)
+    if (entry.kind === 'intake.handed-over' && tail.includes(entry.input))
+      now?.seen.push(entry.input)
+    // An end that the log of the execution tells comes after every take of it.
+    if (entry.kind === 'run.terminal' && entry.sequence !== null) open.delete(entry.terminal.run)
+    const told = entry.kind === 'run.batch-taken' ? open.get(entry.run) : undefined
+    if (entry.kind === 'run.batch-taken' && told !== undefined) {
+      told.delivered = told.delivered.filter(input => !entry.batch.ordered.includes(input))
+      told.seen = told.seen.filter(input => !entry.batch.ordered.includes(input))
+    }
   }
-  return untold
+  return [...open].flatMap(([run, { delivered, seen }]) => {
+    const ordered = delivered.length > 0 ? delivered : seen
+    return ordered.length === 0 ? [] : [{ run, ordered, delivered: delivered.length > 0 }]
+  })
 }
+
+/** Whether the Run going on delivered inputs whose take is not told: its next take and its end are told after that. */
+const owesATake = (session: Session, run: RunId): boolean =>
+  untold(session).some(item => item.run === run && item.delivered)
 
 const ends = (outcome: 'completed' | 'failed'): Operation => ({
   name: outcome,
   most: 2,
   act: ({ session }) =>
-    session.snapshot.run.kind !== 'active' || untoldOf(session).length > 0
+    session.snapshot.run.kind !== 'active' || owesATake(session, session.snapshot.run.run)
       ? null
       : observe(session, () => ({
           kind: 'ended',
@@ -184,7 +208,7 @@ export const OPERATIONS: readonly Operation[] = [
     name: 'deliver',
     act: ({ session }) => {
       const { run, handed } = session.snapshot
-      if (run.kind !== 'active' || untoldOf(session).length > 0) return null
+      if (run.kind !== 'active' || owesATake(session, run.run)) return null
       return deliver(session, handed)
     },
   },
@@ -227,23 +251,29 @@ export const OPERATIONS: readonly Operation[] = [
     },
   },
   {
-    // Tells of what was delivered before, or of a batch delivered with this very step.
+    // Tells of what was delivered before, whether or not its Run still goes on, or of a batch delivered with this very step.
     name: 'take',
     most: 2,
     act: ({ session }) => {
-      const { run, handed } = session.snapshot
-      const untold = untoldOf(session)
-      const ordered = untold.length > 0 ? untold : handed
-      if (run.kind !== 'active' || ordered.length === 0) return null
-      const step = untold.length > 0 ? null : deliver(session, handed)
-      return observe(step === null ? session : committed(step), of => ({
-        kind: 'input-taken',
-        batch: {
-          id: `batch-${of.run}-${of.sequence}` as never,
-          ordered,
-          watermark: evidence('watermark'),
-        },
-      }))
+      const { run, handed, executions = [] } = session.snapshot
+      const going = run.kind === 'active' ? run.run : null
+      const late = untold(session).find(item => item.run !== going || item.delivered)
+      if (late === undefined && (going === null || handed.length === 0)) return null
+      const step = late === undefined ? deliver(session, handed) : null
+      const ordered = late?.ordered ?? handed
+      const by = executions.find(item => item.run === late?.run && item.run !== going)
+      return observe(
+        step === null ? session : committed(step),
+        of => ({
+          kind: 'input-taken',
+          batch: {
+            id: `batch-${of.run}-${of.sequence}` as never,
+            ordered,
+            watermark: evidence('watermark'),
+          },
+        }),
+        by === undefined ? {} : { by },
+      )
     },
   },
   {

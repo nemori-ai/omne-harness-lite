@@ -295,7 +295,10 @@ describe('a take that is told after the delivery it came with (#2873 N4-9)', () 
     ['D R T, and the Run goes on', [D, R, T], answered(R1, 'active')],
     ['D R T, completed', [D, R, T, terminal(R1, 'completed')], answered(R1, 'completed')],
     ['D R T, cancelled', [D, R, T, terminal(R1, 'cancelled')], answered(R1, 'cancelled')],
-    ['D R, and Session ends the Run itself', [D, R, failed], { ...back, returnedFrom: null }],
+    ['D R, and Session ends the Run itself', [D, R, failed], answered(R1)],
+    ['D R F T, where Session ended the Run', [D, R, failed, T], answered(R1)],
+    ['D F T, where Session ended the Run', [D, failed, T], back],
+    ['D F T, and the next Run goes on', [D, failed, started(R2, I), T], { kind: 'taken', run: R2 }],
   ])('%s', (_, steps, expected) => {
     expect(fate(...begun, ...steps)).toEqual(expected)
   })
@@ -304,6 +307,12 @@ describe('a take that is told after the delivery it came with (#2873 N4-9)', () 
     ['T R F', [told(R2, I), R], answered(R2)],
     ['R T F', [R, told(R2, I)], answered(R2)],
     ['T F', [told(R2, I)], { ...back, returnedFrom: R2 }],
+    ['R F, and Session ended the Run', [R], answered(R2)],
+    [
+      'F, and Session ended the Run before the log told of a take',
+      [],
+      { ...back, returnedFrom: R2 },
+    ],
   ])('given back and taken again, which delivers nothing anew: %s', (_, steps, expected) => {
     const again = [...begun, D, T, failed, started(R2, I), ...steps, terminal(R2, 'failed')]
     expect(fate(...again)).toEqual(expected)
@@ -342,6 +351,11 @@ describe('a cancelled Run', () => {
 
 describe('an unattended session: a failed Run answers what it carried with its failure', () => {
   const failedWith = { kind: 'answered', run: R1, terminal: 'failed' }
+
+  it('also when it was taken before its hand-over was written', () => {
+    const took = [started(R1, OTHER), routed(), delivered(I)]
+    expect(alone(...took, terminal(R1, 'failed'), told(R1, I))).toEqual(failedWith)
+  })
 
   it('closes an input of the starting batch, taken or not', () => {
     expect(alone(routed(), started(R1, I), terminal(R1, 'failed'))).toEqual(failedWith)

@@ -3,6 +3,8 @@ import type { Message } from '@omne-harness/message'
 import {
   decide,
   expectedRevision,
+  inputFateOfRows,
+  INPUT_FATE_KINDS,
   inputsToDeliver,
   judgeRunStart,
   reduce,
@@ -340,6 +342,34 @@ describe('a failed Run returns the inputs it took and did not answer', () => {
     const after = await s.read()
     expect(after.pending).toEqual([])
     expect(after.unanswered).toEqual(['first', 'second'])
+  })
+
+  it('a returned input the Agent refuses in the next Run is gone, and a failure does not bring it back', async () => {
+    const { s } = await failedWithFirstTaken()
+    await s.accept('second')
+    await s.start('start-2')
+    const { run } = await s.active()
+    const refused = await s.commit({
+      kind: 'receive',
+      input: {
+        ...s.base,
+        operation: operationId('refuse-first'),
+        fact: {
+          kind: 'input-handover',
+          execution: run.execution.execution,
+          input: id('first'),
+          result: { kind: 'rejected', reason: 'not admitted', rejection: evidence('refused') },
+        },
+      },
+    })
+    expect('ok' in refused).toBe(true)
+    const rows = s.port.controls
+      .entriesOf(s.access.tenant, s.access.session)
+      .filter(row => (INPUT_FATE_KINDS as readonly string[]).includes(row.kind))
+    expect(inputFateOfRows(id('first'), rows, 'attended')).toMatchObject({
+      fate: { kind: 'refused' },
+    })
+    expect((await fail(s)).pending).toEqual(['second'])
   })
 })
 
