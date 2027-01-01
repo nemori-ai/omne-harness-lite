@@ -38,6 +38,7 @@ const replying = (holds: boolean, { request }: DecisionAsk): JudgeReply =>
   )
 
 const PAGE = 3
+const SHOWN = ['message.user', 'message.assistant', 'message.tool', 'message.system_reminder']
 /** The histories of the sessions, read as the release reads them for goals. */
 function goalCallsOver(sessions: SessionWorld, drives: boolean): SessionCalls {
   const pageAfter =
@@ -54,6 +55,17 @@ function goalCallsOver(sessions: SessionWorld, drives: boolean): SessionCalls {
       return read({ entries: page, next, segment })
     }
   const read = <T>(value: T) => ({ kind: 'read', value }) as const
+  const pagesBack =
+    (kinds: readonly string[]): SessionCalls['resultsBack'] =>
+    async ({ session, cursor }) => {
+      const entries = sessions.entriesOf(session)
+      const wanted = entries.filter(({ kind }) => kinds.includes(kind))
+      const upto = cursor === null ? wanted.length : Number(cursor)
+      const from = Math.max(0, upto - PAGE)
+      const page = wanted.slice(from, upto)
+      const segment = sessions.segmentAt(entries, page[0]?.id ?? 'Infinity')
+      return read({ entries: page, next: from === 0 ? null : String(from), segment })
+    }
   const wordsOf = ({ payload }: Entry) =>
     (payload as { message: { blocks: { text?: string }[] } }).message.blocks
       .map(({ text }) => text ?? '')
@@ -81,6 +93,7 @@ function goalCallsOver(sessions: SessionWorld, drives: boolean): SessionCalls {
     failure: async () => read(null),
     where: async () => read(null),
     resultsAfter: pageAfter(['message.tool', OPENED]),
+    resultsBack: pagesBack([...SHOWN, OPENED]),
     callsAfter: pageAfter(['message.assistant', 'message.tool', OPENED]),
   }
 }

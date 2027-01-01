@@ -15,7 +15,10 @@ import {
 export type Refusal =
   | Readonly<{ kind: 'no-such-item'; item: string; have: readonly ItemId[] }>
   | Readonly<{ kind: 'no-such-ask'; ask: string; have: readonly AskId[] }>
-  | Readonly<{ kind: 'dropped' | 'with-the-person' | 'not-asked' | 'not-waiting'; ask: AskId }>
+  | Readonly<{
+      kind: 'dropped' | 'with-the-person' | 'not-asked' | 'not-waiting' | 'holds'
+      ask: AskId
+    }>
   | Readonly<{ kind: 'nothing-said' }>
   | Readonly<{ kind: 'nobody-said'; asks: readonly AskId[] }>
   | Readonly<{ kind: 'calls-before' | 'calls-unknown'; ask: AskId; calls: readonly string[] }>
@@ -26,7 +29,7 @@ export type Wrote = Readonly<{ ok: Written }> | Readonly<{ refused: Refusal }>
 export type Change = Readonly<{ ask: AskId; says: string; looser?: true | undefined }>
 export type Recording = Readonly<{
   words: 'new' | readonly ItemId[]
-  asks?: readonly Readonly<{ says: string }>[] | undefined
+  asks?: readonly Readonly<{ says: string; holds?: true | undefined }>[] | undefined
   changes?: readonly Change[] | undefined
   drops?: readonly AskId[] | undefined
   reopens?: readonly Readonly<{ ask: AskId; why: string }>[] | undefined
@@ -119,12 +122,14 @@ function apply(draft: Draft, given: Recording, at: string): readonly string[] {
   }
   for (const { ask, says, looser } of given.changes ?? [])
     if (looser !== true) edit(ask, before => reworded(before, says, at))
-  for (const { ask, why } of given.reopens ?? [])
+  for (const { ask, why } of given.reopens ?? []) {
+    if (draft.asks.get(ask)?.holds === true) draft.refuse({ kind: 'holds', ask })
     edit(ask, before => ({
       ...before,
       since: at,
       standing: { kind: 'open', back: { by: 'person', why } },
     }))
+  }
   return stops
 }
 
@@ -144,9 +149,10 @@ export function record(book: Book, given: Recording, at: string): Wrote {
     return { refused: { kind: 'nobody-said', asks: unasked.map(({ ask }) => ask) } }
   const draft = draftOf(book)
   const stops = apply(draft, given, at)
-  const added = (given.asks ?? []).map(({ says }, index): Ask => {
+  const added = (given.asks ?? []).map(({ says, holds }, index): Ask => {
     const no = book.head.asks + index + 1
-    return { no, says, was: null, revision: 1, since: at, next: null, standing: OPEN }
+    const ask: Ask = { no, says, was: null, revision: 1, since: at, next: null, standing: OPEN }
+    return holds === true ? { ...ask, holds } : ask
   })
   for (const ask of added) draft.put(ask)
   const lets = letsOf(given).map(({ ask }) => draft.standing(ask))
@@ -187,7 +193,8 @@ export function meet(book: Book, proofs: readonly Proof[]): Wrote {
   for (const { ask: id, evidence } of proofs) {
     const ask = draft.standing(id)
     if (ask === null) continue
-    if (askedIn(ask).length > 0) draft.refuse({ kind: 'with-the-person', ask: id })
+    if (ask.holds === true) draft.refuse({ kind: 'holds', ask: id })
+    else if (askedIn(ask).length > 0) draft.refuse({ kind: 'with-the-person', ask: id })
     else draft.put({ ...ask, standing: { kind: 'met', evidence } })
   }
   return draft.ended({}, book.items)
@@ -202,7 +209,9 @@ export function hand(book: Book, hands: readonly Hand[]): Wrote {
     const ask = draft.standing(id)
     if (ask === null) continue
     const asked = askedIn(ask)
-    if (wait === null && ask.standing.kind !== 'waits')
+    if (ask.holds === true && wait !== null && wait.for !== 'person')
+      draft.refuse({ kind: 'holds', ask: id })
+    else if (wait === null && ask.standing.kind !== 'waits')
       draft.refuse({ kind: 'not-waiting', ask: id })
     else if (wait === null) {
       stops.push(...asked)

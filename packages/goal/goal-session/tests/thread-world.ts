@@ -88,6 +88,17 @@ export function threadWorld(pageSize = 4) {
         value: { entries: wanted.slice(from, from + pageSize), next, segment },
       }
     }
+  const pageBack: SessionCalls['resultsBack'] = async ({ cursor }) => {
+    const wanted = entries.filter(({ kind }) => kind === OPENED || kind.startsWith('message.'))
+    const upto = cursor === null ? wanted.length : Number(cursor)
+    const from = Math.max(0, upto - pageSize)
+    const value = {
+      entries: wanted.slice(from, upto),
+      next: from === 0 ? null : String(from),
+      segment: segmentAt(wanted[from]),
+    }
+    return { kind: 'read', value }
+  }
   const failed = (failure: object) => ({ failure: failure as SessionFailure })
 
   const snapshot = () => {
@@ -140,6 +151,7 @@ export function threadWorld(pageSize = 4) {
     },
     where: async () => ({ kind: 'read', value: null }),
     resultsAfter: pageAfter(['message.tool']),
+    resultsBack: pageBack,
     callsAfter: pageAfter(['message.assistant', 'message.tool']),
   }
 
