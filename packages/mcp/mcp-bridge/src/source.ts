@@ -34,7 +34,7 @@ import {
   type EndpointGates,
 } from './convert.ts'
 import { askToConnect, needsConnection } from './connect-ask.ts'
-import { answered, resumed, type Answer, type McpAsking } from './asking.ts'
+import { answered, resumed, type Answer, type AskingDeps, type McpAsking } from './asking.ts'
 import { CONTINUATION_CHECKPOINT } from './continuation.ts'
 import { mcpTaskWait } from './task-wait.ts'
 import {
@@ -367,6 +367,11 @@ export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntr
     return listed.get(askerKey(call))?.get(call.name)?.ref
   }
 
+  const definitionNow: AskingDeps<P>['definitionNow'] = async (call, ref) => {
+    const known = call.declared === null ? null : await calling(deps, call, ref, call.declared)
+    return known !== null && 'ok' in known ? known.ok.definitionDigest : undefined
+  }
+
   return {
     prefix: MCP_SOURCE_PREFIX,
     named,
@@ -410,7 +415,9 @@ export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntr
               : [deps.asking.person.contract],
           },
           resume: async (call: ToolSourceResume<P>) =>
-            answerOf(await resumed({ ...deps, asking: deps.asking as McpAsking }, call)),
+            answerOf(
+              await resumed({ ...deps, asking: deps.asking as McpAsking, definitionNow }, call),
+            ),
         }),
   }
 }
