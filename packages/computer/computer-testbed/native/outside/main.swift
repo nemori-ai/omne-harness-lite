@@ -61,7 +61,7 @@ private struct Shown: Encodable {
   var places: Set<String> = []
 }
 private struct Said: Encodable {
-  let isBack: Bool, seconds: Double, shown: [Shown], home: String, went: [String], msInFront: [String: Double], theirWindows: Int, windowsMoved: Int, moves: [String], displaysMoved: [String]
+  let isBack: Bool, began: Double, seconds: Double, shown: [Shown], home: String, went: [String], msInFront: [String: Double], theirWindows: Int, windowsMoved: Int, moves: [String], displaysMoved: [String]
   /// The longest that one of their windows was not where it had been.
   let awayMs: Double
   /// Which window came over which, while neither of them was the one in front.
@@ -163,7 +163,7 @@ private func ends(isBack: Bool) -> Never {
   usleep(500_000)
   let now = theirs()
   let said = Said(
-    isBack: isBack, seconds: uptime() - began, shown: shown.values.sorted { $0.ms > $1.ms }, home: home.flatMap(NSRunningApplication.init).map(programName) ?? "?", went: frontLock.withLock { went }, msInFront: frontLock.withLock { front },
+    isBack: isBack, began: began, seconds: uptime() - began, shown: shown.values.sorted { $0.ms > $1.ms }, home: home.flatMap(NSRunningApplication.init).map(programName) ?? "?", went: frontLock.withLock { went }, msInFront: frontLock.withLock { front },
     theirWindows: was.count, windowsMoved: was.filter { now[$0.key] != nil && now[$0.key] != $0.value }.count, moves: moves, displaysMoved: displaysMoved, awayMs: away.values.max() ?? 0, raised: raised, copies: NSPasteboard.general.changeCount - copiedAtFirst)
   print(String(decoding: try! JSONEncoder().encode(said), as: UTF8.self))
   exit(isBack ? 3 : 0)
@@ -236,11 +236,15 @@ private var isOver = false
 private let told = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
 told.setEventHandler { isOver = true }
 told.resume()
+/// Nil where it was begun to go on by itself: whoever began it reads later what it wrote down.
+private let asker = CommandLine.arguments.contains("beside") ? getppid() : nil
 // What comes from here on is none of the person's.
 print("ready")
 fflush(stdout)
 while true {
   RunLoop.main.run(until: Date() + 0.002)
   if isOver { ends(isBack: false) }
+  // Nobody is left to hear it, and what looks on for nothing slows down whatever is tried next.
+  if let asker, getppid() != asker { exit(0) }
   autoreleasepool(invoking: looks)
 }

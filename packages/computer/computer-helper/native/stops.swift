@@ -123,7 +123,12 @@ struct DownBox: Sendable {
     guard let place, let kept = try? Data(contentsOf: place) else { return }
     if let down = try? JSONDecoder().decode(Down.self, from: kept), let run = Run(name: down.run) {
       let aim = Aim(pid: down.key?.pid ?? run.pid, window: down.window, bounds: down.bounds)
-      if let key = down.key { aim.key(key.code, down: false) } else { aim.mouse(.leftMouseUp, at: down.at, count: 1, flags: []) }
+      if let key = down.key {
+        aim.key(key.code, down: false)
+        aim.holdsNone()
+      } else {
+        aim.mouse(.leftMouseUp, at: down.at, count: 1, flags: [])
+      }
     }
     empty()
   }

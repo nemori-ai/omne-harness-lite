@@ -6,6 +6,7 @@ import {
   short,
   standsOf,
   withAgent,
+  wordsText,
   type Ask,
   type AskId,
   type Done,
@@ -13,7 +14,7 @@ import {
   type Shown,
   type Stands,
 } from '@omne-harness/long-run-contract'
-import type { LongRunCommandName } from './protocol.ts'
+import type { ArgumentsOf, LongRunCommandName } from './protocol.ts'
 
 export const longRunDescription = [
   'Keeps what a person asked for when one conversation carries work for hours, days or weeks: each thing they asked, what became of each word they said since, and what shows it is done. It survives compactions and new sessions.',
@@ -22,10 +23,10 @@ export const longRunDescription = [
 
 export const longRunSummaries: Readonly<Record<LongRunCommandName, string>> = {
   help: 'How to use it, or one command.',
-  show: 'What is asked, what is still open, and how to look again at what is done. asks: ["R1"], those in full.',
+  show: 'What is asked, what is still open, and how to look again at what is done. asks: ["R1"], those in full. words: ["W1"], what they said, in full.',
   open: 'Ask the person for a book. asks: ["…"], what they asked for and nothing you add, each one thing they could call right or wrong on its own. How you will go about it is no ask. rules: ["…"], what they want kept to each time in all the work to come; a limit on one thing is part of that ask.',
   record:
-    'Say what the person\'s words (W) and the changes others made (C) became. words: "new" for all without an outcome, or ["W2"]. asks: ["…"], new ones that can be done and are then over. rules: ["…"], what is to be kept to each time in all the work to come ("whenever", "always", "never", "from now on", "the same for the rest"): it stays in front of you and is never done. A limit on the one thing in hand, such as not to write yet, is part of that ask and no rule. changes: [{ask, says, looser?}], the whole ask as their words now have it, looser: true when it asks for less than before; how far you are is not a change. drops: ["R2"], no longer wanted. reopens: [{ask, why}], they say it is not right. answers: ["R3"], they answered it here. A file others changed: a new ask that all you made from it so far agrees with it as it is now, not only what you make next. aside: why there is nothing to do. next: [{ask, says}], where to go on and what did not work, for whoever takes over. A looser wording and a drop ask the person first.',
+    'Say what the person\'s words (W) and the changes others made (C) became. words: "new" for all without an outcome that came since the book was opened, or ["W2"]; what was said before that has to be named, once you read it with show. asks: ["…"], new ones that can be done and are then over. rules: ["…"], what is to be kept to each time in all the work to come ("whenever", "always", "never", "from now on", "the same for the rest"): it stays in front of you and is never done. A limit on the one thing in hand, such as not to write yet, is part of that ask and no rule. changes: [{ask, says, looser?}], the whole ask as their words now have it, looser: true when it asks for less than before; how far you are is not a change. drops: ["R2"], no longer wanted. reopens: [{ask, why}], they say it is not right. answers: ["R3"], they answered it here. A file others changed: a new ask that all you made from it so far agrees with it as it is now, not only what you make next. aside: why there is nothing to do. next: [{ask, says}], where to go on and what did not work, for whoever takes over. A looser wording and a drop ask the person first.',
   done: 'Say asks are met: [{ask, saw, again, calls}]. saw: what you see in the result now, not what you did. again: how anyone can look again, or null when nobody can. calls: the ids of the calls you looked with, from recent tool calls.',
   wait: 'For an ask that nothing you do can move on now. for: {"person": {question, options: ["…"], ifNoAnswer}} when only they can settle it: they get a card, you go on with other work, and the answer comes to you; ifNoAnswer: what you will then do. {"until": "<ISO time>"} when it has to wait for a time, {"event": "…"} for something outside, null to take it back.',
 }
@@ -138,14 +139,17 @@ function fullText({ ask, ...row }: Row): string {
 
 export function shownText(
   { book, quotes, now }: Shown,
-  only: readonly AskId[] | undefined,
+  { asks: only, words }: ArgumentsOf<'show'>['params'],
 ): string {
   const stands = standsOf(book, now)
+  const hint = [hintOf(book, stands) ?? ''].filter(line => line !== '')
+  const said = words === undefined ? [] : [wordsText(book, quotes, words), ...hint]
+  if (words !== undefined && only === undefined) return said.join('\n\n')
   const all = [...stands.open, ...stands.rules, ...stands.met, ...stands.unchecked]
   if (only !== undefined) {
     const missing = only.filter(id => !all.some(row => row.id === id))
     const none = missing.length === 0 ? [] : [`Not in the book: ${missing.join(', ')}.`]
-    return [...all.filter(row => only.includes(row.id)).map(fullText), ...none].join('\n')
+    return [...all.filter(row => only.includes(row.id)).map(fullText), ...none, ...said].join('\n')
   }
   const list = (title: string, lines: readonly string[]) =>
     lines.length === 0 ? [] : [title, ...lines.map(line => `  ${line}`)]
@@ -165,7 +169,7 @@ export function shownText(
       ),
     ),
     ...list('Taken as done, nobody can look again:', stands.unchecked.map(askLine)),
-    hintOf(book, stands) ?? '',
+    ...hint,
   ]
     .filter(line => line !== '')
     .join('\n')

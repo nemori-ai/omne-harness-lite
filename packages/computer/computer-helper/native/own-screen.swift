@@ -151,6 +151,7 @@ enum Desktops {
   private static let connection: (@convention(c) () -> Int32)? = skyLight("SLSMainConnectionID")
   private static let managed: (@convention(c) (Int32) -> Unmanaged<CFArray>?)? = skyLight("SLSCopyManagedDisplaySpaces")
   private static let assign: (@convention(c) (Int32, pid_t, UInt64) -> Int32)? = skyLight("SLSProcessAssignToSpace")
+  private static let spaces: (@convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?)? = skyLight("SLSCopySpacesForWindows")
 
   /// The one a display shows now; nil where all displays share theirs.
   static func shown(on display: CGDirectDisplayID) -> UInt64? {
@@ -160,6 +161,10 @@ enum Desktops {
     else { return nil }
     let one = all.first { $0["Display Identifier"] as? String == name }?["Current Space"] as? [String: Any]
     return (one?["ManagedSpaceID"] as? NSNumber)?.uint64Value
+  }
+  static func having(_ window: CGWindowID) -> [UInt64] {
+    guard let id = connection?(), let all = spaces?(id, 7, [window] as CFArray)?.takeRetainedValue() as? [NSNumber] else { return [] }
+    return all.map(\.uint64Value)
   }
   private static let tellsCovered: (@convention(c) (Int32, CGWindowID, Bool, UnsafeMutablePointer<UInt8>?) -> Int32)? =
     skyLight("SLSPackagesEnableWindowOcclusionNotifications")

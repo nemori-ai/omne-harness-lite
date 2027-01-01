@@ -35,6 +35,8 @@ const PAGE: readonly Case[] = [
 /** What Chromium does not tell its page of: there keys are needed, and the form of what was there is kept. */
 const RICH: readonly Case[] = [
   ['bare', /"Bare" .*?ref=(\S+)/u, all('plain', 'stay'), 'bare', 'plain'],
+  // The press that gives it the keyboard may come late, and must not take the letters elsewhere.
+  ['add to bare', /"Bare" .*?ref=(\S+)/u, end('!', 'stay'), 'bare', 'plain!'],
   [
     'rich',
     /"Rich" .*?ref=(\S+)/u,
