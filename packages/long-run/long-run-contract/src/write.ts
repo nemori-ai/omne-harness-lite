@@ -93,11 +93,16 @@ function reworded(ask: Ask, says: string, at: string): Ask {
   }
 }
 
-function meant(book: Book, words: Recording['words']): readonly Item[] | Refusal {
+/** Whether the person said this word, and it has its outcome already. */
+const wasSaid = ({ head }: Book, id: ItemId): boolean =>
+  id.startsWith('W') && Number(id.slice(1)) <= head.words
+
+/** The items a record is about. An ask may be changed on the ground of any word of the person: one that has its outcome keeps it, and is no item here. */
+function meant(book: Book, { words, changes = [] }: Recording): readonly Item[] | Refusal {
   const open = book.items.filter(item => item.became === null)
   if (words === 'new') return open.filter(item => item.older !== true)
   const byId = new Map(book.items.map(item => [itemIdOf(item), item]))
-  const missing = words.find(id => !byId.has(id))
+  const missing = words.find(id => !byId.has(id) && !(changes.length > 0 && wasSaid(book, id)))
   return missing === undefined
     ? words.flatMap(id => byId.get(id) ?? [])
     : { kind: 'no-such-item', item: missing, have: open.map(itemIdOf) }
@@ -140,12 +145,15 @@ function answeredInWords(ask: Ask): Ask {
 
 /** Says what words and changes became. Everything of one record stands together or not at all. `at`: the place in the history it is made from. */
 export function record(book: Book, given: Recording, at: string): Wrote {
-  const items = meant(book, given.words)
+  const items = meant(book, given)
   if ('kind' in items) return { refused: items as Refusal }
   if (saysNothing(given) && (given.next === undefined || items.length > 0))
     return { refused: { kind: 'nothing-said' } }
   const unasked = (given.changes ?? []).filter(({ looser }) => looser !== true)
-  if (unasked.length > 0 && !items.some(({ kind }) => kind === 'word'))
+  const isSaid =
+    items.some(({ kind }) => kind === 'word') ||
+    (given.words !== 'new' && given.words.some(id => wasSaid(book, id)))
+  if (unasked.length > 0 && !isSaid)
     return { refused: { kind: 'nobody-said', asks: unasked.map(({ ask }) => ask) } }
   const draft = draftOf(book)
   const stops = apply(draft, given, at)

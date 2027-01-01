@@ -8059,6 +8059,12 @@ importers:
       '@omne-harness/long-run-tools':
         specifier: workspace:*
         version: link:../long-run-tools
+      '@omne-harness/model-contract':
+        specifier: workspace:*
+        version: link:../../model/model-contract
+      '@omne-harness/model-cordis-contract':
+        specifier: workspace:*
+        version: link:../../model/model-cordis-contract
       '@omne-harness/notification-contract':
         specifier: workspace:*
         version: link:../../notification/notification-contract

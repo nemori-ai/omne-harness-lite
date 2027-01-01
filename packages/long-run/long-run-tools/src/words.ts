@@ -92,6 +92,25 @@ function touchedLine(ask: Ask): string {
   return `${id} is with you${wording}: ${short(ask.says, 160)}`
 }
 
+const WORD_SHOWN = 6_000
+/** What was just written down and what they said against it, word for word. It is theirs to weigh: the write stands. */
+function againstText({ against = [] }: Done): readonly string[] {
+  if (against.length === 0) return []
+  const words = [...new Map(against.map(({ word, says }) => [word, says]))]
+  const asks = [...new Set(against.map(({ ask }) => ask))].join(', ')
+  const [{ ask, word } = { ask: '', word: '' }] = against
+  return [
+    `Before you go on, hold ${asks} against what they said:`,
+    ...words.map(([word, says]) => {
+      const signs = [...says]
+      return signs.length <= WORD_SHOWN
+        ? `${word}: ${says}`
+        : `${word}: ${signs.slice(0, WORD_SHOWN).join('')}\n(${String(signs.length - WORD_SHOWN)} more characters are left out)`
+    }),
+    `How they set out one piece of work holds for the next of the same kind until they change it, and a go-ahead for one is none for the next. If no word of theirs asks for this now, change ${asks} to what they did ask and do only that: LongRun {"command":"record","intent":"keep to what they said","params":{"words":["${word}"],"changes":[{"ask":"${ask}","says":"…"}]}}. If one does, go on.`,
+  ]
+}
+
 /** What a write moved, then what is open. An ask that lost its evidence says so: that is the thing to look at again. */
 export function wroteText(done: Done, before: string, now: string): string {
   const { book, touched } = done
@@ -106,6 +125,7 @@ export function wroteText(done: Done, before: string, now: string): string {
         `Before, ${askIdOf(ask.no)} said "${short(ask.was ?? '', 160)}". Look again at what was written for that, and change ${askIdOf(ask.no)} again if some of it is still wanted: it asks only what it says now.`,
     ),
     openLine(standsOf(book, now)),
+    ...againstText(done),
   ]
     .filter(line => line !== '')
     .join('\n')

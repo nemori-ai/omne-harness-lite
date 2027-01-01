@@ -43,6 +43,8 @@
     "@omne-harness/long-run-local": "workspace:*",
     "@omne-harness/long-run-session": "workspace:*",
     "@omne-harness/long-run-tools": "workspace:*",
+    "@omne-harness/model-contract": "workspace:*",
+    "@omne-harness/model-cordis-contract": "workspace:*",
     "@omne-harness/notification-contract": "workspace:*",
     "@omne-harness/notification-cordis-contract": "workspace:*",
     "@omne-harness/plugin-official": "workspace:*",

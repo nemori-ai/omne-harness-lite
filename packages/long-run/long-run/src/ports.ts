@@ -1,4 +1,6 @@
 import type {
+  AgainstAnswers,
+  AgainstRequest,
   ItemId,
   Lifted,
   LongRunCaller,
@@ -6,6 +8,15 @@ import type {
   Quotes,
   Seen,
 } from '@omne-harness/long-run-contract'
+
+/** Asks a decision model which word of the person each ask goes against. Null: it was not answered in time. */
+export interface LongRunHolding {
+  readonly line: number
+  ask(
+    caller: LongRunCaller,
+    input: Readonly<{ session: string; identity: string; request: AgainstRequest }>,
+  ): Promise<AgainstAnswers | null>
+}
 
 export type LongRunAction = 'open' | 'view' | 'write' | 'end'
 export interface LongRunAuthority {

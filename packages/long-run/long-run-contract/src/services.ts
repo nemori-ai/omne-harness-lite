@@ -1,3 +1,4 @@
+import type { Against } from './against.ts'
 import type { LongRunPages } from './pages.ts'
 import type { Quotes, Told } from './render.ts'
 import type { AskId, Book, Let } from './values.ts'
@@ -28,6 +29,8 @@ export type Done = Readonly<{
   touched: readonly AskId[]
   lets: readonly Readonly<{ ask: AskId; lets: Let }>[]
   lifted: Lifted | null
+  /** What was just written down and goes against a word of the person. Told once: a repeat is not told it again. */
+  against?: readonly Against[]
 }>
 export type At = Readonly<{ session: string; operation: string }>
 export type Shown = Readonly<{ book: Book; quotes: Quotes; now: string }>

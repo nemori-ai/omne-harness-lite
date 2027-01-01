@@ -22,6 +22,7 @@ import type { Deps } from './deps.ts'
 import { done, refused, UNAVAILABLE } from './answers.ts'
 import type { Books, Decided } from './books.ts'
 import { createPages } from './pages.ts'
+import { createHolding } from './holding.ts'
 import type { Telling } from './telling.ts'
 
 /** The operations of the books. Each reads the book, takes in what was said and written since, decides, and writes on the version it read. */
@@ -30,6 +31,7 @@ export function createOperations(
   books: Books,
   { lines, opened: opens }: Pick<Telling, 'lines' | 'opened'>,
 ): LongRuns {
+  const held = createHolding(deps, books)
   const decidedOf = (wrote: Wrote, more: Partial<Done> = {}): Decided =>
     'refused' in wrote
       ? refused(wrote.refused)
@@ -125,9 +127,10 @@ export function createOperations(
       const lets = letsOf(recording)
       const bar = lets.length === 0 ? null : await unasked(caller.tenant, session)
       if (bar !== null) return bar
-      return books.change(caller.tenant, session, operation, async (book, at) =>
+      const wrote = await books.change(caller.tenant, session, operation, async (book, at) =>
         decidedOf(record(book, recording, at), { lets }),
       )
+      return held(caller, operation, wrote)
     },
     async meet(caller, { session, operation, proofs: offered }) {
       const stop = await books.barred(caller, session, 'write')

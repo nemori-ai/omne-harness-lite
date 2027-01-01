@@ -207,6 +207,11 @@ export function modelRowsOperatorConfig(options: {
         work: { kind: 'exempt' },
       },
       {
+        consumerOwner: '@omne-harness/long-run-plugin',
+        evidence: { ...MODEL_TEST_ADOPTION, name: 'long-run-holding-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
+      {
         consumerOwner: '@omne-harness/model-tools',
         evidence: { ...MODEL_TEST_ADOPTION, name: 'model-tools-consumer-evidence' },
         work: { kind: 'exempt' },
