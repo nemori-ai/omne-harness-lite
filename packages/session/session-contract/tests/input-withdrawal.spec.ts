@@ -245,4 +245,24 @@ describe('what a withdrawal refuses', () => {
       failure: { kind: 'unavailable' },
     })
   })
+
+  it('answers unavailable, not withdrawn, when the store did not give a withdrawal the facts of its input', async () => {
+    const s = scene()
+    await s.create()
+    const command: SessionCommand = {
+      kind: 'withdrawInput',
+      input: { ...s.base, operation: operationsOf(s.base, 'a1').withdrawal, acceptId: 'a1' },
+    }
+    const snapshot = await s.read()
+    expect(decide(snapshot, command, [], null, { compaction: null })).toMatchObject({
+      kind: 'rejected',
+      failure: { kind: 'unavailable' },
+    })
+    expect(
+      decide(snapshot, command, [], null, {
+        compaction: null,
+        ingress: { withdrawn: false, admitted: null },
+      }),
+    ).toMatchObject({ kind: 'entries', withdrawal: { admitted: null } })
+  })
 })
