@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process'
 import { randomInt } from 'node:crypto'
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer, type AddressInfo, type Server } from 'node:net'
 import { join } from 'node:path'
-import type { Proof, SandboxBackend } from '../backend.ts'
+import type { Confinement, Proof, SandboxBackend } from '../backend.ts'
 import { confinementRulesOf } from '../rules.ts'
 import { PROBED } from './native-source.ts'
 import { probeProgram } from './programs.ts'
@@ -19,11 +19,32 @@ const listening = (at: string | undefined): Promise<Server> =>
     if (at === undefined) server.listen(0, '127.0.0.1', () => resolve(server))
     else server.listen(at, () => resolve(server))
   })
+const CHECKS = '/private/tmp'
+const CHECK_OF = /^omne-check-(\d+)-/u
+
+function isGone(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return false
+  } catch (error) {
+    return (error as { code?: unknown }).code === 'ESRCH'
+  }
+}
+
+/** What a check left whose process was killed: removed only where no process has the number in its name any more. */
+async function clearLeftChecks(): Promise<void> {
+  const names = await readdir(CHECKS).catch((): string[] => [])
+  const left = names.filter(name => isGone(Number(CHECK_OF.exec(name)?.[1] ?? process.pid)))
+  const remove = (name: string) => rm(join(CHECKS, name), { recursive: true, force: true })
+  await Promise.all(left.map(name => remove(name).catch(() => undefined)))
+}
+
 const portOf = (server: Server) => (server.address() as AddressInfo).port
 
 const probed = (
   { executable, args }: Readonly<{ executable: string; args: readonly string[] }>,
   temporary: string,
+  signal: AbortSignal | undefined,
 ): Promise<string> =>
   new Promise(resolve => {
     const child = spawn(executable, args, {
@@ -31,10 +52,17 @@ const probed = (
       stdio: ['ignore', 'pipe', 'ignore'],
       timeout: BOUND_MS,
       killSignal: 'SIGKILL',
+      signal,
     })
     let told = ''
     child.stdout.on('data', (chunk: Buffer) => (told += chunk.toString()))
-    child.once('error', () => resolve(told))
+    child.once('error', () => {
+      if (child.pid === undefined) resolve(told)
+    })
+    // Called off, what it may have started itself is not waited for.
+    child.once('exit', () => {
+      if (signal?.aborted) resolve(told)
+    })
     child.once('close', () => resolve(told))
   })
 
@@ -50,12 +78,21 @@ export function foundIn(told: string): string | null {
   return lines.length === PROBED ? null : 'the check did not come to its end'
 }
 
+type Proving = Pick<SandboxBackend, 'temporaryOf' | 'hidden'> &
+  Readonly<{
+    confine(
+      confinement: Confinement,
+      calledOff?: AbortSignal,
+    ): ReturnType<SandboxBackend['confine']>
+  }>
+
 /** Laid out as sandboxes are: it works inside a directory it does not see, and part of where it works is only read. */
-export async function proveSeatbelt({
-  confine,
-  temporaryOf,
-  hidden,
-}: Pick<SandboxBackend, 'confine' | 'temporaryOf' | 'hidden'>): Promise<Proof> {
+export async function proveSeatbelt(
+  { confine, temporaryOf, hidden }: Proving,
+  signal?: AbortSignal,
+): Promise<Proof> {
+  await clearLeftChecks()
+  signal?.throwIfAborted()
   const probe = await probeProgram()
   if (probe.kind !== 'ready')
     return {
@@ -64,7 +101,7 @@ export async function proveSeatbelt({
     }
   const slot = 9_999_999
   const temporary = temporaryOf(slot)
-  const root = await realpath(await mkdtemp('/private/tmp/omne-check-'))
+  const root = await realpath(await mkdtemp(join(CHECKS, `omne-check-${String(process.pid)}-`)))
   const servers: Server[] = []
   try {
     const state = join(root, 'state')
@@ -104,17 +141,29 @@ export async function proveSeatbelt({
       socket,
       String(process.pid),
     ]
-    const confined = await confine({ slot, areas: rules.areas, door, closed, open: [] })
+    const confinement = { slot, areas: rules.areas, door, closed, open: [] }
+    const confined = await confine(confinement, signal)
+    signal?.throwIfAborted()
     const [executable, ...before] = confined.prefix
-    const told = await probed({ executable, args: [...before, probe.path, ...asked] }, temporary)
+    const told = await probed(
+      { executable, args: [...before, probe.path, ...asked] },
+      temporary,
+      signal,
+    )
+    signal?.throwIfAborted()
     const held = await confined.held()
     if (held.kind === 'not-held') return { kind: 'does-not-hold', found: held.why }
     const found = foundIn(told)
     return found === null ? { kind: 'holds' } : { kind: 'does-not-hold', found }
   } catch (error) {
+    signal?.throwIfAborted()
     return { kind: 'does-not-hold', found: error instanceof Error ? error.message : 'it threw' }
   } finally {
     for (const server of servers) server.close()
-    await Promise.all([root, temporary].map(path => rm(path, { recursive: true, force: true })))
+    await Promise.all(
+      [root, temporary].map(path =>
+        rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }),
+      ),
+    )
   }
 }

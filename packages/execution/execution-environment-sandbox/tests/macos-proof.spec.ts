@@ -1,5 +1,7 @@
 /** @module-tag slow */
 // 自检要真起关住的进程，只在 macOS 上跑。
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { SandboxBackend } from '@omne-harness/execution-environment-sandbox'
 import { createSeatbeltBackend } from '../src/macos-seatbelt/backend.ts'
@@ -104,6 +106,37 @@ describe(
 
     it('holds on this machine', async () => {
       expect(await backend.prove()).toEqual({ kind: 'holds' })
+    })
+
+    it('removes what a check left whose process is gone, and nothing it cannot tell that of', async () => {
+      const over = spawnSync('/usr/bin/true')
+      const dirs = [String(over.pid), String(process.pid)].map(pid =>
+        mkdtempSync(`/private/tmp/omne-check-${pid}-`),
+      )
+      const unnamed = mkdtempSync('/private/tmp/omne-check-')
+      try {
+        await backend.prove()
+        expect([...dirs, unnamed].map(dir => existsSync(dir))).toEqual([false, true, true])
+      } finally {
+        for (const dir of [...dirs, unnamed]) rmSync(dir, { recursive: true, force: true })
+      }
+    })
+
+    it('called off, rejects and leaves no directory of its own, whenever that comes', async () => {
+      const own = () =>
+        readdirSync('/private/tmp').filter(name =>
+          name.startsWith(`omne-check-${String(process.pid)}-`),
+        )
+      const before = new AbortController()
+      before.abort(new Error('called off'))
+      await expect(backend.prove(before.signal)).rejects.toThrow('called off')
+      const during = new AbortController()
+      const proving = backend.prove(during.signal)
+      proving.catch(() => undefined)
+      await vi.waitUntil(() => own().length > 0, { timeout: 30_000, interval: 1 })
+      during.abort(new Error('called off'))
+      await expect(proving).rejects.toThrow('called off')
+      expect(own()).toEqual([])
     })
 
     it.each(BROKEN)('does not hold when %s', async (_, ...changes) => {

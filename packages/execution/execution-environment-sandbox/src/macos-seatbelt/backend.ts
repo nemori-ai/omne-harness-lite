@@ -34,32 +34,46 @@ const PROFILES_KEPT = 32
 export type SeatbeltOptions = Readonly<{
   /** How many doors there may be, each closed to every sandbox but its own. */
   doors: number
+  signal?: AbortSignal
 }>
 
 const randomText = (length: number) => randomBytes(length / 2).toString('hex')
 const PREFIX_LENGTH = 8
 
-export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise<SandboxBackend> {
-  const [base, shared] = await Promise.all([
-    mkdtemp(BASE).then(path => realpath(path)),
-    run('/usr/bin/getconf', ['DARWIN_USER_TEMP_DIR'], { env: {} }).then(({ stdout }) =>
-      realpath(stdout.trim()),
-    ),
-  ])
+export async function createSeatbeltBackend({
+  doors,
+  signal,
+}: SeatbeltOptions): Promise<SandboxBackend> {
+  const given = await run('/usr/bin/getconf', ['DARWIN_USER_TEMP_DIR'], { env: {}, signal })
+  const shared = await realpath(given.stdout.trim())
+  const base = await realpath(await mkdtemp(BASE))
   const closable = doors + LISTENING_ROOM
   const prefix = randomText(PREFIX_LENGTH)
   const denials = createDenials(prefix)
   const runs = join(base, 'run')
+  const close = async () => {
+    denials.close()
+    // One that just ended may still be emptying its own place in there.
+    await rm(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  }
   await mkdir(runs, { mode: 0o700 })
-  const trustedCertificates = await givenCertificates(join(base, 'certificates.pem'))
+  const trustedCertificates = await givenCertificates(join(base, 'certificates.pem'), signal)
+  if (signal?.aborted) {
+    await close()
+    throw signal.reason
+  }
   const temporaryOf = (slot: number) => join(base, slotName(slot))
   const profiles = new Map<string, Promise<Profile>>()
 
-  async function profileFor(launcher: string, input: ProfileInput): Promise<Profile> {
+  async function profileFor(
+    launcher: string,
+    input: ProfileInput,
+    calledOff?: AbortSignal,
+  ): Promise<Profile> {
     const key = JSON.stringify([input.slots, input.open, input.areas])
     const known = profiles.get(key)
     profiles.delete(key)
-    const made = known ?? compileProfile(launcher, input, runs)
+    const made = known ?? compileProfile(launcher, input, runs, calledOff)
     profiles.set(key, made)
     made.catch(() => profiles.delete(key))
     const oldest = profiles.size > PROFILES_KEPT ? profiles.keys().next().value : undefined
@@ -67,24 +81,21 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
     return made
   }
 
-  async function confine({
-    slot,
-    areas,
-    door,
-    closed,
-    open,
-    terminal,
-  }: Confinement): Promise<Confined> {
+  async function confine(
+    { slot, areas, door, closed, open, terminal }: Confinement,
+    calledOff?: AbortSignal,
+  ): Promise<Confined> {
     const launcher = await launcherProgram()
     if (launcher.kind !== 'ready') throw new Error(`the launcher is missing: ${launcher.missing}`)
     const own = temporaryOf(slot)
-    const profile = await profileFor(launcher.path, {
+    const input: ProfileInput = {
       areas: areas.map(area =>
         area.path === own ? { ...area, path: join(base, ANY_SLOT) } : area,
       ),
       sharedTemporary: shared,
       ...(closed === 'all' ? { slots: 0, open } : { slots: closable, open: [] }),
-    })
+    }
+    const profile = await profileFor(launcher.path, input, calledOff)
     const mark = prefix + randomText(MARK_LENGTH - PREFIX_LENGTH)
     const rules = join(runs, `${mark}.rules`)
     const status = join(runs, `${mark}.status`)
@@ -133,7 +144,7 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
       await rm(own, { recursive: true, force: true })
       await mkdir(own, { mode: 0o700 })
     },
-    confine,
+    confine: (confinement: Confinement) => confine(confinement),
     async placed(pids: readonly number[], slots: readonly number[]) {
       const launcher = await launcherProgram()
       if (launcher.kind !== 'ready' || pids.length === 0) return new Map()
@@ -146,17 +157,13 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
         ]),
       )
     },
-    async prove() {
+    async prove(calledOff?: AbortSignal) {
       const [proof] = await Promise.all([
-        proveSeatbelt({ confine, temporaryOf, hidden }),
-        findTools(),
+        proveSeatbelt({ confine, temporaryOf, hidden }, calledOff),
+        findTools(calledOff),
       ])
       return proof
     },
-    async close() {
-      denials.close()
-      // One that just ended may still be emptying its own place in there.
-      await rm(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
-    },
+    close,
   })
 }

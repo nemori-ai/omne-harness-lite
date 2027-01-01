@@ -1,9 +1,12 @@
 import type { Context } from '@deepseek-ai/cordis'
 
+/** `called-off`: the server stopped before it was known. */
+type NoSandbox = 'not-listed' | 'no-way-here' | 'does-not-hold' | 'called-off'
+
 /** Whether this machine has a sandbox for commands: settled once when the server starts, and never changed while it runs. */
 export type SandboxStanding =
   | Readonly<{ kind: 'holds' }>
-  | Readonly<{ kind: 'none'; why: 'not-listed' | 'no-way-here' | 'does-not-hold'; found?: string }>
+  | Readonly<{ kind: 'none'; why: NoSandbox; found?: string }>
 
 const NOT_LISTED: SandboxStanding = Object.freeze({ kind: 'none', why: 'not-listed' })
 const standings = new WeakMap<Context, Promise<SandboxStanding>>()
