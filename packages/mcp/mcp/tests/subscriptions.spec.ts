@@ -739,7 +739,7 @@ describe('missed events, ends and the last subscriber (C304, C305)', () => {
   })
 
   it('what was judged of a registration that is gone does not end the one made since', async () => {
-    const { shared, told, receiver, open, turns, anew } = handingOver()
+    const { shared, told, receiver, turns, anew } = handingOver()
     shared.back()
     await receiver.services.subscriptions.subscribe(alice, desk, created)
     await settle()

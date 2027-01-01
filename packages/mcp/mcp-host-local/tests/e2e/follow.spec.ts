@@ -33,7 +33,7 @@ it('C107 after a refresh the core listens on the connection; a change the peer t
   const names = async () => {
     const current = await services.discovery.current(ALICE, ref)
     return 'ok' in current && current.ok.kind === 'acquired'
-      ? current.ok.actions.map(action => action.name)
+      ? current.ok.actions.map(action => String(action.name))
       : []
   }
   expect(await names()).toEqual(['read'])
