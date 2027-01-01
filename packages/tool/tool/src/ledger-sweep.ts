@@ -8,7 +8,7 @@ import {
 import type { FixedToolRequest, ToolCallId } from '@omne-harness/tool-contract'
 import type { ToolLedgerPorts } from './construction.ts'
 import { INITIAL_REVISION } from './evidence.ts'
-import { isOwed } from './ledger-ending.ts'
+import { isOwed, placedOf } from './ledger-ending.ts'
 import { instantAfter } from './instant.ts'
 import { put, type Decision, type Snapshot } from './ledger-decider.ts'
 import { timerOriginOf } from './ledger-timers.ts'
@@ -37,6 +37,8 @@ export type CallRemoval = Readonly<{
     call: ToolCallId,
     request: FixedToolRequest,
   ) => Reply<'removed' | 'held'>
+  /** The host could not tell of its records of a call: that call waits, the sweep goes on. */
+  untold?(call: ToolCallId, failure: ToolFailure): void
 }>
 
 type SweepTransaction = <T>(
@@ -69,18 +71,25 @@ function decideReclaim(snapshot: Snapshot, entry: DueEntry): Decision<void> {
   return { kind: 'commit', value: undefined, writes }
 }
 
-function quiet(snapshot: Snapshot): boolean {
-  const state = snapshot.call?.state
-  if (state === undefined) return true
+/** The call is not over, or a process still has a step of it to take. */
+function isDriven({ call, tasks }: Snapshot): boolean {
+  if (call === null) return false
+  const { state } = call
   return (
-    state.phase === 'settled' &&
-    state.execution.kind !== 'live' &&
-    !snapshot.tasks.some(isOwed) &&
-    [state.delivery, ...state.supplements.map(item => item.delivery)].every(
-      delivery => delivery?.kind === 'released',
+    state.phase !== 'settled' ||
+    state.execution.kind === 'live' ||
+    tasks.some(task => task.state === 'pending') ||
+    [state.delivery, ...state.supplements.map(item => item.delivery)].some(
+      delivery => delivery?.kind !== 'released',
     )
   )
 }
+
+const quiet = (snapshot: Snapshot): boolean =>
+  snapshot.call === null ||
+  (!isDriven(snapshot) &&
+    !snapshot.tasks.some(isOwed) &&
+    ![...snapshot.positions.values()].some(position => placedOf(position) === 'goes on'))
 
 export function createLedgerSweep<P>(ports: SweepPorts<P>): ToolLedgerSweep {
   type Removal = Outcome<'removed' | 'kept', ToolFailure>
@@ -106,6 +115,17 @@ export function createLedgerSweep<P>(ports: SweepPorts<P>): ToolLedgerSweep {
     return 'failure' in moved ? moved : succeed('kept')
   }
 
+  /** TL-69: a call ended for the program while its execution went on: its late end, or its loss, is done under that program. */
+  const runsOn = async ({ tenant }: Extract<LedgerDomain, { kind: 'call' }>, program: Snapshot) => {
+    for (const position of program.positions.values()) {
+      if (placedOf(position) !== 'ask the call') continue
+      const call = await ports.read({ kind: 'call', tenant, call: position.child })
+      if ('failure' in call) return call
+      if (isDriven(call.ok)) return succeed(true)
+    }
+    return succeed(false)
+  }
+
   const removeCall = async (
     entry: DueEntry & { domain: Extract<LedgerDomain, { kind: 'call' }> },
     now: ToolInstant,
@@ -115,9 +135,12 @@ export function createLedgerSweep<P>(ports: SweepPorts<P>): ToolLedgerSweep {
     if (!quiet(snapshot.ok)) return postpone(entry, now)
     if (snapshot.ok.call !== null) {
       const { tenant, call } = entry.domain
+      const running = await runsOn(entry.domain, snapshot.ok)
+      if ('failure' in running) return running
+      if (running.ok) return postpone(entry, now)
       const host = await ports.removal.hostRecords(tenant, call, snapshot.ok.call.request)
-      if ('failure' in host) return host
-      if (host.ok === 'held') return postpone(entry, now)
+      if ('failure' in host) ports.removal.untold?.(call, host.failure)
+      if ('failure' in host || host.ok === 'held') return postpone(entry, now)
     }
     const dropped = await ports.commit(entry.domain, snapshot.ok.revision, INITIAL_REVISION, [
       { kind: 'drop' },

@@ -371,16 +371,22 @@ it('Postpone: a blocked task that is not the clock note is a duty and keeps the 
   expect(s.asked).toEqual([])
 })
 
-it('Sweep: a host that cannot answer stops the sweep, and the domain and its entry stay', async () => {
+it('Postpone: a host that cannot tell of its records of a call is asked again later, and that is said', async () => {
   const { f, at } = await dueCall()
   const failure = { kind: 'unavailable' as const, dependency: 'host', diagnostic: 'down' }
+  const untold = vi.fn()
   const sweep = createToolSweep(f.harness.memory, f.bodies, 4, {
     graceMs: G,
     hostRecords: () => Promise.resolve({ failure }),
+    untold,
   })
-  expect(await sweep.sweep(f.access.tenant, instantAt(at), 10)).toEqual({ failure })
+  expect(ok(await sweep.sweep(f.access.tenant, instantAt(at), 10))).toEqual({
+    reclaimed: 0,
+    removed: 0,
+  })
+  expect(untold.mock.calls).toEqual([[f.access.call, failure]])
   expect((await f.records()).length).toBeGreaterThan(0)
-  expect(await due(f)).toEqual([`${CALL_DUE}@${String(at)}`])
+  expect(await due(f)).toEqual([`${CALL_DUE}@${String(at + G)}`])
 })
 
 it('Sweep: a domain the store cannot read stops the sweep', async () => {

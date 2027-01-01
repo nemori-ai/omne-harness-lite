@@ -1,7 +1,7 @@
 import type { ToolState } from '@omne-harness/tool-contract'
-import type { ToolTask } from '@omne-harness/tool-contract/provider'
+import type { ProgramPosition, ToolTask } from '@omne-harness/tool-contract/provider'
 import { describe, expect, it } from 'vitest'
-import { isOwed, needsNoExecution } from '../src/ledger-ending.ts'
+import { isOwed, needsNoExecution, placedOf } from '../src/ledger-ending.ts'
 
 const settled = {
   phase: 'settled',
@@ -77,4 +77,16 @@ describe('what a task keeps the record of a settled call for', () => {
   ])('goes, for blocked facts, by why they are: %s', (diagnostic, isStillOwed) => {
     expect(isOwed({ ...task('facts', 'blocked'), diagnostic })).toBe(isStillOwed)
   })
+})
+
+const unknown = (diagnostic: string) => ({ kind: 'unknown', diagnostic })
+it.each([
+  ['registered', undefined, 'goes on'],
+  ['handed', undefined, 'goes on'],
+  ['excluded', undefined, 'over'],
+  ['retained', { kind: 'occurred' }, 'over'],
+  ['retained', unknown('whatever'), 'over'],
+  ['retained', unknown('withdrawn-execution-still-running'), 'ask the call'],
+])('a position that is %s with the effect %j: %s', (state, effect, placed) => {
+  expect(placedOf({ state, effect } as unknown as ProgramPosition)).toBe(placed)
 })

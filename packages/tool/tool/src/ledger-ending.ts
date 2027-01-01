@@ -1,10 +1,11 @@
 import type {
   DurableEvidence,
+  Effect,
   QueuePosition,
   ToolState,
   ToolTerminal,
 } from '@omne-harness/tool-contract'
-import type { ToolTask } from '@omne-harness/tool-contract/provider'
+import type { ProgramPosition, ToolTask } from '@omne-harness/tool-contract/provider'
 import type { Snapshot } from './ledger-decider.ts'
 import type { ReleaseBasis, ResultRecord } from './ledger-store.ts'
 
@@ -54,6 +55,21 @@ const LEFT_BLOCKED: Readonly<Record<ToolTask['kind'], (diagnostic: string | null
   'resource-wait': () => 'duty',
   'fact-ack': () => 'duty',
 }
+
+/** What the effect of a call says that was ended for its caller while its execution went on. */
+export const STILL_RUNNING = 'withdrawn-execution-still-running'
+type Placed = 'goes on' | 'over' | 'ask the call'
+const PLACED: Readonly<Record<ProgramPosition['state'], (effect: Effect | undefined) => Placed>> = {
+  registered: () => 'goes on',
+  handed: () => 'goes on',
+  excluded: () => 'over',
+  retained: effect =>
+    effect?.kind === 'unknown' && effect.diagnostic === STILL_RUNNING ? 'ask the call' : 'over',
+}
+
+/** A call of a program works under the record of that program, and brings its end there: while it goes on, the record stays. */
+export const placedOf = (position: ProgramPosition): Placed =>
+  PLACED[position.state](position.state === 'retained' ? position.effect : undefined)
 
 export const isOwed = ({ kind, state, diagnostic }: ToolTask): boolean =>
   state === 'pending' || LEFT_BLOCKED[kind](diagnostic) === 'duty'
