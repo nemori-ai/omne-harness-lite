@@ -10,6 +10,7 @@ import type {
   FileSystemFacility,
   HandleGeneration,
   ObjectToken,
+  TextOfFile,
 } from '@omne-harness/execution-environment-contract'
 import type { SwapStep } from './content-swap/file-swap.ts'
 import type { HostFileDiagnostic } from './host-file-batch.ts'
@@ -62,6 +63,8 @@ export type HostFilesEngineOptions = Readonly<{
   diagnose?: ((diagnostic: HostFileDiagnostic) => void) | undefined
   onStep?: (step: SwapStep) => Promise<void>
   now?: () => number
+  /** Asked at each search, for what is there then. */
+  textOf?: (() => TextOfFile<unknown> | undefined) | undefined
 }>
 
 /** Where changes set aside what another program wrote, and how much and how long it is kept there. */
@@ -145,7 +148,7 @@ export function createHostFilesEngine(
   limits?: Partial<HostFilesLimits>,
 ): HostFilesEngine {
   const { scope, expectedRoot } = checkedScope(options)
-  const { stateDirectory, diagnose, onStep, now } = options
+  const { stateDirectory, diagnose, onStep, now, textOf } = options
   const platform = hostPlatform()
   const bounds = { scope, pathStyle: platform.pathStyle, objectOf: hostObjectToken }
   const filesOf = platform.files.engine({
@@ -158,6 +161,7 @@ export function createHostFilesEngine(
     diagnose,
     onStep,
     now,
+    textOf,
   })
   const sealed = new Set<string>()
 

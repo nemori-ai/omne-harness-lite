@@ -289,6 +289,11 @@
 - `FactBatch` · `records.d.ts`
 - `FactProgress` · `records.d.ts`
 - `FactReceipt` · `records.d.ts`
+- `FileCompareInput` · `file-comparer.d.ts`
+- `FileComparer` · `file-comparer.d.ts`
+- `FileComparers` · `file-comparer.d.ts`
+- `FileComparison` · `file-comparer.d.ts`
+- `FileDifference` · `file-comparer.d.ts`
 - `FreezeVerdict` · `dynamics.d.ts`
 - `IndependentToolScopeInput` · `author-context.d.ts`
 - `Mutation` · `identity.d.ts`
@@ -340,6 +345,7 @@
 - `SuspensionRecord` · `records.d.ts`
 - `TOOL_BRIEF_MAX` · `brief.d.ts`
 - `TOOL_ENTRY_SOURCES_POINT` · `entry-source.d.ts`
+- `TOOL_FILE_COMPARERS_POINT` · `file-comparer.d.ts`
 - `TOOL_IDENTITY_MAX_LENGTH` · `identity.d.ts`
 - `TOOL_REFERENCE_MAX_LENGTH` · `reference.d.ts`
 - `TaskResolution` · `records.d.ts`
@@ -555,6 +561,7 @@
 - `isToolSourceSuspension` · `entry-source.d.ts`
 - `judgeCommittedToolResult` · `result-policy.d.ts`
 - `judgeConsumerRef` · `judge-release.d.ts`
+- `judgeFileComparison` · `file-comparer.d.ts`
 - `judgeFixedToolRequest` · `judge-request.d.ts`
 - `judgeHandoff` · `judge-release.d.ts`
 - `judgeImplementationFacts` · `judge-definition.d.ts`
@@ -2862,6 +2869,62 @@ export interface ToolCommands<P, B extends ContentBlock> {
 }
 ```
 
+## 声明文件 `file-comparer.d.ts`
+
+```ts
+export declare const TOOL_FILE_COMPARERS_POINT = "tool.file-comparers";
+export type FileDifference = Readonly<{
+    at: string;
+    says: string;
+    mayBeMeant: boolean;
+}>;
+type Found = Readonly<{
+    changed: readonly string[];
+    followed: readonly string[];
+    notices: readonly string[];
+    unknown: readonly string[];
+}>;
+export type FileComparison = (Readonly<{
+    kind: 'within';
+}> & Found) | (Readonly<{
+    kind: 'beyond';
+    beyond: readonly FileDifference[];
+}> & Found) | Readonly<{
+    kind: 'same';
+}> | Readonly<{
+    kind: 'broken';
+    faults: readonly string[];
+}> | Readonly<{
+    kind: 'needs-base';
+    because: string;
+}> | Readonly<{
+    kind: 'new';
+    created?: string;
+}> | Readonly<{
+    kind: 'not-compared';
+    why: string;
+}>;
+export type FileCompareInput = Readonly<{
+    now: Uint8Array;
+    base?: Uint8Array;
+    isNew: boolean;
+    meant: readonly string[];
+    at: number;
+    signal: AbortSignal;
+}>;
+export type FileComparer = Readonly<{
+    extension: string;
+    maxBytes: number;
+    meant: string;
+    compare(input: FileCompareInput): Promise<FileComparison>;
+}>;
+export interface FileComparers {
+    borrow(extension: string): 'none' | 'absent' | Omit<FileComparer, 'extension'>;
+}
+export declare function judgeFileComparison(value: unknown): FileComparison | undefined;
+export {};
+```
+
 ## 声明文件 `file-touches.d.ts`
 
 ```ts
@@ -4063,6 +4126,7 @@ export {};
 ## 声明文件 `provider.d.ts`
 
 ```ts
+export { TOOL_FILE_COMPARERS_POINT, judgeFileComparison, type FileCompareInput, type FileComparer, type FileComparers, type FileComparison, type FileDifference, } from './file-comparer.ts';
 export type { ToolBodyWrites, ToolBodyWriteInput, ToolBodyWriteFailure, ToolBodyWriteReply, SealedToolBody, } from './body-writer.ts';
 export type { ToolBodyReader } from './body-reads.ts';
 export { OUTPUT_BODY_KEY } from './body-reads.ts';

@@ -92,6 +92,11 @@
       "source": "packages/media/SPEC.md"
     },
     {
+      "id": "office-files",
+      "label": "Office 文件",
+      "source": "packages/office-files/SPEC.md"
+    },
+    {
       "id": "file-view",
       "label": "文件画法",
       "source": "docs/domains/file-views/README.md"
@@ -1577,6 +1582,30 @@
       "domains": ["media"],
       "status": "candidate",
       "source": "packages/media/SPEC.md"
+    },
+    {
+      "id": "packages/office-files/office-files",
+      "paths": ["packages/office-files/office-files/src/**"],
+      "layer": "unknown",
+      "domains": ["office-files"],
+      "status": "candidate",
+      "source": "packages/office-files/SPEC.md"
+    },
+    {
+      "id": "packages/office-files/office-files-engine",
+      "paths": ["packages/office-files/office-files-engine/src/**"],
+      "layer": "assembly",
+      "domains": ["office-files"],
+      "status": "candidate",
+      "source": "packages/office-files/SPEC.md"
+    },
+    {
+      "id": "packages/office-files/office-files-plugin",
+      "paths": ["packages/office-files/office-files-plugin/src/**"],
+      "layer": "assembly",
+      "domains": ["office-files"],
+      "status": "candidate",
+      "source": "packages/office-files/SPEC.md"
     },
     {
       "id": "packages/media/media-protocol",
@@ -3642,6 +3671,31 @@
         "packages/canvas/canvas-tools"
       ],
       "source": "packages/canvas/SPEC.md"
+    },
+    {
+      "id": "DIR-OFFICE-FILES-PURE",
+      "from": ["packages/office-files/office-files"],
+      "to": [
+        "packages/office-files/office-files-engine",
+        "packages/office-files/office-files-plugin",
+        "packages/media/media-contract",
+        "packages/media/media-cordis-contract",
+        "packages/tool/tool-contract"
+      ],
+      "source": "packages/office-files/SPEC.md"
+    },
+    {
+      "id": "DIR-OFFICE-FILES-ENGINE",
+      "from": ["packages/office-files/office-files-engine"],
+      "to": [
+        "packages/office-files/office-files-plugin",
+        "packages/media/media",
+        "packages/media/media-cordis-contract",
+        "packages/media/media-adapters",
+        "packages/media/media-engine-pdf",
+        "packages/media/media-engine-transcribe"
+      ],
+      "source": "packages/office-files/SPEC.md"
     },
     {
       "id": "DIR-CANVAS-OUTWARD",

@@ -38,6 +38,7 @@ import {
 import type {
   AdmittedDirectory,
   CallAccess,
+  FileComparers,
   ToolMediaReader,
   ToolMediaSink,
   ToolMediaStore,
@@ -79,6 +80,7 @@ export type ToolEnvironmentValue = Readonly<{
   media: ToolMediaSink
   reader?: ToolMediaReader
   seen?: SeenFiles
+  comparers?: FileComparers
   /** A facility of the placement bound by its descriptor; an operation of one the placement lacks answers `unavailable`. */
   device<K extends FacilityKey>(
     descriptor: FacilityDescriptor<K>,
@@ -118,6 +120,7 @@ export type AuthorEnvironmentInput<P> = Readonly<{
   reader?: (media: ToolMediaSink) => ToolMediaReader
   observe?: Readonly<{ directories?: boolean; files?: boolean }>
   seenFiles?: Readonly<{ source: SeenFilesSource<P>; contents: SeenContents }>
+  comparers?: FileComparers
   directory?: ToolCallDirectory
   standing?: AdmittedDirectory['standing']
 }>
@@ -144,6 +147,7 @@ export function createAuthorEnvironment<P>(input: AuthorEnvironmentInput<P>): To
       : {}),
     media,
     ...(input.reader === undefined ? {} : { reader: input.reader(media) }),
+    ...(input.comparers === undefined ? {} : { comparers: input.comparers }),
     device: <K extends FacilityKey>(descriptor: FacilityDescriptor<K>) =>
       boundDevice(input, descriptor),
     program: boundProgram(input),

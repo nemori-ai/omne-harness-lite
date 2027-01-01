@@ -16966,6 +16966,13 @@ declare const hit: {
                                     readonly kind: 'string';
                                 };
                             };
+                            readonly readOut: {
+                                readonly rule: {
+                                    readonly kind: "boolean";
+                                };
+                                readonly optional: true;
+                                readonly since: 7;
+                            };
                         };
                     },
                     {
@@ -20428,6 +20435,7 @@ export declare const workspaceProtocol: {
                         readonly line: {
                             readonly excerpt: string;
                             readonly number: number;
+                            readonly readOut?: boolean;
                         } | null;
                         readonly path: string;
                     }[];

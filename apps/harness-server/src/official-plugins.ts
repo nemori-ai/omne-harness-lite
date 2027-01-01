@@ -27,6 +27,7 @@ export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
   'general-purpose': { config: {} },
   coding: { config: {} },
   'deep-research': { config: {} },
+  'office-files': { config: {} },
   work: { config: {} },
   goal: {
     config: {

@@ -86,12 +86,21 @@ export const OFFICIAL_VIEWS: readonly PlacedViews[] = [
   { keys: words('.mp4 .m4v .mov .webm type:video/*'), view: played('video', '视频') },
   { keys: words('.pdf type:application/pdf'), view: whole('pdf', 'PDF', PdfPreview) },
   {
-    keys: ['.docx', `${OFFICE}.wordprocessingml.document`],
+    keys: words(
+      `.docx .docm ${OFFICE}.wordprocessingml.document type:application/vnd.ms-word.document.macroenabled.12`,
+    ),
     view: whole('word', 'Word', OfficeView),
   },
-  { keys: ['.xlsx', `${OFFICE}.spreadsheetml.sheet`], view: whole('excel', 'Excel', OfficeView) },
   {
-    keys: ['.pptx', `${OFFICE}.presentationml.presentation`],
+    keys: words(
+      `.xlsx .xlsm ${OFFICE}.spreadsheetml.sheet type:application/vnd.ms-excel.sheet.macroenabled.12`,
+    ),
+    view: whole('excel', 'Excel', OfficeView),
+  },
+  {
+    keys: words(
+      `.pptx .pptm ${OFFICE}.presentationml.presentation type:application/vnd.ms-powerpoint.presentation.macroenabled.12`,
+    ),
     view: whole('powerpoint', 'PowerPoint', OfficeView),
   },
 ]

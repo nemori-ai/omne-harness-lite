@@ -92,7 +92,7 @@
       },
       "apps/harness-server/src/rows/agent-cards/provider.ts": {
         "count": 1,
-        "longest": 320
+        "longest": 218
       },
       "apps/harness-server/src/rows/governance/tenant-settings-permissions.ts": {
         "count": 1,

@@ -120,6 +120,25 @@ const cwd: Field = {
   description:
     'Directory for this call. Omit to use the configured directory or current terminal directory.',
 }
+const BASE: readonly Field[] = [
+  {
+    name: 'base',
+    kind: 'string',
+    description:
+      'The file this one was made from, by its path before the change, or "none" for a file that is new. Word, Excel and PowerPoint files are compared with it before they are handed over, and are not when something else changed too.',
+  },
+  {
+    name: 'base_ref',
+    kind: 'reference',
+    description: 'The same by its content reference, such as of an attachment, instead of base.',
+  },
+  {
+    name: 'meant',
+    kind: 'strings',
+    description:
+      'The places that were to change, written as open and find write them: "Sheet1!B2:D5", "Sheet1", "Heading › 第 2 段", "第 3 张 › 标题 1". Omit when none was.',
+  },
+]
 function withHelp(commands: readonly Command[]): readonly Command[] {
   return [
     ...commands,
@@ -170,7 +189,7 @@ export const filesCommands: readonly Command[] = withHelp([
     name: 'open',
     readOnly: true,
     summary:
-      'Open an image, audio or PDF to perceive, or a video (omit start_seconds/end_seconds for duration, size and audio; pass both to perceive that interval).',
+      'Open an image, audio, PDF, Word, Excel or PowerPoint file to perceive, or a video (omit start_seconds/end_seconds for duration, size and audio; pass both to perceive that interval).',
     program: CLOSED,
     fields: [
       { ...path, required: false },
@@ -200,7 +219,7 @@ export const filesCommands: readonly Command[] = withHelp([
     summary:
       'Read an existing file by path, store an immutable version in one step, open its preview in this session, and return its #omne-file/... link.',
     program: CLOSED,
-    fields: [path],
+    fields: [path, ...BASE],
   },
   {
     name: 'publish',
@@ -208,7 +227,7 @@ export const filesCommands: readonly Command[] = withHelp([
     summary:
       'Read an existing file by path, store an immutable downloadable version in one step, and return its #omne-file/... link.',
     program: CLOSED,
-    fields: [path],
+    fields: [path, ...BASE],
   },
   {
     name: 'write',
@@ -337,7 +356,8 @@ export const filesCommands: readonly Command[] = withHelp([
         kind: 'string',
         choices: ['name', 'content', 'regex'],
         default: 'name',
-        description: 'name finds entries; content and regex find lines, with their numbers.',
+        description:
+          'name finds entries; content and regex find lines, with their numbers, or in a Word, Excel or PowerPoint file with their places.',
       },
       recursive,
       { name: 'ignore_case', kind: 'boolean', description: 'Omit for false.' },
