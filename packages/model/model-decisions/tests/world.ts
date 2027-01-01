@@ -10,7 +10,12 @@ import {
   type Settlement,
 } from '@omne-harness/model-contract'
 import type { ModelDecisionPreparation } from '@omne-harness/model-contract/provider'
-import { createDecisionCalls, decisionConsumer, type Deciding } from '../src/index.ts'
+import {
+  createDecisionCalls,
+  decisionConsumer,
+  type Deciding,
+  type DecisionPolicy,
+} from '../src/index.ts'
 
 const organization = organizationCodec.parse('org_c0nf0rmance000000000000000')
 const account = accountCodec.parse('acc_c0nf0rmance000000000000000')
@@ -72,7 +77,7 @@ const callOf = (reference: unknown): string => {
 }
 
 /** A Model that keeps calls by their id and settles them as a test tells it to. */
-export function world() {
+export function world(more: Partial<DecisionPolicy> = {}) {
   const calls = new Map<string, Call>()
   const log: string[] = []
   const reads: string[] = []
@@ -188,7 +193,7 @@ export function world() {
   const decisions = createDecisionCalls<unknown>(CONSUMER, {
     model: () => (state.modelAway ? undefined : model),
     preparation: () => (state.preparationAway ? undefined : preparation),
-    policy: { pollMs: 10, deadlineMs: 100 },
+    policy: { pollMs: 10, deadlineMs: 100, ...more },
     now: () => state.time,
     wait: async ms => void (state.time += ms),
   })

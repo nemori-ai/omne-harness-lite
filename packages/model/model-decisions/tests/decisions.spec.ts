@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ModelCallId, ResultVersion } from '@omne-harness/model-contract'
 import { decisionCompletion, decisionConsumer, verifyDecisionHandoff } from '../src/index.ts'
 import { ANSWERS, ask, CONSUMER, PRINCIPAL, sealed, world } from './world.ts'
@@ -109,6 +109,19 @@ describe('one decision call', () => {
     expect(w.only().cancelled).toBe(true)
     expect(w.state.time).toBe(100)
     expect(w.log).not.toContain('beginRead')
+  })
+
+  it('let go past its deadline is taken off Model once it settles, where nobody will ask again', async () => {
+    const w = world({ releaseMs: 200 })
+    w.state.next.looks = 15
+    expect(await w.decisions.decide(ask())).toBeNull()
+    await vi.waitFor(() => expect(w.only().acknowledged).toHaveLength(1))
+    expect(w.only().cancelled).toBe(true)
+    const stuck = world({ releaseMs: 200 })
+    stuck.state.next.looks = null
+    expect(await stuck.decisions.decide(ask())).toBeNull()
+    await vi.waitFor(() => expect(stuck.state.time).toBe(300))
+    expect(stuck.only().acknowledged).toEqual([])
   })
 
   it('that Model has no room for yet is offered again, a look at a time, until it is taken', async () => {

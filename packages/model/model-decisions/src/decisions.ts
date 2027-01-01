@@ -21,7 +21,6 @@ import type { ModelDecisionPreparation } from '@omne-harness/model-contract/prov
 const PAGES = 64
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex')
 
-/** Who makes the calls. `key` goes into the ids of its calls, `purpose` into what is accounted for them. */
 export type DecisionConsumer = Readonly<{
   owner: string
   key: string
@@ -47,6 +46,8 @@ export function decisionConsumer(
 export type DecisionPolicy = Readonly<{
   pollMs: number
   deadlineMs: number
+  /** How long a call past its deadline is still looked at, to take its result off Model. Absent: it is left to be found by asking again. */
+  releaseMs?: number
 }>
 
 export type DecisionPorts<P> = Readonly<{
@@ -68,7 +69,6 @@ function value<T>(decoded: { ok: T } | { failure: unknown }): T {
   return decoded.ok
 }
 
-/** The identities of one decision call, derived from what it is asked for. */
 function identitiesOf<P>({ owner, key: name, purpose }: DecisionConsumer, input: Deciding<P>) {
   const { tenant, work, position } = input
   const encoded = tenantCodec.encode(tenant)
@@ -81,7 +81,6 @@ function identitiesOf<P>({ owner, key: name, purpose }: DecisionConsumer, input:
   return { call, operation, consumer, reference }
 }
 
-/** The proof that a settled decision was taken in: it names the call and the version of its result. */
 export function decisionCompletion(
   { owner }: Pick<DecisionConsumer, 'owner'>,
   call: ModelCallId,
@@ -97,7 +96,6 @@ type Handoff = Readonly<{
   evidence: Readonly<{ kind: string; completion?: DurableEvidence }>
 }>
 
-/** Whether an acknowledgement of a decision call of this consumer carries the proof given for it here. */
 export function verifyDecisionHandoff(
   from: Pick<DecisionConsumer, 'owner'>,
   given: Handoff,
@@ -151,12 +149,7 @@ export function createDecisionCalls<P>(
       if (known.ok.kind !== 'not-accepted' && known.ok.state.phase === 'settled')
         return known.ok.state.settlement
       if (ports.now() >= until) {
-        if (offered === 'taken')
-          await model.calls.cancel({
-            ...access,
-            call: ids.call,
-            operation: ids.operation('cancel'),
-          })
+        if (offered === 'taken') await letGo(model, access, ids)
         return null
       }
       await ports.wait(ports.policy.pollMs)
@@ -208,6 +201,24 @@ export function createDecisionCalls<P>(
       },
     })
     return parts === null ? null : decisionAnswersOf(parts)
+  }
+
+  async function letGo(model: Model, access: Access<P>, ids: Ids) {
+    await model.calls.cancel({ ...access, call: ids.call, operation: ids.operation('cancel') })
+    const { releaseMs, pollMs } = ports.policy
+    if (releaseMs !== undefined)
+      void release(model, access, ids, ports.now() + releaseMs, pollMs).catch(() => undefined)
+  }
+
+  async function release(model: Model, access: Access<P>, ids: Ids, until: number, pollMs: number) {
+    while (ports.now() < until) {
+      await ports.wait(pollMs)
+      const known = await model.calls.inspect({ ...access, reference: ids.reference })
+      if ('failure' in known || known.ok.kind === 'not-accepted') return
+      if (known.ok.state.phase !== 'settled') continue
+      await answersOf(model, access, ids, known.ok.state.settlement)
+      return
+    }
   }
 
   return {

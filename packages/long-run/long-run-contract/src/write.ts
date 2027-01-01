@@ -266,7 +266,6 @@ function metBefore(standing: Standing): Evidence | null {
   return standing.kind === 'waits' ? standing.met : null
 }
 
-/** An ask that waits no more: as met as it was before, unless something came back with it. */
 function back(ask: Ask, why: string | null): Ask {
   const met = metBefore(ask.standing)
   if (met !== null && why === null) return { ...ask, standing: { kind: 'met', evidence: met } }

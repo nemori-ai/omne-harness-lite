@@ -11,6 +11,7 @@ export const longRunConfigSchema = z.strictObject({
       line: z.number().positive().max(1).default(0.17),
       deadlineMs: z.number().int().positive().default(6000),
       pollMs: z.number().int().positive().default(50),
+      releaseMs: z.number().int().positive().default(60_000),
     })
     .prefault({}),
 })
