@@ -205,7 +205,7 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - 扫描 `packages/*/*/src/` 与 `apps/harness-server/src/`：时间源由服务端的装配建，别的应用（桌面的主进程与页面、命令行、浏览器的宿主程序）没有。界面模块 `packages/*/*-ui` 与 `packages/frontend` 跑在页面里，同样没有，不扫。系统时间源自己、测试路径与 `src/testing` 入口也不扫。
 - 报出：把宿主的 `setTimeout`、`setInterval` 当值用，就地调用与交给别处都算，含 `globalThis` 等全局对象的成员、从它解构出来的、从 `node:timers` 与 `node:timers/promises` 导入后改的名字；以及 `AbortSignal.timeout`。名字按作用域认：某个函数自己的同名形参只在那个函数里算它自己的。
 - 已有的逐份记在 `src/rules/no-host-timer.baseline.ts`，写路径与处数，只减不增，只有跑在拿不到时间源的地方的（自己起的子进程或 Worker、客户端）可以加：多出一处报在那一处上，少了要收紧名单，一处不剩或文件不在了要删掉那一条。被查的树里没有系统时间源时，不核名单里有没有多余的条目。
-- 不覆盖：`setImmediate` 与动画帧，它们不按时长等；字符串里的源码；经参数、别的模块、`require` 或动态导入转手的定时器；`switch` 分支里声明的同名变量；名单里的哪些拿不到时间源、哪些可以改走时间源，由评审判。
+- 不覆盖：`setImmediate` 与动画帧，它们不按时长等；`node:timers/promises` 的 `scheduler.wait`；字符串里的源码；经参数、别的模块、`require` 或动态导入转手的定时器；绕远路取到的（`globalThis.window`、字符串键、赋值式解构）；`switch` 分支里声明的、内层块里用 `var` 声明的同名变量；名单里的哪些拿不到时间源、哪些可以改走时间源，由评审判。
 
 ### 占用上限的登记
 

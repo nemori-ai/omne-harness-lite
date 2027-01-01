@@ -92,7 +92,7 @@ export function hostTimers(syntax: ts.SourceFile): readonly number[] {
 
 const INSTEAD =
   '改用装配交来的 TimeSource（@omne-harness/time-source）：过多久用 after 或 sleep，到几点用 at 或 waitUntil，周期用 every，到点中止的信号用 after 中止自己的 AbortController；' +
-  '服务端的行从入口的时间源取，领域实现从自己的时钟端口取。' +
+  '服务端的行从入口的时间源取，领域实现由装配把时间源交进来，已有带等待的时钟端口就用它。' +
   `只有拿不到时间源的才进名单：跑在自己起的子进程或 Worker 里的、跑在客户端的；在 ${BASELINE} 写上路径与处数，PR 里说明是哪一种`
 
 export function createNoHostTimer(known: Readonly<Record<string, number>>): Rule {
