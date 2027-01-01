@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   historyOf,
   onReleaseTree,
+  onReleaseTreeRuns,
   pollUntil,
   toolCallsByRequest,
   toolLedger,
@@ -12,7 +13,12 @@ import {
   type ReleaseTreeOptions,
 } from '../../support/release-tree.ts'
 import { outcomeCame, lastResult, toolsCall } from '../../support/tools-flow.ts'
-import { answerCard, pendingCard, setShell } from '../authorization/release-flow-support.ts'
+import {
+  answerCard,
+  endedRuns,
+  pendingCard,
+  setShell,
+} from '../authorization/release-flow-support.ts'
 import { reaching } from './reaching.ts'
 
 const LIMIT = { timeout: 300_000 }
@@ -139,6 +145,36 @@ describe('what its commands need to be released', () => {
     },
   )
 })
+
+it(
+  'a restart ends a program whose card was waiting: the card is taken back and the turn goes on, long before the recovery scan comes round',
+  LIMIT,
+  async () => {
+    let session = ''
+    const options = calling(`${TRY}return await run('echo never')`, {
+      permission: 'auto_permission',
+    })
+    const exitCodes = await onReleaseTreeRuns(options, [
+      async tree => {
+        session = await begin(tree)
+        await pendingCard(tree, session, 'the command')
+      },
+      async tree => {
+        const from = Date.now()
+        await pollUntil(
+          'the card to go',
+          () => tree.cards({ sessionRef: session, states: ['pending'] }),
+          cards => cards.length === 0,
+        )
+        await endedRuns(tree, session, 1)
+        // The scan comes round every 30 seconds.
+        expect(Date.now() - from).toBeLessThan(20_000)
+        expect(shells(tree)).toEqual([])
+      },
+    ])
+    expect(exitCodes).toEqual([0, 0])
+  },
+)
 
 describe('once the Tools call that started it waits no more', () => {
   const ENDED =

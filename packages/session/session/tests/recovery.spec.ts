@@ -442,6 +442,49 @@ describe('what a step of the recovery leaves when it fails', () => {
       },
     )
 
+    it.each(['inspect', 'detach', 'resume'] as const)(
+      '%s: a check that got no answer is made again after 1 and 5 seconds, then the scan asks',
+      async step => {
+        const { h } = await acceptedRun()
+        const asked = refusing[step](h, handedOver(h))
+        const elapse = async (milliseconds: number) => {
+          h.clock.controls.advance(milliseconds)
+          await settle()
+        }
+        await scan(h)
+        await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1))
+        await settle()
+        await elapse(999)
+        expect(asked).toHaveBeenCalledTimes(1)
+        await elapse(1)
+        await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(2))
+        await settle()
+        await elapse(4999)
+        expect(asked).toHaveBeenCalledTimes(2)
+        await elapse(1)
+        await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(3))
+        await settle()
+        await elapse(60_000)
+        expect(asked).toHaveBeenCalledTimes(3)
+      },
+    )
+
+    it('an Agent that comes up within a second has the Run back within that second, with no new attempt', async () => {
+      const { h, run } = await acceptedRun()
+      const agent = handedOver(h)
+      agent.resume.mockImplementationOnce(async () => passing)
+      await scan(h)
+      await vi.waitFor(() => expect(agent.resume).toHaveBeenCalledTimes(1))
+      await settle()
+      h.clock.controls.advance(1000)
+      await vi.waitFor(() => expect(agent.resume).toHaveBeenCalledTimes(2))
+      await settle()
+      h.clock.controls.advance(60_000)
+      await settle()
+      expect(agent.resume).toHaveBeenCalledTimes(2)
+      expect(ordinalOf(await activeRun(h))).toBe(ordinalOf(run) + 1)
+    })
+
     it('an answer in between starts the count again', async () => {
       const { h } = await acceptedRun(patience)
       const agent = handedOver(h)

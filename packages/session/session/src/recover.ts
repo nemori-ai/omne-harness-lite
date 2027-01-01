@@ -231,17 +231,16 @@ export function createRecovery<P>(
     return 'failure' in closed ? left(ref, 'close', null, closed.failure) : null
   }
 
-  const checked = (ask: (ref: SessionRef) => Promise<NoAnswer | null>) =>
-    absorbing(lifecycle, scheduling, async ref => unanswered(ref, await ask(ref)))
   return {
-    trigger: checked(check),
-    close: checked(closeOut),
+    trigger: askedAgain(lifecycle, scheduling, input.policy, async ref =>
+      unanswered(ref, await check(ref)),
+    ),
+    close: absorbing(lifecycle, scheduling, async ref => void unanswered(ref, await closeOut(ref))),
     holding: holdingOf(held),
     join: async (ref, port, joining) => (await resume(ref, port, joining)) === 'joined',
   }
 }
 
-/** Holds a session for the length of a piece of work: its recovery is not asked meanwhile. */
 function holdingOf(held: Map<string, number>): Recovery['holding'] {
   return async (ref, work) => {
     const key = sessionKey(ref)
@@ -254,6 +253,24 @@ function holdingOf(held: Map<string, number>): Recovery['holding'] {
       else held.set(key, left)
     }
   }
+}
+
+/** The Agent may come up after the first check: the first ones in a row with no answer are made again before the scan comes round. */
+function askedAgain<P>(
+  lifecycle: Lifecycle,
+  scheduling: Scheduling<P>,
+  { recoveryScan: { periodMs, startupRetryDelaysMs } }: SchedulingPolicy,
+  unansweredInRow: (ref: SessionRef) => Promise<number>,
+): (ref: SessionRef) => void {
+  const sooner = startupRetryDelaysMs.filter(delay => delay < periodMs)
+  const trigger = absorbing(lifecycle, scheduling, async ref => {
+    const delay = sooner[(await unansweredInRow(ref)) - 1]
+    if (delay === undefined) return
+    lifecycle.spawn(async () => {
+      if ((await scheduling.wait(delay)) === 'elapsed') trigger(ref)
+    })
+  })
+  return trigger
 }
 
 function absorbing<P>(
