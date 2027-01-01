@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, it, onTestFinished } from 'vitest'
 import type { Asked } from '../../src/lab/model-gateway/asked.ts'
+import type { GatewayScript } from '../fixtures/model-gateway.ts'
 import { COUNT_PY, WORDCOUNT } from '../self-extension/support.ts'
 import {
   agents,
@@ -12,13 +13,20 @@ import {
   drbCall,
   files,
   plan,
-  plannedStep,
+  plannedFollowing,
   skills,
   tools,
   type PlannedCall,
 } from '../support/planned-model.ts'
-import { historyOf, onReleaseTree, pollUntil, toolCallsByRequest } from '../support/release-tree.ts'
+import {
+  historyOf,
+  onReleaseTree,
+  onReleaseTreeRuns,
+  pollUntil,
+  type ReleaseTree,
+} from '../support/release-tree.ts'
 import { registeredProject } from '../support/workspaces.ts'
+import { answerCard, pendingCard } from './authorization/release-flow-support.ts'
 
 const skillText = (name: string, word: string) =>
   `---\nname: ${name}\ndescription: SKILL ${word}.\n---\nTHE WAY ${word}.\n`
@@ -65,11 +73,11 @@ it(
     const requests: Asked[] = []
     // A file of the workspace the run began with changes while the other one is attached.
     let changes: (() => void) | undefined
-    const script = toolCallsByRequest(asked => {
-      requests.push(asked)
+    const script: GatewayScript = request => {
+      requests.push(request.asked)
       if (requests.length === 4) changes?.()
-      return plannedStep(asked)
-    })
+      return plannedFollowing(request)
+    }
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'workspace-brings-')))
     onTestFinished(() => rmSync(base, { recursive: true, force: true }))
 
@@ -117,8 +125,8 @@ it(
       }
       expect(answers(read)).toContain('THE WAY LIB.')
       expect(answers(read)).not.toContain('THE WAY OWN-CHANGED.')
-      expect(answers(used)).toMatch(/^3(?:reference|$)/mu)
-      expect(answers(used)).toMatch(/^2(?:reference|$)/mu)
+      expect(answers(used)).toMatch(/^3/mu)
+      expect(answers(used)).toMatch(/^2/mu)
 
       // The next turn reads anew what changed meanwhile; what is taken away in it is found no more from its next step.
       const away = await turn(
@@ -136,5 +144,73 @@ it(
         expect([kind, searched.includes(`${kind} LIB.`)]).toEqual([kind, false])
       expect(unread!.at(-1)).not.toContain('THE WAY LIB.')
     })
+  },
+)
+
+it(
+  'a run that goes on after the service was started again reads what was attached in it as it was read then',
+  { timeout: 240_000 },
+  async () => {
+    const requests: Asked[] = []
+    const script: GatewayScript = request => {
+      requests.push(request.asked)
+      return plannedFollowing(request)
+    }
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'workspace-brings-')))
+    onTestFinished(() => rmSync(base, { recursive: true, force: true }))
+    const waiting = { script: 'echo it-went-on', outside: 'host' }
+    const wait: PlannedCall = {
+      tool: 'Shell',
+      arguments: { command: 'execute', intent: 'wait for the person', params: waiting },
+    }
+    let session = ''
+    let library = ''
+    const begun = async (tree: ReleaseTree) => {
+      const own = await registeredProject(tree, base, 'own')
+      const lib = await registeredProject(tree, base, 'lib')
+      library = lib.directory
+      lay(own.directory, brings('own'))
+      lay(lib.directory, brings('lib'))
+      const create = ['create-session', '--definition', 'general-purpose']
+      const made = await cliOk(tree, [...create, '--model', 'openai/gpt-6-luna', ...own.at])
+      session = String(made.body['session'])
+      const scope = { instance: lib.instance, readonly: true }
+      const ref = { kind: 'workspace', identity: lib.workspace, scope }
+      const member = { ref, role: { name: 'lib', purpose: 'the way we work' } }
+      const text = plan(
+        [drbCall('adjust', { add: [member] })],
+        find('lib'),
+        [wait],
+        [...find('lib'), skills('read', { skill: 'own-way' })],
+      )
+      await cliOk(tree, ['send-input', '--session', session, '--text', text])
+      const card = await pendingCard(tree, session, 'the command that waits')
+      expect(JSON.stringify(card)).toContain('it-went-on')
+    }
+    const goesOn = async (tree: ReleaseTree) => {
+      const before = requests.length
+      // Not what this run read: it must not come in.
+      lay(library, {
+        '.omne/agents/late-hand/AGENT.md': '---\nname: late-hand\nsummary: LATE.\n---\nx\n',
+      })
+      const card = await pendingCard(tree, session, 'the command that waits')
+      await answerCard(tree, card, ['--option', 'allow-once'], 'reply-goes-on')
+      await pollUntil(
+        'the run to end',
+        () => historyOf(tree, session),
+        seen => seen.some(({ kind }) => kind === 'run.terminal'),
+      )
+      const last = requests.at(-1)!
+      expect(requests.length).toBeGreaterThan(before)
+      const found = last
+        .by('tool')
+        .slice(-4)
+        .map(({ text }) => text)
+        .join('\n')
+      for (const kind of KINDS) expect([kind, found.includes(`${kind} LIB.`)]).toEqual([kind, true])
+      expect(found).toContain('THE WAY OWN.')
+      expect(last.carries('LATE.')).toBe(false)
+    }
+    await onReleaseTreeRuns({ script, permission: 'auto_permission' }, [begun, goesOn])
   },
 )

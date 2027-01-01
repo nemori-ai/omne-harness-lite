@@ -118,11 +118,7 @@ export const skillsRow = defineRow({
     ctx.inject([sessionContextBlocksKey], child => {
       child[sessionContextBlocksKey].register(
         WORKSPACE_SKILLS_BLOCK,
-        broughtBlockOf(
-          child,
-          BROUGHT_SKILLS,
-          broughtSkillsOf(host, BROUGHT_SKILLS.bounds.things),
-        ),
+        broughtBlockOf(child, BROUGHT_SKILLS, broughtSkillsOf(host, BROUGHT_SKILLS.bounds.things)),
       )
     })
     ctx.on('dynamis-cordis/changed', () => void host.warm())

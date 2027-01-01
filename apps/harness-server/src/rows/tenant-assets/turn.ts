@@ -17,7 +17,6 @@ export type SelectedNow =
   | Readonly<{ kind: 'workspace'; workspace: WorkspaceId; instance: InstanceId }>
   | Readonly<{ kind: 'drb'; drb: string; revision: string }>
 
-/** What a layer is read by: the run, under which each workspace is read once, and what is selected in it now. */
 export type TurnScope = Readonly<{ key: string; selected: SelectedNow }>
 export type Turn = TurnScope & Readonly<{ access: Access<unknown> }>
 
@@ -55,7 +54,6 @@ export function turnKeyOf(snapshot: Stood, last = false): string | null {
   return last && run.kind === 'terminal' ? run.terminal.run : null
 }
 
-/** What the calls of a session read its layer by now; null while it is in no turn, or never had a selected resource. */
 export function turnScopeOf(snapshot: Stood & Selecting, last = false): TurnScope | null {
   const key = turnKeyOf(snapshot, last)
   return key === null ? null : { key, selected: selectedNow(snapshot) }
@@ -82,7 +80,6 @@ export async function turnOfSession(
   }
 }
 
-/** The turn an access works in; null when it works for no session or has no turn, undefined when its session cannot be read. */
 export async function turnOfAccess(
   ctx: Context,
   access: Access<unknown>,

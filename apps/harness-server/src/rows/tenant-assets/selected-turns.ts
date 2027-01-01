@@ -18,7 +18,6 @@ export type SelectedMember =
     }>
   | Readonly<{ kind: 'asset'; key: string; asset: string }>
 
-/** What one turn of a session that selected a DRB adopted as its selected-resource layer. */
 export type SelectedTurn =
   | Readonly<{
       state: 'adopted'
@@ -39,7 +38,6 @@ export const readKey = (
   { key, read }: Extract<SelectedMember, { kind: 'workspace' }>,
 ) => read ?? memberKey(run, key)
 
-/** A workspace that is selected alone, as a DRB would give it. */
 export const memberFor = (workspace: string, instance: string): string =>
   `workspace:${workspace}:${instance}`
 
@@ -62,7 +60,6 @@ function memberOf({ key, source }: LayerSource): SelectedMember | undefined {
   return { kind: 'workspace', key, workspace: workspace.value, instance: instance as InstanceId }
 }
 
-/** The sources as members, in their order; a string says which one is not known. */
 export function membersOf(layer: readonly LayerSource[]): readonly SelectedMember[] | string {
   const members: SelectedMember[] = []
   for (const each of layer) {

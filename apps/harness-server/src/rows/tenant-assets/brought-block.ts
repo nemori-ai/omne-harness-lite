@@ -19,7 +19,6 @@ import {
 import { memberFor } from './selected-turns.ts'
 import { hasSelected, turnOfSession, type TurnScope } from './turn.ts'
 
-/** `asset`: where the thing lies, which says of which workspace it is. */
 export type BroughtAsset = Readonly<{ name: string; for?: string; asset: string }>
 /** The first ones in the order of the layer, and how many there are beyond them. */
 export type Brought = Readonly<{ things: readonly BroughtAsset[]; beyond: number }>
@@ -53,16 +52,14 @@ function thingsOf(
   things: readonly BroughtAsset[],
   instances: readonly StepInstance[],
 ): readonly BroughtThing[] {
-  const names = new Map(
-    instances.map(({ workspace, instance, name }) => [memberFor(workspace, instance), name]),
-  )
+  const isAlone = instances.every(({ instance }) => instance === instances[0]?.instance)
   return things.map(({ asset, ...thing }) => {
-    const from = names.size > 1 ? names.get(workspaceMemberOf(asset) ?? '') : undefined
-    return from === undefined ? thing : { ...thing, from }
+    const member = workspaceMemberOf(asset)
+    const at = instances.find(each => memberFor(each.workspace, each.instance) === member)
+    return isAlone || at === undefined ? thing : { ...thing, from: at.name }
   })
 }
 
-/** Tells one state of a session's selection from another: the run, and what is selected in it. */
 function stateOf({ key, selected }: TurnScope): string {
   switch (selected.kind) {
     case 'none':
@@ -74,7 +71,6 @@ function stateOf({ key, selected }: TurnScope): string {
   }
 }
 
-/** More sessions than work at one time. */
 const SESSIONS_KEPT = 512
 
 /** The things of one kind the selected resource brings, as the session stands now: what is attached in the middle of a run comes with the next step. Worked out once for each such state, for a step asks several times. */

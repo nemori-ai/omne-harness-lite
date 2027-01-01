@@ -115,9 +115,7 @@ async function standingOfTurn(
   turn: Turn,
 ): Promise<HeldToolStanding> {
   const layers = await toolLayersOf(ctx, { tenant, turn })
-  return layers === undefined
-    ? { kind: 'unavailable' }
-    : toolStandingIn(ctx, tenant, name, layers)
+  return layers === undefined ? { kind: 'unavailable' } : toolStandingIn(ctx, tenant, name, layers)
 }
 
 /** The versions of the same tool, from the same place, that are loaded and are not the one in force now. */

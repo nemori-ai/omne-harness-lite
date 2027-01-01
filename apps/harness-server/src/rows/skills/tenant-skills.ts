@@ -16,7 +16,6 @@ import {
 } from '@omne-harness/skill'
 import {
   skillBodyContract,
-  type CatalogEntry,
   type SkillAccess,
   type SkillCatalog,
 } from '@omne-harness/skill-contract'

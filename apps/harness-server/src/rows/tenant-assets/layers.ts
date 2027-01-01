@@ -59,7 +59,6 @@ const ABSENT_SOURCES: Pick<WorkspaceSources<unknown>, 'adopted' | 'open'> = {
   open: async () => ABSENT,
 }
 
-/** The scope a call is made in, out of a port that does not know what one is; null for a call made in no turn. */
 export const turnScopeIn = (scope: unknown): TurnScope | null => (scope ?? null) as TurnScope | null
 
 export const inWorkspace = (ref: string): boolean => ref.startsWith('workspace/')
@@ -162,7 +161,6 @@ type Reading = Readonly<{
   workspace: WorkspaceLayerPorts
   sources: Pick<WorkspaceSources<unknown>, 'adopted'>
   access: Access<unknown>
-  /** The run the layer is read in. */
   key: string
 }>
 
@@ -212,7 +210,6 @@ async function drbTurnOf(
   return turnOfAnswer(reading, adopted, true)
 }
 
-/** The one workspace selected now: as the run read it when it began, or read now when it came later. */
 async function oneTurnOf(
   { workspace, sources, access, key }: Reading,
   { workspace: selected, instance }: Extract<SelectedNow, { kind: 'workspace' }>,
@@ -253,7 +250,6 @@ export function workspaceLayer(
   const asker = tenantText(access.tenant)
   const contractOf = (category: string) => workspace.contractOf(category, asker)
   let asked: Promise<Chosen> | undefined
-  // A layer is made for one reading: what is selected is looked up once for all it reads.
   const chosen = () =>
     (asked ??= chosenOf({ workspace, sources, access, key }, selected).catch(cause =>
       unreadable(`the selected resource threw: ${String(cause)}`),
@@ -261,7 +257,6 @@ export function workspaceLayer(
   return selectedLayer({ sources, access, key, contractOf, held, chosen })
 }
 
-/** A turn's layers: the tenant's, and the selected resource's as the turn adopted it. No turn: the tenant's. */
 export function turnLayers(
   tenant: AssetLayers,
   workspace: WorkspaceLayerPorts,

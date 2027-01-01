@@ -37,9 +37,10 @@ const broughtToolsOf =
     const sources = layers.sources.filter(({ layer }) => layer === 'workspace')
     const listed = await entriesOf({ sources }, TOOL_CATEGORY)
     if (listed === undefined) return fail('unknown')
-    const official = new Set(release.manifest.entries.map(({ asset }) => asset.name))
+    const isOfficial = (name: string) =>
+      release.manifest.entries.some(({ asset }) => asset.name === name)
     const names = [...new Set(listed.map(({ capability }) => capability.name))].filter(
-      name => !official.has(name),
+      name => !isOfficial(name),
     )
     const things: BroughtAsset[] = []
     for (const name of names.slice(0, most)) {
@@ -49,7 +50,11 @@ const broughtToolsOf =
       const { asset } = standing.candidate
       const body = await layers.body(standing.candidate)
       const read = body === undefined ? undefined : scriptConstructionOf(body)
-      things.push({ name, asset, ...(read !== undefined && 'ok' in read ? { for: read.ok.summary } : {}) })
+      things.push({
+        name,
+        asset,
+        ...(read !== undefined && 'ok' in read ? { for: read.ok.summary } : {}),
+      })
     }
     return succeed({ things, beyond: Math.max(0, names.length - most) })
   }

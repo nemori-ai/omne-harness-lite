@@ -15,8 +15,7 @@ export type BroughtTold<K extends string> = Readonly<
 const cut = (text: string, most: number): string =>
   text.length <= most ? text : `${text.slice(0, most - 1)}…`
 
-const weighs = (told: unknown): number =>
-  new TextEncoder().encode(JSON.stringify(told)).byteLength
+const weighs = (told: unknown): number => new TextEncoder().encode(JSON.stringify(told)).byteLength
 
 /** What an agent is told of the things of one kind the attached workspaces bring, in the order given; null when they bring none. `beyond`: how many there are after these. Those left out are counted. */
 export function broughtTold<K extends string>(
