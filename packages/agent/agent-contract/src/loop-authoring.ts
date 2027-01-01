@@ -159,9 +159,10 @@ export function loopGraphBrief(
   const entries = Object.entries(catalog)
   const top = entries.filter(([, entry]) => entry.where === 'top').map(([kind]) => kind)
   const topNote = top.length === 0 ? '' : ` Top-level only: ${top.join(', ')}.`
+  const lead = rarer.size === 0 ? 'The kinds of node, their fields and their outcomes follow. ' : ''
   return [
     RULES,
-    `The kinds of node, their fields and their outcomes follow. Each line is kind (fields) — role -> outcomes (? optional, literal raw JSON).${topNote} Details & answer shape: help with category ${category}/<kind>.`,
+    `${lead}Each line is kind (fields) — role -> outcomes (? optional, literal raw JSON).${topNote} Details & answer shape: help with category ${category}/<kind>.`,
     ...entries
       .filter(([kind]) => !rarer.has(kind))
       .map(
