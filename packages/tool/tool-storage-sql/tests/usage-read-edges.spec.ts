@@ -88,6 +88,18 @@ describe('the usage read of the SQL ledger, before and after the worker (C18)', 
     expect(await r.read(query({ limit: 3 }))).toMatchObject({ kind: 'page', more: false })
   })
 
+  it('asks for the row of one call by the call alone, and says when it cannot be read', async () => {
+    const asked = { tenant: TENANT_A, call: call('c') }
+    const r = over(() =>
+      Promise.resolve({ kind: 'read', output: { undated: 0, facts: [row('c')] } }),
+    )
+    expect(await r.read(asked)).toMatchObject({ kind: 'page', facts: [{ call: 'c' }], more: false })
+    expect(r.sent).toEqual([{ tenant: textOf(TENANT_A), call: 'c' }])
+    expect(await over(() => Promise.resolve({ kind: 'cancelled' })).read(asked)).toEqual(
+      unavailable('usage read: cancelled'),
+    )
+  })
+
   it('answers an empty page for a tenant with no domain and unavailable for the rest', async () => {
     const read = () => Promise.resolve({ kind: 'read', output: { undated: 0, facts: [] } })
     expect(await over(read, () => Promise.resolve({ kind: 'unregistered' })).read(query())).toEqual(

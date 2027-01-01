@@ -129,6 +129,8 @@ export type UsageReadInput = Readonly<{
   limit: number
 }>
 
+export type UsageOfCallInput = Readonly<{ tenant: string; call: string }>
+
 export type UsageReadOutput = Readonly<{ undated: number; facts: readonly string[] }>
 
 export const USAGE_READ_LIMIT = 500
@@ -382,6 +384,12 @@ export function parseDueReadInput(value: JsonValue): DueReadInput | null {
   const now = textOf(value, 'now')
   const limit = countOf(value, 'limit')
   return tenant === null || now === null || limit === null ? null : { tenant, now, limit }
+}
+
+export function parseUsageOfCall(value: JsonValue): UsageOfCallInput | null {
+  if (!isObject(value)) return null
+  const [tenant, call] = [textOf(value, 'tenant'), textOf(value, 'call')]
+  return tenant === null || call === null ? null : { tenant, call }
 }
 
 export function parseUsageInput(value: JsonValue): UsageReadInput | null {

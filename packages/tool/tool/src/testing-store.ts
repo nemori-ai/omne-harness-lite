@@ -11,6 +11,7 @@ import {
   type LedgerDomain,
   type LedgerPendingScan,
   type LedgerPendingScanInput,
+  type LedgerUsageOfCall,
   type LedgerUsageQuery,
   type LedgerUsageRead,
   type LedgerDueRead,
@@ -118,6 +119,13 @@ const sameTenant = (input: LedgerCommitInput): boolean => {
 const wellFormedDrop = (input: LedgerCommitInput): boolean =>
   !input.writes.some(write => write.kind === 'drop') ||
   (input.writes.length === 1 && input.revision === INITIAL_REVISION)
+
+const usageOfCall = (facts: readonly ToolUsageFact[], { call }: LedgerUsageOfCall) => ({
+  kind: 'page' as const,
+  facts: facts.filter(fact => fact.call === call),
+  undated: 0,
+  more: false,
+})
 
 export function createMemoryToolLedgerStore(): MemoryToolLedgerStore {
   const domains = new Map<string, Domain>()
@@ -244,10 +252,10 @@ export function createMemoryToolLedgerStore(): MemoryToolLedgerStore {
     return { kind: 'committed' }
   }
 
-  const usageOf = (query: LedgerUsageQuery): LedgerUsageRead => {
+  const usageOf = (query: LedgerUsageQuery | LedgerUsageOfCall): LedgerUsageRead => {
     const tenant = tenantOrder(query.tenant)
     const facts = [...usage.values()].filter(row => row.tenant === tenant).map(row => row.fact)
-    return copy(selectUsage(facts, query))
+    return copy('call' in query ? usageOfCall(facts, query) : selectUsage(facts, query))
   }
 
   return {

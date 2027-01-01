@@ -77,7 +77,7 @@ export type {
 } from './ledger-store.ts'
 export { recordKey, hostKey, CALL_RECORD_KEY } from './ledger-store.ts'
 export { awaitsFinal } from './ledger-ending.ts'
-export type { LedgerUsageQuery, LedgerUsageRead } from './ledger-store.ts'
+export type { LedgerUsageOfCall, LedgerUsageQuery, LedgerUsageRead } from './ledger-store.ts'
 export {
   USAGE_PAGE_MAX,
   USAGE_WORKS_MAX,

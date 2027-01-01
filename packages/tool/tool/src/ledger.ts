@@ -393,7 +393,7 @@ export function createToolLedger<P, B extends ContentBlock>(
   const query = async <T>(
     input: unknown,
     action: ToolLedgerAction,
-    project: (snapshot: Snapshot, checked: CallInput<P>) => Outcome<T, ToolFailure>,
+    project: (snapshot: Snapshot, checked: CallInput<P>) => Outcome<T, ToolFailure> | Reply<T>,
   ): Reply<T> => {
     const checked = await entry(input, action)
     if ('failure' in checked) return checked
@@ -1733,7 +1733,7 @@ export function createToolLedger<P, B extends ContentBlock>(
       query(input, 'read-wait', () => unsupported('wait', 'waits, decisions and resources')),
     diagnostics: input =>
       query(input, 'read-diagnostics', () => unsupported('diagnostics', PROCESS_READS)),
-    account: input => query(input, 'account', snapshot => readAccount(snapshot)),
+    account: input => query(input, 'account', (snapshot, at) => readAccount(snapshot, store, at)),
     content: createLedgerContent({
       bodyBytes: bodyReads.bytes,
       adoption: toolLedgerAdoption,
