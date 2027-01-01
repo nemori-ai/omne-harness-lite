@@ -252,6 +252,7 @@ async function runList(
 
 type WriteValue =
   | Readonly<{ kind: 'ordinary'; value: JsonTree }>
+  | Readonly<{ kind: 'permission'; pick: string }>
   | Readonly<{ kind: 'secret'; secret: string }>
   | null
 
@@ -263,6 +264,16 @@ function ordinaryValueOf(name: string, values: ReadonlyMap<string, string>) {
   } catch {
     return `omne ${name}: --value takes a JSON value\n`
   }
+}
+
+function valueFor(name: string, itemKind: string, value: WriteValue): WriteValue | string {
+  if (value?.kind !== 'ordinary') return value
+  if (itemKind === 'secret')
+    return `omne ${name}: a secret is read from the prompt, not from --value\n`
+  if (itemKind !== 'permission') return value
+  return value.value.kind === 'string'
+    ? { kind: 'permission', pick: value.value.value }
+    : `omne ${name}: a permission takes one of its choices as a JSON string\n`
 }
 
 async function runWrite(
@@ -279,12 +290,12 @@ async function runWrite(
   const readId = newId()
   const ordinary = action === 'set' ? ordinaryValueOf(name, invocation.values) : undefined
   if (typeof ordinary === 'string') return usageError(output, ordinary)
-  let value: WriteValue = null
-  if (ordinary !== undefined) value = { kind: 'ordinary', value: ordinary.value }
+  let given: WriteValue = null
+  if (ordinary !== undefined) given = { kind: 'ordinary', value: ordinary.value }
   else if (action === 'set') {
     const read = await readSecret(output, environment)
     if (typeof read !== 'string') return read
-    value = { kind: 'secret', secret: read }
+    given = { kind: 'secret', secret: read }
   }
   const tenantEcho = encodeTenantText(tenant)
   const described = await link.call(
@@ -297,8 +308,8 @@ async function runWrite(
   if (described.kind !== 'response' || described.outcome !== 'succeeded')
     return report(name, described, { messageId: readId, tenant: tenantEcho }, output)
   const describedItem = (described.body as { item?: unknown }).item
-  if (value?.kind === 'ordinary' && text(describedItem, 'kind') === 'secret')
-    return usageError(output, `omne ${name}: a secret is read from the prompt, not from --value\n`)
+  const value = valueFor(name, text(describedItem, 'kind'), given)
+  if (typeof value === 'string') return usageError(output, value)
 
   const messageId = newId()
   const target = {
@@ -367,6 +378,6 @@ export const settingCommand: CommandSpec = {
   name: 'setting',
   usage: 'list|set|show|unset [--independent]',
   summary:
-    'List the asset settings of the acting tenant, or with --independent its independent settings (named <provider>/<definition>); set, show or unset one; set reads a secret from the prompt, or takes --value <JSON>.',
+    'List the asset settings of the acting tenant, or with --independent its independent settings (named <provider>/<definition>); set, show or unset one; set reads a secret from the prompt, or takes --value <JSON> (for a permission, one of its choices as a JSON string).',
   run: runSetting,
 }
