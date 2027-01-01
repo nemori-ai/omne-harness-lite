@@ -49,7 +49,7 @@ export const agentDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     '  - { category: tool, name: Files, resident: true }',
     '---',
     'You review code. Read the file you are given and report the problems you find, the worst first.',
-    'name is its directory too. summary is read by the agent that chooses whom to hand work to.',
+    'name is its directory too. summary is read by whoever hands it work.',
     'references lists the capabilities it uses, each {category, name, resident?, optional?}. A reference with resident: true is in every request a session made with it sends: a tool (of the release, or published here under category tool) and an mcp endpoint are declared as tools, and the name and description of a skill go into the system prompt. A session goes without a resident skill or mcp endpoint that is not there; a resident tool that is not there keeps it from starting, unless the reference says optional: true.',
     'Other fields: attributes (a list of names: model, first_token_wait_limit, post_first_token_stall_limit), permissionBounds and letThrough.',
     'A reference of category loop-extension is a check that runs for this agent; without it the agent does not start.',
@@ -58,7 +58,7 @@ export const agentDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     'notInCalls: [heading, ...] names first-level headings of the instructions whose parts a voice call leaves out: how the work is done, which the session it hands work to still follows. Without it, a call takes them whole.',
     'defaultLoop names the loop of a session that selects none; without it, the official one. allowedLoops: those a session may select; without it, any that fits. A loop fits when the definition gives what its nodes use: the tools, the definitions they hand work to, and a model of each kind they ask.',
     'Its last reply is what the one who handed it work with Agents receives. Published again, it is used from the next run.',
-    'Unpublished, under .omne/agents/<name>/ in a workspace, it is only ever non-master: it can be handed work from the next turn of a session there, and no session is started with it.',
+    'Unpublished, under .omne/agents/<name>/ in a workspace, it is only ever non-master: it can be handed work from the next turn of a session there; a person can start a session with it only once it is published.',
   ].join('\n'),
 })
 
