@@ -16,6 +16,10 @@ type JsonObject = Extract<JsonValue, { readonly kind: 'object' }>
 type ExpectedRequests = {
   'register-and-activate': { readonly loginIdentifier: string; readonly credential: string }
   'issue-login': { readonly loginIdentifier: string; readonly credential: string }
+  'delegate-login': { readonly delegate: string }
+  'begin-account-binding': { readonly platform: string }
+  'list-bound-accounts': EmptyBody
+  'remove-account-binding': { readonly platform: string }
   'revoke-login': { readonly targetLoginId: LoginStateId }
   'replace-credential': { readonly currentCredential: string; readonly newCredential: string }
   'query-own-valid-logins': EmptyBody
@@ -143,6 +147,21 @@ type ExpectedSucceeded = {
     readonly loginProof: string
     readonly loginId?: LoginStateId
   }
+  'delegate-login': {
+    readonly loginId: LoginStateId
+    readonly tenantId: TenantId
+    readonly issuedAt: Instant
+    readonly loginProof: string
+  }
+  'begin-account-binding': { readonly code: string; readonly expiresAt: Instant }
+  'list-bound-accounts': {
+    readonly accounts: readonly {
+      readonly platform: string
+      readonly account: string
+      readonly boundAt: Instant
+    }[]
+  }
+  'remove-account-binding': EmptyBody
   'revoke-login': EmptyBody
   'replace-credential': EmptyBody
   'query-own-valid-logins': {
@@ -200,6 +219,7 @@ type ExpectedSucceeded = {
   'withdraw-authorization-expression': EmptyBody
 }
 type ExpectedNoChange = {
+  'remove-account-binding': EmptyBody
   'revoke-login': EmptyBody
   'switch-current-tenant': EmptyBody
   'release-affiliation': { readonly affiliationId: string; readonly state: 'released' }
@@ -227,6 +247,10 @@ type ChangeAnswer = 'succeeded' | 'no-change' | 'denied' | 'not-visible' | 'basi
 type ExpectedOutcomes = {
   'register-and-activate': 'succeeded' | 'not-loginable'
   'issue-login': 'succeeded' | 'uniform-auth-failure' | 'basis-unavailable'
+  'delegate-login': 'succeeded' | 'denied' | 'basis-unavailable'
+  'begin-account-binding': 'succeeded' | 'denied' | 'basis-unavailable'
+  'list-bound-accounts': 'succeeded' | 'denied' | 'basis-unavailable'
+  'remove-account-binding': 'succeeded' | 'no-change' | 'denied' | 'basis-unavailable'
   'revoke-login': 'succeeded' | 'no-change' | 'denied' | 'not-visible' | 'basis-unavailable'
   'replace-credential': 'succeeded' | 'denied' | 'basis-unavailable'
   'query-own-valid-logins': 'succeeded' | 'denied' | 'basis-unavailable'
@@ -338,6 +362,9 @@ test('C4: every commit operation has unknown', () => {
   expectTypeOf<Commits>().toEqualTypeOf<
     | 'register-and-activate'
     | 'issue-login'
+    | 'delegate-login'
+    | 'begin-account-binding'
+    | 'remove-account-binding'
     | 'revoke-login'
     | 'replace-credential'
     | 'issue-member-invitation'
@@ -409,7 +436,7 @@ test('C2: every other outcome with a body has the old body', () => {
   >()
 })
 
-test('C5: only the succeeded body of issue-login carries a login proof', () => {
+test('C5: only a login that succeeded carries a login proof', () => {
   type Carriers = {
     [O in Name]: {
       [K in keyof Outcomes<O>]: Outcomes<O>[K] extends true
@@ -419,7 +446,7 @@ test('C5: only the succeeded body of issue-login carries a login proof', () => {
           : never
     }[keyof Outcomes<O>]
   }[Name]
-  expectTypeOf<Carriers>().toEqualTypeOf<'issue-login:succeeded'>()
+  expectTypeOf<Carriers>().toEqualTypeOf<'issue-login:succeeded' | 'delegate-login:succeeded'>()
 })
 
 test('C4 and I-13: a fixed outcome is written as true and has no body', () => {

@@ -30,6 +30,7 @@ const FORBIDDEN_FORMS: readonly { readonly name: string; readonly pattern: RegEx
     pattern:
       /已实现|未实现|尚未|待补|待定|暂缺|TODO|draft|候选(?:方案|设计|规格|正文|稿)|阶段 ?\d/u,
   },
+  { name: '偏离（记在工单上，正文写应然）', pattern: /^\s*(?:[-*+] |\d+\. )?\**偏离\**：/u },
 ]
 
 export interface SpecFile {

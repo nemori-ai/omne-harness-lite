@@ -96,7 +96,7 @@ describe('the permission mode of a session', () => {
       )
     expect(options.map(said)).toEqual([
       ['需要时拒绝', 'agent 要你许可的动作直接不做'],
-      ['需要时问我', 'agent 要你许可的动作先停下来问你'],
+      ['替我审', '要你许可的动作先由另一个模型看：像你要的就做，后果大的才来问你'],
       ['跳过询问', 'agent 的动作直接做，只有每次都问的那些还问你'],
     ])
     await act(async () => {

@@ -1,5 +1,5 @@
 export { decideAdmission } from './admission.ts'
-export { carriedGrantOf, decideRelease, sessionGrantOf } from './release.ts'
+export { carriedGrantOf, decideRelease, isCarriedOn, sessionGrantOf } from './release.ts'
 export { GRANT_REF_TEXT_LIMIT, grantLayerOf, grantRefText, parseGrantRef } from './grant.ts'
 export type { GateRef, GrantLayer, GrantRef } from './grant.ts'
 export { RELEASE_ARGUMENTS_LIMIT, RELEASE_OPTIONS, releaseCard } from './release-card.ts'
@@ -21,7 +21,8 @@ export type {
   SessionFacts,
   SessionGrant,
 } from './release.ts'
-export type { InquiryPolicy } from './inquiry.ts'
+export type { InquiryPolicy, UndecidedPolicy } from './inquiry.ts'
+export type { ActionReviewer, ReviewAnswer, ReviewFact, ReviewSubject } from './review.ts'
 export type {
   AdmissionBasis,
   AdmissionCheck,

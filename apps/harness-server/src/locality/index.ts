@@ -15,6 +15,7 @@ import { createBody, type BodyPeers } from './body.ts'
 import { createLimit } from './limit.ts'
 import type {
   BodyHandle,
+  Heeded,
   HeldJob,
   HeldSystemJob,
   Here,
@@ -59,6 +60,7 @@ export {
 } from './slot-reads.ts'
 export { createSessionCalls, type SessionCalls } from './session-calls.ts'
 export { createTenantCalls, type TenantCalls } from './tenant-calls.ts'
+export { createSlotWords, type SlotWords } from './slot-words.ts'
 export { createSlotStreams, type SlotStreams, type SlotStreamsOptions } from './slot-streams.ts'
 
 export type LocalityPorts = Readonly<{
@@ -204,7 +206,7 @@ function makeSystemJob(
   }
 }
 
-function makeSignal(ports: LocalityPorts, source: DomainRef | undefined): Signal {
+function makeSignal(ports: LocalityPorts, heeds: Heeded): Signal {
   const listeners = new Set<(tenant: string) => void>()
   const notifyAll = (tenant: string): void => {
     for (const listener of listeners) invokeSafely(() => listener(tenant))
@@ -217,9 +219,9 @@ function makeSignal(ports: LocalityPorts, source: DomainRef | undefined): Signal
       })
       .catch(() => undefined)
   const unnoticed =
-    source === undefined
-      ? noticedTenants(ports, notifyAll, everyTenant)
-      : systemNoticed(ports, domain => isIn([source], domain), everyTenant, everyTenant)
+    'participants' in heeds
+      ? noticedTenants(ports, notifyAll, everyTenant, heeds.participants)
+      : systemNoticed(ports, domain => isIn([heeds.domain], domain), everyTenant, everyTenant)
   return {
     emit(tenant: string): void {
       notifyAll(tenant)
@@ -284,7 +286,7 @@ export function createLocality(ports: LocalityPorts): LocalityRuntime {
     caughtUp,
     job: (key, run) => makeTenantJob({ ...ports, jobs }, key, run),
     systemJob: (_key, run, lost) => makeSystemJob(ports, run, lost),
-    signal: (_name, source) => makeSignal(ports, source),
+    signal: (_name, heeds) => makeSignal(ports, heeds),
     body: (topic, of, here) => createBody(ports.peers, drops, topic, of, here),
     onUnitDrop(listener: (unit: UnitRef) => void): () => void {
       drops.add(listener)
@@ -342,8 +344,8 @@ export class LocalityService extends Service implements Locality {
     return this.runtime.systemJob(key, run, lost)
   }
 
-  signal(name: string, source?: DomainRef): Signal {
-    return this.runtime.signal(name, source)
+  signal(name: string, heeds: Heeded): Signal {
+    return this.runtime.signal(name, heeds)
   }
 
   body<A, R>(topic: string, of: (asking: A) => UnitRef, here: Here<A, R>): BodyHandle<A, R> {

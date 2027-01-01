@@ -3,6 +3,7 @@ import type { StandingReservations, StandingDestinationResolver } from './reserv
 import type { IdentityGovernanceRecovery } from './governance.ts'
 import type { IdentityGovernance } from './governance.ts'
 import type { IdentityClock, IdentityOperations } from './operations.ts'
+import type { OutsideAccounts } from './outside-accounts.ts'
 import type { PrincipalIssuer, PrincipalVerifier } from './principal.ts'
 import type { PrincipalStandingSource, TenantStandingSource } from './standing.ts'
 
@@ -102,11 +103,28 @@ export abstract class IdentityGovernanceService extends Service implements Ident
   abstract readonly queryCurrentTenant: IdentityGovernance['queryCurrentTenant']
   abstract readonly readAccountPreference: IdentityGovernance['readAccountPreference']
   abstract readonly writeAccountPreference: IdentityGovernance['writeAccountPreference']
+  abstract readonly delegateLogin: IdentityGovernance['delegateLogin']
   abstract readonly revokeLogin: IdentityGovernance['revokeLogin']
   abstract readonly queryOwnValidLogins: IdentityGovernance['queryOwnValidLogins']
   abstract readonly reportBusinessAccess: IdentityGovernance['reportBusinessAccess']
 }
 export const identityGovernanceKey = IdentityGovernanceService.provide
+
+/** @owner packages/identity/identity */
+export abstract class OutsideAccountsService extends Service implements OutsideAccounts {
+  static readonly provide = 'outsideAccounts'
+  constructor(ctx: Context) {
+    super(ctx, OutsideAccountsService.provide)
+  }
+  abstract readonly begin: OutsideAccounts['begin']
+  abstract readonly complete: OutsideAccounts['complete']
+  abstract readonly spoil: OutsideAccounts['spoil']
+  abstract readonly recognize: OutsideAccounts['recognize']
+  abstract readonly accountOf: OutsideAccounts['accountOf']
+  abstract readonly list: OutsideAccounts['list']
+  abstract readonly remove: OutsideAccounts['remove']
+}
+export const outsideAccountsKey = OutsideAccountsService.provide
 
 /** @owner packages/identity/identity */
 export abstract class StandingReservationsService extends Service implements StandingReservations {
@@ -162,5 +180,6 @@ declare module '@deepseek-ai/cordis' {
     principalIssuer: PrincipalIssuerService
     identityClock: IdentityClockService
     identityGovernance: IdentityGovernanceService
+    outsideAccounts: OutsideAccountsService
   }
 }

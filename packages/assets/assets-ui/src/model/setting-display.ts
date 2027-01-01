@@ -76,38 +76,8 @@ function permissionBlocked(view: Permission): string | null {
   return '上层允许的档位是空的，什么都不允许'
 }
 
-const PERMISSION_KEYS = ['pick', 'allowedSet']
-
-const keysOf = (value: JsonValue | undefined): readonly string[] =>
-  value?.kind === 'object' ? value.entries.map(entry => entry.key) : []
-
-export function waitsToReadAsPermission(view: SettingView): boolean {
-  if (view.kind !== 'ordinary') return false
-  const properties = keysOf(
-    view.valueSchema.kind === 'object'
-      ? view.valueSchema.entries.find(entry => entry.key === 'properties')?.value
-      : undefined,
-  )
-  return PERMISSION_KEYS.every(key => properties.includes(key))
-}
-
-const memberOf = (value: JsonValue | undefined, key: string): JsonValue | undefined =>
-  value?.kind === 'object' ? value.entries.find(entry => entry.key === key)?.value : undefined
-
-export function willTakePick(view: SettingView, pick: string): boolean {
-  if (view.kind !== 'ordinary') return false
-  const forms = memberOf(memberOf(memberOf(view.valueSchema, 'properties'), 'pick'), 'anyOf')
-  return (
-    forms?.kind === 'array' &&
-    forms.items.some(form => {
-      const picks = memberOf(form, 'enum')
-      return (
-        picks?.kind === 'array' &&
-        picks.items.some(each => each.kind === 'string' && each.value === pick)
-      )
-    })
-  )
-}
+export const undeclared = (view: SettingView): view is Permission =>
+  view.kind === 'permission' && view.undeclared === true
 
 export const secretWordShown = (view: Secret): boolean =>
   view.own !== 'unset' || view.official !== 'available'

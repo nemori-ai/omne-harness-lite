@@ -47,7 +47,7 @@ await journey('j29', '一份 Plugin 两个工具两道关口：看日程直接�
       limit: 100,
     })
     return (listed?.body?.items ?? [])
-      .filter(item => item.kind === 'permission')
+      .filter(item => item.kind === 'permission' && item.undeclared !== true)
       .map(item => ({
         item: item.item,
         title: item.declaration?.title ?? '',
@@ -96,7 +96,7 @@ await journey('j29', '一份 Plugin 两个工具两道关口：看日程直接�
     value: { kind: 'permission', pick: 'auto' },
   })
   check(
-    '人在插件页把看日程那一项设成自动，发通知那一项留着询问；会话换成需要时问我',
+    '人在插件页把看日程那一项设成自动，发通知那一项留着询问；会话换成替我审',
     set?.outcome === 'succeeded' && other !== undefined && askingMode(d, 'a'),
     short({ agenda, other, set: set?.outcome }),
   )

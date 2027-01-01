@@ -46,8 +46,11 @@ const table = {
   'begin-asset-upload': { identity: 'login', effect: 'commit', limit: 'input' },
   'append-asset-upload': { identity: 'login', effect: 'commit', limit: 'input' },
   'commit-asset-upload': { identity: 'login', effect: 'commit', limit: 'small' },
+  'discard-asset-upload': { identity: 'login', effect: 'commit', limit: 'small' },
   'check-asset': { identity: 'login', effect: 'read', limit: 'input' },
   'read-asset-version': { identity: 'login', effect: 'read', limit: 'small' },
+  'ask-extensions': { identity: 'login', effect: 'read', limit: 'small' },
+  'read-package': { identity: 'login', effect: 'read', limit: 'small' },
   'set-asset-enabled': { identity: 'login', effect: 'commit', limit: 'small' },
   'remove-asset': { identity: 'login', effect: 'commit', limit: 'small' },
   'query-asset-operation': { identity: 'login', effect: 'read', limit: 'input' },
@@ -70,8 +73,11 @@ const outcomes = {
   'begin-asset-upload': ['invalid', 'not-found', 'conflict', 'limited', 'unknown'],
   'append-asset-upload': ['not-found', 'invalid', 'unknown'],
   'commit-asset-upload': published,
+  'discard-asset-upload': ['unknown'],
   'check-asset': ['invalid', 'not-found', 'conflict'],
   'read-asset-version': ['not-found'],
+  'ask-extensions': ['invalid'],
+  'read-package': ['invalid', 'not-found'],
   'set-asset-enabled': holding,
   'remove-asset': holding,
   'query-asset-operation': [
@@ -456,6 +462,24 @@ describe('answers', () => {
     expect(older.ok && JSON.parse(writeJsonText(older.value))).toEqual({ item: views.ordinary })
     expect(codec.read(tree(labelled), limits, 6).ok).toBe(false)
     rejects(codec, { item: { ...views.ordinary, enumLabels: [{ value: 'read', title: '许读' }] } })
+  })
+
+  it('a permission view says that no governance declaration interprets it now from revision 18; an older reader is told that nothing is let through', () => {
+    const codec = operations['describe-setting'].outcomes.succeeded
+    const older = {
+      ...views.permission,
+      effective: { kind: 'empty-bound' },
+      bound: null,
+      editable: { kind: 'no', reason: 'not-a-source' },
+    }
+    const undeclared = { item: { ...older, undeclared: true } }
+    expectRoundTrip(codec, undeclared)
+    const read = codec.read(tree(undeclared), limits)
+    if (!read.ok) throw new Error('the undeclared view does not read')
+    const written = codec.write(read.value, limits, 17)
+    expect(written.ok && JSON.parse(writeJsonText(written.value))).toEqual({ item: older })
+    expect(codec.read(tree({ item: older }), limits, 17).ok).toBe(true)
+    expect(codec.read(tree(undeclared), limits, 17).ok).toBe(false)
   })
 
   it('a directory category says where a package writes its name from revision 8, and not before', () => {

@@ -39,7 +39,8 @@ import {
   type SessionRef,
   type TenantId,
 } from './scheduling.ts'
-import { scopeReleaseTasks } from './scope-release.ts'
+import { withdrawForwarded } from './forwarded-calls.ts'
+import { forwardedCallTasks, scopeReleaseTasks } from './scope-release.ts'
 import { createTaskDrive, type TaskDrive } from './task-drive.ts'
 
 export type { MaintenanceHandle } from './scan.ts'
@@ -145,12 +146,17 @@ function createArchiveTasks<P>(
   }>,
 ): TaskDrive {
   const { dependencies, lifecycle, scheduling, maintainer, relay } = input
+  const { callControl: control, callStates: states } = dependencies
+  const withdrawn: Parameters<typeof forwardedCallTasks>[0] = (session, task) =>
+    withdrawForwarded({ control, states }, session, task)
   return createTaskDrive({
     ...input,
     kinds: [
       cascadeTasks({ scheduling, maintainer, relay }),
+      forwardedCallTasks(withdrawn),
       scopeReleaseTasks({
         release: dependencies.scopeRelease,
+        withdrawn,
         notAuthorized: (ref, task) =>
           lifecycle.diagnose({
             owner: 'C2',

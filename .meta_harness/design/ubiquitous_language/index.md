@@ -38,6 +38,7 @@
 | [UL-account](terms/subjects-and-ownership.md#ul-account--账号--account) | 账号 | Account | 自然人的产品身份，只管标识、鉴权、聚合 |
 | [UL-login-identifier](terms/subjects-and-ownership.md#ul-login-identifier--登录标识--login-identifier) | 登录标识 | Login Identifier | 账号的对外名字，**部署内唯一、注册时定**；**只指认，不证明持有** |
 | [UL-login-state](terms/subjects-and-ownership.md#ul-login-state--登录状态--login-state) | 登录状态 | Login State | 鉴权意义上的一次登录，**不是会话**；退出只失效这一个，**同账号的有效登录状态可被逐个列出与撤销** |
+| [UL-restricted-login](terms/subjects-and-ownership.md#ul-restricted-login--受限登录--restricted-login) | 受限登录 | Restricted Login | 人为外面的 agent 签发的一份登录，只能做与拓展有关的事，带着起好的名字；**不是沙箱** |
 | [UL-organization](terms/subjects-and-ownership.md#ul-organization--组织--organization) | 组织 | Organization | 一个协作范围，能容纳多个账号 |
 | [UL-organization-name](terms/subjects-and-ownership.md#ul-organization-name--组织名称--organization-name) | 组织名称 | Organization Name | 中心保存的组织显示属性；同名可共存，不授予权限 |
 | [UL-personal-organization](terms/subjects-and-ownership.md#ul-personal-organization--个人组织--personal-organization) | 个人组织 | Personal Organization | 注册时自动产生、不能邀请人的那一个 |
@@ -59,6 +60,7 @@
 | [UL-acting-for-tenant-principal](terms/subjects-and-ownership.md#ul-acting-for-tenant-principal--代租户行事主体--acting-for-tenant-principal) | 代租户行事主体 | Acting-for-Tenant Principal | 代表一个明确租户行事的主体：实际代行者、租户、原工作关联；**没有不带租户的形式，签发与核验只证明来源** |
 | [UL-system-principal](terms/subjects-and-ownership.md#ul-system-principal--系统主体--system-principal) | 系统主体 | System Principal | 不代表任何租户的内部调用主体，由部件名指明；**系统作用域不自动授予业务正文读取或代租户访问** |
 | [UL-session-work-principal](terms/subjects-and-ownership.md#ul-session-work-principal--会话工作主体--session-work-principal) | 会话工作主体 | Session Work Principal | 原工作关联属于某个会话的代租户行事主体；**签发前核对会话归属，不符不签发** |
+| [UL-bound-outside-account](terms/subjects-and-ownership.md#ul-bound-outside-account--绑定的外部账号--bound-outside-account) | 绑定的外部账号 | Bound Outside Account | 另一个平台上认作某个租户身份本人的账号；**不是登录，只证明话是本人说的** |
 
 ## [作用域与求值](terms/scope-and-resolution.md)
 
@@ -311,6 +313,7 @@
 | [UL-long-run](terms/agent-runtime-loop.md#ul-long-run--长程--long-run) | 长程 | Long Run | 一段对话被人打开的一种开法：每句话、每处变化都要有交代；**开了关不掉** |
 | [UL-long-run-book](terms/agent-runtime-loop.md#ul-long-run-book--长程账--long-run-book) | 长程账 | Long-Run Book | 一条开了长程的工作线的那一份记录：要什么、还差什么、凭什么；**不存原话，不是记忆** |
 | [UL-long-run-ask](terms/agent-runtime-loop.md#ul-long-run-ask--长程要求--long-run-ask) | 长程要求 | Long-Run Ask | 人此刻要的一件事，大到能单独说对不对；**只由人的话生出、改动、撤销** |
+| [UL-standing-ask](terms/agent-runtime-loop.md#ul-standing-ask--一直要守的--standing-ask) | 一直要守的 | Standing Ask | 这件活里从此每次都要照做的规矩；**没有办到的一天，不算还差** |
 | [UL-long-run-disposition](terms/agent-runtime-loop.md#ul-long-run-disposition--长程交代--long-run-disposition) | 长程交代 | Long-Run Disposition | 人的一句话或外面的一处变化在账上归结成什么；**不是输入的去向** |
 | [UL-long-run-evidence](terms/agent-runtime-loop.md#ul-long-run-evidence--长程凭据--long-run-evidence) | 长程凭据 | Long-Run Evidence | 说一条要求办到了的依据，会过期；**不是模型凭据那类秘密** |
 
@@ -475,7 +478,7 @@
 | [UL-schedule-date-policy](terms/execution-and-outcome.md#ul-schedule-date-policy--日程日期处理策略--schedule-date-policy) | 日程日期处理策略 | Schedule Date Policy | 基础候选遇非工作日时保持、跳过或向前／向后移到工作日。 |
 | [UL-schedule-catch-up-policy](terms/execution-and-outcome.md#ul-schedule-catch-up-policy--日程补跑策略--schedule-catch-up-policy) | 日程补跑策略 | Schedule Catch-up Policy | 日程声明是否补跑及当前时刻前最近最多补多少次；不重跑已有 Job。 |
 | [UL-schedule-overlap-policy](terms/execution-and-outcome.md#ul-schedule-overlap-policy--日程重叠策略--schedule-overlap-policy) | 日程重叠策略 | Schedule Overlap Policy | 同一日程的新工作遇到先前未结束动作时，选择跳过、停止先前后执行、独立并行或等待执行。 |
-| [UL-job-notification-policy](terms/execution-and-outcome.md#ul-job-notification-policy--作业通知策略--job-notification-policy) | 作业通知策略 | Job Notification Policy | 工作意图声明执行事件与通知内容要求，各 Job 持有自身采用的声明。 |
+| [UL-job-notification-policy](terms/execution-and-outcome.md#ul-job-notification-policy--作业通知策略--job-notification-policy) | 作业通知策略 | Job Notification Policy | **已弃用**：作业的每个实际事件都交给通知，提醒谁、多急归通知订阅与注意力策略 |
 | [UL-output-generation](terms/execution-and-outcome.md#ul-output-generation--输出代--output-generation) | 输出代 | Output Generation | 工程遥测提供者里整体准备、启用、排空、关闭的一组输出实现；**不是 Cordis 插件换代**；形态未定 |
 | [UL-drb-release](terms/execution-and-outcome.md#ul-drb-release--drb-的释放--drb-release) | DRB 的释放 | DRB Release | 结束一份 DRB 的在用：之后不能经它做事、收东西，订了的会话各收一次释放通知；保留为已释放；**不删除，不连带成员，不是放行** |
 
@@ -511,7 +514,7 @@
 | [UL-action-reviewer](terms/interaction-and-dispatch.md#ul-action-reviewer--动作审查者--action-reviewer) | 动作审查者 | Action Reviewer | 替放行判断看一件本该问人的事的那一方，至多一个；**不授权** |
 | [UL-review-conclusion](terms/interaction-and-dispatch.md#ul-review-conclusion--审查结论--review-conclusion) | 审查结论 | Review Conclusion | 放、不放、交给人、没审成，恰四种；**没审成不当成放** |
 | [UL-persons-own-words](terms/interaction-and-dispatch.md#ul-persons-own-words--人的原话--persons-own-words) | 人的原话 | Person's Own Words | 人亲手输入的话与人写的作业目的；agent 写的、程序替人送的不算 |
-| [UL-inbound-arrival](terms/interaction-and-dispatch.md#ul-inbound-arrival--入站到达--inbound-arrival) | 入站到达 | Inbound Arrival | 外面送进一条工作线、**被受理之后**的那条事实；**不是消息**，**裸写「到达」不作数** |
+| [UL-inbound-arrival](terms/interaction-and-dispatch.md#ul-inbound-arrival--入站到达--inbound-arrival) | 入站到达 | Inbound Arrival | 外面送进一条工作线、会成为会话消息、**被受理之后**的那条事实；**不含卡片答复与控制指令**，**不是消息本身**，**裸写「到达」不作数** |
 | [UL-background-result-eligibility](terms/interaction-and-dispatch.md#ul-background-result-eligibility--后台结果投递资格--background-result-eligibility) | 后台结果投递资格 | Background Result Eligibility | 转了后台的执行，真实结局还能不能作为入站到达进入它的工作线；只有归档撤销，关上发起它的会话、单独停止与取消 Run 都不撤销 |
 | [UL-non-waking-input](terms/interaction-and-dispatch.md#ul-non-waking-input--不叫醒的输入--non-waking-input) | 不叫醒的输入 | Non-waking Input | 已受理、但**不能单独使会话开始一轮**的入站到达；停止提醒与被停调用的结局 |
 | [UL-input-source](terms/interaction-and-dispatch.md#ul-input-source--输入来源--input-source) | 输入来源 | Input Source | 一个业务向会话登记的声明：这类输入是谁、凭什么送来；不写作者角色；登记不等于许可 |
@@ -521,7 +524,7 @@
 | [UL-background-call-number](terms/interaction-and-dispatch.md#ul-background-call-number--后台调用短号--background-call-number) | 后台调用短号 | Background Call Number | 工作线给一项后台执行的编号，接续交接之后不变，**不是调用的身份** |
 | [UL-inbound-target](terms/interaction-and-dispatch.md#ul-inbound-target--投递目标--inbound-target) | 投递目标 | Inbound Target | 连接件两种投递方式里 ①「已有会话开口接收」那一路的配置：进哪个会话，**本版只指一个已有的会话**；落点与身份类，**不是交付面** |
 | [UL-business-flow-extension-point](terms/interaction-and-dispatch.md#ul-business-flow-extension-point--业务流程拓展点--business-flow-extension-point) | 业务流程拓展点 | Business Flow Extension Point | 拦得住请求，**碰不到已经落定的事实**；**与 Loop 拓展点并列的另一类** |
-| [UL-control-command](terms/interaction-and-dispatch.md#ul-control-command--控制指令--control-command) | 控制指令 | Control Command | 对正在发生的事或队列本身的直接处置，**不是内容、不排队** |
+| [UL-control-command](terms/interaction-and-dispatch.md#ul-control-command--控制指令--control-command) | 控制指令 | Control Command | 对正在发生的事或队列本身的直接处置，**不是内容、不排队**，**不是入站到达** |
 | [UL-queue-jump](terms/interaction-and-dispatch.md#ul-queue-jump--插队--queue-jump) | 插队 | Queue Jump | 「这句话我要现在就被看到」，**插的是时间不是位置**；**不终止运行** |
 | [UL-delivery-surface](terms/interaction-and-dispatch.md#ul-delivery-surface--交付面--delivery-surface) | 交付面 | Delivery Surface | 把日志投影给人看、把人做的事送进受理的那一面，**不持有领域事实、没有自己的领域语义**；有命令行应用与桌面应用两种 |
 | [UL-presentation-form](terms/interaction-and-dispatch.md#ul-presentation-form--呈现形式--presentation-form) | 呈现形式 | Presentation Form | 同一份事实交给读者的形式，**恰两种**：人读 / 机读；**别混会话运行模式** |
@@ -599,6 +602,10 @@
 | [UL-window-handoff](terms/interaction-and-dispatch.md#ul-window-handoff--窗口交接--window-handoff) | 窗口交接 | Window Handoff | 把一个窗口、一个应用的全部窗口，或系统弹的框交给人操作再收回，是窗口归属的两次翻转；收回后先前看到的全部作废；**裸写「交接」不指它** |
 | [UL-form-card](terms/interaction-and-dispatch.md#ul-form-card--表单卡--form-card) | 表单卡 | Form Card | 决策卡片的一种：工具一次列出几个字段让人填，字段可以加密；答复逐字段是值、秘密引用或没填 |
 | [UL-notice-place](terms/interaction-and-dispatch.md#ul-notice-place--通知归处--notice-place) | 通知归处 | Notice Place | 来源写明一条通知或一件持续事项归在哪一处，面板照它聚成块；**不影响送给谁、多急** |
+| [UL-im-exchange](terms/interaction-and-dispatch.md#ul-im-exchange--im-往来--im-exchange) | IM 往来 | IM Exchange | 助理在公司 IM 上与同事谈的一件事，至多由一段对话来答；**不是会话** |
+| [UL-im-reply-brief](terms/interaction-and-dispatch.md#ul-im-reply-brief--代答说明--reply-brief) | 代答说明 | Reply Brief | 人写给助理的、对一个群或一个人怎样答；**不是权限** |
+| [UL-im-account](terms/interaction-and-dispatch.md#ul-im-account--im-账号--im-account) | IM 账号 | IM Account | 租户持有的、助理在一家 IM 平台上的应用身份与密钥；**不是本人的平台账号** |
+| [UL-im-provider](terms/interaction-and-dispatch.md#ul-im-provider--im-收发--im-provider) | IM 收发 | IM Provider | 一家 IM 平台的收与发，附能力表；**不是通知的投递渠道** |
 | [UL-secret-field](terms/interaction-and-dispatch.md#ul-secret-field--加密字段--secret-field) | 加密字段 | Secret Field | 表单卡字段上的标记：值进秘密保管，答复里只留引用；**人只能加，不能去掉出卡方标的** |
 | [UL-secret-reference](terms/interaction-and-dispatch.md#ul-secret-reference--秘密引用--secret-reference) | 秘密引用 | Secret Reference | 代替秘密值出现在答复与工具参数里的不透明记号；持有者读不出值 |
 | [UL-secret-destination](terms/interaction-and-dispatch.md#ul-secret-destination--秘密去处--secret-destination) | 秘密去处 | Secret Destination | 一个秘密值可以被用在哪，登记时定下并写在卡上；**只收紧，不替代放行判断** |

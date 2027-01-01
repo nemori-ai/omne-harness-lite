@@ -100,7 +100,7 @@ describe('more domains than Worker slots', () => {
       for (const result of results) {
         const text = JSON.stringify(result)
         expect(text).not.toContain('worker_exited')
-        expect(['committed', 'rejected_before_accept/domain_unavailable']).toContain(kindOf(result))
+        expect(kindOf(result)).toBe('committed')
       }
     }
     for (const domain of domains)

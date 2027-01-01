@@ -89,6 +89,7 @@ export type ChannelContribution = Readonly<{
   label: string
   address: ChannelAddressRule
   leavesSystem: boolean
+  drawsStanding?: true
   defaultMinIntervalMs: number
   busy?(place: ChannelPlace): Promise<boolean | 'unknown'>
   /** Calling it again with the same `unit.id` must not produce a second effect. */

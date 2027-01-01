@@ -116,6 +116,26 @@ describe('an Agent definition written as a directory with AGENT.md', () => {
     ])
   })
 
+  it('keeps a reference marked optional as written, true or false, and the whole of it is a definition', async () => {
+    const written = fields(
+      NAMED.concat(
+        'references:',
+        '  - { category: tool, name: Files, resident: true, optional: true }',
+        '  - { category: skill, name: review, optional: false }',
+      ),
+    )
+    const judged = await judge({ 'AGENT.md': written })
+    if (!('ok' in judged)) throw new Error(JSON.stringify(judged.failure))
+    const { manifest: _manifest, ...body } = plain(judged.ok.body)
+    const references = [
+      { capability: { category: 'tool', name: 'Files' }, resident: true, optional: true },
+      { capability: { category: 'skill', name: 'review' }, optional: false },
+    ]
+    expect(body['references']).toEqual(references)
+    const definition = await judgeAgentDefinition({ category: 'AgentDefinition', ...body })
+    expect(definition).toMatchObject({ kind: 'accepted', value: { references } })
+  })
+
   it('keeps a definition with no text after the frontmatter, without instructions', async () => {
     const judged = await judge({ 'AGENT.md': fields(NAMED, '') })
     if (!('ok' in judged)) throw new Error(JSON.stringify(judged.failure))
@@ -250,32 +270,37 @@ describe('an Agent definition written as a directory with AGENT.md', () => {
     [
       'a reference without a name',
       fields(NAMED.concat('references: [{ category: tool }]')),
-      'AGENT.md: references[0] is not {category, name, resident?} with category and name as text and resident as true or false',
+      'AGENT.md: references[0] is not {category, name, resident?, optional?} with category and name as text, and resident and optional as true or false',
     ],
     [
       'a reference with another field',
       fields(NAMED.concat('references: [{ category: tool, name: Files, always: true }]')),
-      'AGENT.md: references[0] is not {category, name, resident?} with category and name as text and resident as true or false',
+      'AGENT.md: references[0] is not {category, name, resident?, optional?} with category and name as text, and resident and optional as true or false',
     ],
     [
       'a reference that is a name alone',
       fields(NAMED.concat('references: [Files]')),
-      'AGENT.md: references[0] is not {category, name, resident?} with category and name as text and resident as true or false',
+      'AGENT.md: references[0] is not {category, name, resident?, optional?} with category and name as text, and resident and optional as true or false',
     ],
     [
       'a reference that is a list',
       fields(NAMED.concat('references: [[tool, Files]]')),
-      'AGENT.md: references[0] is not {category, name, resident?} with category and name as text and resident as true or false',
+      'AGENT.md: references[0] is not {category, name, resident?, optional?} with category and name as text, and resident and optional as true or false',
     ],
     [
       'a reference whose category is not text',
       fields(NAMED.concat('references: [{ category: 1, name: Files }]')),
-      'AGENT.md: references[0] is not {category, name, resident?} with category and name as text and resident as true or false',
+      'AGENT.md: references[0] is not {category, name, resident?, optional?} with category and name as text, and resident and optional as true or false',
     ],
     [
       'a reference whose residency is not true or false',
       fields(NAMED.concat('references: [{ category: tool, name: Files, resident: always }]')),
-      'AGENT.md: references[0] is not {category, name, resident?} with category and name as text and resident as true or false',
+      'AGENT.md: references[0] is not {category, name, resident?, optional?} with category and name as text, and resident and optional as true or false',
+    ],
+    [
+      'a reference whose mark optional is not true or false',
+      fields(NAMED.concat('references: [{ category: tool, name: Files, optional: maybe }]')),
+      'AGENT.md: references[0] is not {category, name, resident?, optional?} with category and name as text, and resident and optional as true or false',
     ],
     [
       'a frontmatter that is one line of text',

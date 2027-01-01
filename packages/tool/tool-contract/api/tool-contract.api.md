@@ -37,6 +37,7 @@
 - `FillValue` · `fill-value.d.ts`
 - `FixedToolRequest` · `definitions.d.ts`
 - `ForegroundReturn` · `operations.d.ts`
+- `ForwardedCall` · `operations.d.ts`
 - `Handoff` · `operations.d.ts`
 - `IMPLICIT_TOOL_GATE` · `gates.d.ts`
 - `INTENT_MAX_BYTES` · `command-call.d.ts`
@@ -114,6 +115,7 @@
 - `ToolCommandOutcome` · `operations.d.ts`
 - `ToolCommandRelease` · `definitions.d.ts`
 - `ToolCommandReleaseDetail` · `definitions.d.ts`
+- `ToolConsequence` · `definitions.d.ts`
 - `ToolConsumerProfile` · `authoring.d.ts`
 - `ToolControl` · `operations.d.ts`
 - `ToolCursor` · `identity.d.ts`
@@ -246,6 +248,7 @@
 - `toolAssetBody` · `asset-body.d.ts`
 - `toolBodyContract` · `contract.d.ts`
 - `toolCategoryDisplay` · `contract.d.ts`
+- `toolConsequenceOf` · `read-only.d.ts`
 - `toolDeclarationOf` · `declaration.d.ts`
 - `toolGatesOf` · `gates.d.ts`
 - `toolsCapabilityOf` · `tools-capability.d.ts`
@@ -408,7 +411,10 @@
 - `ToolFinalEnvelope` · `materials.d.ts`
 - `ToolFinalPlanner` · `materials.d.ts`
 - `ToolForwardBinding` · `forwarding.d.ts`
+- `ToolForwardClosed` · `forwarding.d.ts`
 - `ToolForwardLeft` · `forwarding.d.ts`
+- `ToolForwardLookup` · `forwarding.d.ts`
+- `ToolForwardOutcome` · `forwarding.d.ts`
 - `ToolForwardParent` · `forwarding.d.ts`
 - `ToolForwardRuntime` · `forwarding.d.ts`
 - `ToolForwardSource` · `forwarding.d.ts`
@@ -2236,6 +2242,7 @@ export type ToolGate = Readonly<{
         without?: string;
     }>;
     refusedFor?: 'session';
+    outside?: true;
 }>;
 export type ToolCommandReleaseDetail = Readonly<{
     kind: string;
@@ -2279,8 +2286,10 @@ export type ToolCommandDeclaration = Readonly<{
     slices?: boolean;
     conditions?: ToolCallConditions;
     readOnly?: boolean;
+    consequence?: ToolConsequence;
 }>;
 export type ToolCallConditions = readonly string[];
+export type ToolConsequence = 'lasting' | 'grave';
 export type ToolImplementationShape = Readonly<{
     kind: 'function';
     parameters: ParameterContract;
@@ -2288,6 +2297,7 @@ export type ToolImplementationShape = Readonly<{
     program?: ToolProgramAccess;
     conditions?: ToolCallConditions;
     readOnly?: boolean;
+    consequence?: ToolConsequence;
     connects?: readonly string[];
 }> | Readonly<{
     kind: 'commands';
@@ -2972,6 +2982,9 @@ export type ToolCallAction = Readonly<{
     gate: ToolActionGate;
     field: string;
     reason: string;
+    under?: ToolGate;
+    capability?: ToolCapabilityIdentity;
+    target?: ToolActionTarget;
 }> | Readonly<{
     kind: 'nowhere';
     why: string;
@@ -3001,32 +3014,41 @@ export type ToolForwardSourceOutcome = (Readonly<{
     kind: 'rejected';
     failure: ToolDefiniteFailure;
 }>;
-export type ToolForwardLeft = 'told' | 'received' | 'untold';
-export interface ToolForwardSource<P> {
+export type ToolForwardClosed = Readonly<{
+    kind: 'not-executed';
+}>;
+export type ToolForwardLeft = 'told' | 'received' | 'untold' | 'not-executed';
+export type ToolForwardOutcome = ToolInvokeOutcome | ToolForwardClosed;
+export type ToolForwardLookup = Readonly<{
+    kind: 'bound';
+    binding: ToolForwardBinding;
+}> | Readonly<{
+    kind: 'unresolved';
+    ended: boolean;
+}> | ToolForwardClosed;
+type ForwardingParent<P> = Pick<ToolForwardParent<P>, 'tenant' | 'call'>;
+type ToolForwardEnding<P> = Readonly<{
+    presented?(parent: ForwardingParent<P>): void;
+    leave?(parent: ForwardingParent<P>): Promise<ToolForwardLeft>;
+    undecided?(parent: ForwardingParent<P>): void;
+}>;
+export interface ToolForwardSource<P> extends ToolForwardEnding<P> {
     resolve(input: ToolForwardParent<P> & Readonly<{
         intent: ToolForwardIntent;
         target: ToolInvokeRequest;
-    }>): Promise<ToolForwardSourceOutcome>;
-    lookup(input: InvocationAccess<P>): Reply<Readonly<{
-        kind: 'bound';
-        binding: ToolForwardBinding;
-    }> | Readonly<{
-        kind: 'unresolved';
-    }>>;
-    presented?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): void;
+    }>): Promise<ToolForwardSourceOutcome | ToolForwardClosed>;
+    lookup(input: InvocationAccess<P>): Reply<ToolForwardLookup>;
     received(given: ToolForwardedResult<P>): Promise<boolean>;
-    leave?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): Promise<ToolForwardLeft>;
 }
-export interface ToolForwardRuntime<P> {
+export interface ToolForwardRuntime<P> extends ToolForwardEnding<P> {
     invoke(input: ToolForwardParent<P> & Readonly<{
         intent: ToolForwardIntent;
         target: ToolInvokeRequest;
-    }>): Promise<ToolInvokeOutcome>;
-    resume(input: InvocationAccess<P>): Promise<ToolInvokeOutcome>;
-    presented?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): void;
+    }>): Promise<ToolForwardOutcome>;
+    resume(input: InvocationAccess<P>): Promise<ToolForwardOutcome>;
     received(given: ToolForwardedResult<P>): Promise<boolean>;
-    leave?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): Promise<ToolForwardLeft>;
 }
+export {};
 ```
 
 ## 声明文件 `gates.d.ts`
@@ -3112,9 +3134,9 @@ export { encodeToolInvocationRef, encodeToolOperationRef, readToolOperationRef, 
 export type { ToolInvocationLocation, ToolInvocationParts, ToolInvocationRef, ToolOperationLocation, ToolOperationParts, ToolOperationRef, ToolReferenceFailure, ToolReferenceRejection, } from './reference.ts';
 export { directoryVisitsOf } from './results.ts';
 export { mainRootOf, pinnedFiles, pinnedRoots, type PinnedInstance } from './call-directory.ts';
-export type { FixedToolRequest, ParameterContract, ResourceScope, SourceLayer, ToolArguments, ToolAvailability, ToolAvailabilityReference, ToolBodyDeclaration, ToolCallFields, ToolCommandBackground, ToolCommandDeclaration, ToolCallConditions, ToolCommandRelease, ToolCommandReleaseDetail, ToolGateSelection, ToolDefinition, ToolCallDirectory, ToolCallRoot, ToolEnvironmentDeclaration, ToolGate, ToolGateCeiling, ToolGateDefault, ToolImplementationShape, ToolInvocation, ToolProgramAccess, ToolProgramDeclaration, ToolOffloadingDeclaration, ToolPublishedSchema, ToolReturnDeclaration, ToolSchemaIdentity, } from './definitions.ts';
+export type { FixedToolRequest, ParameterContract, ResourceScope, SourceLayer, ToolArguments, ToolAvailability, ToolAvailabilityReference, ToolBodyDeclaration, ToolCallFields, ToolCommandBackground, ToolCommandDeclaration, ToolCallConditions, ToolConsequence, ToolCommandRelease, ToolCommandReleaseDetail, ToolGateSelection, ToolDefinition, ToolCallDirectory, ToolCallRoot, ToolEnvironmentDeclaration, ToolGate, ToolGateCeiling, ToolGateDefault, ToolImplementationShape, ToolInvocation, ToolProgramAccess, ToolProgramDeclaration, ToolOffloadingDeclaration, ToolPublishedSchema, ToolReturnDeclaration, ToolSchemaIdentity, } from './definitions.ts';
 export type { ActiveRelation, Attachment, DeliveryState, Effect, InterruptionCause, OperationResolution, ReleasedDelivery, Reply, ResultPage, ToolCallContact, ToolFailure, ToolLookup, ToolRelation, ToolResult, ToolDirectoryVisit, ToolRenderedResult, ToolOffloadedBody, ToolBodyRetention, ToolBodyRepresentation, ToolResultData, ToolState, ToolTerminal, WaitState, } from './results.ts';
-export type { BackgroundSource, ControlReceipt, ForegroundReturn, Handoff, InvocationAccess, ProcessBlock, ToolCommandOutcome, ToolControl, ToolDefiniteFailure, ToolInvocationCommands, ToolInvocationContentReader, ToolInvocationQueries, ToolInvokeOutcome, ToolInvokeRequest, ToolReleaseDeliveryOutcome, ToolRuntime, ToolStreamDelta, ToolStreamEnd, ToolStreamObservation, ToolStreamReferences, ToolStreamSelection, ToolStreamSnapshot, } from './operations.ts';
+export type { ForwardedCall, BackgroundSource, ControlReceipt, ForegroundReturn, Handoff, InvocationAccess, ProcessBlock, ToolCommandOutcome, ToolControl, ToolDefiniteFailure, ToolInvocationCommands, ToolInvocationContentReader, ToolInvocationQueries, ToolInvokeOutcome, ToolInvokeRequest, ToolReleaseDeliveryOutcome, ToolRuntime, ToolStreamDelta, ToolStreamEnd, ToolStreamObservation, ToolStreamReferences, ToolStreamSelection, ToolStreamSnapshot, } from './operations.ts';
 export type { ToolDecision, ToolWaitSchemaSnapshot } from './author-context.ts';
 export type { ToolExecutionRef } from './execution.ts';
 export type { DecisionValue, ToolStartRecord } from './ports.ts';
@@ -3136,7 +3158,7 @@ export { describeCall, type CallDescription } from './call-description.ts';
 export { callLabel } from './call-label.ts';
 export { toolDeclarationOf, type ToolDeclarationText } from './declaration.ts';
 export { IMPLICIT_TOOL_GATE, REACH_GATE, commandGateOf, commandGatesOf, commandStandingOf, reachGateOf, toolGatesOf, } from './gates.ts';
-export { isReadOnlyCall } from './read-only.ts';
+export { isReadOnlyCall, toolConsequenceOf } from './read-only.ts';
 export { releaseRowsOf } from './release-detail.ts';
 export type { ReleaseDescription, ReleaseDetail, ReleaseDetailAnswer, ReleaseDetailPolicy, ReleaseRow, ReleaseTarget, ReleaseTargetReading, ToolReleaseDescriber, ToolReleaseDetails, ToolReleaseTargeter, } from './release-detail.ts';
 export type { CommandStanding, ToolActionGate } from './gates.ts';
@@ -3174,7 +3196,7 @@ import { type Modality } from '@omne-harness/modality';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { ToolDeclarations } from './authoring.ts';
 import type { ToolImplementationDeclaration } from './authoring.ts';
-import type { ParameterContract, ToolCommandDeclaration, ToolCommandRelease, ToolDefinition, ToolGate, ToolImplementationFacts, ToolProgramAccess, ToolProgramDeclaration, ToolReturnDeclaration } from './definitions.ts';
+import type { ParameterContract, ToolCommandDeclaration, ToolCommandRelease, ToolDefinition, ToolGate, ToolImplementationFacts, ToolProgramAccess, ToolProgramDeclaration, ToolReturnDeclaration, ToolConsequence } from './definitions.ts';
 import { type Check } from './shape.ts';
 export declare const parameterContract: Check<ParameterContract>;
 export declare const programDeclaration: Check<ToolProgramDeclaration>;
@@ -3188,13 +3210,14 @@ export declare const toolGates: Check<readonly ToolGate[]>;
 export declare const commandRelease: Check<ToolCommandRelease>;
 export declare const commandModalities: Check<readonly Modality[]>;
 export declare const callConditions: Check<readonly string[]>;
+export declare const connects: Check<readonly string[]>;
+export declare const consequence: Check<ToolConsequence>;
 export declare const programAccess: Check<ToolProgramAccess>;
 export declare function unknownGateAt(gates: readonly Pick<ToolGate, 'id' | 'targeted'>[] | undefined, commands: readonly Pick<ToolCommandDeclaration, 'release'>[]): Readonly<{
     index: number;
     field: string;
     reason: string;
 }> | undefined;
-export declare const connects: Check<readonly string[]>;
 export declare const toolDefinition: Check<ToolDefinition>;
 export declare function judgeImplementationFacts(value: unknown): Outcome<ToolImplementationFacts, Readonly<{
     field: string;
@@ -3488,6 +3511,10 @@ export interface ToolInvocationContentReader<P> {
         maxBytes: number;
     }>): Reply<ContentPage>;
 }
+export type ForwardedCall = Readonly<{
+    reference: ToolInvocationRef;
+    state: ToolState;
+}>;
 export interface ToolRuntime<P, B extends ContentBlock> {
     readonly body: import('./body-reads.ts').ToolInvocationBodyReader<P>;
     invoke(input: Access<P> & Readonly<{
@@ -3497,6 +3524,9 @@ export interface ToolRuntime<P, B extends ContentBlock> {
     placing?(input: Access<P> & Readonly<{
         request: ToolInvokeRequest;
     }>): Promise<string | undefined>;
+    forwarded?(input: Access<P> & Readonly<{
+        scope: string;
+    }>): Reply<readonly ForwardedCall[]>;
     inspect(input: ToolInspection<P>): Reply<ToolAvailability>;
     readonly queries: ToolInvocationQueries<P, B>;
     readonly commands: ToolInvocationCommands<P>;
@@ -4084,7 +4114,7 @@ export { NOTE_MAX_CHARS, PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from 
 export { toolUsageOf, type ToolUsageRefusal } from './declaration.ts';
 export { attachToolsCapability } from './tools-capability.ts';
 export { isProgramCall, markProgramCall } from './program-call.ts';
-export type { ToolForwardedResult, ToolForwardLeft, ToolForwardParent, ToolForwardBinding, ToolForwardSourceOutcome, ToolForwardSource, ToolForwardRuntime, } from './forwarding.ts';
+export type { ToolForwardedResult, ToolForwardClosed, ToolForwardLeft, ToolForwardLookup, ToolForwardOutcome, ToolForwardParent, ToolForwardBinding, ToolForwardSourceOutcome, ToolForwardSource, ToolForwardRuntime, } from './forwarding.ts';
 export { returnGuide, returnSummary } from './return-description.ts';
 export { PROGRAM_FAILURE, functionsSignature, isProgramName, programCallRefusal, programFunctions, PROGRAM_RUN_CAPABILITY, programSignature, schemaType, } from './program-signature.ts';
 export { TOOL_ENTRY_SOURCES_POINT, isToolSourcePrefix, toolSourcePrefixProblem, isToolSourceSuspension, judgeToolSourceListing, type ToolCapabilityIdentity, type ToolEntrySource, type ToolSourceAnswer, type ToolSourceBreach, type ToolSourceCall, type ToolSourceCheckpoint, type ToolSourceEntry, type ToolSourceListing, type ToolSourceResume, type ToolSourceSuspension, type ToolSourceWithheld, } from './entry-source.ts';
@@ -4098,8 +4128,9 @@ export { argumentProblems, type ArgumentIssue } from './argument-problems.ts';
 ## 声明文件 `read-only.d.ts`
 
 ```ts
-import type { ToolDefinition, ToolImplementationShape } from './definitions.ts';
+import type { ToolConsequence, ToolDefinition, ToolImplementationShape } from './definitions.ts';
 export declare function isReadOnlyCall(definition: Pick<ToolDefinition, 'kind'> & ToolImplementationShape, command: string | null): boolean;
+export declare function toolConsequenceOf(definition: ToolDefinition, command: string | null): ToolConsequence | undefined;
 ```
 
 ## 声明文件 `records.d.ts`
@@ -4603,7 +4634,7 @@ import { type Outcome } from '@omne-harness/operation-result';
 import { type CheckpointedToolExecutor } from './checkpointed-author.ts';
 import type { ToolReleaseDescriber, ToolReleaseTargeter } from './release-detail.ts';
 import type { ToolAuthor, ToolImplementation, ToolImplementationDeclaration, ToolOperation, ToolOperationParameters, ToolOperationSpec } from './authoring.ts';
-import type { ToolCallConditions, ToolCommandBackground, ToolProgramAccess, ToolCommandRelease, ToolGate, ToolReturnDeclaration } from './definitions.ts';
+import type { ToolCallConditions, ToolConsequence, ToolCommandBackground, ToolProgramAccess, ToolCommandRelease, ToolGate, ToolReturnDeclaration } from './definitions.ts';
 import { type CommandCallEncoding } from './command-call.ts';
 type Rejection = Readonly<{
     field: string;
@@ -4640,6 +4671,7 @@ export declare function defineFunctionTool<E, B extends ContentBlock>(input: Rea
     conditions?: ToolCallConditions;
     program?: ToolProgramAccess;
     readOnly?: boolean;
+    consequence?: ToolConsequence;
     connects?: readonly string[];
 }>): Outcome<ToolImplementation<E, B>, Rejection>;
 export declare function defineCommandTool<E, B extends ContentBlock>(input: Readonly<{
@@ -4657,6 +4689,7 @@ export declare function defineCommandTool<E, B extends ContentBlock>(input: Read
         slices?: boolean;
         conditions?: ToolCallConditions;
         readOnly?: boolean;
+        consequence?: ToolConsequence;
     }>>>;
 }>): Outcome<ToolImplementation<E, B>, Rejection>;
 export {};
@@ -6358,6 +6391,9 @@ export type ToolsExecuteAnswer = Readonly<{
     parent: ToolInvocationRef;
     reason: 'waiting' | 'suspended' | 'background' | 'commit-unknown';
     told?: true;
+}> | Readonly<{
+    kind: 'not-executed';
+    parent: ToolInvocationRef;
 }> | Readonly<{
     kind: 'association-unknown';
     parent: ToolInvocationRef;

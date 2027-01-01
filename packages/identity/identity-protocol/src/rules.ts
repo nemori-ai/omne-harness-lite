@@ -37,6 +37,50 @@ export const preferenceRevision = {
   fields: { revision: { rule: text } },
 } as const
 
+/** A login of the calling account, for another to act with under the name the person gives it. */
+export const loginDelegation = {
+  kind: 'object',
+  fields: { delegate: { rule: text } },
+} as const
+export const delegatedLogin = {
+  kind: 'object',
+  fields: {
+    loginId: { rule: { kind: 'login' } },
+    tenantId: { rule: tenant },
+    issuedAt: { rule: instant },
+    loginProof: { rule: text },
+  },
+} as const
+
+/** What a person bound of themselves on other platforms. Neither the platform nor the account is read here. */
+const outsideName = { kind: 'text', max: 256 } as const
+export const bindingAsked = {
+  kind: 'object',
+  fields: { platform: { rule: outsideName } },
+} as const
+export const bindingCode = {
+  kind: 'object',
+  fields: { code: { rule: text }, expiresAt: { rule: instant } },
+} as const
+export const boundAccounts = {
+  kind: 'object',
+  fields: {
+    accounts: {
+      rule: {
+        kind: 'array',
+        item: {
+          kind: 'object',
+          fields: {
+            platform: { rule: outsideName },
+            account: { rule: outsideName },
+            boundAt: { rule: instant },
+          },
+        },
+      },
+    },
+  },
+} as const
+
 const invitationState = {
   kind: 'literal',
   values: ['open', 'accepted', 'rejected', 'withdrawn', 'expired'],

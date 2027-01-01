@@ -3,20 +3,16 @@ import type { RepeatPolicy } from './repeats.ts'
 export type SchedulingPolicy = Readonly<{
   command: Readonly<{ retriesOnChanged: number }>
   advance: Readonly<{ retryDelaysMs: readonly [number, ...number[]] }>
-  idle: Readonly<{ checkIntervalMs: number; clockToleranceMs: number }>
   recoveryScan: Readonly<{
     periodMs: number
     pageSize: number
     startupRetryDelaysMs: readonly [number, ...number[]]
-    sessionBackoff: Readonly<{ initialMs: number; multiplier: number; maxMs: number }>
     /** After how many checks in a row without an answer a session is said to be stuck; the scan goes on asking. */
     unansweredChecks: number
   }>
   pendingResolution: Readonly<{ retryIntervalMs: number; maxAttempts: number }>
   controlReplay: RepeatPolicy
   cascade: RepeatPolicy
-  preEvaluation: Readonly<{ concurrency: number; prewarm: false }>
-  cache: Readonly<{ entryBudgetBytes: number; snapshotSessions: number }>
 }>
 
 export type SessionConfiguration = Readonly<{ policy: SchedulingPolicy }>
@@ -31,19 +27,15 @@ const REPEATS: RepeatPolicy = Object.freeze({
 export const defaultSchedulingPolicy: SchedulingPolicy = Object.freeze({
   command: Object.freeze({ retriesOnChanged: 3 }),
   advance: Object.freeze({ retryDelaysMs: Object.freeze([1000, 5000, 30000] as const) }),
-  idle: Object.freeze({ checkIntervalMs: 60000, clockToleranceMs: 5000 }),
   recoveryScan: Object.freeze({
     periodMs: 30000,
     pageSize: 100,
     startupRetryDelaysMs: Object.freeze([1000, 5000, 30000] as const),
-    sessionBackoff: Object.freeze({ initialMs: 5000, multiplier: 2, maxMs: 300000 }),
     unansweredChecks: 10,
   }),
   pendingResolution: Object.freeze({ retryIntervalMs: 5000, maxAttempts: 60 }),
   controlReplay: REPEATS,
   cascade: Object.freeze({ ...REPEATS }),
-  preEvaluation: Object.freeze({ concurrency: 2, prewarm: false as const }),
-  cache: Object.freeze({ entryBudgetBytes: 67108864, snapshotSessions: 1024 }),
 })
 
 export class SessionConfigurationError extends Error {
@@ -55,17 +47,12 @@ export class SessionConfigurationError extends Error {
   }
 }
 
-type Rule = 'count' | 'interval' | 'delay'
+type Rule = 'count' | 'interval'
 
 const NUMERIC_FIELDS: readonly (readonly [string, Rule])[] = [
   ['command.retriesOnChanged', 'count'],
-  ['idle.checkIntervalMs', 'interval'],
-  ['idle.clockToleranceMs', 'delay'],
   ['recoveryScan.periodMs', 'interval'],
   ['recoveryScan.pageSize', 'count'],
-  ['recoveryScan.sessionBackoff.initialMs', 'interval'],
-  ['recoveryScan.sessionBackoff.multiplier', 'interval'],
-  ['recoveryScan.sessionBackoff.maxMs', 'interval'],
   ['recoveryScan.unansweredChecks', 'count'],
   ['pendingResolution.retryIntervalMs', 'interval'],
   ['pendingResolution.maxAttempts', 'count'],
@@ -77,9 +64,6 @@ const NUMERIC_FIELDS: readonly (readonly [string, Rule])[] = [
   ['cascade.steadyRepeats', 'count'],
   ['cascade.multiplier', 'interval'],
   ['cascade.maxIntervalMs', 'interval'],
-  ['preEvaluation.concurrency', 'count'],
-  ['cache.entryBudgetBytes', 'count'],
-  ['cache.snapshotSessions', 'count'],
 ]
 
 const DELAY_SEQUENCES = ['advance.retryDelaysMs', 'recoveryScan.startupRetryDelaysMs'] as const
@@ -97,7 +81,7 @@ function refusal(value: unknown, rule: Rule): string | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 'not a finite number'
   if (value < 0) return 'negative'
   if (rule === 'count' && !Number.isSafeInteger(value)) return 'not an integer'
-  if (rule !== 'delay' && value === 0) return 'zero'
+  if (value === 0) return 'zero'
   return null
 }
 
@@ -119,10 +103,5 @@ export function checkSessionConfiguration(configuration: unknown): SessionConfig
         throw new SessionConfigurationError(`policy.${path}.${String(index)}`, reason)
     })
   }
-  if (at(policy, 'preEvaluation.prewarm') !== false)
-    throw new SessionConfigurationError(
-      'policy.preEvaluation.prewarm',
-      'must stay false until the Agent host instance-creation entry exists',
-    )
   return configuration as SessionConfiguration
 }

@@ -58,6 +58,8 @@ import {
 } from '@omne-harness/file-view-ui/cordis'
 import { createGoalUiModule } from '@omne-harness/goal-ui/cordis'
 import '@omne-harness/goal-ui/goal-ui.css'
+import { createImUiModule, imTarget } from '@omne-harness/im-ui/cordis'
+import '@omne-harness/im-ui/im-ui.css'
 import { createLongRunUiModule, longRunStandingKey } from '@omne-harness/long-run-ui/cordis'
 import '@omne-harness/long-run-ui/long-run-ui.css'
 import '@omne-harness/human-intervention-ui/human-intervention-ui.css'
@@ -68,7 +70,11 @@ import {
   sessionsWaitingKey,
   type SessionTitles,
 } from '@omne-harness/human-intervention-ui/cordis'
-import { accountPreferencesKey, identityUiModule } from '@omne-harness/identity-ui/cordis'
+import {
+  accountPreferencesKey,
+  boundAccountsKey,
+  identityUiModule,
+} from '@omne-harness/identity-ui/cordis'
 import '@omne-harness/identity-ui/identity-ui.css'
 import {
   CALL_GRACE_MS,
@@ -175,6 +181,7 @@ import { answeredAllKept, type LeavingAnswer } from './all-kept.ts'
 import { storedCanvasPreferences } from './canvas-preferences.ts'
 import { playedParts } from './played-parts.ts'
 import { storedFloor, whenDrawn, type PageFloor } from './shell/floor.ts'
+import { lockedLife } from './shell/page-life.ts'
 import { isolatedAt } from './isolated/frame.ts'
 import type { ViewReading } from './shell/view.ts'
 import { domainProtocols } from '../shared/protocols.ts'
@@ -315,6 +322,7 @@ export const STANDING_TARGETS = {
   calendar: () => ({ page: CALENDAR_PAGE_ID, name: '去日历' }),
   drb: (ref: string) => ({ ...drbTarget(ref), name: '去那份 DRB' }),
   extension: (ref: string) => ({ page: ASSETS_PAGE, subject: ref, name: '去资产' }),
+  im: (ref: string) => ({ ...imTarget(ref), name: '去看那段往来' }),
   job: (ref: string) => ({ ...scheduleJobTarget(ref), name: '去那次执行' }),
   schedule: (ref: string) => ({ ...scheduleTarget(ref), name: '去那份日程' }),
   session: (ref: string) => ({ ...conversationTarget(ref), name: '去那个会话' }),
@@ -361,7 +369,7 @@ function loadEveryFrame(): void {
 }
 
 export function pageAssembly(options: PageOptions): Assembly {
-  const floor = storedFloor(options.store, whenDrawn(pageDrawn))
+  const floor = storedFloor(options.store, whenDrawn(pageDrawn), lockedLife(navigator.locks))
   const view = hostView()
   return {
     protocols: domainProtocols,
@@ -436,6 +444,13 @@ const LONG_RUN = {
   asks: sessionAsksKey,
 }
 
+const IM = {
+  account: (name: string) => assetsPageTarget('im-account', name),
+  conversation: conversationTarget,
+  releaseDetail,
+  bindings: boundAccountsKey,
+}
+
 function pageModules(
   { store, looks, viewing }: PageOptions,
   floor: Assembly['floor'],
@@ -496,6 +511,7 @@ function pageModules(
     }),
     createGoalUiModule({ sessionSide, conversation: conversationTarget }),
     createLongRunUiModule(LONG_RUN),
+    createImUiModule(IM),
     createBrowserUiModule(BESIDE),
     createComputerUiModule({ settingControl: assetsControl, ...BESIDE }),
     createLiveUiModule({ graceMs: CALL_GRACE_MS, speechEveryMs: SPEECH_EVERY_MS }),
@@ -537,10 +553,7 @@ function pageModules(
       assets: assetGovernanceKey,
       modelChoice: sessionModelChoiceKey,
     }),
-    createWorkspaceUiModule({
-      files: BESIDE_SESSION,
-      store,
-    }),
+    createWorkspaceUiModule({ files: BESIDE_SESSION, store }),
     createDrbUiModule({
       sessions: sessionPickerKey,
       objectPickers: notificationObjectPicker,

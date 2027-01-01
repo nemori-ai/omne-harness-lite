@@ -28,7 +28,7 @@ import {
   filesToolModule,
 } from '@omne-harness/tool-definitions'
 import { OPEN_LIMITS } from './fixtures/files.ts'
-import { executeNamed, value } from './run-author.ts'
+import { executeNamed, told, value } from './run-author.ts'
 
 const limits = {
   maxBytes: 65536,
@@ -593,6 +593,19 @@ describe('Tools complete author', () => {
       state: 'association-unknown',
       next: { params: { kind: 'forwarding', reference: parent } },
     })
+  })
+
+  it('says of a target that was not taken in time that nothing was done and to call it again', async () => {
+    const said = await told(() =>
+      call(
+        'execute',
+        { name: 'Files', command: 'read', arguments: {} },
+        capability({ execute: async () => ({ kind: 'not-executed', parent }) }),
+      ),
+    )
+    expect(said).toBe(
+      'execute did not run: Files was not taken in time, and this call of it never will be. Nothing was done; send the same call again.',
+    )
   })
 
   it('preserves image references for a compatible author and refuses them for the text release', async () => {

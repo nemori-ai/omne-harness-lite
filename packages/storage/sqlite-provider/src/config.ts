@@ -60,6 +60,7 @@ export type SqliteStorageConfig = Readonly<{
   slotWaitMs?: number
   ownerWriterThreads?: number
   maxOwnerWriters?: number
+  maxRetainedDomains?: number
 }>
 
 export type ConfigProblem = Readonly<{ field: string; rule: string }>
@@ -80,6 +81,7 @@ type NumericField = Exclude<
   | 'slotWaitMs'
   | 'ownerWriterThreads'
   | 'maxOwnerWriters'
+  | 'maxRetainedDomains'
 >
 
 const NUMERIC_FIELDS: readonly NumericField[] = [
@@ -241,6 +243,20 @@ function readerSlotsProblems(
   return fits ? [] : [{ field: 'reservedReaderSlots', rule }]
 }
 
+function retainedProblems(
+  input: Record<string, unknown>,
+  bad: ReadonlySet<string>,
+): ConfigProblem[] {
+  const field = 'maxRetainedDomains'
+  const { [field]: retained, maxOwnerWriters: owners = 0 } = input
+  if (retained === undefined) return []
+  if (!Number.isSafeInteger(retained) || Number(retained) <= 0)
+    return [{ field, rule: 'must be a finite positive integer, when given' }]
+  if (bad.has('maxWorkers') || Number(input['maxWorkers']) + Number(owners) <= Number(retained))
+    return []
+  return [{ field, rule: 'maxWorkers + maxOwnerWriters <= maxRetainedDomains' }]
+}
+
 function sharedThreadProblems(
   input: Record<string, unknown>,
   bad: ReadonlySet<string>,
@@ -318,6 +334,7 @@ export function validateConfig(input: unknown): ConfigJudgement {
   problems.push(...readerSlotsProblems(input, bad))
   problems.push(...slotWaitProblems(input, bad))
   problems.push(...sharedThreadProblems(input, bad))
+  problems.push(...retainedProblems(input, bad))
   if (problems.length > 0) return { kind: 'invalid', problems }
   return { kind: 'valid', config: input as unknown as SqliteStorageConfig }
 }

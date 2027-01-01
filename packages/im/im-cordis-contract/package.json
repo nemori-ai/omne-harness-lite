@@ -1,0 +1,48 @@
+{
+  "name": "@omne-harness/im-cordis-contract",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cordis definition of the register of an IM, and the rules of the points that bring platforms and accounts to it",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./cordis": {
+      "source": "./src/cordis.ts",
+      "types": "./dist/cordis.d.ts",
+      "import": "./dist/cordis.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@omne-harness/assets": "workspace:*",
+    "@omne-harness/dynamis": "workspace:*",
+    "@omne-harness/dynamis-cordis": "workspace:*",
+    "@omne-harness/im-contract": "workspace:*",
+    "@omne-harness/json-text": "workspace:*",
+    "@omne-harness/settings": "workspace:*",
+    "@omne-harness/shape": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -14,7 +14,11 @@ function handlers(f: Fixture, overrides: Overrides = {}) {
     overrides.operations === 'absent' ? undefined : { ...f.operations, ...overrides.operations }
   const governance =
     overrides.governance === 'absent' ? undefined : { ...f.governance, ...overrides.governance }
-  return createIdentityOperations({ operations: () => operations, governance: () => governance })
+  return createIdentityOperations({
+    operations: () => operations,
+    governance: () => governance,
+    outside: () => f.outside,
+  })
 }
 
 function port(f: Fixture) {
@@ -58,6 +62,14 @@ describe('register-and-activate', () => {
     })
   })
 
+  it('answers basis-unavailable when there is no basis to open the account now, and not why', async () => {
+    const f = fixture()
+    const stopped = { kind: 'basis-unavailable', diagnostic: 'provider-stopped' } as const
+    const operations = { ...f.operations, registerAndActivate: async () => stopped }
+    const h = handlers({ ...f, operations })
+    expect(await h['register-and-activate'](call(undefined), credentials)).toEqual(ABSENT)
+  })
+
   it('answers basis-unavailable without the operations service', async () => {
     const f = fixture()
     const h = handlers(f, { operations: 'absent' })
@@ -99,6 +111,26 @@ describe('issue-login', () => {
     expect(await down['issue-login'](call(undefined), credentials)).toEqual(ABSENT)
     const absent = handlers(f, { operations: 'absent' })
     expect(await absent['issue-login'](call(undefined), credentials)).toEqual(ABSENT)
+  })
+})
+
+describe('delegate-login', () => {
+  it('gives a login of the caller under the name, and answers denied for no name', async () => {
+    const f = fixture()
+    const alice = await signUp(f.operations, 'alice')
+    const login = await loginOf(f, alice.proof)
+    const h = handlers(f)
+    const given = await h['delegate-login'](call(login), { delegate: 'Codex' })
+    if (given.outcome !== 'succeeded') throw new Error(given.outcome)
+    expect(given.body.tenantId).toEqual(alice.tenant)
+    expect(await f.operations.recognizeLogin(given.body)).toMatchObject({
+      kind: 'recognized',
+      login: given.body.loginId,
+      delegate: 'Codex',
+    })
+    expect(await h['delegate-login'](call(login), { delegate: ' ' })).toEqual({ outcome: 'denied' })
+    const absent = handlers(f, { governance: 'absent' })
+    expect(await absent['delegate-login'](call(login), { delegate: 'Codex' })).toEqual(ABSENT)
   })
 })
 

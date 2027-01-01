@@ -104,11 +104,7 @@ it.each(['delivery', 'consumer'] as const)(
           : { ...answer, consumer: { ...answer.consumer, owner: 'other-owner' } },
       )
     })
-    const forwardedCopies = vi.fn(async () => 'released' as const)
-    expect(await f.drive(createLocalToolResultDelivery({ ...f.input, forwardedCopies }))).toEqual(
-      succeed({ pending: 1 }),
-    )
-    expect(forwardedCopies).not.toHaveBeenCalled()
+    expect(await f.drive()).toEqual(succeed({ pending: 1 }))
   },
 )
 

@@ -39,6 +39,11 @@ const SILENT: CallFailure = {
   what: 'the book cannot be read or written now',
   effect: 'none',
 }
+const unwritten = (said: string, lasting = false): CallFailure => ({
+  kind: 'fault',
+  what: `the book was not written: ${said}${lasting ? '; asking again does not help' : ''}`,
+  effect: 'none',
+})
 const NOT_SET_UP: CallFailure = {
   kind: 'closed',
   why: 'books are not set up here',
@@ -66,7 +71,7 @@ function answered<T>(
     case 'unknown':
       return fail(RESEND)
     case 'basis-unavailable':
-      return fail(SILENT)
+      return fail(outcome.said === undefined ? SILENT : unwritten(outcome.said, outcome.lasting))
   }
 }
 
@@ -84,6 +89,11 @@ const unknown = () => ({ kind: 'unknown' }) as const
 const unread = () => ({ kind: 'basis-unavailable' }) as const
 const at = ({ session, call }: Reached, part = '') => ({ session, operation: `${call}${part}` })
 
+type New = Readonly<{ asks?: readonly string[] | undefined; rules?: readonly string[] | undefined }>
+const newOf = ({ asks = [], rules = [] }: New) => [
+  ...asks.map(says => ({ says })),
+  ...rules.map(says => ({ says, holds: true as const })),
+]
 type Plain = Exclude<LongRunArguments, { command: 'help' | 'record' | 'wait' }>
 /** One call is one read or one write. The commands that may ask the person have their own two segments. */
 export async function run(reached: Reached, args: Plain): Promise<Answer> {
@@ -94,7 +104,7 @@ export async function run(reached: Reached, args: Plain): Promise<Answer> {
       return answered('show', shown, value => shownText(value, args.params.asks))
     }
     case 'open': {
-      const asks = args.params.asks.map(says => ({ says }))
+      const asks = newOf(args.params)
       const opened = await longRuns.open(caller, { ...at(reached), call, asks }).catch(unknown)
       return answered('open', opened, (value, recalled) =>
         openedText(value, recalled, reached.now()),
@@ -164,9 +174,10 @@ async function asking(
 
 async function recording(reached: Reached, { params }: ArgumentsOf<'record'>) {
   const { longRuns, caller, reference } = reached
+  const { rules: _rules, ...said } = params
   const recording = {
-    ...params,
-    asks: params.asks?.map(says => ({ says })),
+    ...said,
+    asks: newOf(params),
     changes: params.changes?.map(({ ask, says, looser }) =>
       looser === true ? { ask, says, looser } : { ask, says },
     ),

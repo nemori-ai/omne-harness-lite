@@ -5,24 +5,26 @@ import {
   organizationCodec,
   organizationEquals,
   tenant,
-  tenantCodec,
   tenantEquals,
   type AccountId,
   type OrganizationId,
-  type TenantId,
 } from '@omne-harness/legal-identity'
 import { compareInstants, type Duration, type Instant } from '@omne-harness/utc-instant'
-import type {
-  CreateOrganizationOutcome,
-  IdentityGovernance,
-  InvitationDispositionOutcome,
-  InvitationState,
-  InvitationTerms,
-  InvitationTermsSource,
-  MemberInvitation,
+import {
+  type CreateOrganizationOutcome,
+  type IdentityGovernance,
+  type InvitationDispositionOutcome,
+  type InvitationState,
+  type InvitationTerms,
+  type InvitationTermsSource,
+  type MemberInvitation,
 } from '../governance.ts'
+import { callerOver, isTenant, type Caller } from './caller-double.ts'
+import { outsideAccountsOver, unbindAll } from './outside-accounts-double.ts'
+import { ownLogins } from './own-logins-double.ts'
 import { withPreferences } from './preference-double.ts'
-import type { IdentityOperations } from '../operations.ts'
+import type { BindingTerms, OutsideAccounts } from '../outside-accounts.ts'
+import type { IdentityOperations, LoginTermsSource } from '../operations.ts'
 import {
   DEFAULT_TEAM_MODEL,
   DEFAULT_TEAM_ROLE_MAPPING,
@@ -44,18 +46,18 @@ import {
   type IdentityRecords,
   type Instance,
   type InvitationRecord,
-  type LoginRecord,
   type MembershipRecord,
   type Unavailable,
 } from './records.ts'
 import { addDuration, compareDurations, isPositive } from './time.ts'
 
 export type InProcessIdentityGovernanceOptions = InProcessIdentityOptions &
-  Readonly<{ invitationTerms: InvitationTermsSource }>
+  Readonly<{ invitationTerms: InvitationTermsSource; bindingTerms?: BindingTerms }>
 
 export type InProcessIdentity = Readonly<{
   operations: IdentityOperations
   governance: IdentityGovernance
+  outside: OutsideAccounts
   restart(): InProcessIdentity
 }>
 
@@ -68,10 +70,6 @@ const NOT_REFRESHED = Object.freeze({ kind: 'not-refreshed' as const })
 
 const DEFAULT_TEAM_MODEL_ID = 'default-team'
 const ROLES: readonly string[] = DEFAULT_TEAM_ROLE_MAPPING.roles.map(entry => entry.role)
-
-type Denied = typeof DENIED
-
-type Caller = Readonly<{ kind: 'caller'; record: LoginRecord; account: AccountId; now: Instant }>
 
 type TermsBasis = Readonly<{ kind: 'read'; terms: InvitationTerms }> | Unavailable
 
@@ -111,36 +109,23 @@ function isAccount(value: unknown): value is AccountId {
   return typeof value === 'object' && value !== null && accountCodec.encode(value as AccountId).ok
 }
 
-function isTenant(value: unknown): value is TenantId {
-  return typeof value === 'object' && value !== null && tenantCodec.encode(value as TenantId).ok
-}
-
 export function governanceOver(
   records: IdentityRecords,
   instance: Instance,
   invitationTerms: InvitationTermsSource,
+  loginTerms: LoginTermsSource,
 ): IdentityGovernance {
   const off = (check: DoubleCheck) => instance.off.has(check)
 
-  const caller = (input: unknown, now: Instant, acting: boolean): Caller | Denied | Unavailable => {
-    const down = storeDown(instance, 'logins')
-    if (down !== undefined) return down
-    const login = field(input, 'login')
-    if (typeof login !== 'object' || login === null) return DENIED
-    const encoded = loginStateCodec.encode(login as never)
-    if (!encoded.ok) return DENIED
-    const record = records.loginsById.get(encoded.value)
-    if (record === undefined) return DENIED
-    if (!isLive(record, now) && !off('initiator-valid')) return DENIED
-    if (acting && !off('acting-tenant')) {
-      const actingTenant = field(input, 'actingTenant')
-      if (!isTenant(actingTenant) || !tenantEquals(actingTenant, record.selection)) return DENIED
-    }
-    return Object.freeze({ kind: 'caller', record, account: record.account, now })
-  }
+  const caller = callerOver(records, instance)
 
   const membership = (organization: OrganizationId, account: AccountId) =>
     records.memberships.get(memberKey(organization, account))
+
+  const ends = (held: MembershipRecord) => {
+    held.state = 'removed'
+    if (!off('binding-ends-with-membership')) unbindAll(records, held.tenant)
+  }
 
   const activeMembership = (organization: OrganizationId, account: AccountId) => {
     const found = membership(organization, account)
@@ -492,7 +477,7 @@ export function governanceOver(
     const own = activeMembership(organization, who.account)
     if (own === undefined) return DENIED
     if (leavesNoAdmin(own, undefined)) return DENIED
-    own.state = 'removed'
+    ends(own)
     return SUCCEEDED
   }
 
@@ -514,7 +499,7 @@ export function governanceOver(
       if (field(input, 'expectedRole') !== held.role && !off('expected-role')) return CONFLICT
       if (leavesNoAdmin(held, targetRole as string | undefined)) return DENIED
       if (off('atomic-commit')) await Promise.resolve()
-      if (change === 'remove') held.state = 'removed'
+      if (change === 'remove') ends(held)
       else held.role = targetRole as string
       return SUCCEEDED
     }
@@ -544,25 +529,6 @@ export function governanceOver(
     const who = caller(input, time.instant, false)
     if (who.kind !== 'caller') return who
     return Object.freeze({ kind: 'succeeded', tenant: who.record.selection })
-  }
-
-  const revokeLogin: IdentityGovernance['revokeLogin'] = async input => {
-    const time = await begin()
-    if (time.kind !== 'read') return time
-    const who = caller(input, time.instant, false)
-    if (who.kind !== 'caller') return who
-    const target = field(input, 'target')
-    const encoded =
-      typeof target === 'object' && target !== null
-        ? loginStateCodec.encode(target as never)
-        : undefined
-    const found = encoded?.ok === true ? records.loginsById.get(encoded.value) : undefined
-    if (found === undefined) return NOT_VISIBLE
-    if (!accountEquals(found.account, who.account))
-      return off('uniform-not-visible') ? DENIED : NOT_VISIBLE
-    if (!isLive(found, time.instant)) return NO_CHANGE
-    found.revoked = true
-    return SUCCEEDED
   }
 
   const queryOwnValidLogins: IdentityGovernance['queryOwnValidLogins'] = async input => {
@@ -620,7 +586,7 @@ export function governanceOver(
     changeMemberRole: changeMember('role'),
     switchCurrentTenant,
     queryCurrentTenant,
-    revokeLogin,
+    ...ownLogins({ begin, caller, records, off, loginTerms }),
     queryOwnValidLogins,
     reportBusinessAccess,
   })
@@ -635,7 +601,8 @@ function instanceOf(
   const instance: Instance = { clock, faults, off, latest: undefined }
   return Object.freeze({
     operations: operationsOver(records, instance, terms),
-    governance: governanceOver(records, instance, invitationTerms),
+    governance: governanceOver(records, instance, invitationTerms, terms),
+    outside: outsideAccountsOver(records, instance, options.bindingTerms),
     restart: () => instanceOf(records, options, off),
   })
 }

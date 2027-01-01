@@ -124,9 +124,11 @@ function draftOf(
       gateTitle: card.gateTitle,
       arguments: card.arguments,
       origin: card.origin,
+      ...(card.because === undefined ? {} : { because: card.because }),
       ...(gate === undefined ? {} : { gate }),
       ...(boundTarget === undefined ? {} : { boundTarget }),
       ...(card.detail === undefined ? {} : { detail: card.detail }),
+      ...(card.answerableOutside === true ? { answerableOutside: true } : {}),
       options: card.options.map(entry => ({
         id: entry.id,
         label: entry.label,
@@ -164,6 +166,8 @@ export async function askedDecision(
     gate?: AskedGate | undefined
     lasting: LastingOffer
     alwaysAsks: boolean
+    outside?: boolean
+    because?: string
   }>,
 ): Promise<AdmissionDecision> {
   if (labeling === undefined)
@@ -193,7 +197,9 @@ export async function askedDecision(
       session: asking.session,
       agent: input.execution,
       ...(input.nested === undefined ? {} : { program: true as const }),
+      ...(asking.because === undefined ? {} : { because: asking.because }),
       ...(asking.targeted === true ? { landing: landingOf(asking.target) } : {}),
+      ...(asking.outside === true ? { outside: true as const } : {}),
     },
     offerOf(asking.lasting, asking.alwaysAsks),
   )

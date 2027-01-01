@@ -8,6 +8,7 @@ import { drbProtocol } from '@omne-harness/drb-protocol'
 import { goalProtocol } from '@omne-harness/goal-ui/protocol'
 import { humanInterventionProtocol } from '@omne-harness/human-intervention-protocol'
 import { identityProtocol } from '@omne-harness/identity-protocol'
+import { imProtocol } from '@omne-harness/im-ui/protocol'
 import { interfaceProtocol } from '@omne-harness/interface-protocol'
 import { liveProtocol } from '@omne-harness/live-protocol'
 import { longRunProtocol } from '@omne-harness/long-run-ui/protocol'
@@ -34,6 +35,7 @@ export const domainProtocols: readonly ProtocolContract[] = [
   humanInterventionProtocol,
   goalProtocol,
   longRunProtocol,
+  imProtocol,
   toolProtocol,
   scheduleProtocol,
   calendarProtocol,

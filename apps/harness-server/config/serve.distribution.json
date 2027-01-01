@@ -222,6 +222,11 @@
       "config": {}
     },
     {
+      "id": "action-reviewer",
+      "plugin": "actionReviewerRow",
+      "config": {}
+    },
+    {
       "id": "session-before-intake",
       "plugin": "sessionBeforeIntakeRow",
       "config": {}
@@ -495,7 +500,7 @@
       "id": "session-handoff",
       "plugin": "sessionHandoffRow",
       "config": {
-        "combinationVersion": "session-composite/59"
+        "combinationVersion": "session-composite/60"
       }
     },
     {
@@ -507,7 +512,7 @@
       "id": "agent-journal",
       "plugin": "agentJournalRow",
       "config": {
-        "combinationVersion": "session-composite/59"
+        "combinationVersion": "session-composite/60"
       }
     },
     {

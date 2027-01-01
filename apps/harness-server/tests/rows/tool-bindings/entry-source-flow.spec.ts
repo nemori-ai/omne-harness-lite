@@ -4,7 +4,9 @@ import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { expect, it } from 'vitest'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { savedTenant } from '../../r9/support.ts'
+import { gateInForce } from '../../support/gate-in-force.ts'
 import { tenantOf, type ProtocolClients } from '../../support/protocol-clients.ts'
+import { undecided } from '../../support/decisions-script.ts'
 import {
   onReleaseTree,
   releaseDistribution,
@@ -62,7 +64,7 @@ function scripted() {
       return [tools('search', 'search', { query: 'probe', after: null, limit: 10 })]
     return []
   })
-  return { requests, script }
+  return { requests, script: undecided(script) }
 }
 
 // The action rules of the release, plus one that lets the deployment use the entries of the probe source.
@@ -99,7 +101,7 @@ type World = ReturnType<typeof world>
 const gateOf = (assets: Assets, tenant: TenantId, name: string) =>
   assets['describe-setting']({ tenant, owner: ownerOf(name), item: 'invoke' })
 
-// Holds a probe of this name and waits until its gate is a permission of the tenant.
+// Holds a probe of this name and waits until its gate is in force for the tenant.
 async function held({ tree, assets, tenant }: World, name: string) {
   const created = await assets['create-asset']({
     tenant,
@@ -111,9 +113,9 @@ async function held({ tree, assets, tenant }: World, name: string) {
   if (created.outcome !== 'succeeded') throw new Error(`create ${name}: ${JSON.stringify(created)}`)
   await settled(
     tree,
-    `the gate of ${name} to be a permission`,
+    `the gate of ${name} to be in force`,
     () => gateOf(assets, tenant, name),
-    value => value.outcome === 'succeeded' && value.body.item.kind === 'permission',
+    value => gateInForce(value) !== undefined,
   )
 }
 

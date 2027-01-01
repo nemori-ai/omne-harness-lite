@@ -182,6 +182,11 @@ export type ManagedCheck =
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'incomplete'; missing: readonly string[] }>
 
+export type StagedPackage =
+  | Readonly<{ kind: 'ready'; capability: CapabilityId; from: PackageReader }>
+  | Readonly<{ kind: 'absent' | 'denied' | 'unavailable' }>
+  | Readonly<{ kind: 'incomplete'; missing: readonly string[] }>
+
 export type CheckedContent =
   | Readonly<{ kind: 'data'; body: JsonValue }>
   | Readonly<{ kind: 'upload'; upload: string }>
@@ -340,6 +345,7 @@ export type TenantManagement<P> = Readonly<{
         expect?: PublishExpectation | undefined
       }>,
   ): Promise<TenantPublishOutcome>
+  staged(input: Scope<P> & Readonly<{ upload: string }>): Promise<StagedPackage>
   check(
     input: Scope<P> &
       Readonly<{
@@ -353,7 +359,12 @@ export type TenantManagement<P> = Readonly<{
     input: Scope<P> &
       Readonly<{ operationId: string; path: string; offset: number; bytes: Uint8Array }>,
   ): Promise<UploadAppend>
-  createFromUpload(input: Scope<P> & Readonly<{ operationId: string }>): Promise<UploadCommit>
+  discardUpload(
+    input: Scope<P> & Readonly<{ operationId: string }>,
+  ): Promise<Readonly<{ kind: 'discarded' | 'denied' | 'unavailable' }>>
+  createFromUpload(
+    input: Scope<P> & Readonly<{ operationId: string; takenFrom?: string | undefined }>,
+  ): Promise<UploadCommit>
   /** The outcome of an earlier committing request under this operation, without making it again. */
   recall(
     input: Scope<P> & Readonly<{ operationId: string; request: ManagedRequest }>,
@@ -390,6 +401,7 @@ type Publish<P> = (
       operationId: string
       capability: CapabilityId
       expect?: PublishExpectation | undefined
+      takenFrom?: string | undefined
     }>,
   content: PublishContent,
 ) => Promise<TenantPublishOutcome>
@@ -480,6 +492,7 @@ function publisherOf<P>(ports: Ports<P>): Publish<P> {
         capability,
         content,
         expect: scope.expect,
+        takenFrom: scope.takenFrom,
       })
     } catch {
       return { kind: 'unknown', operationId }
@@ -788,7 +801,7 @@ async function appendUpload<P>(
 async function createFromUpload<P>(
   storeFor: StoreFor<P>,
   publish: Publish<P>,
-  input: Scope<P> & Readonly<{ operationId: string }>,
+  input: Parameters<TenantManagement<P>['createFromUpload']>[0],
 ): Promise<UploadCommit> {
   const store = await storeFor(input)
   if ('kind' in store) return store
@@ -865,6 +878,20 @@ async function recallIn(
   }
 }
 
+async function withUploads<P, A>(
+  storeFor: StoreFor<P>,
+  scope: Scope<P>,
+  use: (uploads: StoreUploads) => Promise<A>,
+) {
+  const store = await storeFor(scope)
+  return 'kind' in store ? store : use(store.uploads).catch(() => UNAVAILABLE)
+}
+
+const staged = <P>(
+  storeFor: StoreFor<P>,
+  input: Parameters<TenantManagement<P>['staged']>[0],
+): Promise<StagedPackage> => withUploads(storeFor, input, uploads => uploads.reader(input.upload))
+
 async function check<P>(
   storeFor: StoreFor<P>,
   publishing: TenantPublishing<P>,
@@ -876,19 +903,12 @@ async function check<P>(
       .check({ tenant, principal, capability, content, expect: input.expect })
       .catch(() => UNAVAILABLE)
   if (input.content.kind === 'data') return asked({ kind: 'data', body: input.content.body })
-  const store = await storeFor(input)
-  if ('kind' in store) return store
-  let staged
-  try {
-    staged = await store.uploads.reader(input.content.upload)
-  } catch {
-    return UNAVAILABLE
-  }
-  if (staged.kind !== 'ready') return staged
-  const { category, name } = staged.capability
+  const arrived = await staged(storeFor, { tenant, principal, upload: input.content.upload })
+  if (arrived.kind !== 'ready') return arrived
+  const { category, name } = arrived.capability
   if (category !== capability.category || name !== capability.name)
     return { kind: 'invalid', reason: 'upload-of-another-asset' }
-  return asked({ kind: 'directory', from: staged.from })
+  return asked({ kind: 'directory', from: arrived.from })
 }
 
 async function recall<P>(
@@ -961,7 +981,13 @@ export function createTenantManagement<P>(ports: Ports<P>): TenantManagement<P> 
     createFromData: input => publish(input, { kind: 'data', body: input.body }),
     beginUpload: input => beginUpload(writableStoreFor, ports.categories, input),
     appendUpload: input => appendUpload(storeFor, input),
+    discardUpload: input =>
+      withUploads(storeFor, input, async uploads => {
+        await uploads.discard(input.operationId)
+        return { kind: 'discarded' }
+      }),
     createFromUpload: input => createFromUpload(storeFor, publish, input),
+    staged: input => staged(storeFor, input),
     check: input => check(storeFor, ports.publishing, input),
     recall: input => recall(storeFor, input),
     recallById: input => recallById(storeFor, input),

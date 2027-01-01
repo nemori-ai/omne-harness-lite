@@ -6,17 +6,19 @@ import type {
   IdentityGovernanceRecovery,
 } from '@omne-harness/identity'
 import {
+  DEFAULT_BINDING_TERMS,
   DEFAULT_TEAM_MODEL,
   DEFAULT_TEAM_ROLES,
   DEFAULT_TEAM_ROLE_MAPPING,
   qualificationsOf,
   type IdentityClock,
   type IdentityGovernance,
+  type BindingTerms,
   type IdentityOperations,
+  type OutsideAccounts,
   type InvitationTermsSource,
   type IssueLoginOutcome,
   type LoginRecognition,
-  type LoginTerms,
   type LoginTermsSource,
   type RegisterAndActivateOutcome,
   type RoleRef,
@@ -32,7 +34,9 @@ import {
   type TenantId,
 } from '@omne-harness/legal-identity'
 import type { ScryptModule } from '@omne-harness/scrypt'
+import { requestIsRefused } from '@omne-harness/sql-contract'
 import type {
+  CommitRejectReason,
   CommitResultV2,
   DomainRef,
   JsonValue,
@@ -53,6 +57,7 @@ import {
 import { addDuration, isPositive } from './deadline.ts'
 import { governanceOver } from './governance.ts'
 import {
+  delegateOf,
   newLoginProof,
   operationKey,
   randomIdentifiers,
@@ -71,8 +76,8 @@ import {
   IdentitySqlResultUnknown,
   readReason,
   unavailable,
+  type TermsBasis,
   type TimeBasis,
-  type Unavailable,
 } from './result.ts'
 import {
   HANDLERS,
@@ -100,6 +105,7 @@ export type IdentitySqlInput = Readonly<{
   scrypt: ScryptModule
   decoyMaterial: string
   identifiers?: IdentifierSource
+  bindingTerms?: BindingTerms
   principalVerifier?: PrincipalVerifier
   destinationResolver?: StandingDestinationResolver
   /** Where other processes commit to the identity domain too: how far it has committed now. */
@@ -110,6 +116,7 @@ export type IdentitySql = Readonly<{
   operations: IdentityOperations
   standing: TenantStandingSource
   governance: IdentityGovernance
+  outside: OutsideAccounts
   reservations: StandingReservations
   governanceRecovery: IdentityGovernanceRecovery
   stop(): void
@@ -117,14 +124,24 @@ export type IdentitySql = Readonly<{
 
 export { IdentitySqlResultUnknown }
 
-type TermsBasis = Readonly<{ kind: 'read'; terms: LoginTerms }> | Unavailable
 type Comparison = 'match' | 'mismatch' | Readonly<{ unavailable: string }>
-type Recall = 'committed' | 'not-committed' | 'unknown'
+type Derived = Readonly<{ material: string }> | Readonly<{ unavailable: string }>
+type Recall = 'committed' | 'rolled-back' | 'not-committed' | 'unknown'
 
 const NOT_LOGINABLE: RegisterAndActivateOutcome = Object.freeze({ kind: 'not-loginable' })
 const UNIFORM_AUTH_FAILURE: IssueLoginOutcome = Object.freeze({ kind: 'uniform-auth-failure' })
 const INVALID: LoginRecognition = Object.freeze({ kind: 'invalid' })
 const ACCEPT_ANY_SECRET = (): { ok: true } => ({ ok: true })
+const refusedRegistration = (reason: CommitRejectReason): RegisterAndActivateOutcome =>
+  requestIsRefused(reason) ? NOT_LOGINABLE : unavailable(`registration-refused:${reason}`)
+
+async function derive(scrypt: ScryptModule, secret: string): Promise<Derived> {
+  const admitted = scrypt.derive(secret, ACCEPT_ANY_SECRET)
+  if (!('done' in admitted)) return { unavailable: admitted.code }
+  const done = await admitted.done
+  return done.code === 'material' ? { material: done.material } : { unavailable: done.code }
+}
+
 const DOMAIN: DomainRef = Object.freeze({
   scope: IDENTITY_SCOPE,
   transactionDomain: IDENTITY_DOMAIN,
@@ -411,13 +428,6 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     return Object.freeze({ kind: 'read', terms: reading.terms })
   }
 
-  const derive = async (secret: string): Promise<string | undefined> => {
-    const admitted = scrypt.derive(secret, ACCEPT_ANY_SECRET)
-    if (!('done' in admitted)) return undefined
-    const done = await admitted.done
-    return done.code === 'material' ? done.material : undefined
-  }
-
   const compare = async (material: string, secret: string): Promise<Comparison> => {
     const admitted = scrypt.verify(material, secret)
     if (!('done' in admitted))
@@ -434,7 +444,8 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       const result = await storage.query(identity)
       if (result.kind === 'committed') return 'committed'
-      if (result.kind === 'rolled_back' || result.kind === 'not_committed') return 'not-committed'
+      if (result.kind === 'rolled_back') return 'rolled-back'
+      if (result.kind === 'not_committed') return 'not-committed'
     }
     return 'unknown'
   }
@@ -443,9 +454,11 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
 
   const registerAndActivate: IdentityOperations['registerAndActivate'] = async input => {
     const parsed = parseCredentialInput(input)
-    if (parsed === undefined || stopped) return NOT_LOGINABLE
-    const material = await derive(parsed.credential)
-    if (material === undefined) return NOT_LOGINABLE
+    if (parsed === undefined) return NOT_LOGINABLE
+    if (stopped) return unavailable('provider-stopped')
+    const derived = await derive(scrypt, parsed.credential)
+    if ('unavailable' in derived)
+      return unavailable(`credential-derivation-unavailable:${derived.unavailable}`)
     const account = identifiers.account()
     const organization = identifiers.organization()
     const personal = tenant(organization, account)
@@ -455,7 +468,7 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
       account: account.text,
       organization: organization.text,
       tenantText: encodeTenant(personal),
-      material,
+      material: derived.material,
       roleModel: PERSONAL_ROLE.model.model,
       roleModelRevision: PERSONAL_ROLE.model.revision,
       role: PERSONAL_ROLE.role,
@@ -466,12 +479,14 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
       case 'committed':
         return succeeded()
       case 'rolled_back':
-      case 'rejected_before_accept':
         return NOT_LOGINABLE
+      case 'rejected_before_accept':
+        return refusedRegistration(result.reason)
       case 'unknown': {
         const recalled = await recall(result.identity, 3)
         if (recalled === 'committed') return succeeded()
-        if (recalled === 'not-committed') return NOT_LOGINABLE
+        if (recalled === 'rolled-back') return NOT_LOGINABLE
+        if (recalled === 'not-committed') return unavailable('registration-not-committed')
         throw new IdentitySqlResultUnknown('the registration commit result stays unknown')
       }
       case 'identity_conflict':
@@ -569,16 +584,14 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     if (output.login.revoked) return INVALID
     const time = await readTime(record.issuedAt.value)
     if (time.kind !== 'read') return time
-    if (
-      compareInstants(time.instant, record.maxDeadline.value) >= 0 ||
-      compareInstants(time.instant, record.idleDeadline.value) >= 0
-    )
-      return INVALID
+    const past = (deadline: Instant) => compareInstants(time.instant, deadline) >= 0
+    if (past(record.maxDeadline.value) || past(record.idleDeadline.value)) return INVALID
     return Object.freeze({
       kind: 'recognized',
       account: record.account.value,
       login: record.login.value,
       tenant: record.tenant.value,
+      ...delegateOf(loginProof),
     })
   }
 
@@ -593,22 +606,23 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     ...(input.principalVerifier === undefined ? {} : { verifier: input.principalVerifier }),
     ...(input.destinationResolver === undefined ? {} : { resolver: input.destinationResolver }),
   })
-  const governance = governanceOver(
+  const governed = governanceOver(
     {
       stopped: () => stopped,
       readTime: () => readTime(),
+      readTerms,
       commit,
       writeMembership: coordination.writeMembership,
       query: identity => storage.query(identity),
       read,
     },
-    { invitationTerms, identifiers, accessRefreshGranularity: input.accessRefreshGranularity },
+    { bindingTerms: DEFAULT_BINDING_TERMS, ...input, invitationTerms, identifiers },
   )
 
   return Object.freeze({
     operations: Object.freeze({ registerAndActivate, issueLogin, recognizeLogin }),
     standing: Object.freeze({ read: readStanding }),
-    governance,
+    ...governed,
     reservations: coordination.reservations,
     governanceRecovery: coordination.governanceRecovery,
     stop() {

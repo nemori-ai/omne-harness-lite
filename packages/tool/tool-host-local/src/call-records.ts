@@ -10,9 +10,12 @@ import {
 import { decodeToolCallId, type ToolFailure, type ToolRevision } from '@omne-harness/tool-contract'
 import { callAcquisitions } from './environment-state.ts'
 import { callHostDomain, type HostAggregate } from './host-domains.ts'
+import { forwardIntentOf, forwardingConsumer, isSeal } from './invocation-forwarding.ts'
+import { sourceDomain } from './source-identities.ts'
 
 const PLAIN: readonly HostAggregate[] = ['source', 'start', 'delivery', 'control', 'web-search']
 
+type Removed = Parameters<CallRemoval['hostRecords']>
 type Dropped = Outcome<'dropped' | 'changed', ToolFailure>
 
 const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
@@ -42,7 +45,7 @@ export function createLocalCallRecords(store: ToolLedgerStore): CallRemoval['hos
     }
   }
   const forwarderPresent = async (
-    tenant: Parameters<CallRemoval['hostRecords']>[0],
+    tenant: Removed[0],
     records: readonly LedgerRecord[],
   ): Promise<Outcome<boolean, ToolFailure>> => {
     for (const record of records) {
@@ -60,7 +63,15 @@ export function createLocalCallRecords(store: ToolLedgerStore): CallRemoval['hos
     }
     return succeed(false)
   }
-  return async (tenant, call) => {
+  // The seal of the place a call forwards from belongs to no call of its own.
+  const dropSeal = async (...[tenant, call, request]: Removed): Promise<Dropped> => {
+    if (forwardIntentOf(request) === null) return succeed('dropped')
+    const domain = sourceDomain(tenant, forwardingConsumer(call))
+    const read = await store.read(domain)
+    if (read.kind !== 'complete') return unavailable(read.diagnostic)
+    return read.records.some(isSeal) ? drop(domain, read.revision) : succeed('dropped')
+  }
+  return async (tenant, call, request) => {
     const acquisitions = await callAcquisitions(store, tenant, call)
     if ('failure' in acquisitions) return acquisitions
     if (acquisitions.ok.held) return succeed('held')
@@ -77,6 +88,9 @@ export function createLocalCallRecords(store: ToolLedgerStore): CallRemoval['hos
       if ('failure' in dropped) return dropped
       if (dropped.ok === 'changed') return succeed('held')
     }
+    const sealed = await dropSeal(tenant, call, request)
+    if ('failure' in sealed) return sealed
+    if (sealed.ok === 'changed') return succeed('held')
     const last = await drop(callHostDomain(tenant, 'environment', call), acquisitions.ok.revision)
     if ('failure' in last) return last
     return succeed(last.ok === 'changed' ? 'held' : 'removed')

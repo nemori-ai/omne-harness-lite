@@ -142,6 +142,24 @@ export const ordinaryView = {
   lockedBy: null,
   editable: { kind: 'no', reason: 'locked' },
 }
+export const permissionView = {
+  kind: 'permission',
+  owner: { kind: 'asset', category: 'mcp', name: 'mail' },
+  item: 'invoke',
+  revision: settingRevision,
+  declaration: { ...declaration, title: 'Sending mail' },
+  choices: ['allow', 'ask', 'deny'].map(value => ({
+    value,
+    label: value,
+    description: value,
+    permitsOperation: value !== 'deny',
+  })),
+  default: 'ask',
+  own: null,
+  effective: { kind: 'value', value: 'ask', source: 'default' },
+  bound: null,
+  editable: { kind: 'yes' },
+}
 const invitation = { invitationId: 'inv-1', state: 'open', expiresAt: at }
 const emptyOperations = new Set([
   'revoke-login',
@@ -154,6 +172,13 @@ function governanceAnswer(operation: string, body: Record<string, unknown>): Ans
   const succeeded = (answer: unknown): Answer => ({ outcome: 'succeeded', body: answer })
   if (emptyOperations.has(operation)) return succeeded({})
   switch (operation) {
+    case 'delegate-login':
+      return succeeded({
+        loginId: otherLoginId,
+        tenantId: tenantText,
+        issuedAt: at,
+        loginProof: 'delegate.given.proof',
+      })
     case 'create-organization':
     case 'query-create-organization':
       return succeeded({ organizationId, tenantId: otherTenantText })

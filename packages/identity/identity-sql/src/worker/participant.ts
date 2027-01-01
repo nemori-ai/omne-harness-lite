@@ -18,6 +18,7 @@ import {
   isText,
   type ChangeMemberFacts,
   type CreateOrganizationFacts,
+  type DelegateLoginFacts,
   type DisposeInvitationFacts,
   type GovernanceFacts,
   type IdentityFacts,
@@ -30,6 +31,7 @@ import {
   type SwitchTenantFacts,
   type WritePreferenceFacts,
 } from './schema.ts'
+import { outsideAccount, unbindAll } from './outside-accounts.ts'
 import {
   actingCaller,
   holdsActiveRole,
@@ -127,8 +129,35 @@ const GOVERNANCE_SHAPES: Readonly<Record<GovernanceFacts['kind'], Shape>> = {
     nullable: ['targetTenant', 'targetOrganization', 'targetAccount'],
   },
   'write-preference': { text: [...CALLER, 'name', 'expected'], nullable: ['value'] },
+  'delegate-login': {
+    text: [
+      ...CALLER,
+      'delegated',
+      'proofDigest',
+      'issuedAt',
+      'maxDeadline',
+      'idleDeadline',
+      'maxLifetime',
+      'idlePeriod',
+    ],
+  },
   'revoke-login': { text: [...CALLER, 'revokedAt'], nullable: ['target'] },
   'report-access': { text: [...CALLER, 'idleDeadline', 'idleKey'] },
+  'begin-binding': { text: [...ACTING, 'platform', 'codeDigest', 'expiresAt'] },
+  'complete-binding': {
+    text: [
+      'platform',
+      'outside',
+      'codeDigest',
+      'nowKey',
+      'boundAt',
+      'tries',
+      'restUntil',
+      'forgetKey',
+    ],
+  },
+  'remove-binding': { text: [...ACTING, 'platform'] },
+  'spoil-code': { text: ['codeDigest'] },
 }
 
 function isGovernanceKind(kind: unknown): kind is GovernanceFacts['kind'] {
@@ -495,6 +524,7 @@ function leaveOrganization(
       WHERE organization = ? AND account = ?`,
     [MEMBERSHIP_REMOVED, organization, who.account],
   )
+  unbindAll(port, organization, who.account)
   return reply('succeeded')
 }
 
@@ -527,13 +557,14 @@ function applyMemberChange(
     return DENIED()
   const blocked = membershipGate(port, organization, account, mode)
   if (blocked !== undefined) return blocked
-  if (nextRole === null)
+  if (nextRole === null) {
     port.execute(
       `UPDATE id_membership SET state = ?, revision = revision + 1
         WHERE organization = ? AND account = ?`,
       [MEMBERSHIP_REMOVED, organization, account],
     )
-  else if (nextRole !== target.role)
+    unbindAll(port, organization, account)
+  } else if (nextRole !== target.role)
     port.execute(
       `UPDATE id_membership SET role = ?, revision = revision + 1
         WHERE organization = ? AND account = ?`,
@@ -577,6 +608,23 @@ function writePreference(facts: WritePreferenceFacts, port: ParticipantPort) {
     [who.account, facts.name, facts.value, now + 1],
   )
   return reply('succeeded', { revision: String(now + 1) })
+}
+
+/** A login of the account of a live caller, that stands where the caller stands. */
+function delegateLogin(facts: DelegateLoginFacts, port: ParticipantPort) {
+  const who = liveCaller(port, facts.login, facts.nowKey)
+  if (who.kind !== 'caller') return reply(who.outcome)
+  issueLogin(
+    {
+      ...facts,
+      kind: 'issue-login',
+      login: facts.delegated,
+      account: who.account,
+      tenantText: who.selection,
+    },
+    port,
+  )
+  return reply('succeeded', { tenantText: who.selection })
 }
 
 function revokeLogin(facts: RevokeLoginFacts, port: ParticipantPort) {
@@ -639,10 +687,17 @@ function governance(
       return switchTenant(facts, port)
     case 'write-preference':
       return writePreference(facts, port)
+    case 'delegate-login':
+      return delegateLogin(facts, port)
     case 'revoke-login':
       return revokeLogin(facts, port)
     case 'report-access':
       return reportAccess(facts, port)
+    case 'begin-binding':
+    case 'complete-binding':
+    case 'remove-binding':
+    case 'spoil-code':
+      return reply(outsideAccount(facts, port).outcome)
     default: {
       const _exhaustive: never = facts
       return { kind: 'unsupported', basis: { reason: `facts ${String(_exhaustive)}` } }

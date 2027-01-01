@@ -5,7 +5,7 @@ import {
   organizationCodec,
   tenant,
 } from '@omne-harness/legal-identity'
-import { compareInstants } from '@omne-harness/utc-instant'
+import { compareInstants, type Duration, type Instant } from '@omne-harness/utc-instant'
 import type {
   IdentityOperations,
   IdentityOperationsOptions,
@@ -62,6 +62,52 @@ async function readTerms(terms: LoginTermsSource): Promise<TermsBasis> {
   return Object.freeze({ kind: 'read', terms: reading.terms })
 }
 
+type Deadlines = Readonly<{
+  kind: 'read'
+  maxDeadline: Instant
+  idleDeadline: Instant
+  idlePeriod: Duration
+}>
+
+export async function deadlinesFrom(
+  now: Instant,
+  terms: LoginTermsSource,
+): Promise<Deadlines | Unavailable> {
+  const lifetimes = await readTerms(terms)
+  if (lifetimes.kind !== 'read') return lifetimes
+  const { maxLifetime, idlePeriod } = lifetimes.terms
+  const maxDeadline = addDuration(now, maxLifetime)
+  const idleDeadline = addDuration(now, idlePeriod)
+  if (maxDeadline === undefined || idleDeadline === undefined)
+    return unavailable('a deadline falls outside years 0000 to 9999')
+  return Object.freeze({ kind: 'read', maxDeadline, idleDeadline, idlePeriod })
+}
+
+export function recordLogin(
+  records: IdentityRecords,
+  { maxDeadline, idleDeadline, idlePeriod }: Deadlines,
+  given: Pick<LoginRecord, 'account' | 'issuedAt' | 'selection' | 'delegate'>,
+) {
+  const login = emit(loginStateCodec, 'lgn_')
+  const random = randomBytes(32).toString('base64url')
+  const { delegate } = given
+  const loginProof =
+    delegate === undefined
+      ? random
+      : `delegate.${Buffer.from(delegate).toString('base64url')}.${random}`
+  const stored: LoginRecord = {
+    ...given,
+    login,
+    maxDeadline,
+    idlePeriod,
+    idleDeadline,
+    revoked: false,
+  }
+  records.loginsByProof.set(loginProof, stored)
+  records.loginsById.set(login.text, stored)
+  return { login, maxDeadline, idleDeadline, loginProof }
+}
+
 export function operationsOver(
   records: IdentityRecords,
   instance: Instance,
@@ -72,7 +118,8 @@ export function operationsOver(
     const credential = field(input, 'credential')
     if (!isFilledText(loginIdentifier) || !isFilledText(credential))
       return Promise.resolve(NOT_LOGINABLE)
-    if (storeDown(instance, 'accounts') !== undefined) return Promise.resolve(NOT_LOGINABLE)
+    const down = storeDown(instance, 'accounts')
+    if (down !== undefined) return Promise.resolve(down)
     if (records.accountsByIdentifier.has(loginIdentifier)) return Promise.resolve(NOT_LOGINABLE)
     const account = emit(accountCodec, 'acc_')
     const organization = emit(organizationCodec, 'org_')
@@ -105,12 +152,8 @@ export function operationsOver(
     // 1. The basis comes first, so `basis-unavailable` never tells whether the credential matches.
     const time = await readTime(instance)
     if (time.kind !== 'read') return time
-    const lifetimes = await readTerms(terms)
-    if (lifetimes.kind !== 'read') return lifetimes
-    const maxDeadline = addDuration(time.instant, lifetimes.terms.maxLifetime)
-    const idleDeadline = addDuration(time.instant, lifetimes.terms.idlePeriod)
-    if (maxDeadline === undefined || idleDeadline === undefined)
-      return unavailable('a deadline falls outside years 0000 to 9999')
+    const deadlines = await deadlinesFrom(time.instant, terms)
+    if (deadlines.kind !== 'read') return deadlines
     const loginIdentifier = field(input, 'loginIdentifier')
     const credential = field(input, 'credential')
     if (!isFilledText(loginIdentifier) || !isFilledText(credential)) return UNIFORM_AUTH_FAILURE
@@ -119,20 +162,11 @@ export function operationsOver(
     const record = records.accountsByIdentifier.get(loginIdentifier)
     if (record === undefined || !timingSafeEqual(record.digest, digestOf(record.salt, credential)))
       return UNIFORM_AUTH_FAILURE
-    const login = emit(loginStateCodec, 'lgn_')
-    const loginProof = randomBytes(32).toString('base64url')
-    const stored: LoginRecord = {
-      login,
+    const { login, maxDeadline, idleDeadline, loginProof } = recordLogin(records, deadlines, {
       account: record.account,
       issuedAt: time.instant,
-      maxDeadline,
-      idlePeriod: lifetimes.terms.idlePeriod,
-      idleDeadline,
       selection: record.tenant,
-      revoked: false,
-    }
-    records.loginsByProof.set(loginProof, stored)
-    records.loginsById.set(login.text, stored)
+    })
     return Object.freeze({
       kind: 'succeeded',
       login,
@@ -166,6 +200,7 @@ export function operationsOver(
       account: record.account,
       login: record.login,
       tenant: record.selection,
+      ...(record.delegate !== undefined && { delegate: record.delegate }),
     })
   }
 

@@ -32,6 +32,7 @@ function view(over: Readonly<Record<string, unknown>> = {}): Described {
       item: 'run',
       revision: '7',
       own: null,
+      effective: { kind: 'value', value: 'ask', source: 'default' },
       bound: null,
       editable: { kind: 'yes' },
       ...over,
@@ -234,6 +235,18 @@ describe('writing the lasting pick on a card answer', () => {
     const other = world(view({ own: 'auto' }))
     expect(await other.picks.write(answer('deny'))).toBe('written')
     expect(other.sets).toHaveLength(1)
+  })
+
+  it('does not say a pick stands that no governance declaration interprets now', async () => {
+    const undeclared = {
+      own: 'auto',
+      effective: { kind: 'undeclared' },
+      editable: { kind: 'no', reason: 'not-a-source' },
+    }
+    const w = world(view(undeclared))
+    expect(await w.picks.write(answer('allow'))).toBe('not-writable')
+    expect(await w.picks.writable(gate)).toEqual({ allow: false, deny: false })
+    expect(w.sets).toEqual([])
   })
 
   it('sets the pick of one target, and writes nothing when that target already holds it', async () => {

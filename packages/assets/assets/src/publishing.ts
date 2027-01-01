@@ -19,11 +19,17 @@ export type TenantPublishRequest<P> = Readonly<{
   capability: CapabilityId
   content: PublishContent
   expect?: PublishExpectation | undefined
+  takenFrom?: string | undefined
 }>
 
-/** Who published a version: a person, or an agent in its session; not known when the caller could not be told. Kept once, never changed. */
+/** Who published a version: a person, or an agent in its session; not known when the caller could not be told. Kept once, never changed. `takenFrom` is what they said, not checked. */
 export type Publisher =
-  | Readonly<{ kind: 'person'; principal: string }>
+  | Readonly<{
+      kind: 'person'
+      principal: string
+      through?: string | undefined
+      takenFrom?: string | undefined
+    }>
   | Readonly<{ kind: 'agent'; principal: string; session: string }>
   | Readonly<{ kind: 'unknown' }>
 
@@ -76,7 +82,7 @@ export type TenantPublishing<P> = Readonly<{
   check(request: TenantCheckRequest<P>): Promise<TenantCheckOutcome>
 }>
 
-export type TenantCheckRequest<P> = Omit<TenantPublishRequest<P>, 'operationId'>
+export type TenantCheckRequest<P> = Omit<TenantPublishRequest<P>, 'operationId' | 'takenFrom'>
 
 /** How a new holding would stand against what the wider layers hold under its name. */
 export type PublishStanding =
@@ -204,7 +210,10 @@ export function createTenantPublishing<P>(ports: {
       if ('kind' in ready) return ready
       const { operationId, capability } = request
       try {
-        const publisher = ports.whoPublishes?.(request.principal) ?? UNKNOWN_PUBLISHER
+        const who = ports.whoPublishes?.(request.principal) ?? UNKNOWN_PUBLISHER
+        const { takenFrom } = request
+        const publisher =
+          who.kind === 'person' && takenFrom !== undefined ? { ...who, takenFrom } : who
         return await ready.local.publish({
           operationId,
           capability,

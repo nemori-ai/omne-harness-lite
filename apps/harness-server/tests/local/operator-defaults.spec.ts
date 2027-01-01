@@ -241,21 +241,25 @@ describe('localOperatorLayer over the bundled distribution', () => {
     })
   })
 
-  describe('the limits of one worker process, against the sessions its storage threads keep hot', () => {
+  describe('the limits of one worker process, against the hot sessions it is designed for', () => {
     const storage = configOf(layer, 'storage') as Record<string, number>
     const tools = configOf(layer, 'tool-records') as {
       capacity: number
       configuration: { queueCapacity: number }
     }
     const agent = configOf(layer, 'agent-host') as { toolConcurrency: number }
-    const hot = Math.floor(Number(storage['maxWorkers']) / 2)
+    const hot = 16
     const READS_A_STARTING_SESSION_ISSUES = 18
 
-    it('are sized for sixteen hot sessions: each holds one write thread and one read thread', () => {
-      expect({ hot, toolConcurrency: agent.toolConcurrency }).toEqual({
-        hot: 16,
-        toolConcurrency: 8,
+    it('let the sessions share threads of the storage: a hot one takes an open file, and there is room for all', () => {
+      const { maxWorkers, ownerWriterThreads, maxOwnerWriters } = storage
+      expect({ maxWorkers, ownerWriterThreads, maxOwnerWriters }).toEqual({
+        maxWorkers: 32,
+        ownerWriterThreads: 8,
+        maxOwnerWriters: 256,
       })
+      expect(maxOwnerWriters).toBeGreaterThanOrEqual(hot)
+      expect(agent.toolConcurrency).toBe(8)
     })
 
     it('hold every tool call and every model call those sessions may have under way', () => {
@@ -570,11 +574,12 @@ describe('localOperatorLayer over the bundled distribution', () => {
         'session.frozen',
       ]),
     )
-    // The client reads the bindings of the calls, what a loop's own calls left for a person and how each input
+    // The client reads the bindings of the calls and how those in the background ended, what a loop's own calls left for a person and how each input
     // was routed (a live call's frames ride on it); an agent reading sessions with the Sessions tool reads none.
     expect(LOCAL_CLIENT_HISTORY_KINDS).toEqual([
       ...LOCAL_HISTORY_KINDS,
       'call.bound',
+      'call.background-settled',
       'run.call-recorded',
       'intake.routed',
       'session.workspace-changed',
@@ -582,6 +587,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'message.compaction',
     ])
     expect(LOCAL_HISTORY_KINDS).not.toContain('call.bound')
+    expect(LOCAL_HISTORY_KINDS).not.toContain('call.background-settled')
     expect(LOCAL_HISTORY_KINDS).not.toContain('run.call-recorded')
     expect(LOCAL_HISTORY_KINDS).not.toContain('intake.routed')
     expect(LOCAL_HISTORY_KINDS).not.toContain('session.workspace-changed')
@@ -619,6 +625,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'DynamicWorkflow',
       'Files',
       'Goal',
+      'IM',
       'IsolatedCopies',
       'Jobs',
       'LongRun',

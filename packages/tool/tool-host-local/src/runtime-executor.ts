@@ -20,6 +20,7 @@ import {
   type FileChangeTelling,
 } from './change-telling.ts'
 import { withTimers } from './foreground-timers.ts'
+import { createForwardedEnds } from './forwarded-ends.ts'
 import type { LostExecutionsInput } from './lost-execution.ts'
 import { createRecoveryScans } from './recovery-scans.ts'
 import { createLocalToolResultDelivery } from './result-delivery.ts'
@@ -174,6 +175,15 @@ function tellingOfChanges(
   }
 }
 
+function forwardedCopiesOf(
+  { sources }: ExecutorInput['settings'],
+  dependencies: ExecutorInput['dependencies'],
+) {
+  const end = createForwardedEnds(dependencies.commands, dependencies)
+  return (given: Parameters<typeof sources.releaseReceivedCopies>[0]) =>
+    sources.releaseReceivedCopies(given, end)
+}
+
 const keyOf = (wake: Wake) => canonicalDigest([wake.tenant, wake.call])
 
 export function createRuntimeExecutor(input: ExecutorInput) {
@@ -200,7 +210,7 @@ export function createRuntimeExecutor(input: ExecutorInput) {
     identities: dependencies.operationIdentities,
     access: settings.access.guard,
     position: { access: settings.resolveAccess, receiver: input.receiver },
-    forwardedCopies: settings.sources.releaseReceivedCopies,
+    forwardedCopies: forwardedCopiesOf(settings, dependencies),
     capacity: settings.capacity,
     pacing: {
       initialMs: settings.configuration.driverRetryDelayMs ?? 1000,

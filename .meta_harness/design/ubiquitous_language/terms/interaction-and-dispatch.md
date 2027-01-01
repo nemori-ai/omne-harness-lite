@@ -248,9 +248,9 @@
 > tells which source, and which extension. A tool can raise a form card as well as an inquiry.
 
 - **形态**：对象
-- **出处**：[PF-008 §4 决策卡片](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-008-human-in-the-loop/design.md#决策卡片) · [§6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-008-human-in-the-loop/design.md#63-卡片自包含但要留得住溯源的路)（rev 7） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 10）
-- **注意 ①**：**一张卡片只能被答一次**，在会话里答还是在[池子](#ul-decision-pool--决策池--decision-pool)里答**都算数**，
-  **答完两处一起消失**——**同一张卡片有两套状态，人就再也不信任这个池子了**
+- **出处**：[PF-008 §4 决策卡片](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-008-human-in-the-loop/design.md#决策卡片) · [§6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-008-human-in-the-loop/design.md#63-卡片自包含但要留得住溯源的路)（rev 7） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 11）
+- **注意 ①**：**一张卡片只能被答一次**，在会话里答还是在[池子](#ul-decision-pool--决策池--decision-pool)里答，或从[绑定的外部账号](subjects-and-ownership.md#ul-bound-outside-account--绑定的外部账号--bound-outside-account)上答那几类写明可以的卡，**都算数**，
+  **答完各处一起消失**——**同一张卡片有两套状态，人就再也不信任这个池子了**
 - **注意 ②**：**「在会话里答」指的是在会话里那张卡片上答，不是发一条消息**。
   **答复只在卡片上做，消息永远是消息**——这消解了「等待期间用户发来的话是答复还是新交代」这个歧义
 - **注意 ③**：**卡片要让人看出「答了它会解除什么」**——同一个会话可能有好几张卡片悬着，
@@ -272,7 +272,7 @@
 > module that knows the kind renders it in its own way).
 
 - **形态**：属性
-- **出处**：[人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 10）
+- **出处**：[人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 11）
 - **别混**：不是卡片的选项，也不是卡上说明「谁在问、六档各管多大」的那部分——那些由系统生成，每张放行卡片都一样
 - **注意 ①**：**实现方没提供、或这一次给不出时，卡片照常发出**；给不出时卡上写明；详情的毛病不挡问人
 - **注意 ②**：**它在问人的那一刻算一次，随卡片保存**；重看同一张卡片看到的是同一份
@@ -295,7 +295,7 @@
 > is guessed.
 
 - **形态**：属性
-- **出处**：[官方工具：动作放行与环境准入](../../product/official-tools/design.md#动作放行与环境准入)（rev 39） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 10）
+- **出处**：[官方工具：动作放行与环境准入](../../product/official-tools/design.md#动作放行与环境准入)（rev 39） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 11）
 - **别混**：不是[放行详情](#ul-release-detail--放行详情--release-detail)——详情讲这一次要做什么，只给人看；放行目标参加判断与核对。也不是[秘密去处](#ul-secret-destination--秘密去处--secret-destination)——去处管一个秘密值可以填进哪里，由消费它的设施另核
 - **注意 ①**：**有放行目标不等于持续授权按目标给**：一项权限声明了自己带目标，卡片上有持续效果的四档才只管这个目标
 - **注意 ②**：**目标变了，动作不执行**：人作答之后变了，这次不执行；执行到一半变了，后面的步骤不做。这不是再判一次许不许
@@ -579,31 +579,33 @@
 
 ### UL-inbound-arrival · 入站到达 · Inbound Arrival
 
-> **中**：**外面要送进一条[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)的一件事，
+> **中**：**外面要送进一条[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)、会成为会话消息的一件事，
 > 被受理之后成为的那条事实。**受理**是一个动作，不是一个通道**——
-> 东西送到了不等于被受理；**受理以完整持久提交为准**。普通消息的受理事实与待处理资格一起成立；卡片答复和控制指令记录各自目标与处置责任，不进入普通消息队列。回执未知不表示未受理。
+> 东西送到了不等于被受理；**受理以完整持久提交为准**，受理事实与待处理资格一起成立。这一步叫输入受理。回执未知不表示未受理。
 > 它**归属于恰好一条工作线**、**有一个来源**，而且**受理了就不会凭空消失**：
 > 要么被消费，要么被明确关掉，**两种都留痕**。
+> 卡片答复与控制指令不是入站到达：答复回到原卡片，控制指令交控制处理方。
 >
-> **EN**: **A thing from outside, destined for one work thread, as it exists once it has
-> been admitted.** Admission is **an action, not a channel** — something reaching the
-> system is not yet admitted. Admission requires a complete durable commit. For ordinary messages, the admission fact and pending eligibility take effect together. Card replies and control commands retain their own targets and handling responsibility; they do not enter the ordinary-message queue. A missing acknowledgement does not mean admission failed. It **belongs to exactly one work thread**, **carries a source**, and **once
+> **EN**: **A thing from outside that is destined for one work thread and is to become a message there, as it exists
+> once it has been admitted.** Admission is **an action, not a channel** — something reaching the
+> system is not yet admitted. Admission requires a complete durable commit: the admission fact and pending eligibility take effect together.
+> This step is called Intake. A missing acknowledgement does not mean admission failed. It **belongs to exactly one work thread**, **carries a source**, and **once
 > admitted never vanishes silently**: it is either consumed or explicitly closed out,
-> and **both leave a trace**.
+> and **both leave a trace**. A card reply and a control command are not inbound arrivals: the reply goes back to its card, and the command goes to whoever handles the control.
 
 - **形态**：对象
-- **出处**：[PF-014 §4 入站到达](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-014-inbound-intake-and-queueing/design.md#入站到达)（rev 14）
-- **别混 ①**：**它不是一条[消息](record-and-context.md#ul-message--消息--message)。**
+- **出处**：[会话与工作「提交输入后，知道系统是否已经接下工作」](../../product/sessions-and-work/design.md#提交输入后知道系统是否已经接下工作)（rev 30）
+- **别混 ①**：**它不是[消息](record-and-context.md#ul-message--消息--message)本身。**
   消息回答**谁在说话**；入站到达回答**外面送进来了一件什么事**。
-  **有的到达会成为消息**（进[待处理消息队列](agent-runtime-loop.md#ul-pending-message-queue--待处理消息队列--pending-message-queue)），
-  **有的不会**——一张卡片的答复、一条[控制指令](#ul-control-command--控制指令--control-command)都不是消息
+  受理之后它进[待处理消息队列](agent-runtime-loop.md#ul-pending-message-queue--待处理消息队列--pending-message-queue)，等着被承接
 - **别混 ②**：**与[增量到达](record-and-context.md#ul-incremental-arrival--增量到达--incremental-arrival)是两回事。**
   那条说的是**一条消息的内容分几次到齐**，这条说的是**一件事从外面进到会话里**。
   **裸写「到达」不作数**，两处都要带限定
 - **注意**：**「从哪个通道进来」是它的一个属性，不是它的种类**——
   交付面、连接件送达、定时到点、别的会话捎话，**同一套受理规矩，差别只在取值**；
-  **斜杠命令不是来源取值**，它是经交付面进来的到达在受理时被认出的内容标注
-- **注意**：只有会成为会话消息的到达才取得待处理资格，这一步叫输入受理（Intake）。卡片答复回到等待的拥有者，控制指令交它的处理方，它们不经输入受理。见 [C-89](../conflicts.md#c-89入站到达与输入受理的范围)
+  **斜杠命令不是来源取值**：绑定提示词或 Skill 的，是经交付面进来的到达在受理时被认出的内容标注；
+  系统命令交给对应的操作去做，不成为会话消息，所以不是入站到达
+- **注意**：输入受理只有这一种含义，范围的裁定见 [C-89](../conflicts.md#c-89入站到达与输入受理的范围)
 
 
 ### UL-background-result-eligibility · 后台结果投递资格 · Background Result Eligibility
@@ -785,22 +787,28 @@
 > 三条性质合起来才是它：**它不是内容**（不进 agent 的上下文去被理解，
 > 它改的是执行权或队列本身）、**它不排队**（排队的意思是「等一个合适的时候」，
 > 而它要的恰恰是现在）、**它的语义归定义那个动作的 topic**。
+> 它交给控制处理方，不经输入受理；控制的意图记进会话日志，重试认回原来的那一条。
 >
 > **EN**: **A user's direct disposition of what is happening, or of the pending message
 > queue itself.** Three properties together constitute it: it is **not content** (it
 > never enters the agent's context to be interpreted; it changes execution rights or
 > the queue), it **does not queue** (queueing means waiting for a suitable moment, and
 > what it wants is precisely *now*), and **its meaning belongs to whichever topic
-> defines that action**.
+> defines that action**. It goes to whoever handles the control and does not pass through Intake. Its intent is recorded
+> in the session log, and a retry finds the original command again.
 
-- **形态**：变体（父：[入站到达](#ul-inbound-arrival--入站到达--inbound-arrival)）
-- **出处**：[PF-014 §4 控制指令](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-014-inbound-intake-and-queueing/design.md#控制指令)（rev 14）
+- **形态**：对象
+- **出处**：[会话与工作「插队、取消工作和归档有不同影响范围」](../../product/sessions-and-work/design.md#插队取消工作和归档有不同影响范围)（rev 30） ·
+  [提交输入后，知道系统是否已经接下工作](../../product/sessions-and-work/design.md#提交输入后知道系统是否已经接下工作) ·
+  [在协作历史中看清发生过什么](../../product/sessions-and-work/design.md#在协作历史中看清发生过什么)（日志记录控制意图与实际结局） ·
+  [J-SW06 插队或停止指定范围的工作](../../product/sessions-and-work/design.md#j-sw06-插队或停止指定范围的工作)（控制重试认回原事实）（rev 30）
 - **别混 ①**：**与[斜杠命令](capabilities-and-composition.md#ul-slash-command--斜杠命令--slash-command)不是一回事。**
   绑定提示词或 skill 的斜杠命令是**内容**——它要 agent 去做一件事，因此进队列；
   绑定系统业务流程的那种不进队列，但它触发的是一条业务流程、留一条记录，也不是处置；
   控制指令是**处置**。**判据是问一句：它是内容还是处置？**
 - **别混 ②**：**「敲键盘」不是一类到达**，它是**发出一条控制指令的一种敲法**——
   同一条指令可以敲键盘发、点按钮发、调接口发
+- **别混 ③**：**不是[入站到达](#ul-inbound-arrival--入站到达--inbound-arrival)。**到达会成为会话消息，控制指令不会
 - **注意**：**本条只定这三条共同性质，不发明任何一条具体指令。**
   [取消与强制停止](agent-runtime-loop.md#ul-forced-stop--强制停止--forced-stop)、[插队](#ul-queue-jump--插队--queue-jump)各有各的拥有者
 
@@ -809,18 +817,18 @@
 > **中**：用户发出的一条[控制指令](#ul-control-command--控制指令--control-command)，
 > 意思是**「这句话我要现在就被看到」**。它做**三件事，要么一起成立、要么都不成立**：
 > 按**最大程度保留**的原则处置 loop 正停着的那一步、
-> 把用户这句话放到[待处理消息队列](agent-runtime-loop.md#ul-pending-message-queue--待处理消息队列--pending-message-queue)的**队首**、
+> 把用户这句话（它是一条普通的[入站到达](#ul-inbound-arrival--入站到达--inbound-arrival)）放到[待处理消息队列](agent-runtime-loop.md#ul-pending-message-queue--待处理消息队列--pending-message-queue)的**队首**、
 > 落下相应的占位与提醒**让 agent 知道刚才发生了什么、为什么**。
 >
 > **EN**: A user's control command meaning **"I want this seen right now."** It does
 > **three things, all or none**: it disposes of whatever step the loop is stopped at,
 > under the principle of **preserving as much as possible**; it puts the user's
-> sentence **at the head** of the pending message queue; and it records the
+> sentence, which is an ordinary inbound arrival, **at the head** of the pending message queue; and it records the
 > corresponding placeholders and reminders so **the agent knows what just happened and
 > why**.
 
 - **形态**：变体（父：[控制指令](#ul-control-command--控制指令--control-command)）
-- **出处**：[PF-014 §4 插队](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-014-inbound-intake-and-queueing/design.md#插队)（rev 14）
+- **出处**：[会话与工作「插队、取消工作和归档有不同影响范围」](../../product/sessions-and-work/design.md#插队取消工作和归档有不同影响范围)（rev 30）
 - **别混 ①**：**它不终止[运行](agent-runtime-loop.md#ul-run--运行--run)。**
   这是它与**取消**最要紧的差别：取消让运行落终态，
   **插队只是把运行推到下一次取消息那一点**，运行一直活着
@@ -2018,7 +2026,7 @@
 > **EN**: A kind of decision card. The tool that raises it lists several fields for a person to fill in at once, and the person fills them in on the card and submits. Each field has a name, a description and a kind, and a field can be a secret field. Its answer gives, for each field, a value, a secret reference, or nothing. As with any other card, the person can submit free text instead, or decline.
 
 - **形态**：变体（父：[决策卡片](#ul-decision-card--决策卡片--decision-card)）
-- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 10）
+- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 11）
 - **别混**：不是[问询](#ul-inquiry--问询--inquiry)。问询一个问题一张卡，给候选项；表单卡一张卡多个字段，可以带加密字段
 
 ### UL-secret-field · 加密字段 · Secret Field
@@ -2028,7 +2036,7 @@
 > **EN**: A mark on one field of a form card. The field's value goes to the secret custody. It does not enter the card's answer, the session history, or anything given to the model, and the answer keeps only a secret reference. The card's issuer can set the mark, and the person can set it on a field the issuer left unmarked. The person cannot remove a mark the issuer set.
 
 - **形态**：属性
-- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 10）
+- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 11）
 - **注意**：有加密字段的表单卡必须写明[秘密去处](#ul-secret-destination--秘密去处--secret-destination)
 
 ### UL-secret-reference · 秘密引用 · Secret Reference
@@ -2038,7 +2046,7 @@
 > **EN**: An opaque token that stands in for a secret value in answers and tool parameters. It points to one value in the secret custody: the value of one secret field in one submission of a form card, or a value kept under the tenant. Whoever holds the token cannot read the value. Only the facility that consumes it takes the value, and only at its secret destination.
 
 - **形态**：属性
-- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 10）
+- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 11）
 - **注意**：指到一次提交的那一种只在卡片所属的那项工作还在时有效，工作结束后值被删除，引用失效
 - **别混**：不是[模型凭据](capabilities-and-composition.md#ul-model-credential--模型凭据--model-credential)或 MCP 凭据。那两样是秘密设置项，由人在设置里配（[资产与规则：配置资产的行为](../../product/assets-and-rules/design.md#配置资产的行为同时守住权限上界)（rev 16））
 
@@ -2049,7 +2057,7 @@
 > **EN**: Where a secret value may be used. It is fixed when the form card is registered and written on the card, so the person sees it before filling the card in. A secret reference can be taken only at its destination, and a mismatch is refused. The kinds of destination are a closed set: one website origin in the browser.
 
 - **形态**：属性
-- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 10）
+- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 11）
 - **注意**：去处只收紧秘密能去的地方。一次动作许不许，仍由放行判断在发起点判
 
 ### UL-result-view · 结果界面 · Result View
@@ -2073,5 +2081,45 @@
 - **形态**：属性
 - **出处**：[回来之后，在一个面板上看和处置](../../product/notifications/design.md#j-no02)（rev 10）
 - **别混**：不是通知的对象。对象说这条关于什么，订阅的范围按它判；归处只管摆在哪一块，不影响送给谁、多急
+
+### UL-im-exchange · IM 往来 · IM Exchange
+
+> **中**：一个人的助理在公司 IM 上与同事谈的一件事：一个话题，一个人的私聊，或没有话题的群里同一个人说的、互相引用的那一串。由租户、[IM 账号](#ul-im-account--im-账号--im-account)、在哪、哪一段这四样指明；它有自己的状态（它在谈、你接手、停了、谈完了），同一时刻至多由一段对话来答。
+>
+> **EN**: One matter that a person's assistant talks over with colleagues on the company's IM platform: a topic, a private talk with one person, or, in a group without topics, the run of messages that quote one another or come from one person. Tenant, IM account, place and run name it. It has a state of its own (talking, taken over, stopped, over), and at most one session answers in it at a time.
+
+- **形态**：对象
+- **出处**：[一段往来](../../product/im/design.md#exchange)（rev 1）
+- **别混**：不是[会话](agent-runtime-loop.md#ul-session--会话--session)。往来在平台上，会话在系统里；换人接手、谈完再来，往来还是那一段
+
+### UL-im-reply-brief · 代答说明 · Reply Brief
+
+> **中**：人写给助理的一份说明，管 IM 上的一个群或一个人：来找时能说什么、不能说什么，给它看哪个工作区，另外能替人查哪几样。没有它，助理不替人答话。
+>
+> **EN**: What a person writes for the assistant about one group or one person on the IM platform: what may and may not be said when they come, which workspace it may read, and which few look-ups it may make for them. Without one, the assistant does not answer in the person's name.
+
+- **形态**：对象
+- **出处**：[代答说明](../../product/im/design.md#reply-brief)（rev 1）
+- **别混**：不是权限。「这个群可以自己回」是一条带目标的权限取值，不写在它里面；它写的「先问我」只是给 agent 看的话。也不是[通话委托](#ul-live-delegation--通话委托--live-delegation)
+
+### UL-im-account · IM 账号 · IM Account
+
+> **中**：租户持有的一份资产，写明助理在一家 IM 平台上用哪个应用的身份收发：由哪个[IM 收发](#ul-im-provider--im-收发--im-provider)去连、它要的选项、要人填的密钥叫什么。
+>
+> **EN**: An asset a tenant holds that says under which application identity the assistant sends and receives on one IM platform: which IM provider connects, the options it takes, and the names of the secrets a person fills in.
+
+- **形态**：对象
+- **出处**：[公司接什么](../../product/im/design.md#connect)（rev 1）
+- **别混**：不是[绑定的外部账号](subjects-and-ownership.md#ul-bound-outside-account--绑定的外部账号--bound-outside-account)。那一个说平台上的谁是本人，这一个是助理自己的身份
+
+### UL-im-provider · IM 收发 · IM Provider
+
+> **中**：把一家 IM 平台的消息翻成统一的形状、把要发的话交给那家平台的一份实现，放在 `im.providers` 上，附一张能力表说自己做得了什么。
+>
+> **EN**: An implementation, placed on `im.providers`, that turns the messages of one IM platform into the common shape and gives that platform what is to be sent, with a table of what it is able to do.
+
+- **形态**：对象
+- **出处**：[各家差得很大](../../product/im/design.md#capabilities)（rev 1）
+- **别混**：不是通知的投递渠道。渠道单向往外送；它收也发，还答得出一条发没发出去
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

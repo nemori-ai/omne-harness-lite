@@ -4,10 +4,15 @@ import {
   askerIsStopped,
   bringsBack,
   changedSession,
+  entryReads,
+  entryWrites,
   farewellReads,
   farewellWrites,
   isAtRest,
+  isClosedAfterwards,
+  isDenialTrue,
   isThere,
+  leaverIsUnsure,
   leaverReads,
   leaverWrites,
   personWrites,
@@ -25,6 +30,15 @@ import {
 
 let world: World = worldOf('none', 1, 1)
 
+export const doEntryReads = () => {
+  world = entryReads(world)
+}
+export const doEntryWrites = () => {
+  world = entryWrites(world)
+}
+export const doLeaverIsUnsure = () => {
+  world = leaverIsUnsure(world)
+}
 export const doTargetEnds = (how: 'answered' | 'on-its-own' | 'stopped') => {
   world = targetEnds(world, how)
 }
@@ -85,3 +99,5 @@ export const invToldOnce = () => world.inputs.length <= 1
 export const invNotWokenOnceRead = () => !world.wokenAfterRead
 export const invStoppedWakesNobody = () => !world.wokenByStopped
 export const invNobodyMissedAtRest = () => !isAtRest(world) || isThere(world)
+export const invDeniedNeverRuns = () => isDenialTrue(world)
+export const invNothingBeginsAfterwards = () => isClosedAfterwards(world)

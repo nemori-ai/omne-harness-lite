@@ -91,6 +91,7 @@ export type ToolGate = Readonly<{
   known?: readonly string[]
   on?: Readonly<{ layers: readonly string[]; without?: string }>
   refusedFor?: 'session'
+  outside?: true
 }>
 /** The kind of a typed release detail, with its major version, and the JSON Schema of its value. */
 export type ToolCommandReleaseDetail = Readonly<{ kind: string; schema: JsonValue }>
@@ -129,8 +130,10 @@ export type ToolCommandDeclaration = Readonly<{
   slices?: boolean
   conditions?: ToolCallConditions
   readOnly?: boolean
+  consequence?: ToolConsequence
 }>
 export type ToolCallConditions = readonly string[]
+export type ToolConsequence = 'lasting' | 'grave'
 export type ToolImplementationShape =
   | Readonly<{
       kind: 'function'
@@ -139,6 +142,7 @@ export type ToolImplementationShape =
       program?: ToolProgramAccess
       conditions?: ToolCallConditions
       readOnly?: boolean
+      consequence?: ToolConsequence
       connects?: readonly string[]
     }>
   | Readonly<{

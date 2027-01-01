@@ -120,6 +120,25 @@ describe('loseIfLost: the one place a request hands what lostOf found to the tab
 })
 
 describe('a status page hears when a connection is lost', () => {
+  it('a connection that could not be made tells it too, once the endpoint stands as lost, and each time it was tried: who read it meanwhile read it as preparing', async () => {
+    const out = { discover: { kind: 'not-sent', cause: 'connection-unavailable' } } as const
+    const w = world({ script: [out, out, out, { discover: peerIdentityOf() }] })
+    adoptHttp(w, files, { auth: 'none' })
+    const stood: string[] = []
+    const decision = await admit(w.ports, alice, files)
+    if (decision.kind !== 'admitted') throw new Error(`not admitted: ${decision.kind}`)
+    const { holding } = decision.endpoint.ref
+    const table = createConnectionTable(w.ports, w.config, {
+      startBound: startTimeout,
+      changed: tenant => stood.push(table.stateOf(tenant, holding).kind),
+    })
+    for (let tries = 0; tries < 3; tries += 1)
+      expect(await table.ensure(decision.endpoint, alice)).toHaveProperty('failure')
+    expect(stood).toEqual(['lost', 'lost', 'lost'])
+    expect(await table.ensure(decision.endpoint, alice)).toHaveProperty('ok')
+    expect(stood).toEqual(['lost', 'lost', 'lost', 'ready'])
+  })
+
   it('losing a ready connection tells the change for its tenant once; an answer that leaves it ready tells nothing', async () => {
     const told: string[] = []
     const w = world({ script: [{ discover: peerIdentityOf() }] })
@@ -132,6 +151,7 @@ describe('a status page hears when a connection is lost', () => {
     if (decision.kind !== 'admitted') throw new Error(`not admitted: ${decision.kind}`)
     const ensured = await table.ensure(decision.endpoint, alice)
     if (!('ok' in ensured)) throw new Error('ensure failed')
+    expect(told.splice(0)).toEqual([JSON.stringify(alice.tenant)])
     loseIfLost(table, ensured.ok, { kind: 'not-sent', cause: 'connection-unavailable' })
     expect(told).toEqual([])
     loseIfLost(table, ensured.ok, {

@@ -4,6 +4,6 @@ export type StorageWaits = Readonly<{
   readObservationMs: number
 }>
 
-/** One commit, which waits `lockWaitMs` for its turn, as long for the write lock and twice that for its answer, and then one read. */
+/** One commit, which waits `lockWaitMs` for a slot for its writer, as long for its turn, as long for the write lock and twice that for its answer, and then one read. */
 export const longestPageTurnMs = (storage: StorageWaits): number =>
-  4 * storage.lockWaitMs + storage.readQueueTimeoutMs + storage.readObservationMs
+  5 * storage.lockWaitMs + storage.readQueueTimeoutMs + storage.readObservationMs

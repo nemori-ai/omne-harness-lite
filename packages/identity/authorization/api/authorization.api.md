@@ -6,6 +6,7 @@
 
 ## 入口 `.` · `index.d.ts`
 
+- `ActionReviewer` · `review.d.ts`
 - `AdmissionBasis` · `admission.d.ts`
 - `AdmissionCheck` · `admission.d.ts`
 - `AdmissionDecision` · `admission.d.ts`
@@ -54,6 +55,9 @@
 - `ReleaseFacts` · `release.d.ts`
 - `ReleaseOffer` · `release-card.d.ts`
 - `ReleaseOption` · `release-card.d.ts`
+- `ReviewAnswer` · `review.d.ts`
+- `ReviewFact` · `review.d.ts`
+- `ReviewSubject` · `review.d.ts`
 - `SYSTEM_ACTION_MATRIX` · `system-matrix.d.ts`
 - `SessionFacts` · `release.d.ts`
 - `SessionGrant` · `release.d.ts`
@@ -68,6 +72,7 @@
 - `SystemActionRequest` · `system-action.d.ts`
 - `SystemActionRow` · `system-matrix.d.ts`
 - `SystemActionTarget` · `system-action.d.ts`
+- `UndecidedPolicy` · `inquiry.d.ts`
 - `canonicalText` · `evidence.d.ts`
 - `carriedGrantOf` · `release.d.ts`
 - `decideAdmission` · `admission.d.ts`
@@ -80,6 +85,7 @@
 - `grantLayerOf` · `grant.d.ts`
 - `grantRefText` · `grant.d.ts`
 - `inMemoryPermitLedger` · `permit.d.ts`
+- `isCarriedOn` · `release.d.ts`
 - `noArguments` · `evidence.d.ts`
 - `operationEquals` · `operation.d.ts`
 - `parseGrantRef` · `grant.d.ts`
@@ -198,6 +204,11 @@ export type GrantRef = Readonly<{
     via: 'skip-ask';
     holder: string;
     source: DurableEvidence;
+}> | Readonly<{
+    via: 'review';
+    holder: string;
+    source: DurableEvidence;
+    review: DurableEvidence;
 }>;
 export declare const GRANT_REF_TEXT_LIMIT = 2048;
 export declare function grantLayerOf(grant: GrantRef): GrantLayer;
@@ -209,13 +220,14 @@ export declare function parseGrantRef(value: string): GrantRef | null;
 
 ```ts
 export { decideAdmission } from './admission.ts';
-export { carriedGrantOf, decideRelease, sessionGrantOf } from './release.ts';
+export { carriedGrantOf, decideRelease, isCarriedOn, sessionGrantOf } from './release.ts';
 export { GRANT_REF_TEXT_LIMIT, grantLayerOf, grantRefText, parseGrantRef } from './grant.ts';
 export type { GateRef, GrantLayer, GrantRef } from './grant.ts';
 export { RELEASE_ARGUMENTS_LIMIT, RELEASE_OPTIONS, releaseCard } from './release-card.ts';
 export type { ReleaseCard, ReleaseCardAction, ReleaseCardDetail, ReleaseCardLanding, ReleaseCardOption, ReleaseCardRow, ReleaseOffer, ReleaseOption, } from './release-card.ts';
 export type { GateVerdict, ReleaseBasis, ReleaseDecision, ReleaseFacts, SessionFacts, SessionGrant, } from './release.ts';
-export type { InquiryPolicy } from './inquiry.ts';
+export type { InquiryPolicy, UndecidedPolicy } from './inquiry.ts';
+export type { ActionReviewer, ReviewAnswer, ReviewFact, ReviewSubject } from './review.ts';
 export type { AdmissionBasis, AdmissionCheck, AdmissionDecision, AdmissionFacts, AdmissionInput, DenialReason, StandingBasis, } from './admission.ts';
 export { canonicalText, decisionEvidence, digestOf, effectiveArgumentsOf, noArguments, } from './evidence.ts';
 export type { DecisionEvidence, DurableEvidence, EffectiveArguments } from './evidence.ts';
@@ -236,10 +248,16 @@ export type { MaintenanceGrantSource, SystemActionClock, SystemActionDependencie
 ## 声明文件 `inquiry.d.ts`
 
 ```ts
-export type InquiryPolicy = Readonly<{
-    onAsk: 'deny' | 'ask-human' | 'skip-ask';
+type Plain<K extends string> = Readonly<{
+    onAsk: K;
     denial?: 'nobody-to-ask' | undefined;
 }>;
+export type UndecidedPolicy = Plain<'deny' | 'ask-human'>;
+export type InquiryPolicy = Plain<'deny' | 'ask-human' | 'skip-ask'> | Readonly<{
+    onAsk: 'review';
+    undecided: UndecidedPolicy;
+}>;
+export {};
 ```
 
 ## 声明文件 `operation.d.ts`
@@ -416,8 +434,10 @@ export type ReleaseCardAction = Readonly<{
     session: string;
     agent: string;
     program?: true;
+    because?: string;
     detail?: ReleaseCardDetail;
     landing?: ReleaseCardLanding;
+    outside?: true;
 }>;
 export type ReleaseOffer = Readonly<Record<ReleaseOption, boolean | 'absent'>>;
 export type ReleaseCardOption = Readonly<{
@@ -446,7 +466,9 @@ export type ReleaseCard = Readonly<{
         agent: string;
         program?: true;
     }>;
+    because?: string;
     detail?: ReleaseCardDetail;
+    answerableOutside?: true;
     options: readonly [
         ReleaseCardOption,
         ...ReleaseCardOption[]
@@ -462,13 +484,18 @@ export declare function releaseCard(action: ReleaseCardAction, offer: ReleaseOff
 import type { DurableEvidence } from '@omne-harness/exchange-refs';
 import type { GateRef, GrantLayer, GrantRef } from './grant.ts';
 import type { InquiryPolicy } from './inquiry.ts';
+import type { ReviewFact } from './review.ts';
 export type GateVerdict = Readonly<{
     kind: 'allowed';
     revision: string;
     layer: GrantLayer;
 }> | Readonly<{
-    kind: 'prohibited' | 'decision-required';
+    kind: 'prohibited';
     revision: string;
+}> | Readonly<{
+    kind: 'decision-required';
+    revision: string;
+    by?: 'person';
 }> | Readonly<{
     kind: 'unavailable';
 }>;
@@ -502,6 +529,7 @@ export type ReleaseFacts = Readonly<{
     gate: GateRef;
     ceiling?: 'ask' | 'deny' | undefined;
     dispatcherGrant?: GrantRef | null;
+    review?: ReviewFact;
 }>;
 export type ReleaseBasis = Readonly<{
     verdict: string;
@@ -517,18 +545,81 @@ export type ReleaseDecision = Readonly<{
     basis: ReleaseBasis;
     grant: GrantRef;
 }> | Readonly<{
-    kind: 'ask';
+    kind: 'release';
+    by: 'review';
+    basis: ReleaseBasis;
+    grant: Extract<GrantRef, {
+        via: 'review';
+    }>;
+    said: string;
+}> | Readonly<{
+    kind: 'review';
     basis: ReleaseBasis;
 }> | Readonly<{
-    kind: 'refuse';
-    reason: 'prohibited' | 'inquiry-policy' | 'nobody-to-ask';
+    kind: 'ask';
     basis: ReleaseBasis;
+    said?: string;
+}> | Readonly<{
+    kind: 'refuse';
+    reason: 'prohibited' | 'inquiry-policy' | 'nobody-to-ask' | 'held-back';
+    basis: ReleaseBasis;
+    said?: string;
 }> | Readonly<{
     kind: 'unavailable';
     missing: 'verdict' | 'session';
 }>;
+declare const IS_LASTING: Readonly<Record<Extract<ReleaseDecision, {
+    kind: 'release';
+}>['by'], boolean>>;
+export declare const isCarriedOn: (by: keyof typeof IS_LASTING) => boolean;
 export declare const carriedGrantOf: (decision: ReleaseDecision) => GrantRef | null;
 export declare function decideRelease(facts: ReleaseFacts): ReleaseDecision;
+export {};
+```
+
+## 声明文件 `review.d.ts`
+
+```ts
+import type { DurableEvidence } from '@omne-harness/exchange-refs';
+import type { TenantId } from '@omne-harness/legal-identity';
+import type { GateRef } from './grant.ts';
+export type ReviewFact = Readonly<{
+    kind: 'pass' | 'hold' | 'to-person';
+    record: DurableEvidence;
+    said: string;
+}> | Readonly<{
+    kind: 'not-reviewed';
+    why: string;
+    said: string;
+}> | Readonly<{
+    kind: 'no-reviewer';
+}>;
+export type ReviewSubject = Readonly<{
+    tenant: TenantId;
+    session: string;
+    raising: string;
+    gate: GateRef;
+    title: string;
+    tool: string;
+    command: string | null;
+    arguments: string;
+    target: string | null;
+    where: 'sandbox' | 'host' | 'service';
+    running?: string;
+    declared?: 'lasting' | 'grave';
+}>;
+export type ReviewAnswer = Readonly<{
+    kind: 'reviewing';
+    settled: Promise<void>;
+}> | Readonly<{
+    kind: 'settled';
+    fact: Exclude<ReviewFact, {
+        kind: 'no-reviewer';
+    }>;
+}>;
+export interface ActionReviewer {
+    review(subject: ReviewSubject): Promise<ReviewAnswer>;
+}
 ```
 
 ## 声明文件 `system-action.d.ts`

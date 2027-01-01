@@ -66,6 +66,27 @@ const inOneProgram = toolCallsByRequest(asked => {
   return [{ id: 'call_both', tool: 'Code', arguments: JSON.stringify(call) }]
 })
 
+const EVER = ['pending', 'decided', 'invalidated']
+const FAULTY = /act badly, then well, on (http:\/\/127[.]0[.]0[.]1:[0-9]+)/u
+const FAULTY_STEPS = [{ do: 'press', key: 'Tab' }, { do: 'wave' }]
+/** The agent writes a step that is none, then leaves the tab out, and then does it right. */
+const mending = toolCallsByRequest(asked => {
+  const site = FAULTY.exec(asked.transcript)?.[1]
+  if (site === undefined) return []
+  const tab = tabIn(asked)
+  const steps = [{ do: 'fill', on: { role: 'textbox', name: 'Name' }, text: 'mended' }]
+  const calls: readonly (readonly [string, object])[] = [
+    ['Browser', { command: 'open', params: { url: `${site}/form` } }],
+    ['Browser', { command: 'act', params: { tab, steps: FAULTY_STEPS } }],
+    ['Browser', { command: 'act', params: { steps } }],
+    ['Browser', { command: 'act', params: { tab, steps } }],
+  ]
+  const next = calls[asked.by('tool').length]
+  if (next === undefined) return []
+  const id = `call_${String(asked.by('tool').length)}`
+  return [{ id, tool: next[0], arguments: JSON.stringify(next[1]) }]
+})
+
 /** The tenant's own value of the act gate of Browser. */
 async function actGate(tree: ReleaseTree) {
   const { principal, tenant } = await loginAccess(tree)
@@ -139,6 +160,50 @@ describe('always releasing Browser for one site on the release tree', () => {
         expect(exitCode).toBe(0)
       } finally {
         await Promise.all([a.close(), b.close()])
+      }
+    },
+  )
+
+  it(
+    'asks nobody about steps that are none: the agent reads what is wrong, and a card comes for the act it mends; where acting is prohibited, that is what it reads',
+    { tags: ['slow'], timeout: 600_000 },
+    async ({ skip }) => {
+      skip(!browsable, 'the browser host is packaged on macOS only')
+      const site = await serveTestSite()
+      try {
+        const options = {
+          script: mending,
+          permission: 'auto_permission',
+          hostBrowser: BROWSER_HOST,
+        }
+        const exitCode = await onReleaseTree(options, async tree => {
+          await setGate(tree, BROWSER, 'network', 'auto', 'op-network')
+          const session = await tree.startSession(`act badly, then well, on ${site.origin}`)
+          const card = await pendingCard(tree, session, 'the act that is well written')
+          expect(card.question).toMatchObject({
+            detail: { rows: [{}, { value: ['在 textbox "Name" 里填 "mended"'] }] },
+          })
+          await answerCard(tree, card, ['--option', 'allow-once'], 'reply-mended')
+          const [, unknownStep, noTab, mended] = toolResults(await endedRuns(tree, session, 1))
+          expect(unknownStep).toMatch(
+            /^Browser act did not run: one thing to correct\. steps: step 2: do is one of click, hover/u,
+          )
+          expect(noTab).toMatch(
+            /^Browser act did not run: one thing to correct\. tab: it is missing/u,
+          )
+          expect(mended).toMatch(/^done Browser act tab=\S+ steps=1\n/u)
+          expect(await tree.cards({ sessionRef: session, states: EVER })).toHaveLength(1)
+
+          await setGate(tree, BROWSER, 'act', 'deny', 'op-act')
+          const closed = await tree.startSession(`act badly, then well, on ${site.origin}`)
+          const refused = toolResults(await endedRuns(tree, closed, 1)).slice(1)
+          for (const text of refused) expect(text).not.toContain('to correct')
+          expect(new Set(refused).size).toBe(1)
+          expect(await tree.cards({ sessionRef: closed, states: EVER })).toEqual([])
+        })
+        expect(exitCode).toBe(0)
+      } finally {
+        await site.close()
       }
     },
   )

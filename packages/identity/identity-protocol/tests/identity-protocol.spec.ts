@@ -26,6 +26,10 @@ const limits: JsonLimits = {
 const table = {
   'register-and-activate': ['none', 'commit', 'small'],
   'issue-login': ['none', 'commit', 'small'],
+  'delegate-login': ['login', 'commit', 'small'],
+  'begin-account-binding': ['acting-tenant', 'commit', 'small'],
+  'list-bound-accounts': ['acting-tenant', 'read', 'small'],
+  'remove-account-binding': ['acting-tenant', 'commit', 'small'],
   'revoke-login': ['login', 'commit', 'small'],
   'replace-credential': ['login', 'commit', 'small'],
   'query-own-valid-logins': ['login', 'read', 'small'],
@@ -69,6 +73,10 @@ const tenant = JSON.stringify({ organization, account })
 const bodies: Readonly<Record<Name, Readonly<Record<string, unknown>>>> = {
   'register-and-activate': { loginIdentifier: ' Raw Login ', credential: 'secret' },
   'issue-login': { loginIdentifier: ' Raw Login ', credential: 'secret' },
+  'delegate-login': { delegate: 'Claude Code' },
+  'begin-account-binding': { platform: 'slack/T1' },
+  'list-bound-accounts': {},
+  'remove-account-binding': { platform: 'slack/T1' },
   'revoke-login': { targetLoginId: login },
   'replace-credential': { currentCredential: 'old-secret', newCredential: 'new-secret' },
   'query-own-valid-logins': {},
@@ -180,11 +188,11 @@ function expectedValue(name: Name, body: Readonly<Record<string, unknown>>): unk
 const names = Object.keys(table) as Name[]
 
 describe('C1: the operations and their columns', () => {
-  it('names identity/v1 and has exactly the 33 operations of the table and no observation', () => {
+  it('names identity/v1 and has exactly the 39 operations of the table and no observation', () => {
     expect(identityProtocol.name).toBe('identity')
     expect(identityProtocol.major).toBe(1)
     expect(Object.keys(identityProtocol.operations).sort()).toEqual([...names].sort())
-    expect(names).toHaveLength(35)
+    expect(names).toHaveLength(39)
     expect(identityProtocol.observations).toEqual({})
   })
 
@@ -283,10 +291,9 @@ describe('C5: issue-login carries the credential', () => {
   }
   const succeeded = identityProtocol.operations['issue-login'].outcomes.succeeded
 
-  it('is the only operation with carriesCredential, and it is true', () => {
-    expect(identityProtocol.operations['issue-login'].carriesCredential).toBe(true)
-    for (const name of names.filter(name => name !== 'issue-login'))
-      expect(Object.hasOwn(identityProtocol.operations[name], 'carriesCredential')).toBe(false)
+  it('shares carriesCredential with what gives a login or a code alone', () => {
+    const carriers = names.filter(name => 'carriesCredential' in identityProtocol.operations[name])
+    expect(carriers.sort()).toEqual(['begin-account-binding', 'delegate-login', 'issue-login'])
   })
 
   it('may answer uniform-auth-failure', () => {

@@ -4,15 +4,18 @@ import type {
   IdentityOperations,
   InvitationTerminal,
   MemberInvitation,
+  OutsideAccounts,
 } from '@omne-harness/identity'
 import type { IdentityProtocol } from '@omne-harness/identity-protocol'
 import { parseDuration } from '@omne-harness/utc-instant'
 import { actingOf, callerOf, type Acting } from './caller.ts'
+import { ownLogins } from './own-logins.ts'
 import { withPreferences } from './preferences.ts'
 
 export type IdentityServices = Readonly<{
   operations: () => IdentityOperations | undefined
   governance: () => IdentityGovernance | undefined
+  outside: () => OutsideAccounts | undefined
 }>
 
 export type IdentityOperationHandlers = AccessContribution<IdentityProtocol>['operations']
@@ -64,7 +67,7 @@ type DispositionMethod =
   | 'withdrawMemberInvitation'
 
 function disposition<S extends InvitationTerminal>(
-  services: IdentityServices,
+  services: GovernedServices,
   method: DispositionMethod,
   state: S,
 ) {
@@ -95,7 +98,13 @@ function disposition<S extends InvitationTerminal>(
   }
 }
 
-export function createIdentityOperations(services: IdentityServices): IdentityOperationHandlers {
+type GovernedServices = Omit<IdentityServices, 'outside'>
+export type OutsideOperation =
+  | 'begin-account-binding'
+  | 'list-bound-accounts'
+  | 'remove-account-binding'
+type GovernedHandlers = Omit<IdentityOperationHandlers, OutsideOperation>
+export function governedOperations(services: GovernedServices): GovernedHandlers {
   const governed = async <A>(
     work: (governance: IdentityGovernance) => Promise<A>,
   ): Promise<A | typeof UNAVAILABLE> => {
@@ -109,10 +118,11 @@ export function createIdentityOperations(services: IdentityServices): IdentityOp
     governed(governance => work(governance, actingOf(principal)))
 
   return withPreferences(governed, {
+    ...ownLogins(governed),
+
     async 'register-and-activate'(_call, body) {
-      const operations = services.operations()
-      if (operations === undefined) return UNAVAILABLE
-      const outcome = await operations.registerAndActivate(body)
+      const outcome = await services.operations()?.registerAndActivate(body)
+      if (outcome === undefined || outcome.kind === 'basis-unavailable') return UNAVAILABLE
       if (outcome.kind === 'not-loginable') return { outcome: 'not-loginable', body: EMPTY }
       return {
         outcome: 'succeeded',
@@ -146,21 +156,6 @@ export function createIdentityOperations(services: IdentityServices): IdentityOp
           return UNAVAILABLE
       }
     },
-
-    'revoke-login': (call, body) =>
-      governed(async governance => {
-        const outcome = await governance.revokeLogin({
-          login: callerOf(call.principal).login,
-          target: body.targetLoginId,
-        })
-        switch (outcome.kind) {
-          case 'succeeded':
-          case 'no-change':
-            return { outcome: outcome.kind, body: EMPTY }
-          default:
-            return refuse(outcome.kind)
-        }
-      }),
 
     'query-own-valid-logins': call =>
       governed(async governance => {

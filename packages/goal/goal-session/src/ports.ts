@@ -9,7 +9,7 @@ import type {
   WorkPort,
   WorkSnapshot,
 } from '@omne-harness/session-contract'
-import type { HistoryPage } from '@omne-harness/session-reading'
+import type { HistoryPage, PageBack } from '@omne-harness/session-reading'
 
 export type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 export type Called<T> = Readonly<{ ok: T }> | Readonly<{ failure: SessionFailure }> | 'unknown'
@@ -33,6 +33,8 @@ export type SessionCalls = Readonly<{
   resultsAfter(
     input: At & Readonly<{ after: string | null; cursor: string | null }>,
   ): Promise<PortRead<HistoryPage>>
+  /** The same results with the messages between them, page after page from the newest back. */
+  resultsBack: PageBack
   callsAfter(
     input: At & Readonly<{ after: string | null; cursor: string | null }>,
   ): Promise<PortRead<HistoryPage>>

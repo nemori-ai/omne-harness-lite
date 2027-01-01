@@ -29,6 +29,7 @@ type Shown = Readonly<{
 }>
 export type Exposure = Readonly<{
   isBack: boolean
+  began: number
   seconds: number
   shown: readonly Shown[]
   /** Where the person was when it began, and who was in front after that, with the time each came. */
@@ -46,7 +47,8 @@ export type Exposure = Readonly<{
 
 /** Looks on from outside until `ends`, or until the person is back: then `whenBack` is told at once. */
 export function lookOn(whenBack: () => unknown, { typist = false } = {}) {
-  const looks = spawn(OUTSIDE, typist ? ['typist'] : [], { stdio: ['ignore', 'pipe', 'inherit'] })
+  const how = ['beside', ...(typist ? ['typist'] : [])]
+  const looks = spawn(OUTSIDE, how, { stdio: ['ignore', 'pipe', 'inherit'] })
   let told = ''
   let isBack = false
   let isReady = (): void => undefined
@@ -73,7 +75,7 @@ export function lookOn(whenBack: () => unknown, { typist = false } = {}) {
 }
 
 /** What an application of the trials was told since `forget`. */
-export const trialLog = (name: 'boxes' | 'canvas' | 'shell' | `desk${string}`) => {
+export const trialLog = (name: 'boxes' | 'canvas' | 'surface' | 'shell' | `desk${string}`) => {
   const file = join(TRIAL_APPS, `${name}.log`)
   return {
     forget: () => {

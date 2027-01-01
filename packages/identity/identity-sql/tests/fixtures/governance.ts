@@ -49,6 +49,7 @@ export function governanceFixture(build: IdentitySqlBuild = REAL_BUILD): Governa
       clock: options.clock,
       terms: options.terms,
       invitationTerms: options.invitationTerms,
+      bindingTerms: options.bindingTerms,
       accessRefreshGranularity: REFRESH,
       scrypt: scrypt.module,
       decoyMaterial: scrypt.decoyMaterial,
@@ -56,6 +57,7 @@ export function governanceFixture(build: IdentitySqlBuild = REAL_BUILD): Governa
     const providers: IdentityProviders = {
       operations: provider.operations,
       governance: provider.governance,
+      outside: provider.outside,
     }
     live.set(providers, { storage, scrypt, provider, options })
     return providers

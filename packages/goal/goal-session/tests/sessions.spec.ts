@@ -267,6 +267,37 @@ describe('the facts of a session a goal stands on', () => {
       expect(await sessions.after('no-tenant', SESSION, 'exec-2')).toEqual({ kind: 'unavailable' })
     })
   })
+  it('its last round broke off when it failed and nothing is to come after it: which one, and what only a person can mend', async () => {
+    const { sessions, state } = world()
+    const now = async (outcome: string, change: object = {}, failure = 'unit-paused') => {
+      const terminal = { run: 'run-2', outcome }
+      const executions = [{ run: 'run-2', execution: { execution: 'exec-2' }, terminal }]
+      const run = { kind: 'terminal', terminal }
+      state.work = { kind: 'read', value: work({ run, executions, ...change } as never) }
+      state.failure = { kind: 'read', value: failure }
+      return sessions.brokenRound(TENANT, SESSION)
+    }
+    const found = (value: object | null) => ({ kind: 'read', value })
+    expect(await now('failed')).toEqual(found({ execution: 'exec-2', broke: 'unit-paused' }))
+    expect(await now('failed', {}, 'no-reply')).toEqual(found({ execution: 'exec-2' }))
+    for (const [outcome, change] of [
+      ['completed', {}],
+      ['cancelled', {}],
+      ['failed', { pending: ['in-2'] }],
+      ['failed', { run: { kind: 'active', run: 'run-3', initial: [] } }],
+      ['failed', { lifecycle: 'archived' }],
+      ['failed', { executions: [] }],
+    ] as const)
+      expect(await now(outcome, change)).toEqual(found(null))
+    await now('failed')
+    state.failure = { kind: 'unavailable' }
+    expect(await sessions.brokenRound(TENANT, SESSION)).toEqual({ kind: 'unavailable' })
+    state.work = { kind: 'unavailable' }
+    expect(await sessions.brokenRound(TENANT, SESSION)).toEqual({ kind: 'unavailable' })
+    state.work = { kind: 'read', value: null }
+    expect(await sessions.brokenRound(TENANT, SESSION)).toEqual(found(null))
+    expect(await sessions.brokenRound('no-tenant', SESSION)).toEqual(found(null))
+  })
   it('its round is the first after a handoff only in a later segment, where its history says so', async () => {
     const { sessions, state } = world()
     state.begins = { kind: 'read', value: true }
@@ -457,6 +488,38 @@ describe('the tool calls an agent cites', () => {
       kind: 'read',
       value: [{ given: 'call-1', ref: 's1:call-1' }],
     })
+  })
+  it('looks from the newest back first: a call that just ran is found however long ago the goal was set', async () => {
+    const { cited, state, asked, askedBack } = world()
+    state.back = [page([result('call-9')], 'b2')]
+    expect(await cited(TENANT, SESSION, ['call-9'], at('7'))).toEqual({
+      kind: 'read',
+      value: [{ given: 'call-9', ref: 's1:call-9' }],
+    })
+    expect([askedBack, asked]).toEqual([[null], []])
+  })
+  it('back from the newest it stops at the goal: a call before it is none, and nothing is read from the other end', async () => {
+    const { cited, state, asked } = world()
+    state.back = [page([result('call-1'), { id: '7' }, result('call-2')], 'b2')]
+    expect(await cited(TENANT, SESSION, ['call-1', 'call-2'], at('7'))).toEqual({
+      kind: 'read',
+      value: [{ given: 'call-2', ref: 's1:call-2' }],
+    })
+    expect(asked).toEqual([])
+  })
+  it('a call further back than it reads from the newest is still found from where the goal was set', async () => {
+    const { cited, state, asked, askedBack } = world()
+    const far = Array.from({ length: CITED_PAGE_LIMIT - 1 }, () => page([], 'more'))
+    state.back = [page([result('call-9')], 'more'), ...far]
+    state.pages = [page([result('call-1')], 'p2')]
+    expect(await cited(TENANT, SESSION, ['call-1', 'call-9'], at('7'))).toEqual({
+      kind: 'read',
+      value: [
+        { given: 'call-1', ref: 's1:call-1' },
+        { given: 'call-9', ref: 's1:call-9' },
+      ],
+    })
+    expect([askedBack.length, asked.length]).toEqual([CITED_PAGE_LIMIT, 1])
   })
   it('an id alone means a call of the current segment; an earlier one is meant by its full name', async () => {
     const { cited, state, asked } = world()

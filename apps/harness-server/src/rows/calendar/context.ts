@@ -56,14 +56,14 @@ function healthOfAll(projection: CalendarHealthProjection, calendars: readonly C
 
 declare module '@deepseek-ai/cordis' {
   interface Events {
-    /** The set of open supply risks is not the one of the reading before. */
+    /** The open supply risks do not read as they did at the reading before: another set, another start or other words. */
     'harness-server/calendar-supply-risks'(): void
   }
 }
 
 export type SupplyRiskWatch = Readonly<{ wake(): void; stop(): void }>
 
-/** Keeps the tell of the open supply risks: a round reads the health of every calendar and tells when the open risks are not those of the round before. A round is done when woken (after a supply run) and at the instant a coverage horizon next changes class by days passing; with no such instant it rests. A round that could not read is done again after the retry wait. */
+/** Keeps the tell of the open supply risks: a round reads the health of every calendar and tells when the open risks do not read as they did in the round before. A round is done when woken (after a supply run) and at the instant a coverage horizon next changes class by days passing; with no such instant it rests. A round that could not read is done again after the retry wait. */
 export function supplyRiskWatch(
   ctx: Context,
   time: TimeSource,
@@ -78,7 +78,7 @@ export function supplyRiskWatch(
     async (): Promise<Next> => {
       const health = await read()
       if (health === null) throw new Error('the health of the calendars cannot be read now')
-      const open = JSON.stringify(supplyRisksOf(health).map(risk => [risk.calendarId, risk.kind]))
+      const open = JSON.stringify(supplyRisksOf(health))
       if (last !== undefined && last !== open) ctx.parallel('harness-server/calendar-supply-risks')
       last = open
       const changes = health.flatMap(item => {

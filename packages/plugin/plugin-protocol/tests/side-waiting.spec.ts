@@ -74,6 +74,28 @@ describe('在途的一次装载的结局是「缺口或点」', () => {
     })
   })
 
+  it('缺的全是自己的文件：旧的一代留着，仍是装上；没有旧的一代时等着', () => {
+    const files: SideEvent = { kind: 'lacking', lacks: [{ kind: 'file', name: 'client/a.js' }] }
+    const over = { over: 'v1', overPresent: ['p'], overAside: [] }
+    expect(stepSide(loading('v2', over), files)).toEqual({
+      state: { kind: 'loaded', version: 'v1', present: ['p'] },
+      effects: [],
+    })
+    expect(stepSide(loading('v2'), files)).toMatchObject({
+      state: { kind: 'waiting' },
+      effects: [],
+    })
+    const both = { ...files, lacks: [...files.lacks, ...LACKS] }
+    expect(stepSide(loading('v2', { over: 'v1' }), both)).toMatchObject({
+      state: { kind: 'waiting', version: 'v2' },
+      effects: [unload('v1')],
+    })
+    expect(stepSide(loading('v2', { over: 'v1', next: 'unload' }), files)).toEqual({
+      state: UNWANTED,
+      effects: [unload('v1')],
+    })
+  })
+
   it('没有在途的装载：什么都不改', () => {
     for (const state of [UNWANTED, waiting('v1'), { kind: 'loaded', version: 'v1' } as const])
       expect(stepSide(state, LACKING)).toEqual({ state, effects: [] })

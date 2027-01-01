@@ -39,18 +39,23 @@ describe('hygiene-document-allowlist', () => {
     'packages/model/model-contract/verification/models/formal-mapping.md',
     'packages/model/tokenizer-tiktoken/verification/proofs/executor.md',
     'packages/plugin/plugin-host-local/skills/skin-authoring/SKILL.md',
+    'tools/extension-kit/resources/README.md',
+    'tools/extension-kit/resources/plugins/omne-extension/skills/extend-omne/SKILL.md',
     'packages/skills/skill-host-local/skills/skill-authoring/references/format.md',
     'packages/official-plugins/coding-plugin/agents/coding/AGENT.md',
     'packages/official-plugins/deep-research-plugin/workflows/deep-research/WORKFLOW.md',
     'packages/official-plugins/deep-research-plugin/prompts/deep-research/PROMPT.md',
     'packages/agent/agent-contract/examples/loops/live-front/LOOP.md',
     'packages/agent/agent-contract/examples/loops/live-front/worker/LOOP.md',
+    'packages/official-plugins/work-plugin/skills/work-setup/examples/library/AGENTS.md',
+    'packages/official-plugins/work-plugin/skills/work-setup/examples/plugin/skills/check/SKILL.md',
   ])('accepts %s', path => {
     expect(isAllowedDocument(path, open)).toBe(true)
   })
 
   it.each([
     'docs/development.md',
+    'tools/extension-kit/resources/notes.md',
     'notes.md',
     '.meta_harness/design/notes/topic.md',
     '.meta_harness/design/architecture.md',
@@ -81,6 +86,11 @@ describe('hygiene-document-allowlist', () => {
     'packages/agent/agent-contract/examples/loops/live-front/notes.md',
     'packages/agent/agent-contract/examples/LOOP.md',
     'packages/agent/agent-contract/examples/loops/a/b/c/LOOP.md',
+    'packages/official-plugins/work-plugin/skills/examples/AGENTS.md',
+    'packages/official-plugins/work-plugin/skills/work-setup/examples.md',
+    'tmp/packages/official-plugins/work-plugin/skills/work-setup/examples/library/AGENTS.md',
+    'packages/official-plugins/work-plugin/skills/work-setup/examples/library/AGENTS.md.bak',
+    'packages/official-plugins/work-plugin/examples/library/AGENTS.md',
   ])('rejects %s', path => {
     expect(isAllowedDocument(path, open)).toBe(false)
   })

@@ -1,10 +1,11 @@
 import type { McpProtocol } from '@omne-harness/mcp-protocol'
 import { readTenantText, type Codec } from '@omne-harness/public-contract'
 import { Disclosure, InlineNotice, LoadingIndicator, LoadingState } from '@omne-harness/ui-kit'
-import { useCallback, useEffect, useState, type JSX } from 'react'
+import { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
 import { mcpEndpointActions, mcpEndpointStatus } from './parts.ts'
 import type { McpStatus } from './port.ts'
 import { reasonOf } from './reasons.ts'
+import { useRereading } from './rereading.ts'
 
 type Succeeded = McpProtocol['operations']['read-endpoint']['outcomes']['succeeded']
 export type ReadBody = Succeeded extends Codec<infer T> ? T : never
@@ -79,29 +80,25 @@ export function useEndpointState(
 ): Readonly<{ state: EndpointState; refresh: () => void; reread: () => void }> {
   const [state, setState] = useState<EndpointState>({ kind: 'reading' })
   const [turn, setTurn] = useState(0)
-  useEffect(() => {
+  const ask = useMemo(() => {
     const owner = readTenantText(tenant)
-    if (status === null || owner === undefined) {
-      setState({ kind: 'unreadable' })
-      return
-    }
-    let live = true
-    const settle = (next: EndpointState) => {
-      if (live) setState(next)
-    }
-    status['read-endpoint']({ tenant: owner, name }).then(
-      answer =>
-        settle(
-          answer.outcome === 'succeeded'
-            ? { kind: 'read', body: answer.body, refreshing: false }
-            : { kind: 'unreadable' },
-        ),
-      () => settle({ kind: 'unreadable' }),
-    )
-    return () => {
-      live = false
-    }
-  }, [status, tenant, name, turn, changes, settings])
+    return status === null || owner === undefined
+      ? undefined
+      : () => status['read-endpoint']({ tenant: owner, name })
+  }, [status, tenant, name])
+  useEffect(() => {
+    if (ask === undefined) setState({ kind: 'unreadable' })
+  }, [ask])
+  useRereading(
+    ask,
+    answer =>
+      setState(
+        answer?.outcome === 'succeeded'
+          ? { kind: 'read', body: answer.body, refreshing: false }
+          : { kind: 'unreadable' },
+      ),
+    JSON.stringify([turn, changes, settings]),
+  )
   const refresh = () => {
     const owner = readTenantText(tenant)
     if (status === null || owner === undefined) return

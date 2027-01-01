@@ -1,5 +1,5 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
-import { goalCheckingKey } from '@omne-harness/goal-cordis-contract/cordis'
+import { goalCheckingKey, goalReconcilingKey } from '@omne-harness/goal-cordis-contract/cordis'
 import {
   createGoalCalls,
   createGoalHistory,
@@ -60,6 +60,12 @@ export const goalSessionSide = (host: GoalHost): Plugin.Object => ({
           history,
         },
       ),
+    })
+    // Only that a round is over is told here: how it ended is read, and a round no check saw fail breaks the work off.
+    ctx.on('session-cordis-contract/committed', (tenant, session, _revision, _source, kinds) => {
+      const text = tenantCodec.encode(tenant)
+      if (kinds.includes('run.terminal') && text.ok)
+        void ctx.get(goalReconcilingKey, false)?.look(text.value, session)
     })
     ctx.goalParts.mount({
       sessions: createGoalSessions(calls, wait),

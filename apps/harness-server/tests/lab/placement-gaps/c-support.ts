@@ -3,6 +3,7 @@ import { pluginProtocol, type ReportedPoint } from '@omne-harness/plugin-protoco
 import { createClient } from '@omne-harness/sdk/core'
 import { expect } from 'vitest'
 import { savedLoginProof } from '../../r9/support.ts'
+import { gateInForce } from '../../support/gate-in-force.ts'
 import { until, type Placed } from '../../support/lab-placement.ts'
 import { protocolTransport, savedCredentials, tenantOf } from '../../support/protocol-clients.ts'
 
@@ -82,6 +83,8 @@ export async function writeSetting(
   await until(async () => {
     const described = await assets['describe-setting']({ tenant, owner, item })
     if (described.outcome !== 'succeeded' || described.body.item.kind !== value.kind) return false
+    // Before a declaration interprets a permission it says so, and takes no pick.
+    if (value.kind === 'permission' && gateInForce(described) === undefined) return false
     revision = described.body.item.revision
     return true
   }, `setting ${item} to be readable as a ${value.kind} item`)

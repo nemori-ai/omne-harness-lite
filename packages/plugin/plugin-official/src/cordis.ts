@@ -29,6 +29,7 @@ import { filesIn, packageOf } from './package.ts'
 export { OfficialToolsService, officialToolsKey } from './declares.ts'
 export type {
   BindOfficialTool,
+  LendOfficialTool,
   OfficialActor,
   OfficialDeclares,
   OfficialModelConsumer,

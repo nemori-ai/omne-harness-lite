@@ -37,8 +37,10 @@ export type ReleaseCardAction = Readonly<{
   session: string
   agent: string
   program?: true
+  because?: string
   detail?: ReleaseCardDetail
   landing?: ReleaseCardLanding
+  outside?: true
 }>
 
 /** Which options the card offers now; one that cannot take effect is shown and not offered, unless it is `absent`. */
@@ -60,7 +62,9 @@ export type ReleaseCard = Readonly<{
   gateTitle: string
   arguments: Readonly<{ text: string; truncated: boolean; digest: string }>
   origin: Readonly<{ session: string; agent: string; program?: true }>
+  because?: string
   detail?: ReleaseCardDetail
+  answerableOutside?: true
   options: readonly [ReleaseCardOption, ...ReleaseCardOption[]]
 }>
 
@@ -138,7 +142,9 @@ export function releaseCard(action: ReleaseCardAction, offer: ReleaseOffer): Rel
       agent: action.agent,
       ...(action.program === undefined ? {} : { program: true as const }),
     },
+    ...(action.because === undefined ? {} : { because: action.because }),
     ...(action.detail === undefined ? {} : { detail: action.detail }),
+    ...(action.outside === true ? { answerableOutside: true as const } : {}),
     options: [optionOf(first), ...rest.map(optionOf)],
   }
 }

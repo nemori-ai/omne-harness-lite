@@ -137,6 +137,7 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
           'execution.facilities': 'judges-or-records',
           'execution.providers': 'judges-or-records',
           'harness.system-extensions': 'judges-or-records',
+          'identity.action-reviewer': 'judges-or-records',
           'media.stores': 'one-per-process',
           'plugin.guest-forms': 'grants-itself',
           'plugin.ports': 'grants-itself',

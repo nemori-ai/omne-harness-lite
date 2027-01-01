@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { identityProtocol } from '@omne-harness/identity-protocol'
 import {
   encodeTenantText,
@@ -15,6 +16,7 @@ import {
   text,
   unrecognized,
   usageError,
+  withoutProof,
   type Option,
   refusedRequest,
 } from './command-support.ts'
@@ -28,6 +30,7 @@ import {
 import type { CallResult, Link } from './link.ts'
 import { readOptions } from './options.ts'
 import { report, type RequestEcho } from './report.ts'
+import { ensureStateDirectory } from './state-directory.ts'
 
 interface Context {
   readonly messageId: string
@@ -311,6 +314,39 @@ const switchCurrentTenant: GovernanceCommand = {
   },
 }
 
+const delegateLogin: GovernanceCommand = {
+  name: 'delegate-login',
+  summary:
+    'Give another, such as a coding agent, a login of yours that can only extend this omne: read, check, publish and switch on extensions, whose code then runs in this omne. It is saved in the state directory --into; the other passes that directory as --home. End it with revoke-login --target-login <the loginId printed>.',
+  required: ['--name', '--into'],
+  optional: [],
+  prepare: values => context => {
+    const delegate = values.get('--name') ?? ''
+    const into = ensureStateDirectory(values.get('--into') ?? '')
+    if (into.kind === 'error') return into.message
+    if (resolve(into.path) === resolve(context.directory))
+      return 'omne delegate-login: --into is where your own login is saved; name another directory\n'
+    return {
+      send: link => link.call(identityProtocol, 'delegate-login', { delegate }, context.messageId),
+      echo: { messageId: context.messageId },
+      local: result =>
+        result.kind === 'response' && result.outcome === 'succeeded'
+          ? writeFailure(
+              'delegate-login',
+              writeLoginState(into.path, {
+                ...context.state,
+                issuedAt: text(result.body, 'issuedAt'),
+                tenantId: text(result.body, 'tenantId'),
+                loginProof: text(result.body, 'loginProof'),
+                loginId: text(result.body, 'loginId'),
+                delegate,
+              }),
+            )
+          : undefined,
+    }
+  },
+}
+
 const unknownLoginId =
   'omne revoke-login: the login id of this login is unknown\nRun omne login again, or add --target-login <id>.\n'
 
@@ -357,6 +393,7 @@ const commands: readonly GovernanceCommand[] = [
   memberChange('change-member-role'),
   switchCurrentTenant,
   plain('query-current-tenant', 'Read the current tenant of this login.'),
+  delegateLogin,
   revokeLogin,
   plain('query-own-valid-logins', 'List the valid logins of this account.'),
 ]
@@ -392,7 +429,7 @@ async function runGovernance(
   const result = await built.send(loaded.link)
   if (result.kind === 'rejected') return usageError(output, refusedRequest(name, result.rejection))
   const failure = built.local?.(result)
-  const code = report(name, result, built.echo, output)
+  const code = report(name, result, built.echo, output, withoutProof)
   if (failure === undefined) return code
   output.stderr(failure)
   return 1
@@ -400,6 +437,7 @@ async function runGovernance(
 
 function placeholder(option: string): string {
   if (option === '--tenant-id') return '<tenant>'
+  if (option === '--into') return '<directory>'
   if (option.endsWith('-id') || option.endsWith('-identifier')) return '<id>'
   if (option.endsWith('-role')) return '<role>'
   return '<name>'

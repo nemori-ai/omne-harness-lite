@@ -7,6 +7,7 @@
     "authorization",
     "session-storage",
     "session-input-sources",
+    "action-reviewer",
     "session-before-intake",
     "session-history-index",
     "session-history-meaning",
@@ -170,7 +171,8 @@
         "identityGovernance",
         "standingReservations",
         "standingDestinationResolver",
-        "principalVerifier"
+        "principalVerifier",
+        "outsideAccounts"
       ]
     },
     {
@@ -704,7 +706,8 @@
     {
       "row": "identity-access",
       "names": [
-        "identityGovernance"
+        "identityGovernance",
+        "outsideAccounts"
       ]
     },
     {
@@ -1069,12 +1072,6 @@
           "scenario": "—"
         },
         {
-          "name": "left",
-          "kind": "进程自己的",
-          "scope": "进程",
-          "scenario": "—"
-        },
-        {
           "name": "letting",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1094,12 +1091,6 @@
         },
         {
           "name": "names",
-          "kind": "进程自己的",
-          "scope": "进程",
-          "scenario": "—"
-        },
-        {
-          "name": "opened",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
@@ -1303,6 +1294,10 @@
     },
     {
       "row": "session-input-sources",
+      "states": []
+    },
+    {
+      "row": "action-reviewer",
       "states": []
     },
     {
@@ -2855,6 +2850,12 @@
           "scenario": "—"
         },
         {
+          "name": "asked",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "attempts",
           "kind": "进程自己的",
           "scope": "进程",
@@ -3060,6 +3061,12 @@
         },
         {
           "name": "turns",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "undecided",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
@@ -3667,6 +3674,18 @@
           "scenario": "e-gaps"
         },
         {
+          "name": "running",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "e-gaps"
+        },
+        {
+          "name": "turns",
+          "kind": "作业",
+          "scope": "租户",
+          "scenario": "e-gaps"
+        },
+        {
           "name": "woken",
           "kind": "作业",
           "scope": "租户",
@@ -3988,6 +4007,12 @@
         },
         {
           "name": "timers",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "underway",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

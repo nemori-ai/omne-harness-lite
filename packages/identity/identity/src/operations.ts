@@ -17,7 +17,10 @@ export type RegisterAndActivateOutcome =
       organization: OrganizationId
       tenant: TenantId
     }>
+  /** Something this registration needs certainly cannot hold; it does not say what. */
   | Readonly<{ kind: 'not-loginable' }>
+  /** Nobody could judge it now, whoever the identifier belongs to: nothing was opened, and the same one may be sent again. */
+  | Readonly<{ kind: 'basis-unavailable'; diagnostic: string }>
 
 export type IssueLoginInput = LoginCredentialInput
 
@@ -40,7 +43,14 @@ export type IssueLoginOutcome =
 export type RecognizeLoginInput = Readonly<{ loginProof: string }>
 
 export type LoginRecognition =
-  | Readonly<{ kind: 'recognized'; account: AccountId; login: LoginStateId; tenant: TenantId }>
+  | Readonly<{
+      kind: 'recognized'
+      account: AccountId
+      login: LoginStateId
+      tenant: TenantId
+      /** Who the person gave this login to, by the name they gave it; absent for a login of their own. */
+      delegate?: string
+    }>
   | Readonly<{ kind: 'invalid' }>
   | Readonly<{ kind: 'basis-unavailable'; diagnostic: string }>
 

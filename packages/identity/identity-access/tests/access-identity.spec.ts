@@ -1,7 +1,12 @@
 import type { LoginIdentity } from '@omne-harness/access-cordis-contract'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
-import { createAccessIdentity, createMemberActing } from '@omne-harness/identity-access'
+import {
+  createAccessIdentity,
+  createCallerTokens,
+  createMemberActing,
+} from '@omne-harness/identity-access'
 import { describe, expect, it } from 'vitest'
+import { callerOf } from '../src/caller.ts'
 import { fixture, signIn, signUp, textOf, type Fixture } from './support.ts'
 
 function port(f: Fixture) {
@@ -34,6 +39,32 @@ describe('createAccessIdentity', () => {
     expect(textOf(principal.tenant)).toBe(alice.tenantText)
     expect(principal.work.owner).toBe('identity-login')
     expect(await f.authority.verifier.verify(principal)).toMatchObject({ kind: 'verified' })
+  })
+
+  it('a login given to another says so, and acts as work of its own owner that no caller token stands for', async () => {
+    const f = fixture()
+    const identity = port(f)
+    const alice = await signUp(f.operations, 'alice')
+    const own = callerOf(await loginOf(identity, alice.proof))
+    const given = await f.governance.delegateLogin({ login: own.login, delegate: '外部/agent' })
+    if (given.kind !== 'succeeded') throw new Error(given.kind)
+
+    const known = await identity.identifyLogin(given.loginProof)
+    if (known.outcome !== 'identified') throw new Error(known.outcome)
+    expect(known.delegated).toBe(true)
+    expect(await identity.identifyLogin(alice.proof)).not.toHaveProperty('delegated')
+    const acting = await identity.actFor(known.login, alice.tenantText)
+    if (acting.outcome !== 'issued') throw new Error(acting.outcome)
+    const { work } = acting.principal as unknown as ActingForTenantPrincipal
+    const text = callerOf(known.login).loginText
+    expect(work).toEqual({ owner: 'identity-delegate', work: `${text}/外部/agent` })
+    expect(await identity.resumeLogin(work.work, alice.tenantText)).toEqual({ outcome: 'denied' })
+    const tokens = createCallerTokens({
+      verifier: f.authority.verifier,
+      key: () => new Uint8Array(32),
+      resume: async () => ({ outcome: 'denied' }),
+    })
+    expect(await tokens.keep(acting.principal, alice.tenantText)).toEqual({ outcome: 'denied' })
   })
 
   it('denies a login proof identity does not recognise', async () => {

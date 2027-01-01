@@ -115,6 +115,7 @@ function submit(
   const decision = DecisionSchema.parse({
     ref,
     reply: command.reply,
+    ...(command.from === undefined ? {} : { from: command.from }),
     basisRef: digest(basis),
     commitReceipt: `hitl-${operationKey(command.operation)}`,
   })

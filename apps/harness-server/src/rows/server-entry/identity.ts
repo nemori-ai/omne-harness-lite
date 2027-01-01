@@ -48,7 +48,7 @@ export function identityOfCall(ctx: Context): IdentityOperations {
   return {
     async registerAndActivate(input) {
       const identity = current()
-      if (identity === undefined) throw new Error(MISSING)
+      if (identity === undefined) return { kind: 'basis-unavailable', diagnostic: MISSING }
       return identity.registerAndActivate(input)
     },
     async issueLogin(input) {
@@ -143,6 +143,10 @@ export function governanceOfCall(ctx: Context): IdentityGovernance {
     async queryCurrentTenant(input) {
       const governance = current()
       return governance === undefined ? ABSENT : governance.queryCurrentTenant(input)
+    },
+    async delegateLogin(input) {
+      const governance = current()
+      return governance === undefined ? ABSENT : governance.delegateLogin(input)
     },
     async revokeLogin(input) {
       const governance = current()

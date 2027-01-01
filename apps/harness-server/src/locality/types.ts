@@ -80,6 +80,8 @@ export type HeldSystemJob = Readonly<{
   withdraw(): void
 }>
 
+export type Heeded = Readonly<{ participants: readonly string[] }> | Readonly<{ domain: DomainRef }>
+
 export type Signal = Readonly<{
   emit(tenant: string): void
   subscribe(listener: (tenant: string) => void): () => void
@@ -99,8 +101,8 @@ export interface Locality {
   job(key: string, run: JobRun): HeldJob
   /** `lost`: whenever this process is seen not to have the system unit, so that what it holds by it is let go of. */
   systemJob(key: string, run: SystemJobRun, lost?: () => void): HeldSystemJob
-  /** Told of each tenant another process committed for; with a system domain as its source, of every tenant at each commit there. */
-  signal(name: string, source?: DomainRef): Signal
+  /** Told of each tenant another process committed for with one of these participants writing; with a system domain as its source, of every tenant at each commit there. */
+  signal(name: string, heeds: Heeded): Signal
   body<A, R>(topic: string, of: (asking: A) => UnitRef, here: Here<A, R>): BodyHandle<A, R>
   onUnitDrop(listener: (unit: UnitRef) => void): () => void
   dropUnit(unit: UnitRef): void

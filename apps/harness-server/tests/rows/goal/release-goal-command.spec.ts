@@ -168,7 +168,7 @@ describe('/goal on the release tree', () => {
       const requests: Asked[] = []
       const judged: AskedDecision[] = []
       const script = answeringDecisions(agentScript(requests), () => ({ refused: 500 }), judged)
-      const policy = { reconcileIntervalMs: 1_000, limits: { againAfterMs: [300] } }
+      const policy = { reconcileIntervalMs: 1_000, limits: { againAfterMs: [3_000] } }
       await onReleaseTree({ ...OPTIONS, script, rowConfig: { goal: { policy } } }, async tree => {
         const { session, card, agent, goals } = await proposed(tree)
         await confirmedToTheEnd(tree, session, card)

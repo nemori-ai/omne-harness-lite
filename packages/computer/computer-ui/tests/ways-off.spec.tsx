@@ -72,6 +72,7 @@ it('says nothing where none is off', async () => {
 
 it.each([
   ['native file', '把文件交给开着的应用'],
+  ['native wake', '动手之前先叫醒应用'],
   ['picture drag', '按画面上的位置拖动'],
   ['other scroll', '在界面里滚动'],
   ['native fly', 'native fly'],

@@ -34,6 +34,7 @@ import { createControlDriver } from './driver-control.ts'
 import { createPreparedEnvironments } from './driver-environment.ts'
 import { preserveSavedFinal } from './driver-settlement.ts'
 import { createResumptionDriver } from './driver-resumption.ts'
+import { createStartStep } from './driver-start.ts'
 import { createSuspensionDriver } from './driver-suspension.ts'
 import { isExcludedFailure } from './ledger-exclusion.ts'
 import { resumePreparationOperation } from './ledger-resumption.ts'
@@ -773,10 +774,7 @@ export function createToolDriver<P, B extends ContentBlock, E>(
     (step, recovery) =>
       owesQueue(recovery) ? action(step, recovery) : Promise.resolve(IDLE)
 
-  const startStep: Action = async (step, recovery) => {
-    const owesStart = recovery.tasks.some(task => task.kind === 'start')
-    return owesStart && recovery.start !== null ? fence(step, recovery, recovery.start) : IDLE
-  }
+  const startStep: Action = createStartStep({ authority, fence, recordStart, rejectUnstarted })
 
   const resumeStep: Action = async (step, recovery) => {
     const resumed = await resumptions.resume(step, recovery)

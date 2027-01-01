@@ -1,11 +1,13 @@
 {
   "digests": {
     "1": "sha256:130826e6bf903fa7d06d5949ff8926c98763578e23eaf87c0537e337728bff25",
-    "2": "sha256:cbf3436c3e81c0ca139176b99a96a4cdb947c81448cbbf89315bf4d5d38647ea"
+    "2": "sha256:cbf3436c3e81c0ca139176b99a96a4cdb947c81448cbbf89315bf4d5d38647ea",
+    "3": "sha256:0502e14f1d04a36c0d38650b36c22c63c1762fb4a3113df3a473aa55d46b7ace",
+    "4": "sha256:eba76da0d892821075367be22b56f4c8934adb40f2bd535a2428cba62b68b68e"
   },
   "major": 3,
   "name": "human-intervention",
-  "revision": 2,
+  "revision": 4,
   "rules": {
     "observations": {
       "observe-cards": {
@@ -187,6 +189,16 @@
                                     "rules": [
                                       {
                                         "fields": {
+                                          "answerableOutside": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                true
+                                              ]
+                                            },
+                                            "since": 4
+                                          },
                                           "cardId": {
                                             "rule": {
                                               "kind": "text"
@@ -390,6 +402,16 @@
                                       },
                                       {
                                         "fields": {
+                                          "answerableOutside": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                true
+                                              ]
+                                            },
+                                            "since": 4
+                                          },
                                           "arguments": {
                                             "rule": {
                                               "fields": {
@@ -411,6 +433,13 @@
                                               },
                                               "kind": "object"
                                             }
+                                          },
+                                          "because": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "text"
+                                            },
+                                            "since": 3
                                           },
                                           "boundTarget": {
                                             "optional": true,
@@ -889,6 +918,28 @@
                                           "kind": "text"
                                         }
                                       },
+                                      "from": {
+                                        "optional": true,
+                                        "rule": {
+                                          "fields": {
+                                            "kind": {
+                                              "rule": {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "outside"
+                                                ]
+                                              }
+                                            },
+                                            "platform": {
+                                              "rule": {
+                                                "kind": "text"
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        "since": 4
+                                      },
                                       "ref": {
                                         "rule": {
                                           "fields": {
@@ -1235,6 +1286,16 @@
                                     "rules": [
                                       {
                                         "fields": {
+                                          "answerableOutside": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                true
+                                              ]
+                                            },
+                                            "since": 4
+                                          },
                                           "cardId": {
                                             "rule": {
                                               "kind": "text"
@@ -1438,6 +1499,16 @@
                                       },
                                       {
                                         "fields": {
+                                          "answerableOutside": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                true
+                                              ]
+                                            },
+                                            "since": 4
+                                          },
                                           "arguments": {
                                             "rule": {
                                               "fields": {
@@ -1459,6 +1530,13 @@
                                               },
                                               "kind": "object"
                                             }
+                                          },
+                                          "because": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "text"
+                                            },
+                                            "since": 3
                                           },
                                           "boundTarget": {
                                             "optional": true,
@@ -1938,6 +2016,16 @@
                                     "rules": [
                                       {
                                         "fields": {
+                                          "answerableOutside": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                true
+                                              ]
+                                            },
+                                            "since": 4
+                                          },
                                           "cardId": {
                                             "rule": {
                                               "kind": "text"
@@ -2141,6 +2229,16 @@
                                       },
                                       {
                                         "fields": {
+                                          "answerableOutside": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                true
+                                              ]
+                                            },
+                                            "since": 4
+                                          },
                                           "arguments": {
                                             "rule": {
                                               "fields": {
@@ -2162,6 +2260,13 @@
                                               },
                                               "kind": "object"
                                             }
+                                          },
+                                          "because": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "text"
+                                            },
+                                            "since": 3
                                           },
                                           "boundTarget": {
                                             "optional": true,
@@ -3062,6 +3167,28 @@
                             "kind": "text"
                           }
                         },
+                        "from": {
+                          "optional": true,
+                          "rule": {
+                            "fields": {
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "outside"
+                                  ]
+                                }
+                              },
+                              "platform": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "since": 4
+                        },
                         "ref": {
                           "rule": {
                             "fields": {
@@ -3637,6 +3764,28 @@
                             "kind": "text"
                           }
                         },
+                        "from": {
+                          "optional": true,
+                          "rule": {
+                            "fields": {
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "outside"
+                                  ]
+                                }
+                              },
+                              "platform": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "since": 4
+                        },
                         "ref": {
                           "rule": {
                             "fields": {
@@ -4061,6 +4210,16 @@
                                   "rules": [
                                     {
                                       "fields": {
+                                        "answerableOutside": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              true
+                                            ]
+                                          },
+                                          "since": 4
+                                        },
                                         "cardId": {
                                           "rule": {
                                             "kind": "text"
@@ -4264,6 +4423,16 @@
                                     },
                                     {
                                       "fields": {
+                                        "answerableOutside": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              true
+                                            ]
+                                          },
+                                          "since": 4
+                                        },
                                         "arguments": {
                                           "rule": {
                                             "fields": {
@@ -4285,6 +4454,13 @@
                                             },
                                             "kind": "object"
                                           }
+                                        },
+                                        "because": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "text"
+                                          },
+                                          "since": 3
                                         },
                                         "boundTarget": {
                                           "optional": true,
@@ -4763,6 +4939,28 @@
                                         "kind": "text"
                                       }
                                     },
+                                    "from": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                "outside"
+                                              ]
+                                            }
+                                          },
+                                          "platform": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      },
+                                      "since": 4
+                                    },
                                     "ref": {
                                       "rule": {
                                         "fields": {
@@ -5109,6 +5307,16 @@
                                   "rules": [
                                     {
                                       "fields": {
+                                        "answerableOutside": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              true
+                                            ]
+                                          },
+                                          "since": 4
+                                        },
                                         "cardId": {
                                           "rule": {
                                             "kind": "text"
@@ -5312,6 +5520,16 @@
                                     },
                                     {
                                       "fields": {
+                                        "answerableOutside": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              true
+                                            ]
+                                          },
+                                          "since": 4
+                                        },
                                         "arguments": {
                                           "rule": {
                                             "fields": {
@@ -5333,6 +5551,13 @@
                                             },
                                             "kind": "object"
                                           }
+                                        },
+                                        "because": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "text"
+                                          },
+                                          "since": 3
                                         },
                                         "boundTarget": {
                                           "optional": true,
@@ -5812,6 +6037,16 @@
                                   "rules": [
                                     {
                                       "fields": {
+                                        "answerableOutside": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              true
+                                            ]
+                                          },
+                                          "since": 4
+                                        },
                                         "cardId": {
                                           "rule": {
                                             "kind": "text"
@@ -6015,6 +6250,16 @@
                                     },
                                     {
                                       "fields": {
+                                        "answerableOutside": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              true
+                                            ]
+                                          },
+                                          "since": 4
+                                        },
                                         "arguments": {
                                           "rule": {
                                             "fields": {
@@ -6036,6 +6281,13 @@
                                             },
                                             "kind": "object"
                                           }
+                                        },
+                                        "because": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "text"
+                                          },
+                                          "since": 3
                                         },
                                         "boundTarget": {
                                           "optional": true,
@@ -6905,6 +7157,28 @@
                             "kind": "text"
                           }
                         },
+                        "from": {
+                          "optional": true,
+                          "rule": {
+                            "fields": {
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "outside"
+                                  ]
+                                }
+                              },
+                              "platform": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "since": 4
+                        },
                         "ref": {
                           "rule": {
                             "fields": {
@@ -7483,6 +7757,28 @@
                           "rule": {
                             "kind": "text"
                           }
+                        },
+                        "from": {
+                          "optional": true,
+                          "rule": {
+                            "fields": {
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "outside"
+                                  ]
+                                }
+                              },
+                              "platform": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "since": 4
                         },
                         "ref": {
                           "rule": {

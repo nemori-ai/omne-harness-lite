@@ -9,16 +9,24 @@
 - `ACCOUNT_PREFERENCE_LIMITS` · `governance.d.ts`
 - `AccountPreferenceOutcome` · `governance.d.ts`
 - `ActingForTenantPrincipal` · `principal.d.ts`
+- `BeginBindingOutcome` · `outside-accounts.d.ts`
+- `BindingTerms` · `outside-accounts.d.ts`
+- `BoundAccount` · `outside-accounts.d.ts`
+- `BoundAccountsOutcome` · `outside-accounts.d.ts`
 - `BusinessAccessReport` · `governance.d.ts`
 - `ChangeMemberRoleInput` · `governance.d.ts`
 - `ClockReading` · `operations.d.ts`
+- `CompleteBindingOutcome` · `outside-accounts.d.ts`
 - `CreateOrganizationInput` · `governance.d.ts`
 - `CreateOrganizationOutcome` · `governance.d.ts`
 - `CreatedOrganization` · `governance.d.ts`
 - `CurrentTenantOutcome` · `governance.d.ts`
+- `DEFAULT_BINDING_TERMS` · `outside-accounts.d.ts`
 - `DEFAULT_TEAM_MODEL` · `qualification.d.ts`
 - `DEFAULT_TEAM_ROLES` · `qualification.d.ts`
 - `DEFAULT_TEAM_ROLE_MAPPING` · `qualification.d.ts`
+- `DelegateLoginInput` · `governance.d.ts`
+- `DelegateLoginOutcome` · `governance.d.ts`
 - `GovernanceActing` · `governance.d.ts`
 - `GovernanceBasisUnavailable` · `governance.d.ts`
 - `GovernanceConflict` · `governance.d.ts`
@@ -57,8 +65,13 @@
 - `LoginTermsSource` · `operations.d.ts`
 - `MemberChangeOutcome` · `governance.d.ts`
 - `MemberInvitation` · `governance.d.ts`
+- `OUTSIDE_TEXT_LIMIT` · `outside-accounts.d.ts`
 - `OrganizationMember` · `governance.d.ts`
 - `OrganizationMembersOutcome` · `governance.d.ts`
+- `OutsideAccount` · `outside-accounts.d.ts`
+- `OutsideAccountReading` · `outside-accounts.d.ts`
+- `OutsideAccounts` · `outside-accounts.d.ts`
+- `OutsideRecognition` · `outside-accounts.d.ts`
 - `OwnMembership` · `governance.d.ts`
 - `OwnMembershipsOutcome` · `governance.d.ts`
 - `OwnValidLoginsOutcome` · `governance.d.ts`
@@ -80,6 +93,7 @@
 - `RecognizeLoginInput` · `operations.d.ts`
 - `RegisterAndActivateInput` · `operations.d.ts`
 - `RegisterAndActivateOutcome` · `operations.d.ts`
+- `RemoveBindingOutcome` · `outside-accounts.d.ts`
 - `RemoveMemberInput` · `governance.d.ts`
 - `RevokeLoginInput` · `governance.d.ts`
 - `RevokeLoginOutcome` · `governance.d.ts`
@@ -87,6 +101,7 @@
 - `RoleQualifications` · `qualification.d.ts`
 - `RoleRef` · `qualification.d.ts`
 - `RoleResolutionFailure` · `qualification.d.ts`
+- `SpoilCodeOutcome` · `outside-accounts.d.ts`
 - `StandingBinding` · `reservations.d.ts`
 - `StandingDestinationResolver` · `reservations.d.ts`
 - `StandingEvidence` · `standing.d.ts`
@@ -99,6 +114,7 @@
 - `StandingReserveOutcome` · `reservations.d.ts`
 - `StandingSettleOutcome` · `reservations.d.ts`
 - `StandingTerminal` · `reservations.d.ts`
+- `StoredCode` · `outside-accounts.d.ts`
 - `SwitchCurrentTenantInput` · `governance.d.ts`
 - `SwitchCurrentTenantOutcome` · `governance.d.ts`
 - `SystemPrincipal` · `principal.d.ts`
@@ -108,11 +124,16 @@
 - `WorkRef` · `principal.d.ts`
 - `WriteAccountPreferenceInput` · `governance.d.ts`
 - `WriteAccountPreferenceOutcome` · `governance.d.ts`
+- `bindingCodeIn` · `outside-accounts.d.ts`
+- `bindingCodesWithin` · `outside-accounts.d.ts`
+- `codeBinds` · `outside-accounts.d.ts`
 - `governanceModelEquals` · `qualification.d.ts`
 - `inProcessPrincipalAuthority` · `principal.d.ts`
+- `isDelegateName` · `governance.d.ts`
 - `isQualification` · `qualification.d.ts`
 - `isStandingBinding` · `reservations.d.ts`
 - `isStandingReservation` · `reservations.d.ts`
+- `mintBindingCode` · `outside-accounts.d.ts`
 - `qualificationsOf` · `qualification.d.ts`
 - `scopeOf` · `principal.d.ts`
 - `standingPrincipalRef` · `reservations.d.ts`
@@ -124,6 +145,7 @@
 - `IdentityGovernanceRecoveryService` · `cordis.d.ts`
 - `IdentityGovernanceService` · `cordis.d.ts`
 - `IdentityOperationsService` · `cordis.d.ts`
+- `OutsideAccountsService` · `cordis.d.ts`
 - `PrincipalIssuerService` · `cordis.d.ts`
 - `PrincipalStandingService` · `cordis.d.ts`
 - `PrincipalVerifierService` · `cordis.d.ts`
@@ -134,6 +156,7 @@
 - `identityGovernanceKey` · `cordis.d.ts`
 - `identityGovernanceRecoveryKey` · `cordis.d.ts`
 - `identityOperationsKey` · `cordis.d.ts`
+- `outsideAccountsKey` · `cordis.d.ts`
 - `principalIssuerKey` · `cordis.d.ts`
 - `principalStandingKey` · `cordis.d.ts`
 - `principalVerifierKey` · `cordis.d.ts`
@@ -157,7 +180,7 @@
 - `IdentityGovernanceContractOptions` · `testing/governance-contract.d.ts`
 - `IdentityGovernanceContractProviderOptions` · `testing/governance-contract.d.ts`
 - `IdentityGovernanceContractReport` · `testing/governance-contract.d.ts`
-- `IdentityProviders` · `testing/governance-contract.d.ts`
+- `IdentityProviders` · `testing/outside-accounts-contract.d.ts`
 - `InProcessIdentity` · `testing/governance-double.d.ts`
 - `InProcessIdentityGovernanceOptions` · `testing/governance-double.d.ts`
 - `InProcessIdentityOptions` · `testing/double.d.ts`
@@ -182,6 +205,7 @@ import type { StandingReservations, StandingDestinationResolver } from './reserv
 import type { IdentityGovernanceRecovery } from './governance.ts';
 import type { IdentityGovernance } from './governance.ts';
 import type { IdentityClock, IdentityOperations } from './operations.ts';
+import type { OutsideAccounts } from './outside-accounts.ts';
 import type { PrincipalIssuer, PrincipalVerifier } from './principal.ts';
 import type { PrincipalStandingSource, TenantStandingSource } from './standing.ts';
 export declare abstract class IdentityOperationsService extends Service implements IdentityOperations {
@@ -244,11 +268,24 @@ export declare abstract class IdentityGovernanceService extends Service implemen
     abstract readonly queryCurrentTenant: IdentityGovernance['queryCurrentTenant'];
     abstract readonly readAccountPreference: IdentityGovernance['readAccountPreference'];
     abstract readonly writeAccountPreference: IdentityGovernance['writeAccountPreference'];
+    abstract readonly delegateLogin: IdentityGovernance['delegateLogin'];
     abstract readonly revokeLogin: IdentityGovernance['revokeLogin'];
     abstract readonly queryOwnValidLogins: IdentityGovernance['queryOwnValidLogins'];
     abstract readonly reportBusinessAccess: IdentityGovernance['reportBusinessAccess'];
 }
 export declare const identityGovernanceKey = "identityGovernance";
+export declare abstract class OutsideAccountsService extends Service implements OutsideAccounts {
+    static readonly provide = "outsideAccounts";
+    constructor(ctx: Context);
+    abstract readonly begin: OutsideAccounts['begin'];
+    abstract readonly complete: OutsideAccounts['complete'];
+    abstract readonly spoil: OutsideAccounts['spoil'];
+    abstract readonly recognize: OutsideAccounts['recognize'];
+    abstract readonly accountOf: OutsideAccounts['accountOf'];
+    abstract readonly list: OutsideAccounts['list'];
+    abstract readonly remove: OutsideAccounts['remove'];
+}
+export declare const outsideAccountsKey = "outsideAccounts";
 export declare abstract class StandingReservationsService extends Service implements StandingReservations {
     static readonly provide = "standingReservations";
     constructor(ctx: Context);
@@ -284,6 +321,7 @@ declare module '@deepseek-ai/cordis' {
         principalIssuer: PrincipalIssuerService;
         identityClock: IdentityClockService;
         identityGovernance: IdentityGovernanceService;
+        outsideAccounts: OutsideAccountsService;
     }
 }
 ```
@@ -450,6 +488,17 @@ export type WriteAccountPreferenceOutcome = Readonly<{
     kind: 'conflict';
     revision: string;
 }> | GovernanceDenied | GovernanceBasisUnavailable;
+export declare const isDelegateName: (value: unknown) => value is string;
+export type DelegateLoginInput = GovernanceLogin & Readonly<{
+    delegate: string;
+}>;
+export type DelegateLoginOutcome = Readonly<{
+    kind: 'succeeded';
+    login: LoginStateId;
+    tenant: TenantId;
+    issuedAt: Instant;
+    loginProof: string;
+}> | GovernanceDenied | GovernanceBasisUnavailable;
 export type RevokeLoginInput = GovernanceLogin & Readonly<{
     target: LoginStateId;
 }>;
@@ -491,6 +540,7 @@ export interface IdentityGovernance {
     queryCurrentTenant(input: GovernanceLogin): Promise<CurrentTenantOutcome>;
     readAccountPreference(input: ReadAccountPreferenceInput): Promise<AccountPreferenceOutcome>;
     writeAccountPreference(input: WriteAccountPreferenceInput): Promise<WriteAccountPreferenceOutcome>;
+    delegateLogin(input: DelegateLoginInput): Promise<DelegateLoginOutcome>;
     revokeLogin(input: RevokeLoginInput): Promise<RevokeLoginOutcome>;
     queryOwnValidLogins(input: GovernanceLogin): Promise<OwnValidLoginsOutcome>;
     reportBusinessAccess(input: GovernanceLogin): Promise<BusinessAccessReport>;
@@ -545,11 +595,13 @@ export { DEFAULT_TEAM_MODEL, DEFAULT_TEAM_ROLES, DEFAULT_TEAM_ROLE_MAPPING, QUAL
 export type { GovernanceModelRef, Qualification, RoleMapping, RoleQualifications, RoleRef, RoleResolutionFailure, } from './qualification.ts';
 export type { PrincipalStanding, PrincipalStandingSource, StandingEvidence, TenantStandingReading, TenantStandingSource, } from './standing.ts';
 export type { ClockReading, IdentityClock, IdentityOperations, IdentityOperationsOptions, IssuedLogin, IssueLoginInput, IssueLoginOutcome, LoginCredentialInput, LoginRecognition, LoginTerms, LoginTermsReading, LoginTermsSource, RecognizeLoginInput, RegisterAndActivateInput, RegisterAndActivateOutcome, } from './operations.ts';
-export type { BusinessAccessReport, ChangeMemberRoleInput, CreatedOrganization, CreateOrganizationInput, CreateOrganizationOutcome, CurrentTenantOutcome, GovernanceActing, GovernanceBasisUnavailable, GovernanceConflict, GovernanceDenied, GovernanceLogin, GovernanceNoChange, GovernanceNotVisible, IdentityGovernance, InvitationDispositionInput, InvitationDispositionOutcome, InvitationListOutcome, InvitationState, InvitationTerminal, InvitationTerms, InvitationTermsReading, InvitationTermsSource, IssueMemberInvitationInput, IssueMemberInvitationOutcome, LeaveOrganizationInput, LeaveOrganizationOutcome, MemberChangeOutcome, MemberInvitation, OrganizationMember, OrganizationMembersOutcome, OwnMembership, OwnMembershipsOutcome, OwnValidLoginsOutcome, QueryCreateOrganizationInput, QueryCreateOrganizationOutcome, QueryInvitationInput, QueryInvitationOutcome, QueryOrganizationMembersInput, RemoveMemberInput, RevokeLoginInput, RevokeLoginOutcome, SwitchCurrentTenantInput, SwitchCurrentTenantOutcome, AccountPreferenceOutcome, ReadAccountPreferenceInput, WriteAccountPreferenceInput, WriteAccountPreferenceOutcome, ValidLogin, } from './governance.ts';
+export type { BusinessAccessReport, ChangeMemberRoleInput, CreatedOrganization, CreateOrganizationInput, CreateOrganizationOutcome, CurrentTenantOutcome, GovernanceActing, GovernanceBasisUnavailable, GovernanceConflict, GovernanceDenied, GovernanceLogin, GovernanceNoChange, GovernanceNotVisible, IdentityGovernance, InvitationDispositionInput, InvitationDispositionOutcome, InvitationListOutcome, InvitationState, InvitationTerminal, InvitationTerms, InvitationTermsReading, InvitationTermsSource, IssueMemberInvitationInput, IssueMemberInvitationOutcome, LeaveOrganizationInput, LeaveOrganizationOutcome, MemberChangeOutcome, MemberInvitation, OrganizationMember, OrganizationMembersOutcome, OwnMembership, OwnMembershipsOutcome, OwnValidLoginsOutcome, QueryCreateOrganizationInput, QueryCreateOrganizationOutcome, QueryInvitationInput, QueryInvitationOutcome, QueryOrganizationMembersInput, RemoveMemberInput, DelegateLoginInput, DelegateLoginOutcome, RevokeLoginInput, RevokeLoginOutcome, SwitchCurrentTenantInput, SwitchCurrentTenantOutcome, AccountPreferenceOutcome, ReadAccountPreferenceInput, WriteAccountPreferenceInput, WriteAccountPreferenceOutcome, ValidLogin, } from './governance.ts';
 export { standingPrincipalRef, standingReservationId, isStandingBinding, isStandingReservation, } from './reservations.ts';
 export type { StandingBinding, StandingRequest, StandingReservation, StandingTerminal, StandingDestinationResolver, StandingReserveOutcome, StandingObservation, StandingSettleOutcome, StandingReleaseOutcome, StandingRecoveryPage, StandingReservations, } from './reservations.ts';
 export type { GovernanceOperationRef, GovernanceRecoveryOutcome, IdentityGovernanceRecovery, } from './governance.ts';
-export { ACCOUNT_PREFERENCE_LIMITS } from './governance.ts';
+export { ACCOUNT_PREFERENCE_LIMITS, isDelegateName } from './governance.ts';
+export { DEFAULT_BINDING_TERMS, OUTSIDE_TEXT_LIMIT, bindingCodeIn, bindingCodesWithin, codeBinds, mintBindingCode, } from './outside-accounts.ts';
+export type { BeginBindingOutcome, BindingTerms, BoundAccount, BoundAccountsOutcome, CompleteBindingOutcome, OutsideAccount, OutsideAccountReading, OutsideAccounts, OutsideRecognition, RemoveBindingOutcome, SpoilCodeOutcome, StoredCode, } from './outside-accounts.ts';
 ```
 
 ## 声明文件 `operations.d.ts`
@@ -569,6 +621,9 @@ export type RegisterAndActivateOutcome = Readonly<{
     tenant: TenantId;
 }> | Readonly<{
     kind: 'not-loginable';
+}> | Readonly<{
+    kind: 'basis-unavailable';
+    diagnostic: string;
 }>;
 export type IssueLoginInput = LoginCredentialInput;
 export type IssuedLogin = Readonly<{
@@ -597,6 +652,7 @@ export type LoginRecognition = Readonly<{
     account: AccountId;
     login: LoginStateId;
     tenant: TenantId;
+    delegate?: string;
 }> | Readonly<{
     kind: 'invalid';
 }> | Readonly<{
@@ -636,6 +692,94 @@ export type IdentityOperationsOptions = Readonly<{
     clock: IdentityClock;
     terms: LoginTermsSource;
 }>;
+```
+
+## 声明文件 `outside-accounts.d.ts`
+
+```ts
+import type { TenantId } from '@omne-harness/legal-identity';
+import { type Duration, type Instant } from '@omne-harness/utc-instant';
+import type { GovernanceActing, GovernanceBasisUnavailable, GovernanceDenied, GovernanceNoChange } from './governance.ts';
+export type OutsideAccount = Readonly<{
+    platform: string;
+    account: string;
+}>;
+export declare const OUTSIDE_TEXT_LIMIT = 256;
+export type BindingTerms = Readonly<{
+    codeLife: Duration;
+    tries: number;
+    rest: Duration;
+}>;
+export declare const DEFAULT_BINDING_TERMS: BindingTerms;
+export declare function bindingCodeIn(text: string): string | undefined;
+export declare const bindingCodesWithin: (text: string) => readonly string[];
+export declare function mintBindingCode(): string;
+export type StoredCode = Readonly<{
+    tenant: string;
+    platform: string;
+    late: boolean;
+}>;
+export declare function codeBinds(sent: Readonly<{
+    code: StoredCode | undefined;
+    platform: string;
+    holder: string | undefined;
+    resting: boolean;
+}>): boolean;
+export type BeginBindingOutcome = Readonly<{
+    kind: 'succeeded';
+    code: string;
+    expiresAt: Instant;
+}> | GovernanceDenied | GovernanceBasisUnavailable;
+export type CompleteBindingOutcome = Readonly<{
+    kind: 'bound';
+}> | Readonly<{
+    kind: 'not-bound';
+}> | GovernanceBasisUnavailable;
+export type SpoilCodeOutcome = Readonly<{
+    kind: 'spoiled';
+}> | GovernanceNoChange | GovernanceBasisUnavailable;
+export type OutsideRecognition = Readonly<{
+    kind: 'bound';
+    tenant: TenantId;
+}> | Readonly<{
+    kind: 'not-bound';
+}> | GovernanceBasisUnavailable;
+export type OutsideAccountReading = Readonly<{
+    kind: 'bound';
+    account: string;
+}> | Readonly<{
+    kind: 'not-bound';
+}> | GovernanceBasisUnavailable;
+export type BoundAccount = OutsideAccount & Readonly<{
+    boundAt: Instant;
+}>;
+export type BoundAccountsOutcome = Readonly<{
+    kind: 'succeeded';
+    accounts: readonly BoundAccount[];
+}> | GovernanceDenied | GovernanceBasisUnavailable;
+export type RemoveBindingOutcome = Readonly<{
+    kind: 'succeeded';
+}> | GovernanceNoChange | GovernanceDenied | GovernanceBasisUnavailable;
+export interface OutsideAccounts {
+    begin(input: GovernanceActing & Readonly<{
+        platform: string;
+    }>): Promise<BeginBindingOutcome>;
+    complete(input: OutsideAccount & Readonly<{
+        code: string;
+    }>): Promise<CompleteBindingOutcome>;
+    spoil(input: Readonly<{
+        code: string;
+    }>): Promise<SpoilCodeOutcome>;
+    recognize(input: OutsideAccount): Promise<OutsideRecognition>;
+    accountOf(input: Readonly<{
+        tenant: TenantId;
+        platform: string;
+    }>): Promise<OutsideAccountReading>;
+    list(input: GovernanceActing): Promise<BoundAccountsOutcome>;
+    remove(input: GovernanceActing & Readonly<{
+        platform: string;
+    }>): Promise<RemoveBindingOutcome>;
+}
 ```
 
 ## 声明文件 `principal.d.ts`
@@ -860,6 +1004,26 @@ export interface PrincipalStandingSource {
 }
 ```
 
+## 声明文件 `testing/caller-double.d.ts`
+
+```ts
+import { type AccountId, type TenantId } from '@omne-harness/legal-identity';
+import type { Instant } from '@omne-harness/utc-instant';
+import { type IdentityRecords, type Instance, type LoginRecord, type Unavailable } from './records.ts';
+declare const DENIED: Readonly<{
+    kind: 'denied';
+}>;
+export type Caller = Readonly<{
+    kind: 'caller';
+    record: LoginRecord;
+    account: AccountId;
+    now: Instant;
+}>;
+export declare function isTenant(value: unknown): value is TenantId;
+export declare const callerOver: (records: IdentityRecords, instance: Instance) => (input: unknown, now: Instant, acting: boolean) => Caller | typeof DENIED | Unavailable;
+export {};
+```
+
 ## 声明文件 `testing/contract.d.ts`
 
 ```ts
@@ -940,29 +1104,43 @@ export declare function adjustableInvitationTerms(initial: InvitationTerms): Adj
 ## 声明文件 `testing/double.d.ts`
 
 ```ts
+import { type Duration, type Instant } from '@omne-harness/utc-instant';
 import type { IdentityOperations, IdentityOperationsOptions, LoginTermsSource } from '../operations.ts';
 import type { RecordStoreFaults } from './controls.ts';
-import { type IdentityRecords, type Instance } from './records.ts';
+import { type IdentityRecords, type Instance, type LoginRecord, type Unavailable } from './records.ts';
 export type InProcessIdentityOptions = IdentityOperationsOptions & Readonly<{
     faults?: RecordStoreFaults;
 }>;
 export declare const NO_FAULTS: RecordStoreFaults;
+type Deadlines = Readonly<{
+    kind: 'read';
+    maxDeadline: Instant;
+    idleDeadline: Instant;
+    idlePeriod: Duration;
+}>;
+export declare function deadlinesFrom(now: Instant, terms: LoginTermsSource): Promise<Deadlines | Unavailable>;
+export declare function recordLogin(records: IdentityRecords, { maxDeadline, idleDeadline, idlePeriod }: Deadlines, given: Pick<LoginRecord, 'account' | 'issuedAt' | 'selection' | 'delegate'>): {
+    login: import("@omne-harness/legal-identity").LoginStateId;
+    maxDeadline: Instant;
+    idleDeadline: Instant;
+    loginProof: string;
+};
 export declare function operationsOver(records: IdentityRecords, instance: Instance, terms: LoginTermsSource): IdentityOperations;
 export declare function inProcessIdentityOperations(options: InProcessIdentityOptions): IdentityOperations;
+export {};
 ```
 
 ## 声明文件 `testing/governance-contract.d.ts`
 
 ```ts
-import type { IdentityGovernance, InvitationTermsSource } from '../governance.ts';
-import type { IdentityOperations } from '../operations.ts';
+import type { InvitationTermsSource } from '../governance.ts';
+import type { BindingTerms } from '../outside-accounts.ts';
 import type { IdentityContractOptions, IdentityContractProviderOptions } from './contract.ts';
-export type IdentityProviders = Readonly<{
-    operations: IdentityOperations;
-    governance: IdentityGovernance;
-}>;
+import { type IdentityProviders } from './outside-accounts-contract.ts';
+export type { IdentityProviders };
 export type IdentityGovernanceContractProviderOptions = IdentityContractProviderOptions & Readonly<{
     invitationTerms: InvitationTermsSource;
+    bindingTerms: BindingTerms;
 }>;
 export interface IdentityGovernanceContractFixture {
     create(options: IdentityGovernanceContractProviderOptions): IdentityProviders | Promise<IdentityProviders>;
@@ -990,21 +1168,31 @@ export declare function checkIdentityGovernanceContract(fixture: IdentityGoverna
 ## 声明文件 `testing/governance-double.d.ts`
 
 ```ts
-import type { IdentityGovernance, InvitationTermsSource } from '../governance.ts';
-import type { IdentityOperations } from '../operations.ts';
+import { type IdentityGovernance, type InvitationTermsSource } from '../governance.ts';
+import type { BindingTerms, OutsideAccounts } from '../outside-accounts.ts';
+import type { IdentityOperations, LoginTermsSource } from '../operations.ts';
 import { type InProcessIdentityOptions } from './double.ts';
 import { type DoubleCheck, type IdentityRecords, type Instance } from './records.ts';
 export type InProcessIdentityGovernanceOptions = InProcessIdentityOptions & Readonly<{
     invitationTerms: InvitationTermsSource;
+    bindingTerms?: BindingTerms;
 }>;
 export type InProcessIdentity = Readonly<{
     operations: IdentityOperations;
     governance: IdentityGovernance;
+    outside: OutsideAccounts;
     restart(): InProcessIdentity;
 }>;
-export declare function governanceOver(records: IdentityRecords, instance: Instance, invitationTerms: InvitationTermsSource): IdentityGovernance;
+export declare function governanceOver(records: IdentityRecords, instance: Instance, invitationTerms: InvitationTermsSource, loginTerms: LoginTermsSource): IdentityGovernance;
 export declare function inProcessIdentity(options: InProcessIdentityGovernanceOptions): InProcessIdentity;
 export declare function inProcessIdentityWithout(options: InProcessIdentityGovernanceOptions, off: readonly DoubleCheck[]): InProcessIdentity;
+```
+
+## 声明文件 `testing/governance-own-account.d.ts`
+
+```ts
+import { type Tools } from './governance-preferences.ts';
+export declare function withOwnAccountCases<C>(tools: Tools, cases: readonly C[]): readonly C[];
 ```
 
 ## 声明文件 `testing/governance-preferences.d.ts`
@@ -1029,7 +1217,7 @@ type Context = Readonly<{
         restart?: unknown;
     }>;
 }>;
-type Tools = Readonly<{
+export type Tools = Readonly<{
     check(condition: boolean, message: string): asserts condition;
     kindIs<O extends {
         kind: string;
@@ -1060,6 +1248,98 @@ export { checkIdentityGovernanceContract, IDENTITY_GOVERNANCE_CONTRACT_CASES, } 
 export type { IdentityGovernanceContractCaseResult, IdentityGovernanceContractFixture, IdentityGovernanceContractOptions, IdentityGovernanceContractProviderOptions, IdentityGovernanceContractReport, IdentityProviders, } from './governance-contract.ts';
 export { inProcessIdentity } from './governance-double.ts';
 export type { InProcessIdentity, InProcessIdentityGovernanceOptions } from './governance-double.ts';
+```
+
+## 声明文件 `testing/outside-accounts-contract.d.ts`
+
+```ts
+import { type OrganizationId, type TenantId } from '@omne-harness/legal-identity';
+import type { Duration } from '@omne-harness/utc-instant';
+import type { IdentityGovernance } from '../governance.ts';
+import type { IdentityOperations, IssuedLogin } from '../operations.ts';
+import type { OutsideAccounts } from '../outside-accounts.ts';
+import type { Tools } from './governance-preferences.ts';
+export declare const SUITE_TRIES = 5;
+type Person = Readonly<{
+    login: IssuedLogin;
+    current: TenantId;
+    account: TenantId['account'];
+}>;
+type Team = Readonly<{
+    organization: OrganizationId;
+    tenant: TenantId;
+}>;
+export type IdentityProviders = Readonly<{
+    operations: IdentityOperations;
+    governance: IdentityGovernance;
+    outside: OutsideAccounts;
+}>;
+type Context<P extends Person> = Readonly<{
+    providers(): IdentityProviders;
+    options: Readonly<{
+        short: Duration;
+        long: Duration;
+    }>;
+    clock: Readonly<{
+        advanceBy(duration: Duration): void;
+    }>;
+    faults: Readonly<{
+        makeUnavailable(store: 'accounts', diagnostic: string): void;
+        restore(): void;
+    }>;
+    fixture: Readonly<{
+        restart?: unknown;
+        injectsRecordFaults?: boolean;
+    }>;
+    restart(): Promise<void>;
+    person(name: string): Promise<P>;
+    team(admin: P): Promise<Team>;
+    join(team: Team, admin: P, member: P): Promise<TenantId>;
+    switchTo(person: P, target: TenantId): Promise<void>;
+}>;
+type OutsideCase<P extends Person> = Readonly<{
+    id: string;
+    rule: string;
+    run(context: Context<P>): Promise<'passed' | 'not-applicable'>;
+}>;
+export declare const outsideAccountCases: <P extends Person>(tools: Tools) => readonly OutsideCase<P>[];
+export {};
+```
+
+## 声明文件 `testing/outside-accounts-double.d.ts`
+
+```ts
+import { type TenantId } from '@omne-harness/legal-identity';
+import { type BindingTerms, type OutsideAccounts } from '../outside-accounts.ts';
+import { type IdentityRecords, type Instance } from './records.ts';
+export declare function unbindAll(records: IdentityRecords, tenant: TenantId): void;
+export declare function outsideAccountsOver(records: IdentityRecords, instance: Instance, terms?: BindingTerms): OutsideAccounts;
+```
+
+## 声明文件 `testing/own-logins-double.d.ts`
+
+```ts
+import { type AccountId } from '@omne-harness/legal-identity';
+import type { Instant } from '@omne-harness/utc-instant';
+import { type IdentityGovernance } from '../governance.ts';
+import type { LoginTermsSource } from '../operations.ts';
+import { type DoubleCheck, type IdentityRecords, type LoginRecord, type TimeBasis, type Unavailable } from './records.ts';
+type Deps = Readonly<{
+    begin(): Promise<TimeBasis>;
+    caller(input: unknown, now: Instant, acting: boolean): Readonly<{
+        kind: 'caller';
+        record: LoginRecord;
+        account: AccountId;
+    }> | typeof DENIED | Unavailable;
+    records: IdentityRecords;
+    off(check: DoubleCheck): boolean;
+    loginTerms: LoginTermsSource;
+}>;
+declare const DENIED: Readonly<{
+    kind: 'denied';
+}>;
+export declare function ownLogins(deps: Deps): Pick<IdentityGovernance, 'delegateLogin' | 'revokeLogin'>;
+export {};
 ```
 
 ## 声明文件 `testing/preference-double.d.ts`
@@ -1126,6 +1406,7 @@ export type LoginRecord = {
     idleDeadline: Instant;
     selection: TenantId;
     revoked: boolean;
+    readonly delegate?: string;
 };
 export type InvitationRecord = {
     readonly invitation: string;
@@ -1138,6 +1419,19 @@ export type CreateReceipt = Readonly<{
     name: string;
     governanceModelId: string;
     outcome: CreateOrganizationOutcome;
+}>;
+export type BindingRecord = Readonly<{
+    tenant: TenantId;
+    platform: string;
+    account: string;
+    boundAt: Instant;
+}>;
+export type CodeRecord = Readonly<{
+    asked: unknown;
+    tenant: TenantId;
+    platform: string;
+    code: string;
+    expiresAt: Instant;
 }>;
 export type IdentityRecords = Readonly<{
     accountsByIdentifier: Map<string, AccountRecord>;
@@ -1152,10 +1446,16 @@ export type IdentityRecords = Readonly<{
         value: string | null;
         revision: number;
     }>;
+    bindings: Map<string, BindingRecord>;
+    codes: Map<string, CodeRecord>;
+    tries: Map<string, {
+        wrong: number;
+        restUntil: Instant | undefined;
+    }>;
 }>;
 export declare function newRecords(): IdentityRecords;
 export declare function memberKey(organization: OrganizationId, account: AccountId): string;
-export type DoubleCheck = 'acting-tenant' | 'atomic-commit' | 'create-binding' | 'duration-range' | 'expected-role' | 'expiry-persisted' | 'initiator-valid' | 'invitation-visibility' | 'invitee-only' | 'last-admin' | 'list-completeness' | 'model' | 'personal-organization' | 'refresh-live-only' | 'removed-requires-admin' | 'revocation-ends-recognition' | 'single-terminal' | 'super-admin' | 'switch-membership' | 'uniform-not-visible';
+export type DoubleCheck = 'acting-tenant' | 'atomic-commit' | 'binding-ends-with-membership' | 'code-of-a-live-login' | 'code-once' | 'code-short' | 'code-spoiled' | 'create-binding' | 'duration-range' | 'expected-role' | 'expiry-persisted' | 'initiator-valid' | 'invitation-visibility' | 'invitee-only' | 'last-admin' | 'list-completeness' | 'model' | 'personal-organization' | 'refresh-live-only' | 'removed-requires-admin' | 'revocation-ends-recognition' | 'single-terminal' | 'super-admin' | 'switch-membership' | 'uniform-not-visible';
 export type Unavailable = Readonly<{
     kind: 'basis-unavailable';
     diagnostic: string;

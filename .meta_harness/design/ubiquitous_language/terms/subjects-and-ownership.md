@@ -67,6 +67,20 @@
 - **注意 ④**：[当前租户身份](#ul-current-tenant-identity--当前租户身份--current-tenant-identity)这项选择**挂在它身上**：它失效，那项选择随之不存在；重新登录从个人组织重新起算
 - **注意 ⑤**：**属于签发它的那个[治理中心](grounding-and-isolation.md#ul-governance-center--治理中心--governance-center)**，这是它身份的一部分；换一个中心就是另一套身份（[PF-016 §4 治理中心](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-016-cli-tui-delivery-surface/design.md#治理中心)（rev 13））
 
+### UL-restricted-login · 受限登录 · Restricted Login
+
+> **中**：**一个人用自己有效的登录，为外面的一个 agent 或另一个人签发的一份[登录状态](#ul-login-state--登录状态--login-state)，只能做与拓展有关的事。**
+> 它带着签发时起的名字，这个名字改不掉；它与签发它的那一份属于同一个账号，各自失效，互不牵连。
+>
+> **EN**: **A login state that a person issues, from a valid login of their own, for an agent
+> outside or for another person, and that can only do what extending the system takes.** It
+> carries the name it was given at issue, which cannot be changed. It belongs to the same
+> account as the login that issued it, and each of the two ends without the other.
+
+- **形态**：变体（父：[登录状态](#ul-login-state--登录状态--login-state)）
+- **出处**：[身份与授权 §从注册到登录，建立可以使用的身份](../../product/identity-and-authorization/design.md#从注册到登录建立可以使用的身份)（rev 4） · [身份包组规格「受限登录」](../../../../packages/identity/SPEC.md#受限登录)
+- **别混**：不是沙箱：它发布的拓展的代码在这个系统里运行，不受这份登录的限制。不是另一个账号，也不是给系统里的 agent 用的：那些以会话的工作行事，没有登录
+
 ### UL-organization · 组织 · Organization
 
 > **中**：一个**协作范围**。它可以容纳多个账号作为成员，并拥有自己的设置、权限与资产。
@@ -418,7 +432,7 @@
 > Only the identity issuer can issue it. It has no form without a tenant. A change of membership does not invalidate it. The next admission uses the new facts.
 
 - **形态**：属性
-- **出处**：[ID-16 两种主体](../../../../packages/identity/SPEC.md#主体的签发与核验) · [IC-18](../../../../docs/architecture/cordis-integration-conventions.md#ic-18)；[身份与授权 §加入组织后，按明确的租户身份协作](../../product/identity-and-authorization/design.md#加入组织后按明确的租户身份协作)（rev 3）
+- **出处**：[ID-16 两种主体](../../../../packages/identity/SPEC.md#主体的签发与核验) · [IC-18](../../../../docs/architecture/cordis-integration-conventions.md#ic-18)；[身份与授权 §加入组织后，按明确的租户身份协作](../../product/identity-and-authorization/design.md#加入组织后按明确的租户身份协作)（rev 4）
 - **别混**：已签发或核验通过只证明来源，不证明成员资格有效，也不证明动作获准——成员资格要读[当前资格](#ul-current-standing--当前资格--current-standing)，动作要取授权裁定
 - **注意**：形态判「属性」，因为系统里没有按标识引用「这一个主体」的做法，它是租户或系统部件在一次行事里扮演的角色，不是一份有自己存储的记录
 
@@ -449,5 +463,15 @@
 - **形态**：属性
 - **出处**：[ID-16 签发与核验](../../../../packages/identity/SPEC.md#主体的签发与核验) · [Session 契约的端口表](../../../../packages/session/SPEC.md#领域边界)；[IC-18](../../../../docs/architecture/cordis-integration-conventions.md#ic-18)
 - **别混**：原工作关联为登录的代租户行事主体不是它——那一种的 `work.owner` 是 `identity-login`，工作拥有者是 identity。它也不是[系统主体](#ul-system-principal--系统主体--system-principal)：它带租户
+
+### UL-bound-outside-account · 绑定的外部账号 · Bound Outside Account
+
+> **中**：另一个平台上的一个账号，经它的主人在应用里起头、从那个平台交回一次性的码，认作某个[租户](#ul-tenant--租户--tenant)身份的本人。由平台与那边的账号编号指明。同一平台的同一账号至多绑一个租户身份，一个租户身份在一个平台上至多绑一个账号。它只证明从那里来的话是这个人说的。
+>
+> **EN**: An account on another platform recognised as the person behind one tenant, after that person started the binding in the application and sent a one-time code back from that platform. It is named by the platform and the account's identifier there; such a pair is bound to at most one tenant, and a tenant has at most one per platform. It proves only that what comes from there was said by that person.
+
+- **形态**：对象
+- **出处**：[从注册到登录，建立可以使用的身份](../../product/identity-and-authorization/design.md#bound-account)（rev 4）
+- **别混**：不是登录，也不是[登录标识](#ul-login-identifier--登录标识--login-identifier)。凭它进不了应用，换不来任何登录；它能做什么由收它的领域逐项写明
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

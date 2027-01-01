@@ -181,7 +181,7 @@ const featuresContract: Contract = Object.freeze({
     } as const),
   }),
   trial:
-    'Publish it, then subscribe to it: the Job it makes shows in Schedule list under this tenant.',
+    'Publish it, then subscribe to it: the Job it makes is among the schedules of this tenant.',
   resolve: 'conflict',
   binding: 'run',
   onError:

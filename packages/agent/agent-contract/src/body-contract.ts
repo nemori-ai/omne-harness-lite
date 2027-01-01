@@ -42,11 +42,11 @@ export const agentDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     '  - { category: tool, name: Files, resident: true }',
     '---',
     'You review code. Read the file you are given and report the problems you find, the worst first.',
-    'name is the name it is published under, and the name of its directory. summary is read by the agent that chooses whom to hand work to: say what this one is fit for.',
-    'references lists the capabilities it uses, each {category, name, resident?}. A reference with resident: true is in every request a session made with it sends: a tool (of the release, or published here under category tool) and an mcp endpoint are declared as tools, and the name and description of a skill go into the system prompt. A session goes without a resident skill or mcp endpoint that is not there; a resident tool that is not there keeps it from starting.',
+    'name is also the name of its directory. summary is read by the agent that chooses whom to hand work to.',
+    'references lists the capabilities it uses, each {category, name, resident?, optional?}. A reference with resident: true is in every request a session made with it sends: a tool (of the release, or published here under category tool) and an mcp endpoint are declared as tools, and the name and description of a skill go into the system prompt. A session goes without a resident skill or mcp endpoint that is not there; a resident tool that is not there keeps it from starting, unless the reference says optional: true.',
     'Other fields: attributes (a list of names: model, first_token_wait_limit, post_first_token_stall_limit) and permissionBounds.',
-    'type says who can start with it. master: a person picks it for a new session, and it can be handed work too. non-master, or type left out: it is only handed work.',
-    'defaultModel: { name, reasoningEffort? } is the model a session starts with when none is named. inherit: { from: official, categories: [tool, skill], resident: true } takes in every official tool and skill there is, unlisted; from: tenant takes in what this tenant and its organization hold in force, with category mcp for their MCP endpoints. What comes or goes later follows by itself; one that cannot be used is left out.',
+    'type: master, a person picks it for a new session, and it can be handed work too; non-master, or left out, it is only handed work.',
+    'defaultModel takes { name, reasoningEffort? }. inherit: { from: official, categories: [tool, skill], resident: true } takes in every official tool and skill there is, unlisted; from: tenant takes in what this tenant and its organization hold in force, with category mcp for their MCP endpoints. What comes or goes later follows by itself; one that cannot be used is left out.',
     'notInCalls: [heading, ...] names first-level headings of the instructions whose parts a voice call leaves out: how the work is done, which the session it hands work to still follows. Without it, a call takes them whole.',
     'defaultLoop names the loop a session of this definition runs when it selects none; without it, the official loop. allowedLoops lists the loops such a session may select; without it, any that fits. A loop fits when the definition gives what its nodes use: the tools, the definitions they hand work to, and a model of each kind they ask.',
     'Its last reply is what the one who handed it work with Agents receives. Published again, it is used from the next run.',
@@ -55,7 +55,7 @@ export const agentDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
 })
 
 const schemaRead = readBodyText(
-  '{"kind":"agent-definition-body","properties":{"name":"string","type":"master|non-master","summary":"string","references":"[{capability:{category,name},resident?}]","attributes":"[{item}]","instructions?":"[{id,text,notInCalls?}]","permissionBounds?":"[{capabilityId,enforcementKey,allowedSet}]","defaultLoop?":"string","allowedLoops?":"[string]","defaultModel?":"{name,reasoningEffort?}","inherit?":"{from,categories,resident?}"}}',
+  '{"kind":"agent-definition-body","properties":{"name":"string","type":"master|non-master","summary":"string","references":"[{capability:{category,name},resident?,optional?}]","attributes":"[{item}]","instructions?":"[{id,text,notInCalls?}]","permissionBounds?":"[{capabilityId,enforcementKey,allowedSet}]","defaultLoop?":"string","allowedLoops?":"[string]","defaultModel?":"{name,reasoningEffort?}","inherit?":"{from,categories,resident?}"}}',
   {
     maxBytes: 1000,
     maxDepth: 8,
@@ -75,6 +75,7 @@ type BodyRefusal =
   | 'name-mismatch'
   | 'duplicate-capability'
   | 'invalid-resident'
+  | 'invalid-optional'
   | 'unknown-attribute'
   | 'duplicate-attribute'
   | 'invalid-instructions'
@@ -181,6 +182,11 @@ const bodyShape: Shape = {
             },
           },
           resident: { shape: { kind: 'boolean' }, optional: true },
+          optional: {
+            shape: { kind: 'boolean' },
+            optional: true,
+            says: 'a session is made without it where it is not there',
+          },
         },
       }),
     },
@@ -318,7 +324,12 @@ function decodeReference(element: JsonValue): Step<{ readonly id: CapabilityId }
   if (!id.ok) return reject('incomplete-reference')
   const resident = valueAt(members, 'resident')
   if (resident !== undefined && resident.kind !== 'boolean') return reject('invalid-resident')
-  if (!onlyKeys(members, ['capability', 'resident']) || !onlyKeys(capability, ['category', 'name']))
+  const optional = valueAt(members, 'optional')
+  if (optional !== undefined && optional.kind !== 'boolean') return reject('invalid-optional')
+  if (
+    !onlyKeys(members, ['capability', 'resident', 'optional']) ||
+    !onlyKeys(capability, ['category', 'name'])
+  )
     return reject('unknown-field')
   return { ok: true, id: id.id }
 }

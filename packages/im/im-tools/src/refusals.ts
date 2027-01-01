@@ -1,0 +1,139 @@
+import type { Exchange, ImRefusal } from '@omne-harness/im-contract'
+import type { CallFailure } from '@omne-harness/tool-contract/provider'
+
+const closed = (why: string, instead: string | null): CallFailure => ({
+  kind: 'closed',
+  why,
+  instead,
+})
+const invalid = (at: string, got: string | null, takes: string): CallFailure => ({
+  kind: 'invalid',
+  problems: [{ at, got, takes }],
+})
+const LINKED_FIRST = 'tell the user to press 接上 on the IM page and fill in what it asks for'
+export const withWhom = ({ with: other, place }: Pick<Exchange, 'with' | 'place'>): string =>
+  JSON.stringify(other?.name ?? `#${place.name}`)
+
+const STOPPED: Readonly<Record<NonNullable<Exchange['why']>, string>> = {
+  'no-brief': 'the note that lets the assistant answer there is gone',
+  removed: 'the assistant was taken out of there',
+  'too-many': 'it said too much there in one hour',
+  archived: 'the conversation that asked there is archived',
+  asked: 'it was told to stop there',
+}
+const stopped = (exchange: Exchange): CallFailure =>
+  closed(
+    `the talk with ${withWhom(exchange)} was stopped: ${STOPPED[exchange.why ?? 'asked']}`,
+    'tell the user: they can hand it back on the IM page once that is no longer so',
+  )
+const taken = (exchange: Exchange): CallFailure =>
+  closed(
+    `the user talks with ${withWhom(exchange)} themselves now`,
+    'leave it to them: it comes back to you, with what was said, when they hand it back',
+  )
+const elsewhere = (exchange: Exchange): CallFailure =>
+  closed(
+    `another conversation of the user is talking with ${withWhom(exchange)} (exchange ${exchange.id})`,
+    'tell the user: it goes on in that conversation, or here once it is over there',
+  )
+
+/** Every refusal of the register, as what the caller can do about it. */
+export function refusalOf(reason: ImRefusal, session: string): CallFailure {
+  switch (reason.kind) {
+    case 'no-account':
+      return { kind: 'needs', why: 'no company IM is linked', first: LINKED_FIRST }
+    case 'accounts-collide':
+      return closed(
+        'two accounts of one IM are switched on, so neither is used',
+        'tell the user to switch one of them off on the 资产 page',
+      )
+    case 'no-such-exchange':
+      return invalid('exchange', reason.exchange, 'the id of an exchange; IM read lists yours')
+    case 'no-such-target':
+      return invalid('to', reason.id, 'an id that IM people gave: a person or a group')
+    case 'too-long':
+      return invalid('text', null, `at most ${String(reason.max)} characters with what is added`)
+    case 'starts-no-talks':
+      return closed(
+        'this IM lets the assistant answer only, not speak first',
+        'tell the user to ask them, and to have them write to the assistant',
+      )
+    case 'platform':
+      return {
+        kind: 'refused',
+        by: 'the IM',
+        words: JSON.stringify(reason.reason),
+        next: null,
+        effect: 'none',
+      }
+    case 'barred':
+      return barredBy(reason, session)
+    case 'not-clear':
+      return notClear(reason)
+  }
+}
+
+function barredBy(
+  { why, exchange }: Extract<ImRefusal, { kind: 'barred' }>,
+  session: string,
+): CallFailure {
+  switch (why) {
+    case 'taken-over':
+      return taken(exchange)
+    case 'stopped':
+    case 'cause-stands':
+      return stopped(exchange)
+    case 'elsewhere':
+      return exchange.home?.session === session
+        ? closed(
+            `you are talking with ${withWhom(exchange)} already`,
+            `go on there: IM follow with exchange ${exchange.id}`,
+          )
+        : elsewhere(exchange)
+    case 'answers-already':
+    case 'no-brief':
+      return closed(
+        `the assistant is answering ${withWhom(exchange)} in the user's name already`,
+        'wait until that is over, or tell the user they can take it over on the IM page',
+      )
+    case 'words-waiting':
+      return {
+        kind: 'stale',
+        why: `${withWhom(exchange)} said something more`,
+        now: 'it comes to this conversation in a moment',
+        read: null,
+      }
+    case 'not-yours':
+      return exchange.state === 'over'
+        ? closed(`the talk with ${withWhom(exchange)} is over already`, null)
+        : elsewhere(exchange)
+  }
+}
+
+function notClear({ why, exchange }: Extract<ImRefusal, { kind: 'not-clear' }>): CallFailure {
+  switch (why) {
+    case 'taken-over':
+      return taken(exchange)
+    case 'stopped':
+      return stopped(exchange)
+    case 'over':
+      return closed(
+        `the talk with ${withWhom(exchange)} is over`,
+        'start again with IM send if there is something new to ask',
+      )
+    case 'not-yours':
+      return elsewhere(exchange)
+    case 'new-words':
+      return {
+        kind: 'stale',
+        why: `${withWhom(exchange)} said something after you wrote this, so it was not sent`,
+        now: 'what they said comes to this conversation',
+        read: null,
+      }
+    case 'too-many':
+      return closed(
+        `too much was said to ${withWhom(exchange)} in one hour, so it was stopped`,
+        'tell the user what is still to be said',
+      )
+  }
+}

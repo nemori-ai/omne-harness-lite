@@ -93,7 +93,7 @@ it('never admits when the original association is unresolved', async () => {
   let admissions = 0
   const source: ToolForwardSource<typeof principalA> = {
     resolve: async () => ({ kind: 'association-unknown' }),
-    lookup: async () => succeed({ kind: 'unresolved' }),
+    lookup: async () => succeed({ kind: 'unresolved', ended: false }),
     received: async () => false,
   }
   const runtime = createToolForwardRuntime(

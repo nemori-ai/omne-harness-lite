@@ -70,7 +70,7 @@
       "packages/agent/agent-contract/src/testing-received-conformance.ts": 1055,
       "packages/agent/agent/src/testing/journal.ts": 1677,
       "packages/execution/execution-environment-contract/src/testing/environment-conformance.ts": 1055,
-      "packages/identity/identity/src/testing/governance-contract.ts": 2224,
+      "packages/identity/identity/src/testing/governance-contract.ts": 2223,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
       "packages/model/model/src/commands/commands.ts": 1005,
       "packages/session/session-adapters/src/cordis/agent-journal.ts": 1381,
@@ -152,7 +152,7 @@
       },
       "packages/assets/settings/src/tenant-settings.ts": {
         "count": 1,
-        "longest": 183
+        "longest": 182
       },
       "packages/common/json-text/src/read.ts": {
         "count": 1,
@@ -244,7 +244,7 @@
       },
       "packages/execution/execution-environment-host-local/src/host-retained-processes.ts": {
         "count": 1,
-        "longest": 432
+        "longest": 429
       },
       "packages/execution/execution-environment-host-local/src/host-retained-terminals.ts": {
         "count": 2,
@@ -296,7 +296,7 @@
       },
       "packages/identity/identity-access/src/operations.ts": {
         "count": 1,
-        "longest": 280
+        "longest": 266
       },
       "packages/identity/identity-sql/src/coordination.ts": {
         "count": 1,
@@ -304,15 +304,15 @@
       },
       "packages/identity/identity-sql/src/governance.ts": {
         "count": 1,
-        "longest": 511
+        "longest": 486
       },
       "packages/identity/identity-sql/src/provider.ts": {
         "count": 1,
-        "longest": 243
+        "longest": 240
       },
       "packages/identity/identity/src/testing/governance-double.ts": {
         "count": 1,
-        "longest": 510
+        "longest": 482
       },
       "packages/identity/scrypt/src/gate.ts": {
         "count": 1,
@@ -328,7 +328,7 @@
       },
       "packages/mcp/mcp/src/internal/table.ts": {
         "count": 1,
-        "longest": 260
+        "longest": 254
       },
       "packages/model/model-contract/src/conformance/conformance-admission.ts": {
         "count": 1,
@@ -464,7 +464,7 @@
       },
       "packages/session/session-contract/src/testing-history-source.ts": {
         "count": 2,
-        "longest": 206
+        "longest": 193
       },
       "packages/session/session-contract/src/testing-log.ts": {
         "count": 1,
@@ -560,7 +560,7 @@
       },
       "packages/tool/tool-host-local/src/invocation-forwarding.ts": {
         "count": 1,
-        "longest": 231
+        "longest": 230
       },
       "packages/tool/tool-host-local/src/invocation-source.ts": {
         "count": 1,
@@ -572,7 +572,7 @@
       },
       "packages/tool/tool-host-local/src/result-delivery.ts": {
         "count": 1,
-        "longest": 470
+        "longest": 463
       },
       "packages/tool/tool-host-local/src/runtime-author.ts": {
         "count": 2,
@@ -600,7 +600,7 @@
       },
       "packages/tool/tool-host-local/src/tool-forwarding.ts": {
         "count": 2,
-        "longest": 289
+        "longest": 245
       },
       "packages/tool/tool/src/driver-facts.ts": {
         "count": 1,
@@ -612,7 +612,7 @@
       },
       "packages/tool/tool/src/driver.ts": {
         "count": 1,
-        "longest": 788
+        "longest": 785
       },
       "packages/tool/tool/src/ledger-body-reads.ts": {
         "count": 1,

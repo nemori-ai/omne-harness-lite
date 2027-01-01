@@ -1,3 +1,4 @@
+import { createForwardedCalls } from './forwarded-calls.ts'
 import { TOOL_FORWARDING_OWNER } from './invocation-forwarding.ts'
 import { TOOL_PROGRAM_OWNER } from './program-source.ts'
 import type { Context } from '@deepseek-ai/cordis'
@@ -28,7 +29,8 @@ export function publishRuntimeFacade(
   receivers: { current: DeliveryPosition<unknown, ToolMessageContentBlock>['receiver'] },
   standing: CrossingLocal['standing'],
 ): void {
-  const runtime = createToolRuntimeFacade(dependencies, input.configuration)
+  const forwarded = createForwardedCalls(input.store, input.access.guard)
+  const runtime = { ...createToolRuntimeFacade(dependencies, input.configuration), forwarded }
   let registered: CrossingLocal['receiverOf'] = () => undefined
   const between =
     input.crossing?.({
@@ -65,6 +67,7 @@ export function publishRuntimeFacade(
   const service = new Runtime(ctx)
   const placing = between.tools?.placing
   if (placing !== undefined) service.placing = placing
+  service.forwarded = between.tools?.forwarded ?? forwarded
   registered = service.registeredFor
   service.registerResultReceiver(TOOL_FORWARDING_OWNER, input.sources.receiver)
   service.registerResultReceiver(TOOL_PROGRAM_OWNER, input.sources.programs.receiver)

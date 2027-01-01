@@ -378,7 +378,11 @@ const CASES: readonly ContractCase[] = [
         loginIdentifier: 'contract-bob',
         credential: 'credential-bob',
       })
-      check(opened.kind === 'not-loginable', 'a silent account store opened an account')
+      check(
+        opened.kind === 'basis-unavailable',
+        `a silent account store gave a registration ${opened.kind}`,
+      )
+      checkDiagnostic(opened, ['contract-bob', 'credential-bob'], 'a silent account store')
       faults.restore()
       const bob = await operations.issueLogin({
         loginIdentifier: 'contract-bob',

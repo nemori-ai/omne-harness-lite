@@ -78,10 +78,14 @@ export class SessionActionStanding extends Service {
   readonly of: (asked: Asked, call: ToolCallAsked) => Promise<ActionStanding>
   readonly reaching: ReturnType<typeof reachStandingOf>
 
-  constructor(ctx: Context, ports: ActionStandingPorts) {
+  constructor(
+    ctx: Context,
+    ports: ActionStandingPorts,
+    look?: Parameters<typeof reachStandingOf>[1],
+  ) {
     super(ctx, sessionActionStandingKey)
     this.of = actionStandingOf(ports)
-    this.reaching = reachStandingOf(ports)
+    this.reaching = reachStandingOf(ports, look)
   }
 }
 

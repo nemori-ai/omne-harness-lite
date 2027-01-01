@@ -177,6 +177,7 @@ export declare function reportingTo(member: Failure['member'], version: string, 
 ```ts
 import type { Kept } from './loader.ts';
 export type FloorPort = Readonly<{
+    ready?: (tenant: string) => Promise<void>;
     rise(tenant: string): Readonly<{
         want: readonly string[];
         held: boolean;
@@ -346,6 +347,7 @@ export type Outcome = Readonly<{
 }> | Readonly<{
     kind: 'waiting';
     lacks: readonly Absent[];
+    until?: Promise<unknown>;
 }> | Readonly<{
     kind: 'held';
 }>;
@@ -435,6 +437,7 @@ export type PluginManifest = Readonly<{
     operator?: Readonly<{
         rows: readonly OperatorRow[];
     }>;
+    writtenFor?: Readonly<Record<string, string>>;
 }>;
 export type ManifestRead = Readonly<{
     kind: 'read';
@@ -1602,6 +1605,7 @@ export declare const pluginProtocol: {
             readonly effect: 'read';
             readonly limit: 'small';
             readonly countsAsAccess: true;
+            readonly delegable: true;
             readonly since: 13;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly key?: string;
@@ -1634,6 +1638,7 @@ export declare const pluginProtocol: {
             readonly identity: 'login';
             readonly limit: 'small';
             readonly countsAsAccess: true;
+            readonly delegable: true;
             readonly effect: "commit";
             readonly since: 13;
             readonly body: import("@omne-harness/public-contract").Codec<{
@@ -1642,6 +1647,30 @@ export declare const pluginProtocol: {
                 readonly replace?: boolean;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
                 readonly version: string;
+            }>;
+        };
+        readonly 'ask-points': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly text: string;
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly text: string;
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly delegable: true;
+            readonly since: 14;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly command: "changes" | "find" | "help" | "show" | "tree";
+                readonly params: import("@omne-harness/json-text").JsonValue;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
     };
@@ -1727,7 +1756,7 @@ export declare const ITEM_WAITS = "\u2192 waits: its point leaves with this plug
 
 ```ts
 export type Absent = Readonly<{
-    kind: 'port' | 'point' | 'reference';
+    kind: 'port' | 'point' | 'reference' | 'file';
     name: string;
 }>;
 export declare const lacksText: (lacks: readonly Absent[]) => string;

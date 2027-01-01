@@ -67,6 +67,11 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: 55 }, source: 'default' },
         ],
         [
+          'deep-research/report/web-page',
+          '深度调研',
+          { value: { kind: 'set', value: true }, source: 'default' },
+        ],
+        [
           'execution/command-places/level',
           '命令在哪里跑',
           { value: { kind: 'set', value: 'computed' }, source: 'default' },
@@ -105,6 +110,11 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: 'openai/gpt-6-luna-decisions' }, source: 'default' },
         ],
         [
+          'guardian/review/model',
+          '替我审',
+          { value: { kind: 'set', value: 'typesafe/jev-1.16' }, source: 'default' },
+        ],
+        [
           'media/converters/by-kind',
           '转换件',
           { value: { kind: 'set', value: {} }, source: 'default' },
@@ -115,9 +125,19 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: false }, source: 'default' },
         ],
         [
+          'session/history-search/by-meaning',
+          '搜历史',
+          { value: { kind: 'set', value: false }, source: 'default' },
+        ],
+        [
           'session/intake/pending-limit',
           '输入排队',
           { value: { kind: 'set', value: 64 }, source: 'default' },
+        ],
+        [
+          'session/search-page/reread',
+          '搜索页',
+          { value: { kind: 'set', value: false }, source: 'default' },
         ],
         [
           'workspace/before-step/seconds',

@@ -112,6 +112,7 @@
 - `ForkPointJudgment` · 包 `@omne-harness/session-contract`
 - `ForkPointRead` · 包 `@omne-harness/session-contract`
 - `ForkRow` · 包 `@omne-harness/session-contract`
+- `ForwardedCall` · 包 `@omne-harness/session-contract`
 - `FreedMark` · 包 `@omne-harness/session-contract`
 - `FreezeVerdict` · 包 `@omne-harness/session-contract`
 - `GoingOn` · 包 `@omne-harness/session-contract`
@@ -390,6 +391,7 @@
 - `SessionScopeLookupAnswer` · `context-facts.d.ts`
 - `SessionScopeOwnerSource` · 包 `@omne-harness/session-contract`
 - `SessionSegment` · 包 `@omne-harness/session-contract`
+- `SessionStopReceipt` · 包 `@omne-harness/session-contract`
 - `SessionTakenRecord` · 包 `@omne-harness/session-contract`
 - `SessionTodos` · 包 `@omne-harness/session-contract`
 - `SessionTransactionPort` · 包 `@omne-harness/session-contract`
@@ -521,6 +523,7 @@
 - `forkPointBefore` · 包 `@omne-harness/session-contract`
 - `forkPointText` · 包 `@omne-harness/session-contract`
 - `forkRowOf` · 包 `@omne-harness/session-contract`
+- `forwardedCallView` · 包 `@omne-harness/session-contract`
 - `handedGraphProblem` · 包 `@omne-harness/session-contract`
 - `handoffsSoFar` · 包 `@omne-harness/session-contract`
 - `handsOff` · 包 `@omne-harness/session-contract`
@@ -1083,6 +1086,7 @@ export declare abstract class SessionCallStatesService extends Service implement
     static readonly provide = "sessionCallStates";
     constructor(ctx: Context);
     abstract readonly read: SessionCallStates['read'];
+    abstract readonly forwarded: SessionCallStates['forwarded'];
 }
 export declare const sessionCallStatesKey = "sessionCallStates";
 export type SessionTenantSource = Readonly<{

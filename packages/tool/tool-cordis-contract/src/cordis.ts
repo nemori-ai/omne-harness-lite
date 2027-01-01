@@ -96,6 +96,7 @@ export abstract class ToolRuntimeService<P, B extends ContentBlock>
   }
   abstract readonly invoke: ToolRuntime<P, B>['invoke']
   placing?: NonNullable<ToolRuntime<P, B>['placing']>
+  forwarded?: NonNullable<ToolRuntime<P, B>['forwarded']>
   abstract readonly inspect: ToolRuntime<P, B>['inspect']
   abstract readonly queries: ToolRuntime<P, B>['queries']
   abstract readonly commands: ToolRuntime<P, B>['commands']
@@ -607,7 +608,7 @@ const entrySourcesContract: Contract = Object.freeze({
     } as const),
   }),
   trial:
-    'Publish it, then Tools search finds its entries under your prefix and Tools execute runs one.',
+    'Publish it, then in a session Tools search finds its entries under your prefix and Tools execute runs one.',
   resolve: 'conflict',
   binding: 'run',
   onError:

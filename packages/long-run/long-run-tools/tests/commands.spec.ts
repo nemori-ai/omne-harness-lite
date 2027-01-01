@@ -1,5 +1,5 @@
 import { LINE } from '@omne-harness/long-run/testing'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { askedOf, picks, skips, textOf, world, writes } from './world.ts'
 
 const ASKS = ['把合同录进台账', '总价写进合计.txt']
@@ -100,6 +100,28 @@ describe('record', () => {
     expect(textOf(await asked.answer({ kind: 'declined' } as never))).toContain(
       'keeps it as it was',
     )
+  })
+})
+
+describe('what holds from now on', () => {
+  it('is written as such, stands on its own, and is not taken as done', async () => {
+    const { run, says } = await opened()
+    says('每录完一份跟我说一声')
+    const wrote = textOf(await run('record', { words: 'new', rules: ['每录完一份说一声'] }))
+    expect(wrote).toContain('R3 holds from now on: 每录完一份说一声')
+    expect(wrote).toContain('Open: 2 with you (R1, R2).')
+    const shown = textOf(await run('show', {}))
+    expect(shown).toContain('Holds for all the work:\n  R3 每录完一份说一声')
+    const refused = JSON.stringify(
+      await run('done', { asks: [{ ask: 'R3', saw: '说了', again: null, calls: [] }] }),
+    )
+    expect(refused).toContain('R3 holds for all the work: it is never done')
+  })
+
+  it('can stand from the first word on', async () => {
+    const { run } = world()
+    await run('open', { why: '要干很久', asks: ['录进台账'], rules: ['R2: 每份说一声'] })
+    expect(textOf(await run('show', { asks: ['R2'] }))).toContain('R2 (wording 1): 每份说一声')
   })
 })
 
@@ -268,6 +290,24 @@ describe('a call that cannot be served', () => {
       await run('done', { asks: [{ ask: 'one', saw: 'x', again: null, calls: [] }] }),
     ).toMatchObject({
       failure: { kind: 'invalid', reason: 'arguments' },
+    })
+  })
+
+  it('whose write the store refused says why, and when asking again does not help', async () => {
+    const { run, store } = await opened()
+    const write = vi.spyOn(store, 'write')
+    const event = { ask: 'R1', for: { event: 'x' } }
+    for (const [lasting, what] of [
+      [true, 'the book was not written: command_limit: 9 > 8; asking again does not help'],
+      [false, 'the book was not written: command_limit: 9 > 8'],
+    ] as const) {
+      const said = 'command_limit: 9 > 8'
+      write.mockResolvedValueOnce({ kind: 'rolled-back', said, lasting })
+      expect(await run('wait', event)).toEqual({ failure: { kind: 'fault', what, effect: 'none' } })
+    }
+    store.readable(false)
+    expect(await run('wait', event)).toMatchObject({
+      failure: { kind: 'fault', what: 'the book cannot be read or written now' },
     })
   })
 

@@ -434,6 +434,17 @@ describe('a timed handoff on the release tree', () => {
         },
         [
           async tree => {
+            // Its command holds the turn for as long as the test says: on this clock a minute in the foreground is two seconds.
+            succeeded(
+              await tree.cli([
+                'setting',
+                'set',
+                'tool:Shell',
+                'backgroundAfterMs',
+                '--value',
+                '3600000',
+              ]),
+            )
             const masterRef = await tree.startSession(HOLD)
             await pollUntil(
               'the master to wait in its turn',

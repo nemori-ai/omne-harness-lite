@@ -10,6 +10,7 @@ import { mcpProtocol } from '@omne-harness/mcp-protocol'
 import { createClient } from '@omne-harness/sdk/core'
 import { loginAccess } from '../../model/public-stream-support.ts'
 import { savedTenant } from '../../r9/support.ts'
+import { gateInForce } from '../../support/gate-in-force.ts'
 import {
   originOf,
   protocolTransport,
@@ -17,6 +18,7 @@ import {
   tenantOf,
   type ProtocolClients,
 } from '../../support/protocol-clients.ts'
+import { undecided } from '../../support/decisions-script.ts'
 import {
   onReleaseTree,
   onReleaseTreeRuns,
@@ -78,6 +80,10 @@ const EXTENSION_CALLS: Readonly<Record<string, readonly [string, object]>> = {
   settings: ['settings', SHOP],
   open: ['configure', { id: 'open-1', ...SHOP, item: 'program-calls', value: true }],
   'grab-gate': ['configure', { id: 'grab-1', ...SHOP, item: 'invoke', value: 'auto' }],
+  'grab-gate-off': [
+    'configure',
+    { id: 'grab-3', ...SHOP, item: 'invoke', value: { pick: 'auto', allowedSet: null } },
+  ],
   'vault-settings': ['settings', { category: 'mcp', name: 'vault' }],
   'grab-secret': [
     'configure',
@@ -120,7 +126,7 @@ afterEach(async () => {
 // Each new user message asks for one call of Tools; a pending answer is followed by its recovery call.
 function scripted() {
   const requests: Asked[] = []
-  const script = toolCallsByRequest(asked => {
+  const talks = toolCallsByRequest(asked => {
     requests.push(asked)
     const last = asked.last
     const recovery = recoveryOf(last)
@@ -194,7 +200,7 @@ function scripted() {
     }
     return []
   })
-  return { requests, script }
+  return { requests, script: undecided(talks) }
 }
 
 const options = (script: ReturnType<typeof scripted>['script']) => ({
@@ -230,7 +236,7 @@ async function described({ tree, assets, tenant }: World, name: string, item: st
   return read.body.item
 }
 
-// Registers an endpoint and returns its holding; its gate is a permission once this returns.
+// Registers an endpoint and returns its holding; its gate is in force once this returns.
 async function registered(
   w: World,
   name: string,
@@ -246,9 +252,9 @@ async function registered(
   if (created.outcome !== 'succeeded') throw new Error(`create ${name}: ${JSON.stringify(created)}`)
   await settled(
     w.tree,
-    `the gate of ${name} to be a permission`,
+    `the gate of ${name} to be in force`,
     () => settingOf(w.assets, w.tenant, name, 'invoke'),
-    value => value.outcome === 'succeeded' && value.body.item.kind === 'permission',
+    value => gateInForce(value) !== undefined,
   )
   const page = await w.assets['list-assets']({
     tenant: w.tenant,
@@ -689,7 +695,7 @@ it(
         const w = world(tree)
         const session = await tree.startSession('start: search')
         await searched(tree, session, 1)
-        await registered(w, 'shop')
+        const shop = await registered(w, 'shop')
         await configured(w, 'shop', 'target', peer.target, 'shop-target')
         expect(await described(w, 'shop', 'program-calls')).toMatchObject({ kind: 'ordinary' })
 
@@ -808,6 +814,30 @@ it(
           expect(tool.description, tool.name).not.toContain('declare const')
           expect(tool.description, tool.name).not.toContain('Program data')
         }
+
+        at('the endpoint is disabled: its gate still reads as a permission, and is not written')
+        const disabled = await w.assets['set-asset-enabled']({
+          tenant: w.tenant,
+          operation: 'shop-off',
+          holding: shop,
+          enabled: false,
+        })
+        expect(disabled).toMatchObject({ outcome: 'succeeded' })
+        await settled(
+          tree,
+          'the gate of shop to be in force no more',
+          () => settingOf(w.assets, w.tenant, 'shop', 'invoke'),
+          value => gateInForce(value) === undefined,
+        )
+        await sendInput(tree, session, 'start: extensions settings')
+        const off = await lastResult(tree, session, 15)
+        expect(off).toMatch(/invoke\s+permission\s+not read here/u)
+        expect(off).not.toContain('allowedSet')
+        await sendInput(tree, session, 'start: extensions grab-gate-off')
+        const again = await pendingCard(tree, session, 'the write of the gate that is not in force')
+        await answerCard(tree, again, ['--option', 'allow-once'], 'reply-grab-off')
+        expect(await lastResult(tree, session, 16)).toContain('invoke is a permission')
+        expect(await described(w, 'shop', 'invoke')).toMatchObject({ own: null, undeclared: true })
       }),
     )
     expect(exit).toBe(0)
@@ -850,9 +880,9 @@ it(
         at('the three settings are as they were')
         await settled(
           tree,
-          'the gate of docs to be a permission again',
+          'the gate of docs to be in force again',
           () => settingOf(w.assets, w.tenant, 'docs', 'invoke'),
-          value => value.outcome === 'succeeded' && value.body.item.kind === 'permission',
+          value => gateInForce(value) !== undefined,
         )
         expect(await effectiveOf('target')).toEqual(before.target)
         expect(await effectiveOf('invoke')).toEqual(before.invoke)

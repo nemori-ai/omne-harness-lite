@@ -58,6 +58,93 @@ export declare const identityProtocol: {
                 readonly loginIdentifier: string;
             }>;
             readonly carriesCredential: true;
+            readonly issuesLogin: true;
+        };
+        readonly 'delegate-login': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly issuedAt: import("@omne-harness/utc-instant").Instant;
+                    readonly loginId: import("@omne-harness/legal-identity").LoginStateId;
+                    readonly loginProof: string;
+                    readonly tenantId: import("@omne-harness/legal-identity").TenantId;
+                }>;
+                readonly 'stage-not-provided': true;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: "login";
+            readonly effect: "commit";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly delegate: string;
+            }>;
+            readonly carriesCredential: true;
+            readonly issuesLogin: true;
+            readonly byPerson: true;
+            readonly since: 3;
+        };
+        readonly 'begin-account-binding': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly expiresAt: import("@omne-harness/utc-instant").Instant;
+                }>;
+                readonly 'stage-not-provided': true;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: "acting-tenant";
+            readonly effect: "commit";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly platform: string;
+            }>;
+            readonly carriesCredential: true;
+            readonly byPerson: true;
+            readonly since: 4;
+        };
+        readonly 'list-bound-accounts': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly accounts: readonly {
+                        readonly account: string;
+                        readonly boundAt: import("@omne-harness/utc-instant").Instant;
+                        readonly platform: string;
+                    }[];
+                }>;
+                readonly 'stage-not-provided': true;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: "acting-tenant";
+            readonly effect: "read";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{}>;
+            readonly since: 4;
+        };
+        readonly 'remove-account-binding': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'no-change': import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'stage-not-provided': true;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: "acting-tenant";
+            readonly effect: "commit";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly platform: string;
+            }>;
+            readonly byPerson: true;
+            readonly since: 4;
         };
         readonly 'revoke-login': {
             readonly outcomes: {
@@ -867,6 +954,99 @@ export declare const preferenceRevision: {
         readonly revision: {
             readonly rule: {
                 readonly kind: 'text';
+            };
+        };
+    };
+};
+export declare const loginDelegation: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly delegate: {
+            readonly rule: {
+                readonly kind: 'text';
+            };
+        };
+    };
+};
+export declare const delegatedLogin: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly loginId: {
+            readonly rule: {
+                readonly kind: 'login';
+            };
+        };
+        readonly tenantId: {
+            readonly rule: {
+                readonly kind: 'tenant';
+            };
+        };
+        readonly issuedAt: {
+            readonly rule: {
+                readonly kind: 'instant';
+            };
+        };
+        readonly loginProof: {
+            readonly rule: {
+                readonly kind: 'text';
+            };
+        };
+    };
+};
+export declare const bindingAsked: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly platform: {
+            readonly rule: {
+                readonly kind: 'text';
+                readonly max: 256;
+            };
+        };
+    };
+};
+export declare const bindingCode: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly code: {
+            readonly rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly expiresAt: {
+            readonly rule: {
+                readonly kind: 'instant';
+            };
+        };
+    };
+};
+export declare const boundAccounts: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly accounts: {
+            readonly rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly platform: {
+                            readonly rule: {
+                                readonly kind: 'text';
+                                readonly max: 256;
+                            };
+                        };
+                        readonly account: {
+                            readonly rule: {
+                                readonly kind: 'text';
+                                readonly max: 256;
+                            };
+                        };
+                        readonly boundAt: {
+                            readonly rule: {
+                                readonly kind: 'instant';
+                            };
+                        };
+                    };
+                };
             };
         };
     };

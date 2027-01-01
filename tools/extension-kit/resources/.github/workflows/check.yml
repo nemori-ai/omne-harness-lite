@@ -1,0 +1,15 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  kit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: node kit/kit.mjs about
+      - run: node kit/kit.mjs new /tmp/first-try
+      - run: node kit/kit.mjs check /tmp/first-try
+      - run: npx --yes --package typescript@5.9.3 tsc --noEmit --strict kit/omne.d.ts

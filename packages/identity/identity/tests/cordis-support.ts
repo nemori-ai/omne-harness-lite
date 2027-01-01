@@ -4,6 +4,8 @@ import {
   IdentityGovernanceService,
   IdentityOperationsService,
   identityGovernanceKey,
+  OutsideAccountsService,
+  outsideAccountsKey,
   identityOperationsKey,
 } from '@omne-harness/identity/cordis'
 import {
@@ -52,16 +54,31 @@ export async function installGovernance(options: IdentityGovernanceContractProvi
     readonly queryCurrentTenant = delegate.queryCurrentTenant
     readonly readAccountPreference = delegate.readAccountPreference
     readonly writeAccountPreference = delegate.writeAccountPreference
+    readonly delegateLogin = delegate.delegateLogin
     readonly revokeLogin = delegate.revokeLogin
     readonly queryOwnValidLogins = delegate.queryOwnValidLogins
     readonly reportBusinessAccess = delegate.reportBusinessAccess
   }
+  const there = double.outside
+  class Outside extends OutsideAccountsService {
+    readonly begin = there.begin
+    readonly complete = there.complete
+    readonly recognize = there.recognize
+    readonly accountOf = there.accountOf
+    readonly list = there.list
+    readonly spoil = there.spoil
+    readonly remove = there.remove
+  }
   const ctx = new Context()
-  const fiber = await ctx.plugin(Governance)
+  const fibers = [await ctx.plugin(Governance), await ctx.plugin(Outside)]
+  const dispose = async () => {
+    await Promise.all(fibers.map(fiber => fiber.dispose()))
+  }
   const governance = ctx.get(identityGovernanceKey)
-  if (governance === undefined) {
-    await fiber.dispose()
+  const outside = ctx.get(outsideAccountsKey)
+  if (governance === undefined || outside === undefined) {
+    await dispose()
     throw new Error('identity governance not registered')
   }
-  return { ctx, operations: double.operations, governance, dispose: () => fiber.dispose() }
+  return { ctx, operations: double.operations, governance, outside, dispose }
 }

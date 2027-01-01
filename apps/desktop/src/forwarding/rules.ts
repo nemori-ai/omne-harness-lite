@@ -16,7 +16,7 @@ import {
 } from '@omne-harness/sdk/core'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { LoginCredentials, LoginResult, LogoutResult } from '../shared/channel.ts'
-import { readRetry as sharedReadRetry } from '../shared/read-retry.ts'
+import { lastingReadRetry, readRetry as sharedReadRetry } from '../shared/read-retry.ts'
 import { tenantText } from '../shared/tenant.ts'
 import {
   listPageBundles,
@@ -61,8 +61,8 @@ export interface ForwardingRules {
   login(credentials: LoginCredentials): Promise<LoginAnswer>
   logout(login: CookieLogin): Promise<LogoutResult>
   standing(login: CookieLogin): Promise<LoginStanding>
-  /** One file of a plugin, read with the login the request carried. */
-  pluginFile(at: PluginFileAt, login: CookieLogin): Promise<PluginFileAnswer>
+  /** One file of a plugin, read with the login the request carried; one the server cannot give now is waited for until `signal` ends it. */
+  pluginFile(at: PluginFileAt, login: CookieLogin, signal: AbortSignal): Promise<PluginFileAnswer>
   pageBundles(login: CookieLogin): Promise<PageBundleList>
   /** One file of a page bundle the server supplies. */
   pageBundleFile(at: PageBundleFileAt, login: CookieLogin): Promise<PageBundleFile>
@@ -89,7 +89,7 @@ const LOGIN_RESULTS: Readonly<
 }
 
 type Identity = ProtocolContract['operations'][string]['identity']
-/** `opens-login`: it takes a credential and needs no login, so its answer is a login; the login route asks it, no page does. */
+/** `opens-login`: its answer carries a login proof; the login route asks for one, no page does. */
 type Demand = Identity | 'opens-login'
 
 const targetOf = (key: ProtocolKey, name: string): string =>
@@ -121,9 +121,7 @@ function demandsOf(contracts: readonly ProtocolContract[]): ReadonlyMap<string, 
     for (const [name, operation] of Object.entries(contract.operations))
       demands.set(
         targetOf(contract, name),
-        operation.carriesCredential === true && operation.identity === 'none'
-          ? 'opens-login'
-          : operation.identity,
+        operation.issuesLogin === true ? 'opens-login' : operation.identity,
       )
     for (const [name, observation] of Object.entries(contract.observations))
       demands.set(targetOf(contract, name), observation.identity)
@@ -175,11 +173,12 @@ export function createForwardingRules(options: RulesOptions): ForwardingRules {
       return demand !== undefined && demand !== 'none' && demand !== 'opens-login'
     },
 
-    async pluginFile(at, login) {
+    async pluginFile(at, login, signal) {
       const tenant = readTenantText(login.tenant)
       if (tenant === undefined) return { kind: 'unavailable' }
       const transport = connect(credentialsFor(login, 'login'))
-      return openPluginFile(transport, tenant, at, readRetry).catch(() => ({
+      const reading = { readRetry: options.readRetry ?? lastingReadRetry, signal }
+      return openPluginFile(transport, tenant, at, reading).catch(() => ({
         kind: 'unavailable' as const,
       }))
     },

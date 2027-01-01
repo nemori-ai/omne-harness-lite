@@ -1,3 +1,4 @@
+import type { ReviewSubject } from '@omne-harness/authorization'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
@@ -11,9 +12,10 @@ import {
   type ToolActionResolution,
   type ToolAvailability,
   type ToolCallLabel,
+  type ToolGate,
   type ToolReleaseDetails,
 } from '@omne-harness/tool-contract'
-import { forwardIntentOfCall } from '@omne-harness/tool-host-local'
+import { forwardIntentOfCall, type ArgumentsCheck } from '@omne-harness/tool-host-local'
 import {
   HELD_UNREAD,
   releaseToolConsumer,
@@ -21,6 +23,7 @@ import {
   type ForwardRequestPorts,
 } from './tool-forward-requests.ts'
 import { TOOL_CATEGORY } from './permission-declarations.ts'
+import { reviewedCall, type ReviewedCall } from './reviewed-call.ts'
 import {
   HOST_RELEASE,
   releasesToHost,
@@ -39,8 +42,7 @@ export type ActionResolution = Readonly<{
   resolve(input: Input): ReturnType<ToolActionResolution<unknown>['resolve']>
 }>
 
-// A release card's label, from the very definition admission judged; never the model's intent.
-// The detail is what the implementer says this call would do, asked once with the same arguments.
+// A release card's label, from the very definition admission judged, never the model's intent; the detail is what the implementer says this call would do, asked once with the same arguments.
 export type ToolCallLabeling = Readonly<{
   label(
     input: Omit<Input, 'name'> & Readonly<{ definition: Adoption }>,
@@ -60,6 +62,14 @@ const UNREAD = {
   kind: 'unavailable',
   reason: 'the definition of the call could not be read now',
 } as const
+
+export type ToolCallReviewed = Readonly<{
+  reviewed(
+    input: Parameters<ToolCallLabeling['label']>[0],
+  ): Promise<(ReviewedCall & Pick<ReviewSubject, 'where'>) | undefined>
+}>
+const whereOf = ({ layers }: Exclude<CommandStanding, 'nowhere'>): ReviewSubject['where'] =>
+  layers === null ? 'service' : layers.includes('host_machine') ? 'host' : 'sandbox'
 
 type Labeled = Readonly<{
   availability: Extract<ToolAvailability, { kind: 'available' }>
@@ -87,7 +97,7 @@ export function hostLanding(
 export function createToolCallLabeling(
   ports: ForwardRequestPorts &
     Readonly<{ details?: () => ToolReleaseDetails<unknown> | undefined }>,
-): ToolCallLabeling & ToolCallTargets {
+): ToolCallLabeling & ToolCallTargets & ToolCallReviewed {
   const definitionOf = async (
     input: Parameters<ToolCallLabeling['label']>[0],
   ): Promise<Labeled | ReturnType<typeof callOf> | undefined> => {
@@ -126,6 +136,20 @@ export function createToolCallLabeling(
           : await details.describe(asked(input, labeled)).catch(() => DETAILS_THREW)
       return { tool, command, preview, detail }
     },
+    async reviewed(input) {
+      const labeled = await definitionOf(input)
+      if (labeled === undefined || !('availability' in labeled)) return undefined
+      const { definition } = labeled.availability
+      const { command } = labeled.called.label
+      const place = await ports.places(input.tenant, definition.name)
+      if ('failure' in place) return undefined
+      const { effectiveArguments } = input
+      const standing = standingAt({ definition, command, effectiveArguments }, place.ok)
+      const call = reviewedCall(definition, effectiveArguments)
+      return standing === 'nowhere' || call === null
+        ? undefined
+        : { ...call, where: whereOf(standing) }
+    },
     async target(input) {
       const labeled = await definitionOf(input)
       if (labeled === undefined) return UNREAD
@@ -139,7 +163,8 @@ export function createToolCallLabeling(
   }
 }
 
-type Definition = Extract<ToolAvailability, { kind: 'available' }>['definition']
+type Available = Extract<ToolAvailability, { kind: 'available' }>
+type Definition = Available['definition']
 
 export function landsOnTarget(definition: Definition, command: string | null): { target?: true } {
   const declared =
@@ -173,7 +198,7 @@ async function judgedDefinition(ports: ForwardRequestPorts, input: Input) {
     entry !== undefined &&
     availability.layer.kind === 'official' &&
     canonicalDigest(availability.definition.adoption) === canonicalDigest(entry.asset.adoption)
-  return succeed({ definition: availability.definition, released })
+  return succeed({ availability, released })
 }
 
 function namedCommand(definition: Definition, effectiveArguments: string): string | null {
@@ -185,9 +210,34 @@ function namedCommand(definition: Definition, effectiveArguments: string): strin
   return 'ok' in selected ? selected.ok : null
 }
 
+type ResolutionPorts = ForwardRequestPorts & Readonly<{ checkArguments?: ArgumentsCheck<unknown> }>
+
+async function isMalformed(
+  { checkArguments }: ResolutionPorts,
+  { principal, tenant }: Input,
+  availability: Extract<ToolAvailability, { kind: 'available' }>,
+  command: string | null,
+  effective: string,
+): Promise<boolean> {
+  const call = { original: effective, effective, complete: true }
+  const read = await checkArguments?.(
+    { principal, tenant },
+    { availability, command, arguments: call },
+  )
+  return read?.kind === 'invalid'
+}
+
 type Standing = Exclude<CommandStanding, 'nowhere'>
 
-const partsOf = ({ gate, under }: Standing) => ({ gate, ...(under === undefined ? {} : { under }) })
+/** That a card may be answered outside counts only where the tool came with the deployment. */
+function saidBy({ layer }: Pick<Available, 'layer'>, gate: ToolGate): ToolGate {
+  const { outside, ...rest } = gate
+  return outside === undefined || layer.kind === 'official' ? gate : rest
+}
+const partsOf = ({ gate, under }: Standing, tool: Pick<Available, 'layer'>) => ({
+  gate: gate.kind === 'gate' ? { ...gate, gate: saidBy(tool, gate.gate) } : gate,
+  ...(under === undefined ? {} : { under: saidBy(tool, under) }),
+})
 
 const landsOf = (
   { definition, command }: StandingCall,
@@ -195,14 +245,15 @@ const landsOf = (
 ): Pick<ToolActionTarget, 'target'> =>
   releasesToHost(standing) ? { target: THE_HOST } : landsOnTarget(definition, command)
 
-export function createToolActionResolution(ports: ForwardRequestPorts): ActionResolution {
+export function createToolActionResolution(ports: ResolutionPorts): ActionResolution {
   return {
     async resolve(input) {
       const judged = await judgedDefinition(ports, input)
       if ('failure' in judged) return judged
       const place = await ports.places(input.tenant, input.name, input.pass)
       if ('failure' in place) return place
-      const { definition, released } = judged.ok
+      const { availability, released } = judged.ok
+      const { definition } = availability
       const { effectiveArguments } = input
       const called = callOf(definition, effectiveArguments)
       const command =
@@ -221,17 +272,22 @@ export function createToolActionResolution(ports: ForwardRequestPorts): ActionRe
           field: 'command',
           reason: 'unknown-command',
         })
-      if (input.name !== 'Tools' || command !== 'execute') {
-        const capability = released
-          ? undefined
-          : ports.sourced?.().entry(input, input.name)?.capability
-        return succeed({
-          kind: 'own',
-          ...partsOf(own),
-          ...(capability === undefined ? {} : { capability }),
-          ...landsOf(asked, own),
-        })
+      const capability = released
+        ? undefined
+        : ports.sourced?.().entry(input, input.name)?.capability
+      const judgedBy = {
+        ...partsOf(own, availability),
+        ...(capability === undefined ? {} : { capability }),
       }
+      if (await isMalformed(ports, input, availability, command, effectiveArguments))
+        return succeed({
+          kind: 'argument-error',
+          ...judgedBy,
+          field: 'arguments',
+          reason: 'arguments-refused',
+        })
+      if (input.name !== 'Tools' || command !== 'execute')
+        return succeed({ kind: 'own', ...judgedBy, ...landsOf(asked, own) })
       if (!released) return unavailable('Tools is not available as released')
       return carriedAction(ports, input, definition, own.gate)
     },
@@ -239,7 +295,7 @@ export function createToolActionResolution(ports: ForwardRequestPorts): ActionRe
 }
 
 async function carriedAction(
-  ports: ForwardRequestPorts,
+  ports: ResolutionPorts,
   input: Input,
   definition: Definition,
   own: Standing['gate'],
@@ -277,17 +333,27 @@ async function carriedAction(
   }
   const standing = standingAt(asked, place.ok)
   if (standing === 'nowhere') return succeed({ kind: 'nowhere', why: whyNowhere(place.ok) })
+  const performed = {
+    name: intent.name,
+    ...(capability.category === TOOL_CATEGORY ? {} : { capability }),
+    definition: target.adoption,
+    command: intent.command,
+    effectiveArguments: resolved.ok.effective,
+    ...partsOf(standing, resolved.ok.availability),
+  }
+  if (
+    await isMalformed(ports, input, resolved.ok.availability, intent.command, resolved.ok.effective)
+  )
+    return succeed({
+      kind: 'argument-error',
+      gate: own,
+      field: 'arguments',
+      reason: 'target-arguments-refused',
+      target: performed,
+    })
   return succeed({
     kind: 'carried',
     carrier: { name: input.name, definition: definition.adoption, gate: own },
-    target: {
-      name: intent.name,
-      ...(capability.category === TOOL_CATEGORY ? {} : { capability }),
-      definition: target.adoption,
-      command: intent.command,
-      effectiveArguments: resolved.ok.effective,
-      ...partsOf(standing),
-      ...landsOf(asked, standing),
-    },
+    target: { ...performed, ...landsOf(asked, standing) },
   })
 }

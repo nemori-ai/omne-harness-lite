@@ -6,6 +6,7 @@ import { PLAN_FACT, WAIT_ACCEPTED_FACT, WAIT_BASIS_FACT } from './request-schema
 import { WAIT_HANDLER, WAIT_PROTOCOL } from './independent-schema.ts'
 import {
   WAIT_FORM_REPLY_MIGRATION,
+  WAIT_FROM_PLATFORM_MIGRATION,
   WAIT_MIGRATION,
   WAIT_MIGRATIONS,
   WAIT_PLANNER,
@@ -19,7 +20,8 @@ export function independentWaitSqlMaterials(): Pick<
   const planner = material('wait-plan'),
     writer = material('wait-write'),
     migration = material('wait-tables'),
-    formReply = material('wait-form-reply')
+    formReply = material('wait-form-reply'),
+    fromPlatform = material('wait-from-platform')
   const reader = material('independent-read'),
     delivery = material('delivery-read')
   return {
@@ -61,6 +63,12 @@ export function independentWaitSqlMaterials(): Pick<
         moduleUrl: formReply.moduleUrl,
         checksum: formReply.digest,
         requires: [WAIT_MIGRATION],
+      },
+      {
+        ...WAIT_FROM_PLATFORM_MIGRATION,
+        moduleUrl: fromPlatform.moduleUrl,
+        checksum: fromPlatform.digest,
+        requires: [WAIT_FORM_REPLY_MIGRATION],
       },
     ],
     readHandlers: [

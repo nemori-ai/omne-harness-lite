@@ -13,12 +13,13 @@ it(
   },
   async () => {
     const program = trialProgram('guard.swift')
-    const said = async (how: string) => {
+    const said = async (...hows: readonly string[]) => {
       const stage = new Stage()
       try {
         const quiet = { trial: 'subject', quiet: 'yes', seconds: 30 }
         const [agent, person] = [await stage.subject(quiet), await stage.subject(quiet)]
-        return program.said([String(agent.pid), String(person.pid), how])
+        const pids = [String(agent.pid), String(person.pid)]
+        return hows.map(how => program.said([...pids, how])).at(-1)
       } finally {
         await stage.close()
       }
@@ -26,6 +27,10 @@ it(
     try {
       expect(await said('open')).toBe('agent aXbYcZ person')
       expect(await said('guarded')).toBe('agent abc person XYZ')
+      expect(await said('sent away')).toBe('agent  person abcdefghijklmnopqrstuvwxyz')
+      expect(await said('in line')).toBe('agent  person abcdefghijklmnopqrstuvwxyz')
+      // What is on its way through the helper as it goes is no less the person's.
+      expect(await said('leaves', 'after')).toBe('agent  person abcdefghijklmnopqrstuvwxyz')
     } finally {
       program.ends()
     }

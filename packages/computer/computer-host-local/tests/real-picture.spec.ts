@@ -85,8 +85,9 @@ it(
       expect(holds['slider']).toBeLessThan(0.65)
       expect(await desktop.person.giveBack('mine', key, 'done')).toMatchObject({ kind: 'given' })
       // Who is in front, and whose the keyboard is, is told by the witness whenever it is another.
-      expect(witness.lines().length).toBeGreaterThan(0)
-      expect(witness.lines().filter(line => line['pid'] === pid)).toEqual([])
+      const holders = witness.lines().filter(({ kind }) => kind === 'front' || kind === 'keyboard')
+      expect(holders.length).toBeGreaterThan(0)
+      expect(holders.filter(line => line['pid'] === pid)).toEqual([])
     } finally {
       await helper.close()
       await stage.close()

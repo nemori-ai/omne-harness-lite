@@ -41,10 +41,8 @@ import { createSettingsGuard } from '../../../src/rows/authorization/settings-ac
 import { secretCustodyRow } from '../../../src/rows/secret-custody/index.ts'
 import { createSecretSettings } from '../../../src/rows/settings/secret-settings.ts'
 import { releaseSearchConfigurations } from '../../../src/rows/web-search/category.ts'
-import {
-  searchCredentialKey,
-  targetBoundSearchCustody,
-} from '../../../src/rows/web-search/credentials.ts'
+import { boundCustody } from '../../../src/rows/settings/bound-keys.ts'
+import { SEARCH_KEYS, searchCredentialKey } from '../../../src/rows/web-search/credentials.ts'
 import { releaseProvider } from '../../../src/assets/model-providers.ts'
 import { holdingKey, officialHolding, toolAsset } from '../../../src/assets/official-holdings.ts'
 import {
@@ -161,8 +159,9 @@ async function world() {
   const registry = createReleaseSettingsRegistry(fixture.root)
   const items = createSettingsSecretItems({
     declarations: { snapshot: () => registry.snapshot() },
-    custody: targetBoundSearchCustody(
+    custody: boundCustody(
       vault,
+      () => SEARCH_KEYS,
       [
         {
           owner: { kind: 'asset', ...WEB },

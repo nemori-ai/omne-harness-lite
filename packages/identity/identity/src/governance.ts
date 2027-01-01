@@ -175,6 +175,29 @@ export type WriteAccountPreferenceOutcome =
   | GovernanceDenied
   | GovernanceBasisUnavailable
 
+/** The most characters a name of a delegate has. */
+const DELEGATE_NAME_MAX = 64
+
+/** One line a person can read: no control character, and nothing but spaces is no name. */
+export const isDelegateName = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.trim() !== '' &&
+  [...value].length <= DELEGATE_NAME_MAX &&
+  !/\p{C}/u.test(value)
+
+export type DelegateLoginInput = GovernanceLogin & Readonly<{ delegate: string }>
+
+export type DelegateLoginOutcome =
+  | Readonly<{
+      kind: 'succeeded'
+      login: LoginStateId
+      tenant: TenantId
+      issuedAt: Instant
+      loginProof: string
+    }>
+  | GovernanceDenied
+  | GovernanceBasisUnavailable
+
 export type RevokeLoginInput = GovernanceLogin & Readonly<{ target: LoginStateId }>
 
 export type RevokeLoginOutcome =
@@ -224,6 +247,8 @@ export interface IdentityGovernance {
   queryCurrentTenant(input: GovernanceLogin): Promise<CurrentTenantOutcome>
   readAccountPreference(input: ReadAccountPreferenceInput): Promise<AccountPreferenceOutcome>
   writeAccountPreference(input: WriteAccountPreferenceInput): Promise<WriteAccountPreferenceOutcome>
+  /** Issues a login of the same account for another to act with. It ends on its own terms and is revoked as any other. */
+  delegateLogin(input: DelegateLoginInput): Promise<DelegateLoginOutcome>
   revokeLogin(input: RevokeLoginInput): Promise<RevokeLoginOutcome>
   queryOwnValidLogins(input: GovernanceLogin): Promise<OwnValidLoginsOutcome>
   reportBusinessAccess(input: GovernanceLogin): Promise<BusinessAccessReport>

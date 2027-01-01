@@ -15,6 +15,7 @@ export type SeatHooks = Readonly<{
   busy: (domain: string) => boolean
   usedAt: (domain: string) => number | undefined
   takeBack: (domain: string) => Promise<void>
+  marked: (domain: string) => void
 }>
 
 const RETURNS_BEFORE_KEPT = 2
@@ -35,7 +36,6 @@ export class SeatTable {
   private readonly leaving = new Map<string, PromiseWithResolvers<void>>()
   private readonly takingBack = new Set<string>()
   private readonly queue: Waiter[] = []
-  private readonly marks = new Map<string, number>()
   private readonly freed = new Set<() => void>()
   private readonly credit: Credit
   private recheck: { due: number; timer: NodeJS.Timeout } | null = null
@@ -48,10 +48,6 @@ export class SeatTable {
 
   isLeaving(domain: string): boolean {
     return this.leaving.has(domain)
-  }
-
-  marksOf(domain: string): number {
-    return this.marks.get(domain) ?? 0
   }
 
   unseat(domain: string, now: number): void {
@@ -146,7 +142,7 @@ export class SeatTable {
 
   private mark(domain: string): void {
     this.leaving.set(domain, Promise.withResolvers<void>())
-    this.marks.set(domain, this.marksOf(domain) + 1)
+    this.hooks.marked(domain)
   }
 
   /** Hands free slots to the queue in order, then to claimants; while anyone waits, marks the coldest seat to leave. */

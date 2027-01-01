@@ -258,6 +258,20 @@ function refusedBy(address: Address, entered: Refusal): Admission {
   }
 }
 
+async function ownsThere(
+  identity: PipelineAccess['identity'],
+  proof: string,
+  tenant: string,
+): Promise<boolean> {
+  try {
+    const login = await identity.identifyLogin(proof)
+    if (login.outcome !== 'identified' || login.delegated === true) return false
+    return (await identity.actFor(login.login, tenant)).outcome === 'issued'
+  } catch {
+    return false
+  }
+}
+
 /** A protocol the deployment does not have may be the caller's tenant's own: asked again in that scope only once the login may act for it. */
 async function ownAdmission(
   req: IncomingMessage,
@@ -270,14 +284,7 @@ async function ownAdmission(
   const tenant = tenantOf(req)
   if (tenantScope === undefined || first.address === undefined) return undefined
   if (proof === undefined || tenant === undefined) return undefined
-  try {
-    const login = await access.identity.identifyLogin(proof)
-    if (login.outcome !== 'identified') return undefined
-    const acting = await access.identity.actFor(login.login, tenant)
-    if (acting.outcome !== 'issued') return undefined
-  } catch {
-    return undefined
-  }
+  if (!(await ownsThere(access.identity, proof, tenant))) return undefined
   const { address } = first
   const key = { name: address.protocol, major: address.major }
   const entered = access.registry.enter(key, address.name, tenantScope(tenant))
@@ -533,8 +540,24 @@ function loginOf(
   }
 }
 
+function haltedWith(entered: Entered, halt: AbortSignal): Entered {
+  const ended = new AbortController()
+  const abort = (): void => ended.abort()
+  const sources = [entered.signal, halt]
+  for (const source of sources) source.addEventListener('abort', abort)
+  if (sources.some(source => source.aborted)) abort()
+  return {
+    ...entered,
+    signal: ended.signal,
+    leave: () => {
+      for (const source of sources) source.removeEventListener('abort', abort)
+      entered.leave()
+    },
+  }
+}
+
 export type Pipeline = Readonly<{
-  handle: (req: IncomingMessage, res: ServerResponse) => Promise<void>
+  handle: (req: IncomingMessage, res: ServerResponse, halt: AbortSignal) => Promise<void>
   unitWatched: (unit: string) => boolean
   endUnitObservations: (unit: string) => void
   endObservations: () => Promise<void>
@@ -700,7 +723,7 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
     let caller: Extract<Established, { kind: 'caller' }>
     let body: unknown
     try {
-      const established = await establish(member.contract.identity, req, access.identity, watch)
+      const established = await establish(member.contract, req, access.identity, watch)
       if (established.kind !== 'caller') return unestablished(established)
       caller = established
       const read = await readBodyOf(req, bodyRuleOf(member), settings, watch, revision)
@@ -722,12 +745,17 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
     )
   }
 
-  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const admission = await admitFor(req, access, settings.loopback)
-    if (admission.kind === 'refused') {
-      diagnose(eventOf(admission.code, admission.path, admission.address, admission.by))
-      return refuse(res, admission)
+  async function handle(
+    req: IncomingMessage,
+    res: ServerResponse,
+    halt: AbortSignal,
+  ): Promise<void> {
+    const admitted = await admitFor(req, access, settings.loopback)
+    if (admitted.kind === 'refused') {
+      diagnose(eventOf(admitted.code, admitted.path, admitted.address, admitted.by))
+      return refuse(res, admitted)
     }
+    const admission = { ...admitted, entered: haltedWith(admitted.entered, halt) }
     const release = settings.slots.take(res)
     if (release === undefined) {
       diagnose(eventOf('access.busy', admission.address.path, admission.address))
@@ -749,9 +777,9 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
     unitWatched: hub.watched,
     endUnitObservations: unit => hub.endUnit(unit),
     endObservations: () => hub.endAll(),
-    async handle(req, res) {
+    async handle(req, res, halt) {
       try {
-        await handle(req, res)
+        await handle(req, res, halt)
       } catch (fault) {
         const target = req.url ?? ''
         const address = parseAddress(target)

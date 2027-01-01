@@ -19,6 +19,7 @@ import {
   type OperationContract,
 } from '@omne-harness/public-contract'
 import type { Entered, Refusal } from '../registry/registry.ts'
+import { refusedToDelegate, type AskedOf } from './identity-rule.ts'
 import { settleCall, systemClock, type SettledAnswer } from '../settle/settle.ts'
 import type {
   ForwardedAnswer,
@@ -81,15 +82,17 @@ const namedBy = (tokens: CallerTokens): Recognition<ForwardedCall> => ({
 })
 
 async function identified<C extends Called>(
-  rule: OperationContract['identity'],
+  asked: AskedOf,
   port: AccessIdentity,
   call: C,
   recognition: Recognition<C>,
 ): Promise<Identified> {
+  const rule = asked.identity
   if (rule === 'none') return { kind: 'caller', principal: undefined }
   try {
     const recognised = await recognition.recognise(port, call)
     if (recognised.outcome !== 'identified') return failed(recognised.outcome)
+    if (refusedToDelegate(asked, recognised.delegated)) return failed('denied')
     const login = recognised.login
     if (rule === 'login') return { kind: 'caller', principal: login, login }
     const acting = await port.actFor(login, call.tenant)
@@ -217,7 +220,7 @@ async function admitted<C extends Called>(
   at: Readonly<{ contract: OperationContract; revision: number }>,
 ): Promise<Admitted | InProcessAnswer> {
   const { contract, revision } = at
-  const caller = await identified(contract.identity, access.identity, call, how.recognition)
+  const caller = await identified(contract, access.identity, call, how.recognition)
   if (caller.kind !== 'caller')
     return answered(caller.kind === 'refused' ? 'denied' : 'basis-unavailable')
   const body = how.bodyOf(call, contract, limits, revision)
@@ -234,7 +237,8 @@ function runner<C extends Called>(
 ): (call: C) => Promise<Ran> {
   const clock = access.clock ?? systemClock
   const mayAct = async (call: C): Promise<boolean> =>
-    (await identified('acting-tenant', access.identity, call, recognition)).kind === 'caller'
+    (await identified({ identity: 'acting-tenant' }, access.identity, call, recognition)).kind ===
+    'caller'
   return async call => {
     const entry = await entered(access, call, mayAct)
     if ('refused' in entry) return { kind: 'answer', answer: NOT_EXECUTED(entry) }

@@ -211,8 +211,7 @@ describe('forwarding receiver custody protocol over an explicit store double', (
     const reads = f.memory.reads
     expect(
       await f.source.releaseReceivedCopies({
-        tenant: f.parent.tenant,
-        call: f.parent.call,
+        ...f.parent,
         request: f.target.request,
       }),
     ).toBe('released')

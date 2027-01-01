@@ -4,13 +4,15 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { domainFileOf } from '../src/domain-file.ts'
 import type { OwnerDomains } from '../src/provider.ts'
-import { gate } from './gate.ts'
+import { chance, gate } from './gate.ts'
 import { buildReadMaterials, closeProviders, readRequest, readyProvider } from './read-support.ts'
 import {
   command,
   commitRequest,
   identity,
+  kindOf,
   makeWorkspace,
+  registration,
   type Built,
   type Workspace,
 } from './support.ts'
@@ -121,6 +123,31 @@ describe('the domain of one owner under the exclusive lock', () => {
     expect(await owned.release(OWNED)).toBe(true)
     expect(await owned.release(OWNED)).toBe(true)
     expect(probe(OWNED)).toBe('open')
+  })
+
+  it('is not given back while a registration of it still waits for its turn', async () => {
+    const one = { ...HELD, controlQueuePerDomain: 1, controlQueueGlobal: 1 }
+    const provider = await readyProvider(workspace, built, one, 0, OWNED)
+    const { owned } = provider as typeof provider & { owned: OwnerDomains }
+    const registered = async (transactionDomain: string) =>
+      kindOf(await provider.storage.registerCombination(registration(built, { transactionDomain })))
+    expect(await registered(SHARED)).toBe('registered')
+    const at = gate(workspace.root)
+    const slow = commitRequest(built, {
+      identity: identity({ operationKey: 'slow', transactionDomain: SHARED }),
+      commands: [command('ledger', { mode: 'hold', gate: at.path, note: 'slow' })],
+    })
+    const writing = provider.storage.commit(slow)
+    await at.entered()
+    const before = registered(SHARED)
+    await chance()
+    const waiting = registered(OWNED)
+    await chance()
+    expect(await owned.release(OWNED)).toBe(false)
+    at.open()
+    expect((await writing).kind).toBe('committed')
+    expect(await Promise.all([before, waiting])).toEqual(['registered', 'registered'])
+    expect(await owned.release(OWNED)).toBe(true)
   })
 
   it('lets the lock go when the provider closes', async () => {

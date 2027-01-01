@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   carriedGrantOf,
+  isCarriedOn,
   decideRelease,
   type GateVerdict,
   type GrantRef,
@@ -125,4 +126,30 @@ describe('a permission that a dispatch carried to a session', () => {
     }
     expect(onTheirs).toBeGreaterThan(0)
   })
+})
+
+it('what let one action through also lets the like through elsewhere only where it was meant to last', () => {
+  const lasting = { verdict: true, session: true, carried: true, 'skip-ask': true }
+  const single = { carrier: false, once: false, review: false }
+  const table = { ...lasting, ...single } satisfies Record<
+    Parameters<typeof isCarriedOn>[0],
+    boolean
+  >
+  for (const [by, is] of Object.entries(table))
+    expect([by, isCarriedOn(by as never)]).toEqual([by, is])
+})
+
+it('what is not reviewed for want of a reviewer says nothing of it', () => {
+  const session = {
+    kind: 'read',
+    revision: '3',
+    policy: { onAsk: 'review', undecided: { onAsk: 'ask-human' } },
+    policySource: { owner: 'session', record: 'mode', revision: '1', digest: 'd' },
+    once: null,
+    sessionGrant: null,
+  } as const
+  const verdict = { kind: 'decision-required', revision: '7' } as const
+  expect(
+    decideRelease(of({ dispatcherGrant: null, verdict, session, review: { kind: 'no-reviewer' } })),
+  ).not.toHaveProperty('said')
 })

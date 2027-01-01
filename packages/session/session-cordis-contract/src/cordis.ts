@@ -325,6 +325,7 @@ export abstract class SessionCallStatesService extends Service implements Sessio
     super(ctx, SessionCallStatesService.provide)
   }
   abstract readonly read: SessionCallStates['read']
+  abstract readonly forwarded: SessionCallStates['forwarded']
 }
 export const sessionCallStatesKey = SessionCallStatesService.provide
 

@@ -112,6 +112,16 @@
       "source": "docs/domains/long-run/README.md"
     },
     {
+      "id": "im",
+      "label": "在公司 IM 里协作",
+      "source": "docs/domains/im/README.md"
+    },
+    {
+      "id": "guardian",
+      "label": "动作审查",
+      "source": "packages/guardian/SPEC.md"
+    },
+    {
       "id": "plugin",
       "label": "Plugin 的清单与送达",
       "source": "packages/plugin/SPEC.md"
@@ -593,6 +603,94 @@
       "source": "packages/tool/SPEC.md"
     },
     {
+      "id": "packages/context/agent-context",
+      "paths": ["packages/context/agent-context/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/context-compaction",
+      "paths": ["packages/context/context-compaction/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/request-context",
+      "paths": ["packages/context/request-context/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/request-context-contract",
+      "paths": ["packages/context/request-context-contract/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/request-context-cordis",
+      "paths": ["packages/context/request-context-cordis/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/request-context-cordis-contract",
+      "paths": ["packages/context/request-context-cordis-contract/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/runtime-context",
+      "paths": ["packages/context/runtime-context/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/runtime-context-contract",
+      "paths": ["packages/context/runtime-context-contract/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/runtime-context-cordis",
+      "paths": ["packages/context/runtime-context-cordis/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/runtime-context-cordis-contract",
+      "paths": ["packages/context/runtime-context-cordis-contract/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
+      "id": "packages/context/static-scope-holder",
+      "paths": ["packages/context/static-scope-holder/src/**"],
+      "layer": "unknown",
+      "domains": ["context"],
+      "status": "candidate",
+      "source": "packages/context/SPEC.md"
+    },
+    {
       "id": "packages/assets/permissions",
       "paths": ["packages/assets/permissions/src/**"],
       "layer": "unknown",
@@ -830,6 +928,14 @@
       "layer": "unknown",
       "domains": ["identity"],
       "status": "adopted",
+      "source": "packages/identity/SPEC.md"
+    },
+    {
+      "id": "packages/identity/authorization-cordis-contract",
+      "paths": ["packages/identity/authorization-cordis-contract/src/**"],
+      "layer": "unknown",
+      "domains": ["identity"],
+      "status": "candidate",
       "source": "packages/identity/SPEC.md"
     },
     {
@@ -1673,6 +1779,54 @@
       "source": "packages/long-run/SPEC.md"
     },
     {
+      "id": "packages/guardian/guardian-contract",
+      "paths": ["packages/guardian/guardian-contract/src/**"],
+      "layer": "contract",
+      "domains": ["guardian"],
+      "status": "candidate",
+      "source": "packages/guardian/SPEC.md"
+    },
+    {
+      "id": "packages/guardian/guardian",
+      "paths": ["packages/guardian/guardian/src/**"],
+      "layer": "unknown",
+      "domains": ["guardian"],
+      "status": "candidate",
+      "source": "packages/guardian/SPEC.md"
+    },
+    {
+      "id": "packages/guardian/guardian-cordis-contract",
+      "paths": ["packages/guardian/guardian-cordis-contract/src/**"],
+      "layer": "unknown",
+      "domains": ["guardian"],
+      "status": "candidate",
+      "source": "packages/guardian/SPEC.md"
+    },
+    {
+      "id": "packages/guardian/guardian-decisions",
+      "paths": ["packages/guardian/guardian-decisions/src/**"],
+      "layer": "contract",
+      "domains": ["guardian"],
+      "status": "candidate",
+      "source": "packages/guardian/SPEC.md"
+    },
+    {
+      "id": "packages/guardian/guardian-session",
+      "paths": ["packages/guardian/guardian-session/src/**"],
+      "layer": "contract",
+      "domains": ["guardian"],
+      "status": "candidate",
+      "source": "packages/guardian/SPEC.md"
+    },
+    {
+      "id": "packages/guardian/guardian-local",
+      "paths": ["packages/guardian/guardian-local/src/**"],
+      "layer": "assembly",
+      "domains": ["guardian"],
+      "status": "candidate",
+      "source": "packages/guardian/SPEC.md"
+    },
+    {
       "id": "packages/long-run/long-run-protocol",
       "paths": ["packages/long-run/long-run-protocol/src/**"],
       "layer": "contract",
@@ -1695,6 +1849,102 @@
       "domains": ["long-run"],
       "status": "candidate",
       "source": "packages/long-run/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-contract",
+      "paths": ["packages/im/im-contract/src/**"],
+      "layer": "contract",
+      "domains": ["im"],
+      "status": "adopted",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im",
+      "paths": ["packages/im/im/src/**"],
+      "layer": "unknown",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-cordis-contract",
+      "paths": ["packages/im/im-cordis-contract/src/**"],
+      "layer": "unknown",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-local",
+      "paths": ["packages/im/im-local/src/**"],
+      "layer": "assembly",
+      "domains": ["im"],
+      "status": "adopted",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-session",
+      "paths": ["packages/im/im-session/src/**"],
+      "layer": "contract",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-cards",
+      "paths": ["packages/im/im-cards/src/**"],
+      "layer": "contract",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-tools",
+      "paths": ["packages/im/im-tools/src/**"],
+      "layer": "contract",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-protocol",
+      "paths": ["packages/im/im-protocol/src/**"],
+      "layer": "contract",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-access",
+      "paths": ["packages/im/im-access/src/**"],
+      "layer": "contract",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-ui",
+      "paths": ["packages/im/im-ui/src/**"],
+      "layer": "unknown",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-slack",
+      "paths": ["packages/im/im-slack/src/**"],
+      "layer": "contract",
+      "domains": ["im"],
+      "status": "candidate",
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "packages/im/im-plugin",
+      "paths": ["packages/im/im-plugin/src/**"],
+      "layer": "assembly",
+      "domains": ["im"],
+      "status": "adopted",
+      "source": "packages/im/SPEC.md"
     },
     {
       "id": "packages/goal/goal-contract",
@@ -2152,7 +2402,18 @@
         "packages/tool/tool-contract",
         "packages/tool/tool-cordis-contract",
         "packages/tool/tool-protocol",
-        "packages/tool/tool-ui"
+        "packages/tool/tool-ui",
+        "packages/context/agent-context",
+        "packages/context/context-compaction",
+        "packages/context/request-context",
+        "packages/context/request-context-contract",
+        "packages/context/request-context-cordis",
+        "packages/context/request-context-cordis-contract",
+        "packages/context/runtime-context",
+        "packages/context/runtime-context-contract",
+        "packages/context/runtime-context-cordis",
+        "packages/context/runtime-context-cordis-contract",
+        "packages/context/static-scope-holder"
       ],
       "to": [
         "packages/notification/notification",
@@ -2895,6 +3156,101 @@
       "source": "packages/dispatch/SPEC.md"
     },
     {
+      "id": "DIR-CORE-GUARDIAN",
+      "from": [
+        "packages/session/session",
+        "packages/session/session-access",
+        "packages/session/session-adapters",
+        "packages/session/session-contract",
+        "packages/session/session-cordis",
+        "packages/session/session-cordis-contract",
+        "packages/session/session-diagnostics-access",
+        "packages/session/session-diagnostics-protocol",
+        "packages/session/session-observation",
+        "packages/session/session-protocol",
+        "packages/session/session-search",
+        "packages/session/session-search-sqlite",
+        "packages/session/session-storage-sql",
+        "packages/session/session-ui",
+        "packages/agent/agent-contract",
+        "packages/agent/agent-cordis-contract",
+        "packages/agent/agent-host-local",
+        "packages/model/model-contract",
+        "packages/model/model-cordis-contract",
+        "packages/model/pi-ai-transport",
+        "packages/tool/tool-access",
+        "packages/tool/tool-contract",
+        "packages/tool/tool-cordis-contract",
+        "packages/tool/tool-protocol",
+        "packages/tool/tool-ui",
+        "packages/identity/authorization",
+        "packages/identity/authorization-cordis-contract"
+      ],
+      "to": [
+        "packages/guardian/guardian-contract",
+        "packages/guardian/guardian",
+        "packages/guardian/guardian-cordis-contract",
+        "packages/guardian/guardian-decisions",
+        "packages/guardian/guardian-session",
+        "packages/guardian/guardian-local"
+      ],
+      "source": "packages/guardian/SPEC.md"
+    },
+    {
+      "id": "DIR-GUARDIAN-OUTWARD",
+      "from": ["packages/guardian/guardian-contract", "packages/guardian/guardian"],
+      "to": [
+        "packages/agent/agent-contract",
+        "packages/agent/agent-cordis-contract",
+        "packages/model/model-contract",
+        "packages/model/model-cordis-contract",
+        "packages/tool/tool-contract",
+        "packages/tool/tool-cordis-contract",
+        "packages/identity/authorization",
+        "packages/identity/authorization-cordis-contract",
+        "packages/session/session",
+        "packages/session/session-access",
+        "packages/session/session-adapters",
+        "packages/session/session-contract",
+        "packages/session/session-cordis",
+        "packages/session/session-cordis-contract",
+        "packages/session/session-diagnostics-access",
+        "packages/session/session-diagnostics-protocol",
+        "packages/session/session-observation",
+        "packages/session/session-protocol",
+        "packages/session/session-search",
+        "packages/session/session-search-sqlite",
+        "packages/session/session-storage-sql",
+        "packages/session/session-ui",
+        "packages/schedule/schedule",
+        "packages/schedule/schedule-access",
+        "packages/schedule/schedule-contract",
+        "packages/schedule/schedule-cordis-contract",
+        "packages/schedule/schedule-local",
+        "packages/schedule/schedule-protocol",
+        "packages/schedule/schedule-tools",
+        "packages/schedule/schedule-ui"
+      ],
+      "source": "packages/guardian/SPEC.md"
+    },
+    {
+      "id": "DIR-GUARDIAN-PURE",
+      "from": ["packages/guardian/guardian-contract", "packages/guardian/guardian"],
+      "to": [
+        "packages/guardian/guardian-cordis-contract",
+        "packages/guardian/guardian-decisions",
+        "packages/guardian/guardian-session",
+        "packages/guardian/guardian-local"
+      ],
+      "source": "packages/guardian/SPEC.md"
+    },
+    {
+      "id": "DIR-GUARDIAN-DEFINITION",
+      "from": ["packages/guardian/guardian-cordis-contract"],
+      "to": ["packages/guardian/guardian", "packages/guardian/guardian-local"],
+      "source": "packages/guardian/SPEC.md"
+    },
+    {
       "id": "DIR-CORE-GOAL",
       "from": [
         "packages/session/session",
@@ -3120,6 +3476,132 @@
       "from": ["packages/long-run/long-run-cordis-contract"],
       "to": ["packages/long-run/long-run", "packages/long-run/long-run-local"],
       "source": "packages/long-run/SPEC.md"
+    },
+    {
+      "id": "DIR-CORE-IM",
+      "from": [
+        "packages/session/session",
+        "packages/session/session-access",
+        "packages/session/session-adapters",
+        "packages/session/session-contract",
+        "packages/session/session-cordis",
+        "packages/session/session-cordis-contract",
+        "packages/session/session-diagnostics-access",
+        "packages/session/session-diagnostics-protocol",
+        "packages/session/session-observation",
+        "packages/session/session-protocol",
+        "packages/session/session-search",
+        "packages/session/session-search-sqlite",
+        "packages/session/session-storage-sql",
+        "packages/session/session-ui",
+        "packages/agent/agent-contract",
+        "packages/agent/agent-cordis-contract",
+        "packages/agent/agent-host-local",
+        "packages/model/model-contract",
+        "packages/model/model-cordis-contract",
+        "packages/model/pi-ai-transport",
+        "packages/tool/tool-access",
+        "packages/tool/tool-contract",
+        "packages/tool/tool-cordis-contract",
+        "packages/tool/tool-protocol",
+        "packages/tool/tool-ui"
+      ],
+      "to": [
+        "packages/im/im-contract",
+        "packages/im/im",
+        "packages/im/im-cordis-contract",
+        "packages/im/im-local",
+        "packages/im/im-session",
+        "packages/im/im-tools",
+        "packages/im/im-protocol",
+        "packages/im/im-access",
+        "packages/im/im-ui",
+        "packages/im/im-slack",
+        "packages/im/im-plugin"
+      ],
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "DIR-IM-OUTWARD",
+      "from": [
+        "packages/im/im-contract",
+        "packages/im/im"
+      ],
+      "to": [
+        "packages/session/session",
+        "packages/session/session-access",
+        "packages/session/session-adapters",
+        "packages/session/session-contract",
+        "packages/session/session-cordis",
+        "packages/session/session-cordis-contract",
+        "packages/session/session-diagnostics-access",
+        "packages/session/session-diagnostics-protocol",
+        "packages/session/session-observation",
+        "packages/session/session-protocol",
+        "packages/session/session-search",
+        "packages/session/session-search-sqlite",
+        "packages/session/session-storage-sql",
+        "packages/session/session-ui",
+        "packages/schedule/schedule",
+        "packages/schedule/schedule-access",
+        "packages/schedule/schedule-contract",
+        "packages/schedule/schedule-cordis-contract",
+        "packages/schedule/schedule-local",
+        "packages/schedule/schedule-protocol",
+        "packages/schedule/schedule-tools",
+        "packages/schedule/schedule-ui",
+        "packages/calendar/calendar",
+        "packages/calendar/calendar-access",
+        "packages/calendar/calendar-contract",
+        "packages/calendar/calendar-cordis-contract",
+        "packages/calendar/calendar-local",
+        "packages/calendar/calendar-protocol",
+        "packages/calendar/calendar-tools",
+        "packages/calendar/calendar-ui",
+        "packages/human-intervention/human-intervention-access",
+        "packages/human-intervention/human-intervention-protocol",
+        "packages/human-intervention/human-intervention-tool",
+        "packages/human-intervention/human-intervention-ui",
+        "packages/notification/notification-contract",
+        "packages/notification/notification-cordis-contract",
+        "packages/notification/notification-local",
+        "packages/notification/notification",
+        "packages/notification/notification-ui",
+        "packages/notification/notification-tools",
+        "packages/notification/notification-protocol",
+        "packages/notification/notification-access"
+      ],
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "DIR-IM-PURE",
+      "from": [
+        "packages/im/im-contract",
+        "packages/im/im"
+      ],
+      "to": [
+        "packages/im/im-cordis-contract",
+        "packages/im/im-local",
+        "packages/im/im-session",
+        "packages/im/im-tools",
+        "packages/im/im-protocol",
+        "packages/im/im-access",
+        "packages/im/im-ui",
+        "packages/im/im-slack",
+        "packages/im/im-plugin"
+      ],
+      "source": "packages/im/SPEC.md"
+    },
+    {
+      "id": "DIR-IM-DEFINITION",
+      "from": [
+        "packages/im/im-cordis-contract"
+      ],
+      "to": [
+        "packages/im/im",
+        "packages/im/im-local"
+      ],
+      "source": "packages/im/SPEC.md"
     },
     {
       "id": "DIR-CORE-CANVAS",

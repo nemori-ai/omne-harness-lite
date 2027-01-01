@@ -28,6 +28,7 @@ it('exports the registry, identity, and pin operations', () => {
     'decideAssetHoldingChange',
     'declarationRejection',
     'digestBytes',
+    'emptyLayerStore',
     'evaluate',
     'heldEffect',
     'heldLayerSource',

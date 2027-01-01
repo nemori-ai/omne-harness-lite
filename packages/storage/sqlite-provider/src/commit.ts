@@ -178,9 +178,11 @@ const tally =
     return result
   }
 
+type Mark = { staged: boolean; writers?: readonly string[] | undefined }
+
 type Answering = Readonly<{
   identity: SqlIdentity
-  mark: { staged: boolean }
+  mark: Mark
   reject(reason: CommitRejectReason): CommitResultV2
   unknown(text: string): CommitResultV2
 }>
@@ -195,6 +197,7 @@ function answered(
   switch (reply.kind) {
     case 'receipt':
       by.mark.staged = reply.staged === true
+      by.mark.writers = reply.writers
       core.memo.wrote(ready, reply.wrote ?? [])
       return { ...reply.receipt, recalled: reply.recalled }
     case 'conflict':
@@ -214,6 +217,9 @@ function answered(
   }
 }
 
+const overOf = ({ reason, measured }: Judged & { kind: 'rejected' }): string | undefined =>
+  measured === undefined ? undefined : `${reason}: ${measured}`
+
 export function createCommit(core: Core, notices?: Notices): SqlStorage['commit'] {
   return (input: CommitRequestV2, options?: CommitOptions): Promise<CommitResultV2> => {
     const signal = options?.signal
@@ -221,26 +227,22 @@ export function createCommit(core: Core, notices?: Notices): SqlStorage['commit'
     const rejection = (
       reason: CommitRejectReason,
       identity: SqlIdentity | null,
-      measured?: string,
+      said = refusedText(reason),
     ): CommitResultV2 =>
       ({
         kind: 'rejected_before_accept',
         identity,
         reason,
-        diagnostic: core.diagnostic(
-          measured === undefined ? refusedText(reason) : `${reason}: ${measured}`,
-        ),
+        diagnostic: core.diagnostic(said),
       }) as CommitResultV2
     const counted = tally(core, input, decoded.identity)
     const judged = judge(core, input, signal, decodeShare(options))
     if (judged.kind === 'rejected')
-      return Promise.resolve(
-        counted(rejection(judged.reason, decoded.identity, judged.measured), 0),
-      )
+      return Promise.resolve(counted(rejection(judged.reason, decoded.identity, overOf(judged)), 0))
     const { identity, requestBytes, commandBytes, inputDigest } = judged
     const key = identityKey(identity)
     core.pending.add(key)
-    const mark = { staged: false }
+    const mark: Mark = { staged: false }
     const answer = (acquired: Acquired): Promise<CommitResultV2> => {
       if (acquired.kind === 'granted')
         return admitted(acquired, { input, identity, inputDigest, key, signal, rejection, mark })
@@ -255,6 +257,7 @@ export function createCommit(core: Core, notices?: Notices): SqlStorage['commit'
         notices?.publish(
           { scope: identity.scope, transactionDomain: identity.transactionDomain },
           options?.origin,
+          mark.writers,
         )
       return counted(result, requestBytes, commandBytes, mark.staged)
     })
@@ -267,7 +270,8 @@ export function createCommit(core: Core, notices?: Notices): SqlStorage['commit'
       identity,
       diagnostic: core.diagnostic(text),
     })
-    const reject = (reason: CommitRejectReason): CommitResultV2 => rejection(reason, identity)
+    const reject = (reason: CommitRejectReason, said?: string): CommitResultV2 =>
+      rejection(reason, identity, said)
 
     return new Promise<CommitResultV2>(resolve => {
       let settled = false
@@ -302,7 +306,7 @@ export function createCommit(core: Core, notices?: Notices): SqlStorage['commit'
             return unknown('withdrawn_before_start')
           if (outcome.kind === 'absent') return reject('combination_unregistered')
           if (outcome.kind === 'quarantined') return reject('domain_quarantined')
-          if (outcome.kind === 'failed') return reject('domain_unavailable')
+          if (outcome.kind === 'failed') return reject('domain_unavailable', outcome.diagnostic)
           if (outcome.kind === 'unknown') return unknown(outcome.diagnostic)
           ready = outcome.entry
         }
@@ -363,9 +367,13 @@ type Sent = Readonly<{
   inputDigest: string
   key: string
   signal: AbortSignal | undefined
-  rejection: (reason: CommitRejectReason, identity: SqlIdentity | null) => CommitResultV2
+  rejection: (
+    reason: CommitRejectReason,
+    identity: SqlIdentity | null,
+    said?: string,
+  ) => CommitResultV2
   /** Set when the writer answered that the operation joined its write set. */
-  mark: { staged: boolean }
+  mark: Mark
 }>
 
 const WAIT_REFUSAL = {

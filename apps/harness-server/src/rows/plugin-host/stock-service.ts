@@ -65,7 +65,7 @@ export type StockForTenants = Readonly<{
 type Management = Parameters<typeof installStocked>[0]['management']
 
 /** A tenant that nothing was ever written for holds nothing, which is not that it cannot be told. */
-function managementOf(ctx: Context): Management | undefined {
+export function managementOf(ctx: Context): Management | undefined {
   const management = ctx.get(assetManagementKey, false)?.management
   if (management === undefined) return undefined
   const isNew = async (tenant: string) =>

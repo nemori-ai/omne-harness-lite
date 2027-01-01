@@ -1,0 +1,57 @@
+import { outsideAccountsKey, principalIssuerKey } from '@omne-harness/identity/cordis'
+import { imPlugin, type ImHost } from '@omne-harness/im-plugin/cordis'
+import {
+  storageKey,
+  storageSyncKey,
+  tenantDomainLookupKey,
+  tenantDomainsKey,
+} from '@omne-harness/sql-contract/cordis'
+import { officialPrincipalsKey } from '../entry/official-principals.ts'
+import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../entry/tenant-domain-scanner.ts'
+import { localityKey } from '../locality/index.ts'
+import { outboundGateOf } from '../outbound-gate.ts'
+import { managementOf } from '../rows/plugin-host/stock-service.ts'
+import { settingsSecretCustodyKey } from '../rows/secret-custody/index.ts'
+import { memberActingOfCall } from '../rows/server-entry/identity.ts'
+import { tenantAssetsKey } from '../rows/tenant-assets/service.ts'
+import { pluginHost } from './host.ts'
+import { imAccountsOf } from './im-accounts.ts'
+import { bindingsOf } from './im-bindings.ts'
+import { cardsOf } from './im-cards.ts'
+
+const { clock, elsewhere, storage, system, tell, work, referenceOf, callerOf, holdCall } =
+  pluginHost('im')
+
+/** What the IM asks of the application, answered by what the rows of the release provide. */
+export const imHost: ImHost = {
+  clock,
+  elsewhere,
+  storage,
+  system,
+  tell,
+  work,
+  referenceOf,
+  callerOf,
+  holdCall,
+  needs: [
+    localityKey,
+    storageKey,
+    storageSyncKey,
+    tenantDomainLookupKey,
+    tenantDomainsKey,
+    TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
+    principalIssuerKey,
+    outsideAccountsKey,
+    officialPrincipalsKey,
+    tenantAssetsKey,
+    settingsSecretCustodyKey,
+  ],
+  accounts: imAccountsOf,
+  assets: managementOf,
+  bindings: bindingsOf,
+  cards: cardsOf,
+  beforeOutbound: ctx => outboundGateOf(ctx),
+  actForMember: ctx => memberActingOfCall(ctx),
+}
+
+export const im = imPlugin(imHost)

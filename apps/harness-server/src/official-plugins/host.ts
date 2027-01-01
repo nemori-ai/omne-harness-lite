@@ -7,6 +7,7 @@ import {
   sessionCallControlKey,
   sessionWorkPrincipalsKey,
 } from '@omne-harness/session-cordis-contract/cordis'
+import type { SettingDefinitions } from '@omne-harness/settings'
 import {
   combinationManifest,
   manifestDigest,
@@ -22,6 +23,7 @@ import { officialPrincipalsKey } from '../entry/official-principals.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../entry/tenant-domain-scanner.ts'
 import { instantTextOf, runTimeOf } from '../entry/time.ts'
 import { localityKey, type Locality } from '../locality/index.ts'
+import { tenantIndependentSettingsKey } from '../rows/governance/independent-settings-service.ts'
 import { tenantDomainRegistrationKey } from '../rows/governance/tenant-domain-registration-service.ts'
 import { conversationOf } from '../rows/notification/conversation.ts'
 import { sendAsSource } from '../rows/notification/source-send.ts'
@@ -59,6 +61,14 @@ export function pluginHost(name: string) {
       whoAsks(ctx.get(principalVerifierKey, false), subject, tenant),
     system: (ctx: Context) => ctx.get(officialPrincipalsKey)?.of(name),
     workPrincipals: (ctx: Context) => ctx.get(sessionWorkPrincipalsKey, false),
+    async settingBasis(
+      ctx: Context,
+      tenant: string,
+      definition: SettingDefinitions,
+    ): Promise<unknown> {
+      const settings = ctx.get(tenantIndependentSettingsKey, false)
+      return settings?.read(tenant, settings.bindingOf(tenant, definition).request)
+    },
 
     storage(ctx: Context, { participants, report }: Given) {
       const directory = ctx.get(tenantDomainsKey) as TenantDomains<unknown>
@@ -76,14 +86,18 @@ export function pluginHost(name: string) {
         text => text,
       )
     },
-    tenantJob(ctx: Context, job: string, run: (tenant: string) => void) {
-      const held = localityOf(ctx).job(job, tenant => run(tenant))
+    tenantJob(ctx: Context, job: string, run: (tenant: string, gained: boolean) => void) {
+      const held = localityOf(ctx).job(job, (tenant, reason) => run(tenant, reason === 'gained'))
       ctx.effect(() => () => held.withdraw(), `${job}.tenant-job`)
       return held
     },
-    elsewhere(ctx: Context, signalName: string, told: (tenant: string) => void) {
+    elsewhere(
+      ctx: Context,
+      { name: signalName, participants }: { name: string; participants: readonly string[] },
+      told: (tenant: string) => void,
+    ) {
       ctx.effect(() => {
-        const signal = localityOf(ctx).signal(signalName)
+        const signal = localityOf(ctx).signal(signalName, { participants })
         const unsub = signal.subscribe(told)
         return () => {
           unsub()

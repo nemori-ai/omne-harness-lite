@@ -63,6 +63,7 @@ import {
   type ToolInvokeRequest,
   type ToolOperationId,
 } from '@omne-harness/tool-contract'
+import type { EndForwarded } from './forwarded-ends.ts'
 import { invocationSourceIdentities, sourceDomain, sourceKey } from './source-identities.ts'
 import {
   createDefinitionResolution,
@@ -143,9 +144,10 @@ export type LocalInvocationSource<P, B extends ContentBlock = ContentBlock> = Re
     input: Omit<CallAccess<P>, 'principal'> &
       Readonly<{ admission: ToolOperationId; request: FixedToolRequest }>,
   ): Reply<{ principal: PrincipalJson }>
+  /** The last step of a call that may have forwarded one; `end` sends on the control that ended it. */
   releaseReceivedCopies(
-    input: Omit<CallAccess<P>, 'principal'> &
-      Readonly<{ request: FixedToolRequest; terminal?: ToolTerminal }>,
+    input: CallAccess<P> & Readonly<{ request: FixedToolRequest; terminal?: ToolTerminal }>,
+    end?: EndForwarded<P>,
   ): Promise<'released' | 'unavailable'>
   /** What the tool a request names declares of where it may run; nothing when it declares none or cannot be read. */
   placementOf(

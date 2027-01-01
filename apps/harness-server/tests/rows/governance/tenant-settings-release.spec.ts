@@ -12,16 +12,21 @@ it('a login principal sets the Shell run permission to deny on the release tree 
       await settledSession(tree, 'hello')
       const { principal, tenant } = await loginAccess(tree)
       const item = { principal, tenant, owner: SHELL, item: 'run' }
-      const listed = await face.list({
-        principal,
-        tenant,
-        scope: { kind: 'asset' },
-        after: null,
-        limit: 100,
-      })
-      if (listed.kind !== 'listed') throw new Error(JSON.stringify(listed))
-      expect(listed.completeness).toBe('complete')
-      const permissions = listed.items.filter(value => value.kind === 'permission')
+      const pageAt = async (after: Parameters<typeof face.list>[0]['after']) => {
+        const scope = { kind: 'asset' } as const
+        const listed = await face.list({ principal, tenant, scope, after, limit: 100 })
+        if (listed.kind !== 'listed') throw new Error(JSON.stringify(listed))
+        expect(listed.completeness).toBe('complete')
+        return listed
+      }
+      const first = await pageAt(null)
+      const items = [...first.items]
+      for (let { next } = first; next !== null;) {
+        const page = await pageAt(next)
+        items.push(...page.items)
+        next = page.next
+      }
+      const permissions = items.filter(value => value.kind === 'permission')
       const nameOf = (owner: (typeof permissions)[number]['owner']) =>
         owner.kind === 'asset' ? owner.name : owner.definitionId
       expect(
@@ -58,6 +63,9 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Goal/read:auto',
         'Goal/submit:auto',
         'Goal/track:auto',
+        'IM/follow:ask',
+        'IM/look:auto',
+        'IM/start:ask',
         'IsolatedCopies/copy:auto',
         'IsolatedCopies/landing:auto',
         'IsolatedCopies/read:auto',
@@ -65,6 +73,9 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Jobs/cancel:auto',
         'Jobs/read:auto',
         'Jobs/start:auto',
+        'LongRun/open:ask',
+        'LongRun/read:auto',
+        'LongRun/write:auto',
         'Loops/read:auto',
         'Loops/select:auto',
         'Models/call:ask',
@@ -102,9 +113,12 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Workspace/convention:ask',
         'Workspace/read:auto',
       ])
-      // A gate its owner bounds at ask (DRB release and delete) has only deny and ask; no layer bounds any gate.
+      // A gate its owner bounds at ask has only deny and ask; no layer bounds any gate.
+      const boundedAtAsk = ['DRB/release', 'DRB/delete', 'LongRun/open', 'IM/follow']
       const choicesOf = (value: (typeof permissions)[number]) =>
-        nameOf(value.owner) === 'DRB' ? ['deny', 'ask'] : ['deny', 'ask', 'auto']
+        boundedAtAsk.includes(`${nameOf(value.owner)}/${value.item}`)
+          ? ['deny', 'ask']
+          : ['deny', 'ask', 'auto']
       for (const value of permissions) {
         expect(value).toMatchObject({
           kind: 'permission',

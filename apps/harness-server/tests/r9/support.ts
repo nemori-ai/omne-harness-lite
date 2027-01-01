@@ -202,6 +202,11 @@ export function modelRowsOperatorConfig(options: {
         work: { kind: 'exempt' },
       },
       {
+        consumerOwner: '@omne-harness/guardian-decisions',
+        evidence: { ...MODEL_TEST_ADOPTION, name: 'guardian-decisions-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
+      {
         consumerOwner: '@omne-harness/model-tools',
         evidence: { ...MODEL_TEST_ADOPTION, name: 'model-tools-consumer-evidence' },
         work: { kind: 'exempt' },
@@ -570,7 +575,7 @@ export function operatorLayer(options: {
         id: 'tool-bindings',
         config: {
           tools: {
-            attemptMs: 250,
+            attemptMs: 2_000,
             resultPageBytes: 65_536,
             replyMaxBytes: 65_536,
             contentPageBytes: 4096,
@@ -946,6 +951,14 @@ export function savedLoginProof(home: string): string {
     loginProof: string
   }
   return state.loginProof
+}
+
+export function savedLoginId(home: string): string {
+  const { loginId } = JSON.parse(readFileSync(join(home, 'login.json'), 'utf8')) as {
+    loginId?: string
+  }
+  if (loginId === undefined) throw new Error('the saved login has no id')
+  return loginId
 }
 
 export function savedTenant(home: string): string {

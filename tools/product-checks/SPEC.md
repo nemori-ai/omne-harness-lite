@@ -46,7 +46,7 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 
 ### 扫描与报告
 
-- CLI 在给出的包根上跑包规则（成员脚本 `scan` 给的是 `packages` 与 `apps`），再在被检查的仓库上跑仓库路径规则、验收覆盖声明与提交署名；给 `--hygiene` 时另跑整洁检查。仓库路径规则扫描 `packages/`、`apps/`、`examples/`、`tools/`、`scripts/`、`benchmarks/` 下的执行模块（含 `.tsx`、`.jsx`）及配置别名的解析结果。另有一条不限于执行模块：被跟踪的文本文件里不许有合并冲突标记行，即行首是七个 `<` 或七个 `>` 后接一个空格的行；它的扫描范围是全部被跟踪的文本文件。
+- CLI 在给出的包根上跑包规则（成员脚本 `scan` 给的是 `packages` 与 `apps`），再在被检查的仓库上跑仓库路径规则、验收覆盖声明与提交署名；给 `--hygiene` 时另跑整洁检查。仓库路径规则扫描 `packages/`、`apps/`、`examples/`、`tools/`、`scripts/`、`benchmarks/` 下的执行模块（含 `.tsx`、`.jsx`）及配置别名的解析结果。另有两条不限于执行模块，扫描范围是全部被跟踪的文本文件。一条是 `no-conflict-markers`：里面不许有合并冲突标记行，即行首是七个 `<` 或七个 `>` 后接一个空格的行。一条是 `no-temp-files`：不许有以进程号起名的临时文件，即文件名是 `_tmp_<进程号>_<十六进制>` 的。
 - 运行检查器的仓库取 `OMNE_RUNNER_ROOT`，缺省为本工具所在的检出。被检查的仓库取 `OMNE_SUBJECT_ROOT`，缺省同运行检查器的仓库。不在 Git 检出里时，整洁检查与提交署名写明未检查。
 - 有违反时逐条写 `<路径>:<行> [<规则>] <说明>`，退出 1。没有违反时写一行汇总，退出 0。
 - 仓库收集器先规范化仓库根。配置的 `extends` 写相对路径时按文件读，写包名时按 Node 的规则从该配置所在目录解析，读锁文件钉住的那份安装，解析不到就报错停止。
@@ -154,9 +154,10 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 `official-plugin-named-once` 登记在 `REPOSITORY_RULES`，守[官方 Plugin](../../packages/plugin/docs/specs/official-plugins.md#一份官方-plugin-的定义)里「应用只在一处列出」的一条。
 
 - 有哪几份，从源码里 `officialPlugin` 的定义读出。写着定义的成员叫 `<名字>-plugin`；叫别的名字也报出，因为那样认不出哪些包归它。
+- 点名按词认：名字的几个词连着出现就算，末一个词可以带词尾（`goal` 与 `goals`）。整个名字短于四个字母的（`im`）只认整词与复数，免得把 `import`、`image` 也算进来。
 - 列出处是服务端应用的 `official-plugins.ts` 与 `official-plugins/`、评测与实验的装配 `eval/` 与 `lab/`、桌面的 `page/assembly.tsx` 与 `shared/protocols.ts`。列出处、测试路径、与它同名的包组和写着它定义的成员不扫。
 - 报出：导入这一份的包；应用与桌面的代码里出现它的名字（标识符，或不带空白的字符串；按整词认，`encoding` 不算点了 `coding`）；定义里写明的界面没有列在桌面的装配与协议名单里。
-- 不覆盖：注释与整段的说明文字，那里它可以当普通词用；拼出来的名字；生成的 JSON。
+- 不覆盖：注释与整段的说明文字，那里它可以当普通词用；拼出来的名字；生成的 JSON；名字在源码里另有所指的那几份，现在只有 `work`（它也是一种身份的种类），代码里出现这个词分不出指谁，只核导入，其余由发行树上去掉它走一遍的用例守。
 
 ### 执行环境里认系统的地方
 
@@ -196,6 +197,15 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 
 - 报出：`packages/`、`apps/` 的 `src` 里就地写着的 `experiment: { … }`，它的 `review` 不是就地写的 `x.y.z`，或发行版本已经到了、过了它；有实验项而读不出发行版本。
 - 不覆盖：实验面整个由别处算出或引用进来的声明；缺省值是不是真的等于没有这一项时的行为。
+
+### 起定时器要经时间源
+
+`no-host-timer` 登记在 `REPOSITORY_RULES`，守时间正文[和各领域的关系](../../docs/architecture/runtime/time.md#和各领域的关系)里「只有系统时间源读宿主的时钟与定时器」的后一半；读时刻由 `no-wall-clock` 守。
+
+- 扫描 `packages/*/*/src/` 与 `apps/harness-server/src/`：时间源由服务端的装配建，别的应用（桌面的主进程与页面、命令行、浏览器的宿主程序）没有。界面模块 `packages/*/*-ui` 与 `packages/frontend` 跑在页面里，同样没有，不扫。系统时间源自己、测试路径与 `src/testing` 入口也不扫。
+- 报出：把宿主的 `setTimeout`、`setInterval` 当值用，就地调用与交给别处都算，含 `globalThis` 等全局对象的成员、从它解构出来的、从 `node:timers` 与 `node:timers/promises` 导入后改的名字；以及 `AbortSignal.timeout`。名字按作用域认：某个函数自己的同名形参只在那个函数里算它自己的。
+- 已有的逐份记在 `src/rules/no-host-timer.baseline.ts`，写路径与处数，只减不增，只有跑在拿不到时间源的地方的（自己起的子进程或 Worker、客户端）可以加：多出一处报在那一处上，少了要收紧名单，一处不剩或文件不在了要删掉那一条。被查的树里没有系统时间源时，不核名单里有没有多余的条目。
+- 不覆盖：`setImmediate` 与动画帧，它们不按时长等；`node:timers/promises` 的 `scheduler.wait`；字符串里的源码；经参数、别的模块、`require` 或动态导入转手的定时器；绕远路取到的（`globalThis.window`、字符串键、赋值式解构）；`switch` 分支里声明的、内层块里用 `var` 声明的同名变量；名单里的哪些拿不到时间源、哪些可以改走时间源，由评审判。
 
 ### 占用上限的登记
 
@@ -267,8 +277,10 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - 基线只能收窄。基线里多出不再需要的条目也报出，所以删掉一处例外之后要重新生成基线。
 - 一个成员随包发布的技能包是运行时交给 agent 读的内容，不是约束后来者的文档。白名单放行包根的 `<成员>/skills/<名字>/SKILL.md` 与它 `references/` 下一层的 Markdown，不放行那个目录里别的 Markdown，不记进基线。
 - 一个成员随包发布的 Agent 定义、工作流定义与提示词命令同样是运行时交给 agent 读的内容。白名单放行 `<成员>/agents/<名字>/AGENT.md`、`<成员>/workflows/<名字>/WORKFLOW.md` 与 `<成员>/prompts/<名字>/PROMPT.md`，不放行那些目录里别的 Markdown，不记进基线。
+- 一个工具生成给别处用的仓库时，那个仓库的说明与里面给 agent 读的技能同样不约束后来者。白名单放行 `<工具>/resources/README.md` 与 `<工具>/resources/plugins/<名字>/skills/<名字>/SKILL.md`，不放行 `resources/` 里别的 Markdown，不记进基线。
 - 一个成员 `examples/loops/` 下的环定义示例是资产正文的数据，不被源码导入，也不约束后来者。白名单放行 `<成员>/examples/loops/<名字>/LOOP.md` 与它下一层子目录里的 `LOOP.md`（一份示例带几个环时），不放行那里别的 Markdown，不记进基线。
-- 规格的形状：`packages/<组>/SPEC.md`、`apps/<名>/SPEC.md` 与 `tools/<名>/SPEC.md` 各有一个一级标题，二级标题恰为总体架构、领域边界、心智模型、应然设计、原则与约束、不变式六个，次序不变，行数不过线。一份规格放不下时，按范畴把应然设计里的一块拆进同目录 `docs/specs/<名字>.md`（名字只用小写字母、数字与连字符）：拆出的一份有一个一级标题，二级标题不限，行数同样不过线，必须被它所属的那份 `SPEC.md` 链接；没有被链接的报 `hygiene-spec-shape`。拆出的一份照样核 `hygiene-spec-content`，也在文档白名单里；`docs/` 下别的 Markdown 不放行。
+- 一份 Skill 的 `examples/` 随 Skill 发给用户照着改，也是资产正文的数据，里面可以有说明文件、样板与别的 Skill。白名单放行 `packages/<组>/<成员>/skills/<名字>/examples/` 下的 Markdown，不记进基线。Skill 目录里别处的 Markdown 照旧只放行 `SKILL.md` 与 `references/` 下的一层。
+- 规格的形状：`packages/<组>/SPEC.md`、`apps/<名>/SPEC.md` 与 `tools/<名>/SPEC.md` 各有一个一级标题，二级标题恰为总体架构、领域边界、心智模型、应然设计、原则与约束、不变式六个，次序不变，行数不过线。一份规格放不下时，按范畴把应然设计里的一块拆进同目录 `docs/specs/<名字>.md`（名字只用小写字母、数字与连字符）：拆出的一份有一个一级标题，二级标题不限，行数同样不过线，必须被它所属的那份 `SPEC.md` 链接；没有被链接的报 `hygiene-spec-shape`。规格正文里不许有的写法（日期、提交号、卡号、决定编号、状态词、以「偏离：」开头的行）与标题由 `hygiene-spec-content` 报，名单在 `src/hygiene/spec.ts`；拆出的一份照样核它，也在文档白名单里；`docs/` 下别的 Markdown 不放行。
 - 顶层 `benchmarks/` 是一个成员，它的规格 `benchmarks/SPEC.md` 在白名单里；那个目录下别的 Markdown 不放行。
 - `.meta_harness/design/architecture/` 与 `.meta_harness/design/basis/` 是给统筹用的留存设计，不约束实现。文档白名单放行这两个目录，不记进基线。别的目录不照这个例子加：要留一份不约束实现的设计，放进这两个目录之一。
 

@@ -2,8 +2,10 @@ import {
   DEFAULT_TEAM_MODEL,
   DEFAULT_TEAM_ROLE_MAPPING,
   DEFAULT_TEAM_ROLES,
+  type BindingTerms,
   type CreateOrganizationOutcome,
   type IdentityGovernance,
+  type OutsideAccounts,
   type InvitationDispositionOutcome,
   type IssueMemberInvitationOutcome,
   type InvitationTerminal,
@@ -48,6 +50,7 @@ import {
   IdentitySqlResultUnknown,
   readReason,
   unavailable,
+  type TermsBasis,
   type TimeBasis,
   type Unavailable,
 } from './result.ts'
@@ -66,12 +69,15 @@ import {
   type GovernanceReply,
   type ModelFacts,
 } from './worker/schema.ts'
+import { outsideAccountsOver } from './outside-accounts.ts'
+import { ownLogins } from './own-logins.ts'
 import { withPreferences } from './preference.ts'
 import { partyOfGovernanceRead } from './share.ts'
 
 export type GovernanceCore = Readonly<{
   stopped(): boolean
   readTime(): Promise<TimeBasis>
+  readTerms(): Promise<TermsBasis>
   commit(operation: string, facts: GovernanceFacts): Promise<CommitResultV2>
   writeMembership(facts: GovernanceFacts): Promise<GovernanceReply | Unavailable>
   query(identity: SqlIdentity): Promise<QueryResultV2>
@@ -82,6 +88,7 @@ export type GovernanceInput = Readonly<{
   invitationTerms: InvitationTermsSource
   identifiers: IdentifierSource
   accessRefreshGranularity: Duration
+  bindingTerms: BindingTerms
 }>
 
 const DENIED = Object.freeze({ kind: 'denied' as const })
@@ -376,7 +383,16 @@ function createdOf(reply: GovernanceReply): CreateOrganizationOutcome {
   }
 }
 
-export function governanceOver(core: GovernanceCore, input: GovernanceInput): IdentityGovernance {
+const replyOf = (receipt: CommittedV2): Written | Unavailable => {
+  const response = receipt.responses[0].reply.response
+  if (!isRecord(response) || !Object.values(response).every(isText) || !isText(response['outcome']))
+    return malformedReply()
+  if (response['outcome'] === CLOCK_EARLIER_THAN_RECORD)
+    return unavailable(CLOCK_EARLIER_THAN_RECORD)
+  return Object.freeze({ kind: 'written', reply: response as GovernanceReply })
+}
+
+function governedOver(core: GovernanceCore, input: GovernanceInput) {
   const { invitationTerms, identifiers } = input
 
   const begin = async (request: unknown): Promise<Begun | Unavailable | typeof DENIED> => {
@@ -403,19 +419,6 @@ export function governanceOver(core: GovernanceCore, input: GovernanceInput): Id
       organization: actingTenant.organization,
       account: actingTenant.account,
     })
-  }
-
-  const replyOf = (receipt: CommittedV2): Written | Unavailable => {
-    const response = receipt.responses[0].reply.response
-    if (
-      !isRecord(response) ||
-      !Object.values(response).every(isText) ||
-      !isText(response['outcome'])
-    )
-      return malformedReply()
-    if (response['outcome'] === CLOCK_EARLIER_THAN_RECORD)
-      return unavailable(CLOCK_EARLIER_THAN_RECORD)
-    return Object.freeze({ kind: 'written', reply: response as GovernanceReply })
   }
 
   const recallWrite = async (identity: SqlIdentity): Promise<Written | Unavailable> => {
@@ -798,30 +801,6 @@ export function governanceOver(core: GovernanceCore, input: GovernanceInput): Id
     return Object.freeze({ kind: 'succeeded', tenant: selected })
   }
 
-  const revokeLogin: IdentityGovernance['revokeLogin'] = async request => {
-    const begun = await begin(request)
-    if (begun.kind !== 'begun') return begun
-    const written = await write(OPERATIONS.revokeLogin, {
-      kind: 'revoke-login',
-      ...caller(begun),
-      target: textOf(loginStateCodec, field(request, 'target')) ?? null,
-      revokedAt: encodeInstant(begun.now),
-    })
-    if (written.kind !== 'written') return written
-    switch (written.reply.outcome) {
-      case 'succeeded':
-        return SUCCEEDED
-      case 'no-change':
-        return NO_CHANGE
-      case 'denied':
-        return DENIED
-      case 'not-visible':
-        return NOT_VISIBLE
-      default:
-        return malformedReply()
-    }
-  }
-
   const queryOwnValidLogins: IdentityGovernance['queryOwnValidLogins'] = async request => {
     const begun = await begin(request)
     if (begun.kind !== 'begun') return begun
@@ -865,7 +844,12 @@ export function governanceOver(core: GovernanceCore, input: GovernanceInput): Id
     return Object.freeze({ kind: 'refreshed', idleDeadline: refreshed })
   }
 
-  return withPreferences({ begin, query, write, malformed: malformedReply })({
+  const governance: IdentityGovernance = withPreferences({
+    begin,
+    query,
+    write,
+    malformed: malformedReply,
+  })({
     createOrganization,
     queryCreateOrganization,
     issueMemberInvitation,
@@ -882,8 +866,37 @@ export function governanceOver(core: GovernanceCore, input: GovernanceInput): Id
     changeMemberRole: changeMember('role'),
     switchCurrentTenant,
     queryCurrentTenant,
-    revokeLogin,
+    ...ownLogins({
+      begin,
+      write,
+      malformed: malformedReply,
+      readTerms: core.readTerms,
+      identifiers,
+    }),
     queryOwnValidLogins,
     reportBusinessAccess,
   })
+  return { governance, beginActing, write }
+}
+
+export function governanceOver(
+  core: GovernanceCore,
+  input: GovernanceInput,
+): Readonly<{ governance: IdentityGovernance; outside: OutsideAccounts }> {
+  const { governance, beginActing, write } = governedOver(core, input)
+  const outside = outsideAccountsOver({
+    terms: input.bindingTerms,
+    stopped: core.stopped,
+    readTime: core.readTime,
+    async ownerOf(request) {
+      const begun = await beginActing(request)
+      return begun.kind === 'begun'
+        ? { kind: 'owner', now: begun.now, facts: acting(begun) }
+        : begun
+    },
+    write,
+    read: core.read,
+    malformed: malformedReply,
+  })
+  return Object.freeze({ governance, outside })
 }

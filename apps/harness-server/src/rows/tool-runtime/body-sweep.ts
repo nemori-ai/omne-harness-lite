@@ -29,9 +29,15 @@ export type DueTenants = ReturnType<typeof createDueTenants>
 
 export function createDueTenants() {
   const slots = new Map<string, Slot>()
+  let earlier: (() => void) | undefined
+  const next = (): number | null => {
+    const at = Math.min(...[...slots.values()].map(slot => (slot.visiting ? Infinity : slot.at)))
+    return at === Infinity ? null : at
+  }
   const noteAt = (tenant: TenantId, at: number) => {
     const text = tenantCodec.encode(tenant)
     if (!text.ok) return
+    const before = next() ?? Infinity
     const slot = slots.get(text.value)
     if (slot === undefined)
       slots.set(text.value, {
@@ -44,12 +50,21 @@ export function createDueTenants() {
       })
     else if (slot.visiting) slot.noted = Math.min(slot.noted, at)
     else slot.at = Math.min(slot.at, at)
+    if ((next() ?? Infinity) < before) earlier?.()
   }
   return Object.freeze({
     note(tenant: TenantId, instant: ToolInstant): void {
       noteAt(tenant, Date.parse(instant))
     },
     noteAt,
+    next,
+    /** Told when something is due earlier than all that was noted before. One listener. */
+    onEarlier(listener: () => void): () => void {
+      earlier = listener
+      return () => {
+        earlier = undefined
+      }
+    },
     ready(now: number): Slot[] {
       return [...slots.values()]
         .filter(slot => !slot.visiting && slot.at <= now)
@@ -185,7 +200,10 @@ export function createBodySweep<P>(input: BodySweepInput<P>) {
     let failures = 0
     for (const slot of input.due.ready(nowMs())) {
       input.due.begin(slot)
-      const visited = await visit(slot.tenant)
+      const visited = await visit(slot.tenant).catch((error: unknown) => ({
+        kind: 'failed' as const,
+        reason: String(error),
+      }))
       if (visited.kind === 'stopped') return closed()
       if (visited.kind === 'failed') {
         failures += 1
@@ -204,6 +222,11 @@ export function createBodySweep<P>(input: BodySweepInput<P>) {
     return succeed({ tenants, reclaimed, removed, failures })
   }
   return Object.freeze({
+    /** The earliest instant a step has something to do; null while nothing is due at any time. */
+    next(): number | null {
+      const due = input.due.next()
+      return listed ? due : Math.min(listAgainAt, due ?? Infinity)
+    },
     advance(): Reply<BodySweepProgress> {
       if (stopped) return Promise.resolve(closed())
       active ??= Promise.resolve()

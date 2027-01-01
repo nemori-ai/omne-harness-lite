@@ -23,6 +23,7 @@ import type {
   ToolOffloadingDeclaration,
   ToolPublishedSchema,
   ToolReturnDeclaration,
+  ToolConsequence,
 } from './definitions.ts'
 import { COMMAND_CALL_ENCODINGS, flatConflict } from './command-call.ts'
 import { jsonObject, jsonValue } from './json-tree.ts'
@@ -286,6 +287,7 @@ const gate = refine(
       ceiling: literal('ask', 'deny'),
       targeted: yes,
       refusedFor: literal('session'),
+      outside: yes,
       known: nonEmpty(names(filled)),
       on: record({ layers: nonEmpty(names(filled)) }, { without: gateId }),
     },
@@ -342,6 +344,8 @@ const conditionName: Check<string> = (value, at) => {
   return /^[a-z][a-z0-9-]{0,47}$/u.test(value) ? succeed(value) : reject(at, 'condition-name')
 }
 export const callConditions = nonEmpty(names(conditionName))
+export const connects = names(filled)
+export const consequence: Check<ToolConsequence> = literal('lasting', 'grave')
 export const programAccess: Check<ToolProgramAccess> = variant('kind', {
   open: record({ kind: literal('open'), unless: names(filled) }),
   closed: record({ kind: literal('closed') }),
@@ -357,6 +361,7 @@ const command = record(commandFields, {
   slices: bool,
   conditions: callConditions,
   readOnly: bool,
+  consequence,
 })
 
 const chosenOf = (release: Extract<ToolCommandRelease, { gates: readonly string[] }>) => [
@@ -428,11 +433,11 @@ const functionShapeFields = {
   parameters: parameterContract,
   returns: returnDeclaration,
 }
-export const connects = names(filled)
 const functionShapeOptional = {
   conditions: callConditions,
   program: programAccess,
   readOnly: bool,
+  consequence,
   connects,
 }
 const commandsShapeFields = {

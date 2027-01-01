@@ -63,7 +63,7 @@ const contract: Contract = {
     },
   },
   trial:
-    'Publish one, create a web-search configuration naming its key as engine, and run Web search.',
+    'Publish one, create a web-search configuration naming its key as engine, and in a session run Web search.',
   resolve: 'conflict',
   binding: 'run',
   onError: 'conflict, absent or withdrawing engines reject new searches',

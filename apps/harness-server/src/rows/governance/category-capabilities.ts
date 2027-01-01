@@ -39,6 +39,7 @@ import {
 } from './tool-installation.ts'
 import { installOrganizationSource } from './tool-installation-source.ts'
 import type { GovernedToolSettings } from './tool-settings-rebase.ts'
+import { unendedAgain } from './unended-again.ts'
 
 export const MAX_SCOPE_LEASES = 128
 
@@ -132,6 +133,7 @@ type Asked = Readonly<{
 async function sourced(
   options: CategoryCapabilitiesOptions,
   capability: GovernedCategoryCapability,
+  epoch: string,
 ) {
   const [definition] = capability.declaration.settings
   if (definition === undefined) return false
@@ -140,6 +142,7 @@ async function sourced(
     organizationId: options.organizationId,
     definition,
     ownerRef: capability.template.ownerId,
+    epoch,
   })
   return source.kind === 'ready'
 }
@@ -211,7 +214,7 @@ function registrations(
       const ready: GovernedCategoryCapability[] = []
       for (const capability of wanted) {
         if (skip(keyOf(capability))) continue
-        if (await sourced(options, capability)) ready.push(capability)
+        if (await sourced(options, capability, epoch)) ready.push(capability)
         else declined.push(capability)
       }
       for (const group of Map.groupBy(ready, capability => capability.template.ownerId).values())
@@ -463,6 +466,29 @@ function pendingWakes() {
   }
 }
 
+const adoptedOf = (leased: ReadonlyMap<string, Leased>, adopted: ReadonlySet<string>) =>
+  [...leased].flatMap(([key, { capability }]) => (adopted.has(key) ? [capability] : []))
+
+function declarationStates(
+  options: CategoryCapabilitiesOptions,
+  templates: ReadonlyMap<string, CategoryGateTemplate>,
+  judgement: () => Judgement,
+  tenant: Readonly<{ closed(): boolean; ask(named: Named): Promise<void> }>,
+): DeclarationStateRead {
+  return async named => {
+    if (options.read === undefined) return { kind: 'unsupported' }
+    if (tenant.closed()) return { kind: 'unreadable' }
+    let state = await judgedAlone(options, templates, named, judgement)
+    if (state === undefined) {
+      const read = await heldBy(options)
+      if (read === undefined) return { kind: 'unreadable' }
+      state = stateAmong(namedBy(templates, read), named, judgement())
+    }
+    if (tenant.closed()) return { kind: 'unreadable' }
+    return state.kind === 'pending' ? { kind: 'pending', settled: tenant.ask(named) } : state
+  }
+}
+
 export function createCategoryCapabilities(options: CategoryCapabilitiesOptions) {
   const templates = new Map(options.templates.map(template => [template.category, template]))
   let desired: readonly GovernedCategoryCapability[] = []
@@ -491,7 +517,11 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     const wanted = namedBy(templates, read)
     wakes.settle(named => stateAmong(wanted, named, judgement()).kind !== 'pending')
   }
-  const followed = () => follow().then(wake)
+  const retry = unendedAgain(() => schedule())
+  async function followed() {
+    await retry.attempt(async () => ({ whole: await follow() }))
+    await wake()
+  }
 
   const registering = registrations(options, released, (capability, contribution) => {
     leased.set(keyOf(capability), { capability, contribution })
@@ -504,27 +534,34 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
   }
 
   function publish(bridging: readonly GovernedCategoryCapability[] = []) {
-    declare([
-      ...[...leased].flatMap(([key, { capability }]) => (adopted.has(key) ? [capability] : [])),
-      ...bridging,
-    ])
+    declare([...adoptedOf(leased, adopted), ...bridging])
   }
 
-  async function follow() {
-    if (closed) return
+  async function follow(): Promise<boolean> {
+    if (closed) return true
     const read = await heldBy(options)
-    if (closed) return
-    if (read === undefined) return options.warn(UNREADABLE)
-    declare((desired = namedBy(templates, read)))
-    judged = new Set(desired.map(keyOf))
-  }
-
-  async function reconcile(current: Opened): Promise<ToolInstallationResult> {
-    const read = await heldBy(options)
+    if (closed) return true
     if (read === undefined) {
       options.warn(UNREADABLE)
-      return adoptLeased(options, leased, current, new Set(desired.map(keyOf)))
+      return false
     }
+    declare((desired = namedBy(templates, read)))
+    judged = new Set(desired.map(keyOf))
+    return true
+  }
+
+  const reconcile = (current: Opened) =>
+    retry.attempt(async () => {
+      const read = await heldBy(options)
+      if (read === undefined) options.warn(UNREADABLE)
+      const result = await (read === undefined
+        ? adoptLeased(options, leased, current, new Set(desired.map(keyOf)))
+        : reconcileOnto(current, read))
+      const adoptedAll = read !== undefined && result.kind === 'installed'
+      return { result, whole: adoptedAll && registering.unknown().size === 0 }
+    })
+
+  async function reconcileOnto(current: Opened, read: readonly GovernedCategoryCapability[]) {
     const wanted = namedBy(templates, read)
     const budget = Math.max(0, MAX_SCOPE_LEASES - current.tools.length)
     const within = wanted.slice(0, budget)
@@ -557,7 +594,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
       if (!again || opened === undefined || closed) return
       again = false
       try {
-        const result = await reconcile(opened)
+        const { result } = await reconcile(opened)
         if (result.kind !== 'installed')
           options.warn(`gated capabilities were not adopted: ${result.phase}`)
       } catch {
@@ -567,20 +604,13 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     })
   }
 
-  const stateOf: DeclarationStateRead = async named => {
-    if (options.read === undefined) return { kind: 'unsupported' }
-    if (closed) return { kind: 'unreadable' }
-    let state = await judgedAlone(options, templates, named, judgement)
-    if (state === undefined) {
-      const read = await heldBy(options)
-      if (read === undefined || closed) return { kind: 'unreadable' }
-      state = stateAmong(namedBy(templates, read), named, judgement())
-    }
-    if (closed) return { kind: 'unreadable' }
-    if (state.kind !== 'pending') return state
-    schedule()
-    return { kind: 'pending', settled: wakes.of(named) }
-  }
+  const stateOf = declarationStates(options, templates, judgement, {
+    closed: () => closed,
+    ask(named) {
+      schedule()
+      return wakes.of(named)
+    },
+  })
 
   return {
     definitions: definitionsOf(() => desired),
@@ -589,7 +619,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     stateOf,
     async open(current: Opened): Promise<ToolInstallationResult> {
       opened = current
-      const first = running.then(() => reconcile(current))
+      const first = running.then(async () => (await reconcile(current)).result)
       running = first.then(wake, wake).catch(() => undefined)
       return first
     },
@@ -602,6 +632,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     settled: () => running,
     close() {
       closed = true
+      retry.close()
       for (const withdraw of declared) withdraw()
       declared = []
       wakes.settle(() => true)

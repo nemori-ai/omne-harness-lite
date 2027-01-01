@@ -247,6 +247,7 @@ function world(
     organizationBound: null as readonly string[] | null,
     organizationPick: null as string | null,
     organizationReadable: true,
+    declared: true,
     lose: false,
     tenantActions: ['set', 'clear'] as SettingsGrant['actions'],
     reject: null as SettingsFailure['reason'] | null,
@@ -317,7 +318,7 @@ function world(
         ? flags.copyAsset
         : { category: 'tool', name: 'Shell' }
   const permissions: TenantSettingsPermissions = {
-    kindOf: ({ itemId }) => (itemId === 'invoke' ? 'permission' : 'ordinary'),
+    declared: () => flags.declared,
     async view({ itemId }): Promise<PermissionItemView | 'unavailable'> {
       calls.push('permissions.view')
       if (!flags.organizationReadable) return 'unavailable'
@@ -590,6 +591,18 @@ describe('set', () => {
         value: { kind: 'ordinary', value: { pick: 'auto', allowedSet: ['ask'] } },
       }),
     ).toEqual({ kind: 'invalid' })
+    expect(w.calls).not.toContain('writer.write')
+  })
+
+  it('S7b no governance declaration interprets the permission item now: not a source, whatever is written, and the writer is not asked', async () => {
+    const w = world()
+    w.flags.declared = false
+    const refused = { kind: 'not-writable', reason: 'not-a-source' }
+    const raw = { kind: 'ordinary' as const, value: { pick: 'auto', allowedSet: null } }
+    expect(await w.face.set(pick('auto'))).toEqual(refused)
+    expect(await w.face.set({ ...pick('auto'), value: raw })).toEqual(refused)
+    const { value: _value, ...clear } = pick('auto')
+    expect(await w.face.clear(clear)).toEqual(refused)
     expect(w.calls).not.toContain('writer.write')
   })
 
