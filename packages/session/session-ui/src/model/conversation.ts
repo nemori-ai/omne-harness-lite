@@ -945,13 +945,12 @@ export function toolResultText(
     .join('\n')
 }
 
-/** Ends the history has from the tool, or from who refused it: nothing more comes of these. */
-const BY_THE_TOOL: ReadonlySet<CallStanding> = new Set(['returned', 'failed', 'denied'])
+const TOLD_BY_THE_TOOL: ReadonlySet<CallStanding> = new Set(['returned', 'failed', 'denied'])
 
 export function toolCallDrawing(part: ToolCallView): readonly DrawingText[] | null {
   if (part.told === true) return []
   if (toolCallState(part) === 'working') return null
-  return part.result?.forDrawing ?? (BY_THE_TOOL.has(callStanding(part)) ? [] : null)
+  return part.result?.forDrawing ?? (TOLD_BY_THE_TOOL.has(callStanding(part)) ? [] : null)
 }
 
 type Marker = Extract<Item, { kind: 'marker' }>

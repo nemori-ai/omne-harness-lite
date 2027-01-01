@@ -88,8 +88,7 @@ function keptOf(position: ProgramPosition, { failures, previews }: Seen): KeptCh
   }
 }
 
-/** A call that was refused before it had a position is one of the program's calls all the same. */
-function unplacedIn({ positions }: ProgramTable, { failures, previews }: Seen): KeptChild[] {
+function refusedUnplaced({ positions }: ProgramTable, { failures, previews }: Seen): KeptChild[] {
   const placed = new Set(positions.map(({ ordinal }) => ordinal))
   return [...failures].flatMap(([ordinal, { entry, failure, preview = '' }]) => {
     const [tool = entry, command = null] = entry.split('.')
@@ -108,7 +107,7 @@ const bytesOf = (call: KeptChild) => Buffer.byteLength(JSON.stringify(JSON.strin
 export function keptChildren(table: ProgramTable, seen: Seen): PersonText | undefined {
   const made = [
     ...table.positions.map(position => keptOf(position, seen)),
-    ...unplacedIn(table, seen),
+    ...refusedUnplaced(table, seen),
   ].sort((left, right) => left.ordinal - right.ordinal)
   if (made.length === 0) return undefined
   const calls: KeptChild[] = []

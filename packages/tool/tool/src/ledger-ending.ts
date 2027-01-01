@@ -34,7 +34,7 @@ const FROM_THE_LEDGER: ReadonlySet<ToolTask['kind']> = new Set([
 
 type Left = 'note' | 'duty'
 const SOURCE_ENDED = 'settled-facts-source-ended'
-/** What a task that is blocked leaves once its call is settled. A duty: an environment the call still holds goes by it. A note: nobody takes it up again. The kinds that are never blocked would be a duty. */
+/** What a blocked task leaves once its call is settled: a note nobody takes up again, or a duty. No kind but these five is ever blocked. */
 const LEFT_BLOCKED: Readonly<Record<ToolTask['kind'], (diagnostic: string | null) => Left>> = {
   clock: () => 'note',
   'wait-registration': () => 'note',
@@ -55,7 +55,6 @@ const LEFT_BLOCKED: Readonly<Record<ToolTask['kind'], (diagnostic: string | null
   'fact-ack': () => 'duty',
 }
 
-/** Whether a settled call is still held by this task: what is pending is driven on, what is blocked goes by what it leaves. */
 export const isOwed = ({ kind, state, diagnostic }: ToolTask): boolean =>
   state === 'pending' || LEFT_BLOCKED[kind](diagnostic) === 'duty'
 
