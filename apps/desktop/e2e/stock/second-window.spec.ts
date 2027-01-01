@@ -14,13 +14,9 @@ test.afterAll(async () => {
 /** The person sees the page of the plugin, and the window has been up long enough that going away does not count as falling over it (DT-44). */
 async function has(page: Page): Promise<void> {
   await expect(page.getByRole('link', { name: '书架' })).toBeVisible({ timeout: 60_000 })
-  const floors = () =>
-    page.evaluate(() =>
-      Object.entries(localStorage).flatMap(([key, kept]) =>
-        key.startsWith('omne.floor:') ? (JSON.parse(kept) as { loading: string[] }).loading : [],
-      ),
-    )
-  await expect.poll(floors, { timeout: 60_000 }).toEqual([])
+  const loading = () =>
+    page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('omne.floor:')))
+  await expect.poll(loading, { timeout: 60_000 }).toEqual([])
 }
 
 test('同一个登录再开一个窗口，侧栏里也有租户的插件页，刷新之后还在；第一个窗口的不掉', async () => {

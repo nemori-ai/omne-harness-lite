@@ -24,6 +24,25 @@ async function holdingFiles(context: BrowserContext): Promise<() => void> {
 
 const loading = (page: Page) =>
   page.waitForRequest(request => request.url().includes('/bridge/plugins/'), { timeout: 60_000 })
+
+/** Both windows touch what is kept of the floor at the same moment: each waits for the next whole second before it does, as two that come up together may by chance. */
+const TOGETHER = () => {
+  const kept = Storage.prototype
+  const { getItem, removeItem } = kept
+  const wait = (key: string): void => {
+    const until = key.startsWith('omne.floor:') ? Math.ceil(Date.now() / 1000) * 1000 : 0
+    while (Date.now() < until);
+  }
+  kept.getItem = function (key) {
+    wait(key)
+    return getItem.call(this, key)
+  }
+  kept.removeItem = function (key) {
+    wait(key)
+    removeItem.call(this, key)
+  }
+}
+
 const shelf = (page: Page) => page.getByRole('link', { name: '书架' })
 
 async function signedInWithShelf(name: string) {
@@ -85,4 +104,35 @@ test('一装就让页面重新加载的插件：装过两次就停掉，页面�
   await expect(page.getByText('插件「reading-shelf」').first()).toBeVisible({ timeout: 60_000 })
   expect(loaded).toBe(2)
   await expect(page.getByRole('button', { name: '新建会话' })).toBeVisible()
+})
+
+test('两个窗口同一刻起稳，都关掉：没有哪一个算倒下过，往后真倒一次还不到停的时候', async () => {
+  const { page, context, origin, letGo } = await signedInWithShelf('up-together')
+  await page.close()
+  await context.addInitScript(TOGETHER)
+  const both = [await context.newPage(), await context.newPage()]
+  await Promise.all(
+    both.map(async each => {
+      const opened = loading(each)
+      await each.goto(origin)
+      await opened
+    }),
+  )
+  letGo()
+  for (const each of both) await expect(shelf(each)).toBeVisible({ timeout: 60_000 })
+  const marks = (on: Page) =>
+    on.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('omne.floor:')))
+  await both[0]!.waitForTimeout(6000)
+  const left = await marks(both[0]!)
+  for (const each of both) await each.close()
+  const again = await holdingFiles(context)
+  const next = await context.newPage()
+  for (const goes of [() => next.goto(origin), () => next.reload()]) {
+    const opened = loading(next)
+    await goes()
+    await opened
+  }
+  again()
+  await expect(shelf(next)).toBeVisible({ timeout: 60_000 })
+  expect(left).toEqual([])
 })
