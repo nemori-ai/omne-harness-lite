@@ -21,6 +21,7 @@ import {
   type Engines,
   type HeldEngine,
   type ImageCodec,
+  type InPlace,
   type Media,
   type MediaIndex,
   type Reads,
@@ -234,6 +235,7 @@ export abstract class MediaService extends Service implements Media {
   abstract readonly variants: Variants
   abstract readonly reads: Reads
   abstract readonly representations: Representations
+  abstract readonly inPlace: InPlace
 }
 export const mediaKey = MediaService.provide
 

@@ -1,6 +1,6 @@
 import { extensionOf, kindOf, storedTypeOf } from '@omne-harness/file-kind'
 
-const DOCUMENT_EXTENSIONS = ['txt', 'md', 'html', 'csv', 'json', 'pdf', 'docx', 'xlsx', 'pptx']
+const DOCUMENT_EXTENSIONS = 'txt md html csv json pdf docx xlsx pptx docm xlsm pptm'.split(' ')
 
 export const DOCUMENT_TYPES = DOCUMENT_EXTENSIONS.flatMap(
   extension => storedTypeOf(extension) ?? [],

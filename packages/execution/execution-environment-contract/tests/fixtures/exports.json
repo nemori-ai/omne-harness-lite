@@ -368,6 +368,16 @@
               "name": "ObjectToken",
               "kind": "type",
               "pending": false
+            },
+            {
+              "name": "TextOfFile",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "TextOfFileAnswer",
+              "kind": "type",
+              "pending": false
             }
           ]
         },

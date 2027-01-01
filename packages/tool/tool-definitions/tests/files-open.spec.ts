@@ -311,7 +311,7 @@ describe('Files open hands a video to the store of products, for the model to re
     const { fixture, result } = await opened({ '/cut/.mp4': MP4 }, '/cut/.mp4')
     expect(fixture.puts).toEqual([])
     expect(textOf(result)).toBe(
-      'open did not run: "/cut/.mp4" is not a kind of file that is opened: open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF documents, and MP4, M4V, MOV or WebM videos. Sending it again will not help. Instead: Files read shows a text.',
+      'open did not run: "/cut/.mp4" is not a kind of file that is opened: open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF, Word, Excel and PowerPoint documents, and MP4, M4V, MOV or WebM videos. Sending it again will not help. Instead: Files read shows a text.',
     )
   })
 

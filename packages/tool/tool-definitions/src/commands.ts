@@ -170,7 +170,7 @@ export const filesCommands: readonly Command[] = withHelp([
     name: 'open',
     readOnly: true,
     summary:
-      'Open an image, audio or PDF to perceive, or a video (omit start_seconds/end_seconds for duration, size and audio; pass both to perceive that interval).',
+      'Open an image, audio, PDF, Word, Excel or PowerPoint file to perceive, or a video (omit start_seconds/end_seconds for duration, size and audio; pass both to perceive that interval).',
     program: CLOSED,
     fields: [
       { ...path, required: false },
@@ -337,7 +337,8 @@ export const filesCommands: readonly Command[] = withHelp([
         kind: 'string',
         choices: ['name', 'content', 'regex'],
         default: 'name',
-        description: 'name finds entries; content and regex find lines, with their numbers.',
+        description:
+          'name finds entries; content and regex find lines, with their numbers, or in a Word, Excel or PowerPoint file with their places.',
       },
       recursive,
       { name: 'ignore_case', kind: 'boolean', description: 'Omit for false.' },

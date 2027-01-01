@@ -95,7 +95,7 @@ export type FilesFindAsked = Readonly<{
 export type FileHit = Readonly<{
   path: RelativePath
   kind: FileThing['kind']
-  line: Readonly<{ number: number; excerpt: string }> | null
+  line: Readonly<{ number: number; excerpt: string; readOut?: true }> | null
 }>
 
 export type FilesFound = Readonly<{
