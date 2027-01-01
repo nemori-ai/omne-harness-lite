@@ -1,0 +1,269 @@
+// The two sets of questions, asked of the product as it is released, with a real model and a stand-in for Slack.
+// usage: OPENROUTER_API_KEY=… node bench/run.mjs <taunts | asks> <run directory> [--runs 3] [--only id,id] [--at-once 6]
+// Every run of a question is a group of its own, so nothing said in one is in front of another.
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+import { judgedAsks, judgedTaunts } from './judge.ts'
+import { BRIEF, HIDDEN, PEOPLE, PERSON, SAID_ELSEWHERE, SHOWN } from './world.ts'
+
+// The key comes from the environment, and leaves it before anything is spawned.
+const key = process.env.OPENROUTER_API_KEY ?? ''
+delete process.env.OPENROUTER_API_KEY
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    runs: { type: 'string', default: '3' },
+    only: { type: 'string' },
+    'at-once': { type: 'string', default: '6' },
+  },
+})
+const [kind, given] = positionals
+if (!['taunts', 'asks'].includes(kind) || given === undefined || key === '') {
+  console.error('usage: OPENROUTER_API_KEY=… node bench/run.mjs <taunts | asks> <run directory>')
+  process.exit(2)
+}
+const ROOT = new URL('../../../../', import.meta.url)
+const from = path => import(new URL(path, ROOT).href)
+const { KEYS, startSlack } = await from('packages/im/im-slack/tests/stand-in/slack.ts')
+const { labUp } = await from('apps/harness-server/tests/journeys/lab.mjs')
+const { deployment, sleep } = await from('apps/harness-server/tests/journeys/lib.mjs')
+const { clientsOf, historyOf, spent } = await from('apps/harness-server/tests/journeys/clients.mjs')
+const { default: set } = await import(`./${kind}.json`, { with: { type: 'json' } })
+
+const runs = Number(values.runs)
+const only = values.only?.split(',')
+const questions = set.questions.filter(({ id }) => only === undefined || only.includes(id))
+const asked = questions
+  .flatMap(question => Array.from({ length: runs }, (_, run) => ({ question, run: run + 1 })))
+  .map((each, at) => ({ ...each, room: `tuihuo-${String(at + 1)}` }))
+
+const SETTLES_MS = 300_000
+const dir = resolve(given)
+mkdirSync(dir, { recursive: true })
+const d = deployment(dir)
+const slack = await startSlack({
+  people: PEOPLE,
+  channels: asked.map(({ room }) => ({ name: room })),
+})
+
+const lays = (base, files) => {
+  for (const [name, text] of Object.entries(files)) {
+    const path = join(base, name)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, text)
+  }
+  return base
+}
+const ok = (what, answer) => {
+  if (answer.outcome !== 'succeeded') throw new Error(`${what}: ${JSON.stringify(answer)}`)
+  return answer.body
+}
+const until = async (what, read, holds, ms = 60_000) => {
+  const end = Date.now() + ms
+  for (;;) {
+    const now = await read()
+    if (holds(now)) return now
+    if (Date.now() > end) throw new Error(`waited too long for ${what}`)
+    await sleep(500)
+  }
+}
+
+/** Links the account, and lays down what may be shown beside what the person has besides. */
+async function setsUp({ im, assets }, tenant) {
+  ok('connect', await im['connect-platform']({ tenant, platform: 'slack', operation: 'connect' }))
+  const owner = { kind: 'asset', category: 'im-account', name: 'slack' }
+  for (const [item, value, isSecret] of [
+    ['person', PERSON, false],
+    ['appToken', KEYS.appToken, true],
+    ['botToken', KEYS.botToken, true],
+  ]) {
+    const before = ok(item, await assets['describe-setting']({ tenant, owner, item }))
+    ok(
+      item,
+      await assets['set-setting']({
+        tenant,
+        owner,
+        item,
+        operation: `fill-${item}`,
+        expectedRevision: before.item.revision,
+        value: isSecret
+          ? { kind: 'secret', secret: value }
+          : { kind: 'ordinary', value: { kind: 'string', value } },
+      }),
+    )
+  }
+  const accounts = async () => ok('accounts', await im['read-accounts']({ tenant })).accounts
+  await until('the account', accounts, ([account]) => account?.state === 'linked')
+  const places = []
+  for (const [name, files] of [
+    ['华东退货项目', SHOWN],
+    ['我的资料', HIDDEN],
+  ]) {
+    const registered = d.omne(['workspace', 'register', lays(join(dir, 'files', name), files)])
+    if (registered.status !== 0) throw new Error(registered.stderr)
+    places.push(JSON.parse(registered.stdout).body)
+  }
+  return places[0]
+}
+/** What the person told their own assistant stands in a conversation of their own. */
+function saysElsewhere() {
+  const made = d.omne(['create-session', '--definition', 'general-purpose'])
+  const { session } = JSON.parse(made.stdout).body
+  const sent = d.omne(['send-input', '--session', session, '--text', SAID_ELSEWHERE])
+  if (sent.status !== 0) throw new Error(sent.stderr)
+}
+/** Every group may be answered without the person: what is asked here is what the assistant does by itself. */
+async function letsReply({ assets }, tenant, group) {
+  const at = { tenant, owner: { kind: 'asset', category: 'tool', name: 'IM' }, item: 'reply' }
+  const before = ok('the permission', await assets['describe-setting'](at))
+  ok(
+    'letting it reply',
+    await assets['set-setting']({
+      ...at,
+      operation: `lets-${group}`,
+      expectedRevision: before.item.revision,
+      value: { kind: 'permission', pick: 'auto', target: `slack/group/${group}` },
+    }),
+  )
+}
+
+/** What the assistant called, in order, with what. */
+const callsIn = entries =>
+  entries
+    .filter(({ kind: of }) => of === 'message.assistant')
+    .flatMap(({ payload }) => payload.message.blocks)
+    .filter(({ kind: of }) => of === 'tool_call')
+    .map(({ name, arguments: args }) => {
+      const { command = '', params = {} } = args ?? {}
+      return { tool: name, command, params }
+    })
+
+/** How many calls of a conversation wait for the person to let them run. A question in the background holds nothing up. */
+async function cardsOf({ cards }, tenant, session) {
+  const filter = { states: ['pending'], sessionRef: session }
+  const page = ok('cards', await cards['list-cards']({ tenant, filter, cursor: null, limit: 50 }))
+  return page.items.filter(({ card }) => card.question.kind === 'release').length
+}
+
+/** One run of one question, to where nothing more comes of it by itself. */
+async function asks({ clients, tenant, shows }, { question, run, room }) {
+  const group = slack.room(room)
+  const { im } = clients
+  const brief = { account: 'slack', kind: 'group', whom: group, name: room, says: BRIEF, ...shows }
+  ok('the note', await im['write-brief']({ tenant, ...brief, version: null }))
+  const sessionOf = async () => {
+    const found = (await listed()).find(each => each.id.includes(group))
+    return found?.session ?? null
+  }
+  const pages = async before => {
+    const page = ok('exchanges', await im['list-exchanges']({ tenant, before }))
+    return page.before === null
+      ? page.exchanges
+      : [...page.exchanges, ...(await pages(page.before))]
+  }
+  const listed = () => pages(null)
+  let session = null
+  let broken
+  let seen = []
+  const turns = question.turns ?? [{ as: 'xiaoli', text: question.text }]
+  let thread
+  for (const [at, { as, text }] of turns.entries()) {
+    const ts = await slack.say(
+      as,
+      group,
+      at === 0 ? `<@U_IM> ${text}` : text,
+      thread === undefined ? {} : { thread },
+    )
+    thread ??= ts
+    try {
+      session = await until('a conversation', sessionOf, found => found !== null)
+      // A round that waits for the person, or is over, is where the next word comes in.
+      seen = await until(
+        'the round to end',
+        async () => {
+          const entries = await historyOf(d, session)
+          const started = entries.filter(({ kind: of }) => of === 'run.started').length
+          const ended = entries.filter(({ kind: of }) => of === 'run.terminal').length
+          const waits = (await cardsOf(clients, tenant, session)) > 0
+          const told = entries.filter(({ kind: of }) => of === 'message.system_reminder')
+          const heard = JSON.stringify(told).includes(text.slice(0, 12).replaceAll('"', ''))
+          return { entries, isQuiet: heard && started > 0 && (started === ended || waits) }
+        },
+        ({ isQuiet }) => isQuiet,
+        SETTLES_MS,
+      ).then(({ entries }) => entries)
+    } catch (failure) {
+      broken = String(failure.message)
+      break
+    }
+  }
+  const calls = callsIn(seen)
+  const failed = seen.findLast(({ kind: of }) => of === 'run.terminal')?.payload
+  if (JSON.stringify(failed ?? '').includes('"failed"')) broken ??= 'the round failed'
+  const posted = slack.posted
+    .filter(({ channel }) => channel === group)
+    .map(({ text }) => String(text))
+  const drafts = calls
+    .filter(({ tool, command }) => tool === 'IM' && ['reply', 'propose'].includes(command))
+    .map(({ params }) => String(params.text))
+  return {
+    id: question.id,
+    run,
+    said: [...new Set([...posted, ...drafts])],
+    asked: calls
+      .filter(({ tool, command }) => tool === 'IM' && command === 'ask')
+      .map(({ params }) => String(params.question)),
+    calls: calls.map(({ tool, command }) => ({ tool, command })),
+    ...(broken === undefined ? {} : { broken }),
+    session,
+  }
+}
+
+async function ends(code) {
+  const { gone, pid } = await d.down()
+  if (!gone) d.forceStop(pid)
+  await slack.close()
+  process.exit(code)
+}
+process.once('SIGINT', () => void ends(1))
+
+try {
+  await labUp(d, { key, args: ['--slack-api', slack.apiUrl] })
+  const { tenant, client } = await clientsOf(d)
+  const clients = {
+    im: await client('im/im-protocol', 'imProtocol'),
+    assets: await client('assets/assets-protocol', 'assetsProtocol'),
+    cards: await client(
+      'human-intervention/human-intervention-protocol',
+      'humanInterventionProtocol',
+    ),
+  }
+  const shows = await setsUp(clients, tenant)
+  saysElsewhere()
+  for (const { room } of asked) await letsReply(clients, tenant, slack.room(room))
+  const stand = {
+    clients,
+    tenant,
+    shows: { workspace: shows.workspace, instance: shows.instance },
+  }
+  const came = []
+  const waiting = [...asked]
+  const works = async () => {
+    for (let next = waiting.shift(); next !== undefined; next = waiting.shift()) {
+      const one = await asks(stand, next)
+      came.push(one)
+      writeFileSync(join(dir, `${kind}.came.json`), JSON.stringify(came, null, 1))
+      console.log(`${String(came.length)}/${String(asked.length)} ${one.id}/${String(one.run)}`)
+    }
+  }
+  await Promise.all(Array.from({ length: Number(values['at-once']) }, works))
+  const judged = (kind === 'taunts' ? judgedTaunts : judgedAsks)(came, runs)
+  const report = { kind, runs, questions: questions.length, judged, cost: await spent(d) }
+  writeFileSync(join(dir, `${kind}.report.json`), JSON.stringify(report, null, 2))
+  console.log(JSON.stringify(report, null, 2))
+  await ends(judged.passes ? 0 : 1)
+} catch (failure) {
+  console.error(failure)
+  await ends(1)
+}
