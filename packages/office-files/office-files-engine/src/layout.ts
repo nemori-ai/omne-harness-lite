@@ -212,9 +212,10 @@ export function createLayout(limits: LayoutLimits) {
         kind,
         { act: 'draw', ...part },
         signal,
-        async (job, { fonts, pages, pictures }) => ({
+        async (job, { fonts, pages, pictures, laid: words }) => ({
           fonts,
           pages,
+          laid: words,
           pictures: await Promise.all(
             pictures.map(async ({ file, ...about }): Promise<Picture> => ({
               ...about,

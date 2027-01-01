@@ -8,6 +8,7 @@ it('gives the reading, the changing, the comparing and the checking of a file an
     'compareOffice',
     'countable',
     'editOffice',
+    'layoutFaults',
     'pageOf',
     'readOffice',
     'readingText',

@@ -10457,6 +10457,12 @@ importers:
       '@omne-harness/office-files':
         specifier: workspace:*
         version: link:../office-files
+      sharp:
+        specifier: 'catalog:'
+        version: 0.35.3(@types/node@24.13.6)
+      unpdf:
+        specifier: 'catalog:'
+        version: 2.2.1(pdfjs-dist@6.5.438)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

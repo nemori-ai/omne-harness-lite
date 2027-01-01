@@ -7,6 +7,7 @@ import {
   type RenderImagesRequest,
 } from '@deepseek-ai/libreoffice-kit'
 import type { LayoutAnswer, LayoutJob } from './layout-job.ts'
+import { withContrast, wordsOn } from './layout-measure.ts'
 
 /** The program of one job: it asks the layout program, tells the answer and ends. */
 async function answered(job: LayoutJob): Promise<LayoutAnswer> {
@@ -22,16 +23,14 @@ async function answered(job: LayoutJob): Promise<LayoutAnswer> {
         inputPath: job.input,
         outputPath: job.output,
       })
-      return { done: { fonts: missingFonts, pictures: [], pages: 0 } }
+      return { done: { fonts: missingFonts, pictures: [], pages: 0, laid: [] } }
     }
     const { pages, sheet, range } = job
-    // Drawn from the document itself a text shows the lines that help who writes it: its pages are drawn from a PDF.
     const isText = job.input.endsWith('.docx')
     const pdf = `${job.input}.pdf`
-    const lacking = isText
-      ? (await converter.convert({ inputPath: job.input, outputPath: pdf })).missingFonts
-      : []
+    const printed = await converter.convert({ inputPath: job.input, outputPath: pdf })
     const request: RenderImagesRequest = {
+      // Drawn from the document itself a text shows the lines that help who writes it: its pages are drawn from the PDF.
       inputPath: isText ? pdf : job.input,
       outputDir: job.output,
       dpi: job.dpi,
@@ -41,10 +40,19 @@ async function answered(job: LayoutJob): Promise<LayoutAnswer> {
       ...(range !== undefined && { range }),
     }
     const { images, missingFonts, pageCount } = await converter.renderImages(request)
-    const fonts = [...new Set([...lacking, ...missingFonts])]
+    const words = await wordsOn(pdf, pages)
+    // A slide that is hidden is drawn and not printed: then no picture is known to be that of a page.
+    const isSame = printed.pageCount === pageCount
+    const laid = await Promise.all(
+      words.map(page => {
+        const picture = isSame ? images.find(each => each.page === page.number) : undefined
+        return picture === undefined ? page : withContrast(page, picture.path)
+      }),
+    )
     return {
       done: {
-        fonts,
+        laid,
+        fonts: [...new Set([...printed.missingFonts, ...missingFonts])],
         pages: pageCount,
         pictures: images.map(({ path, width, height, page, sheet: on, range: of }) => ({
           file: basename(path),

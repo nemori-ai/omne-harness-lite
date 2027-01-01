@@ -1,3 +1,5 @@
+import type { LaidPage } from '@omne-harness/office-files'
+
 /** What is asked of the layout program, by files in a folder that is made for it. */
 export type LayoutJob = Readonly<{
   input: string
@@ -30,6 +32,11 @@ export type Drawn = Readonly<{
 }>
 export type LayoutAnswer =
   | Readonly<{
-      done: Readonly<{ fonts: readonly string[]; pictures: readonly Drawn[]; pages: number }>
+      done: Readonly<{
+        laid: readonly LaidPage[]
+        fonts: readonly string[]
+        pictures: readonly Drawn[]
+        pages: number
+      }>
     }>
   | Readonly<{ code: string; said: string }>

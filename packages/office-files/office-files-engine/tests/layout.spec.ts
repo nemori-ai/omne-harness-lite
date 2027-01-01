@@ -4,6 +4,7 @@ import { mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { layoutFaults } from '@omne-harness/office-files'
 import { unzipSync } from 'fflate'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { confined } from '../src/layout-place.ts'
@@ -69,6 +70,32 @@ describe('the layout program', () => {
     const block = await layout.drawn(SUM, 'xlsx', { sheet: '表', range: 'A1:B1' }, live())
     if ('none' in block) throw new Error(block.said)
     expect(block.pictures).toMatchObject([{ sheet: '表', range: 'A1:B1' }])
+  })
+
+  it('tells where the words of each page stand, and how they stand off', async () => {
+    const layout = layoutWith({ dpi: 144 })
+    const made = deck(['少等五分钟', '第二页'])
+    const drawn = await layout.drawn(made, 'pptx', { pages: [2] }, live())
+    if ('none' in drawn) throw new Error(drawn.said)
+    expect(drawn.laid).toMatchObject([{ number: 2, runs: [{ text: '第二页' }] }])
+    const [{ width, runs } = { width: 0, runs: [] }] = drawn.laid
+    expect(width).toBeCloseTo(960, 0)
+    const { x, y, height } = runs[0]!.box
+    expect([x > 39 && x < 60, y > 39 && y < 60, Math.round(height)]).toEqual([true, true, 32])
+    expect(runs[0]!.contrast).toBeGreaterThan(15)
+    expect(layoutFaults(made, drawn.laid, { entries: 100, expandedBytes: 1e7 })).toEqual({
+      found: [],
+      unmeasured: [],
+    })
+    const long = await layout.drawn(deck(['很长的一句话。'.repeat(20)]), 'pptx', {}, live())
+    if ('none' in long) throw new Error(long.said)
+    const told = layoutFaults(deck(['很长的一句话。'.repeat(20)]), long.laid, {
+      entries: 100,
+      expandedBytes: 1e7,
+    })
+    expect(told).toMatchObject({
+      found: [{ at: '第 1 张 › 标题 1', says: expect.stringContaining('at the bottom') }],
+    })
   })
 
   it('says why there is no answer', async () => {

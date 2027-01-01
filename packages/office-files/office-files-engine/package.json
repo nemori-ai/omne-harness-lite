@@ -27,7 +27,9 @@
   "dependencies": {
     "@deepseek-ai/libreoffice-kit": "catalog:",
     "@omne-harness/media-contract": "workspace:*",
-    "@omne-harness/office-files": "workspace:*"
+    "@omne-harness/office-files": "workspace:*",
+    "sharp": "catalog:",
+    "unpdf": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
