@@ -9,7 +9,7 @@ import {
   type Supervision,
 } from '@omne-harness/assembly'
 import { monotonicClock, type Timer } from '../shutdown.ts'
-import { DEFAULT_SHUTDOWN_DEADLINE_MS } from './operator-defaults.ts'
+import { superviseStopLimitOf, type StopDeadlines } from '../stop-limits.ts'
 import { entryOfVersion } from './install-root.ts'
 import { readVersions, tellVersions, type Told } from '@omne-harness/assembly-cordis'
 import { rotatingLog } from './rotating-log.ts'
@@ -87,23 +87,23 @@ type Io = Readonly<{
 const leftAs = (code: number | null, signal: string | null): string =>
   code === null ? `(killed by ${signal ?? 'a signal'})` : `with ${String(code)}`
 
-const STOP_MARGIN_MS = 1_000
+const STOP_FLAGS = {
+  '--shutdown-deadline-ms': 'shutdownDeadlineMs',
+  '--drain-deadline-ms': 'drainDeadlineMs',
+  '--root-disposal-deadline-ms': 'rootDisposalDeadlineMs',
+} as const satisfies Readonly<Record<string, keyof StopDeadlines>>
 
-/** The shutdown deadline serve was given, so a stop that hangs is killed after it. */
-function shutdownDeadlineOf(args: readonly string[]): number {
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index] as string
-    const text =
-      arg === '--shutdown-deadline-ms'
-        ? args[(index += 1)]
-        : arg.startsWith('--shutdown-deadline-ms=')
-          ? arg.slice('--shutdown-deadline-ms='.length)
-          : undefined
-    if (text === undefined) continue
-    const value = Number(text)
-    if (Number.isSafeInteger(value) && value > 0) return value
-  }
-  return DEFAULT_SHUTDOWN_DEADLINE_MS
+/** The deadlines serve was given for its stop, so one that hangs is killed after them. */
+function stopDeadlinesOf(args: readonly string[]): StopDeadlines {
+  const given = args.flatMap((arg, index) => {
+    const [flag = '', joined] = arg.split('=', 2)
+    if (!Object.hasOwn(STOP_FLAGS, flag)) return []
+    const value = Number(joined ?? args[index + 1])
+    return Number.isSafeInteger(value) && value > 0
+      ? [[STOP_FLAGS[flag as keyof typeof STOP_FLAGS], value] as const]
+      : []
+  })
+  return Object.fromEntries(given)
 }
 
 type Verdict = Readonly<{ line: string; replaced: boolean }>
@@ -253,7 +253,7 @@ export function runSupervisor(plan: Plan, io: Io): Promise<number> {
       stopped?.stdin?.end()
       if (stopped === undefined) return
       stopGrace?.cancel()
-      const grace = shutdownDeadlineOf(plan.serveArgs) + STOP_MARGIN_MS
+      const grace = superviseStopLimitOf(stopDeadlinesOf(plan.serveArgs))
       const timer = monotonicClock.after(grace)
       stopGrace = timer
       void timer.promise.then(() => {

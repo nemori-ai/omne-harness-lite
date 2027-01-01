@@ -9,6 +9,7 @@ import {
 import { Liveness } from './daemon-liveness.ts'
 import { STORAGE_RESTART_LIMIT, WORKER_RESTART_LIMIT } from './local/operator-defaults.ts'
 import { rolePaths } from './local/platform-paths.ts'
+import { childStopLimitOf } from './stop-limits.ts'
 import type { S0Record } from './run.ts'
 import { labelOf, RestartLog, type ChildName } from './workers.ts'
 
@@ -72,7 +73,7 @@ export class Children {
     this.#grown.resolve('grew')
     this.#grown = Promise.withResolvers<'grew'>()
     if (await start.until(started.ready)) return started.child
-    await stopChild(started.child, this.#setting.shutdownDeadlineMs)
+    await stopChild(started.child, childStopLimitOf(this.#setting, false))
     return undefined
   }
 
@@ -158,18 +159,18 @@ export async function supervise(
   }
 }
 
-/** Stops the workers, then the storage service, and gives what each said as it left. */
+/** Stops the workers, then the storage service, each within its own limit, and gives what each said as it left. */
 export async function stopAll(
   children: Pick<Children, 'of'>,
   names: readonly ChildName[],
-  deadlineMs: number,
+  limitOf: (name: ChildName) => number,
 ): Promise<(ChildName & ChildEnd)[]> {
   const ended = new Map<string, ChildEnd>()
   const stop = async (name: ChildName): Promise<void> => {
     const child = children.of(name)
     ended.set(
       labelOf(name),
-      child === undefined ? { overall: 'incomplete' } : await stopChild(child, deadlineMs),
+      child === undefined ? { overall: 'incomplete' } : await stopChild(child, limitOf(name)),
     )
   }
   await Promise.all(names.filter(name => name.role === 'worker').map(stop))

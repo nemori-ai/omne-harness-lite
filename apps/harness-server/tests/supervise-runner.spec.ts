@@ -1,6 +1,12 @@
 import type { ChildProcess } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  DEFAULT_DRAIN_DEADLINE_MS,
+  DEFAULT_ROOT_DISPOSAL_DEADLINE_MS,
+  DEFAULT_SHUTDOWN_DEADLINE_MS,
+} from '../src/local/operator-defaults.ts'
+import { superviseStopLimitOf } from '../src/stop-limits.ts'
 import { runSupervisor, supervisePlan } from '../src/local/supervise-command.ts'
 
 type Versions = NonNullable<Parameters<typeof runSupervisor>[1]['versions']>
@@ -88,35 +94,35 @@ describe('监督者与指针', () => {
 })
 
 describe('监督者的超时强停', () => {
-  it('停不下来时，到关闭期限加余量就杀掉', async () => {
+  const SHORT =
+    '--shutdown-deadline-ms 5 --drain-deadline-ms 60 --root-disposal-deadline-ms 7'.split(' ')
+
+  it('停不下来时，到期限加余量就杀掉', async () => {
     const killed: string[] = []
     const said: string[] = []
     let child: EventEmitter | undefined
-    const result = runSupervisor(
-      supervisePlan(['--fall-limit', '1', '--shutdown-deadline-ms', '5']),
-      {
-        start() {
-          const stdout = Object.assign(new EventEmitter(), { setEncoding: () => stdout })
-          child = Object.assign(new EventEmitter(), {
-            pid: 1,
-            stdout,
-            stdin: { end: () => {} },
-            kill: (signal: string) => {
-              killed.push(signal)
-              child?.emit('exit', 0, null)
-            },
-          })
-          return child as unknown as ChildProcess
-        },
-        stdout: () => {},
-        stderr: line => said.push(line),
-        onStop(stop) {
-          queueMicrotask(() => stop('SIGTERM'))
-          return () => {}
-        },
+    const result = runSupervisor(supervisePlan(['--fall-limit', '1', ...SHORT]), {
+      start() {
+        const stdout = Object.assign(new EventEmitter(), { setEncoding: () => stdout })
+        child = Object.assign(new EventEmitter(), {
+          pid: 1,
+          stdout,
+          stdin: { end: () => {} },
+          kill: (signal: string) => {
+            killed.push(signal)
+            child?.emit('exit', 0, null)
+          },
+        })
+        return child as unknown as ChildProcess
       },
-    )
-    expect(await result).toBe(0)
+      stdout: () => {},
+      stderr: line => said.push(line),
+      onStop(stop) {
+        queueMicrotask(() => stop('SIGTERM'))
+        return () => {}
+      },
+    })
+    expect(await after(result, LIMIT_MS)).toBe(0)
     expect(killed).toEqual(['SIGKILL'])
     expect(said.some(line => line.includes('it is killed'))).toBe(true)
   })
@@ -156,24 +162,43 @@ describe('监督者的超时强停', () => {
     return { result, killed, said, ended }
   }
 
-  it('强停的期限取自给 serve 的关闭期限，两种写法都认，再加一秒余量', async () => {
-    const spaced = await stopped(['--shutdown-deadline-ms', '5'], false)
-    expect(spaced.said).toContain(
-      'supervise: serve did not leave within 1005 ms of the stop; it is killed',
+  const LIMITS = { shutdownDeadlineMs: 5, drainDeadlineMs: 60, rootDisposalDeadlineMs: 7 }
+  const LIMIT_MS = superviseStopLimitOf(LIMITS)
+  const after = async <T>(running: Promise<T>, ms: number): Promise<T> => {
+    await vi.advanceTimersByTimeAsync(ms)
+    return running
+  }
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+  afterEach(() => void vi.useRealTimers())
+
+  it('强停的期限容得下给 serve 的每一段：排空、关闭、撤根，两种写法都认', async () => {
+    const line = `supervise: serve did not leave within ${String(LIMIT_MS)} ms of the stop; it is killed`
+    for (const args of [
+      SHORT,
+      '--shutdown-deadline-ms=5 --drain-deadline-ms=60 --root-disposal-deadline-ms=7'.split(' '),
+    ]) {
+      const { said, ended, killed } = await after(stopped(args, false), LIMIT_MS)
+      expect(said).toContain(line)
+      expect([ended, killed]).toEqual([1, ['SIGKILL']])
+    }
+    expect(LIMIT_MS).toBeGreaterThan(5 + 60 + 7)
+  })
+
+  it('没给的那几段按 serve 自己的缺省算', async () => {
+    const { said } = await after(stopped([], false), superviseStopLimitOf({}))
+    expect(said).toContain(
+      `supervise: serve did not leave within ${String(superviseStopLimitOf({}))} ms of the stop; it is killed`,
     )
-    expect(spaced.ended).toBe(1)
-    const joined = await stopped(['--shutdown-deadline-ms=7'], false)
-    expect(joined.said).toContain(
-      'supervise: serve did not leave within 1007 ms of the stop; it is killed',
+    expect(superviseStopLimitOf({})).toBeGreaterThan(
+      DEFAULT_DRAIN_DEADLINE_MS + DEFAULT_SHUTDOWN_DEADLINE_MS + DEFAULT_ROOT_DISPOSAL_DEADLINE_MS,
     )
-    expect(joined.killed).toEqual(['SIGKILL'])
   })
 
   it('子进程在输入结束时自己走了，就不杀它', async () => {
-    const { result, killed, said, ended } = await stopped(['--shutdown-deadline-ms', '5'], true)
+    const { result, killed, said, ended } = await after(stopped([], true), 0)
     expect(result).toBe(0)
     expect(ended).toBe(1)
-    await new Promise(resolve => setTimeout(resolve, 1100))
+    await vi.advanceTimersByTimeAsync(superviseStopLimitOf({}) + 1)
     expect(killed).toEqual([])
     expect(said.some(line => line.includes('it is killed'))).toBe(false)
   })
