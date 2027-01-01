@@ -24,6 +24,16 @@ function movedOn(ending: Head['ending'], kind: Seen['kind']): Head['ending'] {
   return { ...ending, sight: '', sent: kind === 'word' ? 0 : ending.sent }
 }
 
+/** Takes in what was said before the person opened the book. All but the last of those words may be out of the agent's sight by now. */
+export function takeOlder(book: Book, seen: readonly Seen[]): Book {
+  const taken = take(book, seen)
+  const isOlder = ({ kind, no }: Item) => kind === 'word' && no < taken.head.words
+  return {
+    ...taken,
+    items: taken.items.map(item => (isOlder(item) ? { ...item, older: true } : item)),
+  }
+}
+
 /** Takes what the history shows into the book: a word and a change each need an outcome, and an ask that rested on a file written since is open again. */
 export function take(book: Book, seen: readonly Seen[]): Book {
   let { head, asks } = book

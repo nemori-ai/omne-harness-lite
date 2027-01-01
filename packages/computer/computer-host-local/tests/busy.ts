@@ -5,11 +5,17 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { trialLog } from '@omne-harness/computer-testbed/outside'
 import { expect } from 'vitest'
-import { CARRIES_FOR_AGENTS, comesTo, comesToHold, ONLY_BY_HAND, pointing, trials } from './own.ts'
+import {
+  CALCULATOR,
+  CARRIES_FOR_AGENTS,
+  comesTo,
+  comesToHold,
+  ONLY_BY_HAND,
+  pointing,
+  trials,
+} from './own.ts'
 
 const APPS = ['TextEdit', 'Calculator', 'Trial Boxes', 'TrialShell']
-/** Once for the number, and once for what came before it. */
-const CLEAR = 'All Clear|Clear|全部清除|清除'
 
 /** What became of a paper that was not kept in time: when it was after all, what is in it, and what its window says. */
 async function laterOn(
@@ -61,10 +67,12 @@ export async function works(
         }
       }
       const counts = async () => {
+        const { clear, times, equals } = CALCULATOR
         const { press, read } = await agent('sum', 'Calculator')
         for (let nth = 0; !over(); nth += 1) {
           const ends: string[] = []
-          for (const name of [CLEAR, CLEAR, '7', 'Multiply|乘', '6', 'Equals|等于']) {
+          // Cleared once for the number, and once for what came before it.
+          for (const name of [clear, clear, '7', times, '6', equals]) {
             // Not known any more, or not found in a look that was cut short: nothing was pressed, and it is looked for again.
             for (let left = 10; ; left -= 1) {
               const [step] = (await press(name)).steps

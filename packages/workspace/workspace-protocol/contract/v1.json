@@ -5,11 +5,12 @@
     "3": "sha256:aceba7ebe2ce757b980435bd4d07af1a6ee89f0a4d27ee4999b3b174a70720bc",
     "4": "sha256:140822a405cc9f526e2c13f16a2167d036ab0ceaffd90641ce28e0a0a3e75da0",
     "5": "sha256:6e49a2233f933ea95e59c71295d32dc1e9bc203cd462a609fc6e40ba38f0f1c0",
-    "6": "sha256:c89580861b909e6d2d161bcb68f64e116234ceeb4e49def26291dc8707c4efc3"
+    "6": "sha256:c89580861b909e6d2d161bcb68f64e116234ceeb4e49def26291dc8707c4efc3",
+    "7": "sha256:5b07d04f1480a2363001283a1f70e0b747268f539016dfb913c11f0d4922ea92"
   },
   "major": 1,
   "name": "workspace",
-  "revision": 6,
+  "revision": 7,
   "rules": {
     "observations": {
       "observe-copies": {
@@ -1707,6 +1708,13 @@
                                   "rule": {
                                     "kind": "count"
                                   }
+                                },
+                                "readOut": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "boolean"
+                                  },
+                                  "since": 7
                                 }
                               },
                               "kind": "object"

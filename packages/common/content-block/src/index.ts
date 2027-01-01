@@ -68,7 +68,7 @@ export type MediaFacts =
 
 export type Provenance = Readonly<{ name: string; revision: string }>
 
-export const INCONVERTIBLE_REASONS = ['encrypted', 'damaged', 'no-text'] as const
+export const INCONVERTIBLE_REASONS = ['encrypted', 'damaged', 'no-text', 'too-large'] as const
 export type InconvertibleReason = (typeof INCONVERTIBLE_REASONS)[number]
 export const isInconvertibleReason = (value: unknown): value is InconvertibleReason =>
   INCONVERTIBLE_REASONS.some(reason => reason === value)

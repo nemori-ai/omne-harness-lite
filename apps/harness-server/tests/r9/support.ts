@@ -19,6 +19,7 @@ import { CURSOR_KEY_FILE } from '../../src/entry/cursor-signing.ts'
 import { COMBINATION_VERSION } from '../../src/rows/agent-journal/config.ts'
 import { longestPageTurnMs } from '../../src/model/page-turn.ts'
 import {
+  COMPARED_FILES,
   LOCAL_OPEN_LIMITS,
   LOCAL_PROGRAM_LIMITS,
   LOCAL_IMAGE_BUDGET,
@@ -491,6 +492,7 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
       observersPerCall: 4,
       observerQueueFrames: 16,
       observerResidenceMs: 5000,
+      comparedFiles: COMPARED_FILES,
     },
     host: { stateDirectory },
   }

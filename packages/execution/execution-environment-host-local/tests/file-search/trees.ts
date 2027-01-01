@@ -24,6 +24,7 @@ import {
   type FileSearchRequest,
   type FileSkips,
   type FileSystemFacility,
+  type TextOfFile,
 } from '@omne-harness/execution-environment-contract'
 import { createPagedTree, type NativeTree } from '../../src/file-search/paged-tree.ts'
 import { createHostFilesEngine, hostObjectToken } from '../../src/host-files.ts'
@@ -33,7 +34,7 @@ const parsed = tenantCodec.parse(
   JSON.stringify({ organization: `org_${'a'.repeat(26)}`, account: `acc_${'1'.repeat(26)}` }),
 )
 if (!parsed.ok) throw new Error('tenant fixture did not parse')
-const access = { principal: 'subject-a', tenant: parsed.value }
+export const access = { principal: 'subject-a', tenant: parsed.value }
 
 const bases: string[] = []
 afterEach(async () => {
@@ -150,6 +151,7 @@ type Options = Readonly<{
   scope?: FilesScope
   limits?: Partial<HostFilesLimits>
   now?: () => number
+  textOf?: TextOfFile<unknown>
   native?: NativeTree
   objectOf?: typeof hostObjectToken
 }>
@@ -163,6 +165,7 @@ export function pagedTree(options: Options = {}): Tree {
     objectOf: options.objectOf ?? hostObjectToken,
     limits: hostFilesLimits(options.limits),
     ...(options.now && { now: options.now }),
+    textOf: () => options.textOf,
     issue: object => ({ object, generation: String(++generation) }),
   })
 }
@@ -170,7 +173,10 @@ export function pagedTree(options: Options = {}): Tree {
 /** The two ways a directory is listed and searched: by descriptors on Linux, and over a native helper elsewhere. */
 export const TREES: Readonly<Record<string, (options?: Options) => Tree>> = {
   'by descriptors': (options = {}) =>
-    createHostFilesEngine({ scope: options.scope ?? {} }, options.limits).facilityFor('trees'),
+    createHostFilesEngine(
+      { scope: options.scope ?? {}, textOf: () => options.textOf },
+      options.limits,
+    ).facilityFor('trees'),
   'over a native helper': pagedTree,
 }
 

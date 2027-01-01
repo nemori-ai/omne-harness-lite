@@ -1,7 +1,6 @@
 /** @module-tag slow */
 // Slow: while the agent works behind the person, the application it is in brings up a window of its own, another
 // application, or writes over what was copied; and what is dragged is stopped half way.
-import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,6 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { ActStep } from '@omne-harness/computer-contract'
 import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
 import { describe, expect, it } from 'vitest'
+import { pidInFront } from './in-front.ts'
 import { APP, helpers, realDesktop } from './real-desktop.ts'
 
 type Holds = Readonly<Record<string, unknown>>
@@ -42,13 +42,6 @@ async function world(does: string, box?: string) {
     throw error
   }
 }
-const front = () => {
-  const told = (...words: string[]) =>
-    execFileSync('/usr/bin/lsappinfo', words, { encoding: 'utf8' }).trim()
-  // One version of the system puts spaces about the sign, and another does not.
-  return Number(/pid"?\s*=\s*(\d+)/u.exec(told('info', '-only', 'pid', told('front')))?.[1])
-}
-
 describe('what comes up while the agent is at work', { skip: !MAY_USE_THE_SCREEN }, () => {
   it(
     'gets no key: another window of the application that takes its keyboard ends the typing',
@@ -87,9 +80,9 @@ describe('what comes up while the agent is at work', { skip: !MAY_USE_THE_SCREEN
         await sleep(2000)
         process.kill(subject.pid, 'SIGUSR1')
         expect(await acting).toMatchObject({ value: { stopped: 'seat' } })
-        await expect.poll(front, { timeout: 3000 }).toBe(person.pid)
+        await expect.poll(pidInFront, { timeout: 3000 }).toBe(person.pid)
         await sleep(1000)
-        expect(front()).toBe(person.pid)
+        expect(pidInFront()).toBe(person.pid)
         await expect.poll(() => Object.values(account.ways)).toEqual(['front'])
         const fronts = witness.lines().filter(({ kind }) => kind === 'front')
         expect(fronts.some(line => line['pid'] !== person.pid)).toBe(true)

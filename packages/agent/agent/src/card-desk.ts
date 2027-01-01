@@ -33,15 +33,13 @@ export type CardDesk = Readonly<{
 
 type Request = Parameters<CardDesk['present']>[0]
 
+export const PRESENTING_UNKNOWN: Unavailable = {
+  kind: 'unavailable',
+  owner: 'agentDecisionCards',
+  diagnostic: 'the result of presenting a card round is unknown',
+}
 const unknown = (): Outcome<RoundCards, Failure> =>
-  succeed({
-    kind: 'unknown',
-    failure: {
-      kind: 'unavailable',
-      owner: 'agentDecisionCards',
-      diagnostic: 'the result of presenting a card round is unknown',
-    },
-  })
+  succeed({ kind: 'unknown', failure: PRESENTING_UNKNOWN })
 
 // A round this process opened is presented; any other is looked up by its round and whole request
 // first, so a lost receipt does not present the cards again.
@@ -63,7 +61,12 @@ export function createCardDesk<P>(
             kind: 'refused',
             failure: agentEvidence(`${request.round}/present-failed`, failure),
           })
-        if (failure.kind !== 'commit-unknown' && failure.kind !== 'unavailable') return presented
+        // The port was not there, so nothing was presented: the round stays unsent and goes again.
+        if (failure.kind === 'unavailable') {
+          unsent.add(request.round)
+          return succeed({ kind: 'unknown', failure })
+        }
+        if (failure.kind !== 'commit-unknown') return presented
       }
       const found = await ports.cards.lookup({ ...access, execution, ...request })
       if ('failure' in found)

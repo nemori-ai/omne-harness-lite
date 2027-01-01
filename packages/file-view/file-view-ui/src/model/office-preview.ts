@@ -1,11 +1,21 @@
 import { officeArchive } from './office-archive.ts'
 import { wordPageMarkup } from './preview-document.ts'
 
-export const OFFICE_TYPES = new Set([
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-])
+type OfficeType = Readonly<{ kind: 'word' | 'sheets' | 'slides'; hasMacros: boolean }>
+const OPEN = 'application/vnd.openxmlformats-officedocument'
+const OFFICE_TYPES: Readonly<Record<string, OfficeType>> = {
+  [`${OPEN}.wordprocessingml.document`]: { kind: 'word', hasMacros: false },
+  [`${OPEN}.spreadsheetml.sheet`]: { kind: 'sheets', hasMacros: false },
+  [`${OPEN}.presentationml.presentation`]: { kind: 'slides', hasMacros: false },
+  'application/vnd.ms-word.document.macroenabled.12': { kind: 'word', hasMacros: true },
+  'application/vnd.ms-excel.sheet.macroenabled.12': { kind: 'sheets', hasMacros: true },
+  'application/vnd.ms-powerpoint.presentation.macroenabled.12': { kind: 'slides', hasMacros: true },
+}
+const MAIN_PART: Readonly<Record<OfficeType['kind'], string>> = {
+  word: 'word/document.xml',
+  sheets: 'xl/workbook.xml',
+  slides: 'ppt/presentation.xml',
+}
 export type WorksheetCell = Readonly<{ value: string; formula?: string; numeric?: boolean }>
 export type WorksheetView = Readonly<{
   name: string
@@ -52,14 +62,10 @@ function inertSlide(source: string): string {
 }
 
 export async function readOffice(bytes: Uint8Array, mediaType: string): Promise<OfficeView> {
-  if (!OFFICE_TYPES.has(mediaType)) throw new Error('此 Office 格式不支持离线预览。')
-  const mainPart = mediaType.includes('wordprocessingml')
-    ? 'word/document.xml'
-    : mediaType.includes('spreadsheetml')
-      ? 'xl/workbook.xml'
-      : 'ppt/presentation.xml'
-  const checked = officeArchive(bytes, mainPart)
-  if (mediaType.includes('wordprocessingml')) {
+  const type = OFFICE_TYPES[mediaType]
+  if (type === undefined) throw new Error('此 Office 格式不支持离线预览。')
+  const checked = officeArchive(bytes, MAIN_PART[type.kind], type.hasMacros)
+  if (type.kind === 'word') {
     const body = document.createElement('div'),
       styles = document.createElement('div')
     const { renderAsync } = await import('docx-preview')
@@ -95,7 +101,7 @@ export async function readOffice(bytes: Uint8Array, mediaType: string): Promise<
       ),
     }
   }
-  if (mediaType.includes('spreadsheetml')) {
+  if (type.kind === 'sheets') {
     const { read, utils } = await import('xlsx')
     const workbook = read(checked, {
       type: 'array',
