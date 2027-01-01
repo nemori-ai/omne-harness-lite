@@ -35,7 +35,7 @@ export {
   type SwapWay,
   wayOf,
 } from './impact.ts'
-export { edgesOf, needsOf, startsAfter, stopsAfter, type RowEdges } from './order.ts'
+export { edgesOf, needsOf, startsAfter, stopsAfter, withAsked, type RowEdges } from './order.ts'
 export {
   superviseRow,
   type RowAction,

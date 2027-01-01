@@ -17,7 +17,7 @@ import type { StorageHostAdapter } from './entry/storage-host.ts'
 import { rolePaths } from './local/platform-paths.ts'
 import { holdStopping } from './entry/stopping.ts'
 import { S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
-import { rowOrder, startOrderOf, stopOrderOf } from './row-order.ts'
+import { givenTo, rowOrder, startOrderOf, stopOrderOf } from './row-order.ts'
 import { serveUntilStop } from './serve-watch.ts'
 import {
   assembledTree,
@@ -781,7 +781,7 @@ async function runServeWithHostFiles(
       monotonicClock,
       {
         log: write,
-        stopsFirst: stopOrderOf(orderNow()),
+        stopsFirst: stopOrderOf(orderNow(), givenTo(rows, { root, loaded })),
         ...(options.drainDeadlineMs === undefined ? {} : { drainMs: options.drainDeadlineMs }),
         ...(finishHostFiles === undefined
           ? {}

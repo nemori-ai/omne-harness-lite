@@ -273,7 +273,7 @@ describe('the agent-host row: ordered stop over a runtime that drains', () => {
   )
 
   it(
-    'tells the host how long is left until the deadline it was given',
+    'tells the host how long it has: until the deadline, less what it leaves to the rows after it',
     { timeout: 60_000 },
     async () => {
       const told: number[] = []
@@ -293,8 +293,8 @@ describe('the agent-host row: ordered stop over a runtime that drains', () => {
       const before = monotonicClock.now()
       await handle!.stop(before + 300_000)
       expect(told).toHaveLength(1)
-      expect(told[0]).toBeLessThanOrEqual(300_000)
-      expect(told[0]).toBeGreaterThanOrEqual(300_000 - (monotonicClock.now() - before))
+      expect(told[0]).toBeLessThanOrEqual(299_000)
+      expect(told[0]).toBeGreaterThanOrEqual(299_000 - (monotonicClock.now() - before))
     },
   )
 

@@ -18,7 +18,9 @@ import {
   agentConditionsKey,
   agentCompactionKey,
   agentCompactionInputsKey,
+  agentDecisionCardsKey,
   agentExecutionControlKey,
+  agentExtensionsKey,
   agentNestedActionsKey,
   agentExecutionRecoveryKey,
   agentInstanceProvisionKey,
@@ -42,6 +44,7 @@ import { toolProgramAdmissionKey } from '@omne-harness/tool-cordis-contract/cord
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
 import { defineRow, type RowBody, type RowHandle } from '../../row.ts'
 import { monotonicClock } from '../../shutdown.ts'
+import type { RowAsks } from '../../types.ts'
 import { processInstance } from '../telemetry/instance.ts'
 import { agentHostEntries } from './entries.ts'
 import { programAdmissionPlugin } from './program-admission.ts'
@@ -67,6 +70,8 @@ export type AgentHostRowInput = Readonly<{
   inputArrivalsOf?: (ctx: Context) => NonNullable<AgentHostLocalPluginInput['inputArrivals']>
   measure?: AgentMeasure
   lostContact?: NonNullable<AgentHostLocalPluginInput['lostContact']>
+  /** What the sources above ask the tree for at each read, besides the ports of the stages. */
+  asks?: RowAsks
 }>
 
 function agentMeasureOf(ctx: Context): AgentMeasure {
@@ -110,14 +115,19 @@ function signalAt(deadline: number): AbortSignal {
   return left > 0 ? AbortSignal.timeout(left) : AbortSignal.abort()
 }
 
+/** One run that gives no answer is then one row not settled, and not each row behind it as well. */
+const LEFT_FOR_LATER_ROWS_MS = 1000
+
 function handleOf(plugin: AgentHostPlugin): RowHandle {
   return {
     // The host receives results from its start on: a generation that stands by does not hold the receivers.
     start: async () => plugin.startReceiving(),
     async stop(deadline) {
+      const left = deadline - monotonicClock.now()
+      const until = deadline - Math.min(LEFT_FOR_LATER_ROWS_MS, left / 2)
       const answer = await plugin.quiesceAll({
-        signal: signalAt(deadline),
-        left: () => deadline - monotonicClock.now(),
+        signal: signalAt(until),
+        left: () => until - monotonicClock.now(),
       })
       return answer.kind === 'settled'
         ? { kind: 'settled' }
@@ -144,7 +154,12 @@ const AGENT_HOST_PROVIDES = [
   toolProgramAdmissionKey,
 ]
 
-export function createAgentHostRowOver(pluginOf: (ctx: Context) => AgentHostPlugin) {
+const STAGE_PORTS = [agentExtensionsKey, agentDecisionCardsKey] as const
+
+export function createAgentHostRowOver(
+  pluginOf: (ctx: Context) => AgentHostPlugin,
+  { services, points }: RowAsks = { services: [], points: [] },
+) {
   return defineRow({
     row: 'agent-host',
     implementation: 'real',
@@ -176,6 +191,7 @@ export function createAgentHostRowOver(pluginOf: (ctx: Context) => AgentHostPlug
         tenantIndependentSettingsKey,
       ],
       sameProviderGroup: null,
+      asks: { services: [...STAGE_PORTS, ...services], points },
     },
     lifecycle: { kind: 'body', phase: 'business' },
     swap: 'implementation',
@@ -190,7 +206,7 @@ export function createAgentHostRowOver(pluginOf: (ctx: Context) => AgentHostPlug
 }
 
 export function createAgentHostRow(input: AgentHostRowInput = {}) {
-  return createAgentHostRowOver(ctx =>
+  const pluginOf = (ctx: Context) =>
     createAgentHostLocalPlugin({
       ...(input.toolRequestsOf === undefined ? {} : { toolRequests: input.toolRequestsOf(ctx) }),
       ...(input.namedCallsOf === undefined ? {} : { namedCalls: input.namedCallsOf(ctx) }),
@@ -213,8 +229,8 @@ export function createAgentHostRow(input: AgentHostRowInput = {}) {
       measure: input.measure ?? agentMeasureOf(ctx),
       deferReception: true,
       ...(input.lostContact === undefined ? {} : { lostContact: input.lostContact }),
-    }),
-  )
+    })
+  return createAgentHostRowOver(pluginOf, input.asks)
 }
 
 export const agentHostRow = createAgentHostRow()

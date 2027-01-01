@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { edgesOf, needsOf, startsAfter, stopsAfter, type RowEdges } from '../src/index.ts'
+import {
+  edgesOf,
+  needsOf,
+  startsAfter,
+  stopsAfter,
+  withAsked,
+  type RowEdges,
+} from '../src/index.ts'
 
 const row = (name: string, provides: string[], injects: string[]) => ({ name, provides, injects })
 
@@ -96,5 +103,43 @@ describe('停与起的次序只由依赖图定', () => {
     }
     console.log(`order property: ${String(shapes.size)} distinct graphs of 400`)
     expect(shapes.size).toBeGreaterThan(300)
+  })
+})
+
+describe('一行停的时候还要问的那些行', () => {
+  const edges: RowEdges = new Map([
+    ['session', []],
+    ['host', ['session']],
+    ['check', ['session', 'points']],
+    ['points', []],
+    ['caller', ['host']],
+  ])
+
+  it('给的一方排到问的一方之后停；没问到的照旧', () => {
+    const order = stopsAfter(withAsked(edges, new Map([['host', ['check', 'points']]])))
+    expect(order.get('check')).toEqual(['host', 'caller'])
+    expect(order.get('points')).toEqual(['host', 'check', 'caller'])
+    expect(order.get('session')).toEqual(['host', 'check', 'caller'])
+    expect(order.get('host')).toEqual(['caller'])
+  })
+
+  it('会成环的不加：给的一方自己需要问的一方，或两行互相问，都不打乱原来的次序', () => {
+    const before = stopsAfter(edges)
+    expect(stopsAfter(withAsked(edges, new Map([['host', ['caller', 'host']]])))).toEqual(before)
+    const both = withAsked(
+      edges,
+      new Map([
+        ['host', ['check']],
+        ['check', ['host']],
+      ]),
+    )
+    expect(stopsAfter(both).get('check')).toEqual(['host', 'caller'])
+    expect(stopsAfter(both).get('host')).toEqual(['caller'])
+  })
+
+  it('不改给它的那张图', () => {
+    const copy = structuredClone(edges)
+    withAsked(edges, new Map([['host', ['check']]]))
+    expect(edges).toEqual(copy)
   })
 })

@@ -45,6 +45,17 @@ function ordered(
   )
 }
 
+/** The edges with those added that close no loop: what is asked for never undoes the order of what is needed. */
+export function withAsked(edges: RowEdges, asked: RowEdges): RowEdges {
+  const joined = new Map(edges)
+  for (const [row, givers] of asked) {
+    const needs = needsOf(joined)
+    const free = givers.filter(giver => giver !== row && needs.get(giver)?.has(row) === false)
+    joined.set(row, [...new Set([...(joined.get(row) ?? []), ...free])])
+  }
+  return joined
+}
+
 const oneWay = (
   needs: ReadonlyMap<string, ReadonlySet<string>>,
   needy: string,
