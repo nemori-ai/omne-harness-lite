@@ -149,7 +149,7 @@ describe('whose action a program acts as', () => {
     expect(await madeBy(found, program)).toEqual(consumer)
     expect(await madeBy(answering({ ok: { kind: 'ended' } }), program)).toEqual({
       kind: 'denied',
-      reason: expect.stringContaining('has answered already'),
+      reason: expect.stringContaining('waits no more'),
     })
   })
 
