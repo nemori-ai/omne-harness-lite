@@ -4,12 +4,14 @@ import { randomBytes } from 'node:crypto'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { afterAll, expect, it } from 'vitest'
+import { pathToFileURL } from 'node:url'
+import { afterAll, describe, expect, it } from 'vitest'
 import {
   DEFAULT_DRAIN_DEADLINE_MS,
   DEFAULT_SHUTDOWN_DEADLINE_MS,
 } from '../../src/local/operator-defaults.ts'
 import { freePort, killTree, releaseAskingNobody, runOmne, serverBin } from '../r9/support.ts'
+import { inOwnTerminal } from '../support/own-terminal.ts'
 import { pollUntil } from '../support/release-tree.ts'
 import { startSlots } from '../support/lab-placement.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
@@ -28,33 +30,57 @@ const ANSWER = '想好了。'
 /** Well past the time a stop has of its own, and the processes end after it. */
 const THINKS_MS = DEFAULT_SHUTDOWN_DEADLINE_MS * 2
 
-function lab(home: string, args: readonly string[], input?: string) {
-  const child = spawn(process.execPath, [labBin, ...args], {
-    cwd: root,
-    env: {
-      PATH: process.env['PATH'] ?? '',
-      HOME: root,
-      USERPROFILE: root,
-      OMNE_SERVER_HOME: home,
-      NO_COLOR: '1',
-    },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  })
+/** The supervisor of the release over the serve of the lab, which answers the model by a script. */
+const supervisor = join(root, 'supervise.mjs')
+writeFileSync(
+  supervisor,
+  `import { superviseCommand } from ${JSON.stringify(pathToFileURL(join(dirname(serverBin), 'local', 'supervise-command.js')).href)}
+process.exitCode = await superviseCommand(process.argv.slice(2), ${JSON.stringify(labBin)})
+`,
+)
+type How = 'plain' | 'terminal' | 'supervised in a terminal'
+
+function lab(home: string, args: readonly string[], input?: string, how: How = 'plain') {
+  const env = {
+    PATH: process.env['PATH'] ?? '',
+    HOME: root,
+    USERPROFILE: root,
+    OMNE_SERVER_HOME: home,
+    NO_COLOR: '1',
+  }
+  const own = { cwd: root, env }
+  const terminal =
+    how === 'plain'
+      ? undefined
+      : inOwnTerminal(
+          [
+            process.execPath,
+            ...(how === 'terminal' ? [labBin, ...args] : [supervisor, ...args.slice(1)]),
+          ],
+          own,
+        )
+  const child =
+    terminal?.child ??
+    spawn(process.execPath, [labBin, ...args], { ...own, stdio: ['pipe', 'pipe', 'pipe'] })
   started.push(child)
   let out = ''
   let err = ''
-  child.stdout.setEncoding('utf8').on('data', (chunk: string) => (out += chunk))
-  child.stderr.setEncoding('utf8').on('data', (chunk: string) => (err += chunk))
-  child.stdin.on('error', () => {})
-  if (input !== undefined) child.stdin.end(input)
-  const ended = new Promise<number | null>(resolve => child.on('close', resolve))
+  child.stdout?.setEncoding('utf8').on('data', (chunk: string) => (out += chunk))
+  child.stderr?.setEncoding('utf8').on('data', (chunk: string) => (err += chunk))
+  child.stdin?.on('error', () => {})
+  if (input !== undefined) child.stdin?.end(input)
+  const ended = terminal?.ended ?? new Promise<number | null>(resolve => child.on('close', resolve))
   const lines = (kind: string) =>
     out
       .split('\n')
+      .slice(0, -1)
       .filter(line => line.startsWith('{'))
       .map(line => JSON.parse(line) as Record<string, unknown>)
       .filter(line => line['kind'] === kind)
-  return { child, ended, lines, err: () => err }
+  /** What a person reads: in a terminal both streams come as one. */
+  const told = () => `${out}${err}`
+  const type = (text: string) => terminal?.type(text)
+  return { child, ended, lines, err: () => err, told, type }
 }
 
 type Serving = ReturnType<typeof lab>
@@ -66,8 +92,38 @@ const pidOf = (serving: Serving, slot: number): number =>
       .find(each => each['slot'] === slot && each['pid'] !== undefined)?.['pid'],
   )
 
+const storageOf = (serving: Serving): number =>
+  Number(
+    serving
+      .lines('startup-result')
+      .flatMap(line => (line['children'] as Record<string, unknown>[]) ?? [])
+      .find(each => each['role'] === 'storage')?.['pid'],
+  )
+const isThere = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+/** The three children in the order they were gone, looked for by their own process ids. */
+async function leftInOrder(serving: Serving): Promise<readonly string[]> {
+  const pids = { storage: storageOf(serving), one: pidOf(serving, 1), two: pidOf(serving, 2) }
+  const order: string[] = []
+  // Looked at often: the last of them go a few hundredths of a second apart.
+  for (const until = performance.now() + 120_000; order.length < 3;) {
+    for (const [name, pid] of Object.entries(pids))
+      if (!order.includes(name) && !isThere(pid)) order.push(name)
+    if (performance.now() > until) throw new Error(`still there, gone are: ${order.join(', ')}`)
+    await new Promise(done => setTimeout(done, 5))
+  }
+  return order
+}
+const ENDED_AFTER_RESTART = /run\.terminal: .* ended: (\w+)/u
+
 /** A daemon of two slots, both up, and a session that waits for the model. */
-async function asking(name: string) {
+async function asking(name: string, how: How = 'plain') {
   const at = join(root, name)
   const workspace = join(at, 'workspace')
   mkdirSync(workspace, { recursive: true })
@@ -81,9 +137,10 @@ async function asking(name: string) {
   const home = join(at, 'home')
   const setup = lab(home, ['setup', '--port', String(port), '--workspace', workspace], `${key}\n`)
   expect(await setup.ended, setup.err()).toBe(0)
-  const serve = async () => {
+  const serve = async (as: How = 'plain') => {
     const files = ['--distribution', distribution, '--model-script', script]
-    const serving = lab(home, ['serve', ...files, '--stop-on-stdin-close'])
+    const closing = as === 'plain' ? ['--stop-on-stdin-close'] : []
+    const serving = lab(home, ['serve', ...files, ...closing], undefined, as)
     await pollUntil(
       'the daemon to accept',
       async () => serving.lines('startup-result'),
@@ -95,7 +152,7 @@ async function asking(name: string) {
   const credential = `pw-${randomBytes(8).toString('hex')}`
   const omne = (...args: string[]) =>
     runOmne({ args, home: join(at, 'omne'), server, cwd: root, credential })
-  const serving = await serve()
+  const serving = await serve(how)
   await startSlots(server, [1, 2])
   for (const step of ['register', 'login'])
     expect((await omne(step, '--login-identifier', 'lab')).status).toBe(0)
@@ -147,5 +204,35 @@ it(
     expect(await serving.ended, serving.err().slice(-2000)).toBe(5)
     expect(performance.now() - began).toBeLessThan(DEFAULT_DRAIN_DEADLINE_MS)
     expect(serving.err()).toContain('worker 2 stopped answering; killing it')
+  },
+)
+
+const CTRL_C = '\x03'
+
+describe
+  .skipIf(process.platform === 'win32')
+  .each(['terminal', 'supervised in a terminal'] as const)(
+  'Ctrl-C in a terminal, which reaches every process at once: %s',
+  how => {
+    it(
+      'pressed once, the call is waited for, and the storage service leaves last',
+      { timeout: 300_000 },
+      async () => {
+        const { serving, serve, omne, session } = await asking(`once-${String(how.length)}`, how)
+        serving.type(CTRL_C)
+        expect((await leftInOrder(serving)).at(-1)).toBe('storage')
+        expect(await serving.ended, serving.told().slice(-3000)).toBe(0)
+        const second = await serve()
+        const history = await pollUntil(
+          'the run to end',
+          async () => (await omne('read-history', '--session', session)).stdout,
+          text => ENDED_AFTER_RESTART.test(text),
+        )
+        expect(ENDED_AFTER_RESTART.exec(history)?.[1]).toBe('completed')
+        expect(history).toContain(ANSWER)
+        second.child.stdin?.end()
+        expect(await second.ended, second.err().slice(-2000)).toBe(0)
+      },
+    )
   },
 )

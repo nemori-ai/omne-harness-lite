@@ -259,9 +259,12 @@ export async function serveUntilStopped(
   const controller = new AbortController()
   const keepAlive = setInterval(() => {}, 1 << 30)
   const requestStop = (reason: string) => controller.abort(reason)
-  const onSigint = () => requestStop('SIGINT')
+  // A child of the daemon stops when the daemon says so, in its order; a terminal tells the whole group at once.
+  const isLed = inputs.role !== undefined && process.connected
+  const onSigint = () => {
+    if (!isLed) requestStop('SIGINT')
+  }
   const onSigterm = () => requestStop('SIGTERM')
-  // A child of the daemon leaves when the daemon does: its channel to the daemon closes with it.
   const onParentGone = () => requestStop('parent gone')
   // The daemon's heartbeat: a stopped process does not answer it, so its holder can be replaced.
   const onMessage = (said: unknown) => {
@@ -271,7 +274,7 @@ export async function serveUntilStopped(
     const budget = ownSlots.beat(Reflect.get(said, 'budget'))
     process.send?.({ control: 'pong', ...unitActivity.beat(), ...slotStandings.beat(), ...budget })
   }
-  process.once('SIGINT', onSigint)
+  process.on('SIGINT', onSigint)
   process.once('SIGTERM', onSigterm)
   if (process.connected) {
     process.once('disconnect', onParentGone)
