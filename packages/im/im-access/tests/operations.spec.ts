@@ -323,7 +323,7 @@ describe('who is answered in the name of the person', () => {
       body: { brief: SHOWN },
     })
     expect(asked.slice(1)).toEqual([
-      ['may show', SUBJECT, BRIEF.shows],
+      ['may show', SUBJECT, 'wsp_1', 'wsi_1'],
       [
         'put',
         TENANT,
@@ -355,7 +355,7 @@ describe('who is answered in the name of the person', () => {
     ['empty', { says: '  ' }, {}],
     ['too-long', { says: '长'.repeat(2_001) }, {}],
     ['no-account', { account: 'other' }, {}],
-    ['no-workspace', {}, { mayShow: 'no' }],
+    ['no-workspace', {}, { mayShow: { kind: 'may-not' } }],
     ['changed', {}, { put: { kind: 'changed' } }],
   ])('is not written where it is %s', async (reason, more, scripted) => {
     const { script, asked, run } = own()
@@ -370,7 +370,7 @@ describe('who is answered in the name of the person', () => {
   it('is not written while what it rests on cannot be read', async () => {
     for (const scripted of [
       { accounts: { kind: 'unavailable' } },
-      { mayShow: 'unavailable' },
+      { mayShow: { kind: 'unavailable' } },
       { put: { kind: 'unavailable' } },
     ]) {
       const { script, run } = own()

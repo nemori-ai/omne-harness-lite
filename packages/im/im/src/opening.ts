@@ -24,6 +24,8 @@ export function createOpening(
     exchange: Exchange,
     { shows }: Brief,
   ): Promise<Readonly<{ exchange: Exchange; opened: Opened }> | null> {
+    const before = exchange.home?.session ?? null
+    if (before !== null) await talks.callsOff(tenant, { session: before, unread: null })
     const words = await store.words(tenant, exchange.id)
     if (words.kind !== 'read') return null
     const request = requestOf(exchange, shows)

@@ -5,7 +5,6 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { Bindings, Cards } from '@omne-harness/im-cards'
 import type { HeldAccounts, ImLocalOptions, Timers } from '@omne-harness/im-local'
 import type { NotificationSending, SourceName } from '@omne-harness/notification-contract'
-import type { BriefShows } from '@omne-harness/im-contract'
 import type {
   Modes,
   SessionCreation,
@@ -60,12 +59,20 @@ export type ImHost = Readonly<{
   agentNow(ctx: Context, tenant: TenantId, name: string): Promise<AgentNow | undefined>
   /** What a creation carries so that the scope of its session is registered with every block it is born with. */
   initialization(input: Create): NonNullable<SessionCreation['initialization']>
-  /** The IM acting for this tenant, to ask about what its person let be shown; undefined: not now. */
-  actingFor(ctx: Context, tenant: TenantId): unknown
-  /** Where a session of this tenant that is shown this workspace would be, as its owner says now. */
+  /** Whether a call of this session waits for the person to let it run; undefined: that cannot be told now. */
+  waitsForRelease(
+    ctx: Context,
+    at: Readonly<{ tenant: TenantId; session: string }>,
+  ): Promise<boolean | undefined>
+  /** Where a session would be that is shown this workspace, where its owner lets this principal open it now. */
   placeShown(
     ctx: Context,
-    asked: Readonly<{ principal: unknown; tenant: TenantId; shows: BriefShows }>,
+    asked: Readonly<{
+      principal: unknown
+      tenant: TenantId
+      workspace: string
+      instance: string
+    }>,
   ): Promise<
     Readonly<{ kind: 'read'; value: SessionPlace }> | Readonly<{ kind: 'refused' | 'unavailable' }>
   >

@@ -18,8 +18,8 @@ import { tenantAssetsKey } from '../rows/tenant-assets/service.ts'
 import { pluginHost } from './host.ts'
 import { imAccountsOf } from './im-accounts.ts'
 import { bindingsOf } from './im-bindings.ts'
-import { cardsOf } from './im-cards.ts'
-import { actingFor, placeShown } from './im-shown.ts'
+import { cardsOf, waitsForRelease } from './im-cards.ts'
+import { placeShown } from './im-shown.ts'
 import { opening } from './opening.ts'
 
 const { clock, elsewhere, storage, system, tell, work, referenceOf, callerOf, holdCall } =
@@ -28,7 +28,7 @@ const { clock, elsewhere, storage, system, tell, work, referenceOf, callerOf, ho
 /** What the IM asks of the application, answered by what the rows of the release provide. */
 export const imHost: ImHost = {
   ...opening,
-  actingFor,
+  waitsForRelease,
   placeShown,
   clock,
   elsewhere,

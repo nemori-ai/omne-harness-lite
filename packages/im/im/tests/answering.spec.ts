@@ -245,6 +245,32 @@ describe('without a note any more', () => {
   })
 })
 
+describe('what nobody answered when it stops', () => {
+  const words = (name: string, text: string, kind: 'colleague' | 'bot' = 'colleague') =>
+    ({ id: text, from: { id: name, name, kind }, text, at: BRIEF.at }) as const
+  const stopped = async (said: readonly ReturnType<typeof words>[], isAway = false) => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    world.said.push(...said)
+    world.flags.noHistory = isAway
+    await im.briefs.remove(TENANT, BRIEF.id, 1)
+    await world.settles(im, 5_000)
+    return [...world.told.values()].map(({ kind, who, text }) => [kind, who, text])
+  }
+
+  it('is told with who said it, though the words were with the conversation already', async () => {
+    const said = [words('小李', '早先的'), words('bot', '答过了', 'bot')]
+    expect(await stopped([...said, words('小李', '杭州呢'), words('陈晨', '还有无锡')])).toEqual([
+      ['left-unanswered', '小李、陈晨', '小李：杭州呢\n陈晨：还有无锡'],
+    ])
+  })
+
+  it('is told without them where the platform cannot give them back', async () => {
+    const [told] = await stopped([words('小李', '杭州呢')], true)
+    expect(told).toEqual(['left-unanswered', '', expect.stringContaining('在「IM」页的往来里')])
+  })
+})
+
 describe('a conversation that was put away', () => {
   it('stops what goes on there, and it goes on in a new one when it is handed back', async () => {
     const { world, im } = await asked()
@@ -273,5 +299,87 @@ describe('a conversation that was put away', () => {
     await goesOn(world, im)
     expect(await one(im)).toMatchObject({ state: 'talking' })
     expect(world.textsTo(await sessionOf(im))[0]).toContain('又来问一句')
+  })
+})
+
+describe('a draft that waits for the person', () => {
+  async function drafted() {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    world.reads()
+    const session = await sessionOf(im)
+    world.rounds.set(session, 'waits')
+    return { world, im, session }
+  }
+
+  it('is called off once a colleague says something more, so that it is written anew', async () => {
+    const { world, im, session } = await drafted()
+    await hears(im, heardOf(world, '不对，是杭州的', { topic: 'q1' }))
+    expect(world.calledOff).toEqual([])
+    await goesOn(world, im)
+    await im.reconcile(TENANT)
+    expect(world.calledOff).toEqual([session])
+    expect(world.textsTo(session)[1]).toContain('不对，是杭州的')
+    world.reads()
+    await world.settles(im, 10_000)
+    expect(world.calledOff).toEqual([session])
+  })
+
+  it('is called off though the words came while it was still being written, and no round is called off that read them', async () => {
+    const { world, im, session } = await drafted()
+    world.rounds.set(session, 'thinks')
+    await hears(im, heardOf(world, '不对，是杭州的', { topic: 'q1' }))
+    await goesOn(world, im)
+    expect(world.calledOff).toEqual([])
+    world.rounds.set(session, 'waits')
+    await world.settles(im, 10_000)
+    expect(world.calledOff).toEqual([session])
+    // The next round began with these words, and waits with a draft of its own.
+    world.reads()
+    world.rounds.set(session, 'waits')
+    await world.settles(im, 60_000)
+    expect(world.calledOff).toEqual([session])
+  })
+
+  it.each([
+    ['the person takes it over', (im: Im, id: string) => im.exchanges.takeOver(TENANT, id)],
+    ['the note is taken back', (im: Im) => im.briefs.remove(TENANT, BRIEF.id, 1)],
+  ])('is called off when %s, over a fall too', async (_name, does) => {
+    const { world, im, session } = await drafted()
+    world.flags.talksAway = true
+    await does(im, (await one(im)).id)
+    await im.reconcile(TENANT)
+    expect(world.calledOff).toEqual([])
+    world.flags.talksAway = false
+    await world.settles(world.starts(), 10_000)
+    expect(world.calledOff).toEqual([session])
+  })
+
+  it('is called off when the person speaks there themselves', async () => {
+    const { world, im, session } = await drafted()
+    world.bound.add('p/me')
+    const me = { id: 'me', name: '王宁', kind: 'colleague' } as const
+    await hears(im, heardOf(world, '我来说', { topic: 'q1', from: me }), { boundAs: 'p' })
+    await world.settles(im, 10_000)
+    expect(await one(im)).toMatchObject({ state: 'taken' })
+    expect(world.calledOff).toEqual([session])
+  })
+
+  it('in a conversation of the person is theirs to let go or not: it is never called off', async () => {
+    const world = createWorld()
+    const im = world.starts()
+    await im.exchanges.send(TENANT, {
+      id: 'w',
+      session: 's',
+      text: '在吗',
+      target: { person: 'li' },
+    })
+    world.rounds.set('s', 'waits')
+    await hears(im, heardOf(world, '在', inPrivate('li', '小李')))
+    await world.settles(im, 10_000)
+    await im.exchanges.takeOver(TENANT, 'a/private/li')
+    await world.settles(im, 10_000)
+    expect(world.textsTo('s')).toHaveLength(1)
+    expect(world.calledOff).toEqual([])
   })
 })

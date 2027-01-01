@@ -89,6 +89,7 @@ const EXPECTED: Readonly<
   IM: [
     ['start', 'ask', ['send']],
     ['follow', 'ask', ['follow']],
+    ['draft', 'ask', ['propose']],
     ['look', 'auto', ['help', 'people', 'read']],
   ],
   LongRun: [

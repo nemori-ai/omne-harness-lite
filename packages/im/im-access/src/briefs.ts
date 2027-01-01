@@ -72,12 +72,14 @@ export async function writesBrief(
   if (accounts.kind !== 'read') return UNAVAILABLE
   if (!accounts.value.some(each => each.account === account))
     return { outcome: 'conflict', body: { reason: 'no-account' } }
-  const shows: BriefShows | null =
-    workspace === null || instance === null ? null : { workspace, instance }
-  if (shows !== null) {
-    const may = await showing.mayShow({ tenant: asked.tenant, subject, shows })
-    if (may === 'unavailable') return UNAVAILABLE
-    if (may === 'no') return { outcome: 'conflict', body: { reason: 'no-workspace' } }
+  let shows: BriefShows | null = null
+  if (workspace !== null && instance !== null) {
+    const may = await showing.mayShow({ tenant: asked.tenant, subject, workspace, instance })
+    if (may.kind !== 'may')
+      return may.kind === 'unavailable'
+        ? UNAVAILABLE
+        : { outcome: 'conflict', body: { reason: 'no-workspace' } }
+    shows = { workspace, instance, place: may.place }
   }
   const whom: Target = kind === 'group' ? { group: id } : { person: id }
   const given = { account, whom, name, says, shows, version: numberOf(version) }

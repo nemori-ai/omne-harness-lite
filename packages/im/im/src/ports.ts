@@ -22,6 +22,11 @@ export interface Talks {
     tenant: string,
     input: Pick<Opened, 'request' | 'title' | 'shows'>,
   ): Promise<'open' | 'refused' | 'unknown'>
+  /** Ends the round of a conversation that answers, where it waits for the person to let a draft go. `unread`: only a round that has not read these requests; null: whichever goes on. `settled`: none such goes on any more; `going`: one does, look again. */
+  callsOff(
+    tenant: string,
+    input: Readonly<{ session: string; unread: readonly string[] | null }>,
+  ): Promise<'settled' | 'going' | 'unknown'>
   stands(tenant: string, session: string): Promise<StoreRead<'open' | 'archived' | 'none'>>
 }
 

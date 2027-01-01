@@ -1,5 +1,6 @@
 import { stepOf, type Brief, type Exchange } from '@omne-harness/im-contract'
 import type { Deps } from './deps.ts'
+import type { Drafts } from './drafts.ts'
 import type { Hearing } from './hearing.ts'
 import type { Opening } from './opening.ts'
 import type { Register } from './register.ts'
@@ -16,6 +17,7 @@ export function createGiving(
   register: Register,
   { stops }: Pick<Hearing, 'stops'>,
   opening: Opening,
+  drafts: Drafts,
 ) {
   const { store, talks, clock, limits } = deps
 
@@ -65,6 +67,7 @@ export function createGiving(
                 given: upTo,
                 batch: isGiven ? { from, to: upTo } : now.batch,
                 handing: null,
+                ...(isGiven && brief !== null ? { draft: 'stale' as const } : {}),
               },
               forgets: { exchange: now.id, upTo },
             },
@@ -115,6 +118,9 @@ export function createGiving(
       const read = await store.exchange(tenant, id)
       if (read.kind !== 'read' || read.value === null) return
       const exchange = read.value
+      const isSettled = await drafts.settles(tenant, exchange)
+      // What was void when the person had it is over before anything new is given.
+      if (!isSettled && exchange.draft === 'void') return
       if (exchange.state === 'talking') await gives(tenant, exchange)
       if (Date.parse(clock.now()) - Date.parse(exchange.lastAt) >= limits.quietMs)
         await quiets(tenant, exchange)

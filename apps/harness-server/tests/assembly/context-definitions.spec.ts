@@ -153,6 +153,7 @@ describe('adoptedContextDefinitions: the definitions the release adopted', () =>
       'deep-research',
       'examiner',
       'general-purpose',
+      'im-reply',
       'research-designer',
       'research-reader',
       'work',

@@ -54,7 +54,7 @@ const everyMode = (id: string, given?: Given) =>
   modes.flatMap(mode => attendances.map(attendance => decided(id, mode, attendance, given)))
 
 describe('whether a word leaves without the person', () => {
-  it('going on is never let through by a mode, by what was allowed in the session, or by whoever sent the session', () => {
+  it('going on and answering with a draft are never let through by a mode, by what was allowed in the session, or by whoever sent the session', () => {
     const each = [
       'refuse: inquiry-policy',
       'refuse: inquiry-policy',
@@ -64,9 +64,11 @@ describe('whether a word leaves without the person', () => {
       'refuse: nobody-to-ask',
     ]
     const grant = { via: 'verdict' } as unknown as NonNullable<Given['dispatcherGrant']>
-    expect(everyMode('follow')).toEqual(each)
-    expect(everyMode('follow', { isGrantedHere: true })).toEqual(each)
-    expect(everyMode('follow', { dispatcherGrant: grant })).toEqual(each)
+    for (const id of ['follow', 'draft']) {
+      expect(everyMode(id)).toEqual(each)
+      expect(everyMode(id, { isGrantedHere: true })).toEqual(each)
+      expect(everyMode(id, { dispatcherGrant: grant })).toEqual(each)
+    }
   })
 
   it('speaking first goes by the mode the person chose: it is refused, reviewed before it asks, or let through', () => {
@@ -86,6 +88,7 @@ describe('whether a word leaves without the person', () => {
     expect(comeTo).toEqual({
       start: ['send'],
       follow: ['follow'],
+      draft: ['propose'],
       look: ['help', 'people', 'read'],
     })
   })

@@ -1,8 +1,11 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { BriefShows } from '@omne-harness/im-contract'
 import type { OpensTalk } from '@omne-harness/im-session'
-import type { TenantId } from '@omne-harness/legal-identity'
-import type { SessionCreation, SessionFailure, SessionPlace } from '@omne-harness/session-contract'
+import {
+  parsePlace,
+  type SessionCreation,
+  type SessionFailure,
+  type SessionPlace,
+} from '@omne-harness/session-contract'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import type { AgentNow, ImHost } from './host.ts'
 
@@ -38,28 +41,22 @@ const REFUSED = new Set<SessionFailure['kind']>(['invalid', 'denied', 'unsupport
 /** Opens it as the system component of the IM. Asked again, the same one is there. */
 export function createOpens(
   ctx: Context,
-  host: Pick<ImHost, 'system' | 'agentNow' | 'initialization' | 'actingFor' | 'placeShown'>,
+  host: Pick<ImHost, 'system' | 'agentNow' | 'initialization'>,
 ): OpensTalk {
   const intake = ctx.intercept(sessionKey, { caller: 'intake' })
   const logger = ctx.logger('im')
-  const shown = async (tenant: TenantId, shows: BriefShows) => {
-    const principal = host.actingFor(ctx, tenant)
-    return principal === undefined
-      ? ({ kind: 'unavailable' } as const)
-      : host.placeShown(ctx, { principal, tenant, shows })
+  const refused = (why: string) => {
+    logger.warn('no conversation to answer from was opened: %s', why)
+    return 'refused' as const
   }
   return async ({ tenant, session, operation, title, shows }) => {
     const service = intake.get(sessionKey, false) as SessionService | undefined
     const principal = host.system(ctx)
     const agent = await host.agentNow(ctx, tenant, REPLY_AGENT)
-    const place =
-      shows === null ? ({ kind: 'read', value: NOWHERE } as const) : await shown(tenant, shows)
-    if (place.kind === 'refused') {
-      logger.warn('no conversation to answer from was opened: what it is to show cannot be used')
-      return 'refused'
-    }
-    if (service === undefined || agent === undefined || place.kind !== 'read') return 'unknown'
-    const creation = replyCreation(agent, { title, place: place.value })
+    if (service === undefined || agent === undefined) return 'unknown'
+    const place = shows === null ? NOWHERE : parsePlace(shows.place)
+    if (place === null) return refused('what is shown there does not say where it is')
+    const creation = replyCreation(agent, { title, place })
     if (creation === undefined) return 'unknown'
     const request = { principal, tenant, session, operation, creation }
     const initialization = host.initialization(request)
@@ -70,8 +67,7 @@ export function createOpens(
     // The session is named by the request: one that is there already was made by it.
     if ('ok' in made || made.failure.kind === 'conflict') return 'open'
     const { failure } = made
-    const why = 'field' in failure ? `${failure.kind}: ${failure.field}` : failure.kind
-    logger.warn('no conversation to answer from was opened: %s', why)
-    return REFUSED.has(failure.kind) ? 'refused' : 'unknown'
+    if (!REFUSED.has(failure.kind)) return 'unknown'
+    return refused('field' in failure ? `${failure.kind}: ${failure.field}` : failure.kind)
   }
 }

@@ -4,6 +4,7 @@ import type { ImEntrance } from '@omne-harness/im-access'
 import { createImAccessPlugin } from '@omne-harness/im-access/cordis'
 import { imExchangesKey } from '@omne-harness/im-cordis-contract/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { placeText } from '@omne-harness/session-contract'
 import type { ImHost } from './host.ts'
 import { accountMaking } from './making.ts'
 
@@ -28,9 +29,10 @@ export function mountImAccess(ctx: Context, host: ImHost, changes: ChangeFeed): 
     entrance: at => imEntrance(host.actForMember(at)),
     making: at => accountMaking(at, host),
     showing: at => ({
-      async mayShow({ tenant, subject, shows }) {
-        const { kind } = await host.placeShown(at, { principal: subject, tenant, shows })
-        return kind === 'read' ? 'yes' : kind === 'refused' ? 'no' : 'unavailable'
+      async mayShow({ tenant, subject: principal, workspace, instance }) {
+        const shown = await host.placeShown(at, { principal, tenant, workspace, instance })
+        if (shown.kind === 'read') return { kind: 'may', place: placeText(shown.value) }
+        return { kind: shown.kind === 'refused' ? 'may-not' : 'unavailable' }
       },
     }),
     changes: () => changes,

@@ -78,19 +78,32 @@ export type OpensTalk = (
   }>,
 ) => Promise<'open' | 'refused' | 'unknown'>
 
+type At = Readonly<{ tenant: TenantId; session: SessionId }>
+/** Whether a call of this session waits for the person to let it run; undefined: that cannot be told now. */
+export type WaitsForPerson = (at: At) => Promise<boolean | undefined>
+
 const titled = (title: string): string =>
   Array.from(foldTitle(title) ?? '')
     .slice(0, TITLE_CHARACTERS)
     .join('')
     .trimEnd()
 
-export function createTalks(work: Pick<WorkPort, 'standing' | 'send'>, opens: OpensTalk): Talks {
+export function createTalks(
+  work: Pick<WorkPort, 'standing' | 'send' | 'stop'>,
+  opens: OpensTalk,
+  waitsForPerson: WaitsForPerson,
+): Talks {
   const at = (tenant: string, session: string) => {
     const legal = tenantCodec.parse(tenant)
     return legal.ok ? { tenant: legal.value, session: session as SessionId } : null
   }
   const stand = (where: Readonly<{ tenant: TenantId; session: SessionId }>) =>
     work.standing(where).catch(() => UNAVAILABLE)
+  const inputsOf = (where: At, requests: readonly string[]): readonly InputId[] =>
+    requests.map(
+      request =>
+        sourceRequestIdentities({ ...where, source: IM_SOURCES[sourceOf(request)], request }).input,
+    )
 
   return {
     async say(tenant, { session, request, text, about }) {
@@ -113,12 +126,27 @@ export function createTalks(work: Pick<WorkPort, 'standing' | 'send'>, opens: Op
       const { pending, handed, deliveredTail = [] } = now.work
       // What came in after the message this call is in waits outside the view of the model, or at the end of it.
       const unread = new Set<InputId>([...pending, ...handed, ...deliveredTail])
-      const inputs = requests.map(
-        request =>
-          sourceRequestIdentities({ ...where, source: IM_SOURCES[sourceOf(request)], request })
-            .input,
-      )
-      return { kind: 'read', value: inputs.some(input => unread.has(input)) }
+      return { kind: 'read', value: inputsOf(where, requests).some(input => unread.has(input)) }
+    },
+
+    async callsOff(tenant, { session, unread }) {
+      const where = at(tenant, session)
+      if (where === null) return 'settled'
+      const now = await stand(where)
+      if (now.kind === 'unavailable') return 'unknown'
+      if (now.kind === 'none' || now.work.run.kind !== 'active') return 'settled'
+      const { run, pending } = now.work
+      // A round that began with these words, or was handed them, has them in front of it.
+      const isBehind =
+        unread === null || inputsOf(where, unread).some(input => pending.includes(input))
+      if (!isBehind) return 'settled'
+      const waits = await waitsForPerson(where).catch(() => undefined)
+      if (waits === undefined) return 'unknown'
+      if (!waits) return 'going'
+      const request = `im/off/${unread?.join(' ') ?? 'void'}`
+      const ending = { ...where, request, run: run.run, urgency: 'graceful' } as const
+      const stopped = await work.stop(ending).catch(() => 'later' as const)
+      return stopped === 'later' ? 'unknown' : 'going'
     },
 
     named(tenant, request) {

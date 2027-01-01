@@ -1,4 +1,4 @@
-import type { Brief, Heard, ImProvider, SendAnswer } from '@omne-harness/im-contract'
+import type { Brief, Heard, ImProvider, SendAnswer, HistoryAnswer } from '@omne-harness/im-contract'
 import {
   createIm,
   type Deps,
@@ -10,6 +10,7 @@ import {
 } from '../src/index.ts'
 import { createMemoryImStore } from '../src/testing-memory.ts'
 
+type HistoryMessage = Extract<HistoryAnswer, { kind: 'read' }>['messages'][number]
 export const LIMITS: ImLimits = {
   gatherMs: 1_500,
   gather: 20,
@@ -40,7 +41,7 @@ export const BRIEF: Brief = {
   whom: { group: 'g' },
   name: '华东',
   says: '问进度就照台账答。问报价，先问我',
-  shows: { workspace: 'w', instance: 'i' },
+  shows: { workspace: 'w', instance: 'i', place: 'there' },
   at: '2027-01-01T00:00:00.000Z',
   version: 1,
 }
@@ -69,6 +70,11 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
   const archived = new Set<string>()
   /** The conversations opened to answer in the name of the person, by what each was asked for with. */
   const rooms = new Map<string, Readonly<{ title: string; shows: Brief['shows'] }>>()
+  /** What each conversation that answers is doing: nothing, thinking, or waiting for the person to let a draft go. */
+  const rounds = new Map<string, 'thinks' | 'waits'>()
+  const calledOff: string[] = []
+  /** What the platform has of the talk that is looked at. */
+  const said: HistoryMessage[] = []
   const opens: ('open' | 'refused' | 'unknown')[] = []
   const told = new Map<string, Owed>()
   const bound = new Set<string>()
@@ -169,7 +175,10 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
           : { kind: 'found', id: found.id, place: found.place, topic: found.topic },
       )
     },
-    history: () => Promise.resolve({ kind: 'read', messages: [], more: null }),
+    history: () =>
+      flags.noHistory
+        ? Promise.resolve({ kind: 'unavailable', reason: 'not now' })
+        : Promise.resolve({ kind: 'read', messages: said, more: null }),
     people({ find }) {
       if (flags.isOut) return Promise.resolve({ kind: 'unavailable', reason: 'not there' })
       const id = 'id' in find ? find.id : ''
@@ -229,6 +238,16 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
           const answer = opens.shift() ?? 'open'
           if (answer !== 'refused') rooms.set(`room/${request}`, { title, shows })
           return answer
+        }),
+        callsOff: step(async (_tenant, { session, unread: requests }) => {
+          const round = rounds.get(session)
+          if (flags.talksAway) return 'unknown'
+          if (round === undefined) return 'settled'
+          if (requests !== null && !requests.some(request => unread.has(request))) return 'settled'
+          if (round === 'thinks') return 'going'
+          calledOff.push(session)
+          rounds.delete(session)
+          return 'going'
         }),
         stands: (_tenant, session) =>
           Promise.resolve({ kind: 'read', value: archived.has(session) ? 'archived' : 'open' }),
@@ -299,6 +318,9 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
     bound,
     archived,
     rooms,
+    rounds,
+    calledOff,
+    said,
     opens,
     inbox,
     hooks,

@@ -16,15 +16,27 @@ function session() {
     stands: 'running' as 'running' | 'archived',
     kind: 'work' as 'work' | 'none' | 'unavailable',
     answer: 'arrived' as 'arrived' | 'refused' | 'later',
+    waits: true as boolean | undefined,
+    stops: 'asked' as 'asked' | 'stopped' | 'later',
+    run: { kind: 'dormant' } as Readonly<{ kind: string; run?: string }>,
     work: { pending: [] as string[], handed: [] as string[], deliveredTail: [] as string[] },
   }
   const opened: Parameters<OpensTalk>[0][] = []
   const sent: { request: Sent; made: ReturnType<Sent['input']> }[] = []
-  const work: Pick<WorkPort, 'standing' | 'send'> = {
+  const ended: Parameters<WorkPort['stop']>[0][] = []
+  const work: Pick<WorkPort, 'standing' | 'send' | 'stop'> = {
+    stop(asked) {
+      ended.push(asked)
+      return Promise.resolve(state.stops)
+    },
     standing: () =>
       Promise.resolve(
         state.kind === 'work'
-          ? { kind: 'work', stands: state.stands, work: state.work as unknown as WorkSnapshot }
+          ? {
+              kind: 'work',
+              stands: state.stands,
+              work: { ...state.work, run: state.run } as unknown as WorkSnapshot,
+            }
           : { kind: state.kind },
       ),
     send(request) {
@@ -38,7 +50,13 @@ function session() {
     opened.push(asked)
     return Promise.resolve('open')
   }
-  return { state, sent, opened, talks: createTalks(work, opens) }
+  return {
+    state,
+    sent,
+    ended,
+    opened,
+    talks: createTalks(work, opens, () => Promise.resolve(state.waits)),
+  }
 }
 const word = {
   session: 's',
@@ -133,12 +151,67 @@ describe('the conversation that answers in the name of the person', () => {
     const asked = {
       request: 'r',
       title: '长'.repeat(300),
-      shows: { workspace: 'w', instance: 'i' },
+      shows: { workspace: 'w', instance: 'i', place: 'there' },
     }
     await talks.open(TENANT, asked)
     expect([...(opened[0]?.title ?? '')]).toHaveLength(80)
     expect(opened[0]?.shows).toEqual(asked.shows)
     expect(await talks.open('nobody', asked)).toBe('refused')
     expect(() => talks.named('nobody', 'r')).toThrow('for a tenant')
+  })
+})
+
+describe('a round that is called off', () => {
+  const legal = tenantCodec.parse(TENANT)
+  if (!legal.ok) throw new Error('illegal test tenant')
+  const input = async (request: string) => {
+    const { sourceRequestIdentities } = await import('@omne-harness/session-contract')
+    const asked = {
+      tenant: legal.value,
+      session: 's' as never,
+      source: IM_SOURCES.message,
+      request,
+    }
+    return sourceRequestIdentities(asked).input
+  }
+  const going = async (more: object = {}) => {
+    const made = session()
+    made.state.run = { kind: 'active', run: 'run-1' }
+    made.state.work.pending = [await input(word.request)]
+    Object.assign(made.state, more)
+    return made
+  }
+  const off = (
+    talks: ReturnType<typeof createTalks>,
+    unread: readonly string[] | null = [word.request],
+  ) => talks.callsOff(TENANT, { session: 's', unread })
+
+  it('is the one that waits for the person without having read the words, and that very one', async () => {
+    const { talks, ended } = await going()
+    expect(await off(talks)).toBe('going')
+    expect(await off(talks)).toBe('going')
+    expect(ended.map(({ run }) => run)).toEqual(['run-1', 'run-1'])
+    expect(ended[0]?.request).toBe(ended[1]?.request)
+  })
+
+  it('is none that has them in front of it, or that began with them', async () => {
+    const { talks, state, ended } = await going()
+    state.work.pending = []
+    state.work.handed = [await input(word.request)]
+    expect(await off(talks)).toBe('settled')
+    expect(await off(talks, null)).toBe('going')
+    expect(ended).toHaveLength(1)
+  })
+
+  it.each([
+    ['going', { waits: false }],
+    ['unknown', { waits: undefined }],
+    ['unknown', { stops: 'later' }],
+    ['unknown', { kind: 'unavailable' }],
+    ['settled', { kind: 'none' }],
+    ['settled', { run: { kind: 'terminal' } }],
+  ])('is %s where %o', async (answer, more) => {
+    const { talks } = await going(more)
+    expect(await off(talks)).toBe(answer)
   })
 })

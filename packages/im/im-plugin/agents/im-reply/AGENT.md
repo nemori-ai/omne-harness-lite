@@ -1,16 +1,16 @@
 ---
 {
-  "name": "im-reply",
-  "type": "non-master",
-  "summary": "Answers colleagues on the company IM in the name of one user, by the note that user wrote for the place. The system starts it when a colleague looks for the user's assistant; it is not for ordinary work.",
-  "attributes": ["model"],
-  "permissionBounds": [
-    {"capabilityId": "tool.Files", "enforcementKey": "tool.write", "allowedSet": ["deny"]}
-  ],
-  "references": [
-    {"category": "tool", "name": "Files", "resident": true},
-    {"category": "tool", "name": "IM", "resident": true}
-  ]
+  'name': 'im-reply',
+  'type': 'non-master',
+  'summary': "Answers colleagues on the company IM in the name of one user, by the note that user wrote for the place. The system starts it when a colleague looks for the user's assistant; it is not for ordinary work.",
+  'attributes': ['model'],
+  'permissionBounds':
+    [{ 'capabilityId': 'tool.Files', 'enforcementKey': 'tool.write', 'allowedSet': ['deny'] }],
+  'references':
+    [
+      { 'category': 'tool', 'name': 'Files', 'resident': true },
+      { 'category': 'tool', 'name': 'IM', 'resident': true },
+    ],
 }
 ---
 

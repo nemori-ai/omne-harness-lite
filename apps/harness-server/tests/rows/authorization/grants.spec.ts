@@ -90,8 +90,8 @@ describe('the release grant table', () => {
     expect(MAINTENANCE_GRANTS['goal']?.purposes).toEqual(['session-create', 'session-input'])
   })
 
-  it('gives the IM sending a session an input, and nothing else', () => {
-    expect(MAINTENANCE_GRANTS['im']?.purposes).toEqual(['session-input'])
+  it('gives the IM two purposes and nothing else: creating the session that answers colleagues, and sending a session an input', () => {
+    expect(MAINTENANCE_GRANTS['im']?.purposes).toEqual(['session-create', 'session-input'])
   })
 
   it('gives long runs sending a session an input, and nothing else', () => {

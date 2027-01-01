@@ -9,6 +9,7 @@ import {
   type AccountMaking,
   type ImEntry,
   type ImFace,
+  type ShowingPlace,
 } from '@omne-harness/im-access'
 import type {
   Brief,
@@ -68,7 +69,7 @@ export const BRIEF: Brief = {
   whom: { group: 'C1' },
   name: 'huadong',
   says: '问进度照台账答',
-  shows: { workspace: 'wsp_1', instance: 'wsi_1' },
+  shows: { workspace: 'wsp_1', instance: 'wsi_1', place: 'there' },
   at: AT,
   version: 2,
 }
@@ -109,7 +110,7 @@ export function world() {
     briefs: { kind: 'read', value: [BRIEF] } as Awaited<ReturnType<ImBriefs['list']>>,
     put: { kind: 'put', brief: BRIEF } as Awaited<ReturnType<ImBriefs['put']>>,
     removed: { kind: 'removed' } as Awaited<ReturnType<ImBriefs['remove']>>,
-    mayShow: 'yes' as 'yes' | 'no' | 'unavailable',
+    mayShow: { kind: 'may', place: 'there' } as Awaited<ReturnType<ShowingPlace['mayShow']>>,
     found: {
       kind: 'done',
       value: { kind: 'read', people: [], groups: [] },
@@ -161,7 +162,7 @@ export function world() {
     making: { make: given => answers('make', [given], script.made) },
     showing: {
       async mayShow(given) {
-        asked.push(['may show', given.subject, given.shows])
+        asked.push(['may show', given.subject, given.workspace, given.instance])
         return script.mayShow
       },
     },

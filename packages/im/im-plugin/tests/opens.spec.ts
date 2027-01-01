@@ -10,7 +10,11 @@ const AGENT = {
   },
 } as never
 const PLACE = { workspace: 'wsp', workspaceAttachment: { instance: 'i', basis: 'b' } } as never
-const SHOWS = { workspace: 'wsp_1', instance: 'i' }
+const SHOWS = {
+  workspace: 'w',
+  instance: 'i',
+  place: '{"workspace":null,"workspaceAttachment":null,"emptied":true}',
+}
 
 describe('the conversation colleagues are answered from', () => {
   it('asks before it speaks though the deployment skips that, is attended so that it can, and is sealed', () => {
@@ -44,10 +48,8 @@ function opening(more: Record<string, unknown> = {}) {
   const warned: string[] = []
   const state = {
     agent: AGENT as unknown,
-    place: { kind: 'read', value: PLACE } as unknown,
     made: { ok: null } as Made,
     isUp: true,
-    acting: 'for the tenant' as unknown,
     ...more,
   }
   const create = async (input: Record<string, unknown>) => {
@@ -62,15 +64,19 @@ function opening(more: Record<string, unknown> = {}) {
     system: () => 'the IM',
     agentNow: async () => state.agent as never,
     initialization: () => 'registered' as never,
-    actingFor: () => state.acting,
-    placeShown: async (_ctx, { principal }) =>
-      principal === 'for the tenant' ? (state.place as never) : { kind: 'refused' },
   })
   const asked = { tenant: 't', session: 's', operation: 'o', title: 'x', shows: SHOWS } as never
   return { created, warned, asked, opens }
 }
 
 describe('opening it', () => {
+  it('is refused where what is shown does not say where it is', async () => {
+    const { asked, opens, created } = opening()
+    const shows = { ...SHOWS, place: 'nowhere' }
+    expect(await opens({ ...(asked as object), shows } as never)).toBe('refused')
+    expect(created).toEqual([])
+  })
+
   it('is done by the IM itself, with the scope it is born with; one that is there already is the same', async () => {
     const { created, asked, opens } = opening()
     expect(await opens(asked)).toBe('open')
@@ -79,25 +85,22 @@ describe('opening it', () => {
         principal: 'the IM',
         session: 's',
         operation: 'o',
-        creation: { sealed: true, initialization: 'registered' },
+        creation: { sealed: true, emptied: true, initialization: 'registered' },
       },
     ])
     const again = opening({ made: { failure: { kind: 'conflict' } } })
     expect(await again.opens(again.asked)).toBe('open')
   })
 
-  it('shows nothing where nothing is shown, and asks nobody about it', async () => {
-    const { created, asked, opens } = opening({ place: { kind: 'unavailable' } })
+  it('shows nothing where nothing is shown', async () => {
+    const { created, asked, opens } = opening()
     expect(await opens({ ...(asked as object), shows: null } as never)).toBe('open')
     expect(created).toMatchObject([{ creation: { workspace: null, sealed: true } }])
   })
 
   it.each([
-    ['refused', { place: { kind: 'refused' } }],
-    ['unknown', { place: { kind: 'unavailable' } }],
     ['unknown', { agent: undefined }],
     ['unknown', { isUp: false }],
-    ['unknown', { acting: undefined }],
     ['unknown', { made: { failure: { kind: 'commit-unknown' } } }],
     ['refused', { made: { failure: { kind: 'invalid' } } }],
     ['refused', { made: { failure: { kind: 'denied' } } }],

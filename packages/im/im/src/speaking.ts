@@ -13,9 +13,9 @@ import {
 import type { Used, UsedAccounts } from './accounts.ts'
 import { done, refused, UNAVAILABLE } from './answers.ts'
 import type { Deps } from './deps.ts'
+import { batchRequests } from './drafts.ts'
 import { briefReader } from './briefs.ts'
 import type { Hearing } from './hearing.ts'
-import { requestOf } from './giving.ts'
 import { createFinding, exchangeIn, type Named } from './finding.ts'
 import type { Draft, ImSending, Placing } from './sending.ts'
 import { opened } from './taking-down.ts'
@@ -115,11 +115,8 @@ export function createSpeaking(
     session: string,
     exchange: Exchange,
   ): Promise<boolean | null> {
-    const { batch, id } = exchange
-    if (batch === null) return false
-    const requests = (['message', 'notice'] as const).map(about =>
-      requestOf(id, batch.from, batch.to, about),
-    )
+    const requests = batchRequests(exchange)
+    if (requests.length === 0) return false
     const read = await talks.unread(tenant, session, requests).catch(() => UNAVAILABLE)
     return read.kind === 'read' ? read.value : null
   }

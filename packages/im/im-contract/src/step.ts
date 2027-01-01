@@ -79,10 +79,14 @@ function handBack(
   return { kind: 'to', next, along: { ...NOTHING, word: hasWaiting(now) ? 'give' : 'drop' } }
 }
 
+/** Nothing written so far may go: what the conversation of `im` is at is called off. A conversation of the person is theirs. */
+const voided = (next: Exchange): Exchange =>
+  next.home?.kind === 'reply' && next.home.session !== null ? { ...next, draft: 'void' } : next
+
 function stop(now: Exchange, why: StopReason): Step {
   if (now.state === 'stopped') return stays()
   const tells = isOwed(now) ? 'left-unanswered' : null
-  const next = { ...now, state: 'stopped' as const, why, noted: false }
+  const next = voided({ ...now, state: 'stopped', why, noted: false })
   return { kind: 'to', next, along: { void: true, word: 'drop', tells } }
 }
 
@@ -99,7 +103,7 @@ function start(now: Exchange, session: string): Step {
 
 function takeOver(now: Exchange): Step {
   if (now.state === 'taken') return stays()
-  const next = { ...now, state: 'taken' as const, why: null, noted: hasWaiting(now) }
+  const next = voided({ ...now, state: 'taken', why: null, noted: hasWaiting(now) })
   return { kind: 'to', next, along: { void: true, word: 'keep', tells: null } }
 }
 

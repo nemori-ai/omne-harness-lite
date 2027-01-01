@@ -2,8 +2,8 @@ import { placeKey, type Exchange } from './exchange.ts'
 import type { Target } from './services.ts'
 
 export const BRIEF_CHARS = 2_000
-/** The one workspace colleagues may be answered from. */
-export type BriefShows = Readonly<{ workspace: string; instance: string }>
+/** The one workspace colleagues may be answered from. `place`: as its owner let the person open it when they wrote this down, kept as it was given; whether it can be worked in is asked again at every step there. */
+export type BriefShows = Readonly<{ workspace: string; instance: string; place: string }>
 /** What the person wrote down for a group or a colleague: how whoever looks for the assistant there is answered. Whether it may answer by itself is a permission, and is not kept here. */
 export type Brief = Readonly<{
   id: string

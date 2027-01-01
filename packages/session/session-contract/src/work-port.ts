@@ -41,7 +41,10 @@ export interface WorkPort {
       Readonly<{ about?: string; input(id: InputId, opening: string | null): Ordinary }>,
   ): Promise<WorkSent>
   fate(request: WorkRequest): Promise<WorkFate>
-  stop(at: WorkAt & Readonly<{ request: string; urgency: 'graceful' | 'force' }>): Promise<WorkStop>
+  /** `run`: this very one; where another goes on by now, nothing is stopped. */
+  stop(
+    at: WorkAt & Readonly<{ request: string; urgency: 'graceful' | 'force'; run?: RunId }>,
+  ): Promise<WorkStop>
 }
 
 export type WorkRead = WorkSnapshot | 'none' | 'unavailable'
@@ -114,11 +117,12 @@ export function createWorkPort(ports: WorkPorts): WorkPort {
       if (failure.kind === 'denied') return ABSENT
       return unread('diagnostic' in failure ? failure.diagnostic : failure.kind)
     },
-    async stop({ request, urgency, tenant, session }) {
+    async stop({ request, urgency, tenant, session, run: named }) {
       const work = await read({ tenant, session })
       if (work === 'none') return 'stopped'
       if (work === 'unavailable') return 'later'
       const run = goingRun(work)
+      if (named !== undefined && run !== named) return 'stopped'
       if (run === null)
         return standsOf(work) === 'waiting' || callsInBackground(work) ? 'later' : 'stopped'
       const operation = deriveSessionOperation({ kind: 'work-stop', session, run, request })

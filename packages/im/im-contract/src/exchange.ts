@@ -22,6 +22,8 @@ export type Exchange = Readonly<{
   /** The number of the last word there was when the assistant last spoke, or was told that nothing is owed. */
   answered: number
   handing: number | null
+  /** What is still to be called off in the conversation that answers. `stale`: a draft written before the words it was given last. `void`: whatever it is at. */
+  draft?: 'stale' | 'void'
   /** Words came while the person talked themselves, and wait for the hand-back. */
   noted: boolean
   outsiders: boolean
