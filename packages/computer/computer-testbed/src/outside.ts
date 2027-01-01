@@ -47,7 +47,8 @@ export type Exposure = Readonly<{
 
 /** Looks on from outside until `ends`, or until the person is back: then `whenBack` is told at once. */
 export function lookOn(whenBack: () => unknown, { typist = false } = {}) {
-  const looks = spawn(OUTSIDE, typist ? ['typist'] : [], { stdio: ['ignore', 'pipe', 'inherit'] })
+  const how = ['beside', ...(typist ? ['typist'] : [])]
+  const looks = spawn(OUTSIDE, how, { stdio: ['ignore', 'pipe', 'inherit'] })
   let told = ''
   let isBack = false
   let isReady = (): void => undefined
