@@ -148,7 +148,6 @@ function startingModes(now: Modes): ReadonlyMap<string, Modes> {
   return found
 }
 
-/** The modes a session was created in: its log keeps only their digest, and the deployment may start sessions in others by now. */
 export function adoptedModes(
   entry: Pick<DefinitionMappingEntry, 'name' | 'modes'>,
   adoption: Adoption,

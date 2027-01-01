@@ -25,6 +25,7 @@ export function defaultModesOf(
   return input => {
     const entry = mappings.modesFor(input.definition.name)
     const { source } = input
+    // The log of a session keeps only the digest of the modes it was created in; the deployment may start others by now.
     const modes = adoptedModes(entry, source)
     return Promise.resolve(
       modes === undefined
