@@ -1,4 +1,5 @@
 import {
+  draftsOnly,
   stepOf,
   type Exchange,
   type ExchangeEvent,
@@ -9,8 +10,11 @@ import {
   type ReadBack,
 } from '@omne-harness/im-contract'
 import type { UsedAccounts } from './accounts.ts'
+import { briefReader } from './briefs.ts'
 import { done, refused, UNAVAILABLE } from './answers.ts'
 import type { Deps } from './deps.ts'
+import { unseenBy } from './drafts.ts'
+import type { Hearing } from './hearing.ts'
 import type { Register } from './register.ts'
 import { exchangeIn } from './finding.ts'
 import { createSpeaking } from './speaking.ts'
@@ -30,8 +34,11 @@ export function createExchanges(
   register: Register,
   accounts: UsedAccounts,
   sending: ImSending,
+  hearing: Pick<Hearing, 'stops'>,
 ): ImExchanges {
-  const { store, clock, talks, briefs } = deps
+  const { store, clock, talks } = deps
+  const briefOf = briefReader(store)
+  const unseenIn = unseenBy(talks)
 
   /** What a person or the agent does to an exchange, by the one table. */
   async function moves(
@@ -62,10 +69,10 @@ export function createExchanges(
 
   const handBack = (tenant: string, id: string): Promise<ImOutcome<Exchange>> =>
     moves(tenant, id, async now => {
-      const brief = await briefs.covers(tenant, now)
+      const brief = await briefOf(tenant, now)
       if (brief.kind !== 'read') return null
       const gone = await isGone(tenant, now)
-      return gone === null ? null : { kind: 'hand-back', brief: brief.value, gone }
+      return gone === null ? null : { kind: 'hand-back', brief: brief.value !== null, gone }
     })
 
   /** Whether what an exchange was stopped for is no more. */
@@ -74,7 +81,8 @@ export function createExchanges(
     { why, home, place, account }: Exchange,
   ): Promise<boolean | null> {
     if (why === 'archived') {
-      if (home?.session == null) return true
+      // What answers in the name of the person goes on in a new conversation.
+      if (home?.session == null || home.kind === 'reply') return true
       const stands = await talks.stands(tenant, home.session).catch(() => UNAVAILABLE)
       return stands.kind === 'read' ? stands.value === 'open' : null
     }
@@ -86,20 +94,36 @@ export function createExchanges(
     return people.kind === 'read'
   }
 
+  /** A conversation that answers colleagues sees nobody else: what it could look up, they could ask it for. */
+  async function isFree(tenant: string, by: string | null): Promise<ImOutcome<null>> {
+    if (by === null) return done(null)
+    const opened = await store.opened(tenant, by)
+    if (opened.kind !== 'read') return UNAVAILABLE
+    return opened.value === null ? done(null) : refused({ kind: 'answers-only' })
+  }
+
   return {
-    ...createSpeaking(deps, accounts, sending),
+    ...createSpeaking(deps, accounts, sending, hearing),
     handBack,
     takeOver: (tenant: string, id: string) =>
       moves(tenant, id, async () => ({ kind: 'take-over' })),
     finish: (tenant: string, id: string, by: string) =>
-      moves(tenant, id, async () => ({ kind: 'finish', by })),
+      moves(tenant, id, async now => {
+        // What came in while it made this call is not settled by it.
+        const unread = now.home?.session === by ? await unseenIn(tenant, by, now) : false
+        return unread === null ? null : { kind: 'finish', by, unread }
+      }),
     async read(
       tenant: string,
       id: string,
-      { before, limit }: Readonly<{ before: string | null; limit: number }>,
+      { before, limit, by }: Readonly<{ before: string | null; limit: number; by: string | null }>,
     ): Promise<ImOutcome<ReadBack>> {
       const found = await exchangeIn(store, tenant, id)
       if (found.kind !== 'done') return found
+      if (found.value.home?.session !== by) {
+        const free = await isFree(tenant, by)
+        if (free.kind !== 'done') return free
+      }
       const used = await accounts.of(tenant, found.value.account)
       if (used.kind !== 'done') return used
       const { provider, access } = used.value
@@ -110,7 +134,9 @@ export function createExchanges(
           : await provider.history({ ...access, place, topic, before, limit })
       return done({ exchange: found.value, history })
     },
-    async people(tenant: string, find: PeopleFind): Promise<ImOutcome<Found>> {
+    async people(tenant: string, find: PeopleFind, by: string | null): Promise<ImOutcome<Found>> {
+      const free = await isFree(tenant, by)
+      if (free.kind !== 'done') return free
       const used = await accounts.of(tenant, null)
       if (used.kind !== 'done') return used
       const { provider, access } = used.value
@@ -133,5 +159,16 @@ export function createExchanges(
       })
     },
     sessions: (tenant: string, home: 'reply' | 'work') => store.sessions(tenant, home),
+    answering: (tenant: string) => store.answering(tenant),
+    async draftsOnly(tenant: string) {
+      const read = await store.answered(tenant)
+      if (read.kind !== 'read') return read
+      const barred = read.value.flatMap(each => {
+        const why = draftsOnly(each)
+        const session = each.home?.session ?? null
+        return why === null || session === null ? [] : [{ session, why }]
+      })
+      return { kind: 'read', value: barred }
+    },
   }
 }

@@ -341,7 +341,7 @@ describe('the working directory of a session that selected a DRB', () => {
       },
     ])
       expect(schema.safeParse(bad).success, JSON.stringify(bad)).toBe(false)
-    expect(SESSION_WORKING_DIRECTORY.revision).toBe('5')
+    expect(SESSION_WORKING_DIRECTORY.revision).toBe('6')
   })
 
   it('reads what revision 4 wrote of a DRB: the directories that answered then, the first the main one', () => {

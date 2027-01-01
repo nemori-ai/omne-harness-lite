@@ -1,6 +1,6 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 import { assetPublishingKey } from '@omne-harness/assets-cordis-contract'
-import type { ImAccounts, ImExchanges } from '@omne-harness/im-contract'
+import type { ImAccounts, ImBriefs, ImExchanges } from '@omne-harness/im-contract'
 import { readImAccount } from '@omne-harness/im-cordis-contract'
 import { ImExchangesService } from '@omne-harness/im-cordis-contract/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
@@ -31,11 +31,13 @@ async function making() {
   const root = new Context()
   class Im extends ImExchangesService {
     readonly exchanges = {} as ImExchanges
+    readonly briefs = {} as ImBriefs
     readonly accounts: ImAccounts = {
       list: async () => (held === null ? { kind: 'unavailable' } : { kind: 'read', value: held }),
       platforms: () => [
         {
           platform: 'slack',
+          hearsUnaddressed: true,
           form: {
             title: 'Slack',
             keys: [{ item: 'botToken', title: 'Bot', hint: 'xoxb-' }],

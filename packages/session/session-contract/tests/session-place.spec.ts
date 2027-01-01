@@ -59,6 +59,20 @@ describe('the place a new session takes from another', () => {
     },
   )
 
+  it.each(PLACES)(
+    'is sealed when that session was made sealed, wherever it went since: %o',
+    place => {
+      const sealed = { ...place, sealed: true } as const
+      expect(placeOf(sessionAt(sealed))).toEqual(sealed)
+      for (const before of PLACES)
+        expect(placeOf(sessionAt({ ...before, sealed: true }, place))).toEqual(sealed)
+      expect(placeOf(sessionAt(place))).not.toHaveProperty('sealed')
+      expect(parsePlace(placeText(sealed))).toEqual(sealed)
+      expect(samePlace(sealed, place)).toBe(false)
+      expect(samePlace(sealed, { ...sealed })).toBe(true)
+    },
+  )
+
   it('has no text while its workspace is not a minted one', () => {
     const forged = { ...at(shop, 'i1'), workspace: { text: 'forged' } } as never
     expect(() => placeText(forged)).toThrow('was not minted')

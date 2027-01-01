@@ -2,7 +2,7 @@ import { Service, type Context } from '@deepseek-ai/cordis'
 import { declare, list, type Registry } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { scopeOfLayer } from '@omne-harness/assets'
-import type { ImAccounts, ImExchanges, ImProvider } from '@omne-harness/im-contract'
+import type { ImAccounts, ImBriefs, ImExchanges, ImProvider } from '@omne-harness/im-contract'
 import { IM_PROVIDERS_POINT, imProvidersContract } from './points.ts'
 
 /** @owner packages/im/im-cordis-contract */
@@ -13,6 +13,7 @@ export abstract class ImExchangesService extends Service {
   }
   abstract readonly exchanges: ImExchanges
   abstract readonly accounts: ImAccounts
+  abstract readonly briefs: ImBriefs
 }
 export const imExchangesKey = ImExchangesService.provide
 

@@ -1351,6 +1351,12 @@ system
           identity-ui#1  [effective]
         im.account
           im-ui#1  [effective]
+        im.brief
+          im-ui#1  [effective]
+        im.brief-form
+          im-ui#1  [effective]
+        im.briefs
+          im-ui#1  [effective]
         im.exchange
           im-ui#1  [effective]
         im.exchanges

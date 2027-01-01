@@ -36,7 +36,9 @@ export function createShelf(deps: ShelfDeps, tenant: string, on: DeskOn) {
   const { account, options, keys } = on.use
   const access = { account, options, keys, signal }
 
-  async function keeps(card: ShownCard): Promise<ShownCard> {
+  /** The words are kept no longer than the card can still be answered there. */
+  async function keeps(given: ShownCard): Promise<ShownCard> {
+    const card = given.state === 'ended' ? { ...given, text: '' } : given
     const answer = await store.write(tenant, { card })
     if (answer.kind !== 'committed') throw new Unread()
     return card
@@ -44,7 +46,6 @@ export function createShelf(deps: ShelfDeps, tenant: string, on: DeskOn) {
   const find = (by: Parameters<ImStore['card']>[2]) => store.card(tenant, account, by)
   const all = (ofThese: readonly string[]) => store.cards(tenant, account, ofThese)
 
-  /** `pressed`: the message somebody just answered on, so it is there whatever is known of it. */
   async function ends(given: ShownCard, end: CardEnd | 'let-go', pressed?: string): Promise<void> {
     const shown = read(await find({ mark: given.mark })) ?? given
     const message = pressed ?? shown.message

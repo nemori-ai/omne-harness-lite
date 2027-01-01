@@ -7,7 +7,9 @@
 ## 入口 `.` · `index.d.ts`
 
 - `ImAccountView` · `im-protocol.d.ts`
+- `ImBriefView` · `im-protocol.d.ts`
 - `ImExchangeView` · `im-protocol.d.ts`
+- `ImFoundView` · `im-protocol.d.ts`
 - `ImMessageView` · `im-protocol.d.ts`
 - `ImPlatformView` · `im-protocol.d.ts`
 - `imProtocol` · `im-protocol.d.ts`
@@ -185,6 +187,13 @@ declare const platform: {
                 };
             };
         };
+        readonly deaf: {
+            readonly rule: {
+                readonly kind: 'boolean';
+            };
+            readonly optional: true;
+            readonly since: 3;
+        };
     };
 };
 declare const exchange: {
@@ -262,6 +271,20 @@ declare const exchange: {
                 ];
             };
         };
+        readonly unopened: {
+            readonly rule: {
+                readonly kind: 'boolean';
+            };
+            readonly optional: true;
+            readonly since: 3;
+        };
+        readonly late: {
+            readonly rule: {
+                readonly kind: 'boolean';
+            };
+            readonly optional: true;
+            readonly since: 3;
+        };
         readonly waiting: {
             rule: {
                 readonly kind: 'boolean';
@@ -304,6 +327,123 @@ declare const message: {
         };
     };
 };
+declare const brief: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly account: {
+            readonly rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly kind: {
+            readonly rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "group",
+                    "private"
+                ];
+            };
+        };
+        readonly whom: {
+            readonly rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly name: {
+            readonly rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly says: {
+            readonly rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly workspace: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly instance: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly id: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly target: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly version: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+    };
+};
+declare const found: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly kind: {
+            rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "group",
+                    "private"
+                ];
+            };
+        };
+        readonly id: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly name: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly title: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'string';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly outside: {
+            rule: {
+                readonly kind: 'boolean';
+            };
+        };
+    };
+};
 export declare const imProtocol: {
     readonly operations: {
         readonly 'read-accounts': {
@@ -322,6 +462,7 @@ export declare const imProtocol: {
                         readonly state: "away" | "collides" | "fault" | "linked" | "linking" | null;
                     }[];
                     readonly platforms: readonly {
+                        readonly deaf?: boolean;
                         readonly keys: readonly {
                             readonly hint: string;
                             readonly item: string;
@@ -374,9 +515,11 @@ export declare const imProtocol: {
                         readonly answers: "assistant" | "conversation";
                         readonly id: string;
                         readonly lastAt: string;
+                        readonly late?: boolean;
                         readonly place: "group" | "private";
                         readonly session: string | null;
                         readonly state: "over" | "stopped" | "taken" | "talking";
+                        readonly unopened?: boolean;
                         readonly waiting: boolean;
                         readonly why: "archived" | "asked" | "no-brief" | "removed" | "too-many" | null;
                         readonly with: string;
@@ -427,9 +570,11 @@ export declare const imProtocol: {
                         readonly answers: "assistant" | "conversation";
                         readonly id: string;
                         readonly lastAt: string;
+                        readonly late?: boolean;
                         readonly place: "group" | "private";
                         readonly session: string | null;
                         readonly state: "over" | "stopped" | "taken" | "talking";
+                        readonly unopened?: boolean;
                         readonly waiting: boolean;
                         readonly why: "archived" | "asked" | "no-brief" | "removed" | "too-many" | null;
                         readonly with: string;
@@ -459,9 +604,11 @@ export declare const imProtocol: {
                         readonly answers: "assistant" | "conversation";
                         readonly id: string;
                         readonly lastAt: string;
+                        readonly late?: boolean;
                         readonly place: "group" | "private";
                         readonly session: string | null;
                         readonly state: "over" | "stopped" | "taken" | "talking";
+                        readonly unopened?: boolean;
                         readonly waiting: boolean;
                         readonly why: "archived" | "asked" | "no-brief" | "removed" | "too-many" | null;
                         readonly with: string;
@@ -484,6 +631,123 @@ export declare const imProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
+        readonly 'read-briefs': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly briefs: readonly {
+                        readonly account: string;
+                        readonly id: string;
+                        readonly instance: string | null;
+                        readonly kind: "group" | "private";
+                        readonly name: string;
+                        readonly says: string;
+                        readonly target: string;
+                        readonly version: string;
+                        readonly whom: string;
+                        readonly workspace: string | null;
+                    }[];
+                    readonly model: string | null;
+                    readonly most: number;
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: "login";
+            readonly effect: "read";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly since: 3;
+        };
+        readonly 'write-brief': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly brief: {
+                        readonly account: string;
+                        readonly id: string;
+                        readonly instance: string | null;
+                        readonly kind: "group" | "private";
+                        readonly name: string;
+                        readonly says: string;
+                        readonly target: string;
+                        readonly version: string;
+                        readonly whom: string;
+                        readonly workspace: string | null;
+                    };
+                }>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "changed" | "empty" | "no-account" | "no-workspace" | "too-long";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: "login";
+            readonly effect: "commit";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly account: string;
+                readonly instance: string | null;
+                readonly kind: "group" | "private";
+                readonly name: string;
+                readonly says: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly version: string | null;
+                readonly whom: string;
+                readonly workspace: string | null;
+            }>;
+            readonly byPerson: true;
+            readonly since: 3;
+        };
+        readonly 'remove-brief': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "changed";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: "login";
+            readonly effect: "commit";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly id: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly version: string;
+            }>;
+            readonly byPerson: true;
+            readonly since: 3;
+        };
+        readonly 'find-whom': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly found: readonly {
+                        readonly id: string;
+                        readonly kind: "group" | "private";
+                        readonly name: string;
+                        readonly outside: boolean;
+                        readonly title: string | null;
+                    }[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: "login";
+            readonly effect: "read";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly name: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly since: 3;
+        };
     };
     readonly name: "im";
     readonly major: 1;
@@ -505,11 +769,13 @@ export type ImAccountView = RuleValue<typeof account>;
 export type ImPlatformView = RuleValue<typeof platform>;
 export type ImExchangeView = RuleValue<typeof exchange>;
 export type ImMessageView = RuleValue<typeof message>;
+export type ImBriefView = RuleValue<typeof brief>;
+export type ImFoundView = RuleValue<typeof found>;
 export {};
 ```
 
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { imProtocol, type ImAccountView, type ImExchangeView, type ImMessageView, type ImPlatformView, } from './im-protocol.ts';
+export { imProtocol, type ImAccountView, type ImBriefView, type ImExchangeView, type ImFoundView, type ImMessageView, type ImPlatformView, } from './im-protocol.ts';
 ```

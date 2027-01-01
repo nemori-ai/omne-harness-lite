@@ -1,8 +1,9 @@
-import type { Exchange } from '@omne-harness/im-contract'
+import type { Brief, Exchange } from '@omne-harness/im-contract'
 import type {
   AccountNote,
   GoingOn,
   Heeded,
+  Opened,
   Owed,
   Owing,
   PageMark,
@@ -145,6 +146,22 @@ export const cardOf = (
         by.message ?? '',
       ])
     : first(port, 'SELECT shown FROM im_card WHERE account = ? AND mark = ?', [account, by.mark])
+
+export const briefOf = (port: SqlPort, id: string): Brief | null =>
+  first(port, 'SELECT brief FROM im_brief WHERE id = ?', [id])
+export const briefsOf = (port: SqlPort): readonly Brief[] =>
+  all(port, 'SELECT brief FROM im_brief ORDER BY id', []).map(([brief]) => parsed<Brief>(brief))
+export const openedOf = (port: SqlPort, session: string): Opened | null =>
+  first(port, 'SELECT opened FROM im_opened WHERE session = ?', [session])
+export const answering = (port: SqlPort): readonly string[] =>
+  texts(all(port, "SELECT session FROM im_opened WHERE state <> 'gone' ORDER BY session", []))
+
+export const answered = (port: SqlPort): readonly Exchange[] =>
+  all(
+    port,
+    "SELECT exchange FROM im_exchange WHERE home = 'reply' AND state <> 'over' ORDER BY id",
+    [],
+  ).map(([row]) => parsed<Exchange>(row))
 
 /** Only what is owed is read, by indexes that hold nothing else. */
 export function owingAt(port: SqlPort, now: string): Owing {

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { createIm, type Deps, type ImStore, type PersonDesk } from '@omne-harness/im'
-import type { ImAccounts, ImExchanges, PlatformView } from '@omne-harness/im-contract'
+import type { ImAccounts, ImBriefs, ImExchanges, PlatformView } from '@omne-harness/im-contract'
 import { createLifetime } from './lifetime.ts'
 import type { Timers } from './link.ts'
 import { imPolicySchema } from './policy.ts'
@@ -19,7 +19,7 @@ export type ImLocalOptions = Readonly<{
   /** Parsed against the policy schema. A missing or invalid value refuses to load. */
   policy: unknown
   sql: ImSqlOptions
-  ports: Pick<Deps, 'talks' | 'providers' | 'briefs' | 'notices' | 'changes' | 'mayLeave'> &
+  ports: Pick<Deps, 'talks' | 'providers' | 'notices' | 'changes' | 'mayLeave'> &
     Readonly<{
       accounts: HeldAccounts
       platforms(tenant: string): readonly PlatformView[]
@@ -33,6 +33,7 @@ export type ImLocalOptions = Readonly<{
 export type ImLocalApplication = Readonly<{
   exchanges: ImExchanges
   accounts: ImAccounts
+  briefs: ImBriefs
   /** This process holds the tenant from now on, until what is given back is called: it alone hears for it. */
   holds(tenant: string): () => Promise<void>
   /** Another process wrote something of this tenant. */
@@ -42,6 +43,7 @@ export type ImLocalApplication = Readonly<{
 }>
 
 const AWAY = { kind: 'unavailable' } as const
+const NOBODY = Promise.resolve({ kind: 'read', value: [] } as const)
 
 export function createImLocalApplication(options: ImLocalOptions): ImLocalApplication {
   const policy = imPolicySchema.parse(options.policy)
@@ -78,8 +80,11 @@ export function createImLocalApplication(options: ImLocalOptions): ImLocalApplic
   const faces: ImExchanges & ImAccounts = {
     ...im.exchanges,
     sessions: (tenant, home) =>
+      accounts.any(tenant) ? im.exchanges.sessions(tenant, home) : NOBODY,
+    answering: tenant => (accounts.any(tenant) ? im.exchanges.answering(tenant) : NOBODY),
+    draftsOnly: tenant =>
       accounts.any(tenant)
-        ? im.exchanges.sessions(tenant, home)
+        ? im.exchanges.draftsOnly(tenant)
         : Promise.resolve({ kind: 'read', value: [] }),
     async list(tenant) {
       if (!accounts.any(tenant)) return { kind: 'read', value: [] }
@@ -97,11 +102,13 @@ export function createImLocalApplication(options: ImLocalOptions): ImLocalApplic
   }
   const { platforms: _, list, ...rest } = faces
   const guarded = lifetime.guarded({ ...rest, list }, AWAY)
+  const briefs = lifetime.guarded(im.briefs, AWAY)
 
   let closing: Promise<void> | undefined
   return {
     exchanges: guarded,
     accounts: { list: guarded.list, platforms },
+    briefs,
     holds(tenant) {
       const mine = holdTenant(deps, tenant)
       held.set(tenant, mine)
