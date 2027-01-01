@@ -13,6 +13,7 @@ import {
   type Scopes,
 } from '@omne-harness/dynamis'
 import { NO_TENANT } from './closed.ts'
+import { askedSafely } from './keys.ts'
 import type { AttachedItem, ItemOf, SlotConflict, SlotName } from './slots.ts'
 
 export const slotPoints = {
@@ -780,6 +781,18 @@ export function viewOf<K extends SlotName>(
   asker: Scope = deployment,
 ): SlotView<K> {
   return VIEW[slot](registry, asker)
+}
+
+/** The views of one shell, in which an action can always be asked whether it may run now: one whose answer throws may not, and what it threw is told once, until it answers again. */
+export function viewsAskedSafely(
+  tell: Parameters<typeof askedSafely>[0],
+): (registry: Registry, slot: SlotName, asker?: Scope) => SlotView {
+  const safe = askedSafely(tell)
+  return (registry, slot, asker) => {
+    if (slot !== 'actions') return viewOf(registry, slot, asker)
+    const read = viewOf(registry, slot, asker)
+    return { ...read, items: read.items.map(safe) }
+  }
 }
 
 /** Two views are one when they hold the same items in the same order and name the same conflicts. */

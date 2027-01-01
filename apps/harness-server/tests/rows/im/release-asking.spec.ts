@@ -8,6 +8,7 @@ import {
   toolResults,
 } from '../../support/release-tree.ts'
 import { answerCard, endedRuns, pendingCard } from '../authorization/release-flow-support.ts'
+import { sessionRef } from '../../support/protocol-clients.ts'
 import { reminders } from '../goal/journey.ts'
 import { reviewing } from '../guardian/reviewing.ts'
 import { agentThat, call, links, person, reaches, startSlack } from './journey.ts'
@@ -138,13 +139,23 @@ describe('sent to ask a colleague', () => {
 
           await slack.say('xiaoli', room, ANSWERS)
           const first = await pendingCard(tree, session, 'the next word')
-          const lastAt = async () => {
-            const read = await me.client['list-exchanges']({ tenant: me.tenant, before: null })
-            return read.outcome === 'succeeded' ? read.body.exchanges[0]?.lastAt : undefined
+          // The run waits at the card, so what comes to the conversation stays pending until it goes on.
+          const pending = async () => {
+            const at = { tenant: me.tenant, session: sessionRef(session) }
+            const read = await tree.clients.session['read-pending']({
+              ...at,
+              after: null,
+              limit: 10,
+            })
+            return read.outcome === 'succeeded'
+              ? read.body.inputs.map(({ source }) => source.name)
+              : [read.outcome]
           }
-          const before = await lastAt()
+          expect(await pending()).toEqual([])
           await slack.say('xiaoli', room, '等等，数又变了')
-          await pollUntil('the new word to be heard', lastAt, now => now !== before)
+          await pollUntil('the new word to come to the conversation', pending, names =>
+            names.includes('im.message'),
+          )
           await answerCard(tree, first, ['--option', 'allow-once'], 'reply-1')
           const second = await pendingCard(tree, session, 'the word after that')
           expect(JSON.stringify(second)).toContain('旧稿二')

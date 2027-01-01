@@ -6,7 +6,7 @@ import type { LoopPointPosition } from './extensions.ts'
 import { summaryProblem } from './judge-definition.ts'
 import { refusalText } from './judgment.ts'
 import { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
-import { loopGraphBrief, loopGraphPlaces } from './loop-authoring.ts'
+import { loopGraphBrief, loopGraphPlaces, RARER_LOOP_NODES } from './loop-authoring.ts'
 import { parseLoopGraph } from './loop-check.ts'
 import { loopCalls, type LoopGraph, type LoopGraphProblem, type LoopRegion } from './loop-graph.ts'
 import { LOOP_NAME, LOOP_NAME_TEXT, OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES } from './loop-name.ts'
@@ -316,31 +316,31 @@ export const loopDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
   trial: '发布之后让一个会话选它来跑一轮，运行记录里按名字写着每一步走到了哪。',
   creation: `一个目录，根下 ${LOOP_FILE} 与 ${LOOP_GRAPH_FILE}：${LOOP_FILE} 的头部写名字、说明与点，${LOOP_GRAPH_FILE} 是环图。`,
   authoring: [
-    `A loop definition is a directory with ${LOOP_FILE} and ${LOOP_GRAPH_FILE}. ${LOOP_FILE}, whole and minimal:`,
+    `${LOOP_FILE}, whole and minimal:`,
     '---',
     'name: careful',
-    'summary: Asks the model, and lets a review point stop a reply before it is given.',
+    'summary: Asks the model; a review point can stop its reply.',
     'points:',
     '  - { name: review, side: before, shape: { type: object, properties: { text: { type: string } } }, allows: [veto] }',
     '---',
     `and ${LOOP_GRAPH_FILE} beside it, the graph:`,
-    '{ "start": "take", "vars": { "reply": null }, "nodes": {',
-    '  "take": { "kind": "take", "exits": { "taken": { "to": "model" } } },',
-    '  "model": { "kind": "model", "exits": {',
-    '    "reply": [ { "when": "size(answer.actions) > 0", "set": { "reply": "answer" }, "to": "act" },',
-    '               { "set": { "reply": "answer" }, "to": "review" } ],',
-    '    "truncated": [ { "when": "size(answer.actions) > 0", "set": { "reply": "answer" }, "to": "act" },',
-    '                   { "to": "model", "back": "budget" } ],',
-    '    "interrupted": { "to": "end" }, "no_reply": { "to": "end" }, "not_taken": { "to": "end" },',
-    '    "rejected": { "to": "model", "back": "budget" }, "lost": { "to": "model", "back": "budget" },',
-    '    "needs_compaction": { "to": "end" }, "blocked": { "to": "end" } } },',
-    '  "act": { "kind": "act", "actions": "reply.actions.map(action, action.id)",',
-    '    "exits": { "done": { "to": "model", "back": "budget" } } },',
-    '  "review": { "kind": "extend", "point": "review", "side": "before", "object": "{\\"text\\": reply.text}",',
-    '    "exits": { "passed": { "to": "end" }, "vetoed": { "to": "model", "back": "budget" } } },',
-    '  "end": { "kind": "finish", "exits": { "vetoed": { "to": "model", "back": "budget" } } } } }',
-    ...loopGraphBrief(LOOP_DEFINITION_CATALOG, 'LoopDefinition'),
-    'Point: {name, side, shape, allows?, rewritable?} (details: help with category LoopDefinition/point). Publish checks all nodes/exits; adopt with /loop <name> or Loops use.',
+    '{ "start":"take","vars":{"reply":null},"nodes":{',
+    '"take":{"kind":"take","exits":{"taken":{"to":"model"}}},',
+    '"model":{"kind":"model","exits":{',
+    ' "reply":[{"when":"size(answer.actions) > 0","set":{"reply":"answer"},"to":"act"},',
+    '  {"set":{"reply":"answer"},"to":"review"}],',
+    ' "truncated":[{"when":"size(answer.actions) > 0","set":{"reply":"answer"},"to":"act"},',
+    '  {"to":"model","back":"budget"}],',
+    ' "interrupted":{"to":"end"},"no_reply":{"to":"end"},"not_taken":{"to":"end"},',
+    ' "rejected":{"to":"model","back":"budget"},"lost":{"to":"model","back":"budget"},',
+    ' "needs_compaction":{"to":"end"},"blocked":{"to":"end"}}},',
+    '"act":{"kind":"act","actions":"reply.actions.map(action, action.id)",',
+    ' "exits":{"done":{"to":"model","back":"budget"}}},',
+    '"review":{"kind":"extend","point":"review","side":"before","object":"{\\"text\\": reply.text}",',
+    ' "exits":{"passed":{"to":"end"},"vetoed":{"to":"model","back":"budget"}}},',
+    '"end":{"kind":"finish","exits":{"vetoed":{"to":"model","back":"budget"}}}}}',
+    ...loopGraphBrief(LOOP_DEFINITION_CATALOG, 'LoopDefinition', RARER_LOOP_NODES),
+    'Point: {name, side, shape, allows?, rewritable?} (details: LoopDefinition/point). Publish checks all nodes/exits; adopt with /loop <name> or Loops use.',
   ].join('\n'),
   places: {
     ...loopGraphPlaces(LOOP_DEFINITION_CATALOG),

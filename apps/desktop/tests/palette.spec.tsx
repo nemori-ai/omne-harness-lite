@@ -102,6 +102,50 @@ describe('the command palette (C15)', () => {
     expect(palette()).toBeNull()
   })
 
+  it('an action that throws when asked whether it can run is one that cannot: grey in the palette, off the table of keys, its key does nothing, and the shell holds one record of it', async () => {
+    let throws = true
+    const broken = defineUiModule({
+      name: 'broken',
+      needs: {},
+      apply(shell) {
+        shell.contribute('actions', {
+          id: 'demo.broken',
+          title: '坏掉的动作',
+          group: '这一轮',
+          kind: 'control',
+          order: 3,
+          keys: [{ chord: 'Mod+.', layer: 'global' }],
+          available: () => {
+            if (throws) throw new Error('no session to ask')
+            return true
+          },
+          run: () => void ran.push('demo.broken'),
+        })
+      },
+    })
+    ran.length = 0
+    const { service } = await setup({ login: 'signed-in', modules: [broken] })
+    const row = () =>
+      screen.getAllByRole('option').find(each => /坏掉的动作/u.test(each.textContent))
+    press('.', 'Period', mod)
+    press('k', 'KeyK', mod)
+    expect(row()?.getAttribute('aria-disabled')).toBe('true')
+    expect(row()?.textContent).toContain('它出了错，此刻不能用')
+    press('k', 'KeyK', mod)
+    press('/', 'Slash', mod)
+    expect(screen.getByText('任何地方')).not.toBeNull()
+    expect(screen.queryByText('坏掉的动作')).toBeNull()
+    press('/', 'Slash', mod)
+    expect(ran).toEqual([])
+    const told = () => service.described().troubles.filter(each => each.point === 'shell.actions')
+    expect(told()).toMatchObject([
+      { id: 'demo.broken', given: 'Error: no session to ask', moment: 'event' },
+    ])
+    throws = false
+    press('.', 'Period', mod)
+    expect(ran).toEqual(['demo.broken'])
+  })
+
   it('the key and the palette run the same action', async () => {
     ran.length = 0
     await setup({ login: 'signed-in', modules: [acting] })

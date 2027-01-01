@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AskId, Hand, LongRunOutcome, Recording } from '@omne-harness/long-run-contract'
 import { createLongRuns, type LongRunRegistry } from '@omne-harness/long-run'
 import { createWorld, LINE, TENANT, type World } from '@omne-harness/long-run/testing'
@@ -119,6 +119,17 @@ describe('an operation', () => {
     expect(await record({ aside: 'x' }, 'same')).toMatchObject({ kind: 'done', recalled: true })
     world.store.failNext('rolled-back')
     expect(await meet('R1', [], null)).toEqual({ kind: 'basis-unavailable' })
+  })
+
+  it('whose write the store refused says why, and that the same again would be refused', async () => {
+    await open('一')
+    const write = vi.spyOn(world.store, 'write')
+    const said = 'command_limit: 9 > 8'
+    write.mockResolvedValueOnce({ kind: 'rolled-back', said, lasting: true })
+    expect(await meet('R1', [], null)).toEqual({ kind: 'basis-unavailable', said, lasting: true })
+    write.mockResolvedValueOnce({ kind: 'rolled-back', said: 'queue_full', lasting: false })
+    expect(await meet('R1', [], null)).toEqual({ kind: 'basis-unavailable', said: 'queue_full' })
+    write.mockRestore()
   })
 
   it('decides on what was said up to now, and leaves what came after without an outcome', async () => {

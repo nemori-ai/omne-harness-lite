@@ -376,6 +376,7 @@ export function createPluginUiModule(options: PluginUiOptions = {}): Plugin.Obje
         turning = turning.then(async () => {
           await running?.stop()
           running = undefined
+          if (wanted === text && text !== undefined) await options.floor?.ready?.(text)
           if (wanted === text) running = loadFor(shell, client, text, options, { wear, asleep })
         })
       }

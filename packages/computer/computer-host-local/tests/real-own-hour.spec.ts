@@ -42,9 +42,11 @@ it(
       },
       { typist: true, isBusy: true },
     )
-    // One minute may be busier than the next: some at the end against as many once it was settled.
-    const some = Math.max(1, Math.min(5, Math.floor(MINUTES / 4)))
-    const [early, late] = [samples.slice(SETTLED - 1, SETTLED - 1 + some), samples.slice(-some)]
+    // One minute may be a third busier than the next, so five of them tell nothing: the first third once it was settled
+    // against the last.
+    const settled = samples.slice(SETTLED - 1)
+    const some = Math.max(1, Math.floor(settled.length / 3))
+    const [early, late] = [settled.slice(0, some), settled.slice(-some)]
     const grew = (of: 'helper' | 'cpu') =>
       mean(late.map(one => one[of])) / mean(early.map(one => one[of]))
     process.stdout.write(

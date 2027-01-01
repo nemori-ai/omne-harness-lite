@@ -1,4 +1,5 @@
 import { judgePart } from '@omne-harness/message'
+import { dispatchFactOf } from '@omne-harness/model/commands'
 import { expect, it } from 'vitest'
 import {
   decodeDispatchId,
@@ -118,6 +119,58 @@ it('sends one keep-alive of its own once the instant passed, and leaves the sett
 })
 
 const WISH = { until: '2026-10-19T02:00:00Z' }
+
+const usedTokens = (input: string, read: string): TransportFact => ({
+  kind: 'account',
+  event: 'usage',
+  value: {
+    usage: [
+      { name: 'input', state: 'known', lexeme: input, unit: 'token' },
+      { name: 'cache-read', state: 'known', lexeme: read, unit: 'token' },
+    ],
+    cost: [],
+    trimmed: { state: 'unknown', unit: 'token' },
+    place: 'test',
+    duration: { state: 'unknown' },
+    revision: '1',
+  },
+})
+
+it('puts what a keep-alive used to the consumer of the original call, told apart by its use', async () => {
+  const f = runtimeFixture({ keepAlive: POLICY })
+  try {
+    f.setWire(wireFor('3600'))
+    unbox(await f.provider.runtime.calls.admit({ ...f.admit, warmth: WISH }))
+    await f.start(f.admit.call)
+    f.channel(f.admit.call).push([usedTokens('1000', '0'), ...answer('first')])
+    await eventually(() => f.results.has(f.admit.call))
+    const original = (await dispatches(f))[0]?.account
+    expect(original).not.toBeNull()
+    f.controls.clock.advanceTo('2026-10-19T00:59:00Z')
+    f.channel(f.admit.call).push([usedTokens('5', '995'), ...answer('kept')])
+    unbox(await f.drive())
+
+    const { state } = unbox(await f.dependencies.commands.loadControl(f.admit))
+    // The fact the store keeps of each dispatch is what usage is counted from.
+    const facts = (await dispatches(f)).map(record =>
+      dispatchFactOf(
+        { state, request: f.admit.request } as unknown as Parameters<typeof dispatchFactOf>[0],
+        { record, logicalTerminal: null } as unknown as Parameters<typeof dispatchFactOf>[1],
+      ),
+    )
+    expect(facts.map(fact => [fact.call, fact.consumer, fact.keepAlive ?? false])).toEqual([
+      [f.admit.call, f.admit.consumer, false],
+      [f.admit.call, f.admit.consumer, true],
+    ])
+    expect(facts[0]?.account).toEqual(original)
+    expect(facts[1]?.account?.usage).toMatchObject([
+      { name: 'input', lexeme: '5' },
+      { name: 'cache-read', lexeme: '995' },
+    ])
+  } finally {
+    await f.provider.quiesce()
+  }
+})
 
 /** The pages of the result of a settled call, read to their end; `between` runs once after the first. */
 async function pagesOf(f: Fixture, operation: string, between = async (): Promise<void> => {}) {

@@ -23,6 +23,7 @@ final class PersonHands: @unchecked Sendable {
   func use(_ inputs: [[String: Any]], _ hand: Hand) throws {
     var (hand, held) = (hand, lock.withLock { all[hand.window.id] } ?? Held())
     defer { lock.withLock { all[hand.window.id] = held } }
+    _ = hand.awake.takes(hand.window.run.pid)
     for input in inputs {
       hand.pointers.moves(hand.window.number)
       try does(input, &hand, &held)
@@ -36,7 +37,7 @@ final class PersonHands: @unchecked Sendable {
       aim.mouse(isLeft ? .leftMouseUp : .rightMouseUp, at: at, count: clicks, flags: [])
       downs.empty()
     }
-    if held.awake != nil { try hand.rests(hand.aim()) }
+    if held.awake != nil, !hand.staysAwake { try hand.aim().rests() }
   }
 
   /// An open menu goes by where the pointer of the person is, and closes at a press that is told to it. So what is under the

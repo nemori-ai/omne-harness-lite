@@ -118,7 +118,9 @@ final class SeatWatch: @unchecked Sendable {
   /// One application that is acted in; several are at the same time.
   private struct Watched {
     var hadKeyboard: Bool
+    /// `listed`: when it was asked for, for one that was asked for before says nothing any more.
     var order: [Shown]
+    var listed = -Double.infinity
     /// The last step that sent something, and one that began since and sent nothing yet: a thing comes after its cause.
     /// None where its windows were only shown.
     var cause: Cause?
@@ -129,6 +131,11 @@ final class SeatWatch: @unchecked Sendable {
     var until: Double?
     var sentAt = -Double.infinity
     var stay = Stay()
+    /// While it is only being woken, and whether its windows came up for that.
+    var isWoken = false
+    /// It is awake until then with no step under way there: a window it brings up meanwhile is no less in the way.
+    var awakeUntil = -Double.infinity
+    var cameUp = false
   }
   /// One that is being opened: it is known by where it lies until the system has started it.
   struct Opening {
@@ -154,6 +161,9 @@ final class SeatWatch: @unchecked Sendable {
   /// When the person last went through the applications by the keyboard, or chose what they had searched for.
   private var (switched, sought) = (-Double.infinity, -Double.infinity)
   private var gaveBack = 0.0
+  /// When each was woken first. One whose windows did not come up for a while after that is known not to bring them up for it.
+  private var woken: [pid_t: Double] = [:]
+  private static let tells = 2.0
   /// Whoever is in front that nobody acts in and that the person was not known to have gone to.
   private var stranger = (pid: pid_t(0), since: 0.0)
   private var keyboard: pid_t?
@@ -167,6 +177,9 @@ final class SeatWatch: @unchecked Sendable {
   var onAct: (pid_t) -> Void = { _ in }
   /// Where nobody looks: what lies over what there takes nothing from the person.
   var unseen: () -> CGRect? = { nil }
+  /// Whether a window belongs there, wherever it is said to be. As a display comes or goes the windows are told of at their new
+  /// places while the displays still seem to be at their old ones, and one of the agents would seem to be before the person.
+  var isUnseen: (CGWindowID) -> Bool = { _ in false }
   /// Those from which the keys of the person are kept.
   var guarded: () -> Set<pid_t> = { [] }
   /// And those from which they are kept for as long as something is dragged there: these are before the person, who may go to
@@ -180,9 +193,12 @@ final class SeatWatch: @unchecked Sendable {
     for look in [watch, asks, lists] {
       let thread = Thread { [self] in
         while true {
-          lock.withLock { while isIdle { lock.wait() } }
+          let isEasy = lock.withLock {
+            while isIdle { lock.wait() }
+            return self.isEasy
+          }
           autoreleasepool(invoking: look)
-          usleep(6_000)
+          usleep(isEasy ? 30_000 : 6_000)
         }
       }
       thread.qualityOfService = .userInteractive
@@ -232,12 +248,65 @@ final class SeatWatch: @unchecked Sendable {
       all[target]?.next = nil
     }
   }
+  /// Whether its windows came up over those of the person for `waking` it, before anything was sent. They are put back, and what
+  /// is off since is to wake it there.
+  func isBroughtUp(_ target: pid_t, by waking: () throws -> Void) rethrows -> Bool {
+    lock.withLock {
+      all[target]?.isWoken = true
+      all[target]?.cameUp = false
+    }
+    defer { lock.withLock { all[target]?.isWoken = false } }
+    try waking()
+    // It answers before it brings a window up, so nothing it says tells that it will not.
+    let isKnown = lock.withLock { () -> Bool in
+      if woken[target] == nil { woken = woken.filter { isRunning($0.key) }.merging([target: uptime()]) { was, _ in was } }
+      return staysDown(target, uptime())
+    }
+    let end = uptime() + (isKnown ? 0 : 0.3)
+    while true {
+      let isUp = cameUpNow(target)
+      if isUp || uptime() > end { return isUp }
+      usleep(10_000)
+    }
+  }
+  private func staysDown(_ target: pid_t, _ now: Double) -> Bool { woken[target].map { now - $0 > Self.tells } ?? true }
+  /// Looked at here, for whoever looks on may be told of the windows only a while after.
+  private func cameUpNow(_ target: pid_t) -> Bool {
+    let (asked, now) = (uptime(), before())
+    let (isUp, said, home) = lock.withLock { () -> (Bool, [[String: Any]], pid_t) in
+      guard let one = all[target] else { return (false, [], person) }
+      let said = asked > shaken && covers(target, from: one.order, to: now) ? wasBroughtUp(target) : []
+      all[target]?.order = now
+      all[target]?.listed = asked
+      return (one.cameUp || !said.isEmpty, said, person)
+    }
+    for one in said { tell(one) }
+    if !said.isEmpty { raises(home) }
+    return isUp
+  }
+  private func wasBroughtUp(_ target: pid_t) -> [[String: Any]] {
+    guard let one = all[target], !one.cameUp, let cause = one.cause else { return [] }
+    all[target]?.cameUp = true
+    return [["event": "touched", "batch": cause.batch, "number": cause.number, "what": "woken"]]
+  }
   /// An application may take its time to come forward, or to bring another, and one that did once may do so again.
   func ends(on target: pid_t) {
     lock.withLock {
       let wasTold = all[target]?.told != nil
-      all[target]?.until = uptime() + (wasTold ? 1.5 : 1)
+      let awake = all[target]?.awakeUntil ?? 0
+      all[target]?.until = max(uptime() + (wasTold ? 1.5 : 1), awake)
     }
+  }
+  func staysAwake(_ target: pid_t, for seconds: Double) {
+    lock.withLock {
+      all[target]?.awakeUntil = uptime() + seconds
+      if seconds == 0, all[target]?.until != nil { all[target]?.until = uptime() + 1 }
+    }
+  }
+  /// While nothing is under way anywhere there is time to look.
+  private var isEasy: Bool {
+    let now = uptime()
+    return opening.isEmpty && all.values.allSatisfy { $0.until != nil && now - $0.sentAt > 1.5 }
   }
 
   /// Its windows are about to be shown: one that asked for the front while it was hidden is given it then.
@@ -278,7 +347,8 @@ final class SeatWatch: @unchecked Sendable {
   /// The windows a person has before them, or could have.
   private func before() -> [Shown] {
     guard let out = unseen() else { return inOrder() }
-    return inOrder().filter { !out.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+    let staged = guarded()
+    return inOrder().filter { !out.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) && !(staged.contains($0.pid) && isUnseen($0.id)) }
   }
   private func lists() {
     let asked = uptime()
@@ -350,7 +420,7 @@ final class SeatWatch: @unchecked Sendable {
   }
   private func watch() {
     let (front, now) = (frontPid(), uptime())
-    let ((home, order), safe, brief) = (lock.withLock { (person, self.order) }, guarded(), guardedBriefly())
+    let ((home, order, asked), safe, brief) = (lock.withLock { (person, self.order, listed) }, guarded(), guardedBriefly())
     // Where their application ended, the system puts another in front, and nobody took it.
     let isOver = front != home && !isRunning(home)
     let gone = mayHaveGone(now) || isOver
@@ -366,7 +436,7 @@ final class SeatWatch: @unchecked Sendable {
       var taken = Taken()
       comes(whose, front, now, &taken)
       for path in opening.keys { comes(path, front, order, wentTo, safe, now, &taken) }
-      for target in all.keys { comes(target, front, order, wentTo(target), safe, brief, now, &taken) }
+      for target in all.keys { comes(target, front, (order, asked), wentTo(target), safe, brief, now, &taken) }
       // What they copied cannot be given back unread, only told of.
       if copies != copiesSeen, !gone, let one = latest(now) { taken.said += touched(one, "clipboard", now) }
       copiesSeen = copies
@@ -408,10 +478,15 @@ final class SeatWatch: @unchecked Sendable {
     if front == pid, opening[path]?.stay.isTouch(now, before: looked, isGuarded: safe.contains(pid)) == false { return }
     opening[path]?.cameAt = now
   }
-  private func comes(_ target: pid_t, _ front: pid_t, _ order: [Shown], _ gone: Bool, _ safe: Set<pid_t>, _ brief: Set<pid_t>, _ now: Double, _ taken: inout Taken) {
+  private func comes(_ target: pid_t, _ front: pid_t, _ seen: (order: [Shown], asked: Double), _ gone: Bool, _ safe: Set<pid_t>, _ brief: Set<pid_t>, _ now: Double, _ taken: inout Taken) {
     guard let one = all[target] else { return }
     if let until = one.until, now > until { return all[target] = nil }
-    all[target]?.order = order
+    let isNews = seen.asked >= one.listed
+    let order = isNews ? seen.order : one.order
+    if isNews {
+      all[target]?.order = seen.order
+      all[target]?.listed = seen.asked
+    }
     if keyboard != target { all[target]?.hadKeyboard = false }
     guard target != person else { return }
     // An open menu has the keyboard as well; where a guard stands the keys of the person go on to them all the while.
@@ -422,9 +497,16 @@ final class SeatWatch: @unchecked Sendable {
       return
     }
     if front == target || hasKeyboard { taken.isAway = true } else { taken.isUnder = true }
+    if one.isWoken, taken.isUnder, !taken.isAway {
+      taken.said += wasBroughtUp(target)
+      return
+    }
     if front == target || hasKeyboard, all[target]?.stay.isTouch(now, before: looked, isGuarded: safe.contains(target)) == false { return }
     // What hangs on a window brings that one up with it, and is the doing of the control that asked for it.
-    let under = order.contains { $0.pid == target && !one.had.contains($0.id) } ? "opened" : "order"
+    // On a busy machine it comes up only after something was sent: that it was woken is taken for the cause before the way is.
+    let isWaking = !staysDown(target, now)
+    if isWaking { woken[target] = nil }
+    let under = order.contains { $0.pid == target && !one.had.contains($0.id) } ? "opened" : isWaking ? "woken late" : "order"
     taken.said += touched(target, front == target ? "front" : hasKeyboard ? "keyboard" : under, now)
   }
   private func latest(_ now: Double) -> pid_t? {

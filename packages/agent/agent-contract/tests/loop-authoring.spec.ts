@@ -35,9 +35,13 @@ function packageOf(files: Readonly<Record<string, string>>): PackageReader {
 
 describe('the authoring of the loop definition category (C211)', () => {
   it('says every kind of node of the catalog with each of its outcomes, and every kind the check reads', () => {
+    const rarer = lines.find(each => each.startsWith('Rarer kinds: ')) ?? ''
     for (const [kind, entry] of Object.entries(LOOP_DEFINITION_CATALOG)) {
-      const line = lines.find(each => each.startsWith(`- ${kind} (`))
-      expect(line, kind).toBeDefined()
+      const own = lines.find(each => each.startsWith(`- ${kind} (`))
+      // A kind without a line of its own is named among the rarer ones, and its place says the rest.
+      if (own === undefined) expect(rarer, kind).toMatch(new RegExp(`\\b${kind}\\b`, 'u'))
+      const line = own ?? loopDefinitionCategoryDisplay.places?.[kind]
+      expect(line, kind).toMatch(new RegExp(`^- ${kind} \\(`, 'u'))
       const outcomes = [...entry.outcomes, ...entry.variants.flatMap(variant => variant.outcomes)]
       for (const outcome of outcomes) expect(line, `${kind} ${outcome}`).toContain(outcome)
     }

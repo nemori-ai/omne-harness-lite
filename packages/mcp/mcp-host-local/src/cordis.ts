@@ -275,7 +275,7 @@ function eventRecordsOf(ctx: Context): EventRecords {
     remove: key => records()?.remove(key) ?? away(),
     receive: (key, batch, bounds) => records()?.receive(key, batch, bounds) ?? away(),
     occurrences: (key, after, limit) => records()?.occurrences(key, after, limit) ?? away(),
-    end: (key, reason, at) => records()?.end(key, reason, at) ?? away(),
+    end: (key, registration, reason, at) => records()?.end(key, registration, reason, at) ?? away(),
     acknowledge: (key, seq) => records()?.acknowledge(key, seq) ?? away(),
   }
 }

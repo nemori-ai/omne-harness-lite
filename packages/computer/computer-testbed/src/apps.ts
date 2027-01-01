@@ -34,6 +34,12 @@ export const CANVAS: App = {
   source: 'canvas',
   hidden: false,
 }
+export const SURFACE: App = {
+  name: 'Trial Surface',
+  bundle: 'test.computer-testbed.surface',
+  source: 'surface',
+  hidden: false,
+}
 export const ENGINE: App = {
   name: 'Trial Shell',
   bundle: 'test.computer-testbed.engine',

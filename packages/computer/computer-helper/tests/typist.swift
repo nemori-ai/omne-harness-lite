@@ -5,6 +5,27 @@ import Carbon
 /// Shift now and then and click in what is theirs, until this is told to end. What they wrote and what came of it is said then.
 /// Its arguments are the programs of the agents. Where any other takes the front, that is no doing of theirs: what was being
 /// written is left out, and they go on once they are back.
+/// How long the machine itself stood still: whoever asks to be woken in some milliseconds is woken as late as that.
+private final class Stood: @unchecked Sendable {
+  private let lock = NSLock()
+  private var most = 0.0
+  init() {
+    let thread = Thread { [self] in
+      var last = ProcessInfo.processInfo.systemUptime
+      while true {
+        usleep(5_000)
+        let now = ProcessInfo.processInfo.systemUptime
+        lock.withLock { most = max(most, now - last) }
+        last = now
+      }
+    }
+    thread.qualityOfService = .userInteractive
+    thread.start()
+  }
+  /// The longest since it was asked last, in milliseconds.
+  func taken() -> Int { lock.withLock { defer { most = 0 }; return Int(most * 1_000) } }
+}
+
 @main struct Asked {
   static let app = NSApplication.shared
   nonisolated(unsafe) static var isOver = false
@@ -65,7 +86,7 @@ import Carbon
       window.makeKeyAndOrderFront(nil)
       app.activate(ignoringOtherApps: true)
       window.makeFirstResponder(page)
-      chooses("com.apple.keylayout.ABC")
+      plainly()
       if isFull {
         window.collectionBehavior = .fullScreenPrimary
         page.autoresizingMask = [.width, .height]
@@ -93,17 +114,20 @@ import Carbon
       var desktops: Set<UInt64> = []
       var pages = 0
       var (chosen, gone) = (0, 0)
+      let stoodStill = Stood()
+      var stills: [Int] = []
       while !isOver {
         // In pages of so many: one long text would come to be slow by itself.
         var part = ""
         var isVoid = false
         let before = DispatchQueue.main.sync { others }
         pages += 1
+        _ = stoodStill.taken()
         if isBusy && pages % 4 == 0 || isSounding {
           let (count, bad) = pages % 8 == 0 || isSounding ? sounds(page, old) : elsewhere(window, old)
           if DispatchQueue.main.sync(execute: { others }) == before {
             typed += count
-            if let bad { (lost, wrong) = (lost + 1, wrong + "/" + bad) }
+            if let bad { (lost, wrong) = (lost + 1, wrong + "/" + bad + " (still \(stoodStill.taken()) ms)") }
             if pages % 8 == 0 || isSounding { chosen += count } else { gone += count }
           }
           // They stop to think now and then, and only so can anything be dragged beside them.
@@ -139,6 +163,7 @@ import Carbon
           usleep(35_000)
         }
         usleep(isSlow ? 4_000_000 : 250_000)
+        arrives { DispatchQueue.main.sync { page.string.count } >= part.count }
         let written = DispatchQueue.main.sync { () -> String in
           defer { page.string = "" }
           return page.string
@@ -149,13 +174,15 @@ import Carbon
         }
         if isVoid || DispatchQueue.main.sync(execute: { others }) != before { continue }
         typed += part.count
-        if written != part { (lost, wrong) = (lost + abs(part.count - written.count) + (part.count == written.count ? 1 : 0), written) }
+        let still = stoodStill.taken()
+        if still > 100 { stills.append(still) }
+        if written != part { (lost, wrong) = (lost + abs(part.count - written.count) + (part.count == written.count ? 1 : 0), wrong + "/" + written + " (still \(still) ms)") }
       }
       DispatchQueue.main.sync {
         TISSelectInputSource(was)
         let said: [String: Any] = [
           "typed": typed, "lost": lost, "wrong": wrong, "left": left, "copied": NSPasteboard.general.changeCount - copies, "stuck": stuck, "why": why, "others": others,
-          "desktops": desktops.count, "slowestTurnMs": Int(slowestTurn * 1_000), "chosen": chosen, "elsewhere": gone,
+          "desktops": desktops.count, "latestKeyMs": latest, "slowestTurnMs": Int(slowestTurn * 1_000), "chosen": chosen, "elsewhere": gone, "stills": stills,
         ]
         print(String(decoding: try! JSONSerialization.data(withJSONObject: said, options: .sortedKeys), as: UTF8.self))
         exit(0)
@@ -196,25 +223,41 @@ import Carbon
       _ = types(49, but: old)
       usleep(150_000)
     }
+    let meant = String(repeating: "你好", count: words)
     usleep(400_000)
+    arrives { DispatchQueue.main.sync { page.string } == meant }
     let written = DispatchQueue.main.sync { () -> String in
-      defer { page.string = ""; chooses("com.apple.keylayout.ABC") }
+      defer { page.string = ""; plainly() }
       return page.string
     }
     usleep(300_000)
-    return (words * 6, isOver || written == String(repeating: "你好", count: words) ? nil : written)
+    return (words * 6, isOver || written == meant ? nil : written)
   }
+  /// The window server may be late with a key as well. What comes later than that is lost here, and too much on the next page.
+  static func arrives(_ all: () -> Bool) {
+    let from = ProcessInfo.processInfo.systemUptime
+    while !all(), ProcessInfo.processInfo.systemUptime - from < 1.75 { usleep(10_000) }
+    latest = max(latest, Int((ProcessInfo.processInfo.systemUptime - from) * 1_000))
+  }
+  /// The longest that anything written was not there yet, once they had stopped.
+  nonisolated(unsafe) static var latest = 0
   /// A press in the window of their other application, some words there, and a press back in this one.
   static func elsewhere(_ window: NSWindow, _ old: Set<pid_t>) -> (Int, String?) {
     let there = AXUIElementCreateApplication(second)
-    guard let other = (try? attribute(there, kAXWindowsAttribute) as? [AXUIElement])?.first, let box = try? Box(other)?.frame,
-      let field = field(in: other)
-    else { return (0, "no other window") }
+    // On a busy machine it may not say in time where its window is, and is asked again.
+    let found = (0..<10).lazy.compactMap { _ -> (box: CGRect, field: AXUIElement)? in
+      guard let other = (try? attribute(there, kAXWindowsAttribute) as? [AXUIElement])?.first, let box = try? Box(other)?.frame,
+        let field = field(in: other)
+      else { usleep(200_000); return nil }
+      return (box, field)
+    }.first
+    guard let (box, field) = found else { return (0, "no other window") }
     presses(CGPoint(x: box.midX, y: box.maxY - 14))
     guard arrives(second) else { return (0, "not there: \(frontPid())") }
     var meant = ""
     for letter in "thequickbrownfox" where !isOver { guard types(codes[letter]!, but: old) else { isOver = true; break }; meant.append(letter); usleep(40_000) }
     usleep(300_000)
+    arrives { (try? text(field, kAXValueAttribute)) == meant }
     let written = (try? text(field, kAXValueAttribute)) ?? ""
     AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, "" as CFString)
     let own = DispatchQueue.main.sync { window.frame }
@@ -285,6 +328,15 @@ import Carbon
   }
   static func chooses(_ id: String) {
     let all = TISCreateInputSourceList([kTISPropertyInputSourceID: id] as CFDictionary, false)?.takeRetainedValue() as? [TISInputSource]
-    if let one = all?.first { TISSelectInputSource(one) }
+    takes(all?.first, id)
+  }
+  /// Back to letters as they are, in whichever layout this machine has for them.
+  static func plainly() { takes(TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(), "a layout for letters") }
+  /// Where it is not to be had, all that is typed after would count as lost.
+  static func takes(_ source: TISInputSource?, _ name: String) {
+    guard let source, TISSelectInputSource(source) == noErr else {
+      print("no such way of typing here: \(name)")
+      exit(1)
+    }
   }
 }

@@ -85,7 +85,7 @@ export type FaceChoice = Watched<Face> & {
   told(said: boolean): void
 }
 
-export type ToldPlace = 'home' | 'desk'
+export type ToldPlace = 'home' | 'back' | 'desk'
 
 /** The told note on show: the newest toast a module handed over while there was room to write it, and where. */
 export type Said = Readonly<{ key: string; owner: object; toast: Toast; at: ToldPlace }>

@@ -1,8 +1,9 @@
 import type { Kept } from './loader.ts'
 
-/** The floor of the application: what it remembers across its runs of what was being loaded, and whether it holds that back. */
+/** The floor of the application: what it remembers across its runs of what was being loaded, and whether it holds that back. `ready` always comes back: a host that has to learn which of its runs are gone does it there, and the loader of the client waits for it before `rise`; the one of the server does not ask for it. */
 export type FloorPort = Readonly<{
-  /** Called when loading for a tenant starts: what the last run wanted, whether the floor holds all of it back now, and which of it the floor stopped one by one. */
+  ready?: (tenant: string) => Promise<void>
+  /** Called when loading for a tenant starts: what the last run wanted (one that came up may leave nothing), whether the floor holds all of it back now, and which of it the floor stopped one by one. */
   rise(tenant: string): Readonly<{
     want: readonly string[]
     held: boolean

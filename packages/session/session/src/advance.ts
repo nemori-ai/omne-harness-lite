@@ -31,6 +31,7 @@ import {
 import { createBackoff, type Tried, type Try } from './backoff.ts'
 import type { SessionDependencies } from './dependencies.ts'
 import type { SessionDiagnostic } from './diagnostics.ts'
+import type { DrivenFailure } from './failure-facts.ts'
 import { messageOf, type DriveRefusal } from './failures.ts'
 import { handedRun, type KnownHandovers } from './known-handovers.ts'
 import type { Lifecycle } from './lifecycle.ts'
@@ -127,12 +128,12 @@ type Report = (
   step: SessionDiagnostic['step'],
   run: RunId | null,
   reason: string,
-  detail: unknown,
+  why: string | DrivenFailure,
 ) => undefined
 
 const reporterOf =
   (lifecycle: Lifecycle): Report =>
-  (ref, owner, step, run, reason, detail) => {
+  (ref, owner, step, run, reason, why) => {
     if (lifecycle.closed) return
     lifecycle.diagnose({
       owner,
@@ -141,7 +142,9 @@ const reporterOf =
       session: ref.session,
       run,
       reason,
-      detail: typeof detail === 'string' ? detail : JSON.stringify(detail),
+      ...(typeof why === 'string'
+        ? { detail: why }
+        : { detail: JSON.stringify(why), failure: why }),
     })
   }
 
@@ -710,7 +713,7 @@ export function createAdvance<P>(
     )
     if ('failure' in began) return reportFailure(ref, 'replay', run.run, began)
     if (began.ok.kind !== 'committed')
-      return report(ref, 'C2', 'replay', run.run, 'start-unread', began.ok)
+      return report(ref, 'C2', 'replay', run.run, 'start-unread', JSON.stringify(began.ok))
     if (run.ordinal !== FIRST_ATTEMPT) {
       known.note(ref, run.run, run.initial)
       recover(ref)
