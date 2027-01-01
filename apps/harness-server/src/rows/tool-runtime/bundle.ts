@@ -9,15 +9,17 @@ import { canonicalDigest } from '@omne-harness/tool'
 import {
   toolBindingsKey,
   toolCatalogKey,
+  toolFileComparersKey,
   toolStartAuthorityKey,
 } from '@omne-harness/tool-cordis-contract/cordis'
-import { createLocalInvocationSource } from '@omne-harness/tool-host-local'
+import { createFileComparers, createLocalInvocationSource } from '@omne-harness/tool-host-local'
 import {
   createLocalToolRuntimePlugins,
   type LocalToolRuntimeInput,
 } from '@omne-harness/tool-host-local/cordis'
 import { admitMaintainer } from '../../entry/execution-authorities.ts'
 import { sourcedEntriesOf, sourceListsName } from '../../entry/tool-entry-sources.ts'
+import { runTimeOf } from '../../entry/time.ts'
 import { releaseCurrentDefinitions, releaseOf } from '../../entry/tool-release.ts'
 import {
   PROGRAM_PARENTS,
@@ -200,7 +202,15 @@ function inputFor(
     catalog: () => root.get(toolCatalogKey),
     decisions: () => decisions,
     environment: withReader(
-      { ...environment.input, seenFiles: seenFilesOf(root, config.seenFiles) },
+      {
+        ...environment.input,
+        seenFiles: seenFilesOf(root, config.seenFiles),
+        comparers: createFileComparers({
+          ...config.comparedFiles,
+          time: runTimeOf(root),
+          lend: extension => root.get(toolFileComparersKey, false)?.lend(extension) ?? null,
+        }),
+      },
       releaseVideoReader(config.video),
     ),
     capacity: config.capacity,

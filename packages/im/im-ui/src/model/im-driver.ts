@@ -1,6 +1,8 @@
 import type {
   ImAccountView,
+  ImBriefView,
   ImExchangeView,
+  ImFoundView,
   ImMessageView,
   ImPlatformView,
   imProtocol,
@@ -23,6 +25,22 @@ export type Talk = Readonly<{
   before: string | null
   read: 'loading' | 'read' | 'unavailable'
 }>
+export type Briefs = Readonly<{
+  list: readonly ImBriefView[]
+  most: number
+  model: string | null
+}>
+export type BriefWritten = Omit<ImBriefView, 'id' | 'target' | 'version'> &
+  Readonly<{ version: string | null }>
+export type NotWritten =
+  | 'changed'
+  | 'empty'
+  | 'too-long'
+  | 'no-account'
+  | 'no-workspace'
+  | 'denied'
+  | 'not-done'
+  | 'unknown'
 export type Refused = 'no-brief' | 'cause-stands' | 'gone' | 'denied' | 'not-done' | 'unknown'
 /** What was read last stays while it cannot be read anew. `moving`: the exchange a move of the person is on its way for. */
 export type ImState = Readonly<{
@@ -30,6 +48,7 @@ export type ImState = Readonly<{
   accounts: readonly ImAccountView[]
   platforms: readonly ImPlatformView[]
   exchanges: readonly ImExchangeView[]
+  briefs: Briefs | null
   before: string | null
   talks: Readonly<Record<string, Talk>>
   moving: string | null
@@ -45,6 +64,7 @@ const NOTHING: ImState = {
   accounts: [],
   platforms: [],
   exchanges: [],
+  briefs: null,
   before: null,
   talks: {},
   moving: null,
@@ -65,6 +85,16 @@ const failedAs = (outcome: string): Exclude<Refused, 'no-brief' | 'cause-stands'
   if (outcome === 'not-found') return 'gone'
   return outcome === 'unknown' || outcome === 'unsent' ? 'unknown' : 'not-done'
 }
+
+const briefsOf = ({
+  briefs: list,
+  most,
+  model,
+}: Readonly<{
+  briefs: readonly ImBriefView[]
+  most: number
+  model: string | null
+}>): Briefs => ({ list, most, model })
 
 /** The IM of one tenant as the page holds it: read again whenever the server says it changed, and never guessed. */
 export class ImDriver {
@@ -97,9 +127,10 @@ export class ImDriver {
 
   async read(): Promise<void> {
     const { client, tenant } = this.#deps
-    const [accounts, page] = await Promise.all([
+    const [accounts, page, briefs] = await Promise.all([
       sent(() => client['read-accounts']({ tenant })),
       sent(() => client['list-exchanges']({ tenant, before: null })),
+      sent(() => client['read-briefs']({ tenant })),
     ])
     if (accounts.outcome !== 'succeeded' || page.outcome !== 'succeeded')
       return this.#set({ read: 'unavailable' })
@@ -112,6 +143,7 @@ export class ImDriver {
     this.#set({
       read: 'read',
       ...accounts.body,
+      ...(briefs.outcome === 'succeeded' ? { briefs: briefsOf(briefs.body) } : {}),
       exchanges: hasOlder ? [...exchanges, ...older] : exchanges,
       before: hasOlder ? this.#state.before : before,
     })
@@ -129,7 +161,6 @@ export class ImDriver {
     this.#set({ exchanges: [...this.#state.exchanges, ...more], before: page.body.before })
   }
 
-  /** What was said, asked of the platform now. Kept only while the page shows it. */
   async showTalk(exchange: string, before: string | null = null): Promise<void> {
     const held = this.#state.talks[exchange] ?? { messages: [], before: null, read: 'loading' }
     this.#talk(exchange, held)
@@ -180,6 +211,32 @@ export class ImDriver {
     return made === undefined
       ? { kind: failedAs(answer.outcome) }
       : { kind: 'connected', account: made.account }
+  }
+
+  /** Null: it stands as written; else why it does not. */
+  async writeBrief(written: BriefWritten): Promise<NotWritten | null> {
+    const { client, tenant } = this.#deps
+    return this.#settled(await sent(() => client['write-brief']({ tenant, ...written })))
+  }
+  async removeBrief({ id, version }: ImBriefView): Promise<NotWritten | null> {
+    const { client, tenant } = this.#deps
+    return this.#settled(await sent(() => client['remove-brief']({ tenant, id, version })))
+  }
+  async findWhom(name: string): Promise<readonly ImFoundView[] | null> {
+    const { client, tenant } = this.#deps
+    const answer = await sent(() => client['find-whom']({ tenant, name }))
+    return answer.outcome === 'succeeded' ? answer.body.found : null
+  }
+
+  async #settled(
+    answer: Readonly<{ outcome: string; body?: unknown }>,
+  ): Promise<NotWritten | null> {
+    await this.read()
+    if (answer.outcome === 'succeeded') return null
+    if (answer.outcome === 'conflict')
+      return (answer.body as Readonly<{ reason: NotWritten }>).reason
+    const why = failedAs(answer.outcome)
+    return why === 'gone' ? 'not-done' : why
   }
 
   async #watch(): Promise<void> {

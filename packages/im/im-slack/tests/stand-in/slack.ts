@@ -459,6 +459,7 @@ export async function startSlack(options: SlackOptions = {}) {
   const first = people[0]?.name ?? ''
   const { channels: made = [] } = await call(tokenOf(first), 'conversations.list', {
     types: 'public_channel',
+    limit: 1000,
   })
   for (const { id, name } of made as Json[]) {
     if (!channels.some(each => each.name === name)) continue

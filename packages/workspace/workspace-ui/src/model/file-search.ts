@@ -3,7 +3,7 @@ import { nameOf, type FileRoot } from './file-tree.ts'
 import { Listeners } from './listeners.ts'
 import type { WatchInstance } from './shared-watch.ts'
 
-export type FoundLine = Readonly<{ number: number; excerpt: string }>
+export type FoundLine = Readonly<{ number: number; excerpt: string; readOut?: boolean }>
 export type FoundFile = Readonly<{
   root: FileRoot
   path: string

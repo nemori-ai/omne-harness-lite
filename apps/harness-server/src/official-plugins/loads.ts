@@ -6,6 +6,7 @@ export const OFFICIAL_LOADS: Readonly<Record<string, () => Promise<OfficialPlugi
     (await import('@omne-harness/general-purpose-plugin/cordis')).generalPurpose,
   coding: async () => (await import('@omne-harness/coding-plugin/cordis')).coding,
   'deep-research': async () => (await import('./deep-research.ts')).deepResearch,
+  'office-files': async () => (await import('./office-files.ts')).officeFiles,
   work: async () => (await import('@omne-harness/work-plugin/cordis')).work,
   goal: async () => (await import('./goal.ts')).goal,
   guardian: async () => (await import('./guardian.ts')).guardian,

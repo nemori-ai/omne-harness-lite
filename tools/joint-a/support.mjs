@@ -274,10 +274,13 @@ export function runS0Process(options = {}) {
   }
 }
 
-/** The release beside the state directory, pinned to one worker for the joint check. */
+/** The release beside the state directory, pinned to one worker and to asking nobody for the joint check. */
 function releaseDistribution(stateRoot) {
   const file = `${stateRoot}.distribution.json`
   const release = JSON.parse(readFileSync(serveDistribution, 'utf8'))
+  // Nobody answers a card here, so the sessions start without asking.
+  const { modes } = release.rows.find(row => row.id === 'agent-adoptions').config.runtime
+  modes.permission = 'bypass-permissions'
   writeFileSync(file, JSON.stringify({ ...release, workers: 1 }))
   return file
 }

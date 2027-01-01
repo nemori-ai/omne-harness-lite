@@ -7,20 +7,34 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+/** `distribution` with sessions that start without asking: nobody is at a benchmark to answer, and its rounds were measured so. */
+export const askingNobody = distribution => ({
+  ...distribution,
+  rows: distribution.rows.map(row => {
+    if (row.id !== 'agent-adoptions') return row
+    const { runtime } = row.config
+    const modes = { ...runtime.modes, permission: 'bypass-permissions' }
+    return { ...row, config: { ...row.config, runtime: { ...runtime, modes } } }
+  }),
+})
+
 /** `workers` is a number, or undefined to keep what the install says; `model` is what a session starts on whose definition names none, such as one of a definition the agent wrote. */
 export function benchDistribution(install, workers, model) {
   const bundled = JSON.parse(
     readFileSync(join(install, 'server/config/serve.distribution.json'), 'utf8'),
   )
+  // The fence of a run is a sandbox of this system already, and one is not made inside another: with the sandbox of the
+  // release there as well, no command of the agent starts. Without its row commands run on the host, in the fence.
+  const kept = bundled.rows.filter(row => row.id !== 'execution-sandbox')
   const rows =
     model === undefined
-      ? bundled.rows
-      : bundled.rows.map(row =>
+      ? kept
+      : kept.map(row =>
           row.id === 'agent-adoptions'
             ? { ...row, config: { ...row.config, initialModelSelection: { name: model } } }
             : row,
         )
-  return { ...bundled, rows, ...(workers === undefined ? {} : { workers }) }
+  return askingNobody({ ...bundled, rows, ...(workers === undefined ? {} : { workers }) })
 }
 
 /** Opens session `name` of the deployment in the agent a person has who chooses none or in `definition`, on `model` or, without one, on what its definition names. */

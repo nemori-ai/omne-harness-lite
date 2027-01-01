@@ -64,6 +64,15 @@ export const toolRuntimeConfigSchema = z.strictObject({
       keptBytes: positive.default(32 * 1024 * 1024),
     })
     .prefault({}),
+  /** The files that are compared with what they were made from before they are handed over, and how much of that goes on. */
+  comparedFiles: z
+    .strictObject({
+      extensions: z.array(z.string().regex(/^[a-z0-9]+$/u)).default([]),
+      concurrent: positive.default(1),
+      waitMs: timerMs.default(10_000),
+      timeMs: timerMs.default(45_000),
+    })
+    .prefault({}),
   /** The video decoder; with it each call gets a reader, so Files reads videos. */
   video: videoDecoderConfig.optional(),
 })

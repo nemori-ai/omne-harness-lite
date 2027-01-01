@@ -55,6 +55,12 @@ export function referenceFailure(failure: ToolPrimitiveFailure): CallFailure {
   }
 }
 
+/** A reference tells whose a medium is, not which conversation it was given to. */
+export const REFERENCE_SEALED = closed(
+  'this conversation answers other people, so nothing is opened or saved by a reference in it',
+  'open a file of an attached workspace by its path',
+)
+
 const SMALLER = 'open a smaller copy; with Shell among your tools, make one there'
 type Unread = ImageRejectReason | OpenCancelled['reason']
 export type PictureSize = Readonly<{ width: number; height: number }>

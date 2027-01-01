@@ -23,6 +23,7 @@ it('mounts im/v1, and takes the register at each call: the protocol stays while 
       im: () => (isUp ? face : undefined),
       entrance: () => ({ admit: async () => ({ kind: 'admitted', subject: SUBJECT }) }),
       making: () => ({ make: async () => ({ kind: 'unavailable' }) }),
+      showing: () => ({ mayShow: async () => ({ kind: 'unavailable' }), goesTo: async () => null }),
       changes: () => undefined,
     }),
   )

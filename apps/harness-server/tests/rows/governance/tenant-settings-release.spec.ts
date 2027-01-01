@@ -84,6 +84,8 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Notifications/send:ask',
         'Notifications/subscribe:auto',
         'Notifications/triage:auto',
+        'Office/look:auto',
+        'Office/recalc:ask',
         'OmneExtensionPoints/read:auto',
         'OmneExtensions/change:auto',
         'OmneExtensions/clear-data:ask',

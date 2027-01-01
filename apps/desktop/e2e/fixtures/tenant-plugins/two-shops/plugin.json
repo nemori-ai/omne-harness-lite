@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "name": "two-shops",
+  "summary": "Brings the MCP endpoints of two shops.",
+  "server": {
+    "members": [
+      {
+        "point": "mcp.endpoints",
+        "key": "tea",
+        "data": { "name": "tea", "transport": "streamable-http", "auth": "none" }
+      },
+      {
+        "point": "mcp.endpoints",
+        "key": "cake",
+        "data": { "name": "cake", "transport": "streamable-http", "auth": "none" }
+      }
+    ]
+  }
+}

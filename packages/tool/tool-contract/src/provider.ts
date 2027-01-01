@@ -1,3 +1,12 @@
+export {
+  TOOL_FILE_COMPARERS_POINT,
+  judgeFileComparison,
+  type FileCompareInput,
+  type FileComparer,
+  type FileComparers,
+  type FileComparison,
+  type FileDifference,
+} from './file-comparer.ts'
 export type {
   ToolBodyWrites,
   ToolBodyWriteInput,

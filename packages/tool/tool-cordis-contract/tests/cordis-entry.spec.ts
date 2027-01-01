@@ -39,6 +39,7 @@ const documentedPairs = {
   toolReadsKey: 'ToolReadsService',
   toolCatalogKey: 'ToolCatalogService',
   toolEntrySourcesKey: 'ToolEntrySourcesService',
+  toolFileComparersKey: 'ToolFileComparersService',
   toolReleaseDetailsKey: 'ToolReleaseDetailsService',
   toolStartAuthorityKey: 'ToolStartAuthorityService',
   toolStartFenceKey: 'ToolStartFenceService',
@@ -59,10 +60,10 @@ const serviceClasses = exported.filter(
 )
 
 describe('service keys', () => {
-  it('exports 25 unique keys, one per documented pair', () => {
+  it('exports 26 unique keys, one per documented pair', () => {
     const keys = keyConstants.map(([, value]) => value)
-    expect(keys).toHaveLength(25)
-    expect(new Set(keys).size).toBe(25)
+    expect(keys).toHaveLength(26)
+    expect(new Set(keys).size).toBe(26)
     expect(keyConstants.map(([name]) => name).sort()).toEqual(Object.keys(documentedPairs).sort())
   })
 
@@ -77,8 +78,8 @@ describe('service keys', () => {
   )
 
   it('has one service class per key, no more', () => {
-    expect(serviceClasses).toHaveLength(25)
-    expect(new Set(serviceClasses.map(([, type]) => type.provide)).size).toBe(25)
+    expect(serviceClasses).toHaveLength(26)
+    expect(new Set(serviceClasses.map(([, type]) => type.provide)).size).toBe(26)
   })
 
   it('names the two G7 keys of RFC-0012 as the docs/cordis.md table does', () => {

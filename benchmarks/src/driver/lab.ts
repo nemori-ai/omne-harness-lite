@@ -178,10 +178,26 @@ export function labAssembly(env: NodeJS.ProcessEnv = process.env): LabAssembly {
 }
 
 /** What the lab is given to serve: the release under the assembly asked for. */
+type Row = Readonly<{ id: string; config?: Readonly<Record<string, unknown>> }>
+type Runtime = Readonly<{ modes?: object }>
+type Release = Readonly<{ rows: readonly Row[] }>
+
+// Nobody is at the lab to answer a card, and its scripted model reviews no action, so no session of it asks.
+const askingNobody = (row: Row): Row => {
+  if (row.id !== 'agent-adoptions') return row
+  const runtime = row.config?.['runtime'] as Runtime | undefined
+  const modes = { ...runtime?.modes, permission: 'bypass-permissions' }
+  return { ...row, config: { ...row.config, runtime: { ...runtime, modes } } }
+}
+
 export const labDistribution = (
-  release: object,
+  release: Release,
   assembly: LabAssembly,
-): Readonly<Record<string, unknown>> => ({ ...release, ...assembly })
+): Readonly<Record<string, unknown>> => ({
+  ...release,
+  ...assembly,
+  rows: release.rows.map(askingNobody),
+})
 
 /** A process and everything under it, each once: what a reading of the server adds up. */
 export function processTree(
@@ -394,7 +410,7 @@ export async function startLab(
   const assembly = input.assembly ?? labAssembly()
   const distributionFile = join(input.directory, 'distribution.json')
   const bundled = join(input.root, 'apps', 'harness-server', 'config', 'serve.distribution.json')
-  const release = JSON.parse(readFileSync(bundled, 'utf8')) as object
+  const release = JSON.parse(readFileSync(bundled, 'utf8')) as Release
   writeFileSync(distributionFile, JSON.stringify(labDistribution(release, assembly)))
   const profiling = profilingOf(input.profileTo)
   const startedMs = Date.now()
