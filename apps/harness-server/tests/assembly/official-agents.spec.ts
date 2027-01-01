@@ -162,9 +162,9 @@ it('coding starts on a model an official profile gives', async () => {
   expect(models).toContain(entry.initialModelSelection?.name)
 })
 
-it('the release starts a session in co-work, with no inquiry for an action that would need one', () => {
+it('the release starts a session in co-work, with an action that would need the person looked at first', () => {
   expect(releasedAdoptions.runtime.modes).toMatchObject({
-    permission: 'bypass-permissions',
+    permission: 'auto_permission',
     collaboration: 'co-work',
   })
 })

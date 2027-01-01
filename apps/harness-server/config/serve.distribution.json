@@ -533,7 +533,7 @@
             "digest": "sha256:chat"
           },
           "modes": {
-            "permission": "bypass-permissions",
+            "permission": "auto_permission",
             "environment": {
               "owner": "harness-server-release",
               "name": "local",

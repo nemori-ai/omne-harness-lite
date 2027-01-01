@@ -33,11 +33,11 @@ async function open(session: string, mode: PermissionMode, from: () => Storage =
 
 const told = () => screen.queryByRole('status')
 
-describe('what changed about the mode that used to ask every time', () => {
+describe('what the mode a new session starts in does', () => {
   it('is told in the first session found in it, and never again on this device', async () => {
     const first = await open('s-1', 'auto_permission')
-    expect(told()?.textContent).toContain('「需要时问我」改成了「替我审」')
-    expect(told()?.textContent).toContain('看不成时照旧来问你')
+    expect(told()?.textContent).toContain('这段对话开着「替我审」')
+    expect(told()?.textContent).toContain('看不成时也来问你')
     first.unmount()
     await open('s-2', 'auto_permission')
     expect(told()).toBeNull()
