@@ -108,7 +108,14 @@ function admitHandOvers(h: Harness, history: MemorySessionHistorySource, pair: (
   })
 }
 
-async function take(h: Harness, pair: () => Pair, history: MemorySessionHistorySource) {
+type During = (h: Harness) => Promise<void>
+
+async function take(
+  h: Harness,
+  pair: () => Pair,
+  history: MemorySessionHistorySource,
+  untold: During = async () => undefined,
+) {
   await vi.waitFor(async () => expect((await read(h)).handed).toEqual(['input-1']))
   const snapshot = await read(h)
   if (snapshot.run.kind !== 'active') throw new Error('no active Run')
@@ -137,6 +144,7 @@ async function take(h: Harness, pair: () => Pair, history: MemorySessionHistoryS
     }),
     'deliver',
   )
+  await untold(h)
   const observation = {
     tenant: snapshot.tenant,
     session: snapshot.session,
@@ -190,8 +198,8 @@ async function fail(h: Harness) {
   })
 }
 
-/** `session-1` in a Run that took `input-1`. */
-export async function takenRun(open: Harness[], attendance?: Attendance) {
+/** `session-1` in a Run that took `input-1`; `untold` comes between the delivery and the log telling of the take. */
+export async function takenRun(open: Harness[], attendance?: Attendance, untold?: During) {
   const backend = memoryWithHistory()
   const h = await harness({ backend: backend.factory, advance: true })
   open.push(h)
@@ -211,7 +219,7 @@ export async function takenRun(open: Harness[], attendance?: Attendance) {
     return submit(input)
   }) satisfies AgentDrivePort['submit']
   await h.accept('input-1')
-  await take(h, backend.pair, backend.history)
+  await take(h, backend.pair, backend.history, untold)
   return { h, starts, handed, pair: backend.pair }
 }
 

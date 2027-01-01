@@ -6,6 +6,7 @@ import {
   pendingAcceptances,
   pendingInputOf,
   pendingPageOf,
+  untaken,
   waitingCalls,
   type EntryId,
   type HistoryEntry,
@@ -106,7 +107,7 @@ async function pendingOf<P>(
 ): Promise<Outcome<readonly PendingInput[], SessionFailure>> {
   const snapshot = await readSnapshot(view, access, 'readPending')
   if ('failure' in snapshot) return snapshot
-  const wanted = new Set<InputId>(snapshot.ok.pending)
+  const wanted = new Set<InputId>(untaken(snapshot.ok))
   if (wanted.size === 0) return succeed([])
   const accepted = await acceptancesOf(view, access, wanted)
   if ('failure' in accepted) return accepted

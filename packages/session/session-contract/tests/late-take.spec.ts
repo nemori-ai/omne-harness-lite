@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest'
-import { foldInputFate, type InputFate, type InputId, type RunId } from '../src/index.ts'
+import {
+  foldInputFate,
+  isGoesOnInput,
+  judgeRunStart,
+  type InputFate,
+  type InputId,
+  type RunId,
+} from '../src/index.ts'
 import { OPERATIONS, type Node } from './changeover-operations.ts'
 import { origin } from './changeover-search.ts'
 import { REAL, committed } from './changeover-session.ts'
@@ -118,5 +125,26 @@ it.each(CELLS)(
     expect(at(...took, 'take', ...ends)).toEqual({ waits, fate: expected })
     expect(at(...took, ...ends)).toEqual({ waits, fate: expected })
     expect(at(...took, ...ends, 'take')).toEqual({ waits, fate: expected })
+  },
+)
+
+it.each([
+  ['attended', true],
+  ['unattended', false],
+] as const)(
+  'what goes on with the work and was not taken, as its Run hands off and is paused: %s',
+  (attendance, goesOn) => {
+    const steps = ['handoff', 'completed', 'start', 'handoff', 'paused']
+    const { snapshot, log } = walked(attendance, steps).session
+    const waits = snapshot.pending.filter(isGoesOnInput)
+    expect(waits).toHaveLength(goesOn ? 1 : 0)
+    expect(snapshot.goingOn?.input).toBe(waits[0])
+    expect(judgeRunStart(snapshot, 'interactive').kind).toBe(
+      goesOn ? 'awaiting-person' : 'no-input',
+    )
+    const fate = foldInputFate('first' as InputId, log, attendance)
+    expect(fate).toMatchObject(
+      goesOn ? { kind: 'taken' } : { kind: 'answered', terminal: 'failed' },
+    )
   },
 )

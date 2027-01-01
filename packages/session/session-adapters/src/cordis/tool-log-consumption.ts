@@ -588,7 +588,7 @@ export function createSessionToolLogConsumptionPlugin(input: SessionToolLogConsu
             policy: DEFAULT_INTERPRETATION_RETRY,
             stopping: stopping.signal,
             also: ['interpreted'],
-            recovered: (target, { committed }) => committed || consumed(target),
+            wake: consumed,
             async work({ tenant, session: sessionId, execution }) {
               let principal: Outcome<unknown, SessionCoordinatorPrincipalFailure>
               try {

@@ -40,7 +40,10 @@ export function transient(failure: SessionFailure): boolean {
 const comesAgain = (answer: Answered<unknown>): answer is Readonly<{ failure: SessionFailure }> =>
   'failure' in answer && !('lasting' in answer) && transient(answer.failure)
 
-type Rounds<T> = Readonly<{
+/** What a round wrote; nothing of it when it found all written. */
+type Wrote = Readonly<{ committed: boolean | number }>
+
+type Rounds<T extends Wrote> = Readonly<{
   policy: InterpretationRetry
   stopping: AbortSignal
   also: readonly Wake[]
@@ -48,14 +51,14 @@ type Rounds<T> = Readonly<{
   work(target: PublishedTarget): Promise<Answered<T> | null>
   ended(target: PublishedTarget, answer: Answered<T>): void
   waits(target: PublishedTarget, failure: SessionFailure, next: Retry): void
-  /** An answer after a commit whose outcome was unknown: what it wrote, if it stands, nobody has told of. */
-  recovered?(target: PublishedTarget, value: T): void
+  /** Tells the other side to read again. A round that commits tells by itself; this is for a commit that stood though its outcome was unknown. */
+  wake(target: PublishedTarget): void
 }>
 
 type Waiting = Readonly<{ wait: AbortController; unknown: boolean }>
 
 // A wait leaves the queue of the session free; an execution has one at a time, a notice that fails meanwhile leaves the retry to it, and one that is answered ends it.
-export function subscribeRetried<T>(ctx: Context, rounds: Rounds<T>): void {
+export function subscribeRetried<T extends Wrote>(ctx: Context, rounds: Rounds<T>): void {
   const { policy, stopping } = rounds
   const retrying = new Map<string, Waiting>()
   const attempt = async (target: PublishedTarget, retry: Retry | null): Promise<void> => {
@@ -66,7 +69,7 @@ export function subscribeRetried<T>(ctx: Context, rounds: Rounds<T>): void {
       before?.wait.abort()
       retrying.delete(key)
       if (answer === null) return
-      if ('ok' in answer && before?.unknown === true) rounds.recovered?.(target, answer.ok)
+      if ('ok' in answer && before?.unknown === true && !answer.ok.committed) rounds.wake(target)
       rounds.ended(target, answer)
       return
     }

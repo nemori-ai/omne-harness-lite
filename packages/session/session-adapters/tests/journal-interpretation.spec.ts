@@ -764,6 +764,24 @@ describe('the backoff of the event queue and its one retry per execution (#1216 
     expect(logOperations(f.s)).toHaveLength(1)
   })
 
+  it('a commit that stood, though each of its sends answered unknown, still wakes the entries consumption, and once', async () => {
+    const f = await interpreted('ad02-unknown-stood')
+    for (let n = 0; n < 3; n += 1)
+      f.script.push(async (inner, input) => {
+        await inner(input)
+        throw new Error('the reply was lost')
+      })
+    let woken = 0
+    f.c.ctx.on('session-adapters/journal-interpreted', () => void (woken += 1))
+    await started(f.s, f.c.ports())
+    await vi.waitFor(() => expect(woken).toBe(1), { timeout: 5000 })
+    await settle()
+    expect(f.sent).toHaveLength(3)
+    expect(await readThrough(f.s)).toBe('1')
+    expect(logOperations(f.s)).toHaveLength(1)
+    expect(woken).toBe(1)
+  })
+
   it('an execution has one retry waiting: a failure while it waits leaves the retry to it; a commit in between ends it, and a failure after that gets one of its own', async () => {
     const f = await interpreted('ad02-one-retry', {
       retry: { initialMs: 60_000, multiplier: 2, maxMs: 60_000 },
