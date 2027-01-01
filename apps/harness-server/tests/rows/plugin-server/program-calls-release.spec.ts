@@ -63,7 +63,9 @@ it(
       await send([extensions('configure', turnsItOn)])
       const card = await pendingCard(tree, session, 'the change of the setting')
       await answerCard(tree, card, ['--option', 'allow-once'], 'allow-once')
-      expect(await settled(ended())).toContain('it is for a person to set, on the settings page')
+      expect(await settled(ended())).toContain(
+        'it is for a person to set, on the page of plugin obsidian-vault',
+      )
       expect(await said()).toContain(refusal)
 
       await letProgramsCall(tree, true)
