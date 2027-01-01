@@ -21,7 +21,7 @@ import {
   type PassageId,
 } from '@omne-harness/agent-contract'
 import { canonical } from '../canonical.ts'
-import { createCardDesk, type CardDesk } from '../card-desk.ts'
+import { createCardDesk, PRESENTING_UNKNOWN, type CardDesk } from '../card-desk.ts'
 import { agentEvidence, cardRequestIdentity, cardRound } from '../identities.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import type { MemberCards } from './passes.ts'
@@ -115,7 +115,7 @@ export class CardSteps<P, B extends ContentBlock> {
     const presented = await this.desk.present({ passage, round, ...requestOf(read, round) })
     if ('failure' in presented) return this.host.unless(presented.failure)
     const { ok } = presented
-    if (ok.kind === 'unknown') return 'idle'
+    if (ok.kind === 'unknown') return this.host.unless(ok.failure)
     if (ok.kind === 'refused') return this.close(read, view, card, 'refused')
     const shown = { call, action: card.action, point: card.point, passage, round, cards: ok.cards }
     const waits = this.host.waitsOf(read, this.host.openOf(view), null, [
@@ -248,7 +248,7 @@ export class CardSteps<P, B extends ContentBlock> {
       ...requestOf(read, round),
     })
     if ('failure' in found) return this.host.unless(found.failure)
-    if (found.ok.kind === 'unknown') return 'idle'
+    if (found.ok.kind === 'unknown') return this.host.unless(PRESENTING_UNKNOWN)
     return found.ok.kind === 'presented' ? { cards: found.ok.cards } : { answered: null }
   }
 

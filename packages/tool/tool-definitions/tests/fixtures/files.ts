@@ -277,8 +277,8 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
     config: filesConstruction(),
     text: (path: string) =>
       new TextDecoder('utf-8', { ignoreBOM: true }).decode(files.get(path)?.bytes),
-    set: (path: string, text: string) =>
-      files.set(path, { bytes: encoder.encode(text), version: '1' }),
+    set: (path: string, text: string, version = '1') =>
+      files.set(path, { bytes: encoder.encode(text), version }),
     /** As a file system or a platform where a change cannot depend on the content. */
     withoutContentChecks: () => {
       checksContent = false

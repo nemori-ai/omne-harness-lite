@@ -1,4 +1,4 @@
-import { inflateSync } from 'fflate'
+import { deflateSync, inflateSync } from 'fflate'
 
 /** Why a file cannot be read: it asks for a password, it is no whole package, or it is more than is unpacked here. */
 export type Unreadable = 'encrypted' | 'damaged' | 'too-large'
@@ -14,6 +14,7 @@ export type ZipEntry = Readonly<{
   crc: number
   packed: Uint8Array
   expandedBytes: number
+  inDirectory: Uint8Array
 }>
 
 const END = 0x06054b50
@@ -36,7 +37,6 @@ function endOf(view: DataView): number {
   return -1
 }
 
-/** No name that is empty, starts at a root, or has a step that is no folder of the package. */
 const isPlainName = (name: string) => !/^$|^\/|\0|(?:^|\/)\.{1,2}(?:\/|$)/u.test(name)
 
 function packedFrom(view: DataView, local: number, end: number): number | undefined {
@@ -66,7 +66,8 @@ function entryAt(
   if ((method !== 0 && method !== 8) || !isPlainName(name) || to > end) return 'damaged'
   const crc = view.getUint32(at + 16, true)
   const expandedBytes = view.getUint32(at + 24, true)
-  return { entry: { name, method, crc, packed: bytes.subarray(from, to), expandedBytes }, next }
+  const [packed, inDirectory] = [bytes.subarray(from, to), bytes.subarray(at, next)]
+  return { entry: { name, method, crc, packed, expandedBytes, inDirectory }, next }
 }
 
 /** The entries of a ZIP package in the order of its directory, or why there are none to read. Nothing is unpacked. */
@@ -123,4 +124,53 @@ const inflated = ({ packed, expandedBytes }: ZipEntry): Uint8Array | undefined =
 export function unpacked(entry: ZipEntry): Uint8Array | undefined {
   const bytes = entry.method === 0 ? entry.packed : inflated(entry)
   return bytes?.byteLength === entry.expandedBytes && crcOf(bytes) === entry.crc ? bytes : undefined
+}
+
+const HAS_SIZES_AFTER = 8
+
+function localOf(told: Uint8Array, nameBytes: number): Uint8Array {
+  const local = new Uint8Array(LOCAL_BYTES + nameBytes)
+  local.set(told.subarray(6, 28), 4)
+  local.set(told.subarray(28, 30), 26)
+  local.set(told.subarray(DIRECTORY_BYTES, DIRECTORY_BYTES + nameBytes), LOCAL_BYTES)
+  viewOf(local).setUint32(0, LOCAL, true)
+  return local
+}
+
+/** A package with other bytes in some of its parts, or without them. The others are put back as they were packed. */
+export function repacked(
+  entries: ReadonlyMap<string, ZipEntry>,
+  changed: ReadonlyMap<string, Uint8Array | undefined>,
+): Uint8Array {
+  const parts: Uint8Array[] = []
+  const directory: Uint8Array[] = []
+  let at = 0
+  for (const entry of entries.values()) {
+    const bytes = changed.get(entry.name)
+    if (bytes === undefined && changed.has(entry.name)) continue
+    const packed = bytes === undefined ? entry.packed : deflateSync(bytes)
+    const told = Uint8Array.from(entry.inDirectory)
+    const view = viewOf(told)
+    view.setUint16(8, view.getUint16(8, true) & ~HAS_SIZES_AFTER, true)
+    if (bytes !== undefined) {
+      view.setUint16(10, 8, true)
+      view.setUint32(16, crcOf(bytes), true)
+      view.setUint32(24, bytes.byteLength, true)
+    }
+    view.setUint32(20, packed.byteLength, true)
+    view.setUint32(42, at, true)
+    const local = localOf(told, view.getUint16(28, true))
+    parts.push(local, packed)
+    directory.push(told)
+    at += local.byteLength + packed.byteLength
+  }
+  const size = directory.reduce((sum, { byteLength }) => sum + byteLength, 0)
+  const end = new Uint8Array(END_BYTES)
+  const view = viewOf(end)
+  view.setUint32(0, END, true)
+  view.setUint16(8, directory.length, true)
+  view.setUint16(10, directory.length, true)
+  view.setUint32(12, size, true)
+  view.setUint32(16, at, true)
+  return new Uint8Array(Buffer.concat([...parts, ...directory, end]))
 }

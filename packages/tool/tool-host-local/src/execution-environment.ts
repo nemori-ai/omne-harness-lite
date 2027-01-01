@@ -103,7 +103,7 @@ function authorOf<P>(
   request: EnvPreparationInput<P>,
   plan: EnvironmentPlan<P>,
   lease: EnvironmentLease,
-  ports: Pick<AuthorEnvironmentInput<P>, 'naming' | 'media' | 'reader' | 'seenFiles'>,
+  ports: Pick<AuthorEnvironmentInput<P>, 'naming' | 'media' | 'reader' | 'seenFiles' | 'comparers'>,
 ) {
   const { directory = request.request.directory, standing = directory?.roots } = plan.admitted ?? {}
   const { name } = request.request.availability.definition
@@ -196,14 +196,22 @@ export type LocalExecutionEnvironmentInput<P> = Readonly<{
   media?: AuthorEnvironmentInput<P>['media']
   reader?: AuthorEnvironmentInput<P>['reader']
   seenFiles?: SeenFilesSource<P>
+  comparers?: AuthorEnvironmentInput<P>['comparers']
   cleanup: OriginalCleanup
   storage?: Omit<EnvironmentStorageOptions, 'store'>
 }>
-function authorPorts<P>({ naming, media, reader, seenFiles }: LocalExecutionEnvironmentInput<P>) {
+function authorPorts<P>({
+  naming,
+  media,
+  reader,
+  seenFiles,
+  comparers,
+}: LocalExecutionEnvironmentInput<P>) {
   const ports = {
     naming,
     media: media ?? (() => undefined),
     ...(reader === undefined ? {} : { reader }),
+    ...(comparers === undefined ? {} : { comparers }),
   }
   if (seenFiles === undefined) return () => ports
   const contents = createSeenContents(seenFiles.keptBytes)

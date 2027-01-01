@@ -1600,6 +1600,14 @@
       "source": "packages/office-files/SPEC.md"
     },
     {
+      "id": "packages/office-files/office-files-tools",
+      "paths": ["packages/office-files/office-files-tools/src/**"],
+      "layer": "unknown",
+      "domains": ["office-files"],
+      "status": "candidate",
+      "source": "packages/office-files/SPEC.md"
+    },
+    {
       "id": "packages/office-files/office-files-plugin",
       "paths": ["packages/office-files/office-files-plugin/src/**"],
       "layer": "assembly",
