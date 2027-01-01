@@ -39,6 +39,11 @@ export type SessionControlReceipt<T> = Readonly<{
   source: DurableEvidence
   answer: SessionControlAnswer<T>
 }>
+/** `handed-to-tool`: the log of this work thread does not know the call; a call of it made it and left it, and Tool holds the stop. */
+export type SessionStopReceipt = Omit<SessionControlReceipt<SessionCallTerminal>, 'answer'> &
+  Readonly<{
+    answer: SessionControlAnswer<SessionCallTerminal> | Readonly<{ kind: 'handed-to-tool' }>
+  }>
 export type ControlOperationResolution =
   | Readonly<{
       kind: 'committed'

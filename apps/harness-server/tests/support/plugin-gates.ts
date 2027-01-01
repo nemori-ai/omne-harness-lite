@@ -1,5 +1,6 @@
 import { expect } from 'vitest'
 import { savedTenant } from '../r9/support.ts'
+import { gateInForce } from './gate-in-force.ts'
 import { tenantOf } from './protocol-clients.ts'
 import type { ReleaseTree } from './release-tree.ts'
 import { settled } from './tools-flow.ts'
@@ -14,9 +15,7 @@ export async function gateItem(tree: ReleaseTree, plugin: string, item: string) 
     owner: ownerOf(plugin),
     item,
   })
-  return read.outcome === 'succeeded' && read.body.item.kind === 'permission'
-    ? read.body.item
-    : undefined
+  return gateInForce(read)
 }
 
 /** What a person picks at a gate of a plugin, for all of its sessions. */

@@ -43,6 +43,7 @@ export type FormBeatCommand = Readonly<{
   now: Instant
   listLimit: number
   standingOpen: number | null
+  standingSet?: string
   defaults: RecipientDefaults
   only?: readonly SendIdentity[]
   key?: string
@@ -160,33 +161,50 @@ export function formBeatUnit(txn: NotificationTxn, command: FormBeatCommand): Fo
   const key = command.key ?? command.slot.index
   const existing = txn.unit(unitId(command.destination, 'beat', key))
   if (existing !== null) return { kind: 'recalled', unit: unitOf(existing) }
-  const facts = { ...destination, channelPresent: true, minIntervalMs: 0 }
+  const { standingSet } = command
+  const facts = {
+    ...destination,
+    channelPresent: true,
+    minIntervalMs: 0,
+    standingNews: standingSet === undefined || standingSet !== destination.standingTold,
+  }
   const box = txn.unresolved(destination.recipient)
   const plan =
     command.only === undefined
       ? planBeat(command.slot, facts, box, command.standingOpen, entry =>
           txn.lastUnitAt(destination, entry.identity),
         )
-      : chosenBeat(box.filter(within(command.only)), command.standingOpen)
+      : chosenBeat(box.filter(within(command.only)), command.standingOpen, facts.standingNews)
   if (plan.kind !== 'form') return plan
   const body = composeBody('beat', plan.members, command.listLimit, plan.standingOpen)
   const unit = insert(txn, destination, 'beat', key, body, plan.members, command.now)
   const strongMembers = plan.members.filter(entry => entry.level === 'strong')
-  if (strongMembers.length > 0) {
-    const allStrong = strongPendingAt(txn, destination, command.now)
+  const standingTold = standingSet ?? destination.standingTold
+  if (strongMembers.length > 0 || standingTold !== destination.standingTold)
     txn.putDestination({
       ...destination,
-      strongCursor:
-        command.only === undefined
-          ? Math.max(destination.strongCursor, ...strongMembers.map(entry => entry.sequence))
-          : prefixCursor(destination.strongCursor, allStrong, strongMembers),
+      strongCursor: cursorAfterBeat(txn, destination, command, strongMembers),
+      standingTold,
     })
-  }
   return { kind: 'formed', unit: unitOf(unit) }
 }
 
-function chosenBeat(members: readonly BoxEntry[], standingOpen: number | null) {
-  if (members.length === 0 && (standingOpen ?? 0) === 0) return { kind: 'nothing' } as const
+function cursorAfterBeat(
+  txn: NotificationTxn,
+  destination: Destination,
+  command: FormBeatCommand,
+  strongMembers: readonly BoxEntry[],
+): number {
+  const { strongCursor } = destination
+  if (strongMembers.length === 0) return strongCursor
+  return command.only === undefined
+    ? Math.max(strongCursor, ...strongMembers.map(entry => entry.sequence))
+    : prefixCursor(strongCursor, strongPendingAt(txn, destination, command.now), strongMembers)
+}
+
+function chosenBeat(members: readonly BoxEntry[], standingOpen: number | null, news: boolean) {
+  if (members.length === 0 && !(news && (standingOpen ?? 0) > 0))
+    return { kind: 'nothing' } as const
   return { kind: 'form', members, standingOpen } as const
 }
 

@@ -47,7 +47,12 @@ function hooksOf() {
   return {
     latch: new ReportLatch(),
     readGate: { pause: () => undefined, resume: () => undefined },
-    readers: { count: () => 0, retireIdle: () => null, slotFreed: () => undefined },
+    readers: {
+      count: () => 0,
+      readsPending: () => false,
+      retireIdle: () => null,
+      slotFreed: () => undefined,
+    },
     durability: {
       sent: () => undefined,
       scoped: () => undefined,

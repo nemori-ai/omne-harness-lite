@@ -132,8 +132,8 @@ export { SessionIdentityBridgeProvider } from './cordis/identity-bridge.ts'
 export {
   createSessionCallControlPlugin,
   createToolCallControl,
-  type ToolCallControlInput,
 } from './cordis/tool-call-control.ts'
+export type { ToolCallControlInput } from './cordis/tool-call-states.ts'
 export { createSessionScopeReleasePlugin } from './cordis/scope-release.ts'
 export {
   createSessionToolLogConsumptionPlugin,

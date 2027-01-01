@@ -8,6 +8,8 @@ export {
   createGovernanceLocalDestination,
   type GovernanceLocalOptions,
   type GovernanceLocalCoordination,
+  type GovernanceStartupReason,
+  type GovernanceStartupStep,
 } from './provider.ts'
 export type { GovernanceProviderClose } from './provider-lifetime.ts'
 export { createGovernanceCatalog, type GovernanceProjectionRead } from './catalog.ts'

@@ -313,6 +313,7 @@
 | [UL-long-run](terms/agent-runtime-loop.md#ul-long-run--长程--long-run) | 长程 | Long Run | 一段对话被人打开的一种开法：每句话、每处变化都要有交代；**开了关不掉** |
 | [UL-long-run-book](terms/agent-runtime-loop.md#ul-long-run-book--长程账--long-run-book) | 长程账 | Long-Run Book | 一条开了长程的工作线的那一份记录：要什么、还差什么、凭什么；**不存原话，不是记忆** |
 | [UL-long-run-ask](terms/agent-runtime-loop.md#ul-long-run-ask--长程要求--long-run-ask) | 长程要求 | Long-Run Ask | 人此刻要的一件事，大到能单独说对不对；**只由人的话生出、改动、撤销** |
+| [UL-standing-ask](terms/agent-runtime-loop.md#ul-standing-ask--一直要守的--standing-ask) | 一直要守的 | Standing Ask | 这件活里从此每次都要照做的规矩；**没有办到的一天，不算还差** |
 | [UL-long-run-disposition](terms/agent-runtime-loop.md#ul-long-run-disposition--长程交代--long-run-disposition) | 长程交代 | Long-Run Disposition | 人的一句话或外面的一处变化在账上归结成什么；**不是输入的去向** |
 | [UL-long-run-evidence](terms/agent-runtime-loop.md#ul-long-run-evidence--长程凭据--long-run-evidence) | 长程凭据 | Long-Run Evidence | 说一条要求办到了的依据，会过期；**不是模型凭据那类秘密** |
 

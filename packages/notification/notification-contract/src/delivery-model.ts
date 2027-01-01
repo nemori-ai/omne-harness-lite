@@ -28,6 +28,7 @@ export type Destination = DestinationRef &
     strongUnits: number
     /** Since when delivery to this destination is stopped, or null while it is not. */
     blockedSince: Instant | null
+    standingTold?: string | undefined
   }>
 
 export type BoxEntry = NotificationRecord &

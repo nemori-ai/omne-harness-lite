@@ -89,6 +89,13 @@ export function toolsFailure(failure: ToolFailure, asked: ToolsAsked): CallFailu
   }
 }
 
+/** The place of the target was sealed before one took it, so calling again does nothing twice. */
+export const notTakenInTime = (name: string): CallFailure => ({
+  kind: 'busy',
+  why: `${name} was not taken in time, and this call of it never will be`,
+  again: 'now',
+})
+
 type Completed = Extract<ToolsExecuteAnswer, { kind: 'completed' }>
 /** The target ran; only its result cannot be carried by this answer. */
 export const uncarried = (name: string, { reference }: Completed): CallFailure => ({

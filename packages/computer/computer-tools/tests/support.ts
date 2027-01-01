@@ -71,6 +71,16 @@ export function made() {
 
 type Scope = Parameters<typeof attachComputerCall>[0]
 
+/** A command, and what its own reader makes of the arguments. */
+export function readCall(command: string, params: Readonly<Record<string, unknown>>) {
+  const registration = readToolRegistration(made())
+  if (registration?.kind !== 'commands') throw new Error('Expected commands')
+  const operation = registration.operations.find(([name]) => name === command)![1]
+  const text = JSON.stringify(params)
+  const given = { original: text, effective: text, complete: true } as const
+  return { operation, args: operation.author.parameters.parse(given) }
+}
+
 export function world(apps: ScriptedApp[] = [notes()]) {
   const paper = scriptedDesktop(apps)
   const acting = scriptedActing(paper)
@@ -148,16 +158,12 @@ export function world(apps: ScriptedApp[] = [notes()]) {
       meanwhile?: () => Promise<void>
     }> = {},
   ) {
-    const registration = readToolRegistration(made())
-    if (registration?.kind !== 'commands') throw new Error('Expected commands')
-    const operation = registration.operations.find(([name]) => name === command)![1]
-    const text = JSON.stringify(params)
-    const args = operation.author.parameters.parse({
-      original: text,
-      effective: text,
-      complete: true,
-    })
-    if ('failure' in args) throw new Error(JSON.stringify(args.failure))
+    const { operation, args } = readCall(command, params)
+    if ('failure' in args) {
+      const { problems } = args.failure
+      if (problems === undefined) throw new Error(JSON.stringify(args.failure))
+      return failed(command, { kind: 'invalid', problems })
+    }
     const fresh = createIndependentToolScope({
       limits: {
         authorBufferBytes: 65536,

@@ -150,6 +150,9 @@ describe('planBeat', () => {
 
   it('forms for open standing items alone, and says so when they could not be read', () => {
     expect(planBeat(slot, facts(), [], 2)).toEqual({ kind: 'form', members: [], standingOpen: 2 })
+    const told = { ...facts(), standingNews: false }
+    expect(planBeat(slot, told, [], 2)).toEqual(nothing)
+    expect(planBeat(slot, told, box, 2)).toEqual({ kind: 'form', members: box, standingOpen: 2 })
     expect(planBeat(slot, facts(), box, null)).toEqual({
       kind: 'form',
       members: box,

@@ -28,6 +28,8 @@ export function lateSessions(holder: Mounted): GoalSessions {
     running: (...input) => holder.sessions?.running(...input) ?? Promise.resolve(UNAVAILABLE),
     after: (...input) => holder.sessions?.after(...input) ?? Promise.resolve(UNAVAILABLE),
     begins: (...input) => holder.sessions?.begins(...input) ?? Promise.resolve(UNAVAILABLE),
+    brokenRound: (...input) =>
+      holder.sessions?.brokenRound(...input) ?? Promise.resolve(UNAVAILABLE),
   }
 }
 

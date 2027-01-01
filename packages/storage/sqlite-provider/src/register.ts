@@ -10,7 +10,7 @@ import {
 import { type Core, sameScope } from './core.ts'
 import type { Acquired } from './admission.ts'
 import type { Granted } from './waiting.ts'
-import type { OpenOutcome, ReadyDomain } from './domains.ts'
+import { NO_SLOT, type Hold, type OpenOutcome, type ReadyDomain } from './domains.ts'
 import { DOMAIN_BYTES, decodeScope, isDigest, isName, refusedText } from './fields.ts'
 import type { RegisterBatchReply, RegisterReply, RegistrationSpec } from './worker/protocol.ts'
 import { observeReply, WorkerExited } from './writer-client.ts'
@@ -56,12 +56,13 @@ function judge(core: Core, input: CombinationRegistrationV2): Judged {
 
 type BatchOutcome =
   | Readonly<{ kind: 'reply'; reply: RegisterReply }>
-  | Readonly<{ kind: 'rejected'; reason: RegisterRejectReason }>
+  | Readonly<{ kind: 'rejected'; reason: RegisterRejectReason; diagnostic?: string }>
   | Readonly<{ kind: 'unknown'; diagnostic: string }>
   | Readonly<{ kind: 'error'; error: unknown }>
 
 type BatchItem = Readonly<{
   spec: RegistrationSpec
+  unhold: Hold
   resolve: (outcome: BatchOutcome) => void
   expire: (diagnostic: string) => void
 }>
@@ -112,7 +113,8 @@ function resolveEnsureFailure(item: BatchItem, outcome: OpenOutcome): boolean {
     return true
   }
   if (outcome.kind !== 'ready') {
-    item.resolve({ kind: 'rejected', reason: 'domain_unavailable' })
+    const said = outcome.kind === 'failed' ? { diagnostic: outcome.diagnostic } : {}
+    item.resolve({ kind: 'rejected', reason: 'domain_unavailable', ...said })
     return true
   }
   return false
@@ -140,6 +142,7 @@ async function prepareBatch(
   items: readonly BatchItem[],
 ): Promise<Readonly<{ entry: ReadyDomain; active: BatchItem[] }> | null> {
   let entry: ReadyDomain | null = null
+  let refused: OpenOutcome | null = null
   const active: BatchItem[] = []
   for (const item of items) {
     // What a system domain keeps rests on facts other owners answered; asked before a new one is made.
@@ -147,17 +150,21 @@ async function prepareBatch(
       item.resolve({ kind: 'rejected', reason: 'domain_quarantined' })
       continue
     }
-    const outcome = await core.domains.ensure(domain, item.spec)
-    if (resolveEnsureFailure(item, outcome)) continue
-    if (outcome.kind !== 'ready') continue
-    if (outcome.created === item.spec) {
-      item.resolve({ kind: 'reply', reply: { kind: 'registered' } })
-      continue
+    // Asked once: a later item may have come to a writer told to leave, which these here still hold.
+    if (entry === null) {
+      const outcome: OpenOutcome =
+        refused ?? (await core.domains.ensure(domain, item.spec, item.unhold))
+      if (outcome === NO_SLOT) refused = outcome
+      if (resolveEnsureFailure(item, outcome)) continue
+      if (outcome.kind !== 'ready') continue
+      entry = outcome.entry
+      if (outcome.created === item.spec) {
+        item.resolve({ kind: 'reply', reply: { kind: 'registered' } })
+        continue
+      }
     }
-    const ready = outcome.entry
-    if (resolveReadyIssue(core, item, ready)) continue
-    core.memo.doubt(ready)
-    entry = ready
+    if (resolveReadyIssue(core, item, entry)) continue
+    core.memo.doubt(entry)
     active.push(item)
   }
   return entry === null || active.length === 0 ? null : { entry, active }
@@ -333,10 +340,10 @@ function enqueueItem(
 export function createRegister(core: Core): SqlStorage['registerCombination'] {
   const queues = new Map<string, BatchQueue>()
   return async (input: CombinationRegistrationV2): Promise<RegisterResultV2> => {
-    const rejection = (reason: RegisterRejectReason): RegisterResultV2 => ({
+    const rejection = (reason: RegisterRejectReason, said?: string): RegisterResultV2 => ({
       kind: 'rejected_before_accept',
       reason,
-      diagnostic: core.diagnostic(refusedText(reason)),
+      diagnostic: core.diagnostic(said ?? refusedText(reason)),
     })
     const judged = judge(core, input)
     if (judged.kind === 'rejected') return rejection(judged.reason)
@@ -374,11 +381,11 @@ export function createRegister(core: Core): SqlStorage['registerCombination'] {
     const work = async (): Promise<RegisterResultV2> => {
       try {
         const outcome = await new Promise<BatchOutcome>(resolve => {
-          enqueueItem(core, queues, transactionDomain, { spec, resolve, expire })
+          enqueueItem(core, queues, transactionDomain, { spec, unhold, resolve, expire })
         })
         switch (outcome.kind) {
           case 'rejected':
-            return rejection(outcome.reason)
+            return rejection(outcome.reason, outcome.diagnostic)
           case 'unknown':
             return unknown(outcome.diagnostic)
           case 'error':

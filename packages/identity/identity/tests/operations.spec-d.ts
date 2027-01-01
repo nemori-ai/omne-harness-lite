@@ -25,6 +25,8 @@ declare const registered: RegisterAndActivateOutcome
 if (registered.kind === 'succeeded') {
   const _tenant: TenantId = registered.tenant
   const _account: AccountId = registered.account
+} else if (registered.kind === 'basis-unavailable') {
+  const _diagnostic: string = registered.diagnostic
 } else {
   const _kind: 'not-loginable' = registered.kind
   // @ts-expect-error not-loginable tells nothing about the identifier

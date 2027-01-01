@@ -86,8 +86,8 @@ export function pluginHost(name: string) {
         text => text,
       )
     },
-    tenantJob(ctx: Context, job: string, run: (tenant: string) => void) {
-      const held = localityOf(ctx).job(job, tenant => run(tenant))
+    tenantJob(ctx: Context, job: string, run: (tenant: string, gained: boolean) => void) {
+      const held = localityOf(ctx).job(job, (tenant, reason) => run(tenant, reason === 'gained'))
       ctx.effect(() => () => held.withdraw(), `${job}.tenant-job`)
       return held
     },

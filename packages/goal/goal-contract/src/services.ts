@@ -141,4 +141,5 @@ export interface GoalStanding {
 export interface GoalReconciling {
   /** Hands over what a tenant's goals still owe their sessions. Safe to call at any time, any number of times. */
   reconcile(tenant: string): Promise<void>
+  look(tenant: string, session?: string): Promise<void>
 }

@@ -180,6 +180,13 @@ const CALL_WORD: Readonly<Record<CallStanding, ReactNode>> = {
   denied: <StateWord state="refused" />,
   background: <StateWord state="background" />,
   cancelled: <StateWord state="cancelled" />,
+  withdrawn: <span className="omne-process-word">撤回了</span>,
+  kept: (
+    <>
+      <StateWord state="ended" />
+      <span className="omne-process-word">结果留着</span>
+    </>
+  ),
   ended: UNKNOWN_RESULT,
   'no-result': UNKNOWN_RESULT,
 }

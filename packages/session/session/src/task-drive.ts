@@ -12,12 +12,14 @@ import { sessionKey, type Scheduling, type SessionRef } from './scheduling.ts'
 
 export type TaskDrive = Readonly<{ trigger(ref: SessionRef): void }>
 
-/** What one step on a task came to: nothing to record yet, or a fact, after which the task may still be open. */
+/** What one step on a task came to: nothing to record yet, nothing left to do, or a fact, after which the task may still be open. */
 export type TaskStep =
+  | Readonly<{ kind: 'done' }>
   | Readonly<{ kind: 'later' }>
   | Readonly<{ kind: 'record'; fact: ProducerFact; open: boolean }>
 
 export const LATER: TaskStep = Object.freeze({ kind: 'later' })
+export const DONE: TaskStep = Object.freeze({ kind: 'done' })
 
 export type DrivenTask = Readonly<{ key: string; step(): Promise<TaskStep> }>
 
@@ -78,6 +80,7 @@ export function createTaskDrive<P>(
   ): Promise<number | null> => {
     const made = before + 1
     const step = await task.step().catch(() => LATER)
+    if (step.kind === 'done') return null
     if (step.kind === 'record' && (await record(ref, step.fact).catch(() => false)))
       return step.open ? 0 : null
     if (firstCapped(repeats, made))

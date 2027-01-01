@@ -3,7 +3,12 @@ import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it } from 'vitest'
 import { supplyRiskWatch } from '../../../src/rows/calendar/context.ts'
 
-type Health = Readonly<{ horizon: string; supply: string; remainingCoverageDays: number | null }>
+type Health = Readonly<{
+  horizon: string
+  supply: string
+  remainingCoverageDays: number | null
+  consecutiveFailures?: number
+}>
 const OK: Health = { horizon: 'ok', supply: 'ok', remainingCoverageDays: null }
 const DAY = 24 * 3_600_000
 // 00:30 of 2026-06-11 in Tokyo.
@@ -62,6 +67,21 @@ describe('telling that the open supply risks changed', () => {
     w.set(OK)
     await w.ran()
     expect(w.told).toHaveLength(2)
+    w.stop()
+  })
+
+  it('tells once more when an open risk reads otherwise: another failure in a row, or fewer days left', async () => {
+    const w = world({ ...OK, supply: 'failed', consecutiveFailures: 1 })
+    await w.ran()
+    w.set({ ...OK, supply: 'failed', consecutiveFailures: 2 })
+    await w.ran()
+    await w.ran()
+    expect(w.told).toHaveLength(1)
+    w.set({ horizon: 'warning', supply: 'ok', remainingCoverageDays: 290 })
+    await w.ran()
+    w.set({ horizon: 'warning', supply: 'ok', remainingCoverageDays: 289 })
+    await w.ran()
+    expect(w.told).toHaveLength(3)
     w.stop()
   })
 

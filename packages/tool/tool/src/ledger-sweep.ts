@@ -5,7 +5,7 @@ import {
   type ToolBodyRef,
   type ToolInstant,
 } from '@omne-harness/tool-contract/provider'
-import type { ToolCallId } from '@omne-harness/tool-contract'
+import type { FixedToolRequest, ToolCallId } from '@omne-harness/tool-contract'
 import type { ToolLedgerPorts } from './construction.ts'
 import { INITIAL_REVISION } from './evidence.ts'
 import { instantAfter } from './instant.ts'
@@ -31,7 +31,11 @@ export type ToolLedgerSweep = Readonly<{
 
 export type CallRemoval = Readonly<{
   graceMs: number
-  hostRecords: (tenant: TenantId, call: ToolCallId) => Reply<'removed' | 'held'>
+  hostRecords: (
+    tenant: TenantId,
+    call: ToolCallId,
+    request: FixedToolRequest,
+  ) => Reply<'removed' | 'held'>
 }>
 
 type SweepTransaction = <T>(
@@ -109,7 +113,8 @@ export function createLedgerSweep<P>(ports: SweepPorts<P>): ToolLedgerSweep {
     if ('failure' in snapshot) return snapshot
     if (!quiet(snapshot.ok)) return postpone(entry, now)
     if (snapshot.ok.call !== null) {
-      const host = await ports.removal.hostRecords(entry.domain.tenant, entry.domain.call)
+      const { tenant, call } = entry.domain
+      const host = await ports.removal.hostRecords(tenant, call, snapshot.ok.call.request)
       if ('failure' in host) return host
       if (host.ok === 'held') return postpone(entry, now)
     }

@@ -9,7 +9,8 @@ const handler: ReadHandlerModule = {
     if (
       'content' in input &&
       typeof input.content === 'string' &&
-      typeof input.tenant === 'string' &&
+      'key' in input &&
+      typeof input.key === 'string' &&
       typeof input.after === 'number' &&
       Number.isSafeInteger(input.after) &&
       input.after >= 0 &&
@@ -19,8 +20,8 @@ const handler: ReadHandlerModule = {
       input.limit <= 16
     ) {
       const rows = port.execute(
-        'SELECT part, payload FROM cc_content WHERE tenant = ? AND digest = ? AND part >= ? ORDER BY part LIMIT ?',
-        [input.tenant, input.content, input.after, input.limit],
+        'SELECT part, payload FROM cc_task_content WHERE task_key = ? AND digest = ? AND part >= ? ORDER BY part LIMIT ?',
+        [input.key, input.content, input.after, input.limit],
       ).rows
       const chunks: { part: number; payload: string }[] = []
       for (const row of rows) {

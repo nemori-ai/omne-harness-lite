@@ -62,23 +62,30 @@ function unready(state: Preprocess, block: Block['id']): Verdict | null {
   return null
 }
 
+/** Whether what a source brings goes in as it is: held, with what was made of it so far, and nobody waits for its preprocessing. */
+export type ComesUnprepared = (source: string) => boolean
+
 /** Holds every medium an input refers to before it is written; gives its facts (ME-4) and snapshot (I-5). */
 export function createReferencesProcessor<P>(
   media: () => IntakeMedia | undefined,
+  comesUnprepared: ComesUnprepared = () => false,
 ): IntakeProcessor<P> {
   type Referring = Extract<Block, { ref: unknown }>
   type Taken = Readonly<{ block: Block }> | Readonly<{ verdict: IntakeVerdict }>
   const stop = (verdict: IntakeVerdict): Taken => ({ verdict })
 
   /** One block that refers to a medium: what goes into the input in its place, or why the input does not go. */
-  async function referred(block: Referring, { request, access }: Screening<P>): Promise<Taken> {
+  async function referred(
+    block: Referring,
+    { request, access, source }: Screening<P>,
+  ): Promise<Taken> {
     const face = media()
     if (face === undefined)
       return stop({ kind: 'unavailable', diagnostic: 'the custody of media is not there' })
     const { tenant } = access
     const read = await face.representations.read({ tenant, ref: block.ref })
     if ('failure' in read) return stop({ kind: 'block', block: block.id, reason: NO_MEDIUM })
-    const refused = unready(read.ok, block.id)
+    const refused = comesUnprepared(source) ? null : unready(read.ok, block.id)
     if (refused !== null) return stop(refused)
     const holder = {
       owner: REFERENCES_PROCESSOR,

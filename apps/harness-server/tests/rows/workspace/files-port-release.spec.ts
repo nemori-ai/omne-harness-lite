@@ -10,6 +10,7 @@ import {
 } from '../../../src/rows/plugin-server/service.ts'
 import { recipeBoxExemplar } from '../../../src/rows/workspace/exemplar.ts'
 import { savedTenant } from '../../r9/support.ts'
+import { gateInForce } from '../../support/gate-in-force.ts'
 import { command, plannedModel } from '../../support/planned-model.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
@@ -62,10 +63,7 @@ async function published(tree: ReleaseTree, needs: readonly string[]) {
   const gate = await pollUntil(
     `invoke to be ${wanted} by default`,
     read,
-    each =>
-      each.outcome === 'succeeded' &&
-      each.body.item.kind === 'permission' &&
-      each.body.item.default === wanted,
+    each => gateInForce(each)?.default === wanted,
   )
   if (gate.outcome !== 'succeeded') throw new Error(gate.outcome)
   return { tenant, owner, gate: gate.body.item }

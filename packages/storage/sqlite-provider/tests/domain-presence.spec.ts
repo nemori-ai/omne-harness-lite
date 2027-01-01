@@ -1,6 +1,6 @@
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   buildMaterials,
   commitRequest,
@@ -124,6 +124,51 @@ it('starts no Worker and removes no file when a registration cannot read the pre
   fault.writerFails = false
   expect(kindOf(await provider.storage.registerCombination(registration(built)))).toBe('registered')
   expect(kindOf(await provider.storage.query(identity()))).toBe('committed')
+})
+
+describe('a domain that could not be opened says which way, and the reason stays domain_unavailable', () => {
+  const told = (result: Readonly<{ kind: string }>) => {
+    const { kind, reason, diagnostic } = result as Record<string, unknown>
+    return [kind, reason, diagnostic]
+  }
+  it.each([
+    [
+      'the presence of its file is not known',
+      'domain_presence_unknown',
+      async () => {
+        const provider = await provide()
+        fault.statDenied = domainFile()
+        return provider
+      },
+    ],
+    [
+      'another generation still holds its writer',
+      'writer_claim_held',
+      async () => {
+        const holding = await provide()
+        await holding.storage.commit(
+          commitRequest(built, { identity: identity({ operationKey: 'holding' }) }),
+        )
+        return provide()
+      },
+    ],
+    [
+      'its writer does not start',
+      'worker_unavailable',
+      async () => {
+        const provider = await provide()
+        fault.writerFails = true
+        return provider
+      },
+    ],
+  ] as const)('%s', async (_name, diagnostic, unable) => {
+    await existingDomain()
+    const { storage } = await unable()
+    const expected = ['rejected_before_accept', 'domain_unavailable', diagnostic]
+    const next = commitRequest(built, { identity: identity({ operationKey: 'key-2' }) })
+    expect(told(await storage.commit(next))).toEqual(expected)
+    expect(told(await storage.registerCombination(registration(built)))).toEqual(expected)
+  })
 })
 
 const domainFiles = async (): Promise<string[]> =>

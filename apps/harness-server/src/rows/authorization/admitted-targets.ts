@@ -7,11 +7,13 @@ export type AdmittedAction = Readonly<{ work: string; position: string }>
 
 /** What a call passes on to: the definition of the target, and the gate its command was judged by. */
 export type AdmittedTarget = Readonly<{ definition: Adoption; gate: ToolActionGate }>
+/** `malformed`: nobody was asked, for this definition does not take the arguments. Another one may take them. */
+export type CarriedTarget = AdmittedTarget & Readonly<{ malformed?: true }>
 
 /** `same-definition`: the target is one version of a held tool. `same-gate`: it is an entry of a source, whose definition also changes for reasons that are not this command's. */
 export type AdmittedMatch = 'same-definition' | 'same-gate'
 
-type Kept = Readonly<Record<AdmittedMatch, string>>
+type Kept = Readonly<{ definition: string; gate: string | null }>
 
 const LIMIT = 4096
 const admitted = new WeakMap<Context, Map<string, Kept | null>>()
@@ -28,16 +30,16 @@ function gateDigest(definition: Adoption, action: ToolActionGate): string {
   })
 }
 
-const keptOf = ({ definition, gate }: AdmittedTarget): Kept => ({
-  'same-definition': canonicalDigest(definition),
-  'same-gate': gateDigest(definition, gate),
+const keptOf = ({ definition, gate, malformed }: CarriedTarget): Kept => ({
+  definition: canonicalDigest(definition),
+  gate: malformed === true ? null : gateDigest(definition, gate),
 })
 
 /** What a `Tools` call was admitted to carry, or null when it carried none. The last judging stands. */
 export function rememberAdmittedTarget(
   ctx: Context,
   action: AdmittedAction,
-  target: AdmittedTarget | null,
+  target: CarriedTarget | null,
 ): void {
   const kept = admitted.get(ctx.root) ?? new Map<string, Kept | null>()
   admitted.set(ctx.root, kept)
@@ -55,5 +57,10 @@ export function wasAdmittedTarget(
   target: AdmittedTarget,
   match: AdmittedMatch,
 ): boolean {
-  return admitted.get(ctx.root)?.get(keyOf(action))?.[match] === keptOf(target)[match]
+  const kept = admitted.get(ctx.root)?.get(keyOf(action))
+  if (kept === undefined || kept === null) return false
+  const now = keptOf(target)
+  return match === 'same-gate' && kept.gate !== null
+    ? kept.gate === now.gate
+    : kept.definition === now.definition
 }

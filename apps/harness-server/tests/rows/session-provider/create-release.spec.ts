@@ -57,6 +57,7 @@ import { sessionProviderRealRow } from '../../../src/rows/session-provider/real.
 import { storageRow } from '../../../src/rows/storage/index.ts'
 import { toolBindingsRow } from '../../../src/rows/tool-bindings/index.ts'
 import { dynamisRow } from '../../../src/rows/dynamis/index.ts'
+import { awayTools, standOfficialTool } from '../../../src/entry/official-tools.ts'
 import { toolHostRow } from '../../../src/rows/tool-host/index.ts'
 import { toolResidencyRow } from '../../../src/rows/tool-residency/index.ts'
 import { TEST_CONSTRUCTION, authorityOf, formalManifest } from '../tool-host/support.ts'
@@ -289,6 +290,9 @@ async function loadReleaseAuthors(tree: LoadedTree): Promise<void> {
   if (generations === undefined || registrant === undefined)
     throw new Error('the tree has no tool generations or no release registrant')
   const manifest = formalManifest()
+  // The official Plugins are not in this tree: their tools stand as each of them would put its own.
+  for (const name of awayTools(tree.root))
+    standOfficialTool(tree.root, name, (_ctx, _call, own) => own as never)
   for (const name of residentNames) {
     const loaded = await generations.ensureLoaded({
       authority: authorityOf(manifest, name),

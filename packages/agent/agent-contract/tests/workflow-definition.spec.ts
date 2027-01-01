@@ -305,7 +305,7 @@ describe('the workflow definition category', () => {
       'The kinds of node, their fields and their outcomes follow.',
     )
     expect(display.authoring).toContain('input and outcome are optional JSON Schemas of an object.')
-    expect(display.authoring).toContain('DynamicWorkflow run starts it by its name')
+    expect(display.authoring).toContain('DynamicWorkflow run starts it by name')
   })
 
   it('shows an example that passes its own check: the two files as written are a definition', async () => {

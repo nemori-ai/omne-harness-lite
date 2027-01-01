@@ -10,6 +10,7 @@ import {
 import { createSqlToolBodyStore, createSqlToolLedgerStore } from '@omne-harness/tool-storage-sql'
 import { createLocalCallRecords } from '@omne-harness/tool-host-local'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
+import { runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import { SLOT_DOMAIN_PARTICIPANTS, compositeManifestDigest } from '../session-storage/composite.ts'
@@ -91,13 +92,14 @@ export const toolBodySweepRow = defineRow({
     })
     const runner = startSweepRunner({
       sweep: schedule,
-      clock: monotonicClock,
+      due: holder.bodyDue,
+      time: runTimeOf(ctx),
       intervalMs: config.intervalMs,
       report(result) {
         if ('failure' in result) logger.warn('body sweep step failed: %s', result.failure.kind)
       },
+      warn: error => logger.warn('a body sweep round failed: %s', String(error)),
     })
-    void runner.done.catch(() => logger.warn('body sweep runner failed'))
     ctx.effect(
       () => () =>
         runner.close().catch(() => {

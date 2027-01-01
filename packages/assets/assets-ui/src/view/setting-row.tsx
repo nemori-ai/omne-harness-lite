@@ -58,7 +58,7 @@ import {
   sentValue,
   shownSwitch,
   sourceLine,
-  waitsToReadAsPermission,
+  undeclared,
   waiting,
 } from '../model/setting-display.ts'
 import { controlOf, valueKindOf, type ValueControl } from '../model/value-control.ts'
@@ -123,7 +123,7 @@ function useDraft<T>(revision: string): readonly [T | undefined, (value: T) => v
 }
 
 export function RowView({ row, driver }: Props): JSX.Element | null {
-  return waitsToReadAsPermission(row.view) ? null : <ShownRow row={row} driver={driver} />
+  return undeclared(row.view) ? null : <ShownRow row={row} driver={driver} />
 }
 
 function ShownRow({ row, driver }: Props): JSX.Element {

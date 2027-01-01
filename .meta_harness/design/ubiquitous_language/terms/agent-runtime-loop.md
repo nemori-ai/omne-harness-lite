@@ -1261,7 +1261,7 @@
 > **EN**: A way of running a work thread that a person turns on. From then on everything the person says there and every change from outside must be accounted for, and the agent cannot end its turn quietly while something is still open. Only a person can turn it on, and it cannot be turned off.
 
 - **形态**：属性
-- **出处**：[长程](../../product/long-run/design.md#产品需求描述)（rev 3）
+- **出处**：[长程](../../product/long-run/design.md#产品需求描述)（rev 4）
 - **别混**：不是[会话目标](#ul-session-goal--会话目标--session-goal)。目标是一份有结局的委托；长程没有结局，一条线上可以先后有很多份目标
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
@@ -1273,7 +1273,7 @@
 > **EN**: The one record a work thread with a long run carries: the asks that stand, what each thing said and each outside change came to, the evidence for what is met, and in whose hands each open ask is. A thread has at most one, it survives a continuity handoff, and it keeps references to what was said, not the words.
 
 - **形态**：对象
-- **出处**：[每句话、每处变化，都要有交代](../../product/long-run/design.md#每句话每处变化都要有交代)（rev 3）
+- **出处**：[每句话、每处变化，都要有交代](../../product/long-run/design.md#每句话每处变化都要有交代)（rev 4）
 - **别混**：不是记忆。记忆答知道什么，账答还欠什么。不是[目标进展清单](#ul-goal-progress-list--目标进展清单--goal-progress-list)：那是 agent 的说法
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
@@ -1285,8 +1285,20 @@
 > **EN**: One thing the person wants now, as the long-run book holds it, sized so that the person can say of it alone that it is right or not. It is made by what the person says or by a change from outside, and changed or dropped only by what the person says; it carries which wording it is on, and it is due once or every period.
 
 - **形态**：对象
-- **出处**：[要求与凭据](../../product/long-run/design.md#要求与凭据)（rev 3）
+- **出处**：[要求与凭据](../../product/long-run/design.md#要求与凭据)（rev 4）
 - **别混**：不是待办条目，那由 agent 自己拆。不是[目标判据](#ul-goal-criterion--目标判据--goal-criterion)，判据属于一份目标，随它收场
+
+返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
+
+### UL-standing-ask · 一直要守的 · Standing Ask
+
+> **中**：[长程要求](#ul-long-run-ask--长程要求--long-run-ask)的一种：从说出口那一刻起，这件活里每次都要照做的规矩。它没有办到的一天，不算还差，没有凭据；说得更严当场算，放宽与撤销由人确认。
+>
+> **EN**: A kind of long-run ask: a rule for all the work from the moment it is said, to be kept to each time. It is never met, so it is not counted as open and has no evidence. A stricter wording stands at once; to loosen or drop it needs the person.
+
+- **形态**：变体（父：[长程要求](#ul-long-run-ask--长程要求--long-run-ask)）
+- **出处**：[要求与凭据](../../product/long-run/design.md#要求与凭据)（rev 4）
+- **别混**：不是每期要办的要求，那一期办完就有结果。不是工作区 `AGENTS.md` 里的规矩：那些这件活做完了还算数
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
 
@@ -1297,7 +1309,7 @@
 > **EN**: What one thing the person said, or one change from outside, came to in the long-run book: the asks it made, changed, dropped or reopened, the one it answered, or why nothing needs doing. Each has exactly one, and one may touch several asks.
 
 - **形态**：属性
-- **出处**：[每句话、每处变化，都要有交代](../../product/long-run/design.md#每句话每处变化都要有交代)（rev 3）
+- **出处**：[每句话、每处变化，都要有交代](../../product/long-run/design.md#每句话每处变化都要有交代)（rev 4）
 - **别混**：不是[输入的去向](interaction-and-dispatch.md#ul-input-fate--输入的去向--input-fate)。去向说一条输入走到哪一步、哪一轮取走；交代说它的意思成了什么
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
@@ -1309,7 +1321,7 @@
 > **EN**: The ground for saying that a long-run ask is met: what was seen, how to look again, who looked, which tool calls it rests on and which wording of the ask it is for. It stops holding when the ask is reworded, when what was looked at changes, or when the person says it is wrong. What cannot be checked says so and does not count as met.
 
 - **形态**：属性
-- **出处**：[要求与凭据](../../product/long-run/design.md#要求与凭据)（rev 3）
+- **出处**：[要求与凭据](../../product/long-run/design.md#要求与凭据)（rev 4）
 - **别混**：不是[模型凭据](capabilities-and-composition.md#ul-model-credential--模型凭据--model-credential)那类秘密，也不授予权限
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

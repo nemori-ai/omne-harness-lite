@@ -14,7 +14,8 @@ import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { simulatedTime } from '@omne-harness/time-source/simulated'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import { TenantStandingSourceService, tenantStandingKey } from '@omne-harness/identity/cordis'
 import { tenantIndependentSettingsKey } from '../../../src/rows/governance/independent-settings-service.ts'
@@ -113,7 +114,6 @@ function okScope(ref: string) {
 
 const bases: string[] = []
 afterEach(() => {
-  vi.useRealTimers()
   for (const base of bases.splice(0)) rmSync(base, { recursive: true, force: true })
 })
 
@@ -685,8 +685,11 @@ describe('Tool segment B: the release rows in one process composition', () => {
         },
       }
       const saved: ToolDelivery<ToolMessageContentBlock>[] = []
+      const time = simulatedTime()
+      time.run({ speed: 1 })
       const { value, run } = await withLiveRows(
         {
+          time: { source: time.source, protocol: 'simulated-clock' },
           rows: [...rows, sweep],
           plugins: {
             ...cordis,
@@ -736,15 +739,12 @@ describe('Tool segment B: the release rows in one process composition', () => {
                   (record.task.kind === 'clock' && record.task.state === 'blocked'),
               ),
           )
-          vi.useFakeTimers({
-            toFake: ['Date'],
-            shouldAdvanceTime: true,
-            now:
-              Date.now() +
+          time.setWall(
+            time.source.now() +
               Math.max(retentionMs, offloading.orphanGraceMs) +
               offloading.clockSkewMs +
               1000,
-          })
+          )
           await until(
             'the sweep to remove the call domain',
             async () => {

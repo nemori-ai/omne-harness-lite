@@ -17,15 +17,16 @@ const request = {
 } as const
 
 it.each(UNWRITTEN_COMMITS.filter(({ name }) => !name.startsWith('rolled back')))(
-  'a submission $name is told apart, with the words of the storage',
-  async ({ answer, known, lasting, said }) => {
+  'a submission $name is told apart, with its closed reason and the words of the storage',
+  async ({ name, answer, known, lasting, said }) => {
+    const reason = name.replace('refused for ', '')
     const storage = {
       commit: async () => answer(request),
       query: async () => ({ kind: 'unknown', identity: request.identity, diagnostic: null }),
     } as unknown as SqlStorage
     expect(await submitSql(storage, request)).toEqual(
       known
-        ? { kind: 'unavailable', owner: 'sql-coordination', said, lasting }
+        ? { kind: 'unavailable', owner: 'sql-coordination', reason, said, lasting }
         : { kind: 'unknown', identity: request.identity },
     )
   },

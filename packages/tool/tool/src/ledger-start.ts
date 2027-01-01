@@ -27,6 +27,7 @@ import type {
 } from '@omne-harness/tool-contract/provider'
 import { timerSchedules } from './ledger-timers.ts'
 import { executionResultOf, unstartedReleaseBasis } from './ledger-ending.ts'
+import { effectOf, needOf, stoppedBy, unstartedOf, type Unstarted } from './ledger-unstarted.ts'
 import { invalid } from './boundary.ts'
 import { commonOf, resumePlanningBody, type StateBody, type CommonState } from './ledger-state.ts'
 import { mintEvidence, digestOf, sameFactValue } from './evidence.ts'
@@ -654,9 +655,11 @@ export type ClosedWaitText<B extends ContentBlock> = (
 
 function rejectedState(
   record: CallRecord,
-  version: Extract<ToolState, { phase: 'settled' }>['result'],
-  terminal: Extract<ToolTerminal, { kind: 'unavailable' | 'failed' }>,
-  delivery: NonNullable<ToolState['delivery']>,
+  settled: Pick<
+    Extract<ToolState, { phase: 'settled' }>,
+    'result' | 'effect' | 'delivery' | 'controls'
+  > &
+    Pick<Unstarted, 'terminal'>,
   release: DurableEvidence,
   revision: ToolRevision,
 ): ToolState {
@@ -672,20 +675,17 @@ function rejectedState(
         }
   const shared = {
     ...current,
-    effect: { kind: 'not-started' },
+    ...settled,
     execution: { kind: 'not-started' },
     timing: { kind: 'closed', accumulatedMs: current.timing.accumulatedMs },
     queue,
-    delivery,
     wait: { kind: 'none' },
     phase: 'settled',
-    result: version,
-    terminal,
   } as const
   const body: StateBody =
     record.state.relation === 'background'
       ? { ...shared, relation: 'background' }
-      : { ...shared, relation: 'foreground', foreground: { kind: 'final', result: version } }
+      : { ...shared, relation: 'foreground', foreground: { kind: 'final', result: settled.result } }
   return nextState(record, body, revision)
 }
 
@@ -697,20 +697,22 @@ function rejectionWrites(
   prepared: PreparedSynthetic | null,
   mint: Mint,
 ): SyntheticDecision<ToolState> {
-  const terminal = { kind: 'unavailable', reason: rejection.reason } as const
-  return unstartedWrites(snapshot, record, command, terminal, rejection, prepared, mint)
+  const end = unstartedOf(record.state, snapshot.tasks, rejection)
+  return unstartedWrites(snapshot, record, command, end, rejection, prepared, mint)
 }
 
 function unstartedWrites(
   snapshot: Snapshot,
   record: CallRecord,
   command: WriteCommand,
-  terminal: Extract<ToolTerminal, { kind: 'unavailable' | 'failed' }>,
+  end: Unstarted,
   rejection: StartRejection | null,
   prepared: PreparedSynthetic | null,
   mint: Mint,
 ): SyntheticDecision<ToolState> {
-  const made = syntheticChannels(command, { terminal, consumer: record.request.consumer }, prepared)
+  const { terminal } = end
+  const effect = effectOf(end, rejection)
+  const made = syntheticChannels(command, needOf(end, record), prepared)
   if ('kind' in made) return made
   if ('failure' in made) return reply(made)
   const settledReply = settlementWrites(
@@ -720,12 +722,15 @@ function unstartedWrites(
     terminal,
     made.ok,
     mint,
+    effect,
   )
   if ('failure' in settledReply) return reply(settledReply)
   const settled = settledReply.ok
   const { version, delivery, record: result } = settled.version
   const release = rejection?.exclusion ?? result.source
-  const state = rejectedState(record, version, terminal, delivery, release, mint.revision)
+  const controls = stoppedBy(end, record.state.controls, release)
+  const body = { result: version, terminal, effect, delivery, controls }
+  const state = rejectedState(record, body, release, mint.revision)
   const queue: LedgerWrite[] =
     record.request.availability.kind === 'available'
       ? [put({ kind: 'task', task: queueTask(command.operation, state.source) })]
@@ -738,7 +743,7 @@ function unstartedWrites(
     writes: [
       put({ kind: 'call', call: { ...record, state, startRejection } }),
       ...settled.writes,
-      ...deleteTasks(snapshot, ['queue', 'prepare', 'start']),
+      ...deleteTasks(snapshot, ['queue', 'prepare', 'start', 'stop']),
       ...dropSuspensionContent(snapshot),
       ...queue,
       ...given.ok,
@@ -798,7 +803,7 @@ export function decideLedgerRejected(
     diagnostic: `${LEDGER_REJECTED_DIAGNOSTIC}${command.reason}`,
   } as const
   return withReceipt(
-    unstartedWrites(snapshot, record, command, terminal, null, prepared, mint),
+    unstartedWrites(snapshot, record, command, { terminal }, null, prepared, mint),
     command,
     'ledger-rejected',
     mint,

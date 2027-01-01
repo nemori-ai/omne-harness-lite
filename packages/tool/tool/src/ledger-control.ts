@@ -43,6 +43,7 @@ import {
   type TimingClose,
 } from './ledger-background.ts'
 import { releasedQueue } from './ledger-ending.ts'
+import { ENDED_BEFORE_START, withdrawnBy } from './ledger-unstarted.ts'
 import { deleteTasks, dropSuspensionContent, nextState } from './ledger-start.ts'
 import { giveBack } from './ledger-release-plan.ts'
 import { commonOf, type StateBody } from './ledger-state.ts'
@@ -132,15 +133,8 @@ type EndReach = 'stop' | Extract<ToolControl, { kind: 'withdraw' }>['reach']
 const PENDING_PHASES: ReadonlySet<ToolState['phase']> = new Set(['accepted', 'preparing', 'queued'])
 const WITHDRAWN_RUNNING =
   'The call was ended while it was running, and it was asked to stop. Whether it has stopped, and what it already did, is not known: check before you make it again.'
-const ENDED_BEFORE_START = 'The call was ended before it started. Nothing ran.'
 const LIMIT_PASSED =
   'The call passed the longest time its tool may run in the foreground, and it was asked to stop. Whether it has stopped, and what it already did, is not known: check before you make it again.'
-
-function withdrawnBy(intent: ToolControl): boolean {
-  return (
-    intent.kind === 'withdraw' || (intent.kind === 'background' && intent.otherwise === 'withdraw')
-  )
-}
 
 function interruptedBy(command: ControlCommand) {
   if (command.origin === 'foreground-limit')
@@ -529,9 +523,10 @@ function decideLiveStop(
   command: ControlCommand,
   mint: Mint,
 ): Decision<ControlReceipt> {
-  const resumeStarting = start.kind === 'resume' && call.state.execution.kind === 'starting'
-  if (call.state.execution.kind !== 'live' && !resumeStarting)
-    return unsupported(call, LIVE_STOP_ONLY)
+  const isStarting =
+    call.state.execution.kind === 'starting' ||
+    (start.kind === 'start' && call.state.phase === 'starting')
+  if (call.state.execution.kind !== 'live' && !isStarting) return unsupported(call, LIVE_STOP_ONLY)
   const source = controlSource(call, command, mint)
   const control: ControlRecord = {
     operation: command.operation,
