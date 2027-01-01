@@ -7,6 +7,7 @@ import type {
   PeopleAnswer,
   PeopleFind,
 } from './provider.ts'
+import type { Quoted } from './job.ts'
 import type { FieldProblem, Plain, PlainJson, Service } from './look.ts'
 import type { NotClear } from './sending.ts'
 import type { Barred } from './step.ts'
@@ -25,6 +26,7 @@ export type ImRefusal =
   | Readonly<{ kind: 'platform'; reason: string }>
   | Readonly<{ kind: 'not-opened'; what: string; opened: readonly string[] }>
   | Readonly<{ kind: 'unfilled'; problems: readonly FieldProblem[] }>
+  | Readonly<{ kind: 'no-place' | 'does-no-job' }>
   | Readonly<{ kind: 'not-looked-up'; why: 'away' | 'changed' | 'denied' | 'failed' }>
 
 export type ImOutcome<T> =
@@ -52,15 +54,29 @@ export type Preview = Readonly<{
   outside: boolean
   /** What a colleague said there last; null where nothing was, or it cannot be read now. */
   answers: string | null
+  by?: string
   text: string
 }>
+
+export type JobAsked = Readonly<{
+  id: string
+  session: string
+  wanted: string
+  quoted: Quoted | null
+}>
+export type Given = Readonly<{
+  id: string
+  session: string
+  text: string
+  files: readonly string[]
+}>
+export type GivePreview = Readonly<{ to: string; outside: boolean; wanted: string }>
 
 export type AccountStanding = Readonly<{
   state: 'linking' | 'linked' | 'away' | 'fault' | 'collides'
   faults: readonly AccountFault[]
   name: string | null
   since: string
-  /** What an account of the person there is bound under. Null: nobody is taken for the person on it. */
   boundAs?: string | null
 }>
 export type AccountView = Readonly<{
@@ -103,6 +119,12 @@ export interface ImExchanges {
   ): Promise<ImOutcome<Preview>>
   look(tenant: string, asked: Asked): Promise<ImOutcome<LookedUp>>
   previewLook(tenant: string, asked: Asked): Promise<ImOutcome<LookPreview>>
+  hasPlace(tenant: string, session: string): Promise<ImOutcome<boolean>>
+  /** Starts it in a conversation of its own, once for one call. `starting`: it is not there yet, and is tried again. */
+  start(tenant: string, asked: JobAsked): Promise<ImOutcome<'started' | 'starting'>>
+  give(tenant: string, given: Given): Promise<ImOutcome<GivePreview>>
+  previewGive(tenant: string, session: string): Promise<ImOutcome<GivePreview>>
+  working(tenant: string): Promise<ImRead<readonly string[]>>
   takeOver(tenant: string, id: string): Promise<ImOutcome<Exchange>>
   handBack(tenant: string, id: string): Promise<ImOutcome<Exchange>>
   finish(tenant: string, id: string, by: string): Promise<ImOutcome<Exchange>>

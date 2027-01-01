@@ -30,6 +30,7 @@ export const LIMITS: ImLimits = {
   waitMs: 60_000,
   givenUpMs: 60_000,
   keptMs: 14 * 86_400_000,
+  jobMs: 15_000,
 }
 export const TENANT = 't'
 /** What the world takes for a code. */
@@ -91,6 +92,9 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
   /** What each conversation that answers is doing: nothing, thinking, or waiting for the person to let a draft go. */
   const rounds = new Map<string, 'thinks' | 'waits'>()
   const calledOff: string[] = []
+  /** The conversations that make something, and what each is at; one that is not listed rests. */
+  const making = new Map<string, Readonly<{ title: string; shows: Brief['shows'] }>>()
+  const busy = new Map<string, 'going' | 'gone' | 'unknown'>()
   /** What the platform has of the talk that is looked at. */
   const said: HistoryMessage[] = []
   const opens: ('open' | 'refused' | 'unknown')[] = []
@@ -241,7 +245,8 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
         say: step(async (_tenant, { session, request, text, about }) => {
           if (flags.talksAway) return 'unknown'
           if (archived.has(session)) return 'gone'
-          if (session.startsWith('room/') && !rooms.has(session)) return 'gone'
+          const isThere = rooms.has(session) || making.has(session)
+          if (session.startsWith('room/') && !isThere) return 'gone'
           if (!inbox.has(request)) {
             inbox.set(request, { session, text, about })
             unread.add(request)
@@ -270,6 +275,13 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
           rounds.delete(session)
           return 'going'
         }),
+        opensJob: step(async (_tenant, { request, title, shows }) => {
+          const answer = opens.shift() ?? 'open'
+          if (answer === 'open') making.set(`room/${request}`, { title, shows })
+          return answer
+        }),
+        rests: (_tenant, session) =>
+          Promise.resolve(archived.has(session) ? 'gone' : (busy.get(session) ?? 'rests')),
         stands: (_tenant, session) =>
           Promise.resolve({ kind: 'read', value: archived.has(session) ? 'archived' : 'open' }),
       },
@@ -351,6 +363,8 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
     rooms,
     rounds,
     calledOff,
+    making,
+    busy,
     said,
     opens,
     inbox,

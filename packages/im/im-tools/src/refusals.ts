@@ -88,6 +88,13 @@ export function refusalOf(reason: ImRefusal, session: string): CallFailure {
         next: null,
         effect: 'none',
       }
+    case 'no-place':
+      return closed(
+        'the note for this place opens no workspace, so there is nowhere to make it',
+        'the user has to see to it themselves: ask them with IM ask',
+      )
+    case 'does-no-job':
+      return closed('this conversation makes nothing for a colleague any more', null)
     case 'not-opened':
       return notOpened(reason)
     case 'unfilled':

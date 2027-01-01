@@ -16,7 +16,7 @@ import { briefReader } from './briefs.ts'
 import type { Hearing } from './hearing.ts'
 import { createLeftBehind } from './left-behind.ts'
 import { createPreviews, whole } from './previews.ts'
-import { createFinding, exchangeIn, type Named } from './finding.ts'
+import { answeredIn, createFinding, exchangeIn, type Named } from './finding.ts'
 import type { Draft, ImSending, Placing } from './sending.ts'
 import { opened } from './taking-down.ts'
 
@@ -38,12 +38,9 @@ export function createSpeaking(
   const unseenIn = unseenBy(talks)
   const leftBehind = createLeftBehind({ store, clock, wake })
 
-  /** The one exchange a conversation answers in the name of the person. */
-  async function answeredBy(tenant: string, session: string): Promise<ImOutcome<string>> {
-    const read = await store.answeredBy(tenant, session)
-    if (read.kind !== 'read') return UNAVAILABLE
-    const mine = read.value.find(({ home }) => home?.kind === 'reply')
-    return mine === undefined ? refused({ kind: 'answers-nobody' }) : done(mine.id)
+  const answeredBy = async (tenant: string, session: string): Promise<ImOutcome<string>> => {
+    const mine = await answeredIn(store, tenant, session)
+    return mine.kind === 'done' ? done(mine.value.id) : mine
   }
 
   /** Nothing is said in the name of the person where no brief of theirs covers it at that moment. */

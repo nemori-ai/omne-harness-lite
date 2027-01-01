@@ -66,6 +66,23 @@ describe('a message', () => {
   })
 })
 
+describe('what was made', () => {
+  it('is handed over under the reference of its call, and is not handed over again where nobody knows', async () => {
+    const { run, asked, script } = world()
+    script['give'] = { kind: 'done', value: { to: '#华东', outside: false, wanted: '表' } }
+    const given = { text: '苏州 1320 件', files: ['退货.xlsx'] }
+    expect(textOf(await run('give', given))).toContain('Handed over')
+    await run('give', { text: 'x' })
+    const from = { id: 'call-1', session: SESSION }
+    expect(asked).toEqual([
+      ['give', TENANT, { ...from, ...given }],
+      ['give', TENANT, { ...from, text: 'x', files: [] }],
+    ])
+    script['give'] = new Error('lost')
+    expect(await run('give', given)).toMatchObject({ failure: { kind: 'unknown' } })
+  })
+})
+
 describe('looking', () => {
   it('tells people of one name apart, and has the user say which', async () => {
     const { run, script } = world()
@@ -140,6 +157,8 @@ describe('what the register refuses', () => {
     { kind: 'drafts-only', why: 'late' },
     { kind: 'drafts-only', why: 'outsiders' },
     { kind: 'platform', reason: 'not_in_channel' },
+    { kind: 'no-place' },
+    { kind: 'does-no-job' },
     { kind: 'not-opened', what: '看日程', opened: [] },
     { kind: 'not-opened', what: '看日程', opened: ['看忙闲'] },
     { kind: 'unfilled', problems: [{ field: 'day', got: null, takes: 'words' }] },

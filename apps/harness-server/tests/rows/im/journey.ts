@@ -20,7 +20,7 @@ export const PERSON = '王宁'
 
 /** The IM reaches the stand-in instead of Slack: the one thing a deployment says of it here. */
 export const reaches = (apiUrl: string) => ({
-  rowConfig: { im: { slack: { apiUrl, timeoutMs: 5_000 }, policy: { limits: { gatherMs: 200 } } } },
+  rowConfig: { im: { slack: { apiUrl, timeoutMs: 5_000 }, policy: { limits: { gatherMs: 200, jobMs: 1_000 } } } },
 })
 
 /** The person links their company IM as they do in the application. */

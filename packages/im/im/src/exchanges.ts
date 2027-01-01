@@ -17,6 +17,7 @@ import { unseenBy } from './drafts.ts'
 import type { Hearing } from './hearing.ts'
 import type { Register } from './register.ts'
 import { exchangeIn } from './finding.ts'
+import type { Jobs } from './jobs.ts'
 import { createLooking } from './looking.ts'
 import { createSpeaking } from './speaking.ts'
 import type { Owed } from './records.ts'
@@ -36,6 +37,7 @@ export function createExchanges(
   accounts: UsedAccounts,
   sending: ImSending,
   hearing: Pick<Hearing, 'stops'>,
+  jobs: Jobs['face'],
 ): ImExchanges {
   const { store, clock, talks } = deps
   const briefOf = briefReader(store)
@@ -106,6 +108,7 @@ export function createExchanges(
   return {
     ...createSpeaking(deps, accounts, sending, hearing),
     ...createLooking(deps, briefOf),
+    ...jobs,
     handBack,
     takeOver: (tenant: string, id: string) =>
       moves(tenant, id, async () => ({ kind: 'take-over' })),

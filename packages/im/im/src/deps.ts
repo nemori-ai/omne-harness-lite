@@ -17,6 +17,8 @@ export type ImLimits = Readonly<{
   /** When a message that is being given has nobody left who waits for its answer. */
   givenUpMs: number
   keptMs: number
+  /** How often a conversation that makes something is looked at, until something came of it. */
+  jobMs: number
 }>
 export type Deps = Readonly<{
   store: ImStore

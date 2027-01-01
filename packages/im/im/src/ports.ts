@@ -1,6 +1,7 @@
 import type {
   AccountAccess,
   AccountFault,
+  BriefShows,
   ImProvider,
   Look,
   PlainJson,
@@ -21,7 +22,6 @@ export interface Talks {
       about: 'message' | 'notice'
     }>,
   ): Promise<'sent' | 'gone' | 'unknown'>
-  /** Whether the session has words of these requests it had not read when it made the call it is in. */
   unread(tenant: string, session: string, requests: readonly string[]): Promise<StoreRead<boolean>>
   named(tenant: string, request: string): string
   /** Opens it: somebody attends it, it asks before it speaks, and it reaches nothing but what is shown to it. The same request opens one. */
@@ -34,6 +34,12 @@ export interface Talks {
     tenant: string,
     input: Readonly<{ session: string; unread: readonly string[] | null }>,
   ): Promise<'settled' | 'going' | 'unknown'>
+  /** The same for a conversation that makes something for a colleague: it may write where it works, and is not held to what is shown. */
+  opensJob(
+    tenant: string,
+    input: Readonly<{ request: string; shows: BriefShows; title: string }>,
+  ): Promise<'open' | 'refused' | 'unknown'>
+  rests(tenant: string, session: string): Promise<'going' | 'rests' | 'gone' | 'unknown'>
   stands(tenant: string, session: string): Promise<StoreRead<'open' | 'archived' | 'none'>>
 }
 

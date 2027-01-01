@@ -7,6 +7,7 @@ import { createExchanges } from './exchanges.ts'
 import { createFates } from './fates.ts'
 import { createGiving } from './giving.ts'
 import { createHearing } from './hearing.ts'
+import { createJobs } from './jobs.ts'
 import { createOpening } from './opening.ts'
 import { createRegister, later } from './register.ts'
 import type { AccountNote, Owed } from './records.ts'
@@ -24,7 +25,8 @@ export function createIm(deps: Deps) {
   const fates = createFates(deps, register)
   const asking = createAsking(deps, register, accounts, hearing, fates)
   const sending = createSending(deps, register, accounts, hearing, fates, asking)
-  const exchanges = createExchanges(deps, register, accounts, sending, hearing)
+  const jobs = createJobs(deps, register, briefReader(deps.store))
+  const exchanges = createExchanges(deps, register, accounts, sending, hearing, jobs.face)
   const { store, clock, limits } = deps
   const tells = createTelling(deps, accounts)
 
@@ -32,12 +34,15 @@ export function createIm(deps: Deps) {
   async function reconcile(tenant: string): Promise<string | null> {
     const owing = await store.owing(tenant, clock.now())
     if (owing.kind !== 'read') return clock.now()
-    const { exchanges: due, sendings, notices: owed, next } = owing.value
+    const { exchanges: due, sendings, jobs: making, notices: owed, next } = owing.value
+    for (const id of making) await jobs.looksAfter(tenant, id)
     for (const id of due) await giving.looksAfter(tenant, id)
     for (const id of sendings) await sending.looksAfter(tenant, id)
     const settled = await tells(tenant, owed)
     if (settled.length > 0) await register.write(tenant, { settled })
-    return due.length + sendings.length > 0 || settled.length < owed.length ? clock.now() : next
+    return due.length + sendings.length + making.length > 0 || settled.length < owed.length
+      ? clock.now()
+      : next
   }
 
   return {
@@ -52,6 +57,7 @@ export function createIm(deps: Deps) {
       register.write(tenant, { account: { id, note }, owes }),
     async tidies(tenant: string): Promise<void> {
       await store.forgets(tenant, later(clock.now(), -limits.keptMs))
+      await jobs.tidies(tenant)
       const answering = await store.answering(tenant)
       for (const session of answering.kind === 'read' ? answering.value : []) {
         const stands = await deps.talks.stands(tenant, session).catch(() => null)

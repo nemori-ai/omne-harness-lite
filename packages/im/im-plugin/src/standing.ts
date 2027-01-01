@@ -43,6 +43,16 @@ export const answeringSessions = (ctx: Context) =>
     read: tenant => listed(ctx, tenant, im => async text => lines(await im.answering(text))),
   })
 
+/** The need the condition of `give` reads: the conversations that make something for a colleague. */
+export const WORKING_NEED = 'im.working'
+export const workingSessions = (ctx: Context) =>
+  listedWorkContribution({
+    key: WORKING_NEED,
+    need: WORKING_NEED,
+    purpose: 'The conversations that make something for a colleague on the company IM',
+    read: tenant => listed(ctx, tenant, im => async text => lines(await im.working(text))),
+  })
+
 /** Why nothing goes there that the person did not read, whatever they let go by itself. */
 const DRAFTS_ONLY: Readonly<Record<DraftsOnly, string>> = {
   outsiders:
@@ -79,6 +89,10 @@ export const imConditions = {
   'im-answering': {
     when: [{ listed: ANSWERING_NEED }],
     says: 'only a conversation opened to answer colleagues for the user has this command',
+  },
+  'im-working': {
+    when: [{ listed: WORKING_NEED }],
+    says: 'only a conversation the user let make something for a colleague has this command',
   },
   'im-may-reply': {
     when: [{ notListed: DRAFTS_NEED }],

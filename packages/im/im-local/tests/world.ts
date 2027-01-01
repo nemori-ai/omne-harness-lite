@@ -113,6 +113,8 @@ export function createWorld() {
         callsOff: () => Promise.resolve('settled'),
         named: (_tenant, request) => `room/${request}`,
         open: () => Promise.resolve('open'),
+        opensJob: () => Promise.resolve('open'),
+        rests: () => Promise.resolve('going'),
         stands: () => Promise.resolve({ kind: 'read', value: 'open' }),
       },
       providers: {

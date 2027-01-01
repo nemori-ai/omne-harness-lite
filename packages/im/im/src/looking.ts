@@ -12,6 +12,7 @@ import {
 import { done, refused, UNAVAILABLE } from './answers.ts'
 import type { BriefOf } from './briefs.ts'
 import type { Deps } from './deps.ts'
+import { answeredIn } from './finding.ts'
 import { shownAs } from './previews.ts'
 
 type Found = Readonly<{
@@ -28,13 +29,11 @@ export function createLooking(
 ): Pick<ImExchanges, 'look' | 'previewLook'> {
   /** The one talk this conversation answers in the name of the person, where it goes on. */
   async function answered(tenant: string, session: string): Promise<ImOutcome<Exchange>> {
-    const read = await store.answeredBy(tenant, session)
-    if (read.kind !== 'read') return UNAVAILABLE
-    const mine = read.value.find(({ home }) => home?.kind === 'reply')
-    if (mine === undefined) return refused({ kind: 'answers-nobody' })
-    if (mine.state === 'talking') return done(mine)
-    const why = mine.state === 'taken' ? 'taken-over' : mine.state
-    return refused({ kind: 'not-clear', why, exchange: mine })
+    const mine = await answeredIn(store, tenant, session)
+    if (mine.kind !== 'done' || mine.value.state === 'talking') return mine
+    const { state } = mine.value
+    const why = state === 'taken' ? 'taken-over' : state
+    return refused({ kind: 'not-clear', why, exchange: mine.value })
   }
 
   async function found(tenant: string, { session, what, given }: Asked): Promise<ImOutcome<Found>> {

@@ -17,6 +17,7 @@ describe('the IM declaration', () => {
       'propose',
       'look',
       'ask',
+      'give',
       'read',
       'done',
     ])
@@ -28,6 +29,7 @@ describe('the IM declaration', () => {
       { id: 'follow', title: '接着回', default: 'ask', ceiling: 'ask', outside: true },
       { id: 'reply', title: '自己回', default: 'ask', targeted: true },
       { id: 'draft', title: '起草', default: 'ask', ceiling: 'ask', outside: true },
+      { id: 'give', title: '交结果', default: 'ask', ceiling: 'ask', outside: true },
       { id: 'check', title: '替同事查', default: 'ask', targeted: true },
       { id: 'look', title: '看 IM', default: 'auto' },
     ])
@@ -46,6 +48,7 @@ describe('the IM declaration', () => {
       reply: 'reply',
       propose: 'draft',
       look: 'check',
+      give: 'give',
       ask: null,
       done: null,
     })
@@ -64,6 +67,7 @@ describe('the IM declaration', () => {
       ['propose', ['im-answering']],
       ['look', ['im-answering']],
       ['ask', ['im-answering']],
+      ['give', ['im-working']],
     ])
     expect(commands.flatMap(({ name, readOnly }) => (readOnly === true ? [name] : []))).toEqual([
       'help',
@@ -85,6 +89,10 @@ describe('the IM declaration', () => {
     ['look', { with: { day: 'x' } }],
     ['look', { what: '看忙闲', with: { day: ['x'] } }],
     ['look', { what: '看忙闲', calendar: 'mine' }],
+    ['give', { files: ['a.xlsx'] }],
+    ['give', { text: '好了', exchange: 'e' }],
+    ['give', { text: '好了', files: [] }],
+    ['ask', { question: '做吗', work: ' ' }],
     ['done', { exchange: 'e', why: 'x' }],
   ])('%s does not take %o', async (command, params) => {
     expect(await world().run(command, params)).toMatchObject({ failure: { kind: 'invalid' } })

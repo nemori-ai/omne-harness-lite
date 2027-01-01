@@ -23,7 +23,18 @@ import { servicesOf } from './im-services.ts'
 import { placeShown } from './im-shown.ts'
 import { opening } from './opening.ts'
 
-const { clock, elsewhere, storage, system, tell, work, referenceOf, callerOf, holdCall } =
+const {
+  clock,
+  elsewhere,
+  storage,
+  system,
+  tell,
+  work,
+  referenceOf,
+  callerOf,
+  holdCall,
+  settingBasis,
+} =
   pluginHost('im')
 
 /** What the IM asks of the application, answered by what the rows of the release provide. */
@@ -40,6 +51,8 @@ export const imHost: ImHost = {
   referenceOf,
   callerOf,
   holdCall,
+  settingBasis,
+  defaultAgent: ctx => ctx.get(definitionMappingsKey, false)?.defaultDefinition,
   needs: [
     localityKey,
     storageKey,

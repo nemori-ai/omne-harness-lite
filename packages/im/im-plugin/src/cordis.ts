@@ -3,7 +3,12 @@ import { agentBodyContract } from '@omne-harness/agent-contract'
 import { agentDefinitionsPoint } from '@omne-harness/agent-cordis-contract/cordis'
 import { createChangeFeed, type ChangeFeed } from '@omne-harness/access-cordis-contract'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
-import { ASSET_CATEGORIES_POINT, assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
+import {
+  ASSET_CATEGORIES_POINT,
+  assetCategoriesKey,
+  independentSettingsKey,
+} from '@omne-harness/assets-cordis-contract'
+import { INDEPENDENT_SETTINGS_POINT } from '@omne-harness/assets-cordis-contract/cordis'
 import { canonicalDigest } from '@omne-harness/canonical-json'
 import {
   IM_ACCOUNT_CATEGORY,
@@ -37,6 +42,7 @@ import {
   SESSION_INPUT_SOURCES_POINT,
   sessionInputSourcesKey,
 } from '@omne-harness/session-cordis-contract/cordis'
+import { settingsKeyOf } from '@omne-harness/settings'
 import { mountImAccess } from './access.ts'
 import { imConfigSchema, type ImConfig } from './config.ts'
 import { imCore } from './core.ts'
@@ -45,6 +51,7 @@ import { createHolding, type Holding } from './holding.ts'
 import type { ImHost } from './host.ts'
 import { REPLY_AGENT } from './opens.ts'
 import { IM_NOTICES } from './notices.ts'
+import { imSettings } from './settings.ts'
 import {
   ANSWERING_NEED,
   answeringSessions,
@@ -53,6 +60,8 @@ import {
   DRAFTS_NEED,
   draftsOnlySessions,
   imConditions,
+  WORKING_NEED,
+  workingSessions,
 } from './standing.ts'
 
 export type { Call, ImEvent, ImHost } from './host.ts'
@@ -101,6 +110,7 @@ const listMembers = (
     [ASKED_NEED, askedSessions],
     [ANSWERING_NEED, answeringSessions],
     [DRAFTS_NEED, draftsOnlySessions],
+    [WORKING_NEED, workingSessions],
   ] as const
 ).flatMap(([need, list]) => [
   member(
@@ -209,6 +219,12 @@ export const imPlugin = (host: ImHost): OfficialPlugin =>
       }),
       member(NOTIFICATION_SOURCES_POINT, IM_NOTICES.name, ctx => putSource(ctx, IM_NOTICES)),
       jobMember,
+      member(
+        INDEPENDENT_SETTINGS_POINT,
+        settingsKeyOf(imSettings),
+        ctx => ctx.independentSettings.contribute(imSettings),
+        { needs: [independentSettingsKey] },
+      ),
       ...sourceMembers,
       ...listMembers,
       ...conditionMembers,

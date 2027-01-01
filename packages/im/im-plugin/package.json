@@ -56,6 +56,7 @@
     "@omne-harness/runtime-context-cordis-contract": "workspace:*",
     "@omne-harness/session-contract": "workspace:*",
     "@omne-harness/session-cordis-contract": "workspace:*",
+    "@omne-harness/settings": "workspace:*",
     "@omne-harness/sql-contract": "workspace:*",
     "@omne-harness/tool-contract": "workspace:*",
     "zod": "catalog:"

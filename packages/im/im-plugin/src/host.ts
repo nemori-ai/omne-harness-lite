@@ -13,6 +13,7 @@ import type {
   SessionPlace,
   WorkPort,
 } from '@omne-harness/session-contract'
+import type { SettingDefinitions } from '@omne-harness/settings'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 
@@ -56,6 +57,8 @@ export type ImHost = Readonly<{
   }>
   work(ctx: Context, principal: unknown): WorkPort
   agentNow(ctx: Context, tenant: TenantId, name: string): Promise<AgentNow | undefined>
+  defaultAgent(ctx: Context): string | undefined
+  settingBasis(ctx: Context, tenant: string, definition: SettingDefinitions): Promise<unknown>
   initialization(input: Create): NonNullable<SessionCreation['initialization']>
   /** Whether a call of this session waits for the person to let it run; undefined: that cannot be told now. */
   waitsForRelease(
