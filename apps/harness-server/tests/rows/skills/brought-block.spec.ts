@@ -38,7 +38,8 @@ function blockOf(over: Partial<BroughtBlockPorts> = {}) {
     },
     ...over,
   })
-  return { read: (work: never) => block.read(asked, work), turns }
+  const read = (work: never, session = asked.session) => block.read({ ...asked, session }, work)
+  return { read, turns }
 }
 
 it('tells what the turn of the session brings, asked as the session, to an agent that can read Skills', async () => {
@@ -70,6 +71,17 @@ it('works it out once for a turn of a session, again for the next one, and again
   expect(await failing.read(work)).toBeUndefined()
   isDown = false
   expect(await failing.read(work)).toMatchObject({ skills: [{ name: 'weekly' }] })
+})
+
+it('keeps what it worked out for a bounded number of sessions, the latest ones', async () => {
+  const w = blockOf()
+  const work = workOf(['Skills'])
+  for (let at = 0; at <= 512; at += 1) await w.read(work, `ses_${String(at)}` as SessionId)
+  expect(w.turns).toHaveLength(513)
+  await w.read(work, 'ses_512' as SessionId)
+  expect(w.turns).toHaveLength(513)
+  await w.read(work, 'ses_0' as SessionId)
+  expect(w.turns).toHaveLength(514)
 })
 
 it('asks for nothing when the agent cannot read Skills, never had a workspace, or is in no turn', async () => {

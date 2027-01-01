@@ -32,6 +32,10 @@ it('names each with where it is, and one whose directory is not there as not to 
   ])
 })
 
+it('counts no others when all are named', () => {
+  expect(rulesAwayTold([at('a')])).not.toHaveProperty('more')
+})
+
 it('names five at most and counts the others', () => {
   const told = rulesAwayTold(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(at))
   expect(told?.workspaces).toHaveLength(5)

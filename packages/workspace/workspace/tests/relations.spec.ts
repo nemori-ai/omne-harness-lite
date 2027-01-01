@@ -223,6 +223,11 @@ describe('how far the rules of a workspace reach', () => {
     const say = { operation: op('s1'), workspace, rules: 'everywhere' } as const
     expect(await g.setRulesReach(BOB, say)).toEqual(DONE)
     expect(await g.setRulesReach(BOB, say)).toEqual(SAME)
+    expect(await g.operation(BOB, op('s1'))).toEqual({
+      kind: 'recorded',
+      operation: 'set-rules-reach',
+      value: null,
+    })
     expect(await reachOf(BOB)).toEqual(['everywhere', 'everywhere'])
     expect(await reachOf(ALICE)).toEqual(['own-files', undefined])
     expect(w.authority.asked().map(asked => asked.action)).toContain('workspace.set-rules-reach')

@@ -35,9 +35,10 @@ function blockOf(
   instances: readonly InstanceView[] = [instance('house')],
 ) {
   const described: string[] = []
+  const located: string[] = []
   const block = rulesAwayBlock({
-    attached: async () =>
-      here === null
+    attached: async (_tenant, session) =>
+      located.push(session) && here === null
         ? null
         : {
             principal: 'session-work',
@@ -57,7 +58,7 @@ function blockOf(
       },
     }),
   })
-  return { read: () => block.read(asked, {} as never), described }
+  return { read: () => block.read(asked, {} as never), described, located }
 }
 const read = (...value: readonly WorkspaceSummary[]) => ({ kind: 'read', value }) as const
 
@@ -95,6 +96,12 @@ it('tells nothing, and looks at no directory, when nobody said so or all of it i
     expect(await w.read()).toBeNull()
     expect(w.described).toEqual([])
   }
+})
+
+it('a tenant that said nothing of any workspace pays one read of the list, and not where its session works', async () => {
+  const w = blockOf(read(summary('a', 'own-files')), ['a'])
+  expect(await w.read()).toBeNull()
+  expect(w.located).toEqual([])
 })
 
 it('gives no copy and no directory that is gone as the place of the rules', async () => {
