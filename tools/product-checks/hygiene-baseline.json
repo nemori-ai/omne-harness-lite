@@ -600,7 +600,7 @@
       },
       "packages/tool/tool-host-local/src/tool-forwarding.ts": {
         "count": 2,
-        "longest": 245
+        "longest": 241
       },
       "packages/tool/tool/src/driver-facts.ts": {
         "count": 1,

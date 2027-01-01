@@ -141,7 +141,13 @@ export { createLocalToolForwarding } from './tool-forwarding.ts'
 export type { LocalToolForwarding, LocalToolForwardingInput } from './tool-forwarding.ts'
 
 export type { LateOutcome, TellLateOutcome } from './late-outcomes.ts'
-export { TOOL_FORWARDING_OWNER, forwardIntentOfCall } from './invocation-forwarding.ts'
+export { askedModeOf } from './asked-mode.ts'
+export { OWNER_ENDED } from './source-parent.ts'
+export {
+  TOOL_FORWARDING_OWNER,
+  forwardIntentOfCall,
+  statedIntentOf,
+} from './invocation-forwarding.ts'
 export {
   createLocalArgumentsCheck,
   createLocalProgramCalls,

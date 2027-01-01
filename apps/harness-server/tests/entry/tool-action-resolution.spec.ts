@@ -990,27 +990,33 @@ describe('a Tools call whose carrier or target cannot be resolved now', () => {
           },
         }),
       })
-      // Shell execute needs an intent, and Tools forwards only the business arguments.
-      const carried = toolsCall(world, {
-        name: 'Shell',
-        command: 'execute',
-        arguments: { script: 'ls' },
-      })
-      expect(
-        await resolution.resolve({
+      // Shell execute needs an intent: without one it does nothing, and a prohibition of it still counts.
+      const named = { name: 'Shell', command: 'execute', arguments: { script: 'ls' } }
+      const resolve = (intent: string | null) =>
+        resolution.resolve({
           principal: world.principal,
           tenant: world.tenant,
           name: 'Tools',
           definition: adoptionOf(world, 'Tools'),
-          effectiveArguments: carried,
-        }),
-      ).toEqual({
+          effectiveArguments: toolsCall(world, named, intent),
+        })
+      const target = { name: 'Shell', command: 'execute' }
+      expect(await resolve(null)).toMatchObject({
         ok: {
           kind: 'argument-error',
           gate: FORWARD,
           field: 'arguments',
           reason: 'target-call-refused',
+          target,
         },
+      })
+      const carried = await resolve('list the files')
+      expect(carried).toMatchObject({ ok: { kind: 'carried', target } })
+      if ('failure' in carried || carried.ok.kind !== 'carried') throw new Error('not carried')
+      expect(JSON.parse(carried.ok.target.effectiveArguments)).toEqual({
+        command: 'execute',
+        intent: 'list the files',
+        params: { script: 'ls' },
       })
     } finally {
       await world.close()

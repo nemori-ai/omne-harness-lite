@@ -1,5 +1,7 @@
+import type { ToolInvokeRequest } from '@omne-harness/tool-contract'
 import { noSandbox } from '../support/tool-places.ts'
 import { describe, expect, it } from 'vitest'
+import { succeed } from '@omne-harness/operation-result'
 import { commandArguments } from '@omne-harness/tool-contract/provider'
 import {
   createForwardTargetRequests,
@@ -10,11 +12,18 @@ import {
 import { tree } from '../rows/tool-host/support.ts'
 import { forwardWorld } from './tool-forward-support.ts'
 
+/** What the settings say of calls: nothing is set here. */
+const READS = {
+  operatorSettings: () => ({}),
+  tenantSettings: async () => succeed({}),
+}
+
 describe('trusted forwarding target preparation', () => {
   it('uses the target encoding and settings, preserving every parent ceiling', async () => {
     const world = await forwardWorld()
     try {
       const prepare = createForwardTargetRequests({
+        ...READS,
         places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
@@ -66,6 +75,7 @@ describe('trusted forwarding target preparation', () => {
     const world = await forwardWorld()
     try {
       const prepare = createForwardTargetRequests({
+        ...READS,
         places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
@@ -99,6 +109,7 @@ describe('trusted forwarding target preparation', () => {
       const asked: unknown[] = []
       const send = (stands: boolean) =>
         createForwardTargetRequests({
+          ...READS,
           places: noSandbox,
           release: () => world.release,
           catalog: () => ({
@@ -151,6 +162,7 @@ describe('trusted forwarding target preparation', () => {
         }),
       ).toBe(false)
       const prepare = createForwardTargetRequests({
+        ...READS,
         places: noSandbox,
         release: () => world.release,
         catalog: () => world.catalog,
@@ -164,6 +176,7 @@ describe('trusted forwarding target preparation', () => {
       ).toMatchObject({ failure: { kind: 'invalid' } })
       expect(
         await createForwardTargetRequests({
+          ...READS,
           places: noSandbox,
           release: () => world.release,
           catalog: () => undefined,
@@ -317,5 +330,175 @@ describe('the reasons a target of a Tools execute call is refused', () => {
     } finally {
       await world.close()
     }
+  })
+})
+
+describe('the line that says why a target is called', () => {
+  type Asked = Readonly<{ name: string; command: string; arguments?: unknown }>
+  const prepared = async (params: Asked, said?: string) => {
+    const world = await forwardWorld()
+    try {
+      const text = JSON.stringify({ command: 'execute', intent: said, params })
+      const request = {
+        ...world.parent.request,
+        command: 'execute',
+        arguments: { original: text, effective: text, complete: true },
+      }
+      const { name, command, arguments: given = {} } = params
+      return await createForwardTargetRequests({
+        ...READS,
+        places: noSandbox,
+        release: () => world.release,
+        catalog: () => world.catalog,
+        view: () => world.view,
+      })({ ...world.parent, request }, { name, command, arguments: tree(given) })
+    } finally {
+      await world.close()
+    }
+  }
+  const execute = { name: 'ToyEcho', command: 'execute', arguments: { script: 'ls' } }
+
+  it('is that of the Tools call, and goes with a command that can run in the background and into its label', async () => {
+    const made = await prepared(execute, 'list the files')
+    if ('failure' in made) throw new Error(JSON.stringify(made.failure))
+    expect(made.ok.label.intent).toBe('list the files')
+    expect(JSON.parse(made.ok.arguments.effective)).toEqual({
+      command: 'execute',
+      intent: 'list the files',
+      params: { script: 'ls' },
+    })
+  })
+
+  it('is asked for by name when it is missing', async () => {
+    const refused = (reason: string) => ({ failure: { kind: 'invalid', field: 'intent', reason } })
+    expect(await prepared(execute)).toEqual(
+      refused(
+        'ToyEcho execute needs it: one line saying why you make this call, beside command and outside params',
+      ),
+    )
+  })
+
+  it('does not go with a command that stays in front', async () => {
+    const made = await prepared({ name: 'ToyEcho', command: 'info' }, 'use a tool')
+    if ('failure' in made) throw new Error(JSON.stringify(made.failure))
+    expect(made.ok.label.intent).toBeNull()
+    expect(JSON.parse(made.ok.arguments.effective)).toEqual({ command: 'info', params: {} })
+  })
+})
+
+describe('how a target goes', () => {
+  const prepared = async (
+    name: 'ToyEcho' | 'Code',
+    args: Record<string, unknown>,
+    ports: Partial<Parameters<typeof createForwardTargetRequests>[0]> = {},
+    {
+      limits,
+      ...label
+    }: Readonly<{
+      limits?: ToolInvokeRequest['limits']
+      openedIn?: NonNullable<ToolInvokeRequest['label']['openedIn']>
+    }> = {},
+  ) => {
+    const world = await forwardWorld()
+    try {
+      const { request } = world.parent
+      const text = JSON.stringify({ command: 'execute', intent: 'run it', params: {} })
+      const nothing = {
+        concurrency: null,
+        scopeBudget: null,
+        foregroundMs: null,
+        backgroundAfterMs: null,
+      }
+      const view = world.view
+      const made = await createForwardTargetRequests({
+        ...READS,
+        places: noSandbox,
+        release: () => world.release,
+        catalog: () => world.catalog,
+        view: () => ({
+          read: async access => {
+            const read = await view.read(access)
+            if ('failure' in read) return read
+            const entries = read.ok.entries.map(entry => ({
+              ...entry,
+              resident: entry.key.asset.name === name ? false : entry.resident,
+            }))
+            return { ok: { ...read.ok, entries } }
+          },
+        }),
+        ...ports,
+      })(
+        {
+          ...world.parent,
+          request: {
+            ...request,
+            label: { ...request.label, ...label },
+            command: 'execute',
+            arguments: { original: text, effective: text, complete: true },
+            limits: limits ?? nothing,
+          },
+        },
+        { name, command: 'execute', arguments: tree(args) },
+      )
+      if ('failure' in made) throw new Error(JSON.stringify(made.failure))
+      return made.ok
+    } finally {
+      await world.close()
+    }
+  }
+  const held = {
+    tenantSettings: async () => succeed({ backgroundAfterMs: 7, foregroundMs: 9 }),
+  }
+
+  it('waits as its own arguments ask, as a direct call does', async () => {
+    const mode = async (args: object) => (await prepared('ToyEcho', { script: 'ls', ...args })).mode
+    expect(await mode({})).toBe('foreground')
+    expect(await mode({ run_in_background: false })).toBe('foreground')
+    expect(await mode({ run_in_background: true })).toBe('background')
+  })
+
+  it('waits as long as its own tool is set to; a program is not moved away by itself', async () => {
+    expect((await prepared('ToyEcho', { script: 'ls' }, held)).limits).toMatchObject({
+      foregroundMs: 9,
+      backgroundAfterMs: 7,
+    })
+    expect((await prepared('Code', { code: '1' }, held)).limits).toMatchObject({
+      backgroundAfterMs: null,
+    })
+  })
+
+  it('waits no longer than its parent is given, where that is given', async () => {
+    const limits = { concurrency: null, scopeBudget: null, foregroundMs: 3, backgroundAfterMs: 2 }
+    for (const name of ['ToyEcho', 'Code'] as const)
+      expect((await prepared(name, {}, held, { limits })).limits).toEqual(limits)
+  })
+
+  it('takes the way its tool settles for it, and says so, and where the session opened it', async () => {
+    const asked: unknown[] = []
+    const openedIn = { workspace: 'w', instance: 'i' }
+    const made = await prepared(
+      'ToyEcho',
+      { script: 'ls' },
+      {
+        ...held,
+        courseOf: async call => {
+          asked.push([call.definition.name, JSON.parse(call.effectiveArguments), call.settings])
+          return { note: 'It goes the cheap way.', course: 'cheap' }
+        },
+      },
+      { openedIn },
+    )
+    expect(made.course).toBe('cheap')
+    expect(made.label).toMatchObject({ intent: 'run it', note: 'It goes the cheap way.', openedIn })
+    expect(asked).toEqual([
+      [
+        'ToyEcho',
+        { command: 'execute', intent: 'run it', params: { script: 'ls' } },
+        new Map([
+          ['backgroundAfterMs', 7],
+          ['foregroundMs', 9],
+        ]),
+      ],
+    ])
   })
 })

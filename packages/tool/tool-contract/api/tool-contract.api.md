@@ -2310,6 +2310,7 @@ export type ToolCommandDeclaration = Readonly<{
     conditions?: ToolCallConditions;
     readOnly?: boolean;
     consequence?: ToolConsequence;
+    carries?: boolean;
 }>;
 export type ToolCallConditions = readonly string[];
 export type ToolConsequence = 'lasting' | 'grave';
@@ -4792,6 +4793,7 @@ export declare function defineCommandTool<E, B extends ContentBlock>(input: Read
         conditions?: ToolCallConditions;
         readOnly?: boolean;
         consequence?: ToolConsequence;
+        carries?: boolean;
     }>>>;
 }>): Outcome<ToolImplementation<E, B>, Rejection>;
 export {};
@@ -6493,6 +6495,7 @@ export type ToolsExecuteAnswer = Readonly<{
     parent: ToolInvocationRef;
     reason: 'waiting' | 'suspended' | 'background' | 'commit-unknown';
     told?: true;
+    note?: string;
 }> | Readonly<{
     kind: 'not-executed';
     parent: ToolInvocationRef;

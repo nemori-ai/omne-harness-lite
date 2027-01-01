@@ -286,12 +286,13 @@ const offered = (layer: string, request: Planned): EnvironmentBinding[] => {
 const CHANGED_SINCE =
   'where this call may run is not what it was released for: a setting changed since, or it was made another way. A new call is released for what holds now'
 
-/** The layers the gate of this call releases to, worked out again from the request that was fixed: a setting changed since is not run on under the gate that released another. Null: no layer tells its calls apart. */
+/** The layers the gate of this call releases to, worked out again from the request that was fixed: a setting changed since is not run on under the gate that released another. Null: no layer tells its calls apart. A tool that declares no environment runs nothing of its own anywhere: a release target it carries is that of the call it makes, checked where that call is placed. */
 async function placedLayers(
   places: ToolPlaces,
   { tenant, request }: Planned,
 ): Promise<Outcome<readonly string[] | null, ToolFailure>> {
   const { definition } = request.availability
+  if (definition.declarations.environment === null) return succeed(null)
   const place = await places(tenant, definition.name)
   if ('failure' in place) return place
   const standing = standingAt(

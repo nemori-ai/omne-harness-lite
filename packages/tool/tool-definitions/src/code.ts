@@ -81,6 +81,7 @@ const FINDING = `Finding functions
 const BACKGROUND = `In the background
 - run_in_background set to true starts the program in the background. A program in the foreground goes there by itself when it runs past the foreground time, or when the person moves it or sends something meanwhile. It is not restarted, and its outcome comes back later as a system reminder: do not run it again to get the outcome.
 - In the background nobody can be asked. A call that needs approval is refused there: it throws ${PROGRAM_FAILURE} with kind denied, which the program can catch.
+- Called through Tools, a program that calls tools must run in the foreground: in the background all its calls are refused.
 - A program in the background runs at the same time as what you do next, and nothing orders the two. Do not change the same file or the same outside state from both.
 - console.log lines go to the output of the call while the program runs. With BkgToolCalls among your tools, its output command reads them to see how far the program is; the outcome carries all of them either way.`
 
