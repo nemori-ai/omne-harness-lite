@@ -108,7 +108,9 @@ export function createRecovery<P>(
 ): Recovery {
   const { dependencies, lifecycle, scheduling, coordinator, known, closeRefused } = input
   const held = new Map<string, number>()
-  const unanswered = createUnanswered(lifecycle, input.policy.recoveryScan.unansweredChecks)
+  const { unansweredChecks } = input.policy.recoveryScan
+  const notTakenUp = createUnanswered(lifecycle, unansweredChecks)
+  const notClosedOut = createUnanswered(lifecycle, unansweredChecks)
 
   const { report, left } = reportsOf(lifecycle)
 
@@ -224,21 +226,28 @@ export function createRecovery<P>(
     return takeUp(ref, port, principal.ok, snapshot.ok, run, handover.ok)
   }
 
-  const closeOut = async (ref: SessionRef): Promise<NoAnswer | null> => {
-    const port = currentDrive(dependencies)
-    if (port === null) return null
-    const closed = await outbound(() => port.close(ref))
-    return 'failure' in closed ? left(ref, 'close', null, closed.failure) : null
-  }
-
   return {
     trigger: askedAgain(lifecycle, scheduling, input.policy, async ref =>
-      unanswered(ref, await check(ref)),
+      notTakenUp(ref, await check(ref)),
     ),
-    close: absorbing(lifecycle, scheduling, async ref => void unanswered(ref, await closeOut(ref))),
+    close: absorbing(
+      lifecycle,
+      scheduling,
+      async ref => void notClosedOut(ref, await closeOut(ref, currentDrive(dependencies), left)),
+    ),
     holding: holdingOf(held),
     join: async (ref, port, joining) => (await resume(ref, port, joining)) === 'joined',
   }
+}
+
+async function closeOut(
+  ref: SessionRef,
+  port: AgentDrivePort | null,
+  left: ReturnType<typeof reportsOf>['left'],
+): Promise<NoAnswer | null> {
+  if (port === null) return null
+  const closed = await outbound(() => port.close(ref))
+  return 'failure' in closed ? left(ref, 'close', null, closed.failure) : null
 }
 
 function holdingOf(held: Map<string, number>): Recovery['holding'] {

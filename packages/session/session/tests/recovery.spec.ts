@@ -485,6 +485,54 @@ describe('what a step of the recovery leaves when it fails', () => {
       expect(ordinalOf(await activeRun(h))).toBe(ordinalOf(run) + 1)
     })
 
+    it('a record that cannot be closed out takes nothing from a Run that gets no answer: each is counted and said by itself', async () => {
+      const { h } = await acceptedRun(patience)
+      const agent = handedOver(h)
+      const { transactions } = h.dependencies
+      const bind = transactions.bind.bind(transactions)
+      let isOver = true
+      transactions.bind = checked => {
+        const view = bind(checked)
+        return {
+          ...view,
+          async readWork(input) {
+            const work = await view.readWork(input)
+            return 'ok' in work && isOver ? { ok: { ...work.ok, run: { kind: 'none' } } } : work
+          },
+        }
+      }
+      const closed = vi.fn<AgentDrivePort['close']>(async () => passing)
+      h.drive.close = closed
+      const resumed = refusing.resume(h, agent)
+      for (let made = 1; made < LIMIT; made += 1) {
+        h.instance.takeUp(sessionRef(h))
+        await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(made))
+        await settle()
+      }
+      isOver = false
+      h.instance.takeUp(sessionRef(h))
+      await vi.waitFor(() => expect(resumed).toHaveBeenCalledTimes(1))
+      await settle()
+      expect(reported(h)).toEqual([])
+      for (const [made, delay] of [
+        [2, 1000],
+        [3, 5000],
+      ] as const) {
+        h.clock.controls.advance(delay)
+        await vi.waitFor(() => expect(resumed).toHaveBeenCalledTimes(made))
+        await settle()
+      }
+      expect(reported(h)).toEqual([['resume', 'still-owed']])
+      isOver = true
+      h.instance.takeUp(sessionRef(h))
+      await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(LIMIT))
+      await settle()
+      expect(reported(h)).toEqual([
+        ['resume', 'still-owed'],
+        ['close', 'still-owed'],
+      ])
+    })
+
     it('an answer in between starts the count again', async () => {
       const { h } = await acceptedRun(patience)
       const agent = handedOver(h)
