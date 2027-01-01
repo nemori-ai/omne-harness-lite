@@ -351,33 +351,39 @@ it('says since when the supply runs fail: the first failure after the last succe
   }
 })
 
-it('says the last failed run was withheld, only while it is the last one since a success', async () => {
+it('says which sources the last failed refresh had, whatever kept it from being adopted, and nothing after a success or for a seed', async () => {
   const world = await openWorld()
-  const finish = async (n: number, disposition: 'withheld' | 'rejected' | 'published') => {
+  type End = 'withheld' | 'rejected' | 'published' | 'refused'
+  const finish = async (n: number, end: End, operation: 'refresh' | 'importSeed' = 'refresh') => {
     const { command, preparedAt } = run(`v${n}`)
-    const prepared = {
-      command:
-        disposition === 'published' ? command : { ...command, disposition: { kind: disposition } },
-      preparedAt,
-    }
+    const disposition =
+      end === 'withheld' || end === 'rejected' ? { kind: end } : command.disposition
+    const source = command.candidate.sources[0]
+    if (source === undefined) throw new Error('fixture source')
+    const candidate = { ...command.candidate, sources: [{ ...source, sourceId: `source-${n}` }] }
+    const address = { ...command.address, operation }
+    const prepared = { command: { ...command, address, candidate, disposition }, preparedAt }
     expect(await world.journal.prepareRun(prepared)).toMatchObject({ kind: 'ok' })
-    expect(await world.journal.completeRun(completion(prepared, disposition))).toMatchObject({
-      kind: 'ok',
-    })
+    const query = { address, expectedFingerprint: command.expectedFingerprint }
+    const done =
+      end === 'refused'
+        ? { ...query, kind: end, completedAt: instant, reason: 'generationConflict' as const }
+        : completion(prepared, end)
+    expect(await world.journal.completeRun(done)).toMatchObject({ kind: 'ok' })
     const health = await world.journal.health({
       systemScopeRef: scope,
       calendarId: command.address.calendarId,
     })
     if (health.kind !== 'ok') throw new Error(health.kind)
-    return health.value.withheld
+    return health.value.lastFailedHad
   }
   try {
-    expect(await finish(1, 'rejected')).toBeUndefined()
-    expect(await finish(2, 'withheld')).toBe(true)
-    expect(await finish(3, 'rejected')).toBeUndefined()
-    expect(await finish(4, 'withheld')).toBe(true)
+    expect(await finish(1, 'rejected')).toEqual(['source-1'])
+    expect(await finish(2, 'withheld')).toEqual(['source-2'])
+    expect(await finish(3, 'refused')).toEqual(['source-3'])
+    expect(await finish(4, 'withheld', 'importSeed')).toBeUndefined()
     expect(await finish(5, 'published')).toBeUndefined()
-    expect(await finish(6, 'withheld')).toBe(true)
+    expect(await finish(6, 'withheld')).toEqual(['source-6'])
   } finally {
     await world.close()
   }
