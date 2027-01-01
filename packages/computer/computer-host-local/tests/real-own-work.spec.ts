@@ -8,7 +8,15 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { PersonInput } from '@omne-harness/computer-contract'
 import { MAY_ADD_A_SCREEN } from '@omne-harness/computer-testbed/outside'
 import { expect, it } from 'vitest'
-import { A_MOMENT_MS, comesToHold, given, longestInFront, trials, UNSEEN } from './own.ts'
+import {
+  A_MOMENT_MS,
+  CALCULATOR,
+  comesToHold,
+  given,
+  longestInFront,
+  trials,
+  UNSEEN,
+} from './own.ts'
 
 it(
   'works in several applications at once where nobody sees them',
@@ -36,7 +44,8 @@ it(
       }
       const counts = async () => {
         const { press, read } = await agent('sum', 'Calculator')
-        for (const name of ['1', '2', 'Add|加', '3', '0', 'Equals|等于']) await press(name)
+        for (const name of ['1', '2', CALCULATOR.add, '3', '0', CALCULATOR.equals])
+          await press(name)
         return (await read('text')).includes('42')
       }
       const looksUp = async () => {
