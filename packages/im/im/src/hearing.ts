@@ -12,7 +12,7 @@ import type { Deps } from './deps.ts'
 import type { AccountInUse } from './ports.ts'
 import type { Register } from './register.ts'
 import type { StoreRead, WriteCommand } from './command.ts'
-import type { Heeded } from './store.ts'
+import type { Heeded, ImStore } from './store.ts'
 import { closed, commandOf, endedWith, heardIn, opened } from './taking-down.ts'
 
 /** What was heard could not be written down: whoever brought it must not call it taken. */
@@ -29,10 +29,8 @@ export type HeardOn = Readonly<{
   use: AccountInUse
   self: string
   asPerson: boolean
-  /** The platform as an account on it is bound under; null: nobody there can be taken for the person. */
   boundAs: string | null
-  /** Says something back to whoever spoke, in private, once and never again. */
-  says(to: Heard, text: string): void
+  says(person: string, text: string): void
 }>
 type Judged = Readonly<{ command: WriteCommand; says?: string | null }>
 
@@ -41,6 +39,19 @@ const SAYS = {
   'self-spoke': '这里我只认卡片上的按钮。有事要我办，请回应用里说。',
   'no-brief': '这段话我还不能替你接着回：应用的「IM」页里没有写到这里的代答说明。',
 } as const
+
+/** It hangs on a thread nobody knows, in a group where something of ours may have opened one: until that is known, it cannot be told whose it is. */
+async function mayAnswerUs(
+  store: Pick<ImStore, 'goingOn'>,
+  tenant: string,
+  account: string,
+  { place, topic }: Heard,
+): Promise<boolean> {
+  if (topic === null || place.kind !== 'group') return false
+  const read = await store.goingOn(tenant, account, place.id)
+  if (read.kind !== 'read') throw new NotTaken()
+  return read.value.some(({ isUnsettled }) => isUnsettled)
+}
 
 /** Takes down what is heard. It stands before the platform is told that it arrived, so what falls after that is found again. */
 export function createHearing(deps: Deps, register: Register) {
@@ -55,7 +66,6 @@ export function createHearing(deps: Deps, register: Register) {
     const original = await store.word(tenant, account, heard.of ?? '')
     if (original.kind !== 'read') throw new NotTaken()
     const kept = original.value
-    // What was not handed over yet goes in as it reads now, or not at all.
     if (kept !== null && kept.no > (exchange.handing ?? exchange.given)) {
       const text = heard.kind === 'withdrawn' ? '' : heard.text
       const id = closed(exchange.id, account, heard)
@@ -74,7 +84,6 @@ export function createHearing(deps: Deps, register: Register) {
     return heardIn(exchange, account, heard)
   }
 
-  /** Takes down one thing heard. Rejects when it could not be, and then nothing of it stands. */
   async function taken(
     tenant: string,
     on: HeardOn,
@@ -99,7 +108,7 @@ export function createHearing(deps: Deps, register: Register) {
         ...(isNew ? { keys } : {}),
         account: { id: account, note: { cursor } },
       })
-      if (answer === 'written' && typeof says === 'string') on.says(heard, says)
+      if (answer === 'written' && typeof says === 'string') on.says(heard.from.id, says)
       if (answer === 'written' || answer === 'repeated') return
       if (answer !== 'stale') throw new NotTaken()
     }
@@ -116,7 +125,8 @@ export function createHearing(deps: Deps, register: Register) {
     if (isKnown || heard.from.id === self || heard.from.kind === 'bot') return null
     const age = Date.parse(clock.now()) - Date.parse(heard.at)
     if (age > limits.keptMs) return null
-    if (exchange === null && (await mayAnswerUs(tenant, use.account, heard))) throw new NotTaken()
+    if (exchange === null && (await mayAnswerUs(store, tenant, use.account, heard)))
+      throw new NotTaken()
     const key = quoted ?? first
     const at = exchange ?? opened(key, use.account, heard)
     const brief = await briefs.covers(tenant, at)
@@ -166,18 +176,6 @@ export function createHearing(deps: Deps, register: Register) {
         return command && { command }
       }
     }
-  }
-
-  /** It hangs on a thread nobody knows, in a group where something of ours may have opened one: until that is known, it cannot be told whose it is. */
-  async function mayAnswerUs(
-    tenant: string,
-    account: string,
-    { place, topic }: Heard,
-  ): Promise<boolean> {
-    if (topic === null || place.kind !== 'group') return false
-    const read = await store.goingOn(tenant, account, place.id)
-    if (read.kind !== 'read') throw new NotTaken()
-    return read.value.some(({ isUnsettled }) => isUnsettled)
   }
 
   async function removed(tenant: string, account: string, place: string): Promise<void> {

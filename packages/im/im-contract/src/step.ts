@@ -40,7 +40,6 @@ const stays = (along: Partial<Along> = {}): Step => ({
 })
 const barred = (why: Barred): Step => ({ kind: 'barred', why })
 
-/** Words that did not reach the session that answers. */
 export const hasWaiting = ({ heard, given, noted }: Exchange): boolean => noted || given < heard
 const isOwed = (now: Exchange): boolean => hasWaiting(now) || now.answered < now.heard
 

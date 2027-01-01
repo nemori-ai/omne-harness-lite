@@ -9,7 +9,7 @@ import {
 } from '@omne-harness/identity/cordis'
 import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/identity'
 import { identityProtocol } from '@omne-harness/identity-protocol'
-import { createIdentityOperations } from './operations.ts'
+import { createIdentityOperations } from './handlers.ts'
 import { principalStandingOf } from './principal-standing.ts'
 
 export const identityAccessPlugin = defineAccessPlugin({

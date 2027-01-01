@@ -5,6 +5,8 @@ import {
   accountOf,
   answeredBy,
   byKey,
+  cardOf,
+  cardsOf,
   exchangeOf,
   goingOn,
   heeds,
@@ -30,6 +32,8 @@ const READS = {
   sessions: sessionsOf,
   goingOn,
   page,
+  cards: cardsOf,
+  card: cardOf,
   owing: owingAt,
 } as const
 export type ReadName = keyof typeof READS

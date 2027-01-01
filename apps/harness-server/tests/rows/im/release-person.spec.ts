@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { onReleaseTree, pollUntil, historyOf } from '../../support/release-tree.ts'
 import { endedRuns } from '../authorization/release-flow-support.ts'
 import { reminders } from '../goal/journey.ts'
-import { agentThat, binds, call, links, ownAccount, reaches, startSlack } from './journey.ts'
+import { agentThat, call, links, ownAccount, reaches, startSlack } from './journey.ts'
 
 it(
   'the person is known by the account they bound with a code sent in private: one word of theirs takes an exchange over, naming the assistant gives it back, and taken off they are a colleague again',

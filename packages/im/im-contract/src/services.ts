@@ -30,7 +30,6 @@ export type SentTo = Readonly<{
   exchange: Exchange
   fate: 'sent' | 'waiting' | 'unknown' | 'unsure'
 }>
-/** `before`: what to ask the next page with; null when this is the last one. */
 export type ExchangePage = Readonly<{ exchanges: readonly Exchange[]; before: string | null }>
 export type ReadBack = Readonly<{ exchange: Exchange; history: HistoryAnswer }>
 export type Found = Extract<PeopleAnswer, { kind: 'read' }>

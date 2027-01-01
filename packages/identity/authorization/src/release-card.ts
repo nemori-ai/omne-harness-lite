@@ -40,7 +40,6 @@ export type ReleaseCardAction = Readonly<{
   because?: string
   detail?: ReleaseCardDetail
   landing?: ReleaseCardLanding
-  /** Its gate lets the card be answered outside the application. */
   outside?: true
 }>
 

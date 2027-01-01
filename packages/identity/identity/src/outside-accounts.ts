@@ -15,7 +15,6 @@ export const OUTSIDE_TEXT_LIMIT = 256
 
 export type BindingTerms = Readonly<{
   codeLife: Duration
-  /** After so many wrong codes in a row, an account there is not listened to for `rest`. */
   tries: number
   rest: Duration
 }>
@@ -55,12 +54,10 @@ export function mintBindingCode(): string {
 /** A code stored for a tenant identity. One that was used or asked for anew is stored no longer. */
 export type StoredCode = Readonly<{ tenant: string; platform: string; late: boolean }>
 
-/** Whether a code sent from an account makes that account the one of whoever asked for the code. */
 export function codeBinds(
   sent: Readonly<{
     code: StoredCode | undefined
     platform: string
-    /** The tenant identity that account is of now. */
     holder: string | undefined
     resting: boolean
   }>,
@@ -108,10 +105,7 @@ export type RemoveBindingOutcome =
   | GovernanceDenied
   | GovernanceBasisUnavailable
 
-/**
- * Which account on another platform is whose own (identity 「绑定的外部账号」). It is no login and no principal:
- * nothing that logs in, recognizes a login or acts for a tenant reads it.
- */
+/** Which account on another platform is whose own (identity 「绑定的外部账号」). It is no login and no principal: nothing that logs in, recognizes a login or acts for a tenant reads it. */
 export interface OutsideAccounts {
   /** The code is given here once, and the one asked for before is void. */
   begin(input: GovernanceActing & Readonly<{ platform: string }>): Promise<BeginBindingOutcome>

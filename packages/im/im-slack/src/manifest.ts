@@ -35,6 +35,7 @@ export const slackManifest = (name: string) => ({
   oauth_config: { scopes: { bot: BOT_SCOPES } },
   settings: {
     event_subscriptions: { bot_events: EVENTS },
+    interactivity: { is_enabled: true },
     org_deploy_enabled: false,
     socket_mode_enabled: true,
     token_rotation_enabled: false,

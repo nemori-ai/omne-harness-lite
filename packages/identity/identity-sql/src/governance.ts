@@ -383,10 +383,16 @@ function createdOf(reply: GovernanceReply): CreateOrganizationOutcome {
   }
 }
 
-export function governanceOver(
-  core: GovernanceCore,
-  input: GovernanceInput,
-): Readonly<{ governance: IdentityGovernance; outside: OutsideAccounts }> {
+const replyOf = (receipt: CommittedV2): Written | Unavailable => {
+  const response = receipt.responses[0].reply.response
+  if (!isRecord(response) || !Object.values(response).every(isText) || !isText(response['outcome']))
+    return malformedReply()
+  if (response['outcome'] === CLOCK_EARLIER_THAN_RECORD)
+    return unavailable(CLOCK_EARLIER_THAN_RECORD)
+  return Object.freeze({ kind: 'written', reply: response as GovernanceReply })
+}
+
+function governedOver(core: GovernanceCore, input: GovernanceInput) {
   const { invitationTerms, identifiers } = input
 
   const begin = async (request: unknown): Promise<Begun | Unavailable | typeof DENIED> => {
@@ -413,19 +419,6 @@ export function governanceOver(
       organization: actingTenant.organization,
       account: actingTenant.account,
     })
-  }
-
-  const replyOf = (receipt: CommittedV2): Written | Unavailable => {
-    const response = receipt.responses[0].reply.response
-    if (
-      !isRecord(response) ||
-      !Object.values(response).every(isText) ||
-      !isText(response['outcome'])
-    )
-      return malformedReply()
-    if (response['outcome'] === CLOCK_EARLIER_THAN_RECORD)
-      return unavailable(CLOCK_EARLIER_THAN_RECORD)
-    return Object.freeze({ kind: 'written', reply: response as GovernanceReply })
   }
 
   const recallWrite = async (identity: SqlIdentity): Promise<Written | Unavailable> => {
@@ -851,21 +844,12 @@ export function governanceOver(
     return Object.freeze({ kind: 'refreshed', idleDeadline: refreshed })
   }
 
-  const outside = outsideAccountsOver({
-    terms: input.bindingTerms,
-    stopped: core.stopped,
-    readTime: core.readTime,
-    async ownerOf(request) {
-      const begun = await beginActing(request)
-      return begun.kind === 'begun'
-        ? { kind: 'owner', now: begun.now, facts: acting(begun) }
-        : begun
-    },
+  const governance: IdentityGovernance = withPreferences({
+    begin,
+    query,
     write,
-    read: core.read,
     malformed: malformedReply,
-  })
-  const governance = withPreferences({ begin, query, write, malformed: malformedReply })({
+  })({
     createOrganization,
     queryCreateOrganization,
     issueMemberInvitation,
@@ -887,10 +871,32 @@ export function governanceOver(
       write,
       malformed: malformedReply,
       readTerms: core.readTerms,
-      identifiers: input.identifiers,
+      identifiers,
     }),
     queryOwnValidLogins,
     reportBusinessAccess,
+  })
+  return { governance, beginActing, write }
+}
+
+export function governanceOver(
+  core: GovernanceCore,
+  input: GovernanceInput,
+): Readonly<{ governance: IdentityGovernance; outside: OutsideAccounts }> {
+  const { governance, beginActing, write } = governedOver(core, input)
+  const outside = outsideAccountsOver({
+    terms: input.bindingTerms,
+    stopped: core.stopped,
+    readTime: core.readTime,
+    async ownerOf(request) {
+      const begun = await beginActing(request)
+      return begun.kind === 'begun'
+        ? { kind: 'owner', now: begun.now, facts: acting(begun) }
+        : begun
+    },
+    write,
+    read: core.read,
+    malformed: malformedReply,
   })
   return Object.freeze({ governance, outside })
 }

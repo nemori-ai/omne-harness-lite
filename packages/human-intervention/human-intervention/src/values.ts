@@ -111,8 +111,7 @@ const option = z.strictObject({
   label: text(256),
   description: text(4096),
 })
-// A card keeps the role its issuer gives an option as given and never reads it. A tool asking a
-// person through the decision contract gives none.
+// A card keeps the role its issuer gives an option as given and never reads it. A tool asking a person through the decision contract gives none.
 const cardOption = option.extend({ role: z.enum(['approve', 'reject']).optional() })
 // A release card shows every option of the issuer; one it does not offer now cannot be answered.
 // The issuer marks which options last beyond this call, so the card body groups them apart.

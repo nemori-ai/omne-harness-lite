@@ -45,7 +45,7 @@ export function createBoundAccounts({
   const listeners = new Set<() => void>()
   const enter = (change: Partial<BoundAccountsState>): void => {
     state = { ...state, ...change }
-    for (const listener of [...listeners]) listener()
+    for (const listener of listeners) listener()
   }
 
   async function read(): Promise<void> {

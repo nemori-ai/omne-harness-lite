@@ -1,7 +1,16 @@
-import type { FindAnswer, FindInput, Place, SendAnswer, SendInput } from '@omne-harness/im-contract'
+import type {
+  CardFace,
+  CardInput,
+  FindAnswer,
+  FindInput,
+  Place,
+  RecardInput,
+  SendAnswer,
+  SendInput,
+} from '@omne-harness/im-contract'
 import type { WebClient } from '@slack/web-api'
 import { troubleOf } from './client.ts'
-import { idOf, type Message } from './hear.ts'
+import { channelOfId, idOf, tsOf, type Message } from './hear.ts'
 import { escapedText } from './text.ts'
 
 const EVENT_TYPE = 'omne_im'
@@ -23,9 +32,49 @@ const refusedFor = (reason: string): SendAnswer => ({
   gone: AWAY.has(reason),
 })
 
-export async function sendOnce(
+export const sendOnce = (writer: WebClient, { id, to, text }: SendInput): Promise<SendAnswer> =>
+  postOnce(writer, id, to, { text: escapedText(text) })
+export const cardOnce = (writer: WebClient, { id, person, face }: CardInput): Promise<SendAnswer> =>
+  postOnce(writer, id, { place: null, person, topic: null }, shownAs(face))
+/** To say the same of the same message twice changes nothing, so this may be tried again. */
+export async function recard(client: WebClient, { message, face }: RecardInput): Promise<void> {
+  await client.chat.update({
+    channel: channelOfId(message),
+    ts: tsOf(message),
+    ...shownAs(face),
+  })
+}
+
+const SECTION = 3_000
+/** The words stand as they are, so nothing a colleague wrote in them is a link, a name or a call to somebody. */
+function shownAs({ text, buttons }: CardFace) {
+  const parts = ['']
+  for (const letter of text) {
+    if ((parts.at(-1) ?? '').length + letter.length > SECTION) parts.push('')
+    parts[parts.length - 1] += letter
+  }
+  const plain = (words: string) => ({ type: 'plain_text' as const, text: words, emoji: false })
+  const elements = buttons.map(({ value, label, isMain }) => ({
+    type: 'button' as const,
+    action_id: value,
+    value,
+    text: plain(label),
+    ...(isMain ? { style: 'primary' as const } : {}),
+  }))
+  return {
+    text: escapedText(text),
+    blocks: [
+      ...parts.map(part => ({ type: 'section' as const, text: plain(part) })),
+      ...(elements.length === 0 ? [] : [{ type: 'actions' as const, elements }]),
+    ],
+  }
+}
+
+async function postOnce(
   writer: WebClient,
-  { id, to, text }: SendInput,
+  id: string,
+  to: To,
+  says: Readonly<{ text: string }> | ReturnType<typeof shownAs>,
 ): Promise<SendAnswer> {
   let channel: string
   try {
@@ -39,7 +88,7 @@ export async function sendOnce(
   try {
     const { ts = '' } = await writer.chat.postMessage({
       channel,
-      text: escapedText(text),
+      ...says,
       unfurl_links: false,
       unfurl_media: false,
       metadata: { event_type: EVENT_TYPE, event_payload: { id } },
@@ -59,7 +108,6 @@ export async function sendOnce(
   }
 }
 
-/** What is said in a room opens a thread there, and the answers hang on it. */
 const topicOf = (place: Place | null, topic: string | null, ts: string): string | null =>
   place?.kind === 'group' ? (topic ?? ts) : null
 

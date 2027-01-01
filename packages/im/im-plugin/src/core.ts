@@ -69,7 +69,8 @@ export const imCore = (
           isOfDeployment: (tenant, platform) =>
             platforms(tenant).some(each => each.platform === platform && each.ofDeployment),
         },
-        person: createPerson(host.bindings(ctx)),
+        person: given =>
+          createPerson({ ...given, bindings: host.bindings(ctx), cards: host.cards(ctx) }),
         platforms: tenant =>
           platforms(tenant).map(({ platform, provider: { form } }) => ({ platform, form })),
         // Nobody is answered in the name of the person yet.

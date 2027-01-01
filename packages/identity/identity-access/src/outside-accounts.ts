@@ -2,14 +2,16 @@ import type { AccessContribution, Principal } from '@omne-harness/access-cordis-
 import type { OutsideAccounts } from '@omne-harness/identity'
 import type { IdentityProtocol } from '@omne-harness/identity-protocol'
 import { actingOf, type Acting } from './caller.ts'
+import type { OutsideOperation } from './operations.ts'
 
 type Handlers = AccessContribution<IdentityProtocol>['operations']
-type Names = 'begin-account-binding' | 'list-bound-accounts' | 'remove-account-binding'
 
 const EMPTY = Object.freeze({})
 
 /** What a person does with the accounts they hold elsewhere. Sending a code and asking whose an account is are not offered here. */
-export function outsideAccounts(of: () => OutsideAccounts | undefined): Pick<Handlers, Names> {
+export function outsideAccounts(
+  of: () => OutsideAccounts | undefined,
+): Pick<Handlers, OutsideOperation> {
   const held = async <A>(
     principal: Principal,
     work: (outside: OutsideAccounts, acting: Acting) => Promise<A>,

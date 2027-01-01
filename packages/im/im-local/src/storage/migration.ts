@@ -1,5 +1,5 @@
 import type { MigrationModule } from '@omne-harness/sql-contract/worker'
-import { MIGRATION, TABLES } from './schema.ts'
+import { FIRST_TABLES, MIGRATION } from './schema.ts'
 
 const STATEMENTS = [
   'CREATE TABLE im_exchange (id TEXT NOT NULL PRIMARY KEY, version INTEGER NOT NULL, account TEXT NOT NULL, place TEXT NOT NULL, state TEXT NOT NULL, home TEXT, session TEXT, last_at TEXT NOT NULL, due TEXT, exchange TEXT NOT NULL)',
@@ -24,7 +24,7 @@ export default {
     for (const statement of STATEMENTS) port.execute(statement, [])
   },
   verify(port) {
-    for (const table of TABLES) port.execute(`SELECT * FROM ${table} LIMIT 0`, [])
+    for (const table of FIRST_TABLES) port.execute(`SELECT * FROM ${table} LIMIT 0`, [])
     return { kind: 'verified' }
   },
 } satisfies MigrationModule

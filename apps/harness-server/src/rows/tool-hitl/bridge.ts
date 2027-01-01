@@ -205,7 +205,6 @@ function keptQuestions(
     : succeed(questions)
 }
 
-/** That a card may be answered outside counts only where the tool came with the deployment. */
 const saidOutside = (questions: Questions, tool: ToolAvailability): Questions =>
   tool.kind === 'available' && tool.layer.kind === 'official'
     ? questions
@@ -483,7 +482,6 @@ async function decidedBatch(
   return succeed(batch)
 }
 
-/** The cards of a call's waits that the owner has decided, with the reply each one got. */
 export type DecidedCard = Readonly<{ cardId: string; reply: Decision['reply'] }>
 export type ToolHitlBridge = ToolDecisionBridge<unknown> &
   Readonly<{ decidedCards(access: Access): Promise<Outcome<readonly DecidedCard[], ToolFailure>> }>

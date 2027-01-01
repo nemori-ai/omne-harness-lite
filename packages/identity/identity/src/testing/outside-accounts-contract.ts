@@ -11,12 +11,13 @@ export const SUITE_TRIES = 5
 
 type Person = Readonly<{ login: IssuedLogin; current: TenantId; account: TenantId['account'] }>
 type Team = Readonly<{ organization: OrganizationId; tenant: TenantId }>
+export type IdentityProviders = Readonly<{
+  operations: IdentityOperations
+  governance: IdentityGovernance
+  outside: OutsideAccounts
+}>
 type Context<P extends Person> = Readonly<{
-  providers(): Readonly<{
-    governance: IdentityGovernance
-    operations: IdentityOperations
-    outside: OutsideAccounts
-  }>
+  providers(): IdentityProviders
   options: Readonly<{ short: Duration; long: Duration }>
   clock: Readonly<{ advanceBy(duration: Duration): void }>
   faults: Readonly<{
@@ -39,8 +40,7 @@ type OutsideCase<P extends Person> = Readonly<{
 const SLACK = 'slack:T1'
 const acting = (person: Person) => ({ login: person.login.login, actingTenant: person.current })
 
-/** ID-65, ID-66: whose own an account there is, who may bind and unbind it, and what ends it. */
-export function outsideAccountCases<P extends Person>(tools: Tools): readonly OutsideCase<P>[] {
+function stepsOf<P extends Person>(tools: Tools) {
   const check: Tools['check'] = tools.check
   const kindIs: Tools['kindIs'] = tools.kindIs
   const ask = async (context: Context<P>, person: P, platform = SLACK) =>
@@ -67,7 +67,12 @@ export function outsideAccountCases<P extends Person>(tools: Tools): readonly Ou
       (await send(context, account, await ask(context, person))) === 'bound',
       'a fresh code from its platform did not bind',
     )
+  return { kindIs, ask, send, ownerOf, isOf, isNobodys, bind }
+}
 
+function bindingCases<P extends Person>(tools: Tools): readonly OutsideCase<P>[] {
+  const check: Tools['check'] = tools.check
+  const { kindIs, ask, send, ownerOf, isOf, isNobodys, bind } = stepsOf<P>(tools)
   return [
     {
       id: 'bind-recognize-reverse',
@@ -157,6 +162,13 @@ export function outsideAccountCases<P extends Person>(tools: Tools): readonly Ou
         return 'passed'
       },
     },
+  ]
+}
+
+function endingCases<P extends Person>(tools: Tools): readonly OutsideCase<P>[] {
+  const check: Tools['check'] = tools.check
+  const { kindIs, ask, send, isOf, isNobodys, bind } = stepsOf<P>(tools)
+  return [
     {
       id: 'unbind-at-once',
       rule: 'ID-66: what a person takes off is nobody at once; nobody takes off what another bound',
@@ -240,6 +252,13 @@ export function outsideAccountCases<P extends Person>(tools: Tools): readonly Ou
         return 'passed'
       },
     },
+  ]
+}
+
+function boundaryCases<P extends Person>(tools: Tools): readonly OutsideCase<P>[] {
+  const check: Tools['check'] = tools.check
+  const { kindIs, ask, send, isOf, bind } = stepsOf<P>(tools)
+  return [
     {
       id: 'bind-by-live-login',
       rule: 'ID-65: only a live login acting for its own tenant asks, lists and takes off',
@@ -323,3 +342,10 @@ export function outsideAccountCases<P extends Person>(tools: Tools): readonly Ou
     },
   ]
 }
+
+/** ID-65, ID-66: whose own an account there is, who may bind and unbind it, and what ends it. */
+export const outsideAccountCases = <P extends Person>(tools: Tools): readonly OutsideCase<P>[] => [
+  ...bindingCases<P>(tools),
+  ...endingCases<P>(tools),
+  ...boundaryCases<P>(tools),
+]

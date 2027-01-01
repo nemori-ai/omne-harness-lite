@@ -42,8 +42,7 @@ export type ActionResolution = Readonly<{
   resolve(input: Input): ReturnType<ToolActionResolution<unknown>['resolve']>
 }>
 
-// A release card's label, from the very definition admission judged; never the model's intent.
-// The detail is what the implementer says this call would do, asked once with the same arguments.
+// A release card's label, from the very definition admission judged, never the model's intent; the detail is what the implementer says this call would do, asked once with the same arguments.
 export type ToolCallLabeling = Readonly<{
   label(
     input: Omit<Input, 'name'> & Readonly<{ definition: Adoption }>,

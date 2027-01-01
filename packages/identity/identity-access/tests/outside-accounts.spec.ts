@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
 import { createAccessIdentity } from '../src/access-identity.ts'
-import { createIdentityOperations } from '../src/operations.ts'
+import { createIdentityOperations } from '../src/handlers.ts'
 import { fixture, signUp } from './support.ts'
 
 const ABSENT = { outcome: 'basis-unavailable' }

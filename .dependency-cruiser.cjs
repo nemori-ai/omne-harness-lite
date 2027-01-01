@@ -82,7 +82,7 @@ module.exports = {
       from: {
         path: '^packages/identity/(identity|identity-sql|identity-access)/src/',
         pathNot:
-          '^packages/identity/identity/src/(index|cordis)\\.ts$|^packages/identity/identity/src/testing/|^packages/identity/identity-sql/src/(governance\\.ts|worker/(participant|read-outside-accounts)\\.ts)$',
+          '^packages/identity/identity/src/(index|cordis)\\.ts$|^packages/identity/identity/src/testing/|^packages/identity/identity-access/src/handlers\\.ts$|^packages/identity/identity-sql/src/(governance\\.ts|worker/(participant|read-outside-accounts)\\.ts)$',
       },
       to: {
         path: '^packages/identity/(identity|identity-sql|identity-access)/src/(worker/)?(read-)?outside-accounts\\.ts$',

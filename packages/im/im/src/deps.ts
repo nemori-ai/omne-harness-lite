@@ -1,4 +1,5 @@
-import type { Accounts, Briefs, Changes, Notices, Person, Providers, Talks } from './ports.ts'
+import type { Accounts, Briefs, Changes, Notices, Providers, Talks } from './ports.ts'
+import type { Person } from './person.ts'
 import type { ImStore } from './store.ts'
 
 export type ImLimits = Readonly<{

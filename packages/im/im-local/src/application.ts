@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { createIm, type Deps } from '@omne-harness/im'
+import { createIm, type Deps, type ImStore, type PersonDesk } from '@omne-harness/im'
 import type { ImAccounts, ImExchanges, PlatformView } from '@omne-harness/im-contract'
 import { createLifetime } from './lifetime.ts'
 import type { Timers } from './link.ts'
@@ -7,15 +7,25 @@ import { imPolicySchema } from './policy.ts'
 import { createSqlImStore, type ImSqlOptions } from './storage/store.ts'
 import { holdTenant, type HeldAccounts, type HeldTenant } from './tenant.ts'
 
+export type PersonGiven = Readonly<{
+  store: Pick<ImStore, 'card' | 'cards' | 'write'>
+  clock: Deps['clock']
+  timers: Timers
+  mayLeave: Deps['mayLeave']
+  mark(): string
+  report(error: unknown): void
+}>
 export type ImLocalOptions = Readonly<{
   /** Parsed against the policy schema. A missing or invalid value refuses to load. */
   policy: unknown
   sql: ImSqlOptions
-  ports: Pick<
-    Deps,
-    'talks' | 'providers' | 'briefs' | 'person' | 'notices' | 'changes' | 'mayLeave'
-  > &
-    Readonly<{ accounts: HeldAccounts; platforms(tenant: string): readonly PlatformView[] }>
+  ports: Pick<Deps, 'talks' | 'providers' | 'briefs' | 'notices' | 'changes' | 'mayLeave'> &
+    Readonly<{
+      accounts: HeldAccounts
+      platforms(tenant: string): readonly PlatformView[]
+      /** The person on each platform, with what this register keeps of the cards shown there. */
+      person(given: PersonGiven): PersonDesk
+    }>
   clock: Deps['clock']
   timers: Timers
   report?: (error: unknown) => void
@@ -41,15 +51,29 @@ export function createImLocalApplication(options: ImLocalOptions): ImLocalApplic
   const held = new Map<string, HeldTenant>()
   const lifetime = createLifetime()
   const elsewhere = (tenant: string): void => held.get(tenant)?.soon()
+  const store = createSqlImStore(options.sql)
+  const mark = (): string => randomUUID()
+  const person = ports.person({ store, clock, timers, mayLeave, mark, report })
   const im = createIm({
     ...ports,
-    store: createSqlImStore(options.sql),
+    person,
+    store,
     clock,
     limits: policy.limits,
-    mark: () => randomUUID(),
+    mark,
     wake: elsewhere,
   })
-  const deps = { im, policy: policy.link, clock, timers, mayLeave, report, accounts, providers }
+  const deps = {
+    im,
+    policy: policy.link,
+    clock,
+    timers,
+    mayLeave,
+    person,
+    report,
+    accounts,
+    providers,
+  }
 
   const faces: ImExchanges & ImAccounts = {
     ...im.exchanges,

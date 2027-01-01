@@ -1,3 +1,4 @@
+import type { Press } from '@omne-harness/im-contract'
 import { describe, expect, it } from 'vitest'
 import { ACCOUNT, createWorld, settled, TENANT } from './world.ts'
 
@@ -219,6 +220,23 @@ describe('an account', () => {
     expect(read).toMatchObject({ value: [{ standing: { boundAs: 'slack/T1' } }] })
   })
 
+  it('opens the desk of the person where they can be known, hands it what is pressed, and closes it with the account', async () => {
+    const world = createWorld()
+    const self = { id: 'bot', name: '助理', bot: 'b', team: 'T1' }
+    world.state.checked = { kind: 'ready', self }
+    world.state.asked = ['D1:7']
+    await world.holds([ACCOUNT])
+    expect(world.state.desks).toMatchObject([{ boundAs: 'slack/T1', use: { account: 'slack' } }])
+    const [link] = world.links
+    const press = { from: 'li', place: { id: 'D1', kind: 'private' }, on: 'D1:7', value: 'k:1' }
+    await link?.pressed(press as Press)
+    expect(world.state.presses).toEqual([press])
+    expect(await link?.goingOn()).toEqual([{ place: null, topic: null, sent: ['D1:7'] }])
+    await world.changes([])
+    await settled()
+    expect(world.state.desks).toEqual([])
+  })
+
   it('takes nobody for the person on a platform a tenant brought, or on the account of the person', async () => {
     for (const how of ['tenant', 'person'] as const) {
       const world = createWorld()
@@ -230,6 +248,10 @@ describe('an account', () => {
       await settled()
       expect(world.state.bound).toEqual([])
       expect(world.state.sends).toEqual([])
+      expect(world.state.desks).toEqual([])
+      const [link] = world.links
+      await link?.pressed({} as Press)
+      expect(world.state.presses).toEqual([])
       const read = await application.accounts.list(TENANT)
       expect(read).toMatchObject({ value: [{ standing: { boundAs: null } }] })
     }

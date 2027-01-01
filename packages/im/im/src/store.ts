@@ -1,6 +1,7 @@
 import type { Exchange } from '@omne-harness/im-contract'
 import type { StoreAnswer, StoreRead, WriteCommand, WriteResult } from './command.ts'
 import type { AccountNote, Owed, Sending, Word } from './records.ts'
+import type { ShownCard } from './shown-card.ts'
 
 export type Heeded = Readonly<{
   isKnown: boolean
@@ -54,6 +55,16 @@ export interface ImStore {
     before: PageMark | null,
     limit: number,
   ): Promise<StoreRead<readonly Exchange[]>>
+  cards(
+    tenant: string,
+    account: string,
+    ofThese: readonly string[],
+  ): Promise<StoreRead<readonly ShownCard[]>>
+  card(
+    tenant: string,
+    account: string,
+    by: Readonly<{ mark: string }> | Readonly<{ message: string }>,
+  ): Promise<StoreRead<ShownCard | null>>
   owing(tenant: string, now: string): Promise<StoreRead<Owing>>
   write(tenant: string, command: WriteCommand): Promise<StoreAnswer<WriteResult>>
   /** Lets go of the ids of messages nobody can send again, and of what became of ours. */

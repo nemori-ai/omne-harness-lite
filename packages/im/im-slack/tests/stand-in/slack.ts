@@ -545,7 +545,8 @@ export async function startSlack(options: SlackOptions = {}) {
     edit: (as: string, channel: string, ts: string, text: string) =>
       through(as, 'chat.update', { channel, ts, text }),
     erase: (as: string, channel: string, ts: string) => through(as, 'chat.delete', { channel, ts }),
-    async press(as: string, channel: string, ts: string, action: string): Promise<number> {
+    /** Whether whoever listens took it. */
+    async press(as: string, channel: string, ts: string, action: string): Promise<boolean> {
       const answer = await fetch(
         `http://localhost:${String(inner)}/_slack/simulate/block-actions`,
         {
@@ -559,7 +560,7 @@ export async function startSlack(options: SlackOptions = {}) {
           }),
         },
       )
-      return answer.status
+      return ((await answer.json()) as Json).ok === true
     },
     /** The same event once more, as after an acknowledgement that got lost. */
     again: (payload: Json, attempt = 1) =>

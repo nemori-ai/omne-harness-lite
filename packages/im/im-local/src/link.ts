@@ -1,10 +1,10 @@
-import type { AccountInUse, Im, Owed } from '@omne-harness/im'
+import type { AccountInUse, Im, Owed, PersonDesk } from '@omne-harness/im'
 import type {
   AccountFault,
   AccountStanding,
-  Heard,
   ImLink,
   ImProvider,
+  LinkInput,
 } from '@omne-harness/im-contract'
 import type { ImPolicy } from './policy.ts'
 
@@ -15,6 +15,7 @@ export type LinkDeps = Readonly<{
   clock: Readonly<{ now(): string }>
   timers: Timers
   mayLeave(): Promise<void>
+  person: Pick<PersonDesk, 'opens' | 'asks' | 'pressed'>
   report(error: unknown): void
 }>
 
@@ -23,13 +24,33 @@ const faultsOf = (error: unknown): readonly AccountFault[] => {
   return [fault ?? { kind: 'unreachable', what: null }]
 }
 
-/** A platform, with the workspace there that its ids are of. */
 const boundUnder = (platform: string, team: string | null): string =>
   team === null ? platform : `${platform}/${team}`
 
+async function goesOn(
+  { im, person }: Pick<LinkDeps, 'im' | 'person'>,
+  tenant: string,
+  account: string,
+): ReturnType<LinkInput['goingOn']> {
+  const read = await im.goingOn(tenant, account)
+  // Until it is known where the last word to a group went, neither is it which thread to ask for.
+  if (read.kind !== 'read' || read.value.some(({ isUnsettled }) => isUnsettled))
+    throw new Error('what goes on cannot be told yet')
+  const cards = await person.asks(tenant, account)
+  if (cards.kind !== 'read') throw new Error('what is asked of the person cannot be told yet')
+  const talks = read.value.map(({ exchange: { place, topic }, sent }) => ({
+    place: place.id,
+    topic,
+    sent,
+  }))
+  return cards.value.length === 0
+    ? talks
+    : [{ place: null, topic: null, sent: cards.value }, ...talks]
+}
+
 /** One account as it is used: linked while it can be, tried again while it cannot, and told of when nothing was heard for a while. */
 export function createAccountLink(
-  { im, policy, clock, timers, mayLeave, report }: LinkDeps,
+  { im, policy, clock, timers, mayLeave, person, report }: LinkDeps,
   tenant: string,
   use: AccountInUse,
   { provider, isOfDeployment }: Readonly<{ provider: ImProvider; isOfDeployment: boolean }>,
@@ -44,6 +65,7 @@ export function createAccountLink(
   let told = ''
   let again = (): void => {}
   let tells = (): void => {}
+  let leaves = (): Promise<void> => Promise.resolve()
   let working: Promise<void> = Promise.resolve()
 
   async function stands(
@@ -74,11 +96,14 @@ export function createAccountLink(
       im.notes(tenant, account, {}, [notHearing(since)]).catch(report)
     })
   }
+  let spoken = 0
   /** Said to them alone, once. Whether it arrived is not looked into: it is no word to a colleague, and nothing waits for it. */
-  const says = ({ id, place, from }: Heard, text: string): void => {
-    const to = { place: place.kind === 'private' ? place : null, person: from.id, topic: null }
+  const says = (to: string, text: string): void => {
+    const id = `says/${account}/${clock.now()}/${String((spoken += 1))}`
     mayLeave()
-      .then(() => provider.send({ ...access, id: `says/${id}`, to, text }))
+      .then(() =>
+        provider.send({ ...access, id, to: { place: null, person: to, topic: null }, text }),
+      )
       .catch(report)
   }
   function triesLater(): void {
@@ -113,19 +138,12 @@ export function createAccountLink(
       ...access,
       cursor,
       taken: (heard, at) => im.hearing.taken(tenant, on, heard, at),
+      async pressed(press) {
+        if (boundAs !== null) await person.pressed(tenant, { use }, press)
+      },
       moved: (place, now) =>
         now === 'out' ? im.hearing.removed(tenant, account, place) : Promise.resolve(),
-      async goingOn() {
-        const read = await im.goingOn(tenant, account)
-        // Until it is known where the last word to a group went, neither is it which thread to ask for.
-        if (read.kind !== 'read' || read.value.some(({ isUnsettled }) => isUnsettled))
-          throw new Error('what goes on cannot be told yet')
-        return read.value.map(({ exchange: { place, topic }, sent }) => ({
-          place: place.id,
-          topic,
-          sent,
-        }))
-      },
+      goingOn: () => goesOn({ im, person }, tenant, account),
       state(now) {
         if (now === 'linked') tells()
         else goesAway()
@@ -143,6 +161,10 @@ export function createAccountLink(
     })
     link = made
     failed = 0
+    if (boundAs !== null) {
+      await leaves()
+      leaves = person.opens(tenant, { use, boundAs, provider, signal: stop.signal, says })
+    }
     tells()
     if (cursor === null) await im.notes(tenant, account, { cursor: made.cursor() })
     await stands('linked')
@@ -159,11 +181,11 @@ export function createAccountLink(
   start()
 
   return {
-    /** Hears nothing more, and remembers how far it came. */
     async close(): Promise<void> {
       again()
       tells()
       stop.abort()
+      await leaves()
       const held = link
       await held?.close()
       await working

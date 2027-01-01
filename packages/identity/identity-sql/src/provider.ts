@@ -595,7 +595,7 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     ...(input.principalVerifier === undefined ? {} : { verifier: input.principalVerifier }),
     ...(input.destinationResolver === undefined ? {} : { resolver: input.destinationResolver }),
   })
-  const { governance, outside } = governanceOver(
+  const governed = governanceOver(
     {
       stopped: () => stopped,
       readTime: () => readTime(),
@@ -605,19 +605,13 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
       query: identity => storage.query(identity),
       read,
     },
-    {
-      invitationTerms,
-      identifiers,
-      accessRefreshGranularity: input.accessRefreshGranularity,
-      bindingTerms: input.bindingTerms ?? DEFAULT_BINDING_TERMS,
-    },
+    { bindingTerms: DEFAULT_BINDING_TERMS, ...input, invitationTerms, identifiers },
   )
 
   return Object.freeze({
     operations: Object.freeze({ registerAndActivate, issueLogin, recognizeLogin }),
     standing: Object.freeze({ read: readStanding }),
-    governance,
-    outside,
+    ...governed,
     reservations: coordination.reservations,
     governanceRecovery: coordination.governanceRecovery,
     stop() {

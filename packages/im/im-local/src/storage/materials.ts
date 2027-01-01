@@ -5,7 +5,15 @@ import type {
   ParticipantDescriptor,
   ReadHandlerDescriptor,
 } from '@omne-harness/sql-contract'
-import { HANDLER, MIGRATION, PARTICIPANT, PROTOCOL, ROW_LIMIT, TABLES } from './schema.ts'
+import {
+  CARD_MIGRATION,
+  HANDLER,
+  MIGRATION,
+  PARTICIPANT,
+  PROTOCOL,
+  ROW_LIMIT,
+  TABLES,
+} from './schema.ts'
 
 export type ImSqlMaterials = Readonly<{
   participants: readonly ParticipantDescriptor[]
@@ -24,6 +32,7 @@ function file(name: string) {
 export function imSqlMaterials(): ImSqlMaterials {
   const participant = file('participant')
   const migration = file('migration')
+  const cards = file('migration-cards')
   const reader = file('read')
   return {
     participants: [
@@ -42,6 +51,12 @@ export function imSqlMaterials(): ImSqlMaterials {
     ],
     migrations: [
       { ...MIGRATION, moduleUrl: migration.moduleUrl, checksum: migration.digest, requires: [] },
+      {
+        ...CARD_MIGRATION,
+        moduleUrl: cards.moduleUrl,
+        checksum: cards.digest,
+        requires: [MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -51,7 +66,7 @@ export function imSqlMaterials(): ImSqlMaterials {
         codeDigest: reader.digest,
         ordering: 'snapshot',
         readTables: TABLES,
-        requiresMigrations: [MIGRATION],
+        requiresMigrations: [MIGRATION, CARD_MIGRATION],
         maxRowsRead: 3 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,
       },

@@ -22,7 +22,7 @@ async function asked({ isBound = true, boundAs = THERE as string | null } = {}) 
   const im = world.starts()
   if (isBound) world.bound.add(`${THERE}/me`)
   const said: string[] = []
-  const on = { boundAs, says: (_to: Heard, text: string) => said.push(text) }
+  const on = { boundAs, says: (_to: string, text: string) => said.push(text) }
   const sent = await im.exchanges.send(TENANT, {
     id: 'c-1',
     session: 's',
@@ -132,7 +132,7 @@ describe('a code', () => {
   it('goes into no conversation, whoever sent it, and is answered once however often it comes', async () => {
     const { world, im, said, hears } = await asked({ isBound: false })
     const code = heardOf(world, CODE, inPrivate('li', '小李'))
-    const on = { boundAs: THERE, says: (_to: Heard, text: string) => said.push(text) }
+    const on = { boundAs: THERE, says: (_to: string, text: string) => said.push(text) }
     await hears_(im, code, on)
     await hears_(im, code, on)
     expect(said).toEqual(['bound'])

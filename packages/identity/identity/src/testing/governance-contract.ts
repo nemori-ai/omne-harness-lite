@@ -12,13 +12,12 @@ import {
 import { compareInstants, type Duration, type Instant } from '@omne-harness/utc-instant'
 import type {
   CreatedOrganization,
-  IdentityGovernance,
   InvitationTerminal,
   InvitationTermsSource,
   MemberInvitation,
 } from '../governance.ts'
-import type { IdentityOperations, IssuedLogin } from '../operations.ts'
-import type { BindingTerms, OutsideAccounts } from '../outside-accounts.ts'
+import type { IssuedLogin } from '../operations.ts'
+import type { BindingTerms } from '../outside-accounts.ts'
 import { DEFAULT_TEAM_ROLES, governanceModelEquals, DEFAULT_TEAM_MODEL } from '../qualification.ts'
 import type { IdentityContractOptions, IdentityContractProviderOptions } from './contract.ts'
 import {
@@ -40,13 +39,9 @@ import {
   timesDuration,
 } from './time.ts'
 import { withOwnAccountCases } from './governance-own-account.ts'
-import { SUITE_TRIES } from './outside-accounts-contract.ts'
+import { SUITE_TRIES, type IdentityProviders } from './outside-accounts-contract.ts'
 
-export type IdentityProviders = Readonly<{
-  operations: IdentityOperations
-  governance: IdentityGovernance
-  outside: OutsideAccounts
-}>
+export type { IdentityProviders }
 
 export type IdentityGovernanceContractProviderOptions = IdentityContractProviderOptions &
   Readonly<{ invitationTerms: InvitationTermsSource; bindingTerms: BindingTerms }>

@@ -1,10 +1,11 @@
-import type { AccountInUse, Owed, Somebody } from '@omne-harness/im'
+import type { AccountInUse, DeskOn, Owed, Somebody } from '@omne-harness/im'
 import type {
   AccountFault,
   Checked,
   Heard,
   ImProvider,
   LinkInput,
+  Press,
   SendAnswer,
 } from '@omne-harness/im-contract'
 import { createImLocalApplication, type ImLocalOptions } from '../src/index.ts'
@@ -46,6 +47,9 @@ export function createWorld() {
     placed: true,
     ofDeployment: true,
     bound: [] as Somebody[],
+    desks: [] as DeskOn[],
+    asked: [] as string[],
+    presses: [] as Press[],
     checks: 0,
     inUse: 0,
     cursors: [] as (string | null)[],
@@ -112,7 +116,7 @@ export function createWorld() {
         of: () => (state.placed ? state.provider : undefined),
         isOfDeployment: () => state.ofDeployment,
       },
-      person: {
+      person: () => ({
         isThem: () => Promise.resolve({ kind: 'read', value: false }),
         readsAs: (_tenant, _account, { text }) =>
           Promise.resolve({ kind: 'read', value: text === 'ACDE3467' ? 'binding' : null }),
@@ -120,7 +124,15 @@ export function createWorld() {
           state.bound.push(who)
           return Promise.resolve({ kind: 'read', value: '绑上了。' })
         },
-      },
+        opens(_tenant, on) {
+          state.desks.push(on)
+          return async () => void state.desks.splice(state.desks.indexOf(on), 1)
+        },
+        asks: () => Promise.resolve({ kind: 'read', value: state.asked }),
+        async pressed(_tenant, _on, press) {
+          state.presses.push(press)
+        },
+      }),
       platforms: () => [{ platform: 'slack', form: FORM }],
       briefs: { covers: () => Promise.resolve({ kind: 'read', value: false }) },
       notices: {

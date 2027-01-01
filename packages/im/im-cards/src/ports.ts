@@ -7,3 +7,39 @@ export interface Bindings {
   isOf(tenant: string, who: Somebody): Promise<ImRead<boolean>>
   accountOf(tenant: string, platform: string): Promise<ImRead<string | null>>
 }
+
+export type Answer =
+  | Readonly<{ kind: 'option'; id: string }>
+  | Readonly<{ kind: 'words'; text: string }>
+export type WaitingCard = Readonly<{
+  card: string
+  revision: string
+  title: string
+  /** All of its words; null where they are not all known, and then it is not answered from here. */
+  words: string | null
+  options: readonly Readonly<{ id: string; label: string; isMain: boolean }>[]
+}>
+export type CardEnd = Readonly<{ kind: 'decided'; said: string }> | Readonly<{ kind: 'void' }>
+export type Answered =
+  | CardEnd
+  /** `not-them`: the account is nobody's, or somebody else's, at this moment. */
+  | Readonly<{ kind: 'not-them' | 'not-here' | 'unavailable' | 'unknown' }>
+
+/** The cards of a tenant, as the application lends them. Who answers is asked of identity there, at each answer. */
+export interface Cards {
+  waiting(tenant: string): Promise<ImRead<readonly WaitingCard[]>>
+  /** What became of one that waits no more; null: it still waits. */
+  end(tenant: string, card: string): Promise<ImRead<CardEnd | null>>
+  /** The same `press` again is the same answer, and is recalled. */
+  answer(
+    tenant: string,
+    given: Readonly<{
+      who: Somebody
+      card: string
+      revision: string
+      answer: Answer
+      press: string
+    }>,
+  ): Promise<Answered>
+  watch(tenant: string, changed: () => void): () => void
+}

@@ -1,45 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { Heard } from '@omne-harness/im-contract'
-import { createPerson, type Bindings } from '../src/index.ts'
+import { createWorld, heard, THERE } from './world.ts'
 
-const who = { platform: 'slack/T1', account: 'U1' }
-const heard = (text: string): Heard => ({
-  id: 'm1',
-  kind: 'said',
-  of: null,
-  place: { id: 'D1', name: '王宁', kind: 'private' },
-  topic: null,
-  quotes: null,
-  from: { id: 'U1', name: '王宁', kind: 'colleague' },
-  addressed: 'no',
-  text,
-  files: [],
-  at: '2027-01-01T00:00:00.000Z',
-})
-
+const who = { platform: THERE, account: 'U1' }
 function world() {
-  const codes = new Map([['ACDE3467', 't']])
-  const bound = new Map<string, string>()
-  const state = { isAway: false }
-  const bindings: Bindings = {
-    async bind({ platform, account, code }) {
-      if (state.isAway) return 'unavailable'
-      const tenant = codes.get(code)
-      if (tenant === undefined) return 'not-bound'
-      codes.delete(code)
-      bound.set(`${platform}/${account}`, tenant)
-      return 'bound'
-    },
-    isOf: async (tenant, { platform, account }) =>
-      state.isAway
-        ? { kind: 'unavailable' }
-        : { kind: 'read', value: bound.get(`${platform}/${account}`) === tenant },
-    accountOf: async () => ({ kind: 'read', value: null }),
-  }
-  const person = createPerson(bindings)
-  const sends = (text: string, tenant = 't') =>
-    person.takes(tenant, 'binding', { account: 'a', who, heard: heard(text) })
-  return { codes, bound, state, person, sends }
+  const made = createWorld()
+  made.codes.set('ACDE3467', { tenant: 't', late: false })
+  return made
 }
 
 describe('a code in a private message', () => {
@@ -63,7 +29,7 @@ describe('a code in a private message', () => {
   it('says one thing for every code that binds nothing, and does not say what was wrong', async () => {
     const { sends, codes } = world()
     const wrong = await sends('TTTT3333')
-    codes.set('ACDE3467', 'somebody else')
+    codes.set('ACDE3467', { tenant: 'somebody else', late: false })
     expect(await sends('ACDE3467')).toEqual(wrong)
     expect(wrong).toMatchObject({ value: expect.stringContaining('没绑上') })
   })
