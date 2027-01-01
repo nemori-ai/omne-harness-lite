@@ -20,6 +20,7 @@ it('the public entry exports the SQL repository, its materials, the minting and 
     'createWorkspaceLocalApplication',
     'mentionSearchMsOf',
     'outsideFilesIn',
+    'rulesAwayTold',
     'workspaceBeforeStepSettings',
     'workspaceChangeKeepingSettings',
     'workspaceCopiesSettings',

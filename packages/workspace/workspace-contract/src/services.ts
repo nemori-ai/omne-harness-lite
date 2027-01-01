@@ -9,6 +9,7 @@ import type {
   OperationView,
   Read,
   RegisteredWorkspace,
+  RulesReach,
   TypeName,
   Verification,
   WorkspaceSummary,
@@ -28,6 +29,11 @@ export interface WorkspaceGovernance<P> {
   revokeAdmin(access: Access<P>, input: RelationInput): Promise<Answer<null>>
   remove(access: Access<P>, input: RelationInput): Promise<Answer<null>>
   leave(access: Access<P>, input: Omit<RelationInput, 'target'>): Promise<Answer<null>>
+  /** Says it for the caller's own tenant alone. Only a person is asked for it: no tool of an agent has it. */
+  setRulesReach(
+    access: Access<P>,
+    input: Omit<RelationInput, 'target'> & Readonly<{ rules: RulesReach }>,
+  ): Promise<Answer<null>>
   destroy(access: Access<P>, input: Omit<RelationInput, 'target'>): Promise<Answer<null>>
 
   operation(access: Access<P>, operation: OperationId): Promise<OperationView>

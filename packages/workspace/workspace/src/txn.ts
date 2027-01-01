@@ -6,6 +6,7 @@ import type {
   OperationKind,
   PutAside,
   Relation,
+  RulesReach,
   SourcePackage,
   TypeName,
 } from '@omne-harness/workspace-contract'
@@ -82,6 +83,9 @@ export interface WorkspaceTxn extends CopyTxn {
 
   relation(workspace: string, tenant: string): Relation | null
   putRelation(workspace: string, tenant: string, relation: Relation): void
+  rulesReach(workspace: string, tenant: string): RulesReach
+  /** Of a relation that is there; it ends with it. */
+  setRulesReach(workspace: string, tenant: string, rules: RulesReach): void
   endRelation(workspace: string, tenant: string): void
   endRelations(workspace: string): void
 

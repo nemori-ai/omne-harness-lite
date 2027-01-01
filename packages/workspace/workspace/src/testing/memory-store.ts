@@ -1,6 +1,6 @@
-import type { Relation } from '@omne-harness/workspace-contract'
+import type { Relation, RulesReach } from '@omne-harness/workspace-contract'
 import type { Membership, StoreAnswer, StoreRead, WorkspaceStore } from '../store.ts'
-import { changeRelation, destroyWorkspace } from '../transactions/governance.ts'
+import { changeRelation, destroyWorkspace, setRulesReach } from '../transactions/governance.ts'
 import { associateInstance, dissociateInstance } from '../transactions/instances.ts'
 import { registerWorkspace } from '../transactions/register.ts'
 import { noteUnrecorded, recordChange } from '../transactions/changes.ts'
@@ -22,6 +22,7 @@ import type {
 export type WorkspaceFacts = {
   workspaces: Map<string, WorkspaceRecord>
   relations: Map<string, Relation>
+  rulesEverywhere: Set<string>
   instances: Map<string, InstanceRecord>
   operations: Map<string, OperationRecord>
   sources: Map<string, number>
@@ -35,6 +36,7 @@ export type WorkspaceFacts = {
 export const emptyFacts = (): WorkspaceFacts => ({
   workspaces: new Map(),
   relations: new Map(),
+  rulesEverywhere: new Set(),
   instances: new Map(),
   operations: new Map(),
   sources: new Map(),
@@ -54,10 +56,17 @@ const NO_HEAD: ChangeHead = { latest: 0, forgotten: 0 }
 const changesOf = (facts: WorkspaceFacts, instance: string) =>
   [...facts.changes.values()].filter(record => record.instance === instance)
 
+const reachIn = (facts: WorkspaceFacts, workspace: string, tenant: string): RulesReach =>
+  facts.rulesEverywhere.has(pair(workspace, tenant)) ? 'everywhere' : 'own-files'
+
 export function memoryTxn(facts: WorkspaceFacts): WorkspaceTxn {
   const related = (workspace: string): string[] =>
     [...facts.relations.keys()].filter(key => (JSON.parse(key) as string[])[0] === workspace)
   const bump = (key: string) => void facts.sources.set(key, (facts.sources.get(key) ?? 0) + 1)
+  const end = (key: string) => {
+    facts.relations.delete(key)
+    facts.rulesEverywhere.delete(key)
+  }
   return {
     ...copyFactsIn(facts.copies, (workspace, tenant) =>
       facts.relations.has(pair(workspace, tenant)),
@@ -83,8 +92,13 @@ export function memoryTxn(facts: WorkspaceFacts): WorkspaceTxn {
     putRelation(workspace, tenant, relation) {
       facts.relations.set(pair(workspace, tenant), relation)
     },
-    endRelation: (workspace, tenant) => void facts.relations.delete(pair(workspace, tenant)),
-    endRelations: workspace => related(workspace).forEach(key => facts.relations.delete(key)),
+    endRelation: (workspace, tenant) => end(pair(workspace, tenant)),
+    endRelations: workspace => related(workspace).forEach(end),
+    rulesReach: (workspace, tenant) => reachIn(facts, workspace, tenant),
+    setRulesReach(workspace, tenant, rules) {
+      if (rules === 'everywhere') facts.rulesEverywhere.add(pair(workspace, tenant))
+      else facts.rulesEverywhere.delete(pair(workspace, tenant))
+    },
     sourceRevision: (workspace, tenant) => facts.sources.get(pair(workspace, tenant)) ?? 0,
     bumpSource: (workspace, tenant) => bump(pair(workspace, tenant)),
     bumpSources: workspace => related(workspace).forEach(bump),
@@ -169,6 +183,7 @@ export function createMemoryStore(): MemoryStore {
   const copy = (): WorkspaceFacts => ({
     workspaces: new Map(facts.workspaces),
     relations: new Map(facts.relations),
+    rulesEverywhere: new Set(facts.rulesEverywhere),
     instances: new Map(facts.instances),
     operations: new Map(facts.operations),
     sources: new Map(facts.sources),
@@ -203,7 +218,9 @@ export function createMemoryStore(): MemoryStore {
   function membership(tenant: string, workspace: string): Membership | null {
     const record = facts.workspaces.get(workspace)
     const relation = facts.relations.get(pair(workspace, tenant))
-    return record === undefined || relation === undefined ? null : { workspace: record, relation }
+    return record === undefined || relation === undefined
+      ? null
+      : { workspace: record, relation, rules: reachIn(facts, workspace, tenant) }
   }
 
   return {
@@ -217,6 +234,7 @@ export function createMemoryStore(): MemoryStore {
     associate: command => commit(associateInstance, command),
     dissociate: command => commit(dissociateInstance, command),
     govern: command => commit(changeRelation, command),
+    setRulesReach: command => commit(setRulesReach, command),
     destroy: command => commit(destroyWorkspace, command),
     adopt: command => commit(adoptSources, command),
     recordChange: command => commit(recordChange, command),

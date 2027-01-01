@@ -99,7 +99,7 @@ it(
           reports: seen('TEAM RULE of reports.'),
           matter: seen('HOUSE RULE of m0.'),
           skill: seen('How this team writes its weekly.'),
-        }).toEqual({ team: 0, index: 0, reports: 1, matter: 2, skill: 3 })
+        }).toEqual({ team: 0, index: 0, reports: 1, matter: 2, skill: 0 })
         expect(told(run.at(-1))).toContain('for reference only')
       }
       const start = ([first]: readonly Asked[]) => ({

@@ -7,7 +7,7 @@ import {
   type Access,
   type TenantId,
 } from '@omne-harness/legal-identity'
-import { fail, succeed } from '@omne-harness/operation-result'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   createSkillAccess,
   createSkillCatalog,
@@ -16,6 +16,7 @@ import {
 } from '@omne-harness/skill'
 import {
   skillBodyContract,
+  type CatalogEntry,
   type SkillAccess,
   type SkillCatalog,
 } from '@omne-harness/skill-contract'
@@ -41,12 +42,21 @@ import {
 } from '../tenant-assets/layers.ts'
 import { tenantText } from '../../entry/tenant-scope.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
+import type { BroughtSkills } from './brought-block.ts'
 import type { SessionSkillsService } from './session-skills.ts'
+
+export type Brought = Readonly<{ entries: readonly CatalogEntry[]; beyond: number }>
 
 export type TenantSkills = Readonly<{
   catalog: SkillCatalog<unknown, unknown>
   access: SkillAccess<unknown, unknown>
   sessionCatalog: SkillCatalog<unknown, unknown>
+  /** What the selected resource of a turn brings that is in force: of the first `most`, with how many there are beyond. */
+  brought(
+    access: Access<unknown>,
+    scope: unknown,
+    most: number,
+  ): Promise<Outcome<Brought, 'unknown'>>
   sessionPackageOf(capability: CapabilityId): Promise<SkillPackage | undefined>
   warm(): Promise<void>
 }>
@@ -144,9 +154,10 @@ export function tenantSkills(
   const accessFor = (access: Access<unknown>, scope: unknown) =>
     turnKeyOf(scope) === null ? tenantAccess : accessOver(layers(access, scope).readerOf)
   const asSession = decisionsFor(() => true)
+  const sessionCatalog = createSkillCatalog(asSession, { ranking })
   return {
     catalog: createSkillCatalog({ resolution, readCheck }, { ranking }),
-    sessionCatalog: createSkillCatalog(asSession, { ranking }),
+    sessionCatalog,
     async sessionPackageOf(capability) {
       const work = accessOf(SESSION_WORK, tenant)
       const resolved = await asSession.resolution.resolve(work, null, capability)
@@ -171,6 +182,31 @@ export function tenantSkills(
           return opened !== undefined && 'ok' in opened ? opened.ok : undefined
         },
       }
+    },
+    async brought(access, scope, most) {
+      const key = turnKeyOf(scope)
+      if (key === null) return succeed({ entries: [], beyond: 0 })
+      const layer = skillInputsFromAssets<unknown, unknown>(
+        workspaceLayer(workspace, access, key, tenantLayer, drbOfScope(scope)),
+      )
+      const named = await layer.identities(access, scope)
+      if (!('ok' in named)) return named
+      const first = named.ok.slice(0, most)
+      const entries = await sessionCatalog.summaries(access, scope, first)
+      if (!('ok' in entries)) return entries
+      // In the order of the layer, the main workspace first: a large library beside it pushes nothing of it out.
+      const place = new Map(first.map(({ name }, at) => [name, at]))
+      const inOrder = entries.ok.toSorted(
+        (a, b) => (place.get(a.capability.name) ?? 0) - (place.get(b.capability.name) ?? 0),
+      )
+      // One that the tenant holds, or the release has, under the same name may be in force instead.
+      const whose = await Promise.all(
+        inOrder.map(async entry => {
+          const resolved = await asSession.resolution.resolve(access, scope, entry.capability)
+          return resolved.kind === 'adopted' && resolved.ref.layer === 'workspace' ? [entry] : []
+        }),
+      )
+      return succeed({ entries: whose.flat(), beyond: Math.max(0, named.ok.length - most) })
     },
     async warm() {
       await asSession.resolution.adopted(accessOf(SESSION_WORK, tenant), null)
@@ -241,6 +277,13 @@ export function sessionSkillsOf(host: TenantSkillsHost): SessionSkillsService['s
     return set === undefined
       ? CATALOG_UNKNOWN
       : set.sessionCatalog.summaries(accessOf(SESSION_WORK, tenant), null, capabilities)
+  }
+}
+
+export function broughtSkillsOf(host: TenantSkillsHost, most: number): BroughtSkills {
+  return async (access, turn) => {
+    const set = await host.get(access.tenant)
+    return set === undefined ? CATALOG_UNKNOWN : set.brought(access, turn, most)
   }
 }
 

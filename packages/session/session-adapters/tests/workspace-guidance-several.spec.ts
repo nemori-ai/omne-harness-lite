@@ -166,6 +166,35 @@ describe('what the model is told of several workspaces', () => {
     ])
   })
 
+  it('says of one whose rules hold everywhere that they do and that the stricter of two holds, and of no other a word more than before', () => {
+    const listOf = (...workspaces: readonly GuidedWorkspace[]) =>
+      JSON.parse(guidanceBlocks({ workspaces }, [], 'p')[0]?.text ?? '') as Told
+    expect(listOf(SHOP, DOCS)['rule']).toBe(
+      'Each AGENTS.md holds for the files below its own directory. The first workspace is the main one: what its AGENTS.md says about no file in particular holds, whatever another one says of that.',
+    )
+    const house = { ...DOCS, rules: 'everywhere' } as const
+    const marked = listOf(SHOP, house)
+    expect(marked['rule']).toMatch(
+      /hold for all the work of this conversation.*the stricter one holds.*the main workspace/su,
+    )
+    expect(marked['rule']).not.toContain('whatever another one says')
+    expect(marked['workspaces'].map((each: Told) => [each['name'], each['rules']])).toEqual([
+      ['shop', undefined],
+      ['docs', 'everywhere'],
+    ])
+    expect(listOf(house)).toEqual(listOf(DOCS))
+  })
+
+  it('tells the list again, and no text, when a person says so or takes it back during a session', async () => {
+    const w = session({ workspaces: [SHOP, DOCS] })
+    await w.prepare()
+    w.now({ workspaces: [SHOP, { ...DOCS, rules: 'everywhere' }] })
+    expect(await w.prepare()).toEqual({ listed: ['/work/shop', '/work/docs'], texts: [] })
+    expect(await w.prepare()).toEqual({ listed: [], texts: [] })
+    w.now({ workspaces: [SHOP, DOCS] })
+    expect(await w.prepare()).toEqual({ listed: ['/work/shop', '/work/docs'], texts: [] })
+  })
+
   it('takes in the text of one attached meanwhile, and only a new list when one is taken away or comes back', async () => {
     const w = session({ workspaces: [SHOP] })
     expect(await w.prepare()).toEqual({

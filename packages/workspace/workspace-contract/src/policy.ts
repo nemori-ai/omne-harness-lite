@@ -1,7 +1,13 @@
 import { reason, type Reason, type Relation, type Standing } from './values.ts'
 
 /** The things a relation is asked about. The policy is this table and nothing else. */
-export type GovernedOperation = 'view' | 'attach' | 'associate' | 'dissociate' | 'destroy'
+export type GovernedOperation =
+  | 'view'
+  | 'attach'
+  | 'associate'
+  | 'dissociate'
+  | 'set-rules-reach'
+  | 'destroy'
 
 type Cell = 'allow' | 'not-permitted'
 
@@ -9,6 +15,12 @@ const TABLE: Readonly<Record<GovernedOperation, Readonly<Record<Standing, Cell>>
   view: { none: 'not-permitted', participant: 'allow', admin: 'allow', owner: 'allow' },
   attach: { none: 'not-permitted', participant: 'allow', admin: 'allow', owner: 'allow' },
   associate: { none: 'not-permitted', participant: 'allow', admin: 'allow', owner: 'allow' },
+  'set-rules-reach': {
+    none: 'not-permitted',
+    participant: 'allow',
+    admin: 'allow',
+    owner: 'allow',
+  },
   dissociate: {
     none: 'not-permitted',
     participant: 'not-permitted',

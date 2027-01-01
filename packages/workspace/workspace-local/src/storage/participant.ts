@@ -8,6 +8,7 @@ import {
   noteUnrecorded,
   recordChange,
   registerWorkspace,
+  setRulesReach,
   type WorkspaceTxn,
 } from '@omne-harness/workspace'
 import type { JsonValue } from '@omne-harness/sql-contract'
@@ -21,6 +22,7 @@ const RUN: Record<ScriptName, (txn: WorkspaceTxn, command: never) => unknown> = 
   associate: associateInstance,
   dissociate: dissociateInstance,
   govern: changeRelation,
+  'set-rules-reach': setRulesReach,
   destroy: destroyWorkspace,
   adopt: adoptSources,
   'record-change': recordChange,

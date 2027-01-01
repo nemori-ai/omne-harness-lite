@@ -17,6 +17,7 @@ import {
   type OperationKind,
   type RegisteredWorkspace,
   type WorkspaceSummary,
+  type RulesReach,
 } from '@omne-harness/workspace-contract'
 import type {
   WorkspaceInstanceBody,
@@ -61,7 +62,7 @@ function claimedOf({ workspace: claimed, instance, by }: ClaimedInstance) {
 
 function summaryOf(summary: WorkspaceSummary): WorkspaceSummaryBody {
   const { workspace, type } = registeredOf({ ...summary, instance: '' as never })
-  return { workspace, type, standing: summary.standing }
+  return { workspace, type, standing: summary.standing, rules: summary.rules }
 }
 
 function instanceOf({
@@ -243,6 +244,11 @@ export function createWorkspaceContribution(
       nothing,
     )
   const leave = changed((faces, caller, named) => faces.governance.leave(caller, named), nothing)
+  const setRulesReach = changed(
+    (faces, caller, named, body: ChangeBody & { rules: RulesReach }) =>
+      faces.governance.setRulesReach(caller, { ...named, rules: body.rules }),
+    nothing,
+  )
   const destroy = changed(
     (faces, caller, named) => faces.governance.destroy(caller, named),
     nothing,
@@ -297,6 +303,8 @@ export function createWorkspaceContribution(
       'query-remove': queried('remove', nothing),
       leave,
       'query-leave': queried('leave', nothing),
+      'set-rules-reach': setRulesReach,
+      'query-set-rules-reach': queried('set-rules-reach', nothing),
       destroy,
       'query-destroy': queried('destroy', nothing),
       ...createFileHandlers(input),

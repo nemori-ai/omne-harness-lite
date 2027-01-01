@@ -23,6 +23,7 @@ import {
   ReadingToolbar,
   RetryIcon,
   Section,
+  Switch,
 } from '@omne-harness/ui-kit'
 import type {
   WorkspaceInstanceBody,
@@ -30,7 +31,7 @@ import type {
   WorkspaceSummaryBody,
   WorkspaceViewBody,
 } from '@omne-harness/workspace-protocol'
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useEffect, useId, useRef, useState, type JSX } from 'react'
 import {
   workspaceDetail,
   workspaceInstance,
@@ -60,6 +61,11 @@ type Read<T> =
 export const REGISTER_HINT =
   '登记一个目录，只是让它成为工作区：管谁能在这里工作、能不能读它的来源。' +
   '它不拦原本就能做的文件读写；命令在这个目录之外读写，也不归它管。'
+
+/** What the switch does, and where it stops, written beside it. */
+export const RULES_HINT =
+  '打开后，你的对话不管在哪儿干活，都照这里的 AGENTS.md 办；许不许、要谁点头，和别处说法不一样时取更严的。' +
+  '没挂着它时，agent 会知道少了它。这只是说给 agent 听，拦不住；绝不许做的，到权限里设成禁止。'
 
 const TITLE = '工作区'
 const DESCRIPTION = '工作区是服务端机器上登记过的目录。'
@@ -483,6 +489,54 @@ function Participation({
   )
 }
 
+/** How far its rules hold is the person's to say, for their own conversations alone. A server that does not tell has no such switch. */
+function RulesReach({
+  client,
+  tenant,
+  workspace,
+  changed,
+  newId,
+  rules,
+}: OfWorkspace &
+  Readonly<{
+    changed: () => void
+    newId: () => string
+    rules: NonNullable<WorkspaceSummaryBody['rules']>
+  }>): JSX.Element {
+  const { busy, told, send, again } = useCommits(client, changed)
+  const [wanted, setWanted] = useState<typeof rules | null>(null)
+  const id = useId()
+  useEffect(() => setWanted(null), [rules])
+  const change = async (everywhere: boolean) => {
+    if (busy !== null) return
+    const next = everywhere ? 'everywhere' : 'own-files'
+    setWanted(next)
+    const body = { tenant, operation: newId(), workspace, rules: next } as const
+    const result = await send({ name: 'set-rules-reach', body })
+    if (result?.changed !== true) setWanted(null)
+  }
+  return (
+    <Section id="workspace-rules" title="规矩">
+      <div className="workspace-form">
+        <div className="workspace-rules">
+          <label htmlFor={id}>这里的规矩处处算数</label>
+          <Switch
+            id={id}
+            checked={(wanted ?? rules) === 'everywhere'}
+            aria-describedby={`${id}-says`}
+            aria-busy={busy !== null || undefined}
+            onCheckedChange={on => void change(on)}
+          />
+        </div>
+        <p id={`${id}-says`} className="workspace-rules-says">
+          {RULES_HINT}
+        </p>
+        {told === null ? null : <ToldLine told={told} onAgain={pending => void again(pending)} />}
+      </div>
+    </Section>
+  )
+}
+
 function WorkspaceDetail({
   client,
   tenant,
@@ -524,6 +578,13 @@ function WorkspaceDetail({
               tenant={tenant}
               workspace={workspace}
               nameOf={source => nameOfInstance(view, source) ?? nameOf(row)}
+            />
+          )}
+          {row.summary.rules === undefined ? null : (
+            <RulesReach
+              key={workspace}
+              {...{ client, tenant, workspace, changed, newId }}
+              rules={row.summary.rules}
             />
           )}
           <Participation {...{ client, tenant, workspace, changed, newId }} />

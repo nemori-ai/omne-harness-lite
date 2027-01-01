@@ -30,6 +30,7 @@ const severalManifest = z.strictObject({
     z.union([
       z.strictObject({
         name: text,
+        rules: z.literal('everywhere').optional(),
         scope: workspaceGuidanceScopeSchema,
         sources: z.array(listed),
         unread: z.array(z.strictObject({ path: text, reason: text })).optional(),
@@ -59,6 +60,8 @@ const guidedSchema = z.discriminatedUnion('state', [
     instance: text,
     root: text,
     name: text,
+    /** The person said that its rules hold for all the work, wherever it is done. */
+    rules: z.literal('everywhere').optional(),
     sources: z.array(source),
     absent: z.array(text).optional(),
     unread: z
@@ -99,7 +102,7 @@ const key = 'session.workspace-guidance'
 export const SESSION_WORKSPACE_GUIDANCE: Adoption = Object.freeze({
   owner: '@omne-harness/session-adapters',
   name: key,
-  revision: '2',
+  revision: '3',
   digest:
     'sha256:' +
     createHash('sha256')
@@ -107,8 +110,13 @@ export const SESSION_WORKSPACE_GUIDANCE: Adoption = Object.freeze({
       .digest('hex'),
 })
 
-/** The block as a session registered it when only one workspace could be attached. */
+/** The block as sessions registered it before the rules of a workspace could hold everywhere, and when only one could be attached. */
 export const EARLIER_SESSION_WORKSPACE_GUIDANCES: readonly Adoption[] = Object.freeze([
+  Object.freeze({
+    ...SESSION_WORKSPACE_GUIDANCE,
+    revision: '2',
+    digest: 'sha256:315359b4c1031b6a9947ba5438cdcf44c365ef5ca021f71e5550e49230d07a02',
+  }),
   Object.freeze({
     ...SESSION_WORKSPACE_GUIDANCE,
     revision: '1',
