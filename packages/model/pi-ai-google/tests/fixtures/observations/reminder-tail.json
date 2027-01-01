@@ -1,0 +1,408 @@
+{
+  "observedOn": "2027-01-01",
+  "note": "One request each through OpenRouter: a system instruction, one user turn, one assistant turn, and after it a reminder as the last message, sent as a system message or as a user message in system-reminder tags.",
+  "samples": {
+    "gemini-4-carbon/system": {
+      "at": "2027-01-01T15:42:47.592Z",
+      "request": {
+        "model": "google/gemini-4-carbon",
+        "provider": {
+          "order": ["google-ai-studio"],
+          "allow_fallbacks": false,
+          "require_parameters": true
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer briefly."
+          },
+          {
+            "role": "user",
+            "content": "What is 17 times 23? Only the number."
+          },
+          {
+            "role": "assistant",
+            "content": "391"
+          },
+          {
+            "role": "system",
+            "content": "You are asked once more about this conversation as it stands: nothing was added to it since you were last asked. Check your last reply: answer RIGHT or WRONG."
+          }
+        ],
+        "max_tokens": 2000,
+        "usage": {
+          "include": true
+        }
+      },
+      "status": 400,
+      "error": {
+        "message": "Provider returned error",
+        "code": 400,
+        "metadata": {
+          "raw": "This Gemini model does not support assistant prefill: the last message must be a user or tool message, not an assistant message. Upstream error: {\"error\":{\"message\":\"Requests ending with a model turn are not supported.\",\"code\":\"invalid_request\"}}",
+          "provider_name": "Google AI Studio",
+          "is_byok": false,
+          "provider_error_code": "invalid_request"
+        }
+      }
+    },
+    "gemini-4-carbon/user-tag": {
+      "at": "2027-01-01T15:42:51.535Z",
+      "request": {
+        "model": "google/gemini-4-carbon",
+        "provider": {
+          "order": ["google-ai-studio"],
+          "allow_fallbacks": false,
+          "require_parameters": true
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer briefly."
+          },
+          {
+            "role": "user",
+            "content": "What is 17 times 23? Only the number."
+          },
+          {
+            "role": "assistant",
+            "content": "391"
+          },
+          {
+            "role": "user",
+            "content": "<system-reminder>\nYou are asked once more about this conversation as it stands: nothing was added to it since you were last asked. Check your last reply: answer RIGHT or WRONG.\n</system-reminder>"
+          }
+        ],
+        "max_tokens": 2000,
+        "usage": {
+          "include": true
+        }
+      },
+      "status": 200,
+      "said": "RIGHT",
+      "usage": {
+        "prompt_tokens": 115,
+        "completion_tokens": 60,
+        "total_tokens": 175,
+        "cost": 0.00166,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00166,
+          "upstream_inference_prompt_cost": 0.00046,
+          "upstream_inference_completions_cost": 0.0012
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 58,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "gemini-4-hydrogen/system": {
+      "at": "2027-01-01T15:42:48.774Z",
+      "request": {
+        "model": "google/gemini-4-hydrogen",
+        "provider": {
+          "order": ["google-vertex/global"],
+          "allow_fallbacks": false,
+          "require_parameters": true
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer briefly."
+          },
+          {
+            "role": "user",
+            "content": "What is 17 times 23? Only the number."
+          },
+          {
+            "role": "assistant",
+            "content": "391"
+          },
+          {
+            "role": "system",
+            "content": "You are asked once more about this conversation as it stands: nothing was added to it since you were last asked. Check your last reply: answer RIGHT or WRONG."
+          }
+        ],
+        "max_tokens": 2000,
+        "usage": {
+          "include": true
+        }
+      },
+      "status": 400,
+      "error": {
+        "message": "Requests ending with a model turn are not supported.",
+        "code": 400,
+        "metadata": {
+          "provider_name": "Google",
+          "provider_error_code": "invalid_request"
+        }
+      }
+    },
+    "gemini-4-hydrogen/user-tag": {
+      "at": "2027-01-01T15:42:48.340Z",
+      "request": {
+        "model": "google/gemini-4-hydrogen",
+        "provider": {
+          "order": ["google-vertex/global"],
+          "allow_fallbacks": false,
+          "require_parameters": true
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer briefly."
+          },
+          {
+            "role": "user",
+            "content": "What is 17 times 23? Only the number."
+          },
+          {
+            "role": "assistant",
+            "content": "391"
+          },
+          {
+            "role": "user",
+            "content": "<system-reminder>\nYou are asked once more about this conversation as it stands: nothing was added to it since you were last asked. Check your last reply: answer RIGHT or WRONG.\n</system-reminder>"
+          }
+        ],
+        "max_tokens": 2000,
+        "usage": {
+          "include": true
+        }
+      },
+      "status": 200,
+      "said": "RIGHT",
+      "usage": {
+        "prompt_tokens": 115,
+        "completion_tokens": 84,
+        "total_tokens": 199,
+        "cost": 0.0008025,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0008025,
+          "upstream_inference_prompt_cost": 0.0001725,
+          "upstream_inference_completions_cost": 0.00063
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 82,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "gemini-4-neon/system": {
+      "at": "2027-01-01T15:42:49.321Z",
+      "request": {
+        "model": "google/gemini-4-neon",
+        "provider": {
+          "order": ["google-vertex/global"],
+          "allow_fallbacks": false,
+          "require_parameters": true
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer briefly."
+          },
+          {
+            "role": "user",
+            "content": "What is 17 times 23? Only the number."
+          },
+          {
+            "role": "assistant",
+            "content": "391"
+          },
+          {
+            "role": "system",
+            "content": "You are asked once more about this conversation as it stands: nothing was added to it since you were last asked. Check your last reply: answer RIGHT or WRONG."
+          }
+        ],
+        "max_tokens": 2000,
+        "usage": {
+          "include": true
+        }
+      },
+      "status": 400,
+      "error": {
+        "message": "Requests ending with a model turn are not supported.",
+        "code": 400,
+        "metadata": {
+          "provider_name": "Google",
+          "provider_error_code": "invalid_request"
+        }
+      }
+    },
+    "gemini-4-neon/user-tag": {
+      "at": "2027-01-01T15:42:52.758Z",
+      "request": {
+        "model": "google/gemini-4-neon",
+        "provider": {
+          "order": ["google-vertex/global"],
+          "allow_fallbacks": false,
+          "require_parameters": true
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer briefly."
+          },
+          {
+            "role": "user",
+            "content": "What is 17 times 23? Only the number."
+          },
+          {
+            "role": "assistant",
+            "content": "391"
+          },
+          {
+            "role": "user",
+            "content": "<system-reminder>\nYou are asked once more about this conversation as it stands: nothing was added to it since you were last asked. Check your last reply: answer RIGHT or WRONG.\n</system-reminder>"
+          }
+        ],
+        "max_tokens": 2000,
+        "usage": {
+          "include": true
+        }
+      },
+      "status": 200,
+      "said": "RIGHT",
+      "usage": {
+        "prompt_tokens": 115,
+        "completion_tokens": 91,
+        "total_tokens": 206,
+        "cost": 0.00171,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00171,
+          "upstream_inference_prompt_cost": 0.000345,
+          "upstream_inference_completions_cost": 0.001365
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 89,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "gemini-helium/system": {
+      "at": "2027-01-01T15:42:48.100Z",
+      "request": {
+        "model": "google/gemini-helium",
+        "provider": {
+          "order": ["google-vertex/global"],
+          "allow_fallbacks": false,
+          "require_parameters": true
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer briefly."
+          },
+          {
+            "role": "user",
+            "content": "What is 17 times 23? Only the number."
+          },
+          {
+            "role": "assistant",
+            "content": "391"
+          },
+          {
+            "role": "system",
+            "content": "You are asked once more about this conversation as it stands: nothing was added to it since you were last asked. Check your last reply: answer RIGHT or WRONG."
+          }
+        ],
+        "max_tokens": 2000,
+        "usage": {
+          "include": true
+        }
+      },
+      "status": 400,
+      "error": {
+        "message": "Requests ending with a model turn are not supported.",
+        "code": 400,
+        "metadata": {
+          "provider_name": "Google",
+          "provider_error_code": "invalid_request"
+        }
+      }
+    },
+    "gemini-helium/user-tag": {
+      "at": "2027-01-01T15:42:50.646Z",
+      "request": {
+        "model": "google/gemini-helium",
+        "provider": {
+          "order": ["google-vertex/global"],
+          "allow_fallbacks": false,
+          "require_parameters": true
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer briefly."
+          },
+          {
+            "role": "user",
+            "content": "What is 17 times 23? Only the number."
+          },
+          {
+            "role": "assistant",
+            "content": "391"
+          },
+          {
+            "role": "user",
+            "content": "<system-reminder>\nYou are asked once more about this conversation as it stands: nothing was added to it since you were last asked. Check your last reply: answer RIGHT or WRONG.\n</system-reminder>"
+          }
+        ],
+        "max_tokens": 2000,
+        "usage": {
+          "include": true
+        }
+      },
+      "status": 200,
+      "said": "RIGHT",
+      "usage": {
+        "prompt_tokens": 115,
+        "completion_tokens": 126,
+        "total_tokens": 241,
+        "cost": 0.0011175,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0011175,
+          "upstream_inference_prompt_cost": 0.0001725,
+          "upstream_inference_completions_cost": 0.000945
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 124,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  }
+}

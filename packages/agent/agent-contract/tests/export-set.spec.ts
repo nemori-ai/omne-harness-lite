@@ -19,6 +19,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'LIVE_LOOP_NAME',
     'LOOP_CARD_CLOSINGS',
     'LOOP_DEFINITION_CATALOG',
+    'LOOP_DISPATCH_FIELDS',
     'LOOP_FILE',
     'LOOP_GRAPH_FILE',
     'LOOP_GRAPH_LIMITS',

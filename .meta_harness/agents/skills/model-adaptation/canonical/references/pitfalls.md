@@ -29,6 +29,7 @@
 ## 消息形状
 
 - **新的 Claude 型号不接受预填（2026-11-18）。** Haiku 5.5 对末条是助手消息的请求答 400：`This model does not support assistant message prefill.`
+- **Gemini 把排在最后的 `system` 消息移出回合（2027-01-01）。** 历史是用户、助手、再一条 `system` 提醒时答 400：`Requests ending with a model turn are not supported.`同样的话放进带 `system-reminder` 标签的用户消息就收。提醒后面还有用户消息时看不出来，所以要单独测「提醒是最后一条」。Grok 与 Qwen 两种写法都收。
 - **Messages 上的推理档位只接受 `low` 到 `max`（2026-11-18）。** Haiku 5.5 对 `none` 与 `minimal` 答 400。
 
 ## 请求多大

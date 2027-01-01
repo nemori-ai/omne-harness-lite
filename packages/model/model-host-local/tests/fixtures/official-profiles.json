@@ -6992,8 +6992,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-google",
           "name": "google/gemini-4-carbon",
-          "revision": "4",
-          "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+          "revision": "5",
+          "digest": "b4b92969cfc7b0cc8ee248bd4ec17c4bbd86202e9097bb75b70a10268fb6d081"
         },
         "provider": "openrouter",
         "model": "google/gemini-4-carbon",
@@ -7016,8 +7016,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-carbon",
-              "revision": "4",
-              "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+              "revision": "5",
+              "digest": "b4b92969cfc7b0cc8ee248bd4ec17c4bbd86202e9097bb75b70a10268fb6d081"
             },
             "limit": {
               "kind": "finite",
@@ -7025,8 +7025,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-carbon#evidence",
-                "revision": "4",
-                "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+                "revision": "5",
+                "digest": "b4b92969cfc7b0cc8ee248bd4ec17c4bbd86202e9097bb75b70a10268fb6d081"
               }
             }
           }
@@ -7040,8 +7040,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-carbon",
-              "revision": "4",
-              "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+              "revision": "5",
+              "digest": "b4b92969cfc7b0cc8ee248bd4ec17c4bbd86202e9097bb75b70a10268fb6d081"
             },
             "limit": {
               "kind": "finite",
@@ -7049,8 +7049,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-carbon#evidence",
-                "revision": "4",
-                "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+                "revision": "5",
+                "digest": "b4b92969cfc7b0cc8ee248bd4ec17c4bbd86202e9097bb75b70a10268fb6d081"
               }
             }
           }
@@ -7067,8 +7067,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-carbon",
-              "revision": "4",
-              "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+              "revision": "5",
+              "digest": "b4b92969cfc7b0cc8ee248bd4ec17c4bbd86202e9097bb75b70a10268fb6d081"
             },
             "limit": {
               "kind": "unknown"
@@ -7084,8 +7084,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-carbon",
-              "revision": "4",
-              "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+              "revision": "5",
+              "digest": "b4b92969cfc7b0cc8ee248bd4ec17c4bbd86202e9097bb75b70a10268fb6d081"
             },
             "limit": {
               "kind": "finite",
@@ -7093,8 +7093,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-carbon#evidence",
-                "revision": "4",
-                "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+                "revision": "5",
+                "digest": "b4b92969cfc7b0cc8ee248bd4ec17c4bbd86202e9097bb75b70a10268fb6d081"
               }
             }
           }
@@ -7108,8 +7108,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-carbon",
-              "revision": "4",
-              "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+              "revision": "5",
+              "digest": "b4b92969cfc7b0cc8ee248bd4ec17c4bbd86202e9097bb75b70a10268fb6d081"
             },
             "limit": {
               "kind": "finite",
@@ -7117,8 +7117,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-carbon#evidence",
-                "revision": "4",
-                "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+                "revision": "5",
+                "digest": "b4b92969cfc7b0cc8ee248bd4ec17c4bbd86202e9097bb75b70a10268fb6d081"
               }
             }
           }
@@ -7134,14 +7134,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-carbon#representation",
-      "revision": "4",
-      "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+      "revision": "5",
+      "digest": "b4b92969cfc7b0cc8ee248bd4ec17c4bbd86202e9097bb75b70a10268fb6d081"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-carbon#meter",
-      "revision": "4",
-      "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+      "revision": "5",
+      "digest": "b4b92969cfc7b0cc8ee248bd4ec17c4bbd86202e9097bb75b70a10268fb6d081"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -7157,8 +7157,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-google",
           "name": "google/gemini-4-hydrogen",
-          "revision": "4",
-          "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+          "revision": "5",
+          "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
         },
         "provider": "openrouter",
         "model": "google/gemini-4-hydrogen",
@@ -7181,8 +7181,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-hydrogen",
-              "revision": "4",
-              "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+              "revision": "5",
+              "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
             },
             "limit": {
               "kind": "finite",
@@ -7190,8 +7190,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-hydrogen#evidence",
-                "revision": "4",
-                "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+                "revision": "5",
+                "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
               }
             }
           }
@@ -7205,8 +7205,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-hydrogen",
-              "revision": "4",
-              "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+              "revision": "5",
+              "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
             },
             "limit": {
               "kind": "finite",
@@ -7214,8 +7214,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-hydrogen#evidence",
-                "revision": "4",
-                "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+                "revision": "5",
+                "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
               }
             }
           }
@@ -7232,8 +7232,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-hydrogen",
-              "revision": "4",
-              "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+              "revision": "5",
+              "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
             },
             "limit": {
               "kind": "unknown"
@@ -7249,8 +7249,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-hydrogen",
-              "revision": "4",
-              "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+              "revision": "5",
+              "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
             },
             "limit": {
               "kind": "finite",
@@ -7258,8 +7258,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-hydrogen#evidence",
-                "revision": "4",
-                "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+                "revision": "5",
+                "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
               }
             }
           }
@@ -7273,8 +7273,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-hydrogen",
-              "revision": "4",
-              "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+              "revision": "5",
+              "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
             },
             "limit": {
               "kind": "finite",
@@ -7282,8 +7282,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-hydrogen#evidence",
-                "revision": "4",
-                "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+                "revision": "5",
+                "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
               }
             }
           }
@@ -7301,14 +7301,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-hydrogen#representation",
-      "revision": "4",
-      "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+      "revision": "5",
+      "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-hydrogen#meter",
-      "revision": "4",
-      "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+      "revision": "5",
+      "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -7324,8 +7324,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-google",
           "name": "google/gemini-4-neon",
-          "revision": "4",
-          "digest": "9f5a3a124d722610115d7e8ed696ea1d5af995ec355a80b00b93ae029f328f6b"
+          "revision": "5",
+          "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
         },
         "provider": "openrouter",
         "model": "google/gemini-4-neon",
@@ -7348,8 +7348,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-neon",
-              "revision": "4",
-              "digest": "9f5a3a124d722610115d7e8ed696ea1d5af995ec355a80b00b93ae029f328f6b"
+              "revision": "5",
+              "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
             },
             "limit": {
               "kind": "finite",
@@ -7357,8 +7357,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-neon#evidence",
-                "revision": "4",
-                "digest": "9f5a3a124d722610115d7e8ed696ea1d5af995ec355a80b00b93ae029f328f6b"
+                "revision": "5",
+                "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
               }
             }
           }
@@ -7372,8 +7372,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-neon",
-              "revision": "4",
-              "digest": "9f5a3a124d722610115d7e8ed696ea1d5af995ec355a80b00b93ae029f328f6b"
+              "revision": "5",
+              "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
             },
             "limit": {
               "kind": "finite",
@@ -7381,8 +7381,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-neon#evidence",
-                "revision": "4",
-                "digest": "9f5a3a124d722610115d7e8ed696ea1d5af995ec355a80b00b93ae029f328f6b"
+                "revision": "5",
+                "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
               }
             }
           }
@@ -7399,8 +7399,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-neon",
-              "revision": "4",
-              "digest": "9f5a3a124d722610115d7e8ed696ea1d5af995ec355a80b00b93ae029f328f6b"
+              "revision": "5",
+              "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
             },
             "limit": {
               "kind": "unknown"
@@ -7416,8 +7416,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-neon",
-              "revision": "4",
-              "digest": "9f5a3a124d722610115d7e8ed696ea1d5af995ec355a80b00b93ae029f328f6b"
+              "revision": "5",
+              "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
             },
             "limit": {
               "kind": "finite",
@@ -7425,8 +7425,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-neon#evidence",
-                "revision": "4",
-                "digest": "9f5a3a124d722610115d7e8ed696ea1d5af995ec355a80b00b93ae029f328f6b"
+                "revision": "5",
+                "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
               }
             }
           }
@@ -7440,8 +7440,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-4-neon",
-              "revision": "4",
-              "digest": "9f5a3a124d722610115d7e8ed696ea1d5af995ec355a80b00b93ae029f328f6b"
+              "revision": "5",
+              "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
             },
             "limit": {
               "kind": "finite",
@@ -7449,8 +7449,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-4-neon#evidence",
-                "revision": "4",
-                "digest": "9f5a3a124d722610115d7e8ed696ea1d5af995ec355a80b00b93ae029f328f6b"
+                "revision": "5",
+                "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
               }
             }
           }
@@ -7468,14 +7468,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-neon#representation",
-      "revision": "4",
-      "digest": "9f5a3a124d722610115d7e8ed696ea1d5af995ec355a80b00b93ae029f328f6b"
+      "revision": "5",
+      "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-neon#meter",
-      "revision": "4",
-      "digest": "9f5a3a124d722610115d7e8ed696ea1d5af995ec355a80b00b93ae029f328f6b"
+      "revision": "5",
+      "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -7491,8 +7491,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-google",
           "name": "google/gemini-helium",
-          "revision": "1",
-          "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+          "revision": "2",
+          "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
         },
         "provider": "openrouter",
         "model": "google/gemini-helium",
@@ -7515,8 +7515,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-helium",
-              "revision": "1",
-              "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+              "revision": "2",
+              "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
             },
             "limit": {
               "kind": "finite",
@@ -7524,8 +7524,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-helium#evidence",
-                "revision": "1",
-                "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+                "revision": "2",
+                "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
               }
             }
           }
@@ -7539,8 +7539,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-helium",
-              "revision": "1",
-              "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+              "revision": "2",
+              "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
             },
             "limit": {
               "kind": "finite",
@@ -7548,8 +7548,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-helium#evidence",
-                "revision": "1",
-                "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+                "revision": "2",
+                "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
               }
             }
           }
@@ -7566,8 +7566,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-helium",
-              "revision": "1",
-              "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+              "revision": "2",
+              "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
             },
             "limit": {
               "kind": "unknown"
@@ -7583,8 +7583,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-helium",
-              "revision": "1",
-              "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+              "revision": "2",
+              "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
             },
             "limit": {
               "kind": "finite",
@@ -7592,8 +7592,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-helium#evidence",
-                "revision": "1",
-                "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+                "revision": "2",
+                "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
               }
             }
           }
@@ -7607,8 +7607,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-google",
               "name": "google/gemini-helium",
-              "revision": "1",
-              "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+              "revision": "2",
+              "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
             },
             "limit": {
               "kind": "finite",
@@ -7616,8 +7616,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-google",
                 "name": "google/gemini-helium#evidence",
-                "revision": "1",
-                "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+                "revision": "2",
+                "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
               }
             }
           }
@@ -7635,14 +7635,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-helium#representation",
-      "revision": "1",
-      "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+      "revision": "2",
+      "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-helium#meter",
-      "revision": "1",
-      "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+      "revision": "2",
+      "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",

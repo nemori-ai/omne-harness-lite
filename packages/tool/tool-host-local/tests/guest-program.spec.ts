@@ -97,8 +97,8 @@ const call = (program: boolean): ToolSourceCall<string> =>
 
 function given(answer: ToolSourceAnswer<ContentBlock>) {
   if (isToolSourceSuspension(answer)) throw new Error('it did not end')
-  const [block] = answer.content
-  return { text: block?.kind === 'text' ? block.text : '', data: answer.data }
+  const text = answer.content.map(block => (block.kind === 'text' ? block.text : '')).join('')
+  return { text, data: answer.data }
 }
 const failureOf = (source: Source) =>
   source.execute(call(true)).then(

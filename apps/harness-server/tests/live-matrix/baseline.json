@@ -101,44 +101,44 @@
       "costUsd": 0.088887
     },
     "alternate:google/gemini-4-carbon~anthropic/claude-haiku-5.5": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2027-01-01",
       "revisions": {
-        "google/gemini-4-carbon": "4",
+        "google/gemini-4-carbon": "5",
         "anthropic/claude-haiku-5.5": "6"
       },
-      "hitRate": 0.887,
+      "hitRate": 0.924,
       "dropped": 0,
-      "costUsd": 0.089744
+      "costUsd": 0.143376
     },
     "alternate:google/gemini-4-hydrogen~anthropic/claude-haiku-5.5": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2027-01-01",
       "revisions": {
-        "google/gemini-4-hydrogen": "4",
+        "google/gemini-4-hydrogen": "5",
         "anthropic/claude-haiku-5.5": "6"
       },
-      "hitRate": 0.886,
+      "hitRate": 0.923,
       "dropped": 0,
-      "costUsd": 0.034198
+      "costUsd": 0.051446
     },
     "alternate:google/gemini-4-neon~anthropic/claude-haiku-5.5": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2027-01-01",
       "revisions": {
-        "google/gemini-4-neon": "4",
+        "google/gemini-4-neon": "5",
         "anthropic/claude-haiku-5.5": "6"
       },
-      "hitRate": 0.886,
+      "hitRate": 0.923,
       "dropped": 0,
-      "costUsd": 0.067889
+      "costUsd": 0.102557
     },
     "alternate:google/gemini-helium~anthropic/claude-haiku-5.5": {
-      "measuredOn": "2026-12-19",
+      "measuredOn": "2027-01-01",
       "revisions": {
-        "google/gemini-helium": "1",
+        "google/gemini-helium": "2",
         "anthropic/claude-haiku-5.5": "6"
       },
-      "hitRate": 0.908,
+      "hitRate": 0.923,
       "dropped": 0,
-      "costUsd": 0.04149
+      "costUsd": 0.05159
     },
     "alternate:minimax/minimax-m4~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-12",
@@ -518,40 +518,40 @@
       "costUsd": 0.100275
     },
     "single:google/gemini-4-carbon": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2027-01-01",
       "revisions": {
-        "google/gemini-4-carbon": "4"
+        "google/gemini-4-carbon": "5"
       },
-      "hitRate": 0.89,
+      "hitRate": 0.929,
       "dropped": 0,
-      "costUsd": 0.036939
+      "costUsd": 0.148724
     },
     "single:google/gemini-4-hydrogen": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2027-01-01",
       "revisions": {
-        "google/gemini-4-hydrogen": "4"
+        "google/gemini-4-hydrogen": "5"
       },
-      "hitRate": 0.889,
+      "hitRate": 0.928,
       "dropped": 0,
-      "costUsd": 0.038386
+      "costUsd": 0.056184
     },
     "single:google/gemini-4-neon": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2027-01-01",
       "revisions": {
-        "google/gemini-4-neon": "4"
+        "google/gemini-4-neon": "5"
       },
-      "hitRate": 0.888,
+      "hitRate": 0.928,
       "dropped": 0,
-      "costUsd": 0.077046
+      "costUsd": 0.112323
     },
     "single:google/gemini-helium": {
-      "measuredOn": "2026-12-19",
+      "measuredOn": "2027-01-01",
       "revisions": {
-        "google/gemini-helium": "1"
+        "google/gemini-helium": "2"
       },
-      "hitRate": 0.91,
+      "hitRate": 0.929,
       "dropped": 0,
-      "costUsd": 0.045913
+      "costUsd": 0.056359
     },
     "single:minimax/minimax-m4": {
       "measuredOn": "2026-12-12",

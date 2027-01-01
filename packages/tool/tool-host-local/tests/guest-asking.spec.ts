@@ -153,8 +153,9 @@ async function parkedOf(
 }
 const textOf = (answer: unknown) => {
   if (isToolSourceSuspension(answer as never)) throw new Error('parked')
-  const [block] = (answer as { content: readonly { text: string }[] }).content
-  return block?.text ?? ''
+  return (answer as { content: readonly { text: string }[] }).content
+    .map(({ text }) => text)
+    .join('')
 }
 
 describe('a tool of a plugin asks a person (C503b)', () => {

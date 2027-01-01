@@ -297,24 +297,27 @@ const shown = (
   attachments: [],
 })
 
-function rendered(text: string): ToolRenderedResult<ToolMessageContentBlock> {
+function textBlock(id: string, toHuman: boolean, text: string): ToolMessageContentBlock {
   const judged = judgeContentBlock({
     kind: 'text',
-    id: 'plugin.result',
-    visibility: { toHuman: true, toModel: true },
+    id,
+    visibility: { toHuman, toModel: true },
     text,
   })
   if (!('ok' in judged) || judged.ok.kind !== 'text')
     throw new TypeError('the result of the tool is not a text block')
-  return shown([judged.ok])
+  return judged.ok
 }
+
+const rendered = (name: string, text: string) =>
+  shown([textBlock('plugin.done', false, `done ${name}\n`), textBlock('plugin.result', true, text)])
 
 function valued(name: string, value: unknown, forProgram: boolean) {
   const text = JSON.stringify(value ?? null)
   if (text === undefined) throw new Error('it returned a value that is not JSON')
   return forProgram
-    ? { ...rendered(`done ${name}\n${shownBesideData(text)}`), data: dataForProgram(value) }
-    : rendered(`done ${name}\n${text}`)
+    ? { ...rendered(name, shownBesideData(text)), data: dataForProgram(value) }
+    : rendered(name, text)
 }
 
 const noValue = ({ effect }: GuestTool) =>

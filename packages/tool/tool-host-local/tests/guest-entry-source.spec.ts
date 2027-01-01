@@ -178,9 +178,17 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
     expect(seen).toEqual([{ city: 'Oslo' }, ['ports']])
     expect(log).toEqual(['open alice-principal', 'run', 'close'])
     expect(result.content).toMatchObject([
-      { kind: 'text', text: 'done weather__forecast\n{"city":"Oslo","sky":"sunny"}' },
+      {
+        kind: 'text',
+        visibility: { toHuman: false, toModel: true },
+        text: 'done weather__forecast\n',
+      },
+      {
+        kind: 'text',
+        visibility: { toHuman: true, toModel: true },
+        text: '{"city":"Oslo","sky":"sunny"}',
+      },
     ])
-    expect(result.content[0]).toMatchObject({ visibility: { toHuman: true, toModel: true } })
     expect([result.data, result.original, result.attachments]).toEqual([
       { kind: 'none' },
       { kind: 'none' },
@@ -524,7 +532,8 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
   it('a value that is not { content } alone is data as before: it is written as JSON', async () => {
     const data = { content: [{ kind: 'text', text: 'a' }], more: 1 }
     expect(await failed(() => data)).toMatchObject([
-      { kind: 'text', text: `done weather__chart\n${JSON.stringify(data)}` },
+      { kind: 'text', text: 'done weather__chart\n' },
+      { kind: 'text', text: JSON.stringify(data) },
     ])
   })
 
@@ -538,7 +547,8 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
     expect(await given({ content, brief: 'x'.repeat(41) })).toEqual(plain)
     const data = { content: 'words', brief: 'of the data' }
     expect((await given(data)).content).toMatchObject([
-      { text: `done weather__chart\n${JSON.stringify(data)}` },
+      { text: 'done weather__chart\n' },
+      { text: JSON.stringify(data) },
     ])
   })
 

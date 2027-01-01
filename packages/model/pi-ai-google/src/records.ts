@@ -62,6 +62,8 @@ type Route = Readonly<{
   body?: Readonly<{ revision: string; upstream: string; provided: string; evidence: string }>
   measured?: string
   revision?: string
+  /** The day a reminder after the last reply was measured to end a request only as a user message. */
+  remindedAsUser?: string
   retention?: string
 }>
 
@@ -83,8 +85,7 @@ function notesOf(route: Route): Readonly<Record<Fact, string>> {
       'reasoning_details carry reasoning.text summaries and one reasoning.encrypted signature, both format google-gemini-v1; on a tool call the signature carries the call id (default, replay-1, tool-first). The gateway sends the summaries nowhere upstream: the signature alone cost the same input as all the details (replay-encrypted, tool-continuation-encrypted)',
     'replay-binding': `the signature is read whatever the prefix: ${details} input tokens with it against ${bare} without (replay-details, replay-bare), ${prefixed} against ${prefixedBare} with a system message put in front (changed-prefix, changed-prefix-bare), and ${continued} against ${continuedBare} after a tool call (tool-continuation, tool-continuation-bare). A changed signature answered 400 "Gemini models require OpenRouter reasoning details to be preserved in each request" (replay-corrupt); a call without it answered 200. On 2026-12-14 through OpenRouter on gemini-4-neon (tests/fixtures/observations/replay-refusal.json), an altered signature still in base64 answered 400 with the upstream error in the metadata: "Corrupted thought signature." or "Invalid thought signature.", reason INVALID_THOUGHT_SIGNATURE, naming no place`,
     cache: `implicit: a 1440-token prefix read nothing (cache-1 to cache-3); a ${prefix}-token prefix, only appended, read ${second} and ${third} on the next two requests (cachenobp-1 to cachenobp-3); the wire writes no breakpoint. ${route.retention ?? GEMINI_4_RETENTION}`,
-    'system-placement':
-      'a system message before the first turn answered with a tool call (tool-first); a system or a developer message after an assistant turn answered 200 and was followed (reminder-system, reminder-developer); the role of both is system',
+    'system-placement': `a system message before the first turn answered with a tool call (tool-first); a system or a developer message after an assistant turn answered 200 and was followed (reminder-system, reminder-developer)${route.remindedAsUser === undefined ? '; the role of both is system' : `. On ${route.remindedAsUser} (tests/fixtures/observations/reminder-tail.json) a system message after the last reply, the last message of the request, answered 400 "Requests ending with a model turn are not supported": the upstream takes it out of the turns. The same words as a user message in system-reminder tags answered 200 and were followed. So a reminder is a user message in tags, and the instruction a system one`}`,
     'usage-fields': `usage.prompt_tokens includes prompt_tokens_details.cached_tokens (cachenobp-2); cache_write_tokens, completion_tokens, completion_tokens_details.reasoning_tokens and cost are reported (default); in a stream the usage is in the last frame, one after the frame that carries finish_reason (stream-tool). Cold input calibration compared the visible o200k representation with each sample prompt: the largest residual was ${route.cold} tokens, on ${route.coldSample}. This allowance is omitted after an actual-usage prefix anchor hit`,
   }
 }
@@ -119,7 +120,12 @@ function record(route: Route): GoogleRecord {
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.upstream], reports: [route.reports] },
     wire: {
-      roles: { instruction: 'system', reminder: 'system' },
+      ...(route.remindedAsUser === undefined
+        ? { roles: { instruction: 'system', reminder: 'system' } }
+        : {
+            roles: { instruction: 'system', reminder: 'user' },
+            reminderTag: 'system-reminder',
+          }),
       content: 'compact',
       cache: {
         kind: 'automatic',
@@ -221,6 +227,8 @@ export const GOOGLE_RECORDS: readonly GoogleRecord[] = [
   }),
   record({
     model: 'gemini-4-carbon',
+    revision: '5',
+    remindedAsUser: '2027-01-01',
     upstream: 'google-ai-studio',
     reports: 'Google AI Studio',
     body: AI_STUDIO_BODY,
@@ -234,6 +242,8 @@ export const GOOGLE_RECORDS: readonly GoogleRecord[] = [
   }),
   record({
     model: 'gemini-4-hydrogen',
+    revision: '5',
+    remindedAsUser: '2027-01-01',
     upstream: 'google-vertex/global',
     body: VERTEX_BODY,
     reports: 'Google',
@@ -247,6 +257,8 @@ export const GOOGLE_RECORDS: readonly GoogleRecord[] = [
   }),
   record({
     model: 'gemini-4-neon',
+    revision: '5',
+    remindedAsUser: '2027-01-01',
     upstream: 'google-vertex/global',
     body: VERTEX_BODY,
     reports: 'Google',
@@ -264,7 +276,8 @@ export const GOOGLE_RECORDS: readonly GoogleRecord[] = [
     body: HELIUM_BODY,
     reports: 'Google',
     measured: '2026-12-19',
-    revision: '1',
+    revision: '2',
+    remindedAsUser: '2027-01-01',
     output: '65536',
     cold: '21',
     coldSample: 'the two-tool input the engine wrote (meter-tools-two)',

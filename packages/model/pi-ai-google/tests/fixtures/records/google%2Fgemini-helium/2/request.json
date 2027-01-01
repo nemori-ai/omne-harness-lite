@@ -11,12 +11,12 @@
       {
         "adoption": {
           "owner": "@omne-harness/pi-ai-google",
-          "name": "google/gemini-4-carbon",
-          "revision": "4",
-          "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+          "name": "google/gemini-helium",
+          "revision": "2",
+          "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
         },
         "provider": "openrouter",
-        "model": "google/gemini-4-carbon",
+        "model": "google/gemini-helium",
         "credential": {
           "layer": "official"
         }
@@ -123,26 +123,26 @@
     "toolChoice": "auto",
     "declarations": [
       {
-        "produces": "openrouter/google/gemini-4-carbon",
+        "produces": "openrouter/google/gemini-helium",
         "accepts": [
-          "openrouter/google/gemini-4-carbon"
+          "openrouter/google/gemini-helium"
         ],
         "foreignThinking": "omit"
       }
     ],
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
-      "name": "google/gemini-4-carbon#representation",
-      "revision": "4",
-      "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+      "name": "google/gemini-helium#representation",
+      "revision": "2",
+      "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
     },
     "parameterAdoptions": [
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-google",
-          "name": "google/gemini-4-carbon",
-          "revision": "4",
-          "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+          "name": "google/gemini-helium",
+          "revision": "2",
+          "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -165,9 +165,9 @@
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-google",
-          "name": "google/gemini-4-carbon",
-          "revision": "4",
-          "digest": "120bff6e7545d7edc817d7c953fd63feee0ec63ee95a93421f2ebd6fa77daed7"
+          "name": "google/gemini-helium",
+          "revision": "2",
+          "digest": "c87b9b5413fa3f7936e60c7c72c94465aa7faa7cf0350df0d1ea500b15a6ef32"
         },
         "applied": {
           "kind": "reasoning-effort",
@@ -207,11 +207,11 @@
         "role": "user"
       }
     ],
-    "model": "google/gemini-4-carbon",
+    "model": "google/gemini-helium",
     "provider": {
       "allow_fallbacks": false,
       "order": [
-        "google-ai-studio"
+        "google-vertex/global"
       ],
       "require_parameters": true
     },

@@ -42,7 +42,12 @@ import {
   attemptOf,
 } from './model-call.ts'
 import { vetoReason } from './passes.ts'
-import { repliesBrokenInARow, lastReplyRejected, type AskedEntry } from './reading.ts'
+import {
+  lastReplyRejected,
+  owedAgainReminder,
+  repliesBrokenInARow,
+  type AskedEntry,
+} from './reading.ts'
 import { loopAction, namedCallAt } from './requests.ts'
 
 // A model call of a loop execution: prepared on the session's history after its before-call pass, admitted once, recognized by the original call when its acceptance is not known.
@@ -92,6 +97,10 @@ export class ModelSteps<P, B extends ContentBlock> {
       return this.host.halt('invariant', `call ${call}: model() before any take()`, 'invalid', call)
     if (inputs.ordered.length === 0 && cameBackForNothing(read))
       return this.notAsked(read, asked, 'taken-back', 'nothing to ask: the input was taken back')
+    const again = onlyCompacts(read)
+      ? null
+      : owedAgainReminder(read.entries, this.host.execution, call)
+    if (again !== null) return this.host.remind(read, again)
     const waits = await this.backoff(read, call)
     if (waits !== null) return waits
     if (this.host.signal.aborted) return 'idle'

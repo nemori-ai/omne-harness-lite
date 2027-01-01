@@ -11,12 +11,12 @@
       {
         "adoption": {
           "owner": "@omne-harness/pi-ai-google",
-          "name": "google/gemini-helium",
-          "revision": "1",
-          "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+          "name": "google/gemini-4-neon",
+          "revision": "5",
+          "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
         },
         "provider": "openrouter",
-        "model": "google/gemini-helium",
+        "model": "google/gemini-4-neon",
         "credential": {
           "layer": "official"
         }
@@ -123,26 +123,26 @@
     "toolChoice": "auto",
     "declarations": [
       {
-        "produces": "openrouter/google/gemini-helium",
+        "produces": "openrouter/google/gemini-4-neon",
         "accepts": [
-          "openrouter/google/gemini-helium"
+          "openrouter/google/gemini-4-neon"
         ],
         "foreignThinking": "omit"
       }
     ],
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
-      "name": "google/gemini-helium#representation",
-      "revision": "1",
-      "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+      "name": "google/gemini-4-neon#representation",
+      "revision": "5",
+      "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
     },
     "parameterAdoptions": [
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-google",
-          "name": "google/gemini-helium",
-          "revision": "1",
-          "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+          "name": "google/gemini-4-neon",
+          "revision": "5",
+          "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -165,9 +165,9 @@
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-google",
-          "name": "google/gemini-helium",
-          "revision": "1",
-          "digest": "2073c6f11a29301045f3ecc71f42f610751f0112b621fae49d102be6918e017e"
+          "name": "google/gemini-4-neon",
+          "revision": "5",
+          "digest": "55cccc80d367afd86a01ee73ee9cbc25b736c71ff3ac175e702ff34114160de5"
         },
         "applied": {
           "kind": "reasoning-effort",
@@ -207,7 +207,7 @@
         "role": "user"
       }
     ],
-    "model": "google/gemini-helium",
+    "model": "google/gemini-4-neon",
     "provider": {
       "allow_fallbacks": false,
       "order": [

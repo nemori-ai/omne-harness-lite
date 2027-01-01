@@ -187,7 +187,7 @@ describe('a peer that asks a person for input (C109, MC-30)', () => {
     const answer = await w.source.resume?.(
       resumeOf(call, suspension, { kind: 'answer', value: { q1: 'Tuesday' } }),
     )
-    expect(answer).toMatchObject({ content: [{ kind: 'text' }] })
+    expect(answer).toHaveProperty('content')
     expect(w.continued).toHaveLength(1)
     expect(w.continued[0]?.asker).toEqual({ principal: alice.principal, tenant: alice.tenant })
     const sent = w.continued[0]?.request

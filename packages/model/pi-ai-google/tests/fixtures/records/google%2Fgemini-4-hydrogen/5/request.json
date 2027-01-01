@@ -12,8 +12,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-google",
           "name": "google/gemini-4-hydrogen",
-          "revision": "4",
-          "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+          "revision": "5",
+          "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
         },
         "provider": "openrouter",
         "model": "google/gemini-4-hydrogen",
@@ -133,16 +133,16 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-hydrogen#representation",
-      "revision": "4",
-      "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+      "revision": "5",
+      "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
     },
     "parameterAdoptions": [
       {
         "supplier": {
           "owner": "@omne-harness/pi-ai-google",
           "name": "google/gemini-4-hydrogen",
-          "revision": "4",
-          "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+          "revision": "5",
+          "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -166,8 +166,8 @@
         "supplier": {
           "owner": "@omne-harness/pi-ai-google",
           "name": "google/gemini-4-hydrogen",
-          "revision": "4",
-          "digest": "514192ff33779aaf565d3f65c7f9909f9ce18488e3dc931b508b894d4786a34c"
+          "revision": "5",
+          "digest": "0166fe42ab8bc81a710a2bb27c6537ad0009acc7e76205cc4caf7c21a47a628f"
         },
         "applied": {
           "kind": "reasoning-effort",

@@ -46,6 +46,7 @@ const TOOL_PARAMETERS = {
 const TOOL_DESCRIPTION = 'Read the current weather of one city.'
 const ASK = 'Reply with the single word: ok'
 const WEATHER = 'What is the weather in Oslo? Use the tool.'
+const REMINDER = 'Nothing was added since your last reply. Say that word once more.'
 // Hard enough that a model that decides by itself whether to reason does so.
 const THINK =
   'How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number.'
@@ -271,6 +272,16 @@ async function main() {
       ? { ...base, input: shape.endsWithAssistant('o') }
       : { ...base, messages: shape.endsWithAssistant('o') }
   await fact('ends-with-assistant', lastAssistant)
+  // A reminder of the system after the last reply: an upstream may take it out of the turns, and the request then ends with that reply.
+  if (options.iface === 'chat')
+    for (const [name, role, text] of [
+      ['reminder-tail-system', 'system', REMINDER],
+      ['reminder-tail-user', 'user', `<system-reminder>\n${REMINDER}\n</system-reminder>`],
+    ])
+      await fact(name, {
+        ...base,
+        messages: [...shape.endsWithAssistant('o'), { role, content: text }],
+      })
 
   // Carrying reasoning back: the second request appends the first reply as the interface returned it.
   const thinking = {

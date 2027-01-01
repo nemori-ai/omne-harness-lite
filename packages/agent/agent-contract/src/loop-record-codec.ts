@@ -510,6 +510,7 @@ type Decode = (entry: Plain, call: number) => Read<LoopRecordEntry>
 
 const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
   'truncation-reminded': [[], (_entry, call) => succeed({ kind: 'truncation-reminded', call })],
+  'again-reminded': [[], (_entry, call) => succeed({ kind: 'again-reminded', call })],
   taken: [
     ['batch'],
     (entry, call) => {
