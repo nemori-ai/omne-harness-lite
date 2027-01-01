@@ -48,24 +48,35 @@ type Rounds<T> = Readonly<{
   work(target: PublishedTarget): Promise<Answered<T> | null>
   ended(target: PublishedTarget, answer: Answered<T>): void
   waits(target: PublishedTarget, failure: SessionFailure, next: Retry): void
+  /** An answer after a commit whose outcome was unknown: what it wrote, if it stands, nobody has told of. */
+  recovered?(target: PublishedTarget, value: T): void
 }>
+
+type Waiting = Readonly<{ wait: AbortController; unknown: boolean }>
 
 // A wait leaves the queue of the session free; an execution has one at a time, a notice that fails meanwhile leaves the retry to it, and one that is answered ends it.
 export function subscribeRetried<T>(ctx: Context, rounds: Rounds<T>): void {
   const { policy, stopping } = rounds
-  const retrying = new Map<string, AbortController>()
+  const retrying = new Map<string, Waiting>()
   const attempt = async (target: PublishedTarget, retry: Retry | null): Promise<void> => {
     const answer = await rounds.work(target)
     const key = JSON.stringify([target.session, target.execution])
+    const before = retrying.get(key)
     if (answer === null || stopping.aborted || !comesAgain(answer)) {
-      retrying.get(key)?.abort()
+      before?.wait.abort()
       retrying.delete(key)
-      if (answer !== null) rounds.ended(target, answer)
+      if (answer === null) return
+      if ('ok' in answer && before?.unknown === true) rounds.recovered?.(target, answer.ok)
+      rounds.ended(target, answer)
       return
     }
-    if (retry === null && retrying.has(key)) return
+    const unknown = before?.unknown === true || answer.failure.kind === 'commit-unknown'
+    if (retry === null && before !== undefined) {
+      retrying.set(key, { ...before, unknown })
+      return
+    }
     const wait = new AbortController()
-    retrying.set(key, wait)
+    retrying.set(key, { wait, unknown })
     const next = nextRetry(policy, retry)
     rounds.waits(target, answer.failure, next)
     const again = async () => {

@@ -560,13 +560,15 @@ export function createSessionToolLogConsumptionPlugin(input: SessionToolLogConsu
           commitEntries: value => transactions.commitEntries(value),
           stopped: () => stopping.signal.aborted,
         }
+        const consumed = (target: Omit<ToolLogTarget, 'principal'>) =>
+          announce(ctx, warn, 'consumed', target)
         const consume = acknowledgingCommitted(
           createToolLogConsumption(input, ports, {
             timeoutMs: config?.timeoutMs ?? TIMEOUT_MS,
             retryBackoffMs: config?.retryBackoffMs ?? RETRY_BACKOFF_MS,
           }),
           ports,
-          target => announce(ctx, warn, 'consumed', target),
+          consumed,
         )
         const guarded = async (target: ToolLogTarget): Reply<ToolLogConsumed> => {
           try {
@@ -586,6 +588,7 @@ export function createSessionToolLogConsumptionPlugin(input: SessionToolLogConsu
             policy: DEFAULT_INTERPRETATION_RETRY,
             stopping: stopping.signal,
             also: ['interpreted'],
+            recovered: (target, { committed }) => committed || consumed(target),
             async work({ tenant, session: sessionId, execution }) {
               let principal: Outcome<unknown, SessionCoordinatorPrincipalFailure>
               try {

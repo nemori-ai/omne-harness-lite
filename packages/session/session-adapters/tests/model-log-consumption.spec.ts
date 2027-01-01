@@ -674,6 +674,27 @@ describe('trigger: the event of the Journal plugin wakes the consumption', () =>
     expect(f.commits[1]?.observation).toEqual(f.commits[0]?.observation)
   })
 
+  it('a commit that stood, though nobody was told so twice, still wakes the interpretation, and once', async () => {
+    const s = await modelScene('trigger-unknown-stood')
+    let unknown = 2
+    const f = await assembled(s, {
+      async commitEntries(input) {
+        const answer = await s.backend.transactions.commitEntries(input)
+        if (unknown === 0) return answer
+        unknown -= 1
+        return fail({ kind: 'commit-unknown', operation: input.observation.operation })
+      },
+    })
+    let woken = 0
+    f.ctx.on('session-adapters/entries-consumed', () => void (woken += 1))
+    await receive(s, s.result, 'trigger-unknown-stood')
+    await published(f, s)
+    await vi.waitFor(() => expect(woken).toBe(1), { timeout: 5000 })
+    await quiet()
+    expect(f.commits).toHaveLength(2)
+    expect(woken).toBe(1)
+  })
+
   it('a commit that is refused for good is sent once', async () => {
     const s = await modelScene('trigger-refused-for-good')
     const commitEntries = refusedOnce(s, { kind: 'denied', action: 'commitEntries' })

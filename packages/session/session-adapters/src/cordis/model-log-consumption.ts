@@ -392,6 +392,7 @@ export function createSessionModelLogConsumptionPlugin<P>(
         const transactions = ctx[sessionTransactionsKey]
         const logger = ctx.logger(OWNER)
         const warn = (line: string) => logger.warn(line)
+        const consumed = (target: ModelLogTarget) => announce(ctx, warn, 'consumed', target)
         const consume = createModelLogConsumption<P>(input, {
           readWork: access => session.work.readWork(access),
           readCall: (access, producer) => session.work.readCall({ ...access, producer }),
@@ -400,7 +401,7 @@ export function createSessionModelLogConsumptionPlugin<P>(
           entries: value => entries.read(value),
           read: value => materials.read(value),
           commitEntries: value => transactions.commitEntries(value),
-          consumed: target => announce(ctx, warn, 'consumed', target),
+          consumed,
           stopped: () => stopping.signal.aborted,
         })
         const guarded = async (target: ModelLogTarget): Reply<ModelLogConsumed> => {
@@ -416,6 +417,7 @@ export function createSessionModelLogConsumptionPlugin<P>(
           stopping: stopping.signal,
           also: ['interpreted'],
           work: guarded,
+          recovered: (target, { committed }) => committed || consumed(target),
           ...consumptionReport(warn),
         })
         ctx.effect(() => {

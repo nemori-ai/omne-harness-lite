@@ -1074,6 +1074,26 @@ describe('AD-06 trigger: the event of the Journal plugin wakes the consumption',
     expect(await progressOf(s)).toBeUndefined()
   })
 
+  it('a commit that stood, though nobody was told so twice, still wakes the interpretation, and once', async () => {
+    const s = await toolScene('trigger-unknown-stood')
+    let unknown = 2
+    const commitEntries: SessionTransactionPort<string>['commitEntries'] = async input => {
+      const answer = await s.backend.transactions.commitEntries(input)
+      if (unknown === 0) return answer
+      unknown -= 1
+      return fail({ kind: 'commit-unknown', operation: input.observation.operation })
+    }
+    const f = await assembled(s, { coordinator: coordinator(s), wraps: { commitEntries } })
+    let woken = 0
+    f.ctx.on('session-adapters/entries-consumed', () => void (woken += 1))
+    await receive(s, s.result, 'trigger-unknown-stood')
+    await published(f, s)
+    await vi.waitFor(() => expect(woken).toBe(1), { timeout: 5000 })
+    await quiet()
+    expect(f.commits).toHaveLength(2)
+    expect(woken).toBe(1)
+  })
+
   it('an execution whose records are settled is asked about once: there is nothing to wait for', async () => {
     const s = await toolScene('trigger-settled')
     const load = async () => fail({ kind: 'terminal' as const })
