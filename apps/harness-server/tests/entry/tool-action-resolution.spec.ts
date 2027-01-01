@@ -93,6 +93,50 @@ const FORWARD = { kind: 'gate', gate: { id: 'forward', title: '转调', default:
 const INVOKE = { kind: 'gate', gate: IMPLICIT_TOOL_GATE } as const
 
 describe('the action a tool call performs', () => {
+  it('may have its card answered outside where its gate says so and the deployment brought the tool, and not where a tenant did', async () => {
+    const world = await forwardWorld()
+    try {
+      const gateOf = async (layer: 'official' | 'tenant') => {
+        const resolution = createToolActionResolution({
+          places: noSandbox,
+          release: () => world.release,
+          catalog: () => ({
+            ...world.catalog,
+            async inspect(input) {
+              const found = await world.catalog.inspect(input)
+              if ('failure' in found || found.ok.kind !== 'available') return found
+              if (input.name !== 'ToyEcho') return found
+              const { definition } = found.ok
+              if (definition.kind !== 'commands') return found
+              const gates = definition.gates?.map(gate => ({ ...gate, outside: true as const }))
+              const given = { ...definition, ...(gates && { gates }) }
+              const at =
+                layer === 'official' ? found.ok.layer : { kind: layer, tenant: world.tenant }
+              return { ok: { ...found.ok, definition: given, layer: at } }
+            },
+          }),
+          view: () => world.view,
+        })
+        const resolved = await resolution.resolve({
+          principal: world.principal,
+          tenant: world.tenant,
+          name: 'ToyEcho',
+          definition: adoptionOf(world, 'ToyEcho'),
+          effectiveArguments: echoCall(world, {}),
+        })
+        if ('failure' in resolved || resolved.ok.kind !== 'own') return resolved
+        return resolved.ok.gate
+      }
+      expect(await gateOf('official')).toEqual({
+        ...READ,
+        gate: { ...READ.gate, outside: true },
+      })
+      expect(await gateOf('tenant')).toEqual(READ)
+    } finally {
+      await world.close()
+    }
+  })
+
   it('a direct call, and a Tools call that runs no target, is its own action under its command gate, read once', async () => {
     const world = await forwardWorld()
     try {

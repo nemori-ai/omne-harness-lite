@@ -87,13 +87,13 @@ export const hitlBackgroundWait: ToolWaitContract<DecisionResponse, 'ask'> = dec
   'waits',
 )
 
-const before = (named: Named): string => describedAdoption({ owner: OWNER, ...named }).digest
+const published = (named: Named): Adoption => describedAdoption({ owner: OWNER, ...named })
 /** A card somebody waits for may have been registered under the revision before, which reads the same. */
-const KNOWN: ReadonlyMap<string, 'decision' | 'background'> = new Map([
-  [hitlDecisionWait.adoption.digest, 'decision'],
-  [hitlBackgroundWait.adoption.digest, 'background'],
+const KNOWN: readonly (readonly [Adoption, 'decision' | 'background'])[] = [
+  [hitlDecisionWait.adoption, 'decision'],
+  [hitlBackgroundWait.adoption, 'background'],
   [
-    before({
+    published({
       name: 'decision-wait',
       revision: '4',
       changes:
@@ -101,8 +101,11 @@ const KNOWN: ReadonlyMap<string, 'decision' | 'background'> = new Map([
     }),
     'decision',
   ],
-  [before({ name: 'background-wait', revision: '1', changes: 'First published.' }), 'background'],
-])
-export const decisionWaitOf = ({
-  digest,
-}: Pick<Adoption, 'digest'>): 'decision' | 'background' | undefined => KNOWN.get(digest)
+  [
+    published({ name: 'background-wait', revision: '1', changes: 'First published.' }),
+    'background',
+  ],
+]
+const FIELDS = ['owner', 'name', 'revision', 'digest'] as const
+export const decisionWaitOf = (contract: Adoption): 'decision' | 'background' | undefined =>
+  KNOWN.find(([known]) => FIELDS.every(field => known[field] === contract[field]))?.[1]
