@@ -134,16 +134,18 @@ describe('the words of a slide', () => {
   })
 
   it('are told of when they hardly stand off: the worst, and how many more', () => {
-    const made = slide(boxed({ name: '框', words: '深浅淡1|', at: [0, 0, 900, 100], ...open }))
+    const made = slide(
+      boxed({ name: '框', words: '深色浅色淡色12|', at: [0, 0, 900, 100], ...open }),
+    )
     const runs = [
-      run('深', 10, 10, 12, 12, 9),
-      run('浅', 30, 10, 12, 12, 3.9),
-      run('淡', 50, 10, 12, 12, 1.5),
-      run('1', 70, 10, 24, 24, 2.8),
-      run('|', 110, 10, 2, 12, 1),
+      run('深色', 10, 10, 24, 12, 9),
+      run('浅色', 40, 10, 24, 12, 3.9),
+      run('淡色', 70, 10, 24, 12, 1.5),
+      run('12', 100, 10, 24, 24, 2.8),
+      run('|', 130, 10, 2, 12, 1),
     ]
     expect(faults(made, page(...runs)).found).toEqual([
-      '第 1 张 › 框: "淡" hardly stands off from what is behind it (1.5 to 1), and 1 more',
+      '第 1 张 › 框: "淡色" hardly stands off from what is behind it (1.5 to 1), and 1 more',
     ])
   })
 
@@ -195,6 +197,20 @@ it('tells of a text which page words leave, and no unit that begins the next lin
   expect(faults(made, page(run('投 45', 10, 10, 90), run('0 万', 10, 34, 40))).found).toHaveLength(
     1,
   )
+})
+
+it('judges no colours of a text whose changes are tracked: they are those of the program', () => {
+  const pale = page(run('3045', 100, 100, 40, 12, 2.6))
+  expect(faults(document(paragraph('3045')), pale).found).toHaveLength(1)
+  const change = '<w:p><w:ins w:id="1"><w:r><w:t>45</w:t></w:r></w:ins></w:p>'
+  const { found, unmeasured } = faults(document(change), pale)
+  expect([found, unmeasured.length]).toEqual([[], 1])
+})
+
+it('takes a single letter for pale only when it plainly is', () => {
+  const said = (text: string, contrast: number) =>
+    faults(document(paragraph(text)), page(run(text, 100, 100, 40, 12, contrast))).found.length
+  expect([said('年', 3.7), said('年', 2.5), said('年份', 3.7)]).toEqual([0, 1, 1])
 })
 
 it('tells of numbers that do not fit their column, by what stands beside them', () => {

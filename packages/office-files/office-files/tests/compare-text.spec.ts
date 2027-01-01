@@ -245,6 +245,25 @@ describe('slides', () => {
     expect(beyond(compared(base, after, '第 9 张'))).toEqual(found)
   })
 
+  it('are told apart by most of what stands on them when one is put in and the next changes too', () => {
+    const page = (title: string, says: string, number: string) =>
+      shape('标题 1', title) +
+      shape('正文 2', says) +
+      shape('页脚 3', '云岭图书馆') +
+      shape('页码 4', number)
+    const base3 = slides([page('一', '甲', '1'), page('二', '乙', '2'), page('三', '丙', '3')])
+    const now = [
+      page('一', '甲', '1'),
+      page('二', '乙', '2'),
+      page('新', '丁', '3'),
+      page('三', '丙', '4'),
+    ]
+    expect(beyond(compared(base3, slides(now)))).toEqual([
+      '第 3 张 new',
+      '第 4 张 › 页码 4 content',
+    ])
+  })
+
   it('have lost a picture unless it is named, and tell of another note', () => {
     const now = slides([one, two, three], parts)
     expect(beyond(compared(base, now, '第 1 张'))).toEqual(['第 1 张 › 图片 1 › 图片 gone'])
