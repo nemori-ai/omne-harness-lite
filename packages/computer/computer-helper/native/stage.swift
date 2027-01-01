@@ -47,6 +47,9 @@ private struct Guest {
   var frontSince: Double?
   /// Started here a moment ago, and not shown yet: whatever comes of it is for the screen of the agents.
   var isComing = false
+  /// Whether it was given its desktop since it is known to have spoken to the window server, which hears nothing of one that has
+  /// not. Whatever one opens that has lost its desktop, or never had it, comes before the person.
+  var isGiven = false
   /// Since when one that tells of no window has had one before the person all the same.
   var out: Double?
   /// Until then somebody may be about to have a window of it.
@@ -59,6 +62,9 @@ private func soon() -> Date { Date(timeIntervalSinceNow: 60) }
 private struct Kept: Codable { let run: String; let windows: [UInt32: CGRect] }
 
 final class Stage: @unchecked Sendable {
+  /// Every time a display comes or goes some applications put the windows of the person elsewhere for a moment, so ours stays
+  /// for whoever comes back to work soon.
+  private static let linger = trial ? 20.0 : 600.0
   let screen = OwnScreen()
   private let lock = NSCondition()
   private var guests: [String: Guest] = [:]
@@ -77,6 +83,9 @@ final class Stage: @unchecked Sendable {
   /// Since when, and when last, something was sent to each. What one that stays on the screen of the person begins then is for
   /// this one.
   private var acted: [pid_t: (since: Double, last: Double)] = [:]
+  /// What draws the panels of those that an agent is at, and which of them the keys of the person are kept from.
+  private var drawers = PanelDrawers()
+  private var kept = Set<pid_t>()
   private let seat: SeatWatch
   private let keys: KeyGuard
   private let place: URL?
@@ -87,7 +96,7 @@ final class Stage: @unchecked Sendable {
     let watch = Thread { [self] in
       while true {
         let pause = lock.withLock { () -> UInt32 in
-          while guests.isEmpty, closing == nil, uptime() - stirred > Self.begins { lock.wait() }
+          while guests.isEmpty, closing == nil, kept.isEmpty, uptime() - stirred > Self.begins { lock.wait() }
           // One that is only just starting is given its desktop before its first window comes.
           if guests.values.contains(where: \.isComing) { return 2_000 }
           return uptime() - stirred > 3 ? 100_000 : 8_000
@@ -100,6 +109,7 @@ final class Stage: @unchecked Sendable {
     watch.start()
     seat.onAct = { [weak self] in self?.acts(on: $0) }
     seat.unseen = { [screen] in screen.frame }
+    seat.isUnseen = { [screen] in screen.desktop.map(Desktops.having($0).contains) ?? false }
     seat.guarded = { [keys] in keys.stood }
     seat.guardedBriefly = { [keys] in keys.stoodBriefly }
   }
@@ -133,6 +143,10 @@ final class Stage: @unchecked Sendable {
     }
     return done != nil
   }
+  /// The last of all: until then something may still take the keyboard from the person.
+  func letsGoOfKeys() { keys.endsAll() }
+  /// Does what has the keyboard for a while, and has the person write in the right order all the same.
+  func inLine(_ work: () throws -> Void) rethrows { try keys.inLine(work) }
   func children(of run: Run) -> [Run] { lock.withLock { guests.values.filter { $0.parent == run.name }.map(\.run) } }
   /// What one of them began is for this screen too, from before its first window comes. So is what an agent had one begin that
   /// is where the person opened it: what that began before the step is theirs.
@@ -154,11 +168,32 @@ final class Stage: @unchecked Sendable {
         else { continue }
         unborn[pid] = -.infinity
         seat.shows(pid, for: 5)
-        if screen.frame == nil { _ = screen.opens() }
+        let isHidden = screen.frame == nil
+        if isHidden { opensUnseen(app) }
         expects(new, begunBy: run.name)
+        if isHidden { app.unhide() }
       }
     }
     if unborn.count > 512 { unborn = unborn.filter { isRunning($0.key) } }
+  }
+  /// A screen takes half a second to come, and until then the window of one that was just begun would stand before the person.
+  /// The system hides it, for it may answer nobody itself; it is shown again once it belongs to the other desktop.
+  private func opensUnseen(_ app: NSRunningApplication) {
+    let isOpen = DispatchGroup()
+    DispatchQueue.global(qos: .userInteractive).async(group: isOpen) { [screen] in _ = screen.opens() }
+    // One that is only just starting does not hear it the first time.
+    repeat { app.hide() } while isOpen.wait(timeout: .now() + 0.01) == .timedOut
+    if let desktop = screen.desktop { Desktops.give(app.processIdentifier, to: desktop) }
+  }
+  /// On some systems what draws a panel takes the keyboard as soon as it shows, from whoever has it.
+  private func guardsPanels() {
+    let (guests, had) = lock.withLock { (self.guests.values.map(\.run.pid), self.had.compactMap { Run(name: $0)?.pid }) }
+    let front = frontPid()
+    // Nothing stands on the way of the keys of a person who is there.
+    let now = drawers.all(for: guests + had.filter { $0 != front && !guests.contains($0) })
+    for (pid, app) in now { keys.stands(at: pid, drawingFor: app) }
+    for gone in kept.subtracting(now.map(\.pid)) { keys.leaves(gone) }
+    lock.withLock { kept = Set(now.map(\.pid)) }
   }
   func expects(_ run: Run, begunBy parent: String? = nil) {
     guard screen.frame != nil else { return }
@@ -297,16 +332,17 @@ final class Stage: @unchecked Sendable {
       // Opened here, it goes to the same place of the main display.
       puts(one.window, slot(now.size, in: home, beside: []).offsetBy(dx: (now.minX - own.minX) / 4, dy: (now.minY - own.minY) / 4))
     }
-    lock.withLock { if guests.isEmpty { closing = Date(timeIntervalSinceNow: 20) } }
+    lock.withLock { if guests.isEmpty { closing = Date(timeIntervalSinceNow: Self.linger) } }
     keeps()
   }
 
   private func looks() {
+    guardsPanels()
     if let closing = lock.withLock({ guests.isEmpty ? closing : nil }) {
       guard Date() > closing else { return }
       let isHeld = screen.isHeld
       if !isHeld { screen.closes() }
-      lock.withLock { if guests.isEmpty { self.closing = isHeld ? Date(timeIntervalSinceNow: 20) : nil } }
+      lock.withLock { if guests.isEmpty { self.closing = isHeld ? Date(timeIntervalSinceNow: Self.linger) : nil } }
       return
     }
     unwanted()
@@ -328,11 +364,13 @@ final class Stage: @unchecked Sendable {
       }
       if let at = guest.leaves, uptime() > at { returns(guest.run.name, isPersons: false); continue }
       let before = guest.moved.count
-      if guest.isComing, let desktop = screen.desktop {
+      let isAstray = !visible(guest.run.pid).isEmpty
+      if guest.isComing || !guest.isGiven || isAstray, let desktop = screen.desktop {
         Desktops.give(guest.run.pid, to: desktop)
-        insists(&guest, on: desktop)
+        guest.isGiven = !guest.moved.isEmpty
+        if guest.isComing { insists(&guest, on: desktop) }
       }
-      if !visible(guest.run.pid).isEmpty || hasNew(&guest) { moves(&guest, onto: frame) }
+      if isAstray || hasNew(&guest) { moves(&guest, onto: frame) }
       if guest.isComing, guest.parent != nil, !guest.moved.isEmpty {
         guest.isComing = false
         _ = wakes(guest.run, asked(guest.run))
@@ -344,6 +382,7 @@ final class Stage: @unchecked Sendable {
         // It may have been brought here meanwhile: what is known of its windows since then stands.
         guests[guest.run.name]?.moved.merge(guest.moved) { known, _ in known }
         if guest.parent != nil { guests[guest.run.name]?.isComing = guest.isComing }
+        guests[guest.run.name]?.isGiven = guest.isGiven
         guests[guest.run.name]?.frontSince = guest.frontSince
         guests[guest.run.name]?.out = guest.out
         guests[guest.run.name]?.drawing = guest.drawing
@@ -363,7 +402,7 @@ final class Stage: @unchecked Sendable {
     guard guest.parent != nil, guest.moved.isEmpty, let window = visible(guest.run.pid).first else { return guest.out = nil }
     let since = guest.out ?? uptime()
     guest.out = since
-    guard uptime() - since > 0.2, let theirs = screen.desktop(at: window.frame), theirs != desktop else { return }
+    guard uptime() - since > 0.05, let theirs = screen.desktop(at: window.frame), theirs != desktop else { return }
     Desktops.give(guest.run.pid, to: theirs)
     Desktops.give(guest.run.pid, to: desktop)
     guest.out = nil
