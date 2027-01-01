@@ -688,6 +688,7 @@
 
 | [UL-model-adaptation-binding](terms/capabilities-and-composition.md#ul-model-adaptation-binding--模型适配绑定--model-adaptation-binding) | 模型适配绑定 | Model Adaptation Binding | 调用所持有的精确适配版本与配置属性，更新不改变旧绑定 |
 | [UL-model-prefix-cache-policy](terms/capabilities-and-composition.md#ul-model-prefix-cache-policy--模型前缀缓存策略--model-prefix-cache-policy) | 模型前缀缓存策略 | Model Prefix Cache Policy | 绑定内的缓存配置属性，不代表真实缓存命中 |
+| [UL-base-file](terms/record-and-context.md#ul-base-file--底本--base-file) | 底本 | Base File | 交付的文件从哪一份改来，精确到那一版的字节；**不是媒体的原件** |
 | [UL-live-call-opening-view](terms/record-and-context.md#ul-live-call-opening-view--通话开场视图--live-call-opening-view) | 通话开场视图 | Live Call Opening View | 接通一通通话时为 `live` 类型的模型准备的那一份上下文：定义的指令加模型可读的历史，只含文字、不超型号上限，装不下时是一段系统算出的短交接加最近的原话，接通时固定；**不是那个模型自己的上下文** |
 
 返回[统一语言入口](README.md)

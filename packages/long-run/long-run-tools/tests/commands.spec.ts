@@ -234,17 +234,18 @@ describe('show', () => {
   })
 })
 
-it('show lists the words where it is given their numbers, and says to write the asks down where there are none', async () => {
+it('show gives the words in full where it is given their numbers, and says to write the asks down where there are none', async () => {
   const { run, says, longRuns, caller } = world()
-  says('把首页弄快')
+  const long = `把首页弄快\n${'慢的地方都列出来 '.repeat(40)}没叫你动手就先别动手`
+  says(long)
   await longRuns.open(caller, { session: LINE, operation: 'by-person', call: null, asks: [] })
   const text = textOf(await run('show', { asks: ['W1'] }))
-  expect(text).toContain('W1 把首页弄快')
+  expect(text).toContain(`W1: ${long}`)
   expect(text).toContain('What they want is not written down yet.')
   await run('record', { words: 'new', asks: ['首页快'] })
   const mixed = textOf(await run('show', { asks: ['W1', 'R1'] }))
   expect(mixed).toMatch(/^done LongRun show\nR1 /u)
-  expect(mixed).not.toContain('W1')
+  expect(mixed).toContain('Has an outcome, or is not in the book: W1.')
   expect(textOf(await run('show', {}))).not.toContain('not written down yet')
 })
 
