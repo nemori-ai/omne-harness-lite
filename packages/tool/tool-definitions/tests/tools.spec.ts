@@ -581,6 +581,19 @@ describe('Tools complete author', () => {
     },
   )
 
+  it('says of a target that goes on what its tool said of the way it goes', async () => {
+    const answered = async (more: object) => {
+      const answer = { kind: 'pending', reason: 'background', reference, parent, ...more } as const
+      const given = { name: 'Models', command: 'chat', arguments: {} }
+      const tools = capability({ execute: async () => answer })
+      return JSON.parse(textOf(value(await call('execute', given, tools)))) as object
+    }
+    expect(await answered({ note: 'It goes the cheap way.' })).toMatchObject({
+      says: 'It goes the cheap way.',
+    })
+    expect(await answered({})).not.toHaveProperty('says')
+  })
+
   it('keeps association unknown recoverable at the original parent slot', async () => {
     const reply = value(
       await call(

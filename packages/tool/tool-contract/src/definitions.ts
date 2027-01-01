@@ -131,6 +131,7 @@ export type ToolCommandDeclaration = Readonly<{
   conditions?: ToolCallConditions
   readOnly?: boolean
   consequence?: ToolConsequence
+  carries?: boolean
 }>
 export type ToolCallConditions = readonly string[]
 export type ToolConsequence = 'lasting' | 'grave'

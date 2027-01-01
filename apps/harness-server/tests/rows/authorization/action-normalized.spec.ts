@@ -68,6 +68,7 @@ async function both(
   args: Readonly<Record<string, unknown>> = {},
   besides: Readonly<Record<string, unknown>> = {},
   direct = echoCall(world, args),
+  said: string | null = null,
 ) {
   const resolution = createToolActionResolution({
     places: noSandbox,
@@ -94,12 +95,16 @@ async function both(
     permissions: [],
     decision: null,
   }
-  const carried = toolsCall(world, {
-    name: 'ToyEcho',
-    command: 'info',
-    arguments: args,
-    ...besides,
-  })
+  const carried = toolsCall(
+    world,
+    {
+      name: 'ToyEcho',
+      command: 'info',
+      arguments: args,
+      ...besides,
+    },
+    said,
+  )
   const adoption = (name: 'Tools' | 'ToyEcho') => {
     const availability = world.request(name).availability
     if (availability.kind !== 'available') throw new Error(`${name} unavailable`)
@@ -154,8 +159,9 @@ describe('one action judged the same whether called directly or through Tools', 
           { ToyEcho: tier, Tools: 'decision-required' },
           mode,
           { script: 'ls' },
-          { command: 'execute', ...(intent === undefined ? {} : { intent }) },
+          { command: 'execute' },
           JSON.stringify({ command: 'execute', intent, params: { script: 'ls' } }),
+          intent ?? null,
         )
       for (const tier of TIERS)
         for (const mode of MODES) {

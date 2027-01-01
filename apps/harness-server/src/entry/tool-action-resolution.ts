@@ -17,7 +17,7 @@ import {
 } from '@omne-harness/tool-contract'
 import {
   forwardIntentOfCall,
-  forwardReasonOfCall,
+  statedIntentOf,
   type ArgumentsCheck,
 } from '@omne-harness/tool-host-local'
 import {
@@ -314,7 +314,7 @@ async function carriedAction(
   } as const
   const intent = forwardIntentOfCall(carrying)
   if (intent === null) return refused('arguments', 'tools-execute-arguments')
-  const said = forwardReasonOfCall(carrying)
+  const said = statedIntentOf(carrying)
   const resolved = await resolveForwardTarget(ports, input, intent, 'nonresident', said)
   if ('failure' in resolved) {
     const { failure } = resolved

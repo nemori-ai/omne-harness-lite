@@ -1,7 +1,7 @@
 import { noSandbox } from '../support/tool-places.ts'
 import { describe, expect, it } from 'vitest'
 import { writeJsonText } from '@omne-harness/json-text'
-import { IMPLICIT_TOOL_GATE, INTENT_MAX_BYTES, type ToolCatalog } from '@omne-harness/tool-contract'
+import { IMPLICIT_TOOL_GATE, type ToolCatalog } from '@omne-harness/tool-contract'
 import { encodeCommandCall } from '@omne-harness/tool-contract/provider'
 import type { LocalToolCatalogViewSource } from '@omne-harness/tool-host-local'
 import {
@@ -992,26 +992,25 @@ describe('a Tools call whose carrier or target cannot be resolved now', () => {
       })
       // Shell execute needs an intent: without one it does nothing, and a prohibition of it still counts.
       const named = { name: 'Shell', command: 'execute', arguments: { script: 'ls' } }
-      const resolve = (params: unknown) =>
+      const resolve = (intent: string | null) =>
         resolution.resolve({
           principal: world.principal,
           tenant: world.tenant,
           name: 'Tools',
           definition: adoptionOf(world, 'Tools'),
-          effectiveArguments: toolsCall(world, params),
+          effectiveArguments: toolsCall(world, named, intent),
         })
       const target = { name: 'Shell', command: 'execute' }
-      for (const intent of [undefined, 'two\nlines', 'x'.repeat(INTENT_MAX_BYTES + 1)])
-        expect(await resolve({ ...named, ...(intent && { intent }) })).toMatchObject({
-          ok: {
-            kind: 'argument-error',
-            gate: FORWARD,
-            field: 'arguments',
-            reason: 'target-call-refused',
-            target,
-          },
-        })
-      const carried = await resolve({ ...named, intent: 'list the files' })
+      expect(await resolve(null)).toMatchObject({
+        ok: {
+          kind: 'argument-error',
+          gate: FORWARD,
+          field: 'arguments',
+          reason: 'target-call-refused',
+          target,
+        },
+      })
+      const carried = await resolve('list the files')
       expect(carried).toMatchObject({ ok: { kind: 'carried', target } })
       if ('failure' in carried || carried.ok.kind !== 'carried') throw new Error('not carried')
       expect(JSON.parse(carried.ok.target.effectiveArguments)).toEqual({

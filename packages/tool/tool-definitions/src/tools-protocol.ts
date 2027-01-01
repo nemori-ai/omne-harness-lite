@@ -70,14 +70,9 @@ export const toolsCommands = [
   {
     name: 'execute',
     summary:
-      'Invoke one current lawful nonresident target by name, command, and arguments object (pass secret-ref: tokens verbatim as strings; secret-ref: tokens are valid during the current turn only). intent is one line saying why you make the call: a command that can run in the background is refused without it. Resident tools require direct calls. A pending response is not completion.',
+      'Invoke one current lawful nonresident target by name, command, and arguments object (pass secret-ref: tokens verbatim as strings; secret-ref: tokens are valid during the current turn only). Put intent beside command, outside params: one line saying why you make the call. A target command that can run in the background is refused without it. Resident tools require direct calls. A pending response is not completion.',
     schema: object(
-      {
-        name: string,
-        command: nullableString,
-        intent: string,
-        arguments: { type: 'object', default: {} },
-      },
+      { name: string, command: nullableString, arguments: { type: 'object', default: {} } },
       ['name'],
     ),
   },
