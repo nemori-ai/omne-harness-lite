@@ -1,6 +1,9 @@
 // @module-tag slow
 // A command that can run in the background, called through Tools: each one the release has, and what becomes of it.
-import { describe, expect, it } from 'vitest'
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import { loadProductionRelease } from '../../../src/entry/tool-release.ts'
 import {
   historyOf,
@@ -13,8 +16,7 @@ import {
   type ReleaseTree,
   type ReleaseTreeOptions,
 } from '../../support/release-tree.ts'
-import { testAgents } from '../../support/test-agents.ts'
-import { lastResult, outcomeCame, toldOutcomes, toolsCall } from '../../support/tools-flow.ts'
+import { lastResult, outcomeCame, toolsCall } from '../../support/tools-flow.ts'
 import { releaseCatalog } from '../authorization/release-catalog.ts'
 import {
   answerCard,
@@ -22,9 +24,11 @@ import {
   pendingCard,
   setShell,
 } from '../authorization/release-flow-support.ts'
+import { reminders } from '../goal/journey.ts'
+import { reaching } from './reaching.ts'
 
 const LIMIT = { timeout: 300_000 }
-type Target = Readonly<{ name: string; command: string }>
+type Target = Readonly<{ name: string; command: string; conditions: boolean }>
 
 /** Read from the release itself, so a command it gains is called here without being named. */
 async function backgroundCommands(): Promise<readonly Target[]> {
@@ -42,26 +46,18 @@ async function backgroundCommands(): Promise<readonly Target[]> {
       }
       return definition.commands
         .filter(command => command.background !== undefined)
-        .map(command => ({ name, command: command.name }))
+        .map(command => ({
+          name,
+          command: command.name,
+          conditions: command.conditions !== undefined,
+        }))
     }),
   )
   return found.flat()
 }
 
-/** An agent with Tools in its list that reaches each of these tools only through it. */
-const reaching = (names: readonly string[]) =>
-  testAgents({
-    reaching: {
-      inherit: { from: 'tenant', categories: ['tool'], resident: false },
-      references: [
-        { category: 'tool', name: 'Tools', resident: true },
-        ...[...new Set(names)].map(name => ({ category: 'tool', name })),
-      ],
-    },
-  })
-
 it(
-  'each command of the release that can run in the background is taken when it is called through Tools',
+  'each command of the release that can run in the background is taken when it is called through Tools, unless this session may not use it at all',
   LIMIT,
   async () => {
     const commands = await backgroundCommands()
@@ -84,7 +80,13 @@ it(
         const { command } = JSON.parse(facts.get(call)?.arguments ?? '{}') as { command?: string }
         return tool === 'Tools' ? [] : [`${tool} ${String(command)}`]
       })
-      expect(taken.sort()).toEqual(commands.map(one => `${one.name} ${one.command}`).sort())
+      const closed = commands.filter(({ command, conditions }) => {
+        const says = `the command "${command}" is not available here`
+        return conditions && answers.some(answer => answer.includes(says))
+      })
+      const open = commands.filter(one => !closed.includes(one))
+      expect(closed.map(({ name }) => name)).toEqual(['LongRun', 'LongRun'])
+      expect(taken.sort()).toEqual(open.map(one => `${one.name} ${one.command}`).sort())
     })
     expect(exitCode).toBe(0)
   },
@@ -96,7 +98,8 @@ const shell = (args: Readonly<Record<string, unknown>>, why: object = { intent: 
   tool: 'Tools',
   arguments: JSON.stringify({
     command: 'execute',
-    params: { name: 'Shell', command: 'execute', ...why, arguments: { outside: 'host', ...args } },
+    ...why,
+    params: { name: 'Shell', command: 'execute', arguments: { outside: 'host', ...args } },
   }),
 })
 type Scripted = ReturnType<typeof shell>
@@ -107,7 +110,7 @@ const calling = (call: Scripted, more: Partial<ReleaseTreeOptions> = {}) => ({
     asked.mentions('begin') && !asked.mentions(call.id) ? [call] : [],
   ),
   permission: 'bypass-permissions',
-  addedRows: [reaching(['Shell', 'DynamicWorkflow'])],
+  addedRows: [reaching(['Shell', 'DynamicWorkflow', 'Code'])],
   extraHistoryKinds: ['message.system_reminder'],
   ...more,
 })
@@ -160,7 +163,7 @@ describe('Shell execute through Tools is let run as a direct call of it is', () 
       async tree => {
         const session = await begin(tree)
         expect(await lastResult(tree, session, 1)).toContain(
-          'Tools execute did not run: one thing to correct. intent: Shell execute needs it: one line saying why you make this call, in params beside name and command.',
+          'Tools execute did not run: one thing to correct. intent: Shell execute needs it: one line saying why you make this call, beside command and outside params.',
         )
         expect(await tree.cards({ sessionRef: session })).toEqual([])
       },
@@ -184,22 +187,88 @@ describe('Shell execute through Tools is let run as a direct call of it is', () 
   })
 })
 
+/** Words for a script that wait for the test, not for a clock. */
+function gate() {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'late-')))
+  const file = join(root, 'open')
+  const open = () => writeFileSync(file, '')
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+  return {
+    open,
+    before: (script: string) => `until [ -e '${file}' ]; do sleep 0.1; done; ${script}`,
+  }
+}
+const toldTexts = async (tree: ReleaseTree, session: string) =>
+  reminders(await historyOf(tree, session)).filter(text =>
+    /^The .+ call you made through Tools has ended\./u.test(text),
+  )
+/** The session is at rest and was told of the outcome once, whichever turn it came in. */
+async function toldOnce(tree: ReleaseTree, session: string, words: string) {
+  await outcomeCame(tree, session, words)
+  const told = await toldTexts(tree, session)
+  expect(told).toHaveLength(1)
+  expect(told[0]).toContain(words)
+}
+
 describe('what becomes of it when Tools waits no more', () => {
-  it.each([
-    ['as it is', {}],
-    ['asked to run in the background', { run_in_background: true }],
-  ])('a slow command, %s, goes on and its outcome comes back once', LIMIT, async (_, more) => {
-    const slow = shell({ script: 'sleep 6; echo late-done', ...more })
-    const exitCode = await onReleaseTree(calling(slow), async tree => {
+  it(
+    'its outcome opens another turn when it comes after the turn has ended, once',
+    LIMIT,
+    async () => {
+      const late = gate()
+      const slow = shell({ script: late.before('echo late-done') })
+      const exitCode = await onReleaseTree(calling(slow), async tree => {
+        const session = await begin(tree)
+        expect(await lastResult(tree, session, 1)).toContain('"state":"pending"')
+        late.open()
+        await endedRuns(tree, session, 2)
+        await toldOnce(tree, session, 'late-done')
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it('its outcome joins the turn that still goes on when it comes, once', LIMIT, async () => {
+    const late = gate()
+    const held = gate()
+    const slow = shell({ script: late.before('echo late-done') })
+    // A program is waited for, so the turn does not end before this one does.
+    const code = `await Shell.execute({ script: ${JSON.stringify(held.before('echo held'))}, outside: 'host' })`
+    const program = { name: 'Code', command: 'execute', arguments: { code } }
+    const calls = [slow, toolsCall('call-hold-the-turn', 'execute', program)]
+    const script = toolCallsByRequest(asked =>
+      asked.mentions('begin') ? calls.filter(({ id }) => !asked.mentions(id)).slice(0, 1) : [],
+    )
+    const exitCode = await onReleaseTree(calling(slow, { script }), async tree => {
       const session = await begin(tree)
-      expect(await lastResult(tree, session, 1)).toContain('"state":"pending"')
-      await outcomeCame(tree, session, 'late-done')
-      const told = await toldOutcomes(tree, session, 2)
-      expect(told).toHaveLength(1)
-      expect(told[0]).toContain('The Shell execute call you made through Tools has ended.')
+      const shells = () => toolLedger(tree.storageRoot).filter(row => row.tool === 'Shell')
+      await pollUntil('both commands to run', shells, rows => rows.length === 2)
+      late.open()
+      await pollUntil('the outcome to be handed on', shells, rows => rows.some(row => row.released))
+      held.open()
+      await endedRuns(tree, session, 1)
+      await toldOnce(tree, session, 'late-done')
     })
     expect(exitCode).toBe(0)
   })
+
+  it(
+    'one asked to run in the background is there at once, as a direct call is',
+    LIMIT,
+    async () => {
+      const late = gate()
+      const slow = shell({ script: late.before('echo late-done'), run_in_background: true })
+      // Far longer than the test may take: only an answer that did not wait comes in time.
+      const options = calling(slow, { toolsAttemptMs: 600_000 })
+      const exitCode = await onReleaseTree(options, async tree => {
+        const session = await begin(tree)
+        expect(await lastResult(tree, session, 1)).toContain('"reason":"background"')
+        late.open()
+        await toldOnce(tree, session, 'late-done')
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
 
   it('a turn stopped while Tools waits stops the command', LIMIT, async () => {
     const options = calling(shell({ script: 'sleep 90' }), { toolsAttemptMs: 120_000 })
@@ -253,7 +322,7 @@ describe('what becomes of it when Tools waits no more', () => {
         const stop = await tree.cli(['calls', 'stop', '--session', session, '--call', id!])
         expect(stop.status, stop.stderr).toBe(0)
         await stopped(tree)
-        expect(await toldOutcomes(tree, session, 1)).toHaveLength(1)
+        await toldOnce(tree, session, 'Shell execute')
       })
       expect(exitCode).toBe(0)
     },
@@ -299,8 +368,7 @@ it(
     const exitCode = await onReleaseTree(calling(call), async tree => {
       const session = await begin(tree)
       expect(await lastResult(tree, session, 1)).toContain('"reason":"background"')
-      await outcomeCame(tree, session, 'heard: the sums')
-      expect(await toldOutcomes(tree, session, 2)).toHaveLength(1)
+      await toldOnce(tree, session, 'heard: the sums')
     })
     expect(exitCode).toBe(0)
   },
