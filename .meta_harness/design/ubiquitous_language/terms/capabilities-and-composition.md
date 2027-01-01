@@ -349,7 +349,7 @@
 > selects it, each agent execution that starts afterwards pins the version current at its start.
 
 - **形态**：变体（父：[资产](#ul-asset--资产--asset)）
-- **出处**：[产品页 可替换的环](../../product/agent-progression/design.md#可替换的环)（rev 20）；负责人 2026-11-26、2026-11-28、2026-12-02
+- **出处**：[产品页 可替换的环](../../product/agent-progression/design.md#可替换的环)（rev 21）；负责人 2026-11-26、2026-11-28、2026-12-02
 - **⚠️ 别混 ①**：**它不是 [Agent 定义](#ul-agent-definition--agent-定义--agent-definition)**——
   Agent 定义说这个 agent 是谁、能用什么；环定义说一次执行怎样往前推。同一个 Agent 定义可以跑在不同的环上，
   同一个环可以被几份 Agent 定义用；Agent 定义写缺省的环与许用的范围
@@ -606,6 +606,7 @@
 - **别混 ①**：Plugin 是定义，是数据；它装上之后由一个 Cordis fiber 承载，那是它的活体。指运行时的代码装载单元本身时仍**写全 `Cordis plugin`**
 - **别混 ②**：Plugin 组合出来的**还是资产**，可以继续被组合；[Agent Definition](#ul-agent-definition--agent-定义--agent-definition) 组合出来的是**一个能跑的 agent**
 - **别混 ③**：把 Skill、Agent、Hook 打包在一起的那种 plugin 是它的一种：成员都落在这几类资产的拓展点上
+- **别混 ④**：它与[工作区](scope-and-resolution.md#ul-workspace--工作区--workspace)正交，互不认识：工作区是一处来源，Plugin 是租户持有的一份组合，工作区带不来它。工作区里带得来的 Claude Code、Codex 的 plugin 是那两家的东西，在这里是兼容来源，说它们时写全名
 - **能组合**：Skill、Tool、Slash Command、MCP、Connector、[拓展件](#ul-loop-extension--拓展件--loop-extension)，以及 Rules 这类声明性成员；界面的令牌、样式、画法与布局；对客户端开放的协议
 
 ### UL-skin · 皮肤 · Skin
@@ -690,21 +691,22 @@
 - **出处**：[PF-004 §4 能力自动继承](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#能力自动继承)（rev 20）
 - **别混**：不是执行权限，也不是父子会话间的历史继承；声明没有独立身份。
 - **注意 ①**：同名不同类别仍是不同能力；MCP 按接入点资产选择，其动作不因此成为独立资产。
-- **注意 ②**：可以继承官方层，或租户层连同它的组织；别的层与排除项的规则保留为目标，见 [Agent 定义与工作推进：额外能力的选择](../../product/agent-progression/design.md#额外能力的选择)（rev 20）
+- **注意 ②**：可以继承官方层，或租户层连同它的组织；别的层与排除项的规则保留为目标，见 [Agent 定义与工作推进：额外能力的选择](../../product/agent-progression/design.md#额外能力的选择)（rev 21）
 
 ### UL-agent-type · agent 类型 · Agent Type
 
 > **中**：一份 [Agent 定义](#ul-agent-definition--agent-定义--agent-definition)写明人能不能直接用它新建[会话](agent-runtime-loop.md#ul-session--会话--session)的一项属性，只有两个取值：
 > **`master`**，人新建会话可以选它；**`non-master`**，只由系统为派发、日程、查验这些工作开会话，没写就是它。
-> 它由定义自己写，不由谁提供推出：官方、组织、租户与 Plugin 都可以提供 master。
+> 它由定义自己写：官方、组织、租户与 Plugin 都可以提供 master；工作区带不来 master，它自带的定义只能是 `non-master`。
 >
 > **EN**: A property of an agent definition that says whether a person can open a session with it directly.
 > It has two values: **`master`**, which a person can choose for a new session, and **`non-master`**, which
-> only the system uses, for work such as dispatches, schedules and examinations, and is the value when nothing is written. The definition itself writes it. Who
-> provides the definition does not decide it.
+> only the system uses, for work such as dispatches, schedules and examinations, and is the value when nothing is written. The definition itself writes it.
+> The deployment, an organization, a tenant and a plugin can each provide a master. A workspace cannot: a
+> definition that it carries is only ever `non-master`.
 
 - **形态**：属性
-- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 20）
+- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 21）
 - **⚠️ 别混**：**`non-master` 不是[子 agent](interaction-and-dispatch.md#ul-subagent--子-agent--subagent)。**后者说的是它在派发关系里的角色。一份 master 也可以被派发，这时它是子 agent（[C-14](../conflicts.md)）
 - **派发准入**：spawn 与 delegate 可选 master 或 non-master，仍产生子会话；handoff 选 master 并产生独立主会话
 - **注意**：它不决定这个 agent 能做什么，[动作空间](#ul-action-space--动作空间--action-space)只由构成与授权决定
@@ -712,13 +714,13 @@
 ### UL-master-category · master 类目 · Master Category
 
 > **中**：**已弃用：现行规则里没有这项属性。**它原指一份 master 定义主要用来干什么，五类，只由出厂增补。
-> 现在一份定义适合做什么由它给模型看的那句说明回答，谁都可以提供 master。
+> 现在一份定义适合做什么由它给模型看的那句说明回答，谁能提供 master 见 [agent 类型](#ul-agent-type--agent-类型--agent-type)。
 >
 > **EN**: **Retired: no current rule has this property.** It meant what a master definition was mainly for,
 > in five kinds that only the product could add. The summary of a definition now says what it is fit for.
 
 - **形态**：属性
-- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 20）
+- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 21）
 - **弃用**：~~master 类目~~。现在看 [agent 类型](#ul-agent-type--agent-类型--agent-type)与定义的说明
 
 ## 一份资产的版本
@@ -865,7 +867,7 @@
 > The format rules inside the package belong to the skill kind.
 
 - **形态**：属性
-- **出处**：[Skill 产品页 J-SK01](../../product/skills/design.md#j-sk01-将合法方法来源交给消费者) · [J-SK03](../../product/skills/design.md#j-sk03-按需读取正文或指定资源)（rev 13） · [工作区产品页 J-WS04](../../product/workspaces/design.md#j-ws04-从共享与实例本地来源取得可解释的材料)（rev 12）
+- **出处**：[Skill 产品页 J-SK01](../../product/skills/design.md#j-sk01-将合法方法来源交给消费者) · [J-SK03](../../product/skills/design.md#j-sk03-按需读取正文或指定资源)（rev 13） · [工作区产品页 J-WS04](../../product/workspaces/design.md#j-ws04-从共享与实例本地来源取得可解释的材料)（rev 13）
 - **别混 ①**：**不是技能的身份**。身份是[能力标识](scope-and-resolution.md#ul-capability-identifier--能力标识--capability-identifier)（类别 ＋ name）。同一个身份下，不同层、不同版本的内容可以是不同的 Skill 包
 - **别混 ②**：**不是[资产版本](#ul-asset-version--资产版本--asset-version)**。资产版本说的是哪一次发布定下的内容；Skill 包说的是技能内容的形式
 - **别混 ③**：**不是[插件](#ul-plugin--插件--plugin)，也不是代码仓库里的成员包**（例如 `packages/skills` 下的成员）。插件打包分发若干资产；一个 Skill 包只是一个技能的内容

@@ -1,6 +1,6 @@
 # 工作区产品设计
 
-状态：产品设计草案，revision 11。尚无整体接受证据。设计落位不授予实现支持或技术采用。技术承接从[领域入口](../../../../docs/domains/workspaces/README.md)与[包组规格](../../../../packages/workspace/SPEC.md#总体架构)展开。
+状态：产品设计草案，revision 13。尚无整体接受证据。设计落位不授予实现支持或技术采用。技术承接从[领域入口](../../../../docs/domains/workspaces/README.md)与[包组规格](../../../../packages/workspace/SPEC.md#总体架构)展开。
 
 ## 产品需求描述
 
@@ -58,7 +58,9 @@ Git 类型复用 commit、diff、branch、worktree、merge、fetch 与 push。ag
 
 共用物理实例时，local 可能被多个会话读取，其名称不保证租户间私密。租户私有材料仍须走租户来源与授权边界。
 
-两根各自用 `workspace.json` 表达扩展发现、允许的设置、禁用与兼容配置，不另设同事实的 `settings.json`，也不设置仓库授权用的 `permissions.json`。原生资产在约定位置按类别格式自动发现，无需逐件登记，也无需创建空目录。类别位置为 `skills/`、`tools/`、`mcps/`、`connectors/`、`loop-extensions/`、`commands/`、`plugins/`、`agents/`；包内格式和运行规则由对应类别拥有。Skill 的 SKILL.md 与可选 `.omne/skill.json` 不把技能内部命名空间变成另一工作区；脚本存在不授予执行权，顶层 rules 目录也不自动注入全部文本。
+两根各自用 `workspace.json` 表达扩展发现、允许的设置、禁用与兼容配置，不另设同事实的 `settings.json`，也不设置仓库授权用的 `permissions.json`。原生资产在约定位置按类别格式自动发现，无需逐件登记，也无需创建空目录。类别位置为 `skills/`、`tools/`、`mcps/`、`connectors/`、`loop-extensions/`、`commands/`、`agents/`；包内格式和运行规则由对应类别拥有。`agents/` 下的定义只能当子 agent，见[定义与协作身份](../agent-progression/design.md#定义与协作身份)。Skill 的 SKILL.md 与可选 `.omne/skill.json` 不把技能内部命名空间变成另一工作区；脚本存在不授予执行权，顶层 rules 目录也不自动注入全部文本。
+
+工作区与 [Plugin](../../ubiquitous_language/terms/capabilities-and-composition.md#ul-plugin--插件--plugin) 都能带来资产，两者正交，互不认识。工作区是一处来源，里面有什么由放文件的人定；Plugin 是一份组合，由租户持有与启用。所以工作区带不来 Plugin，也带不来皮肤，放在它的目录里不会被读取。Claude Code 与 Codex 的 plugin 只是同名，它们是兼容来源，规则见[复用同工作区的第三方资产](#j-ws05-明确复用同工作区的第三方资产)。
 
 默认发现限定实例根的约定位置。额外嵌套范围须由根配置明确登记相对路径，可使用受支持通配符；不任意递归扫描。软链接及需要穿过软链接的路径始终排除，显式登记也不能绕过。来源缺失是空来源，配置缺失仍发现默认范围；已存在配置解析或格式错误阻止此次装配，标明文件与原因，不忽略 local 或退回共享值。
 

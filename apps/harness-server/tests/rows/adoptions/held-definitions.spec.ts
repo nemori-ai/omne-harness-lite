@@ -346,6 +346,44 @@ describe('the definition a tenant holds, read as an entry of the table', () => {
     ).toBe('sha256:w2')
   })
 
+  const MASTER = { ...REVIEWER, type: 'master' }
+  const carried = (key: string, body: object): Held => ({
+    layer: 'workspace',
+    name: 'reviewer',
+    asset: `workspace/${key}/AgentDefinition/reviewer`,
+    version: `sha256:${key}`,
+    body,
+  })
+  const digestNamed = async (held: readonly Held[]) =>
+    entryOf(
+      await worldOf({ held: { alpha: held } }).reading.named({ tenant: alpha, turn }, 'reviewer'),
+    ).entry.candidate.digest
+
+  it('keeps a master the tenant holds, whatever the workspace of a turn carries under its name', async () => {
+    const held = { ...TENANT_HELD, body: MASTER }
+    for (const body of [REVIEWER, MASTER])
+      expect(await digestNamed([held, carried('shared', body)])).toBe('sha256:v1')
+  })
+
+  it('uses no master a workspace carries, and says what to do about it', async () => {
+    const { reading } = worldOf({ held: { alpha: [carried('shared', MASTER)] } })
+    const lookup = await reading.named({ tenant: alpha, turn }, 'reviewer')
+    expect(lookup).toMatchObject({ kind: 'absent', held: true })
+    expect(JSON.stringify(lookup)).toContain('a workspace carries no master')
+  })
+
+  it('a master a workspace carries hides neither the holding of the tenant nor the next workspace', async () => {
+    expect(await digestNamed([TENANT_HELD, carried('shared', MASTER)])).toBe('sha256:v1')
+    expect(await digestNamed([carried('first', MASTER), carried('second', REVIEWER)])).toBe(
+      'sha256:second',
+    )
+  })
+
+  it('lets a workspace carry a definition under the name of a master the tenant switched off', async () => {
+    const off = { ...TENANT_HELD, body: MASTER, disabled: true }
+    expect(await digestNamed([off, carried('shared', REVIEWER)])).toBe('sha256:shared')
+  })
+
   it('keeps where a definition lies inside another package in its candidate, and reads it back from there', async () => {
     const carried: Held = { ...TENANT_HELD, asset: 'asset-plugin', within: 'agents/reviewer' }
     const { reading } = worldOf({ held: { alpha: [carried] } })

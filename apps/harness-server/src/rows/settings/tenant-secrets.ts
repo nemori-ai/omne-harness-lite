@@ -10,7 +10,11 @@ import {
 } from '@omne-harness/settings'
 
 /** An asset a tenant holds, with the settings definition governance installed for it. */
-export type DeclaredAsset = Readonly<{ ref: SettingsHoldingRef; definition: SettingDefinitions }>
+export type DeclaredAsset = Readonly<{
+  ref: SettingsHoldingRef
+  definition: SettingDefinitions
+  holdingRef: string
+}>
 
 type Release = Readonly<{
   snapshot(): SettingsRegistrySnapshot

@@ -226,6 +226,7 @@ async function readPackage(
 function layoutOf(categories: CategoryView, namespace: string, fault: Fault): PackageLayout {
   return {
     namespace,
+    heldOnly: true,
     limits: PLUGIN_PACKAGE_LIMITS,
     nameAt: `${MANIFEST_FILE}#/name`,
     async inspect(pkg) {

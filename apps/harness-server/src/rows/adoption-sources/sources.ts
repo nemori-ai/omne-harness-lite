@@ -11,6 +11,7 @@ import { drbKey, type DrbService } from '@omne-harness/drb-cordis-contract/cordi
 import {
   canonicalText,
   contentDigest,
+  isMaster,
   modesAdoptionOf,
   type DefinitionMappingEntry,
   type DefinitionMappings,
@@ -452,7 +453,7 @@ async function namedEntry<P>(
   if (brought?.kind === 'found') return { entry: brought.entry, turn: null }
   const given = access as SessionAccess<unknown>
   let turn: Turn | null = null
-  if (key !== null) {
+  if (key !== null && work.relation?.kind === 'child') {
     const failed = await adoptWorkspace(runSources, given, work, key)
     if (failed !== null) runSources.report(failed)
     turn = { access: given, key, selected: selectedNow(work) }
@@ -461,7 +462,7 @@ async function namedEntry<P>(
   const read = await mappings.named(asker, name)
   if (read.kind === 'unavailable') return untold(mappings, asker, work, unread(read.diagnostic))
   if (read.kind === 'absent') return succeed(await notAdopted(mappings, asker, pinned, read))
-  return { entry: read.entry, turn }
+  return { entry: read.entry, turn: isMaster(read) ? null : turn }
 }
 
 async function forkedStart(
