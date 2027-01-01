@@ -2,7 +2,6 @@ import type { CardFace, Press } from './card.ts'
 import type { Heard, Place, Speaker } from './heard.ts'
 import type { FindAnswer, SendAnswer } from './sending.ts'
 
-/** What one platform can do. What it cannot is said here, and never pretended. */
 export type ImAbout = Readonly<{
   hearsUnaddressed: boolean
   topics: boolean
@@ -69,7 +68,7 @@ export type HistoryInput = AccountAccess &
 export type HistoryAnswer =
   | Readonly<{ kind: 'read'; messages: readonly Shown[]; more: string | null }>
   | Readonly<{ kind: 'unavailable'; reason: string }>
-/** By words of a name; who is in a group; or whom, or which group, an id means: nobody and none where it means nothing. */
+/** By words of a name; who is in a group; or whom, or which group, an id means, and nobody where it means nothing. */
 export type PeopleFind =
   | Readonly<{ name: string }>
   | Readonly<{ group: string }>
@@ -81,15 +80,19 @@ export type PeopleAnswer =
   | Readonly<{ kind: 'read'; people: readonly Person[]; groups: readonly Group[] }>
   | Readonly<{ kind: 'unavailable'; reason: string }>
 
-/** What one platform is reached by. It never tries a message again by itself, and it holds nothing once it is closed. */
+/** What was said since the cursor, the oldest first, and the cursor to give next time. Null the first time: from now on. */
+export type PullInput = AccountAccess & Readonly<{ cursor: string | null }>
+export type Pulled = Readonly<{ heard: readonly Heard[]; cursor: string }>
+
+/** What one platform is reached by. It never tries a message again by itself, and it holds nothing once it is closed. Exactly one of `connect` and `pull` is there. */
 export type ImProvider = Readonly<{
   about: ImAbout
   form: AccountForm
   check(on: AccountAccess): Promise<Checked>
-  connect(on: LinkInput): Promise<ImLink>
+  connect?(on: LinkInput): Promise<ImLink>
+  pull?(from: PullInput): Promise<Pulled>
   send(input: SendInput): Promise<SendAnswer>
   find(input: FindInput): Promise<FindAnswer>
-  /** Both are there where `about.buttons` is true. A card that is changed while it is pressed stays changed. */
   card?(input: CardInput): Promise<SendAnswer>
   recard?(input: RecardInput): Promise<void>
   history?(input: HistoryInput): Promise<HistoryAnswer>

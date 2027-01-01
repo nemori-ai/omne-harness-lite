@@ -9,9 +9,6 @@ import {
   IconButton,
   InlineConfirm,
   InlineNotice,
-  RetryIcon,
-  SettingRow,
-  Switch,
 } from '@omne-harness/ui-kit'
 import { useCallback, useEffect, useState, useSyncExternalStore, type JSX } from 'react'
 import type { Briefs, ImDriver, ImState, NotWritten } from '../model/im-driver.ts'
@@ -22,10 +19,19 @@ import type {
   WorkspaceChoice,
   Workspaces,
 } from '../model/lent.ts'
-import { letsReply, replyingAt } from '../model/replying.ts'
-import { briefPlaceOf, briefTerms, notWrittenText, replyingText } from '../model/words.ts'
+import { standingOf } from '../model/looks.ts'
+import {
+  briefPlaceOf,
+  briefTerms,
+  lookingText,
+  notWrittenText,
+  replyingText,
+  standingText,
+} from '../model/words.ts'
 import { imBrief } from '../parts.ts'
 import { BriefForm, type PickedFrom } from './brief-form.tsx'
+import { ByItself } from './by-itself.tsx'
+import type { Services } from './look-form.tsx'
 
 export type Lent = Readonly<{
   tenant: string
@@ -67,53 +73,21 @@ function useTools({ tenant, permissions: lent }: Lent) {
   return { tools: opened, held: useSyncExternalStore(subscribe, getSnapshot) }
 }
 
-/** The switch writes the permission the settings show, and keeps nothing here. */
-function ByItself({
-  target,
-  tools,
-  held,
-}: Readonly<{ target: string; tools: ToolsOpened | null; held: HeldTools }>): JSX.Element {
-  const [isTouched, setTouched] = useState(false)
-  const replying = replyingAt(held, target)
-  const write = replying?.write
-  const isUnsure = write?.kind === 'unknown'
-  return (
-    <SettingRow
-      label="自己回"
-      labelId={`${target}-replying`}
-      hint={replyingText(replying)}
-      notice={
-        !isTouched || write === undefined || !('notice' in write) ? undefined : (
-          <InlineNotice tone={isUnsure ? 'unknown' : 'caution'}>{write.notice.text}</InlineNotice>
-        )
-      }
-    >
-      {replying === null || tools === null ? null : (
-        <>
-          {isTouched && isUnsure ? (
-            <IconButton label="再看一眼" onClick={() => tools.confirm(replying.key)}>
-              <RetryIcon aria-hidden="true" />
-            </IconButton>
-          ) : null}
-          <Switch
-            aria-labelledby={`${target}-replying`}
-            checked={replying.isOn}
-            disabled={replying.isBarred || write?.kind === 'submitting'}
-            onCheckedChange={isOn => {
-              setTouched(true)
-              letsReply(tools, replying, target, isOn)
-            }}
-          />
-        </>
-      )}
-    </SettingRow>
-  )
+/** What the person linked besides, read where something of it is shown: a service that changed since is told of. */
+function useServices(driver: ImDriver, isShown: boolean): Services {
+  const [list, setList] = useState<Services['list']>(null)
+  const look = useCallback(() => void driver.readServices().then(setList), [driver])
+  useEffect(() => {
+    if (isShown) look()
+  }, [isShown, look])
+  return { list, look }
 }
 
 type Reached = Readonly<{
   driver: ImDriver
   briefs: Briefs
   workspaces: PickedFrom
+  services: Services
   tools: ToolsOpened | null
   held: HeldTools
 }>
@@ -123,6 +97,7 @@ function Brief({
   driver,
   briefs,
   workspaces,
+  services,
   tools,
   held,
 }: Reached & Readonly<{ brief: ImBriefView }>): JSX.Element {
@@ -172,6 +147,7 @@ function Brief({
           account={brief.account}
           most={briefs.most}
           workspaces={workspaces}
+          services={services}
           onDone={() => setEditing(false)}
         />
       ) : (
@@ -179,7 +155,25 @@ function Brief({
           <p className="im-words">{brief.says}</p>
         </Disclosure>
       )}
-      <ByItself target={brief.target} tools={tools} held={held} />
+      <ByItself
+        label="自己回"
+        item="reply"
+        target={brief.target}
+        tools={tools}
+        held={held}
+        says={replyingText}
+      />
+      {(brief.looks ?? []).map(look => (
+        <ByItself
+          key={look.target}
+          label={`自己查「${look.name}」`}
+          item="check"
+          target={look.target}
+          tools={tools}
+          held={held}
+          says={now => standingText(standingOf(look, services.list)) ?? lookingText(now)}
+        />
+      ))}
     </li>
   )
 }
@@ -195,7 +189,11 @@ export type BriefListProps = Readonly<{
 export function BriefList({ driver, state, briefs, lent }: BriefListProps): JSX.Element {
   const [isWriting, setWriting] = useState(false)
   const workspaces = useWorkspaces(lent)
-  const reached = { driver, briefs, workspaces, ...useTools(lent) }
+  const services = useServices(
+    driver,
+    briefs.list.some(({ looks = [] }) => looks.length > 0),
+  )
+  const reached = { driver, briefs, workspaces, services, ...useTools(lent) }
   const account = state.accounts.find(each => each.state === 'linked') ?? state.accounts[0]
   return (
     <>
@@ -218,6 +216,7 @@ export function BriefList({ driver, state, briefs, lent }: BriefListProps): JSX.
           account={account.account}
           most={briefs.most}
           workspaces={workspaces}
+          services={services}
           onDone={() => setWriting(false)}
         />
       ) : (

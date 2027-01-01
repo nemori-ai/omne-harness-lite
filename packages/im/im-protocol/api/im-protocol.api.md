@@ -10,8 +10,10 @@
 - `ImBriefView` · `im-protocol.d.ts`
 - `ImExchangeView` · `im-protocol.d.ts`
 - `ImFoundView` · `im-protocol.d.ts`
+- `ImLookView` · `im-protocol.d.ts`
 - `ImMessageView` · `im-protocol.d.ts`
 - `ImPlatformView` · `im-protocol.d.ts`
+- `ImServiceView` · `im-protocol.d.ts`
 - `imProtocol` · `im-protocol.d.ts`
 
 ## 声明文件 `im-protocol.d.ts`
@@ -327,6 +329,177 @@ declare const message: {
         };
     };
 };
+declare const look: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly name: {
+            readonly rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly tool: {
+            readonly rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly action: {
+            readonly rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly seen: {
+            readonly rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly fixed: {
+            readonly rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly field: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly value: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        readonly asks: {
+            readonly rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'text';
+                };
+            };
+        };
+        readonly target: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+    };
+};
+declare const service: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly tool: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly name: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly reach: {
+            rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "ready",
+                    "away"
+                ];
+            };
+        };
+        readonly actions: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly action: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly says: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly takes: {
+                            rule: {
+                                readonly kind: 'array';
+                                readonly item: {
+                                    readonly kind: 'object';
+                                    readonly fields: {
+                                        readonly field: {
+                                            rule: {
+                                                readonly kind: 'text';
+                                            };
+                                        };
+                                        readonly says: {
+                                            rule: {
+                                                readonly kind: 'string';
+                                            };
+                                        };
+                                        readonly type: {
+                                            rule: {
+                                                readonly kind: 'literal';
+                                                readonly values: readonly [
+                                                    "text",
+                                                    "number",
+                                                    "flag",
+                                                    "other"
+                                                ];
+                                            };
+                                        };
+                                        readonly needed: {
+                                            rule: {
+                                                readonly kind: 'boolean';
+                                            };
+                                        };
+                                    };
+                                };
+                            };
+                        };
+                        readonly gives: {
+                            rule: {
+                                readonly kind: 'one-of';
+                                readonly rules: readonly [
+                                    {
+                                        readonly kind: 'array';
+                                        readonly item: {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly field: {
+                                                    rule: {
+                                                        readonly kind: 'text';
+                                                    };
+                                                };
+                                                readonly says: {
+                                                    rule: {
+                                                        readonly kind: 'string';
+                                                    };
+                                                };
+                                            };
+                                        };
+                                    },
+                                    {
+                                        readonly kind: 'null';
+                                    }
+                                ];
+                            };
+                        };
+                        readonly seen: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+};
 declare const brief: {
     readonly kind: 'object';
     readonly fields: {
@@ -399,6 +572,71 @@ declare const brief: {
             rule: {
                 readonly kind: 'text';
             };
+        };
+        readonly looks: {
+            readonly rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly name: {
+                            readonly rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly tool: {
+                            readonly rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly action: {
+                            readonly rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly seen: {
+                            readonly rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly fixed: {
+                            readonly rule: {
+                                readonly kind: 'array';
+                                readonly item: {
+                                    readonly kind: 'object';
+                                    readonly fields: {
+                                        readonly field: {
+                                            rule: {
+                                                readonly kind: 'text';
+                                            };
+                                        };
+                                        readonly value: {
+                                            rule: {
+                                                readonly kind: 'string';
+                                            };
+                                        };
+                                    };
+                                };
+                            };
+                        };
+                        readonly asks: {
+                            readonly rule: {
+                                readonly kind: 'array';
+                                readonly item: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                        };
+                        readonly target: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                    };
+                };
+            };
+            readonly optional: true;
+            readonly since: 4;
         };
     };
 };
@@ -639,6 +877,18 @@ export declare const imProtocol: {
                         readonly id: string;
                         readonly instance: string | null;
                         readonly kind: "group" | "private";
+                        readonly looks?: readonly {
+                            readonly action: string;
+                            readonly asks: readonly string[];
+                            readonly fixed: readonly {
+                                readonly field: string;
+                                readonly value: string;
+                            }[];
+                            readonly name: string;
+                            readonly seen: string;
+                            readonly target: string;
+                            readonly tool: string;
+                        }[];
                         readonly name: string;
                         readonly says: string;
                         readonly target: string;
@@ -669,6 +919,18 @@ export declare const imProtocol: {
                         readonly id: string;
                         readonly instance: string | null;
                         readonly kind: "group" | "private";
+                        readonly looks?: readonly {
+                            readonly action: string;
+                            readonly asks: readonly string[];
+                            readonly fixed: readonly {
+                                readonly field: string;
+                                readonly value: string;
+                            }[];
+                            readonly name: string;
+                            readonly seen: string;
+                            readonly target: string;
+                            readonly tool: string;
+                        }[];
                         readonly name: string;
                         readonly says: string;
                         readonly target: string;
@@ -678,6 +940,10 @@ export declare const imProtocol: {
                     };
                 }>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly look?: {
+                        readonly name: string;
+                        readonly why: "changed" | "no-name" | "no-service" | "not-whole" | "too-many";
+                    };
                     readonly reason: "changed" | "empty" | "no-account" | "no-workspace" | "too-long";
                 }>;
                 readonly "basis-unavailable": true;
@@ -692,6 +958,17 @@ export declare const imProtocol: {
                 readonly account: string;
                 readonly instance: string | null;
                 readonly kind: "group" | "private";
+                readonly looks?: readonly {
+                    readonly action: string;
+                    readonly asks: readonly string[];
+                    readonly fixed: readonly {
+                        readonly field: string;
+                        readonly value: string;
+                    }[];
+                    readonly name: string;
+                    readonly seen: string;
+                    readonly tool: string;
+                }[];
                 readonly name: string;
                 readonly says: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
@@ -748,6 +1025,42 @@ export declare const imProtocol: {
             }>;
             readonly since: 3;
         };
+        readonly 'read-services': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly services: readonly {
+                        readonly actions: readonly {
+                            readonly action: string;
+                            readonly gives: readonly {
+                                readonly field: string;
+                                readonly says: string;
+                            }[] | null;
+                            readonly says: string;
+                            readonly seen: string;
+                            readonly takes: readonly {
+                                readonly field: string;
+                                readonly needed: boolean;
+                                readonly says: string;
+                                readonly type: "flag" | "number" | "other" | "text";
+                            }[];
+                        }[];
+                        readonly name: string;
+                        readonly reach: "away" | "ready";
+                        readonly tool: string;
+                    }[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: "login";
+            readonly effect: "read";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly since: 4;
+        };
     };
     readonly name: "im";
     readonly major: 1;
@@ -770,6 +1083,8 @@ export type ImPlatformView = RuleValue<typeof platform>;
 export type ImExchangeView = RuleValue<typeof exchange>;
 export type ImMessageView = RuleValue<typeof message>;
 export type ImBriefView = RuleValue<typeof brief>;
+export type ImLookView = RuleValue<typeof look>;
+export type ImServiceView = RuleValue<typeof service>;
 export type ImFoundView = RuleValue<typeof found>;
 export {};
 ```
@@ -777,5 +1092,5 @@ export {};
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { imProtocol, type ImAccountView, type ImBriefView, type ImExchangeView, type ImFoundView, type ImMessageView, type ImPlatformView, } from './im-protocol.ts';
+export { imProtocol, type ImAccountView, type ImBriefView, type ImExchangeView, type ImFoundView, type ImLookView, type ImMessageView, type ImPlatformView, type ImServiceView, } from './im-protocol.ts';
 ```

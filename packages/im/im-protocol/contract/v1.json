@@ -2,11 +2,12 @@
   "digests": {
     "1": "sha256:0ec3438eccee9690515f225a07a81b217653720e770deee07b85471b024d9035",
     "2": "sha256:9b9b3ae80da1bb7f5b47ed671ad2afacbb41964820ec60999680fab0153cb8e6",
-    "3": "sha256:47a99871c4be2f3f0ba7edc76abaeb845ff14fa5653cb15d49c83ec3af038bf4"
+    "3": "sha256:47a99871c4be2f3f0ba7edc76abaeb845ff14fa5653cb15d49c83ec3af038bf4",
+    "4": "sha256:23e37086e6769c16040d52450b10d307f5196b98edd95eec9d4ebac1e6a33114"
   },
   "major": 1,
   "name": "im",
-  "revision": 3,
+  "revision": 4,
   "rules": {
     "observations": {
       "observe-im": {
@@ -739,6 +740,71 @@
                           ]
                         }
                       },
+                      "looks": {
+                        "optional": true,
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "action": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "asks": {
+                                "rule": {
+                                  "item": {
+                                    "kind": "text"
+                                  },
+                                  "kind": "array"
+                                }
+                              },
+                              "fixed": {
+                                "rule": {
+                                  "item": {
+                                    "fields": {
+                                      "field": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "value": {
+                                        "rule": {
+                                          "kind": "string"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  },
+                                  "kind": "array"
+                                }
+                              },
+                              "name": {
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              },
+                              "seen": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "target": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "tool": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        },
+                        "since": 4
+                      },
                       "name": {
                         "rule": {
                           "kind": "string"
@@ -901,6 +967,150 @@
             "kind": "object"
           }
         }
+      },
+      "read-services": {
+        "body": {
+          "fields": {
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "services": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "actions": {
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "action": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "gives": {
+                                "rule": {
+                                  "kind": "one-of",
+                                  "rules": [
+                                    {
+                                      "item": {
+                                        "fields": {
+                                          "field": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "says": {
+                                            "rule": {
+                                              "kind": "string"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      },
+                                      "kind": "array"
+                                    },
+                                    {
+                                      "kind": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "says": {
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              },
+                              "seen": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "takes": {
+                                "rule": {
+                                  "item": {
+                                    "fields": {
+                                      "field": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "needed": {
+                                        "rule": {
+                                          "kind": "boolean"
+                                        }
+                                      },
+                                      "says": {
+                                        "rule": {
+                                          "kind": "string"
+                                        }
+                                      },
+                                      "type": {
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "text",
+                                            "number",
+                                            "flag",
+                                            "other"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  },
+                                  "kind": "array"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        }
+                      },
+                      "name": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "reach": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "ready",
+                            "away"
+                          ]
+                        }
+                      },
+                      "tool": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 4
       },
       "remove-brief": {
         "body": {
@@ -1133,6 +1343,66 @@
                 ]
               }
             },
+            "looks": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "fields": {
+                    "action": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "asks": {
+                      "rule": {
+                        "item": {
+                          "kind": "text"
+                        },
+                        "kind": "array"
+                      }
+                    },
+                    "fixed": {
+                      "rule": {
+                        "item": {
+                          "fields": {
+                            "field": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "value": {
+                              "rule": {
+                                "kind": "string"
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        },
+                        "kind": "array"
+                      }
+                    },
+                    "name": {
+                      "rule": {
+                        "kind": "string"
+                      }
+                    },
+                    "seen": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "tool": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    }
+                  },
+                  "kind": "object"
+                },
+                "kind": "array"
+              },
+              "since": 4
+            },
             "name": {
               "rule": {
                 "kind": "string"
@@ -1189,6 +1459,32 @@
           "basis-unavailable": true,
           "conflict": {
             "fields": {
+              "look": {
+                "optional": true,
+                "rule": {
+                  "fields": {
+                    "name": {
+                      "rule": {
+                        "kind": "string"
+                      }
+                    },
+                    "why": {
+                      "rule": {
+                        "kind": "literal",
+                        "values": [
+                          "no-service",
+                          "changed",
+                          "not-whole",
+                          "no-name",
+                          "too-many"
+                        ]
+                      }
+                    }
+                  },
+                  "kind": "object"
+                },
+                "since": 4
+              },
               "reason": {
                 "rule": {
                   "kind": "literal",
@@ -1242,6 +1538,71 @@
                           "private"
                         ]
                       }
+                    },
+                    "looks": {
+                      "optional": true,
+                      "rule": {
+                        "item": {
+                          "fields": {
+                            "action": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "asks": {
+                              "rule": {
+                                "item": {
+                                  "kind": "text"
+                                },
+                                "kind": "array"
+                              }
+                            },
+                            "fixed": {
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "field": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "value": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
+                              }
+                            },
+                            "name": {
+                              "rule": {
+                                "kind": "string"
+                              }
+                            },
+                            "seen": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "target": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "tool": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        },
+                        "kind": "array"
+                      },
+                      "since": 4
                     },
                     "name": {
                       "rule": {

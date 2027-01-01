@@ -1,4 +1,13 @@
-import type { AccountAccess, AccountFault, ImProvider } from '@omne-harness/im-contract'
+import type {
+  AccountAccess,
+  AccountFault,
+  BriefShows,
+  ImProvider,
+  Look,
+  PlainJson,
+  Service,
+  ServiceAnswer,
+} from '@omne-harness/im-contract'
 import type { Opened, Owed } from './records.ts'
 import type { StoreRead } from './command.ts'
 
@@ -13,9 +22,7 @@ export interface Talks {
       about: 'message' | 'notice'
     }>,
   ): Promise<'sent' | 'gone' | 'unknown'>
-  /** Whether the session has words of these requests it had not read when it made the call it is in. */
   unread(tenant: string, session: string, requests: readonly string[]): Promise<StoreRead<boolean>>
-  /** The conversation this request opens, whether it is there yet or not. */
   named(tenant: string, request: string): string
   /** Opens it: somebody attends it, it asks before it speaks, and it reaches nothing but what is shown to it. The same request opens one. */
   open(
@@ -27,6 +34,12 @@ export interface Talks {
     tenant: string,
     input: Readonly<{ session: string; unread: readonly string[] | null }>,
   ): Promise<'settled' | 'going' | 'unknown'>
+  /** The same for a conversation that makes something for a colleague: it may write where it works, and is not held to what is shown. */
+  opensJob(
+    tenant: string,
+    input: Readonly<{ request: string; shows: BriefShows; title: string }>,
+  ): Promise<'open' | 'refused' | 'unknown'>
+  rests(tenant: string, session: string): Promise<'going' | 'rests' | 'gone' | 'unknown'>
   stands(tenant: string, session: string): Promise<StoreRead<'open' | 'archived' | 'none'>>
 }
 
@@ -39,6 +52,15 @@ export interface Providers {
   of(tenant: string, platform: string): ImProvider | undefined
   /** Whether the deployment itself brought it. Only then may what it hears count as the person's own act. */
   isOfDeployment(tenant: string, platform: string): boolean
+}
+export interface Services {
+  list(tenant: string): Promise<StoreRead<readonly Service[]>>
+  /** Asks one action once, with exactly these arguments. What goes wrong is told by its kind alone: the words of a service may say more than was opened. */
+  ask(
+    tenant: string,
+    look: Pick<Look, 'tool' | 'action' | 'seen'>,
+    args: Readonly<Record<string, PlainJson>>,
+  ): Promise<ServiceAnswer>
 }
 export interface Notices {
   tell(tenant: string, owed: Owed): Promise<'settled' | 'unknown'>

@@ -43,10 +43,21 @@ export const answeringSessions = (ctx: Context) =>
     read: tenant => listed(ctx, tenant, im => async text => lines(await im.answering(text))),
   })
 
+/** The need the condition of `give` reads: the conversations that make something for a colleague. */
+export const WORKING_NEED = 'im.working'
+export const workingSessions = (ctx: Context) =>
+  listedWorkContribution({
+    key: WORKING_NEED,
+    need: WORKING_NEED,
+    purpose: 'The conversations that make something for a colleague on the company IM',
+    read: tenant => listed(ctx, tenant, im => async text => lines(await im.working(text))),
+  })
+
 /** Why nothing goes there that the person did not read, whatever they let go by itself. */
 const DRAFTS_ONLY: Readonly<Record<DraftsOnly, string>> = {
   outsiders:
     'somebody from outside the company, or whom nobody knows, reads along: the user reads every message first, so use IM propose',
+  made: 'something is being made for colleagues in the workspace you answer from, and the user has not read it yet: they read the answer first, so use IM propose',
   late: 'this was said while nobody was here to answer: the user reads the answer first, so use IM propose',
 }
 export const DRAFTS_NEED = 'im.drafts-only'
@@ -80,6 +91,10 @@ export const imConditions = {
     when: [{ listed: ANSWERING_NEED }],
     says: 'only a conversation opened to answer colleagues for the user has this command',
   },
+  'im-working': {
+    when: [{ listed: WORKING_NEED }],
+    says: 'only a conversation the user let make something for a colleague has this command',
+  },
   'im-may-reply': {
     when: [{ notListed: DRAFTS_NEED }],
     says: 'the user reads every message first here: use IM propose',
@@ -87,5 +102,9 @@ export const imConditions = {
   'im-not-answering': {
     when: [{ notListed: ANSWERING_NEED }],
     says: 'this conversation answers colleagues for the user, and reaches nobody else: answer with IM propose',
+  },
+  'im-not-working': {
+    when: [{ notListed: WORKING_NEED }],
+    says: 'this conversation makes something for a colleague, and reaches them with IM give alone: the user reads it first',
   },
 } as const

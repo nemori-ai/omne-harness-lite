@@ -91,6 +91,8 @@ const EXPECTED: Readonly<
     ['follow', 'ask', ['follow']],
     ['reply', 'ask', ['reply']],
     ['draft', 'ask', ['propose']],
+    ['give', 'ask', ['give']],
+    ['check', 'ask', ['look']],
     ['look', 'auto', ['help', 'people', 'read']],
   ],
   LongRun: [

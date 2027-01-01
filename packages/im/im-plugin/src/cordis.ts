@@ -3,7 +3,12 @@ import { agentBodyContract } from '@omne-harness/agent-contract'
 import { agentDefinitionsPoint } from '@omne-harness/agent-cordis-contract/cordis'
 import { createChangeFeed, type ChangeFeed } from '@omne-harness/access-cordis-contract'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
-import { ASSET_CATEGORIES_POINT, assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
+import {
+  ASSET_CATEGORIES_POINT,
+  assetCategoriesKey,
+  independentSettingsKey,
+} from '@omne-harness/assets-cordis-contract'
+import { INDEPENDENT_SETTINGS_POINT } from '@omne-harness/assets-cordis-contract/cordis'
 import { canonicalDigest } from '@omne-harness/canonical-json'
 import {
   IM_ACCOUNT_CATEGORY,
@@ -12,7 +17,7 @@ import {
   imAccountDisplay,
   imAccountsPoint,
 } from '@omne-harness/im-cordis-contract'
-import { imExchangesKey, imPointsPlugin } from '@omne-harness/im-cordis-contract/cordis'
+import { imExchangesKey } from '@omne-harness/im-cordis-contract/cordis'
 import { imInputSources } from '@omne-harness/im-session'
 import { createSlackProvider } from '@omne-harness/im-slack'
 import { attachIm, bindIm, lendIm } from '@omne-harness/im-tools'
@@ -37,14 +42,19 @@ import {
   SESSION_INPUT_SOURCES_POINT,
   sessionInputSourcesKey,
 } from '@omne-harness/session-cordis-contract/cordis'
+import { settingsKeyOf } from '@omne-harness/settings'
+import { skillBodyContract } from '@omne-harness/skill-contract'
+import { skillSkillsPoint } from '@omne-harness/skill-cordis-contract/cordis'
 import { mountImAccess } from './access.ts'
 import { imConfigSchema, type ImConfig } from './config.ts'
 import { imCore } from './core.ts'
 import { IM_COMPONENT, imDeclares, TOOLS_POINT } from './declares.ts'
+import { houseExemplar, providerForm } from './guests.ts'
 import { createHolding, type Holding } from './holding.ts'
 import type { ImHost } from './host.ts'
 import { REPLY_AGENT } from './opens.ts'
 import { IM_NOTICES } from './notices.ts'
+import { imSettings } from './settings.ts'
 import {
   ANSWERING_NEED,
   answeringSessions,
@@ -53,12 +63,15 @@ import {
   DRAFTS_NEED,
   draftsOnlySessions,
   imConditions,
+  WORKING_NEED,
+  workingSessions,
 } from './standing.ts'
 
 export type { Call, ImEvent, ImHost } from './host.ts'
 
 const JOB = 'im'
 const PROTOCOL = 'im/v1'
+const CONNECT_SKILL = 'connect-im'
 const PROTOCOLS_POINT = 'access.protocols'
 
 /** Where the code of a member is: every one of them is made by this module. */
@@ -101,6 +114,7 @@ const listMembers = (
     [ASKED_NEED, askedSessions],
     [ANSWERING_NEED, answeringSessions],
     [DRAFTS_NEED, draftsOnlySessions],
+    [WORKING_NEED, workingSessions],
   ] as const
 ).flatMap(([need, list]) => [
   member(
@@ -177,7 +191,7 @@ export const imPlugin = (host: ImHost): OfficialPlugin =>
     declares: imDeclares,
     ui: { module: '@omne-harness/im-ui', protocol: PROTOCOL, point: PROTOCOLS_POINT },
     Config: imConfigSchema as never,
-    inside: [imPointsPlugin, imCore(host, sharedOf)],
+    inside: [imCore(host, sharedOf)],
     members: [
       {
         point: agentDefinitionsPoint.name,
@@ -203,12 +217,26 @@ export const imPlugin = (host: ImHost): OfficialPlugin =>
           ),
         { needs: [assetCategoriesKey] },
       ),
+      providerForm(ctx => host.system(ctx)),
       slackMember,
+      houseExemplar,
+      {
+        point: skillSkillsPoint.name,
+        key: CONNECT_SKILL,
+        directory: `skills/${CONNECT_SKILL}`,
+        contract: skillBodyContract(),
+      },
       member(PROTOCOLS_POINT, PROTOCOL, ctx => mountImAccess(ctx, host, sharedOf(ctx).changes), {
         needs: [accessRegistryKey],
       }),
       member(NOTIFICATION_SOURCES_POINT, IM_NOTICES.name, ctx => putSource(ctx, IM_NOTICES)),
       jobMember,
+      member(
+        INDEPENDENT_SETTINGS_POINT,
+        settingsKeyOf(imSettings),
+        ctx => ctx.independentSettings.contribute(imSettings),
+        { needs: [independentSettingsKey] },
+      ),
       ...sourceMembers,
       ...listMembers,
       ...conditionMembers,

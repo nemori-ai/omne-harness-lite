@@ -257,6 +257,67 @@ describe('an account', () => {
     }
   })
 
+  it('of a platform that is asked is heard from where it was, said to be off while it does not answer, and goes on by itself', async () => {
+    const world = createWorld()
+    const { connect: _connect, ...rest } = world.state.provider
+    const talk = ['早先说的']
+    const from: (string | null)[] = []
+    let answers = true
+    world.state.provider = {
+      ...rest,
+      async pull({ cursor }) {
+        if (!answers) throw new Error('no answer')
+        from.push(cursor)
+        const at = cursor === null ? talk.length : Number(cursor)
+        const heard = talk.slice(at).map((text, nth) => ({
+          id: `h${String(at + nth)}`,
+          kind: 'said' as const,
+          of: null,
+          topic: null,
+          quotes: null,
+          addressed: 'no' as const,
+          place: { id: 'dm', name: '小李', kind: 'private' as const },
+          from: { id: 'li', name: '小李', kind: 'colleague' as const },
+          text,
+          files: [],
+          at: '2027-01-01T01:00:00.000Z',
+        }))
+        return { heard, cursor: String(talk.length) }
+      },
+    }
+    const { application, lets } = await world.holds([ACCOUNT])
+    expect(await standing(application)).toEqual(['slack: linked'])
+    await application.exchanges.send(TENANT, ask)
+    talk.push('周四能给')
+    await world.passes(10_000)
+    await world.passes(120_000)
+    expect(world.said.map(({ text }) => text)).toEqual([expect.stringContaining('周四能给')])
+
+    answers = false
+    await world.passes(10_000)
+    expect(await standing(application)).toEqual(['slack: away'])
+    talk.push('改到周五')
+    answers = true
+    await world.passes(600_000)
+    expect(await standing(application)).toEqual(['slack: linked'])
+    expect(world.said).toHaveLength(2)
+    expect(world.said[1]?.text).toContain('改到周五')
+
+    // What was said while nobody asked is there on the next start, and nothing before it.
+    await lets()
+    await application.close()
+    talk.push('还是周四')
+    const asked = from.length
+    const next = await world.holds([ACCOUNT])
+    await world.passes(120_000)
+    expect(from[asked]).toBe('3')
+    expect(world.said).toHaveLength(3)
+    expect(world.said[2]?.text).toContain('还是周四')
+    expect(JSON.stringify(world.said)).not.toContain('早先说的')
+    await next.lets()
+    expect(world.timers.size).toBe(0)
+  })
+
   it('that is taken away still has what was heard on it handed over', async () => {
     const world = createWorld()
     const { application } = await world.holds([ACCOUNT])
