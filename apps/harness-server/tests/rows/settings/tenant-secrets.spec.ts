@@ -2,7 +2,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import { createSettingsRegistry, type SecretCustodyManagement } from '@omne-harness/settings'
 import { describe, expect, it } from 'vitest'
 import { tenantSecretPorts } from '../../../src/rows/settings/index.ts'
-import { tenantSecretItems } from '../../../src/rows/settings/tenant-secrets.ts'
+import { tenantSecretItems, type DeclaredAsset } from '../../../src/rows/settings/tenant-secrets.ts'
+import type { CatalogReading } from '../../../src/rows/governance/catalog-reading.ts'
 import { tenantAssetSettingsKey } from '../../../src/rows/governance/tenant-settings-service.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
@@ -11,16 +12,31 @@ const ENDPOINT = { category: 'mcp', name: 'docs' }
 const SEARCH = { category: 'web-search', name: 'Mine' }
 const CUSTODY = { custody: 'plain' } as unknown as SecretCustodyManagement
 
-function settingsWorld() {
+const declaredAs = (asset: { category: string; name: string }): DeclaredAsset => ({
+  ref: { asset, holding: { providerId: asset.name, definitionId: asset.category } },
+  holdingRef: `held-${asset.name}`,
+  definition: {
+    providerId: asset.name,
+    definitionId: asset.category,
+    version: '1',
+    groups: [],
+    items: [],
+  },
+})
+
+function settingsWorld(held: readonly DeclaredAsset[] = []) {
   const asked: string[] = []
+  const readings: unknown[] = []
   const settings = {
-    items: async (query: object) => {
+    items: async (query: object, reading?: unknown) => {
       asked.push(`items ${JSON.stringify(Object.keys(query).filter(key => key !== 'tenant'))}`)
+      readings.push(reading)
       return []
     },
-    declared: async () => {
+    declared: async (_tenant: unknown, reading?: unknown) => {
       asked.push('declared')
-      return []
+      readings.push(reading)
+      return held
     },
     declaredHolding: async () => {
       asked.push('declaredHolding')
@@ -31,7 +47,7 @@ function settingsWorld() {
     settingsSecretCustody: CUSTODY,
     get: (key: string) => (key === tenantAssetSettingsKey ? settings : undefined),
   } as unknown as Context
-  return { ports: tenantSecretPorts(ctx), asked }
+  return { ports: tenantSecretPorts(ctx), asked, readings }
 }
 
 describe('the secrets of one asset read that asset alone', () => {
@@ -81,9 +97,25 @@ describe('the secrets of one asset read that asset alone', () => {
     expect(w.asked).toEqual(['declaredHolding'])
   })
 
-  it('a list of every secret still reads what the tenant holds', async () => {
-    const w = settingsWorld()
-    await w.ports.custodyOf!(TENANT, undefined)
+  it('a list of every secret reads what the tenant holds, and no holding one by one', async () => {
+    const w = settingsWorld([declaredAs(ENDPOINT), declaredAs(SEARCH)])
+    expect(await w.ports.custodyOf!(TENANT, undefined)).toBeDefined()
     expect(w.asked).toEqual(['declared', 'items ["category"]'])
+  })
+
+  it('a list of every secret goes through the one reading of its request', async () => {
+    const w = settingsWorld([declaredAs(ENDPOINT), declaredAs(SEARCH)])
+    const reading: CatalogReading = { read: async () => ({ kind: 'rejected', reason: 'closing' }) }
+    const items = tenantSecretItems({
+      release: {
+        snapshot: () => createSettingsRegistry({ capacity: 1 }).snapshot(),
+        holdings: () => [],
+      },
+      custody: CUSTODY,
+      ...w.ports,
+    })
+    expect(await items(TENANT, undefined, reading)).not.toBe('unavailable')
+    expect(w.asked).toEqual(['declared', 'items ["category"]', 'declared'])
+    expect(w.readings).toEqual([reading, reading, reading])
   })
 })

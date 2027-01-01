@@ -9,6 +9,7 @@ import {
 } from '@omne-harness/settings'
 import { parseInstant } from '@omne-harness/utc-instant'
 import type { SystemInstant } from '../../entry/time.ts'
+import type { CatalogReading } from '../governance/catalog-reading.ts'
 import type { SettingsAction, SettingsVerdict } from '../authorization/settings-access.ts'
 import type {
   SecretClearOutcome,
@@ -23,6 +24,7 @@ export type SecretSettingsInput = Readonly<{
   items(
     tenant: SecretItemInput['tenant'],
     asset: SettingsAssetQuery | undefined,
+    reading?: CatalogReading,
   ): Promise<SettingsSecretItems | 'unavailable'>
   qualify(
     input: Readonly<{
@@ -98,6 +100,7 @@ export function createSecretSettings(input: SecretSettingsInput): SecretSettings
     access: Pick<SecretItemInput, 'principal' | 'tenant'>,
     action: SettingsAction,
     asset: SettingsAssetQuery | undefined,
+    reading?: CatalogReading,
   ): Promise<Admitted> => {
     const verdict = await input.qualify({
       principal: access.principal,
@@ -105,7 +108,7 @@ export function createSecretSettings(input: SecretSettingsInput): SecretSettings
       action,
     })
     if (verdict.kind !== 'allowed') return verdict
-    const items = await input.items(access.tenant, asset)
+    const items = await input.items(access.tenant, asset, reading)
     if (items === 'unavailable') return { kind: 'unavailable' }
     return { kind: 'scope', scope: { layer: 'tenant', tenant: access.tenant }, items }
   }
@@ -130,8 +133,8 @@ export function createSecretSettings(input: SecretSettingsInput): SecretSettings
   }
 
   const face: SecretSettings = {
-    async list({ principal, tenant, asset }) {
-      const admitted = await admit({ principal, tenant }, 'list', asset)
+    async list({ principal, tenant, asset, reading }) {
+      const admitted = await admit({ principal, tenant }, 'list', asset, reading)
       if (admitted.kind !== 'scope') return admitted
       const views = viewsIn(admitted.items, admitted.scope, asset)
       if (views === 'conflict') return { kind: 'unavailable' }
