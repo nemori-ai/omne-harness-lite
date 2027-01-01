@@ -1,4 +1,5 @@
 import {
+  endOf,
   isWaking,
   leavingOf,
   outcomeRequest,
@@ -15,6 +16,7 @@ type Slip =
   | 'saves-before-it-tells'
   | 'nobody-leaves-for-a-broken-asker'
   | 'wakes-for-what-was-stopped'
+  | 'takes-a-cut-in-for-a-stop'
   | 'denies-without-a-seal'
   | 'nobody-leaves-for-an-unsure-asker'
   | 'tells-what-an-archive-took-in'
@@ -35,6 +37,8 @@ export type World = Readonly<{
   /** The registration is under way since the asker started, and does not stop with it. */
   entry: 'to-come' | 'writing' | 'overtaken' | 'over'
   asker: AskerEnd
+  /** The asker ended because a person cut in, and what it asked for may go on. */
+  gaveWay: boolean
   /** The asker said the target did not run and never will. */
   denied: boolean
   marked: boolean
@@ -64,6 +68,8 @@ export type World = Readonly<{
   readByAgent: boolean
   wokenAfterRead: boolean
   wokenByStopped: boolean
+  /** Told without waking, though nobody had stopped anything. */
+  quietAfterCutIn: boolean
 }>
 
 export const worldOf = (slip: Slip, restarts: number, lostAnswers: number): World => ({
@@ -73,6 +79,7 @@ export const worldOf = (slip: Slip, restarts: number, lostAnswers: number): Worl
   place: 'open',
   entry: 'to-come',
   asker: 'runs',
+  gaveWay: false,
   denied: false,
   marked: false,
   saved: false,
@@ -96,6 +103,7 @@ export const worldOf = (slip: Slip, restarts: number, lostAnswers: number): Worl
   readByAgent: false,
   wokenAfterRead: false,
   wokenByStopped: false,
+  quietAfterCutIn: false,
 })
 
 const IDLE = { saver: 'idle', saverAsker: 'runs', saverOvertaken: false } as const
@@ -128,6 +136,7 @@ function arrived(w: World, asker: AskerEnd): World {
     toldOnceDismissed: w.toldOnceDismissed || w.dismissed,
     wakeOwed: w.wakeOwed || opens,
     wokenByStopped: w.wokenByStopped || (opens && byStopped),
+    quietAfterCutIn: w.quietAfterCutIn || (w.gaveWay && !targetStopped && !wakes),
   }
 }
 
@@ -179,7 +188,17 @@ export function leaverIsUnsure(w: World): World {
   return { ...ended({ ...w, lostAnswers: w.lostAnswers - 1 }, 'answered'), farewell }
 }
 
-export const askerIsStopped = (w: World): World => (w.asker === 'runs' ? ended(w, 'stopped') : w)
+export const askerIsStopped = (w: World): World =>
+  w.asker === 'runs' ? ended(w, endOf('interrupted', 'stop')) : w
+
+/** A person cuts in: what the asker waits for goes on in the background, or is withdrawn as `targetEnds` has it. */
+export const askerGivesWay = (w: World): World =>
+  w.asker === 'runs'
+    ? ended(
+        { ...w, gaveWay: true },
+        endOf('interrupted', w.slip === 'takes-a-cut-in-for-a-stop' ? 'stop' : 'background'),
+      )
+    : w
 
 /** An answer nobody here heard may have been the outcome itself: it is not told again. */
 function leftBehind(w: World): World {

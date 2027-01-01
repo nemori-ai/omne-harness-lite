@@ -27,6 +27,14 @@ const control = {
   kind: 'interrupted',
   cause: { kind: 'control', operation: ok(decodeToolOperationId('stop-1')), withdrawn: true },
 } as const
+const asked = (intent: object) =>
+  ({
+    phase: 'settled',
+    terminal: control,
+    controls: [{ operation: control.cause.operation, intent }],
+  }) as never as Partial<CallRecord['state']>
+const CUT_IN = { kind: 'background', otherwise: 'withdraw', by: 'new-input' } as const
+const atLimit = { kind: 'interrupted', cause: { kind: 'foreground-limit' } } as const
 const lost = { kind: 'failed', cause: 'runtime-lost', diagnostic: 'gone' } as const
 
 /** A target forwarded by a parent, whose outcome is pushed as the runtime does it. */
@@ -228,6 +236,15 @@ describe('what comes of a forwarded call goes one way: its parent brings it back
       true,
       true,
     ],
+    ['a person cut in, and the parent gave way', asked(CUT_IN), false, true],
+    ['the parent came to its longest time', { terminal: atLimit }, false, true],
+    ['the parent was stopped by name', asked({ kind: 'stop' }), false, false],
+    [
+      'the parent was withdrawn with its turn',
+      asked({ kind: 'withdraw', reach: 'foreground-and-unadmitted' }),
+      false,
+      false,
+    ],
   ] as const)('%s, without a mark: it is told', async (_, state, isAnswered, wake) => {
     const f = await lateFixture()
     await f.parentIs(state)
@@ -398,14 +415,45 @@ describe('an asker that ended without its answer leaves with the last step of it
     expect(f.told).toMatchObject([{ wake }])
   })
 
-  it('with nothing saved yet it leaves its mark; that it was stopped holds after its own records are gone', async () => {
+  it.each([
+    ['it was stopped', { kind: 'stop' }, false],
+    ['a person cut in', CUT_IN, true],
+  ] as const)(
+    'with nothing saved yet it leaves its mark; that %s holds after its own records are gone',
+    async (_, intent, wake) => {
+      const f = await ended(control)
+      await f.parentIs(asked(intent))
+      expect(await f.farewell()).toBe('released')
+      expect(await f.marked()).toBe(true)
+      f.deleteParent()
+      ok(await f.push())
+      expect(f.told).toMatchObject([{ wake }])
+    },
+  )
+
+  it('an outcome saved before a person cut in is told once, and wakes', async () => {
     const f = await ended(control)
-    await f.ends()
-    expect(await f.farewell()).toBe('released')
-    expect(await f.marked()).toBe(true)
-    f.deleteParent()
     ok(await f.push())
-    expect(f.told).toMatchObject([{ wake: false }])
+    await f.parentIs(asked(CUT_IN))
+    expect(await f.farewell()).toBe('released')
+    ok(await f.push())
+    expect(f.told).toMatchObject([{ wake: true }])
+  })
+
+  it('while what ended it cannot be read its step stays owed, and nothing says that it was stopped', async () => {
+    const f = await ended(control)
+    await f.parentIs(asked(CUT_IN))
+    const { readRecord } = f.memory
+    f.memory.readRecord = async (domain, key) =>
+      domain.kind === 'call'
+        ? { kind: 'unavailable', diagnostic: 'offline' }
+        : readRecord.call(f.memory, domain, key)
+    expect(await f.farewell()).toBe('unavailable')
+    expect(await f.marked()).toBe(false)
+    f.memory.readRecord = readRecord
+    expect(await f.farewell()).toBe('released')
+    ok(await f.push())
+    expect(f.told).toMatchObject([{ wake: true }])
   })
 
   it('a control that ended it goes on to the target, the same one each time until it is taken; another end does not', async () => {

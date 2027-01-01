@@ -1,6 +1,7 @@
 import {
   agentReads,
   archived,
+  askerGivesWay,
   askerIsStopped,
   bringsBack,
   dismissed,
@@ -51,6 +52,9 @@ export const doLeaverReads = () => {
 export const doLeaverWrites = () => {
   world = leaverWrites(world)
 }
+export const doAskerGivesWay = () => {
+  world = askerGivesWay(world)
+}
 export const doAskerIsStopped = () => {
   world = askerIsStopped(world)
 }
@@ -85,6 +89,7 @@ export const doArchived = () => {
 export const invOneWayOnly = () => !(world.broughtBack && world.inputs.length > 0)
 export const invToldOnce = () => world.inputs.length <= 1
 export const invNotWokenOnceRead = () => !world.wokenAfterRead
+export const invCutInIsHeard = () => !world.quietAfterCutIn
 export const invStoppedWakesNobody = () => !world.wokenByStopped
 export const invNobodyMissedAtRest = () => !isAtRest(world) || isThere(world)
 export const invDeniedNeverRuns = () => isDenialTrue(world)

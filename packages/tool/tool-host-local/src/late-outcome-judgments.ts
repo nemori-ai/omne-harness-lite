@@ -1,5 +1,15 @@
-/** Where the call that asked for an outcome stands: it still runs, it answered, it was stopped, or it broke off, its records gone too. */
+import type { ToolControl, ToolTerminal } from '@omne-harness/tool-contract'
+
+/** Where the call that asked for an outcome stands: it still runs, it answered, it was stopped or withdrawn, or it broke off: on its own, for a new message, at its limit, or with its records gone. */
 export type AskerEnd = 'runs' | 'answered' | 'stopped' | 'broke-off'
+
+export function endOf(
+  terminal: ToolTerminal['kind'],
+  by: ToolControl['kind'] | undefined,
+): Exclude<AskerEnd, 'runs'> {
+  if (terminal === 'completed') return 'answered'
+  return by === 'stop' || by === 'withdraw' ? 'stopped' : 'broke-off'
+}
 
 /** The place a target is registered in: nobody came yet, a target took it, or it is sealed for good. */
 export type Place = 'open' | 'taken' | 'sealed'

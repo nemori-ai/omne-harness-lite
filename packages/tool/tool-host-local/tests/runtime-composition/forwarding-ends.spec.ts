@@ -98,13 +98,28 @@ it.each([
   },
 )
 
-it('new input while the parent waits: a target that may go on in the background does', async () => {
+it('new input while the parent waits: a target that may go on in the background does, and its outcome wakes once', async () => {
   const f = await forwarding({ canGoOn: true })
   try {
     await f.control(f.parent, NEW_INPUT)
     await expect.poll(async () => (await f.targetState()).relation).toBe('background')
     f.ends.resolve('ended')
     expect((await f.world.settledState(f.target)).terminal.kind).toBe('completed')
+    await f.over()
+    expect(f.world.outcomes).toMatchObject([{ wake: true }])
+  } finally {
+    await f.close()
+  }
+})
+
+it('new input while the parent waits: a target that cannot go on is withdrawn, and nobody is woken', async () => {
+  const f = await forwarding()
+  try {
+    await f.control(f.parent, NEW_INPUT)
+    expect((await f.world.settledState(f.target)).terminal.kind).toBe('interrupted')
+    await expect.poll(() => f.world.outcomes.length).toBe(1)
+    await f.over()
+    expect(f.world.outcomes).toMatchObject([{ wake: false }])
   } finally {
     await f.close()
   }

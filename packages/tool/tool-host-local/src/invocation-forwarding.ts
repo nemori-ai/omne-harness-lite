@@ -21,11 +21,9 @@ import {
   type Access,
   type ConsumerRef,
   type FixedToolRequest,
-  type InterruptionCause,
   type Reply,
   type ToolCallFields,
   type ToolCallId,
-  type ToolControl,
   type ToolDelivery,
   type ToolForwardIntent,
   type ToolTerminal,
@@ -55,8 +53,15 @@ import type {
 } from './invocation-source.ts'
 import { forwardedControl, type EndForwarded } from './forwarded-ends.ts'
 import { argumentLimitsOf } from './ledger-guards.ts'
-import { leavingOf, type AskerEnd, type Place } from './late-outcome-judgments.ts'
-import { endOf, isOriginal, leftRecord, sealRecord, tellOutcome } from './late-outcomes.ts'
+import { endOf, leavingOf, type AskerEnd, type Place } from './late-outcome-judgments.ts'
+import {
+  endingControl,
+  isOriginal,
+  leftRecord,
+  sealRecord,
+  tellOutcome,
+  type EndingControl,
+} from './late-outcomes.ts'
 import { isReceivedCopyKey, receivedCopyKey, sourceDomain, sourceKey } from './source-identities.ts'
 import { createParentChecks, type OwnerOf } from './source-parent.ts'
 
@@ -384,32 +389,26 @@ type HeardHere = 'decided' | 'undecided' | 'nothing'
 type LastStep<P> = CallAccess<P> &
   Readonly<{ terminal?: ToolTerminal; heard: HeardHere; endForwarded: EndForwarded<P> | undefined }>
 
+/** The control the asker ended by, or null; undefined when what was asked cannot be read now. */
 async function controlOf(
   store: ToolLedgerStore,
-  { tenant, call }: Asker,
-  cause: Extract<InterruptionCause, { kind: 'control' }>,
-): Promise<ToolControl | null> {
+  { tenant, call, terminal }: Asker & Readonly<{ terminal: ToolTerminal }>,
+): Promise<EndingControl | null | undefined> {
+  if (terminal.kind !== 'interrupted') return null
   const read = await store.readRecord({ kind: 'call', tenant, call }, CALL_RECORD_KEY)
-  if (read.kind !== 'complete') return null
+  if (read.kind !== 'complete') return undefined
   const controls = read.record?.kind === 'call' ? read.record.call.state.controls : []
-  const asked = controls.find(({ operation }) => operation === cause.operation)
-  if (asked !== undefined) return asked.intent
-  return cause.withdrawn
-    ? { kind: 'withdraw', reach: 'foreground-and-unadmitted' }
-    : { kind: 'stop' }
+  return endingControl(terminal, controls)
 }
 
 async function endedWithParent<P>(
-  store: ToolLedgerStore,
-  { principal, tenant, call, terminal, endForwarded }: LastStep<P>,
+  { principal, tenant, call, endForwarded }: LastStep<P>,
+  control: EndingControl | null,
   target: StoredForward,
 ): Promise<boolean> {
-  if (terminal?.kind !== 'interrupted' || terminal.cause.kind !== 'control') return true
-  if (endForwarded === undefined) return true
-  const intent = await controlOf(store, { tenant, call }, terminal.cause)
-  if (intent === null) return false
-  const operation = forwardedControl(call, terminal.cause.operation)
-  return endForwarded({ principal, tenant, target, operation, intent })
+  if (control === null || endForwarded === undefined) return true
+  const operation = forwardedControl(call, control.operation)
+  return endForwarded({ principal, tenant, target, operation, intent: control.intent })
 }
 
 async function brokeOff<P>(
@@ -418,20 +417,23 @@ async function brokeOff<P>(
 ): Promise<'released' | 'unavailable'> {
   const { tenant, terminal, heard } = asker
   if (terminal === undefined) return 'released'
-  const end = endOf(terminal)
+  const isAnswered = terminal.kind === 'completed'
   // A completed answer leaves its place open only when it was not sure, so what is not known is asked of the place.
-  const isUnheard = heard === 'nothing' && end === 'answered'
+  const isUnheard = heard === 'nothing' && isAnswered
   const isUndecided = heard === 'undecided' || isUnheard
-  if (end === 'answered' && !isUndecided) return 'released'
+  if (isAnswered && !isUndecided) return 'released'
   const found = await readIssued(input.store, tenant, forwardingConsumer(asker.call), 'forwarded')
   if ('failure' in found) return 'unavailable'
   const { stored, sealed } = found.ok
   if (sealed || (stored === null && !isUndecided && !wasCutOff(terminal))) return 'released'
+  const control = await controlOf(input.store, { ...asker, terminal })
+  if (control === undefined) return 'unavailable'
+  const end = endOf(terminal.kind, control?.intent.kind)
   const leaving = await leavingAt(input, asker, end)
   if (leaving.kind === 'sealed') return 'released'
   if (stored === null || leaving.kind === 'unavailable') return 'unavailable'
   if (leaving.kind !== 'saved')
-    return (await endedWithParent(input.store, asker, stored)) ? 'released' : 'unavailable'
+    return (await endedWithParent(asker, control, stored)) ? 'released' : 'unavailable'
   if (isUnheard) return 'released'
   const tell = input.outcomes?.()
   if (tell === undefined) return 'unavailable'

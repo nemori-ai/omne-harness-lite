@@ -10,6 +10,7 @@ import {
   resolveToolInvocationRef,
   type Access,
   type ConsumerRef,
+  type ControlRecord,
   type ToolCallId,
   type ToolDelivery,
   type ToolTerminal,
@@ -17,7 +18,13 @@ import {
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 import { isDismissed } from './forwarded-ends.ts'
 import type { StoredForward } from './invocation-forwarding.ts'
-import { isWaking, outcomeRequest, savingOf, type AskerEnd } from './late-outcome-judgments.ts'
+import {
+  endOf,
+  isWaking,
+  outcomeRequest,
+  savingOf,
+  type AskerEnd,
+} from './late-outcome-judgments.ts'
 import { sourceDomain, sourceKey } from './source-identities.ts'
 
 /** What came of a call after the call that had asked for it stopped waiting. One `request` is one outcome, however often it is told. */
@@ -85,9 +92,20 @@ type At = Readonly<{ marked: boolean; asker: AskerEnd }>
 const wasStopped = (terminal: ToolTerminal): boolean =>
   terminal.kind === 'interrupted' && terminal.cause.kind !== 'resume-rejected'
 
-export function endOf(terminal: ToolTerminal): AskerEnd {
-  if (terminal.kind === 'completed') return 'answered'
-  return wasStopped(terminal) ? 'stopped' : 'broke-off'
+export type EndingControl = Pick<ControlRecord, 'operation' | 'intent'>
+
+export function endingControl(
+  terminal: ToolTerminal,
+  controls: readonly ControlRecord[],
+): EndingControl | null {
+  if (terminal.kind !== 'interrupted' || terminal.cause.kind !== 'control') return null
+  const { operation, withdrawn } = terminal.cause
+  const asked = controls.find(control => control.operation === operation)
+  if (asked !== undefined) return asked
+  const unread = withdrawn
+    ? ({ kind: 'withdraw', reach: 'foreground-and-unadmitted' } as const)
+    : ({ kind: 'stop' } as const)
+  return { operation, intent: unread }
 }
 
 /** Read after the place the outcome is saved in: a mark written since moves that place on. */
@@ -109,7 +127,9 @@ async function standingOf(
   if (row?.kind !== 'call')
     return { marked, asker: isStoppedMark(mark.record) ? 'stopped' : 'broke-off' }
   const { state } = row.call
-  return { marked, asker: state.phase === 'settled' ? endOf(state.terminal) : 'runs' }
+  if (state.phase !== 'settled') return { marked, asker: 'runs' }
+  const { terminal, controls } = state
+  return { marked, asker: endOf(terminal.kind, endingControl(terminal, controls)?.intent.kind) }
 }
 
 async function wasAnswered(
