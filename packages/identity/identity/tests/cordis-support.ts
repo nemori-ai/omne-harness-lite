@@ -66,6 +66,7 @@ export async function installGovernance(options: IdentityGovernanceContractProvi
     readonly recognize = there.recognize
     readonly accountOf = there.accountOf
     readonly list = there.list
+    readonly spoil = there.spoil
     readonly remove = there.remove
   }
   const ctx = new Context()

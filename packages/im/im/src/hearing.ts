@@ -10,6 +10,7 @@ import {
 } from '@omne-harness/im-contract'
 import type { Deps } from './deps.ts'
 import type { AccountInUse } from './ports.ts'
+import type { OtherThanWords } from './person.ts'
 import type { Register } from './register.ts'
 import type { StoreRead, WriteCommand } from './command.ts'
 import type { Heeded, ImStore } from './store.ts'
@@ -60,9 +61,10 @@ export function createHearing(deps: Deps, register: Register) {
   async function changed(
     tenant: string,
     exchange: Exchange,
-    account: string,
     heard: Heard,
+    isThem: boolean,
   ): Promise<WriteCommand | null> {
+    const { account } = exchange
     const original = await store.word(tenant, account, heard.of ?? '')
     if (original.kind !== 'read') throw new NotTaken()
     const kept = original.value
@@ -81,7 +83,7 @@ export function createHearing(deps: Deps, register: Register) {
       }
     }
     if (exchange.state !== 'talking' && exchange.state !== 'taken') return null
-    return heardIn(exchange, account, heard)
+    return heardIn(exchange, account, heard, isThem)
   }
 
   async function taken(
@@ -133,10 +135,16 @@ export function createHearing(deps: Deps, register: Register) {
     if (brief.kind !== 'read') throw new NotTaken()
     const who = boundAs === null ? null : { platform: boundAs, account: heard.from.id }
     const isPrivate = heard.place.kind === 'private'
-    const word =
-      who !== null && isPrivate && heard.kind === 'said'
-        ? read(await person.readsAs(tenant, use.account, heard))
-        : null
+    const aside = { word: closed(key, use.account, heard) }
+    const word = who === null ? null : read(await person.readsAs(tenant, use.account, heard))
+    const takes = async (what: OtherThanWords) =>
+      who === null
+        ? null
+        : {
+            command: aside,
+            says: read(await person.takes(tenant, what, { account: use.account, who, heard })),
+          }
+    if (word === 'spilt') return takes(word)
     // Who speaks is asked only where it decides something: a word of a group that nobody here heeds costs no look.
     const isHeeded = exchange !== null || isPrivate || heard.addressed === 'yes'
     const isThem = who !== null && isHeeded && read(await person.isThem(tenant, who))
@@ -151,22 +159,14 @@ export function createHearing(deps: Deps, register: Register) {
       gone: true,
       asPerson,
     })
-    const aside = { word: closed(key, use.account, heard) }
     switch (dispatch.kind) {
       case 'ignore':
         return null
       case 'binding':
       case 'card':
-        return who === null
-          ? null
-          : {
-              command: aside,
-              says: read(
-                await person.takes(tenant, dispatch.kind, { account: use.account, who, heard }),
-              ),
-            }
+        return takes(dispatch.kind)
       case 'change': {
-        const command = await changed(tenant, at, use.account, heard)
+        const command = await changed(tenant, at, heard, isThem)
         return command && { command }
       }
       default: {

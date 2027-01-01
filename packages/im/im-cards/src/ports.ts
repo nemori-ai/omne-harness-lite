@@ -4,6 +4,8 @@ import type { ImRead } from '@omne-harness/im-contract'
 /** What the application asks of identity for the IM. These three answers are all that comes back: no principal ever does. */
 export interface Bindings {
   bind(sent: Somebody & Readonly<{ code: string }>): Promise<'bound' | 'not-bound' | 'unavailable'>
+  /** A code that others may have seen binds nobody any more. */
+  spoil(code: string): Promise<'spoiled' | 'no-code' | 'unavailable'>
   isOf(tenant: string, who: Somebody): Promise<ImRead<boolean>>
   accountOf(tenant: string, platform: string): Promise<ImRead<string | null>>
 }
@@ -28,7 +30,6 @@ export type Answered =
 /** The cards of a tenant, as the application lends them. Who answers is asked of identity there, at each answer. */
 export interface Cards {
   waiting(tenant: string): Promise<ImRead<readonly WaitingCard[]>>
-  /** What became of one that waits no more; null: it still waits. */
   end(tenant: string, card: string): Promise<ImRead<CardEnd | null>>
   /** The same `press` again is the same answer, and is recalled. */
   answer(

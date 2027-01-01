@@ -118,6 +118,7 @@ export abstract class OutsideAccountsService extends Service implements OutsideA
   }
   abstract readonly begin: OutsideAccounts['begin']
   abstract readonly complete: OutsideAccounts['complete']
+  abstract readonly spoil: OutsideAccounts['spoil']
   abstract readonly recognize: OutsideAccounts['recognize']
   abstract readonly accountOf: OutsideAccounts['accountOf']
   abstract readonly list: OutsideAccounts['list']

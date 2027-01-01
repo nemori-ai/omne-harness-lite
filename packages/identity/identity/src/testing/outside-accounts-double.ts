@@ -73,7 +73,13 @@ export function outsideAccountsOver(
       const expiresAt = addDuration(owner.now, terms.codeLife)
       if (expiresAt === undefined) return unavailable('the code would end out of range')
       const code = mintBindingCode()
-      records.codes.set(owner.key, { tenant: owner.tenant, platform, code, expiresAt })
+      records.codes.set(owner.key, {
+        asked: input,
+        tenant: owner.tenant,
+        platform,
+        code,
+        expiresAt,
+      })
       return Object.freeze({ kind: 'succeeded', code, expiresAt })
     },
 
@@ -90,7 +96,12 @@ export function outsideAccountsOver(
       const resting =
         tried.restUntil !== undefined && compareInstants(time.instant, tried.restUntil) < 0
       if (resting) return NOT_BOUND
-      const stored = [...records.codes.values()].find(each => each.code === code)
+      const stored = [...records.codes.values()].find(
+        each =>
+          each.code === code &&
+          (instance.off.has('code-of-a-live-login') ||
+            callerIn(each.asked, time.instant, false).kind === 'caller'),
+      )
       const holder = holderOf(platform, account)
       const late =
         stored !== undefined &&
@@ -122,6 +133,16 @@ export function outsideAccountsOver(
       if (!instance.off.has('code-once')) records.codes.delete(key)
       records.tries.delete(there)
       return Object.freeze({ kind: 'bound' })
+    },
+
+    async spoil(input) {
+      const down = storeDown(instance, 'accounts')
+      if (down !== undefined) return down
+      const code = bindingCodeIn(String(field(input, 'code')))
+      const held = [...records.codes].find(([, each]) => each.code === code)
+      if (held === undefined) return Object.freeze({ kind: 'no-change' })
+      if (!instance.off.has('code-spoiled')) records.codes.delete(held[0])
+      return Object.freeze({ kind: 'spoiled' })
     },
 
     async recognize(input) {
@@ -158,6 +179,8 @@ export function outsideAccountsOver(
     async remove(input) {
       const owner = await ownerOf(input)
       if (owner.kind !== 'caller') return owner
+      if (records.codes.get(owner.key)?.platform === field(input, 'platform'))
+        records.codes.delete(owner.key)
       const removed = records.bindings.delete(pair(owner.key, String(field(input, 'platform'))))
       return Object.freeze({ kind: removed ? 'succeeded' : 'no-change' })
     },

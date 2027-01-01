@@ -61,6 +61,7 @@ export const OPERATIONS = Object.freeze({
   beginBinding: 'identity.begin-binding',
   completeBinding: 'identity.complete-binding',
   removeBinding: 'identity.remove-binding',
+  spoilCode: 'identity.spoil-code',
 })
 
 export const HANDLERS = Object.freeze({
@@ -205,6 +206,7 @@ export type OutsideFacts =
       forgetKey: string
     }>
   | (ActingFacts & Readonly<{ kind: 'remove-binding'; platform: string }>)
+  | Readonly<{ kind: 'spoil-code'; codeDigest: string }>
 
 export type OutsideQuery =
   | Readonly<{ query: 'holder-of'; platform: string; outside: string }>

@@ -229,6 +229,43 @@ function endingCases<P extends Person>(tools: Tools): readonly OutsideCase<P>[] 
       },
     },
     {
+      id: 'code-dies-with-who-asked',
+      rule: 'ID-66: a code goes with the login that asked for it, and with what the person takes off',
+      async run(context) {
+        const ada = await context.person('ada')
+        const bob = await context.person('bob')
+        const { governance, outside } = context.providers()
+        const taken = await ask(context, bob)
+        kindIs(
+          await outside.remove({ ...acting(bob), platform: SLACK }),
+          'no-change',
+          'taking off none',
+        )
+        check((await send(context, 'U2', taken)) === 'not-bound', 'a code outlived the taking off')
+        const code = await ask(context, ada)
+        await governance.revokeLogin({ login: ada.login.login, target: ada.login.login })
+        check((await send(context, 'U1', code)) === 'not-bound', 'a code outlived its login')
+        await isNobodys(context, 'U1', 'the sender is somebody')
+        return 'passed'
+      },
+    },
+    {
+      id: 'code-seen-by-others',
+      rule: 'ID-65: a code that others may have seen is void, and binds neither them nor the person',
+      async run(context) {
+        const ada = await context.person('ada')
+        const { outside } = context.providers()
+        const code = await ask(context, ada)
+        kindIs(await outside.spoil({ code: 'ACDE3467' }), 'no-change', 'voiding a code of nobody')
+        kindIs(await outside.spoil({ code }), 'spoiled', 'voiding a code')
+        kindIs(await outside.spoil({ code }), 'no-change', 'voiding it again')
+        for (const account of ['U2', 'U1'])
+          check((await send(context, account, code)) === 'not-bound', 'a void code bound')
+        check((await send(context, 'U1', await ask(context, ada))) === 'bound', 'a new one did not')
+        return 'passed'
+      },
+    },
+    {
       id: 'wrong-codes-rest',
       rule: 'ID-65: after so many wrong codes in a row an account there is not listened to for a while, and the answer stays the same',
       async run(context) {

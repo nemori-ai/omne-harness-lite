@@ -33,17 +33,20 @@ it(
         const answered = (count: number) =>
           pollUntil(
             'the assistant to answer in private',
-            async () => (await texts('me', mine)).filter(text => text.includes('绑')),
+            async () => (await texts('me', mine)).filter(text => /绑|作废/u.test(text)),
             said => said.length === count,
           )
 
-        const code = await own.code()
-        await slack.say('me', group, code)
-        await slack.say('me', mine, 'ACDE3467')
-        expect((await answered(1)).at(-1)).toContain('没绑上')
+        // Said where others read it, a code is void: whoever sends it after that binds nobody.
+        const spilt = await own.code()
+        await slack.say('me', group, `码是 ${spilt}`)
+        expect((await answered(1)).at(-1)).toContain('已经作废')
+        await slack.say('me', mine, spilt)
+        expect((await answered(2)).at(-1)).toContain('没绑上')
         expect(await own.bound()).toEqual([])
+        const code = await own.code()
         await slack.say('me', mine, code.toLowerCase())
-        expect((await answered(2)).at(-1)).toContain('绑上了')
+        expect((await answered(3)).at(-1)).toContain('绑上了')
         expect(await own.bound()).toEqual([expect.stringMatching(/^slack\/\w+:\w+$/u)])
         // The same code from somebody else binds nobody.
         const li = await slack.open('xiaoli')
@@ -79,7 +82,9 @@ it(
         expect(after).toMatch(/<said by="王宁"[^>]*>\n还有一件/u)
         expect(await state()).toBe('talking')
         expect(requests.length).toBeGreaterThan(3)
-        expect(JSON.stringify(await historyOf(tree, session))).not.toContain(code)
+        expect(JSON.stringify(await historyOf(tree, session))).not.toMatch(
+          new RegExp(`${code}|${spilt}`, 'u'),
+        )
       })
     } finally {
       await slack.close()

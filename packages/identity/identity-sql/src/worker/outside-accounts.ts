@@ -4,6 +4,7 @@ import { MEMBERSHIP_ACTIVE, type OutsideFacts } from './schema.ts'
 import {
   actingCaller,
   isTrue,
+  liveCaller,
   oneRow,
   orderKeySql,
   rowsOf,
@@ -72,10 +73,10 @@ function begin(facts: Facts<'begin-binding'>, port: ParticipantPort): Outcome {
   )
   if (member === undefined) return { outcome: 'denied' }
   port.execute(
-    `INSERT INTO id_binding_code (tenant_text, platform, digest, expires_at) VALUES (?, ?, ?, ?)
-      ON CONFLICT (tenant_text) DO UPDATE
-      SET platform = excluded.platform, digest = excluded.digest, expires_at = excluded.expires_at`,
-    [who.selection, facts.platform, facts.codeDigest, facts.expiresAt],
+    `INSERT OR REPLACE INTO id_binding_code
+      (tenant_text, platform, digest, login, credential_revision, expires_at)
+      SELECT ?, ?, ?, ?, revision, ? FROM id_credential WHERE account = ?`,
+    [who.selection, facts.platform, facts.codeDigest, facts.login, facts.expiresAt, who.account],
   )
   return { outcome: 'succeeded' }
 }
@@ -122,18 +123,21 @@ function complete(facts: Facts<'complete-binding'>, port: ParticipantPort): Outc
   const row = oneRow(
     port,
     `SELECT k.tenant_text AS tenant, k.platform AS platform, ${orderKeySql('k.expires_at')} <= ? AS late,
-        t.account AS account, c.revision AS revision
+        t.account AS account, c.revision AS revision, k.login AS login
       FROM id_binding_code k JOIN id_tenant t ON t.tenant_text = k.tenant_text
-      JOIN id_credential c ON c.account = t.account WHERE k.digest = ? LIMIT 1`,
+      JOIN id_credential c ON c.account = t.account AND c.revision = k.credential_revision
+      WHERE k.digest = ? LIMIT 1`,
     [facts.nowKey, facts.codeDigest],
   )
-  const code = row && {
+  const isAskersStill =
+    row !== undefined && liveCaller(port, text(row['login']), facts.nowKey).kind === 'caller'
+  const code = isAskersStill && {
     tenant: text(row['tenant']),
     platform: text(row['platform']),
     late: isTrue(row['late']),
   }
   const holder = holderOf(port, platform, outside)
-  if (row === undefined || code === undefined || !codeBinds({ code, platform, holder, resting }))
+  if (!isAskersStill || !code || !codeBinds({ code, platform, holder, resting }))
     return wrongCode(facts, port, wrong)
   port.execute(
     `DELETE FROM id_bound_account
@@ -165,7 +169,19 @@ function remove(facts: Facts<'remove-binding'>, port: ParticipantPort): Outcome 
     who.selection,
     facts.platform,
   ])
+  port.execute('DELETE FROM id_binding_code WHERE tenant_text = ? AND platform = ?', [
+    who.selection,
+    facts.platform,
+  ])
   return { outcome: stood ? 'succeeded' : 'no-change' }
+}
+
+function spoil({ codeDigest }: Facts<'spoil-code'>, port: ParticipantPort): Outcome {
+  const found = oneRow(port, 'SELECT 1 AS held FROM id_binding_code WHERE digest = ? LIMIT 1', [
+    codeDigest,
+  ])
+  port.execute('DELETE FROM id_binding_code WHERE digest = ?', [codeDigest])
+  return { outcome: found === undefined ? 'no-change' : 'spoiled' }
 }
 
 export function outsideAccount(facts: OutsideFacts, port: ParticipantPort): Outcome {
@@ -176,5 +192,7 @@ export function outsideAccount(facts: OutsideFacts, port: ParticipantPort): Outc
       return complete(facts, port)
     case 'remove-binding':
       return remove(facts, port)
+    case 'spoil-code':
+      return spoil(facts, port)
   }
 }

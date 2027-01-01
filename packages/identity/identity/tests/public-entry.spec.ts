@@ -10,6 +10,7 @@ it('publishes the first identity shapes: the principal authority, the qualificat
       'DEFAULT_BINDING_TERMS',
       'OUTSIDE_TEXT_LIMIT',
       'bindingCodeIn',
+      'bindingCodesWithin',
       'codeBinds',
       'mintBindingCode',
       'DEFAULT_TEAM_MODEL',

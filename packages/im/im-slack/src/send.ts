@@ -1,12 +1,13 @@
-import type {
-  CardFace,
-  CardInput,
-  FindAnswer,
-  FindInput,
-  Place,
-  RecardInput,
-  SendAnswer,
-  SendInput,
+import {
+  UNREACHABLE,
+  type CardFace,
+  type CardInput,
+  type FindAnswer,
+  type FindInput,
+  type Place,
+  type RecardInput,
+  type SendAnswer,
+  type SendInput,
 } from '@omne-harness/im-contract'
 import type { WebClient } from '@slack/web-api'
 import { troubleOf } from './client.ts'
@@ -83,7 +84,7 @@ async function postOnce(
     // Nothing was said yet, so whatever went wrong here, the message did not go.
     const trouble = troubleOf(error)
     if (trouble.kind === 'too-soon') return trouble
-    return refusedFor(trouble.kind === 'said' ? trouble.error : 'unreachable')
+    return refusedFor(trouble.kind === 'said' ? trouble.error : UNREACHABLE)
   }
   try {
     const { ts = '' } = await writer.chat.postMessage({
@@ -103,7 +104,7 @@ async function postOnce(
   } catch (error) {
     const trouble = troubleOf(error)
     if (trouble.kind === 'said') return refusedFor(trouble.error)
-    if (trouble.kind === 'not-made') return refusedFor('unreachable')
+    if (trouble.kind === 'not-made') return refusedFor(UNREACHABLE)
     return trouble.kind === 'too-soon' ? trouble : { kind: 'unknown', reason: 'no-answer' }
   }
 }

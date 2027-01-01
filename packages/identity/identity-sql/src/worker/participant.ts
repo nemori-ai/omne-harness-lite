@@ -157,6 +157,7 @@ const GOVERNANCE_SHAPES: Readonly<Record<GovernanceFacts['kind'], Shape>> = {
     ],
   },
   'remove-binding': { text: [...ACTING, 'platform'] },
+  'spoil-code': { text: ['codeDigest'] },
 }
 
 function isGovernanceKind(kind: unknown): kind is GovernanceFacts['kind'] {
@@ -695,6 +696,7 @@ function governance(
     case 'begin-binding':
     case 'complete-binding':
     case 'remove-binding':
+    case 'spoil-code':
       return reply(outsideAccount(facts, port).outcome)
     default: {
       const _exhaustive: never = facts

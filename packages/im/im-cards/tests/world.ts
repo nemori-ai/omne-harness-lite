@@ -70,6 +70,8 @@ export function createWorld(broken: Broken | null = null) {
   const messages = new Map<string, CardFace & { mark: string; person: string }>()
   const state = {
     isAway: false,
+    /** What was written may not be relied on yet, so nothing leaves. */
+    isShut: false,
     puts: 0,
     answer: null as SendAnswer | null,
     find: { kind: 'not-there' } as FindAnswer,
@@ -99,6 +101,10 @@ export function createWorld(broken: Broken | null = null) {
       bound.set(nameOf({ platform, account }), held.tenant)
       everBound.add(nameOf({ platform, account }))
       return 'bound'
+    },
+    async spoil(code) {
+      if (state.isAway) return 'unavailable'
+      return codes.delete(code) ? 'spoiled' : 'no-code'
     },
     isOf: async (tenant, who) =>
       state.isAway
@@ -193,7 +199,9 @@ export function createWorld(broken: Broken | null = null) {
       bindings,
       cards,
       store,
-      mayLeave: async () => {},
+      mayLeave: async () => {
+        if (state.isShut) throw new Error('nothing may leave')
+      },
       clock: { now: () => new Date(now).toISOString(), wait: async () => {} },
       timers: {
         after(ms, fire) {

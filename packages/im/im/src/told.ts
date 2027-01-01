@@ -16,10 +16,13 @@ function wordText({ from, at, kind, text, files, own }: Word): string {
   )
   const said = [plain(text), ...attached].filter(Boolean).join('\n') || '[no text, not shown]'
   const change = kind === 'edited' ? 'edited' : 'said'
-  // A tag of its own: a colleague can take any name, but can write no tag.
-  if (own && kind !== 'withdrawn') return `<user-${change} at="${at}">\n${said}\n</user-${change}>`
-  const who = own ? 'the user' : attribute(from.name)
-  const of = !own && isOutside(from.kind) ? ' company="outside"' : ''
+  // Tags of their own: a colleague can take any name, but can write no tag.
+  if (own)
+    return kind === 'withdrawn'
+      ? `<user-withdrawn at="${at}"/>`
+      : `<user-${change} at="${at}">\n${said}\n</user-${change}>`
+  const who = attribute(from.name)
+  const of = isOutside(from.kind) ? ' company="outside"' : ''
   if (kind === 'withdrawn') return `<withdrawn by="${who}"${of} at="${at}"/>`
   return `<${change} by="${who}"${of} at="${at}">\n${said}\n</${change}>`
 }

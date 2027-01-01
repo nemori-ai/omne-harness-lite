@@ -2238,6 +2238,7 @@ export type ToolGate = Readonly<{
         without?: string;
     }>;
     refusedFor?: 'session';
+    outside?: true;
 }>;
 export type ToolCommandReleaseDetail = Readonly<{
     kind: string;

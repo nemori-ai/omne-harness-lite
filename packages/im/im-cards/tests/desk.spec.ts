@@ -52,6 +52,12 @@ describe('a card that waits', () => {
       expect([text, buttons]).toEqual(['有一件事要你在应用里定。', []])
   })
 
+  it('is not answered by a word hung on no more than the reminder of it', async () => {
+    const world = await asked(cardOf({ words: null }))
+    const reply = heard('收到，晚点看', { quotes: 'D1:1' })
+    expect(await world.person.readsAs(T, 'a', reply)).toEqual({ kind: 'read', value: null })
+  })
+
   it('is not put before anybody while nobody is bound there, and is once somebody is', async () => {
     const world = createWorld()
     const close = await world.opens()
@@ -229,6 +235,61 @@ describe('putting a card', () => {
     await world.passes(600_000)
     expect(world.state.puts).toBe(1)
     expect(world.cardsKept()).toMatchObject([{ state: 'ended' }])
+  })
+
+  it.each([
+    ['nobody is reached', { kind: 'refused', reason: 'unreachable', gone: false }, false],
+    ['it is too soon', { kind: 'too-soon', afterMs: 1 }, false],
+    ['nothing may leave', null, true],
+  ] as const)('that did not go goes as soon as it can, once: %s', async (_why, answer, isShut) => {
+    const world = createWorld()
+    world.bound.set(MINE, T)
+    Object.assign(world.state, { answer, isShut })
+    await world.opens()
+    await world.waits(cardOf())
+    await world.passes(60_000)
+    expect(world.cardsKept()).toMatchObject([{ state: 'owed' }])
+    expect(world.messages.size).toBe(0)
+    Object.assign(world.state, { answer: null, isShut: false })
+    await world.passes(60_000)
+    await world.passes(60_000)
+    expect(world.messages.size).toBe(1)
+    expect(world.cardsKept()).toMatchObject([{ state: 'shown', message: expect.any(String) }])
+    await world.press([...world.messages.keys()][0] ?? '', 'once')
+    expect(world.state.decisions).toHaveLength(1)
+  })
+
+  it('whose ending could not be written is looked for by its mark, and not done again', async () => {
+    const world = createWorld()
+    world.bound.set(MINE, T)
+    const write = world.store.write
+    let writes = 0
+    Object.assign(world.store, {
+      write: (...given: Parameters<typeof write>) =>
+        (writes += 1) === 2 ? Promise.resolve({ kind: 'unknown' }) : write(...given),
+    })
+    world.state.find = { kind: 'found', id: 'D1:1', place: 'D1', topic: null }
+    await world.opens()
+    await world.waits(cardOf())
+    await world.passes(5_000)
+    expect(world.state.puts).toBe(1)
+    expect(world.cardsKept()).toMatchObject([{ state: 'shown', message: 'D1:1' }])
+  })
+
+  it('keeps the message that was pressed, whatever it knew of it before', async () => {
+    const world = createWorld()
+    world.bound.set(MINE, T)
+    world.state.answer = { kind: 'unknown', reason: 'no-answer' }
+    await world.opens()
+    await world.waits(cardOf())
+    const mark = world.cardsKept()[0]?.mark ?? ''
+    await Promise.all([
+      world.press('D1:7', 'once', { value: `${mark}:once` }),
+      world.changed(),
+      world.changed(),
+    ])
+    await world.settled()
+    expect(world.cardsKept()).toMatchObject([{ state: 'ended', message: 'D1:7' }])
   })
 
   it('goes on once what waits can be read again', async () => {

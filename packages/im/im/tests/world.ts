@@ -227,8 +227,12 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
               : { kind: 'read', value: bound.has(`${platform}/${who}`) },
           ),
         readsAs: (_tenant, _account, { text }) =>
-          Promise.resolve({ kind: 'read', value: text === CODE ? 'binding' : null }),
-        takes: step(async (_tenant, _word, { who }) => {
+          Promise.resolve({
+            kind: 'read',
+            value: text === CODE ? 'binding' : text.includes(CODE) ? 'spilt' : null,
+          }),
+        takes: step(async (_tenant, word, { who }) => {
+          if (word === 'spilt') return { kind: 'read' as const, value: 'void now' }
           if (flags.identityAway) return { kind: 'unavailable' as const }
           bound.add(`${who.platform}/${who.account}`)
           return { kind: 'read' as const, value: 'bound' }

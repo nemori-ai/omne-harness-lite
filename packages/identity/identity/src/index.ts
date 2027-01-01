@@ -132,6 +132,7 @@ export {
   DEFAULT_BINDING_TERMS,
   OUTSIDE_TEXT_LIMIT,
   bindingCodeIn,
+  bindingCodesWithin,
   codeBinds,
   mintBindingCode,
 } from './outside-accounts.ts'
@@ -146,5 +147,6 @@ export type {
   OutsideAccounts,
   OutsideRecognition,
   RemoveBindingOutcome,
+  SpoilCodeOutcome,
   StoredCode,
 } from './outside-accounts.ts'

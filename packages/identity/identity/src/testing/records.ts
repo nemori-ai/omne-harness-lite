@@ -66,6 +66,8 @@ export type BindingRecord = Readonly<{
   boundAt: Instant
 }>
 export type CodeRecord = Readonly<{
+  /** Who asked for it, as they called. */
+  asked: unknown
   tenant: TenantId
   platform: string
   code: string
@@ -114,8 +116,10 @@ export type DoubleCheck =
   | 'acting-tenant'
   | 'atomic-commit'
   | 'binding-ends-with-membership'
+  | 'code-of-a-live-login'
   | 'code-once'
   | 'code-short'
+  | 'code-spoiled'
   | 'create-binding'
   | 'duration-range'
   | 'expected-role'

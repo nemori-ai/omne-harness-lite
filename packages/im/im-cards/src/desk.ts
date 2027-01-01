@@ -57,8 +57,8 @@ export function createDesk(deps: DeskDeps, tenant: string, on: DeskOn) {
     const stands = kept.filter(({ isLetGo, person: whose }) => !isLetGo && whose === person)
     for (const card of waits) {
       if (signal.aborted) return false
-      if (!stands.some(shown => shown.card === card.card && shown.revision === card.revision))
-        await shelf.puts(card, person)
+      const there = stands.find(each => each.card === card.card && each.revision === card.revision)
+      if (there === undefined || there.state === 'owed') await shelf.puts(card, person, there)
     }
     return waits.length > 0
   }
@@ -76,15 +76,21 @@ export function createDesk(deps: DeskDeps, tenant: string, on: DeskOn) {
         isRecalled = true
         if (await looks()) later(LOOK_MS)
       } catch (error) {
+        // What was being put meanwhile may or may not be there.
+        isRecalled = false
         deps.report(error)
         later(AGAIN_MS)
       }
     }
   }
+  function worked(): void {
+    working = null
+    if (isAsked && isOpen) soon()
+  }
   function soon(): void {
     isAsked = true
     cancel()
-    if (isOpen) working ??= works().finally(() => (working = null))
+    if (isOpen) working ??= works().finally(worked)
   }
   function later(ms: number): void {
     cancel()
@@ -104,7 +110,7 @@ export function createDesk(deps: DeskDeps, tenant: string, on: DeskOn) {
     for (let more = ASKS; answered.kind === 'unknown' && more > 0; more -= 1)
       answered = await cards.answer(tenant, given)
     if (answered.kind === 'decided' || answered.kind === 'void')
-      await shelf.ends({ ...shown, state: 'shown', message }, answered as CardEnd)
+      await shelf.ends(shown, answered as CardEnd, message)
     if (answered.kind !== 'decided') says(from, SAYS[answered.kind])
     soon()
   }
@@ -114,7 +120,6 @@ export function createDesk(deps: DeskDeps, tenant: string, on: DeskOn) {
   return {
     soon,
     asks: shelf.asks,
-    /** Only in private, and only on what was put before somebody here. */
     async pressed(press: Press): Promise<void> {
       const value = pressOf(press.value)
       if (press.place.kind !== 'private' || value === null) return
@@ -125,9 +130,10 @@ export function createDesk(deps: DeskDeps, tenant: string, on: DeskOn) {
       const shown = read(await shelf.find({ message }))
       await answers(shown, { from, on: message }, { kind: 'words', text })
     },
-    async isShown(message: string): Promise<StoreRead<boolean>> {
+    /** Whether a word hung on it can be an answer: where only a reminder stands, nothing is asked. */
+    async isAsked(message: string): Promise<StoreRead<boolean>> {
       const found = await shelf.find({ message })
-      return found.kind === 'read' ? { kind: 'read', value: found.value !== null } : found
+      return found.kind === 'read' ? { kind: 'read', value: found.value?.buttons === true } : found
     },
     async close(): Promise<void> {
       isOpen = false

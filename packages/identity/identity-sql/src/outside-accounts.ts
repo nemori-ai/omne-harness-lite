@@ -129,6 +129,19 @@ export function outsideAccountsOver(deps: Deps): OutsideAccounts {
       return written.reply.outcome === 'not-bound' ? NOT_BOUND : deps.malformed()
     },
 
+    async spoil(input) {
+      const code = bindingCodeIn(named(input, 'code') ?? '')
+      if (code === undefined) return Object.freeze({ kind: 'no-change' })
+      if (deps.stopped()) return unavailable('provider-stopped')
+      const facts = { kind: 'spoil-code', codeDigest: sha256Hex(code) } as const
+      const written = await write(OPERATIONS.spoilCode, facts)
+      if (written.kind !== 'written') return written
+      const { outcome } = written.reply
+      return outcome === 'spoiled' || outcome === 'no-change'
+        ? Object.freeze({ kind: outcome })
+        : deps.malformed()
+    },
+
     async recognize(input) {
       const [platform, outside] = [named(input, 'platform'), named(input, 'account')]
       if (platform === undefined || outside === undefined) return NOT_BOUND

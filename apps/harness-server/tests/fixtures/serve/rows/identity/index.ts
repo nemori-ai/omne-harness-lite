@@ -32,6 +32,7 @@ class ReservationsImpl extends StandingReservationsService {
 class OutsideAccountsImpl extends OutsideAccountsService {
   readonly begin = async () => ({ kind: 'basis-unavailable' as const, diagnostic: 'fixture' })
   readonly complete = this.begin
+  readonly spoil = this.begin
   readonly recognize = this.begin
   readonly accountOf = this.begin
   readonly list = this.begin

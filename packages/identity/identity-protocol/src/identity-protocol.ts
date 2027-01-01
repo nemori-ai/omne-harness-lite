@@ -64,6 +64,7 @@ export const identityProtocol = defineProtocol({
       body: ruleCodec(bindingAsked),
       outcomes: { succeeded: ruleCodec(bindingCode), 'stage-not-provided': true },
       carriesCredential: true,
+      byPerson: true,
       since: 4,
     },
     'list-bound-accounts': {
@@ -80,6 +81,7 @@ export const identityProtocol = defineProtocol({
       limit: 'small',
       body: ruleCodec(bindingAsked),
       outcomes: { succeeded: emptyBody, 'no-change': emptyBody, 'stage-not-provided': true },
+      byPerson: true,
       since: 4,
     },
     'revoke-login': {

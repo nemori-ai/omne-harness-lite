@@ -1,5 +1,6 @@
 import type { DeskOn, ImStore, PersonDesk, ShownCard, StoreRead } from '@omne-harness/im'
 import {
+  shownEventOf,
   shownStep,
   type CardFace,
   type SendAnswer,
@@ -17,12 +18,6 @@ export type ShelfDeps = Readonly<{
 }>
 const ASKS = 3
 const LOST: SendAnswer = { kind: 'unknown', reason: 'threw' }
-const EVENT = {
-  sent: 'sent',
-  refused: 'refused',
-  unknown: 'unknown',
-  'too-soon': 'refused',
-} as const
 
 class Unread extends Error {
   constructor() {
@@ -49,11 +44,14 @@ export function createShelf(deps: ShelfDeps, tenant: string, on: DeskOn) {
   const find = (by: Parameters<ImStore['card']>[2]) => store.card(tenant, account, by)
   const all = (ofThese: readonly string[]) => store.cards(tenant, account, ofThese)
 
-  async function ends(shown: ShownCard, end: CardEnd | 'let-go'): Promise<void> {
-    const { state, does } = shownStep(shown.state, 'closed')
-    await keeps({ ...shown, state, isLetGo: end === 'let-go' })
-    if (does !== 'wipe' || !shown.buttons || shown.message === null) return
-    const input = { ...access, message: shown.message, face: endedFace(shown.text, end) }
+  /** `pressed`: the message somebody just answered on, so it is there whatever is known of it. */
+  async function ends(given: ShownCard, end: CardEnd | 'let-go', pressed?: string): Promise<void> {
+    const shown = read(await find({ mark: given.mark })) ?? given
+    const message = pressed ?? shown.message
+    const { state, does } = shownStep(pressed === undefined ? shown.state : 'shown', 'closed')
+    await keeps({ ...shown, state, message, isLetGo: end === 'let-go' })
+    if (does !== 'wipe' || !shown.buttons || message === null) return
+    const input = { ...access, message, face: endedFace(shown.text, end) }
     // It stands as it did where this fails, and a press on it finds that it is over.
     await provider.recard?.(input).catch(deps.report)
   }
@@ -64,9 +62,11 @@ export function createShelf(deps: ShelfDeps, tenant: string, on: DeskOn) {
       ? provider.card({ ...input, person, face })
       : provider.send({ ...input, to: { place: null, person, topic: null }, text: face.text })
   }
-  async function puts({ card, revision, ...rest }: WaitingCard, person: string): Promise<void> {
-    const mine = mark()
-    const face = faceOf({ card, revision, ...rest }, mine, provider.about)
+  /** `before`: the same card, known not to have gone. */
+  async function puts(waiting: WaitingCard, person: string, before?: ShownCard): Promise<void> {
+    const { card, revision } = waiting
+    const mine = before?.mark ?? mark()
+    const face = faceOf(waiting, mine, provider.about)
     const written = await keeps({
       mark: mine,
       account,
@@ -80,13 +80,17 @@ export function createShelf(deps: ShelfDeps, tenant: string, on: DeskOn) {
       text: face.text,
       at: clock.now(),
     })
-    await deps.mayLeave()
+    const isLetOut = await deps.mayLeave().then(
+      () => true,
+      () => false,
+    )
+    if (!isLetOut) return settles(written, 'not-gone', null)
     let answer = await gives(mine, person, face).catch(() => LOST)
     for (let more = ASKS; answer.kind === 'too-soon' && more > 0 && !signal.aborted; more -= 1) {
       await clock.wait(answer.afterMs)
       answer = await gives(mine, person, face).catch(() => LOST)
     }
-    await settles(written, EVENT[answer.kind], answer.kind === 'sent' ? answer.id : null)
+    await settles(written, shownEventOf(answer), answer.kind === 'sent' ? answer.id : null)
   }
 
   async function settles(shown: ShownCard, event: ShownEvent, message: string | null) {

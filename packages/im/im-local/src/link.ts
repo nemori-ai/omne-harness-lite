@@ -163,6 +163,7 @@ export function createAccountLink(
     failed = 0
     if (boundAs !== null) {
       await leaves()
+      if (stop.signal.aborted) return
       leaves = person.opens(tenant, { use, boundAs, provider, signal: stop.signal, says })
     }
     tells()

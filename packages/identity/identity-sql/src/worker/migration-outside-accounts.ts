@@ -14,7 +14,7 @@ const migration: MigrationModule = {
     port.execute(
       `CREATE TABLE id_binding_code (
       tenant_text TEXT NOT NULL PRIMARY KEY, platform TEXT NOT NULL, digest TEXT NOT NULL UNIQUE,
-      expires_at TEXT NOT NULL) STRICT`,
+      login TEXT NOT NULL, credential_revision INTEGER NOT NULL, expires_at TEXT NOT NULL) STRICT`,
       [],
     )
     port.execute(

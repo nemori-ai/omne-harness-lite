@@ -15,6 +15,11 @@ export const bindingsOf = (ctx: Context): ReturnType<ImHost['bindings']> => {
         ? 'unavailable'
         : answer.kind
     },
+    async spoil(code) {
+      const answer = await outside()?.spoil({ code })
+      if (answer === undefined || answer.kind === 'basis-unavailable') return 'unavailable'
+      return answer.kind === 'spoiled' ? 'spoiled' : 'no-code'
+    },
     async isOf(tenant, who) {
       const known = await outside()?.recognize(who)
       if (known === undefined || known.kind === 'basis-unavailable') return AWAY

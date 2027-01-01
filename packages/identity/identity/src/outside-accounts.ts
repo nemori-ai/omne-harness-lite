@@ -35,6 +35,10 @@ const DIGITS = '34679'
 const ALPHABET = `${LETTERS}${DIGITS}`
 const LENGTH = 8
 const CODE = new RegExp(`^[${ALPHABET}]{${LENGTH}}$`, 'u')
+const PIECES = new RegExp(
+  `(?<![A-Z0-9])[${ALPHABET}](?:[ -]?[${ALPHABET}]){${LENGTH - 1}}(?![A-Z0-9])`,
+  'gu',
+)
 const among = (letters: string, text: string): boolean =>
   [...text].some(each => letters.includes(each))
 
@@ -43,6 +47,10 @@ export function bindingCodeIn(text: string): string | undefined {
   const plain = text.trim().replace(/[\s-]/gu, '').toUpperCase()
   return CODE.test(plain) && among(LETTERS, plain) && among(DIGITS, plain) ? plain : undefined
 }
+
+/** What could be a code somewhere in a text, so that one said before others is known. */
+export const bindingCodesWithin = (text: string): readonly string[] =>
+  [...text.toUpperCase().matchAll(PIECES)].flatMap(([piece]) => bindingCodeIn(piece) ?? [])
 
 export function mintBindingCode(): string {
   for (;;) {
@@ -82,6 +90,11 @@ export type CompleteBindingOutcome =
   | Readonly<{ kind: 'not-bound' }>
   | GovernanceBasisUnavailable
 
+export type SpoilCodeOutcome =
+  | Readonly<{ kind: 'spoiled' }>
+  | GovernanceNoChange
+  | GovernanceBasisUnavailable
+
 export type OutsideRecognition =
   | Readonly<{ kind: 'bound'; tenant: TenantId }>
   | Readonly<{ kind: 'not-bound' }>
@@ -107,10 +120,10 @@ export type RemoveBindingOutcome =
 
 /** Which account on another platform is whose own (identity 「绑定的外部账号」). It is no login and no principal: nothing that logs in, recognizes a login or acts for a tenant reads it. */
 export interface OutsideAccounts {
-  /** The code is given here once, and the one asked for before is void. */
   begin(input: GovernanceActing & Readonly<{ platform: string }>): Promise<BeginBindingOutcome>
-  /** `not-bound` never says what was wrong. */
   complete(input: OutsideAccount & Readonly<{ code: string }>): Promise<CompleteBindingOutcome>
+  /** Somebody else may have seen it: it binds nobody any more. */
+  spoil(input: Readonly<{ code: string }>): Promise<SpoilCodeOutcome>
   recognize(input: OutsideAccount): Promise<OutsideRecognition>
   accountOf(input: Readonly<{ tenant: TenantId; platform: string }>): Promise<OutsideAccountReading>
   list(input: GovernanceActing): Promise<BoundAccountsOutcome>

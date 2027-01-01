@@ -4,19 +4,16 @@ import type { AccountInUse } from './ports.ts'
 
 /** Somebody on a platform, as an account bound elsewhere is named: the platform with the workspace it is of. */
 export type Somebody = Readonly<{ platform: string; account: string }>
+export type OtherThanWords = 'binding' | 'card' | 'spilt'
 /** What tells the person themselves from whoever else writes, and takes what only they can give. */
 export interface Person {
   /** Read anew each time; what was bound a moment ago may be taken off by now. */
   isThem(tenant: string, who: Somebody): Promise<StoreRead<boolean>>
-  /** What a whole private message is besides words: a code to bind an account with, or the answer to a card. */
-  readsAs(
-    tenant: string,
-    account: string,
-    heard: Heard,
-  ): Promise<StoreRead<'binding' | 'card' | null>>
+  /** What a message is besides words: a code to bind an account with, or the answer to a card, both in private alone; `spilt`: a code that others may have seen, and that is void by now. */
+  readsAs(tenant: string, account: string, heard: Heard): Promise<StoreRead<OtherThanWords | null>>
   takes(
     tenant: string,
-    word: 'binding' | 'card',
+    word: OtherThanWords,
     from: Readonly<{ account: string; who: Somebody; heard: Heard }>,
   ): Promise<StoreRead<string | null>>
 }

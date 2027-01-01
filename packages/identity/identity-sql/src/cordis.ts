@@ -108,6 +108,7 @@ class IdentitySqlGovernanceService extends IdentityGovernanceService {
 class SqlOutsideAccountsService extends OutsideAccountsService {
   readonly begin: OutsideAccounts['begin']
   readonly complete: OutsideAccounts['complete']
+  readonly spoil: OutsideAccounts['spoil']
   readonly recognize: OutsideAccounts['recognize']
   readonly accountOf: OutsideAccounts['accountOf']
   readonly list: OutsideAccounts['list']
@@ -116,6 +117,7 @@ class SqlOutsideAccountsService extends OutsideAccountsService {
     super(ctx)
     this.begin = input => outside.begin(input)
     this.complete = input => outside.complete(input)
+    this.spoil = input => outside.spoil(input)
     this.recognize = input => outside.recognize(input)
     this.accountOf = input => outside.accountOf(input)
     this.list = input => outside.list(input)
