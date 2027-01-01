@@ -110,8 +110,9 @@ final class Composing: NSTextView {
     one.action = #selector(acted)
     add(id, one, box)
   }
-  /// By what it is: macOS 14 does not say of every sort of control what it was named here.
-  @objc private func acted(_ sender: NSControl) { informed[shown.first { $0.value === sender }?.key ?? "?", default: 0] += 1 }
+  @objc private func acted(_ sender: NSControl) { informed[sender.accessibilityIdentifier(), default: 0] += 1 }
+  /// macOS 14 tells of this one as if something else had sent it.
+  @objc private func stepped() { informed["stepper", default: 0] += 1 }
 
   private func marks() {
     add("ticks", ticks, (20, 2, 120, 10))
@@ -127,6 +128,7 @@ final class Composing: NSTextView {
     acts("check", check, (240, 262, 90, 22))
     add("card", Card { [weak self] in self?.carried.append($0) }, (340, 262, 50, 22))
     acts("stepper", stepper, (400, 258, 20, 28))
+    stepper.action = #selector(stepped)
     acts("radio-a", radios[0], (240, 290, 90, 22))
     acts("radio-b", radios[1], (340, 290, 90, 22))
     add("strip", Strip(), (232, 320, 208, 24))
