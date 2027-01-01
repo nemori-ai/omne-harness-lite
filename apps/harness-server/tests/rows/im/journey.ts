@@ -96,3 +96,36 @@ export function agentThat(
   })
   return { requests, script }
 }
+
+const SLACK_THERE = async (me: Person): Promise<string> => {
+  const { boundAs } = await me.stands('linked').then(account => account ?? { boundAs: undefined })
+  if (boundAs === undefined) throw new Error('nobody can be bound there')
+  return boundAs
+}
+/** What the person does in the application for their own account there. */
+export const ownAccount = (tree: ReleaseTree, me: Person) => {
+  const { identity } = tree.clients
+  const bound = async () => {
+    const read = await identity['list-bound-accounts']({})
+    if (read.outcome !== 'succeeded') throw new Error(`what is bound: ${read.outcome}`)
+    return read.body.accounts.map(({ platform, account }) => `${platform}:${account}`)
+  }
+  return {
+    bound,
+    async code(): Promise<string> {
+      const asked = await identity['begin-account-binding']({ platform: await SLACK_THERE(me) })
+      if (asked.outcome !== 'succeeded') throw new Error(`a code: ${asked.outcome}`)
+      return asked.body.code
+    },
+    takesOff: async () =>
+      (await identity['remove-account-binding']({ platform: await SLACK_THERE(me) })).outcome,
+  }
+}
+/** Binds who is `me` in the stand-in by sending the code in private, and gives that private talk. */
+export async function binds(tree: ReleaseTree, me: Person, slack: Slack): Promise<string> {
+  const own = ownAccount(tree, me)
+  const mine = await slack.open('me')
+  await slack.say('me', mine, await own.code())
+  await pollUntil('the account to be bound', own.bound, accounts => accounts.length === 1)
+  return mine
+}

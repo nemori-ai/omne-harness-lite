@@ -521,6 +521,8 @@ export async function startSlack(options: SlackOptions = {}) {
     room: (name: string): string => roomIds.get(name) ?? '',
     user: (name: string): string => userIds.get(name) ?? '',
     messages: messagesIn,
+    /** What one of them sees there: a private talk is seen by whoever is in it. */
+    reads: (as: string, channel: string) => messagesIn(channel, tokenOf(as)),
     /** The private talk of a colleague with the assistant. */
     async open(as: string): Promise<string> {
       const { channel } = await through(as, 'conversations.open', { users: BOT.user })

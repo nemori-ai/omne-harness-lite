@@ -171,7 +171,8 @@
         "identityGovernance",
         "standingReservations",
         "standingDestinationResolver",
-        "principalVerifier"
+        "principalVerifier",
+        "outsideAccounts"
       ]
     },
     {
@@ -705,7 +706,8 @@
     {
       "row": "identity-access",
       "names": [
-        "identityGovernance"
+        "identityGovernance",
+        "outsideAccounts"
       ]
     },
     {

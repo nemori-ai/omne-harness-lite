@@ -1,4 +1,4 @@
-import { principalIssuerKey } from '@omne-harness/identity/cordis'
+import { outsideAccountsKey, principalIssuerKey } from '@omne-harness/identity/cordis'
 import { imPlugin, type ImHost } from '@omne-harness/im-plugin/cordis'
 import {
   storageKey,
@@ -40,6 +40,7 @@ export const imHost: ImHost = {
     tenantDomainsKey,
     TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
     principalIssuerKey,
+    outsideAccountsKey,
     officialPrincipalsKey,
     tenantAssetsKey,
     settingsSecretCustodyKey,
