@@ -198,6 +198,15 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - 报出：`packages/`、`apps/` 的 `src` 里就地写着的 `experiment: { … }`，它的 `review` 不是就地写的 `x.y.z`，或发行版本已经到了、过了它；有实验项而读不出发行版本。
 - 不覆盖：实验面整个由别处算出或引用进来的声明；缺省值是不是真的等于没有这一项时的行为。
 
+### 起定时器要经时间源
+
+`no-host-timer` 登记在 `REPOSITORY_RULES`，守时间正文[和各领域的关系](../../docs/architecture/runtime/time.md#和各领域的关系)里「只有系统时间源读宿主的时钟与定时器」的后一半；读时刻由 `no-wall-clock` 守。
+
+- 扫描 `packages/*/*/src/` 与 `apps/*/src/`。系统时间源自己、测试路径与 `src/testing` 入口不扫。
+- 报出：把宿主的 `setTimeout`、`setInterval` 当值用，就地调用与交给别处都算，含 `globalThis` 等全局对象的成员、从 `node:timers` 与 `node:timers/promises` 导入后改的名字；以及 `AbortSignal.timeout`。
+- 已有的逐份记在 `src/rules/no-host-timer.baseline.ts`，写路径与处数，只减不增：多出一处报在那一处上，少了要收紧名单，一处不剩或文件不在了要删掉那一条。被查的树里没有系统时间源时，不核名单里有没有多余的条目。
+- 不覆盖：`setImmediate` 与动画帧，它们不按时长等；字符串里的源码；经可变变量或别的模块转手的定时器；Worker 与子进程里拿不到时间源而不得不起的，与可以改走时间源的，名单里不分。
+
 ### 占用上限的登记
 
 `held-limits-registered` 登记在 `REPOSITORY_RULES`，守横切概念[上限与占用](../../docs/architecture/cross-cutting-concepts.md#上限与占用)。登记文件 `apps/harness-server/src/local/held-limits.json` 归 harness-server，本成员只读它。
