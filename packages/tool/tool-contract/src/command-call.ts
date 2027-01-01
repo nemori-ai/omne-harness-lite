@@ -525,7 +525,7 @@ export function commandCallSchema(definition: CommandTable): JsonValue {
     ],
   }
   const properties: JsonEntry[] = [entry(COMMAND_FIELD, command)]
-  if (definition.commands.some(item => item.background !== undefined))
+  if (definition.commands.some(item => item.background !== undefined || item.carries === true))
     properties.push(
       entry(INTENT_FIELD, {
         kind: 'object',

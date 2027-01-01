@@ -4,6 +4,7 @@ import {
   blocksOf,
   describeCall,
   encodePosition,
+  modelTexts,
   type Placed,
 } from '@omne-harness/session-reading'
 import type { SessionId } from '@omne-harness/session-contract'
@@ -27,10 +28,7 @@ export function wordsOf(entry: unknown): string {
 
 type Kinded = Readonly<{ id?: unknown; kind?: unknown }>
 const kindOf = (entry: unknown): unknown => (entry as Kinded | null)?.kind
-const textOf = (entry: unknown): string =>
-  (blocksOf(entry) as readonly Shown[])
-    .flatMap(({ text }) => (typeof text === 'string' ? [text] : []))
-    .join('\n')
+const textOf = (entry: unknown): string => modelTexts(blocksOf(entry)).join('\n')
 
 /** What entries of a history mean to a book, in their order. */
 export function seenIn(

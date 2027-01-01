@@ -200,8 +200,9 @@ export interface ToolEnvironment<P, E> {
 }
 export interface ToolBindings<P, E> {
   inspect(input: ToolInspection<P>): Reply<ToolAvailability>
+  /** `isResuming`: the call waited, so an author may take it up whose tool changed around the command it asked for. */
   resolve(
-    input: CallAccess<P> & Readonly<{ request: FixedToolRequest }>,
+    input: CallAccess<P> & Readonly<{ request: FixedToolRequest; isResuming?: true }>,
   ): Reply<ToolExecutorBinding<P, E>>
   recover(input: CallAccess<P> & Readonly<{ start: ToolStartRecord }>): Reply<ToolRecoveryBinding>
   /** Nothing of the call runs or will be asked of its author: what this process holds for it goes. */

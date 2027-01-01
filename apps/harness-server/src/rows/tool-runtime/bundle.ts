@@ -1,5 +1,4 @@
 import { defaultResultPolicy } from '@omne-harness/tool-contract/provider'
-import { PROGRAM_PARENTS } from '../../entry/tool-program-requests.ts'
 import { TOOL_READ_ARGUMENTS } from '../../entry/tool-read-budget.ts'
 import { releaseCatalogViewOf } from '../tool-bindings/catalog-view.ts'
 import { toolPlacesOf } from './tool-places.ts'
@@ -21,8 +20,12 @@ import {
 import { admitMaintainer } from '../../entry/execution-authorities.ts'
 import { sourcedEntriesOf, sourceListsName } from '../../entry/tool-entry-sources.ts'
 import { runTimeOf } from '../../entry/time.ts'
-import { releaseCurrentDefinitions, releaseOf } from '../../entry/tool-release.ts'
-import { isReleaseToolRequest, isReleaseToolsRequest } from '../../entry/tool-forward-requests.ts'
+import { releaseCurrentDefinitions, releaseOf, wholeReleaseOf } from '../../entry/tool-release.ts'
+import {
+  PROGRAM_PARENTS,
+  isReleaseToolRequest,
+  isReleaseToolsRequest,
+} from '../../entry/tool-forward-requests.ts'
 import {
   admittedTargetResidency,
   currentTargetResidency,
@@ -39,6 +42,7 @@ import { sessionWorkOf } from './session-work.ts'
 import type { ToolRuntimeConfig } from './config.ts'
 import { callSettledIn } from '../workspace/file-news.ts'
 import { toolChangesKept } from '../workspace/tool-changes.ts'
+import { endpointMayCome } from '../mcp/plugin-clients.ts'
 import { sessionActionStandingKey } from '../authorization/action-standing.ts'
 import { standingSourcesOf } from './call-standing.ts'
 import { createReleaseEnvironment } from './environment.ts'
@@ -127,10 +131,9 @@ function inputFor(
 ) {
   const identity = createReleaseToolIdentity(holder)
   const store = lateStore(holder)
-  const residency = currentTargetResidency(
-    () => releaseCatalogViewOf(root),
-    () => sourcedEntriesOf(root),
-  )
+  const view = () => releaseCatalogViewOf(root)
+  const sourced = () => sourcedEntriesOf(root)
+  const residency = currentTargetResidency(view, sourced)
   const sources = createLocalInvocationSource({
     store,
     authority: identity.sourceAuthority,
@@ -188,7 +191,15 @@ function inputFor(
     },
     content: null,
     sources: { ...sources, guard: withTargetResidency(sources.guard, store, residency) },
-    access: { ...identity.access, target: admittedTargetResidency(store, residency) },
+    access: {
+      ...identity.access,
+      target: admittedTargetResidency(store, residency, {
+        view,
+        sourced,
+        mayStillCome: (tenant, name) => endpointMayCome(root, tenant, name),
+        release: () => wholeReleaseOf(root),
+      }),
+    },
     subjects: identity.subjects,
     grants: runScopeGrants(),
     guardsOf: () => [],

@@ -2245,6 +2245,13 @@ export type AssemblyFailure = Readonly<{
     field: string;
     reason: InvalidReason;
 }> | Readonly<{
+    kind: 'invalid';
+    field: string;
+    reason: 'refused-by-model';
+    model: Extract<M.ModelFailure, {
+        kind: 'invalid' | 'unsupported';
+    }>;
+}> | Readonly<{
     kind: 'unavailable';
     owner: UnavailableOwner;
     diagnostic: string;

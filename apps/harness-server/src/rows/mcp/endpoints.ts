@@ -59,7 +59,10 @@ export type EndpointFacts = Readonly<{
     tenant: TenantId,
     endpoint: string,
   ): Promise<ReadonlyMap<string, EndpointSettingRead> | 'unknown'>
-  credential(tenant: TenantId, endpoint: string): Promise<Outcome<CredentialPresence, 'unknown'>>
+  credential(
+    tenant: TenantId,
+    endpoint: Readonly<{ name: string; holding: string }>,
+  ): Promise<Outcome<CredentialPresence, 'unknown'>>
   placedCredential(
     tenant: TenantId,
     holding: string,
@@ -172,7 +175,10 @@ async function settingsOf(
   if (timeout === undefined || timeout.kind === 'secret') return fail('unknown')
   if (secured && credential?.kind !== 'secret') return fail('unknown')
   if (oauth && (clientId === undefined || clientId.kind === 'secret')) return fail('unknown')
-  const kept = secured && !oauth ? await facts.credential(tenant, name) : succeed(undefined)
+  const kept =
+    secured && !oauth
+      ? await facts.credential(tenant, { name, holding: holdingRef })
+      : succeed(undefined)
   if ('failure' in kept) return kept
   return succeed({
     settings: {

@@ -1075,7 +1075,7 @@ describe('the workspace a session stands at', () => {
     expect(toBoth).not.toHaveProperty('emptied')
     const both = commit(start, inDrb([shop, docs]))
     expect(attachedWorkspaces(both)).toEqual([shop, docs])
-    const running = { ...both, run: { kind: 'active' } } as unknown as WorkSnapshot
+    const running = { ...both, run: { kind: 'active', initial: [] } } as unknown as WorkSnapshot
     const away = changeWorkspace(null, null, undefined, { ...EMPTIED, by: AGENT })
     expect(changeOf(away, running)).toMatchObject({
       workspace: null,

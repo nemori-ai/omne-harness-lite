@@ -2,7 +2,7 @@ import type { Message } from '@omne-harness/message'
 import { decodeEntry, type SessionEntry } from './entries.ts'
 import type { HistoryEntry } from './faces.ts'
 import type { DurableEvidence, EntryId, InputId, RunId } from './identity.ts'
-import { foldInputFate, type InputFate } from './input-fate.ts'
+import { foldInputFate, type FateEntry, type InputFate } from './input-fate.ts'
 import type { AdmittedSource } from './input-sources.ts'
 import type { Attendance, RoutedInput, WorkSnapshot } from './values.ts'
 
@@ -51,7 +51,8 @@ export function waitingCalls(snapshot: WorkSnapshot): readonly WaitingCall[] {
 }
 
 export function previewOf(message: Message): string {
-  const text = message.blocks
+  const words = message.blocks.filter(block => block.kind === 'text' && block.visibility.toModel)
+  const text = (words.length > 0 ? words : message.blocks)
     .map(block => ('text' in block && typeof block.text === 'string' ? block.text : ''))
     .filter(part => part !== '')
     .join(' ')
@@ -61,14 +62,22 @@ export function previewOf(message: Message): string {
     : `${points.slice(0, PENDING_PREVIEW_CHARS).join('')}…`
 }
 
-function decoded(rows: Iterable<HistoryEntry>): SessionEntry[] | null {
-  const out: SessionEntry[] = []
-  for (const row of rows) {
-    const entry = decodeEntry(row)
-    if (!('ok' in entry)) return null
-    out.push(entry.ok)
-  }
-  return out
+function decodedRow(row: HistoryEntry): SessionEntry | null {
+  const entry = decodeEntry(row)
+  return 'ok' in entry ? entry.ok : null
+}
+
+function fateEntryOf(row: HistoryEntry): FateEntry | null {
+  if (row.kind === 'message.assistant') return { kind: row.kind }
+  return row.kind === 'message.delivered' ? deliveryOf(row) : decodedRow(row)
+}
+
+function deliveryOf({ payload }: HistoryEntry): FateEntry | null {
+  const named =
+    payload.kind === 'object' ? payload.entries.find(({ key }) => key === 'input')?.value : null
+  return named?.kind === 'string'
+    ? { kind: 'message.delivered', input: named.value as InputId }
+    : null
 }
 
 type Accepted = Readonly<{ position: EntryId; source: AdmittedSource; said?: unknown }>
@@ -124,12 +133,17 @@ export function pendingPageOf(
   return { inputs: page, next: rest.length > page.length && last ? last.position : null }
 }
 
-/** The fate of an input from stored rows of the fate kinds. `unreadable`: a row does not read. */
+/** The fate of an input from stored rows of the fate kinds. The rows may leave their messages out. `unreadable`: a row does not read. */
 export function inputFateOfRows(
   input: InputId,
   rows: Iterable<HistoryEntry>,
   attendance: Attendance,
 ): Readonly<{ fate: InputFate | null }> | 'unreadable' {
-  const entries = decoded(rows)
-  return entries === null ? 'unreadable' : { fate: foldInputFate(input, entries, attendance) }
+  const entries: FateEntry[] = []
+  for (const row of rows) {
+    const entry = fateEntryOf(row)
+    if (entry === null) return 'unreadable'
+    entries.push(entry)
+  }
+  return { fate: foldInputFate(input, entries, attendance) }
 }

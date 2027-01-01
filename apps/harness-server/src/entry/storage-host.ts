@@ -74,24 +74,37 @@ type AdapterState = {
 const NO_DRAIN_MS = 0
 const neverDelays = { delay: () => new Promise<void>(() => {}) }
 
-type CloseSummary = Readonly<{ failed: number; writer: number; reader: number }>
+type CloseSummary = Readonly<{
+  failed: number
+  writer: number
+  reader: number
+  unnamed: number
+  unsynced: number
+  lateMs: number
+}>
 
 function summarize(results: readonly PromiseSettledResult<StorageCloseResult>[]): CloseSummary {
   let failed = 0
   let writer = 0
   let reader = 0
+  let unnamed = 0
+  let unsynced = 0
+  let lateMs = 0
   for (const result of results) {
     if (result.status === 'rejected') {
       failed += 1
       continue
     }
     if (result.value.kind !== 'incomplete') continue
+    lateMs = Math.max(lateMs, result.value.lateMs)
+    if (result.value.waitsFor === 'last-sync') unsynced += 1
+    else if (result.value.residuals.length === 0) unnamed += 1
     for (const residual of result.value.residuals) {
       if (residual.workerRole === 'writer') writer += 1
       else reader += 1
     }
   }
-  return { failed, writer, reader }
+  return { failed, writer, reader, unnamed, unsynced, lateMs }
 }
 
 async function closeAll(state: AdapterState, deadlineMonotonicMs: number): Promise<StopResult> {
@@ -108,14 +121,22 @@ async function closeAll(state: AdapterState, deadlineMonotonicMs: number): Promi
       kind: 'incomplete',
       detail: `deadline reached before ${String(pending.length)} storage control(s) closed`,
     }
-  const summary = summarize(raced.results)
-  if (summary.failed > 0)
-    return { kind: 'failed', detail: `${String(summary.failed)} storage control(s) threw on close` }
-  const residuals = summary.writer + summary.reader
-  if (residuals === 0) return { kind: 'settled' }
+  const { failed, writer, reader, unnamed, unsynced, lateMs } = summarize(raced.results)
+  if (failed > 0)
+    return { kind: 'failed', detail: `${String(failed)} storage control(s) threw on close` }
+  const residuals = writer + reader
+  const left = [
+    residuals > 0 &&
+      `${String(residuals)} residual storage worker(s): writer ${String(writer)}, reader ${String(reader)}`,
+    unnamed > 0 &&
+      `${String(unnamed)} storage control(s) with a worker thread that has not ended and cannot be named`,
+    unsynced > 0 &&
+      `${String(unsynced)} storage control(s) with every worker ended and the last writes not confirmed on disk`,
+  ].filter(part => part !== false)
+  if (left.length === 0) return { kind: 'settled' }
   return {
     kind: 'incomplete',
-    detail: `${String(residuals)} residual storage worker(s): writer ${String(summary.writer)}, reader ${String(summary.reader)}`,
+    detail: [...left, `judged ${String(lateMs)} ms after the deadline`].join('; '),
   }
 }
 

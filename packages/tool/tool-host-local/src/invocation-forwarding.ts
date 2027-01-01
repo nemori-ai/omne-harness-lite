@@ -1,5 +1,5 @@
 import type { ContentBlock } from '@omne-harness/content-block'
-import { fail, succeed } from '@omne-harness/operation-result'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   CALL_RECORD_KEY,
   canonicalDigest,
@@ -14,6 +14,7 @@ import {
 } from '@omne-harness/tool'
 import {
   COMMAND_CALL_MAX_BYTES,
+  decodeCommandCallText,
   decodeToolCallId,
   decodeToolOperationId,
   resolveToolInvocationRef,
@@ -35,6 +36,7 @@ import {
   judgeFixedToolRequest,
   judgeToolArguments,
   judgeToolInvokeRequest,
+  needsIntent,
   toolInvokeRequestOf,
   type CallAccess,
   type ToolForwardBinding,
@@ -44,6 +46,7 @@ import {
   type ToolForwardSource,
   type ToolForwardSourceOutcome,
 } from '@omne-harness/tool-contract/provider'
+import { askedModeOf } from './asked-mode.ts'
 import type { ResolveDefinition } from './definition-resolution.ts'
 import type {
   LocalInvocationSource,
@@ -55,7 +58,7 @@ import { argumentLimitsOf } from './ledger-guards.ts'
 import { leavingOf, type AskerEnd, type Place } from './late-outcome-judgments.ts'
 import { endOf, isOriginal, leftRecord, sealRecord, tellOutcome } from './late-outcomes.ts'
 import { isReceivedCopyKey, receivedCopyKey, sourceDomain, sourceKey } from './source-identities.ts'
-import { createParentChecks } from './source-parent.ts'
+import { createParentChecks, type OwnerOf } from './source-parent.ts'
 
 export { isReceivedCopyKey, receivedCopyKey, sourceDomain, sourceKey }
 
@@ -102,6 +105,9 @@ const SOURCE_AWAY = {
 const unavailable = () => fail(SOURCE_AWAY)
 const notRegistered = () => ({ kind: 'rejected' as const, failure: SOURCE_AWAY })
 const denied = () => fail({ kind: 'denied' as const, action: 'admit' })
+/** Refused because it is not what the parent asked for or was given, never because it may not be asked. */
+export const OTHER_TARGET = { kind: 'denied' as const, action: 'forward-other-target' }
+const otherBinding = () => fail({ kind: 'denied' as const, action: 'forward-other-binding' })
 
 export type StoredForward = Readonly<{
   raw: Readonly<Record<string, unknown>>
@@ -166,14 +172,14 @@ const partsOf = (request: TargetCall): CallParts => ({
   arguments: request.arguments,
 })
 const FORWARDED_ARGUMENT_LIMITS = argumentLimitsOf(COMMAND_CALL_MAX_BYTES)
-function parsedArguments(call: CallParts) {
+type Unread = Readonly<{ kind: 'invalid'; field: string; reason: string }>
+const unread = (reason: string) => fail<Unread>({ kind: 'invalid', field: 'arguments', reason })
+function parsedArguments(call: CallParts): Outcome<IntentValue, Unread> {
   const cut = commandArguments(call.definition, call.command, call.arguments)
-  return 'failure' in cut
-    ? null
-    : (() => {
-        const parsed = judgeToolArguments(cut.ok, FORWARDED_ARGUMENT_LIMITS)
-        return 'failure' in parsed ? null : parsed.ok.effective
-      })()
+  if ('failure' in cut) return unread(cut.failure.reason)
+  const parsed = judgeToolArguments(cut.ok, FORWARDED_ARGUMENT_LIMITS)
+  if ('ok' in parsed) return succeed(parsed.ok.effective)
+  return unread('reason' in parsed.failure ? parsed.failure.reason : 'they are not complete')
 }
 export function forwardIntentOf(request: FixedToolRequest): ToolForwardIntent | null {
   return forwardIntentOfCall(partsOf(request))
@@ -185,16 +191,34 @@ const intentCommandOf = (value: IntentValue | undefined): string | null | undefi
   return value.kind === 'string' ? value.value : undefined
 }
 
-/** The target a `Tools` execute call names, read from the call's own definition, command and arguments. */
 const NO_ARGUMENTS: IntentValue = Object.freeze({ kind: 'object', entries: Object.freeze([]) })
-export function forwardIntentOfCall(call: CallParts): ToolForwardIntent | null {
+const fieldOf = (args: IntentValue, key: string) =>
+  args.kind === 'object' ? args.entries.find(entry => entry.key === key)?.value : undefined
+function readIntent(call: CallParts): Outcome<ToolForwardIntent, Unread> {
   const args = parsedArguments(call)
-  if (args?.kind !== 'object') return null
-  const get = (key: string) => args.entries.find(entry => entry.key === key)?.value
-  const name = get('name')
-  const command = intentCommandOf(get('command'))
-  if (name?.kind !== 'string' || command === undefined) return null
-  return { name: name.value, command, arguments: normalizeJson(get('arguments') ?? NO_ARGUMENTS) }
+  if ('failure' in args) return args
+  const name = fieldOf(args.ok, 'name')
+  const command = intentCommandOf(fieldOf(args.ok, 'command'))
+  if (name?.kind !== 'string' || command === undefined) return unread('they name no target')
+  const given = fieldOf(args.ok, 'arguments') ?? NO_ARGUMENTS
+  return succeed({ name: name.value, command, arguments: normalizeJson(given) })
+}
+export function forwardIntentOfCall(call: CallParts): ToolForwardIntent | null {
+  const read = readIntent(call)
+  return 'ok' in read ? read.ok : null
+}
+export function statedIntentOf({
+  definition,
+  arguments: given,
+}: Pick<CallParts, 'definition' | 'arguments'>): string | null {
+  if (definition.kind === 'function') return null
+  const call = decodeCommandCallText(definition, given.effective)
+  return 'ok' in call ? call.ok.intent : null
+}
+function lineFor(parent: FixedToolRequest, { definition, command }: CallParts): string | null {
+  return definition.kind === 'commands' && needsIntent(definition, command)
+    ? statedIntentOf(partsOf(parent))
+    : null
 }
 const PINNED = ['scope', 'requesterScope', 'context', 'workspace', 'resources'] as const
 /** What every call a call makes takes from it as it is; the pinned directory too, absent or not. */
@@ -202,30 +226,38 @@ export const pinnedOf = (request: ToolCallFields): readonly unknown[] => [
   ...PINNED.map(key => request[key]),
   request.directory ?? null,
 ]
-const inheritedOf = (request: ToolCallFields) => [
+const ceilingsOf = (request: ToolCallFields) => [
   ...pinnedOf(request),
-  request.limits,
-  request.mode,
+  request.limits.concurrency,
+  request.limits.scopeBudget,
 ]
+const isWithin = (parent: ToolCallFields, target: ToolCallFields): boolean =>
+  (['foregroundMs', 'backgroundAfterMs'] as const).every(
+    limit => parent.limits[limit] === null || target.limits[limit] === parent.limits[limit],
+  )
 
-function matchesTarget(
+function targetFault(
   parent: FixedToolRequest,
   intent: ToolForwardIntent,
   target: TargetCall,
-): boolean {
-  const targetArguments = parsedArguments(partsOf(target))
+): Unread | typeof OTHER_TARGET | null {
+  const called = partsOf(target)
   if (
     intent.name === 'Tools' ||
-    target.availability.definition.name !== intent.name ||
-    target.command !== intent.command ||
-    !same(
-      targetArguments === null ? null : normalizeJson(targetArguments),
-      normalizeJson(intent.arguments),
-    )
+    called.definition.name !== intent.name ||
+    called.command !== intent.command
   )
-    return false
-  if (target.batchDecision !== null) return false
-  return same(inheritedOf(parent), inheritedOf(target))
+    return OTHER_TARGET
+  const given = parsedArguments(called)
+  if ('failure' in given) return given.failure
+  const isAsAsked =
+    same(normalizeJson(given.ok), normalizeJson(intent.arguments)) &&
+    statedIntentOf(called) === lineFor(parent, called) &&
+    target.batchDecision === null &&
+    same(ceilingsOf(parent), ceilingsOf(target)) &&
+    target.mode === askedModeOf(called.definition, called.arguments.effective) &&
+    isWithin(parent, target)
+  return isAsAsked ? null : OTHER_TARGET
 }
 
 const sameRequest = (left: FixedToolRequest, right: FixedToolRequest) =>
@@ -481,6 +513,35 @@ function standingAlone<P>(
   }
 }
 
+function forwardedOwnerOf<P>(
+  input: LocalInvocationSourceInput<P>,
+  storedOf: (access: Access<P>, consumer: ConsumerRef) => ReturnType<typeof readIssued>,
+  verifyStored: (access: Access<P>, stored: StoredForward) => Reply<CallRecord>,
+): OwnerOf<P> {
+  return async access => {
+    const { consumer } = access.request
+    if (consumer.owner !== TOOL_FORWARDING_OWNER) return succeed({ kind: 'waits', consumer })
+    const found = await storedOf(access, consumer)
+    if ('failure' in found) return found
+    const { stored } = found.ok
+    if (
+      stored === null ||
+      stored.call !== access.call ||
+      !sameRequest(stored.request, access.request)
+    )
+      return denied()
+    const carrier = await verifyStored(access, stored)
+    if ('ok' in carrier)
+      return succeed(
+        carrier.ok.state.phase === 'settled'
+          ? { kind: 'ended' }
+          : { kind: 'waits', consumer: carrier.ok.request.consumer },
+      )
+    const isAlone = carrier.failure.kind !== 'denied' && (await standsAlone(input, access, stored))
+    return isAlone ? succeed({ kind: 'ended' }) : carrier
+  }
+}
+
 function forwardingOf<P>(
   input: LocalInvocationSourceInput<P>,
   directGuard: ToolSourceGuard<P>,
@@ -531,9 +592,9 @@ function forwardingOf<P>(
       !same(invocation, parent.request.invocation) ||
       !same(stored.request.consumer, forwardingConsumer(parent.call)) ||
       !same(expected, { call: stored.call, admission: stored.admission }) ||
-      !matchesTarget(parent.request, intent, target)
+      targetFault(parent.request, intent, target) !== null
     )
-      return denied()
+      return otherBinding()
     return succeed(parent)
   }
   const storedOf = (access: Access<P>, consumer: ConsumerRef) =>
@@ -571,9 +632,9 @@ function forwardingOf<P>(
           return checked.failure.kind === 'commit-unknown'
             ? { kind: 'association-unknown' }
             : { kind: 'rejected', failure: checked.failure }
-        const intent = forwardIntentOf(parent.request)
-        if (intent === null)
-          return { kind: 'rejected', failure: { kind: 'denied', action: 'admit' } }
+        const asked = readIntent(partsOf(parent.request))
+        if ('failure' in asked) return { kind: 'rejected', failure: asked.failure }
+        const intent = asked.ok
         const consumer = forwardingConsumer(parent.call)
         const ids = identitiesOf(parent.tenant, consumer)
         for (let attempt = 0; attempt < input.commitAttempts; attempt++) {
@@ -595,14 +656,14 @@ function forwardingOf<P>(
             return { kind: 'bound', ...issuedBinding(known) }
           }
           if (forwardingIntentDigest(intent) !== forwardingIntentDigest(intentSnapshot))
-            return { kind: 'rejected', failure: { kind: 'denied', action: 'admit' } }
+            return { kind: 'rejected', failure: OTHER_TARGET }
           if ('failure' in judged)
             return { kind: 'rejected', failure: { kind: 'invalid', ...judged.failure } }
           const availability = await resolveDefinition(parent, judged.ok.availability)
           if ('failure' in availability) return { kind: 'rejected', failure: availability.failure }
           const target = { ...judged.ok, availability: availability.ok }
-          if (!matchesTarget(parent.request, intent, target))
-            return { kind: 'rejected', failure: { kind: 'denied', action: 'admit' } }
+          const fault = targetFault(parent.request, intent, target)
+          if (fault !== null) return { kind: 'rejected', failure: fault }
           const request = { ...target, invocation: parent.request.invocation }
           const value = {
             kind: 'invocation-source',
@@ -726,6 +787,7 @@ export function createInvocationForwarding<P>(...args: Parameters<typeof forward
 > &
   Readonly<{
     standing: (access: Access<P>, stored: StoredForward) => Promise<boolean>
+    ownerOf: OwnerOf<P>
     releaseReceivedCopies: LocalInvocationSource<P>['releaseReceivedCopies']
   }> {
   const forwards = forwardingOf(...args)
@@ -741,6 +803,7 @@ export function createInvocationForwarding<P>(...args: Parameters<typeof forward
   return {
     ...forwards,
     standing: (access, stored) => standsAlone(args[0], access, stored),
+    ownerOf: forwardedOwnerOf(args[0], forwards.storedOf, forwards.verifyStored),
     recoverBinding: standingAlone(args[0], forwards.recoverBinding, forwards.storedOf),
     source: {
       ...forwards.source,

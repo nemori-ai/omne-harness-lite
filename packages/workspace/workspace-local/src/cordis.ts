@@ -42,6 +42,7 @@ class LocalGovernance extends WorkspaceGovernanceService {
   readonly revokeAdmin: WorkspaceGovernance<unknown>['revokeAdmin']
   readonly remove: WorkspaceGovernance<unknown>['remove']
   readonly leave: WorkspaceGovernance<unknown>['leave']
+  readonly setRulesReach: WorkspaceGovernance<unknown>['setRulesReach']
   readonly destroy: WorkspaceGovernance<unknown>['destroy']
   readonly operation: WorkspaceGovernance<unknown>['operation']
   constructor(ctx: Context, face: WorkspaceGovernance<unknown>) {
@@ -52,6 +53,7 @@ class LocalGovernance extends WorkspaceGovernanceService {
     this.revokeAdmin = face.revokeAdmin
     this.remove = face.remove
     this.leave = face.leave
+    this.setRulesReach = face.setRulesReach
     this.destroy = face.destroy
     this.operation = face.operation
   }

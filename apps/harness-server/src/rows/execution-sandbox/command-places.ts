@@ -14,6 +14,7 @@ const WHY_NONE = {
   'not-listed': '这次部署没有装沙箱',
   'no-way-here': '这个操作系统上还没有沙箱',
   'does-not-hold': '沙箱启动时自检没有通过',
+  'called-off': '沙箱还没自检完，服务端就停了',
 } as const
 
 const standingText = (standing: SandboxStanding): string =>

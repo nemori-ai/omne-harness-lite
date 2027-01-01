@@ -28,6 +28,7 @@ import {
   PERMISSION_DECLARATIONS_POINT,
 } from '../../entry/permission-declarations.ts'
 import { defineRow } from '../../row.ts'
+import { portEffect } from '../plugin-host/port-effect.ts'
 import { programCallsAllowed } from '../plugin-host/program-calls.ts'
 import { pluginDataKey, type PluginDataService } from '../plugin-storage/service.ts'
 import { personAsk } from '../tool-hitl/person-ask.ts'
@@ -96,11 +97,13 @@ const toolsGuestForm = (
   products: () => GuestProducts | undefined,
   facts: NonNullable<GuestEntryShape['facts']>,
   mayProgramsCall: NonNullable<GuestEntryShape['mayProgramsCall']>,
+  effectOfPort: NonNullable<GuestEntryShape['portEffect']>,
 ): GuestForm => {
   const shape = Object.freeze({
     resultContract: createToolMessageResultCodec(1).adoption,
     asking,
     gates: declaredOf,
+    portEffect: effectOfPort,
     products,
     facts,
     mayProgramsCall,
@@ -165,6 +168,7 @@ export const toolEntrySourcesRow = defineRow({
                 verifySessionWork(toolRuntimeHolder(ctx).verifier(), principal, tenant),
               ),
               (tenant, plugin) => programCallsAllowed(ctx, tenant, plugin),
+              port => portEffect(ctx, port),
             ),
             gives: TOOLS_GIVES,
             example: TOOLS_EXAMPLE,

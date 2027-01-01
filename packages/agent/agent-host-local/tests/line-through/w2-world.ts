@@ -85,6 +85,7 @@ import {
   type AgentHostLocalPluginInput,
 } from '../../src/host-plugin.ts'
 import type { LostContact } from '../../src/host.ts'
+import { ASK_AGAIN_MS } from '../../src/stop-asks.ts'
 import {
   type LineWorldOptions,
   COORDINATOR,
@@ -663,12 +664,16 @@ export async function openW2World(options: W2Options) {
     budget += RELEASES_PER_SAVE
     quietSince = Date.now()
   }
+  // How long the ordered stop goes on asking is no check of the engine: time reaches it through the waits between two
+  // askings, never while an asking is still at work.
+  let stoppingFrom: Set<number> | null = null
   const nearWait = (): number | null => {
-    const horizon = Date.parse(w.clock.now()) + 60_000
+    const now = Date.parse(w.clock.now())
+    stoppingFrom?.add(now)
     const instants = w.clock
       .pending()
       .map(instant => Date.parse(instant))
-      .filter(at => at <= horizon)
+      .filter(at => at <= now + 60_000 && stoppingFrom?.has(at - ASK_AGAIN_MS) !== true)
     return instants.length === 0 ? null : Math.min(...instants)
   }
   const driver = (async () => {
@@ -1118,7 +1123,10 @@ export async function openW2World(options: W2Options) {
     warnings,
     consumers,
     /** The ordered stop of the host, as the release tree stops it. */
-    stopHost: () => hostPlugin.quiesceAll({ signal: new AbortController().signal }),
+    stopHost: () => {
+      stoppingFrom = new Set([Date.parse(w.clock.now())])
+      return hostPlugin.quiesceAll({ signal: new AbortController().signal, left: () => 60_000 })
+    },
     releases: () => releases,
     roundCompletes: () => roundsComplete,
     lastTerminal,

@@ -20,6 +20,8 @@ export const IndependentTargetSchema = z.strictObject({
   providerId: SettingsIdSchema,
   definitionId: SettingsIdSchema,
   scopeRef: SettingsReferenceSchema,
+  /** The holding that brought it, when an asset did: the target ends with that holding, and a later holding of the same name has another one. */
+  holdingRef: SettingsReferenceSchema.exactOptional(),
 })
 export const SettingsTargetSchema = z.discriminatedUnion('kind', [
   AssetTargetSchema,
@@ -33,7 +35,13 @@ export function targetSortKey(target: SettingsTarget): readonly string[] {
     case 'asset':
       return [target.scopeRef, target.kind, target.holdingRef]
     case 'independent':
-      return [target.scopeRef, target.kind, target.providerId, target.definitionId]
+      return [
+        target.scopeRef,
+        target.kind,
+        target.providerId,
+        target.definitionId,
+        ...(target.holdingRef === undefined ? [] : [target.holdingRef]),
+      ]
   }
 }
 

@@ -262,7 +262,9 @@ export declare const sessionDiagnosticsProtocol: {
                                     readonly throttled?: "yes";
                                     readonly upstreamStatus: string | null;
                                 } | {
+                                    readonly field?: string;
                                     readonly kind: "request-rejected";
+                                    readonly reason?: string;
                                 } | {
                                     readonly handoffs?: "spent";
                                     readonly kind: "cannot-fit";

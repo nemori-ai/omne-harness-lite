@@ -1,10 +1,11 @@
 import type {
   DurableEvidence,
+  Effect,
   QueuePosition,
   ToolState,
   ToolTerminal,
 } from '@omne-harness/tool-contract'
-import type { ToolTask } from '@omne-harness/tool-contract/provider'
+import type { ProgramPosition, ToolTask } from '@omne-harness/tool-contract/provider'
 import type { Snapshot } from './ledger-decider.ts'
 import type { ReleaseBasis, ResultRecord } from './ledger-store.ts'
 
@@ -31,6 +32,45 @@ const FROM_THE_LEDGER: ReadonlySet<ToolTask['kind']> = new Set([
   'account',
   'clock',
 ])
+
+type Left = 'note' | 'duty'
+const SOURCE_ENDED = 'settled-facts-source-ended'
+/** A note: nobody takes it up again. No kind but the first five is ever blocked. */
+const LEFT_BLOCKED: Readonly<Record<ToolTask['kind'], (diagnostic: string | null) => Left>> = {
+  clock: () => 'note',
+  'wait-registration': () => 'note',
+  facts: diagnostic => (diagnostic === SOURCE_ENDED ? 'note' : 'duty'),
+  settle: () => 'duty',
+  release: () => 'duty',
+  prepare: () => 'duty',
+  start: () => 'duty',
+  answer: () => 'duty',
+  stop: () => 'duty',
+  suspend: () => 'duty',
+  deliver: () => 'duty',
+  placeholder: () => 'duty',
+  queue: () => 'duty',
+  account: () => 'duty',
+  'file-changes': () => 'duty',
+  'resource-wait': () => 'duty',
+  'fact-ack': () => 'duty',
+}
+
+export const STILL_RUNNING = 'withdrawn-execution-still-running'
+type Placed = 'goes on' | 'over' | 'ask the call'
+const PLACED: Readonly<Record<ProgramPosition['state'], (effect: Effect | undefined) => Placed>> = {
+  registered: () => 'goes on',
+  handed: () => 'goes on',
+  excluded: () => 'over',
+  retained: effect =>
+    effect?.kind === 'unknown' && effect.diagnostic === STILL_RUNNING ? 'ask the call' : 'over',
+}
+
+export const placedOf = (position: ProgramPosition): Placed =>
+  PLACED[position.state](position.state === 'retained' ? position.effect : undefined)
+
+export const isOwed = ({ kind, state, diagnostic }: ToolTask): boolean =>
+  state === 'pending' || LEFT_BLOCKED[kind](diagnostic) === 'duty'
 
 /** Nothing of the call still runs, and what it owes is done from the ledger alone: no process needs to hold it. */
 export function needsNoExecution(state: ToolState, tasks: readonly ToolTask[]): boolean {

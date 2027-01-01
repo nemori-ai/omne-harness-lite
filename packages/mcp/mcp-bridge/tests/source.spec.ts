@@ -224,8 +224,8 @@ describe('what the source gives, for each state of an endpoint', () => {
     const w = world(50, undefined, async (_asker, { name }) =>
       succeed(
         name === 'docs'
-          ? { capability, gates: [gate], gateOf: () => gate.id }
-          : { capability: { category: 'mcp', name }, ...UNDIVIDED },
+          ? { capability, server: null, gates: [gate], gateOf: () => gate.id }
+          : { capability: { category: 'mcp', name }, server: null, ...UNDIVIDED },
       ),
     )
     w.adopt(home, 'docs', 'wiki')
@@ -255,7 +255,12 @@ describe('what the source gives, for each state of an endpoint', () => {
     const capability = { category: 'mcp', name: 'shop' }
     let looks = ['menu']
     const w = world(50, undefined, async () =>
-      succeed({ capability, gates, gateOf: name => (looks.includes(name) ? 'query' : 'invoke') }),
+      succeed({
+        capability,
+        server: null,
+        gates,
+        gateOf: name => (looks.includes(name) ? 'query' : 'invoke'),
+      }),
     )
     w.adopt(home, 'shop')
     w.offers('shop', [action('menu'), action('create-order'), action('added-later')])
@@ -274,11 +279,36 @@ describe('what the source gives, for each state of an endpoint', () => {
     expect((await released())[2]).toEqual(['added-later', { gate: 'query' }])
   })
 
+  it('TL-81 is another executor once the endpoint is at another address, under another holding or of another owner, under the same name and with the same actions', async () => {
+    const capability = { category: 'mcp', name: 'shop' }
+    let governed = { capability, server: 'https://one.example/mcp' as string | null }
+    const w = world(50, undefined, async () => succeed({ ...UNDIVIDED, ...governed }))
+    w.adopt(home, 'shop')
+    w.offers('shop', [action('menu')])
+    const executor = async () => (await listing(w, alice)).entries[0]?.executor
+    const first = await executor()
+    expect(first).toBeDefined()
+    expect(await executor()).toEqual(first)
+    governed = { capability, server: 'https://two.example/mcp' }
+    const elsewhere = await executor()
+    governed = {
+      capability: { category: 'plugin', name: 'shop' },
+      server: 'https://one.example/mcp',
+    }
+    const ofPlugin = await executor()
+    governed = { capability, server: 'https://one.example/mcp' }
+    expect(await executor()).toEqual(first)
+    w.adoptRefs(home, [{ ...ref('shop'), holding: 'held-again' as never }])
+    const again = await executor()
+    const digests = [first, elsewhere, ofPlugin, again].map(each => each?.digest)
+    expect(new Set(digests).size).toBe(4)
+  })
+
   it('the permissions of an endpoint cannot be read: it is withheld, the others stand', async () => {
     const w = world(50, undefined, async (_asker, { name }) =>
       name === 'docs'
         ? fail('unknown')
-        : succeed({ capability: { category: 'mcp', name }, ...UNDIVIDED }),
+        : succeed({ capability: { category: 'mcp', name }, server: null, ...UNDIVIDED }),
     )
     w.adopt(home, 'docs', 'wiki')
     w.offers('docs', [action('search')])

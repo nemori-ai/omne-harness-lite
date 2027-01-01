@@ -208,6 +208,52 @@ describe('what stands before a change to a relation', () => {
   })
 })
 
+describe('how far the rules of a workspace reach', () => {
+  it('a participant says it for itself: the catalog tells it, and verifying an instance brings it along only when it is everywhere', async () => {
+    const w = await owned()
+    const { governance: g, workspace } = w
+    await g.grantParticipation(ALICE, { operation: op('g1'), workspace, target: bob })
+    const reachOf = async (who: typeof ALICE) => {
+      const view = await w.catalog.describe(who, workspace)
+      if (view.kind !== 'read') throw new Error(view.kind)
+      const instance = view.value.instances[0]!.instance
+      const verified = await w.instances.verify(who, { workspace, instance })
+      return [view.value.rules, 'rules' in verified ? verified.rules : undefined]
+    }
+    const say = { operation: op('s1'), workspace, rules: 'everywhere' } as const
+    expect(await g.setRulesReach(BOB, say)).toEqual(DONE)
+    expect(await g.setRulesReach(BOB, say)).toEqual(SAME)
+    expect(await g.operation(BOB, op('s1'))).toEqual({
+      kind: 'recorded',
+      operation: 'set-rules-reach',
+      value: null,
+    })
+    expect(await reachOf(BOB)).toEqual(['everywhere', 'everywhere'])
+    expect(await reachOf(ALICE)).toEqual(['own-files', undefined])
+    expect(w.authority.asked().map(asked => asked.action)).toContain('workspace.set-rules-reach')
+    const back = { ...say, operation: op('s2'), rules: 'own-files' } as const
+    expect(await g.setRulesReach(BOB, back)).toEqual(DONE)
+    expect(await reachOf(BOB)).toEqual(['own-files', undefined])
+  })
+
+  it('one with no relation is denied, another word is no request, and an admission that refuses stops it', async () => {
+    const w = await owned()
+    const { governance: g, workspace } = w
+    const say = { operation: op('s1'), workspace, rules: 'everywhere' } as const
+    expect(await g.setRulesReach(BOB, say)).toEqual(DENIED)
+    for (const bad of [
+      { ...say, rules: 'always' as never },
+      { ...say, operation: 'two words' as never },
+    ])
+      expect(await g.setRulesReach(ALICE, bad)).toEqual({
+        kind: 'not-performed',
+        reason: 'invalid-request',
+      })
+    w.authority.admits(() => 'denied')
+    expect(await g.setRulesReach(ALICE, say)).toEqual(DENIED)
+  })
+})
+
 describe('destroying a workspace', () => {
   it('ends every relation and association, touches nothing physical, and frees the directory', async () => {
     const w = await owned()

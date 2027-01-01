@@ -15,7 +15,7 @@ export function readProjectedSettingsState(
   scope: StorageScope,
   projection: SettingsTargetProjection,
 ): { view: SettingsTargetView; presence: 'absent' | 'present' } | SettingsFailure {
-  const { target, enabled, definition, definitionRef, grants, sources } = projection
+  const { target, asset, enabled, definition, definitionRef, grants, sources } = projection
   const fail = (reason: SettingsFailure['reason']): SettingsFailure => ({
     kind: 'rejected',
     reason,
@@ -31,7 +31,16 @@ export function readProjectedSettingsState(
   if (evaluateSettings({ definition, sources: state.sources }).kind !== 'complete')
     return fail('incompatible')
   return {
-    view: { target, enabled, definition, definitionRef, grants, state, sources },
+    view: {
+      target,
+      ...(asset === undefined ? {} : { asset }),
+      enabled,
+      definition,
+      definitionRef,
+      grants,
+      state,
+      sources,
+    },
     presence: current ? 'present' : 'absent',
   }
 }

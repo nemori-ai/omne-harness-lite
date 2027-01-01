@@ -6,6 +6,7 @@ import {
   standaloneSettingsPublicationCommand,
   StandalonePublicationProjectionSchema,
 } from '../src/index.ts'
+import type { SettingsTarget } from '@omne-harness/settings'
 import { openPreparedTargetWorld } from './prepared-target-world.ts'
 import { definition, definitionRef, sibling } from './world.ts'
 const opened: { close(): Promise<void> }[] = []
@@ -87,6 +88,58 @@ it('reads the current independent target revision without confusing absence, ret
   expect(await w.owner.readTarget(w.record.target)).toMatchObject({
     kind: 'rejected',
     reason: 'closing',
+  })
+})
+it('lists the open targets of its tenant a page at a time; one brought by another holding is another target, and a retired or withdrawn one is out', async () => {
+  const w = await open()
+  const brought = (name: string, holdingRef?: string) => {
+    const target = {
+      ...w.record.target,
+      definitionId: name,
+      ...(holdingRef === undefined ? {} : { holdingRef }),
+    } as Extract<SettingsTarget, { kind: 'independent' }>
+    return { ...w.record, target, definition: { ...definition, definitionId: name } }
+  }
+  const scopeRef = w.record.target.scopeRef
+  const all = async () => {
+    const found: SettingsTarget[] = []
+    for (let after: string | null = null; ;) {
+      const page = await w.owner.openTargets({ scopeRef, after })
+      if (page.kind !== 'targets') throw new Error(page.reason)
+      found.push(...page.targets.map(each => each.target))
+      if (page.next === null) return found
+      after = page.next
+    }
+  }
+  expect(await all()).toEqual([])
+  const records = [
+    brought('shop', 'held-1'),
+    brought('shop', 'held-2'),
+    ...Array.from({ length: 118 }, (_, at) => brought(`domain-${String(at)}`)),
+  ]
+  const made = await w.owner.provisionMany({
+    operationId: 'open-many',
+    items: records.map(record => ({ record })),
+  })
+  expect(made).toMatchObject({ kind: 'committed' })
+  const first = await w.owner.openTargets({ scopeRef, after: null })
+  expect(first).toMatchObject({ kind: 'targets', next: expect.any(String) })
+  expect(new Set((await all()).map(each => JSON.stringify(each))).size).toBe(120)
+  for (const [kind, at] of [
+    ['retire', 0],
+    ['withdraw', 2],
+  ] as const) {
+    const { target } = records[at]!
+    const done = await w.owner.mutate({ kind, operationId: kind, expectedRevision: 1, target })
+    expect(done).toMatchObject({ kind: 'committed' })
+  }
+  const left = await all()
+  expect(left).toHaveLength(118)
+  expect(left).toContainEqual(records[1]?.target)
+  expect(left).not.toContainEqual(records[0]?.target)
+  expect(await w.owner.openTargets({ scopeRef: 'another-tenant', after: null })).toMatchObject({
+    kind: 'rejected',
+    reason: 'forbidden',
   })
 })
 it('drains an accepted target read on close and does not report a failed read as absence', async () => {

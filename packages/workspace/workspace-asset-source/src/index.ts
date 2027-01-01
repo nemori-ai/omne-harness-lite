@@ -28,10 +28,15 @@ const ROOTS: readonly SourceRoot[] = ['local', 'shared']
 
 export const assetDigests: SourceDigests = { file: digestBytes, package: packageDigest }
 
+const carriedLayout = (contract: BodyContract | undefined) =>
+  contract?.layout?.heldOnly === true ? undefined : contract?.layout
+
 export function layoutsOf(contracts: readonly BodyContract[]): readonly SourceLayout[] {
-  return contracts.flatMap(({ category, layout }) =>
-    layout === undefined ? [] : [{ category, namespace: layout.namespace, limits: layout.limits }],
-  )
+  return contracts.flatMap(contract => {
+    const layout = carriedLayout(contract)
+    if (layout === undefined) return []
+    return [{ category: contract.category, namespace: layout.namespace, limits: layout.limits }]
+  })
 }
 
 export type WorkspaceLayerInput<P> = Readonly<{
@@ -89,7 +94,7 @@ async function readingOf<P>(
 type Unread = Readonly<{ layer: typeof LAYER; state: 'not-applicable' | 'unavailable' }>
 
 async function readingFor<P>(input: WorkspaceLayerInput<P>, category: string) {
-  if (input.contractOf(category)?.layout === undefined)
+  if (carriedLayout(input.contractOf(category)) === undefined)
     return { layer: LAYER, state: 'not-applicable' } satisfies Unread
   const adopted = await readingOf(input)
   if (adopted === 'none') return { layer: LAYER, state: 'not-applicable' } satisfies Unread

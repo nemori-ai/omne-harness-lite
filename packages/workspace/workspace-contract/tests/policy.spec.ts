@@ -16,6 +16,7 @@ const TABLE: Readonly<Record<GovernedOperation, readonly boolean[]>> = {
   view: [false, true, true, true],
   attach: [false, true, true, true],
   associate: [false, true, true, true],
+  'set-rules-reach': [false, true, true, true],
   dissociate: [false, false, true, true],
   destroy: [false, false, true, true],
 }

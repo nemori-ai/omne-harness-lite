@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { Asked, SessionCalls, SlotAccess } from '../../../src/locality/index.ts'
 import {
   admitThrough,
+  madeBy,
   nestedOps,
   type NestedOp,
 } from '../../../src/rows/agent-host/program-admission.ts'
@@ -130,5 +131,36 @@ describe('a nested action of a program on another slot is judged where its sessi
   it('a holder with no Agent host now answers that it cannot judge', async () => {
     const ops = nestedOps(() => undefined)
     expect(await ops.admit(ASKED as never)).toMatchObject({ kind: 'unanswerable' })
+  })
+})
+
+describe('whose action a program acts as', () => {
+  const consumer = {
+    owner: '@omne-harness/agent',
+    work: 'exe_1',
+    position: 'act_1',
+    purpose: 'action',
+  }
+  const program = { principal: {}, tenant: TENANT, call: 'call-program', request: {} } as never
+  const answering = (answer: unknown) => ({ ownerOf: async () => answer as never })
+
+  it('is the action its source finds, and only while that one waits', async () => {
+    const found = answering({ ok: { kind: 'waits', consumer } })
+    expect(await madeBy(found, program)).toEqual(consumer)
+    expect(await madeBy(answering({ ok: { kind: 'ended' } }), program)).toEqual({
+      kind: 'denied',
+      reason: expect.stringContaining('waits no more'),
+    })
+  })
+
+  it('is nobody when the source refuses, and is asked again later when it cannot tell', async () => {
+    expect(
+      await madeBy(answering({ failure: { kind: 'denied', action: 'admit' } }), program),
+    ).toMatchObject({ kind: 'denied' })
+    const away = { kind: 'unavailable', dependency: 'd', diagnostic: 'down' }
+    expect(await madeBy(answering({ failure: away }), program)).toMatchObject({
+      kind: 'unanswerable',
+    })
+    expect(await madeBy(undefined, program)).toMatchObject({ kind: 'unanswerable' })
   })
 })

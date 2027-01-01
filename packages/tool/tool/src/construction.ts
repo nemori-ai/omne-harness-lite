@@ -104,6 +104,8 @@ export type ToolLedgerQueues<P> = Readonly<{
 
 export type ToolLedgerRejections<P> = Readonly<{
   settle(input: WriteContext & Readonly<{ principal: P; reason: string }>): Reply<ToolState>
+  /** Ends a call whose segment after an accepted decision is refused for good before its start is recorded. */
+  refusedResume(input: WriteContext & Readonly<{ principal: P; reason: string }>): Reply<ToolState>
 }>
 
 export type ToolCallLiveness = Readonly<{

@@ -77,8 +77,16 @@ export {
   type LocalEntrySourcePolicy,
   type LocalEntrySourcesInput,
   type LocalToolSourcedEntries,
+  type SourcedLook,
   type SourcedCatalogEntries,
 } from './entry-sources.ts'
+export {
+  commandStanding,
+  lostReason,
+  type OfferedTool,
+  type StandingLost,
+  type StandingSince,
+} from './command-standing.ts'
 export { createAbsentToolPorts, type AbsentToolPorts } from './absent-ports.ts'
 export {
   createLocalToolLedgerGuards,
@@ -133,7 +141,13 @@ export { createLocalToolForwarding } from './tool-forwarding.ts'
 export type { LocalToolForwarding, LocalToolForwardingInput } from './tool-forwarding.ts'
 
 export type { LateOutcome, TellLateOutcome } from './late-outcomes.ts'
-export { TOOL_FORWARDING_OWNER, forwardIntentOfCall } from './invocation-forwarding.ts'
+export { askedModeOf } from './asked-mode.ts'
+export { OWNER_ENDED } from './source-parent.ts'
+export {
+  TOOL_FORWARDING_OWNER,
+  forwardIntentOfCall,
+  statedIntentOf,
+} from './invocation-forwarding.ts'
 export {
   createLocalArgumentsCheck,
   createLocalProgramCalls,
@@ -148,7 +162,7 @@ export {
   GUEST_TOOL_GATE,
   GUEST_TOOL_GATES,
   guestEntrySource,
-  guestToolExecutor,
+  guestToolExecutorOf,
   type GuestEntryContext,
   type GuestEntryShape,
   type GuestGate,

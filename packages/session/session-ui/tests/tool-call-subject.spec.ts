@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { toolCallState, toolCallWhy, toolResultText, type Part } from '../src/model/conversation.ts'
+import {
+  toolCallDrawing,
+  toolCallState,
+  toolCallWhy,
+  toolResultText,
+  type Part,
+} from '../src/model/conversation.ts'
 
 type Call = Extract<Part, { kind: 'tool-call' }>
 
@@ -47,6 +53,27 @@ describe('what a drawing of a tool call is told of the call', () => {
     const failed = call({ result: { parts: [words('a', 'invalid reason=x')], outcome: 'failed' } })
     expect(toolCallState(failed)).toBe('failed')
     expect(toolResultText(failed)).toBe('invalid reason=x')
+  })
+
+  it('has what the result holds for its drawing once nothing more may come of the call, and null till then', () => {
+    const forDrawing = [{ block: 'omne.x', text: '{}' }]
+    const over = (outcome: 'returned' | 'failed' | 'cancelled' | 'ended' | 'withdrawn') =>
+      call({ result: { parts: [words('a', '一')], outcome, forDrawing } })
+    for (const outcome of ['returned', 'failed', 'cancelled', 'ended', 'withdrawn'] as const)
+      expect(toolCallDrawing(over(outcome))).toEqual(forDrawing)
+    expect(toolCallDrawing(call({ result: { parts: [], outcome: 'returned' } }))).toEqual([])
+    type Ending = 'denied' | 'failed' | 'cancelled' | 'ended' | 'withdrawn' | 'kept'
+    const without = (outcome: Ending) => toolCallDrawing(call({ result: { parts: [], outcome } }))
+    expect([without('denied'), without('failed')]).toEqual([[], []])
+    // The turn was over before the tool answered, however it ended: the history keeps nothing of it, its tool may.
+    for (const outcome of ['cancelled', 'ended', 'withdrawn', 'kept'] as const)
+      expect(without(outcome)).toBeNull()
+    expect(toolCallDrawing(call({ ended: true }))).toBeNull()
+    expect(toolCallDrawing(call())).toBeNull()
+    const behind = call({ result: { parts: [], outcome: 'background' } })
+    expect(toolCallDrawing(behind)).toBeNull()
+    expect(toolCallDrawing({ ...behind, ended: true })).toBeNull()
+    expect(toolCallDrawing({ ...behind, told: true })).toEqual([])
   })
 
   it('the result is its words, one under another; what is not words is left out', () => {

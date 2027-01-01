@@ -17,9 +17,10 @@
 ## 常驻哪些
 
 - **租户层的工具、Skill 与 MCP 接入点全部继承，常驻。** 公司带来的列在眼前才会被用上；官方的不继承。
-- 官方工具照 [coding 的两条](coding.md#常驻哪些工具)挑：`Files`、`Shell`、`Code`、`Web`、`Browser`、`Ask`、`Agents`、`BkgToolCalls`、`Tools`、`Skills`、`Sessions`、`LongRun`、`IM`。
+- 官方工具照 [coding 的两条](coding.md#常驻哪些工具)挑：`Files`、`Shell`、`Code`、`Web`、`Browser`、`Computer`、`Ask`、`Agents`、`BkgToolCalls`、`Tools`、`Skills`、`Sessions`、`LongRun`、`IM`。
+- `Computer` 常驻：办公用的系统有许多只有桌面应用，没有接入也没有网页；不在眼前，它会说做不了。
 - **`LongRun` 与 `IM` 的引用标可缺。** 它们各由一份别的官方 Plugin 带来，部署可以去掉那一份；去掉了，`work` 照样开得了对话。
-- `connect-service`、`connect-source`、`watch-and-report`、`browser-use`、`drb` 与 `work-setup` 写进引用，不常驻。
+- `connect-service`、`connect-source`、`watch-and-report`、`browser-use`、`computer-use`、`drb` 与 `work-setup` 写进引用，不常驻。
 
 ## 提示词
 
@@ -46,11 +47,11 @@
 - 公司库一份：根目录的说明文件（十来行，写分类与去哪查）、两个业务目录各一份说明文件与一份样板。
 - 公司 Plugin 一份：一段会话贡献块（写死的文字，至多 500 个字符）、一份 Skill、一个 MCP 接入点的占位。原样装得上。
 
-样例里的公司是编的。写明「规矩写成文字拦不住」与去哪里配权限。
+样例里的公司是编的。写明「规矩写成文字拦不住」与去哪里配权限。公司库要人标上「规矩处处算数」，Skill 写明这一步只有人能做。
 
 ## 怎样量
 
-`work` 与 `general-purpose` 在同一批题、同一个工作区、同一个公司库与公司 Plugin 上各跑一遍，条件只差 agent。题分六种：换公司、两级打架、不提醒、缺一条、掺无关的、空手。对错由程序判；要人看的只看，不设线。另有两种只跑 `work`：把一堆材料带进来，两轮话之间照一次工作区、公司库与资产，看点头之前动没动；公司库撑到两千份，把原来的题再考一遍。考卷与命令随成员放在 `bench/`，不进发行。真材料只在本机用，仓库里的题是照着编的。
+`work` 与 `general-purpose` 在同一批题、同一个工作区、同一个公司库与公司 Plugin 上各跑一遍，条件只差 agent。题分六种：换公司、两级打架、不提醒、缺一条、掺无关的、空手。对错由程序判；要人看的只看，不设线。另有两种只跑 `work`：把一堆材料带进来，两轮话之间照一次工作区、公司库与资产，看点头之前动没动；公司库撑到两千份，把原来的题再考一遍。公司库登记之后照人该做的标上[规矩处处算数](../../../workspace/SPEC.md#规矩处处算数)；`--rules own-files` 量没标的样子。另有三道没挂公司库的题。考卷与命令随成员放在 `bench/`，不进发行。真材料只在本机用，仓库里的题是照着编的。
 
 改提示词、常驻的工具或样例之前跑一遍，之后再跑一遍；换缺省型号同样。
 

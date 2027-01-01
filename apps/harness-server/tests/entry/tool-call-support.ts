@@ -11,15 +11,15 @@ export function objectTree(value: unknown) {
   return read
 }
 
-export function toolsCall(world: World, intent: unknown): string {
+export function toolsCall(world: World, params: unknown, intent: string | null = null): string {
   const tools = world.request('Tools').availability
   if (tools.kind !== 'available' || tools.definition.kind !== 'commands')
     throw new Error('fixture Tools is not a command tool')
   return writeJsonText(
     encodeCommandCall(tools.definition.encoding, {
       command: 'execute',
-      intent: null,
-      params: objectTree(intent),
+      intent,
+      params: objectTree(params),
     }),
   )
 }

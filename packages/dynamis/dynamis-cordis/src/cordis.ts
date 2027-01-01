@@ -95,6 +95,14 @@ export class DynamisService extends Service {
     return this.seats.registry
   }
 
+  contributors(point: string): readonly Fiber[] {
+    return this.seats.seats.flatMap(seat => {
+      const putter = this.putters.get(seat.fiber)
+      const gives = seat.batches.some(({ entries }) => entries.some(entry => entry.point === point))
+      return putter !== undefined && gives ? [putter] : []
+    })
+  }
+
   /** Puts one batch as an effect of the calling fiber; the batch shows once that fiber is ready. */
   put(made: Made, { drain }: Readonly<{ drain?: Drain }> = {}): () => unknown {
     const fiber = this.ctx.fiber

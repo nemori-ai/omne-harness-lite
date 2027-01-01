@@ -1,10 +1,11 @@
-import type { InstanceId, Relation } from '@omne-harness/workspace-contract'
+import type { InstanceId, Relation, RulesReach } from '@omne-harness/workspace-contract'
 import type { CopyRecords } from './copy-store.ts'
 import type {
   DestroyCommand,
   DestroyResult,
   RelationCommand,
   RelationResult,
+  RulesReachCommand,
 } from './transactions/governance.ts'
 import type {
   AssociateCommand,
@@ -32,7 +33,11 @@ export type StoreAnswer<T> =
 /** A read either returns the facts or says it could not read. It never answers empty instead. */
 export type StoreRead<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind: 'unavailable' }>
 
-export type Membership = Readonly<{ workspace: WorkspaceRecord; relation: Relation }>
+export type Membership = Readonly<{
+  workspace: WorkspaceRecord
+  relation: Relation
+  rules: RulesReach
+}>
 
 export type CopySources = Readonly<{ copy: InstanceId; directories: readonly string[] }>
 
@@ -61,6 +66,7 @@ export interface WorkspaceStore extends CopyRecords {
   associate(command: AssociateCommand): Promise<StoreAnswer<AssociateResult>>
   dissociate(command: DissociateCommand): Promise<StoreAnswer<DissociateResult>>
   govern(command: RelationCommand): Promise<StoreAnswer<RelationResult>>
+  setRulesReach(command: RulesReachCommand): Promise<StoreAnswer<RelationResult>>
   destroy(command: DestroyCommand): Promise<StoreAnswer<DestroyResult>>
   adopt(command: AdoptCommand): Promise<StoreAnswer<AdoptResult>>
   recordChange(command: RecordChangeCommand): Promise<StoreAnswer<RecordChangeResult>>

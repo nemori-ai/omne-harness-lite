@@ -236,10 +236,15 @@ it('a session that registered the guidance of its one workspace keeps its bindin
     revision: '1',
     digest: 'sha256:a2d39438415f9c527765c1e83541d16d492a5e5a71fbdbeddb7343bf4c0ba1e7',
   }
-  expect(EARLIER_SESSION_WORKSPACE_GUIDANCES).toEqual([before])
-  expect(SESSION_WORKSPACE_GUIDANCE).toMatchObject({ name: before.name, revision: '2' })
+  const beforeRules = {
+    ...before,
+    revision: '2',
+    digest: 'sha256:315359b4c1031b6a9947ba5438cdcf44c365ef5ca021f71e5550e49230d07a02',
+  }
+  expect(EARLIER_SESSION_WORKSPACE_GUIDANCES).toEqual([beforeRules, before])
+  expect(SESSION_WORKSPACE_GUIDANCE).toMatchObject({ name: before.name, revision: '3' })
   const [bound] = workspaceGuidanceBindings
-  for (const definition of [before, SESSION_WORKSPACE_GUIDANCE]) {
+  for (const definition of [before, beforeRules, SESSION_WORKSPACE_GUIDANCE]) {
     const ref = { definition, key: bound.key }
     expect(adoptedContextDefinitions.binding({ ...ref, need: bound.need.name })).toBe(bound)
     expect(adoptedContextDefinitions.declaration(ref)).toBe(workspaceGuidanceDescriptor)

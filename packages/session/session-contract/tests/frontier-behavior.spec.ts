@@ -545,7 +545,7 @@ describe('whole release batches and historical taken', () => {
     expect(reduce(snapshot, standalone, material.reads)).toMatchObject({ kind: 'quarantined' })
     expect(snapshot.pending).toEqual(['first', 'second'])
   })
-  it('late original run.batch-taken removes only its input and leaves a successor advance, taken and waiting intact', async () => {
+  it('late original run.batch-taken leaves its input where the end of its Run put it, and a successor advance, taken and waiting intact', async () => {
     const s = await open()
     const { run, advance } = await s.active()
     await s.commit({
@@ -614,7 +614,7 @@ describe('whole release batches and historical taken', () => {
       material.reads,
     )
     if (result.kind !== 'reduced') throw new Error(result.diagnostic)
-    expect(result.snapshot.pending).toEqual([])
+    expect(result.snapshot.pending).toEqual(snapshot.pending)
     expect(result.snapshot.run).toEqual(successor)
     expect(result.snapshot.taken).toEqual(snapshot.taken)
     expect(result.snapshot.waiting).toEqual(snapshot.waiting)

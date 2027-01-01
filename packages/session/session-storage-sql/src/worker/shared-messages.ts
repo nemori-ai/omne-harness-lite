@@ -94,6 +94,16 @@ export function readHistoryEntryText(port: Executor, tenant: string, encoded: st
   return expanded === null ? encoded : writeEntryText(expanded)
 }
 
+const MESSAGE_KEYS: ReadonlySet<string> = new Set(['message', 'messageBody'])
+
+/** The entry's text without its message, wherever the message is kept. */
+export function leanEntryText(encoded: string): string {
+  const entry = readEntryText(encoded)
+  if (entry.payload.kind !== 'object') return encoded
+  const entries = entry.payload.entries.filter(({ key }) => !MESSAGE_KEYS.has(key))
+  return writeEntryText({ ...entry, payload: { kind: 'object', entries } })
+}
+
 export function viewMessageText(port: Executor, tenant: string, encoded: string): string {
   if (!encoded.startsWith('sha256:')) return encoded
   const body = readSharedBlob(port, tenant, encoded)

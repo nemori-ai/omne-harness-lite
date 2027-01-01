@@ -146,7 +146,7 @@ export class ModelSteps<P, B extends ContentBlock> {
             history: read.history,
             selection: selected.ok,
           }))
-    if ('failure' in assembled) return this.host.unless(assembled.failure)
+    if ('failure' in assembled) return this.host.unprepared(assembled.failure)
     if (resumed === null && assembled.ok.kind === 'ready')
       return this.host.halt(
         'invariant',
@@ -202,7 +202,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     if ('failure' in chosen) return this.host.unless(chosen.failure)
     const previous = preparedBy(passed.effect, assembled.ok)
     const ready = await prepare(chosen.ok, previous, before)
-    if ('failure' in ready) return this.host.unless(ready.failure)
+    if ('failure' in ready) return this.host.unprepared(ready.failure)
     const unready = await this.unready(read, asked, ready.ok, resumed !== null)
     if (unready !== null) return unready
     if (ready.ok.kind !== 'ready')

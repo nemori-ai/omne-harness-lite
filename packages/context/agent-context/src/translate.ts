@@ -183,12 +183,20 @@ export function promptContributions(
 
 export type Answer<T> = Readonly<{ ok: T }> | Readonly<{ failure: Failure }>
 
+// What Model said stays the reason: the Agent ends the execution on it, and a person reads it there.
+const saidBy = (failure: Extract<AssemblyFailure, { kind: 'invalid' }>): string =>
+  failure.reason !== 'refused-by-model'
+    ? failure.reason
+    : failure.model.kind === 'invalid'
+      ? failure.model.reason
+      : failure.model.kind
+
 export function failureOfAssembly(failure: AssemblyFailure | AssemblyUnknown): Failure {
   switch (failure.kind) {
     case 'denied':
       return { kind: 'denied', action: failure.action }
     case 'invalid':
-      return { kind: 'invalid', field: failure.field, reason: failure.reason }
+      return { kind: 'invalid', field: failure.field, reason: saidBy(failure) }
     case 'unavailable':
       return unavailable(failure.diagnostic, failure.owner)
     case 'unknown':

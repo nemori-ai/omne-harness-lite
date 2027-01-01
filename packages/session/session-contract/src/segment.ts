@@ -20,14 +20,17 @@ export const segmentOf = (snapshot: Pick<WorkSnapshot, 'segment'>): number =>
 export const inSegment = (snapshot: Pick<WorkSnapshot, 'segment'>, entry: string): boolean =>
   snapshot.segment === undefined || BigInt(entry) >= BigInt(snapshot.segment.from)
 
-const wrongSegment = (reason: string) => ({ kind: 'invalid', field: 'segment', reason }) as const
-export const NO_SUCH_SEGMENT = wrongSegment('the work thread has no such session')
+const wrong = (field: 'segment' | 'withoutMessages', reason: string) =>
+  ({ kind: 'invalid', field, reason }) as const
+export const NO_SUCH_SEGMENT = wrong('segment', 'the work thread has no such session')
 
 export function segmentRefusal(
-  asked: Readonly<{ segment?: number; inherited?: true }>,
-): ReturnType<typeof wrongSegment> | null {
+  asked: Readonly<{ segment?: number; inherited?: true; withoutMessages?: true }>,
+): ReturnType<typeof wrong> | null {
+  if (asked.inherited === true && asked.withoutMessages === true)
+    return wrong('withoutMessages', 'not with inherited')
   if (asked.segment === undefined) return null
-  if (asked.inherited === true) return wrongSegment('not with inherited')
+  if (asked.inherited === true) return wrong('segment', 'not with inherited')
   return Number.isSafeInteger(asked.segment) && asked.segment >= 1 ? null : NO_SUCH_SEGMENT
 }
 

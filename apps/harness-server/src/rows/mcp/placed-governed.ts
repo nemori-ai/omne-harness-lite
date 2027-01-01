@@ -6,6 +6,7 @@ import {
   parseEndpointBody,
   type EndpointDefinition,
   type EndpointRef,
+  type SettingValue,
 } from '@omne-harness/mcp-contract'
 import type { AdoptionView } from '@omne-harness/mcp-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -14,18 +15,25 @@ import type { SecretBindingKey } from '@omne-harness/settings'
 import { GUEST_TOOL_GATES } from '@omne-harness/tool-host-local'
 import { holdingKey } from '../../assets/official-holdings.ts'
 import { categoryCapabilityId } from '../../entry/category-gates.ts'
+import { heldKey } from '../settings/bound-keys.ts'
 import { MCP_CATEGORY } from './endpoints.ts'
 
 const PLUGIN = `${PLUGIN_CATEGORY}:`
 
-/** The plugin and the key of the member an endpoint a plugin put is: its holding is `plugin:<plugin>/<key>`. */
-export function placedOf(holding: string): Readonly<{ plugin: string; key: string }> | undefined {
+/** The member an endpoint a plugin put is; `held` is the holding of the plugin, absent for an official one. */
+export type Placed = Readonly<{ plugin: string; held?: string; key: string }>
+
+export const placedHolding = ({ plugin, held, key }: Placed): string =>
+  `${PLUGIN}${plugin}${held === undefined ? '' : `@${held}`}/${key}`
+
+export function placedOf(holding: string): Placed | undefined {
   if (!holding.startsWith(PLUGIN)) return undefined
   const rest = holding.slice(PLUGIN.length)
   const at = rest.indexOf('/')
-  return at <= 0 || at === rest.length - 1
-    ? undefined
-    : { plugin: rest.slice(0, at), key: rest.slice(at + 1) }
+  if (at <= 0 || at === rest.length - 1) return undefined
+  const [plugin = '', held] = rest.slice(0, at).split('@')
+  if (plugin === '' || held === '') return undefined
+  return { plugin, ...(held === undefined ? {} : { held }), key: rest.slice(at + 1) }
 }
 
 /** What the actions of an endpoint are governed by: its own holding, or for one a plugin put, the plugin the tenant holds. */
@@ -33,6 +41,7 @@ export function placedOf(holding: string): Readonly<{ plugin: string; key: strin
 export function governanceOfEndpoint(
   ref: EndpointRef,
   definition: Pick<EndpointDefinition, 'gates'>,
+  target: SettingValue<string>,
 ): EndpointGovernance {
   const placed = placedOf(ref.holding)
   const idOf = (gate: string) =>
@@ -42,6 +51,7 @@ export function governanceOfEndpoint(
       placed === undefined
         ? { category: MCP_CATEGORY, name: ref.name }
         : { category: PLUGIN_CATEGORY, name: placed.plugin },
+    server: target.kind === 'value' ? target.value : null,
     gates: governedGatesOf(definition).map(({ id, title, default: asked, ceiling }) => ({
       id: idOf(id),
       title: placed === undefined ? title : `${placed.key}：${title}`,
@@ -64,12 +74,15 @@ export const endpointGovernance =
     const definition = parseEndpointBody(adopted.ok.body, ref.name)
     return 'failure' in definition
       ? fail('unknown')
-      : succeed(governanceOfEndpoint(ref, definition.ok))
+      : succeed(governanceOfEndpoint(ref, definition.ok, adopted.ok.settings.target))
   }
 
-/** Where a settings item of a plugin the tenant holds is kept: its settings are the plugin category's, under its name. */
-export function pluginItemKey(tenant: TenantId, plugin: string, item: string): SecretBindingKey {
-  return holdingKey(
+export function pluginItemKey(
+  tenant: TenantId,
+  { plugin, held }: Pick<Placed, 'plugin' | 'held'>,
+  item: string,
+): SecretBindingKey {
+  const named = holdingKey(
     { layer: 'tenant', tenant },
     {
       providerId: GUEST_TOOL_GATES.ownerId,
@@ -77,6 +90,7 @@ export function pluginItemKey(tenant: TenantId, plugin: string, item: string): S
     },
     item,
   )
+  return held === undefined ? named : heldKey(named, held)
 }
 
 /** Where a secret item of an endpoint a plugin put is kept: under the settings of the plugin the tenant holds. */
@@ -87,5 +101,5 @@ export function placedSecretKey(
 ): SecretBindingKey | undefined {
   const placed = placedOf(holding)
   if (placed === undefined) return undefined
-  return pluginItemKey(tenant, placed.plugin, memberItemId(MCP_CATEGORY, placed.key, item))
+  return pluginItemKey(tenant, placed, memberItemId(MCP_CATEGORY, placed.key, item))
 }

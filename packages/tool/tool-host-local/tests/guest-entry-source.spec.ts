@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import {
   GUEST_TOOL_GATE,
   GUEST_TOOL_GATES,
-  guestToolExecutor,
+  guestToolExecutorOf,
   type GuestEntryContext,
 } from '../src/guest-entry-source.ts'
 import { toldEntrySource } from './told-source.ts'
@@ -135,7 +135,7 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
       'weather__remember',
     ])
     expect(first?.capability).toEqual({ category: 'plugin', name: 'weather' })
-    expect(first?.executor).toEqual(guestToolExecutor)
+    expect(first?.executor).toEqual(guestToolExecutorOf('weather'))
     expect(first?.availability).toEqual({ kind: 'available' })
     for (const entry of [first, second]) {
       const definition = entry?.definition
@@ -316,6 +316,7 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
         summary: forecast.summary,
         plugin: 'weather',
         effect: 'read',
+        declarations: definitions[0]?.declarations.adoption.digest,
         schema: writeJsonText(json(forecast.params)),
       }),
     )

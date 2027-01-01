@@ -212,7 +212,6 @@
 - `backgroundCallsSchema` · `background-calls.d.ts`
 - `callLabel` · `call-label.d.ts`
 - `commandCallSchema` · `command-call.d.ts`
-- `commandGateOf` · `gates.d.ts`
 - `commandGatesOf` · `gates.d.ts`
 - `commandMenu` · `command-call.d.ts`
 - `commandStandingOf` · `gates.d.ts`
@@ -303,11 +302,14 @@
 - `OUTPUT_BODY_KEY` · `body-reads.d.ts`
 - `OutputCodec` · `authoring.d.ts`
 - `OwnedPath` · `call-directory.d.ts`
+- `PERSON_TEXT_MAX_BYTES` · `person-text.d.ts`
 - `PREVIEW_MAX_CHARS` · `call-label.d.ts`
 - `PROGRAM_FAILURE` · `program-signature.d.ts`
 - `PROGRAM_RUN_CAPABILITY` · `program-signature.d.ts`
 - `ParameterCodec` · `authoring.d.ts`
 - `ParsedToolArguments` · `parameter-codec.d.ts`
+- `PersonText` · `person-text.d.ts`
+- `PositionEnd` · `program.d.ts`
 - `PositionExclusion` · `program.d.ts`
 - `PositionMedium` · `program.d.ts`
 - `PositionStop` · `program.d.ts`
@@ -544,6 +546,8 @@
 - `describeCommandArgumentsRejection` · `command-call.d.ts`
 - `describedAdoption` · `adoption.d.ts`
 - `encodeCommandCall` · `command-call.d.ts`
+- `endOfPosition` · `program.d.ts`
+- `endOfTerminal` · `program.d.ts`
 - `evaluateToolAvailability` · `catalog.d.ts`
 - `fixToolRequest` · `request-reference.d.ts`
 - `fixedRequestReference` · `request-reference.d.ts`
@@ -552,6 +556,7 @@
 - `given` · `call-failure.d.ts`
 - `inReachOf` · `program.d.ts`
 - `intentFault` · `command-call.d.ts`
+- `isPersonText` · `person-text.d.ts`
 - `isProgramCall` · `program-call.d.ts`
 - `isProgramName` · `program-signature.d.ts`
 - `isProgramSettled` · `program.d.ts`
@@ -580,8 +585,10 @@
 - `needsIntent` · `command-call.d.ts`
 - `owesDisposal` · `program.d.ts`
 - `ownerOf` · `call-directory.d.ts`
+- `personBlocks` · `person-text.d.ts`
 - `planAdoption` · `dynamics.d.ts`
 - `presentTool` · `catalog.d.ts`
+- `previewedLine` · `call-label.d.ts`
 - `programCallRefusal` · `program-signature.d.ts`
 - `programFunctions` · `program-signature.d.ts`
 - `programSignature` · `program-signature.d.ts`
@@ -971,6 +978,7 @@ import type { CheckpointedToolExecutor } from './checkpointed-author.ts';
 import type { ToolSourceWithheld } from './entry-source.ts';
 import type { TextRenderer, ToolExecutor } from './execution.ts';
 import type { Access, Adoption, DurableEvidence, ToolCallId } from './identity.ts';
+import type { PersonText } from './person-text.ts';
 import type { ToolReleaseDescriber, ToolReleaseTargeter } from './release-detail.ts';
 import type { Reply, ToolFailure, ToolRenderedResult } from './results.ts';
 export type ToolDeclarations = Readonly<{
@@ -1112,6 +1120,7 @@ export type ToolAuthor<A, R, E, B extends ContentBlock> = Readonly<{
     renderer: TextRenderer<R>;
     ephemeralGroup?: (value: R) => string | undefined;
     brief?: (value: R) => string | undefined;
+    forPerson?: (value: R) => PersonText | undefined;
     program: ToolProgramOutput<R>;
 }> | Readonly<{
     kind: 'structured';
@@ -1691,6 +1700,7 @@ export {};
 ## 声明文件 `call-failure.d.ts`
 
 ```ts
+import type { PersonText } from './person-text.ts';
 type Some<T> = readonly [
     T,
     ...(readonly T[])
@@ -1744,6 +1754,7 @@ export type CallFailure = Readonly<{
 }> | Readonly<{
     kind: 'reported';
     text: string;
+    forPerson?: PersonText;
 }> | Readonly<{
     kind: 'fault';
     what: string;
@@ -1762,6 +1773,7 @@ export {};
 ## 声明文件 `call-label.d.ts`
 
 ```ts
+import type { JsonValue } from '@omne-harness/json-text';
 import { type CommandCall } from './command-call.ts';
 import type { ParameterContract, ToolDefinition } from './definitions.ts';
 import { type Check } from './shape.ts';
@@ -1781,7 +1793,11 @@ export declare const NOTE_MAX_CHARS = 600;
 type CallParts = Pick<CommandCall, 'intent' | 'params'> & Readonly<{
     command: string | null;
 }>;
-export declare function actionPreview(parameters: ParameterContract | null, params: CallParts['params']): string;
+export declare function previewedLine(text: string): Readonly<{
+    line: string;
+    preview: string;
+}>;
+export declare function actionPreview(parameters: Pick<ParameterContract, 'schema'> | null, params: JsonValue): string;
 export declare function callLabel(definition: ToolDefinition, call: CallParts): ToolCallLabel;
 export declare const toolCallLabel: Check<ToolCallLabel>;
 export {};
@@ -2294,6 +2310,7 @@ export type ToolCommandDeclaration = Readonly<{
     conditions?: ToolCallConditions;
     readOnly?: boolean;
     consequence?: ToolConsequence;
+    carries?: boolean;
 }>;
 export type ToolCallConditions = readonly string[];
 export type ToolConsequence = 'lasting' | 'grave';
@@ -3138,7 +3155,6 @@ export declare function toolGatesOf(shape: ToolImplementationShape): readonly [
     ...ToolGate[]
 ];
 export declare function commandStandingOf(definition: ToolImplementationShape, command: string | null, named: readonly string[], effectiveArguments: string | undefined, given: readonly string[] | null): CommandStanding;
-export declare function commandGateOf(definition: ToolImplementationShape, command: string | null, named: readonly string[], effectiveArguments?: string): ToolActionGate;
 export declare function commandGatesOf(definition: ToolImplementationShape, command: string | null, named: readonly string[]): readonly ToolActionGate[];
 export declare function reachGateOf(definition: ToolImplementationShape, command: string | null): Readonly<{
     gate: ToolGate;
@@ -3222,7 +3238,7 @@ export type { CommandCall, CommandCallEncoding, CommandCallRejection, CommandSha
 export { describeCall, type CallDescription } from './call-description.ts';
 export { callLabel } from './call-label.ts';
 export { toolDeclarationOf, type ToolDeclarationText } from './declaration.ts';
-export { IMPLICIT_TOOL_GATE, REACH_GATE, commandGateOf, commandGatesOf, commandStandingOf, reachGateOf, toolGatesOf, } from './gates.ts';
+export { IMPLICIT_TOOL_GATE, REACH_GATE, commandGatesOf, commandStandingOf, reachGateOf, toolGatesOf, } from './gates.ts';
 export { isReadOnlyCall, toolConsequenceOf } from './read-only.ts';
 export { releaseRowsOf } from './release-detail.ts';
 export type { ReleaseDescription, ReleaseDetail, ReleaseDetailAnswer, ReleaseDetailPolicy, ReleaseRow, ReleaseTarget, ReleaseTargetReading, ToolReleaseDescriber, ToolReleaseDetails, ToolReleaseTargeter, } from './release-detail.ts';
@@ -3633,6 +3649,19 @@ export type ToolArgumentsRejection = Readonly<{
 export declare function judgeToolArguments(input: unknown, limits: JsonLimits): Outcome<ParsedToolArguments, ToolArgumentsRejection>;
 ```
 
+## 声明文件 `person-text.d.ts`
+
+```ts
+import { type ContentBlock, type TextContentBlock } from '@omne-harness/content-block';
+export type PersonText = Readonly<{
+    id: string;
+    text: string;
+}>;
+export declare const PERSON_TEXT_MAX_BYTES = 32768;
+export declare const isPersonText: (block: ContentBlock) => block is TextContentBlock;
+export declare function personBlocks(given: PersonText | undefined): readonly TextContentBlock[];
+```
+
 ## 声明文件 `ports.d.ts`
 
 ```ts
@@ -3812,6 +3841,7 @@ export interface ToolBindings<P, E> {
     inspect(input: ToolInspection<P>): Reply<ToolAvailability>;
     resolve(input: CallAccess<P> & Readonly<{
         request: FixedToolRequest;
+        isResuming?: true;
     }>): Reply<ToolExecutorBinding<P, E>>;
     recover(input: CallAccess<P> & Readonly<{
         start: ToolStartRecord;
@@ -3993,6 +4023,12 @@ export type ProgramPosition = Readonly<{
     late: boolean;
     media?: readonly PositionMedium[];
 }>);
+export type PositionEnd = 'completed' | 'failed' | 'denied' | 'stopped' | 'unknown';
+type EndedPosition = Extract<ProgramPosition, {
+    state: 'excluded' | 'retained';
+}>;
+export declare const endOfTerminal: ({ kind }: ToolTerminal) => PositionEnd;
+export declare const endOfPosition: (position: EndedPosition) => PositionEnd;
 export type ProgramFence = Readonly<{
     reach: 'foreground' | 'all';
     cause: 'failed' | 'stopped' | 'withdrawn';
@@ -4157,6 +4193,7 @@ export type { ParsedToolArguments, ToolArgumentsRejection } from './parameter-co
 export { isToolBrief, TOOL_BRIEF_MAX } from './brief.ts';
 export { FILE_TOUCH_LIMIT, isToolFileTouches, tellsOfChange } from './file-touches.ts';
 export { ownerOf, type AdmittedDirectory, type OwnedPath } from './call-directory.ts';
+export { isPersonText, PERSON_TEXT_MAX_BYTES, personBlocks, type PersonText, } from './person-text.ts';
 export { renderToolResult } from './result-rendering.ts';
 export { projectToolResult } from './result-projection.ts';
 export type { ToolAssetVersion, ToolGovernance, ToolImplementationFacts, ToolValueSchema, } from './definitions.ts';
@@ -4171,12 +4208,12 @@ export type { AvailabilityFacts, OutputCodec, ParameterCodec, TextResultFactory,
 export type { Checkpoint, ControlDispatch, DrainState, ExternalOperationResolution, FactBatch, FactProgress, FactReceipt, PreparationProgress, PreparationRecord, ProgramScheduling, ReleaseProgress, ReleaseRecord, StartGuard, StartPermit, StartProgress, SuspensionProgress, SuspensionRecord, TaskResolution, ToolRecoveryBinding, ToolResourceResponses, ToolStartAuthority, ToolTask, } from './records.ts';
 export type { ToolStartAcceptance, ToolStartFence } from './records.ts';
 export type { ToolAccounts, ToolUsageFact, ToolUsageOutcome, ToolUsagePage, ToolUsageQuery, ToolContentReader, ToolOffloader, ToolReads, } from './custody.ts';
-export { attachProgramTools, inReachOf, isProgramSettled, owesDisposal } from './program.ts';
-export type { NestedAdmission, NestedAdmissionInput, PositionExclusion, PositionMedium, PositionStop, PositionTarget, ProgramActionAdmission, ProgramFence, ProgramParent, ProgramPosition, ProgramTable, ProgramTargetOutcome, ToolChildren, ToolProgramRuntime, ToolProgramSource, } from './program.ts';
+export { attachProgramTools, endOfPosition, endOfTerminal, inReachOf, isProgramSettled, owesDisposal, } from './program.ts';
+export type { NestedAdmission, NestedAdmissionInput, PositionEnd, PositionExclusion, PositionMedium, PositionStop, PositionTarget, ProgramActionAdmission, ProgramFence, ProgramParent, ProgramPosition, ProgramTable, ProgramTargetOutcome, ToolChildren, ToolProgramRuntime, ToolProgramSource, } from './program.ts';
 export { projectToolBackgroundCalls } from './background-calls-projection.ts';
 export type { ToolBackgroundCallSource, ToolBackgroundCallsSource, } from './background-calls-projection.ts';
 export { COMMAND_CALL_ENCODINGS, commandArguments, commandExample, commandGuide, commandSignature, decodeCommandCall, argumentsRefusedText, describeCommandArgumentsRejection, encodeCommandCall, intentFault, needsIntent, } from './command-call.ts';
-export { NOTE_MAX_CHARS, PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from './call-label.ts';
+export { NOTE_MAX_CHARS, PREVIEW_MAX_CHARS, actionPreview, previewedLine, toolCallLabel, } from './call-label.ts';
 export { toolUsageOf, type ToolUsageRefusal } from './declaration.ts';
 export { attachToolsCapability } from './tools-capability.ts';
 export { isProgramCall, markProgramCall } from './program-call.ts';
@@ -4756,6 +4793,7 @@ export declare function defineCommandTool<E, B extends ContentBlock>(input: Read
         conditions?: ToolCallConditions;
         readOnly?: boolean;
         consequence?: ToolConsequence;
+        carries?: boolean;
     }>>>;
 }>): Outcome<ToolImplementation<E, B>, Rejection>;
 export {};
@@ -6457,6 +6495,7 @@ export type ToolsExecuteAnswer = Readonly<{
     parent: ToolInvocationRef;
     reason: 'waiting' | 'suspended' | 'background' | 'commit-unknown';
     told?: true;
+    note?: string;
 }> | Readonly<{
     kind: 'not-executed';
     parent: ToolInvocationRef;

@@ -34,6 +34,7 @@ function settingsOf(ctx: Context): TenantSettingsPort {
   return unifySettings({
     secrets: () => ctx.get(settingsSecretItemsKey),
     catalog: () => ctx.get(tenantSettingsKey),
+    reading: () => ctx.get(tenantSettingsKey)?.reading(),
   })
 }
 

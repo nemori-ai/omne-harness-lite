@@ -206,6 +206,23 @@ describe('a peer that asks a person for input (C109, MC-30)', () => {
     expect(records.marks()[0]).toContain(checkpointDigest(suspension.state))
   })
 
+  it.each([
+    ['only in other words', { inputSchema: { type: 'object' }, description: 'Books.' }, '2'],
+    ['with other parameters', { inputSchema: { type: 'object', required: ['floor'] } }, '1'],
+  ] as const)(
+    'an action the peer offers %s since: the answer goes against the definition it stands by',
+    async (_how, facts, revision) => {
+      const { w } = arranged()
+      const { call, suspension } = await suspendedCall(w)
+      w.offers('desk', [action('book', { ...facts, revision: '2' })])
+      w.continuesWith(() => done)
+      await w.source.resume?.(
+        resumeOf(call, suspension, { kind: 'answer', value: { q1: 'Tuesday' } }),
+      )
+      expect(w.continued[0]?.request.expectedDefinition).toBe(`sha256:book:${revision}`)
+    },
+  )
+
   it('a second run of the same checkpoint sends nothing and says the effect is not known (I1, MC-27)', async () => {
     const { w } = arranged()
     const { call, suspension } = await suspendedCall(w)

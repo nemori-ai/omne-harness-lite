@@ -175,6 +175,15 @@ describe('the tool calls a judging is shown', () => {
       expect(new Set(calls.map(({ ref }) => ref)).size).toBe(calls.length)
     })
 
+    it('is not what a reminder holds for a person alone', async () => {
+      const { history, state } = world({ reminder })
+      const told = reminding('r0', 'Changed: a.ts')
+      const visibility = { toHuman: true, toModel: false }
+      const blocks = [{ kind: 'text', text: 'Changed: a.ts', visibility }]
+      state.pages = [page([{ ...told, payload: { message: { role: 'system_reminder', blocks } } }])]
+      expect(await history.calls(TENANT, SESSION, at('41'))).toEqual({ kind: 'read', value: [] })
+    })
+
     it('cannot be told while that cannot be', async () => {
       const { history, state } = world({ sinceTheLast: async () => ({ kind: 'unavailable' }) })
       state.pages = pages()

@@ -53,6 +53,7 @@ import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createWorkspaceAuthority } from './authority.ts'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 import { conventionPorts } from './conventions.ts'
+import { RULES_AWAY_BLOCK, rulesAwayBlockOf } from './rules-away-block.ts'
 import { conventionsBlockOf, WORKSPACE_CONVENTIONS_BLOCK } from './conventions-block.ts'
 import { recipeBoxExemplar } from './exemplar.ts'
 import { workspaceFilesPortEntry } from './files-port.ts'
@@ -209,6 +210,7 @@ export const workspaceRow = defineRow({
         WORKSPACE_CONVENTIONS_BLOCK,
         conventionsBlockOf(child),
       )
+      child[sessionContextBlocksKey].register(RULES_AWAY_BLOCK, rulesAwayBlockOf(child))
     })
     ctx.inject([sessionMentionSourcesKey], child => {
       child.sessionMentionSources.register(

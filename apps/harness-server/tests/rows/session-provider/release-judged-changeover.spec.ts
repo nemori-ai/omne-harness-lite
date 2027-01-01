@@ -52,10 +52,13 @@ function launching(): GatewayScript {
 const withArguments = (body: string, args: string) =>
   body.replace(/"arguments":"(?:[^"\\]|\\.)*"/u, () => `"arguments":${JSON.stringify(args)}`)
 
+type Block = Readonly<{ visibility?: Readonly<{ toModel: boolean }> }>
+/** What the model is told of the program: the list of its calls, kept for the person, repeats what the program wrote. */
 const outcomeIn = (entries: readonly Entry[]) =>
   entries
     .filter(({ kind }) => kind === 'message.system_reminder')
-    .map(({ payload }) => JSON.stringify(payload))
+    .map(({ payload }) => (payload as { message: { blocks: readonly Block[] } }).message.blocks)
+    .map(blocks => JSON.stringify(blocks.filter(block => block.visibility?.toModel !== false)))
     .find(text => text.includes('This is background call b1'))
 
 it.each([
