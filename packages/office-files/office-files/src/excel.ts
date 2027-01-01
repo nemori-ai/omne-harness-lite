@@ -314,7 +314,11 @@ function drawnLines(pack: OfficePackage, path: string, name: string, told: Told)
         if (chart === undefined) return
         charts += 1
         lines.push(
-          told.kept({ at: `${name} › 图表 ${String(charts)}`, text: chartText(pack, chart) }),
+          told.kept({
+            at: `${name} › 图表 ${String(charts)}`,
+            text: chartText(pack, chart),
+            chartPart: chart,
+          }),
         )
       },
     },

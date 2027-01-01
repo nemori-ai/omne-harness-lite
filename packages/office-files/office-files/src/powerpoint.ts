@@ -23,7 +23,7 @@ type Shape = {
 type Table = { row: number; column: number; cells: { column: number; text: string }[] }
 /** What the drawings of one presentation share. */
 type Told = Readonly<{
-  chartOf(id: string): string | undefined
+  chartOf(id: string): Omit<Line, 'at'> | undefined
   kept(line: Line): Line
   unread: ReturnType<typeof unreadCounts>
   traced(at: string, pieces: readonly Piece[], start: number): void
@@ -121,7 +121,8 @@ class Drawing {
       },
       chart: tag => {
         const chart = this.told.chartOf(attributeOf(tag, 'r:id') ?? '')
-        if (chart !== undefined) this.add(this.shapes.at(-1)?.at ?? this.at, chart)
+        if (chart !== undefined)
+          this.lines.push(this.told.kept({ at: this.shapes.at(-1)?.at ?? this.at, ...chart }))
       },
     }
   }
@@ -218,7 +219,7 @@ export function readPowerPoint(
     const byId = new Map(pack.relationsOf(path).map(({ id, target }) => [id, target]))
     const chartOf = (id: string) => {
       const chart = byId.get(id)
-      return chart === undefined ? undefined : chartText(pack, chart)
+      return chart === undefined ? undefined : { text: chartText(pack, chart), chartPart: chart }
     }
     const drawing = new Drawing(at, {
       chartOf,

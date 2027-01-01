@@ -1,6 +1,6 @@
 import type { OfficeKind } from './package.ts'
 
-export type Line = Readonly<{ at: string; text: string }>
+export type Line = Readonly<{ at: string; text: string; chartPart?: string }>
 
 export type Section = Readonly<{ at: string; lines: readonly Line[] }>
 

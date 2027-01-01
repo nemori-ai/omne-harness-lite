@@ -10,8 +10,10 @@ function sheetFaults(source: string): string | undefined {
     open(tag) {
       const parent = within.at(-1)
       within.push(tag.name)
-      if (tag.name === 'c' && parent !== 'row') fault ??= 'a cell outside a row'
-      if (tag.name !== 'row') return
+      // Where a control stands is told in tags called `row` too: only these hold cells.
+      const isAstray = parent === 'worksheet' || parent === 'row' || parent === 'sheetData'
+      if (tag.name === 'c' && parent !== 'row' && isAstray) fault ??= 'a cell outside a row'
+      if (tag.name !== 'row' || !isAstray) return
       const number = Number(attributeOf(tag, 'r') ?? row + 1)
       if (parent !== 'sheetData' || number <= row) fault ??= 'rows out of order'
       row = number

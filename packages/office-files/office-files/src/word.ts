@@ -84,7 +84,7 @@ type Document = Readonly<{
   /** The number a note is called by, the same wherever it is asked for. */
   noteOf(kind: string, id: string): string
   comments: ReadonlyMap<string, string>
-  chartOf(id: string): string | undefined
+  chartOf(id: string): Omit<Line, 'at'> | undefined
   kept(line: Line): Line
   unread: ReturnType<typeof unreadCounts>
 }>
@@ -160,7 +160,11 @@ class Story {
   }
 
   private add(at: string, text: string): void {
-    this.sections.at(-1)!.lines.push(this.document.kept({ at, text }))
+    this.put({ at, text })
+  }
+
+  private put(line: Line): void {
+    this.sections.at(-1)!.lines.push(this.document.kept(line))
   }
 
   private say(text: string): void {
@@ -286,7 +290,7 @@ class Story {
       txbxContent: () => void this.boxes.push(this.places.numbered('文本框')),
       chart: tag => {
         const chart = chartOf(attributeOf(tag, 'r:id') ?? '')
-        if (chart !== undefined) this.add(this.places.numbered('图表'), chart)
+        if (chart !== undefined) this.put({ at: this.places.numbered('图表'), ...chart })
       },
     }
   }
@@ -373,7 +377,7 @@ export function readWord(pack: OfficePackage, room: number, traced: Traced = () 
     comments: commentsOf(sourceOf('comments')),
     chartOf(id) {
       const path = byId.get(id)
-      return path === undefined ? undefined : chartText(pack, path)
+      return path === undefined ? undefined : { text: chartText(pack, path), chartPart: path }
     },
     kept: linesWithin(room),
     unread,
