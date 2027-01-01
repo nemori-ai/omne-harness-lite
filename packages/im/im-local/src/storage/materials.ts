@@ -74,7 +74,7 @@ export function imSqlMaterials(): ImSqlMaterials {
         codeDigest: reader.digest,
         ordering: 'snapshot',
         readTables: ALL_TABLES,
-        requiresMigrations: [MIGRATION, CARD_MIGRATION],
+        requiresMigrations: [MIGRATION, CARD_MIGRATION, BRIEF_MIGRATION],
         maxRowsRead: 3 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,
       },
