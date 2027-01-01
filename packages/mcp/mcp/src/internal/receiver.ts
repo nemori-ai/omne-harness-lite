@@ -30,11 +30,10 @@ export type Ready =
   | Readonly<{ kind: 'waiting' }>
   | Readonly<{ kind: 'ended'; reason: TerminationReason }>
 
-/** What is heard of a subscription while it is received. `withdrawn`: judged of the registration in `standing`, not of one before it; `touched`: since it was asked last. */
 export type ReceiverNotes = Readonly<{
   withdrawn(): boolean
   standing(row: SubscriptionRow): void
-  touched(): boolean
+  takeTouch(): boolean
 }>
 
 export type ReceiverContext = Readonly<{
@@ -313,7 +312,7 @@ const AGAIN = { kind: 'again' } as const
 const ANEW = { kind: 'anew' } as const
 
 async function opening(context: ReceiverContext): Promise<Opening> {
-  context.notes.touched()
+  context.notes.takeTouch()
   const read = await rowOf(context)
   if ('failure' in read) return AGAIN
   if (read.ok === 'absent' || read.ok.state === 'terminated') return STOP
@@ -367,7 +366,7 @@ export async function receive(context: ReceiverContext): Promise<void> {
       const end = await run(context, ready.transport, requestOf(ready.type, row), intake, first)
       next = await afterward(context, end, step)
     }
-    if (next === 'stop' && !context.signal.aborted && context.notes.touched()) next = 'anew'
+    if (next === 'stop' && !context.signal.aborted && context.notes.takeTouch()) next = 'anew'
     if (next === 'stop') return
     const endsAtOnce = step.kind === 'open' && context.notes.withdrawn()
     if (next === 'progressed' || next === 'anew') attempt = 0

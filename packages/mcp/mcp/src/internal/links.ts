@@ -166,7 +166,7 @@ const notesOf = <P>(receiver: Receiver<P>): ReceiverNotes => ({
     if (before !== null && before.name !== name) receiver.withdrawn = false
     receiver.registration = { name }
   },
-  touched() {
+  takeTouch() {
     const { touched } = receiver
     receiver.touched = false
     return touched
