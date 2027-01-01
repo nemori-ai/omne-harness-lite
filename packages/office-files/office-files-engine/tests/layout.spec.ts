@@ -91,6 +91,16 @@ describe.runIf(isConfined)('the layout program', () => {
     expect(block.pictures).toMatchObject([{ sheet: '表', range: 'A1:B1' }])
   })
 
+  it('draws the first pages where a hidden slide makes them more than are taken', async () => {
+    const parts = unzipSync(deck(['一', '二', '三']))
+    const second = new TextDecoder().decode(parts['ppt/slides/slide2.xml'])
+    const hidden = new TextEncoder().encode(second.replace('<p:sld ', '<p:sld show="0" '))
+    const made = zipSync({ ...parts, 'ppt/slides/slide2.xml': hidden })
+    const drawn = await layoutWith({ images: 2 }).drawn(made, 'pptx', {}, live())
+    if ('none' in drawn) throw new Error(drawn.said)
+    expect([drawn.pages, drawn.pictures.map(({ page }) => page)]).toEqual([3, [1, 2]])
+  })
+
   it('tells where the words of each page stand, and how they stand off', async () => {
     const layout = layoutWith({ dpi: 144 })
     const made = deck(['少等五分钟', '第二页'])
