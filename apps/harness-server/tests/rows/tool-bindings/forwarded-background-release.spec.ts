@@ -339,6 +339,39 @@ describe('what becomes of it when Tools waits no more', () => {
   )
 
   it(
+    'one that cannot go to the background and comes to its longest time has its outcome open another turn',
+    LIMIT,
+    async () => {
+      const shellCall = (id: string, command: string, args: object) =>
+        toolsCall(id, 'execute', { name: 'Shell', command, arguments: args })
+      let terminal: unknown
+      const script = toolCallsByRequest(asked => {
+        if (!asked.mentions('begin')) return []
+        if (!asked.mentions('call-terminal'))
+          return [shellCall('call-terminal', 'create_session', {})]
+        terminal ??= JSON.parse(
+          /terminal=(\{[^{}]*\})/u.exec(asked.answerTo('call-terminal') ?? '')?.[1] ?? 'null',
+        )
+        return asked.mentions('call-in-terminal')
+          ? []
+          : [shellCall('call-in-terminal', 'execute', { terminal, script: 'sleep 30' })]
+      })
+      const options = calling(shell({}), {
+        script,
+        toolsAttemptMs: 3_000,
+        toolSettings: { Shell: { foregroundMs: 10_000 } },
+      })
+      const exitCode = await onReleaseTree(options, async tree => {
+        const session = await begin(tree)
+        expect(await lastResult(tree, session, 1)).toContain('"state":"pending"')
+        await toldOnce(tree, session, 'the longest time its tool may run in the foreground')
+        expect(await turnsOf(tree, session)).toBe(2)
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
     'it is listed with why it was made, and a stop by that name ends it without waking the agent',
     LIMIT,
     async () => {

@@ -1,4 +1,4 @@
-import type { ToolControl, ToolTerminal } from '@omne-harness/tool-contract'
+import type { InterruptionCause, ToolControl, ToolTerminal } from '@omne-harness/tool-contract'
 
 /** Where the call that asked for an outcome stands: it still runs, it answered, it was stopped or withdrawn, or it broke off: on its own, for a new message, at its limit, or with its records gone. */
 export type AskerEnd = 'runs' | 'answered' | 'stopped' | 'broke-off'
@@ -29,6 +29,9 @@ export function savingOf(at: Readonly<{ marked: boolean; asker: AskerEnd; teller
   if (at.teller) return 'tell-first' as const
   return at.marked ? ('later' as const) : ('save' as const)
 }
+
+export const isStopped = (cause: InterruptionCause['kind'] | undefined): boolean =>
+  cause === 'control'
 
 /** What was stopped wakes nobody, unless someone answered the call since. */
 export const isWaking = (

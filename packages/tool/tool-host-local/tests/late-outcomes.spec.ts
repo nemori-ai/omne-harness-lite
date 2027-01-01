@@ -276,20 +276,24 @@ describe('what comes of a forwarded call goes one way: its parent brings it back
     expect(f.told).toMatchObject([{ wake: true }])
   })
 
-  it('a target that could not go on after its wait was stopped by nobody: it is told and wakes', async () => {
-    const f = await lateFixture()
-    await f.leave()
-    const refused = { kind: 'resume-rejected', exclusion: evidence('excluded') } as const
-    ok(await f.push({ ...f.payload, terminal: { kind: 'interrupted', cause: refused } }))
-    expect(f.told).toMatchObject([{ wake: true }])
-  })
-
-  it('a target that was stopped itself is told without waking', async () => {
-    const f = await lateFixture()
-    await f.leave()
-    ok(await f.push({ ...f.payload, terminal: control }))
-    expect(f.told).toMatchObject([{ wake: false }])
-  })
+  it.each([
+    ['ended by a control', control, false],
+    ['came to its own longest time', atLimit, true],
+    [
+      'could not go on after its wait',
+      { kind: 'interrupted', cause: { kind: 'resume-rejected', exclusion: evidence('excluded') } },
+      true,
+    ],
+    ['broke off with its process', lost, true],
+  ] as const)(
+    'a target that %s is told: only one that was stopped wakes nobody',
+    async (_, terminal, wake) => {
+      const f = await lateFixture()
+      await f.leave()
+      ok(await f.push({ ...f.payload, terminal }))
+      expect(f.told).toMatchObject([{ wake }])
+    },
+  )
 
   it.each([
     ['withdrew it with everything', { kind: 'withdraw', reach: 'all' }, 'pending', false],

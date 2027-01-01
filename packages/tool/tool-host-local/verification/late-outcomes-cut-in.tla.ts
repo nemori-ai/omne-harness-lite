@@ -22,6 +22,7 @@ import {
   targetEnds,
   wakes,
   worldOf,
+  type TargetEnd,
   type World,
 } from './late-outcomes-world.ts'
 
@@ -33,7 +34,7 @@ export const doEntryReads = () => {
 export const doEntryWrites = () => {
   world = entryWrites(world)
 }
-export const doTargetEnds = (how: 'answered' | 'on-its-own' | 'stopped') => {
+export const doTargetEnds = (how: TargetEnd) => {
   world = targetEnds(world, how)
 }
 export const doBringsBack = () => {
@@ -85,7 +86,7 @@ export const doArchived = () => {
 export const invOneWayOnly = () => !(world.broughtBack && world.inputs.length > 0)
 export const invToldOnce = () => world.inputs.length <= 1
 export const invNotWokenOnceRead = () => !world.wokenAfterRead
-export const invCutInIsHeard = () => !world.quietAfterCutIn
+export const invOnlyStoppedIsQuiet = () => !world.quietThoughNotStopped
 export const invStoppedWakesNobody = () => !world.wokenByStopped
 export const invNobodyMissedAtRest = () => !isAtRest(world) || isThere(world)
 export const invDeniedNeverRuns = () => isDenialTrue(world)

@@ -94,4 +94,4 @@ export const doArchived = () => {
   world = archived(world)
 }
 
-export const invNegativeControlDetectsAQuietCutIn = () => !world.quietAfterCutIn
+export const invNegativeControlDetectsAQuietCutIn = () => !world.quietThoughNotStopped

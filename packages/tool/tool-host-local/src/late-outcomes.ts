@@ -20,6 +20,7 @@ import { isDismissed } from './forwarded-ends.ts'
 import type { StoredForward } from './invocation-forwarding.ts'
 import {
   endOf,
+  isStopped,
   isWaking,
   outcomeRequest,
   savingOf,
@@ -89,8 +90,8 @@ type Tellers<P> = Readonly<{
 }>
 type At = Readonly<{ marked: boolean; asker: AskerEnd }>
 
-const wasStopped = (terminal: ToolTerminal): boolean =>
-  terminal.kind === 'interrupted' && terminal.cause.kind !== 'resume-rejected'
+const causeOf = (terminal: ToolTerminal) =>
+  terminal.kind === 'interrupted' ? terminal.cause : undefined
 
 export type EndingControl = Pick<ControlRecord, 'operation' | 'intent'>
 
@@ -98,8 +99,9 @@ export function endingControl(
   terminal: ToolTerminal,
   controls: readonly ControlRecord[],
 ): EndingControl | null {
-  if (terminal.kind !== 'interrupted' || terminal.cause.kind !== 'control') return null
-  const { operation, withdrawn } = terminal.cause
+  const cause = causeOf(terminal)
+  if (cause?.kind !== 'control') return null
+  const { operation, withdrawn } = cause
   const asked = controls.find(control => control.operation === operation)
   if (asked !== undefined) return asked
   const unread = withdrawn
@@ -166,7 +168,7 @@ export async function tellOutcome<P>(
   if (record.record?.kind === 'call' && isDismissed(record.record.call.state.controls)) return true
   const answered = asker === 'stopped' ? await wasAnswered(store, tenant, call) : true
   if (answered === null) return false
-  const targetStopped = wasStopped(delivery.terminal)
+  const targetStopped = isStopped(causeOf(delivery.terminal)?.kind)
   return tell({
     principal,
     tenant,
