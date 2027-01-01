@@ -36,7 +36,7 @@ export const looks = (id: string): ScriptedToolCall => ({
 })
 export const waits = (id: string, ask: string, what: unknown) =>
   call(id, 'wait', { ask, for: what })
-export const shows = (id: string) => call(id, 'show', {})
+export const shows = (id: string, params: object = {}) => call(id, 'show', params)
 
 /** The question before the work ends. */
 export const ASKED_FIRST = 'Before you stop, each of these needs an outcome.'

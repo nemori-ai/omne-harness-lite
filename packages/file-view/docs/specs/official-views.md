@@ -28,7 +28,7 @@
 | 音频                    | WAV、MP3 等的扩展名，`type:audio/*`                                                | 分段 | 否                               |
 | 视频                    | MP4 等的扩展名，`type:video/*`                                                     | 分段 | 否                               |
 | PDF                     | `.pdf`、`type:application/pdf`                                                     | 整份 | 否                               |
-| Word、Excel、PowerPoint | `.docx`、`.xlsx`、`.pptx` 与各自的媒体类型                                         | 整份 | 否                               |
+| Word、Excel、PowerPoint | `.docx`、`.xlsx`、`.pptx`，带宏的 `.docm`、`.xlsm`、`.pptm`，与各自的媒体类型 | 整份 | 否                               |
 
 - 内容是文字的画法，另在各自的键上放一项「文字与代码」，标成备选，所以缺省仍是上表那一种，而任何文字文件都换得到能改的那一种。
 - 键从名字先认，所以发布时不声明类型、存成 `application/octet-stream` 的 `.svg` 照样当图片画。名字与媒体类型说法不同时以名字为准：存成纯文本的 `.html`、`.csv` 按网页与表格画，存成图片而名字是 `.txt` 的按文字打开。
