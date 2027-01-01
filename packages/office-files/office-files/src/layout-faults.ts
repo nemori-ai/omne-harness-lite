@@ -88,8 +88,10 @@ const LARGE = 18
 const ENOUGH = { large: 2.7, other: 4 }
 function pale(runs: readonly Run[], at: string): readonly Finding[] {
   const weak = runs.filter(({ contrast, box, text }) => {
-    if (contrast === undefined || !/[\p{L}\p{N}]/u.test(text)) return false
-    return contrast < (box.height >= LARGE ? ENOUGH.large : ENOUGH.other)
+    const said = text.match(/[\p{L}\p{N}]/gu)?.length ?? 0
+    if (contrast === undefined || said === 0) return false
+    // One letter is mostly edge: only what is plainly pale counts.
+    return contrast < (said === 1 || box.height >= LARGE ? ENOUGH.large : ENOUGH.other)
   })
   const [worst] = [...weak].sort((a, b) => a.contrast! - b.contrast!)
   if (worst === undefined) return []
@@ -153,14 +155,14 @@ function slideFaults(frames: readonly Frame[], page: LaidPage, at: string): Layo
   return { found, unmeasured: unmeasured.map(frame => (frame.at === at ? at : frame.at)) }
 }
 
-const pageFaults = (page: LaidPage, at: string): readonly Finding[] => {
+const pageFaults = (page: LaidPage, at: string, isTracked: boolean): readonly Finding[] => {
   const lines = linesOf(page.runs)
   const whole: Box = { x: 0, y: 0, width: page.width, height: page.height }
   const off = lines.flatMap(line => beyond(line, whole))
   return [
     ...(off.length > 0 ? [{ at, says: `words leave the page: ${off[0]!}` }] : []),
     ...parted(lines, at, true),
-    ...pale(page.runs, at),
+    ...(isTracked ? [] : pale(page.runs, at)),
   ]
 }
 
@@ -186,11 +188,13 @@ export function layoutFaults(
     const pack = openPackage(bytes, limits)
     if (typeof pack === 'string') return pack
     if (pack.kind === 'excel') return { found: pages.flatMap(unfit), unmeasured: [] }
-    if (pack.kind === 'word')
+    if (pack.kind === 'word') {
+      const isTracked = /<w:(?:ins|del) /u.test(pack.text(pack.main) ?? '')
       return {
-        found: pages.flatMap(page => pageFaults(page, `第 ${String(page.number)} 页`)),
-        unmeasured: [],
+        found: pages.flatMap(page => pageFaults(page, `第 ${String(page.number)} 页`, isTracked)),
+        unmeasured: isTracked ? ['the colours, for tracked changes are shown in their own'] : [],
       }
+    }
     const shown = slideFrames(pack).filter(({ isHidden }) => !isHidden)
     const all = pages.flatMap(page => {
       const slide = shown[page.number - 1]
