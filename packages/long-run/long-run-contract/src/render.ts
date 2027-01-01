@@ -33,7 +33,6 @@ export function itemLine({ item }: Readonly<{ item: Item }>, quotes: Quotes): st
 const WORDS_BYTES = 16_000
 const ONE_WORD_CHARS = 3_900
 
-/** Words as they were said, as many as fit; those that do not are named, and so is what is not in the list. */
 export function wordsText({ items }: Pick<Book, 'items'>, quotes: Quotes, ids: readonly ItemId[]) {
   const open = new Set(items.filter(({ became }) => became === null).map(itemIdOf))
   const known = ids.filter(id => open.has(id))
