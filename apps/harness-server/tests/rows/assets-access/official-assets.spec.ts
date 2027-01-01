@@ -41,6 +41,9 @@ describe('assets/v1 lists the official assets every tenant holds', () => {
         const converters = await everyRow(assets, tenant, 'converter')
         expect(converters.map(row => [row.name, row.origin])).toEqual([
           ['application-pdf', 'official'],
+          ['office-excel', 'official'],
+          ['office-powerpoint', 'official'],
+          ['office-word', 'official'],
           ['voice', 'official'],
         ])
         const agents = await everyRow(assets, tenant, 'AgentDefinition')

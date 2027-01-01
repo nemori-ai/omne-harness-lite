@@ -62,6 +62,10 @@ const target = object({
 })
 
 const provenance = object({ name: { rule: text }, revision: { rule: text } })
+const unreadable = {
+  ...literal('encrypted', 'damaged', 'no-text', 'too-large'),
+  later: { 'too-large': 5 },
+} as const
 const representation = oneOf(
   object({
     outcome: { rule: literal('converted') },
@@ -74,7 +78,7 @@ const representation = oneOf(
     outcome: { rule: literal('inconvertible') },
     definition: { rule: provenance },
     engine: { rule: provenance },
-    reason: { rule: literal('encrypted', 'damaged', 'no-text'), optional: true, since: 2 },
+    reason: { rule: unreadable, optional: true, since: 2 },
   }),
 )
 const preprocess = oneOf(

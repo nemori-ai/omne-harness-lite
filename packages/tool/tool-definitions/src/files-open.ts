@@ -66,6 +66,13 @@ type Typed =
   | Readonly<{ kind: 'picture' }>
   | Readonly<{ kind: 'recording' | 'video' | 'document'; mediaType: string }>
 
+/** Read as text, or as the file itself by a model that takes it. */
+const DOCUMENTS: ReadonlyMap<string, string> = new Map(
+  ['pdf', 'docx', 'xlsx', 'pptx', 'docm', 'xlsm', 'pptm'].map(extension => [
+    kindOf(extension)!.mediaType,
+    extension,
+  ]),
+)
 const HELD = new Set([
   'image/png',
   'image/jpeg',
@@ -73,21 +80,20 @@ const HELD = new Set([
   'audio/wav',
   'audio/x-wav',
   'audio/mpeg',
-  'application/pdf',
+  ...DOCUMENTS.keys(),
 ])
 const OPENED = new Set([...HELD, 'video/mp4', 'video/quicktime', 'video/webm'])
 const isVideo = (mediaType: string) => mediaType.toLowerCase().startsWith('video/')
-const isPdf = (mediaType: string) => mediaType.toLowerCase() === 'application/pdf'
 const ID = 'Files.open'
 const TAKES =
-  'open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF documents, and MP4, M4V, MOV or WebM videos'
+  'open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF, Word, Excel and PowerPoint documents, and MP4, M4V, MOV or WebM videos'
 const ONLY_VIDEO = 'an interval is read only from a video; leave these fields out'
 
 function kindOfPath(path: string): Typed | undefined {
   const mediaType = kindOf(extensionOf(path))?.mediaType
   if (mediaType === undefined || !OPENED.has(mediaType)) return undefined
   if (mediaType.startsWith('image/')) return { kind: 'picture' }
-  if (isPdf(mediaType)) return { kind: 'document', mediaType }
+  if (DOCUMENTS.has(mediaType)) return { kind: 'document', mediaType }
   return { kind: isVideo(mediaType) ? 'video' : 'recording', mediaType }
 }
 
@@ -301,8 +307,10 @@ export async function openReference(
   if (fragment !== null) return notVideo()
   const held = await reach.media.hold({ ref })
   if ('failure' in held) return { failure: referenceFailure(held.failure) }
+  const extension = DOCUMENTS.get(held.ok.ref.mediaType.toLowerCase())
+  const name = extension === undefined ? undefined : `document.${extension}`
   return {
     line: `done Files open media_type=${held.ok.ref.mediaType} bytes=${held.ok.ref.bytes}`,
-    blocks: [productBlock(ID, held.ok, isPdf(held.ok.ref.mediaType) ? 'document.pdf' : undefined)],
+    blocks: [productBlock(ID, held.ok, name)],
   }
 }
