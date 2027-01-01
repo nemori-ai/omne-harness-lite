@@ -298,7 +298,9 @@ export function createSessionInstance<P>(
       const control = notice.kinds.some(
         kind => kind === 'control.requested' || kind === 'control.progress',
       )
-      const interrupted = (control || notice.kinds.includes('run.terminal')) && wired.interrupt(ref)
+      const isOver = notice.kinds.includes('run.terminal')
+      if (isOver) recovery.counts.over(ref)
+      const interrupted = (control || isOver) && wired.interrupt(ref)
       if (!interrupted && notice.kinds.includes(EVENTS_READ_THROUGH)) wired.seatMoved(ref)
       for (const [kinds, wake] of ENTRY_WAKES)
         if (notice.kinds.some(kind => kinds.has(kind))) wakes[wake](ref)

@@ -12,6 +12,7 @@ import {
   type SessionFailure,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
+import { createOwedCounts, type Counts, type OwedCounts } from './counts.ts'
 import type { SessionDependencies } from './dependencies.ts'
 import type { SessionDiagnostic } from './diagnostics.ts'
 import type { Advance } from './advance.ts'
@@ -34,6 +35,7 @@ export type Recovery = Readonly<{
   trigger(ref: SessionRef): void
   /** Has the Agent close out the execution records Runs that already ended left open: no attempt is made, no Run is opened (SE-44). */
   close(ref: SessionRef): void
+  counts: OwedCounts
   /** Keeps the checks away from the session while `work` hands its run over and joins the new attempt. */
   holding<T>(ref: SessionRef, work: () => Promise<T>): Promise<T>
   /** Joins a granted attempt to the handed-over execution; false when it did not join now. */
@@ -109,8 +111,9 @@ export function createRecovery<P>(
   const { dependencies, lifecycle, scheduling, coordinator, known, closeRefused } = input
   const held = new Map<string, number>()
   const { unansweredChecks } = input.policy.recoveryScan
-  const notTakenUp = createUnanswered(lifecycle, unansweredChecks)
-  const notClosedOut = createUnanswered(lifecycle, unansweredChecks)
+  const counts = createOwedCounts()
+  const notTakenUp = createUnanswered(lifecycle, unansweredChecks, counts.run)
+  const notClosedOut = createUnanswered(lifecycle, unansweredChecks, counts.record)
 
   const { report, left } = reportsOf(lifecycle)
 
@@ -227,7 +230,7 @@ export function createRecovery<P>(
   }
 
   return {
-    trigger: askedAgain(lifecycle, scheduling, input.policy, async ref => {
+    trigger: askedAgain(lifecycle, scheduling, input.policy, counts.asked, async ref => {
       const came = await check(ref)
       if (came !== 'no-port') notTakenUp(ref, came)
       return came === null
@@ -237,6 +240,7 @@ export function createRecovery<P>(
       scheduling,
       async ref => void notClosedOut(ref, await closeOut(ref, currentDrive(dependencies), left)),
     ),
+    counts,
     holding: holdingOf(held),
     join: async (ref, port, joining) => (await resume(ref, port, joining)) === 'joined',
   }
@@ -271,19 +275,17 @@ function askedAgain<P>(
   lifecycle: Lifecycle,
   scheduling: Scheduling<P>,
   { recoveryScan: { periodMs, startupRetryDelaysMs } }: SchedulingPolicy,
+  made: Counts,
   isAnswered: (ref: SessionRef) => Promise<boolean>,
 ): (ref: SessionRef) => void {
   const sooner = startupRetryDelaysMs.filter(delay => delay < periodMs)
-  const made = new Map<string, number>()
   const trigger = absorbing(lifecycle, scheduling, async ref => {
-    const key = sessionKey(ref)
-    if (await isAnswered(ref)) return void made.delete(key)
-    const nth = made.get(key) ?? 0
-    const delay = sooner[nth]
+    if (await isAnswered(ref)) return made.drop(ref)
+    const count = made.more(ref)
+    const delay = sooner[count.times - 1]
     if (delay === undefined) return
-    made.set(key, nth + 1)
     lifecycle.spawn(async () => {
-      if ((await scheduling.wait(delay)) === 'elapsed') trigger(ref)
+      if ((await scheduling.wait(delay)) === 'elapsed' && made.stands(ref, count)) trigger(ref)
     })
   })
   return trigger

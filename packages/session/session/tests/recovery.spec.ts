@@ -533,6 +533,94 @@ describe('what a step of the recovery leaves when it fails', () => {
       ])
     })
 
+    describe('what was counted goes with what it was counted of', () => {
+      /** What the recovery reads of the session: its Run is there, or is over. */
+      const standing = (h: Harness) => {
+        const { transactions } = h.dependencies
+        const bind = transactions.bind.bind(transactions)
+        const at = { isOver: false }
+        transactions.bind = checked => {
+          const view = bind(checked)
+          return {
+            ...view,
+            async readWork(input) {
+              const work = await view.readWork(input)
+              return 'ok' in work && at.isOver
+                ? { ok: { ...work.ok, run: { kind: 'none' } } }
+                : work
+            },
+          }
+        }
+        return at
+      }
+      const look = async (h: Harness) => {
+        h.instance.takeUp(sessionRef(h))
+        await settle()
+      }
+      /** How often the session is asked about from now on, before the scan comes round. */
+      const askedFrom = async (h: Harness, asked: ReturnType<typeof vi.fn>) => {
+        const before = asked.mock.calls.length
+        await look(h)
+        for (const delay of [1000, 5000]) {
+          h.clock.controls.advance(delay)
+          await settle()
+        }
+        return asked.mock.calls.length - before
+      }
+      const noticed = async (h: Harness, kind: string) => {
+        const { revision } = await read(h)
+        h.instance.committed({
+          ...sessionRef(h),
+          revision,
+          source: evidence('notice'),
+          kinds: [kind],
+        })
+        await settle()
+      }
+
+      it.each([
+        ['its end is noticed', (h: Harness) => noticed(h, 'run.terminal')],
+        ['the session is found without one', look],
+      ] as const)(
+        'a Run that got no answer is over, and %s: the next one is asked about sooner twice, and its silence is counted from the start',
+        async (_, isSeen) => {
+          const { h } = await acceptedRun(patience)
+          const at = standing(h)
+          handedOver(h)
+          const asked = refusing.inspect(h)
+          await look(h)
+          h.clock.controls.advance(1000)
+          await settle()
+          expect(asked).toHaveBeenCalledTimes(2)
+          at.isOver = true
+          await isSeen(h)
+          at.isOver = false
+          expect(await askedFrom(h, asked)).toBe(3)
+          expect(reported(h)).toEqual([['inspect', 'still-owed']])
+          expect(asked).toHaveBeenCalledTimes(5)
+        },
+      )
+
+      it('an answer gives the two sooner checks back', async () => {
+        const { h } = await acceptedRun()
+        handedOver(h)
+        const asked = refusing.inspect(h)
+        expect(await askedFrom(h, asked)).toBe(3)
+        asked.mockImplementationOnce(async () => ({ ok: status('open') }))
+        expect(await askedFrom(h, asked)).toBe(1)
+        expect(await askedFrom(h, asked)).toBe(3)
+      })
+
+      it('an answer that comes while a sooner check is waited for leaves nothing to ask', async () => {
+        const { h } = await acceptedRun()
+        handedOver(h)
+        const asked = refusing.inspect(h)
+        await look(h)
+        asked.mockImplementation(async () => ({ ok: status('open') }))
+        expect(await askedFrom(h, asked)).toBe(1)
+      })
+    })
+
     it('an answer in between starts the count again', async () => {
       const { h } = await acceptedRun(patience)
       const agent = handedOver(h)

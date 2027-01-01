@@ -1,8 +1,9 @@
 import type { DriveFailure, RunId, SessionFailure } from '@omne-harness/session-contract'
+import type { Counts } from './counts.ts'
 import type { SessionDiagnostic } from './diagnostics.ts'
 import type { Lifecycle } from './lifecycle.ts'
 import { sayOwed } from './repeats.ts'
-import { sessionKey, type SessionRef } from './scheduling.ts'
+import type { SessionRef } from './scheduling.ts'
 
 /** A step that got no answer for a passing reason: what it does is still owed, and the next check asks again. */
 export type NoAnswer = Readonly<{
@@ -15,13 +16,11 @@ export type NoAnswer = Readonly<{
 export function createUnanswered(
   lifecycle: Lifecycle,
   limit: number,
+  inRow: Counts,
 ): (ref: SessionRef, came: NoAnswer | null) => void {
-  const inRow = new Map<string, number>()
   return (ref, came) => {
-    const key = sessionKey(ref)
-    if (came === null) return void inRow.delete(key)
-    const made = (inRow.get(key) ?? 0) + 1
-    inRow.set(key, made)
+    if (came === null) return inRow.drop(ref)
+    const made = inRow.more(ref).times
     const { step, run, failure } = came
     if (made === limit)
       sayOwed(lifecycle, ref, { step, run, detail: JSON.stringify(failure), failure })
