@@ -19,8 +19,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { closeMeasures, measured } from './measure.mjs'
-import { QUESTIONS } from './questions.mjs'
 
+// Another paper than the one beside this file, by its absolute path: one that is not in the repository.
+const { QUESTIONS } = await import(process.env.OFFICE_PAPER ?? './questions.mjs')
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
