@@ -251,7 +251,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
     const hot = Math.floor(Number(storage['maxWorkers']) / 2)
     const READS_A_STARTING_SESSION_ISSUES = 18
 
-    it('are sized for sixteen hot sessions: each holds one write thread and one read thread', () => {
+    it('are sized for sixteen hot sessions, half as many as there are storage threads', () => {
       expect({ hot, toolConcurrency: agent.toolConcurrency }).toEqual({
         hot: 16,
         toolConcurrency: 8,
