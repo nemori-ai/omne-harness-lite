@@ -24,6 +24,7 @@ import type {
 import {
   attachProgramTools,
   deriveDefinition,
+  ToolCallError,
   type ProgramTable,
 } from '@omne-harness/tool-contract/provider'
 import { ordinaryReturnFixture, testingTenant } from '@omne-harness/tool-contract/testing'
@@ -206,11 +207,17 @@ function scripted(handlers: Readonly<Record<string, Handler>>, faults: Faults = 
   let most = 0
   let settled = 0
   let abandoned = 0
+  const previewAt = (ordinal: number) => {
+    const [, , args] = calls.find(([at]) => at === ordinal) ?? []
+    const path = (args as { path?: unknown } | undefined)?.path
+    return typeof path === 'string' ? { preview: path } : {}
+  }
   /** The table a real host would give: `asked` marks what was in flight as asked to stop. */
   const tableNow = (phase: ProgramTable['phase'], asked?: string): ProgramTable => {
     const positions = [...answers]
       .sort(([left], [right]) => left - right)
       .flatMap(([ordinal, [entry, answer]]) => positionOf(ordinal, entry, answer) ?? [])
+      .map(one => ({ ...one, target: { ...one.target, ...previewAt(one.ordinal) } }))
       .map(one => (one.state === 'handed' && asked !== undefined ? { ...one, stop: asked } : one))
     return { phase, positions } as unknown as ProgramTable
   }
@@ -611,6 +618,77 @@ return all.map(one => one.status === "fulfilled" ? one.value.text : [one.reason.
     expect(await answer).toContain('console:\nstep one\nstep two')
     expect(written.join('')).toBe('step one\nstep two\n')
   }, 30_000)
+
+  it('TL-103 hands over the calls it made for a person, however the program ended, and none when it made none', async () => {
+    const kept = (given: unknown) => {
+      const { forPerson } = given as { forPerson?: { id: string; text: string } }
+      if (forPerson === undefined) return undefined
+      expect(forPerson.id).toBe('omne.call-children')
+      const { calls } = JSON.parse(forPerson.text) as { calls: Record<string, unknown>[] }
+      return calls.map(call => `${String(call['ordinal'])} ${String(call['state'])}`)
+    }
+    const failureOf = async (code: string, tools: ProgramTools, signal?: AbortSignal) => {
+      const options = signal === undefined ? {} : { signal }
+      const thrown: unknown = await run('execute', { code }, tools, options).catch(
+        (error: unknown) => error,
+      )
+      if (!(thrown instanceof ToolCallError)) throw new Error('expected a failed call')
+      return thrown.failure
+    }
+    const twice = 'await Files.read({ path: "a" }); await Files.read({ path: "b" });'
+    const returned = await answered(
+      'execute',
+      { code: `${twice} return 1` },
+      scripted(files()).tools,
+    )
+    expect(kept(returned)).toEqual(['1 completed', '2 completed'])
+    expect(returned.text).not.toContain('omne.call-children')
+    expect(
+      kept(await failureOf(`${twice} throw new Error("no")`, scripted(files()).tools)),
+    ).toEqual(['1 completed', '2 completed'])
+    const controller = new AbortController()
+    const left = new Promise<ProgramCallAnswer>(resolve =>
+      controller.signal.addEventListener('abort', () =>
+        resolve(refusal('interrupted', 'the program ended before this call gave a result')),
+      ),
+    )
+    const held = scripted({ 'Files.read': () => left })
+    const stopped = failureOf('await Files.read({ path: "a" })', held.tools, controller.signal)
+    await expect.poll(() => held.calls.length).toBe(1)
+    controller.abort()
+    const told = await stopped
+    expect(told).toMatchObject({ text: expect.stringContaining('0 completed, 1 interrupted') })
+    expect(kept(told)).toEqual(['1 stopped'])
+    for (const code of ['return 1', 'const a ='])
+      expect(
+        kept(await run('execute', { code }, scripted({}).tools).catch((error: unknown) => error)),
+      ).toBeUndefined()
+  })
+
+  it('TL-105 keeps the words of a call only where the call of the program spells them: of a program in a file the history has the path alone', async () => {
+    const previewsOf = async (given: Record<string, string>, source: string) => {
+      const read: Handler = async args =>
+        valued({ text: args['path'] === 'prog.ts' ? source : 'sk-1', eof: true })
+      const { tools } = scripted({ 'Files.read': read })
+      const answer: unknown = await run('execute', given, tools)
+      const { forPerson } = answer as { forPerson: { text: string } }
+      const { calls } = JSON.parse(forPerson.text) as {
+        calls: { ordinal: number; preview: string | null }[]
+      }
+      return calls.map(({ ordinal, preview }) => [ordinal, preview])
+    }
+    const source =
+      'const { text } = await Files.read({ path: "key.txt" }); await Files.read({ path: text })'
+    expect(await previewsOf({ code: source }, source)).toEqual([
+      [1, 'key.txt'],
+      [2, null],
+    ])
+    expect(await previewsOf({ path: 'prog.ts' }, source)).toEqual([
+      [0, 'prog.ts'],
+      [1, null],
+      [2, null],
+    ])
+  })
 
   it('stops the program when the call is stopped', async () => {
     const controller = new AbortController()

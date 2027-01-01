@@ -1,11 +1,12 @@
 import type { ShellService } from '@omne-harness/shell-contract/cordis'
 import type { ReactNode } from 'react'
 import {
-  RESULT_VIEW_BLOCK,
+  toolCallDrawing,
   toolCallState,
   toolCallWhy,
   toolResultText,
 } from '../model/conversation.ts'
+import { RESULT_VIEW_BLOCK } from '../model/drawing-texts.ts'
 import type { GatheredCalls } from '../model/gathered-calls.ts'
 import { partialJson } from '../model/partial-json.ts'
 import {
@@ -51,6 +52,7 @@ function calledBy(sayIn: SayIn, passedOn: PassedOnReader) {
         why: toolCallWhy(part),
         result: result(),
         brief: part.result?.brief ?? null,
+        forDrawing: generating ? null : toolCallDrawing(part),
         gathered: null,
         say: (words: string) => sayIn(session, words),
       }),

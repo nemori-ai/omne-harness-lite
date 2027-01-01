@@ -49,6 +49,7 @@ import type { ToolLedgerStoreFixture } from './testing-ledger-store-types.ts'
 import { storeCases } from './testing-ledger-store-cases.ts'
 import { storePendingCases } from './testing-ledger-store-pending-cases.ts'
 import { dueCases } from './testing-ledger-due-cases.ts'
+import { usageCases } from './testing-ledger-usage-cases.ts'
 import { storeFaultCases } from './testing-ledger-store-fault-cases.ts'
 import { compositionCases } from './testing-ledger-composition-cases.ts'
 import { createTestInvocationSource } from './testing-source.ts'
@@ -340,6 +341,7 @@ export function toolLedgerStoreConformance(): readonly ConformanceCase<ToolLedge
   return [
     ...storeCases(ledgerStoreCaseDependencies),
     ...dueCases(ledgerStoreCaseDependencies),
+    ...usageCases(ledgerStoreCaseDependencies),
     ...storeFaultCases(ledgerStoreCaseDependencies),
     ...storePendingCases(ledgerStoreCaseDependencies),
   ]

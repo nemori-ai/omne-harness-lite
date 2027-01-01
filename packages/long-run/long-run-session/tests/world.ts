@@ -116,8 +116,11 @@ export function lineWorld() {
     entryReads: () => entryReads,
     says: (words: string, more: readonly object[] = []) =>
       add('message.user', message('user', [{ kind: 'text', text: words }, ...more])),
-    reminds: (words: string) =>
-      add('message.system_reminder', message('system_reminder', [{ kind: 'text', text: words }])),
+    reminds: (words: string, more: object = {}) =>
+      add(
+        'message.system_reminder',
+        message('system_reminder', [{ kind: 'text', text: words, ...more }]),
+      ),
     calls(id: string, tool: string, args: Readonly<Record<string, string>>, result = 'done') {
       const call = { kind: 'tool_call', callId: id, name: tool, arguments: object(args) }
       add('message.assistant', message('assistant', [call]))

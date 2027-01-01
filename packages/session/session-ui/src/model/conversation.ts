@@ -18,6 +18,7 @@ import {
 } from './others-changed.ts'
 import { callHeads, callPiece, type CallBlock, type CallHead } from './live-call.ts'
 import { noteConsumption, noteSettled, settledResult, type Settled } from './settled-calls.ts'
+import { keptForDrawing, RESULT_VIEW_BLOCK, type DrawingText } from './drawing-texts.ts'
 import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
 import { movedBy, workspaceChangeWords } from './workspace-change.ts'
 
@@ -35,9 +36,8 @@ export type ToolResultView = Readonly<{
   outcome: CallOutcome
   brief?: string
   view?: string
+  forDrawing?: readonly DrawingText[]
 }>
-
-export const RESULT_VIEW_BLOCK = 'omne.result-view'
 
 export type Part =
   | Readonly<{ kind: 'text'; key: string; text: string; block?: string }>
@@ -56,6 +56,7 @@ export type Part =
       reference?: string
       saidAt?: string
       writing?: string
+      told?: true
     }>
   | Readonly<{ kind: 'gathered'; key: string; calls: readonly ToolCallView[] }>
   | Readonly<{ kind: 'tool-result'; key: string; callId: string; result: ToolResultView }>
@@ -191,9 +192,16 @@ const hiddenBlock = (block: Plain): boolean =>
 const hiddenMessage = ({ blocks }: MessageRead): boolean =>
   blocks.length > 0 && blocks.every(hiddenBlock)
 
+type ResultRead = Omit<ToolResultView, 'parts' | 'outcome' | 'view' | 'forDrawing'> & {
+  parts: Part[]
+  outcome: CallOutcome
+  view?: string
+  forDrawing?: DrawingText[]
+}
+
 function messageParts({ blocks, id }: MessageRead, prefix: string): Part[] {
   const parts: Part[] = []
-  let result: { parts: Part[]; outcome: CallOutcome; view?: string } | null = null
+  let result: ResultRead | null = null
   blocks.forEach((block, at) => {
     const key = `${prefix}:${at}`
     if (isRecord(block) && block['kind'] === 'reasoning_state') return
@@ -209,6 +217,7 @@ function messageParts({ blocks, id }: MessageRead, prefix: string): Part[] {
       result.outcome = notice
       return
     }
+    if (result !== null && keptForDrawing(block, result)) return
     const part = contentPart(block, key, id)
     if (result !== null && part.kind === 'text' && part.block === RESULT_VIEW_BLOCK)
       result.view = part.text
@@ -302,6 +311,7 @@ type Walk = {
   readonly toolParts: Map<string, Part[]>
   readonly callIds: Set<string>
   readonly endedCalls: Set<Part>
+  readonly toldCalls: Set<Part>
   readonly openCalls: Part[]
   readonly taken: Set<string>
   readonly accepted: Map<string, string>
@@ -353,6 +363,7 @@ function walkOf({ entries, segments, replies }: Content): Walk {
     toolParts: new Map(),
     callIds: new Set(),
     endedCalls: new Set(),
+    toldCalls: new Set(),
     openCalls: [],
     taken: new Set(),
     accepted: new Map(),
@@ -515,7 +526,7 @@ function noteReferences(
 }
 
 function outcomeOf(message: MessageRead, prefix: string): ToolResultView {
-  const result: { parts: Part[]; outcome: CallOutcome } = { parts: [], outcome: 'returned' }
+  const result: ResultRead = { parts: [], outcome: 'returned' }
   let ended = false
   message.blocks.forEach((block, at) => {
     if (!isRecord(block) || endOf(block) === 'named') return
@@ -526,6 +537,7 @@ function outcomeOf(message: MessageRead, prefix: string): ToolResultView {
       ended = true
       return
     }
+    if (keptForDrawing(block, result)) return
     result.parts.push(contentPart(block, `${prefix}:${at}`, message.id))
   })
   return result
@@ -656,13 +668,15 @@ const outcomeItem: ItemFrom = (walk, entry) => {
   if (call === undefined || message === null) return null
   const original = walk.byReference.get(call)
   if (original?.kind !== 'tool-call') return null
+  walk.toldCalls.add(original)
   const key = entry.entryId
-  const { outcome, parts } = outcomeOf(message, key)
+  const { outcome, parts, forDrawing } = outcomeOf(message, key)
   const shown = parts.filter(part => part.kind === 'media')
   const brief = walk.briefsOfCalls.get(call)
   const result = {
     outcome,
     parts: parts.filter(part => part.kind !== 'media'),
+    ...(forDrawing === undefined ? {} : { forDrawing }),
     ...(brief === undefined ? {} : { brief }),
   }
   const drawn = { ...original, key: `${key}:outcome`, result, ended: true }
@@ -860,15 +874,20 @@ export function conversationItems(content: Content, runActive: boolean): readonl
       parts: withResults(walk, liveParts(content.live.blocks, replyRow(content.live.anchor))),
       live: true,
     })
-  return items.map(item => endCalls(item, walk.endedCalls, runActive))
+  return items.map(item => endCalls(item, walk, runActive))
 }
 
-function endCalls(item: Item, ended: ReadonlySet<Part>, runActive: boolean): Item {
+type Over = Pick<Walk, 'endedCalls' | 'toldCalls'>
+function endCalls(item: Item, { endedCalls, toldCalls }: Over, runActive: boolean): Item {
   if (item.kind !== 'message' && item.kind !== 'note') return item
   let changed = false
   const parts = item.parts.map(part => {
+    if (part.kind === 'tool-call' && toldCalls.has(part)) {
+      changed = true
+      return { ...part, told: true as const }
+    }
     if (part.kind !== 'tool-call' || part.result !== null || part.ended) return part
-    if (!runActive || ended.has(part)) {
+    if (!runActive || endedCalls.has(part)) {
       changed = true
       return { ...part, ended: true }
     }
@@ -924,6 +943,14 @@ export function toolResultText(
   return part.result.parts
     .flatMap(each => (each.kind === 'text' && !notOfTheTool(each.block) ? [each.text] : []))
     .join('\n')
+}
+
+export function toolCallDrawing(part: ToolCallView): readonly DrawingText[] | null {
+  if (part.told === true) return []
+  const standing = callStanding(part)
+  if (standing === 'working' || standing === 'background') return null
+  const leftUntold = standing === 'cancelled' || standing === 'no-result'
+  return part.result?.forDrawing ?? (leftUntold ? null : [])
 }
 
 type Marker = Extract<Item, { kind: 'marker' }>

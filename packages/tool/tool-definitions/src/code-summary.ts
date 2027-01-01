@@ -9,6 +9,15 @@ type Line = Readonly<{ ordinal: number; entry: string; outcome: string; detail: 
 const entryOf = ({ target }: ProgramPosition) =>
   target.command === null ? target.name : `${target.name}.${target.command}`
 
+/** The failure that tells of a position. That the program was over before it heard is none, once the table holds an end. */
+export function toldOf(
+  position: ProgramPosition,
+  answered: AnsweredFailure | undefined,
+): ProgramCallFailure | undefined {
+  const isLate = position.state === 'retained' && position.terminal.kind !== 'interrupted'
+  return isLate && answered?.failure.kind === 'interrupted' ? undefined : answered?.failure
+}
+
 /** What became of one position, read from the table: the table is the record, the answer only the words. */
 function outcomeOf(position: ProgramPosition): string {
   if (position.state === 'retained') return position.terminal.kind
@@ -19,8 +28,9 @@ function outcomeOf(position: ProgramPosition): string {
 function lineOf(position: ProgramPosition, answered: AnsweredFailure | undefined): Line | null {
   const { ordinal } = position
   const entry = entryOf(position)
-  if (answered !== undefined) {
-    const { kind, effect, message } = answered.failure
+  const told = toldOf(position, answered)
+  if (told !== undefined) {
+    const { kind, effect, message } = told
     return { ordinal, entry, outcome: kind, detail: `effect ${effect}: ${message}` }
   }
   const outcome = outcomeOf(position)

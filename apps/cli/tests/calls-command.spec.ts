@@ -273,7 +273,7 @@ describe('calls output reads the result of the call page by page', () => {
         body:
           seen.body['cursor'] === null
             ? page([text('first\n'), { kind: 'image', id: 'i' }], 'p2')
-            : page([text('second\n')], null),
+            : page([text('second\n'), { ...text('{"calls":[]}'), id: 'omne.call-children' }], null),
       }
     })
     const result = await cli(['output', '--call', REFERENCE])

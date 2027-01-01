@@ -1,10 +1,20 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { instantAt } from '@omne-harness/tool-contract/testing'
 import { createToolSweep } from '@omne-harness/tool'
+import { readAccount } from '../src/ledger-reads.ts'
 import { recordKey } from '../src/ledger-store.ts'
 import { sealedText, settlementFixture } from './settlement-values.ts'
 import { auditQueues } from './start-values.ts'
-import { configuration, evidence, ok, operationId, text } from './runtime-values.ts'
+import {
+  callId,
+  configuration,
+  evidence,
+  ok,
+  operationId,
+  principalB,
+  tenantB,
+  text,
+} from './runtime-values.ts'
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
 afterEach(async () => {
@@ -130,6 +140,49 @@ it('Sweep: nothing before the instant; at the instant the domain is dropped with
   expect(usage).toMatchObject({
     kind: 'page',
     facts: [{ call: f.access.call, account: { revision: '1', receipt: 'received' } }],
+  })
+})
+
+it('Sweep: the account of a call reads the same by the call after its records are gone, and nobody else reads it', async () => {
+  const f = await settlementFixture()
+  ok(await f.preserve())
+  const now = msOf(f.bodies.clock.now())
+  ok(await acknowledge(f))
+  await quiesce(f)
+  const before = ok(await f.ledger.reads.account(f.access))
+  const reads = f.harness.memory.reads
+  ok(await f.ledger.reads.account(f.access))
+  expect(f.harness.memory.reads - reads).toBe(1)
+  expect(await sweeper(f).run(now + G)).toEqual({ reclaimed: 0, removed: 1 })
+  expect(await f.records()).toEqual([])
+  expect(ok(await f.ledger.reads.account(f.access))).toEqual(before)
+  const unknown = { failure: { kind: 'invalid', field: 'call', reason: 'unknown-call' } }
+  expect(await f.ledger.reads.account({ ...f.access, call: callId('never-made') })).toEqual(unknown)
+  const denied = { failure: { kind: 'denied', action: 'account' } }
+  expect(await f.ledger.reads.account({ ...f.access, tenant: tenantB })).toEqual(denied)
+  const theirs = { ...f.access, principal: principalB, tenant: tenantB }
+  expect(await f.ledger.reads.account(theirs)).toEqual(unknown)
+})
+
+it('a call whose record is there is not looked up among the usage rows, whether or not it has an account', async () => {
+  const usage = vi.fn()
+  const at = { tenant: tenantB, call: callId('c') }
+  const call = {} as never
+  const account = { value: 'its account' } as never
+  expect(await readAccount({ call, accounts: [account] }, { usage }, at)).toEqual({
+    ok: 'its account',
+  })
+  expect(await readAccount({ call, accounts: [] }, { usage }, at)).toEqual({
+    failure: { kind: 'invalid', field: 'call', reason: 'no-account' },
+  })
+  expect(usage).not.toHaveBeenCalled()
+})
+
+it('a swept call whose usage row cannot be read has an account nobody can tell, not none', async () => {
+  const usage = () => Promise.resolve({ kind: 'unavailable', diagnostic: 'down' } as const)
+  const at = { tenant: tenantB, call: callId('c') }
+  expect(await readAccount({ call: null, accounts: [] }, { usage }, at)).toEqual({
+    failure: { kind: 'unavailable', dependency: 'ledger-store', diagnostic: 'down' },
   })
 })
 
