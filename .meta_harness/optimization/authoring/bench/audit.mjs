@@ -33,7 +33,8 @@ const forbidden = path => forbid.some(root => under(path, root))
 // System places and HTTP protocol routes (/api/<protocol>/v<major>/...) a command or doc may name: they hold no part of the harness filesystem.
 const SYSTEM =
   /^\/(?:usr|bin|sbin|opt|dev|etc|tmp|private\/tmp|var|System|Library|Applications|proc|api\/[a-z0-9-]+\/v[0-9]+)(?:\/|$)/u
-const PATHS = /(?<![\w.@~$}:/-])\/(?:[\w.@+~-]+\/)+[\w.@+~-]+/gu
+// What a script calls, such as `/pattern/.test(`, is a pattern of its own and no path.
+const PATHS = /(?<![\w.@~$}:/-])\/(?:[\w.@+~-]+\/)+[\w.@+~-]+(?![\w.@+~(-])/gu
 const DENIED =
   /Operation not permitted|Permission denied|not permitted|outside the|refused|denied/iu
 const INSTALLED = /node_modules\/(?:\.pnpm\/)?@omne-harness[+/]/u

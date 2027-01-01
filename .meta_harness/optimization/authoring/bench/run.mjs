@@ -413,6 +413,8 @@ async function one(task) {
         workspace: fenced.workspace,
         said,
         history,
+        // A conversation as every other of this run: the agent a person has who chooses none, on the model of the run.
+        open: name => openSession(d, name, place, flags.model),
         // One fixed question about what the agent said last, read by the judge model: true, false or null.
         reads: question => reading(question, task, said),
       })

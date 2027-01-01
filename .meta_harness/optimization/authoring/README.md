@@ -1,7 +1,7 @@
 ---
 topic: authoring
 piece: 工具、Skill、Agent 定义（给 agent 写拓展用的那一部分）
-status: 卡 #2351 机制已交付。第 5 轮（2026-12-19）逐行审读后，调优轮里对着具体开发题的约 20 处文字已剥除，下面各轮的开发集读数带着这部分拟合、不当作泛化的证据；剥除之后的版本还没有新的读数，见 rounds/r05/README.md
+status: 卡 #2351 机制已交付。第 5 轮（2026-12-19）逐行审读后，调优轮里对着具体开发题的约 20 处文字已剥除，下面各轮的开发集读数带着这部分拟合、不当作泛化的证据；剥除之后的版本见 rounds/r05/README.md；它的第一份读数与里外差距见 rounds/x02/README.md
 anchor: 轨道 7d1e3a25c7（2026-12-15），卡 #2351 的起点
 ---
 
@@ -90,7 +90,9 @@ node --test $B/report.test.mjs                    # 报告与判读的用例
 
 > 第 5 轮审读之后，这一节的开发集读数量的是剥除之前的产品，且带着对开发题的拟合，见 [r05](rounds/r05/README.md)。留出集读数（第 4 轮 67/72）同样量的是剥除之前的那一版。
 
-外部一组第 1 轮：`dev` 58/72，57 种写法都做成过，读到源码 0，见 [x01](rounds/x01/README.md)。它不和下面里面的读数相减，原因也写在那里。
+**里外差距（[x02](rounds/x02/README.md)，2027-01-01）**：同一个提交、同一个型号、`dev` 去掉 3 题后的 69 题，里面做成 62。外面自己做完时 55，差 10.1 个百分点（95% 区间 0.0 到 20.3）。剩下的步骤转交里面的 agent 做完之后 59，差 4.3（−2.9 到 11.9），分不出好坏。里面这 62/69 也是剥除拟合之后的第一份读数。
+
+外部一组第 1 轮：`dev` 58/72，57 种写法都做成过，读到源码 0，见 [x01](rounds/x01/README.md)。它不和里面的读数相减，原因也写在那里。
 
 逐轮完整读数、配对检验与美元花费见 [ledger.md](ledger.md)，面向汇报的完整对比报告见 [report/README.md](report/README.md)：
 
@@ -100,7 +102,7 @@ node --test $B/report.test.mjs                    # 报告与判读的用例
 
 ## 数据
 
-在数据仓库 `nemori-ai/omne-harness-benchmarks` 的 `authoring/`，由 `data-pin.json` 钉住提交 `a9b0e0a1d8b9ce71801183d36ef3bfa625ffa9f0`。现有六套已钉数据集：`single/tuning`（`dev`）72 题、`single/heldout`（`heldout`）72 题、`stress/tuning`（`stress`）2 题、`stress/heldout`（`heldout-stress`）2 题、`late/fresh`（`late`）6 题。留出集各已用 1 / 3 次（`rounds/heldout-uses.tsv`），瑕疵见 [r05](rounds/r05/README.md)。
+在数据仓库 `nemori-ai/omne-harness-benchmarks` 的 `authoring/`，由 `data-pin.json` 钉住提交 `9951153ea56f082a7a13c1b0368b327687b9a659`。现有六套已钉数据集：`single/tuning`（`dev`）72 题、`single/heldout`（`heldout`）72 题、`stress/tuning`（`stress`）2 题、`stress/heldout`（`heldout-stress`）2 题、`late/fresh`（`late`）6 题。留出集各已用 1 / 3 次（`rounds/heldout-uses.tsv`），瑕疵见 [r05](rounds/r05/README.md)。
 
 ## 目录
 
