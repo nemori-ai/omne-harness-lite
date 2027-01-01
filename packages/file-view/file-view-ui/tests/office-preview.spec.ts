@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, it, vi } from 'vitest'
-import { strToU8 } from 'fflate'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { officeArchive } from '../src/model/office-archive.ts'
 import { officePrintCopy, readOffice } from '../src/model/office-preview.ts'
 import { docxFixture, xlsxFixture, pptxFixture } from './fixtures/office.ts'
@@ -48,6 +48,68 @@ it('renders separate PowerPoint slides into inert SVG images', async () => {
   } finally {
     fetch.mockRestore()
   }
+})
+
+/** The same file as its owner saves it with macros: the part, what the types say of it, and what points at it. */
+function withMacros(bytes: Uint8Array, folder: string, main: string, type: string): Uint8Array {
+  const files = unzipSync(bytes)
+  const types = strFromU8(files['[Content_Types].xml']!)
+    .replace(
+      /application\/vnd\.openxmlformats-officedocument\.[a-z]+\.(?:document|sheet|presentation)\.main\+xml/u,
+      type,
+    )
+    .replace(
+      '</Types>',
+      `<Override PartName="/${folder}/vbaProject.bin" ContentType="application/vnd.ms-office.vbaProject"/></Types>`,
+    )
+  const rels = `${folder}/_rels/${main}.rels`
+  const held =
+    files[rels] === undefined ? '<Relationships></Relationships>' : strFromU8(files[rels])
+  const points =
+    '<Relationship Id="rIdMacros" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="vbaProject.bin"/></Relationships>'
+  return zipSync({
+    ...files,
+    '[Content_Types].xml': strToU8(types),
+    [rels]: strToU8(held.replace('</Relationships>', points)),
+    [`${folder}/vbaProject.bin`]: strToU8('macros'),
+  })
+}
+
+it.each([
+  [
+    'word',
+    'word/document.xml',
+    'application/vnd.ms-word.document.macroEnabled.main+xml',
+    'application/vnd.ms-word.document.macroenabled.12',
+    async () => docxFixture(),
+  ],
+  [
+    'sheets',
+    'xl/workbook.xml',
+    'application/vnd.ms-excel.sheet.macroEnabled.main+xml',
+    'application/vnd.ms-excel.sheet.macroenabled.12',
+    async () => xlsxFixture(),
+  ],
+  [
+    'slides',
+    'ppt/presentation.xml',
+    'application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml',
+    'application/vnd.ms-powerpoint.presentation.macroenabled.12',
+    pptxFixture,
+  ],
+])('draws %s with macros from a copy without them', async (kind, main, type, mediaType, made) => {
+  const [folder = '', name = ''] = main.split('/')
+  const bytes = withMacros(await made(), folder, name, type)
+  const before = bytes.slice()
+  expect((await readOffice(bytes, mediaType)).kind).toBe(kind)
+  expect(bytes).toEqual(before)
+  const drawn = unzipSync(officeArchive(bytes, main, true))
+  expect(Object.keys(drawn).filter(part => /vba/iu.test(part))).toEqual([])
+  const says = Object.entries(drawn).filter(([part]) => /\.(?:xml|rels)$/u.test(part))
+  expect(says.filter(([, body]) => /vba|macroEnabled\.main\+xml/iu.test(strFromU8(body)))).toEqual(
+    [],
+  )
+  expect(() => officeArchive(bytes, main)).toThrow(/宏/)
 })
 
 it('rejects active content, external resources and inflated directory claims before rendering', () => {

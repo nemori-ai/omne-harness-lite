@@ -16,7 +16,7 @@ import {
   type Representation,
 } from '@omne-harness/media-contract'
 import type { MediaDependencies } from './deps.ts'
-import { convertWithin, createTurns, type Converted } from './lending.ts'
+import { convertWithin, type Converted, type Turns } from './lending.ts'
 import type { Objects } from './objects.ts'
 
 type Resolved = Extract<DefinitionAnswer, { kind: 'resolved' }>
@@ -55,10 +55,18 @@ function wellFormed(output: EngineOutput): boolean {
   )
 }
 
+type Settled = Exclude<EngineOutput, { kind: 'failed' }>
+
+/** An answer of an engine that is a fact about the medium, or why there is none. */
+export function settledOf(output: Converted): Settled | PreprocessFailure {
+  if (typeof output === 'string') return ENDED[output]
+  if (!wellFormed(output)) return 'invalid-result'
+  return output.kind === 'failed' ? (ENGINE_FAILED[output.reason] ?? 'invalid-result') : output
+}
+
 /** One conversion from the borrowing of its engine to the keeping of its outcome. */
-export function createConversion(deps: MediaDependencies, objects: Objects) {
+export function createConversion(deps: MediaDependencies, objects: Objects, enter: Turns) {
   const { index, config } = deps
-  const enter = createTurns(config.conversion.queueLimit)
 
   /** The other media an engine made, each of the type it claims and within the size limit; else null. */
   async function measured(derived: readonly DerivedMedium[]): Promise<Piece[] | null> {
@@ -143,18 +151,17 @@ export function createConversion(deps: MediaDependencies, objects: Objects) {
       },
     }
     const { timer } = deps
+    const { parameters } = resolved
     const output = await convertWithin(
-      lease.engine,
-      { access, media, parameters: resolved.parameters },
+      signal => lease.engine.convert({ access, media, parameters, signal }),
       { timer, timeoutMs: config.conversion.timeoutMs, withdrawn: lease.withdrawn, stop },
     )
-    if (typeof output === 'string') return failed(ENDED[output])
-    if (!wellFormed(output)) return failed('invalid-result')
-    if (output.kind === 'failed') return failed(ENGINE_FAILED[output.reason] ?? 'invalid-result')
+    const settled = settledOf(output)
+    if (typeof settled === 'string') return failed(settled)
     const { name, revision } = lease.engine.declaration
     const origin = { definition: resolved.definition, engine: { name, revision } }
-    if (output.kind === 'converted') return keep(row, origin, output)
-    const { reason } = output
+    if (settled.kind === 'converted') return keep(row, origin, settled)
+    const { reason } = settled
     return record(row, {
       ...origin,
       outcome: 'inconvertible',

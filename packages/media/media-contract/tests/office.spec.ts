@@ -74,6 +74,26 @@ describe('Office publication verifies the package without extracting it', () => 
   })
 })
 
+describe('a package with macros comes in as what it is', () => {
+  it.each([
+    ['application/vnd.ms-word.document.macroenabled.12', 'word/document.xml', types[0][0]],
+    ['application/vnd.ms-excel.sheet.macroenabled.12', 'xl/workbook.xml', types[1][0]],
+    [
+      'application/vnd.ms-powerpoint.presentation.macroenabled.12',
+      'ppt/presentation.xml',
+      types[2][0],
+    ],
+  ])(
+    '%s takes its macros, and the type without them refuses the same bytes',
+    (type, main, plain) => {
+      const bytes = archive([...base, main, `${main.split('/')[0]!}/vbaProject.bin`])
+      expect(matchesMediaType(type, bytes, null)).toBe(true)
+      expect(matchesMediaType(plain, bytes, null)).toBe(false)
+      expect(matchesMediaType(type, archive([...base, 'other.xml']), null)).toBe(false)
+    },
+  )
+})
+
 describe('the check of a package kept elsewhere reads ranges, not the whole', () => {
   it('answers as the check of the bytes in hand, and reads only the ends, the directory and the headers', async () => {
     const [type, main] = types[0]
