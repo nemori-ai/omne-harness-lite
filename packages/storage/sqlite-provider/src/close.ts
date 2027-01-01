@@ -74,24 +74,33 @@ const sleep = (ms: number, signal: AbortSignal): Promise<'deadline'> =>
     signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
   })
 
+/** After a stall the deadline's timer runs ahead of the exits that came meanwhile. In 30 stalls of 600 ms the last exit
+ *  and sync took 2 to 81 turns; 256 idle turns take about 10 ms, so a Worker that still runs is not waited for. */
+const TURNS_BEFORE_JUDGED = 256
+
+async function turnsTaken(): Promise<'deadline'> {
+  for (let turn = 0; turn < TURNS_BEFORE_JUDGED; turn += 1)
+    await new Promise<void>(resolve => void setImmediate(resolve))
+  return 'deadline'
+}
+
+const monotonicNow = (): number =>
+  /* wall-clock: operation-timing -- The close deadline is a monotonic duration from the first close call (SPEC 13.1). */ performance.now()
+
 export function createControl(deps: CloseDeps): StorageControl {
   let drain: Promise<void> | null = null
-  let drained = false
   let unsynced: string | null = null
   let deadlineAt = 0
 
   const start = (): Promise<void> => {
     if (drain === null) {
-      deadlineAt =
-        /* wall-clock: operation-timing -- The close deadline is a monotonic duration from the first close call (SPEC 13.1). */ performance.now() +
-        deps.config.closeDeadlineMs
+      deadlineAt = monotonicNow() + deps.config.closeDeadlineMs
       deps.lifecycle.closing = true
       deps.admission.close()
       drain = Promise.all([deps.domains.closeAll(), deps.readers.closeAll()])
         .then(() => deps.durability.sync())
         .then(synced => {
           if (synced.kind === 'unknown') unsynced = synced.diagnostic
-          drained = true
         })
     }
     return drain
@@ -116,26 +125,20 @@ export function createControl(deps: CloseDeps): StorageControl {
 
   return {
     async close(input): Promise<StorageCloseResult> {
-      const draining = start()
+      const closed = start().then(() => 'closed' as const)
       const stop = new AbortController()
-      const winner = await Promise.race([
-        draining.then(() => 'closed' as const),
-        sleep(
-          Math.max(
-            0,
-            deadlineAt -
-              /* wall-clock: operation-timing -- The close deadline is a monotonic duration from the first close call (SPEC 13.1). */ performance.now(),
-          ),
-          stop.signal,
-        ),
-      ])
+      const calledAt = monotonicNow()
+      const dueAt = Math.max(calledAt, deadlineAt)
+      const first = await Promise.race([closed, sleep(dueAt - calledAt, stop.signal)])
       stop.abort()
+      const lateMs = Math.max(0, Math.round(monotonicNow() - dueAt))
+      const judged = first === 'closed' ? first : await Promise.race([closed, turnsTaken()])
       if (unsynced !== null) throw new Error(`storage closed with writes not on disk: ${unsynced}`)
-      if (winner === 'closed' || drained) return { kind: 'closed' }
+      if (judged === 'closed') return { kind: 'closed' }
       deps.inFlight.expireAll()
       const left = residuals()
       if (input.initiator === 'assembly') deps.latch.engage()
-      return { kind: 'incomplete', residuals: left }
+      return { kind: 'incomplete', residuals: left, lateMs }
     },
     assemblyReportSettled(): void {
       deps.latch.settle()

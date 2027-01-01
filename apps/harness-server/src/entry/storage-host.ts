@@ -74,49 +74,79 @@ type AdapterState = {
 const NO_DRAIN_MS = 0
 const neverDelays = { delay: () => new Promise<void>(() => {}) }
 
-type CloseSummary = Readonly<{ failed: number; writer: number; reader: number }>
+type CloseSummary = Readonly<{
+  failed: number
+  writer: number
+  reader: number
+  unconfirmed: number
+  lateMs: number
+}>
 
 function summarize(results: readonly PromiseSettledResult<StorageCloseResult>[]): CloseSummary {
   let failed = 0
   let writer = 0
   let reader = 0
+  let unconfirmed = 0
+  let lateMs = 0
   for (const result of results) {
     if (result.status === 'rejected') {
       failed += 1
       continue
     }
     if (result.value.kind !== 'incomplete') continue
+    lateMs = Math.max(lateMs, result.value.lateMs)
+    if (result.value.residuals.length === 0) unconfirmed += 1
     for (const residual of result.value.residuals) {
       if (residual.workerRole === 'writer') writer += 1
       else reader += 1
     }
   }
-  return { failed, writer, reader }
+  return { failed, writer, reader, unconfirmed, lateMs }
 }
+
+const TURNS_A_CONTROL_JUDGES_IN = 256
+const TURNS_BEFORE_JUDGED = 2 * TURNS_A_CONTROL_JUDGES_IN
+
+async function turnsTaken(): Promise<'deadline'> {
+  for (let turn = 0; turn < TURNS_BEFORE_JUDGED; turn += 1)
+    await new Promise<void>(resolve => void setImmediate(resolve))
+  return 'deadline'
+}
+
+const judgedLate = (lateMs: number): string => `judged ${String(lateMs)} ms after the deadline`
 
 async function closeAll(state: AdapterState, deadlineMonotonicMs: number): Promise<StopResult> {
   void state.leases.close()
   const pending = state.controls.map(control => control.close({ initiator: 'assembly' }))
+  const closed = Promise.allSettled(pending)
   const timer = monotonicClock.after(deadlineMonotonicMs - monotonicClock.now())
-  const raced = await Promise.race([
-    Promise.allSettled(pending).then(results => ({ kind: 'done' as const, results })),
-    timer.promise.then(() => ({ kind: 'deadline' as const })),
-  ])
+  const first = await Promise.race([closed, timer.promise])
   timer.cancel()
-  if (raced.kind === 'deadline')
+  const lateMs = Math.max(0, Math.round(monotonicClock.now() - deadlineMonotonicMs))
+  const results = first ?? (await Promise.race([closed, turnsTaken()]))
+  if (results === 'deadline')
     return {
       kind: 'incomplete',
-      detail: `deadline reached before ${String(pending.length)} storage control(s) closed`,
+      detail: `deadline reached before ${String(pending.length)} storage control(s) closed; ${judgedLate(lateMs)}`,
     }
-  const summary = summarize(raced.results)
-  if (summary.failed > 0)
-    return { kind: 'failed', detail: `${String(summary.failed)} storage control(s) threw on close` }
-  const residuals = summary.writer + summary.reader
-  if (residuals === 0) return { kind: 'settled' }
-  return {
-    kind: 'incomplete',
-    detail: `${String(residuals)} residual storage worker(s): writer ${String(summary.writer)}, reader ${String(summary.reader)}`,
-  }
+  const { failed, writer, reader, unconfirmed, lateMs: judgedLateMs } = summarize(results)
+  if (failed > 0)
+    return { kind: 'failed', detail: `${String(failed)} storage control(s) threw on close` }
+  const residuals = writer + reader
+  const left = [
+    ...(residuals === 0
+      ? []
+      : [
+          `${String(residuals)} residual storage worker(s): writer ${String(writer)}, reader ${String(reader)}`,
+        ]),
+    ...(unconfirmed === 0
+      ? []
+      : [
+          `${String(unconfirmed)} storage control(s) with no residual worker did not confirm the last writes on disk`,
+        ]),
+  ]
+  if (left.length === 0) return { kind: 'settled' }
+  return { kind: 'incomplete', detail: [...left, judgedLate(judgedLateMs)].join('; ') }
 }
 
 type Counted = Readonly<Record<string, unknown>>

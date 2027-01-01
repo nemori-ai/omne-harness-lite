@@ -2,7 +2,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import type {
   SqlMaterialCatalog,
   StorageCloseResult,
@@ -402,6 +402,7 @@ describe('the close adapter (acceptance 5)', () => {
     const residual = fakeControl(() =>
       Promise.resolve({
         kind: 'incomplete',
+        lateMs: 612,
         residuals: [
           {
             domain: { scope: { kind: 'tenant', tenant: 'secret-tenant' }, transactionDomain: 'd' },
@@ -420,8 +421,9 @@ describe('the close adapter (acceptance 5)', () => {
     const result = await handle.stop(monotonicClock.now() + 2000)
     expect(result).toMatchObject({ kind: 'incomplete' })
     if (result.kind !== 'incomplete') return
-    expect(result.detail).toContain('1')
-    expect(result.detail).toContain('writer')
+    expect(result.detail).toBe(
+      '1 residual storage worker(s): writer 1, reader 0; judged 612 ms after the deadline',
+    )
     expect(result.detail).not.toContain('secret-tenant')
 
     const { registry: other, host: hanging } = await hostOn(expectedStorage)
@@ -432,6 +434,59 @@ describe('the close adapter (acceptance 5)', () => {
     const late = await slow.stop(monotonicClock.now() + 200)
     expect(monotonicClock.now() - started).toBeLessThan(1500)
     expect(late).toMatchObject({ kind: 'incomplete' })
+  })
+
+  test('a close with no residual worker whose last writes are not confirmed on disk is not settled', async () => {
+    const { registry, host } = await hostOn(expectedStorage)
+    host.attachControl(
+      fakeControl(() => Promise.resolve({ kind: 'incomplete', residuals: [], lateMs: 0 })),
+    )
+    const report = await runShutdown(registry, expectedStorage, 2000, monotonicClock)
+    expect(report).toMatchObject({
+      overall: 'incomplete',
+      outcomes: [
+        {
+          result: {
+            kind: 'incomplete',
+            detail:
+              '1 storage control(s) with no residual worker did not confirm the last writes on disk; judged 0 ms after the deadline',
+          },
+        },
+      ],
+    })
+  })
+
+  describe('when the deadline runs before a close that had come', () => {
+    afterEach(() => void vi.useRealTimers())
+
+    async function stopAt(close: Promise<StorageCloseResult>) {
+      const { registry, host } = await hostOn(expectedStorage)
+      host.attachControl(fakeControl(() => close))
+      const handle = registry.freeze().live.get(STORAGE)?.handle
+      if (handle === undefined) throw new Error('no handle')
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+      const stopped = handle.stop(monotonicClock.now() + 200)
+      return () => {
+        vi.advanceTimersByTime(200)
+        return stopped
+      }
+    }
+
+    test('takes in the close queued behind it', async () => {
+      const close = Promise.withResolvers<StorageCloseResult>()
+      const reach = await stopAt(close.promise)
+      setImmediate(() => void setImmediate(() => close.resolve({ kind: 'closed' })))
+      expect(await reach()).toEqual({ kind: 'settled' })
+    })
+
+    test('says how late it judged a close that had not come', async () => {
+      const reach = await stopAt(new Promise(() => {}))
+      expect(await reach()).toEqual({
+        kind: 'incomplete',
+        detail:
+          'deadline reached before 1 storage control(s) closed; judged 0 ms after the deadline',
+      })
+    })
   })
 
   test('the lease port admits before stop and refuses after it', async () => {

@@ -441,7 +441,7 @@ export type StorageResidual = Readonly<{
 
 export type StorageCloseResult =
   | Readonly<{ kind: 'closed' }>
-  | Readonly<{ kind: 'incomplete'; residuals: readonly StorageResidual[] }>
+  | Readonly<{ kind: 'incomplete'; residuals: readonly StorageResidual[]; lateMs: number }>
 
 export type StorageReadCount = Readonly<{
   domain: string
