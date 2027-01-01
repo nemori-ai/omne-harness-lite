@@ -55,6 +55,8 @@ export type PackageLayout = {
   }
   /** Where a package writes its own name, as `<file>#<JSON Pointer>`; a form for a new one can fill the name from there. */
   readonly nameAt?: string
+  /** Only ever held: a workspace carries none of this category. */
+  readonly heldOnly?: true
   readonly inspect: (pkg: PackageReader) => Promise<Outcome<JsonValue, PackageRejection>>
 }
 

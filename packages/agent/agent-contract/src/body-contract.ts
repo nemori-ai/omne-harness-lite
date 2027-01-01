@@ -50,7 +50,7 @@ export const agentDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     'notInCalls: [heading, ...] names first-level headings of the instructions whose parts a voice call leaves out: how the work is done, which the session it hands work to still follows. Without it, a call takes them whole.',
     'defaultLoop names the loop a session of this definition runs when it selects none; without it, the official loop. allowedLoops lists the loops such a session may select; without it, any that fits. A loop fits when the definition gives what its nodes use: the tools, the definitions they hand work to, and a model of each kind they ask.',
     'Its last reply is what the one who handed it work with Agents receives. Published again, it is used from the next run.',
-    'Unpublished, under .omne/agents/<name>/ in a workspace, it can be handed work from the next turn of a session there; a person can start a session with it only once it is published, and only when its type is master.',
+    'Unpublished, under .omne/agents/<name>/ in a workspace, it is only ever non-master and can be handed work from the next turn of a session there; a person can start a session with it only once it is published, and only when its type is master.',
   ].join('\n'),
 })
 
