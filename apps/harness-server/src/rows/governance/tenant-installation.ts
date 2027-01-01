@@ -22,7 +22,8 @@ import {
   type ToolInstallationResult,
 } from './tool-installation.ts'
 import { RELEASED_CATEGORIES } from '../../assets/released-assets.ts'
-import { previousDeclarations, settingsSettling } from './settings-settling.ts'
+import { previousDeclarations } from './earlier-declarations.ts'
+import { settingsSettling } from './settings-settling.ts'
 import { releaseProviderItems, withdrawDroppedProviders } from './release-provider-installation.ts'
 import type { ReleaseProvider } from '../../assets/model-providers.ts'
 import type {

@@ -52,14 +52,11 @@ import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-s
 import { OUTBOUND_GATE_KEY } from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
 import { provideResidentEndpoints, residentEndpointsKey } from './resident-endpoints.ts'
-import {
-  tenantAssetSettingsKey,
-  type TenantAssetSettingsService,
-} from '../governance/tenant-settings-service.ts'
+import { tenantAssetSettingsKey } from '../governance/tenant-settings-service.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { CREDENTIAL_ITEM, createCredentialUse, credentialKey } from './credential.ts'
-import { endpointGovernance, placedOf, placedSecretKey } from './placed-governed.ts'
+import { endpointGovernance, placedSecretKey } from './placed-governed.ts'
 import { isNotificationAdapter, principalKey } from './principal-key.ts'
 import { mcpSkillSourcePlugin } from './skill-source.ts'
 import {
@@ -69,7 +66,6 @@ import {
   MCP_CATEGORY,
   programCallsOpen,
   type EndpointFacts,
-  type EndpointSettingRead,
 } from './endpoints.ts'
 import { keptAdoption, keptSettings, type AdoptionStamp, type HeldRefs } from './kept-adoption.ts'
 import { placedEndpoints } from './placed.ts'

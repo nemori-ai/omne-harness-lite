@@ -44,7 +44,7 @@ import type {
   ReleaseSettingsRebaseDecision,
   ReleaseSettingsRebaseResult,
 } from './settings-rebase.ts'
-import type { UnsettledSettings } from './settings-settling.ts'
+import type { UnsettledSettings } from './earlier-declarations.ts'
 import { secretRevisionCommand } from './secret-revision.ts'
 import { capturedBy } from './settings-capture.ts'
 import { governanceStorageCombinations } from './storage-combinations.ts'
@@ -194,8 +194,7 @@ async function snapshotOf(
 
 type TargetView = SettingsValueProjection['views'][number]
 
-/** The named targets as they are stored, or every one when none is named, by a read alone: a read of the settings catalog
- * commits five times. `unfit` where one read does not hold them, or one named is gone; `unknown` where the store refused. */
+/** The named targets, or all when none is named, by a read alone: `unfit` where it does not hold them, or one is gone. */
 async function viewsOf(
   shared: Shared,
   targets: readonly SettingsTarget[],

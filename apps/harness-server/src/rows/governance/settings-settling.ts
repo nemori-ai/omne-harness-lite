@@ -1,36 +1,25 @@
-import { MAX_ASSET_PAGE } from '@omne-harness/assets'
-import type { AssetsLocal } from '@omne-harness/assets-local'
 import { canonicalText } from '@omne-harness/authorization'
+import {
+  rememberingDeclarations,
+  type PreviousDeclarations,
+  type UnsettledSettings,
+} from './earlier-declarations.ts'
 import type {
   AssetTarget,
   SettingDefinitions,
-  SettingsDefinitionRef,
   SettingsRebase,
   SettingsState,
   SettingsTarget,
 } from '@omne-harness/settings'
-import type { createStandaloneSettingsOwner } from '@omne-harness/settings-local'
 import type {
   ReleaseSettingsRebaseDecision,
   ReleaseSettingsRebaseResult,
-  ReleaseSettingsStored,
 } from './settings-rebase.ts'
-import {
-  isTakenBy,
-  releaseRebaseAssignments,
-  settingsDefinitionRef,
-} from './tool-settings-rebase.ts'
+import { isTakenBy, releaseRebaseAssignments } from './tool-settings-rebase.ts'
 import { unendedAgain } from './unended-again.ts'
 
-export type UnsettledSettings = Readonly<{
-  target: SettingsTarget
-  name: string
-  stored: ReleaseSettingsStored
-  declared: SettingsDefinitionRef
-}>
 export type ReleaseSettingsMaintenance = Readonly<{
-  /** Those of the named targets, or of every one when none is named, whose stored values are of another declaration than
-   * the one in force. One read, so `unfit` where it does not hold them all or one of them is gone. */
+  /** Among the named targets, or all when none is named, in one read: `unfit` where it does not hold them, or one is gone. */
   unsettled(
     targets: readonly SettingsTarget[],
   ): Promise<readonly UnsettledSettings[] | 'unfit' | 'unknown'>
@@ -39,17 +28,9 @@ export type ReleaseSettingsMaintenance = Readonly<{
     decide: ReleaseSettingsRebaseDecision,
   ): Promise<ReleaseSettingsRebaseResult>
 }>
-type Previous =
-  | Readonly<{ kind: 'found'; definition: SettingDefinitions }>
-  | Readonly<{ kind: 'absent'; isKnown?: true }>
-  | Readonly<{ kind: 'unknown' }>
-export type PreviousDeclarations = (
-  each: Pick<UnsettledSettings, 'target' | 'stored' | 'declared'>,
-) => Promise<Previous>
 export type Settling = Readonly<{
   releaseSettings: ReleaseSettingsMaintenance
   previous: PreviousDeclarations
-  /** What the tenant holds that may have settings: asked only when one read does not hold them all. */
   held(): Promise<readonly AssetTarget[] | 'unknown'>
   tenantRef: string
   warn(message: string): void
@@ -69,80 +50,6 @@ function unvouchedAssignments(
       return { sourceId: id, itemId: value.itemId, disposition: stays ? 'retain' : 'discard' }
     }),
   )
-}
-
-async function versionDeclaring(
-  assets: Pick<AssetsLocal, 'listVersions' | 'readVersion'>,
-  assetRef: string,
-  definitionRef: SettingsDefinitionRef,
-): Promise<Previous> {
-  let after: string | null = null
-  do {
-    const page = await assets.listVersions({ assetRef, after, limit: MAX_ASSET_PAGE })
-    if (page.kind !== 'page') return { kind: 'unknown' }
-    for (const version of page.versions) {
-      const read = await assets.readVersion({ assetRef, version })
-      if (read.kind !== 'version') return { kind: 'unknown' }
-      const { declaration } = read.version
-      if (
-        declaration.kind === 'declared' &&
-        canonicalText(declaration.definitionRef) === canonicalText(definitionRef)
-      )
-        return { kind: 'found', definition: declaration.definition }
-    }
-    after = page.next
-  } while (after !== null)
-  return { kind: 'absent' }
-}
-
-export function previousDeclarations(
-  sources: Readonly<{
-    assets(): Promise<Pick<AssetsLocal, 'readHolding' | 'listVersions' | 'readVersion'> | undefined>
-    targets: Pick<ReturnType<typeof createStandaloneSettingsOwner>, 'readTarget'>
-  }>,
-): PreviousDeclarations {
-  return async ({ target, stored: { definitionRef } }) => {
-    if (target.kind === 'asset') {
-      const { holdingRef, scopeRef } = target
-      const assets = await sources.assets()
-      const held = await assets?.readHolding({ holdingRef, scopeRef })
-      return assets === undefined || held?.kind !== 'holding'
-        ? { kind: 'unknown' }
-        : versionDeclaring(assets, held.holding.assetRef, definitionRef)
-    }
-    const read = await sources.targets.readTarget(target)
-    if (read.kind !== 'found') return { kind: 'unknown' }
-    const { before } = read
-    return before !== undefined &&
-      canonicalText(settingsDefinitionRef(before)) === canonicalText(definitionRef)
-      ? { kind: 'found', definition: before }
-      : { kind: 'absent' }
-  }
-}
-
-/** Versions are only ever added and never rewritten, so what was found of them, or not found in them, holds until the
- * asset declares something else. Kept in this process, for as long as the target is unsettled. */
-function remembering(previous: PreviousDeclarations) {
-  const known = new Map<string, Previous>()
-  const keyOf = ({ target, stored, declared }: Parameters<PreviousDeclarations>[0]) =>
-    canonicalText([target, stored.definitionRef, declared])
-  return {
-    async of(each: Parameters<PreviousDeclarations>[0]): Promise<Previous> {
-      if (each.target.kind !== 'asset') return previous(each)
-      const key = keyOf(each)
-      const kept = known.get(key)
-      if (kept !== undefined) return kept
-      const found = await previous(each)
-      if (found.kind !== 'unknown')
-        known.set(key, found.kind === 'absent' ? { ...found, isKnown: true } : found)
-      return found
-    },
-    forget: (each: UnsettledSettings) => void known.delete(keyOf(each)),
-    keepOnly(unsettled: readonly UnsettledSettings[]): void {
-      const keys = new Set(unsettled.map(keyOf))
-      for (const key of known.keys()) if (!keys.has(key)) known.delete(key)
-    },
-  }
 }
 
 type Ended = 'settled' | 'left' | 'again'
@@ -190,8 +97,7 @@ async function settleOne(
 const AT_ONCE = 64
 type Found = Readonly<{ unsettled: readonly UnsettledSettings[]; whole: boolean }>
 
-/** One read where it holds all; else what is held in batches, each halved while it does not fit. What changes between two
- * batches is left to the pass its change asks for, and a move is judged once more by the store as it commits. */
+// What changes between two batches is left to the pass its change asks for, and the store judges each move again as it commits.
 async function unsettledOf({ releaseSettings, held }: Settling): Promise<Found> {
   const once = await releaseSettings.unsettled([])
   if (once === 'unknown') return { unsettled: [], whole: false }
@@ -212,11 +118,9 @@ async function unsettledOf({ releaseSettings, held }: Settling): Promise<Found> 
   return { unsettled: found, whole }
 }
 
-/** One way for every asset a tenant holds, whatever its category and whether it is enabled: one pass after each change of
- * the assets, and again after a pause while something is left over; no two side by side. An independent target is moved by
- * whoever opens it. */
+/** One way for every asset a tenant holds, whatever its category and whether it is enabled; an independent target is moved by whoever opens it. */
 export function settingsSettling(given: Settling) {
-  const earlier = remembering(given.previous)
+  const earlier = rememberingDeclarations(given.previous)
   const input = { ...given, previous: earlier.of }
   let running: Promise<unknown> = Promise.resolve()
   let waits = false
@@ -243,7 +147,7 @@ export function settingsSettling(given: Settling) {
     return isOver
   }
 
-  /** Whether nothing is left that another try could move. */
+  /** False while another try could move something. */
   function pass(): Promise<boolean> {
     const mine = running.then(async () => {
       waits = false

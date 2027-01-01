@@ -7,9 +7,11 @@ import {
 } from '@omne-harness/settings'
 import {
   previousDeclarations,
+  type UnsettledSettings,
+} from '../../../src/rows/governance/earlier-declarations.ts'
+import {
   settingsSettling,
   type ReleaseSettingsMaintenance,
-  type UnsettledSettings,
 } from '../../../src/rows/governance/settings-settling.ts'
 import { settingsDefinitionRef } from '../../../src/rows/governance/tool-settings-rebase.ts'
 

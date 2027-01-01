@@ -61,10 +61,8 @@ import {
 import type { TargetSnapshot } from '../../../src/rows/governance/target-snapshot.ts'
 import { createTenantSettingsWrite } from '../../../src/rows/governance/tenant-settings-write.ts'
 import type { ReleaseSettingsRebaseDecision } from '../../../src/rows/governance/settings-rebase.ts'
-import {
-  previousDeclarations,
-  settingsSettling,
-} from '../../../src/rows/governance/settings-settling.ts'
+import { previousDeclarations } from '../../../src/rows/governance/earlier-declarations.ts'
+import { settingsSettling } from '../../../src/rows/governance/settings-settling.ts'
 import {
   capabilityId,
   contractsFor,

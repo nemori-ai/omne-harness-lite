@@ -116,7 +116,6 @@ export interface AssetsLocal {
   readVersion(input: z.infer<typeof versionLookupSchema>): Promise<AssetsVersionResult>
   readHeldCapability(input: { capability: CapabilityId }): Promise<AssetsHoldingResult>
   listHeld(input: AssetsListRequest): Promise<AssetsListResult>
-  /** Every held holding of every category, as many pages as it takes. */
   everyHeld(): Promise<AssetsEveryHeld>
   listVersions(input: AssetsVersionsRequest): Promise<AssetsVersionsResult>
   /** The asset summary stored with one version; a version is never rewritten, so neither is it. */
