@@ -17,7 +17,7 @@ Leave `model` out for `research-reader`: its default is cheap and reads well, wh
 
 Keep for yourself what depends on everything: the plan, contradictions between parts, the conclusion.
 
-One call looks like this: `Agents dispatch {"mode": "delegate", "agent": "research-reader", "name": "heat pumps in Japan", "instruction": "…"}`.
+One call looks like this: `Agents dispatch {"mode": "delegate", "agent": "research-reader", "name": "heat pumps in Japan", "isolated": false, "instruction": "…"}`. While other work of yours is open, a call that has a `name` is refused without `isolated`; `false` lets them all write into this workspace, each into a file of its own.
 
 Give each agent the request of the user in its own words with every limit, the one question it has to answer, what belongs to others, where good sources are, and the form in which to hand back. Let it write finished text or rows into a file while its sources are at hand, and answer with the path and what is open. Join such files with a program and then edit: writing them out again loses facts.
 
@@ -28,7 +28,7 @@ Give each agent the request of the user in its own words with every limit, the o
 
 An agent or a workflow of the user that fits the part comes first. Say in the brief which skills of theirs hold for it, because the other agent does not know what you know.
 
-What runs in the background needs no watching: say what is under way and end your turn. When it comes back, the work is yours again: read the result, fix what falls short, and research what is still thin.
+What runs in the background needs no watching: say what is under way and end your turn. When it comes back, the work is yours again: put what holds into the result first, then fix what falls short, and research what is still thin.
 
 ## A workflow of your own
 

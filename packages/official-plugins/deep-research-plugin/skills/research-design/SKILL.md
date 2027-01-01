@@ -60,7 +60,7 @@ In the page: `.opening` or your own opening, then `nav` with the contents, then 
 
 ## 5. Look, and look again
 
-`node <directory of this skill>/scripts/look.mjs report.html /tmp/look` takes pictures at desktop and phone width and names what does not fit, and labels that are too small or lie on each other. Repair all that it names. Open them. First the first screen alone: does it say the finding, and would you stay? Then the whole page small: is there a rhythm, or a grey column? Then each figure at full size.
+`node <directory of this skill>/scripts/look.mjs report.html look` takes pictures at desktop and phone width and names what does not fit, and labels that are too small or lie on each other. Repair all that it names. Open them. First the first screen alone: does it say the finding, and would you stay? Then the whole page small: is there a rhythm, or a grey column? Then each figure at full size.
 
 Write down the three weakest places and repair them, the weakest first. Look again. Two rounds are the least; a page that was right the first time was not looked at.
 
