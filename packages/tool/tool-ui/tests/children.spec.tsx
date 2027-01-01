@@ -213,6 +213,109 @@ describe('the call of Code in the conversation', () => {
     expect(list.mock.calls[0]?.[0]).toMatchObject({ reference: REFERENCE, cursor: null })
   })
 
+  const keeping = (calls: readonly object[], more = 0) => [
+    { block: 'omne.call-children', text: JSON.stringify({ calls, more }) },
+  ]
+  const ref = { storage: 'media', key: 'k', mediaType: 'image/png', bytes: '3' }
+  const image = (digest: string) => ({ kind: 'image', ref: { ...ref, digest } })
+
+  it('draws the calls the result keeps once the call is over, with their images, and asks nobody: Tool may keep them no more', async () => {
+    const { store, list } = storeOf([{ outcome: 'denied' }])
+    const media = vi.fn((kind: string, content: unknown) => (
+      <i data-testid="medium">{`${kind} ${(content as { ref: { digest: string } }).ref.digest}`}</i>
+    ))
+    const over = {
+      call: REFERENCE,
+      forDrawing: keeping([
+        { ordinal: 1, tool: 'Files', command: 'read', preview: 'a1.txt', state: 'completed' },
+        { ordinal: 2, tool: 'Shell', command: null, preview: 'echo hi', state: 'failed' },
+        {
+          ordinal: 3,
+          tool: 'Models',
+          command: 'generate',
+          preview: 'a boat',
+          state: 'completed',
+          media: [image('sha256:1')],
+        },
+      ]),
+    }
+    render(
+      <CodeCard
+        store={store}
+        tenant={TENANT}
+        subject={subject(over)}
+        generic={generic}
+        media={media}
+      />,
+    )
+    expect(rows()).toEqual([
+      ['1', 'Files read', 'a1.txt'],
+      ['2', 'Shell', 'echo hi', '失败'],
+      ['3', 'Models generate', 'a boat'],
+    ])
+    expect(screen.getByTestId('medium').textContent).toBe('image sha256:1')
+    await settle()
+    expect(list).not.toHaveBeenCalled()
+  })
+
+  it('says how many calls the result left out', () => {
+    const { store } = storeOf([])
+    const call = { ordinal: 1, tool: 'Files', command: 'read', preview: 'a', state: 'completed' }
+    const over = { forDrawing: keeping([call], 62) }
+    render(<CodeCard store={store} tenant={TENANT} subject={subject(over)} generic={generic} />)
+    const list = screen.getByRole('list', { name: '子调用' })
+    expect(list.lastElementChild?.textContent).toBe('还有 62 个没有列出')
+  })
+
+  it.each([
+    ['a result of before calls were kept', []],
+    ['another text for a drawing', [{ block: 'omne.other', text: '{"calls":[{}]}' }]],
+    ['a text that is no JSON', [{ block: 'omne.call-children', text: 'calls' }]],
+    ['a text of another shape', [{ block: 'omne.call-children', text: '{"calls":7}' }]],
+    ['calls that say nothing', keeping([{}, { ordinal: 'one' }])],
+  ])('draws no list and asks nobody for a call that is over with %s', async (_what, forDrawing) => {
+    const { store, list } = storeOf([page([item(1, 'completed')])])
+    const over = subject({ call: REFERENCE, forDrawing })
+    render(<CodeCard store={store} tenant={TENANT} subject={over} generic={generic} />)
+    await settle()
+    expect(screen.getByTestId('own-row')).toBeTruthy()
+    expect(screen.queryByRole('list', { name: '子调用' })).toBeNull()
+    expect(list).not.toHaveBeenCalled()
+  })
+
+  it('reads what it does not know of a kept call as unknown, and leaves out what is no medium', () => {
+    const { store } = storeOf([])
+    const media = vi.fn(() => null)
+    const call = { ordinal: 1, tool: 'Files', state: 'waiting', media: [{ kind: 'image' }, 'x'] }
+    const over = subject({ forDrawing: keeping([call]) })
+    render(
+      <CodeCard store={store} tenant={TENANT} subject={over} generic={generic} media={media} />,
+    )
+    expect(rows()).toEqual([['1', 'Files', '', '结果不明']])
+    expect(media).not.toHaveBeenCalled()
+  })
+
+  it('asks Tool while something may still come of the call, and stops when it is over', async () => {
+    const { store, list } = storeOf([page([item(1, 'running')])])
+    const at = (forDrawing: ToolCallSubject['forDrawing']) => (
+      <CodeCard
+        store={store}
+        tenant={TENANT}
+        subject={subject({ call: REFERENCE, state: 'working', forDrawing: forDrawing ?? null })}
+        generic={generic}
+      />
+    )
+    const shown = render(at(null))
+    await screen.findByRole('list', { name: '子调用' })
+    expect(list).toHaveBeenCalledTimes(1)
+    const call = { ordinal: 1, tool: 'Files', command: 'read', preview: 'a1.txt', state: 'stopped' }
+    shown.rerender(at(keeping([call])))
+    expect(rows()).toEqual([['1', 'Files read', 'a1.txt', '已停止']])
+    await settle()
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(store.read(TENANT, REFERENCE)).toEqual({ kind: 'unread' })
+  })
+
   it.each([
     ['a program kept in a file', { command: 'execute', path: 'count.ts' }],
     ['arguments not read yet', undefined],

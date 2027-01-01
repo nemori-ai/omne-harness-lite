@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_CONTENT, mergeHistory } from '../src/model/content.ts'
-import { conversationItems, type Item } from '../src/model/conversation.ts'
+import {
+  conversationItems,
+  toolCallDrawing,
+  toolResultText,
+  type Item,
+} from '../src/model/conversation.ts'
 import type { Plain } from '../src/model/plain.ts'
 import { messageEntry, plainEntry, toolCallBlock, userEntry } from './fixtures/frames.ts'
 
@@ -113,6 +118,20 @@ describe('the outcome of a call in the background, in the conversation (C6)', ()
         },
       ],
     })
+  })
+
+  it('has what the result holds for its drawing in its own row; the row of the call asks for nothing more from then on', () => {
+    const [waiting] = callParts(itemsOf()[1])
+    expect(toolCallDrawing(waiting!)).toBeNull()
+    const kept = { ...text('omne.call-children', '{"calls":[]}'), visibility: PERSON }
+    const items = itemsOf(reminder('5', [text('blk_b/returned', 'It completed.'), RECEIPT, kept]))
+    const [call] = callParts(items[1])
+    expect(toolCallDrawing(call!)).toEqual([])
+    const [outcome] = callParts(items.at(-1))
+    expect(toolCallDrawing(outcome!)).toEqual([
+      { block: 'omne.call-children', text: '{"calls":[]}' },
+    ])
+    expect(toolResultText(outcome!)).toBe('done Models generate m')
   })
 
   it('says a stopped call stopped, from how it ended, and draws neither its label nor the stop note', () => {
