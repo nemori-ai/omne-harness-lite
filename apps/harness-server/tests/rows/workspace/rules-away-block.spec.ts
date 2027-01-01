@@ -1,5 +1,5 @@
 import { workspaceCodec } from '@omne-harness/legal-identity'
-import type { SessionId } from '@omne-harness/session-contract'
+import type { SessionId, WorkSnapshot } from '@omne-harness/session-contract'
 import type {
   InstanceView,
   WorkspaceCatalog,
@@ -56,7 +56,12 @@ function blockOf(
       },
     }),
   })
-  return { read: () => block.read(asked, {} as never), described, located }
+  const workOf = (creation: Readonly<{ sealed?: true }>) => ({ creation }) as WorkSnapshot
+  return {
+    read: (creation = {}) => block.read(asked, workOf(creation)),
+    described,
+    located,
+  }
 }
 const read = (...value: readonly WorkspaceSummary[]) => ({ kind: 'read', value }) as const
 
@@ -112,4 +117,12 @@ it('gives no copy and no directory that is gone as the place of the rules', asyn
 it('what cannot be read now is not told as nothing', async () => {
   expect(await blockOf(read(summary('b', 'everywhere')), null).read()).toBeUndefined()
   expect(await blockOf({ kind: 'unavailable', diagnostic: 'store' }, []).read()).toBeUndefined()
+})
+
+it('a session that speaks for the person to others never hears of a workspace it was not given', async () => {
+  const w = blockOf(read(summary('b', 'everywhere')), [])
+  expect(await w.read()).not.toBeNull()
+  expect(await w.read({ sealed: true })).toBeNull()
+  const unreadable = blockOf({ kind: 'unavailable', diagnostic: 'store' }, [])
+  expect(await unreadable.read({ sealed: true })).toBeNull()
 })

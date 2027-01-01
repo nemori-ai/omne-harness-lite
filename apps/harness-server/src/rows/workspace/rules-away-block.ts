@@ -35,9 +35,11 @@ async function awayOf(
   return { workspace: text.value, at: at ?? null }
 }
 
+/** A sealed session speaks for the person to others: what it was not given, it does not hear of. */
 export function rulesAwayBlock(ports: RulesAwayPorts): SessionContextBlock {
   return {
-    async read({ principal, tenant, session }) {
+    async read({ principal, tenant, session }, { creation }) {
+      if (creation.sealed === true) return null
       const toldNow = async () => {
         const catalog = ports.catalog()
         if (catalog === undefined) return undefined
