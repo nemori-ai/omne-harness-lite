@@ -20,7 +20,7 @@ import {
   unsettledExecutions,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import { modelTextsOf } from '../../support/texts.ts'
+import { modelTextsOf, textsOf } from '../../support/texts.ts'
 import {
   AFTER_THE_RUN,
   REMINDER,
@@ -398,10 +398,15 @@ it(
           async () => unsettledExecutions(tree.storageRoot, session),
           count => count === 0,
         )
-        const told = (await historyOf(tree, session))
-          .filter(entry => entry.kind === REMINDER)
-          .flatMap(entry => modelTextsOf(entry.payload))
-          .join('\n')
+        const reminders = (await historyOf(tree, session)).filter(({ kind }) => kind === REMINDER)
+        const told = reminders.flatMap(entry => modelTextsOf(entry.payload)).join('\n')
+        const kept = reminders
+          .flatMap(entry => textsOf(entry.payload))
+          .filter(text => text.startsWith('{"calls":'))
+          .map(text => JSON.parse(text) as { calls: { state: string }[] })
+        expect(kept.map(({ calls }) => calls.map(({ state }) => state))).toEqual([
+          ['completed', 'stopped', 'stopped'],
+        ])
         expect(told).toContain('1 completed, 2 interrupted')
         expect(told).not.toContain('a-done')
         expect(told).not.toContain('hello world')

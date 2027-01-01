@@ -669,8 +669,10 @@ return all.map(one => one.status === "fulfilled" ? one.value.text : [one.reason.
     const previewsOf = async (given: Record<string, string>, source: string) => {
       const read: Handler = async args =>
         valued({ text: args['path'] === 'prog.ts' ? source : 'sk-1', eof: true })
-      const { forPerson } = await answered('execute', given, scripted({ 'Files.read': read }).tools)
-      const { calls } = JSON.parse((forPerson as { text: string }).text) as {
+      const { tools } = scripted({ 'Files.read': read })
+      const answer: unknown = await run('execute', given, tools)
+      const { forPerson } = answer as { forPerson: { text: string } }
+      const { calls } = JSON.parse(forPerson.text) as {
         calls: { ordinal: number; preview: string | null }[]
       }
       return calls.map(({ ordinal, preview }) => [ordinal, preview])
