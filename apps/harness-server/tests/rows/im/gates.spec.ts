@@ -64,7 +64,7 @@ describe('whether a word leaves without the person', () => {
       'refuse: nobody-to-ask',
     ]
     const grant = { via: 'verdict' } as unknown as NonNullable<Given['dispatcherGrant']>
-    for (const id of ['follow', 'draft']) {
+    for (const id of ['follow', 'draft', 'give']) {
       expect(everyMode(id)).toEqual(each)
       expect(everyMode(id, { isGrantedHere: true })).toEqual(each)
       expect(everyMode(id, { dispatcherGrant: grant })).toEqual(each)
@@ -90,6 +90,8 @@ describe('whether a word leaves without the person', () => {
       follow: ['follow'],
       reply: ['reply'],
       draft: ['propose'],
+      give: ['give'],
+      check: ['look'],
       look: ['help', 'people', 'read'],
     })
   })

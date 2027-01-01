@@ -13,7 +13,7 @@ const TENANT = text.value
 type Sent = Parameters<WorkPort['send']>[0]
 function session() {
   const state = {
-    stands: 'running' as 'running' | 'archived',
+    stands: 'running' as 'running' | 'waiting' | 'quiet' | 'frozen' | 'archived',
     kind: 'work' as 'work' | 'none' | 'unavailable',
     answer: 'arrived' as 'arrived' | 'refused' | 'later',
     waits: true as boolean | undefined,
@@ -158,6 +158,36 @@ describe('the conversation that answers in the name of the person', () => {
     expect(opened[0]?.shows).toEqual(asked.shows)
     expect(await talks.open('nobody', asked)).toBe('refused')
     expect(() => talks.named('nobody', 'r')).toThrow('for a tenant')
+  })
+})
+
+describe('a conversation that makes something for a colleague', () => {
+  it('is opened as what it is, the same one for the same request', async () => {
+    const { talks, opened } = session()
+    const shows = { workspace: 'w', instance: 'i', place: 'there' }
+    const asked = { request: 'im/job/c1', title: '给 小李 做：表', shows }
+    expect(await talks.opensJob(TENANT, asked)).toBe('open')
+    await talks.open(TENANT, { ...asked, request: 'im/reply/e' })
+    expect(opened.map(({ what }) => what)).toEqual(['job', 'reply'])
+    expect(opened[0]?.session).toBe(talks.named(TENANT, asked.request))
+    expect(await talks.opensJob('nobody', asked)).toBe('refused')
+  })
+
+  it('goes on until nothing does and nothing wakes it', async () => {
+    const { talks, state } = session()
+    const at = async (stands: typeof state.stands) => {
+      state.stands = stands
+      return talks.rests(TENANT, 's')
+    }
+    for (const stands of ['quiet', 'frozen'] as const) expect(await at(stands)).toBe('rests')
+    for (const stands of ['running', 'waiting'] as const)
+      expect([stands, await at(stands)]).toEqual([stands, 'going'])
+    expect(await at('archived')).toBe('gone')
+    state.kind = 'none'
+    expect(await at('quiet')).toBe('gone')
+    state.kind = 'unavailable'
+    expect(await at('quiet')).toBe('unknown')
+    expect(await talks.rests('nobody', 's')).toBe('gone')
   })
 })
 

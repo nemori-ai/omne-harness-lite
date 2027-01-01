@@ -99,7 +99,7 @@ export const imAccountDisplay: CategoryDisplay = Object.freeze({
   title: 'IM 账号',
   summary: '助理在公司 IM 里用的账号：哪一家，要填哪几把密钥。',
   when: '想让助理在公司 IM 里替你问同事时，接一份；在「IM」一页点「接上」最省事。',
-  trial: '填上称呼和密钥，「IM」一页写着「连着」，就是接上了。',
+  trial: '填上称呼和密钥，「IM」一页写着「可用」，就是接上了。',
   creation: '一份数据：用哪一家、要人填的密钥叫什么。',
   authoring: [
     'An account is data, not a directory. Publish with data, whole and minimal:',

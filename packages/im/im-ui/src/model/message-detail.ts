@@ -5,18 +5,22 @@ export type MessageDetail = Readonly<{
   outside: boolean
   answers: string | null
   text: string
+  /** There for what was made for a colleague, and not for a message. */
+  files?: readonly string[] | undefined
 }>
 
 /** Null: it is not such a message, and the card draws its rows. */
 export function readMessageDetail(value: string): MessageDetail | null {
   try {
-    const { to, outside, answers, text } = JSON.parse(value) as Partial<MessageDetail>
+    const { to, outside, answers, text, files } = JSON.parse(value) as Partial<MessageDetail>
     const isWhole =
       typeof to === 'string' &&
       typeof text === 'string' &&
       typeof outside === 'boolean' &&
-      (answers === null || typeof answers === 'string')
-    return isWhole ? { to, outside, answers, text } : null
+      (answers === null || typeof answers === 'string') &&
+      (files === undefined ||
+        (Array.isArray(files) && files.every(name => typeof name === 'string')))
+    return isWhole ? { to, outside, answers, text, files } : null
   } catch {
     return null
   }

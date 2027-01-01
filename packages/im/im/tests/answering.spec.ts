@@ -8,6 +8,7 @@ import {
   heardOf,
   hears,
   inPrivate,
+  LOOK,
   TENANT,
   type World,
 } from './world.ts'
@@ -63,6 +64,7 @@ describe('a colleague who looks for the assistant', () => {
     expect(text).toContain('<brief>\n问进度就照台账答。问报价，先问我\n</brief>')
     expect(text).toContain('<said by="小李"')
     expect(text).toContain('They are not the user')
+    expect(text).toContain('whom colleagues call "王宁"')
     world.reads()
     expect((await says(im, '录了 46 份')).kind).toBe('done')
     // In the thread of the question, with who speaks the first time.
@@ -613,5 +615,111 @@ describe('a conversation that was put away and brought back', () => {
     expect(after).not.toBe(before)
     world.reads()
     expect((await says(im, '有')).kind).toBe('done')
+  })
+})
+
+describe('what the person opened to be looked up', () => {
+  const opened = async (brief: Partial<typeof BRIEF> = { looks: [LOOK] }) => {
+    const { world, im } = await asked(createWorld(), brief)
+    await goesOn(world, im)
+    const session = await sessionOf(im)
+    const looks = (given: Record<string, string> = { day: '2027-01-05' }, what = LOOK.name) =>
+      im.exchanges.look(TENANT, { session, what, given })
+    return { world, im, session, looks }
+  }
+
+  it('is told to whoever answers by its name and what is open in it, and nothing the person wrote into it', async () => {
+    const { world, session } = await opened()
+    const [text = ''] = world.textsTo(session)
+    expect(text).toContain('<looks>\n- "看忙闲": fill in "day" (words: as 2027-01-05)\n</looks>')
+    for (const inside of ['mine', 'calendar', 'agenda', 'free-busy'])
+      expect(text).not.toContain(inside)
+    const { world: bare, session: other } = await opened({})
+    expect(bare.textsTo(other)[0]).not.toContain('<looks>')
+  })
+
+  it('is asked once, with what the person wrote put in by the program', async () => {
+    const { world, looks } = await opened()
+    expect(await looks()).toEqual({ kind: 'done', value: { name: '看忙闲', text: '{"busy":[]}' } })
+    expect(world.lookedUp).toEqual([
+      {
+        tool: 'mcp__agenda',
+        action: 'free-busy',
+        seen: 'd1',
+        args: { calendar: 'mine', day: '2027-01-05' },
+      },
+    ])
+  })
+
+  it('reaches no service where it is not open, or is filled in with more than is open', async () => {
+    const { world, looks } = await opened()
+    expect(await looks({ day: 'x' }, 'list-events')).toMatchObject({
+      reason: { kind: 'not-opened', what: 'list-events', opened: ['看忙闲'] },
+    })
+    for (const given of [{}, { day: 'x', calendar: 'theirs' }, { day: 'x', detail: 'full' }])
+      expect(why(await looks(given as Record<string, string>))).toBe('unfilled')
+    expect(world.lookedUp).toEqual([])
+  })
+
+  it('is closed the moment the person closes it, takes the talk over or takes the note away', async () => {
+    const closes = async (does: (at: Awaited<ReturnType<typeof opened>>) => Promise<unknown>) => {
+      const at = await opened()
+      await does(at)
+      const answer = why(await at.looks())
+      expect(at.world.lookedUp).toEqual([])
+      return answer
+    }
+    const { looks: _looks, ...rest } = given({ ...BRIEF, looks: [] })
+    expect(
+      await closes(({ im }) => im.briefs.put(TENANT, { ...rest, looks: [], version: 1 })),
+    ).toBe('not-opened')
+    expect(await closes(async ({ im }) => im.exchanges.takeOver(TENANT, (await one(im)).id))).toBe(
+      'not-clear: taken-over',
+    )
+    expect(await closes(({ im }) => im.briefs.remove(TENANT, BRIEF.id, 1))).toBe(
+      'not-clear: stopped',
+    )
+  })
+
+  it('is for the conversation that answers, and for no other', async () => {
+    const { world, im } = await opened()
+    const asked = { session: 's-mine', what: LOOK.name, given: { day: 'x' } }
+    expect(why(await im.exchanges.look(TENANT, asked))).toBe('answers-nobody')
+    expect(why(await im.exchanges.previewLook(TENANT, asked))).toBe('answers-nobody')
+    expect(world.lookedUp).toEqual([])
+  })
+
+  it.each(['away', 'changed', 'denied', 'failed'] as const)(
+    'that came to nothing says that it is %s, and is not asked a second time',
+    async kind => {
+      const { world, looks } = await opened()
+      world.answers.push({ kind })
+      expect(why(await looks())).toBe(`not-looked-up: ${kind}`)
+      expect(world.lookedUp).toHaveLength(1)
+    },
+  )
+
+  it('that broke says it is away, with none of the words it broke with', async () => {
+    const { world, looks } = await opened()
+    world.answers.push(new Error('no room beside 体检复查'))
+    expect(await looks()).toEqual({
+      kind: 'refused',
+      reason: { kind: 'not-looked-up', why: 'away' },
+    })
+  })
+
+  it('is put before the person as what it asks, for whom; what they always allow is that one look there', async () => {
+    const { world, im, session } = await opened()
+    const preview = { session, what: LOOK.name, given: { day: '2027-01-05' } }
+    expect(await im.exchanges.previewLook(TENANT, preview)).toEqual({
+      kind: 'done',
+      value: {
+        key: 'a/group/g/look/abc',
+        name: '看忙闲',
+        to: '#华东',
+        args: { calendar: 'mine', day: '2027-01-05' },
+      },
+    })
+    expect(world.lookedUp).toEqual([])
   })
 })

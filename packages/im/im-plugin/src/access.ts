@@ -8,6 +8,7 @@ import { placeText } from '@omne-harness/session-contract'
 import type { ImHost } from './host.ts'
 import { accountMaking } from './making.ts'
 import { REPLY_AGENT } from './opens.ts'
+import { seenOn } from './platforms.ts'
 
 /** A person is a member acting for their own tenant. The IM of a tenant is that person's, so who may act for the tenant may see and move all of it. */
 export function imEntrance(actForMember: AccessIdentity['actFor']): ImEntrance {
@@ -25,6 +26,7 @@ export function imEntrance(actForMember: AccessIdentity['actFor']): ImEntrance {
 
 /** The protocol of the IM, mounted at the entry of the server as an effect of the caller. */
 export function mountImAccess(ctx: Context, host: ImHost, changes: ChangeFeed): void {
+  const seen = seenOn(ctx, changes)
   const { apply } = createImAccessPlugin({
     im: at => at.get(imExchangesKey, false),
     entrance: at => imEntrance(host.actForMember(at)),
@@ -40,7 +42,7 @@ export function mountImAccess(ctx: Context, host: ImHost, changes: ChangeFeed): 
         return agent?.mapped.initialModelSelection?.name ?? null
       },
     }),
-    changes: () => changes,
+    changes: () => seen,
   })
   apply?.(ctx, undefined)
 }

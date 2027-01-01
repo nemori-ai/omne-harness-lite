@@ -63,8 +63,10 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Goal/read:auto',
         'Goal/submit:auto',
         'Goal/track:auto',
+        'IM/check:ask',
         'IM/draft:ask',
         'IM/follow:ask',
+        'IM/give:ask',
         'IM/look:auto',
         'IM/reply:ask',
         'IM/start:ask',
@@ -123,8 +125,9 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'DRB/release',
         'DRB/delete',
         'LongRun/open',
-        'IM/draft',
         'IM/follow',
+        'IM/draft',
+        'IM/give',
         'OmneExtensions/change-let-through',
       ]
       const choicesOf = (value: (typeof permissions)[number]) =>

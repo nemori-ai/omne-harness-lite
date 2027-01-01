@@ -154,3 +154,15 @@ it('the card of a message shows every word of it, and says so where it cannot be
     expect(screen.getByText(/读不出要发的是什么/u)).toBeDefined()
   }
 })
+
+it('the card of what was made says that it is handed over, and which files the person gives themselves', () => {
+  const made = { to: '#华东', outside: false, answers: '退货表', text: '苏州 1320 件' }
+  const value = (files: unknown) => JSON.stringify({ ...made, files })
+  const { container, rerender } = render(<MessageDetail value={value(['退货.xlsx'])} />)
+  for (const part of ['交给', '他要的', '交出去的', '退货.xlsx', '要你自己给他', '转述给他'])
+    expect(container.textContent).toContain(part)
+  rerender(<MessageDetail value={value([])} />)
+  expect(container.textContent).not.toContain('附件')
+  rerender(<MessageDetail value={value([1])} />)
+  expect(screen.getByText(/读不出要发的是什么/u)).toBeDefined()
+})

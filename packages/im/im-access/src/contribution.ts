@@ -7,6 +7,7 @@ import type { Exchange, ImOutcome } from '@omne-harness/im-contract'
 import { imProtocol } from '@omne-harness/im-protocol'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { findsWhom, readsBriefs, removesBrief, writesBrief } from './briefs.ts'
+import { readsServices } from './looks.ts'
 import {
   IM_CHANGES,
   type AccountMaking,
@@ -162,6 +163,10 @@ export function createImContribution(input: ImContributionInput): AccessContribu
       async 'remove-brief'(call, asked): Promise<Answer<'remove-brief'>> {
         const admitted = await admit(call.principal, asked.tenant)
         return 'outcome' in admitted ? admitted : removesBrief(admitted, asked).catch(() => UNKNOWN)
+      },
+      async 'read-services'(call, { tenant }): Promise<Answer<'read-services'>> {
+        const admitted = await admit(call.principal, tenant)
+        return 'outcome' in admitted ? admitted : readsServices(admitted)
       },
       async 'find-whom'(call, { tenant, name }): Promise<Answer<'find-whom'>> {
         const admitted = await admit(call.principal, tenant)
