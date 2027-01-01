@@ -70,6 +70,8 @@ import {
 
 export type EnvironmentAnswer = 'prepared' | 'rejected' | 'unavailable' | 'pending' | 'unknown'
 
+type Rejections = ToolDependencies<Principal, Block, TestEnvironment>['rejections']
+
 export type StartOptions = HarnessOptions &
   Readonly<{
     bodySchemas?: ToolLedgerPorts<Principal>['bodySchemas']
@@ -79,6 +81,7 @@ export type StartOptions = HarnessOptions &
     authority?: TestAuthority
     binding?: TestBinding
     authorityPort?: (base: TestAuthority) => ToolStartAuthority<Principal>
+    rejectionsPort?: (base: Rejections) => Rejections
     environmentsPort?: (base: TestEnvironments) => ToolEnvironment<Principal, TestEnvironment>
     bindingPort?: (base: LiveBinding) => LiveBinding
     bindingsPort?: (
@@ -457,7 +460,7 @@ export function startHarness(options: StartOptions = {}): StartHarness {
     commands: options.commands?.(ledger.commands) ?? ledger.commands,
     admissions: publicLedger.admissions,
     queues: ledger.queues,
-    rejections: ledger.rejections,
+    rejections: options.rejectionsPort?.(ledger.rejections) ?? ledger.rejections,
     reads: options.readsPort?.(ledger.reads) ?? ledger.reads,
     bindings,
     environments: options.environmentsPort?.(environments) ?? environments,

@@ -16,7 +16,7 @@ const UNUSED = 'The answer it waited for had arrived, but it was not used. '
 
 function wordsOf(reason: string, { response }: ResponseRecord): string {
   const isAnswered = response.kind !== 'decision' || response.value.kind !== 'no-answer'
-  return `This call did not go on after its wait: ${reason}. ${isAnswered ? UNUSED : ''}What ran before the wait may have had effects; nothing ran after it. Make the call again if it is still needed.`
+  return `This call did not go on after its wait: ${reason}. Nobody turned it down or stopped it. ${isAnswered ? UNUSED : ''}What ran before the wait may have had effects; nothing ran after it. Make the call again if it is still needed.`
 }
 
 /** A segment refused for good after its decision was accepted: the call ends here, and a stop it had already taken ends it by name. */
