@@ -32,6 +32,7 @@ final class KeyGuard: @unchecked Sendable {
   /// that were pressed since. The second of them hears what comes after that.
   private var line: (pid: pid_t, taps: [CFMachPort])?
   private var (lined, isLeaving) = (0, false)
+  private var (hasStood, isOver) = (false, false)
   /// The two ways are heard at beside each other, and what was held up comes all at once: none goes on until nothing has come
   /// for the first of these, and none waits longer than the second.
   private static let (settles, most) = (0.015, 0.3)
@@ -70,6 +71,7 @@ final class KeyGuard: @unchecked Sendable {
   /// Behind those that listen there already.
   /// `isLast`: what went on from here has come to the person once it was heard there.
   private func listens(at pid: pid_t, isLast: Bool = false) -> CFMachPort? {
+    lock.withLock { hasStood = true }
     let kinds: [CGEventType] = [.keyDown, .keyUp, .flagsChanged]
     let tap = CGEvent.tapCreateForPid(
       pid: pid, place: .tailAppendEventTap, options: .defaultTap, eventsOfInterest: kinds.reduce(0) { $0 | 1 << $1.rawValue },
@@ -79,9 +81,22 @@ final class KeyGuard: @unchecked Sendable {
     if let tap { CFRunLoopAddSource(loop, CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes) }
     return tap
   }
+  /// Before this program goes, for what is on its way through it then would be gone with it: nothing more comes this way, and what
+  /// did goes on to the person, in the order it was pressed.
+  func endsAll() {
+    let all = lock.withLock { () -> [CFMachPort]? in
+      isOver = true
+      return hasStood ? taps.values.flatMap { $0 } + (line?.taps ?? []) : nil
+    }
+    guard let all else { return }
+    for tap in all { CGEvent.tapEnable(tap: tap, enable: false) }
+    passing.sync { passes() }
+    usleep(500_000)
+  }
   /// One that was sent away comes to stand behind the other. In its old place it would hear what is pressed next while the other
   /// still has what was pressed before.
   func standsAgain() {
+    guard !lock.withLock({ isOver }) else { return }
     for (pid, was) in lock.withLock({ taps }) {
       let gone = was.filter { !CGEvent.tapIsEnabled(tap: $0) }
       let new = gone.compactMap { _ in listens(at: pid) }
@@ -209,9 +224,9 @@ final class KeyGuard: @unchecked Sendable {
       let now = isAstray ? whereabouts() : was
       let home = now == 0 ? was : now
       let isHeard = !isAstray || !Layout.now.goesByMethod || frontPid() == home || ago > 0.6
-      let inLine = lock.withLock { line?.pid }
+      let (inLine, isOver) = lock.withLock { (line?.pid, self.isOver) }
       let isSettled = inLine == nil || at - came >= Self.settles || ago > Self.most
-      guard isHeard, isSettled, under.map({ at - $0 > 0.6 }) ?? true else {
+      guard isOver || isHeard && isSettled && under.map({ at - $0 > 0.6 }) ?? true else {
         guard !isAsking else { return }
         isAsking = true
         return passing.asyncAfter(deadline: .now() + .milliseconds(2)) { [self] in

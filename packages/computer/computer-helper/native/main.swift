@@ -333,6 +333,7 @@ let helper = MainActor.assumeIsolated { Helper(channel, pictures, stops, box, se
     seat.rests(until: end)
     stage.endsAll()
     stage.screen.leaves()
+    stage.letsGoOfKeys()
   }
 }
 channel.listen(

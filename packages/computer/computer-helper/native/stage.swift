@@ -143,6 +143,8 @@ final class Stage: @unchecked Sendable {
     }
     return done != nil
   }
+  /// The last of all: until then something may still take the keyboard from the person.
+  func letsGoOfKeys() { keys.endsAll() }
   /// Does what has the keyboard for a while, and has the person write in the right order all the same.
   func inLine(_ work: () throws -> Void) rethrows { try keys.inLine(work) }
   func children(of run: Run) -> [Run] { lock.withLock { guests.values.filter { $0.parent == run.name }.map(\.run) } }

@@ -5,6 +5,7 @@ import AppKit
   static func main() {
     let (agent, person) = (pid_t(CommandLine.arguments[1])!, pid_t(CommandLine.arguments[2])!)
     let ((aim, theirs), (_, own)) = (ready(agent), ready(person))
+    if CommandLine.arguments[3] == "after" { return print("agent \(said(theirs)) person \(said(own))") }
     let guards = KeyGuard { person }
     if CommandLine.arguments[3] != "open" { guards.stands(at: agent) }
     usleep(100_000)
@@ -21,6 +22,14 @@ import AppKit
           usleep(60_000)
         }
       }
+    } else if CommandLine.arguments[3] == "leaves" {
+      // This program goes while the person writes on: some of it is with the system then, and some is kept here.
+      guards.inLine {
+        usleep(100_000)
+        for letter in "abcdefghijklmnopqrstuvwxyz" { for event in keys(letter, real.hands) { Aim.passes(event, to: person) } }
+      }
+      guards.endsAll()
+      _exit(0)
     } else if CommandLine.arguments[3] == "sent away" {
       // As the system does with the first of them where the machine stood still for longer than it waits.
       for (nth, letter) in "abcdefghijklmnopqrstuvwxyz".enumerated() {

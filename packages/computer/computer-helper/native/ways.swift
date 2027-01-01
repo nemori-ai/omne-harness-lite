@@ -548,6 +548,19 @@ extension Hand {
     }
     // When it was last asked and not lifted yet, and whether it is by now.
     var (notYet, isUp) = (now(), false)
+    /// Moves told there for long enough without a break, to see whether the system goes on with it.
+    func holds() throws {
+      let end = now() + 3
+      var (since, told) = (now(), now())
+      while told - since < 0.7, told < end {
+        try go()
+        if now() - told > 0.08 { since = now() }
+        told = now()
+        aim.mouse(.leftMouseDragged, at: last, count: 1, flags: [])
+        usleep(12_000)
+        try staysHere()
+      }
+    }
     /// What the system carries is put down in whatever window is in front at that place, whosesoever it is.
     func staysHere() throws {
       let asked = now()
@@ -558,8 +571,18 @@ extension Hand {
         sent = false
         throw Unable.onlyByHand
       }
+      let isFirst = isCarrying && !isUp
       if isCarrying { isUp = true } else { notYet = asked }
-      guard isMoved || isCarrying && !isBare(way, of: aim) else { return }
+      guard isMoved || isCarrying && !isBare(way, of: aim) else {
+        // Where it carries nothing for an agent it lets go of it wherever that is by then, and what lies there may take it. So
+        // it stays where it was lifted until that is known.
+        if isFirst, !Turn.carriesForUs {
+          last = from
+          try holds()
+          Turn.carriesForUs = true
+        }
+        return
+      }
       if isCarrying { sent = false }
       throw isMoved ? Unable.oneAtATime : Unable.notTheKeyWindow
     }
@@ -590,20 +613,8 @@ extension Hand {
     // Some 280 ms after it came to where it is put down the system takes a thing out of there once, by the pointer of the
     // person, and it comes back only by moves that are told after that: let go of in between it falls nowhere. Kept out for
     // longer than a tenth of a second it is taken out once more. So it is put down well before that, or else once moves were told
-    // for long enough without a break. The first is held for as long, to see whether the system goes on with it.
-    if isUp, !Turn.carriesForUs || now() - notYet > 0.3 {
-      let end = now() + 3
-      var (since, told) = (now(), now())
-      while told - since < 0.7, told < end {
-        try go()
-        if now() - told > 0.08 { since = now() }
-        told = now()
-        aim.mouse(.leftMouseDragged, at: last, count: 1, flags: [])
-        usleep(12_000)
-        try staysHere()
-      }
-      Turn.carriesForUs = true
-    }
+    // for long enough without a break.
+    if isUp, now() - notYet > 0.3 { try holds() }
     isThere = true
   }
   private func isBare(_ part: CGRect, of aim: Aim) -> Bool {
