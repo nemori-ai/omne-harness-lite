@@ -135,6 +135,19 @@ describe('the command a call was accepted for, in the tool as it is offered now'
     },
   )
 
+  it('does not where the gate it is under besides its own is another', () => {
+    const own = { id: 'invoke', title: 'Book', default: 'ask' } as const
+    const offeredUnder = (title: string): OfferedTool => {
+      const release = { gate: 'invoke', under: 'pay' }
+      const { definition, executor } = offering('gated', [book(FIELDS, { release })])
+      const gates = [own, { id: 'pay', title, default: 'ask' as const }]
+      return { executor, definition: { ...definition, gates } as ToolDefinition }
+    }
+    const since = (title: string) =>
+      commandStanding(offeredUnder('Pay'), offeredUnder(title), 'book')
+    expect([since('Pay'), since('Pay twice')]).toEqual(['stands', 'gate'])
+  })
+
   it('does not where its environment is another', () => {
     const { definition, executor } = offering('next', AS_IT_WAS)
     const environment = { adoption: adoption('needs'), value: json({ network: true }) }
