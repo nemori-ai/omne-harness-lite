@@ -25,6 +25,16 @@ const LIMITS: LayoutLimits = {
   images: 20,
   dpi: 96,
 }
+// Other programs of this kind may run on this machine: these cases see and clear only what is in a place of their own.
+const shared = process.env['TMPDIR']
+const place = realpathSync(mkdtempSync(join(tmpdir(), 'layout-spec-')))
+process.env['TMPDIR'] = place
+afterAll(() => {
+  if (shared === undefined) delete process.env['TMPDIR']
+  else process.env['TMPDIR'] = shared
+  rmSync(place, { recursive: true, force: true })
+})
+
 const open: Layout[] = []
 function layoutWith(limits: Partial<LayoutLimits> = {}) {
   const made = createLayout({ ...LIMITS, ...limits }, systemTime())
@@ -48,11 +58,12 @@ const sizeOf = (png: Uint8Array) => {
 const programs = () =>
   execFileSync('ps', ['-Ao', 'pid=,command='], { encoding: 'utf8' })
     .split('\n')
-    .filter(line =>
-      /^\s*\d+ \S*\/(?:node|sandbox-exec|dsoffice) .*(?:layout-host|--operation)/u.test(line),
+    .filter(
+      line =>
+        /^\s*\d+ \S*\/(?:node|sandbox-exec|dsoffice) .*(?:layout-host|--operation)/u.test(line) &&
+        line.includes(place),
     )
-const folders = () =>
-  readdirSync(realpathSync(tmpdir())).filter(name => name.startsWith('omne-office'))
+const folders = () => readdirSync(place).filter(name => name.startsWith('omne-office'))
 
 const isConfined = process.platform === 'darwin'
 
@@ -263,8 +274,7 @@ describe.runIf(isConfined)('the place the layout program runs in', () => {
     await expect.poll(() => programs().length, { timeout: 10_000 }).toBeGreaterThan(0)
     parent.kill('SIGKILL')
     await expect.poll(programs, { timeout: 5_000 }).toEqual([])
-    const copies = folders().flatMap(name => readdirSync(join(realpathSync(tmpdir()), name)))
+    const copies = folders().flatMap(name => readdirSync(join(place, name)))
     expect(copies).not.toContain('tmp')
-    for (const name of folders()) rmSync(join(realpathSync(tmpdir()), name), { recursive: true })
   })
 })
