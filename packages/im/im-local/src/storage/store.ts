@@ -99,6 +99,8 @@ export function createSqlImStore(options: ImSqlOptions): ImStore {
     opened: (tenant, session) => read(tenant, 'opened', session),
     answering: tenant => read(tenant, 'answering'),
     answered: tenant => read(tenant, 'answered'),
+    job: (tenant, id) => read(tenant, 'job', id),
+    jobs: tenant => read(tenant, 'jobs'),
     owing: (tenant, now) => read(tenant, 'owing', now),
   }
 }

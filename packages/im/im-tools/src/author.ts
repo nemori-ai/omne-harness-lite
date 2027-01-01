@@ -19,6 +19,7 @@ import {
 import { z } from 'zod'
 import { askingExecutor } from './asking.ts'
 import type { Reached } from './port.ts'
+import { describeLook, lookedUpText, lookTarget } from './looking.ts'
 import { AWAY, reach } from './reaching.ts'
 import {
   imAdoption,
@@ -31,15 +32,24 @@ import {
   type ImArguments,
   type ImCommandName,
 } from './protocol.ts'
-import { refusalOf } from './refusals.ts'
+import { notGiven, refusalOf } from './refusals.ts'
 import {
+  describeGive,
   describeMessage,
   IM_MESSAGE_KIND,
   imMessageSchema,
   messageTarget,
   TITLES,
 } from './release.ts'
-import { foundText, imDescription, imSummaries, mineText, readText, sentText } from './words.ts'
+import {
+  foundText,
+  givenText,
+  imDescription,
+  imSummaries,
+  mineText,
+  readText,
+  sentText,
+} from './words.ts'
 
 /** Speaking first, and answering without showing it, may be let through for one person or one group. Going on never is: a colleague could otherwise draw out one sentence after another. */
 export const IM_GATES: readonly ToolGate[] = [
@@ -47,6 +57,8 @@ export const IM_GATES: readonly ToolGate[] = [
   { id: 'follow', title: '接着回', default: 'ask', ceiling: 'ask', outside: true },
   { id: 'reply', title: '自己回', default: 'ask', targeted: true },
   { id: 'draft', title: '起草', default: 'ask', ceiling: 'ask', outside: true },
+  { id: 'give', title: '交结果', default: 'ask', ceiling: 'ask', outside: true },
+  { id: 'check', title: '替同事查', default: 'ask', targeted: true },
   { id: 'look', title: '看 IM', default: 'auto' },
 ]
 const detail = { kind: IM_MESSAGE_KIND, schema: imMessageSchema }
@@ -58,17 +70,21 @@ const RELEASE: Readonly<Record<ImCommandName, ToolCommandRelease>> = {
   follow: { gate: 'follow', detail },
   reply: { gate: 'reply', target: true, detail },
   propose: { gate: 'draft', detail },
+  look: { gate: 'check', target: true },
+  give: { gate: 'give', detail },
   ask: { gate: null },
   done: { gate: null },
 }
 /** A conversation that answers colleagues in the name of the person has commands of its own, and none of those that reach anybody else. */
 const CONDITIONS: Partial<Readonly<Record<ImCommandName, readonly string[]>>> = {
   people: ['im-not-answering'],
-  send: ['im-not-answering'],
+  send: ['im-not-answering', 'im-not-working'],
   follow: ['im-asked'],
   reply: ['im-answering', 'im-may-reply'],
   propose: ['im-answering'],
+  look: ['im-answering'],
   ask: ['im-answering'],
+  give: ['im-working'],
 }
 const PAGE = 30
 /** How long the answer is waited for in front of the conversation before the question goes to the background. */
@@ -121,13 +137,23 @@ const NOT_KNOWN: CallFailure = {
   look: 'IM read',
 }
 
+const NOT_KNOWN_GIVEN: CallFailure = {
+  kind: 'unknown',
+  what: 'it was handed over',
+  look: null,
+}
+
 async function run(
   { im, tenant, session, call }: Reached,
   args: Exclude<ImArguments, ArgumentsOf<'help' | 'ask'>>,
 ): Promise<Answer> {
-  const answered = <T>(outcome: ImOutcome<T>, text: (value: T) => string): Answer => {
+  const answered = <T>(
+    outcome: ImOutcome<T>,
+    text: (value: T) => string,
+    refusal = refusalOf,
+  ): Answer => {
     if (outcome.kind === 'done') return succeed(`done IM ${args.command}\n${text(outcome.value)}`)
-    return fail(outcome.kind === 'refused' ? refusalOf(outcome.reason, session) : AWAY)
+    return fail(outcome.kind === 'refused' ? refusal(outcome.reason, session) : AWAY)
   }
   const said = { id: call, session }
   const lost = () => null
@@ -148,6 +174,15 @@ async function run(
       const isShown = args.command === 'propose'
       const sent = await im.answer(tenant, { ...said, ...args.params, isShown }).catch(lost)
       return sent === null ? fail(NOT_KNOWN) : answered(sent, sentText)
+    }
+    case 'look': {
+      const { what, with: given = {} } = args.params
+      return answered(await im.look(tenant, { session, what, given }), lookedUpText)
+    }
+    case 'give': {
+      const { text, files = [] } = args.params
+      const given = await im.give(tenant, { ...said, text, files }).catch(lost)
+      return given === null ? fail(NOT_KNOWN_GIVEN) : answered(given, givenText, notGiven)
     }
     case 'read': {
       const { exchange, before = null } = args.params
@@ -175,10 +210,19 @@ const executor = {
   },
 }
 
+/** What the person reads of a call before it runs, and what always allowing it is said of. */
+function releasedBy(name: ImCommandName) {
+  if (name === 'look') return { describeRelease: describeLook, releaseTarget: lookTarget }
+  return {
+    ...(name === 'give' ? { describeRelease: describeGive } : {}),
+    ...(name in TITLES ? { describeRelease: describeMessage } : {}),
+    ...(name === 'send' || name === 'reply' ? { releaseTarget: messageTarget } : {}),
+  }
+}
+
 const constructionSchema = z.strictObject({ resultMaxBytes: z.int().min(64) })
 
 function operationOf(name: ImCommandName, maximum: number) {
-  const speaks = name in TITLES
   return defineToolOperation<
     ImArguments,
     string,
@@ -188,8 +232,7 @@ function operationOf(name: ImCommandName, maximum: number) {
   >({
     parameters: { kind: 'declared', value: imContract(name) },
     returns,
-    ...(speaks ? { describeRelease: describeMessage } : {}),
-    ...(name === 'send' || name === 'reply' ? { releaseTarget: messageTarget } : {}),
+    ...releasedBy(name),
     author: {
       kind: 'ordinary',
       parameters: imParameterCodec(name),

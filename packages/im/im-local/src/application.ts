@@ -19,7 +19,7 @@ export type ImLocalOptions = Readonly<{
   /** Parsed against the policy schema. A missing or invalid value refuses to load. */
   policy: unknown
   sql: ImSqlOptions
-  ports: Pick<Deps, 'talks' | 'providers' | 'notices' | 'changes' | 'mayLeave'> &
+  ports: Pick<Deps, 'talks' | 'providers' | 'services' | 'notices' | 'changes' | 'mayLeave'> &
     Readonly<{
       accounts: HeldAccounts
       platforms(tenant: string): readonly PlatformView[]

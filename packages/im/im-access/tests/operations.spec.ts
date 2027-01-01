@@ -1,6 +1,6 @@
-import type { Barred, ImRefusal } from '@omne-harness/im-contract'
+import type { Barred, Brief, ImRefusal, Look } from '@omne-harness/im-contract'
 import { describe, expect, it } from 'vitest'
-import { AT, BRIEF, LI, SUBJECT, TENANT, WHERE, world } from './world.ts'
+import { AGENDA, AT, BRIEF, LI, SUBJECT, TENANT, WHERE, world } from './world.ts'
 
 const ONE = { ...WHERE, exchange: 'e1' }
 const WRITTEN = {
@@ -25,6 +25,7 @@ const CALLS = [
   ['write-brief', WRITTEN],
   ['remove-brief', { ...WHERE, id: BRIEF.id, version: '2' }],
   ['find-whom', { ...WHERE, name: '华东' }],
+  ['read-services', WHERE],
 ] as const
 const COMMITS = ['connect-platform', 'take-over', 'hand-back', 'write-brief', 'remove-brief']
 const DENIED = { outcome: 'denied' }
@@ -291,6 +292,7 @@ describe('who is answered in the name of the person', () => {
     instance: 'wsi_1',
     target: 'slack-1/group/C1',
     version: '2',
+    looks: [],
   }
 
   it('is read as it was written, a group and a colleague in private alike', async () => {
@@ -333,6 +335,7 @@ describe('who is answered in the name of the person', () => {
     })
     expect(asked.slice(1)).toEqual([
       ['may show', SUBJECT, 'wsp_1', 'wsi_1'],
+      ['briefs', TENANT],
       [
         'put',
         TENANT,
@@ -342,6 +345,7 @@ describe('who is answered in the name of the person', () => {
           name: 'huadong',
           says: '问进度照台账答',
           shows: BRIEF.shows,
+          looks: [],
           version: 0,
         },
       ],
@@ -355,7 +359,7 @@ describe('who is answered in the name of the person', () => {
       instance: null,
       version: '2',
     })
-    expect(asked.slice(1)).toMatchObject([
+    expect(asked.slice(2)).toMatchObject([
       ['put', TENANT, { whom: { person: 'U1' }, shows: null, version: 2 }],
     ])
   })
@@ -381,11 +385,127 @@ describe('who is answered in the name of the person', () => {
       { accounts: { kind: 'unavailable' } },
       { mayShow: { kind: 'unavailable' } },
       { put: { kind: 'unavailable' } },
+      { briefs: { kind: 'unavailable' } },
     ]) {
       const { script, run } = own()
       Object.assign(script, scripted)
       expect(await run('write-brief', WRITTEN)).toEqual(UNAVAILABLE)
     }
+  })
+
+  describe('and what may be looked up for them', () => {
+    const LOOK = {
+      name: '看忙闲',
+      tool: 'mcp__agenda',
+      action: 'free-busy',
+      seen: 'd1',
+      fixed: [{ field: 'calendar', value: '"mine"' }],
+      asks: ['day'],
+    }
+    const put = (asked: unknown[]) =>
+      (asked.find(([what]: any) => what === 'put') as [string, string, Pick<Brief, 'looks'>])?.[2]
+    async function opens(looks: readonly object[], before: readonly Look[] = []) {
+      const made = own()
+      made.script.briefs = { kind: 'read', value: [{ ...BRIEF, looks: before }] }
+      const answer = await made.run('write-brief', { ...WRITTEN, looks })
+      return { ...made, answer, looks: put(made.asked)?.looks }
+    }
+
+    it('is kept with what the service says of each place that is left open', async () => {
+      const { looks } = await opens([LOOK])
+      expect(looks).toEqual([
+        {
+          name: '看忙闲',
+          id: expect.stringMatching(/^[0-9a-f]{24}$/u),
+          tool: 'mcp__agenda',
+          action: 'free-busy',
+          seen: 'd1',
+          fixed: { calendar: 'mine' },
+          asks: [{ field: 'day', says: 'as 2027-01-05', type: 'text', needed: true }],
+        },
+      ])
+    })
+
+    it('is another one with another word written in or another place left open, and the same one under another name', async () => {
+      const idOf = async (more: object) => (await opens([{ ...LOOK, ...more }])).looks?.[0]?.id
+      const id = await idOf({})
+      expect(await idOf({ name: '哪几点有空' })).toBe(id)
+      const theirs = [{ field: 'calendar', value: '"theirs"' }]
+      const all = [{ field: 'day', value: '"x"' }, ...LOOK.fixed]
+      const others = [await idOf({ fixed: theirs }), await idOf({ fixed: all, asks: [] })]
+      expect(new Set([id, ...others]).size).toBe(3)
+    })
+
+    it.each([
+      ['no-service', { tool: 'mcp__other' }],
+      ['no-service', { action: 'list-events' }],
+      ['changed', { seen: 'd0' }],
+      ['not-whole', { asks: [] }],
+      ['not-whole', { asks: ['day', 'calendar'] }],
+      ['not-whole', { fixed: [{ field: 'calendar', value: 'mine' }] }],
+      ['not-whole', { fixed: [...LOOK.fixed, ...LOOK.fixed] }],
+      ['no-name', { name: '  ' }],
+      ['no-name', { name: '长'.repeat(41) }],
+    ])('is not opened where it is %s: %j', async (why, more) => {
+      const { answer, looks } = await opens([{ ...LOOK, ...more }])
+      const name = 'name' in more ? String(more.name).trim() : LOOK.name
+      expect(answer).toEqual({
+        outcome: 'conflict',
+        body: { reason: 'changed', look: { name, why } },
+      })
+      expect(looks).toBeUndefined()
+    })
+
+    it('has eight at most, each with a name of its own', async () => {
+      const many = (count: number) =>
+        Array.from({ length: count }, (_each, at) => ({ ...LOOK, name: `看${String(at)}` }))
+      expect((await opens(many(8))).looks).toHaveLength(8)
+      expect((await opens(many(9))).answer).toMatchObject({ body: { look: { why: 'too-many' } } })
+      expect((await opens([LOOK, LOOK])).answer).toMatchObject({
+        body: { look: { why: 'no-name' } },
+      })
+    })
+
+    it('stays as it was where the rest of the note is written while the service is away, and is dropped only where that is said', async () => {
+      const { looks: before = [] } = await opens([LOOK])
+      const again = async (looks: readonly object[] | undefined) => {
+        const made = own()
+        made.script.briefs = { kind: 'read', value: [{ ...BRIEF, looks: before }] }
+        made.script.services = { kind: 'unavailable' }
+        const answer = await made.run('write-brief', { ...WRITTEN, ...(looks && { looks }) })
+        return { answer, looks: put(made.asked)?.looks }
+      }
+      expect((await again(undefined)).looks).toEqual(before)
+      expect((await again([{ ...LOOK, name: '哪几点有空' }])).looks).toEqual([
+        { ...before[0], name: '哪几点有空' },
+      ])
+      expect((await again([])).looks).toEqual([])
+      expect((await again([{ ...LOOK, seen: 'd2' }])).answer).toEqual(UNAVAILABLE)
+    })
+
+    it('is shown as the person wrote it, with where always looking is kept', async () => {
+      const { looks = [] } = await opens([LOOK])
+      const { script, run } = own()
+      script.briefs = { kind: 'read', value: [{ ...BRIEF, looks }] }
+      expect(await run('read-briefs')).toMatchObject({
+        body: {
+          briefs: [{ looks: [{ ...LOOK, target: `slack-1/group/C1/look/${looks[0]!.id}` }] }],
+        },
+      })
+    })
+
+    it('can be picked from what the services say they do', async () => {
+      const { script, asked, run } = own()
+      expect(await run('read-services')).toEqual({
+        outcome: 'succeeded',
+        body: { services: [AGENDA] },
+      })
+      expect(asked).toEqual([['services', TENANT]])
+      for (const services of [{ kind: 'unavailable' } as const, new Error('gone')]) {
+        script.services = services
+        expect(await run('read-services')).toEqual(UNAVAILABLE)
+      }
+    })
   })
 
   it('is taken back at the version the person saw', async () => {

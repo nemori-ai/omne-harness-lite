@@ -16,7 +16,7 @@ const SHOWN = {
 }
 
 /** A workspace a colleague may be answered from, with a folder name to pick it by. */
-function laysOut(d) {
+export function laysOut(d) {
   const base = join(d.dir, 'files', '华东退货项目')
   for (const [name, text] of Object.entries(SHOWN)) {
     mkdirSync(dirname(join(base, name)), { recursive: true })

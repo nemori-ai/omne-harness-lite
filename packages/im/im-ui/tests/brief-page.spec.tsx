@@ -20,7 +20,7 @@ const WORKSPACES: Workspaces = {
   changed: () => () => {},
 }
 /** The permissions of the tools as the settings keep them, in the hands of the test: one truth, whoever shows it. */
-function fakeSettings() {
+function fakeSettings(item = 'reply') {
   const writes: unknown[][] = []
   const listeners = new Set<() => void>()
   let targets: { target: string; pick: string }[] = []
@@ -29,7 +29,7 @@ function fakeSettings() {
   const told = (): void => {
     const view = {
       kind: 'permission',
-      item: 'reply',
+      item,
       targets,
       effective: { kind: 'value', value: 'ask' },
     } as const
@@ -74,12 +74,16 @@ const press = (name: string | RegExp) =>
   })
 const writes = (label: string, value: string) =>
   act(() => void fireEvent.change(screen.getByLabelText(label), { target: { value } }))
-const pickWorkspace = async (name: string) => {
-  await act(async () => void fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' }))
+const picks = async (label: string, name: string) => {
+  await act(
+    async () =>
+      void fireEvent.keyDown(screen.getByRole('combobox', { name: label }), { key: 'Enter' }),
+  )
   await act(
     async () => void fireEvent.keyDown(screen.getByRole('option', { name }), { key: 'Enter' }),
   )
 }
+const pickWorkspace = (name: string) => picks('给它看哪个工作区', name)
 
 it('tells what has to be known before anybody is answered: who is, and where the words go', async () => {
   const { shows, script } = await started()
@@ -307,4 +311,129 @@ it('offers to have words from while nobody was here drafted, and nothing more', 
   const row = within(screen.getByRole('region', { name: '往来' }))
   expect(row.getByText(/你不在线时来找过/u)).toBeDefined()
   expect(row.getByRole('button', { name: '让助理起草给 小李 的回话' })).toBeDefined()
+})
+
+const AGENDA = {
+  tool: 'mcp__agenda',
+  name: 'agenda',
+  reach: 'ready',
+  actions: [
+    {
+      action: 'free-busy',
+      says: '哪几个钟头被占了',
+      takes: [
+        { field: 'calendar', says: '', type: 'text', needed: true },
+        { field: 'day', says: '哪一天', type: 'text', needed: true },
+      ],
+      gives: [{ field: 'busy', says: '被占的钟头' }],
+      seen: 'd1',
+    },
+    { action: 'list-events', says: '', takes: [], gives: null, seen: 'd1' },
+  ],
+}
+const LOOK = {
+  name: '看忙闲',
+  tool: 'mcp__agenda',
+  action: 'free-busy',
+  seen: 'd1',
+  fixed: [{ field: 'calendar', value: '"mine"' }],
+  asks: ['day'],
+}
+const LOOKS_AT = 'slack/group/C1/look/abc'
+
+it('one action can be opened for colleagues, once the person has read what it gives and said who fills in what', async () => {
+  const { shows, asked } = await started(({ script }) => {
+    script['read-briefs'] = succeeded({
+      briefs: [briefOf({ looks: [] })],
+      most: 2_000,
+      model: null,
+    })
+    script['read-services'] = succeeded({ services: [AGENDA] })
+    script['write-brief'] = succeeded({ brief: briefOf() })
+  })
+  await shows()
+  await press('改 #华东 的代答说明')
+  await press('开一样给他们查')
+  await picks('哪个动作', 'agenda：list-events')
+  expect(screen.getByText(/它没写会交回什么/u)).toBeDefined()
+  await picks('哪个动作', 'agenda：free-busy')
+  const gives = screen.getByRole('group', { name: '它会交回什么' })
+  expect(gives.textContent).toContain('busy：被占的钟头')
+  await writes('叫它什么', '看忙闲')
+  await picks('day 怎么给', '让它填')
+  await press('加上这一样')
+  expect(screen.getByText(/「calendar」要写死/u)).toBeDefined()
+  await writes('calendar', 'mine')
+  await press('加上这一样')
+  expect(screen.getByText('calendar 写死为 "mine"；day 由它每次填')).toBeDefined()
+  await press('保存')
+  expect(asked('write-brief')).toMatchObject([{ looks: [LOOK] }])
+})
+
+it('what is opened is taken back with the note, and the rest of the note keeps it as it was read', async () => {
+  const { shows, asked } = await started(({ script }) => {
+    const brief = briefOf({ looks: [{ ...LOOK, target: LOOKS_AT }] })
+    script['read-briefs'] = succeeded({ briefs: [brief], most: 2_000, model: null })
+    script['write-brief'] = { outcome: 'unknown' }
+  })
+  await shows()
+  await press('改 #华东 的代答说明')
+  await press('保存')
+  await press('撤掉「看忙闲」')
+  await press('保存')
+  expect(asked('write-brief').map(({ looks }) => looks)).toEqual([[LOOK], []])
+})
+
+it('nothing can be opened while no service can be read, and it says so', async () => {
+  const { shows, script } = await started(({ script }) => {
+    script['read-briefs'] = succeeded({ briefs: [briefOf()], most: 2_000, model: null })
+  })
+  await shows()
+  await press('改 #华东 的代答说明')
+  await press('开一样给他们查')
+  expect(screen.getByText(/现在读不到你接好的服务/u)).toBeDefined()
+  script['read-services'] = succeeded({ services: [] })
+  await press('开一样给他们查')
+  expect(screen.getByText(/还没有能开的/u)).toBeDefined()
+})
+
+it('whether it looks by itself is the permission of that one look; a service that changed says that nothing is looked up', async () => {
+  const settings = fakeSettings('check')
+  const { shows, script, streams } = await started(
+    ({ script }) => {
+      const brief = briefOf({ looks: [{ ...LOOK, target: LOOKS_AT }] })
+      script['read-briefs'] = succeeded({ briefs: [brief], most: 2_000, model: null })
+      script['read-services'] = succeeded({ services: [AGENDA] })
+    },
+    { permissions: settings.permissions },
+  )
+  await shows()
+  const look = screen.getByRole('switch', { name: '自己查「看忙闲」' })
+  expect(look.getAttribute('aria-checked')).toBe('false')
+  await act(async () => void fireEvent.click(look))
+  expect(settings.writes.at(-1)).toEqual(['set', 'k', 'auto', LOOKS_AT])
+  expect(screen.getByText('同事问起就查，不先问你。')).toBeDefined()
+  cleanup()
+  const [free] = AGENDA.actions
+  script['read-services'] = succeeded({
+    services: [{ ...AGENDA, actions: [{ ...free, seen: 'd2' }] }],
+  })
+  await shows()
+  expect(screen.getByText(/那边改过这个动作，现在不查了/u)).toBeDefined()
+  expect(streams.length).toBeGreaterThan(0)
+})
+
+it('a look that cannot be opened now is said to be what kept the note from being saved', async () => {
+  const { shows } = await started(({ script }) => {
+    const brief = briefOf({ looks: [{ ...LOOK, target: LOOKS_AT }] })
+    script['read-briefs'] = succeeded({ briefs: [brief], most: 2_000, model: null })
+    script['write-brief'] = {
+      outcome: 'conflict',
+      body: { reason: 'changed', look: { name: '看忙闲', why: 'changed' } },
+    }
+  })
+  await shows()
+  await press('改 #华东 的代答说明')
+  await press('保存')
+  expect(screen.getByText(/单独开的那几样里，有一样此刻开不成/u)).toBeDefined()
 })

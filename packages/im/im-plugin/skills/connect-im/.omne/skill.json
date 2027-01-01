@@ -1,0 +1,8 @@
+{
+  "formatVersion": 1,
+  "dependencies": [
+    { "category": "tool", "name": "Files" },
+    { "category": "tool", "name": "OmneExtensions" },
+    { "category": "tool", "name": "OmneExtensionPoints" }
+  ]
+}

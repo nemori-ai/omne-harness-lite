@@ -115,6 +115,11 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: 'typesafe/jev-1.16' }, source: 'default' },
         ],
         [
+          'im/im/work-agent',
+          '公司 IM',
+          { value: { kind: 'set', value: 'work' }, source: 'default' },
+        ],
+        [
           'media/converters/by-kind',
           '转换件',
           { value: { kind: 'set', value: {} }, source: 'default' },

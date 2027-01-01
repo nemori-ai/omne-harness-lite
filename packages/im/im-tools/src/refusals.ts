@@ -1,5 +1,6 @@
 import type { Exchange, ImRefusal } from '@omne-harness/im-contract'
 import type { CallFailure } from '@omne-harness/tool-contract/provider'
+import { notLookedUp, notOpened, unfilled } from './looking.ts'
 
 const closed = (why: string, instead: string | null): CallFailure => ({
   kind: 'closed',
@@ -43,6 +44,7 @@ const elsewhere = (exchange: Exchange): CallFailure =>
 const DRAFTS_ONLY: Readonly<Record<Extract<ImRefusal, { kind: 'drafts-only' }>['why'], string>> = {
   late: 'this was said while nobody was here to answer, so the user reads the answer first',
   outsiders: 'somebody from outside the company, or whom nobody knows, reads along',
+  made: 'something is being made for colleagues in the workspace you answer from, and the user has not read it yet',
   changed:
     'the user changed what they wrote down for this place after you were given it, so they read this first',
 }
@@ -87,12 +89,34 @@ export function refusalOf(reason: ImRefusal, session: string): CallFailure {
         next: null,
         effect: 'none',
       }
+    case 'no-place':
+      return closed(
+        'the note for this place opens no workspace, so there is nowhere to make it',
+        'the user has to see to it themselves: ask them with IM ask',
+      )
+    case 'does-no-job':
+      return closed('this conversation makes nothing for a colleague any more', null)
+    case 'not-opened':
+      return notOpened(reason)
+    case 'unfilled':
+      return unfilled(reason)
+    case 'not-looked-up':
+      return notLookedUp(reason)
     case 'barred':
       return barredBy(reason, session)
     case 'not-clear':
       return notClear(reason)
   }
 }
+
+/** What was made waits for nobody: it is handed over anew by whoever made it. */
+export const notGiven = (reason: ImRefusal, session: string): CallFailure =>
+  reason.kind === 'not-clear' && reason.why === 'taken-over'
+    ? closed(
+        `the user talks with ${withWhom(reason.exchange)} themselves now, so nobody takes it`,
+        'tell the user it is done and where it stands: they pass it on themselves, or hand the talk back and have you give it again',
+      )
+    : refusalOf(reason, session)
 
 function barredBy(
   { why, exchange }: Extract<ImRefusal, { kind: 'barred' }>,
