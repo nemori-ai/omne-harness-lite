@@ -1,3 +1,4 @@
+import type { SessionEntryKind } from './entries.ts'
 import type { SessionFailure } from './faces.ts'
 import type { InputId } from './identity.ts'
 import type { RoutedInput, WorkSnapshot } from './values.ts'
@@ -73,11 +74,20 @@ export function inputsToDeliver(
   return ordered.filter(input => !shown.has(input))
 }
 
+type TailEntry =
+  | Readonly<{ kind: 'message.delivered'; input: InputId }>
+  | Readonly<{ kind: Exclude<SessionEntryKind, 'message.delivered'> }>
+
+export function tailAfter(tail: readonly InputId[], entry: TailEntry): readonly InputId[] {
+  if (entry.kind === 'message.delivered') return [...tail, entry.input]
+  return entry.kind === 'message.assistant' || entry.kind === 'session.opened' ? [] : tail
+}
+
 export function stillUnanswered(
-  { deliveredTail = [] }: Pick<WorkSnapshot, 'deliveredTail'>,
+  tail: readonly InputId[],
   ordered: readonly InputId[],
 ): readonly InputId[] {
-  return ordered.filter(input => deliveredTail.includes(input))
+  return ordered.filter(input => tail.includes(input))
 }
 
 /** The batch a Run starts from: every pending input not held back, when one of them wakes. */

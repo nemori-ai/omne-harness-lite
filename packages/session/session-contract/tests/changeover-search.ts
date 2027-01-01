@@ -69,6 +69,10 @@ function placesOf({ log, snapshot }: Session): ReadonlyMap<InputId, Place> {
   }
   let initial: readonly InputId[] = []
   let handed: InputId[] = []
+  // A reply answers what the Run took before it, and taking is delivering: the log may tell of the take later.
+  let replies = 0
+  const shown = new Map<InputId, number>()
+  let replied = new Set<InputId>()
   for (const entry of log)
     switch (entry.kind) {
       case 'intake.routed':
@@ -77,6 +81,7 @@ function placesOf({ log, snapshot }: Session): ReadonlyMap<InputId, Place> {
       case 'run.started':
         took = []
         handed = []
+        replied = new Set()
         initial = entry.initial
         break
       case 'intake.handed-over':
@@ -85,6 +90,15 @@ function placesOf({ log, snapshot }: Session): ReadonlyMap<InputId, Place> {
       case 'run.batch-taken':
         move(entry.batch.ordered, 'taken')
         took.push(...entry.batch.ordered)
+        for (const input of entry.batch.ordered)
+          if (replies > (shown.get(input) ?? replies)) replied.add(input)
+        break
+      case 'message.delivered':
+        shown.set(entry.input, replies)
+        break
+      case 'message.assistant':
+        replies += 1
+        for (const input of took) replied.add(input)
         break
       case 'intake.taken-back':
       case 'intake.dropped':
@@ -107,6 +121,7 @@ function placesOf({ log, snapshot }: Session): ReadonlyMap<InputId, Place> {
           failed: lapses ? 'answered' : 'pending',
           'handed-off': 'taken',
         }
+        if (outcome !== 'handed-off') move(replied, 'answered', 'taken')
         move(took, to[outcome], 'taken')
         break
       }
@@ -286,6 +301,7 @@ function digest({ session, used, first }: Node): string {
     run.kind === 'terminal' ? [names(run.terminal.run), run.terminal.outcome] : null,
     (snapshot.changes ?? []).map(change => (change.kind === 'loop' ? change.name : null)),
     [snapshot.pending, snapshot.handed, snapshot.taken, snapshot.unanswered],
+    snapshot.deliveredTail,
     snapshot.awaitingPerson,
     snapshot.deferredInputs?.map(({ input, run: of }) => [input, of === null, names(of)]),
     [handedOff !== undefined, snapshot.compactionRequest, segment?.ordinal],

@@ -2,7 +2,7 @@ import type { Message } from '@omne-harness/message'
 import { decodeEntry, type SessionEntry } from './entries.ts'
 import type { HistoryEntry } from './faces.ts'
 import type { DurableEvidence, EntryId, InputId, RunId } from './identity.ts'
-import { foldInputFate, type InputFate } from './input-fate.ts'
+import { foldInputFate, type FateEntry, type InputFate } from './input-fate.ts'
 import type { AdmittedSource } from './input-sources.ts'
 import type { Attendance, RoutedInput, WorkSnapshot } from './values.ts'
 
@@ -61,14 +61,17 @@ export function previewOf(message: Message): string {
     : `${points.slice(0, PENDING_PREVIEW_CHARS).join('')}…`
 }
 
-function decoded(rows: Iterable<HistoryEntry>): SessionEntry[] | null {
-  const out: SessionEntry[] = []
-  for (const row of rows) {
-    const entry = decodeEntry(row)
-    if (!('ok' in entry)) return null
-    out.push(entry.ok)
-  }
-  return out
+function decodedRow(row: HistoryEntry): SessionEntry | null {
+  const entry = decodeEntry(row)
+  return 'ok' in entry ? entry.ok : null
+}
+
+function deliveryOf({ payload }: HistoryEntry): FateEntry | null {
+  const named =
+    payload.kind === 'object' ? payload.entries.find(({ key }) => key === 'input')?.value : null
+  return named?.kind === 'string'
+    ? { kind: 'message.delivered', input: named.value as InputId }
+    : null
 }
 
 type Accepted = Readonly<{ position: EntryId; source: AdmittedSource; said?: unknown }>
@@ -130,6 +133,11 @@ export function inputFateOfRows(
   rows: Iterable<HistoryEntry>,
   attendance: Attendance,
 ): Readonly<{ fate: InputFate | null }> | 'unreadable' {
-  const entries = decoded(rows)
-  return entries === null ? 'unreadable' : { fate: foldInputFate(input, entries, attendance) }
+  const entries: FateEntry[] = []
+  for (const row of rows) {
+    const entry = row.kind === 'message.delivered' ? deliveryOf(row) : decodedRow(row)
+    if (entry === null) return 'unreadable'
+    entries.push(entry)
+  }
+  return { fate: foldInputFate(input, entries, attendance) }
 }

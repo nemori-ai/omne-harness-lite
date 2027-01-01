@@ -5,6 +5,21 @@ import { REAL, type Core } from './changeover-session.ts'
 
 const TIMEOUT = 300_000
 
+/** A step delivers what it takes, and the take is told in a later commit: a reply may come between. */
+const TOLD_LATER = [
+  'hand',
+  'deliver',
+  'reply',
+  'take',
+  'failed',
+  'completed',
+  'stop-first',
+  'paused',
+  'handoff',
+  'start',
+  'person',
+]
+
 /** Every operation for a few steps from each point of a handoff; then the operations of one question for more. */
 const SEARCHES: readonly Omit<Bounds, 'core'>[] = [
   { depth: 4 },
@@ -16,6 +31,17 @@ const SEARCHES: readonly Omit<Bounds, 'core'>[] = [
   {
     depth: 7,
     operations: ['person', 'later', 'handoff', 'completed', 'stop-first', 'start', 'hand', 'take'],
+  },
+  {
+    depth: 8,
+    given: ['person', 'hand'],
+    operations: TOLD_LATER,
+  },
+  {
+    depth: 8,
+    given: ['person', 'hand'],
+    operations: TOLD_LATER.filter(name => name !== 'handoff'),
+    attendance: 'unattended',
   },
   {
     depth: 7,
@@ -88,6 +114,18 @@ const opens = (before: Snapshot, after: Snapshot) =>
   after.segment?.ordinal !== before.segment?.ordinal
 const without = (after: Snapshot, field: keyof Snapshot): Snapshot =>
   Object.fromEntries(Object.entries(after).filter(([key]) => key !== field)) as Snapshot
+
+it('the search sees it when a take told after the reply opens the bracket again', () => {
+  const core = spoiled((before, after) => {
+    const told = (after.taken ?? []).filter(input => !before.taken?.includes(input))
+    return told.length === 0
+      ? after
+      : { ...after, unanswered: [...new Set([...(after.unanswered ?? []), ...told])] }
+  })
+  const given = ['person', 'hand', 'deliver', 'reply']
+  const { broken } = search({ core, depth: 3, given, operations: ['take', 'failed'] })
+  expect(broken.get('place')?.path.slice(-4)).toEqual(['deliver', 'reply', 'take', 'failed'])
+})
 
 /** One rule taken out of the real pair each time: the search has to see it. */
 const CONTROLS: readonly Readonly<{ what: string; core: Core; breaks: Rule }>[] = [

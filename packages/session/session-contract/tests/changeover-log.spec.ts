@@ -204,6 +204,7 @@ describe('where an input is that a Run took and handed off', () => {
   it('is also where one is that was waiting before, and is not accepted once more', () => {
     const log = [
       { kind: 'intake.routed', input: 'asked', source: {} },
+      { kind: 'message.delivered', input: 'asked' },
       { kind: 'run.batch-taken', run: 'run-1', batch: { ordered: ['asked'] } },
       { kind: 'run.terminal', terminal: { run: 'run-1', outcome: 'handed-off' } },
       { kind: 'session.opened', after: 'run-1', goesOn: { input: ON } },
@@ -211,7 +212,10 @@ describe('where an input is that a Run took and handed off', () => {
     const asked = (more: object[] = []) =>
       foldInputFate('asked' as InputId, [...log, ...(more as SessionEntry[])], 'attended')
     expect(asked()).toEqual({ kind: 'taken', run: 'run-1' })
-    const took = { kind: 'run.batch-taken', run: 'run-2', batch: { ordered: [ON] } }
-    expect(asked([took])).toEqual({ kind: 'taken', run: 'run-2' })
+    const took = [
+      { kind: 'message.delivered', input: ON },
+      { kind: 'run.batch-taken', run: 'run-2', batch: { ordered: [ON] } },
+    ]
+    expect(asked(took)).toEqual({ kind: 'taken', run: 'run-2' })
   })
 })

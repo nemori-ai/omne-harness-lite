@@ -3625,7 +3625,13 @@ export type InputFate = Readonly<{
 }>;
 type Concluded = Exclude<RunTerminal['outcome'], 'handed-off'>;
 export declare const INPUT_FATE_KINDS: readonly SessionEntryKind[];
-export declare function foldInputFate(asked: InputId, entries: Iterable<SessionEntry>, attendance: Attendance): InputFate | null;
+export type FateEntry = Exclude<SessionEntry, {
+    kind: 'message.delivered';
+}> | Readonly<{
+    kind: 'message.delivered';
+    input: InputId;
+}>;
+export declare function foldInputFate(asked: InputId, entries: Iterable<FateEntry>, attendance: Attendance): InputFate | null;
 export {};
 ```
 
@@ -3841,6 +3847,7 @@ export {};
 ## 声明文件 `intake.d.ts`
 
 ```ts
+import type { SessionEntryKind } from './entries.ts';
 import type { SessionFailure } from './faces.ts';
 import type { InputId } from './identity.ts';
 import type { RoutedInput, WorkSnapshot } from './values.ts';
@@ -3864,10 +3871,18 @@ export declare function judgeRiding({ pending, ridingInputs, }: Pick<WorkSnapsho
     kind: 'limited';
 }> | null;
 export declare function inputsToDeliver(snapshot: Pick<WorkSnapshot, 'deliveredTail'>, ordered: readonly InputId[]): readonly InputId[];
-export declare function stillUnanswered({ deliveredTail }: Pick<WorkSnapshot, 'deliveredTail'>, ordered: readonly InputId[]): readonly InputId[];
+type TailEntry = Readonly<{
+    kind: 'message.delivered';
+    input: InputId;
+}> | Readonly<{
+    kind: Exclude<SessionEntryKind, 'message.delivered'>;
+}>;
+export declare function tailAfter(tail: readonly InputId[], entry: TailEntry): readonly InputId[];
+export declare function stillUnanswered(tail: readonly InputId[], ordered: readonly InputId[]): readonly InputId[];
 export declare function runStartInputs(snapshot: Pick<WorkSnapshot, 'pending' | 'quietInputs' | 'deferredInputs'> | null | undefined): readonly InputId[];
 export declare function wakingInputs(snapshot: Pick<WorkSnapshot, 'pending' | 'quietInputs' | 'deferredInputs'>): readonly InputId[];
 export declare function heldBack(snapshot: Pick<WorkSnapshot, 'deferredInputs'>): ReadonlySet<InputId>;
+export {};
 ```
 
 ## 声明文件 `interpretation-values.d.ts`
@@ -5512,8 +5527,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:e921241ad89fd2280ef4d519839533125a43248e3e20c6e4a1a56f36fe82c568";
-export declare const SESSION_RELEASE_DIGEST = "sha256:e921241ad89fd2280ef4d519839533125a43248e3e20c6e4a1a56f36fe82c568";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:f8aeb280a639e397a276ad05a4fd0aa18f2dc39182610eedeb8e1b45377992c4";
+export declare const SESSION_RELEASE_DIGEST = "sha256:f8aeb280a639e397a276ad05a4fd0aa18f2dc39182610eedeb8e1b45377992c4";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

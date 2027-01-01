@@ -1,3 +1,4 @@
+import type { Message } from '@omne-harness/message'
 import {
   inputsToDeliver,
   takeBackOf,
@@ -64,11 +65,23 @@ const control = (kind: 'archive' | 'unarchive'): Operation => ({
       input: { ...base, operation: operationOf(name), intent: { kind } },
     }),
 })
+/** What a step of the Run going on took, and the log has delivered, and was not told as taken yet. Its end is told after that. */
+function untoldOf({ log }: Session): readonly InputId[] {
+  let untold: InputId[] = []
+  for (const entry of log) {
+    if (entry.kind === 'run.started') untold = []
+    if (entry.kind === 'message.delivered') untold.push(entry.input)
+    if (entry.kind === 'run.batch-taken')
+      untold = untold.filter(input => !entry.batch.ordered.includes(input))
+  }
+  return untold
+}
+
 const ends = (outcome: 'completed' | 'failed'): Operation => ({
   name: outcome,
   most: 2,
   act: ({ session }) =>
-    session.snapshot.run.kind !== 'active'
+    session.snapshot.run.kind !== 'active' || untoldOf(session).length > 0
       ? null
       : observe(session, () => ({
           kind: 'ended',
@@ -101,28 +114,26 @@ const CALL_OPERATIONS: readonly Operation[] = [
   },
 ]
 /** The step that takes inputs delivers, in its own commit, those the model was not shown; the take is told after it. */
-function delivered(session: Session, taken: readonly InputId[]): Session {
+function deliver(session: Session, taken: readonly InputId[]): Answer | null {
   const { run } = session.snapshot
   const inputs = inputsToDeliver(session.snapshot, taken)
-  if (run.kind !== 'active' || inputs.length === 0) return session
+  if (run.kind !== 'active' || inputs.length === 0) return null
   const step = `step-${run.run}-${inputs.join('-')}`
-  return committed(
-    commit(session, {
-      kind: 'recordMessage',
-      input: {
-        ...base,
-        operation: operationOf(step),
-        participation: {
-          execution: run.execution.execution,
-          operation: `agent-${step}`,
-          joint: 'delivered',
-          written: run.execution.revision ?? '1',
-          handover: evidence(step),
-        },
-        value: { inputs, source: evidence(step), admission: evidence(step) },
+  return commit(session, {
+    kind: 'recordMessage',
+    input: {
+      ...base,
+      operation: operationOf(step),
+      participation: {
+        execution: run.execution.execution,
+        operation: `agent-${step}`,
+        joint: 'delivered',
+        written: run.execution.revision ?? '1',
+        handover: evidence(step),
       },
-    }),
-  )
+      value: { inputs, source: evidence(step), admission: evidence(step) },
+    },
+  })
 }
 
 export const OPERATIONS: readonly Operation[] = [
@@ -170,16 +181,66 @@ export const OPERATIONS: readonly Operation[] = [
     },
   },
   {
+    name: 'deliver',
+    act: ({ session }) => {
+      const { run, handed } = session.snapshot
+      if (run.kind !== 'active' || untoldOf(session).length > 0) return null
+      return deliver(session, handed)
+    },
+  },
+  {
+    name: 'reply',
+    act: ({ session }, name) => {
+      const { run } = session.snapshot
+      if (run.kind !== 'active') return null
+      return commit(session, {
+        kind: 'recordMessage',
+        input: {
+          ...base,
+          operation: operationOf(name),
+          participation: {
+            execution: run.execution.execution,
+            operation: `agent-${name}`,
+            joint: 'message',
+            written: run.execution.revision ?? '1',
+            handover: evidence(name),
+          },
+          value: {
+            message: {
+              id: 'msg_assistant000000000000reply',
+              role: 'assistant',
+              blocks: [
+                {
+                  kind: 'text',
+                  id: 'text',
+                  text: 'an answer',
+                  visibility: { toHuman: true, toModel: true },
+                },
+              ],
+            } as unknown as Message,
+            source: evidence(name),
+            admission: evidence(name),
+            consumption: null,
+          },
+        },
+      })
+    },
+  },
+  {
+    // Tells of what was delivered before, or of a batch delivered with this very step.
     name: 'take',
     most: 2,
     act: ({ session }) => {
       const { run, handed } = session.snapshot
-      if (run.kind !== 'active' || handed.length === 0) return null
-      return observe(delivered(session, handed), of => ({
+      const untold = untoldOf(session)
+      const ordered = untold.length > 0 ? untold : handed
+      if (run.kind !== 'active' || ordered.length === 0) return null
+      const step = untold.length > 0 ? null : deliver(session, handed)
+      return observe(step === null ? session : committed(step), of => ({
         kind: 'input-taken',
         batch: {
           id: `batch-${of.run}-${of.sequence}` as never,
-          ordered: handed,
+          ordered,
           watermark: evidence('watermark'),
         },
       }))

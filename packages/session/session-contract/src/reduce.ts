@@ -19,6 +19,7 @@ import { CallConflict } from './call-state.ts'
 import type { Adoption, DurableEvidence, InputId } from './identity.ts'
 import type { RecoveryTask, RunExecution, RunTerminal, WorkSnapshot } from './values.ts'
 import { pendingAfterTerminal } from './input-leases.ts'
+import { tailAfter } from './intake.ts'
 import {
   SESSION_INTERPRETER,
   readsSessionInterpreter,
@@ -173,12 +174,11 @@ function trackSpokenTitle(draft: Draft, message: Message): void {
 
 // The inputs delivered since the last reply of the model: a reply ends the tail.
 function trackDeliveredTail(draft: Draft, entry: SessionEntry): void {
-  if (entry.kind === 'message.assistant') delete draft.deliveredTail
-  if (entry.kind === 'message.delivered') {
-    draft.deliveredTail = [...(draft.deliveredTail ?? []), entry.input]
-    if (draft.liveFrames !== undefined)
-      draft.liveFrames = draft.liveFrames.filter(item => item.input !== entry.input)
-  }
+  const tail = tailAfter(draft.deliveredTail ?? [], entry)
+  if (tail.length === 0) delete draft.deliveredTail
+  else draft.deliveredTail = tail
+  if (entry.kind === 'message.delivered' && draft.liveFrames !== undefined)
+    draft.liveFrames = draft.liveFrames.filter(item => item.input !== entry.input)
 }
 
 type RoutedInput = Exclude<Extract<SessionEntry, { kind: 'intake.routed' }>, { task: unknown }>

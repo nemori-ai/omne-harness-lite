@@ -6,7 +6,7 @@ import type { HistoryEntry } from './faces.ts'
 import { isDeferredFact, type SessionHistoryReads } from './history-values.ts'
 import type { WorkSnapshot } from './values.ts'
 import { pendingAfterTerminal } from './input-leases.ts'
-import { stillUnanswered } from './intake.ts'
+import { stillUnanswered, tailAfter } from './intake.ts'
 import {
   executionBoundary,
   historyContext,
@@ -51,7 +51,7 @@ export function validateFrontierBatch(
     requirePrepared(historyContext(snapshot, reads), { kind: 'pending', inputs: snapshot.pending })
   let pending = [...snapshot.pending]
   let unanswered = [...(snapshot.unanswered ?? [])]
-  let deliveredTail = [...(snapshot.deliveredTail ?? [])]
+  let tail = snapshot.deliveredTail ?? []
   const active = snapshot.run.kind === 'active' ? snapshot.run.run : null
   const initial = snapshot.run.kind === 'active' ? snapshot.run.initial : []
   for (const entry of entries) {
@@ -60,13 +60,10 @@ export function validateFrontierBatch(
     if (entry.kind === 'run.batch-taken') {
       pending = pending.filter(input => !entry.batch.ordered.includes(input))
       if (entry.run === active)
-        unanswered = [...unanswered, ...stillUnanswered({ deliveredTail }, entry.batch.ordered)]
+        unanswered = [...unanswered, ...stillUnanswered(tail, entry.batch.ordered)]
     }
-    if (entry.kind === 'message.delivered') deliveredTail = [...deliveredTail, entry.input]
-    if (entry.kind === 'message.assistant') {
-      unanswered = []
-      deliveredTail = []
-    }
+    tail = tailAfter(tail, entry)
+    if (entry.kind === 'message.assistant') unanswered = []
     if (entry.kind === 'intake.dropped') pending = pending.filter(input => input !== entry.input)
     if (entry.kind === 'run.terminal') {
       pending = [

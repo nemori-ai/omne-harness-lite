@@ -19,7 +19,8 @@ import {
   pendingReasonsOf,
   succeeded,
 } from '@omne-harness/session-contract/testing'
-import { decodeEntry } from '../src/entries.ts'
+import { decodeEntry, type SessionEntry } from '../src/entries.ts'
+import { validateFrontierBatch } from '../src/frontier-state.ts'
 import { deliverTaken, open, scene } from './scene.ts'
 
 type Scene = ReturnType<typeof scene>
@@ -473,13 +474,13 @@ describe('the take is told after the delivery it came with, and a reply may come
     expect((await fail(s)).pending).toEqual(['second'])
   })
 
-  it('a frozen session releases no input the failed Run had answered', async () => {
+  /** Frozen after the reply to `first`, which the log does not tell as taken yet; `second` waits. */
+  async function frozenAfterReply() {
     const s = await open()
     await s.accept('second')
     await handIn(s, 'first')
     await deliverTaken(s, 'one', ['first'])
     await reply(s, 'answer', '2')
-    await told(s, '1', ['first'])
     succeeded(
       await s.commit({
         kind: 'freeze',
@@ -491,6 +492,12 @@ describe('the take is told after the delivery it came with, and a reply may come
       }),
       'freeze',
     )
+    return s
+  }
+
+  it('a frozen session releases no input the failed Run had answered', async () => {
+    const s = await frozenAfterReply()
+    await told(s, '1', ['first'])
     await interpret(s, '2', [
       { kind: 'ended', outcome: 'failed', cause: null, disposition: evidence('failed'), end: null },
     ])
@@ -499,5 +506,25 @@ describe('the take is told after the delivery it came with, and a reply may come
       .find(entry => entry.kind === 'intake.released')
     if (released === undefined) throw new Error('missing intake.released')
     expect(decodeEntry(released)).toMatchObject({ ok: { inputs: ['second'] } })
+  })
+
+  it('a batch that tells of the take, ends the Run and releases is judged by the same rule', async () => {
+    const s = await frozenAfterReply()
+    const snapshot = await s.read()
+    if (snapshot.run.kind !== 'active') throw new Error('the Run is over')
+    const { run } = snapshot.run
+    const rows = s.port.controls.entriesOf(s.access.tenant, s.access.session)
+    const scope = { kind: 'pending', inputs: snapshot.pending } as const
+    const { index, reads } = s.history.read(snapshot, rows, scope)
+    const batch = (...inputs: InputId[]) =>
+      [
+        { kind: 'run.batch-taken', run, batch: { ordered: [id('first')] } },
+        { kind: 'run.terminal', terminal: { run, outcome: 'failed', evidence: evidence('end') } },
+        { kind: 'intake.released', inputs },
+      ] as unknown as SessionEntry[]
+    const judged = (...inputs: InputId[]) =>
+      validateFrontierBatch({ ...snapshot, historyIndex: index }, batch(...inputs), reads)
+    expect(() => judged(id('second'))).not.toThrow()
+    expect(() => judged(id('first'), id('second'))).toThrow(/final pending set/)
   })
 })

@@ -1,5 +1,6 @@
 import type { SessionEntry, SessionEntryKind } from './entries.ts'
 import type { InputId, RunId } from './identity.ts'
+import { stillUnanswered, tailAfter } from './intake.ts'
 import type { Attendance, RunTerminal } from './values.ts'
 
 /** What becomes of an input. One whose Run handed off goes on with the work: it is taken until the work ends, and ends as the work does. */
@@ -16,6 +17,7 @@ export const INPUT_FATE_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'intake.routed',
   'intake.handed-over',
   'run.started',
+  'message.delivered',
   'run.batch-taken',
   'message.assistant',
   'run.terminal',
@@ -27,12 +29,17 @@ export const INPUT_FATE_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'session.opened',
 ])
 
+export type FateEntry =
+  | Exclude<SessionEntry, { kind: 'message.delivered' }>
+  | Readonly<{ kind: 'message.delivered'; input: InputId }>
+
 /** `begun`: the Run that started with it. `lapses`: the Run whose failure settles it, where nobody is there to go on. */
 type Fold = Readonly<{
   fate: InputFate
   frozen: boolean
   begun: RunId | null
   lapses: RunId | null
+  tail: readonly InputId[]
 }>
 type Entry<K extends SessionEntryKind> = Extract<SessionEntry, { kind: K }>
 type Step<K extends SessionEntryKind> = (input: InputId, fold: Fold, entry: Entry<K>) => InputFate
@@ -64,8 +71,12 @@ const handedOver: Step<'intake.handed-over'> = (input, { fate }, entry) =>
     ? { kind: 'refused', reason: entry.result.reason }
     : fate
 
-const batchTaken: Step<'run.batch-taken'> = (input, { fate }, entry) =>
-  entry.batch.ordered.includes(input) ? { kind: 'taken', run: entry.run } : fate
+const batchTaken: Step<'run.batch-taken'> = (input, { fate, tail }, { run, batch }) => {
+  if (!batch.ordered.includes(input)) return fate
+  return stillUnanswered(tail, [input]).length > 0
+    ? { kind: 'taken', run }
+    : { kind: 'answered', run, terminal: 'active' }
+}
 
 const replied: Step<'message.assistant'> = (_input, { fate }) =>
   fate.kind === 'taken' ? { kind: 'answered', run: fate.run, terminal: 'active' } : fate
@@ -97,11 +108,11 @@ const STEPS: { readonly [K in SessionEntryKind]?: Step<K> } = {
   'session.archived': archived,
 }
 
-const accepts = (input: InputId, entry: SessionEntry): entry is Accepted =>
+const accepts = (input: InputId, entry: FateEntry): entry is Accepted =>
   entry.kind === 'intake.routed' && 'input' in entry && entry.input === input
 
 /** The Run that carries the input after this entry: the one that started with it or accepted it. */
-function carrierAfter(input: InputId, entry: SessionEntry, active: RunId | null): RunId | null {
+function carrierAfter(input: InputId, entry: FateEntry, active: RunId | null): RunId | null {
   if (entry.kind === 'run.started') return entry.initial.includes(input) ? entry.run : null
   const accepted =
     entry.kind === 'intake.handed-over' && entry.input === input && entry.result.kind === 'accepted'
@@ -122,7 +133,7 @@ function handedOn(at: Followed, { after, goesOn }: Entry<'session.opened'>): Fol
 /** Where one input is now, from the entries of its session in log order. Null: never accepted. */
 export function foldInputFate(
   asked: InputId,
-  entries: Iterable<SessionEntry>,
+  entries: Iterable<FateEntry>,
   attendance: Attendance,
 ): InputFate | null {
   let input = asked
@@ -133,7 +144,9 @@ export function foldInputFate(
   let begun: RunId | null = null
   let wentWith: RunId | null = null
   let rides = false
+  let tail: readonly InputId[] = []
   for (const entry of entries) {
+    tail = tailAfter(tail, entry)
     if (accepts(input, entry)) {
       fate = FRESH
       rides = entry.source.rides === true
@@ -149,9 +162,9 @@ export function foldInputFate(
       ({ input, fate, wentWith } = handedOn({ input, fate, wentWith }, entry))
     const ridesFree = rides && fate.kind === 'pending'
     const lapses = attendance === 'unattended' && !ridesFree ? carrier : null
-    const step = STEPS[entry.kind] as Step<SessionEntryKind> | undefined
+    const step = STEPS[entry.kind] as ((...of: readonly unknown[]) => InputFate) | undefined
     if (step !== undefined)
-      fate = step(input, { fate, frozen, begun: ridesFree ? null : begun, lapses }, entry)
+      fate = step(input, { fate, frozen, begun: ridesFree ? null : begun, lapses, tail }, entry)
   }
   return fate === FRESH && wentWith !== null ? { kind: 'taken', run: wentWith } : fate
 }

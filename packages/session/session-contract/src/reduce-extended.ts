@@ -45,7 +45,10 @@ function takeBatch(
     return 'an input taken twice in the same Run'
   draft.handed = draft.handed.filter(input => !ordered.includes(input))
   draft.taken = [...(draft.taken ?? []), ...ordered]
-  draft.unanswered = [...(draft.unanswered ?? []), ...stillUnanswered(draft, ordered)]
+  draft.unanswered = [
+    ...(draft.unanswered ?? []),
+    ...stillUnanswered(draft.deliveredTail ?? [], ordered),
+  ]
   return null
 }
 
