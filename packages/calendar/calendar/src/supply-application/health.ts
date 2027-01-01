@@ -116,6 +116,9 @@ function journalHealth(
     supply: supplyStanding(state, knownSources),
     consecutiveFailures: state?.consecutiveFailures ?? 0,
     failingSince: state && failingSinceOf(state),
+    // While a source cannot be reached either, what the calendar lacks is the schedule itself.
+    ...(state?.withheld &&
+      state.sources.every(source => source.failingSince === null) && { withheld: state.withheld }),
     lastSuccess: state?.lastSuccess ?? null,
     pendingRuns: state?.pendingRuns.length ?? 0,
     sources: state?.sources ?? [],

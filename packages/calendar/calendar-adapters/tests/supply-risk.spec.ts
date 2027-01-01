@@ -86,6 +86,13 @@ describe('the title a person reads', () => {
       '日本法定节假日：取不到官方的新安排（已连续 3 次），已有的日期照常能算',
     ])
   })
+  it('says the new schedule came and waits to be checked, not that it cannot be had, when it was withheld', () => {
+    const withheld = { supply: 'failed', withheld: true } as const
+    for (const consecutiveFailures of [1, 3])
+      expect(titles([health({ ...withheld, consecutiveFailures })])).toEqual([
+        '日本法定节假日：取到了官方的新安排，还缺对得上的核对材料，先扣下；已有的日期照常能算',
+      ])
+  })
   it('says the coverage left in days, and what goes wrong once it runs out', () => {
     expect(
       titles([

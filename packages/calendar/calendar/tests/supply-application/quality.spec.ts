@@ -160,6 +160,57 @@ describe('supply health evidence', () => {
   })
 })
 
+describe('a new schedule that came and was held back', () => {
+  const at = instantSchema.parse('2026-01-01T00:00:00.000Z')
+  const healthOf = async (withheld: true | undefined, sourceFailing = false) => {
+    const w = world()
+    if (sourceFailing) {
+      w.flags.adapterFails = true
+      await w.app().probe(context, {
+        ...intent,
+        sourceId: 'federal-register-eo-feed',
+        operationKey: 'failed-probe',
+      })
+    }
+    const { journal } = w.deps
+    const app = createCalendarSupplyApplication({
+      ...w.deps,
+      journal: {
+        ...journal,
+        async health(input) {
+          const read = await journal.health(input)
+          if (read.kind !== 'ok') return read
+          return {
+            kind: 'ok',
+            value: {
+              ...read.value,
+              consecutiveFailures: 1,
+              failingSince: at,
+              ...(withheld && { withheld }),
+            },
+          }
+        },
+      },
+    })
+    const health = await app.health(context, healthInput)
+    if (health.kind !== 'ok') throw new Error(health.error.code)
+    return health.value
+  }
+
+  it('is told apart from one that cannot be had', async () => {
+    expect(await healthOf(true)).toMatchObject({ supply: 'failed', withheld: true })
+    const unhad = await healthOf(undefined)
+    expect(unhad.supply).toBe('failed')
+    expect('withheld' in unhad).toBe(false)
+  })
+
+  it('reads as one that cannot be had while a source cannot be reached either', async () => {
+    const health = await healthOf(true, true)
+    expect(health.supply).toBe('failed')
+    expect('withheld' in health).toBe(false)
+  })
+})
+
 describe('supply material and observation boundaries', () => {
   it('replays a recorded probe without consulting a changed adapter or advancing its due date', async () => {
     const w = world()

@@ -35,7 +35,7 @@ function health(input: Extract<Read, { kind: 'health' }>, port: ReadPort): JsonV
     params,
   ).rows[0]
   const failures = port.execute(
-    "SELECT count(*), min(completed_at) FROM ca_supply_runs WHERE scope = ? AND calendar = ? AND sequence > ? AND outcome IN ('withheld','rejected','refused') LIMIT 1",
+    "SELECT count(*), min(completed_at), max(CASE WHEN outcome = 'withheld' THEN sequence END) = max(sequence) FROM ca_supply_runs WHERE scope = ? AND calendar = ? AND sequence > ? AND outcome IN ('withheld','rejected','refused') LIMIT 1",
     [...params, success?.[0] ?? 0],
   ).rows[0]
   return {
@@ -46,6 +46,7 @@ function health(input: Extract<Read, { kind: 'health' }>, port: ReadPort): JsonV
       .string()
       .nullable()
       .parse(failures?.[1] ?? null),
+    ...(Number(failures?.[2] ?? 0) === 1 ? { withheld: true } : {}),
     lastSuccess: success === undefined ? null : z.string().parse(success[1]),
   }
 }

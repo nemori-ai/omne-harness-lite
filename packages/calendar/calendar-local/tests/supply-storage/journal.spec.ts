@@ -350,3 +350,35 @@ it('says since when the supply runs fail: the first failure after the last succe
     await world.close()
   }
 })
+
+it('says the last failed run was withheld, only while it is the last one since a success', async () => {
+  const world = await openWorld()
+  const finish = async (n: number, disposition: 'withheld' | 'rejected' | 'published') => {
+    const { command, preparedAt } = run(`v${n}`)
+    const prepared = {
+      command:
+        disposition === 'published' ? command : { ...command, disposition: { kind: disposition } },
+      preparedAt,
+    }
+    expect(await world.journal.prepareRun(prepared)).toMatchObject({ kind: 'ok' })
+    expect(await world.journal.completeRun(completion(prepared, disposition))).toMatchObject({
+      kind: 'ok',
+    })
+    const health = await world.journal.health({
+      systemScopeRef: scope,
+      calendarId: command.address.calendarId,
+    })
+    if (health.kind !== 'ok') throw new Error(health.kind)
+    return health.value.withheld
+  }
+  try {
+    expect(await finish(1, 'rejected')).toBeUndefined()
+    expect(await finish(2, 'withheld')).toBe(true)
+    expect(await finish(3, 'rejected')).toBeUndefined()
+    expect(await finish(4, 'withheld')).toBe(true)
+    expect(await finish(5, 'published')).toBeUndefined()
+    expect(await finish(6, 'withheld')).toBe(true)
+  } finally {
+    await world.close()
+  }
+})
