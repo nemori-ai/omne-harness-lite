@@ -81,17 +81,23 @@ final class KeyGuard: @unchecked Sendable {
     if let tap { CFRunLoopAddSource(loop, CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes) }
     return tap
   }
-  /// Before this program goes, for what is on its way through it then would be gone with it: nothing more comes this way, and what
-  /// did goes on to the person, in the order it was pressed.
+  /// Before this program goes, for what is on its way through it then would be gone with it. Between two keys nothing is: what
+  /// waits with the system still would come before what is kept here. Whoever never pauses is not waited for long.
   func endsAll() {
-    let all = lock.withLock { () -> [CFMachPort]? in
+    guard lock.withLock({ hasStood }) else { return }
+    let end = ProcessInfo.processInfo.systemUptime + 1
+    while ProcessInfo.processInfo.systemUptime < end, !passing.sync(execute: { isQuiet }) { usleep(2_000) }
+    let all = lock.withLock {
       isOver = true
-      return hasStood ? taps.values.flatMap { $0 } + (line?.taps ?? []) : nil
+      return taps.values.flatMap { $0 } + (line?.taps ?? [])
     }
-    guard let all else { return }
     for tap in all { CGEvent.tapEnable(tap: tap, enable: false) }
     passing.sync { passes() }
     usleep(500_000)
+  }
+  private var isQuiet: Bool {
+    let at = ProcessInfo.processInfo.systemUptime
+    return kept.isEmpty && at - came > 0.02 && under.map { at - $0 > 0.6 } ?? true
   }
   /// One that was sent away comes to stand behind the other. In its old place it would hear what is pressed next while the other
   /// still has what was pressed before.
