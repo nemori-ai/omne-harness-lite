@@ -58,8 +58,8 @@ function validateRunEnd(end: RunEnd): void {
       validateNodeFailure(failure)
       return
     case 'request-rejected':
-      if (failure.diagnostic !== undefined)
-        nonempty(failure.diagnostic, 'ended.end.failure.diagnostic')
+      for (const key of ['field', 'reason', 'diagnostic'] as const)
+        nonempty(failure[key], `ended.end.failure.${key}`)
       return
     case 'model-refused':
       nonempty(failure.failure, 'ended.end.failure.failure')

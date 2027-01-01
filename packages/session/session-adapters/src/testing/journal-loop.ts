@@ -672,7 +672,9 @@ export function loopRunFailureOf(loop: LoopExecution['loop']): RunFailure | null
     case 'request-rejected':
       return {
         kind: failure.kind,
-        ...(failure.diagnostic === '' ? {} : { diagnostic: failure.diagnostic }),
+        field: failure.field,
+        reason: failure.reason,
+        diagnostic: failure.diagnostic,
       }
     case 'cannot-fit':
       return { kind: failure.kind, reason: failure.reason }

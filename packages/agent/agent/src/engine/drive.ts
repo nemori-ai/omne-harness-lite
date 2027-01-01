@@ -74,7 +74,7 @@ import {
   type PassAt,
 } from './passes.ts'
 import { ControlSteps } from './control-steps.ts'
-import { causeRecord, diagnosticOf, EndSteps, nodeFailure } from './end-steps.ts'
+import { causeRecord, diagnosticOf, EndSteps, nodeFailure, rejectedRequest } from './end-steps.ts'
 import { NamedSteps } from './named-steps.ts'
 import { MemberSteps } from './member-steps.ts'
 import { NestedSteps } from './nested-steps.ts'
@@ -931,7 +931,7 @@ export class LoopDrive<P, B extends ContentBlock> {
 
   unprepared(failure: Failure): Step | Promise<Step> {
     if (failure.kind !== 'invalid' || this.stopped !== null) return this.unless(failure)
-    return this.stop({ kind: 'request-rejected', diagnostic: diagnosticOf(failure) })
+    return this.stop(rejectedRequest(failure))
   }
 
   halt(

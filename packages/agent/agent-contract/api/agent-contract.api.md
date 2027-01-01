@@ -3791,6 +3791,8 @@ export type LoopFailure = Readonly<{
     node?: string;
 }> | Readonly<{
     kind: 'request-rejected';
+    field: string;
+    reason: string;
 }> | Readonly<{
     kind: 'extension-stop';
 }> | Readonly<{
@@ -3990,6 +3992,11 @@ export declare function identity<T>(read: (value: unknown) => Outcome<T, unknown
 } | {
     failure: string;
 };
+export declare function refusedRequest<C extends object>(value: unknown, common: C): Read<Readonly<{
+    kind: 'request-rejected';
+    field: string;
+    reason: string;
+}> & C>;
 ```
 
 ## 声明文件 `loop-record-rules.d.ts`

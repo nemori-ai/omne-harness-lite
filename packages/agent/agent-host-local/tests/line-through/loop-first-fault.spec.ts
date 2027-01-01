@@ -126,14 +126,20 @@ describe('a request Model can make nothing of (#2873 N4-14)', () => {
     await w.accept('in-1', 'say something')
     await w.until(async () => (await w.lastOutcome()) === 'failed')
     const diagnostic = 'field meter./messages/1/blocks/0: orphan-tool-call'
+    const rejected = {
+      kind: 'request-rejected',
+      field: 'meter./messages/1/blocks/0',
+      reason: 'orphan-tool-call',
+      diagnostic,
+    }
     expect(landed.filter(entry => entry.kind === 'finished')).toMatchObject([
-      { outcome: { kind: 'fail', failure: { kind: 'request-rejected', diagnostic } } },
+      { outcome: { kind: 'fail', failure: rejected } },
     ])
     expect(w.modelCalls).toHaveLength(0)
     await w.until(() => w.endedRuns().length > 0)
     const [run] = w.endedRuns()
     if (run === undefined) throw new Error('the Run did not end')
-    expect((await w.runEnd(run.run))?.failure).toEqual({ kind: 'request-rejected', diagnostic })
+    expect((await w.runEnd(run.run))?.failure).toEqual(rejected)
     const ended = w.warnings.filter(line => line.startsWith('agent run ended with a failure'))
     expect(ended).toHaveLength(1)
     expect(ended[0]).toContain(`failure=request-rejected diagnostic=${diagnostic}`)

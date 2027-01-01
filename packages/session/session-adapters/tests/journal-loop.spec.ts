@@ -481,11 +481,12 @@ describe('a loop execution that a call ended as failed', () => {
         failure: { kind: 'cannot-fit', reason: 'after-compaction' },
       },
     ])
-    expect(await endedOn('loop-rejected', { kind: 'request-rejected' })).toEqual([
+    const rejected = { kind: 'request-rejected', field: '/messages/1', reason: 'orphan-tool-call' }
+    expect(await endedOn('loop-rejected', rejected)).toEqual([
       {
         conclusion: 'fail',
         standing: NO_STANDING,
-        failure: { kind: 'request-rejected', diagnostic: 'call 2: the model call failed' },
+        failure: { ...rejected, diagnostic: 'call 2: the model call failed' },
       },
     ])
     expect(await endedOn('loop-stopped', { kind: 'extension-stop' })).toEqual([

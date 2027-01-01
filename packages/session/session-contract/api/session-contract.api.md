@@ -5527,8 +5527,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:f8aeb280a639e397a276ad05a4fd0aa18f2dc39182610eedeb8e1b45377992c4";
-export declare const SESSION_RELEASE_DIGEST = "sha256:f8aeb280a639e397a276ad05a4fd0aa18f2dc39182610eedeb8e1b45377992c4";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:0edc35b9e992ace6ce240bca7220488c9337d343f4a6d5cc6cf3d404f67b79ab";
+export declare const SESSION_RELEASE_DIGEST = "sha256:0edc35b9e992ace6ce240bca7220488c9337d343f4a6d5cc6cf3d404f67b79ab";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -7097,7 +7097,9 @@ export type RunFailure = Readonly<{
     diagnostic?: string;
 }> | Readonly<{
     kind: 'request-rejected';
-    diagnostic?: string;
+    field: string;
+    reason: string;
+    diagnostic: string;
 }> | Readonly<{
     kind: 'model-refused';
     failure: string;

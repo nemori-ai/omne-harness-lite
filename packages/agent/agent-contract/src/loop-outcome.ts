@@ -25,7 +25,7 @@ export type LoopFailure = Readonly<{ diagnostic: string; at: string; cause: Dura
         node?: string
       }>
     /** The request of a model call cannot be made of what it would say; no call was sent. */
-    | Readonly<{ kind: 'request-rejected' }>
+    | Readonly<{ kind: 'request-rejected'; field: string; reason: string }>
     | Readonly<{ kind: 'extension-stop' }>
     | Readonly<{ kind: 'guard'; limit: 'calls' | 'transitions' }>
     | LoopFailureCause

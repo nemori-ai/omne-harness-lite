@@ -49,6 +49,7 @@ import {
   identity,
   isPlain,
   oneOf,
+  refusedRequest,
   text,
   whole,
   type Plain,
@@ -221,10 +222,11 @@ function failure(value: unknown): Read<LoopFailure> {
   const named = judgeEvidence(value['cause'])
   if (!('ok' in named)) return fail('the cause of the failure is not evidence')
   const common = { diagnostic, at: at.ok, cause: named.ok }
-  if (value['kind'] === 'extension-stop' || value['kind'] === 'request-rejected') {
+  if (value['kind'] === 'extension-stop') {
     const read = fields(value, ['kind', 'diagnostic', 'at', 'cause'], 'the failure')
-    return 'ok' in read ? succeed({ kind: value['kind'], ...common }) : read
+    return 'ok' in read ? succeed({ kind: 'extension-stop', ...common }) : read
   }
+  if (value['kind'] === 'request-rejected') return refusedRequest(value, common)
   if (value['kind'] === 'guard') {
     const read = fields(value, ['kind', 'limit', 'diagnostic', 'at', 'cause'], 'the failure')
     if (!('ok' in read)) return read
