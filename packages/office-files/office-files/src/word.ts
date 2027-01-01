@@ -64,7 +64,6 @@ type Table = {
   /** Where the next cell begins: past all the columns this one spans. */
   next: number
   cells: { column: number; text: string }[]
-  /** The paragraphs so far of the cell that is read. */
   said: string[]
 }
 type Paragraph = {

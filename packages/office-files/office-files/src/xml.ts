@@ -83,7 +83,6 @@ const past = (source: string, mark: string, from: number): number => {
   return at + mark.length
 }
 
-/** Passes what is no tag, a comment or an instruction, and tells of a text that is written as it is. */
 function afterMark(source: string, start: number, reader: XmlReader): number {
   if (source[start + 1] === '?') return past(source, '?>', start)
   if (source.startsWith('<!--', start)) return past(source, '-->', start + 4)

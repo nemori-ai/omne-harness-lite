@@ -28,7 +28,6 @@ const KINDS: readonly (readonly [RegExp, OfficeKind])[] = [
 
 const lastStep = (type: string) => type.slice(type.lastIndexOf('/') + 1)
 
-/** The path a relation of a part means, from the folder of that part. */
 export function resolved(from: string, target: string): string {
   const steps = target.startsWith('/') ? [] : from.split('/').slice(0, -1)
   for (const step of target.split('/')) {

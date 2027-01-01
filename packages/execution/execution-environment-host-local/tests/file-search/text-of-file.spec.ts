@@ -82,6 +82,7 @@ describe.each(Object.entries(TREES))('a search by content, %s', (_, tree) => {
     const long = 'x'.repeat(200)
     await put(root, {
       'fits.docx': packed(long),
+      'just.docx': 'y'.repeat(100),
       'large.docx': packed(long.repeat(5)),
       'large.txt': long,
       'text.docx': long,
@@ -93,6 +94,18 @@ describe.each(Object.entries(TREES))('a search by content, %s', (_, tree) => {
     expect(reasons(found.skipped, root)).toEqual({
       tooLarge: ['large.docx', 'large.txt', 'text.docx'],
     })
+  })
+
+  it('waits for a reader that takes its time, within the time of the search', async () => {
+    const root = await directory()
+    await put(root, { 'a.docx': packed('a') })
+    const { port } = reader(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50))
+      return { kind: 'text', text: TEXT }
+    })
+    const found = await searched(tree({ textOf: port }), root, fine)
+    expect(found.hits).toHaveLength(1)
+    expect(found.end).toEqual({ kind: 'complete' })
   })
 
   it('goes on inside a text read out, at the line it stopped before', async () => {
@@ -150,6 +163,18 @@ describe.each(Object.entries(TREES))('a search by content, %s', (_, tree) => {
     expect(asked.length).toBeLessThanOrEqual(2)
     expect(aborted).toHaveLength(asked.length)
   })
+})
+
+it.each([0, 1])('cuts no character of an excerpt in two, %i before', async shift => {
+  const root = await directory()
+  await put(root, { 'a.docx': packed('a') })
+  const before = 'x'.repeat(shift) + '😀'.repeat(200)
+  const text = `第 1 段\t${before}违约金${'😀'.repeat(200)}`
+  const { port } = reader(() => ({ kind: 'text', text }))
+  const { hits } = await searched(pagedTree({ textOf: port }), root, fine)
+  const excerpt = hits[0]!.line!.excerpt
+  expect(excerpt).toContain('😀违约金😀')
+  expect(excerpt.isWellFormed()).toBe(true)
 })
 
 it('goes by the time it gave the reader, not by a clock that is a moment behind it', async () => {

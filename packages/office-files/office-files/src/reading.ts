@@ -61,7 +61,6 @@ function beginningOf(line: Line, room: number): Line | undefined {
   return { at: line.at, text: line.text.slice(0, most).replace(/[\uD800-\uDBFF]$/u, '') + CUT }
 }
 
-/** How many of these sizes, from the first, go into `room`. */
 function countWithin(sizes: readonly number[], room: number): number {
   let used = 0
   const beyond = sizes.findIndex(size => (used += size) > room)

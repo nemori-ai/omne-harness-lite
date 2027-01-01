@@ -5,7 +5,6 @@ export type Unreadable = 'encrypted' | 'damaged' | 'too-large'
 
 export type PackageLimits = Readonly<{
   entries: number
-  /** Bytes of all its parts, unpacked. */
   expandedBytes: number
 }>
 
@@ -40,14 +39,12 @@ function endOf(view: DataView): number {
 /** No name that is empty, starts at a root, or has a step that is no folder of the package. */
 const isPlainName = (name: string) => !/^$|^\/|\0|(?:^|\/)\.{1,2}(?:\/|$)/u.test(name)
 
-/** Where the bytes of an entry begin, after what the package says of it a second time. */
 function packedFrom(view: DataView, local: number, end: number): number | undefined {
   if (local + LOCAL_BYTES > end || view.getUint32(local, true) !== LOCAL) return undefined
   return local + LOCAL_BYTES + view.getUint16(local + 26, true) + view.getUint16(local + 28, true)
 }
 
 const decoder = new TextDecoder()
-/** The entry the directory tells of at `at`, and where it tells of the next. */
 function entryAt(
   bytes: Uint8Array,
   view: DataView,
