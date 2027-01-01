@@ -28,6 +28,7 @@ import {
   permissionLayerRule,
   type PermissionBasisReading,
   type PermissionBasisRequest,
+  type PermissionLetThrough,
 } from '@omne-harness/permissions'
 import type { Adoption, ToolGate } from '@omne-harness/tool-contract'
 import { categoryEnforcementKey } from '../../entry/category-gates.ts'
@@ -127,8 +128,14 @@ export type DispatcherGrant = (
   request: PermissionBasisRequest,
   check: ToolPermissionCheck['check'],
 ) => Promise<GrantRef | null>
+export type LetThroughRead = (
+  input: ToolPermissionAction,
+  request: PermissionBasisRequest,
+  check: ToolPermissionCheck['check'],
+) => Promise<PermissionLetThrough | null | 'unavailable'>
 export type ToolPermissionPorts = Readonly<{
   dispatcherGrant: DispatcherGrant
+  letThrough: LetThroughRead
   declarations(tenant: TenantId): readonly PermissionDeclaration[]
   declarationState(input: ToolPermissionAction): Promise<DeclarationState>
   source(): CurrentPermissionSource | undefined
@@ -310,7 +317,7 @@ function interpretReading(
   const revision = gateRevision(reading.evaluation)
   const verdict: Exclude<GateVerdict, { kind: 'unavailable' }> =
     kind === 'allowed'
-      ? { kind, revision, layer: layerOf(reading.evaluation) }
+      ? { kind, revision, layer: layerOf(reading.evaluation), ...throughOf(decision) }
       : kind === 'decision-required' && isSetByPerson(reading.evaluation)
         ? { kind, revision, by: 'person' }
         : { kind, revision }
@@ -333,6 +340,13 @@ function interpretReading(
     dispatcherGrant,
     ...(input.review === undefined ? {} : { review: input.review }),
   })
+}
+
+const throughOf = (decision: ReturnType<typeof interpretPermission>) => {
+  const evaluation = 'evaluation' in decision ? decision.evaluation : undefined
+  if (evaluation?.kind !== 'effective' || evaluation.selection !== 'let-through') return {}
+  const from = evaluation.revisionVector.find(({ axis }) => axis === 'let-through')
+  return from === undefined ? {} : { through: from.sourceRef }
 }
 
 type Evaluation = Extract<PermissionBasisReading, { kind: 'current' }>['evaluation']
@@ -456,6 +470,19 @@ function releaseDecision(decided: ReleaseDecision, found: Found): ToolPermission
   }
 }
 
+function openedBy(
+  read: CurrentPermissionRead,
+  through: PermissionLetThrough | null,
+): CurrentPermissionRead | null {
+  const reading = PermissionBasisReadingSchema.safeParse(read.reading)
+  if (through === null || !reading.success || reading.data.kind !== 'current') return null
+  const { evaluation } = reading.data
+  return {
+    ...read,
+    reading: { ...reading.data, evaluation: { ...evaluation, letThrough: through } },
+  }
+}
+
 const wantsAPerson = (decision: ToolPermissionDecision): boolean =>
   decision.kind === 'ask' ||
   decision.kind === 'review' ||
@@ -496,6 +523,14 @@ export function createCurrentToolPermission(ports: ToolPermissionPorts): ToolPer
         const request = parsed.data
         const own = interpretReading(captured, request, interpretation, read, inquiry)
         if (!wantsAPerson(own) || captured.gate.ceiling === 'ask') return own
+        const through = await ports.letThrough(captured, request, permission.check)
+        if (through === 'unavailable')
+          return unavailable('What the person let this agent do unasked could not be read now.')
+        const opened = openedBy(read, through)
+        if (opened !== null) {
+          const decided = interpretReading(captured, request, interpretation, opened, inquiry)
+          if (!wantsAPerson(decided)) return decided
+        }
         const grant = await ports.dispatcherGrant(captured, request, permission.check)
         return grant === null
           ? own

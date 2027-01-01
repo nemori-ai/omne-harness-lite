@@ -9,6 +9,7 @@ export type GateVerdict =
       revision: string
       /** The session layer took part in the verdict: the release then lives with the session. */
       layer: GrantLayer
+      through?: string
     }>
   | Readonly<{ kind: 'prohibited'; revision: string }>
   | Readonly<{ kind: 'decision-required'; revision: string; by?: 'person' }>
@@ -187,9 +188,10 @@ export function decideRelease(facts: ReleaseFacts): ReleaseDecision {
   if (verdict.kind === 'prohibited') return { kind: 'refuse', reason: 'prohibited', basis }
   if (facts.carrier) return { kind: 'release', by: 'carrier', basis }
   if (verdict.kind === 'allowed') {
-    const { layer } = verdict
+    const { layer, through } = verdict
     const holder = layer === 'tenant' ? holders.tenant : holders.session
-    const grant = { via: 'verdict', layer, holder, gate, revision } as const
+    const named = through === undefined ? {} : { through }
+    const grant = { via: 'verdict', layer, holder, gate, revision, ...named } as const
     return { kind: 'release', by: 'verdict', basis, grant }
   }
   if (session.kind === 'unavailable') return { kind: 'unavailable', missing: 'session' }

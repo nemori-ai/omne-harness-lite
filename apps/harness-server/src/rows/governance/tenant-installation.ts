@@ -22,6 +22,7 @@ import {
   type ToolInstallationResult,
 } from './tool-installation.ts'
 import { RELEASED_CATEGORIES } from '../../assets/released-assets.ts'
+import { mendingRead, type HeldSettingsMendInput } from './held-settings-mend.ts'
 import { reconcileToolSettings } from './tool-settings-rebase.ts'
 import { releaseProviderItems, withdrawDroppedProviders } from './release-provider-installation.ts'
 import type { ReleaseProvider } from '../../assets/model-providers.ts'
@@ -147,6 +148,17 @@ function bringingHoldings(options: InstalledTenantOptions) {
     },
   }
 }
+
+const mendingOf = (
+  { scope, tenantAssets, categories, warn }: InstalledTenantOptions,
+  releaseSettings: HeldSettingsMendInput['releaseSettings'],
+): HeldSettingsMendInput => ({
+  tenantRef: scope.tenantRef,
+  assets: () => tenantAssets(),
+  categories,
+  releaseSettings,
+  warn,
+})
 
 function holdingsOf(options: InstalledTenantOptions): TenantAssetsAccess {
   return {
@@ -296,10 +308,11 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
         }
   }
   let opening: ReturnType<typeof open> | undefined
+  const readMended = mendingRead(mendingOf(options, releaseSettings), assembly.readSettings)
   const readSettings: TenantSettingsAccess['read'] = async request => {
     await independentTargets.ensure(options.independentSettings())
     const targets = await Promise.all(request.targets.map(independentTargets.current))
-    return assembly.readSettings({ ...request, targets })
+    return readMended({ ...request, targets })
   }
   const layersOf: TenantSettingsAccess['layersOf'] = async target => {
     if (target.kind === 'independent')

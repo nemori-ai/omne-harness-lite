@@ -3,7 +3,6 @@
 import { expect, it } from 'vitest'
 import { programItemOf, type LoopExtensionDeclaration } from '@omne-harness/agent-contract'
 import type { BuiltinExtensions } from '@omne-harness/loop-extension-contract'
-import { faceOf } from '../../governance/tenant-settings-support.ts'
 import { inWorkspace, write, type Ask } from '../../self-extension/support.ts'
 import { cliOk, extensions, files, plan, planner } from '../../support/planned-model.ts'
 import { historyOf, pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
@@ -169,25 +168,13 @@ it(
       expect(closed.outcome).toBe('invalid')
       expect(JSON.stringify(closed)).toMatch(/script.*nobody opened/u)
 
-      const face = faceOf(tree)
-      const item = {
-        ...tenant.access,
-        owner: { kind: 'asset' as const, category: 'AgentDefinition', name: 'careful' },
-        item: programItemOf('script'),
-      }
-      const described = await face.describe(item)
-      if (described.kind !== 'described') throw new Error(JSON.stringify(described))
-      const written = await face.set({
-        ...item,
-        operation: 'open-script',
-        expectedRevision: described.item.revision,
-        value: { kind: 'ordinary', value: true },
-      })
-      expect(written).toMatchObject({ kind: 'written' })
+      const careful = { category: 'AgentDefinition', name: 'careful' }
+      await tenant.turn(careful, programItemOf('script'), true)
 
       const send = planner(tree)
-      const careful = await made(tree, 'careful')
-      expect(await send(careful, reads('a.txt'))).toContain('the script says no')
+      expect(await send(await made(tree, 'careful'), reads('a.txt'))).toContain(
+        'the script says no',
+      )
       expect(await send(await made(tree, 'plain'), reads('a.txt'))).not.toContain(
         'the script says no',
       )

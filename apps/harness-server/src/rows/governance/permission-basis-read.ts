@@ -52,6 +52,7 @@ export type PermissionOrigins = Readonly<{
   action: AgentActionQualification<Principal>
   running: RunningDefinitions
   adoptions: Pick<AgentAdoptions<Principal>, 'resolve'>
+  superiors: Parameters<typeof qualifyAgentPermission>[0]['superiors']
   /** Where each session keeps its own rows; absent while its provider is not assembled. */
   sessionDomains: SessionDomainLookup | undefined
 }>
@@ -95,6 +96,7 @@ const missingOrganization = (): PermissionSource => ({
 })
 
 type SessionRead = ReturnType<typeof readSessionPermissionForCapture>
+type Above = Awaited<ReturnType<PermissionOrigins['superiors']>>
 type PassKey = (...parts: unknown[]) => string | undefined
 
 async function qualified(
@@ -104,11 +106,12 @@ async function qualified(
   shared: Readonly<{
     passKey: PassKey
     sessionOnce: ReturnType<typeof passMemory<Awaited<SessionRead>>>
+    aboveOnce: ReturnType<typeof passMemory<Above>>
   }>,
 ) {
   const origins = options.origins()
   if (origins === undefined) return unavailable('harness.permission-origin')
-  const { passKey, sessionOnce } = shared
+  const { passKey, sessionOnce, aboveOnce } = shared
   const given = {
     action: context,
     permission: request,
@@ -134,6 +137,7 @@ async function qualified(
     qualifier: origins.action,
     running: origins.running,
     adoptions: origins.adoptions,
+    superiors: access => aboveOnce(passKey('above'), () => origins.superiors(access)),
   })
 }
 
@@ -154,13 +158,18 @@ async function unmoved(
   return after !== undefined && after.kind === 'current' && sameObservation(after, observed)
 }
 
+const passMemories = () => ({
+  gateOnce: passMemory<
+    Readonly<{ basis: PermissionBasis; organization: PermissionSource }> | undefined
+  >(),
+  sessionOnce: passMemory<Awaited<SessionRead>>(),
+  aboveOnce: passMemory<Above>(),
+})
+
 export function createPermissionBasisRead(options: PermissionBasisReadOptions) {
   const map = createPermissionReadMapping(options)
   const standingOnce = passMemory<Awaited<ReturnType<typeof member>>>()
-  const gateOnce = passMemory<
-    Readonly<{ basis: PermissionBasis; organization: PermissionSource }> | undefined
-  >()
-  const sessionOnce = passMemory<Awaited<SessionRead>>()
+  const { gateOnce, sessionOnce, aboveOnce } = passMemories()
 
   const matchesScope = (principal: Principal) => {
     const tenant = tenantCodec.encode(principal.tenant)
@@ -253,7 +262,11 @@ export function createPermissionBasisRead(options: PermissionBasisReadOptions) {
     const mapped = await map(context)
     if (mapped === undefined) return without(unavailable('harness.permission-target'))
     const request = mapped.permission
-    const qualification = await qualified(options, context, request, { passKey, sessionOnce })
+    const qualification = await qualified(options, context, request, {
+      passKey,
+      sessionOnce,
+      aboveOnce,
+    })
     if (qualification.kind !== 'qualified') return without(qualification, request)
     const { origin } = qualification
     // The layers of one gate do not depend on the action; one pass reads them once.

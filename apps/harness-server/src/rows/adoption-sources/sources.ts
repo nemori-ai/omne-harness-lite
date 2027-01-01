@@ -61,6 +61,7 @@ import { TOOL_CATEGORY } from '../agent-adoptions/entry.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
 import { namedChecksIn, refusalOf } from '../agent-adoptions/named-checks.ts'
 import { inWorkspace } from '../tenant-assets/layers.ts'
+import { noteMadeFrom } from '../tenant-assets/lineage.ts'
 import { adoptForStartedRun, adoptWorkspace, type RunSourcesPorts } from './run-sources.ts'
 
 const OWNER = '@omne-harness/harness-server'
@@ -518,6 +519,7 @@ async function runAdoption<P>(
   access: SessionAccess<P>,
   { work, run, point }: RunAdoptionInput,
 ): Promise<Outcome<RunAdoption, SessionFailure>> {
+  noteMadeFrom(ctx, work.session, work.relation)
   const start = await forkedStart(runSources, access.tenant, work)
   if (start === 'continues') return succeed({ kind: 'adopt', candidate: work.definition.adopted })
   const found = await namedEntry(ctx, runSources, mappings, access, work, point ?? run)

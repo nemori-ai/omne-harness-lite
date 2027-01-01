@@ -11,7 +11,7 @@ import {
 const bytes = (text: string): number => new TextEncoder().encode(text).length
 /** The line of usage the extensions tool puts first. */
 const USAGE =
-  'Usage: OmneExtensions {"command": "publish", "params": {id, category, name, dir?, data?, brings?=source|code|data}}'
+  'Usage: OmneExtensions {"command": "publish", "params": {id, category, name, dir?, data?, brings?=leave|source|code|data}}'
 const HEAD = 'done OmneExtensions help publish'
 
 /** The lines of the first answer of help on a category, as the extensions tool puts them together. */

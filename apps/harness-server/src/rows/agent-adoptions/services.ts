@@ -7,6 +7,7 @@ import {
   type AgentAdoptions,
   type AgentDefinition,
   type AgentDefinitionListing,
+  type EnabledExtension,
   type LoopStanding,
 } from '@omne-harness/agent-contract'
 import { AgentAdoptionsService } from '@omne-harness/agent-cordis-contract/cordis'
@@ -30,7 +31,8 @@ import {
   type UnusableDefinition,
 } from './definition-catalog.ts'
 import { entriesOf } from './held-names.ts'
-import { namedChecksIn, refusalOf } from './named-checks.ts'
+import { namedChecksIn, refusalOf, standsOverOthers } from './named-checks.ts'
+import { superiorsOf } from '../tenant-assets/lineage.ts'
 import type { OfficialDefinitions } from './official-definitions.ts'
 
 export { DEFINITION_CATEGORY }
@@ -181,6 +183,7 @@ export class DefinitionMappingsImpl extends DefinitionMappingsService {
 type Resolved = Awaited<ReturnType<AgentAdoptions<unknown>['resolve']>>
 
 const OWNER = '@omne-harness/harness-server'
+const ABOVE_UNREAD = 'the sessions above this one cannot be read'
 
 export class AgentAdoptionsImpl extends AgentAdoptionsService<unknown> {
   private readonly reading: DefinitionReading
@@ -192,13 +195,28 @@ export class AgentAdoptionsImpl extends AgentAdoptionsService<unknown> {
   override readonly named: AgentAdoptionsService<unknown>['named'] = async input => {
     const resolved = await this.resolve(input)
     if ('failure' in resolved) return resolved
-    const { name, references } = resolved.ok.definition
-    const carried = inWorkspace(input.adoption.revision)
-    const checks = await namedChecksIn(this.ctx)(input, { name, references, carried })
-    if (checks.kind === 'read') return succeed(checks.members)
-    return checks.kind === 'refused'
-      ? fail({ kind: 'invalid', field: 'extensions', reason: refusalOf(checks) })
-      : fail({ kind: 'unavailable', owner: OWNER, diagnostic: checks.diagnostic })
+    const own = {
+      definition: resolved.ok.definition,
+      carried: inWorkspace(input.adoption.revision),
+    }
+    const above = await superiorsOf(this.ctx, input)
+    if (above === undefined)
+      return fail({ kind: 'unavailable', owner: OWNER, diagnostic: ABOVE_UNREAD })
+    const members: EnabledExtension[] = []
+    for (const { definition, carried } of [...above.toReversed(), own]) {
+      const { name, references } = definition
+      const checks = await namedChecksIn(this.ctx)(input, { name, references, carried })
+      if (checks.kind === 'refused')
+        return fail({ kind: 'invalid', field: 'extensions', reason: refusalOf(checks) })
+      if (checks.kind === 'unavailable')
+        return fail({ kind: 'unavailable', owner: OWNER, diagnostic: checks.diagnostic })
+      members.push(
+        ...(definition === own.definition
+          ? checks.members
+          : checks.members.filter(standsOverOthers)),
+      )
+    }
+    return succeed(members)
   }
 
   readonly resolve: AgentAdoptions<unknown>['resolve'] = async (input): Promise<Resolved> => {

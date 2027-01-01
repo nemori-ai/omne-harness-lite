@@ -177,6 +177,7 @@ it('reads the basis of a real Agent action without a commit, and reads none once
         },
         adoptions: agent,
         sessionDomains,
+        superiors: async () => [],
       }),
       accepting: () => true,
     })

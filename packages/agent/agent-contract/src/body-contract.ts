@@ -49,7 +49,7 @@ export const agentDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     '  - { category: tool, name: Files, resident: true }',
     '---',
     'You review code. Read the file you are given and report the problems you find, the worst first.',
-    'name is also the name of its directory. summary is read by the agent that chooses whom to hand work to.',
+    'name is its directory too. summary is read by the agent that chooses whom to hand work to.',
     'references lists the capabilities it uses, each {category, name, resident?, optional?}. A reference with resident: true is in every request a session made with it sends: a tool (of the release, or published here under category tool) and an mcp endpoint are declared as tools, and the name and description of a skill go into the system prompt. A session goes without a resident skill or mcp endpoint that is not there; a resident tool that is not there keeps it from starting, unless the reference says optional: true.',
     'Other fields: attributes (a list of names: model, first_token_wait_limit, post_first_token_stall_limit), permissionBounds and letThrough.',
     'A reference of category loop-extension is a check that runs for this agent; without it the agent does not start.',

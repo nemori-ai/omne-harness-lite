@@ -72,6 +72,10 @@ export async function readNamedChecks(
   return { kind: 'read', members, left }
 }
 
+/** What those above keep standing over work they sent out: a check that can stop an action before it is done. */
+export const standsOverOthers = ({ declaration }: EnabledExtension): boolean =>
+  declaration.position === 'before_action' && declaration.power === 'veto'
+
 export const refusalOf = ({ extension, reason }: Left): string =>
   `it names the check ${extension}, and that cannot be used: ${reason}`
 
