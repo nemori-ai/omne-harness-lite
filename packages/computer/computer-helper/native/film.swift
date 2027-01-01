@@ -270,14 +270,21 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
       encoder, imageBuffer: picture, presentationTimeStamp: CMTime(value: CMTimeValue(number), timescale: 60), duration: .invalid,
       frameProperties: key ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil, infoFlagsOut: nil
     ) { [self] status, _, sample in
-      guard status == noErr, let sample, let coded = AnnexB(sample) else { return queue.async { self.dropped(number, key) } }
+      guard status == noErr, let sample, let coded = AnnexB(sample) else {
+        return queue.async {
+          if [kVTCouldNotFindVideoEncoderErr, kVTVideoEncoderNotAvailableNowErr].contains(status) { self.goesWithout() }
+          self.dropped(number, key)
+        }
+      }
       send(
         [
           "event": "picture", "window": id, "number": number, "codec": coded.codec as Any? ?? NSNull(), "width": width, "height": height,
           "past": past as Any? ?? NSNull(),
         ], coded.bytes)
     }
-    if status != noErr { dropped(number, key) }
+    if status != noErr { return dropped(number, key) }
+    // Asked for none, this one keeps several back, and there are never so many on their way.
+    if !isFast { VTCompressionSessionCompleteFrames(encoder, untilPresentationTimeStamp: CMTime(value: CMTimeValue(number), timescale: 60)) }
   }
   /// This picture reaches nobody, and one waited for in vain would stop the rest.
   private func dropped(_ number: Int, _ key: Bool) {
@@ -287,6 +294,14 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
   }
 
   private var encoding = (0, 0)
+  /// Only what the graphics processor encodes comes this fast, and some machines have none of that, such as one that is a guest
+  /// on another before macOS 15. It is told with the first picture, not when the encoder is made.
+  private var isFast = true
+  private func goesWithout() {
+    guard isFast, !over else { return }
+    (isFast, made, flying) = (false, 0, [])
+    prepare(encoding.0, encoding.1)
+  }
   /// The first picture takes an encoder far longer than any after it: it has one nobody sees while the stream starts.
   private func warms() {
     prepare(size.width, size.height)
@@ -301,7 +316,7 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
   private func prepare(_ width: Int, _ height: Int) {
     if let encoder { VTCompressionSessionInvalidate(encoder) }
     (encoder, encoding, wantsKey) = (nil, (width, height), true)
-    let lowLatency = [kVTVideoEncoderSpecification_EnableLowLatencyRateControl: true] as CFDictionary
+    let lowLatency = isFast ? [kVTVideoEncoderSpecification_EnableLowLatencyRateControl: true] as CFDictionary : nil
     VTCompressionSessionCreate(
       allocator: nil, width: Int32(width), height: Int32(height), codecType: kCMVideoCodecType_H264, encoderSpecification: lowLatency,
       imageBufferAttributes: nil, compressedDataAllocator: nil, outputCallback: nil, refcon: nil, compressionSessionOut: &encoder)
