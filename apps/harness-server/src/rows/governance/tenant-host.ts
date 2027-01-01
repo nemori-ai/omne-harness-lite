@@ -194,6 +194,10 @@ export class TenantGovernanceHost {
     return held !== undefined && 'close' in held ? held.close() : undefined
   }
 
+  waitNoMore(): void {
+    this.waits.close()
+  }
+
   /** True once the host was told to close: an opening in hand should take up nothing more. */
   get halted(): boolean {
     return this.closing
@@ -316,7 +320,7 @@ export class TenantGovernanceHost {
 
   async close(deadlineMonotonicMs: number): Promise<StopResult> {
     this.closing = true
-    this.waits.close()
+    this.waitNoMore()
     this.stopping ??= this.drain(deadlineMonotonicMs)
       .catch((): StopResult => ({ kind: 'failed', detail: 'governance runtime shutdown failed' }))
       .finally(() => {

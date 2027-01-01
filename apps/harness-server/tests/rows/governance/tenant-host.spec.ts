@@ -597,6 +597,16 @@ describe('a tenant that another process holds and has not opened yet', () => {
     expect(await asked).toBeUndefined()
   })
 
+  it('is waited for no longer from the moment the server is to stop, before this row is its turn', async () => {
+    const { host, opens } = hostOver([notYet()], { holderWaitMs: 60_000 })
+    const asked = host.runtime(TENANT)
+    await turns()
+    host.waitNoMore()
+    expect(await asked).toBeUndefined()
+    expect(await host.runtime(TENANT)).toBeUndefined()
+    expect(opens).toHaveBeenCalledTimes(1)
+  })
+
   it('holds up nobody who only looks: the beat over the tenants and the queue that opens them go on to the next', async () => {
     const { host } = hostOver([notYet(), reader()], { holderWaitMs: 60_000 })
     expect(await host.runtimeAtOnce(TENANT)).toBeUndefined()

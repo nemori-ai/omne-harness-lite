@@ -42,6 +42,7 @@ import { officialToolsKey } from '@omne-harness/plugin-official/cordis'
 import { defineRow } from '../../row.ts'
 import { classify } from '../authorization/principals.ts'
 import { monotonicClock } from '../../shutdown.ts'
+import { onStopping } from '../../entry/stopping.ts'
 import { governanceInstallationPrincipalsKey } from '../../entry/governance-installation-principals.ts'
 import { governanceDirectoryPrincipalsKey } from '../../entry/governance-directory-principals.ts'
 import { wholeReleaseOf, type ToolRelease } from '../../entry/tool-release.ts'
@@ -392,6 +393,7 @@ export const governanceRow = defineRow({
         })
       },
     })
+    onStopping(ctx, () => host.waitNoMore())
     new StandingDestination(ctx, host)
     new GovernanceUnits(ctx, host)
     followGovernanceView(ctx, host)
