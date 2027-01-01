@@ -75,8 +75,7 @@ export const request: LlmModelRequest = {
 export function proof(record: string, owner = 'host'): DurableEvidence {
   return { owner, record, revision: '1', digest: '1'.repeat(64) }
 }
-export function fixture() {
-  const scope = identity()
+export function fixture(scope: TenantId = identity()) {
   const principal = Object.freeze({ subject: 'trusted' })
   const principals = new WeakSet([principal])
   const denied = new Set<string>()

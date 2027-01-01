@@ -3,6 +3,7 @@ import { expect } from 'vitest'
 import { createModelRuntime, type SendResources } from '@omne-harness/model'
 import { createTestModelDependencies, type MemorySendSource } from '@omne-harness/model/testing'
 import { createScriptedTransport } from '@omne-harness/model-contract/testing'
+import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   type CredentialPort,
@@ -26,10 +27,11 @@ export async function sendFixture(
     registered?: boolean
     facts?: Parameters<typeof createScriptedTransport>[0]['facts']
     wire?: WireRecord
+    scope?: TenantId
     configureSource?(source: MemorySendSource<Principal>): void
   } = {},
 ) {
-  const f = fixture()
+  const f = fixture(options.scope)
   const originalRequest = structuredClone(f.admit.request)
   const request = options.tenant
     ? {
