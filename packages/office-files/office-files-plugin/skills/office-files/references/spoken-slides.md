@@ -16,6 +16,7 @@ What they should do or think afterwards fits in one sentence. Say it on the firs
 | Does the eye land on the one place that matters, without "look at the lower left"? | A picture nobody can find the point of |
 | What could go and nobody would miss it? | Ornaments that take the eye |
 | What will somebody in the room doubt first, and which page answers it? | A point that falls at the first question |
+| If the figure the answer rests on came out at its worst, would the answer still hold? And what does the money buy? | A case that only stands on the average |
 | Where did the detail go that was cut? | Figures that are lost: put them in the notes, or in a second file to send |
 | Which figure did you work out yourself? Is what it rests on beside it, large enough to read? | An estimate taken for a count. This stays on the page, and so does what nobody knows yet |
 
