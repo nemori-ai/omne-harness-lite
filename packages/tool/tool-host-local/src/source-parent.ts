@@ -5,7 +5,13 @@ import {
   type CallRecord,
   type ToolSourceGuard,
 } from '@omne-harness/tool'
-import type { Access, FixedToolRequest, Reply, ToolCallId } from '@omne-harness/tool-contract'
+import type {
+  Access,
+  ConsumerRef,
+  FixedToolRequest,
+  Reply,
+  ToolCallId,
+} from '@omne-harness/tool-contract'
 import {
   fixedRequestReference,
   type ProgramParent,
@@ -19,6 +25,17 @@ export type ParentRole<P> = Readonly<{
   isParent(request: FixedToolRequest): boolean
 }>
 
+/** Whose action a call is: the consumer of the call itself, or of the call that forwarded it while that one waits. */
+export type CallOwner =
+  | Readonly<{ kind: 'waits'; consumer: ConsumerRef }>
+  | Readonly<{ kind: 'ended' }>
+export type OwnerOf<P> = (
+  call: Access<P> & Readonly<{ call: ToolCallId; request: FixedToolRequest }>,
+) => Reply<CallOwner>
+/** What a program hears once the call that forwarded it waits no more: nobody is left who can allow what it does. */
+export const OWNER_ENDED =
+  'the Tools call that started this program has answered already, and what its program does can be allowed only while that call waits; a program that runs long or in the background must be called directly'
+
 const same = (a: unknown, b: unknown) => canonicalDigest(a) === canonicalDigest(b)
 const unavailable = () =>
   fail({
@@ -31,6 +48,8 @@ const denied = () => fail({ kind: 'denied' as const, action: 'admit' })
 export function createParentChecks<P>(
   input: Pick<LocalInvocationSourceInput<P>, 'store' | 'authority'>,
   directGuard: ToolSourceGuard<P>,
+  ownerOf: OwnerOf<P> = async ({ request }) =>
+    succeed({ kind: 'waits', consumer: request.consumer }),
 ) {
   const readParent = async (access: Access<P> & { call: ToolCallId }): Reply<CallRecord> => {
     if (!isTenantShape(access.tenant)) return denied()
@@ -75,7 +94,14 @@ export function createParentChecks<P>(
     })
     if (source.kind === 'forged' || source.kind === 'denied') return denied()
     if (source.kind !== 'trusted') return unavailable()
-    const qualified = await input.authority.qualify({ ...parent, consumer: row.request.consumer })
+    const owner = await ownerOf({ ...parent, request: row.request })
+    if ('failure' in owner) return owner
+    if (owner.ok.kind === 'ended') {
+      const { adoption } = row.request.availability.definition
+      return fail({ kind: 'unsupported' as const, adoption, reason: OWNER_ENDED })
+    }
+    const { consumer } = owner.ok
+    const qualified = await input.authority.qualify({ ...parent, consumer })
     if (qualified.kind === 'denied') return denied()
     return qualified.kind === 'allowed' ? succeed(row) : unavailable()
   }

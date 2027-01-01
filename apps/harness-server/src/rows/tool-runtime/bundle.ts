@@ -1,5 +1,4 @@
 import { defaultResultPolicy } from '@omne-harness/tool-contract/provider'
-import { PROGRAM_PARENTS } from '../../entry/tool-program-requests.ts'
 import { TOOL_READ_ARGUMENTS } from '../../entry/tool-read-budget.ts'
 import { releaseCatalogViewOf } from '../tool-bindings/catalog-view.ts'
 import { toolPlacesOf } from './tool-places.ts'
@@ -20,7 +19,11 @@ import {
 import { admitMaintainer } from '../../entry/execution-authorities.ts'
 import { sourcedEntriesOf, sourceListsName } from '../../entry/tool-entry-sources.ts'
 import { releaseCurrentDefinitions, releaseOf } from '../../entry/tool-release.ts'
-import { isReleaseToolRequest, isReleaseToolsRequest } from '../../entry/tool-forward-requests.ts'
+import {
+  PROGRAM_PARENTS,
+  isReleaseToolRequest,
+  isReleaseToolsRequest,
+} from '../../entry/tool-forward-requests.ts'
 import {
   admittedTargetResidency,
   currentTargetResidency,

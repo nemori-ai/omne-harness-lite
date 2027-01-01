@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { readJsonText } from '@omne-harness/json-text'
 import { canonicalDigest } from '@omne-harness/tool'
 import { createLocalInvocationSource } from '@omne-harness/tool-host-local'
 import {
@@ -7,6 +8,7 @@ import {
   sourceDomain,
 } from '../src/invocation-forwarding.ts'
 import { decodeToolOperationId, encodeToolInvocationRef } from '@omne-harness/tool-contract'
+import { localArgumentLimits } from '../src/ledger-guards.ts'
 import { READ_A, forwardingFixture, ok } from './forwarding-values.ts'
 
 describe('trusted forwarding association', () => {
@@ -303,45 +305,79 @@ it('a slot whose parent records were deleted answers unavailable, not denied, wh
   expect(f.sighted()).toBe(false)
 })
 
-describe('a target that says why it is called', () => {
-  const RUN = { ...READ_A, command: 'run' }
-  const readyWith = (line: string | undefined) =>
-    JSON.stringify({ command: 'run', intent: line, params: { path: 'a.txt' } })
-  const forwarding = async (call: Readonly<Record<string, unknown>>, line: string | undefined) => {
-    const f = await forwardingFixture({ call, background: { effective: readyWith(line) } })
-    const input = { ...f.parent, intent: { ...f.intent, command: 'run' }, target: f.target }
+describe('a target whose command may go to the background', () => {
+  type Made = Readonly<{ line?: string; mode?: 'foreground' | 'background'; limits?: object }>
+  const A = { path: 'a.txt' }
+  const json = (value: unknown) => {
+    const read = readJsonText(JSON.stringify(value), localArgumentLimits)
+    if (read.kind !== 'ok') throw new Error(read.kind)
+    return read.value
+  }
+  /** What the parent asks for, beside what is made ready for it: by default the very same call. */
+  const forwarding = async (
+    asked: Readonly<{ line?: string; name?: string; command?: string; arguments?: object }>,
+    made: Made = {},
+    ready: object = A,
+  ) => {
+    const { line, name = 'read_file', command = 'run', arguments: given = A } = asked
+    const effective = JSON.stringify({ command: 'run', intent: made.line ?? line, params: ready })
+    const params = { name, command, arguments: given }
+    const f = await forwardingFixture({
+      call: { intent: line, params },
+      background: { effective },
+    })
+    const { mode = 'foreground' } = made
+    const target = { ...f.target, mode, limits: { ...f.target.limits, ...made.limits } }
+    const input = { ...f.parent, intent: { name, command, arguments: json(given) }, target }
     return { ...f, resolve: () => f.source.forwarding.resolve(input) }
   }
+  const SAID = { line: 'read it' }
+  const ANOTHER = {
+    kind: 'rejected',
+    failure: { kind: 'denied', action: 'forward-other-target' },
+  }
 
-  it.each([
-    ['beside the name', { params: { ...RUN, intent: 'read it' } }],
-    ['as the line of the Tools call', { intent: 'read it', params: RUN }],
+  it.each<[string, object, Made]>([
+    ['in front, as its parent waits', A, {}],
     [
-      'in both places, where the one beside the name counts',
-      { intent: 'use a tool', params: { ...RUN, intent: 'read it' } },
+      'in the background, as its arguments ask',
+      { ...A, run_in_background: true },
+      { mode: 'background' },
     ],
-  ])('is bound with the line given %s, and found again by every later check', async (_, call) => {
-    const f = await forwarding(call, 'read it')
-    const bound = await f.resolve()
-    expect(bound).toMatchObject({ kind: 'bound', recovered: false })
-    if (bound.kind !== 'bound') throw new Error('expected bound')
-    expect(bound.request.arguments.effective).toBe(readyWith('read it'))
-    expect(await f.resolve()).toMatchObject({ kind: 'bound', call: bound.call, recovered: true })
-    const access = { tenant: f.parent.tenant, call: bound.call, request: bound.request }
-    expect(
-      await f.source.guard.verify({ ...access, principal: 'alice', operation: bound.admission }),
-    ).toEqual({ kind: 'trusted' })
-    expect(await f.source.recoverBinding({ ...access, admission: bound.admission })).toEqual({
-      ok: { principal: 'alice' },
-    })
-    expect(
-      ok(await f.source.forwarding.lookup({ ...f.parent, reference: f.reference })),
-    ).toMatchObject({ kind: 'bound', binding: { call: bound.call } })
-  })
+    [
+      'in front, as one kept from before its arguments were asked',
+      { ...A, run_in_background: true },
+      {},
+    ],
+    [
+      'for as long as its own tool is set to',
+      A,
+      { limits: { foregroundMs: 5, backgroundAfterMs: 2 } },
+    ],
+  ])(
+    'is bound with the line of the Tools call and found again by every later check, when it waits %s',
+    async (_, given, made) => {
+      const f = await forwarding({ ...SAID, arguments: given }, made, given)
+      const bound = await f.resolve()
+      expect(bound).toMatchObject({ kind: 'bound', recovered: false })
+      if (bound.kind !== 'bound') throw new Error('expected bound')
+      expect(JSON.parse(bound.request.arguments.effective)).toMatchObject({ intent: 'read it' })
+      expect(await f.resolve()).toMatchObject({ kind: 'bound', call: bound.call, recovered: true })
+      const access = { tenant: f.parent.tenant, call: bound.call, request: bound.request }
+      expect(
+        await f.source.guard.verify({ ...access, principal: 'alice', operation: bound.admission }),
+      ).toEqual({ kind: 'trusted' })
+      expect(await f.source.recoverBinding({ ...access, admission: bound.admission })).toEqual({
+        ok: { principal: 'alice' },
+      })
+      expect(
+        ok(await f.source.forwarding.lookup({ ...f.parent, reference: f.reference })),
+      ).toMatchObject({ kind: 'bound', binding: { call: bound.call } })
+    },
+  )
 
   it('is refused for its arguments when it was made ready without the line, never as not allowed', async () => {
-    const f = await forwarding({ params: RUN }, undefined)
-    expect(await f.resolve()).toEqual({
+    expect(await (await forwarding({})).resolve()).toEqual({
       kind: 'rejected',
       failure: {
         kind: 'invalid',
@@ -351,22 +387,23 @@ describe('a target that says why it is called', () => {
     })
   })
 
-  it('is refused as another call when it carries a line the parent did not give', async () => {
-    for (const call of [{ params: RUN }, { params: { ...RUN, intent: 'read it' } }]) {
-      const f = await forwarding(call, 'something else')
-      expect(await f.resolve()).toEqual({
-        kind: 'rejected',
-        failure: { kind: 'denied', action: 'forward-other-target' },
-      })
-    }
+  it.each<[string, Parameters<typeof forwarding>]>([
+    ['another tool', [{ ...SAID, name: 'write_file' }]],
+    ['another command', [{ ...SAID, command: 'walk' }]],
+    ['other arguments', [{ ...SAID, arguments: { path: 'b.txt' } }]],
+    ['a line, where the parent gives none', [{}, SAID]],
+    ['another line', [SAID, { line: 'something else' }]],
+    ['a wait behind that nobody asked for', [SAID, { mode: 'background' }]],
+  ])('is refused as another call when it was made ready for %s', async (_, call) => {
+    expect(await (await forwarding(...call)).resolve()).toEqual(ANOTHER)
   })
+})
 
-  it('carries no line for a command that stays in front, whatever the parent says', async () => {
-    const f = await forwardingFixture({ call: { intent: 'use a tool', params: READ_A } })
-    const input = { ...f.parent, intent: f.intent, target: f.target }
-    expect((await f.source.forwarding.resolve(input)).kind).toBe('bound')
-    expect(await f.source.forwarding.resolve(input)).toMatchObject({ recovered: true })
-  })
+it('a target carries no line when its command stays in front, whatever the parent says', async () => {
+  const f = await forwardingFixture({ call: { intent: 'use a tool', params: READ_A } })
+  const input = { ...f.parent, intent: f.intent, target: f.target }
+  expect((await f.source.forwarding.resolve(input)).kind).toBe('bound')
+  expect(await f.source.forwarding.resolve(input)).toMatchObject({ recovered: true })
 })
 
 it('a parent that names no target is refused for its arguments, never as not allowed', async () => {

@@ -1,6 +1,7 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
+  acceptedRelation,
   CALL_RECORD_KEY,
   canonicalDigest,
   hostKey,
@@ -57,7 +58,7 @@ import { argumentLimitsOf } from './ledger-guards.ts'
 import { leavingOf, type AskerEnd, type Place } from './late-outcome-judgments.ts'
 import { endOf, isOriginal, leftRecord, sealRecord, tellOutcome } from './late-outcomes.ts'
 import { isReceivedCopyKey, receivedCopyKey, sourceDomain, sourceKey } from './source-identities.ts'
-import { createParentChecks } from './source-parent.ts'
+import { createParentChecks, type OwnerOf } from './source-parent.ts'
 
 export { isReceivedCopyKey, receivedCopyKey, sourceDomain, sourceKey }
 
@@ -206,20 +207,17 @@ export function forwardIntentOfCall(call: CallParts): ToolForwardIntent | null {
   const read = readIntent(call)
   return 'ok' in read ? read.ok : null
 }
-const ownLineOf = ({ definition, arguments: given }: CallParts): string | null => {
+export function statedIntentOf({
+  definition,
+  arguments: given,
+}: Pick<CallParts, 'definition' | 'arguments'>): string | null {
   if (definition.kind === 'function') return null
   const call = decodeCommandCallText(definition, given.effective)
   return 'ok' in call ? call.ok.intent : null
 }
-/** Why a `Tools` execute call makes the call it names: the line it gives beside the name, or else its own. */
-export function forwardReasonOfCall(call: CallParts): string | null {
-  const args = parsedArguments(call)
-  const given = 'ok' in args ? fieldOf(args.ok, 'intent') : undefined
-  return given?.kind === 'string' ? given.value : ownLineOf(call)
-}
 function lineFor(parent: FixedToolRequest, { definition, command }: CallParts): string | null {
   return definition.kind === 'commands' && needsIntent(definition, command)
-    ? forwardReasonOfCall(partsOf(parent))
+    ? statedIntentOf(partsOf(parent))
     : null
 }
 const PINNED = ['scope', 'requesterScope', 'context', 'workspace', 'resources'] as const
@@ -228,11 +226,26 @@ export const pinnedOf = (request: ToolCallFields): readonly unknown[] => [
   ...PINNED.map(key => request[key]),
   request.directory ?? null,
 ]
-const inheritedOf = (request: ToolCallFields) => [
+const ceilingsOf = (request: ToolCallFields) => [
   ...pinnedOf(request),
-  request.limits,
-  request.mode,
+  request.limits.concurrency,
+  request.limits.scopeBudget,
 ]
+function waitsWithin(
+  parent: ToolCallFields,
+  target: TargetCall,
+  given: ToolForwardIntent['arguments'],
+): boolean {
+  const flag = fieldOf(given, 'run_in_background')
+  const isAsked =
+    target.mode === parent.mode ||
+    (flag?.kind === 'boolean' && flag.value) ||
+    acceptedRelation({ ...target, mode: 'foreground' }) === target.mode
+  const isBounded = (['foregroundMs', 'backgroundAfterMs'] as const).every(
+    limit => parent.limits[limit] === null || target.limits[limit] === parent.limits[limit],
+  )
+  return isAsked && isBounded
+}
 
 function targetFault(
   parent: FixedToolRequest,
@@ -250,9 +263,10 @@ function targetFault(
   if ('failure' in given) return given.failure
   const isAsAsked =
     same(normalizeJson(given.ok), normalizeJson(intent.arguments)) &&
-    ownLineOf(called) === lineFor(parent, called) &&
+    statedIntentOf(called) === lineFor(parent, called) &&
     target.batchDecision === null &&
-    same(inheritedOf(parent), inheritedOf(target))
+    same(ceilingsOf(parent), ceilingsOf(target)) &&
+    waitsWithin(parent, target, given.ok)
   return isAsAsked ? null : OTHER_TARGET
 }
 
@@ -509,6 +523,35 @@ function standingAlone<P>(
   }
 }
 
+function forwardedOwnerOf<P>(
+  input: LocalInvocationSourceInput<P>,
+  storedOf: (access: Access<P>, consumer: ConsumerRef) => ReturnType<typeof readIssued>,
+  verifyStored: (access: Access<P>, stored: StoredForward) => Reply<CallRecord>,
+): OwnerOf<P> {
+  return async access => {
+    const { consumer } = access.request
+    if (consumer.owner !== TOOL_FORWARDING_OWNER) return succeed({ kind: 'waits', consumer })
+    const found = await storedOf(access, consumer)
+    if ('failure' in found) return found
+    const { stored } = found.ok
+    if (
+      stored === null ||
+      stored.call !== access.call ||
+      !sameRequest(stored.request, access.request)
+    )
+      return denied()
+    const carrier = await verifyStored(access, stored)
+    if ('ok' in carrier)
+      return succeed(
+        carrier.ok.state.phase === 'settled'
+          ? { kind: 'ended' }
+          : { kind: 'waits', consumer: carrier.ok.request.consumer },
+      )
+    const isAlone = carrier.failure.kind !== 'denied' && (await standsAlone(input, access, stored))
+    return isAlone ? succeed({ kind: 'ended' }) : carrier
+  }
+}
+
 function forwardingOf<P>(
   input: LocalInvocationSourceInput<P>,
   directGuard: ToolSourceGuard<P>,
@@ -754,6 +797,7 @@ export function createInvocationForwarding<P>(...args: Parameters<typeof forward
 > &
   Readonly<{
     standing: (access: Access<P>, stored: StoredForward) => Promise<boolean>
+    ownerOf: OwnerOf<P>
     releaseReceivedCopies: LocalInvocationSource<P>['releaseReceivedCopies']
   }> {
   const forwards = forwardingOf(...args)
@@ -769,6 +813,7 @@ export function createInvocationForwarding<P>(...args: Parameters<typeof forward
   return {
     ...forwards,
     standing: (access, stored) => standsAlone(args[0], access, stored),
+    ownerOf: forwardedOwnerOf(args[0], forwards.storedOf, forwards.verifyStored),
     recoverBinding: standingAlone(args[0], forwards.recoverBinding, forwards.storedOf),
     source: {
       ...forwards.source,

@@ -17,6 +17,7 @@ it('root entry exports the local start coordinator, the host clock, the registry
     'GUEST_TOOL_GATE',
     'GUEST_TOOL_GATES',
     'GUEST_TOOL_PROGRAM_CALLS',
+    'OWNER_ENDED',
     'SOURCE_ENTRY_SETTINGS',
     'START_COORDINATOR_OWNER',
     'START_GUARDS_DOMAIN_KEY',
@@ -52,7 +53,6 @@ it('root entry exports the local start coordinator, the host clock, the registry
     'createLocalToolResultDelivery',
     'createRetainedTerminalLedger',
     'forwardIntentOfCall',
-    'forwardReasonOfCall',
     'guestEntrySource',
     'guestToolExecutor',
     'invocationSourceIdentities',
@@ -61,6 +61,7 @@ it('root entry exports the local start coordinator, the host clock, the registry
     'positionDigestOf',
     'retentionHostDomain',
     'startCoordinatorAdoption',
+    'statedIntentOf',
     'tenantHostDomain',
     'toolProductHolder',
   ])
