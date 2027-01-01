@@ -47,7 +47,7 @@ function world({
     },
     async madeFrom() {
       asked.push('from')
-      return from
+      return from === 'unread' ? undefined : from
     },
     principal: async (_tenant: unknown, session: string) => `${session} principal`,
   } as unknown as LetThroughPorts
@@ -97,6 +97,10 @@ describe('what a person opened on the agent that acts', () => {
 })
 
 describe('work that was sent out', () => {
+  it('is unavailable where it cannot be told whether it was', async () => {
+    expect(await world({ from: 'unread' }).read()).toBe('unavailable')
+  })
+
   it.each([
     ['the sender is let do it by what is set', allowed('verdict'), true],
     ['the sender is let do it for its session', allowed('session'), true],

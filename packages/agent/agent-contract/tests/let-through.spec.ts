@@ -69,7 +69,7 @@ describe('what a definition asks to do unasked', () => {
     ['none', []],
     ['one with a target and one without', [push, open]],
     ['one gate with two targets, and without any', [push, { ...push, target: 'ls' }, open]],
-    ['a target at its bound', [{ ...push, target: '字'.repeat(341) }]],
+    ['a target at its bound', [{ ...push, target: `${'字'.repeat(341)}a` }]],
     ['the limit', many(LET_THROUGH_LIMIT)],
   ])('is taken whole and frozen: %s', async (_name, letThrough) => {
     expect(agentBodyContract().judge(bodyOf({ letThrough }))).toEqual({ ok: true })
