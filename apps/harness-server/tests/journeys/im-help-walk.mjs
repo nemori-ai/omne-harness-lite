@@ -151,9 +151,9 @@ export async function house(run) {
     await sleep(3_000)
     if (turn % 5 !== 4) continue
     const stands = d.omne(['asset', 'list', 'plugin']).stdout
-    if (/installed|source/u.test(stands) && stands.includes('chat')) break
+    if (stands.includes(' customized ')) break
   }
-  await sleep(20_000)
+  await sleep(30_000)
   await both('house-written')
   await nav.click()
   await expect(isThere).toBeVisible({ timeout: 120_000 })
@@ -168,7 +168,9 @@ export async function house(run) {
     .first()
     .click()
   await shot('house-plugins')
-  await page.getByText(/chat/iu).first().click()
+  const made = JSON.parse(d.omne(['asset', 'list', 'plugin', '--json']).stdout).body.items
+  const { name } = made.find(({ origin }) => origin === 'customized')
+  await page.getByText(name, { exact: true }).first().click()
   await shot('house-plugin')
   await fills(/令牌|密钥/u, chat.token)
   await shot('house-token')

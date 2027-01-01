@@ -108,14 +108,11 @@ function createJobReads({ store }: Pick<Deps, 'store'>, briefOf: BriefOf) {
   return { covered, doneBy }
 }
 
-/** What is made for colleagues, each in a conversation of its own that the person attends. */
-export function createJobs(
-  { store, talks, clock, limits }: Pick<Deps, 'store' | 'talks' | 'clock' | 'limits'>,
+/** What a step makes of a job, with what those who answer are told of it. What can no more be told there is dropped with it: the person sees the conversation that made it. Null: it cannot be read now. */
+function createSteps(
+  { store, clock, limits }: Pick<Deps, 'store' | 'clock' | 'limits'>,
   register: Register,
-  briefOf: BriefOf,
 ) {
-  const { covered, doneBy } = createJobReads({ store }, briefOf)
-  /** What a step makes of a job, with what those who answer are told of it. What can no more be told there is dropped with it: the person sees the conversation that made it. Null: it cannot be read now. */
   async function stepped(
     tenant: string,
     job: Job,
@@ -156,7 +153,17 @@ export function createJobs(
     }
     return null
   }
+  return steps
+}
 
+/** What is made for colleagues, each in a conversation of its own that the person attends. */
+export function createJobs(
+  { store, talks, clock, limits }: Pick<Deps, 'store' | 'talks' | 'clock' | 'limits'>,
+  register: Register,
+  briefOf: BriefOf,
+) {
+  const { covered, doneBy } = createJobReads({ store }, briefOf)
+  const steps = createSteps({ store, clock, limits }, register)
   async function opens(tenant: string, job: Job): Promise<Job | null> {
     const read = await store.exchange(tenant, job.exchange)
     if (read.kind !== 'read' || read.value === null) return job
