@@ -39,11 +39,13 @@ import {
   AGENT_CARDS_OWNER,
   cardEvidence,
   cardRefOf,
+  handOverOf,
   replyOf,
   roundCards,
   roundKey,
   roundOperation,
   roundWait,
+  type HandOver,
 } from './cards.ts'
 
 const ADOPTION = `${AGENT_CARDS_OWNER}/1`
@@ -62,6 +64,16 @@ export type AgentCardsInput = Readonly<{
 
 type At = Extract<TenantHitl, { kind: 'ready' }>['tenant']
 type Round = Readonly<{ passage: PassageId; round: CardRoundId }>
+type Registration = Readonly<{
+  at: At
+  principal: ActingForTenantPrincipal
+  key: string
+  operation: AgentOperationId
+  prepare: Extract<IndependentCommand, { kind: 'prepare' }>
+  register: RegisterRequest
+}>
+/** One hand-over of a round: it has an end, or it was ruled out for good and the next one may go. */
+type HandedOver = Outcome<readonly CardRef[], Failure> | 'ruled-out'
 
 const unavailable = (diagnostic: string): Outcome<never, Failure> =>
   fail({ kind: 'unavailable', owner: AGENT_CARDS_OWNER, diagnostic })
@@ -118,19 +130,7 @@ export function createAgentDecisionCards(input: AgentCardsInput): DecisionCards<
     execution: AgentExecutionId,
     at: Round,
     requests: readonly CardRequest[],
-  ): Promise<
-    Outcome<
-      Readonly<{
-        at: At
-        principal: ActingForTenantPrincipal
-        key: string
-        operation: AgentOperationId
-        prepare: Extract<IndependentCommand, { kind: 'prepare' }>
-        register: RegisterRequest
-      }>,
-      Failure
-    >
-  > => {
+  ): Promise<Outcome<(handOver: HandOver) => Outcome<Registration, Failure>, Failure>> => {
     const cards = roundCards(at.passage, requests)
     if ('failure' in cards) return invalid('requests', cards.failure)
     const located = await sessionRun(access, execution)
@@ -140,62 +140,64 @@ export function createAgentDecisionCards(input: AgentCardsInput): DecisionCards<
     const audience = input.audience()
     if (audience === undefined) return unavailable('no audience of HITL cards is installed')
     const key = roundKey(execution, at.passage, at.round)
-    const operation = decodeAgentOperationId(roundOperation(key, 'register'))
-    if ('failure' in operation) return invalid('round', 'the round names no operation')
-    const actorRef = standingPrincipalRef(seated.ok.principal)
-    const operationOf = (step: 'prepare' | 'register') =>
-      OperationRefSchema.safeParse({
-        tenantRef: seated.ok.tenantText,
-        actorRef,
-        operationId: roundOperation(key, step),
+    return succeed(handOver => {
+      const operation = decodeAgentOperationId(roundOperation(key, 'register', handOver))
+      if ('failure' in operation) return invalid('round', 'the round names no operation')
+      const actorRef = standingPrincipalRef(seated.ok.principal)
+      const operationOf = (step: 'prepare' | 'register') =>
+        OperationRefSchema.safeParse({
+          tenantRef: seated.ok.tenantText,
+          actorRef,
+          operationId: roundOperation(key, step, handOver),
+        })
+      const origin = OriginSchema.safeParse({
+        kind: cards.ok.kind,
+        originRef: at.passage,
+        wait: roundWait(key, HITL_DESTINATION, handOver),
+        positionRef: at.round,
+        adoptionRef: ADOPTION,
+        sessionRef: located.ok.session,
+        runRef: located.ok.run,
       })
-    const origin = OriginSchema.safeParse({
-      kind: cards.ok.kind,
-      originRef: at.passage,
-      wait: roundWait(key, HITL_DESTINATION),
-      positionRef: at.round,
-      adoptionRef: ADOPTION,
-      sessionRef: located.ok.session,
-      runRef: located.ok.run,
-    })
-    if (!origin.success) return invalid('round', 'the round does not form a HITL origin')
-    let given: ReturnType<HitlAudience>
-    try {
-      given = audience({ tenant: access.tenant, origin: origin.data })
-    } catch {
-      return unavailable('the audience of HITL cards threw')
-    }
-    const registerOperation = operationOf('register')
-    const prepareOperation = operationOf('prepare')
-    const register = RegisterRequestSchema.safeParse({
-      protocol: 'hitl/1',
-      operation: registerOperation.data,
-      preparationRef: roundOperation(key, 'prepare'),
-      origin: origin.data,
-      questions: cards.ok.questions,
-      displayContext: DISPLAY_CONTEXT,
-    })
-    if (!registerOperation.success || !prepareOperation.success || !register.success)
-      return invalid('requests', 'the round does not fit a HITL registration')
-    const prepare = IndependentCommandSchema.safeParse({
-      kind: 'prepare',
-      operation: prepareOperation.data,
-      preparation: {
-        registration: register.data,
-        readers: [...new Set([actorRef, ...given.readers])],
-        responders: given.responders,
-        compatibleImplementations: [ADOPTION],
-      },
-    })
-    if (!prepare.success || prepare.data.kind !== 'prepare')
-      return invalid('audience', 'the audience does not form a HITL preparation')
-    return succeed({
-      at: seated.ok.at,
-      principal: seated.ok.principal,
-      key,
-      operation: operation.ok,
-      prepare: prepare.data,
-      register: register.data,
+      if (!origin.success) return invalid('round', 'the round does not form a HITL origin')
+      let given: ReturnType<HitlAudience>
+      try {
+        given = audience({ tenant: access.tenant, origin: origin.data })
+      } catch {
+        return unavailable('the audience of HITL cards threw')
+      }
+      const registerOperation = operationOf('register')
+      const prepareOperation = operationOf('prepare')
+      const register = RegisterRequestSchema.safeParse({
+        protocol: 'hitl/1',
+        operation: registerOperation.data,
+        preparationRef: roundOperation(key, 'prepare', handOver),
+        origin: origin.data,
+        questions: cards.ok.questions,
+        displayContext: DISPLAY_CONTEXT,
+      })
+      if (!registerOperation.success || !prepareOperation.success || !register.success)
+        return invalid('requests', 'the round does not fit a HITL registration')
+      const prepare = IndependentCommandSchema.safeParse({
+        kind: 'prepare',
+        operation: prepareOperation.data,
+        preparation: {
+          registration: register.data,
+          readers: [...new Set([actorRef, ...given.readers])],
+          responders: given.responders,
+          compatibleImplementations: [ADOPTION],
+        },
+      })
+      if (!prepare.success || prepare.data.kind !== 'prepare')
+        return invalid('audience', 'the audience does not form a HITL preparation')
+      return succeed({
+        at: seated.ok.at,
+        principal: seated.ok.principal,
+        key,
+        operation: operation.ok,
+        prepare: prepare.data,
+        register: register.data,
+      })
     })
   }
 
@@ -258,10 +260,15 @@ export function createAgentDecisionCards(input: AgentCardsInput): DecisionCards<
       : unavailable(`the HITL delivery acknowledgement answered ${acknowledged.kind}`)
   }
 
-  const present: DecisionCards<unknown>['present'] = async request => {
-    const built = await registration(request, request.advance.execution, request, request.requests)
-    if ('failure' in built) return built
-    const { at, principal, operation, prepare, register } = built.ok
+  const recall = ({ at, principal, register }: Registration) => {
+    const binding = hitlCommandBinding('registerRequest', register)
+    return at.application.getOperation(principal, { protocol: 'hitl/1', ...binding })
+  }
+
+  const handOut = async (
+    { at, principal, operation, prepare, register }: Registration,
+    isRuledOut: () => Promise<boolean>,
+  ): Promise<HandedOver> => {
     const host = input.host()
     if (host === null) return unavailable('the HITL host is not installed')
     const prepared = await host.prepare(at, prepare)
@@ -270,55 +277,85 @@ export function createAgentDecisionCards(input: AgentCardsInput): DecisionCards<
         break
       case 'unknown':
         return fail({ kind: 'commit-unknown', operation })
+      // A hand-over ruled out before an upgrade may have been prepared in other words.
       case 'rolled_back':
-        return fail({ kind: 'conflict', operation })
+      case 'identity_conflict':
+        return (await isRuledOut()) ? 'ruled-out' : fail({ kind: 'conflict', operation })
       default:
         return unavailable(`the HITL preparation answered ${prepared.kind}`)
     }
     const registered = await at.application.registerRequest(principal, register)
     switch (registered.kind) {
       case 'registered':
-        return succeed(registered.cards.map(cardEvidence))
+        return succeed(registered.cards)
       case 'unknown':
         return fail({ kind: 'commit-unknown', operation })
       case 'unavailable':
         return unavailable(`the HITL registration is unavailable: ${registered.reason}`)
       case 'conflict':
-        return fail({ kind: 'conflict', operation })
+        return registered.reason === 'operation-sealed'
+          ? 'ruled-out'
+          : fail({ kind: 'conflict', operation })
       default:
         return invalid('requests', `the HITL registration answered ${registered.kind}`)
     }
   }
 
+  const present: DecisionCards<unknown>['present'] = async request => {
+    const built = await registration(request, request.advance.execution, request, request.requests)
+    if ('failure' in built) return built
+    for (let handOver: HandOver = 1; ; handOver += 1) {
+      const made = built.ok(handOver)
+      if ('failure' in made) return made
+      const given = await handOut(
+        made.ok,
+        async () => (await recall(made.ok)).kind === 'not-committed',
+      )
+      if (given === 'ruled-out') continue
+      return 'failure' in given
+        ? given
+        : succeed(given.ok.map(card => cardEvidence(card, handOver)))
+    }
+  }
+
+  // HITL holds no word of a registration that never came, which alone does not say that it never will. So it is
+  // ruled out first: then the round can be handed over again, or dropped, and no second card of it appears.
   const lookup: DecisionCards<unknown>['lookup'] = async request => {
     const built = await registration(request, request.execution, request, request.requests)
     if ('failure' in built) return built
-    const { at, principal, key, register } = built.ok
-    const binding = hitlCommandBinding('registerRequest', register)
-    const found = await at.application.getOperation(principal, {
-      protocol: 'hitl/1',
-      operationRef: binding.operationRef,
-      inputDigest: binding.inputDigest,
-    })
-    switch (found.kind) {
-      case 'committed':
-        if (found.method !== 'registerRequest') return succeed({ kind: 'unknown' })
-        return found.result.kind === 'registered'
-          ? succeed({ kind: 'presented', cards: found.result.cards.map(cardEvidence) })
-          : succeed({
-              kind: 'not-presented',
-              exclusion: evidenceOf(`hitl-refused/${key}`, found.commitReceipt),
-            })
-      case 'not-committed':
-        return succeed({
-          kind: 'not-presented',
-          exclusion: evidenceOf(`hitl-sealed/${key}`, found.sealReceipt),
-        })
-      case 'unknown':
-      case 'conflict':
-        return succeed({ kind: 'unknown' })
-      default:
-        return unavailable(`the HITL operation read answered ${found.kind}`)
+    for (let handOver: HandOver = 1; ; handOver += 1) {
+      const made = built.ok(handOver)
+      if ('failure' in made) return made
+      const { at, key, register } = made.ok
+      const held = await recall(made.ok)
+      if (held.kind === 'not-committed') continue
+      const found =
+        held.kind === 'unknown'
+          ? await at.seal(hitlCommandBinding('registerRequest', register))
+          : held
+      switch (found.kind) {
+        case 'committed':
+          if (found.method !== 'registerRequest') return succeed({ kind: 'unknown' })
+          return found.result.kind === 'registered'
+            ? succeed({
+                kind: 'presented',
+                cards: found.result.cards.map(card => cardEvidence(card, handOver)),
+              })
+            : succeed({
+                kind: 'not-presented',
+                exclusion: evidenceOf(`hitl-refused/${key}`, found.commitReceipt),
+              })
+        case 'not-committed':
+          return succeed({
+            kind: 'not-presented',
+            exclusion: evidenceOf(`hitl-sealed/${key}`, found.sealReceipt),
+          })
+        case 'unknown':
+        case 'conflict':
+          return succeed({ kind: 'unknown' })
+        default:
+          return unavailable(`the HITL operation read answered ${found.kind}`)
+      }
     }
   }
 
@@ -350,8 +387,10 @@ export function createAgentDecisionCards(input: AgentCardsInput): DecisionCards<
       if (ref === null) return invalid('cards', 'not a card of this provider')
       refs.push(ref)
     }
-    const first = refs[0]
-    if (first === undefined) return invalid('cards', 'the round names no card')
+    const [first] = refs
+    const [shown] = request.cards
+    if (first === undefined || shown === undefined)
+      return invalid('cards', 'the round names no card')
     const seated = await seat(request.tenant)
     if ('failure' in seated) return seated
     const { at, principal } = seated.ok
@@ -363,7 +402,7 @@ export function createAgentDecisionCards(input: AgentCardsInput): DecisionCards<
         actorRef: standingPrincipalRef(principal),
         operationId: roundOperation(key, `invalidate/${digestOf([request.operation])}`),
       },
-      waitRef: roundWait(key, HITL_DESTINATION),
+      waitRef: roundWait(key, HITL_DESTINATION, handOverOf(shown)),
       terminalEvidenceRef: `agent-terminal/${digestOf([JSON.stringify(request.reason)])}`,
       reason: 'origin-terminal',
     })

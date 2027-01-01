@@ -30,12 +30,21 @@ export function roundKey(
   return digestOf([execution, passage, round])
 }
 
-export function roundWait(key: string, destination: string) {
-  return { owner: 'agent', waitId: `round/${key}`, incarnation: '1', destination } as const
+/**
+ * Which time a round is handed to HITL, from 1. A hand-over ruled out for good leaves its wait and its
+ * operations behind; the next one has its own, so a round has the cards of one hand-over at most.
+ */
+export type HandOver = number
+
+export function roundWait(key: string, destination: string, handOver: HandOver) {
+  const incarnation = String(handOver)
+  return { owner: 'agent', waitId: `round/${key}`, incarnation, destination } as const
 }
 
-export function roundOperation(key: string, step: string): string {
-  return `agent-cards/${key}/${step}`
+export function roundOperation(key: string, step: string, handOver: HandOver = 1): string {
+  return handOver === 1
+    ? `agent-cards/${key}/${step}`
+    : `agent-cards/${key}/${step}/${String(handOver)}`
 }
 
 type Question =
@@ -118,15 +127,18 @@ function releaseOf(
 
 const CARD_RECORD = 'hitl-card/'
 
-export function cardEvidence(card: CardRef): DurableEvidence {
+/** Its revision is the hand-over that made the card, so the wait of a card is known without a read. */
+export function cardEvidence(card: CardRef, handOver: HandOver): DurableEvidence {
   const { tenantRef, requestId } = card.request
   return {
     owner: AGENT_CARDS_OWNER,
     record: `${CARD_RECORD}${requestId}/${card.cardId}`,
-    revision: '1',
+    revision: String(handOver),
     digest: `sha256:${digestOf([tenantRef, requestId, card.cardId])}`,
   }
 }
+
+export const handOverOf = (card: DurableEvidence): HandOver => Number(card.revision)
 
 export function cardRefOf(evidence: DurableEvidence, tenantRef: string): CardRef | null {
   if (evidence.owner !== AGENT_CARDS_OWNER || !evidence.record.startsWith(CARD_RECORD)) return null
@@ -137,7 +149,7 @@ export function cardRefOf(evidence: DurableEvidence, tenantRef: string): CardRef
     request: { tenantRef, requestId: path.slice(0, cut) },
     cardId: path.slice(cut + 1),
   } as CardRef
-  return cardEvidence(card).digest === evidence.digest ? card : null
+  return cardEvidence(card, handOverOf(evidence)).digest === evidence.digest ? card : null
 }
 
 // A release card hands the gate it was made for back with the answer, as the admission wrote it.

@@ -3,6 +3,7 @@ import type { CardRef, FormSecrets, Origin } from '@omne-harness/human-intervent
 import type { CardChangeListener, CardChanges } from '@omne-harness/human-intervention-access'
 import {
   createFormSecrets,
+  createHitlSqlOperations,
   createHitlStandingDestination,
   createIndependentHitlApplication,
   independentControlCommands,
@@ -138,9 +139,13 @@ export type ToolHitlHostInput = Readonly<{
   ) => void
 }>
 
+type HitlOperations = ReturnType<typeof createHitlSqlOperations>
+
 type Tenant = Readonly<{
   domain: DomainRef
   application: HitlApplication
+  /** Rules an operation out for good unless it already holds. It checks no one: ask `getOperation` as the operation's own actor first. */
+  seal: HitlOperations['seal']
   forms: HitlForms
   destination: StandingDestinationResolver
 }>
@@ -345,6 +350,7 @@ export function createToolHitlHost(input: ToolHitlHostInput): ToolHitlHost {
       domain: found.domain,
       application: withFormSweep(told, forms),
       forms,
+      seal: createHitlSqlOperations(terminal).seal,
       destination: createHitlStandingDestination({ ...terminal, destination: HITL_DESTINATION }),
     }
     tenants.set(text, made)
