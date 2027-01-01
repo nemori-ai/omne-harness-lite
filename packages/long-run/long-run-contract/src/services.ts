@@ -15,7 +15,8 @@ export type LongRunRefusal =
 export type LongRunOutcome<T> =
   | Readonly<{ kind: 'done'; value: T; recalled: boolean }>
   | Readonly<{ kind: 'refused'; reason: LongRunRefusal }>
-  | Readonly<{ kind: 'basis-unavailable' | 'unknown' }>
+  | Readonly<{ kind: 'basis-unavailable'; said?: string; lasting?: boolean }>
+  | Readonly<{ kind: 'unknown' }>
 export type LongRunRead<T> =
   | Readonly<{ kind: 'read'; value: T }>
   | Readonly<{ kind: 'unavailable' }>

@@ -14,7 +14,7 @@ import {
   type LongRunRead,
   type Quotes,
 } from '@omne-harness/long-run-contract'
-import { done, refused, UNAVAILABLE, UNKNOWN } from './answers.ts'
+import { done, notWritten, refused, UNAVAILABLE, UNKNOWN, type NoBasis } from './answers.ts'
 import type { Deps } from './deps.ts'
 import { createOwed } from './owed.ts'
 import type { LongRunAction } from './ports.ts'
@@ -58,9 +58,7 @@ export function createBooks(deps: Deps) {
     before: Book | null,
     after: Book,
     operation: Readonly<{ id: string; answer: Answered }> | null = null,
-  ): Promise<
-    Book | 'stale' | Readonly<{ recalled: Answered }> | typeof UNAVAILABLE | typeof UNKNOWN
-  > {
+  ): Promise<Book | 'stale' | Readonly<{ recalled: Answered }> | NoBasis | typeof UNKNOWN> {
     const expected = before?.head.version ?? 0
     const { head } = after
     const owes = head.stuck || head.stops.length > 0
@@ -74,7 +72,7 @@ export function createBooks(deps: Deps) {
       operation,
     })
     if (written.kind === 'unknown') return UNKNOWN
-    if (written.kind !== 'committed') return UNAVAILABLE
+    if (written.kind === 'rolled-back') return notWritten(written)
     if (written.value.kind === 'stale') return 'stale'
     if (written.value.kind === 'recalled') return { recalled: written.value.answer }
     try {
