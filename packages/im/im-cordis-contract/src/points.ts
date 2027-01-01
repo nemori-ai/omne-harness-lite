@@ -93,7 +93,7 @@ export const imProvidersContract: Contract = Object.freeze({
         }),
         check: Object.freeze({
           shape: call,
-          says: 'says who the assistant is there, or which key or permission is missing',
+          says: 'answers { kind: "ready", self: { id, name } }, who the assistant is there, or { kind: "fault", faults: [{ kind: "key-missing" | "key-refused" | "permission-missing" | "unreachable", what }] }',
         }),
         connect: Object.freeze({
           shape: call,
@@ -103,25 +103,25 @@ export const imProvidersContract: Contract = Object.freeze({
         pull: Object.freeze({
           shape: call,
           optional: true,
-          says: 'gives what was said since input.cursor, oldest first, and the next cursor; asked every ten seconds at most. What a tenant brings has this and no connect',
+          says: 'only of a plugin of a tenant, in place of connect; asked every ten seconds or so. pull({ cursor }) answers { heard, cursor }: what was said since that cursor, oldest first, and the next cursor, always a string, the same one where nothing was said. cursor null is the first time: give nothing and the cursor of now. It throws when it cannot tell, and is asked again from the same cursor. One of heard is { id, kind?: "said" | "edited" | "withdrawn", of?, place: { id, name, kind: "group" | "private" }, topic?, quotes?, from: { id, name, kind: "colleague" | "bot" | "outsider" | "unknown" }, addressed: "yes" | "no" | "unsaid", text, files?, at: ISO-8601 with its zone }. For said, id is of the message itself, the one its chat names it by in a thread, never the number of the event: the answer goes into the thread of that id, and told twice it is known by it. No other message of the whole chat has it: where each group counts for itself, put the group in front. For edited and withdrawn, id is of that event, and of is the message. Somebody who cannot be told to be of the company is unknown. One that cannot be read is left out, and stands among the last failures of the plugin',
         }),
         send: Object.freeze({
           shape: call,
-          says: 'sends one message once: sent, refused, too-soon with afterMs, or unknown; never tries again by itself',
+          says: 'send({ id, to: { place, person, topic }, text }) sends once and never tries again: { kind: "sent", id, place, topic }, topic being the thread it stands in, or its own id where it is the first of one; { kind: "refused", reason, gone? }; { kind: "too-soon", afterMs }; or { kind: "unknown", reason }. place null means the private talk with person. Whatever leaves it open whether the message arrived, such as a broken connection or a time that ran out, is unknown and never refused',
         }),
         find: Object.freeze({
           shape: call,
           optional: true,
-          says: 'looks for a message that may have gone: found, not-there, or cannot',
+          says: 'find({ id, to, text, since, byText }) looks for a message that may have gone: by id where about.carriesId, by its text where byText: { kind: "found", id, place, topic }, { kind: "not-there" } or { kind: "cannot" }. It throws when it cannot tell now',
         }),
         history: Object.freeze({
           shape: call,
           optional: true,
-          says: 'reads back what was said; left out where about.history is false',
+          says: 'history({ place, topic, before, limit }) is there exactly where about.history is true: { kind: "read", messages: [{ id, from, text, at }], more }, oldest first; more is what to give as before for what stands earlier, or null',
         }),
         people: Object.freeze({
           shape: call,
-          says: 'finds people and groups by a name, lists who is in a group, or says whom an id means',
+          says: 'people({ find }) with find { name }, { group } or { id } answers { kind: "read", people: [{ id, name, title, outside }], groups: [{ id, name, outside }] }; an id that means nobody gives none',
         }),
       }),
     } as const),

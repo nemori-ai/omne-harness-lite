@@ -115,35 +115,44 @@ export function createJobs(
   briefOf: BriefOf,
 ) {
   const { covered, doneBy } = createJobReads({ store }, briefOf)
-  /** Writes what a step makes of a job, with what those who answer are told of it. What can no more be told there is dropped with it: the person sees the conversation that made it. */
+  /** What a step makes of a job, with what those who answer are told of it. What can no more be told there is dropped with it: the person sees the conversation that made it. Null: it cannot be read now. */
+  async function stepped(
+    tenant: string,
+    job: Job,
+    event: JobEvent,
+  ): Promise<(WriteCommand & Readonly<{ job: Job }>) | null> {
+    const { next, word, again } = jobStep(job, event)
+    const after = (looks: number) => later(clock.now(), looks * limits.jobMs)
+    const written = { ...job, ...next, due: again ? after(1) : null }
+    if (word === null) return { job: written }
+    const read = await store.exchange(tenant, job.exchange)
+    if (read.kind !== 'read') return null
+    const exchange = read.value
+    // While the person has the talk nobody can be told: it is looked at again once they may have handed it back.
+    if (exchange?.state === 'taken') return { job: { ...job, due: after(LOOKS_LEFT_OUT) } }
+    if (exchange?.state !== 'talking') return { job: written }
+    const unmade = {
+      id: `job/${job.id}/unmade`,
+      kind: 'unmade',
+      text: job.wanted,
+      files: [],
+    } as const
+    return { ...wordIn(exchange, unmade, clock.now()), job: written }
+  }
+
   async function steps(tenant: string, id: string, event: JobEvent): Promise<Job | null> {
     for (let attempt = 0; attempt < register.attempts; attempt += 1) {
       const read = await store.job(tenant, id)
       if (read.kind !== 'read' || read.value === null) return null
-      const job = read.value
-      const { next, word, again } = jobStep(job, event)
-      const due = again ? later(clock.now(), limits.jobMs) : null
-      const written = { ...job, ...next, due }
-      const exchange = word === null ? null : await store.exchange(tenant, job.exchange)
-      if (exchange !== null && exchange.kind !== 'read') return job
-      const now = exchange?.value ?? null
-      // While the person has the talk nobody can be told: it is looked at again once they may have handed it back.
-      if (now?.state === 'taken') {
-        await register.write(tenant, {
-          job: { ...job, due: later(clock.now(), LOOKS_LEFT_OUT * limits.jobMs) },
-        })
-        return job
+      const command = await stepped(tenant, read.value, event)
+      if (command === null) return read.value
+      const answer = await register.write(tenant, command)
+      if (answer === 'written') return command.job
+      if (answer === 'repeated') {
+        await register.write(tenant, { job: command.job })
+        return command.job
       }
-      const unmade = {
-        id: `job/${id}/unmade`,
-        kind: 'unmade',
-        text: job.wanted,
-        files: [],
-      } as const
-      const told = now?.state === 'talking' ? wordIn(now, unmade, clock.now()) : null
-      const answer = await register.write(tenant, { ...told, job: written })
-      if (answer === 'repeated') await register.write(tenant, { job: written })
-      if (answer !== 'stale') return answer === 'written' || answer === 'repeated' ? written : job
+      if (answer !== 'stale') return read.value
     }
     return null
   }

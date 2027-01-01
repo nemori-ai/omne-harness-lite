@@ -13,6 +13,7 @@ import { onReleaseTree, toolCallsThenText } from '../../support/release-tree.ts'
 const OFFICIAL_SKILLS = [
   'browser-use',
   'computer-use',
+  'connect-im',
   'connect-service',
   'connect-source',
   'deep-research',
@@ -109,6 +110,7 @@ describe('assets/v1 asset operations on the release tree', () => {
           ['LoopDefinition', 'directory'],
           ['WorkflowDefinition', 'directory'],
           ['converter', 'data'],
+          ['im-account', 'data'],
           ['loop-extension', 'directory'],
           ['mcp', 'data'],
           ['model-provider', 'none'],
@@ -373,7 +375,7 @@ describe('assets/v1 asset operations on the release tree', () => {
         const listed = await omne('asset', 'list', 'skill')
         expect(listed.status).toBe(0)
         expect(listed.stdout).toMatch(
-          /^NAME +ENABLED +ORIGIN +VERSION +TITLE\nbrowser-use +yes +official +\S+ +browser-use\ncomputer-use +yes +official +\S+ +computer-use\nconnect-service +yes +official +\S+ +connect-service\nconnect-source +yes +official +\S+ +connect-source\ndeep-research +yes +official +\S+ +deep-research\ndrb +yes +official +\S+ +drb\nextending-the-app +yes +official +\S+ +extending-the-app\nresearch-check +yes +official +\S+ +research-check\nresearch-coverage +yes +official +\S+ +research-coverage\nresearch-design +yes +official +\S+ +research-design\nresearch-evidence +yes +official +\S+ +research-evidence\nresearch-judgment +yes +official +\S+ +research-judgment\nresearch-question +yes +official +\S+ +research-question\nresearch-report +yes +official +\S+ +research-report\nresearch-sources +yes +official +\S+ +research-sources\nskill-authoring +yes +official +\S+ +skill-authoring\nskin-authoring +yes +official +\S+ +skin-authoring\nwatch-and-report +yes +official +\S+ +watch-and-report\nwidget-authoring +yes +official +\S+ +widget-authoring\nwork-setup +yes +official +\S+ +work-setup\nreview +yes +customized /,
+          /^NAME +ENABLED +ORIGIN +VERSION +TITLE\nbrowser-use +yes +official +\S+ +browser-use\ncomputer-use +yes +official +\S+ +computer-use\nconnect-im +yes +official +\S+ +connect-im\nconnect-service +yes +official +\S+ +connect-service\nconnect-source +yes +official +\S+ +connect-source\ndeep-research +yes +official +\S+ +deep-research\ndrb +yes +official +\S+ +drb\nextending-the-app +yes +official +\S+ +extending-the-app\nresearch-check +yes +official +\S+ +research-check\nresearch-coverage +yes +official +\S+ +research-coverage\nresearch-design +yes +official +\S+ +research-design\nresearch-evidence +yes +official +\S+ +research-evidence\nresearch-judgment +yes +official +\S+ +research-judgment\nresearch-question +yes +official +\S+ +research-question\nresearch-report +yes +official +\S+ +research-report\nresearch-sources +yes +official +\S+ +research-sources\nskill-authoring +yes +official +\S+ +skill-authoring\nskin-authoring +yes +official +\S+ +skin-authoring\nwatch-and-report +yes +official +\S+ +watch-and-report\nwidget-authoring +yes +official +\S+ +widget-authoring\nwork-setup +yes +official +\S+ +work-setup\nreview +yes +customized /,
         )
 
         const shown = await omne('asset', 'show', 'skill:review')

@@ -27,7 +27,7 @@ The directory `example/` next to this file is a whole plugin for a made-up chat:
 - in `plugin.json`: the name, the key and the title of the member, the host under `outbound.hosts` (with its port where it has one), and how the chat takes its token. A host is written without `https://`; only this machine is reached without it.
 - in `house.js`: the host, the paths, and the functions that turn what the chat says into what the app takes. Leave the shape of what goes back as it is.
 
-`OmneExtensionPoints show im.providers` says what each function gets and has to give.
+`OmneExtensionPoints show` with `im.providers/pull` says what `pull` gets and has to give; so for `send`, `find`, `people`, `history` and `check`. Read each before you write it.
 
 What has to hold, whatever the chat is like:
 
