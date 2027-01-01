@@ -121,7 +121,6 @@ export type GuestTool = Readonly<{
 
 export type GuestAsked = Readonly<{ tool: string; command: string; arguments: unknown }>
 
-/** What the version asks for on the server: ports by name, and where it reaches out. */
 type GuestAsks = Readonly<{
   needs: readonly string[]
   outbound?: Readonly<{ hosts: readonly string[] }>
@@ -147,7 +146,6 @@ export type GuestEntryShape = Readonly<{
   resultContract: Adoption
   asking?: GuestAsking
   gates?: (context: GuestEntryContext) => ReadonlyMap<string, GuestGate>
-  /** What a port lets the plugin do, as its lender says: with the ports it asks for, this sets what its gate starts at. */
   portEffect?: (port: string) => string
   products?: () => GuestProducts | undefined
   facts?: (access: GuestCallAccess) => Promise<Readonly<Record<string, string>>>

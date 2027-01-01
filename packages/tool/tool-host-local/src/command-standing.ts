@@ -18,7 +18,6 @@ type Refused = Extract<StartVerdict, { kind: 'refused' }>
 /** What of its command is not as it was let through with: whose it is, whose code runs, what it is given, what it does, its gate or what it may reach. */
 export type StandingLost = Exclude<NonNullable<Refused['of']>, 'principal'>
 
-/** How the command a call was let through with stands in the tool as it is offered now. */
 export type StandingSince = 'stands' | StandingLost
 const LOST: Readonly<Record<StandingLost, true>> = {
   gone: true,
@@ -31,7 +30,6 @@ const LOST: Readonly<Record<StandingLost, true>> = {
 }
 const REASON = 'target-'
 
-/** The loss as the reason a target is refused for, and back. */
 export const lostReason = (lost: StandingLost): string => `${REASON}${lost}`
 export function lostIn(reason: string): StandingLost | undefined {
   const named = reason.startsWith(REASON) ? reason.slice(REASON.length) : ''

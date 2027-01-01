@@ -55,13 +55,11 @@ const declarationsAdoption = describedAdoption({
   revision: '1',
 })
 const programData = describedAdoption({ owner: OWNER, name: 'program-data-json', revision: '1' })
-/** Who answers the calls of an endpoint: whose it is, the holding it is under and where it is. */
 export type EndpointParty = Readonly<{
   capability: Readonly<{ category: string; name: string }>
   holding: string
   server: string | null
 }>
-/** Each party is an executor of its own: a call fixed with one is never sent to another, whatever name that is under. */
 export const mcpActionExecutorOf = ({ capability, holding, server }: EndpointParty): Adoption =>
   describedAdoption({
     owner: OWNER,

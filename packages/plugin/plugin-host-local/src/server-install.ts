@@ -61,7 +61,6 @@ export type GuestContext = Readonly<{
   key: string
   plugin: string
   bind: BindPorts
-  /** What this version asks for on the server: ports by name, and where it reaches out. */
   asks?: Pick<Wanted, 'needs' | 'outbound'>
   placed?: (point: string) => readonly PlacedData[]
   within?: <T>(run: () => T) => T

@@ -72,7 +72,6 @@ export type McpBridgeDependencies<P> = Readonly<{
 export type EndpointGovernance = EndpointGates &
   Readonly<{
     capability: Readonly<{ category: string; name: string }>
-    /** The address the endpoint is set to; null where it has none that can be used. */
     server: string | null
   }>
 
@@ -177,6 +176,19 @@ async function calling<P>(
     ? succeed(known)
     : fail({ kind: 'definition-changed' })
 }
+
+const definitionNowIn =
+  <P>(deps: McpBridgeDependencies<P>): NonNullable<AskingDeps<P>['definitionNow']> =>
+  async (call, ref) => {
+    const known = call.declared === null ? null : await calling(deps, call, ref, call.declared)
+    return known !== null && 'ok' in known ? known.ok.definitionDigest : undefined
+  }
+
+const askingIn = <P>(deps: McpBridgeDependencies<P>, asking: McpAsking): AskingDeps<P> => ({
+  ...deps,
+  asking,
+  definitionNow: definitionNowIn(deps),
+})
 
 async function send<P>(
   deps: McpBridgeDependencies<P>,
@@ -367,11 +379,6 @@ export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntr
     return listed.get(askerKey(call))?.get(call.name)?.ref
   }
 
-  const definitionNow: AskingDeps<P>['definitionNow'] = async (call, ref) => {
-    const known = call.declared === null ? null : await calling(deps, call, ref, call.declared)
-    return known !== null && 'ok' in known ? known.ok.definitionDigest : undefined
-  }
-
   return {
     prefix: MCP_SOURCE_PREFIX,
     named,
@@ -415,9 +422,7 @@ export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntr
               : [deps.asking.person.contract],
           },
           resume: async (call: ToolSourceResume<P>) =>
-            answerOf(
-              await resumed({ ...deps, asking: deps.asking as McpAsking, definitionNow }, call),
-            ),
+            answerOf(await resumed(askingIn(deps, deps.asking as McpAsking), call)),
         }),
   }
 }
