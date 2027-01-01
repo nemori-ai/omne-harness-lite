@@ -604,3 +604,135 @@ describe('a tenant that another process holds and has not opened yet', () => {
     expect(await host.runtimeAtOnce(TENANT)).toMatchObject({ mode: 'reader' })
   })
 })
+
+describe('what is opened anew while a call it took is under way', () => {
+  type Seal = ReturnType<HostOptions['prepare']>['destination']['seal']
+  const reservation = { binding: { scopeRef: TENANT } } as unknown as Parameters<Seal>[0]
+  const turns = async (): Promise<void> => {
+    for (let turn = 0; turn < 20; turn += 1) await new Promise(setImmediate)
+  }
+
+  /** Each opening seals under its own name, and its close waits for the calls it took. */
+  function openings(...kinds: readonly ('reader' | 'provider' | 'not installed')[]) {
+    const sealed: string[] = []
+    const calls = new Map<number, Promise<unknown>>()
+    const state = { left: false, closes: [] as string[], storage: true, prepares: 0 }
+    const lookup = vi.fn(async () => ({ kind: 'ready', domain: DOMAIN }))
+    const host = new TenantGovernanceHost({
+      domains: { lookup } as unknown as HostOptions['domains'],
+      retryPauseMs: () => 0,
+      prepare: () => {
+        const at = state.prepares
+        state.prepares += 1
+        const kind = kinds[at] ?? 'provider'
+        const close = async () => {
+          await calls.get(at)
+          state.closes.push(`${String(at)}${state.storage ? '' : ' pending'}`)
+          return state.storage
+            ? { kind: 'closed' }
+            : { kind: 'pending', phase: 'isolation', inFlight: 0 }
+        }
+        const opened =
+          kind === 'not installed'
+            ? { kind: 'unavailable', phase: 'installation', reason: 'adopt', close }
+            : { kind: 'created', mode: kind, close, superseded: async () => at === 0 && state.left }
+        return {
+          destination: {
+            seal: async () => {
+              sealed.push(String(at))
+              return state.storage
+                ? { kind: 'terminal' }
+                : { kind: 'unavailable', diagnostic: 'away' }
+            },
+          },
+          open: async () => opened,
+        } as unknown as Assembly
+      },
+    })
+    /** A call the opening took, which seals what it reserved once it is let go on. */
+    const call = (at: number) => {
+      const held = Promise.withResolvers<void>()
+      const answer = held.promise.then(() => host.destination.seal(reservation))
+      calls.set(at, answer)
+      return { goOn: () => held.resolve(), answer }
+    }
+    return { host, sealed, state, call, lookup }
+  }
+
+  it('closes, for its call seals with it and not with the one that comes after: nobody waits in a ring', async () => {
+    const { host, sealed, state, call } = openings('reader', 'reader')
+    await host.runtime(TENANT)
+    const read = call(0)
+    state.left = true
+    const again = host.runtime(TENANT)
+    await turns()
+    expect(state.prepares).toBe(1)
+    read.goOn()
+    expect(await read.answer).toEqual({ kind: 'terminal' })
+    expect(await again).toMatchObject({ kind: 'created' })
+    expect([sealed, state.closes, state.prepares]).toEqual([['0'], ['0'], 2])
+  })
+
+  it('has the one after it seal what comes once it closed: nothing is left unsealed for want of an opening', async () => {
+    const { host, sealed, state, lookup } = openings('reader', 'reader')
+    await host.runtime(TENANT)
+    state.left = true
+    const found = Promise.withResolvers<void>()
+    lookup.mockImplementationOnce(async () => {
+      await found.promise
+      return { kind: 'ready', domain: DOMAIN }
+    })
+    const again = host.runtime(TENANT)
+    await turns()
+    expect(state.closes).toEqual(['0'])
+    const late = host.destination.seal(reservation)
+    await turns()
+    expect(sealed).toEqual([])
+    found.resolve()
+    expect(await late).toEqual({ kind: 'terminal' })
+    await again
+    expect(sealed).toEqual(['1'])
+  })
+
+  it('opens again after an installation that failed while a write of it still has to be sealed', async () => {
+    const { host, sealed, state, call } = openings('not installed', 'provider')
+    expect(await host.runtime(TENANT)).toBeUndefined()
+    const write = call(0)
+    const again = host.runtime(TENANT)
+    await turns()
+    write.goOn()
+    expect(await again).toMatchObject({ mode: 'provider' })
+    expect([sealed, state.closes]).toEqual([['0'], ['0']])
+  })
+
+  it('keeps what it could not close while the store was away, and opens anew once it is back', async () => {
+    const { host, sealed, state, call } = openings('reader', 'reader')
+    await host.runtime(TENANT)
+    const read = call(0)
+    Object.assign(state, { left: true, storage: false })
+    const again = host.runtime(TENANT)
+    await turns()
+    read.goOn()
+    expect(await read.answer).toMatchObject({ kind: 'unavailable' })
+    expect(await again).toBeUndefined()
+    expect([state.closes, state.prepares]).toEqual([['0 pending'], 1])
+    await host.destination.seal(reservation)
+    state.storage = true
+    expect(await host.runtime(TENANT)).toMatchObject({ kind: 'created' })
+    expect([sealed, state.closes, state.prepares]).toEqual([['0', '0'], ['0 pending', '0'], 2])
+  })
+
+  it('closes with the host as well, in the middle of being opened anew', async () => {
+    const { host, state, call } = openings('reader', 'reader')
+    await host.runtime(TENANT)
+    const read = call(0)
+    state.left = true
+    const again = host.runtime(TENANT)
+    await turns()
+    const closing = host.close(monotonicClock.now() + 5_000)
+    await turns()
+    read.goOn()
+    expect(await closing).toEqual({ kind: 'settled' })
+    expect(await again).toBeUndefined()
+  })
+})

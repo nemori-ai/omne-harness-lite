@@ -53,6 +53,7 @@ export class TenantGovernanceHost {
   private readonly preparePauses = new Map<string, number>()
   private readonly renewals = new WeakMap<Entry, Promise<Entry | undefined>>()
   private readonly claims = new Set<string>()
+  private readonly leaving = new Map<string, Entry>()
   private readonly waits: HolderWaits
   private closing = false
   private stopping: Promise<StopResult> | undefined
@@ -63,7 +64,9 @@ export class TenantGovernanceHost {
     this.waits = new HolderWaits(options.holderWaitMs ?? 0)
     this.destination = {
       seal: async reservation => {
-        const entry = await this.entry(reservation.binding.scopeRef)
+        const { scopeRef } = reservation.binding
+        // What closes waits for the calls it took, and they for this: never for the entry that comes after it.
+        const entry = this.leaving.get(scopeRef) ?? (await this.entry(scopeRef))
         return entry?.assembly.destination.seal(reservation) ?? unavailable()
       },
     }
@@ -169,11 +172,11 @@ export class TenantGovernanceHost {
   private renew(tenantRef: string, spent: Entry): Promise<Entry | undefined> {
     const known = this.renewals.get(spent)
     if (known !== undefined) return known
+    this.leaving.set(tenantRef, spent)
     const renewal = this.keep(
       tenantRef,
       (async () => {
-        const held = await spent.opening
-        const closed = held !== undefined && 'close' in held ? await held.close() : undefined
+        const closed = await this.left(spent).finally(() => this.leaving.delete(tenantRef))
         if (closed !== undefined && closed.kind !== 'closed') {
           this.renewals.delete(spent)
           this.fail(tenantRef, spent, 'close', `close answered ${closed.kind}`)
@@ -184,6 +187,11 @@ export class TenantGovernanceHost {
     )
     this.renewals.set(spent, renewal)
     return renewal
+  }
+
+  private async left(spent: Entry) {
+    const held = await spent.opening
+    return held !== undefined && 'close' in held ? held.close() : undefined
   }
 
   /** True once the host was told to close: an opening in hand should take up nothing more. */
@@ -222,7 +230,6 @@ export class TenantGovernanceHost {
     return undefined
   }
 
-  /** For the holder of the tenant: one the directory does not list yet is registered first, for others wait for it. */
   async runtimeOfHeld(tenantRef: string): Promise<Runtime | undefined> {
     const runtime = await this.runtimeAtOnce(tenantRef)
     if (runtime !== undefined || this.entries.has(tenantRef)) return runtime
