@@ -1,6 +1,10 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Context } from '@deepseek-ai/cordis'
-import { OfficialToolsService, type BindOfficialTool } from '@omne-harness/plugin-official/cordis'
+import {
+  OfficialToolsService,
+  type BindOfficialTool,
+  type LendOfficialTool,
+} from '@omne-harness/plugin-official/cordis'
 import { toolGenerationsKey, toolToolsPoint } from '@omne-harness/tool-cordis-contract/cordis'
 import type { ToolGenerations } from '@omne-harness/tool-cordis-contract/cordis'
 import { officialItem } from '../../assets/official-holdings.ts'
@@ -62,12 +66,12 @@ export class ReleaseOfficialTools extends OfficialToolsService {
     this.entries = new Map(release.manifest.entries.map(entry => [entry.asset.name, entry]))
   }
 
-  bring(name: string, bind: BindOfficialTool): void {
+  bring(name: string, bind: BindOfficialTool, lend?: LendOfficialTool): void {
     const { ctx } = this
     const entry = this.entries.get(name)
     if (entry === undefined) throw new Error(`the release was built without the tool ${name}`)
     ctx.assetCategories.bring(toolToolsPoint.name, [officialToolItem(entry)])
-    standOfficialTool(ctx, name, bind)
+    standOfficialTool(ctx, name, bind, lend)
     keepLoaded(ctx, entry)
   }
 }

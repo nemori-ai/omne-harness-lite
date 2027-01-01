@@ -1,15 +1,18 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Context } from '@deepseek-ai/cordis'
-import { describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { describe, expect, it, vi } from 'vitest'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { notificationStandingKey } from '@omne-harness/notification-cordis-contract/cordis'
 import { runtimeContextTenantBlocksKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import {
   publishStandingItems,
+  standingElsewhere,
   standingItemsBinding,
   type StandingWatch,
 } from '../../../src/rows/notification/standing.ts'
+
+import { slotPeers } from '../../support/slot-peers.ts'
 
 const TENANT = (() => {
   const parsed = tenantCodec.parse(
@@ -31,6 +34,7 @@ function world() {
     [runtimeContextTenantBlocksKey]: { register: (given: unknown) => void registered.push(given) },
     [notificationStandingKey]: { changed: (tenant?: string) => void changed.push(tenant) },
     effect: (start: () => () => void) => void effects.push(start()),
+    parallel: async () => undefined,
   }
   const ctx = {
     inject: (_keys: readonly string[], run: (given: typeof child) => void) => run(child),
@@ -54,6 +58,52 @@ describe('publishing standing items to Notification', () => {
     expect(w.changed).toEqual([TENANT, undefined])
     w.leave()
     expect(ended).toBe(1)
+  })
+
+  it('what one worker is told of its items is heard by Notification in every worker, once in each', async () => {
+    vi.useFakeTimers()
+    try {
+      const names = ['worker-1', 'worker-2', 'worker-3']
+      const peers = slotPeers(names)
+      const workers = names.map(name => {
+        const ctx = new Context()
+        const changed: (string | undefined)[] = []
+        peers.seat(ctx, name)
+        ctx.provide(notificationStandingKey)
+        ctx.set(notificationStandingKey, {
+          changed: (tenant?: string) => void changed.push(tenant),
+        } as never)
+        ctx.provide(runtimeContextTenantBlocksKey)
+        ctx.set(runtimeContextTenantBlocksKey, { register: () => undefined } as never)
+        standingElsewhere(ctx)
+        let tell: Parameters<StandingWatch> = [() => {}, () => {}]
+        const items = { needs: [standingItemsBinding('probe.open-items')] }
+        publishStandingItems(ctx, items, (...told) => {
+          tell = told
+          return () => undefined
+        })
+        return {
+          changed,
+          tell: (tenant?: string) => tell[0](tenant),
+          committed: (tenant?: string) => tell[1](tenant),
+        }
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      workers[0]!.tell(TENANT)
+      workers[0]!.tell()
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(workers.map(({ changed }) => changed)).toEqual([
+        [TENANT, undefined],
+        [TENANT, undefined],
+        [TENANT, undefined],
+      ])
+      // What a commit did each process hears of by itself: it is not said once more.
+      workers[1]!.committed(TENANT)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(workers.map(({ changed }) => changed.length)).toEqual([2, 3, 2])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('no row binds a block to the standing need on its own: every publisher goes through publishStandingItems, which takes how its items change', () => {

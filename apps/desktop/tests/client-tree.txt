@@ -251,6 +251,8 @@ system
           served:human-intervention/v3#1  [effective]
         identity/v1
           served:identity/v1#1  [effective]
+        im/v1
+          served:im/v1#1  [effective]
         interface/v1
           served:interface/v1#1  [effective]
         live/v1
@@ -955,6 +957,8 @@ system
           browser-ui#1  [effective]
         computer-window
           computer-ui#1  [effective]
+        im.message@1
+          im-ui#1  [effective]
         schedule.activation@1
           schedule-ui#1  [effective]
       human-intervention.session-asks  [one, closed: grants-itself]
@@ -1157,6 +1161,7 @@ system
         workspaces  [effective, workspace-ui#1]
         assets  [effective, assets-ui#1]
         drbs  [effective, drb-ui#1]
+        im  [effective, im-ui#1]
         settings  [effective, assets-ui#1]
         browser  [effective, browser-ui#1]
         commands-and-keys  [effective, slash-command-ui#1]
@@ -1340,6 +1345,14 @@ system
           identity-ui#1  [effective]
         identity.login.submit
           identity-ui#1  [effective]
+        im.account
+          im-ui#1  [effective]
+        im.exchange
+          im-ui#1  [effective]
+        im.exchanges
+          im-ui#1  [effective]
+        im.page
+          im-ui#1  [effective]
         live.call.entry
           live-ui#1  [effective]
         live.call.mic

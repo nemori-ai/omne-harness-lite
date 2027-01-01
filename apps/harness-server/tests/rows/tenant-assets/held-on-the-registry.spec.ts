@@ -155,6 +155,7 @@ describe('what the release brings is on the points of the categories', () => {
             'skin-authoring',
             'watch-and-report',
             'widget-authoring',
+            'work-setup',
           ]),
         )
         const tools = official('tool')

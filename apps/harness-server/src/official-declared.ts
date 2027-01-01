@@ -39,6 +39,11 @@ export const officialStorage = (listed: Listed = OFFICIAL_PLUGINS) =>
 export const officialRules = (listed: Listed = OFFICIAL_PLUGINS) =>
   Object.values(listed).flatMap(({ rules }) => rules ?? [])
 
+export const officialUngated = (
+  listed: Listed = OFFICIAL_PLUGINS,
+): Readonly<Record<string, readonly string[]>> =>
+  Object.assign({}, ...Object.values(listed).map(({ ungated }) => ungated ?? {}))
+
 /** The settings a released call may write, each with the tool as its own definition names it. */
 export const officialReleasedSettings = (
   listed: Listed = OFFICIAL_PLUGINS,

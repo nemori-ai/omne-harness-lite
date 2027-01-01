@@ -69,6 +69,7 @@ export function createPasses(
   baseMs: number,
   owns: (tenant: TenantId) => Promise<boolean>,
   again: () => Readonly<Record<Pass, (tenant: TenantId) => void>>,
+  standingChanged: (tenant: TenantId) => void,
 ) {
   const keyOf = (pass: Pass, tenant: TenantId) => JSON.stringify([pass, tenant])
   const retries = createRetries(timers, baseMs, key => {
@@ -93,7 +94,7 @@ export function createPasses(
         store,
         tenant => retries.miss(keyOf('deliver', tenant)),
         (name, tenant, _command, value) => {
-          if (blocksChanged(name, value)) again().deliver(tenant)
+          if (blocksChanged(name, value)) standingChanged(tenant)
         },
       ),
     deliveryStanding: (standing: StandingItems): StandingItems => ({
@@ -112,8 +113,9 @@ export function createPasses(
           const { state } = command as { state: { source: string; downSince: string | null } }
           const key = JSON.stringify([tenant, state.source])
           const now = state.downSince !== null
-          if ((down.get(key) ?? false) !== now) again().deliver(tenant)
+          const isOther = (down.get(key) ?? false) !== now
           down.set(key, now)
+          if (isOther) standingChanged(tenant)
         },
       ),
     stop: retries.stop,

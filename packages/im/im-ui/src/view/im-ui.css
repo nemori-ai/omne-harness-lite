@@ -1,0 +1,65 @@
+@import '@omne-harness/ui-kit/layers.css';
+
+@layer omne-builtin {
+  .im-page {
+    display: grid;
+    align-content: start;
+    gap: var(--omne-space-section);
+  }
+
+  .im-meta {
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+  }
+
+  .im-faults,
+  .im-steps {
+    display: grid;
+    gap: var(--omne-space-inline);
+    margin-top: var(--omne-space-inline);
+    padding-inline-start: var(--omne-space-section);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-ui);
+  }
+
+  .im-faults {
+    list-style: disc;
+  }
+
+  .im-steps {
+    list-style: decimal;
+  }
+
+  .im-exchange {
+    padding-block: var(--omne-space-block);
+  }
+
+  .im-exchange + .im-exchange,
+  .im-account + .im-account {
+    border-top: 1px solid var(--omne-line-subtle);
+  }
+
+  .im-exchange-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--omne-space-inline);
+  }
+
+  .im-exchange-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .im-said {
+    display: grid;
+    gap: var(--omne-space-block);
+  }
+
+  .im-words {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-width: var(--omne-measure-reading);
+  }
+}

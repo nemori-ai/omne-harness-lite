@@ -15,6 +15,7 @@ import {
   type StandingRead,
   type TenantId,
 } from '@omne-harness/notification-contract'
+import { saidElsewhere } from '../work-unit/elsewhere.ts'
 import type {
   NeedBinding,
   StaticBlock,
@@ -126,7 +127,33 @@ export function createStandingItemsReader<P>(deps: StandingReaderDeps<P>): Stand
   })
 }
 
-export type StandingWatch = (changed: (tenant?: string) => void) => () => void
+declare module '@deepseek-ai/cordis' {
+  interface Events {
+    'harness-server/standing-changed'(tenant: string | null): void
+  }
+}
+
+const heardStanding = (ctx: Context, tenant: string | null): void => {
+  const { changed } = ctx[notificationStandingKey]
+  if (tenant === null) return changed()
+  const parsed = tenantIdSchema.safeParse(tenant)
+  if (parsed.success) changed(parsed.data)
+}
+
+export function standingElsewhere(ctx: Context): void {
+  ctx.inject([notificationStandingKey], child => {
+    const said = saidElsewhere<string | null>(child, {
+      topic: 'notification.standing-changed',
+      read: raw => (raw === null || typeof raw === 'string' ? raw : undefined),
+      own: (own, say) => own.on('harness-server/standing-changed', say),
+    })
+    child.effect(() => said(tenant => heardStanding(child, tenant)), 'notification.standing-heard')
+  })
+}
+
+type StandingTold = (tenant?: string) => void
+/** `changed` is for what this process alone knows; `committed` for what a commit did: each process hears of that one itself. */
+export type StandingWatch = (changed: StandingTold, committed: StandingTold) => () => void
 
 export function publishStandingItems(
   ctx: Context,
@@ -135,12 +162,11 @@ export function publishStandingItems(
 ): void {
   ctx.inject([runtimeContextTenantBlocksKey, notificationStandingKey], child => {
     child[runtimeContextTenantBlocksKey].register(contribution)
-    const { changed } = child[notificationStandingKey]
     const told = (tenant?: string): void => {
-      if (tenant === undefined) return changed()
-      const parsed = tenantIdSchema.safeParse(tenant)
-      if (parsed.success) changed(parsed.data)
+      heardStanding(child, tenant ?? null)
+      void child.parallel('harness-server/standing-changed', tenant ?? null).catch(() => undefined)
     }
-    child.effect(() => watch(told), 'notification.standing-watch')
+    const committed = (tenant?: string): void => heardStanding(child, tenant ?? null)
+    child.effect(() => watch(told, committed), 'notification.standing-watch')
   })
 }

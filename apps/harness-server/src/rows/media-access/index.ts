@@ -9,6 +9,7 @@ import { mediaKey } from '@omne-harness/media-cordis-contract/cordis'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { elsewhereOf } from '../work-unit/elsewhere.ts'
+import { HEEDED } from '../work-unit/heeded.ts'
 
 function principals(ctx: Context): TargetTenantPrincipals {
   const actForMember = memberActingOfCall(ctx)
@@ -81,7 +82,7 @@ async function* watchedEverywhere(
 export function mediaFaceOf(ctx: Context): MediaFace | undefined {
   const media = ctx.get(mediaKey)
   if (media === undefined) return undefined
-  const elsewhere = elsewhereOf(ctx)
+  const elsewhere = elsewhereOf(ctx, { participants: HEEDED.MEDIA })
   const { representations } = media
   return {
     uploads: media.uploads,

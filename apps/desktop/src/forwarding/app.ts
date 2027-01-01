@@ -380,7 +380,7 @@ function pluginRoute(app: Hono<Env>, rules: ForwardingRules): void {
     if (at === undefined) return text(404, 'not found')
     const login = c.get('login')
     if (login === undefined) return text(401, 'not signed in')
-    const answer = await rules.pluginFile(at, login)
+    const answer = await rules.pluginFile(at, login, c.req.raw.signal)
     if (answer.kind !== 'file') return text(PLUGIN_STATUS[answer.kind], answer.kind)
     const headers = {
       'content-type': at.type,

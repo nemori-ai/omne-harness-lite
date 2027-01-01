@@ -84,6 +84,6 @@ describe('the secrets of one asset read that asset alone', () => {
   it('a list of every secret still reads what the tenant holds', async () => {
     const w = settingsWorld()
     await w.ports.custodyOf!(TENANT, undefined)
-    expect(w.asked).toEqual(['items ["category"]', 'declared'])
+    expect(w.asked).toEqual(['declared', 'items ["category"]'])
   })
 })
