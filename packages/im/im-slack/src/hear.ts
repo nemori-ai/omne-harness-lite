@@ -1,4 +1,4 @@
-import type { Heard, Self } from '@omne-harness/im-contract'
+import type { AttachedFile, Heard, Place, Self } from '@omne-harness/im-contract'
 import type { Names } from './names.ts'
 import { mentionedIn, plainText } from './text.ts'
 
@@ -61,32 +61,47 @@ export async function heardOf(
   if (told === null) return null
   const { id, kind, of, message } = told
   const room = await names.room(channel)
-  const from = await speakerOf(message, { names, self, shared: room?.shared ?? false })
-  const { text = '', ts = '', thread_ts: topic } = message
+  const place = room?.place ?? placeBy(channel)
+  const { text = '', ts = '', thread_ts: topic = null } = message
   const mentioned = mentionedIn(text)
-  const known = new Map<string, string>()
-  for (const user of new Set(mentioned)) {
-    const found = user === self.id ? self : await names.user(user)
-    if (found !== undefined) known.set(user, found.name)
-  }
-  const isPrivate =
-    (room?.place.kind ?? (channel.startsWith('D') ? 'private' : 'group')) === 'private'
+  const known = await namesOf(mentioned, { names, self })
   return {
     id,
     kind,
     of,
-    place: room?.place ?? { id: channel, name: channel, kind: isPrivate ? 'private' : 'group' },
-    topic: isPrivate ? null : (topic ?? null),
+    place,
+    topic: place.kind === 'private' ? null : topic,
     quotes: null,
-    from,
+    from: await speakerOf(message, { names, self, shared: room?.shared ?? false }),
     addressed: mentioned.includes(self.id) ? 'yes' : 'no',
     text: plainText(text, user => known.get(user)),
-    files: (message.files ?? []).map(({ name, mimetype, filetype }) => ({
-      name: name ?? 'file',
-      type: mimetype ?? filetype ?? 'unknown',
-    })),
+    files: (message.files ?? []).map(fileOf),
     at: instantOf(kind === 'edited' ? (message.edited?.ts ?? ts) : ts),
   }
+}
+
+/** Slack begins the ids of private talks with a letter of their own. */
+const placeBy = (channel: string): Place => ({
+  id: channel,
+  name: channel,
+  kind: channel.startsWith('D') ? 'private' : 'group',
+})
+const fileOf = ({
+  name = 'file',
+  mimetype,
+  filetype = 'unknown',
+}: NonNullable<Message['files']>[number]): AttachedFile => ({ name, type: mimetype ?? filetype })
+
+async function namesOf(
+  users: readonly string[],
+  { names, self }: Readonly<{ names: Names; self: Self }>,
+): Promise<ReadonlyMap<string, string>> {
+  const known = new Map([[self.id, self.name]])
+  for (const user of new Set(users)) {
+    const found = known.has(user) ? undefined : await names.user(user)
+    if (found !== undefined) known.set(user, found.name)
+  }
+  return known
 }
 
 async function speakerOf(

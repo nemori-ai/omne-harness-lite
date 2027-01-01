@@ -1,11 +1,9 @@
 import {
-  placeKey,
   stepOf,
   wholeText,
   type Exchange,
   type ImExchanges,
   type ImOutcome,
-  type Person,
   type Place,
   type Preview,
   type Said,
@@ -16,48 +14,9 @@ import type { Used, UsedAccounts } from './accounts.ts'
 import { done, refused, UNAVAILABLE } from './answers.ts'
 import type { Deps } from './deps.ts'
 import { requestOf } from './giving.ts'
+import { createFinding, exchangeIn, type Named } from './finding.ts'
 import type { Draft, ImSending, Placing } from './sending.ts'
 import { opened } from './taking-down.ts'
-
-type Named = Readonly<{
-  place: Place
-  from: Pick<Person, 'id' | 'name' | 'outside'>
-  key: string
-  /** What the last talk with them is found by. Each question to a group is a thread of its own. */
-  lookup: string
-}>
-/** Whom an id means, as the platform says it now. */
-async function namedBy({ use, provider, access }: Used, target: Target): Promise<ImOutcome<Named>> {
-  const id = 'person' in target ? target.person : target.group
-  const read = await provider
-    .people({ ...access, find: { id } })
-    .catch(() => ({ kind: 'unavailable', reason: 'failed' }) as const)
-  if (read.kind !== 'read') return refused({ kind: 'platform', reason: read.reason })
-  if ('person' in target) {
-    const from = read.people.find(each => each.id === id)
-    if (from === undefined) return refused({ kind: 'no-such-target', id })
-    const place = { id: '', name: from.name, kind: 'private' } as const
-    const key = placeKey(use.account, place, id)
-    return done({ place, from, key, lookup: key })
-  }
-  const group = read.groups.find(each => each.id === id)
-  if (group === undefined) return refused({ kind: 'no-such-target', id })
-  const { outside, ...place } = group
-  const key = placeKey(use.account, place, '')
-  return done({ place, from: { id: '', name: '', outside }, key, lookup: `${key}/asked` })
-}
-
-export async function exchangeIn(
-  store: Pick<Deps['store'], 'exchange'>,
-  tenant: string,
-  id: string,
-): Promise<ImOutcome<Exchange>> {
-  const read = await store.exchange(tenant, id)
-  if (read.kind !== 'read') return UNAVAILABLE
-  return read.value === null
-    ? refused({ kind: 'no-such-exchange', exchange: id })
-    : done(read.value)
-}
 
 const LAST = 10
 /** What a colleague said last, for the person to see what is being answered. */
@@ -71,12 +30,22 @@ async function saidLast({ provider, access }: Used, exchange: Exchange): Promise
   return read.messages.findLast(({ from }) => from.kind !== 'bot')?.text ?? null
 }
 
+const shownAs = ({ kind }: Place, name: string): string =>
+  kind === 'group' ? `#${name.replace(/^#/u, '')}` : name
+const whole = ({ use, provider: { about } }: Used, text: string, introduced: boolean): string =>
+  wholeText(text, { person: use.person, about, introduced })
+function wordsOf(used: Used, said: string, introduced: boolean): ImOutcome<string> {
+  const { maxChars: max } = used.provider.about
+  const text = whole(used, said, introduced)
+  return text.length > max ? refused({ kind: 'too-long', max }) : done(text)
+}
 /** What the assistant says on an IM: a first word to somebody, and the next one in what goes on. */
 export function createSpeaking(
   { store, clock, talks }: Pick<Deps, 'store' | 'clock' | 'talks'>,
   accounts: UsedAccounts,
   sending: ImSending,
 ): Pick<ImExchanges, 'send' | 'follow' | 'preview'> {
+  const { starting, going } = createFinding(store, accounts)
   /** Where a first word goes: a talk nobody has, or has had to its end. */
   async function begun(
     tenant: string,
@@ -136,20 +105,13 @@ export function createSpeaking(
     tenant: string,
     said: Said & Readonly<{ exchange: string }>,
   ): Promise<ImOutcome<SentTo>> {
-    const found = await exchangeIn(store, tenant, said.exchange)
+    const found = await going(tenant, said.exchange)
     if (found.kind !== 'done') return found
-    const used = await accounts.of(tenant, found.value.account)
-    if (used.kind !== 'done') return used
-    const { use, provider } = used.value
-    const written = wholeText(said.text, {
-      person: use.person,
-      about: provider.about,
-      introduced: found.value.introduced,
-    })
-    if (written.length > provider.about.maxChars)
-      return refused({ kind: 'too-long', max: provider.about.maxChars })
-    const draft: Draft = { id: said.id, session: said.session, text: written }
-    return sending.sends(tenant, draft, used.value, async () => {
+    const { used, exchange } = found.value
+    const text = wordsOf(used, said.text, exchange.introduced)
+    if (text.kind !== 'done') return text
+    const draft: Draft = { id: said.id, session: said.session, text: text.value }
+    return sending.sends(tenant, draft, used, async () => {
       const now = await exchangeIn(store, tenant, said.exchange)
       if (now.kind !== 'done') return now
       const unseen = await unseenIn(tenant, said.session, now.value)
@@ -164,58 +126,53 @@ export function createSpeaking(
     tenant: string,
     said: Said & Readonly<{ target: Target }>,
   ): Promise<ImOutcome<SentTo>> {
-    const used = await accounts.of(tenant, null)
-    if (used.kind !== 'done') return used
-    const { use, provider } = used.value
-    if (!provider.about.startsTalks) return refused({ kind: 'starts-no-talks' })
-    const named = await namedBy(used.value, said.target)
-    if (named.kind !== 'done') return named
-    const before = await store.byKey(tenant, named.value.lookup)
-    if (before.kind !== 'read') return UNAVAILABLE
-    const introduced = 'person' in said.target && before.value?.introduced === true
-    const text = wholeText(said.text, { person: use.person, about: provider.about, introduced })
-    if (text.length > provider.about.maxChars)
-      return refused({ kind: 'too-long', max: provider.about.maxChars })
-    const draft: Draft = { id: said.id, session: said.session, text }
-    return sending.sends(tenant, draft, used.value, () =>
-      begun(tenant, use.account, named.value, said),
-    )
+    const start = await starting(tenant, said.target)
+    if (start.kind !== 'done') return start
+    const { used, named, introduced } = start.value
+    const text = wordsOf(used, said.text, introduced)
+    if (text.kind !== 'done') return text
+    const draft: Draft = { id: said.id, session: said.session, text: text.value }
+    return sending.sends(tenant, draft, used, () => begun(tenant, used.use.account, named, said))
   }
 
-  async function preview(
+  async function previewOfStart(
     tenant: string,
-    said: Readonly<{ text: string }> &
-      (Readonly<{ target: Target }> | Readonly<{ exchange: string }>),
+    { text, target }: Readonly<{ text: string; target: Target }>,
   ): Promise<ImOutcome<Preview>> {
-    const isStart = 'target' in said
-    const found = isStart ? null : await store.exchange(tenant, said.exchange)
-    if (found !== null && (found.kind !== 'read' || found.value === null)) return UNAVAILABLE
-    const used = await accounts.of(tenant, found?.value?.account ?? null)
-    if (used.kind !== 'done') return used
-    const { use, provider } = used.value
-    const named = isStart ? await namedBy(used.value, said.target) : null
-    if (named !== null && named.kind !== 'done') return named
-    const target = named?.value
-    const before = target === undefined ? found : await store.byKey(tenant, target.lookup)
-    if (before?.kind !== 'read') return UNAVAILABLE
-    const exchange = before.value
-    const isAgain = isStart && 'group' in said.target ? false : exchange?.introduced === true
-    const text = wholeText(said.text, {
-      person: use.person,
-      about: provider.about,
-      introduced: isAgain,
-    })
-    const place = target?.place ?? exchange?.place
-    const to = target?.place.name ?? exchange?.with?.name ?? place?.name ?? ''
+    const start = await starting(tenant, target)
+    if (start.kind !== 'done') return start
+    const { used, named, before, introduced } = start.value
     return done({
-      account: use.account,
-      exchange,
-      to: place?.kind === 'group' ? `#${to.replace(/^#/u, '')}` : to,
-      outside: target?.from.outside === true || exchange?.outsiders === true,
-      answers: isStart || exchange === null ? null : await saidLast(used.value, exchange),
-      text,
+      account: used.use.account,
+      exchange: before,
+      to: shownAs(named.place, named.place.name),
+      outside: named.from.outside || before?.outsiders === true,
+      answers: null,
+      text: whole(used, text, introduced),
     })
   }
 
-  return { send, follow, preview }
+  async function previewOfNext(
+    tenant: string,
+    { text, exchange: id }: Readonly<{ text: string; exchange: string }>,
+  ): Promise<ImOutcome<Preview>> {
+    const found = await going(tenant, id)
+    if (found.kind !== 'done') return found
+    const { used, exchange } = found.value
+    return done({
+      account: used.use.account,
+      exchange,
+      to: shownAs(exchange.place, exchange.with?.name ?? exchange.place.name),
+      outside: exchange.outsiders,
+      answers: await saidLast(used, exchange),
+      text: whole(used, text, exchange.introduced),
+    })
+  }
+
+  return {
+    send,
+    follow,
+    preview: (tenant, said) =>
+      'target' in said ? previewOfStart(tenant, said) : previewOfNext(tenant, said),
+  }
 }
