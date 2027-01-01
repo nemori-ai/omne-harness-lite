@@ -78,8 +78,9 @@ export const itemSchema = z.strictObject({
   at: z.string(),
   paths: z.array(z.string()),
   became: z.string().nullable(),
+  older: z.literal(true).optional(),
 })
-/** One thing that needs an outcome. It is kept as a place in the history: the words themselves are not copied. */
+/** One thing that needs an outcome. It is kept as a place in the history: the words themselves are not copied. `older`: a word said well before the book was opened, so it may be out of the agent's sight. */
 export type Item = Readonly<z.infer<typeof itemSchema>>
 
 export const headSchema = z.strictObject({
