@@ -9,6 +9,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { benchDistribution, runTls } from './distribution.mjs'
 import { fence } from './fence.mjs'
+import { readGatewayKey } from './judge.mjs'
 
 const TREE = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 const [verb, dir, ...rest] = process.argv.slice(2)
@@ -42,6 +43,7 @@ if (verb === 'up') {
   const fenced = fence(d.dir, install)
   writeFileSync(d.file('serve.distribution.json'), JSON.stringify(benchDistribution(install, 1)))
   await d.up({
+    key: readGatewayKey(),
     setup: ['--shell', fenced.shell],
     args: ['--distribution', d.file('serve.distribution.json')],
     waitMs: 300_000,
