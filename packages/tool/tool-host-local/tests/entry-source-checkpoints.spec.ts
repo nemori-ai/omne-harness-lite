@@ -323,6 +323,18 @@ describe('TL-81 a source replaced under one name while a call of it waits', () =
     await slot?.segments?.resume({ checkpoint: SUSPENDED.state, response }, undefined, context)
   }
 
+  it('the next one takes the answer, never the one that left; while there is none, no author is found', async () => {
+    const [first, next] = [source(ready), source(ready)]
+    const { at, resuming, registry } = point(first)
+    const bound = unbox(registry.selectAndPin(asA, fixed, call))
+    at.now = null
+    expect(resuming()).toMatchObject({ failure: { kind: 'unavailable' } })
+    at.now = next
+    expect(bound.repin(asA, call)).toMatchObject({ failure: { kind: 'unavailable' } })
+    await resumed(resuming())
+    expect([first.resumed.length, next.resumed.length]).toEqual([0, 1])
+  })
+
   it('one whose tool is not as it was let through with gets nothing, though a first start would still find it', () => {
     const { definition } = entry
     if (definition.kind !== 'commands') throw new Error('commands')

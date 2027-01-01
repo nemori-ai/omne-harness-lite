@@ -402,14 +402,15 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
     limits: policy.arguments,
     codec: input.codec,
   }
-  const loadedByDefinition = new WeakMap<ToolDefinition, Outcome<Loaded, string>>()
+  const loadedBy = new WeakMap<Source, WeakMap<ToolDefinition, Outcome<Loaded, string>>>()
 
   function loadedOf(
     access: Access<P>,
     source: Source,
     entry: ToolSourceEntry,
   ): Outcome<Loaded, string> {
-    const known = loadedByDefinition.get(entry.definition)
+    const ofSource = loadedBy.get(source) ?? new WeakMap<ToolDefinition, Outcome<Loaded, string>>()
+    const known = ofSource.get(entry.definition)
     if (known !== undefined) return known
     const implementation = implementationOf<P, E, B>(authoring, source, entry.definition)
     const answer: Outcome<Loaded, string> =
@@ -425,7 +426,7 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
               settings: SOURCE_ENTRY_SETTINGS,
             }) as Loaded,
           )
-    loadedByDefinition.set(entry.definition, answer)
+    loadedBy.set(source, ofSource.set(entry.definition, answer))
     return answer
   }
 
