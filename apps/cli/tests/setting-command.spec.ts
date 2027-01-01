@@ -17,6 +17,7 @@ import {
   defaultAnswer,
   issuedProof,
   ordinaryView,
+  permissionView,
   secretView,
   settingRevision,
   startFakeService,
@@ -318,6 +319,41 @@ describe('setting set --value', () => {
       value: { kind: 'ordinary', value },
     })
   })
+
+  const describedPermission = answerFor('describe-setting', {
+    outcome: 'succeeded',
+    body: { item: { ...permissionView, revision: '7' } },
+  })
+
+  it.each(['allow', 'ask', 'deny'])('writes the choice %s of a permission item', async pick => {
+    const service = await serve(describedPermission)
+    await login(service)
+    const result = await cli(['setting', 'set', 'mcp:mail', 'invoke', '--value', `"${pick}"`])
+    expect(result.code).toBe(0)
+    expect(result.credentialReads).toBe(0)
+    expect(seenOf(service, 'set-setting')?.body).toEqual({
+      tenant: tenantText,
+      owner: { kind: 'asset', category: 'mcp', name: 'mail' },
+      item: 'invoke',
+      operation: expect.any(String),
+      expectedRevision: '7',
+      value: { kind: 'permission', pick },
+    })
+  })
+
+  it.each(['true', '{"pick":"deny"}', 'null'])(
+    'refuses %s for a permission item and sends no write',
+    async given => {
+      const service = await serve(describedPermission)
+      await login(service)
+      const result = await cli(['setting', 'set', 'mcp:mail', 'invoke', '--value', given])
+      expect(result.code).toBe(2)
+      expect(result.stderr).toBe(
+        'omne setting set: a permission takes one of its choices as a JSON string\n',
+      )
+      expect(seenOf(service, 'set-setting')).toBeUndefined()
+    },
+  )
 
   it('unset takes no value', async () => {
     const service = await serve(describedOrdinary)

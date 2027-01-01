@@ -46,6 +46,7 @@ function coverageText(item: CalendarHealth): string {
 }
 
 function failingText(item: CalendarHealth): string {
+  if (item.unadopted) return '这次取到了官方的安排，但还不能采用；已有的日期照常能算'
   const times = item.consecutiveFailures > 1 ? `（已连续 ${item.consecutiveFailures} 次）` : ''
   return `取不到官方的新安排${times}，已有的日期照常能算`
 }

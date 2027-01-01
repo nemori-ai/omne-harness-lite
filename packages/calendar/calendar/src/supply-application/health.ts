@@ -66,6 +66,19 @@ function failingSinceOf(state: CalendarJournalHealth): Instant | null {
   return starts.filter(start => start !== null).toSorted()[0] ?? null
 }
 
+/** Whether the last failed run had what the authority itself publishes, and the authority can still be reached. */
+function officialHad(state: CalendarJournalHealth, policy: CalendarSupplyPolicy): boolean {
+  const official = policy.sources
+    .filter(source => source.provenanceClass === 'firstPartyAuthority')
+    .map(source => source.sourceId)
+  const failing = state.sources.filter(source => source.failingSince !== null)
+  return (
+    official.length > 0 &&
+    official.every(id => state.lastFailedHad?.includes(id)) &&
+    !failing.some(source => official.includes(source.sourceId))
+  )
+}
+
 function supplyStanding(
   state: CalendarJournalHealth | null,
   knownSources: boolean,
@@ -116,6 +129,7 @@ function journalHealth(
     supply: supplyStanding(state, knownSources),
     consecutiveFailures: state?.consecutiveFailures ?? 0,
     failingSince: state && failingSinceOf(state),
+    ...(state && policy && officialHad(state, policy) && { unadopted: true as const }),
     lastSuccess: state?.lastSuccess ?? null,
     pendingRuns: state?.pendingRuns.length ?? 0,
     sources: state?.sources ?? [],

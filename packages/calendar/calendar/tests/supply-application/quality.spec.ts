@@ -160,6 +160,81 @@ describe('supply health evidence', () => {
   })
 })
 
+describe('a refresh that had the official schedule and did not adopt it', () => {
+  const OFFICIAL = 'opm-federal-holidays-ics'
+  const FEED = 'federal-register-eo-feed'
+  const RULES = 'usc-6103-computed-rules'
+  type Given = Readonly<{
+    away?: readonly string[]
+    unreadable?: string
+    notStored?: boolean
+    probing?: string
+  }>
+
+  /** One refresh where these sources are away, this one cannot be read, or the store refuses what was made of them. */
+  async function after({ away = [], unreadable, notStored = false, probing }: Given) {
+    const w = world()
+    const app = createCalendarSupplyApplication({
+      ...w.deps,
+      sourceAdapters: w.deps.sourceAdapters.map(adapter => ({
+        ...adapter,
+        async acquire(...given: Parameters<typeof adapter.acquire>) {
+          if (away.includes(adapter.sourceId)) throw new Error('HTTP 403')
+          const acquired = await adapter.acquire(...given)
+          return acquired.kind === 'acquired' && adapter.sourceId === unreadable
+            ? {
+                ...acquired,
+                material: { ...acquired.material, content: new TextEncoder().encode('{') },
+              }
+            : acquired
+        },
+      })),
+      ...(notStored && {
+        persistence: {
+          ...w.deps.persistence,
+          commitDisposition: async () => ({
+            kind: 'rejected' as const,
+            reason: 'generationConflict' as const,
+            message: 'injected',
+          }),
+        },
+      }),
+    })
+    await app.refresh(context, intent)
+    if (probing !== undefined) {
+      w.flags.adapterFails = true
+      await w.app().probe(context, { ...intent, sourceId: probing, operationKey: 'probe' })
+    }
+    const [completed] = w.completions.values()
+    const health = await app.health(context, healthInput)
+    if (health.kind !== 'ok') throw new Error(health.error.code)
+    const came = completed?.kind === 'recorded' ? completed.disposition : completed?.kind
+    return { came, health: health.value }
+  }
+
+  it.each([
+    ['another source is away, so it cannot be checked', { away: [FEED] }, 'withheld'],
+    ['what it is made of cannot be read', { unreadable: RULES }, 'rejected'],
+    ['the store refused it', { notStored: true }, 'refused'],
+    ['another source cannot be reached now', { away: [FEED], probing: FEED }, 'withheld'],
+  ] as const)('is told so, not as one that cannot be had: %s', async (_why, given, outcome) => {
+    const { came, health } = await after(given)
+    expect(came).toBe(outcome)
+    expect(health).toMatchObject({ supply: 'failed', unadopted: true })
+  })
+
+  it.each([
+    ['the official source was away', { away: [OFFICIAL] }, 'withheld'],
+    ['every source was away', { away: [OFFICIAL, FEED, RULES] }, 'rejected'],
+    ['the official source cannot be reached now', { away: [FEED], probing: OFFICIAL }, 'withheld'],
+  ] as const)('reads as one that cannot be had: %s', async (_why, given, outcome) => {
+    const { came, health } = await after(given)
+    expect(came).toBe(outcome)
+    expect(health.supply).toBe('failed')
+    expect('unadopted' in health).toBe(false)
+  })
+})
+
 describe('supply material and observation boundaries', () => {
   it('replays a recorded probe without consulting a changed adapter or advancing its due date', async () => {
     const w = world()

@@ -124,6 +124,8 @@ export const calendarHealthSchema = z
     consecutiveFailures: z.int().nonnegative(),
     /** Since when the supply is `failed`; null while it is not. */
     failingSince: instantSchema.nullable(),
+    /** What fails is not the fetch: the official source was had, and the schedule made of it was not adopted. Absent otherwise. */
+    unadopted: z.literal(true).optional(),
     lastSuccess: instantSchema.nullable(),
     pendingRuns: z.int().nonnegative(),
     sources: z.array(calendarSourceStandingSchema).readonly(),

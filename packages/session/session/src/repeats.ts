@@ -27,7 +27,7 @@ export const firstCapped = (policy: RepeatPolicy, nth: number): boolean =>
 export function sayOwed(
   lifecycle: Lifecycle,
   ref: SessionRef,
-  owed: Pick<SessionDiagnostic, 'step' | 'run' | 'detail'>,
+  owed: Pick<SessionDiagnostic, 'step' | 'run' | 'detail' | 'failure'>,
 ): void {
   if (lifecycle.closed) return
   lifecycle.diagnose({

@@ -662,11 +662,13 @@ describe('S1 and C2: a commit that leaves a startable input opens the Run', () =
       expect(refused).toBe(2)
     })
     await vi.waitFor(() => {
-      expect(
-        h
-          .diagnostics()
-          .some(item => item.step === 'startRun' && item.reason === 'retries-exhausted'),
-      ).toBe(true)
+      expect(h.diagnostics()).toContainEqual(
+        expect.objectContaining({
+          step: 'startRun',
+          reason: 'retries-exhausted',
+          failure: { kind: 'unavailable', owner: 'session-history', diagnostic: 'not yet' },
+        }),
+      )
     })
     h.clock.controls.advance(60_000)
     expect(refused).toBe(2)
