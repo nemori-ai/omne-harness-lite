@@ -1,0 +1,41 @@
+import type { Context } from '@deepseek-ai/cordis'
+import type { TenantId } from '@omne-harness/legal-identity'
+import { PLUGIN_CATEGORY, memberItemId } from '@omne-harness/plugin-host-local'
+import { tenantAssetSettingsKey } from '../governance/tenant-settings-service.ts'
+import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
+import { DEFINITION_CATEGORY } from './entry.ts'
+import { entriesOf } from './held-names.ts'
+
+/** `closed`: nobody opened it, or there is none to open. */
+export type SwitchStanding = 'open' | 'closed' | 'unavailable'
+
+const PLUGIN = `${PLUGIN_CATEGORY}:`
+
+/** Where the switches of a definition are kept: on its own holding, or on that of the plugin that brings it. */
+async function holderOf(ctx: Context, tenant: TenantId, name: string) {
+  const layers = await askerLayersOf(ctx, DEFINITION_CATEGORY)({ tenant })
+  const entries = layers && (await entriesOf(layers, DEFINITION_CATEGORY))
+  if (entries === undefined) return undefined
+  const from = entries.find(each => each.enabled && each.capability.name === name)?.from
+  return from?.startsWith(PLUGIN) === true
+    ? {
+        asset: { category: PLUGIN_CATEGORY, name: from.slice(PLUGIN.length) },
+        itemOf: (item: string) => memberItemId(DEFINITION_CATEGORY, name, item),
+      }
+    : { asset: { category: DEFINITION_CATEGORY, name }, itemOf: (item: string) => item }
+}
+
+/** Whether a person opened this switch of a definition the tenant holds. What a workspace carries has none: ask only for what is held. */
+export const definitionSwitchIn =
+  (ctx: Context) =>
+  async (tenant: TenantId, name: string, item: string): Promise<SwitchStanding> => {
+    const holder = await holderOf(ctx, tenant, name)
+    const settings = ctx.get(tenantAssetSettingsKey, false)
+    if (holder === undefined || settings === undefined) return 'unavailable'
+    const items = await settings.items({ tenant, asset: holder.asset })
+    if (items === 'unknown') return 'unavailable'
+    const view = items.find(each => each.item === holder.itemOf(item))
+    if (view?.kind !== 'ordinary') return 'closed'
+    const { value } = view.effective
+    return value.kind === 'set' && value.value === true ? 'open' : 'closed'
+  }

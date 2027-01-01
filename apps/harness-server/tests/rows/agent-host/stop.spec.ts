@@ -188,7 +188,6 @@ describe('the agent-host row: ordered stop with the Agent factory of this releas
           references: [],
           attributes: [],
         },
-        extensions: [],
       })
       const loops = started.tree.service<AgentLoopJournal<string>>(agentLoopJournalKey)!
       loops.openLoop = async input => fail({ kind: 'commit-unknown', operation: input.operation })

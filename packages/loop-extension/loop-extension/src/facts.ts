@@ -78,6 +78,7 @@ async function factsOf(
     capability: capability.name,
     assetRef: asset,
     holding: 'enabled',
+    ...(placed === undefined ? {} : { placed: true as const }),
     winner: { kind: 'version', version, declaration },
     run,
   }

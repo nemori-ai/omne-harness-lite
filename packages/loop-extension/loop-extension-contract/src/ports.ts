@@ -6,7 +6,7 @@ import type {
 import type { AssetLayerSource, Candidate, CapabilityId } from '@omne-harness/assets'
 import type { Access, TenantId } from '@omne-harness/legal-identity'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
-import type { EnabledExtensionsView } from './block.ts'
+import type { EnabledExtensionsView, EnabledMember } from './block.ts'
 
 export type PackageDirectory =
   | Readonly<{ kind: 'directory'; path: string }>
@@ -41,8 +41,14 @@ export type EnabledExtensionsRead =
   | Readonly<{ kind: 'view'; view: EnabledExtensionsView }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
+export type NamedExtension =
+  | Readonly<{ kind: 'usable'; member: EnabledMember; runs: 'builtin' | 'command' }>
+  | Readonly<{ kind: 'unusable'; reason: string }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+
 export interface EnabledExtensionsViews<P> {
   read(access: Access<P>): Promise<EnabledExtensionsRead>
+  named(access: Access<P>, name: string): Promise<NamedExtension>
 }
 
 export type BuiltinExtension = LoopExtensionImplementation['invoke']

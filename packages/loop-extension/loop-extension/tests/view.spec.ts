@@ -5,6 +5,7 @@ import {
   implementationOf,
   memberOfImplementation,
   membersAt,
+  namedExtension,
   type ExtensionFacts,
 } from '@omne-harness/loop-extension'
 
@@ -57,6 +58,16 @@ describe('the extensions a tenant has enabled', () => {
     ['no version wins the layers', { winner: { kind: 'none' } }],
     ['run is off', { run: { kind: 'value', value: false } }],
     ['run has no value', { run: { kind: 'absent' } }],
+    [
+      'it runs only where it is named, though run is on',
+      {
+        winner: {
+          kind: 'version',
+          version: 'v1',
+          declaration: declaration('out', { onlyWhereNamed: true }),
+        },
+      },
+    ],
   ] as const)('leaves an extension out when %s', (_name, change) => {
     expect(names(enabledView([facts('kept'), facts('out', change)], basis))).toEqual(['kept'])
   })
@@ -84,6 +95,80 @@ describe('the extensions a tenant has enabled', () => {
   it('is empty, not unavailable, when the tenant holds no extension', () => {
     expect(enabledView([], basis)).toEqual({ kind: 'view', view: { members: [], basis } })
   })
+})
+
+describe('an extension a definition names', () => {
+  const declared = (change: Partial<LoopExtensionDeclaration>): Partial<ExtensionFacts> => ({
+    winner: { kind: 'version', version: 'v1', declaration: declaration('probe', change) },
+  })
+  const command = declared({
+    implementation: { kind: 'command', interpreter: 'sh', entry: 'check.sh', timeout: 'PT5S' },
+  })
+
+  it.each([
+    ['run is on', {}],
+    ['run is off', { run: { kind: 'value', value: false } }],
+    ['run has no value', { run: { kind: 'absent' } }],
+    ['run cannot be read', { run: { kind: 'unavailable' } }],
+    ['it runs only where it is named', declared({ onlyWhereNamed: true })],
+    ['a plugin brings its builtin', { placed: true }],
+  ] as [string, Partial<ExtensionFacts>][])('is usable whatever its setting: %s', (_, change) => {
+    expect(namedExtension(facts('probe', change))).toMatchObject({
+      kind: 'usable',
+      runs: 'builtin',
+      member: { capability: 'probe', assetRef: 'asset/probe', version: 'v1' },
+    })
+  })
+
+  it('says that it runs a command, for the person to have a word in it', () => {
+    expect(namedExtension(facts('probe', command))).toMatchObject({
+      kind: 'usable',
+      runs: 'command',
+    })
+  })
+
+  it.each([
+    ['the tenant does not hold it', undefined, /does not hold/u],
+    ['it is disabled', { holding: 'disabled' }, /disabled/u],
+    ['no version is in force', { winner: { kind: 'none' } }, /no version/u],
+    [
+      'it stands on a point of a loop',
+      declared({ position: 'default.batch_ready' as never }),
+      /point of a loop/u,
+    ],
+    ['a plugin brings a command', { ...command, placed: true }, /runs a program/u],
+  ] as [string, Partial<ExtensionFacts> | undefined, RegExp][])(
+    'is unusable and says why: %s',
+    (_, change, reason) => {
+      const given = change === undefined ? undefined : facts('probe', change)
+      expect(namedExtension(given)).toEqual({
+        kind: 'unusable',
+        reason: expect.stringMatching(reason),
+      })
+    },
+  )
+
+  it.each([
+    ['its version', { winner: { kind: 'unavailable' } }],
+    ['its declaration', { winner: { kind: 'version', version: 'v1', declaration: null } }],
+  ] as [string, Partial<ExtensionFacts>][])(
+    'is unavailable, and not taken as missing, when %s cannot be read',
+    (_, change) => {
+      expect(namedExtension(facts('probe', change)).kind).toBe('unavailable')
+    },
+  )
+})
+
+it('an extension that runs only where it is named leaves the view readable, whatever its setting is', () => {
+  const named = facts('named', {
+    winner: {
+      kind: 'version',
+      version: 'v1',
+      declaration: declaration('named', { onlyWhereNamed: true }),
+    },
+    run: { kind: 'unavailable' },
+  })
+  expect(names(enabledView([facts('kept'), named], basis))).toEqual(['kept'])
 })
 
 describe('the members of a position', () => {

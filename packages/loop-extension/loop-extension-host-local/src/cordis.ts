@@ -73,6 +73,9 @@ class HostViews extends EnabledExtensionsViewsService<unknown> {
   read(...args: Parameters<EnabledExtensionsViews<unknown>['read']>) {
     return this.views.read(...args)
   }
+  named(...args: Parameters<EnabledExtensionsViews<unknown>['named']>) {
+    return this.views.named(...args)
+  }
 }
 
 class HostImplementations extends ExtensionImplementationsService<unknown> {
@@ -121,7 +124,7 @@ export const loopExtensionPlugin = definePlugin({
   Config: hostConfig,
   apply(ctx: Context, config: LoopExtensionHostConfig = {}) {
     const sources = sourcesOf(ctx)
-    const views = createEnabledExtensionsViews({ sources })
+    const views = createEnabledExtensionsViews({ sources, builtins: builtinsOf(ctx) })
     const commands = commandHostOf(ctx, sources, config)
     new HostViews(ctx, views)
     new HostImplementations(

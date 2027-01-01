@@ -254,6 +254,15 @@ describe('the run setting', () => {
   })
 })
 
+it('an extension that runs only where it is named has no run setting, and its summary says whom it is for', async () => {
+  const declaration = { ...builtin(), onlyWhereNamed: true }
+  const body = await bodyOf({ [DECLARATION_PATH]: text(declaration) })
+  const context = { capabilityName: 'probe', definition: 'v1' }
+  expect(contract.settings?.(body, context)).toBe(null)
+  const facts = contract.summarize?.(body, context)?.facts
+  expect(facts).toContainEqual({ name: '管到谁', text: '只管点名它的 agent' })
+})
+
 describe('the summary of a version', () => {
   const context = { capabilityName: 'probe', definition: 'v1' }
 

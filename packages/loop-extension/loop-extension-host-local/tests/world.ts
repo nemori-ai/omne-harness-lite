@@ -32,6 +32,7 @@ import {
   LOOP_EXTENSION_CATEGORY,
   loopExtensionBodyContract,
   loopExtensionCategoryDisplay,
+  type BuiltinExtensions,
   type ExtensionSources,
   type RunSetting,
   type TenantExtensionSources,
@@ -86,6 +87,11 @@ function packageOf(files: Readonly<Record<string, string>>): PackageReader {
       return found === undefined ? fail('entry-not-found' as const) : succeed(found)
     },
   }
+}
+
+/** An assembly with no builtin implementation in it. */
+export const NO_BUILTINS: Pick<BuiltinExtensions, 'lookup'> = {
+  lookup: () => ({ kind: 'absent' }),
 }
 
 export const probe = (

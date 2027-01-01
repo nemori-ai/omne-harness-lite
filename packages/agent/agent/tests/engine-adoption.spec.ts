@@ -101,7 +101,7 @@ function adopting(
     ...('kind' in written ? {} : written),
   }
   assembly.controls.adoptions.resolve.always(async () =>
-    'kind' in written ? fail(written) : succeed({ definition, extensions: [] }),
+    'kind' in written ? fail(written) : succeed({ definition }),
   )
   const admits = createScriptedMessageHandoff<Principal>().port
   assembly.controls.handoff.prepare.always(input => admits.prepare(input))
@@ -438,7 +438,7 @@ describe('a live loop does not dispatch to a live loop by a name it writes (C108
       references: [AGENTS],
       attributes: [],
     }
-    assembly.controls.adoptions.resolve.always(async () => succeed({ definition, extensions: [] }))
+    assembly.controls.adoptions.resolve.always(async () => succeed({ definition }))
     const admits = createScriptedMessageHandoff<Principal>().port
     assembly.controls.handoff.prepare.always(input => admits.prepare(input))
     const opened: string[] = []

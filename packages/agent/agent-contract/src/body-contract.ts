@@ -11,9 +11,16 @@ import {
   type JudgeContext,
   type Judgment,
 } from '@omne-harness/assets'
+import { definitionSwitches, letThroughProblem } from './let-through.ts'
 import { REASONING_EFFORTS } from '@omne-harness/model-contract'
 import type { Shape } from '@omne-harness/shape'
-import { AGENT_TYPES, INSTRUCTION_LIMITS, attributeItem, type AttributeItem } from './definition.ts'
+import {
+  AGENT_TYPES,
+  INSTRUCTION_LIMITS,
+  attributeItem,
+  type AgentDefinition,
+  type AttributeItem,
+} from './definition.ts'
 import { instructionsProblem, summaryProblem } from './judge-definition.ts'
 import { AGENT_FILE, agentDefinitionLayout } from './layout.ts'
 import {
@@ -34,7 +41,7 @@ export const agentDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     '发布之后用 Agents 把一件活交给它，或者按它的名字开一个会话：它最后那句回话就是交回给你的东西。',
   creation: `一个目录，根下只有一个 ${AGENT_FILE}：头部写名字、说明与引用的能力，正文是它的提示词。`,
   authoring: [
-    `A definition is a directory with one file, ${AGENT_FILE}: a frontmatter, then the instructions the agent works by. Whole and minimal:`,
+    `A definition is a directory with one file, ${AGENT_FILE}: a frontmatter, then the instructions the agent works by. Minimal:`,
     '---',
     'name: reviewer',
     'summary: Reviews one file and reports the problems it finds. Fit for a second look at a change.',
@@ -44,18 +51,19 @@ export const agentDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     'You review code. Read the file you are given and report the problems you find, the worst first.',
     'name is also the name of its directory. summary is read by the agent that chooses whom to hand work to.',
     'references lists the capabilities it uses, each {category, name, resident?, optional?}. A reference with resident: true is in every request a session made with it sends: a tool (of the release, or published here under category tool) and an mcp endpoint are declared as tools, and the name and description of a skill go into the system prompt. A session goes without a resident skill or mcp endpoint that is not there; a resident tool that is not there keeps it from starting, unless the reference says optional: true.',
-    'Other fields: attributes (a list of names: model, first_token_wait_limit, post_first_token_stall_limit) and permissionBounds.',
+    'Other fields: attributes (a list of names: model, first_token_wait_limit, post_first_token_stall_limit), permissionBounds and letThrough.',
+    'A reference of category loop-extension is a check that runs for this agent; without it the agent does not start.',
     'type: master, a person picks it for a new session, and it can be handed work too; non-master, or left out, it is only handed work.',
-    'defaultModel takes { name, reasoningEffort? }. inherit: { from: official, categories: [tool, skill], resident: true } takes in every official tool and skill there is, unlisted; from: tenant takes in what this tenant and its organization hold in force, with category mcp for their MCP endpoints. What comes or goes later follows by itself; one that cannot be used is left out.',
+    'defaultModel takes { name, reasoningEffort? }. inherit: { from: official, categories: [tool, skill], resident: true } takes in every official tool and skill there is, unlisted; from: tenant takes in what this tenant and its organization hold in force, with category mcp for their MCP endpoints. It follows what comes or goes; what cannot be used is left out.',
     'notInCalls: [heading, ...] names first-level headings of the instructions whose parts a voice call leaves out: how the work is done, which the session it hands work to still follows. Without it, a call takes them whole.',
-    'defaultLoop names the loop a session of this definition runs when it selects none; without it, the official loop. allowedLoops lists the loops such a session may select; without it, any that fits. A loop fits when the definition gives what its nodes use: the tools, the definitions they hand work to, and a model of each kind they ask.',
+    'defaultLoop names the loop of a session that selects none; without it, the official one. allowedLoops: those a session may select; without it, any that fits. A loop fits when the definition gives what its nodes use: the tools, the definitions they hand work to, and a model of each kind they ask.',
     'Its last reply is what the one who handed it work with Agents receives. Published again, it is used from the next run.',
-    'Unpublished, under .omne/agents/<name>/ in a workspace, it is only ever non-master and can be handed work from the next turn of a session there; a person can start a session with it only once it is published, and only when its type is master.',
+    'Unpublished, under .omne/agents/<name>/ in a workspace, it is only ever non-master: it can be handed work from the next turn of a session there, and no session is started with it.',
   ].join('\n'),
 })
 
 const schemaRead = readBodyText(
-  '{"kind":"agent-definition-body","properties":{"name":"string","type":"master|non-master","summary":"string","references":"[{capability:{category,name},resident?,optional?}]","attributes":"[{item}]","instructions?":"[{id,text,notInCalls?}]","permissionBounds?":"[{capabilityId,enforcementKey,allowedSet}]","defaultLoop?":"string","allowedLoops?":"[string]","defaultModel?":"{name,reasoningEffort?}","inherit?":"{from,categories,resident?}"}}',
+  '{"kind":"agent-definition-body","properties":{"name":"string","type":"master|non-master","summary":"string","references":"[{capability:{category,name},resident?,optional?}]","attributes":"[{item}]","instructions?":"[{id,text,notInCalls?}]","permissionBounds?":"[{capabilityId,enforcementKey,allowedSet}]","letThrough?":"[{capabilityId,enforcementKey,target?}]","defaultLoop?":"string","allowedLoops?":"[string]","defaultModel?":"{name,reasoningEffort?}","inherit?":"{from,categories,resident?}"}}',
   {
     maxBytes: 1000,
     maxDepth: 8,
@@ -80,6 +88,7 @@ type BodyRefusal =
   | 'duplicate-attribute'
   | 'invalid-instructions'
   | 'invalid-permission-bounds'
+  | 'invalid-let-through'
   | 'invalid-loops'
   | 'invalid-default-model'
   | 'invalid-inherit'
@@ -107,6 +116,10 @@ export function agentBodyContract(): SyncBodyContract {
       return decodeOrThrow(body, context).references
     },
     layout: agentDefinitionLayout,
+    settings(body, context) {
+      decodeOrThrow(body, context)
+      return definitionSwitches(plainOf(body as JsonValue) as AgentDefinition)
+    },
   }
 }
 
@@ -154,6 +167,8 @@ function decode(body: unknown, context?: JudgeContext): Decoded {
     return reject('invalid-default-model')
   if (inheritProblem(plainOf(valueAt(members, 'inherit'))) !== undefined)
     return reject('invalid-inherit')
+  if (letThroughProblem(plainOf(valueAt(members, 'letThrough'))) !== undefined)
+    return reject('invalid-let-through')
   if (!onlyKeys(members, BODY_KEYS)) return reject('unknown-field')
   return { ok: true, references: references.ids, items: items.items }
 }
@@ -221,6 +236,18 @@ const bodyShape: Shape = {
         },
       }),
     },
+    letThrough: {
+      optional: true,
+      says: 'what it asks to do unasked, each a switch the person opens',
+      shape: list({
+        kind: 'object',
+        fields: {
+          capabilityId: { shape: text },
+          enforcementKey: { shape: text },
+          target: { shape: text, optional: true },
+        },
+      }),
+    },
     defaultLoop: { shape: text, optional: true },
     allowedLoops: { shape: list(text), optional: true },
     defaultModel: {
@@ -264,6 +291,7 @@ const BODY_KEYS = [
   'attributes',
   'instructions',
   'permissionBounds',
+  'letThrough',
   'defaultLoop',
   'allowedLoops',
   'defaultModel',

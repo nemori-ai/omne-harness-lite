@@ -88,6 +88,9 @@ export function withEngineControls(
 
 export type EngineHost = Readonly<{ halts: HaltLedger; measure?: AgentMeasure }>
 
+const wordsOf = (failure: Failure): Readonly<{ said?: string }> =>
+  failure.kind === 'invalid' && failure.field === 'extensions' ? { said: failure.reason } : {}
+
 export function engineReports(
   binding: Pick<AgentRuntimeOptions['binding'], 'instance' | 'tenant'>,
   host: Pick<RoutingHold, 'warn' | 'failed'>,
@@ -102,7 +105,7 @@ export function engineReports(
     stopped(execution, failure, calls, closing) {
       if (failure !== null) {
         const step = `call-${calls}`
-        halts.record(execution, { step, failure: failure.kind, closing })
+        halts.record(execution, { step, failure: failure.kind, closing, ...wordsOf(failure) })
         host.failed(execution, `failure=${failure.kind}`)
         host.warn(
           `agent run stopped on a failure: ${where(execution)} step=${step} ` +

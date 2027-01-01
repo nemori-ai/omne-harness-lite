@@ -12,6 +12,7 @@ export type {
   EnabledExtensionsRead,
   EnabledExtensionsViews,
   ExtensionSources,
+  NamedExtension,
   PackageDirectory,
   RunLocation,
   RunLocations,

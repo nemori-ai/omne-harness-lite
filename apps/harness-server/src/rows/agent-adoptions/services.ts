@@ -30,6 +30,7 @@ import {
   type UnusableDefinition,
 } from './definition-catalog.ts'
 import { entriesOf } from './held-names.ts'
+import { namedChecksIn, refusalOf } from './named-checks.ts'
 import type { OfficialDefinitions } from './official-definitions.ts'
 
 export { DEFINITION_CATEGORY }
@@ -188,6 +189,18 @@ export class AgentAdoptionsImpl extends AgentAdoptionsService<unknown> {
     this.reading = reading
   }
 
+  override readonly named: AgentAdoptionsService<unknown>['named'] = async input => {
+    const resolved = await this.resolve(input)
+    if ('failure' in resolved) return resolved
+    const { name, references } = resolved.ok.definition
+    const carried = inWorkspace(input.adoption.revision)
+    const checks = await namedChecksIn(this.ctx)(input, { name, references, carried })
+    if (checks.kind === 'read') return succeed(checks.members)
+    return checks.kind === 'refused'
+      ? fail({ kind: 'invalid', field: 'extensions', reason: refusalOf(checks) })
+      : fail({ kind: 'unavailable', owner: OWNER, diagnostic: checks.diagnostic })
+  }
+
   readonly resolve: AgentAdoptions<unknown>['resolve'] = async (input): Promise<Resolved> => {
     const judged = judgeAdoption(input.adoption)
     if ('failure' in judged)
@@ -211,9 +224,6 @@ export class AgentAdoptionsImpl extends AgentAdoptionsService<unknown> {
       return fail({ kind: 'unavailable', owner: OWNER, diagnostic: read.diagnostic })
     if (read.kind === 'absent')
       return fail({ kind: 'invalid', field: 'adoption', reason: read.reason })
-    return succeed({
-      definition: standsFor(read.side),
-      extensions: [],
-    })
+    return succeed({ definition: standsFor(read.side) })
   }
 }

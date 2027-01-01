@@ -4,6 +4,7 @@ export {
   memberOfImplementation,
   membersAt,
   membersAtPoint,
+  namedExtension,
   type EnabledViewResult,
   type ExtensionFacts,
 } from './view.ts'
