@@ -4,23 +4,35 @@ import { isWithin, rangeOf, sheetOf, TAG_NAME, type Held } from './edit-excel.ts
 import { workbookFacts } from './excel-facts.ts'
 import { workbookOf } from './excel.ts'
 import { isSameContent, type CellFact, type SheetFacts } from './facts.ts'
-import { BadPart, openPackage, type OfficePackage } from './package.ts'
+import { BadPart, openPackage, type OfficeKind, type OfficePackage } from './package.ts'
 import { spliced, xmlWritten, type Splice } from './splice.ts'
 import { columnLetters } from './table-rows.ts'
 import { BadXml } from './xml.ts'
 import { repacked, type PackageLimits, type Unreadable } from './zip.ts'
 
-const WITH_MACROS = /application\/vnd\.ms-excel\.(?:sheet|template)\.macroEnabled\.main\+xml/iu
-const PLAIN = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml'
+const WITH_MACROS = /application\/vnd\.ms-(?:word|excel|powerpoint)\.\w+\.macroEnabled\.main\+xml/iu
+const PLAIN: Readonly<Record<OfficeKind, string>> = {
+  word: 'wordprocessingml.document',
+  excel: 'spreadsheetml.sheet',
+  powerpoint: 'presentationml.presentation',
+}
 
-function withoutMacros(pack: OfficePackage): Uint8Array {
+function copyWithout(pack: OfficePackage): Uint8Array {
   const types = '[Content_Types].xml'
   const changed: Changed = new Map()
   const macros = pack.relationsOf(pack.main).find(({ type }) => type === 'vbaProject')?.target
   if (macros !== undefined && pack.nameOf(macros) !== undefined) dropPart(pack, macros, changed)
   const held = changed.get(pack.nameOf(types)!)
   const source = held === undefined ? pack.text(types)! : new TextDecoder().decode(held)
-  changed.set(pack.nameOf(types)!, partOf(source.replace(WITH_MACROS, PLAIN)))
+  changed.set(
+    pack.nameOf(types)!,
+    partOf(
+      source.replace(
+        WITH_MACROS,
+        `application/vnd.openxmlformats-officedocument.${PLAIN[pack.kind]}.main+xml`,
+      ),
+    ),
+  )
   return repacked(pack.entries, changed)
 }
 
@@ -33,16 +45,16 @@ const damagedOr = <T>(act: () => T): T | 'damaged' => {
   }
 }
 
-/** A workbook as a program that counts takes it: without its macros. The copy is never given to anybody. */
-export const countable = (
+/** A file as another program is given it: without its macros. The copy is never given to anybody. */
+export const withoutMacros = (
   bytes: Uint8Array,
   limits: PackageLimits,
-): Uint8Array | Unreadable | 'no-workbook' =>
+): Readonly<{ kind: OfficeKind; bytes: Uint8Array }> | Unreadable =>
   damagedOr(() => {
     const pack = openPackage(bytes, limits)
     if (typeof pack === 'string') return pack
-    if (pack.kind !== 'excel') return 'no-workbook'
-    return WITH_MACROS.test(pack.text('[Content_Types].xml') ?? '') ? withoutMacros(pack) : bytes
+    const hasMacros = WITH_MACROS.test(pack.text('[Content_Types].xml') ?? '')
+    return { kind: pack.kind, bytes: hasMacros ? copyWithout(pack) : bytes }
   })
 
 export type CountInput = Readonly<{

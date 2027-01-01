@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { layoutFaults } from '@omne-harness/office-files'
 import { unzipSync } from 'fflate'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { createOfficeLayout, type OfficeLayout } from '@omne-harness/office-files-engine'
 import { confined } from '../src/layout-place.ts'
 import { createLayout, type Layout, type LayoutLimits } from '../src/layout.ts'
 import { book, deck, text } from './whole-files.ts'
@@ -161,6 +162,50 @@ describe('the layout program', () => {
       'done',
     ])
     expect(asked).toEqual([])
+  })
+})
+
+describe('a file between the sums over it and the layout program', () => {
+  const made: OfficeLayout[] = []
+  afterEach(async () => {
+    await Promise.all(made.splice(0).map(each => each.close()))
+  })
+  function officeLayout() {
+    const sums = { entries: 1_000, expandedBytes: 1e8, saidCharacters: 1e6 }
+    made.push(createOfficeLayout({ ...LIMITS, ...sums, heapMegabytes: 512, idleMs: 1_000 }))
+    return made.at(-1)!
+  }
+
+  it('gets the values of its formulas and keeps all else', async () => {
+    const counted = await officeLayout().recounted({ bytes: SUM }, live())
+    if ('none' in counted) throw new Error(counted.said)
+    expect(counted.written).toEqual([{ at: '表!B1', value: '42' }])
+    expect(cellIn(counted.bytes, 'B1')).toBe('42')
+    const again = await officeLayout().recounted({ bytes: counted.bytes, base: SUM }, live())
+    expect(again).toMatchObject({ written: [], apart: [], uncounted: [] })
+  })
+
+  it('is seen with what is wrong in it', async () => {
+    const long = deck(['好', '很长的一句话。'.repeat(20)])
+    const seen = await officeLayout().seen({ bytes: long, part: { pages: [2] } }, live())
+    if ('none' in seen) throw new Error(seen.said)
+    expect(seen).toMatchObject({
+      pages: 2,
+      pictures: [{ page: 2 }],
+      found: [{ at: '第 2 张 › 标题 1' }],
+    })
+  })
+
+  it('says why it cannot be', async () => {
+    const layout = officeLayout()
+    expect(await layout.recounted({ bytes: text(['字']) }, live())).toMatchObject({
+      none: 'unreadable',
+      said: expect.stringContaining('only an Excel workbook'),
+    })
+    expect(await layout.seen({ bytes: new Uint8Array(9), part: {} }, live())).toEqual({
+      none: 'unreadable',
+      said: 'it is no whole office file',
+    })
   })
 })
 

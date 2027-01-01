@@ -1,4 +1,4 @@
-import { countable, editOffice, withCounted, type CountInput } from '@omne-harness/office-files'
+import { editOffice, withCounted, withoutMacros, type CountInput } from '@omne-harness/office-files'
 import {
   packed,
   relations,
@@ -136,11 +136,11 @@ describe('a workbook that was counted', () => {
     expect(withCounted({ bytes, counted: new Uint8Array(9) }, LIMITS)).toBe('damaged')
     expect(withCounted({ bytes: new Uint8Array(9), counted: bytes }, LIMITS)).toBe('damaged')
     expect(withCounted({ bytes, counted: bytes, base: new Uint8Array(9) }, LIMITS)).toBe('damaged')
-    expect(countable(new Uint8Array(9), LIMITS)).toBe('damaged')
+    expect(withoutMacros(new Uint8Array(9), LIMITS)).toBe('damaged')
   })
 })
 
-describe('a workbook as it is given to be counted', () => {
+describe('a file as it is given to another program', () => {
   const MACROS = 'application/vnd.ms-excel.sheet.macroEnabled.main+xml'
   const withMacros = packed(
     'excel',
@@ -157,9 +157,10 @@ describe('a workbook as it is given to be counted', () => {
   )
 
   it('has no macros, and the file they were in keeps them', () => {
-    const copy = countable(withMacros, LIMITS)
+    const copy = withoutMacros(withMacros, LIMITS)
     if (typeof copy === 'string') throw new Error(copy)
-    const parts = readZip(copy, LIMITS)
+    expect(copy.kind).toBe('excel')
+    const parts = readZip(copy.bytes, LIMITS)
     expect([...parts.keys()]).not.toContain('xl/vbaProject.bin')
     const types = new TextDecoder().decode(unpacked(parts.get('[Content_Types].xml')!))
     expect(types).toContain('spreadsheetml.sheet.main+xml')
@@ -171,10 +172,25 @@ describe('a workbook as it is given to be counted', () => {
     )
   })
 
-  it('is the same when it has none, and is a workbook', () => {
+  it.each([
+    ['word', 'word/document.xml', 'vnd.ms-word.document', 'wordprocessingml.document'],
+    [
+      'powerpoint',
+      'ppt/presentation.xml',
+      'vnd.ms-powerpoint.slideshow',
+      'presentationml.presentation',
+    ],
+  ] as const)('is a plain one of its kind: %s', (kind, main, type, plain) => {
+    const bytes = packed(kind, { [main]: '<x/>' }, `application/${type}.macroEnabled.main+xml`)
+    const copy = withoutMacros(bytes, LIMITS)
+    if (typeof copy === 'string') throw new Error(copy)
+    expect(copy.kind).toBe(kind)
+    const types = unpacked(readZip(copy.bytes, LIMITS).get('[Content_Types].xml')!)
+    expect(new TextDecoder().decode(types)).toContain(`officedocument.${plain}.main+xml`)
+  })
+
+  it('is the same when it has none', () => {
     const plain = book([[1]])
-    expect(countable(plain, LIMITS)).toBe(plain)
-    const text = packed('word', { 'word/document.xml': '<w:document><w:body/></w:document>' })
-    expect(countable(text, LIMITS)).toBe('no-workbook')
+    expect(withoutMacros(plain, LIMITS)).toEqual({ kind: 'excel', bytes: plain })
   })
 })

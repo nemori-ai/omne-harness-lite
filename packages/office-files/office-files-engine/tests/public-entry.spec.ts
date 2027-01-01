@@ -85,10 +85,11 @@ const longer = workbook([
 ])
 
 describe('the engine office.read-text', () => {
-  it('exports the engine, its name and the comparer', () => {
+  it('exports the engine, its name, the comparer and the layout', () => {
     expect(Object.keys(rootEntry).sort()).toEqual([
       'OFFICE_TEXT_ENGINE',
       'createOfficeComparer',
+      'createOfficeLayout',
       'createOfficeTextEngine',
     ])
   })

@@ -5,8 +5,12 @@ import type {
   EngineParameters,
 } from '@omne-harness/media-contract'
 import type { Compared, CompareInput, ReadLimits } from '@omne-harness/office-files'
-import type { ReadAnswer, ReadJob } from './reading-thread.ts'
-import { createReadingThreads, type Ended, type ThreadLimits } from './threads.ts'
+import type { ReadAnswer, ReadInput } from './reading-thread.ts'
+import { createReadingThreads, type Done, type ThreadLimits } from './threads.ts'
+
+export { createOfficeLayout } from './office-layout.ts'
+export type { OfficeLayout, OfficeLayoutLimits, Seen, Recounted } from './office-layout.ts'
+export type { Part, Picture, Unlaid } from './layout.ts'
 
 export type OfficeTextLimits = ReadLimits &
   ThreadLimits &
@@ -47,9 +51,11 @@ function charactersOf({ characters }: EngineParameters): number {
   throw new TypeError(`${OFFICE_TEXT_ENGINE}: characters is a positive whole number`)
 }
 
-function outputOf(read: ReadAnswer | Ended): EngineOutput {
-  if (typeof read === 'string')
-    return { kind: 'failed', reason: read === 'stopped' ? 'unavailable' : 'error' }
+function outputOf(answer: Done<ReadAnswer>): EngineOutput {
+  if (answer === 'too-large') return { kind: 'inconvertible', reason: answer }
+  if (typeof answer === 'string')
+    return { kind: 'failed', reason: answer === 'stopped' ? 'unavailable' : 'error' }
+  const { done: read } = answer
   return 'text' in read
     ? { kind: 'converted', text: read.text, derived: [] }
     : { kind: 'inconvertible', reason: read.none }
@@ -71,9 +77,9 @@ export function createOfficeTextEngine(
 ): Readonly<{ engine: ConverterEngine; threads(): number; close(): Promise<void> }> {
   const threads = createReadingThreads(limits)
   const { entries, expandedBytes, saidCharacters } = limits
-  const read = async (bytes: Uint8Array, as: ReadJob['as'], signal: AbortSignal) =>
+  const read = async (bytes: Uint8Array, as: ReadInput['as'], signal: AbortSignal) =>
     outputOf(
-      await threads.read({ bytes, limits: { entries, expandedBytes, saidCharacters }, as }, signal),
+      await threads.ask('read', { bytes, as }, { entries, expandedBytes, saidCharacters }, signal),
     )
   return {
     engine: {
@@ -100,10 +106,14 @@ export function createOfficeComparer(limits: ReadLimits & ThreadLimits): Readonl
   const threads = createReadingThreads(limits)
   return {
     async compare(input, signal) {
-      const job = { input, limits: { entries, expandedBytes, saidCharacters } }
-      const answer = await threads.compare(job, signal)
-      if (typeof answer === 'string') return 'failed'
-      return 'compared' in answer ? answer.compared : { kind: 'not-compared', why: 'too-large' }
+      const answer = await threads.ask(
+        'compare',
+        input,
+        { entries, expandedBytes, saidCharacters },
+        signal,
+      )
+      if (answer === 'too-large') return { kind: 'not-compared', why: answer }
+      return typeof answer === 'string' ? 'failed' : answer.done
     },
     threads: threads.threads,
     close: threads.close,
