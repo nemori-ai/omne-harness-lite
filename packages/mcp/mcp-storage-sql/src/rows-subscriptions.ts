@@ -149,7 +149,7 @@ export function receiveBatch(
   return stored
 }
 
-/** One commit: the row turns terminated with its reason a revision on, and the sequence ends with that; another registration is left as it is. */
+/** One commit: the row turns terminated with its reason a revision on, and the sequence ends with that; another registration is left as it is, and one ended before is not ended twice. */
 export function endSubscription(
   port: SqlPort,
   cells: RegistrationCells,
@@ -158,8 +158,9 @@ export function endSubscription(
 ): 'ended' | 'absent' {
   const stored = loadSubscription(port, cells)
   if (stored === null) return 'absent'
-  const { registration } = stored.row as Readonly<{ registration?: string }>
-  if ((registration ?? null) !== cells.registration) return 'absent'
+  const standing = stored.row as Readonly<{ registration?: string; state: string }>
+  if ((standing.registration ?? null) !== cells.registration) return 'absent'
+  if (standing.state === 'terminated') return 'ended'
   insert(port, cells, next(port, cells), 'ended', null, at, { reason })
   const row = { ...(stored.row as object), state: 'terminated', reason }
   port.execute(

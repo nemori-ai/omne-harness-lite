@@ -30,6 +30,13 @@ export type Ready =
   | Readonly<{ kind: 'waiting' }>
   | Readonly<{ kind: 'ended'; reason: TerminationReason }>
 
+/** What is heard of a subscription while it is received. `withdrawn`: judged of the registration in `standing`, not of one before it; `touched`: since it was asked last. */
+export type ReceiverNotes = Readonly<{
+  withdrawn(): boolean
+  standing(row: SubscriptionRow): void
+  touched(): boolean
+}>
+
 export type ReceiverContext = Readonly<{
   key: SubscriptionKey
   records: EventRecords
@@ -41,7 +48,7 @@ export type ReceiverContext = Readonly<{
   /** A subscription made by this receiver's subscribe starts where the peer is; any other one with no position may have missed some. */
   fresh: boolean
   ready(): Promise<Ready>
-  withdrawn(): boolean
+  notes: ReceiverNotes
   changed(): void
   deliver(): void
   started(): void
@@ -51,6 +58,7 @@ type Gap = Extract<GapReason, 'peer-truncated' | 'possibly-missed'> | null
 
 type RunEnd =
   | Readonly<{ kind: 'stopped' }>
+  | Readonly<{ kind: 'gone' }>
   | Readonly<{ kind: 'terminated'; reason: TerminationReason }>
   | Readonly<{ kind: 'header-mismatch' }>
   | Readonly<{ kind: 'broken'; progressed: boolean }>
@@ -60,6 +68,7 @@ const NOT_FOUND = -32023
 const HEADER_MISMATCH = -32020
 const UNSUPPORTED = -32026
 const STOPPED: RunEnd = { kind: 'stopped' }
+const GONE: RunEnd = { kind: 'gone' }
 const ABANDONED: TransportFailure = { kind: 'no-answer', cause: 'abandoned' }
 
 const terminationOf = (code: number | null): TerminationReason =>
@@ -121,7 +130,7 @@ const WITHDRAWN: RunEnd = { kind: 'terminated', reason: 'unavailable' }
 
 const endOf = (result: Exclude<Stored, 'ok'>, intake: Intake): RunEnd =>
   result === 'absent'
-    ? STOPPED
+    ? GONE
     : result === 'withdrawn'
       ? WITHDRAWN
       : { kind: 'broken', progressed: intake.progressed }
@@ -258,22 +267,22 @@ async function marked(
   }
 }
 
-/** Ends the subscription with its reason in one commit; the consumer hears of it after what came before. False when the storage did not take it: it stays owed. */
+/** Ends the subscription with its reason in one commit; the consumer hears of it after what came before. `owed`: the storage did not take it; `gone`: that registration stands no more. */
 async function ended(
   context: ReceiverContext,
   { registration }: SubscriptionRow,
   reason: TerminationReason,
-): Promise<boolean> {
+): Promise<'ended' | 'gone' | 'owed'> {
   const at = context.clock.now().toISOString()
   const done = await ask(
     () => context.records.end(context.key, registration, reason, at),
     fail('unavailable' as const),
   )
-  if ('ok' in done && done.ok === 'ended') {
-    context.changed()
-    context.deliver()
-  }
-  return 'ok' in done
+  if ('failure' in done) return 'owed'
+  if (done.ok === 'absent') return 'gone'
+  context.changed()
+  context.deliver()
+  return 'ended'
 }
 
 const restMs = (context: ReceiverContext, attempt: number): number =>
@@ -283,10 +292,12 @@ async function ending(
   context: ReceiverContext,
   row: SubscriptionRow,
   reason: TerminationReason,
-): Promise<void> {
-  for (let attempt = 0; !(await ended(context, row, reason)); attempt += 1) {
+): Promise<'stop' | 'anew'> {
+  for (let attempt = 0; ; attempt += 1) {
+    const end = await ended(context, row, reason)
+    if (end !== 'owed') return end === 'gone' ? 'anew' : 'stop'
     await context.pause(restMs(context, attempt))
-    if (context.signal.aborted) return
+    if (context.signal.aborted) return 'stop'
   }
 }
 
@@ -294,18 +305,25 @@ type Opened = Extract<Ready, { kind: 'ready' }>
 type Opening =
   | Readonly<{ kind: 'stop' }>
   | Readonly<{ kind: 'again' }>
+  | Readonly<{ kind: 'anew' }>
   | Readonly<{ kind: 'open'; row: SubscriptionRow; ready: Opened }>
 
 const STOP = { kind: 'stop' } as const
 const AGAIN = { kind: 'again' } as const
+const ANEW = { kind: 'anew' } as const
 
 async function opening(context: ReceiverContext): Promise<Opening> {
+  context.notes.touched()
   const read = await rowOf(context)
   if ('failure' in read) return AGAIN
   if (read.ok === 'absent' || read.ok.state === 'terminated') return STOP
+  context.notes.standing(read.ok)
   const ready = await context.ready()
   if (context.signal.aborted) return STOP
-  if (ready.kind === 'ended') return (await ended(context, read.ok, ready.reason)) ? STOP : AGAIN
+  if (ready.kind === 'ended') {
+    const end = await ended(context, read.ok, ready.reason)
+    return end === 'ended' ? STOP : end === 'gone' ? ANEW : AGAIN
+  }
   if (ready.kind === 'waiting') {
     await marked(context, 'waiting', null)
     return AGAIN
@@ -314,16 +332,19 @@ async function opening(context: ReceiverContext): Promise<Opening> {
   return { kind: 'open', row: read.ok, ready }
 }
 
+type Next = 'stop' | 'again' | 'progressed' | 'anew'
+
 async function afterward(
   context: ReceiverContext,
   end: RunEnd,
   { row, ready }: Extract<Opening, { kind: 'open' }>,
-): Promise<'stop' | 'again' | 'progressed'> {
+): Promise<Next> {
   if (end.kind === 'stopped') return 'stop'
+  if (end.kind === 'gone') return 'anew'
   if (end.kind === 'terminated') {
-    await ending(context, row, end.reason)
+    const next = await ending(context, row, end.reason)
     if (end.reason === 'type-gone' || end.reason === 'schema-changed') await ready.refetch()
-    return 'stop'
+    return next
   }
   if (end.kind === 'header-mismatch') await ready.refetch()
   return end.kind === 'broken' && end.progressed ? 'progressed' : 'again'
@@ -335,8 +356,7 @@ export async function receive(context: ReceiverContext): Promise<void> {
   let opened = false
   while (!context.signal.aborted) {
     const step = await opening(context)
-    if (step.kind === 'stop') return
-    let next: 'stop' | 'again' | 'progressed' = 'again'
+    let next: Next = step.kind === 'open' ? 'again' : step.kind
     if (step.kind === 'open') {
       const { row, ready } = step
       const first: Gap =
@@ -347,10 +367,11 @@ export async function receive(context: ReceiverContext): Promise<void> {
       const end = await run(context, ready.transport, requestOf(ready.type, row), intake, first)
       next = await afterward(context, end, step)
     }
+    if (next === 'stop' && !context.signal.aborted && context.notes.touched()) next = 'anew'
     if (next === 'stop') return
-    const endsAtOnce = step.kind === 'open' && context.withdrawn()
-    if (endsAtOnce) continue
-    attempt = next === 'progressed' ? 0 : attempt
+    const endsAtOnce = step.kind === 'open' && context.notes.withdrawn()
+    if (next === 'progressed' || next === 'anew') attempt = 0
+    if (endsAtOnce || next === 'anew') continue
     await context.pause(restMs(context, attempt))
     attempt += 1
   }

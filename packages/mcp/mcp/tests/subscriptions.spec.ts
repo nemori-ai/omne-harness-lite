@@ -641,19 +641,21 @@ describe('missed events, ends and the last subscriber (C304, C305)', () => {
     }
   }
 
-  it('an end owed to a registration that is gone is not put on the one made since by another process', async () => {
+  /** Two processes over one storage: the first receives the tenant's events, the other only reads and writes. */
+  function handingOver() {
     const shared = refusingEnds()
     const eventStore = createMemoryCatalogStore<EventCatalogRecord>()
     const told: unknown[] = []
     const process = (receives: boolean) => {
+      const types = listed(typeOf('incident.created'))
       const made = eventWorld({
-        script: [...listed(typeOf('incident.created')), ...listed(typeOf('incident.created'))],
+        script: [...types, ...types, ...types],
         records: shared.records,
         eventStore,
         consumer: {
           deliver: async () => 'accepted',
           report: async (_ref, notice) => {
-            told.push(notice)
+            told.push(notice.kind === 'terminated' ? notice.reason : notice.kind)
             return 'accepted'
           },
           receives: async () => receives,
@@ -664,23 +666,225 @@ describe('missed events, ends and the last subscriber (C304, C305)', () => {
     }
     const receiver = process(true)
     const other = process(false)
+    const open = () => receiver.streams.filter(stream => !stream.signal.aborted).length
+    const turns = async () => {
+      for (let turn = 0; turn < 6; turn += 1) await settle()
+    }
+    const anew = async () => {
+      await other.services.subscriptions.unsubscribe(alice, desk, created)
+      await other.services.subscriptions.subscribe(alice, desk, created)
+    }
+    return { shared, told, receiver, other, open, turns, anew }
+  }
+
+  it.each([
+    ['a touch came meanwhile', true],
+    ['nobody touched it', false],
+  ] as const)(
+    'a registration made in another process while an end is owed is not ended by it, and is received: %s',
+    async (_name, touch) => {
+      const { shared, told, receiver, open, turns, anew } = handingOver()
+      await receiver.services.subscriptions.subscribe(alice, desk, created)
+      await settle()
+      const go = receiver.holdPauses()
+      receiver.streams[0]?.send(PEER_ENDS)
+      await settle()
+      await anew()
+      if (touch) await readAgain(receiver)
+      shared.back()
+      go()
+      await turns()
+      expect(await rowOf(receiver)).toMatchObject({ state: 'receiving', reason: null })
+      expect([receiver.streams.length, open()]).toEqual([2, 1])
+      receiver.streams[1]?.send({ kind: 'active', cursor: null, truncated: false, heartbeatMs: 0 })
+      await turns()
+      expect(told).toEqual(['gap'])
+      // The peer ends the new one as well: that is recorded and told.
+      receiver.streams[1]?.send(PEER_ENDS)
+      await turns()
+      expect(await rowOf(receiver)).toMatchObject({ state: 'terminated', reason: 'refused' })
+      expect(told).toEqual(['gap', 'refused'])
+    },
+  )
+
+  it('a stream opened for a registration that is gone serves the one made since, and when the peer ends it that one is asked for anew', async () => {
+    const { shared, receiver, open, turns, anew } = handingOver()
+    shared.back()
+    await receiver.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    await anew()
+    await readAgain(receiver)
+    await settle()
+    receiver.streams[0]?.send({ kind: 'event', event: eventOf('a'), cursor: 'c1' })
+    await settle()
+    expect(receiver.streams).toHaveLength(1)
+    expect(await readIds(receiver)).toEqual(['a'])
+    receiver.streams[0]?.send(PEER_ENDS)
+    await turns()
+    expect(await rowOf(receiver)).toMatchObject({ state: 'receiving', cursor: 'c1' })
+    expect([receiver.streams.length, open()]).toEqual([2, 1])
+    expect(receiver.streams[1]?.request.cursor).toBe('c1')
+  })
+
+  it('an end is not owed for a registration that is gone with none made since: nothing is opened', async () => {
+    const { shared, told, receiver, other, open, turns } = handingOver()
+    shared.back()
+    await receiver.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    await other.services.subscriptions.unsubscribe(alice, desk, created)
+    receiver.streams[0]?.send(PEER_ENDS)
+    await turns()
+    expect([receiver.streams.length, open(), told]).toEqual([1, 0, []])
+    expect(await receiver.records.read(KEY)).toEqual({ ok: 'absent' })
+  })
+
+  it('what was judged of a registration that is gone does not end the one made since', async () => {
+    const { shared, told, receiver, open, turns, anew } = handingOver()
+    shared.back()
     await receiver.services.subscriptions.subscribe(alice, desk, created)
     await settle()
     const go = receiver.holdPauses()
+    receiver.streams[0]?.end({ kind: 'broken' })
+    await settle()
+    receiver.w.adoption.withdraw(home, desk)
+    await inspected(receiver)
+    adoptHttp(receiver.w, desk, { auth: 'none' })
+    await anew()
+    go()
+    await turns()
+    expect(await rowOf(receiver)).toMatchObject({ state: 'receiving', reason: null })
+    expect(receiver.streams).toHaveLength(2)
+    receiver.streams[1]?.send({ kind: 'active', cursor: null, truncated: false, heartbeatMs: 0 })
+    await turns()
+    expect(told).toEqual(['gap'])
+  })
+
+  it('what is judged of the one made since, once it was read, ends it though the endpoint is back', async () => {
+    const { shared, receiver, turns, anew } = handingOver()
+    shared.back()
+    await receiver.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    await anew()
+    receiver.w.adoption.setUnreadable(true)
+    const first = receiver.holdPauses()
+    receiver.streams[0]?.end({ kind: 'broken' })
+    await settle()
+    first()
+    const go = receiver.holdPauses()
+    await turns()
+    receiver.w.adoption.setUnreadable(false)
+    receiver.w.adoption.withdraw(home, desk)
+    await inspected(receiver)
+    adoptHttp(receiver.w, desk, { auth: 'none' })
+    go()
+    await turns()
+    expect(await rowOf(receiver)).toMatchObject({ state: 'terminated', reason: 'unavailable' })
+  })
+
+  it('a touch that comes as the receiver finds its subscription gone is not lost', async () => {
+    const records = createMemoryEventRecords()
+    const held: (() => void)[] = []
+    let holding = false
+    const made = eventWorld({
+      script: [...listed(typeOf('incident.created')), ...listed(typeOf('incident.created'))],
+      records: {
+        ...records,
+        read: async key => {
+          const answer = await records.read(key)
+          if (holding) await new Promise<void>(go => held.push(go))
+          return answer
+        },
+      },
+    })
+    opened.push(made)
+    await made.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    const row = await records.read(KEY)
+    if (!('ok' in row) || row.ok === 'absent') throw new Error('no row')
+    await records.remove(KEY)
+    holding = true
+    made.streams[0]?.end({ kind: 'broken' })
+    await settle()
+    // The receiver holds the answer that there is none; another process makes one, and it is touched here.
+    expect(held).toHaveLength(1)
+    await records.write(KEY, { ...row.ok, registration: 'another', revision: 1 }, 'absent')
+    await readAgain(made)
+    holding = false
+    held.splice(0).forEach(go => go())
+    for (let turn = 0; turn < 4; turn += 1) await settle()
+    expect(made.streams).toHaveLength(2)
+  })
+
+  it('a touch that comes while the answer to an end is on its way is not lost', async () => {
+    const { shared, receiver, turns, anew } = handingOver()
+    const answer = Promise.withResolvers<void>()
+    const { end } = shared.records
+    shared.records.end = async (...given) => {
+      const done = await end(...given)
+      await answer.promise
+      return done
+    }
+    shared.back()
+    await receiver.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
     receiver.streams[0]?.send(PEER_ENDS)
     await settle()
-    await other.services.subscriptions.unsubscribe(alice, desk, created)
-    await other.services.subscriptions.subscribe(alice, desk, created)
-    shared.back()
-    go()
-    for (let turn = 0; turn < 4; turn += 1) await settle()
-    expect(shared.asked()).toBe(2)
-    expect(await rowOf(receiver)).toMatchObject({ state: 'receiving', reason: null })
-    expect(told).toEqual([])
-    // Nothing is left of the old one in the receiving process: its next look takes the new one up.
+    await anew()
     await readAgain(receiver)
-    await settle()
+    answer.resolve()
+    await turns()
+    expect(await rowOf(receiver)).toMatchObject({ state: 'receiving', reason: null })
     expect(receiver.streams).toHaveLength(2)
+  })
+
+  it('keeps which registration it is while the subscription waits and is received again', async () => {
+    const made = arranged([
+      ...listed(typeOf('incident.created')),
+      { open: { kind: 'not-sent', cause: 'connection-unavailable' } },
+      ...listed(typeOf('incident.created')),
+    ])
+    await made.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    const before = (await rowOf(made)) as SubscriptionRow
+    expect(before.registration).toEqual(expect.any(String))
+    await made.services.connections.release(alice, desk)
+    made.streams[0]?.end({ kind: 'broken' })
+    for (let turn = 0; turn < 6; turn += 1) await settle()
+    const after = (await rowOf(made)) as SubscriptionRow
+    expect(after.revision).toBeGreaterThan(before.revision)
+    expect(after).toMatchObject({ state: 'receiving', registration: before.registration })
+  })
+
+  it('an end the storage took without saying so is told once', async () => {
+    const records = createMemoryEventRecords()
+    const told: string[] = []
+    let silent = true
+    const made = eventWorld({
+      script: listed(typeOf('incident.created')),
+      records: {
+        ...records,
+        end: async (...given) => {
+          const answer = await records.end(...given)
+          if (!silent) return answer
+          silent = false
+          return { failure: 'unknown' as const }
+        },
+      },
+      consumer: {
+        deliver: async () => 'accepted',
+        report: async (_ref, notice) => {
+          told.push(notice.kind)
+          return 'accepted'
+        },
+      },
+    })
+    opened.push(made)
+    await made.services.subscriptions.subscribe(alice, desk, created)
+    await settle()
+    made.streams[0]?.send(PEER_ENDS)
+    for (let turn = 0; turn < 6; turn += 1) await settle()
+    expect(await rowOf(made)).toMatchObject({ state: 'terminated', reason: 'refused' })
+    expect(told).toEqual(['terminated'])
   })
 
   it('an end still goes to its registration when another subscriber joined meanwhile', async () => {

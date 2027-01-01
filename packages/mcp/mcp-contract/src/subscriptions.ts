@@ -54,7 +54,7 @@ export type ReceivedBatch = Readonly<{
 
 export type RetentionBounds = Readonly<{ maxEvents: number; maxAgeMs: number }>
 
-/** The position moves only with a batch taken in and the delivered mark only forward with an acknowledgement; writing the row keeps both; ending is one commit with its last item, and ends only the registration it names: `absent` when that one is gone. */
+/** The position moves only with a batch taken in and the delivered mark only forward with an acknowledgement; writing the row keeps both; ending is one commit with its last item, and ends only the registration it names: `absent` when that one is gone; one ended already stays as it ended. */
 export interface EventRecords {
   list(
     tenant: TenantId,
