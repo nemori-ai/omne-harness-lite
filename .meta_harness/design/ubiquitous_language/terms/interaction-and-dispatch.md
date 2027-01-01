@@ -579,31 +579,32 @@
 
 ### UL-inbound-arrival · 入站到达 · Inbound Arrival
 
-> **中**：**外面要送进一条[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)的一件事，
+> **中**：**外面要送进一条[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)、会成为会话消息的一件事，
 > 被受理之后成为的那条事实。**受理**是一个动作，不是一个通道**——
-> 东西送到了不等于被受理；**受理以完整持久提交为准**。普通消息的受理事实与待处理资格一起成立；卡片答复和控制指令记录各自目标与处置责任，不进入普通消息队列。回执未知不表示未受理。
+> 东西送到了不等于被受理；**受理以完整持久提交为准**，受理事实与待处理资格一起成立。这一步叫输入受理。回执未知不表示未受理。
 > 它**归属于恰好一条工作线**、**有一个来源**，而且**受理了就不会凭空消失**：
 > 要么被消费，要么被明确关掉，**两种都留痕**。
+> 卡片答复与控制指令不是入站到达：答复回到原卡片，控制指令交控制处理方。
 >
-> **EN**: **A thing from outside, destined for one work thread, as it exists once it has
-> been admitted.** Admission is **an action, not a channel** — something reaching the
-> system is not yet admitted. Admission requires a complete durable commit. For ordinary messages, the admission fact and pending eligibility take effect together. Card replies and control commands retain their own targets and handling responsibility; they do not enter the ordinary-message queue. A missing acknowledgement does not mean admission failed. It **belongs to exactly one work thread**, **carries a source**, and **once
+> **EN**: **A thing from outside that is destined for one work thread and is to become a message there, as it exists
+> once it has been admitted.** Admission is **an action, not a channel** — something reaching the
+> system is not yet admitted. Admission requires a complete durable commit: the admission fact and pending eligibility take effect together.
+> This step is called Intake. A missing acknowledgement does not mean admission failed. It **belongs to exactly one work thread**, **carries a source**, and **once
 > admitted never vanishes silently**: it is either consumed or explicitly closed out,
-> and **both leave a trace**.
+> and **both leave a trace**. A card reply and a control command are not inbound arrivals: the reply goes back to its card, and the command goes to whoever handles the control.
 
 - **形态**：对象
-- **出处**：[PF-014 §4 入站到达](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-014-inbound-intake-and-queueing/design.md#入站到达)（rev 14）
-- **别混 ①**：**它不是一条[消息](record-and-context.md#ul-message--消息--message)。**
+- **出处**：[会话与工作「提交输入后，知道系统是否已经接下工作」](../../product/sessions-and-work/design.md#提交输入后知道系统是否已经接下工作)（rev 30）
+- **别混 ①**：**它不是[消息](record-and-context.md#ul-message--消息--message)本身。**
   消息回答**谁在说话**；入站到达回答**外面送进来了一件什么事**。
-  **有的到达会成为消息**（进[待处理消息队列](agent-runtime-loop.md#ul-pending-message-queue--待处理消息队列--pending-message-queue)），
-  **有的不会**——一张卡片的答复、一条[控制指令](#ul-control-command--控制指令--control-command)都不是消息
+  受理之后它进[待处理消息队列](agent-runtime-loop.md#ul-pending-message-queue--待处理消息队列--pending-message-queue)，等着被承接
 - **别混 ②**：**与[增量到达](record-and-context.md#ul-incremental-arrival--增量到达--incremental-arrival)是两回事。**
   那条说的是**一条消息的内容分几次到齐**，这条说的是**一件事从外面进到会话里**。
   **裸写「到达」不作数**，两处都要带限定
 - **注意**：**「从哪个通道进来」是它的一个属性，不是它的种类**——
   交付面、连接件送达、定时到点、别的会话捎话，**同一套受理规矩，差别只在取值**；
   **斜杠命令不是来源取值**，它是经交付面进来的到达在受理时被认出的内容标注
-- **注意**：只有会成为会话消息的到达才取得待处理资格，这一步叫输入受理（Intake）。卡片答复回到等待的拥有者，控制指令交它的处理方，它们不经输入受理。见 [C-89](../conflicts.md#c-89入站到达与输入受理的范围)
+- **注意**：输入受理只有这一种含义，范围的裁定见 [C-89](../conflicts.md#c-89入站到达与输入受理的范围)
 
 
 ### UL-background-result-eligibility · 后台结果投递资格 · Background Result Eligibility
@@ -785,22 +786,26 @@
 > 三条性质合起来才是它：**它不是内容**（不进 agent 的上下文去被理解，
 > 它改的是执行权或队列本身）、**它不排队**（排队的意思是「等一个合适的时候」，
 > 而它要的恰恰是现在）、**它的语义归定义那个动作的 topic**。
+> 它交给控制处理方，不经输入受理；控制的意图记进会话日志，重试认回原来的那一条。
 >
 > **EN**: **A user's direct disposition of what is happening, or of the pending message
 > queue itself.** Three properties together constitute it: it is **not content** (it
 > never enters the agent's context to be interpreted; it changes execution rights or
 > the queue), it **does not queue** (queueing means waiting for a suitable moment, and
 > what it wants is precisely *now*), and **its meaning belongs to whichever topic
-> defines that action**.
+> defines that action**. It goes to whoever handles the control and does not pass through Intake. Its intent is recorded
+> in the session log, and a retry finds the original command again.
 
-- **形态**：变体（父：[入站到达](#ul-inbound-arrival--入站到达--inbound-arrival)）
-- **出处**：[PF-014 §4 控制指令](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-014-inbound-intake-and-queueing/design.md#控制指令)（rev 14）
+- **形态**：对象
+- **出处**：[会话与工作「插队、取消工作和归档有不同影响范围」](../../product/sessions-and-work/design.md#插队取消工作和归档有不同影响范围)（rev 30） ·
+  [提交输入后，知道系统是否已经接下工作](../../product/sessions-and-work/design.md#提交输入后知道系统是否已经接下工作)（rev 30）
 - **别混 ①**：**与[斜杠命令](capabilities-and-composition.md#ul-slash-command--斜杠命令--slash-command)不是一回事。**
   绑定提示词或 skill 的斜杠命令是**内容**——它要 agent 去做一件事，因此进队列；
   绑定系统业务流程的那种不进队列，但它触发的是一条业务流程、留一条记录，也不是处置；
   控制指令是**处置**。**判据是问一句：它是内容还是处置？**
 - **别混 ②**：**「敲键盘」不是一类到达**，它是**发出一条控制指令的一种敲法**——
   同一条指令可以敲键盘发、点按钮发、调接口发
+- **别混 ③**：**不是[入站到达](#ul-inbound-arrival--入站到达--inbound-arrival)。**到达会成为会话消息，控制指令不会
 - **注意**：**本条只定这三条共同性质，不发明任何一条具体指令。**
   [取消与强制停止](agent-runtime-loop.md#ul-forced-stop--强制停止--forced-stop)、[插队](#ul-queue-jump--插队--queue-jump)各有各的拥有者
 
@@ -809,18 +814,18 @@
 > **中**：用户发出的一条[控制指令](#ul-control-command--控制指令--control-command)，
 > 意思是**「这句话我要现在就被看到」**。它做**三件事，要么一起成立、要么都不成立**：
 > 按**最大程度保留**的原则处置 loop 正停着的那一步、
-> 把用户这句话放到[待处理消息队列](agent-runtime-loop.md#ul-pending-message-queue--待处理消息队列--pending-message-queue)的**队首**、
+> 把用户这句话（它是一条普通的[入站到达](#ul-inbound-arrival--入站到达--inbound-arrival)）放到[待处理消息队列](agent-runtime-loop.md#ul-pending-message-queue--待处理消息队列--pending-message-queue)的**队首**、
 > 落下相应的占位与提醒**让 agent 知道刚才发生了什么、为什么**。
 >
 > **EN**: A user's control command meaning **"I want this seen right now."** It does
 > **three things, all or none**: it disposes of whatever step the loop is stopped at,
 > under the principle of **preserving as much as possible**; it puts the user's
-> sentence **at the head** of the pending message queue; and it records the
+> sentence, which is an ordinary inbound arrival, **at the head** of the pending message queue; and it records the
 > corresponding placeholders and reminders so **the agent knows what just happened and
 > why**.
 
 - **形态**：变体（父：[控制指令](#ul-control-command--控制指令--control-command)）
-- **出处**：[PF-014 §4 插队](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-014-inbound-intake-and-queueing/design.md#插队)（rev 14）
+- **出处**：[会话与工作「插队、取消工作和归档有不同影响范围」](../../product/sessions-and-work/design.md#插队取消工作和归档有不同影响范围)（rev 30）
 - **别混 ①**：**它不终止[运行](agent-runtime-loop.md#ul-run--运行--run)。**
   这是它与**取消**最要紧的差别：取消让运行落终态，
   **插队只是把运行推到下一次取消息那一点**，运行一直活着
