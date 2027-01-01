@@ -266,7 +266,6 @@ function readOnce(sources: Read): Read {
   }
 }
 
-/** The selected-resource layer of a turn, as what the session has selected now gives it; `held` is the layers under it. */
 export function workspaceLayer(
   workspace: WorkspaceLayerPorts,
   access: Access<unknown>,
