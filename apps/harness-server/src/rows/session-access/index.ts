@@ -13,6 +13,7 @@ import {
   type DefinitionResolver,
   type ListFilters,
   type RequestJournal,
+  type SessionListChanges,
   type SessionListEntry,
   type SessionListing,
   type TargetTenantPrincipals,
@@ -70,6 +71,8 @@ import { REREAD, searchSettings, searchSettingsPlugin } from './search-settings.
 import { sessionSettings } from './session-settings.ts'
 import { sessionPermissionModes } from './permission-modes.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
+import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
+import { HEEDED } from '../work-unit/heeded.ts'
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 
@@ -239,6 +242,22 @@ function definitionsOf(ctx: Context): DefinitionResolver | undefined {
   }
 }
 
+/** The list of a tenant may have changed: by a session this process runs, or by one that another worker runs. */
+export function sessionListChangesOf(ctx: Context): SessionListChanges | undefined {
+  const own = ctx.get(sessionListChangesKey)
+  if (own === undefined) return undefined
+  const elsewhere = elsewhereOf(ctx, { participants: HEEDED.SESSIONS })
+  return {
+    subscribe: (tenant, listener) =>
+      bothEnded(
+        own.subscribe(tenant, listener),
+        elsewhere(other => {
+          if (other === tenant) listener.changed()
+        }),
+      ),
+  }
+}
+
 export function prepareCreation(input: SessionCreateInput): SessionCreateInput {
   const { initialization } = contextInitialization(input as unknown as ContextCreation)
   return { ...input, creation: { ...input.creation, initialization } }
@@ -287,7 +306,7 @@ export function sessionAccessRowWith(
     denials: sessionDenials,
     keptValues,
     permissionModes: sessionPermissionModes,
-    listChanges: ctx => ctx.get(sessionListChangesKey),
+    listChanges: sessionListChangesOf,
     prepareCreation: prepare,
   })
   return defineRow({
