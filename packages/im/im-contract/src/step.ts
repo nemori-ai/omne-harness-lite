@@ -1,6 +1,5 @@
 import type { Exchange, StopReason } from './exchange.ts'
 
-/** What comes to an exchange. Whether a brief covers it is asked of whoever keeps them, at that moment. */
 export type ExchangeEvent =
   | Readonly<{ kind: 'colleague'; addressed: boolean; brief: boolean }>
   | Readonly<{ kind: 'person-speaks' }>
@@ -44,11 +43,9 @@ export const hasWaiting = ({ heard, given, noted }: Exchange): boolean => noted 
 const isOwed = (now: Exchange): boolean => hasWaiting(now) || now.answered < now.heard
 
 type Colleague = Extract<ExchangeEvent, { kind: 'colleague' }>
-/** Who comes back where nothing goes on any more, or where their words were only kept for the person to pick. */
 function anew(now: Exchange, { addressed, brief }: Colleague): Step {
   if (!addressed) return stays()
   if (!brief) return stays({ tells: 'somebody-looks-for-you' })
-  // What the person had asked is over: a colleague who comes again looks for the assistant, not for that conversation.
   const home = now.home?.kind === 'reply' ? now.home : { kind: 'reply' as const, session: null }
   const next = { ...now, state: 'talking' as const, why: null, home }
   return { kind: 'to', next, along: { ...NOTHING, word: 'give' } }
@@ -72,7 +69,6 @@ function handBack(
   { brief, gone }: Extract<ExchangeEvent, { kind: 'hand-back' }>,
 ): Step {
   if (now.state === 'talking') return stays()
-  // Whose conversation was put away is answered from a new one.
   const isPutAway = now.why === 'archived' && now.home?.kind === 'reply'
   const home = now.home === null || isPutAway ? { kind: 'reply' as const, session: null } : now.home
   if (home.kind === 'reply' && !brief) return barred('no-brief')

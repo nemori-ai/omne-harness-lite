@@ -31,7 +31,6 @@ export type Exchange = Readonly<{
   handing: number | null
   /** What is still to be called off in the conversation that answers. `stale`: a draft written before the words it was given last. `void`: whatever it is at. */
   draft?: 'stale' | 'void'
-  /** Words came while the person talked themselves, and wait for the hand-back. */
   noted: boolean
   outsiders: boolean
   /** It goes on from words fetched too late: until the next new word it may only be drafted. */

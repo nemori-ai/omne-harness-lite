@@ -62,7 +62,6 @@ function reminder(about: Source, input: InputId, text: string): Ordinary {
   }
 }
 
-/** The part of a request that says which source it goes by. */
 const sourceOf = (request: string): Source =>
   request.startsWith('im/message/') ? 'message' : 'notice'
 const UNAVAILABLE = { kind: 'unavailable' } as const

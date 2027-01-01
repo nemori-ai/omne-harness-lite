@@ -1,6 +1,7 @@
 import type { AnswerOf } from '@omne-harness/access-cordis-contract'
 import {
   BRIEF_CHARS,
+  targetKey,
   type Brief,
   type BriefShows,
   type Found,
@@ -25,6 +26,7 @@ const briefView = ({ id, account, whom, name, says, shows, version }: Brief): Im
   says,
   workspace: shows?.workspace ?? null,
   instance: shows?.instance ?? null,
+  target: targetKey(account, whom),
   version: String(version),
 })
 const foundView = ({ people, groups }: Found): readonly ImFoundView[] => [
@@ -44,18 +46,20 @@ const foundView = ({ people, groups }: Found): readonly ImFoundView[] => [
   })),
 ]
 
-export type BriefAsked = Omit<ImBriefView, 'id' | 'version'> &
+export type BriefAsked = Omit<ImBriefView, 'id' | 'target' | 'version'> &
   Readonly<{ tenant: TenantId; version: string | null }>
 type Asking = Readonly<{ tenant: string; im: ImFace; subject: unknown; showing: ShowingPlace }>
 
 /** What the person wrote about who is answered in their name, read and written as the page asks. */
-export async function readsBriefs({
-  tenant,
-  im,
-}: Pick<Asking, 'tenant' | 'im'>): Promise<AnswerOf<Operations['read-briefs']>> {
+export async function readsBriefs(
+  { tenant, im }: Pick<Asking, 'tenant' | 'im'>,
+  goesTo: () => Promise<string | null>,
+): Promise<AnswerOf<Operations['read-briefs']>> {
   const read = await im.briefs.list(tenant).catch(() => null)
   if (read?.kind !== 'read') return UNAVAILABLE
-  return { outcome: 'succeeded', body: { briefs: read.value.map(briefView), most: BRIEF_CHARS } }
+  const model = await goesTo().catch(() => null)
+  const briefs = read.value.map(briefView)
+  return { outcome: 'succeeded', body: { briefs, most: BRIEF_CHARS, model } }
 }
 
 const numberOf = (version: string | null): number => (version === null ? 0 : Number(version))

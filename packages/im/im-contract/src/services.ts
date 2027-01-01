@@ -18,7 +18,6 @@ export type ImRefusal =
   | Readonly<{ kind: 'not-clear'; why: NotClear; exchange: Exchange }>
   | Readonly<{ kind: 'too-long'; max: number }>
   | Readonly<{ kind: 'starts-no-talks' }>
-  /** The conversation is the one that answers in the name of the person: it speaks nowhere else. */
   | Readonly<{ kind: 'answers-only' }>
   | Readonly<{ kind: 'answers-nobody' }>
   | Readonly<{ kind: 'drafts-only'; why: DraftsOnly }>
@@ -65,9 +64,12 @@ export type AccountView = Readonly<{
   platform: string
   standing: AccountStanding | null
 }>
-export type PlatformView = Readonly<{ platform: string; form: AccountForm }>
+export type PlatformView = Readonly<{
+  platform: string
+  form: AccountForm
+  hearsUnaddressed: boolean
+}>
 
-/** The register of talks on an IM, for whoever acts in it: the sessions of a tenant and the person. */
 export interface ImExchanges {
   send(tenant: string, said: Said & Readonly<{ target: Target }>): Promise<ImOutcome<SentTo>>
   follow(tenant: string, said: Said & Readonly<{ exchange: string }>): Promise<ImOutcome<SentTo>>
@@ -93,11 +95,8 @@ export interface ImExchanges {
   people(tenant: string, find: PeopleFind, by: string | null): Promise<ImOutcome<Found>>
   mine(tenant: string, session: string): Promise<ImOutcome<readonly Exchange[]>>
   page(tenant: string, before: string | null, limit: number): Promise<ImOutcome<ExchangePage>>
-  /** The sessions with something going on; nothing is read for a tenant without an account. */
   sessions(tenant: string, home: HomeKind): Promise<ImRead<readonly string[]>>
-  /** The conversations that were opened to answer in the name of the person. */
   answering(tenant: string): Promise<ImRead<readonly string[]>>
-  /** Those that may say nothing now the person did not read, and why. */
   draftsOnly(
     tenant: string,
   ): Promise<ImRead<readonly Readonly<{ session: string; why: DraftsOnly }>[]>>
@@ -112,7 +111,6 @@ export interface ImBriefs {
   ): Promise<
     Readonly<{ kind: 'put'; brief: Brief }> | Readonly<{ kind: 'changed' | 'unavailable' }>
   >
-  /** From now on nobody is answered there; what goes on is stopped. */
   remove(
     tenant: string,
     id: string,

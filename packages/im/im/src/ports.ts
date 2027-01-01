@@ -43,7 +43,6 @@ export interface Providers {
 export interface Notices {
   tell(tenant: string, owed: Owed): Promise<'settled' | 'unknown'>
 }
-/** Everybody who shows what is going on here is told that it may have changed. */
 export interface Changes {
   changed(tenant: string): void
 }

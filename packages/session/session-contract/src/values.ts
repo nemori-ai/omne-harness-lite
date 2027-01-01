@@ -563,7 +563,6 @@ export type WorkSnapshot = Readonly<{
   execution: Adoption
   declarations: DurableEvidence
   permissions: SessionPermissions
-  /** The authorizations a person expressed in this session that are in force now. */
   authorizations: AuthorizationContext
   revisions: Readonly<{ workspace: string; declarations: string }>
   run: RunState

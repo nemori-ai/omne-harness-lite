@@ -116,6 +116,8 @@ describe('the accounts', () => {
         ],
       },
     })
+    script.hearsUnaddressed = false
+    expect(await run('read-accounts')).toMatchObject({ body: { platforms: [{ deaf: true }] } })
     script.accounts = { kind: 'unavailable' }
     expect(await run('read-accounts')).toEqual(UNAVAILABLE)
   })
@@ -287,6 +289,7 @@ describe('who is answered in the name of the person', () => {
     says: BRIEF.says,
     workspace: 'wsp_1',
     instance: 'wsi_1',
+    target: 'slack-1/group/C1',
     version: '2',
   }
 
@@ -304,14 +307,20 @@ describe('who is answered in the name of the person', () => {
             id: 'p',
             kind: 'private',
             whom: 'U1',
+            target: 'slack-1/person/U1',
             name: '小李',
             workspace: null,
             instance: null,
           },
         ],
         most: 2_000,
+        model: 'openai/gpt-5',
       },
     })
+    for (const goesTo of [null, new Error('no reading')]) {
+      script.goesTo = goesTo
+      expect(await run('read-briefs')).toMatchObject({ body: { model: null } })
+    }
     script.briefs = { kind: 'unavailable' }
     expect(await run('read-briefs')).toEqual(UNAVAILABLE)
   })

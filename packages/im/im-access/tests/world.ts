@@ -110,6 +110,8 @@ export function world() {
     briefs: { kind: 'read', value: [BRIEF] } as Awaited<ReturnType<ImBriefs['list']>>,
     put: { kind: 'put', brief: BRIEF } as Awaited<ReturnType<ImBriefs['put']>>,
     removed: { kind: 'removed' } as Awaited<ReturnType<ImBriefs['remove']>>,
+    hearsUnaddressed: true,
+    goesTo: 'openai/gpt-5' as string | null | Error,
     mayShow: { kind: 'may', place: 'there' } as Awaited<ReturnType<ShowingPlace['mayShow']>>,
     found: {
       kind: 'done',
@@ -141,6 +143,7 @@ export function world() {
       platforms: () => [
         {
           platform: 'slack',
+          hearsUnaddressed: script.hearsUnaddressed,
           form: {
             title: 'Slack',
             keys: [{ item: 'botToken', title: '机器人的钥匙', hint: 'xoxb-' }],
@@ -164,6 +167,10 @@ export function world() {
       async mayShow(given) {
         asked.push(['may show', given.subject, given.workspace, given.instance])
         return script.mayShow
+      },
+      async goesTo() {
+        if (script.goesTo instanceof Error) throw script.goesTo
+        return script.goesTo
       },
     },
     changes: () =>

@@ -36,7 +36,6 @@ export interface ImStore {
   ): Promise<StoreRead<Heeded>>
   exchange(tenant: string, id: string): Promise<StoreRead<Exchange | null>>
   byKey(tenant: string, key: string): Promise<StoreRead<Exchange | null>>
-  /** The words of an exchange that are still kept, in their order. */
   words(tenant: string, exchange: string): Promise<StoreRead<readonly Word[]>>
   word(tenant: string, account: string, id: string): Promise<StoreRead<Word | null>>
   sending(tenant: string, id: string): Promise<StoreRead<Sending | null>>
@@ -69,9 +68,7 @@ export interface ImStore {
   briefs(tenant: string): Promise<StoreRead<readonly Brief[]>>
   /** Whether a session was opened to answer in the name of the person, however it ended. */
   opened(tenant: string, session: string): Promise<StoreRead<Opened | null>>
-  /** Those of them that were not put away. */
   answering(tenant: string): Promise<StoreRead<readonly string[]>>
-  /** What goes on and is answered in the name of the person. */
   answered(tenant: string): Promise<StoreRead<readonly Exchange[]>>
   owing(tenant: string, now: string): Promise<StoreRead<Owing>>
   write(tenant: string, command: WriteCommand): Promise<StoreAnswer<WriteResult>>

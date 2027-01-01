@@ -13,7 +13,6 @@ const unanswered = (messages: readonly Message[]): readonly Message[] =>
     .slice(messages.findLastIndex(({ from }) => from.kind === 'bot') + 1)
     .filter(({ text }) => text !== '')
 
-/** Words a conversation was given are kept no more: where nobody answered them, the person reads them as the platform has them now. */
 /** What was said while nobody was here is fetched piece by piece and told as one. */
 function asOne(owed: readonly Owed[]): Owed | undefined {
   const [first] = owed
@@ -39,6 +38,7 @@ export function createTelling(
     return back?.kind === 'read' ? unanswered(back.messages) : []
   }
 
+  /** Words a conversation was given are kept no more: where nobody answered them, the person reads them as the platform has them now. */
   async function whole(tenant: string, owed: Owed): Promise<Owed> {
     if (owed.kind !== 'left-unanswered' || owed.text !== '' || owed.exchange === null) return owed
     const said = await saidThere(tenant, owed.exchange).catch(() => [])

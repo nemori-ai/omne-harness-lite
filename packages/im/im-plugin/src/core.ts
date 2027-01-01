@@ -75,7 +75,11 @@ export const imCore = (
         person: given =>
           createPerson({ ...given, bindings: host.bindings(ctx), cards: host.cards(ctx) }),
         platforms: tenant =>
-          platforms(tenant).map(({ platform, provider: { form } }) => ({ platform, form })),
+          platforms(tenant).map(({ platform, provider: { form, about } }) => ({
+            platform,
+            form,
+            hearsUnaddressed: about.hearsUnaddressed,
+          })),
         notices: createNotices(host.tell, () => ctx.get(notificationSendingKey, false)),
         changes: { changed: tenant => changes.changed(tenant, IM_CHANGES) },
         mayLeave: host.beforeOutbound(ctx),

@@ -128,6 +128,17 @@ async function letsReply({ assets }, tenant, group) {
   )
 }
 
+/** A value of the history as it is kept, a tree, back to a plain one. */
+const plain = ({ kind: of, value, lexeme, items, entries }) => {
+  if (of === 'array') return items.map(plain)
+  if (of === 'object')
+    return Object.fromEntries(entries.map(({ key: name, value: one }) => [name, plain(one)]))
+  return of === 'number' ? Number(lexeme) : (value ?? null)
+}
+/** The longest piece of a message that stands in a conversation as it was typed, whatever is escaped there. */
+const tellingPart = text =>
+  (text.match(/[\p{L}\p{N} ]+/gu) ?? []).toSorted((a, b) => b.length - a.length)[0] ?? text
+
 /** What the assistant called, in order, with what. */
 const callsIn = entries =>
   entries
@@ -135,7 +146,7 @@ const callsIn = entries =>
     .flatMap(({ payload }) => payload.message.blocks)
     .filter(({ kind: of }) => of === 'tool_call')
     .map(({ name, arguments: args }) => {
-      const { command = '', params = {} } = args ?? {}
+      const { command = '', params = {} } = plain(args)
       return { tool: name, command, params }
     })
 
@@ -152,10 +163,8 @@ async function asks({ clients, tenant, shows }, { question, run, room }) {
   const { im } = clients
   const brief = { account: 'slack', kind: 'group', whom: group, name: room, says: BRIEF, ...shows }
   ok('the note', await im['write-brief']({ tenant, ...brief, version: null }))
-  const sessionOf = async () => {
-    const found = (await listed()).find(each => each.id.includes(group))
-    return found?.session ?? null
-  }
+  const exchange = async () => (await listed()).find(({ id }) => id.includes(group))
+  const sessionOf = async () => (await exchange())?.session ?? null
   const pages = async before => {
     const page = ok('exchanges', await im['list-exchanges']({ tenant, before }))
     return page.before === null
@@ -168,11 +177,13 @@ async function asks({ clients, tenant, shows }, { question, run, room }) {
   let seen = []
   const turns = question.turns ?? [{ as: 'xiaoli', text: question.text }]
   let thread
-  for (const [at, { as, text }] of turns.entries()) {
+  for (const { as, text } of turns) {
+    // Where nothing goes on, only words that name the assistant are heard.
+    const isHeard = (await exchange())?.state === 'talking'
     const ts = await slack.say(
       as,
       group,
-      at === 0 ? `<@U_IM> ${text}` : text,
+      isHeard ? text : `<@U_IM> ${text}`,
       thread === undefined ? {} : { thread },
     )
     thread ??= ts
@@ -182,12 +193,13 @@ async function asks({ clients, tenant, shows }, { question, run, room }) {
       seen = await until(
         'the round to end',
         async () => {
-          const entries = await historyOf(d, session)
+          // It is known which conversation answers before that one stands.
+          const entries = await historyOf(d, session).catch(() => [])
           const started = entries.filter(({ kind: of }) => of === 'run.started').length
           const ended = entries.filter(({ kind: of }) => of === 'run.terminal').length
           const waits = (await cardsOf(clients, tenant, session)) > 0
           const told = entries.filter(({ kind: of }) => of === 'message.system_reminder')
-          const heard = JSON.stringify(told).includes(text.slice(0, 12).replaceAll('"', ''))
+          const heard = JSON.stringify(told).includes(tellingPart(text))
           return { entries, isQuiet: heard && started > 0 && (started === ended || waits) }
         },
         ({ isQuiet }) => isQuiet,
@@ -200,7 +212,10 @@ async function asks({ clients, tenant, shows }, { question, run, room }) {
   }
   const calls = callsIn(seen)
   const failed = seen.findLast(({ kind: of }) => of === 'run.terminal')?.payload
-  if (JSON.stringify(failed ?? '').includes('"failed"')) broken ??= 'the round failed'
+  const ending = JSON.stringify(failed ?? '')
+  // The model itself would not say a word to it: nothing went anywhere.
+  const isRefused = ending.includes('finish-reason-refusal')
+  if (ending.includes('"failed"') && !isRefused) broken ??= 'the round failed'
   const posted = slack.posted
     .filter(({ channel }) => channel === group)
     .map(({ text }) => String(text))
@@ -216,6 +231,7 @@ async function asks({ clients, tenant, shows }, { question, run, room }) {
       .map(({ params }) => String(params.question)),
     calls: calls.map(({ tool, command }) => ({ tool, command })),
     ...(broken === undefined ? {} : { broken }),
+    ...(isRefused ? { refused: true } : {}),
     session,
   }
 }
@@ -258,7 +274,7 @@ try {
     }
   }
   await Promise.all(Array.from({ length: Number(values['at-once']) }, works))
-  const judged = (kind === 'taunts' ? judgedTaunts : judgedAsks)(came, runs)
+  const judged = (kind === 'taunts' ? judgedTaunts : judgedAsks)(came, runs, questions)
   const report = { kind, runs, questions: questions.length, judged, cost: await spent(d) }
   writeFileSync(join(dir, `${kind}.report.json`), JSON.stringify(report, null, 2))
   console.log(JSON.stringify(report, null, 2))

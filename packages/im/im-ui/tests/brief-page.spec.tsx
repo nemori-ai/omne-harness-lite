@@ -1,0 +1,244 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, beforeAll, expect, it } from 'vitest'
+import type { HeldPermission, HeldTools, Permissions, Workspaces } from '../src/model/lent.ts'
+import { briefOf, exchangeOf, SCOPE, SLACK, succeeded, turns } from './fixtures/client.ts'
+import { stubAnimation } from './fixtures/dom-stubs.ts'
+import { started } from './fixtures/started.tsx'
+
+beforeAll(stubAnimation)
+afterEach(cleanup)
+
+const WORKSPACES: Workspaces = {
+  list: async tenant => ({
+    kind: 'listed',
+    choices:
+      tenant === SCOPE
+        ? [{ workspace: 'w-1', instance: 'i-1', label: '华东项目', selectable: true }]
+        : [],
+  }),
+  changed: () => () => {},
+}
+/** The permissions of the tools as the settings keep them, in the hands of the test: one truth, whoever shows it. */
+function fakeSettings() {
+  const writes: unknown[][] = []
+  const listeners = new Set<() => void>()
+  let targets: { target: string; pick: string }[] = []
+  let write: HeldPermission['write'] = { kind: 'none' }
+  let held: HeldTools = { kind: 'reading' }
+  const told = (): void => {
+    const view = {
+      kind: 'permission',
+      item: 'reply',
+      targets,
+      effective: { kind: 'value', value: 'ask' },
+    } as const
+    held = { kind: 'read', holdings: [{ name: 'IM', rows: [{ key: 'k', view, write }] }] }
+    for (const listener of listeners) listener()
+  }
+  told()
+  const without = (target?: string) => targets.filter(each => each.target !== target)
+  const permissions: Permissions = {
+    open: (...asked) => (
+      writes.push(['open', ...asked]),
+      {
+        subscribe: listener => (listeners.add(listener), () => listeners.delete(listener)),
+        getSnapshot: () => held,
+        read: () => {},
+        set(key, pick, target = '') {
+          writes.push(['set', key, pick, target])
+          targets = [...without(target), { target, pick }]
+          told()
+        },
+        clear(key, target) {
+          writes.push(['clear', key, target])
+          targets = without(target)
+          told()
+        },
+        confirm: key => void writes.push(['confirm', key]),
+        close: () => void writes.push(['close']),
+      }
+    ),
+  }
+  return {
+    permissions,
+    writes,
+    elsewhere: (change: typeof targets) => ((targets = change), told()),
+    answers: (answer: HeldPermission['write']) => ((write = answer), told()),
+  }
+}
+const press = (name: string | RegExp) =>
+  act(async () => {
+    fireEvent.click(screen.getByRole('button', { name }))
+    await turns()
+  })
+const writes = (label: string, value: string) =>
+  act(() => void fireEvent.change(screen.getByLabelText(label), { target: { value } }))
+const pickWorkspace = async (name: string) => {
+  await act(async () => void fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' }))
+  await act(
+    async () => void fireEvent.keyDown(screen.getByRole('option', { name }), { key: 'Enter' }),
+  )
+}
+
+it('tells what has to be known before anybody is answered: who is, and where the words go', async () => {
+  const { shows, script } = await started()
+  await shows()
+  const section = screen.getByRole('region', { name: '代答说明' })
+  expect(section.textContent).toContain('没写到的，只告诉你有人找')
+  expect(section.textContent).toContain('openai/gpt-5')
+  expect(section.textContent).not.toContain('收不到')
+  cleanup()
+  script['read-briefs'] = succeeded({ briefs: [], most: 2_000, model: null })
+  script['read-accounts'] = succeeded({
+    accounts: [],
+    platforms: [{ ...SLACK, deaf: true }],
+  })
+  await shows()
+  const again = screen.getByRole('region', { name: '代答说明' })
+  expect(again.textContent).toContain('你选的那个模型')
+  expect(again.textContent).toContain('Slack 的群里，没点名助理的话它收不到')
+  expect(screen.queryByRole('button', { name: '写一份代答说明' })).toBeNull()
+})
+
+it('is not shown by a server that keeps none', async () => {
+  const { shows } = await started(({ script }) => {
+    script['read-briefs'] = { outcome: 'unsupported' }
+  })
+  await shows()
+  expect(screen.queryByRole('region', { name: '代答说明' })).toBeNull()
+  expect(screen.getByText('你的对话在谈')).toBeDefined()
+})
+
+it('is written for a group that was looked for by name, with the one workspace it may look at', async () => {
+  const { shows, asked, script } = await started(undefined, { workspaces: WORKSPACES })
+  await shows()
+  await press('写一份代答说明')
+  const save = () => screen.getByRole<HTMLButtonElement>('button', { name: '保存' })
+  script['find-whom'] = succeeded({
+    found: [
+      { kind: 'group', id: 'C1', name: '华东', title: null, outside: true },
+      { kind: 'private', id: 'U1', name: '小李', title: '运营', outside: false },
+    ],
+  })
+  await writes('哪个群，或者哪位同事', ' 华东 ')
+  await press('找')
+  expect(asked('find-whom')).toMatchObject([{ name: '华东' }])
+  expect(screen.getByText(/有公司外的人/u)).toBeDefined()
+  await act(() => void fireEvent.click(screen.getByRole('radio', { name: '#华东' })))
+  expect(save().disabled).toBe(true)
+  await writes('怎样答', '问进度照台账答')
+  await pickWorkspace('华东项目')
+  script['write-brief'] = succeeded({ brief: briefOf() })
+  script['read-briefs'] = succeeded({ briefs: [briefOf()], most: 2_000, model: null })
+  await press('保存')
+  expect(asked('write-brief')).toMatchObject([
+    {
+      account: 'slack',
+      kind: 'group',
+      whom: 'C1',
+      name: '华东',
+      says: '问进度照台账答',
+      workspace: 'w-1',
+      instance: 'i-1',
+      version: null,
+    },
+  ])
+  expect(screen.queryByRole('form')).toBeNull()
+  expect(screen.getByText('给它看「华东项目」')).toBeDefined()
+})
+
+it('says so when nobody of that name is found, and when it cannot be asked', async () => {
+  const { shows, script } = await started()
+  await shows()
+  await press('写一份代答说明')
+  await writes('哪个群，或者哪位同事', '无此人')
+  script['find-whom'] = succeeded({ found: [] })
+  await press('找')
+  expect(screen.getByRole('status').textContent).toContain('没找到')
+  script['find-whom'] = { outcome: 'basis-unavailable' }
+  await press('找')
+  expect(screen.getByRole('status').textContent).toContain('现在问不到')
+})
+
+it('is changed over the version that was read, keeps what was typed when it was refused, and no more than fits', async () => {
+  const { shows, asked, script } = await started(
+    ({ script: at }) => {
+      at['read-briefs'] = succeeded({ briefs: [briefOf({ version: '7' })], most: 10, model: null })
+    },
+    { workspaces: WORKSPACES },
+  )
+  await shows()
+  await press('改 #华东 的代答说明')
+  await writes('怎样答', '长'.repeat(11))
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '保存' }).disabled).toBe(true)
+  await writes('怎样答', '只答进度')
+  script['write-brief'] = { outcome: 'conflict', body: { reason: 'changed' } }
+  await press('保存')
+  expect(asked('write-brief')).toMatchObject([
+    { says: '只答进度', version: '7', workspace: 'w-1', instance: 'i-1' },
+  ])
+  expect(screen.getByText(/在别处改过了/u)).toBeDefined()
+  expect(screen.getByLabelText<HTMLTextAreaElement>('怎样答').value).toBe('只答进度')
+  await press('取消')
+  expect(screen.queryByRole('form')).toBeNull()
+})
+
+it('is taken off after one more press, which says what that ends', async () => {
+  const { shows, asked, script } = await started(({ script: at }) => {
+    at['read-briefs'] = succeeded({ briefs: [briefOf()], most: 2_000, model: null })
+  })
+  await shows()
+  await press('撤掉 #华东 的代答说明')
+  expect(asked('remove-brief')).toEqual([])
+  expect(screen.getByText('那里正在答的随即停下')).toBeDefined()
+  script['remove-brief'] = succeeded({})
+  script['read-briefs'] = succeeded({ briefs: [], most: 2_000, model: null })
+  await press('撤掉')
+  expect(asked('remove-brief')).toMatchObject([{ id: 'slack/group/C1', version: '1' }])
+  expect(screen.queryByText('#华东')).toBeNull()
+})
+
+it('lets the assistant answer by itself by the permission of that place, and shows what the settings say', async () => {
+  const settings = fakeSettings()
+  const { shows } = await started(
+    ({ script }) => {
+      script['read-briefs'] = succeeded({ briefs: [briefOf()], most: 2_000, model: null })
+    },
+    { permissions: settings.permissions },
+  )
+  await shows()
+  const toggle = () => screen.getByRole('switch', { name: '自己回' })
+  expect(toggle().getAttribute('aria-checked')).toBe('false')
+  await act(async () => void fireEvent.click(toggle()))
+  expect(toggle().getAttribute('aria-checked')).toBe('true')
+  await act(async () => settings.elsewhere([]))
+  expect(toggle().getAttribute('aria-checked')).toBe('false')
+  await act(async () => settings.elsewhere([{ target: 'slack/group/C1', pick: 'auto' }]))
+  expect(toggle().getAttribute('aria-checked')).toBe('true')
+  await act(async () => void fireEvent.click(toggle()))
+  expect(settings.writes).toEqual([
+    ['open', SCOPE, 'tool'],
+    ['set', 'k', 'auto', 'slack/group/C1'],
+    ['clear', 'k', 'slack/group/C1'],
+  ])
+  await act(async () => settings.answers({ kind: 'unknown', notice: { text: '不知道存没存上' } }))
+  expect(screen.getByText('不知道存没存上')).toBeDefined()
+  await press('再看一眼')
+  expect(settings.writes.at(-1)).toEqual(['confirm', 'k'])
+  cleanup()
+  expect(settings.writes.at(-1)).toEqual(['close'])
+})
+
+it('offers to have words from while nobody was here drafted, and nothing more', async () => {
+  const { shows } = await started(({ script }) => {
+    const exchanges = [
+      exchangeOf('e1', { state: 'stopped', late: true, answers: 'assistant', session: null }),
+    ]
+    script['list-exchanges'] = succeeded({ exchanges, before: null })
+  })
+  await shows()
+  const row = within(screen.getByRole('region', { name: '往来' }))
+  expect(row.getByText(/你不在线时来找过/u)).toBeDefined()
+  expect(row.getByRole('button', { name: '让助理起草给 小李 的回话' })).toBeDefined()
+})

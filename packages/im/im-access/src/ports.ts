@@ -30,6 +30,8 @@ export interface ShowingPlace {
   ): Promise<
     Readonly<{ kind: 'may'; place: string }> | Readonly<{ kind: 'may-not' | 'unavailable' }>
   >
+  /** The model that answers colleagues now, and so reads what is shown; null: that cannot be told. */
+  goesTo(tenant: TenantId): Promise<string | null>
 }
 export type ImFeed = Pick<ChangeFeed, 'subscribe'>
 /** The one thing of a tenant whoever watches the IM hears of. */

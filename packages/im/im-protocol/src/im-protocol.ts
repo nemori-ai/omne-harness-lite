@@ -19,7 +19,6 @@ const list = <const R extends Rule>(item: R) => ({ kind: 'array', item }) as con
 
 const empty = ruleCodec(object({}))
 
-/** What is wrong with an account, for the person to mend. `what`: the key or the permission it is about. */
 const fault = object({
   kind: {
     rule: literal('key-missing', 'key-refused', 'permission-missing', 'unreachable', 'taken-away'),
@@ -36,6 +35,7 @@ const account = object({
   since: { rule: nullable(text) },
   boundAs: { rule: text, optional: true, since: 2 },
 })
+/** `deaf`: in a group it hears only what names the assistant. */
 const platform = object({
   platform: { rule: text },
   title: { rule: words },
@@ -43,6 +43,7 @@ const platform = object({
     rule: list(object({ item: { rule: text }, title: { rule: words }, hint: { rule: words } })),
   },
   steps: { rule: list(object({ says: { rule: words }, link: { rule: nullable(text) } })) },
+  deaf: { rule: flag, optional: true, since: 3 },
 })
 /** One thing talked about with colleagues. `answers`: a conversation of the person, or the assistant by itself. `waiting`: somebody said something that nobody has read. `unopened`: it was stopped because no conversation could be opened to answer there; `why` then says what comes closest. `late`: it was said while nobody was here, and waits for the person to pick it. */
 const exchange = object({
@@ -66,7 +67,7 @@ const message = object({
   at: { rule: text },
 })
 
-/** How whoever looks for the assistant in one group, or one colleague in private, is answered. `workspace`, `instance`: the one place the assistant may look things up for them; null: none. Whether it may answer by itself is a permission, and stands in the settings. */
+/** How whoever looks for the assistant in one group, or one colleague in private, is answered. `workspace`, `instance`: the one place the assistant may look things up for them; null: none. Whether it may answer by itself is a permission, and stands in the settings under `target`. */
 const briefing = {
   account: { rule: text },
   kind: { rule: literal('group', 'private') },
@@ -76,7 +77,12 @@ const briefing = {
   workspace: { rule: nullable(text) },
   instance: { rule: nullable(text) },
 } as const
-const brief = object({ id: { rule: text }, ...briefing, version: { rule: text } })
+const brief = object({
+  id: { rule: text },
+  ...briefing,
+  target: { rule: text },
+  version: { rule: text },
+})
 const found = object({
   kind: { rule: literal('group', 'private') },
   id: { rule: text },
@@ -114,7 +120,6 @@ export const imProtocol = defineProtocol({
         ),
       },
     },
-    /** Makes the account of a platform for the person to fill in. One that is there is given back. */
     'connect-platform': {
       identity: 'login',
       effect: 'commit',
@@ -136,7 +141,6 @@ export const imProtocol = defineProtocol({
         ),
       },
     },
-    /** What was said, asked of the platform now: none of it is kept here. */
     'read-exchange': {
       identity: 'login',
       effect: 'read',
@@ -153,14 +157,20 @@ export const imProtocol = defineProtocol({
     },
     'take-over': moves,
     'hand-back': moves,
-    /** `most`: how many characters one may have. */
+    /** `most`: how many characters one may have. `model`: where what is said and shown goes to be answered now; null: that cannot be told. */
     'read-briefs': {
       identity: 'login',
       effect: 'read',
       limit: 'small',
       body: ruleCodec(object(where)),
       outcomes: {
-        succeeded: ruleCodec(object({ briefs: { rule: list(brief) }, most: { rule: count } })),
+        succeeded: ruleCodec(
+          object({
+            briefs: { rule: list(brief) },
+            most: { rule: count },
+            model: { rule: nullable(text) },
+          }),
+        ),
       },
       since: 3,
     },
@@ -195,7 +205,6 @@ export const imProtocol = defineProtocol({
       byPerson: true,
       since: 3,
     },
-    /** The groups and colleagues of this name, asked of the platform now. */
     'find-whom': {
       identity: 'login',
       effect: 'read',

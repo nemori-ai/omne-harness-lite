@@ -64,7 +64,8 @@ export function createIm(deps: Deps) {
 export type Im = ReturnType<typeof createIm>
 export type { Used, UsedAccounts } from './accounts.ts'
 export type { Deps, ImLimits } from './deps.ts'
-export { NotTaken, type HeardOn, type Hearing } from './hearing.ts'
+export type { HeardOn, Hearing } from './hearing.ts'
+export { NotTaken } from './heeding.ts'
 export type * from './ports.ts'
 export type * from './person.ts'
 export type * from './command.ts'

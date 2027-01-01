@@ -91,7 +91,11 @@ export function createImContribution(input: ImContributionInput): AccessContribu
         if (read?.kind !== 'read') return UNAVAILABLE
         const platforms = accounts
           .platforms(admitted.tenant)
-          .map(({ platform, form }) => ({ platform, ...form }))
+          .map(({ platform, form, hearsUnaddressed }) => ({
+            platform,
+            ...form,
+            ...(hearsUnaddressed ? {} : { deaf: true }),
+          }))
         return { outcome: 'succeeded', body: { accounts: read.value.map(accountOf), platforms } }
       },
       async 'connect-platform'(
@@ -146,7 +150,9 @@ export function createImContribution(input: ImContributionInput): AccessContribu
         ),
       async 'read-briefs'(call, { tenant }): Promise<Answer<'read-briefs'>> {
         const admitted = await admit(call.principal, tenant)
-        return 'outcome' in admitted ? admitted : readsBriefs(admitted)
+        return 'outcome' in admitted
+          ? admitted
+          : readsBriefs(admitted, () => input.showing.goesTo(tenant))
       },
       async 'write-brief'(call, asked): Promise<Answer<'write-brief'>> {
         const admitted = await admit(call.principal, asked.tenant)

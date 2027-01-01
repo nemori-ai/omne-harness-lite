@@ -28,6 +28,10 @@ export const briefIdOf = ({
 }: Pick<Exchange, 'account' | 'place' | 'with'>): string =>
   placeKey(account, place, other?.id ?? '')
 
+/** What always allowing is kept under, for one person or one group: wherever it is shown or changed, it is named the same. */
+export const targetKey = (account: string, target: Target): string =>
+  `${account}/${'person' in target ? `person/${target.person}` : `group/${target.group}`}`
+
 export type DraftsOnly = 'outsiders' | 'late'
 /** Why nothing may be said there without the person having seen it, whatever they allowed; null: nothing bars it. */
 export const draftsOnly = ({

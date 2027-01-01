@@ -11,7 +11,6 @@ export type DispatchInput = Readonly<{
   word: 'binding' | 'card' | null
   exchange: Exchange | null
   brief: boolean
-  /** What the exchange was stopped for is no more. */
   gone: boolean
   /** The account the assistant hears with is the person's own. */
   asPerson: boolean

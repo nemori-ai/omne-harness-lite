@@ -12,7 +12,6 @@ import { callOpening } from './stop-reminder.ts'
 import type { RoutedInput, WorkSnapshot } from './values.ts'
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
-/** One piece of work, by the identity of its thread. */
 export type WorkAt = Readonly<{ tenant: TenantId; session: SessionId }>
 type Unread = Readonly<{ kind: 'none' }> | Readonly<{ kind: 'unavailable' }>
 

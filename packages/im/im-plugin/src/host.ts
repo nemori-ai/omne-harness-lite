@@ -30,7 +30,6 @@ export type ImEvent = Readonly<{
   named: readonly []
 }>
 type Create = Parameters<SessionManagement<unknown>['create']>[0]
-/** An Agent definition as a session of it would be made now. */
 export type AgentNow = Readonly<{
   mapped: Pick<SessionCreation, 'execution' | 'entryContract' | 'initialModelSelection'> &
     Readonly<{ candidate: SessionCreation['definition']['candidate'] }>
@@ -40,7 +39,6 @@ export type AgentNow = Readonly<{
 export type ImHost = Readonly<{
   needs: readonly string[]
   system(ctx: Context): unknown
-  /** Where the register of each tenant is stored, under one combination of these participants. */
   storage(
     ctx: Context,
     given: Readonly<{ participants: readonly string[]; report(tenant: string, why: string): void }>,
@@ -57,7 +55,6 @@ export type ImHost = Readonly<{
   }>
   work(ctx: Context, principal: unknown): WorkPort
   agentNow(ctx: Context, tenant: TenantId, name: string): Promise<AgentNow | undefined>
-  /** What a creation carries so that the scope of its session is registered with every block it is born with. */
   initialization(input: Create): NonNullable<SessionCreation['initialization']>
   /** Whether a call of this session waits for the person to let it run; undefined: that cannot be told now. */
   waitsForRelease(
@@ -82,7 +79,6 @@ export type ImHost = Readonly<{
   bindings(ctx: Context): Bindings
   /** The cards that wait for the person. An answer from there is signed for by the application, and only for whoever is bound at that moment. */
   cards(ctx: Context): Cards
-  /** Resolves when what was written may be relied on outside. */
   beforeOutbound(ctx: Context): () => Promise<void>
   actForMember(ctx: Context): AccessIdentity['actFor']
   /** This call as Tool names it, so that made again it is the same one. */

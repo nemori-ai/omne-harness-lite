@@ -65,7 +65,6 @@ export type FilesAuthorEnvironment = Readonly<{
 }>
 
 export type ShellAuthorEnvironment = Readonly<{
-  /** The working directory of this call: where a command or a new terminal starts by default. */
   directory?: string
   noDirectory?: string
   /** The files this call may read and write, pinned with its directory; checked before a start. */

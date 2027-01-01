@@ -1,4 +1,4 @@
-import type { ImExchanges, Preview, Target } from '@omne-harness/im-contract'
+import { targetKey, type ImExchanges, type Preview, type Target } from '@omne-harness/im-contract'
 import {
   type ReleaseDescription,
   type ToolReleaseDescriber,
@@ -100,9 +100,6 @@ export const describeMessage: ToolReleaseDescriber<ImArguments> = async asked =>
   } satisfies ReleaseDescription
 }
 
-/** What always allowing is kept under, for one person or one group: whoever shows it in another place names it the same. */
-export const targetKey = (account: string, target: Target): string =>
-  `${account}/${'person' in target ? `person/${target.person}` : `group/${target.group}`}`
 function targetIn(args: Asked['arguments'], { exchange }: Preview): Target | null {
   if (args.command === 'send') return args.params.to
   if (exchange === null) return null

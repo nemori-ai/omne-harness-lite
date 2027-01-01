@@ -77,6 +77,37 @@ function writeTo(held: Tenant, command: WriteCommand): WriteResult {
   return 'written'
 }
 
+function owingIn({ exchanges, sendings, owes }: Tenant, now: string) {
+  const rows = [
+    ...[...exchanges.values()].map(({ exchange, due }) => ({
+      id: exchange.id,
+      due,
+      of: 'exchange',
+    })),
+    ...[...sendings.values()].map(({ id, due }) => ({ id, due, of: 'sending' })),
+  ]
+  const due = rows.filter(row => row.due !== null && row.due <= now)
+  const next =
+    rows.flatMap(row => (row.due !== null && row.due > now ? [row.due] : [])).toSorted()[0] ?? null
+  const ids = (of: string) => due.filter(row => row.of === of).map(({ id }) => id)
+  return {
+    exchanges: ids('exchange'),
+    sendings: ids('sending'),
+    notices: [...owes.values()],
+    next,
+  }
+}
+
+function forgetsIn({ marks, sendings, cards }: Tenant, before: string): number {
+  const old = [...marks].filter(([, mark]) => mark.word === null && mark.at < before)
+  for (const [key] of old) marks.delete(key)
+  for (const { id, due, at: since } of sendings.values())
+    if (due === null && since < before) sendings.delete(id)
+  for (const { mark, state, at: since } of cards.values())
+    if (state === 'ended' && since < before) cards.delete(mark)
+  return old.length
+}
+
 /** The register in memory, one write at a time, as the storage keeps it. */
 export function createMemoryImStore(): ImStore & Readonly<{ tenant(name: string): Tenant }> {
   const tenants = new Map<string, Tenant>()
@@ -201,44 +232,13 @@ export function createMemoryImStore(): ImStore & Readonly<{ tenant(name: string)
           .toSorted(),
       ),
     answered: name => read(all(name).filter(each => going(each) && each.home?.kind === 'reply')),
-    owing(name, now) {
-      const { exchanges, sendings, owes } = tenant(name)
-      const rows = [
-        ...[...exchanges.values()].map(({ exchange, due }) => ({
-          id: exchange.id,
-          due,
-          of: 'exchange',
-        })),
-        ...[...sendings.values()].map(({ id, due }) => ({ id, due, of: 'sending' })),
-      ]
-      const due = rows.filter(row => row.due !== null && row.due <= now)
-      const next =
-        rows.flatMap(row => (row.due !== null && row.due > now ? [row.due] : [])).toSorted()[0] ??
-        null
-      const ids = (of: string) => due.filter(row => row.of === of).map(({ id }) => id)
-      return read({
-        exchanges: ids('exchange'),
-        sendings: ids('sending'),
-        notices: [...owes.values()],
-        next,
-      })
-    },
+    owing: (name, now) => read(owingIn(tenant(name), now)),
     write: (name, command) =>
       Promise.resolve({
         kind: 'committed',
         value: writeTo(tenant(name), structuredClone(command)),
       }),
-    forgets(name, before) {
-      const { marks } = tenant(name)
-      const old = [...marks].filter(([, mark]) => mark.word === null && mark.at < before)
-      for (const [key] of old) marks.delete(key)
-      const { sendings } = tenant(name)
-      for (const { id, due, at: since } of sendings.values())
-        if (due === null && since < before) sendings.delete(id)
-      const { cards } = tenant(name)
-      for (const { mark, state, at: since } of cards.values())
-        if (state === 'ended' && since < before) cards.delete(mark)
-      return Promise.resolve({ kind: 'committed', value: old.length })
-    },
+    forgets: (name, before) =>
+      Promise.resolve({ kind: 'committed', value: forgetsIn(tenant(name), before) }),
   }
 }
