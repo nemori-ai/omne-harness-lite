@@ -241,21 +241,25 @@ describe('localOperatorLayer over the bundled distribution', () => {
     })
   })
 
-  describe('the limits of one worker process, against the sessions its storage threads keep hot', () => {
+  describe('the limits of one worker process, against the hot sessions it is designed for', () => {
     const storage = configOf(layer, 'storage') as Record<string, number>
     const tools = configOf(layer, 'tool-records') as {
       capacity: number
       configuration: { queueCapacity: number }
     }
     const agent = configOf(layer, 'agent-host') as { toolConcurrency: number }
-    const hot = Math.floor(Number(storage['maxWorkers']) / 2)
+    const hot = 16
     const READS_A_STARTING_SESSION_ISSUES = 18
 
-    it('are sized for sixteen hot sessions, half as many as there are storage threads', () => {
-      expect({ hot, toolConcurrency: agent.toolConcurrency }).toEqual({
-        hot: 16,
-        toolConcurrency: 8,
+    it('let the sessions share threads of the storage: a hot one takes an open file, and there is room for all', () => {
+      const { maxWorkers, ownerWriterThreads, maxOwnerWriters } = storage
+      expect({ maxWorkers, ownerWriterThreads, maxOwnerWriters }).toEqual({
+        maxWorkers: 32,
+        ownerWriterThreads: 8,
+        maxOwnerWriters: 256,
       })
+      expect(maxOwnerWriters).toBeGreaterThanOrEqual(hot)
+      expect(agent.toolConcurrency).toBe(8)
     })
 
     it('hold every tool call and every model call those sessions may have under way', () => {
