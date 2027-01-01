@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, expect, it } from 'vitest'
-import { distributionPath, freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
+import { releaseAskingNobody, freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
 import { HELD_FOR_A_SESSION } from './held-for-a-session.ts'
 
@@ -63,7 +63,7 @@ const SCRIPT = {
 type Held = Readonly<Record<string, number>>
 
 function distribution(): string {
-  const release = JSON.parse(readFileSync(distributionPath, 'utf8')) as {
+  const release = releaseAskingNobody() as {
     rows: readonly Readonly<{ id: string; config?: object }>[]
   }
   const rows = release.rows.map(row =>

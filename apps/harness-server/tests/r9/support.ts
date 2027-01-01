@@ -60,14 +60,17 @@ export function startingIn<R extends Readonly<{ rows: readonly ReleasedRow[] }>>
 /** A scripted model reviews no action and nobody is there to answer a card, so the sessions of a test ask for no leave. */
 export const ASKING_NOBODY = { permission: 'bypass-permissions' } as const
 
+/** What the release ships, for a server that a test starts with changes of its own. */
+export const releaseAskingNobody = (): Readonly<{ rows: readonly ReleasedRow[] }> =>
+  startingIn(
+    JSON.parse(readFileSync(distributionPath, 'utf8')) as Parameters<typeof startingIn>[0],
+    ASKING_NOBODY,
+  )
+
 /** The release beside the given path, with its worker count pinned for tests. */
 export function testDistribution(beside: string, workers = TEST_WORKERS): string {
   const file = `${beside}.distribution.json`
-  const shipped = JSON.parse(readFileSync(distributionPath, 'utf8')) as Parameters<
-    typeof startingIn
-  >[0]
-  const release = startingIn(shipped, ASKING_NOBODY)
-  writeFileSync(file, JSON.stringify({ ...release, workers }))
+  writeFileSync(file, JSON.stringify({ ...releaseAskingNobody(), workers }))
   return file
 }
 

@@ -10,7 +10,7 @@ import { socketOf } from '../../../src/daemon-supervision.ts'
 import { rolePaths } from '../../../src/local/platform-paths.ts'
 import { LAB_SLOT_HEADER } from '../../../src/route-request.ts'
 import { initializeTenantDirectory } from '../../../src/rows/session-storage/initialize.ts'
-import { distributionPath, freePort, killTree, serverBin } from '../../r9/support.ts'
+import { releaseAskingNobody, freePort, killTree, serverBin } from '../../r9/support.ts'
 import { externalRowDirectory } from '../../support/external-row.ts'
 import {
   keepLabOutput,
@@ -247,7 +247,7 @@ export async function startGroupFLabDaemon(script: unknown): Promise<GroupFLabDa
 
   const scriptFile = join(root, 'script.json')
   writeFileSync(scriptFile, JSON.stringify(script))
-  const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as {
+  const bundled = releaseAskingNobody() as {
     rows: Array<{ id: string; config?: Record<string, unknown> }>
   }
   const distObj = {

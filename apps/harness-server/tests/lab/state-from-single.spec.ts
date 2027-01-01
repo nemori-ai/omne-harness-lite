@@ -1,11 +1,18 @@
 // @module-tag slow
 import { randomBytes } from 'node:crypto'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { distributionPath, freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
+import {
+  distributionPath,
+  freePort,
+  killTree,
+  releaseAskingNobody,
+  runOmne,
+  serverBin,
+} from '../r9/support.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const distDir = dirname(serverBin)
@@ -180,7 +187,7 @@ describe('a state directory left by a single-process build goes on under the one
       }
 
       // Step 2: start the release daemon on the exact same state directory and continue the session.
-      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      const bundled = releaseAskingNobody() as object
       const distribution = join(root, 'daemon.distribution.json')
       writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 2 }))
       const child = spawn(
