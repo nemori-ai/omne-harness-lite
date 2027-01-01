@@ -1,6 +1,7 @@
 // What the trials on the screen of the agents have in common: a desktop, somebody who looks on from outside, and agents.
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { release, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { ActStep } from '@omne-harness/computer-contract'
@@ -46,8 +47,14 @@ async function there<T extends { kind: string }>(ask: () => Promise<T>): Promise
 export async function agentIn(desktop: Real, scope: string, app: string, file?: string) {
   const known = given(await desktop.identify('mine', keyOf(app)))
   const allowed = { app: known.key, class: known.class, site: null }
-  const asked = { allowed, window: null, ...(file !== undefined && { file }) }
-  const opened = given(await desktop.open('mine', scope, asked))
+  const opens = (window: string | null) =>
+    desktop.open('mine', scope, { allowed, window, ...(file !== undefined && { file }) })
+  const first = await opens(null)
+  // Told of several, an agent names one: the largest here.
+  const several =
+    first.kind === 'refused' && first.refusal.why === 'many-windows' ? first.refusal.windows : []
+  const [largest] = [...several].sort((a, b) => b.width * b.height - a.width * a.height)
+  const opened = given(largest === undefined ? first : await opens(largest.window))
   const inWindow = (window: string) => {
     const at = { allowed, window }
     const read = async (what: 'text' | 'structure') =>
@@ -67,6 +74,20 @@ export async function agentIn(desktop: Real, scope: string, app: string, file?: 
   }
   return { ...inWindow(opened.window.window), opened, inWindow }
 }
+
+/** macOS 15 and 26 end whatever they carry for anybody but the person, and bring no window up for what opens beside it; macOS
+ * 27 does both. */
+const isNewer = Number.parseInt(release(), 10) >= 27
+/** Since macOS 26, which Darwin counts as 25, the title of a window is higher. */
+export const HAS_HIGH_TITLES = Number.parseInt(release(), 10) >= 25
+export const CARRIES_FOR_AGENTS = isNewer
+export const RAISES_WHAT_OPENS = isNewer
+/** Which lines tell that a window of an application came over the one that was put over it on purpose. What else lies beneath
+ * its windows is whatever the person has open there. */
+export const overEdges = (name: string) => (line: string) =>
+  line.startsWith(`${name} `) && line.includes(' over edges ')
+/** What comes of dragging a thing that the system carries. */
+export const ONLY_BY_HAND = 'refused: only-by-hand'
 
 type Spot = readonly [number, number]
 /** One that is asked for finds what moved meanwhile. */
@@ -100,8 +121,10 @@ export async function pointing(
     for (let left = 6; ; left -= 1) {
       const now = step()
       const said = (await own.act(now)).steps[0]!
-      // Not known to have come to anything, it is looked at before anything else is done.
-      if (said.end === 'unknown' && left > 0) {
+      // Not known to have come to anything, it is looked at before anything else is done. Or it never came to it, as when the
+      // displays change just then: it is to be done still, once that was looked at as well.
+      if ((said.end === 'unknown' || said.end === 'not-done') && left > 0) {
+        if (said.end === 'not-done') await sleep(500)
         await own.read('text')
         await shot()
         continue
@@ -137,12 +160,33 @@ export type Typed = Readonly<{
   desktops: number
   /** The longest it took from asking for the other desktop until their window stood there and had the keyboard. */
   slowestTurnMs: number
+  /** The longest that a letter was not there yet, once they had stopped writing. */
+  latestKeyMs: number
+  /** The pages while which the machine itself stood still for more than a tenth of a second, and for how many milliseconds. */
+  stills: readonly number[]
   /** Of what was typed, by an input method and in another application of theirs. */
   chosen: number
   elsewhere: number
   /** Of what else on this machine took the front meanwhile, how often: what was being written then is not counted. */
   others: Readonly<Record<string, number>>
 }>
+const asks = (...args: string[]) =>
+  execFileSync('/usr/bin/lsappinfo', args, { encoding: 'utf8' }).trim()
+const inFront = () => asks('info', '-only', 'name', asks('front'))
+/** Opened by the person, it comes to the front as it starts, however long that takes, and they go elsewhere then. */
+export async function openedAndLeft(name: string, app: string) {
+  execFileSync('/usr/bin/open', ['-g', app])
+  await expect.poll(inFront, { timeout: 20_000 }).toContain(name)
+  execFileSync('/usr/bin/open', ['-a', 'Finder'])
+  await expect.poll(inFront, { timeout: 5_000 }).toContain('Finder')
+}
+/** A person is always at something. Where all was closed nobody is in front, and whatever is opened comes there. */
+async function isAtSomething() {
+  if (!inFront().includes('loginwindow')) return
+  execFileSync('/usr/bin/open', ['-a', 'Finder'])
+  await sleep(1_000)
+}
+
 /** `clicks`: a program presses the mouse as a person would, and that is nobody come back.
  * Runs trials beside each other; each comes to a value, or to what went wrong in it. */
 export async function trials(
@@ -171,6 +215,7 @@ export async function trials(
   expect(apps.map(mayTry), 'none of them is open').toEqual(apps.map(() => true))
   const box = join(realpathSync(mkdtempSync(join(tmpdir(), 'own-'))), 'stopped.json')
   const { helper, desktop } = realDesktop(box)
+  if (!typist) await isAtSomething()
   // They were there before anything of the agents is.
   const program = typist ? trialProgram('typist.swift') : undefined
   const typed = await program?.begins([

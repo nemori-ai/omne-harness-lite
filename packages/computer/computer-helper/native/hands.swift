@@ -18,6 +18,8 @@ enum Unable: String, Error {
   case opensMenu = "opens-menu"
   /// Somebody else has what there is one of on this machine: a menu that is open, or something they drag.
   case oneAtATime = "one-at-a-time"
+  /// The system carries what is dragged for as long as the person holds the button of their own mouse, and for nobody else.
+  case onlyByHand = "only-by-hand"
   /// Only the person themselves gives programs their permissions.
   case forThePerson = "for-the-person"
 }
@@ -60,24 +62,35 @@ struct Hand {
   let downs: DownBox
   let over: OverWindows
   let pointers: Pointers
+  let awake: Woken
   /// On the screen of the agents nobody else is at the application, and it need not rest between two steps.
   let staysAwake: Bool
   /// Keeps the keys of the person from an application while something is done there; false where that cannot be.
   var guarding: (pid_t, () throws -> Void) throws -> Bool = { _, _ in false }
+  /// Has the keys of the person come in the order they were pressed while something has the keyboard, and right after.
+  var inLine: (() throws -> Void) throws -> Void = { try $0() }
   let app: AXUIElement
   /// Whether this step already saw to it that the application takes itself for the one in use.
   var isInUse = false
+  /// Whether the application is left to rest, for it comes up over the person's when it is woken.
+  private var isAsleep = false
+  /// Whether it is awake still from the step before.
+  private var isAwake = false
   var sent = false { didSet { if sent { seat.acts(on: window.run.pid) } } }
 
-  init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch, downs: DownBox, over: OverWindows, pointers: Pointers, staysAwake: Bool) {
-    (self.window, self.batch, self.stops, self.seat, self.downs, self.over, self.pointers, self.staysAwake) =
-      (window, batch, stops, seat, downs, over, pointers, staysAwake)
+  init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch, downs: DownBox, over: OverWindows, pointers: Pointers, awake: Woken, staysAwake: Bool) {
+    (self.window, self.batch, self.stops, self.seat, self.downs, self.over, self.pointers, self.awake, self.staysAwake) =
+      (window, batch, stops, seat, downs, over, pointers, awake, staysAwake)
     app = AXUIElementCreateApplication(window.run.pid)
   }
 
   mutating func take(_ step: [String: Any]) throws -> Came {
     // What shows only under the pointer is there until it is pressed, however long that has to wait.
     if step["do"] as? String != "click" { pointers.moves(window.number) }
+    isAsleep = step["asleep"] as? Bool ?? false
+    let before = awake.takes(window.run.pid)
+    isAwake = before != nil
+    defer { if let before, !awake.has(before.pid) { awake.keeps(before) } }
     do {
       switch step["do"] as? String {
       case "click": try click(step)
@@ -167,7 +180,9 @@ struct Hand {
   /// Chromium takes a press in a page whoever has the keyboard; WebKit takes one in a window without it for nothing more than
   /// being woken, and tells the page of none.
   private func turns(_ step: [String: Any], _ aim: Aim) throws -> Bool {
-    if step["turn"] as? Bool == true || staysAwake { return step["turn"] as? Bool == true }
+    if staysAwake { return step["turn"] as? Bool == true }
+    if isAsleep { return false }
+    if step["turn"] as? Bool == true { return true }
     guard let spot = step["at"] as? [String: Any] else { return false }
     let one = try spot["element"] == nil ? under(point(spot, in: aim), in: aim) : element(spot)
     return try Engine(one) == .webkit
@@ -181,15 +196,21 @@ struct Hand {
       return try work(self.aim())
     }
     acts()
-    var isAwake = false
-    defer { if isAwake { rests(aim) } }
+    var staysSo = false
+    defer { if staysSo, !staysAwake { awake.keeps(aim) } }
     try go()
-    isAwake = true
-    try gets(aim, hears: window.hasKeyboard)
+    staysSo = true
+    // One that comes up over the person's as soon as it is woken is let rest again, and hears all the rest as it is: nothing
+    // of the step was sent yet.
+    if staysAwake {
+      try gets(aim, hears: window.hasKeyboard)
+    } else if try !(isAwake && window.hasKeyboard()), try seat.isBroughtUp(aim.pid, by: { try gets(aim, hears: window.hasKeyboard) }) {
+      staysSo = false
+      aim.rests()
+    }
     // The person may have moved it, or it has scrolled, since it was aimed at.
     try work(self.aim())
   }
-  func rests(_ aim: Aim) { if !staysAwake { aim.rests() } }
   /// The window gets the keyboard of its application, and is left with it.
   func gets(_ aim: Aim, hears: () throws -> Bool) throws {
     for _ in 0..<2 where try !hears() {
@@ -212,7 +233,11 @@ struct Hand {
     try go()
     try hears()
   }
-  func hears() throws { guard try window.hasKeyboard() else { throw Unable.notTheKeyWindow } }
+  func hears() throws {
+    // One that rests tells of no window that has the keyboard: what it hears then is for the one it has before the others.
+    if isAsleep, inOrder().first(where: { $0.pid == window.run.pid })?.id == window.number { return }
+    guard try window.hasKeyboard() else { throw Unable.notTheKeyWindow }
+  }
 
   /// A place in the window: of an element its middle, or a place in a picture taken when the window was this large.
   /// `opening`: what opens a menu is what is looked for there.
@@ -245,6 +270,11 @@ struct Hand {
     let over = try answer == .success ? raw.flatMap { try attribute($0, kAXWindowAttribute) } : nil
     let isHere = over.flatMap { numberOf($0 as! AXUIElement) } == window.number
     return try isHere ? raw! : lowest(at: CGPoint(x: CGFloat(x), y: CGFloat(y)))
+  }
+  /// Nothing is told of what is there: it is only drawn.
+  private func isDrawn(at point: CGPoint, in aim: Aim) throws -> Bool {
+    let one = try under(point, in: aim)
+    return try CFEqual(one, window.element) || [kAXUnknownRole, kAXImageRole].contains(text(one, kAXRoleAttribute))
   }
   private func lowest(at point: CGPoint) throws -> AXUIElement {
     var here = window.element
@@ -284,26 +314,30 @@ struct Hand {
       let place = try place(spot, in: aim)
       // What shows only under the pointer goes again before the next picture is drawn: the button is up by then.
       let isPointed = pointers.isIn(window.number)
+      let isOnlyDrawn = try !staysAwake && spot["point"] != nil && isDrawn(at: place, in: aim)
       if isPointed {
         try pointers.comes(aim, place)
         usleep(30_000)
       }
       pointers.moves(window.number)
-      for at in 1...count {
-        try go()
-        sent = true
-        if isPointed { aim.mouse(.mouseMoved, at: place, count: 0, flags: held) }
-        aim.mouse(.leftMouseDown, at: place, count: at, flags: held)
-        if !isPointed { usleep(12_000) }
-        defer {
-          aim.mouse(.leftMouseUp, at: place, count: at, flags: held)
-          usleep(12_000)
+      try aim.holding(CGEventFlags(rawValue: UInt64(held.rawValue))) { _ in
+        for at in 1...count {
+          try go()
+          sent = true
+          if isPointed || isOnlyDrawn { aim.mouse(.mouseMoved, at: place, count: 0, flags: held) }
+          aim.mouse(.leftMouseDown, at: place, count: at, flags: held)
+          if !isPointed { usleep(12_000) }
+          defer {
+            aim.mouse(.leftMouseUp, at: place, count: at, flags: held)
+            usleep(12_000)
+          }
+          guard at == count, let seconds = step["seconds"] as? Double else { continue }
+          downs.put(Down(run: window.run.name, window: window.number, at: place, bounds: aim.bounds))
+          defer { downs.empty() }
+          try stays(seconds, go)
         }
-        guard at == count, let seconds = step["seconds"] as? Double else { continue }
-        downs.put(Down(run: window.run.name, window: window.number, at: place, bounds: aim.bounds))
-        defer { downs.empty() }
-        try stays(seconds, go)
       }
+      if isOnlyDrawn { pointers.puts(aim, place) }
     } }
   }
 
@@ -316,11 +350,16 @@ struct Hand {
     }
   }
 
-  /// Only where nobody sees it: on the screen of the person it is their own pointer that an application goes by.
+  /// Only where nobody sees it: on the screen of the person it is their own pointer that an application goes by, but for one
+  /// that draws all of its window itself and goes by what it was told.
   mutating func hover(_ step: [String: Any]) throws {
-    guard staysAwake else { throw Unable.notTheKeyWindow }
     let (aim, spot) = (try aim(), step["at"] as? [String: Any] ?? [:])
     try go()
+    guard staysAwake else {
+      guard spot["point"] != nil, case let place = try point(spot, in: aim), try isDrawn(at: place, in: aim) else { throw Unable.notTheKeyWindow }
+      sent = true
+      return pointers.puts(aim, place)
+    }
     try reveal(spot, in: aim)
     acts()
     try pointers.comes(self.aim(), place(spot, in: aim, opening: true), go)
@@ -335,6 +374,7 @@ struct Hand {
     try go()
     try turned(step, aim) { aim in
       try goes()
+      pointers.putsAgain(aim)
       guard let seconds = step["seconds"] as? Double else { return strike(key.code, held, key.text, aim) }
       try keeps(key, held, aim, seconds)
     }
@@ -345,18 +385,20 @@ struct Hand {
     sent = true
     let heard = Down.Key(pid: aim.front?.pid ?? aim.pid, code: key.code)
     downs.put(Down(run: window.run.name, window: window.number, at: .zero, bounds: aim.bounds, key: heard))
-    aim.key(key.code, flags: held, text: key.text, down: true)
-    defer {
-      aim.key(key.code, flags: held, text: key.text, down: false)
-      downs.empty()
+    defer { downs.empty() }
+    try aim.holding(held) { held in
+      aim.key(key.code, flags: held, text: key.text, down: true)
+      defer { aim.key(key.code, flags: held, text: key.text, down: false) }
+      try stays(seconds, goes)
     }
-    try stays(seconds, goes)
   }
   mutating func strike(_ code: CGKeyCode, _ held: CGEventFlags = [], _ text: String? = nil, _ aim: Aim) {
     sent = true
-    for down in [true, false] {
-      aim.key(code, flags: held, text: text, down: down)
-      usleep(12_000)
+    aim.holding(held) { held in
+      for down in [true, false] {
+        aim.key(code, flags: held, text: text, down: down)
+        usleep(12_000)
+      }
     }
   }
 
@@ -479,6 +521,7 @@ struct Hand {
       aim.mouse(.leftMouseDown, at: place, count: 1, flags: [])
       usleep(12_000)
       aim.mouse(.leftMouseUp, at: place, count: 1, flags: [])
+      if try !staysAwake && isDrawn(at: place, in: aim) { pointers.puts(aim, place) }
       usleep(200_000)
       try hears()
       try say(step["text"] as? String ?? "", aim)
@@ -496,11 +539,14 @@ struct Hand {
   mutating func enter(_ field: AXUIElement, _ aim: Aim, web: Bool) throws {
     if web {
       let place = try middle(of: field, in: aim)
+      let isMarked = try marks(field)
       try go()
       sent = true
       aim.mouse(.leftMouseDown, at: place, count: 1, flags: [])
       usleep(12_000)
       aim.mouse(.leftMouseUp, at: place, count: 1, flags: [])
+      // One that comes later than what is chosen next would put the letters where it fell.
+      if isMarked { _ = try until(1_000) { try chosen(in: field)?.length == 0 } }
     } else if try !focused(field) {
       acts()
       AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
@@ -511,18 +557,34 @@ struct Hand {
     }
     throw Unable.notTheKeyWindow
   }
+  /// A press goes to a page another way than what is asked of it, and either may come first. With all of the text chosen before
+  /// it, that nothing is chosen any more says that the press was there. Whether all of it is chosen now: an empty one has nothing.
+  private func marks(_ field: AXUIElement) throws -> Bool {
+    let length = try text(field, kAXValueAttribute)?.utf16.count ?? 0
+    guard length > 0, try focused(field) || hasFocus(field) else { return false }
+    return (try? choose(field, NSRange(location: 0, length: length))) != nil
+  }
+  private func chosen(in field: AXUIElement) throws -> NSRange? {
+    var now = CFRange()
+    guard let told = try attribute(field, kAXSelectedTextRangeAttribute), AXValueGetValue(told as! AXValue, .cfRange, &now) else { return nil }
+    return NSRange(location: now.location, length: now.length)
+  }
   /// What is chosen is what the first key replaces, so it is read back before that key.
   func choose(_ field: AXUIElement, _ part: NSRange) throws {
-    var range = CFRange(location: part.location, length: part.length)
-    if let value = AXValueCreate(.cfRange, &range) {
-      AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, value)
+    func isChosen(_ part: NSRange) throws -> Bool { try chosen(in: field) == part }
+    func asks(_ part: NSRange) throws {
+      var range = CFRange(location: part.location, length: part.length)
+      if let value = AXValueCreate(.cfRange, &range) {
+        AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, value)
+      }
+      guard try until(200, { try isChosen(part) }) else { throw Unable.notTheKeyWindow }
     }
-    for _ in 0..<20 {
-      var now = CFRange(location: -1, length: -1)
-      if let told = try attribute(field, kAXSelectedTextRangeAttribute) { AXValueGetValue(told as! AXValue, .cfRange, &now) }
-      if now.location == part.location && now.length == part.length { return }
-      usleep(10_000)
+    // Told to be so before it was asked for, nothing says when it is done, and a page may do it only later, among the letters.
+    // So where nothing is to be replaced it is not asked for, and else something other comes first.
+    if try isChosen(part) {
+      if part.length == 0 { return }
+      try asks(NSRange(location: part.location, length: 0))
     }
-    throw Unable.notTheKeyWindow
+    try asks(part)
   }
 }

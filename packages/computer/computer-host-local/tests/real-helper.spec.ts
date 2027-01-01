@@ -215,6 +215,24 @@ describe('the eyes on this machine', { skip: !MAY_USE_THE_SCREEN }, () => {
     expect(again.elements.map(each => each.id)).toEqual(elements.map(each => each.id))
   })
 
+  it('call what a look was cut short of by the name it had, once it is seen again', async () => {
+    const { eyes, app, window } = await subject({ show: 'controls', rows: 3000 })
+    const { window: id, elements } = await lookOf(eyes, app.run!)
+    let seen = elements.length
+    // It hangs in the middle of a look: sooner each time until it does not come to the end of it.
+    for (let after = 160; seen === elements.length && after > 0; after -= 10) {
+      const looking = eyes.look(id, null)
+      await sleep(after)
+      window.signal('STOP')
+      const cut = await looking.finally(() => window.signal('CONT'))
+      if (cut.kind === 'seen') seen = cut.elements.length
+    }
+    expect(seen, 'one was cut short').toBeLessThan(elements.length)
+    const again = await eyes.look(id, null)
+    if (again.kind !== 'seen') throw new Error(again.kind)
+    expect(again.elements.map(each => each.id)).toEqual(elements.map(each => each.id))
+  })
+
   it('leave out of a long table what does not fit, say so, and read it on when asked for it alone', async () => {
     const { eyes, app } = await subject({ show: 'controls', rows: 3000 })
     const { elements, complete, window } = await lookOf(eyes, app.run!)

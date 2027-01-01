@@ -48,6 +48,8 @@ const REFUSED: Readonly<Record<StepRefusal, string>> = {
     'it opens a menu, which would take the keyboard of the person. menu with on and the path in it goes only while no window of this application is before them',
   'one-at-a-time':
     'somebody has a menu open or drags something now, the person or another agent, and there is one of each on this machine; or the person is writing with an input method, which a drag would break off, or enters a password. Wait a little, then do this step again',
+  'only-by-hand':
+    'on this system only the mouse of the person carries a thing, such as a card, a file or chosen words, so nothing was moved and no drag of one will do it here. A slider, a bar or a stroke can still be dragged',
   'no-such-choice': 'there is no such option, command, text or action, or not in this range',
   'not-there':
     'nothing in the window is called so now; look with find, or give words that stand on it',
@@ -107,10 +109,10 @@ const OPEN: Readonly<
   menu: () => 'menu, for a command in the menu bar',
 }
 /** Models that are told only what does not go give the work back: so the ways that are open are told, and no other. */
-function waysOn({ open, seenAt }: Refused, step: ActStep | undefined): string {
+function waysOn({ open, seenAt, why }: Refused, step: ActStep | undefined): string {
   if (open === undefined) return ''
-  const instead = step && INSTEAD[step.do]
-  const lead = `. ${instead ?? 'That is about this way, not about the task'}`
+  const instead = step && why !== 'only-by-hand' && INSTEAD[step.do]
+  const lead = `. ${instead || 'That is about this way, not about the task'}`
   if (open.length === 0)
     return `${lead}. No other way is open in this window now: do the rest, and hand this step over`
   return `${lead}. Open here now: ${open.map(name => OPEN[name](step, seenAt)).join('; ')}`

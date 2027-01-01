@@ -132,6 +132,31 @@ struct Aim {
     postTo?(front?.pid ?? pid, event)
   }
 
+  /// Does it with these held down, each pressed and let go of by itself as on a keyboard: an application that keeps count of
+  /// what is held goes by that alone, and by nothing that a key says of itself.
+  func holding(_ held: CGEventFlags, _ work: (CGEventFlags) throws -> Void) rethrows {
+    let keys = Aim.modifiers.filter { held.contains($0.flag) }
+    var now: CGEventFlags = []
+    for one in keys {
+      now.formUnion([one.flag, one.left])
+      key(one.code, flags: now, down: true)
+    }
+    defer {
+      for one in keys.reversed() {
+        now.subtract([one.flag, one.left])
+        key(one.code, flags: now, down: false)
+      }
+    }
+    try work(now.union(held))
+  }
+  /// `left`: which of the two there are on a keyboard.
+  private static let modifiers: [(flag: CGEventFlags, left: CGEventFlags, code: CGKeyCode)] = [
+    (.maskControl, CGEventFlags(rawValue: 0x1), 59), (.maskAlternate, CGEventFlags(rawValue: 0x20), 58),
+    (.maskShift, CGEventFlags(rawValue: 0x2), 56), (.maskCommand, CGEventFlags(rawValue: 0x8), 55),
+  ]
+  /// None is held any more, whatever was before.
+  func holdsNone() { for one in Aim.modifiers { key(one.code, down: false) } }
+
   /// Makes this window the one that has the keyboard inside its own application, which then takes itself for active. No
   /// other application is told, and nothing is raised.
   func becomesKey() {

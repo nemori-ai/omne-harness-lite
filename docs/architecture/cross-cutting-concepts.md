@@ -391,7 +391,7 @@ OTel的forceFlush完成不自动表示每条记录导出成功。提供者核对
 | 两棵树 | 工作区的内容约定，与按约定看目录 | [内容与约定](../../packages/workspace/docs/specs/contents-and-conventions.md#拓展点-workspaceconventions) |
 | 服务端 | 入口上挂着的协议 | [接入层规格的「登记表与撤下」](../../packages/access/SPEC.md#登记表与撤下)；变化怎样传到客户端见[「可用性」](../../packages/access/SPEC.md#可用性) |
 | 服务端 | 资产的类别，各类别的定义，独立设置 | 资产的规格：[类别提供方与正文](../../packages/assets/SPEC.md#类别提供方与正文)、[列出与取候选](../../packages/assets/SPEC.md#列出与取候选)、[目标拥有者与来源](../../packages/assets/SPEC.md#设置目标拥有者与来源) |
-| 服务端 | 工具的绑定登记，工具条目来源，Web 搜索的配置与引擎 | Tool 的规格：[装载、登记与换代](../../packages/tool/SPEC.md#装载登记与换代)、[条目来源](../../packages/tool/SPEC.md#条目来源)、[Web 搜索](../../packages/tool/docs/specs/web-search.md#拓展点) |
+| 服务端 | 工具的绑定登记，工具条目来源，Web 搜索的配置与引擎，一种文件交付前怎样和底本比 | Tool 的规格：[装载、登记与换代](../../packages/tool/SPEC.md#装载登记与换代)、[条目来源](../../packages/tool/SPEC.md#条目来源)、[Web 搜索](../../packages/tool/docs/specs/web-search.md#拓展点)、[从别的文件改来的](../../packages/tool/docs/specs/files-made-from-others.md#拓展点-toolfile-comparers) |
 | 服务端 | 工具等待的决定路由 | [应用怎样接工具的等待](../../apps/harness-server/docs/specs/tool-waits.md) |
 | 服务端 | 技能条目来源 | [Skill 规格的「技能条目来源」](../../packages/skills/SPEC.md#技能条目来源) |
 | 服务端 | 命令的入口来源 | [命令的规格](../../packages/slash-command/SPEC.md#领域边界) |
