@@ -164,6 +164,20 @@ it('Sweep: the account of a call reads the same by the call after its records ar
   expect(await f.ledger.reads.account(theirs)).toEqual(unknown)
 })
 
+it('a call whose record is there is not looked up among the usage rows, whether or not it has an account', async () => {
+  const usage = vi.fn()
+  const at = { tenant: tenantB, call: callId('c') }
+  const call = {} as never
+  const account = { value: 'its account' } as never
+  expect(await readAccount({ call, accounts: [account] }, { usage }, at)).toEqual({
+    ok: 'its account',
+  })
+  expect(await readAccount({ call, accounts: [] }, { usage }, at)).toEqual({
+    failure: { kind: 'invalid', field: 'call', reason: 'no-account' },
+  })
+  expect(usage).not.toHaveBeenCalled()
+})
+
 it('a swept call whose usage row cannot be read has an account nobody can tell, not none', async () => {
   const usage = () => Promise.resolve({ kind: 'unavailable', diagnostic: 'down' } as const)
   const at = { tenant: tenantB, call: callId('c') }

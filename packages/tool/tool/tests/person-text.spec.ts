@@ -5,6 +5,7 @@ import {
   type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
 import { pageToolResult } from '../src/result-page.ts'
+import { replyReader } from '../src/tools-reply.ts'
 import { outputCodec, shownBytes } from '../src/tools-results.ts'
 import { adoption, callId, ok, tenantA } from './runtime-values.ts'
 import { body, options, page, result, sourceFixture, visible } from './tools-values.ts'
@@ -26,6 +27,17 @@ it('a model that reads a result through Tools reads the same words, with or with
     expect(body(shown)).toContain(words)
     expect(shown.content.filter(block => !block.visibility.toModel)).toEqual(beside(3000))
   }
+})
+
+it('an answer read over several pages is as large as its words: what stands beside them is not counted', async () => {
+  const said = ['one', 'two'].map(id => visible(id, 'y'.repeat(3000)))
+  const read = async (replyMaxBytes: number) => {
+    const f = await sourceFixture(result([...said, ...beside(3000)]))
+    return replyReader(f.reads, { ...options, replyMaxBytes }, 5)(f.access)
+  }
+  const { content } = ok(await read(7168))
+  expect(content.map(block => block.id)).toEqual(['one', 'two', 'omne.call-children'])
+  expect(await read(5120)).toHaveProperty('failure')
 })
 
 it('a page leaves no room unused for it, and takes no more than one result may hold', () => {
