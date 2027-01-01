@@ -222,4 +222,22 @@ describe('a plugin replaced while a call of its tool waits for the person', () =
       expect(exit).toBe(0)
     },
   )
+
+  it(
+    'in the same process, by a fixed version that comes after the answer: the call waits while there is none, and then goes on in the new code',
+    { timeout: 600_000 },
+    async () => {
+      const exit = await onReleaseTree(OPTIONS, async tree => {
+        const session = await asked(tree)
+        await removed(tree, 'desk')
+        await answered(tree, session)
+        await new Promise(resolve => setTimeout(resolve, 5_000))
+        expect(bookOf(tree)?.phase).not.toBe('settled')
+        await held(tree, FIXED)
+        const text = await told(tree, session)
+        expect(text).toContain(`{"by":"desk, fixed","day":"${ANSWER}","kept":"${KEPT}"}`)
+      })
+      expect(exit).toBe(0)
+    },
+  )
 })
