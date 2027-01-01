@@ -12,6 +12,7 @@ import {
   PARTICIPANT,
   PROTOCOL,
   ROW_LIMIT,
+  RULES_REACH_MIGRATION,
   SOURCES_MIGRATION,
   ADOPTIONS_MIGRATION,
   CHANGES_MIGRATION,
@@ -41,6 +42,7 @@ export function workspaceSqlMaterials(): WorkspaceSqlMaterials {
   const changes = file('migration-changes')
   const copies = file('migration-copies')
   const moreOfCopies = file('migration-copies-more')
+  const rulesReach = file('migration-rules-reach')
   const reader = file('read')
   return {
     participants: [
@@ -89,6 +91,12 @@ export function workspaceSqlMaterials(): WorkspaceSqlMaterials {
         checksum: moreOfCopies.digest,
         requires: [COPIES_MIGRATION],
       },
+      {
+        ...RULES_REACH_MIGRATION,
+        moduleUrl: rulesReach.moduleUrl,
+        checksum: rulesReach.digest,
+        requires: [MORE_OF_COPIES_MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -105,6 +113,7 @@ export function workspaceSqlMaterials(): WorkspaceSqlMaterials {
           CHANGES_MIGRATION,
           COPIES_MIGRATION,
           MORE_OF_COPIES_MIGRATION,
+          RULES_REACH_MIGRATION,
         ],
         maxRowsRead: 4 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,

@@ -11,6 +11,15 @@
     display: grid;
     gap: var(--omne-space-block);
   }
+  .workspace-rules {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--omne-space-inline);
+  }
+  .workspace-rules-says {
+    color: var(--omne-ink-muted);
+  }
   .workspace-actions {
     display: flex;
     flex-wrap: wrap;

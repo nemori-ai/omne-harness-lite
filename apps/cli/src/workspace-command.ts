@@ -31,17 +31,18 @@ type Action = Readonly<{
   switches?: readonly string[]
 }>
 
-const ON_TENANT: Action = { words: 2, options: ['--resume'] }
+const TWO_WORDS: Action = { words: 2, options: ['--resume'] }
 const ACTIONS: Readonly<Record<string, Action>> = {
   register: { words: 1, options: ['--type', '--resume'] },
   list: { words: 0, options: [] },
   show: { words: 1, options: [] },
-  associate: ON_TENANT,
-  dissociate: ON_TENANT,
-  grant: ON_TENANT,
-  'grant-admin': ON_TENANT,
-  'revoke-admin': ON_TENANT,
-  remove: ON_TENANT,
+  associate: TWO_WORDS,
+  dissociate: TWO_WORDS,
+  grant: TWO_WORDS,
+  'grant-admin': TWO_WORDS,
+  'revoke-admin': TWO_WORDS,
+  remove: TWO_WORDS,
+  rules: TWO_WORDS,
   leave: { words: 1, options: ['--resume'] },
   destroy: { words: 1, options: ['--resume'], switches: ['--yes'] },
 }
@@ -133,6 +134,13 @@ function onTenant(ready: Ready, call: Commit): Promise<ExitCode> | ExitCode {
   return commit(ready, call, { workspace: ready.words[0], target })
 }
 
+function rulesReach(ready: Ready): Promise<ExitCode> | ExitCode {
+  const [workspace, rules] = ready.words
+  if (rules !== 'everywhere' && rules !== 'own-files')
+    return usageError(ready.output, unrecognized(ready.name))
+  return commit(ready, 'set-rules-reach', { workspace, rules })
+}
+
 function destroy(ready: Ready): Promise<ExitCode> | ExitCode {
   if (!ready.values.has('--yes'))
     return usageError(ready.output, `omne ${ready.name}: ${DESTROYS}\n`)
@@ -154,6 +162,7 @@ const ACT: Readonly<Record<string, (ready: Ready) => Promise<ExitCode> | ExitCod
     }),
   dissociate: ready =>
     commit(ready, 'dissociate', { workspace: ready.words[0], instance: ready.words[1] }),
+  rules: rulesReach,
   leave: ready => commit(ready, 'leave', { workspace: ready.words[0] }),
   destroy,
 }
@@ -184,8 +193,8 @@ async function runWorkspace(
 export const workspaceCommand: CommandSpec = {
   name: 'workspace',
   usage:
-    'register|list|show|associate|dissociate|grant|grant-admin|revoke-admin|remove|leave|destroy',
+    'register|list|show|associate|dissociate|grant|grant-admin|revoke-admin|remove|rules|leave|destroy',
   summary:
-    'Register a directory of the server as a workspace without touching what is in it (register <directory>, --type <type>), list your workspaces or show one (show <workspace>); make one more directory of the same resource an instance or end that (associate <workspace> <directory>, dissociate <workspace> <instance>); let another tenant take part or end that (grant, grant-admin, revoke-admin, remove <workspace> <tenant>), leave one, or destroy one with --yes: the directories stay. A commit takes --resume <operation>.',
+    'Register a directory of the server as a workspace without touching what is in it (register <directory>, --type <type>), list your workspaces or show one (show <workspace>); make one more directory of the same resource an instance or end that (associate <workspace> <directory>, dissociate <workspace> <instance>); let another tenant take part or end that (grant, grant-admin, revoke-admin, remove <workspace> <tenant>); have its AGENTS.md rules hold for all your work, wherever it is done, or only for its own files (rules <workspace> everywhere|own-files); leave one, or destroy one with --yes: the directories stay. A commit takes --resume <operation>.',
   run: runWorkspace,
 }

@@ -6,7 +6,13 @@ import { REASONS } from './words.ts'
 type Client = ClientOf<WorkspaceProtocol>
 type LandingCommit = 'undo-landing' | 'redo-landing' | 'sort-out-landing'
 type CopyCommit = 'discard-copy' | 'bring-back-copy' | 'continue-copy'
-export type CommitName = 'register' | 'grant-participation' | 'remove' | LandingCommit | CopyCommit
+export type CommitName =
+  | 'register'
+  | 'grant-participation'
+  | 'remove'
+  | 'set-rules-reach'
+  | LandingCommit
+  | CopyCommit
 type QueryName = `query-${CommitName}`
 type Body<N extends CommitName> = Parameters<Client[N]>[0]
 
@@ -29,6 +35,7 @@ const VERBS: Readonly<Record<CommitName, string>> = {
   register: '登记',
   'grant-participation': '授予',
   remove: '移除',
+  'set-rules-reach': '改',
   'undo-landing': '退回',
   'redo-landing': '再要回来',
   'sort-out-landing': '交给会话处理',

@@ -206,6 +206,19 @@ describe('omne workspace: who takes part, leaving and destroying', () => {
     },
   )
 
+  it('rules says how far they hold for the tenant that is signed in, and sends nothing for another word', async () => {
+    const service = await serve({ 'set-rules-reach': none })
+    expect((await cli(['workspace', 'rules', WORKSPACE, 'everywhere'])).code).toBe(0)
+    expect(sent(service, 'set-rules-reach')[0]?.body).toEqual({
+      tenant: tenantText,
+      operation: expect.any(String),
+      workspace: WORKSPACE,
+      rules: 'everywhere',
+    })
+    expect((await cli(['workspace', 'rules', WORKSPACE, 'always'])).code).toBe(2)
+    expect(sent(service, 'set-rules-reach')).toHaveLength(1)
+  })
+
   it('leave names the workspace alone', async () => {
     const service = await serve({ leave: none })
     expect((await cli(['workspace', 'leave', WORKSPACE])).code).toBe(0)

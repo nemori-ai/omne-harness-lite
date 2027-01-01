@@ -12,6 +12,7 @@ import type {
   Json,
   OperationKind,
   Relation,
+  RulesReach,
   TypeName,
 } from '@omne-harness/workspace-contract'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
@@ -52,6 +53,8 @@ const one = <T>(rows: QueryRows['rows'], read: (row: Row) => T): T | null =>
 
 const WORKSPACE = 'SELECT workspace, type, revision FROM ws_workspaces WHERE workspace = ?'
 const RELATION = 'SELECT role, super_admin FROM ws_relations WHERE workspace = ? AND tenant = ?'
+const REACH = 'SELECT rules_everywhere FROM ws_relations WHERE workspace = ? AND tenant = ?'
+const reachOf = (stored: unknown): RulesReach => (Number(stored) === 1 ? 'everywhere' : 'own-files')
 const SOURCE = `SELECT count FROM ${SOURCES_TABLE}`
 const BUMP = `INSERT INTO ${SOURCES_TABLE} (workspace, tenant, count)`
 const COUNTED = 'ON CONFLICT(workspace, tenant) DO UPDATE SET count = count + 1'
@@ -106,6 +109,14 @@ export function sqlTxn(port: SqlPort): WorkspaceTxn {
           relation.role === 'participant' && relation.superAdmin ? 1 : 0,
         ],
       ),
+    rulesReach: (workspace, tenant) =>
+      one(select(port, REACH, [workspace, tenant]), row => reachOf(row[0])) ?? 'own-files',
+    setRulesReach: (workspace, tenant, rules) =>
+      run('UPDATE ws_relations SET rules_everywhere = ? WHERE workspace = ? AND tenant = ?', [
+        rules === 'everywhere' ? 1 : 0,
+        workspace,
+        tenant,
+      ]),
     endRelation: (workspace, tenant) =>
       run('DELETE FROM ws_relations WHERE workspace = ? AND tenant = ?', [workspace, tenant]),
     endRelations: workspace => run('DELETE FROM ws_relations WHERE workspace = ?', [workspace]),
@@ -162,10 +173,11 @@ export function sqlTxn(port: SqlPort): WorkspaceTxn {
 }
 
 const MEMBERSHIP =
-  'SELECT w.workspace, w.type, w.revision, r.role, r.super_admin FROM ws_relations r JOIN ws_workspaces w ON w.workspace = r.workspace WHERE r.tenant = ?'
+  'SELECT w.workspace, w.type, w.revision, r.role, r.super_admin, r.rules_everywhere FROM ws_relations r JOIN ws_workspaces w ON w.workspace = r.workspace WHERE r.tenant = ?'
 const membershipOf = (row: Row): Membership => ({
   workspace: workspaceOf(row),
   relation: relationOf(row[3], row[4]),
+  rules: reachOf(row[5]),
 })
 
 const COPY_SOURCES = `

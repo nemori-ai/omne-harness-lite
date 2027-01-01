@@ -7,6 +7,7 @@ it('the root entry gives the page, the list of instances, the commits and the wa
   const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'REGISTER_HINT',
+    'RULES_HINT',
     'StaleNotice',
     'WorkspacesPage',
     'commit',

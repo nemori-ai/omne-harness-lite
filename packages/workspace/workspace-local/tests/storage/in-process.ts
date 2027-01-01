@@ -8,6 +8,7 @@ import adoptions from '../../src/storage/migration-adoptions.ts'
 import changes from '../../src/storage/migration-changes.ts'
 import copies from '../../src/storage/migration-copies.ts'
 import moreOfCopies from '../../src/storage/migration-copies-more.ts'
+import rulesReach from '../../src/storage/migration-rules-reach.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 
@@ -42,6 +43,7 @@ export function createInProcessStore(): InProcessStore {
   changes.up(portOf(db))
   copies.up(portOf(db))
   moreOfCopies.up(portOf(db))
+  rulesReach.up(portOf(db))
 
   async function commit<T>(script: string, command: unknown): Promise<StoreAnswer<T>> {
     db.exec('BEGIN')
@@ -73,6 +75,7 @@ export function createInProcessStore(): InProcessStore {
     associate: command => commit('associate', command),
     dissociate: command => commit('dissociate', command),
     govern: command => commit('govern', command),
+    setRulesReach: command => commit('set-rules-reach', command),
     destroy: command => commit('destroy', command),
     adopt: command => commit('adopt', command),
     recordChange: command => commit('record-change', command),

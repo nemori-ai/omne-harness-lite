@@ -5,7 +5,7 @@ import { expectRoundTrip, readSample, tenant } from './fixtures/samples.ts'
 const { operations, observations } = workspaceProtocol
 const ON_TARGET = ['grant-participation', 'grant-admin', 'revoke-admin', 'remove'] as const
 const ON_SELF = ['leave', 'destroy'] as const
-const CHANGES = [...ON_TARGET, ...ON_SELF]
+const CHANGES = [...ON_TARGET, ...ON_SELF, 'set-rules-reach'] as const
 const QUERIED: readonly string[] = ['register', 'associate', 'dissociate', ...CHANGES]
 const COPIES = [
   'undo-landing',
@@ -200,6 +200,19 @@ describe('changing who takes part, leaving and destroying', () => {
         ])
           expect([name, bad, readSample(body, bad).ok]).toEqual([name, bad, false])
       }
+  })
+
+  it('how far the rules reach is said of the workspace for oneself, in one of two words', () => {
+    for (const name of ['set-rules-reach', 'query-set-rules-reach'] as const) {
+      const { body } = operations[name]
+      for (const rules of ['everywhere', 'own-files']) expectRoundTrip(body, { ...ending, rules })
+      for (const bad of [
+        ending,
+        { ...ending, rules: 'always' },
+        { ...ending, rules: 'everywhere', target: other },
+      ])
+        expect([name, bad, readSample(body, bad).ok]).toEqual([name, bad, false])
+    }
   })
 
   it('a change answers nothing, or a reason; its query answers whether it was committed', () => {

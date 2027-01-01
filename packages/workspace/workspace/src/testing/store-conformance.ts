@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict'
-import type { InstanceId, Json, RelativePath, TypeName } from '@omne-harness/workspace-contract'
+import type {
+  InstanceId,
+  Json,
+  RelativePath,
+  RulesReach,
+  TypeName,
+} from '@omne-harness/workspace-contract'
 import type { ChangesQuery, WorkspaceStore } from '../store.ts'
 import type { RelationCommand } from '../transactions/governance.ts'
 import type { AssociateCommand } from '../transactions/instances.ts'
@@ -158,6 +164,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       assert.deepEqual(read(await store.state('alice', 'wsp_1')), {
         workspace: { workspace: 'wsp_1', type: 'plain', revision: 1 },
         relation: { role: 'owner' },
+        rules: 'own-files',
         instances: [
           {
             instance: instance('1'),
@@ -389,6 +396,44 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       assert.equal(read(await store.state('alice', 'wsp_1'))?.workspace.revision, 1)
       assert.equal(read(await store.operation('alice', 'm7')), null)
       assert.equal(read(await store.sourceRevision('bob', 'wsp_1')), 0)
+    },
+  },
+  {
+    name: 'a tenant says how far the rules of a workspace reach for it alone, and it holds as long as its relation',
+    async run(make) {
+      const store = await make()
+      const reach = (operation: string, tenant: string, rules: RulesReach = 'everywhere') =>
+        store.setRulesReach({
+          tenant,
+          operation,
+          digest: `${operation}:${rules}`,
+          workspace: 'wsp_1',
+          rules,
+        })
+      const rulesOf = async (tenant: string) => read(await store.state(tenant, 'wsp_1'))?.rules
+      committed(await store.register(register()))
+      assert.equal(await rulesOf('alice'), 'own-files')
+      assert.deepEqual(committed(await reach('r0', 'bob')), DENIED)
+      committed(await store.govern(change('g1', 'grant-participation')))
+      assert.deepEqual(committed(await reach('r1', 'bob')), DONE)
+      assert.equal(await rulesOf('bob'), 'everywhere')
+      assert.equal(await rulesOf('alice'), 'own-files')
+      assert.deepEqual(
+        read(await store.memberships('bob')).map(({ rules }) => rules),
+        ['everywhere'],
+      )
+      assert.deepEqual(committed(await reach('r1', 'bob')), { ...DONE, changed: false })
+      assert.deepEqual(committed(await reach('r1', 'bob', 'own-files')), { kind: 'conflict' })
+      assert.deepEqual(committed(await reach('r2', 'bob')), { ...DONE, changed: false })
+      committed(await store.govern(change('g2', 'grant-admin')))
+      assert.equal(await rulesOf('bob'), 'everywhere')
+      assert.equal(read(await store.sourceRevision('bob', 'wsp_1')), 2)
+      committed(await store.govern(change('g3', 'remove')))
+      committed(await store.govern(change('g4', 'grant-participation')))
+      assert.equal(await rulesOf('bob'), 'own-files')
+      committed(await reach('r3', 'bob'))
+      assert.deepEqual(committed(await reach('r4', 'bob', 'own-files')), DONE)
+      assert.equal(await rulesOf('bob'), 'own-files')
     },
   },
   {

@@ -24,7 +24,6 @@ it('exports on the root only the names members outside the Tool group import, an
     'backgroundCallsSchema',
     'callLabel',
     'commandCallSchema',
-    'commandGateOf',
     'commandGatesOf',
     'commandMenu',
     'commandStandingOf',

@@ -212,7 +212,6 @@
 - `backgroundCallsSchema` · `background-calls.d.ts`
 - `callLabel` · `call-label.d.ts`
 - `commandCallSchema` · `command-call.d.ts`
-- `commandGateOf` · `gates.d.ts`
 - `commandGatesOf` · `gates.d.ts`
 - `commandMenu` · `command-call.d.ts`
 - `commandStandingOf` · `gates.d.ts`
@@ -3155,7 +3154,6 @@ export declare function toolGatesOf(shape: ToolImplementationShape): readonly [
     ...ToolGate[]
 ];
 export declare function commandStandingOf(definition: ToolImplementationShape, command: string | null, named: readonly string[], effectiveArguments: string | undefined, given: readonly string[] | null): CommandStanding;
-export declare function commandGateOf(definition: ToolImplementationShape, command: string | null, named: readonly string[], effectiveArguments?: string): ToolActionGate;
 export declare function commandGatesOf(definition: ToolImplementationShape, command: string | null, named: readonly string[]): readonly ToolActionGate[];
 export declare function reachGateOf(definition: ToolImplementationShape, command: string | null): Readonly<{
     gate: ToolGate;
@@ -3239,7 +3237,7 @@ export type { CommandCall, CommandCallEncoding, CommandCallRejection, CommandSha
 export { describeCall, type CallDescription } from './call-description.ts';
 export { callLabel } from './call-label.ts';
 export { toolDeclarationOf, type ToolDeclarationText } from './declaration.ts';
-export { IMPLICIT_TOOL_GATE, REACH_GATE, commandGateOf, commandGatesOf, commandStandingOf, reachGateOf, toolGatesOf, } from './gates.ts';
+export { IMPLICIT_TOOL_GATE, REACH_GATE, commandGatesOf, commandStandingOf, reachGateOf, toolGatesOf, } from './gates.ts';
 export { isReadOnlyCall, toolConsequenceOf } from './read-only.ts';
 export { releaseRowsOf } from './release-detail.ts';
 export type { ReleaseDescription, ReleaseDetail, ReleaseDetailAnswer, ReleaseDetailPolicy, ReleaseRow, ReleaseTarget, ReleaseTargetReading, ToolReleaseDescriber, ToolReleaseDetails, ToolReleaseTargeter, } from './release-detail.ts';

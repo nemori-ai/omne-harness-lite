@@ -1,4 +1,4 @@
-import type { OfficialDeclares } from '@omne-harness/plugin-official/cordis'
+import type { OfficialDeclares, OfficialModelConsumer } from '@omne-harness/plugin-official/cordis'
 
 /** The system component long runs act as. */
 export const LONG_RUN_COMPONENT = 'long-run'
@@ -17,6 +17,15 @@ export const longRunDeclares = {
       export: 'longRunToolModule',
       capabilities: [],
       construction: { resultMaxBytes: 262_144 },
+    },
+  ],
+  modelConsumers: [
+    {
+      owner: '@omne-harness/long-run-plugin',
+      evidence: 'long-run-holding-consumer-evidence',
+      verify: async (given: Parameters<OfficialModelConsumer['verify']>[0]) =>
+        (await import('./deciding.ts')).verifyHoldingHandoff(given),
+      ofSession: true,
     },
   ],
 } as const satisfies OfficialDeclares
