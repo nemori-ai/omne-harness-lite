@@ -4559,6 +4559,14 @@ export declare const NEEDS_COMPACTION = "needs-compaction";
 export {};
 ```
 
+## 声明文件 `loop-record-slot.d.ts`
+
+```ts
+import type { LoopSlot } from './loop-act.ts';
+import { type Read } from './loop-record-reading.ts';
+export declare function slot(value: unknown): Read<LoopSlot>;
+```
+
 ## 声明文件 `loop-record.d.ts`
 
 ```ts
