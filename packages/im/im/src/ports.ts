@@ -20,7 +20,7 @@ export interface Talks {
   /** Opens it: somebody attends it, it asks before it speaks, and it reaches nothing but what is shown to it. The same request opens one. */
   open(
     tenant: string,
-    input: Pick<Opened, 'request' | 'title' | 'shows'>,
+    input: Pick<Opened, 'request' | 'shows'> & Readonly<{ title: string }>,
   ): Promise<'open' | 'refused' | 'unknown'>
   /** Ends the round of a conversation that answers, where it waits for the person to let a draft go. `unread`: only a round that has not read these requests; null: whichever goes on. `settled`: none such goes on any more; `going`: one does, look again. */
   callsOff(

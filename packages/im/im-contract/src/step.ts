@@ -47,7 +47,8 @@ function anew(now: Exchange, { addressed, brief }: Colleague): Step {
   if (!addressed) return stays()
   if (!brief) return stays({ tells: 'somebody-looks-for-you' })
   const home = now.home?.kind === 'reply' ? now.home : { kind: 'reply' as const, session: null }
-  const next = { ...now, state: 'talking' as const, why: null, home }
+  const onlyDrafts = now.why === 'late' || now.onlyDrafts
+  const next = { ...now, state: 'talking' as const, why: null, home, onlyDrafts }
   return { kind: 'to', next, along: { ...NOTHING, word: 'give' } }
 }
 

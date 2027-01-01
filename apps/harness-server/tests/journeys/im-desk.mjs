@@ -1,12 +1,13 @@
 // The company IM with nothing of Slack: a stand-in, a server that reaches it, and the desktop app on that server.
-// usage: OPENROUTER_API_KEY=… node im-desk.mjs <run directory> [ask | nod]
-// It stays until Ctrl-C, then stops what it started. `ask` and `nod` do what the person would do, with pictures, and leave.
+// usage: OPENROUTER_API_KEY=… node im-desk.mjs <run directory> [ask | nod | answer]
+// It stays until Ctrl-C, then stops what it started. `ask`, `nod` and `answer` do what the person would do, with pictures, and leave.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { KEYS, startSlack } from '../../../../packages/im/im-slack/tests/stand-in/slack.ts'
 import { spent } from './clients.mjs'
 import { openDesk, signIn } from './desk.mjs'
 import { labUp } from './lab.mjs'
+import { answer } from './im-answer-walk.mjs'
 import { ask, nod } from './im-walks.mjs'
 import { deployment } from './lib.mjs'
 
@@ -15,7 +16,7 @@ const key = process.env.OPENROUTER_API_KEY ?? ''
 delete process.env.OPENROUTER_API_KEY
 const [given, mode] = process.argv.slice(2)
 if (given === undefined || key === '') {
-  console.error('usage: OPENROUTER_API_KEY=… node im-desk.mjs <run directory> [ask | nod]')
+  console.error('usage: OPENROUTER_API_KEY=… node im-desk.mjs <run directory> [ask | nod | answer]')
   process.exit(2)
 }
 const dir = resolve(given)
@@ -45,7 +46,7 @@ try {
   }
   writeFileSync(join(dir, 'im-desk.json'), JSON.stringify(told, null, 2))
   console.log(JSON.stringify(told, null, 2))
-  const walk = { ask, nod }[mode]
+  const walk = { ask, nod, answer }[mode]
   if (walk !== undefined) {
     await walk({ ...desk, slack, d })
     d.step(`花费：${JSON.stringify(await spent(d))}`)

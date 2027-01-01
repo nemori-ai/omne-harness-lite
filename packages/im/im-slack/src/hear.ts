@@ -1,5 +1,5 @@
-import type { AttachedFile, Heard, Place, Press, Self } from '@omne-harness/im-contract'
-import type { Names } from './names.ts'
+import type { AttachedFile, Heard, Place, Press, Self, Speaker } from '@omne-harness/im-contract'
+import type { Names, Room } from './names.ts'
 import { mentionedIn, plainText } from './text.ts'
 
 export type Message = Readonly<{
@@ -74,7 +74,7 @@ export async function heardOf(
     // A thread of a private talk is no talk of its own: it hangs on one message, and answers it.
     quotes:
       place.kind === 'private' && topic !== null && topic !== ts ? idOf(channel, topic) : null,
-    from: await speakerOf(message, { names, self, shared: room?.shared ?? false }),
+    from: await speakerOf(message, { names, self, along: alongIn(place, room) }),
     addressed: mentioned.includes(self.id) ? 'yes' : 'no',
     text: plainText(text, user => known.get(user)),
     files: (message.files ?? []).map(fileOf),
@@ -122,9 +122,17 @@ async function namesOf(
   return known
 }
 
+type Along = Extract<Speaker['kind'], 'colleague' | 'outsider' | 'unknown'>
+/** In a channel shared with another company everybody of both reads along. Whether it is, Slack cannot always say. */
+const alongIn = ({ kind }: Place, room: Room | undefined): Along => {
+  if (kind === 'private') return 'colleague'
+  if (room === undefined) return 'unknown'
+  return room.shared ? 'outsider' : 'colleague'
+}
+
 async function speakerOf(
   { user, bot_id: bot }: Message,
-  { names, self, shared }: Readonly<{ names: Names; self: Self; shared: boolean }>,
+  { names, self, along }: Readonly<{ names: Names; self: Self; along: Along }>,
 ): Promise<Heard['from']> {
   if (user === self.id || (bot !== undefined && bot === self.bot))
     return { id: self.id, name: self.name, kind: 'bot' }
@@ -132,7 +140,6 @@ async function speakerOf(
   if (user === undefined) return { id: '', name: '', kind: 'unknown' }
   const known = await names.user(user)
   if (known === undefined) return { id: user, name: user, kind: 'unknown' }
-  // In a channel shared with another company everybody of both reads along.
-  const kind = shared && known.kind === 'colleague' ? 'outsider' : known.kind
+  const kind = known.kind === 'colleague' ? along : known.kind
   return { id: user, name: known.name, kind }
 }

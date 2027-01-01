@@ -85,7 +85,7 @@ describe('the table of an exchange', () => {
     expect(picked.kind !== 'barred' && picked.along.word).toBe('give')
     const anew = { kind: 'colleague', addressed: true, brief: true } as const
     expect(stepOf(kept, anew)).toMatchObject({
-      next: { state: 'talking', onlyDrafts: false },
+      next: { state: 'talking', onlyDrafts: true },
       along: { word: 'give' },
     })
     expect(cell(kept, { ...anew, brief: false })).toBe('stays + somebody-looks-for-you')

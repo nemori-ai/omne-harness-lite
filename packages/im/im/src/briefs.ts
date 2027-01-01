@@ -19,6 +19,16 @@ export const briefReader =
   (tenant, exchange) =>
     store.brief(tenant, briefIdOf(exchange))
 
+/** Nothing goes in the name of the person once the note is gone, though what goes on could not be stopped. */
+export const uncoveredBy =
+  (briefOf: BriefOf) =>
+  async (tenant: string, exchange: Exchange): Promise<'stopped' | 'unread' | null> => {
+    if (exchange.home?.kind !== 'reply') return null
+    const brief = await briefOf(tenant, exchange)
+    if (brief.kind !== 'read') return 'unread'
+    return brief.value === null ? 'stopped' : null
+  }
+
 /** What the person wrote down about who is answered in their name. */
 export function createBriefs(
   { store, clock, changes, wake }: Pick<Deps, 'store' | 'clock' | 'changes' | 'wake'>,

@@ -1,6 +1,6 @@
-import { placeKey, topicKey, type Exchange, type Heard } from '@omne-harness/im-contract'
+import type { Exchange, Heard } from '@omne-harness/im-contract'
 import type { StoreRead, WriteCommand } from './command.ts'
-import type { AccountInUse, Talks } from './ports.ts'
+import type { Talks } from './ports.ts'
 import type { ImStore } from './store.ts'
 import { closed, heardIn } from './taking-down.ts'
 
@@ -67,21 +67,15 @@ export async function changed(
     }
   }
   if (exchange.state !== 'talking' && exchange.state !== 'taken') return null
-  return heardIn(exchange, account, heard, isThem)
+  return heardIn(exchange, account, heard, { isThem, isLate: false })
 }
 
-/** Asked in the open of a group that has threads, the assistant answers in the thread of that very message. */
-export function hangs(
-  { account }: AccountInUse,
-  hasTopics: boolean,
-  command: WriteCommand,
-  heard: Heard,
-): WriteCommand {
-  const { exchange } = command
-  const isOpen = heard.place.kind === 'group' && heard.topic === null && heard.addressed === 'yes'
-  const isAsked = exchange?.state === 'talking' || exchange?.why === 'late'
-  if (exchange?.home?.kind !== 'reply' || !isAsked || !isOpen || !hasTopics) return command
-  const topic = ownIn(heard)
-  const group = placeKey(account, heard.place, '')
-  return { ...command, exchange: { ...exchange, topic }, keys: [topicKey(group, topic)] }
-}
+/** Asked in the open of a group that has threads, the assistant answers in the thread of that very message: it is a talk of its own, whatever else that colleague asked before. What the person asked them is answered there as well. */
+export const beginsThread = (heard: Heard, hasTopics: boolean, found: Exchange | null): boolean =>
+  hasTopics &&
+  heard.kind === 'said' &&
+  heard.place.kind === 'group' &&
+  heard.topic === null &&
+  heard.quotes === null &&
+  heard.addressed === 'yes' &&
+  (found?.home?.kind !== 'work' || found.state === 'over')

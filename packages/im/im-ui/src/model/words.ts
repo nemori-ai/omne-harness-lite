@@ -91,7 +91,7 @@ export const placeOf = ({ place, with: name }: Pick<ImExchangeView, 'place' | 'w
   place === 'group' ? `#${name.replace(/^#/u, '')}` : name
 
 const NOT_WRITTEN: Readonly<Record<NotWritten, string>> = {
-  changed: '这一份在别处改过了，上面是最新的。看一眼，再改。',
+  changed: '这里的说明在别处改过了，没有动它。看看上面此刻写的，再来一次。',
   empty: '还没写怎样答。',
   'too-long': '写得太长了，没有存上。',
   'no-account': '这一份用的账号已经不在了。',

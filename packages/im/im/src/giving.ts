@@ -67,7 +67,9 @@ export function createGiving(
                 given: upTo,
                 batch: isGiven ? { from, to: upTo } : now.batch,
                 handing: null,
-                ...(isGiven && brief !== null ? { draft: 'stale' as const } : {}),
+                ...(isGiven && brief !== null
+                  ? { draft: 'stale' as const, briefed: brief.at }
+                  : {}),
               },
               forgets: { exchange: now.id, upTo },
             },

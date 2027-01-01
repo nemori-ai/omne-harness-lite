@@ -26,16 +26,12 @@ export function createOpening(
   ): Promise<Readonly<{ exchange: Exchange; opened: Opened }> | null> {
     const before = exchange.home?.session ?? null
     if (before !== null) await talks.callsOff(tenant, { session: before, unread: null })
-    const words = await store.words(tenant, exchange.id)
-    if (words.kind !== 'read') return null
     const request = requestOf(exchange, shows)
     const session = talks.named(tenant, request)
-    const title = titleOf(exchange, words.value)
     const opened: Opened = {
       session,
       exchange: exchange.id,
       request,
-      title,
       shows,
       state: 'opening',
       at: clock.now(),
@@ -67,11 +63,16 @@ export function createOpening(
     if (held !== null && held.kind !== 'read') return null
     const opened = held?.value ?? null
     const isKept =
-      opened !== null && (isSame(opened.shows, brief.shows) || exchange.handing !== null)
+      opened !== null &&
+      opened.state !== 'gone' &&
+      (isSame(opened.shows, brief.shows) || exchange.handing !== null)
     const at = isKept ? { exchange, opened } : await names(tenant, exchange, brief)
     if (at === null) return null
     if (at.opened.state !== 'opening') return { exchange: at.exchange, brief }
-    const answer = await talks.open(tenant, at.opened).catch(() => 'unknown' as const)
+    const words = await store.words(tenant, exchange.id)
+    if (words.kind !== 'read') return null
+    const title = titleOf(at.exchange, words.value)
+    const answer = await talks.open(tenant, { ...at.opened, title }).catch(() => 'unknown' as const)
     if (answer === 'refused') await stops(tenant, exchange.id, 'unopened')
     if (answer !== 'open') return null
     const written = await register.write(tenant, { opened: { ...at.opened, state: 'open' } })

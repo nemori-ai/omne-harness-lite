@@ -49,7 +49,6 @@ export type Opened = Readonly<{
   session: string
   exchange: string
   request: string
-  title: string
   shows: BriefShows | null
   state: 'opening' | 'open' | 'gone'
   at: string
@@ -58,7 +57,13 @@ export type Opened = Readonly<{
 /** Something the person has to be told, kept until somebody took it. */
 export type Owed = Readonly<{
   id: string
-  kind: 'somebody-looks-for-you' | 'left-unanswered' | 'unsure' | 'not-hearing' | 'late'
+  kind:
+    | 'somebody-looks-for-you'
+    | 'left-unanswered'
+    | 'not-passed-on'
+    | 'unsure'
+    | 'not-hearing'
+    | 'late'
   exchange: string | null
   place: string
   who: string

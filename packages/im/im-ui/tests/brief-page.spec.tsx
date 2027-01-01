@@ -161,7 +161,7 @@ it('says so when nobody of that name is found, and when it cannot be asked', asy
   expect(screen.getByRole('status').textContent).toContain('现在问不到')
 })
 
-it('is changed over the version that was read, keeps what was typed when it was refused, and no more than fits', async () => {
+it('is changed over the version that was read, and no more is taken than fits', async () => {
   const { shows, asked, script } = await started(
     ({ script: at }) => {
       at['read-briefs'] = succeeded({ briefs: [briefOf({ version: '7' })], most: 10, model: null })
@@ -173,15 +173,58 @@ it('is changed over the version that was read, keeps what was typed when it was 
   await writes('怎样答', '长'.repeat(11))
   expect(screen.getByRole<HTMLButtonElement>('button', { name: '保存' }).disabled).toBe(true)
   await writes('怎样答', '只答进度')
-  script['write-brief'] = { outcome: 'conflict', body: { reason: 'changed' } }
+  script['write-brief'] = succeeded({ brief: briefOf({ version: '8' }) })
   await press('保存')
   expect(asked('write-brief')).toMatchObject([
     { says: '只答进度', version: '7', workspace: 'w-1', instance: 'i-1' },
   ])
-  expect(screen.getByText(/在别处改过了/u)).toBeDefined()
+  expect(screen.queryByRole('form')).toBeNull()
+})
+
+it('changed elsewhere meanwhile is shown, and goes only once that was seen; what was typed stays', async () => {
+  const one = (more: Parameters<typeof briefOf>[0]) =>
+    succeeded({ briefs: [briefOf(more)], most: 2_000, model: null })
+  const { shows, asked, script, streams } = await started(
+    ({ script: at }) => void (at['read-briefs'] = one({})),
+    { workspaces: WORKSPACES },
+  )
+  await shows()
+  await press('改 #华东 的代答说明')
+  await writes('怎样答', '只答进度')
+  script['read-briefs'] = one({ version: '2', says: '那边写的', workspace: null, instance: null })
+  await act(async () => {
+    streams[0]!.push()
+    await turns()
+  })
+  expect(screen.getByText(/在别处改过了，那边写的是：「那边写的」/u)).toBeDefined()
+  await press('知道了，照我的')
+  expect(asked('write-brief')).toEqual([])
   expect(screen.getByLabelText<HTMLTextAreaElement>('怎样答').value).toBe('只答进度')
+  script['write-brief'] = { outcome: 'conflict', body: { reason: 'no-workspace' } }
+  await press('保存')
+  expect(asked('write-brief')).toMatchObject([
+    { says: '只答进度', version: '2', workspace: 'w-1', instance: 'i-1' },
+  ])
+  expect(screen.getByText(/这个工作区现在打不开/u)).toBeDefined()
   await press('取消')
   expect(screen.queryByRole('form')).toBeNull()
+})
+
+it('is not written over one that is there already', async () => {
+  const { shows, script } = await started()
+  await shows()
+  await press('写一份代答说明')
+  script['find-whom'] = succeeded({
+    found: [{ kind: 'private', id: 'U1', name: '小李', title: null, outside: false }],
+  })
+  await writes('哪个群，或者哪位同事', '小李')
+  await press('找')
+  await act(() => void fireEvent.click(screen.getByRole('radio', { name: '小李' })))
+  await writes('怎样答', '只答进度')
+  script['write-brief'] = { outcome: 'conflict', body: { reason: 'changed' } }
+  await press('保存')
+  expect(screen.getByText(/在别处改过了，没有动它/u)).toBeDefined()
+  expect(screen.getByLabelText<HTMLTextAreaElement>('怎样答').value).toBe('只答进度')
 })
 
 it('is taken off after one more press, which says what that ends', async () => {

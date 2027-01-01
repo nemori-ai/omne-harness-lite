@@ -14,6 +14,7 @@ import type { Deps } from './deps.ts'
 import { batchRequests } from './drafts.ts'
 import { briefReader } from './briefs.ts'
 import type { Hearing } from './hearing.ts'
+import { createLeftBehind } from './left-behind.ts'
 import { createPreviews, whole } from './previews.ts'
 import { createFinding, exchangeIn, type Named } from './finding.ts'
 import type { Draft, ImSending, Placing } from './sending.ts'
@@ -26,7 +27,7 @@ function wordsOf(used: Used, said: string, introduced: boolean): ImOutcome<strin
 }
 /** What the assistant says on an IM: a first word to somebody, and the next one in what goes on. */
 export function createSpeaking(
-  { store, clock, talks }: Pick<Deps, 'store' | 'clock' | 'talks'>,
+  { store, clock, talks, wake }: Pick<Deps, 'store' | 'clock' | 'talks' | 'wake'>,
   accounts: UsedAccounts,
   sending: ImSending,
   { stops }: Pick<Hearing, 'stops'>,
@@ -34,6 +35,7 @@ export function createSpeaking(
   const finding = createFinding(store, accounts)
   const { starting, going } = finding
   const briefOf = briefReader(store)
+  const leftBehind = createLeftBehind({ store, clock, wake })
 
   /** The one exchange a conversation answers in the name of the person. */
   async function answeredBy(tenant: string, session: string): Promise<ImOutcome<string>> {
@@ -44,11 +46,18 @@ export function createSpeaking(
   }
 
   /** Nothing is said in the name of the person where no brief of theirs covers it at that moment. */
-  async function covered(tenant: string, exchange: Exchange): Promise<ImOutcome<null>> {
+  async function covered(
+    tenant: string,
+    exchange: Exchange,
+    isShown: boolean,
+  ): Promise<ImOutcome<null>> {
     if (exchange.home?.kind !== 'reply' || exchange.state !== 'talking') return done(null)
     const brief = await briefOf(tenant, exchange)
     if (brief.kind !== 'read') return UNAVAILABLE
-    if (brief.value !== null) return done(null)
+    if (brief.value !== null)
+      return isShown || brief.value.at === exchange.briefed
+        ? done(null)
+        : refused({ kind: 'drafts-only', why: 'changed' })
     await stops(tenant, exchange.id, 'no-brief')
     const stopped = { ...exchange, state: 'stopped', why: 'no-brief' } as const
     return refused({ kind: 'not-clear', why: 'stopped', exchange: stopped })
@@ -119,7 +128,7 @@ export function createSpeaking(
     return sending.sends(tenant, draft, used, async () => {
       const now = await exchangeIn(store, tenant, said.exchange)
       if (now.kind !== 'done') return now
-      const may = await covered(tenant, now.value)
+      const may = await covered(tenant, now.value, isShown)
       if (may.kind !== 'done') return may
       const why = isShown ? null : draftsOnly(now.value)
       if (why !== null) return refused({ kind: 'drafts-only', why })
@@ -133,9 +142,9 @@ export function createSpeaking(
 
   const answer: ImExchanges['answer'] = async (tenant, { isShown, ...said }) => {
     const found = await answeredBy(tenant, said.session)
-    return found.kind === 'done'
-      ? goesOn(tenant, { ...said, exchange: found.value }, isShown)
-      : found
+    if (found.kind === 'done') return goesOn(tenant, { ...said, exchange: found.value }, isShown)
+    if (found.kind === 'refused') await leftBehind(tenant, said)
+    return found
   }
 
   async function send(

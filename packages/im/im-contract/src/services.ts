@@ -20,7 +20,7 @@ export type ImRefusal =
   | Readonly<{ kind: 'starts-no-talks' }>
   | Readonly<{ kind: 'answers-only' }>
   | Readonly<{ kind: 'answers-nobody' }>
-  | Readonly<{ kind: 'drafts-only'; why: DraftsOnly }>
+  | Readonly<{ kind: 'drafts-only'; why: DraftsOnly | 'changed' }>
   | Readonly<{ kind: 'platform'; reason: string }>
 
 export type ImOutcome<T> =

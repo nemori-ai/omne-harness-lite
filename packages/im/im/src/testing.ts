@@ -408,7 +408,6 @@ export const imStoreConformance: readonly Case[] = [
         session,
         exchange: 'e',
         request: `q-${session}`,
-        title: 'g',
         shows: { workspace: 'w', instance: 'i', place: 'there' },
         state,
         at: AT,

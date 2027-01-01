@@ -40,6 +40,13 @@ const elsewhere = (exchange: Exchange): CallFailure =>
   )
 
 /** Every refusal of the register, as what the caller can do about it. */
+const DRAFTS_ONLY: Readonly<Record<Extract<ImRefusal, { kind: 'drafts-only' }>['why'], string>> = {
+  late: 'this was said while nobody was here to answer, so the user reads the answer first',
+  outsiders: 'somebody from outside the company, or whom nobody knows, reads along',
+  changed:
+    'the user changed what they wrote down for this place after you were given it, so they read this first',
+}
+
 export function refusalOf(reason: ImRefusal, session: string): CallFailure {
   switch (reason.kind) {
     case 'no-account':
@@ -66,14 +73,12 @@ export function refusalOf(reason: ImRefusal, session: string): CallFailure {
         'answer there with IM propose',
       )
     case 'drafts-only':
-      return closed(
-        reason.why === 'late'
-          ? 'this was said while nobody was here to answer, so the user reads the answer first'
-          : 'somebody from outside the company, or whom nobody knows, reads along',
-        'send the same words with IM propose',
-      )
+      return closed(DRAFTS_ONLY[reason.why], 'send the same words with IM propose')
     case 'answers-nobody':
-      return closed('this conversation answers no colleague now', null)
+      return closed(
+        'this conversation answers no colleague now; where it did before, another one does, and the user is told what did not go',
+        null,
+      )
     case 'platform':
       return {
         kind: 'refused',

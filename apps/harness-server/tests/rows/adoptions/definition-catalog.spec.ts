@@ -238,7 +238,7 @@ it('a tenant that never had assets holds nothing, and that is known: it sees eve
     'work',
     'work-hand',
   ])
-  expect(await catalog.definitionReferences(fixtureTenant('a'))).toHaveLength(8)
+  expect(await catalog.definitionReferences(fixtureTenant('a'))).toHaveLength(9)
   expect(await catalog.unusableTo(fixtureTenant('a'))).toEqual([])
 })
 

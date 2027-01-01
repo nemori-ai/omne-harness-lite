@@ -121,24 +121,28 @@ export function BriefForm({
 }: BriefFormProps): JSX.Element {
   const [whom, setWhom] = useState<Whom | null>(brief)
   const [says, setSays] = useState(brief?.says ?? '')
-  const held = brief === null ? NOTHING : placeKey(brief)
+  const [read] = useState(brief)
+  const held = read === null ? NOTHING : placeKey(read)
   const [shows, setShows] = useState(held)
   const [isSending, setSending] = useState(false)
   const [refused, setRefused] = useState<NotWritten | null>(null)
+  // What is typed here goes over the one that was read, and over a newer one only once that was shown.
+  const [version, setVersion] = useState(brief?.version ?? null)
+  const isBehind = brief !== null && brief.version !== version && !isSending
   const length = [...says.trim()].length
   const isReady = whom !== null && length > 0 && length <= most
   const save = async (): Promise<void> => {
     if (whom === null || !isReady) return
+    if (isBehind) return setVersion(brief.version)
     setSending(true)
     const shown = workspaces.find(each => placeKey(each) === shows)
     const place =
       shows === NOTHING
         ? { workspace: null, instance: null }
-        : shows === held && brief !== null
-          ? { workspace: brief.workspace, instance: brief.instance }
+        : shows === held && read !== null
+          ? { workspace: read.workspace, instance: read.instance }
           : { workspace: shown?.workspace ?? null, instance: shown?.instance ?? null }
     const { kind, name, whom: id } = whom
-    const version = brief?.version ?? null
     const written: BriefWritten = { account, kind, name, whom: id, says, ...place, version }
     const why = await driver.writeBrief(written)
     setSending(false)
@@ -191,7 +195,12 @@ export function BriefForm({
           </SelectContent>
         </Select>
       </Field>
-      {refused === null ? null : (
+      {isBehind ? (
+        <InlineNotice tone="caution">
+          {`这一份在别处改过了，那边写的是：「${brief.says}」。要用你这里写的换掉它，点「知道了，照我的」，再保存。`}
+        </InlineNotice>
+      ) : null}
+      {refused === null || isBehind ? null : (
         <InlineNotice tone={refused === 'unknown' ? 'unknown' : 'caution'}>
           {notWrittenText(refused)}
         </InlineNotice>
@@ -199,7 +208,7 @@ export function BriefForm({
       <div className="im-brief-ends">
         <Button type="submit" disabled={!isReady || isSending}>
           {isSending ? <LoadingIndicator size="sm" /> : null}
-          保存
+          {isBehind ? '知道了，照我的' : '保存'}
         </Button>
         <Button variant="ghost" onClick={onDone}>
           取消

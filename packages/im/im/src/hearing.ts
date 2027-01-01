@@ -8,7 +8,7 @@ import {
   stepOf,
 } from '@omne-harness/im-contract'
 import { briefReader } from './briefs.ts'
-import { changed, hangs, heldOf, mayAnswerUs, NotTaken, ownIn, renewed } from './heeding.ts'
+import { beginsThread, changed, heldOf, mayAnswerUs, NotTaken, ownIn, renewed } from './heeding.ts'
 import type { Deps } from './deps.ts'
 import type { AccountInUse } from './ports.ts'
 import type { OtherThanWords } from './person.ts'
@@ -56,10 +56,9 @@ export function createHearing(deps: Deps, register: Register) {
       if (judgement === null) return
       const { command, says } = judgement
       const isNew = command.exchange?.version === 0
-      const also = command.keys ?? []
       const answer = await register.write(tenant, {
         ...command,
-        keys: isNew ? [...new Set([...keys, ...also])] : also,
+        keys: isNew ? keys : [],
         account: { id: account, note: { cursor } },
       })
       if (answer === 'written' && typeof says === 'string') on.says(heard.from.id, says)
@@ -79,16 +78,12 @@ export function createHearing(deps: Deps, register: Register) {
     if (isKnown || heard.from.id === self || heard.from.kind === 'bot') return null
     const age = Date.parse(clock.now()) - Date.parse(heard.at)
     if (age > limits.keptMs) return null
+    const isLate = age > limits.lateMs
     if (found === null && (await mayAnswerUs(store, tenant, use.account, heard)))
       throw new NotTaken()
-    const exchange = found && (await renewed(talks, tenant, found))
-    const key = quoted ?? first
-    const at = exchange ?? opened(key, use.account, heard)
-    const brief = await briefOf(tenant, at)
-    if (brief.kind !== 'read') throw new NotTaken()
     const who = boundAs === null ? null : { platform: boundAs, account: heard.from.id }
     const isPrivate = heard.place.kind === 'private'
-    const aside = { word: closed(key, use.account, heard) }
+    const aside = { word: closed(quoted ?? first, use.account, heard) }
     const word = who === null ? null : heldOf(await person.readsAs(tenant, use.account, heard))
     const takes = async (what: OtherThanWords) =>
       who === null
@@ -99,16 +94,23 @@ export function createHearing(deps: Deps, register: Register) {
           }
     if (word === 'spilt') return takes(word)
     // Who speaks is asked only where it decides something: a word of a group that nobody here heeds costs no look.
-    const isHeeded = exchange !== null || isPrivate || heard.addressed === 'yes'
+    const isHeeded = found !== null || isPrivate || heard.addressed === 'yes'
     const isThem = who !== null && isHeeded && heldOf(await person.isThem(tenant, who))
+    const hasTopics = providers.of(tenant, use.platform)?.about.topics === true
+    const isOwn = !isThem && beginsThread(heard, hasTopics, found)
+    const topic = isOwn ? ownIn(heard) : heard.topic
+    const key = isOwn ? threadKey(use.account, { ...heard, topic }, null) : (quoted ?? first)
+    const exchange = isOwn || found === null ? null : await renewed(talks, tenant, found)
+    const at = exchange ?? opened(key, use.account, { ...heard, topic })
+    const brief = heldOf(await briefOf(tenant, at))
     const dispatch = dispatchOf({
       heard,
       speaker: isThem ? 'self' : heard.from.kind,
-      late: age > limits.lateMs,
+      late: isLate,
       known: null,
       word,
       exchange,
-      brief: brief.value !== null,
+      brief: brief !== null,
       gone: true,
       asPerson,
     })
@@ -125,9 +127,8 @@ export function createHearing(deps: Deps, register: Register) {
       default: {
         if (isThem && dispatch.kind === 'tell' && dispatch.what !== 'late')
           return { command: aside, says: SAYS[dispatch.what] }
-        const command = commandOf(dispatch, at, heard, { use, isThem })
-        const hasTopics = providers.of(tenant, use.platform)?.about.topics === true
-        return command && { command: isThem ? command : hangs(use, hasTopics, command, heard) }
+        const command = commandOf(dispatch, at, heard, { use, isThem, isLate })
+        return command && { command }
       }
     }
   }

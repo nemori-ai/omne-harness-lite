@@ -7,8 +7,8 @@ const attribute = (text: string): string => plain(text).replaceAll('"', '”').r
 
 export const placeOf = ({ place, with: other }: Pick<Exchange, 'place' | 'with'>): string =>
   other === null
-    ? `the group ${attribute(place.name)}`
-    : `a private talk with ${attribute(other.name)}`
+    ? `the group "${attribute(place.name)}"`
+    : `a private talk with "${attribute(other.name)}"`
 
 function wordText({ from, at, kind, text, files, own }: Word): string {
   const attached = files.map(

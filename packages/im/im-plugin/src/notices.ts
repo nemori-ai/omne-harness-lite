@@ -30,6 +30,14 @@ const WORDS: Readonly<Record<Kind, Words>> = {
     title: ({ place }) => `「${place}」停下了，还有话没回`,
     body: ({ text }) => text,
   },
+  'not-passed-on': {
+    label: '有一句没转告出去',
+    description:
+      '你换了给它看的工作区，或者原来答话的那段对话归档了，那段对话手里还有一句没说出去，内容写是哪一句。',
+    title: ({ place }) => `有一句没转告给「${place}」`,
+    body: ({ text }) =>
+      `${text}\n\n那边已经换了一段对话在答，这一句它不知道。要让同事知道，请你去说一声。`,
+  },
   unsure: {
     label: '不知道发没发出去',
     description: '有一句话查过几回，仍不知道同事收没收到，内容写是哪一句。助理不会再发一遍。',

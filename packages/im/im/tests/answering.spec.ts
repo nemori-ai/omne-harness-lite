@@ -463,3 +463,136 @@ describe('a draft that waits for the person', () => {
     expect(world.calledOff).toEqual([])
   })
 })
+
+describe('one colleague who asks twice in the open', () => {
+  it('is answered in the thread of each question, and a word in the first one stays there', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    await hears(im, asks(world, '培训哪天？', { id: 'C:q2' }))
+    await goesOn(world, im)
+    const talks = await all(im)
+    expect(talks.map(({ topic }) => topic).toSorted()).toEqual(['q1', 'q2'])
+    const of = (topic: string) => talks.find(each => each.topic === topic)?.home?.session ?? ''
+    expect(of('q1')).not.toBe(of('q2'))
+    await hears(im, heardOf(world, '那宁波呢', { topic: 'q1' }))
+    await goesOn(world, im)
+    expect(world.textsTo(of('q1'))).toHaveLength(2)
+    expect(world.textsTo(of('q2'))).toHaveLength(1)
+    world.reads()
+    await says(im, '答头一问', of('q1'))
+    await says(im, '答第二问', of('q2'))
+    expect(world.posted.map(({ topic, text }) => [topic, text.slice(0, 4)])).toEqual([
+      ['q1', '答头一问'],
+      ['q2', '答第二问'],
+    ])
+  })
+})
+
+describe('a note that was changed while it is answered', () => {
+  const changes = (im: Im, brief: Partial<typeof BRIEF>) =>
+    im.briefs.put(TENANT, { ...given({ ...BRIEF, ...brief }), version: 1 })
+
+  it.each([
+    ['what may be said', { says: '都先问我' }],
+    ['what is shown', { shows: null }],
+  ])(
+    'in %s lets nothing out the person did not read, until the next word brings the new one',
+    async (_what, brief) => {
+      const { world, im } = await asked()
+      await goesOn(world, im)
+      world.reads()
+      world.passes(1_000)
+      await changes(im, brief)
+      expect(why(await says(im, '照旧说明写的', undefined, false))).toBe('drafts-only: changed')
+      expect(world.posted).toHaveLength(0)
+      await hears(im, heardOf(world, '还有呢', { topic: 'q1' }))
+      await goesOn(world, im)
+      world.reads()
+      expect((await says(im, '照新说明写的', undefined, false)).kind).toBe('done')
+    },
+  )
+
+  it('tells the person what the conversation from before could not pass on, once', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    const before = await sessionOf(im)
+    await changes(im, { shows: null })
+    await hears(im, heardOf(world, '还有呢', { topic: 'q1' }))
+    await goesOn(world, im)
+    const words = { id: 'late-answer', session: before, text: '周五能对完', isShown: false }
+    for (const _again of [1, 2])
+      expect(why(await im.exchanges.answer(TENANT, words))).toBe('answers-nobody')
+    await goesOn(world, im)
+    expect([...world.told.values()]).toMatchObject([
+      { kind: 'not-passed-on', place: '华东', text: '周五能对完' },
+    ])
+    expect(world.posted).toHaveLength(0)
+  })
+
+  it('and taken away holds back what only waited for its time, though what goes on was not stopped', async () => {
+    const { world, im } = await asked(createWorld({ waitMs: 0 }))
+    await goesOn(world, im)
+    world.reads()
+    world.faults.push('too-soon')
+    await says(im, '录了 46 份')
+    await world.store.write(TENANT, { unbriefs: { id: BRIEF.id, version: 1 } })
+    await world.settles(im, 10_000)
+    expect(world.posted).toHaveLength(0)
+  })
+})
+
+describe('words from long ago', () => {
+  const longAgo = (world: World) => {
+    const at = world.now()
+    world.passes(3 * 3_600_000)
+    return at
+  }
+
+  it('that came in while the person had it are answered past their eyes once it is handed back', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    const { id } = await one(im)
+    await im.exchanges.takeOver(TENANT, id)
+    await hears(im, heardOf(world, '还有宁波', { topic: 'q1', at: longAgo(world) }))
+    await im.exchanges.handBack(TENANT, id)
+    await world.settles(im, 5_000)
+    world.reads()
+    expect(why(await says(im, '对完了', undefined, false))).toBe('drafts-only: late')
+  })
+
+  it('are not let go by a change of one of them, nor by a new word that goes in with them', async () => {
+    for (const next of ['change', 'word'] as const) {
+      const world = createWorld()
+      const im = world.starts()
+      await im.briefs.put(TENANT, { ...given(BRIEF), version: 0 })
+      await hears(im, asks(world, '录到哪了', { id: 'C:q1', at: longAgo(world) }))
+      if (next === 'word') await hears(im, asks(world, '在吗', { topic: 'q1' }))
+      else {
+        await im.exchanges.handBack(TENANT, (await one(im)).id)
+        await world.settles(im, 5_000)
+        const edit = { id: 'C:q1/edited', kind: 'edited', of: 'C:q1', topic: 'q1' } as const
+        await hears(im, heardOf(world, '录到哪了呀', edit))
+      }
+      await world.settles(im, 5_000)
+      world.reads()
+      expect(why(await says(im, '46 份', undefined, false))).toBe('drafts-only: late')
+    }
+  })
+})
+
+describe('a conversation that was put away and brought back', () => {
+  it('is not the one that answers: the next word opens another', async () => {
+    const { world, im } = await asked()
+    await goesOn(world, im)
+    const before = await sessionOf(im)
+    world.archived.add(before)
+    await im.tidies(TENANT)
+    world.archived.delete(before)
+    await hears(im, heardOf(world, '还有呢', { topic: 'q1' }))
+    await goesOn(world, im)
+    const after = await sessionOf(im)
+    expect(after).not.toBe(before)
+    world.reads()
+    expect((await says(im, '有')).kind).toBe('done')
+  })
+})

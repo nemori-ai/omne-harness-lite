@@ -121,7 +121,7 @@
     "packages/im/im-ui/src/view/account-list.tsx | 接上 ${…}": {
       "primary": 1
     },
-    "packages/im/im-ui/src/view/brief-form.tsx | 保存": {
+    "packages/im/im-ui/src/view/brief-form.tsx | 知道了，照我的/保存": {
       "commit": 1
     },
     "packages/im/im-ui/src/view/brief-form.tsx | 取消": {
