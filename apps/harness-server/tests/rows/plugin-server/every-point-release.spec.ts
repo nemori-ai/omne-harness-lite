@@ -146,6 +146,7 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
           'schedule.executors': 'grants-itself',
           'tool.bindings': 'grants-itself',
           'tool.decision-routes': 'judges-or-records',
+          'tool.file-comparers': 'judges-or-records',
           'usage.sources': 'judges-or-records',
           'work-unit.tenant-jobs': 'one-per-process',
           'workspace.types': 'grants-itself',

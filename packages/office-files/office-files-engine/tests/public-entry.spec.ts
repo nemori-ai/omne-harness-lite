@@ -2,7 +2,11 @@ import { getEventListeners } from 'node:events'
 import { afterEach, describe, expect, it } from 'vitest'
 import { declarationProblem, engineAccepts, type EngineInput } from '@omne-harness/media-contract'
 import { engineConformanceCases, type EngineSample } from '@omne-harness/media-contract/testing'
-import { createOfficeTextEngine, type OfficeTextLimits } from '@omne-harness/office-files-engine'
+import {
+  createOfficeComparer,
+  createOfficeTextEngine,
+  type OfficeTextLimits,
+} from '@omne-harness/office-files-engine'
 import { systemTime } from '@omne-harness/time-source'
 import {
   document,
@@ -74,10 +78,20 @@ const long = workbook([
     sheetXml(Array.from({ length: 60_000 }, (_, row) => [row, `第${String(row)}行`, row * 2])),
   ],
 ])
+const longer = workbook([
+  [
+    '长',
+    sheetXml(Array.from({ length: 60_001 }, (_, row) => [row, `第${String(row)}行`, row * 2])),
+  ],
+])
 
 describe('the engine office.read-text', () => {
-  it('exports the engine and its name', () => {
-    expect(Object.keys(rootEntry).sort()).toEqual(['OFFICE_TEXT_ENGINE', 'createOfficeTextEngine'])
+  it('exports the engine, its name and the comparer', () => {
+    expect(Object.keys(rootEntry).sort()).toEqual([
+      'OFFICE_TEXT_ENGINE',
+      'createOfficeComparer',
+      'createOfficeTextEngine',
+    ])
   })
 
   it('declares a sound engine of the three kinds, with macros and without, in process', () => {
@@ -260,5 +274,54 @@ describe('the threads', () => {
       kind: 'failed',
       reason: 'unavailable',
     })
+  })
+})
+
+describe('the comparer of office files', () => {
+  const input = (base: Uint8Array, now: Uint8Array) => ({
+    base,
+    now,
+    isNew: false,
+    meant: ['付款方式 › 第 1 段'],
+    at: 0,
+  })
+  const other = document(paragraph('付款方式', 'H1') + paragraph('违约金 8%'))
+  function comparerWith(limits: Partial<OfficeTextLimits> = {}) {
+    const made = createOfficeComparer({ ...LIMITS, ...limits }, systemTime())
+    open.push(made as never)
+    return made
+  }
+
+  it('tells what became of a file, one after another in the same thread', async () => {
+    const comparer = comparerWith()
+    for (const [now, kind] of [
+      [other, 'within'],
+      [contract, 'same'],
+    ] as const)
+      expect(await comparer.compare(input(contract, now), live())).toMatchObject({ kind })
+    expect(comparer.threads()).toBe(1)
+  })
+
+  it('tells that there is too much to hold, and goes on with the next', async () => {
+    const comparer = comparerWith({ heapMegabytes: 12 })
+    expect(await comparer.compare(input(long, longer), live())).toEqual({
+      kind: 'not-compared',
+      why: 'too-large',
+    })
+    expect(await comparer.compare(input(contract, other), live())).toMatchObject({ kind: 'within' })
+  })
+
+  it('fails when it takes too long, is stopped or was closed, and keeps no thread', async () => {
+    const late = comparerWith({ timeMs: 1 })
+    expect(await late.compare(input(long, contract), live())).toBe('failed')
+    const comparer = comparerWith()
+    const stop = new AbortController()
+    const answer = comparer.compare(input(long, long.slice()), stop.signal)
+    stop.abort()
+    expect(await answer).toBe('failed')
+    expect(getEventListeners(stop.signal, 'abort')).toEqual([])
+    await comparer.close()
+    expect(await comparer.compare(input(contract, other), live())).toBe('failed')
+    await expect.poll(() => late.threads() + comparer.threads()).toBe(0)
   })
 })

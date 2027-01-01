@@ -12,7 +12,7 @@ import {
 import { columnLetters, columnNumber, rowLine } from './table-rows.ts'
 import { attributeOf, readTags, type Tag, type TagReader } from './xml.ts'
 
-type Sheet = Readonly<{ name: string; path: string; state: string }>
+type Sheet = Readonly<{ name: string; path: string; state: string; id: string }>
 type Workbook = Readonly<{
   sheets: readonly Sheet[]
   names: readonly Line[]
@@ -20,10 +20,10 @@ type Workbook = Readonly<{
 }>
 
 const isTrue = (value: string | undefined) => value === '1' || value === 'true'
-const partOf = (relations: readonly Relation[], type: string) =>
+export const partOf = (relations: readonly Relation[], type: string) =>
   relations.find(relation => relation.type === type && !relation.isOutside)?.target
 
-function workbookOf(pack: OfficePackage): Workbook {
+export function workbookOf(pack: OfficePackage): Workbook {
   const relations = new Map(pack.relationsOf(pack.main).map(relation => [relation.id, relation]))
   const sheets: Sheet[] = []
   const names: Line[] = []
@@ -39,7 +39,8 @@ function workbookOf(pack: OfficePackage): Workbook {
         const id = attributeOf(tag, 'r:id') ?? attributeOf(tag, 'relationships:id') ?? ''
         const path = relations.get(id)?.target ?? ''
         const state = attributeOf(tag, 'state') ?? 'visible'
-        sheets.push({ name: attributeOf(tag, 'name') ?? '', path, state })
+        const sheetId = attributeOf(tag, 'sheetId') ?? ''
+        sheets.push({ name: attributeOf(tag, 'name') ?? '', path, state, id: sheetId })
       },
       definedName(tag) {
         const name = attributeOf(tag, 'name') ?? ''
@@ -313,7 +314,11 @@ function drawnLines(pack: OfficePackage, path: string, name: string, told: Told)
         if (chart === undefined) return
         charts += 1
         lines.push(
-          told.kept({ at: `${name} › 图表 ${String(charts)}`, text: chartText(pack, chart) }),
+          told.kept({
+            at: `${name} › 图表 ${String(charts)}`,
+            text: chartText(pack, chart),
+            chartPart: chart,
+          }),
         )
       },
     },

@@ -76,11 +76,13 @@ export function createFilesAuthor(
         structured: {
           preview: {
             modalities: [],
-            execute: (args, environment) => publish(args, environment, publishMaxBytes, 'preview'),
+            execute: (args, environment, { signal }) =>
+              publish(args, environment, { maxBytes: publishMaxBytes, signal, command: 'preview' }),
           },
           publish: {
             modalities: [],
-            execute: (args, environment) => publish(args, environment, publishMaxBytes),
+            execute: (args, environment, { signal }) =>
+              publish(args, environment, { maxBytes: publishMaxBytes, signal, command: 'publish' }),
           },
           open: {
             modalities: ['image', 'voice'],
@@ -124,10 +126,10 @@ export const filesToolModule: ToolImplementationModule<
   executor: describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'Files',
-    revision: '15',
+    revision: '16',
     returns: 'Published raw value, model body and system offloading policy.',
     changes:
-      'List and find go on after a name or a place instead of an offset, tell what they skipped and why, and find takes a glob for names, a text or an RE2 expression for lines, and gives the line of each match. Edit and patch replace a file only while it holds what was read. They answer set_aside when another program wrote to it meanwhile and that was put aside, and leftover when a copy left by an earlier change that was stopped midway was, and unguarded where the disk cannot check that at the very moment of the write. A write in mode replace, and save, replace a file only when what is in it was seen before, or was empty; edit and patch are made on top of what changed since and say so, or answer what stands there now. A change another program gets in the way of is judged and tried anew. A receipt gives the version of a file and no other number of it, nor one of the request. The receipt of a move tells where the old name is still written.',
+      'List and find go on after a name or a place instead of an offset, tell what they skipped and why, and find takes a glob for names, a text or an RE2 expression for lines, and gives the line of each match. Edit and patch replace a file only while it holds what was read. They answer set_aside when another program wrote to it meanwhile and that was put aside, and leftover when a copy left by an earlier change that was stopped midway was, and unguarded where the disk cannot check that at the very moment of the write. A write in mode replace, and save, replace a file only when what is in it was seen before, or was empty; edit and patch are made on top of what changed since and say so, or answer what stands there now. A change another program gets in the way of is judged and tried anew. A receipt gives the version of a file and no other number of it, nor one of the request. The receipt of a move tells where the old name is still written. Publish and preview take base, base_ref and meant; a file of a kind that is compared is handed over only when nothing else changed since its base, and the receipt says what was found.',
     commands: filesCommands,
   }),
   createAuthor: createFilesAuthor,
@@ -167,17 +169,31 @@ async function openFile(
 async function publish(
   args: Arguments,
   environment: FilesAuthorEnvironment,
-  maxBytes: number,
-  command: 'publish' | 'preview' = 'publish',
+  by: Readonly<{ maxBytes: number; signal: AbortSignal; command: 'publish' | 'preview' }>,
 ) {
   const path = args.text('path')
+  if (args.has('base') && args.has('base_ref'))
+    throw new ToolCallError({
+      kind: 'invalid',
+      problems: oneProblem(
+        'base and base_ref',
+        'both',
+        'one of the two says what the file was made from',
+      ),
+    })
   const reach = reachOf(environment)
   const result = await publishFile({
     ask: { ...reach, act: 'read', path },
     header: pathSaid('path', path, reach.directory),
     media: environment.media,
-    maxBytes,
-    command,
+    comparers: environment.comparers,
+    origin: {
+      base: args.optionalText('base'),
+      reference: args.has('base_ref') ? args.reference('base_ref') : undefined,
+      meant: args.strings('meant'),
+    },
+    now: Date.now,
+    ...by,
   })
   if ('failure' in result) throw new ToolCallError(result.failure)
   return result

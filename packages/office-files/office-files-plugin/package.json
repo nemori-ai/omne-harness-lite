@@ -30,15 +30,17 @@
     "@omne-harness/assets-cordis-contract": "workspace:*",
     "@omne-harness/media-adapters": "workspace:*",
     "@omne-harness/media-cordis-contract": "workspace:*",
+    "@omne-harness/office-files": "workspace:*",
     "@omne-harness/office-files-engine": "workspace:*",
     "@omne-harness/plugin-official": "workspace:*",
     "@omne-harness/time-source": "workspace:*",
+    "@omne-harness/tool-contract": "workspace:*",
+    "@omne-harness/tool-cordis-contract": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@omne-harness/dynamis": "workspace:*",
     "@omne-harness/dynamis-cordis": "workspace:*",
-    "@omne-harness/office-files": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
