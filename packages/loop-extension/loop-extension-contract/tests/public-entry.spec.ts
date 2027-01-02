@@ -14,6 +14,7 @@ it('exports the category, the package format, the block and the command protocol
     'LOOP_EXTENSION_PACKAGE_LIMITS',
     'MODEL_CALL_NEED',
     'RUN_SETTING',
+    'UNUSABLE_EXTENSION',
     'commandRequest',
     'commandTimeoutMs',
     'declarationOf',

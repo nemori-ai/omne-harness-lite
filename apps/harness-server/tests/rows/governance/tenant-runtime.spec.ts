@@ -42,6 +42,7 @@ import {
 } from '@omne-harness/identity/cordis'
 import { IdentitySqlPlugin } from '@omne-harness/identity-sql/cordis'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
+import { registerKnown } from '@omne-harness/sql-contract/register'
 import { access, organizationCodec } from '@omne-harness/legal-identity'
 import {
   createIndependentSettingsPoint,
@@ -52,6 +53,7 @@ import {
   type SettingDefinitions,
 } from '@omne-harness/settings'
 import {
+  createStandaloneSettingsOwner,
   projectSettingsSources,
   settingsSqlProtocol,
   settingsSqlReadHandler,
@@ -59,7 +61,8 @@ import {
 import type { TargetSnapshot } from '../../../src/rows/governance/target-snapshot.ts'
 import { createTenantSettingsWrite } from '../../../src/rows/governance/tenant-settings-write.ts'
 import type { ReleaseSettingsRebaseDecision } from '../../../src/rows/governance/settings-rebase.ts'
-import { reconcileToolSettings } from '../../../src/rows/governance/tool-settings-rebase.ts'
+import { previousDeclarations } from '../../../src/rows/governance/earlier-declarations.ts'
+import { settingsSettling } from '../../../src/rows/governance/settings-settling.ts'
 import {
   capabilityId,
   contractsFor,
@@ -108,7 +111,10 @@ import { deriveTransactionDomain } from '../../../src/rows/session-storage/direc
 import { openTenantDirectory } from '../../../src/rows/session-storage/tenant-directory.ts'
 import { prepareTenantDirectory } from '../../../src/rows/session-storage/initialize.ts'
 import { TenantGovernanceHost } from '../../../src/rows/governance/tenant-host.ts'
-import { createTenantSettingsFace } from '../../../src/rows/governance/tenant-settings-service.ts'
+import {
+  createTenantSettingsFace,
+  provideTenantSettings,
+} from '../../../src/rows/governance/tenant-settings-service.ts'
 import {
   openOrganizationSettingsSources,
   organizationSettingsSource,
@@ -411,6 +417,7 @@ it('settles an original Settings catalog hold after SQL restart before opening t
       const assembly = prepareTenantGovernanceWithSettings({ ...options, storage })
       return {
         ...assembly,
+        settings: { ...assembly.settings, settle: async () => {} },
         open() {
           openBusiness()
           return assembly.open()
@@ -1636,9 +1643,9 @@ describe('an upgrade that changed one gate of an official tool, over values stor
     const runtime = await assembly.open()
     if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
     cleanup.push(runtime.close)
-    expect(await assembly.readSettings(request([target]))).toEqual({
-      kind: 'rejected',
-      reason: 'definition_changed',
+    expect(await assembly.readSettings(request([target]))).toMatchObject({
+      completeness: 'complete',
+      views: [{ target, unsettled: { reason: 'definition_changed', stored: { revision: 2 } } }],
     })
     const write = createTenantSettingsWrite({
       scope: w.options.scope,
@@ -1647,6 +1654,7 @@ describe('an upgrade that changed one gate of an official tool, over values stor
       materials: w.options.materials,
       identity: w.options.identity,
       writer: w.principal,
+      capture: () => ({ excluded: [] }),
       release: () => w.release,
       epoch: async () => runtime.epoch,
     })
@@ -1724,6 +1732,76 @@ describe('an upgrade that changed one gate of an official tool, over values stor
     expect(await assembly.readSettings(request([]))).toMatchObject({ completeness: 'complete' })
   })
 
+  it('opens a tenant that holds more than one read takes with everything a person had decided still in force', async () => {
+    const { w, categories, prepare, tenantAssets, warnings, target, changes } =
+      await shellStoredUnderEarlierRun()
+    categories.contribute({
+      contract: gadgetContract,
+      display: { title: 'Gadget', summary: 'A category that exists only in this test.' },
+      point: 'test.site5',
+    })
+    const { tenantRef } = w.options.scope
+    const publisher = createTenantPublisher((await tenantAssets())!, tenantRef)
+    for (const name of TOO_MANY_AT_ONCE.slice(0, 80))
+      expect(
+        await publisher.publish({
+          operationId: `publish-${name}`,
+          capability: gadgetId(name),
+          content: { kind: 'data', body: gadgetBody('{"v":1}') },
+        }),
+      ).toMatchObject({ kind: 'published' })
+    // The assets alone fit, as governance needs to open at all; with the independent targets beside them they do not.
+    const { storage, domain, materials } = w.options
+    const combination = governanceStorageCombinations(materials).independentTargets
+    expect(await registerKnown(storage, { ...domain, ...combination })).toMatchObject({
+      kind: 'registered',
+    })
+    const owner = createStandaloneSettingsOwner({ storage, domain, ...combination })
+    cleanup.push(owner.close)
+    const gadget = gadgetDefinition('1')
+    const plain = { ...gadget, items: gadget.items.filter(({ id }) => id === 'enabled') }
+    const items = TOO_MANY_AT_ONCE.slice(0, 60).map(definitionId => ({
+      record: {
+        publicationRef: null,
+        target: {
+          kind: 'independent' as const,
+          providerId: 'many',
+          definitionId,
+          scopeRef: tenantRef,
+        },
+        definition: { ...plain, providerId: 'many', definitionId },
+        sources: [
+          {
+            sourceId: 'tenant',
+            ownerRef: 'harness.independent-settings',
+            scope: { kind: 'tenant' as const, subjectRef: tenantRef },
+          },
+        ],
+        grants: [],
+      },
+    }))
+    expect(await owner.provisionMany({ operationId: 'many', items })).toMatchObject({
+      kind: 'committed',
+    })
+    const assembly = prepare()
+    const runtime = await assembly.open()
+    if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
+    cleanup.push(runtime.close)
+    expect(await assembly.settings.layersOf(target)).toMatchObject({
+      sources: [
+        {
+          id: 'tenant',
+          values: [
+            { itemId: 'read', value: DENY },
+            { itemId: 'run', value: DENY },
+          ],
+        },
+      ],
+    })
+    expect(await changes()).toMatchObject({ changes: [{}, {}, { revision: 3, kind: 'rebase' }] })
+    expect(warnings.filter(said => said.includes('stored settings'))).toEqual([])
+  })
+
   it('finishes the rebase on the next open after the holding moved to the current version and the process stopped', async () => {
     const { w, prepare, tenantAssets, warnings, after, target, request, changes } =
       await shellStoredUnderEarlierRun()
@@ -1761,7 +1839,7 @@ describe('an upgrade that changed one gate of an official tool, over values stor
     if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
     cleanup.push(runtime.close)
     expect(warnings).toEqual([
-      `tool installation left the settings of harness.tool.Shell in tenant ${w.options.scope.tenantRef} as stored: no version of harness.tool.Shell declares ${canonicalText(stored.definitionRef)}`,
+      `the stored settings of tool:Shell in tenant ${w.options.scope.tenantRef} are left as stored: nothing declares ${canonicalText(stored.definitionRef)}, which they were set under; a person can clear them`,
     ])
     expect(
       await assembly.assets.readHolding({
@@ -1769,10 +1847,11 @@ describe('an upgrade that changed one gate of an official tool, over values stor
         scopeRef: target.scopeRef,
       }),
     ).toMatchObject({ selected: { version: after.governance.declaration.reference.version } })
-    expect(await assembly.readSettings(request([target]))).toEqual({
-      kind: 'rejected',
-      reason: 'definition_changed',
+    expect(await assembly.readSettings(request([target]))).toMatchObject({
+      completeness: 'complete',
+      views: [{ target, unsettled: { reason: 'definition_changed', stored: { revision: 2 } } }],
     })
+    expect(await assembly.settings.layersOf(target)).toBe('unknown')
     expect(await changes()).toMatchObject({ changes: [{ revision: 1 }, { revision: 2 }] })
     const files = toolAssetTarget(
       w.release.manifest.entries.find(entry => entry.asset.name === 'Files')!,
@@ -1790,6 +1869,20 @@ describe('an upgrade that changed one gate of an official tool, over values stor
       limit: 100,
     })
     expect(catalog).toMatchObject({ kind: 'page', completeness: 'complete' })
+
+    // A person who asks gets it moved all the same, and what they decided of the gates is not loosened by it.
+    await assembly.settings.settle(target)
+    expect(await assembly.settings.layersOf(target)).toMatchObject({
+      sources: [
+        {
+          id: 'tenant',
+          values: [
+            { itemId: 'read', value: DENY },
+            { itemId: 'run', value: DENY },
+          ],
+        },
+      ],
+    })
   })
 })
 
@@ -1994,8 +2087,8 @@ it('preserves a nonempty Settings assignment across default tenant installation 
   const before = await assembly.readSettings(request)
   expect(before).not.toEqual(initial)
   if ('kind' in before) throw new Error(JSON.stringify(before))
-  expect(before.views[0]?.state.revision).toBe(1)
-  expect(before.views[0]?.state.sources).toContainEqual({
+  expect(before.views[0]?.state?.revision).toBe(1)
+  expect(before.views[0]?.state?.sources).toContainEqual({
     id: 'tenant',
     values: [
       {
@@ -2258,7 +2351,7 @@ const presentation = (title: string) => ({
   adoption: 'next-read' as const,
 })
 /** The settings a gadget version declares: the version is part of the definition, as for model providers. */
-function gadgetDefinition(version: string) {
+function gadgetDefinition(version: string, asText = false) {
   return SettingDefinitionsSchema.parse({
     providerId: 'test.gadget',
     definitionId: 'preferences',
@@ -2270,8 +2363,8 @@ function gadgetDefinition(version: string) {
         groupId: 'general',
         category: 'preference',
         presentation: presentation('Enabled'),
-        valueSchema: { type: 'boolean' },
-        default: { kind: 'value', value: false },
+        valueSchema: { type: asText ? 'string' : 'boolean' },
+        default: { kind: 'value', value: asText ? 'no' : false },
         merge: 'override',
         sensitivity: 'ordinary',
       },
@@ -2304,9 +2397,19 @@ const gadgetContract: BodyContract = {
   judge: () => ({ ok: true }),
   deriveDeclarations: () => ({ entries: [] }),
   references: () => [],
-  settings: (_body, context) => gadgetDefinition(context?.definition ?? 'unpinned'),
+  settings: (body, context) =>
+    JSON.stringify(body).includes('"plain"')
+      ? null
+      : gadgetDefinition(context?.definition ?? 'unpinned', JSON.stringify(body).includes('"as"')),
 }
 const GADGET = { kind: 'asset', category: 'gadget', name: 'one' } as const
+/** More holdings with settings than one projection takes (128). */
+const TOO_MANY_AT_ONCE = Array.from({ length: 140 }, (_, at) => `many-${String(at)}`)
+function gadgetId(name: string) {
+  const made = capabilityId('gadget', name)
+  if (!made.ok) throw new Error('gadget identity')
+  return made.id
+}
 
 function gadgetBody(text: string) {
   const body = readBodyText(text, {
@@ -2332,8 +2435,25 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
     display: { title: 'Gadget', summary: 'A category that exists only in this test.' },
     point: 'test.site5',
   })
-  const base = w.options.storage
+  const store = w.options.storage
+  let reads = 0
+  let commits = 0
+  const base: SqlStorage = {
+    database: store.database,
+    registerCombination: input => store.registerCombination(input),
+    commit(input, options) {
+      commits += 1
+      return store.commit(input, options)
+    },
+    query: identity => store.query(identity),
+    read(input, options) {
+      reads += 1
+      return store.read(input, options)
+    },
+  }
   let armed = beforeHeldCommit
+  let isRefusing = false
+  let plans = 0
   const storage: SqlStorage = {
     database: base.database,
     registerCombination: input => base.registerCombination(input),
@@ -2345,6 +2465,10 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
       ) {
         armed = undefined
         await run(world)
+      }
+      if (input.identity.operation === 'harness.held-settings-plan') {
+        plans += 1
+        if (isRefusing) return { kind: 'rolled_back', responses: [] } as never
       }
       return base.commit(input, options)
     },
@@ -2365,13 +2489,11 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
   cleanup.push(assets.close)
   const tenantRef = w.options.scope.tenantRef
   const publisher = createTenantPublisher(assets, tenantRef)
-  const made = capabilityId('gadget', 'one')
-  if (!made.ok) throw new Error('gadget identity')
-  const capability = made.id
-  async function publish(operationId: string, text: string) {
+  const capability = gadgetId('one')
+  async function publish(operationId: string, text: string, name = 'one') {
     const outcome = await publisher.publish({
       operationId,
-      capability,
+      capability: gadgetId(name),
       content: { kind: 'data', body: gadgetBody(text) },
     })
     if (outcome.kind !== 'published') throw new Error(JSON.stringify(outcome))
@@ -2403,14 +2525,15 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
   cleanup.push(async () => {
     await host.close(monotonicClock.now() + 3000)
   })
-  const face = createTenantSettingsFace({
+  const settingsOptions = {
     host,
     scope: w.options.scope,
     storage: base,
     release: () => w.release,
     identity: { verifier: w.options.identity.verifier, standing: w.options.identity.standing },
     active: () => true,
-  })
+  }
+  const face = createTenantSettingsFace(settingsOptions)
   const login = w.loginPrincipal()
   const item = (id: string) => ({ principal: login, tenant: login.tenant, owner: GADGET, item: id })
   async function revision(id: string) {
@@ -2436,43 +2559,218 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
     materials: w.options.materials,
     identity: w.options.identity,
     writer: w.principal,
+    capture: () => ({ excluded: [] }),
     release: () => w.release,
     epoch: async () => runtime.epoch,
   })
   cleanup.push(write.close)
-  const settle = (assetRef: string, target: AssetTarget) =>
-    reconcileToolSettings(
-      {
-        releaseSettings: write,
-        assets,
-        tenantRef,
-        warn: message => {
-          throw new Error(message)
-        },
-      },
-      { name: 'one', assetRef, target },
-    )
-  const world = { face, item, publish, change, holding, set, clear, revision, settle }
+  const warnings: string[] = []
+  const settling = settingsSettling({
+    releaseSettings: write,
+    previous: previousDeclarations({
+      assets: async () => assets,
+      targets: { readTarget: async () => ({ kind: 'not_found' }) },
+    }),
+    held: async () => {
+      const held = await assets.heldDeclaring()
+      return held.kind === 'held'
+        ? held.items.map(({ holdingRef }) => ({ kind: 'asset', holdingRef, scopeRef: tenantRef }))
+        : 'unknown'
+    },
+    tenantRef,
+    warn: message => warnings.push(message),
+  })
+  const settle = settling.pass
+  async function readsToSettle() {
+    const before = reads
+    expect(await settle()).toBe(true)
+    return reads - before
+  }
+  async function costOf<T>(run: () => Promise<T>) {
+    const before = [reads, commits] as const
+    const answer = await run()
+    return { answer, cost: [reads - before[0], commits - before[1]] }
+  }
+  const rows = async () => {
+    const all = { ...item('enabled'), scope: { kind: 'asset' as const }, after: null, limit: 100 }
+    const listed = await face.list(all)
+    if (listed.kind !== 'listed') throw new Error(JSON.stringify(listed))
+    expect(listed.completeness).toBe('complete')
+    return listed.items
+  }
+  function assetSettings() {
+    const ctx = new Context()
+    cleanup.push(() => ctx.fiber.dispose())
+    const revisions = provideTenantSettings(ctx, settingsOptions)
+    cleanup.push(() => revisions.close())
+    return ctx.tenantAssetSettings
+  }
+  const layersOfOne = async () => {
+    const { holdingRef, scopeRef } = await holding()
+    return write.layersOf({ kind: 'asset', holdingRef, scopeRef })
+  }
+  const world = {
+    face,
+    item,
+    publish,
+    change,
+    holding,
+    set,
+    clear,
+    revision,
+    settle,
+    readsToSettle,
+    costOf,
+    /** What the write of a held asset plans: one for a change, two for a move, one for a move refused. */
+    plans: () => plans,
+    refuseMoves(refuses: boolean) {
+      isRefusing = refuses
+    },
+    rows,
+    warnings,
+    layersOfOne,
+    assetSettings,
+  }
   await publish('gadget-publish-1', '{"v":1}')
   return world
 }
 type HeldGadget = Awaited<ReturnType<typeof heldGadget>>
 
 describe('the ordinary settings of an asset that no release governs (#1390)', () => {
-  it('a version that declares its settings anew takes over what the tenant stored, and until then no setting of the tenant is read', async () => {
-    const { face, item, publish, holding, set, settle } = await heldGadget()
+  it('a version that declares its settings anew takes over what the tenant stored as the settings are next read: none of the tenant goes unread for it', async () => {
+    const { face, item, publish, set, settle, rows, warnings, plans } = await heldGadget()
+    const others = (await rows()).filter(
+      row => row.owner.kind === 'asset' && row.owner.name !== 'one',
+    )
+    expect(others.length).toBeGreaterThan(0)
     expect(await set('enabled', 'before', true)).toMatchObject({ kind: 'written' })
+    const before = plans()
     await publish('gadget-publish-2', '{"v":2}')
-    const all = { ...item('enabled'), scope: { kind: 'asset' as const }, after: null, limit: 100 }
-    expect(await face.list(all)).toEqual({ kind: 'unavailable' })
-    const { assetRef, holdingRef, scopeRef } = await holding()
-    const target = { kind: 'asset' as const, holdingRef, scopeRef }
-    await settle(assetRef, target)
-    expect(await face.list(all)).toMatchObject({ kind: 'listed', completeness: 'complete' })
+    const [listed, ...alongside] = await Promise.all([rows(), rows(), rows(), rows()])
+    for (const each of alongside) expect(each).toEqual(listed)
+    expect(listed.filter(row => row.owner.kind === 'asset' && row.owner.name !== 'one')).toEqual(
+      others,
+    )
+    expect(listed.filter(({ kind }) => kind === 'unsettled')).toEqual([])
     expect(await face.describe(item('enabled'))).toMatchObject({
       item: { effective: { value: { kind: 'set', value: true } } },
     })
-    await settle(assetRef, target)
+    expect(plans() - before).toBe(2)
+    expect(await settle()).toBe(true)
+    expect(warnings).toEqual([])
+  })
+
+  it('one that could not be moved says so in its own rows, the others are listed, and reading it again neither tries nor reads more', async () => {
+    const { face, item, publish, set, settle, rows, plans, costOf, refuseMoves } =
+      await heldGadget()
+    await set('enabled', 'before', true)
+    const settled = await costOf(rows)
+    const others = settled.answer.filter(
+      row => row.owner.kind === 'asset' && row.owner.name !== 'one',
+    )
+    refuseMoves(true)
+    const before = plans()
+    await publish('gadget-publish-2', '{"v":2}')
+    const listed = await rows()
+    expect(listed.filter(row => row.owner.kind === 'asset' && row.owner.name !== 'one')).toEqual(
+      others,
+    )
+    expect(listed.filter(({ kind }) => kind === 'unsettled').map(row => row.item)).toEqual([
+      'enabled',
+      'mode',
+    ])
+    expect(plans() - before).toBe(1)
+    expect((await costOf(rows)).cost).toEqual(settled.cost)
+    expect(await face.describe(item('enabled'))).toMatchObject({
+      item: {
+        kind: 'unsettled',
+        reason: expect.stringContaining('（Enabled）'),
+        shown: { kind: 'ordinary', own: { kind: 'set', value: true }, effective: { source: null } },
+      },
+    })
+    expect(await face.describe(item('mode'))).toMatchObject({
+      item: { kind: 'unsettled', shown: { kind: 'permission', effective: { kind: 'undeclared' } } },
+    })
+    expect(await set('enabled', 'while-unsettled', false)).toEqual({ kind: 'conflict' })
+    expect(plans() - before).toBe(1)
+    expect(await settle()).toBe(true)
+    expect((await rows()).filter(({ kind }) => kind === 'unsettled')).toEqual([])
+    expect(await face.describe(item('enabled'))).toMatchObject({
+      item: { effective: { value: { kind: 'set', value: true } } },
+    })
+  })
+
+  it('a tenant that holds more than one read takes has its values carried over all the same', async () => {
+    const { publish, set, settle, warnings, layersOfOne } = await heldGadget()
+    await set('enabled', 'before', true)
+    for (const name of TOO_MANY_AT_ONCE) await publish(`publish-${name}`, '{"v":1}', name)
+    await publish('gadget-publish-2', '{"v":2}')
+    expect(await layersOfOne()).toBe('unknown')
+    expect(await settle()).toBe(true)
+    expect(await layersOfOne()).toMatchObject({
+      definition: { version: expect.any(String) },
+      sources: [{ values: [{ itemId: 'enabled', value: { kind: 'value', value: true } }] }],
+    })
+    expect(warnings).toEqual([])
+  })
+
+  it('holdings that declare no settings cost such a tenant no read, and leave nothing to try again', async () => {
+    const { publish, readsToSettle, warnings } = await heldGadget()
+    for (const name of TOO_MANY_AT_ONCE) await publish(`publish-${name}`, '{"v":1}', name)
+    const without = await readsToSettle()
+    for (const at of [1, 2, 3, 4])
+      await publish(`publish-plain-${String(at)}`, '{"plain":1}', `many-1${String(at)}-plain`)
+    expect(await readsToSettle()).toBe(without)
+    expect(warnings).toEqual([])
+  })
+
+  it('a disabled holding is settled as one that is enabled; what the new declaration does not take goes, and the warning names it without its value', async () => {
+    const { face, item, publish, set, change, settle, warnings } = await heldGadget()
+    await set('enabled', 'before', true)
+    await change('disable', { kind: 'setEnabled', enabled: false })
+    await publish('gadget-publish-2', '{"v":2}')
+    expect(await settle()).toBe(true)
+    expect(await face.describe(item('enabled'))).toMatchObject({
+      item: { own: { kind: 'set', value: true } },
+    })
+    await publish('gadget-publish-3', '{"as":"text"}')
+    expect(await settle()).toBe(true)
+    expect(await face.describe(item('enabled'))).toMatchObject({
+      item: { kind: 'ordinary', own: { kind: 'unset' } },
+    })
+    expect(warnings).toEqual([
+      expect.stringMatching(/gadget:one in tenant .* without what was set of enabled: /),
+    ])
+  })
+
+  it('whoever decides by the settings is told they are unknown while one is unsettled, not given them without it', async () => {
+    const { item, publish, set, assetSettings, refuseMoves } = await heldGadget()
+    const { tenant } = item('enabled')
+    const settings = assetSettings()
+    const asked = { tenant, asset: { category: 'gadget', name: 'one' } }
+    await set('enabled', 'before', true)
+    expect(await settings.items(asked)).toHaveLength(3)
+    refuseMoves(true)
+    await publish('gadget-publish-2', '{"v":2}')
+    expect(await settings.items(asked)).toBe('unknown')
+    expect(await settings.rows(asked)).toHaveLength(3)
+  })
+
+  it('what was set can be cleared while it is unsettled, and not on a revision that moved on', async () => {
+    const { face, item, publish, set, clear, revision, refuseMoves } = await heldGadget()
+    await set('enabled', 'before', true)
+    refuseMoves(true)
+    await publish('gadget-publish-2', '{"v":2}')
+    const at = await revision('enabled')
+    refuseMoves(false)
+    expect(
+      await face.clear({ ...item('enabled'), operation: 'stale', expectedRevision: '0' }),
+    ).toEqual({ kind: 'conflict' })
+    expect(await revision('enabled')).toBe(at)
+    expect(await clear('enabled', 'clear-unsettled')).toMatchObject({ kind: 'written' })
+    expect(await face.describe(item('enabled'))).toMatchObject({
+      item: { kind: 'ordinary', own: { kind: 'unset' }, effective: { source: 'default' } },
+    })
   })
 
   it('lists them with the definition the held version stored, the list complete, the official tools beside them', async () => {

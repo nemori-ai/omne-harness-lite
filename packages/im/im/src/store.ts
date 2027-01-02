@@ -1,4 +1,4 @@
-import type { Brief, Exchange } from '@omne-harness/im-contract'
+import type { Brief, Exchange, Job } from '@omne-harness/im-contract'
 import type { StoreAnswer, StoreRead, WriteCommand, WriteResult } from './command.ts'
 import type { AccountNote, Opened, Owed, Sending, Word } from './records.ts'
 import type { ShownCard } from './shown-card.ts'
@@ -11,6 +11,7 @@ export type Heeded = Readonly<{
 export type Owing = Readonly<{
   exchanges: readonly string[]
   sendings: readonly string[]
+  jobs: readonly string[]
   notices: readonly Owed[]
   next: string | null
 }>
@@ -70,6 +71,8 @@ export interface ImStore {
   opened(tenant: string, session: string): Promise<StoreRead<Opened | null>>
   answering(tenant: string): Promise<StoreRead<readonly string[]>>
   answered(tenant: string): Promise<StoreRead<readonly Exchange[]>>
+  job(tenant: string, id: string): Promise<StoreRead<Job | null>>
+  jobs(tenant: string): Promise<StoreRead<readonly Job[]>>
   owing(tenant: string, now: string): Promise<StoreRead<Owing>>
   write(tenant: string, command: WriteCommand): Promise<StoreAnswer<WriteResult>>
   /** Lets go of the ids of messages nobody can send again, and of what became of ours. */

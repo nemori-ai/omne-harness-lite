@@ -1373,6 +1373,8 @@ system
           im-ui#1  [effective]
         im.exchanges
           im-ui#1  [effective]
+        im.look-form
+          im-ui#1  [effective]
         im.own-account
           im-ui#1  [effective]
         im.page

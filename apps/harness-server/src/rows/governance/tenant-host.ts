@@ -4,6 +4,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { pauseAfterFailures } from '../../retry-pause.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import type { StopResult } from '../../types.ts'
+import { HolderWaits } from './holder-waits.ts'
 import type { TenantDomainRegistration } from './tenant-domain-registration-service.ts'
 import type {
   TenantAssetsAccess,
@@ -27,6 +28,7 @@ type Options = Readonly<{
   registration?(): TenantDomainRegistration | undefined
   prepare(tenantRef: string, domain: DomainRef): TenantGovernanceAssembly
   retryPauseMs?(failures: number): number
+  holderWaitMs?: number
   now?(): number
   report?(failure: TenantGovernanceOpenFailure): void
 }>
@@ -51,15 +53,20 @@ export class TenantGovernanceHost {
   private readonly preparePauses = new Map<string, number>()
   private readonly renewals = new WeakMap<Entry, Promise<Entry | undefined>>()
   private readonly claims = new Set<string>()
+  private readonly leaving = new Map<string, Entry>()
+  private readonly waits: HolderWaits
   private closing = false
   private stopping: Promise<StopResult> | undefined
   readonly destination: StandingDestinationResolver
 
   constructor(options: Options) {
     this.options = { ...options }
+    this.waits = new HolderWaits(options.holderWaitMs ?? 0)
     this.destination = {
       seal: async reservation => {
-        const entry = await this.entry(reservation.binding.scopeRef)
+        const { scopeRef } = reservation.binding
+        // What closes waits for the calls it took, and they for this: never for the entry that comes after it.
+        const entry = this.leaving.get(scopeRef) ?? (await this.entry(scopeRef))
         return entry?.assembly.destination.seal(reservation) ?? unavailable()
       },
     }
@@ -138,25 +145,38 @@ export class TenantGovernanceHost {
       .then(() => entry.assembly.open())
       .then(
         result => {
-          if (result.kind === 'created') this.failures.delete(tenantRef)
-          else this.fail(tenantRef, entry, result.phase, result.reason)
+          if (result.kind === 'created') {
+            this.failures.delete(tenantRef)
+            this.waits.opened(tenantRef)
+          } else if (!this.awaited(tenantRef, entry, result)) {
+            this.fail(tenantRef, entry, result.phase, result.reason)
+            this.waits.end(tenantRef)
+          }
           return result
         },
         () => {
           this.fail(tenantRef, entry, 'threw', 'open threw')
+          this.waits.end(tenantRef)
           return undefined
         },
       )
   }
 
+  private awaited(tenantRef: string, entry: Entry, result: Opened): boolean {
+    if (!('holderOpens' in result)) return false
+    if (!this.waits.begin(tenantRef, () => this.refresh(tenantRef))) return false
+    entry.spent = { retryAt: Number.POSITIVE_INFINITY }
+    return true
+  }
+
   private renew(tenantRef: string, spent: Entry): Promise<Entry | undefined> {
     const known = this.renewals.get(spent)
     if (known !== undefined) return known
+    this.leaving.set(tenantRef, spent)
     const renewal = this.keep(
       tenantRef,
       (async () => {
-        const held = await spent.opening
-        const closed = held !== undefined && 'close' in held ? await held.close() : undefined
+        const closed = await this.left(spent).finally(() => this.leaving.delete(tenantRef))
         if (closed !== undefined && closed.kind !== 'closed') {
           this.renewals.delete(spent)
           this.fail(tenantRef, spent, 'close', `close answered ${closed.kind}`)
@@ -169,16 +189,34 @@ export class TenantGovernanceHost {
     return renewal
   }
 
+  private async left(spent: Entry) {
+    const held = await spent.opening
+    return held !== undefined && 'close' in held ? held.close() : undefined
+  }
+
+  waitNoMore(): void {
+    this.waits.close()
+  }
+
   /** True once the host was told to close: an opening in hand should take up nothing more. */
   get halted(): boolean {
     return this.closing
   }
 
   async runtime(tenantRef: string): Promise<Runtime | undefined> {
+    for (;;) {
+      const runtime = await this.runtimeAtOnce(tenantRef)
+      const wait = runtime === undefined ? this.waits.of(tenantRef) : undefined
+      if (wait === undefined) return runtime
+      await wait
+    }
+  }
+
+  async runtimeAtOnce(tenantRef: string): Promise<Runtime | undefined> {
     if (this.closing) return undefined
     let entry = await this.entry(tenantRef)
     if (entry?.spent !== undefined) {
-      if (this.now() < entry.spent.retryAt) return undefined
+      if (this.now() < entry.spent.retryAt && !this.claims.delete(tenantRef)) return undefined
       entry = await this.renew(tenantRef, entry)
       if (entry?.spent !== undefined) return undefined
     }
@@ -189,11 +227,17 @@ export class TenantGovernanceHost {
     // A reader the provider left behind, or whose tenant unit came here, is opened anew at once: it is no failure of this process.
     if (await this.outlived(tenantRef, result)) {
       entry.spent = { retryAt: this.now() }
-      return this.runtime(tenantRef)
+      return this.runtimeAtOnce(tenantRef)
     }
     if (!this.closing) return result
     await result.close()
     return undefined
+  }
+
+  async runtimeOfHeld(tenantRef: string): Promise<Runtime | undefined> {
+    const runtime = await this.runtimeAtOnce(tenantRef)
+    if (runtime !== undefined || this.entries.has(tenantRef)) return runtime
+    return (await this.registered(tenantRef)) ? this.runtimeAtOnce(tenantRef) : undefined
   }
 
   private async outlived(tenantRef: string, result: Runtime): Promise<boolean> {
@@ -204,18 +248,17 @@ export class TenantGovernanceHost {
   /** The tenant unit came to this process: what it keeps of the tenant as a reader opens anew, as the provider. */
   claimed(tenantRef: string): void {
     this.claims.add(tenantRef)
+    this.waits.end(tenantRef)
   }
 
   async refresh(tenantRef: string): Promise<void> {
     const pending = this.entries.get(tenantRef)
     const entry = pending === undefined ? undefined : await pending
     if (entry === undefined || this.closing) return
+    const opened = entry.opening === undefined ? undefined : await entry.opening
     if (entry.spent !== undefined) entry.spent.retryAt = this.now()
-    else {
-      const opened = entry.opening === undefined ? undefined : await entry.opening
-      if (opened?.kind === 'created' && 'suspect' in opened) opened.suspect()
-    }
-    await this.runtime(tenantRef)
+    else if (opened?.kind === 'created' && 'suspect' in opened) opened.suspect()
+    await this.runtimeAtOnce(tenantRef)
   }
 
   async refreshAll(): Promise<void> {
@@ -277,6 +320,7 @@ export class TenantGovernanceHost {
 
   async close(deadlineMonotonicMs: number): Promise<StopResult> {
     this.closing = true
+    this.waitNoMore()
     this.stopping ??= this.drain(deadlineMonotonicMs)
       .catch((): StopResult => ({ kind: 'failed', detail: 'governance runtime shutdown failed' }))
       .finally(() => {

@@ -176,6 +176,7 @@ async function world(organization: Rule | null, own: Rule | null = null, given?:
       release: capability.release,
       declared: capability.declared,
     }),
+    settle: async () => {},
     writer: {
       async write({ command, beforeWrite }): Promise<TenantSettingsWriteResult> {
         calls.writes += 1

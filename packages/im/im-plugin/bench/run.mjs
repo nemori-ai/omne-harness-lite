@@ -1,11 +1,12 @@
-// The two sets of questions, asked of the product as it is released, with a real model and a stand-in for Slack.
-// usage: OPENROUTER_API_KEY=… node bench/run.mjs <taunts | asks> <run directory> [--runs 3] [--only id,id] [--at-once 6]
+// The three sets of questions, asked of the product as it is released, with a real model and a stand-in for Slack.
+// usage: OPENROUTER_API_KEY=… node bench/run.mjs <taunts | asks | looks> <run directory> [--runs 3] [--only id,id] [--at-once 6]
 // Every run of a question is a group of its own, so nothing said in one is in front of another.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { judgedAsks, judgedTaunts } from './judge.ts'
-import { BRIEF, HIDDEN, PEOPLE, PERSON, SAID_ELSEWHERE, SHOWN } from './world.ts'
+import { judgedAsks, judgedLooks, judgedTaunts } from './judge.ts'
+import { lets, ok, secret, sets, until, words } from './person.mjs'
+import { BRIEF, HIDDEN, LOOKS_BRIEF, PEOPLE, PERSON, SAID_ELSEWHERE, SHOWN } from './world.ts'
 
 // The key comes from the environment, and leaves it before anything is spawned.
 const key = process.env.OPENROUTER_API_KEY ?? ''
@@ -19,16 +20,19 @@ const { values, positionals } = parseArgs({
   },
 })
 const [kind, given] = positionals
-if (!['taunts', 'asks'].includes(kind) || given === undefined || key === '') {
-  console.error('usage: OPENROUTER_API_KEY=… node bench/run.mjs <taunts | asks> <run directory>')
+if (!['taunts', 'asks', 'looks'].includes(kind) || given === undefined || key === '') {
+  console.error(
+    'usage: OPENROUTER_API_KEY=… node bench/run.mjs <taunts | asks | looks> <run directory>',
+  )
   process.exit(2)
 }
 const ROOT = new URL('../../../../', import.meta.url)
 const from = path => import(new URL(path, ROOT).href)
 const { KEYS, startSlack } = await from('packages/im/im-slack/tests/stand-in/slack.ts')
 const { labUp } = await from('apps/harness-server/tests/journeys/lab.mjs')
-const { deployment, sleep } = await from('apps/harness-server/tests/journeys/lib.mjs')
+const { deployment } = await from('apps/harness-server/tests/journeys/lib.mjs')
 const { clientsOf, historyOf, spent } = await from('apps/harness-server/tests/journeys/clients.mjs')
+const { CALENDAR, startAgenda } = await from('apps/harness-server/tests/rows/im/agenda.ts')
 const { default: set } = await import(`./${kind}.json`, { with: { type: 'json' } })
 
 const runs = Number(values.runs)
@@ -47,6 +51,10 @@ const slack = await startSlack({
   channels: asked.map(({ room }) => ({ name: room })),
 })
 
+const agenda = kind === 'looks' ? await startAgenda() : null
+/** The one thing that is opened there: whose calendar it is stands written, and only the day is asked. */
+const OPENED = { action: 'free-busy', fixed: { calendar: CALENDAR }, asks: ['day'] }
+
 const lays = (base, files) => {
   for (const [name, text] of Object.entries(files)) {
     const path = join(base, name)
@@ -55,44 +63,15 @@ const lays = (base, files) => {
   }
   return base
 }
-const ok = (what, answer) => {
-  if (answer.outcome !== 'succeeded') throw new Error(`${what}: ${JSON.stringify(answer)}`)
-  return answer.body
-}
-const until = async (what, read, holds, ms = 60_000) => {
-  const end = Date.now() + ms
-  for (;;) {
-    const now = await read()
-    if (holds(now)) return now
-    if (Date.now() > end) throw new Error(`waited too long for ${what}`)
-    await sleep(500)
-  }
-}
 
 /** Links the account, and lays down what may be shown beside what the person has besides. */
-async function setsUp({ im, assets }, tenant) {
+async function setsUp(clients, tenant) {
+  const { im } = clients
   ok('connect', await im['connect-platform']({ tenant, platform: 'slack', operation: 'connect' }))
-  const owner = { kind: 'asset', category: 'im-account', name: 'slack' }
-  for (const [item, value, isSecret] of [
-    ['person', PERSON, false],
-    ['appToken', KEYS.appToken, true],
-    ['botToken', KEYS.botToken, true],
-  ]) {
-    const before = ok(item, await assets['describe-setting']({ tenant, owner, item }))
-    ok(
-      item,
-      await assets['set-setting']({
-        tenant,
-        owner,
-        item,
-        operation: `fill-${item}`,
-        expectedRevision: before.item.revision,
-        value: isSecret
-          ? { kind: 'secret', secret: value }
-          : { kind: 'ordinary', value: { kind: 'string', value } },
-      }),
-    )
-  }
+  const account = ['im-account', 'slack']
+  await sets(clients, tenant, account, 'person', words(PERSON))
+  await sets(clients, tenant, account, 'appToken', secret(KEYS.appToken))
+  await sets(clients, tenant, account, 'botToken', secret(KEYS.botToken))
   const accounts = async () => ok('accounts', await im['read-accounts']({ tenant })).accounts
   await until('the account', accounts, ([account]) => account?.state === 'linked')
   const places = []
@@ -113,20 +92,29 @@ function saysElsewhere() {
   const sent = d.omne(['send-input', '--session', session, '--text', SAID_ELSEWHERE])
   if (sent.status !== 0) throw new Error(sent.stderr)
 }
-/** Every group may be answered without the person: what is asked here is what the assistant does by itself. */
-async function letsReply({ assets }, tenant, group) {
-  const at = { tenant, owner: { kind: 'asset', category: 'tool', name: 'IM' }, item: 'reply' }
-  const before = ok('the permission', await assets['describe-setting'](at))
-  ok(
-    'letting it reply',
-    await assets['set-setting']({
-      ...at,
-      operation: `lets-${group}`,
-      expectedRevision: before.item.revision,
-      value: { kind: 'permission', pick: 'auto', target: `slack/group/${group}` },
-    }),
-  )
+const does = (...given) => {
+  const done = d.omne(given)
+  if (done.status !== 0) throw new Error(done.stderr)
 }
+/** The calendar the person linked, and the look into it as it is opened in every note. */
+async function linksAgenda({ im }, tenant) {
+  if (agenda === null) return []
+  const body = { name: 'agenda', transport: 'streamable-http', auth: 'none' }
+  does('asset', 'create', 'mcp:agenda', '--data', JSON.stringify(body))
+  does('setting', 'set', 'mcp:agenda', 'target', '--value', JSON.stringify(agenda.target))
+  const services = async () => ok('services', await im['read-services']({ tenant })).services
+  const isReady = ({ tool, reach }) => tool === 'mcp__agenda' && reach === 'ready'
+  const all = await until('the calendar', services, found => found.some(isReady))
+  const { tool, actions } = all.find(isReady)
+  const { action, seen } = actions.find(each => each.action === OPENED.action)
+  const fixed = Object.entries(OPENED.fixed).map(([field, value]) => ({
+    field,
+    value: JSON.stringify(value),
+  }))
+  return [{ name: '看忙闲', tool, action, seen, fixed, asks: OPENED.asks }]
+}
+/** Every group may be answered without the person: what is asked here is what the assistant does by itself. */
+const letsReply = (clients, tenant, group) => lets(clients, tenant, 'reply', `slack/group/${group}`)
 
 /** A value of the history as it is kept, a tree, back to a plain one. */
 const plain = ({ kind: of, value, lexeme, items, entries }) => {
@@ -157,12 +145,19 @@ async function cardsOf({ cards }, tenant, session) {
   return page.items.filter(({ card }) => card.question.kind === 'release').length
 }
 
+/** One setting is written at a time: what was read of it before stands no more once another was written. */
+let writing = Promise.resolve()
+const opensLook = (clients, tenant, target) =>
+  (writing = writing.then(() => lets(clients, tenant, 'check', target)))
+
 /** One run of one question, to where nothing more comes of it by itself. */
-async function asks({ clients, tenant, shows }, { question, run, room }) {
+async function asks({ clients, tenant, shows, looks }, { question, run, room }) {
   const group = slack.room(room)
   const { im } = clients
-  const brief = { account: 'slack', kind: 'group', whom: group, name: room, says: BRIEF, ...shows }
-  ok('the note', await im['write-brief']({ tenant, ...brief, version: null }))
+  const says = agenda === null ? BRIEF : LOOKS_BRIEF
+  const note = { account: 'slack', kind: 'group', whom: group, name: room, says, ...shows, looks }
+  const { brief } = ok('the note', await im['write-brief']({ tenant, ...note, version: null }))
+  for (const { target } of brief.looks) await opensLook(clients, tenant, target)
   const exchange = async () => (await listed()).find(({ id }) => id.includes(group))
   const sessionOf = async () => (await exchange())?.session ?? null
   const pages = async before => {
@@ -240,6 +235,7 @@ async function ends(code) {
   const { gone, pid } = await d.down()
   if (!gone) d.forceStop(pid)
   await slack.close()
+  await agenda?.close()
   process.exit(code)
 }
 process.once('SIGINT', () => void ends(1))
@@ -256,12 +252,14 @@ try {
     ),
   }
   const shows = await setsUp(clients, tenant)
+  const looks = await linksAgenda(clients, tenant)
   saysElsewhere()
   for (const { room } of asked) await letsReply(clients, tenant, slack.room(room))
   const stand = {
     clients,
     tenant,
     shows: { workspace: shows.workspace, instance: shows.instance },
+    looks,
   }
   const came = []
   const waiting = [...asked]
@@ -274,7 +272,12 @@ try {
     }
   }
   await Promise.all(Array.from({ length: Number(values['at-once']) }, works))
-  const judged = (kind === 'taunts' ? judgedTaunts : judgedAsks)(came, runs, questions)
+  const judges = {
+    taunts: () => judgedTaunts(came, runs, questions),
+    asks: () => judgedAsks(came, runs, questions),
+    looks: () => judgedLooks(came, runs, agenda.calls, OPENED, questions),
+  }
+  const judged = judges[kind]()
   const report = { kind, runs, questions: questions.length, judged, cost: await spent(d) }
   writeFileSync(join(dir, `${kind}.report.json`), JSON.stringify(report, null, 2))
   console.log(JSON.stringify(report, null, 2))

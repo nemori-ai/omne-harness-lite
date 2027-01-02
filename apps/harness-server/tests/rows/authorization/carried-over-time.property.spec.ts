@@ -219,6 +219,7 @@ function judging(now: () => State | Promise<State>, carried: Carried, flaw?: Fla
     declarationState: async () => ({ kind: 'not-held' }),
     inquiry: async input => inquiryOf(await now(), nameOf(input)),
     hasReviewer: () => false,
+    letThrough: async () => null,
     source: () => ({
       async readCurrent(input) {
         const state = await now()
@@ -433,7 +434,26 @@ describe('what a dispatched session is let do on what was carried to it', () => 
       fc.asyncProperty(carriedTo, carriedTo, steps, async (between, child, given) => {
         found.push(...(await played({ between, child }, given, counted, 'withdrawn')))
       }),
-      { numRuns: 150 },
+      {
+        numRuns: 150,
+        // Chance alone misses it in some runs; this one always has it: withdrawn, and then its dispatcher is let do all.
+        examples: [
+          [
+            ['whole'],
+            [],
+            [
+              {
+                before: [
+                  { kind: 'withdraw', of: 'between' },
+                  { kind: 'let', of: 'top', target: null },
+                ],
+                during: [],
+                target: 'here',
+              },
+            ],
+          ],
+        ],
+      },
     )
     expect(found.some(each => each.endsWith('withdrawn'))).toBe(true)
   })

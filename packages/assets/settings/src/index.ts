@@ -62,22 +62,24 @@ export {
   type IndependentSettingsView,
 } from './independent-point.ts'
 export { SettingsRebaseSchema, decideSettingsRebase, type SettingsRebase } from './rebase.ts'
+export type {
+  Editable,
+  PermissionChoice,
+  PermissionEffective,
+  PermissionItemView,
+  Presence,
+  SecretState,
+  SettingJson,
+  SettingOwner,
+  SettingView,
+} from './setting-view.ts'
 export {
   SettingInputSchema,
   createTenantSettings,
-  type Editable,
-  type PermissionChoice,
-  type PermissionEffective,
-  type PermissionItemView,
-  type Presence,
   type ReadRefusal,
-  type SecretState,
   type SettingInput,
-  type SettingJson,
   type SettingListScope,
-  type SettingOwner,
   type SettingOwnerQuery,
-  type SettingView,
   type TenantSettings,
   type TenantSettingsAction,
   type TenantSettingsAssetQuery,

@@ -1,5 +1,5 @@
 import type { ImExchanges } from '@omne-harness/im-contract'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { answerText, askingExecutor } from '../src/asking.ts'
 import { attachIm, bindIm } from '../src/port.ts'
 import { PREVIEW, SESSION, TENANT } from './world.ts'
@@ -71,4 +71,112 @@ it('puts up no card where this conversation answers nobody, or that cannot be to
   const nobody = await asking({ kind: 'refused', reason: { kind: 'answers-nobody' } })
   expect(nobody).toMatchObject({ failure: { kind: 'closed' } })
   expect(await asking({ kind: 'unavailable' })).toMatchObject({ failure: { kind: 'fault' } })
+})
+
+describe('something a colleague wants made', () => {
+  const WORK = { question: '小李要一张退货表，做吗？', work: '按仓列出退货件数的表' }
+  function working(
+    hasPlace: unknown = { kind: 'done', value: true },
+    started: unknown = { kind: 'done', value: 'started' },
+  ) {
+    const starts: unknown[] = []
+    const im = {
+      preview: async () => ({
+        kind: 'done',
+        value: { ...PREVIEW, answers: '能给张表吗', by: '小李' },
+      }),
+      hasPlace: async () => hasPlace,
+      start: async (...given: unknown[]) => (starts.push(given), started),
+    } as unknown as ImExchanges
+    const context = { signal: new AbortController().signal } as never
+    const bound = bindIm({
+      tenant: TENANT,
+      call: 'call-1',
+      im: () => im,
+      context: async () => ({ tenant: TENANT, session: SESSION }),
+    })
+    attachIm({ context, limits: {}, finish: async () => {} } as never, bound)
+    const asks = (params: object = WORK) =>
+      askingExecutor.initial({ command: 'ask', params } as never, null, context)
+    const answered = async (response: unknown) => {
+      const asked = await asks()
+      if (!('ok' in asked) || asked.ok.kind !== 'suspended') throw new Error('it does not wait')
+      const given = { checkpoint: asked.ok.state, response } as never
+      const ended = await askingExecutor.resume(given, null, context)
+      return 'ok' in ended && ended.ok.kind === 'completed' ? ended.ok.value : ended
+    }
+    return { asks, answered, starts }
+  }
+
+  it('is put to the person with what it is and that they see it first, and is started by their pick alone', async () => {
+    const { asks, answered, starts } = working()
+    const card = JSON.stringify(await asks())
+    for (const part of [
+      WORK.question,
+      WORK.work,
+      '能给张表吗',
+      '开工',
+      '做完先给你看',
+      '不做',
+      '我自己跟他说',
+    ])
+      expect(card).toContain(part)
+    for (const [given, says] of [
+      [answer({ kind: 'selection', optionId: 'no' }), 'do not want it made'],
+      [answer({ kind: 'selection', optionId: 'mine' }), 'say nothing more'],
+      [answer({ kind: 'text', text: '可以，只给总数' }), 'Nothing was started by that'],
+      [answer({ kind: 'no-answer' }), 'did not answer'],
+      [{ kind: 'closed' }, 'did not answer'],
+    ] as const)
+      expect(await answered(given)).toContain(says)
+    expect(await answered(answer({ kind: 'selection', optionId: 'choice-1' }))).toMatchObject({
+      failure: { kind: 'fault' },
+    })
+    expect(starts).toEqual([])
+    expect(await answered(answer({ kind: 'selection', optionId: 'start' }))).toContain(
+      'The user let it be made',
+    )
+    expect(starts).toEqual([
+      [
+        TENANT,
+        {
+          id: 'call-1',
+          session: SESSION,
+          wanted: WORK.work,
+          quoted: { by: '小李', text: '能给张表吗' },
+        },
+      ],
+    ])
+  })
+
+  it('cannot be started where there is no place to make it, and the card says that the person has to see to it', async () => {
+    const { asks, answered, starts } = working({ kind: 'done', value: false })
+    const card = JSON.stringify(await asks())
+    expect(card).toContain('请你自己安排')
+    expect(card).not.toContain('开工')
+    expect(await answered(answer({ kind: 'selection', optionId: 'start' }))).toMatchObject({
+      failure: { kind: 'fault' },
+    })
+    expect(starts).toEqual([])
+  })
+
+  it('has no answers of its own to pick from, and says what kept it from being asked or started', async () => {
+    expect(await working().asks({ ...WORK, options: ['好'] })).toMatchObject({
+      failure: { kind: 'invalid', problems: [{ at: 'options' }] },
+    })
+    const nobody = { kind: 'refused', reason: { kind: 'answers-nobody' } }
+    expect(await working(nobody).asks()).toMatchObject({ failure: { kind: 'closed' } })
+    expect(await working({ kind: 'unavailable' }).asks()).toMatchObject({
+      failure: { kind: 'fault' },
+    })
+    const start = answer({ kind: 'selection', optionId: 'start' })
+    const there = { kind: 'done', value: true }
+    expect(await working(there, { kind: 'unavailable' }).answered(start)).toMatchObject({
+      failure: { kind: 'fault' },
+    })
+    const gone = { kind: 'refused', reason: { kind: 'no-place' } }
+    expect(await working(there, gone).answered(start)).toMatchObject({
+      failure: { kind: 'closed' },
+    })
+  })
 })

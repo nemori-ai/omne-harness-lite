@@ -126,7 +126,10 @@ describe('a check of a workbook', () => {
   ])('finds a number written over a formula: %s', (_, column, found) => {
     const bytes = sheet(...column.map((cell, row): MadeCell[] => [row + 1, cell]))
     expect(answer('numbers-among-formulas', bytes)).toEqual(
-      found.map(at => `表!${at}: a number written over, between cells of one formula`),
+      found.map(
+        at =>
+          `表!${at}: a number between cells of one formula: right if it was given, wrong if it was written over`,
+      ),
     )
   })
 
@@ -210,21 +213,43 @@ describe('a check of a workbook', () => {
 
 describe('a check of what a file says', () => {
   it.each([
-    ['交付日期 TBD', ['TBD']],
-    ['负责人：待定', ['待定']],
     ['甲方：XXXX', ['XXXX']],
     ['单击此处添加标题', ['单击此处添加标题']],
     ['Click to add title', ['Click to add title']],
     ['你好，{{姓名}}', ['{{姓名}}']],
     ['To [Your Name], and [Your Name]', ['[Your Name]']],
     ['编号 xxxx，数量 ××', ['xxxx', '××']],
-    ['单价待填写，备注待补', ['待填写', '待补']],
+    ['单价待填写，备注待补', ['待填写']],
     ['此处填写公司全称，勿删', ['此处填写公司全称']],
     ['请在此处插入图片', ['请在此处插入图片']],
     ['待定岗的人员；TBDX 型；XXL 码；尺寸 XX；3×4', []],
   ])('finds what was left to fill in: %s', (said, found) => {
     const all = found.map(each => `第 1 段: ${JSON.stringify(each)} is still there`)
     expect(answer('left-to-fill', text(said))).toEqual(all)
+  })
+
+  it.each([
+    ['交付日期 TBD', ['TBD']],
+    ['负责人：待定；备注待补', ['待定', '待补']],
+    ['待定岗的人员；TBDX 型；待填写', []],
+  ])('only tells of what is said to be open: %s', (said, found) => {
+    const all = found.map(
+      each =>
+        `第 1 段: ${JSON.stringify(each)} stands there: right if nobody knows yet, wrong if it was forgotten`,
+    )
+    expect(answer('left-open', text(said))).toEqual(all)
+  })
+
+  it('does not call wrong what may well be meant', () => {
+    const { checks } = checkOffice({ bytes: text('待定') }, LIMITS)
+    expect(checks.filter(({ weight }) => weight === 'notice').map(({ name }) => name)).toEqual([
+      'numbers-among-formulas',
+      'hidden',
+      'left-open',
+      'numbers-disagree',
+      'bare-charts',
+      'shown-otherwise',
+    ])
   })
 
   it('tells what has to be there and is nowhere, whatever blanks stand between', () => {

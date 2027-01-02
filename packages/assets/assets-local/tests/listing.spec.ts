@@ -8,7 +8,7 @@ import {
 } from '@omne-harness/assets'
 import { ownerSources } from './sources.ts'
 import { lookupOf } from './lookup.ts'
-import { grants, openWorld, type World } from './world.ts'
+import { definition, grants, openWorld, service, type World } from './world.ts'
 
 const categories = lookupOf(
   ...['service', 'gadget'].map(category => ({
@@ -20,6 +20,14 @@ const categories = lookupOf(
   })),
 )
 
+/** `service` assets declare settings but `plain-*`, `gadget` assets never do. */
+const declaring = lookupOf(
+  {
+    ...service.contract,
+    settings: body => (JSON.stringify(body).includes('plain') ? null : definition()),
+  },
+  categories.lookup('gadget')!,
+)
 const worlds: World[] = []
 afterEach(async () => {
   await Promise.all(worlds.splice(0).map(world => world.close()))
@@ -399,6 +407,30 @@ describe('listHeld: the count has no hard ceiling', () => {
     } while (after !== null)
     expect(pages).toEqual([100, 100, 50])
     expect(seen).toEqual(names)
+  })
+})
+
+describe('heldDeclaring: the held whose version in force declares settings', () => {
+  it('is all of them, over as many pages as it takes though a page may have none, disabled ones with it, and neither removed ones nor those that declare none', async () => {
+    const world = await open({ categories: declaring })
+    const names = Array.from({ length: 101 }, (_, index) => `item-${String(index)}`)
+    await held(world, 'service', names)
+    await held(world, 'service', ['off', 'gone'])
+    await held(
+      world,
+      'gadget',
+      names.map(name => `none-${name}`),
+    )
+    await publish(world, 'service', 'later', 'plain')
+    await hold(world, 'service', 'later')
+    await change(world, 'holding-service-off', { kind: 'setEnabled', enabled: false })
+    await change(world, 'holding-service-gone', { kind: 'remove' })
+    const every = await world.owner.heldDeclaring()
+    if (every.kind !== 'held') throw new Error(JSON.stringify(every))
+    expect(new Set(every.items.map(({ holdingRef }) => holdingRef))).toEqual(
+      new Set([...names, 'off'].map(name => `holding-service-${name}`)),
+    )
+    expect(every.items).toHaveLength(102)
   })
 })
 

@@ -1,4 +1,5 @@
 import { placeKey, type Exchange } from './exchange.ts'
+import type { Look } from './look.ts'
 import type { Target } from './services.ts'
 
 export const BRIEF_CHARS = 2_000
@@ -12,11 +13,11 @@ export type Brief = Readonly<{
   name: string
   says: string
   shows: BriefShows | null
+  looks: readonly Look[]
   at: string
   version: number
 }>
 
-/** One for each group, and one for each colleague in private: the same key their exchanges are found by. */
 export const briefId = (account: string, whom: Target): string =>
   'group' in whom
     ? placeKey(account, { kind: 'group', id: whom.group }, '')
@@ -32,10 +33,14 @@ export const briefIdOf = ({
 export const targetKey = (account: string, target: Target): string =>
   `${account}/${'person' in target ? `person/${target.person}` : `group/${target.group}`}`
 
-export type DraftsOnly = 'outsiders' | 'late'
+/** What always looking is kept under: one look, opened for one person or one group. */
+export const lookKey = ({ account, whom }: Pick<Brief, 'account' | 'whom'>, { id }: Look): string =>
+  `${targetKey(account, whom)}/look/${id}`
+
+/** `made`: something is being made in the workspace that is shown, and the person has not read it. */
+export type DraftsOnly = 'outsiders' | 'late' | 'made'
 /** Why nothing may be said there without the person having seen it, whatever they allowed; null: nothing bars it. */
-export const draftsOnly = ({
-  outsiders,
-  onlyDrafts,
-}: Pick<Exchange, 'outsiders' | 'onlyDrafts'>): DraftsOnly | null =>
-  outsiders ? 'outsiders' : onlyDrafts ? 'late' : null
+export const draftsOnly = (
+  { outsiders, onlyDrafts }: Pick<Exchange, 'outsiders' | 'onlyDrafts'>,
+  isUnread: boolean,
+): DraftsOnly | null => (outsiders ? 'outsiders' : onlyDrafts ? 'late' : isUnread ? 'made' : null)

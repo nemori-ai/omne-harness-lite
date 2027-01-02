@@ -186,6 +186,17 @@ describe('Shell execute through Tools is let run as a direct call of it is', () 
   })
 })
 
+const atRest = (tree: ReleaseTree, session: string) =>
+  pollUntil(
+    'the session to be at rest',
+    () => historyOf(tree, session),
+    found =>
+      found.filter(entry => entry.kind === 'run.started').length ===
+      found.filter(entry => entry.kind === 'run.terminal').length,
+  )
+const turnsOf = async (tree: ReleaseTree, session: string) =>
+  (await historyOf(tree, session)).filter(entry => entry.kind === 'run.started').length
+
 /** Words for a script that wait for the test, not for a clock. */
 function gate() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'late-')))
@@ -269,26 +280,43 @@ describe('what becomes of it when Tools waits no more', () => {
     },
   )
 
-  it('a turn stopped while Tools waits stops the command', LIMIT, async () => {
-    const options = calling(shell({ script: 'sleep 90' }), { toolsAttemptMs: 120_000 })
-    const exitCode = await onReleaseTree(options, async tree => {
-      const session = await begin(tree)
-      await running(tree)
-      const run = (await historyOf(tree, session)).findLast(entry => entry.kind === 'run.started')
-      const named = ['--session', session, '--run', String(run?.payload['run'])]
-      const cancelled = await tree.cli(['cancel-run', ...named, '--urgency', 'force'])
-      expect(cancelled.status, cancelled.stderr).toBe(0)
-      await stopped(tree)
-    })
-    expect(exitCode).toBe(0)
-  })
-
   it(
-    'a person who cuts in moves the command to the background: it goes on and its outcome comes back once',
+    'a turn stopped while Tools waits stops the command, and its outcome opens no turn',
     LIMIT,
     async () => {
-      const slow = shell({ script: 'sleep 15; echo late-done' })
-      const options = calling(slow, { toolsAttemptMs: 120_000 })
+      const options = calling(shell({ script: 'sleep 90' }), { toolsAttemptMs: 120_000 })
+      const exitCode = await onReleaseTree(options, async tree => {
+        const session = await begin(tree)
+        await running(tree)
+        const run = (await historyOf(tree, session)).findLast(entry => entry.kind === 'run.started')
+        const named = ['--session', session, '--run', String(run?.payload['run'])]
+        const cancelled = await tree.cli(['cancel-run', ...named, '--urgency', 'force'])
+        expect(cancelled.status, cancelled.stderr).toBe(0)
+        await stopped(tree)
+        await toldOnce(tree, session, 'Shell execute')
+        expect(await turnsOf(tree, session)).toBe(1)
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  const inProgram = (script: string) => {
+    const code = `return (await Shell.execute({ script: ${JSON.stringify(script)}, outside: 'host' })).stdout.trim()`
+    return toolsCall('call-background-through', 'execute', {
+      name: 'Code',
+      command: 'execute',
+      arguments: { code },
+    })
+  }
+  it.each([
+    ['a command', (script: string) => shell({ script })],
+    ['a program', inProgram],
+  ] as const)(
+    'a person who cuts in moves %s to the background: it goes on, and its outcome opens one more turn, once',
+    LIMIT,
+    async (_, made) => {
+      const late = gate()
+      const options = calling(made(late.before('echo late-done')), { toolsAttemptMs: 120_000 })
       const exitCode = await onReleaseTree(options, async tree => {
         const session = await begin(tree)
         await running(tree)
@@ -297,10 +325,47 @@ describe('what becomes of it when Tools waits no more', () => {
         expect(cut.status, cut.stderr).toBe(0)
         await ledgerWhen(tree, 'Tools', 'settled', row => row.phase === 'settled')
         expect(await running(tree)).toMatchObject({ terminal: null })
-        await outcomeCame(tree, session, 'late-done')
+        await atRest(tree, session)
+        const before = await turnsOf(tree, session)
+        late.open()
+        await toldOnce(tree, session, 'late-done')
+        expect(await turnsOf(tree, session)).toBe(before + 1)
         expect(await ledgerWhen(tree, 'Shell', 'over', row => row.released)).toMatchObject({
           terminal: 'completed',
         })
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'one that cannot go to the background and comes to its longest time has its outcome open another turn',
+    LIMIT,
+    async () => {
+      const shellCall = (id: string, command: string, args: object) =>
+        toolsCall(id, 'execute', { name: 'Shell', command, arguments: args })
+      let terminal: unknown
+      const script = toolCallsByRequest(asked => {
+        if (!asked.mentions('begin')) return []
+        if (!asked.mentions('call-terminal'))
+          return [shellCall('call-terminal', 'create_session', {})]
+        terminal ??= JSON.parse(
+          /terminal=(\{[^{}]*\})/u.exec(asked.answerTo('call-terminal') ?? '')?.[1] ?? 'null',
+        )
+        return asked.mentions('call-in-terminal')
+          ? []
+          : [shellCall('call-in-terminal', 'execute', { terminal, script: 'sleep 30' })]
+      })
+      const options = calling(shell({}), {
+        script,
+        toolsAttemptMs: 3_000,
+        toolSettings: { Shell: { foregroundMs: 10_000 } },
+      })
+      const exitCode = await onReleaseTree(options, async tree => {
+        const session = await begin(tree)
+        expect(await lastResult(tree, session, 1)).toContain('"state":"pending"')
+        await toldOnce(tree, session, 'the longest time its tool may run in the foreground')
+        expect(await turnsOf(tree, session)).toBe(2)
       })
       expect(exitCode).toBe(0)
     },
@@ -322,6 +387,7 @@ describe('what becomes of it when Tools waits no more', () => {
         expect(stop.status, stop.stderr).toBe(0)
         await stopped(tree)
         await toldOnce(tree, session, 'Shell execute')
+        expect(await turnsOf(tree, session)).toBe(1)
       })
       expect(exitCode).toBe(0)
     },

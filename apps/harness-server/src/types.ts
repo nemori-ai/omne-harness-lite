@@ -79,11 +79,13 @@ export type StopResult =
   | Readonly<{ kind: 'incomplete'; detail: string }>
   | Readonly<{ kind: 'failed'; detail: string }>
 
+export type DrainWaiting = Readonly<{ calledOff: AbortSignal; waitsFor(calls: number): void }>
+
 export type LifecycleHandle = Readonly<{
   phase: LifecyclePhase
   row: RowId
   start?: () => Promise<void>
-  drain?: (deadlineMonotonicMs: number) => Promise<StopResult>
+  drain?: (deadlineMonotonicMs: number, waiting: DrainWaiting) => Promise<StopResult>
   stop: (deadlineMonotonicMs: number) => Promise<StopResult>
   assemblyReportSettled?: () => void
 }>

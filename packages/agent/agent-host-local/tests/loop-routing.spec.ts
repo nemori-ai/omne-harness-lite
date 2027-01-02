@@ -51,8 +51,7 @@ async function routed(
     ...Object.fromEntries(required.map(name => [name, {}])),
     access: access.port,
     adoptions: {
-      resolve: async () =>
-        succeed({ definition: { references: [], ...adopting.definition }, extensions: [] }),
+      resolve: async () => succeed({ definition: { references: [], ...adopting.definition } }),
     },
     handoff: {
       prepare: async () => {

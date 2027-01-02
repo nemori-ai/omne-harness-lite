@@ -29,6 +29,8 @@ export type OfficeLayout = Readonly<{
     input: Readonly<{ bytes: Uint8Array; part: Part }>,
     signal: AbortSignal,
   ): Promise<Seen | Unlaid>
+  /** What is wrong in the file itself, which takes no layout. */
+  checked(bytes: Uint8Array, signal: AbortSignal): Promise<Readonly<{ said: string }> | Unlaid>
   close(): Promise<void>
 }>
 
@@ -83,6 +85,7 @@ export function createOfficeLayout(limits: OfficeLayoutLimits, time: TimeSource)
       const faults = await summed('faults', { bytes, pages: laid }, signal)
       return 'none' in faults ? faults : { ...pictured, ...faults }
     },
+    checked: (bytes, signal) => summed('check', bytes, signal),
     async close() {
       await Promise.all([layout.close(), threads.close()])
     },

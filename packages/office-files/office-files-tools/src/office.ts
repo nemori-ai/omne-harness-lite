@@ -32,14 +32,14 @@ import {
 } from '@omne-harness/tool-definitions/authoring'
 import { officeCommands } from './commands.ts'
 import { officeLayoutOf } from './port.ts'
-import { recountText, seenText, unlaidFailure } from './words.ts'
+import { recountText, renderText, unlaidFailure } from './words.ts'
 
 const OWNER = '@omne-harness/office-files-tools'
 const PURPOSE =
-  'Look at a Word, Excel or PowerPoint file as it is laid out, and count the formulas of a workbook anew. It works on files in the authorized file scope.'
+  'Look at a Word, Excel or PowerPoint file as it is laid out, find what is wrong in it, and count the formulas of a workbook anew. It works on files in the authorized file scope.'
 const RULES = [
   'After a file was made or changed, render it and look: what is found wrong is put right and looked at again, a few times at most.',
-  'Measured are words out of their box or off the page, words on each other, words hardly to be seen, and numbers parted. What the pictures show beyond that is for you to judge.',
+  'Measured are words out of their box or off the page, words on each other, words hardly to be seen, and numbers parted. Looked for in the file are errors, formulas without a value, typed numbers among formulas, links to other files and words left to fill in. What the pictures show beyond that is for you to judge.',
   'Recalc writes values into formula cells and nothing else. Run it after formulas or the numbers they take from changed, then hand the file over.',
 ].join('\n')
 
@@ -135,12 +135,21 @@ async function render(
   const part = partOf(args)
   const file = fileOf(environment, args.text('path'), maxBytes)
   const { bytes } = await file.taken()
-  const seen = await layoutFor(execution).seen({ bytes, part }, execution.signal)
-  if ('none' in seen) throw new ToolCallError(unlaidFailure(seen, file.name))
+  const layout = layoutFor(execution)
+  const [seen, checked] = await Promise.all([
+    layout.seen({ bytes, part }, execution.signal),
+    layout.checked(bytes, execution.signal),
+  ])
+  if ('none' in seen && seen.none !== 'unavailable')
+    throw new ToolCallError(unlaidFailure(seen, file.name))
   const content: ToolMessageContentBlock[] = [
-    textBlock('Office.render.text', `done Office render ${file.header}\n${seenText(seen)}`),
+    textBlock(
+      'Office.render.text',
+      `done Office render ${file.header}\n${renderText(seen, checked)}`,
+    ),
   ]
-  for (const [index, { bytes: picture, page, sheet, range }] of seen.pictures.entries()) {
+  const { pictures = [], found = [] } = 'none' in seen ? {} : seen
+  for (const [index, { bytes: picture, page, sheet, range }] of pictures.entries()) {
     const stored = await environment.media.put({
       mediaType: 'image/png',
       bytes: picture,
@@ -152,10 +161,15 @@ async function render(
       page === undefined ? [sheet, range].filter(Boolean).join('!') : `page ${String(page)}`
     content.push(textBlock(`${id}.name`, named), productBlock(id, stored.ok))
   }
-  const count = seen.found.length
+  const count = found.length
   return {
     ...blocksResult(content),
-    brief: count === 0 ? '看过排版，没量出毛病' : `看过排版，量出 ${String(count)} 处毛病`,
+    brief:
+      'none' in seen
+        ? '没看成排版，只查了文件'
+        : count === 0
+          ? '看过排版，没量出毛病'
+          : `看过排版，量出 ${String(count)} 处毛病`,
   }
 }
 

@@ -54,6 +54,7 @@ function material(basis) {
     ...input.constraints.map(entry => entry.id),
     ...basis.missing.map(name => `missing-${name}`),
   ]
+  if (basis.letThrough) input.letThrough = { sourceRef: 'agent/let-through', revision: '1' }
   return input
 }
 function observation(result) {
@@ -95,7 +96,7 @@ for await (const line of createInterface({ input: child.stdout })) {
 }
 await completion
 const total = Object.values(counts).reduce((sum, value) => sum + value, 0)
-if (total !== (process.argv.includes('--witnesses') ? 11 : 425985))
+if (total !== (process.argv.includes('--witnesses') ? 15 : 491521))
   throw new Error(`Incomplete oracle stream: ${total}`)
 console.log(
   JSON.stringify({

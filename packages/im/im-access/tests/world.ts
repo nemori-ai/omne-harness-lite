@@ -18,6 +18,7 @@ import type {
   ImBriefs,
   ImOutcome,
   ReadBack,
+  Service,
 } from '@omne-harness/im-contract'
 import { imProtocol } from '@omne-harness/im-protocol'
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
@@ -70,8 +71,25 @@ export const BRIEF: Brief = {
   name: 'huadong',
   says: '问进度照台账答',
   shows: { workspace: 'wsp_1', instance: 'wsi_1', place: 'there' },
+  looks: [],
   at: AT,
   version: 2,
+}
+const DAY = { field: 'day', says: 'as 2027-01-05', type: 'text', needed: true } as const
+const CALENDAR = { field: 'calendar', says: '', type: 'text', needed: true } as const
+export const AGENDA: Service = {
+  tool: 'mcp__agenda',
+  name: 'agenda',
+  reach: 'ready',
+  actions: [
+    {
+      action: 'free-busy',
+      says: 'Tells the hours that are taken.',
+      takes: [CALENDAR, DAY],
+      gives: [{ field: 'busy', says: 'The hours that are taken.' }],
+      seen: 'd1',
+    },
+  ],
 }
 /** A body as it arrives, and an answer as it leaves: both go through the protocol. */
 export function bodyOf<K extends Name>(name: K, sample: unknown): BodyOf<Operations[K]> {
@@ -107,6 +125,9 @@ export function world() {
       value: { exchange: LI, history: { kind: 'read', messages: [], more: null } },
     } as ImOutcome<ReadBack>,
     accounts: { kind: 'read', value: [] } as Awaited<ReturnType<ImFace['accounts']['list']>>,
+    services: { kind: 'read', value: [AGENDA] } as
+      | Awaited<ReturnType<ImBriefs['services']>>
+      | Error,
     briefs: { kind: 'read', value: [BRIEF] } as Awaited<ReturnType<ImBriefs['list']>>,
     put: { kind: 'put', brief: BRIEF } as Awaited<ReturnType<ImBriefs['put']>>,
     removed: { kind: 'removed' } as Awaited<ReturnType<ImBriefs['remove']>>,
@@ -134,6 +155,10 @@ export function world() {
       people: (...given) => answers('people', given, script.found),
     },
     briefs: {
+      services: (...given) =>
+        script.services instanceof Error
+          ? Promise.reject(script.services)
+          : answers('services', given, script.services),
       list: (...given) => answers('briefs', given, script.briefs),
       put: (...given) => answers('put', given, script.put),
       remove: (...given) => answers('remove', given, script.removed),

@@ -10,6 +10,7 @@ import {
   BRIEF_MIGRATION,
   CARD_MIGRATION,
   HANDLER,
+  JOB_MIGRATION,
   MIGRATION,
   PARTICIPANT,
   PROTOCOL,
@@ -35,6 +36,7 @@ export function imSqlMaterials(): ImSqlMaterials {
   const migration = file('migration')
   const cards = file('migration-cards')
   const briefs = file('migration-briefs')
+  const jobs = file('migration-jobs')
   const reader = file('read')
   return {
     participants: [
@@ -65,6 +67,12 @@ export function imSqlMaterials(): ImSqlMaterials {
         checksum: briefs.digest,
         requires: [CARD_MIGRATION],
       },
+      {
+        ...JOB_MIGRATION,
+        moduleUrl: jobs.moduleUrl,
+        checksum: jobs.digest,
+        requires: [BRIEF_MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -74,7 +82,7 @@ export function imSqlMaterials(): ImSqlMaterials {
         codeDigest: reader.digest,
         ordering: 'snapshot',
         readTables: ALL_TABLES,
-        requiresMigrations: [MIGRATION, CARD_MIGRATION, BRIEF_MIGRATION],
+        requiresMigrations: [MIGRATION, CARD_MIGRATION, BRIEF_MIGRATION, JOB_MIGRATION],
         maxRowsRead: 3 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,
       },

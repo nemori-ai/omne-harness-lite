@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { Context } from '@deepseek-ai/cordis'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   inProcessPrincipalAuthority,
   standingPrincipalRef,
@@ -30,6 +30,8 @@ import { loadProductionRelease } from '../../../src/entry/tool-release.ts'
 import { openTenantAssets } from '../../../src/rows/tenant-assets/host.ts'
 import { createToolAssetCategory } from '../../../src/rows/governance/tool-assets.ts'
 import { governedCapture } from '../../../src/rows/governance/governed-capture.ts'
+import { TenantGovernanceHost } from '../../../src/rows/governance/tenant-host.ts'
+import { monotonicClock } from '../../../src/shutdown.ts'
 import { openOrganizationSettingsSources } from '../../../src/rows/governance/organization-settings.ts'
 import { prepareInstalledTenantGovernance } from '../../../src/rows/governance/tenant-installation.ts'
 import { createToolGovernanceDefinitionSource } from '../../../src/rows/governance/tool-definition-source.ts'
@@ -204,6 +206,7 @@ async function governedTenant(unit?: TenantUnitGate) {
     deploymentRef: scope.deploymentId,
     files: { identity: file('system.identity'), tenant: file(domain.transactionDomain) },
     scope,
+    domain,
     caller: { principal, tenant: registered.tenant },
   }
 }
@@ -265,6 +268,7 @@ async function withProviderOpen(...answers: UnitHold[]) {
       asked += 1
       return asked === 1 ? { kind: 'held' } : (answers.shift() ?? { kind: 'held' })
     },
+    holder: async () => ({ owner: 'w1', live: true }),
   })
   const provider = await tenant.prepare().open()
   if (provider.kind !== 'created') throw new Error(JSON.stringify(provider))
@@ -296,6 +300,62 @@ it('opens as a reader where another process holds the tenant unit, without askin
   expect(await runtime.close()).toMatchObject({ kind: 'closed' })
   expect(await provider.close()).toMatchObject({ kind: 'closed' })
 }, 120000)
+
+describe('a tenant that another process holds and has not opened yet', () => {
+  const held = async (holder: Awaited<ReturnType<TenantUnitGate['holder']>>) => {
+    const answers: UnitHold[] = [{ kind: 'elsewhere', owner: 'w1' }, { kind: 'held' }]
+    const tenant = await governedTenant({
+      hold: async () => answers.shift() ?? { kind: 'elsewhere', owner: 'w1' },
+      holder: async () => holder,
+    })
+    const reports: string[] = []
+    const host = new TenantGovernanceHost({
+      domains: { lookup: async () => ({ kind: 'ready', domain: tenant.domain }) },
+      prepare: () => tenant.prepare() as never,
+      holderWaitMs: 60_000,
+      report: ({ reason }) => void reports.push(reason),
+    })
+    cleanup.push(() => host.close(monotonicClock.now() + 5_000))
+    return { tenant, host, reports }
+  }
+
+  it('is read once its holder opened it: the read that came before waits for it, and no failure is counted', async () => {
+    const { tenant, host, reports } = await held({ owner: 'w1', live: true })
+    const asked = host.settings(tenant.scope.tenantRef)
+    expect(await host.runtimeAtOnce(tenant.scope.tenantRef)).toBeUndefined()
+    const provider = await tenant.prepare().open()
+    if (provider.kind !== 'created') throw new Error(JSON.stringify(provider))
+    await host.refresh(tenant.scope.tenantRef)
+    const settings = await asked
+    expect(
+      await settings?.read({
+        deploymentRef: tenant.deploymentRef,
+        mode: 'management',
+        targets: [],
+        selectionRef: null,
+      }),
+    ).toMatchObject({ completeness: 'complete' })
+    expect(await host.runtime(tenant.scope.tenantRef)).toMatchObject({
+      mode: 'reader',
+      epoch: provider.epoch,
+    })
+    expect(reports).toEqual([])
+    expect(await provider.close()).toMatchObject({ kind: 'closed' })
+  }, 120000)
+
+  it.each([
+    [{ owner: 'w1', live: false }, 'w1, which holds the tenant, is gone'],
+    [null, 'nobody holds the tenant'],
+  ])(
+    'is not waited for when nobody would open it: %o',
+    async (holder, why) => {
+      const { tenant, host, reports } = await held(holder)
+      expect(await host.settings(tenant.scope.tenantRef)).toBeUndefined()
+      expect(reports).toEqual([`the governance scope is absent: ${why}`])
+    },
+    120000,
+  )
+})
 
 it('a reader learns that the provider opened the tenant anew only after a read of its own was refused, and a reader opened then reads again', async () => {
   const elsewhere: UnitHold = { kind: 'elsewhere', owner: 'w1' }

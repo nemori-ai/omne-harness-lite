@@ -117,7 +117,7 @@ export function driveOver({
         return succeed(null)
       },
     },
-    adoptions: { resolve: async () => succeed({ extensions: [] }) },
+    adoptions: { resolve: async () => succeed({}) },
     systemExtensions: {
       read: async ({ position }: { position: AgentPoint }) =>
         succeed(members.filter(item => item.declaration.position === position)),

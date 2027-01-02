@@ -62,22 +62,30 @@ export function turnScopeOf(snapshot: Stood & Selecting, last = false): TurnScop
 const readers = new WeakMap<object, Context>()
 const maintainers = new WeakMap<object, Context>()
 
+export async function readOwnWork(
+  ctx: Context,
+  access: Access<unknown> & Readonly<{ session: SessionId }>,
+): Promise<WorkSnapshot | undefined> {
+  const scope = readers.get(ctx.root) ?? ctx.intercept(sessionKey, { caller: 'coordinator' })
+  readers.set(ctx.root, scope)
+  try {
+    const read = await scope.get(sessionKey, false)?.work.readWork(access)
+    return read === undefined || 'failure' in read ? undefined : read.ok
+  } catch {
+    return undefined
+  }
+}
+
 /** The turn of the session a principal works for; null when it has none, undefined when the session cannot be read. */
 export async function turnOfSession(
   ctx: Context,
   access: Access<unknown> & Readonly<{ session: SessionId }>,
 ): Promise<Turn | null | undefined> {
-  const reader = readers.get(ctx.root) ?? ctx.intercept(sessionKey, { caller: 'coordinator' })
-  readers.set(ctx.root, reader)
-  try {
-    const read = await reader.get(sessionKey, false)?.work.readWork(access)
-    if (read === undefined || 'failure' in read) return undefined
-    const scope = turnScopeOf(read.ok)
-    const { principal, tenant } = access
-    return scope === null ? null : { access: { principal, tenant }, ...scope }
-  } catch {
-    return undefined
-  }
+  const work = await readOwnWork(ctx, access)
+  if (work === undefined) return undefined
+  const scope = turnScopeOf(work)
+  const { principal, tenant } = access
+  return scope === null ? null : { access: { principal, tenant }, ...scope }
 }
 
 export async function turnOfAccess(

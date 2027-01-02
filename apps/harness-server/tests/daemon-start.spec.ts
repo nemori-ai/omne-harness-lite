@@ -49,7 +49,10 @@ describe('notUp', () => {
     expect(start).toHaveBeenCalledWith(first, { OMNE_WAIT_STORAGE_IPC: '1' })
     storageStart.resolve(childOf(storage))
     await vi.waitFor(() =>
-      expect(worker.process.send).toHaveBeenCalledWith({ control: 'storage-ready' }),
+      expect(worker.process.send).toHaveBeenCalledWith(
+        { control: 'storage-ready' },
+        expect.any(Function),
+      ),
     )
     firstStart.resolve(worker)
     expect(await stopped).toBe('up')

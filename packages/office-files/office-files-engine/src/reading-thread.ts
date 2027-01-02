@@ -1,5 +1,7 @@
 import { parentPort } from 'node:worker_threads'
 import {
+  checkedText,
+  checkOffice,
   compareOffice,
   layoutFaults,
   readingText,
@@ -33,6 +35,9 @@ function read({ bytes, as }: ReadInput, limits: ReadLimits): ReadAnswer {
 /** What a thread can be asked: all of it sums over a file, and none of it waits for anything. */
 const ACTS = {
   read,
+  check: (bytes: Uint8Array, limits: ReadLimits) => ({
+    said: checkedText(checkOffice({ bytes }, limits)),
+  }),
   compare: (input: CompareInput, limits: ReadLimits) => compareOffice(input, limits),
   withoutMacros: (bytes: Uint8Array, limits: ReadLimits) => withoutMacros(bytes, limits),
   withCounted: (input: CountInput, limits: ReadLimits) => withCounted(input, limits),

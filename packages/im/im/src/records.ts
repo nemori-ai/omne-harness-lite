@@ -14,7 +14,8 @@ export type Word = Readonly<{
   account: string
   exchange: string
   no: number
-  kind: 'said' | 'edited' | 'withdrawn'
+  /** `made`: what the person let pass of a thing that was made for them; `unmade`: nothing came of it so far. */
+  kind: 'said' | 'edited' | 'withdrawn' | 'made' | 'unmade'
   of: string | null
   from: Speaker
   own: boolean
@@ -38,7 +39,6 @@ export type Sending = Readonly<{
   at: string
   seen: number
   looks: number
-  /** When it is to be looked after again; null: never. */
   due: string | null
   landed: Landed | null
   why: string | null

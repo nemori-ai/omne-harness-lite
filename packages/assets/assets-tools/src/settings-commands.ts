@@ -25,6 +25,8 @@ const SOURCE: Readonly<Record<NonNullable<Ordinary['source']>, string>> = {
   organization: 'from the organization',
   default: 'default',
 }
+const unsettledOf = ({ title }: HeldSetting): string =>
+  `${JSON.stringify(title)} waits for what was set under an earlier version of the asset, which is not carried over yet`
 const CONFIGURED = { yes: 'set', no: 'not set', unknown: 'not known whether set' } as const
 const INDEPENDENT_CATEGORY = 'independent'
 
@@ -80,6 +82,7 @@ const notWritable = (
 function rowOf(setting: HeldSetting, asset: Named): readonly string[] {
   if (setting.kind === 'secret') return [setting.item, 'secret', CONFIGURED[setting.configured]]
   if (setting.kind === 'permission') return [setting.item, 'permission', 'not read here']
+  if (setting.kind === 'unsettled') return [setting.item, 'not in force', unsettledOf(setting)]
   const { effective, source, writable } = setting
   return [
     setting.item,
@@ -155,6 +158,11 @@ function writableOf(asset: Named, items: readonly HeldSetting[], item: string): 
     return closed(
       `${item} is a permission, and it is not read or written through this tool`,
       `the person decides it on a card or ${pageOf(asset)}`,
+    )
+  if (found.kind === 'unsettled')
+    return changed(
+      `${item} is not in force: ${unsettledOf(found)}. That takes a few seconds; if it stays so, the person clears it ${pageOf(asset)}`,
+      'settings',
     )
   return found.writable === 'yes' ? found : notWritable(found, found.writable, asset)
 }

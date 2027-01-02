@@ -343,6 +343,7 @@ describe('the fence of a call is the directory pinned in its own request', () =>
     const settled: unknown[] = []
     const { input } = createReleaseEnvironment(holder, identity as ReleaseToolIdentity, {
       places: noSandbox,
+      checkArguments: async () => ({ kind: 'valid' }),
       workspaces: workspaces as never,
       kinds: () => undefined,
       commitAttempts: 1,

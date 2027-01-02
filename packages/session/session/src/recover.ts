@@ -12,6 +12,7 @@ import {
   type SessionFailure,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
+import { createOwedCounts, type Counts, type OwedCounts } from './counts.ts'
 import type { SessionDependencies } from './dependencies.ts'
 import type { SessionDiagnostic } from './diagnostics.ts'
 import type { Advance } from './advance.ts'
@@ -34,6 +35,7 @@ export type Recovery = Readonly<{
   trigger(ref: SessionRef): void
   /** Has the Agent close out the execution records Runs that already ended left open: no attempt is made, no Run is opened (SE-44). */
   close(ref: SessionRef): void
+  counts: OwedCounts
   /** Keeps the checks away from the session while `work` hands its run over and joins the new attempt. */
   holding<T>(ref: SessionRef, work: () => Promise<T>): Promise<T>
   /** Joins a granted attempt to the handed-over execution; false when it did not join now. */
@@ -108,7 +110,10 @@ export function createRecovery<P>(
 ): Recovery {
   const { dependencies, lifecycle, scheduling, coordinator, known, closeRefused } = input
   const held = new Map<string, number>()
-  const unanswered = createUnanswered(lifecycle, input.policy.recoveryScan.unansweredChecks)
+  const { unansweredChecks } = input.policy.recoveryScan
+  const counts = createOwedCounts()
+  const notTakenUp = createUnanswered(lifecycle, unansweredChecks, counts.run)
+  const notClosedOut = createUnanswered(lifecycle, unansweredChecks, counts.record)
 
   const { report, left } = reportsOf(lifecycle)
 
@@ -192,10 +197,10 @@ export function createRecovery<P>(
     return resumed === 'joined' ? null : resumed
   }
 
-  const check = async (ref: SessionRef): Promise<NoAnswer | null> => {
+  const check = async (ref: SessionRef): Promise<NoAnswer | 'no-port' | null> => {
     if (held.has(sessionKey(ref)) || scheduling.paused(ref)) return null
     const port = currentDrive(dependencies)
-    if (port === null) return null
+    if (port === null) return 'no-port'
     const principal = await scheduling.principal('coordinator', ref)
     if ('failure' in principal) return null
     const snapshot = await coordinator.work.readWork({ principal: principal.ok, ...ref })
@@ -224,24 +229,33 @@ export function createRecovery<P>(
     return takeUp(ref, port, principal.ok, snapshot.ok, run, handover.ok)
   }
 
-  const closeOut = async (ref: SessionRef): Promise<NoAnswer | null> => {
-    const port = currentDrive(dependencies)
-    if (port === null) return null
-    const closed = await outbound(() => port.close(ref))
-    return 'failure' in closed ? left(ref, 'close', null, closed.failure) : null
-  }
-
-  const checked = (ask: (ref: SessionRef) => Promise<NoAnswer | null>) =>
-    absorbing(lifecycle, scheduling, async ref => unanswered(ref, await ask(ref)))
   return {
-    trigger: checked(check),
-    close: checked(closeOut),
+    trigger: askedAgain(lifecycle, scheduling, input.policy, counts.asked, async ref => {
+      const came = await check(ref)
+      if (came !== 'no-port') notTakenUp(ref, came)
+      return came === null
+    }),
+    close: absorbing(
+      lifecycle,
+      scheduling,
+      async ref => void notClosedOut(ref, await closeOut(ref, currentDrive(dependencies), left)),
+    ),
+    counts,
     holding: holdingOf(held),
     join: async (ref, port, joining) => (await resume(ref, port, joining)) === 'joined',
   }
 }
 
-/** Holds a session for the length of a piece of work: its recovery is not asked meanwhile. */
+async function closeOut(
+  ref: SessionRef,
+  port: AgentDrivePort | null,
+  left: ReturnType<typeof reportsOf>['left'],
+): Promise<NoAnswer | null> {
+  if (port === null) return null
+  const closed = await outbound(() => port.close(ref))
+  return 'failure' in closed ? left(ref, 'close', null, closed.failure) : null
+}
+
 function holdingOf(held: Map<string, number>): Recovery['holding'] {
   return async (ref, work) => {
     const key = sessionKey(ref)
@@ -254,6 +268,27 @@ function holdingOf(held: Map<string, number>): Recovery['holding'] {
       else held.set(key, left)
     }
   }
+}
+
+/** The Agent may come up after the first check: until one is answered, the first ones are made again before the scan comes round. */
+function askedAgain<P>(
+  lifecycle: Lifecycle,
+  scheduling: Scheduling<P>,
+  { recoveryScan: { periodMs, startupRetryDelaysMs } }: SchedulingPolicy,
+  made: Counts,
+  isAnswered: (ref: SessionRef) => Promise<boolean>,
+): (ref: SessionRef) => void {
+  const sooner = startupRetryDelaysMs.filter(delay => delay < periodMs)
+  const trigger = absorbing(lifecycle, scheduling, async ref => {
+    if (await isAnswered(ref)) return made.drop(ref)
+    const count = made.more(ref)
+    const delay = sooner[count.times - 1]
+    if (delay === undefined) return
+    lifecycle.spawn(async () => {
+      if ((await scheduling.wait(delay)) === 'elapsed' && made.stands(ref, count)) trigger(ref)
+    })
+  })
+  return trigger
 }
 
 function absorbing<P>(

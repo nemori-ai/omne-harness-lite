@@ -108,7 +108,10 @@ function checkedSheet(sheet: SheetFacts) {
     ),
     uncounted: areas(uncounted, 'no value is stored'),
     outside: areas(outside, 'takes from another workbook'),
-    among: areas(numbersAmong(sheet), 'a number written over, between cells of one formula'),
+    among: areas(
+      numbersAmong(sheet),
+      'a number between cells of one formula: right if it was given, wrong if it was written over',
+    ),
   }
 }
 
