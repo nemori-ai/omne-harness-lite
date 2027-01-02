@@ -32,8 +32,8 @@ async function answered(job: LayoutJob): Promise<LayoutAnswer> {
     const count = printed.pageCount ?? 0
     // Of a longer file the first pages are shown, and how many there are is told.
     const isLonger = !job.input.endsWith('.xlsx') && count > job.images
-    const first = isLonger ? Array.from({ length: job.images }, (_, at) => at + 1) : undefined
-    const pages = job.pages ?? first
+    const first = Array.from({ length: job.images }, (_, at) => at + 1)
+    const pages = job.pages ?? (isLonger ? first : undefined)
     const request: RenderImagesRequest = {
       // Drawn from the document itself a text shows the lines that help who writes it: its pages are drawn from the PDF.
       inputPath: isText ? pdf : job.input,
@@ -44,7 +44,13 @@ async function answered(job: LayoutJob): Promise<LayoutAnswer> {
       ...(sheet !== undefined && { sheet }),
       ...(range !== undefined && { range }),
     }
-    const { images, missingFonts, pageCount } = await converter.renderImages(request)
+    const { images, missingFonts, pageCount } = await converter
+      .renderImages(request)
+      .catch((error: unknown) => {
+        // Hidden slides are not printed, so they were not counted above.
+        if (pages !== undefined || !String(error).includes('exceeds maxPages')) throw error
+        return converter.renderImages({ ...request, pages: first })
+      })
     const words = await wordsOn(pdf, pages)
     // A slide that is hidden is drawn and not printed: then no picture is known to be that of a page.
     const isSame = printed.pageCount === pageCount

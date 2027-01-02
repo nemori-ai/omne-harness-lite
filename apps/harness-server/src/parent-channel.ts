@@ -14,10 +14,16 @@ export const UNIT_TOPIC = 'unit'
 /** What a child says to the daemon about itself, besides the answers to what the daemon asked. */
 export type Announcement = Readonly<{ announce: string } & Record<string, unknown>>
 
-/** In a child of the daemon: says something the daemon has to know, not an answer to a question. */
-export function announceToParent(message: Announcement): void {
-  if (process.send === undefined) return
-  process.send(message, () => undefined)
+/** Lost when the daemon is gone. Without the callback a failed send ends the process, here and in `tellChild`. */
+export const sayToParent = (message: Line): void => void process.send?.(message, () => undefined)
+
+export const announceToParent = (message: Announcement): void => sayToParent(message)
+
+export function tellChild(
+  child: Pick<ChildProcess, 'connected' | 'send'>,
+  message: Readonly<{ control: string } & Record<string, unknown>>,
+): void {
+  if (child.connected) child.send(message, () => undefined)
 }
 
 const topics = new Map<string, ChannelHandler>()
@@ -25,7 +31,7 @@ const topics = new Map<string, ChannelHandler>()
 function onParentMessage(message: unknown): void {
   if (typeof message !== 'object' || message === null || !('control' in message)) return
   const { control, topic, request } = message as Asked
-  const tell = (line: Line): void => void process.send?.({ control, line })
+  const tell = (line: Line): void => sayToParent({ control, line })
   const handle = topics.get(topic ?? CONTROL_TOPIC)
   const answered =
     handle === undefined
@@ -33,7 +39,7 @@ function onParentMessage(message: unknown): void {
       : handle(request, tell)
   void answered
     .catch((error: unknown) => tell({ kind: 'result', outcome: 'failed', detail: String(error) }))
-    .finally(() => process.send?.({ control, done: true }))
+    .finally(() => sayToParent({ control, done: true }))
 }
 
 /** In a child of the daemon: answers what the daemon passes on under one topic. */

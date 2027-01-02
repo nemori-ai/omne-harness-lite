@@ -34,6 +34,22 @@ const mod = (
 })
 
 describe('服务 dynamis（DC-1、DC-2、DC-3）', () => {
+  it('答得出一个点上现在是谁放的：子作用域放的算子作用域，撤了就不在', async () => {
+    const { ctx, dynamis } = await tree()
+    let child: Context | undefined
+    const one = await ctx.plugin(
+      mod('one', inner => {
+        inner.plugin(mod('one-child', below => ((child = below), below.dynamis.put([a1]))))
+      }),
+    )
+    await ctx.plugin(mod('two', inner => inner.dynamis.put([entry('other.list', 'k', {})])))
+    await settle()
+    expect(dynamis.contributors('host.list')).toEqual([child?.fiber])
+    expect(dynamis.contributors('nobody.here')).toEqual([])
+    await one.dispose()
+    expect(dynamis.contributors('host.list')).toEqual([])
+  })
+
   it('apply 里放的两批在就绪之前看不见，就绪时整份出现，只通知一次', async () => {
     const { ctx, dynamis, seen } = await tree()
     let during: Registry | undefined

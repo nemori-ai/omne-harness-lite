@@ -1,7 +1,7 @@
 import type { ToolState } from '@omne-harness/tool-contract'
-import type { ToolTask } from '@omne-harness/tool-contract/provider'
+import type { ProgramPosition, ToolTask } from '@omne-harness/tool-contract/provider'
 import { describe, expect, it } from 'vitest'
-import { needsNoExecution } from '../src/ledger-ending.ts'
+import { isOwed, needsNoExecution, placedOf } from '../src/ledger-ending.ts'
 
 const settled = {
   phase: 'settled',
@@ -54,4 +54,39 @@ describe('when no process needs to hold a call any more', () => {
     expect(needsNoExecution({ phase: 'running' } as unknown as ToolState, [])).toBe(false)
     expect(needsNoExecution(withdrawnButRunning, [])).toBe(false)
   })
+})
+
+describe('what a task keeps the record of a settled call for', () => {
+  const KINDS = [...LEDGER_ALONE, ...NEEDS_THE_EXECUTION]
+  const owed = (state: ToolTask['state'], diagnostic: string | null) =>
+    KINDS.filter(kind => isOwed({ ...task(kind, state), diagnostic }))
+
+  it('is owed while it is pending, whatever it is: the scans drive it on', () => {
+    expect(owed('pending', null)).toEqual(KINDS)
+  })
+
+  it('is owed no more once it is blocked and nobody takes it up again; what an environment goes by still is', () => {
+    const notes: readonly string[] = ['clock', 'wait-registration']
+    for (const diagnostic of ['why', null])
+      expect(owed('blocked', diagnostic)).toEqual(KINDS.filter(kind => !notes.includes(kind)))
+  })
+
+  it.each([
+    ['settled-facts-source-ended', false],
+    ['settled-facts-source-unavailable', true],
+  ])('goes, for blocked facts, by why they are: %s', (diagnostic, isStillOwed) => {
+    expect(isOwed({ ...task('facts', 'blocked'), diagnostic })).toBe(isStillOwed)
+  })
+})
+
+const unknown = (diagnostic: string) => ({ kind: 'unknown', diagnostic })
+it.each([
+  ['registered', undefined, 'goes on'],
+  ['handed', undefined, 'goes on'],
+  ['excluded', undefined, 'over'],
+  ['retained', { kind: 'occurred' }, 'over'],
+  ['retained', unknown('whatever'), 'over'],
+  ['retained', unknown('withdrawn-execution-still-running'), 'ask the call'],
+])('a position that is %s with the effect %j: %s', (state, effect, placed) => {
+  expect(placedOf({ state, effect } as unknown as ProgramPosition)).toBe(placed)
 })

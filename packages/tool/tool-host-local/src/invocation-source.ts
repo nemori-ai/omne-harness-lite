@@ -137,7 +137,7 @@ export type LocalInvocationSource<P, B extends ContentBlock = ContentBlock> = Re
   guard: ToolSourceGuard<P>
   forwarding: ToolForwardSource<P>
   receiver: ToolResultReceiver<P, B>
-  programs: Pick<InvocationPrograms<P>, 'source' | 'prepare'> &
+  programs: Pick<InvocationPrograms<P>, 'source' | 'prepare' | 'ownerOf'> &
     Readonly<{ arrivals: ProgramArrivals; receiver: ToolResultReceiver<P, B> }>
   forwardedResult: ToolInvocationQueries<P, ContentBlock>['readResult']
   recoverBinding(
@@ -413,7 +413,6 @@ function buildInvocationSource<P, B extends ContentBlock>(
   if (typeof principalCodec?.encode !== 'function') throw new TypeError('principalCodec: missing')
   if (typeof input.definitions?.current !== 'function') throw new TypeError('definitions: missing')
   const resolveDefinition = createDefinitionResolution(store, input.definitions)
-
   const readBinding = async (
     tenant: TenantId,
     consumer: FixedToolRequest['consumer'],
@@ -569,6 +568,7 @@ function buildInvocationSource<P, B extends ContentBlock>(
     guard,
     invocationSourceIdentities,
     resolveDefinition,
+    forwards.ownerOf,
   )
   const receiver = createForwardingReceiver(input, forwards)
   const recoverBinding: LocalInvocationSource<P, B>['recoverBinding'] = async access => {

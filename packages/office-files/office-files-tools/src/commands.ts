@@ -37,7 +37,7 @@ const COMMANDS: readonly Command[] = [
     name: 'render',
     readOnly: true,
     summary:
-      'Show how a Word, Excel or PowerPoint file looks, page by page, and what is measured to be wrong: words out of their box or off the page, words on each other, words hardly to be seen, numbers parted at the end of a line.',
+      'Show how a Word, Excel or PowerPoint file looks, page by page, and what is measured to be wrong: words out of their box or off the page, words on each other, words hardly to be seen, numbers parted at the end of a line. It also says what is wrong in the file itself, such as a formula without a value.',
     program: CLOSED,
     fields: [
       path('The file to look at.'),

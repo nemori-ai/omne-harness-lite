@@ -1,6 +1,7 @@
 import { targetKey, type ImExchanges, type Preview, type Target } from '@omne-harness/im-contract'
 import {
   type ReleaseDescription,
+  type ReleaseRow,
   type ToolReleaseDescriber,
   type ToolReleaseTargeter,
 } from '@omne-harness/tool-contract'
@@ -15,11 +16,12 @@ const typedSchema = z.strictObject({
   outside: z.boolean(),
   answers: z.string().nullable(),
   text: z.string(),
+  /** There for what was made, and not for a message: the files that go with it. */
+  files: z.array(z.string()).optional(),
 })
 const { $schema: _dialect, ...schema } = z.toJSONSchema(typedSchema) as Record<string, unknown>
 export const imMessageSchema = tree(schema)
 
-/** The messages a person is asked about, by what the card is called. */
 export const TITLES = {
   send: '替你跟同事说一句',
   follow: '接着回同事一句',
@@ -70,7 +72,22 @@ const whom = ({ to, outside }: Pick<Preview, 'to' | 'outside'>): string => {
   return to.startsWith('#') ? `${to}（里面有公司外的人）` : `${to}（公司外的人）`
 }
 
-const rowsOf = (preview: z.infer<typeof typedSchema>, shows: (text: string) => string) => [
+type Typed = z.infer<typeof typedSchema>
+const rowsOfMade = (
+  { files = [], ...made }: Typed,
+  shows: (text: string) => string,
+): readonly ReleaseRow[] => [
+  { label: '交给', value: whom(made) },
+  { label: '他要的', value: shows(made.answers ?? '') },
+  { label: '交出去的', value: shows(made.text) },
+  ...(files.length === 0
+    ? []
+    : [{ label: '附件，要你自己给他', value: files.map(name => name.slice(0, 200)) }]),
+  { label: '放行之后', value: '由替你答话的助理转述给他，收不回来' },
+]
+const rowsOf = (preview: Typed, shows: (text: string) => string): readonly ReleaseRow[] =>
+  preview.files === undefined ? rowsOfMessage(preview, shows) : rowsOfMade(preview, shows)
+const rowsOfMessage = (preview: Typed, shows: (text: string) => string): readonly ReleaseRow[] => [
   { label: '发给', value: whom(preview) },
   ...(preview.answers === null ? [] : [{ label: '在回', value: shows(preview.answers) }]),
   { label: '要说的', value: shows(preview.text) },
@@ -80,8 +97,11 @@ const rowsOf = (preview: z.infer<typeof typedSchema>, shows: (text: string) => s
 export function messageWords(typed: string | undefined): string | null {
   try {
     const preview = typedSchema.parse(JSON.parse(typed ?? ''))
+    if ((preview.files ?? []).length > 0) return null
     return rowsOf(preview, text => text)
-      .map(({ label, value }) => `${label}：${value}`)
+      .map(
+        ({ label, value }) => `${label}：${typeof value === 'string' ? value : value.join('、')}`,
+      )
       .join('\n')
   } catch {
     return null
@@ -98,6 +118,29 @@ export const describeMessage: ToolReleaseDescriber<ImArguments> = async asked =>
     rows: rowsOf(preview, cut),
     typed: tree({ to, outside, answers, text }),
   } satisfies ReleaseDescription
+}
+
+/** The person reads what was made before anybody else does: for whom, what was wanted, every word, and what goes with it. */
+export const describeGive: ToolReleaseDescriber<ImArguments> = async ({
+  arguments: args,
+  signal,
+}) => {
+  const source = imReleaseSourceOf(signal)
+  const im = source?.im()
+  const session = await source?.session()
+  if (args.command !== 'give' || source === undefined || im === undefined || session === undefined)
+    throw new Error('what is handed over cannot be told now')
+  const read = await im.previewGive(source.tenant, session)
+  if (read.kind !== 'done') throw new Error(`for whom this is cannot be told: ${read.kind}`)
+  const { text, files = [] } = args.params
+  const typed = {
+    to: read.value.to,
+    outside: read.value.outside,
+    answers: read.value.wanted,
+    text,
+    files,
+  }
+  return { title: '把做好的交给同事', rows: rowsOf(typed, cut), typed: tree(typed) }
 }
 
 function targetIn(args: Asked['arguments'], { exchange }: Preview): Target | null {

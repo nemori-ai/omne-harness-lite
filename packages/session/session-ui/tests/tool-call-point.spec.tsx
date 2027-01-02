@@ -7,6 +7,7 @@ import {
   sessionBlockRender,
   sessionToolCall,
   type PassedOnReader,
+  type SessionToolCallSubject,
 } from '../src/cordis.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import {
@@ -120,6 +121,34 @@ it('没有画法时每次调用都是转写自己的那一行', async () => {
   expect(said).toEqual(['3 处，在 2 个文件里'])
 })
 
+it('结果里给画法读的文字只交给画法：不进结果的文字，没有画法时也不露出来，别的只给人看的文字照旧', async () => {
+  const forPerson = { toHuman: true, toModel: false }
+  const held = ENTRIES.map(entry =>
+    entry === ENTRIES[2]
+      ? messageEntry('3', '3', 'tool', [
+          { kind: 'tool_result', id: 'act_web/result', visibility, callId: 'c_web' },
+          { kind: 'text', id: 'rt_web', visibility, text: '三条结果' },
+          { kind: 'text', id: 'omne.held', visibility: forPerson, text: '{"held":1}' },
+          { kind: 'text', id: 'note', visibility: forPerson, text: '只给人看的一句' },
+        ])
+      : entry,
+  )
+  const seen: SessionToolCallSubject[] = []
+  await opened(
+    shell =>
+      void sessionToolCall.put(shell, 'Web', ({ subject, generic }) => {
+        seen.push(subject)
+        return generic()
+      }),
+    held,
+  )
+  expect(seen.at(-1)?.forDrawing).toEqual([{ block: 'omne.held', text: '{"held":1}' }])
+  expect(seen.at(-1)?.result).toBe('三条结果\n只给人看的一句')
+  for (const row of screen.getAllByRole('button', { expanded: false })) fireEvent.click(row)
+  expect(document.body.textContent).toContain('只给人看的一句')
+  expect(document.body.textContent).not.toContain('held')
+})
+
 it('给一个工具放了画法，只有它的调用变：收到会话、调用的标识、名字、参数、状态与结果的文字', async () => {
   const seen: unknown[] = []
   await opened(
@@ -142,6 +171,7 @@ it('给一个工具放了画法，只有它的调用变：收到会话、调用�
       why: null,
       result: '三条结果',
       brief: '3 处，在 2 个文件里',
+      forDrawing: [],
       gathered: null,
       startedAtMs: null,
       callId: expect.any(String),
@@ -277,6 +307,7 @@ it('一次调用转给了别的工具：按目标的名字画，交出给它的�
       why: null,
       result,
       brief: null,
+      forDrawing: [],
       gathered: null,
       startedAtMs: null,
       callId: expect.any(String),

@@ -16644,6 +16644,17 @@ declare const summary: {
                 ];
             };
         };
+        readonly rules: {
+            readonly rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "own-files",
+                    "everywhere"
+                ];
+            };
+            readonly optional: true;
+            readonly since: 8;
+        };
     };
 };
 declare const instance: {
@@ -16751,6 +16762,17 @@ declare const view: {
                     "owner"
                 ];
             };
+        };
+        readonly rules: {
+            readonly rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "own-files",
+                    "everywhere"
+                ];
+            };
+            readonly optional: true;
+            readonly since: 8;
         };
         readonly instances: {
             rule: {
@@ -19840,6 +19862,7 @@ export declare const workspaceProtocol: {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly workspaces: readonly {
+                        readonly rules?: "everywhere" | "own-files";
                         readonly standing: "admin" | "owner" | "participant";
                         readonly type: string;
                         readonly workspace: string;
@@ -19875,6 +19898,7 @@ export declare const workspaceProtocol: {
                         readonly copyOf?: string;
                         readonly instance: string;
                     }[];
+                    readonly rules?: "everywhere" | "own-files";
                     readonly standing: "admin" | "owner" | "participant";
                     readonly type: string;
                     readonly workspace: string;
@@ -20197,6 +20221,51 @@ export declare const workspaceProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
                 readonly workspace: string;
             }>;
+        };
+        readonly 'set-rules-reach': {
+            readonly outcomes: {
+                succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                'no-change': import("@omne-harness/public-contract").Codec<{}>;
+                invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: string;
+                }>;
+                conflict: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'commit';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly operation: string;
+                readonly rules: "everywhere" | "own-files";
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly workspace: string;
+            }>;
+            readonly since: 8;
+        };
+        readonly 'query-set-rules-reach': {
+            readonly outcomes: {
+                succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                'not-committed': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly operation: string;
+                readonly rules: "everywhere" | "own-files";
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly workspace: string;
+            }>;
+            readonly since: 8;
         };
         readonly destroy: {
             readonly outcomes: {

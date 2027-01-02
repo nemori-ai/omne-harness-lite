@@ -996,6 +996,25 @@ declare const settingView: {
                     readonly optional: true;
                     readonly since: 17;
                 };
+                readonly unsettled: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly reason: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                            readonly now: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 22;
+                };
             };
         },
         {
@@ -1268,6 +1287,25 @@ declare const settingView: {
                     readonly optional: true;
                     readonly since: 20;
                 };
+                readonly unsettled: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly reason: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                            readonly now: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 22;
+                };
                 readonly bound: {
                     rule: {
                         readonly kind: 'one-of';
@@ -1326,6 +1364,29 @@ declare const settingView: {
                             }
                         ];
                     };
+                };
+                readonly unasked: {
+                    readonly rule: {
+                        readonly kind: 'array';
+                        readonly item: {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly by: {
+                                    rule: {
+                                        readonly kind: 'text';
+                                    };
+                                };
+                                readonly target: {
+                                    readonly rule: {
+                                        readonly kind: 'text';
+                                    };
+                                    readonly optional: true;
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 21;
                 };
             };
         },
@@ -3672,6 +3733,10 @@ export declare const assetsProtocol: {
                         };
                         readonly revision: string;
                         readonly unit?: string;
+                        readonly unsettled?: {
+                            readonly now: string;
+                            readonly reason: string;
+                        };
                         readonly valueSchema: import("@omne-harness/json-text").JsonValue;
                     } | {
                         readonly bound: readonly string[] | null;
@@ -3726,7 +3791,15 @@ export declare const assetsProtocol: {
                             readonly pick: string;
                             readonly target: string;
                         }[];
+                        readonly unasked?: readonly {
+                            readonly by: string;
+                            readonly target?: string;
+                        }[];
                         readonly undeclared?: boolean;
+                        readonly unsettled?: {
+                            readonly now: string;
+                            readonly reason: string;
+                        };
                     } | {
                         readonly declaration: {
                             readonly appliesAt: string;
@@ -3855,6 +3928,10 @@ export declare const assetsProtocol: {
                         };
                         readonly revision: string;
                         readonly unit?: string;
+                        readonly unsettled?: {
+                            readonly now: string;
+                            readonly reason: string;
+                        };
                         readonly valueSchema: import("@omne-harness/json-text").JsonValue;
                     } | {
                         readonly bound: readonly string[] | null;
@@ -3909,7 +3986,15 @@ export declare const assetsProtocol: {
                             readonly pick: string;
                             readonly target: string;
                         }[];
+                        readonly unasked?: readonly {
+                            readonly by: string;
+                            readonly target?: string;
+                        }[];
                         readonly undeclared?: boolean;
+                        readonly unsettled?: {
+                            readonly now: string;
+                            readonly reason: string;
+                        };
                     } | {
                         readonly declaration: {
                             readonly appliesAt: string;

@@ -25,9 +25,9 @@ const MENU = [
   'show {category, name} - Inspect one held extension: version, enabled state, origin, placements with in-effect status/reasons, and any stored data.',
   'export {category, name, dir} - Write the files of a held extension into a workspace directory for editing.',
   'impact {category, dir?, name?, change?=publish|enable|disable|remove} - Preview contribution changes before publish, enable, disable, or remove.',
-  'publish {id, category, name, dir?, data?, brings?=source|code|data} - Publish and hold a new version from dir or data (new holdings start enabled; existing holdings keep their enabled state).',
+  'publish {id, category, name, dir?, data?, brings?=leave|source|code|data} - Publish and hold a new version from dir or data (new holdings start enabled; existing holdings keep their enabled state).',
   'install {id, name, replace?} - Install one that came with this deployment, found with list and available true. No files are written and nothing is fetched. replace true takes the place of another version held under the name.',
-  'enable {id, category, name, brings?=source|code|data} - Enable a held extension immediately.',
+  'enable {id, category, name, brings?=leave|source|code|data} - Enable a held extension immediately.',
   'disable {id, category, name} - Disable a held extension while keeping it.',
   'remove {id, category, name} - Remove a held extension.',
   'result {id} - Recall the outcome of a prior publish, install, enable, disable, or remove by id.',
@@ -41,7 +41,7 @@ const GUIDE = [
   'Before you write one, or say that there is none, ask list with available true and a key, such as .drawio, for what came with this deployment. install takes one of those by its name.',
   'After an install, publish or enable, ask show before you say it is done: each place in effect, and nothing that went wrong. While a client has not told yet, it is not known; ask again in a moment.',
   'Read impact before you publish: a new holding is enabled when it is made, so publishing takes effect at once.',
-  'Give publish and enable brings, what this one brings: source for an outside event or service source, code for code that runs, data for neither. Without brings it counts as source, and the user is asked first, unless the user chose otherwise. A brings below what it brings is refused.',
+  'Give publish and enable brings, what this one brings: source for an outside event or service source, code for code that runs, data for neither. Without brings it counts as source, and the user is asked first, unless the user chose otherwise. A brings below what it brings is refused. Publishing again one on which the user let something through unasked takes leave, and the user is asked every time.',
   'To change an extension that is already held: export it to a directory, edit the files there, ask impact with that directory, then publish from it. The held version is the source; the directory is your working copy.',
   'dir is a path from the working directory of this session, or an absolute path. It reaches as far as the file tools of this call do.',
   'You act for the acting tenant: what you publish is held by this tenant and changes only what this tenant sees.',
@@ -105,6 +105,12 @@ describe('the OmneExtensions declaration', () => {
       { id: 'change', title: '改动', default: 'auto' },
       { id: 'run-code', title: '装上会运行的代码', default: 'auto' },
       { id: 'connect-source', title: '接入一个信源', default: 'ask' },
+      {
+        id: 'change-let-through',
+        title: '改一份你放行过的',
+        default: 'ask',
+        ceiling: 'ask',
+      },
       { id: 'export', title: '取到工作区', default: 'auto' },
       { id: 'configure', title: '改设置', default: 'ask' },
       { id: 'clear-data', title: '清数据', default: 'ask' },
@@ -125,7 +131,12 @@ describe('the OmneExtensions declaration', () => {
       if (found === 'nowhere') return found
       return found.gate.kind === 'gate' ? found.gate.gate.id : found.gate.kind
     }
-    const named = { source: 'connect-source', code: 'run-code', data: 'change' } as const
+    const named = {
+      leave: 'change-let-through',
+      source: 'connect-source',
+      code: 'run-code',
+      data: 'change',
+    } as const
     const said = { ...named, none: 'connect-source', other: 'connect-source' } as const
     const table: Record<string, string> = {}
     const expected: Record<string, string> = {}
@@ -166,7 +177,7 @@ describe('the OmneExtensions declaration', () => {
     expect(await s.text('help', { name: 'publish', category: 'bundle' })).toBe(
       [
         'done OmneExtensions help publish',
-        'Usage: OmneExtensions {"command": "publish", "params": {id, category, name, dir?, data?, brings?=source|code|data}}',
+        'Usage: OmneExtensions {"command": "publish", "params": {id, category, name, dir?, data?, brings?=leave|source|code|data}}',
         'category bundle: from a directory. a directory with bundle.json on top',
         'bundle.json, whole:',
         '{"members":[]}',

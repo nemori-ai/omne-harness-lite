@@ -1,10 +1,11 @@
 import type { AccountInUse, Im, Owed, PersonDesk } from '@omne-harness/im'
-import type {
-  AccountFault,
-  AccountStanding,
-  ImLink,
-  ImProvider,
-  LinkInput,
+import {
+  listensTo,
+  type AccountFault,
+  type AccountStanding,
+  type ImLink,
+  type ImProvider,
+  type LinkInput,
 } from '@omne-harness/im-contract'
 import type { ImPolicy } from './policy.ts'
 
@@ -48,6 +49,16 @@ async function goesOn(
     : [{ place: null, topic: null, sent: cards.value }, ...talks]
 }
 
+const notHearing = (account: string, place: string, since: string): Owed => ({
+  id: `not-hearing/${account}/${since}`,
+  kind: 'not-hearing',
+  exchange: null,
+  place,
+  who: '',
+  text: '',
+  at: since,
+})
+
 /** One account as it is used: linked while it can be, tried again while it cannot, and told of when nothing was heard for a while. */
 export function createAccountLink(
   { im, policy, clock, timers, mayLeave, person, report }: LinkDeps,
@@ -79,21 +90,12 @@ export function createAccountLink(
     const standing = { state, faults, name, since: clock.now(), boundAs }
     await im.notes(tenant, account, { standing }, owes)
   }
-  const notHearing = (since: string): Owed => ({
-    id: `not-hearing/${account}/${since}`,
-    kind: 'not-hearing',
-    exchange: null,
-    place: provider.form.title,
-    who: '',
-    text: '',
-    at: since,
-  })
   /** Nothing can be heard from now on. Said once, and only where something was heard before. */
   function goesAway(): void {
     const since = clock.now()
     tells()
     tells = timers.after(policy.awayMs, () => {
-      im.notes(tenant, account, {}, [notHearing(since)]).catch(report)
+      im.notes(tenant, account, {}, [notHearing(account, provider.form.title, since)]).catch(report)
     })
   }
   let spoken = 0
@@ -134,7 +136,7 @@ export function createAccountLink(
     boundAs = isOfDeployment && !asPerson ? boundUnder(use.platform, self.team) : null
     const on = { use, self: self.id, asPerson, boundAs, says }
     const { cursor } = note.value
-    const made = await provider.connect({
+    const input: LinkInput = {
       ...access,
       cursor,
       taken: (heard, at) => im.hearing.taken(tenant, on, heard, at),
@@ -158,6 +160,11 @@ export function createAccountLink(
           triesLater()
         })
       },
+    }
+    const made = await listensTo(provider, input, {
+      everyMs: policy.pullMs,
+      atMostMs: policy.againAtMostMs,
+      after: timers.after,
     })
     link = made
     failed = 0

@@ -189,7 +189,7 @@ describe('how the Agent definition of a session stands to loops, as the adoption
     const seen: unknown[] = []
     const resolve = async (input: unknown) => {
       seen.push(input)
-      return { ok: { definition, extensions: [] } }
+      return { ok: { definition } }
     }
     expect(await withAdoptions({ resolve })).toEqual(definitionLoopStanding(definition))
     expect(seen).toEqual([asked])

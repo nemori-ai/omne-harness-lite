@@ -19,6 +19,7 @@ import {
   SERVICE_LABEL,
   type ServiceDeps,
 } from '../../src/local/service-command.ts'
+import { superviseStopLimitOf } from '../../src/stop-limits.ts'
 
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'service-')))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
@@ -105,6 +106,11 @@ describe('the one service job of this machine’s server', () => {
     )
     expect(text).not.toContain('SuccessfulExit')
     expect(text).toMatch(/<key>ProcessType<\/key>\s*<string>Interactive<\/string>/)
+    // launchd gives a stop 20 s of its own, less than the server may take.
+    const exitTimeOut = Number(
+      /<key>ExitTimeOut<\/key>\s*<integer>(\d+)<\/integer>/.exec(text)?.[1],
+    )
+    expect(exitTimeOut * 1000).toBeGreaterThan(superviseStopLimitOf({}))
     const lint = spawnSync('plutil', ['-lint', plistPath(m.home)], { encoding: 'utf8' })
     if (lint.error === undefined) expect(lint.status, lint.stdout).toBe(0)
     expect(serviceStanding({ ...m.deps })).toMatchObject({

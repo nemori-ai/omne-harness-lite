@@ -1,11 +1,12 @@
 import type { HeldPermission, HeldTools, ToolsOpened } from './lent.ts'
 
 const TOOL = 'IM'
-const ITEM = 'reply'
 const BY_ITSELF = 'auto'
 const ASKS = 'ask'
 
-/** Whether the assistant answers by itself in one place, as the settings say it now. `isForAll`: it does so wherever nothing else is said. */
+/** The two things the person may let go by themselves in one place. */
+export type ByItself = 'reply' | 'check'
+/** Whether the assistant does it by itself in one place, as the settings say it now. `isForAll`: it does so wherever nothing else is said. */
 export type Replying = Readonly<{
   key: string
   isOn: boolean
@@ -14,11 +15,15 @@ export type Replying = Readonly<{
   write: HeldPermission['write']
 }>
 
-export function replyingAt(held: HeldTools, target: string): Replying | null {
+export function replyingAt(
+  held: HeldTools,
+  target: string,
+  item: ByItself = 'reply',
+): Replying | null {
   if (held.kind !== 'read') return null
   const row = held.holdings
     .find(({ name }) => name === TOOL)
-    ?.rows.find(({ view }) => view.item === ITEM)
+    ?.rows.find(({ view }) => view.item === item)
   if (row === undefined || row.view.kind !== 'permission') return null
   const { effective, targets = [] } = row.view
   const isForAll = effective.kind === 'value' && effective.value === BY_ITSELF

@@ -129,6 +129,12 @@ export type { ParsedToolArguments, ToolArgumentsRejection } from './parameter-co
 export { isToolBrief, TOOL_BRIEF_MAX } from './brief.ts'
 export { FILE_TOUCH_LIMIT, isToolFileTouches, tellsOfChange } from './file-touches.ts'
 export { ownerOf, type AdmittedDirectory, type OwnedPath } from './call-directory.ts'
+export {
+  isPersonText,
+  PERSON_TEXT_MAX_BYTES,
+  personBlocks,
+  type PersonText,
+} from './person-text.ts'
 export { renderToolResult } from './result-rendering.ts'
 export { projectToolResult } from './result-projection.ts'
 export type {
@@ -273,10 +279,18 @@ export type {
   ToolOffloader,
   ToolReads,
 } from './custody.ts'
-export { attachProgramTools, inReachOf, isProgramSettled, owesDisposal } from './program.ts'
+export {
+  attachProgramTools,
+  endOfPosition,
+  endOfTerminal,
+  inReachOf,
+  isProgramSettled,
+  owesDisposal,
+} from './program.ts'
 export type {
   NestedAdmission,
   NestedAdmissionInput,
+  PositionEnd,
   PositionExclusion,
   PositionMedium,
   PositionStop,
@@ -311,7 +325,13 @@ export {
   intentFault,
   needsIntent,
 } from './command-call.ts'
-export { NOTE_MAX_CHARS, PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from './call-label.ts'
+export {
+  NOTE_MAX_CHARS,
+  PREVIEW_MAX_CHARS,
+  actionPreview,
+  previewedLine,
+  toolCallLabel,
+} from './call-label.ts'
 export { toolUsageOf, type ToolUsageRefusal } from './declaration.ts'
 export { attachToolsCapability } from './tools-capability.ts'
 export { isProgramCall, markProgramCall } from './program-call.ts'

@@ -50,11 +50,16 @@ export type OperatorOp =
 
 export type LifecyclePhase = 'entry' | 'business' | 'composition' | 'storage'
 
+/** What a row still asks for while it stops, though it starts and runs without it: services by key, and points of
+ *  Dynamis by name. Whoever gives them stops after the row. Nothing but the stop reads this. */
+export type RowAsks = Readonly<{ services: readonly ServiceName[]; points: readonly string[] }>
+
 export type RowManifest = Readonly<{
   provides: readonly ServiceName[]
   injects: readonly ServiceName[]
   phase: LifecyclePhase | null
   sameProviderGroup: string | null
+  asks?: RowAsks
 }>
 
 export type Visibility = ReadonlyMap<RowId, readonly ServiceName[]>
@@ -74,11 +79,13 @@ export type StopResult =
   | Readonly<{ kind: 'incomplete'; detail: string }>
   | Readonly<{ kind: 'failed'; detail: string }>
 
+export type DrainWaiting = Readonly<{ calledOff: AbortSignal; waitsFor(calls: number): void }>
+
 export type LifecycleHandle = Readonly<{
   phase: LifecyclePhase
   row: RowId
   start?: () => Promise<void>
-  drain?: (deadlineMonotonicMs: number) => Promise<StopResult>
+  drain?: (deadlineMonotonicMs: number, waiting: DrainWaiting) => Promise<StopResult>
   stop: (deadlineMonotonicMs: number) => Promise<StopResult>
   assemblyReportSettled?: () => void
 }>

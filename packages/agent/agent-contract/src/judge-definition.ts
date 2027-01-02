@@ -21,6 +21,7 @@ import {
   type DefaultModel,
   type Inheritance,
 } from './inheritance.ts'
+import { letThroughProblem, type LetThroughRequest } from './let-through.ts'
 
 const reference = z.strictObject({
   capability: z.strictObject({
@@ -52,9 +53,10 @@ const definition = z.strictObject({
   permissionBounds: PermissionUpperBoundsSchema.optional(),
   defaultLoop: z.string().optional(),
   allowedLoops: z.array(z.string()).optional(),
-  // The two are judged by their own rules below, which say what is wrong in words.
+  // These are judged by their own rules below, which say what is wrong in words.
   defaultModel: z.unknown().optional(),
   inherit: z.unknown().optional(),
+  letThrough: z.unknown().optional(),
 })
 
 type Parsed = z.output<typeof definition>
@@ -150,11 +152,17 @@ function copyInstructions(
   }
 }
 
-/** The two fields judged by their own rules, once those have found nothing wrong. */
-function writtenDefaults(parsed: Parsed): Pick<AgentDefinition, 'defaultModel' | 'inherit'> {
+/** The fields judged by their own rules, once those have found nothing wrong. */
+function writtenDefaults(
+  parsed: Parsed,
+): Pick<AgentDefinition, 'defaultModel' | 'inherit' | 'letThrough'> {
+  const letThrough = parsed.letThrough as readonly LetThroughRequest[] | undefined
   const defaultModel = parsed.defaultModel as DefaultModel | undefined
   const inherit = parsed.inherit as Inheritance | undefined
   return {
+    ...(letThrough === undefined
+      ? {}
+      : { letThrough: Object.freeze(letThrough.map(each => Object.freeze({ ...each }))) }),
     ...(defaultModel === undefined ? {} : { defaultModel: Object.freeze({ ...defaultModel }) }),
     ...(inherit === undefined
       ? {}
@@ -180,7 +188,8 @@ const writtenProblem = (parsed: Parsed): string | undefined =>
   (parsed.instructions === undefined ? undefined : instructionsProblem(parsed.instructions)) ??
   definitionLoopsProblem(parsed.defaultLoop, parsed.allowedLoops) ??
   defaultModelProblem(parsed.defaultModel) ??
-  inheritProblem(parsed.inherit)
+  inheritProblem(parsed.inherit) ??
+  letThroughProblem(parsed.letThrough)
 
 function acceptDefinition(parsed: Parsed): Judgment<AgentDefinition> {
   const seen = new Set<string>()

@@ -37,6 +37,6 @@ export interface SandboxBackend {
   readonly closable: number
   confine(confinement: Confinement): Promise<Confined>
   /** Starts one confined process and sees it refused what every sandbox refuses, and let do what every one lets. */
-  prove(): Promise<Proof>
+  prove(signal?: AbortSignal): Promise<Proof>
   close(): Promise<void>
 }

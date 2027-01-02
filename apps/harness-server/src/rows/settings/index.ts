@@ -1,10 +1,8 @@
-import { capabilityId } from '@omne-harness/assets'
-import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { Service, type Context, type Plugin } from '@deepseek-ai/cordis'
 import { referenceAdmissionCheck } from '@omne-harness/authorization'
 import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/identity'
 import { principalVerifierKey, tenantStandingKey } from '@omne-harness/identity/cordis'
-import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import type { TenantId } from '@omne-harness/legal-identity'
 import type { SecretItemInput, SecretSettings, SecretView } from './ports.ts'
 import {
   createSettingsRegistry,
@@ -27,6 +25,7 @@ import {
 import { defineRow } from '../../row.ts'
 import { createSettingsGuard } from '../authorization/settings-access.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
+import type { CatalogReading } from '../governance/catalog-reading.ts'
 import { actingAdmit } from '../governance/acting-settings.ts'
 import { preinstalledTarget } from '../governance/release-asset-installation.ts'
 import { tenantAssetSettingsKey, tenantSettingsKey } from '../governance/tenant-settings-service.ts'
@@ -229,63 +228,46 @@ export function tenantSecretPorts(
   // Only a key bound to other settings of its asset needs them read.
   const readsItems = (category: string) => (bindingOf(category)?.to.length ?? 0) > 0
 
+  /** The holdings the keys of one asset are bound through: as the release declares it, and as the version held does. */
+  const boundThrough = ({ ref, holdingRef }: DeclaredAsset) => [
+    ...releasedHoldings(ref.asset.category)
+      .filter(item => item.name === ref.asset.name)
+      .map(item => ({ ref: item.holding.ref, holdingRef })),
+    ...[{ ref, holdingRef }].filter(isBound),
+  ]
+
   async function custodyOfOne(tenant: TenantId, asset: Asset) {
     const settings = ctx.get(tenantAssetSettingsKey, false)
-    const items = readsItems(asset.category) ? await settings?.items({ tenant, asset }) : []
+    const items = readsItems(asset.category) ? await settings?.rows({ tenant, asset }) : []
     const declared = await settings?.declaredHolding(tenant, asset)
     if (items === undefined || items === 'unknown' || declared === 'unknown') return undefined
-    const { holdingRef } = declared ?? {}
-    const holdings =
-      declared === undefined || holdingRef === undefined
-        ? []
-        : [
-            ...releasedHoldings(asset.category)
-              .filter(item => item.name === asset.name)
-              .map(item => ({ ref: item.holding.ref, holdingRef })),
-            ...[declared].filter(isBound),
-          ]
+    const holdings = declared === undefined ? [] : boundThrough(declared)
     return boundCustody(ctx.settingsSecretCustody, bindingOf, items, holdings)
   }
 
-  async function custodyOfAll(tenant: TenantId) {
+  async function custodyOfAll(tenant: TenantId, reading: CatalogReading | undefined) {
     const settings = ctx.get(tenantAssetSettingsKey, false)
-    const declared = await settings?.declared(tenant)
+    const declared = await settings?.declared(tenant, reading)
     if (settings === undefined || declared === undefined || declared === 'unknown') return undefined
-    const released = releasedHoldings().map(item => item.holding.ref)
-    const own = declared.filter(isBound)
+    const holdings = declared.flatMap(boundThrough)
     const items = []
-    for (const category of new Set(
-      [...released, ...own.map(({ ref }) => ref)].flatMap(({ asset }) => asset.category ?? []),
-    )) {
+    for (const category of new Set(holdings.flatMap(({ ref }) => ref.asset.category ?? []))) {
       if (!readsItems(category)) continue
-      const found = await settings.items({ tenant, category })
+      const found = await settings.rows({ tenant, category }, reading)
       if (found === 'unknown') return undefined
       items.push(...found)
-    }
-    const encoded = tenantCodec.encode(tenant)
-    const assets = encoded.ok
-      ? await ctx.get(tenantAssetsKey, false)?.open(encoded.value)
-      : undefined
-    if (assets === undefined) return undefined
-    const holdings: { ref: SettingsHoldingRef; holdingRef: string }[] = [...own]
-    for (const ref of released) {
-      const capability = capabilityId(ref.asset.category ?? '', ref.asset.name)
-      if (!capability.ok) continue
-      const held = await assets.readHeldCapability({ capability: capability.id })
-      if (held.kind === 'holding' && held.holding.state === 'held')
-        holdings.push({ ref, holdingRef: held.holding.holdingRef })
     }
     return boundCustody(ctx.settingsSecretCustody, bindingOf, items, holdings)
   }
 
   return {
-    custodyOf: async (tenant, asset) => {
-      if (asset?.category === undefined) return custodyOfAll(tenant)
+    custodyOf: async (tenant, asset, reading) => {
+      if (asset?.category === undefined) return custodyOfAll(tenant, reading)
       const { category, name } = asset
       return custodyOfOne(tenant, { category, name })
     },
-    declared: async tenant => {
-      const declared = await ctx.get(tenantAssetSettingsKey, false)?.declared(tenant)
+    declared: async (tenant, reading) => {
+      const declared = await ctx.get(tenantAssetSettingsKey, false)?.declared(tenant, reading)
       return declared ?? 'unknown'
     },
     declaredAsset: async (tenant, asset) => {

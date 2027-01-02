@@ -25,6 +25,7 @@ function author(given: object = { resultMaxBytes: 65_536, fileMaxBytes: 100 }) {
 type Given = Readonly<{
   recounted?: Recounted | Unlaid
   seen?: Seen | Unlaid
+  inside?: Readonly<{ said: string }> | Unlaid
   isAway?: boolean
   onWrite?: 'conflict'
 }>
@@ -39,7 +40,14 @@ const SEEN: Seen = { pictures: [], pages: 1, fonts: [], found: [], unmeasured: [
 const PNG = new Uint8Array([137, 80])
 
 /** A call over files that are kept here, and a layout program that answers as the test says. */
-function stand({ recounted = COUNTED, seen = SEEN, isAway = false, onWrite }: Given = {}) {
+const FINE = { said: 'Looked into the file.' }
+function stand({
+  recounted = COUNTED,
+  seen = SEEN,
+  inside = FINE,
+  isAway = false,
+  onWrite,
+}: Given = {}) {
   const files = new Map(
     Object.entries({ '/w/a.xlsx': '表', '/w/old.xlsx': '旧', '/w/long.xlsx': 'x'.repeat(101) }),
   )
@@ -108,6 +116,7 @@ function stand({ recounted = COUNTED, seen = SEEN, isAway = false, onWrite }: Gi
   const layout: OfficeLayout = {
     recounted: async (...given) => (asked.push(given[0]), recounted),
     seen: async (...given) => (asked.push(given[0]), seen),
+    checked: async () => inside,
     close: async () => {},
   }
 
@@ -232,6 +241,7 @@ it('shows the pages asked for, each by its name, with what is wrong in them', as
       '- a number does not fit',
       'Not measured: 第 3 张 › 框.',
       'Not on this computer, so the widths are not exact: 方正小标宋. Say so if the layout matters.',
+      FINE.said,
     ],
     ['page 1'],
     'image',
@@ -275,8 +285,7 @@ it.each<[string, Given, object, string]>([
   ['the program is away', { isAway: true }, { path: 'a.xlsx' }, 'the layout program is away now'],
   ...(
     [
-      ['unavailable', 'nobody looked at the layout'],
-      ['unreadable', 'cannot be taken: why'],
+      ['unreadable', 'Instead: do not hand it over'],
       ['too-large', 'ask for fewer pages'],
       ['too-many', 'ask for fewer pages'],
       ['too-long', 'took too long: why'],
@@ -294,6 +303,30 @@ it.each<[string, Given, object, string]>([
   expect(await on.call('render', args)).toContain(said)
   expect(await on.call('recalc', args)).toContain(said)
   expect([on.writes, on.puts]).toEqual([[], []])
+})
+
+const UNCONFINED: Unlaid = { none: 'unavailable', said: 'there is no way to confine it' }
+
+it('says what stands in the file where the layout cannot be shown, and that nobody looked at it', async () => {
+  const on = stand({ seen: UNCONFINED, inside: { said: 'Wrong in the file:\n- #REF!: 表!B1' } })
+  const answer = await on.call('render', { path: 'a.xlsx' })
+  expect(blocksOf(answer).map(({ text }) => text)).toEqual([
+    expect.stringMatching(/confine it\. Tell the user that nobody looked.*\nWrong in the file:\n/u),
+  ])
+  expect(Reflect.get(Object(answer), 'brief')).toBe('没看成排版，只查了文件')
+})
+
+it('shows the pictures of a file that it could not look into, and says so', async () => {
+  const on = stand({ inside: { none: 'failed', said: 'it broke' } })
+  expect(blocksOf(await on.call('render', { path: 'a.xlsx' })).at(0)?.text).toContain(
+    'Not looked into: it broke.',
+  )
+})
+
+it('has nothing to count with where the layout program does not run', async () => {
+  const on = stand({ recounted: UNCONFINED })
+  expect(await on.call('recalc', { path: 'a.xlsx' })).toContain('formulas were not counted')
+  expect(on.writes).toEqual([])
 })
 
 it('takes no construction without its limits', () => {

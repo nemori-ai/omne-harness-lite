@@ -107,6 +107,14 @@ it('a read of one session of the thread, or with the prefix, reaches the store a
     failure: { field: 'inherited' },
   })
   expect(await read({ from: whole[0]!.id })).toHaveProperty('ok')
+  const bare = succeeded(await read({ withoutMessages: true }), 'without messages').entries
+  expect(bare.map(({ id, kind }) => [id, kind])).toEqual(whole.map(({ id, kind }) => [id, kind]))
+  const text = (rows: readonly unknown[]) => JSON.stringify(rows)
+  expect(text(whole)).toContain('"blocks"')
+  expect(text(bare)).not.toContain('"blocks"')
+  expect(await read({ withoutMessages: true, inherited: true })).toMatchObject({
+    failure: { field: 'withoutMessages' },
+  })
 })
 
 describe('history pages give the payload of the full form', () => {

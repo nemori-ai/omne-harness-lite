@@ -113,11 +113,17 @@ export function createWorld() {
         callsOff: () => Promise.resolve('settled'),
         named: (_tenant, request) => `room/${request}`,
         open: () => Promise.resolve('open'),
+        opensJob: () => Promise.resolve('open'),
+        rests: () => Promise.resolve('going'),
         stands: () => Promise.resolve({ kind: 'read', value: 'open' }),
       },
       providers: {
         of: () => (state.placed ? state.provider : undefined),
         isOfDeployment: () => state.ofDeployment,
+      },
+      services: {
+        list: () => Promise.resolve({ kind: 'read', value: [] }),
+        ask: () => Promise.resolve({ kind: 'away' }),
       },
       person: () => ({
         isThem: () => Promise.resolve({ kind: 'read', value: false }),

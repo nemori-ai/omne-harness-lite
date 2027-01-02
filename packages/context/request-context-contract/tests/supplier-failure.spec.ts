@@ -10,8 +10,18 @@ const failures = {
 const kinds = ['invalid', 'unsupported', 'denied', 'unavailable'] as const
 
 const answers = (step: 'preparation' | 'meter') => ({
-  invalid: { kind: 'invalid', field: `${step}./messages/1/blocks/0`, reason: 'unsupported-format' },
-  unsupported: { kind: 'invalid', field: `${step}.image`, reason: 'unsupported-format' },
+  invalid: {
+    kind: 'invalid',
+    field: `${step}./messages/1/blocks/0`,
+    reason: 'refused-by-model',
+    model: failures.invalid,
+  },
+  unsupported: {
+    kind: 'invalid',
+    field: `${step}.image`,
+    reason: 'refused-by-model',
+    model: failures.unsupported,
+  },
   denied: { kind: 'denied', action: 'assemble', diagnostic: `Model ${step} refused plan` },
   unavailable: { kind: 'unavailable', owner: step },
 })

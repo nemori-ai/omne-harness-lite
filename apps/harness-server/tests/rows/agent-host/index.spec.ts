@@ -120,6 +120,7 @@ describe('the agent-host row: declaration and configuration', () => {
         injects: [...INJECTS, 'telemetry', 'tenantIndependentSettings'],
         phase: 'business',
         sameProviderGroup: null,
+        asks: { services: ['agentExtensions', 'agentDecisionCards'], points: [] },
       },
       lifecycle: { kind: 'body', phase: 'business' },
       swap: 'implementation',
@@ -299,7 +300,6 @@ async function invoke(row: Plugin, execution: AgentExecutionId) {
       references: [],
       attributes: [],
     },
-    extensions: [],
   })
   controls.conditions.define(execution, conditions)
   controls.selection.select.always(() => ({ ok: selected }))

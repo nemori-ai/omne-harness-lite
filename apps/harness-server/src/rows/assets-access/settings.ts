@@ -1,10 +1,20 @@
 import type { TenantSettingsPort } from '@omne-harness/assets-access'
+import type { CatalogReading } from '../governance/catalog-reading.ts'
 import type { SecretItemInput, SecretSettings, SecretView } from '../settings/ports.ts'
 
 export type SettingsSources = Readonly<{
   secrets(): SecretSettings | undefined
-  catalog(): TenantSettingsPort | undefined
+  catalog(): CatalogSettings | undefined
+  /** How one list reads the catalog: once for its secrets and its settings together, kept no longer than the list. */
+  reading(): CatalogReading | undefined
 }>
+type CatalogSettings = Omit<TenantSettingsPort, 'list'> &
+  Readonly<{
+    list(
+      input: Parameters<TenantSettingsPort['list']>[0],
+      reading?: CatalogReading,
+    ): ReturnType<TenantSettingsPort['list']>
+  }>
 
 type Port = TenantSettingsPort
 type ListInput = Parameters<Port['list']>[0]
@@ -54,6 +64,11 @@ function assetOf(owner: ItemInput['owner']): AssetQuery | undefined {
 }
 
 type Row = Listed['items'][number]
+type CatalogPart = Readonly<{
+  after: string | null
+  room: number
+  reading: CatalogReading | undefined
+}>
 
 function keyOf({ owner, item }: Pick<Row, 'owner' | 'item'>): string {
   return owner.kind === 'asset' ? JSON.stringify([owner.category, owner.name, item]) : ''
@@ -62,6 +77,24 @@ function keyOf({ owner, item }: Pick<Row, 'owner' | 'item'>): string {
 function recognised(answer: Awaited<ReturnType<Port['describe']>>): WriteOutcome {
   if (answer.kind === 'described') return INVALID
   return answer
+}
+
+async function secretsIn(
+  sources: Pick<SettingsSources, 'secrets'>,
+  input: ListInput,
+  reading: CatalogReading | undefined,
+) {
+  const { principal, tenant, scope } = input
+  if (scope.kind === 'independent') return { kind: 'listed' as const, items: [] }
+  const secretFace = sources.secrets()
+  if (secretFace === undefined) return UNAVAILABLE
+  const { asset } = scope
+  return secretFace.list({
+    principal,
+    tenant,
+    ...(asset === undefined ? {} : { asset }),
+    reading,
+  })
 }
 
 export function unifySettings(sources: SettingsSources): TenantSettingsPort {
@@ -89,8 +122,7 @@ export function unifySettings(sources: SettingsSources): TenantSettingsPort {
     input: ListInput,
     page: readonly SecretView[],
     held: ReadonlySet<string>,
-    after: string | null,
-    room: number,
+    { after, room, reading }: CatalogPart,
   ): Promise<ListAnswer> {
     const secrets = held.size
     const catalog = sources.catalog()
@@ -98,13 +130,16 @@ export function unifySettings(sources: SettingsSources): TenantSettingsPort {
     const listed =
       catalog === undefined
         ? UNAVAILABLE
-        : await catalog.list({
-            principal: input.principal,
-            tenant: input.tenant,
-            scope: input.scope,
-            after,
-            limit: room,
-          })
+        : await catalog.list(
+            {
+              principal: input.principal,
+              tenant: input.tenant,
+              scope: input.scope,
+              after,
+              limit: room,
+            },
+            reading,
+          )
     if (listed.kind === 'listed')
       return {
         kind: 'listed',
@@ -117,29 +152,22 @@ export function unifySettings(sources: SettingsSources): TenantSettingsPort {
     return { kind: 'listed', items: page, next: null, completeness: 'complete' }
   }
 
-  async function secretsIn(input: ListInput) {
-    const { principal, tenant, scope } = input
-    if (scope.kind === 'independent') return { kind: 'listed' as const, items: [] }
-    const secretFace = sources.secrets()
-    if (secretFace === undefined) return UNAVAILABLE
-    const { asset } = scope
-    return secretFace.list({ principal, tenant, ...(asset === undefined ? {} : { asset }) })
-  }
-
   async function list(input: ListInput): Promise<ListAnswer> {
-    const secrets = await secretsIn(input)
+    const reading = sources.reading()
+    const secrets = await secretsIn(sources, input, reading)
     if (secrets.kind !== 'listed') return secrets
     const cursor = cursorOf(input.after, secrets.items.length)
     if (cursor === undefined) return UNAVAILABLE
     const limit = limitOf(input.limit)
     const count = secrets.items.length
     const held = new Set(secrets.items.map(keyOf))
-    if (cursor.segment === 'catalog') return catalogPage(input, [], held, cursor.after, limit)
+    if (cursor.segment === 'catalog')
+      return catalogPage(input, [], held, { after: cursor.after, room: limit, reading })
     const page = secrets.items.slice(cursor.at, cursor.at + limit)
     const end = cursor.at + page.length
     if (end < count) return secretPage(page, `s:${String(end)}`)
     if (page.length === limit) return secretPage(page, 'c:')
-    return catalogPage(input, page, held, null, limit - page.length)
+    return catalogPage(input, page, held, { after: null, room: limit - page.length, reading })
   }
 
   async function describe(input: ItemInput) {

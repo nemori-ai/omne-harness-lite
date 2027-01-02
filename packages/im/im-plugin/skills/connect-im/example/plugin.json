@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "name": "house-chat",
+  "summary": "The chat the company wrote itself, for the assistant to ask and answer colleagues on.",
+  "server": {
+    "needs": ["outbound"],
+    "outbound": {
+      "hosts": ["chat.example.com"],
+      "credentials": [
+        {
+          "name": "token",
+          "title": "助理在内部聊天里的令牌",
+          "header": "authorization",
+          "format": "Bearer {}"
+        }
+      ]
+    },
+    "members": [
+      {
+        "point": "im.providers",
+        "key": "house-chat",
+        "title": "内部聊天",
+        "module": "house.js",
+        "export": "house"
+      }
+    ]
+  }
+}

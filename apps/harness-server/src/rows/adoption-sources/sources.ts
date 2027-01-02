@@ -11,7 +11,9 @@ import { drbKey, type DrbService } from '@omne-harness/drb-cordis-contract/cordi
 import {
   canonicalText,
   contentDigest,
+  isMaster,
   modesAdoptionOf,
+  type DefinitionLookup,
   type DefinitionMappingEntry,
   type DefinitionMappings,
   type DefinitionReading,
@@ -57,6 +59,9 @@ import {
 import { plannedResidents, type PlannedResidents, type ResidentReport } from './residents.ts'
 import { TOOL_CATEGORY } from '../agent-adoptions/entry.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
+import { namedChecksIn, refusalOf } from '../agent-adoptions/named-checks.ts'
+import { inWorkspace } from '../tenant-assets/layers.ts'
+import { noteMadeFrom } from '../agent-adoptions/lineage.ts'
 import { adoptForStartedRun, adoptWorkspace, type RunSourcesPorts } from './run-sources.ts'
 
 const OWNER = '@omne-harness/harness-server'
@@ -436,8 +441,36 @@ const askerOf = (tenant: SessionAccess<unknown>['tenant'], turn: Turn | null) =>
 
 type Named = Readonly<{ entry: DefinitionMappingEntry; turn: Turn | null }>
 
+async function checked(
+  ctx: Context,
+  access: SessionAccess<unknown>,
+  { entry, side }: Extract<DefinitionLookup, { kind: 'found' }>,
+): Promise<Outcome<null | string, SessionFailure>> {
+  const { name, references } = side.definition
+  const carried = inWorkspace(entry.candidate.revision)
+  const checks = await namedChecksIn(ctx)(access, { name, references, carried })
+  if (checks.kind === 'unavailable') return unreadable(checks.diagnostic)
+  return succeed(
+    checks.kind === 'refused' ? `the definition ${name} is not used: ${refusalOf(checks)}` : null,
+  )
+}
+
+async function startable<P>(
+  ctx: Context,
+  access: SessionAccess<P>,
+  read: Extract<DefinitionLookup, { kind: 'found' }>,
+  turn: Turn | null,
+): Promise<Named | Outcome<RunAdoption, SessionFailure>> {
+  const refused = await checked(ctx, access as SessionAccess<unknown>, read)
+  if ('failure' in refused) return refused
+  return refused.ok === null
+    ? { entry: read.entry, turn }
+    : succeed({ kind: 'none', reason: refused.ok })
+}
+
 /** The entry its name maps to now: one the deployment brings, or read from the workspace as this turn or reload sees it. */
 async function namedEntry<P>(
+  ctx: Context,
   runSources: AdoptionPorts,
   mappings: Mappings,
   access: SessionAccess<P>,
@@ -448,10 +481,10 @@ async function namedEntry<P>(
   const brought = await mappings.brought(access.tenant, name)
   if (brought?.kind === 'unavailable')
     return untold(mappings, askerOf(access.tenant, null), work, unread(brought.diagnostic))
-  if (brought?.kind === 'found') return { entry: brought.entry, turn: null }
+  if (brought?.kind === 'found') return startable(ctx, access, brought, null)
   const given = access as SessionAccess<unknown>
   let turn: Turn | null = null
-  if (key !== null) {
+  if (key !== null && work.relation?.kind === 'child') {
     const failed = await adoptWorkspace(runSources, given, work, key)
     if (failed !== null) runSources.report(failed)
     turn = { access: given, key }
@@ -460,7 +493,7 @@ async function namedEntry<P>(
   const read = await mappings.named(asker, name)
   if (read.kind === 'unavailable') return untold(mappings, asker, work, unread(read.diagnostic))
   if (read.kind === 'absent') return succeed(await notAdopted(mappings, asker, pinned, read))
-  return { entry: read.entry, turn }
+  return startable(ctx, access, read, isMaster(read) ? null : turn)
 }
 
 async function forkedStart(
@@ -486,9 +519,10 @@ async function runAdoption<P>(
   access: SessionAccess<P>,
   { work, run, point }: RunAdoptionInput,
 ): Promise<Outcome<RunAdoption, SessionFailure>> {
+  noteMadeFrom(ctx, work.session, work.relation)
   const start = await forkedStart(runSources, access.tenant, work)
   if (start === 'continues') return succeed({ kind: 'adopt', candidate: work.definition.adopted })
-  const found = await namedEntry(runSources, mappings, access, work, point ?? run)
+  const found = await namedEntry(ctx, runSources, mappings, access, work, point ?? run)
   if (!('entry' in found)) return found
   const { entry, turn } = found
   const pinned = work.definition.adopted
@@ -558,6 +592,10 @@ async function createdMaterial<P>(
   if (read.kind === 'absent')
     return invalid('definition', 'the definition name is not in the deployment mapping')
   const { entry } = read
+  const who = (access ?? { principal: undefined, tenant }) as SessionAccess<unknown>
+  const refused = await checked(ctx, who, read)
+  if ('failure' in refused) return refused
+  if (refused.ok !== null) return invalid('definition', refused.ok)
   const mismatch = creationMismatch(entry, creation)
   if (mismatch !== undefined)
     return invalid(mismatch, 'the creation does not match the mapping entry of its definition')

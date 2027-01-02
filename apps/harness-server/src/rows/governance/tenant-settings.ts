@@ -69,6 +69,7 @@ export function prepareTenantGovernanceWithSettings(
     materials: options.materials,
     identity: options.identity,
     writer: options.catalogPrincipal,
+    capture: options.capture,
     warn: options.warn,
     release: () => permissionRelease?.(),
     ...(options.permissionDeclared === undefined ? {} : { declared: options.permissionDeclared }),
@@ -120,7 +121,7 @@ export function prepareTenantGovernanceWithSettings(
       changes: write.changes,
       secretWritten: write.secretWritten,
     },
-    releaseSettings: { observe: write.observe, rebase: write.rebase },
+    releaseSettings: { unsettled: write.unsettled, rebase: write.rebase },
     destination: {
       seal: (reservation: Parameters<typeof settingsDestination.seal>[0]) =>
         reservation.binding.owner !== 'settings'

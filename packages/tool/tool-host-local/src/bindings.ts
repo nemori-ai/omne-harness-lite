@@ -1,3 +1,4 @@
+import { commandStanding } from './command-standing.ts'
 import { lastingCopy } from '@omne-harness/canonical-json/record'
 import { randomUUID } from 'node:crypto'
 import type { ContentBlock } from '@omne-harness/content-block'
@@ -160,6 +161,7 @@ export interface LocalToolBindingRegistry<P, E, B extends ContentBlock>
     access: Access<P>,
     request: FixedToolRequest,
     call: ToolCallId,
+    isResuming?: boolean,
   ): Outcome<ToolBindingSelection<P, E, B>, Readonly<{ kind: 'unavailable'; diagnostic: string }>>
   retire(fiber: string): void
 }
@@ -214,6 +216,22 @@ function selected<E, B extends ContentBlock>(
   const same = visible.filter(row => sameShape(row.loaded.shape, shape))
   const live = same.filter(candidate => candidate.state === 'live')
   return live.find(candidate => sameBindingKey(candidate.key, key)) ?? live[0]
+}
+
+function takingUp<E, B extends ContentBlock>(
+  visible: readonly Row<E, B>[],
+  { availability, command }: Pick<FixedToolRequest, 'availability' | 'command'>,
+  isResuming: boolean,
+): Row<E, B> | undefined {
+  if (!isResuming || availability.kind !== 'available') return undefined
+  const { name } = availability.definition
+  return visible.find(
+    ({ state, key, loaded }) =>
+      state === 'live' &&
+      key.asset.name === name &&
+      sameSourceLayer(key.layer, availability.layer) &&
+      commandStanding(availability, loaded, command) === 'stands',
+  )
 }
 
 type RowFacts = Pick<Row<unknown, ContentBlock>, 'key' | 'ordinal' | 'digest' | 'state' | 'fiber'> &
@@ -373,13 +391,13 @@ export function createLocalToolBindingRegistry<
       const row = selected(visible, availability)
       return row === undefined ? noAuthor : succeed(row.loaded)
     },
-    selectAndPin: (access, request, call) => {
+    selectAndPin: (access, request, call, isResuming = false) => {
       const visible = visibleRows(access)
       if (visible === null) return tenantUnreadable
       const availability = request.availability
       if (availability.kind !== 'available')
         return fail({ kind: 'unavailable', diagnostic: 'the fixed tool is unavailable' })
-      const row = selected(visible, availability)
+      const row = selected(visible, availability) ?? takingUp(visible, request, isResuming)
       if (row === undefined) return noAuthor
       return succeed({
         loaded: row.loaded,

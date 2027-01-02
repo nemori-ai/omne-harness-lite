@@ -19,11 +19,13 @@
     "17": "sha256:bbb529b6d9d03f57fac61704587654dc02af9952b010b94bb6c3bae61adaf3c0",
     "18": "sha256:dd4521e4db0ed1070fbfc49c5642a52dd98de9f3d29d4a110bf7ea249092b28c",
     "19": "sha256:81bc7c57af1bf5f670890c9fa4945bc948264266678b2c9b0e7b9329bc769915",
-    "20": "sha256:ff131e3b1998f26aab9845f8c3ee749ed09e1cfa94bcef0d5d8e9e050a2da029"
+    "20": "sha256:ff131e3b1998f26aab9845f8c3ee749ed09e1cfa94bcef0d5d8e9e050a2da029",
+    "21": "sha256:f4c139d8883649643b4ebcfeb2872c99be4feebb09ea16530d15aba213a7c9c4",
+    "22": "sha256:8bf622adff095cf934a1bc0dbe7676abf9dd7df8afd0b664789652e597b88c33"
   },
   "major": 1,
   "name": "assets",
-  "revision": 20,
+  "revision": 22,
   "rules": {
     "observations": {
       "observe-assets": {
@@ -4240,6 +4242,25 @@
                           },
                           "since": 7
                         },
+                        "unsettled": {
+                          "optional": true,
+                          "rule": {
+                            "fields": {
+                              "now": {
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              },
+                              "reason": {
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "since": 22
+                        },
                         "valueSchema": {
                           "rule": {
                             "kind": "json"
@@ -4569,12 +4590,54 @@
                           },
                           "since": 13
                         },
+                        "unasked": {
+                          "optional": true,
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "by": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "target": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array"
+                          },
+                          "since": 21
+                        },
                         "undeclared": {
                           "optional": true,
                           "rule": {
                             "kind": "boolean"
                           },
                           "since": 20
+                        },
+                        "unsettled": {
+                          "optional": true,
+                          "rule": {
+                            "fields": {
+                              "now": {
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              },
+                              "reason": {
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "since": 22
                         }
                       },
                       "kind": "object"
@@ -5675,6 +5738,25 @@
                             },
                             "since": 7
                           },
+                          "unsettled": {
+                            "optional": true,
+                            "rule": {
+                              "fields": {
+                                "now": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "reason": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "since": 22
+                          },
                           "valueSchema": {
                             "rule": {
                               "kind": "json"
@@ -6004,12 +6086,54 @@
                             },
                             "since": 13
                           },
+                          "unasked": {
+                            "optional": true,
+                            "rule": {
+                              "item": {
+                                "fields": {
+                                  "by": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "target": {
+                                    "optional": true,
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              "kind": "array"
+                            },
+                            "since": 21
+                          },
                           "undeclared": {
                             "optional": true,
                             "rule": {
                               "kind": "boolean"
                             },
                             "since": 20
+                          },
+                          "unsettled": {
+                            "optional": true,
+                            "rule": {
+                              "fields": {
+                                "now": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "reason": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "since": 22
                           }
                         },
                         "kind": "object"

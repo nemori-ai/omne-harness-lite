@@ -192,6 +192,7 @@ function world(target?: string) {
   }
   const ports: ToolPermissionPorts = {
     dispatcherGrant: async () => null,
+    letThrough: async () => null,
     declarations: () => releasedEntries(declared).map(releasedDeclaration),
     inquiry: async () => inquiry,
     hasReviewer: () => false,
@@ -199,7 +200,7 @@ function world(target?: string) {
     source: () => ({
       readCurrent: async () => {
         reads++
-        return { request, reading, authorizations, consumer }
+        return { request, reading, authorizations, consumer, acting }
       },
     }),
   }
@@ -221,6 +222,10 @@ function world(target?: string) {
 }
 
 type World = ReturnType<typeof world>
+const acting = {
+  adoption: { owner: 'assets', name: 'packer', revision: '1', digest: 'sha256:1' },
+  definition: { name: 'packer' },
+}
 const consumer = { owner: '@omne-harness/agent', work: 'execution', position: 'action' }
 function onceFor(w: World, overrides: Partial<NonNullable<SessionAuthorizations['once']>> = {}) {
   return {
@@ -308,6 +313,93 @@ describe('what the dispatcher of the session is released by', () => {
       decision: { kind: 'deny' },
       times: 0,
     })
+  })
+})
+
+it('a card says whose rule asks, where what the person set alone would not', async () => {
+  const askedUnder = async (pick: 'auto' | 'ask', bounds: Readonly<Record<string, string[]>>) => {
+    const w = world()
+    w.current.evaluation.sources.tenant.rule.pick = pick
+    const { scope, capabilityId, enforcementKey } = w.current.evaluation
+    const constraints = Object.entries(bounds).map(([id, allowedSet]) => ({
+      id,
+      kind: 'available' as const,
+      sourceRef: id,
+      revision: '1',
+      scope,
+      capabilityId,
+      enforcementKey,
+      effect: { kind: 'bound' as const, allowedSet },
+    }))
+    w.set({
+      ...w.current,
+      evaluation: {
+        ...w.current.evaluation,
+        constraints,
+        requiredConstraintIds: constraints.map(({ id }) => id),
+      },
+    })
+    const decision = await createCurrentToolPermission(w.ports).check(w.input)
+    return decision.kind === 'ask' ? (decision.because ?? null) : decision.kind
+  }
+  const [own, above] = ['agent-definition', 'agent-definition/above/1']
+  const free = ['deny', 'ask', 'auto']
+  expect(await askedUnder('auto', { [own]: free, [above]: free })).toBe('allow')
+  expect(await askedUnder('auto', { [own]: ['ask'], [above]: free })).toMatch(/^这个 agent/u)
+  expect(await askedUnder('auto', { [own]: free, [above]: ['ask'] })).toMatch(/^派它干活/u)
+  expect(await askedUnder('ask', { [own]: ['ask'], [above]: free })).toBe(null)
+})
+
+describe('what a person let the agent that acts do unasked', () => {
+  const through = { sourceRef: 'packer/let.1', revision: 'definition-1' }
+  const asked = async (
+    pick: 'auto' | 'ask' | 'deny',
+    given: typeof through | null | 'unavailable' = through,
+    ceiling?: 'ask',
+  ) => {
+    const w = world()
+    w.current.evaluation.sources.tenant.rule.pick = pick
+    const times = { through: 0, above: 0 }
+    const decision = await createCurrentToolPermission({
+      ...w.ports,
+      letThrough: async () => ((times.through += 1), given),
+      dispatcherGrant: async () => ((times.above += 1), null),
+    }).check({ ...w.input, gate: { ...w.input.gate, ...(ceiling && { ceiling }) } })
+    return { decision, times }
+  }
+
+  it('is released without a card, and the release says by which switch', async () => {
+    const { decision, times } = await asked('ask')
+    expect(decision).toMatchObject({
+      kind: 'allow',
+      release: {
+        by: 'verdict',
+        grant: { via: 'verdict', layer: 'tenant', through: 'packer/let.1' },
+      },
+    })
+    expect(times).toEqual({ through: 1, above: 0 })
+  })
+
+  it('asks as before where nothing was let through', async () => {
+    const { decision, times } = await asked('ask', null)
+    expect(decision.kind).toBe('ask')
+    expect(times).toEqual({ through: 1, above: 1 })
+  })
+
+  it('is not read for what is released or prohibited anyway, nor where the gate always asks', async () => {
+    const none = { through: 0, above: 0 }
+    const free = await asked('auto')
+    expect(free).toMatchObject({ decision: { kind: 'allow' }, times: none })
+    expect(JSON.stringify(free.decision)).not.toContain('packer/let.1')
+    expect(await asked('deny')).toMatchObject({ decision: { kind: 'deny' }, times: none })
+    expect(await asked('ask', through, 'ask')).toMatchObject({
+      decision: { kind: 'ask' },
+      times: none,
+    })
+  })
+
+  it('is unavailable, and neither asked nor released, while it cannot be read', async () => {
+    expect((await asked('ask', 'unavailable')).decision.kind).toBe('unavailable')
   })
 })
 

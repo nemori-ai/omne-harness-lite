@@ -15,6 +15,7 @@ import {
   toolEntrySourcesKey,
   type ToolEntrySourcesService,
 } from '@omne-harness/tool-cordis-contract/cordis'
+import type { SourcedLook } from '@omne-harness/tool-host-local'
 import type { LocalToolBindingsService } from '@omne-harness/tool-host-local/cordis'
 
 /** The scope the point of entry sources is read with for one who asks: the layer of the tenant it acts for. */
@@ -28,6 +29,7 @@ export type SourcedEntries = Readonly<{
   owns(access: Access<unknown>, name: string): boolean
   /** The entry its source last listed to this asker under this name. */
   entry(access: Access<unknown>, name: string): ToolSourceEntry | undefined
+  look(access: Access<unknown>, name: string): Promise<SourcedLook>
 }>
 
 /** The source entry this availability is, when its source lists it so to this asker now. */
@@ -94,17 +96,23 @@ export function sourcedEntriesOf(ctx: Context): SourcedEntries {
         return undefined
       }
     },
+    look: (access, name) =>
+      bindingsOf(ctx)?.lookAtSource(access, name) ??
+      Promise.resolve({ kind: 'unread', why: 'the tool bindings are not in service' }),
   })
 }
+
+type Bindings = LocalToolBindingsService<unknown, unknown, ToolMessageContentBlock>
+
+const bindingsOf = (ctx: Context): Bindings | undefined =>
+  ctx.get(toolBindingsKey, false) as Bindings | undefined
 
 export async function listedEntry(
   ctx: Context,
   access: Access<unknown>,
   name: string,
 ): Promise<ToolSourceEntry | string> {
-  const bindings = ctx.get(toolBindingsKey, false) as
-    | LocalToolBindingsService<unknown, unknown, ToolMessageContentBlock>
-    | undefined
+  const bindings = bindingsOf(ctx)
   if (bindings === undefined || typeof bindings.sourcedEntry !== 'function')
     return 'its source cannot be read now (the tool bindings are not in service)'
   return bindings.sourcedEntry(access, name)

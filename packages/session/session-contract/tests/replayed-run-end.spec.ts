@@ -4,6 +4,12 @@ import { evidence, operationId, refused, succeeded } from '@omne-harness/session
 import { open } from './scene.ts'
 
 const NODE = { kind: 'node-failed', node: 'E4', category: 'rejected', failureKind: 'invalid' }
+const REQUEST = {
+  kind: 'request-rejected',
+  field: 'tools[0].input',
+  reason: 'unsupported-schema',
+  diagnostic: 'tools[0].input: unsupported-schema',
+}
 const NO_REPLY = {
   kind: 'no-reply',
   cause: 'upstream-unavailable',
@@ -45,6 +51,7 @@ describe('the end of a Run, observed again', () => {
   it.each([
     ['a failed node with the line its failure disclosed', { ...NODE, diagnostic: 'command_limit' }],
     ['a failed node that disclosed nothing', NODE],
+    ['a request the upstream side refused', REQUEST],
     ['a call without reply from a throttled upstream', { ...NO_REPLY, throttled: true }],
     ['a call without reply from an upstream that was not throttled', NO_REPLY],
   ])('%s is read without complaint', async (_name, failure) => {
@@ -57,6 +64,17 @@ describe('the end of a Run, observed again', () => {
       'a throttled mark that is not true',
       { ...NO_REPLY, throttled: false },
       'ended.end.failure.throttled',
+    ],
+    ['a refused request with an empty field', { ...REQUEST, field: '' }, 'ended.end.failure.field'],
+    [
+      'a refused request with an empty reason',
+      { ...REQUEST, reason: '' },
+      'ended.end.failure.reason',
+    ],
+    [
+      'a refused request with an empty diagnostic',
+      { ...REQUEST, diagnostic: '' },
+      'ended.end.failure.diagnostic',
     ],
   ])('%s is refused by its field', async (_name, failure, field) => {
     expect(await endedTwice(failure)).toMatchObject({ kind: 'invalid', field })

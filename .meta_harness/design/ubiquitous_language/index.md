@@ -509,6 +509,7 @@
 | [UL-session-authorization-context](terms/interaction-and-dispatch.md#ul-session-authorization-context--会话授权上下文--session-authorization-context) | 会话授权上下文 | Session Authorization Context | 工作线承载的一次或本会话授权表达，**按序保存**；**是数据不是结论**，归档不丢 |
 | [UL-authorization-expression](terms/interaction-and-dispatch.md#ul-authorization-expression--授权表达--authorization-expression) | 授权表达 | Authorization Expression | 可指认的授权表达：来源 × 方向 × 作用域；一次/本会话追加流水，全局按资格写设置；「决策记录」是弃用说法 |
 | [UL-carried-permission](terms/interaction-and-dispatch.md#ul-carried-permission--沿用许可--carried-permission) | 沿用许可 | Carried Permission | 派发时带给子会话的一条引用：派发者哪条工作线、哪项权限、哪个放行目标；**派发者那一侧放不行它就不算数**，可用多次 |
+| [UL-let-through-request](terms/interaction-and-dispatch.md#ul-let-through-request--免问请求--let-through-request) | 免问请求 | Let-through Request | Agent 定义里写的「这一项想不用问」；**只是请求，人打开才算数**；打开之后是限定到这份定义的权限挑选 |
 | [UL-grant-reference](terms/interaction-and-dispatch.md#ul-grant-reference--授权引用--grant-reference) | 授权引用 | Grant Reference | 一次放行点名它凭的那一份授权：哪一层、归谁、哪一笔或哪一次裁定；**只记在放行判断的记录里**，寿命跟着那一层 |
 | [UL-action-review](terms/interaction-and-dispatch.md#ul-action-review--动作审查--action-review) | 动作审查 | Action Review | `auto_permission` 下对一件本该问人的事的一次独立判断；**不授权，不替人答卡** |
 | [UL-action-reviewer](terms/interaction-and-dispatch.md#ul-action-reviewer--动作审查者--action-reviewer) | 动作审查者 | Action Reviewer | 替放行判断看一件本该问人的事的那一方，至多一个；**不授权** |

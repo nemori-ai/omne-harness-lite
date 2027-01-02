@@ -45,7 +45,7 @@ function accessOf<P>(input: SessionAccess<P>): SessionAccess<P> {
 }
 
 function askedOf<P>(value: Parameters<SessionFaces<P>['history']['begin']>[0]) {
-  const { kinds, from, direction, pageBytes, inherited, segment } = value
+  const { kinds, from, direction, pageBytes, inherited, segment, withoutMessages } = value
   return {
     kinds,
     from,
@@ -53,6 +53,7 @@ function askedOf<P>(value: Parameters<SessionFaces<P>['history']['begin']>[0]) {
     pageBytes,
     ...(inherited === true ? { inherited } : {}),
     ...(segment === undefined ? {} : { segment }),
+    ...(withoutMessages === true ? { withoutMessages } : {}),
   }
 }
 

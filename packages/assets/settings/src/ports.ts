@@ -26,6 +26,8 @@ export type SettingsGrant = Readonly<{
 }>
 export type SettingsTargetView = Readonly<{
   target: SettingsTarget
+  /** The asset of an asset target, by its holding at the moment of the capture; an independent target has none. */
+  asset?: Readonly<{ category: string; name: string }>
   enabled: boolean
   sources: readonly SettingsSourceDescriptor[]
   definitionRef: SettingsDefinitionRef
@@ -33,6 +35,17 @@ export type SettingsTargetView = Readonly<{
   state: SettingsState
   grants: readonly SettingsGrant[]
 }>
+/** Why what is stored for a target is not in force under the declaration of now. */
+export type SettingsUnsettledReason = Extract<
+  SettingsFailure['reason'],
+  'definition_changed' | 'basis_changed' | 'incompatible'
+>
+/** A target whose stored values do not stand under its declaration of now: it is told of, and it gives no value. */
+export type SettingsUnsettledView = Omit<SettingsTargetView, 'state'> &
+  Readonly<{
+    state?: undefined
+    unsettled: Readonly<{ reason: SettingsUnsettledReason; stored: SettingsState }>
+  }>
 export type SettingsViewRequest = Readonly<{
   deploymentRef: string
   mode: 'management' | 'runtime'
@@ -42,7 +55,8 @@ export type SettingsViewRequest = Readonly<{
 export type SettingsBasis = Readonly<{
   scopeKey: string
   revision: string
-  views: readonly SettingsTargetView[]
+  /** Each target by itself: one that is unsettled takes nothing from the others. */
+  views: readonly (SettingsTargetView | SettingsUnsettledView)[]
   completeness: 'complete' | 'partial'
   unavailableProviders: readonly string[]
 }>

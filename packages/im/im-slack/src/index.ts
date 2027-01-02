@@ -51,7 +51,9 @@ async function check(on: AccountAccess, environment: SlackEnvironment): Promise<
 }
 
 /** Slack, hearing over Socket Mode and sending over the Web API. */
-export function createSlackProvider(environment: SlackEnvironment = SLACK): ImProvider {
+export function createSlackProvider(
+  environment: SlackEnvironment = SLACK,
+): ImProvider & Required<Pick<ImProvider, 'connect'>> {
   const reader = (on: AccountAccess) => readerOf(bot(on), environment)
   const withSelf = async (on: AccountAccess) => (await selfOf(on, environment)).self
   const unavailable = { kind: 'unavailable', reason: 'unreachable' } as const

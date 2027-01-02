@@ -1,4 +1,4 @@
-import type { Accounts, Changes, Notices, Providers, Talks } from './ports.ts'
+import type { Accounts, Changes, Notices, Providers, Services, Talks } from './ports.ts'
 import type { Person } from './person.ts'
 import type { ImStore } from './store.ts'
 
@@ -17,12 +17,15 @@ export type ImLimits = Readonly<{
   /** When a message that is being given has nobody left who waits for its answer. */
   givenUpMs: number
   keptMs: number
+  /** How often a conversation that makes something is looked at, until something came of it. */
+  jobMs: number
 }>
 export type Deps = Readonly<{
   store: ImStore
   talks: Talks
   accounts: Accounts
   providers: Providers
+  services: Services
   person: Person
   notices: Notices
   changes: Changes

@@ -15,17 +15,33 @@ export type Line = Readonly<{
 }>
 export type Moves = Readonly<{ rows: Line; columns: Line }>
 
+/** Cells of a column that count its rows: the one above or below has the number before or after it. */
+function numbering({ cells }: SheetFacts): (place: string) => boolean {
+  const partsOf = (place: string) => {
+    const { content = '', hasFormula = true } = cells.get(place) ?? {}
+    return hasFormula ? null : /^(.*?)(\d+)$/su.exec(content)
+  }
+  return place => {
+    const [, prefix, number] = partsOf(place) ?? []
+    const [column, row] = placeParts(place)
+    return [-1, 1].some(step => {
+      const [, other, next] = partsOf(columnLetters(column) + String(row + step)) ?? []
+      return number !== undefined && other === prefix && Number(next) === Number(number) + step
+    })
+  }
+}
+
 function listed(
   sheet: SheetFacts,
   side: 0 | 1,
   withLooks: boolean,
-  isIn: (other: number) => boolean = () => true,
+  isIn: (place: string, other: number) => boolean = () => true,
 ) {
   const all: string[][] = []
   for (const [place, { content, hasFormula, looks }] of sheet.cells) {
     if (content === '' && !withLooks) continue
     const parts = placeParts(place)
-    if (!isIn(parts[1 - side]!)) continue
+    if (!isIn(place, parts[1 - side]!)) continue
     const at = parts[side]
     ;(all[at - 1] ??= []).push(
       (hasFormula ? skeletonOf(content) : content) + (withLooks ? looks : ''),
@@ -46,13 +62,42 @@ function runs(numbers: readonly number[]): readonly (readonly [number, number])[
   return all
 }
 
-function lineOf(one: readonly string[], other: readonly string[]): Line {
-  const length = Math.max(one.length, other.length)
-  let apart = 0
-  for (let at = 0; at < length; at += 1) if ((one[at] ?? '') !== (other[at] ?? '')) apart += 1
-  if (apart < 2) return SAME
-  const to = pairedUp(one, other)
-  if (to === undefined) return SAME
+type Said = readonly string[]
+function shareOf(was: string, is: string): number {
+  const [cells, now] = [was.split('\n'), new Set(is.split('\n'))]
+  return cells.filter(each => now.has(each)).length / cells.length
+}
+function costOf(one: Said, other: Said, to: readonly (number | undefined)[]): number {
+  const taken = new Set(to)
+  const apart = one.map((was, at) => {
+    const is = to[at] === undefined ? undefined : other[to[at]]
+    return is === was ? 0 : 1 - (is === undefined ? 0 : shareOf(was, is))
+  })
+  return apart.reduce((sum, each) => sum + each, 0) + other.filter((_, at) => !taken.has(at)).length
+}
+
+type To = readonly (number | undefined)[]
+/** The pairing that leaves the least another; `bare` is what tells a line when its number is another. */
+function pairedBest(one: Said, other: Said, bare?: () => readonly [Said, Said]): To {
+  let to: To = one.map((_, at) => (at < other.length ? at : undefined))
+  let cost = costOf(one, other, to)
+  const tried = ([was, is]: readonly [Said, Said]) => {
+    const found = pairedUp(was, is)
+    const least = found === undefined ? cost : costOf(one, other, found)
+    if (found !== undefined && least < cost) [to, cost] = [found, least]
+  }
+  tried([one, other])
+  if (bare !== undefined && to.some((each, at) => each !== undefined && one[at] !== other[each]))
+    tried(bare())
+  return to
+}
+
+function lineOf(one: Said, other: Said, bare?: () => readonly [Said, Said]): Line {
+  const isApart = (_: unknown, at: number) => (one[at] ?? '') !== (other[at] ?? '')
+  const longer = one.length > other.length ? one : other
+  if (longer.filter(isApart).length < 2) return SAME
+  const to = pairedBest(one, other, bare)
+  if (!to.some((each, at) => each !== undefined && each !== at)) return SAME
   const taken = new Set(to)
   const removed = runs(to.flatMap((each, at) => (each === undefined ? [at + 1] : [])))
   const added = runs(other.flatMap((_, at) => (taken.has(at) ? [] : [at + 1])))
@@ -61,11 +106,6 @@ function lineOf(one: readonly string[], other: readonly string[]): Line {
   )
   // A row that stands elsewhere now was put in another order: nothing that points there goes along.
   if (other.some((said, at) => !taken.has(at) && left.has(said))) return SAME
-  const isMoved = to.some((each, at) => each !== undefined && each !== at)
-  const unlike = to.filter((each, at) => each !== undefined && one[at] !== other[each]).length
-  const count = (all: typeof removed) =>
-    all.reduce((sum, [from, until]) => sum + until - from + 1, 0)
-  if (!isMoved || unlike + count(removed) + count(added) >= apart) return SAME
   const after = (at: number) => at - one.length + other.length
   const find = (at: number, step: 1 | -1): number => {
     for (let each = at; each >= 1; each += step) {
@@ -85,7 +125,6 @@ function lineOf(one: readonly string[], other: readonly string[]): Line {
   }
 }
 
-/** In how many cells two states of a sheet differ, counted no further than it matters. */
 function areApart(one: SheetFacts, other: SheetFacts): number {
   let apart = Math.abs(one.cells.size - other.cells.size)
   for (const [place, { content, looks }] of one.cells) {
@@ -96,18 +135,23 @@ function areApart(one: SheetFacts, other: SheetFacts): number {
   return apart
 }
 
-/** The rows and columns put in or taken out between two states of a sheet; undefined when there are none. */
 export function movesOf(before: SheetFacts, after: SheetFacts): Moves | undefined {
   if (areApart(before, after) < 2) return undefined
   return found(before, after, false) ?? found(before, after, true)
 }
 
 function found(before: SheetFacts, after: SheetFacts, withLooks: boolean): Moves | undefined {
-  const rows = lineOf(listed(before, 1, withLooks), listed(after, 1, withLooks))
+  const rows = lineOf(listed(before, 1, withLooks), listed(after, 1, withLooks), () => {
+    const [numbersBefore, numbersAfter] = [numbering(before), numbering(after)]
+    return [
+      listed(before, 1, withLooks, place => !numbersBefore(place)),
+      listed(after, 1, withLooks, place => !numbersAfter(place)),
+    ]
+  })
   const isNew = (at: number) => rows.added.some(([from, until]) => at >= from && at <= until)
   const columns = lineOf(
-    listed(before, 0, withLooks, at => rows.to(at) !== undefined),
-    listed(after, 0, withLooks, at => !isNew(at)),
+    listed(before, 0, withLooks, (_, at) => rows.to(at) !== undefined),
+    listed(after, 0, withLooks, (_, at) => !isNew(at)),
   )
   return rows === SAME && columns === SAME ? undefined : { rows, columns }
 }

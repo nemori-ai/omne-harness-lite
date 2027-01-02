@@ -61,7 +61,7 @@ const id = z.string().min(1).max(200)
 const path = z.string().min(1).max(1000)
 const held = z.strictObject({ id, category: name, name })
 /** What one brings, from the most a person is asked about to the least (AS-31). */
-export const BRINGS = ['source', 'code', 'data'] as const
+export const BRINGS = ['leave', 'source', 'code', 'data'] as const
 export type Brings = (typeof BRINGS)[number]
 const brings = z.enum(BRINGS).optional()
 

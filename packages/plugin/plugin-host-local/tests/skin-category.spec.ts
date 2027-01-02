@@ -196,6 +196,11 @@ describe('judging a body', () => {
     },
   )
 
+  it('neither a plugin nor a skin is carried by a workspace: both are only held', () => {
+    const { contracts } = world()
+    for (const { layout } of Object.values(contracts)) expect(layout?.heldOnly).toBe(true)
+  })
+
   it('a plugin still goes by its name, whatever its summary opens with', async () => {
     const { contracts } = world()
     const body = await bodyOf({ summary: '整理：把东西收好。' })

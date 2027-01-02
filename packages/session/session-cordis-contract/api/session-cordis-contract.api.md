@@ -641,6 +641,7 @@
 - `threadSetting` · 包 `@omne-harness/session-contract`
 - `touchedSince` · 包 `@omne-harness/session-contract`
 - `uninterpretedCalls` · 包 `@omne-harness/session-contract`
+- `untaken` · 包 `@omne-harness/session-contract`
 - `waitingCalls` · 包 `@omne-harness/session-contract`
 - `wakingInputs` · 包 `@omne-harness/session-contract`
 - `wasDelivered` · 包 `@omne-harness/session-contract`

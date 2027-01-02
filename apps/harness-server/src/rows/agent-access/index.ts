@@ -33,6 +33,7 @@ import {
 } from '../agent-adoptions/definition-catalog.ts'
 import { residentToolsProblem } from '../adoption-sources/residents.ts'
 import { HELD_DEFINITION_OWNER } from '../agent-adoptions/held-definitions.ts'
+import { namedChecksIn, refusalOf, type Naming } from '../agent-adoptions/named-checks.ts'
 import { residentReferencesOf, TOOL_CATEGORY } from '../agent-adoptions/entry.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { attendanceOf, listedWorkOf } from '../../entry/listed-work.ts'
@@ -114,7 +115,17 @@ export function agentDefinitionsOf(
   }
 }
 
-/** Those of these definitions that no session can be made with now, each with why: a resident tool nothing claims. */
+async function checksProblem(
+  ctx: Context,
+  tenant: TenantId,
+  naming: Pick<Naming, 'name' | 'references'>,
+): Promise<string | undefined> {
+  const access = { principal: undefined as unknown, tenant }
+  const checks = await namedChecksIn(ctx)(access, { ...naming, carried: false })
+  return checks.kind === 'refused' ? refusalOf(checks) : undefined
+}
+
+/** Those of these definitions that no session can be made with now, each with why: a resident tool nothing claims, a check it names and cannot have. */
 export async function unstartableAmong(
   ctx: Context,
   tenant: TenantId,
@@ -125,7 +136,9 @@ export async function unstartableAmong(
     const tools = residentReferencesOf(references)
       .filter(({ category, spare }) => category === TOOL_CATEGORY && spare !== true)
       .map(({ name }) => name)
-    const problem = await residentToolsProblem(ctx, tenant, tools)
+    const problem =
+      (await residentToolsProblem(ctx, tenant, tools)) ??
+      (await checksProblem(ctx, tenant, { name, references }))
     if (problem !== undefined) why.set(name, problem)
   }
   return why

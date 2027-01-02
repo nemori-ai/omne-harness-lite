@@ -38,6 +38,13 @@ describe('one session of a thread', () => {
     })
   })
 
+  it('a read without messages is refused together with the prefix of a fork: the prefix brings them', () => {
+    expect(segmentRefusal({ withoutMessages: true, segment: 1 })).toBeNull()
+    expect(segmentRefusal({ withoutMessages: true, inherited: true })).toMatchObject({
+      field: 'withoutMessages',
+    })
+  })
+
   it('is read from where it begins to where the next one does, from either end', () => {
     expect(stands({})).toEqual({ lower: 0, upper: 5, scanned: 0 })
     expect(stands({ segment: 1 })).toEqual({ lower: 0, upper: 2, scanned: 0 })

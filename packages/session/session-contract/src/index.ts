@@ -261,6 +261,7 @@ export { handoffsSoFar } from './handoff-count.ts'
 export { segmentOf, inSegment, handsOff, NO_SUCH_SEGMENT, segmentRefusal } from './segment.ts'
 export type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts'
 export { isGoesOnInput } from './changeover.ts'
+export { untaken } from './input-leases.ts'
 export { createWorkPort, standsOf } from './work-port.ts'
 export type {
   WorkAt,

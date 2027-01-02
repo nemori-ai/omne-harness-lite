@@ -1,7 +1,7 @@
 import { readEntrySchemaOnly } from '../entry-codec.ts'
 import { segmentAt, segmentBounds } from './segments.ts'
 import { readSharedBlobs } from './shared-blobs.ts'
-import { readHistoryEntryText, sharedBodyDigests } from './shared-messages.ts'
+import { leanEntryText, readHistoryEntryText, sharedBodyDigests } from './shared-messages.ts'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import {
   big,
@@ -60,6 +60,7 @@ type Input = Readonly<{
   upper: string | null
   above?: string
   segment?: number
+  withoutMessages?: boolean
   pageBytes: number
 }>
 
@@ -187,12 +188,15 @@ export default handler('session.history', (raw, port) => {
       bind,
     )
   const rawEntries = taken.map(row => packed(row['entry']))
-  prewarmSharedBlobs(port, scope.tenant, rawEntries)
+  const lean = input.withoutMessages === true
+  if (!lean) prewarmSharedBlobs(port, scope.tenant, rawEntries)
   return {
     kind: 'page',
     upper: String(upperRow?.['revision'] ?? journal['tail']),
     interpreter: sample === undefined ? null : readEntrySchemaOnly(packed(sample['entry'])),
-    entries: rawEntries.map(raw => readHistoryEntryText(port, scope.tenant, raw)),
+    entries: rawEntries.map(raw =>
+      lean ? leanEntryText(raw) : readHistoryEntryText(port, scope.tenant, raw),
+    ),
     times: taken.map(row => row['at'] ?? null) as never,
     scannedThrough: String(lastPosition),
     next: exhausted

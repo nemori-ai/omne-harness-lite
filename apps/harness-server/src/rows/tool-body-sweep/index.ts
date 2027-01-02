@@ -59,6 +59,7 @@ export const toolBodySweepRow = defineRow({
         manifestDigest: manifest.digest,
       },
     }
+    const logger = ctx.logger('tool-body-sweep')
     const holder = toolRuntimeHolder(ctx)
     const directory = ctx.get(tenantDomainsKey) as TenantDomains<unknown>
     const scanner: unknown = ctx.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY)
@@ -77,9 +78,13 @@ export const toolBodySweepRow = defineRow({
       },
       { store: createSqlToolBodyStore({ ...options, permitKey, clock }), permitKey, clock },
       config.ledgerCommitAttempts,
-      { graceMs: config.orphanGraceMs, hostRecords: createLocalCallRecords(store) },
+      {
+        graceMs: config.orphanGraceMs,
+        hostRecords: createLocalCallRecords(store),
+        untold: (call, failure) =>
+          logger.warn('the records of call %s are kept for now: %s', call, failure.kind),
+      },
     )
-    const logger = ctx.logger('tool-body-sweep')
     const schedule = createBodySweep({
       domains: directory,
       scanner,

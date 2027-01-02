@@ -16,6 +16,7 @@ import {
 } from '@omne-harness/permissions'
 import type {
   PermissionItemView,
+  SettingDefinitions,
   SettingsTargetView,
   TenantSettingsPermissions,
 } from '@omne-harness/settings'
@@ -37,10 +38,28 @@ import { GATE_VALUES, STANDING_VALUES } from '../../entry/tool-permission-releas
 import { organizationPermissionSource } from './organization-permission-source.ts'
 import { organizationSettingsSource } from './organization-settings.ts'
 import { mappedDefinition } from './session-permission-settings.ts'
+import { settingsDefinitionRef } from './tool-settings-rebase.ts'
 
 export const TOOL_PERMISSION_APPLIES_AT = '对之后的每一次工具调用生效，已经启动的不受影响'
 
-type Mapped = Readonly<{ entry: PermissionDeclaration; permission: PermissionDefinition }>
+type Mapped = Readonly<{
+  entry: PermissionDeclaration
+  permission: PermissionDefinition
+  settings: SettingDefinitions
+}>
+
+// Between a publication and its adoption the declaration at hand may be of the same version worded otherwise: it is of the version before.
+function interpreting(
+  view: SettingsTargetView,
+  entry: PermissionDeclaration,
+  permission: PermissionDefinition,
+): Mapped | undefined {
+  const settings = mappedDefinition({ declaration: entry.governance.declaration, permission })
+  return settings !== undefined &&
+    settingsDefinitionRef(settings).digest === view.definitionRef.digest
+    ? { entry, permission, settings }
+    : undefined
+}
 
 export type TenantSettingsPermissionOptions = Readonly<{
   scope: Pick<GovernanceScope, 'deploymentId' | 'logicalServiceId'>
@@ -89,7 +108,7 @@ function presented(
 const permits = (value: string): boolean =>
   [...GATE_VALUES, ...STANDING_VALUES].some(each => each.id === value && each.permitsOperation)
 
-/** A permission row no declaration interprets now: worded by the definition the held version declares, with what the
+/** A permission row no declaration interprets now, or whose target is not settled: worded by the definition the held version declares, with what the
  * tenant picked and nothing in force. No layer outside is read for it. */
 function undeclaredView(view: SettingsTargetView, itemId: string): PermissionItemView | undefined {
   const item = view.definition.items.find(found => found.id === itemId)
@@ -151,7 +170,7 @@ export function createTenantSettingsPermissions(
         permission.settings.definitionId === view.definitionRef.definitionId &&
         permission.settings.version === view.definitionRef.version,
     )
-    return permissions.length === 1 ? { entry, permission: permissions[0]! } : undefined
+    return permissions.length === 1 ? interpreting(view, entry, permissions[0]!) : undefined
   }
 
   function scopeOf(tenant: TenantId, view: SettingsTargetView): PermissionScope | undefined {
@@ -207,12 +226,7 @@ export function createTenantSettingsPermissions(
     found: Mapped,
   ): Promise<PermissionEvaluation | undefined> {
     const scope = scopeOf(tenant, view)
-    const settings = mappedDefinition({
-      declaration: found.entry.governance.declaration,
-      permission: found.permission,
-    })
-    if (scope === undefined || settings === undefined || scope.organizationId === null)
-      return undefined
+    if (scope === undefined || scope.organizationId === null) return undefined
     let organization: PermissionSource
     try {
       organization = organizationPermissionSource(
@@ -220,7 +234,7 @@ export function createTenantSettingsPermissions(
           options.storage,
           organizationSettingsSource({
             organizationId: scope.organizationId,
-            definition: settings,
+            definition: found.settings,
           }),
         ),
         found.permission,
@@ -253,7 +267,7 @@ export function createTenantSettingsPermissions(
   function layerOf(
     evaluation: PermissionEvaluation,
     value: string,
-    selection: 'pick' | 'nearest',
+    selection: 'pick' | 'nearest' | 'let-through',
   ): 'default' | 'organization' | 'tenant' {
     const rules = {
       default: found(evaluation)?.defaultRule,
@@ -306,6 +320,8 @@ export function createTenantSettingsPermissions(
         editable: prohibitedAbove ? { kind: 'no', reason: 'prohibited-above' } : { kind: 'yes' },
       }
     },
+
+    unsettled: ({ view, itemId }) => undeclaredView(view, itemId),
 
     compose({ view, itemId, pick, target }) {
       const found = mapped(view, itemId)

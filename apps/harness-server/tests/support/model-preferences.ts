@@ -94,6 +94,7 @@ export const everyModelSwitchedOnRow = defineRow({
               !('asset' in query) ||
               view.owner.name === (query.asset as { name: string } | undefined)?.name,
           ) as never
+        readonly rows = this.items
         readonly revision = () => '0'
         readonly declared = async () => 'unknown' as const
         readonly valuesOf = async () => ({})

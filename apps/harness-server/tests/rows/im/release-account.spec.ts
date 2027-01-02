@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { KEYS } from '../../../../../packages/im/im-slack/tests/stand-in/slack.ts'
 import { onReleaseTree, toolCallsThenText } from '../../support/release-tree.ts'
+import { pollUntil } from '../../support/poll.ts'
 import { PERSON, person, reaches, startSlack } from './journey.ts'
 
 const everyFile = (directory: string): readonly string[] =>
@@ -40,8 +41,13 @@ describe('linking the company IM', () => {
             await me.fills('person', PERSON, false)
             await me.fills('appToken', KEYS.appToken, true)
             await me.fills('botToken', 'xoxb-of-somebody-else', true)
-            const wrong = await me.stands('fault')
-            expect(wrong?.faults).toContainEqual({ kind: 'key-refused', what: 'botToken' })
+            // Until it is tried with both keys, it still stands as it did without them.
+            await pollUntil(
+              'the wrong key to be named',
+              async () => (await me.accounts()).accounts[0]?.faults ?? [],
+              faults =>
+                faults.some(each => each.kind === 'key-refused' && each.what === 'botToken'),
+            )
 
             await me.fills('botToken', KEYS.botToken, true)
             const linked = await me.stands('linked')

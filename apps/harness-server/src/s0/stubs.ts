@@ -1,10 +1,11 @@
-import type { LifecyclePhase, RowId, RowManifest } from '../types.ts'
+import type { LifecyclePhase, RowAsks, RowId, RowManifest } from '../types.ts'
 
 type Entry = {
   provides?: readonly string[]
   injects?: readonly string[]
   phase?: LifecyclePhase
   group?: string
+  asks?: RowAsks
 }
 
 const priv = (keys: readonly string[] = []): readonly string[] => keys.map(key => `s0.${key}`)
@@ -170,7 +171,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     phase: 'composition',
   },
   'drb-session': {
-    provides: [],
+    provides: ['harnessTenantCalls'],
     injects: ['drbPrincipal', 'storageSync'],
     phase: 'composition',
   },
@@ -572,6 +573,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'tenantIndependentSettings',
     ],
     phase: 'business',
+    asks: { services: ['agentExtensions', 'agentDecisionCards'], points: [] },
   },
   'agent-instances': {
     provides: ['agentInstances'],
@@ -840,6 +842,7 @@ export const rowManifests: ReadonlyMap<RowId, RowManifest> = new Map(
       injects: priv(entry.injects),
       phase: entry.phase ?? null,
       sameProviderGroup: entry.group ?? null,
+      ...(entry.asks === undefined ? {} : { asks: entry.asks }),
     },
   ]),
 )

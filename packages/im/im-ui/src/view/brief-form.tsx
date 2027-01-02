@@ -20,8 +20,10 @@ import {
 import { useState, type JSX } from 'react'
 import type { BriefWritten, ImDriver, NotWritten } from '../model/im-driver.ts'
 import type { WorkspaceChoice } from '../model/lent.ts'
+import type { LookWritten } from '../model/looks.ts'
 import { notWrittenText, placeOf } from '../model/words.ts'
 import { imBriefForm } from '../parts.ts'
+import { LooksField, type Services } from './look-form.tsx'
 
 /** The workspaces to pick from, as they were read last. */
 export type PickedFrom = Readonly<{
@@ -37,6 +39,7 @@ export type BriefFormProps = Readonly<{
   account: string
   most: number
   workspaces: PickedFrom
+  services: Services
   onDone: () => void
 }>
 
@@ -123,6 +126,7 @@ export function BriefForm({
   account,
   most,
   workspaces,
+  services,
   onDone,
 }: BriefFormProps): JSX.Element {
   const [whom, setWhom] = useState<Whom | null>(brief)
@@ -130,6 +134,9 @@ export function BriefForm({
   const [read] = useState(brief)
   const held = read === null ? NOTHING : placeKey(read)
   const [shows, setShows] = useState(held)
+  const [looks, setLooks] = useState<readonly LookWritten[]>(
+    () => brief?.looks?.map(({ target: _target, ...look }) => look) ?? [],
+  )
   const [isSending, setSending] = useState(false)
   const [refused, setRefused] = useState<NotWritten | null>(null)
   // What is typed here goes over the one that was read, and over a newer one only once that was shown.
@@ -149,7 +156,7 @@ export function BriefForm({
           ? { workspace: read.workspace, instance: read.instance }
           : { workspace: shown?.workspace ?? null, instance: shown?.instance ?? null }
     const { kind, name, whom: id } = whom
-    const written: BriefWritten = { account, kind, name, whom: id, says, ...place, version }
+    const written: BriefWritten = { account, kind, name, whom: id, says, ...place, looks, version }
     const why = await driver.writeBrief(written)
     setSending(false)
     if (why === null) return onDone()
@@ -212,6 +219,7 @@ export function BriefForm({
           </SelectContent>
         </Select>
       </Field>
+      <LooksField looks={looks} services={services} onChange={setLooks} />
       {isBehind ? (
         <InlineNotice tone="caution">
           {`这一份在别处改过了，那边写的是：「${brief.says}」。要用你这里写的换掉它，点「知道了，照我的」，再保存。`}

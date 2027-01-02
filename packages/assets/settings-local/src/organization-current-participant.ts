@@ -62,7 +62,9 @@ function projectedRevision(
   projection: ReturnType<typeof projectStandaloneSettingsRecord>,
 ) {
   const value = readProjectedSettingsState(port, scope, projection)
-  return 'kind' in value ? value : { revision: value.view.state.revision, presence: value.presence }
+  return 'kind' in value
+    ? ({ kind: value.kind, reason: value.reason } as const)
+    : { revision: value.view.state.revision, presence: value.presence }
 }
 function historicalRevision(port: ReadPort, request: Request) {
   const record = readStateRecord(

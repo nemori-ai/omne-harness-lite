@@ -18,7 +18,7 @@ import {
 import { CallConflict } from './call-state.ts'
 import type { Adoption, DurableEvidence, InputId } from './identity.ts'
 import type { RecoveryTask, RunExecution, RunTerminal, WorkSnapshot } from './values.ts'
-import { pendingAfterTerminal } from './input-leases.ts'
+import { pendingAfterTerminal, untaken } from './input-leases.ts'
 import {
   SESSION_INTERPRETER,
   readsSessionInterpreter,
@@ -26,7 +26,12 @@ import {
   type SessionEntry,
 } from './entries.ts'
 import type { CommittedBatch, ReduceResult } from './judgments.ts'
-import { advanceEntriesProgress, applyExtended, applyOpened } from './reduce-extended.ts'
+import {
+  advanceEntriesProgress,
+  applyExtended,
+  applyOpened,
+  trackBracket,
+} from './reduce-extended.ts'
 import { pruneInputLists } from './background-outcome.ts'
 import { foldsInto } from './live-fold.ts'
 import { hasUnansweredCalls, trackCalls } from './run-closure.ts'
@@ -82,20 +87,17 @@ function settleLeases(
   draft: Draft,
   outcome: RunTerminal['outcome'],
   { initial, carried }: Readonly<Record<'initial' | 'carried', readonly InputId[]>>,
-): string | null {
-  const returned = draft.unanswered ?? []
+): void {
+  const waits = untaken(draft)
+  const back = pendingAfterTerminal(draft, initial, outcome)
   delete draft.unanswered
-  if (outcome === 'cancelled') draft.pending = pendingAfterTerminal(draft, initial, outcome)
-  if (outcome !== 'failed') return null
-  if (draft.attendance === 'unattended') {
-    draft.pending = without(draft.pending, without(carried, draft.ridingInputs ?? []))
-    return null
+  draft.taken = []
+  if (outcome === 'failed' && draft.attendance === 'unattended') {
+    draft.pending = without(waits, without(carried, draft.ridingInputs ?? []))
+    return
   }
-  if (returned.some(input => draft.pending.includes(input)))
-    return 'a returned input is already pending'
-  draft.pending = pendingAfterTerminal({ ...draft, unanswered: returned }, initial, outcome)
-  draft.awaitingPerson = true
-  return null
+  draft.pending = back
+  if (outcome === 'failed') draft.awaitingPerson = true
 }
 
 function applyInitializationItem(
@@ -153,8 +155,9 @@ function applyMessage(
     trackSpokenTitle(draft, entry.message)
     trackShownFiles(draft, entry.mentions ?? [])
   }
-  if (entry.kind === 'message.assistant' && draft.run.kind === 'active') delete draft.unanswered
-  trackDeliveredTail(draft, entry)
+  trackBracket(draft, entry)
+  if (entry.kind === 'message.delivered' && draft.liveFrames !== undefined)
+    draft.liveFrames = draft.liveFrames.filter(item => item.input !== entry.input)
   return entry.participation === null ? null : applyParticipation(draft, entry.participation)
 }
 
@@ -169,16 +172,6 @@ function trackSpokenTitle(draft: Draft, message: Message): void {
   if (draft.spokenTitle !== undefined) return
   const title = spokenTitle(message)
   if (title !== null) draft.spokenTitle = title
-}
-
-// The inputs delivered since the last reply of the model: a reply ends the tail.
-function trackDeliveredTail(draft: Draft, entry: SessionEntry): void {
-  if (entry.kind === 'message.assistant') delete draft.deliveredTail
-  if (entry.kind === 'message.delivered') {
-    draft.deliveredTail = [...(draft.deliveredTail ?? []), entry.input]
-    if (draft.liveFrames !== undefined)
-      draft.liveFrames = draft.liveFrames.filter(item => item.input !== entry.input)
-  }
 }
 
 type RoutedInput = Exclude<Extract<SessionEntry, { kind: 'intake.routed' }>, { task: unknown }>
@@ -222,7 +215,7 @@ function applyHandedOver(
   if (entry.result.kind === 'accepted') {
     if (!draft.handed.includes(entry.input)) draft.handed = [...draft.handed, entry.input]
   } else {
-    draft.pending = without(draft.pending, [entry.input])
+    trackBracket(draft, entry)
     draft.handed = without(draft.handed, [entry.input])
   }
   return null
@@ -265,6 +258,7 @@ function applyRunStarted(
   draft.idle = null
   delete draft.awaitingPerson
   delete draft.unanswered
+  trackBracket(draft, entry)
   return null
 }
 
@@ -345,14 +339,13 @@ function applyRunTerminal(
   // No action of an ended Run starts any more: none holds a once authorization.
   draft.authorizations = retireOnce(draft.authorizations)
   draft.handed = []
-  draft.taken = []
   draft.waiting = []
   draft.callWaits = []
   const { outcome } = entry.terminal
-  const diagnostic = settleLeases(draft, outcome, { initial, carried })
+  settleLeases(draft, outcome, { initial, carried })
   if (outcome !== 'handed-off' && draft.goingOn && !draft.pending.includes(draft.goingOn.input))
     delete draft.goingOn
-  return diagnostic
+  return null
 }
 
 function apply(

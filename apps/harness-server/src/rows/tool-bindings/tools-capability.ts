@@ -2,13 +2,14 @@ import { TOOL_READ_ARGUMENTS } from '../../entry/tool-read-budget.ts'
 import { releaseCatalogViewOf } from './catalog-view.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { fail, succeed } from '@omne-harness/operation-result'
-import { createToolResultReader, type ToolsReadRuntime } from '@omne-harness/tool'
+import { createToolResultReader, shownResultBytes, type ToolsReadRuntime } from '@omne-harness/tool'
 import type { ToolCatalog } from '@omne-harness/tool-contract'
 import { defaultResultPolicy, judgeCommittedToolResult } from '@omne-harness/tool-contract/provider'
 import { toolCatalogKey, toolRuntimeKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { createLocalToolForwarding } from '@omne-harness/tool-host-local'
 import { z } from 'zod'
 import {
+  PROGRAM_PARENTS,
   createForwardTargetRequests,
   isReleaseToolsRequest,
   releaseToolConsumer,
@@ -19,6 +20,8 @@ import { wasAdmittedTarget } from '../authorization/admitted-targets.ts'
 import { currentHeldTool, heldReadable } from '../tool-host/held-current.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { toolPlacesOf } from '../tool-runtime/tool-places.ts'
+import { toolSettingReadsOf } from '../tool-host/setting-reads.ts'
+import { modelsCoursesOf } from '../model-tools/course.ts'
 
 const positive = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 export const toolsCapabilityConfig = z.strictObject({
@@ -81,8 +84,7 @@ export function createReleaseToolsCapability(ctx: Context, config: ToolsCapabili
         // The Cordis key erases the provider's content generic. Check its real page before narrowing.
         const checked = judgeCommittedToolResult(defaultResultPolicy, answer.ok.value)
         if ('failure' in checked) return unavailable()
-        if (Buffer.byteLength(JSON.stringify(checked.ok)) > config.resultPageBytes)
-          return unavailable()
+        if (shownResultBytes(checked.ok) > config.resultPageBytes) return unavailable()
         return succeed({ ...answer.ok, value: checked.ok })
       },
     },
@@ -108,7 +110,10 @@ export function createReleaseToolsCapability(ctx: Context, config: ToolsCapabili
       admitted: (consumer, target, match) => wasAdmittedTarget(ctx, consumer, target, match),
       sourced: () => sourcedEntriesOf(ctx),
       places: toolPlacesOf(ctx),
+      ...toolSettingReadsOf(ctx),
+      courseOf: modelsCoursesOf(ctx),
     }),
+    isProgram: intent => PROGRAM_PARENTS.some(name => name === intent.name),
     reader: () => reader,
     attemptMs: config.attemptMs,
   })

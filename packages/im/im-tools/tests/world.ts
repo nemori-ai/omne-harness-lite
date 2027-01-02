@@ -83,6 +83,16 @@ export function world() {
     mine: { kind: 'done', value: [] },
     finish: { kind: 'done', value: exchangeOf({ state: 'over' }) },
     preview: { kind: 'done', value: PREVIEW },
+    look: { kind: 'done', value: { name: '看忙闲', text: '{"busy":[]}' } },
+    previewLook: {
+      kind: 'done',
+      value: {
+        key: 'slack/group/C1/look/abc',
+        name: '看忙闲',
+        to: '#华东',
+        args: { calendar: 'mine', day: '2027-01-05' },
+      },
+    },
   }
   const im = new Proxy({} as ImExchanges, {
     get:

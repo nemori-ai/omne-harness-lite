@@ -7,7 +7,6 @@ it('exports the service definition under its key, and how the platforms of a ten
   expect(Object.keys(cordis).toSorted()).toEqual([
     'ImExchangesService',
     'imExchangesKey',
-    'imPointsPlugin',
     'providersFor',
   ])
 })

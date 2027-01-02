@@ -129,6 +129,7 @@ const causes = [
   { kind: 'model-refused', failure: unknownValue },
   { kind: 'no-reply', cause: null, upstreamStatus: '503' },
   { kind: 'request-rejected' },
+  { kind: 'request-rejected', field: '/messages/1/blocks/0', reason: 'orphan-tool-call' },
   { kind: 'cannot-fit', reason: 'after-compaction' },
   { kind: 'cannot-fit', reason: unknownValue },
   { kind: 'compaction-invalid' },
