@@ -10,6 +10,7 @@ import { INDEPENDENT_SETTINGS_CONFIGURATION } from './independent-settings.ts'
 import {
   createRebaseBackend,
   rebaseThrough,
+  withMaintenance,
   type ReleaseSettingsRebaseDecision,
 } from './settings-rebase.ts'
 import type { governanceStorageCombinations } from './storage-combinations.ts'
@@ -56,14 +57,7 @@ export function createIndependentSettingsPreparation(options: {
   const maintenance = createRebaseBackend(backend)
   return {
     service: prepared.service,
-    control: {
-      destination: prepared.control.destination,
-      changes: prepared.control.changes,
-      async close() {
-        await prepared.control.close()
-        await maintenance.control.close()
-      },
-    },
+    control: withMaintenance(prepared.control, maintenance.control),
     rebase: (
       target: SettingsTarget,
       view: Parameters<typeof rebaseThrough>[3],

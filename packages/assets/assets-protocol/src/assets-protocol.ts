@@ -276,6 +276,13 @@ const head = {
   },
 } as const
 
+/** What was set of it does not stand under the declaration of now: why, and what there is to do. Nothing of the item is in force. */
+const unsettled = {
+  rule: object({ reason: { rule: anyText }, now: { rule: anyText } }),
+  optional: true,
+  since: 21,
+} as const
+
 const settingView = {
   kind: 'one-of',
   rules: [
@@ -310,6 +317,7 @@ const settingView = {
         optional: true,
         since: 17,
       },
+      unsettled,
     }),
     object({
       ...head,
@@ -350,6 +358,7 @@ const settingView = {
         },
       },
       undeclared: { rule: boolean, optional: true, since: 20 },
+      unsettled,
       bound: { rule: nullable({ kind: 'array', item: text }) },
       editable: { rule: editable },
     }),

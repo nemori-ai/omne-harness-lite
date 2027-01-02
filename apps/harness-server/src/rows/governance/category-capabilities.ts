@@ -38,7 +38,6 @@ import {
   type ToolInstallationResult,
 } from './tool-installation.ts'
 import { installOrganizationSource } from './tool-installation-source.ts'
-import type { GovernedToolSettings } from './tool-settings-rebase.ts'
 import { unendedAgain } from './unended-again.ts'
 
 export const MAX_SCOPE_LEASES = 128
@@ -56,8 +55,6 @@ export type CategoryCapabilitiesOptions = Readonly<{
   organizationId: string
   organizationTargets: ReturnType<typeof createStandaloneSettingsOwner>
   declare(declaration: PermissionDeclaration): () => void
-  /** Brings the stored values of one adopted, declared capability onto its current settings definition. */
-  settle(settings: GovernedToolSettings): Promise<void>
   heldAt?(named: Readonly<{ category: string; name: string }>): Promise<AssetTarget | undefined>
   warn(message: string): void
 }>
@@ -142,6 +139,7 @@ async function sourced(
     organizationId: options.organizationId,
     definition,
     ownerRef: capability.template.ownerId,
+    versionOfMeaning: true,
     epoch,
   })
   return source.kind === 'ready'
@@ -254,28 +252,6 @@ function definitionsOf(
   }
 }
 
-// A definition whose content changed leaves the stored values behind until its owner rebases them.
-async function settleAdopted(
-  options: CategoryCapabilitiesOptions,
-  unsettled: Set<string>,
-  adopted: ReadonlySet<string>,
-  leased: ReadonlyMap<string, Leased>,
-) {
-  for (const key of unsettled) {
-    const capability = adopted.has(key) ? leased.get(key)?.capability : undefined
-    if (capability === undefined) continue
-    unsettled.delete(key)
-    if (capability.target.kind !== 'asset') continue
-    const { assetRef, category, name } = capability.publication.reference
-    const settings = { name: `${category}:${name}`, assetRef, target: capability.target }
-    await options.settle(settings).catch(() => {
-      options.warn(
-        `the stored settings of ${settings.name} could not be brought onto its current definition`,
-      )
-    })
-  }
-}
-
 const UNREADABLE = 'the held capabilities of gated categories could not be read'
 const refusalsBegun = (
   before: readonly RefusedCapability[],
@@ -366,7 +342,7 @@ const ownersOf = (
 
 async function releaseLease(
   options: CategoryCapabilitiesOptions,
-  counts: Readonly<{ released: Map<string, number>; unsettled: Set<string> }>,
+  released: Map<string, number>,
   { service }: Opened,
   lease: Leased,
 ): Promise<boolean> {
@@ -377,8 +353,7 @@ async function releaseLease(
   })
   if (result.kind !== 'released' && result.kind !== 'already-released') return false
   const key = keyOf(lease.capability)
-  counts.released.set(key, (counts.released.get(key) ?? 0) + 1)
-  counts.unsettled.delete(key)
+  released.set(key, (released.get(key) ?? 0) + 1)
   return true
 }
 
@@ -388,7 +363,6 @@ async function releaseUnwanted(
     leased: Map<string, Leased>
     adopted: Set<string>
     released: Map<string, number>
-    unsettled: Set<string>
   }>,
   current: Opened,
   wanted: Readonly<{ within: readonly GovernedCategoryCapability[]; keys: ReadonlySet<string> }>,
@@ -399,7 +373,7 @@ async function releaseUnwanted(
     if (held.adopted.has(key) && wanted.within.some(each => sameHolding(each, lease.capability)))
       bridging.push(lease.capability)
     held.adopted.delete(key)
-    if (await releaseLease(options, held, current, lease)) held.leased.delete(key)
+    if (await releaseLease(options, held.released, current, lease)) held.leased.delete(key)
   }
   return bridging
 }
@@ -494,7 +468,6 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
   let desired: readonly GovernedCategoryCapability[] = []
   const leased = new Map<string, Leased>()
   const adopted = new Set<string>()
-  const unsettled = new Set<string>()
   const released = new Map<string, number>()
   let refused: readonly RefusedCapability[] = []
   let judged: ReadonlySet<string> | undefined
@@ -525,7 +498,6 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
 
   const registering = registrations(options, released, (capability, contribution) => {
     leased.set(keyOf(capability), { capability, contribution })
-    unsettled.add(keyOf(capability))
   })
 
   function declare(capabilities: readonly GovernedCategoryCapability[]) {
@@ -569,7 +541,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     desired = within
     const keys = new Set(within.map(keyOf))
     const retried = await registering.again(current)
-    const state = { leased, adopted, released, unsettled }
+    const state = { leased, adopted, released }
     publish(await releaseUnwanted(options, state, current, { within, keys }))
     const skip = (key: string) => leased.has(key) || retried.asked.has(key)
     const fresh = await registering.register(current, within, skip)
@@ -582,7 +554,6 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     if (result.kind === 'installed')
       for (const key of leased.keys()) if (keys.has(key)) adopted.add(key)
     publish()
-    if (result.kind === 'installed') await settleAdopted(options, unsettled, adopted, leased)
     return result
   }
 

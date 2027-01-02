@@ -17,6 +17,8 @@ type Installation = Readonly<{
   organizationId: string
   definition: SettingDefinitions
   ownerRef: string
+  /** The version is made out of what the settings mean, not of their words, nor of which actions a gate covers. */
+  versionOfMeaning?: true
   /** The opening of the governance that asks: a request is never the one a release with another store made. */
   epoch: string
 }>
@@ -61,7 +63,11 @@ export async function installOrganizationSource(
   input: Installation,
 ): Promise<ToolSourceInstallation> {
   const source = organizationSettingsSource(input)
-  const item = toolOrganizationSourceItem(input)
+  const { versionOfMeaning } = input
+  const item = {
+    ...toolOrganizationSourceItem(input),
+    ...(versionOfMeaning === undefined ? {} : { versionOfMeaning }),
+  }
   const current = await input.owner.readTarget(source.target)
   if (current.kind === 'rejected') return { kind: 'unavailable' }
   const state =

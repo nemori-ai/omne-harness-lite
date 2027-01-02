@@ -324,6 +324,7 @@ export type TenantSettingsAccess = Readonly<{
   /** Reads and never commits; `unknown` when the stored values cannot be told, or are of another declaration. */
   layersOf(target: SettingsTarget): Promise<SetLayers>
   writer: TenantSettingsWriter
+  settle(target: SettingsTarget): Promise<void>
   /** One signal after each committed change of a tenant setting. */
   changes: ChangeSignal<SettingsTarget>
   secretWritten(): Promise<void>

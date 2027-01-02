@@ -22,6 +22,7 @@ import {
 import {
   createRebaseBackend,
   rebaseThrough,
+  withMaintenance,
   type Backend,
   type ReleaseSettingsRebaseDecision,
   type ReleaseSettingsRebaseResult,
@@ -171,14 +172,7 @@ export function createHeldSettingsPreparation(options: {
   const maintenance = createRebaseBackend(backend)
   return {
     service: prepared.service,
-    control: {
-      destination: prepared.control.destination,
-      changes: prepared.control.changes,
-      async close() {
-        await prepared.control.close()
-        await maintenance.control.close()
-      },
-    },
+    control: withMaintenance(prepared.control, maintenance.control),
     async rebase(
       target: SettingsTarget,
       decide: ReleaseSettingsRebaseDecision,

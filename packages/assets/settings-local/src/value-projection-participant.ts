@@ -1,9 +1,6 @@
-import type { SettingsFailure } from '@omne-harness/settings'
-import type { StorageScope } from '@omne-harness/sql-contract'
-import type { ParticipantModule, ReadPort } from '@omne-harness/sql-contract/worker'
+import type { ParticipantModule } from '@omne-harness/sql-contract/worker'
 import { SettingsProjectionBindingSchema, type SettingsTargetProjection } from './projection.ts'
-import { readProjectedSettingsState } from './projected-state.ts'
-import { readStateRecord } from './records.ts'
+import { readProjectedSettingsState, type UnsettledState } from './projected-state.ts'
 import { targetViews } from './target-views.ts'
 import { equal, json, withinBudget } from './encoding.ts'
 import {
@@ -13,20 +10,12 @@ import {
 } from './value-projection.ts'
 
 function unavailableView(
-  port: ReadPort,
-  scope: StorageScope,
   view: SettingsTargetProjection,
-  reason: SettingsFailure['reason'],
+  { reason, stored }: UnsettledState,
 ): SettingsValueProjection['views'][number] {
-  if (reason !== 'definition_changed') return { presence: 'unavailable', view, reason }
-  const record = readStateRecord(port, scope, view.target)
-  if (record === null) throw new Error('A changed Settings definition has no stored state')
-  return {
-    presence: 'unavailable',
-    view,
-    reason,
-    stored: { definitionRef: record.definitionRef, state: record.state },
-  }
+  return reason === 'definition_changed'
+    ? { presence: 'unavailable', view, reason, stored }
+    : { presence: 'unavailable', view, reason }
 }
 
 export default {
@@ -42,8 +31,7 @@ export default {
     const views: SettingsValueProjection['views'] = []
     for (const projection of projections) {
       const value = readProjectedSettingsState(port, binding.domain.scope, projection)
-      if ('kind' in value)
-        views.push(unavailableView(port, binding.domain.scope, projection, value.reason))
+      if ('kind' in value) views.push(unavailableView(projection, value))
       else
         views.push({ presence: value.presence, view: { ...projection, state: value.view.state } })
     }

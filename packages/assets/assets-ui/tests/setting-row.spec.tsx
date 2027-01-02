@@ -94,6 +94,44 @@ it('撤掉的一项写着为什么与现在怎样，设不了，清得掉', asyn
   expect((await fake.next('clear-setting')).body).toMatchObject({ item: 'unlimited' })
 })
 
+it('没接上的一项写着为什么与怎么办，不画控件也不说被锁；设过的清得掉，没设过的没有清除', async () => {
+  const unsettled = { reason: '按以前那一版设过的值还没有接上。', now: '一直这样就清除这一项。' }
+  const out = {
+    unsettled,
+    effective: { value: { kind: 'unset' }, source: null },
+    editable: { kind: 'no', reason: 'not-a-source' },
+  }
+  const fake = await opened([
+    ordinary('limit', '上限', 'string', { ...out, own: { kind: 'set', value: text('9') } }),
+    ordinary('region', '区域', 'string', out),
+    permission({
+      own: 'deny',
+      effective: { kind: 'empty-bound' },
+      undeclared: true,
+      unsettled,
+      editable: { kind: 'no', reason: 'not-a-source' },
+    }),
+  ])
+  for (const title of ['上限', '区域', '调用权限']) {
+    const shown = within(row(title))
+    expect(shown.getByText(unsettled.reason)).toBeTruthy()
+    expect(shown.getByText(unsettled.now)).toBeTruthy()
+    expect(shown.queryByRole('textbox')).toBeNull()
+    expect(segments(title)).toEqual([])
+    expect(shown.queryByText(/这一层不能配这一项|档位是空的/)).toBeNull()
+  }
+  expect(within(row('区域')).queryByRole('button', { name: '更多' })).toBeNull()
+  fireEvent.keyDown(within(row('上限')).getByRole('button', { name: '更多' }), { key: 'Enter' })
+  await settle()
+  fireEvent.click(screen.getByRole('menuitem', { name: '清除' }))
+  await settle()
+  fireEvent.click(within(row('上限')).getByRole('button', { name: '清除' }))
+  expect((await fake.next('clear-setting')).body).toMatchObject({
+    item: 'limit',
+    expectedRevision: '3',
+  })
+})
+
 const permission = (overrides: Parameters<typeof permissionView>[0] = {}) =>
   permissionView({ owner: OWNER, ...overrides })
 const text = (value: string) => ({ kind: 'string', value }) as const

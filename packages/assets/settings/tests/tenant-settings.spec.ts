@@ -16,6 +16,7 @@ import {
   type SettingsState,
   type SettingsTarget,
   type SettingsTargetView,
+  type SettingsUnsettledReason,
   type SettingView,
   type TenantSettingsPermissions,
   type TenantSettingsWriteResult,
@@ -163,6 +164,7 @@ function definitionOf(withNote = false): SettingDefinitions {
   if (defined.kind !== 'defined') throw new Error(JSON.stringify(defined))
   return defined.definition
 }
+type Assigned = SettingsState['sources'][number]['values']
 const PERMITS: Readonly<Record<string, boolean>> = { deny: false, ask: true, auto: true }
 
 type Value = Readonly<{ pick: string | null; allowedSet: readonly string[] | null }>
@@ -258,6 +260,9 @@ function world(
       | undefined,
     copies: 0,
     between: null as (() => void) | null,
+    unsettled: null as SettingsUnsettledReason | null,
+    /** What settling the Shell target does: it may drop values, and it may not come to its end. */
+    settles: (() => true) as () => boolean,
   }
   const roots = new Map<string, { digest: string; result: TenantSettingsWriteResult }>()
   const writes: SettingsChange[] = []
@@ -297,7 +302,34 @@ function world(
       ),
     }
   }
+  function edit(change: (values: Assigned) => Assigned) {
+    state = {
+      ...state,
+      sources: state.sources.map(source =>
+        source.id === 'tenant' ? { ...source, values: change(source.values) } : source,
+      ),
+    }
+  }
   const held = (): SettingsTargetView[] => captured().map(withAsset)
+  const withGivenUp = (stored: SettingsState): SettingsState => ({
+    ...stored,
+    sources: stored.sources.map(source => ({
+      ...source,
+      values:
+        source.id === 'tenant'
+          ? [
+              ...source.values,
+              { itemId: 'given-up', value: { kind: 'value', value: 1 }, locked: false },
+            ]
+          : source.values,
+    })),
+  })
+  const handedOut = (each: SettingsTargetView): SettingsBasis['views'][number] => {
+    const { state: stored, ...rest } = each
+    return flags.unsettled === null || !sameTarget(each.target, target)
+      ? each
+      : { ...rest, unsettled: { reason: flags.unsettled, stored: withGivenUp(stored) } }
+  }
   const captured = (): SettingsTargetView[] =>
     flags.catalog === 'not-held'
       ? []
@@ -374,6 +406,18 @@ function world(
         ? { kind: 'clear' }
         : { kind: 'value', value: { pick: null, allowedSet: [...allowedSet] } }
     },
+    unsettled: ({ itemId }) => ({
+      title: 'Call the tools of this plugin',
+      purpose: 'Whether its tools run, ask first or are refused',
+      appliesAt: 'For each later call',
+      choices: [],
+      default: 'ask',
+      own: own(itemId)?.pick ?? null,
+      targets: [],
+      effective: { kind: 'undeclared' },
+      bound: null,
+      editable: { kind: 'no', reason: 'not-a-source' },
+    }),
     async judge({ pick }) {
       calls.push('permissions.judge')
       if (!PERMITS[pick]) return 'within'
@@ -408,7 +452,7 @@ function world(
         return {
           scopeKey: 'tenant-a',
           revision: String(state.revision),
-          views,
+          views: views.map(handedOut),
           completeness: flags.catalog === 'partial' ? 'partial' : 'complete',
           unavailableProviders: [],
         }
@@ -427,6 +471,12 @@ function world(
       },
     },
     permissions,
+    async settle() {
+      calls.push('settle')
+      if (!flags.settles()) return
+      if (flags.unsettled === 'definition_changed') flags.unsettled = null
+      state = { ...state, revision: state.revision + 1 }
+    },
     writer: {
       async write({ command, beforeWrite }) {
         calls.push('writer.write')
@@ -488,6 +538,7 @@ function world(
     flags,
     writes,
     assign,
+    edit,
     own,
     state: () => state,
   }
@@ -1014,6 +1065,9 @@ describe('list and describe', () => {
         heldTarget: async () => undefined,
       },
       permissions: {} as TenantSettingsPermissions,
+      settle: async () => {
+        throw new Error('must not settle')
+      },
       writer: {
         write: async () => {
           throw new Error('must not write')
@@ -1994,5 +2048,138 @@ describe('one set of value operations for both kinds of target (I-14)', () => {
       { kind: 'written', revision: '2' },
     ])
     expect(await outcomes('independent')).toEqual(asset)
+  })
+})
+
+describe('a target whose stored values do not stand under its declaration of now', () => {
+  const list = (w: ReturnType<typeof world>) =>
+    w.face.list({ principal: LOGIN_A, tenant: tenantA, scope: ASSETS, after: null, limit: 100 })
+  const verbose = (operation: string, expectedRevision: string) => ({
+    ...item(undefined, undefined, 'verbose'),
+    operation,
+    expectedRevision,
+  })
+  function unsettled(reason: SettingsUnsettledReason = 'definition_changed') {
+    const w = world()
+    w.flags.copies = 1
+    w.assign('tenant', 'verbose', true)
+    w.assign('tenant', 'invoke', { pick: 'deny', allowedSet: ['deny', 'ask'] })
+    w.flags.unsettled = reason
+    return w
+  }
+  const drop = (w: ReturnType<typeof world>, itemId: string) => () => {
+    w.edit(values => values.filter(value => value.itemId !== itemId))
+    return true
+  }
+
+  it.each(['definition_changed', 'basis_changed', 'incompatible'] as const)(
+    'U1 %s: every row of it says so, with what was set and nothing in force; the other asset is listed as before, and the list is complete',
+    async reason => {
+      const w = unsettled(reason)
+      const listed = await list(w)
+      if (listed.kind !== 'listed') throw new Error(JSON.stringify(listed))
+      expect(listed.completeness).toBe('complete')
+      const kinds = (name: string) =>
+        listed.items.flatMap(row =>
+          row.owner.kind === 'asset' && row.owner.name === name ? [[row.item, row.kind]] : [],
+        )
+      expect(kinds('Shell')).toEqual([
+        ['apiKey', 'secret'],
+        ['invoke', 'unsettled'],
+        ['verbose', 'unsettled'],
+      ])
+      expect(kinds('tool.Shell.copy0')).toEqual([
+        ['apiKey', 'secret'],
+        ['invoke', 'permission'],
+        ['verbose', 'ordinary'],
+      ])
+      const said = {
+        kind: 'unsettled',
+        revision: '2',
+        // By the names people know them by; of one that is declared no more, its id is all there is.
+        reason: expect.stringContaining(`（${presentation.title}、given-up）`),
+        now: expect.any(String),
+      }
+      const none = { kind: 'no', reason: 'not-a-source' }
+      expect(await w.face.describe(item(undefined, undefined, 'verbose'))).toMatchObject({
+        item: {
+          ...said,
+          shown: {
+            kind: 'ordinary',
+            own: { kind: 'set', value: true },
+            effective: { value: { kind: 'unset' }, source: null },
+            editable: none,
+          },
+        },
+      })
+      expect(await w.face.describe(item())).toMatchObject({
+        item: {
+          ...said,
+          shown: {
+            kind: 'permission',
+            own: 'deny',
+            effective: { kind: 'undeclared' },
+            editable: none,
+          },
+        },
+      })
+      expect(w.calls).not.toContain('settle')
+    },
+  )
+
+  it('U2 nothing is set under it: conflict, and neither the writer nor a settling is asked', async () => {
+    const w = unsettled()
+    expect(await w.face.set(pick('auto', 'loosen', '2'))).toEqual({ kind: 'conflict' })
+    expect(
+      await w.face.set({ ...verbose('v', '2'), value: { kind: 'ordinary', value: false } }),
+    ).toEqual({ kind: 'conflict' })
+    expect(w.calls).not.toContain('settle')
+    expect(w.calls).not.toContain('writer.write')
+  })
+
+  it('U3 a clear settles the target first, then takes back that item alone', async () => {
+    const w = unsettled()
+    expect(await w.face.clear(verbose('clear', '2'))).toEqual({ kind: 'written', revision: '4' })
+    expect(w.own('verbose')).toBeNull()
+    expect(w.own('invoke')).toEqual({ pick: 'deny', allowedSet: ['deny', 'ask'] })
+  })
+
+  it('U4 clearing a pick keeps the allowed set of the layer', async () => {
+    const w = unsettled()
+    expect(await w.face.clear({ ...item(), operation: 'clear', expectedRevision: '2' })).toEqual({
+      kind: 'written',
+      revision: '4',
+    })
+    expect(w.own('invoke')).toEqual({ pick: null, allowedSet: ['deny', 'ask'] })
+  })
+
+  it('U5 what the settling gave up is cleared already: written, and nothing else is', async () => {
+    const w = unsettled()
+    w.flags.settles = drop(w, 'verbose')
+    expect(await w.face.clear(verbose('clear', '2'))).toEqual({ kind: 'written', revision: '3' })
+    expect(w.calls).not.toContain('writer.write')
+  })
+
+  it('U6 a clear on a revision that moved on is a conflict before anything is settled', async () => {
+    const w = unsettled()
+    expect(await w.face.clear(verbose('clear', '1'))).toEqual({ kind: 'conflict' })
+    expect(w.calls).not.toContain('settle')
+  })
+
+  it('U7 a settling that does not come to its end, throws, or leaves the target as it was: unavailable, and nothing is cleared', async () => {
+    for (const settles of [
+      () => false,
+      () => {
+        throw new Error('the store is away')
+      },
+    ]) {
+      const w = unsettled()
+      w.flags.settles = settles
+      expect(await w.face.clear(verbose('clear', '2'))).toEqual({ kind: 'unavailable' })
+      expect(w.own('verbose')).toBe(true)
+    }
+    const w = unsettled('incompatible')
+    expect(await w.face.clear(verbose('clear', '2'))).toEqual({ kind: 'unavailable' })
+    expect(w.writes).toEqual([])
   })
 })

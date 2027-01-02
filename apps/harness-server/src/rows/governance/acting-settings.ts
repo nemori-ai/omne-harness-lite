@@ -55,10 +55,10 @@ export function actingAdmit(
 }
 
 type Head = Pick<SettingView, 'owner' | 'item' | 'revision' | 'declaration'>
-/** A setting as a row reads it: an ordinary item whole, a secret or a permission by name only. */
+/** A setting as a row reads it: an ordinary item whole, a secret, a permission or an unsettled one by name only. */
 export type ActingSettingView =
   | Extract<SettingView, { kind: 'ordinary' }>
-  | (Head & Readonly<{ kind: 'secret' | 'permission' }>)
+  | (Head & Readonly<{ kind: 'secret' | 'permission' | 'unsettled' }>)
 
 type Target = Readonly<{ principal: unknown; tenant: TenantId; asset: TenantSettingsAssetRef }>
 type Change = Readonly<{ kind: 'set'; value: unknown }> | Readonly<{ kind: 'clear' }>
