@@ -3,15 +3,13 @@ import type { ExtensionInput, LoopExtensionImplementation } from '@omne-harness/
 type Invoke = LoopExtensionImplementation['invoke']
 type Answer = Awaited<ReturnType<Invoke>>
 
-/** The name the researcher's definition reaches it by. */
 export const WRITE_FIRST = 'research-write-first'
-/** How much looking the user may lose who looks in or stops it now, and how many batches are held before it gives way. Minutes, not calls: some sources take a second and some a minute, and some models ask for ten at once. */
+/** How much looking the user may lose who stops it now. Minutes, not calls: some sources take a second and some a minute. */
 export const UNWRITTEN_MINUTES = 10
-export const HELD_BATCHES = 4
-/** More than the turns one process leads at once; the one used least lately goes. */
-const TURNS = 512
+export const HELD_BATCHES = 2
+const TURNS_KEPT = 512
 
-/** Tools that steer the work and bring nothing in. Every other one reads a source: a page, a service, the user's own files, code, and data. */
+/** These bring nothing in. Every other tool reads a source: a page, a service, the user's own files, code, and data. */
 const STEERING = new Set([
   'Agents',
   'Ask',
@@ -23,16 +21,16 @@ const STEERING = new Set([
 ])
 const SCRIPTS = new Set(['Code', 'Shell'])
 const WRITES = new Set(['write', 'edit', 'patch'])
-const NOTES = /(?:^|\/)(?:\.?[\w-]*notes|raw|scratch|sources|tmp)(?:\.\w+)?(?:\/|$)/u
-/** A program it writes to work something out is not what the user reads. */
-const PROGRAM = /\.(?:[cm]?[jt]s|[jt]sx|py|rb|sh|sql|r|jl|go|rs)$/iu
+const NOTES = /(?:^|\/)(?:\.?(?:[\w-]+-)?notes|raw|scratch|sources|tmp)\/|(?:^|\/)notes\.\w+$/u
 const BY_SCRIPT = /write_text|writeFile|sed -i|,\s*\\*["'][aw]|Files\.(?:edit|patch|write)/u
-const REDIRECTED = />>?\s*\\*["']?([^\s"'\\;|&]+)/gu
+const SCRIPT_TARGETS = [
+  />>?\s*\\*["']?([^\s"'\\;|&]+)/gu,
+  /(?:open|Path)\(\s*\\*["']([^"'\\]+)\\*["']\s*(?:,\s*\\*["'][aw]|\)\.write)/gu,
+  /(?:to_(?:csv|excel|json|markdown)|writeFile(?:Sync)?|save)\(\s*\\*["']([^"'\\]+)/gu,
+]
 
 type Turn = {
-  /** When the first look-up came in that the file does not hold yet. */
   since: number | null
-  /** What it writes for the user: the answer, and what stands beside it. */
   readonly files: Set<string>
   held: number
   batch: string
@@ -51,7 +49,7 @@ function callOf(tool: string, text: string): Call {
   try {
     read = JSON.parse(text) as Arguments
   } catch {
-    // Arguments that are not JSON name no command; the admission refuses the call by itself.
+    // The admission refuses arguments that are not JSON by itself.
   }
   const command = typeof read.command === 'string' ? read.command : ''
   const edits = Array.isArray(read.params?.edits) ? read.params.edits : []
@@ -61,34 +59,32 @@ function callOf(tool: string, text: string): Call {
 
 const nameOf = (path: string): string => path.split('/').at(-1)!
 
-const writes = (script: string, name: string): boolean =>
-  script.includes(name) &&
-  (BY_SCRIPT.test(script) ||
-    [...script.matchAll(REDIRECTED)].some(([, target]) => target!.endsWith(name)))
+const targetsOf = (script: string): readonly string[] =>
+  SCRIPT_TARGETS.flatMap(target => [...script.matchAll(target)].map(([, path]) => path!)).filter(
+    path => /\.\w+$/u.test(path),
+  )
 
-/** Whether this call puts what was found into the user's files; notes stand for them only while there are none. */
+/** Notes stand for the user's files only while there are none. */
 function writesDown(call: Call, files: Set<string>): boolean {
-  if (call.tool === 'Files' && WRITES.has(call.command)) {
-    const texts = call.files.filter(path => !PROGRAM.test(path))
-    const theirs = texts.filter(path => !NOTES.test(path))
-    for (const path of theirs) files.add(path)
-    return theirs.length > 0 || (files.size === 0 && texts.length > 0)
-  }
-  return SCRIPTS.has(call.tool) && [...files].some(path => writes(call.text, nameOf(path)))
+  const byScript = SCRIPTS.has(call.tool)
+  if (!byScript && !(call.tool === 'Files' && WRITES.has(call.command))) return false
+  const written = byScript ? targetsOf(call.text) : call.files
+  const theirs = written.filter(path => !NOTES.test(path))
+  const isNamed = BY_SCRIPT.test(call.text) && [...files].some(at => call.text.includes(nameOf(at)))
+  for (const path of theirs) files.add(path)
+  return theirs.length > 0 || (byScript && isNamed) || (files.size === 0 && written.length > 0)
 }
 
-/** Writing notes or a program brings nothing in, nor does reading the answer again. */
 const looksUp = ({ tool, command, files }: Call, theirs: Set<string>): boolean =>
   !STEERING.has(tool) &&
   !(tool === 'Files' && (WRITES.has(command) || files.some(path => theirs.has(path))))
 
 const due = (minutes: number): string =>
-  `For ${String(minutes)} minutes you have been looking things up, and the answer was not written down since. What you found is not the user's until it is in their file. Bring the file up to date first, from what you already have: the whole answer as you would give it now, within the length you set for its reader, with the marks for what is unchecked or open. It need not be right yet, you will change it. If they want no file, keep it in your notes folder. Then look this up.`
+  `For ${String(minutes)} minutes you have been looking things up, and the answer was not written down since. What you found is not the user's until it is in their file. Bring the file up to date first, from what you already have: the whole answer as you would give it now, in the form they asked for, with the marks for what is unchecked or open. It need not be right yet, you will change it. If they want no file, or none yet, keep it in your notes folder. Then look this up.`
 
 const minutesOf = ({ since }: Turn, now: number): number =>
   since === null ? 0 : Math.floor((now - since) / 60_000)
 
-/** Opens a batch: it is held whole or not at all, and after some held ones in a row it gives way. */
 function open(turn: Turn, now: number, isLed: () => Promise<boolean>): void {
   turn.holding = NO
   if (minutesOf(turn, now) < UNWRITTEN_MINUTES) return
@@ -101,13 +97,11 @@ function open(turn: Turn, now: number, isLed: () => Promise<boolean>): void {
   turn.holding = isLed()
 }
 
-/**
- * Holds back more looking-up until what was found is in the user's file: told to, a model agrees and looks up one thing more.
- * `isLed`: whether the researcher leads the session the call is made for. What it sends out passes here too, and writes no answer.
- */
+/** The user may look in or stop it at any time. `isLed`: what the researcher sends out passes here too, and writes no answer. */
 export function writeFirst(
   isLed: (given: unknown) => Promise<boolean>,
-  clock: () => number = () => Date.now(),
+  clock: () => number = () =>
+    /* wall-clock: operation-timing -- how long a turn looked things up without writing them down */ Date.now(),
 ): Invoke {
   const turns = new Map<string, Turn>()
   const turnOf = (execution: string): Turn => {
@@ -120,7 +114,7 @@ export function writeFirst(
     }
     turns.delete(execution)
     turns.set(execution, turn)
-    if (turns.size > TURNS) turns.delete(turns.keys().next().value!)
+    if (turns.size > TURNS_KEPT) turns.delete(turns.keys().next().value!)
     return turn
   }
   const veto = async (given: ExtensionInput): Promise<string | null> => {
@@ -132,6 +126,7 @@ export function writeFirst(
       Object.assign(turn, { since: null, held: 0, holding: NO })
       return null
     }
+    if (call.tool === 'Ask') turn.since = null
     if (!looksUp(call, turn.files)) return null
     const batch = JSON.stringify(subject.batch)
     if (batch !== turn.batch) {

@@ -18,4 +18,4 @@ Write the claim as something that can be wrong: who, what, how much, when, compa
 
 ## Keep account
 
-A fact goes into the answer's file first: its link beside it, its mark until you opened the source. For the facts that the answer rests on, then add a line to `notes.md`: the address, who made it, its date, the words that carry it. A checker, a later question, and the page that shows sources live from it.
+A fact goes into the answer's file first: its source beside it, its mark until you opened that. For the facts that the answer rests on, then add a line to `notes.md`: the fact, the address, who made it, its date, the words that carry it. A checker, a later question, and the page that shows sources live from it.

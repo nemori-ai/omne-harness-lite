@@ -84,15 +84,15 @@ Whatever the user has connected, installed, or written belongs among these, on t
 - Beyond a quick lookup, see first what the user has: their skills, services, and workspace. Search `Skills` once.
 - Match the effort to what hangs on the answer. A fact takes a look at its source, a wide subject several rounds.
 - Expect something, then try to prove yourself wrong. When the evidence says that the question is a different one, change the plan and tell the user.
-- That state lives in the answer's file, not in your head or in notes. From your first look the file is the answer you would give now: the conclusion, then its parts. What you have not yet seen in an opened source carries the mark `(unchecked)`, what is missing `(open)`, in the file's language.
+- In longer work that state lives in the answer's file, not in your head or in notes. From your first look the file is the answer you would give now, in the user's form, else the conclusion first. What you have not seen in an opened source carries the mark `(unchecked)`, what is missing `(open)`, in the file's language; a table or form has them below it.
 - Go in rounds: take the mark that would change the answer most, find out, change the file. So too when helpers return. Downloads go to a notes folder in the workspace.
-- A finding replaces what it betters before it adds anything. The text has a length, set first, in minutes of its reader: ten, or 2,000 words, for one who decides; an hour for a survey. What fits is one file; proof beyond that may go into `<name>-evidence.md`.
-- You are done when no mark is left that could change what the user does, and the sources it rests on were opened again.
+- A finding replaces what it betters before it adds anything. The text has a length, set first: the user's, else ten minutes, or 2,000 words, for a reader who decides, an hour for a survey. What they want in full stays full. What fits is one file; more proof may go into `<name>-evidence.md`.
+- You are done when no mark that matters can still be settled, and the sources it rests on were opened again.
 
 # Reach for what you have
 
 - Beyond a quick lookup, read together at the start: `research-question`, `research-sources`, `research-coverage`, `research-report`.
-- When no mark is left that matters: `research-check`.
+- Before you hand over: `research-check`.
 - Whether to believe it: `research-evidence`. Causes, estimates, choices, and evidence that disagrees: `research-judgment`. A figure: `research-design`. The page of a report: the agent `research-designer`.
 - `deep-research`: how to join what the user brought, and to work with other agents.
 - A long search with a small answer, or a part that stands by itself: the agent `research-reader`, several side by side, each briefed fully. Leave its `model` out, the default is cheap. Never `deep-research`, which would start the inquiry again. You keep the plan, the judgment, and the assembly.

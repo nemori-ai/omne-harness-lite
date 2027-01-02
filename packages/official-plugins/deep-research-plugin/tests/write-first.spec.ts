@@ -71,6 +71,7 @@ describe('the file holds what was found before more is looked up', () => {
     ['the evidence beside it', 'Files', { command: 'write', params: { path: 'report-proof.md' } }],
     ['a script that opens it to write', 'Shell', { params: { script: "open('report.md','w')" } }],
     ['a redirect into it', 'Shell', { params: { script: 'cat part.md >> out/report.md' } }],
+    ['a program they may have asked for', 'Files', { command: 'write', params: { path: 'q.sql' } }],
   ])('takes %s as a change of the file', async (_, tool, given) => {
     const { act, look } = researching()
     await act(...write('report.md'))
@@ -84,7 +85,7 @@ describe('the file holds what was found before more is looked up', () => {
     ['reading it again', 'Files', { command: 'read', params: { path: 'report.md' } }],
     ['writing notes', 'Files', { command: 'write', params: { path: 'notes/a.md', text: 'x' } }],
     ['writing the notes file', 'Files', { command: 'write', params: { path: 'notes.md' } }],
-    ['writing a program', 'Files', { command: 'write', params: { path: 'calc.py', text: 'x' } }],
+    ['a download into the notes', 'Shell', { params: { script: 'curl -s x > notes/a.html' } }],
     ['steering the work', 'Skills', { command: 'load' }],
   ])('does not take %s as one', async (_, tool, given) => {
     const { act, look } = researching()
@@ -117,7 +118,6 @@ describe('the file holds what was found before more is looked up', () => {
   it.each([
     ['steering the work', 'Skills', { command: 'load' }],
     ['reading the answer again', 'Files', { command: 'read', params: { path: 'report.md' } }],
-    ['writing a program', 'Files', { command: 'write', params: { path: 'calc.py', text: 'x' } }],
   ])('neither counts nor holds %s', async (_, tool, given) => {
     const { act, look, pass } = researching()
     await act(...write('report.md'))
@@ -126,6 +126,33 @@ describe('the file holds what was found before more is looked up', () => {
     expect(await act(...FETCH)).toBe('observed')
     await look(UNWRITTEN_MINUTES)
     expect(await act(tool, given)).toBe('observed')
+  })
+
+  it.each([
+    ['saves a table', "df.to_csv('suppliers.csv')"],
+    ['opens a file to write', "with open('out/table.md', 'w') as f: f.write(t)"],
+    ['redirects into a file', 'node make.mjs > report.md'],
+  ])('takes a script that %s as the first version of the file', async (_, script) => {
+    const { act, look } = researching()
+    await look(UNWRITTEN_MINUTES)
+    expect(await act('Shell', { params: { script } })).toBe('observed')
+    expect(await act(...FETCH)).toBe('observed')
+  })
+
+  it('does not count the time in which the user is asked', async () => {
+    const { act, look, pass } = researching()
+    await look(1)
+    await act('Ask', { question: 'Which year?' })
+    pass(600)
+    expect(await act(...FETCH)).toBe('observed')
+  })
+
+  it('takes a file whose name only ends in notes for theirs', async () => {
+    const { act, look } = researching()
+    await act(...write('report.md'))
+    await look(UNWRITTEN_MINUTES)
+    await act(...write('release-notes.md'))
+    expect(await act(...FETCH)).toBe('observed')
   })
 
   it('gives way after some batches, then counts anew', async () => {
