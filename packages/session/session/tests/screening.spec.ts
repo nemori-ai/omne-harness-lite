@@ -277,13 +277,15 @@ describe('a graph handed in with a creation (C304)', () => {
 })
 
 describe('the source of an input decides whether it is screened', () => {
-  it('a source declared unscreened runs no processor: words pass, a reference stays unmeasured', async () => {
+  it('a source declared unscreened runs no processor: words pass, and a reference, which nothing will ever measure, is refused for good', async () => {
     const seen: Seen[] = []
     const h = await service({ admission: [measuring(seen)], sources: UNSCREENED_SOURCE })
     succeeded(await accept(h, ordinaryInput('words')), 'words')
-    expect(failureOf(await accept(h, pictured('pic')))).toMatchObject({
-      kind: 'unavailable',
-      owner: 'sessionAdmission',
+    const picture = pictured('pic')
+    expect(failureOf(await accept(h, picture))).toMatchObject({
+      kind: 'invalid',
+      field: expect.stringMatching(/\.message\.blocks\[\d+\]$/u) as unknown,
+      reason: expect.stringContaining(picture.source) as unknown,
     })
     expect(seen).toEqual([])
     h.setAdmission(null)
