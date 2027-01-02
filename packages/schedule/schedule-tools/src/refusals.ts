@@ -114,7 +114,9 @@ const REFUSALS: Readonly<Record<ScheduleDomainError['code'], Told>> = {
     again: 'now',
   }),
   stale_cursor: called =>
-    wrong(called, ['after'], 'it is of an older list; leave it out to start again'),
+    Reflect.get(called.params, 'after') === undefined
+      ? { kind: 'busy', why: 'what it reads kept changing while it was read', again: 'now' }
+      : wrong(called, ['after'], 'it is of an older list; leave it out to start again'),
   operation_key_conflict: () =>
     closed('this call already carried another write', 'send it as a call of its own'),
   preparation_conflict: silent,
