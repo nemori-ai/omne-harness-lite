@@ -113,8 +113,9 @@ async function readHeld(
 }
 const MALFORMED = 'malformed'
 /** What is held, or why that is not known: null when the store could not answer now. */
+type HeldNow = readonly GovernedCategoryCapability[]
 type HeldRead =
-  | Readonly<{ held: readonly GovernedCategoryCapability[]; unread?: undefined }>
+  | Readonly<{ held: HeldNow; unread?: undefined }>
   | Readonly<{ unread: string | null }>
 
 /** What the tenant holds now of the gated categories, as the storage participant derives it, page by page; one holding when it is named. Keys do not move, so one held all along is on a page: what comes or goes meanwhile is the next reconciliation's. */
@@ -373,11 +374,18 @@ function lastJudged({ warn }: CategoryCapabilitiesOptions) {
   let wanted: readonly GovernedCategoryCapability[] = []
   let on: ReadonlySet<string> | undefined
   let refused: readonly RefusedCapability[] = []
+  /** Changes no judgement took up: each judgement takes those there were when it began to read, one that came to none takes none. */
+  let coming = 0
   return {
+    coming: () => coming,
+    comes() {
+      coming += 1
+    },
     wanted: () => wanted,
     on: () => on,
     refused: () => refused,
-    takes(now: typeof wanted, over: typeof refused) {
+    takes(now: typeof wanted, over: typeof refused, seen: number) {
+      coming -= seen
       for (const each of refusalsBegun(refused, over)) warn(refusalText(each))
       refused = over
       wanted = now
@@ -483,7 +491,6 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
   let opened: Opened | undefined
   let running: Promise<void> = Promise.resolve()
   let again = false
-  let unseen = 0
   let following = false
   let closed = false
   const queue = (work: () => Promise<void>) => (running = running.then(work).catch(() => undefined))
@@ -516,6 +523,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     declaring.are([...adoptedOf(leased, adopted), ...bridging])
 
   async function follow(): Promise<boolean> {
+    const seen = last.coming()
     const read = await heldOrSaid(options)
     if (closed) return true
     if (read.unread !== undefined) {
@@ -526,22 +534,23 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     const wanted = namedBy(templates, read.held)
     const { within, over } = fitting(wanted, toolsOf(options, undefined))
     declaring.are((desired = within))
-    last.takes(wanted, over)
+    last.takes(wanted, over, seen)
     return true
   }
 
   const reconcile = (current: Opened) =>
     retry.attempt(async () => {
+      const seen = last.coming()
       const read = await heldOrSaid(options)
       const result = await (read.unread === undefined
-        ? reconcileOnto(current, read.held)
+        ? reconcileOnto(current, read.held, seen)
         : adoptLeased(options, leased, current, new Set(desired.map(keyOf))))
       const adoptedAll = read.unread === undefined && result.kind === 'installed'
       failures.ended(adoptedAll ? undefined : (read.unread ?? definiteEnd(result, current)))
       return { result, whole: adoptedAll && registering.unknown().size === 0 }
     })
 
-  async function reconcileOnto(current: Opened, read: readonly GovernedCategoryCapability[]) {
+  async function reconcileOnto(current: Opened, read: HeldNow, seen: number) {
     const wanted = namedBy(templates, read)
     const { within, over } = fitting(wanted, toolsOf(options, current))
     desired = within
@@ -553,7 +562,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     const fresh = await registering.register(current, within, skip)
     const declined = new Set([...retried.declined, ...fresh].map(keyOf))
     over.push(...registrationRefusals(within, declined, registering))
-    last.takes(wanted, over)
+    last.takes(wanted, over, seen)
     const result = await adoptLeased(options, leased, current, keys)
     if (result.kind === 'installed')
       for (const key of leased.keys()) if (keys.has(key)) adopted.add(key)
@@ -568,7 +577,6 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     void queue(async () => {
       if (!again || opened === undefined || closed) return
       again = false
-      unseen = 0
       await saying(options, reconcile(opened))
       await wake()
     })
@@ -579,7 +587,6 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
   return {
     definitions: definitionsOf(() => desired),
     owners: () => ownersOf(options, desired),
-    /** The holdings a declaration of this scope is registered for, or is followed by a process that registers none. */
     targets: () => assetTargetsOf(taking()),
     refused: last.refused,
     stateOf: declarationStates(options, templates, judgement, {
@@ -605,12 +612,12 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
       return queue(followed)
     },
     changed() {
-      unseen += 1
+      last.comes()
       schedule()
     },
     settled: () => running,
     async placed(): Promise<void> {
-      const isScarce = isNearlyFull([...leased.values()], toolsOf(options, opened), unseen)
+      const isScarce = isNearlyFull(taking(), toolsOf(options, opened), last.coming())
       if (last.refused().length === 0 && !isScarce) return
       schedule()
       await running

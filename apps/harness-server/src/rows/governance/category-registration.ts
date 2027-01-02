@@ -21,18 +21,17 @@ export const itemsOf = ({ settings, permissions }: Declaration) =>
   settings.reduce((sum, { items }) => sum + items.length, 0) + permissions.length
 
 export function isNearlyFull(
-  leased: readonly Readonly<{ capability: GovernedCategoryCapability }>[],
+  held: readonly GovernedCategoryCapability[],
   tools: ToolPlaces,
   unseen: number,
 ): boolean {
-  const items = leased.map(({ capability }) => itemsOf(capability.declaration))
-  const sizes = leased.map(({ capability }) => declaredBytes(capability))
-  const coming = (each: readonly number[], spare: number) =>
-    each.reduce((sum, one) => sum + one, unseen * Math.max(0, ...each) + spare)
+  const items = held.reduce((sum, each) => sum + itemsOf(each.declaration), tools.items)
+  const bytes = held.reduce((sum, each) => sum + declaredBytes(each), 0)
+  const coming = unseen + 1
   return (
-    leased.length + tools.leases + unseen + ONE_MORE.leases > MAX_SCOPE_LEASES ||
-    coming(items, tools.items + ONE_MORE.items) > SCOPE_ITEMS ||
-    coming(sizes, ONE_MORE.bytes) > MAX_DECLARED_BYTES
+    held.length + tools.leases + unseen + ONE_MORE.leases > MAX_SCOPE_LEASES ||
+    items + coming * ONE_MORE.items > SCOPE_ITEMS ||
+    bytes + coming * ONE_MORE.bytes > MAX_DECLARED_BYTES
   )
 }
 

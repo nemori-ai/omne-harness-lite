@@ -137,7 +137,7 @@ function world(
   templates = [TEMPLATE],
   over: Partial<CategoryCapabilitiesOptions> = {},
 ) {
-  let holdings: readonly GovernedCategoryCapability[] | 'unreadable' = []
+  let holdings: readonly GovernedCategoryCapability[] | 'unreadable' | 'stopped' = []
   const calls: string[] = []
   const operations = new Map<string, Lease[]>()
   const failures = new Map<string, unknown>()
@@ -285,6 +285,8 @@ function world(
         if (running > 1) overlapped = true
         await new Promise(resolve => setImmediate(resolve))
         running -= 1
+        if (holdings === 'stopped')
+          return { kind: 'read', output: { kind: 'stopped', participant: 'fixture', reply: {} } }
         const response =
           holdings === 'unreadable'
             ? holdings
@@ -349,7 +351,7 @@ function world(
     opened,
     calls,
     answers,
-    hold(next: readonly GovernedCategoryCapability[] | 'unreadable') {
+    hold(next: typeof holdings) {
       holdings = next
     },
     async changed() {
@@ -964,6 +966,123 @@ describe('who waits to be told of a place', () => {
     },
   )
 
+  describe('while others come quickly', () => {
+    const last = { holdingRef: 'held-n094' }
+    const turns = async (count: number) => {
+      for (let at = 0; at < count; at += 1) await Promise.resolve()
+    }
+    const full = async (over: Partial<CategoryCapabilitiesOptions> = {}) => {
+      const w = world(scopeTools(34), [TEMPLATE], over)
+      w.hold(many(80))
+      await w.opened()
+      return w
+    }
+    type Full = Awaited<ReturnType<typeof full>>
+    const comeTo = (w: Full, count: number, from = 80) => {
+      w.hold(many(count))
+      for (let at = from; at < count; at += 1) w.capabilities.changed()
+    }
+    /** The sources of the organization, with what happens as each is asked for. */
+    const sourced = (asked: () => void) =>
+      ({
+        async readTarget() {
+          asked()
+          return { kind: 'found', projection: { ownerRevision: 1 } }
+        },
+        provisionMany: async () => ({ kind: 'committed', items: [{ status: 'ready' }] }),
+      }) as never
+    /** Whether the one asking had to read anything for its answer. */
+    const waits = async (w: Full) => {
+      w.asked()
+      await w.capabilities.placed()
+      return w.asked().length > 0
+    }
+
+    it.each([0, 1, 2, 4, 8, 16, 32, 64, 128, 256])(
+      'the last of them is told, %i turns into the reconciliation that takes them up',
+      async count => {
+        const w = await full()
+        comeTo(w, 95)
+        await turns(count)
+        await w.capabilities.placed()
+        expect(w.capabilities.refusalOf(last)).toMatchObject({ reason: 'lease-budget' })
+      },
+    )
+
+    it('the one that comes while the others are taken up is told too', async () => {
+      const w = await full()
+      comeTo(w, 94)
+      await turns(8)
+      comeTo(w, 95, 94)
+      await w.capabilities.placed()
+      expect(w.capabilities.refusalOf(last)).toMatchObject({ reason: 'lease-budget' })
+    })
+
+    it('those that came after a reconciliation read are still to come when it is done', async () => {
+      let sourcing = () => {}
+      const w = world(scopeTools(34), [TEMPLATE], {
+        organizationTargets: sourced(() => sourcing()),
+      })
+      w.hold(many(10))
+      await w.opened()
+      sourcing = () => {
+        sourcing = () => {}
+        comeTo(w, 95, 11)
+      }
+      comeTo(w, 11, 10)
+      while (w.declaredNames().length < 11) await new Promise(resolve => setImmediate(resolve))
+      expect(w.declaredNames()).toHaveLength(11)
+      await w.capabilities.placed()
+      expect(w.capabilities.refusalOf(last)).toMatchObject({ reason: 'lease-budget' })
+    })
+
+    it('those of a reconciliation that could not read, or threw, are still to come, and are counted no more once one was taken up', async () => {
+      const broken = { now: false }
+      const organizationTargets = sourced(() => {
+        if (broken.now) throw new Error('fixture: the sources threw')
+      })
+      const w = world(scopeTools(34), [TEMPLATE], { organizationTargets })
+      w.hold(many(10))
+      await w.opened()
+      expect(await waits(w)).toBe(false)
+      w.hold('unreadable')
+      for (let at = 0; at < 90; at += 1) w.capabilities.changed()
+      await w.capabilities.settled()
+      expect(await waits(w)).toBe(true)
+      w.hold(many(11))
+      broken.now = true
+      await w.changed()
+      expect(await waits(w)).toBe(true)
+      broken.now = false
+      await w.changed()
+      expect(w.declaredNames()).toHaveLength(11)
+      expect(await waits(w)).toBe(false)
+    })
+
+    it('a process that registers none counts them no more either, and is told by what it declares', async () => {
+      const w = world([], [TEMPLATE], { tools: { leases: 34, items: 0 } })
+      w.hold(many(10))
+      await w.capabilities.follow()
+      for (let at = 0; at < 90; at += 1) w.capabilities.changed()
+      await w.capabilities.settled()
+      expect(await waits(w)).toBe(false)
+      comeTo(w, 95, 10)
+      await turns(8)
+      await w.capabilities.placed()
+      expect(w.capabilities.refusalOf(last)).toMatchObject({ reason: 'lease-budget' })
+      w.hold(many(94))
+      await w.changed()
+      expect(await waits(w)).toBe(true)
+    })
+
+    it('none of them is known to be small: a few that nothing was registered of yet wait', async () => {
+      const w = world(scopeTools(34), [TEMPLATE], { tools: { leases: 34, items: 183 } })
+      await w.opened()
+      for (let at = 0; at < 7; at += 1) w.capabilities.changed()
+      expect(await waits(w)).toBe(true)
+    })
+  })
+
   it('waits while one is refused, so that the next one is told the same', async () => {
     const w = world()
     w.roomFor(1)
@@ -1027,6 +1146,39 @@ describe('an adoption that keeps failing', () => {
     w.answers.adopt.push(ends.at(-1)!)
     expect(await w.stateOf('beta')).toMatchObject({ kind: 'pending' })
     expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+  })
+
+  it('is over once one succeeds: what comes after it is under way like any other', async () => {
+    const w = clocked()
+    w.answers.adopt.push('conflict')
+    await w.opened()
+    await w.again(5000, 'conflict')
+    await w.again(5000, 'conflict')
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'refused', reason: 'unadopted' })
+    await w.changed()
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+    w.hold([held('alpha'), held('beta')])
+    w.answers.adopt.push('conflict')
+    expect(await w.stateOf('beta')).toMatchObject({ kind: 'pending' })
+  })
+
+  it('because what is held cannot be made out wakes who waits as well', async () => {
+    const w = clocked()
+    w.answers.adopt.push('conflict')
+    await w.opened()
+    w.answers.adopt.push('conflict')
+    const waiting = await w.stateOf('alpha')
+    expect(waiting).toMatchObject({ kind: 'pending' })
+    await w.capabilities.settled()
+    let woken = false
+    void (waiting as { settled: Promise<void> }).settled.then(() => (woken = true))
+    w.hold('stopped')
+    await w.again(5000, 'conflict')
+    await w.again(5000, 'conflict')
+    expect(woken).toBe(false)
+    await w.again(5000, 'conflict')
+    await vi.waitFor(() => expect(woken).toBe(true))
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'refused', reason: 'unadopted' })
   })
 
   it('while the store is away is still unreadable, however often', async () => {
