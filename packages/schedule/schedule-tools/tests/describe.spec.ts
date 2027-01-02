@@ -175,7 +175,7 @@ describe('what an activating call would do, for the release card', () => {
     const unnamed = rows(
       await describing('resume', { schedule: ID, revision: 3 }, reading(readFails).signal),
     )
-    expect(unnamed).toMatchObject({ 日程: '未命名', 规则: '取不到' })
+    expect(unnamed).toMatchObject({ 日程: '取不到', 规则: '取不到' })
     expect(unnamed['接下来三次']).toEqual(['2026-11-30 17:00'])
     expect(asked).toEqual([{ scheduleId: ID }])
   })
@@ -190,7 +190,7 @@ describe('what an activating call would do, for the release card', () => {
     const resumed = await describing('resume', { schedule: ID, revision: 3 }, signal)
     expect(rows(resumed)).toEqual({
       动作: '恢复',
-      日程: '未命名',
+      日程: '取不到',
       规则: '取不到',
       时区: '取不到',
       接下来三次: '取不到',
@@ -198,7 +198,7 @@ describe('what an activating call would do, for the release card', () => {
     })
     expect(typed(resumed)).toEqual({
       action: 'resume',
-      name: '未命名',
+      name: '取不到',
       next: { kind: 'unavailable' },
     })
   })
@@ -223,7 +223,7 @@ describe('what an activating call would do, for the release card', () => {
       context: async () => ({ owner: { kind: 'tenant', tenantId: 'tenant/o/b' } }) as never,
     })
     expect(rows(await describing('promote', { schedule: ID, revision: 2 }, signal))).toMatchObject({
-      日程: '未命名',
+      日程: '取不到',
       接下来三次: '取不到',
     })
   })

@@ -144,7 +144,6 @@ describe('the official send sources', () => {
       'google/lyria-4',
       'google/veo-3.1-lite',
       'minimax/minimax-m4',
-      'moonshotai/kimi-k2.7-code',
       'moonshotai/kimi-k3',
       'moonshotai/kimi-k3.1-pro',
       'moonshotai/kimi-k3.2-flash',
@@ -154,12 +153,12 @@ describe('the official send sources', () => {
       'xiaomi/mimo-v2.6-flash-mopd',
       'xiaomi/mimo-v2.6-pro',
       'xiaomi/mimo-v2.6-pro-ultraspeed',
-      'z-ai/glm-5.2',
       'z-ai/glm-5.3',
       'z-ai/glm-5.3-flash',
       'z-ai/glm-5.3-flashx',
       'z-ai/glm-5.3-flashx-legal',
       'z-ai/glm-5.3-prime',
+      'z-ai/glm-5.4',
     ])
     const ctx = new Context()
     await ctx.plugin(ModelProfilesLocalPlugin, { ...PROFILES, updatedAt: '2026-11-02T00:00:00Z' })

@@ -15,7 +15,7 @@ const source = { owner: 'test', name: 'test', revision: '1', digest: 'a'.repeat(
 const found = officialGlmProfiles({
   retryPolicy: source,
   compactionTriggerPercent: '80',
-}).find(p => p.suppliers[0].model === 'z-ai/glm-5.2')
+}).find(p => p.suppliers[0].model === 'z-ai/glm-5.3')
 if (!found) throw Error('text route missing')
 const profile = found
 const declared = profile.suppliers[0]

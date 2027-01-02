@@ -6,7 +6,6 @@ import {
   type ReadScheduleSessionMarks,
   type ReadScheduleSessionReach,
   type ScheduleHistoryReader,
-  type ScheduleReadAuthorizer,
 } from '@omne-harness/schedule'
 import {
   ScheduleExecutionsPageSchema,
@@ -17,10 +16,10 @@ import {
   type ScheduleJobExecutor,
   type ScheduleJobs,
   type ScheduleOwner,
-  type ScheduleQueries,
   type ScheduleQueryResult,
   type ScheduleWork,
 } from '@omne-harness/schedule-contract'
+import { createJobSight, type NotSeen, type SightPorts } from './job-sight.ts'
 import { domainError, equal } from './storage/encoding.ts'
 import { readRepository } from './storage/store.ts'
 import type { ScheduleManagementSqlOptions } from './storage/index.ts'
@@ -80,17 +79,15 @@ export type JobsDispatcher = Readonly<{
   >
 }>
 
-type Ports = Readonly<{
-  sql: Sql
-  owner: ScheduleOwner
-  queries: Pick<ScheduleQueries, 'get'>
-  authorizer: ScheduleReadAuthorizer
-  dispatcher: JobsDispatcher
-  /** The executor registered now for a work's path: asked what an execution in a session left. */
-  executor?: (work: ScheduleWork) => ScheduleJobExecutor | undefined
-  reach: ReadScheduleSessionReach
-  marks: ReadScheduleSessionMarks
-}>
+type Ports = SightPorts &
+  Readonly<{
+    sql: Sql
+    dispatcher: JobsDispatcher
+    /** The executor registered now for a work's path: asked what an execution in a session left. */
+    executor?: (work: ScheduleWork) => ScheduleJobExecutor | undefined
+    reach: ReadScheduleSessionReach
+    marks: ReadScheduleSessionMarks
+  }>
 
 const fail = (
   ctx: ScheduleCallContext,
@@ -109,6 +106,11 @@ const notWritten = (ctx: ScheduleCallContext, { retryable, reason }: StoreUnavai
 
 /** Reading, cancelling and directly starting Jobs: a Job is seen by whoever sees its schedule; a direct one by any reader of the tenant. */
 export function createScheduleJobs(ports: Ports): ScheduleJobs {
+  const sight = createJobSight(ports)
+  const notSeen = (ctx: ScheduleCallContext, answer: NotSeen) =>
+    answer.kind === 'untold'
+      ? { kind: 'error' as const, error: answer.error }
+      : fail(ctx, 'not_found')
   const read = async (jobId: string) => {
     const result = await readRepository(
       ports.sql.storage,
@@ -135,24 +137,17 @@ export function createScheduleJobs(ports: Ports): ScheduleJobs {
       .catch(() => null)
     return account == null ? detail : { ...detail, executionWhere: { ...where, account } }
   }
-  const visible = async (ctx: ScheduleCallContext, detail: ScheduleJobDetail) => {
-    if (detail.scheduleId !== null)
-      return (await ports.queries.get(ctx, { scheduleId: detail.scheduleId })).kind === 'ok'
-    const access = await ports.authorizer.observe({ context: ctx, action: 'executions' })
-    return access.kind === 'ok' && equal(access.value.owner, ports.owner)
-  }
   const seen = async (
     ctx: ScheduleCallContext,
     jobId: string,
   ): Promise<ScheduleQueryResult<ScheduleJobDetail>> => {
     const detail = await read(jobId)
     if (detail === undefined) return fail(ctx, 'provider_failure')
-    if (detail === null || !(await visible(ctx, detail))) return fail(ctx, 'not_found')
-    return { kind: 'ok', value: await accounted(detail) }
-  }
-  const may = async (ctx: ScheduleCallContext) => {
-    const access = await ports.authorizer.observe({ context: ctx, action: 'executions' })
-    return access.kind === 'ok' && equal(access.value.owner, ports.owner)
+    if (detail === null) return fail(ctx, 'not_found')
+    const sees = await sight.ofJob(ctx, detail)
+    return sees.kind === 'seen'
+      ? { kind: 'ok', value: await accounted(detail) }
+      : notSeen(ctx, sees)
   }
   return {
     get: (ctx, input) => seen(ctx, input.jobId),
@@ -165,8 +160,11 @@ export function createScheduleJobs(ports: Ports): ScheduleJobs {
       )
       if (found.kind !== 'ok') return fail(ctx, 'provider_failure')
       const shown: ScheduleJobDetail[] = []
-      for (const detail of found.value)
-        if (await visible(ctx, detail)) shown.push(await accounted(detail))
+      for (const detail of found.value) {
+        const sees = await sight.ofJob(ctx, detail)
+        if (sees.kind === 'untold') return notSeen(ctx, sees)
+        if (sees.kind === 'seen') shown.push(await accounted(detail))
+      }
       return { kind: 'ok', value: shown }
     },
     async cancel(ctx, input) {
@@ -201,7 +199,8 @@ export function createScheduleJobs(ports: Ports): ScheduleJobs {
       return { kind: 'ok', value: { committed: recorded.value, detail: before.value } }
     },
     async start(ctx, input) {
-      if (!(await may(ctx))) return fail(ctx, 'not_found')
+      const sees = await sight.ofOwner(ctx)
+      if (sees.kind !== 'seen') return notSeen(ctx, sees)
       const made = await read(directJobId(ports.owner, input.operationKey))
       if (made === undefined) return fail(ctx, 'provider_failure')
       const within =
@@ -239,7 +238,8 @@ export function createScheduleJobs(ports: Ports): ScheduleJobs {
       }
     },
     async queryStart(ctx, input) {
-      if (!(await may(ctx))) return fail(ctx, 'not_found')
+      const sees = await sight.ofOwner(ctx)
+      if (sees.kind !== 'seen') return notSeen(ctx, sees)
       const detail = await read(directJobId(ports.owner, input.operationKey))
       if (detail === undefined) return fail(ctx, 'provider_failure')
       if (detail === null) return { kind: 'ok', value: { committed: false, detail: null } }

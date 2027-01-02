@@ -24,7 +24,7 @@ import {
 import { dueText } from '../model/features.ts'
 import { refusalText } from '../model/writes.ts'
 import { scheduleHappened, scheduleRun, scheduleUpcoming } from '../parts.ts'
-import { shown } from './shown.ts'
+import { retryOf, shown } from './shown.ts'
 import type { OpenedJob } from './job-detail.tsx'
 import { JobWord } from './job-word.tsx'
 import { ReadOnEnd } from './read-on-end.tsx'
@@ -238,7 +238,7 @@ function Happened({
             ) : (
               <ReadBlock
                 read={shown(tail.reading, () => '看不到这条日程。')}
-                onRetry={() => earlier.ask(tail.cursor)}
+                onRetry={retryOf(tail.reading, () => earlier.ask(tail.cursor), reread)}
               >
                 {() => null}
               </ReadBlock>

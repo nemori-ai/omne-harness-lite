@@ -11,6 +11,9 @@ export function effortsOf(record: QwenRecord): readonly ReasoningEffort[] {
   switch (record.name) {
     case 'qwen/qwen3.8-omni-flash':
       return ['low', 'medium', 'xhigh']
+    case 'qwen/qwen4-max':
+    case 'qwen/qwen4-35b-a3b':
+      return ['low', 'high', 'xhigh']
     default:
       return []
   }

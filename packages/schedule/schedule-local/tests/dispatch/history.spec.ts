@@ -22,17 +22,13 @@ async function executions(
   cursor: string | null = null,
   limit = 50,
 ) {
-  const read = () =>
-    w.app.queries.executions(context, {
-      scheduleId: scheduleId as never,
-      from: null,
-      to: null,
-      cursor,
-      limit,
-    })
-  let page = await read()
-  // A Job that gets under way while a first page is read makes the answer one to ask again.
-  while (cursor === null && page.kind === 'error' && page.error.retryable) page = await read()
+  const page = await w.app.queries.executions(context, {
+    scheduleId: scheduleId as never,
+    from: null,
+    to: null,
+    cursor,
+    limit,
+  })
   if (page.kind !== 'ok') throw new Error(JSON.stringify(page))
   return page.value
 }
