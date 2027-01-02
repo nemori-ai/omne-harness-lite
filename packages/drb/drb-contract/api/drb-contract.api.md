@@ -77,6 +77,7 @@
 - `FoundMark` · `marks.d.ts`
 - `Freed` · `ports.d.ts`
 - `Given` · `attachment.d.ts`
+- `GivenBy` · `change.d.ts`
 - `GivenMark` · `services.d.ts`
 - `HandoffFate` · `values.d.ts`
 - `HandoffStanding` · `values.d.ts`
@@ -118,6 +119,7 @@
 - `MembersRefusal` · `adjust-members.d.ts`
 - `NOT_ATTACHED` · `attaching.d.ts`
 - `NO_CONTRIBUTION` · `resource.d.ts`
+- `Named` · `resource.d.ts`
 - `NamedChange` · `change.d.ts`
 - `Naming` · `values.d.ts`
 - `NewMember` · `services.d.ts`
@@ -216,6 +218,7 @@
 - `insideAnother` · `attaching.d.ts`
 - `instantSchema` · `values.d.ts`
 - `intentKey` · `subscriptions.d.ts`
+- `isSameDirectory` · `change.d.ts`
 - `keepingOf` · `attaching.d.ts`
 - `keptOf` · `marks.d.ts`
 - `kindNameSchema` · `values.d.ts`
@@ -234,6 +237,7 @@
 - `memberSchema` · `values.d.ts`
 - `membersOfAnother` · `another.d.ts`
 - `membersReached` · `derive.d.ts`
+- `namesIn` · `change.d.ts`
 - `namingOf` · `naming.d.ts`
 - `outersOf` · `graph.d.ts`
 - `pageOf` · `limits.d.ts`
@@ -638,6 +642,7 @@ export declare function bindDirectoryPath(root: string, input: string): BoundPat
 
 ```ts
 import type { Member, MemberId, ResourceRef, Role, SleepPolicy } from './values.ts';
+export declare const isSameDirectory: (told: string, name: string) => boolean;
 export type Change = Readonly<{
     title?: string;
     purpose?: string;
@@ -677,7 +682,12 @@ export type NamedChange = Omit<Change, 'remove' | 'move' | 'roles' | 'readonly'>
         readonly: boolean;
     }>[];
 }>;
-export declare function changeById(members: readonly Member[], change: NamedChange): Change;
+export declare const namesIn: ({ remove, move, roles, readonly }: NamedChange) => string[];
+export type GivenBy = Readonly<{
+    id: MemberId;
+    directory: string;
+}>;
+export declare function changeById(members: readonly Member[], change: NamedChange, given?: readonly GivenBy[]): Change;
 export type Placed<T> = T & Readonly<{
     directory?: true;
     bars?: true;
@@ -1129,6 +1139,16 @@ export type Resolved = Readonly<{
     state: 'basis-unavailable';
     reason: string;
 }>;
+export type Named = Readonly<{
+    state: 'named';
+    ref: ResourceRef;
+}> | Readonly<{
+    state: 'not-found';
+    next?: string;
+}> | Readonly<{
+    state: 'basis-unavailable';
+    reason: string;
+}>;
 export type Availability = (Readonly<{
     state: 'ready';
 }> | Readonly<{
@@ -1220,6 +1240,7 @@ export interface ResourceKind {
     readonly title: string;
     readonly reference: string;
     readonly directory?: true;
+    named?(ref: ResourceRef, asker: Asker): Promise<Named>;
     resolve(ref: ResourceRef, asker: Asker): Promise<Resolved>;
     availability(ref: ResourceRef, asker: Asker): Promise<Availability>;
     operations(ref: ResourceRef, role: Role, asker: Asker): Promise<Supported<readonly OperationSpec[]>>;
@@ -1648,6 +1669,7 @@ export type KindSubject = Readonly<{
     found: ResourceRef;
     absent: ResourceRef;
     stranger?: Asker;
+    written?: ResourceRef;
     observable?: ResourceRef;
     queryOnly?: ResourceRef;
     partial: Readonly<Record<string, readonly string[]>>;
