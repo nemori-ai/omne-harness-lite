@@ -1,3 +1,5 @@
+import { sameReading } from './same-reading.ts'
+
 export type Listing<C> =
   | Readonly<{ kind: 'listed'; choices: readonly C[] }>
   | Readonly<{ kind: 'unavailable'; reason: string }>
@@ -29,8 +31,10 @@ export class Cells<V> {
     return () => entry.listeners.delete(listener)
   }
 
+  /** Keeps what it holds, and tells nobody, when the new value says the same. */
   show(key: string, value: V): void {
     const entry = this.entryOf(key)
+    if (sameReading(entry.value, value)) return
     entry.value = value
     for (const listener of entry.listeners) listener()
   }

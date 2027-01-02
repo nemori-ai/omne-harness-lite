@@ -2,12 +2,22 @@ import { describe, expect, it } from 'vitest'
 import {
   deriveSessionOperation,
   type ConsumptionId,
+  type ControlIntent,
   type ProducerFact,
   type ProducerRef,
   type RunId,
+  type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { evidence, operationId, refused, succeeded } from '@omne-harness/session-contract/testing'
-import { open } from './scene.ts'
+import {
+  evidence,
+  operationId,
+  pendingReasonsOf,
+  refused,
+  succeeded,
+} from '@omne-harness/session-contract/testing'
+import { decideControl } from '../src/decide-management.ts'
+import { decodeEntry } from '../src/entries.ts'
+import { open, scene } from './scene.ts'
 
 const MODEL: ProducerRef = { kind: 'model', call: 'model-call-1' }
 const TOOL: Extract<ProducerRef, { kind: 'tool' }> = { kind: 'tool', call: 'tool-call-1' }
@@ -169,5 +179,100 @@ describe('a control after the execution that would answer it has ended (SE-10)',
     })
     expect(await w.controls()).toEqual([])
     expect((await w.s.read()).revision).toBe(before)
+  })
+
+  it('an archive of a session at rest is reconciled where it is asked and leaves nothing to look after', async () => {
+    const s = scene()
+    await s.create()
+    succeeded(
+      await s.commit({
+        kind: 'control',
+        input: { ...s.base, operation: operationId('archive'), intent: { kind: 'archive' } },
+      }),
+      'archive',
+    )
+    const snapshot = await s.read()
+    expect(snapshot.lifecycle).toBe('archived')
+    expect(snapshot.controls).toMatchObject([{ state: 'reconciled', pending: [] }])
+    expect(pendingReasonsOf(snapshot)).not.toContain('controls')
+  })
+
+  it('an archive that ends a Run or names a call stays on its way until they answer', async () => {
+    const w = await withCall()
+    succeeded(
+      await w.s.commit({
+        kind: 'control',
+        input: { ...w.s.base, operation: operationId('archive'), intent: { kind: 'archive' } },
+      }),
+      'archive',
+    )
+    expect(await w.controls()).toEqual([{ state: 'propagating', pending: [MODEL] }])
+    expect(pendingReasonsOf(await w.s.read())).toContain('controls')
+    succeeded(await w.end('cancelled'), 'ended')
+    expect(await w.controls()).toEqual([{ state: 'reconciled', pending: [] }])
+  })
+})
+
+describe('an archive is reconciled where it is asked only when nobody is left to answer it (SE-10)', () => {
+  const WAIT = { consumption: 'c-intent', position: 'p' }
+  const INTENT = {
+    consumption: WAIT.consumption,
+    registration: {
+      kind: 'tool-intent',
+      action: 'act',
+      request: evidence('request'),
+      initiatingAttempt: null,
+      purpose: 'action',
+    },
+  }
+  const atRest = async () => {
+    const s = scene()
+    await s.create()
+    return s.read()
+  }
+  const running = async () => {
+    const s = await open()
+    await s.active()
+    return s.read()
+  }
+  const calling = async () => (await withCall()).s.read()
+  const waiting = async () =>
+    ({
+      ...(await atRest()),
+      callWaits: [WAIT],
+      callRegistrations: [INTENT],
+    }) as unknown as WorkSnapshot
+
+  const stateOf = (snapshot: WorkSnapshot, intent: ControlIntent) => {
+    const decision = decideControl(snapshot, intent, operationId('archive'), { compaction: null })
+    if (decision.kind !== 'entries') return decision.kind
+    return decision.entries.flatMap(entry => {
+      const read = decodeEntry(entry)
+      return 'ok' in read && read.ok.kind === 'control.requested' ? [read.ok.progress.state] : []
+    })
+  }
+
+  it('a stop of words that have not started is reconciled where it is asked', async () => {
+    const run = 'run-before' as RunId
+    const goingOn = { input: 'input-next', runs: [run] }
+    const snapshot = { ...(await atRest()), goingOn } as unknown as WorkSnapshot
+    const stop: ControlIntent = {
+      kind: 'control',
+      value: { kind: 'cancel-run', run, urgency: 'graceful' },
+    }
+    expect(stateOf(snapshot, stop)).toEqual(['reconciled'])
+  })
+
+  it.each([
+    ['at rest', atRest, 'reconciled'],
+    ['with a Run under way and no call out', running, 'propagating'],
+    ['with a call out', calling, 'propagating'],
+    ['with a tool intent still waiting and no Run', waiting, 'propagating'],
+  ])('a session %s', async (_name, of, state) => {
+    const snapshot = await of()
+    expect(stateOf(snapshot, { kind: 'control', value: { kind: 'archive' } })).toEqual([state])
+    expect(stateOf(snapshot, { kind: 'auto-archive', idleEvidence: evidence('idle') })).toEqual([
+      state,
+    ])
   })
 })

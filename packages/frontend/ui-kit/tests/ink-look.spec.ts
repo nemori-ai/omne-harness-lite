@@ -3,7 +3,8 @@ import { act, cleanup, render } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FIGURE_SIZE, InkBubble, inkLookChanged } from '../src/index.ts'
-import { InkCanvas, type InkFrame } from '../src/ink/ink-canvas.ts'
+import { eyeStroke } from '../src/ink/ink.ts'
+import { InkCanvas, type InkFrame, type InkMark } from '../src/ink/ink-canvas.ts'
 import { bubbleStrokes, unitOf } from '../src/ink/note-ink.ts'
 import { type Box } from '../src/ink/travel.ts'
 
@@ -27,6 +28,14 @@ function recordingContext(fills: string[]): CanvasRenderingContext2D {
     clearRect: () => undefined,
     fillRect: () => undefined,
     drawImage: () => undefined,
+    beginPath: () => undefined,
+    moveTo: () => undefined,
+    lineTo: () => undefined,
+    closePath: () => undefined,
+    fill: () => undefined,
+    stroke: () => undefined,
+    save: () => undefined,
+    restore: () => undefined,
     createRadialGradient: () => ({ addColorStop: () => undefined }),
   }
   return context as unknown as CanvasRenderingContext2D
@@ -34,6 +43,7 @@ function recordingContext(fills: string[]): CanvasRenderingContext2D {
 
 interface Drawn {
   readonly ink: InkCanvas
+  readonly canvas: HTMLCanvasElement
   readonly paper: HTMLElement
   readonly fills: string[]
 }
@@ -41,15 +51,20 @@ interface Drawn {
 function drawn(): Drawn {
   const fills: string[] = []
   vi.stubGlobal('OffscreenCanvas', undefined)
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-    () => recordingContext(fills) as never,
-  )
+  const contexts = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>()
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+    this: HTMLCanvasElement,
+  ) {
+    const held = contexts.get(this) ?? recordingContext(fills)
+    contexts.set(this, held)
+    return held as never
+  })
   const paper = document.createElement('div')
   paper.style.color = BEFORE
   const canvas = document.createElement('canvas')
   paper.append(canvas)
   document.body.append(paper)
-  return { ink: new InkCanvas(canvas, FIGURE_SIZE), paper, fills }
+  return { ink: new InkCanvas(canvas, FIGURE_SIZE), canvas, paper, fills }
 }
 
 afterEach(() => {
@@ -76,9 +91,53 @@ describe('the ink on a canvas follows the look when told it changed (FE-I69)', (
     ink.draw(WASHED)
     paper.style.color = AFTER
     const read = vi.spyOn(globalThis, 'getComputedStyle')
-    ink.draw(WASHED)
+    ink.draw({ ...WASHED, wash: 0.9 })
     expect(fills).toEqual([BEFORE, BEFORE])
     expect(read).not.toHaveBeenCalled()
+    ink.dispose()
+  })
+
+  it('a frame that shows the same as the one before is not put together again; a stronger shade or another mark is', () => {
+    const { ink, fills } = drawn()
+    const mark = { key: 1, stroke: eyeStroke(1), written: 0, opacity: 0, tone: 'ink' } as const
+    const together = (frame: InkFrame): number => {
+      ink.draw(frame)
+      return fills.filter(fill => fill === BEFORE).length
+    }
+    expect(together({ marks: [], wash: 0.5 })).toBe(1)
+    expect(together({ marks: [], wash: 0.5 })).toBe(1)
+    expect(together({ marks: [], wash: 0.5 + 1 / 2000 })).toBe(1)
+    expect(together({ marks: [], wash: 0.6 })).toBe(2)
+    expect(together({ marks: [mark], wash: 0.6 })).toBe(3)
+    expect(together({ marks: [mark], wash: 0.6 })).toBe(3)
+    expect(together({ marks: [], wash: 0.6 })).toBe(4)
+    ink.dispose()
+  })
+
+  it('a frame is put together again when a mark is written further, is another shade or tone, is rubbed, or the screen is another', () => {
+    const { ink, canvas } = drawn()
+    vi.stubGlobal('devicePixelRatio', 1)
+    const cleared = vi.spyOn(canvas.getContext('2d')!, 'clearRect')
+    const mark: InkMark = { key: 1, stroke: eyeStroke(1), written: 0.2, opacity: 0.5, tone: 'ink' }
+    const together = (...marks: InkMark[]): number => {
+      cleared.mockClear()
+      ink.draw({ marks, wash: 0 })
+      return cleared.mock.calls.length
+    }
+    expect(together(mark)).toBe(1)
+    expect(together(mark)).toBe(0)
+    expect(together({ ...mark, written: 0.8 })).toBe(1)
+    expect(together({ ...mark, written: 0.8 })).toBe(0)
+    const further = { ...mark, written: 0.8 }
+    expect(together({ ...further, opacity: 0.6 })).toBe(1)
+    expect(together({ ...further, opacity: 0.6, tone: 'amber' })).toBe(1)
+    expect(together({ ...further, opacity: 0.6, tone: 'amber' })).toBe(0)
+    const tail = { from: 0, to: 0.1, alpha: 0.5, gone: [0, 0.05] } as const
+    expect(together({ ...further, opacity: 0.6, tone: 'amber', tail })).toBe(1)
+    expect(together({ ...further, opacity: 0.6, tone: 'amber', key: 2 })).toBe(1)
+    expect(together({ ...further, opacity: 0.6, tone: 'amber', key: 2 })).toBe(0)
+    vi.stubGlobal('devicePixelRatio', 2)
+    expect(together({ ...further, opacity: 0.6, tone: 'amber', key: 2 })).toBe(1)
     ink.dispose()
   })
 

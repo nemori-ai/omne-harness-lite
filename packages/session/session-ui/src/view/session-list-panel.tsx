@@ -52,6 +52,7 @@ import type { ResourceChoice } from '../model/session-resources.ts'
 import { ListWorkspace, useNameOf, writtenName, type NameOf } from './session-list-workspace.tsx'
 import { ReadOnEnd } from './read-on-end.tsx'
 import { useNewSessionDefinition, useUsualDefinition } from './definition-choice.tsx'
+import { useDriver } from './use-driver.ts'
 import { usePlace } from './use-place.ts'
 import { NewSessionPlace, useNewSessionPlace } from './new-session-place.tsx'
 import type { PlacePicking } from './place-picker.tsx'
@@ -192,18 +193,18 @@ function Panel({
   readonly shown: ConversationShown
   readonly waiting: Reader<SessionsWaiting>
 }) {
-  const {
-    session: state,
-    list,
-    narrowed,
-    inUse,
-  } = useSyncExternalStore(driver.subscribe, driver.getState)
+  const open = useDriver(driver, ({ session }) =>
+    session.kind === 'open' || session.kind === 'unavailable' ? session.session : null,
+  )
+  const creating = useDriver(driver, ({ session }) => session.kind === 'creating')
+  const list = useDriver(driver, state => state.list)
+  const narrowed = useDriver(driver, state => state.narrowed)
+  const inUse = useDriver(driver, state => state.inUse)
   // The current session is the sidebar's one selection only while its page is on show (DT-42).
   const conversation = useSyncExternalStore(
     useCallback((listener: () => void) => shown.subscribe(listener), [shown]),
     () => shown.get(),
   )
-  const open = state.kind === 'open' || state.kind === 'unavailable' ? state.session : null
   const nameOf = useNameOf(picking.store, tenant)
   const belongs = usePlace(belonging, tenant, open, list.issued)
   const current = conversation ? (belongs?.conversation ?? open) : null
@@ -225,7 +226,7 @@ function Panel({
           variant="ghost"
           className="omne-sessions-new"
           {...sessionListNew.props}
-          disabled={state.kind === 'creating'}
+          disabled={creating}
           title={place?.hint}
           onClick={() => {
             driver.createSession(

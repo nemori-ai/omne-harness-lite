@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { sessionToolCall } from '../src/points.ts'
 import { TranscriptRow } from '../src/view/transcript-arrivals.tsx'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
 import { userMessageId } from '@omne-harness/session-protocol'
@@ -17,6 +18,7 @@ import {
   plainEntry,
   snapshotTree,
   stateFrame,
+  toolCallBlock,
   userEntry,
 } from './fixtures/frames.ts'
 import { mountModule } from './fixtures/shell.tsx'
@@ -362,6 +364,30 @@ it('发出的一句话从按下回车到日志记下它都是同一行：不卸�
   expect(userRows()).toEqual([row])
   expect(row?.querySelector('article')?.hasAttribute('data-pending')).toBe(false)
   expect(row?.textContent).toContain('在吗')
+})
+
+it('会话往前走一步，日志里没变的条目不重画', async () => {
+  const drawn = vi.spyOn(sessionToolCall, 'draw')
+  const fake = createFakeClient()
+  const before = [
+    userEntry('1', '1', '列一下', 'msg_a'),
+    plainEntry('2', '2', 'run.started', { run: 'run_1' }),
+    messageEntry('3', '3', 'assistant', [toolCallBlock('call_1', 'Files', { command: 'list' })]),
+  ]
+  await opened(fake, before, '3')
+  const observation = fake.observations[0]!
+  await act(async () => observation.push(stateFrame('run_1', '3')))
+  await settle()
+  const times = drawn.mock.calls.length
+  expect(times).toBeGreaterThan(0)
+  await act(async () => observation.push(stateFrame('run_1', '4')))
+  await settle()
+  ;(await fake.next('read-history')).answer({
+    outcome: 'succeeded',
+    body: page([...before, assistantEntry('4', '4', '再看看')], '4'),
+  })
+  await settle()
+  expect(drawn.mock.calls.length).toBe(times)
 })
 
 it('一轮在做时发的话排着：不画进转写，正在长的回复紧跟它回答的那句；轮到它时画在取走它的地方', async () => {

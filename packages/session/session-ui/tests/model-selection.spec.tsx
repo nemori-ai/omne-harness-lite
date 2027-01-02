@@ -120,7 +120,7 @@ describe('the model of a session, as Session answered it last', () => {
     const { store, read, select } = storeWith([selection(GPT, '4'), selection(CLAUDE, '5')])
     store.subscribe(TENANT, SESSION, () => {})
     await store.load(TENANT, SESSION)
-    expect(store.read(TENANT, SESSION)).toEqual({ kind: 'read', model: GPT, revision: '4' })
+    expect(store.read(TENANT, SESSION)).toEqual({ kind: 'read', model: GPT })
     expect(await store.select(TENANT, SESSION, CLAUDE)).toBeNull()
     expect(select.mock.calls[0]?.[0]).toMatchObject({
       session: SESSION,
@@ -128,7 +128,7 @@ describe('the model of a session, as Session answered it last', () => {
       controlId: 'id-1',
     })
     expect(read).toHaveBeenCalledTimes(2)
-    expect(store.read(TENANT, SESSION)).toEqual({ kind: 'read', model: CLAUDE, revision: '5' })
+    expect(store.read(TENANT, SESSION)).toEqual({ kind: 'read', model: CLAUDE })
     await store.select(TENANT, SESSION, GPT)
     expect(select.mock.calls[1]?.[0]).toMatchObject({ controlId: 'id-2' })
   })

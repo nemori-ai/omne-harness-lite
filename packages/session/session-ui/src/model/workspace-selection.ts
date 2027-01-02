@@ -65,7 +65,7 @@ export interface WorkspaceChoiceHolder {
 
 export type WorkspaceSelectionView =
   | Readonly<{ kind: 'unread' }>
-  | (Readonly<{ kind: 'read' }> & Read)
+  | (Readonly<{ kind: 'read' }> & Omit<Read, 'revision'>)
   | Readonly<{ kind: 'unreadable'; reason: string }>
 
 /** `absent`: nobody keeps what is attached. `one-only`: the server takes one place for a session, so there is only what it selects. */
@@ -152,6 +152,11 @@ const offeringOf = <C>(offered: OfferedChoices<C>): Offering<C> => ({
 })
 
 // Session is the authority on where a session works, the attached sources on what can be picked.
+const selectedOf = (read: Read): WorkspaceSelectionView => {
+  const { revision: _, ...selected } = read
+  return { kind: 'read', ...selected }
+}
+
 export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
   private readonly selections = new Cells<WorkspaceSelectionView>(UNREAD)
   private readonly heres = new Cells<Exclude<AttachedHereView, { kind: 'absent' | 'one-only' }>>(
@@ -214,7 +219,7 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
     if (this.isLatest('selections', key, mine))
       this.selections.show(
         key,
-        read === null ? { kind: 'unreadable', reason: answer.outcome } : { kind: 'read', ...read },
+        read === null ? { kind: 'unreadable', reason: answer.outcome } : selectedOf(read),
       )
     const here = await reading
     if (here === undefined || this.places !== places) return

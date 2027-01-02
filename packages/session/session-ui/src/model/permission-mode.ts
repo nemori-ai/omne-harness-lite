@@ -3,6 +3,7 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
 import { refused, TENANT_UNREAD } from './notices.ts'
 import { notSent } from './session-driver.ts'
+import { sameReading } from './same-reading.ts'
 
 type Client = Pick<ClientOf<SessionProtocol>, 'read-permission-mode' | 'change-permission-mode'>
 type Answer<K extends keyof Client> = Awaited<ReturnType<Client[K]>>
@@ -57,6 +58,10 @@ export function changeText(answer: Answer<'change-permission-mode'>): string | n
       return refused(answer.outcome, '没有改成：').text
   }
 }
+
+/** What a person sees of it: the revision moves with every commit of the session, and only a change is asked by it. */
+const faceOf = (view: ModeView): object =>
+  view.kind === 'read' ? { kind: view.kind, mode: view.mode } : view
 
 type Entry = { view: ModeView; listeners: Set<() => void> }
 
@@ -116,7 +121,9 @@ export class PermissionModeStore {
   private show(tenant: string, session: string, view: ModeView): void {
     const entry = this.entries.get(keyOf(tenant, session))
     if (entry === undefined) return
+    const shown = entry.view
     entry.view = view
+    if (sameReading(faceOf(shown), faceOf(view))) return
     for (const listener of entry.listeners) listener()
   }
 }

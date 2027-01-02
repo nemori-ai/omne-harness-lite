@@ -36,6 +36,20 @@ export interface InkFrame {
   readonly wash: number
 }
 
+const SHADES_A_SCREEN_TELLS = 255
+const sameShade = (a: number, b: number): boolean =>
+  Math.round(a * SHADES_A_SCREEN_TELLS) === Math.round(b * SHADES_A_SCREEN_TELLS)
+
+const sameStrength = (a: InkFrame, b: InkFrame): boolean =>
+  sameShade(a.wash, b.wash) &&
+  a.marks.length === b.marks.length &&
+  a.marks.every((mark, i) => {
+    const other = b.marks[i]!
+    return (
+      mark.key === other.key && mark.tone === other.tone && sameShade(mark.opacity, other.opacity)
+    )
+  })
+
 interface Layer {
   readonly canvases: readonly (HTMLCanvasElement | OffscreenCanvas)[]
   readonly ctxs: readonly CanvasRenderingContext2D[]
@@ -143,12 +157,13 @@ export class InkCanvas {
     const ctx = this.ctx
     if (ctx === null) return
     const begun = inkNow()
-    this.fit()
+    let moved = this.fit() || this.last === null || !sameStrength(this.last, frame)
     for (const mark of frame.marks) {
       const layer = this.layer(mark)
       if (layer !== null) {
-        layer.painter.paint(layer.ctxs, mark.written)
+        if (layer.painter.paint(layer.ctxs, mark.written)) moved = true
         if (mark.tail !== undefined) {
+          moved = true
           layer.painter.erase(layer.ctxs, mark.tail.gone[0], mark.tail.gone[1], 1)
           layer.painter.erase(layer.ctxs, mark.tail.from, mark.tail.to, mark.tail.alpha)
         }
@@ -156,16 +171,16 @@ export class InkCanvas {
     }
     for (const key of Array.from(this.layers.keys()))
       if (!frame.marks.some(mark => mark.key === key)) this.layers.delete(key)
-    this.show(frame)
+    if (moved) this.show(frame)
     const took = inkNow() - begun
     INK_TIMING.frames += 1
     INK_TIMING.total += took
     INK_TIMING.worst = Math.max(INK_TIMING.worst, took)
   }
 
-  private fit(): void {
+  private fit(): boolean {
     const ratio = Math.max(1, Math.min(4, globalThis.devicePixelRatio || 1))
-    if (ratio === this.ratio) return
+    if (ratio === this.ratio) return false
     this.ratio = ratio
     const width = Math.max(1, Math.round((this.area.width * this.size * ratio) / CANVAS))
     this.canvas.width = width
@@ -173,6 +188,7 @@ export class InkCanvas {
     this.scale = width / this.area.width
     this.layers.clear()
     this.scratch = null
+    return true
   }
 
   private layer(mark: InkMark): Layer | null {

@@ -27,7 +27,7 @@ import type { WebPreviewProps } from './view/preview.tsx'
 import type { InLine } from './model/waiting-words.ts'
 import type { AttachedSource } from './model/attached-here.ts'
 import { ArchiveStore, archivedStanding } from './model/archive.ts'
-import { BlockReads, type BlockReadsSource, type ReadsPoint } from './model/block-reads.ts'
+import { BlockReads, type BlockReadsSource } from './model/block-reads.ts'
 import { writeConversationSubject } from './model/conversation-subject.ts'
 import type { BlockSource } from './model/conversation.ts'
 import { GONE } from './model/say.ts'
@@ -249,14 +249,12 @@ function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | und
     kind: string,
     source: BlockSource,
     fallback: ReactNode,
-    point: ReadsPoint,
     preview?: Pick<SessionBlockSubject, 'openPreview'>,
   ) => (
     <ReadBlock
       reads={reads}
       tenant={scope}
       session={session}
-      point={point}
       message={source.message}
       block={source.block}
       draw={read =>
@@ -272,8 +270,8 @@ function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | und
 }
 
 function replyDrawer(reads: BlockReads, scope: string | undefined) {
-  return (session: string, run: string, point: ReadsPoint) => (
-    <ReplyReceipt reads={reads} tenant={scope} session={session} point={point} run={run} />
+  return (session: string, run: string) => (
+    <ReplyReceipt reads={reads} tenant={scope} session={session} run={run} />
   )
 }
 
