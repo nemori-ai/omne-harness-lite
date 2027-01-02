@@ -1,0 +1,1488 @@
+{
+  "model": "z-ai/glm-5.4",
+  "pin": "z-ai/fp8",
+  "endpointSource": {
+    "url": "https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints",
+    "sha256": "23b2f09cb7e5cecfaf70c1ffc36298f4fbcd5f7d2012cd2a7685853112422c7e",
+    "observedAt": "2027-01-01T16:57:09.447Z"
+  },
+  "endpoint": {
+    "tag": "z-ai/fp8",
+    "context_length": 1048576,
+    "max_completion_tokens": 131072,
+    "max_prompt_tokens": null
+  },
+  "samples": {
+    "adjacent-users": {
+      "state": "receipted",
+      "probe": "consecutive-user",
+      "requireParameters": false,
+      "requestSha256": "e5f4312d8b9e10283ee3be2a821bf959ff4faad52bda0ced2b3df74cd7b5be6b",
+      "responseSha256": "00a68488ebc1e3551f7469c52f2488aa04131ca63e339b8fcd93d7d1a4e2f9fb",
+      "status": 200,
+      "requestId": "gen-1798822017-pdZsj6fPy4fKnv0IXgBg",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 22,
+        "completion_tokens": 30,
+        "total_tokens": 52,
+        "cost": 0.0001628,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001628,
+          "upstream_inference_prompt_cost": 3.08e-05,
+          "upstream_inference_completions_cost": 0.000132
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 28,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "assistant-last": {
+      "state": "receipted",
+      "probe": "ends-with-assistant",
+      "requireParameters": false,
+      "requestSha256": "910735b00bf76b7c0539369a43cc9717ff0761ed899aa465b18fb3c577e8e882",
+      "responseSha256": "84b53dcae5a93dc68c58124ac36c3ec060a16ad03c17de607e257bb180bf55d5",
+      "status": 200,
+      "requestId": "gen-1798822014-BYw3ZkSGmr2hoqS0gyD7",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "content": "Is there something I can help you with?",
+      "usage": {
+        "prompt_tokens": 21,
+        "completion_tokens": 234,
+        "total_tokens": 255,
+        "cost": 0.001059,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001059,
+          "upstream_inference_prompt_cost": 2.94e-05,
+          "upstream_inference_completions_cost": 0.0010296
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 224,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "cache-1": {
+      "state": "receipted",
+      "probe": "cachenobp-1",
+      "requireParameters": true,
+      "requestSha256": "7787f99578635ad5d5472dd2f9f1699b6e57db884d000efbbba458cc54e01bf4",
+      "responseSha256": "85eb18dc93a775af53b353438db30495929b502b5a9247cfdc0fa4d0f17816a5",
+      "status": 200,
+      "requestId": "gen-1798822071-aiXyoZQOl9ASwT1CmYVB",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 4124,
+        "completion_tokens": 106,
+        "total_tokens": 4230,
+        "cost": 0.00624,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00624,
+          "upstream_inference_prompt_cost": 0.0057736,
+          "upstream_inference_completions_cost": 0.0004664
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 104,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "cache-2": {
+      "state": "receipted",
+      "probe": "cachenobp-2",
+      "requireParameters": true,
+      "requestSha256": "8cd011e627305373034e78b2d4b263bc13ed944824af2eb2c63159860e4ad57e",
+      "responseSha256": "05f8e7dbaec50b6696ed59ca8b47cfd6c15ed4362321bebd32fd6851591f2a0a",
+      "status": 200,
+      "requestId": "gen-1798822074-qC6dRSbyZ84sbBj5IwLK",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 4242,
+        "completion_tokens": 59,
+        "total_tokens": 4301,
+        "cost": 0.00152896,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 4096,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00152896,
+          "upstream_inference_prompt_cost": 0.00126936,
+          "upstream_inference_completions_cost": 0.0002596
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 57,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "cache-3": {
+      "state": "receipted",
+      "probe": "cachenobp-3",
+      "requireParameters": true,
+      "requestSha256": "3d210cb1a82893c121ee3157085365912aad570c4087b7dcfa26be787abf6913",
+      "responseSha256": "23ac07e7872fcc49adfacc77a767098596965605ff47cee83163ebdcd711decf",
+      "status": 200,
+      "requestId": "gen-1798822076-atue2hpFeDMjk7xFWR88",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 4313,
+        "completion_tokens": 50,
+        "total_tokens": 4363,
+        "cost": 0.00144284,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 4224,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00144284,
+          "upstream_inference_prompt_cost": 0.00122284,
+          "upstream_inference_completions_cost": 0.00022
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 48,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "calib-code": {
+      "state": "receipted",
+      "probe": "calib-code",
+      "requireParameters": true,
+      "requestSha256": "a1d38d14c93e083035f39c1a620b638bf30e3f46ff5a10f2f9906d4dca730bc9",
+      "responseSha256": "828a3d35e4d998daf9d2b836d0d625d416d9e7ac875c37001c731d8293463dab",
+      "status": 200,
+      "requestId": "gen-1798822053-7cLhBdsJjyTBXPosTcE7",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "content": "This TypeScript code defines and exports a simple **addition function**. Here's a breakdown:\n\n```ts\nexport const add = (a: number, b: number) => a + b\n```\n\n## Component by component\n\n- **`export`** — Makes this function available for import in other files, e.g. `import { add } from './math'`\n- **`const add`** — Declares a constant named `add` (constants can't be reassigned)\n- **`(a: number, b: num",
+      "usage": {
+        "prompt_tokens": 39,
+        "completion_tokens": 711,
+        "total_tokens": 750,
+        "cost": 0.003183,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003183,
+          "upstream_inference_prompt_cost": 5.46e-05,
+          "upstream_inference_completions_cost": 0.0031284
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 337,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "calib-zh": {
+      "state": "receipted",
+      "probe": "calib-zh",
+      "requireParameters": true,
+      "requestSha256": "28d1c0d7f835f8f44eb4665039df16d2d6e590e47ea5b3f56b46f6fe7abafe51",
+      "responseSha256": "492a308b2d92caee0947a82183de434e966f53a7e6eccedb29dbd9d09492cf9c",
+      "status": 200,
+      "requestId": "gen-1798822061-j5lhidRGLaNQZoPgd0Yj",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "content": "天空呈蓝色是因为大气分子对太阳光中波长较短的蓝光散射（瑞利散射）远强于红光，使蓝光弥漫整个天空。\n\n**日常例子**：往一杯清水里滴几滴牛奶，用手电筒照射后从侧面观察，水会呈淡蓝色，而直视光束方向则偏橙红色——这与天空变蓝、日出日落变红是同样的散射原理。",
+      "usage": {
+        "prompt_tokens": 27,
+        "completion_tokens": 408,
+        "total_tokens": 435,
+        "cost": 0.001833,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001833,
+          "upstream_inference_prompt_cost": 3.78e-05,
+          "upstream_inference_completions_cost": 0.0017952
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 319,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "changed-prefix": {
+      "state": "receipted",
+      "probe": "changed-prefix",
+      "requireParameters": true,
+      "requestSha256": "b93733ccc0fca147f491802d422575fe8bd03e3ab3a00c2ecde3b090875db5e6",
+      "responseSha256": "077e9fc9bfb2f711d7b12b3a03626f2254afbe66129667e1da97bcfa7ec793a4",
+      "status": 200,
+      "requestId": "gen-1798822043-U2siW7SI1XDLmmrOoL3c",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 93,
+        "completion_tokens": 3,
+        "total_tokens": 96,
+        "cost": 0.0001434,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001434,
+          "upstream_inference_prompt_cost": 0.0001302,
+          "upstream_inference_completions_cost": 1.32e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "continuation": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:09.447Z",
+      "requestSha256": "79154ca8a48e1de59b236449c4b660767da8e3c4a175ca4eebe63c5749768541",
+      "responseSha256": "0c1ba6b6ce55844985b4664ef1d8d090977e7d02fb30531ccbe34236c7cf496b",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822627-WMEukBALet2mpvdtVS0x",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 231,
+        "completion_tokens": 18,
+        "cost": "0.0004026",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [],
+      "answer": "Ticket A17 prints the value **SAPPHIRE-614**."
+    },
+    "effort-high": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:06.823Z",
+      "requestSha256": "5551b53b2cf4a2a1d48d1c09d9fe612c8af5cf27ffb1ee70c781ed6b572038a7",
+      "responseSha256": "6fae4a259ad7fe94b24cdf5852e484080106bc0196436188b9720445d50fbc1e",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822624-kcQHTk9cmEXCWQDqUihS",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 3,
+        "cost": "0.0000482",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [],
+      "answer": "21"
+    },
+    "effort-low": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:05.657Z",
+      "requestSha256": "19a5872213253e6c93609955394fdbb6069583bb7b22c845acd0a6df879d958b",
+      "responseSha256": "23a3ad32f232e5fb7addbb9385fccb07524e8f4f9298d59646758fa030dcc456",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822623-dtppLAkII5BKCNUaoDiH",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 3,
+        "cost": "0.0000482",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [],
+      "answer": "21"
+    },
+    "effort-max": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:06.002Z",
+      "requestSha256": "a1731ca4b18d7acef4aea5e4a97e555dd49821b4fcf562ec841ca61d341b8bf3",
+      "responseSha256": "5ea155049fe12577c393659b0e4204f0ca7fc5aa9ab0830f4c1cd59c9d5b6814",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822624-aqBCvPad0MelxlWOt6s4",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 26,
+        "cost": "0.0001494",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 24,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [
+        {
+          "type": "reasoning.text",
+          "format": "unknown",
+          "fields": [
+            "format",
+            "index",
+            "text",
+            "type"
+          ]
+        }
+      ],
+      "answer": "21"
+    },
+    "effort-medium": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:04.627Z",
+      "requestSha256": "9ba7c9cdb09570f7a75cd32a9e148a8ee68ca3f08015b118395a1167caf840df",
+      "responseSha256": "3d3bd6e6158f451428186a0e7238e4bd7ffb92f2dec80a9f5fa7cf6c96792b08",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822623-Y7iZOji4ZtI85KgdR8Hs",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 3,
+        "cost": "0.0000482",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [],
+      "answer": "21"
+    },
+    "effort-minimal": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:04.223Z",
+      "requestSha256": "5e164c7c95fdce3f29f71e685863b298517a71c438dd39b89df7488acca0917b",
+      "responseSha256": "143d32623c42cba3dcb147c07c791a14f71dd01919268ae2ea658b21b1adb094",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822623-E5wteC2aEN3YcSY57G5I",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 3,
+        "cost": "0.0000482",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [],
+      "answer": "21"
+    },
+    "effort-none": {
+      "state": "reconciled-rejection",
+      "at": "2027-01-01T16:57:03.105Z",
+      "requestSha256": "581baa504ec10f64116c41ee9103d1ed3e0f81f06dac01ebd5210dd7646a0bf0",
+      "responseSha256": "6918ec00244329f642fc3ac49a6459464da8edc25230197118a77307879fe882",
+      "reason": "Reasoning is mandatory for this endpoint and cannot be disabled.",
+      "accountedUsd": "0",
+      "status": 400
+    },
+    "effort-xhigh": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:06.553Z",
+      "requestSha256": "509a207eba7d2a98ed9a071487f5e078363c99b3bc0399faa64d651c809cba21",
+      "responseSha256": "ee43c518ded80b486d5a94f11b8842d1e3763d6c05d9e0e382c5012c6bb9e91d",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822624-7HiUgWQeEX7A1pyUvKpO",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 4,
+        "cost": "0.0000526",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [
+        {
+          "type": "reasoning.text",
+          "format": "unknown",
+          "fields": [
+            "format",
+            "index",
+            "text",
+            "type"
+          ]
+        }
+      ],
+      "answer": "21"
+    },
+    "empty-content": {
+      "state": "reconciled-rejection",
+      "probe": "empty-user",
+      "requireParameters": false,
+      "requestSha256": "f0f120380d64e4d33bc89c0ab00a22913f6a8102cc8a3fa51965074ee3a1d223",
+      "responseSha256": "199378c8c0463cf1a9f313755c2c9395209c674b7927b7b7890f44723478298b",
+      "status": 400,
+      "error": "Input must have at least 1 token."
+    },
+    "fixture": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:05.628Z",
+      "requestSha256": "9af7fc5a507704568f0592bd352cad795fd41b52edcab8788b0e868bbbed129e",
+      "responseSha256": "eb2b33cdfde53824faae49abdbaf5a328402add6796e26c218d26d3693d814ea",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822623-FVDp7AwnwXLDiK6tWdR5",
+      "finish": "tool_calls",
+      "usage": {
+        "prompt_tokens": 184,
+        "completion_tokens": 34,
+        "cost": "0.0004072",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 22,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [
+        {
+          "type": "reasoning.text",
+          "format": "unknown",
+          "fields": [
+            "format",
+            "index",
+            "text",
+            "type"
+          ]
+        }
+      ],
+      "answer": "",
+      "toolCalls": [
+        {
+          "id": "call_9d2394acefc04ae3ad194e62",
+          "name": "read_ticket",
+          "arguments": "{\"id\":\"A17\"}"
+        }
+      ],
+      "tool": "read_ticket",
+      "arguments": "{\"id\":\"A17\"}",
+      "countedVisibleTokens": 123
+    },
+    "image-0": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:06.004Z",
+      "requestSha256": "92a7d484c13a60dca047b898e41ec3343ae851e6d8d755ccdf404e65e8b273ef",
+      "responseSha256": "bc4699b3f9e02119fcae02a23341b78bd54e4f85b9dbfd48633b213694c7fc0d",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822624-gXTIz4XPrT3oR5fzSCEo",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 23,
+        "completion_tokens": 91,
+        "cost": "0.0004326",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 68,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [
+        {
+          "type": "reasoning.text",
+          "format": "unknown",
+          "fields": [
+            "format",
+            "index",
+            "text",
+            "type"
+          ]
+        }
+      ],
+      "answer": "There's no image attached to your message. Could you please share the image you'd like me to describe?"
+    },
+    "image-1024": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:05.511Z",
+      "requestSha256": "75c14895e7c2bf259a16625cd53791f90bf860749a72da9c89b72f490619555d",
+      "responseSha256": "3abe1e17e9aa7bc6ad13310a8b83be66fb8180a9f4fff0c9f2ee3281afa6fbcf",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822624-7ZQpb8uymokqH5snuXGq",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 1394,
+        "completion_tokens": 28,
+        "cost": "0.0020748",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 26,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [
+        {
+          "type": "reasoning.text",
+          "format": "unknown",
+          "fields": [
+            "format",
+            "index",
+            "text",
+            "type"
+          ]
+        }
+      ],
+      "answer": "Blue"
+    },
+    "image-192": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:06.689Z",
+      "requestSha256": "0e7744949822b2b77a77cddae82f7b092a8545fde0533fafdd1561689704cfa7",
+      "responseSha256": "d0bea8b02a021cce11eab89036160a71b58a51b87546ccd16f94980561161e8c",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822624-6N2k31IqosRwKhI2NcS4",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 74,
+        "completion_tokens": 18,
+        "cost": "0.0001828",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [
+        {
+          "type": "reasoning.text",
+          "format": "unknown",
+          "fields": [
+            "format",
+            "index",
+            "text",
+            "type"
+          ]
+        }
+      ],
+      "answer": "Blue"
+    },
+    "image-224x896": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:05.960Z",
+      "requestSha256": "d0ffba6d33dd2c2999553eee90dfe3d89b273c413890fb3f07bac73a1be4ec59",
+      "responseSha256": "d5523b09a1dddbc25b70512cd6637fb690112516cb477fc92705d4dc1a06054c",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822624-N1i3TLShsLKI8aTK0b2p",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 281,
+        "completion_tokens": 41,
+        "cost": "0.0005738",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 39,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [
+        {
+          "type": "reasoning.text",
+          "format": "unknown",
+          "fields": [
+            "format",
+            "index",
+            "text",
+            "type"
+          ]
+        }
+      ],
+      "answer": "Blue"
+    },
+    "image-384": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:05.880Z",
+      "requestSha256": "fe4a1a983c7883f74feb19c5293bc8f97b78b8d249fa29415e9570a43e0abb64",
+      "responseSha256": "868843c72d3b1a7f077bc02455fd73786fe9b6e6111e1eceb90320642f02217b",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822623-SgelJNt6yQYHJwaJ9Wxw",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 221,
+        "completion_tokens": 29,
+        "cost": "0.000437",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 27,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [
+        {
+          "type": "reasoning.text",
+          "format": "unknown",
+          "fields": [
+            "format",
+            "index",
+            "text",
+            "type"
+          ]
+        }
+      ],
+      "answer": "Blue"
+    },
+    "image-768": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:06.240Z",
+      "requestSha256": "1ef7f6fe9257b5e21d78743ce98aa350189c466fc48b0be574b4f8e36adf18db",
+      "responseSha256": "054b8acc480556e63b0d461cd901c1230db59d30afce75a7c50ffbd86912d191",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822624-W38ss8eoykC2gbMOqqBh",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 809,
+        "completion_tokens": 29,
+        "cost": "0.0012602",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 27,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [
+        {
+          "type": "reasoning.text",
+          "format": "unknown",
+          "fields": [
+            "format",
+            "index",
+            "text",
+            "type"
+          ]
+        }
+      ],
+      "answer": "Blue"
+    },
+    "image-896x224": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:05.560Z",
+      "requestSha256": "b97c1b92e7a11614bde4052ca4411188feff0034fd496ac53160a6779aaa1d41",
+      "responseSha256": "aaf89fc7a951df677cefb8ebbe55dd66635bbb60a8122bda0edfe6751d411bd7",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822623-N5tIUdT7R9mAynG5PUPf",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 281,
+        "completion_tokens": 106,
+        "cost": "0.0008598",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 103,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [
+        {
+          "type": "reasoning.text",
+          "format": "unknown",
+          "fields": [
+            "format",
+            "index",
+            "text",
+            "type"
+          ]
+        }
+      ],
+      "answer": "Teal"
+    },
+    "plain": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:04.417Z",
+      "requestSha256": "c19d1cf5df5302db57c80645f82cf176b859a61f39413cb49cd64d25006b1a19",
+      "responseSha256": "3fe4941479da6a55ff2f40fe664507349d280a65e4e3274d8e3d27d0465c0d3c",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822623-dFn6wlDkqS2QoqndeXpC",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 29,
+        "cost": "0.0001626",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 27,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [
+        {
+          "type": "reasoning.text",
+          "format": "unknown",
+          "fields": [
+            "format",
+            "index",
+            "text",
+            "type"
+          ]
+        }
+      ],
+      "answer": "21"
+    },
+    "reasoning-off": {
+      "state": "reconciled-rejection",
+      "at": "2027-01-01T16:57:03.089Z",
+      "requestSha256": "bfaffb56dc272ed915a1fdc6ebf8b46c3cc9dedbd9da3e7d8c034d0dde3bcd78",
+      "responseSha256": "6918ec00244329f642fc3ac49a6459464da8edc25230197118a77307879fe882",
+      "reason": "Reasoning is mandatory for this endpoint and cannot be disabled.",
+      "accountedUsd": "0",
+      "status": 400
+    },
+    "release-tools": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:06.084Z",
+      "requestSha256": "0ab9411a98b6f068da58fb685f17340343c559edd09372f9f625c7317d446ff0",
+      "responseSha256": "56fcfd17f05c670b7f147fbd734b5f6354a2de75ef1800218beab784e73a78a0",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822623-QBoI1l1FdzBGjiQNaJDX",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 7729,
+        "completion_tokens": 18,
+        "cost": "0.0108998",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [
+        {
+          "type": "reasoning.text",
+          "format": "unknown",
+          "fields": [
+            "format",
+            "index",
+            "text",
+            "type"
+          ]
+        }
+      ],
+      "answer": "51",
+      "countedVisibleTokens": 7302
+    },
+    "reminder-tail-system": {
+      "state": "receipted",
+      "probe": "reminder-tail-system",
+      "requireParameters": true,
+      "requestSha256": "5a69b812561b6908e4395db7431379f067d27262d2d3e2ea0854ad7cb6e8b490",
+      "responseSha256": "892a4b003c4615f5064b2a8ade92f618d898de6e74380964a38673bb1d2ec5ee",
+      "status": 200,
+      "requestId": "gen-1798822025-y1tvTE5ndnbbDH13e4VH",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "content": "OK",
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 47,
+        "total_tokens": 85,
+        "cost": 0.00026,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00026,
+          "upstream_inference_prompt_cost": 5.32e-05,
+          "upstream_inference_completions_cost": 0.0002068
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 45,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "reminder-tail-user": {
+      "state": "receipted",
+      "probe": "reminder-tail-user",
+      "requireParameters": true,
+      "requestSha256": "47000d3581e821c5b2c4e7191fc586661131d345b4dfc5cb4c5bf84da1716601",
+      "responseSha256": "0487d2bcf7f0cda682a64e2df16b3854c1ffba00fa0c27976109db029dd38d56",
+      "status": 200,
+      "requestId": "gen-1798822026-GG3yKogrhuouoIJff0Ml",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "content": "OK",
+      "usage": {
+        "prompt_tokens": 48,
+        "completion_tokens": 156,
+        "total_tokens": 204,
+        "cost": 0.0007536,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0007536,
+          "upstream_inference_prompt_cost": 6.72e-05,
+          "upstream_inference_completions_cost": 0.0006864
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 154,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "replay-altered": {
+      "state": "receipted",
+      "probe": "replay-corrupt",
+      "requireParameters": true,
+      "requestSha256": "28ad137b20779f56ee2abfb83ec7cc1bd04771ee7cb22070d8ceaaa58a3cda6d",
+      "responseSha256": "bc3dbb5eb92c18296900cc38a8c4fd869829b7cdcc920db349371d1eed2bc63f",
+      "status": 200,
+      "requestId": "gen-1798822041-veVUydajfP1ZMq5M3Vyy",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 71,
+        "completion_tokens": 3,
+        "total_tokens": 74,
+        "cost": 0.0001126,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001126,
+          "upstream_inference_prompt_cost": 9.94e-05,
+          "upstream_inference_completions_cost": 1.32e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "replay-changed": {
+      "state": "receipted",
+      "probe": "changed-prefix",
+      "requireParameters": true,
+      "requestSha256": "b93733ccc0fca147f491802d422575fe8bd03e3ab3a00c2ecde3b090875db5e6",
+      "responseSha256": "077e9fc9bfb2f711d7b12b3a03626f2254afbe66129667e1da97bcfa7ec793a4",
+      "status": 200,
+      "requestId": "gen-1798822043-U2siW7SI1XDLmmrOoL3c",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 93,
+        "completion_tokens": 3,
+        "total_tokens": 96,
+        "cost": 0.0001434,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001434,
+          "upstream_inference_prompt_cost": 0.0001302,
+          "upstream_inference_completions_cost": 1.32e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "replay-omitted": {
+      "state": "receipted",
+      "probe": "replay-bare",
+      "requireParameters": true,
+      "requestSha256": "b4e96787c8b22a74c6ce02ac024550428ac07e0b2d27a367257c931499f9c18c",
+      "responseSha256": "eb34635a30d7137352de6fac2963b8723c4fb1c8572a0801dfc21f137c522201",
+      "status": 200,
+      "requestId": "gen-1798822039-fQiWvYNJrRkXIWnIAYng",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 71,
+        "completion_tokens": 3,
+        "total_tokens": 74,
+        "cost": 0.0001126,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001126,
+          "upstream_inference_prompt_cost": 9.94e-05,
+          "upstream_inference_completions_cost": 1.32e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "replay-retained": {
+      "state": "receipted",
+      "probe": "replay-2",
+      "requireParameters": true,
+      "requestSha256": "7cfc2c379243a54cde27bb790456eac9c5abef00cb81ae2cd5db8e166950a4da",
+      "responseSha256": "e71d0e1e5310cff914529181030614aa1363eabceef1d62d7ee66eebf9e947e6",
+      "status": 200,
+      "requestId": "gen-1798822035-QEDiPFf9XdUI1Dvtiyzv",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 86,
+        "completion_tokens": 3,
+        "total_tokens": 89,
+        "cost": 0.0001336,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001336,
+          "upstream_inference_prompt_cost": 0.0001204,
+          "upstream_inference_completions_cost": 1.32e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "sampling-seed": {
+      "state": "reconciled-rejection",
+      "probe": "strict-seed",
+      "requireParameters": true,
+      "requestSha256": "10c993aef7db9f917989d08b4e4aa0c22e8511485a30b68824491f2edeae20cc",
+      "responseSha256": "9efc1c1ae321c2f857e8385db3bd235072a289b896e05ab7ed150a5be7fb46c1",
+      "status": 404,
+      "error": "No endpoints found for z-ai/glm-5.4. Every candidate endpoint was removed during routing: Filter by Parameters removed reka, inworld/us, venice/fp8, modal, baseten/fp8, z-ai/fp8; Filter by Fallback removed thinkingmachines/fp4, primalabs/nvfp4, inference-net/fp4/us, inference-net/fp4, pearl-research/fp8, morph/nvfp4, doubleword/nvfp4, river, deepinfra/fp4, friendli, wafer/us, wafer/fp8, primeintel"
+    },
+    "sampling-temperature": {
+      "state": "receipted",
+      "probe": "strict-temperature",
+      "requireParameters": true,
+      "requestSha256": "d9695e76cd8e8a9438f8c0313f48d4104edd5c69ba53280e3b1df52078a58153",
+      "responseSha256": "b90115be32472d1809eb96dde8f6aba22dd34585cce8a6f23f32cb79b71dad6b",
+      "status": 200,
+      "requestId": "gen-1798821988-t45MMYT9t8jlgIbJfsUt",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 19,
+        "completion_tokens": 35,
+        "total_tokens": 54,
+        "cost": 0.0001806,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001806,
+          "upstream_inference_prompt_cost": 2.66e-05,
+          "upstream_inference_completions_cost": 0.000154
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 33,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "sampling-top_k": {
+      "state": "receipted",
+      "probe": "sampling-top_k",
+      "requireParameters": false,
+      "requestSha256": "d56355b67c04cdc244e653e6adf801a2f780eed208380b85c717a6850364b799",
+      "responseSha256": "1eef6b32d3278ac08f71d14414a94b2ae3e60cb9a4ee3a4adcbaba612e216cf8",
+      "status": 200,
+      "requestId": "gen-1798821984-VWs2YCbWuNRd1PuFXO56",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 19,
+        "completion_tokens": 42,
+        "total_tokens": 61,
+        "cost": 0.0002114,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002114,
+          "upstream_inference_prompt_cost": 2.66e-05,
+          "upstream_inference_completions_cost": 0.0001848
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 40,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "sampling-top_p": {
+      "state": "receipted",
+      "probe": "strict-top_p",
+      "requireParameters": true,
+      "requestSha256": "ad73f7e6b17699d9daaa0dad2336c824b9a815f200fe0bd9fe8d6f948ce57495",
+      "responseSha256": "c728ab827ddb7811889f021e5d3cc95bf8113e182da2ab5884cea525e2004e98",
+      "status": 200,
+      "requestId": "gen-1798821990-Pd7EXiY6hAv11O15dtOd",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "stop",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "content": "ok",
+      "usage": {
+        "prompt_tokens": 19,
+        "completion_tokens": 20,
+        "total_tokens": 39,
+        "cost": 0.0001146,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001146,
+          "upstream_inference_prompt_cost": 2.66e-05,
+          "upstream_inference_completions_cost": 8.8e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 18,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "short-output": {
+      "state": "receipted",
+      "probe": "length",
+      "requireParameters": true,
+      "requestSha256": "bfc03abad8c13e2d64cc57f28cfc0efc825319c0d755c2eebcc650eff9627c8b",
+      "responseSha256": "f2ced49b50fb7655e0faa2cfe2460f0a1988c118091bfe0039128c0448fb1dd3",
+      "status": 200,
+      "requestId": "gen-1798822047-tM9XdRKa2izbNriNOX9d",
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "finish": "length",
+      "reasoningDetails": [
+        "reasoning.text/unknown"
+      ],
+      "toolCalls": [],
+      "content": null,
+      "usage": {
+        "prompt_tokens": 40,
+        "completion_tokens": 16,
+        "total_tokens": 56,
+        "cost": 0.0001264,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001264,
+          "upstream_inference_prompt_cost": 5.6e-05,
+          "upstream_inference_completions_cost": 7.04e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool": {
+      "state": "receipted",
+      "at": "2027-01-01T16:57:05.264Z",
+      "requestSha256": "9af7fc5a507704568f0592bd352cad795fd41b52edcab8788b0e868bbbed129e",
+      "responseSha256": "3324ec5a41cb892ea39fa7c72edf20b002422182f0f75eb232bf334008e52b47",
+      "status": 200,
+      "provider": "Z.AI",
+      "upstreamModel": "z-ai/glm-5.4",
+      "requestId": "gen-1798822623-bOfB00vBeuQEXUbXnq00",
+      "finish": "tool_calls",
+      "usage": {
+        "prompt_tokens": 184,
+        "completion_tokens": 32,
+        "cost": "0.0003984",
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 20,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailShapes": [
+        {
+          "type": "reasoning.text",
+          "format": "unknown",
+          "fields": [
+            "format",
+            "index",
+            "text",
+            "type"
+          ]
+        }
+      ],
+      "answer": "",
+      "toolCalls": [
+        {
+          "id": "call_ff69f0eaa6364892a8032a77",
+          "name": "read_ticket",
+          "arguments": "{\"id\":\"A17\"}"
+        }
+      ],
+      "tool": "read_ticket",
+      "arguments": "{\"id\":\"A17\"}",
+      "countedVisibleTokens": 123
+    },
+    "tool-named": {
+      "state": "reconciled-rejection",
+      "at": "2027-01-01T16:57:03.081Z",
+      "requestSha256": "3df5563011a67642932dc51c881ef91f7d272046dfef4b35c1e30e54dff0d2bd",
+      "responseSha256": "5f4c961fc43cf662c268da081e75ae010125c84f1cbcb43a28830c8e19b5b03b",
+      "reason": "No endpoints found for z-ai/glm-5.4. Every candidate endpoint was removed during routing: Filter by Tool Compatibility removed z-ai/fp8; Filter by Fallback removed thinkingmachines/fp4, primalabs/nvfp4, inference-net/fp4/us, inference-net/fp4, pearl-research/fp8, morph/nvfp4, doubleword/nvfp4, river, deepinfra/fp4, friendli, reka, wafer/us, wafer/fp8, inworld/us, primeintellect, doubleword/nvfp4/eu, inferact-vllm/openrouter, chutes/fp4, venice/fp8, parasail/fp8, amazon-bedrock/global, mistral/nvfp4, nebius/fp8, modal, crusoe, baseten/fp8, amazon-bedrock/us, morph/fast, alibaba.",
+      "accountedUsd": "0",
+      "status": 404
+    },
+    "tool-none": {
+      "state": "reconciled-rejection",
+      "at": "2027-01-01T16:57:03.152Z",
+      "requestSha256": "ac0c11541c1058b84c2a732e823227d4cdc0b74800e09c5a003fbb614c2de70c",
+      "responseSha256": "5f4c961fc43cf662c268da081e75ae010125c84f1cbcb43a28830c8e19b5b03b",
+      "reason": "No endpoints found for z-ai/glm-5.4. Every candidate endpoint was removed during routing: Filter by Tool Compatibility removed z-ai/fp8; Filter by Fallback removed thinkingmachines/fp4, primalabs/nvfp4, inference-net/fp4/us, inference-net/fp4, pearl-research/fp8, morph/nvfp4, doubleword/nvfp4, river, deepinfra/fp4, friendli, reka, wafer/us, wafer/fp8, inworld/us, primeintellect, doubleword/nvfp4/eu, inferact-vllm/openrouter, chutes/fp4, venice/fp8, parasail/fp8, amazon-bedrock/global, mistral/nvfp4, nebius/fp8, modal, crusoe, baseten/fp8, amazon-bedrock/us, morph/fast, alibaba.",
+      "accountedUsd": "0",
+      "status": 404
+    },
+    "tool-required": {
+      "state": "reconciled-rejection",
+      "at": "2027-01-01T16:57:03.084Z",
+      "requestSha256": "76c476d8aa3d8e4d4e5bf9e756c281c22be8648762ee4ecd2f65ef8fd14a47ae",
+      "responseSha256": "ba7b995630e638e6a80e2cf9d8726a4089d9b6f9d9c8e7c5597deb9459ca1e8a",
+      "reason": "No endpoints found for z-ai/glm-5.4. Every candidate endpoint was removed during routing: Filter by Tool Compatibility removed friendli, nebius/fp8, z-ai/fp8; Filter by Fallback removed thinkingmachines/fp4, primalabs/nvfp4, inference-net/fp4/us, inference-net/fp4, pearl-research/fp8, morph/nvfp4, doubleword/nvfp4, river, deepinfra/fp4, reka, wafer/us, wafer/fp8, inworld/us, primeintellect, doubleword/nvfp4/eu, inferact-vllm/openrouter, chutes/fp4, venice/fp8, parasail/fp8, amazon-bedrock/global, mistral/nvfp4, modal, crusoe, baseten/fp8, amazon-bedrock/us, morph/fast, alibaba.",
+      "accountedUsd": "0",
+      "status": 404
+    }
+  },
+  "coldCalibration": {
+    "tokenizer": "o200k_base",
+    "samples": [
+      "tool",
+      "fixture",
+      "release-tools"
+    ],
+    "maxPositiveResidual": 427,
+    "controllingSamples": [
+      "release-tools"
+    ]
+  }
+}

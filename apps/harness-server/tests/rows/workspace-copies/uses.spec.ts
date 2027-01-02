@@ -43,6 +43,7 @@ const mayWrite = (options: {
   onlyRead?: readonly { root: string; but: readonly string[] }[]
   root?: string | null
   line?: object
+  isLet?: boolean
 }) =>
   landingPermits({
     lines: lines(options.line ?? work('running')),
@@ -50,12 +51,24 @@ const mayWrite = (options: {
       ({ stands: options.stands ?? 'allowed', onlyRead: options.onlyRead ?? [] }) as never,
     rootOf: async () => (options.root === undefined ? '/shop' : options.root),
     isBelow: (root, path) => path === root || path.startsWith(`${root}/`),
-  }).mayWrite({ tenant, line: at.line, source: {} as never, paths: PATHS })
+  }).mayWrite({
+    tenant,
+    line: at.line,
+    source: {} as never,
+    paths: PATHS,
+    isLet: options.isLet ?? false,
+  })
 
 it('lets a line write in the source what the file tool of its session would write there without asking', async () => {
   expect(await mayWrite({})).toEqual({ kind: 'allowed' })
   for (const stands of ['asks', 'denied', 'partly'])
     expect(await mayWrite({ stands })).toEqual({ kind: 'denied', paths: PATHS })
+})
+
+it('asks a person no more who let it land, and allows nothing that is not allowed', async () => {
+  const let_ = async (stands: string) => (await mayWrite({ stands, isLet: true })).kind
+  expect([await let_('asks'), await let_('reviews')]).toEqual(['allowed', 'allowed'])
+  expect([await let_('denied'), await let_('partly')]).toEqual(['denied', 'denied'])
 })
 
 it('names the paths that are only read, but not those below that may be written', async () => {

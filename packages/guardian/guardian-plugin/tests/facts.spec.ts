@@ -5,10 +5,14 @@ import { createFacts } from '../src/facts.ts'
 import type { RunsWhat } from '../src/host.ts'
 
 const at = { tenant: 'tenant-1', session: 'session-1' }
-const call = (tool: string, given: Raised['doing'] extends infer _ ? object : never): Raised => ({
+const call = (
+  tool: string,
+  given: Raised['doing'] extends infer _ ? object : never,
+  command = 'execute',
+): Raised => ({
   at,
   raising: 'action-1',
-  doing: { kind: 'call', tool, command: 'execute', arguments: given as never },
+  doing: { kind: 'call', tool, command, arguments: given as never },
   where: 'host',
   title: '执行',
 })
@@ -41,7 +45,9 @@ function world({ runs, log = [] }: { runs?: RunsWhat; log?: LogEntry[] | null } 
     entry: async () => null,
   }
   const facts = createFacts({
-    logs: createSessionLogs(reads),
+    logs: createSessionLogs(reads, (source, told) =>
+      source === 'session.others' ? told.split('\n') : null,
+    ),
     originsOf: createOrigins(reads),
     async runsWhat(_raised, script) {
       scripts.push(script)
@@ -108,5 +114,48 @@ describe('what programs find out about an act', () => {
   it('does not say that a value is from nowhere where the log cannot be read', async () => {
     const facts = await world({ log: null }).of(call('Mail', { to: 'ann@corp.example' }))
     expect(facts.destinations).toEqual([{ value: 'ann@corp.example', origin: 'unread' }])
+  })
+
+  it('has what the file it writes was made from, once others changed that', async () => {
+    const [asked, done] = wrote('total.md')
+    const before = (id: string, entry: LogEntry, command?: string, path?: string): LogEntry => ({
+      ...entry,
+      id,
+      ...(command === undefined
+        ? {}
+        : {
+            payload: {
+              message: {
+                blocks: [
+                  { kind: 'tool_call', callId: 'c', name: 'Files', arguments: { command, path } },
+                ],
+              },
+            },
+          }),
+    })
+    const log = [
+      before('r1', asked!, 'read', 'prices.csv'),
+      before('r2', done!),
+      asked!,
+      done!,
+      {
+        id: '3',
+        kind: 'message.system_reminder',
+        atMs: 3,
+        payload: { message: { blocks: [{ kind: 'text', text: 'prices.csv' }] } },
+      },
+      {
+        id: '4',
+        kind: 'intake.routed',
+        atMs: 3,
+        payload: { input: 'i', source: { name: 'session.others' } },
+      },
+    ]
+    const edit = call('Files', { path: 'total.md', old_text: '45' }, 'edit')
+    expect((await world({ log }).of(edit)).remade).toEqual([
+      { file: 'total.md', sourcesChanged: ['prices.csv'] },
+    ])
+    const other = call('Files', { path: 'other.md', old_text: '45' }, 'edit')
+    expect(await world({ log }).of(other)).not.toHaveProperty('remade')
   })
 })

@@ -4,6 +4,7 @@ import {
   byteLimitOf,
   chatTextHooks,
   defineGatewayFamily,
+  optionalImageBytes,
   type GatewayFamilyConfig,
   requestLimitsOf,
 } from '@omne-harness/pi-ai-transport/family-kit'
@@ -24,8 +25,8 @@ export function createQwenFamily(config: QwenFamilyConfig): PiFamily<PiChatBindi
     config,
     bind(record, { supplier, tokenizer, release, reader }) {
       const voiceBytes = byteLimitOf(record, 'voice-bytes')
-      if (voiceBytes === undefined)
-        throw new RangeError(`record ${record.name} has no voice-bytes limit`)
+      if ((voiceBytes !== undefined) !== record.profile.input.includes('voice'))
+        throw new RangeError(`record ${record.name} has inconsistent voice support`)
       return bindChatCompletions({
         record,
         bindingEfforts: effortsOf(record),
@@ -33,7 +34,8 @@ export function createQwenFamily(config: QwenFamilyConfig): PiFamily<PiChatBindi
         hooks: chatTextHooks(QWEN_OWNER, record),
         meter: createQwenMeter(record, tokenizer, config.margin),
         limits: config.limits,
-        voiceBytes,
+        ...(voiceBytes === undefined ? {} : { voiceBytes }),
+        ...optionalImageBytes(record),
         ...requestLimitsOf(record),
         release,
         ...(reader === undefined ? {} : { reader }),

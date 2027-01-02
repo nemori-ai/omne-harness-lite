@@ -210,17 +210,18 @@ export async function world({ permits, session = nobody, ...over }: Over = {}) {
   const build = (
     of: string,
     roots: readonly RootOfWork[],
-    asked: Readonly<{ operation?: string; name?: string; by?: Access<string> }> = {},
+    asked: Readonly<{ operation?: string; name?: string; by?: Access<string>; held?: string }> = {},
   ) =>
     service.build(asked.by ?? ALICE, {
       operation: op(asked.operation ?? `build-${of}`),
       line: line(of),
       name: asked.name ?? of,
       roots,
+      ...(asked.held !== undefined && { held: asked.held }),
     })
   /** A copy of that place for that line, as it was built. */
-  const copyOf = async (of: string, at: InstanceAt) => {
-    const built = await build(of, [rootOf(at)])
+  const copyOf = async (of: string, at: InstanceAt, held?: string) => {
+    const built = await build(of, [rootOf(at)], held === undefined ? {} : { held })
     if (built.kind !== 'built') throw new Error(JSON.stringify(built))
     const [root] = built.roots
     return { copy: root!.copy!, directory: root!.directory }

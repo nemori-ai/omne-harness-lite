@@ -144,6 +144,12 @@ export function replyingText(replying: Replying | null): string {
     : '每一句先给你看，你放行才发。'
 }
 
+/** Where what colleagues want made is made, for the switch in the note. */
+export const madeThereText = (isThere: boolean): string =>
+  isThere
+    ? '同事要的活就在这里面做，没给你看过的也会落在里面；做着的时候，答话都先给你看。'
+    : '同事要的活另开一份副本做，你放行交出去之后才合进来。'
+
 export const WAYS: Readonly<Record<Placed['how'], string>> = {
   fixed: '写死',
   asks: '让它填',

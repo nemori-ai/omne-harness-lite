@@ -56,9 +56,9 @@ export type PermitPorts = Readonly<{
 
 const unavailable = (diagnostic: string) => ({ kind: 'unavailable', diagnostic }) as const
 
-/** The two that are asked when an agent writes to the source itself. Nobody is there to be asked, so what a person would be asked is not allowed. */
+/** The two that are asked when an agent writes to the source itself. Nobody is there to be asked, so what a person would be asked is not allowed, but where they let it land before. */
 export const landingPermits = (ports: PermitPorts): LandingPermits => ({
-  async mayWrite({ tenant, line, source, paths }) {
+  async mayWrite({ tenant, line, source, paths, isLet }) {
     const at = await ports.lines.standing({ tenant, session: line as string as SessionId })
     if (at.kind !== 'work') return unavailable(`the session of ${line}: ${at.kind}`)
     const [writing, root] = await Promise.all([
@@ -68,7 +68,8 @@ export const landingPermits = (ports: PermitPorts): LandingPermits => ({
     if (writing === null) return unavailable(`what the session of ${line} may write`)
     if (root === null) return unavailable('where the source is')
     if (writing.stands === 'unavailable') return unavailable('the gate of the file tool')
-    if (writing.stands !== 'allowed') return { kind: 'denied', paths }
+    const isAskedOf = writing.stands === 'asks' || writing.stands === 'reviews'
+    if (writing.stands !== 'allowed' && !(isLet && isAskedOf)) return { kind: 'denied', paths }
     const barred = paths.filter(path => {
       const at = join(root, path)
       return writing.onlyRead.some(

@@ -109,6 +109,8 @@ export type CopyMore = Readonly<{
   isClashUntold?: boolean
   taking: Taking | null
   said: SaidOfLanding | null
+  held?: string
+  isLet?: true
   wentBack: Readonly<{ checkpoint: CheckpointId; base: CheckpointId }> | null
   lodging: Lodging
   run?: string

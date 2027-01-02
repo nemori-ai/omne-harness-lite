@@ -5,7 +5,6 @@ import type { CategoryAsker } from '@omne-harness/assets'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { sessionContextBlocksKey } from '@omne-harness/session-cordis-contract/cordis'
-import { BROUGHT_TOLD } from '@omne-harness/skill'
 import { OFFICIAL_SKILLS as SKILL_SKILLS } from '@omne-harness/skill-host-local'
 import type { SkillAccess, SkillCatalog } from '@omne-harness/skill-contract'
 import { skillCategory } from '@omne-harness/skill-host-local/cordis'
@@ -23,7 +22,8 @@ import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { bringOfficialSkills, officialSkillPorts } from './official-skills.ts'
 import { skillPortraitOf } from './portrait.ts'
 import { provideSessionSkills, sessionSkillsKey } from './session-skills.ts'
-import { broughtSkillsBlockOf, WORKSPACE_SKILLS_BLOCK } from './brought-block.ts'
+import { BROUGHT_SKILLS, WORKSPACE_SKILLS_BLOCK } from './brought-block.ts'
+import { broughtBlockOf } from '../tenant-assets/brought-block.ts'
 import {
   broughtSkillsOf,
   routedSkills,
@@ -118,7 +118,7 @@ export const skillsRow = defineRow({
     ctx.inject([sessionContextBlocksKey], child => {
       child[sessionContextBlocksKey].register(
         WORKSPACE_SKILLS_BLOCK,
-        broughtSkillsBlockOf(child, broughtSkillsOf(host, BROUGHT_TOLD.skills)),
+        broughtBlockOf(child, BROUGHT_SKILLS, broughtSkillsOf(host, BROUGHT_SKILLS.bounds.things)),
       )
     })
     ctx.on('dynamis-cordis/changed', () => void host.warm())

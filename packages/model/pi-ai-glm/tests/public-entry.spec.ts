@@ -4,12 +4,12 @@ import { FAMILY } from './support/glm.ts'
 import { GLM_OWNER, GLM_RECORDS, officialGlmProfiles } from '../src/index.ts'
 
 const expected = [
-  'z-ai/glm-5.2',
   'z-ai/glm-5.3',
   'z-ai/glm-5.3-flash',
   'z-ai/glm-5.3-flashx',
   'z-ai/glm-5.3-flashx-legal',
   'z-ai/glm-5.3-prime',
+  'z-ai/glm-5.4',
 ]
 const input = {
   retryPolicy: { owner: 'test', name: 'retry', revision: '1', digest: 'f'.repeat(64) },
@@ -37,7 +37,12 @@ const png = {
   bytes: '99',
   digest: 'picture',
 }
-const expectedImages = ['z-ai/glm-5.3-flash', 'z-ai/glm-5.3-flashx', 'z-ai/glm-5.3-flashx-legal']
+const expectedImages = [
+  'z-ai/glm-5.3-flash',
+  'z-ai/glm-5.3-flashx',
+  'z-ai/glm-5.3-flashx-legal',
+  'z-ai/glm-5.4',
+]
 it('exposes every current route through the release profile and binds its exact adoption without a credential', async () => {
   const profiles = officialGlmProfiles(input)
   expect(profiles).toHaveLength(6)

@@ -16,8 +16,9 @@ const typedSchema = z.strictObject({
   outside: z.boolean(),
   answers: z.string().nullable(),
   text: z.string(),
-  /** There for what was made, and not for a message: the files that go with it. */
+  /** There for what was made, and not for a message: the files that go with it, and whether what it changed in its copy lands. */
   files: z.array(z.string()).optional(),
+  lands: z.literal(true).optional(),
 })
 const { $schema: _dialect, ...schema } = z.toJSONSchema(typedSchema) as Record<string, unknown>
 export const imMessageSchema = tree(schema)
@@ -74,7 +75,7 @@ const whom = ({ to, outside }: Pick<Preview, 'to' | 'outside'>): string => {
 
 type Typed = z.infer<typeof typedSchema>
 const rowsOfMade = (
-  { files = [], ...made }: Typed,
+  { files = [], lands, ...made }: Typed,
   shows: (text: string) => string,
 ): readonly ReleaseRow[] => [
   { label: '交给', value: whom(made) },
@@ -84,6 +85,7 @@ const rowsOfMade = (
     ? []
     : [{ label: '附件，要你自己给他', value: files.map(name => name.slice(0, 200)) }]),
   { label: '放行之后', value: '由替你答话的助理转述给他，收不回来' },
+  ...(lands === true ? [{ label: '它改的文件', value: '跟着合进给他们看的工作区' }] : []),
 ]
 const rowsOf = (preview: Typed, shows: (text: string) => string): readonly ReleaseRow[] =>
   preview.files === undefined ? rowsOfMessage(preview, shows) : rowsOfMade(preview, shows)
@@ -139,6 +141,7 @@ export const describeGive: ToolReleaseDescriber<ImArguments> = async ({
     answers: read.value.wanted,
     text,
     files,
+    ...(read.value.lands ? { lands: true as const } : {}),
   }
   return { title: '把做好的交给同事', rows: rowsOf(typed, cut), typed: tree(typed) }
 }

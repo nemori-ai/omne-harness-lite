@@ -219,6 +219,10 @@ function stringMember(value: JsonValue, key: string): string | undefined {
   const found = member(value, key)
   return found?.kind === 'string' ? found.value : undefined
 }
+function itemsOf(value: JsonValue, key: string): readonly JsonValue[] {
+  const found = member(value, key)
+  return found?.kind === 'array' ? found.items : []
+}
 function unionItems(value: JsonValue): readonly JsonValue[] | undefined {
   const union = member(value, 'oneOf') ?? member(value, 'anyOf')
   return union?.kind === 'array' ? union.items : undefined
@@ -342,6 +346,36 @@ function isScalarBranch(item: JsonValue): boolean {
   return COMBINATORS.every(key => member(item, key) === undefined)
 }
 
+function writtenType(schema: JsonValue): string | undefined {
+  const type = stringMember(schema, 'type')
+  if (type !== undefined) return type
+  if (member(schema, 'properties') !== undefined) return 'object'
+  const literal = member(schema, 'const')
+  const [first, ...rest] = literal === undefined ? itemsOf(schema, 'enum') : [literal]
+  if (first !== undefined)
+    return rest.every(({ kind }) => kind === first.kind) ? first.kind : undefined
+  return itemsOf(schema, 'allOf').map(writtenType).find(Boolean)
+}
+
+function typed(schema: JsonValue, type: string | undefined, items?: JsonValue): JsonValue {
+  if (type === undefined || writtenType(schema) !== undefined) return schema
+  if (schema.kind !== 'object' && !(schema.kind === 'boolean' && schema.value)) return schema
+  const own = schema.kind === 'object' ? schema.entries.filter(({ key }) => key !== 'type') : []
+  const listed = type === 'array' && items !== undefined && member(schema, 'items') === undefined
+  const given = [entry('type', string(type)), ...own]
+  return { kind: 'object', entries: listed ? [...given, entry('items', items)] : given }
+}
+
+function listedType(schema: JsonValue): string | undefined {
+  const [first, ...others] = strings(member(schema, 'type')).filter(type => type !== 'null')
+  return others.length === 0 ? first : undefined
+}
+
+function branchesOf(schema: JsonValue): readonly JsonValue[] | undefined {
+  const type = writtenType(schema) ?? listedType(schema)
+  return unionItems(schema)?.map(branch => typed(branch, type, member(schema, 'items')))
+}
+
 function compactUnion(
   items: readonly JsonValue[],
   depth: number,
@@ -360,13 +394,8 @@ function compactUnion(
     const mapped = nonNull.map(item => compactSchema(item, depth, depth, inRequired))
     return { kind: 'object', entries: [entry('anyOf', { kind: 'array', items: mapped })] }
   }
-  const kinds = [
-    ...new Set(
-      nonNull
-        .map(item => stringMember(item, 'type'))
-        .filter((kind): kind is string => kind !== undefined),
-    ),
-  ]
+  const kinds = [...new Set(nonNull.map(writtenType))]
+  if (kinds.includes(undefined)) return EMPTY
   return {
     kind: 'object',
     entries: [entry('type', string(kinds.length === 1 ? kinds[0]! : 'string'))],
@@ -425,6 +454,11 @@ function compactObject(
   }
 }
 
+function kindOf(schema: JsonValue): JsonValue {
+  const type = writtenType(schema)
+  return { kind: 'object', entries: type === undefined ? [] : [entry('type', string(type))] }
+}
+
 function shouldExpandArray(
   items: JsonValue,
   depth: number,
@@ -448,7 +482,7 @@ function compactSchema(
   inArrayItem = false,
 ): JsonValue {
   if (value.kind !== 'object') return value
-  const union = unionItems(value)
+  const union = branchesOf(value)
   if (union !== undefined) return compactUnion(union, depth, maxDepth, inRequired)
   const properties = member(value, 'properties')
   if (properties?.kind === 'object') {
@@ -462,7 +496,9 @@ function compactSchema(
       entries: [...kept, entry('items', compactSchema(items, depth, maxDepth, inRequired, true))],
     }
   }
-  return kept.length > 0 ? { kind: 'object', entries: kept } : OPEN_OBJECT
+  if (items !== undefined)
+    return { kind: 'object', entries: [...kept, entry('items', kindOf(items))] }
+  return kept.length > 0 ? { kind: 'object', entries: kept } : kindOf(value)
 }
 
 function hasOptionalFields(form: JsonValue): boolean {
@@ -472,22 +508,13 @@ function hasOptionalFields(form: JsonValue): boolean {
 }
 
 function collectCommandForms(commands: CommandTable['commands']): readonly JsonValue[] {
-  const out: JsonValue[] = []
-  for (const command of commands) {
-    if (command.name !== 'help') {
-      out.push(
-        ...forms(
-          (
-            command.parameters as Extract<
-              ToolCommandDeclaration['parameters'],
-              { kind: 'declared' }
-            >
-          ).value.schema,
-        ),
-      )
-    }
-  }
-  return out
+  return commands
+    .filter(({ name }) => name !== 'help')
+    .flatMap(({ parameters }) => {
+      if (parameters.kind !== 'declared') return []
+      const { schema } = parameters.value
+      return (branchesOf(schema) ?? [schema]).map(form => typed(form, 'object'))
+    })
 }
 
 function wrappedParamsSchema(commands: CommandTable['commands']): JsonValue {

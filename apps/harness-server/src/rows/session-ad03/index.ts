@@ -140,13 +140,14 @@ const plugin: Plugin.Object = {
       attachedNow: input => attachedNowOf(ctx, input),
       recover: input => modes.recoverSession(input),
       settle: async ({ tenant, session, scope, snapshot }) => {
-        const { residents, definition, contextRecords } = snapshot
+        const { residents, definition, run, revisions, contextRecords } = snapshot
         if (residents === undefined || definition === undefined) return []
+        if (run === undefined || revisions === undefined) return []
         const seats = contributedSeats(contextRecords ?? [], scope)
         return modes.settle(tenant, {
           session,
           scope,
-          work: { ...snapshot, residents, definition },
+          work: { ...snapshot, residents, definition, run, revisions },
           seats,
         })
       },

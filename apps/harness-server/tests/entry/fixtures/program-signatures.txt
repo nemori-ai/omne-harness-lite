@@ -96,11 +96,11 @@ declare const Browser: {
 declare const Computer: {
   /** List applications, their kind and what you may do. */
   apps(params: Record<string, unknown>): Promise<{ apps: { app: string; name: string; kind: string; running: boolean; standing: string }[] }>
-  /** Take a window of an application, or open a file in it; starts it if needed. Returns an outline. */
+  /** Take a window of an app, or open a file in it; starts it if needed. Returns an outline. */
   open(params: { app: string; kind?: "ordinary" | "sensitive" | "web"; window?: string; file?: string }): Promise<{ window: string; title: string; reading: string; outline: { ref: string; role: string; name: string; value: string | null; states: string[]; depth: number }[]; more: number; image: { reference: { storage: string; key: string; mediaType: string; bytes: string; digest: string }; width: number; height: number } | null }>
   /** Find elements by words in name or value. */
   find(params: { app: string; kind?: "ordinary" | "sensitive" | "web"; window: string; query: string; role?: string }): Promise<{ window: string; items: { ref: string; role: string; name: string; value: string | null; states: string[]; depth: number }[]; more: number }>
-  /** Read text or structure of a window or element. */
+  /** Read a window or element. */
   read(params: { app: string; kind?: "ordinary" | "sensitive" | "web"; window: string; what?: "text" | "structure"; scope?: string; cursor?: string }): Promise<{ window: string; content: string; cursor: string | null }>
   /** Picture of a window or element; region: part of the last one, enlarged. */
   shot(params: { app: string; kind?: "ordinary" | "sensitive" | "web"; window: string; scope?: string; region?: { x: number; y: number; width: number; height: number } }): Promise<{ window: string; image: { reference: { storage: string; key: string; mediaType: string; bytes: string; digest: string }; width: number; height: number } | null }>

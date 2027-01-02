@@ -8,10 +8,11 @@ import { electron, PAGES } from './real-apps.ts'
 import { APP, realDesktop } from './real-desktop.ts'
 
 type Fill = Extract<ActStep, { do: 'fill' }>
+type Click = Extract<ActStep, { do: 'click' }>
 type Case = readonly [
   what: string,
   on: RegExp,
-  how: Omit<Fill, 'do' | 'on'>,
+  how: Omit<Fill, 'do' | 'on'> | Omit<Click, 'on'>,
   held: string,
   wanted: unknown,
 ]
@@ -45,6 +46,45 @@ const RICH: readonly Case[] = [
     expect.stringMatching(/<b>kept<\/b> text.*more/u),
   ],
 ]
+/** Of cells that only keys fill, and of a sheet whose cells may not be asked anything once others are in their place. */
+const named = (cell: string) => new RegExp(`text field "${cell}".*?ref=(\\S+)`, 'u')
+const CELLS: readonly Case[] = [
+  ['empty', named('C3'), all('tea', 'leave'), 'cells', { '1.B2': '1250', '1.C3': 'tea' }],
+  ['over', named('B2'), all('48', 'enter'), 'cells', { '1.B2': '48', '1.C3': 'tea' }],
+  // What it shows may be what came of a formula.
+  ['not after', named('C3'), end('pot', 'leave'), 'cells', { '1.B2': '48', '1.C3': 'tea' }],
+  ['none', named('B2'), all('', 'leave'), 'cells', { '1.C3': 'tea' }],
+  ['others', /button "Next sheet".*?ref=(\S+)/u, { do: 'click', times: 1, held: [] }, 'gone', 0],
+  ['of these', named('A1'), all('=1+1', 'leave'), 'cells', { '1.C3': 'tea', '2.A1': '=1+1' }],
+  ['and no other', named('A2'), all('2', 'enter'), 'gone', 0],
+  // One that is left gives the keyboard to one beside the cells, of those that are there.
+  ...['a', 'b', 'c', 'd'].map(
+    text => ['another left', named('Name'), all(text, 'leave'), 'gone', 0] as const,
+  ),
+  // Only what was written in was chosen, and the one that the key goes on to.
+  [
+    'nor chosen',
+    named('A3'),
+    all('3', 'enter'),
+    'moves',
+    [
+      'A1',
+      'C3',
+      'D3',
+      'B2',
+      'B3',
+      'B2',
+      'C2',
+      'A1',
+      'B1',
+      'A2',
+      'A3',
+      ...Array<string>(4).fill('Heading'),
+      'A3',
+      'A4',
+    ],
+  ],
+]
 
 const QUIET = { quiet: 'yes', seconds: 80 }
 
@@ -59,6 +99,16 @@ describe('writing in a window', { skip: !MAY_USE_THE_SCREEN }, () => {
     expect(seen).toMatch(/pop up button "Size"/u)
     expect(keysOf(window)).toEqual([])
   })
+
+  it(
+    'of cells comes by keys, and nothing is asked of one that is gone',
+    { timeout: 90_000 },
+    async () => {
+      const stage = new Stage()
+      const { window } = await stage.subject({ trial: 'subject', grid: 'yes', ...QUIET })
+      await expectWritten(stage, window, APP, CELLS)
+    },
+  )
 
   it('of a page is heard by the page', { timeout: 90_000 }, async () => {
     const stage = new Stage()
@@ -81,7 +131,7 @@ async function expectWritten(
     const came = []
     for (const [what, role, how, held, wanted] of cases) {
       const on = role.exec(await textOf('s', name, 'structure', allowed))?.[1] ?? 'none'
-      const step = { do: 'fill', on, ...how } as const
+      const step = { do: 'fill', on, ...how } as ActStep
       const acted = await desktop.act('mine', 's', {
         allowed,
         window: name,

@@ -18,6 +18,8 @@ import { pinnedFiles, type ToolCallDirectory } from '@omne-harness/tool-contract
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../entry/tenant-domain-scanner.ts'
 import { runTimeOf } from '../entry/time.ts'
 import { pinnedDirectory, sessionWorkReaderOf } from '../entry/tool-requests.ts'
+import { filesInNews } from '@omne-harness/session-adapters'
+import { WORKSPACE_CHANGES_SOURCE } from '@omne-harness/session-adapters/cordis'
 import { localityKey } from '../locality/index.ts'
 import { FROM_HERE } from '../rows/workspace/contents-reach.ts'
 import { sessionWorkingDirectoryKey } from '../rows/session-ad03/working-directory.ts'
@@ -90,6 +92,9 @@ export const guardianHost: GuardianHost = {
     }
   },
   cameFrom: (ctx, at) => cameFrom(ctx, shared.workPrincipals(ctx), at),
+  // By who sent it: an agent can hand on words that read the same.
+  changedIn: (source, reminder) =>
+    source === WORKSPACE_CHANGES_SOURCE.name ? filesInNews(reminder) : null,
   async runsWhat(ctx, at, script, cwd) {
     const place = await placeOf(ctx, at)
     // Nowhere to read from: what it runs is still told by its name, as not read.

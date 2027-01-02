@@ -56,7 +56,7 @@ const ONE_MORE = '再挂一个工作区'
 
 const FOLDER_LOOK_MS = 10_000
 
-const EFFECTS = ['目录、文件范围和 AGENTS.md 从下一步起', 'Skill 等能力从下一轮起']
+const EFFECT = '从下一步起生效，连同它带来的 AGENTS.md、Skill、工具和 agent'
 const RUNNING = '已经发出的动作在原来的目录做完'
 
 function useDrbTitle(store: WorkspaceSelectionStore, tenant: string, drb: string | null) {
@@ -145,7 +145,7 @@ function useNotes(
       : 0
   const count = `${pending.kind === 'read' && pending.more ? '至少 ' : ''}${String(waiting)}`
   return [
-    ...EFFECTS,
+    EFFECT,
     ...(running ? [RUNNING] : []),
     ...(waiting === 0 || how === 'attach' ? [] : [`排着的 ${count} 句会在新的工作区里做`]),
   ]

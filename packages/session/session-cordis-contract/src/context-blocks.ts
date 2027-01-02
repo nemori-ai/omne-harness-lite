@@ -25,6 +25,8 @@ export type SessionBlockWork = Pick<
   | 'relation'
   | 'backgroundCalls'
   | 'changes'
+  | 'run'
+  | 'revisions'
 >
 
 /** A block every session of the release is born with: its own declaration, and who produces it. */

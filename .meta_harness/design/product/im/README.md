@@ -2,7 +2,7 @@
 id: PD-im
 title: 在公司 IM 里协作
 status: draft
-revision: 1
+revision: 2
 relations:
   supersedes: []
   depends-on: []

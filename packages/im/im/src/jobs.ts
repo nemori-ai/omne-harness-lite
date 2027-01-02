@@ -10,6 +10,7 @@ import {
   type Job,
   type JobAsked,
   type JobEvent,
+  type NotBegun,
 } from '@omne-harness/im-contract'
 import { done, refused, UNAVAILABLE } from './answers.ts'
 import type { BriefOf } from './briefs.ts'
@@ -19,6 +20,7 @@ import { answeredIn } from './finding.ts'
 import { shownAs } from './previews.ts'
 import type { Word } from './records.ts'
 import { later, type Register } from './register.ts'
+import { owedOf } from './taking-down.ts'
 import { jobText, jobTitle } from './told.ts'
 
 type Came = Readonly<{
@@ -65,6 +67,7 @@ const shownOf = ({ job, exchange }: Readonly<{ job: Job; exchange: Exchange }>):
   to: shownAs(exchange.place, exchange.with?.name ?? exchange.place.name),
   outside: exchange.outsiders,
   wanted: job.wanted,
+  lands: job.copy === 'held',
 })
 
 function createJobReads({ store }: Pick<Deps, 'store'>, briefOf: BriefOf) {
@@ -120,7 +123,8 @@ function createSteps(
   ): Promise<(WriteCommand & Readonly<{ job: Job }>) | null> {
     const { next, word, again } = jobStep(job, event)
     const after = (looks: number) => later(clock.now(), looks * limits.jobMs)
-    const written = { ...job, ...next, due: again ? after(1) : null }
+    const isLetting = job.copy === 'letting'
+    const written = { ...job, ...next, due: again || isLetting ? after(1) : null }
     if (word === null) return { job: written }
     const read = await store.exchange(tenant, job.exchange)
     if (read.kind !== 'read') return null
@@ -137,13 +141,26 @@ function createSteps(
     return { ...wordIn(exchange, unmade, clock.now()), job: written }
   }
 
-  async function steps(tenant: string, id: string, event: JobEvent): Promise<Job | null> {
+  async function notBegun(tenant: string, job: Job, why: NotBegun) {
+    const read = await store.exchange(tenant, job.exchange)
+    if (read.kind !== 'read' || read.value === null) return {}
+    const about = { who: '', text: job.wanted, at: clock.now() }
+    return { owes: [{ ...owedOf('not-begun', job.id, read.value, about), why }] }
+  }
+
+  async function steps(
+    tenant: string,
+    id: string,
+    event: JobEvent,
+    why: NotBegun | null = null,
+  ): Promise<Job | null> {
     for (let attempt = 0; attempt < register.attempts; attempt += 1) {
       const read = await store.job(tenant, id)
       if (read.kind !== 'read' || read.value === null) return null
       const command = await stepped(tenant, read.value, event)
       if (command === null) return read.value
-      const answer = await register.write(tenant, command)
+      const owes = why === null ? {} : await notBegun(tenant, command.job, why)
+      const answer = await register.write(tenant, { ...command, ...owes })
       if (answer === 'written') return command.job
       if (answer === 'repeated') {
         await register.write(tenant, { job: command.job })
@@ -168,13 +185,15 @@ export function createJobs(
     const read = await store.exchange(tenant, job.exchange)
     if (read.kind !== 'read' || read.value === null) return job
     const exchange = read.value
-    const { request, shows, wanted, session } = job
+    const { request, shows, wanted, session, copy } = job
     const title = jobTitle(exchange, wanted)
     const answer = await talks
-      .opensJob(tenant, { request, shows, title })
+      .opensJob(tenant, { request, shows, title, isApart: copy !== undefined })
       .catch(() => 'unknown' as const)
-    if (answer === 'refused') return steps(tenant, job.id, 'refused')
-    if (answer !== 'open') return steps(tenant, job.id, 'going')
+    const isLate = Date.parse(clock.now()) - Date.parse(job.at) >= limits.beginsWithinMs
+    if (answer === 'unknown')
+      return isLate ? steps(tenant, job.id, 'refused', 'no-answer') : steps(tenant, job.id, 'going')
+    if (answer !== 'open') return steps(tenant, job.id, 'refused', answer)
     const said = await talks
       .say(tenant, {
         session,
@@ -186,10 +205,23 @@ export function createJobs(
     return steps(tenant, job.id, said === 'sent' ? 'opened' : said === 'gone' ? 'gone' : 'going')
   }
 
-  const face: Pick<ImExchanges, 'hasPlace' | 'start' | 'give' | 'previewGive' | 'working'> = {
-    async hasPlace(tenant, session) {
+  async function letsLand(tenant: string, id: string): Promise<void> {
+    const read = await store.job(tenant, id)
+    if (read.kind !== 'read' || read.value?.copy !== 'letting') return
+    const is = await talks.letsLand(tenant, read.value.session).catch(() => 'unknown' as const)
+    const next: Job =
+      is === 'let'
+        ? { ...read.value, copy: 'let', due: null }
+        : { ...read.value, due: later(clock.now(), limits.jobMs) }
+    await register.write(tenant, { job: next })
+  }
+
+  const face: Pick<ImExchanges, 'placeOf' | 'start' | 'give' | 'previewGive' | 'working'> = {
+    async placeOf(tenant, session) {
       const found = await covered(tenant, session)
-      return found.kind === 'done' ? done(found.value.brief.shows !== null) : found
+      if (found.kind !== 'done') return found
+      const { shows } = found.value.brief
+      return done(shows === null ? 'none' : shows.madeThere === true ? 'workspace' : 'copy')
     },
     async start(tenant, { id, session, wanted, quoted }: JobAsked) {
       const before = await store.job(tenant, id)
@@ -201,8 +233,10 @@ export function createJobs(
         const { exchange, brief } = found.value
         if (brief.shows === null) return refused({ kind: 'no-place' })
         const request = `im/job/${id}`
+        const { shows } = brief
         const maker = { session: talks.named(tenant, request), request }
-        job = { ...NEW, id, ...maker, exchange: exchange.id, shows: brief.shows, wanted, quoted }
+        const where = shows.madeThere === true ? { shows } : { shows, copy: 'held' as const }
+        job = { ...NEW, id, ...maker, exchange: exchange.id, ...where, wanted, quoted }
         job = { ...job, due: clock.now(), at: clock.now() }
         let written = await register.write(tenant, { job })
         // Written again it is the same job: the first may have arrived.
@@ -233,11 +267,16 @@ export function createJobs(
         )
         if (word === null) return refused({ kind: 'not-clear', why: 'stopped', exchange })
         const { next } = jobStep(job, 'gives')
+        const isHeld = job.copy === 'held'
+        const given: Job = { ...job, ...next, due: job.copy === 'letting' ? job.due : null }
         const answer = await register.write(tenant, {
           ...word,
-          job: { ...job, ...next, due: null },
+          job: isHeld ? { ...given, copy: 'letting', due: clock.now() } : given,
         })
-        if (answer === 'written' || answer === 'repeated') return done(shownOf(found.value))
+        if (answer === 'written' || answer === 'repeated') {
+          await letsLand(tenant, job.id)
+          return done(shownOf(found.value))
+        }
         // Once it may have arrived, only the same one written again tells: a new call would bring it twice.
         isLost ||= answer === 'unknown'
         if (answer === 'unavailable' && !isLost) return UNAVAILABLE
@@ -259,8 +298,9 @@ export function createJobs(
       if (read.kind !== 'read' || read.value === null) return
       const job = read.value
       if (job.state === 'opening') return void (await opens(tenant, job))
+      if (job.copy === 'letting') return letsLand(tenant, id)
       const is = await talks.rests(tenant, job.session).catch(() => 'unknown' as const)
-      await steps(tenant, id, is === 'unknown' ? 'going' : is)
+      await steps(tenant, id, is === 'unknown' ? 'going' : is === 'failed' ? 'rests' : is)
     },
     async tidies(tenant: string): Promise<void> {
       const read = await store.jobs(tenant)

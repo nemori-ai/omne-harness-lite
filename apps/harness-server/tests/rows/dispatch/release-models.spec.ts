@@ -18,7 +18,7 @@ const OPTIONS = {
   permission: 'bypass-permissions',
   extraHistoryKinds: ['message.system_reminder'],
 } as const
-const GLM53 = 'z-ai/glm-5.3'
+const GLM = 'z-ai/glm-5.4'
 
 /** The scripted model, keeping every request a dispatched agent made. GLM is served by Z.AI: its record pins that provider. */
 function recording(pick: Parameters<typeof toolCallsByRequest>[0]) {
@@ -27,7 +27,7 @@ function recording(pick: Parameters<typeof toolCallsByRequest>[0]) {
   const script: GatewayScript = async request => {
     if (request.asked.mentions(DISPATCHED)) children.push(request.asked)
     const answer = await inner(request)
-    const glm = request.asked.model === GLM53
+    const glm = request.asked.model === GLM
     return glm ? { ...answer, body: answer.body.replaceAll('"OpenAI"', '"Z.AI"') } : answer
   }
   return { script, children }
@@ -61,7 +61,7 @@ describe('the model a dispatch starts its session on, on the release tree (C104)
           tenant,
           session: sessionRef(parent),
           controlId: 'choose',
-          model: GLM53,
+          model: GLM,
           reasoningEffort: 'max',
         })
         expect(chosen).toMatchObject({ outcome: 'succeeded' })
@@ -81,7 +81,7 @@ describe('the model a dispatch starts its session on, on the release tree (C104)
           made => made[0]?.state === 'reported',
         )
         if (dispatch === undefined) throw new Error('no dispatch of the parent')
-        expect(dispatch.model?.name).toEqual(GLM53)
+        expect(dispatch.model?.name).toEqual(GLM)
         expect(dispatch.model?.reasoningEffort).toEqual('max')
         const read = await client['read-model-selection']({
           tenant,
@@ -89,7 +89,7 @@ describe('the model a dispatch starts its session on, on the release tree (C104)
         })
         expect(read).toMatchObject({
           outcome: 'succeeded',
-          body: { model: GLM53, reasoningEffort: 'max' },
+          body: { model: GLM, reasoningEffort: 'max' },
         })
         const listed = await client['list-sessions']({
           tenant,
@@ -102,7 +102,7 @@ describe('the model a dispatch starts its session on, on the release tree (C104)
         ])
         expect(children.length).toBeGreaterThan(0)
         expect(new Set(children.map(asked => `${asked.model} ${asked.effort}`))).toEqual(
-          new Set([`${GLM53} max`]),
+          new Set([`${GLM} max`]),
         )
       })
       expect(exitCode).toBe(0)

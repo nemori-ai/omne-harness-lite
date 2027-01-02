@@ -4,6 +4,7 @@ import type {
   BriefShows,
   ImProvider,
   Look,
+  NotBegun,
   PlainJson,
   Service,
   ServiceAnswer,
@@ -34,12 +35,13 @@ export interface Talks {
     tenant: string,
     input: Readonly<{ session: string; unread: readonly string[] | null }>,
   ): Promise<'settled' | 'going' | 'unknown'>
-  /** The same for a conversation that makes something for a colleague: it may write where it works, and is not held to what is shown. */
+  /** The same for a conversation that makes something for a colleague: it may write where it works, and is not held to what is shown. `isApart`: in a copy of the workspace, of which nothing lands until `letsLand`. */
   opensJob(
     tenant: string,
-    input: Readonly<{ request: string; shows: BriefShows; title: string }>,
-  ): Promise<'open' | 'refused' | 'unknown'>
-  rests(tenant: string, session: string): Promise<'going' | 'rests' | 'gone' | 'unknown'>
+    input: Readonly<{ request: string; shows: BriefShows; title: string; isApart: boolean }>,
+  ): Promise<'open' | NotBegun | 'unknown'>
+  letsLand(tenant: string, session: string): Promise<'let' | 'unknown'>
+  rests(tenant: string, session: string): Promise<'going' | 'rests' | 'failed' | 'gone' | 'unknown'>
   stands(tenant: string, session: string): Promise<StoreRead<'open' | 'archived' | 'none'>>
 }
 
@@ -68,4 +70,4 @@ export interface Notices {
 export interface Changes {
   changed(tenant: string): void
 }
-export type { AccountFault }
+export type { AccountFault, NotBegun }

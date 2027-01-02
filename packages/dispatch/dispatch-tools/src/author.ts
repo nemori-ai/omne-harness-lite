@@ -14,7 +14,6 @@ import {
   defineCommandTool,
   defineToolOperation,
   describedAdoption,
-  type CheckpointedToolExecutor,
   type ToolExecutionContext,
   type ToolExecutor,
   type ToolImplementationModule,
@@ -31,7 +30,7 @@ import {
   openReturns,
   programAccessOf,
   said,
-  saidSegment,
+  saidExecutor,
   type Said,
 } from './program.ts'
 import {
@@ -162,16 +161,7 @@ export const agentsExecutor = {
   },
 }
 
-type DispatchArgs = Extract<AgentsArguments, { command: 'dispatch' }>
-
-/** The dispatch command as it is open to programs: its outcome is also the value a program gets. */
-const dispatchSaid: CheckpointedToolExecutor<DispatchArgs, Said, null> = {
-  checkpoint: dispatchExecutor.checkpoint,
-  initial: async (args, environment, context) =>
-    saidSegment(await dispatchExecutor.initial(args, environment, context)),
-  resume: async (input, environment, context) =>
-    saidSegment(await dispatchExecutor.resume(input, environment, context)),
-}
+const dispatchSaid = saidExecutor(dispatchExecutor)
 
 export const constructionSchema = z.strictObject({ resultMaxBytes: z.int().min(64) })
 

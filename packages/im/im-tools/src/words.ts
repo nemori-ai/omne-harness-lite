@@ -67,8 +67,10 @@ const FATE: Readonly<Record<SentTo['fate'], string>> = {
 export const sentText = ({ exchange, fate }: SentTo): string =>
   `to ${withWhom(exchange)}, exchange ${exchange.id}\n${FATE[fate]}`
 
-export const givenText = ({ to }: GivePreview): string =>
-  `for ${quoted(to)}\nHanded over. Who answers there passes it on. Nothing more is to be done unless the user says so.`
+const LANDS =
+  ' What you changed in your copy comes into the workspace of the user at the end of this round.'
+export const givenText = ({ to, lands }: GivePreview): string =>
+  `for ${quoted(to)}\nHanded over. Who answers there passes it on.${lands ? LANDS : ''} Nothing more is to be done unless the user says so.`
 
 export function readText({ exchange, history }: ReadBack): string {
   const head = `with ${withWhom(exchange)}: ${STATE[exchange.state]}`

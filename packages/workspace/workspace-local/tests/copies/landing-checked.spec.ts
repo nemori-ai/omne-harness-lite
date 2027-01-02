@@ -372,3 +372,69 @@ describe('a copy whose agent puts its landing off', () => {
     expect(await here.service.say(ALICE, line('fee'), { ...putOff, run: 'one' })).toBe('no-copy')
   })
 })
+
+describe('a copy that waits for a person', () => {
+  const WAITS = 'until it is handed over'
+  const stands = async (of: string) => {
+    const now = await here.service.stands(ALICE, line(of))
+    return now.kind === 'read' ? now.copies.map(({ putOff }) => putOff) : now
+  }
+  const kept = async () => {
+    const made = await here.copyOf('made', at, WAITS)
+    await put(made.directory, FEE)
+    return made
+  }
+
+  it('keeps every byte out of the source round after round, whatever its agent says, and says for whom it waits', async () => {
+    const made = await kept()
+    const before = await filesOf(root)
+    const unchecked = { kind: 'unchecked', reason: 'no way to run it' } as const
+    for (const said of [null, unchecked, null])
+      expect(await lines.land('made', at, undefined, said)).toEqual({
+        kind: 'put-off',
+        reason: WAITS,
+      })
+    expect(await filesOf(root)).toEqual(before)
+    expect(await stands('made')).toEqual([WAITS])
+    expect(await here.service.look(ALICE, made.copy)).toMatchObject({
+      copy: { stage: { kind: 'open', notYet: WAITS } },
+    })
+  })
+
+  it('lands at the end of the next round once it is let, and of every one after that', async () => {
+    const made = await kept()
+    await lines.land('made', at)
+    for (let times = 0; times < 2; times += 1)
+      expect(await here.service.letLand(ALICE, line('made'))).toBe('let')
+    expect(await stands('made')).toEqual([null])
+    expect(endOf(await lines.land('made', at))).toMatchObject({ kind: 'landed' })
+    expect(await filesOf(root)).toMatchObject(FEE)
+    await put(made.directory, { 'src/more.ts': 'more\n' })
+    expect(endOf(await lines.land('made', at))).toMatchObject({ kind: 'landed' })
+  })
+
+  it('tells whoever judges what may be written that a person let it, and says so of no other', async () => {
+    const asked: boolean[] = []
+    const permits = {
+      mayWrite: async ({ isLet }: { isLet: boolean }) => {
+        asked.push(isLet)
+        return { kind: 'allowed' } as const
+      },
+    }
+    await kept()
+    await here.service.letLand(ALICE, line('made'))
+    await lines.land('made', at, here.landings({ permits }))
+    await put(fee.directory, { 'src/other.ts': 'other\n' })
+    await lines.land('fee', at, here.landings({ permits }))
+    await lines.land('fee', at, here.landings({ permits }))
+    expect(asked).toEqual([true, false])
+  })
+
+  it('waits for nobody any more once a person goes on in it elsewhere, and is let by nobody who has none', async () => {
+    const made = await kept()
+    await here.service.continueWith(ALICE, made.copy, line('other'))
+    expect(await here.service.letLand(ALICE, line('made'))).toBe('no-copy')
+    expect(await stands('other')).toEqual([null])
+    expect(endOf(await lines.land('other', at))).toMatchObject({ kind: 'landed' })
+  })
+})

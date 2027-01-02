@@ -19,6 +19,7 @@ export const imPolicySchema = z.strictObject({
       givenUpMs: ms().default(MINUTE),
       keptMs: ms().default(14 * DAY),
       jobMs: ms().default(15_000),
+      beginsWithinMs: ms().default(10 * MINUTE),
     })
     .prefault({}),
   link: z

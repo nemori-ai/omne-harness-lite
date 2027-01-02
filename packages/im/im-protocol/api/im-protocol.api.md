@@ -558,6 +558,13 @@ declare const brief: {
                 ];
             };
         };
+        readonly madeThere: {
+            readonly rule: {
+                readonly kind: 'boolean';
+            };
+            readonly optional: true;
+            readonly since: 5;
+        };
         readonly id: {
             rule: {
                 readonly kind: 'text';
@@ -889,6 +896,7 @@ export declare const imProtocol: {
                             readonly target: string;
                             readonly tool: string;
                         }[];
+                        readonly madeThere?: boolean;
                         readonly name: string;
                         readonly says: string;
                         readonly target: string;
@@ -931,6 +939,7 @@ export declare const imProtocol: {
                             readonly target: string;
                             readonly tool: string;
                         }[];
+                        readonly madeThere?: boolean;
                         readonly name: string;
                         readonly says: string;
                         readonly target: string;
@@ -969,6 +978,7 @@ export declare const imProtocol: {
                     readonly seen: string;
                     readonly tool: string;
                 }[];
+                readonly madeThere?: boolean;
                 readonly name: string;
                 readonly says: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;

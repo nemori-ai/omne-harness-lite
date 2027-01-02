@@ -45,24 +45,33 @@ export function shownContentOf(purpose: string, parts: readonly ResultPart[]): s
   return read === undefined ? undefined : JSON.stringify(read.shown)
 }
 
-export function lateProductsText(parts: readonly ResultPart[]): string {
-  return `A Models generate had failed at its deadline, but the upstream finished it afterwards. What it gave:\n${generationContent(parts, null)}`
-}
+export type LateWords = Readonly<{ text: string; ended: string }>
 
-/** The text a session reads when a Models call stopped waiting before its Model call ended. */
-export function lateText(
+const told = (ended: string, gave?: string): LateWords => ({
+  text: gave === undefined ? ended : `${ended} What it gave:\n${gave}`,
+  ended,
+})
+
+export const lateProductsWords = (parts: readonly ResultPart[]): LateWords =>
+  told(
+    'A Models generate had failed at its deadline, but the upstream finished it afterwards.',
+    generationContent(parts, null),
+  )
+
+/** The words of a Models call that stopped waiting before its Model call ended. */
+export function lateWords(
   purpose: string,
   settlement: Settlement,
   content: string | undefined,
-): string {
+): LateWords {
   const head = `A Models ${purpose} ended after its call stopped waiting for it`
   const { termination } = settlement
   if (termination.kind === 'failed') {
     const asked = { command: purpose, model: 'the model it asked' }
-    return `${head}. ${failureText(asked, termination.fault, null)}`
+    return told(`${head}. ${failureText(asked, termination.fault, null)}`)
   }
-  if (termination.kind === 'interrupted') return `${head}: it was stopped before it finished.`
+  if (termination.kind === 'interrupted') return told(`${head}: it was stopped before it finished.`)
   return content === undefined
-    ? `${head}: it finished, and what it gave cannot be read.`
-    : `${head}. What it gave:\n${content}`
+    ? told(`${head}: it finished, and what it gave cannot be read.`)
+    : told(`${head}.`, content)
 }

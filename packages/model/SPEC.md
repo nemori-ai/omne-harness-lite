@@ -268,7 +268,7 @@ Model 声明、由别人实现的端口：
 - 一次 `llm` 请求的[输出 token 预算](../../.meta_harness/design/ubiquitous_language/terms/execution-and-outcome.md#ul-output-token-budget--输出-token-预算--output-token-budget)：请求带了 `max-output-tokens` 时取它，没带时取所用档案的输出上限。固定请求的 `contextWindow` 记下准备时档案的窗口与输出上限，所以输出 token 预算只由固定请求里的事实算出，档案后来改了修订也不变；两样都没有的请求不发出，答 `invalid`（`contextWindow`）。它不按输入留下的窗口推算。请求没带时，档案的输出上限要等于上游这时实际执行的上限；对不上是档案的数据错。由输出 token 预算推出这次回复的回复缓冲预算，见[传输与家族](#传输与家族)。
 - 没带 `max-output-tokens` 的请求只有一个例外：按档案的输出上限算出的回复缓冲预算超过装配给出的回复容量（从解码到下一次请求，沿途各层都收得下的一次回复的字节数）时，Model 给请求显式带上由容量折成的 `max-output-tokens`。这个数只由 Model 算，不随输入长短变，随受理采用记下；这次请求的输出 token 预算就是它。
 - 输出 token 预算是 Model 的事实。Model 把它作为运行数据的一块发布，块键 `model.output-token-budget`，值是作用域所选型号一次 `llm` 请求的输出 token 预算（token 数），含上一条例外带上的数；型号变了，值跟着变。所选型号关着、撤了或不认识时，这一块没有值（供给答 `none`），不是读不到；只有会话的选择或型号档案读不出时才答读不到。别的领域要知道这个数时读这一块，不读档案的输出上限，也不自己推算。
-- 输出 Schema（`output-schema`）是统一参数的一种：一份 JSON Schema，供应商照它约束这次回复。只收一个子集：根是对象；对象都写 `additionalProperties: false`，并把每个属性列进 `required`；类型是 `object`、`array`、`string`、`number`、`integer`、`boolean`、`null` 里的一个；另有 `items`、`enum` 与 `description`，别的关键字不收。子集只有一份，在 `packages/common` 的 `json-shape`，派发的报告形状用的也是它；Model 以自己的措辞绑定它（`outputSchemaDefect` 等四个函数），子集在请求校验时核，之外的是无效请求。三种 `llm` 接口各有一种线上写法：Chat Completions 的 `response_format`（`json_schema` 加 `strict`）、Messages 的 `output_config.format`、Responses 的 `text.format`。型号记录写明这条路由支不支持，依据是经这条路由发出的真实请求（证据在各家族的 `tests/fixtures/observations/output-schema.json`）：上游接受而不照 Schema 回复的也记不支持；不支持的在发出前答 `unsupported`。回复合不合 Schema，由读结果的一方照同一个子集核（`outputMisfit`）；Model 不在流里核，撞输出上限而停在半个值上的回复照样交出。
+- 输出 Schema（`output-schema`）是统一参数的一种：一份 JSON Schema，供应商照它约束这次回复。只收一个子集：根是对象；对象都写 `additionalProperties: false`，并把每个属性列进 `required`；类型是 `object`、`array`、`string`、`number`、`integer`、`boolean`、`null` 里的一个；另有 `items`、`enum` 与 `description`，别的关键字不收。子集只有一份，在 `packages/common` 的 `json-shape`，派发的报告形状用的也是它；Model 以自己的措辞绑定它（`outputSchemaDefect` 等四个函数），子集在请求校验时核，之外的是无效请求。三种 `llm` 接口各有一种线上写法：Chat Completions 的 `response_format`（`json_schema` 加 `strict`）、Messages 的 `output_config.format`、Responses 的 `text.format`。型号记录写明这条路由支不支持，依据是经这条路由发出的真实请求（证据在各家族的 `tests/fixtures/observations/output-schema.json`）：上游接受而不照 Schema 回复的也记不支持；不支持的在发出前答 `unsupported`。经 Chat Completions 的请求带着能调的工具时，不写 `response_format`，改在请求末尾以系统提醒的角色写明这份 Schema，告诉模型要用工具先用、不调工具时只答这样一个值：多数上游从第一个字起就照 `response_format` 约束，模型因此调不了工具，有的上游直接拒绝。没有工具，或这次不许调工具时，照旧由上游约束；另两种接口的上游两样都做得到，不改。回复合不合 Schema，由读结果的一方照同一个子集核（`outputMisfit`）；Model 不在流里核，撞输出上限而停在半个值上的回复照样交出。
 - 修订与撤回不改在途调用的采用记录。
 - 官方档案由各家族包提供；读取官方档案不创建 tokenizer、网络连接或模型实例。
 - 官方档案挂在模型供应商的目录下。官方供应商的[供应商模型目录](../../.meta_harness/design/ubiquitous_language/terms/capabilities-and-composition.md#ul-provider-model-catalog--供应商模型目录--provider-model-catalog)由发行的官方档案得出：每条官方档案归到它允许的那家供应商，目录的一项先写模型类型，再写这家对型号的称呼、收发的模态与发行缺省开不开，以及这一类给人看的事实（`llm` 的是输入窗口与支持的推理强度）。目录里模型类型加称呼不重复。型号事实只在型号记录里写。装配时核每条官方档案的供应商在发行里、走的接口在那家的端点里，对不上不启动。
@@ -428,6 +428,7 @@ live 调用的固定请求与判定题、直连的握手与旁路、事件与命
 | 等待以「接着走」关上，答复是这份结果 | 不动 | 已保存 |
 | 工具调用已收场，或等待以别的原因关上，或从没开过 | 经 `ModelResultSessions` 把文字回执作为一条输入送进这个会话，请求号由调用引用与结果版本派生；等待是被停下关的不叫醒 agent | 会话收下：已保存；结果不知道：结果未知 |
 | 会话已归档 | 不送 | 确定拒绝：Model 记放弃，媒体仍被持有 |
+| 会话把内容当作不合而拒收 | 以同一个请求号换少一些的再送：先去掉媒体，仍拒收就只说它结束了，都写明缺了什么；给过的内容一样也没收下，就不再送 | 去掉媒体后收下：已保存；没收下：确定拒绝，Model 记放弃，媒体仍被持有，费用照记 |
 | Tool 或会话读不到 | 不动 | 暂时不可用 |
 
 - 这与派发的报告交付是同一个形（`packages/dispatch` 的「报告交到哪」，模型 `DispatchReport.tla`）。不同的只有保管方：这里由 Model 保管到确认，`model-tools` 不存结果。一份结果不会既交给等待又送进会话，因为 Tool 的「等待已关」与调用收场在同一次提交里。
@@ -466,11 +467,11 @@ live 调用的固定请求与判定题、直连的握手与旁路、事件与命
 | Grok 4.6、4.7 | 可选 | 可选 | 可选 | 可选 | 禁用 |
 | Kimi K3、K3.1 Pro | 可选 | 禁用 | 可选 | 禁用 | 可选 |
 | DeepSeek V4 Pro 0813、V4 Flash 0731、V4 Flash Vision Exp、V4.1 Flash 及 1017、1214 | 可选 | 禁用 | 可选 | 禁用 | 可选 |
-| GLM 5.3、5.3 Prime、5.3 Flash、5.3 FlashX、5.3 FlashX Legal | 可选 | 禁用 | 可选 | 禁用 | 可选 |
-| DeepSeek V4 Pro、V4 Flash；GLM 5.2 | 禁用 | 禁用 | 可选 | 可选 | 禁用 |
+| GLM 5.4、5.3、5.3 Prime、5.3 Flash、5.3 FlashX、5.3 FlashX Legal | 可选 | 禁用 | 可选 | 禁用 | 可选 |
+| DeepSeek V4 Pro、V4 Flash | 禁用 | 禁用 | 可选 | 可选 | 禁用 |
+| Qwen4 Max、Qwen4 35B A3B | 可选 | 禁用 | 可选 | 可选 | 禁用 |
 | MiMo V2.6 Flash、Pro、Pro UltraSpeed、Flash-MOPD（网关没有列） | 可选 | 可选 | 可选 | 可选 | 禁用 |
 | Qwen3.8 Omni Flash（网关没有列） | 可选 | 可选 | 禁用 | 可选 | 禁用 |
-| Kimi K2.7 Code（网关没有列） | 禁用 | 禁用 | 禁用 | 禁用 | 禁用 |
 
 Kimi、DeepSeek、GLM、MiniMax、Xiaomi、Gemini、Grok 的固定上游请求回执按型号和档位归档在各家族的 `tests/fixtures/observations/`。推理档能力随家族维护；公布的清单变了，先更新快照，再改家族的清单。
 
@@ -573,7 +574,7 @@ Kimi、DeepSeek、GLM、MiniMax、Xiaomi、Gemini、Grok 的固定上游请求�
 | MD-66 | 每次生成调用终究收场，不依赖上游答复 | 名额永不归还，调用方一直等 | 同一模型的 `Settles`；假上游永不完成的用例；资源一直取不到、记录被换掉的用例（`model-host-local` 的 `generation-deadline.spec.ts`） |
 | MD-67 | 生成参数在档案之内，也合档案写的参数之间的关系：词表之外、没列、不合范围、缺必填、违反关系都答 `invalid`，一次列全，不发出、不静默丢弃；固定请求只记显式给了的 | 上游按别的参数生成并计费 | 准备入口的性质测试 |
 | MD-68 | 认证头只发给端点的主机；作业句柄只收与端点同主机的 `https` 地址；产出只从端点的主机或声明的产出主机下载，不跟随重定向 | 密钥被送到别处；服务端被上游引去任意地址 | 生成引擎的地址核对用例 |
-| MD-69 | `Models` 的一份结果恰好交到一处：还在等的工具调用，或发起它的会话；会话已归档时放弃，媒体仍被持有 | 结果丢了，或交了两遍 | `model-tools` 接收方的性质测试；与 `DispatchReport.tla` 的对照 |
+| MD-69 | `Models` 的一份结果恰好交到一处：还在等的工具调用，或发起它的会话；会话已归档，或怎样都不收它的内容时放弃，媒体仍被持有；会话暂时答不了不算拒收 | 结果丢了，或交了两遍 | `model-tools` 接收方的性质测试；与 `DispatchReport.tla` 的对照 |
 | MD-70 | `Models` 的查询与 `list-models` 读同一份档案求值；答复不带秘密 | agent 与人看到的可用模型不一样；秘密进了模型的上下文 | `model-tools` 的用例 |
 | MD-71 | 直连的 live 调用，建会话的请求里设备那条连接的收发清单都是空的；密钥不出现在交给握手端口的内容里 | 页面里的代码绕过放行指挥通话；密钥到了人的设备 | 传输的用例；握手端口契约的类型里没有密钥 |
 | MD-72 | 一次发出的缓存分账各项之和等于它的输入；没有原因的前缀变化单独成类，不并进别的类；上游没报缓存用量的记成没法量 | 请求的开头被改坏了没人知道，或把不知道写成了零 | `model` 的用例：分账的每一种情形一条；性质测试：随机的指纹、原因、用量与时刻 |

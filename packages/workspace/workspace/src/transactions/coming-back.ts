@@ -153,7 +153,7 @@ export type ContinueCopyCommand = Readonly<{
   atMs: number
 }>
 
-/** Another line of work goes on in it, and lands what is in it from here on. */
+/** Another line of work goes on in it, and lands what is in it from here on by what that line may do. */
 export function continueCopy(
   txn: WorkspaceTxn,
   { copy, tenant, from, line, operation, atMs }: ContinueCopyCommand,
@@ -168,7 +168,8 @@ export function continueCopy(
   if (state.kind === 'landing') return { kind: 'landing' }
   if (origin.line === line) return { kind: 'no-change' }
   if (origin.line !== from) return { kind: 'stale' }
-  txn.updateCopy({ ...record, origin: { ...origin, line }, changedAtMs: atMs })
+  const { held: _held, isLet: _isLet, ...more } = record.more
+  txn.updateCopy({ ...record, origin: { ...origin, line }, changedAtMs: atMs, more })
   noteOperation(txn, { tenant, operation, kind: 'continue', digest: `${copy} ${line}` })
   return { kind: 'done' }
 }

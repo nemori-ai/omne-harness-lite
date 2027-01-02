@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { madeFrom, turnKeyOf } from '../../../src/rows/tenant-assets/turn.ts'
+import { madeFrom, turnKeyOf, turnScopeOf } from '../../../src/rows/tenant-assets/turn.ts'
 
 type Snapshot = Parameters<typeof turnKeyOf>[0]
 type Relation = Parameters<typeof madeFrom>[0]
@@ -36,6 +36,31 @@ describe('the key of the turn a session reads its workspace by', () => {
     expect(turnKeyOf(at('wsp_a', active), true)).toBe('run_now')
     expect(turnKeyOf(at('wsp_a', { kind: 'none' }), true)).toBeNull()
     expect(turnKeyOf(at(null, ended), true)).toBeNull()
+  })
+})
+
+describe('what the calls of a session read its layer by', () => {
+  const alone = { kind: 'workspace', value: 'wsp_b', workspaceAttachment: { instance: 'wsi_b' } }
+  const drb = { kind: 'workspace', value: null, drb: { drb: 'drb_0123456789', basis: 'b' } }
+  const away = { kind: 'workspace', value: null }
+  const scopeAt = (changes: object[], run: object = active) => {
+    const snapshot = { ...at(null, run, changes), revisions: { workspace: String(changes.length) } }
+    return turnScopeOf(snapshot as unknown as Parameters<typeof turnScopeOf>[0], true)
+  }
+
+  it('is the run, and what is selected in it now, whatever was when it began', () => {
+    const one = { kind: 'workspace', workspace: 'wsp_b', instance: 'wsi_b' }
+    expect(scopeAt([alone])).toEqual({ key: 'run_now', selected: one })
+    expect(scopeAt([drb, alone])).toEqual({ key: 'run_now', selected: one })
+    expect(scopeAt([alone, away])).toEqual({ key: 'run_now', selected: { kind: 'none' } })
+    expect(scopeAt([alone], ended)).toEqual({ key: 'run_last', selected: one })
+    expect(scopeAt([])).toBeNull()
+  })
+
+  it('tells one state of the same DRB from the next by how often the selection changed', () => {
+    const selected = { kind: 'drb', drb: 'drb_0123456789' }
+    expect(scopeAt([drb])?.selected).toEqual({ ...selected, revision: '1' })
+    expect(scopeAt([drb, drb])?.selected).toEqual({ ...selected, revision: '2' })
   })
 })
 

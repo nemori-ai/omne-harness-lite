@@ -69,9 +69,12 @@ describe('a message', () => {
 describe('what was made', () => {
   it('is handed over under the reference of its call, and is not handed over again where nobody knows', async () => {
     const { run, asked, script } = world()
-    script['give'] = { kind: 'done', value: { to: '#华东', outside: false, wanted: '表' } }
+    const made = { to: '#华东', outside: false, wanted: '表', lands: true }
+    script['give'] = { kind: 'done', value: made }
     const given = { text: '苏州 1320 件', files: ['退货.xlsx'] }
-    expect(textOf(await run('give', given))).toContain('Handed over')
+    const said = textOf(await run('give', given))
+    expect(said).toContain('Handed over')
+    expect(said).toContain('comes into the workspace')
     await run('give', { text: 'x' })
     const from = { id: 'call-1', session: SESSION }
     expect(asked).toEqual([

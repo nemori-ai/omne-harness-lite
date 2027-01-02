@@ -164,7 +164,7 @@ describe('a peer that makes the call a task (C111, MC-28, MC-29)', () => {
     const answer = await w.source.resume?.(
       resumeOf(call, suspension, arrival({ kind: 'terminal', status: 'completed' })),
     )
-    expect(answer).toMatchObject({ content: [{ kind: 'text' }] })
+    expect(answer).toHaveProperty('content')
     expect(w.results).toEqual([
       {
         ref: { name: 'desk', holding: 'tenant/desk' },

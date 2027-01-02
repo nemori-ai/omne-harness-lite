@@ -4,6 +4,7 @@ import {
   chatRepresentation,
   chatUnitsOf,
   createGatewayMeter,
+  tileImageTokens,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import { QWEN_OWNER } from './owner.ts'
 import type { QwenRecord } from './record.ts'
@@ -11,8 +12,7 @@ import type { QwenRecord } from './record.ts'
 export const OUTPUT_GROUP_METHOD = 'qwen-complete-output-group-workload-estimated/1'
 export { ANCHORED_METHOD, type MeterMargin } from '@omne-harness/pi-ai-transport/chat-completions'
 
-// Speech is not counted: the o200k proxy has no rule for it. The projection refuses an image
-// for this record before the meter sees the request, so no part costs tokens beyond its text.
+// Speech is not counted: the o200k proxy has no rule for it. An image costs what the rule of its record says.
 export function createQwenMeter(
   record: QwenRecord,
   tokenizer: ModelTextTokenizer,
@@ -27,11 +27,12 @@ export function createQwenMeter(
     uncountable: 'reasoning-not-countable',
     form: 'as-written',
     contentOf: tokenInput => chatUnitsOf(tokenInput),
-    imageTokens: ({ units }) => ({ ok: units.map(() => 0n) }),
+    imageTokens: ({ units, media }) =>
+      tileImageTokens(QWEN_OWNER, record.meter.image, units, media),
     represent: view =>
       chatRepresentation(view, {
         instructionRole: record.wire.roles.instruction,
-        imageDetail: null,
+        imageDetail: record.wire.image?.detail ?? null,
         files: false,
       }),
   })

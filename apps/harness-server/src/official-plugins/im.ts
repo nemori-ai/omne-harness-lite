@@ -19,6 +19,7 @@ import { pluginHost } from './host.ts'
 import { imAccountsOf } from './im-accounts.ts'
 import { bindingsOf } from './im-bindings.ts'
 import { cardsOf, waitsForRelease } from './im-cards.ts'
+import { copiesOf } from './im-copies.ts'
 import { servicesOf } from './im-services.ts'
 import { placeShown } from './im-shown.ts'
 import { opening } from './opening.ts'
@@ -66,6 +67,7 @@ export const imHost: ImHost = {
     tenantAssetsKey,
     settingsSecretCustodyKey,
   ],
+  copies: copiesOf,
   accounts: imAccountsOf,
   assets: managementOf,
   services: servicesOf,

@@ -1,4 +1,5 @@
-export { KINDS as LOG_KINDS, type LogRead } from './log.ts'
+export { KINDS as LOG_KINDS, pathsWritten, type LogRead } from './log.ts'
+export { remadeIn, type ChangedIn } from './made.ts'
 export { createOrigins } from './origins.ts'
 export type { CameFrom, Found, LogEntry, SessionReads } from './ports.ts'
 export { createSaid, createSessionLogs, type SessionLogs } from './words.ts'

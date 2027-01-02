@@ -1,0 +1,239 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "**Calculating Divisible Numbers**\n\nI'm currently focusing on identifying integers less than 100. My next step involves precisely calculating how many are divisible by 3, then by 7, and finally, excluding those divisible by both, to arrive at the desired count.\n\n"
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "tool-arguments",
+    "tool": "get_weather"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "{\"city\":\"Lima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "\""
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "**Calculating Divisible Numbers**\n\nI'm currently focusing on identifying integers less than 100. My next step involves precisely calculating how many are divisible by 3, then by 7, and finally, excluding those divisible by both, to arrive at the desired count.\n\n"
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "tool_call",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "jXSU1OOA",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b2",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "data",
+            "value": {
+              "kind": "string",
+              "value": "AY89a18hVKvPLSyGzJM6xtHoo3oX/MkQK60u+npVJt8YurR/iDOFvFCdoc8w8/B6wT5YdhX5uROuraZMT1+ajsLjQAYihsSIKB4It7BPcWeGcCPZAoHvJUeP2Rz+b7rcJiC/z/aBgZ2XeokoJsCZST/7tS46PWdjjVkt9AnZR/WJhmR+05LC9KME7L8PUNyOjvLajlrOXcq68rmRatDyhx24Q9YUAlJjQcMzNrV1TOC6CXcWhpYCVwmAdUmwY1f8AGy5ZPLrVDDl13hLbOj7uWuEY7Jyo6tZjiUc7tyCnzqwRgqQtwyIiqBXeke8K6M0xukYyIbFuYr0C87GjFfQI6B3gZAFVovWVvCX4OdwuIe731aLhGY/fEh4AKg2wahfjArgzxOFzdCz0nFW3DFm7CCns/rxXuP2Li8GxTE9zKN+XkdYQpMxhyTgYrwCGPkfi4wS45apzmto+H62nNzHa9qLDNyLivhqhi6GxhaqXYKLHYOIbmjCXfCkLRHFlD0WYGV4FxCU21AYs6Me+M8tkBkLn5o9AhDOKS3utRE8NvPJlkcSaBCW29COZfFcITtuaMR+S/9dQx+DN0geM6HYwKgzk0wAHxwxPk2brV6id8O8mcN+0UA1CZIi7N+PfhkR2n2fRSb/LDIDcf1Jwg/09GlHNhZUKoK2wzoroCf31EU/6SaX3jL3/52uhYLCP40T/kjdZmp7sElkYjYp2g2nZXGg07StaFw6dMaDElrnAkMJIuK6G7FEM1fO5Go3zc+uH0TjvhEcna48pOgzW3rB2uJfB/u3NEjt0kfZYsnhkt6EKufsoamKlhAhhhPFzU9ai0hpdycVxaTu9rPEe69UlBIUj2qcAmPgaLcWPggOH7M6A204HJA22K6msfElaMg5N+onvoZe0G6y1ArIjH9VfXvIvmPf3Y1M1xAJTWPBAWHGslX82T1AZF/CVJBAK2ROHyrNKN/ZtV6/fdSvzIO38W3mE6YvjgyAwyHmPSgHJToBvJ5JPQ+mriZuu/uAJbQRr3NqMuSWpX/unI7X3g66TckDpyWe2nyUGmdvj70zObHrpezfp5mzag7+GYP5nMMLBgkuniChwnF5b2scNGlwwb7+ZfLaS+5eywCvMVkQEGj47erVo32IrpY2Twzq6kr8pFKEzWIbDD1fakyE2+JqsQe4HqFQccTRsSmLpDTzcvo8X6FHjsdNXvdRhdeKWNgC2kXhrsI3OVuF7FRyvF//mx97qXkYBRj/YHoe/HjvzkAoCgO7nBoBODUTonL+Nm0yXMonke9GrkPyeEasflB1/DgIDbeKSaPRAO/RvIT47tbC45dF9tEPiAIrYDbXrDAFtX86StheiPj1/jyQJQL8VMNNPqNzKoCxI3//TuGqJ+k2lYyxUdSuQV1yDvsSFNEwi4dbyUpwjV7eYOeVH85IAWxj4koytUdFNNKrspSrfxdLxGR/IwhfNJzjcWS65ufifPtMMk8V0IVgHLOM9Xs77mNAdnV583Cp7U2dUnfhoOoJKrqTAvZIEFgIWbm6ktteIe4TN9Eawtq2WqxfyWGeBRcSA3Lqy33GQaB2DjVaCdMgm+gfV95N1BuTWJ8LSJBckRlWvhHpv6Gx/yBRrv9cjQEgJV/OYoMdJuRuOxzRmsAmaAQduGVTpcOqLCwE3uXmKp2AAPgEtuczCK9AB6rVEeU=.eyJlbmRwb2ludF9zbHVnIjoiZ29vZ2xlL2dlbWluaS00LW5lb24tMjAyNjExMTh8Z29vZ2xlLXZlcnRleC9nbG9iYWwifQ"
+            }
+          },
+          {
+            "key": "format",
+            "value": {
+              "kind": "string",
+              "value": "google-gemini-v1"
+            }
+          },
+          {
+            "key": "index",
+            "value": {
+              "kind": "number",
+              "lexeme": "0"
+            }
+          },
+          {
+            "key": "type",
+            "value": {
+              "kind": "string",
+              "value": "reasoning.encrypted"
+            }
+          }
+        ]
+      },
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "3",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b3",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "data",
+            "value": {
+              "kind": "string",
+              "value": "AY89a18hVKvPLSyGzJM6xtHoo3oX/MkQK60u+npVJt8YurR/iDOFvFCdoc8w8/B6wT5YdhX5uROuraZMT1+ajsLjQAYihsSIKB4It7BPcWeGcCPZAoHvJUeP2Rz+b7rcJiC/z/aBgZ2XeokoJsCZST/7tS46PWdjjVkt9AnZR/WJhmR+05LC9KME7L8PUNyOjvLajlrOXcq68rmRatDyhx24Q9YUAlJjQcMzNrV1TOC6CXcWhpYCVwmAdUmwY1f8AGy5ZPLrVDDl13hLbOj7uWuEY7Jyo6tZjiUc7tyCnzqwRgqQtwyIiqBXeke8K6M0xukYyIbFuYr0C87GjFfQI6B3gZAFVovWVvCX4OdwuIe731aLhGY/fEh4AKg2wahfjArgzxOFzdCz0nFW3DFm7CCns/rxXuP2Li8GxTE9zKN+XkdYQpMxhyTgYrwCGPkfi4wS45apzmto+H62nNzHa9qLDNyLivhqhi6GxhaqXYKLHYOIbmjCXfCkLRHFlD0WYGV4FxCU21AYs6Me+M8tkBkLn5o9AhDOKS3utRE8NvPJlkcSaBCW29COZfFcITtuaMR+S/9dQx+DN0geM6HYwKgzk0wAHxwxPk2brV6id8O8mcN+0UA1CZIi7N+PfhkR2n2fRSb/LDIDcf1Jwg/09GlHNhZUKoK2wzoroCf31EU/6SaX3jL3/52uhYLCP40T/kjdZmp7sElkYjYp2g2nZXGg07StaFw6dMaDElrnAkMJIuK6G7FEM1fO5Go3zc+uH0TjvhEcna48pOgzW3rB2uJfB/u3NEjt0kfZYsnhkt6EKufsoamKlhAhhhPFzU9ai0hpdycVxaTu9rPEe69UlBIUj2qcAmPgaLcWPggOH7M6A204HJA22K6msfElaMg5N+onvoZe0G6y1ArIjH9VfXvIvmPf3Y1M1xAJTWPBAWHGslX82T1AZF/CVJBAK2ROHyrNKN/ZtV6/fdSvzIO38W3mE6YvjgyAwyHmPSgHJToBvJ5JPQ+mriZuu/uAJbQRr3NqMuSWpX/unI7X3g66TckDpyWe2nyUGmdvj70zObHrpezfp5mzag7+GYP5nMMLBgkuniChwnF5b2scNGlwwb7+ZfLaS+5eywCvMVkQEGj47erVo32IrpY2Twzq6kr8pFKEzWIbDD1fakyE2+JqsQe4HqFQccTRsSmLpDTzcvo8X6FHjsdNXvdRhdeKWNgC2kXhrsI3OVuF7FRyvF//mx97qXkYBRj/YHoe/HjvzkAoCgO7nBoBODUTonL+Nm0yXMonke9GrkPyeEasflB1/DgIDbeKSaPRAO/RvIT47tbC45dF9tEPiAIrYDbXrDAFtX86StheiPj1/jyQJQL8VMNNPqNzKoCxI3//TuGqJ+k2lYyxUdSuQV1yDvsSFNEwi4dbyUpwjV7eYOeVH85IAWxj4koytUdFNNKrspSrfxdLxGR/IwhfNJzjcWS65ufifPtMMk8V0IVgHLOM9Xs77mNAdnV583Cp7U2dUnfhoOoJKrqTAvZIEFgIWbm6ktteIe4TN9Eawtq2WqxfyWGeBRcSA3Lqy33GQaB2DjVaCdMgm+gfV95N1BuTWJ8LSJBckRlWvhHpv6Gx/yBRrv9cjQEgJV/OYoMdJuRuOxzRmsAmaAQduGVTpcOqLCwE3uXmKp2AAPgEtuczCK9AB6rVEeU=.eyJlbmRwb2ludF9zbHVnIjoiZ29vZ2xlL2dlbWluaS00LW5lb24tMjAyNjExMTh8Z29vZ2xlLXZlcnRleC9nbG9iYWwifQ"
+            }
+          },
+          {
+            "key": "format",
+            "value": {
+              "kind": "string",
+              "value": "google-gemini-v1"
+            }
+          },
+          {
+            "key": "id",
+            "value": {
+              "kind": "string",
+              "value": "jXSU1OOA"
+            }
+          },
+          {
+            "key": "index",
+            "value": {
+              "kind": "number",
+              "lexeme": "1"
+            }
+          },
+          {
+            "key": "type",
+            "value": {
+              "kind": "string",
+              "value": "reasoning.encrypted"
+            }
+          }
+        ]
+      },
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "143",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "392",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "373",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.006309",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/Google",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

@@ -26,7 +26,7 @@ describe('ScheduleQueries current disclosure', () => {
             throw new Error('Missing fixture record')
           })(),
       }),
-    ).toMatchObject({ kind: 'error', error: { code: 'stale_cursor' } })
+    ).toMatchObject({ kind: 'error', error: { code: 'stale_basis' } })
   })
   it('rejects a mixed data generation in revisions', async () => {
     const f = fixture()
@@ -50,7 +50,7 @@ describe('ScheduleQueries current disclosure', () => {
         cursor: null,
         limit: 50,
       }),
-    ).toMatchObject({ kind: 'error', error: { code: 'stale_cursor' } })
+    ).toMatchObject({ kind: 'error', error: { code: 'stale_basis' } })
   })
   it('paginates same-instant agenda rows without dropping the next schedule', async () => {
     const f = fixture(3)

@@ -84,7 +84,10 @@ it('there is no card, and no target, where it cannot be told what would go to wh
 
 it('the card of what was made says for whom, what was wanted, every word, and what the person hands over themselves', async () => {
   const { card, script, asked, caller } = world()
-  script['previewGive'] = { kind: 'done', value: { to: '#华东', outside: true, wanted: '退货表' } }
+  script['previewGive'] = {
+    kind: 'done',
+    value: { to: '#华东', outside: true, wanted: '退货表', lands: false },
+  }
   const text = '长'.repeat(900)
   const { described, target } = await card('give', { text, files: ['退货.xlsx'] })
   expect(target).toBeUndefined()
@@ -106,6 +109,12 @@ it('the card of what was made says for whom, what was wanted, every word, and wh
   const bare = await card('give', { text: '苏州 1320 件' })
   const typed = (bare.described as { typed: Parameters<typeof writeJsonText>[0] }).typed
   expect(messageWords(writeJsonText(typed))).toContain('交出去的：苏州 1320 件')
+
+  const apart = { to: '#华东', outside: false, wanted: '退货表', lands: true }
+  script['previewGive'] = { kind: 'done', value: apart }
+  const landing = await card('give', { text: '苏州 1320 件' })
+  const lands = (landing.described as { typed: Parameters<typeof writeJsonText>[0] }).typed
+  expect(messageWords(writeJsonText(lands))).toContain('它改的文件：跟着合进给他们看的工作区')
 
   script['previewGive'] = { kind: 'unavailable' }
   expect((await card('give', { text })).described).toBeInstanceOf(Error)

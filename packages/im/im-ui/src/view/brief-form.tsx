@@ -14,6 +14,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingRow,
+  Switch,
   Textarea,
   fieldHintId,
 } from '@omne-harness/ui-kit'
@@ -21,7 +23,7 @@ import { useState, type JSX } from 'react'
 import type { BriefWritten, ImDriver, NotWritten } from '../model/im-driver.ts'
 import type { WorkspaceChoice } from '../model/lent.ts'
 import type { LookWritten } from '../model/looks.ts'
-import { notWrittenText, placeOf } from '../model/words.ts'
+import { madeThereText, notWrittenText, placeOf } from '../model/words.ts'
 import { imBriefForm } from '../parts.ts'
 import { LooksField, type Services } from './look-form.tsx'
 
@@ -134,6 +136,7 @@ export function BriefForm({
   const [read] = useState(brief)
   const held = read === null ? NOTHING : placeKey(read)
   const [shows, setShows] = useState(held)
+  const [isMadeThere, setMadeThere] = useState(brief?.madeThere === true)
   const [looks, setLooks] = useState<readonly LookWritten[]>(
     () => brief?.looks?.map(({ target: _target, ...look }) => look) ?? [],
   )
@@ -156,7 +159,17 @@ export function BriefForm({
           ? { workspace: read.workspace, instance: read.instance }
           : { workspace: shown?.workspace ?? null, instance: shown?.instance ?? null }
     const { kind, name, whom: id } = whom
-    const written: BriefWritten = { account, kind, name, whom: id, says, ...place, looks, version }
+    const written: BriefWritten = {
+      account,
+      kind,
+      name,
+      whom: id,
+      says,
+      ...place,
+      looks,
+      version,
+      madeThere: shows !== NOTHING && isMadeThere,
+    }
     const why = await driver.writeBrief(written)
     setSending(false)
     if (why === null) return onDone()
@@ -219,6 +232,19 @@ export function BriefForm({
           </SelectContent>
         </Select>
       </Field>
+      {shows === NOTHING ? null : (
+        <SettingRow
+          label="直接在这个工作区里做"
+          labelId="im-brief-made-there"
+          hint={madeThereText(isMadeThere)}
+        >
+          <Switch
+            aria-labelledby="im-brief-made-there"
+            checked={isMadeThere}
+            onCheckedChange={setMadeThere}
+          />
+        </SettingRow>
+      )}
       <LooksField looks={looks} services={services} onChange={setLooks} />
       {isBehind ? (
         <InlineNotice tone="caution">

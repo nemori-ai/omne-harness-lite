@@ -76,7 +76,7 @@ it('puts up no card where this conversation answers nobody, or that cannot be to
 describe('something a colleague wants made', () => {
   const WORK = { question: '小李要一张退货表，做吗？', work: '按仓列出退货件数的表' }
   function working(
-    hasPlace: unknown = { kind: 'done', value: true },
+    place: unknown = { kind: 'done', value: 'copy' },
     started: unknown = { kind: 'done', value: 'started' },
   ) {
     const starts: unknown[] = []
@@ -85,7 +85,7 @@ describe('something a colleague wants made', () => {
         kind: 'done',
         value: { ...PREVIEW, answers: '能给张表吗', by: '小李' },
       }),
-      hasPlace: async () => hasPlace,
+      placeOf: async () => place,
       start: async (...given: unknown[]) => (starts.push(given), started),
     } as unknown as ImExchanges
     const context = { signal: new AbortController().signal } as never
@@ -149,8 +149,17 @@ describe('something a colleague wants made', () => {
     ])
   })
 
+  it('says where it is made: in a copy, or right in the workspace, and then that nobody answers by themselves meanwhile', async () => {
+    const copy = JSON.stringify(await working().asks())
+    expect(copy).toContain('一份副本')
+    expect(copy).not.toContain('不自己回')
+    const there = JSON.stringify(await working({ kind: 'done', value: 'workspace' }).asks())
+    expect(there).toContain('直接在这个工作区里做')
+    expect(there).toContain('不自己回')
+  })
+
   it('cannot be started where there is no place to make it, and the card says that the person has to see to it', async () => {
-    const { asks, answered, starts } = working({ kind: 'done', value: false })
+    const { asks, answered, starts } = working({ kind: 'done', value: 'none' })
     const card = JSON.stringify(await asks())
     expect(card).toContain('请你自己安排')
     expect(card).not.toContain('开工')
@@ -170,7 +179,7 @@ describe('something a colleague wants made', () => {
       failure: { kind: 'fault' },
     })
     const start = answer({ kind: 'selection', optionId: 'start' })
-    const there = { kind: 'done', value: true }
+    const there = { kind: 'done', value: 'copy' }
     expect(await working(there, { kind: 'unavailable' }).answered(start)).toMatchObject({
       failure: { kind: 'fault' },
     })

@@ -20,7 +20,7 @@ import {
   type WorkspaceLayerInput,
 } from '@omne-harness/workspace-asset-source'
 import type { WorkspaceSources } from '@omne-harness/workspace-contract'
-import { memberKey, type SelectedMember, type SelectedTurn } from './selected-turns.ts'
+import { memberKey, readKey, type SelectedMember, type SelectedTurn } from './selected-turns.ts'
 
 const LAYER = 'workspace' as const
 
@@ -60,7 +60,7 @@ function memberInput(
   member: WorkspaceMember,
 ): WorkspaceLayerInput<unknown> {
   const { sources, access, contractOf } = input
-  return { sources, access, contractOf, key: memberKey(input.key, member.key), member: member.key }
+  return { sources, access, contractOf, key: readKey(input.key, member), member: member.key }
 }
 
 /** A tenant no longer let into a workspace reads nothing from it, nor from one whose sources could not be read when the turn adopted. */
@@ -174,23 +174,17 @@ async function listOf(input: SelectedLayerInput, turn: Adopted, request: AssetLi
 const unreadOf = (turn: Exclude<SelectedTurn, Adopted>) =>
   turn.state === 'unreadable' ? UNAVAILABLE : NOT_APPLICABLE
 
-/** The workspace input of the member a ref names; null for the turn's one workspace, undefined for none. */
+/** Where the exact version a ref names is read, whatever is selected by now: a call that was made, or a definition that runs, keeps what this run read. Undefined when the ref names nothing of a workspace. */
 async function placeOf(
   input: SelectedLayerInput,
   ref: string,
-): Promise<WorkspaceLayerInput<unknown> | null | undefined> {
+): Promise<WorkspaceLayerInput<unknown> | undefined> {
   const named = workspaceMemberOf(ref)
   if (named === undefined) return undefined
-  const chosen = await input.chosen()
-  if (named === null) return chosen === 'workspace' ? null : undefined
-  if (chosen === 'workspace' || chosen.state !== 'adopted') return undefined
-  const member = chosen.members.find(each => each.kind === 'workspace' && each.key === named)
-  return member?.kind === 'workspace' ? memberInput(input, member) : undefined
-}
-
-const NO_PACKAGE: PackageReader = {
-  manifest: async () => ({ failure: 'package-not-found' }),
-  open: async () => ({ failure: 'package-not-found' }),
+  if (named === null) return input
+  const { sources, access, contractOf, key } = input
+  const own = { sources, access, contractOf, key: memberKey(key, named), member: named }
+  return (await standingOf(own)) === 'missing' ? { ...own, key } : own
 }
 
 /** The selected-resource layer of a turn: one workspace, or the sources a DRB gave, in their order. */
@@ -215,20 +209,14 @@ export function selectedLayer(input: SelectedLayerInput): Layers {
   }
   const readerAt = async (locator: Locator): Promise<PackageReader> => {
     const place = await placeOf(input, locator.ref)
-    if (place === undefined)
-      return workspaceMemberOf(locator.ref) === undefined
-        ? input.held.readerOf(locator)
-        : NO_PACKAGE
-    return workspaceReader(place ?? plain)({ assetRef: locator.ref, version: locator.digest })
+    if (place === undefined) return input.held.readerOf(locator)
+    return workspaceReader(place)({ assetRef: locator.ref, version: locator.digest })
   }
   return {
     sources: [source],
     async body(candidate) {
       const place = await placeOf(input, candidate.asset)
-      if (place !== undefined) return workspaceBody(place ?? plain)(candidate)
-      return workspaceMemberOf(candidate.asset) === undefined
-        ? input.held.body(candidate)
-        : undefined
+      return place === undefined ? input.held.body(candidate) : workspaceBody(place)(candidate)
     },
     readerOf: locator => ({
       manifest: async () => (await readerAt(locator)).manifest(),

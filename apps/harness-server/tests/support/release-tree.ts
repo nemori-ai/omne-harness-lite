@@ -266,9 +266,10 @@ function withObservation(
 
 /** Other addresses for some providers of the release than the gateway, by provider name. */
 function withModelEndpoints(
-  layer: unknown,
-  endpoints: Readonly<Record<string, string>> | undefined,
+  given: unknown,
+  { modelEndpoints: endpoints, generationDeadlineMs }: ReleaseTreeOptions,
 ): unknown {
+  const layer = withGenerationDeadline(given, generationDeadlineMs)
   if (endpoints === undefined) return layer
   const { ops } = layer as {
     ops: Readonly<{ kind: string; id: string; config?: Record<string, unknown> }>[]
@@ -287,6 +288,24 @@ function withModelEndpoints(
         },
       }
     }),
+  }
+}
+
+/** The sends and the preparation of a request hold one preparation: the deadline is set in both. */
+function withGenerationDeadline(layer: unknown, generationDeadlineMs: number | undefined): unknown {
+  if (generationDeadlineMs === undefined) return layer
+  type Config = Readonly<{ sendStage: { preparation: object } }>
+  const { ops } = layer as { ops: Readonly<{ id: string; config: object }>[] }
+  const configOf = (id: string, config: object): object => {
+    if (id === 'model-request-preparation') return { ...config, generationDeadlineMs }
+    if (id !== 'model-records') return config
+    const { sendStage } = config as Config
+    const preparation = { ...sendStage.preparation, generationDeadlineMs }
+    return { ...config, sendStage: { ...sendStage, preparation } }
+  }
+  return {
+    ...(layer as object),
+    ops: ops.map(op => ({ ...op, config: configOf(op.id, op.config) })),
   }
 }
 
@@ -903,6 +922,8 @@ export type ReleaseTreeOptions = Readonly<{
   hostScreen?: NonNullable<Parameters<typeof runServe>[0]['hostScreen']>
   /** The fallback checks of a waiting Agent; absent: every 50 ms, so no test waits on the clock. */
   reconciliationDelaysMs?: readonly number[]
+  /** How long a generation may take whose record states no deadline of its own; absent: as the release has it. */
+  generationDeadlineMs?: number
   /** The one time of every run; absent: the system time. */
   time?: NonNullable<Parameters<typeof runServe>[0]['time']>
   /** How long a row that left may wait for what it depends on; absent: the default of the entry. */
@@ -1173,7 +1194,7 @@ async function serveOnce(
                                   ...options.hostDevices,
                                 },
                               ),
-                              options.modelEndpoints,
+                              options,
                             ),
                             options,
                           ),

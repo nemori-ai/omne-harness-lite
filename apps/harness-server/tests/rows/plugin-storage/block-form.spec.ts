@@ -48,6 +48,8 @@ function refusal(given: unknown, key?: string): string {
 
 const WORK = {
   residents: [],
+  run: { kind: 'none' as const },
+  revisions: { workspace: '0', declarations: '0' },
   creation: {} as WorkSnapshot['creation'],
   definition: {} as WorkSnapshot['definition'],
 }

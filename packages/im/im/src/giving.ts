@@ -8,6 +8,7 @@ import type { Register } from './register.ts'
 import type { Word } from './records.ts'
 import { endedWith } from './taking-down.ts'
 import { messageText, noticeText, type Answered } from './told.ts'
+import { createWatching } from './watching.ts'
 
 export const requestOf = (exchange: string, from: number, to: number, about: string): string =>
   `im/${about}/${exchange}/${String(from)}-${String(to)}`
@@ -22,6 +23,7 @@ export function createGiving(
   accounts: UsedAccounts,
 ) {
   const { store, talks, clock, limits } = deps
+  const watches = createWatching(deps, register)
 
   async function answeredWith(
     tenant: string,
@@ -82,7 +84,7 @@ export function createGiving(
                 batch: isGiven ? { from, to: upTo } : now.batch,
                 handing: null,
                 ...(isGiven && brief !== null
-                  ? { draft: 'stale' as const, briefed: brief.at }
+                  ? { draft: 'stale' as const, briefed: brief.at, watched: upTo }
                   : {}),
               },
               forgets: { exchange: now.id, upTo },
@@ -138,6 +140,7 @@ export function createGiving(
       // What was void when the person had it is over before anything new is given.
       if (!isSettled && exchange.draft === 'void') return
       if (exchange.state === 'talking') await gives(tenant, exchange)
+      if (exchange.watched !== undefined) await watches(tenant, id)
       if (Date.parse(clock.now()) - Date.parse(exchange.lastAt) >= limits.quietMs)
         await quiets(tenant, exchange)
     },

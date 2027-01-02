@@ -426,6 +426,8 @@ struct Hand {
       }
     } else {
       if step["turn"] as? Bool != true { try reveal(spot, in: aim) }
+      // What a cell shows may be what came of a formula: written out again with more behind it, the formula would be gone.
+      if after, !before.isEmpty, try isChosenWhole(field) { throw Unable.unfit }
       try typeOut(step, field, aim, words, over: part, finish: finish, manyLines: manyLines)
     }
     guard manyLines || finish == "leave" else { return false }
@@ -439,7 +441,7 @@ struct Hand {
   ) throws -> ((inout Hand) throws -> Void)? {
     var written: DarwinBoolean = false
     AXUIElementIsAttributeSettable(field, kAXValueAttribute as CFString, &written)
-    guard written.boolValue, try engine != .chromium || children(of: field).isEmpty else { return nil }
+    guard written.boolValue, try engine != .chromium || children(of: field).isEmpty, try !isChosenWhole(field) else { return nil }
     if finish == "stay" || finish == "leave" && manyLines && engine == nil { return { _ in } }
     if finish == "enter" {
       guard !manyLines, engine == nil, try actions(of: field).contains(kAXConfirmAction) else { return nil }
@@ -449,12 +451,30 @@ struct Hand {
       return { try $0.ask(field, kAXConfirmAction) }
     }
     if engine == .webkit { return { try $0.put(kCFBooleanFalse, kAXFocusedAttribute, on: field) } }
-    let others = window.elements.values.filter { !CFEqual($0, field) }
-    guard let next = try others.first(where: { try takesFocus($0) }) else { return nil }
+    let others = window.elements.filter { !CFEqual($0.value, field) }
+    guard let next = try others.first(where: { try takesFocus($0.key, $0.value) })?.value else { return nil }
     return { try $0.put(kCFBooleanTrue, kAXFocusedAttribute, on: next) }
   }
-  private func takesFocus(_ one: AXUIElement) throws -> Bool {
-    guard [kAXTextFieldRole, kAXTextAreaRole].contains(try text(one, kAXRoleAttribute)) else { return false }
+  /// In a list the keyboard goes where the choice is: to give it to one there is to choose it.
+  private func isInList(_ one: AXUIElement) throws -> Bool {
+    guard let above = try above(one) else { return false }
+    return [kAXTableRole, kAXOutlineRole, kAXRowRole, kAXCellRole].contains(try text(above, kAXRoleAttribute))
+  }
+  /// It says that not even a place in it is chosen: it is so itself, as a cell is. What is written in it without a key may
+  /// come to nothing, and the first key takes the place of all of it.
+  private func isChosenWhole(_ field: AXUIElement) throws -> Bool {
+    try isInList(field) && chosen(in: field)?.location == NSNotFound
+  }
+  /// Told from the window down. Some applications end when one that they no longer show is asked anything.
+  private func isThere(_ name: String) throws -> Bool {
+    guard let one = window.elements[name], let above = window.above[name], try above.isEmpty || isThere(above),
+      let parent = above.isEmpty ? window.element : window.elements[above]
+    else { return false }
+    return try Look.read(parent, rows: LookLimits().elements)?.children.contains { CFEqual($0, one) } ?? false
+  }
+  private func takesFocus(_ name: String, _ one: AXUIElement) throws -> Bool {
+    guard [kAXTextFieldRole, kAXTextAreaRole].contains(try text(one, kAXRoleAttribute)), try !isInList(one), try isThere(name)
+    else { return false }
     var settable: DarwinBoolean = false
     AXUIElementIsAttributeSettable(one, kAXFocusedAttribute as CFString, &settable)
     return settable.boolValue
@@ -489,10 +509,11 @@ struct Hand {
     try turned(step, aim) { aim in
       try enter(field, aim, web: step["turn"] as? Bool != true)
       try hears()
-      try choose(field, part)
+      let isWhole = try isChosenWhole(field)
+      if !isWhole { try choose(field, part) }
       if words.isEmpty, part.length > 0 {
         try goes()
-        strike(51, [], nil, aim)
+        strike(isWhole ? 117 : 51, [], nil, aim)
       }
       try say(words, aim)
       // A tab leaves a field of one line; in a text of many it would be one more letter.

@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { tileImageTokens } from '@omne-harness/pi-ai-transport/family-kit'
 import { defineFamily, RECORD_FACTS, recordAdoption } from '@omne-harness/pi-ai-transport'
 import { openAiTokenizerResources } from '@omne-harness/pi-ai-openai'
 import {
@@ -9,13 +11,15 @@ import {
 } from '@omne-harness/pi-ai-qwen'
 
 const RECORDS: readonly QwenRecord[] = QWEN_RECORDS
-const [RECORD] = RECORDS
+const [RECORD, ...QWEN4] = RECORDS
 if (RECORD === undefined) throw new Error('no Qwen record')
 
-describe('the one Qwen record', () => {
-  it('is qwen/qwen3.8-omni-flash at revision 3, current, routed through OpenRouter to the same name', () => {
+describe('the Qwen record that hears', () => {
+  it('is qwen/qwen3.8-omni-flash at revision 3, beside the two Qwen4 models, current, routed through OpenRouter to the same name', () => {
     expect(RECORDS.map(record => `${record.name}/${record.revision}`)).toEqual([
       'qwen/qwen3.8-omni-flash/3',
+      'qwen/qwen4-max/1',
+      'qwen/qwen4-35b-a3b/1',
     ])
     expect(RECORD.status).toBe('current')
     expect(RECORD.route).toEqual({ provider: 'openrouter', model: 'qwen/qwen3.8-omni-flash' })
@@ -128,8 +132,80 @@ describe('the one Qwen record', () => {
   })
 })
 
+describe.each(QWEN4.map(record => [record.name, record] as const))('%s', (_name, record) => {
+  const observed: {
+    samples: Record<string, { status: number; usage?: { prompt_tokens: number } }>
+  } = JSON.parse(
+    readFileSync(
+      new URL(`fixtures/observations/${record.route.model.split('/')[1]}.json`, import.meta.url),
+      'utf8',
+    ),
+  )
+
+  it('is pinned to Alibaba, reads text and PNGs, caches at a breakpoint and takes every tool choice', () => {
+    expect(record.route).toEqual({ provider: 'openrouter', model: record.name })
+    expect(record.serving).toEqual({ order: ['alibaba'], reports: ['Alibaba'] })
+    expect(record.profile.input).toEqual(['text', 'image'])
+    expect(record.profile.context.input?.provided).toBe('991808')
+    expect(record.wire).toEqual({
+      roles: { instruction: 'system', reminder: 'system' },
+      content: 'compact',
+      cache: { kind: 'explicit', ttl: '5m' },
+      image: { mediaTypes: ['image/png'], detail: 'auto' },
+      fixed: [],
+      usageTail: { maxFrames: 2 },
+      toolNames: { rule: 'underscore/1', maxLength: 64 },
+    })
+    expect(record.accepts).toEqual({ forcedToolChoice: true, namedToolChoice: true })
+  })
+
+  it('cites its own stream for every fact, and its output schema apart, all measured 2027-01-01', () => {
+    const stream = `packages/model/pi-ai-qwen/tests/fixtures/records/${encodeURIComponent(record.name)}/1/stream.sse`
+    for (const fact of RECORD_FACTS)
+      expect(record.provenance[fact], fact).toMatchObject({
+        measuredAt: '2027-01-01',
+        evidence:
+          fact === 'output-schema'
+            ? 'packages/model/pi-ai-qwen/tests/fixtures/observations/output-schema.json'
+            : stream,
+        note: expect.stringMatching(/\S/u),
+      })
+  })
+
+  it('never estimates an image below what the upstream charged for it', () => {
+    const tokensOf = (sample: string) =>
+      observed.samples[sample]?.usage?.prompt_tokens ?? Number.NaN
+    const sizes = Object.keys(observed.samples).filter(name => /^image-\d/u.test(name))
+    expect(sizes).toHaveLength(12)
+    for (const sample of sizes) {
+      const [width = '', height = ''] = sample.slice('image-'.length).split('x')
+      const reference = { storage: 't', key: 'k', mediaType: 'image/png', bytes: '9', digest: 'd' }
+      const size = { widthPixels: width, heightPixels: height }
+      const facts = {
+        reference,
+        bytes: '9',
+        mediaType: 'image/png',
+        kind: 'image',
+        ...size,
+      } as const
+      const estimated = tileImageTokens(
+        QWEN_OWNER,
+        record.meter.image,
+        [{ images: [null], files: false }],
+        [facts],
+      )
+      const charged = tokensOf(sample) - tokensOf('image-base')
+      // A strip is enlarged by its area, which the rule does not follow: 3 tokens of 74 are left to the margin.
+      const allowed = sample === 'image-140x28' ? charged - 3 : charged
+      expect(Number('ok' in estimated ? estimated.ok[0] : -1), sample).toBeGreaterThanOrEqual(
+        allowed,
+      )
+    }
+  })
+})
+
 describe('purity and adoption', () => {
-  it('the record is plain data that defineFamily accepts', () => {
+  it('the records are plain data that defineFamily accepts', () => {
     const acquire = async () =>
       ({ failure: { kind: 'unavailable', dependency: 'none', diagnostic: 'test' } }) as const
     expect(() => defineFamily({ owner: QWEN_OWNER, records: RECORDS, acquire })).not.toThrow()
