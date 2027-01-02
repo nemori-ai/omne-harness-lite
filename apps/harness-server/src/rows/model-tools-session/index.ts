@@ -3,7 +3,6 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { ModelResultSessions, SendAnswer } from '@omne-harness/model-tools'
 import {
-  inputSourceName,
   type InputId,
   type InputSourceDeclaration,
   type RoutedInput,
@@ -17,17 +16,17 @@ import { MODEL_TOOLS_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { modelToolsHolder } from '../model-tools/holder.ts'
 import { workPortOf } from '../session-provider/work-port.ts'
+import { MODEL_RESULTS_SOURCE } from './source.ts'
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 
-/** The source by which the result of a Models call that no call waits for any more reaches its session. */
-export const MODEL_RESULTS_SOURCE = inputSourceName('model.results')
 const ORIGIN_OWNER = 'harness-server/model-tools-session'
 
 export const modelResultsSource = (component: string): InputSourceDeclaration => ({
   name: MODEL_RESULTS_SOURCE,
   label: '模型调用的结果',
-  accepts: { subject: 'system', component, screened: false },
+  // Screened: what a generation made is measured and held for the session on its way in, prepared or not.
+  accepts: { subject: 'system', component, screened: true },
   wake: 'as-requested',
 })
 
@@ -63,22 +62,32 @@ function resultInput(
   }
 }
 
-/** The work of sessions as Models sends into it: one input per result, the same request recalled. */
-export function modelResultSessions(work: Pick<WorkPort, 'send'>): ModelResultSessions {
+/** The work of sessions as Models sends into it: one input per result, the same request recalled. One refused for
+ * what it shows comes with its words alone, which name what was made. */
+export function modelResultSessions(
+  work: Pick<WorkPort, 'send'>,
+  warn: (message: string) => void = () => {},
+): ModelResultSessions {
   return {
     async send(
       tenant: TenantId,
       { session, call, request, text, shown, wake },
     ): Promise<SendAnswer> {
-      const sent = await work.send({
-        tenant,
-        session: session as SessionId,
-        source: MODEL_RESULTS_SOURCE,
-        request,
-        about: call,
-        input: (id, opening) =>
-          resultInput(id, opening === null ? text : `${opening}\n\n${text}`, shown, wake),
-      })
+      const send = (blocks: readonly ContentBlock[]) =>
+        work.send({
+          tenant,
+          session: session as SessionId,
+          source: MODEL_RESULTS_SOURCE,
+          request,
+          about: call,
+          input: (id, opening) =>
+            resultInput(id, opening === null ? text : `${opening}\n\n${text}`, blocks, wake),
+        })
+      let sent = await send(shown)
+      if (sent.kind === 'refused' && sent.reason === 'invalid' && shown.length > 0) {
+        warn(`${request} with ${String(shown.length)} media: ${sent.detail}`)
+        sent = await send([])
+      }
       if (sent.kind === 'arrived') return 'sent'
       if (sent.kind !== 'refused' || sent.reason === 'invalid') return 'unknown'
       return { refused: sent.reason === 'denied' ? 'no-such-session' : 'archived' }
@@ -96,7 +105,11 @@ export const modelToolsSessionRow = defineRow({
   async body(ctx) {
     installRowGrant(ctx, MODEL_TOOLS_COMPONENT)
     const holder = modelToolsHolder(ctx)
-    const sessions = modelResultSessions(workPortOf(ctx, ctx.get(MODEL_TOOLS_PRINCIPAL_KEY)))
+    const logger = ctx.logger('model-tools-session')
+    const sessions = modelResultSessions(
+      workPortOf(ctx, ctx.get(MODEL_TOOLS_PRINCIPAL_KEY)),
+      message => logger.warn('the session refused a result: %s', message),
+    )
     ctx.inject([sessionInputSourcesKey], child => {
       child[sessionInputSourcesKey].register(modelResultsSource(MODEL_TOOLS_COMPONENT))
     })

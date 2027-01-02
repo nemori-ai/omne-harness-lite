@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkPort, WorkSent } from '@omne-harness/session-contract'
-import {
-  MODEL_RESULTS_SOURCE,
-  modelResultSessions,
-} from '../../src/rows/model-tools-session/index.ts'
+import { modelResultSessions } from '../../src/rows/model-tools-session/index.ts'
+import { MODEL_RESULTS_SOURCE } from '../../src/rows/model-tools-session/source.ts'
 import { fixtureTenant } from '../entry/support.ts'
 
 type Sending = Parameters<WorkPort['send']>[0]
@@ -53,5 +51,27 @@ describe('a result of Models that no call waits for any more', () => {
     [{ kind: 'refused', reason: 'invalid', detail: '' }, 'unknown'],
   ] as const)('that is %j answers %j', async (sent, answer) => {
     expect((await sending(sent)).answer).toEqual(answer)
+  })
+
+  it('refused for what it shows, it comes with its words alone, as the same request, and the refusal is told', async () => {
+    const PICTURE = { kind: 'image', id: 'blk_p', ref: {} } as never
+    const answers: WorkSent[] = [
+      { kind: 'refused', reason: 'invalid', detail: 'blocks[1]: no such medium' },
+      { kind: 'arrived', input: 'in' as never },
+    ]
+    const asked: Sending[] = []
+    const warned: string[] = []
+    const sessions = modelResultSessions(
+      { send: async input => (asked.push(input), answers.shift()!) },
+      message => warned.push(message),
+    )
+    const sent = await sessions.send(fixtureTenant('a'), { ...RESULT, shown: [PICTURE] })
+    expect(sent).toBe('sent')
+    expect(asked.map(({ request }) => request)).toEqual(['r-1', 'r-1'])
+    expect(asked.map(({ input }) => input('in' as never, null).message.blocks)).toMatchObject([
+      [{ text: 'done' }, PICTURE],
+      [{ text: 'done' }],
+    ])
+    expect(warned).toEqual([expect.stringContaining('blocks[1]: no such medium')])
   })
 })
