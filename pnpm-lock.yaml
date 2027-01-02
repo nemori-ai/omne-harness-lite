@@ -10573,6 +10573,12 @@ importers:
       '@omne-harness/plugin-official':
         specifier: workspace:*
         version: link:../../plugin/plugin-official
+      '@omne-harness/skill-contract':
+        specifier: workspace:*
+        version: link:../../skills/skill-contract
+      '@omne-harness/skill-cordis-contract':
+        specifier: workspace:*
+        version: link:../../skills/skill-cordis-contract
       '@omne-harness/time-source':
         specifier: workspace:*
         version: link:../../assembly/time-source
@@ -10595,6 +10601,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

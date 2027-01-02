@@ -38,6 +38,7 @@ const WHY: Readonly<Record<string, Unlaid['none']>> = {
   'unsupported-format': 'unreadable',
   timeout: 'too-long',
 }
+const NOT_OPENED = /loadComponentFromURL/u
 const UNCONFINED: Unlaid = {
   none: 'unavailable',
   said: 'this system has no way to keep it from the network and from the files of the user',
@@ -204,7 +205,11 @@ export function createLayout(
       await writeFile(job.input, bytes)
       const answer = await asked(job, { limits, signal, running, confine, time })
       if ('none' in answer) return answer
-      if ('code' in answer) return { none: WHY[answer.code] ?? 'failed', said: answer.said }
+      if ('code' in answer) {
+        if (NOT_OPENED.test(answer.said))
+          return { none: 'unreadable', said: 'LibreOffice does not open it' }
+        return { none: WHY[answer.code] ?? 'failed', said: answer.said }
+      }
       return await taking(job, answer.done)
     } finally {
       leave()
