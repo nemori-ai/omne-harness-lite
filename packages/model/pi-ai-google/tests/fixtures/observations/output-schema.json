@@ -9,8 +9,9 @@
   },
   "records": {
     "google/gemini-4-argon": {
-      "recordRevisionProbed": "1",
+      "recordRevisionProbed": "5",
       "interface": "chat",
+      "measuredAt": "2027-01-01",
       "attempts": [
         {
           "run": "first",
@@ -19,16 +20,12 @@
           "request": {
             "model": "google/gemini-4-argon",
             "provider": {
-              "allow_fallbacks": false,
               "order": [
-                "google-ai-studio"
+                "google-vertex/global"
               ],
+              "allow_fallbacks": false,
               "require_parameters": true
             },
-            "reasoning": {
-              "effort": "high"
-            },
-            "stream": true,
             "max_tokens": 4096,
             "messages": [
               {
@@ -36,6 +33,9 @@
                 "content": "What is the capital of France, and roughly how many people live in the city proper?"
               }
             ],
+            "reasoning": {
+              "effort": "high"
+            },
             "response_format": {
               "type": "json_schema",
               "json_schema": {
@@ -74,16 +74,12 @@
           "request": {
             "model": "google/gemini-4-argon",
             "provider": {
-              "allow_fallbacks": false,
               "order": [
-                "google-ai-studio"
+                "google-vertex/global"
               ],
+              "allow_fallbacks": false,
               "require_parameters": true
             },
-            "reasoning": {
-              "effort": "high"
-            },
-            "stream": true,
             "max_tokens": 4096,
             "messages": [
               {
@@ -91,6 +87,9 @@
                 "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
               }
             ],
+            "reasoning": {
+              "effort": "high"
+            },
             "response_format": {
               "type": "json_schema",
               "json_schema": {
@@ -158,7 +157,7 @@
             }
           },
           "stop": "stop",
-          "reply": "{\"verdict\": \"pass\", \"checks\": [{\"name\": \"Verify atmospheric pressure is at standard sea level (1 atm)\", \"ok\": true, \"weight\": 1}, {\"name\": \"Verify the water is pure and free of dissolved impurities\", \"ok\": true, \"weight\": 1}], \"source\": {\"title\": \"CRC Handbook of Chemistry and Physics\", \"missing\": null}}"
+          "reply": "{\"verdict\":\"pass\",\"checks\":[{\"name\":\"Verify atmospheric pressure is at standard sea level (101.325 kPa)\", \"ok\":true, \"weight\":1},{\"name\":\"Measure the phase transition temperature of pure water under standard pressure\", \"ok\":true, \"weight\":2}],\"source\":{\"title\":\"CRC Handbook of Chemistry and Physics\",\"missing\":null}}"
         }
       ]
     },

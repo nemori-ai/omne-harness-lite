@@ -439,9 +439,9 @@ describe('a call of a command', () => {
       correlationKey: 'call-1',
       connectBound: 7000,
     })
-    expect(result.content).toHaveLength(1)
-    expect(result.content[0]).toMatchObject({ kind: 'text' })
-    expect((result.content[0] as { text: string }).text).toContain('forty-two')
+    expect(result.content).toContainEqual(
+      expect.objectContaining({ kind: 'text', text: expect.stringContaining('forty-two') }),
+    )
   })
 
   it('does not start when the parameters of the called action changed after the call was accepted', async () => {

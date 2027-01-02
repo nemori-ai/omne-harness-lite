@@ -1,0 +1,154 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "tool-arguments",
+    "tool": "get_weather"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "{\"city\":\"Lima\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "tool_call",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "call_tWf4KJLMPTfufnYQqJ1wKdOq",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b1",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "data",
+            "value": {
+              "kind": "string",
+              "value": "gAAAAABrN9polzFELsViSpyu3cRP27QyapB-xlEpd_qUPeKASjyu_5C9uBED2VcYQ60iv0u7LJqiUjmyVt2hOL1c-Bl6c0vZJfZMTBamfVEaw6LEPpNAWcjmg_0zz8uUXqpuxBs6lQN2BhlbKn_v6k5U825yZixHFxRRvQ4OUJ-6x5QqBlIyK3ZCEQBjn7fk4g6dQSsVEt5ivXaSZ1DHNAqlk0VuA-_7HLa1JkOqZAMbApKoP_vSlKenWxZU7TtQ3M_U3J1H37tJlQbpN4-K97TfPbJlIahnf6BJcwEpZm6SEox9WC9N3S5z19ZoOFh9QsLKzrdlV4OCZ4gKC9t4Nm75gDrLICvVIl-oXxp7KnTCfN24gMSnVINC0HmwmrSbvk4WR2X7WBbHmjjsJt4sXgdegbbv32cfPNu_7LTrYtgQAyi2cvFgJpDIjcd-d0SRIn-suh6ropS1akG8ywiLo9DX_sAWdriz0Ik70v_XAfDFCicuVTnAoZuNMrxjpmGBLs-bgJrH4EmUxN3ub8sZqxnF0q3UXrfMF8NDFATqxwTSjraeFKtWdgI2fL3d4pjjjBKgE8b-hsGnwD4DIGAV1rmhJWnpyOTN8nOgoMzpSGmAFQnjagCoVOnwrRsVEmrkVcqbsXx1tD8GixCxwPbp8CHRIvAIst_RJLbsDvwHiLfbbl6UlVq_r3R8JtzydVyv9ZchxmiSF-xfcxzIXSgIRxEPjTil8dVMnVZ3kajkZp2Fj8PiqaUJ_R-1pVF3oB5BQHb-iefuZQcffVMYi53fBnt4Re0f0tVe0pikUmh76fbil_6yKLgaTtiiEZMmnrQKtX22M_433lubYOi7CyuWZLdJ5qmHfmE-oMQX8jDjsAzPaS1srYeTiKA_aklr6NcvVDspFgpjvQ9bkj3iYNGJy7PTxBPXpOAVqDnA1usFu8e9DPOnTH4HqxlWmL9Ey8xiDJXg_5Mv5AnaRKEArw4I5k5iJxRwONW-6SiOxgPDfCt5jjSMtz7KATf-lD7v-XTPLNEUzYedtAkal39vCq7woXeydjrmFfE3v9eAOWUyS3ONOB7J97Efmj9aMl0UNnzHYhakAI9UfxsOGFU9HX2HZHUNtFn9LvsUgSDo0HZ6wr48DuxRqow7tiWUkcOhGsVdpY6gkQrwHWuA6Qx09mdLnX6SfzquIkqphS9cGFRVoyOIPZGtmPjGPWshZc8sd-ngML9XWBpJA9U1Scsv6Fura6fCMHRQtIFOgHpWfQ2BFN2EbBW1sikg8z41qPOTXnkWMOCn6W2qOnv1snwTVaTJ5hlVvjYDknvsoL6U3fETHmK1Jqqnm05jtEKVS8gYhxg3bFtOotSrhn2LEpWq53Z74rbS1eJKAqhIuwz4xLsNaV1fyFzuUFlWgY49nCoqhUYkdkHkoF5Z1OpaLw-Dv-oHG4j5dosZ19Fq_SRLt8sve4qFAbpCXjUuZipnYumU5qo-pvTGuf34SqKiRLZUlxoJjQLgFg9PVQ59Ein5XTJFcpYvLmODl22v7J3MHk-SU3qOKaujExeKQBLSPqPm0ogTawCTax5tPNRO0WKVSzrh7fx3AWa_3B3qZR3NfDUBIy3qT2o3qrTmaRXG_wJTz3kdpzBwiGkK46ll3uUgJbZ7vY6pOfrfLG-Mlas8hcF_MFLzgZ5Lf05nS7499Y9Z9toPaQvIeiyQshqfIco-ePsdMfPfMkRPMQtPtb8ILAe71CBg8j2YCxKY6WKMqnphAZkuLE6_2zIcg4GkOA_HJdBo-XjlnQ963L-s3S4eyS55p8HrEm95tHmftyOtQ4IEKeHZsEq0k9pYxnikySudwkzyoenWF_kFu5-8rtFgkjFY3hWrAkmZY9KsrI8GCbMi3rAnfVvPO32VkY7wykyTOm6MFIgIzlwLM8cxGpb6fTibG9R5GkVDUP8k6FdcMPzrHDjlIRet8m9rG3HHFjV_E598pKlaEywP8R7N1BJXXFDPlV8F8OYGZfDiPNeFv_vyF4_qmVAsJq-ufJRX4XLMN_9uZE9FwDsCrYxr6knGUS9xXJLSaHI_c_782Cgyof6O_AyBgLTN295JUub6xuGsC3y9ZvP6A61gB2E3Alj2vuXEIwUobCFsyr1brVEElx8Oh0xHYvC0x-OFOoFu-t7DXdmUk86IxMvWjLmJB8uuff0Nw920587zl00NsVGIMUqqwfZlzlO6wn4pqLcL-OMeInj3eC8PTr7YIlKnlJOperqHNfGoyORTXRvEKO_xzEP5EFYG44T_OE7c8sL6dbK790qDTXfaRhQ6UHd1F0oP-9UASI3kMwoBv6GR1SGvVgcqm7M8yrz1DEil0Nrhj6Ev_tIV1Thtg-QgxasfzDm8caE6oFt09x8MqVLHfbkVj41pPUZrJed4LusZy-mCHN9vmC-xrg76jjjHPhyfcaAZP5AswqFFBV8NScXv4VOLc__O0LcKnlvMqzHT9g5Zyf5NRmSSzyB_BrSGq7rqjpqVD1WonZFbfQhybltQtJoxT3ET8jhaY5ENi5SY59WkhAqy8wo6PVqJ0AwLFK1KUsU8Prn7_N3ypoOESkLJflH-H9aj8jzBJscHMU2IBkIXsQSoAqmfXFkhPeAUHdEmm0RpjENtgW5WJKQQGn_jKNQhkJpdkUJJ3uLkiahKXXZK5v9doUKUOKgXj67hyYzQyaIaA9fZgueZAA8ErC7CSa2PNObjdl2zmmAnPMDVswwBmbOgRJ_5MXrCmhzjuo-pXkN3MDXiEcoHcggQm5zjbNX7aYVhl2A3ZxWCfSZ_FG2Al9E4t9Ib-0F-JHj8D68dx80j9HN-6KIfMK8L0Ms1UdB6NBKrlm6HT8h465ivJ-qn2SgTN-x3x8SCVv8g4CzhfZcxnwaawWmVvWcvGq_JxaBBE1AmypNT75qr_gol_TmcRZbiIwjCufPY3SU-C7jAx0lEtfR0g5odKjU5Iqfl5puUz4LjX4Vr4eSLDEV6M4JqzoVZQ55CRHIItdE0GbVEWz3zd3QewvA2arlkXx1twb99gRe1plzpwLdGAUBgjdfKBIylKZergerGdoB1AjgaW-c=.eyJlbmRwb2ludF9zbHVnIjoib3BlbmFpL2dwdC02LjEtdGVycmEtcHJvLTIwMjYxMDI2fG9wZW5haSJ9"
+            }
+          },
+          {
+            "key": "format",
+            "value": {
+              "kind": "string",
+              "value": "openai-responses-v1"
+            }
+          },
+          {
+            "key": "id",
+            "value": {
+              "kind": "string",
+              "value": "rs_0f5daa38f7fb17df016b37da68851487d19968037754879080"
+            }
+          },
+          {
+            "key": "index",
+            "value": {
+              "kind": "number",
+              "lexeme": "0"
+            }
+          },
+          {
+            "key": "type",
+            "value": {
+              "kind": "string",
+              "value": "reasoning.encrypted"
+            }
+          }
+        ]
+      },
+      "pairs": []
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "unknown",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "182",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "123",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.002994",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/OpenAI",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

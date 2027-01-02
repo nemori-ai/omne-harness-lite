@@ -350,7 +350,10 @@ const INVALID_REFUSALS: readonly Readonly<{ id: string; value: unknown }>[] = [
   { id: 'object', value: { text: 'private-invalid' } },
 ]
 
-const CHAT_RECORDS = OPENAI_RECORDS.filter((record: OpenAiRecord) => !('engine' in record))
+// The migrated records, whose stream is made here; a record that names its sources has its own captured one.
+const CHAT_RECORDS = OPENAI_RECORDS.filter(
+  (record: OpenAiRecord) => record.provenance === undefined,
+)
 
 /** The record fixture of a product record: the basic request and a reply on its route, nothing more. */
 function ownWire(record: string): FixtureCase {

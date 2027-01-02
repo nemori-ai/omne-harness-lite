@@ -17,6 +17,7 @@ import type {
 } from '@omne-harness/agent-contract'
 import { overGrowing } from '@omne-harness/canonical-json/record'
 
+import { askedAgainReminder } from '../asked-again-reminder.ts'
 import { truncationReminder } from '../truncation-reminder.ts'
 
 // What the engine reads off results and records: answers for the decider, whether an end is asked, what ends the execution. A node gives what it hears to models: nothing that is for a person alone stands beside their words, and an input that is nothing else, such as words of a live call, is told whole.
@@ -181,7 +182,7 @@ export type OwedReminder = Readonly<{
   passage: string
   slot: string
   message: Message
-  written: Extract<LoopRecordEntry, { kind: 'reminded' | 'truncation-reminded' }>
+  written: Extract<LoopRecordEntry, { kind: 'reminded' | 'truncation-reminded' | 'again-reminded' }>
 }>
 
 function injectedReminder(
@@ -221,6 +222,55 @@ export function owedTruncationReminder(
     slot: 'remind-truncation',
     message: truncationReminder(execution, cut),
     written: { kind: 'truncation-reminded', call: cut.call },
+  }
+}
+
+type Told = { readonly main: Set<number>; readonly takes: Set<number>; replied: boolean }
+
+const toldOnlyItsReply = overGrowing<LoopRecordEntry, Told>(
+  () => ({ main: new Set(), takes: new Set(), replied: false }),
+  (so, entry) => {
+    switch (entry.kind) {
+      case 'issued':
+        if (entry.target.kind === 'model' && entry.target.named === undefined)
+          so.main.add(entry.call)
+        break
+      case 'taken':
+        so.takes.add(entry.call)
+        break
+      case 'fed':
+        if (so.main.has(entry.call)) so.replied ||= entry.answer.kind === 'received'
+        else if (so.takes.has(entry.call) && tookInput(entry.answer)) so.replied = false
+        break
+      case 'said':
+      case 'reminded':
+      case 'truncation-reminded':
+      case 'again-reminded':
+        so.replied = false
+        break
+      default:
+    }
+  },
+)
+
+function tookInput(answer: Extract<LoopRecordEntry, { kind: 'fed' }>['answer']): boolean {
+  if (answer.kind !== 'inline') return false
+  const { inputs } = (answer.value ?? {}) as Readonly<{ inputs?: unknown }>
+  return Array.isArray(inputs) && inputs.length > 0
+}
+
+export function owedAgainReminder(
+  entries: readonly LoopRecordEntry[],
+  execution: AgentExecutionId,
+  call: number,
+): OwedReminder | null {
+  if (!toldOnlyItsReply(entries).replied) return null
+  return {
+    call,
+    passage: 'again',
+    slot: 'remind-again',
+    message: askedAgainReminder(execution, call),
+    written: { kind: 'again-reminded', call },
   }
 }
 

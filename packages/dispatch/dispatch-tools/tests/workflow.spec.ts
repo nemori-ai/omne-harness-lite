@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   LOOP_DEFINITION_CATALOG,
+  LOOP_DISPATCH_FIELDS,
   loopGraphGuide,
   parseLoopGraph,
   type LoopData,
@@ -26,6 +27,7 @@ import {
   workflowToolModule,
 } from '../src/index.ts'
 import { attachAgents } from '../src/port.ts'
+import { DOCUMENTS } from '../src/program.ts'
 import { CONTEXT, dispatchOf, done, world } from './world.ts'
 
 const json = (value: unknown) => {
@@ -345,9 +347,18 @@ describe('run: the segment after the wait (C307)', () => {
       report: { text: 'eight answers', origin: 'final-reply' },
     })
     if (!('ok' in result) || result.ok.kind !== 'completed') throw new Error(JSON.stringify(result))
-    const [head, ...rest] = result.ok.value.split('\n')
+    const { text, data } = result.ok.value
+    const [head, ...rest] = text.split('\n')
     expect(head).toBe('done DynamicWorkflow run')
-    expect(JSON.parse(rest.join('\n'))).toMatchObject({ dispatch: run.id, report: 'eight answers' })
+    expect(data).toMatchObject({ dispatch: run.id, report: 'eight answers' })
+    expect(JSON.parse(rest.join('\n'))).toEqual(data)
+  })
+
+  it('has, as data, the fields the nodes of a graph are checked against, and a note only where no report came', () => {
+    expect(Object.keys(DOCUMENTS.dispatch.properties)).toEqual([...LOOP_DISPATCH_FIELDS, 'note'])
+    expect(
+      DOCUMENTS.dispatch.required.every(name => LOOP_DISPATCH_FIELDS.some(each => each === name)),
+    ).toBe(true)
   })
 })
 

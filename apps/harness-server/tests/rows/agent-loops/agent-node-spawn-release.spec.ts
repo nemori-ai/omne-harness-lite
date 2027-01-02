@@ -28,7 +28,7 @@ import {
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { DISPATCHED, call, registryAs, settled } from '../dispatch/release-support.ts'
 
-const GLM53 = 'z-ai/glm-5.3'
+const GLM = 'z-ai/glm-5.4'
 
 const front = (name: string, summary: string) => `---\nname: ${name}\nsummary: ${summary}\n---\n`
 const leave = (out: string) => ({ to: 'end', set: { out } })
@@ -77,7 +77,7 @@ function scripted(held: Promise<void> = Promise.resolve()) {
       await held
     }
     const answer = await (child ? reporting : plannedFollowing)(request)
-    return request.asked.model === GLM53
+    return request.asked.model === GLM
       ? { ...answer, body: answer.body.replaceAll('"OpenAI"', '"Z.AI"') }
       : answer
   }
@@ -253,12 +253,12 @@ describe('an agent node that spawns, on the release tree', () => {
       const { script, children } = scripted()
       const options = { script, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
-        const named = { model: `"${GLM53}"`, effort: '"max"' }
+        const named = { model: `"${GLM}"`, effort: '"max"' }
         const { said, selection } = await spawnedIn(tree, named, async () => {})
-        expect([selection.model, selection.reasoningEffort]).toEqual([GLM53, 'max'])
+        expect([selection.model, selection.reasoningEffort]).toEqual([GLM, 'max'])
         const [first] = children
         if (first === undefined) throw new Error('the child sent no request')
-        expect([first.model, first.effort]).toEqual([GLM53, 'max'])
+        expect([first.model, first.effort]).toEqual([GLM, 'max'])
         const human = first.by('person').map(each => each.text)
         expect(human.filter(text => text === said)).toEqual([said])
       })
@@ -294,16 +294,16 @@ describe('an agent node that spawns, on the release tree', () => {
             tenant: tenantOf(savedTenant(tree.home)),
             session: sessionRef(parent),
             controlId: 'choose',
-            model: GLM53,
+            model: GLM,
             reasoningEffort: 'max',
           })
           expect(chosen.outcome).toEqual('succeeded')
         }
         const { selection } = await spawnedIn(tree, {}, choose, seen)
-        expect([selection.model, selection.reasoningEffort]).toEqual([GLM53, 'max'])
+        expect([selection.model, selection.reasoningEffort]).toEqual([GLM, 'max'])
         const [first] = children
         if (first === undefined) throw new Error('the child sent no request')
-        expect([first.model, first.effort]).toEqual([GLM53, 'max'])
+        expect([first.model, first.effort]).toEqual([GLM, 'max'])
       })
       expect(exitCode).toBe(0)
     },

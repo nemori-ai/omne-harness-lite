@@ -25,12 +25,12 @@ import {
 } from '../support/release-tree.ts'
 import type { SeenCompaction } from '../support/seen-compaction.ts'
 
-// The windows are 262,144, half a million and a million tokens. The words of the person come to about 110,000:
-// over a fifth of the first two.
-const NARROW = 'moonshotai/kimi-k2.7-code'
-const MIDDLE = 'x-ai/grok-4.7'
-const WIDE = 'anthropic/claude-haiku-5.5'
-const LONG = ' x'.repeat(55_000)
+// The windows are half a million, a million and 1,048,576 tokens. The words of the person come to about 220,000:
+// over a fifth of each.
+const NARROW = 'x-ai/grok-4.7'
+const MIDDLE = 'anthropic/claude-haiku-5.5'
+const WIDE = 'google/gemini-4-neon'
+const LONG = ' x'.repeat(110_000)
 const SUMMARY = 'switch-summary-marker: what was said before is summed up here.'
 const FIRST = 'first-words-marker'
 
@@ -116,9 +116,9 @@ const provider = (compactions: SeenCompaction[]) => ({
 })
 
 const SERVED_BY: Readonly<Record<string, string>> = {
-  [NARROW]: 'Moonshot AI',
-  [MIDDLE]: 'xAI',
-  [WIDE]: 'Anthropic',
+  [NARROW]: 'xAI',
+  [MIDDLE]: 'Anthropic',
+  [WIDE]: 'Google',
 }
 const outcomes = (entries: readonly Entry[]) =>
   entries
@@ -190,15 +190,15 @@ it('C19: a change of the model compacts first for the model before, and the mode
   expect(sent.map(each => each.model)).toEqual([NARROW, NARROW, MIDDLE])
   expect(compactions).toHaveLength(1)
   const [compaction] = compactions as [SeenCompaction]
-  expect(suppliersOf(compaction)).toContain('kimi-k2.7-code')
+  expect(suppliersOf(compaction)).toContain('grok-4.7')
   expect(compaction.input.continues).toMatchObject({ change: 'none' })
   expect(history.filter(entry => entry.kind === 'message.compaction')).toHaveLength(1)
   expect(sent[2]?.transcript).toContain(SUMMARY)
 }, 240_000)
 
 it.each([
-  ['the model before is not to be had', NARROW, MIDDLE, true, 'grok-4.7'],
-  ['the model before had a wider window', WIDE, NARROW, false, 'kimi-k2.7-code'],
+  ['the model before is not to be had', NARROW, MIDDLE, true, 'claude-haiku-5.5'],
+  ['the model before had a wider window', WIDE, NARROW, false, 'grok-4.7'],
 ])(
   'where %s, the compaction is made for the model after',
   async (_case, before, after, gone, supplier) => {

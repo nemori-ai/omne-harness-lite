@@ -64,7 +64,7 @@ function script(before: Asked[], after: Asked[]): GatewayScript {
   let calls = 0
   return ({ asked }) => {
     const { text, tool = 'Notifications', call } = stepOf(asked, before, after)
-    const serving = { model: asked.model, provider: 'Moonshot AI' }
+    const serving = { model: asked.model, provider: 'xAI' }
     const asking = call && {
       index: 0,
       id: `call_${String((calls += 1))}`,
@@ -118,8 +118,8 @@ it(
     const options = {
       script: script(before, after),
       permission: 'bypass-permissions',
-      model: 'moonshotai/kimi-k2.7-code',
-      compactionTriggerPercent: '20',
+      model: 'x-ai/grok-4.7',
+      compactionTriggerPercent: '12',
       unacknowledgedResults: 8,
       extraHistoryKinds: ['message.system_reminder', 'session.opened'],
     }

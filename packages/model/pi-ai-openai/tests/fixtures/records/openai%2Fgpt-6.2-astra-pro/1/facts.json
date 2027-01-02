@@ -1,0 +1,430 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "**Calculating a math expression**\n\nI'm"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " figuring"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " out"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " the"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " equation"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 33"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " +"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 14"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " -"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 2"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " *"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 4"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " So"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": ","
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " first"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": ","
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " I"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " multiply"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 2"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " by"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 4"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " to"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " get"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 8"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " Then"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " I"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " continue"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " with"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " the"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " addition"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " and"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " subtraction"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " It's"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " an"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " odd"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " number"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": ","
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 39"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": ","
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " and"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " I"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " wonder"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " about"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " its"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " connection"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " to"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " Lima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "."
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "tool-arguments",
+    "tool": "get_weather"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "{\"city\":\"Lima\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "**Calculating a math expression**\n\nI'm figuring out the equation 33 + 14 - 2 * 4. So, first, I multiply 2 by 4 to get 8. Then I continue with the addition and subtraction. It's an odd number, 39, and I wonder about its connection to Lima."
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "tool_call",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "call_ZQJ9Mt5akMKMzOshAxkjbOyJ",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b2",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "data",
+            "value": {
+              "kind": "string",
+              "value": "gAAAAABrN9pfVDVMgyj3NltaaEtfvawQp0D8O1zzeVUX_mdu38zeNax8z-wjL6YpjcaAczqBkzvWCJBINqIdlgpnTOrJIg4LZNOv9sTx8g2ROI3B26bNd1_aQtf0l-zVAe0gFetx2D9-3zx5V8ZsVBxq3IpCulpOzv9KnvVoe9ZYct_HBlq9gc8bTezWaX28xO0-6nCTo7s_IqUu2vqosfMNJ4o_OtKAKkVb8MEI8wGGc0wHVH24dY4MX4_rI2LIYOucs-Iqv3T1MS8pqOc5mYAf15xtPjlGk8oaaoMFGXt3Pvd-PBzUk8hl9nobPKLi_mCbkzhsPXu9Q2tGG-30T5aLotZDPLFDJpmCZQv5OBdXkZr0uFc6Iown-d-AnkJiV7OB2lUSvuZLIXS8Site19o6u07F_piRkVSOnr94SKvzLEJ_W3_4Nhs722AZiBR6wC0w8PJgZ1tqCaU9DeWxFIFVRmNSxvJbB7FUhl-mbt2eZwOehlJoFCaD5RgXm7R7QZSaQRxxn_qLDIm7CozAtcCbfO4y8NUQTIVKGinT1gzo00JlMAP52-oo0_ia5PteEhTBz4RD5SebogdWfrs1WXHnLioBEb6X4EYrxddjD3RL2hDnTjmH972BDZFWsrQ_PDpT5Q9Xkb6vyF9FiqfXB3RLYEZgoyx2AJvCN1Xwo2eqmzdWgkyQYl4yCopcBdrJJB_sYeKK0cW-WcaamVp67LY19FynsQhO4HE2x3ZB3Xx8IIU2ZMz1IuvkRxqmMRNwV0aAkyC5wMCCK-YdhXoPqVxLorgJd9XycJqL1BmxtYlDrGs0EKMwxeYwS4hqVtaPz9vbsDeVwRb9br_xJJlVv1Bf1iDyaK2S5xiZmC13eDveLgL0OchnrA4_k0tf9HjwXw6hOtkCUaQO6l-v2Zm2gB2b0O3NbEJfecaAcLRkArp2ZghgQGhR0bWT7vId_axbvF0IgB9SGwuQKA3M9Lt-katlqdWCv0fY8uyGdcVu--6CEmCJx_ZT5yFRCwWZyj8CQS6LA1ab2dsZt88ur28a6p9PTHwdRcftWBjKt0ydrmDFrfIzIaEZx1T4ygFgiT0h2uiDBXzj_ZeuWkdQ2PglpXqViNNmJgRWI1RstA4cfNLm2Sg4SkWXGCI51adk4PuZg3lvVryH8OM7lok74-E8ZOQsVgc5x6WJtOialXwR6c4aturWGFx6dbeJkeEMN1bWyu68qBo9kWlj_lSE5lG33_fm3muIOXfnf9EIqfeeDq0t1v-Az0m_rG1BcfFS5Nm6RAR5VZApXvOUAJraDjt-nFYqb8gRbNjMdDiQ3Iz820YCdPENW8OMKpPQ_rpoJnNKhFSUczEtF3s8t5jZPCReqIqt1yNfQHT8BMLAVa_qQdS_yZajUbjMELGTFFRwF4NwAXVjKCHufeWEz3i4QMZ8iB9IIUd9O9rvVzBuRsKqxELDcX68HMuLK8Z6ttTJx__dcMBeY0dV7LUJI5-VlhGFCP14zjAXAblZfNE9or6JEf_k-f0inWtSzoIwhfTideU5zRUi_-e_pOhh10tWVYhAeDmngE8KM_mCb8Qzp4Q04mFCYYE5BTIBdjJr4JKNhHhXuX0JkPdGxi5IgaoZ1cfYdB6QluUtrPgzGT3Z_Bm6vbIa1hkCXYcnRQbllNaEHUYT6MKp0jEJ8NBHMFUeIp828ekaERZgeN4JCV8PNfjS52W2zC64MAg4phdbz_ywgU1COf8egyNLqK37Aj9oa7QvvyPhb0wIATQM-S0USLriGw3RTUHc6Az47gMayG9sbYbxJw1Ae7p8xliWM9UZ2ADbfpPrmxCoZqSNviW7YMpA23Nq55cX19R5cg5h-M8UliMvZlXJOoz7hy3EfD4AN87hX6DZw0QI63_Pe6Wb7IyoA01RFweOKYWmT0pCCEeZTPebXzUAWaJIyWHMojo3yND1kjNefpx915dKfdfRdD3E9t2P-ih2D6v8_IAQUaidVnWLqs_ij1fHPzpuwYFtyy48uo2Yszwh0wp2Cq1r4wHnOAcFbfP07cLulD7hqoZW3EynVwIS3uW8DARjC8OrSVsY76IZEdJl2VvPoQbURkBskv6qUAC1U33va43-cPzeqEr1zif1xHLJKo9JTuMG4GDjVVGQjduS3YVFBkckMclk6aP5jEIFIp3_s1wn4nbufv09TX_cT3UrUYsVT2alnlDpGwun0IlR6QJNQuaOaGpenb_BGt0e70t5rw-bT1C_xX7LJIKHBI9RAUgztY3n1wFduRQYPnkKf3E0nVwkBurcMP9SJqGGAJ7d6O_Zygp9CE-oMBARS0ZdCI3lN8aJYO-utZSjJvHut1CRkE3Rc-w7wSVd4RSC_tGZlnTAU1sx-JQ4U0JvT4zANIHUcQjRvw9M5IkiklXrlhicE-SZlmcLWrzoxKnWbtNsMhgl3ToapPd52mBz37a0zyCiMop7O1eEjCPo7Php758TGoqZg5uNcIOAjOby5y7hW9AcxKHdIVUfG0VcdgqUfotjLc4841LFuDSg9x9cpIdKeY_0P-PUjVWbp5Vm062COw4_RQQKvC9rz81M_eAzAgjLsxboikS03cGcE2Uaf2ZvdEd51xe7Hvn9nnI8JdSiLOExP2Id-aGYI0neH7AnMDSkdt4UqvlK-SyZfbAk4QvbwdR6cJfGzvi6NRaxU_phf63cEKg5VVUEArjseVl3u-ac-aN1qhIAWBwyotfEyqmI_Go20fHwDadI4v8FmheoVXiOk1hjyEouR6sUmFwYhi4nark_1UYv6WyaboZp562dNl8dfS8ear7jyFFK6PjdUIjhgljzet52zm7X1zGmfImhQHcmqEUsq9WSFjvNufU95Q==.eyJlbmRwb2ludF9zbHVnIjoib3BlbmFpL2dwdC02LjItYXN0cmEtcHJvLTIwMjYxMTE3fG9wZW5haSJ9"
+            }
+          },
+          {
+            "key": "format",
+            "value": {
+              "kind": "string",
+              "value": "openai-responses-v1"
+            }
+          },
+          {
+            "key": "id",
+            "value": {
+              "kind": "string",
+              "value": "rs_036e7b364148df9d016b37da5efa9c87d1996661168db593d8"
+            }
+          },
+          {
+            "key": "index",
+            "value": {
+              "kind": "number",
+              "lexeme": "1"
+            }
+          },
+          {
+            "key": "type",
+            "value": {
+              "kind": "string",
+              "value": "reasoning.encrypted"
+            }
+          }
+        ]
+      },
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "unknown",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "113",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "54",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.022808",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/OpenAI",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

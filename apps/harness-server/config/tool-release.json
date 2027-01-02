@@ -1,6 +1,6 @@
 {
   "format": "omne-harness/tool-release/4",
-  "generation": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
+  "generation": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
   "artifacts": [
     {
       "package": "@omne-harness/tool-definitions",
@@ -1953,15 +1953,15 @@
         },
         {
           "path": "dist/author.d.ts.map",
-          "sha256": "ecad3e6f6b988cb8718bf4106217b270eb168f4eb6dc39b3b280e0cf39455242"
+          "sha256": "faa10e53ec21d5d9e4c5f60369832885229cc7b27f2542bd23910504f0c74183"
         },
         {
           "path": "dist/author.js",
-          "sha256": "c8b00908a9daf7352718411850422b5791c79c6a2582594a116b05dfc1453407"
+          "sha256": "ee504650d254180a4f479558d32a9a6ab949b83dd4480514b33a056da7da6ceb"
         },
         {
           "path": "dist/author.js.map",
-          "sha256": "9e3adedd12d6c81b241ba62cb139e0e84407e8c7879a3bfde43cf4788a9bbb53"
+          "sha256": "452e5b3b3d11840568ace130e27564f34702ec27b07c9d89cf02964646f3abd8"
         },
         {
           "path": "dist/commands.d.ts",
@@ -2029,19 +2029,19 @@
         },
         {
           "path": "dist/program.d.ts",
-          "sha256": "a705870cecb7dde643bb4dd1fd12cf62e24e8dde51aeeca7ffa9541baab1165e"
+          "sha256": "67a34a338e9d84616cdc870773fdc05d430e5a1932dfbad94104f82d333aa262"
         },
         {
           "path": "dist/program.d.ts.map",
-          "sha256": "f8a7fba71419eb078ba40d41e7cf60b5c9fac6706dd3b8a167c795ac391b7941"
+          "sha256": "7c19b1da41b5d9cd6f6ffb6c00c169360c62fb20c1fab151d76cf3546847e1dc"
         },
         {
           "path": "dist/program.js",
-          "sha256": "49035349b409df32bf64d8bcb29c700f55b5e43d9c4c2d64db62c9490516a6e4"
+          "sha256": "ee385edb35a6f5b03b6edf967b061d9cbc49f3f298a31e4725b97058ff4a3ae0"
         },
         {
           "path": "dist/program.js.map",
-          "sha256": "96071a3577fa1b1533925bf6c0e137644f058abce4fabab281f22a247e6d756b"
+          "sha256": "df4710d30da7c6c0acfcf816fff4be585333bdf9f954863fa8c3665df462a541"
         },
         {
           "path": "dist/protocol.d.ts",
@@ -2093,26 +2093,26 @@
         },
         {
           "path": "dist/workflow.d.ts",
-          "sha256": "5f1dbda4e164ab6a772f8cce2fcd2bcd7a2ca8caad77496a3df4e4a34fa4a7f2"
+          "sha256": "eecc8171572bdfe4a76f4cccdce006d962d2ca1cb482839514216084855ae1f2"
         },
         {
           "path": "dist/workflow.d.ts.map",
-          "sha256": "acd2eb21976dfbf9aee217d58d8c79440526d8330280e98ccc8838c3a58ae51e"
+          "sha256": "854b9bc779725ceaab315cdaa6994c033c591bcaa9f4e624c39d49213428f6e0"
         },
         {
           "path": "dist/workflow.js",
-          "sha256": "e830c467c16724c8fc83f66b05c61cfacd98137029e394a52713e25494f8e72c"
+          "sha256": "123e0c28294046b27ce32ec4bc3beb44876d67c7dfd12c924bd9dbec6476ef4d"
         },
         {
           "path": "dist/workflow.js.map",
-          "sha256": "a3ae5a4db4e1fbdc65e85c005217cc36143431589d6454c74f48c6e68a6510ff"
+          "sha256": "b6daf1cddf2d7fd43b33137cee59a0b86bd8e09e29aaa98c715180e09e0c1ab2"
         },
         {
           "path": "package.json",
           "sha256": "4106f231d8fa6e941a87adc6a099b777fc2d921a04b94f8435cccbf040161a79"
         }
       ],
-      "digest": "sha256:6fbe3c743a6a53120fc35abf04b7ddce562057857da7244c9356921c7c9600d3"
+      "digest": "sha256:e51e87d18247da73b069d6779bc5c46c45feffe4cca929d5c0b313ce590e2bc2"
     },
     {
       "package": "@omne-harness/workspace-tools",
@@ -3227,11 +3227,11 @@
         },
         {
           "path": "dist/commands.js",
-          "sha256": "0ee3471b237ac7986a3de81a714e87369e69ac6853c0029141229020ab4e991a"
+          "sha256": "17d1ddf5f147abe37985e819e07037fb6e0d1863e6ec87615aa3b773b86b5201"
         },
         {
           "path": "dist/commands.js.map",
-          "sha256": "14c0289c5b3f9a49ba1e7e7afff69cf96f16265e18d488d4f35651c459ebf01c"
+          "sha256": "5005a51974753ca397d982d48e6f87d1b4aebeecaafbb2a345545fe053415e7a"
         },
         {
           "path": "dist/computer.d.ts",
@@ -3366,7 +3366,7 @@
           "sha256": "bc61ef5db363383f8966bc399d8af50416868702a063c7b1558a183246984b59"
         }
       ],
-      "digest": "sha256:99ccb6f20bed372ffbf9fc9faae06b9f88497cff7b18d52835f5e056d313a6e4"
+      "digest": "sha256:ed44e4f918589d5e9803fdb8b85040e2fb15293429bc21e23b80a8b79c16221f"
     },
     {
       "package": "@omne-harness/model-tools",
@@ -4400,15 +4400,15 @@
     "capabilities": {
       "owner": "@omne-harness/harness-server",
       "record": "tool-release.json#consumer/capabilities",
-      "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-      "digest": "sha256:b7cf427c9ccd522f58dc5afc0286bed6a936862b8dd8910826073e1843b900a4"
+      "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+      "digest": "sha256:b288a6ef5a34016abe7a8731bbb85bfd3d5ef483644e7daa3a0347ca3c52b5ff"
     },
     "conversion": null,
     "attachmentAccess": {
       "owner": "@omne-harness/harness-server",
       "record": "tool-release.json#consumer/attachment-access",
-      "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-      "digest": "sha256:ddc9bdbd9f29919732b5d57cead2ad5e8b3e03b3ca79939d1a6f762f4060d7d2"
+      "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+      "digest": "sha256:b4328162ca5187fa8d59b136f44c776e3979df2756730c173a064dd6195494ec"
     }
   },
   "entries": [
@@ -5977,14 +5977,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Shell/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:4429517b0e8650a391900b395c850f63c94bb9227ba5e09328c3754d25b45573"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:36b0d41fda82747b5172ea4dd695b2633aea1f7c6e7b612b1a359f9922cb2bca"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Shell/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:886321d2e5100032841984026db3d8f8e14e5729e6837c965ff69188fc82875f"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:342dd218accba29d5795e1f99f241fe50d11358d75d5dd839295c3428fda01ae"
       }
     },
     {
@@ -6696,14 +6696,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Files/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:11909463833d5b5324d9b326a9c3928d6619c034b61a84c9e38597790fe70599"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:9a8c12dd979dbcad088990434d4688b0a917fb1ba10f8271ba65478bc8fdcd9e"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Files/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:069e85fbdc7fa6734352b1a774ecf2165a85b392b65e8f1fcbaa0e334a779fe6"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:62ee77c577f98b6ebc78c0d4d8986447f2b9a339c97fb132662beb9892641065"
       }
     },
     {
@@ -7397,14 +7397,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Tools/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:329284cbf2b9c6827b7e33048ab2f0f3e6271ba2b3e73c6c87cc258b86625f3f"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:43695a013bab6a2e389d53c60b73172ab0aebdcee724dc9f540057001897b2cf"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Tools/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:698938a3a674d5b429510c0142bf0041726efbd14e0e71a0a5e041afc6524d64"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:3ca7c6a9c0d517a4acaeffaa42b4924aaa0aae66b7b8a058f75b1f4120f7e535"
       }
     },
     {
@@ -7793,14 +7793,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#TodoItems/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:dd2ace3f184f73416f87a2d0953689721278536d74a7914648f0cebbc3bd525b"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:4ddef600e35f13840cb0e69b5068d4452b82c78ab304204bee403a4f344def73"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#TodoItems/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:4f5099e529a5eefaf9e4f60c3cdbefa0867649569e9043d6a62f53d09ead4a60"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:b39da9a07472a83e65114a397158065c201bc36694860c1c12045f7aaa6aed29"
       }
     },
     {
@@ -8188,14 +8188,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#BkgToolCalls/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:d1981b50c853a657d31c4e5c4bdb99b1002d52a414be6d7054878ac0d13cc337"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:2fab79589ead3c731ee38fdde03f10917d94d0297cd9a3dbd51784766145c807"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#BkgToolCalls/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:67cbc983af27f17e42ede84b092c10e7a7cce0dc38eea05f3133c8af6f059113"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:00e05748b8d21280e0aa9dd127b08fc30e236746599aae56c10f661fc66e1585"
       }
     },
     {
@@ -8294,14 +8294,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Ask/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:109be62397a7cbb3ce8a3584385359e99a66adadd4330590628f03509a1e076c"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:e4c74545c7097a84b467d689ac9a23cfcfe280d8627b3dad8edd074d9bdf62f9"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Ask/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:d0bc84b6432b37461566f938c37831b6ec097596dfb280efa23478c1e8247876"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:0b40f004348214f9514cf96cebfeb5cd5c8bc6c177585cbe28406c1296971c25"
       }
     },
     {
@@ -9074,14 +9074,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Web/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:8335a22ce66645698d66eb205ddbee8554892c6a82b3975af7fad214e1b19fde"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:4a3c8feb9170799fa411a77b512465b93e5caa6c6857a20b57124cf71311af4a"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Web/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:a47d1acee462cc8b756a1697201fda814d33d8b3a72328a1b7921d0b9d167bf2"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:d0a76b0f758cf20dfdc93880930288288faf999a1086455ef7ffd083dd3560ac"
       }
     },
     {
@@ -9470,14 +9470,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Skills/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:8d9e268d0e6e1113b13359e21dd279194d9de088d4caef9d4e2d093087017023"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:265e2582ca422fc3f3580435be8b16512e06a7462fa0c9a3e6ce12f6c875e28a"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Skills/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:5df9a87118a09b21d488490f20553e5c434de31f3792c173a11f9fe69d43b0b2"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:04f721ff7d31c564ccabd9134cef867fe057472e7111254ead81829abd156da4"
       }
     },
     {
@@ -9869,14 +9869,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Calendar/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:5b72ce26f313d292594b3593fc3659694d5c38ff1452c4b7efb131d4fb065262"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:da29710018cfed8168e502b6c83f102065717da098acdcad3e0a7d18a362dad6"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Calendar/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:bf96eede4bb861744b34b3be5ffdce22491e6e7d02f8c41e23d6852bf915c38e"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:d69a11625491a35c559a566b0c2ce20ae77019ce8046af3cc226a596a2712069"
       }
     },
     {
@@ -10889,14 +10889,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Schedules/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:117ad3567cae945ffbbdd9a0cb5ed9ada1bf214d5409a1459a1d72f41c56fe12"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:8d39c868aff969d6d6a9ca07929508628a8c30bd536180eba3f40c9c71cdccc0"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Schedules/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:3d51a9f7264d44cb8aad52feba7edf536636193ce8da986ccce8c79124585456"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:4daed8dafa1931a2eb55ae8604fbe03d72e59d2e3f345ebcd0fef67fc688a4d2"
       }
     },
     {
@@ -11896,14 +11896,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Jobs/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:dd6534765c7e340e990cc20de965848f06d1d6c96fb2278671adc96d18e55818"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:c03632f4fdff599a3abd7446d5bd9692c0590db3b0a254ca2f8d084b1838397d"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Jobs/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:f8d5756651d5b64aee484f3f71234cf04ea2d30b1823efc09ce784136c51608a"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:bee3f4e51e8be10482157af99159a4eedc938077bd0664c0962c0a20995bbfe9"
       }
     },
     {
@@ -12295,14 +12295,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Sessions/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:f53370baa47e7952bdbead345129239de9d06ae771f113c121a3dcf411ba55f8"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:2377b54160097dcadd7dc8b69f55407059f55b1245a7100c36189901521537d9"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Sessions/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:4afc9ee3095cf72d1a82d0ea69fc7ccee71b0038fdb05923bf3d128a8130f4ad"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:601ba9e4cf380e3e06ad50105f00d24ebc4611badbd52008ecba8de183bf82fe"
       }
     },
     {
@@ -12312,7 +12312,7 @@
           "owner": "@omne-harness/harness-server",
           "name": "Agents",
           "revision": "0.0.0",
-          "digest": "sha256:4cd2dd4b212dae9f3a0d14e4157cebff51dd96a905ad4e39d546be99aa15c61f"
+          "digest": "sha256:e4517656767ebe859013bb019ab7aca5733ee70cc1239b66f18f9965e50a5c28"
         }
       },
       "requiredCapabilities": [],
@@ -12326,7 +12326,7 @@
           "revision": "1",
           "digest": "sha256:63bd2c0d21b34c4d9cee9dc0ed53262224ab840b5bc292b37dc80792ee5f2d23"
         },
-        "artifacts": "sha256:6fbe3c743a6a53120fc35abf04b7ddce562057857da7244c9356921c7c9600d3"
+        "artifacts": "sha256:e51e87d18247da73b069d6779bc5c46c45feffe4cca929d5c0b313ce590e2bc2"
       },
       "construction": [
         "resultMaxBytes"
@@ -12337,7 +12337,7 @@
         "revision": "0.0.0",
         "digest": "sha256:ee23eed95d644a485e75cd8cfc84e1caf56cfd1b9dfe5c8dc4c46737e1fc60e0"
       },
-      "definition": "sha256:dfaa922e9ae66352ea8d62e4d5c20e50a25d8e1fa955a1fb78afdbc8b50c621b",
+      "definition": "sha256:bc2496b844c0f0615ea8db0994ca7a352bce07ed4f788eb522df1e451ddc0e9c",
       "gates": [
         {
           "id": "read",
@@ -12381,13 +12381,13 @@
           "reference": {
             "ownerId": "harness-server.tool-release",
             "definitionId": "tool.Agents",
-            "version": "f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc",
-            "digest": "5f8a359c0c95144b830d0c9afc4d337e135f148ac6dceacfc8acea93a435ebcd"
+            "version": "b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f",
+            "digest": "92eba520d5ff456ce0cfc9aad642d67b9c1481cb4a81caafc5d96f5f1252b4c5"
           },
           "origin": {
             "kind": "asset",
             "assetId": "harness.tool.Agents",
-            "releaseRef": "harness.tool.Agents/f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+            "releaseRef": "harness.tool.Agents/b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
           },
           "settings": [
             {
@@ -12745,10 +12745,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Agents",
-                  "releaseRef": "harness.tool.Agents/f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                  "releaseRef": "harness.tool.Agents/b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
                 },
                 "itemId": "read",
-                "revision": "f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                "revision": "b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
               },
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.read",
@@ -12837,10 +12837,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Agents",
-                  "releaseRef": "harness.tool.Agents/f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                  "releaseRef": "harness.tool.Agents/b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
                 },
                 "itemId": "dispatch",
-                "revision": "f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                "revision": "b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
               },
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.dispatch",
@@ -12929,10 +12929,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Agents",
-                  "releaseRef": "harness.tool.Agents/f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                  "releaseRef": "harness.tool.Agents/b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
                 },
                 "itemId": "message",
-                "revision": "f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                "revision": "b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
               },
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.message",
@@ -13021,10 +13021,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Agents",
-                  "releaseRef": "harness.tool.Agents/f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                  "releaseRef": "harness.tool.Agents/b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
                 },
                 "itemId": "report",
-                "revision": "f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                "revision": "b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
               },
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.report",
@@ -13113,28 +13113,28 @@
             {
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.read",
-              "implementationRef": "tool/97673036814f03b3832dd91ee96ffe395214cb51a795e937ddda56bd11e2be37",
+              "implementationRef": "tool/adbf53021d77d7cf334e3a5351e25279d0833c16d40d6c0b1c30d6beec8ab6b6",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
             {
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.dispatch",
-              "implementationRef": "tool/97673036814f03b3832dd91ee96ffe395214cb51a795e937ddda56bd11e2be37",
+              "implementationRef": "tool/adbf53021d77d7cf334e3a5351e25279d0833c16d40d6c0b1c30d6beec8ab6b6",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
             {
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.message",
-              "implementationRef": "tool/97673036814f03b3832dd91ee96ffe395214cb51a795e937ddda56bd11e2be37",
+              "implementationRef": "tool/adbf53021d77d7cf334e3a5351e25279d0833c16d40d6c0b1c30d6beec8ab6b6",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
             {
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.report",
-              "implementationRef": "tool/97673036814f03b3832dd91ee96ffe395214cb51a795e937ddda56bd11e2be37",
+              "implementationRef": "tool/adbf53021d77d7cf334e3a5351e25279d0833c16d40d6c0b1c30d6beec8ab6b6",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             }
@@ -13145,7 +13145,7 @@
             "binding": {
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.read",
-              "implementationRef": "tool/97673036814f03b3832dd91ee96ffe395214cb51a795e937ddda56bd11e2be37",
+              "implementationRef": "tool/adbf53021d77d7cf334e3a5351e25279d0833c16d40d6c0b1c30d6beec8ab6b6",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
@@ -13154,10 +13154,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Agents",
-                  "releaseRef": "harness.tool.Agents/f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                  "releaseRef": "harness.tool.Agents/b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
                 },
                 "itemId": "read",
-                "revision": "f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                "revision": "b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
               },
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.read",
@@ -13260,7 +13260,7 @@
             "binding": {
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.dispatch",
-              "implementationRef": "tool/97673036814f03b3832dd91ee96ffe395214cb51a795e937ddda56bd11e2be37",
+              "implementationRef": "tool/adbf53021d77d7cf334e3a5351e25279d0833c16d40d6c0b1c30d6beec8ab6b6",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
@@ -13269,10 +13269,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Agents",
-                  "releaseRef": "harness.tool.Agents/f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                  "releaseRef": "harness.tool.Agents/b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
                 },
                 "itemId": "dispatch",
-                "revision": "f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                "revision": "b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
               },
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.dispatch",
@@ -13375,7 +13375,7 @@
             "binding": {
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.message",
-              "implementationRef": "tool/97673036814f03b3832dd91ee96ffe395214cb51a795e937ddda56bd11e2be37",
+              "implementationRef": "tool/adbf53021d77d7cf334e3a5351e25279d0833c16d40d6c0b1c30d6beec8ab6b6",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
@@ -13384,10 +13384,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Agents",
-                  "releaseRef": "harness.tool.Agents/f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                  "releaseRef": "harness.tool.Agents/b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
                 },
                 "itemId": "message",
-                "revision": "f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                "revision": "b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
               },
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.message",
@@ -13490,7 +13490,7 @@
             "binding": {
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.report",
-              "implementationRef": "tool/97673036814f03b3832dd91ee96ffe395214cb51a795e937ddda56bd11e2be37",
+              "implementationRef": "tool/adbf53021d77d7cf334e3a5351e25279d0833c16d40d6c0b1c30d6beec8ab6b6",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
@@ -13499,10 +13499,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Agents",
-                  "releaseRef": "harness.tool.Agents/f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                  "releaseRef": "harness.tool.Agents/b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
                 },
                 "itemId": "report",
-                "revision": "f2b1605c85bb9eb17be312e07b77b2e20527f865cc7dfbd1aa9a9fa20e9cc9bc"
+                "revision": "b532aa039a04661496432f11d25dbc3988269f9c17e199c49abdeed2dcd2488f"
               },
               "capabilityId": "tool.Agents",
               "enforcementKey": "tool.report",
@@ -13606,14 +13606,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Agents/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:7021be7e568904a62aac17ed576e1cbd794c622c3c1ab983ab6178b1f6e22ec3"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:05ba77a6be0ec3940af326966dc6aaac8922247e3e317ce1b15db5251394b276"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Agents/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:10e80580649e4183675230d3b64eb6310a5a6c1a121166a828c4163a84b92d97"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:6a828fd1374aa7f88a22d5ee93c0bb707d1dbb340f2023fcdcb60c8a73a7867c"
       }
     },
     {
@@ -13623,7 +13623,7 @@
           "owner": "@omne-harness/harness-server",
           "name": "DynamicWorkflow",
           "revision": "0.0.0",
-          "digest": "sha256:cc27b7947b2336baf2778bc7c1d78516c434dc8d68e4991fcc103a7b9264023f"
+          "digest": "sha256:9fefa20ce546a508499ce27eb9fb6f1d4908756b0fb245f5b417b7e6a141efee"
         }
       },
       "requiredCapabilities": [],
@@ -13637,7 +13637,7 @@
           "revision": "1",
           "digest": "sha256:ec5d904e8a2fb5fcda851dcc75a8573b03b2ac0adb93b88adb49c6ae30246064"
         },
-        "artifacts": "sha256:6fbe3c743a6a53120fc35abf04b7ddce562057857da7244c9356921c7c9600d3"
+        "artifacts": "sha256:e51e87d18247da73b069d6779bc5c46c45feffe4cca929d5c0b313ce590e2bc2"
       },
       "construction": [
         "resultMaxBytes"
@@ -13648,7 +13648,7 @@
         "revision": "0.0.0",
         "digest": "sha256:76123b617e523755fa59a2022e88bd94c4477eb2aa59a91d49c627d3a7b0a951"
       },
-      "definition": "sha256:9a41f8741cf474fefdd3b4a72d473271f8094d980b893bf7e52259819616f76d",
+      "definition": "sha256:018e2ca389d6a719c5ba7d5c2ef0fec9b7cc3c6aca4fc5f06f7a3c161ad7de31",
       "gates": [
         {
           "id": "read",
@@ -13673,13 +13673,13 @@
           "reference": {
             "ownerId": "harness-server.tool-release",
             "definitionId": "tool.DynamicWorkflow",
-            "version": "7366153e86856591ca2eb581d427ef747b5e48e867cdcea50e1e58a227b3a154",
-            "digest": "f9561d6806fe86b2f756db3868334cc2c606c702e7912be5e2d2aa365207bdb0"
+            "version": "53802c0adff4998a57fa726d8306600be5b097a2c320bdec7cf452dff7402ccd",
+            "digest": "2c52433d59754ddb37beb27ffed3eb19057f157504d74db16430022fa17dfca5"
           },
           "origin": {
             "kind": "asset",
             "assetId": "harness.tool.DynamicWorkflow",
-            "releaseRef": "harness.tool.DynamicWorkflow/7366153e86856591ca2eb581d427ef747b5e48e867cdcea50e1e58a227b3a154"
+            "releaseRef": "harness.tool.DynamicWorkflow/53802c0adff4998a57fa726d8306600be5b097a2c320bdec7cf452dff7402ccd"
           },
           "settings": [
             {
@@ -13871,10 +13871,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.DynamicWorkflow",
-                  "releaseRef": "harness.tool.DynamicWorkflow/7366153e86856591ca2eb581d427ef747b5e48e867cdcea50e1e58a227b3a154"
+                  "releaseRef": "harness.tool.DynamicWorkflow/53802c0adff4998a57fa726d8306600be5b097a2c320bdec7cf452dff7402ccd"
                 },
                 "itemId": "read",
-                "revision": "7366153e86856591ca2eb581d427ef747b5e48e867cdcea50e1e58a227b3a154"
+                "revision": "53802c0adff4998a57fa726d8306600be5b097a2c320bdec7cf452dff7402ccd"
               },
               "capabilityId": "tool.DynamicWorkflow",
               "enforcementKey": "tool.read",
@@ -13963,10 +13963,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.DynamicWorkflow",
-                  "releaseRef": "harness.tool.DynamicWorkflow/7366153e86856591ca2eb581d427ef747b5e48e867cdcea50e1e58a227b3a154"
+                  "releaseRef": "harness.tool.DynamicWorkflow/53802c0adff4998a57fa726d8306600be5b097a2c320bdec7cf452dff7402ccd"
                 },
                 "itemId": "run",
-                "revision": "7366153e86856591ca2eb581d427ef747b5e48e867cdcea50e1e58a227b3a154"
+                "revision": "53802c0adff4998a57fa726d8306600be5b097a2c320bdec7cf452dff7402ccd"
               },
               "capabilityId": "tool.DynamicWorkflow",
               "enforcementKey": "tool.run",
@@ -14055,14 +14055,14 @@
             {
               "capabilityId": "tool.DynamicWorkflow",
               "enforcementKey": "tool.read",
-              "implementationRef": "tool/a54d7627227482d5324acdefa886084dbfa83de4908ab995ff1ffe9129e37d35",
+              "implementationRef": "tool/d7a87545a1da456f835f3c5c41dd324fa485797c4f1b47ea5b9aaf9a458adbd6",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
             {
               "capabilityId": "tool.DynamicWorkflow",
               "enforcementKey": "tool.run",
-              "implementationRef": "tool/a54d7627227482d5324acdefa886084dbfa83de4908ab995ff1ffe9129e37d35",
+              "implementationRef": "tool/d7a87545a1da456f835f3c5c41dd324fa485797c4f1b47ea5b9aaf9a458adbd6",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             }
@@ -14073,7 +14073,7 @@
             "binding": {
               "capabilityId": "tool.DynamicWorkflow",
               "enforcementKey": "tool.read",
-              "implementationRef": "tool/a54d7627227482d5324acdefa886084dbfa83de4908ab995ff1ffe9129e37d35",
+              "implementationRef": "tool/d7a87545a1da456f835f3c5c41dd324fa485797c4f1b47ea5b9aaf9a458adbd6",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
@@ -14082,10 +14082,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.DynamicWorkflow",
-                  "releaseRef": "harness.tool.DynamicWorkflow/7366153e86856591ca2eb581d427ef747b5e48e867cdcea50e1e58a227b3a154"
+                  "releaseRef": "harness.tool.DynamicWorkflow/53802c0adff4998a57fa726d8306600be5b097a2c320bdec7cf452dff7402ccd"
                 },
                 "itemId": "read",
-                "revision": "7366153e86856591ca2eb581d427ef747b5e48e867cdcea50e1e58a227b3a154"
+                "revision": "53802c0adff4998a57fa726d8306600be5b097a2c320bdec7cf452dff7402ccd"
               },
               "capabilityId": "tool.DynamicWorkflow",
               "enforcementKey": "tool.read",
@@ -14188,7 +14188,7 @@
             "binding": {
               "capabilityId": "tool.DynamicWorkflow",
               "enforcementKey": "tool.run",
-              "implementationRef": "tool/a54d7627227482d5324acdefa886084dbfa83de4908ab995ff1ffe9129e37d35",
+              "implementationRef": "tool/d7a87545a1da456f835f3c5c41dd324fa485797c4f1b47ea5b9aaf9a458adbd6",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
@@ -14197,10 +14197,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.DynamicWorkflow",
-                  "releaseRef": "harness.tool.DynamicWorkflow/7366153e86856591ca2eb581d427ef747b5e48e867cdcea50e1e58a227b3a154"
+                  "releaseRef": "harness.tool.DynamicWorkflow/53802c0adff4998a57fa726d8306600be5b097a2c320bdec7cf452dff7402ccd"
                 },
                 "itemId": "run",
-                "revision": "7366153e86856591ca2eb581d427ef747b5e48e867cdcea50e1e58a227b3a154"
+                "revision": "53802c0adff4998a57fa726d8306600be5b097a2c320bdec7cf452dff7402ccd"
               },
               "capabilityId": "tool.DynamicWorkflow",
               "enforcementKey": "tool.run",
@@ -14304,14 +14304,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#DynamicWorkflow/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:5f799e96ce9cab55776c5464c03546295198ca2d0284554065e12ab508ddbae3"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:3f4ec49d27c3b45a6312c34e54e072da1d39f3da07f2486d291d7a40a3d9516e"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#DynamicWorkflow/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:30b4fad66f934130b6e588f8e7a054b182985f264502f16bfb9ee1e76bdade65"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:1b1ff81de14a02d06629ca4851705d9e8b6418a35f303b4da41b450a63153d15"
       }
     },
     {
@@ -15083,14 +15083,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Models/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:4e1f8b26ba3e5f0231d8d3b0b3c97a23fd79b3646711685956a3c6978482181e"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:8927901028288c8e85abc0dbb201008fc20c167d08109155474e721c0b37bada"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Models/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:7a9266c30159a7727bad18765bc82f24259f4bc75822ec273bde9f1bdcb8e0bf"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:31d249d5612cf36b374e2ca2c99e29a47de67ec853c492803c5e5f5f1320fee1"
       }
     },
     {
@@ -15479,14 +15479,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Usage/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:aa46dfac22576969cc659a449291471720465fdcb566afa65c5fce57c8a8bc28"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:5ab1e98035cfa3a47f419f9e22ce9210440d6879401f5502ce71685fbda8001f"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Usage/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:a6f10e1466a618369f3a2c8135ace977ab6142f6391cb34f5858e1668effb83d"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:06b4eab69f4fad98f8259ad320337431ba1c49f928e3df9194f4f21a6c4fe73c"
       }
     },
     {
@@ -16799,14 +16799,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Notifications/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:5964a3693f55da4fea14e6c6b8651114738f4988f144d758bd6aa96f947605d8"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:df46f573c18c65e65880df7c1f5e004307911917bfa44c5e0a618e046a797de3"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Notifications/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:d8c86c65687dfe7512981e387936075e42334faf18c2a59446c6dfdb2ff86fab"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:011b81a2bfd64d35fa2e048ab6f14b65c0b1954c81cfaff713845c1ab832f04a"
       }
     },
     {
@@ -17811,14 +17811,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Canvas/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:474e1a3a2a931c0609712d6960af67c77397fc1ef3432ccaebd16bb9f85905b1"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:9e5b513139356f9d65d99db43e45e813321bc2f0479847542344874a7e1559c3"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Canvas/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:c661e84834922a6aa9c6a1c19ef02b40ad0992ee139400c56ffa2b84e7ba724b"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:0b642f0400f97e8de7d05f7265d01d95bf61d4a2c336b8d5be64886dded7eade"
       }
     },
     {
@@ -19124,14 +19124,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#AppView/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:1fdb1baff95a651b5682c9aa0d1113bff70ed79fad64d3e6a783d31260370d51"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:0f5b0cdc3ca99d5aebd67680e3e22747455fa6de74c2bc924259a12d5053c4e7"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#AppView/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:438f185d0195afc77753274b001e3ec970f895f5b22a9d73ce6af0c9fd6c50a0"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:8f9e64a263b090aa406a427f9b69810afff91bf8d8cb70413e4f30cec76c5e94"
       }
     },
     {
@@ -19516,14 +19516,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#SwitchWorkspace/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:e872766670b28be60838883aad38604caf41bfc68d188b9a010be682908e02dd"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:1170c580b7ea2634ba6689bef18e4e4ada9eb8d2339162b8d2010ca2b7cdcf27"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#SwitchWorkspace/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:4685ccfe6d079f2f04925c14c21f1bc254b6722c1b88ed19f8d98d1f7cb73779"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:6ea93f3d0ecc259fb28825b458772fff67e189db8cc6cba4ed42a6caf796183e"
       }
     },
     {
@@ -20214,14 +20214,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Workspace/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:4aacb2b463341d1dc0f25e5348d871501200dca38a874ccb22cd6e3e36473e66"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:dc2667a784aceb900ddad94ac870dfcfc0f9278c1e62cfb5e169775961c95c51"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Workspace/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:899a2a5c98eac20225b97633d26c7232f2881e2160039e254c2ca2f6ab1830dc"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:7e807d158518e1cf04f05a7ad080697527d722cea394bae1225dab7d43133594"
       }
     },
     {
@@ -21529,14 +21529,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#IsolatedCopies/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:7c7c4469b70c53d790a7c6121e95e81eccb92982d57debb070c3324872eb5ecb"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:1d144d2a321827a86481e7b854d80a5be5a2f2460e171ec4a6cdd6317236a5eb"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#IsolatedCopies/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:426766c907975f2f80482c9a5611027b6bc505ec9afbacdb454c3b5e782428a4"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:9230bea413db447ca410d0791ef5208eaee9fb5e1262825e08c3ba0769629c9e"
       }
     },
     {
@@ -21925,14 +21925,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#OmneExtensionPoints/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:8972127cdad218a22ef18e60864ae6787a1939f148bc62007884d8f4d0409fa1"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:bbd9ca4e538cf253651615629be6f97f5740bab64d83c28d018d315c8a31fe2e"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#OmneExtensionPoints/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:22c7e97f52f1d6bab304132a5a3e62651c3b9e5145d70ed449753c0ed42251f0"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:71c69533b6ca9f0751234846d4da9360e0ceaa61d7e02d3c7f4414f5e22804a6"
       }
     },
     {
@@ -24427,14 +24427,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#OmneExtensions/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:5539d01a4f42f511193fec5c0aa4601e03040f85f49d57a556b0ec79a2c2266f"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:4c5c92b0e0bdf8447d8f22c9ee5ea226c81564d40e70e74f9e9125d4d748ac56"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#OmneExtensions/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:1cfeba9bec54a8b9b6ecff3aa8412de73ffd3859bd9a36533821e730da3911f2"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:11ed49451be7f5bd50c391e5ec2c093d46e1cc0b85fa854214d9f83670705fef"
       }
     },
     {
@@ -25130,14 +25130,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Loops/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:b9cc94ea381b48680e1b6b6197f2b4a080998de3098a8e1a854b26cab4b059e2"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:c63634545353470b4b816e4d7010a343e70956673102fbdd1b8be6166304dce7"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Loops/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:3bcce6e56c989d518fe53021c36285ae94d3754602f25aa0c5970b396440fde5"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:e771146d110b50126a94c9c865d0cdb2102752a092e1845790f560dae7a103d8"
       }
     },
     {
@@ -25753,14 +25753,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#DRB/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:4c2ff3893ee053b95a3290d3a4acb0f3740fffb04161b6a8701819a2c1624259"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:8044698f290919a90046fedabb0feb3ac4bbd528d1fbf2f6d4cb0fc0ce225336"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#DRB/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:fa76e439bdbcd289dc8c66ce8290987166b1b388896ebf23f36d004a425a0fa2"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:57d27c4439d2043bf861e907c496309a8c4cb03d716d2a649e52547500b29412"
       }
     },
     {
@@ -26849,14 +26849,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Browser/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:6a200d364a49199fd4e166d41653568df9f7973577d4b10eadf8093e43a5b4bf"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:f90506b9cc3b4a0d8608fb0386bc8dfdca16e24db77a0a4f11b1f3e54a205175"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Browser/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:daaafbe2d3c74e35f4248e9187194d987ceeb38d488355a2505030ffc0f9f8f6"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:e1e5ef43c49fb7f653cb884cda2a6b8187f9bca6c58c79fa29831c6d35252f64"
       }
     },
     {
@@ -26866,7 +26866,7 @@
           "owner": "@omne-harness/harness-server",
           "name": "Computer",
           "revision": "0.0.0",
-          "digest": "sha256:b758b57c9fc4654402489c187c45e799736914ed87617b77053e36a355360cb1"
+          "digest": "sha256:2bed2787fda441256fe92d0c8489bc940a26b9044eca3baff8ffc01aa9b38916"
         }
       },
       "requiredCapabilities": [
@@ -26880,9 +26880,9 @@
           "owner": "@omne-harness/computer-tools",
           "name": "Computer",
           "revision": "1",
-          "digest": "sha256:a3bc3f470358e98eb97d82e302cc198c4311ac2f991a063e1afe0fad48972e09"
+          "digest": "sha256:833b62d80bbf44964d7c100f1154ae79fd5c3d6d1de1efb4060dd90d14d14d1e"
         },
-        "artifacts": "sha256:99ccb6f20bed372ffbf9fc9faae06b9f88497cff7b18d52835f5e056d313a6e4"
+        "artifacts": "sha256:ed44e4f918589d5e9803fdb8b85040e2fb15293429bc21e23b80a8b79c16221f"
       },
       "construction": [
         "resultMaxBytes",
@@ -26894,7 +26894,7 @@
         "revision": "0.0.0",
         "digest": "sha256:2b3d4c5981e06fbba81f4e7f3bc14f0cf6203023391aee4fb1db67c6f435c7e8"
       },
-      "definition": "sha256:356d85bb68b1df1de3fafb888a45844fb8c24f23554c9424638575f685d912d5",
+      "definition": "sha256:04a2f985e57499b4979d6d2d2d643f75010568870d54ba9cc98e308fb70c7dbe",
       "gates": [
         {
           "id": "list",
@@ -26952,13 +26952,13 @@
           "reference": {
             "ownerId": "harness-server.tool-release",
             "definitionId": "tool.Computer",
-            "version": "0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1",
-            "digest": "cbe5f5908a110de0af54b027c0ef4bc7e435caa3058ed86247bc62b3197f87e4"
+            "version": "e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6",
+            "digest": "226824effa09e304e821e01df1e1c6155db5956832a4578f46732712b3061a13"
           },
           "origin": {
             "kind": "asset",
             "assetId": "harness.tool.Computer",
-            "releaseRef": "harness.tool.Computer/0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+            "releaseRef": "harness.tool.Computer/e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
           },
           "settings": [
             {
@@ -27397,10 +27397,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Computer",
-                  "releaseRef": "harness.tool.Computer/0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                  "releaseRef": "harness.tool.Computer/e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
                 },
                 "itemId": "list",
-                "revision": "0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                "revision": "e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
               },
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.list",
@@ -27489,10 +27489,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Computer",
-                  "releaseRef": "harness.tool.Computer/0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                  "releaseRef": "harness.tool.Computer/e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
                 },
                 "itemId": "careful",
-                "revision": "0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                "revision": "e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
               },
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.careful",
@@ -27582,10 +27582,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Computer",
-                  "releaseRef": "harness.tool.Computer/0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                  "releaseRef": "harness.tool.Computer/e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
                 },
                 "itemId": "web",
-                "revision": "0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                "revision": "e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
               },
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.web",
@@ -27675,10 +27675,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Computer",
-                  "releaseRef": "harness.tool.Computer/0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                  "releaseRef": "harness.tool.Computer/e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
                 },
                 "itemId": "use",
-                "revision": "0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                "revision": "e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
               },
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.use",
@@ -27768,28 +27768,28 @@
             {
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.list",
-              "implementationRef": "tool/ec759462049daad50a35bd1f114775e8d9659a283569551049c3264aaa64123d",
+              "implementationRef": "tool/36332245a0ed77a91eb04fb5028bb074aba193c600682d0cb64778c3e30a0dbc",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
             {
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.careful",
-              "implementationRef": "tool/ec759462049daad50a35bd1f114775e8d9659a283569551049c3264aaa64123d",
+              "implementationRef": "tool/36332245a0ed77a91eb04fb5028bb074aba193c600682d0cb64778c3e30a0dbc",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
             {
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.web",
-              "implementationRef": "tool/ec759462049daad50a35bd1f114775e8d9659a283569551049c3264aaa64123d",
+              "implementationRef": "tool/36332245a0ed77a91eb04fb5028bb074aba193c600682d0cb64778c3e30a0dbc",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
             {
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.use",
-              "implementationRef": "tool/ec759462049daad50a35bd1f114775e8d9659a283569551049c3264aaa64123d",
+              "implementationRef": "tool/36332245a0ed77a91eb04fb5028bb074aba193c600682d0cb64778c3e30a0dbc",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             }
@@ -27800,7 +27800,7 @@
             "binding": {
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.list",
-              "implementationRef": "tool/ec759462049daad50a35bd1f114775e8d9659a283569551049c3264aaa64123d",
+              "implementationRef": "tool/36332245a0ed77a91eb04fb5028bb074aba193c600682d0cb64778c3e30a0dbc",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
@@ -27809,10 +27809,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Computer",
-                  "releaseRef": "harness.tool.Computer/0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                  "releaseRef": "harness.tool.Computer/e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
                 },
                 "itemId": "list",
-                "revision": "0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                "revision": "e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
               },
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.list",
@@ -27915,7 +27915,7 @@
             "binding": {
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.careful",
-              "implementationRef": "tool/ec759462049daad50a35bd1f114775e8d9659a283569551049c3264aaa64123d",
+              "implementationRef": "tool/36332245a0ed77a91eb04fb5028bb074aba193c600682d0cb64778c3e30a0dbc",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
@@ -27924,10 +27924,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Computer",
-                  "releaseRef": "harness.tool.Computer/0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                  "releaseRef": "harness.tool.Computer/e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
                 },
                 "itemId": "careful",
-                "revision": "0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                "revision": "e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
               },
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.careful",
@@ -28031,7 +28031,7 @@
             "binding": {
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.web",
-              "implementationRef": "tool/ec759462049daad50a35bd1f114775e8d9659a283569551049c3264aaa64123d",
+              "implementationRef": "tool/36332245a0ed77a91eb04fb5028bb074aba193c600682d0cb64778c3e30a0dbc",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
@@ -28040,10 +28040,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Computer",
-                  "releaseRef": "harness.tool.Computer/0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                  "releaseRef": "harness.tool.Computer/e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
                 },
                 "itemId": "web",
-                "revision": "0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                "revision": "e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
               },
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.web",
@@ -28147,7 +28147,7 @@
             "binding": {
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.use",
-              "implementationRef": "tool/ec759462049daad50a35bd1f114775e8d9659a283569551049c3264aaa64123d",
+              "implementationRef": "tool/36332245a0ed77a91eb04fb5028bb074aba193c600682d0cb64778c3e30a0dbc",
               "action": "invoke",
               "interpretationRef": "harness.permission-rule/1"
             },
@@ -28156,10 +28156,10 @@
                 "origin": {
                   "kind": "asset",
                   "assetId": "harness.tool.Computer",
-                  "releaseRef": "harness.tool.Computer/0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                  "releaseRef": "harness.tool.Computer/e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
                 },
                 "itemId": "use",
-                "revision": "0e3663e249c0c8fb53239cb14785b37a7e811989e587c767ca2ed420fc32b1e1"
+                "revision": "e77901fd82ae4604b6000db6d7048972455da053c62ed35eee46f4eca3d83dc6"
               },
               "capabilityId": "tool.Computer",
               "enforcementKey": "tool.use",
@@ -28264,14 +28264,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Computer/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:a52b40b31f95a0aa8e078a4324fe504a025b287ad8055049a0e11f893551a164"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:9f87c7c58b00da1fc0b0063b16fb8638dad7b3c1da3769a54090aeb397dbbc0c"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Computer/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:558879ac6a766205c0fcf800a71326b7c7ec50e56c8db3d32470969965bc6688"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:2f12f21225d0693df14ddf46337e5044df8f3f7a070e70967aeebe98b19fa1b9"
       }
     },
     {
@@ -28969,14 +28969,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Screen/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:9187cb9edb5b1948d31ebd541dfec9f5e6d66e1762b6f82d14bfaf72c6185a01"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:a3eede9d47c959ffec3c90de70dd9402dc5f7e70a411b0cfaca591894c960cc8"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Screen/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:609fbdfad7f535caa07c57f2d01b2971a168e04bb5ca13495b8ab8ebb97c9c61"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:e3db08f02f486b129a760573eb202133de7ab8ff340779ece2e7e22b6717c023"
       }
     },
     {
@@ -29370,14 +29370,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Code/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:7f9540e90bf1bb85c1e493f5e53da62d0dcc5b1ef7c842d19578945088930d45"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:cd2f82ead644633c776e5f5dc5e4628d3308177f53f78524c9f39d68afa2da96"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Code/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:96b51e07eaa7806d697c76a8492a227b833cb02f5a8fdc1ce93eaf53c9b10998"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:58fae1ecc7099717fccd5b933510c1f4df2d5e1367d22dc44072430098128693"
       }
     },
     {
@@ -30069,14 +30069,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Office/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:9a75a4745e2d357a689fa91e2543f49a9cdeae73717b1af90c14c4ad8c35217c"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:87428f54bbed5c2cd9028d694187e84421b7a876d3148c06bfbd756c12fb7cd7"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Office/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:f97bca70c3551eabe89d6bf8ae9e66f4d0ad97f3de7ff621087ba9d3900fbeb4"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:d04a4faf70fd5397d9b0e9724bd4fe3987cfa3f9c07cfbed00d9133735c397b2"
       }
     },
     {
@@ -31378,14 +31378,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Goal/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:7db0b30c249a0dd67d01793ddfd4377c5939e55f2c529e378f0326053ff63d44"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:e8bad873b4cbd4dc6ec7e5ecd9564d134a257e722748afa501178490f6e209b6"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#Goal/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:09a392dafd64319f02d7d67b04aeb755600ad78c691c4c010fd36b844e44e7a2"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:059722acc979064e1ba1c37b1093c5f58f712eb0b1a7bbd35454f377737b60e7"
       }
     },
     {
@@ -33582,14 +33582,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#IM/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:10b969305ad6a98a19f344e4d54b98757c3cd4747da92d3c84194227f6b05108"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:80fd9bcc00aa2a18db92e6e207537c9c224d049f65c1d0c7024e6fef7fb9022c"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#IM/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:67d73fa6ba20c1f422ad7942ec46c00dc93b04381c875d5d7f230c7a6354a818"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:6341c2462910fc72de7d1dae82f0ae6a18cefd36977fd4228336f7d5a96ae124"
       }
     },
     {
@@ -34550,14 +34550,14 @@
       "holding": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#LongRun/holding",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:2aae9d60c4df3fd07d8f3697c9159535def25d8301934553eab590a48ebb4ca9"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:0574a1ba019dfe5e93727fe49a7c8c60373b5ecf28b07fcb2920091a5deb55d8"
       },
       "publication": {
         "owner": "@omne-harness/harness-server",
         "record": "tool-release.json#LongRun/publication",
-        "revision": "sha256:3816cededc3c3702f8a7f7b22d8d97358254a6344b1ed896f7e398ef63ba91e7",
-        "digest": "sha256:5c34ebd5bb11e71b54494d3add9ee02027f649f72fd7a65fa144d861865f2f10"
+        "revision": "sha256:bf22c08c1049d45cd4a0588b01cfc5043341ef2160b356af7ab16deb75c3272a",
+        "digest": "sha256:b7aedc59971a50e7a0cbd6bc1f8e04e7fb3806e02122a9a117d837ffee1ed123"
       }
     }
   ]
