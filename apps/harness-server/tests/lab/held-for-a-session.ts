@@ -60,7 +60,8 @@ const UNTIL_A_BOUND: Readonly<Record<string, number>> = {
   'packages/session/session-adapters/others-changed remember Map': 1,
   'packages/session/session-storage-sql/execution-read keep Map': 1,
   'packages/storage/sqlite-provider/domains new Map': 1,
-  'packages/storage/sqlite-provider/readings new Map': 254,
+  // 253 to 255 on the same code: some of its reads come with the clock.
+  'packages/storage/sqlite-provider/readings new Map': 256,
   'packages/storage/sqlite-provider/readings noTallies Map': 56,
   'packages/storage/sqlite-provider/retained new Map': 1,
   'packages/tool/tool-host-local/instance-directory createLocalToolInstanceDirectory Map': 4,
