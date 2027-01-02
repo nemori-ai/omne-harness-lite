@@ -30,6 +30,12 @@
       "member": "packages/identity/identity-sql",
       "tier": "slow",
       "tests": ["packages/identity/identity-sql/tests/governance-contract.spec.ts"]
+    },
+    {
+      "files": ["packages/session/session-contract/src/moved-readings.ts"],
+      "member": "packages/session/session-contract",
+      "tier": "slow",
+      "tests": ["packages/session/session-contract/tests/changeover-exhaustive.spec.ts"]
     }
   ]
 }
