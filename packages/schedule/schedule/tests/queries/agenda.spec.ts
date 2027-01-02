@@ -265,18 +265,20 @@ describe('agenda snapshots and budgets', () => {
     }
     expect(
       await createScheduleQueryApplication(f.dependencies).queries.agenda(context, request()),
-    ).toMatchObject({ kind: 'error', error: { code: 'stale_cursor' } })
+    ).toMatchObject({ kind: 'error', error: { code: 'stale_basis' } })
   })
   it('rejects data changed during prediction at the final first-page confirmation', async () => {
     const f = fixture()
     const preview = f.dependencies.prediction.preview
+    let moved = 1
     f.dependencies.prediction.preview = async (context, input) => {
-      f.state.dataRevision = 'data:2'
+      moved += 1
+      f.state.dataRevision = `data:${moved}`
       return preview(context, input)
     }
     expect(
       await createScheduleQueryApplication(f.dependencies).queries.agenda(context, request()),
-    ).toMatchObject({ kind: 'error', error: { code: 'stale_cursor' } })
+    ).toMatchObject({ kind: 'error', error: { code: 'stale_basis' } })
   })
   it.each(['schedule', 'row', 'dependency'] as const)(
     'returns incomplete with no continuation after the %s budget',
@@ -474,8 +476,9 @@ describe('agenda snapshots and budgets', () => {
     }
     expect(
       await createScheduleQueryApplication(f.dependencies).queries.agenda(context, request()),
-    ).toMatchObject({ kind: 'error', error: { code: 'stale_cursor' } })
-    expect(calls).toBe(2)
+    ).toMatchObject({ kind: 'error', error: { code: 'stale_basis' } })
+    // Two batches in each of the five readings a changing basis gets.
+    expect(calls).toBe(2 * 5)
   })
 })
 
