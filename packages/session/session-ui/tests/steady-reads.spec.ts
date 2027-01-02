@@ -26,6 +26,24 @@ it.each([
   ['two references that hide what they name', Object.freeze({}), Object.freeze({}), false],
   ['two values of a class', new Date(0), new Date(0), false],
   [
+    'two things that take a field from what they are made of',
+    Object.assign(Object.create({ a: 1 }), { b: 1 }),
+    Object.assign(Object.create({ a: 2 }), { b: 1 }),
+    false,
+  ],
+  [
+    'two things made of nothing',
+    Object.assign(Object.create(null), { a: 1 }),
+    Object.assign(Object.create(null), { a: 1 }),
+    true,
+  ],
+  [
+    'a field hidden under a symbol beside one that is not',
+    { a: 1, [Symbol.for('x')]: 1 },
+    { a: 1, [Symbol.for('x')]: 1 },
+    false,
+  ],
+  [
     'a field that is hidden under a symbol',
     { [Symbol.for('x')]: 1 },
     { [Symbol.for('x')]: 1 },
