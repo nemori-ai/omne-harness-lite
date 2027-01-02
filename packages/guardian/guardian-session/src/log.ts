@@ -1,8 +1,8 @@
 import type { Said } from '@omne-harness/guardian-contract'
 import { askedIn, blocksOf, exitOf, type Block } from '@omne-harness/session-reading'
 import { answersIn, fieldsOf } from './answers.ts'
-import { changedByOthers, NO_FILES, touched, type Files } from './made.ts'
-import type { ChangedIn, LogEntry } from './ports.ts'
+import { changedByOthers, NO_FILES, touched, type ChangedIn, type Files } from './made.ts'
+import type { LogEntry } from './ports.ts'
 
 /** The one source by which a person sends their own words. What an extension sends in their name has another. */
 const PERSON = 'session.member'
@@ -77,7 +77,6 @@ export function pathsIn(given: unknown): readonly string[] {
   const all = [path, ...(Array.isArray(edits) ? edits.map(each => fieldsOf(each)['path']) : [])]
   return all.filter(each => typeof each === 'string')
 }
-/** The files an act on files writes; none for any other. */
 export const pathsWritten = ({ tool, arguments: given }: Call): readonly string[] =>
   tool === 'Files' && WRITES.has(fieldsOf(given)['command']) ? pathsIn(given) : []
 

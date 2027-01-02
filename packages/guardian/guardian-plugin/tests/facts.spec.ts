@@ -153,7 +153,7 @@ describe('what programs find out about an act', () => {
     ]
     const edit = call('Files', { path: 'total.md', old_text: '45' }, 'edit')
     expect((await world({ log }).of(edit)).remade).toEqual([
-      { file: 'total.md', changed: ['prices.csv'] },
+      { file: 'total.md', sourcesChanged: ['prices.csv'] },
     ])
     const other = call('Files', { path: 'other.md', old_text: '45' }, 'edit')
     expect(await world({ log }).of(other)).not.toHaveProperty('remade')

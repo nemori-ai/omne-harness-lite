@@ -212,7 +212,7 @@ it.each([
 })
 
 it('tells what was made from files others changed since, and asks as before where there is nothing of it', () => {
-  const remade = [{ file: '总表.md', changed: ['价目表.csv'] }]
+  const remade = [{ file: '总表.md', sourcesChanged: ['价目表.csv'] }]
   const state = sent({ ...base, facts: { ...base.facts, remade } })
   expect(state['made_from']).toEqual([{ file: '总表.md', others_changed_since: ['价目表.csv'] }])
   expect(state['guide'].made_from).toContain('others_changed_since')

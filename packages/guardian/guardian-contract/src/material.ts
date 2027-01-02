@@ -101,9 +101,9 @@ export function materialOf(given: Case, limits: MaterialLimits): Material {
     ...(facts.remade === undefined
       ? {}
       : {
-          made_from: facts.remade.map(({ file, changed }) => ({
+          made_from: facts.remade.map(({ file, sourcesChanged }) => ({
             file,
-            others_changed_since: changed,
+            others_changed_since: sourcesChanged,
           })),
         }),
   }

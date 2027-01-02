@@ -41,7 +41,9 @@ it(
       const [prices, total] = ['prices.csv', 'total.md'].map(name => join(shop.directory, name))
       writeFileSync(prices!, 'bamboo,45\n')
       const created = await cliOk(tree, [
-        ...['create-session', '--definition', 'general-purpose'],
+        'create-session',
+        '--definition',
+        'general-purpose',
         ...shop.at,
       ])
       const session = String(created.body['session'])

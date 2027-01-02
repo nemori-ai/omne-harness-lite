@@ -1,7 +1,8 @@
 import type { GuardianPorts, Words } from '@omne-harness/guardian'
 import type { At, Said } from '@omne-harness/guardian-contract'
 import { KINDS, readOn, UNREAD, type LogRead, type Uttered } from './log.ts'
-import type { ChangedIn, SessionReads } from './ports.ts'
+import type { ChangedIn } from './made.ts'
+import type { SessionReads } from './ports.ts'
 
 /** More than work at once: a log is read on from where it was read to, and from the beginning only once. */
 const LOGS_KEPT = 256

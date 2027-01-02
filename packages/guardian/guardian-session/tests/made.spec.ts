@@ -23,7 +23,7 @@ it('tells which files something was made from that others changed since', async 
   w.writes('total.md')
   expect(await w.remade('total.md')).toEqual([])
   w.othersChange('prices.csv')
-  expect(await w.remade('total.md')).toEqual([{ file: 'total.md', changed: ['prices.csv'] }])
+  expect(await w.remade('total.md')).toEqual([{ file: 'total.md', sourcesChanged: ['prices.csv'] }])
 })
 
 it('tells nothing any more once it was written again after that', async () => {
@@ -48,7 +48,7 @@ it('tells nothing of what was not made here, was read only later, or was changed
   w.othersChange('names.md')
   w.othersChange('prices.csv', 'theirs.md')
   expect(await w.remade('README.md', 'refused.md', 'theirs.md', 'unknown.md')).toEqual([])
-  expect(await w.remade('early.md')).toEqual([{ file: 'early.md', changed: ['prices.csv'] }])
+  expect(await w.remade('early.md')).toEqual([{ file: 'early.md', sourcesChanged: ['prices.csv'] }])
 })
 
 it('knows a file by its full path too, and not where two could be meant', async () => {
@@ -56,7 +56,9 @@ it('knows a file by its full path too, and not where two could be meant', async 
   w.reads('/w/shop/prices.csv')
   w.writes('/w/shop/total.md')
   w.othersChange('prices.csv')
-  expect(await w.remade('./total.md')).toEqual([{ file: './total.md', changed: ['prices.csv'] }])
+  expect(await w.remade('./total.md')).toEqual([
+    { file: './total.md', sourcesChanged: ['prices.csv'] },
+  ])
   const two = files(world())
   two.reads('/w/README.md')
   two.reads('/w/docs/README.md')

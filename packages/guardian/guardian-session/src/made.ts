@@ -9,6 +9,9 @@ export type Files = Readonly<{
 }>
 export const NO_FILES: Files = { step: 0, read: new Map(), made: new Map(), changed: new Map() }
 
+/** The files a reminder tells were changed by others; null: it is no such reminder. `source`: who sent it, which no words in it can say. */
+export type ChangedIn = (source: string, reminder: string) => readonly string[] | null
+
 const plain = (path: string) => path.replace(/^\.\//u, '')
 const withAt = (at: ReadonlyMap<string, number>, paths: readonly string[], step: number) =>
   new Map([...at, ...paths.map(path => [plain(path), step] as const)])
@@ -62,6 +65,6 @@ export function remadeIn(
       const source = nameIn(read.keys(), path)
       return source !== null && read.get(source)! < at
     })
-    return from.length === 0 ? [] : [{ file, changed: from }]
+    return from.length === 0 ? [] : [{ file, sourcesChanged: from }]
   })
 }
