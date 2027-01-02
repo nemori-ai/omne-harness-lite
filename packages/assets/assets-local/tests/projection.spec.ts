@@ -299,6 +299,21 @@ it('what is held all along is on one page each, whatever comes or goes between t
   expect(read).toEqual([...names.slice(0, 26), 'n025b', ...names.slice(26)])
   expect(extents.size).toBe(3)
 }, 60_000)
+it('a page may begin with the holding at its key, or after it', async () => {
+  const world = await pagedWorld()
+  for (const name of numbered(4)) await holdOne(world, 'service', name)
+  const namesFrom = async (inclusive: boolean) => {
+    const page = { kind: 'asset' as const, after: ['service', 'n001'] as PageKey, limit: 2 }
+    const result = await world.capture({
+      page: inclusive ? { ...page, inclusive: true as const } : page,
+    })
+    if (result.kind !== 'committed') throw new Error('capture failed')
+    const fact = SettingsOwnerProjectionSchema.parse(result.responses[0]?.reply.response)
+    return fact.views.map(view => view.asset!.name)
+  }
+  expect(await namesFrom(true)).toEqual(['n001', 'n002'])
+  expect(await namesFrom(false)).toEqual(['n002', 'n003'])
+})
 it('a page ends early where what its holdings declare takes too much', async () => {
   const words = (length: number) => 'w'.repeat(length)
   const world = await pagedWorld({

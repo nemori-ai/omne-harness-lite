@@ -264,6 +264,23 @@ it('a target that goes between two pages moves no other off its page, and the ex
   expect(pages.flat()).toHaveLength(31)
   expect(extents.size).toBe(2)
 }, 60_000)
+it('a page may begin with the independent target at its key, or after it', async () => {
+  const w = await open()
+  await provisioned(w, [['domain-1'], ['domain-2'], ['domain-3']])
+  const { providerId } = sibling(w.change.target, 'domain-1') as { providerId: string }
+  const namesFrom = async (from: object) => {
+    const page = {
+      kind: 'independent' as const,
+      after: [providerId, 'domain-1'] as const,
+      limit: 2,
+    }
+    const basis = await w.catalog.read(w.principal, { ...w.view, page: { ...page, ...from } })
+    if ('kind' in basis) throw new Error(JSON.stringify(basis))
+    return basis.views.map(({ target }) => target.kind === 'independent' && target.definitionId)
+  }
+  expect(await namesFrom({ inclusive: true })).toEqual(['domain-1', 'domain-2'])
+  expect(await namesFrom({})).toEqual(['domain-2', 'domain-3'])
+}, 60_000)
 it('refuses a page beside named targets or of a runtime view', async () => {
   const w = await open()
   const page = { kind: 'independent', after: null, limit: 10 } as const
