@@ -67,6 +67,29 @@ it('knows a file by its full path too, and not where two could be meant', async 
   expect(await two.remade('/w/total.md')).toEqual([])
 })
 
+it('goes by when a file was first read, and by each file of a patch', async () => {
+  const w = world()
+  const f = files(w)
+  f.reads('prices.csv')
+  f.writes('total.md')
+  f.writes('list.md')
+  f.reads('prices.csv')
+  f.othersChange('prices.csv')
+  expect(await f.remade('total.md', 'list.md')).toHaveLength(2)
+  w.calling('Files', { command: 'patch', params: { edits: [{ path: 'list.md' }] } })('ok')
+  expect(await f.remade('total.md', 'list.md')).toEqual([
+    { file: 'total.md', sourcesChanged: ['prices.csv'] },
+  ])
+})
+
+it('knows a file it wrote by its short name when it is asked for in full', async () => {
+  const f = files(world())
+  f.reads('prices.csv')
+  f.writes('total.md')
+  f.othersChange('prices.csv')
+  expect(await f.remade('/w/shop/total.md')).toHaveLength(1)
+})
+
 it('takes it from the system alone, whatever another source writes', async () => {
   const w = world()
   const f = files(w)
