@@ -251,10 +251,13 @@ const capabilitiesOf = (options: InstalledTenantOptions, organizationId: string)
     declare: options.declarePermission ?? (() => () => {}),
     heldAt: named => heldTarget(options, named),
     warn: options.warn,
-    toolItems: options.release.manifest.entries.reduce(
-      (sum, entry) => sum + itemsOf(entry.governance.declaration),
-      0,
-    ),
+    tools: {
+      leases: options.release.manifest.entries.length,
+      items: options.release.manifest.entries.reduce(
+        (sum, entry) => sum + itemsOf(entry.governance.declaration),
+        0,
+      ),
+    },
     titleOf: category => {
       const listed = options.categories.describe(category, options.scope.tenantRef)
       return listed !== undefined && 'display' in listed ? listed.display.title : category

@@ -926,6 +926,19 @@ describe('what the scope has no items for', () => {
   })
 })
 
+describe('items of the scope', () => {
+  it('are counted before they are asked for: what goes over is refused by name, and one that still fits after it is not', async () => {
+    const w = world([], [TEMPLATE], { tools: { leases: 0, items: 1024 - 4 } })
+    w.hold([held('alpha'), held('beta'), held('gamma')])
+    await w.opened()
+    expect(w.calls.filter(call => call.startsWith('contribute:'))).toHaveLength(1)
+    expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
+    expect(w.capabilities.refused()).toEqual([
+      { category: 'probe', name: 'gamma', reason: 'item-budget' },
+    ])
+  })
+})
+
 describe('who waits to be told of a place', () => {
   const many = (count: number) =>
     Array.from({ length: count }, (_, at) => held(`n${String(at).padStart(3, '0')}`))
@@ -935,13 +948,14 @@ describe('who waits to be told of a place', () => {
     [87, 34, true],
     [3, 119, true],
     [3, 34, false],
+    [43, 34, true, 50],
   ])(
     'with %i of them beside %i tools waits for the reconciliation: %s',
-    async (count, tools, waits) => {
+    async (count, tools, waits, changes = 1) => {
       const w = world(scopeTools(tools))
       w.hold(many(count))
       await w.opened()
-      w.capabilities.changed()
+      for (let at = 0; at < changes; at += 1) w.capabilities.changed()
       const first = await Promise.race([
         w.capabilities.placed().then(() => 'placed'),
         w.capabilities.settled().then(() => 'settled'),
@@ -956,7 +970,6 @@ describe('who waits to be told of a place', () => {
     w.hold(many(2))
     await w.opened()
     w.hold(many(3))
-    w.capabilities.changed()
     await w.capabilities.placed()
     expect(w.capabilities.refusalOf({ holdingRef: 'held-n002' })).toMatchObject({
       reason: 'item-budget',
@@ -1170,6 +1183,23 @@ describe('in a process that does not hold the tenant unit', () => {
     w.whenReading(() => w.capabilities.close())
     await w.capabilities.follow()
     expect(w.declaredNames()).toEqual([])
+  })
+
+  it('one that the scope has no place for is refused here too, by the same order as where it is registered', async () => {
+    const tools = { leases: MAX_SCOPE_LEASES - 1, items: 0 }
+    const w = world([], [TEMPLATE], { tools })
+    w.hold([held('beta'), held('alpha')])
+    await w.capabilities.follow()
+    expect(w.declaredNames()).toEqual(['probe.alpha'])
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+    expect(await w.stateOf('beta')).toEqual({
+      kind: 'refused',
+      reason: 'lease-budget',
+      room: { taken: 1, by: ['probe'] },
+    })
+    w.hold([held('beta')])
+    await w.changed()
+    expect(await w.stateOf('beta')).toEqual({ kind: 'registered' })
   })
 
   it('asked to follow after it closed, it declares nothing', async () => {

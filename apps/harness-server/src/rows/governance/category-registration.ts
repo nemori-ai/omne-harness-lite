@@ -15,23 +15,24 @@ const REGISTERED_AT_ONCE = 384 * 1024
 const SCOPE_ITEMS = 1024
 const ONE_MORE = { leases: 8, items: 128, bytes: 256 * 1024 }
 
+export type ToolPlaces = Readonly<{ leases: number; items: number }>
 type Declaration = GovernedCategoryCapability['declaration']
 export const itemsOf = ({ settings, permissions }: Declaration) =>
   settings.reduce((sum, { items }) => sum + items.length, 0) + permissions.length
 
 export function isNearlyFull(
   leased: readonly Readonly<{ capability: GovernedCategoryCapability }>[],
-  tools: Readonly<{ leases: number; items: number }>,
+  tools: ToolPlaces,
+  unseen: number,
 ): boolean {
-  const items = leased.reduce(
-    (sum, each) => sum + itemsOf(each.capability.declaration),
-    tools.items,
-  )
-  const bytes = leased.reduce((sum, each) => sum + declaredBytes(each.capability), 0)
+  const items = leased.map(({ capability }) => itemsOf(capability.declaration))
+  const sizes = leased.map(({ capability }) => declaredBytes(capability))
+  const coming = (each: readonly number[], spare: number) =>
+    each.reduce((sum, one) => sum + one, unseen * Math.max(0, ...each) + spare)
   return (
-    leased.length + tools.leases + ONE_MORE.leases > MAX_SCOPE_LEASES ||
-    items + ONE_MORE.items > SCOPE_ITEMS ||
-    bytes + ONE_MORE.bytes > MAX_DECLARED_BYTES
+    leased.length + tools.leases + unseen + ONE_MORE.leases > MAX_SCOPE_LEASES ||
+    coming(items, tools.items + ONE_MORE.items) > SCOPE_ITEMS ||
+    coming(sizes, ONE_MORE.bytes) > MAX_DECLARED_BYTES
   )
 }
 
@@ -215,16 +216,21 @@ function grouped(ready: readonly GovernedCategoryCapability[]): GovernedCategory
 }
 
 /** As many of them, in their order, as there are leases and room for; the others with why. */
-export function fitting(wanted: readonly GovernedCategoryCapability[], leases: number) {
+export function fitting(wanted: readonly GovernedCategoryCapability[], tools: ToolPlaces) {
   const within: GovernedCategoryCapability[] = []
   const over: RefusedCapability[] = []
+  let { items } = tools
   let bytes = 0
   for (const capability of wanted) {
     const size = declaredBytes(capability)
-    if (within.length >= leases) over.push(refusal(capability, 'lease-budget'))
-    else if (bytes + size > MAX_DECLARED_BYTES) over.push(refusal(capability, 'item-budget'))
+    const own = itemsOf(capability.declaration)
+    if (within.length + tools.leases >= MAX_SCOPE_LEASES)
+      over.push(refusal(capability, 'lease-budget'))
+    else if (bytes + size > MAX_DECLARED_BYTES || items + own > SCOPE_ITEMS)
+      over.push(refusal(capability, 'item-budget'))
     else {
       bytes += size
+      items += own
       within.push(capability)
     }
   }

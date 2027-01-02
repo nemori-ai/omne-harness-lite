@@ -22,7 +22,7 @@ export type RefusalRead = (
 ) => Promise<DeclarationRefusal | undefined>
 
 /** How long an answer about a publication waits for the governance to take it up. */
-const TAKEN_UP_MS = 3000
+const TAKEN_UP_MS = 10_000
 
 export const refusalIn =
   (host: Pick<TenantGovernanceHost, 'settings'>): RefusalRead =>
