@@ -494,9 +494,17 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
     await tab(page, '预览').click()
   })
 
-  await test.step('别处改了、删了：回到窗口就看得见', async () => {
+  await test.step('别处改了、改了名、删了：回到窗口就看得见', async () => {
     writeFileSync(join(shop, 'src/tax.ts'), 'export const tax = 0.13\n')
     renameSync(join(shop, 'src/cart.ts'), join(shop, 'src/basket.ts'))
+    await page.evaluate("window.dispatchEvent(new Event('focus'))")
+    await expect(side(page).locator('.omne-preview-name:visible')).toHaveText(
+      'basket.tssrc/basket.ts',
+      { timeout: 15_000 },
+    )
+    await expect(code(page)).toContainText('断线时写的')
+    await shot('renamed')
+    rmSync(join(shop, 'src/basket.ts'))
     await page.evaluate("window.dispatchEvent(new Event('focus'))")
     await expect(side(page).getByText('这个文件不在了，可能改了名')).toBeVisible({
       timeout: 15_000,

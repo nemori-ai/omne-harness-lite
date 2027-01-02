@@ -25,8 +25,9 @@ function setup(tenant?: string) {
     to.add(listener)
     return () => void to.delete(listener)
   }
+  const keeper = { now: { openIndependent } }
   const settings = followSettings(
-    { get: () => ({ openIndependent }), subscribe: listen(toKeeper) },
+    { get: () => keeper.now, subscribe: listen(toKeeper) },
     { get: () => state.tenant, set: () => undefined, subscribe: listen(toScope) },
   )
   return {
@@ -34,6 +35,8 @@ function setup(tenant?: string) {
     settings,
     openIndependent,
     close,
+    keeper,
+    told: () => toKeeper.forEach(tell => tell(undefined)),
     moved: () => toScope.forEach(tell => tell(state.tenant)),
   }
 }
@@ -68,6 +71,17 @@ it('is read for whoever is signed in, and for the next one after them', () => {
   ])
   settings.stop()
   expect(close).toHaveBeenCalledTimes(2)
+})
+
+it('is read once however often it is told of other things on the page, and again from another keeper', () => {
+  const { keeper, openIndependent, close, told } = setup('ann')
+  for (let other = 0; other < 20; other += 1) told()
+  expect(openIndependent).toHaveBeenCalledTimes(1)
+  expect(close).not.toHaveBeenCalled()
+  keeper.now = { openIndependent }
+  told()
+  expect(openIndependent).toHaveBeenCalledTimes(2)
+  expect(close).toHaveBeenCalledTimes(1)
 })
 
 it('the default told in words is the one that holds', () => {
