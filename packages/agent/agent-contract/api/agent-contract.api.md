@@ -211,6 +211,7 @@
 - `LIVE_LOOP_NAME` · `loop-name.d.ts`
 - `LOOP_CARD_CLOSINGS` · `loop-record-shape.d.ts`
 - `LOOP_DEFINITION_CATALOG` · `loop-catalog.d.ts`
+- `LOOP_DISPATCH_FIELDS` · `loop-catalog.d.ts`
 - `LOOP_FILE` · `loop-definition.d.ts`
 - `LOOP_GRAPH_FILE` · `loop-definition.d.ts`
 - `LOOP_GRAPH_LIMITS` · `loop-check.d.ts`
@@ -224,6 +225,7 @@
 - `LoopAdmissionAnswer` · `loop-act.d.ts`
 - `LoopAdoptionPin` · `loop-record-shape.d.ts`
 - `LoopAnswer` · `loop-record-shape.d.ts`
+- `LoopAnswerRule` · `loop-catalog.d.ts`
 - `LoopAsks` · `loop-fit.d.ts`
 - `LoopAtOnceTarget` · `loop-record-shape.d.ts`
 - `LoopAttendance` · `loop-unattended.d.ts`
@@ -2366,7 +2368,7 @@ export type * from './loop-graph.ts';
 export { loopExitRoutes, loopGraphData, loopNodeExits, loopNodeWays } from './loop-graph.ts';
 export type * from './loop-catalog.ts';
 export { withStepModels, type LoopStepModel } from './loop-step-models.ts';
-export { LOOP_DEFINITION_CATALOG, narrowLoopCatalog } from './loop-catalog.ts';
+export { LOOP_DEFINITION_CATALOG, LOOP_DISPATCH_FIELDS, narrowLoopCatalog } from './loop-catalog.ts';
 export { loopGraphGuide } from './loop-authoring.ts';
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts';
 export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts';
@@ -2829,13 +2831,33 @@ export type LoopAct = Readonly<{
 }>;
 ```
 
+## 声明文件 `loop-answer-fields.d.ts`
+
+```ts
+import type { LoopNodeCatalog } from './loop-catalog.ts';
+import type { LoopNode } from './loop-graph.ts';
+import type { LoopData } from './loop-record.ts';
+type Schema = Readonly<Record<string, LoopData>>;
+type KnownPlace = Readonly<{
+    at: readonly string[];
+}> & (Readonly<{
+    fields: readonly string[];
+}> | Readonly<{
+    schema: Schema;
+    by: string;
+}>);
+export declare function knownAnswer(node: LoopNode, exit: string, catalog: LoopNodeCatalog): readonly KnownPlace[];
+export declare function unknownAnswerField(source: string, known: readonly KnownPlace[]): string | null;
+export {};
+```
+
 ## 声明文件 `loop-authoring.d.ts`
 
 ```ts
 import { type LoopNodeCatalog } from './loop-catalog.ts';
 export declare const LOOP_NODE_SUMMARIES: {
     readonly take: 'Takes the inputs that wait for the run. answer.inputs lists each input with id, text and source, and with background, live or media when it came from them, and with said when its producer said it as data. Without wait, it takes what is there at once, even nothing. With wait true, it waits for a person. With wait a list of sources, it waits for an input from one of them. most limits how many it takes.';
-    readonly model: 'Asks the model of the session with the conversation so far. model asks another model this once; reasoningEffort, maxOutputTokens and output are those of chat. On reply, answer.value is the reply read by output when it fits, and answer.unfit says where when it does not. On reply, answer has text and actions, each action with id, name and arguments. On the other outcomes, answer has text.';
+    readonly model: 'Asks the model of the session with the conversation so far; asked again with nothing said since, it is told so first, so a loop may ask it about its own reply, with what to do in output. model asks another model this once; reasoningEffort, maxOutputTokens and output are those of chat. On reply, answer.value is the reply read by output when it fits, and answer.unfit says where when it does not. On reply, answer has text and actions, each action with id, name and arguments. On the other outcomes, answer has text.';
     readonly act: 'Does the actions of one reply, given by their ids. answer.outcomes has one item for each action, with id, kind, ok, text and data.';
     readonly compact: 'Compacts the conversation of the session.';
     readonly extend: 'Gives object to a point that this definition declares. answer.object is the object after the extensions at the point. answer.veto says why an extension stopped it.';
@@ -2852,9 +2874,9 @@ export declare const LOOP_NODE_SUMMARIES: {
     readonly live_say: 'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).';
     readonly live_end: 'Asks the open live call in call to end. Its end comes back as the last input of that call. When a loop reaches its end with a call still open, the run asks the call to end and waits.';
     readonly live_relay: 'Gives what came out of the open live call in call to the session that the call was opened for. heard is a list of the live values of inputs from session.live-call and session.live-trace, given one by one in order; with wake true, the words of the person among them wake that session. errand is work that the call hands over: {id, text, media, seq}, where id names it in this call, and text, media and seq may be null. heard goes before errand. What was given before is not taken twice. answer.refused says why that session takes nothing any more.';
-    readonly agent: 'Gives instruction to an agent. mode delegate (the default) hands it to the Agent definition in agent; mode spawn starts a new agent, from agent when given. loop, model, effort, expectation and shape are passed on when given; model is the name of a chat model and effort is low, medium, high or xhigh. isolated true gives it a copy of the workspace to work in, and what it changed is taken into yours before its report: write it for agents that change files side by side. name says in a few words what it does; isolated true needs one, different for each item of a map. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool. A live loop cannot dispatch to a live loop: the node leaves by blocked.';
+    readonly agent: 'Gives instruction to an agent. mode delegate (the default) hands it to the Agent definition in agent; mode spawn starts a new agent, from agent when given. loop, model, effort, expectation and shape are passed on when given; model is the name of a chat model and effort is low, medium, high or xhigh. isolated true gives it a copy of the workspace to work in, and what it changed is taken into yours before its report: write it for agents that change files side by side. name says in a few words what it does; isolated true needs one, different for each item of a map. answer has ok, text and data, and withdrawn when the work was withdrawn. answer.data.report is the report as text. With shape, answer.data.value is the report read by it: with shape { properties: { pass: { type: boolean } }, … }, a when reads answer.data.value.pass. With detach true, it runs in the background like a detached tool. A live loop cannot dispatch to a live loop: the node leaves by blocked.';
     readonly select_loop: 'Selects the loop in loop for the next runs of this session, or clears the selection when loop is null: a call of Loops use or clear. The run under way keeps its loop. answer.data has outcome, loop and detail. unavailable: nothing changed. unknown: the change may have been sent; the node can run again, as the same selection changes nothing twice.';
-    readonly workflow: 'Runs the published workflow definition in name on input. answer has ok, text and data of its outcome, and withdrawn when it was interrupted. With detach true, it runs in the background like a detached tool.';
+    readonly workflow: 'Runs the published workflow definition in name on input. answer has ok, text and data, and withdrawn when it was interrupted. answer.data.report is the reply it ended with, as text. When the definition declares the shape of its outcome, answer.data.value is that reply read by it. With detach true, it runs in the background like a detached tool.';
     readonly finish: 'Ends the run, and says reply when given. The node leaves by vetoed when a veto stops the end.';
     readonly fail: 'Ends the run as failed, because of reason. cause cannot-fit says that the loop does not fit the session.';
 };
@@ -2901,12 +2923,21 @@ export type LoopNodeUse = Readonly<{
     kind: ModelKind;
     field?: string;
 }>;
+export type LoopAnswerRule = Readonly<{
+    on: string;
+    at: readonly string[];
+}> & (Readonly<{
+    fields: readonly string[];
+}> | Readonly<{
+    shapedBy: string;
+}>);
 export type LoopNodeEntry = Readonly<{
     fields: Readonly<Record<string, LoopFieldRule>>;
     outcomes: readonly string[];
     named?: string;
     exclusive?: readonly string[];
     uses: readonly LoopNodeUse[];
+    answers?: readonly LoopAnswerRule[];
 }> & (Readonly<{
     where: 'top';
     variants: readonly (LoopNodeVariant | LoopPersonVariant)[];
@@ -2922,6 +2953,18 @@ export declare function narrowLoopCatalog(catalog: LoopNodeCatalog, narrowing: R
 }>): LoopNodeCatalog;
 export declare function loopNodeVariant(entry: LoopNodeEntry, literals: Readonly<Record<string, LoopData>>): LoopNodeVariant | LoopPersonVariant | null;
 export declare function loopNodeOutcomes(entry: LoopNodeEntry, literals: Readonly<Record<string, LoopData>>): readonly string[];
+export declare const LOOP_DISPATCH_FIELDS: readonly [
+    'dispatch',
+    'session',
+    'state',
+    'report',
+    'reportIs',
+    'truncated',
+    'value',
+    'changes',
+    'without',
+    'expectation'
+];
 export declare const LOOP_DEFINITION_CATALOG: {
     readonly take: {
         readonly where: 'top';
@@ -2962,6 +3005,14 @@ export declare const LOOP_DEFINITION_CATALOG: {
                 readonly of: 'model';
                 readonly kind: 'llm';
             }
+        ];
+        readonly answers: readonly [
+            Readonly<{
+                on: string;
+                at: readonly string[];
+            }> & Readonly<{
+                shapedBy: string;
+            }>
         ];
         readonly outcomes: readonly [
             "reply",
@@ -3114,6 +3165,14 @@ export declare const LOOP_DEFINITION_CATALOG: {
                 readonly of: 'model';
                 readonly kind: 'llm';
             }
+        ];
+        readonly answers: readonly [
+            Readonly<{
+                on: string;
+                at: readonly string[];
+            }> & Readonly<{
+                shapedBy: string;
+            }>
         ];
         readonly variants: readonly [
         ];
@@ -3302,6 +3361,26 @@ export declare const LOOP_DEFINITION_CATALOG: {
                 readonly field: 'agent';
             }
         ];
+        readonly answers: readonly [
+            LoopAnswerRule,
+            {
+                readonly on: 'report';
+                readonly at: readonly [
+                    "data",
+                    "report"
+                ];
+                readonly fields: readonly [
+                ];
+            },
+            {
+                readonly on: 'report';
+                readonly at: readonly [
+                    "data",
+                    "value"
+                ];
+                readonly shapedBy: 'shape';
+            }
+        ];
         readonly variants: readonly [
             {
                 field: string;
@@ -3352,6 +3431,18 @@ export declare const LOOP_DEFINITION_CATALOG: {
             {
                 readonly of: 'workflow';
                 readonly field: 'name';
+            }
+        ];
+        readonly answers: readonly [
+            LoopAnswerRule,
+            {
+                readonly on: 'result';
+                readonly at: readonly [
+                    "data",
+                    "report"
+                ];
+                readonly fields: readonly [
+                ];
             }
         ];
         readonly variants: readonly [
@@ -3470,6 +3561,8 @@ export declare const loopDefinitionCategoryDisplay: CategoryDisplay;
 import { type Outcome } from '@omne-harness/operation-result';
 import type { LoopData } from './loop-record.ts';
 export declare function checkLoopExpression(source: string, readable: readonly string[]): string | null;
+export type ReadPath = readonly (string | null)[];
+export declare function pathsRead(source: string, name: string): readonly ReadPath[];
 export declare function evaluateLoopExpression(source: string, data: Readonly<Record<string, LoopData>>): Outcome<LoopData, string>;
 ```
 
@@ -4245,6 +4338,9 @@ export type LoopRecordEntry = Readonly<{
     kind: 'truncation-reminded';
     call: CallNo;
 }> | Readonly<{
+    kind: 'again-reminded';
+    call: CallNo;
+}> | Readonly<{
     kind: 'judged';
     call: CallNo;
     action: ActionId;
@@ -4493,6 +4589,14 @@ export type LoopHumanWait = Readonly<{
 }>;
 export declare const NEEDS_COMPACTION = "needs-compaction";
 export {};
+```
+
+## 声明文件 `loop-record-slot.d.ts`
+
+```ts
+import type { LoopSlot } from './loop-act.ts';
+import { type Read } from './loop-record-reading.ts';
+export declare function slot(value: unknown): Read<LoopSlot>;
 ```
 
 ## 声明文件 `loop-record.d.ts`

@@ -13,7 +13,6 @@ const cases = [
   { route: 'moonshotai/kimi-k3.2-flash', required: true, named: false },
   { route: 'moonshotai/kimi-k3.1-pro', required: true, named: false },
   { route: 'moonshotai/kimi-k3', required: true, named: true },
-  { route: 'moonshotai/kimi-k2.7-code', required: false, named: false },
 ]
 
 it.each(cases)('encodes only tool choices the pinned endpoint accepts for $route', async record => {

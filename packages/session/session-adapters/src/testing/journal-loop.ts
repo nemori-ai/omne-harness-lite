@@ -288,6 +288,7 @@ const SETTLES_CANCEL: Settles = {
   'agent-passed': false,
   reminded: false,
   'truncation-reminded': false,
+  'again-reminded': false,
   judged: false,
   'nested-asked': false,
   'nested-judged': false,

@@ -550,6 +550,44 @@ describe('revisions', () => {
   })
 })
 
+describe('a read whose basis changed', () => {
+  const older = { ...error('stale_cursor'), message: 'This cursor is of an older list' }
+  const one = { tenant: tenantId, schedule: ID }
+  const range = { from: '2026-11-01' as never, to: '2026-12-01' as never, timezone: 'UTC' }
+
+  it('after a cursor is said as what it is, with the reason of the domain', async () => {
+    const refused = { kind: 'error', error: older }
+    const { ops } = world({ list: refused, executions: refused, agenda: refused })
+    const cursor = 'c-1'
+    const jobs = { ...one, cursor, limit: 20 }
+    const agenda = { tenant: tenantId, ...range, cursor }
+    const said = { outcome: 'invalid', body: { code: 'stale_cursor', reason: older.message } }
+    expect(wire('list-schedules', await ops['list-schedules'](call, { ...list, cursor }))).toEqual(
+      said,
+    )
+    expect(wire('list-jobs', await ops['list-jobs'](call, jobs))).toEqual(said)
+    expect(wire('read-agenda', await ops['read-agenda'](call, agenda))).toEqual(said)
+  })
+
+  it('without one, and never holding still, is an unavailable basis in every query: the same request is right a moment later', async () => {
+    const names = ['list', 'get', 'revisions', 'executions', 'agenda', 'preview', 'features']
+    const moving = { kind: 'error', error: error('stale_basis') }
+    const { ops } = world(Object.fromEntries(names.map(name => [name, moving])))
+    const paged = { ...one, cursor: null, limit: 20 }
+    const source = { kind: 'schedule' as const, schedule: ID }
+    const answers = [
+      await ops['list-schedules'](call, list),
+      await ops['read-schedule'](call, one),
+      await ops['read-revisions'](call, paged),
+      await ops['list-jobs'](call, paged),
+      await ops['read-agenda'](call, { tenant: tenantId, ...range, cursor: null }),
+      await ops.preview(call, { tenant: tenantId, source, count: 3 }),
+      await ops['list-features'](call, { tenant: tenantId }),
+    ]
+    expect(answers).toEqual(names.map(() => ({ outcome: 'basis-unavailable' })))
+  })
+})
+
 describe('recall', () => {
   const committed = {
     kind: 'ok',
@@ -1189,6 +1227,48 @@ describe('Jobs: list, read, cancel, start', () => {
         ),
       ),
     ).toEqual({ outcome: 'conflict', body: { code: 'operation_key_conflict' } })
+  })
+})
+
+describe('a Job that cannot be told now', () => {
+  const one = { tenant: tenantId, job: JOB }
+  const cancel = { ...one, actionId: 'c-1' }
+  const start = { tenant: tenantId, startId: 's-1', work }
+
+  it.each(['provider_failure', 'deadline_exceeded', 'dependency_blocked', 'stale_basis'])(
+    '%s is an unavailable basis in every read, cancel and recall: never a missing Job, a write not known or one not committed',
+    async code => {
+      const names = ['get', 'ofExecution', 'cancel', 'queryCancel']
+      const { ops } = world(Object.fromEntries(names.map(name => [`job.${name}`, failed(code)])))
+      const session = { tenant: tenantId, session: 's-9' }
+      expect([
+        wire('read-job', await ops['read-job'](call, one)),
+        wire('read-session-jobs', await ops['read-session-jobs'](call, session)),
+        wire('cancel-job', await ops['cancel-job'](call, cancel)),
+        wire('query-cancel-job', await ops['query-cancel-job'](call, cancel)),
+      ]).toEqual([1, 2, 3, 4].map(() => ({ outcome: 'basis-unavailable' })))
+    },
+  )
+
+  it('a start the authority could not judge is an unavailable basis, one it refused is denied; its recall says the same', async () => {
+    const answers = async (code: string) => {
+      const { ops } = world({ 'job.start': failed(code), 'job.queryStart': failed(code) })
+      return [
+        wire('start-job', await ops['start-job'](call, start)),
+        wire('query-start-job', await ops['query-start-job'](call, start)),
+      ]
+    }
+    const unavailable = { outcome: 'basis-unavailable' }
+    expect(await answers('authority_unavailable')).toEqual([unavailable, unavailable])
+    expect(await answers('not_found')).toEqual([{ outcome: 'denied' }, { outcome: 'denied' }])
+  })
+
+  it('a commit whose Job cannot be given is not said to be not committed', async () => {
+    const given = ok({ committed: true, detail: null })
+    const { ops } = world({ 'job.queryCancel': given, 'job.queryStart': given })
+    const unavailable = { outcome: 'basis-unavailable' }
+    expect(await ops['query-cancel-job'](call, cancel)).toEqual(unavailable)
+    expect(await ops['query-start-job'](call, start)).toEqual(unavailable)
   })
 })
 

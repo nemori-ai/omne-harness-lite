@@ -1,0 +1,485 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "Count"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "ing"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " numbers less"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " than 100 that"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " are divisible by 3 or"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 7 but not by both"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": ".\n\nMultiples of "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "3 less"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " than 10"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "0:"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 33"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " (3..99)."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "\n"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "Multiples of 7:"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 1"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "4 ("
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "7..98)."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "\nMultiples of 2"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "1:"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 4 ("
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "21, 4"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "2,"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 63, 8"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "4)."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "\n\n"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "Either"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " but not both: 3"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "3 +"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 14 -"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 2*4"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " = 47"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " - 8 ="
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 39."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " Odd →"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " Lima.\n\nCall"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " get"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "_weather Lima."
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "text"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "Multip"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "les of 3 below"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " 100:"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " 33."
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " Multiples of 7:"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " 14. Multiples"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " of both (21):"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " 4."
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " Divisible by exactly"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " one:"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " 33 + 1"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "4 −"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " 2×"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "4 = 39"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": ", which is odd — so"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " Lima."
+  },
+  {
+    "kind": "block-open",
+    "index": "2",
+    "mode": "append",
+    "content": "tool-arguments",
+    "tool": "get_weather"
+  },
+  {
+    "kind": "block-delta",
+    "index": "2",
+    "delta": "{\"city\": \"L"
+  },
+  {
+    "kind": "block-delta",
+    "index": "2",
+    "delta": "ima\""
+  },
+  {
+    "kind": "block-delta",
+    "index": "2",
+    "delta": "}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "Counting numbers less than 100 that are divisible by 3 or 7 but not by both.\n\nMultiples of 3 less than 100: 33 (3..99).\nMultiples of 7: 14 (7..98).\nMultiples of 21: 4 (21, 42, 63, 84).\n\nEither but not both: 33 + 14 - 2*4 = 47 - 8 = 39. Odd → Lima.\n\nCall get_weather Lima."
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "text",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "Multiples of 3 below 100: 33. Multiples of 7: 14. Multiples of both (21): 4. Divisible by exactly one: 33 + 14 − 2×4 = 39, which is odd — so Lima."
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "tool_call",
+      "id": "b2",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "call_c4e1fcac608f485490e01c49",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "3",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b3",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "format",
+            "value": {
+              "kind": "string",
+              "value": "unknown"
+            }
+          },
+          {
+            "key": "index",
+            "value": {
+              "kind": "number",
+              "lexeme": "0"
+            }
+          },
+          {
+            "key": "text",
+            "value": {
+              "kind": "object",
+              "entries": [
+                {
+                  "key": "block",
+                  "value": {
+                    "kind": "string",
+                    "value": "b0"
+                  }
+                },
+                {
+                  "key": "start",
+                  "value": {
+                    "kind": "number",
+                    "lexeme": "0"
+                  }
+                },
+                {
+                  "key": "end",
+                  "value": {
+                    "kind": "number",
+                    "lexeme": "271"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "key": "type",
+            "value": {
+              "kind": "string",
+              "value": "reasoning.text"
+            }
+          }
+        ]
+      },
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "227",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "221",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "127",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.00126825",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/Alibaba",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

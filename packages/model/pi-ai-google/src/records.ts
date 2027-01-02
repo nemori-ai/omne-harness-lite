@@ -63,13 +63,22 @@ type Route = Readonly<{
   measured?: string
   revision?: string
   retention?: string
+  refusals?: Readonly<{ prefill: string; signature: string }>
 }>
+
+const REMINDED = '2027-01-01'
+
+const REFUSALS = {
+  prefill: 'This Gemini model does not support assistant prefill',
+  signature: 'Gemini models require OpenRouter reasoning details to be preserved in each request',
+} as const
 
 type Fact = Exclude<RecordFact, 'output-schema'>
 
 function notesOf(route: Route): Readonly<Record<Fact, string>> {
   const [details, bare, prefixed, prefixedBare, continued, continuedBare] = route.replay
   const [prefix, second, third] = route.cache
+  const { prefill, signature } = route.refusals ?? REFUSALS
   return {
     engine: `the generic chat-completions interface; OpenRouter serves Gemini on no dedicated one. Pinned to ${route.upstream} with require_parameters, a system instruction and one tool answered with reasoning details and a get_weather call (tool-first, stream-tool), and the tool result was answered in text (tool-continuation); a 64-character tool name was called (tool-name-64)`,
     efforts: route.efforts,
@@ -78,13 +87,14 @@ function notesOf(route: Route): Readonly<Record<Fact, string>> {
     'forced-tool-choice':
       'with require_parameters, tool_choice required made a prompt that asks for no tool call get_weather (tool-required-plain), and a named get_time was called for a weather question (tool-named-other)',
     'ends-with-assistant':
-      'a request ending with an assistant message answered 400 "This Gemini model does not support assistant prefill" (ends-with-assistant); two user messages in a row answered 200 (consecutive-user); an empty user message answered 400 "Input must have at least 1 token." (empty-user)',
+      'a request ending with an assistant message answered 400 "' +
+      prefill +
+      '" (ends-with-assistant); two user messages in a row answered 200 (consecutive-user); an empty user message answered 400 "Input must have at least 1 token." (empty-user)',
     'replay-shape':
       'reasoning_details carry reasoning.text summaries and one reasoning.encrypted signature, both format google-gemini-v1; on a tool call the signature carries the call id (default, replay-1, tool-first). The gateway sends the summaries nowhere upstream: the signature alone cost the same input as all the details (replay-encrypted, tool-continuation-encrypted)',
-    'replay-binding': `the signature is read whatever the prefix: ${details} input tokens with it against ${bare} without (replay-details, replay-bare), ${prefixed} against ${prefixedBare} with a system message put in front (changed-prefix, changed-prefix-bare), and ${continued} against ${continuedBare} after a tool call (tool-continuation, tool-continuation-bare). A changed signature answered 400 "Gemini models require OpenRouter reasoning details to be preserved in each request" (replay-corrupt); a call without it answered 200. On 2026-12-14 through OpenRouter on gemini-4-neon (tests/fixtures/observations/replay-refusal.json), an altered signature still in base64 answered 400 with the upstream error in the metadata: "Corrupted thought signature." or "Invalid thought signature.", reason INVALID_THOUGHT_SIGNATURE, naming no place`,
+    'replay-binding': `the signature is read whatever the prefix: ${details} input tokens with it against ${bare} without (replay-details, replay-bare), ${prefixed} against ${prefixedBare} with a system message put in front (changed-prefix, changed-prefix-bare), and ${continued} against ${continuedBare} after a tool call (tool-continuation, tool-continuation-bare). A changed signature answered 400 "${signature}" (replay-corrupt); a call without it answered 200. On 2026-12-14 through OpenRouter on gemini-4-neon (tests/fixtures/observations/replay-refusal.json), an altered signature still in base64 answered 400 with the upstream error in the metadata: "Corrupted thought signature." or "Invalid thought signature.", reason INVALID_THOUGHT_SIGNATURE, naming no place`,
     cache: `implicit: a 1440-token prefix read nothing (cache-1 to cache-3); a ${prefix}-token prefix, only appended, read ${second} and ${third} on the next two requests (cachenobp-1 to cachenobp-3); the wire writes no breakpoint. ${route.retention ?? GEMINI_4_RETENTION}`,
-    'system-placement':
-      'a system message before the first turn answered with a tool call (tool-first); a system or a developer message after an assistant turn answered 200 and was followed (reminder-system, reminder-developer); the role of both is system',
+    'system-placement': `a system message before the first turn answered with a tool call (tool-first); a system or a developer message after an assistant turn answered 200 and was followed (reminder-system, reminder-developer). On ${REMINDED} (tests/fixtures/observations/reminder-tail.json) a system message after the last reply, the last message of the request, answered 400 "Requests ending with a model turn are not supported": the upstream takes it out of the turns. The same words as a user message in system-reminder tags answered 200 and were followed. So a reminder is a user message in tags, and the instruction a system one`,
     'usage-fields': `usage.prompt_tokens includes prompt_tokens_details.cached_tokens (cachenobp-2); cache_write_tokens, completion_tokens, completion_tokens_details.reasoning_tokens and cost are reported (default); in a stream the usage is in the last frame, one after the frame that carries finish_reason (stream-tool). Cold input calibration compared the visible o200k representation with each sample prompt: the largest residual was ${route.cold} tokens, on ${route.coldSample}. This allowance is omitted after an actual-usage prefix anchor hit`,
   }
 }
@@ -119,7 +129,8 @@ function record(route: Route): GoogleRecord {
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.upstream], reports: [route.reports] },
     wire: {
-      roles: { instruction: 'system', reminder: 'system' },
+      roles: { instruction: 'system', reminder: 'user' },
+      reminderTag: 'system-reminder',
       content: 'compact',
       cache: {
         kind: 'automatic',
@@ -194,6 +205,12 @@ const VERTEX_BODY = {
     'Measured on 2026-12-07: a request whose images are 31286604 bytes of base64 was answered (body-31.3mb); one with 31588812 bytes answered 413 "Downloaded image content cannot exceed 30MB" (body-31.6mb). The edge is taken as 30 MiB of image content, and the adapter offers 31000000 bytes for the whole request.',
 } as const
 
+const ARGON_BODY = {
+  ...VERTEX_BODY,
+  evidence:
+    'Measured on 2027-01-01: a request with 31.3 MB of image data URLs was answered (body-31.3mb); one with 31.6 MB answered 413 "Downloaded image content cannot exceed 30MB" (body-31.6mb). The edge is taken as 30 MiB of image content, and the adapter offers 31000000 bytes for the whole request.',
+} as const
+
 const HELIUM_BODY = {
   revision: '1',
   upstream: '31457280',
@@ -208,19 +225,26 @@ const ACCEPTED =
 export const GOOGLE_RECORDS: readonly GoogleRecord[] = [
   record({
     model: 'gemini-4-argon',
-    upstream: 'google-ai-studio',
-    reports: 'Google AI Studio',
-    body: AI_STUDIO_BODY,
+    revision: '5',
+    measured: '2027-01-01',
+    upstream: 'google-vertex/global',
+    reports: 'Google',
+    body: ARGON_BODY,
     output: '943718',
-    cold: '7',
+    cold: '10',
     coldSample: 'the two-tool input (tools-two)',
     image: '1091',
-    efforts: `${ACCEPTED}. Vertex lists LOW to HIGH for this model, so xhigh is not offered, and no Gemini 4 level is called max`,
-    replay: [207, 70, 216, 79, 615, 188],
-    cache: [4159, 2105, 2135],
+    efforts: `${ACCEPTED}. On a counting prompt sent four times at each level the median reasoning tokens were 0, 133.5, 817.5, 888 and 840.5 from low to max, and 133 without an effort (effort-hard-*). Vertex lists LOW to HIGH for this model, so xhigh is not offered, and no Gemini 4 level is called max`,
+    replay: [370, 90, 381, 101, 160, 160],
+    cache: [4160, 2103, 2136],
+    refusals: {
+      prefill: 'Requests ending with a model turn are not supported.',
+      signature: 'Invalid thought signature.',
+    },
   }),
   record({
     model: 'gemini-4-carbon',
+    revision: '5',
     upstream: 'google-ai-studio',
     reports: 'Google AI Studio',
     body: AI_STUDIO_BODY,
@@ -234,6 +258,7 @@ export const GOOGLE_RECORDS: readonly GoogleRecord[] = [
   }),
   record({
     model: 'gemini-4-hydrogen',
+    revision: '5',
     upstream: 'google-vertex/global',
     body: VERTEX_BODY,
     reports: 'Google',
@@ -247,6 +272,7 @@ export const GOOGLE_RECORDS: readonly GoogleRecord[] = [
   }),
   record({
     model: 'gemini-4-neon',
+    revision: '5',
     upstream: 'google-vertex/global',
     body: VERTEX_BODY,
     reports: 'Google',
@@ -264,7 +290,7 @@ export const GOOGLE_RECORDS: readonly GoogleRecord[] = [
     body: HELIUM_BODY,
     reports: 'Google',
     measured: '2026-12-19',
-    revision: '1',
+    revision: '2',
     output: '65536',
     cold: '21',
     coldSample: 'the two-tool input the engine wrote (meter-tools-two)',

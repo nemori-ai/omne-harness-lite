@@ -14,6 +14,7 @@ import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { originOf, tenantOf } from '../../support/protocol-clients.ts'
 import {
   history,
+  historyOf,
   onReleaseTree,
   pollUntil,
   toolCallsByRequest,
@@ -169,6 +170,18 @@ describe("the tools a tenant's plugin brings, on the release tree", () => {
           const done = await lastResult(tree, session, 3)
           expect(done).toContain('done weather__forecast')
           expect(done).toContain('{"city":"oslo","sky":"sunny"}')
+          const answers = (await historyOf(tree, session)).filter(
+            each => each.kind === 'message.tool',
+          )
+          const { message } = answers.at(-1)!.payload as {
+            message: { blocks: readonly ContentBlock[] }
+          }
+          const drawn = message.blocks.flatMap(block =>
+            block.kind === 'text' && block.visibility.toHuman && !block.id.startsWith('Tools.')
+              ? [block.text]
+              : [],
+          )
+          expect(drawn).toEqual(['{"city":"oslo","sky":"sunny"}'])
 
           await frank.say(frank.session, 'search weather')
           const searched = (await frank.results(frank.session, 1)).join('\n')

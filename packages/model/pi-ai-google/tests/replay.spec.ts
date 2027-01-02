@@ -40,9 +40,10 @@ it.each(RECORDS)(
       const blocks = facts.flatMap(fact =>
         fact.kind === 'block-seal' && fact.block ? [fact.block] : [],
       )
-      const state = blocks.find(block => block.kind === 'reasoning_state')
+      const states = blocks.filter(block => block.kind === 'reasoning_state')
+      const carried = states.map(({ payload }) => JSON.parse(writeJsonText(payload as JsonValue)))
       const call = blocks.find(block => block.kind === 'tool_call')
-      if (state?.payload === undefined || call?.callId === undefined)
+      if (states.length === 0 || call?.callId === undefined)
         throw new Error('the recording has no sealed reasoning and tool call')
       const shown = { toModel: true, toHuman: true }
       const next = checked({
@@ -56,7 +57,7 @@ it.each(RECORDS)(
             replay: {
               scope: 'openrouter/' + record.name,
               format: binding.replayFormat,
-              at: [blocks.indexOf(state)],
+              at: states.map(state => blocks.indexOf(state)),
               prefix: bodyOf(binding, request).replayPrefix,
             },
           },
@@ -71,9 +72,7 @@ it.each(RECORDS)(
         ],
       })
       const sent = bodyOf(binding, next).body
-      expect(assistantOf(sent)?.reasoning_details).toEqual([
-        JSON.parse(writeJsonText(state.payload)),
-      ])
+      expect(assistantOf(sent)?.reasoning_details).toEqual(carried)
       expect(sent.messages.at(-1)).toMatchObject({ role: 'tool', tool_call_id: call.callId })
       expect(await measured(binding, next)).toMatchObject({
         failure: { kind: 'unavailable', diagnostic: 'reasoning-not-countable' },
@@ -82,9 +81,7 @@ it.each(RECORDS)(
         ...next,
         system: [{ kind: 'text', id: 'changed', visibility: shown, text: 'A different prefix.' }],
       })
-      expect(assistantOf(bodyOf(binding, reprefixed).body)?.reasoning_details).toEqual([
-        JSON.parse(writeJsonText(state.payload)),
-      ])
+      expect(assistantOf(bodyOf(binding, reprefixed).body)?.reasoning_details).toEqual(carried)
       const foreign = checked({
         ...next,
         messages: next.messages.map(message =>

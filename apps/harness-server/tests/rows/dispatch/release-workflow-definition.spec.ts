@@ -101,17 +101,26 @@ const FANOUT = {
     end: end('json(parts)'),
   },
 }
-/** Runs a published workflow definition as its one step. */
-const stepping = (name: string, input: string, reply: string) => ({
+const SCORE =
+  '{ type: object, properties: { score: { type: integer } }, required: [score], additionalProperties: false }'
+/** Ends with a reply of the shape it declares. */
+const SCORED = { ...TRIAGE, nodes: { ...TRIAGE.nodes, end: end('json({"score": 7})') } }
+/** Runs a published workflow definition as its one step, and keeps what it `found` in the answer. */
+const stepping = (name: string, input: string, reply: string, found = 'null') => ({
   start: 'take',
-  vars: {},
+  vars: { found: null },
   nodes: {
     take: { kind: 'take', exits: { taken: { to: 'step' } } },
     step: {
       kind: 'workflow',
       name: JSON.stringify(name),
       input: JSON.stringify(input),
-      exits: { result: leave, failed: leave, withdrawn: leave, blocked: leave },
+      exits: {
+        result: { to: 'end', set: { found } },
+        failed: leave,
+        withdrawn: leave,
+        blocked: leave,
+      },
     },
     end: end(reply),
   },
@@ -177,6 +186,9 @@ describe('workflow definitions on the release tree (C309)', () => {
           [write('workflows/broken/workflow.json', JSON.stringify(BROKEN))],
           [write('workflows/fanout/WORKFLOW.md', doc('fanout'))],
           [write('workflows/fanout/workflow.json', JSON.stringify(FANOUT))],
+          [write('workflows/scored/WORKFLOW.md', doc('scored', `outcome: ${SCORE}\n`))],
+          [write('workflows/scored/workflow.json', JSON.stringify(SCORED))],
+          [publish('op-wf-5', 'scored')],
           [extensions('categories', {})],
           [publish('op-wf-1', 'triage')],
           [publish('op-wf-2', 'holder')],
@@ -227,9 +239,19 @@ describe('workflow definitions on the release tree (C309)', () => {
         )
         expect(fanned.outcomes).toContain('ok-a')
 
-        await send(run({ graph: stepping('triage', '{"city":"Rome"}', "'stepped'"), input: 'go' }))
+        const read = (name: string, input: string, found: string) =>
+          run({ graph: stepping(name, input, "'found ' + string(found)", found), input: 'go' })
+        await send(read('scored', 'go', 'answer.data.score'))
+        await settledWhen(tree, parent, 'the refusal of a field the answer does not have', seen =>
+          seen.outcomes.includes('answer.data has no field score; it has dispatch, '),
+        )
+        await send(read('scored', 'go', 'answer.data.value.score'))
+        await settledWhen(tree, parent, 'the outcome read by the shape of the inner one', seen =>
+          seen.outcomes.includes('"report":"found 7"'),
+        )
+        await send(read('triage', '{"city":"Rome"}', 'answer.data.report'))
         await settledWhen(tree, parent, 'the outcome of the stepping workflow', seen =>
-          seen.outcomes.includes('"report":"stepped"'),
+          seen.outcomes.includes('found triaged: {\\"city\\":\\"Rome\\"}'),
         )
         const outer = (await registry.made()).at(-1) as Dispatch
         const [inner] = await (await registryAs(tree, outer.session)).made()

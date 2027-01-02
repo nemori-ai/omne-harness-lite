@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -99,10 +99,20 @@ describe('what is told of one sandbox', () => {
         { path: join(root, 'keys'), as: 'refused' },
         { path: join(root, 'login'), as: 'absent' },
         { path: join(root, 'none'), as: 'absent' },
+        { path: join(root, 'work'), as: 'write' },
       ]
       const { denials, say } = listening()
       const { denied: told } = denials.follow(MARK, areas)
-      for (const path of ['keys/id', 'login', 'none', 'plan.md', 'no-plan.md'])
+      await mkdir(join(root, 'desk'))
+      for (const path of [
+        'keys/id',
+        'login',
+        'none',
+        'plan.md',
+        'no-plan.md',
+        'desk/new.md',
+        'no-desk/new.md',
+      ])
         await say(`file-test-existence ${join(root, path)}`)
       await writeFile(join(root, 'plan.md'), '')
       expect(await told(false)).toEqual({
@@ -111,6 +121,7 @@ describe('what is told of one sandbox', () => {
           { doing: 'read', path: join(root, 'keys'), secret: true },
           { doing: 'read', path: join(root, 'login'), secret: true },
           { doing: 'read', path: join(root, 'plan.md') },
+          { doing: 'read', path: join(root, 'desk/new.md') },
         ],
       })
     } finally {

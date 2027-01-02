@@ -9,6 +9,7 @@ const UNREADABLE_TONE: Readonly<Record<Unreadable, NoticeTone>> = {
   unavailable: 'caution',
   uncertain: 'unknown',
   'not-sent': 'danger',
+  changed: 'caution',
 }
 
 /** One reading as the shared `ReadBlock` draws it: the domain's refusal in its words, or why nothing could be read. */
@@ -30,3 +31,10 @@ export function shown<T>(
       }
   }
 }
+
+/** What 重试 of a page after a cursor does: when the list changed since, the cursor is of no use, and the list is read from the start. */
+export const retryOf = (
+  page: Reading<unknown>,
+  again: () => void,
+  fromStart: () => void,
+): (() => void) => (page.kind === 'unreadable' && page.reason === 'changed' ? fromStart : again)

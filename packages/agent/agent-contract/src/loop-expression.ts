@@ -1,4 +1,4 @@
-import { Environment, type ParseResult } from '@marcbachmann/cel-js'
+import { Environment, type ASTNode, type ParseResult } from '@marcbachmann/cel-js'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { LoopData } from './loop-record.ts'
 
@@ -23,6 +23,37 @@ export function checkLoopExpression(source: string, readable: readonly string[])
   } catch (error) {
     return firstLine(error)
   }
+}
+
+// null is an item, or a key worked out at the run.
+export type ReadPath = readonly (string | null)[]
+
+const BINDING = new Set(['all', 'exists', 'exists_one', 'filter', 'map'])
+const isNode = (value: unknown): value is ASTNode =>
+  typeof value === 'object' && value !== null && 'op' in value && 'args' in value
+const nodesIn = (value: unknown): readonly ASTNode[] =>
+  isNode(value) ? [value] : Array.isArray(value) ? value.flatMap(nodesIn) : []
+
+export function pathsRead(source: string, name: string): readonly ReadPath[] {
+  const found: ReadPath[] = []
+  const walk = (node: ASTNode, below: ReadPath): void => {
+    if (node.op === 'id') {
+      if (node.args === name) found.push(below)
+    } else if (node.op === '.') walk(node.args[0], [node.args[1], ...below])
+    else if (node.op === '[]') {
+      const [from, key] = node.args
+      const step = key.op === 'value' && typeof key.args === 'string' ? key.args : null
+      walk(from, [step, ...below])
+      walk(key, [])
+    } else if (node.op === 'rcall' && BINDING.has(node.args[0])) {
+      const [, over, [bound, ...inside]] = node.args
+      walk(over, [])
+      if (bound?.op === 'id' && bound.args === name) return
+      for (const each of inside) walk(each, [])
+    } else for (const each of nodesIn(node.args)) walk(each, [])
+  }
+  walk(evaluating.parse(source).ast, [])
+  return found
 }
 
 // CEL counts in integers of their own: a JSON integer goes in as one and comes back a number.

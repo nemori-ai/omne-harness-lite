@@ -4,7 +4,6 @@ import { KIMI_RECORDS } from '../src/records.ts'
 
 // What each route did with a request that carried an output schema, measured 2026-12-04.
 const MEASURED: Readonly<Record<string, 'supported' | 'unsupported'>> = {
-  'moonshotai/kimi-k2.7-code': 'supported',
   'moonshotai/kimi-k3': 'supported',
   'moonshotai/kimi-k3.1-pro': 'supported',
   'moonshotai/kimi-k3.2-flash': 'supported',

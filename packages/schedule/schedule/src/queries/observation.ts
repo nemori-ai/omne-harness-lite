@@ -31,10 +31,18 @@ export class QueryObservation {
   reserve = 0
   readonly dependencies: ScheduleQueryDependencies
   readonly context: ScheduleCallContext
-  constructor(dependencies: ScheduleQueryDependencies, context: ScheduleCallContext) {
+  constructor(
+    dependencies: ScheduleQueryDependencies,
+    context: ScheduleCallContext,
+    deadline?: number,
+  ) {
     this.dependencies = dependencies
     this.context = context
-    this.deadline = this.now() + dependencies.limits.timeoutMs
+    this.deadline = deadline ?? this.now() + dependencies.limits.timeoutMs
+  }
+  /** For one more reading of the same query: its own budget of calls, the same deadline. */
+  again(): QueryObservation {
+    return new QueryObservation(this.dependencies, this.context, this.deadline)
   }
   private now(): number {
     const now = this.dependencies.monotonicClock.now()

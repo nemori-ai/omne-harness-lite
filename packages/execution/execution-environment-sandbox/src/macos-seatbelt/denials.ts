@@ -1,8 +1,9 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { lstat } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { ConfinementReport, DeniedAct } from '@omne-harness/execution-environment-contract'
-import { areaOf, type Area } from '../rules.ts'
+import { areaOf, holds, type Area } from '../rules.ts'
 
 export type Denied = ConfinementReport['denied']
 type Heard = Readonly<{ mark: string; act: DeniedAct }>
@@ -59,6 +60,10 @@ const isThere = (path: string) =>
     () => false,
   )
 
+/** As many programs look for their settings. Anywhere else it was named, often to be written: the system tells no more of that. */
+const isOnTheWayUp = (path: string, areas: readonly Area[]) =>
+  areas.some(({ path: at, as }) => (as === 'write' || as === 'read') && holds(dirname(path), at))
+
 /** What is told of a place out of sight: that it is, never what is in it, and nothing where nothing is. */
 async function toldOf(act: DeniedAct, areas: readonly Area[]): Promise<DeniedAct | undefined> {
   if (act.doing !== 'read') return act
@@ -66,7 +71,11 @@ async function toldOf(act: DeniedAct, areas: readonly Area[]): Promise<DeniedAct
   if (area?.as === 'refused') return { doing: 'read', path: area.path, secret: true }
   if (area?.as === 'absent')
     return (await isThere(area.path)) ? { doing: 'read', path: area.path, secret: true } : undefined
-  return area?.as !== 'outside' || (await isThere(act.path)) ? act : undefined
+  const isTold =
+    area?.as !== 'outside' ||
+    (await isThere(act.path)) ||
+    (!isOnTheWayUp(act.path, areas) && (await isThere(dirname(act.path))))
+  return isTold ? act : undefined
 }
 
 const LATE_MS = 250
