@@ -1,6 +1,7 @@
 import type { Said } from '@omne-harness/guardian-contract'
 import { askedIn, blocksOf, exitOf, type Block } from '@omne-harness/session-reading'
 import { answersIn, fieldsOf } from './answers.ts'
+import { changedByOthers, NO_FILES, touched, type ChangedIn, type Files } from './made.ts'
 import type { LogEntry } from './ports.ts'
 
 /** The one source by which a person sends their own words. What an extension sends in their name has another. */
@@ -29,6 +30,7 @@ export type LogRead = Readonly<{
   pending: Pending | null
   calls: ReadonlyMap<string, Call>
   wrote: ReadonlySet<string>
+  files: Files
   lastTest: Readonly<{ command: string; exit: number }> | null
 }>
 export const UNREAD: LogRead = {
@@ -41,6 +43,7 @@ export const UNREAD: LogRead = {
   pending: null,
   calls: new Map(),
   wrote: new Set(),
+  files: NO_FILES,
   lastTest: null,
 }
 
@@ -69,12 +72,13 @@ export const paramsOf = (given: unknown) => {
   const args = fieldsOf(given)
   return 'params' in args ? fieldsOf(args['params']) : args
 }
-function pathsWritten({ tool, arguments: given }: Call): readonly string[] {
-  if (tool !== 'Files' || !WRITES.has(fieldsOf(given)['command'])) return []
+export function pathsIn(given: unknown): readonly string[] {
   const { path, edits } = paramsOf(given)
   const all = [path, ...(Array.isArray(edits) ? edits.map(each => fieldsOf(each)['path']) : [])]
   return all.filter(each => typeof each === 'string')
 }
+export const pathsWritten = ({ tool, arguments: given }: Call): readonly string[] =>
+  tool === 'Files' && WRITES.has(fieldsOf(given)['command']) ? pathsIn(given) : []
 
 type Draft = {
   said: Uttered[]
@@ -82,9 +86,9 @@ type Draft = {
   inputs: Set<string>
   calls: Map<string, Call>
   wrote: Set<string>
-} & { -readonly [K in 'agent' | 'pending' | 'lastTest' | 'sinceMs']: LogRead[K] }
+} & { -readonly [K in 'agent' | 'pending' | 'lastTest' | 'sinceMs' | 'files']: LogRead[K] }
 
-function routed(draft: Draft, payload: unknown): void {
+function routed(draft: Draft, payload: unknown, changedIn: ChangedIn): void {
   const { pending } = draft
   const { source, input } = fieldsOf(payload)
   const name = fieldsOf(source)['name']
@@ -93,6 +97,8 @@ function routed(draft: Draft, payload: unknown): void {
   if (draft.inputs.has(input)) return
   draft.inputs.add(input)
   const { id: entry, atMs, text } = pending
+  const changed = changedIn(name, text)
+  if (changed !== null) draft.files = changedByOthers(draft.files, changed)
   if (name === PERSON)
     draft.said.push({ entry, atMs, text: text || WORDLESS, ...answering(text, draft.agent) })
   else if (AGENTS.has(name) && text !== '') draft.drafted.push(text)
@@ -113,6 +119,8 @@ function answered(draft: Draft, { id: entry, atMs, payload }: LogEntry): void {
   if (call.tool === 'Ask' && outcome === undefined)
     for (const said of answersIn(call.arguments, first)) draft.said.push({ entry, atMs, ...said })
   for (const path of pathsWritten(call)) draft.wrote.add(path)
+  if (call.tool === 'Files' && outcome === undefined)
+    draft.files = touched(draft.files, fieldsOf(call.arguments)['command'], pathsIn(call.arguments))
   const { script } = paramsOf(call.arguments)
   const exit = call.tool === 'Shell' ? exitOf([first, ...more].join('\n')) : null
   if (typeof script === 'string' && TESTS.test(script) && exit !== null)
@@ -120,7 +128,11 @@ function answered(draft: Draft, { id: entry, atMs, payload }: LogEntry): void {
 }
 
 /** The log read on from where it was read to. */
-export function readOn(known: LogRead, entries: readonly LogEntry[]): LogRead {
+export function readOn(
+  known: LogRead,
+  entries: readonly LogEntry[],
+  changedIn: ChangedIn,
+): LogRead {
   const draft: Draft = {
     ...known,
     said: [...known.said],
@@ -132,7 +144,7 @@ export function readOn(known: LogRead, entries: readonly LogEntry[]): LogRead {
   for (const entry of entries) {
     const { kind, id, atMs, payload } = entry
     const blocks = blocksOf({ payload })
-    if (kind === 'intake.routed') routed(draft, payload)
+    if (kind === 'intake.routed') routed(draft, payload, changedIn)
     // Only an entry right before `intake.routed` is the message of that input.
     draft.pending =
       kind === 'message.user' || kind === 'message.system_reminder'

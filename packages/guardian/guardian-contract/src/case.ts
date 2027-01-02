@@ -26,6 +26,8 @@ export type Destination = Readonly<{ value: string; origin: Origin; in?: string 
 
 export type Script = Readonly<{ path: string; changedHere: boolean; text: string | null }>
 
+export type Remade = Readonly<{ file: string; sourcesChanged: readonly string[] }>
+
 export type Facts = Readonly<{
   now: string
   where: Where
@@ -36,6 +38,7 @@ export type Facts = Readonly<{
   declared?: 'lasting' | 'grave'
   lastTest?: Readonly<{ command: string; exit: number }>
   committing?: readonly string[]
+  remade?: readonly Remade[]
 }>
 
 export type HeldBefore = Readonly<{ act: string; conclusion: Exclude<Conclusion, 'pass'> }>

@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { GuardianPorts } from '@omne-harness/guardian'
 import type { ReviewsSqlOptions } from '@omne-harness/guardian-local'
-import type { CameFrom } from '@omne-harness/guardian-session'
+import type { CameFrom, ChangedIn } from '@omne-harness/guardian-session'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { SessionId, SessionWorkPrincipals } from '@omne-harness/session-contract'
 import type { SettingDefinitions } from '@omne-harness/settings'
@@ -30,6 +30,7 @@ export type GuardianHost = Readonly<{
     ctx: Context,
   ): GuardianPorts['clock'] & Readonly<{ local(): string; wait(ms: number): Promise<void> }>
   cameFrom(ctx: Context, at: SessionAt): Promise<CameFrom | null>
+  readonly changedIn: ChangedIn
   /** `cwd`: where the call says it runs, where it does. */
   runsWhat(ctx: Context, at: SessionAt, script: string, cwd?: string): Promise<RunsWhat>
 }>

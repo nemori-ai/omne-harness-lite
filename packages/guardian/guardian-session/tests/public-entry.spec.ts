@@ -7,5 +7,7 @@ it('the public entry exports the reading of the logs, the words and the origins'
     'createOrigins',
     'createSaid',
     'createSessionLogs',
+    'pathsWritten',
+    'remadeIn',
   ])
 })

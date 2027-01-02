@@ -79,7 +79,9 @@ export function world() {
       return (logs.get(session) ?? []).find(each => each.id === id) ?? null
     },
   }
-  const read = createSessionLogs(reads)
+  const read = createSessionLogs(reads, (source, told) =>
+    source === 'session.others' ? told.split('\n') : null,
+  )
   const words = createSaid(reads, read)
   const originsOf = createOrigins(reads)
   return {
