@@ -19,7 +19,7 @@ import { Front } from './daemon-front.ts'
 import { layerWith, type Layer } from './daemon-external.ts'
 import { externalRequest, isExternalRequest } from './external-live.ts'
 import { Liveness } from './daemon-liveness.ts'
-import { askChild, UNIT_TOPIC } from './parent-channel.ts'
+import { askChild, tellChild, UNIT_TOPIC } from './parent-channel.ts'
 import { loadTree } from './plugin-tree.ts'
 import { tracedFallOf } from './process-fall.ts'
 import type { SlotStatus } from './route-table.ts'
@@ -87,8 +87,7 @@ function beatWorkers(
         child.process.kill('SIGKILL')
         continue
       }
-      if (child.process.connected)
-        child.process.send({ control: 'ping', ...tell(slot.slot as number) })
+      tellChild(child.process, { control: 'ping', ...tell(slot.slot as number) })
     }
   }, WORKER_HEARTBEAT.everyMs)
   heartbeat.unref?.()
@@ -377,7 +376,7 @@ async function upOf(
 
 function tellWorker(worker: Child | undefined): StartUp {
   if (worker === undefined) return { failed: 'a worker' }
-  if (worker.process.connected) worker.process.send?.({ control: 'storage-ready' })
+  tellChild(worker.process, { control: 'storage-ready' })
   return 'up'
 }
 
@@ -655,7 +654,7 @@ async function wound(
     if (drains.length > 0)
       options.stderr('serve: stop requested again: the calls in flight are not waited for')
     for (const { process: to } of drains.flatMap(name => children.of(name) ?? []))
-      if (to.connected) to.send({ control: STOP_NOW_WORD })
+      tellChild(to, { control: STOP_NOW_WORD })
   }
   if (stopNow.aborted) tell()
   else stopNow.addEventListener('abort', tell, { once: true })

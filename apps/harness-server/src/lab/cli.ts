@@ -269,16 +269,17 @@ async function serveChild(values: ServeValues, dir: string): Promise<number> {
   const since = hostTime().source.now() - setting.at
   const clock = createLabClock({ wall: setting.wall + since * setting.speed, speed: setting.speed })
   const counted: ReadingsSource = { read: null }
+  const [inputs, extraPlugins] = await Promise.all([
+    serveInputs({ ...values, 'state-root': dir }),
+    pluginsOf(counted, values.role),
+  ])
+  // Not before `serveUntilStopped` listens as well: what the daemon said so far goes to who listens first, a stop too.
   const answering = answerParent(LAB_TOPIC, (asking, tell) => {
     const line = String((asking as { line?: unknown } | null)?.line ?? '')
     tell(line === 'readings' ? storageLine(counted) : { kind: 'lab-time', ...answer(clock, line) })
     return Promise.resolve()
   })
   try {
-    const [inputs, extraPlugins] = await Promise.all([
-      serveInputs({ ...values, 'state-root': dir }),
-      pluginsOf(counted, values.role),
-    ])
     return await serveUntilStopped(inputs, false, {
       time: { source: clock.source, protocol: PROTOCOL },
       instance: 'lab',

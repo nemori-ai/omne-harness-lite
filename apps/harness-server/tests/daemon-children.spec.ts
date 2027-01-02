@@ -249,6 +249,20 @@ describe('one child of the daemon', () => {
     expect(killed).toEqual(['SIGTERM', 'SIGKILL'])
   })
 
+  it('asks one that just died to stop without an error: its end is not known yet, and the channel stands open', async () => {
+    const { child, ready } = startChild({ role: 'storage' }, heard('serves').setting)
+    await ready
+    const errors: string[] = []
+    child.process.on('error', error => errors.push(error.message))
+    child.process.kill('SIGKILL')
+    // Nothing is read while this thread waits, so the exit comes only after the stop was said.
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300)
+    expect([child.process.connected, child.process.signalCode]).toEqual([true, null])
+    expect(await stopChild(child, 2000)).toEqual({ overall: 'incomplete' })
+    await new Promise(resolve => setImmediate(resolve))
+    expect(errors).toEqual([])
+  })
+
   it('cannot start a child without an entry script', () => {
     process.argv.length = 1
     expect(() => startChild(worker, heard('serves').setting)).toThrow(

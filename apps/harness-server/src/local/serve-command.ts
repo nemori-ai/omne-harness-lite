@@ -18,6 +18,7 @@ import { prepareSocketDirectory, releaseSocketDirectory } from '../control-path.
 import { writeStartOutcome, type OutcomeOf } from './start-outcome.ts'
 import { localServeInputs } from './serve-local.ts'
 import { shippedPrograms } from './shipped.ts'
+import { sayToParent } from '../parent-channel.ts'
 import { runSetup } from './setup.ts'
 import { watchProcessFalls } from '../process-fall.ts'
 import { ownSlots } from '../slot-budget.ts'
@@ -266,7 +267,7 @@ export async function serveUntilStopped(
     if (Reflect.get(said, 'control') !== 'ping') return
     slotStandings.heard(Reflect.get(said, 'slots'), Reflect.get(said, 'placement'))
     const budget = ownSlots.beat(Reflect.get(said, 'budget'))
-    process.send?.({ control: 'pong', ...unitActivity.beat(), ...slotStandings.beat(), ...budget })
+    sayToParent({ control: 'pong', ...unitActivity.beat(), ...slotStandings.beat(), ...budget })
   }
   if (process.connected) process.on('message', onMessage)
   if (stopOnStdinClose) {
