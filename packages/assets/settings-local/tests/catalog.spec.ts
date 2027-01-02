@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import canonicalize from 'canonicalize'
 import type { SettingsPageKey, SettingsPageRequest, SettingsTarget } from '@omne-harness/settings'
+import { digest } from '../src/encoding.ts'
 import { openCatalogWorld } from './catalog-world.ts'
 import { definition, sibling } from './world.ts'
 const opened: Awaited<ReturnType<typeof openCatalogWorld>>[] = []
@@ -263,6 +264,41 @@ it('a target that goes between two pages moves no other off its page, and the ex
   })
   expect(pages.flat()).toHaveLength(31)
   expect(extents.size).toBe(2)
+}, 60_000)
+it('a page ends at fewer targets where what was set of them takes too much, and the next one goes on from there', async () => {
+  const w = await open()
+  const [item] = definition.items
+  const worded = {
+    ...definition,
+    version: '2',
+    items: [{ ...item!, valueSchema: { type: 'string' }, default: { kind: 'value', value: '' } }],
+  } as typeof definition
+  const names = Array.from({ length: 7 }, (_, at) => `wordy-${String(at)}`)
+  for (const name of names) {
+    const target = sibling(w.change.target, name)
+    const made = await w.owner.mutate({
+      kind: 'provision',
+      operationId: `make-${name}`,
+      expectedRevision: null,
+      record: { ...w.record, target, definition: worded },
+    })
+    expect(made, JSON.stringify(made)).toMatchObject({ kind: 'committed' })
+    const set = await w.write(w.principal, {
+      ...w.change,
+      target,
+      requestId: `set-${name}`,
+      operationId: `set-${name}`,
+      definitionRef: { ...w.change.definitionRef, version: '2', digest: digest(worded) },
+      action: { kind: 'set', value: 'w'.repeat(120_000) },
+    })
+    expect(set, JSON.stringify(set)).toMatchObject({ kind: 'committed' })
+  }
+  const { pages } = await pagesOf(w, 100)
+  const read = pages
+    .flat()
+    .map(target => (JSON.parse(target) as { definitionId: string }).definitionId)
+  expect(read.toSorted()).toEqual([...names, w.change.target.definitionId].toSorted())
+  expect(pages.length).toBeGreaterThan(1)
 }, 60_000)
 it('a page may begin with the independent target at its key, or after it', async () => {
   const w = await open()
