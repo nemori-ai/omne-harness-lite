@@ -2,6 +2,7 @@ import type { Access, TenantId, WorkspaceId } from '@omne-harness/legal-identity
 import type {
   Answer,
   ClaimedInstance,
+  Enclosing,
   InstanceId,
   Located,
   NotPermitted,
@@ -65,6 +66,9 @@ export interface WorkspaceInstances<P> {
 
   /** The instance registered at this address, compared as text. Nothing physical is looked at. `claim` makes it one when it is none, and answers the same one when asked again; without `register` it makes no workspace for it. When several workspaces could take it, `prefer` does if it is one of them. */
   locate(access: Access<P>, address: string): Promise<Located>
+
+  /** The innermost of the instances this address is at or below, by the text of the two. Like `locate` it looks at nothing physical and writes nothing. */
+  enclosing(access: Access<P>, address: string): Promise<Enclosing>
 
   claim(
     access: Access<P>,

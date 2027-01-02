@@ -1,6 +1,8 @@
+import { isAbsolute } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { PrincipalVerifier } from '@omne-harness/identity'
 import { writeJsonText } from '@omne-harness/json-text'
+import { workspaceCodec, type Access } from '@omne-harness/legal-identity'
 import type {
   SessionDirectory,
   SessionFailure,
@@ -28,16 +30,21 @@ import {
 } from '@omne-harness/session-tools'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
+import type { WorkspaceInstances } from '@omne-harness/workspace-contract'
+import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import { LOCAL_HISTORY_KINDS } from '../../local/operator-defaults.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { placeOfDirectory } from '../workspace/place-of.ts'
 import { domainCallerOf } from './domain-caller.ts'
 
 type Parent = CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>
+type Instances = Pick<WorkspaceInstances<unknown>, 'enclosing'>
 export type SessionsBindingPorts = Readonly<{
   verifier(): PrincipalVerifier | undefined
   directory(): SessionDirectory<unknown> | undefined
   history(): SessionHistory<unknown> | undefined
   search(): HistorySearch<unknown> | undefined
+  instances(): Instances | undefined
 }>
 
 /** `show` finds one session by walking the two lists; past this many pages it stops and says so. */
@@ -160,6 +167,23 @@ async function readAround(begin: Begin, at: string, bytes: number): ReturnType<B
   return { ok: { ...page.ok, segment, entries: [first, ...page.ok.entries] } }
 }
 
+const NO_WORKSPACE = 'no workspace of yours holds such a directory'
+
+/** The id the index keeps for a workspace given by its id or by a directory of it. */
+async function workspaceNamed(
+  instances: Instances | undefined,
+  access: Access<unknown>,
+  given: string | null,
+): Promise<Readonly<{ ok: string | null }> | Readonly<{ failure: SessionsFailure }>> {
+  if (given === null || !isAbsolute(given)) return { ok: given }
+  const place = await placeOfDirectory(instances, access, given)
+  if (place.kind === 'unavailable') return { failure: place }
+  const id = place.value === null ? null : workspaceCodec.encode(place.value.workspace)
+  return id?.ok === true
+    ? { ok: id.value }
+    : { failure: { kind: 'invalid', field: 'workspace', reason: NO_WORKSPACE } }
+}
+
 export function createBoundSessions(parent: Parent, ports: SessionsBindingPorts): BoundSessions {
   const { principal, tenant } = parent
   // Only a verified session work principal of this tenant reads; the access check then decides.
@@ -245,6 +269,8 @@ export function createBoundSessions(parent: Parent, ports: SessionsBindingPorts)
       const search = ports.search()
       if (search === undefined) return absent('the history search')
       if (!(await admitted())) return { failure: { kind: 'denied' } }
+      const workspace = await workspaceNamed(ports.instances(), access, input.workspace)
+      if ('failure' in workspace) return workspace
       const query: SearchQuery = {
         scope:
           input.sessions === null
@@ -259,7 +285,7 @@ export function createBoundSessions(parent: Parent, ports: SessionsBindingPorts)
         to: millisOf(input.to),
         kinds: input.kinds as SearchQuery['kinds'],
         parts: input.parts as SearchQuery['parts'],
-        workspace: input.workspace,
+        workspace: workspace.ok,
         modelReadable: 'only',
         content: input.content,
       }
@@ -304,6 +330,7 @@ export function bindReleaseSessions(
     directory: () => reader.get(sessionKey, false)?.directory,
     history: () => reader.get(sessionKey, false)?.history,
     search: () => ctx.get(sessionSearchKey, false) as HistorySearch<unknown> | undefined,
+    instances: () => ctx.get(workspaceInstancesKey, false),
   })
   return attachSessions(scope, sessions)
 }

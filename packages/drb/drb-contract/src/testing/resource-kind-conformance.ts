@@ -19,6 +19,8 @@ export type KindSubject = Readonly<{
   found: ResourceRef
   absent: ResourceRef
   stranger?: Asker
+  /** Another way to write `found`, for a kind that has `named`. */
+  written?: ResourceRef
   observable?: ResourceRef
   queryOnly?: ResourceRef
   partial: Readonly<Record<string, readonly string[]>>
@@ -30,7 +32,7 @@ export type KindCase = Readonly<{
 
 const STATES = ['ready', 'missing', 'unavailable', 'basis-unavailable']
 
-/** What every kind on `drb.resources` answers at revision 4, whatever it is a kind of. */
+/** What every kind on `drb.resources` answers at revision 6, whatever it is a kind of. */
 export const resourceKindCases: readonly KindCase[] = [
   {
     name: 'says what a member is, and gives one answer for a member that is not there and one the asker does not see',
@@ -43,6 +45,20 @@ export const resourceKindCases: readonly KindCase[] = [
       const none = await kind.resolve(absent, asker)
       assert.deepEqual(none, { state: 'not-found' })
       if (stranger !== undefined) assert.deepEqual(await kind.resolve(found, stranger), none)
+    },
+  },
+  {
+    name: 'keeps one reference for a member however it is written, and that one as it is; one the asker does not see is told as one that is not there',
+    async run(make) {
+      const { kind, asker, found, absent, stranger, written } = await make()
+      assert.equal(kind.named === undefined, written === undefined)
+      if (kind.named === undefined || written === undefined) return
+      const kept = { state: 'named', ref: found }
+      assert.deepEqual(await kind.named(written, asker), kept)
+      assert.deepEqual(await kind.named(found, asker), kept)
+      assert.deepEqual(await kind.named(absent, asker), { state: 'named', ref: absent })
+      if (stranger === undefined) return
+      assert.equal((await kind.named(written, stranger)).state, 'not-found')
     },
   },
   {

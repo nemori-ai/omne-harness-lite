@@ -2,7 +2,10 @@ import {
   attachedAs,
   changeById,
   decideAdjust,
+  DRB_KIND,
   insideAnother,
+  isSameDirectory,
+  namesIn,
   readsOnly,
   refusal,
   type Actor,
@@ -12,10 +15,12 @@ import {
   type Drb,
   type DrbId,
   type Entry,
+  type GivenBy,
   type MemberId,
   type NamedChange,
   type Outcome,
   type PlacedChange,
+  type SelectedMember,
 } from '@omne-harness/drb-contract'
 import { adjustRefused, done, refused } from '../outcome.ts'
 import {
@@ -31,7 +36,8 @@ import {
 import { newEntry, placesOf, takenOver, type Now } from './attached-now.ts'
 import type { DrbDependencies } from './context.ts'
 import { derivedFrom } from './derived.ts'
-import { unmarkable } from './placed.ts'
+import { directoriesIn } from './told.ts'
+import { named, unmarkable } from './placed.ts'
 
 const HAS_NONE = refusal(
   'not-attached',
@@ -67,15 +73,30 @@ function heldAs({ consumer, drb, entries }: Now, tenant: Asker['tenant']): Drb {
 }
 
 function broughtUnder({ entries, drb }: Now, change: NamedChange, held: Drb): DrbId | undefined {
-  const { remove = [], move = [], roles = [], readonly = [] } = change
-  const names = [...remove, ...[...move, ...roles, ...readonly].map(({ id }) => id)]
   const top = held.definition.members.flatMap(({ id, role }) => [id as string, role.name])
-  const lost = names.filter(name => !top.includes(name))
+  const own = entries.flatMap(({ member, brings }) =>
+    member.ref.kind === DRB_KIND ? [] : directoriesIn(brings),
+  )
+  const lost = namesIn(change).filter(
+    name => !top.includes(name) && !own.some(each => isSameDirectory(each, name)),
+  )
   const brought = placesOf(entries).find(
-    ({ within, role }) => within !== null && within !== drb?.id && lost.includes(role.name),
+    each =>
+      each.within !== null && each.within !== drb?.id && lost.some(name => isCalled(each, name)),
   )
   return brought?.within ?? undefined
 }
+
+const isCalled = (place: SelectedMember, name: string) =>
+  place.role.name === name || directoriesIn([place]).some(each => isSameDirectory(each, name))
+
+/** The directories the members of what is held give by themselves; one that holds a DRB is not called by what that one brings. */
+const givenBy = ({ entries }: Now, { definition }: Drb): readonly GivenBy[] =>
+  entries.flatMap(({ member, brings }, at) =>
+    member.ref.kind === DRB_KIND
+      ? []
+      : directoriesIn(brings).map(directory => ({ id: definition.members[at]!.id, directory })),
+  )
 
 const isEmpty = (change: PlacedChange) =>
   Object.values(change).every(each => Array.isArray(each) && each.length === 0)
@@ -102,13 +123,16 @@ export async function plannedAdjust(
   const held = heldAs(now, asker.tenant)
   const inner = broughtUnder(now, asked, held)
   if (inner !== undefined) return refused(insideAnother(inner).refusal)
-  const byId = changeById(held.definition.members, asked)
+  const byId = changeById(held.definition.members, asked, givenBy(now, held))
   const stays = now.entries.filter(
     (_entry, at) => byId.remove?.includes(held.definition.members[at]!.id) !== true,
   )
   const added: Entry[] = []
   const add: NonNullable<PlacedChange['add']>[number][] = []
-  for (const { at, ...member } of byId.add ?? []) {
+  for (const { at, ...written } of byId.add ?? []) {
+    const read = await named(now.live.asking, written)
+    if (read.kind !== 'done') return read
+    const member = read.value
     const standing = attachedAs(stays, member.ref)
     if (standing.kind === 'refused') return refused(standing.refusal)
     if (standing.kind === 'unchanged') continue

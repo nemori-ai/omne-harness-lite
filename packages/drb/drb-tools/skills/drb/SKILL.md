@@ -21,6 +21,6 @@ A session uses one DRB at a time. To use several things at once, put them into o
 
 ## Another workspace for a while
 
-To compare with another directory, or to change two together, attach it and give it no title: `create` with only `members`, `request` and `use`. If the session has a DRB, `adjust` without `drb`: `add`, and `remove` when you are done. Put `"readonly": true` in the scope of what you only read.
+To compare with another directory, or to change two together, attach it and give it no title: `create` with only `members`, `request` and `use`. If the session has a DRB, `adjust` without `drb`: `add`, and `remove` when you are done. A workspace is written by its directory: `{"kind": "workspace", "identity": "/work/library", "scope": {"readonly": true}}`. Put `"readonly": true` in the scope of what you only read.
 
 The first workspace is the main one: relative paths start there. Do not take away the last one: files are then out of reach until one is attached again.

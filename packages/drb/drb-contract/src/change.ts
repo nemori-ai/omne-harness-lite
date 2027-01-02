@@ -1,5 +1,9 @@
 import type { Member, MemberId, ResourceRef, Role, SleepPolicy } from './values.ts'
 
+/** A directory as it was told, with or without a separator at its end. */
+export const isSameDirectory = (told: string, name: string): boolean =>
+  name === told || name.replace(/(?<=.)[/\\]+$/u, '') === told
+
 export type Change = Readonly<{
   title?: string
   purpose?: string
@@ -20,12 +24,27 @@ export type NamedChange = Omit<Change, 'remove' | 'move' | 'roles' | 'readonly'>
     readonly?: readonly Readonly<{ id: string; readonly: boolean }>[]
   }>
 
-/** The change by the ids of these members. A name that is no id, and the role of none or of several, stays as it is: it is no member. */
-export function changeById(members: readonly Member[], change: NamedChange): Change {
+/** The names a change calls members by that are there already. */
+export const namesIn = ({ remove = [], move = [], roles = [], readonly = [] }: NamedChange) => [
+  ...remove,
+  ...[...move, ...roles, ...readonly].map(({ id }) => id),
+]
+
+/** A directory a member gives now. */
+export type GivenBy = Readonly<{ id: MemberId; directory: string }>
+
+/** The change by the ids of these members. A name is an id, the role of exactly one, or a directory exactly one gives; any other stays as it is: it is no member. */
+export function changeById(
+  members: readonly Member[],
+  change: NamedChange,
+  given: readonly GivenBy[] = [],
+): Change {
   const idOf = (name: string): MemberId => {
     if (members.some(({ id }) => id === name)) return name as MemberId
-    const [only, ...more] = members.filter(({ role }) => role.name === name)
-    return only === undefined || more.length > 0 ? (name as MemberId) : only.id
+    const roles = members.filter(({ role }) => role.name === name)
+    const there = given.filter(({ directory }) => isSameDirectory(directory, name))
+    const [only, ...more] = new Set((roles.length > 0 ? roles : there).map(({ id }) => id))
+    return only === undefined || more.length > 0 ? (name as MemberId) : only
   }
   const { remove, move, roles, readonly, ...rest } = change
   return {

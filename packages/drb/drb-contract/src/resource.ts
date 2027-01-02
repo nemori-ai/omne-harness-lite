@@ -8,6 +8,12 @@ export type Resolved =
   | Readonly<{ state: 'not-found' }>
   | Readonly<{ state: 'basis-unavailable'; reason: string }>
 
+/** What a reference comes to once its kind read the way it is written: `ref` is what is kept. `next`: what to give in place of one that names nothing. */
+export type Named =
+  | Readonly<{ state: 'named'; ref: ResourceRef }>
+  | Readonly<{ state: 'not-found'; next?: string }>
+  | Readonly<{ state: 'basis-unavailable'; reason: string }>
+
 /** `unfinished`: one sentence on what is not done in it yet, whatever becomes of the member. In `Resolved`, `bars`: what it gives may keep other directories from being written, which has to be known while it does not answer. */
 export type Availability = (
   | Readonly<{ state: 'ready' }>
@@ -75,6 +81,8 @@ export interface ResourceKind {
   readonly title: string
   readonly reference: string
   readonly directory?: true
+  /** For a kind whose members are known to people and agents by something else than what is kept, such as a path: read once when a member is put in, never after. Left out, a reference is kept as it is written. It changes nothing and says of one the asker may not see what it says of one that is not there. */
+  named?(ref: ResourceRef, asker: Asker): Promise<Named>
   resolve(ref: ResourceRef, asker: Asker): Promise<Resolved>
   availability(ref: ResourceRef, asker: Asker): Promise<Availability>
   operations(

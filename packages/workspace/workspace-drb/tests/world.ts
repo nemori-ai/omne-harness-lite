@@ -10,6 +10,7 @@ import {
   createWorkspaceKind,
   type ConventionBrought,
   type FileReach,
+  type PlaceInInstance,
 } from '@omne-harness/workspace-drb'
 
 export const ASKER: Asker = { tenant: 'tenant-1' as TenantId, principal: 'p1' }
@@ -47,7 +48,15 @@ export function workspaceWorld(options: Readonly<{ now?: () => string }> = {}) {
   const standing = new Map<string, string>()
   const broughtTo: unknown[] = []
   let gives: ConventionBrought | null | Error = null
+  const looked: string[] = []
+  const places = new Map<string, PlaceInInstance>()
+  let away: string | null = null
   const kind = createWorkspaceKind({
+    async locate(_asker, path) {
+      looked.push(path)
+      if (away !== null) return { kind: 'unavailable', diagnostic: away }
+      return { kind: 'read', value: places.get(path) ?? null }
+    },
     async verify(_asker, at) {
       asked.push(at)
       if (verification instanceof Error) throw verification
@@ -72,6 +81,11 @@ export function workspaceWorld(options: Readonly<{ now?: () => string }> = {}) {
   })
   return {
     kind,
+    looked,
+    places,
+    goesAway(diagnostic: string) {
+      away = diagnostic
+    },
     asked,
     reached,
     instances,

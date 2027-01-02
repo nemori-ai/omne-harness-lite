@@ -64,6 +64,7 @@ class LocalInstances extends WorkspaceInstancesService {
   readonly dissociate: WorkspaceInstances<unknown>['dissociate']
   readonly verify: WorkspaceInstances<unknown>['verify']
   readonly locate: WorkspaceInstances<unknown>['locate']
+  readonly enclosing: WorkspaceInstances<unknown>['enclosing']
   readonly claim: WorkspaceInstances<unknown>['claim']
   constructor(ctx: Context, face: WorkspaceInstances<unknown>) {
     super(ctx)
@@ -71,6 +72,7 @@ class LocalInstances extends WorkspaceInstancesService {
     this.dissociate = face.dissociate
     this.verify = face.verify
     this.locate = face.locate
+    this.enclosing = face.enclosing
     this.claim = face.claim
   }
 }

@@ -83,6 +83,11 @@ export async function placesUnder(
   return told.map(each => each.selected).filter(isPlace)
 }
 
+export const directoriesIn = (places: readonly SelectedMember[]): readonly string[] =>
+  places
+    .flatMap(({ gave }) => (gave.state === 'given' ? gave.roots : []))
+    .map(({ directory }) => directory)
+
 /** What a resource that gives directories gives now, whatever it is in. */
 export async function gaveByItself(asking: Asking, ref: ResourceRef, role: Role): Promise<Given> {
   const member = { id: 'm1' as MemberId, ref, role, directory: true } as const

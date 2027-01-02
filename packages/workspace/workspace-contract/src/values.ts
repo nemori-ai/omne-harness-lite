@@ -125,6 +125,11 @@ export type Located =
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
+/** `address`: the one the instance is registered at. */
+export type Enclosing =
+  | (Extract<Located, { kind: 'located' }> & Readonly<{ address: string }>)
+  | Exclude<Located, { kind: 'located' }>
+
 export type OperationView =
   | Readonly<{ kind: 'recorded'; operation: OperationKind; value: Json }>
   | Readonly<{ kind: 'not-recorded' }>

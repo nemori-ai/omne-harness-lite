@@ -1,4 +1,4 @@
-import { basename, relative, sep } from 'node:path'
+import { basename, isAbsolute, join, relative, sep } from 'node:path'
 import {
   settledOnWake,
   bindDirectoryPath,
@@ -8,6 +8,7 @@ import {
   type Contribution,
   type DirectoryRoot,
   type Json,
+  type Named,
   type OperationSpec,
   type Resolved,
   type ResourceKind,
@@ -47,8 +48,17 @@ export type PlaceAnswer =
   | Read<Readonly<{ directory: string; files: FileReach }>>
   | Readonly<{ kind: 'linked'; leads: string | null }>
 
+/** Where a directory is: in which instance, and the way there from its root, null for the root itself. */
+export type PlaceInInstance = Readonly<{
+  workspace: string
+  instance: InstanceId
+  directory: string | null
+}>
+
 /** What the workspace kind asks of the workspace domain. Each is asked in the asker's name, now. */
 export type WorkspaceMemberPorts = Readonly<{
+  /** The innermost registered instance a directory that stands is in, by where the path really leads. Null: there is no such directory, or none of the asker's instances holds it; which of the two is not told. */
+  locate(asker: Asker, path: string): Promise<Read<PlaceInInstance | null>>
   verify(
     asker: Asker,
     at: Readonly<{ workspace: string; instance: InstanceId }>,
@@ -85,13 +95,38 @@ type Look =
 
 const NOT_FOUND = 'no such workspace instance, or you may not see it'
 const WRITTEN =
-  'a workspace instance, or one directory under it: identity is the workspace id, scope names the instance and may name a directory relative to its root; readonly: true makes it one to read and not to write, keeps: true one that only keeps versions (nothing in it is created or changed any other way), never both: {"kind":"workspace","identity":"wsp_…","scope":{"instance":"wsi_…","directory":"drafts"}}'
+  'the directory of a workspace, or one under it, as its absolute path: {"kind":"workspace","identity":"/work/site/drafts","scope":{"readonly":true}}. Leave scope out to write there too; readonly: true makes it one to read and not to write, keeps: true one that only keeps versions (nothing in it is created or changed any other way), never both. show gives it back by its ids, which are taken as well: {"kind":"workspace","identity":"wsp_…","scope":{"instance":"wsi_…","directory":"drafts"}}'
+const NO_PLACE =
+  'give the absolute path of a directory that is there, in a workspace of yours. Only the person adds a directory as a workspace: ask them to choose it for this session'
 
 function useOf(keeps: Json | undefined, readonly: Json | undefined): MemberUse | null {
   if (keeps === undefined && readonly === undefined) return 'edits'
   if (keeps === true && readonly === undefined) return 'keeps'
   return readonly === true && keeps === undefined ? 'reads' : null
 }
+
+/** A path written for the ids: what it is in is looked up, and the rest of the scope stays as it is. Ids are taken as they are. */
+async function namedBy(
+  ports: WorkspaceMemberPorts,
+  ref: ResourceRef,
+  asker: Asker,
+): Promise<Named> {
+  if (!isAbsolute(ref.identity)) return { state: 'named', ref }
+  const none: Named = { state: 'not-found', next: NO_PLACE }
+  const { scope = {} } = ref
+  if (typeof scope !== 'object' || scope === null || Array.isArray(scope)) return none
+  const { instance, directory, ...rest } = scope as Readonly<Record<string, Json>>
+  if (instance !== undefined || !isInside(directory)) return none
+  const place = await ports.locate(asker, join(ref.identity, directory ?? '.'))
+  if (place.kind === 'unavailable') return { state: 'basis-unavailable', reason: place.diagnostic }
+  if (place.value === null) return none
+  const { workspace, instance: found, directory: below } = place.value
+  const at = below === null ? { instance: found } : { instance: found, directory: below }
+  return { state: 'named', ref: { kind: ref.kind, identity: workspace, scope: { ...at, ...rest } } }
+}
+
+const isInside = (directory: Json | undefined): directory is string | undefined =>
+  directory === undefined || (typeof directory === 'string' && bindDirectoryPath('.', directory).ok)
 
 /** The scope is `{ instance, directory?, keeps? | readonly? }`: anything else names no member. */
 export function workspaceMemberTarget(ref: ResourceRef): WorkspaceMemberTarget | null {
@@ -236,6 +271,7 @@ export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
     title: '工作区的目录',
     directory: true,
     reference: WRITTEN,
+    named: (ref, asker) => namedBy(ports, ref, asker),
     resolve: async (ref, asker) => resolved(await lookAt(ports, ref, asker)),
     async availability(ref, asker) {
       const look = await lookAt(ports, ref, asker)

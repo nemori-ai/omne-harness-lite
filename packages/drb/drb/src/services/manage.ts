@@ -16,6 +16,8 @@ import {
   admit,
   aggregate,
   changeById,
+  DRB_KIND,
+  namesIn,
   canonicalIntent,
   intentKey,
   refusal,
@@ -44,6 +46,7 @@ import { placed, unmarkable } from './placed.ts'
 import { pruneAround } from './reach.ts'
 import { recordsOf } from './records.ts'
 import { settlingOf } from './subscriptions.ts'
+import { directoriesIn, placesUnder } from './told.ts'
 
 const RECENT = 20
 const HANDOFFS = 5
@@ -222,7 +225,17 @@ async function adjust(
   const live = await liveOf(deps, asker, [id, ...drbsIn(asked.add ?? [])])
   if (live.kind !== 'done') return live
   const { members = [], kept = [] } = live.value.tenant.get(id)?.definition ?? {}
-  const change = changeById([...members, ...kept], asked)
+  const known = [...members, ...kept]
+  const isKnown = (name: string) => known.some(each => each.id === name || each.role.name === name)
+  // What the members give is asked only for a name that calls none of them otherwise.
+  const places = namesIn(asked).every(isKnown)
+    ? []
+    : await placesUnder(live.value.asking, live.value.tenant, id)
+  const own = places.filter(({ from, ref }) => from.length === 1 && ref.kind !== DRB_KIND)
+  const given = own.flatMap(each =>
+    directoriesIn([each]).map(directory => ({ id: each.from[0]!, directory })),
+  )
+  const change = changeById(known, asked, given)
   const add = await placed(live.value.asking, change.add ?? [])
   if (add.kind !== 'done') return add
   for (const { id: marked, readonly } of change.readonly ?? []) {

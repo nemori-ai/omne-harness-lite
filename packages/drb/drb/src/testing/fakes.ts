@@ -29,7 +29,7 @@ import { fakeConsumers } from './fake-consumers.ts'
 const DONE: PortAnswer = { kind: 'done' }
 const read = <T>(value: T) => ({ kind: 'read', value }) as const
 
-/** A kind of directories for tests: `identity` is the directory, `scope.path` narrows it. `search` reads and `write` writes inside it; `send` has an effect outside. Directories named in `hidden` are not there for anyone. / */
+/** A kind of directories for tests: `identity` is the directory, `scope.path` narrows it; `~/drafts` is another way to write `/drafts`. `search` reads and `write` writes inside it; `send` has an effect outside. Directories named in `hidden` are not there for anyone. / */
 export function directoryKind(hidden: ReadonlySet<string> = new Set()): ResourceKind {
   const rootOf = (ref: ResourceRef) => {
     const path = (ref.scope as { path?: string } | undefined)?.path
@@ -58,6 +58,12 @@ export function directoryKind(hidden: ReadonlySet<string> = new Set()): Resource
     directory: true,
     reference:
       'a directory by its path: {"kind":"workspace","identity":"/drafts","scope":{"path":"sub"}}',
+    named: async ref =>
+      ref.identity.startsWith('~/')
+        ? hidden.has(ref.identity.slice(1))
+          ? { state: 'not-found', next: 'give one that is there' }
+          : { state: 'named', ref: { ...ref, identity: ref.identity.slice(1) } }
+        : { state: 'named', ref },
     resolve: async ref =>
       hidden.has(ref.identity)
         ? { state: 'not-found' }
