@@ -11,7 +11,8 @@ import {
   SUPPORT_PARTICIPANT,
 } from './permission-protocol.ts'
 
-export const permissionSupportSchema = z.array(permissionInterpretationSchema).max(128)
+/** As many as the declarations of one scope may have items: what bounds them is the registration of those. */
+export const permissionSupportSchema = z.array(permissionInterpretationSchema).max(1024)
 
 export default {
   ...SUPPORT_PARTICIPANT,

@@ -37,7 +37,7 @@ import type { SessionPermissionSettingsResolver } from './session-permission-set
 import { governanceStorageCombinations } from './storage-combinations.ts'
 import { createGovernanceAdoptionProjection } from './adoption-current.ts'
 import { governanceCatalogProjection } from './catalog-current.ts'
-import type { GovernedCapture } from './governed-capture.ts'
+import type { GovernedCapture, GovernedScope } from './governed-capture.ts'
 import { createSessionPermissionBasisSource } from './session-permission-basis-source.ts'
 
 export type TenantGovernanceOptions = Omit<
@@ -55,7 +55,11 @@ export type TenantGovernanceOptions = Omit<
     holder?: () => ReturnType<TenantUnitGate['holder']>
     settings?: SessionPermissionSettingsResolver
     capture: GovernedCapture
+    governed?: GovernedScope
   }>
+const governedOf = ({ governed, capture }: TenantGovernanceOptions): GovernedScope =>
+  governed ?? (() => ({ assets: capture(), independent: {} }))
+
 type Combinations = ReturnType<typeof governanceStorageCombinations>
 const unavailable = (phase: 'binding' | 'registration' | 'startup', reason: string) => ({
   kind: 'unavailable' as const,
@@ -154,7 +158,7 @@ async function openReader(
     scope: options.scope,
     epoch: seen.epoch,
     admission,
-    current: governanceCatalogProjection(options.capture),
+    current: governanceCatalogProjection(governedOf(options)),
     projection: {
       read: async commands => {
         if (handler === undefined) return { kind: 'unavailable' }
@@ -290,7 +294,7 @@ async function open(
       },
       current: {
         adoption: createGovernanceAdoptionProjection(options.domain.transactionDomain),
-        catalog: governanceCatalogProjection(options.capture),
+        catalog: governanceCatalogProjection(governedOf(options)),
       },
     })
     if (runtime.kind !== 'created')

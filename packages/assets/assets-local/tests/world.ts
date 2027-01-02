@@ -29,6 +29,7 @@ import {
 import { createSqliteStorage } from '@omne-harness/sqlite-provider'
 import {
   assetsSettingsProjectionCommand,
+  type CaptureScope,
   assetsSqlMaterials,
   createAssetsLocal,
   tenantListing,
@@ -254,7 +255,7 @@ export async function openWorld(
   }
   async function capture(
     overrides: Partial<SettingsProjectionBinding['request']> = {},
-    scope: { excluded: readonly string[] } = { excluded: [] },
+    scope: CaptureScope = { excluded: [] },
   ) {
     const binding: SettingsProjectionBinding = {
       domain,

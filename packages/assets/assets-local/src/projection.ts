@@ -2,18 +2,20 @@ import {
   projectSettingsSources,
   SettingsOwnerProjectionSchema,
   SettingsTargetProjectionSchema,
+  SETTINGS_PAGE_BYTES,
   settingsAssetsProjectionFact,
   type SettingsProjectionBinding,
   type SettingsTargetProjection,
 } from '@omne-harness/settings-local'
+import type { SettingsPage, SettingsPageKey } from '@omne-harness/settings'
 import type { ParticipantPort } from '@omne-harness/sql-contract/worker'
-import { canonical, digest, equal, json, scopeRef, withinBudget } from './encoding.ts'
+import { canonical, digest, equal, json, scopeRef, VIEW_BUDGET, withinBudget } from './encoding.ts'
 import {
   assetsPublicationFact,
   AssetsPublicationProjectionSchema,
   type AssetsPublicationProjection,
 } from './publication.ts'
-import { readDomain, readHolding, selectedVersion } from './records.ts'
+import { boundHolding, readDomain, readHolding, selectedVersion } from './records.ts'
 
 function selectedTarget(
   port: ParticipantPort,
@@ -63,20 +65,93 @@ function heldOutside(port: ParticipantPort, domain: string, excluded: readonly s
     )
     .rows.map(row => String(row[0]))
 }
+type Scope = Readonly<{ excluded: readonly string[]; within?: readonly string[] }>
+type Target = SettingsTargetProjection['target']
+
 function captureTargets(
   port: ParticipantPort,
   binding: SettingsProjectionBinding,
   scope: string,
-  excluded: readonly string[],
-) {
+  { excluded, within }: Scope,
+): readonly Target[] {
   const targets = binding.request.targets
   if (targets.length > 0 || binding.request.mode !== 'management')
     return targets.filter(target => target.kind === 'asset')
-  return heldOutside(port, canonical(binding.domain), excluded).map(holdingRef => ({
-    kind: 'asset' as const,
-    holdingRef,
-    scopeRef: scope,
-  }))
+  const held =
+    within === undefined
+      ? heldOutside(port, canonical(binding.domain), excluded)
+      : within.filter(ref => readHolding(port, binding.domain, ref)?.state === 'held')
+  return held.map(holdingRef => ({ kind: 'asset' as const, holdingRef, scopeRef: scope }))
+}
+
+const SCAN_AT_ONCE = 64
+/** Holdings looked at for one page; one that finds too few with settings among them ends early. */
+const SCAN_MAX = 512
+
+function heldAfter(
+  port: ParticipantPort,
+  domain: SettingsProjectionBinding['domain'],
+  categories: readonly string[] | undefined,
+  excluded: readonly string[],
+  after: string,
+) {
+  const rangeOf = (category: string) => {
+    const prefix = `[${canonical(category)},`
+    return [prefix, `${prefix.slice(0, -1)}-`]
+  }
+  const only =
+    categories === undefined
+      ? ''
+      : ` AND (${categories.map(() => '(capability_key > ? AND capability_key < ?)').join(' OR ')})`
+  const outside = excluded
+    .map(() => ' AND NOT (capability_key > ? AND capability_key < ?)')
+    .join('')
+  return port
+    .execute(
+      `SELECT record FROM al_holdings WHERE scope_key = ? AND state = 'held' AND capability_key > ?${only}${outside} ORDER BY capability_key LIMIT ?`,
+      [
+        canonical(domain),
+        after,
+        ...(categories ?? []).flatMap(rangeOf),
+        ...excluded.flatMap(rangeOf),
+        SCAN_AT_ONCE,
+      ],
+    )
+    .rows.map(row => boundHolding(row[0], domain))
+}
+
+type Page = NonNullable<SettingsProjectionBinding['request']['page']>
+
+/** The targets of one page in the order of category and name. It ends early where what they declare would take too much. */
+function pagedTargets(
+  port: ParticipantPort,
+  binding: SettingsProjectionBinding,
+  page: Page,
+  scope: string,
+  excluded: readonly string[],
+) {
+  const extent = String(readDomain(port)?.revision ?? 0)
+  const targets: Target[] = []
+  if (page.kind !== 'asset') return { targets, page: undefined }
+  let last = page.after
+  let bytes = 0
+  const upTo = (next: SettingsPageKey | null) => ({ targets, page: { next, extent } })
+  for (let scanned = 0; scanned < SCAN_MAX; scanned += SCAN_AT_ONCE) {
+    const after = last === null ? '' : canonical(last)
+    const rows = heldAfter(port, binding.domain, page.categories, excluded, after)
+    for (const holding of rows) {
+      if (targets.length === page.limit) return upTo(last)
+      const declaration = selectedVersion(port, holding)?.version.declaration
+      if (declaration?.kind !== 'none') {
+        bytes += Buffer.byteLength(canonical(declaration ?? null))
+        if (targets.length > 0 && bytes > SETTINGS_PAGE_BYTES) return upTo(last)
+        targets.push({ kind: 'asset', holdingRef: holding.holdingRef, scopeRef: scope })
+      }
+      last = [holding.category, holding.name]
+    }
+    if (rows.length < SCAN_AT_ONCE) return upTo(null)
+  }
+  return upTo(last)
 }
 function currentViews(
   port: ParticipantPort,
@@ -108,7 +183,7 @@ function currentViews(
 export function capture(
   port: ParticipantPort,
   binding: SettingsProjectionBinding,
-  excluded: readonly string[],
+  within: Scope,
   publication = false,
 ) {
   const fail = (reason: 'forbidden' | 'limit_exceeded' | 'invalid_input') => ({
@@ -124,13 +199,18 @@ export function capture(
   const scope = scopeRef(binding.domain)
   if (scope === null || (current && !equal(current.domain, binding.domain)))
     return fail('forbidden')
-  const selected = captureTargets(port, binding, scope, excluded)
+  const { request } = binding
+  const { targets: selected, page } =
+    request.page === undefined
+      ? { targets: captureTargets(port, binding, scope, within), page: undefined }
+      : pagedTargets(port, binding, request.page, scope, within.excluded)
   if (selected.length > 128) return fail('limit_exceeded')
-  if (publication) return capturePublications(port, binding, selected)
+  if (publication) return capturePublications(port, binding, selected, page)
   const currentTargets = currentViews(port, binding, selected)
   if (!currentTargets) return fail('forbidden')
-  const projection = { binding, views: currentTargets.map(current => current.view) }
-  if (!withinBudget(projection)) return fail('limit_exceeded')
+  const views = currentTargets.map(current => current.view)
+  const projection = { binding, views, ...(page === undefined ? {} : { page }) }
+  if (!withinBudget(projection, VIEW_BUDGET)) return fail('limit_exceeded')
   const fact = json(SettingsOwnerProjectionSchema.parse(projection))
   port.provideFact(settingsAssetsProjectionFact, fact)
   return { kind: 'participated' as const, response: fact }
@@ -139,7 +219,8 @@ export function capture(
 function capturePublications(
   port: ParticipantPort,
   binding: SettingsProjectionBinding,
-  targets: readonly SettingsTargetProjection['target'][],
+  targets: readonly Target[],
+  page: SettingsPage | undefined,
 ) {
   const fail = (reason: 'forbidden' | 'limit_exceeded') => ({
     kind: 'conflict' as const,
@@ -168,9 +249,11 @@ function capturePublications(
       },
     })
   }
-  const publications = AssetsPublicationProjectionSchema.parse({ binding, views })
-  const projection = SettingsOwnerProjectionSchema.parse({ binding, views: settings })
-  if (!withinBudget(publications) || !withinBudget(projection)) return fail('limit_exceeded')
+  const paged = page === undefined ? {} : { page }
+  const publications = AssetsPublicationProjectionSchema.parse({ binding, views, ...paged })
+  const projection = SettingsOwnerProjectionSchema.parse({ binding, views: settings, ...paged })
+  if (!withinBudget(publications, VIEW_BUDGET) || !withinBudget(projection, VIEW_BUDGET))
+    return fail('limit_exceeded')
   const publicationFact = json(publications)
   port.provideFact(settingsAssetsProjectionFact, json(projection))
   port.provideFact(assetsPublicationFact, publicationFact)

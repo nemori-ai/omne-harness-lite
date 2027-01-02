@@ -86,10 +86,28 @@ function heldCapabilities(
   return held
 }
 
+/** What the answer of one page takes at most; what is derived of a holding is several times what it declares. */
+const PAGE_BYTES = 1024 * 1024
+
+function pageOf(
+  held: readonly GovernedCategoryCapability[],
+  { page }: z.infer<typeof AssetsPublicationProjectionSchema>,
+) {
+  if (page === undefined) return { held, next: null }
+  let bytes = 0
+  const over = held.findIndex((capability, at) => {
+    bytes += Buffer.byteLength(JSON.stringify(capability))
+    return at > 0 && bytes > PAGE_BYTES
+  })
+  if (over < 0) return { held, next: page.next }
+  const { category, name } = held[over - 1]!.publication.reference
+  return { held: held.slice(0, over), next: [category, name] }
+}
+
 export default {
   participant: GOVERNED_PARTICIPANT,
   protocol: governedProtocol(generation ?? 'unbound'),
-  execute(_facts, port) {
+  execute(facts, port) {
     if (manifest === null)
       return { kind: 'unsupported', basis: { reason: 'tool-release-unavailable' } }
     const publications = AssetsPublicationProjectionSchema.safeParse(
@@ -109,6 +127,9 @@ export default {
       ...manifestPublications,
       ...held.map(({ publication, declaration }) => ({ publication, declaration })),
     ] as never)
-    return { kind: 'participated', response: held as never }
+    return {
+      kind: 'participated',
+      response: facts['answer'] === 'held' ? (pageOf(held, publications.data) as never) : null,
+    }
   },
 } satisfies ParticipantModule

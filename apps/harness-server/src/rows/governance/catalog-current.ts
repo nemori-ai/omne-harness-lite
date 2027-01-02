@@ -14,7 +14,7 @@ import {
 import type { FactCommandV2, SqlMaterialCatalog } from '@omne-harness/sql-contract'
 import { governanceCurrentParticipant } from './adoption-current.ts'
 import { governedPublicationCommands } from './governed-capabilities.ts'
-import type { GovernedCapture } from './governed-capture.ts'
+import type { GovernedScope } from './governed-capture.ts'
 
 export const CATALOG_CURRENT_PARTICIPANT = {
   participant: 'harness.governance-catalog-current',
@@ -41,13 +41,14 @@ export function catalogCapture(binding: GovernanceCatalogBinding) {
   })
 }
 export function governanceCatalogProjection(
-  governed: GovernedCapture,
+  governed: GovernedScope,
 ): (binding: GovernanceCatalogBinding) => readonly FactCommandV2[] {
   return binding => {
     const capture = catalogCapture(binding)
+    const { assets, independent } = governed()
     return [
-      ...governedPublicationCommands(assetsPublicationCommand(capture, governed())),
-      standaloneSettingsPublicationCommand(capture),
+      ...governedPublicationCommands(assetsPublicationCommand(capture, assets)),
+      standaloneSettingsPublicationCommand(capture, independent),
       {
         participant: CATALOG_CURRENT_PARTICIPANT.participant,
         facts: { request: z.json().parse({ binding, capture }) },

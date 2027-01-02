@@ -46,12 +46,22 @@ export type SettingsUnsettledView = Omit<SettingsTargetView, 'state'> &
     state?: undefined
     unsettled: Readonly<{ reason: SettingsUnsettledReason; stored: SettingsState }>
   }>
+export type SettingsPageKey = readonly [string, string, ...string[]]
+export type SettingsPageRequest = Readonly<{
+  kind: SettingsTarget['kind']
+  categories?: readonly string[]
+  after: SettingsPageKey | null
+  limit: number
+}>
 export type SettingsViewRequest = Readonly<{
   deploymentRef: string
   mode: 'management' | 'runtime'
   targets: readonly SettingsTarget[]
   selectionRef: string | null
+  page?: SettingsPageRequest
 }>
+/** In the order of keys: category and name of an asset; provider and definition of an independent target, with the holding that brought it. `next` is null after the last, `extent` is another as soon as a target of the kind comes or goes. */
+export type SettingsPage = Readonly<{ next: SettingsPageKey | null; extent: string }>
 export type SettingsBasis = Readonly<{
   scopeKey: string
   revision: string
@@ -59,6 +69,7 @@ export type SettingsBasis = Readonly<{
   views: readonly (SettingsTargetView | SettingsUnsettledView)[]
   completeness: 'complete' | 'partial'
   unavailableProviders: readonly string[]
+  page?: SettingsPage
 }>
 export interface SettingsReadPort<Context> {
   read(context: Context, request: SettingsViewRequest): Promise<SettingsBasis | SettingsFailure>

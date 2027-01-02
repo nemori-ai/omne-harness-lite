@@ -12,6 +12,7 @@ import {
   locateReleasePackages,
   type ToolReleaseSnapshot,
 } from '../../../src/entry/tool-release-manifest.ts'
+import { ANSWER_HELD } from '../../../src/rows/governance/governed-capabilities.ts'
 import { toolAssetPublication } from '../../../src/rows/governance/tool-assets.ts'
 import { NO_HELD_ASSETS, heldFacts } from './permission-held-fixture.mjs'
 
@@ -34,9 +35,9 @@ beforeAll(async () => {
   moduleUrl = new URL(toolPermissionReleaseParticipant(release).moduleUrl)
 })
 
-async function probe(href: string): Promise<Probe> {
+async function probe(href: string, facts: Readonly<Record<string, unknown>> = {}): Promise<Probe> {
   const worker = new Worker(PROBE, {
-    workerData: { href, held: heldFacts, noHeldAssets: NO_HELD_ASSETS },
+    workerData: { href, facts, held: heldFacts, noHeldAssets: NO_HELD_ASSETS },
   })
   try {
     const [message] = (await once(worker, 'message')) as [Probe]
@@ -49,7 +50,7 @@ async function probe(href: string): Promise<Probe> {
 it('provides the same release facts, byte for byte, as the trusted release of the main thread', async () => {
   const { entries } = release.manifest
   const { outcome, provided } = await probe(moduleUrl.href)
-  expect(outcome).toEqual({ kind: 'participated', response: [] })
+  expect(outcome).toEqual({ kind: 'participated', response: null })
   expect(provided).toEqual([
     {
       key: PERMISSION_RELEASES,
@@ -67,6 +68,12 @@ it('provides the same release facts, byte for byte, as the trusted release of th
       ),
     },
   ])
+})
+
+it('answers what is held only when it is asked for: beside an adoption nobody reads it, and it would meet the limit of an answer', async () => {
+  const asked = await probe(moduleUrl.href, ANSWER_HELD.facts)
+  expect(asked.outcome).toEqual({ kind: 'participated', response: { held: [], next: null } })
+  expect(asked.provided).toEqual((await probe(moduleUrl.href)).provided)
 })
 
 it('answers unsupported and provides nothing when the pinned generation differs in one digit', async () => {

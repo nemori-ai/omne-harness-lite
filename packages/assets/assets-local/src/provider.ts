@@ -20,6 +20,7 @@ import {
   assetLookupSchema,
   assetResultSchema,
   captureExcludedSchema,
+  captureWithinSchema,
   heldCapabilityLookupSchema,
   heldResultSchema,
   changeHoldingSchema,
@@ -67,7 +68,11 @@ import type {
 } from './types.ts'
 const fail = (reason: Failure['reason']): Failure => ({ kind: 'rejected', reason })
 
-export type CaptureScope = Readonly<{ excluded: readonly string[] }>
+/** What a view that names no target takes: never the holdings of the categories of `excluded`; with `within`, only these holdings, those held no more left out. */
+export type CaptureScope = Readonly<{
+  excluded: readonly string[]
+  within?: readonly string[]
+}>
 
 function captureFacts(
   kind: 'capture' | 'capturePublication',
@@ -80,6 +85,9 @@ function captureFacts(
       kind,
       binding: json(SettingsProjectionBindingSchema.parse(binding)),
       excluded: json(captureExcludedSchema.parse([...new Set(scope.excluded)].sort())),
+      ...(scope.within === undefined
+        ? {}
+        : { within: json(captureWithinSchema.parse([...new Set(scope.within)].sort())) }),
     },
   }
 }

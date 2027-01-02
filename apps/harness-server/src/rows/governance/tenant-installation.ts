@@ -17,7 +17,9 @@ import type { PermissionDeclaration } from '../../entry/permission-declarations.
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import type { TenantUnitGate } from '../../unit-gate.ts'
 import { createCategoryCapabilities } from './category-capabilities.ts'
-import { governedCapture } from './governed-capture.ts'
+import { MAX_SCOPE_LEASES } from './category-registration.ts'
+import { governedCapture, governedTargets } from './governed-capture.ts'
+import { releaseToolTargets } from './tool-installation-assets.ts'
 import { independentTargetsOf } from './independent-settings.ts'
 import { governanceStorageCombinations } from './storage-combinations.ts'
 import { GOVERNANCE_PROJECTION_READ } from './storage-materials.ts'
@@ -252,7 +254,6 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
     domain: options.domain,
     storage: options.storage,
     read: options.materials.readHandlers.find(item => item.handler === GOVERNANCE_PROJECTION_READ),
-    capture,
     principal: options.installationPrincipal,
     organizationId: organization.value,
     organizationTargets: options.organizationTargets,
@@ -263,6 +264,12 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
   const { releaseSettings, ...assembly } = prepareTenantGovernanceWithSettings({
     ...options,
     capture,
+    governed: governedTargets(() =>
+      [
+        ...releaseToolTargets(options.release, options.scope.tenantRef),
+        ...capabilities.targets(),
+      ].slice(0, MAX_SCOPE_LEASES),
+    ),
     holder: async () => options.unit?.holder(options.scope.tenantRef),
     openMode: () => modeOf(),
     permissionRelease: () => options.release,

@@ -12,20 +12,17 @@ registerHooks({
 
 const { default: participant } = await import(workerData.href)
 const provided = []
-const outcome = participant.execute(
-  {},
-  {
-    provideFact(key, value) {
-      provided.push({ key, value: JSON.stringify(value) })
-    },
-    requireFact(fact) {
-      if (!workerData.held.some(held => held.key === fact.key))
-        throw new Error(`the release participant requires no fact ${fact.key}`)
-      return workerData.noHeldAssets
-    },
-    execute() {
-      throw new Error('the release participant runs no statement')
-    },
+const outcome = participant.execute(workerData.facts ?? {}, {
+  provideFact(key, value) {
+    provided.push({ key, value: JSON.stringify(value) })
   },
-)
+  requireFact(fact) {
+    if (!workerData.held.some(held => held.key === fact.key))
+      throw new Error(`the release participant requires no fact ${fact.key}`)
+    return workerData.noHeldAssets
+  },
+  execute() {
+    throw new Error('the release participant runs no statement')
+  },
+})
 parentPort.postMessage({ outcome, provided, resolved })

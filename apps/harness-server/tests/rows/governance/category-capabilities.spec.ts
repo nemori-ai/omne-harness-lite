@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GovernanceCollectionMember } from '@omne-harness/governance-local'
 import { inProcessPrincipalAuthority } from '@omne-harness/identity'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import { sameTarget, type SettingsTarget } from '@omne-harness/settings'
+import {
+  sameTarget,
+  type SettingsPageKey,
+  type SettingsPageRequest,
+  type SettingsTarget,
+} from '@omne-harness/settings'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
   categoryGateRelease,
@@ -12,10 +17,13 @@ import {
 } from '../../../src/entry/category-gates.ts'
 import type { PermissionDeclaration } from '../../../src/entry/permission-declarations.ts'
 import {
-  MAX_SCOPE_LEASES,
   createCategoryCapabilities,
   type CategoryCapabilitiesOptions,
 } from '../../../src/rows/governance/category-capabilities.ts'
+import {
+  MAX_DECLARED_BYTES,
+  MAX_SCOPE_LEASES,
+} from '../../../src/rows/governance/category-registration.ts'
 import type { GovernedCategoryCapability } from '../../../src/rows/governance/governed-capabilities.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
@@ -94,14 +102,34 @@ function held(
 type Contribution = GovernanceCollectionMember['contribution']
 type Lease = { contribution: Contribution; reference: unknown; state: 'active' | 'released' }
 
-// The targets the capture of one projection read names; none for a read of everything the tenant holds.
-function targetsOf(input: unknown): readonly SettingsTarget[] {
-  const found: SettingsTarget[][] = []
+type Requested = Readonly<{ targets: readonly SettingsTarget[]; page?: SettingsPageRequest }>
+
+// What the capture of one projection read asks for: targets by name, or one page of what the tenant holds.
+function requestOf(input: unknown): Requested {
+  const found: Requested[] = []
   JSON.stringify(input, (key, value) => {
-    if (key === 'targets' && Array.isArray(value)) found.push(value as SettingsTarget[])
+    if (key === 'request' && Array.isArray((value as Partial<Requested>).targets))
+      found.push(value as Requested)
     return value
   })
-  return found[0] ?? []
+  return found[0] ?? { targets: [] }
+}
+
+const keyOf = ({ publication: { reference } }: GovernedCategoryCapability): SettingsPageKey => [
+  reference.category,
+  reference.name,
+]
+function pageOf(
+  holdings: readonly GovernedCategoryCapability[],
+  { categories, after, limit }: SettingsPageRequest,
+) {
+  const text = (key: SettingsPageKey) => JSON.stringify(key)
+  const left = holdings
+    .filter(each => categories?.includes(keyOf(each)[0]) !== false)
+    .filter(each => after === null || text(keyOf(each)) > text(after))
+    .toSorted((a, b) => (text(keyOf(a)) < text(keyOf(b)) ? -1 : 1))
+  const taken = left.slice(0, limit)
+  return { held: taken, next: taken.length < left.length ? keyOf(taken.at(-1)!) : null }
 }
 
 function world(
@@ -134,6 +162,7 @@ function world(
   const sources = new Map<string, unknown>()
   let sourcesReadable = true
   let adoptionTurns = 0
+  let room = Number.POSITIVE_INFINITY
   let onRead = () => {}
   const asked: (readonly SettingsTarget[])[] = []
 
@@ -158,6 +187,12 @@ function world(
         return forced
       }
       if (forced === 'lost') return { kind: 'unknown' }
+      const leased = leases.filter(lease => lease.state === 'active').length
+      if (leased + command.declarations.length > room && !operations.has(command.operationId)) {
+        const limited = { kind: 'limited', resource: 'active-items' }
+        failures.set(command.operationId, limited)
+        return limited
+      }
       const known = operations.get(command.operationId)
       const made =
         known ??
@@ -196,12 +231,14 @@ function world(
       lease.state = 'released'
       return { kind: before === 'active' ? 'released' : 'already-released' }
     },
-    async readCatalog() {
-      const active = leases.filter(lease => lease.state === 'active')
+    async readCatalog(_access: unknown, asking: { cursor: string | null; limit: number }) {
+      const all = leases.filter(lease => lease.state === 'active')
+      const from = Number(asking.cursor ?? 0)
+      const active = all.slice(from, from + asking.limit)
       return {
         kind: 'page',
         completeness: 'complete',
-        nextCursor: null,
+        nextCursor: from + asking.limit < all.length ? String(from + asking.limit) : null,
         snapshot: {
           selectedDefinitions: selected.map(member => member.definition),
           adoptionRevision: 1,
@@ -242,23 +279,29 @@ function world(
     storage: {
       async read(input: unknown) {
         onRead()
-        const named = targetsOf(input)
+        const { targets: named, page } = requestOf(input)
         asked.push(named)
         running += 1
         if (running > 1) overlapped = true
         await new Promise(resolve => setImmediate(resolve))
         running -= 1
         const response =
-          holdings === 'unreadable' || named.length === 0
+          holdings === 'unreadable'
             ? holdings
-            : holdings.filter(each => named.some(target => sameTarget(target, each.target)))
+            : page === undefined
+              ? {
+                  held: holdings.filter(each =>
+                    named.some(target => sameTarget(target, each.target)),
+                  ),
+                  next: null,
+                }
+              : pageOf(holdings, page)
         return response === 'unreadable'
           ? { kind: 'unavailable', reason: 'closed' }
           : { kind: 'read', output: { kind: 'completed', response } }
       },
     } as never,
     read: { handler: 'fixture.read', protocol: '1' },
-    capture: () => ({ excluded: [] }),
     principal: principal(),
     organizationId: 'org-1',
     organizationTargets: {
@@ -319,6 +362,10 @@ function world(
     activeLeases: () => leases.filter(lease => lease.state === 'active').length,
     selectedCount: () => selected.length,
     overlapped: () => overlapped,
+    /** The scope has items for this many declarations. */
+    roomFor(declarations: number) {
+      room = declarations
+    },
     sourcesUnreadable() {
       sourcesReadable = false
     },
@@ -638,7 +685,7 @@ describe('one contribution for each registrar', () => {
   it('a refusal naming no declaration refuses every holding of the registrar: the same holdings ask that operation again, other holdings a new one', async () => {
     const w = world()
     w.hold([held('alpha'), held('beta')])
-    w.answers.contribute.push({ kind: 'limited', resource: 'contributions' })
+    w.answers.contribute.push({ kind: 'conflict', reason: 'operation' })
     expect(await w.opened()).toEqual({ kind: 'installed' })
     const asked = w.calls.filter(call => call.startsWith('contribute:'))
     expect(w.take()).toEqual([
@@ -855,7 +902,70 @@ describe('when an outcome is not known', () => {
   })
 })
 
+describe('what the scope has no items for', () => {
+  it('is found by halves: what fits is registered, only the rest is refused, and it is registered by itself once something else gave way', async () => {
+    const w = world()
+    w.roomFor(3)
+    const all = ['alpha', 'beta', 'delta', 'gamma'].map(name => held(name))
+    w.hold(all)
+    expect(await w.opened()).toEqual({ kind: 'installed' })
+    expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta', 'probe.delta'])
+    expect(w.capabilities.refused()).toEqual([
+      { category: 'probe', name: 'gamma', reason: 'item-budget' },
+    ])
+    expect(await w.stateOf('gamma')).toEqual({ kind: 'refused', reason: 'item-budget' })
+    const asked = w.calls.filter(call => call.startsWith('contribute:'))
+    w.take()
+    await w.changed()
+    expect(asked).toContain(w.calls.find(call => call.startsWith('contribute:')))
+    expect(w.take()).toEqual(['contribute'])
+    w.hold(all.slice(1))
+    await w.changed()
+    expect(w.declaredNames()).toEqual(['probe.beta', 'probe.delta', 'probe.gamma'])
+    expect(w.capabilities.refused()).toEqual([])
+  })
+})
+
 describe('bounds', () => {
+  it('what all of them declare stays within what one transaction takes: those beyond it are refused by name, the others stand', async () => {
+    const w = world()
+    const wide = (name: string): GovernedCategoryCapability => {
+      const made = held(name)
+      const [settings] = made.declaration.settings
+      const [item] = settings!.items
+      const items = Array.from({ length: 100 }, (_, at) => ({
+        ...item!,
+        id: `item-${String(at)}`,
+        presentation: { ...item!.presentation, description: 'w'.repeat(1000) },
+      }))
+      return { ...made, declaration: { ...made.declaration, settings: [{ ...settings!, items }] } }
+    }
+    const all = Array.from({ length: 12 }, (_, at) => wide(`n${String(at).padStart(3, '0')}`))
+    const fits = Math.floor(MAX_DECLARED_BYTES / JSON.stringify(all[0]!.declaration).length)
+    expect(fits).toBeLessThan(all.length)
+    w.hold(all)
+    expect(await w.opened()).toEqual({ kind: 'installed' })
+    expect(w.declaredNames()).toHaveLength(fits)
+    expect(w.calls.filter(call => call.startsWith('contribute:')).length).toBeGreaterThan(2)
+    expect(new Set(w.capabilities.refused().map(({ reason }) => reason))).toEqual(
+      new Set(['item-budget']),
+    )
+    w.hold(all.slice(2))
+    await w.changed()
+    expect(w.declaredNames()).toHaveLength(Math.min(fits, all.length - 2))
+  })
+
+  it('a lease given back is taken by one that was refused for want of it, with nobody doing more', async () => {
+    const w = world(scopeTools(MAX_SCOPE_LEASES - 1))
+    w.hold([held('alpha'), held('beta')])
+    await w.opened()
+    expect(w.declaredNames()).toEqual(['probe.alpha'])
+    w.hold([held('beta')])
+    await w.changed()
+    expect(w.declaredNames()).toEqual(['probe.beta'])
+    expect(w.capabilities.refused()).toEqual([])
+  })
+
   it('capabilities beyond the lease budget of the scope are refused by name, the others stand', async () => {
     const tools = Array.from({ length: MAX_SCOPE_LEASES - 1 }, (_, index) => ({
       contribution: {
@@ -1304,5 +1414,30 @@ describe('more held capabilities than the scope has leases', () => {
     expect(w.capabilities.refused()).toEqual([
       { category: 'probe', name: `n${String(MAX_SCOPE_LEASES)}`, reason: 'lease-budget' },
     ])
+  })
+
+  it.each([
+    [40, 1],
+    [64, 1],
+    [65, 2],
+    [300, 5],
+  ])(
+    '%i of them are read in %i pages, and what is governed is never more than the leases',
+    async (count, pages) => {
+      const w = world(scopeTools(34))
+      w.hold(Array.from({ length: count }, (_, at) => held(`n${String(at).padStart(3, '0')}`)))
+      expect(await w.opened()).toEqual({ kind: 'installed' })
+      expect(w.asked()).toHaveLength(pages)
+      const registered = Math.min(count, MAX_SCOPE_LEASES - 34)
+      expect(w.declaredNames()).toHaveLength(registered)
+      expect(w.capabilities.targets()).toHaveLength(registered)
+    },
+  )
+
+  it('only the gated categories are read', async () => {
+    const w = world([], [OTHER])
+    w.hold([held('alpha'), held('gamma', { registrar: OTHER })])
+    await w.opened()
+    expect(w.declaredNames()).toEqual(['other.gamma'])
   })
 })

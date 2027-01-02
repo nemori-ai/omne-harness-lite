@@ -100,17 +100,29 @@ export function toolInstallationGrants(
 
 type Adopting = Pick<Options, 'principal' | 'scope' | 'epoch' | 'service'>
 
-async function catalog(input: Adopting) {
-  const result = await input.service.readCatalog(access(input.principal, input.principal.tenant), {
-    scope: input.scope,
-    mode: 'management',
-    targets: [],
-    cursor: null,
-    limit: 100,
-  })
-  return result.kind === 'page' && result.completeness === 'complete' && result.nextCursor === null
-    ? result
-    : undefined
+const CATALOG_PAGES = 16
+
+async function catalog(input: Adopting): Promise<GovernanceCatalogPage | undefined> {
+  const items: GovernanceCatalogPage['items'][number][] = []
+  let cursor: string | null = null
+  let first: string | undefined
+  for (let pages = 0; pages < CATALOG_PAGES; pages += 1) {
+    const page: Awaited<ReturnType<GovernanceService['readCatalog']>> =
+      await input.service.readCatalog(access(input.principal, input.principal.tenant), {
+        scope: input.scope,
+        mode: 'management',
+        targets: [],
+        cursor,
+        limit: 100,
+      })
+    if (page.kind !== 'page' || page.completeness !== 'complete') return undefined
+    const snapshot = canonicalDigest(page.snapshot)
+    if (snapshot !== (first ??= snapshot)) return undefined
+    items.push(...page.items)
+    if (page.nextCursor === null) return { ...page, items }
+    cursor = page.nextCursor
+  }
+  return undefined
 }
 
 function matchesContributions(
