@@ -1230,6 +1230,48 @@ describe('Jobs: list, read, cancel, start', () => {
   })
 })
 
+describe('a Job that cannot be told now', () => {
+  const one = { tenant: tenantId, job: JOB }
+  const cancel = { ...one, actionId: 'c-1' }
+  const start = { tenant: tenantId, startId: 's-1', work }
+
+  it.each(['provider_failure', 'deadline_exceeded', 'dependency_blocked', 'stale_basis'])(
+    '%s is an unavailable basis in every read, cancel and recall: never a missing Job, a write not known or one not committed',
+    async code => {
+      const names = ['get', 'ofExecution', 'cancel', 'queryCancel']
+      const { ops } = world(Object.fromEntries(names.map(name => [`job.${name}`, failed(code)])))
+      const session = { tenant: tenantId, session: 's-9' }
+      expect([
+        wire('read-job', await ops['read-job'](call, one)),
+        wire('read-session-jobs', await ops['read-session-jobs'](call, session)),
+        wire('cancel-job', await ops['cancel-job'](call, cancel)),
+        wire('query-cancel-job', await ops['query-cancel-job'](call, cancel)),
+      ]).toEqual([1, 2, 3, 4].map(() => ({ outcome: 'basis-unavailable' })))
+    },
+  )
+
+  it('a start the authority could not judge is an unavailable basis, one it refused is denied; its recall says the same', async () => {
+    const answers = async (code: string) => {
+      const { ops } = world({ 'job.start': failed(code), 'job.queryStart': failed(code) })
+      return [
+        wire('start-job', await ops['start-job'](call, start)),
+        wire('query-start-job', await ops['query-start-job'](call, start)),
+      ]
+    }
+    const unavailable = { outcome: 'basis-unavailable' }
+    expect(await answers('authority_unavailable')).toEqual([unavailable, unavailable])
+    expect(await answers('not_found')).toEqual([{ outcome: 'denied' }, { outcome: 'denied' }])
+  })
+
+  it('a commit whose Job cannot be given is not said to be not committed', async () => {
+    const given = ok({ committed: true, detail: null })
+    const { ops } = world({ 'job.queryCancel': given, 'job.queryStart': given })
+    const unavailable = { outcome: 'basis-unavailable' }
+    expect(await ops['query-cancel-job'](call, cancel)).toEqual(unavailable)
+    expect(await ops['query-start-job'](call, start)).toEqual(unavailable)
+  })
+})
+
 describe('observe-jobs', () => {
   it('opens with a frame, sends one more each time the tenant changes, and ends when the schedule row goes', async () => {
     const w = world({})

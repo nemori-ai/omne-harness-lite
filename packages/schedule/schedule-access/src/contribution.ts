@@ -576,7 +576,11 @@ function featureHandlers({
   }
 }
 
-const JOB_REFUSALS = ['invalid', 'conflict', 'not-visible'] as const
+const JOB_REFUSALS = {
+  cancel: ['not-visible'],
+  start: ['invalid', 'conflict'],
+  startRecall: ['conflict'],
+} as const
 
 function jobHandlers({
   prepare,
@@ -595,24 +599,32 @@ function jobHandlers({
   const scheduleOf = (text: string | null) =>
     text === null ? null : (ScheduleIdSchema.safeParse(text).data ?? undefined)
   const jobIdOf = (text: string) => ScheduleJobIdSchema.safeParse(text).data
-  const written = async (call: () => Promise<ScheduleQueryResult<ScheduleJobWrite>>) => {
+  const written = async (
+    call: () => Promise<ScheduleQueryResult<ScheduleJobWrite>>,
+    declared: readonly string[],
+  ) => {
     let result: ScheduleQueryResult<ScheduleJobWrite>
     try {
       result = await call()
     } catch {
       return { outcome: 'unknown' } as const
     }
-    if (result.kind === 'error') return refused(result.error, JOB_REFUSALS)
+    if (result.kind === 'error') return refused(result.error, declared)
     const { outcome, detail } = result.value
     if (outcome === 'unknown' || detail === null) return { outcome: 'unknown' } as const
     return { committed: outcome === 'committed', detail }
   }
-  const recalled = (found: ScheduleQueryResult<ScheduleJobRecall> | undefined) => {
+  const recalled = (
+    found: ScheduleQueryResult<ScheduleJobRecall> | undefined,
+    declared: readonly string[],
+  ) => {
     if (found === undefined) return UNAVAILABLE
-    if (found.kind === 'error') return refused(found.error, JOB_REFUSALS)
-    return found.value.committed && found.value.detail !== null
-      ? ({ outcome: 'succeeded', body: jobDetailOf(found.value.detail) } as const)
-      : ({ outcome: 'not-committed', body: {} } as const)
+    if (found.kind === 'error') return refused(found.error, declared)
+    const { committed, detail } = found.value
+    if (!committed) return { outcome: 'not-committed', body: {} } as const
+    return detail === null
+      ? UNAVAILABLE
+      : ({ outcome: 'succeeded', body: jobDetailOf(detail) } as const)
   }
   return {
     async 'list-jobs'(call, body) {
@@ -660,8 +672,9 @@ function jobHandlers({
       const jobId = jobIdOf(body.job)
       if (jobId === undefined) return { outcome: 'not-visible', body: {} }
       const key = operationKey(ready.tenantText, 'cancel-job', `${body.actionId}:${jobId}`)
-      const answer = await written(() =>
-        ready.faces.jobs.cancel(ready.context, { jobId, operationKey: key }),
+      const answer = await written(
+        () => ready.faces.jobs.cancel(ready.context, { jobId, operationKey: key }),
+        JOB_REFUSALS.cancel,
       )
       if (!('detail' in answer)) return answer
       return {
@@ -677,6 +690,7 @@ function jobHandlers({
       const key = operationKey(ready.tenantText, 'cancel-job', `${body.actionId}:${jobId}`)
       return recalled(
         await read(() => ready.faces.jobs.queryCancel(ready.context, { jobId, operationKey: key })),
+        JOB_REFUSALS.cancel,
       )
     },
     async 'start-job'(call, body) {
@@ -685,8 +699,9 @@ function jobHandlers({
       const work = workOf(body.work, await defaultsOf(ready.tenantText))
       if (isUnread(work)) return unreadAnswer(work)
       const key = operationKey(ready.tenantText, 'start-job', body.startId)
-      const answer = await written(() =>
-        ready.faces.jobs.start(ready.context, { work, operationKey: key }),
+      const answer = await written(
+        () => ready.faces.jobs.start(ready.context, { work, operationKey: key }),
+        JOB_REFUSALS.start,
       )
       if (!('detail' in answer)) return answer
       return { outcome: 'succeeded', body: jobDetailOf(answer.detail) }
@@ -699,6 +714,7 @@ function jobHandlers({
       const key = operationKey(ready.tenantText, 'start-job', body.startId)
       return recalled(
         await read(() => ready.faces.jobs.queryStart(ready.context, { work, operationKey: key })),
+        JOB_REFUSALS.startRecall,
       )
     },
   }
