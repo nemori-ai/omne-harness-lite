@@ -550,6 +550,48 @@ describe('revisions', () => {
   })
 })
 
+describe('a read whose basis changed', () => {
+  const why = { ...error('stale_cursor'), message: 'This cursor is of an older list' }
+  const changed = { kind: 'error', error: why }
+  const said = { outcome: 'invalid', body: { code: 'stale_cursor', reason: why.message } }
+  const cursor = 'c-1'
+
+  it('is said as what it is, with the reason of the domain, wherever a refusal can carry it', async () => {
+    const { ops } = world({
+      list: changed,
+      executions: changed,
+      agenda: changed,
+      preview: changed,
+    })
+    const jobs = { tenant: tenantId, schedule: null, cursor, limit: 20 }
+    const agenda = {
+      tenant: tenantId,
+      from: '2026-11-01' as never,
+      to: '2026-12-01' as never,
+      timezone: 'UTC',
+      cursor,
+    }
+    const source = { kind: 'schedule' as const, schedule: ID }
+    expect(wire('list-schedules', await ops['list-schedules'](call, { ...list, cursor }))).toEqual(
+      said,
+    )
+    expect(wire('list-jobs', await ops['list-jobs'](call, jobs))).toEqual(said)
+    expect(wire('read-agenda', await ops['read-agenda'](call, agenda))).toEqual(said)
+    expect(
+      wire('preview', await ops.preview(call, { tenant: tenantId, source, count: 3 })),
+    ).toEqual(said)
+  })
+
+  it('stays an unavailable basis where the protocol declares no refusal that can say it', async () => {
+    const { ops } = world({ get: changed, revisions: changed, features: changed })
+    const unavailable = { outcome: 'basis-unavailable' }
+    const one = { tenant: tenantId, schedule: ID }
+    expect(await ops['read-schedule'](call, one)).toEqual(unavailable)
+    expect(await ops['read-revisions'](call, { ...one, cursor, limit: 50 })).toEqual(unavailable)
+    expect(await ops['list-features'](call, { tenant: tenantId })).toEqual(unavailable)
+  })
+})
+
 describe('recall', () => {
   const committed = {
     kind: 'ok',
