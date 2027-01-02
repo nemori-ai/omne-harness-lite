@@ -51,11 +51,12 @@ export const agentDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     'You review code. Read the file you are given and report the problems you find, the worst first.',
     'name is its directory too. summary is read by whoever hands it work.',
     'references lists the capabilities it uses, each {category, name, resident?, optional?}. A reference with resident: true is in every request a session made with it sends: a tool (of the release, or published here under category tool) and an mcp endpoint are declared as tools, and the name and description of a skill go into the system prompt. A session goes without a resident skill or mcp endpoint that is not there; a resident tool that is not there keeps it from starting, unless the reference says optional: true.',
-    'Other fields: attributes (a list of names: model, first_token_wait_limit, post_first_token_stall_limit), permissionBounds and letThrough.',
+    'attributes: a list of model, first_token_wait_limit, post_first_token_stall_limit.',
+    'letThrough: [{ capabilityId: tool.Files, enforcementKey: tool.read }] asks to do that unasked; only a person opens it. permissionBounds: the same with allowedSet: [deny, ask] is the most it may do.',
     'A reference of category loop-extension is a check that runs for this agent; without it the agent does not start.',
     'type: master, a person picks it for a new session, and it can be handed work too; non-master, or left out, it is only handed work.',
-    'defaultModel takes { name, reasoningEffort? }. inherit: { from: official, categories: [tool, skill], resident: true } takes in every official tool and skill there is, unlisted; from: tenant takes in what this tenant and its organization hold in force, with category mcp for their MCP endpoints. It follows what comes or goes; what cannot be used is left out.',
-    'notInCalls: [heading, ...] names first-level headings of the instructions whose parts a voice call leaves out: how the work is done, which the session it hands work to still follows. Without it, a call takes them whole.',
+    'defaultModel takes { name, reasoningEffort? }. inherit: { from: official, categories: [tool, skill], resident: true } takes in every official tool and skill there is, unlisted; from: tenant takes in what this tenant and its organization hold in force, with category mcp for their MCP endpoints. It follows what comes or goes, less what cannot be used.',
+    'notInCalls: [heading, ...] names first-level headings of the instructions whose parts a voice call leaves out: how the work is done, which the session it hands work to still follows.',
     'defaultLoop names the loop of a session that selects none; without it, the official one. allowedLoops: those a session may select; without it, any that fits. A loop fits when the definition gives what its nodes use: the tools, the definitions they hand work to, and a model of each kind they ask.',
     'Its last reply is what the one who handed it work with Agents receives. Published again, it is used from the next run.',
     'Unpublished, under .omne/agents/<name>/ in a workspace, it is only ever non-master: it can be handed work from the next turn of a session there; a person can start a session with it only once it is published.',
@@ -230,7 +231,6 @@ const bodyShape: Shape = {
     },
     permissionBounds: {
       optional: true,
-      says: 'the most this one may ever be allowed, whatever a session grants it',
       shape: list({
         kind: 'object',
         fields: {
@@ -242,7 +242,6 @@ const bodyShape: Shape = {
     },
     letThrough: {
       optional: true,
-      says: 'what it asks to do unasked, each a switch the person opens',
       shape: list({
         kind: 'object',
         fields: {

@@ -37,6 +37,17 @@ describe('the first look at a category is given whole', () => {
     expect(bytes(`${HEAD}\n${look}`)).toBeLessThanOrEqual(4096)
   })
 
+  it('shows how a gate is written where a definition names one', () => {
+    const look = firstLook(
+      'AgentDefinition',
+      agentDefinitionCategoryDisplay,
+      agentBodyContract().shape as Shape,
+    )
+    expect(look).toMatch(
+      /^letThrough: \[\{ capabilityId: tool\.Files, enforcementKey: tool\.read \}\].*permissionBounds: the same with allowedSet/mu,
+    )
+  })
+
   it('fits a loop definition in 5 KB less what the tool keeps free', () => {
     const shape = loopBodyContract().shape as Shape
     const look = firstLook('LoopDefinition', loopDefinitionCategoryDisplay, shape)
