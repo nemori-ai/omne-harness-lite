@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { Opened, Talks } from '@omne-harness/im'
+import type { NotBegun, Opened, Talks } from '@omne-harness/im'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   foldTitle,
@@ -66,7 +66,7 @@ const sourceOf = (request: string): Source =>
   request.startsWith('im/message/') ? 'message' : 'notice'
 const UNAVAILABLE = { kind: 'unavailable' } as const
 
-/** Opens the conversation that answers in the name of the person, as whoever assembles this makes one. `refused`: another try opens none either. */
+/** Opens the conversation that answers in the name of the person, as whoever assembles this makes one. But for `unknown`, another try opens none either. `isApart`: where it works is a copy of its own. */
 export type OpensTalk = (
   asked: Readonly<{
     tenant: TenantId
@@ -75,8 +75,10 @@ export type OpensTalk = (
     title: string
     shows: Opened['shows']
     what: 'reply' | 'job'
+    isApart: boolean
   }>,
-) => Promise<'open' | 'refused' | 'unknown'>
+) => Promise<'open' | NotBegun | 'unknown'>
+export type LetsLand = (at: At) => Promise<'let' | 'unknown'>
 
 type At = Readonly<{ tenant: TenantId; session: SessionId }>
 /** Whether a call of this session waits for the person to let it run; undefined: that cannot be told now. */
@@ -91,7 +93,7 @@ const titled = (title: string): string =>
 export function createTalks(
   work: Pick<WorkPort, 'standing' | 'send' | 'stop'>,
   opens: OpensTalk,
-  waitsForPerson: WaitsForPerson,
+  { waitsForPerson, letsLand }: Readonly<{ waitsForPerson: WaitsForPerson; letsLand: LetsLand }>,
 ): Talks {
   const at = (tenant: string, session: string) => {
     const legal = tenantCodec.parse(tenant)
@@ -108,13 +110,13 @@ export function createTalks(
   async function opened(
     tenant: string,
     { request, title, shows }: Pick<Opened, 'request' | 'shows'> & Readonly<{ title: string }>,
-    what: 'reply' | 'job',
+    as: Pick<Parameters<OpensTalk>[0], 'what' | 'isApart'>,
   ): ReturnType<OpensTalk> {
     const legal = tenantCodec.parse(tenant)
     if (!legal.ok) return 'refused'
     const asked = { tenant: legal.value, source: IM_SOURCES.message, request }
     const { session, create: operation } = sourceRequestIdentities(asked)
-    return opens({ tenant: legal.value, session, operation, title: titled(title), shows, what })
+    return opens({ tenant: legal.value, session, operation, title: titled(title), shows, ...as })
   }
 
   return {
@@ -168,8 +170,15 @@ export function createTalks(
         .session
     },
 
-    open: (tenant, asked) => opened(tenant, asked, 'reply'),
-    opensJob: (tenant, asked) => opened(tenant, asked, 'job'),
+    async open(tenant, asked) {
+      const answer = await opened(tenant, asked, { what: 'reply', isApart: false })
+      return answer === 'open' || answer === 'unknown' ? answer : 'refused'
+    },
+    opensJob: (tenant, { isApart, ...asked }) => opened(tenant, asked, { what: 'job', isApart }),
+    async letsLand(tenant, session) {
+      const where = at(tenant, session)
+      return where === null ? 'let' : letsLand(where)
+    },
 
     async rests(tenant, session) {
       const where = at(tenant, session)
@@ -177,7 +186,10 @@ export function createTalks(
       const now = await stand(where)
       if (now.kind === 'unavailable') return 'unknown'
       if (now.kind === 'none' || now.stands === 'archived') return 'gone'
-      return now.stands === 'running' || now.stands === 'waiting' ? 'going' : 'rests'
+      if (now.stands === 'running' || now.stands === 'waiting') return 'going'
+      const { run } = now.work
+      const isBroken = run.kind === 'terminal' && run.terminal.outcome === 'failed'
+      return now.stands === 'frozen' || isBroken ? 'failed' : 'rests'
     },
 
     async stands(tenant, session) {

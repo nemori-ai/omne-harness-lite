@@ -319,6 +319,9 @@ describe('who is answered in the name of the person', () => {
         model: 'openai/gpt-5',
       },
     })
+    const there = { ...BRIEF, shows: { ...BRIEF.shows!, madeThere: true } } as const
+    script.briefs = { kind: 'read', value: [there] }
+    expect(await run('read-briefs')).toMatchObject({ body: { briefs: [{ madeThere: true }] } })
     for (const goesTo of [null, new Error('no reading')]) {
       script.goesTo = goesTo
       expect(await run('read-briefs')).toMatchObject({ body: { model: null } })
@@ -350,6 +353,9 @@ describe('who is answered in the name of the person', () => {
         },
       ],
     ])
+    asked.length = 0
+    await run('write-brief', { ...WRITTEN, madeThere: true })
+    expect(asked.at(-1)).toMatchObject(['put', TENANT, { shows: { madeThere: true } }])
     asked.length = 0
     await run('write-brief', {
       ...WRITTEN,

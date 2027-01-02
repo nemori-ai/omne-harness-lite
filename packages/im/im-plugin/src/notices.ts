@@ -1,4 +1,5 @@
 import type { Notices, Owed } from '@omne-harness/im'
+import type { NotBegun } from '@omne-harness/im-contract'
 import {
   eventTypeNameSchema,
   sourceNameSchema,
@@ -15,6 +16,15 @@ type Words = Readonly<{
   body(owed: Owed): string
 }>
 const said = ({ who, text }: Owed): string => (who === '' ? text : `${who}：${text}`)
+
+/** What kept something from being made, and what the person can do about it. */
+const NOT_BEGUN: Readonly<Record<NotBegun, string>> = {
+  'no-copies':
+    '给它看的工作区另开不出一份副本：多半是里面嵌着别的仓库，或者还没有一次提交。理好了让同事再要一次；也可以在代答说明里打开「直接在这个工作区里做」。',
+  'no-room': '磁盘剩的地方不够另开一份副本。腾出来之后，让同事再要一次。',
+  'too-many': '没收尾的副本太多，开不出新的了。去「工作区」页把不要的丢掉，再让同事要一次。',
+  refused: '那段对话开不起来。看看代答说明里的工作区还打不打得开。',
+}
 
 const WORDS: Readonly<Record<Kind, Words>> = {
   'somebody-looks-for-you': {
@@ -37,6 +47,19 @@ const WORDS: Readonly<Record<Kind, Words>> = {
     title: ({ place }) => `有一句没转告给「${place}」`,
     body: ({ text }) =>
       `${text}\n\n那边已经换了一段对话在答，这一句它不知道。要让同事知道，请你去说一声。`,
+  },
+  'not-answered': {
+    label: '同事的话没答上',
+    description: '答话的那一轮中途出错停了，同事还没收到回音，内容写他说了什么。',
+    title: ({ place }) => `「${place}」的话没答上`,
+    body: ({ text }) =>
+      `${text}\n\n助理答到一半出错停了，同事还没收到回音。去「IM」页打开这段对话，看看错在哪、让它接着答，或者你自己回他。`,
+  },
+  'not-begun': {
+    label: '答应同事的活没开工',
+    description: '你点了「开工」，另起的那段对话却没开起来，内容写是哪份活、为什么。',
+    title: ({ place }) => `给「${place}」做的没开工`,
+    body: ({ text, why = 'refused' }) => `他要的是：${text}\n\n${NOT_BEGUN[why]}`,
   },
   unsure: {
     label: '不知道发没发出去',

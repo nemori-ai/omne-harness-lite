@@ -81,7 +81,7 @@ async function record(
   const may = async (paths: readonly RelativePath[]) =>
     by === null || isGivingBack
       ? ({ kind: 'allowed' } as const)
-      : deps.permits.mayWrite({ tenant, line: by, source: source.at, paths })
+      : deps.permits.mayWrite({ tenant, line: by, source: source.at, paths, isLet: false })
   await expectWritable(deps, undoing, { seen: sides.from, into: sides.into }, files, may)
   const recordedAtMs = before?.recordedAtMs ?? deps.now()
   const aside = await asideSince(deps.contents, source.root, paths, recordedAtMs)

@@ -7,7 +7,7 @@ export function MessageDetail({ value }: Readonly<{ value: string }>): JSX.Eleme
   const message = readMessageDetail(value)
   if (message === null)
     return <InlineNotice tone="caution">读不出要发的是什么，看「条目」。</InlineNotice>
-  const { to, outside, answers, text, files } = message
+  const { to, outside, answers, text, files, lands } = message
   const isMade = files !== undefined
   return (
     <FactList>
@@ -30,6 +30,7 @@ export function MessageDetail({ value }: Readonly<{ value: string }>): JSX.Eleme
       <FactRow term={isMade ? '放行之后' : '发出去之后'}>
         {isMade ? '由替你答话的助理转述给他，收不回来' : '收不回来'}
       </FactRow>
+      {lands === true ? <FactRow term="它改的文件">跟着合进给他们看的工作区</FactRow> : null}
     </FactList>
   )
 }

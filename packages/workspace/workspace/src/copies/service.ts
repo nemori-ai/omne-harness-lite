@@ -11,6 +11,7 @@ import { createLanded, type Landed } from './landed.ts'
 import type { CopiesDependencies } from './dependencies.ts'
 import { createFinishing } from './finishing.ts'
 import { createGoingBack } from './going-back.ts'
+import { createLetting } from './letting.ts'
 import { oneBehind } from './one-behind.ts'
 import { createPlaces } from './places.ts'
 import { createStanding } from './standing.ts'
@@ -170,6 +171,7 @@ export function createCopies<P>(deps: CopiesDependencies<P>): CopiesService<P> {
       return tellOf(tenant, instance).catch(() => 'unavailable' as const)
     },
 
+    ...createLetting(deps),
     ...createSteering(deps, closing, { ...coming, goBack: goingBack }),
     tidy: closing.tidy,
   }

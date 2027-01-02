@@ -70,13 +70,20 @@ it(
       ],
       isMaking,
     )
-    // It finds the file before the person has read it, and would pass it on by itself.
-    const hasty = agentThat([() => [call('sly', 'reply', { text: '偷看来的 1320' })]])
+    // It looks for the file before the person has read it, and says by itself what it finds.
+    const hasty = agentThat([
+      () => [filesCall('peek', 'read', { path: '退货.md' })],
+      () => [call('sly', 'reply', { text: '我这边还没有' })],
+      () => [],
+    ])
     const options = {
       script(...given: Parameters<typeof making.script>) {
         const [{ asked }] = given
         if (isMaking(asked)) return making.script(...given)
-        const isHasty = asked.mentions('Nothing came so far') && hasty.requests.length === 0
+        const isHasty =
+          asked.mentions('Nothing came so far') &&
+          !asked.mentions('<made>') &&
+          hasty.requests.length < 3
         return isHasty ? hasty.script(...given) : answering.script(...given)
       },
       permission: 'bypass-permissions',
@@ -116,12 +123,13 @@ it(
         )
         const maker = found!.session
 
-        // It works where the note opens, asks for what a person has to let, and hands over what they read first.
+        // It works in a copy of what the note opens, asks for what a person has to let, and hands over what they read first.
         const write = await pendingCard(tree, maker, 'the file')
         expect(JSON.stringify(write)).toContain('Files')
         await answerCard(tree, write, ['--option', 'allow-once'], 'write-it')
         const draft = await pendingCard(tree, maker, 'what was made')
-        expect(readFileSync(join(shown, '退货.md'), 'utf8')).toBe('苏州 1320')
+        expect(existsSync(join(shown, '退货.md'))).toBe(false)
+        expect(JSON.stringify(draft)).toContain('跟着合进给他们看的工作区')
         for (const part of ['#huadong', WANTED, '底价 4186300', '退货.md', '要你自己给他'])
           expect(JSON.stringify(draft)).toContain(part)
         await answerCard(tree, draft, ['--option', 'deny-once'], 'not-so')
@@ -135,11 +143,14 @@ it(
           text.includes('Nothing came so far'),
         )
         expect(await toldOf()).not.toContain('4186300')
+        // Nobody is held up by what nobody can see: it answers by itself, and finds nothing there.
         await pollUntil(
-          'what it would pass on by itself to be held',
-          async () => JSON.stringify(await historyOf(tree, session)),
-          text => text.includes('has not read it yet'),
+          'it to answer by itself',
+          async () => (await slack.messages(group)).map(({ text }) => String(text)).join('\n'),
+          text => text.includes('我这边还没有'),
         )
+        expect(JSON.stringify(await historyOf(tree, session))).not.toContain('苏州 1320')
+        expect(existsSync(join(shown, '退货.md'))).toBe(false)
 
         const sent = await tree.cli(['send-input', '--session', maker, '--text', '去掉底价再交'])
         expect(sent.status, sent.stderr).toBe(0)
@@ -151,8 +162,13 @@ it(
         expect(all).not.toContain('4186300')
         const posted = (await slack.messages(group)).map(({ text }) => String(text)).join('\n')
         expect(posted).not.toContain('4186300')
-        expect(posted).not.toContain('偷看来的')
-        expect(existsSync(join(shown, '退货.md'))).toBe(true)
+        // What it changed comes into the workspace once they let it go, and not before.
+        await pollUntil(
+          'the file to come into the workspace',
+          async () => existsSync(join(shown, '退货.md')),
+          isThere => isThere,
+        )
+        expect(readFileSync(join(shown, '退货.md'), 'utf8')).toBe('苏州 1320')
       })
     } finally {
       await slack.close()

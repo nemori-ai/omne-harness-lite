@@ -17,6 +17,8 @@ const KINDS = [
   'somebody-looks-for-you',
   'left-unanswered',
   'not-passed-on',
+  'not-answered',
+  'not-begun',
   'unsure',
   'not-hearing',
   'late',
@@ -43,16 +45,37 @@ it('says who, where and what; and of what nobody knows, that it is not sent agai
     '小李 在 IM 里找你',
     '「小李」停下了，还有话没回',
     '有一句没转告给「小李」',
+    '「小李」的话没答上',
+    '给「小李」做的没开工',
     '发给「小李」的一句，不知道发没发出去',
     '小李 连不上，收不到同事的消息了',
     '你不在线时，小李 找过你',
     '小李 在「华东运营」里找你',
   ])
-  expect(told[3]?.body).toContain('不会再发一遍')
+  expect(told[5]?.body).toContain('不会再发一遍')
   expect(told[0]).toMatchObject({
     eventId: 'somebody-looks-for-you/1',
     subject: 'slack/private/U1',
   })
+})
+
+it.each([
+  ['no-copies', '嵌着别的仓库'],
+  ['no-room', '磁盘'],
+  ['too-many', '「工作区」页'],
+  ['refused', '代答说明'],
+] as const)('says what kept it from being made, and what to do: %s', async (why, part) => {
+  const bodies: string[] = []
+  const notices = createNotices(
+    async (_sending, { body }) => {
+      bodies.push(body)
+      return { kind: 'taken' }
+    },
+    () => undefined,
+  )
+  await notices.tell('t', owed('not-begun', { text: '退货表', why }))
+  expect(bodies[0]).toContain('退货表')
+  expect(bodies[0]).toContain(part)
 })
 
 it.each([

@@ -30,6 +30,7 @@ const briefView = (brief: Brief): ImBriefView => {
     says,
     workspace: shows?.workspace ?? null,
     instance: shows?.instance ?? null,
+    ...(shows?.madeThere === true ? { madeThere: true } : {}),
     target: targetKey(account, whom),
     version: String(version),
     looks: looks.map(lookView(brief)),
@@ -89,7 +90,8 @@ export async function writesBrief(
       return may.kind === 'unavailable'
         ? UNAVAILABLE
         : { outcome: 'conflict', body: { reason: 'no-workspace' } }
-    shows = { workspace, instance, place: may.place }
+    const at = { workspace, instance, place: may.place }
+    shows = asked.madeThere === true ? { ...at, madeThere: true } : at
   }
   const whom: Target = kind === 'group' ? { group: id } : { person: id }
   const before = await im.briefs.list(tenant)

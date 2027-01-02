@@ -2099,7 +2099,7 @@
 > **EN**: One matter that a person's assistant talks over with colleagues on the company's IM platform: a topic, a private talk with one person, or, in a group without topics, the run of messages that quote one another or come from one person. Tenant, IM account, place and run name it. It has a state of its own (talking, taken over, stopped, over), and at most one session answers in it at a time.
 
 - **形态**：对象
-- **出处**：[一段往来](../../product/im/design.md#exchange)（rev 1）
+- **出处**：[一段往来](../../product/im/design.md#exchange)（rev 2）
 - **别混**：不是[会话](agent-runtime-loop.md#ul-session--会话--session)。往来在平台上，会话在系统里；换人接手、谈完再来，往来还是那一段
 
 ### UL-im-reply-brief · 代答说明 · Reply Brief
@@ -2109,7 +2109,7 @@
 > **EN**: What a person writes for the assistant about one group or one person on the IM platform: what may and may not be said when they come, which workspace it may read, and which few look-ups it may make for them. Without one, the assistant does not answer in the person's name.
 
 - **形态**：对象
-- **出处**：[代答说明](../../product/im/design.md#reply-brief)（rev 1）
+- **出处**：[代答说明](../../product/im/design.md#reply-brief)（rev 2）
 - **别混**：不是权限。「这个群可以自己回」是一条带目标的权限取值，不写在它里面；它写的「先问我」只是给 agent 看的话。也不是[通话委托](#ul-live-delegation--通话委托--live-delegation)
 
 ### UL-im-account · IM 账号 · IM Account
@@ -2119,7 +2119,7 @@
 > **EN**: An asset a tenant holds that says under which application identity the assistant sends and receives on one IM platform: which IM provider connects, the options it takes, and the names of the secrets a person fills in.
 
 - **形态**：对象
-- **出处**：[公司接什么](../../product/im/design.md#connect)（rev 1）
+- **出处**：[公司接什么](../../product/im/design.md#connect)（rev 2）
 - **别混**：不是[绑定的外部账号](subjects-and-ownership.md#ul-bound-outside-account--绑定的外部账号--bound-outside-account)。那一个说平台上的谁是本人，这一个是助理自己的身份
 
 ### UL-im-provider · IM 收发 · IM Provider
@@ -2129,7 +2129,7 @@
 > **EN**: An implementation, placed on `im.providers`, that turns the messages of one IM platform into the common shape and gives that platform what is to be sent, with a table of what it is able to do.
 
 - **形态**：对象
-- **出处**：[各家差得很大](../../product/im/design.md#capabilities)（rev 1）
+- **出处**：[各家差得很大](../../product/im/design.md#capabilities)（rev 2）
 - **别混**：不是通知的投递渠道。渠道单向往外送；它收也发，还答得出一条发没发出去
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

@@ -33,6 +33,7 @@ export type BuildAsked = Readonly<{
   line: LineOfWork
   name: string
   roots: readonly RootOfWork[]
+  held?: string
 }>
 class Conflict extends Error {}
 type Building = Readonly<{
@@ -136,6 +137,7 @@ function createOneBuilding(deps: CopyDeps, places: Places, laying: LayingOut) {
       directory: join(deps.copiesDirectory, copy, basename(place.root.root) || 'copy'),
       as: place.as,
       most: terms.most,
+      held: asked.held ?? null,
       atMs: now(),
     })
     try {

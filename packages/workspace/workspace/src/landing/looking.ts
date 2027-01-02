@@ -152,7 +152,12 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
       return sendBack(landing, people, asked(rework, into))
     }
     const { origin } = copy
-    const at = { tenant: landing.source.root.tenant, line: origin.line, source: landing.source.at }
+    const at = {
+      tenant: landing.source.root.tenant,
+      line: origin.line,
+      source: landing.source.at,
+      isLet: copy.more.isLet === true,
+    }
     await expectWritable(deps, landing, { seen: from, into }, files, paths =>
       deps.permits.mayWrite({ ...at, paths }),
     )

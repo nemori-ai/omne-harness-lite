@@ -18,7 +18,9 @@ const jobSchema = z.strictObject({
   wanted: z.string(),
   quoted: z.strictObject({ by: z.string(), text: z.string() }).nullable(),
   hasPlace: z.boolean(),
+  isMadeThere: z.boolean().optional(),
 })
+type Job = Readonly<z.infer<typeof jobSchema>>
 const askedSchema = z.strictObject({
   question: z.string(),
   options: z.array(z.string()),
@@ -42,14 +44,15 @@ const quoted = (text: string): string => JSON.stringify(text)
 
 type Waits = Readonly<{ to: string; answers: string | null }>
 type Option = Readonly<{ id: string; label: string; description: string }>
-const START_IT: Option = {
+const startIt = (isMadeThere: boolean): Option => ({
   id: START,
   label: '开工',
-  description:
-    '助理另起一段对话去做，做完先给你看，你放行了才交给他。这之前，看得到这个工作区的答话都先给你看，不自己回。',
-}
-const jobOptions = (hasPlace: boolean): readonly Option[] => [
-  ...(hasPlace ? [START_IT] : []),
+  description: isMadeThere
+    ? '助理另起一段对话，直接在这个工作区里做，做完先给你看，你放行了才交给他。这之前，看得到这个工作区的答话都先给你看，不自己回。'
+    : '助理另起一段对话，在这个工作区的一份副本里做，做完先给你看。你放行了才交给他，改的文件也才合进工作区。',
+})
+const jobOptions = ({ hasPlace, isMadeThere = false }: Job): readonly Option[] => [
+  ...(hasPlace ? [startIt(isMadeThere)] : []),
   { id: NO, label: '不做', description: '告诉他这份做不了。' },
 ]
 const WITHOUT_PLACE = '代答说明里没选工作区，助理没有地方做：要做，请你自己安排。'
@@ -68,7 +71,7 @@ function cardOf({ question, options, job }: Asked, { to, answers }: Waits) {
     options: [
       ...(job === undefined
         ? options.map((label, index) => ({ id: choice(index), label, description: label }))
-        : jobOptions(job.hasPlace)),
+        : jobOptions(job)),
       { id: MINE, label: '我自己跟他说', description: '助理不再答这一问。' },
     ],
   }
@@ -164,19 +167,20 @@ async function jobOf(
   { im, tenant, session }: Reached,
   wanted: string,
   { answers, by = '' }: Preview,
-): Promise<Outcome<z.infer<typeof jobSchema>, CallFailure>> {
-  const place = await im.hasPlace(tenant, session)
+): Promise<Outcome<Job, CallFailure>> {
+  const place = await im.placeOf(tenant, session)
   if (place.kind === 'refused') return fail(refusalOf(place.reason, session))
   return place.kind === 'done'
     ? succeed({
         wanted,
         quoted: answers === null ? null : { by, text: answers },
-        hasPlace: place.value,
+        hasPlace: place.value !== 'none',
+        ...(place.value === 'workspace' ? { isMadeThere: true } : {}),
       })
     : fail(AWAY_NOW)
 }
 async function starts(
-  { wanted, quoted }: z.infer<typeof jobSchema>,
+  { wanted, quoted }: Job,
   context: ToolSegmentContext,
 ): Promise<Outcome<null, CallFailure>> {
   const reached = await reach(context)

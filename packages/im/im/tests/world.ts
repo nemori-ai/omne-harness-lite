@@ -4,6 +4,7 @@ import type {
   HistoryAnswer,
   ImProvider,
   Look,
+  NotBegun,
   SendAnswer,
   ServiceAnswer,
 } from '@omne-harness/im-contract'
@@ -93,11 +94,17 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
   const rounds = new Map<string, 'thinks' | 'waits'>()
   const calledOff: string[] = []
   /** The conversations that make something, and what each is at; one that is not listed rests. */
-  const making = new Map<string, Readonly<{ title: string; shows: Brief['shows'] }>>()
-  const busy = new Map<string, 'going' | 'gone' | 'unknown'>()
+  const making = new Map<
+    string,
+    Readonly<{ title: string; shows: Brief['shows']; isApart: boolean }>
+  >()
+  const busy = new Map<string, 'going' | 'gone' | 'unknown' | 'failed'>()
+  /** Whose copies were let land, and how often nobody answers that. */
+  const landing: string[] = []
+  const deaf = { copies: 0 }
   /** What the platform has of the talk that is looked at. */
   const said: HistoryMessage[] = []
-  const opens: ('open' | 'refused' | 'unknown')[] = []
+  const opens: ('open' | NotBegun | 'unknown')[] = []
   const told = new Map<string, Owed>()
   /** What the services were asked, and what the next one answers. */
   const lookedUp: Readonly<{ tool: string; action: string; seen: string; args: unknown }>[] = []
@@ -262,7 +269,8 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
         named: (_tenant, request) => `room/${request}`,
         open: step(async (_tenant, { request, title, shows }) => {
           const answer = opens.shift() ?? 'open'
-          if (answer !== 'refused') rooms.set(`room/${request}`, { title, shows })
+          if (answer !== 'open' && answer !== 'unknown') return 'refused'
+          rooms.set(`room/${request}`, { title, shows })
           return answer
         }),
         callsOff: step(async (_tenant, { session, unread: requests }) => {
@@ -275,10 +283,18 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
           rounds.delete(session)
           return 'going'
         }),
-        opensJob: step(async (_tenant, { request, title, shows }) => {
+        opensJob: step(async (_tenant, { request, title, shows, isApart }) => {
           const answer = opens.shift() ?? 'open'
-          if (answer === 'open') making.set(`room/${request}`, { title, shows })
+          if (answer === 'open') making.set(`room/${request}`, { title, shows, isApart })
           return answer
+        }),
+        letsLand: step(async (_tenant, session) => {
+          if (deaf.copies > 0) {
+            deaf.copies -= 1
+            return 'unknown'
+          }
+          landing.push(session)
+          return 'let'
         }),
         rests: (_tenant, session) =>
           Promise.resolve(archived.has(session) ? 'gone' : (busy.get(session) ?? 'rests')),
@@ -365,6 +381,8 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
     calledOff,
     making,
     busy,
+    landing,
+    deaf,
     said,
     opens,
     inbox,

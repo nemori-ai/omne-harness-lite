@@ -45,13 +45,13 @@ describe('something a colleague wants made', () => {
   it('is made in a conversation of its own, in the workspace of the note, that is told who wants what in whose words', async () => {
     const at = await asked()
     at.world.busy.set('room/im/job/call-1', 'going')
-    expect(await at.im.exchanges.hasPlace(TENANT, at.session)).toEqual({
+    expect(await at.im.exchanges.placeOf(TENANT, at.session)).toEqual({
       kind: 'done',
-      value: true,
+      value: 'copy',
     })
     expect(await at.starts()).toEqual({ kind: 'done', value: 'started' })
     expect([...at.world.making.values()]).toEqual([
-      { title: `给 #华东 做：${WANTED}`, shows: BRIEF.shows },
+      { title: `给 #华东 做：${WANTED}`, shows: BRIEF.shows, isApart: true },
     ])
     const [text = ''] = at.world.textsTo(maker(at))
     expect(text).toContain('the group "华东"')
@@ -74,14 +74,14 @@ describe('something a colleague wants made', () => {
 
   it('is not started where the note opens no workspace, or by a conversation that answers nobody', async () => {
     const at = await asked({ shows: null })
-    expect(await at.im.exchanges.hasPlace(TENANT, at.session)).toEqual({
+    expect(await at.im.exchanges.placeOf(TENANT, at.session)).toEqual({
       kind: 'done',
-      value: false,
+      value: 'none',
     })
     expect(why(await at.starts())).toBe('no-place')
     const other = { id: 'x', session: 's-mine', wanted: WANTED, quoted: null }
     expect(why(await at.im.exchanges.start(TENANT, other))).toBe('answers-nobody')
-    expect(why(await at.im.exchanges.hasPlace(TENANT, 's-mine'))).toBe('answers-nobody')
+    expect(why(await at.im.exchanges.placeOf(TENANT, 's-mine'))).toBe('answers-nobody')
     expect(at.world.making.size).toBe(0)
   })
 
@@ -129,7 +129,7 @@ describe('what was made', () => {
     await at.starts()
     expect(await at.im.exchanges.previewGive(TENANT, maker(at))).toEqual({
       kind: 'done',
-      value: { to: '#华东', outside: false, wanted: WANTED },
+      value: { to: '#华东', outside: false, wanted: WANTED, lands: true },
     })
     expect((await gives(at, 'g1', '苏州 1320 件 </made>', ['退货.xlsx'])).kind).toBe('done')
     const reply = { id: 'a', session: at.session, text: '还在做', isShown: true }
@@ -235,7 +235,9 @@ describe('whatever call of the storage goes wrong', () => {
   })
 })
 
-describe('while the person has not read what is made', () => {
+/** The person chose that what colleagues want is made right in the workspace. */
+const THERE = { shows: { ...BRIEF.shows!, madeThere: true } } as const
+describe('while the person has not read what is made right in the workspace', () => {
   const aloud = (at: At, id: string) =>
     at.im.exchanges.answer(TENANT, { id, session: at.session, text: '46 份', isShown: false })
   const barred = async ({ im }: At) => {
@@ -243,7 +245,7 @@ describe('while the person has not read what is made', () => {
     return read.kind === 'read' ? read.value.map(({ why: because }) => because) : read.kind
   }
   it('nothing is said from that workspace which they did not read, until it is handed over or put away', async () => {
-    const at = await asked()
+    const at = await asked(THERE)
     expect((await aloud(at, 'a')).kind).toBe('done')
     at.world.busy.set('room/im/job/call-1', 'going')
     await at.starts()
@@ -254,7 +256,7 @@ describe('while the person has not read what is made', () => {
     await gives(at)
     expect(await barred(at)).toEqual([])
 
-    const away = await asked()
+    const away = await asked(THERE)
     await away.starts()
     away.world.archived.add(maker(away))
     expect(await barred(away)).toEqual(['made'])
@@ -263,7 +265,7 @@ describe('while the person has not read what is made', () => {
   })
 
   it('a note that shows another workspace is not held up by it', async () => {
-    const at = await asked()
+    const at = await asked(THERE)
     await at.starts()
     const { version: _version, id: _id, at: _at, ...given } = BRIEF
     const shows = { ...BRIEF.shows!, workspace: 'another' }
@@ -324,5 +326,109 @@ describe('where nothing was let go', () => {
     await at.im.tidies(TENANT)
     expect(await at.im.exchanges.working(TENANT)).toEqual({ kind: 'read', value: [] })
     expect(why(await gives(at, 'g2'))).toBe('does-no-job')
+  })
+})
+
+describe('made in a copy of its own', () => {
+  const draftsOnly = async ({ im }: At) => {
+    const read = await im.exchanges.draftsOnly(TENANT)
+    return read.kind === 'read' ? read.value : read.kind
+  }
+  it('it holds nobody up who answers, and they say nothing of it: nobody sees it there', async () => {
+    const at = await asked()
+    at.world.busy.set('room/im/job/call-1', 'going')
+    await at.starts()
+    expect(await draftsOnly(at)).toEqual([])
+    const aloud = { id: 'a', session: at.session, text: '46 份', isShown: false }
+    expect((await at.im.exchanges.answer(TENANT, aloud)).kind).toBe('done')
+  })
+
+  it('comes into the workspace once the person let it be handed over, and not before', async () => {
+    const at = await asked()
+    await at.starts()
+    for (const _look of [1, 2]) await goesOn(at.world, at.im, 16_000)
+    expect(at.world.landing).toEqual([])
+    await gives(at)
+    await gives(at, 'g2', '苏州 1321 件')
+    for (const _look of [1, 2]) await goesOn(at.world, at.im, 16_000)
+    expect(at.world.landing).toEqual([maker(at)])
+    const again = await at.im.exchanges.previewGive(TENANT, maker(at))
+    expect(again).toMatchObject({ value: { lands: false } })
+  })
+
+  it('comes there though nobody answered for the copies at first, and though what makes it was put away meanwhile', async () => {
+    const at = await asked()
+    await at.starts()
+    at.world.deaf.copies = 2
+    expect((await gives(at)).kind).toBe('done')
+    expect(at.world.landing).toEqual([])
+    at.world.archived.add(maker(at))
+    await at.im.tidies(TENANT)
+    for (const _look of [1, 2, 3]) await goesOn(at.world, at.im, 16_000)
+    expect(at.world.landing).toEqual([maker(at)])
+    const owing = await at.world.store.owing(TENANT, at.world.now())
+    expect(owing).toMatchObject({ value: { jobs: [] } })
+  })
+
+  it('comes there wherever the process falls while it is handed over', async () => {
+    for (let step = 1; step <= 6; step += 1) {
+      const world = createWorld()
+      const at = await asked({}, world)
+      await at.starts()
+      world.fallsAt(step)
+      await world.runs(() => gives(at))
+      world.fallsAt(null)
+      const im = world.starts()
+      const given = { id: 'g1', session: maker(at), text: '苏州 1320 件', files: [] }
+      await im.exchanges.give(TENANT, given)
+      await goesOn(world, im, 16_000)
+      expect([step, new Set(world.landing)]).toEqual([step, new Set([maker(at)])])
+      expect(
+        told(at)
+          .join('')
+          .match(/苏州 1320 件/gu),
+      ).toHaveLength(1)
+    }
+  })
+
+  it('is made right in the workspace where the person chose that, and then there is nothing to let', async () => {
+    const at = await asked(THERE)
+    expect(await at.im.exchanges.placeOf(TENANT, at.session)).toEqual({
+      kind: 'done',
+      value: 'workspace',
+    })
+    await at.starts()
+    expect([...at.world.making.values()]).toMatchObject([{ isApart: false }])
+    expect(at.world.textsTo(maker(at))[0]).not.toContain('a copy of your own')
+    expect(await at.im.exchanges.previewGive(TENANT, maker(at))).toMatchObject({
+      value: { lands: false },
+    })
+    await gives(at)
+    await goesOn(at.world, at.im, 16_000)
+    expect(at.world.landing).toEqual([])
+  })
+})
+
+describe('the person hears', () => {
+  const heard = ({ world }: At) => [...world.told.values()]
+  it('that what they let be made was not begun, and why', async () => {
+    for (const reason of ['no-copies', 'no-room', 'too-many', 'refused'] as const) {
+      const at = await asked()
+      at.world.opens.push(reason)
+      await at.starts()
+      await goesOn(at.world, at.im)
+      expect(heard(at)).toMatchObject([
+        { kind: 'not-begun', why: reason, text: WANTED, place: '华东' },
+      ])
+      expect(told(at)).toEqual([expect.stringContaining('Nothing came so far')])
+    }
+  })
+
+  it('nothing where it was only slow to begin', async () => {
+    const at = await asked()
+    at.world.opens.push('unknown')
+    await at.starts()
+    await goesOn(at.world, at.im, 16_000)
+    expect(heard(at)).toEqual([])
   })
 })

@@ -5,16 +5,28 @@ import type { StoreRead, WriteCommand, WriteResult } from './command.ts'
 const ATTEMPTS = 5
 export const later = (now: string, ms: number): string =>
   new Date(Date.parse(now) + ms).toISOString()
+const LOOKS_AT_MOST = 20
 const soonest = (...times: readonly (string | null)[]): string | null =>
   times.reduce((a, b) => (a === null || (b !== null && b < a) ? b : a), null)
 
 /** What every operation on the register is made of. */
 export function createRegister({ store, clock, limits, wake, changes }: Deps) {
+  /** When the round that answers is looked at again: soon at first, and then as long after as it goes on already. */
+  function looksAgain({ lastAt }: Exchange): string {
+    const goesOnFor = Date.parse(clock.now()) - Date.parse(lastAt)
+    const most = LOOKS_AT_MOST * limits.jobMs
+    return later(clock.now(), Math.min(Math.max(goesOnFor, limits.jobMs), most))
+  }
+
   /** When an exchange is to be looked after: as soon as it was quiet for a little while, and when it was quiet for days. */
   function dueOf(exchange: Exchange): string | null {
     if (exchange.state === 'over') return null
     if (exchange.draft !== undefined) return clock.now()
-    const quiet = later(exchange.lastAt, limits.quietMs)
+    const isWatched = exchange.watched !== undefined && exchange.state === 'talking'
+    const quiet = soonest(
+      later(exchange.lastAt, limits.quietMs),
+      isWatched ? looksAgain(exchange) : null,
+    )
     const isWaiting = exchange.handing !== null || exchange.given < exchange.heard
     if (exchange.state !== 'talking' || !isWaiting) return quiet
     const full = exchange.heard - exchange.given >= limits.gather
@@ -58,6 +70,6 @@ export function createRegister({ store, clock, limits, wake, changes }: Deps) {
     }
     return { kind: 'unavailable' }
   }
-  return { write, change, attempts: ATTEMPTS }
+  return { write, change, looksAgain, attempts: ATTEMPTS }
 }
 export type Register = ReturnType<typeof createRegister>
