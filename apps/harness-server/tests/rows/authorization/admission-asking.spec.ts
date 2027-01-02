@@ -866,6 +866,7 @@ describe('a call whose gate no permission declaration releases', () => {
   const undeclared = createCurrentToolPermission({
     declarations: () => [],
     declarationState: async () => ({ kind: 'not-held' }),
+    isUnsettled: async () => false,
     source: () => undefined,
     dispatcherGrant: async () => null,
     letThrough: async () => null,

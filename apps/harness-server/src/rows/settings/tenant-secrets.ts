@@ -1,11 +1,14 @@
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { CatalogReading } from '../governance/catalog-reading.ts'
 import {
+  comparePageKeys,
   createSettingsSecretItems,
   type SecretCustodyManagement,
   type SettingDefinitions,
   type SettingsAssetQuery,
   type SettingsHoldingRef,
+  type SettingsPageRequest,
+  type SettingsRange,
   type SettingsRegistrySnapshot,
   type SettingsSecretItems,
 } from '@omne-harness/settings'
@@ -29,11 +32,13 @@ export type TenantSecretsInput = Readonly<{
     tenant: TenantId,
     asset: SettingsAssetQuery | undefined,
     reading?: CatalogReading,
+    page?: SettingsPageRequest,
   ): Promise<SecretCustodyManagement | undefined>
-  /** What the tenant holds; `unknown` when it cannot be read whole. */
+  /** What the tenant holds, or what of it is on one page; `unknown` when that cannot be read whole. */
   declared(
     tenant: TenantId,
     reading?: CatalogReading,
+    page?: SettingsPageRequest,
   ): Promise<readonly DeclaredAsset[] | 'unknown'>
   /** The one asset the tenant holds under this category and name, read for it alone. */
   declaredAsset(
@@ -50,6 +55,18 @@ function matches(asset: SettingsAssetQuery | undefined, ref: SettingsHoldingRef)
   )
 }
 
+/** Whether what the release brings stands on a page, held or not: what is held no more has its secrets still. */
+function isWithin(range: SettingsRange | undefined, { asset }: SettingsHoldingRef): boolean {
+  if (range === undefined) return true
+  const { page, next } = range
+  const at = [asset.category, asset.name] as const
+  if (page.categories?.includes(asset.category) === false) return false
+  if (next !== null && comparePageKeys(at, next) > 0) return false
+  if (page.after === null) return true
+  const after = comparePageKeys(at, page.after)
+  return after > 0 || (after === 0 && page.inclusive === true)
+}
+
 // An asset the release knows is answered from the release alone, so its secrets keep their keys.
 export function tenantSecretItems(input: TenantSecretsInput) {
   const { release, custody } = input
@@ -57,8 +74,9 @@ export function tenantSecretItems(input: TenantSecretsInput) {
     tenant: TenantId,
     asset: SettingsAssetQuery | undefined,
     reading: CatalogReading | undefined,
+    page: SettingsPageRequest | undefined,
   ): Promise<readonly DeclaredAsset[] | 'unknown'> => {
-    if (asset?.category === undefined) return input.declared(tenant, reading)
+    if (asset?.category === undefined) return input.declared(tenant, reading, page)
     const one = await input.declaredAsset(tenant, { category: asset.category, name: asset.name })
     return one === 'unknown' ? one : one === undefined ? [] : [one]
   }
@@ -66,9 +84,12 @@ export function tenantSecretItems(input: TenantSecretsInput) {
     tenant: TenantId,
     asset: SettingsAssetQuery | undefined,
     reading?: CatalogReading,
+    range?: SettingsRange,
   ): Promise<SettingsSecretItems | 'unavailable'> => {
     const currentCustody =
-      input.custodyOf === undefined ? custody : await input.custodyOf(tenant, asset, reading)
+      input.custodyOf === undefined
+        ? custody
+        : await input.custodyOf(tenant, asset, reading, range?.page)
     if (currentCustody === undefined) return 'unavailable'
     const releaseOnly = createSettingsSecretItems({
       declarations: release,
@@ -76,7 +97,9 @@ export function tenantSecretItems(input: TenantSecretsInput) {
       resolve: query => release.holdings(query),
     })
     if (asset !== undefined && release.holdings(asset).length > 0) return releaseOnly
-    const declared = await declaredFor(tenant, asset, reading).catch(() => 'unknown' as const)
+    const declared = await declaredFor(tenant, asset, reading, range?.page).catch(
+      () => 'unknown' as const,
+    )
     if (declared === 'unknown') return 'unavailable'
     const own = declared.filter(
       held =>
@@ -95,7 +118,7 @@ export function tenantSecretItems(input: TenantSecretsInput) {
       },
       custody: currentCustody,
       resolve: query => [
-        ...release.holdings(query),
+        ...release.holdings(query).filter(ref => isWithin(range, ref)),
         ...own.filter(held => matches(query, held.ref)).map(held => held.ref),
       ],
     })

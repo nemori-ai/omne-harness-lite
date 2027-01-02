@@ -1,8 +1,8 @@
 import { readProjectedSettingsState } from './projected-state.ts'
 import { defineSettings } from '@omne-harness/settings'
-import type { SettingsBasis, SettingsFailure } from '@omne-harness/settings'
+import type { SettingsBasis, SettingsFailure, SettingsPage } from '@omne-harness/settings'
 import type { ParticipantModule, ParticipantPort } from '@omne-harness/sql-contract/worker'
-import { targetViews } from './target-views.ts'
+import { capturedPage, pageKeyOf, targetViews } from './target-views.ts'
 import { canonical, digest, equal, json, withinBudget } from './encoding.ts'
 import { CATALOG_TERMINAL_FACT } from './catalog-terminal-schema.ts'
 import {
@@ -11,10 +11,13 @@ import {
   SnapshotInputSchema,
   snapshotOperation,
 } from './snapshot-schema.ts'
+const MAX_BASIS_BYTES = 512 * 1024
+
 function captureValues(
   port: ParticipantPort,
   input: ReturnType<typeof SnapshotInputSchema.parse>,
   projected: ReturnType<typeof targetViews>,
+  page?: SettingsPage,
 ): SettingsBasis | SettingsFailure {
   const rejected = (reason: SettingsFailure['reason']): SettingsFailure => ({
     kind: 'rejected',
@@ -73,9 +76,26 @@ function captureValues(
     views,
     completeness: unavailableProviders.length ? 'partial' : 'complete',
     unavailableProviders: [...new Set(unavailableProviders)].sort(),
+    ...(page === undefined ? {} : { page }),
   }
-  if (Buffer.byteLength(canonical(basis)) > 512 * 1024) return rejected('limit_exceeded')
-  return basis
+  return Buffer.byteLength(canonical(basis)) > MAX_BASIS_BYTES ? rejected('limit_exceeded') : basis
+}
+
+/** What was set of the targets comes on top of what they declare: a page that takes too much with it ends at fewer of them. */
+function capturedValues(
+  port: ParticipantPort,
+  input: ReturnType<typeof SnapshotInputSchema.parse>,
+  projected: ReturnType<typeof targetViews>,
+): SettingsBasis | SettingsFailure {
+  let page = capturedPage(port, input.binding)
+  let kept = projected
+  for (;;) {
+    const basis = captureValues(port, input, kept, page)
+    const isFull = 'kind' in basis && basis.reason === 'limit_exceeded'
+    if (page === undefined || !isFull || kept.length < 2) return basis
+    kept = kept.slice(0, Math.ceil(kept.length / 2))
+    page = { ...page, next: pageKeyOf(kept.at(-1)!) ?? page.next }
+  }
 }
 export default {
   participant: SNAPSHOT_PARTICIPANT,
@@ -103,7 +123,7 @@ export default {
           kind: 'participated',
           response: json({ operation, authority: projected.map(view => view.target) }),
         }
-      const basis = captureValues(port, input, projected)
+      const basis = capturedValues(port, input, projected)
       if ('kind' in basis) return fail(basis.reason)
       return { kind: 'participated', response: json({ operation, basis }) }
     } catch {

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { SettingsIdSchema, SettingsReferenceSchema } from '@omne-harness/settings'
 import {
+  SettingsOwnerProjectionSchema,
   SettingsProjectionBindingSchema,
   SettingsTargetProjectionSchema,
 } from '@omne-harness/settings-local'
@@ -29,6 +30,7 @@ export const AssetsPublicationProjectionSchema = z.strictObject({
       }),
     )
     .max(128),
+  page: SettingsOwnerProjectionSchema.shape.page,
 })
 export type AssetPublicationRef = z.infer<typeof AssetPublicationRefSchema>
 export type AssetsPublicationProjection = z.infer<typeof AssetsPublicationProjectionSchema>

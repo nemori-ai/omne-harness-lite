@@ -1462,6 +1462,12 @@
           "scenario": "—"
         },
         {
+          "name": "captured",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "claims",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1559,6 +1565,12 @@
         },
         {
           "name": "overdue",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "overItems",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

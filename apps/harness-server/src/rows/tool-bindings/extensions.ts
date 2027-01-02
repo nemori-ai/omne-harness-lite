@@ -37,7 +37,11 @@ import {
   type ToolCallDirectory,
 } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
-import { tenantActingSettingsKey } from '../governance/tenant-settings-service.ts'
+import { refusalForModel } from '../../entry/refusal-words.ts'
+import {
+  tenantActingSettingsKey,
+  tenantAssetSettingsKey,
+} from '../governance/tenant-settings-service.ts'
 import { settingsSecretItemsKey } from '../settings/index.ts'
 import { stockForTenants, type StockForTenants } from '../plugin-host/stock-service.ts'
 import { pluginDataKey, type PluginDataService } from '../plugin-storage/service.ts'
@@ -63,6 +67,7 @@ export type ExtensionsPorts = Readonly<{
   pluginData(): KeptData | undefined
   exemplar?(name: string): PackageReader | undefined
   stock?(): PluginStock | undefined
+  refusal?(capability: CapabilityId): Promise<string | undefined>
   revision(): string | null
 }>
 
@@ -141,8 +146,12 @@ export function createExtensionsSource(
         (await judgedImpact(input)),
     },
     placement: {
-      of: async input =>
-        (await effectOf(input.capability.category)?.placement.of({ ...input, tenant })) ?? UNREAD,
+      async of(input) {
+        const placed = await effectOf(input.capability.category)?.placement.of({ ...input, tenant })
+        if (placed?.kind !== 'placed') return placed ?? UNREAD
+        const refusal = await ports.refusal?.(input.capability).catch(() => undefined)
+        return refusal === undefined ? placed : { ...placed, hindered: refusal }
+      },
     },
     settings: () => ports.settings(),
     pluginData: () => ports.pluginData(),
@@ -305,6 +314,11 @@ function extensionsPortsOf(
       if (found.kind !== 'one' || typeof found.entry.item.files?.['plugin.json'] !== 'string')
         return undefined
       return packageOfTextFiles(found.entry.item.files)
+    },
+    async refusal({ category, name }) {
+      const settings = ctx.get(tenantAssetSettingsKey, false)
+      const refusal = await settings?.refusalOf(tenant, { category, name })
+      return refusal && refusalForModel(refusal)
     },
     revision: () => extensionRevisionOf(ctx),
   }

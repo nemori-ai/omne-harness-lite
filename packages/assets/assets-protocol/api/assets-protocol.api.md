@@ -4734,6 +4734,7 @@ export declare const assetsProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly changed: boolean;
                     readonly holding: string;
+                    readonly note?: string;
                     readonly version: string;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
@@ -4829,6 +4830,7 @@ export declare const assetsProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly changed: boolean;
                     readonly holding: string;
+                    readonly note?: string;
                     readonly version: string;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
@@ -5063,6 +5065,7 @@ export declare const assetsProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly changed: boolean;
                     readonly holding: string;
+                    readonly note?: string;
                     readonly version: string;
                 } | {
                     readonly partBytes: number;

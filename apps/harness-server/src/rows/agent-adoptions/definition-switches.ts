@@ -6,8 +6,8 @@ import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { DEFINITION_CATEGORY } from './entry.ts'
 import { entriesOf } from './held-names.ts'
 
-/** `closed`: nobody opened it, or there is none to open. */
-export type SwitchStanding = 'open' | 'closed' | 'unavailable'
+/** `closed`: nobody opened it, or there is none to open. `unsettled`: what was set for it belongs to an earlier declaration; it opens nothing. */
+export type SwitchStanding = 'open' | 'closed' | 'unsettled' | 'unavailable'
 
 const PLUGIN = `${PLUGIN_CATEGORY}:`
 
@@ -37,9 +37,10 @@ export const definitionSwitchIn =
     const holder = await holderOf(ctx, tenant, name)
     const settings = ctx.get(tenantAssetSettingsKey, false)
     if (holder === undefined || settings === undefined) return 'unavailable'
-    const items = await settings.items({ tenant, asset: holder.asset })
-    if (items === 'unknown') return 'unavailable'
-    const view = items.find(each => each.item === holder.itemOf(item))
+    const rows = await settings.rows({ tenant, asset: holder.asset })
+    if (rows === 'unknown') return 'unavailable'
+    const view = rows.find(each => each.item === holder.itemOf(item))
+    if (view?.kind === 'unsettled') return 'unsettled'
     if (view?.kind !== 'ordinary') return 'closed'
     const { value } = view.effective
     return value.kind === 'set' && value.value === true ? 'open' : 'closed'

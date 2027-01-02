@@ -67,12 +67,19 @@ export function standaloneSettingsProjectionCommand(
 ): FactCommandV2 {
   return { participant: STANDALONE_PROJECTION, facts: { kind: 'capture', binding: json(binding) } }
 }
+/** `within`: a view that names no target takes only these, and leaves out one that is there no more. */
+export type StandaloneCaptureScope = Readonly<{ within?: readonly SettingsTarget[] }>
 export function standaloneSettingsPublicationCommand(
   binding: SettingsProjectionBinding,
+  { within }: StandaloneCaptureScope = {},
 ): FactCommandV2 {
   return {
     participant: STANDALONE_PROJECTION,
-    facts: { kind: 'capturePublication', binding: json(binding) },
+    facts: {
+      kind: 'capturePublication',
+      binding: json(binding),
+      ...(within === undefined ? {} : { within: json(within) }),
+    },
   }
 }
 type OwnerStore = Readonly<{

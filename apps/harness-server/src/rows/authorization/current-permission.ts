@@ -11,6 +11,7 @@ import type { SessionId } from '@omne-harness/session-contract'
 import { listingOf } from '../../entry/official-listing.ts'
 import { tenantPermissionDeclarations } from '../../entry/permission-declarations.ts'
 import { currentToolPermissionKey } from '../governance/current-permission-service.ts'
+import { tenantAssetSettingsKey } from '../governance/tenant-settings-service.ts'
 import { publishedViewPortsOf, readPublishedView } from '../session-ad03/published-view.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { createDispatcherGrant, dispatcherSideOf } from './dispatcher-side.ts'
@@ -66,6 +67,10 @@ export function currentPermissionOf(ctx: Context) {
     declarations: tenant => tenantPermissionDeclarations(ctx, tenant),
     declarationState: async input =>
       (await ctx.get(currentToolPermissionKey)?.declarationState(input)) ?? { kind: 'unreadable' },
+    async isUnsettled({ tenant, capability }) {
+      const rows = await ctx.get(tenantAssetSettingsKey, false)?.rows({ tenant, asset: capability })
+      return Array.isArray(rows) && rows.some(({ kind }) => kind === 'unsettled')
+    },
     source: () => ctx.get(currentToolPermissionKey),
     inquiry: inquiryOncePerPass(input => inquiryOf(ctx, input)),
     hasReviewer: () =>

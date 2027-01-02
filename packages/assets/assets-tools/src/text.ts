@@ -142,6 +142,7 @@ export function placedLines(placed: Placed): string[] {
     )
   }
   lines.push(...failedRows(placed.failures ?? [], ''))
+  lines.push(...hinderedLines(placed))
   if (placed.advice !== null) lines.push(placed.advice)
   return lines
 }
@@ -222,5 +223,9 @@ export function publishedLine(enabled: boolean | undefined, placed: Placed | und
         ? 'Clients: none connected.'
         : `Clients: ${placed.clients.length} connected. OmneExtensions show says whether it loaded.`,
     )
+  if (placed?.kind === 'placed') parts.push(...hinderedLines(placed))
   return parts.length === 0 ? [] : [parts.join(' ')]
 }
+
+export const hinderedLines = ({ hindered }: Readonly<{ hindered?: string }>): string[] =>
+  hindered === undefined ? [] : [`Its tools cannot be called now: ${hindered}.`]

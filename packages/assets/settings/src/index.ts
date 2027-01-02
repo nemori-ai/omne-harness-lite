@@ -33,6 +33,16 @@ export {
 } from './commands.ts'
 export * from './ports.ts'
 export {
+  comparePageKeys,
+  compareRows,
+  everyPage,
+  independentPageKey,
+  readRowCursor,
+  rowCursorOf,
+  type PageRead,
+  type SettingsRowKey,
+} from './pages.ts'
+export {
   createChangeSignal,
   type ChangeEmitter,
   type ChangeSignal,
@@ -91,6 +101,9 @@ export {
   type TenantSettingsPorts,
   type TenantSettingsPrincipals,
   type TenantSettingsWriteInput,
+  type SettingsRange,
+  type TenantSettingsFace,
+  type TenantSettingsPage,
   type TenantSettingsWriteResult,
   type TenantSettingsWriter,
   type WriteOutcome,

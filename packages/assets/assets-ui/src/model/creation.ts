@@ -41,7 +41,7 @@ export type Creating =
       confirming: boolean
       notice: Notice
     }>
-  | Readonly<{ kind: 'done'; name: string; steps?: true }>
+  | Readonly<{ kind: 'done'; name: string; steps?: true; notice?: Notice }>
   | Readonly<{ kind: 'refused'; notice: Notice }>
 
 export type CreationEvent =
@@ -155,6 +155,13 @@ function invalidNotice(body: unknown): Notice {
   return { ...notice, text: `${notice.text}${lacking}` }
 }
 
+function madeNotice(name: string, body: unknown): Readonly<{ notice?: Notice }> {
+  const { note } = (body ?? {}) as { note?: string }
+  return note === undefined
+    ? {}
+    : { notice: { kind: 'refused', text: `${name} 已经建好。${note}` } }
+}
+
 /** One answer of a creation or of its recall, as the slot records it. */
 function settle(
   sent: Readonly<{ request: CreateRequest; operation: string; existed: boolean }>,
@@ -165,10 +172,12 @@ function settle(
   switch (answer.outcome) {
     case 'succeeded':
       return {
-        creating:
-          request.kind === 'data' && request.steps === true
-            ? { kind: 'done', name, steps: true }
-            : { kind: 'done', name },
+        creating: {
+          kind: 'done',
+          name,
+          ...(request.kind === 'data' && request.steps === true && { steps: true }),
+          ...madeNotice(name, answer.body),
+        },
         effects: [],
         reread: true,
       }
@@ -260,7 +269,11 @@ export function stepCreation(
         : same(creating)
     case 'finish-create':
       return creating.kind === 'done' && creating.steps === true
-        ? same({ kind: 'done', name: creating.name })
+        ? same({
+            kind: 'done',
+            name: creating.name,
+            ...(creating.notice && { notice: creating.notice }),
+          })
         : same(creating)
   }
 }

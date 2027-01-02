@@ -337,8 +337,9 @@ function CreatingLine({
 }) {
   switch (creating.kind) {
     case 'none':
-    case 'done':
       return null
+    case 'done':
+      return creating.notice === undefined ? null : <NoticeLine notice={creating.notice} />
     case 'sending': {
       const { request, received } = creating
       if (request.kind === 'data') return <LoadingState label="正在提交……" />

@@ -8,6 +8,7 @@ import {
   createSettingsRegistry,
   type SettingsAssetQuery,
   type SettingsHoldingRef,
+  type SettingsPageRequest,
   type SettingsRegistrySnapshot,
 } from '@omne-harness/settings'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
@@ -245,15 +246,25 @@ export function tenantSecretPorts(
     return boundCustody(ctx.settingsSecretCustody, bindingOf, items, holdings)
   }
 
-  async function custodyOfAll(tenant: TenantId, reading: CatalogReading | undefined) {
+  async function custodyOfAll(
+    tenant: TenantId,
+    reading: CatalogReading | undefined,
+    page: SettingsPageRequest | undefined,
+  ) {
     const settings = ctx.get(tenantAssetSettingsKey, false)
-    const declared = await settings?.declared(tenant, reading)
+    const declared = await settings?.declared(tenant, reading, page)
     if (settings === undefined || declared === undefined || declared === 'unknown') return undefined
     const holdings = declared.flatMap(boundThrough)
     const items = []
-    for (const category of new Set(holdings.flatMap(({ ref }) => ref.asset.category ?? []))) {
-      if (!readsItems(category)) continue
-      const found = await settings.rows({ tenant, category }, reading)
+    const reads = [...new Set(holdings.map(({ ref }) => ref.asset.category))].filter(readsItems)
+    const queries =
+      page === undefined
+        ? reads.map(category => ({ tenant, category }))
+        : reads.length > 0
+          ? [{ tenant, page }]
+          : []
+    for (const query of queries) {
+      const found = await settings.rows(query, reading)
       if (found === 'unknown') return undefined
       items.push(...found)
     }
@@ -261,13 +272,14 @@ export function tenantSecretPorts(
   }
 
   return {
-    custodyOf: async (tenant, asset, reading) => {
-      if (asset?.category === undefined) return custodyOfAll(tenant, reading)
+    custodyOf: async (tenant, asset, reading, page) => {
+      if (asset?.category === undefined) return custodyOfAll(tenant, reading, page)
       const { category, name } = asset
       return custodyOfOne(tenant, { category, name })
     },
-    declared: async (tenant, reading) => {
-      const declared = await ctx.get(tenantAssetSettingsKey, false)?.declared(tenant, reading)
+    declared: async (tenant, reading, page) => {
+      const settings = ctx.get(tenantAssetSettingsKey, false)
+      const declared = await settings?.declared(tenant, reading, page)
       return declared ?? 'unknown'
     },
     declaredAsset: async (tenant, asset) => {

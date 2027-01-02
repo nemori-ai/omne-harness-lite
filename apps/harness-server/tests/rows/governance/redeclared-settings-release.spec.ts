@@ -6,10 +6,11 @@ import type { JsonValue } from '@omne-harness/json-text'
 import { refusedCommit } from '@omne-harness/sql-contract/testing'
 import { expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
+import { testPeer } from '../mcp/peer.ts'
 import { tenantOf as personOf } from '../loop-extension/support.ts'
 import { inWorkspace } from '../../self-extension/support.ts'
 import { busyStorage } from '../../support/busy-storage.ts'
-import { extensions } from '../../support/planned-model.ts'
+import { extensions, tools } from '../../support/planned-model.ts'
 import { pollUntil } from '../../support/poll.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import type { ReleaseTree } from '../../support/release-tree.ts'
@@ -102,6 +103,15 @@ function settingsOf({ clients: { assets }, home }: ReleaseTree) {
     },
     async clear(category: string, name: string, item: string) {
       return assets['clear-setting'](await at(category, name, item))
+    },
+    /** What was set is carried over in the background as well: a clear of the revision before that is a conflict, and is asked again of the one after it. */
+    async clearWhileCarried(category: string, name: string, item: string) {
+      for (;;) {
+        const asked = await at(category, name, item)
+        const answer = await assets['clear-setting'](asked)
+        if (answer.outcome !== 'conflict') return answer
+        expect((await described(category, name, item)).revision).not.toBe(asked.expectedRevision)
+      }
     },
     async create(category: string, name: string, body: JsonValue) {
       const made = await assets['create-asset']({
@@ -250,7 +260,7 @@ it(
           outcome: 'basis-unavailable',
         })
         storage.ends()
-        expect(await settings.clear('tool', 'orders', only!.item)).toMatchObject({
+        expect(await settings.clearWhileCarried('tool', 'orders', only!.item)).toMatchObject({
           outcome: 'succeeded',
         })
         for (const row of await orders())
@@ -258,6 +268,87 @@ it(
       },
       { plugins: storage.plugins },
     )
+  },
+)
+
+it(
+  'a gate whose prohibition could not be carried over is cleared once the store is back, and goes to its default; until then the endpoint is not there to call and no card is shown',
+  { tags: ['slow'], timeout: 300_000 },
+  async () => {
+    const storage = busyStorage()
+    const peer = await testPeer([{ name: 'look', description: 'Looks.', answer: 'echo' }])
+    const bodyOf = (...more: string[]) =>
+      object({
+        name: text('desk'),
+        transport: text('streamable-http'),
+        auth: text('none'),
+        gates: {
+          kind: 'array',
+          items: [
+            ...more.map(id =>
+              object({
+                id: text(id),
+                title: text(id),
+                actions: { kind: 'array', items: [text(id)] },
+              }),
+            ),
+            object({ id: text('invoke') }),
+          ],
+        },
+      })
+    try {
+      await inWorkspace(
+        async (ask, tree, _project, session) => {
+          const settings = settingsOf(tree)
+          const gate = () => settings.described('mcp', 'desk', 'invoke')
+          type View = Awaited<ReturnType<typeof gate>>
+          const isInForce = (view: View) =>
+            view.kind === 'permission' &&
+            view.undeclared !== true &&
+            view.effective.kind !== 'empty-bound'
+          const look = () =>
+            ask([
+              tools('execute', {
+                name: 'mcp__desk',
+                command: 'look',
+                arguments: { text: 'x' },
+              }),
+            ])
+          await settings.create('mcp', 'desk', bodyOf())
+          await settles('the gate of desk', gate, isInForce)
+          await settings.set('mcp', 'desk', 'target', text(peer.target))
+          expect(await look()).toContain('answered x')
+          expect(await settings.pick('mcp', 'desk', 'invoke', 'deny')).toMatchObject({
+            outcome: 'succeeded',
+          })
+          storage.starts({
+            commit: (request, next) =>
+              request.identity.operation === 'harness.held-settings-plan'
+                ? Promise.resolve(refusedCommit(request, 'queue_full'))
+                : next(),
+          })
+          await settings.create('mcp', 'desk', bodyOf('read'))
+          await settles('the prohibition left behind', gate, view => 'unsettled' in view)
+          expect(await look()).toContain('there is no tool named "mcp__desk"')
+          expect(await tree.cards({ sessionRef: session, states: ['pending'] })).toEqual([])
+          storage.ends()
+          expect(await settings.clearWhileCarried('mcp', 'desk', 'invoke')).toMatchObject({
+            outcome: 'succeeded',
+          })
+          expect(await settles('the gate at its default', gate, isInForce)).toMatchObject({
+            own: null,
+            effective: { kind: 'value', value: 'ask', source: 'default' },
+          })
+          expect(await settings.described('mcp', 'desk', 'target')).toMatchObject({
+            own: { kind: 'set', value: text(peer.target) },
+          })
+          expect(await look()).toContain('answered x')
+        },
+        { plugins: storage.plugins },
+      )
+    } finally {
+      await peer.close()
+    }
   },
 )
 

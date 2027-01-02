@@ -43,6 +43,7 @@ import { refusedWrite } from './storage-answers.ts'
 import type { SettingsSqlTerminalOptions } from './terminal-schema.ts'
 import type { SettingsSqlAccessGrant, SettingsSqlAccessRequest } from './types.ts'
 import {
+  SettingsPageSchema,
   SettingsProjectionBindingSchema,
   SettingsTargetProjectionSchema,
   type SettingsProjectionBinding,
@@ -103,6 +104,7 @@ const BasisSchema = z.strictObject({
     .max(128),
   completeness: z.enum(['complete', 'partial']),
   unavailableProviders: z.array(z.string()).max(128),
+  page: SettingsPageSchema.exactOptional(),
 })
 function definitionRefOf(definition: SettingsRegistrySnapshot['definitions'][number]) {
   const { providerId, definitionId, version } = definition

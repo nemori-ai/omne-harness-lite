@@ -21,8 +21,8 @@ import { toolPlacesOf } from '../tool-runtime/tool-places.ts'
 import { argumentsCheckOf } from './arguments-check.ts'
 import { releaseCatalogViewOf } from './catalog-view.ts'
 
-/** How long a position waits before it asks again an admission that could not answer. */
-const ADMISSION_RETRY_MS = 250
+/** A position asks again an admission that could not answer: soon at first, and every five seconds while it goes on. */
+const ADMISSION_RETRY = { retryMs: 250, retryCapMs: 5000 }
 
 /** Every lookup is lazy: the bindings row is installed before the runtime and the admission exist. */
 export function createReleaseProgramCalls(ctx: Context): LocalProgramCalls<unknown> {
@@ -47,6 +47,6 @@ export function createReleaseProgramCalls(ctx: Context): LocalProgramCalls<unkno
     functions: createProgramFunctions(ports),
     prepareTarget: createProgramTargetRequests(ports),
     checkArguments: argumentsCheckOf(ctx),
-    retryMs: ADMISSION_RETRY_MS,
+    ...ADMISSION_RETRY,
   })
 }

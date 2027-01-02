@@ -3,8 +3,19 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { AssetTarget, SettingsChange, SettingsTarget } from './commands.ts'
 import { valueValidator } from './definition.ts'
 import { evaluateSettings, type SettingResolution } from './evaluation.ts'
+import {
+  compareRows,
+  everyPage,
+  independentPageKey,
+  readRowCursor,
+  rowCursorOf,
+  type PageRead,
+  type SettingsRowKey,
+} from './pages.ts'
 import type {
   SettingsFailure,
+  SettingsPageKey,
+  SettingsPageRequest,
   SettingsReadPort,
   SettingsTargetView,
   SettingsUnsettledReason,
@@ -82,6 +93,15 @@ export type TenantSettingsWriteInput<P> = TenantSettingsItemInput<P> &
     expectedRevision: string
   }>
 
+export type SettingsRange = Readonly<{ page: SettingsPageRequest; next: SettingsPageKey | null }>
+type PageInput<P> = Readonly<{
+  principal: P
+  tenant: TenantId
+  page: SettingsPageRequest
+  withoutPermissions?: true
+}>
+export type TenantSettingsPage = (Readonly<{ kind: 'page' }> & PageRead<SettingView>) | ReadRefusal
+
 export interface TenantSettings<P> {
   list(input: TenantSettingsListInput<P>): Promise<
     | Readonly<{
@@ -89,6 +109,7 @@ export interface TenantSettings<P> {
         items: readonly SettingView[]
         next: string | null
         completeness: 'complete' | 'partial'
+        captured?: SettingsRange
       }>
     | ReadRefusal
   >
@@ -97,6 +118,10 @@ export interface TenantSettings<P> {
   ): Promise<Readonly<{ kind: 'described'; item: SettingView }> | ReadRefusal>
   set(input: TenantSettingsWriteInput<P> & Readonly<{ value: SettingInput }>): Promise<WriteOutcome>
   clear(input: TenantSettingsWriteInput<P> & Readonly<{ target?: string }>): Promise<WriteOutcome>
+}
+
+export interface TenantSettingsFace<P> extends TenantSettings<P> {
+  page(input: PageInput<P>): Promise<TenantSettingsPage>
 }
 
 export interface TenantSettingsPrincipals<P> {
@@ -154,10 +179,11 @@ export type TenantSettingsPorts<P> = Readonly<{
 
 const LIST_LIMIT = 100
 const REVISION = /^(0|[1-9][0-9]{0,14})$/
-const OFFSET = /^(0|[1-9][0-9]{0,8})$/
+const PAGE_TARGETS = 100
 
 type Entry = Readonly<{
   owner: SettingOwner
+  at: SettingsPageKey
   view: SettingsTargetView
   item: SettingItem
   resolution: SettingResolution
@@ -187,14 +213,6 @@ function inScope(owner: SettingOwner, scope: SettingListScope): boolean {
   const { asset, category } = scope
   if (asset !== undefined && !sameOwner(owner, { kind: 'asset', ...asset })) return false
   return category === undefined || (owner.kind === 'asset' && owner.category === category)
-}
-function ownerKey(owner: SettingOwner): readonly string[] {
-  switch (owner.kind) {
-    case 'asset':
-      return [owner.kind, owner.category, owner.name]
-    case 'independent':
-      return [owner.kind, owner.providerId, owner.definitionId]
-  }
 }
 function revisionOf(view: SettingsTargetView): string {
   return String(view.state.revision)
@@ -378,6 +396,9 @@ function ownerOf({ target, asset }: CapturedView): SettingOwner | undefined {
   }
 }
 
+const placeOf = ({ target, asset }: CapturedView): SettingsPageKey =>
+  target.kind === 'independent' ? independentPageKey(target) : [asset!.category, asset!.name]
+
 type Owned = Readonly<{ owner: SettingOwner; view: CapturedView }>
 
 /** Every view with its owner; undefined when an asset target came without the name of its asset: a list that left it out would pass for whole. */
@@ -395,13 +416,15 @@ function ownedViews(views: readonly CapturedView[]): readonly Owned[] | undefine
 const isTold = (view: SettingsTargetView, item: SettingItem): boolean =>
   item.presentation.retired === undefined || ownValueOf(view, item.id)?.kind === 'value'
 
-function unsettledEntries(owner: SettingOwner, captured: SettingsUnsettledView): Entry[] {
+type At = Pick<Entry, 'owner' | 'at'>
+
+function unsettledEntries(of: At, captured: SettingsUnsettledView): Entry[] {
   const { unsettled, state: _none, ...rest } = captured
   const view: SettingsTargetView = { ...rest, state: unsettled.stored }
   return view.definition.items
     .filter(item => isTold(view, item))
     .map(item => ({
-      owner,
+      ...of,
       view,
       item,
       resolution: {
@@ -415,14 +438,14 @@ function unsettledEntries(owner: SettingOwner, captured: SettingsUnsettledView):
     }))
 }
 
-function settledEntries(owner: SettingOwner, view: SettingsTargetView): Entry[] | undefined {
+function settledEntries(of: At, view: SettingsTargetView): Entry[] | undefined {
   const evaluated = evaluateSettings({ definition: view.definition, sources: view.state.sources })
   if (evaluated.kind !== 'complete') return undefined
   const found: Entry[] = []
   for (const item of view.definition.items) {
     const resolution = evaluated.entries.find(value => value.itemId === item.id)
     if (resolution === undefined) return undefined
-    if (isTold(view, item)) found.push({ owner, view, item, resolution })
+    if (isTold(view, item)) found.push({ ...of, view, item, resolution })
   }
   return found
 }
@@ -430,17 +453,14 @@ function settledEntries(owner: SettingOwner, view: SettingsTargetView): Entry[] 
 function entriesOf(owned: readonly Owned[]): Entry[] | undefined {
   const found: Entry[] = []
   for (const { owner, view } of owned) {
-    const entries =
-      view.state === undefined ? unsettledEntries(owner, view) : settledEntries(owner, view)
+    const of = { owner, at: placeOf(view) }
+    const entries = view.state === undefined ? unsettledEntries(of, view) : settledEntries(of, view)
     if (entries === undefined) return undefined
     found.push(...entries)
   }
-  return found.sort((a, b) => {
-    const left = JSON.stringify([...ownerKey(a.owner), a.item.id])
-    const right = JSON.stringify([...ownerKey(b.owner), b.item.id])
-    return left < right ? -1 : left > right ? 1 : 0
-  })
+  return found.sort((a, b) => compareRows(rowOf(a), rowOf(b)))
 }
+const rowOf = ({ at, item }: Entry) => ({ target: at, item: item.id })
 
 function itemsSetIn({ state, definition }: SettingsTargetView): string {
   const calledOf = (id: string) =>
@@ -525,15 +545,32 @@ function plan(
   return { kind: 'planned', action: { kind: 'set', value: value.value }, pick: null }
 }
 
+/** A page of a list begins with the target of the row before it, for that one may have more rows. */
+function pageFrom(scope: SettingListScope, from: SettingsRowKey | null): SettingsPageRequest {
+  return {
+    kind: scope.kind,
+    ...(scope.kind === 'asset' && scope.category !== undefined
+      ? { categories: [scope.category] }
+      : {}),
+    after: from?.target ?? null,
+    ...(from !== null && from.item !== null ? { inclusive: true as const } : {}),
+    limit: PAGE_TARGETS,
+  }
+}
+
 type CatalogPorts = Pick<TenantSettingsPorts<unknown>, 'catalog' | 'deploymentRef'>
 
-async function basisOf(ports: CatalogPorts, tenant: TenantId, targets: readonly SettingsTarget[]) {
+async function basisOf(
+  ports: CatalogPorts,
+  tenant: TenantId,
+  asked: Readonly<{ targets: readonly SettingsTarget[]; page?: SettingsPageRequest }>,
+) {
   try {
     const basis = await ports.catalog.read(tenant, {
       deploymentRef: ports.deploymentRef,
       mode: 'management',
-      targets,
       selectionRef: null,
+      ...asked,
     })
     return 'kind' in basis ? undefined : basis
   } catch {
@@ -541,12 +578,25 @@ async function basisOf(ports: CatalogPorts, tenant: TenantId, targets: readonly 
   }
 }
 
-async function kindEntries(ports: CatalogPorts, tenant: TenantId, kind: SettingsTarget['kind']) {
-  const basis = await basisOf(ports, tenant, [])
+async function pageEntries(
+  ports: CatalogPorts,
+  tenant: TenantId,
+  page: SettingsPageRequest,
+): Promise<PageRead<Entry> | undefined> {
+  const basis = await basisOf(ports, tenant, { targets: [], page })
   if (basis === undefined) return undefined
-  const owned = ownedViews(basis.views.filter(view => view.target.kind === kind))
-  const found = owned === undefined ? undefined : entriesOf(owned)
-  return found === undefined ? undefined : { entries: found, completeness: basis.completeness }
+  const owned = ownedViews(basis.views.filter(view => view.target.kind === page.kind))
+  const items = owned === undefined ? undefined : entriesOf(owned)
+  if (items === undefined) return undefined
+  const { next = null, extent } = basis.page ?? {}
+  return { items, next, extent, completeness: basis.completeness }
+}
+
+async function kindEntries(ports: CatalogPorts, tenant: TenantId, kind: SettingsTarget['kind']) {
+  const whole = await everyPage(after =>
+    pageEntries(ports, tenant, { kind, after, limit: PAGE_TARGETS }),
+  )
+  return whole && { entries: whole.items, completeness: whole.completeness }
 }
 
 async function assetEntries(ports: CatalogPorts, tenant: TenantId, asset: TenantSettingsAssetRef) {
@@ -557,7 +607,7 @@ async function assetEntries(ports: CatalogPorts, tenant: TenantId, asset: Tenant
     return undefined
   }
   if (target === undefined) return { entries: [], completeness: 'complete' as const }
-  const basis = await basisOf(ports, tenant, [target])
+  const basis = await basisOf(ports, tenant, { targets: [target] })
   if (basis === undefined) return undefined
   const owner: SettingOwner = { kind: 'asset', category: asset.category, name: asset.name }
   const found = entriesOf(
@@ -626,7 +676,71 @@ function unsettledRow(
   return { ...head, declaration, ...said, shown: { kind: 'permission', ...shown } }
 }
 
-export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSettings<P> {
+function readsOf<P>({
+  ports,
+  admit,
+  viewsOf,
+}: Readonly<{
+  ports: CatalogPorts
+  admit(
+    principal: P,
+    tenant: TenantId,
+    action: TenantSettingsAction,
+  ): Promise<'allowed' | 'denied' | 'unavailable'>
+  viewsOf(tenant: TenantId, entries: readonly Entry[]): Promise<readonly SettingView[] | undefined>
+}>): Pick<TenantSettingsFace<P>, 'list' | 'page'> {
+  return {
+    async list(input) {
+      const admitted = await admit(input.principal, input.tenant, 'list')
+      if (admitted !== 'allowed') return { kind: admitted }
+      const from = input.after === null ? null : readRowCursor(input.after)
+      if (from === undefined) return { kind: 'unavailable' }
+      const limit = Math.min(Math.max(Math.trunc(input.limit) || 1, 1), LIST_LIMIT)
+      const { scope } = input
+      const isOne = scope.kind === 'asset' && scope.asset !== undefined
+      const page = pageFrom(scope, from)
+      const read = isOne
+        ? await ownerEntries(ports, input.tenant, { kind: 'asset', ...scope.asset })
+        : await pageEntries(ports, input.tenant, page)
+      if (read === undefined) return { kind: 'unavailable' }
+      const entries = 'items' in read ? read.items : read.entries
+      const selected = entries.filter(
+        entry =>
+          inScope(entry.owner, scope) && (from === null || compareRows(rowOf(entry), from) > 0),
+      )
+      const shown = selected.slice(0, limit)
+      const items = await viewsOf(input.tenant, shown)
+      if (items === undefined) return { kind: 'unavailable' }
+      const next = 'items' in read ? read.next : null
+      const last = shown.length < selected.length ? shown.at(-1) : undefined
+      return {
+        kind: 'listed',
+        items,
+        next:
+          last !== undefined
+            ? rowCursorOf(rowOf(last))
+            : next && rowCursorOf({ target: next, item: null }),
+        completeness: read.completeness,
+        ...(isOne ? {} : { captured: { page, next } }),
+      }
+    },
+    async page({ principal, tenant, page, withoutPermissions }) {
+      const admitted = await admit(principal, tenant, 'list')
+      if (admitted !== 'allowed') return { kind: admitted }
+      const read = await pageEntries(ports, tenant, page)
+      if (read === undefined) return { kind: 'unavailable' }
+      const rows = read.items.filter(
+        ({ owner, item }) =>
+          (owner.kind !== 'asset' || page.categories?.includes(owner.category) !== false) &&
+          (withoutPermissions !== true || !isPermission(item)),
+      )
+      const items = await viewsOf(tenant, rows)
+      return items === undefined ? { kind: 'unavailable' } : { ...read, kind: 'page', items }
+    },
+  }
+}
+
+export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSettingsFace<P> {
   const { principals, permissions, writer, settle } = ports
 
   async function admit(principal: P, tenant: TenantId, action: TenantSettingsAction) {
@@ -689,6 +803,19 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
     const { view, item } = entry
     const permission = await permissions.view({ tenant, view, itemId: item.id })
     return permission === 'unavailable' ? undefined : permissionRow(head, declaration, permission)
+  }
+
+  async function viewsOf(
+    tenant: TenantId,
+    entries: readonly Entry[],
+  ): Promise<SettingView[] | undefined> {
+    const views: SettingView[] = []
+    for (const entry of entries) {
+      const view = await viewOf(tenant, entry)
+      if (view === undefined) return undefined
+      views.push(view)
+    }
+    return views
   }
 
   function precheck(
@@ -766,34 +893,8 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
     }
   }
 
-  const face: TenantSettings<P> = {
-    async list(input) {
-      const admitted = await admit(input.principal, input.tenant, 'list')
-      if (admitted !== 'allowed') return { kind: admitted }
-      const offset = input.after === null ? 0 : OFFSET.test(input.after) ? Number(input.after) : -1
-      if (offset < 0) return { kind: 'unavailable' }
-      const limit = Math.min(Math.max(Math.trunc(input.limit) || 1, 1), LIST_LIMIT)
-      const { scope } = input
-      const read =
-        scope.kind === 'asset' && scope.asset !== undefined
-          ? await ownerEntries(ports, input.tenant, { kind: 'asset', ...scope.asset })
-          : await kindEntries(ports, input.tenant, scope.kind)
-      if (read === undefined) return { kind: 'unavailable' }
-      const selected = read.entries.filter(entry => inScope(entry.owner, scope))
-      const page = selected.slice(offset, offset + limit)
-      const items: SettingView[] = []
-      for (const entry of page) {
-        const view = await viewOf(input.tenant, entry)
-        if (view === undefined) return { kind: 'unavailable' }
-        items.push(view)
-      }
-      return {
-        kind: 'listed',
-        items,
-        next: offset + limit < selected.length ? String(offset + limit) : null,
-        completeness: read.completeness,
-      }
-    },
+  const face: TenantSettingsFace<P> = {
+    ...readsOf({ ports, admit, viewsOf }),
     async describe(input) {
       const admitted = await admit(input.principal, input.tenant, 'describe')
       if (admitted !== 'allowed') return { kind: admitted }
