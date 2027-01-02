@@ -74,6 +74,7 @@ export const deepResearch = (host: ResearchHost): OfficialPlugin =>
     summary:
       'Research in depth: an agent that leads an inquiry, the judgments of the trade as skills, an agent that does one part, an agent that makes a report into a page, and the command /deep-research.',
     root: new URL('../', import.meta.url),
+    needs: host.needs,
     members: [
       agent(RESEARCHER),
       agent('research-designer'),

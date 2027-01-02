@@ -31,6 +31,7 @@ async function standing(settingOf: () => Promise<unknown> = async () => null) {
   })
   const asked: unknown[] = []
   const { plugin } = deepResearch({
+    needs: [],
     isNamedBy: async () => false,
     settingOf: (_ctx, setting) => {
       asked.push(setting)

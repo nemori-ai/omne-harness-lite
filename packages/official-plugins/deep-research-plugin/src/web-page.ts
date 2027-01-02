@@ -7,6 +7,8 @@ export type SessionAsking = Parameters<SessionContextBlock['read']>
 
 /** What the plugin asks of the application. */
 export type ResearchHost = Readonly<{
+  /** The services that `isNamedBy` reads by. */
+  needs: readonly string[]
   /** The value of a setting in effect for a session; null when the session cannot have it of its own, undefined when it cannot be read now. */
   settingOf(ctx: Context, setting: SettingName, ...asking: SessionAsking): Promise<unknown>
   /** Whether the agent of the session a loop extension is called for names it itself; false when it cannot be told now. */

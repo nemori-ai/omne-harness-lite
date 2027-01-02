@@ -27,7 +27,7 @@ export type ListedPlugin = Readonly<{
 export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
   'general-purpose': { config: {} },
   coding: { config: {} },
-  'deep-research': { config: {} },
+  'deep-research': { config: {}, sees: ['definitionMappings'] },
   'office-files': {
     config: {},
     declares: officeDeclares,
