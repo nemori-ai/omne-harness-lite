@@ -6,6 +6,7 @@ import { HELD_BATCHES, UNWRITTEN_MINUTES, writeFirst } from '../src/write-first.
 function researching(isNamed: (given: unknown) => Promise<boolean> = async () => true) {
   let now = 0
   let batches = 0
+  const told: string[] = []
   const invoke = writeFirst(isNamed, () => now)
   const batch = (turn: string, ...calls: readonly (readonly [string, object])[]) => {
     const ids = calls.map((_, at) => `b${String(batches)}/${String(at)}`)
@@ -20,7 +21,9 @@ function researching(isNamed: (given: unknown) => Promise<boolean> = async () =>
         { kind: 'fresh' },
       )
       if (result.kind !== 'output') throw new Error(result.kind)
-      return (result.value as { kind: string }).kind
+      const { kind, reason } = result.value as { kind: string; reason?: string }
+      if (reason !== undefined) told.push(reason)
+      return kind
     })
     return Promise.all(asked)
   }
@@ -34,7 +37,7 @@ function researching(isNamed: (given: unknown) => Promise<boolean> = async () =>
     await act('Web', { command: 'fetch' }, turn)
     pass(minutes)
   }
-  return { act, batch, look, pass }
+  return { act, batch, look, pass, told }
 }
 const write = (path: string) => ['Files', { command: 'write', params: { path } }] as const
 const FETCH = ['Web', { command: 'fetch' }] as const
@@ -70,6 +73,11 @@ describe('the file holds what was found before more is looked up', () => {
     ['a patch', 'Files', { command: 'patch', params: { edits: [{ path: 'a/report.md' }] } }],
     ['the evidence beside it', 'Files', { command: 'write', params: { path: 'report-proof.md' } }],
     ['a script that opens it to write', 'Shell', { params: { script: "open('report.md','w')" } }],
+    [
+      'a script that changes it in place',
+      'Shell',
+      { params: { script: 'sed -i s/a/b/ report.md' } },
+    ],
     ['a redirect into it', 'Shell', { params: { script: 'cat part.md >> out/report.md' } }],
     ['a program they may have asked for', 'Files', { command: 'write', params: { path: 'q.sql' } }],
   ])('takes %s as a change of the file', async (_, tool, given) => {
@@ -82,6 +90,7 @@ describe('the file holds what was found before more is looked up', () => {
 
   it.each([
     ['reading it by script', 'Shell', { params: { script: 'wc -c report.md > /dev/null' } }],
+    ['changing another file in place', 'Shell', { params: { script: 'sed -i s/a/b/ data.csv' } }],
     ['reading it again', 'Files', { command: 'read', params: { path: 'report.md' } }],
     ['writing notes', 'Files', { command: 'write', params: { path: 'notes/a.md', text: 'x' } }],
     ['writing the notes file', 'Files', { command: 'write', params: { path: 'notes.md' } }],
@@ -163,6 +172,36 @@ describe('the file holds what was found before more is looked up', () => {
     expect(await act(...FETCH)).toBe('observed')
     await look(1)
     expect(await act(...FETCH)).toBe('veto')
+  })
+
+  it('counts a batch once, however many of its calls are held', async () => {
+    const { batch, look } = researching()
+    await look(UNWRITTEN_MINUTES)
+    for (let n = 0; n < HELD_BATCHES; n += 1)
+      expect(await batch('one', FETCH, FETCH, FETCH)).toEqual(['veto', 'veto', 'veto'])
+    expect(await batch('one', FETCH, FETCH)).toEqual(['observed', 'observed'])
+  })
+
+  it('says for how long, and that what they have goes into the file first', async () => {
+    const { act, look, told } = researching()
+    await look(UNWRITTEN_MINUTES + 3)
+    await act(...FETCH)
+    expect(told).toHaveLength(1)
+    expect(told[0]).toContain(`For ${String(UNWRITTEN_MINUTES + 3)} minutes`)
+    expect(told[0]).toContain('Bring the file up to date first')
+  })
+
+  it('forgets the turns of long ago, and not one that still goes on', async () => {
+    const { act, look } = researching()
+    await look(0, 'left')
+    await look(0, 'goes on')
+    for (let n = 0; n < 2_000; n += 1) {
+      await act(...FETCH, `other ${String(n)}`)
+      if (n % 100 === 0) await act('Skills', { command: 'load' }, 'goes on')
+    }
+    await look(UNWRITTEN_MINUTES, 'last')
+    expect(await act(...FETCH, 'left')).toBe('observed')
+    expect(await act(...FETCH, 'goes on')).toBe('veto')
   })
 
   it('keeps each turn to itself: what an earlier one found went to the user with its answer', async () => {
