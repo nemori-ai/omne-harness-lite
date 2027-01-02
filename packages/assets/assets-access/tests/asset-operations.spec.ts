@@ -196,9 +196,9 @@ function setup(categories?: CategoriesPort) {
       },
     }),
     principals,
-    async hindrance(_tenant, holding) {
+    async hindrance(_tenant, holding, category) {
       if (state.hindrance === 'throw') throw new Error('the governance is down')
-      return state.hindrance && `${holding}: ${state.hindrance}`
+      return state.hindrance && `${holding} of ${category ?? 'any'}: ${state.hindrance}`
     },
   })
   async function call<N extends Name>(name: N, target = ALICE, sample = bodies(target)[name]) {
@@ -346,9 +346,12 @@ describe('what each operation hands to the face', () => {
 })
 
 describe('what was published and cannot be used yet', () => {
-  it.each(['create-asset', 'commit-asset-upload'] as const)(
-    '%s says so beside the version, and a word that cannot be had takes nothing from the answer',
-    async name => {
+  it.each([
+    ['create-asset', 'note'],
+    ['commit-asset-upload', 'any'],
+  ] as const)(
+    '%s says so beside the version, with the category where it knows it, and a word that cannot be had takes nothing from the answer',
+    async (name, of) => {
       const s = setup()
       s.state.answer = { kind: 'published', version: 'v1', holdingRef: 'held-1', changed: true }
       const body = { version: 'v1', holding: 'held-1', changed: true }
@@ -356,7 +359,7 @@ describe('what was published and cannot be used yet', () => {
       s.state.hindrance = 'no place is left'
       expect(await s.call(name)).toEqual({
         outcome: 'succeeded',
-        body: { ...body, note: 'held-1: no place is left' },
+        body: { ...body, note: `held-1 of ${of}: no place is left` },
       })
       s.state.hindrance = 'throw'
       expect(await s.call(name)).toEqual({ outcome: 'succeeded', body })

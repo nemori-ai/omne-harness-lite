@@ -56,8 +56,9 @@ const plugin = createAssetsAccessPlugin({
       ?.declaredHolding(tenant.value, row.capability)
     return declared === undefined || declared === 'unknown' ? undefined : declared.ref.holding
   },
-  hindrance: ctx => async (tenant, holdingRef) => {
-    const refusal = await ctx.get(tenantAssetSettingsKey, false)?.refusalOf(tenant, { holdingRef })
+  hindrance: ctx => async (tenant, holdingRef, category) => {
+    const published = { holdingRef, ...(category === undefined ? {} : { category }) }
+    const refusal = await ctx.get(tenantAssetSettingsKey, false)?.refusalOf(tenant, published)
     return refusal && refusalForPerson(refusal)
   },
   questions: ctx => {

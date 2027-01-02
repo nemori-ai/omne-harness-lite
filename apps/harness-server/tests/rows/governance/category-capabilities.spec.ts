@@ -941,158 +941,88 @@ describe('items of the scope', () => {
   })
 })
 
-describe('who waits to be told of a place', () => {
+describe('whether what was just published finds a place', () => {
   const many = (count: number) =>
     Array.from({ length: count }, (_, at) => held(`n${String(at).padStart(3, '0')}`))
+  const last = { holdingRef: 'held-n094', category: 'probe' }
+  const NO_PLACE = { reason: 'lease-budget', room: { taken: 94, by: ['probe'] } }
+  const turns = async (count: number) => {
+    for (let at = 0; at < count; at += 1) await Promise.resolve()
+  }
+  async function full() {
+    const w = world(scopeTools(34))
+    w.hold(many(80))
+    await w.opened()
+    w.hold(many(95))
+    return w
+  }
 
-  it.each([
-    [85, 34, false],
-    [87, 34, true],
-    [3, 119, true],
-    [3, 34, false],
-    [43, 34, true, 50],
-  ])(
-    'with %i of them beside %i tools waits for the reconciliation: %s',
-    async (count, tools, waits, changes = 1) => {
-      const w = world(scopeTools(tools))
-      w.hold(many(count))
-      await w.opened()
-      for (let at = 0; at < changes; at += 1) w.capabilities.changed()
-      const first = await Promise.race([
-        w.capabilities.placed().then(() => 'placed'),
-        w.capabilities.settled().then(() => 'settled'),
-      ])
-      expect(first).toBe(waits ? 'settled' : 'placed')
+  it.each([0, 1, 2, 4, 8, 16, 32, 64, 128, 256])(
+    'is told %i turns into the reconciliation that will refuse it, as before it and after it',
+    async count => {
+      const w = await full()
+      expect(await w.capabilities.refusalNow(last)).toEqual(NO_PLACE)
+      w.capabilities.changed()
+      await turns(count)
+      expect(await w.capabilities.refusalNow(last)).toEqual(NO_PLACE)
+      expect(await w.capabilities.refusalNow({ ...last, holdingRef: 'held-n093' })).toBeUndefined()
+      await w.capabilities.settled()
+      expect(await w.capabilities.refusalNow(last)).toEqual(NO_PLACE)
+      expect(w.capabilities.refused().map(({ name }) => name)).toEqual(['n094'])
     },
   )
 
-  describe('while others come quickly', () => {
-    const last = { holdingRef: 'held-n094' }
-    const turns = async (count: number) => {
-      for (let at = 0; at < count; at += 1) await Promise.resolve()
-    }
-    const full = async (over: Partial<CategoryCapabilitiesOptions> = {}) => {
-      const w = world(scopeTools(34), [TEMPLATE], over)
-      w.hold(many(80))
-      await w.opened()
-      return w
-    }
-    type Full = Awaited<ReturnType<typeof full>>
-    const comeTo = (w: Full, count: number, from = 80) => {
-      w.hold(many(count))
-      for (let at = from; at < count; at += 1) w.capabilities.changed()
-    }
-    /** The sources of the organization, with what happens as each is asked for. */
-    const sourced = (asked: () => void) =>
-      ({
-        async readTarget() {
-          asked()
-          return { kind: 'found', projection: { ownerRevision: 1 } }
-        },
-        provisionMany: async () => ({ kind: 'committed', items: [{ status: 'ready' }] }),
-      }) as never
-    /** Whether the one asking had to read anything for its answer. */
-    const waits = async (w: Full) => {
-      w.asked()
-      await w.capabilities.placed()
-      return w.asked().length > 0
-    }
-
-    it.each([0, 1, 2, 4, 8, 16, 32, 64, 128, 256])(
-      'the last of them is told, %i turns into the reconciliation that takes them up',
-      async count => {
-        const w = await full()
-        comeTo(w, 95)
-        await turns(count)
-        await w.capabilities.placed()
-        expect(w.capabilities.refusalOf(last)).toMatchObject({ reason: 'lease-budget' })
+  it('does not wait for a reconciliation, nor for one that could not read or threw; unread, nothing is said', async () => {
+    let broken = false
+    const organizationTargets = {
+      async readTarget() {
+        if (broken) throw new Error('fixture: the sources threw')
+        return { kind: 'found', projection: { ownerRevision: 1 } }
       },
-    )
-
-    it('the one that comes while the others are taken up is told too', async () => {
-      const w = await full()
-      comeTo(w, 94)
-      await turns(8)
-      comeTo(w, 95, 94)
-      await w.capabilities.placed()
-      expect(w.capabilities.refusalOf(last)).toMatchObject({ reason: 'lease-budget' })
-    })
-
-    it('those that came after a reconciliation read are still to come when it is done', async () => {
-      let sourcing = () => {}
-      const w = world(scopeTools(34), [TEMPLATE], {
-        organizationTargets: sourced(() => sourcing()),
-      })
-      w.hold(many(10))
-      await w.opened()
-      sourcing = () => {
-        sourcing = () => {}
-        comeTo(w, 95, 11)
-      }
-      comeTo(w, 11, 10)
-      while (w.declaredNames().length < 11) await new Promise(resolve => setImmediate(resolve))
-      expect(w.declaredNames()).toHaveLength(11)
-      await w.capabilities.placed()
-      expect(w.capabilities.refusalOf(last)).toMatchObject({ reason: 'lease-budget' })
-    })
-
-    it('those of a reconciliation that could not read, or threw, are still to come, and are counted no more once one was taken up', async () => {
-      const broken = { now: false }
-      const organizationTargets = sourced(() => {
-        if (broken.now) throw new Error('fixture: the sources threw')
-      })
-      const w = world(scopeTools(34), [TEMPLATE], { organizationTargets })
-      w.hold(many(10))
-      await w.opened()
-      expect(await waits(w)).toBe(false)
-      w.hold('unreadable')
-      for (let at = 0; at < 90; at += 1) w.capabilities.changed()
-      await w.capabilities.settled()
-      expect(await waits(w)).toBe(true)
-      w.hold(many(11))
-      broken.now = true
-      await w.changed()
-      expect(await waits(w)).toBe(true)
-      broken.now = false
-      await w.changed()
-      expect(w.declaredNames()).toHaveLength(11)
-      expect(await waits(w)).toBe(false)
-    })
-
-    it('a process that registers none counts them no more either, and is told by what it declares', async () => {
-      const w = world([], [TEMPLATE], { tools: { leases: 34, items: 0 } })
-      w.hold(many(10))
-      await w.capabilities.follow()
-      for (let at = 0; at < 90; at += 1) w.capabilities.changed()
-      await w.capabilities.settled()
-      expect(await waits(w)).toBe(false)
-      comeTo(w, 95, 10)
-      await turns(8)
-      await w.capabilities.placed()
-      expect(w.capabilities.refusalOf(last)).toMatchObject({ reason: 'lease-budget' })
-      w.hold(many(94))
-      await w.changed()
-      expect(await waits(w)).toBe(true)
-    })
-
-    it('none of them is known to be small: a few that nothing was registered of yet wait', async () => {
-      const w = world(scopeTools(34), [TEMPLATE], { tools: { leases: 34, items: 183 } })
-      await w.opened()
-      for (let at = 0; at < 7; at += 1) w.capabilities.changed()
-      expect(await waits(w)).toBe(true)
-    })
+      provisionMany: async () => ({ kind: 'committed', items: [{ status: 'ready' }] }),
+    } as never
+    const w = world(scopeTools(34), [TEMPLATE], { organizationTargets })
+    w.hold(many(80))
+    await w.opened()
+    broken = true
+    w.hold(many(95))
+    await w.changed()
+    expect(await w.capabilities.refusalNow(last)).toEqual(NO_PLACE)
+    w.hold('unreadable')
+    expect(await w.capabilities.refusalNow(last)).toBeUndefined()
+    w.hold(many(95))
+    w.adoptionTakes(1000)
+    broken = false
+    w.capabilities.changed()
+    const told = await Promise.race([
+      w.capabilities.refusalNow(last),
+      w.capabilities.settled().then(() => 'settled'),
+    ])
+    expect(told).toEqual(NO_PLACE)
+    await w.capabilities.settled()
   })
 
-  it('waits while one is refused, so that the next one is told the same', async () => {
-    const w = world()
-    w.roomFor(1)
-    w.hold(many(2))
-    await w.opened()
-    w.hold(many(3))
-    await w.capabilities.placed()
-    expect(w.capabilities.refusalOf({ holdingRef: 'held-n002' })).toMatchObject({
-      reason: 'item-budget',
-    })
+  it('a process that registers none tells the same', async () => {
+    const w = world([], [TEMPLATE], { tools: { leases: 34, items: 0 } })
+    w.hold(many(80))
+    await w.capabilities.follow()
+    w.hold(many(95))
+    expect(await w.capabilities.refusalNow(last)).toEqual(NO_PLACE)
+  })
+
+  it('reads nothing for a category without gates, one holding where the category is not known, and all of them only for one with gates', async () => {
+    const w = await full()
+    const readsFor = async (published: object) => {
+      w.asked()
+      const told = await w.capabilities.refusalNow(published as never)
+      return [told?.reason, w.asked().length]
+    }
+    expect(await readsFor({ holdingRef: 'held-x', category: 'skill' })).toEqual([undefined, 0])
+    expect(await readsFor({ holdingRef: 'held-x' })).toEqual([undefined, 1])
+    expect(await readsFor(last)).toEqual(['lease-budget', 2])
+    expect(await readsFor({ holdingRef: 'held-n094' })).toEqual(['lease-budget', 3])
+    expect(await readsFor({ category: 'probe', name: 'n094' })).toEqual(['lease-budget', 2])
+    expect(await readsFor({ category: 'probe', name: 'nobody' })).toEqual([undefined, 2])
   })
 })
 
@@ -1128,10 +1058,12 @@ describe('an adoption that keeps failing', () => {
     await w.again(5000, 'conflict')
     await vi.waitFor(() => expect(woken).toBe(true))
     expect(await w.stateOf('alpha')).toEqual({ kind: 'refused', reason: 'unadopted' })
-    expect(w.capabilities.refusalOf({ holdingRef: 'held-alpha' })).toEqual({ reason: 'unadopted' })
+    expect(w.capabilities.refusalOf({ category: 'probe', name: 'alpha' })).toEqual({
+      reason: 'unadopted',
+    })
     await w.changed()
     expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
-    expect(w.capabilities.refusalOf({ holdingRef: 'held-alpha' })).toBeUndefined()
+    expect(w.capabilities.refusalOf({ category: 'probe', name: 'alpha' })).toBeUndefined()
     expect(w.declaredNames()).toEqual(['probe.alpha'])
   })
 

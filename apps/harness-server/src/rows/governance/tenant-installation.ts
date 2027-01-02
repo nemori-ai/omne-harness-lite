@@ -406,7 +406,7 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
       ...assembly.settings,
       ...through,
       refusalOf: capabilities.refusalOf,
-      reconciled: capabilities.placed,
+      refusalNow: capabilities.refusalNow,
     },
     assets: holdingsOf(options),
     open: () => (opening ??= open()),

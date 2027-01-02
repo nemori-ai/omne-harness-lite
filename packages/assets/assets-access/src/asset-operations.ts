@@ -73,7 +73,9 @@ export type AssetOperationsInput = Readonly<{
       ) => Promise<Readonly<{ providerId: string; definitionId: string }> | undefined>)
     | undefined
   /** What keeps a holding that was just published from being used now, in words for a person; undefined when nothing does. */
-  hindrance?: ((tenant: TenantId, holding: string) => Promise<string | undefined>) | undefined
+  hindrance?:
+    | ((tenant: TenantId, holding: string, category?: string) => Promise<string | undefined>)
+    | undefined
 }>
 
 const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
@@ -575,9 +577,13 @@ async function withSettingsHolding(
 
 const notedBy =
   ({ hindrance }: AssetOperationsInput) =>
-  async <T extends Answer<'commit-asset-upload'>>(tenant: TenantId, answer: T): Promise<T> => {
+  async <T extends Answer<'commit-asset-upload'>>(
+    tenant: TenantId,
+    answer: T,
+    category?: string,
+  ): Promise<T> => {
     if (answer.outcome !== 'succeeded' || hindrance === undefined) return answer
-    const note = await hindrance(tenant, answer.body.holding).catch(() => undefined)
+    const note = await hindrance(tenant, answer.body.holding, category).catch(() => undefined)
     return note === undefined ? answer : { ...answer, body: { ...answer.body, note } }
   }
 
@@ -738,7 +744,9 @@ function writeOperations(
             expect: body.expect,
           }),
         )
-        return 'outcome' in outcome ? outcome : noted(body.tenant, published(outcome))
+        return 'outcome' in outcome
+          ? outcome
+          : noted(body.tenant, published(outcome), body.category)
       })
     },
     async 'begin-asset-upload'(call, body) {

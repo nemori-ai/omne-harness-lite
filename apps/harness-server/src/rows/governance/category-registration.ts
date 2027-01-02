@@ -13,27 +13,11 @@ export const MAX_DECLARED_BYTES = 1024 * 1024
 /** What one registration declares: its record is answered back whole, and one too long for an answer never ends. */
 const REGISTERED_AT_ONCE = 384 * 1024
 const SCOPE_ITEMS = 1024
-const ONE_MORE = { leases: 8, items: 128, bytes: 256 * 1024 }
 
 export type ToolPlaces = Readonly<{ leases: number; items: number }>
 type Declaration = GovernedCategoryCapability['declaration']
 export const itemsOf = ({ settings, permissions }: Declaration) =>
   settings.reduce((sum, { items }) => sum + items.length, 0) + permissions.length
-
-export function isNearlyFull(
-  held: readonly GovernedCategoryCapability[],
-  tools: ToolPlaces,
-  unseen: number,
-): boolean {
-  const items = held.reduce((sum, each) => sum + itemsOf(each.declaration), tools.items)
-  const bytes = held.reduce((sum, each) => sum + declaredBytes(each), 0)
-  const coming = unseen + 1
-  return (
-    held.length + tools.leases + unseen + ONE_MORE.leases > MAX_SCOPE_LEASES ||
-    items + coming * ONE_MORE.items > SCOPE_ITEMS ||
-    bytes + coming * ONE_MORE.bytes > MAX_DECLARED_BYTES
-  )
-}
 
 export type RegistrationOptions = Readonly<{
   scope: GovernanceScope
