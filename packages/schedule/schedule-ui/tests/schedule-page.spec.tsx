@@ -552,13 +552,3 @@ it('L4c a next page whose list changed since says so, and 重试 reads the list 
   expect(row('你建的日程')).toBeTruthy()
   expect(screen.queryByRole('alert')).toBeNull()
 })
-
-it('L3c a list that kept changing while it was read says that, not that the service is down, with 重试', async () => {
-  const fake = createFakeClient<Client>(OPERATIONS)
-  render(<SchedulePage client={fake.client} tenant={TENANT} />)
-  await answer(await fake.next('list-schedules'), CHANGED)
-  const alert = screen.getByRole('alert')
-  expect(alert.textContent).toContain('内容一直在变，稍后再试。')
-  fireEvent.click(within(alert).getByRole('button', { name: '重试' }))
-  expect((await fake.next('list-schedules')).body).toMatchObject({ cursor: null })
-})

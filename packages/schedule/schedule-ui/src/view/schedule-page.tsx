@@ -32,7 +32,7 @@ import {
   type Succeeded,
 } from '../model/words.ts'
 import { planText } from '../model/rhythm.ts'
-import { laterPage, shown } from './shown.ts'
+import { retryOf, shown } from './shown.ts'
 import { ReadOnEnd } from './read-on-end.tsx'
 import { JobDetailView, type JobDetailProps } from './job-detail.tsx'
 import type { JobDetail } from '../model/jobs.ts'
@@ -491,7 +491,7 @@ function LaterPage({
   Choice): JSX.Element {
   const [page, reread] = useReading<Page>(cursor, signal => readPage(cursor, signal))
   return (
-    <ReadBlock {...laterPage(page, LIST_REFUSED, reread, fromStart)}>
+    <ReadBlock read={shown(page, LIST_REFUSED)} onRetry={retryOf(page, reread, fromStart)}>
       {value => (
         <>
           <Rows items={value.items} {...choice} />

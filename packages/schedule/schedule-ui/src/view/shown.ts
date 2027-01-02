@@ -32,21 +32,9 @@ export function shown<T>(
   }
 }
 
-/** A page after a cursor, and what its 重试 does: when the list changed since, the cursor is of no use, and the list is read from the start. */
-export function laterPage<T>(
-  reading: Reading<T>,
-  refused: () => string,
+/** What 重试 of a page after a cursor does: when the list changed since, the cursor is of no use, and the list is read from the start. */
+export const retryOf = (
+  page: Reading<unknown>,
   again: () => void,
   fromStart: () => void,
-): Readonly<{ read: BlockRead<T>; onRetry: () => void }> {
-  return reading.kind === 'unreadable' && reading.reason === 'changed'
-    ? {
-        read: {
-          kind: 'unreadable',
-          tone: UNREADABLE_TONE.changed,
-          text: '列表变了，从头看。',
-        },
-        onRetry: fromStart,
-      }
-    : { read: shown(reading, refused), onRetry: again }
-}
+): (() => void) => (page.kind === 'unreadable' && page.reason === 'changed' ? fromStart : again)

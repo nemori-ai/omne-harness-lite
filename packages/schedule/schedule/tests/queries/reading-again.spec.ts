@@ -125,9 +125,10 @@ describe('a query whose basis changes while it is read', () => {
     expect(await ask(createScheduleQueryApplication(f.dependencies).queries, f)).toMatchObject({
       kind: 'error',
       error: {
-        code: 'stale_cursor',
+        code: 'stale_basis',
         message: 'It kept changing while it was read',
         retryable: true,
+        details: { reason: 'kept_changing' },
       },
     })
     expect(f.calls.filter(step => step === 'authorize')).toHaveLength(READINGS)

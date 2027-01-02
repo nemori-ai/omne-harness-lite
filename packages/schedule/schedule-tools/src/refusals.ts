@@ -108,15 +108,16 @@ const REFUSALS: Readonly<Record<ScheduleDomainError['code'], Told>> = {
     closed(said(error), 'end the rule before that, or write one that needs no calendar'),
   invalid_transition: notInThisState,
   revision_conflict: changedMeanwhile,
-  stale_basis: () => ({
+  stale_basis: (_called, { details }) => ({
     kind: 'busy',
-    why: 'the calendar or the settings it rests on changed while it was being written',
+    why:
+      details['reason'] === 'kept_changing'
+        ? 'what it reads kept changing while it was read'
+        : 'the calendar or the settings it rests on changed while it was being written',
     again: 'now',
   }),
   stale_cursor: called =>
-    Reflect.get(called.params, 'after') === undefined
-      ? { kind: 'busy', why: 'what it reads kept changing while it was read', again: 'now' }
-      : wrong(called, ['after'], 'it is of an older list; leave it out to start again'),
+    wrong(called, ['after'], 'it is of an older list; leave it out to start again'),
   operation_key_conflict: () =>
     closed('this call already carried another write', 'send it as a call of its own'),
   preparation_conflict: silent,
