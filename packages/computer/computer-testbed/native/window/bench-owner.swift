@@ -8,6 +8,7 @@ private final class Stamped: NSWindow {
 
 @MainActor final class BenchOwner: NSObject, NSApplicationDelegate, NSWindowDelegate {
   private let bench = Bench()
+  private let grid = argument("grid") == "yes" ? Grid(frame: NSRect(x: 0, y: 0, width: 460, height: 340)) : nil
   private let text = NSTextView(frame: NSRect(x: 0, y: 0, width: 460, height: 370))
   private let isPerson = argument("trial") == "person"
   private let editor = Composing()
@@ -38,7 +39,7 @@ private final class Stamped: NSWindow {
   func applicationDidFinishLaunching(_: Notification) {
     if !isPerson || argument("second") == "yes" {
       let box = isPerson ? CGRect(x: 340, y: 120, width: 460, height: 400) : wantedPlace()
-      acted = window("Testbed bench", box, bench.view)
+      acted = window("Testbed bench", box, grid.map(besides) ?? bench.view)
       acted?.orderFrontRegardless()
     }
     if isPerson { openWork() }
@@ -96,6 +97,15 @@ private final class Stamped: NSWindow {
     place(made, box)
     return made
   }
+  /// The cells, and what shows others in their place.
+  private func besides(_ grid: Grid) -> NSView {
+    let all = NSView(frame: NSRect(x: 0, y: 0, width: 460, height: 370))
+    let next = NSButton(title: "Next sheet", target: grid, action: #selector(Grid.next))
+    next.frame = NSRect(x: 20, y: 340, width: 120, height: 28)
+    all.addSubview(grid)
+    all.addSubview(next)
+    return all
+  }
   private func openWork() {
     text.isRichText = false
     text.isAutomaticSpellingCorrectionEnabled = false
@@ -137,7 +147,7 @@ private final class Stamped: NSWindow {
     now["visible"] = acted.isVisible
     now["frame"] = placeOf(acted)
     now["documents"] = argument("documents") == "yes" ? NSDocumentController.shared.documents.count : 0
-    return now.merging(bench.holds()) { mine, _ in mine }
+    return now.merging(grid?.holds() ?? bench.holds()) { mine, _ in mine }
   }
 
   private func obey(_ order: [String: Any]) {
@@ -206,7 +216,7 @@ private final class Stamped: NSWindow {
 
   private func tell() {
     settled = true
-    if let acted { log.write("places", bench.places(in: acted)) }
+    if let acted, grid == nil { log.write("places", bench.places(in: acted)) }
     log.write("ready", [
       "pid": Int(getpid()), "window": (acted ?? work)?.windowNumber ?? 0, "work": work?.windowNumber ?? 0,
       "key": work?.isKeyWindow ?? false,
