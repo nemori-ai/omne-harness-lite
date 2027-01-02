@@ -41,6 +41,12 @@ describe('an address is found as the instance it is, for those who have a relati
     for (const at of ['/w', '/', '/w/blogs', '/w/blog/../shop', 'w/blog', 'src', ''])
       expect(await asked(at), at).toEqual(NONE)
     expect(await w.instances.enclosing(BOB, '/w/blog/src')).toEqual(NONE)
+    // Whichever was registered first, and never by where this process happens to run.
+    const whole = await registered(w, '/w')
+    expect(await asked('/w/blog/src')).toEqual({ ...located(blog), address: '/w/blog' })
+    expect(await asked('/w/shop')).toEqual({ ...located(whole), address: '/w' })
+    await registered(w, process.cwd())
+    for (const at of ['src', '.', '']) expect(await asked(at), at).toEqual(NONE)
     w.authority.admits(() => 'unavailable')
     expect(await asked('/w/blog/src')).toMatchObject({ kind: 'unavailable' })
   })
