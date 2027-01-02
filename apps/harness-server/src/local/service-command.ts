@@ -15,6 +15,7 @@ import { parseArgs } from 'node:util'
 import { resolveLocations, SERVER_HOME_ENV } from './locations.ts'
 import { UsageError } from './serve-command.ts'
 import { readSettings } from './settings.ts'
+import { superviseStopLimitOf } from '../stop-limits.ts'
 
 export const SERVICE_USAGE =
   'usage: service install [--install-root <abs dir>] [--distribution <abs json>] | service uninstall'
@@ -22,8 +23,11 @@ export const SERVICE_USAGE =
 /** The one launchd job of this machine's server: installing again replaces it. */
 export const SERVICE_LABEL = 'ai.nemori.omne.harness-server'
 
-/** How long an install waits for the job it replaced to let go before it loads the new one: input bound. */
-const RELOAD_WITHIN_MS = 60_000
+/** launchd kills a job that is still there this long after it asked it to stop: 20 s when it is not told. */
+const EXIT_TIMEOUT_S = Math.ceil(superviseStopLimitOf({}) / 1_000) + 1
+
+/** How long an install waits for the job it replaced to let go before it loads the new one: as long as that may stop. */
+const RELOAD_WITHIN_MS = (EXIT_TIMEOUT_S + 30) * 1_000
 
 type Run = (args: readonly string[]) => Readonly<{ code: number; stdout: string }>
 export type ServiceDeps = Readonly<{
@@ -125,6 +129,8 @@ ${pairs}
   </dict>
   <key>ThrottleInterval</key>
   <integer>10</integer>
+  <key>ExitTimeOut</key>
+  <integer>${String(EXIT_TIMEOUT_S)}</integer>
   <key>StandardOutPath</key>
   <string>${xml(join(logs, 'supervisor-crash.log'))}</string>
   <key>StandardErrorPath</key>

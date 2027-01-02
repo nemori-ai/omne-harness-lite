@@ -22,13 +22,17 @@ if (act === 'telemetry') process.stdout.write('{"kind":"telemetry","level":"info
 process.stdout.write('not a record\\n')
 process.stderr.write('a word on stderr\\n')
 process.send({ announce: 'routes', routes: [] })
-process.on('message', said => { if (said.control === 'ping') process.send({ control: 'pong', working: ['t/ses_1'] }) })
+process.on('message', said => {
+  if (said.control === 'ping') process.send({ control: 'pong', working: ['t/ses_1'] })
+  if (said.control === 'stop') ends()
+})
 process.once('disconnect', () => process.exit(0))
-process.on('SIGTERM', () => {
+const ends = () => {
   if (act === 'stays' || act === 'late-stays') return
   say({ kind: 'shutdown-result', overall: act === 'unfinished' ? 'incomplete' : 'settled' })
   process.exit(0)
-})
+}
+process.on('SIGTERM', () => { if (!args.includes('storage')) ends() })
 setTimeout(() => say({ kind: 'startup-result', accepting: act !== 'refuses' }), act.startsWith('late') ? 3000 : 0)
 if (act === 'late-heard') setInterval(() => process.send({ control: 'starting' }), 100)
 setInterval(() => undefined, 1000)
@@ -213,6 +217,36 @@ describe('one child of the daemon', () => {
       expect(await stopChild(child as never, 100)).toEqual({ overall: 'incomplete' })
       expect(killed).toBe(0)
     }
+  })
+
+  it.each([
+    ['while it is waited for', false],
+    ['before it was told to stop', true],
+  ])('has only the shorter time once the stop is asked for again: %s', async (_, before) => {
+    const killed: string[] = []
+    const exited = Promise.withResolvers<void>()
+    const child = {
+      role: 'worker' as const,
+      slot: 1,
+      pid: 1,
+      process: {
+        exitCode: null,
+        signalCode: null,
+        kill: (signal: string) => {
+          killed.push(signal)
+          if (signal === 'SIGKILL') exited.resolve()
+          return true
+        },
+      },
+      exited: exited.promise,
+      shutdown: Promise.resolve(undefined),
+    }
+    const again = new AbortController()
+    if (before) again.abort()
+    const stopping = stopChild(child as never, 600_000, { stopNow: again.signal, limitMs: 20 })
+    again.abort()
+    expect(await stopping).toEqual({ overall: 'incomplete' })
+    expect(killed).toEqual(['SIGTERM', 'SIGKILL'])
   })
 
   it('cannot start a child without an entry script', () => {

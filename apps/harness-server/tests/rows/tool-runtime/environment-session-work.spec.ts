@@ -18,6 +18,7 @@ function environmentOver(verdict: ReleaseToolCaller | (() => Promise<ReleaseTool
   const holder = toolRuntimeHolder({ root: {} } as unknown as Context)
   const { input } = createReleaseEnvironment(holder, identity, {
     places: noSandbox,
+    checkArguments: async () => ({ kind: 'valid' }),
     workspaces: () => undefined,
     kinds: () => undefined,
     commitAttempts: 1,

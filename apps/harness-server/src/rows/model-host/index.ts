@@ -257,19 +257,21 @@ const bodyOf = (input: ModelHostRowInput) =>
     await child
     let disposing: Promise<void> | undefined
     return {
-      drain: async deadline => {
+      drain: async (deadline, { calledOff, waitsFor }) => {
         if (drain === undefined) return { kind: 'settled' }
+        const { inFlight: atFirst } = await drain(AbortSignal.abort())
+        if (atFirst > 0 && !calledOff.aborted) waitsFor(atFirst)
         const expired = new AbortController()
         const timer = monotonicClock.after(deadline - monotonicClock.now())
         void timer.promise.then(() => expired.abort())
-        const drained = await drain(expired.signal)
+        const drained = await drain(AbortSignal.any([expired.signal, calledOff]))
         timer.cancel()
         if (!drained.quiesced)
           return { kind: 'incomplete', detail: 'the model runtime did not close its admission' }
         if (drained.inFlight === 0) return { kind: 'settled' }
         return {
           kind: 'incomplete',
-          detail: `${drained.inFlight} model call(s) or result push(es) still ran at the drain deadline; the stop aborts them and their outcome stays unknown`,
+          detail: `${drained.inFlight} model call(s) or result push(es) still ran ${calledOff.aborted ? 'when the drain was called off' : 'at the drain deadline'}; the stop aborts them and their outcome stays unknown`,
         }
       },
       stop: async deadline => {

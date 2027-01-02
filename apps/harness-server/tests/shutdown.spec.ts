@@ -13,7 +13,14 @@ import {
   type ShutdownClock,
   type ShutdownRecord,
 } from '../src/shutdown.ts'
-import type { LifecycleHandle, LifecyclePhase, RowId, StopResult } from '../src/types.ts'
+import type {
+  DrainWaiting,
+  LifecycleHandle,
+  LifecyclePhase,
+  RowId,
+  StopResult,
+} from '../src/types.ts'
+import type { ShutdownOptions } from '../src/shutdown.ts'
 
 const row = (id: string) => id as RowId
 const DEADLINE_MS = 1000
@@ -494,9 +501,10 @@ describe('X-9 排空：业务阶段之前，先让有 drain 的行做完已经�
 
   function draining(
     calls: Calls,
-    drain: (deadline: number) => Promise<StopResult>,
+    drain: (deadline: number, waiting: DrainWaiting) => Promise<StopResult>,
     clock: FakeClock = fakeClock(),
     drainMs: number | null = DRAIN_MS,
+    more: Pick<ShutdownOptions, 'stopNow' | 'waitsFor'> = {},
   ) {
     const deadlines: Record<string, number> = {}
     const modelHost = handle(
@@ -508,17 +516,20 @@ describe('X-9 排空：业务阶段之前，先让有 drain 的行做完已经�
         return { kind: 'settled' }
       },
       {
-        drain: async deadline => {
+        drain: async (deadline, waiting) => {
           calls.push('drain:agent-host')
           deadlines['drain'] = deadline
-          return drain(deadline)
+          return drain(deadline, waiting)
         },
       },
     )
     const registry = rowSupervision({ clock })
     for (const h of fullSet(calls, { 'agent-host': modelHost })) registry.add(h)
     const run = () =>
-      runShutdown(registry, EXPECTED, DEADLINE_MS, clock, drainMs === null ? {} : { drainMs })
+      runShutdown(registry, EXPECTED, DEADLINE_MS, clock, {
+        ...more,
+        ...(drainMs === null ? {} : { drainMs }),
+      })
     return { run, clock, deadlines }
   }
 
@@ -602,6 +613,76 @@ describe('X-9 排空：业务阶段之前，先让有 drain 的行做完已经�
     const report = await run()
     expect(report.drains?.[0]?.result).toEqual({ kind: 'failed', detail: 'boom' })
     expect(calls).toContain('stop:storage')
+  })
+
+  describe('停止又被要求了一次', () => {
+    const answers = (_: number, { calledOff }: DrainWaiting) =>
+      new Promise<StopResult>(resolve =>
+        calledOff.addEventListener('abort', () =>
+          resolve({ kind: 'incomplete', detail: 'left 1' }),
+        ),
+      )
+
+    it('排空中：不再等，照行自己的话记，期限从这时起算关闭那一段，其余的行照次序停', async () => {
+      const calls: Calls = []
+      const again = new AbortController()
+      const told: unknown[] = []
+      const { run, clock, deadlines } = draining(
+        calls,
+        (deadline, waiting) => {
+          waiting.waitsFor(2)
+          return answers(deadline, waiting)
+        },
+        fakeClock(),
+        DRAIN_MS,
+        { stopNow: again.signal, waitsFor: (...said) => void told.push(said) },
+      )
+      const done = run()
+      await flush()
+      expect(told).toEqual([[2, DRAIN_MS]])
+      expect(calls).toEqual(['stop:server-entry', 'drain:agent-host'])
+      clock.advance(1000)
+      again.abort()
+      const report = await done
+      expect(report.drains?.[0]?.result).toEqual({ kind: 'incomplete', detail: 'left 1' })
+      expect(deadlines['stop']).toBe(DEADLINE_MS + 1000)
+      expect(calls).toContain('stop:storage')
+    })
+
+    it('排空中而那一行不理会：片刻之后照样往下停', async () => {
+      const calls: Calls = []
+      const again = new AbortController()
+      const never = () => new Promise<StopResult>(() => {})
+      const { run, clock } = draining(calls, never, fakeClock(), DRAIN_MS, {
+        stopNow: again.signal,
+      })
+      const done = run()
+      await flush()
+      again.abort()
+      clock.advance(500)
+      const report = await done
+      expect(report.drains?.[0]?.result).toEqual({
+        kind: 'incomplete',
+        detail: 'the drain was called off',
+      })
+      expect(calls).toContain('stop:storage')
+    })
+
+    it('排空之前就又来一次：行一开始就知道不等', async () => {
+      const seen: boolean[] = []
+      const { run } = draining(
+        [],
+        async (_, { calledOff }) => {
+          seen.push(calledOff.aborted)
+          return { kind: 'settled' }
+        },
+        fakeClock(),
+        DRAIN_MS,
+        { stopNow: AbortSignal.abort() },
+      )
+      expect((await run()).overall).toBe('settled')
+      expect(seen).toEqual([true])
+    })
   })
 
   it('没有给排空期限：不调用 drain，报告里没有这一项', async () => {

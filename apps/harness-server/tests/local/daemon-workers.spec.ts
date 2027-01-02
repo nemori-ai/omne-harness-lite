@@ -673,6 +673,48 @@ describe('N workers under one daemon', () => {
     expect(await served.closed, stopReport(served)).toBe(0)
   }, 240_000)
 
+  it('creates a session on a worker that does not hold the tenant, the moment another worker came to hold it', async () => {
+    const { env } = await setUpPort()
+    const served = daemon(env, daemonDistribution('reader', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result')
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    await loadedUp(Number(started?.['port']), served, 2)
+    const stateRoot = join(String(env['OMNE_SERVER_HOME']), 'state')
+    const doors = [
+      await doorTo(socketOf(stateRoot, { role: 'worker', slot: 1 })),
+      await doorTo(socketOf(stateRoot, { role: 'worker', slot: 2 })),
+    ]
+    const home = join(root, 'cli-reader')
+    mkdirSync(home, { recursive: true })
+    const omne = async (slot: number, ...args: string[]) => {
+      const server = doors[slot - 1]?.origin ?? ''
+      const ran = await runOmne({ args, home, server, cwd: root, credential: 'a-test-password' })
+      if (ran.status !== 0) throw new Error(`omne ${args.join(' ')}: ${ran.stdout}${ran.stderr}`)
+      return bodyOf(ran)
+    }
+    const storage = await connectStorage(socketOf(stateRoot, { role: 'storage' }))
+    try {
+      await omne(1, 'register', '--login-identifier', 'reader')
+      await omne(1, 'login', '--login-identifier', 'reader')
+      // A call of the tenant alone: the worker it reaches holds the tenant from then on.
+      await omne(1, 'list-sessions')
+      const scope = { kind: 'tenant', tenant: savedTenant(home) } as const
+      expect(await storage.ownerOf(leaseKeyOf(scope, TENANT_UNIT_DOMAIN))).toEqual({
+        owner: 'worker-1',
+        live: true,
+      })
+      const made = ['create-session', '--definition', 'general-purpose']
+      expect(
+        (await omne(2, ...made, '--model', 'anthropic/claude-sonnet-5.6'))['session'],
+      ).toBeTypeOf('string')
+    } finally {
+      storage.close()
+      for (const door of doors) door.close()
+      served.child.stdin?.end()
+    }
+    expect(await served.closed, stopReport(served)).toBe(0)
+  }, 240_000)
+
   it('lets the worker that takes the slot claim the session again, at the next epoch, after its holder fell', async () => {
     const { env, port } = await setUpPort()
     const served = daemon(env, daemonDistribution('adopt', 2))
