@@ -30,6 +30,7 @@ import {
 } from './boundary.ts'
 import { predictionInput, QueryObservation } from './observation.ts'
 import { agenda } from './agenda.ts'
+import { readOfOneMoment, type ReadAction, type ReadingOf } from './reading.ts'
 
 const LimitsSchema = z.strictObject({
   timeoutMs: z.int().positive().max(2_147_483_647),
@@ -103,10 +104,10 @@ export function createScheduleQueryApplication(
     !dependencies.store
   )
     throw new TypeError('Schedule query providers must be explicit')
-  function run<I, O>(
-    action: Parameters<QueryObservation['authorize']>[0],
+  function run<I extends object, O>(
+    action: ReadAction,
     schema: z.ZodType<I>,
-    work: (observation: QueryObservation, access: ReadAccess, request: I) => Promise<O>,
+    work: ReadingOf<I, O>,
   ) {
     return async (context: ScheduleCallContext, input: I): Promise<ScheduleQueryResult<O>> => {
       const parsedContext = ScheduleCallContextSchema.safeParse(context)
@@ -122,10 +123,8 @@ export function createScheduleQueryApplication(
           details: {},
         })
       try {
-        const observation = new QueryObservation(dependencies, freeze(parsedContext.data))
-        const access = await observation.authorize(action)
-        const value = await work(observation, access, request.data)
-        return { kind: 'ok', value }
+        const first = new QueryObservation(dependencies, freeze(parsedContext.data))
+        return { kind: 'ok', value: await readOfOneMoment(first, action, request.data, work) }
       } catch (error) {
         return invalid(
           error instanceof QueryFailure

@@ -163,7 +163,10 @@ export async function dispatchWorld(options: DispatchWorldOptions = {}) {
     if (created.kind !== 'committed') throw new Error(JSON.stringify(created))
     return created.value.scheduleId
   }
-  const facet = (from: ReturnType<typeof dispatcher>) =>
+  const facet = (
+    from: ReturnType<typeof dispatcher>,
+    change: Partial<Parameters<typeof createScheduleJobs>[0]> = {},
+  ) =>
     createScheduleJobs({
       sql,
       owner: context.owner,
@@ -173,6 +176,7 @@ export async function dispatchWorld(options: DispatchWorldOptions = {}) {
       ...(options.agent === undefined ? {} : { executor: () => options.agent }),
       reach: options.reach ?? (async () => 'unknown'),
       marks: options.marks ?? (async () => []),
+      ...change,
     })
   const rows = (sql: string) => world.sql(sql) as Record<string, unknown>[]
   return {
