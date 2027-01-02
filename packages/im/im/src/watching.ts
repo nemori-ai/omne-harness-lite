@@ -10,21 +10,21 @@ export function createWatching(
   return async (tenant: string, id: string): Promise<void> => {
     const read = await store.exchange(tenant, id)
     if (read.kind !== 'read' || read.value?.watched === undefined) return
-    const { watched, state, answered, home } = read.value
-    const session = state === 'talking' && answered < watched ? (home?.session ?? null) : null
+    const { watched, home } = read.value
     const is =
-      session === null
-        ? 'rests'
-        : await talks.rests(tenant, session).catch(() => 'unknown' as const)
+      home?.session == null
+        ? 'gone'
+        : await talks.rests(tenant, home.session).catch(() => 'unknown' as const)
     await register.change(tenant, id, async now => {
       if (now.watched !== watched) return { answer: null }
-      if (is === 'going' || is === 'unknown')
+      const isWaitedFor = now.state === 'talking' && now.answered < watched
+      if (isWaitedFor && (is === 'going' || is === 'unknown'))
         return { command: { exchange: now, due: register.looksAgain(now) }, answer: null }
       const { watched: _seen, ...exchange } = now
-      const isUnanswered = is === 'failed' && now.state === 'talking' && now.answered < watched
       const about = { who: '', text: '', at: clock.now() }
       const owes = [owedOf('not-answered', `${id}/${String(watched)}`, now, about)]
-      return { command: { exchange, ...(isUnanswered ? { owes } : {}) }, answer: null }
+      const told = isWaitedFor && is === 'failed' ? { owes } : {}
+      return { command: { exchange, ...told }, answer: null }
     })
   }
 }

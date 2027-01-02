@@ -103,6 +103,7 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
   /** Whose copies were let land, and how often nobody answers that. */
   const landing: string[] = []
   const deaf = { copies: 0 }
+  const looked: string[] = []
   /** What the platform has of the talk that is looked at. */
   const said: HistoryMessage[] = []
   const opens: ('open' | NotBegun | 'unknown')[] = []
@@ -297,8 +298,10 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
           landing.push(session)
           return 'let'
         }),
-        rests: (_tenant, session) =>
-          Promise.resolve(archived.has(session) ? 'gone' : (busy.get(session) ?? 'rests')),
+        rests: step(async (_tenant, session) => {
+          looked.push(session)
+          return archived.has(session) ? 'gone' : (busy.get(session) ?? 'rests')
+        }),
         stands: (_tenant, session) =>
           Promise.resolve({ kind: 'read', value: archived.has(session) ? 'archived' : 'open' }),
       },
@@ -384,6 +387,7 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
     busy,
     landing,
     deaf,
+    looked,
     said,
     opens,
     inbox,

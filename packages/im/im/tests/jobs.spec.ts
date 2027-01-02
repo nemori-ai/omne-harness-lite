@@ -409,6 +409,45 @@ describe('made in a copy of its own', () => {
   })
 })
 
+describe('what is written down of a job in a copy', () => {
+  const jobOf = async ({ world }: At) => {
+    const read = await world.store.job(TENANT, 'call-1')
+    return read.kind === 'read' ? read.value : null
+  }
+  it('is that it is held, then that it is to be let until the copy heard it, and then that it was', async () => {
+    const at = await asked()
+    await at.starts()
+    expect(await jobOf(at)).toMatchObject({ copy: 'held' })
+    expect(at.world.textsTo(maker(at))[0]).toContain('a copy of your own')
+    at.world.deaf.copies = 2
+    await gives(at)
+    expect(await jobOf(at)).toMatchObject({ copy: 'letting', state: 'working', given: 1 })
+    await gives(at, 'g2', '苏州 1321 件')
+    const letting = await jobOf(at)
+    expect(letting).toMatchObject({ copy: 'letting', given: 2 })
+    expect(Date.parse(letting!.due!) - Date.parse(at.world.now())).toBe(15_000)
+    await goesOn(at.world, at.im, 16_000)
+    expect(await jobOf(at)).toMatchObject({ copy: 'let', due: null, given: 2 })
+  })
+
+  it('is nothing where it is made right in the workspace, and it says so', async () => {
+    const at = await asked(THERE)
+    await at.starts()
+    expect(await jobOf(at)).not.toHaveProperty('copy')
+    expect(at.world.textsTo(maker(at))[0]).toContain('Make it in this workspace.\n')
+  })
+})
+
+it('a round that makes something and breaks off is at rest: those who answer hear that nothing came', async () => {
+  const at = await asked()
+  at.world.busy.set('room/im/job/call-1', 'going')
+  await at.starts()
+  await goesOn(at.world, at.im, 16_000)
+  at.world.busy.set('room/im/job/call-1', 'failed')
+  for (const _look of [1, 2]) await goesOn(at.world, at.im, 16_000)
+  expect(told(at)).toEqual([expect.stringContaining('Nothing came so far')])
+})
+
 describe('the person hears', () => {
   const heard = ({ world }: At) => [...world.told.values()]
   it('that what they let be made was not begun, and why', async () => {
