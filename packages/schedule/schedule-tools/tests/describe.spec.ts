@@ -22,6 +22,7 @@ function reading(
     context: async () => context,
     now: () => NOW as never,
     newSessionDefaults: async () => FOR_NEW,
+    workspaceAt: async () => null,
     ...overrides,
   })
   const detach = attachScheduleReads(controller.signal, reads)

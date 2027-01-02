@@ -156,7 +156,8 @@ type Reader<K extends ReadArguments['command']> = (
 
 const preview: Reader<'preview'> = async ({ queries, context, defaults }, params, now) => {
   const { definition, schedule, count } = params
-  const full = definition === undefined ? undefined : definitionOf(definition, await defaults())
+  const full =
+    definition === undefined ? undefined : definitionOf(definition, await defaults(definition))
   if (full !== undefined && full.kind !== 'read') return fail(unreadFailure(full))
   const source =
     full === undefined

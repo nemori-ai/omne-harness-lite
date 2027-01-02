@@ -42,7 +42,13 @@ it('finds the instance a directory is in and the way there, by where its path re
 
 it('tells nothing of a path that is no directory of the asker: not there, a file, led outside by a link, or held by nobody', async () => {
   const { base, root, asked, place } = world()
-  for (const path of [join(root, 'nope'), join(root, 'a.md'), join(root, 'a.md/b'), 'a\0b'])
+  for (const path of [
+    join(root, 'nope'),
+    join(root, 'a.md'),
+    join(root, 'a.md/b'),
+    `${root}\0`,
+    '.',
+  ])
     expect(await place(path), path).toEqual(NONE)
   expect(asked).toEqual([])
   expect(await place(join(root, 'out'))).toEqual(NONE)

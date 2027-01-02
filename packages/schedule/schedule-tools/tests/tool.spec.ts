@@ -130,7 +130,7 @@ describe('one call is one write the domain answers', () => {
       scope(blind),
     )
     expect(text).toBe(
-      'it broke inside: this session cannot be read now, so what the new session leaves out cannot be filled in. This is a fault of the tool, not of your call. Nothing was done.',
+      'it broke inside: this session, or the workspace the work names by its directory, cannot be read now, so the new session cannot be filled in. This is a fault of the tool, not of your call. Nothing was done.',
     )
     expect(service.asked).toEqual([])
     const read = { calls: 0 }

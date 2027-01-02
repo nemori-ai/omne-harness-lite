@@ -133,7 +133,7 @@ async function start(
   { jobs, context, defaults }: JobsFaces,
   operationKey: string,
 ): Promise<Answer> {
-  const completed = completeAgentWork(params.work, await defaults())
+  const completed = completeAgentWork(params.work, await defaults(params.work))
   if (completed.kind === 'refused')
     return fail(unreadFailure(unreadAt('work', params.work, completed.reason)))
   if (completed.kind !== 'completed') return fail(unreadFailure(completed))

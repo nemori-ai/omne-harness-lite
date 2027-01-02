@@ -1,5 +1,5 @@
 import { realpath, stat } from 'node:fs/promises'
-import { relative, sep } from 'node:path'
+import { isAbsolute, relative, sep } from 'node:path'
 import type { Access, WorkspaceId } from '@omne-harness/legal-identity'
 import type { InstanceId, Read, WorkspaceInstances } from '@omne-harness/workspace-contract'
 
@@ -32,7 +32,7 @@ export async function placeOfDirectory(
   if (instances === undefined)
     return { kind: 'unavailable', diagnostic: 'the workspace row is not there' }
   const none = { kind: 'read', value: null } as const
-  const real = path.includes('\0') ? null : await standing(path)
+  const real = isAbsolute(path) && !path.includes('\0') ? await standing(path) : null
   if (real === null) return none
   const found = await instances.enclosing(access, real)
   if (found.kind === 'unavailable') return found

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { directoryWrittenIn } from '@omne-harness/schedule-contract'
 import type {
   ScheduleCallContext,
   ScheduleCommands,
@@ -9,6 +10,8 @@ import type {
 } from '@omne-harness/schedule-contract'
 import type { ToolExecutionContext, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 
+type WorkspaceAt = Exclude<NonNullable<ScheduleSessionDefaults['at']>['workspace'], string | null>
+
 export type ScheduleCallSource = Readonly<{
   tenant: string
   call: string
@@ -18,13 +21,16 @@ export type ScheduleCallSource = Readonly<{
   now(): ScheduleInstant
   /** What a new session takes from the session of this call when the work leaves it out; undefined when it cannot be read now. With the session itself it is what `defaults()` of the faces answers. */
   newSessionDefaults(): Promise<ScheduleSessionDefaults['forNew'] | undefined>
+  /** The workspace whose root this directory is: null when the caller has none there, undefined when that cannot be told now. */
+  workspaceAt(directory: string): Promise<WorkspaceAt | null | undefined>
 }>
 
 export type ScheduleFaces = Readonly<{
   commands: ScheduleCommands
   queries: ScheduleQueries
   context: ScheduleCallContext
-  defaults(): Promise<ScheduleSessionDefaults>
+  /** What the place of the call fills in for what was written: a definition, or work by itself. */
+  defaults(written: unknown): Promise<ScheduleSessionDefaults>
 }>
 
 export type ScheduleUnreachable = Readonly<{
@@ -83,11 +89,20 @@ export function bindScheduleReads(source: ScheduleReadSource): ScheduleReads {
       if (context.owner.kind !== 'tenant' || context.owner.tenantId !== source.tenant)
         return { kind: 'unreachable', reason: 'forbidden' }
       const current = context.originatingSessionRef
-      const defaults = async () => {
-        const forNew = await Promise.resolve()
-          .then(() => source.newSessionDefaults())
+      const told = <T>(ask: () => Promise<T>) =>
+        Promise.resolve()
+          .then(ask)
           .catch(() => undefined)
-        return { current, forNew: forNew ?? null }
+      const defaults = async (written: unknown) => {
+        const forNew = await told(() => source.newSessionDefaults())
+        const filling = { current, forNew: forNew ?? null }
+        const directory = directoryWrittenIn(written)
+        if (directory === null) return filling
+        const workspace = await told(() => source.workspaceAt(directory))
+        return {
+          ...filling,
+          at: { directory, workspace: workspace === undefined ? 'unread' : workspace },
+        } as const
       }
       return { queries, context, defaults }
     },

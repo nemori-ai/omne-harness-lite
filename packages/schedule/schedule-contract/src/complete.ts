@@ -23,6 +23,11 @@ export type ScheduleSessionDefaults = Readonly<{
     emptied?: true
     holdsCopy?: true
   }> | null
+  /** The workspace at the directory the work writes one by. Null: none of the caller's stands there; `unread`: that cannot be told now. */
+  at?: Readonly<{
+    directory: string
+    workspace: z.infer<typeof ScheduleWorkspaceInputSchema> | 'unread' | null
+  }>
 }>
 
 type Json = Readonly<Record<string, unknown>>
@@ -35,6 +40,8 @@ const NOWHERE =
   'session.workspace: the session of the caller has no workspace attached any more; name the workspace or the DRB the new session is to work in'
 const COPIES =
   'session.drbRef: the session of the caller works in an isolated copy, which is gone once its work is over; name the workspace or the DRB the new session is to work in'
+const NOT_YOURS =
+  'session.workspace: no workspace of yours has this directory as its root; write the absolute path of one that has, or leave it out for the one this session works in. Only a person adds a directory as a workspace'
 const NEW_SESSION = ['agentDefinitionRef', 'modes', 'workspace'] as const
 const record = (value: unknown): Json | null =>
   typeof value === 'object' && value !== null ? (value as Json) : null
@@ -50,7 +57,29 @@ function placedRef(at: string, ref: unknown, defaults: ScheduleSessionDefaults):
 }
 const isStop = (value: unknown): value is Stop => record(value)?.['kind'] === 'refused'
 
-function sessionOf(session: Json, defaults: ScheduleSessionDefaults): Json | Stop {
+/** The session of new agent work with the workspace it writes by a directory, where it writes one so. */
+const byDirectory = (work: unknown): Json | null => {
+  const session = record(record(work)?.['session'])
+  return typeof session?.['workspace'] === 'string' ? session : null
+}
+
+/** The directory agent work writes its workspace by, in a definition or by itself; null when it writes none. */
+export function directoryWrittenIn(written: unknown): string | null {
+  const purpose = record(record(written)?.['purpose'])
+  const session = byDirectory(purpose === null ? written : purpose['work'])
+  return session === null ? null : (session['workspace'] as string)
+}
+
+function sessionOf(written: Json, defaults: ScheduleSessionDefaults): Json | Stop {
+  const directory = written['workspace']
+  if (typeof directory !== 'string') return filled(written, defaults)
+  const at = defaults.at?.directory === directory ? defaults.at.workspace : 'unread'
+  if (at === 'unread') return { kind: 'basis-unavailable' }
+  if (at === null) return { kind: 'refused', reason: NOT_YOURS }
+  return filled({ ...written, workspace: at }, defaults)
+}
+
+function filled(session: Json, defaults: ScheduleSessionDefaults): Json | Stop {
   if (session['mode'] === 'existing') {
     const sessionRef = placedRef('session.sessionRef', session['sessionRef'], defaults)
     return isStop(sessionRef) ? sessionRef : { ...session, sessionRef }
