@@ -20,6 +20,7 @@ const STEPS = [
   'cancelled',
   'terminal',
   'archive',
+  'refuse',
   'unreadable',
   'no-port',
   'unknown',
@@ -47,6 +48,7 @@ function world(next: () => number) {
     readable: true,
     port: true,
     archived: false,
+    refusing: false,
     unknown: false,
   }
   const committed = new Set<string>()
@@ -67,6 +69,7 @@ function world(next: () => number) {
               sends.push({ request: input.request, wake: input.wake })
               if (committed.has(input.request)) return 'sent'
               if (at.archived) return { refused: 'archived' }
+              if (at.refusing) return { refused: 'content' }
               if (at.unknown) {
                 if (next() < 0.5) committed.add(input.request)
                 return 'unknown'
@@ -116,6 +119,7 @@ async function run(seed: number) {
     else if (chosen === 'continued' || chosen === 'cancelled' || chosen === 'terminal')
       w.close(chosen)
     else if (chosen === 'archive') w.at.archived = true
+    else if (chosen === 'refuse') w.at.refusing = true
     else if (chosen === 'unreadable') w.at.readable = !w.at.readable
     else if (chosen === 'no-port') w.at.port = !w.at.port
     else w.at.unknown = !w.at.unknown
@@ -141,8 +145,9 @@ describe('where one result of a Models call ends, over random interleavings (C5,
         expect(places, where).toBe(1)
         expect(final.ok.evidence, where).toEqual(callCompletion(ids.call, VERSION))
       } else {
-        expect(final, where).toEqual({ failure: { kind: 'denied' } })
-        expect([places, w.at.archived], where).toEqual([0, true])
+        const kind = w.at.archived ? 'denied' : 'invalid'
+        expect(final, where).toMatchObject({ failure: { kind } })
+        expect([places, w.at.archived || w.at.refusing], where).toEqual([0, true])
       }
       for (const sent of w.sends) expect(sent.wake, where).toBe(w.at.wait !== 'cancelled')
     }

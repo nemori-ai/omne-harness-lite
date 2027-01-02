@@ -33,6 +33,39 @@ it('uses the selected model trigger without an operator override', () => {
     }).kind,
   ).toBe('needs-compaction')
 })
+describe('an upstream that keeps room for its reply takes less input than its window', () => {
+  const WINDOW = '1048576'
+  const verdict = (amount: string, input: string | null, triggerPercent: string) => {
+    const whole = fixtureBudget(amount)
+    const limit = input ?? WINDOW
+    return judgeBudget({
+      whole: { ...whole, checks: whole.checks.map(check => ({ ...check, limit })) },
+      fixedPart: fixtureBudget('1'),
+      context: {
+        window: { provided: WINDOW, upstream: [] },
+        input: input === null ? null : { provided: input, upstream: [] },
+        output: { provided: '393216', upstream: [] },
+        compactionTriggerPercent: '40',
+      },
+      limits: [],
+      policy: createDefaultCompactionPolicy({ config: { triggerPercent } }).config,
+    }).kind
+  }
+
+  it('compacts before the input it refuses, where the trigger lies above that', () => {
+    // The input of a long session that its upstream refused, under a trigger of 95 percent (996147).
+    expect(verdict('918263', '917504', '95')).toBe('needs-compaction')
+    expect(verdict('917504', '917504', '95')).toBe('fits')
+    expect(verdict('918263', null, '95')).toBe('fits')
+  })
+
+  it('leaves a trigger that lies below it where it was', () => {
+    for (const input of ['917504', null]) {
+      expect(verdict('419430', input, '40')).toBe('fits')
+      expect(verdict('419431', input, '40')).toBe('needs-compaction')
+    }
+  })
+})
 it('keeps configured trigger parameters in its adopted digest', () => {
   const base = createDefaultCompactionPolicy()
   const changed = createDefaultCompactionPolicy({

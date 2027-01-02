@@ -23,7 +23,8 @@ import { executionFailures, historyOf, onReleaseTree, pollUntil } from '../suppo
 import type { SeenCompaction } from '../support/seen-compaction.ts'
 
 const SUMMARY = 'release-summary-marker: prior investigation completed; finish the original task.'
-const LARGE_HISTORY = 'memo '.repeat(12_000)
+// The history of one round alone has to outgrow what the trigger leaves over the fixed part.
+const LARGE_HISTORY = 'memo '.repeat(36_000)
 const TOOL = JSON.stringify({
   command: 'execute',
   intent: 'print a marker',
@@ -116,7 +117,7 @@ function modelScript(
             { ...serving, choices: [{ delta: { content: `history-round-${requests.length}: ` } }] },
             ...Array.from({ length: 12 }, () => ({
               ...serving,
-              choices: [{ delta: { content: 'memo '.repeat(1_000) } }],
+              choices: [{ delta: { content: 'memo '.repeat(3_000) } }],
             })),
             {
               ...serving,
@@ -175,8 +176,8 @@ async function compactionRun(
     {
       permission: 'bypass-permissions',
       collaboration: 'co-work',
-      // The budget holds the fixed part (system prompt, twelve resident tools) and the protected tail.
-      compactionTriggerPercent: '3',
+      // The budget holds the fixed part (system prompt, resident tools) twice over: more resident tools do not reach it.
+      compactionTriggerPercent: '6',
       compactionProvider: {
         binding: {
           authority: 'release/rules',

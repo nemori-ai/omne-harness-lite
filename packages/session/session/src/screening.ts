@@ -4,6 +4,7 @@ import {
   commandInput,
   type HeldMention,
   handedGraphProblem,
+  type InputSourceDeclaration,
   keepsTheWords,
   judgeIntakeBlocks,
   type Mention,
@@ -83,7 +84,19 @@ function processorsOf<P>(
   if ('ok' in processors && processors.ok.length === 0) return processors
   const accepts = acceptsOf(dependencies, input, tenant)
   if ('failure' in accepts) return accepts
-  return accepts.ok.subject !== 'member' && !accepts.ok.screened ? succeed([]) : processors
+  return skipsScreening(accepts.ok) ? succeed([]) : processors
+}
+
+const skipsScreening = (accepts: InputSourceDeclaration['accepts']): boolean =>
+  accepts.subject !== 'member' && !accepts.screened
+
+function isUnscreened<P>(
+  dependencies: Sources<P>,
+  { tenant }: SessionAccess<P>,
+  input: Ordinary,
+): boolean {
+  const accepts = acceptsOf(dependencies, input, tenant)
+  return 'ok' in accepts && skipsScreening(accepts.ok)
 }
 
 /** The input as the processors of its source left it; a block names the block it refused. */
@@ -328,6 +341,12 @@ export async function screenCommand<P>(
         )
   if ('failure' in effective) return effective
   const unmeasured = judgeIntakeBlocks(effective.ok)
+  if (unmeasured !== null && isUnscreened(dependencies, access, input))
+    return fail({
+      kind: 'invalid',
+      field: `${field}.blocks[${unmeasured.index}]`,
+      reason: `the source ${input.source} is declared unscreened: nothing measures what its blocks refer to, so it brings words only`,
+    })
   if (unmeasured !== null)
     return fail(
       unavailable(

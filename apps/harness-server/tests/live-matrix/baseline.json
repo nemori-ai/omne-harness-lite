@@ -81,14 +81,14 @@
       "costUsd": 0.00087
     },
     "alternate:deepseek/deepseek-v4.1-flash~anthropic/claude-haiku-5.5": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2027-01-02",
       "revisions": {
-        "deepseek/deepseek-v4.1-flash": "4",
+        "deepseek/deepseek-v4.1-flash": "5",
         "anthropic/claude-haiku-5.5": "6"
       },
-      "hitRate": 0.997,
+      "hitRate": 0.992,
       "dropped": 0,
-      "costUsd": 0.000798
+      "costUsd": 0.001104
     },
     "alternate:google/gemini-4-argon~anthropic/claude-haiku-5.5": {
       "measuredOn": "2027-01-01",
@@ -492,13 +492,13 @@
       "costUsd": 0.029578
     },
     "single:deepseek/deepseek-v4.1-flash": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2027-01-02",
       "revisions": {
-        "deepseek/deepseek-v4.1-flash": "4"
+        "deepseek/deepseek-v4.1-flash": "5"
       },
-      "hitRate": 0.998,
+      "hitRate": 0.997,
       "dropped": 0,
-      "costUsd": 0.000372
+      "costUsd": 0.000542
     },
     "single:deepseek/deepseek-v4.1-flash-1017": {
       "measuredOn": "2026-12-12",
