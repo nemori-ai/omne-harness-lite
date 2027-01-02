@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import {
+  agents,
   cliOk,
   direct,
   files,
@@ -22,6 +23,7 @@ import {
   toolCallsByRequest,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { registryAs, settled } from './release-support.ts'
 
 const RESEARCHER = "You are OMNE's researcher."
 /** A model that the scripted gateway can answer as; the researcher's own default is none. */
@@ -143,7 +145,7 @@ it(
 )
 
 it(
-  'the researcher is watched from its first action to its end: what took it long has to be opened against its sources by someone else, a short piece of work has not; no other agent is asked (DR-8)',
+  'what the researcher found for a while goes into its file before it looks up more; what it sends out and every other agent look on (DR-8)',
   { tags: ['slow'], timeout: 240_000 },
   async () => {
     const now = Date.now.bind(Date)
@@ -160,12 +162,10 @@ it(
     const exitCode = await onReleaseTree(
       {
         script: toolCallsByRequest(asked => {
-          const looked = asked.last?.from === 'tool'
-          if (looked && asked.transcript.includes('slow.md')) later = 11 * 60_000
+          if (asked.last?.from === 'tool') later += 11 * 60_000
           return plannedStep(asked)
         }),
         permission: 'bypass-permissions',
-        extraHistoryKinds: ['message.system_reminder'],
       },
       async tree => {
         const run = planner(tree)
@@ -174,24 +174,26 @@ it(
             (await cliOk(tree, ['create-session', '--definition', definition, '--model', MODEL]))
               .body['session'],
           )
-        const text = 'What we know now. '.repeat(120)
-        const found = (path: string) =>
-          [
-            [files('list', { path: '.' })],
-            [files('write', { path, text, mode: 'create' })],
-          ] as const
-        const [researcher, other] = [await sessionOf('deep-research'), await sessionOf('coding')]
+        const looksOn = [[files('list', { path: '.' })], [files('list', { path: './' })]] as const
+        const HELD = 'the answer was not written down since'
+        const researcher = await sessionOf('deep-research')
+        expect(await run(researcher, ...looksOn)).toContain(HELD)
+        const written = files('write', { path: 'found.md', text: 'So far.', mode: 'create' })
+        expect(await run(researcher, looksOn[0], [written], looksOn[1])).not.toContain(HELD)
+        expect(await run(await sessionOf('coding'), ...looksOn)).not.toContain(HELD)
 
-        const reminders = async (session: string) =>
-          JSON.stringify(await historyOf(tree, session)).split('nobody but you has opened').length -
-          1
-        await run(researcher, ...found('quick.md'))
-        expect(await reminders(researcher)).toBe(0)
-        // The file and the time are known only from the actions before, so a reminder at the end shows both are asked.
-        await run(researcher, ...found('slow.md'))
-        expect(await reminders(researcher)).toBe(1)
-        await run(other, ...found('other-slow.md'))
-        expect(await reminders(other)).toBe(0)
+        const sender = await sessionOf('deep-research')
+        const instruction = plan(...looksOn)
+        const sends = { mode: 'delegate', agent: 'research-reader', model: MODEL, instruction }
+        await run(sender, [agents('dispatch', sends)])
+        const [sent] = await pollUntil(
+          'the dispatch',
+          (await registryAs(tree, sender)).made,
+          all => all.length === 1,
+        )
+        const { results } = await settled(tree, sent!.session)
+        expect(results).toContain('found.md')
+        expect(results).not.toContain(HELD)
       },
     )
     expect(exitCode).toBe(0)

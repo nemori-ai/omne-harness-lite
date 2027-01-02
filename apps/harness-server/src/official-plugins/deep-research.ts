@@ -1,26 +1,23 @@
 import type { Context } from '@deepseek-ai/cordis'
 import {
   deepResearch as plugin,
+  RESEARCHER,
   type ResearchHost,
 } from '@omne-harness/deep-research-plugin/cordis'
-import { principalVerifierKey } from '@omne-harness/identity/cordis'
 import { settingItem, type SessionId } from '@omne-harness/session-contract'
 import { sessionWorkReaderOf } from '../entry/tool-requests.ts'
 import { sessionSettings } from '../rows/session-access/session-settings.ts'
-import { verifySessionWork } from '../rows/tool-runtime/session-work.ts'
+import { sessionWorkOf } from '../rows/tool-runtime/session-work.ts'
 
 const host: ResearchHost = {
-  needs: [principalVerifierKey],
-  async workOf(ctx, given) {
+  async isLed(ctx, given) {
     const { principal } = given as Readonly<{ principal?: unknown }>
-    const caller = await verifySessionWork(ctx.get(principalVerifierKey, false), principal)
-    if (caller.kind !== 'session') return undefined
+    const caller = sessionWorkOf(principal)
+    if (caller === undefined) return false
     const { tenant } = caller.principal
     const session = caller.session as SessionId
     const read = await sessionWorkReaderOf(ctx)({ principal, tenant, session })
-    if (read === undefined || 'failure' in read) return undefined
-    const waiting = (read.ok.backgroundCalls ?? []).some(({ settled }) => settled === undefined)
-    return { session, waiting }
+    return read !== undefined && 'ok' in read && read.ok.definition.adopted.name === RESEARCHER
   },
   async settingOf(ctx: Context, setting, { tenant }, work) {
     const { changes, definition, relation } = work

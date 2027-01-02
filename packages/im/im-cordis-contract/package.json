@@ -33,7 +33,6 @@
     "@deepseek-ai/cordis": "catalog:",
     "@omne-harness/assets": "workspace:*",
     "@omne-harness/dynamis": "workspace:*",
-    "@omne-harness/dynamis-cordis": "workspace:*",
     "@omne-harness/im-contract": "workspace:*",
     "@omne-harness/json-text": "workspace:*",
     "@omne-harness/settings": "workspace:*",
@@ -41,6 +40,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@omne-harness/dynamis-cordis": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

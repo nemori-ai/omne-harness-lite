@@ -16,10 +16,11 @@ import type {
 import type { ToolDependencies } from './construction.ts'
 import { tenantKey } from './boundary.ts'
 import { digestOf as canonicalDigest } from './evidence.ts'
+import { refusalIn } from './refusal.ts'
 
 export type Invocation =
   | Readonly<{ kind: 'port-failed'; failure: ToolFailure }>
-  | Readonly<{ kind: 'start-refused' }>
+  | Readonly<{ kind: 'start-refused'; reason: string }>
   | Readonly<{ kind: 'binding-failed' }>
   | Readonly<{ kind: 'binding-unanswered'; failure: ToolFailure }>
   | Readonly<{ kind: 'binding-threw' }>
@@ -41,12 +42,16 @@ function resumeInput(
   return succeed({ state: kept.state, response: wait.response })
 }
 
-const UNANSWERED: ReadonlySet<ToolFailure['kind']> = new Set(['unavailable', 'commit-unknown'])
+const REFUSED = 'the start was refused before it began'
+const failedStart = (failure: ToolFailure): Invocation =>
+  refusalIn(failure) === null ? { kind: 'binding-unanswered', failure } : { kind: 'binding-failed' }
 
-function failedStart(failure: ToolFailure): Invocation {
-  return UNANSWERED.has(failure.kind)
-    ? { kind: 'binding-unanswered', failure }
-    : { kind: 'binding-failed' }
+/** What keeps a run from being handed to its author. A segment after a wait ends by a refusal; a first start is kept, as its exclusion asks the same binding. */
+function notHanded(start: ToolStartRecord, failure: ToolFailure): Invocation {
+  const refusal = start.kind === 'resume' ? refusalIn(failure) : null
+  return refusal === null
+    ? { kind: 'port-failed', failure }
+    : { kind: 'start-refused', reason: `its author could not take it up (${refusal})` }
 }
 
 export function createBindingInvoker<P, B extends ContentBlock, E>(
@@ -67,6 +72,9 @@ export function createBindingInvoker<P, B extends ContentBlock, E>(
     const ofCall = lives.get(key) ?? new Map<ToolOperationId, ToolLiveExecution>()
     lives.set(key, ofCall.set(start.operation, live))
   }
+  const resolve = (access: CallAccess<P>, { request }: ToolRecovery, { kind }: ToolStartRecord) =>
+    bindings.resolve({ ...access, request, ...(kind === 'resume' && { isResuming: true }) })
+
   const invoke = async (
     step: CallAccess<P>,
     recovery: ToolRecovery,
@@ -74,29 +82,24 @@ export function createBindingInvoker<P, B extends ContentBlock, E>(
   ): Promise<Invocation> => {
     const access = { principal: step.principal, tenant: step.tenant, call: step.call }
     const permit = await authority.prepare({ ...access, start, request: recovery.request })
-    if ('failure' in permit)
-      return permit.failure.kind === 'denied' && start.kind === 'start'
-        ? { kind: 'start-refused' }
-        : { kind: 'port-failed', failure: permit.failure }
-    const binding = await bindings.resolve({ ...access, request: recovery.request })
-    if ('failure' in binding) return { kind: 'port-failed', failure: binding.failure }
+    if ('failure' in permit) {
+      const refusal = refusalIn(permit.failure)
+      if (refusal === null) return { kind: 'port-failed', failure: permit.failure }
+      const reason = start.kind === 'start' ? REFUSED : `its start was refused (${refusal})`
+      return { kind: 'start-refused', reason }
+    }
+    const binding = await resolve(access, recovery, start)
+    if ('failure' in binding) return notHanded(start, binding.failure)
     const preparation = recovery.preparations.at(-1)
     if (preparation === undefined)
-      return {
-        kind: 'port-failed',
-        failure: { kind: 'invalid', field: 'call', reason: 'no-preparation' },
-      }
+      return notHanded(start, { kind: 'invalid', field: 'call', reason: 'no-preparation' })
     const environment = await environmentOf(step, recovery, preparation)
     if ('failure' in environment) return { kind: 'port-failed', failure: environment.failure }
     const bound = binding.ok
     if (start.kind === 'resume' && bound.kind !== 'checkpointed')
-      return {
-        kind: 'port-failed',
-        failure: { kind: 'invalid', field: 'binding', reason: 'not-checkpointed' },
-      }
+      return notHanded(start, { kind: 'invalid', field: 'binding', reason: 'not-checkpointed' })
     const resumed = start.kind === 'resume' ? resumeInput(recovery, start) : null
-    if (resumed !== null && 'failure' in resumed)
-      return { kind: 'port-failed', failure: resumed.failure }
+    if (resumed !== null && 'failure' in resumed) return notHanded(start, resumed.failure)
     try {
       const input = { ...access, permit: permit.ok, request: recovery.request }
       const live =
@@ -120,7 +123,7 @@ export function createBindingInvoker<P, B extends ContentBlock, E>(
     start: ToolStartRecord,
   ): Promise<Outcome<ToolStartLookup, ToolFailure>> => {
     const access = { principal: step.principal, tenant: step.tenant, call: step.call }
-    const binding = await bindings.resolve({ ...access, request: recovery.request })
+    const binding = await resolve(access, recovery, start)
     if ('failure' in binding) return binding
     const found = await binding.ok.inspectStart({ ...access, start })
     if ('ok' in found && found.ok.kind === 'live') keepLive(step, start, found.ok.execution)

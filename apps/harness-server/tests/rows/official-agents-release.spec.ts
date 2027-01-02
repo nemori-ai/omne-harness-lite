@@ -191,8 +191,8 @@ describe('the official agents on the release tree', () => {
     },
   )
 
-  it.each(['general-purpose', 'coding', 'deep-research', 'work'])(
-    'what the registry holds with the Plugin %s and not without it is what its manifest lists (C15)',
+  it.each(['general-purpose', 'coding', 'deep-research', 'work', 'office-files'])(
+    'what the registry holds with the Plugin %s and not without it is what its manifest lists, and one binding of each tool it puts (C15)',
     { tags: ['slow'], timeout: 300_000 },
     async name => {
       let without: readonly string[] = []
@@ -202,10 +202,19 @@ describe('the official agents on the release tree', () => {
       )
       const exit = await onReleaseTree({ script: listening().script }, async tree => {
         const own = await settledForAll(tree)
-        const lists = (await listedBy(tree, name)).map(({ point, key }) => `${point}/${key}/`)
-        expect(own.filter(each => !without.includes(each)).toSorted()).toEqual(
-          [...lists, `plugin.plugins/${name}/`].toSorted(),
+        const members = await listedBy(tree, name)
+        const more = own.filter(each => !without.includes(each))
+        const bindings = more.filter(each => each.startsWith('tool.bindings/'))
+        expect(more.filter(each => !bindings.includes(each)).toSorted()).toEqual(
+          [
+            ...members.map(({ point, key }) => `${point}/${key}/`),
+            `plugin.plugins/${name}/`,
+          ].toSorted(),
         )
+        const tools = members.filter(({ point }) => point === 'tool.tools').map(({ key }) => key)
+        expect(bindings).toHaveLength(tools.length)
+        for (const tool of tools)
+          expect(bindings.filter(each => each.includes(`"${tool}"`))).toHaveLength(1)
         expect(without.filter(each => !own.includes(each))).toEqual([])
       })
       expect(exit).toBe(0)
@@ -225,9 +234,16 @@ describe('the official agents on the release tree', () => {
           await made(tree, '--definition', 'coding')
           expect(await createUnnamed(tree)).toMatchObject({ outcome: 'invalid' })
           expect(await plugins(tree)).toEqual(
-            ['coding', 'deep-research', 'goal', 'guardian', 'im', 'long-run', 'work'].map(
-              isOfficial,
-            ),
+            [
+              'coding',
+              'deep-research',
+              'goal',
+              'guardian',
+              'im',
+              'long-run',
+              'office-files',
+              'work',
+            ].map(isOfficial),
           )
           await publish(tree, 'mine', 'type: master')
           const [first] = await turn(tree, requests, await made(tree, '--definition', 'mine'))
@@ -241,6 +257,7 @@ describe('the official agents on the release tree', () => {
             ['deep-research', 'official'],
             ['examiner', 'official'],
             ['general-purpose', 'official'],
+            ['im-reply', 'official'],
             ['research-designer', 'official'],
             ['research-reader', 'official'],
             ['work', 'official'],
@@ -260,6 +277,7 @@ describe('the official agents on the release tree', () => {
               'guardian',
               'im',
               'long-run',
+              'office-files',
               'work',
             ].map(isOfficial),
           )

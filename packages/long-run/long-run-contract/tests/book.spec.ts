@@ -237,6 +237,22 @@ describe('words and changes', () => {
     expect(refused(record(book, { words: 'new', asks: [] }, '6'))).toEqual({ kind: 'nothing-said' })
   })
 
+  it('may change an ask once they have their outcome, which they keep; they are no ground for anything else', () => {
+    const changes = [{ ask: 'R1', says: '只看，先不动手' }] as const
+    const before = ok(record(take(open, [word('5')]), { words: 'new', aside: '好' }, '6'))
+    const next = ok(record(before, { words: ['W1'], changes }, '7'))
+    expect(next.asks[0]).toMatchObject({ says: '只看，先不动手', revision: 2 })
+    expect(next.items).toEqual(before.items)
+    const unsaid = `W${before.head.words + 1}` as const
+    for (const given of [
+      { words: [unsaid], changes },
+      { words: ['W1'], aside: 'x' },
+    ] as const)
+      expect(refused(record({ ...before, items: [] }, given, '7'))).toMatchObject({
+        kind: 'no-such-item',
+      })
+  })
+
   it('are not needed to keep what comes next', () => {
     const next = ok(record(open, { words: [], next: [{ ask: 'R1', says: '从 HT015 起' }] }, '6'))
     expect(next.asks[0]).toMatchObject({ next: '从 HT015 起', revision: 1, standing: OPEN })

@@ -131,7 +131,7 @@ export const HOST_TIMERS: Readonly<Record<string, number>> = {
   'packages/schedule/schedule/src/prediction/budget.ts': 1,
   'packages/schedule/schedule/src/queries/observation.ts': 1,
   'packages/session/session-access/src/request-drain.ts': 1,
-  'packages/session/session-adapters/src/cordis/journal-interpretation.ts': 1,
+  'packages/session/session-adapters/src/cordis/interpretation-retry.ts': 1,
   'packages/session/session-adapters/src/cordis/tool-log-consumption.ts': 2,
   'packages/session/session-contract/src/mentions.ts': 1,
   'packages/session/session-cordis-contract/src/mention-finding.ts': 2,

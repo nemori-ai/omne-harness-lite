@@ -1,6 +1,6 @@
 import type { PermissionUpperBound } from '@omne-harness/permissions'
-import type { LoopExtensionDeclaration } from './extensions.ts'
 import type { DefaultModel, Inheritance } from './inheritance.ts'
+import type { LetThroughRequest } from './let-through.ts'
 
 export const ATTRIBUTE_ITEMS = [
   'first_token_wait_limit',
@@ -42,17 +42,7 @@ export const INSTRUCTION_LIMITS = Object.freeze({
 export const AGENT_TYPES = ['master', 'non-master'] as const
 export type AgentType = (typeof AGENT_TYPES)[number]
 
-export const MAX_DEFINITION_EXTENSIONS = 16
-
 export const SUMMARY_LIMITS = Object.freeze({ maxBytes: 1000 })
-
-export function summaryProblem(summary: string): string | undefined {
-  if (summary.trim() === '') return 'summary: says nothing'
-  const bytes = new TextEncoder().encode(summary).byteLength
-  return bytes > SUMMARY_LIMITS.maxBytes
-    ? `summary: ${bytes} UTF-8 bytes exceed ${SUMMARY_LIMITS.maxBytes}`
-    : undefined
-}
 
 export type AgentDefinition = {
   readonly category: 'AgentDefinition'
@@ -64,13 +54,13 @@ export type AgentDefinition = {
   readonly attributes: readonly AttributeDeclaration[]
   readonly instructions?: readonly InstructionSection[]
   readonly permissionBounds?: readonly PermissionUpperBound[]
+  readonly letThrough?: readonly LetThroughRequest[]
   /** The loop a session of this definition runs when it selects none; the official loop when not written. */
   readonly defaultLoop?: string
   /** The loops a session of this definition may run; not written, any loop that fits. */
   readonly allowedLoops?: readonly string[]
   readonly defaultModel?: DefaultModel
   readonly inherit?: Inheritance
-  readonly extensions?: readonly LoopExtensionDeclaration[]
 }
 
 export type AgentDefinitionListing = Readonly<{ name: string; type: AgentType; summary: string }>

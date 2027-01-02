@@ -5,6 +5,7 @@ export {
   askedIn,
   blocksOf,
   madeCalls,
+  modelTexts,
   plainOf,
   type Block,
   type Entry,

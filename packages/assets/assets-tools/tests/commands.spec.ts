@@ -943,10 +943,24 @@ describe('settings', () => {
         'region          "eu"                         from the organization   "eu"|"us"   cannot be written here: locked by the organization',
         'credential      secret                       set',
         'invoke          permission                   not read here',
-        'configure writes or clears an ordinary setting. A secret or a permission is set by a person, on the settings page or on a card.',
+        'configure writes or clears an ordinary setting. A secret or a permission is set by a person, on the page of note docs or on a card.',
         'tree rev 7c1f.41',
       ),
     )
+  })
+
+  it('one that is of an earlier version of the asset is listed as not in force, and is neither written nor cleared', async () => {
+    const { w, s } = configuring()
+    const item = { kind: 'unsettled', item: 'target', title: '地址', revision: '4' } as const
+    w.settings.items.set('note/docs', [item])
+    const why =
+      '"地址" waits for what was set under an earlier version of the asset, which is not carried over yet'
+    expect(await s.text('settings', DOCS)).toContain(`target   not in force   ${why}`)
+    for (const change of [{ value: 'x' }, { clear: true }])
+      expect(
+        await s.failure('configure', { id: 'c9', ...DOCS, item: 'target', ...change }),
+      ).toContain(`target is not in force: ${why}`)
+    expect(w.settings.written).toEqual([])
   })
 
   it('says of a secret only whether it is set, or that this is not known', async () => {
@@ -1047,6 +1061,20 @@ describe('settings', () => {
       `OmneExtensions settings ${CORRECT}name: no independent settings are declared under it; it is written as <provider>/<definition>; you gave "plugin:brief/missing".`,
     )
   })
+
+  it.each([
+    ['plugin:brief/mode', 'on the page of plugin brief'],
+    ['calendar/environment', 'on the settings page'],
+  ])('tells the page a person changes %s on: %s', async (name, page) => {
+    const { w, s } = configuring()
+    const found = DOCS_SETTINGS.find(one => one.item === 'program-calls')!
+    w.settings.items.set(`independent/${name}`, [
+      { ...found, writable: 'by-person' } as typeof found,
+    ])
+    const text = await s.text('settings', { category: 'independent', name })
+    expect(text).toContain(`it is for a person to set, ${page}`)
+    expect(text).toContain(`is set by a person, ${page} or on a card.`)
+  })
 })
 
 // AS-28: the agent writes an ordinary setting of the tenant layer, and nothing else.
@@ -1086,12 +1114,12 @@ describe('configure', () => {
     [
       'a secret',
       'credential',
-      'did not run: credential is a secret, and its value is not written through this tool. Sending it again will not help. Instead: ask the person to set it on the settings page.',
+      'did not run: credential is a secret, and its value is not written through this tool. Sending it again will not help. Instead: ask the person to set it on the page of note docs.',
     ],
     [
       'a permission',
       'invoke',
-      'did not run: invoke is a permission, and it is not read or written through this tool. Sending it again will not help. Instead: the person decides it on a card or on the settings page.',
+      'did not run: invoke is a permission, and it is not read or written through this tool. Sending it again will not help. Instead: the person decides it on a card or on the page of note docs.',
     ],
     [
       'a setting that is not there',
@@ -1118,9 +1146,9 @@ describe('configure', () => {
     const found = DOCS_SETTINGS.find(one => one.item === 'program-calls')!
     w.settings.items.set('note/docs', [{ ...found, writable: 'by-person' } as typeof found])
     const why =
-      'program-calls cannot be written here: it is for a person to set, on the settings page'
+      'program-calls cannot be written here: it is for a person to set, on the page of note docs'
     expect(await s.text('settings', DOCS)).toContain(
-      'it is for a person to set, on the settings page',
+      'it is for a person to set, on the page of note docs',
     )
     for (const change of [{ value: true }, { clear: true }])
       expect(
@@ -1132,7 +1160,7 @@ describe('configure', () => {
     const { w, s } = configuring()
     const found = DOCS_SETTINGS.find(one => one.item === 'program-calls')!
     w.settings.items.set('note/docs', [{ ...found, writable: 'experiment' } as typeof found])
-    const why = 'it is an experiment, which a person sets on the settings page'
+    const why = 'it is an experiment, which a person sets on the page of note docs'
     const listed = await s.text('settings', DOCS)
     expect(listed).toMatch(/^program-calls\s+false\s+default\s+boolean\s+cannot be written here/mu)
     expect(listed).toContain(why)

@@ -89,12 +89,20 @@ const EXPECTED: Readonly<
   IM: [
     ['start', 'ask', ['send']],
     ['follow', 'ask', ['follow']],
+    ['reply', 'ask', ['reply']],
+    ['draft', 'ask', ['propose']],
+    ['give', 'ask', ['give']],
+    ['check', 'ask', ['look']],
     ['look', 'auto', ['help', 'people', 'read']],
   ],
   LongRun: [
     ['open', 'ask', ['open']],
     ['write', 'auto', ['record', 'done', 'wait']],
     ['read', 'auto', ['help', 'show']],
+  ],
+  Office: [
+    ['look', 'auto', ['help', 'render']],
+    ['recalc', 'ask', ['recalc']],
   ],
   SwitchWorkspace: [['invoke', 'ask', []]],
   Workspace: [
@@ -117,6 +125,7 @@ const EXPECTED: Readonly<
     ['change', 'auto', ['publish', 'enable', 'disable', 'remove']],
     ['run-code', 'auto', ['publish', 'install', 'enable']],
     ['connect-source', 'ask', ['publish', 'enable']],
+    ['change-let-through', 'ask', ['publish', 'enable']],
     ['export', 'auto', ['export']],
     ['configure', 'ask', ['configure']],
     ['clear-data', 'ask', ['clear-data']],
@@ -183,7 +192,7 @@ describe('the gates of the release tools', () => {
         'derive',
         'help',
       ],
-      IM: ['done'],
+      IM: ['ask', 'done'],
     })
     const catalog = releaseCatalog(release)
     for (const entry of release.manifest.entries) {

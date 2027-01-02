@@ -4,6 +4,12 @@ import type { CameFrom, Found, LogEntry, SessionReads } from '../src/index.ts'
 
 export const at = (session = 'work'): At => ({ tenant: 'tenant-1', session })
 const text = (words: string) => ({ kind: 'text', text: words })
+/** A text a result holds for a person alone: an app draws it, and no model is given it. */
+export const forPerson = (words: string) => ({
+  ...text(words),
+  visibility: { toHuman: true, toModel: false },
+})
+type Given = string | ReturnType<typeof forPerson>
 
 /** Logs in memory, written as Session writes them. */
 export function world() {
@@ -39,13 +45,13 @@ export function world() {
     const callId = `call-${String((calls += 1))}`
     const call = { kind: 'tool_call', callId, name: tool, arguments: given }
     write(session, 'message.assistant', { message: { role: 'assistant', blocks: [call] } })
-    return (result: string | readonly string[], outcome?: string) =>
+    return (result: Given | readonly Given[], outcome?: string) =>
       write(session, 'message.tool', {
         message: {
           role: 'tool',
           blocks: [
             { kind: 'tool_result', callId, ...(outcome === undefined ? {} : { outcome }) },
-            ...[result].flat().map(text),
+            ...[result].flat().map(each => (typeof each === 'string' ? text(each) : each)),
           ],
         },
       })

@@ -46,7 +46,7 @@ it('reads a real complete catalog basis and observes a republished definition wi
   expect(after.value.revision).not.toBe(before.value.revision)
   expect(old).toEqual(preserved)
   expect(
-    evaluateSettings({ definition: oldView.definition, sources: oldView.state.sources }),
+    evaluateSettings({ definition: oldView.definition, sources: oldView.state?.sources }),
   ).toMatchObject({
     kind: 'complete',
     entries: expect.arrayContaining([

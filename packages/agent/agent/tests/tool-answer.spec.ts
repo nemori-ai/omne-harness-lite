@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { toolAnswer } from '../src/engine/reading.ts'
+import { textOf, toolAnswer } from '../src/engine/reading.ts'
 
 type Delivery = Parameters<typeof toolAnswer>[0]
-const text = (value: string) => ({ kind: 'text', text: value })
+const text = (value: string, toModel = true) => ({
+  kind: 'text',
+  text: value,
+  visibility: { toHuman: true, toModel },
+})
 const string = (value: string) => ({ kind: 'string', value })
 const number = (lexeme: string) => ({ kind: 'number', lexeme })
 const delivered = (data: unknown, terminal: unknown = { kind: 'completed' }) =>
@@ -38,6 +42,18 @@ describe('what a node of a loop hears of a tool result', () => {
     })
     expect(Object.keys(heard['data'] as object)).toContain('__proto__')
     expect(({} as Record<string, unknown>)['said']).toBeUndefined()
+  })
+
+  it('has nothing of what the result holds for a person alone', () => {
+    const { value, terminal } = delivered({ kind: 'none' })
+    const beside = { ...value, content: [...value.content, text('{"calls":[]}', false)] }
+    expect(toolAnswer({ terminal, value: beside } as unknown as Delivery)).toMatchObject({
+      text: 'first\nsecond',
+    })
+    const words = (...blocks: unknown[]) =>
+      textOf({ blocks } as unknown as Parameters<typeof textOf>[0])
+    expect(words(text('it ended'), text('{"calls":[]}', false))).toBe('it ended')
+    expect(words(text('said aloud', false))).toBe('said aloud')
   })
 
   it('has no value when the result has none, and a value that is not an object is itself', () => {

@@ -7,6 +7,8 @@ import type { ToolMediaStore } from '@omne-harness/tool-contract/provider'
 import {
   toolEntrySourcesKey,
   toolEntrySourcesPlugin,
+  toolFileComparersKey,
+  toolFileComparersPlugin,
   toolMediaStoreKey,
 } from '@omne-harness/tool-cordis-contract/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
@@ -26,6 +28,7 @@ import {
   PERMISSION_DECLARATIONS_POINT,
 } from '../../entry/permission-declarations.ts'
 import { defineRow } from '../../row.ts'
+import { portEffect } from '../plugin-host/port-effect.ts'
 import { programCallsAllowed } from '../plugin-host/program-calls.ts'
 import { pluginDataKey, type PluginDataService } from '../plugin-storage/service.ts'
 import { personAsk } from '../tool-hitl/person-ask.ts'
@@ -94,11 +97,13 @@ const toolsGuestForm = (
   products: () => GuestProducts | undefined,
   facts: NonNullable<GuestEntryShape['facts']>,
   mayProgramsCall: NonNullable<GuestEntryShape['mayProgramsCall']>,
+  effectOfPort: NonNullable<GuestEntryShape['portEffect']>,
 ): GuestForm => {
   const shape = Object.freeze({
     resultContract: createToolMessageResultCodec(1).adoption,
     asking,
     gates: declaredOf,
+    portEffect: effectOfPort,
     products,
     facts,
     mayProgramsCall,
@@ -136,7 +141,7 @@ export const toolEntrySourcesRow = defineRow({
   implementation: 'real',
   swap: 'rerun',
   manifest: {
-    provides: [toolEntrySourcesKey],
+    provides: [toolEntrySourcesKey, toolFileComparersKey],
     injects: [dynamisKey],
     sameProviderGroup: null,
   },
@@ -146,6 +151,7 @@ export const toolEntrySourcesRow = defineRow({
     inject: [dynamisKey],
     apply(ctx: Context) {
       ctx.plugin(toolEntrySourcesPlugin)
+      ctx.plugin(toolFileComparersPlugin)
       ;(ctx.get(dynamisKey) as DynamisService).put([
         {
           point: GUEST_FORMS_POINT,
@@ -162,6 +168,7 @@ export const toolEntrySourcesRow = defineRow({
                 verifySessionWork(toolRuntimeHolder(ctx).verifier(), principal, tenant),
               ),
               (tenant, plugin) => programCallsAllowed(ctx, tenant, plugin),
+              port => portEffect(ctx, port),
             ),
             gives: TOOLS_GIVES,
             example: TOOLS_EXAMPLE,

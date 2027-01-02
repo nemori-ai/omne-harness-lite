@@ -32,6 +32,7 @@ import {
   LOOP_EXTENSION_CATEGORY,
   loopExtensionBodyContract,
   loopExtensionCategoryDisplay,
+  type BuiltinExtensions,
   type ExtensionSources,
   type RunSetting,
   type TenantExtensionSources,
@@ -88,6 +89,11 @@ function packageOf(files: Readonly<Record<string, string>>): PackageReader {
   }
 }
 
+/** An assembly with no builtin implementation in it. */
+export const NO_BUILTINS: Pick<BuiltinExtensions, 'lookup'> = {
+  lookup: () => ({ kind: 'absent' }),
+}
+
 export const probe = (
   name: string,
   extra: Partial<LoopExtensionDeclaration> = {},
@@ -99,10 +105,9 @@ export const probe = (
   ...extra,
 })
 
-/** The passage the Agent recorded for one member: the provider takes its exact version, not what it declares. */
+/** The passage the Agent recorded for one member: only its exact version matters to the provider. */
 export function passageOf(member: { capability: string; assetRef: string; version: string }) {
-  const declaration = probe(member.capability)
-  return { implementation: implementationOf(member), declaration } as Passage
+  return { implementation: implementationOf(member) } as Passage
 }
 
 function storageConfig(storageRoot: string): SqliteStorageConfig {

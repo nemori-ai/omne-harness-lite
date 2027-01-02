@@ -79,11 +79,18 @@ function permissionBlocked(view: Permission): string | null {
 export const undeclared = (view: SettingView): view is Permission =>
   view.kind === 'permission' && view.undeclared === true
 
+export const unsettledIn = (
+  view: SettingView,
+): Readonly<{ reason: string; now: string }> | undefined =>
+  view.kind === 'secret' ? undefined : view.unsettled
+export const NOT_IN_FORCE = '现在不生效'
+
 export const secretWordShown = (view: Secret): boolean =>
   view.own !== 'unset' || view.official !== 'available'
 
 /** The line under the control: where the value in effect comes from. */
 export function sourceLine(view: SettingView): string {
+  if (unsettledIn(view) !== undefined) return ''
   switch (view.kind) {
     case 'permission':
       return view.effective.kind === 'value'
@@ -98,6 +105,7 @@ export function sourceLine(view: SettingView): string {
 
 /** The value in effect as a read-only control shows it. */
 export function shownValue(view: SettingView): string {
+  if (unsettledIn(view) !== undefined) return NOT_IN_FORCE
   switch (view.kind) {
     case 'permission':
       return view.effective.kind === 'value'
@@ -129,7 +137,7 @@ export function heldSent(row: Row): Sent | null {
 
 function pickOf(sent: Sent): string | null {
   const request = sent.request
-  if (request.kind === 'set') return request.pick
+  if (request.kind === 'set') return request.target === undefined ? request.pick : null
   return request.kind === 'set-value' && request.value.kind === 'string'
     ? request.value.value
     : null

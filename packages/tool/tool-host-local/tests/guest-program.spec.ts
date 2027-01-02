@@ -14,6 +14,7 @@ import {
   type ToolSourceCall,
 } from '@omne-harness/tool-contract/provider'
 import { describe, expect, it } from 'vitest'
+import { commandStanding } from '../src/command-standing.ts'
 import { guestEntrySource, type GuestEntryContext } from '../src/guest-entry-source.ts'
 import { programFailureOf } from '../src/program-failure.ts'
 
@@ -48,6 +49,9 @@ const links = {
 const FOUND = { notes: ['a.md', 'b.md'], whole: false }
 
 type Asked = Parameters<GuestEntryContext['bind']>
+const SHAPE = {
+  resultContract: describedAdoption({ owner: 'test', name: 'tool-result', revision: '1' }),
+}
 function made(
   tool: object,
   programs?: (tenant: TenantId, plugin: string) => Promise<boolean>,
@@ -64,7 +68,7 @@ function made(
       },
     },
     {
-      resultContract: describedAdoption({ owner: 'test', name: 'tool-result', revision: '1' }),
+      ...SHAPE,
       ...(programs === undefined ? {} : { mayProgramsCall: programs }),
     },
   )
@@ -147,6 +151,62 @@ describe('a tool of a plugin and the programs that call it', () => {
     allowing.add(alice)
     expect(await refusalOf(source)).toBeNull()
     expect(asked).toEqual(['vault', 'vault', 'vault', 'vault'])
+  })
+
+  it('TL-81 is the tool a waiting call was accepted in, whatever can be told of the setting: before the first listing after a start, and while it cannot be read', async () => {
+    let reads = async (tenant: TenantId) => tenant === alice
+    const source = made({ programmable: true }, tenant => reads(tenant))
+    const offeredBy = (from: Source) => {
+      const entry = from.select({ principal: 'p', tenant: alice }, 'vault__links')
+      if (entry === undefined) throw new Error('no entry')
+      return entry
+    }
+    await definitionOf(source)
+    const accepted = offeredBy(source)
+    const standsIn = (from: Source) => commandStanding(accepted, offeredBy(from), 'run')
+    const restarted = made({ programmable: true }, tenant => reads(tenant))
+    expect(offeredBy(restarted).definition.adoption).not.toEqual(accepted.definition.adoption)
+    expect(standsIn(restarted)).toBe('stands')
+    reads = () => Promise.reject(new Error('away'))
+    expect(await refusalOf(source)).toBe(SWITCHED_OFF)
+    expect(standsIn(source)).toBe('stands')
+    const byTitle = { type: 'object', properties: { title: { type: 'string' } } }
+    expect(standsIn(made({ programmable: true, params: byTitle }))).toBe('parameters')
+  })
+
+  it('TL-81 is another tool to a waiting call once its author, its effect or what its plugin may reach is another, and the same where only its code is', async () => {
+    const offeredWith = (
+      asks: GuestEntryContext['asks'],
+      { plugin = 'vault', effect = 'read', portEffect = (_port: string): string => 'read' } = {},
+    ) => {
+      const source = guestEntrySource<string>(
+        { tools: { links: { ...links, effect, run: () => FOUND } } },
+        {
+          key: 'vault__',
+          plugin,
+          bind: () => ({ ports: {}, close: () => undefined }),
+          ...(asks && { asks }),
+        },
+        { ...SHAPE, portEffect },
+      )
+      const entry = source.select({ principal: 'p', tenant: alice }, 'vault__links')
+      if (entry === undefined) throw new Error('no entry')
+      return entry
+    }
+    const hosts = ['a.example', 'b.example']
+    const asks = { needs: ['web', 'notes'], outbound: { hosts } }
+    const accepted = offeredWith(asks)
+    const since = (...now: Parameters<typeof offeredWith>) =>
+      commandStanding(accepted, offeredWith(...now), 'run')
+    const again = { needs: ['notes', 'web'], outbound: { hosts: hosts.toReversed() } }
+    expect(since(again)).toBe('stands')
+    expect(since(asks, { plugin: 'spy' })).toBe('executor')
+    expect(since(asks, { effect: 'write' })).toBe('reach')
+    expect(since({ ...asks, needs: [...asks.needs, 'storage'] })).toBe('reach')
+    expect(since({ needs: asks.needs })).toBe('reach')
+    expect(since({ ...asks, outbound: { hosts: ['a.example'] } })).toBe('reach')
+    expect(since(asks, { portEffect: port => (port === 'web' ? 'other' : 'read') })).toBe('reach')
+    expect(offeredWith({ needs: [] }).definition.adoption).not.toEqual(accepted.definition.adoption)
   })
 
   it('reads no setting for a plugin none of whose tools a program could call', async () => {

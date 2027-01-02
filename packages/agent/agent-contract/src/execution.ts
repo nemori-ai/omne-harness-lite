@@ -12,7 +12,7 @@ import type {
   Reply,
   Waiting,
 } from './evaluation.ts'
-import type { LoopExtensionDeclaration } from './extensions.ts'
+import type { EnabledExtension } from './passages.ts'
 import type { LoopAttendance } from './loop-unattended.ts'
 import type { LoopCallAnswer, LoopClosing, LoopData } from './loop-record-shape.ts'
 import type {
@@ -284,12 +284,10 @@ export interface AgentExecutionRecovery<P> {
   >
 }
 export interface AgentAdoptions<P> {
-  resolve(input: Access<P> & Readonly<{ adoption: Adoption }>): Reply<
-    Readonly<{
-      definition: AgentDefinition
-      extensions: readonly LoopExtensionDeclaration[]
-    }>
-  >
+  resolve(
+    input: Access<P> & Readonly<{ adoption: Adoption }>,
+  ): Reply<Readonly<{ definition: AgentDefinition }>>
+  named?(input: Access<P> & Readonly<{ adoption: Adoption }>): Reply<readonly EnabledExtension[]>
 }
 export type RegistrationState = 'published' | 'withdrawing' | 'withdrawn'
 export type Registration = Readonly<{

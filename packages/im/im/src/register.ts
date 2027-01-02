@@ -13,6 +13,7 @@ export function createRegister({ store, clock, limits, wake, changes }: Deps) {
   /** When an exchange is to be looked after: as soon as it was quiet for a little while, and when it was quiet for days. */
   function dueOf(exchange: Exchange): string | null {
     if (exchange.state === 'over') return null
+    if (exchange.draft !== undefined) return clock.now()
     const quiet = later(exchange.lastAt, limits.quietMs)
     const isWaiting = exchange.handing !== null || exchange.given < exchange.heard
     if (exchange.state !== 'talking' || !isWaiting) return quiet
@@ -32,7 +33,9 @@ export function createRegister({ store, clock, limits, wake, changes }: Deps) {
     if (answer.kind !== 'committed') return answer.kind === 'unknown' ? 'unknown' : 'unavailable'
     if (answer.value === 'written') {
       wake(tenant)
-      if (exchange !== undefined || account?.note.standing !== undefined) changes.changed(tenant)
+      // What is only looked after again later looks the same to everybody.
+      const isShown = exchange !== undefined && command.due === undefined
+      if (isShown || account?.note.standing !== undefined) changes.changed(tenant)
     }
     return answer.value
   }

@@ -103,8 +103,11 @@ export async function asked<P>(
 
 /** Takes a suspended call up again from what it waited on: a person, or its task. */
 export async function resumed<P>(deps: AskingDeps<P>, call: ToolSourceResume<P>): Promise<Answer> {
-  const kept = decodeKept(call.checkpoint)
+  const saved = decodeKept(call.checkpoint)
   const response = call.response as ToolDecision<unknown>
+  // The peer may have told of the action in other words since: that is no other action.
+  const definition = saved && saved.on !== 'task' && (await deps.definitionNow?.(call, saved.ref))
+  const kept = saved && definition ? { ...saved, definition } : saved
   if (kept?.on === 'task') {
     const arrival = response.kind === 'answer' ? readTaskWaitAnswer(response.value) : undefined
     if (arrival === undefined)

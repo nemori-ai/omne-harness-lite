@@ -50,9 +50,9 @@ function custodyOf(answers: ReadonlyMap<string, 'missing' | 'denied' | 'unavaila
 
 it('the credential port of the release passes the conformance suite of the contract', async () => {
   const answers = new Map<string, string>([
-    [JSON.stringify(credentialKey(home, 'docs')), SECRET],
-    [JSON.stringify(credentialKey(home, 'refused')), 'denied'],
-    [JSON.stringify(credentialKey(home, 'locked')), 'unavailable'],
+    [JSON.stringify(credentialKey(home, { name: 'docs', holding })), SECRET],
+    [JSON.stringify(credentialKey(home, { name: 'refused', holding })), 'denied'],
+    [JSON.stringify(credentialKey(home, { name: 'locked', holding })), 'unavailable'],
   ])
   const port = createCredentialUse(() => custodyOf(answers))
   const fixture = {
@@ -109,7 +109,10 @@ it('C205 an OAuth binding goes to the grant of its own holding and endpoint, for
     release: async () => undefined,
   }
   const port = createCredentialUse(
-    () => custodyOf(new Map([[JSON.stringify(credentialKey(home, 'docs')), SECRET]])),
+    () =>
+      custodyOf(
+        new Map([[JSON.stringify(credentialKey(home, { name: 'docs', holding })), SECRET]]),
+      ),
     async (key, target) => (asked.push({ key, target }), { ok: handle }),
   )
   const purpose = {

@@ -2,6 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { heldPlugin } from '@omne-harness/plugin-host-local'
 import type { Outbound } from '@omne-harness/plugin-protocol'
+import { heldPluginOf } from '../mcp/held-plugin.ts'
 import { pluginItemKey } from '../mcp/placed-governed.ts'
 import { heldPluginPorts } from '../plugin-host/held-ports.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
@@ -42,7 +43,10 @@ export function releaseOutboundFacts(ctx: Context): OutboundFacts {
       if (!id.ok) return unavailable('the tenant is not one the settings know')
       const custody = ctx.get(settingsSecretCustodyKey, false)
       if (custody === undefined) return unavailable('the secret custody is not there now')
-      const used = custody.use(pluginItemKey(id.value, plugin, credential))
+      const read = await heldPluginOf(ctx, id.value, plugin)
+      if ('failure' in read) return unavailable('the plugins of the tenant cannot be read now')
+      const held = read.ok === 'absent' ? {} : { held: read.ok.held }
+      const used = custody.use(pluginItemKey(id.value, { plugin, ...held }, credential))
       if (used === 'missing') return { kind: 'missing' }
       if (typeof used === 'string') return unavailable(`the secret custody answered ${used}`)
       return { kind: 'value', value: used.value }

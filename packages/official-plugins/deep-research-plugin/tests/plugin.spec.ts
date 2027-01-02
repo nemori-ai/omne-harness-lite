@@ -31,8 +31,7 @@ async function standing(settingOf: () => Promise<unknown> = async () => null) {
   })
   const asked: unknown[] = []
   const { plugin } = deepResearch({
-    needs: [],
-    workOf: async () => undefined,
+    isLed: async () => false,
     settingOf: (_ctx, setting) => {
       asked.push(setting)
       return settingOf()
@@ -54,9 +53,8 @@ it('every member passes the check of its category and stands on its point', asyn
     'agent.definitions/deep-research',
     'agent.definitions/research-designer',
     'agent.definitions/research-reader',
-    'loop-extension.builtins/research-second-reader',
-    'loop-extension.builtins/research-second-reader-say',
     'loop-extension.builtins/research-write-first',
+    'loop-extension.extensions/research-write-first',
     'plugin.plugins/deep-research',
     'session.context-blocks/deep-research.web-page',
     'settings.independent/["deep-research","report"]',

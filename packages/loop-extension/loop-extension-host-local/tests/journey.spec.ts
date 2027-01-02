@@ -6,6 +6,7 @@ import {
 } from '@omne-harness/loop-extension-host-local'
 import type { ExtensionInput } from '@omne-harness/agent-contract'
 import {
+  NO_BUILTINS,
   openTenant,
   passageOf,
   probe,
@@ -43,7 +44,7 @@ const signal = new AbortController().signal
 describe('enabling, disabling and replacing an extension without a restart', () => {
   it('an extension the tenant holds runs only after run is turned on, and stops when the holding is disabled', async () => {
     const world = await tenant()
-    const views = createEnabledExtensionsViews({ sources: sourcesOf(world) })
+    const views = createEnabledExtensionsViews({ sources: sourcesOf(world), builtins: NO_BUILTINS })
     const version = await world.publish(probe('probe'))
     expect(await members(views)).toEqual([])
     world.setRun('probe', on)
@@ -72,7 +73,7 @@ describe('enabling, disabling and replacing an extension without a restart', () 
 
   it('answers from the cache until a signal of this tenant arrives', async () => {
     const world = await tenant()
-    const views = createEnabledExtensionsViews({ sources: sourcesOf(world) })
+    const views = createEnabledExtensionsViews({ sources: sourcesOf(world), builtins: NO_BUILTINS })
     await world.publish(probe('probe'))
     world.setRun('probe', on)
     await members(views)
@@ -88,7 +89,7 @@ describe('enabling, disabling and replacing an extension without a restart', () 
   it('a new version wins the view, and a member recorded with the old version still resolves to the old implementation', async () => {
     const world = await tenant()
     const sources = sourcesOf(world)
-    const views = createEnabledExtensionsViews({ sources })
+    const views = createEnabledExtensionsViews({ sources, builtins: NO_BUILTINS })
     const builtins = createBuiltinExtensions()
     const calls: string[] = []
     for (const name of ['first', 'second'])
@@ -124,7 +125,7 @@ describe('two tenants', () => {
     const a = await tenant(tenantA)
     const b = await tenant(tenantB)
     const sources = sourcesOf(a, b)
-    const views = createEnabledExtensionsViews({ sources })
+    const views = createEnabledExtensionsViews({ sources, builtins: NO_BUILTINS })
     const builtins = createBuiltinExtensions()
     builtins.register('probe', async () => ({ kind: 'output', value: { kind: 'observed' } }))
     const implementations = createExtensionImplementations({ sources, builtins })
@@ -153,7 +154,7 @@ describe('two tenants', () => {
 describe('a source that cannot be read', () => {
   it('makes the view unavailable, never empty, and the next read tries again', async () => {
     const world = await tenant()
-    const views = createEnabledExtensionsViews({ sources: sourcesOf(world) })
+    const views = createEnabledExtensionsViews({ sources: sourcesOf(world), builtins: NO_BUILTINS })
     await world.publish(probe('probe'))
     world.setRun('probe', { kind: 'unavailable' })
     expect(await views.read(reader(tenantA))).toEqual({
@@ -173,7 +174,7 @@ describe('a source that cannot be read', () => {
 
   it('a change that arrives while the view is computed makes it compute again, so the basis and the members agree', async () => {
     const world = await tenant()
-    const views = createEnabledExtensionsViews({ sources: sourcesOf(world) })
+    const views = createEnabledExtensionsViews({ sources: sourcesOf(world), builtins: NO_BUILTINS })
     await world.publish(probe('probe'))
     world.setRun('probe', on)
     const entered = Promise.withResolvers<void>()
@@ -195,7 +196,7 @@ describe('a source that cannot be read', () => {
 
   it('closing leaves every source: no listener stays behind, and later reads answer unavailable', async () => {
     const world = await tenant()
-    const views = createEnabledExtensionsViews({ sources: sourcesOf(world) })
+    const views = createEnabledExtensionsViews({ sources: sourcesOf(world), builtins: NO_BUILTINS })
     await members(views)
     expect(world.listening()).toBe(1)
     views.close()
@@ -246,17 +247,7 @@ describe('resolving an implementation', () => {
       builtins: createBuiltinExtensions(),
     })
     const passage = passageOf({ capability: 'probe', assetRef: 'a', version: 'v' })
-    const command = {
-      kind: 'command',
-      interpreter: 'node',
-      entry: 'a.js',
-      timeout: 'PT1S',
-    } as const
-    const foreign = {
-      ...passage,
-      implementation: { ...passage.implementation, owner: 'other' },
-      declaration: { ...passage.declaration, implementation: command },
-    }
+    const foreign = { ...passage, implementation: { ...passage.implementation, owner: 'other' } }
     expect(await implementations.resolve({ ...reader(tenantA), passage: foreign })).toMatchObject({
       failure: { kind: 'invalid', field: 'implementation' },
     })

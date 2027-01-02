@@ -65,6 +65,15 @@ describe('failureCauseOf', () => {
     })
   })
 
+  it('reads what Model said of a request it refused as the detail', () => {
+    const said = 'field meter./messages/1/blocks/0: orphan-tool-call'
+    expect(failureCauseOf(tree({ kind: 'request-rejected', diagnostic: said }))).toEqual({
+      kind: 'request-rejected',
+      detail: said,
+      fault: null,
+    })
+  })
+
   it('reads a paused unit as its kind with the count, and the first line of a traced error as the detail', () => {
     expect(failureCauseOf(tree({ kind: 'unit-paused', interruptions: 3, traced: null }))).toEqual({
       kind: 'unit-paused',

@@ -16,6 +16,18 @@ export function excerptOf(line: string, at: number): string {
     .replace(/[\uD800-\uDBFF]$/, '')
 }
 
+const HEAD = 80
+
+/** The same of a line that begins with where it stands: its beginning is kept, whatever is cut out before the match. */
+export function headedExcerptOf(line: string, at: number): string {
+  if (at < EXCERPT - HEAD) return excerptOf(line, 0)
+  const from = at - BEFORE_MATCH
+  const around = line
+    .slice(from, from + EXCERPT - HEAD)
+    .replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g, '')
+  return `${line.slice(0, HEAD).replace(/[\uD800-\uDBFF]$/, '')}…${around}`
+}
+
 /** The lines of a text, without their ends. A line end closes a line, it does not open another. */
 export function* linesOf(text: string): Generator<string> {
   let start = 0

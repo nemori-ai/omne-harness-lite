@@ -55,7 +55,10 @@ export const readImAccount = (body: JsonValue | undefined): ImAccount | undefine
   parsed(body).data
 
 /** An account of a platform as it is made for a person to fill in: no key is ever written in it. */
-export const newImAccount = ({ platform, form }: PlatformView): JsonValue =>
+export const newImAccount = ({
+  platform,
+  form,
+}: Omit<PlatformView, 'hearsUnaddressed'>): JsonValue =>
   documentOf({
     platform,
     title: form.title,
@@ -96,7 +99,7 @@ export const imAccountDisplay: CategoryDisplay = Object.freeze({
   title: 'IM 账号',
   summary: '助理在公司 IM 里用的账号：哪一家，要填哪几把密钥。',
   when: '想让助理在公司 IM 里替你问同事时，接一份；在「IM」一页点「接上」最省事。',
-  trial: '填上称呼和密钥，「IM」一页写着「连着」，就是接上了。',
+  trial: '填上称呼和密钥，「IM」一页写着「可用」，就是接上了。',
   creation: '一份数据：用哪一家、要人填的密钥叫什么。',
   authoring: [
     'An account is data, not a directory. Publish with data, whole and minimal:',

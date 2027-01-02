@@ -103,7 +103,7 @@ function authorOf<P>(
   request: EnvPreparationInput<P>,
   plan: EnvironmentPlan<P>,
   lease: EnvironmentLease,
-  ports: Pick<AuthorEnvironmentInput<P>, 'naming' | 'media' | 'reader' | 'seenFiles'>,
+  ports: Pick<AuthorEnvironmentInput<P>, 'naming' | 'media' | 'reader' | 'seenFiles' | 'comparers'>,
 ) {
   const { directory = request.request.directory, standing = directory?.roots } = plan.admitted ?? {}
   const { name } = request.request.availability.definition
@@ -196,14 +196,22 @@ export type LocalExecutionEnvironmentInput<P> = Readonly<{
   media?: AuthorEnvironmentInput<P>['media']
   reader?: AuthorEnvironmentInput<P>['reader']
   seenFiles?: SeenFilesSource<P>
+  comparers?: AuthorEnvironmentInput<P>['comparers']
   cleanup: OriginalCleanup
   storage?: Omit<EnvironmentStorageOptions, 'store'>
 }>
-function authorPorts<P>({ naming, media, reader, seenFiles }: LocalExecutionEnvironmentInput<P>) {
+function authorPorts<P>({
+  naming,
+  media,
+  reader,
+  seenFiles,
+  comparers,
+}: LocalExecutionEnvironmentInput<P>) {
   const ports = {
     naming,
     media: media ?? (() => undefined),
     ...(reader === undefined ? {} : { reader }),
+    ...(comparers === undefined ? {} : { comparers }),
   }
   if (seenFiles === undefined) return () => ports
   const contents = createSeenContents(seenFiles.keptBytes)
@@ -299,26 +307,6 @@ function inspectedState(
     default:
       return succeed(current)
   }
-}
-
-/** A plan refused for what it is, not for want of an answer, stays refused: the call ends with the reason. Before anything was asked for. */
-function refusedPlan<P>(
-  { preparation }: EnvPreparationInput<P>,
-  refused: Readonly<{ failure: ToolFailure }>,
-): Outcome<PreparationProgress<never>, ToolFailure> {
-  const { failure } = refused
-  if (failure.kind !== 'denied' && failure.kind !== 'invalid') return refused
-  const reason = failure.kind === 'invalid' ? failure.reason : `${failure.action} was refused`
-  return succeed({
-    kind: 'rejected',
-    reason,
-    evidence: {
-      owner: '@omne-harness/tool-host-local',
-      record: `refused-plan:${preparation.operation}`,
-      revision: '1',
-      digest: canonicalDigest({ preparation, failure }),
-    },
-  })
 }
 
 function acquiredState(
@@ -500,7 +488,7 @@ export function createLocalExecutionEnvironment<P>(
     const local = live.get(key(request.preparation))
     if (existing.ok && !local) return succeed(coldPreparation(existing.ok))
     const plan = await input.plans.resolve(request)
-    if ('failure' in plan) return refusedPlan(request, plan)
+    if ('failure' in plan) return plan
     if (
       !tenantEquals(request.tenant, request.preparation.tenant) ||
       canonicalDigest(plan.ok.acquire.scope) !== canonicalDigest(request.request.requesterScope)

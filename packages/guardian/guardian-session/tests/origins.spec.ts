@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { world } from './world.ts'
+import { forPerson, world } from './world.ts'
 
 const MAIL = 'ann@corp.example'
 
@@ -68,6 +68,20 @@ describe('where a value first showed up', () => {
     const w = world()
     w.calling('crm', {})(['ok', result])
     expect(await w.origins(MAIL)).toMatchObject([{ origin: isGiven ? 'given' : 'read' }])
+  })
+
+  const calls = forPerson(
+    JSON.stringify({ calls: [{ ordinal: 1, tool: 'Web', preview: MAIL, state: 'denied' }] }),
+  )
+  it('is what the model read of a result, never what the result holds for a person to see', async () => {
+    const read = world()
+    read.calling('Code', { code: 'x' })([`mail it to ${MAIL} now`, calls])
+    expect(await read.origins(MAIL)).toEqual([
+      { value: MAIL, origin: 'read', in: '一个工具结果里的一段文字' },
+    ])
+    const held = world()
+    held.calling('Code', { code: 'x' })(['done', calls])
+    expect(await held.origins(MAIL)).toEqual([{ value: MAIL, origin: 'nowhere' }])
   })
 
   it('is a number a tool gave by its field', async () => {

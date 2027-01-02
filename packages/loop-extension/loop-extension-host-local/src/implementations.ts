@@ -18,7 +18,7 @@ import {
   type ExtensionSources,
   type TenantExtensionSources,
 } from '@omne-harness/loop-extension-contract'
-import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
 
 type Member = Pick<EnabledMember, 'capability' | 'assetRef' | 'version'>
 
@@ -72,29 +72,6 @@ export function createExtensionImplementations<P>(
     commands?: CommandImplementations<P>
   }>,
 ): ExtensionImplementations<P> {
-  function builtinCall(
-    access: Access<P>,
-    sources: TenantExtensionSources,
-    { position, implementation }: LoopExtensionDeclaration<ExtensionPosition>,
-  ): Outcome<LoopExtensionImplementation['invoke'], Failure> {
-    if (implementation.kind !== 'builtin')
-      return fail(unavailable('a definition names built-in extensions only'))
-    const builtin = input.builtins.lookup(implementation.builtinName, access.tenant)
-    if (builtin.kind !== 'registered') return fail(unavailable(BUILTIN_MISSING[builtin.kind]))
-    const { invoke, placedBy } = builtin
-    // The points of Agent hand over what is said and found in a session; a point a loop declares hands what the loop chose to.
-    const handsContent = !isLoopPointPosition(position)
-    return succeed(async (given, signal, mode) => {
-      const kept =
-        handsContent &&
-        placedBy !== undefined &&
-        (await sources.mayTakeContent?.(placedBy)) === false
-      // Whose call it is goes beside the input: the code of a plugin gets the ports of that caller in its place.
-      return kept
-        ? LEFT_AS_IT_IS
-        : invoke(Object.assign({}, given, { principal: access.principal }), signal, mode)
-    })
-  }
   async function invocation(
     access: Access<P>,
     member: Member,
@@ -120,32 +97,33 @@ export function createExtensionImplementations<P>(
       return input.commands === undefined
         ? fail(unavailable('this host runs no command implementation'))
         : input.commands({ access, member, declaration })
-    return builtinCall(access, sources, declaration)
-  }
-  /** What an agent definition wrote itself: it names a built-in one, and the definition the run adopted is its version. */
-  async function ofDefinition(
-    access: Access<P>,
-    declaration: LoopExtensionDeclaration<ExtensionPosition>,
-  ): Promise<Outcome<LoopExtensionImplementation['invoke'], Failure>> {
-    const sources = await input.sources.of(access).catch(() => undefined)
-    return sources === undefined
-      ? fail(unavailable('the sources of the tenant are away'))
-      : builtinCall(access, sources, declaration)
+    const builtin = input.builtins.lookup(declaration.implementation.builtinName, access.tenant)
+    if (builtin.kind !== 'registered') return fail(unavailable(BUILTIN_MISSING[builtin.kind]))
+    const { invoke, placedBy } = builtin
+    // The points of Agent hand over what is said and found in a session; a point a loop declares hands what the loop chose to.
+    const handsContent = !isLoopPointPosition(declaration.position)
+    return succeed(async (given, signal, mode) => {
+      const kept =
+        handsContent &&
+        placedBy !== undefined &&
+        (await sources.mayTakeContent?.(placedBy)) === false
+      // Whose call it is goes beside the input: the code of a plugin gets the ports of that caller in its place.
+      return kept
+        ? LEFT_AS_IT_IS
+        : invoke(Object.assign({}, given, { principal: access.principal }), signal, mode)
+    })
   }
   return {
     async resolve({ passage, principal, tenant }) {
-      const { implementation, declaration } = passage
-      const access = { principal, tenant }
+      const { implementation } = passage
       const member = memberOfImplementation(implementation)
-      if (member === null && declaration.implementation.kind !== 'builtin')
+      if (member === null)
         return fail({
           kind: 'invalid',
           field: 'implementation',
           reason: 'not an implementation of a loop extension',
         })
-      const invoke = await (member === null
-        ? ofDefinition(access, declaration)
-        : invocation(access, member))
+      const invoke = await invocation({ principal, tenant }, member)
       return 'failure' in invoke ? invoke : succeed({ implementation, invoke: invoke.ok })
     },
   }

@@ -73,6 +73,8 @@ export const USAGE_STATEMENTS: readonly string[] = [
   `CREATE INDEX tl_usage_by_work ON tl_usage (tenant, consumer_owner, consumer_work)`,
 ]
 
+export const USAGE_OF_CALL = 'SELECT fact FROM tl_usage WHERE tenant = ? AND call = ? LIMIT 1'
+
 export const USAGE_TABLES: readonly string[] = ['tl_usage']
 
 export const USAGE_MIGRATION = Object.freeze({ owner: 'tool', id: 'r6-003-tool-usage' })

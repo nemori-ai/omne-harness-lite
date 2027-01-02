@@ -623,6 +623,7 @@
 - `threadSetting` · `session-settings.d.ts`
 - `touchedSince` · `touched-files.d.ts`
 - `uninterpretedCalls` · `uninterpreted-calls.d.ts`
+- `untaken` · `input-leases.d.ts`
 - `waitingCalls` · `intake-reads.d.ts`
 - `wakingInputs` · `intake.d.ts`
 - `wasDelivered` · `model-provenance.d.ts`
@@ -2989,6 +2990,7 @@ export interface SessionHistory<P> {
         pageBytes: number;
         inherited?: true;
         segment?: number;
+        withoutMessages?: true;
     }>): Reply<HistoryPage>;
     next(input: SessionAccess<P> & Readonly<{
         cursor: string;
@@ -3408,6 +3410,7 @@ export { handoffsSoFar } from './handoff-count.ts';
 export { segmentOf, inSegment, handsOff, NO_SUCH_SEGMENT, segmentRefusal } from './segment.ts';
 export type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts';
 export { isGoesOnInput } from './changeover.ts';
+export { untaken } from './input-leases.ts';
 export { createWorkPort, standsOf } from './work-port.ts';
 export type { WorkAt, WorkFate, WorkPort, WorkPorts, WorkRead, WorkRequest, WorkSent, WorkStanding, WorkStands, WorkStop, } from './work-port.ts';
 export { deliveryOf, type Delivery, type SendRefusal } from './delivery.ts';
@@ -3625,16 +3628,39 @@ export type InputFate = Readonly<{
 }>;
 type Concluded = Exclude<RunTerminal['outcome'], 'handed-off'>;
 export declare const INPUT_FATE_KINDS: readonly SessionEntryKind[];
-export declare function foldInputFate(asked: InputId, entries: Iterable<SessionEntry>, attendance: Attendance): InputFate | null;
+export type FateEntry = Exclude<SessionEntry, {
+    kind: 'message.delivered' | 'message.assistant';
+}> | Readonly<{
+    kind: 'message.assistant';
+}> | Readonly<{
+    kind: 'message.delivered';
+    input: InputId;
+}>;
+export declare function foldInputFate(asked: InputId, entries: Iterable<FateEntry>, attendance: Attendance): InputFate | null;
 export {};
 ```
 
 ## 声明文件 `input-leases.d.ts`
 
 ```ts
-import type { InputId } from './identity.ts';
+import type { SessionEntry, SessionEntryKind } from './entries.ts';
+import type { InputId, RunId } from './identity.ts';
 import type { RunTerminal, WorkSnapshot } from './values.ts';
-export declare function pendingAfterTerminal({ pending, unanswered, ridingInputs: riding, }: Pick<WorkSnapshot, 'pending' | 'unanswered' | 'ridingInputs'>, initial: readonly InputId[], outcome: RunTerminal['outcome']): readonly InputId[];
+type Inputs = readonly InputId[];
+export type Bracket = Readonly<Record<'pending' | 'taken' | 'unanswered' | 'tail', Inputs>>;
+type Told = 'message.delivered' | 'run.batch-taken' | 'run.started' | 'intake.handed-over';
+type BracketEntry = Readonly<{
+    kind: 'message.delivered';
+    input: InputId;
+}> | Extract<SessionEntry, {
+    kind: Exclude<Told, 'message.delivered'>;
+}> | Readonly<{
+    kind: Exclude<SessionEntryKind, Told>;
+}>;
+export declare function bracketAfter(at: Bracket, entry: BracketEntry, active: RunId | null): Bracket;
+export declare const untaken: ({ pending, taken }: Pick<WorkSnapshot, 'pending' | 'taken'>) => Inputs;
+export declare function pendingAfterTerminal(snapshot: Pick<WorkSnapshot, 'pending' | 'taken' | 'unanswered' | 'ridingInputs'>, initial: Inputs, outcome: RunTerminal['outcome']): Inputs;
+export {};
 ```
 
 ## 声明文件 `input-sources.d.ts`
@@ -5443,6 +5469,7 @@ import type { SessionEntriesProgress } from './interpretation-values.ts';
 type Draft = {
     -readonly [K in keyof WorkSnapshot]: WorkSnapshot[K];
 };
+export declare function trackBracket(draft: Draft, entry: SessionEntry): void;
 export declare function applyOpened(draft: Draft, entry: Extract<SessionEntry, {
     kind: 'session.opened';
 }>, from: EntryId): string | null;
@@ -5511,8 +5538,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:38e483842328644376205100769f4da36af182dbbbc5ff32891926984ccc7612";
-export declare const SESSION_RELEASE_DIGEST = "sha256:38e483842328644376205100769f4da36af182dbbbc5ff32891926984ccc7612";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:1aa09924796813edfcca7430c7268c4b36f1045342633a55e4276d8986f92af2";
+export declare const SESSION_RELEASE_DIGEST = "sha256:1aa09924796813edfcca7430c7268c4b36f1045342633a55e4276d8986f92af2";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5612,20 +5639,21 @@ export type GoingOn = Readonly<{
 }>;
 export declare const segmentOf: (snapshot: Pick<WorkSnapshot, 'segment'>) => number;
 export declare const inSegment: (snapshot: Pick<WorkSnapshot, 'segment'>, entry: string) => boolean;
-declare const wrongSegment: (reason: string) => {
+declare const wrong: (field: 'segment' | 'withoutMessages', reason: string) => {
     readonly kind: 'invalid';
-    readonly field: 'segment';
+    readonly field: "segment" | "withoutMessages";
     readonly reason: string;
 };
 export declare const NO_SUCH_SEGMENT: {
     readonly kind: 'invalid';
-    readonly field: 'segment';
+    readonly field: "segment" | "withoutMessages";
     readonly reason: string;
 };
 export declare function segmentRefusal(asked: Readonly<{
     segment?: number;
     inherited?: true;
-}>): ReturnType<typeof wrongSegment> | null;
+    withoutMessages?: true;
+}>): ReturnType<typeof wrong> | null;
 export declare const handsOff: (snapshot: Pick<WorkSnapshot, 'run' | 'handedOff'>) => boolean;
 export declare function workOf(snapshot: Pick<WorkSnapshot, 'run' | 'goingOn'>, run: RunId): RunId | 'not-started';
 type SessionField = 'segment' | 'adoptsAnew' | 'handedOff' | 'limitTold' | 'outOfHandoffs' | 'frozen' | 'definition' | 'residents' | 'residentKeys' | 'segments' | 'run' | 'executions' | 'handed' | 'taken' | 'unanswered' | 'deliveredTail' | 'takenBack' | 'waiting' | 'callWaits' | 'unansweredCalls' | 'compactionRequest' | 'consumptions' | 'callRegistrations' | 'workEntryIndex' | 'controls' | 'unresolved' | 'backgroundPlaceholders' | 'takenInCalls' | 'entriesProgress' | 'historyIndex' | 'touchedFiles' | 'heardPlaces' | 'workspaceVisits' | 'workspaceVisit';
@@ -5655,7 +5683,7 @@ export {};
 
 ```ts
 import type { DeclarationChange, SessionCreation, WorkSnapshot } from './values.ts';
-export type SessionPlace = Pick<SessionCreation, 'workspace' | 'workspaceAttachment' | 'drb' | 'emptied' | 'attached' | 'carried'>;
+export type SessionPlace = Pick<SessionCreation, 'workspace' | 'workspaceAttachment' | 'drb' | 'emptied' | 'attached' | 'carried' | 'sealed'>;
 export declare function placeOf(origin: Pick<WorkSnapshot, 'creation' | 'changes'>): SessionPlace;
 export declare function samePlace(one: SessionPlace, other: SessionPlace): boolean;
 export declare function standsAlready(snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>, change: Extract<DeclarationChange, {
@@ -6073,6 +6101,7 @@ export type Cursor = Readonly<{
     scanned: number;
     pageBytes: number;
     inherited?: number;
+    withoutMessages?: true;
 }>;
 export declare function encodeCursor(cursor: Cursor): string;
 export declare function decodeCursor(text: string): Cursor | null;
@@ -6089,6 +6118,7 @@ export declare function sinceCursor(store: Readonly<{
     kinds: readonly string[];
     pageBytes: number;
 }>): Outcome<Cursor, SessionFailure>;
+export declare const withoutMessage: (entry: HistoryEntry) => HistoryEntry;
 export declare function entryIn(entries: readonly HistoryEntry[], input: Readonly<{
     entry: EntryId;
     kinds: readonly string[];
@@ -6520,6 +6550,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         emptied?: true;
         attached?: readonly import("./values.ts").AttachedWorkspace[];
         carried?: readonly import("@omne-harness/json-text").JsonValue[];
+        sealed?: true;
         modes: Readonly<{
             kind: 'explicit';
             value: import("./values.ts").Modes;
@@ -7080,6 +7111,11 @@ export type RunFailure = Readonly<{
     failureKind: string;
     diagnostic?: string;
 }> | Readonly<{
+    kind: 'request-rejected';
+    field: string;
+    reason: string;
+    diagnostic: string;
+}> | Readonly<{
     kind: 'model-refused';
     failure: string;
 }> | Readonly<{
@@ -7096,7 +7132,7 @@ export type RunFailure = Readonly<{
     interruptions: number;
     traced: string | null;
 }> | Readonly<{
-    kind: 'request-rejected' | 'compaction-invalid' | 'compaction-failed' | 'message-rejected' | 'extension-stop' | 'guard';
+    kind: 'compaction-invalid' | 'compaction-failed' | 'message-rejected' | 'extension-stop' | 'guard';
 }>;
 export type RunStanding = Readonly<Record<string, unknown>>;
 export type RunCallRecord = Readonly<{
@@ -7366,6 +7402,7 @@ export type SessionCreation = Readonly<{
     emptied?: true;
     attached?: readonly AttachedWorkspace[];
     carried?: readonly JsonValue[];
+    sealed?: true;
     modes: Readonly<{
         kind: 'explicit';
         value: Modes;
@@ -7931,6 +7968,7 @@ export interface WorkPort {
     stop(at: WorkAt & Readonly<{
         request: string;
         urgency: 'graceful' | 'force';
+        run?: RunId;
     }>): Promise<WorkStop>;
 }
 export type WorkRead = WorkSnapshot | 'none' | 'unavailable';

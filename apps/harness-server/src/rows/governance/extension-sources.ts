@@ -73,6 +73,7 @@ async function runSettingOf(
     item => item.target.kind === 'asset' && item.target.holdingRef === holdingRef,
   )
   if (view === undefined) return { kind: 'absent' }
+  if (view.state === undefined) return UNAVAILABLE
   const evaluated = evaluateSettings({ definition: view.definition, sources: view.state.sources })
   if (evaluated.kind !== 'complete') return UNAVAILABLE
   const value = evaluated.entries.find(entry => entry.itemId === RUN_SETTING)?.value

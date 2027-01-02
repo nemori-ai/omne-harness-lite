@@ -6,6 +6,7 @@ import { scheduleProtocol } from '@omne-harness/schedule-protocol'
 import { createClient } from '@omne-harness/sdk/core'
 import { connectStorage } from '@omne-harness/sqlite-provider'
 import { socketOf } from '../../../src/daemon-supervision.ts'
+import { modelTextsOf } from '../../support/texts.ts'
 import { savedLoginProof } from '../../r9/support.ts'
 import { startSlots, until, type LabDaemon, type Placed } from '../../support/lab-placement.ts'
 import {
@@ -137,7 +138,7 @@ export const A_SCRIPT = {
           tool: 'Notifications',
           arguments: {
             command: 'send',
-            params: { title: 'k27', body: 'k27-two', type: 'routine' },
+            params: { id: 'k27', title: 'k27', body: 'k27-two', type: 'routine' },
           },
         },
       ],
@@ -365,16 +366,12 @@ export async function callPluginProtocol(
   return { status: res.status, text: await res.text() }
 }
 
+/** What the model read: a program's list of its calls is kept for the person beside it. */
 export async function lastToolTexts(world: Placed, session: string): Promise<readonly string[]> {
   const page = await readHistoryPage(world.clients(), world.tenant, session)
   return entriesOf(page)
     .filter(entry => entry.kind === 'message.tool')
-    .flatMap(entry => {
-      const blocks =
-        (entry.payload['message'] as { blocks?: readonly Record<string, unknown>[] } | undefined)
-          ?.blocks ?? []
-      return blocks.flatMap(block => (typeof block['text'] === 'string' ? [block['text']] : []))
-    })
+    .flatMap(entry => modelTextsOf(entry.payload))
 }
 
 export async function waitForStanding(lab: LabDaemon): Promise<void> {

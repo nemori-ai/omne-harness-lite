@@ -9,8 +9,17 @@ import {
   type AccountMaking,
   type ImEntry,
   type ImFace,
+  type ShowingPlace,
 } from '@omne-harness/im-access'
-import type { Exchange, ImOutcome, ReadBack } from '@omne-harness/im-contract'
+import type {
+  Brief,
+  Exchange,
+  Found,
+  ImBriefs,
+  ImOutcome,
+  ReadBack,
+  Service,
+} from '@omne-harness/im-contract'
 import { imProtocol } from '@omne-harness/im-protocol'
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
 
@@ -55,6 +64,33 @@ export const LI: Exchange = {
   version: 4,
 }
 
+export const BRIEF: Brief = {
+  id: 'slack-1/group/C1',
+  account: 'slack-1',
+  whom: { group: 'C1' },
+  name: 'huadong',
+  says: '问进度照台账答',
+  shows: { workspace: 'wsp_1', instance: 'wsi_1', place: 'there' },
+  looks: [],
+  at: AT,
+  version: 2,
+}
+const DAY = { field: 'day', says: 'as 2027-01-05', type: 'text', needed: true } as const
+const CALENDAR = { field: 'calendar', says: '', type: 'text', needed: true } as const
+export const AGENDA: Service = {
+  tool: 'mcp__agenda',
+  name: 'agenda',
+  reach: 'ready',
+  actions: [
+    {
+      action: 'free-busy',
+      says: 'Tells the hours that are taken.',
+      takes: [CALENDAR, DAY],
+      gives: [{ field: 'busy', says: 'The hours that are taken.' }],
+      seen: 'd1',
+    },
+  ],
+}
 /** A body as it arrives, and an answer as it leaves: both go through the protocol. */
 export function bodyOf<K extends Name>(name: K, sample: unknown): BodyOf<Operations[K]> {
   const tree = readJsonText(JSON.stringify(sample), limits)
@@ -89,6 +125,19 @@ export function world() {
       value: { exchange: LI, history: { kind: 'read', messages: [], more: null } },
     } as ImOutcome<ReadBack>,
     accounts: { kind: 'read', value: [] } as Awaited<ReturnType<ImFace['accounts']['list']>>,
+    services: { kind: 'read', value: [AGENDA] } as
+      | Awaited<ReturnType<ImBriefs['services']>>
+      | Error,
+    briefs: { kind: 'read', value: [BRIEF] } as Awaited<ReturnType<ImBriefs['list']>>,
+    put: { kind: 'put', brief: BRIEF } as Awaited<ReturnType<ImBriefs['put']>>,
+    removed: { kind: 'removed' } as Awaited<ReturnType<ImBriefs['remove']>>,
+    hearsUnaddressed: true,
+    goesTo: 'openai/gpt-5' as string | null | Error,
+    mayShow: { kind: 'may', place: 'there' } as Awaited<ReturnType<ShowingPlace['mayShow']>>,
+    found: {
+      kind: 'done',
+      value: { kind: 'read', people: [], groups: [] },
+    } as ImOutcome<Found>,
     made: { kind: 'made', account: 'slack-1' } as Awaited<ReturnType<AccountMaking['make']>>,
   }
   const answers = <T>(what: string, given: readonly unknown[], answer: T): Promise<T> => {
@@ -103,12 +152,23 @@ export function world() {
       read: (...given) => answers('read', given, script.back),
       takeOver: (...given) => answers('take over', given, script.moved),
       handBack: (...given) => answers('hand back', given, script.moved),
+      people: (...given) => answers('people', given, script.found),
+    },
+    briefs: {
+      services: (...given) =>
+        script.services instanceof Error
+          ? Promise.reject(script.services)
+          : answers('services', given, script.services),
+      list: (...given) => answers('briefs', given, script.briefs),
+      put: (...given) => answers('put', given, script.put),
+      remove: (...given) => answers('remove', given, script.removed),
     },
     accounts: {
       list: (...given) => answers('accounts', given, script.accounts),
       platforms: () => [
         {
           platform: 'slack',
+          hearsUnaddressed: script.hearsUnaddressed,
           form: {
             title: 'Slack',
             keys: [{ item: 'botToken', title: '机器人的钥匙', hint: 'xoxb-' }],
@@ -128,6 +188,16 @@ export function world() {
       },
     },
     making: { make: given => answers('make', [given], script.made) },
+    showing: {
+      async mayShow(given) {
+        asked.push(['may show', given.subject, given.workspace, given.instance])
+        return script.mayShow
+      },
+      async goesTo() {
+        if (script.goesTo instanceof Error) throw script.goesTo
+        return script.goesTo
+      },
+    },
     changes: () =>
       script.fed
         ? {

@@ -27,6 +27,9 @@ export abstract class EnabledExtensionsViewsService<P>
   abstract read(
     ...args: Parameters<EnabledExtensionsViews<P>['read']>
   ): ReturnType<EnabledExtensionsViews<P>['read']>
+  abstract named(
+    ...args: Parameters<EnabledExtensionsViews<P>['named']>
+  ): ReturnType<EnabledExtensionsViews<P>['named']>
 }
 
 export const loopExtensionViewsKey = EnabledExtensionsViewsService.provide

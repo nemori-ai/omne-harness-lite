@@ -67,6 +67,8 @@ async function both(
   mode: Mode,
   args: Readonly<Record<string, unknown>> = {},
   besides: Readonly<Record<string, unknown>> = {},
+  direct = echoCall(world, args),
+  said: string | null = null,
 ) {
   const resolution = createToolActionResolution({
     places: noSandbox,
@@ -93,13 +95,16 @@ async function both(
     permissions: [],
     decision: null,
   }
-  const direct = echoCall(world, args)
-  const carried = toolsCall(world, {
-    name: 'ToyEcho',
-    command: 'info',
-    arguments: args,
-    ...besides,
-  })
+  const carried = toolsCall(
+    world,
+    {
+      name: 'ToyEcho',
+      command: 'info',
+      arguments: args,
+      ...besides,
+    },
+    said,
+  )
   const adoption = (name: 'Tools' | 'ToyEcho') => {
     const availability = world.request(name).availability
     if (availability.kind !== 'available') throw new Error(`${name} unavailable`)
@@ -139,6 +144,36 @@ describe('one action judged the same whether called directly or through Tools', 
         for (const mode of MODES) {
           const answer = await both(world, { ToyEcho: tier, Tools: 'decision-required' }, mode)
           expect(answer.viaTools, `${tier} × ${mode}`).toEqual(answer.direct)
+        }
+    } finally {
+      await world.close()
+    }
+  })
+
+  it('in each of the nine cells for a command that can run in the background; without its intent nobody is asked, and what is prohibited is still refused', async () => {
+    const world = await forwardWorld()
+    try {
+      const run = (intent?: string) => (tier: Tier, mode: Mode) =>
+        both(
+          world,
+          { ToyEcho: tier, Tools: 'decision-required' },
+          mode,
+          { script: 'ls' },
+          { command: 'execute' },
+          JSON.stringify({ command: 'execute', intent, params: { script: 'ls' } }),
+          intent ?? null,
+        )
+      for (const tier of TIERS)
+        for (const mode of MODES) {
+          const said = await run('list the files')(tier, mode)
+          expect(said.viaTools, `${tier} × ${mode}`).toEqual(said.direct)
+          const silent = await run()(tier, mode)
+          expect(silent.viaTools, `${tier} × ${mode} without its intent`).toEqual(
+            tier === 'prohibited'
+              ? { kind: 'deny', reason: 'permission-policy' }
+              : { kind: 'allow', reason: undefined },
+          )
+          expect(silent.viaTools).toEqual(silent.direct)
         }
     } finally {
       await world.close()

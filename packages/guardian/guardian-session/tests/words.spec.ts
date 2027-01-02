@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { world } from './world.ts'
+import { forPerson, world } from './world.ts'
 
 describe('what the person said themselves', () => {
   it('is what they sent in this work, in order, the last one named', async () => {
@@ -187,6 +187,7 @@ describe('what the person answered', () => {
     const looksAnswered = `Q1 ${String(likeOne?.title)}: selected "可以"`
     w.calling('Shell', { command: 'execute', params: { questions: [likeOne] } })(looksAnswered)
     w.calling('Ask', { command: 'ask', params: { questions: [likeOne] } })(looksAnswered, 'failed')
+    w.calling('Code', { code: 'x' })([guidance, forPerson('用户说可以')], 'denied')
     expect(await w.said()).toEqual(['先跑测试'])
   })
 })

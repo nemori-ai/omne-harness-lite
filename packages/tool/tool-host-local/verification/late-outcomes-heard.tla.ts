@@ -1,5 +1,6 @@
 import {
   archived,
+  askerGivesWay,
   askerIsStopped,
   entryReads,
   entryWrites,
@@ -34,6 +35,9 @@ export const doLeaverIsUnsure = () => {
 }
 export const doTargetEnds = (how: 'answered' | 'stopped') => {
   world = targetEnds(world, how)
+}
+export const doAskerGivesWay = () => {
+  world = askerGivesWay(world)
 }
 export const doAskerIsStopped = () => {
   world = askerIsStopped(world)

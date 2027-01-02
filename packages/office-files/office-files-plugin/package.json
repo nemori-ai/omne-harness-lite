@@ -1,0 +1,58 @@
+{
+  "name": "@omne-harness/office-files-plugin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Office files as one official Plugin: the engine that reads Word, Excel and PowerPoint files and a converter for each",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    "./cordis": {
+      "source": "./src/cordis.ts",
+      "types": "./dist/cordis.d.ts",
+      "import": "./dist/cordis.js"
+    },
+    "./declares": {
+      "source": "./src/declares.ts",
+      "types": "./dist/declares.d.ts",
+      "import": "./dist/declares.js"
+    }
+  },
+  "files": [
+    "dist",
+    "skills"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && esbuild src/script/office.ts --bundle --platform=node --format=esm --target=node22 --outfile=skills/office-files/scripts/office.mjs --log-level=warning",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@omne-harness/assets": "workspace:*",
+    "@omne-harness/assets-cordis-contract": "workspace:*",
+    "@omne-harness/media-adapters": "workspace:*",
+    "@omne-harness/media-cordis-contract": "workspace:*",
+    "@omne-harness/office-files": "workspace:*",
+    "@omne-harness/office-files-engine": "workspace:*",
+    "@omne-harness/office-files-tools": "workspace:*",
+    "@omne-harness/plugin-official": "workspace:*",
+    "@omne-harness/skill-contract": "workspace:*",
+    "@omne-harness/skill-cordis-contract": "workspace:*",
+    "@omne-harness/time-source": "workspace:*",
+    "@omne-harness/tool-contract": "workspace:*",
+    "@omne-harness/tool-cordis-contract": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@omne-harness/dynamis": "workspace:*",
+    "@omne-harness/dynamis-cordis": "workspace:*",
+    "@types/node": "catalog:",
+    "esbuild": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

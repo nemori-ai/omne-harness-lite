@@ -221,6 +221,7 @@ it('exports exactly the declared root runtime surface', () => {
     'threadSetting',
     'touchedSince',
     'uninterpretedCalls',
+    'untaken',
     'waitingCalls',
     'wakingInputs',
     'wasDelivered',

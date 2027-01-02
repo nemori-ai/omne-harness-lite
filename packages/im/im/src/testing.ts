@@ -1,9 +1,9 @@
-import type { Exchange } from '@omne-harness/im-contract'
+import type { Brief, Exchange, Job } from '@omne-harness/im-contract'
 import { opened } from './taking-down.ts'
-import type { Owed, Sending, Word } from './records.ts'
+import type { Opened, Owed, Sending, Word } from './records.ts'
 import type { ShownCard } from './shown-card.ts'
 import type { WriteCommand } from './command.ts'
-import type { GoingOn, ImStore } from './store.ts'
+import type { GoingOn, ImStore, Owing } from './store.ts'
 
 export { createMemoryImStore } from './testing-memory.ts'
 
@@ -366,6 +366,113 @@ export const imStoreConformance: readonly Case[] = [
       found: ['shown', 'shown', null, null],
       kept: ['k1', 'k3'],
     },
+  },
+  {
+    name: 'a brief is written on the version it was read at, and is gone once it is taken back',
+    async run(store) {
+      const brief: Brief = {
+        id: 'b',
+        account: 'a',
+        whom: { group: 'g' },
+        name: 'g',
+        says: 'one',
+        shows: null,
+        looks: [],
+        at: AT,
+        version: 0,
+      }
+      const held = async () =>
+        ((await value(store.briefs(T))) as readonly Brief[]).map(
+          ({ id, says, version }) => `${id}: ${says} ${String(version)}`,
+        )
+      const results = await result(
+        store,
+        { brief },
+        { brief },
+        { brief: { ...brief, says: 'two', version: 1 } },
+      )
+      const before = await held()
+      const other = await value(store.brief('other', 'b'))
+      const taken = await result(
+        store,
+        { unbriefs: { id: 'b', version: 1 } },
+        { unbriefs: { id: 'b', version: 2 } },
+      )
+      return [results, before, other, taken, await held(), await value(store.brief(T, 'b'))]
+    },
+    is: [['written', 'stale', 'written'], ['b: two 2'], null, ['stale', 'written'], [], null],
+  },
+  {
+    name: 'a conversation that answers is known as one for good, and is among those that answer until it is put away',
+    async run(store) {
+      const opened = (session: string, state: Opened['state']): Opened => ({
+        session,
+        exchange: 'e',
+        request: `q-${session}`,
+        shows: { workspace: 'w', instance: 'i', place: 'there' },
+        state,
+        at: AT,
+      })
+      await result(
+        store,
+        { opened: opened('r2', 'opening') },
+        { opened: opened('r1', 'open') },
+        { opened: opened('r3', 'open') },
+        { opened: opened('r3', 'gone') },
+      )
+      const state = async (session: string) =>
+        ((await value(store.opened(T, session))) as Opened | null)?.state ?? null
+      const states = [await state('r1'), await state('r2'), await state('r3'), await state('r4')]
+      return [await value(store.answering(T)), states]
+    },
+    is: [
+      ['r1', 'r2'],
+      ['open', 'opening', 'gone', null],
+    ],
+  },
+  {
+    name: 'a job is written on the revision it was read at, is owed when it is due, and is let go once it is over',
+    async run(store) {
+      const job = (id: string, more: Partial<Job> = {}): Job => ({
+        id,
+        exchange: 'e',
+        session: `s-${id}`,
+        request: `q-${id}`,
+        wanted: 'a table',
+        quoted: null,
+        shows: { workspace: 'w', instance: 'i', place: 'there' },
+        state: 'working',
+        given: 0,
+        told: false,
+        due: null,
+        at: AT,
+        revision: 0,
+        ...more,
+      })
+      const results = await result(
+        store,
+        { job: job('j1', { due: AT }) },
+        { job: job('j1') },
+        { job: job('j2', { due: LATER }) },
+        { job: job('j3', { state: 'over' }) },
+        { job: job('j1', { due: AT, given: 1, revision: 1 }) },
+      )
+      const open = async () =>
+        ((await value(store.jobs(T))) as readonly Job[]).map(
+          ({ id, given, revision }) => `${id} ${String(given)} ${String(revision)}`,
+        )
+      const owing = (await value(store.owing(T, AT))) as Owing
+      const before = await open()
+      await store.forgets(T, LATER)
+      const kept = [await value(store.job(T, 'j1')), await value(store.job(T, 'j3'))]
+      return [results, before, [owing.jobs, owing.next], kept.map(each => each !== null)]
+    },
+    is: [
+      ['written', 'stale', 'written', 'written', 'written'],
+      ['j1 1 2', 'j2 0 1'],
+      [['j1'], LATER],
+      [true, false],
+    ],
   },
   {
     name: 'the ids of old messages are let go, and words that are still kept are not',

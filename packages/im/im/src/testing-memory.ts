@@ -1,8 +1,8 @@
 import type { WriteCommand, WriteResult } from './command.ts'
-import type { AccountNote, Owed, Sending, Word } from './records.ts'
+import type { AccountNote, Opened, Owed, Sending, Word } from './records.ts'
 import type { ShownCard } from './shown-card.ts'
 import type { ImStore } from './store.ts'
-import type { Exchange } from '@omne-harness/im-contract'
+import type { Brief, Exchange, Job } from '@omne-harness/im-contract'
 
 type Row = Readonly<{ exchange: Exchange; due: string | null }>
 type Mark = Readonly<{
@@ -20,29 +20,39 @@ type Tenant = {
   accounts: Map<string, AccountNote>
   owes: Map<string, Owed>
   cards: Map<string, ShownCard>
+  briefs: Map<string, Brief>
+  opened: Map<string, Opened>
+  jobs: Map<string, Job>
 }
 const NOTE: AccountNote = { cursor: null, marks: null, standing: null }
 const at = (account: string, id: string): string => JSON.stringify([account, id])
 const read = <T>(value: T) => Promise.resolve({ kind: 'read', value } as const)
 
-function writeTo(held: Tenant, command: WriteCommand): WriteResult {
-  const { exchanges, keys, marks, sendings, accounts, owes } = held
-  const { exchange, word, rewords, sending, forgets, account, expects } = command
-  if (
-    exchange !== undefined &&
-    (exchanges.get(exchange.id)?.exchange.version ?? 0) !== exchange.version
-  )
-    return 'stale'
-  if (expects !== undefined && (keys.get(expects.key) ?? null) !== expects.exchange) return 'stale'
-  if (sending !== undefined && (sendings.get(sending.id)?.revision ?? 0) !== sending.revision)
-    return 'stale'
-  if (word !== undefined && marks.has(at(word.account, word.id))) return 'repeated'
+/** Whether a command stands on what it was decided on. */
+function standing(
+  { exchanges, keys, marks, sendings, briefs, jobs }: Tenant,
+  { exchange, expects, sending, brief, unbriefs, word, job }: WriteCommand,
+): 'stale' | 'repeated' | null {
+  const judged = brief ?? unbriefs
+  const isMoved = [
+    exchange && (exchanges.get(exchange.id)?.exchange.version ?? 0) !== exchange.version,
+    expects && (keys.get(expects.key) ?? null) !== expects.exchange,
+    sending && (sendings.get(sending.id)?.revision ?? 0) !== sending.revision,
+    job && (jobs.get(job.id)?.revision ?? 0) !== job.revision,
+    judged && (briefs.get(judged.id)?.version ?? 0) !== judged.version,
+  ].some(moved => moved === true)
+  if (isMoved) return 'stale'
+  return word !== undefined && marks.has(at(word.account, word.id)) ? 'repeated' : null
+}
+
+function putTalk(
+  { exchanges, keys, marks }: Tenant,
+  { exchange, keys: also = [], due = null, word, rewords, ours = [], forgets }: WriteCommand,
+): void {
   if (exchange !== undefined) {
-    exchanges.set(exchange.id, {
-      exchange: { ...exchange, version: exchange.version + 1 },
-      due: command.due ?? null,
-    })
-    for (const key of command.keys ?? []) keys.set(key, exchange.id)
+    const next = { ...exchange, version: exchange.version + 1 }
+    exchanges.set(exchange.id, { exchange: next, due })
+    for (const key of also) keys.set(key, exchange.id)
   }
   if (word !== undefined)
     marks.set(at(word.account, word.id), {
@@ -52,20 +62,71 @@ function writeTo(held: Tenant, command: WriteCommand): WriteResult {
     })
   if (rewords !== undefined)
     marks.set(at(rewords.account, rewords.id), { ...rewords, word: rewords, isOurs: false })
-  for (const own of command.ours ?? [])
-    marks.set(at(own.account, own.id), { ...own, word: null, isOurs: true })
-  if (forgets !== undefined)
-    for (const [key, mark] of marks)
-      if (mark.exchange === forgets.exchange && mark.word !== null && mark.word.no <= forgets.upTo)
-        marks.set(key, { ...mark, word: null })
+  for (const own of ours) marks.set(at(own.account, own.id), { ...own, word: null, isOurs: true })
+  if (forgets === undefined) return
+  for (const [key, mark] of marks)
+    if (mark.exchange === forgets.exchange && mark.word !== null && mark.word.no <= forgets.upTo)
+      marks.set(key, { ...mark, word: null })
+}
+
+function putRest(
+  { sendings, accounts, cards, briefs, opened: rooms, owes: owed, jobs }: Tenant,
+  { sending, account, card, brief, unbriefs, opened, job, owes = [], settled = [] }: WriteCommand,
+): void {
   if (sending !== undefined)
     sendings.set(sending.id, { ...sending, revision: sending.revision + 1 })
   if (account !== undefined)
     accounts.set(account.id, { ...NOTE, ...accounts.get(account.id), ...account.note })
-  if (command.card !== undefined) held.cards.set(command.card.mark, command.card)
-  for (const one of command.owes ?? []) if (!owes.has(one.id)) owes.set(one.id, one)
-  for (const id of command.settled ?? []) owes.delete(id)
+  if (card !== undefined) cards.set(card.mark, card)
+  if (brief !== undefined) briefs.set(brief.id, { ...brief, version: brief.version + 1 })
+  if (unbriefs !== undefined) briefs.delete(unbriefs.id)
+  if (opened !== undefined) rooms.set(opened.session, opened)
+  if (job !== undefined) jobs.set(job.id, { ...job, revision: job.revision + 1 })
+  for (const one of owes) if (!owed.has(one.id)) owed.set(one.id, one)
+  for (const id of settled) owed.delete(id)
+}
+
+function writeTo(held: Tenant, command: WriteCommand): WriteResult {
+  const barred = standing(held, command)
+  if (barred !== null) return barred
+  putTalk(held, command)
+  putRest(held, command)
   return 'written'
+}
+
+function owingIn({ exchanges, sendings, owes, jobs }: Tenant, now: string) {
+  const rows = [
+    ...[...exchanges.values()].map(({ exchange, due }) => ({
+      id: exchange.id,
+      due,
+      of: 'exchange',
+    })),
+    ...[...sendings.values()].map(({ id, due }) => ({ id, due, of: 'sending' })),
+    ...[...jobs.values()].map(({ id, due }) => ({ id, due, of: 'job' })),
+  ]
+  const due = rows.filter(row => row.due !== null && row.due <= now)
+  const next =
+    rows.flatMap(row => (row.due !== null && row.due > now ? [row.due] : [])).toSorted()[0] ?? null
+  const ids = (of: string) => due.filter(row => row.of === of).map(({ id }) => id)
+  return {
+    exchanges: ids('exchange'),
+    sendings: ids('sending'),
+    jobs: ids('job'),
+    notices: [...owes.values()],
+    next,
+  }
+}
+
+function forgetsIn({ marks, sendings, cards, jobs }: Tenant, before: string): number {
+  const old = [...marks].filter(([, mark]) => mark.word === null && mark.at < before)
+  for (const [key] of old) marks.delete(key)
+  for (const { id, due, at: since } of sendings.values())
+    if (due === null && since < before) sendings.delete(id)
+  for (const { mark, state, at: since } of cards.values())
+    if (state === 'ended' && since < before) cards.delete(mark)
+  for (const { id, state, at: since } of jobs.values())
+    if (state === 'over' && since < before) jobs.delete(id)
+  return old.length
 }
 
 /** The register in memory, one write at a time, as the storage keeps it. */
@@ -82,6 +143,9 @@ export function createMemoryImStore(): ImStore & Readonly<{ tenant(name: string)
       accounts: new Map(),
       owes: new Map(),
       cards: new Map(),
+      briefs: new Map(),
+      opened: new Map(),
+      jobs: new Map(),
     }
     tenants.set(name, made)
     return made
@@ -178,44 +242,32 @@ export function createMemoryImStore(): ImStore & Readonly<{ tenant(name: string)
             ('mark' in by ? each.mark === by.mark : each.message === by.message),
         ) ?? null,
       ),
-    owing(name, now) {
-      const { exchanges, sendings, owes } = tenant(name)
-      const rows = [
-        ...[...exchanges.values()].map(({ exchange, due }) => ({
-          id: exchange.id,
-          due,
-          of: 'exchange',
-        })),
-        ...[...sendings.values()].map(({ id, due }) => ({ id, due, of: 'sending' })),
-      ]
-      const due = rows.filter(row => row.due !== null && row.due <= now)
-      const next =
-        rows.flatMap(row => (row.due !== null && row.due > now ? [row.due] : [])).toSorted()[0] ??
-        null
-      const ids = (of: string) => due.filter(row => row.of === of).map(({ id }) => id)
-      return read({
-        exchanges: ids('exchange'),
-        sendings: ids('sending'),
-        notices: [...owes.values()],
-        next,
-      })
-    },
+    brief: (name, id) => read(tenant(name).briefs.get(id) ?? null),
+    briefs: name =>
+      read([...tenant(name).briefs.values()].toSorted((a, b) => a.id.localeCompare(b.id))),
+    opened: (name, session) => read(tenant(name).opened.get(session) ?? null),
+    answering: name =>
+      read(
+        [...tenant(name).opened.values()]
+          .filter(({ state }) => state !== 'gone')
+          .map(({ session }) => session)
+          .toSorted(),
+      ),
+    answered: name => read(all(name).filter(each => going(each) && each.home?.kind === 'reply')),
+    job: (name, id) => read(tenant(name).jobs.get(id) ?? null),
+    jobs: name =>
+      read(
+        [...tenant(name).jobs.values()]
+          .filter(({ state }) => state !== 'over')
+          .toSorted((a, b) => a.id.localeCompare(b.id)),
+      ),
+    owing: (name, now) => read(owingIn(tenant(name), now)),
     write: (name, command) =>
       Promise.resolve({
         kind: 'committed',
         value: writeTo(tenant(name), structuredClone(command)),
       }),
-    forgets(name, before) {
-      const { marks } = tenant(name)
-      const old = [...marks].filter(([, mark]) => mark.word === null && mark.at < before)
-      for (const [key] of old) marks.delete(key)
-      const { sendings } = tenant(name)
-      for (const { id, due, at: since } of sendings.values())
-        if (due === null && since < before) sendings.delete(id)
-      const { cards } = tenant(name)
-      for (const { mark, state, at: since } of cards.values())
-        if (state === 'ended' && since < before) cards.delete(mark)
-      return Promise.resolve({ kind: 'committed', value: old.length })
-    },
+    forgets: (name, before) =>
+      Promise.resolve({ kind: 'committed', value: forgetsIn(tenant(name), before) }),
   }
 }

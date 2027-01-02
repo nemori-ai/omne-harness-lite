@@ -1,6 +1,6 @@
 import { type CategoryDisplay, type JudgeContext } from '@omne-harness/assets'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { summaryProblem } from './definition.ts'
+import { summaryProblem } from './judge-definition.ts'
 import { loopGraphBrief, loopGraphPlaces } from './loop-authoring.ts'
 import type { LoopNodeCatalog } from './loop-catalog.ts'
 import { parseLoopGraph } from './loop-check.ts'

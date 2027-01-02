@@ -97,7 +97,7 @@ describe('the authoring of the loop definition category (C211)', () => {
   it('says in the authoring of an Agent definition how it chooses its loops', () => {
     const written = agentDefinitionCategoryDisplay.authoring ?? ''
     expect(written).toContain('defaultLoop names the loop')
-    expect(written).toContain('allowedLoops lists the loops')
+    expect(written).toContain('allowedLoops: those a session may select')
   })
 
   it('keeps the first look compact and serves full map, chat and decide semantics via places', () => {

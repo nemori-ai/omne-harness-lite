@@ -1368,4 +1368,14 @@
 - **出处**：[运行感知与一次模型请求：6.2 通话的开场视图与通话留下的历史](../../product/runtime-context/design.md#62-通话的开场视图与通话留下的历史)（rev 19）
 - **别混**：**不是 `live` 类型的模型自己的上下文**。那是它在通话里的工作副本，会自己丢掉旧的，系统不回读它；会话里的事实只在会话日志里。
 
+### UL-base-file · 底本 · Base File
+
+> **中**：交付一份文件时，它是从哪一份改来的那一份，精确到那一版的字节。系统拿两份来比，看改动是不是都在写明的几处之内。新做的文件没有底本。
+>
+> **EN**: When a file is handed over, the file it was made from, down to the bytes of that version. The two are compared to see whether every change is where it was meant to be. A file made afresh has none.
+
+- **形态**：属性
+- **出处**：[交付时比一遍](../../product/office-files/design.md#compared)（rev 1）
+- **别混**：不是媒体里说的原件。原件与转出来的文字是同一份内容的几级表示；底本与交付的那一份是两份内容。照模板做出来的，底本就是那份模板
+
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

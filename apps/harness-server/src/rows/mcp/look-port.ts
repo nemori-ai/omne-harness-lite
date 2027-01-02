@@ -22,15 +22,16 @@ import {
 } from '@omne-harness/mcp-contract'
 import type { AdoptionView } from '@omne-harness/mcp-contract/provider'
 import {
-  PLUGIN_CATEGORY,
   PORTS_POINT,
   memberItemId,
   type PortCaller,
   type PortItem,
 } from '@omne-harness/plugin-host-local'
+import type { Outcome } from '@omne-harness/operation-result'
 import type { PortAnswer, PortData, PortFactory } from '@omne-harness/plugin-protocol'
 import { canonicalDigest } from '@omne-harness/tool'
 import { MCP_CATEGORY } from './endpoints.ts'
+import { placedHolding } from './placed-governed.ts'
 
 export const LOOK_PORT = 'mcp'
 
@@ -38,6 +39,8 @@ export type GateLevel = 'auto' | 'ask' | 'deny' | 'unknown'
 
 export type LookDeps = Readonly<{
   adoption(): Pick<AdoptionView<unknown, unknown>, 'endpoint'> | undefined
+  /** The holding of the plugin that asks; absent for one the tenant holds not, an official one. */
+  held(tenant: TenantId, plugin: string): Promise<Outcome<string | 'absent', 'unavailable'>>
   level(tenant: TenantId, plugin: string, gate: string): Promise<GateLevel>
   discovery: Pick<ActionDiscovery<unknown>, 'current' | 'refresh'>
   invoker: Pick<ActionInvoker<unknown>, 'invoke' | 'cancelTask'>
@@ -228,7 +231,13 @@ export function lookPort(deps: LookDeps): PortFactory<PortCaller> {
     const { endpoint, action, arguments: given = {} } = input as Question
     const tenant = tenantCodec.parse(caller.tenant)
     if (!tenant.ok) return unavailable('the tenant is not one MCP knows')
-    const holding = `${PLUGIN_CATEGORY}:${caller.plugin}/${endpoint}`
+    const held = await deps.held(tenant.value, caller.plugin)
+    if ('failure' in held) return unavailable('the plugin could not be read now')
+    const holding = placedHolding({
+      plugin: caller.plugin,
+      ...(held.ok === 'absent' ? {} : { held: held.ok }),
+      key: endpoint,
+    })
     if (!isEndpointName(endpoint) || !isEndpointHolding(holding)) return refused('not-yours')
     const ref: EndpointRef = { name: endpoint, holding }
     const access = { principal: caller.principal, tenant: tenant.value }

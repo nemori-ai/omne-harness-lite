@@ -6,6 +6,7 @@ import {
   meet,
   record,
   take,
+  takeOlder,
   type AskId,
   type Book,
   type Done,
@@ -21,6 +22,7 @@ import type { Deps } from './deps.ts'
 import { done, refused, UNAVAILABLE } from './answers.ts'
 import type { Books, Decided } from './books.ts'
 import { createPages } from './pages.ts'
+import { createHolding } from './holding.ts'
 import type { Telling } from './telling.ts'
 
 /** The operations of the books. Each reads the book, takes in what was said and written since, decides, and writes on the version it read. */
@@ -29,6 +31,7 @@ export function createOperations(
   books: Books,
   { lines, opened: opens }: Pick<Telling, 'lines' | 'opened'>,
 ): LongRuns {
+  const holding = createHolding(deps, books)
   const decidedOf = (wrote: Wrote, more: Partial<Done> = {}): Decided =>
     'refused' in wrote
       ? refused(wrote.refused)
@@ -105,7 +108,7 @@ export function createOperations(
       const { at, seen } = read.value
       const first = bookOf({ line: session, by, at: deps.clock.now(), through: at })
       if (asks.length === 0)
-        return decidedOf({ ok: { book: take(first, seen), touched: [] } }, { lifted })
+        return decidedOf({ ok: { book: takeOlder(first, seen), touched: [] } }, { lifted })
       const words = take(first, [{ kind: 'word', at }])
       return decidedOf(record(words, { words: 'new', asks }, at), { lifted })
     })
@@ -121,12 +124,14 @@ export function createOperations(
     async record(caller, { session, operation, recording }) {
       const stop = await books.barred(caller, session, 'write')
       if (stop !== null) return stop
-      const lets = letsOf(recording)
+      const said = await holding.free(caller, { session, operation, recording })
+      const lets = letsOf(recording, said)
       const bar = lets.length === 0 ? null : await unasked(caller.tenant, session)
       if (bar !== null) return bar
-      return books.change(caller.tenant, session, operation, async (book, at) =>
-        decidedOf(record(book, recording, at), { lets }),
+      const wrote = await books.change(caller.tenant, session, operation, async (book, at) =>
+        decidedOf(record(book, recording, at, said), { lets }),
       )
+      return holding.told(caller, operation, wrote)
     },
     async meet(caller, { session, operation, proofs: offered }) {
       const stop = await books.barred(caller, session, 'write')

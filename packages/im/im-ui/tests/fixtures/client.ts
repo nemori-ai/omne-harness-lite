@@ -1,4 +1,9 @@
-import type { ImAccountView, ImExchangeView, ImPlatformView } from '@omne-harness/im-protocol'
+import type {
+  ImAccountView,
+  ImBriefView,
+  ImExchangeView,
+  ImPlatformView,
+} from '@omne-harness/im-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ImClient } from '../../src/model/im-driver.ts'
 
@@ -37,6 +42,20 @@ export const exchangeOf = (id: string, more: Partial<ImExchangeView> = {}): ImEx
   ...more,
 })
 
+export const briefOf = (more: Partial<ImBriefView> = {}): ImBriefView => ({
+  id: 'slack/group/C1',
+  account: 'slack',
+  kind: 'group',
+  whom: 'C1',
+  name: '华东',
+  says: '问进度照台账答。报价先问我。',
+  workspace: 'w-1',
+  instance: 'i-1',
+  target: 'slack/group/C1',
+  version: '1',
+  ...more,
+})
+
 type Answer = Readonly<{ outcome: string; body?: unknown }> | Error
 export const succeeded = (body: unknown): Answer => ({ outcome: 'succeeded', body })
 
@@ -47,6 +66,7 @@ export function fakeClient() {
     'read-accounts': succeeded({ accounts: [accountOf()], platforms: [SLACK] }),
     'list-exchanges': succeeded({ exchanges: [exchangeOf('e1')], before: null }),
     'read-exchange': succeeded({ messages: [], before: null }),
+    'read-briefs': succeeded({ briefs: [], most: 2_000, model: 'openai/gpt-5' }),
   }
   const streams: { push(): void; signal: AbortSignal }[] = []
   const operation = (name: string) => async (body: Record<string, unknown>) => {
@@ -55,7 +75,16 @@ export function fakeClient() {
     if (answer instanceof Error) throw answer
     return answer
   }
-  const names = [...Object.keys(script), 'connect-platform', 'take-over', 'hand-back']
+  const names = [
+    ...Object.keys(script),
+    'connect-platform',
+    'take-over',
+    'hand-back',
+    'write-brief',
+    'remove-brief',
+    'find-whom',
+    'read-services',
+  ]
   const client = {
     ...Object.fromEntries(names.map(name => [name, operation(name)])),
     observe: {

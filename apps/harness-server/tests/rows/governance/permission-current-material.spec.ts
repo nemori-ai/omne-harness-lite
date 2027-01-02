@@ -55,6 +55,19 @@ it('does not turn missing constraints, organization or session material into abs
     missingBasis: ['organization', 'session', 'constraint/agent.definition'],
   })
 })
+it('what the tenant set under another declaration gives no value and no default: the tenant is a missing basis', () => {
+  const { snapshot, request } = input()
+  const { state, ...view } = snapshot.values.view
+  const values = {
+    presence: 'unavailable' as const,
+    view,
+    reason: 'definition_changed' as const,
+    stored: { definitionRef: { ...view.definitionRef, version: 'earlier' }, state },
+  }
+  const result = evaluatePermission(permissionCurrentMaterial({ ...snapshot, values }, request, []))
+  expect(result.kind).toBe('unavailable')
+  expect(result).toHaveProperty('missingBasis', expect.arrayContaining(['tenant']))
+})
 it('rejects management snapshots and different execution releases', () => {
   const { snapshot, request } = input()
   snapshot.binding.mode = 'management'

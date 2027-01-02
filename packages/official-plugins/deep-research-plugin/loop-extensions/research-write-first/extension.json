@@ -1,0 +1,7 @@
+{
+  "name": "research-write-first",
+  "position": "before_action",
+  "power": "veto",
+  "implementation": { "kind": "builtin", "builtinName": "research-write-first" },
+  "onlyWhereNamed": true
+}

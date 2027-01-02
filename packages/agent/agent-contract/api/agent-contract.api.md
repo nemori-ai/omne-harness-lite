@@ -206,6 +206,7 @@
 - `JournalEntryRecord` · `receiving.d.ts`
 - `JournalSubmitLineage` · `journal.d.ts`
 - `Judgment` · `judgment.d.ts`
+- `LET_THROUGH_LIMIT` · `let-through.d.ts`
 - `LIVE_FROM_LIVE` · `loop-fit.d.ts`
 - `LIVE_LOOP_NAME` · `loop-name.d.ts`
 - `LOOP_CARD_CLOSINGS` · `loop-record-shape.d.ts`
@@ -216,6 +217,7 @@
 - `LOOP_NAMED_COMMANDS` 仅类型 · `loop-record-shape.d.ts`
 - `LOOP_POINT_ALLOWS` · `loop-definition.d.ts`
 - `LOOP_RECORD_SCHEMA` · `loop-journal.d.ts`
+- `LetThroughRequest` · `let-through.d.ts`
 - `LiveLoopDispatch` · `loop-live.d.ts`
 - `LoopAct` · `loop-act.d.ts`
 - `LoopActTarget` · `loop-record-shape.d.ts`
@@ -345,6 +347,7 @@
 - `ModelRecipient` · `request.d.ts`
 - `ModelReplyAdmission` · `evaluation.d.ts`
 - `ModelSelection` · `request.d.ts`
+- `NAMED_EXTENSION_CATEGORY` · `let-through.d.ts`
 - `NEEDS_COMPACTION` · `loop-record-shape.d.ts`
 - `NamedCapturedRead` · `passages.d.ts`
 - `NeedDeclaration` · `extensions.d.ts`
@@ -488,6 +491,7 @@
 - `definitionListing` · `definition.d.ts`
 - `definitionLoopStanding` · `loop-fit.d.ts`
 - `definitionPlaces` · `effect.d.ts`
+- `definitionSwitches` · `let-through.d.ts`
 - `encodeCompactionRequest` · `compaction-codec.d.ts`
 - `encodeCompactionTaskRef` · `compaction-codec.d.ts`
 - `encodeCompactionTaskState` · `compaction-codec.d.ts`
@@ -512,6 +516,7 @@
 - `judgeInjectedReminder` · `judge-output.d.ts`
 - `judgeInputOrigin` · `judge-handoff.d.ts`
 - `judgeLoopExtensions` · `judge-extensions.d.ts`
+- `letThroughItemOf` · `let-through.d.ts`
 - `liveLoopDispatches` · `loop-live.d.ts`
 - `loopActs` · `loop-record.d.ts`
 - `loopBodyContract` · `loop-package.d.ts`
@@ -549,12 +554,14 @@
 - `loopVoidable` · `loop-record.d.ts`
 - `memberActAction` · `identity.d.ts`
 - `memberActPlace` · `identity.d.ts`
+- `namedExtensionsOf` · `let-through.d.ts`
 - `narrowLoopCatalog` · `loop-catalog.d.ts`
 - `nestedActionOf` · `identity.d.ts`
 - `nestedPositionOf` · `identity.d.ts`
 - `openingInstructions` · `request.d.ts`
 - `parseLoopGraph` · `loop-check.d.ts`
 - `pointObjectProblem` · `loop-definition.d.ts`
+- `programItemOf` · `let-through.d.ts`
 - `refusalText` · `judgment.d.ts`
 - `stepOfToolAction` · `identity.d.ts`
 - `toolActionOf` · `identity.d.ts`
@@ -969,8 +976,8 @@ export type PreparedCompactionCommit = Readonly<{
 
 ```ts
 import type { PermissionUpperBound } from '@omne-harness/permissions';
-import type { LoopExtensionDeclaration } from './extensions.ts';
 import type { DefaultModel, Inheritance } from './inheritance.ts';
+import type { LetThroughRequest } from './let-through.ts';
 export declare const ATTRIBUTE_ITEMS: readonly [
     'first_token_wait_limit',
     'post_first_token_stall_limit',
@@ -1004,11 +1011,9 @@ export declare const AGENT_TYPES: readonly [
     'non-master'
 ];
 export type AgentType = (typeof AGENT_TYPES)[number];
-export declare const MAX_DEFINITION_EXTENSIONS = 16;
 export declare const SUMMARY_LIMITS: Readonly<{
     maxBytes: 1000;
 }>;
-export declare function summaryProblem(summary: string): string | undefined;
 export type AgentDefinition = {
     readonly category: 'AgentDefinition';
     readonly name: string;
@@ -1018,11 +1023,11 @@ export type AgentDefinition = {
     readonly attributes: readonly AttributeDeclaration[];
     readonly instructions?: readonly InstructionSection[];
     readonly permissionBounds?: readonly PermissionUpperBound[];
+    readonly letThrough?: readonly LetThroughRequest[];
     readonly defaultLoop?: string;
     readonly allowedLoops?: readonly string[];
     readonly defaultModel?: DefaultModel;
     readonly inherit?: Inheritance;
-    readonly extensions?: readonly LoopExtensionDeclaration[];
 };
 export type AgentDefinitionListing = Readonly<{
     name: string;
@@ -1472,7 +1477,7 @@ import type { Outcome } from '@omne-harness/operation-result';
 import type * as T from '@omne-harness/tool-contract';
 import type { AgentDefinition } from './definition.ts';
 import type { AgentConclusion, Failure, InputBatch, ProducedResult, Reply, Waiting } from './evaluation.ts';
-import type { LoopExtensionDeclaration } from './extensions.ts';
+import type { EnabledExtension } from './passages.ts';
 import type { LoopAttendance } from './loop-unattended.ts';
 import type { LoopCallAnswer, LoopClosing, LoopData } from './loop-record-shape.ts';
 import type { Access, Adoption, AgentExecutionId, AgentInstanceId, AgentInstant, AgentOperationId, AgentRegistrationId, Authority, ConsumptionId, DurableEvidence, ExecutionAttachmentId, ExecutionRevision, InputId, PassageId } from './identity.ts';
@@ -1800,8 +1805,10 @@ export interface AgentAdoptions<P> {
         adoption: Adoption;
     }>): Reply<Readonly<{
         definition: AgentDefinition;
-        extensions: readonly LoopExtensionDeclaration[];
     }>>;
+    named?(input: Access<P> & Readonly<{
+        adoption: Adoption;
+    }>): Reply<readonly EnabledExtension[]>;
 }
 export type RegistrationState = 'published' | 'withdrawing' | 'withdrawn';
 export type Registration = Readonly<{
@@ -1952,6 +1959,7 @@ export type LoopExtensionDeclaration<Where extends ExtensionPosition = AgentPoin
     implementation: ExtensionImplementationDeclaration;
     onError?: ErrorPolicy;
     unavailability?: UnavailabilityPolicy;
+    onlyWhereNamed?: true;
 }>;
 export declare const ACTION_ADMISSION_DECLARATION: LoopExtensionDeclaration;
 export declare const ACTION_ADMISSION_IMPLEMENTATION: Adoption;
@@ -2370,6 +2378,7 @@ export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, 
 export { judgeAgentDefinition } from './judge-definition.ts';
 export { instructionsInCalls } from './call-parts.ts';
 export { INHERITED_CATEGORIES, INHERITED_LAYERS, adoptedReferences, type DefaultModel, type Inheritance, type InheritedCategory, type InheritedLayer, } from './inheritance.ts';
+export { LET_THROUGH_LIMIT, NAMED_EXTENSION_CATEGORY, definitionSwitches, letThroughItemOf, namedExtensionsOf, programItemOf, type LetThroughRequest, } from './let-through.ts';
 export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensions.ts';
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts';
 export { DECISION_CARD_DRAFT_SCHEMA, POINT_OUTPUTS, cardDraftOf, cardRequestOf, judgeCardDraft, judgeExtensionOutput, judgeInjectedReminder, } from './judge-output.ts';
@@ -2647,6 +2656,7 @@ export declare function instructionsProblem(sections: readonly Readonly<{
     text: string;
     notInCalls?: unknown;
 }>[]): string | undefined;
+export declare function summaryProblem(summary: string): string | undefined;
 export declare function judgeAgentDefinition(value: unknown): Promise<Judgment<AgentDefinition>>;
 ```
 
@@ -2655,8 +2665,6 @@ export declare function judgeAgentDefinition(value: unknown): Promise<Judgment<A
 ```ts
 import { type ExtensionPosition, type LoopExtensionDeclaration } from './extensions.ts';
 import { type BatchJudgment, type Judgment } from './judgment.ts';
-export declare function definitionExtensionsProblem(value: unknown): string | undefined;
-export declare const definitionExtensionsOf: (value: unknown) => readonly LoopExtensionDeclaration[] | undefined;
 export declare function judgeLoopExtensions(value: unknown): Promise<BatchJudgment<LoopExtensionDeclaration>>;
 export declare function judgeExtensionDeclaration(value: unknown): Promise<Judgment<LoopExtensionDeclaration<ExtensionPosition>>>;
 ```
@@ -2752,6 +2760,25 @@ export declare function refusalText(judged: {
 import { type PackageLayout } from '@omne-harness/assets';
 export declare const AGENT_FILE = "AGENT.md";
 export declare const agentDefinitionLayout: PackageLayout;
+```
+
+## 声明文件 `let-through.d.ts`
+
+```ts
+import type { SettingDefinitions } from '@omne-harness/settings';
+import type { AgentDefinition, AssetReference } from './definition.ts';
+export type LetThroughRequest = Readonly<{
+    capabilityId: string;
+    enforcementKey: string;
+    target?: string;
+}>;
+export declare const NAMED_EXTENSION_CATEGORY = "loop-extension";
+export declare const LET_THROUGH_LIMIT = 32;
+export declare function letThroughProblem(value: unknown): string | undefined;
+export declare const namedExtensionsOf: ({ references, }: Pick<AgentDefinition, 'references'>) => readonly AssetReference[];
+export declare const letThroughItemOf: (request: LetThroughRequest) => string;
+export declare const programItemOf: (extension: string) => string;
+export declare function definitionSwitches(definition: Pick<AgentDefinition, 'name' | 'references' | 'letThrough'>): SettingDefinitions | null;
 ```
 
 ## 声明文件 `loop-act.d.ts`
@@ -3795,6 +3822,10 @@ export type LoopFailure = Readonly<{
     failureKind: Failure['kind'];
     node?: string;
 }> | Readonly<{
+    kind: 'request-rejected';
+    field: string;
+    reason: string;
+}> | Readonly<{
     kind: 'extension-stop';
 }> | Readonly<{
     kind: 'guard';
@@ -3993,6 +4024,11 @@ export declare function identity<T>(read: (value: unknown) => Outcome<T, unknown
 } | {
     failure: string;
 };
+export declare function refusedRequest<C extends object>(value: unknown, common: C): Read<Readonly<{
+    kind: 'request-rejected';
+    field: string;
+    reason: string;
+}> & C>;
 ```
 
 ## 声明文件 `loop-record-rules.d.ts`

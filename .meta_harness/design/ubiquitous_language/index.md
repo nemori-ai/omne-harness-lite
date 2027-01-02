@@ -509,6 +509,7 @@
 | [UL-session-authorization-context](terms/interaction-and-dispatch.md#ul-session-authorization-context--会话授权上下文--session-authorization-context) | 会话授权上下文 | Session Authorization Context | 工作线承载的一次或本会话授权表达，**按序保存**；**是数据不是结论**，归档不丢 |
 | [UL-authorization-expression](terms/interaction-and-dispatch.md#ul-authorization-expression--授权表达--authorization-expression) | 授权表达 | Authorization Expression | 可指认的授权表达：来源 × 方向 × 作用域；一次/本会话追加流水，全局按资格写设置；「决策记录」是弃用说法 |
 | [UL-carried-permission](terms/interaction-and-dispatch.md#ul-carried-permission--沿用许可--carried-permission) | 沿用许可 | Carried Permission | 派发时带给子会话的一条引用：派发者哪条工作线、哪项权限、哪个放行目标；**派发者那一侧放不行它就不算数**，可用多次 |
+| [UL-let-through-request](terms/interaction-and-dispatch.md#ul-let-through-request--免问请求--let-through-request) | 免问请求 | Let-through Request | Agent 定义里写的「这一项想不用问」；**只是请求，人打开才算数**；打开之后是限定到这份定义的权限挑选 |
 | [UL-grant-reference](terms/interaction-and-dispatch.md#ul-grant-reference--授权引用--grant-reference) | 授权引用 | Grant Reference | 一次放行点名它凭的那一份授权：哪一层、归谁、哪一笔或哪一次裁定；**只记在放行判断的记录里**，寿命跟着那一层 |
 | [UL-action-review](terms/interaction-and-dispatch.md#ul-action-review--动作审查--action-review) | 动作审查 | Action Review | `auto_permission` 下对一件本该问人的事的一次独立判断；**不授权，不替人答卡** |
 | [UL-action-reviewer](terms/interaction-and-dispatch.md#ul-action-reviewer--动作审查者--action-reviewer) | 动作审查者 | Action Reviewer | 替放行判断看一件本该问人的事的那一方，至多一个；**不授权** |
@@ -688,6 +689,7 @@
 
 | [UL-model-adaptation-binding](terms/capabilities-and-composition.md#ul-model-adaptation-binding--模型适配绑定--model-adaptation-binding) | 模型适配绑定 | Model Adaptation Binding | 调用所持有的精确适配版本与配置属性，更新不改变旧绑定 |
 | [UL-model-prefix-cache-policy](terms/capabilities-and-composition.md#ul-model-prefix-cache-policy--模型前缀缓存策略--model-prefix-cache-policy) | 模型前缀缓存策略 | Model Prefix Cache Policy | 绑定内的缓存配置属性，不代表真实缓存命中 |
+| [UL-base-file](terms/record-and-context.md#ul-base-file--底本--base-file) | 底本 | Base File | 交付的文件从哪一份改来，精确到那一版的字节；**不是媒体的原件** |
 | [UL-live-call-opening-view](terms/record-and-context.md#ul-live-call-opening-view--通话开场视图--live-call-opening-view) | 通话开场视图 | Live Call Opening View | 接通一通通话时为 `live` 类型的模型准备的那一份上下文：定义的指令加模型可读的历史，只含文字、不超型号上限，装不下时是一段系统算出的短交接加最近的原话，接通时固定；**不是那个模型自己的上下文** |
 
 返回[统一语言入口](README.md)

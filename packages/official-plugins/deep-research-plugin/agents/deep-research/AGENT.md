@@ -7,11 +7,6 @@
   "defaultModel": {"name": "deepseek/deepseek-v4.1-flash", "reasoningEffort": "high"},
   "notInCalls": ["Ways to get evidence", "From evidence to an answer", "How an inquiry grows", "Reach for what you have", "Handing over"],
   "inherit": {"from": "tenant", "categories": ["tool", "skill", "mcp"], "resident": true},
-  "extensions": [
-    {"name": "research-write-first", "position": "before_action", "power": "veto", "implementation": {"kind": "builtin", "builtinName": "research-write-first"}},
-    {"name": "research-second-reader-say", "position": "before_terminal", "power": "rewrite", "implementation": {"kind": "builtin", "builtinName": "research-second-reader-say"}},
-    {"name": "research-second-reader", "position": "before_terminal", "power": "veto", "implementation": {"kind": "builtin", "builtinName": "research-second-reader"}}
-  ],
   "references": [
     {"category": "skill", "name": "deep-research", "resident": true},
     {"category": "skill", "name": "research-question", "resident": true},
@@ -37,7 +32,8 @@
     {"category": "tool", "name": "DynamicWorkflow", "resident": true},
     {"category": "tool", "name": "BkgToolCalls", "resident": true},
     {"category": "tool", "name": "Tools", "resident": true},
-    {"category": "tool", "name": "Skills", "resident": true}
+    {"category": "tool", "name": "Skills", "resident": true},
+    {"category": "loop-extension", "name": "research-write-first"}
   ]
 }
 ---
@@ -91,7 +87,7 @@ Whatever the user has connected, installed, or written belongs among these, on t
 - That state lives in the answer's file, not in your head or in notes. From your first look the file is the answer you would give now: the conclusion, then its parts. What you have not yet seen in an opened source carries the mark `(unchecked)`, what is missing `(open)`, in the file's language.
 - Go in rounds: take the mark that would change the answer most, find out, change the file. So too when helpers return. Downloads go to a notes folder in the workspace.
 - A finding replaces what it betters before it adds anything. The text has a length, set first, in minutes of its reader: ten, or 2,000 words, for one who decides; an hour for a survey. What fits is one file; proof beyond that may go into `<name>-evidence.md`.
-- You are done when no mark is left that could change what the user does, and the sources it rests on were opened again: for a page or two by you, beyond that by someone who did not write it.
+- You are done when no mark is left that could change what the user does, and the sources it rests on were opened again.
 
 # Reach for what you have
 

@@ -117,9 +117,15 @@ export function guidanceBlocks(
 const key = 'session.workspace-guidance'
 const RULE =
   'Each AGENTS.md holds for the files below its own directory. The first workspace is the main one: what its AGENTS.md says about no file in particular holds, whatever another one says of that.'
+/** Said instead once the rules of one of them hold everywhere. */
+const RULE_WHERE_SOME_HOLD_EVERYWHERE =
+  'Each AGENTS.md holds for the files below its own directory, except in a workspace marked rules: everywhere. The person said that the rules of that one hold for all the work of this conversation, in whichever directory it is done; an AGENTS.md in a directory of it holds for the kind of work that directory is about, so look there before you do work of that kind. Where such a rule and another AGENTS.md differ on what may be done or on who has to agree, the stricter one holds; on how a thing is written or laid out, the main workspace. The first workspace is the main one.'
 type Attached = Extract<GuidedWorkspace, { state: 'attached' }>
 const scopeOf = ({ workspace, instance, root }: Attached) => ({ workspace, instance, root })
 const listedIn = ({ sources }: Attached) => sources.map(({ path, digest }) => ({ path, digest }))
+
+const holdsEverywhere = (each: GuidedWorkspace): boolean =>
+  each.state === 'attached' && each.rules !== undefined
 
 function manifestOf({ workspaces }: WorkspaceGuidance): WorkspaceGuidanceManifest {
   const [only] = workspaces
@@ -128,12 +134,13 @@ function manifestOf({ workspaces }: WorkspaceGuidance): WorkspaceGuidanceManifes
     return { key, scope: scopeOf(only), sources: listedIn(only) }
   return {
     key,
-    rule: RULE,
+    rule: workspaces.some(holdsEverywhere) ? RULE_WHERE_SOME_HOLD_EVERYWHERE : RULE,
     workspaces: workspaces.map(each => {
       const { name } = each
       if (each.state === 'lacking') return { name, lacking: each.reason }
       const unread = each.unread?.map(({ path, reason }) => ({ path, reason }))
-      const told = { name, scope: scopeOf(each), sources: listedIn(each) }
+      const reach = each.rules === undefined ? {} : { rules: each.rules }
+      const told = { name, ...reach, scope: scopeOf(each), sources: listedIn(each) }
       return unread === undefined ? told : { ...told, unread }
     }),
   }

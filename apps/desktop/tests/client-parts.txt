@@ -88,10 +88,14 @@ identity.login | 登录的卡 | 登录门里的那张卡 | shell.gate | tokens s
 identity.login.form | 登录的表单 | 填登录名与密码 | identity.login | tokens style | 没登录时 | identity-ui
 identity.login.submit | 登录按钮 | 提交登录或注册 | identity.login.form | tokens style | 没登录时 | identity-ui
 im.account | 一个账号 | 哪一家、连着没有、还缺什么 | im.page | tokens style | 一直在 | im-ui
+im.brief | 一份代答说明 | 哪个群或哪位同事、给看的工作区、自己回不回 | im.briefs | tokens style | 写过代答说明时 | im-ui
+im.brief-form | 写代答说明 | 找群或人、怎样答、给它看哪个工作区 | im.briefs | tokens style | 在写或在改时 | im-ui
+im.briefs | 代答说明 | 谁来找时照什么答，给它看什么 | im.page | tokens style | 一直在 | im-ui
 im.exchange | 一段往来 | 跟谁、此刻谁在谈、最近一句是什么时候 | im.exchanges | tokens style | 有往来时 | im-ui
 im.exchanges | 往来 | 助理在 IM 里跟谁谈过 | im.page | tokens style | 一直在 | im-ui
+im.look-form | 开一样给同事查 | 挑哪个动作、它会交回什么、哪几格写死、哪几格让它填 | im.brief-form | tokens style | 在开一样时 | im-ui
 im.own-account | 你自己的账号 | 绑没绑、绑定码、解绑 | im.account | tokens style | 账号连着、那一家认得出本人时 | im-ui
-im.page | IM 页 | 公司 IM：接上账号，看助理在跟谁谈，接手与交还 | shell.workspace.page | tokens style | 一直在 | im-ui
+im.page | IM 页 | 公司 IM：接上账号，写代答说明，看助理在跟谁谈，接手与交还 | shell.workspace.page | tokens style | 一直在 | im-ui
 live.call.entry | 通话 | 输入框那一行里的通话入口；有输入来源时旁边选这一通开哪几项 | session.composer | tokens style | 这个会话空闲、没有在通话时 | live-ui
 live.call.mic | 麦克风开着 | 通话中麦克风开着的记号：量得到声音时是三个墨点，量不到时是麦克风；静音时不出现 | live.call.status | tokens style | 通话中 | live-ui
 live.call.sources | 输入来源 | 这通通话的输入来源，各一个开关 | session.call-bar | tokens style | 通话中且有输入来源时 | live-ui

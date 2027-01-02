@@ -43,6 +43,7 @@ export abstract class WorkspaceGovernanceService
   abstract readonly revokeAdmin: WorkspaceGovernance<unknown>['revokeAdmin']
   abstract readonly remove: WorkspaceGovernance<unknown>['remove']
   abstract readonly leave: WorkspaceGovernance<unknown>['leave']
+  abstract readonly setRulesReach: WorkspaceGovernance<unknown>['setRulesReach']
   abstract readonly destroy: WorkspaceGovernance<unknown>['destroy']
   abstract readonly operation: WorkspaceGovernance<unknown>['operation']
 }

@@ -67,6 +67,7 @@ export declare class DynamisService extends Service {
     succeed(next: Fiber, old: Fiber): void;
     rollout(staged: Fiber, alongside?: () => void): RolledOut;
     registry(): Registry;
+    contributors(point: string): readonly Fiber[];
     put(made: Made, { drain }?: Readonly<{
         drain?: Drain;
     }>): () => unknown;

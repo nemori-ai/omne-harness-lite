@@ -139,6 +139,18 @@ describe('what is counted', () => {
     expect((await now(world)).lastAt).toBe(late.at)
   })
 
+  it('does not wait for a time that is still to come where a clock there runs ahead', async () => {
+    const world = createWorld()
+    const im = world.starts()
+    await send(im)
+    const at = new Date(Date.parse(world.now()) + 8 * 3_600_000).toISOString()
+    await hears(im, { ...heardOf(world, '周四能给', li), at })
+    expect((await now(world)).lastAt).toBe(world.now())
+    world.passes(2_000)
+    await im.reconcile(TENANT)
+    expect(world.textsTo('s')).toEqual([expect.stringContaining('周四能给')])
+  })
+
   it('of the pages of talks: each once, to the last', async () => {
     const world = createWorld()
     const im = world.starts()
@@ -193,7 +205,7 @@ describe('who is heard', () => {
     await hears(im, word)
     await hears(im, heardOf(world, '接着说', { place: GROUP, topic: '17.5' }))
     await hears(im, heardOf(world, '别的话题', { place: GROUP, topic: '18.5' }))
-    expect((await now(world, 'a/group/g/by/li')).heard).toBe(2)
+    expect((await now(world, 'a/group/g/topic/17.5')).heard).toBe(2)
   })
 })
 

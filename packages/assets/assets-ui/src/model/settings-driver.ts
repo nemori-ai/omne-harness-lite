@@ -54,8 +54,9 @@ export class SettingsDriver {
     this.dispatch({ kind: 'changed' })
   }
 
-  set(key: string, pick: string): void {
-    this.dispatch({ kind: 'set', key, pick, operation: this.#newId() })
+  set(key: string, pick: string, target?: string): void {
+    const aimed = target === undefined ? {} : { target }
+    this.dispatch({ kind: 'set', key, pick, operation: this.#newId(), ...aimed })
   }
 
   setValue(key: string, value: JsonValue): void {
@@ -120,7 +121,14 @@ export class SettingsDriver {
           switch (request.kind) {
             case 'set':
               return client['set-setting'](
-                { ...body, value: { kind: 'permission', pick: request.pick } },
+                {
+                  ...body,
+                  value: {
+                    kind: 'permission',
+                    pick: request.pick,
+                    ...(request.target === undefined ? {} : { target: request.target }),
+                  },
+                },
                 options,
               )
             case 'set-value':

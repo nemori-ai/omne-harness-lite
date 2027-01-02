@@ -6,14 +6,13 @@ import {
   AGENT_TYPES,
   ATTRIBUTE_ITEMS,
   INSTRUCTION_LIMITS,
+  SUMMARY_LIMITS,
   attributeItem,
-  summaryProblem,
   type AgentDefinition,
   type AssetReference,
   type AttributeItem,
   type InstructionSection,
 } from './definition.ts'
-import { definitionExtensionsOf, definitionExtensionsProblem } from './judge-extensions.ts'
 import { refused, type Judgment, type RefusalReason } from './judgment.ts'
 import { definitionLoopsProblem } from './loop-name.ts'
 import {
@@ -22,6 +21,7 @@ import {
   type DefaultModel,
   type Inheritance,
 } from './inheritance.ts'
+import { letThroughProblem, type LetThroughRequest } from './let-through.ts'
 
 const reference = z.strictObject({
   capability: z.strictObject({
@@ -56,7 +56,7 @@ const definition = z.strictObject({
   // These are judged by their own rules below, which say what is wrong in words.
   defaultModel: z.unknown().optional(),
   inherit: z.unknown().optional(),
-  extensions: z.unknown().optional(),
+  letThrough: z.unknown().optional(),
 })
 
 type Parsed = z.output<typeof definition>
@@ -127,6 +127,14 @@ export function instructionsProblem(
   return undefined
 }
 
+export function summaryProblem(summary: string): string | undefined {
+  if (summary.trim() === '') return 'summary: says nothing'
+  const bytes = utf8Length(summary)
+  return bytes > SUMMARY_LIMITS.maxBytes
+    ? `summary: ${bytes} UTF-8 bytes exceed ${SUMMARY_LIMITS.maxBytes}`
+    : undefined
+}
+
 function copyInstructions(
   sections: Parsed['instructions'],
 ): Readonly<{ instructions?: readonly InstructionSection[] }> {
@@ -147,12 +155,14 @@ function copyInstructions(
 /** The fields judged by their own rules, once those have found nothing wrong. */
 function writtenDefaults(
   parsed: Parsed,
-): Pick<AgentDefinition, 'defaultModel' | 'inherit' | 'extensions'> {
-  const extensions = definitionExtensionsOf(parsed.extensions)
+): Pick<AgentDefinition, 'defaultModel' | 'inherit' | 'letThrough'> {
+  const letThrough = parsed.letThrough as readonly LetThroughRequest[] | undefined
   const defaultModel = parsed.defaultModel as DefaultModel | undefined
   const inherit = parsed.inherit as Inheritance | undefined
   return {
-    ...(extensions === undefined ? {} : { extensions }),
+    ...(letThrough === undefined
+      ? {}
+      : { letThrough: Object.freeze(letThrough.map(each => Object.freeze({ ...each }))) }),
     ...(defaultModel === undefined ? {} : { defaultModel: Object.freeze({ ...defaultModel }) }),
     ...(inherit === undefined
       ? {}
@@ -179,7 +189,7 @@ const writtenProblem = (parsed: Parsed): string | undefined =>
   definitionLoopsProblem(parsed.defaultLoop, parsed.allowedLoops) ??
   defaultModelProblem(parsed.defaultModel) ??
   inheritProblem(parsed.inherit) ??
-  definitionExtensionsProblem(parsed.extensions)
+  letThroughProblem(parsed.letThrough)
 
 function acceptDefinition(parsed: Parsed): Judgment<AgentDefinition> {
   const seen = new Set<string>()

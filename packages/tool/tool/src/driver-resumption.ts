@@ -19,6 +19,9 @@ type Step<P> = CallAccess<P> & Readonly<{ instance: ToolInstanceId; signal: Abor
 type Result = DriverStop | Readonly<{ kind: 'continue'; progressed: boolean }>
 type Responding = Extract<WaitRecord, { phase: 'responding' }>
 
+/** The queue has no place for the segment yet, or the segment is not permitted any more. */
+type NotResumed = Readonly<{ kind: 'queued' }> | Readonly<{ kind: 'refused'; reason: string }>
+
 const CONTINUE: Result = { kind: 'continue', progressed: true }
 const STALLED: Result = { kind: 'continue', progressed: false }
 const IDLE: Result = { kind: 'idle' }
@@ -39,7 +42,7 @@ function after(reply: Outcome<unknown, ToolFailure>): Result {
 
 export function waitStepOperation(
   wait: ToolWaitId,
-  step: 'accept' | 'resume' | 'close',
+  step: 'accept' | 'resume' | 'refuse' | 'close',
 ): Outcome<ToolOperationId, ToolFailure> {
   const decoded = decodeToolOperationId(`${wait}/${step}`)
   return 'ok' in decoded
@@ -58,8 +61,13 @@ function respondingWait(recovery: ToolRecovery): Responding | undefined {
 }
 
 export function createResumptionDriver<P, B extends ContentBlock, E>(
-  { commands, decisions }: Pick<ToolDependencies<P, B, E>, 'commands' | 'decisions'>,
+  {
+    commands,
+    decisions,
+    rejections,
+  }: Pick<ToolDependencies<P, B, E>, 'commands' | 'decisions' | 'rejections'>,
   executionOf: (step: Step<P>) => ToolExecutionRef,
+  wake: (tenant: Step<P>['tenant'], request: ToolRecovery['request']) => Promise<void>,
 ) {
   const write = (
     step: Step<P>,
@@ -114,7 +122,7 @@ export function createResumptionDriver<P, B extends ContentBlock, E>(
     )
   }
 
-  const resume = async (step: Step<P>, recovery: ToolRecovery): Promise<Result | 'waiting'> => {
+  const resume = async (step: Step<P>, recovery: ToolRecovery): Promise<Result | NotResumed> => {
     const wait = respondingWait(recovery)
     if (wait === undefined || recovery.state.phase !== 'suspended')
       return { kind: 'blocked', diagnostic: 'the queue task of a suspended call has no decision' }
@@ -126,10 +134,23 @@ export function createResumptionDriver<P, B extends ContentBlock, E>(
     })
     if ('ok' in prepared) return CONTINUE
     const { failure } = prepared
-    if (failure.kind === 'unavailable' && failure.dependency === 'tool-queue') return 'waiting'
-    if (failure.kind === 'unsupported')
-      return { kind: 'blocked', diagnostic: `the resume is not permitted: ${failure.reason}` }
+    if (failure.kind === 'unavailable' && failure.dependency === 'tool-queue')
+      return { kind: 'queued' }
+    if (failure.kind === 'unsupported') return { kind: 'refused', reason: failure.reason }
     return after(prepared)
+  }
+
+  /** The segment that will not run is settled once for its wait, whatever refused it. */
+  const refuse = async (step: Step<P>, recovery: ToolRecovery, reason: string): Promise<Result> => {
+    const wait = respondingWait(recovery)
+    if (wait === undefined)
+      return failed({ kind: 'invalid', field: 'wait', reason: 'no-accepted-decision' })
+    const operation = waitStepOperation(wait.intent.wait, 'refuse')
+    if ('failure' in operation) return failed(operation.failure)
+    const context = write(step, recovery, operation.ok)
+    const refused = await rejections.refusedResume({ ...context, reason })
+    if ('ok' in refused) await wake(step.tenant, recovery.request)
+    return after(refused)
   }
 
   const continued = (recovery: ToolRecovery): readonly Responding[] =>
@@ -154,5 +175,5 @@ export function createResumptionDriver<P, B extends ContentBlock, E>(
     )
   }
 
-  return { decide, resume, continued, close }
+  return { decide, resume, refuse, continued, close }
 }

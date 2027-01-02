@@ -1,3 +1,4 @@
+import type { Brief, DraftsOnly } from './brief.ts'
 import type { Exchange, HomeKind } from './exchange.ts'
 import type {
   AccountFault,
@@ -6,6 +7,8 @@ import type {
   PeopleAnswer,
   PeopleFind,
 } from './provider.ts'
+import type { Quoted } from './job.ts'
+import type { FieldProblem, Plain, PlainJson, Service } from './look.ts'
 import type { NotClear } from './sending.ts'
 import type { Barred } from './step.ts'
 
@@ -17,7 +20,14 @@ export type ImRefusal =
   | Readonly<{ kind: 'not-clear'; why: NotClear; exchange: Exchange }>
   | Readonly<{ kind: 'too-long'; max: number }>
   | Readonly<{ kind: 'starts-no-talks' }>
+  | Readonly<{ kind: 'answers-only' }>
+  | Readonly<{ kind: 'answers-nobody' }>
+  | Readonly<{ kind: 'drafts-only'; why: DraftsOnly | 'changed' }>
   | Readonly<{ kind: 'platform'; reason: string }>
+  | Readonly<{ kind: 'not-opened'; what: string; opened: readonly string[] }>
+  | Readonly<{ kind: 'unfilled'; problems: readonly FieldProblem[] }>
+  | Readonly<{ kind: 'no-place' | 'does-no-job' }>
+  | Readonly<{ kind: 'not-looked-up'; why: 'away' | 'changed' | 'denied' | 'failed' }>
 
 export type ImOutcome<T> =
   | Readonly<{ kind: 'done'; value: T }>
@@ -44,15 +54,29 @@ export type Preview = Readonly<{
   outside: boolean
   /** What a colleague said there last; null where nothing was, or it cannot be read now. */
   answers: string | null
+  by?: string
   text: string
 }>
+
+export type JobAsked = Readonly<{
+  id: string
+  session: string
+  wanted: string
+  quoted: Quoted | null
+}>
+export type Given = Readonly<{
+  id: string
+  session: string
+  text: string
+  files: readonly string[]
+}>
+export type GivePreview = Readonly<{ to: string; outside: boolean; wanted: string }>
 
 export type AccountStanding = Readonly<{
   state: 'linking' | 'linked' | 'away' | 'fault' | 'collides'
   faults: readonly AccountFault[]
   name: string | null
   since: string
-  /** What an account of the person there is bound under. Null: nobody is taken for the person on it. */
   boundAs?: string | null
 }>
 export type AccountView = Readonly<{
@@ -60,30 +84,80 @@ export type AccountView = Readonly<{
   platform: string
   standing: AccountStanding | null
 }>
-export type PlatformView = Readonly<{ platform: string; form: AccountForm }>
+export type PlatformView = Readonly<{
+  platform: string
+  form: AccountForm
+  hearsUnaddressed: boolean
+}>
 
-/** The register of talks on an IM, for whoever acts in it: the sessions of a tenant and the person. */
+export type Asked = Readonly<{
+  session: string
+  what: string
+  given: Readonly<Record<string, Plain>>
+}>
+export type LookPreview = Readonly<{
+  key: string
+  name: string
+  to: string
+  args: Readonly<Record<string, PlainJson>>
+}>
+export type LookedUp = Readonly<{ name: string; text: string }>
+
 export interface ImExchanges {
   send(tenant: string, said: Said & Readonly<{ target: Target }>): Promise<ImOutcome<SentTo>>
   follow(tenant: string, said: Said & Readonly<{ exchange: string }>): Promise<ImOutcome<SentTo>>
+  /** Says something in the one exchange this conversation answers. `isShown`: the person read it before it goes. */
+  answer(tenant: string, said: Said & Readonly<{ isShown: boolean }>): Promise<ImOutcome<SentTo>>
   preview(
     tenant: string,
     said: Readonly<{ text: string }> &
-      (Readonly<{ target: Target }> | Readonly<{ exchange: string }>),
+      (
+        | Readonly<{ target: Target }>
+        | Readonly<{ exchange: string }>
+        | Readonly<{ answers: string }>
+      ),
   ): Promise<ImOutcome<Preview>>
+  look(tenant: string, asked: Asked): Promise<ImOutcome<LookedUp>>
+  previewLook(tenant: string, asked: Asked): Promise<ImOutcome<LookPreview>>
+  hasPlace(tenant: string, session: string): Promise<ImOutcome<boolean>>
+  /** Starts it in a conversation of its own, once for one call. `starting`: it is not there yet, and is tried again. */
+  start(tenant: string, asked: JobAsked): Promise<ImOutcome<'started' | 'starting'>>
+  give(tenant: string, given: Given): Promise<ImOutcome<GivePreview>>
+  previewGive(tenant: string, session: string): Promise<ImOutcome<GivePreview>>
+  working(tenant: string): Promise<ImRead<readonly string[]>>
   takeOver(tenant: string, id: string): Promise<ImOutcome<Exchange>>
   handBack(tenant: string, id: string): Promise<ImOutcome<Exchange>>
   finish(tenant: string, id: string, by: string): Promise<ImOutcome<Exchange>>
   read(
     tenant: string,
     id: string,
-    page: Readonly<{ before: string | null; limit: number }>,
+    page: Readonly<{ before: string | null; limit: number; by: string | null }>,
   ): Promise<ImOutcome<ReadBack>>
-  people(tenant: string, find: PeopleFind): Promise<ImOutcome<Found>>
+  people(tenant: string, find: PeopleFind, by: string | null): Promise<ImOutcome<Found>>
   mine(tenant: string, session: string): Promise<ImOutcome<readonly Exchange[]>>
   page(tenant: string, before: string | null, limit: number): Promise<ImOutcome<ExchangePage>>
-  /** The sessions with something going on; nothing is read for a tenant without an account. */
   sessions(tenant: string, home: HomeKind): Promise<ImRead<readonly string[]>>
+  answering(tenant: string): Promise<ImRead<readonly string[]>>
+  draftsOnly(
+    tenant: string,
+  ): Promise<ImRead<readonly Readonly<{ session: string; why: DraftsOnly }>[]>>
+}
+export type BriefGiven = Pick<Brief, 'account' | 'whom' | 'name' | 'says' | 'shows' | 'looks'>
+export interface ImBriefs {
+  services(tenant: string): Promise<ImRead<readonly Service[]>>
+  list(tenant: string): Promise<ImRead<readonly Brief[]>>
+  /** `changed`: somebody wrote it since it was read at `version`. */
+  put(
+    tenant: string,
+    given: BriefGiven & Readonly<{ version: number }>,
+  ): Promise<
+    Readonly<{ kind: 'put'; brief: Brief }> | Readonly<{ kind: 'changed' | 'unavailable' }>
+  >
+  remove(
+    tenant: string,
+    id: string,
+    version: number,
+  ): Promise<Readonly<{ kind: 'removed' | 'changed' | 'unavailable' }>>
 }
 export interface ImAccounts {
   list(tenant: string): Promise<ImRead<readonly AccountView[]>>

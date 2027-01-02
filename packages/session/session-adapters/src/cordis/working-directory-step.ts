@@ -24,6 +24,7 @@ import {
 } from '../workspace-guidance.ts'
 import { carrying, sinceLastStep, type SinceLastStep } from './carried-marks.ts'
 import { heldBlock } from './context-records.ts'
+import { sealedDirectory } from './sealed-place.ts'
 import { workingDirectoryDescriptor } from './working-directory-block.ts'
 
 /** Whether the selected instance can be worked in now, and how far file requests reach from it. */
@@ -31,7 +32,13 @@ export type WorkingDirectoryTargets<P> = Readonly<{
   check(
     input: Readonly<{ principal: P; tenant: TenantId; workspace: WorkspaceId; instance: string }>,
   ): Promise<
-    | Readonly<{ kind: 'attachable'; directory: string; files: FilesReach; rootIdentity?: string }>
+    | Readonly<{
+        kind: 'attachable'
+        directory: string
+        files: FilesReach
+        rootIdentity?: string
+        rules?: 'everywhere'
+      }>
     | Readonly<{ kind: 'refused'; reason: string }>
     | Readonly<{ kind: 'unavailable'; diagnostic: string }>
   >
@@ -129,10 +136,13 @@ export type StepDirectory<P> = Readonly<{
   ): Promise<Outcome<void, { kind: 'denied' } | { kind: 'unavailable'; diagnostic: string }>>
 }>
 
-export type InstanceStanding = (
-  at: Readonly<{ workspace: string; instance: string }>,
-) => Promise<
-  | Readonly<{ kind: 'stands'; root: string; rootIdentity?: string | undefined }>
+export type InstanceStanding = (at: Readonly<{ workspace: string; instance: string }>) => Promise<
+  | Readonly<{
+      kind: 'stands'
+      root: string
+      rootIdentity?: string | undefined
+      rules?: 'everywhere' | undefined
+    }>
   | Readonly<{ kind: 'refused'; reason: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 >
@@ -237,6 +247,18 @@ async function verifiedDirectory<P>(
   input: Reading<P>,
   held?: unknown,
 ): Promise<Verified> {
+  const verified = await markedDirectory(ports, input, held)
+  const { value } = verified
+  return input.snapshot.creation.sealed !== true || 'unavailable' in value
+    ? verified
+    : { ...verified, value: sealedDirectory(value) }
+}
+
+async function markedDirectory<P>(
+  ports: Verifying<P>,
+  input: Reading<P>,
+  held: unknown,
+): Promise<Verified> {
   const stood = await standingDirectory(ports, input, held)
   if ('unavailable' in stood.value) return stood
   const since = sinceLastStep(input.snapshot)
@@ -340,7 +362,8 @@ function standingIn<P>(
       return { kind: 'unavailable', diagnostic: 'the workspace owner is not installed' }
     const checked = await targets.check({ principal, tenant, workspace: id.value, instance })
     if (checked.kind !== 'attachable') return checked
-    return { kind: 'stands', root: checked.directory, rootIdentity: checked.rootIdentity }
+    const { directory: root, rootIdentity: identity, rules } = checked
+    return { kind: 'stands', root, rootIdentity: identity, rules }
   }
 }
 

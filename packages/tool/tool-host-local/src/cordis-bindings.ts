@@ -58,6 +58,7 @@ export type LocalToolBindingsService<P, E, B extends ContentBlock> = ToolBinding
   Readonly<{
     programArguments: ArgumentsCheck<P>
     sourcedEntry: LocalToolSourcedEntries<P>['entry']
+    lookAtSource: LocalToolSourcedEntries<P>['look']
   }>
 
 function entrySourcesOf<P, E, B extends ContentBlock>(
@@ -86,6 +87,16 @@ function sourcedEntryOf<P>(
         ? Promise.resolve('no source of tool entries claims it now')
         : entries.entry(access, name)
 }
+
+const sourceLookOf =
+  <P>(
+    live: () => boolean,
+    entries: LocalToolSourcedEntries<P> | null,
+  ): LocalToolSourcedEntries<P>['look'] =>
+  (access, name) =>
+    live() && entries !== null
+      ? entries.look(access, name)
+      : Promise.resolve({ kind: 'unread', why: 'no source of tool entries is in service here' })
 
 export type LocalToolBindingsPlugin<P, E, B extends ContentBlock> = {
   new (ctx: Context, config?: Readonly<Record<string, never>>): LocalToolBindingsService<P, E, B>
@@ -142,6 +153,7 @@ export function createLocalToolBindingsPlugin<P, E, B extends ContentBlock>(
     readonly forget: ToolBindingsService<P, B, E>['forget']
     readonly programArguments: ArgumentsCheck<P>
     readonly sourcedEntry: LocalToolSourcedEntries<P>['entry']
+    readonly lookAtSource: LocalToolSourcedEntries<P>['look']
     private readonly changed: (key: ToolBindingKey, change: Change) => void
 
     constructor(ctx: Context, config?: Readonly<Record<string, never>>) {
@@ -163,6 +175,7 @@ export function createLocalToolBindingsPlugin<P, E, B extends ContentBlock>(
       const sourced = entrySourcesOf<P, E, B>(ctx, input.entrySources, live)
       const registry = sourced === null ? registered : sourced.registry(registered)
       this.sourcedEntry = sourcedEntryOf(live, sourced?.entries ?? null)
+      this.lookAtSource = sourceLookOf(live, sourced?.entries ?? null)
       const unavailable = () =>
         fail({
           kind: 'unavailable' as const,

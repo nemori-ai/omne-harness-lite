@@ -91,6 +91,7 @@ export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): Workspace
     associate: command => commit('associate', command, command.tenant),
     dissociate: command => commit('dissociate', command, command.tenant),
     govern: command => commit('govern', command, command.tenant),
+    setRulesReach: command => commit('set-rules-reach', command, command.tenant),
     destroy: command => commit('destroy', command, command.tenant),
     adopt: command => commit('adopt', command, command.tenant),
     recordChange: command => commit('record-change', command, command.tenant),

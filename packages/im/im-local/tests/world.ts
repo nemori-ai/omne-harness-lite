@@ -110,11 +110,20 @@ export function createWorld() {
           return Promise.resolve('sent')
         },
         unread: () => Promise.resolve({ kind: 'read', value: false }),
+        callsOff: () => Promise.resolve('settled'),
+        named: (_tenant, request) => `room/${request}`,
+        open: () => Promise.resolve('open'),
+        opensJob: () => Promise.resolve('open'),
+        rests: () => Promise.resolve('going'),
         stands: () => Promise.resolve({ kind: 'read', value: 'open' }),
       },
       providers: {
         of: () => (state.placed ? state.provider : undefined),
         isOfDeployment: () => state.ofDeployment,
+      },
+      services: {
+        list: () => Promise.resolve({ kind: 'read', value: [] }),
+        ask: () => Promise.resolve({ kind: 'away' }),
       },
       person: () => ({
         isThem: () => Promise.resolve({ kind: 'read', value: false }),
@@ -133,8 +142,7 @@ export function createWorld() {
           state.presses.push(press)
         },
       }),
-      platforms: () => [{ platform: 'slack', form: FORM }],
-      briefs: { covers: () => Promise.resolve({ kind: 'read', value: false }) },
+      platforms: () => [{ platform: 'slack', form: FORM, hearsUnaddressed: true }],
       notices: {
         tell(_tenant, owed) {
           told.push(owed)

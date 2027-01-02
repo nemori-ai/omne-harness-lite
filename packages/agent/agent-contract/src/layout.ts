@@ -18,7 +18,7 @@ import { notInCallsProblem } from './call-parts.ts'
 import { AGENT_TYPES } from './definition.ts'
 import { defaultModelProblem, inheritProblem } from './inheritance.ts'
 import { instructionsProblem } from './judge-definition.ts'
-import { definitionExtensionsProblem } from './judge-extensions.ts'
+import { letThroughProblem } from './let-through.ts'
 import { definitionLoopsProblem } from './loop-name.ts'
 
 export const AGENT_FILE = 'AGENT.md'
@@ -36,11 +36,11 @@ const FIELDS = [
   'references',
   'attributes',
   'permissionBounds',
+  'letThrough',
   'defaultLoop',
   'allowedLoops',
   'defaultModel',
   'inherit',
-  'extensions',
   'notInCalls',
 ] as const
 const INSTRUCTIONS_ID = 'instructions'
@@ -102,8 +102,8 @@ function instructionsOf(rest: string, notInCalls: unknown): Read<readonly object
 
 /** The body every definition has, from the fields of the frontmatter and the text after it. A field left out stays out. */
 function project(fields: Fields, rest: string): Read<JsonValue> {
-  const { name, summary, type = 'non-master', permissionBounds } = fields
-  const { defaultLoop, allowedLoops, defaultModel, inherit, extensions } = fields
+  const { name, summary, type = 'non-master', permissionBounds, letThrough } = fields
+  const { defaultLoop, allowedLoops, defaultModel, inherit } = fields
   if (typeof name !== 'string') return said(`${AGENT_FILE}: name is missing or is not text`)
   if (typeof summary !== 'string') return said(`${AGENT_FILE}: summary is missing or is not text`)
   const wrongType = typeProblem(type)
@@ -118,7 +118,7 @@ function project(fields: Fields, rest: string): Read<JsonValue> {
     definitionLoopsProblem(defaultLoop, allowedLoops) ??
     defaultModelProblem(defaultModel) ??
     inheritProblem(inherit) ??
-    definitionExtensionsProblem(extensions)
+    letThroughProblem(letThrough)
   if (problem !== undefined) return said(`${AGENT_FILE}: ${problem}`)
   const body = readBodyText(
     JSON.stringify({
@@ -129,11 +129,11 @@ function project(fields: Fields, rest: string): Read<JsonValue> {
       attributes: attributes.ok,
       instructions: instructions.ok,
       permissionBounds,
+      letThrough,
       defaultLoop,
       allowedLoops,
       defaultModel,
       inherit,
-      extensions,
     }),
     DECLARATION_LIMITS,
   )

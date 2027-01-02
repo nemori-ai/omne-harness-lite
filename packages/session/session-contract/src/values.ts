@@ -143,6 +143,7 @@ export type RunFailure =
       failureKind: string
       diagnostic?: string
     }>
+  | Readonly<{ kind: 'request-rejected'; field: string; reason: string; diagnostic: string }>
   | Readonly<{ kind: 'model-refused'; failure: string }>
   | Readonly<{
       kind: 'no-reply'
@@ -155,7 +156,6 @@ export type RunFailure =
   | Readonly<{ kind: 'unit-paused'; interruptions: number; traced: string | null }>
   | Readonly<{
       kind:
-        | 'request-rejected'
         | 'compaction-invalid'
         | 'compaction-failed'
         | 'message-rejected'
@@ -377,6 +377,8 @@ export type SessionCreation = Readonly<{
   emptied?: true
   attached?: readonly AttachedWorkspace[]
   carried?: readonly JsonValue[]
+  /** It speaks for its tenant to people who are not: it reads what is attached and nothing else, and writes nowhere. */
+  sealed?: true
   modes:
     | Readonly<{ kind: 'explicit'; value: Modes }>
     | Readonly<{ kind: 'tenant-default'; source: Adoption }>
@@ -561,7 +563,6 @@ export type WorkSnapshot = Readonly<{
   execution: Adoption
   declarations: DurableEvidence
   permissions: SessionPermissions
-  /** The authorizations a person expressed in this session that are in force now. */
   authorizations: AuthorizationContext
   revisions: Readonly<{ workspace: string; declarations: string }>
   run: RunState

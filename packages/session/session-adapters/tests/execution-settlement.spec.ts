@@ -597,6 +597,21 @@ describe('the Session acknowledges an execution once it has received all of it',
     expect(receivedAll({ ...work, consumptions: [elsewhere] }, s.execution)).not.toBeNull()
   })
 
+  it('an acknowledgement the store cannot take now is asked again until it lands, with no later event', async () => {
+    const s = await scene('settle-asked-again')
+    const held = gate()
+    const { c } = await interpreting(s, { acknowledge: held.acknowledge })
+    await endWithFailure(s, c.ports(), refusedByModel())
+    await vi.waitFor(() => expect(held.state.operations.length).toBeGreaterThan(1), {
+      timeout: 5000,
+    })
+    expect(headOf(s)).toMatchObject({ acknowledged: '0', settled: null })
+    expect(new Set(held.state.operations).size).toBe(1)
+    held.state.open = true
+    const head = await settled(s)
+    expect(head.acknowledged).toBe(head.emitted)
+  })
+
   it('an acknowledgement cut off after the interpretation committed is made up when the next writer generation opens the tenant', async () => {
     const s = await scene('settle-restart')
     const first = await interpreting(s, { acknowledge: gate().acknowledge })

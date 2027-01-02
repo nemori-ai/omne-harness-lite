@@ -31,9 +31,26 @@ export function boundKey(
   return { ...key, target: { ...key.target, key: target } }
 }
 
+/** What a key is bound to when its category binds it to nothing more: the holding alone. A removed asset takes its keys with it, and the name made again opens none of them. */
+const HOLDING_KEYS: KeyBinding = Object.freeze({ tag: 'holding', to: Object.freeze([]) })
+
+/** The custody key of a secret of an asset the tenant holds, of a category that binds it to nothing more. */
+export function heldKey(key: SecretBindingKey, holdingRef: string): SecretBindingKey {
+  const held = boundKey(key, HOLDING_KEYS, () => undefined, holdingRef)
+  if (held === undefined) throw new TypeError('a key bound to its holding alone is always there')
+  return held
+}
+
 type Held = Readonly<{ ref: SettingsHoldingRef; holdingRef: string }>
 const sameHolding = (a: SettingsHoldingRef['holding'], provider: string, name: string): boolean =>
   a.providerId === provider && a.definitionId === name
+
+/** Which key it is cannot be told now: a secret may well be there, so it is no `unbound`, and the others are told of as they are. */
+const UNREADABLE: SecretPresence = Object.freeze({
+  kind: 'bound',
+  life: 'unreadable',
+  configuredAt: null,
+})
 
 /** The custody as the assets of these categories use it: a key that is bound is written, told of and cleared under what it is bound to now. */
 export function boundCustody(
@@ -42,6 +59,14 @@ export function boundCustody(
   items: readonly SettingView[],
   holdings: readonly Held[],
 ): SecretCustodyManagement {
+  const isUnsettled = (category: string, name: string): boolean =>
+    items.some(
+      ({ owner, kind }) =>
+        kind === 'unsettled' &&
+        owner.kind === 'asset' &&
+        owner.category === category &&
+        owner.name === name,
+    )
   /** What a setting of an asset is now; undefined where it is not set. */
   const valueOf = (category: string, name: string, item: string): unknown => {
     const view = items.find(
@@ -53,7 +78,7 @@ export function boundCustody(
       : undefined
   }
 
-  const mapped = (key: SecretBindingKey): SecretBindingKey | undefined => {
+  const mapped = (key: SecretBindingKey): SecretBindingKey | 'unset' | 'unsettled' => {
     let value: unknown
     try {
       value = JSON.parse(key.target.key)
@@ -66,33 +91,37 @@ export function boundCustody(
     const held = holdings.find(({ ref }) => sameHolding(ref.holding, provider, definition))
     if (held === undefined) return key
     const { category, name } = held.ref.asset
-    const binding = category === undefined ? undefined : bindingOf(category)
-    if (category === undefined || binding === undefined) return key
-    return boundKey(key, binding, item => valueOf(category, name, item), held.holdingRef)
+    if (category === undefined) return key
+    const binding = bindingOf(category)
+    if (binding === undefined) return heldKey(key, held.holdingRef)
+    if (binding.to.length > 0 && isUnsettled(category, name)) return 'unsettled'
+    return boundKey(key, binding, item => valueOf(category, name, item), held.holdingRef) ?? 'unset'
   }
   return {
     bind(key, secret, now) {
       const fixed = mapped(key)
-      return fixed === undefined ? 'not-written' : custody.bind(fixed, secret, now)
+      return typeof fixed === 'string' ? 'not-written' : custody.bind(fixed, secret, now)
     },
     unbind(key) {
       const fixed = mapped(key)
-      return fixed === undefined ? 'not-written' : custody.unbind(fixed)
+      return typeof fixed === 'string' ? 'not-written' : custody.unbind(fixed)
     },
     describe(key) {
       const fixed = mapped(key)
-      return fixed === undefined ? 'unavailable' : custody.describe(fixed)
+      if (fixed === 'unsettled') return UNREADABLE
+      return fixed === 'unset' ? 'unavailable' : custody.describe(fixed)
     },
     describeMany(keys) {
       const pairs: { key: SecretBindingKey; fixed: SecretBindingKey }[] = []
+      const states = new Map<SecretBindingKey, SecretPresence>()
       for (const key of keys) {
         const fixed = mapped(key)
-        if (fixed === undefined) return 'unavailable'
-        pairs.push({ key, fixed })
+        if (fixed === 'unset') return 'unavailable'
+        if (fixed === 'unsettled') states.set(key, UNREADABLE)
+        else pairs.push({ key, fixed })
       }
       const described = custody.describeMany(pairs.map(pair => pair.fixed))
       if (described === 'denied' || described === 'unavailable') return described
-      const states = new Map<SecretBindingKey, SecretPresence>()
       for (const pair of pairs) {
         const presence = described.states.get(pair.fixed)
         if (presence === undefined) return 'unavailable'

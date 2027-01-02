@@ -748,3 +748,58 @@ it.each([
     await provider.close()
   },
 )
+
+it.each([
+  ['a program is waited for past the bound, until it ends', true, 'completed'],
+  ['any other target goes on without it after the bound', false, 'pending'],
+] as const)('%s', async (_, isProgram, kind) => {
+  const f = await forwardingFixture()
+  const began = Date.now()
+  const {
+    result: _result,
+    terminal: _terminal,
+    ...state
+  } = f.call.state as Extract<typeof f.call.state, { phase: 'settled' }>
+  const note = 'It goes the cheap way.'
+  const running = {
+    ...state,
+    label: { ...state.label, note },
+    phase: 'running',
+    relation: 'foreground',
+    foreground: null,
+  }
+  const value = { content: [], data: { kind: 'none' }, original: { kind: 'none' }, attachments: [] }
+  const provider = createLocalToolForwarding({
+    attemptMs: 30,
+    runtime: () => ({
+      queries: {
+        lookup: async () =>
+          succeed({
+            kind: 'found',
+            state: Date.now() - began > 300 ? f.call.state : running,
+          } as never),
+      },
+    }),
+    catalog: () => undefined,
+    reader: () => ({ present: async () => value, read: async () => value }) as never,
+    consumer: async () => fail({ kind: 'denied', action: 'unused' }),
+    prepareTarget: async () => succeed(f.target),
+    isProgram: intent => isProgram && intent.name === f.intent.name,
+    forwarding: () => ({
+      received: async () => true,
+      leave: async () => 'told',
+      resume: async () => ({ kind: 'association-unknown' }),
+      invoke: async () => ({
+        kind: 'accepted',
+        reference: f.reference,
+        state: running as never,
+        recovered: false,
+      }),
+    }),
+  })
+  const attached = provider.bind(f.parent, scope())
+  const answer = await toolsCapabilityOf(attached.context)?.execute(f.intent)
+  expect(answer).toMatchObject({ kind, ...(kind === 'pending' ? { told: true, note } : {}) })
+  await attached.finish('returned')
+  await provider.close()
+})

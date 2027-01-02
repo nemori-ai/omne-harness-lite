@@ -1,6 +1,6 @@
-import type { Exchange } from '@omne-harness/im-contract'
+import type { Brief, Exchange, Job } from '@omne-harness/im-contract'
 import type { StoreAnswer, StoreRead, WriteCommand, WriteResult } from './command.ts'
-import type { AccountNote, Owed, Sending, Word } from './records.ts'
+import type { AccountNote, Opened, Owed, Sending, Word } from './records.ts'
 import type { ShownCard } from './shown-card.ts'
 
 export type Heeded = Readonly<{
@@ -11,6 +11,7 @@ export type Heeded = Readonly<{
 export type Owing = Readonly<{
   exchanges: readonly string[]
   sendings: readonly string[]
+  jobs: readonly string[]
   notices: readonly Owed[]
   next: string | null
 }>
@@ -36,7 +37,6 @@ export interface ImStore {
   ): Promise<StoreRead<Heeded>>
   exchange(tenant: string, id: string): Promise<StoreRead<Exchange | null>>
   byKey(tenant: string, key: string): Promise<StoreRead<Exchange | null>>
-  /** The words of an exchange that are still kept, in their order. */
   words(tenant: string, exchange: string): Promise<StoreRead<readonly Word[]>>
   word(tenant: string, account: string, id: string): Promise<StoreRead<Word | null>>
   sending(tenant: string, id: string): Promise<StoreRead<Sending | null>>
@@ -65,6 +65,14 @@ export interface ImStore {
     account: string,
     by: Readonly<{ mark: string }> | Readonly<{ message: string }>,
   ): Promise<StoreRead<ShownCard | null>>
+  brief(tenant: string, id: string): Promise<StoreRead<Brief | null>>
+  briefs(tenant: string): Promise<StoreRead<readonly Brief[]>>
+  /** Whether a session was opened to answer in the name of the person, however it ended. */
+  opened(tenant: string, session: string): Promise<StoreRead<Opened | null>>
+  answering(tenant: string): Promise<StoreRead<readonly string[]>>
+  answered(tenant: string): Promise<StoreRead<readonly Exchange[]>>
+  job(tenant: string, id: string): Promise<StoreRead<Job | null>>
+  jobs(tenant: string): Promise<StoreRead<readonly Job[]>>
   owing(tenant: string, now: string): Promise<StoreRead<Owing>>
   write(tenant: string, command: WriteCommand): Promise<StoreAnswer<WriteResult>>
   /** Lets go of the ids of messages nobody can send again, and of what became of ours. */

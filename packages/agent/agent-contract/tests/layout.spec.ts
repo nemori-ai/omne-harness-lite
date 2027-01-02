@@ -240,7 +240,7 @@ describe('an Agent definition written as a directory with AGENT.md', () => {
 
   it('refuses a field it does not read, and names the fields it reads', async () => {
     expect(await refusal(fields(NAMED.concat('model: fast')))).toBe(
-      'AGENT.md: the frontmatter has the field "model", which is not read; the fields are name, summary, type, references, attributes, permissionBounds, defaultLoop, allowedLoops, defaultModel, inherit, extensions, notInCalls',
+      'AGENT.md: the frontmatter has the field "model", which is not read; the fields are name, summary, type, references, attributes, permissionBounds, letThrough, defaultLoop, allowedLoops, defaultModel, inherit, notInCalls',
     )
   })
 

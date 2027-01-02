@@ -96,6 +96,20 @@ export function createGovernance<P>(deps: WorkspaceDependencies<P>): WorkspaceGo
     leave: (access, { operation, workspace }) =>
       relation(access, { operation, workspace }, 'leave'),
 
+    async setRulesReach(access, input): Promise<Answer<null>> {
+      const tenant = tenantText(access)
+      const workspace = workspaceText(input.workspace)
+      if (tenant === null || workspace === null) return NOT_PERMITTED
+      const operation = operationId(input.operation)
+      const { rules } = input
+      if (operation === null || (rules !== 'everywhere' && rules !== 'own-files')) return INVALID
+      const blocked = await admitted(deps.authority, access, 'workspace.set-rules-reach', workspace)
+      if (blocked !== null) return blocked
+      const digest = digestOf({ workspace, rules })
+      const command = { tenant, operation, digest, workspace, rules }
+      return answerOf(await deps.store.setRulesReach(command), operation, () => null)
+    },
+
     async destroy(access, input): Promise<Answer<null>> {
       const tenant = tenantText(access)
       const workspace = workspaceText(input.workspace)

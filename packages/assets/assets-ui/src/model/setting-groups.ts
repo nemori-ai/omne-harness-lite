@@ -17,10 +17,15 @@ const EXPERIMENTS = {
 const isExperiment = ({ view }: Row): boolean =>
   view.kind === 'ordinary' && (view.experiment !== undefined || view.retired !== undefined)
 
+/** Of no asset: a provider written `<category>:<name>` is an asset, and what it declared is changed on its page alone. */
+const isOfNoAsset = ({ view: { owner } }: Row): boolean =>
+  owner.kind === 'independent' && !owner.providerId.includes(':')
+
 /** The groups as they were declared, and last the experiments of all of them. */
 export function groupsOf(rows: readonly Row[]): readonly SettingGroup[] {
-  const experiments = rows.filter(row => row.view.owner.kind === 'independent' && isExperiment(row))
-  const declared = declaredGroupsOf(rows.filter(row => !isExperiment(row)))
+  const shown = rows.filter(isOfNoAsset)
+  const experiments = shown.filter(isExperiment)
+  const declared = declaredGroupsOf(shown.filter(row => !isExperiment(row)))
   return experiments.length === 0 ? declared : [...declared, { ...EXPERIMENTS, rows: experiments }]
 }
 

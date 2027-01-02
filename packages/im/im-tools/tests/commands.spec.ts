@@ -17,6 +17,27 @@ describe('a message', () => {
     ])
   })
 
+  it('answers in the one exchange of this conversation, which the model cannot name', async () => {
+    const { run, asked } = world()
+    expect(textOf(await run('propose', { text: '录了 46 份' }))).toContain('Sent.')
+    await run('reply', { text: '录了 46 份' })
+    const said = { id: 'call-1', session: SESSION, text: '录了 46 份' }
+    expect(asked).toEqual([
+      ['answer', TENANT, { ...said, isShown: true }],
+      ['answer', TENANT, { ...said, isShown: false }],
+    ])
+  })
+
+  it('looks as this conversation: what it may see is told by who it is', async () => {
+    const { run, asked } = world()
+    await run('people', { name: '陈晨' })
+    await run('read', { exchange: 'e' })
+    expect(asked).toEqual([
+      ['people', TENANT, { name: '陈晨' }, SESSION],
+      ['read', TENANT, 'e', { before: null, limit: 30, by: SESSION }],
+    ])
+  })
+
   it.each(['waiting', 'unknown', 'unsure'] as const)(
     'that is %s is not to be sent again',
     async fate => {
@@ -42,6 +63,23 @@ describe('a message', () => {
     caller.isUp = false
     expect(await run('send', LI)).toMatchObject({ failure: { kind: 'fault', effect: 'none' } })
     expect(asked).toEqual([])
+  })
+})
+
+describe('what was made', () => {
+  it('is handed over under the reference of its call, and is not handed over again where nobody knows', async () => {
+    const { run, asked, script } = world()
+    script['give'] = { kind: 'done', value: { to: '#华东', outside: false, wanted: '表' } }
+    const given = { text: '苏州 1320 件', files: ['退货.xlsx'] }
+    expect(textOf(await run('give', given))).toContain('Handed over')
+    await run('give', { text: 'x' })
+    const from = { id: 'call-1', session: SESSION }
+    expect(asked).toEqual([
+      ['give', TENANT, { ...from, ...given }],
+      ['give', TENANT, { ...from, text: 'x', files: [] }],
+    ])
+    script['give'] = new Error('lost')
+    expect(await run('give', given)).toMatchObject({ failure: { kind: 'unknown' } })
   })
 })
 
@@ -114,7 +152,19 @@ describe('what the register refuses', () => {
     { kind: 'no-such-target', id: 'U9' },
     { kind: 'too-long', max: 10 },
     { kind: 'starts-no-talks' },
+    { kind: 'answers-only' },
+    { kind: 'answers-nobody' },
+    { kind: 'drafts-only', why: 'late' },
+    { kind: 'drafts-only', why: 'outsiders' },
     { kind: 'platform', reason: 'not_in_channel' },
+    { kind: 'no-place' },
+    { kind: 'does-no-job' },
+    { kind: 'not-opened', what: '看日程', opened: [] },
+    { kind: 'not-opened', what: '看日程', opened: ['看忙闲'] },
+    { kind: 'unfilled', problems: [{ field: 'day', got: null, takes: 'words' }] },
+    ...(['away', 'changed', 'denied', 'failed'] as const).map(
+      why => ({ kind: 'not-looked-up', why }) as const,
+    ),
     ...barred.map(why => ({ kind: 'barred', why, exchange }) as const),
     ...notClear.map(why => ({ kind: 'not-clear', why, exchange }) as const),
   ]
@@ -122,6 +172,12 @@ describe('what the register refuses', () => {
     const failure = refusalOf(reason, SESSION)
     expect(['needs', 'closed', 'invalid', 'refused', 'stale']).toContain(failure.kind)
     if (failure.kind === 'closed') expect(failure.why.length).toBeGreaterThan(0)
+  })
+
+  it('tells a conversation that answers colleagues to speak nowhere first', () => {
+    const exchange = exchangeOf({ state: 'over', home: { kind: 'reply', session: SESSION } })
+    const over = JSON.stringify(refusalOf({ kind: 'not-clear', why: 'over', exchange }, SESSION))
+    expect(over).not.toContain('IM send')
   })
 
   it('sends one who asks the same person again to the talk that goes on, by its id', () => {

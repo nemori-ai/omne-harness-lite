@@ -1,10 +1,10 @@
 // @module-tag slow
-import { appendFileSync, readFileSync } from 'node:fs'
+import { appendFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { loginStateCodec } from '@omne-harness/legal-identity'
 import { sessionDomainOf } from '@omne-harness/sql-contract'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { distributionPath } from '../../r9/support.ts'
+import { releaseAskingNobody } from '../../r9/support.ts'
 import {
   eventually,
   type LabDaemon,
@@ -50,7 +50,7 @@ describe('group a placement gaps (session and agent)', () => {
   let lab: LabDaemon
 
   beforeAll(async () => {
-    const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as {
+    const bundled = releaseAskingNobody() as {
       rows: Array<{ id: string; config?: Record<string, unknown> }>
     }
     const rows = bundled.rows.map(row =>

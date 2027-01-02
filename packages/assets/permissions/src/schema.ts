@@ -114,6 +114,8 @@ export const PermissionConstraintSchema = z.discriminatedUnion('kind', [
     ]),
   }),
 ])
+/** A person let this action through for the one who acts: where, and as of when. */
+export const PermissionLetThroughSchema = z.strictObject({ sourceRef: id, revision: id })
 export const PermissionEvaluationSchema = z.strictObject({
   scope: PermissionScopeSchema,
   definition: PermissionDefinitionRefSchema,
@@ -133,7 +135,9 @@ export const PermissionEvaluationSchema = z.strictObject({
   adoptionRevision: id,
   targetRevision: id,
   target: releaseTarget.exactOptional(),
+  letThrough: PermissionLetThroughSchema.exactOptional(),
 })
+export type PermissionLetThrough = z.infer<typeof PermissionLetThroughSchema>
 export type PermissionDefinition = z.infer<typeof PermissionDefinitionSchema>
 export type PermissionDefinitionRef = z.infer<typeof PermissionDefinitionRefSchema>
 export type PermissionRule = z.infer<typeof PermissionRuleSchema>

@@ -130,6 +130,7 @@ async function world(organization: Rule | null, own: Rule | null = null, given?:
   }
   const view = (): SettingsTargetView => ({
     target: capability.target(tenantRef.value),
+    asset: { category: asset.category, name: asset.name },
     enabled: true,
     sources: [
       {
@@ -162,7 +163,6 @@ async function world(organization: Rule | null, own: Rule | null = null, given?:
         completeness: 'complete',
         unavailableProviders: [],
       }),
-      holdingOf: async () => asset,
       heldTarget: async () => capability.target(tenantRef.value),
     },
     permissions: createTenantSettingsPermissions({
@@ -176,6 +176,7 @@ async function world(organization: Rule | null, own: Rule | null = null, given?:
       release: capability.release,
       declared: capability.declared,
     }),
+    settle: async () => {},
     writer: {
       async write({ command, beforeWrite }): Promise<TenantSettingsWriteResult> {
         calls.writes += 1

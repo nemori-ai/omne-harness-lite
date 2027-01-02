@@ -7,6 +7,7 @@ import {
   type JsonValue,
   type PackageReader,
 } from '@omne-harness/assets'
+import { writeJsonText } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { misfit } from '@omne-harness/shape'
 import {
@@ -133,6 +134,18 @@ async function inspect(
   over(made.categories)
   return { ...made, answer: await made.contract.layout!.inspect(packageOf(files)) }
 }
+
+const settingItem = (id: string, more: object) => ({
+  id,
+  groupId: 'own',
+  category: 'placement-identity',
+  presentation: { title: id, description: 'd', impact: 'i', clear: 'c', adoption: 'next-read' },
+  valueSchema: { type: 'string' },
+  default: { kind: 'absent' },
+  merge: 'override',
+  sensitivity: 'ordinary',
+  ...more,
+})
 
 const rejected = (reason: string) => fail({ kind: 'invalid-package', reason })
 
@@ -502,17 +515,6 @@ describe('the settings of a plugin', () => {
 
   it('take in what the category of a data member keeps secret for it, under the member, and hand out every item of the member for whoever governs it', async () => {
     const { categories, contract } = world()
-    const settingItem = (id: string, more: object) => ({
-      id,
-      groupId: 'own',
-      category: 'placement-identity',
-      presentation: { title: id, description: 'd', impact: 'i', clear: 'c', adoption: 'next-read' },
-      valueSchema: { type: 'string' },
-      default: { kind: 'absent' },
-      merge: 'override',
-      sensitivity: 'ordinary',
-      ...more,
-    })
     const asked: unknown[] = []
     categories.contribute({
       point: 'x.endpoints',
@@ -592,6 +594,81 @@ describe('the settings of a plugin', () => {
     expect(memberItemId('mcp', 'a', 'b-invoke')).toMatch(/^mcp-x[0-9a-f]{32}-b-invoke$/u)
     expect(memberItemId('mcp', 'a-b', 'invoke')).toBe('mcp-a-b-invoke')
     expect(memberItemId('mcp', '-mail', 'invoke')).toMatch(/^mcp-x[0-9a-f]{32}-invoke$/u)
+  })
+
+  it('a member read from a directory has what it asks a person kept beside the manifest, closed, under a name of its own', async () => {
+    const { categories, contract } = world()
+    const asks = (body: unknown) => field(body, 'asks')?.kind === 'boolean'
+    categories.contribute({
+      point: 'x.agents',
+      display: { title: 't', summary: 's' },
+      contract: {
+        ...base('agent'),
+        judge: () => ({ ok: true }),
+        layout: {
+          namespace: 'agents',
+          limits: LIMITS,
+          async inspect(pkg) {
+            const listed = await pkg.manifest()
+            const asking =
+              'ok' in listed && listed.ok.entries.some(({ path }) => path === 'asks.txt')
+            const entries = asking
+              ? [{ key: 'asks', value: { kind: 'boolean', value: true } as const }]
+              : []
+            return succeed({ kind: 'object', entries })
+          },
+        },
+        settings: body =>
+          ({
+            providerId: 'x',
+            definitionId: 'y',
+            version: 'v',
+            groups: [],
+            items: [
+              settingItem('plain', {}),
+              ...(asks(body)
+                ? [
+                    {
+                      ...settingItem('let.one', {}),
+                      presentation: { title: 'one', byPerson: true },
+                    },
+                  ]
+                : []),
+            ],
+          }) as never,
+      },
+    })
+    const member = (key: string) => ({ point: 'x.agents', key, directory: key })
+    const files = (keys: readonly string[]) => ({
+      'plugin.json': manifest({ server: keys.map(member) }, 'platform'),
+      ...Object.fromEntries(keys.map(key => [`${key}/AGENT.md`, 'works'])),
+    })
+    const quiet = await contract.layout!.inspect(packageOf(files(['quiet'])))
+    if (!('ok' in quiet)) throw new Error(JSON.stringify(quiet))
+    expect(await contract.settings?.(quiet.ok)).toBe(null)
+    const answer = await contract.layout!.inspect(
+      packageOf({ ...files(['quiet', 'packer']), 'packer/asks.txt': '' }),
+    )
+    if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
+    expect(contract.judge(answer.ok, { capabilityName: 'platform' })).toEqual({ ok: true })
+    expect(misfit(contract.shape!, JSON.parse(writeJsonText(answer.ok)))).toBe(null)
+    const settings = await contract.settings?.(answer.ok)
+    expect(settings?.items.map(({ id, groupId }) => [id, groupId])).toEqual([
+      [memberItemId('agent', 'packer', 'let.one'), 'agent:packer:asks'],
+    ])
+    expect(settings?.groups.map(({ id, title }) => [id, title])).toEqual([
+      ['agent:packer:asks', 'packer'],
+    ])
+  })
+
+  it('an author cannot write into the manifest what the host keeps beside it', async () => {
+    const { contract } = world()
+    const forged = { ...JSON.parse(manifest({}, 'platform')), memberAsks: [] }
+    const answer = await contract.layout!.inspect(
+      packageOf({ 'plugin.json': JSON.stringify(forged) }),
+    )
+    expect(JSON.stringify(answer)).toContain('memberAsks')
+    expect('ok' in answer).toBe(false)
   })
 
   it('ask a category only for a data member on the server, and take nothing where no category stands at the point, it is unusable, it declares no settings, or it declares none for this member', async () => {

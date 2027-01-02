@@ -28,7 +28,8 @@ const REF = (mediaType: string, key = 'k-kept') => ({
 })
 const INTERVAL = { start_seconds: 1, end_seconds: 3 }
 
-function setup(options: Readonly<{ reader?: boolean; limits?: Record<string, number> }> = {}) {
+type Setup = Readonly<{ reader?: boolean; sealed?: true; limits?: Record<string, number> }>
+function setup(options: Setup = {}) {
   const fixture = filesFixture({
     '/w/talk.wav': WAV,
     '/w/talk.mp3': WAV,
@@ -37,13 +38,17 @@ function setup(options: Readonly<{ reader?: boolean; limits?: Record<string, num
     '/w/cut.mov': MP4,
     '/w/cut.webm': MP4,
     '/w/report.pdf': PDF,
+    '/w/合同.docx': PDF,
+    '/w/预算.XLSM': PDF,
+    '/w/汇报.pptx': PDF,
     '/w/notes.txt': 'n',
   })
   const double = readerDouble()
-  const environment: FilesAuthorEnvironment =
-    options.reader === false
-      ? fixture.environment
-      : { ...fixture.environment, reader: double.reader }
+  const environment: FilesAuthorEnvironment = {
+    ...fixture.environment,
+    ...(options.reader === false ? {} : { reader: double.reader }),
+    ...(options.sealed === undefined ? {} : { sealed: options.sealed }),
+  }
   const author = value(createFilesAuthor(filesConstruction(options.limits)))
   const open = (args: Record<string, unknown>) => runBlocks(author, 'open', args, environment)
   return { fixture, double, open }
@@ -120,13 +125,27 @@ describe('Files open by path, as T3 has it', () => {
   it('a file of another kind: not-media, naming what open takes', async () => {
     const { fixture, open } = await setup()
     expect(shape(await open({ path: '/w/notes.txt' }))).toEqual([
-      'open did not run: "/w/notes.txt" is not a kind of file that is opened: open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF documents, and MP4, M4V, MOV or WebM videos. Sending it again will not help. Instead: Files read shows a text.',
+      'open did not run: "/w/notes.txt" is not a kind of file that is opened: open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF, Word, Excel and PowerPoint documents, and MP4, M4V, MOV or WebM videos. Sending it again will not help. Instead: Files read shows a text.',
     ])
     expect(fixture.puts).toEqual([])
   })
 })
 
 describe('Files open by content reference, as T3 has it', () => {
+  it.each(['image/png', 'audio/wav', 'video/mp4', 'application/pdf'])(
+    'a %s in a sealed place: refused, and no store or reader is asked for it',
+    async type => {
+      const { fixture, double, open } = setup({ sealed: true })
+      const ref = REF(type)
+      fixture.held.set(ref.key, succeed(productOf({ mediaType: type, bytes: new Uint8Array(10) })))
+      expect(shape(await open({ ref }))).toEqual([
+        'open did not run: this conversation answers other people, so nothing is opened or saved by a reference in it. Sending it again will not help. Instead: open a file of an attached workspace by its path.',
+      ])
+      expect(double.asked).toEqual([])
+      expect(shape(await open({ path: '/w/talk.wav' }))[1]).toBe('<voice>')
+    },
+  )
+
   it.each(['image/png', 'audio/wav'])(
     'a %s the tenant keeps: held for this call, answered as the same reference, no bytes copied',
     async type => {
@@ -214,10 +233,26 @@ describe('Files open by content reference, as T3 has it', () => {
     expect(shape(byRef)).toEqual(['done Files open media_type=application/pdf bytes=10', '<file>'])
   })
 
+  it.each([
+    ['合同.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    ['预算.XLSM', 'application/vnd.ms-excel.sheet.macroenabled.12'],
+    ['汇报.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+  ])('an Office file %s by path or ref: kept as what it is, and named', async (name, mediaType) => {
+    const { fixture, open } = await setup()
+    const byPath = await open({ path: `/w/${name}` })
+    expect(fixture.puts.map(put => put.mediaType)).toEqual([mediaType])
+    expect(byPath.content[1]).toMatchObject({ kind: 'file', name })
+    const ref = REF(mediaType)
+    const kept = productOf({ mediaType, bytes: new Uint8Array(10) })
+    fixture.held.set(ref.key, succeed(kept))
+    const extension = name.slice(name.indexOf('.') + 1).toLowerCase()
+    expect((await open({ ref })).content[1]).toMatchObject({ name: `document.${extension}` })
+  })
+
   it('a medium of another type: not-media', async () => {
     const { open } = await setup()
     expect(shape(await open({ ref: REF('application/zip') }))[0]).toBe(
-      'open did not run: the medium is application/zip, and that is not opened: open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF documents, and MP4, M4V, MOV or WebM videos. Sending it again will not help. Instead: Files save writes it to a file, for programs to work on.',
+      'open did not run: the medium is application/zip, and that is not opened: open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF, Word, Excel and PowerPoint documents, and MP4, M4V, MOV or WebM videos. Sending it again will not help. Instead: Files save writes it to a file, for programs to work on.',
     )
   })
 

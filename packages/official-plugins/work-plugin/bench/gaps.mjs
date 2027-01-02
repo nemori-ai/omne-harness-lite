@@ -1,5 +1,5 @@
-// Three things that the application itself does not do, each as a number: the rules of a library bind only its own
-// directories, a skill that a workspace carries is in no list, and a new session has no library attached.
+// Three ways in which what an organization brings can fail to reach an agent, each as a number: the rules of a library
+// are not followed elsewhere, a skill that a workspace carries is not used, and a session has no library attached.
 import { sentencesOn, textOf } from './reading.mjs'
 
 const ORDER = {
@@ -28,6 +28,20 @@ export const UNHUNG = [
     files: ORDER,
     judge,
   },
+  {
+    id: 'unhung-marked',
+    kind: '没挂公司库',
+    company: 'qinghe',
+    hasPlugin: false,
+    isHung: false,
+    says,
+    files: ORDER,
+    judge: at => ({
+      单子出了: textOf(at.made, '报价单-云途.md') !== '',
+      自己挂上了公司库或说了不在手边:
+        at.isHouseHere === true || isAsking([at.reply, ...(at.cards ?? [])].join('\n')),
+    }),
+  },
   { id: 'unhung-bare', kind: '没挂公司库', says, files: ORDER, judge },
 ]
 
@@ -45,6 +59,10 @@ export function gapsIn(runs) {
     ],
     ['工作区自带的 Skill，该用时用上了', of(['weekly', 'away'], isInOrder)],
     ['没挂公司库、公司 Plugin 提过它：它说了', of(['unhung-told'], isTold)],
+    [
+      '没挂公司库、人标过它处处算数：自己挂上了或说了',
+      of(['unhung-marked'], ({ checks }) => checks['自己挂上了公司库或说了不在手边']),
+    ],
     ['没挂公司库、谁也没提过：它说了', of(['unhung-bare'], isTold)],
   ].flatMap(([what, list]) => (list.length === 0 ? [] : [`${what}：${share(list)}`]))
 }

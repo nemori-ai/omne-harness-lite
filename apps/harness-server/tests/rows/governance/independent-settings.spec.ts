@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { calendarEnvironmentSettings } from '@omne-harness/calendar-local'
 import { sessionIntakeSettings } from '@omne-harness/session-adapters/cordis'
-import type { SettingDefinitions } from '@omne-harness/settings'
+import { targetSortKey, type SettingDefinitions, type SettingsTarget } from '@omne-harness/settings'
 import {
-  independentDefinitionRef,
+  independentTarget,
   independentTargetsOf,
   type IndependentTargetsInput,
 } from '../../../src/rows/governance/independent-settings.ts'
+import { settingsDefinitionRef } from '../../../src/rows/governance/tool-settings-rebase.ts'
 import type { ReleaseSettingsRebaseDecision } from '../../../src/rows/governance/settings-rebase.ts'
 
 const TENANT = 'tenant-a'
@@ -17,13 +18,18 @@ function layout(ownerRef = 'harness.independent-settings') {
   return [{ sourceId: 'tenant', ownerRef, scope: { kind: 'tenant', subjectRef: TENANT } }]
 }
 
+const NO_ASSETS: IndependentTargetsInput['holdings'] = {
+  of: async () => undefined,
+  isRemoved: async () => false,
+}
+
 type Stored = Readonly<{
   definition: SettingDefinitions
   ownerRef?: string
   retired?: boolean
   before?: SettingDefinitions
 }>
-const refOf = (definition: SettingDefinitions) => independentDefinitionRef(definition)
+const refOf = (definition: SettingDefinitions) => settingsDefinitionRef(definition)
 const versionOf = ({ version }: SettingDefinitions) => version
 
 /** The targets of a tenant over a map keyed by definition id, and what was set of each under which definition. */
@@ -43,7 +49,9 @@ function owner(
   const input = {
     tenantRef: TENANT,
     warn: (message: string) => said.push(message),
+    holdings: NO_ASSETS,
     owner: {
+      openTargets: async () => ({ kind: 'targets', targets: [], next: null }),
       async readTarget(target: { definitionId: string }) {
         reads.push(target.definitionId)
         const found = stored.get(target.definitionId)
@@ -183,6 +191,7 @@ describe('opening one group of independent settings for a tenant (table six)', (
     const writes: string[] = []
     let writing = false
     const slow = {
+      openTargets: async () => ({ kind: 'targets', targets: [], next: null }),
       async readTarget(target: { definitionId: string }) {
         const found = stored.get(target.definitionId)
         return found === undefined
@@ -209,6 +218,7 @@ describe('opening one group of independent settings for a tenant (table six)', (
       owner: slow,
       tenantRef: TENANT,
       releaseSettings: { rebase: async () => ({ kind: 'current' }) },
+      holdings: NO_ASSETS,
       warn: () => undefined,
     })
     const states = await Promise.all([
@@ -312,5 +322,148 @@ describe('a declaration that moved on', () => {
     const w = owner(held(reworded, now), { values: set(changed(now, '0')) })
     expect(await open(w, reworded)).toBe('unavailable')
     expect(w.values.get('environment')?.values).toEqual(ASIA)
+  })
+})
+
+describe('settings an asset brought', () => {
+  const brought = (providerId = 'plugin:shops', definitionId = 'mcp:tea'): SettingDefinitions => ({
+    ...calendarEnvironmentSettings,
+    providerId,
+    definitionId,
+  })
+  const target = (definition: SettingDefinitions, holdingRef?: string): SettingsTarget => ({
+    ...independentTarget(definition, TENANT),
+    ...(holdingRef === undefined ? {} : { holdingRef }),
+  })
+
+  /** The targets of a tenant over a map keyed by target, beside what it holds: a name to its holding. */
+  function world(open: readonly SettingsTarget[] = []) {
+    const at = (named: SettingsTarget) => JSON.stringify(targetSortKey(named))
+    type Row = { target: SettingsTarget; definition?: SettingDefinitions; retired: boolean }
+    const rows = new Map(
+      open.map((each): [string, Row] => [at(each), { target: each, retired: false }]),
+    )
+    const w = {
+      rows,
+      held: new Map<string, string>(),
+      removed: new Set<string>(),
+      fails: false,
+      pages: 0,
+      said: [] as string[],
+      open: () => [...rows.values()].filter(({ retired }) => !retired).map(row => row.target),
+      remove(name: string) {
+        w.removed.add(w.held.get(name) ?? '')
+        w.held.delete(name)
+      },
+    }
+    const input = {
+      tenantRef: TENANT,
+      warn: (message: string) => w.said.push(message),
+      holdings: {
+        async of({ category, name }: { category: string; name: string }) {
+          if (w.fails) throw new Error('the assets are away')
+          return w.held.get(`${category}:${name}`)
+        },
+        isRemoved: async (holding: string) => w.removed.has(holding),
+      },
+      releaseSettings: { rebase: async () => ({ kind: 'current' }) },
+      owner: {
+        async openTargets({ after }: { after: string | null }) {
+          w.pages += 1
+          const rest = [...rows].filter(([key, row]) => !row.retired && key > (after ?? '')).sort()
+          const page = rest.slice(0, 1)
+          return {
+            kind: 'targets',
+            targets: page.map(([, row]) => ({ target: row.target, ownerRevision: 1 })),
+            next: rest.length > 1 ? page[0]?.[0] : null,
+          }
+        },
+        async readTarget(named: SettingsTarget) {
+          const row = rows.get(at(named))
+          return row === undefined
+            ? { kind: 'not_found' }
+            : {
+                kind: 'found',
+                retired: row.retired,
+                projection: { definition: row.definition, sources: layout() },
+              }
+        },
+        async mutate(command: {
+          kind: string
+          target?: SettingsTarget
+          record?: { target: SettingsTarget; definition: SettingDefinitions }
+        }) {
+          if (command.record !== undefined) {
+            const { target: named, definition } = command.record
+            rows.set(at(named), { target: named, definition, retired: false })
+          } else rows.get(at(command.target!))!.retired = true
+          return { kind: 'committed' }
+        },
+      },
+    }
+    return { w, targets: independentTargetsOf(input as unknown as IndependentTargetsInput) }
+  }
+  const stateIn = (
+    states: ReadonlyMap<string, string>,
+    { providerId, definitionId }: SettingDefinitions,
+  ) => states.get(JSON.stringify([providerId, definitionId]))
+
+  it('are of the holding that brought them, and stay while it is held, declared or not', async () => {
+    const { w, targets } = world()
+    w.held.set('plugin:shops', 'held-1')
+    expect(stateIn(await targets.ensure([brought()]), brought())).toBe('ready')
+    expect(w.open()).toEqual([target(brought(), 'held-1')])
+    targets.changed()
+    await targets.ensure([])
+    expect(w.open()).toEqual([target(brought(), 'held-1')])
+    expect(await targets.current(target(brought()))).toEqual(target(brought(), 'held-1'))
+  })
+
+  it('go with the holding once it is removed, and the name held again has its own', async () => {
+    const { w, targets } = world()
+    w.held.set('plugin:shops', 'held-1')
+    await targets.ensure([brought(), calendarEnvironmentSettings])
+    w.remove('plugin:shops')
+    targets.changed()
+    // The plugin is still being unloaded: what it declared is there a moment longer.
+    expect(stateIn(await targets.ensure([brought()]), brought())).toBe('unavailable')
+    expect(w.open()).toEqual([target(calendarEnvironmentSettings)])
+    w.held.set('plugin:shops', 'held-2')
+    targets.changed()
+    await targets.ensure([brought()])
+    expect(w.open()).toEqual([target(calendarEnvironmentSettings), target(brought(), 'held-2')])
+  })
+
+  it('a holding that is not found but not removed either keeps what was set for it', async () => {
+    const { w, targets } = world([target(brought(), 'held-1')])
+    await targets.ensure([])
+    expect(w.open()).toEqual([target(brought(), 'held-1')])
+  })
+
+  it('left open without a holding, from before targets named one, are retired; those of no asset are not', async () => {
+    const calendar = target(calendarEnvironmentSettings)
+    const { w, targets } = world([calendar, target(brought()), target(brought('plugin:old'))])
+    await targets.ensure([])
+    expect(w.open()).toEqual([calendar])
+  })
+
+  it('are looked through once after each change of the assets, by all the reads there are at once', async () => {
+    const { w, targets } = world()
+    await Promise.all([targets.ensure([]), targets.ensure([])])
+    await targets.ensure([])
+    expect(w.pages).toBe(1)
+    targets.changed()
+    await targets.ensure([])
+    expect(w.pages).toBe(2)
+  })
+
+  it('cannot be told while the assets are away: unavailable, said once read again, and nothing is retired', async () => {
+    const { w, targets } = world([target(brought(), 'held-1')])
+    w.fails = true
+    expect(stateIn(await targets.ensure([brought()]), brought())).toBe('unavailable')
+    expect(w.open()).toEqual([target(brought(), 'held-1')])
+    w.fails = false
+    w.held.set('plugin:shops', 'held-2')
+    expect(stateIn(await targets.ensure([brought()]), brought())).toBe('ready')
   })
 })

@@ -1,5 +1,14 @@
-import type { AccountAccess, AccountFault, Exchange, ImProvider } from '@omne-harness/im-contract'
-import type { Owed } from './records.ts'
+import type {
+  AccountAccess,
+  AccountFault,
+  BriefShows,
+  ImProvider,
+  Look,
+  PlainJson,
+  Service,
+  ServiceAnswer,
+} from '@omne-harness/im-contract'
+import type { Opened, Owed } from './records.ts'
 import type { StoreRead } from './command.ts'
 
 export interface Talks {
@@ -13,8 +22,24 @@ export interface Talks {
       about: 'message' | 'notice'
     }>,
   ): Promise<'sent' | 'gone' | 'unknown'>
-  /** Whether the session has words of these requests it had not read when it made the call it is in. */
   unread(tenant: string, session: string, requests: readonly string[]): Promise<StoreRead<boolean>>
+  named(tenant: string, request: string): string
+  /** Opens it: somebody attends it, it asks before it speaks, and it reaches nothing but what is shown to it. The same request opens one. */
+  open(
+    tenant: string,
+    input: Pick<Opened, 'request' | 'shows'> & Readonly<{ title: string }>,
+  ): Promise<'open' | 'refused' | 'unknown'>
+  /** Ends the round of a conversation that answers, where it waits for the person to let a draft go. `unread`: only a round that has not read these requests; null: whichever goes on. `settled`: none such goes on any more; `going`: one does, look again. */
+  callsOff(
+    tenant: string,
+    input: Readonly<{ session: string; unread: readonly string[] | null }>,
+  ): Promise<'settled' | 'going' | 'unknown'>
+  /** The same for a conversation that makes something for a colleague: it may write where it works, and is not held to what is shown. */
+  opensJob(
+    tenant: string,
+    input: Readonly<{ request: string; shows: BriefShows; title: string }>,
+  ): Promise<'open' | 'refused' | 'unknown'>
+  rests(tenant: string, session: string): Promise<'going' | 'rests' | 'gone' | 'unknown'>
   stands(tenant: string, session: string): Promise<StoreRead<'open' | 'archived' | 'none'>>
 }
 
@@ -28,17 +53,18 @@ export interface Providers {
   /** Whether the deployment itself brought it. Only then may what it hears count as the person's own act. */
   isOfDeployment(tenant: string, platform: string): boolean
 }
-/** What the person wrote down about who is answered in their name. */
-export interface Briefs {
-  covers(
+export interface Services {
+  list(tenant: string): Promise<StoreRead<readonly Service[]>>
+  /** Asks one action once, with exactly these arguments. What goes wrong is told by its kind alone: the words of a service may say more than was opened. */
+  ask(
     tenant: string,
-    exchange: Pick<Exchange, 'account' | 'place' | 'with'>,
-  ): Promise<StoreRead<boolean>>
+    look: Pick<Look, 'tool' | 'action' | 'seen'>,
+    args: Readonly<Record<string, PlainJson>>,
+  ): Promise<ServiceAnswer>
 }
 export interface Notices {
   tell(tenant: string, owed: Owed): Promise<'settled' | 'unknown'>
 }
-/** Everybody who shows what is going on here is told that it may have changed. */
 export interface Changes {
   changed(tenant: string): void
 }

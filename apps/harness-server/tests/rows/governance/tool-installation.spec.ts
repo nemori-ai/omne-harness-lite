@@ -176,10 +176,7 @@ function input(
     service: contributions as unknown as Input['service'],
     assets: assets(events, options),
     organizationTargets: organizationTargets(events, options),
-    releaseSettings: {
-      observe: vi.fn(async () => ({ kind: 'current' as const })),
-      rebase: vi.fn(),
-    },
+    settleSettings: vi.fn(async () => undefined),
     warn: vi.fn(),
   }
 }
@@ -419,50 +416,24 @@ it('writes no line when the refusal names no declaration', async () => {
 })
 
 /** The release with its first tool declaring no settings and no permission settings: every tool of the release has some now. */
-function withOneUnconfigured(given: typeof release): typeof release {
-  const [first, ...rest] = given.manifest.entries
-  if (first === undefined) throw new Error('fixture: the release has no tool')
-  const declaration = first.governance.declaration
-  const bare = {
-    ...first,
-    governance: {
-      ...first.governance,
-      declaration: {
-        ...declaration,
-        settings: [],
-        permissions: declaration.permissions.map(permission => ({ ...permission, settings: null })),
-      },
-    },
-  }
-  return { ...given, manifest: { ...given.manifest, entries: [bare, ...rest] } }
-}
-
-it('reconciles the settings of every tool that has a settings definition, once each, after the registration', async () => {
+it('settles what the tenant set once, after every declaration is registered and before one is adopted', async () => {
   const events: string[] = []
   const contributions = service(async command => {
     events.push('contribute')
     return registered(command)
   })
   const given = input(contributions, events)
-  const observe = vi.fn(async () => {
-    events.push('observe')
-    return { kind: 'current' as const }
-  })
-  const mixed = withOneUnconfigured(release)
-  const configured = mixed.manifest.entries.filter(
-    entry => entry.governance.declaration.settings.length === 1,
-  )
-  expect(configured.length).toBeGreaterThan(0)
-  expect(configured.length).toBeLessThan(mixed.manifest.entries.length)
   expect(
     await installToolGovernance({
       ...given,
-      release: mixed,
-      releaseSettings: { ...given.releaseSettings, observe },
+      settleSettings: async () => events.push('settle'),
+      adoptCollection: async () => {
+        events.push('adopt')
+        return { kind: 'installed' }
+      },
     }),
   ).toEqual({ kind: 'installed' })
-  expect(observe).toHaveBeenCalledTimes(configured.length)
-  expect(events.indexOf('contribute')).toBeLessThan(events.indexOf('observe'))
+  expect(events.slice(-3)).toEqual(['contribute', 'settle', 'adopt'])
 })
 
 it('a release with no tools registers nothing and adopts an empty collection of its tools', async () => {
@@ -538,27 +509,6 @@ it('told to stop while the registration is in flight, it lets it finish and take
   const given = { ...input(contributions), halted: () => halted }
   expect(await installToolGovernance(given)).toEqual({ kind: 'unavailable', phase: 'stopped' })
   expect(contributions.contribute).toHaveBeenCalledTimes(1)
-  expect(given.releaseSettings.rebase).not.toHaveBeenCalled()
+  expect(given.settleSettings).not.toHaveBeenCalled()
   expect(contributions.adopt).not.toHaveBeenCalled()
-})
-
-it('looks after the settings of every other release asset the tenant holds, and not of one it removed', async () => {
-  const given = input(
-    service(async command => registered(command)),
-    [],
-    { removed: ['gone'] },
-  )
-  const asset = (name: string) => {
-    const item = toolAssetItem(entries[0]!, TENANT)
-    return { ...item, assetRef: `harness.${name}`, holding: { ...item.holding, holdingRef: name } }
-  }
-  await installToolGovernance({
-    ...given,
-    extraAssetItems: [asset('search')],
-    optionalAssetItems: [asset('provider'), asset('gone')],
-  })
-  const observed = vi.mocked(given.releaseSettings.observe).mock.calls
-  const asked = observed.flatMap(([target]) => ('holdingRef' in target ? [target.holdingRef] : []))
-  expect(asked).toEqual(expect.arrayContaining(['search', 'provider']))
-  expect(asked).not.toContain('gone')
 })

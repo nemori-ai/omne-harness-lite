@@ -153,6 +153,7 @@ describe('adoptedContextDefinitions: the definitions the release adopted', () =>
       'deep-research',
       'examiner',
       'general-purpose',
+      'im-reply',
       'research-designer',
       'research-reader',
       'work',
@@ -206,7 +207,12 @@ it('a session that registered an earlier revision of the working directory keeps
     revision: '4',
     digest: 'sha256:4f1b4716e84ec7caeb09a4ad65f96e1a2d765f8d3ae57ebe0a409fb4045ec50e',
   }
-  const earlier = [before, beforeExcluded, beforeMarks]
+  const beforeSealed = {
+    ...before,
+    revision: '5',
+    digest: 'sha256:b5cc67ec9735f120a8c6c52dc28befae5898e56c7df36515f8ae2cfcd7b2c8d8',
+  }
+  const earlier = [before, beforeExcluded, beforeMarks, beforeSealed]
   expect(EARLIER_SESSION_WORKING_DIRECTORIES).toEqual(earlier)
   for (const definition of [...earlier, SESSION_WORKING_DIRECTORY]) {
     const ref = { definition, key: workingDirectoryModelBinding.key }
@@ -230,10 +236,15 @@ it('a session that registered the guidance of its one workspace keeps its bindin
     revision: '1',
     digest: 'sha256:a2d39438415f9c527765c1e83541d16d492a5e5a71fbdbeddb7343bf4c0ba1e7',
   }
-  expect(EARLIER_SESSION_WORKSPACE_GUIDANCES).toEqual([before])
-  expect(SESSION_WORKSPACE_GUIDANCE).toMatchObject({ name: before.name, revision: '2' })
+  const beforeRules = {
+    ...before,
+    revision: '2',
+    digest: 'sha256:315359b4c1031b6a9947ba5438cdcf44c365ef5ca021f71e5550e49230d07a02',
+  }
+  expect(EARLIER_SESSION_WORKSPACE_GUIDANCES).toEqual([beforeRules, before])
+  expect(SESSION_WORKSPACE_GUIDANCE).toMatchObject({ name: before.name, revision: '3' })
   const [bound] = workspaceGuidanceBindings
-  for (const definition of [before, SESSION_WORKSPACE_GUIDANCE]) {
+  for (const definition of [before, beforeRules, SESSION_WORKSPACE_GUIDANCE]) {
     const ref = { definition, key: bound.key }
     expect(adoptedContextDefinitions.binding({ ...ref, need: bound.need.name })).toBe(bound)
     expect(adoptedContextDefinitions.declaration(ref)).toBe(workspaceGuidanceDescriptor)

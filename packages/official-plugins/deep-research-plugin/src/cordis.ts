@@ -1,12 +1,14 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { agentBodyContract } from '@omne-harness/agent-contract'
 import { agentDefinitionsPoint } from '@omne-harness/agent-cordis-contract/cordis'
+import { independentSettingsKey } from '@omne-harness/assets-cordis-contract'
+import { INDEPENDENT_SETTINGS_POINT } from '@omne-harness/assets-cordis-contract/cordis'
+import { loopExtensionBodyContract } from '@omne-harness/loop-extension-contract'
 import {
   LOOP_EXTENSION_BUILTINS_POINT,
   loopExtensionBuiltinsKey,
+  loopExtensionsPoint,
 } from '@omne-harness/loop-extension-cordis-contract/cordis'
-import { independentSettingsKey } from '@omne-harness/assets-cordis-contract'
-import { INDEPENDENT_SETTINGS_POINT } from '@omne-harness/assets-cordis-contract/cordis'
 import {
   officialPlugin,
   type OfficialItem,
@@ -21,10 +23,10 @@ import { settingsKeyOf } from '@omne-harness/settings'
 import { skillBodyContract } from '@omne-harness/skill-contract'
 import { skillSkillsPoint } from '@omne-harness/skill-cordis-contract/cordis'
 import { RESEARCHER, reportSettings } from './settings.ts'
-import { createUpkeep, UPKEEP } from './upkeep.ts'
+import { WRITE_FIRST, writeFirst } from './write-first.ts'
 import { WEB_PAGE_BLOCK, webPageBlock, type ResearchHost } from './web-page.ts'
 
-export { reportSettings, WEB_PAGE } from './settings.ts'
+export { reportSettings, RESEARCHER, WEB_PAGE } from './settings.ts'
 export type { ResearchHost, SessionAsking } from './web-page.ts'
 
 const agent = (name: string) => ({
@@ -66,20 +68,6 @@ const SKILLS = [
   'research-design',
 ]
 
-/** Carried by the researcher's definition, so they hold for the sessions it leads and for no other. */
-function upkeepMembers(host: ResearchHost): readonly OfficialItem[] {
-  const upkeep = createUpkeep()
-  return UPKEEP.map(name => {
-    const made = item(LOOP_EXTENSION_BUILTINS_POINT, name, loopExtensionBuiltinsKey, ctx =>
-      ctx.loopExtensionBuiltins.register(
-        name,
-        upkeep(name, given => host.workOf(ctx, given)),
-      ),
-    )
-    return { ...made, needs: [loopExtensionBuiltinsKey, ...host.needs] }
-  })
-}
-
 export const deepResearch = (host: ResearchHost): OfficialPlugin =>
   officialPlugin({
     name: 'deep-research',
@@ -103,6 +91,17 @@ export const deepResearch = (host: ResearchHost): OfficialPlugin =>
       item(SESSION_CONTEXT_BLOCKS_POINT, WEB_PAGE_BLOCK, sessionContextBlocksKey, ctx =>
         ctx.sessionContextBlocks.register(WEB_PAGE_BLOCK, webPageBlock(ctx, host)),
       ),
-      ...upkeepMembers(host),
+      {
+        point: loopExtensionsPoint.name,
+        key: WRITE_FIRST,
+        directory: `loop-extensions/${WRITE_FIRST}`,
+        contract: loopExtensionBodyContract(),
+      },
+      item(LOOP_EXTENSION_BUILTINS_POINT, WRITE_FIRST, loopExtensionBuiltinsKey, ctx =>
+        ctx.loopExtensionBuiltins.register(
+          WRITE_FIRST,
+          writeFirst(given => host.isLed(ctx, given)),
+        ),
+      ),
     ],
   })

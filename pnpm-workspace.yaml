@@ -37,6 +37,7 @@ catalog:
   web-streams-polyfill: 4.2.0
   amaro: 1.3.0
   '@deepseek-ai/cordis': 4.1.0
+  '@deepseek-ai/libreoffice-kit': 0.3.1
   '@huggingface/tokenizers': 0.2.0
   js-tiktoken: 1.0.21
   image-size: 2.0.4
@@ -187,6 +188,8 @@ allowBuilds:
   '@ffprobe-installer/linux-arm64@5.2.0': true
   '@ffprobe-installer/linux-x64@5.2.0': true
   esbuild@0.28.2: false
+  # 排版程序在 Windows 上起进程用的；各平台有编好的包，脚本只在没有时现编。
+  koffi@3.1.1: false
   # electron-builder 带进来的 Squirrel 安装器；桌面应用的 Windows 安装包用 NSIS，不用它。
   electron-winstaller@5.4.0: false
 

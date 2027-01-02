@@ -79,9 +79,20 @@ export function world() {
     people: { kind: 'done', value: { kind: 'read', people: [], groups: [] } },
     send: { kind: 'done', value: { exchange: exchangeOf(), fate: 'sent' } },
     follow: { kind: 'done', value: { exchange: exchangeOf(), fate: 'sent' } },
+    answer: { kind: 'done', value: { exchange: exchangeOf(), fate: 'sent' } },
     mine: { kind: 'done', value: [] },
     finish: { kind: 'done', value: exchangeOf({ state: 'over' }) },
     preview: { kind: 'done', value: PREVIEW },
+    look: { kind: 'done', value: { name: '看忙闲', text: '{"busy":[]}' } },
+    previewLook: {
+      kind: 'done',
+      value: {
+        key: 'slack/group/C1/look/abc',
+        name: '看忙闲',
+        to: '#华东',
+        args: { calendar: 'mine', day: '2027-01-05' },
+      },
+    },
   }
   const im = new Proxy({} as ImExchanges, {
     get:
@@ -134,7 +145,13 @@ export function world() {
       const parsed = read(command, params)
       if ('failure' in parsed) throw new Error('arguments')
       const { signal } = new AbortController()
-      const takesBack = isLent ? lendIm(signal, { tenant: TENANT, im: () => im }) : () => {}
+      const takesBack = isLent
+        ? lendIm(signal, {
+            tenant: TENANT,
+            im: () => im,
+            session: async () => (caller.isUp ? SESSION : undefined),
+          })
+        : () => {}
       const { describeRelease, releaseTarget } = operationOf(command)
       const input = { principal: null, tenant: {} as never, arguments: parsed.ok, signal }
       const target = await releaseTarget?.(input)

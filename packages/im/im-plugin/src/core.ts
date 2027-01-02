@@ -1,8 +1,7 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import type { ChangeFeed } from '@omne-harness/access-cordis-contract'
-import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { IM_CHANGES } from '@omne-harness/im-access'
-import { providersFor } from '@omne-harness/im-cordis-contract/cordis'
 import { imPersistenceParticipant, type ImLocalApplication } from '@omne-harness/im-local'
 import { createImLocalPlugin } from '@omne-harness/im-local/cordis'
 import { createPerson } from '@omne-harness/im-cards'
@@ -13,21 +12,8 @@ import type { ImConfig } from './config.ts'
 import type { Holding } from './holding.ts'
 import type { ImHost } from './host.ts'
 import { createNotices } from './notices.ts'
-
-const platformsOf = (ctx: Context, tenant: string) =>
-  providersFor((ctx.get(dynamisKey) as DynamisService).registry(), tenant)
-
-/** Tells when a platform of this tenant came, went, or came in the place of another; nothing else on the registry is told. */
-function watchPlatforms(ctx: Context, tenant: string, changed: () => void): () => void {
-  const now = () => platformsOf(ctx, tenant).map(({ provider }) => provider)
-  let last = now()
-  return ctx.on('dynamis-cordis/changed', () => {
-    const next = now()
-    if (next.length === last.length && next.every((each, at) => each === last[at])) return
-    last = next
-    changed()
-  })
-}
+import { createOpens } from './opens.ts'
+import { platformsOf, watchPlatforms } from './platforms.ts'
 
 /** The provider of the IM, one for every tenant. Session and Notification are looked up at each use: while one is away, what needs it answers that it is. */
 export const imCore = (
@@ -55,7 +41,9 @@ export const imCore = (
         report: (tenant, why) => logger.warn('no storage of the IM for tenant %s: %s', tenant, why),
       }),
       ports: {
-        talks: createTalks(host.work(ctx, host.system(ctx))),
+        talks: createTalks(host.work(ctx, host.system(ctx)), createOpens(ctx, host), at =>
+          host.waitsForRelease(ctx, at),
+        ),
         accounts: {
           ...accounts,
           watch(tenant, changed) {
@@ -69,12 +57,15 @@ export const imCore = (
           isOfDeployment: (tenant, platform) =>
             platforms(tenant).some(each => each.platform === platform && each.ofDeployment),
         },
+        services: host.services(ctx),
         person: given =>
           createPerson({ ...given, bindings: host.bindings(ctx), cards: host.cards(ctx) }),
         platforms: tenant =>
-          platforms(tenant).map(({ platform, provider: { form } }) => ({ platform, form })),
-        // Nobody is answered in the name of the person yet.
-        briefs: { covers: async () => ({ kind: 'read', value: false }) },
+          platforms(tenant).map(({ platform, provider: { form, about } }) => ({
+            platform,
+            form,
+            hearsUnaddressed: about.hearsUnaddressed,
+          })),
         notices: createNotices(host.tell, () => ctx.get(notificationSendingKey, false)),
         changes: { changed: tenant => changes.changed(tenant, IM_CHANGES) },
         mayLeave: host.beforeOutbound(ctx),

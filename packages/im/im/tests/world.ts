@@ -1,4 +1,12 @@
-import type { Heard, ImProvider, SendAnswer } from '@omne-harness/im-contract'
+import type {
+  Brief,
+  Heard,
+  HistoryAnswer,
+  ImProvider,
+  Look,
+  SendAnswer,
+  ServiceAnswer,
+} from '@omne-harness/im-contract'
 import {
   createIm,
   type Deps,
@@ -10,6 +18,7 @@ import {
 } from '../src/index.ts'
 import { createMemoryImStore } from '../src/testing-memory.ts'
 
+type HistoryMessage = Extract<HistoryAnswer, { kind: 'read' }>['messages'][number]
 export const LIMITS: ImLimits = {
   gatherMs: 1_500,
   gather: 20,
@@ -21,6 +30,7 @@ export const LIMITS: ImLimits = {
   waitMs: 60_000,
   givenUpMs: 60_000,
   keptMs: 14 * 86_400_000,
+  jobMs: 15_000,
 }
 export const TENANT = 't'
 /** What the world takes for a code. */
@@ -33,6 +43,26 @@ const NAMES: Readonly<Record<string, string>> = {
   li: '小李',
   guest: '外面的人',
   ...Object.fromEntries(['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map(id => [id, '陈晨'])),
+}
+export const BRIEF: Brief = {
+  id: 'a/group/g',
+  account: 'a',
+  whom: { group: 'g' },
+  name: '华东',
+  says: '问进度就照台账答。问报价，先问我',
+  shows: { workspace: 'w', instance: 'i', place: 'there' },
+  looks: [],
+  at: '2027-01-01T00:00:00.000Z',
+  version: 1,
+}
+export const LOOK: Look = {
+  name: '看忙闲',
+  id: 'abc',
+  tool: 'mcp__agenda',
+  action: 'free-busy',
+  seen: 'd1',
+  fixed: { calendar: 'mine' },
+  asks: [{ field: 'day', says: 'as 2027-01-05', type: 'text', needed: true }],
 }
 export type Posted = Readonly<{
   id: string
@@ -57,7 +87,21 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
   const inbox = new Map<string, Readonly<{ session: string; text: string; about: string }>>()
   const unread = new Set<string>()
   const archived = new Set<string>()
+  /** The conversations opened to answer in the name of the person, by what each was asked for with. */
+  const rooms = new Map<string, Readonly<{ title: string; shows: Brief['shows'] }>>()
+  /** What each conversation that answers is doing: nothing, thinking, or waiting for the person to let a draft go. */
+  const rounds = new Map<string, 'thinks' | 'waits'>()
+  const calledOff: string[] = []
+  /** The conversations that make something, and what each is at; one that is not listed rests. */
+  const making = new Map<string, Readonly<{ title: string; shows: Brief['shows'] }>>()
+  const busy = new Map<string, 'going' | 'gone' | 'unknown'>()
+  /** What the platform has of the talk that is looked at. */
+  const said: HistoryMessage[] = []
+  const opens: ('open' | 'refused' | 'unknown')[] = []
   const told = new Map<string, Owed>()
+  /** What the services were asked, and what the next one answers. */
+  const lookedUp: Readonly<{ tool: string; action: string; seen: string; args: unknown }>[] = []
+  const answers: (ServiceAnswer | Error)[] = []
   const bound = new Set<string>()
   let now = Date.parse('2027-01-01T01:00:00.000Z')
   let marks = 0
@@ -72,7 +116,16 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
     const guarded = names.map(name => [
       name,
       async (...args: unknown[]) => {
-        const does = (name === 'write' ? write : store[name]) as (...args: unknown[]) => unknown
+        const held = store[name] as (...args: unknown[]) => unknown
+        const does =
+          name === 'write'
+            ? (write as typeof held)
+            : name === 'brief' && flags.brief
+              ? async (_tenant: unknown, id: unknown) => ({
+                  kind: 'read',
+                  value: { ...BRIEF, id },
+                })
+              : held
         if ((calls += 1) !== broken?.at) return does(...args)
         if (name !== 'write') return { kind: 'unavailable' }
         if (broken.how === 'done, and not said') await does(...args)
@@ -147,7 +200,10 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
           : { kind: 'found', id: found.id, place: found.place, topic: found.topic },
       )
     },
-    history: () => Promise.resolve({ kind: 'read', messages: [], more: null }),
+    history: () =>
+      flags.noHistory
+        ? Promise.resolve({ kind: 'unavailable', reason: 'not now' })
+        : Promise.resolve({ kind: 'read', messages: said, more: null }),
     people({ find }) {
       if (flags.isOut) return Promise.resolve({ kind: 'unavailable', reason: 'not there' })
       const id = 'id' in find ? find.id : ''
@@ -189,6 +245,8 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
         say: step(async (_tenant, { session, request, text, about }) => {
           if (flags.talksAway) return 'unknown'
           if (archived.has(session)) return 'gone'
+          const isThere = rooms.has(session) || making.has(session)
+          if (session.startsWith('room/') && !isThere) return 'gone'
           if (!inbox.has(request)) {
             inbox.set(request, { session, text, about })
             unread.add(request)
@@ -201,6 +259,29 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
           await hooks.unread()
           return { kind: 'read', value }
         },
+        named: (_tenant, request) => `room/${request}`,
+        open: step(async (_tenant, { request, title, shows }) => {
+          const answer = opens.shift() ?? 'open'
+          if (answer !== 'refused') rooms.set(`room/${request}`, { title, shows })
+          return answer
+        }),
+        callsOff: step(async (_tenant, { session, unread: requests }) => {
+          const round = rounds.get(session)
+          if (flags.talksAway) return 'unknown'
+          if (round === undefined) return 'settled'
+          if (requests !== null && !requests.some(request => unread.has(request))) return 'settled'
+          if (round === 'thinks') return 'going'
+          calledOff.push(session)
+          rounds.delete(session)
+          return 'going'
+        }),
+        opensJob: step(async (_tenant, { request, title, shows }) => {
+          const answer = opens.shift() ?? 'open'
+          if (answer === 'open') making.set(`room/${request}`, { title, shows })
+          return answer
+        }),
+        rests: (_tenant, session) =>
+          Promise.resolve(archived.has(session) ? 'gone' : (busy.get(session) ?? 'rests')),
         stands: (_tenant, session) =>
           Promise.resolve({ kind: 'read', value: archived.has(session) ? 'archived' : 'open' }),
       },
@@ -218,6 +299,14 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
       providers: {
         of: () => ({ ...provider, send: step(provider.send) }),
         isOfDeployment: () => true,
+      },
+      services: {
+        list: () => Promise.resolve({ kind: 'read', value: [] }),
+        ask(_tenant, { tool, action, seen }, args) {
+          lookedUp.push({ tool, action, seen, args })
+          const answer = answers.shift() ?? { kind: 'answered', text: '{"busy":[]}' }
+          return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer)
+        },
       },
       person: {
         isThem: (_tenant, { platform, account: who }) =>
@@ -238,7 +327,6 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
           return { kind: 'read' as const, value: 'bound' }
         }),
       },
-      briefs: { covers: () => Promise.resolve({ kind: 'read', value: flags.brief }) },
       notices: {
         tell: step((_tenant: string, owed: Owed) => {
           told.set(owed.id, owed)
@@ -268,8 +356,17 @@ export function createWorld(limits: Partial<ImLimits> = {}) {
     faults,
     flags,
     told,
+    lookedUp,
+    answers,
     bound,
     archived,
+    rooms,
+    rounds,
+    calledOff,
+    making,
+    busy,
+    said,
+    opens,
     inbox,
     hooks,
     starts,

@@ -632,6 +632,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Loops',
       'Models',
       'Notifications',
+      'Office',
       'OmneExtensionPoints',
       'OmneExtensions',
       'Schedules',

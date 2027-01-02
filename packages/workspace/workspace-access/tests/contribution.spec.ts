@@ -8,7 +8,7 @@ const REGISTERED = { workspace: WORKSPACE, instance: INSTANCE, type: 'plain' }
 const register = { operation: 'op-1', address: '/a' }
 const ON_TARGET = ['grant-participation', 'grant-admin', 'revoke-admin', 'remove'] as const
 const ON_SELF = ['leave', 'destroy'] as const
-const CHANGES = [...ON_TARGET, ...ON_SELF]
+const CHANGES = [...ON_TARGET, ...ON_SELF, 'set-rules-reach'] as const
 const ending = { operation: 'op-c', workspace: WORKSPACE }
 const onOther = { ...ending, target: OTHER }
 
@@ -79,6 +79,7 @@ const SAMPLES: Record<Name, Record<string, unknown>> = {
   ...bothOf(['sort-out-landing'], { ...ending, landing: LANDING, session: 'ses_1' }),
   ...bothOf(ON_TARGET, onOther),
   ...bothOf(ON_SELF, ending),
+  ...bothOf(['set-rules-reach'], { ...ending, rules: 'everywhere' }),
 } as unknown as Record<Name, Record<string, unknown>>
 
 describe('the first three steps', () => {
@@ -246,7 +247,11 @@ describe('listing and describing', () => {
     await w.call('register', register)
     expect(await w.call('list', {})).toEqual({
       outcome: 'succeeded',
-      body: { workspaces: [{ workspace: WORKSPACE, type: 'plain', standing: 'owner' }] },
+      body: {
+        workspaces: [
+          { workspace: WORKSPACE, type: 'plain', standing: 'owner', rules: 'own-files' },
+        ],
+      },
     })
     const view = (availability: unknown) => ({
       outcome: 'succeeded',
@@ -254,6 +259,7 @@ describe('listing and describing', () => {
         workspace: WORKSPACE,
         type: 'plain',
         standing: 'owner',
+        rules: 'own-files',
         instances: [{ instance: INSTANCE, address: '/a', availability }],
       },
     })
@@ -305,6 +311,7 @@ describe('changing who takes part, leaving and destroying', () => {
       ['grant-participation', onTenant('c1'), TENANT],
       ['grant-admin', onTenant('c2'), TENANT],
       ['revoke-admin', onTenant('c3'), TENANT],
+      ['set-rules-reach', { ...named('c8'), rules: 'everywhere' }, OTHER],
       ['leave', named('c4'), OTHER],
       ['grant-participation', onTenant('c5'), TENANT],
       ['remove', onTenant('c6'), TENANT],

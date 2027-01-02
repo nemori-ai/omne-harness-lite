@@ -25,6 +25,7 @@ class Media extends MediaService {
     },
   }
   readonly reads = {} as MediaService['reads']
+  readonly inPlace = {} as MediaService['inPlace']
   readonly representations = {
     read: async () => ({ ok: { kind: 'not-needed' } }),
   } as Pick<MediaService['representations'], 'read'> as MediaService['representations']

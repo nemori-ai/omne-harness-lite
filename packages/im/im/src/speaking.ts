@@ -1,11 +1,9 @@
 import {
+  draftsOnly,
   stepOf,
-  wholeText,
   type Exchange,
   type ImExchanges,
   type ImOutcome,
-  type Place,
-  type Preview,
   type Said,
   type SentTo,
   type Target,
@@ -13,27 +11,15 @@ import {
 import type { Used, UsedAccounts } from './accounts.ts'
 import { done, refused, UNAVAILABLE } from './answers.ts'
 import type { Deps } from './deps.ts'
-import { requestOf } from './giving.ts'
-import { createFinding, exchangeIn, type Named } from './finding.ts'
+import { unseenBy } from './drafts.ts'
+import { briefReader, unreadBy } from './briefs.ts'
+import type { Hearing } from './hearing.ts'
+import { createLeftBehind } from './left-behind.ts'
+import { createPreviews, whole } from './previews.ts'
+import { answeredIn, createFinding, exchangeIn, type Named } from './finding.ts'
 import type { Draft, ImSending, Placing } from './sending.ts'
 import { opened } from './taking-down.ts'
 
-const LAST = 10
-/** What a colleague said last, for the person to see what is being answered. */
-async function saidLast({ provider, access }: Used, exchange: Exchange): Promise<string | null> {
-  const { place, topic } = exchange
-  if (provider.history === undefined || place.id === '') return null
-  const read = await provider
-    .history({ ...access, place, topic, before: null, limit: LAST })
-    .catch(() => null)
-  if (read?.kind !== 'read') return null
-  return read.messages.findLast(({ from }) => from.kind !== 'bot')?.text ?? null
-}
-
-const shownAs = ({ kind }: Place, name: string): string =>
-  kind === 'group' ? `#${name.replace(/^#/u, '')}` : name
-const whole = ({ use, provider: { about } }: Used, text: string, introduced: boolean): string =>
-  wholeText(text, { person: use.person, about, introduced })
 function wordsOf(used: Used, said: string, introduced: boolean): ImOutcome<string> {
   const { maxChars: max } = used.provider.about
   const text = whole(used, said, introduced)
@@ -41,11 +27,40 @@ function wordsOf(used: Used, said: string, introduced: boolean): ImOutcome<strin
 }
 /** What the assistant says on an IM: a first word to somebody, and the next one in what goes on. */
 export function createSpeaking(
-  { store, clock, talks }: Pick<Deps, 'store' | 'clock' | 'talks'>,
+  { store, clock, talks, wake }: Pick<Deps, 'store' | 'clock' | 'talks' | 'wake'>,
   accounts: UsedAccounts,
   sending: ImSending,
-): Pick<ImExchanges, 'send' | 'follow' | 'preview'> {
-  const { starting, going } = createFinding(store, accounts)
+  { stops }: Pick<Hearing, 'stops'>,
+): Pick<ImExchanges, 'send' | 'follow' | 'answer' | 'preview'> {
+  const finding = createFinding(store, accounts)
+  const { starting, going } = finding
+  const briefOf = briefReader(store)
+  const unreadIn = unreadBy(store, briefOf)
+  const unseenIn = unseenBy(talks)
+  const leftBehind = createLeftBehind({ store, clock, wake })
+
+  const answeredBy = async (tenant: string, session: string): Promise<ImOutcome<string>> => {
+    const mine = await answeredIn(store, tenant, session)
+    return mine.kind === 'done' ? done(mine.value.id) : mine
+  }
+
+  /** Nothing is said in the name of the person where no brief of theirs covers it at that moment. */
+  async function covered(
+    tenant: string,
+    exchange: Exchange,
+    isShown: boolean,
+  ): Promise<ImOutcome<null>> {
+    if (exchange.home?.kind !== 'reply' || exchange.state !== 'talking') return done(null)
+    const brief = await briefOf(tenant, exchange)
+    if (brief.kind !== 'read') return UNAVAILABLE
+    if (brief.value !== null)
+      return isShown || brief.value.at === exchange.briefed
+        ? done(null)
+        : refused({ kind: 'drafts-only', why: 'changed' })
+    await stops(tenant, exchange.id, 'no-brief')
+    const stopped = { ...exchange, state: 'stopped', why: 'no-brief' } as const
+    return refused({ kind: 'not-clear', why: 'stopped', exchange: stopped })
+  }
   /** Where a first word goes: a talk nobody has, or has had to its end. */
   async function begun(
     tenant: string,
@@ -86,24 +101,10 @@ export function createSpeaking(
     }
   }
 
-  /** Whether this session has words of the exchange in front of it that it had not read when it made its call. */
-  async function unseenIn(
-    tenant: string,
-    session: string,
-    exchange: Exchange,
-  ): Promise<boolean | null> {
-    const { batch, id } = exchange
-    if (batch === null) return false
-    const requests = (['message', 'notice'] as const).map(about =>
-      requestOf(id, batch.from, batch.to, about),
-    )
-    const read = await talks.unread(tenant, session, requests).catch(() => UNAVAILABLE)
-    return read.kind === 'read' ? read.value : null
-  }
-
-  async function follow(
+  async function goesOn(
     tenant: string,
     said: Said & Readonly<{ exchange: string }>,
+    isShown: boolean,
   ): Promise<ImOutcome<SentTo>> {
     const found = await going(tenant, said.exchange)
     if (found.kind !== 'done') return found
@@ -114,6 +115,14 @@ export function createSpeaking(
     return sending.sends(tenant, draft, used, async () => {
       const now = await exchangeIn(store, tenant, said.exchange)
       if (now.kind !== 'done') return now
+      const may = await covered(tenant, now.value, isShown)
+      if (may.kind !== 'done') return may
+      if (!isShown) {
+        const unread = await unreadIn(tenant, [now.value])
+        if (unread.kind !== 'read') return UNAVAILABLE
+        const why = draftsOnly(now.value, unread.value.length > 0)
+        if (why !== null) return refused({ kind: 'drafts-only', why })
+      }
       const unseen = await unseenIn(tenant, said.session, now.value)
       if (unseen === null) return UNAVAILABLE
       const { with: other, topic, place } = now.value
@@ -122,10 +131,20 @@ export function createSpeaking(
     })
   }
 
+  const answer: ImExchanges['answer'] = async (tenant, { isShown, ...said }) => {
+    const found = await answeredBy(tenant, said.session)
+    if (found.kind === 'done') return goesOn(tenant, { ...said, exchange: found.value }, isShown)
+    if (found.kind === 'refused') await leftBehind(tenant, said)
+    return found
+  }
+
   async function send(
     tenant: string,
     said: Said & Readonly<{ target: Target }>,
   ): Promise<ImOutcome<SentTo>> {
+    const opened = await store.opened(tenant, said.session)
+    if (opened.kind !== 'read') return UNAVAILABLE
+    if (opened.value !== null) return refused({ kind: 'answers-only' })
     const start = await starting(tenant, said.target)
     if (start.kind !== 'done') return start
     const { used, named, introduced } = start.value
@@ -135,44 +154,11 @@ export function createSpeaking(
     return sending.sends(tenant, draft, used, () => begun(tenant, used.use.account, named, said))
   }
 
-  async function previewOfStart(
-    tenant: string,
-    { text, target }: Readonly<{ text: string; target: Target }>,
-  ): Promise<ImOutcome<Preview>> {
-    const start = await starting(tenant, target)
-    if (start.kind !== 'done') return start
-    const { used, named, before, introduced } = start.value
-    return done({
-      account: used.use.account,
-      exchange: before,
-      to: shownAs(named.place, named.place.name),
-      outside: named.from.outside || before?.outsiders === true,
-      answers: null,
-      text: whole(used, text, introduced),
-    })
-  }
-
-  async function previewOfNext(
-    tenant: string,
-    { text, exchange: id }: Readonly<{ text: string; exchange: string }>,
-  ): Promise<ImOutcome<Preview>> {
-    const found = await going(tenant, id)
-    if (found.kind !== 'done') return found
-    const { used, exchange } = found.value
-    return done({
-      account: used.use.account,
-      exchange,
-      to: shownAs(exchange.place, exchange.with?.name ?? exchange.place.name),
-      outside: exchange.outsiders,
-      answers: await saidLast(used, exchange),
-      text: whole(used, text, exchange.introduced),
-    })
-  }
-
+  const preview = createPreviews(finding, answeredBy)
   return {
     send,
-    follow,
-    preview: (tenant, said) =>
-      'target' in said ? previewOfStart(tenant, said) : previewOfNext(tenant, said),
+    follow: (tenant, said) => goesOn(tenant, said, true),
+    answer,
+    preview,
   }
 }

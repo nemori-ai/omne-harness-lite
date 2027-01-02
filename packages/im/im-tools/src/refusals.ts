@@ -1,5 +1,6 @@
 import type { Exchange, ImRefusal } from '@omne-harness/im-contract'
 import type { CallFailure } from '@omne-harness/tool-contract/provider'
+import { notLookedUp, notOpened, unfilled } from './looking.ts'
 
 const closed = (why: string, instead: string | null): CallFailure => ({
   kind: 'closed',
@@ -16,10 +17,12 @@ export const withWhom = ({ with: other, place }: Pick<Exchange, 'with' | 'place'
 
 const STOPPED: Readonly<Record<NonNullable<Exchange['why']>, string>> = {
   'no-brief': 'the note that lets the assistant answer there is gone',
+  unopened: 'no conversation could be opened to answer there',
   removed: 'the assistant was taken out of there',
   'too-many': 'it said too much there in one hour',
   archived: 'the conversation that asked there is archived',
   asked: 'it was told to stop there',
+  late: 'it was said while nobody was here, and the user picks what is answered',
 }
 const stopped = (exchange: Exchange): CallFailure =>
   closed(
@@ -38,6 +41,14 @@ const elsewhere = (exchange: Exchange): CallFailure =>
   )
 
 /** Every refusal of the register, as what the caller can do about it. */
+const DRAFTS_ONLY: Readonly<Record<Extract<ImRefusal, { kind: 'drafts-only' }>['why'], string>> = {
+  late: 'this was said while nobody was here to answer, so the user reads the answer first',
+  outsiders: 'somebody from outside the company, or whom nobody knows, reads along',
+  made: 'something is being made for colleagues in the workspace you answer from, and the user has not read it yet',
+  changed:
+    'the user changed what they wrote down for this place after you were given it, so they read this first',
+}
+
 export function refusalOf(reason: ImRefusal, session: string): CallFailure {
   switch (reason.kind) {
     case 'no-account':
@@ -58,6 +69,18 @@ export function refusalOf(reason: ImRefusal, session: string): CallFailure {
         'this IM lets the assistant answer only, not speak first',
         'tell the user to ask them, and to have them write to the assistant',
       )
+    case 'answers-only':
+      return closed(
+        'this conversation answers one exchange of colleagues, and reaches nobody else',
+        'answer there with IM propose',
+      )
+    case 'drafts-only':
+      return closed(DRAFTS_ONLY[reason.why], 'send the same words with IM propose')
+    case 'answers-nobody':
+      return closed(
+        'this conversation answers no colleague now; where it did before, another one does, and the user is told what did not go',
+        null,
+      )
     case 'platform':
       return {
         kind: 'refused',
@@ -66,12 +89,34 @@ export function refusalOf(reason: ImRefusal, session: string): CallFailure {
         next: null,
         effect: 'none',
       }
+    case 'no-place':
+      return closed(
+        'the note for this place opens no workspace, so there is nowhere to make it',
+        'the user has to see to it themselves: ask them with IM ask',
+      )
+    case 'does-no-job':
+      return closed('this conversation makes nothing for a colleague any more', null)
+    case 'not-opened':
+      return notOpened(reason)
+    case 'unfilled':
+      return unfilled(reason)
+    case 'not-looked-up':
+      return notLookedUp(reason)
     case 'barred':
       return barredBy(reason, session)
     case 'not-clear':
       return notClear(reason)
   }
 }
+
+/** What was made waits for nobody: it is handed over anew by whoever made it. */
+export const notGiven = (reason: ImRefusal, session: string): CallFailure =>
+  reason.kind === 'not-clear' && reason.why === 'taken-over'
+    ? closed(
+        `the user talks with ${withWhom(reason.exchange)} themselves now, so nobody takes it`,
+        'tell the user it is done and where it stands: they pass it on themselves, or hand the talk back and have you give it again',
+      )
+    : refusalOf(reason, session)
 
 function barredBy(
   { why, exchange }: Extract<ImRefusal, { kind: 'barred' }>,
@@ -119,7 +164,9 @@ function notClear({ why, exchange }: Extract<ImRefusal, { kind: 'not-clear' }>):
     case 'over':
       return closed(
         `the talk with ${withWhom(exchange)} is over`,
-        'start again with IM send if there is something new to ask',
+        exchange.home?.kind === 'reply'
+          ? 'say nothing more: it goes on here when they come back'
+          : 'start again with IM send if there is something new to ask',
       )
     case 'not-yours':
       return elsewhere(exchange)

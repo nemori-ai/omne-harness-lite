@@ -15,6 +15,7 @@ import type {
 import { shellArguments, shellEnvironment } from './shell-defaults.ts'
 import { DEFAULT_COMPACTION_BINDING } from '../assembly/compaction-provider.ts'
 import { HANDOFF, MAX_LOOP_CALLS } from '../assembly/run-length.ts'
+import { withoutLastSecond } from '../last-second.ts'
 import { SEARCH_RANKING } from '../entry/search-ranking.ts'
 import { longestPageTurnMs } from '../model/page-turn.ts'
 import { VECTOR_BYTES_OF_A_CALL } from '../model/vector-bytes.ts'
@@ -462,7 +463,7 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
 }
 
 export function storageCloseDeadlineMs(shutdownDeadlineMs: number): number {
-  return shutdownDeadlineMs - Math.min(1000, Math.floor(shutdownDeadlineMs / 2))
+  return withoutLastSecond(shutdownDeadlineMs)
 }
 
 export const LOCAL_TOOL_RESULT_BYTES = 1_048_576
@@ -490,6 +491,9 @@ export const LOCAL_PROGRAM_LIMITS = Object.freeze({
   callsInFlight: 8,
   sourceBytes: 65_536,
 })
+
+/** The files that are compared with what they were made from before they are handed over. */
+export const COMPARED_FILES = { extensions: ['xlsx', 'xlsm', 'docx', 'docm', 'pptx', 'pptm'] }
 
 function toolRecords(combinationVersion: string, decoder: VideoDecoder | null) {
   return {
@@ -541,6 +545,7 @@ function toolRecords(combinationVersion: string, decoder: VideoDecoder | null) {
     observersPerCall: 4,
     observerQueueFrames: 16,
     observerResidenceMs: 5000,
+    comparedFiles: COMPARED_FILES,
   }
 }
 

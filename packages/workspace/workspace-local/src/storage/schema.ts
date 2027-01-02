@@ -16,6 +16,8 @@ export const CHANGE_HEADS_TABLE = 'ws_file_change_heads'
 export const COPIES_MIGRATION = { owner: PARTICIPANT, id: 'workspace-5' }
 /** One column more: what is told of a copy beside where it stands. */
 export const MORE_OF_COPIES_MIGRATION = { owner: PARTICIPANT, id: 'workspace-6' }
+/** One column more: how far the rules of the workspace reach for that tenant. It ends with the relation it is a column of. */
+export const RULES_REACH_MIGRATION = { owner: PARTICIPANT, id: 'workspace-7' }
 export const COPY_TABLES = [
   'ws_copies',
   'ws_landing_sources',
@@ -47,6 +49,7 @@ export type ScriptName =
   | 'associate'
   | 'dissociate'
   | 'govern'
+  | 'set-rules-reach'
   | 'destroy'
   | 'adopt'
   | 'record-change'

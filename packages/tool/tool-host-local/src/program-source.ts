@@ -44,7 +44,7 @@ import {
   type StoredForward,
 } from './invocation-forwarding.ts'
 import type { LocalInvocationSourceInput, PrincipalJson } from './invocation-source.ts'
-import { createParentChecks } from './source-parent.ts'
+import { createParentChecks, type OwnerOf } from './source-parent.ts'
 
 export const TOOL_PROGRAM_OWNER = '@omne-harness/tool-host-local/program-calls'
 
@@ -381,8 +381,9 @@ export function createInvocationPrograms<P>(
   guard: ToolSourceGuard<P>,
   identitiesOf: Identities,
   resolveDefinition: ResolveDefinition<P>,
+  ownerOf: OwnerOf<P>,
 ) {
-  const parents = createParentChecks(input, guard)
+  const parents = createParentChecks(input, guard, ownerOf)
   const issuing: Issuing<P> = { input, identitiesOf, resolveDefinition, parents }
   const recoverBinding = async (
     access: Access<P> & Pick<ToolForwardBinding, 'call' | 'admission' | 'request'>,
@@ -403,7 +404,12 @@ export function createInvocationPrograms<P>(
   const source: ToolProgramSource<P> = {
     resolve: given => issue(issuing, given).catch(() => ({ kind: 'association-unknown' as const })),
   }
-  return { source, prepare: (given: Placed<P>) => prepare(issuing, given), recoverBinding }
+  return {
+    source,
+    prepare: (given: Placed<P>) => prepare(issuing, given),
+    recoverBinding,
+    ownerOf,
+  }
 }
 
 export type InvocationPrograms<P> = ReturnType<typeof createInvocationPrograms<P>>

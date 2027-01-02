@@ -404,6 +404,7 @@ describe('read-history', () => {
           block({ kind: 'image', mediaType: 'image/png', inline: 'AAAA' }),
           block({ kind: 'hologram' }),
           block({ kind: 'text', id: 'omne.result-view', text: '{"layout":"table"}' }),
+          block({ kind: 'text', id: 'omne.call-children', text: '{"calls":[],"more":0}' }),
         ),
       )
       const service = await serve(historyService([page([pictured], null)]))
@@ -418,6 +419,7 @@ describe('read-history', () => {
           '    [image image/png]',
           '    [hologram]',
           '    [a view of the result]',
+          '    [the calls its program made]',
           '',
         ].join('\n'),
       )

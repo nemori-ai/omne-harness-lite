@@ -503,6 +503,16 @@
 - **别混**：不是[单次授权](#ul-authorization-expression--授权表达--authorization-expression)，那绑定一个动作、只用一次；也不是[授权引用](#ul-grant-reference--授权引用--grant-reference)，那是放行之后记下凭的是哪一份
 
 
+### UL-let-through-request · 免问请求 · Let-through Request
+
+> **中**：一份 [Agent 定义](capabilities-and-composition.md#ul-agent-definition--agent-定义--agent-definition)里写的一条请求：用这份定义时，某一项权限（带目标的另写一个[放行目标](#ul-release-target--放行目标--release-target)）想不再问人。它只是请求；人在这份定义的设置里把它打开，才成为人在租户这一层限定到这份定义的[权限挑选](scope-and-resolution.md#ul-permission-pick--权限挑选--permission-pick)。
+>
+> **EN**: One request written in an agent definition: while this definition is used, one permission, and for a targeted permission one release target, should no longer ask the person. It is only a request. When the person opens it in the settings of the definition, it becomes a permission pick of the person at the tenant layer, limited to this definition.
+
+- **形态**：属性
+- **出处**：[Agent 定义与工作推进：Agent 带来的规则](../../product/agent-progression/design.md#agent-带来的规则)（rev 22）
+- **别混**：不是[沿用许可](#ul-carried-permission--沿用许可--carried-permission)，那是派发者把自己放得行的带给子会话；也不是授权，没打开时它什么都不改变
+
 ### UL-grant-reference · 授权引用 · Grant Reference
 
 > **中**：一次放行用来点名它凭的那一份授权的值。它写明三样：授权在哪一层（全局，或本会话）；
@@ -540,7 +550,7 @@
 > **EN**: One independent judgment, made while the session run mode is `auto_permission`, of something a person would otherwise be asked about. From the person's own words and facts the program finds, it gives one review conclusion. What is reviewed is an action the agent is about to take, or a destination a program in a sandbox wants to reach. The same work, the same asking, the same thing, the same facts and the same last words of the person make the same review.
 
 - **形态**：对象
-- **出处**：[自动安全审查](../../product/guardian/design.md)（rev 2）
+- **出处**：[自动安全审查](../../product/guardian/design.md)（rev 3）
 - **别混**：**不是[放行判断](#ul-admission-decision--放行判断--admission-decision)**——放行判断是规则，决定要不要先审、审完怎么办；审查只说这件事放得放不得，不授权
 - **别混**：不是[目标判定](agent-runtime-loop.md#ul-goal-judgment--目标判定--goal-judgment)：那是判一份工作做完没有，它判一个动作该不该做
 - **注意**：它不看 agent 的理由。它也不替人答[卡片](#ul-decision-card--决策卡片--decision-card)，只决定要不要出这张卡
@@ -562,7 +572,7 @@
 > **EN**: The answer of one action review, exactly one of four: pass, hold, to a person, not reviewed. The first three follow from risk and footing by a fixed table. Not reviewed means that no usable answer came, and it **never counts as a pass**.
 
 - **形态**：属性
-- **出处**：[自动安全审查：它怎样判](../../product/guardian/design.md#它怎样判)（rev 2）
+- **出处**：[自动安全审查：它怎样判](../../product/guardian/design.md#它怎样判)（rev 3）
 - **注意**：「放」只对这一次提出有效；「不放」按内容认，人没说新的话之前，原样再提不重审，交给人
 
 ### UL-persons-own-words · 人的原话 · Person's Own Words
@@ -572,7 +582,7 @@
 > **EN**: What a person typed into the work with their own hands, and the purpose of a job that a person wrote. What an agent wrote, what a program sent in a person's name, and what a page or a file claims a person said are not. In a session an agent dispatched, the words said in the first conversation up the chain of dispatches count as well. A purpose an agent drafted is marked as drafted, and comes with what the person had said in the conversation it was drafted in.
 
 - **形态**：视图
-- **出处**：[自动安全审查：它看什么](../../product/guardian/design.md#它看什么)（rev 2）
+- **出处**：[自动安全审查：它看什么](../../product/guardian/design.md#它看什么)（rev 3）
 - **别混**：不是「作者角色是用户的输入」。拓展件的代码能以登录者的身份送话进会话，那些话角色是用户，但不是人的原话
 
 ## 外面怎么进来

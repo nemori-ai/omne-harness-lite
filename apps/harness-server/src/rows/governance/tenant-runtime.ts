@@ -31,6 +31,7 @@ import {
   type GovernanceLocalOptions,
   type GovernanceProviderClose,
 } from '@omne-harness/governance-local'
+import type { TenantUnitGate } from '../../unit-gate.ts'
 import type { SetLayers } from './tenant-settings-write.ts'
 import type { SessionPermissionSettingsResolver } from './session-permission-settings.ts'
 import { governanceStorageCombinations } from './storage-combinations.ts'
@@ -51,6 +52,7 @@ export type TenantGovernanceOptions = Omit<
     permissionDeclared?: () => readonly PermissionDeclaration[]
     permissionOrigins?: () => PermissionOrigins | undefined
     login?: () => SessionPermissionLogin | undefined
+    holder?: () => ReturnType<TenantUnitGate['holder']>
     settings?: SessionPermissionSettingsResolver
     capture: GovernedCapture
   }>
@@ -112,6 +114,20 @@ async function registrationFault(
 
 export type TenantGovernanceMode = 'provider' | 'reader'
 
+async function notOpen(scope: 'absent' | 'closed', holder: TenantGovernanceOptions['holder']) {
+  const held = await holder?.().catch(() => undefined)
+  const who =
+    held === undefined
+      ? 'who holds the tenant cannot be told'
+      : held === null
+        ? 'nobody holds the tenant'
+        : `${held.owner}, which holds the tenant, ${held.live ? 'has not opened it' : 'is gone'}`
+  const answer = unavailable('startup', `the governance scope is ${scope}: ${who}`)
+  return held === undefined || held?.live === true
+    ? { ...answer, holderOpens: true as const }
+    : answer
+}
+
 /** The governance runtime of a process that may only read: the scope's provider stays with the process that opened it. */
 async function openReader(
   options: TenantGovernanceOptions,
@@ -124,7 +140,7 @@ async function openReader(
   })
   if (seen.kind === 'unavailable')
     return unavailable('startup', `the governance scope is unavailable (${seen.reason})`)
-  if (seen.kind !== 'open') return unavailable('startup', `the governance scope is ${seen.kind}`)
+  if (seen.kind !== 'open') return notOpen(seen.kind, options.holder)
   let closed = false
   let refused = false
   const storage = notingRefusals(options.storage, handler, () => (refused = true))
@@ -324,6 +340,7 @@ export type TenantSettingsAccess = Readonly<{
   /** Reads and never commits; `unknown` when the stored values cannot be told, or are of another declaration. */
   layersOf(target: SettingsTarget): Promise<SetLayers>
   writer: TenantSettingsWriter
+  settle(target: SettingsTarget): Promise<void>
   /** One signal after each committed change of a tenant setting. */
   changes: ChangeSignal<SettingsTarget>
   secretWritten(): Promise<void>

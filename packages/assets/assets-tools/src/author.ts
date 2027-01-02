@@ -44,6 +44,7 @@ const GATES: readonly ToolGate[] = [
   { id: 'change', title: '改动', default: 'auto' },
   { id: 'run-code', title: '装上会运行的代码', default: 'auto' },
   { id: 'connect-source', title: '接入一个信源', default: 'ask' },
+  { id: 'change-let-through', title: '改一份你放行过的', default: 'ask', ceiling: 'ask' },
   { id: 'export', title: '取到工作区', default: 'auto' },
   { id: 'configure', title: '改设置', default: 'ask' },
   { id: 'clear-data', title: '清数据', default: 'ask' },
@@ -60,12 +61,13 @@ const GATE_OF: Readonly<Partial<Record<ExtensionsCommandName, WritingGate>>> = {
   configure: 'configure',
   'clear-data': 'clear-data',
 }
-/** A publish or an enable goes through the gate of what brings says it brings; unsaid, the strictest, written first (AS-31). */
+/** A publish or an enable goes through the gate of what brings says it brings; unsaid, the gate written first (AS-31). */
 const BY_BRINGS: ToolCommandRelease = {
-  gates: ['connect-source', 'run-code', 'change'],
+  gates: ['connect-source', 'change-let-through', 'run-code', 'change'],
   select: {
     field: 'brings',
     cases: [
+      { value: 'leave', gate: 'change-let-through' },
       { value: 'source', gate: 'connect-source' },
       { value: 'code', gate: 'run-code' },
       { value: 'data', gate: 'change' },
@@ -88,7 +90,7 @@ const guide = [
   'Before you write one, or say that there is none, ask list with available true and a key, such as .drawio, for what came with this deployment. install takes one of those by its name.',
   'After an install, publish or enable, ask show before you say it is done: each place in effect, and nothing that went wrong. While a client has not told yet, it is not known; ask again in a moment.',
   'Read impact before you publish: a new holding is enabled when it is made, so publishing takes effect at once.',
-  'Give publish and enable brings, what this one brings: source for an outside event or service source, code for code that runs, data for neither. Without brings it counts as source, and the user is asked first, unless the user chose otherwise. A brings below what it brings is refused.',
+  'Give publish and enable brings, what this one brings: source for an outside event or service source, code for code that runs, data for neither. Without brings it counts as source, and the user is asked first, unless the user chose otherwise. A brings below what it brings is refused. Publishing again one on which the user let something through unasked takes leave, and the user is asked every time.',
   'To change an extension that is already held: export it to a directory, edit the files there, ask impact with that directory, then publish from it. The held version is the source; the directory is your working copy.',
   'dir is a path from the working directory of this session, or an absolute path. It reaches as far as the file tools of this call do.',
   'You act for the acting tenant: what you publish is held by this tenant and changes only what this tenant sees.',

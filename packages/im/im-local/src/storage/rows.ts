@@ -1,8 +1,9 @@
-import type { Exchange } from '@omne-harness/im-contract'
+import type { Brief, Exchange, Job } from '@omne-harness/im-contract'
 import type {
   AccountNote,
   GoingOn,
   Heeded,
+  Opened,
   Owed,
   Owing,
   PageMark,
@@ -146,6 +147,35 @@ export const cardOf = (
       ])
     : first(port, 'SELECT shown FROM im_card WHERE account = ? AND mark = ?', [account, by.mark])
 
+/** One written before anything could be opened in it opens nothing. */
+const briefIn = (value: SqlValue | undefined): Brief => {
+  const brief = parsed<Omit<Brief, 'looks'> & Partial<Brief>>(value)
+  return { ...brief, looks: brief.looks ?? [] }
+}
+export const briefOf = (port: SqlPort, id: string): Brief | null => {
+  const [row] = all(port, 'SELECT brief FROM im_brief WHERE id = ?', [id])
+  return row === undefined ? null : briefIn(row[0])
+}
+export const briefsOf = (port: SqlPort): readonly Brief[] =>
+  all(port, 'SELECT brief FROM im_brief ORDER BY id', []).map(([brief]) => briefIn(brief))
+export const openedOf = (port: SqlPort, session: string): Opened | null =>
+  first(port, 'SELECT opened FROM im_opened WHERE session = ?', [session])
+export const jobOf = (port: SqlPort, id: string): Job | null =>
+  first(port, 'SELECT job FROM im_job WHERE id = ?', [id])
+export const jobsOf = (port: SqlPort): readonly Job[] =>
+  all(port, "SELECT job FROM im_job WHERE state <> 'over' ORDER BY id", []).map(([job]) =>
+    parsed<Job>(job),
+  )
+export const answering = (port: SqlPort): readonly string[] =>
+  texts(all(port, "SELECT session FROM im_opened WHERE state <> 'gone' ORDER BY session", []))
+
+export const answered = (port: SqlPort): readonly Exchange[] =>
+  all(
+    port,
+    "SELECT exchange FROM im_exchange WHERE home = 'reply' AND state <> 'over' ORDER BY id",
+    [],
+  ).map(([row]) => parsed<Exchange>(row))
+
 /** Only what is owed is read, by indexes that hold nothing else. */
 export function owingAt(port: SqlPort, now: string): Owing {
   const due = (table: string) =>
@@ -157,12 +187,13 @@ export function owingAt(port: SqlPort, now: string): Owing {
       `SELECT due FROM ${table} WHERE due IS NOT NULL AND due > ? ORDER BY due LIMIT 1`,
       [now],
     ).rows[0]?.[0]
-  const coming = [next('im_exchange'), next('im_sending')].flatMap(each =>
+  const coming = [next('im_exchange'), next('im_sending'), next('im_job')].flatMap(each =>
     each == null ? [] : [String(each)],
   )
   return {
     exchanges: due('im_exchange'),
     sendings: due('im_sending'),
+    jobs: due('im_job'),
     notices: all(port, 'SELECT owed FROM im_owed ORDER BY rowid', []).map(([owed]) =>
       parsed<Owed>(owed),
     ),

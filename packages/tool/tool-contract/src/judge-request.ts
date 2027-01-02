@@ -183,13 +183,14 @@ const root: Check<ToolCallRoot> = record(
 const COURSE_MAX_CHARS = 2_000
 
 const nothing: Check<null> = (value, at) => (value === null ? { ok: null } : reject(at, 'type'))
+const isSealed: Check<true> = (value, at) => (value === true ? { ok: true } : reject(at, 'type'))
 const directoryAt: Check<ToolCallDirectory> = record(
   { path: filled, roots: list(root) },
-  { generation: filled, files: filesScope },
+  { generation: filled, files: filesScope, sealed: isSealed },
 )
 const noDirectory: Check<ToolCallDirectory> = record(
   { path: nothing, why: filled, roots: list(root), files: filesScope },
-  { generation: filled },
+  { generation: filled, sealed: isSealed },
 )
 const directory: Check<ToolCallDirectory> = (value, at) => {
   const path = isPlainObject(value) ? slot(value, 'path') : undefined
