@@ -48,16 +48,14 @@ export type PlaceAnswer =
   | Read<Readonly<{ directory: string; files: FileReach }>>
   | Readonly<{ kind: 'linked'; leads: string | null }>
 
-/** Where a directory is: in which instance, and the way there from its root, null for the root itself. */
 export type PlaceInInstance = Readonly<{
   workspace: string
   instance: InstanceId
   directory: string | null
 }>
 
-/** What the workspace kind asks of the workspace domain. Each is asked in the asker's name, now. */
+/** What the workspace kind asks of the workspace domain. Each is asked in the asker's name, now. `locate` answers the innermost instance a directory is in, by where its path really leads; null when it is not there or is in none of the asker's, and not which of the two. */
 export type WorkspaceMemberPorts = Readonly<{
-  /** The innermost registered instance a directory that stands is in, by where the path really leads. Null: there is no such directory, or none of the asker's instances holds it; which of the two is not told. */
   locate(asker: Asker, path: string): Promise<Read<PlaceInInstance | null>>
   verify(
     asker: Asker,
@@ -105,7 +103,6 @@ function useOf(keeps: Json | undefined, readonly: Json | undefined): MemberUse |
   return readonly === true && keeps === undefined ? 'reads' : null
 }
 
-/** A path written for the ids: what it is in is looked up, and the rest of the scope stays as it is. Ids are taken as they are. */
 async function namedBy(
   ports: WorkspaceMemberPorts,
   ref: ResourceRef,

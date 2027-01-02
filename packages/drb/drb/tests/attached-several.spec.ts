@@ -263,7 +263,12 @@ describe('a member written or called by what it is known as', () => {
     const kept = await w.store.get(TENANT, made)
     expect(kept.kind === 'read' && kept.value?.definition.members[0]?.ref).toEqual(C)
     const derived = await w.services.manage.derive(ASKER, AGENT, {
-      ...{ from: made, title: 'copy', purpose: '', scope: '', request: 'copy', reference: false },
+      from: made,
+      title: 'copy',
+      purpose: '',
+      scope: '',
+      request: 'copy',
+      reference: false,
       keep: [{ member: 'm1' as MemberId, ref: known('/d') }],
       add: [{ ref: known('/a'), role: role('a') }],
     })

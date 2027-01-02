@@ -19,9 +19,8 @@ export type ScheduleCallSource = Readonly<{
   queries(): ScheduleQueries | undefined
   context(): Promise<ScheduleCallContext | undefined>
   now(): ScheduleInstant
-  /** What a new session takes from the session of this call when the work leaves it out; undefined when it cannot be read now. With the session itself it is what `defaults()` of the faces answers. */
+  /** What a new session takes from the session of this call when the work leaves it out; undefined when it cannot be read now, as for `workspaceAt`, whose null says the caller has none there. With the session itself they are what `defaults()` of the faces answers. */
   newSessionDefaults(): Promise<ScheduleSessionDefaults['forNew'] | undefined>
-  /** The workspace whose root this directory is: null when the caller has none there, undefined when that cannot be told now. */
   workspaceAt(directory: string): Promise<WorkspaceAt | null | undefined>
 }>
 
@@ -29,7 +28,6 @@ export type ScheduleFaces = Readonly<{
   commands: ScheduleCommands
   queries: ScheduleQueries
   context: ScheduleCallContext
-  /** What the place of the call fills in for what was written: a definition, or work by itself. */
   defaults(written: unknown): Promise<ScheduleSessionDefaults>
 }>
 

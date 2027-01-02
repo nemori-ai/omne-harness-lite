@@ -11,7 +11,7 @@ export const DEFAULT_AGENT_RESULT_POLICY = Object.freeze({
   archive: { kind: 'none' },
 } as const)
 
-/** What a caller's place fills in: the session it is in, and what a new session takes when the work leaves it out. Null: there is none, or it could not be read. */
+/** What a caller's place fills in: the session it is in, and what a new session takes when the work leaves it out. Null: there is none, or it could not be read. `at`: the workspace at the directory the work writes one by; null when none of the caller's has it as its root. */
 export type ScheduleSessionDefaults = Readonly<{
   current: string | null
   forNew: Readonly<{
@@ -23,7 +23,6 @@ export type ScheduleSessionDefaults = Readonly<{
     emptied?: true
     holdsCopy?: true
   }> | null
-  /** The workspace at the directory the work writes one by. Null: none of the caller's stands there; `unread`: that cannot be told now. */
   at?: Readonly<{
     directory: string
     workspace: z.infer<typeof ScheduleWorkspaceInputSchema> | 'unread' | null
@@ -57,13 +56,11 @@ function placedRef(at: string, ref: unknown, defaults: ScheduleSessionDefaults):
 }
 const isStop = (value: unknown): value is Stop => record(value)?.['kind'] === 'refused'
 
-/** The session of new agent work with the workspace it writes by a directory, where it writes one so. */
 const byDirectory = (work: unknown): Json | null => {
   const session = record(record(work)?.['session'])
   return typeof session?.['workspace'] === 'string' ? session : null
 }
 
-/** The directory agent work writes its workspace by, in a definition or by itself; null when it writes none. */
 export function directoryWrittenIn(written: unknown): string | null {
   const purpose = record(record(written)?.['purpose'])
   const session = byDirectory(purpose === null ? written : purpose['work'])

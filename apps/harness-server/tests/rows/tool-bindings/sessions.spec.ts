@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { PrincipalVerifier } from '@omne-harness/identity'
-import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import { tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SessionListItem } from '@omne-harness/session-contract'
 import type { Enclosing } from '@omne-harness/workspace-contract'
 import { SESSION_WORK_OWNER } from '../../../src/rows/authorization/principals.ts'
@@ -444,9 +444,16 @@ describe('the Sessions binding of the release', () => {
 
   it('searches by the id of a workspace, given as it is or by a directory the workspace holds', async () => {
     const { ports, fns } = world()
-    const workspace = { value: `wsp_${'0'.repeat(25)}1` }
+    const id = `wsp_${'0'.repeat(25)}1`
+    const workspace = workspaceCodec.parse(id)
+    if (!workspace.ok) throw new Error('fixture: workspace')
     const here = realpathSync(tmpdir())
-    const held = { kind: 'located', workspace, instance: 'i', address: here } as never
+    const held = {
+      kind: 'located',
+      workspace: workspace.value,
+      instance: 'i',
+      address: here,
+    } as never
     const asked = async (given: string, enclosing: () => Promise<Enclosing>) => {
       const bound = createBoundSessions(
         { principal: work(A), tenant: A, call: 'c', request: {} } as never,
@@ -455,11 +462,12 @@ describe('the Sessions binding of the release', () => {
       return bound.search({ ...EVERYWHERE, workspace: given })
     }
     const none = async () => ({ kind: 'none' }) as const
-    const by = () => (fns.search.mock.lastCall as unknown[] | undefined)?.[0]
+    const search = fns.search as ReturnType<typeof vi.fn>
+    const by = () => search.mock.lastCall?.[0] as unknown
     await asked('wsp_as-it-is', () => Promise.reject(new Error('not asked for an id')))
     expect(by()).toMatchObject({ query: { workspace: 'wsp_as-it-is' } })
     await asked(here, async () => held)
-    expect(by()).toMatchObject({ query: { workspace: workspace.value } })
+    expect(by()).toMatchObject({ query: { workspace: id } })
     expect(fns.search).toHaveBeenCalledTimes(2)
     for (const given of [here, join(here, 'no-such-directory-here')])
       expect(await asked(given, none)).toMatchObject({

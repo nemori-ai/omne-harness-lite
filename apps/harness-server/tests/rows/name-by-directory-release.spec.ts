@@ -76,7 +76,7 @@ it(
         .map(last)
 
       // One that is no workspace and one that is not there are told alike, and nothing was attached for them.
-      expect(unregistered).toContain('member-not-found')
+      expect(unregistered).toContain('is not there, or you may not see it')
       expect(unregistered).toContain('absolute path')
       expect(missing).toBe(unregistered)
       expect(attached).toContain(lib.directory)

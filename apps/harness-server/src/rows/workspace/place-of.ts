@@ -10,7 +10,7 @@ export type PlaceFound = Readonly<{
   directory: string | null
 }>
 
-const NOTHING_THERE = new Set(['ENOENT', 'ENOTDIR', 'ELOOP', 'EACCES', 'EPERM', 'ENAMETOOLONG'])
+const NOTHING_THERE = ['ENOENT', 'ENOTDIR', 'ELOOP', 'EACCES', 'EPERM', 'ENAMETOOLONG']
 
 /** Where the path really leads when a directory stands there. Null: none does, as far as this server can see. */
 async function standing(path: string): Promise<string | null> {
@@ -18,7 +18,7 @@ async function standing(path: string): Promise<string | null> {
     const real = await realpath(path)
     return (await stat(real)).isDirectory() ? real : null
   } catch (error) {
-    if (NOTHING_THERE.has((error as NodeJS.ErrnoException).code ?? '')) return null
+    if (NOTHING_THERE.includes((error as NodeJS.ErrnoException).code ?? '')) return null
     throw error
   }
 }

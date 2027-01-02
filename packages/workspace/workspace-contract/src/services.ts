@@ -64,10 +64,9 @@ export interface WorkspaceInstances<P> {
     input: Readonly<{ workspace: WorkspaceId; instance: InstanceId }>,
   ): Promise<Verification>
 
-  /** The instance registered at this address, compared as text. Nothing physical is looked at. `claim` makes it one when it is none, and answers the same one when asked again; without `register` it makes no workspace for it. When several workspaces could take it, `prefer` does if it is one of them. */
+  /** The instance registered at this address, compared as text. Nothing physical is looked at. `enclosing` answers the innermost instance this address is at or below, the same way. `claim` makes it one when it is none, and answers the same one when asked again; without `register` it makes no workspace for it. When several workspaces could take it, `prefer` does if it is one of them. */
   locate(access: Access<P>, address: string): Promise<Located>
 
-  /** The innermost of the instances this address is at or below, by the text of the two. Like `locate` it looks at nothing physical and writes nothing. */
   enclosing(access: Access<P>, address: string): Promise<Enclosing>
 
   claim(

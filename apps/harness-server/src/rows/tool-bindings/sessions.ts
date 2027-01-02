@@ -169,7 +169,6 @@ async function readAround(begin: Begin, at: string, bytes: number): ReturnType<B
 
 const NO_WORKSPACE = 'no workspace of yours holds such a directory'
 
-/** The id the index keeps for a workspace given by its id or by a directory of it. */
 async function workspaceNamed(
   instances: Instances | undefined,
   access: Access<unknown>,
