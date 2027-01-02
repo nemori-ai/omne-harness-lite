@@ -20,6 +20,7 @@ import { createCategoryCapabilities } from './category-capabilities.ts'
 import { MAX_SCOPE_LEASES } from './category-registration.ts'
 import { governedCapture, governedTargets } from './governed-capture.ts'
 import { releaseToolTargets } from './tool-installation-assets.ts'
+import type { UnadoptedLimit } from './unadopted.ts'
 import { independentTargetsOf } from './independent-settings.ts'
 import { governanceStorageCombinations } from './storage-combinations.ts'
 import { GOVERNANCE_PROJECTION_READ } from './storage-materials.ts'
@@ -46,6 +47,7 @@ export type InstalledTenantOptions = Omit<
   'capture'
 > & {
   categoryGates?: readonly CategoryGateTemplate[]
+  unadopted?: UnadoptedLimit
   declarePermission?(declaration: PermissionDeclaration): () => void
   assetsChanged?(listener: () => void): () => void
   installationPrincipal: ActingForTenantPrincipal
@@ -53,7 +55,7 @@ export type InstalledTenantOptions = Omit<
   /** True once the row stops: an opening in hand takes up no other tool. */
   halted?: (() => boolean) | undefined
   organizationTargets: ReturnType<typeof createStandaloneSettingsOwner>
-  categories: Pick<CategoryView, 'list' | 'lookup'>
+  categories: Pick<CategoryView, 'list' | 'lookup' | 'describe'>
   tenantAssets(): Promise<AssetsLocal | undefined>
   isOfficial(asset: Readonly<{ category: string; name: string }>): boolean
   independentSettings(): readonly SettingDefinitions[]
@@ -236,6 +238,27 @@ function settingsThrough(
   }
 }
 
+const capabilitiesOf = (options: InstalledTenantOptions, organizationId: string) => {
+  return createCategoryCapabilities({
+    templates: options.categoryGates ?? [],
+    scope: options.scope,
+    domain: options.domain,
+    storage: options.storage,
+    read: options.materials.readHandlers.find(item => item.handler === GOVERNANCE_PROJECTION_READ),
+    principal: options.installationPrincipal,
+    organizationId,
+    organizationTargets: options.organizationTargets,
+    declare: options.declarePermission ?? (() => () => {}),
+    heldAt: named => heldTarget(options, named),
+    warn: options.warn,
+    titleOf: category => {
+      const listed = options.categories.describe(category, options.scope.tenantRef)
+      return listed !== undefined && 'display' in listed ? listed.display.title : category
+    },
+    ...(options.unadopted === undefined ? {} : { unadopted: options.unadopted }),
+  })
+}
+
 export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) {
   const options = {
     ...input,
@@ -248,19 +271,7 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
   const organization = organizationCodec.encode(options.installationPrincipal.tenant.organization)
   if (!organization.ok) throw new Error('governance organization unavailable')
   const capture = governedCapture(options.categories, options.scope.tenantRef)
-  const capabilities = createCategoryCapabilities({
-    templates: options.categoryGates ?? [],
-    scope: options.scope,
-    domain: options.domain,
-    storage: options.storage,
-    read: options.materials.readHandlers.find(item => item.handler === GOVERNANCE_PROJECTION_READ),
-    principal: options.installationPrincipal,
-    organizationId: organization.value,
-    organizationTargets: options.organizationTargets,
-    declare: options.declarePermission ?? (() => () => {}),
-    heldAt: named => heldTarget(options, named),
-    warn: options.warn,
-  })
+  const capabilities = capabilitiesOf(options, organization.value)
   const { releaseSettings, ...assembly } = prepareTenantGovernanceWithSettings({
     ...options,
     capture,
@@ -325,7 +336,12 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
         settleSettings: held.pass,
         warn: options.warn,
         adoptCollection: tools =>
-          capabilities.open({ epoch: runtime.epoch, service: runtime.service, tools }),
+          capabilities.open({
+            epoch: runtime.epoch,
+            service: runtime.service,
+            tools,
+            readRefusal: runtime.readRefusal,
+          }),
       })
       if (installed.kind === 'installed') return undefined
       return faultOf(installed, runtime.readRefusal())
@@ -379,7 +395,12 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
   return {
     ...assembly,
     readSettings: through.read,
-    settings: { ...assembly.settings, ...through },
+    settings: {
+      ...assembly.settings,
+      ...through,
+      refusalOf: capabilities.refusalOf,
+      reconciled: capabilities.settled,
+    },
     assets: holdingsOf(options),
     open: () => (opening ??= open()),
   }

@@ -21,6 +21,7 @@ import { searchConfigurationSelectionSchema } from '../web-search/category.ts'
 import type { DeclaredAsset } from '../settings/tenant-secrets.ts'
 import { createSettingsGuard, type CardsReader } from '../authorization/settings-access.ts'
 import { actingAdmit, createActingSettings, type ActingSettings } from './acting-settings.ts'
+import { refusalIn, type RefusalRead } from './declaration-refusals.ts'
 import { catalogReading, type CatalogReading } from './catalog-reading.ts'
 import type { TenantGovernanceHost } from './tenant-host.ts'
 import { setValuesIn, type SetValues } from './tenant-settings-write.ts'
@@ -310,6 +311,7 @@ export function provideTenantSettings(ctx: Context, given: TenantSettingsService
     declaredOf(options),
     holdingValuesOf(options),
     declaredHoldingOf(options),
+    refusalIn(options.host),
   )
   const acting = actingAdmit(options.identity, options.active)
   new TenantActingSettingsImpl(
@@ -350,6 +352,7 @@ export abstract class TenantAssetSettingsService extends Service {
   ) => Promise<readonly DeclaredAsset[] | 'unknown'>
   abstract readonly valuesOf: HoldingValues
   abstract readonly declaredHolding: DeclaredHolding
+  abstract readonly refusalOf: RefusalRead
 }
 
 /** What the organization and the tenant set for one holding, by a read of it alone that commits nothing: every call of a tool asks. Empty when it is not held. */
@@ -468,6 +471,7 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
   readonly declared: TenantAssetSettingsService['declared']
   readonly valuesOf: HoldingValues
   readonly declaredHolding: DeclaredHolding
+  readonly refusalOf: RefusalRead
   constructor(
     ctx: Context,
     faceOver: FaceOver,
@@ -475,6 +479,7 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
     declared: TenantAssetSettingsService['declared'],
     valuesOf: HoldingValues,
     declaredHolding: DeclaredHolding,
+    refusalOf: RefusalRead,
   ) {
     super(ctx)
     this.rows = async (query, reading) => {
@@ -513,5 +518,6 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
     this.declared = declared
     this.valuesOf = valuesOf
     this.declaredHolding = declaredHolding
+    this.refusalOf = refusalOf
   }
 }

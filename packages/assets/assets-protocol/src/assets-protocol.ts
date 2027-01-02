@@ -225,6 +225,7 @@ const publishedFields = {
   version: { rule: text },
   holding: { rule: text },
   changed: { rule: boolean },
+  note: { rule: anyText, optional: true, since: 23 },
 } as const
 const uploadFields = { partBytes: { rule: count }, received: { rule: received } } as const
 

@@ -61,6 +61,7 @@ export type LocalProgramCallsInput<P> = Readonly<{
   prepareTarget(parent: ProgramParent<P>, intent: ToolForwardIntent): Reply<ToolInvokeRequest>
   checkArguments: ArgumentsCheck<P>
   retryMs: number
+  retryCapMs?: number
 }>
 export type LocalProgramCalls<P> = Readonly<{
   bind(parent: ProgramParent<P>, scope: ToolExecutionScope): ToolExecutionScope
@@ -230,7 +231,7 @@ type Running<P> = Readonly<{
   parent: ProgramParent<P>
   relation: Readonly<{ now(): Relation; moved(): void }>
   signal: AbortSignal
-  pause(): Promise<void>
+  pause(unanswered?: number): Promise<void>
 }>
 
 /** TL-72: asks until the admission answers; a position it cannot answer for stays registered. */
@@ -245,11 +246,13 @@ async function admitted<P>(
   const { command } = request
   const target = { definition: adoption, name, command, arguments: request.arguments.effective }
   let asking = false
+  let unanswered = 0
   while (!run.signal.aborted) {
     const relation = run.relation.now()
     const verdict = await admission
       .admit({ ...run.parent, ordinal, target, relation, asking }, run.signal)
       .catch(() => ({ kind: 'unanswerable' as const, diagnostic: 'threw' }))
+    if (verdict.kind !== 'unanswerable') unanswered = 0
     if (verdict.kind === 'moved') {
       if (run.relation.now() === 'background') await run.pause()
       run.relation.moved()
@@ -261,7 +264,8 @@ async function admitted<P>(
       continue
     }
     if (verdict.kind !== 'unanswerable') return verdict
-    await run.pause()
+    unanswered += 1
+    await run.pause(unanswered)
   }
   return null
 }
@@ -491,15 +495,15 @@ async function abandon<P>(run: Running<P>): Reply<ProgramTable> {
 const ended = (diagnostic: string) =>
   ({ kind: 'unavailable', dependency: 'program-calls', diagnostic }) as const
 
-function pauseOf(signal: AbortSignal, ms: number) {
-  return () =>
+function pauseOf(signal: AbortSignal, ms: number, capMs: number) {
+  return (times = 1) =>
     new Promise<void>(resolve => {
       const done = () => {
         clearTimeout(timer)
         signal.removeEventListener('abort', done)
         resolve()
       }
-      const timer = setTimeout(done, ms)
+      const timer = setTimeout(done, Math.min(ms * 2 ** (times - 1), capMs))
       signal.addEventListener('abort', done, { once: true })
     })
 }
@@ -525,7 +529,7 @@ export function createLocalProgramCalls<P>(input: LocalProgramCallsInput<P>): Lo
           },
         },
         signal,
-        pause: pauseOf(signal, input.retryMs),
+        pause: pauseOf(signal, input.retryMs, input.retryCapMs ?? input.retryMs),
       }
       const calls: Calls = new Map()
       const table = async (): Reply<ProgramTable> => {

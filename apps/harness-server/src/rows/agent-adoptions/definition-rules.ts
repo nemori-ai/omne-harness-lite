@@ -10,7 +10,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { UnusableExtension } from '@omne-harness/loop-extension-contract'
 import type { PermissionDefinition } from '@omne-harness/permissions'
 import { tenantPermissionDeclarations } from '../../entry/permission-declarations.ts'
-import { definitionSwitchIn } from './definition-switches.ts'
+import { definitionSwitchIn, type SwitchStanding } from './definition-switches.ts'
 import { namedChecksPortsOf, standingOf } from './named-checks.ts'
 
 type Rules = NonNullable<AgentPortraitFacts['rules']>
@@ -25,6 +25,12 @@ const AWAY: Readonly<Record<UnusableExtension, string>> = {
   'no-builtin': '带它来的插件没有在跑',
   'plugin-not-let': '带它来的插件还没得到看会话内容的许可',
   'program-closed': '它要在这台电脑上跑脚本，你还没打开',
+  'program-unsettled': '它要在这台电脑上跑脚本，旧值还没接上，先按没打开算',
+}
+
+function shown(standing: SwitchStanding) {
+  if (standing === 'unavailable') return undefined
+  return standing === 'unsettled' ? { idle: '旧值还没接上，照样先问你' } : standing
 }
 
 /** The gates there are now, by the two names a definition writes. */
@@ -102,12 +108,12 @@ export async function definitionRulesOf(
         const idle = idleBecause(request, gate.definition, definition)
         const standing =
           idle === undefined
-            ? await switchOf(tenant, name, letThroughItemOf(request))
+            ? shown(await switchOf(tenant, name, letThroughItemOf(request)))
             : ({ idle } as const)
         return {
           gate: gate.said,
           ...(request.target === undefined ? {} : { target: request.target }),
-          standing: standing === 'unavailable' ? undefined : standing,
+          standing,
         }
       }),
     ),

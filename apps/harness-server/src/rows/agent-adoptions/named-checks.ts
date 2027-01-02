@@ -49,7 +49,8 @@ export async function standingOf(
     ? 'closed'
     : await ports.switchOf(access.tenant, name, programItemOf(extension))
   if (opened === 'unavailable') return unavailable('the settings of the agent cannot be read')
-  return opened === 'open' ? named : { kind: 'unusable', why: 'program-closed' }
+  if (opened === 'open') return named
+  return { kind: 'unusable', why: opened === 'unsettled' ? 'program-unsettled' : 'program-closed' }
 }
 
 /** What a definition names, read in the order it writes it. What cannot be read is never taken as missing, nor what is missing as nothing. */

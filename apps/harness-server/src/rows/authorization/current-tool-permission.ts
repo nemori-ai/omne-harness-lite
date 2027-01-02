@@ -43,6 +43,7 @@ import type {
   DeclarationState,
   PermissionDeclaration,
 } from '../../entry/permission-declarations.ts'
+import { refusalForModel } from '../../entry/refusal-words.ts'
 import { OWN_CONSTRAINT, type ActingDefinition } from '../governance/agent-permission-bound.ts'
 import { interpretPermission } from '../governance/permission-interpreter.ts'
 import { sameAdoption } from '../../entry/tool-release-manifest.ts'
@@ -142,6 +143,7 @@ export type ToolPermissionPorts = Readonly<{
   letThrough: LetThroughRead
   declarations(tenant: TenantId): readonly PermissionDeclaration[]
   declarationState(input: ToolPermissionAction): Promise<DeclarationState>
+  isUnsettled(input: ToolPermissionAction): Promise<boolean>
   source(): CurrentPermissionSource | undefined
   inquiry(input: ToolPermissionAction): Promise<SessionInquiryView | null>
   hasReviewer(): boolean
@@ -207,6 +209,11 @@ export function declaredPermission(
   return 'entry' in found ? found : undefined
 }
 
+const refusalSentence = (state: Extract<DeclarationState, { kind: 'refused' }>) => {
+  const said = refusalForModel(state)
+  return `${said.charAt(0).toUpperCase()}${said.slice(1)}.`
+}
+
 function unlisted(state: DeclarationState, input: Gated) {
   const capability = capabilityOf(input)
   const none = `so gate ${input.gate.id} has none.`
@@ -222,11 +229,7 @@ function unlisted(state: DeclarationState, input: Gated) {
       )
     case 'refused':
       return undecidable(
-        `The permission declaration of ${capability} was not registered, because ${
-          state.reason === 'lease-budget'
-            ? 'the governance scope of the tenant has no lease left for it'
-            : 'its registration was refused'
-        }, ${none}`,
+        `The permission declaration of ${capability} is not in force, ${none} ${refusalSentence(state)}`,
       )
     case 'not-held':
       return undecidable(
@@ -516,6 +519,21 @@ const wantsAPerson = (decision: ToolPermissionDecision): boolean =>
   decision.kind === 'review' ||
   (decision.kind === 'deny' && ['inquiry-policy', 'nobody-to-ask'].includes(decision.reason))
 
+async function unreadBasis(
+  ports: ToolPermissionPorts,
+  input: ToolPermissionAction,
+  entry: PermissionDeclaration,
+): Promise<ToolPermissionDecision> {
+  const isStored = entry.tenantRef !== null && entry.unpublished !== true
+  const state = isStored ? await ports.declarationState(input) : undefined
+  if (state?.kind === 'pending' || state?.kind === 'refused') return unlisted(state, input)
+  if (await ports.isUnsettled(input))
+    return undecidable(
+      `What was set for ${capabilityOf(input)} belongs to an earlier declaration of it and could not be carried over, so gate ${input.gate.id} cannot be judged. Ask the person to clear it in the settings of ${input.capability.name}.`,
+    )
+  return unavailable('The permission basis could not be read now.')
+}
+
 export function createCurrentToolPermission(ports: ToolPermissionPorts): ToolPermissionCheck {
   const permission: ToolPermissionCheck = {
     async check(input) {
@@ -544,7 +562,7 @@ export function createCurrentToolPermission(ports: ToolPermissionPorts): ToolPer
         const read = await source.readCurrent({ ...captured, inquiry })
         const reading = PermissionBasisReadingSchema.safeParse(read.reading)
         if (reading.success && reading.data.kind === 'unavailable')
-          return unavailable('The permission basis could not be read now.')
+          return await unreadBasis(ports, captured, released.entry)
         const parsed = PermissionBasisRequestSchema.safeParse(read.request)
         if (!parsed.success || !toolPermissionRequestMatches(captured, parsed.data, interpretation))
           return undecidable('The permission source answered for another request.')

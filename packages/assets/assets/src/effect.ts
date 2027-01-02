@@ -76,6 +76,7 @@ export type Placement = Readonly<{
         places: readonly PlacedLine[]
         clients: readonly ClientLine[] | null
         advice: string | null
+        hindered?: string
         reaches?: readonly string[]
         /** What went wrong on the server side lately, newest first; absent when the category cannot say. */
         failures?: readonly FailedLine[]

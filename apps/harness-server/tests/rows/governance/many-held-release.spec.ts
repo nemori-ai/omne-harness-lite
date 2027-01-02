@@ -62,7 +62,8 @@ function tenantIn(tree: ReleaseTree) {
         () => assets['create-asset'](asked),
         ({ outcome }) => outcome !== 'basis-unavailable',
       )
-      expect(made.outcome, JSON.stringify(made)).toBe('succeeded')
+      if (made.outcome !== 'succeeded') throw new Error(JSON.stringify(made))
+      return made.body.note
     },
     async set(category: string, name: string, item: string, value: unknown) {
       const at = await described(category, name, item)
@@ -152,12 +153,14 @@ type Tenant = ReturnType<typeof tenantIn>
 type Runs = Readonly<{
   names: readonly string[]
   gates?: readonly (readonly [string, string])[]
+  /** How many of them there are leases and items for. */
+  fits: number
   /** What is looked at of the tenant once the one that answers is in use, in both lives of the process. */
   seen: (mine: Tenant) => Promise<void>
 }>
 
 /** Endpoints made one after another, the first of them in use; then everything again in a second life of the process. */
-async function endpointsOverRestart({ names, gates = [], seen }: Runs) {
+async function endpointsOverRestart({ names, gates = [], fits, seen }: Runs) {
   const peer = await testPeer([{ name: 'look', description: 'Looks.', answer: 'echo' }])
   const sessions = sessionsIn()
   const answering = names[0]!
@@ -172,7 +175,11 @@ async function endpointsOverRestart({ names, gates = [], seen }: Runs) {
   }
   const first = async (tree: ReleaseTree) => {
     const mine = tenantIn(tree)
-    for (const name of names) await mine.put('mcp', name, endpoint(name, gates))
+    for (const [at, name] of names.entries()) {
+      const note = await mine.put('mcp', name, endpoint(name, gates))
+      if (at >= fits) expect(note).toContain('停用或移除一份（MCP）腾出位置')
+      else expect(note).toBeUndefined()
+    }
     await mine.gateOf(answering)
     const target = { kind: 'ordinary', value: text(peer.target) }
     await mine.set('mcp', answering, 'target', target)
@@ -204,6 +211,7 @@ it(
     const names = numbered(42)
     await endpointsOverRestart({
       names,
+      fits: names.length,
       async seen(mine) {
         for (const name of names) await mine.gateOf(name)
         const rows = await mine.listed()
@@ -220,6 +228,7 @@ it(
     const names = numbered(80)
     await endpointsOverRestart({
       names,
+      fits: 76,
       gates: [
         ['reads', 'a'],
         ['writes', 'b'],
@@ -229,8 +238,9 @@ it(
         for (const name of names.slice(0, 76)) await mine.gateOf(name)
         for (const name of names.slice(76)) {
           const described = await mine.described('mcp', name, 'invoke')
-          expect(described.outcome).toBe('succeeded')
+          if (described.outcome !== 'succeeded') throw new Error(described.outcome)
           expect(gateInForce(described)).toBeUndefined()
+          expect(described.body.item.declaration.purpose).toContain('已有的 76 份')
         }
       },
     })

@@ -1,5 +1,8 @@
-import { releasedDeclaration } from '../../../src/entry/permission-declarations.ts'
-import { describe, expect, it } from 'vitest'
+import {
+  releasedDeclaration,
+  type DeclarationState,
+} from '../../../src/entry/permission-declarations.ts'
+import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import {
   principalVerifierKey,
@@ -197,6 +200,7 @@ function world(target?: string) {
     inquiry: async () => inquiry,
     hasReviewer: () => false,
     declarationState: async () => ({ kind: 'not-held' }),
+    isUnsettled: async () => false,
     source: () => ({
       readCurrent: async () => {
         reads++
@@ -934,12 +938,20 @@ describe('a capability no declaration names yet is judged by the state governanc
 
   it.each([
     [
-      { kind: 'refused', reason: 'lease-budget' },
-      `The permission declaration of ${named} was not registered, because the governance scope of the tenant has no lease left for it, so gate run has none.`,
+      { kind: 'refused', reason: 'lease-budget', room: { taken: 94, by: ['MCP', 'Plugin'] } },
+      `The permission declaration of ${named} is not in force, so gate run has none. The tenant has call permissions for 94 capabilities already, and that is the most. When a person disables or removes one (MCP, Plugin), this one is registered by itself.`,
+    ],
+    [
+      { kind: 'refused', reason: 'item-budget', room: { taken: 76, by: ['MCP'] } },
+      `The permission declaration of ${named} is not in force, so gate run has none. The 76 capabilities with call permissions leave no room for what this one declares. When a person disables or removes one (MCP), this one is registered by itself.`,
     ],
     [
       { kind: 'refused', reason: 'registration' },
-      `The permission declaration of ${named} was not registered, because its registration was refused, so gate run has none.`,
+      `The permission declaration of ${named} is not in force, so gate run has none. Its registration was refused.`,
+    ],
+    [
+      { kind: 'refused', reason: 'unadopted' },
+      `The permission declaration of ${named} is not in force, so gate run has none. The call permissions of the tenant could not be brought into force several times in a row. It is tried again by itself, and works as soon as that succeeds.`,
     ],
     [
       { kind: 'not-held' },
@@ -987,6 +999,72 @@ describe('a capability no declaration names yet is judged by the state governanc
     const other = { ...w.input, definition: { ...w.input.definition, digest: 'other' } }
     expect(await check.check(other)).toMatchObject({ kind: 'undecidable' })
     expect(asked).toBe(0)
+  })
+})
+
+describe('a basis that cannot be read', () => {
+  const STATES = [
+    { kind: 'registered' },
+    { kind: 'pending' },
+    { kind: 'refused', reason: 'lease-budget' },
+    { kind: 'refused', reason: 'item-budget' },
+    { kind: 'refused', reason: 'registration' },
+    { kind: 'refused', reason: 'unadopted' },
+    { kind: 'not-held' },
+    { kind: 'unreadable' },
+    { kind: 'unsupported' },
+  ] as const satisfies readonly DeclarationState[]
+  const ENTRIES = {
+    'of the release': {},
+    'of a tool nothing is stored for': { tenantRef: 'tenant', unpublished: true },
+    'of a gated category': { tenantRef: 'tenant' },
+  } as const
+  const expected = (of: string, state: DeclarationState, unsettled: boolean) => {
+    const own = of === 'of a gated category' ? state.kind : 'not asked'
+    if (own === 'pending') return 'unavailable'
+    return own === 'refused' || unsettled ? 'undecidable' : 'unavailable'
+  }
+  const grid = Object.entries(ENTRIES).flatMap(([of, over]) =>
+    STATES.flatMap(state => [false, true].map(unsettled => ({ of, over, state, unsettled }))),
+  )
+  // Before, every one of these waited: each answer is that wait still, or a refusal; none asks and none lets through.
+  it.each(grid)('$of, $state, unsettled $unsettled', async ({ of, over, state, unsettled }) => {
+    const w = world()
+    w.set({ kind: 'unavailable', sourceRef: 'fixture' })
+    const through = vi.fn(async () => null)
+    const check = createCurrentToolPermission({
+      ...w.ports,
+      letThrough: through,
+      declarations: tenant => w.ports.declarations(tenant).map(entry => ({ ...entry, ...over })),
+      declarationState: async () => state,
+      isUnsettled: async () => unsettled,
+    })
+    expect(await check.check(w.input)).toMatchObject({ kind: expected(of, state, unsettled) })
+    expect(through).not.toHaveBeenCalled()
+  })
+
+  it('wakes with the registration under way', async () => {
+    const w = world()
+    w.set({ kind: 'unavailable', sourceRef: 'fixture' })
+    const settled = Promise.resolve()
+    const check = createCurrentToolPermission({
+      ...w.ports,
+      declarations: tenant =>
+        w.ports.declarations(tenant).map(entry => ({ ...entry, tenantRef: 'tenant' })),
+      declarationState: async () => ({ kind: 'pending', settled }),
+    })
+    const decided = await check.check(w.input)
+    expect('wake' in decided && decided.wake).toBe(settled)
+  })
+
+  it('asks the person to clear what belongs to an earlier declaration, for it may be a prohibition', async () => {
+    const w = world()
+    w.set({ kind: 'unavailable', sourceRef: 'fixture' })
+    const check = createCurrentToolPermission({ ...w.ports, isUnsettled: async () => true })
+    expect(await check.check(w.input)).toEqual({
+      kind: 'undecidable',
+      diagnostic: expect.stringContaining('Ask the person to clear it in the settings of Shell.'),
+    })
   })
 })
 

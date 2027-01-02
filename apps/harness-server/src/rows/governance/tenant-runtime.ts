@@ -1,11 +1,13 @@
 import type { AssetsLocal } from '@omne-harness/assets-local'
 import type {
+  DeclarationRefusal,
   DeclarationStateRead,
   PermissionDeclaration,
 } from '../../entry/permission-declarations.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import { createPermissionBasisRead, type PermissionOrigins } from './permission-basis-read.ts'
 import { GOVERNANCE_PROJECTION_READ } from './storage-materials.ts'
+import type { HeldAsked } from './category-capabilities.ts'
 import { leftBehind, notingRefusals } from './refused-reads.ts'
 import { readProjection } from './projection-read.ts'
 import type { SessionPermissionLogin } from '../authorization/session-permission-write.ts'
@@ -345,6 +347,8 @@ export type TenantSettingsAccess = Readonly<{
   layersOf(target: SettingsTarget): Promise<SetLayers>
   writer: TenantSettingsWriter
   settle(target: SettingsTarget): Promise<void>
+  refusalOf?(asked: HeldAsked): DeclarationRefusal | undefined
+  reconciled?(): Promise<void>
   /** One signal after each committed change of a tenant setting. */
   changes: ChangeSignal<SettingsTarget>
   secretWritten(): Promise<void>

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { createIndependentToolScope } from '@omne-harness/tool'
@@ -75,6 +75,7 @@ type Over = Partial<{
   targetThrows: boolean
   stopped: boolean
   retryMs: number
+  retryCapMs: number
 }>
 
 function world(over: Over = {}) {
@@ -181,6 +182,7 @@ function world(over: Over = {}) {
     },
     checkArguments: async () => over.arguments ?? { kind: 'valid' },
     retryMs: over.retryMs ?? 5,
+    ...(over.retryCapMs === undefined ? {} : { retryCapMs: over.retryCapMs }),
   })
   const accepted =
     over.background === true
@@ -362,6 +364,34 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
     expect(failureOf(await answer)).toEqual(['interrupted', 'none'])
     expect(w.log).not.toContain('handOff')
     expect(w.log.some(one => one.startsWith('exclude'))).toBe(false)
+  })
+
+  it('an admission that goes on giving no answer is asked ever less often, and as soon as at first once it has answered', async () => {
+    vi.useFakeTimers()
+    try {
+      const asks = { kind: 'asks' } as const
+      const away = { kind: 'unanswerable', diagnostic: 'later' } as const
+      const ends = [...Array.from({ length: 8 }, () => away), asks, away, away]
+      const from = Date.now()
+      const at: number[] = []
+      const w = world({
+        retryMs: 250,
+        retryCapMs: 5000,
+        admit: async () => {
+          at.push(Date.now() - from)
+          return ends.shift() ?? { kind: 'allowed' }
+        },
+      })
+      const answer = w.call()
+      await vi.advanceTimersByTimeAsync(40_000)
+      const gaps = at.slice(1).map((each, index) => each - at[index]!)
+      expect(gaps).toEqual([250, 500, 1000, 2000, 4000, 5000, 5000, 5000, 0, 250, 500])
+      expect(w.log).toContain('handOff')
+      w.stop()
+      await answer
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('settling closes registration and excludes a position that was never released', async () => {

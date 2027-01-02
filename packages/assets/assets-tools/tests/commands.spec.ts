@@ -101,6 +101,15 @@ describe('publish', () => {
     )
   })
 
+  it('says so when it is held and its tools cannot be called, here and where it is shown', async () => {
+    const hindered = { ...PLACED, clients: null, hindered: 'no place is left' }
+    const s = bound(world({ placement: { of: async () => hindered } }))
+    const params = { id: 'n3', category: 'note', name: 'a', data: { text: 'hi' } }
+    const said = 'Its tools cannot be called now: no place is left.'
+    expect((await s.text('publish', params)).split('\n')[2]).toBe(`in effect from now. ${said}`)
+    expect(await s.text('show', { category: 'note', name: 'a' })).toContain(`\n${said}\n`)
+  })
+
   it('from a body: the body is what the category judges', async () => {
     const w = world({ placement: { of: async () => ({ ...PLACED, clients: null }) } })
     const params = { id: 'n1', category: 'note', name: 'a', data: { text: 'hi' } }

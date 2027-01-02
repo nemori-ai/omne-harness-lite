@@ -913,7 +913,7 @@ describe('what the scope has no items for', () => {
     expect(w.capabilities.refused()).toEqual([
       { category: 'probe', name: 'gamma', reason: 'item-budget' },
     ])
-    expect(await w.stateOf('gamma')).toEqual({ kind: 'refused', reason: 'item-budget' })
+    expect(await w.stateOf('gamma')).toMatchObject({ kind: 'refused', reason: 'item-budget' })
     const asked = w.calls.filter(call => call.startsWith('contribute:'))
     w.take()
     await w.changed()
@@ -923,6 +923,67 @@ describe('what the scope has no items for', () => {
     await w.changed()
     expect(w.declaredNames()).toEqual(['probe.beta', 'probe.delta', 'probe.gamma'])
     expect(w.capabilities.refused()).toEqual([])
+  })
+})
+
+describe('an adoption that keeps failing', () => {
+  const clocked = () => {
+    let at = 0
+    const w = world([], [TEMPLATE], { now: () => at })
+    w.hold([held('alpha')])
+    return {
+      ...w,
+      /** One more attempt, so much later, that ends so. */
+      async again(ms: number, ended: string) {
+        at += ms
+        w.answers.adopt.push(ended)
+        await w.changed()
+      },
+    }
+  }
+
+  it('for the same reason three times, each some seconds after the other, is told as refused, wakes who waits, and is in force at once when one succeeds', async () => {
+    const w = clocked()
+    w.answers.adopt.push('conflict')
+    await w.opened()
+    w.answers.adopt.push('conflict')
+    const waiting = await w.stateOf('alpha')
+    expect(waiting).toMatchObject({ kind: 'pending' })
+    await w.capabilities.settled()
+    await w.again(4999, 'conflict')
+    await w.again(1, 'conflict')
+    expect(w.capabilities.refusalOf({ category: 'probe', name: 'alpha' })).toBeUndefined()
+    let woken = false
+    void (waiting as { settled: Promise<void> }).settled.then(() => (woken = true))
+    await w.again(5000, 'conflict')
+    await vi.waitFor(() => expect(woken).toBe(true))
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'refused', reason: 'unadopted' })
+    expect(w.capabilities.refusalOf({ holdingRef: 'held-alpha' })).toEqual({ reason: 'unadopted' })
+    await w.changed()
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+    expect(w.capabilities.refusalOf({ holdingRef: 'held-alpha' })).toBeUndefined()
+    expect(w.declaredNames()).toEqual(['probe.alpha'])
+  })
+
+  it.each([
+    ['whose outcome is not known', ['unknown', 'unknown', 'unknown', 'unknown']],
+    ['for one reason and then another', ['conflict', 'conflict', 'limited', 'limited']],
+  ])('%s is still under way', async (_, ends) => {
+    const w = clocked()
+    await w.opened().catch(() => undefined)
+    w.hold([held('alpha'), held('beta')])
+    for (const ended of ends) await w.again(60_000, ended)
+    w.answers.adopt.push(ends.at(-1)!)
+    expect(await w.stateOf('beta')).toMatchObject({ kind: 'pending' })
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+  })
+
+  it('while the store is away is still unreadable, however often', async () => {
+    const w = clocked()
+    await w.opened()
+    w.hold('unreadable')
+    for (let times = 0; times < 5; times += 1) await w.again(60_000, 'unknown')
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'unreadable' })
   })
 })
 
@@ -1137,7 +1198,7 @@ describe('the state of one capability, read from its own holding', () => {
     w.hold(holds)
     await w.opened()
     w.asked()
-    expect(await w.stateOf('beta')).toEqual({ kind: 'refused', reason: 'lease-budget' })
+    expect(await w.stateOf('beta')).toMatchObject({ kind: 'refused', reason: 'lease-budget' })
     expect(w.asked()).toEqual([[{ kind: 'asset', holdingRef: 'held-beta', scopeRef: TENANT }], []])
   })
 })
@@ -1254,7 +1315,7 @@ describe('the state of the declaration of one capability', () => {
     w.hold([held('alpha'), held('beta')])
     await w.opened()
     expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
-    expect(await w.stateOf('beta')).toEqual({ kind: 'refused', reason: 'lease-budget' })
+    expect(await w.stateOf('beta')).toMatchObject({ kind: 'refused', reason: 'lease-budget' })
     expect(w.take().filter(call => call.startsWith('warn:'))).toEqual([
       `warn:the gated capability probe/beta is not registered: the ${String(MAX_SCOPE_LEASES)} leases of the scope are all taken`,
     ])
@@ -1291,7 +1352,7 @@ describe('the state of the declaration of one capability', () => {
     const w = world()
     w.hold([held('alpha')])
     w.answers.adopt.push('conflict')
-    expect(await w.opened()).toEqual({ kind: 'unavailable', phase: 'adopt' })
+    expect(await w.opened()).toMatchObject({ kind: 'unavailable', phase: 'adopt' })
     expect(await w.stateOf('alpha')).toMatchObject({ kind: 'pending' })
     await w.capabilities.settled()
     expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
@@ -1346,12 +1407,12 @@ describe('the state of the declaration of one capability', () => {
         seen.push((await w.stateOf('beta')).kind)
       expect(seen.at(-1)).toBe(end.kind)
       expect(new Set(seen.slice(0, -1))).toEqual(new Set(['pending']))
-      expect(await w.stateOf('beta')).toEqual(end)
+      expect(await w.stateOf('beta')).toMatchObject(end)
       await w.capabilities.settled()
       const adoptions = w.take().filter(call => call.startsWith('adopt:')).length
       for (let asked = 0; asked < 20; asked++) await w.stateOf('beta')
       await w.capabilities.settled()
-      expect(w.take().filter(call => !call.startsWith('warn:'))).toEqual([])
+      expect(w.take().filter(call => !call.startsWith('warn:'))).toMatchObject([])
       expect(adoptions).toBeLessThanOrEqual(3)
     },
   )

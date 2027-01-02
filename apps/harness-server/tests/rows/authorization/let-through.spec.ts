@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { letThroughItemOf, type LetThroughRequest } from '@omne-harness/agent-contract'
 import type { PermissionBasisRequest } from '@omne-harness/permissions'
+import type { SwitchStanding } from '../../../src/rows/agent-adoptions/definition-switches.ts'
 import type {
   ToolPermissionAction,
   ToolPermissionCheck,
@@ -27,7 +28,7 @@ const ITEM = letThroughItemOf(push)
 type Given = Readonly<{
   letThrough?: readonly LetThroughRequest[]
   revision?: string
-  switched?: 'open' | 'closed' | 'unavailable'
+  switched?: SwitchStanding
   from?: string | null
   above?: ToolPermissionDecision
 }>
@@ -90,8 +91,9 @@ describe('what a person opened on the agent that acts', () => {
     expect(asked).toEqual([])
   })
 
-  it('is nothing while closed, and unavailable while the switch cannot be read', async () => {
+  it('is nothing while closed or set under an earlier declaration, and unavailable while the switch cannot be read', async () => {
     expect(await world({ switched: 'closed' }).read()).toBe(null)
+    expect(await world({ switched: 'unsettled' }).read()).toBe(null)
     expect(await world({ switched: 'unavailable' }).read()).toBe('unavailable')
   })
 })

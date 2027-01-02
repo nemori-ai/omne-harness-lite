@@ -75,6 +75,8 @@ import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { tenantDomainRegistrationKey } from './tenant-domain-registration-service.ts'
 import { openOrganizationSettingsSources } from './organization-settings.ts'
 import { withUnasked } from '../agent-adoptions/unasked.ts'
+import { withRefusals } from './declaration-refusals.ts'
+import { unadoptedSchema } from './unadopted.ts'
 import { permissionOriginsOf } from './permission-origins.ts'
 import { CurrentPermissionService, currentToolPermissionKey } from './current-permission-service.ts'
 import {
@@ -103,6 +105,7 @@ const configSchema = z.strictObject({
   /** How long a call waits for the process that holds its tenant to open it. */
   holderWaitMs: z.number().int().min(0).max(60_000).default(10_000),
   categoryGates: categoryGateTemplatesSchema.default([]),
+  unadopted: unadoptedSchema.prefault({}),
 })
 
 /** A plugin declares settings under plugin:<its name> alone; a declaration held by no plugin is the host's. */
@@ -367,6 +370,7 @@ export const governanceRow = defineRow({
           permissionOrigins: () => permissionOriginsOf(ctx),
           ...governedOf(ctx, tenantRef),
           categoryGates: config.categoryGates,
+          unadopted: config.unadopted,
           organizationTargets: sources.targets,
           scope,
           domain,
@@ -434,7 +438,11 @@ export const governanceRow = defineRow({
       cards: () => ctx.get(agentDecisionCardsKey, false),
       readRevision: (tenantRef: string) => readSettingsRevision(ctx, revisionHandler, tenantRef),
     } satisfies TenantSettingsServiceOptions
-    const revisions = provideTenantSettings(ctx, { ...settingsFace, named: withUnasked(ctx) })
+    const unasked = withUnasked(ctx)
+    const refusals = withRefusals(host)
+    const named: TenantSettingsServiceOptions['named'] = async (tenant, items) =>
+      refusals(tenant, await unasked(tenant, items))
+    const revisions = provideTenantSettings(ctx, { ...settingsFace, named })
     ctx.effect(() => () => revisions.close(), 'governance.settings-revisions.close')
     followSettingsRevision(ctx, revisions)
     ctx.effect(

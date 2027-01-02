@@ -75,6 +75,19 @@ describe('the creation slot', () => {
       true,
     ],
     [
+      'succeeded, and not to be used yet',
+      {
+        outcome: 'succeeded',
+        body: { version: 'v', holding: 'h', changed: true, note: '调用权限没登记上。' },
+      },
+      {
+        kind: 'done',
+        name: 'notes',
+        notice: { kind: 'refused', text: 'notes 已经建好。调用权限没登记上。' },
+      },
+      true,
+    ],
+    [
       'invalid, with what is missing',
       { outcome: 'invalid', body: { reason: 'body-invalid', missing: ['url', 'name'] } },
       {
