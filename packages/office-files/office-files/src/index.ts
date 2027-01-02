@@ -8,6 +8,7 @@ import type { PackageLimits, Unreadable } from './zip.ts'
 
 export { checkOffice } from './check.ts'
 export type { Check, CheckInput, Checked, CheckName, Finding } from './check.ts'
+export { checkedText } from './check-text.ts'
 export { compareOffice } from './compare.ts'
 export type { Compared, CompareInput } from './compare.ts'
 export type { Comparison, Difference, Notice } from './difference.ts'

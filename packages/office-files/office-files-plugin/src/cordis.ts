@@ -18,6 +18,8 @@ import {
   type OfficialItem,
   type OfficialPlugin,
 } from '@omne-harness/plugin-official/cordis'
+import { skillBodyContract } from '@omne-harness/skill-contract'
+import { skillSkillsPoint } from '@omne-harness/skill-cordis-contract/cordis'
 import type { TimeSource } from '@omne-harness/time-source'
 import { TOOL_FILE_COMPARERS_POINT } from '@omne-harness/tool-contract/provider'
 import { toolFileComparersKey } from '@omne-harness/tool-cordis-contract/cordis'
@@ -89,5 +91,16 @@ export const officeFiles = (host: OfficeHost): OfficialPlugin =>
     root: new URL('../', import.meta.url),
     Config: officeFilesConfigSchema as never,
     declares: officeDeclares,
-    members: [engine(host), ...converters, ...comparers(host), office(host)],
+    members: [
+      engine(host),
+      ...converters,
+      ...comparers(host),
+      office(host),
+      {
+        point: skillSkillsPoint.name,
+        key: 'office-files',
+        directory: 'skills/office-files',
+        contract: skillBodyContract(),
+      },
+    ],
   })
