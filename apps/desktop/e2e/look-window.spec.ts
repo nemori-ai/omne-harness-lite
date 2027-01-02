@@ -6,6 +6,7 @@ import { sessionProtocol } from '@omne-harness/session-protocol'
 import { fileURLToPath } from 'node:url'
 import { PASSWORD, signUp } from './desk.ts'
 import { expect, test } from './desktop.ts'
+import { seen, seenSettled } from './person-window.ts'
 import { assetsOf, publish } from './tenant-publish.ts'
 
 // The handbook's example with a page of its own, as a tenant publishes it.
@@ -86,24 +87,6 @@ const look = (page: Page, asked: unknown): Promise<Looked> =>
     return { width: response.headers.get('x-omne-width'), height: response.headers.get('x-omne-height'), png: btoa(text) }
   })()`)
 
-/** What the person has in front of them, and everything the page keeps on this device. */
-const seen = (page: Page): Promise<unknown> =>
-  page.evaluate(`(() => {
-    const shown = document.querySelector('section.shell-page:not([hidden])')
-    const active = document.activeElement
-    const box = document.querySelector('[role=combobox][aria-label="输入消息"]')
-    const kept = Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)])
-    return {
-      page: shown?.getAttribute('data-page') ?? null,
-      scroll: shown?.scrollTop ?? null,
-      focus: active === null ? null : active.tagName + ':' + (active.getAttribute('aria-label') ?? ''),
-      text: box?.innerText ?? null,
-      selection: [document.getSelection().anchorOffset, document.getSelection().focusOffset],
-      theme: document.documentElement.dataset.theme ?? null,
-      kept,
-    }
-  })()`)
-
 const windows = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows().map(window => ({
@@ -142,7 +125,7 @@ test('看界面的窗口：人停在对话页留着半句话，截设置页的�
   const windowsBefore = await windows(app)
   expect(before).toMatchObject({
     text: '这句话还没写完',
-    focus: expect.stringMatching(/^TEXTAREA:/u),
+    focus: '输入消息',
   })
 
   let watching = true
@@ -260,11 +243,7 @@ test('这一页会怎样画整个外壳：一份 Plugin 的浮层在图与结构
   const { tenant, assets } = await assetsOf(server, name)
   await publish(assets, tenant, 'plugin', 'float-chip', FLOAT_CHIP)
   await expect(page.locator('[data-omne-part="float-chip.card"]')).toBeVisible({ timeout: 30_000 })
-  // The person's page has settled what it loads: its record says it is no longer coming up.
-  await expect
-    .poll(async () => JSON.stringify(await seen(page)), { timeout: 30_000 })
-    .toContain('\\"up\\":false')
-  const before = await seen(page)
+  const before = await seenSettled(page)
   const looked = await look(page, {
     ...SETTINGS_DARK,
     width: 1280,

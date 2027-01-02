@@ -2,6 +2,7 @@ import { interfaceProtocol } from '@omne-harness/interface-protocol'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { signUp } from './desk.ts'
 import { expect, test } from './desktop.ts'
+import { seen, seenSettled } from './person-window.ts'
 import { assetsOf, publish } from './tenant-publish.ts'
 
 test('界面试用与客户端故障读回（C207, C209, IV-8, IV-9, IV-10）：在租户自己的 Plugin 页里输入、按键与点击，服务端与人随后看到的页面都真多了两本书；点宿主或仅改过样式的部位整批拒 not-yours 且零步执行；未画部位拒 not-drawn；主窗口不动；渲染抛出回退与事件抛出均经 OmneExtensions show 读回', async ({
@@ -18,23 +19,7 @@ test('界面试用与客户端故障读回（C207, C209, IV-8, IV-9, IV-10）：
   await page.getByRole('button', { name: '新建会话' }).click()
   const box = page.getByRole('combobox', { name: '输入消息' })
   await box.fill('主窗口正在写的一句话')
-  const seenWindow = () =>
-    page.evaluate(`(() => {
-      const shown = document.querySelector('section.shell-page:not([hidden])')
-      const active = document.activeElement
-      const input = document.querySelector('[role=combobox][aria-label="输入消息"]')
-      const kept = Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)])
-      return {
-        page: shown?.getAttribute('data-page') ?? null,
-        focus: active === null ? null : active.tagName + ':' + (active.getAttribute('aria-label') ?? ''),
-        text: input?.innerText ?? null,
-        kept,
-      }
-    })()`)
-  await expect
-    .poll(async () => JSON.stringify(await seenWindow()), { timeout: 30_000 })
-    .toContain('\\"up\\":false')
-  const before = await seenWindow()
+  const before = await seenSettled(page)
 
   const actViaClient = (asked: unknown): Promise<Record<string, unknown>> =>
     page.evaluate(`(async () => {
@@ -123,7 +108,7 @@ test('界面试用与客户端故障读回（C207, C209, IV-8, IV-9, IV-10）：
   expect(String(boom['threw'] ?? '')).toContain('shelf handler exploded')
 
   // 5. The person's main window did not change page, focus, typed text or localStorage (IV-10).
-  expect(await seenWindow()).toEqual(before)
+  expect(await seen(page)).toEqual(before)
 
   // 6. When the person now opens the reading-shelf page in their window, the two books added by tryout are really there, and the refused third book is not.
   await navEntry.click()
