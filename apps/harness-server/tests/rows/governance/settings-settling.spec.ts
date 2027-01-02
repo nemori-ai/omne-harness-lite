@@ -84,6 +84,7 @@ function world(over: Readonly<{ unsettled?: readonly UnsettledSettings[] }> = {}
     decided: [] as unknown[],
     versionReads: 0,
     onRead: async (): Promise<unknown> => undefined,
+    onRebase: async (): Promise<unknown> => undefined,
   }
   const refs = (targets: readonly SettingsTarget[]) =>
     targets.flatMap(target => (target.kind === 'asset' ? [target.holdingRef] : []))
@@ -141,6 +142,7 @@ function world(over: Readonly<{ unsettled?: readonly UnsettledSettings[] }> = {}
         )
       },
       async rebase(target, decide) {
+        await w.onRebase()
         if (w.rebased !== undefined) return w.rebased
         const each = w.unsettled.find(found => found.target === target)!
         w.decided.push(decide(each.stored, w.next))
@@ -280,6 +282,104 @@ describe('more than one read holds', () => {
     w.held = 'unknown'
     expect(await w.settling.pass()).toBe(false)
     expect(w.moved).toEqual([])
+  })
+})
+
+describe('what a read came upon', () => {
+  const seen = ({ target, declared, stored }: UnsettledSettings) => ({
+    target,
+    declared,
+    revision: stored.state.revision,
+  })
+
+  it('is moved before the read is answered, by one attempt however many came upon it, and the rest of the tenant is not read for it', async () => {
+    const w = world({ unsettled: many(3) })
+    const [one, two] = w.unsettled.map(seen)
+    const all = [[one!], [one!, two!], [two!], [one!]].map(each => w.settling.settleFor(each))
+    expect(await Promise.all(all)).toEqual([true, true, true, true])
+    expect(w.moved).toEqual([one!.target, two!.target])
+    expect(w.reads).toEqual([1, 1])
+    expect(w.overlapped()).toBe(false)
+  })
+
+  it('more than one read takes is settled by batches', async () => {
+    const w = world({ unsettled: many(130) })
+    w.capacity = 100
+    expect(await w.settling.settleFor(w.unsettled.map(seen))).toBe(true)
+    expect(w.moved).toHaveLength(130)
+  })
+
+  it('nothing come upon is nothing read', async () => {
+    const w = world()
+    expect(await w.settling.settleFor([])).toBe(false)
+    expect(w.reads).toEqual([])
+  })
+
+  it.each([
+    ['no version declares what it was set under', { versions: 'of others' }],
+    ['it does not commit', { rebased: { kind: 'unavailable', phase: 'commit' } }],
+    ['the store answers nothing', { onRead: async () => 'unknown' }],
+    ['the store throws', { onRead: async () => Promise.reject(new Error('fixture')) }],
+  ])(
+    'one that stays, as %s, is tried by the first read and by none after it, until something of it changes',
+    async (_case, state) => {
+      const w = Object.assign(world(), state)
+      expect(await w.settling.settleFor([seen(SHELL)])).toBe(true)
+      const after = [w.reads.length, w.versionReads, w.warnings.length]
+      for (let time = 0; time < 3; time += 1)
+        expect(await w.settling.settleFor([seen(SHELL)])).toBe(false)
+      expect([w.reads.length, w.versionReads, w.warnings.length]).toEqual(after)
+      expect(await w.settling.settleFor([{ ...seen(SHELL), revision: 3 }])).toBe(true)
+      const declared = settingsDefinitionRef(definitionOf('3', ['run']))
+      expect(await w.settling.settleFor([{ ...seen(SHELL), declared }])).toBe(true)
+    },
+  )
+
+  it('one a pass left is not tried by a read, and a later pass keeps it so', async () => {
+    const w = world()
+    w.versions = 'of others'
+    for (let time = 0; time < 2; time += 1) {
+      expect(await w.settling.pass()).toBe(true)
+      expect(await w.settling.settleFor([seen(SHELL)])).toBe(false)
+    }
+    expect(w.reads).toEqual([0, 0])
+    expect(w.versionReads).toBe(1)
+  })
+
+  it('one that could not be moved is still tried again by the passes', async () => {
+    const w = world()
+    w.rebased = { kind: 'unavailable', phase: 'commit' }
+    await w.settling.pass()
+    expect(await w.settling.settleFor([seen(SHELL)])).toBe(false)
+    w.rebased = undefined
+    await vi.advanceTimersToNextTimerAsync()
+    expect(await w.settling.pass()).toBe(true)
+    expect(w.moved).toEqual([SHELL.target])
+  })
+
+  it('one known to stay is not tried by a read while a pass is busy with another', async () => {
+    const w = world({ unsettled: many(2) })
+    w.rebased = { kind: 'unavailable', phase: 'commit' }
+    await w.settling.pass()
+    const [, second] = w.unsettled.map(seen)
+    let release = (): void => undefined
+    w.onRebase = () => new Promise(resolve => (release = () => resolve(undefined)))
+    const running = w.settling.pass()
+    await vi.waitFor(() => expect(w.reads).toHaveLength(2))
+    await new Promise(resolve => setImmediate(resolve))
+    const read = w.settling.settleFor([second!])
+    w.onRebase = async () => undefined
+    release()
+    expect(await read).toBe(false)
+    await running
+    expect(w.reads).toEqual([0, 0])
+  })
+
+  it('a closed one tries nothing', async () => {
+    const w = world()
+    await w.settling.close()
+    expect(await w.settling.settleFor([seen(SHELL)])).toBe(false)
+    expect(w.reads).toEqual([])
   })
 })
 

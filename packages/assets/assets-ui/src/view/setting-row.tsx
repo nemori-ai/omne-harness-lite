@@ -159,6 +159,7 @@ function ShownRow({ row, driver }: Props): JSX.Element {
           <p className="assets-setting-purpose">{told.lead}</p>
           <Trial view={view} />
           {failed ? null : <PickedText row={row} />}
+          {failed ? null : <Unasked view={row.view} />}
         </div>
         {failed ? null : (
           <div
@@ -262,6 +263,15 @@ function Targets({ row, driver }: Props): JSX.Element | null {
       ))}
     </FactList>
   )
+}
+
+function Unasked({ view }: { readonly view: SettingView }): JSX.Element | null {
+  if (view.kind !== 'permission' || view.unasked === undefined || view.unasked.length === 0)
+    return null
+  const said = view.unasked.map(({ by, target }) =>
+    target === undefined ? by : `${by}（${target}）`,
+  )
+  return <p className="assets-setting-choice-text">这些 agent 做这件事不问你：{said.join('、')}</p>
 }
 
 /** Where the value comes from; while the item is read again apart from a write of its own, that wait. */

@@ -21,6 +21,7 @@ def emit(partition, basis):
         'picks': basis.picks, 'prohibitions': basis.prohibitions,
         'missing': basis.missing, 'distances': basis.distances,
         'strictOrder': basis.strict_order, 'valid': basis.valid,
+        'letThrough': basis.let_through,
     }, expected[0]], separators=(',', ':')))
 
 
@@ -38,6 +39,10 @@ if '--witnesses' in sys.argv:
         'invent-uniform-distance': oracle.Basis(external=frozenset({'deny', 'auto'}), picks=(None, None, None, 'ask'), distances=oracle.NONUNIFORM, strict_order=tuple(reversed(oracle.VALUES))),
         'weaker-distance-tie': oracle.Basis(external=frozenset({'deny', 'auto'}), picks=(None, None, None, 'ask')),
         'missing-source-allows': oracle.Basis(missing=('external-attestation',)),
+        'let-through-past-a-bound': oracle.Basis(external=frozenset({'deny', 'ask'}), picks=('ask', None, None, None), let_through=True),
+        'let-through-past-the-session': oracle.Basis(picks=('ask', None, None, 'ask'), let_through=True),
+        'let-through-past-a-prohibition': oracle.Basis(picks=('ask', None, None, None), prohibitions=(False, True, False), let_through=True),
+        'let-through-unread': oracle.Basis(picks=('ask', None, None, None), missing=('tenant',), let_through=True),
     }
     for name, basis in witnesses.items():
         emit(name, basis)
@@ -62,4 +67,15 @@ for order, picks, external in itertools.product(
         (oracle.VALUES, tuple(reversed(oracle.VALUES))),
         itertools.product(oracle.PICKS, repeat=4), oracle.SUBSETS):
     emit('declared-strictness', oracle.Basis(external=external, picks=picks, strict_order=order))
+for external, lock, picks, (distance, order) in itertools.product(
+        oracle.SUBSETS, oracle.SUBSETS, itertools.product(oracle.PICKS, repeat=4),
+        ((oracle.NONUNIFORM, oracle.VALUES), (oracle.UNIFORM, tuple(reversed(oracle.VALUES))),
+         (None, oracle.VALUES))):
+    emit('let-through', oracle.Basis(external, (lock,), picks, distances=distance,
+                                     strict_order=order, let_through=True))
+for external, picks, prohibitions in itertools.product(
+        oracle.SUBSETS, itertools.product(oracle.PICKS, repeat=4),
+        itertools.product((False, True), repeat=3)):
+    emit('let-through-and-prohibitions', oracle.Basis(
+        external, (), picks, prohibitions, let_through=True))
 emit('invalid-input', oracle.Basis(valid=False))

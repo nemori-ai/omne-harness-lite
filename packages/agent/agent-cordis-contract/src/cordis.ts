@@ -207,6 +207,8 @@ export abstract class AgentAdoptionsService<P> extends Service implements AgentA
     super(ctx, AgentAdoptionsService.provide)
   }
   abstract readonly resolve: AgentAdoptions<P>['resolve']
+  /** None, unless the provider knows what its definitions name. */
+  readonly named: NonNullable<AgentAdoptions<P>['named']> = async () => succeed([])
 }
 export const agentAdoptionsKey = AgentAdoptionsService.provide
 

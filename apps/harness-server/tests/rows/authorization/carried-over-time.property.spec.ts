@@ -219,6 +219,7 @@ function judging(now: () => State | Promise<State>, carried: Carried, flaw?: Fla
     declarationState: async () => ({ kind: 'not-held' }),
     inquiry: async input => inquiryOf(await now(), nameOf(input)),
     hasReviewer: () => false,
+    letThrough: async () => null,
     source: () => ({
       async readCurrent(input) {
         const state = await now()

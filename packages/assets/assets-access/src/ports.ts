@@ -108,7 +108,8 @@ export type SettingView = Readonly<{
 }> &
   (
     | OrdinaryFacts
-    | PermissionFacts
+    | (PermissionFacts &
+        Readonly<{ unasked?: readonly Readonly<{ by: string; target?: string }>[] }>)
     | Readonly<{ kind: 'secret'; own: SecretState; official: SecretState; editable: Editable }>
     | Readonly<{
         /** What was set of it does not stand under the declaration of now: nothing of it is in force. */

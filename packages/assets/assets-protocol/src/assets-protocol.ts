@@ -280,7 +280,7 @@ const head = {
 const unsettled = {
   rule: object({ reason: { rule: anyText }, now: { rule: anyText } }),
   optional: true,
-  since: 21,
+  since: 22,
 } as const
 
 const settingView = {
@@ -361,6 +361,11 @@ const settingView = {
       unsettled,
       bound: { rule: nullable({ kind: 'array', item: text }) },
       editable: { rule: editable },
+      unasked: {
+        rule: array(object({ by: { rule: text }, target: { rule: text, optional: true } })),
+        optional: true,
+        since: 21,
+      },
     }),
     object({
       ...head,

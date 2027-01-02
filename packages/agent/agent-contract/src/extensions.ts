@@ -37,6 +37,7 @@ export type LoopExtensionDeclaration<Where extends ExtensionPosition = AgentPoin
   implementation: ExtensionImplementationDeclaration
   onError?: ErrorPolicy
   unavailability?: UnavailabilityPolicy
+  onlyWhereNamed?: true
 }>
 export const ACTION_ADMISSION_DECLARATION: LoopExtensionDeclaration = Object.freeze({
   name: 'action_admission',

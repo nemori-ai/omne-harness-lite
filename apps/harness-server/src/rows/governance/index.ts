@@ -74,6 +74,7 @@ import type { SettingsRevisions } from './settings-revisions.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { tenantDomainRegistrationKey } from './tenant-domain-registration-service.ts'
 import { openOrganizationSettingsSources } from './organization-settings.ts'
+import { withUnasked } from '../agent-adoptions/unasked.ts'
 import { permissionOriginsOf } from './permission-origins.ts'
 import { CurrentPermissionService, currentToolPermissionKey } from './current-permission-service.ts'
 import {
@@ -433,7 +434,7 @@ export const governanceRow = defineRow({
       cards: () => ctx.get(agentDecisionCardsKey, false),
       readRevision: (tenantRef: string) => readSettingsRevision(ctx, revisionHandler, tenantRef),
     } satisfies TenantSettingsServiceOptions
-    const revisions = provideTenantSettings(ctx, settingsFace)
+    const revisions = provideTenantSettings(ctx, { ...settingsFace, named: withUnasked(ctx) })
     ctx.effect(() => () => revisions.close(), 'governance.settings-revisions.close')
     followSettingsRevision(ctx, revisions)
     ctx.effect(

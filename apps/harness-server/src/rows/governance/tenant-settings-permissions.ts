@@ -267,7 +267,7 @@ export function createTenantSettingsPermissions(
   function layerOf(
     evaluation: PermissionEvaluation,
     value: string,
-    selection: 'pick' | 'nearest',
+    selection: 'pick' | 'nearest' | 'let-through',
   ): 'default' | 'organization' | 'tenant' {
     const rules = {
       default: found(evaluation)?.defaultRule,

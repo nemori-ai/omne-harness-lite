@@ -210,3 +210,62 @@ describe('the portrait of an agent definition', () => {
     ).toMatchObject({ kind: 'drawn' })
   })
 })
+
+describe('what a definition lays down', () => {
+  const check = (name: string, more: object = {}) => ({
+    capability: { category: 'loop-extension', name },
+    state: held,
+    ...more,
+  })
+  const rowsOf = (rules: NonNullable<AgentPortraitFacts['rules']>) => {
+    const { rows } = blockOf(drawAgentPortrait({ ...facts, rules }), 'rules', 'rows')
+    return rows.map(({ cells }) =>
+      cells.map(cell =>
+        cell
+          .map(each => (each.kind === 'asset' ? each.name : 'text' in each ? each.text : ''))
+          .join(' '),
+      ),
+    )
+  }
+
+  it('is not there where it lays down nothing', () => {
+    expect(drawAgentPortrait(facts).sections.some(({ id }) => id === 'rules')).toBe(false)
+    const nothing = { bounds: [], checks: [], asks: [] }
+    const drawn = drawAgentPortrait({ ...facts, rules: nothing })
+    expect(drawn.sections.some(({ id }) => id === 'rules')).toBe(false)
+  })
+
+  it('says of each bound, each check and each request how it stands now', () => {
+    expect(
+      rowsOf({
+        bounds: [
+          { gate: 'Shell：执行', allowed: ['不允许', '询问'] },
+          { gate: 'Web：联网', allowed: [] },
+        ],
+        checks: [
+          { reference: check('gate'), away: null },
+          { reference: check('gone'), away: '你没有这件检查' },
+          { reference: check('spare', { optional: true }), away: '它被禁用了' },
+          { reference: check('unread'), away: undefined },
+        ],
+        asks: [
+          { gate: 'Files：读', standing: 'open' },
+          { gate: 'Shell：执行', target: 'git push', standing: 'closed' },
+          { gate: 'Files：写', standing: { idle: '现在没有这道关口' } },
+          { gate: 'Files：找', standing: undefined },
+        ],
+      }),
+    ).toEqual([
+      ['最多做到', 'Shell：执行', '不允许、询问'],
+      ['最多做到', 'Web：联网', '不允许'],
+      ['检查', 'gate', '动手前过它'],
+      ['检查', 'gone', '用不上：你没有这件检查。它不开工'],
+      ['检查', 'spare', '用不上：它被禁用了。它可缺，不挡开工'],
+      ['检查', 'unread', '现在读不出'],
+      ['想不用问', 'Files：读', '你打开了，不问'],
+      ['想不用问', 'Shell：执行 git push', '关着，照旧问'],
+      ['想不用问', 'Files：写', '不起作用：现在没有这道关口'],
+      ['想不用问', 'Files：找', '现在读不出'],
+    ])
+  })
+})

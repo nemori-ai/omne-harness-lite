@@ -29,7 +29,8 @@ import {
   readBoundSessionPermission,
   type SessionPermissionCaptureReader,
 } from './permission-session-current.ts'
-import { readAgentPermissionConstraint } from './agent-permission-bound.ts'
+import { readAgentPermissionConstraint, superiorConstraints } from './agent-permission-bound.ts'
+import type { Superior } from '../agent-adoptions/lineage.ts'
 
 /** The Agent definition an execution runs by, as the journal of the Agent holds it; without one, that the session has now. */
 export type RunningDefinitions = Readonly<{
@@ -46,6 +47,8 @@ type AgentPermissionQualificationInput = Readonly<{
   running: RunningDefinitions
   adoptions: Pick<AgentAdoptions<ActingForTenantPrincipal>, 'resolve'>
   readSession: SessionPermissionCaptureReader
+  /** The sessions above the one that acts; undefined when they cannot be read. */
+  superiors(access: Access<ActingForTenantPrincipal>): Promise<readonly Superior[] | undefined>
 }>
 
 type AgentActionOrigin = Extract<ToolPermissionContext['origin'], { kind: 'agent-action' }>
@@ -128,16 +131,14 @@ async function qualifiedBy(
     consumer,
   )
   if (bound === undefined) return unavailable()
-  const constraint = await readAgentPermissionConstraint({
+  const access = { principal: action.principal, tenant: action.tenant }
+  const gate = { scope: permission.scope, definition: released.interpretation.definition }
+  const { constraint, acting } = await readAgentPermissionConstraint({
     adoptions: input.adoptions,
-    resolution: {
-      principal: action.principal,
-      tenant: action.tenant,
-      adoption: agentDefinition,
-    },
-    scope: permission.scope,
-    definition: released.interpretation.definition,
+    resolution: { ...access, adoption: agentDefinition },
+    ...gate,
   })
+  const above = superiorConstraints(await input.superiors(access), gate)
   return {
     kind: 'qualified',
     origin: {
@@ -147,7 +148,8 @@ async function qualifiedBy(
       session: bound.current,
       consumer: bound.consumer,
       authorizations: bound.authorizations,
-      constraints: [constraint],
+      constraints: [constraint, ...above],
+      ...(acting === undefined ? {} : { acting }),
     },
   }
 }
