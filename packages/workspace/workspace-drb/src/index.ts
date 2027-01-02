@@ -5,6 +5,7 @@ export {
   WORKSPACE_KIND,
   workspaceMemberTarget,
   type FileReach,
+  type PlaceInInstance,
   type SourcesKept,
   type WorkspaceMemberPorts,
   type WorkspaceMemberTarget,

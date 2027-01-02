@@ -74,6 +74,7 @@ function world(answers: Answers = {}, source: Source = {}) {
     context: async () => context,
     now: () => NOW as never,
     newSessionDefaults: async () => FOR_NEW,
+    workspaceAt: async () => null,
     ...source,
   })
   const base = scope()
@@ -209,13 +210,29 @@ describe('the Jobs tool', () => {
     async (_, newSessionDefaults) => {
       const w = world(started, { newSessionDefaults })
       expect(await w.run(parse('start', { work: agent({ mode: 'new' }) }))).toBe(
-        'it broke inside: this session cannot be read now, so what the new session leaves out cannot be filled in. This is a fault of the tool, not of your call. Nothing was done.',
+        'it broke inside: this session, or the workspace the work names by its directory, cannot be read now, so the new session cannot be filled in. This is a fault of the tool, not of your call. Nothing was done.',
       )
       expect(w.asked).toEqual([])
       const whole = agent({ mode: 'new', ...FOR_NEW })
       expect(await w.run(parse('start', { work: whole }))).toMatch(/^done Jobs start\n/)
     },
   )
+
+  it('starts a Job in the workspace at the directory that is written, and nothing when there is none or it cannot be told', async () => {
+    const work = agent({ mode: 'new', workspace: '/work/library' })
+    const at = { workspaceRef: 'w-9', instanceRef: 'i-9', basisRef: 'b-9' }
+    const asked: string[] = []
+    const w = world(started, { workspaceAt: async directory => (asked.push(directory), at) })
+    expect(await w.run(parse('start', { work }))).toMatch(/^done Jobs start\n/)
+    expect(asked).toEqual(['/work/library'])
+    expect(JSON.stringify(w.asked)).toContain('"workspaceRef":"w-9"')
+    expect(JSON.stringify(w.asked)).not.toContain('/work/library')
+    const none = world(started)
+    expect(await none.run(parse('start', { work }))).toContain('no workspace of yours has this')
+    const unread = world(started, { workspaceAt: () => Promise.reject(new Error('down')) })
+    expect(await unread.run(parse('start', { work }))).toContain('Nothing was done.')
+    expect([...none.asked, ...unread.asked]).toEqual([])
+  })
 
   it('refuses work that does not form a Job once completed, before any service is asked', async () => {
     const w = world(started)

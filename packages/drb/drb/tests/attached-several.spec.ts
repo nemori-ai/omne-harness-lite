@@ -247,3 +247,77 @@ describe('several attached at once without a DRB of a name', () => {
     expect(await other.shown()).toBe('/a')
   })
 })
+
+describe('a member written or called by what it is known as', () => {
+  const CODE = 'member-not-found'
+  const known = (path: string) => dir(`~${path}`)
+
+  it('is kept by its reference, whichever way it came in, and is the same one written either way', async () => {
+    const w = several()
+    w.ports.resources.set(HERE, A)
+    valueOf(await w.adjust({ add: [{ ref: known('/b'), role: role('b') }] }))
+    expect((await w.held())?.definition.members.map(({ ref }) => ref)).toEqual([A, B])
+    const again = await w.adjust({ add: [{ ref: known('/b'), role: role('b2') }] })
+    expect(valueOf(again)).toMatchObject({ changed: false })
+    const made = await w.make('project', [['c', known('/c')]])
+    expect(await w.make('project', [['c', known('/c')]])).toBe(made)
+    const kept = await w.store.get(TENANT, made)
+    expect(kept.kind === 'read' && kept.value?.definition.members[0]?.ref).toEqual(C)
+    const derived = await w.services.manage.derive(ASKER, AGENT, {
+      from: made,
+      title: 'copy',
+      purpose: '',
+      scope: '',
+      request: 'copy',
+      reference: false,
+      keep: [{ member: 'm1' as MemberId, ref: known('/d') }],
+      add: [{ ref: known('/a'), role: role('a') }],
+    })
+    expect(valueOf(derived).drb.definition.members.map(({ ref }) => ref)).toEqual([D, A])
+  })
+
+  it('that names nothing changes nothing, and says what its kind says to give', async () => {
+    const w = several(['/gone'])
+    w.ports.resources.set(HERE, A)
+    const answer = await w.adjust({ add: [{ ref: known('/gone'), role: role('g') }] })
+    expect(answer).toMatchObject({ refusal: { code: CODE, next: 'give one that is there' } })
+    expect(await w.shown()).toBe('/a')
+  })
+
+  it('is one attached already, called by the directory it gives', async () => {
+    const w = several()
+    w.ports.selected.set(HERE, await w.only(HERE, ['a', A], ['b', B], ['c', C]))
+    const change = {
+      remove: ['/c/'],
+      readonly: [{ id: '/b', readonly: true }],
+      move: [{ id: '/b', to: 0 }],
+      roles: [{ id: '/a', role: role('shop') }],
+    }
+    valueOf(await w.adjust(change))
+    expect(await w.shown()).toBe('/b (read) /a')
+    expect((await w.read()).places.map(each => each.role.name)).toEqual(['b', 'shop'])
+    expect(codeOf(await w.adjust({ remove: ['/c'] }))).toBe('unknown-member')
+  })
+
+  it('in a DRB inside is changed there, called by its directory as by its role', async () => {
+    const w = several()
+    const named = await w.make('project', [['b', B]])
+    w.ports.selected.set(HERE, await w.only(HERE, ['a', A], ['p', inner(named)]))
+    const byRole = await w.adjust({ remove: ['b'] })
+    expect(await w.adjust({ remove: ['/b'] })).toEqual(byRole)
+    expect(byRole.kind).toBe('refused')
+  })
+
+  it('of a DRB that is not attached is called by its directory too, and a role comes before one', async () => {
+    const w = several()
+    const drb = await w.make('project', [
+      ['a', A],
+      ['/a', B],
+      ['c', C],
+    ])
+    const adjust = (revision: number, change: NamedChange) =>
+      w.services.manage.adjust(ASKER, AGENT, drb, revision, change)
+    const first = valueOf(await adjust(1, { remove: ['/a', '/c'] }))
+    expect(first.drb.definition.members.map(({ ref }) => ref)).toEqual([A])
+  })
+})

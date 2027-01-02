@@ -124,7 +124,7 @@ const PARSERS = {
       to: instant,
       kinds: z.array(z.enum(SEARCHABLE_KINDS)).min(1).max(6).default([]),
       parts: z.array(z.enum(SEARCH_PARTS)).min(1).max(3).default([]),
-      workspace: z.string().min(1).max(256).optional(),
+      workspace: z.string().min(1).max(4096).optional(),
       cursor,
       limit: z.int().min(1).max(50).default(PAGE),
     })
@@ -298,7 +298,8 @@ export const sessionsCommands: readonly Command[] = [
       kinds: 'Which messages; user, assistant, tool and reminder messages when omitted.',
       parts:
         'words said, thinking, or the call of a tool with its arguments; all of them when omitted.',
-      workspace: 'Only sessions that have this workspace attached now: its id.',
+      workspace:
+        'Only sessions that have this workspace attached now: its directory as an absolute path, or its id.',
       cursor: `${CURSOR} With exact and regex.`,
       limit: LIMIT,
     },

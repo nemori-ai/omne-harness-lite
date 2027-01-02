@@ -165,8 +165,8 @@ async function execute(args: SchedulesArguments, execution: ToolExecutionContext
   const { bound, faces } = reached
   if (!isWrite(args))
     return read(faces, args as ReadArguments, bound.now()).catch(() => silent('Schedules'))
-  const carries = 'definition' in args.params
-  const defaults = carries ? await faces.defaults() : NO_DEFAULTS
+  const defaults =
+    'definition' in args.params ? await faces.defaults(args.params.definition) : NO_DEFAULTS
   const meta = { operationKey: bound.operationKey('initial') }
   const request = writeRequestOf(args, meta, defaults)
   if ('unread' in request) return fail(unreadFailure(request.unread))

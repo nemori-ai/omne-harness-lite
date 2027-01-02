@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   completeAgentWork,
+  directoryWrittenIn,
   completeDefinition,
   DEFAULT_AGENT_RESULT_POLICY,
   SchedulePurposeAsWrittenSchema,
@@ -207,6 +208,34 @@ describe('completing agent work before it is read by the schema', () => {
     })
     const whole = { mode: 'new', agentDefinitionRef: 'coding', modes: MODES, workspace: null }
     expect(completed(agent(whole), NOWHERE)).toEqual(agent(whole, REST))
+  })
+
+  it('puts the workspace at the directory that is written in its place, and never leaves the directory or takes another for it', () => {
+    const directory = '/work/library'
+    const work = agent({ mode: 'new', workspace: directory })
+    const at = { workspaceRef: 'w-9', instanceRef: 'i-9', basisRef: 'b-9' }
+    const told = (workspace: typeof at | 'unread' | null, here = directory) =>
+      completeAgentWork(work, { ...HERE, at: { directory: here, workspace } })
+    const session = { mode: 'new', agentDefinitionRef: 'coding', modes: MODES, workspace: at }
+    expect(told(at)).toEqual({ kind: 'completed', work: agent(session, REST) })
+    expect(told(null)).toMatchObject({
+      kind: 'refused',
+      reason: expect.stringMatching(/^session\.workspace: /u),
+    })
+    const unread = { kind: 'basis-unavailable' }
+    expect([told('unread'), told(at, '/other'), completeAgentWork(work, HERE)]).toEqual([
+      unread,
+      unread,
+      unread,
+    ])
+    expect(directoryWrittenIn(work)).toBe(directory)
+    expect(directoryWrittenIn({ purpose: { kind: 'execution', work } })).toBe(directory)
+    for (const other of [agent(session), agent({ mode: 'new' }), { purpose: {} }, null, 'x'])
+      expect(directoryWrittenIn(other)).toBeNull()
+    expect(ScheduleWorkAsWrittenSchema.safeParse(work).success).toBe(true)
+    expect(
+      ScheduleWorkSchema.safeParse(agent({ ...session, workspace: directory }, REST)).success,
+    ).toBe(false)
   })
 
   it('keeps the materials, the return target and the result policy that are written', () => {

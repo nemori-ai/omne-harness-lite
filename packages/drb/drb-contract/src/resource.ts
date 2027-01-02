@@ -8,6 +8,11 @@ export type Resolved =
   | Readonly<{ state: 'not-found' }>
   | Readonly<{ state: 'basis-unavailable'; reason: string }>
 
+export type Named =
+  | Readonly<{ state: 'named'; ref: ResourceRef }>
+  | Readonly<{ state: 'not-found'; next?: string }>
+  | Readonly<{ state: 'basis-unavailable'; reason: string }>
+
 /** `unfinished`: one sentence on what is not done in it yet, whatever becomes of the member. In `Resolved`, `bars`: what it gives may keep other directories from being written, which has to be known while it does not answer. */
 export type Availability = (
   | Readonly<{ state: 'ready' }>
@@ -75,6 +80,7 @@ export interface ResourceKind {
   readonly title: string
   readonly reference: string
   readonly directory?: true
+  named?(ref: ResourceRef, asker: Asker): Promise<Named>
   resolve(ref: ResourceRef, asker: Asker): Promise<Resolved>
   availability(ref: ResourceRef, asker: Asker): Promise<Availability>
   operations(

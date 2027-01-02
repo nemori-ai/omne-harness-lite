@@ -142,6 +142,46 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
       shape: textShape,
       says: 'how a member of this kind is written, with one to copy',
     }),
+    named: Object.freeze({
+      optional: true,
+      shape: Object.freeze({
+        kind: 'function',
+        takes: refAndAsker,
+        gives: Object.freeze({
+          kind: 'one-of',
+          shapes: Object.freeze([
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: ['named'] }),
+                }),
+                ref: Object.freeze({ shape: jsonShape }),
+              }),
+            }),
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: ['not-found'] }),
+                }),
+                next: Object.freeze({ shape: textShape, optional: true }),
+              }),
+            }),
+            Object.freeze({
+              kind: 'object',
+              fields: Object.freeze({
+                state: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: ['basis-unavailable'] }),
+                }),
+                reason: Object.freeze({ shape: textShape }),
+              }),
+            }),
+          ]),
+        }),
+      }),
+      says: 'only for a kind whose members are known by something else than what is kept, such as a path: asked once when a member is put in. { state: "named", ref } with the reference to keep, of this kind | { state: "not-found", next? }, the same for one that is not there and one the asker may not see | { state: "basis-unavailable", reason }',
+    }),
     resolve: Object.freeze({
       shape: Object.freeze({
         kind: 'function',
@@ -397,7 +437,7 @@ const resourcesContract: Contract = Object.freeze({
   onError:
     'a kind that throws, runs out of time or gives no answer leaves only its member with a basis that is unavailable; a name with two kinds is absent, and so is a kind that does not hold',
   version: 1,
-  revision: 5,
+  revision: 6,
   keys: 'public',
   conformance: 'resourceKindCases in @omne-harness/drb-contract/testing',
   summary:
@@ -415,6 +455,8 @@ export function resourceKindProblem(item: unknown): string | null {
     return 'not a resource kind: reference is no text'
   if (![undefined, true].includes(kind['directory'] as true | undefined))
     return 'not a resource kind: directory is true or left out'
+  if (!['undefined', 'function'].includes(typeof kind['named']))
+    return 'not a resource kind: named is a function or left out'
   const missing = FUNCTIONS.find(name => typeof kind[name] !== 'function')
   return missing === undefined ? null : `not a resource kind: ${missing} is no function`
 }

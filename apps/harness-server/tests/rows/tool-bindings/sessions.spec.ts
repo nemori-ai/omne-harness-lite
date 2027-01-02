@@ -1,7 +1,11 @@
+import { realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { PrincipalVerifier } from '@omne-harness/identity'
-import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import { tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SessionListItem } from '@omne-harness/session-contract'
+import type { Enclosing } from '@omne-harness/workspace-contract'
 import { SESSION_WORK_OWNER } from '../../../src/rows/authorization/principals.ts'
 import {
   createBoundSessions,
@@ -90,6 +94,7 @@ function world(
     directory: () => ({ list: fns.list, listArchived: fns.listArchived }) as never,
     history: () => ({ begin: fns.begin, next: fns.next }) as never,
     search: () => ({ search: fns.search }) as never,
+    instances: () => ({ enclosing: async () => ({ kind: 'none' }) }),
   }
   const bound = createBoundSessions(
     { principal: work(A), tenant: A, call: 'c', request: {} } as never,
@@ -98,6 +103,18 @@ function world(
   return { bound, fns, principal, ports }
 }
 
+const EVERYWHERE = {
+  content: { kind: 'literals', all: ['x'], caseSensitive: false },
+  sessions: null,
+  segment: null,
+  archived: 'all',
+  from: null,
+  to: null,
+  kinds: [],
+  parts: [],
+  cursor: null,
+  limit: 20,
+} as const
 const ANY = { relation: null, parent: null, attendance: null, definition: null } as const
 
 describe('the Sessions binding of the release', () => {
@@ -423,6 +440,42 @@ describe('the Sessions binding of the release', () => {
         unplaced: 0,
       },
     })
+  })
+
+  it('searches by the id of a workspace, given as it is or by a directory the workspace holds', async () => {
+    const { ports, fns } = world()
+    const id = `wsp_${'0'.repeat(25)}1`
+    const workspace = workspaceCodec.parse(id)
+    if (!workspace.ok) throw new Error('fixture: workspace')
+    const here = realpathSync(tmpdir())
+    const held = {
+      kind: 'located',
+      workspace: workspace.value,
+      instance: 'i',
+      address: here,
+    } as never
+    const asked = async (given: string, enclosing: () => Promise<Enclosing>) => {
+      const bound = createBoundSessions(
+        { principal: work(A), tenant: A, call: 'c', request: {} } as never,
+        { ...ports, instances: () => ({ enclosing }) },
+      )
+      return bound.search({ ...EVERYWHERE, workspace: given })
+    }
+    const none = async () => ({ kind: 'none' }) as const
+    const search = fns.search as ReturnType<typeof vi.fn>
+    const by = () => search.mock.lastCall?.[0] as unknown
+    await asked('wsp_as-it-is', () => Promise.reject(new Error('not asked for an id')))
+    expect(by()).toMatchObject({ query: { workspace: 'wsp_as-it-is' } })
+    await asked(here, async () => held)
+    expect(by()).toMatchObject({ query: { workspace: id } })
+    expect(fns.search).toHaveBeenCalledTimes(2)
+    for (const given of [here, join(here, 'no-such-directory-here')])
+      expect(await asked(given, none)).toMatchObject({
+        failure: { kind: 'invalid', field: 'workspace' },
+      })
+    const unread = async () => ({ kind: 'unavailable', diagnostic: 'store' }) as const
+    expect(await asked(here, unread)).toEqual({ failure: await unread() })
+    expect(fns.search).toHaveBeenCalledTimes(2)
   })
 
   it('answers unavailable when a read face is not there', async () => {

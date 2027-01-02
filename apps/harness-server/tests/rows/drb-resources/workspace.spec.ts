@@ -13,7 +13,7 @@ import {
 import { withinScope } from '@omne-harness/execution-environment-contract'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import { succeed } from '@omne-harness/operation-result'
-import type { Verification } from '@omne-harness/workspace-contract'
+import type { InstanceId, Verification } from '@omne-harness/workspace-contract'
 import { createWorkspaceKind } from '@omne-harness/workspace-drb'
 import type { OutsideFiles } from '@omne-harness/workspace-local'
 import { workspaceMemberPorts } from '../../../src/rows/drb-resources/workspace.ts'
@@ -49,6 +49,15 @@ function world(outsideFiles: OutsideFiles = 'none') {
         asked.push(at)
         return verified
       },
+      enclosing: async (_access, address) =>
+        address === instance || address.startsWith(`${instance}/`)
+          ? {
+              kind: 'located',
+              workspace: workspace.value,
+              instance: INSTANCE as InstanceId,
+              address: instance,
+            }
+          : { kind: 'none' },
     }),
     outsideFiles: () => ({ read: async () => succeed(outsideFiles) }),
     brought: async () => null,
@@ -77,6 +86,27 @@ describe('the workspace kind of DRB over the workspace row', () => {
       },
     ])
     expect(w.asked).toEqual([{ workspace: expect.anything(), instance: INSTANCE }])
+  })
+
+  it('takes a directory for where it is, one through a link for where it leads, and keeps no path of it', async () => {
+    const w = world()
+    const asked = (identity: string, scope?: ResourceRef['scope']) =>
+      w.kind.named!(
+        { kind: 'workspace', identity, ...(scope === undefined ? {} : { scope }) },
+        ASKER,
+      )
+    const named = (ref: ResourceRef) => ({ state: 'named', ref })
+    expect(await asked(w.instance)).toEqual(named(w.member()))
+    for (const path of ['docs', 'docs/', 'manual'])
+      expect(await asked(join(w.instance, path)), path).toEqual(named(w.member('docs')))
+    const reading = markReadonly(w.member('docs'), true)
+    const scope = { directory: 'docs', readonly: true }
+    expect(await asked(w.instance, scope)).toEqual(named(reading))
+    const none = await asked(join(w.instance, 'not-there'))
+    expect(none.state).toBe('not-found')
+    for (const path of [w.outside, join(w.instance, 'away')])
+      expect(await asked(path), path).toEqual(none)
+    expect(w.asked).toEqual([])
   })
 
   it.each<OutsideFiles>(['none', 'read', 'read-write'])(

@@ -232,7 +232,7 @@ describe('a SwitchWorkspace call', () => {
     [
       WORKSPACE,
       { kind: 'refused', reason: 'not-permitted' },
-      'SwitchWorkspace did not run: one thing to correct. workspace: you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory that is to be a member of a DRB needs no switch: it is named by its ref where the DRB is made; you gave "wsp_1".',
+      'SwitchWorkspace did not run: one thing to correct. workspace: you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory to attach beside the main one needs no switch: with DRB among your tools, adjust or create takes it by its path; you gave "wsp_1".',
     ],
     [
       WORKSPACE,

@@ -121,6 +121,7 @@ const workspaces = createWorkspaceKind({
     kind: 'read',
     value: { directory, files: { read: directory, write: directory } },
   }),
+  locate: async () => ({ kind: 'read', value: null }),
   brought: async () => null,
   now: () => '2026-12-24T09:00:00.000Z',
 })

@@ -105,7 +105,11 @@ const resourceRefSchema = z.strictObject({
 const roleSchema = z.strictObject({ name: z.string(), purpose: z.string() })
 const newMember = z.strictObject({ ref: resourceRefSchema, role: roleSchema })
 const members = z.array(newMember)
-const memberName = z.string().min(1).max(80).describe('Its id, or its role name.')
+const memberName = z
+  .string()
+  .min(1)
+  .max(4096)
+  .describe('Its id, its role name, or the directory it gives.')
 const untitled = title
   .optional()
   .describe('Leave it out only with use: what is made is then for this session alone.')

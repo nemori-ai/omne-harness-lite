@@ -24,7 +24,7 @@ const NEXT_STEP =
   'This takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. What the workspace brings, such as a skill, a tool or an agent definition, is there from then on too.'
 
 const NOT_YOURS =
-  'you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory that is to be a member of a DRB needs no switch: it is named by its ref where the DRB is made'
+  'you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory to attach beside the main one needs no switch: with DRB among your tools, adjust or create takes it by its path'
 
 const wrong = (target: SwitchTarget, takes: string): CallFailure => {
   const value = target.kind === 'directory' ? target.directory : target.workspace

@@ -1,4 +1,5 @@
-import { workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
+import { isAbsolute, relative, sep } from 'node:path'
+import { workspaceCodec, type Access, type TenantId } from '@omne-harness/legal-identity'
 import {
   decide,
   instanceId,
@@ -7,6 +8,7 @@ import {
   standingOf,
   type Admission,
   type Answer,
+  type Enclosing,
   type InstanceId,
   type Located,
   type ManagementType,
@@ -96,38 +98,56 @@ function associated(value: Readonly<{ instance: string }>): { instance: Instance
   return instance === null ? undefined : { instance }
 }
 
-/** The instance registered at this address on this node, among those of one workspace. */
-function instanceAt(
-  instances: readonly InstanceRecord[],
-  node: string,
-  address: string,
-): Located | undefined {
-  const record = instances.find(each => each.node === node && each.address === address)
-  if (record === undefined) return undefined
-  const workspace = workspaceCodec.parse(record.workspace)
+const locatedAt = ({ workspace: text, instance, address }: InstanceRecord): Enclosing => {
+  const workspace = workspaceCodec.parse(text)
   return workspace.ok
-    ? { kind: 'located', workspace: workspace.value, instance: record.instance }
+    ? { kind: 'located', workspace: workspace.value, instance, address }
     : unavailable('stored-value')
 }
 
-/** Looks through the workspaces the tenant has a relation with. A workspace that went away meanwhile has nothing there. */
+/** Whether an address is at another one or below it, by their text. */
+function isWithin(address: string, above: string): boolean {
+  if (address === above) return true
+  if (!isAbsolute(address) || !isAbsolute(above)) return false
+  const way = relative(above, address)
+  return way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way)
+}
+
+/** The instance at this address on this node, else the innermost that `fits`, among the workspaces the tenant has a relation with. A workspace that went away meanwhile has nothing there. */
 async function locatedAmong<P>(
   deps: Pick<WorkspaceDependencies<P>, 'store' | 'node'>,
   tenant: string,
   address: string,
-): Promise<Located> {
+  fits: (above: string) => boolean,
+): Promise<Enclosing> {
   const memberships = await deps.store.memberships(tenant)
   if (memberships.kind === 'unavailable') return unavailable('store')
+  let found: InstanceRecord | undefined
   for (const { workspace } of memberships.value) {
     const state = await deps.store.state(tenant, workspace.workspace)
     if (state.kind === 'unavailable') return unavailable('store')
-    const found = instanceAt(state.value?.instances ?? [], deps.node, address)
-    if (found !== undefined) return found
+    for (const each of state.value?.instances ?? []) {
+      if (each.node !== deps.node) continue
+      if (each.address === address) return locatedAt(each)
+      if (fits(each.address) && each.address.length > (found?.address.length ?? 0)) found = each
+    }
   }
-  return NOWHERE
+  return found === undefined ? NOWHERE : locatedAt(found)
 }
 
 export function createInstances<P>(deps: WorkspaceDependencies<P>): WorkspaceInstances<P> {
+  async function among(
+    access: Access<P>,
+    address: string,
+    fits: (above: string) => boolean,
+  ): Promise<Enclosing> {
+    const tenant = tenantText(access)
+    if (tenant === null) return NOWHERE
+    const blocked = await admitted(deps.authority, access, 'workspace.list', deps.node)
+    if (blocked !== null) return blocked.kind === 'unavailable' ? blocked : NOWHERE
+    return locatedAmong(deps, tenant, address, fits)
+  }
+
   const own: Omit<WorkspaceInstances<P>, 'claim'> = {
     async associate(access, input): Promise<Answer<Readonly<{ instance: InstanceId }>>> {
       const tenant = tenantText(access)
@@ -218,12 +238,12 @@ export function createInstances<P>(deps: WorkspaceDependencies<P>): WorkspaceIns
     },
 
     async locate(access, address): Promise<Located> {
-      const tenant = tenantText(access)
-      if (tenant === null) return NOWHERE
-      const blocked = await admitted(deps.authority, access, 'workspace.list', deps.node)
-      if (blocked !== null) return blocked.kind === 'unavailable' ? blocked : NOWHERE
-      return locatedAmong(deps, tenant, address)
+      const found = await among(access, address, () => false)
+      if (found.kind !== 'located') return found
+      const { kind, workspace, instance } = found
+      return { kind, workspace, instance }
     },
+    enclosing: (access, address) => among(access, address, above => isWithin(address, above)),
   }
   return { ...own, claim: createClaim(deps, own) }
 }

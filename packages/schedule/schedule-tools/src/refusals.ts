@@ -154,6 +154,6 @@ export const unreadFailure = (stop: Unread): CallFailure =>
     ? { kind: 'invalid', problems: stop.problems }
     : {
         kind: 'fault',
-        what: 'this session cannot be read now, so what the new session leaves out cannot be filled in',
+        what: 'this session, or the workspace the work names by its directory, cannot be read now, so the new session cannot be filled in',
         effect: 'none',
       }

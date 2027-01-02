@@ -29,6 +29,28 @@ describe('an address is found as the instance it is, for those who have a relati
     expect(await w.instances.locate(ALICE, '')).toEqual(NONE)
   })
 
+  it('finds the innermost instance a directory is at or below, by whole names, and nothing for one beside or above it', async () => {
+    const w = world()
+    const blog = await registered(w, '/w/blog')
+    const inside = await registered(w, '/w/blog/themes/ink')
+    const asked = (address: string) => w.instances.enclosing(ALICE, address)
+    for (const at of ['/w/blog', '/w/blog/src/a', '/w/blog/themes', '/w/blog/..notes'])
+      expect(await asked(at), at).toEqual({ ...located(blog), address: '/w/blog' })
+    for (const at of ['/w/blog/themes/ink', '/w/blog/themes/ink/css'])
+      expect(await asked(at), at).toEqual({ ...located(inside), address: '/w/blog/themes/ink' })
+    for (const at of ['/w', '/', '/w/blogs', '/w/blog/../shop', 'w/blog', 'src', ''])
+      expect(await asked(at), at).toEqual(NONE)
+    expect(await w.instances.enclosing(BOB, '/w/blog/src')).toEqual(NONE)
+    // Whichever was registered first, and never by where this process happens to run.
+    const whole = await registered(w, '/w')
+    expect(await asked('/w/blog/src')).toEqual({ ...located(blog), address: '/w/blog' })
+    expect(await asked('/w/shop')).toEqual({ ...located(whole), address: '/w' })
+    await registered(w, process.cwd())
+    for (const at of ['src', '.', '']) expect(await asked(at), at).toEqual(NONE)
+    w.authority.admits(() => 'unavailable')
+    expect(await asked('/w/blog/src')).toMatchObject({ kind: 'unavailable' })
+  })
+
   it('finds an instance that was associated later, and no longer one that was dissociated', async () => {
     const w = world()
     w.things.put('/a', { kinds: ['plain', 'versioned'], resource: 'repo' })

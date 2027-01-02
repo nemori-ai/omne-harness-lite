@@ -7,11 +7,12 @@ import type { WorkspaceInstances } from '@omne-harness/workspace-contract'
 import type { WorkspaceMemberPorts } from '@omne-harness/workspace-drb'
 import { placeAgainstRoot } from '../tool-runtime/environment.ts'
 import type { WorkspaceOutsideFilesService } from '../workspace-outside-files/service.ts'
+import { placeOfDirectory } from '../workspace/place-of.ts'
 import { filesScopeOf } from '../workspace-outside-files/reach.ts'
 
 export type WorkspaceSources = Readonly<{
   now(): string
-  instances(): Pick<WorkspaceInstances<unknown>, 'verify'> | undefined
+  instances(): Pick<WorkspaceInstances<unknown>, 'verify' | 'enclosing'> | undefined
   outsideFiles(): Pick<WorkspaceOutsideFilesService, 'read'> | undefined
   brought: WorkspaceMemberPorts['brought']
 }>
@@ -36,6 +37,18 @@ async function goesThroughLink(instance: string, root: string): Promise<boolean>
 export function workspaceMemberPorts(sources: WorkspaceSources): WorkspaceMemberPorts {
   return {
     now: () => sources.now(),
+    async locate(asker, path) {
+      const tenant = legalTenant(asker)
+      if (tenant === null) return { kind: 'read', value: null }
+      const asked = access(asker.principal, tenant)
+      const place = await placeOfDirectory(sources.instances(), asked, path)
+      if (place.kind !== 'read') return place
+      if (place.value === null) return { kind: 'read', value: null }
+      const workspace = workspaceCodec.encode(place.value.workspace)
+      return workspace.ok
+        ? { kind: 'read', value: { ...place.value, workspace: workspace.value } }
+        : { kind: 'unavailable', diagnostic: 'stored-value' }
+    },
     brought: sources.brought,
     async verify(asker, at) {
       const instances = sources.instances()

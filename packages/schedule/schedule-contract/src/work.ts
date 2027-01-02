@@ -136,7 +136,7 @@ const program = z.strictObject({
   programRef: ref,
   input: ScheduleJsonValueSchema,
 })
-/** Work as its caller writes it: a session of a new one may leave out its definition, modes and workspace, and agent work its materials, return target and result policy. `completeAgentWork` fills them in before the work is read as `ScheduleWork`. */
+/** Work as its caller writes it: a session of a new one may leave out its definition, modes and workspace, or write the workspace by its directory, and agent work its materials, return target and result policy. `completeAgentWork` fills them in before the work is read as `ScheduleWork`. */
 export const ScheduleWorkAsWrittenSchema = z.discriminatedUnion('kind', [
   program,
   z.strictObject({
@@ -148,7 +148,17 @@ export const ScheduleWorkAsWrittenSchema = z.discriminatedUnion('kind', [
           mode: z.literal('new'),
           agentDefinitionRef: ref.optional(),
           modes: ScheduleAgentModesSchema.optional(),
-          workspace: ScheduleWorkspaceInputSchema.nullable().optional(),
+          workspace: z
+            .union([
+              z
+                .string()
+                .min(1)
+                .max(4096)
+                .describe('The directory of a workspace, its absolute path.'),
+              ScheduleWorkspaceInputSchema,
+            ])
+            .nullable()
+            .optional(),
           drbRef: ref.optional(),
         })
         .refine(oneResource, ONE_RESOURCE),

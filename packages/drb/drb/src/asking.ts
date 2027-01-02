@@ -15,6 +15,7 @@ import {
   type DrbId,
   type KindView,
   type Member,
+  type Named,
   type OperationSpec,
   type Resolved,
   type ResourceKind,
@@ -23,6 +24,7 @@ import {
 } from '@omne-harness/drb-contract'
 
 export type Asking = Readonly<{
+  named(ref: ResourceRef): Promise<Named>
   resolve(ref: ResourceRef): Promise<Resolved>
   availability(ref: ResourceRef): Promise<Availability>
   operations(member: Member): Promise<Supported<readonly OperationSpec[]>>
@@ -56,8 +58,17 @@ const isRoot = (root: unknown): boolean => {
   return typeof directory === 'string' && typeof name === 'string' && typeof writable === 'boolean'
 }
 
+const isRefOf = (kind: string, value: unknown): boolean => {
+  if (typeof value !== 'object' || value === null) return false
+  const ref = value as Partial<ResourceRef>
+  return ref.kind === kind && typeof ref.identity === 'string'
+}
+
 /** What each question of the resource protocol takes back. A kind that answers otherwise is read as not answering. */
 const FITS = {
+  named: (value: unknown, kind: string) =>
+    stated(value, ['not-found', 'basis-unavailable']) ||
+    (stated(value, ['named']) && isRefOf(kind, (value as { ref?: unknown }).ref)),
   availability: (value: unknown) =>
     stated(value, ['ready', 'missing', 'unavailable', 'basis-unavailable']),
   supported: (value: unknown) =>
@@ -150,6 +161,17 @@ export function askingOf(
   return {
     kind,
     kinds: kindViews,
+    named(ref) {
+      const asIs = { state: 'named', ref } as const
+      if (ref.kind === DRB_KIND || kind(ref)?.named === undefined) return Promise.resolve(asIs)
+      return ask<Named>(
+        ref,
+        async each => (await each.named?.(ref, asker)) ?? asIs,
+        basis,
+        undefined,
+        value => FITS.named(value, ref.kind),
+      )
+    },
     resolve: ref =>
       ref.kind === DRB_KIND
         ? inner.resolve(ref)

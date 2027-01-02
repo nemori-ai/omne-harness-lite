@@ -163,6 +163,7 @@ export function bound(
     context: async () => context,
     now: () => NOW as never,
     newSessionDefaults: async () => FOR_NEW,
+    workspaceAt: async () => null,
     ...overrides,
   })
 }

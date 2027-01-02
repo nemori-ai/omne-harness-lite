@@ -88,10 +88,12 @@ const ENDING: ReadonlySet<Activation['command']> = new Set(['pause', 'stop'])
 
 export const NO_DEFAULTS: ScheduleSessionDefaults = { current: null, forNew: null }
 
-async function defaultsOf(reads: ScheduleReads): Promise<ScheduleSessionDefaults> {
-  const faces = await reads.faces()
-  return 'kind' in faces ? NO_DEFAULTS : faces.defaults()
-}
+const defaultsFor =
+  (written: unknown) =>
+  async (reads: ScheduleReads): Promise<ScheduleSessionDefaults> => {
+    const faces = await reads.faces()
+    return 'kind' in faces ? NO_DEFAULTS : faces.defaults(written)
+  }
 
 function givenOf(args: Activation, defaults: ScheduleSessionDefaults): Given {
   if (args.command !== 'create' && args.command !== 'replace')
@@ -187,7 +189,9 @@ export async function describeActivation(
   const args = input.arguments
   const reads = scheduleReadsOf(input.signal)
   const carries = args.command === 'create' || args.command === 'replace'
-  const defaults = carries ? await readOr(reads, NO_DEFAULTS, defaultsOf) : NO_DEFAULTS
+  const defaults = carries
+    ? await readOr(reads, NO_DEFAULTS, defaultsFor(args.params.definition))
+    : NO_DEFAULTS
   const given = givenOf(args, defaults)
   const seen = await readOr(reads, UNSEEN, found => seenOf(args, given, found))
   const unread = given.schedule !== undefined && seen.current === undefined
