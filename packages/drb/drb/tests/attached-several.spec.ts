@@ -260,6 +260,7 @@ describe('a member written or called by what it is known as', () => {
     const again = await w.adjust({ add: [{ ref: known('/b'), role: role('b2') }] })
     expect(valueOf(again)).toMatchObject({ changed: false })
     const made = await w.make('project', [['c', known('/c')]])
+    expect(await w.make('project', [['c', known('/c')]])).toBe(made)
     const kept = await w.store.get(TENANT, made)
     expect(kept.kind === 'read' && kept.value?.definition.members[0]?.ref).toEqual(C)
     const derived = await w.services.manage.derive(ASKER, AGENT, {

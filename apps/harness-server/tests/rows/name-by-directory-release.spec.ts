@@ -13,8 +13,9 @@ import {
   plannedFollowing,
   type PlannedCall,
 } from '../support/planned-model.ts'
-import { historyOf, onReleaseTree, pollUntil } from '../support/release-tree.ts'
+import { historyOf, onReleaseTree, pollUntil, type ReleaseTree } from '../support/release-tree.ts'
 import { registeredProject } from '../support/workspaces.ts'
+import { DRAFT } from './goal/journey.ts'
 
 const attach = (identity: string, name: string, scope?: Readonly<Record<string, unknown>>) =>
   drbCall('adjust', {
@@ -29,6 +30,36 @@ const search = (workspace: string): PlannedCall => ({
   tool: 'Sessions',
   arguments: { command: 'search', params: { text: 'zebra', workspace } },
 })
+/** A definition as the agent writes it, whose work opens a session in the workspace written so. */
+const inside = (label: string, workspace: string) => ({
+  label,
+  recurrence: { kind: 'once', localAt: '2099-01-01T09:00:00' },
+  limits: { eligibleLimit: null, jobLimit: null, excludeDates: [] },
+  purpose: {
+    kind: 'execution',
+    work: { kind: 'agent', instruction: DRAFT, session: { mode: 'new', workspace } },
+    scope: { kind: 'fleet' },
+    catchUp: { kind: 'none' },
+    overlap: 'skip',
+    misfire: { kind: 'lapse' },
+  },
+})
+const draft = (label: string, workspace: string): PlannedCall => ({
+  tool: 'Schedules',
+  arguments: {
+    command: 'draft',
+    params: { definition: inside(label, workspace), reason: 'later' },
+  },
+})
+async function savedWorkspace(tree: ReleaseTree, label: string) {
+  const { body } = await cliOk(tree, ['schedule', 'list'])
+  const found = (body['items'] as { schedule: string; label: string }[]).find(
+    item => item.label === label,
+  )
+  const shown = await cliOk(tree, ['schedule', 'show', '--schedule', found?.schedule ?? ''])
+  return (shown.body as { definition: { purpose: { work: { session: unknown } } } }).definition
+    .purpose.work.session
+}
 const last = (asked: Asked | undefined) => asked?.by('tool').at(-1)?.text ?? ''
 
 it(
@@ -64,6 +95,8 @@ it(
         [search(loose)],
         [drbCall('adjust', { remove: [lib.directory] })],
         [drbCall('show', {})],
+        [draft('by-directory', lib.directory)],
+        [draft('by-part', docs)],
       )
       await cliOk(tree, ['send-input', '--session', session, '--text', text])
       await pollUntil(
@@ -71,9 +104,19 @@ it(
         () => historyOf(tree, session),
         seen => seen.some(({ kind }) => kind === 'run.terminal'),
       )
-      const [unregistered, missing, attached, shown, below, found, nothing, taken, left] = requests
-        .slice(1)
-        .map(last)
+      const [
+        unregistered,
+        missing,
+        attached,
+        shown,
+        below,
+        found,
+        nothing,
+        taken,
+        left,
+        drafted,
+        part,
+      ] = requests.slice(1).map(last)
 
       // One that is no workspace and one that is not there are told alike, and nothing was attached for them.
       expect(unregistered).toContain('is not there, or you may not see it')
@@ -89,6 +132,11 @@ it(
       expect(taken).toContain('done DRB adjust')
       expect(left).toContain('"docs"')
       expect(left).not.toContain('"role":{"name":"lib"')
+      expect(drafted).toContain('done Schedules draft')
+      expect(part).toContain('no workspace of yours has this directory as its root')
+      expect(await savedWorkspace(tree, 'by-directory')).toMatchObject({
+        workspace: { workspaceRef: lib.workspace, instanceRef: lib.instance },
+      })
     })
   },
 )
