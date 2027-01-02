@@ -60,8 +60,10 @@ function opening(more: Record<string, unknown> = {}) {
     isUp: true,
     agents: undefined as unknown,
     basis: null as unknown,
+    laid: { kind: 'laid', place: { ...(PLACE as object), emptied: true } } as unknown,
     ...more,
   }
+  const laid: Record<string, unknown>[] = []
   const create = async (input: Record<string, unknown>) => {
     created.push(input)
     return state.made
@@ -79,6 +81,13 @@ function opening(more: Record<string, unknown> = {}) {
     },
     initialization: () => 'registered' as never,
     settingBasis: async () => state.basis,
+    copies: () => ({
+      lay: async (given: Record<string, unknown>) => {
+        laid.push(given)
+        return state.laid as never
+      },
+      letLand: async () => 'let' as const,
+    }),
     defaultAgent: () => 'general-purpose',
   })
   const asked = {
@@ -89,7 +98,7 @@ function opening(more: Record<string, unknown> = {}) {
     shows: SHOWS,
     what: 'reply',
   } as never
-  return { created, warned, named, asked, opens }
+  return { created, warned, named, laid, asked, opens }
 }
 
 describe('opening it', () => {
@@ -165,6 +174,28 @@ describe('opening one that makes something for a colleague', () => {
       emptied: true,
     })
     expect(creation).not.toHaveProperty('sealed')
+  })
+
+  const apart = (asked: object) => ({ ...asked, what: 'job', isApart: true }) as never
+  it('works in a copy of that workspace which is its own, laid once for it, of which nothing lands by itself', async () => {
+    const { created, laid, asked, opens } = opening()
+    expect(await opens(apart(asked))).toBe('open')
+    expect(laid).toEqual([
+      expect.objectContaining({ session: 's', operation: 'o', workspace: 'w', instance: 'i' }),
+    ])
+    expect(laid[0]?.['held']).toContain('放行')
+    expect(created).toMatchObject([{ creation: PLACE }])
+  })
+
+  it.each([
+    ['no-room', { kind: 'barred', why: 'no-room', said: 'full' }],
+    ['no-copies', { kind: 'barred', why: 'no-copies', said: 'others lie in it' }],
+    ['unknown', { kind: 'unknown', said: 'not now' }],
+  ])('is not opened without one: %s', async (answer, kept) => {
+    const { created, asked, opens, warned } = opening({ laid: kept })
+    expect(await opens(apart(asked))).toBe(answer)
+    expect(created).toEqual([])
+    expect(warned).toHaveLength(1)
   })
 
   it.each([

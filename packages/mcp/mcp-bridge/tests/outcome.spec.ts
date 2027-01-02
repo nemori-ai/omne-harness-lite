@@ -24,10 +24,16 @@ function textOf(settlement: Settlement): string {
     original: { kind: 'none' },
     attachments: [],
   })
-  expect(settlement.result.content).toHaveLength(1)
-  const [block] = settlement.result.content
-  if (block?.kind !== 'text') throw new Error('the result is not one text block')
-  return block.text
+  return saidIn(settlement, 'toModel')
+}
+
+/** What a result says to one of its two readers, as its blocks follow each other. */
+function saidIn(settlement: Settlement, side: 'toHuman' | 'toModel'): string {
+  if (settlement.effect !== 'happened') throw new Error('no result')
+  return settlement.result.content
+    .filter(block => block.visibility[side])
+    .map(block => (block.kind === 'text' ? block.text : `a block of ${block.kind}`))
+    .join('')
 }
 
 const NOT_SENT: readonly (readonly [NotSentReason, string])[] = [
@@ -107,6 +113,19 @@ describe('what a call came to', () => {
       expect(toldOf(settlement)).toBe(text)
     },
   )
+
+  it('gives a person, and a card drawn for them, the words of the endpoint alone', () => {
+    const only = (text: string) =>
+      came(
+        sent({
+          kind: 'complete',
+          content: toContentBlocks([jsonOf({ type: 'text', text })]),
+          output: { kind: 'no-schema' },
+        }),
+      )
+    expect(saidIn(only('{"order":7}'), 'toHuman')).toBe('{"order":7}')
+    expect(saidIn(only(''), 'toHuman')).toBe('')
+  })
 
   it('complete: the content of the endpoint, as one text between the marks', () => {
     const text = textOf(
@@ -323,11 +342,8 @@ describe('what a call came to', () => {
       external: true,
     } as const
     const withProg = settle('mcp__docs', 'search', cutInput, 8192, programDecl)
-    expect(withProg.effect).toBe('happened')
-    if (withProg.effect !== 'happened') throw new Error('expected happened')
-    const [blk] = withProg.result.content
-    if (blk?.kind !== 'text') throw new Error('expected text')
-    expect(blk.text).toContain('call this programmable action in Code')
+    expect(saidIn(withProg, 'toModel')).toContain('call this programmable action in Code')
+    expect(saidIn(withProg, 'toHuman')).toContain('The result is cut here')
   })
 
   it('a task: sent, effect not known, and the task is to be cancelled', () => {

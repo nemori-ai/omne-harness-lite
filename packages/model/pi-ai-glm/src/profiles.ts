@@ -9,14 +9,13 @@ import { GLM_RECORDS } from './records.ts'
 
 export function effortsOf(record: GlmRecord): readonly ReasoningEffort[] {
   switch (record.name) {
+    case 'z-ai/glm-5.4':
     case 'z-ai/glm-5.3':
     case 'z-ai/glm-5.3-prime':
     case 'z-ai/glm-5.3-flash':
     case 'z-ai/glm-5.3-flashx':
     case 'z-ai/glm-5.3-flashx-legal':
       return ['low', 'high', 'max']
-    case 'z-ai/glm-5.2':
-      return ['high', 'xhigh']
     default:
       return []
   }

@@ -61,6 +61,7 @@ export type BeginCopyCommand = Named &
     directory: string
     as: DirectoryKind
     most: number
+    held?: string | null
     atMs: number
   }>
 export type BeginCopyResult = ScriptResult<Readonly<{ copy: InstanceId }>>
@@ -68,7 +69,7 @@ export type BeginCopyResult = ScriptResult<Readonly<{ copy: InstanceId }>>
 /** Before anything is laid out: it takes its place among those the tenant may have, and a stop leaves word of it. */
 export function beginCopy(txn: WorkspaceTxn, command: BeginCopyCommand): BeginCopyResult {
   return once(txn, command, 'copy', () => {
-    const { tenant, copy, workspace, origin, branch, directory, as, atMs } = command
+    const { tenant, copy, workspace, origin, branch, directory, as, atMs, held } = command
     if (decide(standingOf(txn.relation(workspace, tenant)), 'attach') !== 'allow')
       return { kind: 'not-permitted' }
     const source = txn.instance(origin.source)
@@ -96,6 +97,7 @@ export function beginCopy(txn: WorkspaceTxn, command: BeginCopyCommand): BeginCo
         clash: null,
         taking: null,
         said: null,
+        ...(held != null && { held }),
         wentBack: null,
         lodging: { kind: 'whole' },
         settling: [],

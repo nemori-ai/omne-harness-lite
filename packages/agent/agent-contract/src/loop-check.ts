@@ -9,6 +9,7 @@ import {
   type LoopNodeCatalog,
   type LoopNodeEntry,
 } from './loop-catalog.ts'
+import { knownAnswer, unknownAnswerField } from './loop-answer-fields.ts'
 import { checkLoopExpression } from './loop-expression.ts'
 import {
   loopExitRoutes,
@@ -426,8 +427,13 @@ function sourcesOf(node: LoopNode): readonly string[] {
   }
 }
 
-function reads(at: At, source: string, readable: readonly string[]): void {
-  const wrong = checkLoopExpression(source, readable)
+function reads(
+  at: At,
+  source: string,
+  readable: readonly string[],
+  known: ReturnType<typeof knownAnswer> = [],
+): void {
+  const wrong = checkLoopExpression(source, readable) ?? unknownAnswerField(source, known)
   if (wrong !== null) refuse(at, 'invalid-expression', `${source}: ${wrong}`)
 }
 
@@ -440,7 +446,8 @@ function scoped(site: Site, { vars, nodes }: LoopRegion, around: readonly string
     for (const source of sourcesOf(written)) reads({ site, node, exit: null }, source, readable)
     for (const [exit, { guarded, otherwise }] of loopNodeExits(written)) {
       const at = { site, node, exit }
-      for (const { when } of guarded) reads(at, when, answered)
+      const known = knownAnswer(written, exit, site.catalog)
+      for (const { when } of guarded) reads(at, when, answered, known)
       for (const { set } of loopExitRoutes({ guarded, otherwise }))
         for (const [name, source] of Object.entries(set)) {
           if (!own.includes(name))
@@ -449,7 +456,7 @@ function scoped(site: Site, { vars, nodes }: LoopRegion, around: readonly string
               'unknown-variable',
               `set names "${name}", which this region does not declare; its variables are ${list(own)}`,
             )
-          reads(at, source, answered)
+          reads(at, source, answered, known)
         }
     }
   }

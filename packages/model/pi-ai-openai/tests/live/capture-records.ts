@@ -1,4 +1,4 @@
-// Captures one real stream per current record on the Responses interface into
+// Captures one real stream per current record that names its sources, on its own interface, into
 // tests/fixtures/records/<name>/<revision>/:
 // request.json (the request and the body the engine writes), stream.sse (the gateway's bytes as
 // they arrived) and facts.json (what the engine decodes from them). It sends through a local
@@ -18,17 +18,19 @@ import {
   recordProvider,
   type PiMaterializedMedia,
 } from '@omne-harness/pi-ai-transport'
+import { bindChatCompletions } from '@omne-harness/pi-ai-transport/chat-completions'
 import { bindResponses } from '@omne-harness/pi-ai-transport/responses'
 import { fixtureDirectory, replayStream } from '@omne-harness/pi-ai-transport/testing'
 import { componentAdoption } from '@omne-harness/pi-ai-transport/family-kit'
 import { OPENAI_OWNER } from '../../src/owner.ts'
-import type { OpenAiRecord, OpenAiResponsesRecord } from '../../src/record.ts'
+import type { OpenAiRecord } from '../../src/record.ts'
 import { OPENAI_RECORDS } from '../../src/records.ts'
+import { hooksOf } from '../../src/rules.ts'
 import { BEEPS, BEEPS_FACTS, BEEPS_REF, CLIP_REF } from '../support/beeps.ts'
 
 const ROOT = fileURLToPath(new URL('../fixtures/records/', import.meta.url))
 const ALL: readonly OpenAiRecord[] = OPENAI_RECORDS
-const RECORDS = ALL.filter((record): record is OpenAiResponsesRecord => 'engine' in record)
+const RECORDS = ALL.filter(record => record.provenance !== undefined)
 const TEST_ADOPTION = (name: string): Adoption => ({
   owner: 'pi-ai-openai-tests',
   name,
@@ -76,15 +78,15 @@ const VIDEO_TASK =
   'Listen to the recording and read the video. If the recording has exactly three beeps and the video opens on a red screen, get the weather of Oslo, otherwise of Lima. Use the tools.'
 const OBJECT_SCHEMA = { kind: 'object', entries: [{ key: 'type', value: text('object') }] }
 
-function takesVoice(record: OpenAiResponsesRecord): boolean {
-  return record.wire.voice !== undefined
+function takesVoice(record: OpenAiRecord): boolean {
+  return 'engine' in record && record.wire.voice !== undefined
 }
 
-function readsVideo(record: OpenAiResponsesRecord): boolean {
-  return record.wire.video !== undefined
+function readsVideo(record: OpenAiRecord): boolean {
+  return 'engine' in record && record.wire.video !== undefined
 }
 
-function userBlocks(record: OpenAiResponsesRecord): readonly unknown[] {
+function userBlocks(record: OpenAiRecord): readonly unknown[] {
   if (!takesVoice(record)) return [{ kind: 'text', id: 'b1', visibility: shown, text: TOOL_TASK }]
   const voice = {
     kind: 'voice',
@@ -100,11 +102,11 @@ function userBlocks(record: OpenAiResponsesRecord): readonly unknown[] {
   return [voice, clip, { kind: 'text', id: 'b1', visibility: shown, text: VIDEO_TASK }]
 }
 
-function mediaOf(record: OpenAiResponsesRecord): readonly PiMaterializedMedia[] {
+function mediaOf(record: OpenAiRecord): readonly PiMaterializedMedia[] {
   return takesVoice(record) ? [BEEPS] : []
 }
 
-function requestOf(record: OpenAiResponsesRecord): Readonly<{
+function requestOf(record: OpenAiRecord): Readonly<{
   plain: Record<string, unknown>
   request: LlmModelRequest
 }> {
@@ -171,12 +173,11 @@ function requestOf(record: OpenAiResponsesRecord): Readonly<{
   return { plain, request: judged.ok }
 }
 
-function bindingOf(record: OpenAiResponsesRecord, request: LlmModelRequest) {
+function bindingOf(record: OpenAiRecord, request: LlmModelRequest) {
   const supplier = request.suppliers[0]
   const unavailable = async () =>
     ({ failure: { kind: 'unavailable', dependency: 'capture', diagnostic: 'no meter' } }) as const
-  return bindResponses({
-    record,
+  const input = {
     supplier,
     meter: {
       instance: {
@@ -186,14 +187,17 @@ function bindingOf(record: OpenAiResponsesRecord, request: LlmModelRequest) {
       },
       represent: () => ({
         adoption: componentAdoption(OPENAI_OWNER, record, 'representation'),
-        tokenInput: { kind: 'null' },
+        tokenInput: { kind: 'null' as const },
         units: [],
       }),
     },
     limits: LIMITS,
     ...(readsVideo(record) ? { reader: { tool: 'Files', command: 'open' } } : {}),
     release: async () => {},
-  })
+  }
+  return 'engine' in record
+    ? bindResponses({ record, ...input })
+    : bindChatCompletions({ record, ...input, hooks: hooksOf(OPENAI_OWNER, record) })
 }
 
 // Key order means nothing in JSON; the body sent and the body written are compared without it.
@@ -211,7 +215,7 @@ function plainJson(value: JsonValue): unknown {
   return JSON.parse(writeJsonText(value))
 }
 
-async function rewrite(record: OpenAiResponsesRecord) {
+async function rewrite(record: OpenAiRecord) {
   const { plain, request } = requestOf(record)
   const binding = bindingOf(record, request)
   const encoded = binding.encode({
@@ -239,7 +243,7 @@ async function rewrite(record: OpenAiResponsesRecord) {
   console.log(`${record.name}/${record.revision}: rewritten from the captured stream`)
 }
 
-async function capture(origin: string, record: OpenAiResponsesRecord) {
+async function capture(origin: string, record: OpenAiRecord) {
   const { plain, request } = requestOf(record)
   const binding = bindingOf(record, request)
   const encoded = binding.encode({
@@ -250,7 +254,8 @@ async function capture(origin: string, record: OpenAiResponsesRecord) {
   })
   if (!('ok' in encoded)) throw new Error(`${record.name}: ${JSON.stringify(encoded.failure)}`)
   const body = writeJsonText(encoded.ok.body)
-  const response = await fetch(new URL('/api/v1/responses', origin), {
+  const path = 'engine' in record ? '/api/v1/responses' : '/api/v1/chat/completions'
+  const response = await fetch(new URL(path, origin), {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
     body,

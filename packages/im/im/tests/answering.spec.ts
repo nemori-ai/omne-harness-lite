@@ -723,3 +723,108 @@ describe('what the person opened to be looked up', () => {
     expect(world.lookedUp).toEqual([])
   })
 })
+
+describe('a round that answers and breaks off', () => {
+  const MINUTE = 60_000
+  const HEARD = [
+    { id: 'm1', text: '华东的合同录到哪了？', from: { id: 'li', name: '小李', kind: 'colleague' } },
+  ]
+  /** It was given the words, and its round is at this. */
+  async function given(is: 'going' | 'failed' | 'gone' | 'unknown' | null) {
+    const { world, im } = await asked()
+    world.said.push(...(HEARD as never[]))
+    await goesOn(world, im)
+    const session = await sessionOf(im)
+    const at = (now: typeof is) =>
+      now === null ? world.busy.delete(session) : world.busy.set(session, now)
+    at(is)
+    const passes = async (ms: number) => {
+      world.passes(ms)
+      await im.reconcile(TENANT)
+      await im.reconcile(TENANT)
+    }
+    const told = () => [...world.told.values()].filter(({ kind }) => kind === 'not-answered')
+    return { world, im, at, passes, told }
+  }
+
+  it('is told to the person once, with what was said and where', async () => {
+    const { passes, told } = await given('failed')
+    for (const _look of [1, 2, 3]) await passes(MINUTE)
+    expect(told()).toMatchObject([{ place: '华东', text: '小李：华东的合同录到哪了？' }])
+  })
+
+  it('is told though it goes on for long before, and is looked at ever more rarely while it does', async () => {
+    const { world, at, passes, told } = await given('going')
+    for (let second = 0; second < 1_800; second += 15) await passes(15_000)
+    expect(told()).toEqual([])
+    expect(world.looked.length).toBeGreaterThan(5)
+    expect(world.looked.length).toBeLessThan(15)
+    at('failed')
+    await passes(5 * MINUTE)
+    expect(told()).toHaveLength(1)
+    expect(world.told.size).toBe(1)
+  })
+
+  it('is nothing to tell where it came to its end, was answered before it broke off, or the person took the talk', async () => {
+    const ended = await given(null)
+    const answered = await given('going')
+    answered.world.reads()
+    await says(answered.im, '录了 46 份')
+    answered.at('failed')
+    const taken = await given('going')
+    await taken.im.exchanges.takeOver(TENANT, (await one(taken.im)).id)
+    taken.at('failed')
+    const gone = await given('gone')
+    for (const { im, passes, told } of [ended, answered, taken, gone]) {
+      for (const _look of [1, 2]) await passes(5 * MINUTE)
+      expect(told()).toEqual([])
+      expect(await one(im)).not.toHaveProperty('watched')
+    }
+  })
+
+  it('is told once wherever the process falls while it is given the words or is looked at', async () => {
+    const before = await asked()
+    await goesOn(before.world, before.im)
+    const session = await sessionOf(before.im)
+    for (let step = 1; step <= 20; step += 1) {
+      const { world, im } = await asked()
+      world.said.push(...(HEARD as never[]))
+      world.busy.set(session, 'failed')
+      world.passes(2_000)
+      world.fallsAt(step)
+      await world.runs(async () => {
+        for (const _pass of [1, 2]) await im.reconcile(TENANT)
+      })
+      world.fallsAt(null)
+      const again = world.starts()
+      for (let look = 0; look < 4; look += 1) {
+        world.passes(5 * MINUTE)
+        await again.reconcile(TENANT)
+      }
+      const told = [...world.told.values()].filter(({ kind }) => kind === 'not-answered')
+      expect([step, told.length]).toEqual([step, 1])
+    }
+  })
+
+  it('is told though the platform had refused its answer before', async () => {
+    const { world, im, at, passes, told } = await given('going')
+    world.reads()
+    world.faults.push('refused')
+    expect((await says(im, '录了 46 份')).kind).toBe('refused')
+    at('failed')
+    for (const _look of [1, 2]) await passes(5 * MINUTE)
+    expect(told()).toHaveLength(1)
+  })
+
+  it('is told of each time what was said since breaks off too, and not while nobody can tell how it stands', async () => {
+    const { world, im, at, passes, told } = await given('unknown')
+    await passes(5 * MINUTE)
+    expect(told()).toEqual([])
+    at('failed')
+    await passes(5 * MINUTE)
+    await hears(im, asks(world, '还在吗', { topic: 'q1' }))
+    await passes(2_000)
+    await passes(5 * MINUTE)
+    expect(told()).toHaveLength(2)
+  })
+})

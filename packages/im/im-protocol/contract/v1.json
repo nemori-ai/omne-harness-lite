@@ -3,11 +3,12 @@
     "1": "sha256:0ec3438eccee9690515f225a07a81b217653720e770deee07b85471b024d9035",
     "2": "sha256:9b9b3ae80da1bb7f5b47ed671ad2afacbb41964820ec60999680fab0153cb8e6",
     "3": "sha256:47a99871c4be2f3f0ba7edc76abaeb845ff14fa5653cb15d49c83ec3af038bf4",
-    "4": "sha256:23e37086e6769c16040d52450b10d307f5196b98edd95eec9d4ebac1e6a33114"
+    "4": "sha256:23e37086e6769c16040d52450b10d307f5196b98edd95eec9d4ebac1e6a33114",
+    "5": "sha256:de4c7b4455efdfdcf07399cfff9e6aff924d0b90f134b369376a8efa3048a39b"
   },
   "major": 1,
   "name": "im",
-  "revision": 4,
+  "revision": 5,
   "rules": {
     "observations": {
       "observe-im": {
@@ -805,6 +806,13 @@
                         },
                         "since": 4
                       },
+                      "madeThere": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "boolean"
+                        },
+                        "since": 5
+                      },
                       "name": {
                         "rule": {
                           "kind": "string"
@@ -1403,6 +1411,13 @@
               },
               "since": 4
             },
+            "madeThere": {
+              "optional": true,
+              "rule": {
+                "kind": "boolean"
+              },
+              "since": 5
+            },
             "name": {
               "rule": {
                 "kind": "string"
@@ -1603,6 +1618,13 @@
                         "kind": "array"
                       },
                       "since": 4
+                    },
+                    "madeThere": {
+                      "optional": true,
+                      "rule": {
+                        "kind": "boolean"
+                      },
+                      "since": 5
                     },
                     "name": {
                       "rule": {

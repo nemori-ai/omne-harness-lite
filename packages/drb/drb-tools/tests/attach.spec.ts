@@ -28,7 +28,7 @@ describe('attaching to a session without giving a name', () => {
         { name: 'docs', directory: '/docs' },
       ],
     })
-    expect(value.note).toContain('from the next run on')
+    expect(value.note).toContain('So is what it brings')
     const { value: after } = await agent().ok('adjust', { remove: ['docs'] })
     expect(after.attached).toEqual([{ name: 'shop', main: true, directory: '/shop' }])
     expect(d.ports.resources.get(SESSION)).toEqual(SHOP)

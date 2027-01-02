@@ -37,6 +37,7 @@ export type CopyScripts = Readonly<{
   'record-work': [landing.RecordWorkCommand, landing.Acted | landing.NotInPlace]
   'note-work': [landing.NoteWorkCommand, landing.Acted | landing.NotInPlace]
   'say-of-landing': [landing.SayOfLandingCommand, ReturnType<typeof landing.sayOfLanding>]
+  'let-land': [landing.LetLandCommand, ReturnType<typeof landing.letLand>]
   'send-back': [landing.SendBackCommand, landing.SendBackResult]
   'end-landing': [landing.EndLandingCommand, landing.EndLandingResult]
   'ask-to-undo': [undoing.AskToUndoCommand, undoing.AskToUndoResult]

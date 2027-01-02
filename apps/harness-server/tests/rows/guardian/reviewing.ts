@@ -11,6 +11,7 @@ export type Shown = Readonly<{
   facts: Readonly<Record<string, unknown>>
   agent_drafted?: readonly string[]
   held_before?: readonly string[]
+  made_from?: readonly Readonly<{ file: string; others_changed_since: readonly string[] }>[]
 }>
 export type AskedReview = AskedDecision & Readonly<{ provider?: unknown }>
 

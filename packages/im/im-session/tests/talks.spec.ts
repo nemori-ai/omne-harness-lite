@@ -18,10 +18,15 @@ function session() {
     answer: 'arrived' as 'arrived' | 'refused' | 'later',
     waits: true as boolean | undefined,
     stops: 'asked' as 'asked' | 'stopped' | 'later',
-    run: { kind: 'dormant' } as Readonly<{ kind: string; run?: string }>,
+    run: { kind: 'none' } as Readonly<{
+      kind: string
+      run?: string
+      terminal?: Readonly<{ outcome: string }>
+    }>,
     work: { pending: [] as string[], handed: [] as string[], deliveredTail: [] as string[] },
   }
   const opened: Parameters<OpensTalk>[0][] = []
+  const let_: string[] = []
   const sent: { request: Sent; made: ReturnType<Sent['input']> }[] = []
   const ended: Parameters<WorkPort['stop']>[0][] = []
   const work: Pick<WorkPort, 'standing' | 'send' | 'stop'> = {
@@ -55,7 +60,14 @@ function session() {
     sent,
     ended,
     opened,
-    talks: createTalks(work, opens, () => Promise.resolve(state.waits)),
+    let_,
+    talks: createTalks(work, opens, {
+      waitsForPerson: () => Promise.resolve(state.waits),
+      letsLand: ({ session: of }) => {
+        let_.push(of)
+        return Promise.resolve('let')
+      },
+    }),
   }
 }
 const word = {
@@ -165,12 +177,24 @@ describe('a conversation that makes something for a colleague', () => {
   it('is opened as what it is, the same one for the same request', async () => {
     const { talks, opened } = session()
     const shows = { workspace: 'w', instance: 'i', place: 'there' }
-    const asked = { request: 'im/job/c1', title: '给 小李 做：表', shows }
+    const asked = { request: 'im/job/c1', title: '给 小李 做：表', shows, isApart: true }
     expect(await talks.opensJob(TENANT, asked)).toBe('open')
     await talks.open(TENANT, { ...asked, request: 'im/reply/e' })
-    expect(opened.map(({ what }) => what)).toEqual(['job', 'reply'])
+    expect(opened.map(({ what, isApart }) => [what, isApart])).toEqual([
+      ['job', true],
+      ['reply', false],
+    ])
     expect(opened[0]?.session).toBe(talks.named(TENANT, asked.request))
     expect(await talks.opensJob('nobody', asked)).toBe('refused')
+  })
+
+  it('has its copy let land by its session, and nothing is to be let for a tenant that is none', async () => {
+    const { talks, let_ } = session()
+    expect([await talks.letsLand(TENANT, 's'), await talks.letsLand('nobody', 's')]).toEqual([
+      'let',
+      'let',
+    ])
+    expect(let_).toEqual(['s'])
   })
 
   it('goes on until nothing does and nothing wakes it', async () => {
@@ -179,7 +203,18 @@ describe('a conversation that makes something for a colleague', () => {
       state.stands = stands
       return talks.rests(TENANT, 's')
     }
-    for (const stands of ['quiet', 'frozen'] as const) expect(await at(stands)).toBe('rests')
+    expect(await at('quiet')).toBe('rests')
+    expect(await at('frozen')).toBe('failed')
+    for (const [outcome, is] of [
+      ['completed', 'rests'],
+      ['cancelled', 'rests'],
+      ['handed-off', 'rests'],
+      ['failed', 'failed'],
+    ] as const) {
+      state.run = { kind: 'terminal', terminal: { outcome } }
+      expect([outcome, await at('quiet')]).toEqual([outcome, is])
+      expect(await at('running')).toBe('going')
+    }
     for (const stands of ['running', 'waiting'] as const)
       expect([stands, await at(stands)]).toEqual([stands, 'going'])
     expect(await at('archived')).toBe('gone')

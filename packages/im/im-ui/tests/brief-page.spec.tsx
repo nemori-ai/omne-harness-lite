@@ -132,7 +132,11 @@ it('is written for a group that was looked for by name, with the one workspace i
   await act(() => void fireEvent.click(screen.getByRole('radio', { name: '#华东' })))
   expect(save().disabled).toBe(true)
   await writes('怎样答', '问进度照台账答')
+  expect(screen.queryByRole('switch', { name: '直接在这个工作区里做' })).toBeNull()
   await pickWorkspace('华东项目')
+  const made = screen.getByRole('switch', { name: '直接在这个工作区里做' })
+  expect(made.getAttribute('aria-checked')).toBe('false')
+  expect(screen.getByText(/另开一份副本做/u)).toBeDefined()
   script['write-brief'] = succeeded({ brief: briefOf() })
   script['read-briefs'] = succeeded({ briefs: [briefOf()], most: 2_000, model: null })
   await press('保存')
@@ -145,11 +149,36 @@ it('is written for a group that was looked for by name, with the one workspace i
       says: '问进度照台账答',
       workspace: 'w-1',
       instance: 'i-1',
+      madeThere: false,
       version: null,
     },
   ])
   expect(screen.queryByRole('form')).toBeNull()
   expect(screen.getByText('给它看「华东项目」')).toBeDefined()
+})
+
+it('has what colleagues want made right in the workspace where the person chose so, and keeps that', async () => {
+  const { shows, asked } = await started(
+    ({ script }) => {
+      const brief = { ...briefOf(), madeThere: true }
+      script['read-briefs'] = succeeded({ briefs: [brief], most: 2_000, model: null })
+      script['write-brief'] = succeeded({ brief })
+    },
+    { workspaces: WORKSPACES },
+  )
+  await shows()
+  await press(/^改/u)
+  const made = screen.getByRole('switch', { name: '直接在这个工作区里做' })
+  expect(made.getAttribute('aria-checked')).toBe('true')
+  expect(screen.getByText(/答话都先给你看/u)).toBeDefined()
+  await press('保存')
+  expect(asked('write-brief')).toMatchObject([{ madeThere: true }])
+  await press(/^改/u)
+  await act(
+    () => void fireEvent.click(screen.getByRole('switch', { name: '直接在这个工作区里做' })),
+  )
+  await press('保存')
+  expect(asked('write-brief')).toMatchObject([{ madeThere: true }, { madeThere: false }])
 })
 
 it('looks for the workspaces again each time the list is opened, and says so while they cannot be read', async () => {

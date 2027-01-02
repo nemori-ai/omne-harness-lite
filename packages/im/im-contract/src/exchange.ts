@@ -23,7 +23,7 @@ export type Exchange = Readonly<{
   why: StopReason | null
   home: Home | null
   heard: number
-  /** The number of the last word handed to the session that answers. `briefed`: when the note was written that went with it. */
+  /** The number of the last word handed to the session that answers. `briefed`: when the note was written that went with it. `watched`: the same number, until it is known how the round it began ended. */
   given: number
   batch: Readonly<{ from: number; to: number }> | null
   /** The number of the last word there was when the assistant last spoke, or was told that nothing is owed. */
@@ -32,6 +32,7 @@ export type Exchange = Readonly<{
   /** What is still to be called off in the conversation that answers. `stale`: a draft written before the words it was given last. `void`: whatever it is at. */
   draft?: 'stale' | 'void'
   briefed?: string
+  watched?: number
   noted: boolean
   outsiders: boolean
   /** It goes on from words fetched too late: until the next new word it may only be drafted. */

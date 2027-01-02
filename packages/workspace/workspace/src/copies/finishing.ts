@@ -102,7 +102,8 @@ export function createFinishing(deps: CopyDeps, places: Places) {
       deps.diagnose(`${copy} asks to land unread: ${String(error)}`)
       return UNREAD
     })
-    if (hasChanges && said?.kind === 'put-off') return { kind: 'put-off', reason: said.reason }
+    const putOff = record.more.held ?? (said?.kind === 'put-off' ? said.reason : null)
+    if (hasChanges && putOff !== null) return { kind: 'put-off', reason: putOff }
     const answer = committed(
       await store.onCopies('ask-to-land', {
         about: asked.about.slice(0, ABOUT_LENGTH),

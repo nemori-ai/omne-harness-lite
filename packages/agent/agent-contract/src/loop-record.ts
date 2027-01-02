@@ -320,6 +320,11 @@ const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
     put(draft, 'cuts', at, { ...cut, reminded: true })
     return null
   },
+  'again-reminded': (draft, { call }) => {
+    const asked = draft.calls[call - 1]
+    const asks = asked?.kind === 'asked' && asked.target.kind === 'model' && !asked.fed
+    return asks ? null : 'not-asked'
+  },
   judged: (draft, entry) => judged(draft, entry),
   'nested-asked': (draft, entry) => nestedAsked(draft, entry),
   'nested-judged': (draft, entry) => nestedJudged(draft, entry),

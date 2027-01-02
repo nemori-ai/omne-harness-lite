@@ -1,6 +1,7 @@
 import type { GuardianPorts, Words } from '@omne-harness/guardian'
 import type { At, Said } from '@omne-harness/guardian-contract'
 import { KINDS, readOn, UNREAD, type LogRead, type Uttered } from './log.ts'
+import type { ChangedIn } from './made.ts'
 import type { SessionReads } from './ports.ts'
 
 /** More than work at once: a log is read on from where it was read to, and from the beginning only once. */
@@ -10,7 +11,10 @@ const DEEPEST = 8
 
 export type SessionLogs = Readonly<{ read(at: At): Promise<LogRead | null> }>
 
-export function createSessionLogs(reads: Pick<SessionReads, 'after'>): SessionLogs {
+export function createSessionLogs(
+  reads: Pick<SessionReads, 'after'>,
+  changedIn: ChangedIn,
+): SessionLogs {
   const kept = new Map<string, LogRead>()
   return {
     async read(at) {
@@ -18,7 +22,7 @@ export function createSessionLogs(reads: Pick<SessionReads, 'after'>): SessionLo
       const known = kept.get(key) ?? UNREAD
       const entries = await reads.after(at, known.through, KINDS)
       if (entries === null) return null
-      const read = readOn(known, entries)
+      const read = readOn(known, entries, changedIn)
       kept.delete(key)
       kept.set(key, read)
       for (const oldest of kept.keys()) {

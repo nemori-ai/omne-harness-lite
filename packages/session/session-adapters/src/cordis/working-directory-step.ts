@@ -85,7 +85,7 @@ export type StepDirectoryInput<P> = Readonly<{
   tenant: TenantId
   session: SessionId
   scope: ScopeRef
-  /** The session as the step finds it; `residents`, `definition` and `contextScopes` are there whenever a step gives it. */
+  /** The session as the step finds it; what may be missing is there whenever a step gives it. */
   snapshot: Pick<
     WorkSnapshot,
     | 'creation'
@@ -96,7 +96,10 @@ export type StepDirectoryInput<P> = Readonly<{
     | 'workspaceBackgroundVisits'
   > &
     Partial<
-      Pick<WorkSnapshot, 'residents' | 'definition' | 'relation' | 'contextScopes' | 'revision'>
+      Pick<
+        WorkSnapshot,
+        'residents' | 'definition' | 'relation' | 'contextScopes' | 'revision' | 'revisions' | 'run'
+      >
     >
 }>
 

@@ -39,6 +39,7 @@ type Given = Readonly<{
   says?: string
   shows?: Awaited<ReturnType<typeof registers>> | null
   looks?: readonly Look[]
+  madeThere?: boolean
   version?: string | null
 }>
 /** The person writes down, on the page of the IM, how whoever looks for the assistant there is answered. */
@@ -51,6 +52,7 @@ export async function writesBrief({ client, tenant }: Person, given: Given) {
     says = '问进度照台账答',
     shows = null,
     looks,
+    madeThere,
     version = null,
   } = given
   const written = await client['write-brief']({
@@ -64,6 +66,7 @@ export async function writesBrief({ client, tenant }: Person, given: Given) {
     instance: shows?.instance ?? null,
     version,
     ...(looks === undefined ? {} : { looks }),
+    ...(madeThere === undefined ? {} : { madeThere }),
   })
   if (written.outcome !== 'succeeded') throw new Error(`the note: ${JSON.stringify(written)}`)
   return written.body.brief

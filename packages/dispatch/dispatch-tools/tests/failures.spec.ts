@@ -441,7 +441,7 @@ describe('what the model reads when a workflow does not start', () => {
 describe('what the model reads of a dispatch that ended without a report', () => {
   const state = (id: string) => new TextEncoder().encode(JSON.stringify({ dispatch: id }))
   const resumed = async (
-    executor: Pick<typeof dispatchExecutor, 'resume'>,
+    executor: Pick<typeof dispatchExecutor | typeof runExecutor, 'resume'>,
     subject: string,
     response: unknown,
     checkpoint = state(ID),

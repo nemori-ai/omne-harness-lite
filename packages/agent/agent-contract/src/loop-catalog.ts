@@ -25,6 +25,9 @@ export type LoopNodeUse =
   | Readonly<{ of: 'tool' | 'definition' | 'workflow'; field: string }>
   | Readonly<{ of: 'model'; kind: ModelKind; field?: string }>
 
+export type LoopAnswerRule = Readonly<{ on: string; at: readonly string[] }> &
+  (Readonly<{ fields: readonly string[] }> | Readonly<{ shapedBy: string }>)
+
 /** One kind of node that issues a call: what it asks with, what it may be answered (each key of its literal field `named` is one more outcome), where it may stand, what it uses. */
 export type LoopNodeEntry = Readonly<{
   fields: Readonly<Record<string, LoopFieldRule>>
@@ -32,6 +35,7 @@ export type LoopNodeEntry = Readonly<{
   named?: string
   exclusive?: readonly string[]
   uses: readonly LoopNodeUse[]
+  answers?: readonly LoopAnswerRule[]
 }> &
   (
     | Readonly<{ where: 'top'; variants: readonly (LoopNodeVariant | LoopPersonVariant)[] }>
@@ -126,6 +130,25 @@ const namedFields = (
     ]),
   )
 
+export const LOOP_DISPATCH_FIELDS = [
+  'dispatch',
+  'session',
+  'state',
+  'report',
+  'reportIs',
+  'truncated',
+  'value',
+  'changes',
+  'without',
+  'expectation',
+] as const
+const dispatched = (on: string): LoopAnswerRule => ({
+  on,
+  at: ['data'],
+  fields: LOOP_DISPATCH_FIELDS,
+})
+const byOutput: LoopAnswerRule = { on: 'reply', at: ['value'], shapedBy: 'output' }
+
 /** The nodes a loop definition may use. */
 export const LOOP_DEFINITION_CATALOG = {
   take: {
@@ -145,6 +168,7 @@ export const LOOP_DEFINITION_CATALOG = {
     where: 'top',
     fields: namedFields(CONVERSATION_REQUEST_PARAMETERS, { output: literal(OUTPUT) }),
     uses: [{ of: 'model', kind: 'llm' }],
+    answers: [byOutput],
     outcomes: [
       'reply',
       'truncated',
@@ -214,6 +238,7 @@ export const LOOP_DEFINITION_CATALOG = {
     fields: namedFields(NAMED_CALL_PARAMETERS.chat, { output: literal(OUTPUT) }),
     outcomes: ['reply', 'failed', 'blocked'],
     uses: [{ of: 'model', kind: 'llm' }],
+    answers: [byOutput],
     variants: [],
   },
   decide: {
@@ -319,6 +344,11 @@ export const LOOP_DEFINITION_CATALOG = {
       { of: 'tool', name: 'Agents' },
       { of: 'definition', field: 'agent' },
     ],
+    answers: [
+      dispatched('report'),
+      { on: 'report', at: ['data', 'report'], fields: [] },
+      { on: 'report', at: ['data', 'value'], shapedBy: 'shape' },
+    ],
     variants: [DETACHED],
   },
   select_loop: {
@@ -340,6 +370,7 @@ export const LOOP_DEFINITION_CATALOG = {
       { of: 'tool', name: 'DynamicWorkflow' },
       { of: 'workflow', field: 'name' },
     ],
+    answers: [dispatched('result'), { on: 'result', at: ['data', 'report'], fields: [] }],
     variants: [DETACHED],
   },
   finish: {

@@ -425,6 +425,11 @@ function compactObject(
   }
 }
 
+function kindOf(item: JsonValue): JsonValue {
+  const type = stringMember(item, 'type')
+  return { kind: 'object', entries: type === undefined ? [] : [entry('type', string(type))] }
+}
+
 function shouldExpandArray(
   items: JsonValue,
   depth: number,
@@ -462,6 +467,8 @@ function compactSchema(
       entries: [...kept, entry('items', compactSchema(items, depth, maxDepth, inRequired, true))],
     }
   }
+  if (items !== undefined)
+    return { kind: 'object', entries: [...kept, entry('items', kindOf(items))] }
   return kept.length > 0 ? { kind: 'object', entries: kept } : OPEN_OBJECT
 }
 

@@ -81,6 +81,9 @@ it('what is made in a workspace is unread there until it was handed over or put 
     false,
     false,
   ])
+  // In a copy of its own nobody who answers sees it.
+  for (const copy of ['held', 'letting', 'let'] as const)
+    expect(isUnreadIn([{ ...at('working'), shows, copy } as Job], shows)).toBe(false)
   expect(isUnreadIn([], shows)).toBe(false)
   expect(isUnreadIn([{ ...at('working'), shows } as Job], null)).toBe(false)
 })

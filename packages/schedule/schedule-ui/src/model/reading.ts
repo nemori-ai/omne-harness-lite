@@ -8,6 +8,7 @@ export type Unreadable =
   | 'unavailable'
   | 'uncertain'
   | 'not-sent'
+  | 'changed'
 
 /** One read as the page holds it. `refused` is an answer of the domain, not a failure to read. */
 export type Reading<T> =
@@ -28,8 +29,12 @@ const UNREADABLE: ReadonlySet<string> = new Set([
 
 export const READING: Reading<never> = { kind: 'reading' }
 
+const listChanged = ({ outcome, body }: Answer): boolean =>
+  outcome === 'invalid' && (body as { code?: unknown } | undefined)?.code === 'stale_cursor'
+
 export function readingOf<T>(answer: Answer): Reading<T> {
   if (answer.outcome === 'succeeded') return { kind: 'read', value: answer.body as T }
+  if (listChanged(answer)) return { kind: 'unreadable', reason: 'changed' }
   if (UNREADABLE.has(answer.outcome))
     return { kind: 'unreadable', reason: answer.outcome as Unreadable }
   return { kind: 'refused', outcome: answer.outcome, body: answer.body }
@@ -51,6 +56,7 @@ export const UNREADABLE_TEXT: Readonly<Record<Unreadable, string>> = {
   unavailable: '连不上服务。',
   uncertain: '没有收到确定的答复。',
   'not-sent': '请求没有发出。',
+  changed: '列表变了，从头看。',
 }
 
 /** Whether a write went out for the first time, or this asks after one not known to have landed. */

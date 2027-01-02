@@ -13,7 +13,8 @@ export function connectionRecord(
   days: number,
   now: () => number,
 ): Readonly<{ keep: KeepRecord; clear(): Promise<void> }> {
-  let cleared: string | undefined
+  /** Every connection waits for the place of the record, not only the one that came first. */
+  let today: Readonly<{ day: string; ready: Promise<void> }> | undefined
   const clear = async () => {
     const oldest = dayOf(now() - days * DAY_MS)
     const names = await readdir(directory).catch(() => [])
@@ -23,16 +24,21 @@ export function connectionRecord(
     })
     await Promise.all(over.map(name => rm(join(directory, name), { force: true })))
   }
+  const begin = async () => {
+    await mkdir(directory, { recursive: true, mode: 0o700 })
+    void clear()
+  }
   return {
     clear,
     async keep(line, { tenant, origin, scope }) {
       const at = now()
       const day = dayOf(at)
-      if (day !== cleared) {
-        cleared = day
-        await mkdir(directory, { recursive: true, mode: 0o700 })
-        void clear()
-      }
+      if (today?.day !== day) today = { day, ready: begin() }
+      const { ready } = today
+      await ready.catch((error: unknown) => {
+        if (today?.ready === ready) today = undefined
+        throw error
+      })
       const whose = tenantCodec.encode(tenant)
       const told = {
         at: new Date(at).toISOString(),

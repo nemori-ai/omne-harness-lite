@@ -43,7 +43,7 @@ export interface CopyUses {
   ): Promise<boolean | 'unavailable'>
 }
 
-/** The same gate that is asked when the line writes to the source itself. */
+/** The same gate that is asked when the line writes to the source itself. `isLet`: a person let it land, so they are asked no more; what is not allowed stays so. */
 export interface LandingPermits {
   mayWrite(
     asked: Readonly<{
@@ -51,6 +51,7 @@ export interface LandingPermits {
       line: LineOfWork
       source: InstanceAt
       paths: readonly RelativePath[]
+      isLet: boolean
     }>,
   ): Promise<
     | Readonly<{ kind: 'allowed' }>
