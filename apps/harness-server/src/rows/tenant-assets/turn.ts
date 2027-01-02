@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { Access, TenantId } from '@omne-harness/legal-identity'
+import type { Access, TenantId, WorkspaceId } from '@omne-harness/legal-identity'
 import {
   selectedResource,
   type SessionCreation,
@@ -7,11 +7,20 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
+import type { InstanceId } from '@omne-harness/workspace-contract'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 
-export type Turn = Readonly<{ access: Access<unknown>; key: string; drb?: string }>
+/** What a session has selected at a step of a turn; `revision` counts what its log says was changed of it. */
+export type SelectedNow =
+  | Readonly<{ kind: 'none' }>
+  | Readonly<{ kind: 'workspace'; workspace: WorkspaceId; instance: InstanceId }>
+  | Readonly<{ kind: 'drb'; drb: string; revision: string }>
 
+export type TurnScope = Readonly<{ key: string; selected: SelectedNow }>
+export type Turn = TurnScope & Readonly<{ access: Access<unknown> }>
+
+type Selecting = Pick<WorkSnapshot, 'creation' | 'changes' | 'revisions'>
 type Stood = Pick<WorkSnapshot, 'creation' | 'changes' | 'run'>
 
 /** Whether a session has had a selected resource: a turn of it may have adopted one. */
@@ -23,9 +32,18 @@ export function hasSelected(snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>
   )
 }
 
-export function drbMark(snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>) {
+export function selectedNow(snapshot: Selecting): SelectedNow {
   const selected = selectedResource(snapshot)
-  return selected.kind === 'drb' ? { drb: selected.drb } : {}
+  switch (selected.kind) {
+    case 'none':
+      return { kind: 'none' }
+    case 'workspace': {
+      const { workspace, attachment } = selected
+      return { kind: 'workspace', workspace, instance: attachment.instance as InstanceId }
+    }
+    case 'drb':
+      return { kind: 'drb', drb: selected.drb, revision: snapshot.revisions.workspace }
+  }
 }
 
 /** The key of the turn a session is in, once it has had a selected resource; with `last`, of the last turn it had. */
@@ -34,6 +52,11 @@ export function turnKeyOf(snapshot: Stood, last = false): string | null {
   const { run } = snapshot
   if (run.kind === 'active') return run.run
   return last && run.kind === 'terminal' ? run.terminal.run : null
+}
+
+export function turnScopeOf(snapshot: Stood & Selecting, last = false): TurnScope | null {
+  const key = turnKeyOf(snapshot, last)
+  return key === null ? null : { key, selected: selectedNow(snapshot) }
 }
 
 const readers = new WeakMap<object, Context>()
@@ -60,12 +83,11 @@ export async function turnOfSession(
 ): Promise<Turn | null | undefined> {
   const work = await readOwnWork(ctx, access)
   if (work === undefined) return undefined
-  const key = turnKeyOf(work)
+  const scope = turnScopeOf(work)
   const { principal, tenant } = access
-  return key === null ? null : { access: { principal, tenant }, key, ...drbMark(work) }
+  return scope === null ? null : { access: { principal, tenant }, ...scope }
 }
 
-/** The turn an access works in; null when it works for no session or has no turn, undefined when its session cannot be read. */
 export async function turnOfAccess(
   ctx: Context,
   access: Access<unknown>,
@@ -100,8 +122,8 @@ export async function readAsMaintainer(
 
 /** The turn a session read so is in, or the last one it had: what a dispatch of that turn reads the workspace by. */
 export function lastTurnIn({ access, work }: ReadSession): Turn | null {
-  const key = turnKeyOf(work, true)
-  return key === null ? null : { access, key, ...drbMark(work) }
+  const scope = turnScopeOf(work, true)
+  return scope === null ? null : { access, ...scope }
 }
 
 export async function lastTurnOf(

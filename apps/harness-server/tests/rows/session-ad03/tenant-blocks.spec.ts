@@ -35,6 +35,8 @@ const work = {
   creation: {} as never,
   definition: {} as never,
   residents: [],
+  run: { kind: 'none' as const },
+  revisions: { workspace: '0', declarations: '0' },
   contextScopes: [
     { generation: '1', scope: 'scope-1', operation: 'op-1' as SessionOperationId, ended: null },
   ],

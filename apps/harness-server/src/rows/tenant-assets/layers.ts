@@ -13,12 +13,21 @@ import {
 } from '@omne-harness/assets'
 import type { AssetsLocal } from '@omne-harness/assets-local'
 import type { JsonValue } from '@omne-harness/json-text'
-import type { Access } from '@omne-harness/legal-identity'
+import { workspaceCodec, type Access } from '@omne-harness/legal-identity'
 import type { DrbId, DrbServices, TenantId as DrbTenantId } from '@omne-harness/drb-contract'
 import type { WorkspaceSources } from '@omne-harness/workspace-contract'
 import { tenantText } from '../../entry/tenant-scope.ts'
 import { selectedLayer, type Chosen } from './selected-layer.ts'
-import { adoptMembers, membersOf, type MemberPorts, type SelectedTurn } from './selected-turns.ts'
+import {
+  adoptMembers,
+  memberFor,
+  membersOf,
+  selectionKey,
+  type MemberPorts,
+  type SelectedMember,
+  type SelectedTurn,
+} from './selected-turns.ts'
+import type { SelectedNow, TurnScope } from './turn.ts'
 
 /** Where a turn's selected-resource layer comes from, looked up at each call. */
 export type WorkspaceLayerPorts = Readonly<{
@@ -50,15 +59,7 @@ const ABSENT_SOURCES: Pick<WorkspaceSources<unknown>, 'adopted' | 'open'> = {
   open: async () => ABSENT,
 }
 
-export function turnKeyOf(scope: unknown): string | null {
-  const key = (scope as { key?: unknown } | null)?.key
-  return typeof key === 'string' ? key : null
-}
-
-export function drbOfScope(scope: unknown): string | undefined {
-  const drb = (scope as { drb?: unknown } | null)?.drb
-  return typeof drb === 'string' ? drb : undefined
-}
+export const turnScopeIn = (scope: unknown): TurnScope | null => (scope ?? null) as TurnScope | null
 
 export const inWorkspace = (ref: string): boolean => ref.startsWith('workspace/')
 
@@ -150,89 +151,146 @@ export function tenantLayers(
   }
 }
 
-type DrbSelection = Pick<DrbServices, 'selection'>['selection']
-type Answer = Awaited<ReturnType<DrbSelection['adopt']>>
+type Answer = Awaited<ReturnType<DrbServices['selection']['adopt']>>
 
 const unreadable = (reason: string): SelectedTurn => ({ state: 'unreadable', reason })
 const NOTHING_ADOPTED: SelectedTurn = { state: 'not-applicable', reason: 'nothing adopted' }
 const UNKNOWN = { kind: 'unknown' } as const
 
+type Reading = Readonly<{
+  workspace: WorkspaceLayerPorts
+  sources: Pick<WorkspaceSources<unknown>, 'adopted'>
+  access: Access<unknown>
+  key: string
+}>
+
+/** The workspace that stood alone when the run began stays as it was read then, beside others too. */
+async function asRead(
+  { sources, access, key }: Reading,
+  members: readonly SelectedMember[],
+): Promise<readonly SelectedMember[]> {
+  const first = await sources.adopted(access, { key })
+  if (first.kind !== 'adopted') return members
+  const { instance } = first.reading
+  return members.map(member =>
+    member.kind === 'workspace' && member.instance === instance ? { ...member, read: key } : member,
+  )
+}
+
 async function turnOfAnswer(
-  workspace: WorkspaceLayerPorts,
-  access: Access<unknown>,
-  key: string,
+  reading: Reading,
   answer: Answer,
   adopting: boolean,
 ): Promise<SelectedTurn> {
+  const { workspace, access, key } = reading
   if (answer.kind !== 'done') return unreadable(`the DRB answered ${answer.kind}`)
   if (answer.value.state !== 'usable') return NOTHING_ADOPTED
   const { revision, layer, lacking } = answer.value
-  const members = membersOf(layer)
-  if (typeof members === 'string') return unreadable(members)
+  const given = membersOf(layer)
+  if (typeof given === 'string') return unreadable(given)
+  const members = await asRead(reading, given)
   const adopted = adopting ? await adoptMembers(workspace, access, members, key) : undefined
   if (adopted?.kind === 'failed') return unreadable(adopted.reason)
   return { state: 'adopted', revision, members, lacking: lacking.length > 0 }
 }
 
 async function drbTurnOf(
-  workspace: WorkspaceLayerPorts,
-  selection: DrbSelection,
-  access: Access<unknown>,
-  key: string,
-  drb: string | undefined,
+  reading: Reading,
+  { drb, revision }: Extract<SelectedNow, { kind: 'drb' }>,
 ): Promise<SelectedTurn> {
+  const { workspace, access } = reading
+  const selection = workspace.drb()?.selection
+  if (selection === undefined) return unreadable('the DRB service is absent')
   const who = { tenant: tenantText(access.tenant) as DrbTenantId, principal: access.principal }
+  const key = selectionKey(reading.key, revision)
   const read = await selection.adopted(who, key).catch(() => UNKNOWN)
   if (read.kind !== 'done') return unreadable(`the DRB answered ${read.kind}`)
-  if (read.value !== null)
-    return turnOfAnswer(workspace, access, key, { kind: 'done', value: read.value }, false)
-  if (drb === undefined) return NOTHING_ADOPTED
+  if (read.value !== null) return turnOfAnswer(reading, { kind: 'done', value: read.value }, false)
   const adopted = await selection.adopt(who, drb as DrbId, key).catch(() => UNKNOWN)
-  return turnOfAnswer(workspace, access, key, adopted, true)
+  return turnOfAnswer(reading, adopted, true)
 }
 
-async function chosenOf(
-  workspace: WorkspaceLayerPorts,
-  sources: Pick<WorkspaceSources<unknown>, 'adopted'>,
-  access: Access<unknown>,
-  key: string,
-  drb: string | undefined,
+async function oneTurnOf(
+  { workspace, sources, access, key }: Reading,
+  { workspace: selected, instance }: Extract<SelectedNow, { kind: 'workspace' }>,
 ): Promise<Chosen> {
-  try {
-    if ((await sources.adopted(access, { key })).kind !== 'none') return 'workspace'
-  } catch {
-    return 'workspace'
-  }
-  const selection = workspace.drb()?.selection
-  if (selection !== undefined) return drbTurnOf(workspace, selection, access, key, drb)
-  return drb === undefined ? 'workspace' : unreadable('the DRB service is absent')
+  const first = await sources.adopted(access, { key })
+  if (first.kind === 'unavailable') return 'workspace'
+  if (first.kind === 'adopted' && first.reading.instance === instance) return 'workspace'
+  const encoded = workspaceCodec.encode(selected)
+  if (!encoded.ok) return unreadable('the selected workspace is not minted by its codec')
+  const source = memberFor(encoded.value, instance)
+  const alone = { kind: 'workspace', key: source, workspace: selected, instance } as const
+  const member = first.kind === 'none' ? { ...alone, read: key } : alone
+  const adopted = await adoptMembers(workspace, access, [member], key)
+  if (adopted.kind === 'failed') return unreadable(adopted.reason)
+  if (first.kind === 'none') return 'workspace'
+  return { state: 'adopted', revision: 0, members: [member], lacking: false }
 }
 
-/** A turn's selected-resource layer; `held` is the layers under it, `drb` whether the session selects a DRB now. */
+async function chosenOf(reading: Reading, selected: SelectedNow): Promise<Chosen> {
+  switch (selected.kind) {
+    case 'none':
+      return NOTHING_ADOPTED
+    case 'workspace':
+      return oneTurnOf(reading, selected)
+    case 'drb':
+      return drbTurnOf(reading, selected)
+  }
+}
+
+type Read = Pick<WorkspaceSources<unknown>, 'adopted' | 'open'>
+
+/** A layer is made for one reading, and goes with it: what it reads of a workspace it reads once, however often it is asked. */
+function readOnce(sources: Read): Read {
+  const asked: Record<string, Promise<unknown>> = {}
+  const once = <T extends Readonly<{ kind: string }>>(
+    what: unknown,
+    lasts: string,
+    read: () => Promise<T>,
+  ): Promise<T> => {
+    const name = JSON.stringify(what)
+    const known = asked[name] as Promise<T> | undefined
+    if (known !== undefined) return known
+    const forget = () => void delete asked[name]
+    const answer = read()
+    asked[name] = answer
+    answer.then(({ kind }) => kind === lasts || forget(), forget)
+    return answer
+  }
+  return {
+    adopted: (access, input) =>
+      once(['adopted', input.key], 'adopted', () => sources.adopted(access, input)),
+    open: (access, input) =>
+      once(['open', input.key, input.at], 'bytes', () => sources.open(access, input)),
+  }
+}
+
 export function workspaceLayer(
   workspace: WorkspaceLayerPorts,
   access: Access<unknown>,
-  key: string,
+  { key, selected }: TurnScope,
   held: AssetLayers,
-  drb?: string,
 ): AssetLayers {
-  const sources = workspace.sources() ?? ABSENT_SOURCES
+  const sources = readOnce(workspace.sources() ?? ABSENT_SOURCES)
   const asker = tenantText(access.tenant)
   const contractOf = (category: string) => workspace.contractOf(category, asker)
-  const chosen = () => chosenOf(workspace, sources, access, key, drb)
+  let asked: Promise<Chosen> | undefined
+  const chosen = () =>
+    (asked ??= chosenOf({ workspace, sources, access, key }, selected).catch(cause =>
+      unreadable(`the selected resource threw: ${String(cause)}`),
+    ))
   return selectedLayer({ sources, access, key, contractOf, held, chosen })
 }
 
-/** A turn's layers: the tenant's, and the selected resource's as the turn adopted it. No turn: the tenant's. */
 export function turnLayers(
   tenant: AssetLayers,
   workspace: WorkspaceLayerPorts,
   access: Access<unknown>,
-  key: string | null,
-  drb?: string,
+  scope: TurnScope | null,
 ): AssetLayers {
-  if (key === null) return tenant
-  const turn = workspaceLayer(workspace, access, key, tenant, drb)
+  if (scope === null) return tenant
+  const turn = workspaceLayer(workspace, access, scope, tenant)
   return {
     sources: [...tenant.sources, ...turn.sources],
     body: candidate =>

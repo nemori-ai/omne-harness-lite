@@ -46,6 +46,29 @@ it.each(RECORDS)('writes every tool choice for $name', record =>
   }),
 )
 
+it.each(RECORDS)(
+  'ends a request to $name with a turn of the user when a reminder follows its reply',
+  record =>
+    withBinding(checked(recordedRequest(record)), async binding => {
+      const { messages, ...rest } = recordedRequest(record) as { messages: readonly unknown[] }
+      const visibility = { toHuman: false, toModel: true }
+      const said = (role: string, text: string) => ({
+        id: `msg_${role.padEnd(22, '0')}`,
+        role,
+        blocks: [{ kind: 'text', id: 'b1', visibility, text }],
+      })
+      const asked = {
+        ...rest,
+        messages: [...messages, said('assistant', '391'), said('system_reminder', 'Once more.')],
+      }
+      const { ok } = encode(binding, checked(asked as never)) as { ok: { messages: unknown[] } }
+      expect(ok.messages.at(-1)).toEqual({
+        role: 'user',
+        content: '<system-reminder>\nOnce more.\n</system-reminder>',
+      })
+    }),
+)
+
 // Vertex lists XHIGH for Gemini Helium, Gemini 4 Neon and Hydrogen only.
 const XHIGH = new Set(['google/gemini-helium', 'google/gemini-4-neon', 'google/gemini-4-hydrogen'])
 

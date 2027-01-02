@@ -51,6 +51,7 @@ describe('UNREADABLE_TEXT', () => {
     expect(Object.keys(UNREADABLE_TEXT).sort()).toEqual(
       [
         'basis-unavailable',
+        'changed',
         'denied',
         'not-sent',
         'protocol-rejected',

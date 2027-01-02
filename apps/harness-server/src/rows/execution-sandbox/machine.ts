@@ -19,19 +19,16 @@ export function machineOf(ctx: Context, config: SandboxConfig): SandboxMachine {
   const home = homedir()
   return {
     home,
-    hidden: [
-      ...[...new Set([home, userInfo().homedir])].flatMap(secretPlaces),
-      ...config.secrets.map(root => ({ root, as: 'refused' }) as const),
-      ...config.own.roots.map(
-        root =>
-          ({
-            root,
-            as: 'absent',
-            shown: config.own.shown,
-            mayHold: [...config.own.worked, config.cacheDirectory],
-          }) as const,
-      ),
-    ],
+    get hidden() {
+      // What lies out of sight comes before what is installed: a copy of a tool a workspace brings is kept in there and is read all the same.
+      const shown = [...config.own.shown, workspaceToolsIn(ctx)]
+      const mayHold = [...config.own.worked, config.cacheDirectory]
+      return [
+        ...[...new Set([home, userInfo().homedir])].flatMap(secretPlaces),
+        ...config.secrets.map(root => ({ root, as: 'refused' }) as const),
+        ...config.own.roots.map(root => ({ root, as: 'absent', shown, mayHold }) as const),
+      ]
+    },
     get installed() {
       return [...installedPlaces(home), workspaceToolsIn(ctx), ...config.installed]
     },

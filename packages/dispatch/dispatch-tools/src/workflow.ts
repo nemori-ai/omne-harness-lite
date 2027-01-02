@@ -28,6 +28,7 @@ import {
   defineCommandTool,
   defineToolOperation,
   describedAdoption,
+  type CheckpointedToolExecutor,
   type ToolExecutionContext,
   type ToolExecutor,
   type ToolImplementationModule,
@@ -38,6 +39,7 @@ import { z } from 'zod'
 import { constructionSchema, textParts, textReturns, type CommandEntry } from './author.ts'
 import { dispatchingExecutor } from './dispatching.ts'
 import { agentsOf } from './port.ts'
+import { openParts, openReturns, saidExecutor, type Said } from './program.ts'
 import { commandCodec, contractOf } from './protocol.ts'
 import { reachFrom, takenBackNote, writing } from './results.ts'
 
@@ -95,6 +97,8 @@ const workflowAdoption = describedAdoption({
     'One declaration with the command named in the call; the session that runs the workflow comes from the call.',
 })
 const returns = textReturns(workflowAdoption)
+const returnsOf = (name: WorkflowCommandName) =>
+  name === 'run' ? openReturns('dispatch', returns.body) : returns
 
 export const workflowCommandNames = ['help', 'run', 'stop'] as const
 type WorkflowCommandName = (typeof workflowCommandNames)[number]
@@ -180,23 +184,26 @@ const menu: CommandTable = {
     name,
     summary: summaries[name],
     parameters: { kind: 'declared', value: contractOf(shapes[name]) },
-    returns,
+    returns: returnsOf(name),
   })),
 }
 
 const RUN_CLOSED_RESULT =
   'The workflow stops with this call: its run is cancelled and every node still at work is withdrawn. No outcome follows this call. Once every node has its end, stop with its dispatch says who stopped it, which nodes finished and which were stopped.'
 
-export const runExecutor = dispatchingExecutor<RunArguments>({
-  command: 'DynamicWorkflow.run',
-  closed: RUN_CLOSED_RESULT,
-  request: ({ params: { graph, name, input, models } }, call) => {
-    const asked = { mode: 'workflow' as const, instruction: input, call }
-    return name === undefined
-      ? { ...asked, graph: graph ?? null }
-      : { ...asked, definition: name, ...(models === undefined ? {} : { models }) }
-  },
-})
+/** The outcome of a run is that of a dispatch: a workflow node reads its value, as an agent node does. */
+export const runExecutor = saidExecutor(
+  dispatchingExecutor<RunArguments>({
+    command: 'DynamicWorkflow.run',
+    closed: RUN_CLOSED_RESULT,
+    request: ({ params: { graph, name, input, models } }, call) => {
+      const asked = { mode: 'workflow' as const, instruction: input, call }
+      return name === undefined
+        ? { ...asked, graph: graph ?? null }
+        : { ...asked, definition: name, ...(models === undefined ? {} : { models }) }
+    },
+  }),
+)
 
 const STOPPING =
   'The workflow was asked to stop: its run is cancelled and every node still at work is withdrawn. That it stopped is confirmed once every node has its end; its outcome then says which nodes finished and which were stopped.'
@@ -238,19 +245,29 @@ const plainExecutor = {
 type Declared = Extract<ToolOperationParameters, { kind: 'declared' }>
 
 function operationOf(name: WorkflowCommandName, maximum: number) {
-  const run = name === 'run'
+  const parameters = { kind: 'declared', value: contractOf(shapes[name]) } as const
+  const common = {
+    kind: 'ordinary',
+    parameters: commandCodec<WorkflowArguments>(shapes[name], name, workflowAdoption),
+  } as const
+  if (name === 'run')
+    return defineToolOperation<WorkflowArguments, Said, null, ToolMessageContentBlock, Declared>({
+      parameters,
+      returns: returnsOf(name),
+      author: {
+        ...common,
+        waits: [dispatchReportWait],
+        executor: runExecutor as CheckpointedToolExecutor<WorkflowArguments, Said, null>,
+        ...openParts('dispatch', maximum),
+      },
+    })
   return defineToolOperation<WorkflowArguments, string, null, ToolMessageContentBlock, Declared>({
-    parameters: { kind: 'declared', value: contractOf(shapes[name]) },
+    parameters,
     returns,
     author: {
-      kind: 'ordinary',
-      parameters: commandCodec<WorkflowArguments>(shapes[name], name, workflowAdoption),
-      waits: run ? [dispatchReportWait] : [],
-      executor: (run ? runExecutor : plainExecutor) as ToolExecutor<
-        WorkflowArguments,
-        string,
-        null
-      >,
+      ...common,
+      waits: [],
+      executor: plainExecutor as ToolExecutor<WorkflowArguments, string, null>,
       ...textParts(maximum, workflowAdoption),
     },
   })

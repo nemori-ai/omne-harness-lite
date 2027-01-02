@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { sandboxConfig } from '../../../src/rows/execution-sandbox/config.ts'
 import { machineOf } from '../../../src/rows/execution-sandbox/machine.ts'
+import { setScriptSetting } from '../../../src/rows/tool-host/script-host.ts'
 
 const configOf = (cacheDirectory: string) =>
   sandboxConfig.parse({
@@ -43,4 +44,20 @@ it('makes the cache of a tenant, for no program in a sandbox can, and goes witho
   } finally {
     await rm(root, { recursive: true })
   }
+})
+
+it('lets a command see the copies of the tools workspaces bring, and nothing else of where they are kept', () => {
+  const config = sandboxConfig.parse({
+    own: { roots: ['/state'], shown: ['/state/assets'], worked: [] },
+    stateDirectory: '/s',
+    cacheDirectory: '/c',
+    connectionsDirectory: '/n',
+  })
+  const ctx = new Context()
+  const machine = machineOf(ctx, config)
+  setScriptSetting(ctx, { env: { TMPDIR: '/state/host-files' }, resultMaxBytes: 1 })
+  expect(machine.hidden.find(({ root }) => root === '/state')).toMatchObject({
+    as: 'absent',
+    shown: ['/state/assets', '/state/host-files/omne-workspace-tools'],
+  })
 })

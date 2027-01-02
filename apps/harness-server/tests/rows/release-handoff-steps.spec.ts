@@ -29,7 +29,7 @@ function longRun(main: Asked[]): GatewayScript {
     const at = main.length
     const last = at >= STEPS
     const content = last ? 'the long work is done' : `STEP ${String(at)}: ${PADDING}`
-    const serving = { model: asked.model, provider: 'Moonshot AI' }
+    const serving = { model: asked.model, provider: 'xAI' }
     return {
       status: 200,
       contentType: 'text/event-stream',
@@ -51,8 +51,8 @@ async function walked(
     {
       permission: 'bypass-permissions',
       collaboration: 'co-work',
-      model: 'moonshotai/kimi-k2.7-code',
-      compactionTriggerPercent: '20',
+      model: 'x-ai/grok-4.7',
+      compactionTriggerPercent: '12',
       unacknowledgedResults: 8,
       extraHistoryKinds: ['session.handed-off', 'session.opened'],
       rowConfig: { 'context-compaction': { handoff: { distortionThreshold: 0.99, steps } } },

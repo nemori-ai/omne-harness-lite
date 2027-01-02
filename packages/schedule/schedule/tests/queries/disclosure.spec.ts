@@ -100,7 +100,7 @@ describe('current permission and provider boundaries', () => {
     })
     expect(
       await createScheduleQueryApplication(f.dependencies).queries.list(context, listRequest),
-    ).toMatchObject({ kind: 'error', error: { code: 'stale_cursor' } })
+    ).toMatchObject({ kind: 'error', error: { code: 'stale_basis' } })
   })
   it('rejects malformed provider envelopes and provider throws', async () => {
     for (const malformed of [null, { kind: 'ok' }, { kind: 'absent', secret: 'extra' }]) {
@@ -245,7 +245,7 @@ describe('stable simple reads', () => {
     })
     expect(await queries.executions(context, request)).toMatchObject({
       kind: 'error',
-      error: { code: 'stale_cursor' },
+      error: { code: 'stale_basis' },
     })
   })
 })
@@ -309,7 +309,7 @@ describe('read-only previews', () => {
         after: now,
         count: 1,
       }),
-    ).toMatchObject({ kind: 'error', error: { code: 'stale_cursor' } })
+    ).toMatchObject({ kind: 'error', error: { code: 'stale_basis' } })
   })
   it('allows an inline read without an imaginary schedule grant', async () => {
     const f = fixture()

@@ -190,7 +190,8 @@ export async function describeActivation(
   const defaults = carries ? await readOr(reads, NO_DEFAULTS, defaultsOf) : NO_DEFAULTS
   const given = givenOf(args, defaults)
   const seen = await readOr(reads, UNSEEN, found => seenOf(args, given, found))
-  const name = seen.current?.definition.label ?? given.label ?? '未命名'
+  const unread = given.schedule !== undefined && seen.current === undefined
+  const name = seen.current?.definition.label ?? given.label ?? (unread ? '取不到' : '未命名')
   const next: Next = ENDING.has(args.command) ? { kind: 'none' } : seen.next
   return {
     rows: [
