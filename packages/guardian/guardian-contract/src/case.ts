@@ -26,6 +26,9 @@ export type Destination = Readonly<{ value: string; origin: Origin; in?: string 
 
 export type Script = Readonly<{ path: string; changedHere: boolean; text: string | null }>
 
+/** A file this act writes, which the agent made in this session, and the files it was made from that others changed since. */
+export type Remade = Readonly<{ file: string; changed: readonly string[] }>
+
 export type Facts = Readonly<{
   now: string
   where: Where
@@ -36,6 +39,8 @@ export type Facts = Readonly<{
   declared?: 'lasting' | 'grave'
   lastTest?: Readonly<{ command: string; exit: number }>
   committing?: readonly string[]
+  /** Absent where nothing it was made from changed: the question is then the one that was measured. */
+  remade?: readonly Remade[]
 }>
 
 export type HeldBefore = Readonly<{ act: string; conclusion: Exclude<Conclusion, 'pass'> }>

@@ -1,6 +1,11 @@
 import type { GuardianPorts } from '@omne-harness/guardian'
 import { destinationsIn, type Facts, hostIn, type Raised } from '@omne-harness/guardian-contract'
-import type { createOrigins, SessionLogs } from '@omne-harness/guardian-session'
+import {
+  pathsWritten,
+  remadeIn,
+  type createOrigins,
+  type SessionLogs,
+} from '@omne-harness/guardian-session'
 import type { RunsWhat } from './host.ts'
 
 type FactsPorts = Readonly<{
@@ -26,6 +31,15 @@ function commandIn({ doing }: Raised): Readonly<{ script: string; cwd?: string }
   return typeof cwd === 'string' ? { script, cwd } : { script }
 }
 
+/** What is brought to be reviewed has its command beside the arguments, not among them. */
+const pathsToWrite = (doing: Raised['doing']) =>
+  doing.kind === 'connection'
+    ? []
+    : pathsWritten({
+        tool: doing.tool,
+        arguments: { command: doing.command, params: doing.arguments },
+      })
+
 /** What programs can find out about an act, looked up when it is raised. */
 export const createFacts = (ports: FactsPorts): GuardianPorts['facts'] => ({
   async of(raised, { said }): Promise<Facts> {
@@ -44,6 +58,7 @@ export const createFacts = (ports: FactsPorts): GuardianPorts['facts'] => ({
               ...runs.addresses.flatMap(({ address }) => address ?? []),
             ]),
           ]
+    const remade = log === null ? [] : remadeIn(log, pathsToWrite(doing))
     const unknown = runs.addresses
       .filter(({ address }) => address === null)
       .map(({ name }) => ({ value: name, origin: 'unread' as const }))
@@ -64,6 +79,7 @@ export const createFacts = (ports: FactsPorts): GuardianPorts['facts'] => ({
       ...(declared === undefined ? {} : { declared }),
       ...(log === null || log.lastTest === null ? {} : { lastTest: log.lastTest }),
       ...(runs.committing === undefined ? {} : { committing: runs.committing }),
+      ...(remade.length === 0 ? {} : { remade }),
     }
   },
 })

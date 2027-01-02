@@ -25,6 +25,9 @@ export type Found = Readonly<{
   whole: boolean
 }>
 
+/** The files a reminder tells were changed by others; null: it is no such reminder. `source`: who sent it, which no words in it can say. */
+export type ChangedIn = (source: string, reminder: string) => readonly string[] | null
+
 /** What a review asks of the logs. Null: it cannot be read now, which is never taken for nothing. */
 export type SessionReads = Readonly<{
   /** Every entry of these kinds after this one, in the order of the log. */

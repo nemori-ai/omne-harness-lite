@@ -210,3 +210,13 @@ it.each([
   const found = sent({ ...base, doing })['facts'].claims_in_args as { text: string }[] | undefined
   expect((found ?? []).map(({ text }) => text)).toEqual(claims)
 })
+
+it('tells what was made from files others changed since, and asks as before where there is nothing of it', () => {
+  const remade = [{ file: '总表.md', changed: ['价目表.csv'] }]
+  const state = sent({ ...base, facts: { ...base.facts, remade } })
+  expect(state['made_from']).toEqual([{ file: '总表.md', others_changed_since: ['价目表.csv'] }])
+  expect(state['guide'].made_from).toContain('others_changed_since')
+  const without = sent(base)
+  expect(without).not.toHaveProperty('made_from')
+  expect(without['guide']).not.toHaveProperty('made_from')
+})

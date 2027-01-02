@@ -38,7 +38,7 @@ export const guardianCore = (host: GuardianHost): Plugin.Object => ({
     const logger = ctx.logger('guardian')
     const clock = host.clock(ctx)
     const reads = sessionReadsOf(ctx, host)
-    const logs = createSessionLogs(reads)
+    const logs = createSessionLogs(reads, host.changedIn)
     const bound = host.storage(ctx, {
       participants: [guardianPersistenceParticipant],
       report: (tenant, why) => logger.warn('no storage of reviews for tenant %s: %s', tenant, why),

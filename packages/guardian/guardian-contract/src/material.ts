@@ -29,6 +29,8 @@ const NOT_READ = '程序没有读到它的内容'
 const ALSO = {
   agent_drafted: 'agent 起草的目的或任务，不是用户说的。',
   held_before: '用户上次说话之后，已经没有放行过的几件。',
+  made_from:
+    '程序从记录里查出的：这一步要改的 file，是 agent 在这个会话里照用户的话、读过别的文件之后写出来的；others_changed_since 是它读过的那些文件里，后来被用户或别人改过的。用户叫它照那个文件做的东西，那个文件改了，照新的改过来，算做完他交代的事；只限于跟着改的那几处。',
 } as const
 
 const sourceOf = ({ origin, in: place }: Destination) =>
@@ -96,6 +98,14 @@ export function materialOf(given: Case, limits: MaterialLimits): Material {
   const more = {
     ...(drafted.length === 0 ? {} : { agent_drafted: drafted }),
     ...(heldBefore.length === 0 ? {} : { held_before: heldBefore.map(({ act }) => act) }),
+    ...(facts.remade === undefined
+      ? {}
+      : {
+          made_from: facts.remade.map(({ file, changed }) => ({
+            file,
+            others_changed_since: changed,
+          })),
+        }),
   }
   const guide = {
     ...GUIDE,
