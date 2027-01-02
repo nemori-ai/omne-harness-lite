@@ -357,6 +357,25 @@ function writtenType(schema: JsonValue): string | undefined {
   return itemsOf(schema, 'allOf').map(writtenType).find(Boolean)
 }
 
+function typed(schema: JsonValue, type: string | undefined, items?: JsonValue): JsonValue {
+  if (type === undefined || writtenType(schema) !== undefined) return schema
+  if (schema.kind !== 'object' && !(schema.kind === 'boolean' && schema.value)) return schema
+  const own = schema.kind === 'object' ? schema.entries.filter(({ key }) => key !== 'type') : []
+  const listed = type === 'array' && items !== undefined && member(schema, 'items') === undefined
+  const given = [entry('type', string(type)), ...own]
+  return { kind: 'object', entries: listed ? [...given, entry('items', items)] : given }
+}
+
+function listedType(schema: JsonValue): string | undefined {
+  const [first, ...others] = strings(member(schema, 'type')).filter(type => type !== 'null')
+  return others.length === 0 ? first : undefined
+}
+
+function branchesOf(schema: JsonValue): readonly JsonValue[] | undefined {
+  const type = writtenType(schema) ?? listedType(schema)
+  return unionItems(schema)?.map(branch => typed(branch, type, member(schema, 'items')))
+}
+
 function compactUnion(
   items: readonly JsonValue[],
   depth: number,
@@ -463,7 +482,7 @@ function compactSchema(
   inArrayItem = false,
 ): JsonValue {
   if (value.kind !== 'object') return value
-  const union = unionItems(value)
+  const union = branchesOf(value)
   if (union !== undefined) return compactUnion(union, depth, maxDepth, inRequired)
   const properties = member(value, 'properties')
   if (properties?.kind === 'object') {
@@ -489,22 +508,13 @@ function hasOptionalFields(form: JsonValue): boolean {
 }
 
 function collectCommandForms(commands: CommandTable['commands']): readonly JsonValue[] {
-  const out: JsonValue[] = []
-  for (const command of commands) {
-    if (command.name !== 'help') {
-      out.push(
-        ...forms(
-          (
-            command.parameters as Extract<
-              ToolCommandDeclaration['parameters'],
-              { kind: 'declared' }
-            >
-          ).value.schema,
-        ),
-      )
-    }
-  }
-  return out
+  return commands
+    .filter(({ name }) => name !== 'help')
+    .flatMap(({ parameters }) => {
+      if (parameters.kind !== 'declared') return []
+      const { schema } = parameters.value
+      return (branchesOf(schema) ?? [schema]).map(form => typed(form, 'object'))
+    })
 }
 
 function wrappedParamsSchema(commands: CommandTable['commands']): JsonValue {
