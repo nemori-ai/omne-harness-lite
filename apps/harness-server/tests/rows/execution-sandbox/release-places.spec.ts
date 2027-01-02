@@ -31,6 +31,9 @@ describe('where a person lets commands run', { skip: process.platform !== 'darwi
           expect(JSON.stringify(listed.body)).toContain('这台电脑有沙箱')
           expect(await ask([shell('info', {})])).toContain('runs_in=sandbox')
           expect(await ask([say('by-itself')])).toMatch(/^by-itself$/mu)
+          // What npm and its like do first, in a deployment where none of them ever ran.
+          const kept = 'mkdir -p "$npm_config_cache/a" && echo cache-made'
+          expect(await ask([shell('execute', { script: kept })])).toMatch(/^cache-made$/mu)
 
           await place(tree, 'never-host')
           expect(await ask([say('kept-in')])).toMatch(/^kept-in$/mu)

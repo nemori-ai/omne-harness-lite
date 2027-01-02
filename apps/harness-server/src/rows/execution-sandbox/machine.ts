@@ -1,3 +1,4 @@
+import { mkdir } from 'node:fs/promises'
 import { homedir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
@@ -36,9 +37,13 @@ export function machineOf(ctx: Context, config: SandboxConfig): SandboxMachine {
     },
     async cacheOf(tenant) {
       const whose = tenantCodec.encode(tenant)
-      return whose.ok
-        ? join(config.cacheDirectory, canonicalDigest(whose.value).slice(7, 23))
-        : null
+      if (!whose.ok) return null
+      const at = join(config.cacheDirectory, canonicalDigest(whose.value).slice(7, 23))
+      // From inside a sandbox the directory it lies in is out of sight, so no program there can make it.
+      return mkdir(at, { recursive: true, mode: 0o700 }).then(
+        () => at,
+        () => null,
+      )
     },
     listening: createListeningReader(),
     isOwn: isOwnProcess,
